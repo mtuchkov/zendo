@@ -5,15 +5,17 @@ use crate::runtime::sink::Sink;
 use crate::runtime::test_folder;
 use crate::testing::waits;
 use crate::text::syntaxes::Syntaxes;
-use std::{env, fs, thread};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
+use std::{env, fs, thread};
 use tokio::sync::mpsc;
 
 // SYNTAX-5: the stamp of the plugin folder changes when a syntax comes, and when it changes.
 #[test]
 fn the_stamp_sees_a_syntax_come_and_change() {
-    let dir = test_folder::own(env::temp_dir().join(format!("zendo-syntax-stamp-{}", test_folder::tag())));
+    let dir = test_folder::own(
+        env::temp_dir().join(format!("zendo-syntax-stamp-{}", test_folder::tag())),
+    );
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     let empty = stamp(&dir);
@@ -32,7 +34,9 @@ fn the_stamp_sees_a_syntax_come_and_change() {
 // folder. The test loads with a loader and syntaxes of its own.
 #[test]
 fn a_syntax_between_the_load_and_the_first_look_is_a_change() {
-    let dir = test_folder::own(env::temp_dir().join(format!("zendo-syntax-first-look-{}", test_folder::tag())));
+    let dir = test_folder::own(
+        env::temp_dir().join(format!("zendo-syntax-first-look-{}", test_folder::tag())),
+    );
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     let syntaxes = Syntaxes::new();
@@ -53,7 +57,11 @@ fn a_syntax_between_the_load_and_the_first_look_is_a_change() {
         *watched.lock().unwrap() = None;
         changed
     });
-    assert!(changed, "the first look sees the syntax that came after the load, within {:?}", waits::WITHIN);
+    assert!(
+        changed,
+        "the first look sees the syntax that came after the load, within {:?}",
+        waits::WITHIN
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 

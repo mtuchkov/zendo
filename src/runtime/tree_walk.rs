@@ -11,13 +11,13 @@
 //!
 //! The walks read the disk, so they are of the runtime, beside the watch of the tree that keeps
 //! them (`tree_watch.rs`) and the scans with git (`tree_git.rs`) (CORE-1).
+use crate::atomic;
 use crate::core::shared::tree::{Scan, Want};
 use crate::docs::tree::is_text;
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
-use crate::atomic;
-use std::fs::Metadata;
 
 /// Which files a walk keeps.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -80,14 +80,33 @@ impl Walk {
     /// The walk of the scan `scan`; none for a scan that walks nothing. The walk of the changed
     /// view is the walk of its worktree: its folders are the ones to watch.
     pub fn of(scan: &Scan) -> Option<Walk> {
-        let walk = |base: &Path, parents, keep, dirs| Some(Walk { root: scan.root.clone(), base: base.to_path_buf(), parents, keep, dirs });
+        let walk = |base: &Path, parents, keep, dirs| {
+            Some(Walk {
+                root: scan.root.clone(),
+                base: base.to_path_buf(),
+                parents,
+                keep,
+                dirs,
+            })
+        };
         match &scan.want {
             Want::Under { under, text } => {
                 let base = under.strip_prefix(&scan.root).unwrap_or(Path::new(""));
-                walk(base, true, if *text { Keep::MarkdownAndText } else { Keep::Markdown }, *text)
+                walk(
+                    base,
+                    true,
+                    if *text {
+                        Keep::MarkdownAndText
+                    } else {
+                        Keep::Markdown
+                    },
+                    *text,
+                )
             }
             Want::Text { worktree: None } => walk(Path::new(""), true, Keep::Text, true),
-            Want::Text { worktree: Some(wt) } | Want::Worktree { worktree: Some(wt) } | Want::Changes { worktree: wt, .. } => walk(wt, false, Keep::Text, false),
+            Want::Text { worktree: Some(wt) }
+            | Want::Worktree { worktree: Some(wt) }
+            | Want::Changes { worktree: wt, .. } => walk(wt, false, Keep::Text, false),
             Want::Worktree { worktree: None } => None,
         }
     }
@@ -102,7 +121,12 @@ impl Walk {
         if !self.dirs {
             return Vec::new();
         }
-        walked.folders.iter().filter(|f| !f.as_os_str().is_empty()).cloned().collect()
+        walked
+            .folders
+            .iter()
+            .filter(|f| !f.as_os_str().is_empty())
+            .cloned()
+            .collect()
     }
 
     /// The folder `folder` walked again: its files and folders, and the whole of each folder in it
@@ -111,21 +135,42 @@ impl Walk {
     fn folder(&self, folder: &Path, known: &BTreeMap<PathBuf, Option<Id>>) -> Part {
         let at = self.root.join(folder);
         if !at.is_dir() {
-            return Part { folder: folder.to_path_buf(), gone: true, found: Walked::default(), whole: Vec::new() };
+            return Part {
+                folder: folder.to_path_buf(),
+                gone: true,
+                found: Walked::default(),
+                whole: Vec::new(),
+            };
         }
-        let depth = folder.strip_prefix(&self.base).map_or(0, |rel| rel.components().count());
+        let depth = folder
+            .strip_prefix(&self.base)
+            .map_or(0, |rel| rel.components().count());
         let mut builder = self.builder();
         builder.max_depth(Some(depth + 1));
         let near = at.clone();
-        let mut found = self.walk(builder, move |p| near.starts_with(p) || p.parent() == Some(near.as_path()));
-        let new: Vec<PathBuf> = found.folders.iter().filter(|f| f.parent() == Some(folder) && known.get(*f) != found.ids.get(*f)).cloned().collect();
+        let mut found = self.walk(builder, move |p| {
+            near.starts_with(p) || p.parent() == Some(near.as_path())
+        });
+        let new: Vec<PathBuf> = found
+            .folders
+            .iter()
+            .filter(|f| f.parent() == Some(folder) && known.get(*f) != found.ids.get(*f))
+            .cloned()
+            .collect();
         for dir in &new {
             let under = self.root.join(dir);
-            let more = self.walk(self.builder(), move |p| under.starts_with(p) || p.starts_with(&under));
+            let more = self.walk(self.builder(), move |p| {
+                under.starts_with(p) || p.starts_with(&under)
+            });
             found.add(more, |p| p.starts_with(dir));
         }
         found.retain(|p| p.starts_with(folder));
-        Part { folder: folder.to_path_buf(), gone: false, found, whole: new }
+        Part {
+            folder: folder.to_path_buf(),
+            gone: false,
+            found,
+            whole: new,
+        }
     }
 
     /// Walks the folders `folders` of `walked` again after a change, and puts what it found in
@@ -144,23 +189,39 @@ impl Walk {
 
     fn builder(&self) -> ignore::WalkBuilder {
         let mut builder = ignore::WalkBuilder::new(self.root.join(&self.base));
-        builder.hidden(true).git_ignore(true).git_global(true).git_exclude(true).require_git(false).parents(self.parents);
+        builder
+            .hidden(true)
+            .git_ignore(true)
+            .git_global(true)
+            .git_exclude(true)
+            .require_git(false)
+            .parents(self.parents);
         builder
     }
 
     /// The files and the folders of a walk that goes only where `into` says, relative to the root.
-    fn walk(&self, mut builder: ignore::WalkBuilder, into: impl Fn(&Path) -> bool + Send + Sync + 'static) -> Walked {
+    fn walk(
+        &self,
+        mut builder: ignore::WalkBuilder,
+        into: impl Fn(&Path) -> bool + Send + Sync + 'static,
+    ) -> Walked {
         let start = self.root.join(&self.base);
         builder.filter_entry(move |e| e.path() == start || into(e.path()));
         let mut walked = Walked::default();
         for e in builder.build().flatten() {
-            let Ok(rel) = e.path().strip_prefix(&self.root) else { continue };
+            let Ok(rel) = e.path().strip_prefix(&self.root) else {
+                continue;
+            };
             match e.file_type() {
                 Some(t) if t.is_dir() && rel.starts_with(&self.base) => {
-                    walked.ids.insert(rel.to_path_buf(), e.metadata().ok().map(|m| Id::of(&m)));
+                    walked
+                        .ids
+                        .insert(rel.to_path_buf(), e.metadata().ok().map(|m| Id::of(&m)));
                     walked.folders.push(rel.to_path_buf());
                 }
-                Some(t) if t.is_file() && self.keeps(e.path()) => walked.files.push(rel.to_path_buf()),
+                Some(t) if t.is_file() && self.keeps(e.path()) => {
+                    walked.files.push(rel.to_path_buf())
+                }
                 _ => {}
             }
         }
@@ -184,12 +245,18 @@ impl Walked {
     /// The folder of the walk that holds `path`, from `root`.
     pub fn folder_of(&self, root: &Path, path: &Path) -> Option<PathBuf> {
         let folder = path.parent()?.strip_prefix(root).ok()?;
-        self.folders.binary_search_by(|f| f.as_path().cmp(folder)).is_ok().then(|| folder.to_path_buf())
+        self.folders
+            .binary_search_by(|f| f.as_path().cmp(folder))
+            .is_ok()
+            .then(|| folder.to_path_buf())
     }
 
     /// The folders of the walk that hold `paths`, from `root`: the folders that a change walks again.
     pub fn folders_of(&self, root: &Path, paths: &BTreeSet<PathBuf>) -> BTreeSet<PathBuf> {
-        paths.iter().filter_map(|p| self.folder_of(root, p)).collect()
+        paths
+            .iter()
+            .filter_map(|p| self.folder_of(root, p))
+            .collect()
     }
 
     /// Puts the folder that `part` walked again in place of what the walk knew of it; true when
@@ -201,9 +268,20 @@ impl Walked {
             return self.folders.len() != before;
         }
         let now: BTreeSet<&PathBuf> = part.found.folders.iter().collect();
-        let went: Vec<PathBuf> = self.folders.iter().filter(|f| f.parent() == Some(folder) && !now.contains(f)).cloned().collect();
+        let went: Vec<PathBuf> = self
+            .folders
+            .iter()
+            .filter(|f| f.parent() == Some(folder) && !now.contains(f))
+            .cloned()
+            .collect();
         let gone = |p: &Path| went.iter().chain(&part.whole).any(|w| p.starts_with(w));
-        let under_whole = |folders: &[PathBuf]| folders.iter().filter(|f| part.whole.iter().any(|w| f.starts_with(w))).cloned().collect::<Vec<_>>();
+        let under_whole = |folders: &[PathBuf]| {
+            folders
+                .iter()
+                .filter(|f| part.whole.iter().any(|w| f.starts_with(w)))
+                .cloned()
+                .collect::<Vec<_>>()
+        };
         let (was, came) = (under_whole(&self.folders), under_whole(&part.found.folders));
         self.files.retain(|f| f.parent() != Some(folder.as_path()));
         self.retain(|p| !gone(p));
@@ -232,7 +310,11 @@ impl Walked {
 impl Id {
     fn of(meta: &Metadata) -> Id {
         use std::os::unix::fs::MetadataExt;
-        Id { dev: meta.dev(), ino: meta.ino(), born: meta.created().ok() }
+        Id {
+            dev: meta.dev(),
+            ino: meta.ino(),
+            born: meta.created().ok(),
+        }
     }
 }
 

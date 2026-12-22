@@ -1,17 +1,19 @@
 //! The extensions of the text files of a repository that no syntax of zendo covers (SYNTAX-1).
 
+use crate::docs::disk;
+use crate::docs::tree;
+use crate::repo;
+use crate::text::highlight;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
-use crate::repo;
-use crate::docs::tree;
-use crate::docs::disk;
-use crate::text::highlight;
 
 /// The files of one extension that the search reads at most to find one that is text.
 const TRIES: usize = 3;
 
 /// Text files of data with no language to color: logs, locks, tables, sums, leftovers of tools.
-const DATA: [&str; 10] = ["lock", "log", "csv", "tsv", "sum", "pid", "bak", "tmp", "orig", "rej"];
+const DATA: [&str; 10] = [
+    "lock", "log", "csv", "tsv", "sum", "pid", "bak", "tmp", "orig", "rej",
+];
 
 /// What the search knows of an extension.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -36,17 +38,37 @@ fn uncovered_with(root: &Path, declined: &[String], knows: impl Fn(&str) -> bool
     if !repo::is_repo(root) {
         return Vec::new();
     }
-    let declined: BTreeSet<String> = declined.iter().map(|d| d.trim_start_matches('.').to_lowercase()).collect();
+    let declined: BTreeSet<String> = declined
+        .iter()
+        .map(|d| d.trim_start_matches('.').to_lowercase())
+        .collect();
     let mut seen: BTreeMap<String, Seen> = BTreeMap::new();
     for rel in disk::repo_files(root) {
-        let Some(ext) = rel.extension().map(|e| e.to_string_lossy().to_lowercase()) else { continue };
-        let now = *seen.entry(ext.clone()).or_insert_with(|| if declined.contains(&ext) || DATA.contains(&ext.as_str()) || knows(&ext) { Seen::Skip } else { Seen::Binary(0) });
+        let Some(ext) = rel.extension().map(|e| e.to_string_lossy().to_lowercase()) else {
+            continue;
+        };
+        let now = *seen.entry(ext.clone()).or_insert_with(|| {
+            if declined.contains(&ext) || DATA.contains(&ext.as_str()) || knows(&ext) {
+                Seen::Skip
+            } else {
+                Seen::Binary(0)
+            }
+        });
         if let Seen::Binary(tries) = now {
-            let next = if tree::is_text(&root.join(&rel)) { Seen::Text } else if tries + 1 >= TRIES { Seen::Skip } else { Seen::Binary(tries + 1) };
+            let next = if tree::is_text(&root.join(&rel)) {
+                Seen::Text
+            } else if tries + 1 >= TRIES {
+                Seen::Skip
+            } else {
+                Seen::Binary(tries + 1)
+            };
             seen.insert(ext, next);
         }
     }
-    seen.into_iter().filter(|(_, s)| *s == Seen::Text).map(|(ext, _)| ext).collect()
+    seen.into_iter()
+        .filter(|(_, s)| *s == Seen::Text)
+        .map(|(ext, _)| ext)
+        .collect()
 }
 
 #[cfg(test)]

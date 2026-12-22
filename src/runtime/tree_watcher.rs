@@ -4,8 +4,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Receiver;
 
-use notify::{RecursiveMode, Watcher as _, event};
 use super::given_paths::Given;
+use notify::{RecursiveMode, Watcher as _, event};
 use std::fs;
 use std::io::ErrorKind;
 use std::sync::mpsc;
@@ -54,7 +54,11 @@ impl Backend {
 
 /// The limit of the inotify watches of the user; zendo reads the file itself.
 fn limit() -> Option<u64> {
-    fs::read_to_string("/proc/sys/fs/inotify/max_user_watches").ok()?.trim().parse().ok()
+    fs::read_to_string("/proc/sys/fs/inotify/max_user_watches")
+        .ok()?
+        .trim()
+        .parse()
+        .ok()
 }
 
 struct Notify {
@@ -71,7 +75,9 @@ struct Notify {
 impl Watcher for Notify {
     #[cfg(not(target_os = "macos"))]
     fn watch(&mut self, folder: &Path) -> Result<(), Refused> {
-        self.inner.watch(folder, RecursiveMode::NonRecursive).map_err(refused)
+        self.inner
+            .watch(folder, RecursiveMode::NonRecursive)
+            .map_err(refused)
     }
 
     /// A stream watches a folder that no stream holds and all under it: the start of the walk, the
@@ -83,7 +89,9 @@ impl Watcher for Notify {
         if self.roots.iter().any(|root| folder.starts_with(root)) {
             return Ok(());
         }
-        self.inner.watch(folder, RecursiveMode::Recursive).map_err(refused)?;
+        self.inner
+            .watch(folder, RecursiveMode::Recursive)
+            .map_err(refused)?;
         self.given.note(folder);
         self.roots.push(folder.to_path_buf());
         Ok(())
@@ -118,15 +126,30 @@ fn refused(error: notify::Error) -> Refused {
 /// away, and the watches of the paths under it, also when a folder comes back to the path.
 fn drops(kind: &notify::EventKind) -> bool {
     use notify::event::{ModifyKind, RenameMode};
-    matches!(kind, notify::EventKind::Remove(_) | notify::EventKind::Modify(ModifyKind::Name(RenameMode::From | RenameMode::Any)))
+    matches!(
+        kind,
+        notify::EventKind::Remove(_)
+            | notify::EventKind::Modify(ModifyKind::Name(RenameMode::From | RenameMode::Any))
+    )
 }
 
 /// What an event of the watcher tells the source, with its paths in the form the user gave (#214).
 fn heard_of(event: notify::Result<notify::Event>, given: &Given) -> Option<Heard> {
     match event {
         // A read, or a change of the text of a file alone, changes no list of files.
-        Ok(e) if e.kind.is_access() || matches!(e.kind, notify::EventKind::Modify(event::ModifyKind::Data(_))) => None,
-        Ok(e) if !e.need_rescan() && !e.paths.is_empty() => Some(Heard::Paths { dropped: drops(&e.kind), paths: given.all(e.paths) }),
+        Ok(e)
+            if e.kind.is_access()
+                || matches!(
+                    e.kind,
+                    notify::EventKind::Modify(event::ModifyKind::Data(_))
+                ) =>
+        {
+            None
+        }
+        Ok(e) if !e.need_rescan() && !e.paths.is_empty() => Some(Heard::Paths {
+            dropped: drops(&e.kind),
+            paths: given.all(e.paths),
+        }),
         _ => Some(Heard::Lost),
     }
 }
@@ -138,11 +161,17 @@ fn start() -> Result<Started, String> {
     #[cfg(not(target_os = "macos"))]
     drop(given);
     let inner = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-        heard_of(event, &told).into_iter().for_each(|h| drop(tell.send(h)));
+        heard_of(event, &told)
+            .into_iter()
+            .for_each(|h| drop(tell.send(h)));
     })
     .map_err(|e| e.to_string())?;
     #[cfg(target_os = "macos")]
-    let watcher = Notify { inner, given, roots: Vec::new() };
+    let watcher = Notify {
+        inner,
+        given,
+        roots: Vec::new(),
+    };
     #[cfg(not(target_os = "macos"))]
     let watcher = Notify { inner };
     Ok((Box::new(watcher), heard))

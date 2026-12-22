@@ -31,7 +31,10 @@ impl Link {
             ("000000", GITLINK) => None,
             _ => return None,
         };
-        Some(Link { rel: rel.into(), base })
+        Some(Link {
+            rel: rel.into(),
+            base,
+        })
     }
 }
 
@@ -50,14 +53,20 @@ fn checked_out(sub: &Path) -> bool {
 /// of its row (FILES-111). A submodule that is not checked out, or whose repository cannot tell
 /// its changes, as when it lacks the recorded commit, stays one row (FILES-115).
 pub(super) fn expand(dir: &Path, found: Vec<Change>, links: Vec<Link>) -> Vec<Change> {
-    let mut opened: HashMap<PathBuf, Vec<Change>> = links.into_iter().filter_map(|l| opened(dir, l)).collect();
-    found.into_iter().flat_map(|c| opened.remove(&c.rel).unwrap_or_else(|| vec![c])).collect()
+    let mut opened: HashMap<PathBuf, Vec<Change>> =
+        links.into_iter().filter_map(|l| opened(dir, l)).collect();
+    found
+        .into_iter()
+        .flat_map(|c| opened.remove(&c.rel).unwrap_or_else(|| vec![c]))
+        .collect()
 }
 
 /// The changes of the files of the submodule of `link`, under its folder.
 fn opened(dir: &Path, link: Link) -> Option<(PathBuf, Vec<Change>)> {
     let sub = dir.join(&link.rel);
-    let inner = checked_out(&sub).then(|| changes_at(&sub, link.base.as_deref()).ok()).flatten()?;
+    let inner = checked_out(&sub)
+        .then(|| changes_at(&sub, link.base.as_deref()).ok())
+        .flatten()?;
     let under = inner.into_iter().map(|c| c.under(&link.rel)).collect();
     Some((link.rel, under))
 }
@@ -71,9 +80,13 @@ pub(crate) fn holder(dir: &Path, rel: &str) -> Option<(String, String)> {
     if rel.split('/').any(|s| s == "..") {
         return None;
     }
-    let mut splits = rel.match_indices('/').map(|(i, _)| (&rel[..i], &rel[i + 1..]));
+    let mut splits = rel
+        .match_indices('/')
+        .map(|(i, _)| (&rel[..i], &rel[i + 1..]));
     let named = |outer: &str| !matches!(outer.rsplit('/').next(), Some("" | "."));
-    splits.find(|(outer, _)| named(outer) && checked_out(&dir.join(outer))).map(|(o, r)| (o.to_string(), r.to_string()))
+    splits
+        .find(|(outer, _)| named(outer) && checked_out(&dir.join(outer)))
+        .map(|(o, r)| (o.to_string(), r.to_string()))
 }
 
 #[cfg(test)]

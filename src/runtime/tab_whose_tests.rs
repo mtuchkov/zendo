@@ -1,20 +1,31 @@
 use super::{Facts, Nested, Path, PathBuf, facts, perform, rules};
-use crate::test_folder;
-use crate::core::{app, docs, tabs};
 use crate::core::tabs::whose;
+use crate::core::{app, docs, tabs};
 use crate::runtime::perform as runtime_perform;
+use crate::test_folder;
 use std::fs as std_fs;
 #[cfg(unix)]
 use std::os::unix::fs as unix_fs;
 
 /// The facts of a file of the checkout that the disk tells nothing more of.
-const PLAIN: Facts = Facts { inside: true, in_git: false, nested: None, ignored: false };
+const PLAIN: Facts = Facts {
+    inside: true,
+    in_git: false,
+    nested: None,
+    ignored: false,
+};
 /// The facts of a file of the checkout that git ignores.
-const IGNORED: Facts = Facts { ignored: true, ..PLAIN };
+const IGNORED: Facts = Facts {
+    ignored: true,
+    ..PLAIN
+};
 
 /// The facts of a file in a folder with the `.git` `nested`.
 fn nested(nested: Nested) -> Facts {
-    Facts { nested: Some(nested), ..PLAIN }
+    Facts {
+        nested: Some(nested),
+        ..PLAIN
+    }
 }
 
 /// A checkout of this test in a folder of its own, without what an earlier run left: `.gitignore`
@@ -53,11 +64,23 @@ fn write(path: &Path, text: &str) {
 #[test]
 fn a_file_that_git_ignores_is_told() {
     let d = checkout("ignored");
-    assert_eq!(facts_of(&d, &d.join("target/debug/build/x/out/gen.rs")), IGNORED, "the output of a build script");
-    assert_eq!(facts_of(&d, &d.join("docs/a.tmp")), IGNORED, "the rule of the .gitignore of its folder");
+    assert_eq!(
+        facts_of(&d, &d.join("target/debug/build/x/out/gen.rs")),
+        IGNORED,
+        "the output of a build script"
+    );
+    assert_eq!(
+        facts_of(&d, &d.join("docs/a.tmp")),
+        IGNORED,
+        "the rule of the .gitignore of its folder"
+    );
     assert_eq!(facts_of(&d, &d.join("src/main.rs")), PLAIN);
     assert_eq!(facts_of(&d, &d.join("docs/a.md")), PLAIN);
-    assert_eq!(facts_of(&d, &d.join(".github/ci.yml")), PLAIN, "a hidden file that git tracks");
+    assert_eq!(
+        facts_of(&d, &d.join(".github/ci.yml")),
+        PLAIN,
+        "a hidden file that git tracks"
+    );
     let _ = std_fs::remove_dir_all(&d);
 }
 
@@ -67,13 +90,27 @@ fn a_file_that_git_ignores_is_told() {
 fn the_folder_of_a_submodule_is_told() {
     let d = checkout("submodule");
     write(&d.join(".git/modules/lib/HEAD"), "ref: refs/heads/main\n");
-    write(&d.join("vendor/lib/.git"), "gitdir: ../../.git/modules/lib\n");
+    write(
+        &d.join("vendor/lib/.git"),
+        "gitdir: ../../.git/modules/lib\n",
+    );
     write(&d.join("vendor/lib/src/lib.rs"), "pub fn f() {}\n");
-    write(&d.join(".gitmodules"), "[submodule \"old\"]\n\tpath = vendor/old\n\turl = https://example.com/old\n");
+    write(
+        &d.join(".gitmodules"),
+        "[submodule \"old\"]\n\tpath = vendor/old\n\turl = https://example.com/old\n",
+    );
     write(&d.join("vendor/old/.git/HEAD"), "ref: refs/heads/main\n");
     write(&d.join("vendor/old/a.rs"), "\n");
-    assert_eq!(facts_of(&d, &d.join("vendor/lib/src/lib.rs")), nested(Nested::GitFile), "a .git file into .git/modules");
-    assert_eq!(facts_of(&d, &d.join("vendor/old/a.rs")), nested(Nested::Listed), "a .git folder that .gitmodules names");
+    assert_eq!(
+        facts_of(&d, &d.join("vendor/lib/src/lib.rs")),
+        nested(Nested::GitFile),
+        "a .git file into .git/modules"
+    );
+    assert_eq!(
+        facts_of(&d, &d.join("vendor/old/a.rs")),
+        nested(Nested::Listed),
+        "a .git folder that .gitmodules names"
+    );
     let _ = std_fs::remove_dir_all(&d);
 }
 
@@ -84,16 +121,34 @@ fn the_folder_of_a_submodule_is_told() {
 fn another_checkout_inside_the_checkout_is_told() {
     let d = checkout("worktree");
     write(&d.join(".git/worktrees/3/commondir"), "../..\n");
-    write(&d.join(".worktrees/3/.git"), &format!("gitdir: {}\n", d.join(".git/worktrees/3").display()));
+    write(
+        &d.join(".worktrees/3/.git"),
+        &format!("gitdir: {}\n", d.join(".git/worktrees/3").display()),
+    );
     write(&d.join(".worktrees/3/src/main.rs"), "fn main() {}\n");
     // A worktree whose admin folder is gone still points into `worktrees`.
     write(&d.join("nested/.git"), "gitdir: ../.git/worktrees/nested\n");
     write(&d.join("nested/n.md"), "# N\n");
     write(&d.join("clone/.git/HEAD"), "ref: refs/heads/main\n");
     write(&d.join("clone/c.md"), "# C\n");
-    assert_eq!(facts_of(&d, &d.join(".worktrees/3/src/main.rs")), Facts { ignored: true, ..nested(Nested::Worktree) }, "a worktree of another session in an ignored folder");
-    assert_eq!(facts_of(&d, &d.join("nested/n.md")), nested(Nested::Worktree), "a worktree in a folder of the checkout");
-    assert_eq!(facts_of(&d, &d.join("clone/c.md")), nested(Nested::Unlisted), "a clone that no .gitmodules names");
+    assert_eq!(
+        facts_of(&d, &d.join(".worktrees/3/src/main.rs")),
+        Facts {
+            ignored: true,
+            ..nested(Nested::Worktree)
+        },
+        "a worktree of another session in an ignored folder"
+    );
+    assert_eq!(
+        facts_of(&d, &d.join("nested/n.md")),
+        nested(Nested::Worktree),
+        "a worktree in a folder of the checkout"
+    );
+    assert_eq!(
+        facts_of(&d, &d.join("clone/c.md")),
+        nested(Nested::Unlisted),
+        "a clone that no .gitmodules names"
+    );
     let _ = std_fs::remove_dir_all(&d);
 }
 
@@ -103,11 +158,18 @@ fn another_checkout_inside_the_checkout_is_told() {
 fn the_main_checkout_is_outside_the_checkout_of_a_worktree() {
     let d = checkout("main");
     write(&d.join(".git/worktrees/3/commondir"), "../..\n");
-    write(&d.join(".worktrees/3/.git"), &format!("gitdir: {}\n", d.join(".git/worktrees/3").display()));
+    write(
+        &d.join(".worktrees/3/.git"),
+        &format!("gitdir: {}\n", d.join(".git/worktrees/3").display()),
+    );
     write(&d.join(".worktrees/3/src/main.rs"), "fn main() {}\n");
     let session = d.join(".worktrees/3");
     assert_eq!(facts_of(&session, &d.join("src/main.rs")), Facts::default());
-    assert_eq!(facts_of(&session, &session.join("src/main.rs")), PLAIN, "its own file");
+    assert_eq!(
+        facts_of(&session, &session.join("src/main.rs")),
+        PLAIN,
+        "its own file"
+    );
     let _ = std_fs::remove_dir_all(&d);
 }
 
@@ -116,7 +178,11 @@ fn the_main_checkout_is_outside_the_checkout_of_a_worktree() {
 fn a_file_that_is_not_there_tells_nothing() {
     let d = checkout("missing");
     assert_eq!(facts_of(&d, &d.join("docs/gone.md")), PLAIN);
-    assert_eq!(facts_of(&d, &d.join("docs/gone.tmp")), PLAIN, "not ignored: not there");
+    assert_eq!(
+        facts_of(&d, &d.join("docs/gone.tmp")),
+        PLAIN,
+        "not ignored: not there"
+    );
     let _ = std_fs::remove_dir_all(&d);
 }
 
@@ -127,10 +193,32 @@ fn a_file_that_is_not_there_tells_nothing() {
 fn the_answer_returns_the_question() {
     let d = checkout("answer");
     let ticket = app::Latest::<()>::default().start().0;
-    let files = whose::Files { checkout: d.clone(), tabs: vec![("src/main.rs".into(), d.join("src/main.rs")), ("target/debug/build/x/out/gen.rs".into(), d.join("target/debug/build/x/out/gen.rs"))], ..Default::default() };
-    let tabs::News::Whose { session, ticket: told, files: named, facts, rules } = perform(2, ticket, files.clone(), false);
-    assert!(rules.contains(&d.join(".gitignore")) && rules.contains(&d.join("src/.gitignore")), "the rule files: {rules:?}");
-    assert_eq!((session, told, named, facts), (2, ticket, files, vec![PLAIN, IGNORED]));
+    let files = whose::Files {
+        checkout: d.clone(),
+        tabs: vec![
+            ("src/main.rs".into(), d.join("src/main.rs")),
+            (
+                "target/debug/build/x/out/gen.rs".into(),
+                d.join("target/debug/build/x/out/gen.rs"),
+            ),
+        ],
+        ..Default::default()
+    };
+    let tabs::News::Whose {
+        session,
+        ticket: told,
+        files: named,
+        facts,
+        rules,
+    } = perform(2, ticket, files.clone(), false);
+    assert!(
+        rules.contains(&d.join(".gitignore")) && rules.contains(&d.join("src/.gitignore")),
+        "the rule files: {rules:?}"
+    );
+    assert_eq!(
+        (session, told, named, facts),
+        (2, ticket, files, vec![PLAIN, IGNORED])
+    );
     let _ = std_fs::remove_dir_all(&d);
 }
 
@@ -139,11 +227,22 @@ fn the_answer_returns_the_question() {
 #[test]
 fn a_path_through_dot_dot_has_the_facts_of_its_file() {
     let d = checkout("dot-dot");
-    assert_eq!(facts_of(&d, &d.join("docs/../target/debug/build/x/out/gen.rs")), IGNORED);
+    assert_eq!(
+        facts_of(&d, &d.join("docs/../target/debug/build/x/out/gen.rs")),
+        IGNORED
+    );
     assert_eq!(facts_of(&d, &d.join("docs/../src/main.rs")), PLAIN);
     assert_eq!(facts_of(&d, &d.join("docs/./a.md")), PLAIN);
-    assert_eq!(facts_of(&d, &d.join("../outside.md")), Facts::default(), "out of the checkout");
-    assert_eq!(facts_of(&d, &d.join("docs/../../outside.md")), Facts::default(), "out of the checkout");
+    assert_eq!(
+        facts_of(&d, &d.join("../outside.md")),
+        Facts::default(),
+        "out of the checkout"
+    );
+    assert_eq!(
+        facts_of(&d, &d.join("docs/../../outside.md")),
+        Facts::default(),
+        "out of the checkout"
+    );
     let _ = std_fs::remove_dir_all(&d);
 }
 
@@ -168,11 +267,22 @@ fn a_git_link_and_a_quoted_submodule_path_count() {
     write(&d.join("elsewhere/HEAD"), "ref: refs/heads/main\n");
     write(&d.join("linked/l.md"), "# L\n");
     unix_fs::symlink(d.join("elsewhere"), d.join("linked/.git")).unwrap();
-    write(&d.join(".gitmodules"), "[submodule \"q\"]\n\tpath = \"vendor/quoted/\"\n");
+    write(
+        &d.join(".gitmodules"),
+        "[submodule \"q\"]\n\tpath = \"vendor/quoted/\"\n",
+    );
     write(&d.join("vendor/quoted/.git/HEAD"), "ref: refs/heads/main\n");
     write(&d.join("vendor/quoted/q.rs"), "\n");
-    assert_eq!(facts_of(&d, &d.join("linked/l.md")), nested(Nested::Unlisted), "a .git link to a git folder: a clone");
-    assert_eq!(facts_of(&d, &d.join("vendor/quoted/q.rs")), nested(Nested::Listed), "a quoted path with a / at its end");
+    assert_eq!(
+        facts_of(&d, &d.join("linked/l.md")),
+        nested(Nested::Unlisted),
+        "a .git link to a git folder: a clone"
+    );
+    assert_eq!(
+        facts_of(&d, &d.join("vendor/quoted/q.rs")),
+        nested(Nested::Listed),
+        "a quoted path with a / at its end"
+    );
     let _ = std_fs::remove_dir_all(&d);
 }
 
@@ -191,9 +301,26 @@ fn an_ignore_file_that_git_does_not_read_does_not_count() {
 #[test]
 fn the_rule_files_of_the_files_are_listed() {
     let d = checkout("rules");
-    let files = [d.join("target/debug/build/x/out/gen.rs"), d.join("docs/a.md"), d.join("../outside.md")];
+    let files = [
+        d.join("target/debug/build/x/out/gen.rs"),
+        d.join("docs/a.md"),
+        d.join("../outside.md"),
+    ];
     let listed = rules(&d, files.iter(), false);
-    let want: Vec<PathBuf> = [".git/info/exclude", ".gitignore", ".gitmodules", "docs/.gitignore", "target/.gitignore", "target/debug/.gitignore", "target/debug/build/.gitignore", "target/debug/build/x/.gitignore", "target/debug/build/x/out/.gitignore"].iter().map(|p| d.join(p)).collect();
+    let want: Vec<PathBuf> = [
+        ".git/info/exclude",
+        ".gitignore",
+        ".gitmodules",
+        "docs/.gitignore",
+        "target/.gitignore",
+        "target/debug/.gitignore",
+        "target/debug/build/.gitignore",
+        "target/debug/build/x/.gitignore",
+        "target/debug/build/x/out/.gitignore",
+    ]
+    .iter()
+    .map(|p| d.join(p))
+    .collect();
     assert_eq!(listed, want);
     let _ = std_fs::remove_dir_all(&d);
 }
@@ -203,7 +330,10 @@ fn the_rule_files_of_the_files_are_listed() {
 fn the_exclude_file_of_a_worktree_is_the_one_of_its_repository() {
     let d = checkout("rules-worktree");
     write(&d.join(".git/worktrees/3/commondir"), "../..\n");
-    write(&d.join(".worktrees/3/.git"), &format!("gitdir: {}\n", d.join(".git/worktrees/3").display()));
+    write(
+        &d.join(".worktrees/3/.git"),
+        &format!("gitdir: {}\n", d.join(".git/worktrees/3").display()),
+    );
     let wt = d.join(".worktrees/3");
     let listed = rules(&wt, [wt.join("a.md")].iter(), false);
     assert!(listed.contains(&d.join(".git/info/exclude")), "{listed:?}");
@@ -214,9 +344,26 @@ fn the_exclude_file_of_a_worktree_is_the_one_of_its_repository() {
 #[test]
 fn an_answer_without_the_global_gitignore_does_not_list_it() {
     let d = checkout("no-global");
-    let files = whose::Files { checkout: d.clone(), tabs: vec![("src/main.rs".into(), d.join("src/main.rs"))], ..Default::default() };
-    let tabs::News::Whose { rules, .. } = perform(0, app::Latest::<()>::default().start().0, files.clone(), false);
-    assert_eq!(rules, [d.join(".git/info/exclude"), d.join(".gitignore"), d.join(".gitmodules"), d.join("src/.gitignore")]);
+    let files = whose::Files {
+        checkout: d.clone(),
+        tabs: vec![("src/main.rs".into(), d.join("src/main.rs"))],
+        ..Default::default()
+    };
+    let tabs::News::Whose { rules, .. } = perform(
+        0,
+        app::Latest::<()>::default().start().0,
+        files.clone(),
+        false,
+    );
+    assert_eq!(
+        rules,
+        [
+            d.join(".git/info/exclude"),
+            d.join(".gitignore"),
+            d.join(".gitmodules"),
+            d.join("src/.gitignore")
+        ]
+    );
     let _ = std_fs::remove_dir_all(&d);
 }
 
@@ -227,12 +374,34 @@ fn an_answer_without_the_global_gitignore_does_not_list_it() {
 fn perform_gives_the_question_of_the_tabs_to_the_look() {
     let d = checkout("perform");
     let ticket = app::Latest::<()>::default().start().0;
-    let files = whose::Files { checkout: d.clone(), tabs: vec![("src/main.rs".into(), d.join("src/main.rs"))], ..Default::default() };
-    let ask = app::Cmd::docs(docs::Cmd::Tabs { session: 1, ask: tabs::Cmd::Whose { ticket, files: files.clone() } });
-    let context = runtime_perform::Context { global_ignore: false, ..Default::default() };
+    let files = whose::Files {
+        checkout: d.clone(),
+        tabs: vec![("src/main.rs".into(), d.join("src/main.rs"))],
+        ..Default::default()
+    };
+    let ask = app::Cmd::docs(docs::Cmd::Tabs {
+        session: 1,
+        ask: tabs::Cmd::Whose {
+            ticket,
+            files: files.clone(),
+        },
+    });
+    let context = runtime_perform::Context {
+        global_ignore: false,
+        ..Default::default()
+    };
     let answers = runtime_perform::perform(ask, &context);
-    let whose = tabs::News::Whose { session: 1, ticket, files, facts: vec![PLAIN], rules: rules(&d, [d.join("src/main.rs")].iter(), false) };
-    assert!(matches!(&answers[..], [app::Msg::Docs(docs::News::Tabs(news))] if *news == whose), "{answers:?}");
+    let whose = tabs::News::Whose {
+        session: 1,
+        ticket,
+        files,
+        facts: vec![PLAIN],
+        rules: rules(&d, [d.join("src/main.rs")].iter(), false),
+    };
+    assert!(
+        matches!(&answers[..], [app::Msg::Docs(docs::News::Tabs(news))] if *news == whose),
+        "{answers:?}"
+    );
     let _ = std_fs::remove_dir_all(&d);
 }
 

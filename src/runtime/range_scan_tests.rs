@@ -1,13 +1,13 @@
 use super::{Failure, File, LineIndex, Path, Scan, SeekFrom, Sum, scan, scan_open, stamp};
-use std::io::Seek;
 use crate::test_folder;
-use crate::text::windows::BLOCK;
 use crate::testing::waits;
-use std::{fs, slice};
+use crate::text::windows::BLOCK;
 use std::fs::OpenOptions;
+use std::io::Seek;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+use std::{fs, slice};
 
 /// A folder of the test with the file `doc.md` that holds `text`.
 fn file_with(name: &str, text: &[u8]) -> PathBuf {
@@ -20,7 +20,12 @@ fn file_with(name: &str, text: &[u8]) -> PathBuf {
 
 fn append(path: &Path, text: &[u8]) {
     use std::io::Write;
-    OpenOptions::new().append(true).open(path).unwrap().write_all(text).unwrap();
+    OpenOptions::new()
+        .append(true)
+        .open(path)
+        .unwrap()
+        .write_all(text)
+        .unwrap();
 }
 
 /// Writes `text` over the bytes of the file from `at`, in place: the inode stays.
@@ -34,7 +39,11 @@ fn write_at(path: &Path, at: u64, text: &[u8]) {
 /// A text of `blocks` blocks of the index and `extra` bytes, with lines that cross the blocks.
 fn long(blocks: usize, extra: usize) -> Vec<u8> {
     let line = format!("{}\n", "x".repeat(999)).into_bytes();
-    line.iter().copied().cycle().take(blocks * BLOCK as usize + extra).collect()
+    line.iter()
+        .copied()
+        .cycle()
+        .take(blocks * BLOCK as usize + extra)
+        .collect()
 }
 
 fn whole(path: &Path) -> Scan {
@@ -50,7 +59,15 @@ fn the_scan_sums_each_block() {
     let found = scan(&path, None, &[]).unwrap();
     let mut index = LineIndex::default();
     index.push(&text);
-    assert_eq!((found.scan.index, found.grown, found.more, found.scan.stamp.len), (index, false, false, text.len() as u64));
+    assert_eq!(
+        (
+            found.scan.index,
+            found.grown,
+            found.more,
+            found.scan.stamp.len
+        ),
+        (index, false, false, text.len() as u64)
+    );
     let sums: Vec<u64> = text.chunks(BLOCK as usize).map(Sum::of).collect();
     assert_eq!(found.scan.sums, sums);
 }
@@ -80,11 +97,17 @@ fn a_change_before_the_old_end_scans_the_whole_file() {
     assert!(!found.grown);
     assert_eq!(found.scan, whole(&path));
     fs::write(&path, &text).unwrap();
-    assert!(!scan(&path, Some(first.clone()), &[]).unwrap().grown, "a file of the same size");
+    assert!(
+        !scan(&path, Some(first.clone()), &[]).unwrap().grown,
+        "a file of the same size"
+    );
     let other = path.with_file_name("other.md");
     fs::write(&other, [&text[..], b"more\n"].concat()).unwrap();
     fs::rename(&other, &path).unwrap();
-    assert!(!scan(&path, Some(first), &[]).unwrap().grown, "another file");
+    assert!(
+        !scan(&path, Some(first), &[]).unwrap().grown,
+        "another file"
+    );
 }
 
 // A6b draft (read off the loop), A6W-30: a rewrite in place of a block that a window holds, plus
@@ -99,7 +122,12 @@ fn a_rewrite_of_a_held_block_and_an_append_scans_the_whole_file() {
     let found = scan(&path, Some(first.clone()), slice::from_ref(&(0..BLOCK / 2))).unwrap();
     assert!(!found.grown);
     assert_eq!(found.scan, whole(&path));
-    assert!(scan(&path, Some(first), slice::from_ref(&(BLOCK..2 * BLOCK))).unwrap().grown, "block 0 is checked by its read");
+    assert!(
+        scan(&path, Some(first), slice::from_ref(&(BLOCK..2 * BLOCK)))
+            .unwrap()
+            .grown,
+        "block 0 is checked by its read"
+    );
 }
 
 // A6b draft (read off the loop), A6W-30: when the old length ends on a block edge, the block
@@ -125,7 +153,10 @@ fn a_file_that_grows_during_its_scan_has_more() {
     append(&path, b"more\n");
     let found = scan_open(file, &path, before, (None, &[])).unwrap();
     assert!(found.more && !found.grown);
-    assert_eq!((found.scan.stamp, found.scan.index.bytes()), (before, text.len() as u64));
+    assert_eq!(
+        (found.scan.stamp, found.scan.index.bytes()),
+        (before, text.len() as u64)
+    );
     let file = File::open(&path).unwrap();
     let before = stamp(&file.metadata().unwrap());
     // The rewrite again until the clock of the file system moves the stamp.
@@ -133,7 +164,11 @@ fn a_file_that_grows_during_its_scan_has_more() {
         write_at(&path, 0, b"y");
         stamp(&fs::metadata(&path).unwrap()) != before
     });
-    assert_eq!(scan_open(file, &path, before, (None, &[])).err(), Some(Failure::Changed), "a rewrite is a change");
+    assert_eq!(
+        scan_open(file, &path, before, (None, &[])).err(),
+        Some(Failure::Changed),
+        "a rewrite is a change"
+    );
 }
 
 // A6b draft (read off the loop), A6W-21, TICKET-10: a scan whose task the core cancelled stops.
@@ -142,5 +177,8 @@ fn a_cancelled_scan_stops() {
     let path = file_with("zendo-range-scan-stop", &long(1, 100));
     let flag = Arc::new(AtomicBool::new(true));
     let answer = super::super::abort::running(Some(flag), || scan(&path, None, &[]));
-    assert_eq!(answer.err(), Some(Failure::Failed("the scan was cancelled".into())));
+    assert_eq!(
+        answer.err(),
+        Some(Failure::Failed("the scan was cancelled".into()))
+    );
 }

@@ -12,8 +12,8 @@ use std::path::Path;
 
 use super::block_sum::Sum;
 use super::range_scan::scan;
-use crate::core::large::{self, Check, Failure, News, Stamp};
 use crate::core::app;
+use crate::core::large::{self, Check, Failure, News, Stamp};
 use std::{fs, io};
 
 /// The most bytes that one read reads: far more than the ring of a document holds.
@@ -22,14 +22,64 @@ pub const MAX_READ: u64 = 256 << 20;
 /// Does one command of a large document; a save takes the lock of the file in `locks` (DOC-31).
 pub fn perform(command: large::Cmd, locks: &Path) -> News {
     match command {
-        large::Cmd::Save { doc, ticket, path, draft } => News::Saved { doc, ticket, answer: super::large_save::save(locks, &path, &draft).map_err(|error| error.to_string()), path },
-        large::Cmd::Index { doc, ticket, path, known, held } => match scan(&path, known.map(|known| *known), &held) {
-            Ok(found) => News::Indexed { doc, ticket, answer: Ok(Box::new(found.scan)), grown: found.grown, more: found.more },
-            Err(failure) => News::Indexed { doc, ticket, answer: Err(failure), grown: false, more: false },
+        large::Cmd::Save {
+            doc,
+            ticket,
+            path,
+            draft,
+        } => News::Saved {
+            doc,
+            ticket,
+            answer: super::large_save::save(locks, &path, &draft)
+                .map_err(|error| error.to_string()),
+            path,
         },
-        large::Cmd::Read { doc, part, ticket, path, read, check } => match read_range(&path, read.bytes.clone(), &check) {
-            Ok((text, grown)) => News::Read { doc, part, ticket, read, answer: Ok(text), grown },
-            Err(failure) => News::Read { doc, part, ticket, read, answer: Err(failure), grown: false },
+        large::Cmd::Index {
+            doc,
+            ticket,
+            path,
+            known,
+            held,
+        } => match scan(&path, known.map(|known| *known), &held) {
+            Ok(found) => News::Indexed {
+                doc,
+                ticket,
+                answer: Ok(Box::new(found.scan)),
+                grown: found.grown,
+                more: found.more,
+            },
+            Err(failure) => News::Indexed {
+                doc,
+                ticket,
+                answer: Err(failure),
+                grown: false,
+                more: false,
+            },
+        },
+        large::Cmd::Read {
+            doc,
+            part,
+            ticket,
+            path,
+            read,
+            check,
+        } => match read_range(&path, read.bytes.clone(), &check) {
+            Ok((text, grown)) => News::Read {
+                doc,
+                part,
+                ticket,
+                read,
+                answer: Ok(text),
+                grown,
+            },
+            Err(failure) => News::Read {
+                doc,
+                part,
+                ticket,
+                read,
+                answer: Err(failure),
+                grown: false,
+            },
         },
     }
 }
@@ -45,11 +95,19 @@ pub fn stamp(metadata: &Metadata) -> Stamp {
     #[cfg(unix)]
     let (changed, file) = {
         use std::os::unix::fs::MetadataExt;
-        (Some((metadata.ctime(), metadata.ctime_nsec())), Some((metadata.dev(), metadata.ino())))
+        (
+            Some((metadata.ctime(), metadata.ctime_nsec())),
+            Some((metadata.dev(), metadata.ino())),
+        )
     };
     #[cfg(not(unix))]
     let (changed, file) = (None, None);
-    Stamp { len: metadata.len(), modified: metadata.modified().ok(), changed, file }
+    Stamp {
+        len: metadata.len(),
+        modified: metadata.modified().ok(),
+        changed,
+        file,
+    }
 }
 
 pub(super) fn failed(error: &io::Error) -> Failure {
@@ -67,15 +125,23 @@ fn same(file: &File, path: &Path, stamp: &Stamp) -> Result<Option<bool>, Failure
     let open = self::stamp(&file.metadata().map_err(|error| failed(&error))?);
     let named = fs::metadata(path).map(|named| self::stamp(&named)).ok();
     let fits = |now: &Stamp| *now == *stamp || grew(stamp, now);
-    Ok((fits(&open) && named.as_ref().is_some_and(fits)).then(|| open != *stamp || named != Some(*stamp)))
+    Ok((fits(&open) && named.as_ref().is_some_and(fits))
+        .then(|| open != *stamp || named != Some(*stamp)))
 }
 
 /// The bytes `bytes` of the file at `path`, if the file is still the file that `check` names, and
 /// whether the file grew since the scan.
-pub fn read_range(path: &Path, bytes: Range<u64>, check: &Check) -> Result<(Vec<u8>, bool), Failure> {
+pub fn read_range(
+    path: &Path,
+    bytes: Range<u64>,
+    check: &Check,
+) -> Result<(Vec<u8>, bool), Failure> {
     let length = bytes.end.saturating_sub(bytes.start);
     if bytes.end > check.stamp.len || length > MAX_READ {
-        return Err(Failure::Past { end: bytes.end, len: check.stamp.len });
+        return Err(Failure::Past {
+            end: bytes.end,
+            len: check.stamp.len,
+        });
     }
     let mut file = match File::open(path) {
         // A file that is gone is a change: the scan tells it (A6W-24).
@@ -85,15 +151,21 @@ pub fn read_range(path: &Path, bytes: Range<u64>, check: &Check) -> Result<(Vec<
     if same(&file, path, &check.stamp)?.is_none() {
         return Err(Failure::Changed);
     }
-    file.seek(SeekFrom::Start(bytes.start)).map_err(|error| failed(&error))?;
+    file.seek(SeekFrom::Start(bytes.start))
+        .map_err(|error| failed(&error))?;
     let mut text = Vec::with_capacity(usize::try_from(length).unwrap_or(0));
     for block in blocks(&bytes, check.block.max(1)) {
         if super::abort::stopped() {
             return Err(Failure::Failed("the read was cancelled".into()));
         }
         let from = text.len();
-        (&mut file).take(block.end - block.start).read_to_end(&mut text).map_err(|error| failed(&error))?;
-        if (text.len() - from) as u64 != block.end - block.start || !sum_fits(check, &block, &text[from..]) {
+        (&mut file)
+            .take(block.end - block.start)
+            .read_to_end(&mut text)
+            .map_err(|error| failed(&error))?;
+        if (text.len() - from) as u64 != block.end - block.start
+            || !sum_fits(check, &block, &text[from..])
+        {
             return Err(Failure::Changed);
         }
     }
@@ -104,15 +176,22 @@ pub fn read_range(path: &Path, bytes: Range<u64>, check: &Check) -> Result<(Vec<
 /// The parts of `bytes` in each block of `block` bytes.
 fn blocks(bytes: &Range<u64>, block: u64) -> impl Iterator<Item = Range<u64>> + use<> {
     let (start, end) = (bytes.start, bytes.end);
-    (start / block..end.div_ceil(block)).map(move |n| (n * block).max(start)..((n + 1) * block).min(end))
+    (start / block..end.div_ceil(block))
+        .map(move |n| (n * block).max(start)..((n + 1) * block).min(end))
 }
 
 /// Whether `text`, the bytes `part` of one block, has the sum of the scan: a part that is not the
 /// whole block as the scan summed it is not checked (a block longer than the window).
 fn sum_fits(check: &Check, part: &Range<u64>, text: &[u8]) -> bool {
     let n = part.start / check.block.max(1);
-    let whole = part.start == n * check.block && part.end == ((n + 1) * check.block).min(check.stamp.len);
-    let Some(sum) = n.checked_sub(check.first).and_then(|at| check.sums.get(usize::try_from(at).ok()?)) else { return true };
+    let whole =
+        part.start == n * check.block && part.end == ((n + 1) * check.block).min(check.stamp.len);
+    let Some(sum) = n
+        .checked_sub(check.first)
+        .and_then(|at| check.sums.get(usize::try_from(at).ok()?))
+    else {
+        return true;
+    };
     !whole || Sum::of(text) == *sum
 }
 

@@ -5,8 +5,8 @@ use std::io::Write;
 
 use super::{shown, sound};
 use crate::core::app::{Cmd, SafeCmd};
-use crate::runtime::{Executor, frames, pointer};
 use crate::core::{attention, copies, fonts, look, sound as core_sound};
+use crate::runtime::{Executor, frames, pointer};
 use crate::text::select;
 use std::io;
 use std::sync::Mutex;
@@ -49,7 +49,11 @@ fn run_to(executor: &Executor, commands: Vec<Cmd>, out: &mut impl Write, played:
             // read gives the message of the pointer, which the loop wraps once (ADR 0043).
             Cmd::Pointer(ask) => {
                 let shown = shown();
-                executor.tell(pointer::screen_text(shown.frame.as_ref(), &shown.mouse, ask));
+                executor.tell(pointer::screen_text(
+                    shown.frame.as_ref(),
+                    &shown.mouse,
+                    ask,
+                ));
             }
             other => executor.run(other),
         }
@@ -61,8 +65,12 @@ fn run_to(executor: &Executor, commands: Vec<Cmd>, out: &mut impl Write, played:
 /// other safe command.
 fn bytes(command: SafeCmd, played: fn() -> bool) -> Option<Vec<u8>> {
     match command {
-        SafeCmd::Look(look::SafeCmd::Fonts(fonts::SafeCmd::Escape(text))) => Some(text.into_bytes()),
-        SafeCmd::Sound(core_sound::SafeCmd::Attention(attention::SafeCmd::Ring)) => (!played()).then(|| sound::BELL.to_vec()),
+        SafeCmd::Look(look::SafeCmd::Fonts(fonts::SafeCmd::Escape(text))) => {
+            Some(text.into_bytes())
+        }
+        SafeCmd::Sound(core_sound::SafeCmd::Attention(attention::SafeCmd::Ring)) => {
+            (!played()).then(|| sound::BELL.to_vec())
+        }
         _ => None,
     }
 }

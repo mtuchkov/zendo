@@ -7,10 +7,21 @@
 //! the telemetry folder, and removes that folder at its end: the folder of the given file and the
 //! file stay as they are (A6W-181).
 use super::start::begin_with;
+use super::{
+    App, Duration, Event, Executor, Input, Instant, Msg, Result, Start, clock, mpsc, run_on,
+};
+use crate::core::app;
 use crate::core::app::query;
-use super::{App, Duration, Event, Executor, Input, Instant, Msg, Result, Start, clock, mpsc, run_on};
+use crate::core::app::{Focus, new, step};
+use crate::core::docs::{LibraryPlain, PlainMsg};
+use crate::core::pointer;
+use crate::core::shared::FileRequest;
+use crate::runtime::budget::Budget;
 use crate::runtime::frames::Hold;
 use crate::runtime::perform::Context;
+use crate::runtime::syntax_load;
+use crate::setup::config::{self, layers};
+use crate::{atomic, runtime, telemetry, test_folder};
 use ratatui::backend::{Backend, ClearType, TestBackend, WindowSize};
 use ratatui::buffer::Cell;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -18,15 +29,6 @@ use ratatui::layout::{Position, Size};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
-use crate::{atomic, runtime, telemetry, test_folder};
-use crate::core::app;
-use crate::core::app::{Focus, new, step};
-use crate::core::docs::{LibraryPlain, PlainMsg};
-use crate::core::pointer;
-use crate::core::shared::FileRequest;
-use crate::runtime::syntax_load;
-use crate::runtime::budget::Budget;
-use crate::setup::config::{self, layers};
 use std::{env, fs, io, process, thread};
 use tokio::{task, time};
 
@@ -43,7 +45,10 @@ struct Watched(TestBackend, Frames);
 impl Backend for Watched {
     type Error = <TestBackend as Backend>::Error;
 
-    fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(&mut self, content: I) -> Result<(), Self::Error> {
+    fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(
+        &mut self,
+        content: I,
+    ) -> Result<(), Self::Error> {
         self.0.draw(content)
     }
     fn hide_cursor(&mut self) -> Result<(), Self::Error> {
@@ -71,7 +76,13 @@ impl Backend for Watched {
         self.0.window_size()
     }
     fn flush(&mut self) -> Result<(), Self::Error> {
-        let text: String = self.0.buffer().content().chunks(usize::from(WIDTH)).map(|row| row.iter().map(Cell::symbol).collect::<String>() + "\n").collect();
+        let text: String = self
+            .0
+            .buffer()
+            .content()
+            .chunks(usize::from(WIDTH))
+            .map(|row| row.iter().map(Cell::symbol).collect::<String>() + "\n")
+            .collect();
         let mut frames = self.1.lock().unwrap();
         frames.push_back((Instant::now(), text));
         if frames.len() > 256 {
@@ -90,7 +101,10 @@ fn services(app: &App, results: mpsc::UnboundedSender<Msg>) -> Executor {
 
 fn begin_measured(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = begin_with(app, start, results, services);
-    executor.set_telemetry(telemetry::Telemetry::start(DATA.get().unwrap(), process::id()));
+    executor.set_telemetry(telemetry::Telemetry::start(
+        DATA.get().unwrap(),
+        process::id(),
+    ));
     executor.set_budget(Budget::each_cycle());
     executor
 }
@@ -98,7 +112,12 @@ fn begin_measured(app: &App, start: &mut Start, results: mpsc::UnboundedSender<M
 /// A field of `/proc/self/status`, in KiB.
 fn status_kib(field: &str) -> u64 {
     let status = fs::read_to_string("/proc/self/status").unwrap_or_default();
-    status.lines().find(|line| line.starts_with(field)).and_then(|line| line.split_whitespace().nth(1)).and_then(|n| n.parse().ok()).unwrap_or(0)
+    status
+        .lines()
+        .find(|line| line.starts_with(field))
+        .and_then(|line| line.split_whitespace().nth(1))
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(0)
 }
 
 fn rss_mb() -> f64 {
@@ -114,22 +133,44 @@ fn reset_hwm() {
     let _ = fs::write("/proc/self/clear_refs", "5");
 }
 
-fn send_key(keys: &mpsc::UnboundedSender<Input>, code: KeyCode, modifiers: KeyModifiers) -> Instant {
+fn send_key(
+    keys: &mpsc::UnboundedSender<Input>,
+    code: KeyCode,
+    modifiers: KeyModifiers,
+) -> Instant {
     let read = Instant::now();
-    let _ = keys.send(Input { event: Event::Key(KeyEvent::new(code, modifiers)), read });
+    let _ = keys.send(Input {
+        event: Event::Key(KeyEvent::new(code, modifiers)),
+        read,
+    });
     read
 }
 
 /// The time of the first frame at or after `since` whose text holds `seen`, within `wait`.
-fn until(frames: &Frames, since: Instant, wait: Duration, seen: impl Fn(&str) -> bool) -> Option<Instant> {
+fn until(
+    frames: &Frames,
+    since: Instant,
+    wait: Duration,
+    seen: impl Fn(&str) -> bool,
+) -> Option<Instant> {
     let end = Instant::now() + wait;
     while Instant::now() < end {
-        if let Some((at, _)) = frames.lock().unwrap().iter().find(|(at, text)| *at >= since && seen(text)) {
+        if let Some((at, _)) = frames
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|(at, text)| *at >= since && seen(text))
+        {
             return Some(*at);
         }
         thread::sleep(Duration::from_millis(1));
     }
-    let last = frames.lock().unwrap().back().map(|(_, text)| text.clone()).unwrap_or_default();
+    let last = frames
+        .lock()
+        .unwrap()
+        .back()
+        .map(|(_, text)| text.clone())
+        .unwrap_or_default();
     eprintln!("not seen within {wait:?}; the last frame:\n{last}");
     None
 }
@@ -147,14 +188,22 @@ fn quiet(frames: &Frames, calm: Duration) {
 }
 
 fn ms(from: Instant, to: Option<Instant>) -> serde_json::Value {
-    to.map_or(serde_json::Value::Null, |to| serde_json::json!((to.saturating_duration_since(from).as_secs_f64() * 1000.0 * 10.0).round() / 10.0))
+    to.map_or(serde_json::Value::Null, |to| {
+        serde_json::json!(
+            (to.saturating_duration_since(from).as_secs_f64() * 1000.0 * 10.0).round() / 10.0
+        )
+    })
 }
 
 /// What the script saw: the times, the memory, and the phases by the clock of the telemetry.
 #[derive(Default)]
 struct Seen {
     report: serde_json::Map<String, serde_json::Value>,
-    phases: Vec<(String, chrono::DateTime<chrono::Utc>, chrono::DateTime<chrono::Utc>)>,
+    phases: Vec<(
+        String,
+        chrono::DateTime<chrono::Utc>,
+        chrono::DateTime<chrono::Utc>,
+    )>,
 }
 
 impl Seen {
@@ -168,10 +217,18 @@ fn not_loading(text: &str) -> bool {
 }
 
 /// The user: open, page down held for 2 s, end, home, an edit in write mode, the save, the quit.
-fn script(keys: &mpsc::UnboundedSender<Input>, frames: &Frames, file: &Path, t0: Instant, t0_utc: chrono::DateTime<chrono::Utc>) -> Seen {
+fn script(
+    keys: &mpsc::UnboundedSender<Input>,
+    frames: &Frames,
+    file: &Path,
+    t0: Instant,
+    t0_utc: chrono::DateTime<chrono::Utc>,
+) -> Seen {
     let mut seen = Seen::default();
     let now = chrono::Utc::now;
-    let shown = until(frames, t0, Duration::from_secs(120), |text| text.contains("ZFIRST") && not_loading(text));
+    let shown = until(frames, t0, Duration::from_secs(120), |text| {
+        text.contains("ZFIRST") && not_loading(text)
+    });
     seen.put("open_ms", ms(t0, shown));
     quiet(frames, Duration::from_millis(500));
     seen.phases.push(("open".into(), t0_utc, now()));
@@ -189,23 +246,36 @@ fn script(keys: &mpsc::UnboundedSender<Input>, frames: &Frames, file: &Path, t0:
     seen.put("pgdn_keys", ((last - start).as_millis() / 33 + 1) as u64);
     seen.put("pgdn_text_after_last_key_ms", ms(last, settled));
     // The paragraph number that the view reached, as the generator wrote it (` p123` at the end).
-    let reached = frames.lock().unwrap().back().and_then(|(_, text)| text.split_whitespace().filter_map(|word| word.strip_prefix('p')?.parse::<u64>().ok()).max());
+    let reached = frames.lock().unwrap().back().and_then(|(_, text)| {
+        text.split_whitespace()
+            .filter_map(|word| word.strip_prefix('p')?.parse::<u64>().ok())
+            .max()
+    });
     seen.put("pgdn_reached_line", reached);
     quiet(frames, Duration::from_millis(300));
     seen.phases.push(("pgdn".into(), start_utc, now()));
     seen.put("pgdn_hwm_mb", hwm_mb());
-    let loading_frames = frames.lock().unwrap().iter().filter(|(at, text)| *at >= start && !not_loading(text)).count();
+    let loading_frames = frames
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(at, text)| *at >= start && !not_loading(text))
+        .count();
     seen.put("pgdn_loading_frames_of_last_256", loading_frames as u64);
     // End, then home.
     let end_utc = now();
     let sent = send_key(keys, KeyCode::End, KeyModifiers::NONE);
-    let shown = until(frames, sent, Duration::from_secs(60), |text| text.contains("ZLAST") && not_loading(text));
+    let shown = until(frames, sent, Duration::from_secs(60), |text| {
+        text.contains("ZLAST") && not_loading(text)
+    });
     seen.put("end_ms", ms(sent, shown));
     quiet(frames, Duration::from_millis(300));
     seen.phases.push(("end".into(), end_utc, now()));
     let home_utc = now();
     let sent = send_key(keys, KeyCode::Home, KeyModifiers::NONE);
-    let shown = until(frames, sent, Duration::from_secs(60), |text| text.contains("ZFIRST") && not_loading(text));
+    let shown = until(frames, sent, Duration::from_secs(60), |text| {
+        text.contains("ZFIRST") && not_loading(text)
+    });
     seen.put("home_ms", ms(sent, shown));
     quiet(frames, Duration::from_millis(300));
     seen.phases.push(("home".into(), home_utc, now()));
@@ -218,22 +288,40 @@ fn script(keys: &mpsc::UnboundedSender<Input>, frames: &Frames, file: &Path, t0:
 }
 
 /// Write mode, one key, the save with esc.
-fn write_and_save(seen: &mut Seen, keys: &mpsc::UnboundedSender<Input>, frames: &Frames, file: &Path) {
+fn write_and_save(
+    seen: &mut Seen,
+    keys: &mpsc::UnboundedSender<Input>,
+    frames: &Frames,
+    file: &Path,
+) {
     let now = chrono::Utc::now;
     reset_hwm();
     let write_utc = now();
     let sent = send_key(keys, KeyCode::Char('i'), KeyModifiers::NONE);
     thread::sleep(Duration::from_millis(200));
     quiet(frames, Duration::from_millis(200));
-    seen.put("write_on_frame", frames.lock().unwrap().iter().any(|(at, _)| *at >= sent));
+    seen.put(
+        "write_on_frame",
+        frames.lock().unwrap().iter().any(|(at, _)| *at >= sent),
+    );
     seen.phases.push(("write_on".into(), write_utc, now()));
     let len = fs::metadata(file).map(|m| m.len()).unwrap_or(0);
     let edit_utc = now();
     // The first word of the file, with the key in front of it: an earlier run typed there too.
-    let head = fs::read(file).map(|bytes| bytes[..64.min(bytes.len())].to_vec()).unwrap_or_default();
-    let typed = format!("X{}", String::from_utf8_lossy(&head).split_whitespace().next().unwrap_or("ZFIRST"));
+    let head = fs::read(file)
+        .map(|bytes| bytes[..64.min(bytes.len())].to_vec())
+        .unwrap_or_default();
+    let typed = format!(
+        "X{}",
+        String::from_utf8_lossy(&head)
+            .split_whitespace()
+            .next()
+            .unwrap_or("ZFIRST")
+    );
     let sent = send_key(keys, KeyCode::Char('X'), KeyModifiers::NONE);
-    let shown = until(frames, sent, Duration::from_secs(10), |text| text.contains(&typed));
+    let shown = until(frames, sent, Duration::from_secs(10), |text| {
+        text.contains(&typed)
+    });
     seen.put("edit_key_ms", ms(sent, shown));
     thread::sleep(Duration::from_millis(50));
     seen.phases.push(("edit_key".into(), edit_utc, now()));
@@ -254,21 +342,49 @@ fn write_and_save(seen: &mut Seen, keys: &mpsc::UnboundedSender<Input>, frames: 
     seen.phases.push(("save".into(), save_utc, now()));
     seen.put("save_hwm_mb", hwm_mb());
     seen.put("after_save_rss_mb", rss_mb());
-    let last = frames.lock().unwrap().back().map(|(_, text)| text.clone()).unwrap_or_default();
-    seen.put("last_frame_status", last.lines().rev().take(2).collect::<Vec<_>>().join(" | ").trim().to_string());
+    let last = frames
+        .lock()
+        .unwrap()
+        .back()
+        .map(|(_, text)| text.clone())
+        .unwrap_or_default();
+    seen.put(
+        "last_frame_status",
+        last.lines()
+            .rev()
+            .take(2)
+            .collect::<Vec<_>>()
+            .join(" | ")
+            .trim()
+            .to_string(),
+    );
 }
 
 fn at_of(record: &serde_json::Value) -> Option<chrono::DateTime<chrono::Utc>> {
-    record["at"].as_str().and_then(|at| chrono::DateTime::parse_from_rfc3339(at).ok()).map(|at| at.with_timezone(&chrono::Utc))
+    record["at"]
+        .as_str()
+        .and_then(|at| chrono::DateTime::parse_from_rfc3339(at).ok())
+        .map(|at| at.with_timezone(&chrono::Utc))
 }
 
 /// The cycles and the updates of each phase: their count, the longest, the ones over the budget.
 fn phases(seen: &Seen, records: &[serde_json::Value]) -> serde_json::Value {
     let mut out = serde_json::Map::new();
     for (name, from, to) in &seen.phases {
-        let inside = |record: &&serde_json::Value| at_of(record).is_some_and(|at| at >= *from - chrono::Duration::milliseconds(1) && at <= *to);
-        let cycles: Vec<&serde_json::Value> = records.iter().filter(|r| r["kind"] == "slow_cycle").filter(inside).collect();
-        let updates: Vec<&serde_json::Value> = records.iter().filter(|r| r["kind"] == "slow_update").filter(inside).collect();
+        let inside = |record: &&serde_json::Value| {
+            at_of(record)
+                .is_some_and(|at| at >= *from - chrono::Duration::milliseconds(1) && at <= *to)
+        };
+        let cycles: Vec<&serde_json::Value> = records
+            .iter()
+            .filter(|r| r["kind"] == "slow_cycle")
+            .filter(inside)
+            .collect();
+        let updates: Vec<&serde_json::Value> = records
+            .iter()
+            .filter(|r| r["kind"] == "slow_update")
+            .filter(inside)
+            .collect();
         let micros = |r: &&serde_json::Value| r["micros"].as_u64().unwrap_or(0);
         let longest = cycles.iter().max_by_key(|r| micros(r));
         let longest_update = updates.iter().max_by_key(|r| micros(r));
@@ -311,7 +427,11 @@ fn measured_root(file: &Path) -> Measured {
     fs::create_dir_all(root.join(".git/objects")).unwrap();
     fs::create_dir_all(root.join(".git/refs")).unwrap();
     fs::write(root.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
-    fs::write(root.join("zendo-config.toml"), "music = false\ntips = false\n").unwrap();
+    fs::write(
+        root.join("zendo-config.toml"),
+        "music = false\ntips = false\n",
+    )
+    .unwrap();
     let copy = root.join(file.file_name().expect("a file name"));
     fs::copy(file, &copy).unwrap();
     Measured { root, file: copy }
@@ -320,7 +440,9 @@ fn measured_root(file: &Path) -> Measured {
 #[tokio::test]
 #[ignore = "a measurement, run by hand with ZENDO_MEASURE_FILE"]
 async fn measure_large_document() {
-    let own = measured_root(Path::new(&env::var("ZENDO_MEASURE_FILE").expect("ZENDO_MEASURE_FILE names the file")));
+    let own = measured_root(Path::new(
+        &env::var("ZENDO_MEASURE_FILE").expect("ZENDO_MEASURE_FILE names the file"),
+    ));
     let (root, file) = (own.root.clone(), own.file.clone());
     let data = root.join("telemetry-data");
     DATA.set(data.clone()).unwrap();
@@ -329,24 +451,54 @@ async fn measure_large_document() {
     let (t0, t0_utc) = (Instant::now(), chrono::Utc::now());
     let path = file.clone();
     let open = PlainMsg::Library(LibraryPlain::Request(FileRequest::OpenFile(path)));
-    let opened = [Msg::docs(open), Msg::Mouse(pointer::Msg::Focus(Focus::Note))];
-    let opened: Vec<_> = opened.into_iter().flat_map(|msg| step::update(&mut app, msg, clock::now())).collect();
-    let mut start = Start { first: first.into_iter().chain(opened).collect(), ..Start::default() };
+    let opened = [
+        Msg::docs(open),
+        Msg::Mouse(pointer::Msg::Focus(Focus::Note)),
+    ];
+    let opened: Vec<_> = opened
+        .into_iter()
+        .flat_map(|msg| step::update(&mut app, msg, clock::now()))
+        .collect();
+    let mut start = Start {
+        first: first.into_iter().chain(opened).collect(),
+        ..Start::default()
+    };
     let frames = Frames::default();
     let (keys_tx, mut keys) = mpsc::unbounded_channel();
     let (watched, script_file) = (frames.clone(), file.clone());
     let user_thread = thread::spawn(move || script(&keys_tx, &watched, &script_file, t0, t0_utc));
-    let terminal = ratatui::Terminal::new(Watched(TestBackend::new(WIDTH, HEIGHT), frames)).unwrap();
-    let run = run_on((terminal, io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_measured);
-    let ended = time::timeout(Duration::from_secs(600), run).await.expect("the loop ends");
+    let terminal =
+        ratatui::Terminal::new(Watched(TestBackend::new(WIDTH, HEIGHT), frames)).unwrap();
+    let run = run_on(
+        (terminal, io::sink(), Hold::EachFrame),
+        &mut app,
+        &mut keys,
+        &mut start,
+        begin_measured,
+    );
+    let ended = time::timeout(Duration::from_secs(600), run)
+        .await
+        .expect("the loop ends");
     assert!(ended.is_ok(), "{ended:?}");
-    let mut seen = task::spawn_blocking(move || user_thread.join().unwrap()).await.unwrap();
-    seen.put("file_bytes", fs::metadata(&file).map(|m| m.len()).unwrap_or(0));
+    let mut seen = task::spawn_blocking(move || user_thread.join().unwrap())
+        .await
+        .unwrap();
+    seen.put(
+        "file_bytes",
+        fs::metadata(&file).map(|m| m.len()).unwrap_or(0),
+    );
     seen.put("rss_before_open_mb", rss_before);
     // The last write of the log may end after the limit of the exit (TELEM-9): it holds the records
     // from the end of the last phase on, of the quit; their times are whole milliseconds.
-    let last = seen.phases.last().map(|(_, _, to)| *to - chrono::Duration::milliseconds(1));
-    let records = telemetry::read_when(&data, Duration::from_secs(30), |records| records.iter().any(|record| at_of(record).is_some_and(|at| last.is_none_or(|last| at >= last))));
+    let last = seen
+        .phases
+        .last()
+        .map(|(_, _, to)| *to - chrono::Duration::milliseconds(1));
+    let records = telemetry::read_when(&data, Duration::from_secs(30), |records| {
+        records
+            .iter()
+            .any(|record| at_of(record).is_some_and(|at| last.is_none_or(|last| at >= last)))
+    });
     let phases = phases(&seen, &records);
     seen.put("phases", phases);
     println!("MEASURE {}", serde_json::Value::Object(seen.report));
@@ -357,12 +509,39 @@ async fn measure_large_document() {
 /// of the test terminal: the app and the commands that its start asks for.
 fn started(root: &Path) -> (App, Vec<app::Cmd>) {
     let user_config = root.join("zendo-config.toml");
-    let config = app::Config { root: root.to_path_buf(), notes_dir: root.join("docs/notes"), agent: "/bin/false".into(), agent_env: Default::default(), offline: true, notes_repo: None, notes_off: None, user_config, programs: Default::default() };
+    let config = app::Config {
+        root: root.to_path_buf(),
+        notes_dir: root.join("docs/notes"),
+        agent: "/bin/false".into(),
+        agent_env: Default::default(),
+        offline: true,
+        notes_repo: None,
+        notes_off: None,
+        user_config,
+        programs: Default::default(),
+    };
     let locks = Context::new(root.to_path_buf()).locks;
     let user = layers::load_in(&locks, &config.user_config, &Default::default()).cfg;
-    syntax_load::init(user.highlight.as_ref(), &config.user_config.with_file_name("syntaxes"));
-    let (mut app, first) = new::init(config, &config::settings_of(&user, &locks), runtime::machine(), clock::now(), runtime::app_identity(), false);
-    let sized = step::update(&mut app, Msg::Resize { width: WIDTH, height: HEIGHT }, clock::now());
+    syntax_load::init(
+        user.highlight.as_ref(),
+        &config.user_config.with_file_name("syntaxes"),
+    );
+    let (mut app, first) = new::init(
+        config,
+        &config::settings_of(&user, &locks),
+        runtime::machine(),
+        clock::now(),
+        runtime::app_identity(),
+        false,
+    );
+    let sized = step::update(
+        &mut app,
+        Msg::Resize {
+            width: WIDTH,
+            height: HEIGHT,
+        },
+        clock::now(),
+    );
     (app, first.into_iter().chain(sized).collect())
 }
 
@@ -376,8 +555,16 @@ fn the_measurement_keeps_the_folder_of_its_file() {
     let file = given.join("big.log");
     fs::write(&file, "line 0\nline 1\n").unwrap();
     let own = measured_root(&file);
-    let names: Vec<_> = fs::read_dir(&given).unwrap().flatten().map(|entry| entry.file_name()).collect();
-    assert_eq!(names, ["big.log"], "the folder of the file keeps what it has");
+    let names: Vec<_> = fs::read_dir(&given)
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.file_name())
+        .collect();
+    assert_eq!(
+        names,
+        ["big.log"],
+        "the folder of the file keeps what it has"
+    );
     assert!(!own.root.starts_with(&given) && fs::read(&own.file).unwrap() == b"line 0\nline 1\n");
     assert!(own.root.join(".git/HEAD").exists() && own.root.join("zendo-config.toml").exists());
     let root = own.root.clone();

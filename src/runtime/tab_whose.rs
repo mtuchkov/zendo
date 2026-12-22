@@ -22,30 +22,63 @@
 //! `.gitmodules` and the global gitignore. The look of the core stamps them, and an edit of one
 //! asks again, also while the tree does not show (TABS-22).
 use crate::core::app::Ticket;
+use crate::core::tabs;
 use crate::core::tabs::whose::{Facts, Files, Nested};
 use crate::text::paths::lexical;
-use std::path::{Path, PathBuf};
-use crate::core::tabs;
 use ignore::gitignore;
-use std::fs;
 use std::collections::BTreeSet;
+use std::fs;
+use std::path::{Path, PathBuf};
 
 /// The answer to the question `ticket` of the tabs of agent session `session`: the news of the tabs,
 /// which `perform` gives to the docs group (COMP-6).
 /// `global`: the global gitignore of the user counts, as the context of the runtime says.
 pub(super) fn perform(session: usize, ticket: Ticket, files: Files, global: bool) -> tabs::News {
-    let facts = files.tabs.iter().map(|(_, file)| facts(&files.checkout, file, global)).collect();
-    let rules = rules(&files.checkout, files.tabs.iter().map(|(_, file)| file), global);
-    tabs::News::Whose { session, ticket, files, facts, rules }
+    let facts = files
+        .tabs
+        .iter()
+        .map(|(_, file)| facts(&files.checkout, file, global))
+        .collect();
+    let rules = rules(
+        &files.checkout,
+        files.tabs.iter().map(|(_, file)| file),
+        global,
+    );
+    tabs::News::Whose {
+        session,
+        ticket,
+        files,
+        facts,
+        rules,
+    }
 }
 
 /// The files of the rules of git that the facts of `files` in `checkout` depend on, there or
 /// not, in path order; `global`: the global gitignore of the user too.
-pub(super) fn rules<'a>(checkout: &Path, files: impl Iterator<Item = &'a PathBuf>, global: bool) -> Vec<PathBuf> {
+pub(super) fn rules<'a>(
+    checkout: &Path,
+    files: impl Iterator<Item = &'a PathBuf>,
+    global: bool,
+) -> Vec<PathBuf> {
     let checkout = lexical(checkout);
-    let rels: Vec<PathBuf> = files.filter_map(|file| lexical(file).strip_prefix(&checkout).ok().and_then(Path::parent).map(Path::to_path_buf)).collect();
-    let folders = rels.iter().flat_map(|rel| rel.ancestors()).map(|folder| checkout.join(folder).join(".gitignore"));
-    let fixed = [Some(checkout.join(".gitmodules")), exclude_file(&checkout), global.then(gitignore::gitconfig_excludes_path).flatten()];
+    let rels: Vec<PathBuf> = files
+        .filter_map(|file| {
+            lexical(file)
+                .strip_prefix(&checkout)
+                .ok()
+                .and_then(Path::parent)
+                .map(Path::to_path_buf)
+        })
+        .collect();
+    let folders = rels
+        .iter()
+        .flat_map(|rel| rel.ancestors())
+        .map(|folder| checkout.join(folder).join(".gitignore"));
+    let fixed = [
+        Some(checkout.join(".gitmodules")),
+        exclude_file(&checkout),
+        global.then(gitignore::gitconfig_excludes_path).flatten(),
+    ];
     let all: BTreeSet<PathBuf> = folders.chain(fixed.into_iter().flatten()).collect();
     all.into_iter().collect()
 }
@@ -55,26 +88,46 @@ pub(super) fn rules<'a>(checkout: &Path, files: impl Iterator<Item = &'a PathBuf
 fn exclude_file(checkout: &Path) -> Option<PathBuf> {
     let git = checkout.join(".git");
     let dir = if git.is_dir() { git } else { gitdir(checkout)? };
-    let common = fs::read_to_string(dir.join("commondir")).ok().map(|c| lexical(&dir.join(c.trim())));
+    let common = fs::read_to_string(dir.join("commondir"))
+        .ok()
+        .map(|c| lexical(&dir.join(c.trim())));
     Some(common.unwrap_or(dir).join("info/exclude"))
 }
 
 /// The git folder that the `.git` file of the folder `at` names.
 fn gitdir(at: &Path) -> Option<PathBuf> {
     let text = fs::read_to_string(at.join(".git")).ok()?;
-    text.lines().find_map(|line| line.strip_prefix("gitdir:")).map(|dir| at.join(dir.trim()))
+    text.lines()
+        .find_map(|line| line.strip_prefix("gitdir:"))
+        .map(|dir| at.join(dir.trim()))
 }
 
 /// The facts of the disk of the file `file` for the checkout `checkout`; `global`: the global
 /// gitignore of the user counts, as it does for git. A file outside the checkout has none.
 pub(super) fn facts(checkout: &Path, file: &Path, global: bool) -> Facts {
     let (checkout, file) = (lexical(checkout), lexical(file));
-    let Ok(rel) = file.strip_prefix(&checkout) else { return Facts::default() };
+    let Ok(rel) = file.strip_prefix(&checkout) else {
+        return Facts::default();
+    };
     // The folders between the checkout and the file, the outermost first.
-    let mut folders: Vec<&Path> = rel.parent().map(|p| p.ancestors().filter(|a| !a.as_os_str().is_empty()).collect()).unwrap_or_default();
+    let mut folders: Vec<&Path> = rel
+        .parent()
+        .map(|p| {
+            p.ancestors()
+                .filter(|a| !a.as_os_str().is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
     folders.reverse();
-    let nested = folders.into_iter().find_map(|folder| repository(&checkout, folder));
-    Facts { inside: true, in_git: rel.starts_with(".git"), nested, ignored: file.is_file() && ignored(&checkout, &file, global) }
+    let nested = folders
+        .into_iter()
+        .find_map(|folder| repository(&checkout, folder));
+    Facts {
+        inside: true,
+        in_git: rel.starts_with(".git"),
+        nested,
+        ignored: file.is_file() && ignored(&checkout, &file, global),
+    }
 }
 
 /// The `.git` of the folder `folder` of the checkout, also as a link; none for a folder without
@@ -83,14 +136,26 @@ fn repository(checkout: &Path, folder: &Path) -> Option<Nested> {
     let at = checkout.join(folder);
     let meta = fs::metadata(at.join(".git")).ok()?;
     if meta.is_dir() {
-        return Some(if submodule(checkout, folder) { Nested::Listed } else { Nested::Unlisted });
+        return Some(if submodule(checkout, folder) {
+            Nested::Listed
+        } else {
+            Nested::Unlisted
+        });
     }
-    Some(if worktree(&gitdir(&at)?) { Nested::Worktree } else { Nested::GitFile })
+    Some(if worktree(&gitdir(&at)?) {
+        Nested::Worktree
+    } else {
+        Nested::GitFile
+    })
 }
 
 /// The git dir `gitdir` is the one of a linked worktree.
 fn worktree(gitdir: &Path) -> bool {
-    gitdir.join("commondir").is_file() || gitdir.parent().and_then(Path::file_name).is_some_and(|name| name == "worktrees")
+    gitdir.join("commondir").is_file()
+        || gitdir
+            .parent()
+            .and_then(Path::file_name)
+            .is_some_and(|name| name == "worktrees")
 }
 
 /// `.gitmodules` of the checkout names the folder `folder` as the path of a submodule, also in
@@ -98,7 +163,12 @@ fn worktree(gitdir: &Path) -> bool {
 fn submodule(checkout: &Path, folder: &Path) -> bool {
     let text = fs::read_to_string(checkout.join(".gitmodules")).unwrap_or_default();
     let value = |p: &str| PathBuf::from(p.trim().trim_matches('"').trim_end_matches('/'));
-    let path = |line: &str| line.trim().strip_prefix("path").and_then(|rest| rest.trim_start().strip_prefix('=')).map(value);
+    let path = |line: &str| {
+        line.trim()
+            .strip_prefix("path")
+            .and_then(|rest| rest.trim_start().strip_prefix('='))
+            .map(value)
+    };
     text.lines().filter_map(path).any(|p| p == folder)
 }
 
@@ -107,7 +177,15 @@ fn submodule(checkout: &Path, folder: &Path) -> bool {
 fn ignored(checkout: &Path, file: &Path, global: bool) -> bool {
     let target = file.to_path_buf();
     let mut builder = ignore::WalkBuilder::new(checkout);
-    builder.hidden(false).ignore(false).git_ignore(true).git_global(global).git_exclude(true).require_git(false).parents(false).follow_links(true);
+    builder
+        .hidden(false)
+        .ignore(false)
+        .git_ignore(true)
+        .git_global(global)
+        .git_exclude(true)
+        .require_git(false)
+        .parents(false)
+        .follow_links(true);
     builder.filter_entry(move |e| target.starts_with(e.path()));
     !builder.build().flatten().any(|e| e.path() == file)
 }

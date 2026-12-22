@@ -1,19 +1,22 @@
 //! What the end of a draw tells the core.
 use super::super::tests::{Flushes, Odd, WITHIN, held};
-use super::{Duration, Executor, Msg, Redraw, Screen, Terminal, TestBackend, Writes, clock, draw, frame, shown, written};
-use crate::core::shared::agent;
-use crate::telemetry;
-use crate::core::app;
+use super::{
+    Duration, Executor, Msg, Redraw, Screen, Terminal, TestBackend, Writes, clock, draw, frame,
+    shown, written,
+};
 use crate::core::agent as core_agent;
-use crate::core::app::{ViewMsg, count, info, step};
+use crate::core::app;
 use crate::core::app::new::tests;
 use crate::core::app::new::tests::agent_in;
+use crate::core::app::{ViewMsg, count, info, step};
+use crate::core::shared::agent;
 use crate::runtime::{frames, perform, test_folder};
-use ratatui::{backend, buffer};
+use crate::telemetry;
 use ratatui::buffer::Buffer;
+use ratatui::{backend, buffer};
 use std::{env, fs, io};
-use tokio::time;
 use tokio::sync::mpsc;
+use tokio::time;
 
 // RESP-1, FRAME-7, VIEW-10 (S81-2): a write tells the core the newest frame after messages that it
 // shows, once; a write of a frame of an animation that shows nothing newer calls no `update`.
@@ -23,7 +26,11 @@ fn a_write_tells_the_core_once_of_each_newer_frame() {
     let told = |writes: &mut Writes, shows| writes.drawn(shows).map(|msg| format!("{msg:?}"));
     assert_eq!(told(&mut writes, 0), None, "no frame after messages yet");
     assert_eq!(told(&mut writes, 1), Some("Drawn { frame: 1 }".into()));
-    assert_eq!(told(&mut writes, 1), None, "an animation shows nothing newer");
+    assert_eq!(
+        told(&mut writes, 1),
+        None,
+        "an animation shows nothing newer"
+    );
     assert_eq!(told(&mut writes, 3), Some("Drawn { frame: 3 }".into()));
 }
 
@@ -38,7 +45,11 @@ fn the_mouse_reads_the_frame_that_the_terminal_shows() {
     writes.built(3, true, cells("c"));
     let shown = |writes: &mut Writes, number| writes.wrote(number).map(|(buffer, _)| text(&buffer));
     assert_eq!(shown(&mut writes, 1), Some("a".into()));
-    assert_eq!(writes.on_way.len(), 1, "frame 2 was replaced: only frame 3 is on its way");
+    assert_eq!(
+        writes.on_way.len(),
+        1,
+        "frame 2 was replaced: only frame 3 is on its way"
+    );
     assert_eq!(shown(&mut writes, 3), Some("c".into()));
     assert_eq!(shown(&mut writes, 3), None, "shown once");
 }
@@ -55,39 +66,92 @@ fn text(buf: &Buffer) -> String {
 async fn the_frame_after_messages_lays_its_rows_first() {
     let mut app = tests::app();
     let at = clock::now();
-    step::update(&mut app, Msg::Resize { width: 120, height: 40 }, at);
-    step::update(&mut app, Msg::agent(core_agent::Msg::View(ViewMsg::Open)), at);
+    step::update(
+        &mut app,
+        Msg::Resize {
+            width: 120,
+            height: 40,
+        },
+        at,
+    );
+    step::update(
+        &mut app,
+        Msg::agent(core_agent::Msg::View(ViewMsg::Open)),
+        at,
+    );
     let key = info::key(&app);
-    agent_in(&mut app).threads_mut().entry_in_test(&key).push(app::Item::Agent("An answer.".into()), at.instant);
+    agent_in(&mut app)
+        .threads_mut()
+        .entry_in_test(&key)
+        .push(app::Item::Agent("An answer.".into()), at.instant);
     step::update(&mut app, Msg::Tick, at);
-    step::update(&mut app, Msg::agent(agent::Event::Error { key: Some(key), text: "Oops".into() }), at);
+    step::update(
+        &mut app,
+        Msg::agent(agent::Event::Error {
+            key: Some(key),
+            text: "Oops".into(),
+        }),
+        at,
+    );
     let (results, _answers) = mpsc::unbounded_channel();
     let executor = Executor::start_with(|_, _| Vec::new(), perform::Context::default(), results);
     let mut term = ratatui::Terminal::new(backend::TestBackend::new(120, 40)).expect("a terminal");
     let (cells, ..) = frame(&mut term, &mut app, &executor, Redraw::Frame).expect("a frame");
-    assert!(text(&cells).contains("An answer.") && !text(&cells).contains("Oops"), "a frame of an animation lays nothing");
+    assert!(
+        text(&cells).contains("An answer.") && !text(&cells).contains("Oops"),
+        "a frame of an animation lays nothing"
+    );
     let (cells, ..) = frame(&mut term, &mut app, &executor, Redraw::Messages).expect("a frame");
-    assert!(text(&cells).contains("Oops"), "the frame after messages shows the new item");
+    assert!(
+        text(&cells).contains("Oops"),
+        "the frame after messages shows the new item"
+    );
 }
 
 // FRAME-5, FRAME-8, BUDGET-7: a write of a frame slower than 100 ms is a record of the telemetry, at
 // most ten in a second; a fast write is none.
 #[tokio::test]
 async fn a_slow_write_of_a_frame_is_a_record() {
-    let dir = test_folder::own(env::temp_dir().join(format!("zendo-slow-frames-{}", test_folder::tag())));
+    let dir =
+        test_folder::own(env::temp_dir().join(format!("zendo-slow-frames-{}", test_folder::tag())));
     let _ = fs::remove_dir_all(&dir);
     let mut app = tests::app();
     let (results, _answers) = mpsc::unbounded_channel();
-    let mut executor = Executor::start_with(|_, _| Vec::new(), perform::Context::default(), results);
+    let mut executor =
+        Executor::start_with(|_, _| Vec::new(), perform::Context::default(), results);
     executor.set_telemetry(telemetry::Telemetry::start(&dir, 5));
     let mut writes = Writes::default();
-    let write = |number, millis| frames::Written { number, shows: 0, took: Duration::from_millis(millis) };
-    written(&mut app, &executor, &mut writes, write(1, 20), chrono::Utc::now());
-    (2..14).for_each(|number| written(&mut app, &executor, &mut writes, write(number, 150), chrono::Utc::now()));
+    let write = |number, millis| frames::Written {
+        number,
+        shows: 0,
+        took: Duration::from_millis(millis),
+    };
+    written(
+        &mut app,
+        &executor,
+        &mut writes,
+        write(1, 20),
+        chrono::Utc::now(),
+    );
+    (2..14).for_each(|number| {
+        written(
+            &mut app,
+            &executor,
+            &mut writes,
+            write(number, 150),
+            chrono::Utc::now(),
+        )
+    });
     let _ = executor.finish(WITHIN);
-    let records: Vec<serde_json::Value> = telemetry::read(&dir).into_iter().filter(|line| line["kind"] == "slow_frame_write").collect();
+    let records: Vec<serde_json::Value> = telemetry::read(&dir)
+        .into_iter()
+        .filter(|line| line["kind"] == "slow_frame_write")
+        .collect();
     assert_eq!(records.len(), 10, "{records:?}");
-    assert_eq!((records[0]["frame"].as_u64(), records[0]["micros"].as_u64()), (Some(2), Some(150_000)));
+    assert_eq!(
+        (records[0]["frame"].as_u64(), records[0]["micros"].as_u64()),
+        (Some(2), Some(150_000))
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -103,8 +167,22 @@ async fn a_written_frame_is_the_frame_of_the_mouse() {
     let mut writes = Writes::default();
     let marked = Buffer::with_lines(["S81-7 shown"]);
     writes.built(41, false, (marked.clone(), Vec::new()));
-    assert_ne!(shown().frame.as_ref(), Some(&marked), "not shown before its write");
-    written(&mut app, &executor, &mut writes, frames::Written { number: 41, shows: 0, took: Duration::ZERO }, chrono::Utc::now());
+    assert_ne!(
+        shown().frame.as_ref(),
+        Some(&marked),
+        "not shown before its write"
+    );
+    written(
+        &mut app,
+        &executor,
+        &mut writes,
+        frames::Written {
+            number: 41,
+            shows: 0,
+            took: Duration::ZERO,
+        },
+        chrono::Utc::now(),
+    );
     assert_eq!(shown().frame.as_ref(), Some(&marked));
 }
 
@@ -113,24 +191,57 @@ async fn a_written_frame_is_the_frame_of_the_mouse() {
 // the exit waits 150 ms for it: the write is slow.
 #[tokio::test]
 async fn a_slow_write_at_the_exit_is_a_record() {
-    let dir = test_folder::own(env::temp_dir().join(format!("zendo-exit-frames-{}", test_folder::tag())));
+    let dir =
+        test_folder::own(env::temp_dir().join(format!("zendo-exit-frames-{}", test_folder::tag())));
     let _ = fs::remove_dir_all(&dir);
     let mut app = tests::app();
-    step::update(&mut app, Msg::Resize { width: 40, height: 10 }, clock::now());
+    step::update(
+        &mut app,
+        Msg::Resize {
+            width: 40,
+            height: 10,
+        },
+        clock::now(),
+    );
     let (results, _answers) = mpsc::unbounded_channel();
-    let mut executor = Executor::start_with(|_, _| Vec::new(), perform::Context::default(), results);
+    let mut executor =
+        Executor::start_with(|_, _| Vec::new(), perform::Context::default(), results);
     executor.set_telemetry(telemetry::Telemetry::start(&dir, 5));
     let (takes, begins, gate) = held();
-    let mut screen = Screen::new(Terminal::new(Odd(TestBackend::new(40, 10), takes, false, Flushes::default())).unwrap(), io::sink(), frames::Hold::EachFrame);
+    let mut screen = Screen::new(
+        Terminal::new(Odd(
+            TestBackend::new(40, 10),
+            takes,
+            false,
+            Flushes::default(),
+        ))
+        .unwrap(),
+        io::sink(),
+        frames::Hold::EachFrame,
+    );
     draw(&mut screen, &mut app, &executor, Redraw::Messages).expect("a frame");
-    begins.recv_timeout(WITHIN).expect("the write of the frame begins");
+    begins
+        .recv_timeout(WITHIN)
+        .expect("the write of the frame begins");
     screen.finish(&mut app, &executor, Duration::from_millis(150));
     assert!(gate.open(), "the exit does not wait for the terminal");
     let _ = executor.finish(WITHIN);
-    let records: Vec<serde_json::Value> = telemetry::read(&dir).into_iter().filter(|line| line["kind"] == "slow_frame_write").collect();
+    let records: Vec<serde_json::Value> = telemetry::read(&dir)
+        .into_iter()
+        .filter(|line| line["kind"] == "slow_frame_write")
+        .collect();
     assert_eq!(records.len(), 1, "{records:?}");
-    assert_eq!((records[0]["frame"].as_u64(), records[0]["ended"].as_bool()), (Some(1), Some(false)), "{records:?}");
-    assert!(records[0]["micros"].as_u64().is_some_and(|micros| micros >= 150_000), "{records:?}");
+    assert_eq!(
+        (records[0]["frame"].as_u64(), records[0]["ended"].as_bool()),
+        (Some(1), Some(false)),
+        "{records:?}"
+    );
+    assert!(
+        records[0]["micros"]
+            .as_u64()
+            .is_some_and(|micros| micros >= 150_000),
+        "{records:?}"
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -140,14 +251,32 @@ async fn a_slow_write_at_the_exit_is_a_record() {
 #[serial_test::serial(shown)]
 async fn the_frame_shows_the_frame_message_of_its_draw() {
     let mut app = tests::app();
-    step::update(&mut app, Msg::Resize { width: 40, height: 10 }, clock::now());
+    step::update(
+        &mut app,
+        Msg::Resize {
+            width: 40,
+            height: 10,
+        },
+        clock::now(),
+    );
     let (results, _answers) = mpsc::unbounded_channel();
     let executor = Executor::start_with(|_, _| Vec::new(), perform::Context::default(), results);
-    let mut screen = Screen::new(Terminal::new(TestBackend::new(40, 10)).unwrap(), io::sink(), frames::Hold::EachFrame);
+    let mut screen = Screen::new(
+        Terminal::new(TestBackend::new(40, 10)).unwrap(),
+        io::sink(),
+        frames::Hold::EachFrame,
+    );
     for _ in 0..2 {
         draw(&mut screen, &mut app, &executor, Redraw::Messages).expect("a frame");
-        let written = time::timeout(WITHIN, screen.reports.recv()).await.expect("not within WITHIN: the report of the write").expect("a report");
-        assert_eq!(written.shows, count::frames(&app), "the count of the frame messages, this one too");
+        let written = time::timeout(WITHIN, screen.reports.recv())
+            .await
+            .expect("not within WITHIN: the report of the write")
+            .expect("a report");
+        assert_eq!(
+            written.shows,
+            count::frames(&app),
+            "the count of the frame messages, this one too"
+        );
     }
     assert_eq!(count::frames(&app), 2);
 }
@@ -157,23 +286,62 @@ async fn the_frame_shows_the_frame_message_of_its_draw() {
 // next record. The minute comes from the clock that the loop gives.
 #[tokio::test]
 async fn the_writes_of_one_minute_are_one_digest_of_their_times() {
-    let dir = test_folder::own(env::temp_dir().join(format!("zendo-frame-minutes-{}", test_folder::tag())));
+    let dir = test_folder::own(
+        env::temp_dir().join(format!("zendo-frame-minutes-{}", test_folder::tag())),
+    );
     let _ = fs::remove_dir_all(&dir);
     let mut app = tests::app();
     let (results, _answers) = mpsc::unbounded_channel();
-    let mut executor = Executor::start_with(|_, _| Vec::new(), perform::Context::default(), results);
+    let mut executor =
+        Executor::start_with(|_, _| Vec::new(), perform::Context::default(), results);
     executor.set_telemetry(telemetry::Telemetry::start(&dir, 6));
     let mut writes = Writes::default();
-    let write = |number, millis| frames::Written { number, shows: 0, took: Duration::from_millis(millis) };
+    let write = |number, millis| frames::Written {
+        number,
+        shows: 0,
+        took: Duration::from_millis(millis),
+    };
     let minute = chrono::DateTime::from_timestamp(1_800_000_000 / 60 * 60 + 10, 0).expect("a time");
     written(&mut app, &executor, &mut writes, write(1, 30), minute);
-    written(&mut app, &executor, &mut writes, write(2, 120), minute + chrono::Duration::seconds(20));
-    written(&mut app, &executor, &mut writes, write(3, 90), minute + chrono::Duration::seconds(60));
+    written(
+        &mut app,
+        &executor,
+        &mut writes,
+        write(2, 120),
+        minute + chrono::Duration::seconds(20),
+    );
+    written(
+        &mut app,
+        &executor,
+        &mut writes,
+        write(3, 90),
+        minute + chrono::Duration::seconds(60),
+    );
     let _ = executor.finish(WITHIN);
-    let records: Vec<serde_json::Value> = telemetry::read(&dir).into_iter().filter(|line| line["kind"] == "frame_writes").collect();
-    let means = |record: &serde_json::Value| record["centroids"].as_array().map(|cs| cs.iter().filter_map(|c| c[0].as_f64()).collect::<Vec<f64>>()).unwrap_or_default();
+    let records: Vec<serde_json::Value> = telemetry::read(&dir)
+        .into_iter()
+        .filter(|line| line["kind"] == "frame_writes")
+        .collect();
+    let means = |record: &serde_json::Value| {
+        record["centroids"]
+            .as_array()
+            .map(|cs| {
+                cs.iter()
+                    .filter_map(|c| c[0].as_f64())
+                    .collect::<Vec<f64>>()
+            })
+            .unwrap_or_default()
+    };
     assert_eq!(records.len(), 2, "{records:?}");
-    assert_eq!((records[0]["count"].as_u64(), means(&records[0])), (Some(2), vec![30_000.0, 120_000.0]), "{records:?}");
-    assert_eq!((records[1]["count"].as_u64(), means(&records[1])), (Some(1), vec![90_000.0]), "{records:?}");
+    assert_eq!(
+        (records[0]["count"].as_u64(), means(&records[0])),
+        (Some(2), vec![30_000.0, 120_000.0]),
+        "{records:?}"
+    );
+    assert_eq!(
+        (records[1]["count"].as_u64(), means(&records[1])),
+        (Some(1), vec![90_000.0]),
+        "{records:?}"
+    );
     let _ = fs::remove_dir_all(&dir);
 }

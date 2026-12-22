@@ -6,9 +6,9 @@
 //! process ends with a failure (FAIL-13). No thread unwinds, and no code catches the panic.
 use std::backtrace::Backtrace;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 #[cfg(not(test))]
 use std::sync::LazyLock;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Once, OnceLock};
 use std::time::Duration;
 use std::{io, panic, process, thread};
@@ -69,11 +69,20 @@ thread_local! {
 /// The panic `panic` of this thread, with the trace of its stack.
 fn crash_of(panic: &panic::PanicHookInfo) -> Crash {
     let payload = panic.payload();
-    let text = payload.downcast_ref::<&str>().map(|s| (*s).to_string()).or_else(|| payload.downcast_ref::<String>().cloned());
+    let text = payload
+        .downcast_ref::<&str>()
+        .map(|s| (*s).to_string())
+        .or_else(|| payload.downcast_ref::<String>().cloned());
     Crash {
         text: text.unwrap_or_else(|| "a panic with no message".to_string()),
-        place: panic.location().map_or_else(|| "a place that is not known".to_string(), ToString::to_string),
-        thread: thread::current().name().unwrap_or("with no name").to_string(),
+        place: panic.location().map_or_else(
+            || "a place that is not known".to_string(),
+            ToString::to_string,
+        ),
+        thread: thread::current()
+            .name()
+            .unwrap_or("with no name")
+            .to_string(),
         trace: Backtrace::force_capture().to_string(),
     }
 }
@@ -114,7 +123,10 @@ impl Restore {
 
     /// The end by a panic takes at most `limit` (FAIL-9): a test program gives a short one.
     pub fn ends_within(limit: Duration) {
-        END_LIMIT_MS.store(u64::try_from(limit.as_millis()).unwrap_or(u64::MAX), Ordering::SeqCst);
+        END_LIMIT_MS.store(
+            u64::try_from(limit.as_millis()).unwrap_or(u64::MAX),
+            Ordering::SeqCst,
+        );
     }
 
     /// A panic ends the program now: the thread that asks waits for that end, and does not go on
@@ -173,8 +185,12 @@ fn end(panic: &panic::PanicHookInfo) {
     }));
     let crash = crash_of(panic);
     // The report needs no terminal: it is written before the way back, which can block.
-    let at = chrono::Local::now().format("%Y-%m-%d %H:%M:%S %z").to_string();
-    let kept = REPORTS.get().map(|(log, add)| (log.as_path(), add(log, &crash.report(&at))));
+    let at = chrono::Local::now()
+        .format("%Y-%m-%d %H:%M:%S %z")
+        .to_string();
+    let kept = REPORTS
+        .get()
+        .map(|(log, add)| (log.as_path(), add(log, &crash.report(&at))));
     let armed = ARMED.load(Ordering::SeqCst);
     if armed && !GAVE_BACK.swap(true, Ordering::SeqCst) {
         // The writer of the frames writes nothing more (S81-1).

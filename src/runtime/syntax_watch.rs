@@ -6,10 +6,10 @@
 use super::sink::Sink;
 use super::sources::{Watched, watched};
 use crate::core::syntax_ask::Msg as SyntaxMsg;
+use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 use std::{fs, thread};
-use std::fs::Metadata;
 
 const EVERY: Duration = Duration::from_secs(2);
 
@@ -26,7 +26,11 @@ pub(crate) fn stamp(dir: &Path) -> Stamp {
         .filter(|e| e.path().extension().is_some_and(|x| x == "sublime-syntax"))
         .map(|e| {
             let meta = e.metadata().ok();
-            (e.path(), meta.as_ref().map_or(0, Metadata::len), meta.and_then(|m| m.modified().ok()))
+            (
+                e.path(),
+                meta.as_ref().map_or(0, Metadata::len),
+                meta.and_then(|m| m.modified().ok()),
+            )
         })
         .collect();
     files.sort();
@@ -41,7 +45,11 @@ pub(super) fn watch_syntaxes(dir: Watched<PathBuf>, sink: Sink<SyntaxMsg>) {
 
 /// `watch_syntaxes` whose first look compares with the stamp that `read` gives for the folder: the
 /// stamp of the folder as the load at the start read it.
-fn watch_from(dir: Watched<PathBuf>, sink: Sink<SyntaxMsg>, read: impl FnOnce(&Path) -> Option<Stamp>) {
+fn watch_from(
+    dir: Watched<PathBuf>,
+    sink: Sink<SyntaxMsg>,
+    read: impl FnOnce(&Path) -> Option<Stamp>,
+) {
     let mut last = watched(&dir).and_then(|dir| read(&dir));
     while let Some(dir) = watched(&dir).filter(|_| !sink.is_closed()) {
         let now = stamp(&dir);

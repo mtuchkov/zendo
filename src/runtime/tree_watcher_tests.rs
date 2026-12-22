@@ -16,7 +16,10 @@ fn only_a_removal_or_a_move_away_drops_the_watches() {
         (EventKind::Modify(ModifyKind::Name(RenameMode::Any)), true),
         (EventKind::Modify(ModifyKind::Name(RenameMode::To)), false),
         (EventKind::Modify(ModifyKind::Name(RenameMode::Both)), false),
-        (EventKind::Modify(ModifyKind::Metadata(MetadataKind::Any)), false),
+        (
+            EventKind::Modify(ModifyKind::Metadata(MetadataKind::Any)),
+            false,
+        ),
     ];
     for (kind, dropped) in cases {
         assert_eq!(drops(&kind), dropped, "{kind:?}");
@@ -36,6 +39,8 @@ fn an_event_by_the_real_path_of_a_linked_folder_tells_the_given_path() {
     let given = Given::default();
     given.note(&base.join("link/src"));
     let event = Event::new(EventKind::Create(CreateKind::File)).add_path(real.join("src/new.rs"));
-    let Some(Heard::Paths { paths, .. }) = heard_of(Ok(event), &given) else { panic!("a change of a path") };
+    let Some(Heard::Paths { paths, .. }) = heard_of(Ok(event), &given) else {
+        panic!("a change of a path")
+    };
     assert_eq!(paths, vec![base.join("link/src/new.rs")]);
 }
