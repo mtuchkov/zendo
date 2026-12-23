@@ -4,9 +4,9 @@ use super::Agent;
 use crate::core::app::{ChatView, Hold, Threads};
 use crate::core::board_link::BoardLink;
 use crate::core::jobs::Jobs;
+use crate::core::names;
 use crate::core::side_chats::SideChats;
 use crate::core::titles::Titles;
-use crate::core::{names, side_chats};
 use std::time::Instant;
 
 impl Agent {
@@ -85,27 +85,6 @@ impl Agent {
     /// in the throwaway session of a job (FLOAT-19).
     pub fn asks_title(&self, opened: chrono::DateTime<chrono::Local>) -> bool {
         self.link.asks_title(opened) || self.jobs.asks_title(opened)
-    }
-
-    /// Why agent session `s` gets no fork now, as the user reads it; none while one can open: its
-    /// tab that shows is a fork, its thread runs in its terminal, the agent copies no session, or
-    /// it has the most forks (FORK-9, ASIDE-22).
-    pub fn no_fork_why(&self, s: usize) -> Option<&'static str> {
-        match () {
-            _ if self.sides.shown(s).and_then(side_chats::fork_id).is_some() => {
-                Some("a fork has no forks of its own")
-            }
-            _ if self.cli.running(s) => {
-                Some("this thread runs in its terminal: make the fork when it is back in zendo")
-            }
-            _ if self.link.cannot_fork() => {
-                Some("this agent cannot copy a session, so it has no forks")
-            }
-            _ if self.sides.forks_of(s) >= side_chats::MOST => {
-                Some("this agent session has 5 forks: close one first")
-            }
-            _ => None,
-        }
     }
 
     /// The agent can take a job in the background: it runs, told its name, has no job, and no

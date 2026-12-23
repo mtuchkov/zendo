@@ -1058,7 +1058,10 @@ fn the_group_refuses_a_side_chat_of_an_agent_that_copies_no_session() {
     let open = || Msg::Sides(side_chats::Msg::Open { session: 0 });
     let mut g = forks_told(false);
     let outs = g.update(open(), testing::now());
-    assert!(matches!(&outs[..], [Out::SideRefused]), "{outs:?}");
+    assert!(
+        matches!(&outs[..], [Out::SideRefused(why)] if why.contains("no side chats")),
+        "{outs:?}"
+    );
     assert!(g.sides.of(0).is_empty());
     let mut g = forks_told(true);
     let outs = g.update(open(), testing::now());
@@ -1068,16 +1071,33 @@ fn the_group_refuses_a_side_chat_of_an_agent_that_copies_no_session() {
     );
 }
 
-// FORK-9, ASIDE-22, COMP-3 (#314): the group tells why agent session `s` gets no fork now: its tab
-// that shows is a fork, the agent copies no session, or it has 5 forks; none while one can open.
+/// The ask for the number of a fork of agent session `s`, and why the group refuses it, if it does.
+fn fork_refused(g: &mut Agent, s: usize) -> Option<&'static str> {
+    let ask = side_chats::Msg::AskNumber {
+        parent: s,
+        start: 0,
+        ticket: 1,
+    };
+    let outs = g.update(Msg::Sides(ask), testing::now());
+    match outs.as_slice() {
+        [Out::SideRefused(why)] => Some(why),
+        [Out::Ask(Cmd::Forks(_))] => None,
+        _ => panic!("a refusal or the ask of the number: {outs:?}"),
+    }
+}
+
+// FORK-9, ASIDE-22, COMP-3 (#314): the group asks no number for a fork that cannot open, and tells
+// the root why: the tab of the session that shows is a fork, its thread runs in its terminal, the
+// agent copies no session, or the session has 5 forks; else the ask goes to the runtime.
 #[test]
-fn the_group_tells_why_a_session_gets_no_fork() {
+fn the_group_refuses_a_fork_that_cannot_open() {
+    use crate::core::shared::session::{Fact, News, SLOTS, State};
     use crate::text::session_ids as ids;
-    assert_eq!(forks_told(true).no_fork_why(0), None);
+    assert_eq!(fork_refused(&mut forks_told(true), 0), None);
+    let why = fork_refused(&mut forks_told(false), 0);
     assert!(
-        forks_told(false)
-            .no_fork_why(0)
-            .is_some_and(|why| why.contains("cannot copy a session"))
+        why.is_some_and(|why| why.contains("cannot copy a session")),
+        "{why:?}"
     );
     let mut g = forks_told(true);
     (0..side_chats::MOST).for_each(|n| {
@@ -1088,17 +1108,42 @@ fn the_group_tells_why_a_session_gets_no_fork() {
         };
         g.update(Msg::Sides(fork), testing::now());
     });
-    assert!(g.no_fork_why(0).is_some_and(|why| why.contains("5 forks")));
-    assert_eq!(g.no_fork_why(1), None, "the forks of another session");
+    let why = fork_refused(&mut g, 0);
+    assert!(why.is_some_and(|why| why.contains("5 forks")), "{why:?}");
+    assert_eq!(
+        fork_refused(&mut g, 1),
+        None,
+        "the forks of another session"
+    );
     let shown = side_chats::Msg::OpenFork {
         session: 1,
         id: ids::fork(1, 0),
         show: true,
     };
     g.update(Msg::Sides(shown), testing::now());
+    let why = fork_refused(&mut g, 1);
     assert!(
-        g.no_fork_why(1)
-            .is_some_and(|why| why.contains("no forks of its own"))
+        why.is_some_and(|why| why.contains("no forks of its own")),
+        "{why:?}"
+    );
+    let mut facts = vec![None; SLOTS];
+    facts[2] = Some(Fact {
+        state: State::Works,
+        pid: Some(7),
+        busy: true,
+        pending: None,
+        result: None,
+    });
+    let news = News {
+        facts,
+        ..News::default()
+    };
+    let terms = terms_io::Msg::News(terms_io::News::Terms(Box::new(news)));
+    g.update(Msg::Terms(terms), testing::now());
+    let why = fork_refused(&mut g, 2);
+    assert!(
+        why.is_some_and(|why| why.contains("runs in its terminal")),
+        "{why:?}"
     );
 }
 

@@ -23,32 +23,39 @@ pub mod pending;
 pub(crate) fn open_fork(app: &mut App, cmds: &mut Commands, q: Question, scope: String) {
     chat::ensure_agent(app, cmds);
     let s = side_session(app);
-    // The agent group tells why no fork opens (FORK-9, ASIDE-22).
-    if let Some(why) = app.agent.no_fork_why(s) {
-        keep_typed(app, cmds, &q.shown);
-        return info::flash(app, why);
-    }
     let start = app
         .state
         .fork_numbers
         .get(&numbers_key(app, s))
         .copied()
         .unwrap_or(0);
-    if let Some(WaitOut::Asked(ticket)) = app.fork_waits.update(WaitMsg::Wait(Waiting::Number {
+    let Some(WaitOut::Asked(ticket)) = app.fork_waits.update(WaitMsg::Wait(Waiting::Number {
         parent: s,
         q,
         scope,
-    })) {
-        sides_msg(
-            app,
-            cmds,
-            SidesMsg::AskNumber {
-                parent: s,
-                start,
-                ticket,
-            },
-        );
+    })) else {
+        return;
+    };
+    let asked = SidesMsg::AskNumber {
+        parent: s,
+        start,
+        ticket,
+    };
+    let outs = sides_msg(app, cmds, asked);
+    // The agent group asks no number for a fork that cannot open, and tells why (FORK-9,
+    // ASIDE-22): the fork waits no more, and what the user sent stays in the input.
+    let Some(why) = outs.iter().find_map(|o| match o {
+        AgentOut::SideRefused(why) => Some(*why),
+        _ => None,
+    }) else {
+        return;
+    };
+    if let Some(WaitOut::Answered(Waiting::Number { q, .. })) =
+        app.fork_waits.update(WaitMsg::Answered(ticket))
+    {
+        keep_typed(app, cmds, &q.shown);
     }
+    info::flash(app, why);
 }
 
 /// The key of the numbers of the forks of agent session `s`: by agent command, so that each

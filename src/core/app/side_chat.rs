@@ -52,16 +52,15 @@ pub(crate) fn open_side(app: &mut App, cmds: &mut Commands, q: Question, scope: 
         },
     );
     chat::input(app, cmds, ComposerMsg::GiveAttach(attach));
-    // The agent group opens none for an agent that copies no session (ASIDE-6).
-    if opened.iter().any(|o| matches!(o, AgentOut::SideRefused)) {
+    // The agent group opens none for an agent that copies no session, and says why (ASIDE-6).
+    let refused = opened.iter().find_map(|o| match o {
+        AgentOut::SideRefused(why) => Some(*why),
+        _ => None,
+    });
+    if let Some(why) = refused {
         keep_typed(app, cmds, &q.shown);
         let thread = thread_key(app);
-        return say_in(
-            app,
-            cmds,
-            &thread,
-            Item::Error("this agent cannot copy a session, so it has no side chats".into()),
-        );
+        return say_in(app, cmds, &thread, Item::Error(why.into()));
     }
     if !opened
         .iter()

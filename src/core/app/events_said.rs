@@ -64,16 +64,16 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             // The quit, the open of the terminal of a fork and the mouse read them where they ask.
             AgentOut::QuitReady(_) | AgentOut::QuitStops(_) | AgentOut::ForkSlot(_) => {}
             AgentOut::MouseTaken { .. } | AgentOut::Wheel { .. } => {}
-            // The callers of the side chats read these (`side_chat::sides_msg`).
+            // The callers of the side chats (`side_chat::sides_msg`) and of the chat input
+            // (`chat::input`, `chat_input_msg`) read these.
             AgentOut::SideOpened { .. }
             | AgentOut::SideTells(_)
             | AgentOut::SidePending(_)
             | AgentOut::SideBoundary(_)
             | AgentOut::SideRefork(_)
             | AgentOut::SideAgain
-            | AgentOut::SideRefused => {}
-            // The callers of the chat input read its outs (`chat::input`, `chat_input_msg`).
-            AgentOut::Chat(_) => {}
+            | AgentOut::SideRefused(_)
+            | AgentOut::Chat(_) => {}
             AgentOut::ChipFlash(text) | AgentOut::TermFlash(text) => info::flash(app, text),
             AgentOut::FilesListed { session, files } => {
                 at_keys::files_listed(app, cmds, session, files)
