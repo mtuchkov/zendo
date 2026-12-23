@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 use std::{env, fs, process};
 use zendo::core::app::{Cmd, Focus, Msg, info, lsp};
-use zendo::core::lsp::{LspCmd, News, Run};
+use zendo::core::codenav::lsp::{LspCmd, News, Run};
 use zendo::core::shared::agent as zendo_agent;
 use zendo::core::shared::lsp::client::{self, Answer, Event, Place, Progress, Symbol};
 use zendo::core::shared::lsp::position::Encoding;

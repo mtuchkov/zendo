@@ -16,10 +16,11 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, jumps, lsp as app_lsp, note_tabs, overlays, wake};
-use zendo::core::lsp::State;
-use zendo::core::{app, codenav, lsp as core_lsp};
+use zendo::core::codenav::lsp as core_lsp;
+use zendo::core::codenav::lsp::State;
+use zendo::core::{app, codenav};
 use zendo::procs;
-use zendo::runtime::lsp_servers::Servers;
+use zendo::runtime::codenav::lsp_servers::Servers;
 use zendo::runtime::sink::Sink;
 use zendo::runtime::{Driver as App, clock};
 

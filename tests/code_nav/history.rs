@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, note_tabs};
-use zendo::core::lsp::State;
+use zendo::core::codenav::lsp::State;
 use zendo::core::{app, tree};
 use zendo::runtime::Driver as App;
 

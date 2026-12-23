@@ -2,8 +2,8 @@
 //! cursor rests on a name for 300 ms in a code file whose server is ready, in read mode or in
 //! write mode, the server gives each occurrence of the name in its file, with a ticket; the view
 //! gives each other occurrence a background, one for a read and one for a write, and changes no
-//! text (NAV-28). The core keeps the time of the rest (`core::nav::occ`), from the time of the
-//! messages, and the code group asks the server. Nothing shows while the server reads the code,
+//! text (NAV-28). The core keeps the time of the rest (`core::codenav::nav::occ`), from the time of
+//! the messages, and the code group asks the server. Nothing shows while the server reads the code,
 //! the cursor is on no name, or the document, its text or the tab changed (NAV-31).
 use super::{App, Commands, Focus, Instant, Pass, reader_at, served, text};
 use crate::core::app::codenav::code_msg;

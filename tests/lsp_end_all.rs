@@ -8,11 +8,12 @@ use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
 use tokio::time;
-use zendo::core::lsp::LIMITS;
+use zendo::core::codenav::lsp::LIMITS;
 use zendo::core::shared::lsp::client;
 use zendo::lsp::Start;
 use zendo::procs;
-use zendo::runtime::{lsp_client, test_folder};
+use zendo::runtime::codenav::lsp_client;
+use zendo::runtime::test_folder;
 
 fn log(dir: &Path) -> Vec<Value> {
     let text = fs::read_to_string(dir.join("log")).unwrap_or_default();

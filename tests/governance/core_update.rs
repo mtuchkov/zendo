@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use crate::core_source::paths;
 use crate::pillars;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::{fs, iter};
 use syn::ext::IdentExt;
 use syn::visit;
@@ -892,7 +892,7 @@ struct Defined {
 }
 
 /// The module of the source file `file` of `src`, without `crate`: `src/core/app/cmd.rs` is
-/// `core::app::cmd`, `src/core/lsp/mod.rs` is `core::lsp`, and a file that a sibling mounts with
+/// `core::app::cmd`, `src/core/media/mod.rs` is `core::media`, and a file that a sibling mounts with
 /// `#[path]` is the module that the sibling declares (`src/core/app/fork_io.rs` is
 /// `core::app::forks::io`).
 fn module_of(file: &Path) -> String {
@@ -942,12 +942,24 @@ fn types_of_the_core() -> Vec<Defined> {
 
 /// The type that the name `name` of `type_names` names, and its parts when it holds a ticket.
 /// A path names the type of its own module, or else the one type of that name in a module under
-/// it, which the module gives on (`crate::core::app::Why` is the `Why` of `core::app::cmd`); a
+/// it, which the module gives on (`crate::core::app::Why` is the `Why` of `core::app::cmd`, and a
+/// group can give on a type of its child). Where more than one module under it defines the name,
+/// only those of the component of the path count (`crate::core::codenav::Msg` is the `Msg` of the
+/// group, not the `Msg` of its child `nav`); where none of them is of that component, all count. A
 /// name alone names the one type of that name that holds a ticket. Two candidates fail: the check
 /// does not guess.
 fn ticket_parts<'a>(
     types: &'a [Defined],
     name: &str,
+) -> Option<(&'a str, &'a Vec<(String, bool)>)> {
+    ticket_parts_in(types, name, pillars::children())
+}
+
+/// `ticket_parts` with `kids`, each pillar and its child components (`pillars::children`).
+fn ticket_parts_in<'a>(
+    types: &'a [Defined],
+    name: &str,
+    kids: &BTreeMap<String, BTreeSet<String>>,
 ) -> Option<(&'a str, &'a Vec<(String, bool)>)> {
     let (module, bare) = name
         .rsplit_once("::")
@@ -964,7 +976,15 @@ fn ticket_parts<'a>(
                             .is_some_and(|rest| rest.starts_with("::"))
                 })
                 .partition(|t| t.module == m);
-            if own.is_empty() { under } else { own }
+            let mine = |t: &&Defined| component_of(&t.module, kids) == component_of(m, kids);
+            match (own.is_empty(), under.len()) {
+                (true, 2..) => {
+                    let of_mine: Vec<&Defined> = under.iter().copied().filter(mine).collect();
+                    if of_mine.is_empty() { under } else { of_mine }
+                }
+                (true, _) => under,
+                (false, _) => own,
+            }
         }
     };
     let modules: Vec<&str> = found.iter().map(|t| t.module.as_str()).collect();
@@ -975,6 +995,13 @@ fn ticket_parts<'a>(
     found
         .first()
         .and_then(|t| t.parts.as_ref().map(|parts| (t.name.as_str(), parts)))
+}
+
+/// The component of the module `module` of the core, with `kids`, each pillar and its child
+/// components (`core::codenav::nav::hover` is `nav`).
+fn component_of(module: &str, kids: &BTreeMap<String, BTreeSet<String>>) -> Option<String> {
+    let names: Vec<String> = module.split("::").skip(1).map(String::from).collect();
+    pillars::component_in(kids, &names).map(String::from)
 }
 
 /// The parts of each variant of `Msg` that carry no ticket, by the name of the variant: none for
@@ -1095,26 +1122,32 @@ fn defined(module: &str, name: &str, ticket: bool) -> Defined {
     }
 }
 
+/// A pillar `p` with the child components `nav` and `lsp`, for the tests of `ticket_parts_in`.
+fn a_pillar() -> BTreeMap<String, BTreeSet<String>> {
+    let kids = ["nav", "lsp"].map(String::from).into_iter().collect();
+    BTreeMap::from([("p".to_string(), kids)])
+}
+
 #[test]
 fn a_path_names_its_own_module_before_a_module_under_it() {
-    // TICKET-1, COMP-5: `crate::core::nav::Msg` is the `Msg` of `nav`, also where the modules
+    // TICKET-1, COMP-5: `crate::core::p::nav::Msg` is the `Msg` of `nav`, also where the modules
     // under it define a `Msg` too, in any order of the files.
     let types = [
-        defined("core::nav::hover", "Msg", true),
-        defined("core::nav", "Msg", false),
-        defined("core::nav::occ", "Msg", true),
+        defined("core::p::nav::hover", "Msg", true),
+        defined("core::p::nav", "Msg", false),
+        defined("core::p::nav::occ", "Msg", true),
     ];
     assert!(
-        ticket_parts(&types, "core::nav::Msg").is_none(),
+        ticket_parts_in(&types, "core::p::nav::Msg", &a_pillar()).is_none(),
         "the `Msg` of `nav` holds no ticket"
     );
-    assert!(ticket_parts(&types, "core::nav::hover::Msg").is_some());
+    assert!(ticket_parts_in(&types, "core::p::nav::hover::Msg", &a_pillar()).is_some());
     let types = [
         defined("core::app::cmd", "Why", true),
         defined("core::app", "App", false),
     ];
     assert!(
-        ticket_parts(&types, "core::app::Why").is_some(),
+        ticket_parts_in(&types, "core::app::Why", &a_pillar()).is_some(),
         "the one `Why` under `core::app`"
     );
 }
@@ -1125,10 +1158,53 @@ fn a_path_that_two_modules_under_it_answer_fails() {
     // TICKET-1: with no type of its own module, a path that names a type of two modules under it
     // fails: the check does not guess which one the module gives on.
     let types = [
-        defined("core::nav::hover", "Msg", true),
-        defined("core::nav::occ", "Msg", false),
+        defined("core::p::nav::hover", "Msg", true),
+        defined("core::p::nav::occ", "Msg", false),
     ];
-    let _ = ticket_parts(&types, "core::nav::Msg");
+    let _ = ticket_parts_in(&types, "core::p::nav::Msg", &a_pillar());
+}
+
+#[test]
+fn a_path_into_a_pillar_names_a_type_of_its_group() {
+    // TICKET-1, COMP-5: where more than one module under `crate::core::p` defines a `Msg`,
+    // `crate::core::p::Msg` is the `Msg` that the group gives on from its part `msgs`; the child
+    // components `nav` and `lsp` of the pillar define a `Msg` of their own, which a path into a
+    // child names.
+    let types = [
+        defined("core::p::nav", "Msg", false),
+        defined("core::p::msgs", "Msg", true),
+        defined("core::p::lsp::msgs", "Msg", false),
+    ];
+    assert!(
+        ticket_parts_in(&types, "core::p::Msg", &a_pillar()).is_some(),
+        "the `Msg` of the group, not of a child"
+    );
+    assert!(ticket_parts_in(&types, "core::p::nav::Msg", &a_pillar()).is_none());
+}
+
+#[test]
+fn the_one_type_under_a_path_is_its_type() {
+    // TICKET-1: a group that gives on a type of its child (`pub use nav::Shown`), and a path into
+    // `core` itself, name the one type of that name under the path.
+    let types = [
+        defined("core::p::nav", "Shown", true),
+        defined("core::app::cmd", "Why", true),
+    ];
+    assert!(ticket_parts_in(&types, "core::p::Shown", &a_pillar()).is_some());
+    assert!(ticket_parts_in(&types, "core::Why", &a_pillar()).is_some());
+}
+
+#[test]
+#[should_panic(expected = "more than one module")]
+fn a_path_into_a_group_that_two_children_answer_fails() {
+    // TICKET-1: with no type of its own module and none of its component under it, a path into a
+    // group that names a type of two children fails: the check does not guess which one the group
+    // gives on.
+    let types = [
+        defined("core::p::nav", "Shown", true),
+        defined("core::p::lsp", "Shown", false),
+    ];
+    let _ = ticket_parts_in(&types, "core::p::Shown", &a_pillar());
 }
 
 #[test]

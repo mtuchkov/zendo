@@ -807,7 +807,7 @@ fn each_event_goes_through_update() {
 }
 
 /// The lines of each component of `src/core` that name its parent, the root, or a sibling: the
-/// parents (`agent`, `codenav`, `docs`, `jobs`, `leaving`, `look`, and the group of each pillar,
+/// parents (`agent`, `docs`, `jobs`, `leaving`, `look`, and the group of each pillar,
 /// `crate::pillars`) and the modules of the root (`app`, `ui`, `work`) are not components.
 fn neighbors() -> Vec<(String, usize)> {
     let (files, components) = component_files();
@@ -849,9 +849,7 @@ fn component_files() -> (Vec<PathBuf>, Vec<String>) {
         .filter(|(path, _)| path.parent() == Some(core))
         .collect();
     let stem = |path: &Path| path.file_stem().unwrap().to_string_lossy().into_owned();
-    let parents = [
-        "mod", "agent", "codenav", "docs", "jobs", "leaving", "look", "shared",
-    ];
+    let parents = ["mod", "agent", "docs", "jobs", "leaving", "look", "shared"];
     let children = pillars::children().iter();
     let children: Vec<(String, String)> = children
         .flat_map(|(p, kids)| kids.iter().map(move |c| (format!("{p}/{c}"), c.clone())))
@@ -917,7 +915,7 @@ fn names_a_neighbor(
         _ => first,
     };
     let parent = |name: &str| {
-        ["app", "agent", "codenav", "docs", "jobs", "leaving", "look"].contains(&name)
+        ["app", "agent", "docs", "jobs", "leaving", "look"].contains(&name)
             || pillars::children().contains_key(name)
     };
     match (path.get(1).map(String::as_str), named.as_deref()) {

@@ -4,11 +4,12 @@
 //! command answers with the message of its owner only, and `perform` wraps it once; a command of
 //! the root answers with the data of the message of the root, which only `perform` builds (COMP-6,
 //! ADR 0043).
+use super::codenav::lsp_servers;
 use super::perform_docs::{chat_input, docs_group, jobs};
 use super::perform_files as files;
+use super::perform_fonts;
 use super::perform_settings::{link, rekey, set_config, syntax, tips};
 use super::perform_view as view;
-use super::{lsp_servers, perform_fonts};
 use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, SafeCmd};
 use crate::core::shared::LogFailure;
 use crate::core::{

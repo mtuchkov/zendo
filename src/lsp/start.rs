@@ -1,5 +1,5 @@
-//! What a server needs to start: the runtime makes it from what the core wants (`runtime::lsp_servers`)
-//! and gives it to `session::run`. The core does not name it.
+//! What a server needs to start: the runtime makes it from what the core wants
+//! (`runtime::codenav::lsp_servers`) and gives it to `session::run`. The core does not name it.
 
 use crate::core::shared::lsp::Options;
 use crate::core::shared::lsp::client::Limits;

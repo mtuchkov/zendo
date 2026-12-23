@@ -3,7 +3,8 @@
 //! tokio (`lsp::session`), and turns the answers into zendo types. The runtime gives it plain
 //! commands (`Cmd`) and gets plain events (`Event`); no JSON leaves `lsp`. This module holds only
 //! values, which the core uses too: the handle of a server and its start (`lsp::Start`) are in
-//! `runtime::lsp_client` (CORE-1), and so is the method name of a `Kind` (`lsp::wire::method`).
+//! `runtime::codenav::lsp_client` (CORE-1), and so is the method name of a `Kind`
+//! (`lsp::wire::method`).
 //!
 //! Lines count from 0 and columns are chars of the line, as in a text of zendo; the client
 //! converts them to the position encoding of the server with the text that zendo gave (`Open`,
@@ -30,7 +31,7 @@ use std::time::Duration;
 pub use super::values::{Access, CallItem, Occurrence, Place, Progress, Symbol, Token};
 use std::ops::Range;
 
-/// The times that the client waits for a server; the core sets them (`core::lsp::LIMITS`).
+/// The times that the client waits for a server; the core sets them (`core::codenav::lsp::LIMITS`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {
     /// For the answer to `initialize`.

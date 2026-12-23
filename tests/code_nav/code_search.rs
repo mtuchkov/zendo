@@ -19,12 +19,13 @@ use zendo::core::app::code_nav::{hover, occurrences as code_nav_occurrences};
 use zendo::core::app::overlays::Overlay;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, info, jumps, lsp as app_lsp, wake};
+use zendo::core::codenav::lsp as core_lsp;
+use zendo::core::codenav::lsp::{LspCmd, SETTLE};
 use zendo::core::find::FindMode;
-use zendo::core::lsp::{LspCmd, SETTLE};
 use zendo::core::shared::lsp::client;
 use zendo::core::shared::lsp::shows::Shows;
 use zendo::core::shared::theme::Theme;
-use zendo::core::{app, codenav, lsp as core_lsp, ui};
+use zendo::core::{app, codenav, ui};
 use zendo::docs::delta;
 use zendo::runtime::Driver as App;
 
@@ -764,7 +765,7 @@ fn checks(name: &str) -> Mock {
 // The tab row still shows the check (NAV-4).
 #[tokio::test]
 async fn a_check_after_the_first_indexing_holds_no_request_back() {
-    use zendo::core::lsp::State;
+    use zendo::core::codenav::lsp::State;
     let p = checks("check");
     let lsp = format!(
         "[lsp.rust]\ncommand = {}\non = [{}]\n",
