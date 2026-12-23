@@ -412,12 +412,7 @@ fn text_on_screen(a: &mut Driver) -> (Vec<String>, usize) {
             editor::Pass::Front,
             lay.editor_area().expect("write mode shows"),
         );
-        let mut rows = common::drawn_rows(a, (120, 30), common::write_columns(a));
-        // The row of the cursor shows the source of its own words, as `write_screen_is_whole`
-        // skips it: it compares with any row.
-        if let Some(row) = rows.get_mut(plan.vrow - scroll) {
-            *row = CURSOR_ROW.to_string();
-        }
+        let rows = common::drawn_rows(a, (120, 30), common::write_columns(a));
         return (rows, plan.vrow - scroll);
     }
     let height = usize::from(
@@ -432,22 +427,24 @@ fn text_on_screen(a: &mut Driver) -> (Vec<String>, usize) {
     )
 }
 
-/// The row of the cursor of write mode in the rows of `text_on_screen`: it shows the source of its
-/// own words, and compares with any row.
-const CURSOR_ROW: &str = "\u{0}the row of the cursor";
-
 /// How far the text moved down from `before` to `after`, negative when it moved up: the smallest
-/// shift under which the rows that both screens show are the same.
-fn moved(before: &[String], after: &[String]) -> Option<isize> {
+/// shift under which the rows that both screens show are the same. The rows of the cursor, `at` in
+/// each screen, do not count: in write mode the row of the cursor shows the source of its own
+/// words, as `write_screen_is_whole` skips it.
+fn moved(before: &[String], after: &[String], at: (usize, usize)) -> Option<isize> {
     let same = |s: isize| {
-        let (b, a) = if s >= 0 {
-            (before, &after[(s as usize).min(after.len())..])
+        let (b, a, skip) = if s >= 0 {
+            let s = (s as usize).min(after.len());
+            (before, &after[s..], (at.0, at.1.checked_sub(s)))
         } else {
-            (&before[s.unsigned_abs().min(before.len())..], after)
+            let s = s.unsigned_abs().min(before.len());
+            (&before[s..], after, (at.0.wrapping_sub(s), Some(at.1)))
         };
         a.iter()
             .zip(b)
-            .all(|(x, y)| x == y || x == CURSOR_ROW || y == CURSOR_ROW)
+            .enumerate()
+            .filter(|(k, _)| Some(*k) != skip.1 && *k != skip.0)
+            .all(|(_, (x, y))| x == y)
     };
     (0..before.len() as isize)
         .flat_map(|s| [s, -s])
@@ -461,7 +458,7 @@ fn up_is_continuous(a: &mut Driver, n: usize, when: &str) {
     for k in 0..n {
         key(a, KeyCode::Up);
         let (after, now) = text_on_screen(a);
-        let by = moved(&before, &after);
+        let by = moved(&before, &after, (y, now));
         assert!(
             matches!(by, Some(0 | 1)),
             "{when}: the key {k} moves the text by {by:?} rows: {before:#?} → {after:#?}"
