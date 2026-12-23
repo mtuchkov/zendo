@@ -46,12 +46,13 @@
 # pillars). It passes with no line when git sees the file of an item of the base of the same table
 # renamed to its name, from the base to the checkout, with at least 90% of the file alike
 # (`git diff -M90%`, where git takes 50% by default), no baseline of the checkout keeps the old
-# item, the item names no program that the old item did not name, and it has the same reason and
-# the same end: only its key follows the file. Any other new item of the table needs its line, also
-# a move with less of the file alike.
-# The programs of an item are a set of strings: their order, the kind of their quotes, the blanks
-# between them, and a program that leaves need no line; a name that the base does not name, also
-# one that differs only in a blank, a quote or a comma, is new.
+# item, the item names no program and no call that the old item did not name, and the rest of the
+# item (its reason, its end and each other field, in their order; a blank outside a string does
+# not count) is that of the old item: only its key follows the file. Any other new item of the
+# table needs its line, also a move with less of the file alike.
+# The programs and the calls of an item are sets of strings: their order, the kind of their
+# quotes, the blanks between them, and a program or a call that leaves need no line; a name that
+# the base does not name, also one that differs only in a blank, a quote or a comma, is new.
 #
 #   .githooks/baseline-check.sh --base <rev> [--body <file>]
 #   .githooks/baseline-check.sh --list    (the files that the check reads, one on each line)
@@ -170,18 +171,57 @@ ends() {
 	' "$1"
 }
 
-# The programs of each named exception of the TOML file $1, one `table.name<TAB>programs` on each
-# line: its list `programs = [...]` as it is written, or empty. The list is read on the line with
-# the text of each string blanked, so that a text in a reason is no list.
-programs() {
-	awk "$ITEM"'
+# The list $2 (`programs` or `calls`) of each named exception of the TOML file $1, one
+# `table.name<TAB>list` on each line: its list `$2 = [...]` as it is written, or empty. The list is
+# read on the line with the text of each string blanked, so that a text in a reason is no list.
+listed() {
+	awk -v field="$2" "$ITEM"'
 		table != "" && /^[ \t]*("[^"]+"|[A-Za-z0-9_.:-]+)[ \t]*=/ {
 			list = ""
-			if (match(blank($0), /[{,][ \t]*programs[ \t]*=[ \t]*\[[^]]*\]/)) {
+			if (match(blank($0), "[{,][ \t]*" field "[ \t]*=[ \t]*\\[[^]]*\\]")) {
 				list = substr($0, RSTART, RLENGTH)
 				sub(/^[^=]*=[ \t]*/, "", list)
 			}
 			print table "." item($0) "\t" list
+		}
+	' "$1"
+}
+
+# The programs of each named exception of the TOML file $1, as `listed` gives them.
+programs() {
+	listed "$1" programs
+}
+
+# The calls of each named exception of the TOML file $1, as `listed` gives them.
+calls() {
+	listed "$1" calls
+}
+
+# The rest of each named exception of the TOML file $1, one `table.name<TAB>rest` on each line:
+# its inline table after the key, without its lists `programs` and `calls` and without the blanks
+# outside its strings, so that two items with the same fields in the same order but those lists
+# have the same rest. The fields are found on the line with the text of each string blanked.
+rests() {
+	awk "$ITEM"'
+		table != "" && /^[ \t]*("[^"]+"|[A-Za-z0-9_.:-]+)[ \t]*=/ {
+			b = blank($0)
+			line = $0
+			while (match(b, /[{,][ \t]*(programs|calls)[ \t]*=[ \t]*\[[^]]*\]/)) {
+				keep = substr(b, RSTART, 1)
+				b = substr(b, 1, RSTART - 1) keep substr(b, RSTART + RLENGTH)
+				line = substr(line, 1, RSTART - 1) keep substr(line, RSTART + RLENGTH)
+			}
+			from = index(b, "=") + 1
+			to = 0
+			for (i = length(b); i > 0 && !to; i--) if (substr(b, i, 1) == "}") to = i
+			rest = ""
+			for (i = from; i <= to; i++) {
+				if (substr(b, i, 1) !~ /[ \t]/) rest = rest substr(line, i, 1)
+			}
+			gsub(/\{,/, "{", rest)
+			gsub(/,,+/, ",", rest)
+			gsub(/,\}/, "}", rest)
+			print table "." item($0) "\t" rest
 		}
 	' "$1"
 }
@@ -245,6 +285,8 @@ gather() {
 	: >"$work/base-ends"
 	: >"$work/base-programs"
 	: >"$work/base-reasons"
+	: >"$work/base-calls"
+	: >"$work/base-rests"
 	while IFS= read -r file; do
 		[ "$(git cat-file -t "$base:$file")" = blob ] || continue
 		git show "$base:$file" >"$work/base"
@@ -253,6 +295,8 @@ gather() {
 		ends "$work/base" >>"$work/base-ends"
 		programs "$work/base" >>"$work/base-programs"
 		reasons "$work/base" >>"$work/base-reasons"
+		calls "$work/base" >>"$work/base-calls"
+		rests "$work/base" >>"$work/base-rests"
 		names "$work/base" | f="$file" awk '{ sub(/\..*/, ""); print $0, ENVIRON["f"] }' | sort -u >>"$work/base-tables"
 	done <"$work/base-files"
 	cut -d . -f 2- "$work/base-names" >"$work/base-held"
@@ -561,18 +605,18 @@ value_of() {
 	awk -F "$tab" -v n="$1" '$1 == n { print $2; exit }' "$2"
 }
 
-# True when the item $1 of a table of the baseline file whose programs and reasons are in
-# $work/programs and $work/reasons follows the move of its file (AGENTS.md, Auto approve; #363):
-# its name is a path that git sees renamed from the file of the item $old of the same table of the
-# base, no baseline of the checkout keeps $old, the item names no program that $old did not name,
-# and it has the same reason and end.
+# True when the item $1 of a table of the baseline file whose lists and rests are in $work
+# follows the move of its file (AGENTS.md, Auto approve; #363): its name is a path that git sees
+# renamed from the file of the item $old of the same table of the base, no baseline of the
+# checkout keeps $old, the item names no program and no call that $old did not name, and the rest
+# of the item, with its reason and its end, is the rest of $old: only its key follows the file.
 moved() {
 	path=$(awk -F "$tab" -v p="${1#*.}" '$1 ~ /^R/ && $3 == p { print $2; exit }' "$work/renames")
 	old=${1%%.*}.$path
 	[ -n "$path" ] && grep -qxF -- "$old" "$work/base-names" && ! grep -qxF -- "$old" "$work/head-names" || return 1
 	added=$(beyond "$(value_of "$1" "$work/programs")" "$(value_of "$old" "$work/base-programs")")
-	[ -z "$added" ] && [ "$(value_of "$1" "$work/reasons")" = "$(value_of "$old" "$work/base-reasons")" ] &&
-		[ "$(end_of "$1")" = "$(value_of "$old" "$work/base-ends")" ]
+	added=$added$(beyond "$(value_of "$1" "$work/calls")" "$(value_of "$old" "$work/base-calls")")
+	[ -z "$added" ] && [ "$(value_of "$1" "$work/rests")" = "$(value_of "$old" "$work/base-rests")" ]
 }
 
 # True when the item $1 of [numbers] is the start of a new key: the base has no value of it, and
@@ -606,6 +650,8 @@ check_file() {
 	ends "$file" >"$work/ends"
 	programs "$file" >"$work/programs"
 	reasons "$file" >"$work/reasons"
+	calls "$file" >"$work/calls"
+	rests "$file" >"$work/rests"
 	while read -r key value; do
 		was=$(was "$file" "$key")
 		if [ -n "$was" ] && [ "$key" = governance_exceptions ]; then

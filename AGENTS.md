@@ -162,8 +162,9 @@ Rules:
 WHEN a change is one of these, the agent shall make it with no question to the user:
 
 - a rename or a move of a file that an item of a baseline list names (`tests/*-baseline.toml`),
-  with the same reason and end, and for `[external_programs]` the same programs: its key in the
-  list follows the file;
+  which git sees at least 90 % alike, when the item stays in its list with the same reason, the
+  same end and the rest of its fields, names the same programs and calls or fewer, and no item is
+  left at the old path: its key in the list follows the file;
 - a change of a specification that only adds or corrects a reference: a link, an entry of
   `sources` in the front matter, the path or the name of a test. The Source cell of a requirement
   is not a reference.

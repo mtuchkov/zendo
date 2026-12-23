@@ -1355,7 +1355,7 @@ fn a_moved_file_of_another_list_with_another_reason_or_end_needs_its_approval() 
 #[test]
 fn a_new_file_of_another_list_needs_its_approval() {
     // #229: an item of a list of files whose file git does not see renamed from the file of an
-    // item of the base is a new exception, also beside a moved one.
+    // item of the base is a new exception.
     let dir = repo_own("new-own-writes");
     write(&dir, "src/c/new.rs", "fn new() {}\n");
     write(
@@ -1369,6 +1369,99 @@ fn a_new_file_of_another_list_needs_its_approval() {
     fails_with(
         &check_with_body(&dir, ""),
         "own_writes.src/c/new.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+    );
+}
+
+/// The list of the system calls of a file at the base, a list of files with a set of calls.
+const CALLS: &str = "# The lists.\n[system_calls]\n\"src/a/out.rs\" = { calls = [\"rustix::fs::OFlags\", \"rustix::fs::fcntl_getfl\"], reason = \"the output\", by_design = \"2026-11-20\" }\n";
+
+/// A repository whose base knows the exceptions of #229 and has the list `CALLS` with its file.
+fn repo_calls(name: &str) -> PathBuf {
+    repo_with(
+        name,
+        &[
+            ("tests/lists-baseline.toml", CALLS),
+            ("src/a/out.rs", OUT),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    )
+}
+
+#[test]
+fn a_moved_item_with_a_new_call_needs_its_approval() {
+    // #363, review R-1: only the key follows the file; a call that the old item did not name is a
+    // new exception, as a new program is (#229).
+    let dir = repo_calls("moved-new-call");
+    let list = CALLS.replace("src/a/out.rs", "src/b/out.rs").replace(
+        "\"rustix::fs::fcntl_getfl\"]",
+        "\"rustix::fs::fcntl_getfl\", \"rustix::fs::open\"]",
+    );
+    move_out(&dir, &list);
+    fails_with(
+        &check_with_body(&dir, ""),
+        "system_calls.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+    );
+}
+
+#[test]
+fn a_moved_item_with_fewer_calls_keeps_its_item_with_no_approval() {
+    // #363, review R-1: the calls are a set that may shrink with the move, as the programs.
+    let dir = repo_calls("moved-fewer-calls");
+    let list = CALLS
+        .replace("src/a/out.rs", "src/b/out.rs")
+        .replace(", \"rustix::fs::fcntl_getfl\"]", "]");
+    move_out(&dir, &list);
+    let out = check_with_body(&dir, "");
+    passes(&out);
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        text.contains("system_calls.src/b/out.rs of tests/lists-baseline.toml follows the move of src/a/out.rs"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_moved_item_with_another_field_needs_its_approval() {
+    // #363, review R-1: the whole item but its key, its programs and its calls stays as it was at
+    // the base, also a field that a list adds later.
+    let dir = repo_own("moved-new-field");
+    let list = OWN
+        .replace("src/a/out.rs", "src/b/out.rs")
+        .replace(" }", ", scope = \"all\" }");
+    move_out(&dir, &list);
+    fails_with(
+        &check_with_body(&dir, ""),
+        "own_writes.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+    );
+    // A blank more or less is no change.
+    let dir = repo_own("moved-blanks");
+    move_out(
+        &dir,
+        &OWN.replace("src/a/out.rs", "src/b/out.rs")
+            .replace("{ reason = ", "{reason =  "),
+    );
+    passes(&check_with_body(&dir, ""));
+}
+
+#[test]
+fn a_moved_file_whose_item_changes_its_list_needs_its_approval() {
+    // #363, review R-4: the item follows the file only in its own list; an item of another list
+    // at the new path is a new exception.
+    let base = "# The lists.\n[own_writes]\n\"src/a/out.rs\" = { reason = \"the sound\", by_design = \"2026-11-20\" }\n\n[rename_writes]\n\"src/z.rs\" = { reason = \"a move\", by_design = \"2026-11-20\" }\n";
+    let dir = repo_with(
+        "moved-other-list",
+        &[
+            ("tests/lists-baseline.toml", base),
+            ("src/a/out.rs", OUT),
+            ("src/z.rs", "fn z() {}\n"),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    );
+    let head = "# The lists.\n[own_writes]\n\n[rename_writes]\n\"src/b/out.rs\" = { reason = \"the sound\", by_design = \"2026-11-20\" }\n\"src/z.rs\" = { reason = \"a move\", by_design = \"2026-11-20\" }\n";
+    move_out(&dir, head);
+    fails_with(
+        &check_with_body(&dir, ""),
+        "rename_writes.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
     );
 }
 
