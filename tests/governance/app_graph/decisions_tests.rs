@@ -115,10 +115,10 @@ fn a_decision_through_a_sink_of_commands_counts() {
     );
 }
 
-// ADR 0048, rule 2 (round 2 of the review): a function that builds a message of `b` from the state
-// of `b` and gives it to the `update` of `b`, directly or through a helper of the root, decides
-// too, with no message in its signature (`fit_chat::settle_tail`). A message of another
-// component built from the state of `b` is no decision about `b` by this rule.
+// ADR 0048, rule 2 (rounds 2 and 3 of the review): a function that builds a message from the state
+// of `b` and gives it to an `update`, directly or through a helper of the root, decides too, with
+// no message in its signature (`fit_chat::settle_tail`): a message of `b`, and a message of another
+// component (`conflict::backup_failed`, `CodeNav::hover`).
 #[test]
 fn a_message_of_the_owner_built_from_its_state_and_sent_is_a_decision() {
     let methods = "pub fn settle(&mut self) { let on = self.b.ready(); self.b.update(crate::core::b::Msg::Go); }\n\
@@ -129,6 +129,7 @@ fn a_message_of_the_owner_built_from_its_state_and_sent_is_a_decision() {
     assert_eq!(
         items(&graph),
         [
+            "src/core/app.rs:6  core::app::App::other → core/b (B.ready)",
             "src/core/app.rs:5  core::app::App::settle → core/b (B.ready)",
             "src/core/app.rs:9  core::app::tail → core/b (B.open)",
         ]
@@ -157,5 +158,19 @@ fn a_forward_gives_only_the_message() {
             "src/core/app.rs:6  core::app::App::f → core/b (B.flag)",
             "src/core/app.rs:5  core::app::App::p → core/b (B.pair)",
         ]
+    );
+}
+
+// ADR 0048, rule 2 (round 3 of the review): a result enum of the module that wraps a message
+// (`ChatView::round` gives `Round::Asked(Out)`) gives that message.
+#[test]
+fn a_message_wrapped_in_a_result_enum_is_a_decision() {
+    let methods =
+        "pub fn round(&self) -> Round { if self.b.ready() { Round::Done } else { Round::Done } }\n";
+    let free = "pub enum Round { Asked(crate::core::b::Out), Done }\n";
+    let graph = tree(&[("core::app", &app(methods, free)), ("core::b", B)], &[]);
+    assert_eq!(
+        items(&graph),
+        ["src/core/app.rs:5  core::app::App::round → core/b (B.ready)"]
     );
 }

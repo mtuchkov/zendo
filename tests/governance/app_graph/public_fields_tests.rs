@@ -57,11 +57,14 @@ fn a_model_with_private_fields_or_outside_the_core_has_no_item() {
 // holds through struct fields, where such a struct owns behaviour (a method that takes `&mut self`)
 // or has a private field. A public field of such a struct counts, also through another one. A
 // plain value record (each field visible, no `&mut self` method) is a fact and does not count; nor
-// does a type reached through an enum or a message (a queue of its own `Msg`), nor a type of
-// another component.
+// does a type reached through an enum or a message (a queue of its own `Msg`, a queue of commands
+// `GoCmd`), nor a type of another component. A struct of `shared` that the state holds is state
+// of its holder by the same rule (round 3 of the review); one that no state holds is not.
 #[test]
 fn a_public_field_of_the_state_that_a_model_holds_counts() {
-    let b = "pub struct B { part: Part, a: crate::core::a::Seen, stamp: Stamp, mode: Mode, queue: Vec<(Msg, u8)> }\n\
+    let b = "pub struct B { part: Part, a: crate::core::a::Seen, stamp: Stamp, mode: Mode, queue: Vec<(Msg, u8)>, \
+             pending: Vec<GoCmd>, kept: crate::core::shared::Kept, plain: crate::core::shared::Plain }\n\
+             pub struct GoCmd { pub p: u8, q: u8 }\n\
              pub struct Part { pub on: bool, deep: Deep, tool: Tool }\n\
              pub struct Deep { pub(super) n: u8 }\n\
              pub struct Tool { pub level: u8 }\nimpl Tool { pub fn tick(&mut self) {} }\n\
@@ -72,12 +75,18 @@ fn a_public_field_of_the_state_that_a_model_holds_counts() {
              impl B { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> crate::view::Ui { todo!() } }\n";
     let a = "pub struct A;\npub struct Seen { pub y: u8, z: u8 }\npub enum Msg { Go }\npub enum Out { Done }\n\
              impl A { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> crate::view::Ui { todo!() } }\n";
-    let graph = tree(&[("core::b", b), ("core::a", a)], &[]);
+    let shared = "pub struct Kept { pub k: u8, j: u8 }\npub struct Plain { pub v: u8 }\n\
+                  pub struct Alone { pub w: u8, u: u8 }\n";
+    let graph = tree(
+        &[("core::b", b), ("core::a", a), ("core::shared", shared)],
+        &[],
+    );
     assert_eq!(
         items(&graph),
         [
-            "src/core/b.rs:2  core::b::Part.on (pub)",
-            "src/core/b.rs:4  core::b::Tool.level (pub)",
+            "src/core/b.rs:3  core::b::Part.on (pub)",
+            "src/core/b.rs:5  core::b::Tool.level (pub)",
+            "src/core/shared.rs:1  core::shared::Kept.k (pub)",
         ]
     );
 }

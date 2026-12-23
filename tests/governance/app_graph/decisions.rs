@@ -6,13 +6,15 @@
 //!   method of a trait, without the unit tests) whose result or whose `&mut` parameter names a
 //!   message or a sink of messages: a struct or an enum of the code whose name ends with `Cmd`,
 //!   `Msg`, `Out`, `Cmds` or `Commands`, also inside a `Vec`, an `Option` or a tuple (`Vec<Cmd>`,
-//!   `&mut Vec<Out>`, `&mut Commands`). A function whose body builds a message of X (an expression
-//!   that names it, such as `x::Msg::Go`) decides about X too, also when it hands that message to
-//!   the `update` of X with no message in its signature (`fit_chat::settle_tail`).
+//!   `&mut Vec<Out>`, `&mut Commands`), or an enum that wraps one in a variant (a result
+//!   `Round::Asked(Out)` of the module). A function whose body builds a message of any component
+//!   (an expression that names it, such as `y::Msg::Go`) decides too, also when it hands that
+//!   message to an `update` with no message in its signature (`fit_chat::settle_tail`,
+//!   `conflict::backup_failed`).
 //! - **The state of a component X** of `src/core` (`tea::owner`: the root too, never `shared`) is
-//!   each model of X (a type with an `update`, `Graph::models`) and each struct of X that a struct
-//!   of the state holds in a field, also through another one, where that struct owns behaviour (a
-//!   method that takes `&mut self`) or keeps a private field. A message, a command, a sink, an
+//!   each model of X (a type with an `update`, `Graph::models`) and each struct of X or of `shared`
+//!   that a struct of the state holds in a field, also through another one, where it owns behaviour
+//!   (a method that takes `&mut self`) or keeps a private field. A message, a command, a sink, an
 //!   enum and what only they hold, and a plain value record (each field visible, no `&mut self`
 //!   method), are no state: a record is a fact under rule 1.
 //! - **A read of the state of X** is an edge `reads` of the function into a type of the state of
@@ -21,10 +23,12 @@
 //!   result is the message or the sink, or that gives nothing and takes a sink; a method that
 //!   gives a flag or a tuple beside the message is read as a query.
 //!
-//! An item is a pair of a decision about X and a component X other than the component of the
-//! decision (`app_graph::component`, `shared` too) whose state it reads. A function that reads X
-//! and gives no message, such as a view or a query, is no decision. Limits: the key counts a
-//! function that gives a message and reads X, whether or not the message depends on the read; a
+//! An item is a pair of a decision and a component X other than the component of the decision
+//! (`app_graph::component`, `shared` too) whose state it reads. A function that reads X and gives
+//! no message, such as a view or a query, is no decision. A struct of `shared` in the state is
+//! state of no component here: a read of it names no X. Limits: the key counts a function that
+//! gives a message and reads X, whether or not the message depends on the read (a message sent on
+//! each call before the read counts too); a
 //! read moved into a helper of the root that gives no message, such as a query that a decision
 //! calls, hides it; and the graph sees only the reads that it can type (#251, #254).
 
@@ -48,28 +52,35 @@ fn message(graph: &Graph, node: usize) -> bool {
     typed && MESSAGES.iter().any(|end| node.name.ends_with(end))
 }
 
-/// True for a decision: a function that gives a message or a sink of messages.
-fn decides(graph: &Graph, function: &Function) -> bool {
-    function.gives.iter().any(|&n| message(graph, n))
+/// The enums that wrap a message in a variant, such as a result `Round::Asked(Out)` of a module.
+fn wrappers(graph: &Graph) -> BTreeSet<usize> {
+    let wrap = graph.edges.keys().filter(|e| {
+        let enumed = graph.nodes[e.from].kind == Kind::Enum;
+        e.kind == EdgeKind::Has && enumed && message(graph, e.to)
+    });
+    wrap.map(|e| e.from).collect()
+}
+
+/// True for a node that gives a message: a message, a sink, or an enum that wraps one.
+type Gives<'a> = dyn Fn(usize) -> bool + 'a;
+
+/// True for a function whose result or `&mut` parameter gives a message.
+fn decides(function: &Function, gives: &Gives) -> bool {
+    function.gives.iter().any(|&n| gives(n))
 }
 
 /// True for a forward: a decision whose whole result is the message or the sink, or that gives
 /// nothing and takes a sink as `&mut`; a flag or a tuple beside the message makes it no forward.
-fn forwards(graph: &Graph, function: &Function) -> bool {
-    let whole = !function.whole.is_empty() && function.whole.iter().all(|&n| message(graph, n));
-    whole || (function.unit && decides(graph, function))
+fn forwards(function: &Function, gives: &Gives) -> bool {
+    let whole = !function.whole.is_empty() && function.whole.iter().all(|&n| gives(n));
+    whole || (function.unit && decides(function, gives))
 }
 
-/// True when `function` builds a message of the component `x`, such as `x::Msg::Go`.
-fn builds(graph: &Graph, function: &Function, x: &str) -> bool {
-    let of_x = |n: &usize| message(graph, *n) && owner(&graph.nodes[*n].module) == Some(x);
-    function.builds.iter().any(of_x)
-}
-
-/// The state of the components: their models, and each struct of the same component that a struct
-/// of the state holds in a field, also through another one, where that struct owns behaviour (a
-/// method that takes `&mut self`) or keeps a field (`closed`, `public_fields.rs`). A message, a
-/// sink, an enum and what only they hold, and a plain value record, are no state.
+/// The state of the components: their models, and each struct of the same component or of
+/// `shared` that a struct of the state holds in a field, also through another one, where that
+/// struct owns behaviour (a method that takes `&mut self`) or keeps a field (`closed`,
+/// `public_fields.rs`). A message, a sink, an enum and what only they hold, and a plain value
+/// record, are no state.
 pub fn state(graph: &Graph, closed: &BTreeSet<usize>) -> BTreeSet<usize> {
     let behaves: BTreeSet<usize> = graph
         .functions
@@ -94,7 +105,7 @@ pub fn state(graph: &Graph, closed: &BTreeSet<usize>) -> BTreeSet<usize> {
                 && known.contains(&e.from)
                 && a.kind == Kind::Struct
                 && held(e.to)
-                && owner(&a.module) == owner(&b.module)
+                && (owner(&a.module) == owner(&b.module) || component(&b.module) == Some("shared"))
         });
         known.iter().copied().chain(inner.map(|e| e.to)).collect()
     };
@@ -121,25 +132,26 @@ fn path(graph: &Graph, function: &Function) -> String {
 /// decision is a forward to it, and no read.
 pub fn outside_owner(graph: &Graph) -> Vec<Item> {
     let state = &graph.state;
+    let wraps = wrappers(graph);
+    let gives = |n: usize| message(graph, n) || wraps.contains(&n);
     let forward: BTreeSet<(usize, &str)> = graph
         .functions
         .iter()
-        .filter(|f| forwards(graph, f))
+        .filter(|f| forwards(f, &gives))
         .map(|f| (f.from, f.name.as_str()))
         .collect();
-    let functions = graph.functions.iter().filter(|f| top(&f.module) == "core");
-    let reads = functions.flat_map(|f| {
+    let decisions = graph.functions.iter().filter(|f| {
+        let builds = f.builds.iter().any(|&n| gives(n));
+        top(&f.module) == "core" && (decides(f, &gives) || builds)
+    });
+    let reads = decisions.flat_map(|f| {
         let here = component(&f.module);
-        let decides = decides(graph, f);
         let read = f.reads.iter().filter(|(to, via)| {
             state.contains(to) && via != "update" && !forward.contains(&(*to, via.as_str()))
         });
         let foreign = read.filter_map(move |(to, via)| {
             let node = &graph.nodes[*to];
             let x = owner(&node.module).filter(|x| Some(*x) != here)?;
-            if !decides && !builds(graph, f, x) {
-                return None;
-            }
             Some((
                 (path(graph, f), x.to_string()),
                 (f.at.clone(), format!("{}.{via}", node.name)),

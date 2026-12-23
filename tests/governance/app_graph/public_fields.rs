@@ -4,13 +4,13 @@
 //! exposes `pub fn`s, so that Rust privacy makes the model an opaque type of Elm (PILLAR-4).
 //!
 //! An item is a field of a struct of `src/core` that is state (`decisions::state`: a model, a type
-//! with an `update`, or a struct of its component that the state holds in a field and that owns
-//! behaviour or keeps a private field; a plain value record, a message and what only an enum or a
-//! message holds are no state), without the unit tests, whose visibility reaches outside the module that declares the struct:
-//! `pub`, `pub(crate)`, `pub(super)` or `pub(in <path>)`, also where it reaches no further than
-//! the component, since rule 1 holds for each module. `pub(self)` and `pub(in <that module>)`
-//! reach only the module and its children and do not count. The goal is 0: the key only goes
-//! down.
+//! with an `update`, or a struct of its component or of `shared` that the state holds in a field
+//! and that owns behaviour or keeps a private field; a plain value record, a message and what only
+//! an enum or a message holds are no state), without the unit tests, whose visibility reaches
+//! outside the module that declares the struct: `pub`, `pub(crate)`, `pub(super)` or `pub(in
+//! <path>)`, also where it reaches no further than the component, since rule 1 holds for each
+//! module. `pub(self)` and `pub(in <that module>)` reach only the module and its children and do
+//! not count. The goal is 0: the key only goes down.
 
 use std::collections::BTreeSet;
 

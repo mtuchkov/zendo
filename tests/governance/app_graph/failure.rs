@@ -211,7 +211,7 @@ pub fn failure(
 const NUMBERS: &str = "numbers";
 
 /// The keys that the report shows as information, with no number of the baseline (ADR 0048): a
-/// read through the functions of a module is no debt. The report lists their items.
+/// read through the functions of a module is no decision of rule 2. The report lists their items.
 pub const INFORMATION: [&str; 2] = ["tea_edges_past_the_parent", "graph_foreign_reads"];
 
 /// The table of the baseline that names the keys of [`INFORMATION`], each with its reason.

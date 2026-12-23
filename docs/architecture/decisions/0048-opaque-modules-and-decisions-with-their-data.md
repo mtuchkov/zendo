@@ -76,14 +76,14 @@ The checks of `tests/governance/app_graph/`:
 
 - New key `graph_public_model_fields`: each field of the state of `src/core` that is visible
   outside the module that declares it, also inside its component. The state is a model and the
-  structs of its component that it holds in fields and that own behaviour (`&mut self`) or keep a
-  private field; a plain value record is a fact, and a message and what only an enum holds are no
-  state. It starts at 90 (2026-12-23), goal 0.
+  structs of its component or of `shared` that it holds in fields and that own behaviour
+  (`&mut self`) or keep a private field; a plain value record is a fact, and a message and what
+  only an enum holds are no state. It starts at 141 (2026-12-23), goal 0.
 - New key `graph_decisions_outside_owner`: each pair of a function of `src/core` and a component
   X other than its own, where the function gives a `Cmd`, a `Msg` or an out-message (also into a
-  `&mut` sink such as `Commands`), or builds a message of X for its `update`, and reads the state
-  of X through a field or a method. A call of a forward, whose whole result is the message, is no
-  read. It starts at 253 and only goes down.
+  `&mut` sink such as `Commands`, or wrapped in a result enum), or builds a message of any
+  component, and reads the state of X through a field or a method. A call of a forward, whose
+  whole result is the message, is no read. It starts at 261 and only goes down.
 - `tea_edges_past_the_parent` and `graph_foreign_reads` stay in the report `tests/app-graph.md` as
   information: the table `[information]` of `tests/graph-baseline.toml` names them, with no
   number that `.githooks/baseline-check.sh` compares. A key enters the table only with the line
@@ -91,12 +91,11 @@ The checks of `tests/governance/app_graph/`:
 - Coupling keeps its gates: `component_neighbors` (`tests/core-baseline.toml`, strict at 0)
   forbids a sibling's type, and `graph_core_cross_edges` (`tests/graph-baseline.toml`) counts a
   read through a query by any component but the parent, as do the cycle cuts.
-- `tea_flat_messages` and its kept list go (rule 3). Its line stays at 0 and its table empty
-  until the base holds them so.
+- `tea_flat_messages` and its kept list go (rule 3), at 0 and empty until the base holds them so.
 - Each new key and each key of `[information]` needs its line `Exception approved:` (#229).
 - The remaining work of #177 (#363, steps 2 to 6) goes on under these rules.
 - Limitations: the decision key counts a message and a read in one function also where the
-  message does not depend on the read; a read moved into a helper that gives no message, and a
+  message does not depend on the read, such as a message sent on each call before the read; a read moved into a helper that gives no message, and a
   read that the graph misses (#251, #254), are in no decision.
 
 ## Verification

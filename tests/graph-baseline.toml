@@ -56,24 +56,26 @@ graph_core_to_io = 0
 # The keys of the opaque modules (ADR 0048, tests/governance/app_graph/public_fields.rs and
 # decisions.rs).
 
-# Fields of the state of src/core (a model, a type with an `update`, or a struct of its component
-# that the state holds in a field and that owns behaviour, a method that takes `&mut self`, or keeps
-# a private field; a plain value record, a message and what only an enum holds are no state) whose
-# visibility reaches outside the module that declares the struct, also where it reaches no further
-# than the component: `pub`, `pub(crate)`, `pub(super)` and `pub(in <path>)`, but not `pub(self)`
-# or `pub(in <that module>)` (rule 1: a module that owns state keeps its fields private and exposes
-# `pub fn`s). The goal is 0.
-graph_public_model_fields = 90
+# Fields of the state of src/core whose visibility reaches outside the module that declares the
+# struct, also where it reaches no further than the component: `pub`, `pub(crate)`, `pub(super)` and
+# `pub(in <path>)`, but not `pub(self)` or `pub(in <that module>)` (rule 1: a module that owns state
+# keeps its fields private and exposes `pub fn`s). The state is a model (a type with an `update`)
+# and each struct of its component or of `shared` that the state holds in a field and that owns
+# behaviour (a method that takes `&mut self`) or keeps a private field; a plain value record, a
+# message and what only an enum holds are no state. The goal is 0.
+graph_public_model_fields = 141
 
-# Pairs of a function of src/core and a component X other than its own, where the function gives a
-# message (its result or a `&mut` parameter names a struct or an enum whose name ends with `Cmd`,
-# `Msg`, `Out`, `Cmds` or `Commands`, such as `&mut Commands`) and reads the state of X: a field or
-# a method, a query too, of the state of X as graph_public_model_fields defines it (rule 2:
-# decisions live with the data of the component that owns it). A function that builds a message of X
-# and hands it to the `update` of X decides too. A call of `update`, and a call of a forward (a
+# Pairs of a function of src/core and a component X other than its own, where the function decides
+# and reads the state of X: a field or a method, a query too, of the state of X as
+# graph_public_model_fields defines it (rule 2: decisions live with the data of the component that
+# owns it). A function decides when its result or a `&mut` parameter names a message (a struct or an
+# enum whose name ends with `Cmd`, `Msg`, `Out`, `Cmds` or `Commands`, such as `&mut Commands`, or
+# an enum that wraps one, such as a result `Round::Asked(Out)`), or when its body builds a message
+# of any component, also to hand it to an `update`. A call of `update`, and a call of a forward (a
 # decision whose whole result is the message or the sink), is no read. The key counts a message and
-# a read in one function also where the message does not depend on the read. It only goes down.
-graph_decisions_outside_owner = 253
+# a read in one function also where the message does not depend on the read, such as a message sent
+# on each call before the read. It only goes down.
+graph_decisions_outside_owner = 261
 
 # The cycles of the graph (issue #307, ADR 0047, tests/governance/app_graph/cycles.rs). A cycle is
 # a set of two or more groups that all reach each other through the distinct pairs of nodes, of
@@ -173,10 +175,10 @@ tea_edges_through_the_root = { reason = "pairs of children of the root that exch
 [tea_flat_messages_kept]
 
 # The keys that the report tests/app-graph.md shows as information, with no number and no gate
-# (ADR 0048: a read through the functions of a module is no debt; tests/governance/app_graph/
-# failure.rs, INFORMATION). Their check runs, the summary marks them, and the report lists their
-# items, which the test keeps current. .githooks/baseline-check.sh compares no number of this table,
-# and its items are no exceptions.
+# (ADR 0048: a read through the functions of a module is no decision of rule 2;
+# tests/governance/app_graph/failure.rs, INFORMATION). Their check runs, the summary marks them,
+# and the report lists their items, which the test keeps current. .githooks/baseline-check.sh
+# compares no number of this table, and its items are no exceptions.
 [information]
 # Distinct pairs (A, B) of the kinds has, uses and reads between two components of src/core whose
 # source is not the parent of the target: a child that names its parent or the root, a sibling
@@ -184,7 +186,7 @@ tea_edges_through_the_root = { reason = "pairs of children of the root that exch
 # COMP-8). An edge from an ancestor into a type of a component under it that a message or a command
 # of the ancestor, or of a component under it, wraps does not count: the ancestor builds a message
 # that goes down its tree. A message of a parent or of a sibling always counts.
-tea_edges_past_the_parent = { reason = "edges past the parent: information, since a read through a function is no debt (ADR 0048)" }
+tea_edges_past_the_parent = { reason = "edges past the parent: information, since a read through a function is no decision of rule 2 (ADR 0048)" }
 
 # Distinct pairs (A, B) of the kind reads across two top modules, or across two components of
 # src/core without `shared` (COMP-2). A call of `update` on a model of a component is the delegation
@@ -204,4 +206,4 @@ tea_edges_past_the_parent = { reason = "edges past the parent: information, sinc
 # through a view or a query of its child, or on the plain value of that call, as
 # graph_core_cross_edges defines it, is no foreign read; a read of a grandchild past the child, of a
 # sibling or of the parent counts.
-graph_foreign_reads = { reason = "reads across top modules or components: information, since a read through a function is no debt (ADR 0048)" }
+graph_foreign_reads = { reason = "reads across top modules or components: information, since a read through a function is no decision of rule 2 (ADR 0048)" }

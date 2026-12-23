@@ -1403,19 +1403,29 @@ fn a_key_of_the_base_above_0_leaves_the_gate_into_the_table_of_information() {
 #[test]
 fn a_new_key_or_a_key_at_0_enters_the_table_of_information_only_approved() {
     // ADR 0048, #229: a key that the base does not hold, or holds at 0, also leaves the gate only
-    // with the line `Exception approved: information.<key>`.
-    let dir = repo_229("information-new");
-    let with = |key: &str| {
-        GRAPH_229.replace("tea_b = 2\n", "tea_b = 2\ngraph_z = 0\n")
-            + &format!("\n[information]\n{key} = {{ reason = \"shown only\" }}\n")
-    };
-    for key in ["graph_new", "graph_z"] {
-        let text = with(key);
-        let text = if key == "graph_z" {
-            text.replace("graph_z = 0\n", "")
-        } else {
-            text
-        };
+    // with the line `Exception approved: information.<key>`. The base of the second case holds
+    // `graph_z = 0`.
+    let at_0 = GRAPH_229.replace("tea_b = 2\n", "tea_b = 2\ngraph_z = 0\n");
+    let cases = [
+        (
+            "graph_new",
+            repo_229("information-new"),
+            GRAPH_229.to_string(),
+        ),
+        (
+            "graph_z",
+            repo_with(
+                "information-at-0",
+                &[
+                    ("tests/graph-baseline.toml", &at_0),
+                    ("tests/governance/exceptions.rs", "// #229\n"),
+                ],
+            ),
+            GRAPH_229.to_string(),
+        ),
+    ];
+    for (key, dir, base) in cases {
+        let text = base + &format!("\n[information]\n{key} = {{ reason = \"shown only\" }}\n");
         write(&dir, "tests/graph-baseline.toml", &text);
         fails_with(
             &check_with_body(&dir, ""),

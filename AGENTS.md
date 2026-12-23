@@ -183,7 +183,8 @@ WHERE a decision needs the state of several components, the agent shall use a pa
   message (MODEL-3). The model shall hold no handle, lock, cell or atomic.
 - A module that owns state shall keep the fields of its model, and of the state that the model
   holds, private, and shall expose `pub fn`s. A read through them is no decision of rule 2, and
-  `graph_core_cross_edges` still counts it across components
+  `graph_core_cross_edges` still counts it across components, but for a parent through the query
+  of its child
   ([ADR 0048](docs/architecture/decisions/0048-opaque-modules-and-decisions-with-their-data.md),
   rule 1).
 - A function that gives a `Cmd`, a `Msg` or an out-message from the state of a component shall live
