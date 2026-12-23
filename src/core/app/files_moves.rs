@@ -1,12 +1,13 @@
 //! The moves and the deletes of files: what follows the new path of a file, what goes with a
 //! deleted one, and a move that the model takes back.
 use super::docs_msg;
+use crate::core::agent::{titles, transcript};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::{
     App, Cmd, Commands, FileOp, Path, PathBuf, SafeCmd, cmd, conflict, events, find, info, library,
     tree, version,
 };
-use crate::core::{agent, docs, logs, titles, transcript, writes};
+use crate::core::{agent, docs, logs, writes};
 
 /// The runtime gave a new note the file `at`: a file with the name `asked` was there, of a
 /// worktree or of another program. The document, its writes that wait, its undo history and

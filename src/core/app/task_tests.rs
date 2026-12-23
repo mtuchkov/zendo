@@ -1,11 +1,11 @@
 //! The tasks of the requests with a ticket.
 use super::{Cmd, Task, Ticket, Why};
+use crate::core::agent::chat_input::Cmd as ChatCmd;
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{
     App, chip_keys, files_apply, find as app_find, library as app_library, work as app_work,
 };
-use crate::core::chat_input::Cmd as ChatCmd;
 use crate::core::media::{self, attention};
 use crate::core::shared::disk::Source;
 use crate::core::{
@@ -94,7 +94,7 @@ fn chip_window_cancels(app: &mut App) {
     use crate::core::app::Commands;
     let mut cmds = Commands::default();
     let content = "@/repo/a.md".to_string();
-    use crate::core::chat_input::window::Msg as Window;
+    use crate::core::agent::chat_input::window::Msg as Window;
     chip_keys::chip_msg(
         app,
         &mut cmds,

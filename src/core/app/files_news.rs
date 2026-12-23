@@ -1,5 +1,6 @@
 //! The news of the disk and of the writes: files that changed, writes that ended or failed.
 use super::{before_look, look_now};
+use crate::core::agent::{hold, jobs, recaps};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::read::large;
 use crate::core::app::{
@@ -7,9 +8,7 @@ use crate::core::app::{
     library as app_library, new, tips as app_tips, tree, undo, version, wake, work, worktree,
 };
 use crate::core::shared::AfterWrite;
-use crate::core::{
-    agent, docs, hold, jobs, library as core_library, recaps, shared, tips as core_tips, writes,
-};
+use crate::core::{agent, docs, library as core_library, shared, tips as core_tips, writes};
 use std::mem;
 
 /// What the runtime tells the writes goes to the docs group (COMP-6). A write that the runtime

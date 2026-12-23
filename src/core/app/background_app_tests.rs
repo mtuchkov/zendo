@@ -1,5 +1,5 @@
 use super::{Duration, Instant, Item, SCAN_AFTER, Thread, exec_step, scan_wanted};
-use crate::core::background::ran;
+use crate::core::agent::background::ran;
 use crate::core::shared::ToolUse;
 use crate::core::shared::agent::ToolState;
 
@@ -104,9 +104,9 @@ fn the_tree_is_read_only_around_commands() {
 #[test]
 fn a_refused_stop_whose_log_fails_shows_both() {
     use super::{App, Commands};
+    use crate::core::agent::background::Msg as BgMsg;
     use crate::core::app::leaving::leaving_msg;
     use crate::core::app::new::tests;
-    use crate::core::background::Msg as BgMsg;
     use crate::core::shared::LogFailure;
     use crate::core::status::{self, FLASH};
     let mut app = tests::app();
@@ -143,10 +143,10 @@ fn a_refused_stop_whose_log_fails_shows_both() {
 #[test]
 fn a_broken_log_shows_once_for_the_start_and_the_stops() {
     use super::{App, Commands};
-    use crate::core::agent_log;
+    use crate::core::agent::agent_log;
+    use crate::core::agent::background::Msg as BgMsg;
     use crate::core::app::leaving::leaving_msg;
     use crate::core::app::new::tests;
-    use crate::core::background::Msg as BgMsg;
     use crate::core::shared::LogFailure;
     use crate::core::status::{self, FLASH};
     let mut app = tests::app();

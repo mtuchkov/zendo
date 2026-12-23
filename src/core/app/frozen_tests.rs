@@ -1,7 +1,7 @@
 //! The frozen rows of the transcript (PANES-51, PANES-54 to PANES-57, ADR 0026).
 use super::super::settle::parent::send;
+use crate::core::agent::transcript::{Msg, update};
 use crate::core::app::{ChatView, Item, Threads, ViewMsg};
-use crate::core::transcript::{Msg, update};
 use crate::testing;
 use crate::text::ink::{Ink, Row, piece};
 use std::time::Instant;

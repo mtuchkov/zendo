@@ -1,8 +1,8 @@
 //! The chip window of the chat input at the root: its messages with the commands of the runtime,
 //! and its keys (CLAUDE-48 to CLAUDE-65). The chat tools under the input are in `tools`.
 use super::{ALL_KEY, App, Commands, KeyCode, KeyEvent, NEW_KEY, Pass, Path, PathBuf, SESSIONS};
+use crate::core::agent::chat_input::window;
 use crate::core::app::{events, info, side_info};
-use crate::core::chat_input::window;
 use crate::core::{agent, app, ui};
 
 /// A message of the chip window of the chat input of session `session`: the agent group lifts
@@ -15,8 +15,8 @@ pub(crate) fn chip_msg(app: &mut App, cmds: &mut Commands, session: usize, msg: 
 /// The keys while the chip window is open: the scroll keys and `esc`; the others do nothing. A
 /// page is the rows of the window (CLAUDE-50, CLAUDE-51).
 pub(crate) fn key_chip_view(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
+    use crate::core::agent::chat_input::window::Msg;
     use crate::core::app::ChipMove;
-    use crate::core::chat_input::window::Msg;
     use crate::keys::ChipAct;
     let page = chip_view_cells(app).1.max(1) as isize;
     let by = match app.keys.get::<ChipAct>(&k) {

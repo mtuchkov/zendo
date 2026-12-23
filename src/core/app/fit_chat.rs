@@ -4,8 +4,8 @@
 //! freezes its rows while it has the keys. The session view that waits for a turn shows the end of
 //! the same thread at its own width (HANDOFF-1).
 use super::{App, Focus, Pass, ViewMsg};
+use crate::core::agent::transcript::{Msg as TranscriptMsg, laid};
 use crate::core::app::{after, info};
-use crate::core::transcript::{Msg as TranscriptMsg, laid};
 use crate::core::ui::{ScreenLayout, cli};
 use crate::core::{agent, ui};
 

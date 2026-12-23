@@ -6,9 +6,9 @@
 //! `codex_trust` decides; the root gives it its messages and does what it tells (COMP-3, COMP-5).
 use super::{App, Cmd, Commands, PathBuf};
 use crate::core::agent;
+use crate::core::agent::terms_io;
 use crate::core::app::{events, info};
 use crate::core::codex_trust::{Msg as TrustMsg, Out as TrustOut};
-use crate::core::terms_io;
 use crate::text::codex_hooks;
 use std::path::Path;
 

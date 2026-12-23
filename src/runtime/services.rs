@@ -14,14 +14,15 @@ use super::find::Worker;
 use super::media::music::Speaker;
 use super::sink::Sink;
 use crate::agent::AgentHandle;
+use crate::core::agent::terms_io::TermCmd;
+use crate::core::agent::{link, terms_io};
 use crate::core::app::{Cmd, Msg, SafeCmd};
 use crate::core::codenav;
 use crate::core::codenav::lsp::LspCmd;
 use crate::core::find::WorkerCmd;
 use crate::core::media::{self, music as core_music};
 use crate::core::shared::agent::Event;
-use crate::core::terms_io::TermCmd;
-use crate::core::{agent as core_agent, app, docs, find, link, terms_io};
+use crate::core::{agent as core_agent, app, docs, find};
 #[cfg(test)]
 use crate::session::Gate;
 use crate::session::{Resume, Sessions};

@@ -1,8 +1,8 @@
 //! The view of a click on the file of a step.
 use super::{App, Commands, view_of};
+use crate::core::agent::terms_io;
 use crate::core::app::events;
 use crate::core::app::new::tests;
-use crate::core::terms_io;
 use crate::core::{agent, docs, editor, library};
 
 /// A change of one part of the model.

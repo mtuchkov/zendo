@@ -2,8 +2,8 @@
 //! with the agent, marks a turn that did not stop, and starts Claude Code (COMP-3, COMP-7).
 use super::{App, Commands, KeyEvent, count};
 use crate::core::agent;
+use crate::core::agent::hold::Msg as HoldMsg;
 use crate::core::app::{cli, events, info, undo};
-use crate::core::hold::Msg as HoldMsg;
 use crate::keys::{ChatAct, GlobalAct, Pane, SessionAct};
 
 /// The waiting view is on the thread `key`.

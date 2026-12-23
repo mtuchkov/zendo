@@ -11,13 +11,13 @@ use crate::core::app::{Shown, info};
 #[cfg(test)]
 use crate::core::editor::Pass;
 
+#[cfg(test)]
+pub(crate) use crate::core::agent::transcript::lay::{Blocks, MessageChips, PLAY};
 use crate::core::app;
 #[cfg(test)]
 use crate::core::app::after;
 #[cfg(test)]
 use crate::core::shared::ink as themed;
-#[cfg(test)]
-pub(crate) use crate::core::transcript::lay::{Blocks, MessageChips, PLAY};
 use crate::text::decor::Decor;
 #[cfg(test)]
 use crate::text::ink;

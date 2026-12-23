@@ -1,6 +1,7 @@
 //! Which commands keep their order among the commands of their kind.
 use super::{Cmd, SafeCmd};
-use crate::core::{agent, chat_input, docs, link_open, look, rekey};
+use crate::core::agent::chat_input;
+use crate::core::{agent, docs, link_open, look, rekey};
 
 impl Cmd {
     /// Whether the order of this command among the commands of its kind counts: two writes of

@@ -2,7 +2,7 @@
 //! pieces, with no theme (MODEL-7, DOC-1, VIEW-4). A step that must change no screen keeps this
 //! text; the property tests of the windows compare the rows with the old path, not with a hue.
 use super::Kept;
-use crate::core::transcript::lay::look_tests::{assert_look, looks};
+use crate::core::agent::transcript::lay::look_tests::{assert_look, looks};
 use crate::text::decor;
 use crate::text::ink::Row;
 use crate::text::markdown::plain;

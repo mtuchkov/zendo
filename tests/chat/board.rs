@@ -13,11 +13,12 @@ use std::{env, fs, process, thread};
 use tokio::time;
 use zendo::board::Journal;
 use zendo::board::tools::{Ctx, call};
+use zendo::core::agent::{board_link, side_chats, transcript};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Item, new};
 use zendo::core::shared::board::{self as shared_board, FUSE, How};
 use zendo::core::shared::session;
-use zendo::core::{agent, app, board_link, side_chats, transcript};
+use zendo::core::{agent, app};
 use zendo::runtime::{Driver as App, clock, test_folder};
 use zendo::text::session_ids as ids;
 use zendo::{board as zendo_board, runtime};
@@ -799,9 +800,9 @@ fn board_step(core: &mut app::App, msg: board_link::Msg) -> Vec<app::Cmd> {
 // link is in the tree, and the model keeps no place in the journal: the journal worker does.
 #[test]
 fn the_board_hears_and_asks_through_the_agent_group() {
+    use zendo::core::agent::board_link::BoardAsk;
+    use zendo::core::agent::board_link::Msg as Link;
     use zendo::core::app::Machine;
-    use zendo::core::board_link::BoardAsk;
-    use zendo::core::board_link::Msg as Link;
     let machine = Machine {
         board: Some((PathBuf::from("/board"), "repo".into())),
         ..Machine::default()

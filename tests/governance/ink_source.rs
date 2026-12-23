@@ -19,7 +19,7 @@ const COLORS: [&str; 10] = [
 
 /// The folders of the layout: each file in them that is no test is a file of the layout, but for
 /// the styled form of markdown and the files of `mixed_layouts`.
-const LAYOUT_DIRS: [&str; 2] = ["src/text/markdown", "src/core/transcript"];
+const LAYOUT_DIRS: [&str; 2] = ["src/text/markdown", "src/core/agent/transcript"];
 
 /// The other files of the layout: the rows with no theme, the rows after the items of the thread
 /// of the chat, which the root lays from the state of the app, the rows of a file of code, and the
@@ -31,7 +31,7 @@ const LAYOUT_FILES: [&str; 4] = [
     "src/core/ui/thread_chips.rs",
 ];
 
-/// The files of the layout of the transcript in `src/core/transcript` start with this name; the
+/// The files of the layout of the transcript in `src/core/agent/transcript` start with this name; the
 /// other files there hold the model of the threads.
 const TRANSCRIPT_LAYOUT: &str = "lay";
 
@@ -81,8 +81,8 @@ fn layout() -> Vec<String> {
             .collect::<Vec<_>>()
     };
     let transcript = |f: &String| {
-        !f.starts_with("src/core/transcript/")
-            || f.starts_with(&format!("src/core/transcript/{TRANSCRIPT_LAYOUT}"))
+        !f.starts_with("src/core/agent/transcript/")
+            || f.starts_with(&format!("src/core/agent/transcript/{TRANSCRIPT_LAYOUT}"))
     };
     let found = LAYOUT_DIRS
         .iter()
@@ -161,8 +161,8 @@ fn the_files_of_the_layout_name_no_theme() {
     for known in [
         "src/text/markdown/kept_render.rs",
         "src/text/markdown/mod.rs",
-        "src/core/transcript/lay_chips.rs",
-        "src/core/transcript/lay_after.rs",
+        "src/core/agent/transcript/lay_chips.rs",
+        "src/core/agent/transcript/lay_after.rs",
         "src/core/app/after.rs",
         "src/text/ink.rs",
         "src/text/code.rs",
@@ -176,7 +176,7 @@ fn the_files_of_the_layout_name_no_theme() {
     assert!(
         !files.iter().any(|f| f.ends_with("_tests.rs")
             || f == STYLED
-            || f == "src/core/transcript/thread.rs"),
+            || f == "src/core/agent/transcript/thread.rs"),
         "{files:?}"
     );
     let found: Vec<String> = files

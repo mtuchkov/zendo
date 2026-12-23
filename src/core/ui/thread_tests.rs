@@ -5,6 +5,9 @@ use super::probe::{agent_text, chat_app, long_app};
 use super::{
     App, Item, Line, Theme, agent_blocks, panel_tail, question_of, thread_after, user_lines_chips,
 };
+use crate::core::agent::transcript;
+use crate::core::agent::transcript::lay::steps;
+use crate::core::agent::transcript::{Choice, Msg};
 use crate::core::app::new::tests::agent_in;
 use crate::core::app::query;
 use crate::core::app::{At, Outgoing, Rows, Shown, ToolUse, ViewMsg, after, events, info, step};
@@ -13,10 +16,8 @@ use crate::core::shared::agent::ToolState;
 use crate::core::shared::items;
 use crate::core::shared::items::CHANGES;
 use crate::core::shared::{ink, theme as ui_theme};
-use crate::core::transcript::lay::steps;
-use crate::core::transcript::{Choice, Msg};
 use crate::core::ui::questions;
-use crate::core::{agent as core_agent, app, editor, transcript};
+use crate::core::{agent as core_agent, app, editor};
 use crate::text::decor::Decor;
 use crate::text::{decor, markdown};
 use proptest::option;

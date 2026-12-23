@@ -2,12 +2,13 @@
 //! send them; and the world of a test: what a real run takes from the config, the machine or the
 //! saved state (S12 step 3). A test changes the model only through these and the steps.
 use super::Driver;
+use crate::core::agent::{background, transcript};
 use crate::core::app::query;
 use crate::core::app::{ComposerMsg, fit, side_info};
 use crate::core::docs::{EditorPlain, LibraryPlain, PlainMsg, TreePlain};
 use crate::core::editor::read;
 use crate::core::media::{attention, music};
-use crate::core::{agent, app, background, editor, library, status, tips, transcript, tree};
+use crate::core::{agent, app, editor, library, status, tips, tree};
 use crate::text::decor::Decor;
 use ratatui::layout::Rect;
 use std::path::PathBuf;

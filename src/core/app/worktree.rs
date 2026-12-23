@@ -1,10 +1,11 @@
 //! The worktree views of the file tree in the app: a popup before a file action while the agent of the
 //! session answers (FILES-37), and the recap of the worktree diff (FILES-28, FILES-29, FILES-36).
 use super::{App, Commands, Instant, KeyEvent, PathBuf, RECAP_PREFIX, agent, session_key};
+use crate::core::agent as core_agent;
+use crate::core::agent::jobs;
+use crate::core::agent::jobs::RecapJob;
 use crate::core::app::{events, library};
-use crate::core::jobs::RecapJob;
 use crate::core::shared::session;
-use crate::core::{agent as core_agent, jobs};
 use crate::keys::{Pane, QuestionAct};
 use crate::text::fnv;
 

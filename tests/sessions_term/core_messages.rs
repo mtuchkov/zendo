@@ -14,6 +14,7 @@ use std::time::Duration;
 use std::{env, fs, slice};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedReceiver;
+use zendo::core::agent::{background, link, terms_io};
 use zendo::core::app::{Msg, Refusal, fit, info, new, step, sub, wake};
 use zendo::core::docs::{LibraryPlain, PlainMsg, TreePlain};
 use zendo::core::shared::agent as zendo_agent;
@@ -24,8 +25,7 @@ use zendo::core::shared::settings::Settings;
 use zendo::core::shared::state;
 use zendo::core::shared::tree as docs_tree;
 use zendo::core::{
-    agent as core_agent, app as core_app, background, docs, editor, library, link, status,
-    terms_io, tree as core_tree, writes,
+    agent as core_agent, app as core_app, docs, editor, library, status, tree as core_tree, writes,
 };
 use zendo::runtime;
 use zendo::runtime::clock;
@@ -1285,7 +1285,7 @@ fn a_failed_write_of_a_file_of_zendo_shows_once() {
 // why.
 #[test]
 fn a_program_that_did_not_start_leaves_no_terminal() {
-    use zendo::core::terms_io::Msg as Io;
+    use zendo::core::agent::terms_io::Msg as Io;
     let (mut core, at, root) = bare("term-failed");
     let slot = text_terminal::shell(0);
     agent(

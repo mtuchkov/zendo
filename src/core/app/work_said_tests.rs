@@ -11,7 +11,7 @@ use std::path::PathBuf;
 // NAMES-3, COMP-3: a name that comes is kept in the state of the repository.
 #[test]
 fn a_name_that_comes_is_kept() {
-    use crate::core::names;
+    use crate::core::agent::names;
     let mut app = tests::app();
     let mut cmds = Commands::default();
     names_said(

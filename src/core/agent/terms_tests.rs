@@ -1,9 +1,9 @@
 //! The terminals as the agent group publishes them, through the messages of the group (COMP-4).
+use crate::core::agent::terms_io::{self, TermCmd};
 use crate::core::agent::{Agent, Cmd, Msg, Out, Start};
 use crate::core::shared::Programs;
 use crate::core::shared::session::output::Output;
 use crate::core::shared::session::{Fact, News, Snap, State};
-use crate::core::terms_io::{self, TermCmd};
 use crate::testing;
 use crate::text::terminal::shell;
 use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEventKind};

@@ -12,12 +12,13 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, 
 use serial_test::serial;
 use std::fs;
 use std::time::Instant;
+use zendo::core::agent::background::Bg;
+use zendo::core::agent::terms_io;
+use zendo::core::agent::{background, transcript};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, info};
-use zendo::core::background::Bg;
 use zendo::core::shared::session::Command;
-use zendo::core::terms_io;
-use zendo::core::{agent, app as core_app, background, transcript};
+use zendo::core::{agent, app as core_app};
 use zendo::procs;
 use zendo::runtime::Driver as App;
 

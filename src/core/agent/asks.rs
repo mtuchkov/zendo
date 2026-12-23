@@ -3,11 +3,11 @@
 //! turn ends; the root only asks the group (NAMES-15, NAMES-16, FLOAT-18, FLOAT-19, CLAUDE-39,
 //! COMP-3, COMP-7).
 use super::{Agent, Msg, Out};
-use crate::core::jobs::{self, RecapJob};
-use crate::core::link::AgentLink;
+use crate::core::agent::jobs::{self, RecapJob};
+use crate::core::agent::link::AgentLink;
+use crate::core::agent::{images, link, names, titles};
 use crate::core::shared::TitleJob;
 use crate::core::shared::{At, RECAP_PREFIX};
-use crate::core::{images, link, names, titles};
 
 /// The name of the throwaway session that writes titles.
 const TITLE_KEY: &str = "title";

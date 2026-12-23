@@ -18,9 +18,10 @@ use zendo::core::app::query;
 use zendo::core::app::work::names;
 use zendo::core::app::{Cmd, Focus, Item, PasteInto, info};
 
-use zendo::core::names::STEP_TIME;
+use zendo::core::agent::link;
+use zendo::core::agent::names::STEP_TIME;
 use zendo::core::shared::session::Command;
-use zendo::core::{agent, app as core_app, link};
+use zendo::core::{agent, app as core_app};
 use zendo::runtime::Driver as App;
 
 /// Ask in the chat of agent session `n` and wait until the turn ends.

@@ -8,11 +8,12 @@ use ratatui::crossterm::event::KeyEvent;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::{Path, PathBuf};
 use std::{fs, slice};
+use zendo::core::agent::terms_io;
+use zendo::core::agent::{titles, transcript};
 use zendo::core::app::query;
 use zendo::core::app::{ComposerMsg, Focus, Item, Mode, version};
 use zendo::core::shared::session;
-use zendo::core::terms_io;
-use zendo::core::{agent, app as core_app, editor, titles, transcript};
+use zendo::core::{agent, app as core_app, editor};
 use zendo::runtime::Driver as App;
 
 const NOTE: &str = "docs/notes/2026-11-17-tea.md";

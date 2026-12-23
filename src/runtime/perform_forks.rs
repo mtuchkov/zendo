@@ -2,8 +2,8 @@
 //! (FORK-7, FORK-10, FORK-19, HISTORY-12): the runtime looks, the core decides.
 use std::path::{Component, Path, PathBuf};
 
+use crate::core::agent::side_chats::{Cmd as Ask, Told};
 use crate::core::codex_trust as core_codex_trust;
-use crate::core::side_chats::{Cmd as Ask, Told};
 use crate::setup::answers::{Answers, CODEX_TRUST, FONT_RECIPE, fingerprint};
 use crate::setup::fonts::recipe;
 use crate::setup::{answers, codex_trust as setup_codex_trust};
@@ -17,7 +17,7 @@ use std::{fs, process};
 /// compile:
 ///
 /// ```compile_fail,E0308
-/// use zendo::core::{agent, side_chats};
+/// use zendo::core::agent::{self, side_chats};
 ///
 /// fn perform(ticket: u64) -> side_chats::Told {
 ///     agent::Msg::from(side_chats::Told::Failed { ticket })
@@ -28,7 +28,7 @@ use std::{fs, process};
 /// answer of the side chats:
 ///
 /// ```
-/// use zendo::core::{agent, side_chats};
+/// use zendo::core::agent::{self, side_chats};
 ///
 /// fn agent_group(ticket: u64) -> agent::Msg {
 ///     agent::Msg::from(side_chats::Told::Failed { ticket })

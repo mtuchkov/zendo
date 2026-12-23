@@ -7,9 +7,10 @@ use common::waits::WITHIN;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::time::Instant;
+use zendo::core::agent::link;
 use zendo::core::app::query;
 use zendo::core::app::{Cmd, Msg};
-use zendo::core::{link, rekey};
+use zendo::core::rekey;
 use zendo::keys::{KeySeq, Pane};
 
 /// The light model of the key hints at the mock: `haiku` with low effort (REKEY-6).

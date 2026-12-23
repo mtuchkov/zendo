@@ -3,12 +3,13 @@ use super::{
     App, Commands, Focus, MouseButton, MouseEventKind, Pass, Pointed, PointerMsg, Rect, Region,
     SESSIONS, Selection, TabMsg, Target,
 };
+use crate::core::agent::{jobs, recaps, terms_io};
 use crate::core::app::{
     cmd, delta, events, files_apply, fit, jumps, pointer, read as app_read, selection, steps,
     tasks, terminal_mouse, transcript_mouse, work,
 };
 use crate::core::editor::read as editor_read;
-use crate::core::{agent, docs, editor, jobs, key_seq, recaps, terms_io, ui};
+use crate::core::{agent, docs, editor, key_seq, ui};
 use crate::text::select;
 
 /// A press, a release or the wheel is input of the user: the recaps wait, a run of `tab` ends, and

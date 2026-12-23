@@ -13,9 +13,10 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
+use zendo::core::agent;
+use zendo::core::agent::transcript;
 use zendo::core::app::{At, Item, Msg, ViewMsg, info};
 use zendo::core::shared::agent::{Event, ToolState};
-use zendo::core::{agent, transcript};
 use zendo::keys::Pane;
 use zendo::runtime::{Driver as App, clock};
 

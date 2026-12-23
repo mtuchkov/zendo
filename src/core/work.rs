@@ -1,7 +1,7 @@
 //! The work on a document, a component of the docs group (COMP-1; docs/zendo/work.md, ADR 0008):
 //! the delta pane and its base, the diff of the pane and the text of its changes, and the visit
 //! that counts as work. The parent reads the file, keeps the visits in the state, and moves the
-//! focus (COMP-7). The jobs of the agent are `crate::core::jobs`.
+//! focus (COMP-7). The jobs of the agent are `crate::core::agent::jobs`.
 use crate::core::shared::tree::base::{AtBase, BaseSaid};
 use crate::core::shared::{Latest, Ticket};
 use crate::text::{ink, markdown};

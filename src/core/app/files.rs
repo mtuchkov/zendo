@@ -1,5 +1,6 @@
 //! Files: open, reload, write mode, save, and changes on disk.
 use super::{App, Commands, Focus, Mode, PathBuf, Place, SESSIONS};
+use crate::core::agent::titles;
 use crate::core::app::chip_keys::tools;
 use crate::core::app::note_tabs::colors;
 use crate::core::app::{
@@ -14,7 +15,7 @@ use crate::core::shared::Ticket;
 use crate::core::shared::disk::Look;
 #[cfg(test)]
 use crate::core::shared::note::Note;
-use crate::core::{agent, docs, editor, look, titles, ui};
+use crate::core::{agent, docs, editor, look, ui};
 use crate::text::note_names;
 
 /// Read the documents again: also after the agent may have written a note. The file of the

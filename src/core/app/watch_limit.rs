@@ -3,8 +3,8 @@
 //! terminal (COMP-3, COMP-5, FILES-106, FILES-107).
 use super::{App, Commands, KeyCode, KeyEvent, Pointed, Target};
 use crate::core::agent;
+use crate::core::agent::terms_io;
 use crate::core::app::{events, info};
-use crate::core::terms_io;
 use crate::core::watch_limit::{Answer, Msg as LimitMsg, Out as LimitOut};
 
 /// The words of the question of the limit that shows, from its view, for the screen and the

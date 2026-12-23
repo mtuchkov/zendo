@@ -2,13 +2,13 @@
 //! board with the sessions as its threads, its terminals and its forks know them, and builds the
 //! subscription of the board. The tests give the group messages only.
 use super::super::{Agent, Cmd, Msg, Out, Settle, Sub};
-use crate::core::board_link::{self, BoardAsk, Cmd as BoardCmd};
+use crate::core::agent::board_link::{self, BoardAsk, Cmd as BoardCmd};
+use crate::core::agent::transcript::session_key;
+use crate::core::agent::{side_chats, terms_io, transcript};
 use crate::core::shared::agent::Question;
 use crate::core::shared::board::{self, Event, SessionInfo};
 use crate::core::shared::session::{Fact, News, SLOTS, State};
 use crate::core::shared::{Ask, At, Item, Outgoing, SESSIONS};
-use crate::core::transcript::session_key;
-use crate::core::{side_chats, terms_io, transcript};
 use crate::testing;
 use crate::text::session_ids as ids;
 use std::path::{Path, PathBuf};

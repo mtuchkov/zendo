@@ -11,9 +11,9 @@ use ratatui::crossterm::event::{
 use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
+use zendo::core::agent::terms_io;
 use zendo::core::app::query;
 use zendo::core::app::{Msg, watch_limit as app_watch_limit};
-use zendo::core::terms_io;
 use zendo::core::watch_limit::GRACE;
 use zendo::core::{agent, app, watch_limit as core_watch_limit};
 use zendo::runtime::Driver as App;

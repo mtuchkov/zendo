@@ -4,8 +4,8 @@
 use std::path::{Path, PathBuf};
 
 use crate::board::{Journal, Place};
-use crate::core::board_link::BoardAsk;
-use crate::core::board_link::{Cmd as Ask, Msg as Link};
+use crate::core::agent::board_link::BoardAsk;
+use crate::core::agent::board_link::{Cmd as Ask, Msg as Link};
 use crate::core::shared::board::How;
 use std::process;
 

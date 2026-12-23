@@ -3,7 +3,8 @@ use super::{
     Arc, BoardEye, BoardWatch, Duration, Look, Msg, Mutex, PtySubs, Ptys, Scan, Seen, Sink, Sinks,
     Sources, Sub, Told, ToldTree, Watched,
 };
-use crate::core::{agent, background, board_link, docs, library, status, tree};
+use crate::core::agent::{background, board_link};
+use crate::core::{agent, docs, library, status, tree};
 use crate::runtime::tree_watcher::Backend;
 use crate::runtime::{test_folder, tree_watch};
 use crate::testing::waits::{WITHIN, wait_until};

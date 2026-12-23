@@ -6,12 +6,12 @@
 //! What needs the data of the root goes up as what the group heard. These are free functions of
 //! the group: only `event` is open to it, and none is open past it (COMP-11).
 use super::{Agent, Msg, Out, view};
-use crate::core::chat_input::Msg as ChatMsg;
-use crate::core::images::{self, IMAGE_PREFIX};
+use crate::core::agent::chat_input::Msg as ChatMsg;
+use crate::core::agent::images::{self, IMAGE_PREFIX};
+use crate::core::agent::transcript::Msg as TMsg;
+use crate::core::agent::{jobs, link, side_chats, transcript};
 use crate::core::shared::agent::{Choice, Cmd, Event};
 use crate::core::shared::{Ask, At, Item, RECAP_PREFIX, ToolUse};
-use crate::core::transcript::Msg as TMsg;
-use crate::core::{jobs, link, side_chats, transcript};
 use std::path::Path;
 
 /// What the group heard from the agent that the root does with the data of the root: the docs,

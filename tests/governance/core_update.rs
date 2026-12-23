@@ -28,7 +28,8 @@ mod root;
 /// and tests call its `push` (13 more changers; plan S13a, step 3).
 const INNER_MODELS: [&str; 2] = ["Laid", "Memory"];
 
-/// The files of the core that are no component: the parents and the shared types.
+/// The modules of the core that are no component: the parents and the shared types. A pillar
+/// group (`agent`) or a child of a pillar (`jobs`) of the list stays out too.
 const NOT_COMPONENTS: [&str; 5] = ["mod", "agent", "docs", "jobs", "shared"];
 
 pub(crate) fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -57,7 +58,7 @@ fn components() -> Vec<(Vec<String>, Vec<PathBuf>)> {
         .filter(|name| !name.ends_with("_tests") && !NOT_COMPONENTS.contains(&name.as_str()))
         .collect();
     names.sort();
-    // A file that a component includes with `#[path]` (`transcript_ask.rs` of `transcript`) is a
+    // A file that a component includes with `#[path]` (`tabs_saved.rs` of `tabs`) is a
     // part of it, not a component of its own.
     let included = |name: &String| {
         names.iter().any(|other| {
@@ -97,7 +98,8 @@ fn components() -> Vec<(Vec<String>, Vec<PathBuf>)> {
 }
 
 /// The components of the pillars (`crate::pillars`): the group of each pillar, its `mod.rs` and
-/// the files of its private modules, and each child, its file and the files of its folder.
+/// the files of its private modules, and each child, its file and the files of its folder; but
+/// the parents of `NOT_COMPONENTS`.
 fn of_the_pillars(core: &Path) -> Vec<(Vec<String>, Vec<PathBuf>)> {
     let child = |p: &String, c: &String| -> (Vec<String>, Vec<PathBuf>) {
         let folder = core.join(p).join(c);
@@ -128,6 +130,11 @@ fn of_the_pillars(core: &Path) -> Vec<(Vec<String>, Vec<PathBuf>)> {
                 iter::once(main.clone()).chain(parts).collect(),
             );
             iter::once(group).chain(children)
+        })
+        .filter(|(module, _)| {
+            !module
+                .last()
+                .is_some_and(|m| NOT_COMPONENTS.contains(&m.as_str()))
         })
         .collect()
 }
@@ -439,6 +446,29 @@ fn the_children_of_a_pillar_are_components_of_their_own() {
     assert_eq!(attention, [Path::new("src/core/media/attention.rs")]);
     let group = of(&["media"]).expect("the group of the pillar is a component");
     assert_eq!(group, [Path::new("src/core/media/mod.rs")]);
+}
+
+// MODEL-3 (#363): a parent of `NOT_COMPONENTS` stays out of the components after its move into a
+// pillar: the group `agent` and its child `jobs`; the other children of the pillar are components,
+// with the files of their folders.
+#[test]
+fn a_parent_in_a_pillar_stays_out_of_the_components() {
+    let all = components();
+    let module = |names: &[&str]| names.iter().map(|m| m.to_string()).collect::<Vec<_>>();
+    assert!(
+        all.iter().all(|(m, _)| *m != module(&["agent"])),
+        "the group is a parent"
+    );
+    assert!(
+        all.iter().all(|(m, _)| *m != module(&["agent", "jobs"])),
+        "the jobs are a parent"
+    );
+    let transcript = all
+        .iter()
+        .find(|(m, _)| *m == module(&["agent", "transcript"]));
+    let (_, files) = transcript.expect("the transcript is a component");
+    assert_eq!(files[0], Path::new("src/core/agent/transcript.rs"));
+    assert!(files.contains(&Path::new("src/core/agent/transcript/tools.rs").to_path_buf()));
 }
 
 #[test]

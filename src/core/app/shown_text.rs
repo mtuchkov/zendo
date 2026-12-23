@@ -2,8 +2,8 @@
 //! the shell blocks and the steps on the rows, the source of a message of the agent under a place,
 //! whose markdown links show only their text (LINK-1, LINK-8), and all rows for a test.
 use super::{Item, Local, Of, Shown, item_row, row_text};
+use crate::core::agent::transcript::lay::ItemInks;
 use crate::core::editor;
-use crate::core::transcript::lay::ItemInks;
 use crate::text::markdown;
 use std::borrow::Cow;
 use std::ops::Range;

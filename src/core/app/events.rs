@@ -1,13 +1,14 @@
 //! The messages and the out-messages of the agent group in the root, and what the group heard from
 //! the agent that the root does.
 use super::{App, Cmd, Commands, Event, Item, SafeCmd, agent};
+use crate::core::agent::transcript::Msg as TMsg;
 use crate::core::agent::{Heard, Out as AgentOut};
+use crate::core::agent::{hold as core_hold, jobs, side_chats};
 use crate::core::app::{
     ComposerMsg, Task, chat_keys, cmd, files_apply, forks, hold as app_hold, info, questions,
     side_chat, side_info,
 };
-use crate::core::transcript::Msg as TMsg;
-use crate::core::{agent as core_agent, docs, editor, hold as core_hold, jobs, side_chats};
+use crate::core::{agent as core_agent, docs, editor};
 
 /// A message of the agent group: the root does what the group cannot do alone (COMP-3).
 pub fn agent_msg(app: &mut App, cmds: &mut Commands, msg: core_agent::Msg) {

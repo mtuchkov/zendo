@@ -1,8 +1,8 @@
 //! The chips in the messages of the user in the chat and in the chat input in the colors of a
 //! theme: the parts of the layout, which reads no theme (MODEL-7), styled.
 use super::{ChipPart, chip_parts};
+use crate::core::agent::transcript::lay::chips::chip_inks;
 use crate::core::shared::theme::Theme;
-use crate::core::transcript::lay::chips::chip_inks;
 use ratatui::style::Style;
 use ratatui::text::Span;
 

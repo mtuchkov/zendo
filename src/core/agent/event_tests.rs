@@ -1,11 +1,11 @@
 //! The events of the agent in the agent group, without the root (COMP-4, COMP-7): the group gives
 //! each event to the child that owns it, and tells the root only what needs the root.
 use super::super::{Agent, Cmd, Heard, Msg, Out};
+use crate::core::agent::jobs::RecapJob;
+use crate::core::agent::{jobs, link, side_chats, transcript};
 use crate::core::app::session_key;
-use crate::core::jobs::RecapJob;
 use crate::core::shared::agent::{Choice, Cmd as AgentCmd, DiffView, Event, ToolInfo, ToolState};
 use crate::core::shared::{Item, RECAP_PREFIX};
-use crate::core::{jobs, link, side_chats, transcript};
 use crate::testing;
 use crate::text::session_ids as ids;
 use std::path::PathBuf;

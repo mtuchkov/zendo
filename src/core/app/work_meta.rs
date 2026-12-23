@@ -1,10 +1,11 @@
 //! The title and front matter that the agent adds when a file has none, joined with the app: the
-//! parent of the metadata component (`crate::core::meta`) reads the file, asks the agent and
+//! parent of the metadata component (`crate::core::agent::meta`) reads the file, asks the agent and
 //! writes the text (COMP-7).
 use super::{App, Cmd, RECAP_PREFIX, RecapJob};
+use crate::core::agent;
+use crate::core::agent::jobs;
+use crate::core::agent::meta::{Meta, Msg as MetaMsg, needs, prompt};
 use crate::core::app::{Commands, events, files, info};
-use crate::core::meta::{Meta, Msg as MetaMsg, needs, prompt};
-use crate::core::{agent, jobs};
 use crate::text::fnv;
 use std::path::Path;
 

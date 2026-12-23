@@ -3,7 +3,7 @@
 //! and the model of the chat view holds them; the view colors them and fills their places at the
 //! draw (VIEW-1, VIEW-8, KEYMAP-11).
 use super::{ALL_KEY, App, Pass, SESSIONS, info};
-use crate::core::transcript::lay::after;
+use crate::core::agent::transcript::lay::after;
 use crate::keys::Pane;
 use crate::text::ink;
 use crate::text::ink::Row;

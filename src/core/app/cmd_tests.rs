@@ -1,7 +1,8 @@
 //! The constructors of the commands of the docs group and of the agent group (COMP-5).
+use crate::core::agent::terms_io::TermCmd;
+use crate::core::agent::{chat_input, side_chats};
 use crate::core::app::Cmd;
-use crate::core::terms_io::TermCmd;
-use crate::core::{agent, chat_input, docs, editor, find, side_chats};
+use crate::core::{agent, docs, editor, find};
 
 // COMP-5: the root wraps the command of a child of the docs group, or the command of the group,
 // into its command for the group.

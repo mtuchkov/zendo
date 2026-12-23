@@ -9,10 +9,11 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::path::PathBuf;
+use zendo::core::agent::{jobs, reviews};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Msg};
 use zendo::core::editor::read;
-use zendo::core::{agent, editor, jobs, reviews};
+use zendo::core::{agent, editor};
 use zendo::runtime::Driver;
 
 const NOTE: &str = "docs/notes/2026-11-20-a.md";

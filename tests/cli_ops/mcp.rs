@@ -10,10 +10,11 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command as Process, Stdio};
+use zendo::core::agent::transcript;
+use zendo::core::app as core_app;
 use zendo::core::app::Focus;
 use zendo::core::app::query;
 use zendo::core::shared::session::Command;
-use zendo::core::{app as core_app, transcript};
 use zendo::mcp;
 use zendo::runtime::Driver as App;
 

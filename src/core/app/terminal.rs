@@ -2,10 +2,11 @@
 //! the transcript into a terminal, `alt-F5` also runs it, and `F5` elsewhere shows the `F5`
 //! terminal.
 use super::{App, Commands, Focus, KeyEvent, Mode, Pass, SESSIONS, count};
+use crate::core::agent::terms_io;
 use crate::core::app::{ComposerMsg, ViewMsg, events, files_apply, info, input, modes, side_info};
 use crate::core::shared::session::TERMINALS;
 use crate::core::ui::cli;
-use crate::core::{agent, docs, editor, look, terms_io};
+use crate::core::{agent, docs, editor, look};
 use crate::keys::{ChatAct, GlobalAct, SessionAct};
 use crate::text::terminal::shell;
 

@@ -2,7 +2,9 @@
 //! and the question of the session of a task without a target; the board decides them
 //! (BOARD-1 to BOARD-3, BOARD-6, BOARD-10, BOARD-11, BOARD-37).
 use super::{App, Ask, Commands, Item, Outgoing, SESSIONS};
+use crate::core::agent;
 use crate::core::agent::Agent;
+use crate::core::agent::{side_chats, terms_io, transcript};
 use crate::core::app::side_info::zendo_name;
 use crate::core::app::work::names;
 use crate::core::app::{attention as app_attention, board, chat, events, sound as app_sound};
@@ -10,7 +12,6 @@ use crate::core::media;
 use crate::core::shared::agent::Question;
 use crate::core::shared::board::{FUSE, Msg, label, tagged};
 use crate::core::shared::session;
-use crate::core::{agent, side_chats, terms_io, transcript};
 use crate::text::session_ids as ids;
 
 /// Send `msgs` to session `r` as one question: to Claude Code while it runs, else to the

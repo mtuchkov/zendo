@@ -1,12 +1,12 @@
 //! The reads of the agent group: the root, the view and the tests read its children; only a
 //! message changes them (COMP-11).
 use super::Agent;
+use crate::core::agent::board_link::BoardLink;
+use crate::core::agent::jobs::Jobs;
+use crate::core::agent::names;
+use crate::core::agent::side_chats::SideChats;
+use crate::core::agent::titles::Titles;
 use crate::core::app::{ChatView, Hold, Threads};
-use crate::core::board_link::BoardLink;
-use crate::core::jobs::Jobs;
-use crate::core::names;
-use crate::core::side_chats::SideChats;
-use crate::core::titles::Titles;
 use std::time::Instant;
 
 impl Agent {
