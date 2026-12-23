@@ -8,8 +8,9 @@
 use std::path::{Path, PathBuf};
 
 use crate::core_source::paths;
+use crate::pillars;
 use std::collections::BTreeMap;
-use std::fs;
+use std::{fs, iter};
 use syn::ext::IdentExt;
 use syn::visit;
 use syn::visit::Visit;
@@ -30,7 +31,7 @@ const INNER_MODELS: [&str; 2] = ["Laid", "Memory"];
 /// The files of the core that are no component: the parents and the shared types.
 const NOT_COMPONENTS: [&str; 5] = ["mod", "agent", "docs", "jobs", "shared"];
 
-fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
+pub(crate) fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(dir).unwrap().flatten() {
         let path = entry.path();
         if path.is_dir() {
@@ -43,8 +44,9 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Each component of the core with its files: `src/core/<name>.rs` and the files of its folder.
-fn components() -> Vec<(String, Vec<PathBuf>)> {
+/// Each component of the core with its module after `core` and its files, the main file first:
+/// `src/core/<name>.rs` and the files of its folder, and the components of the pillars.
+fn components() -> Vec<(Vec<String>, Vec<PathBuf>)> {
     let core = Path::new("src/core");
     let mut names: Vec<String> = fs::read_dir(core)
         .unwrap()
@@ -88,7 +90,44 @@ fn components() -> Vec<(String, Vec<PathBuf>)> {
             if core.join(name).is_dir() {
                 sources(&core.join(name), &mut files);
             }
-            (name.clone(), files)
+            (vec![name.clone()], files)
+        })
+        .chain(of_the_pillars(core))
+        .collect()
+}
+
+/// The components of the pillars (`crate::pillars`): the group of each pillar, its `mod.rs` and
+/// the files of its private modules, and each child, its file and the files of its folder.
+fn of_the_pillars(core: &Path) -> Vec<(Vec<String>, Vec<PathBuf>)> {
+    let child = |p: &String, c: &String| -> (Vec<String>, Vec<PathBuf>) {
+        let folder = core.join(p).join(c);
+        let file = core.join(p).join(format!("{c}.rs"));
+        let main = if file.is_file() {
+            file
+        } else {
+            folder.join("mod.rs")
+        };
+        let mut inside = Vec::new();
+        if folder.is_dir() {
+            sources(&folder, &mut inside);
+        }
+        inside.retain(|f| f != &main);
+        (vec![p.clone(), c.clone()], [vec![main], inside].concat())
+    };
+    pillars::children()
+        .iter()
+        .flat_map(|(p, kids)| {
+            let children: Vec<_> = kids.iter().map(|c| child(p, c)).collect();
+            let mut all = Vec::new();
+            sources(&core.join(p), &mut all);
+            let main = core.join(p).join("mod.rs");
+            let of_a_child = |f: &PathBuf| children.iter().any(|(_, files)| files.contains(f));
+            let parts = all.into_iter().filter(|f| f != &main && !of_a_child(f));
+            let group = (
+                vec![p.clone()],
+                iter::once(main.clone()).chain(parts).collect(),
+            );
+            iter::once(group).chain(children)
         })
         .collect()
 }
@@ -382,6 +421,26 @@ fn changers_of(
     changers.found
 }
 
+// MODEL-3: the check of the changers sees each child of a pillar as a component, with its home
+// under the pillar and its folder (#363).
+#[test]
+fn the_children_of_a_pillar_are_components_of_their_own() {
+    let all = components();
+    let of = |module: &[&str]| {
+        let module: Vec<String> = module.iter().map(|m| m.to_string()).collect();
+        all.iter()
+            .find(|(m, _)| *m == module)
+            .map(|(_, files)| files.clone())
+    };
+    let music = of(&["media", "music"]).expect("the music is a component");
+    assert_eq!(music[0], Path::new("src/core/media/music.rs"));
+    assert!(music.contains(&Path::new("src/core/media/music/model.rs").to_path_buf()));
+    let attention = of(&["media", "attention"]).expect("the attention is a component");
+    assert_eq!(attention, [Path::new("src/core/media/attention.rs")]);
+    let group = of(&["media"]).expect("the group of the pillar is a component");
+    assert_eq!(group, [Path::new("src/core/media/mod.rs")]);
+}
+
 #[test]
 fn only_update_changes_the_model() {
     let mut found: Vec<(String, Vec<String>)> = Vec::new();
@@ -394,7 +453,7 @@ fn only_update_changes_the_model() {
             .iter()
             .any(|file| !root::root_functions(&fs::read_to_string(file).unwrap()).is_empty())
     };
-    for (component, files) in components() {
+    for (module, files) in components() {
         let mut models = Models::default();
         files
             .iter()
@@ -403,19 +462,12 @@ fn only_update_changes_the_model() {
             .into_iter()
             .filter(|name| INNER_MODELS.contains(&name.as_str()) && !models.found.contains(name));
         models.found.extend(inner.collect::<Vec<_>>());
-        let home = (
-            vec!["crate".to_string(), "core".to_string(), component.clone()],
-            !inside(&files),
-        );
+        let home = ["crate", "core"].into_iter().map(str::to_string);
+        let home = (home.chain(module).collect::<Vec<_>>(), !inside(&files));
         found.extend(files.iter().map(|file| {
             (
                 file.display().to_string(),
-                changers_of(
-                    file,
-                    &models.found,
-                    home.clone(),
-                    file != &Path::new("src/core").join(format!("{component}.rs")),
-                ),
+                changers_of(file, &models.found, home.clone(), file != &files[0]),
             )
         }));
         of_the_components.extend(models.found);
@@ -756,7 +808,7 @@ fn names_a_ticket(ty: &syn::Type) -> bool {
 
 /// The names of the types of the core that the type `ty` names: a name alone, which `msg.rs`
 /// takes from the core, or the path of a type of `crate::core` without `crate`; `Box<Why>` names
-/// `Box` and `Why`, `crate::core::music::Msg` names `core::music::Msg`, and
+/// `Box` and `Why`, `crate::core::media::music::Msg` names `core::media::music::Msg`, and
 /// `crate::docs::grep::Out` names none. A path that starts with a name of a `use` item of the
 /// file, `uses`, starts with the path of that item: `link_open::News` with
 /// `use crate::core::link_open;` names `core::link_open::News` (issue #304).
@@ -986,9 +1038,10 @@ fn parts_of(file: &syn::File, types: &[Defined]) -> BTreeMap<String, Vec<String>
 #[test]
 fn a_path_of_the_core_names_the_type_of_its_own_module() {
     // TICKET-1, COMP-5: a variant that wraps the message of a child names it with its path, and
-    // each component calls its message `Msg`: `crate::core::music::Msg` is the `Msg` of the music,
-    // not a `Msg` of another component that holds a ticket. A path names a type of its module or
-    // of a module under it, as `crate::core::app::Why` names the `Why` of `core::app::cmd`.
+    // each component calls its message `Msg`: `crate::core::media::music::Msg` is the `Msg` of the
+    // music, not a `Msg` of another component that holds a ticket. A path names a type of its
+    // module or of a module under it, as `crate::core::app::Why` names the `Why` of
+    // `core::app::cmd`.
     let types = types_of_the_core();
     let parts = |ty: syn::Type| {
         type_names(&ty, &BTreeMap::new())
@@ -997,7 +1050,7 @@ fn a_path_of_the_core_names_the_type_of_its_own_module() {
             .count()
     };
     assert_eq!(
-        parts(syn::parse_quote!(crate::core::music::Msg)),
+        parts(syn::parse_quote!(crate::core::media::music::Msg)),
         0,
         "the music has no message with a ticket"
     );

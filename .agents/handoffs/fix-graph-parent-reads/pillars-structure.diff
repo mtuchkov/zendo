@@ -1,5 +1,5 @@
 Proposed change of project-structure.toml for #363, step 2 (ADR 0045, docs/zendo/internals/pillars.md, docs/milestones/pillars-move.md).
-Not applied: it waits for the approval of the user. Apply with `git apply` together with the moves that create the folders;
+Applied pillar by pillar from #363 step 2 (the user, 2026-12-22: drive #177 to full completion; the folder of Documents is `docs`, the user's word of 2026-12-22). Apply with `git apply` together with the moves that create the folders;
 the check of tests/project_structure.rs needs each path to exist.
 
 --- a/project-structure.toml
@@ -8,7 +8,7 @@ the check of tests/project_structure.rs needs each path to exist.
  - Git for the notes repo runs with no prompts and a time limit; the sync never delays the start or the screen."""
  
  [[entry]]
-+path = "src/core/documents"
++path = "src/core/docs"
 +about = "The Documents pillar of the core: the note, the tabs, the file tree, find, the backups. Its charter is the AGENTS.md of the folder."
 +
 +[[entry]]
@@ -36,7 +36,7 @@ the check of tests/project_structure.rs needs each path to exist.
 +about = "The platform of the runtime, which belongs to no pillar: the engine, the terminal, the test driver and the file layer."
 +
 +[[entry]]
-+path = "src/runtime/documents"
++path = "src/runtime/docs"
 +about = "The handler of the Documents pillar in the runtime."
 +
 +[[entry]]

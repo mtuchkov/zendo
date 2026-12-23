@@ -1,11 +1,11 @@
 //! The sink of the answers of one component into the queue of the loop (ADR 0043).
 use super::{Owned, Sink};
 use crate::core::app::Msg;
+use crate::core::media;
+use crate::core::media::music;
 use crate::core::shared::agent::Event;
-use crate::core::{
-    agent, background, board_link, copies, leaving, library, lsp, music, pointer, status,
-};
-use crate::core::{sound, syntax_ask, terms_io, tree, version, watch_limit, writes};
+use crate::core::{agent, background, board_link, copies, leaving, library, lsp, pointer, status};
+use crate::core::{syntax_ask, terms_io, tree, version, watch_limit, writes};
 use std::path::PathBuf;
 use tokio::sync::mpsc::{self, UnboundedSender};
 
@@ -20,7 +20,7 @@ fn a_sink_wraps_the_answer_of_its_owner_once() {
     assert!(status.clone().send(status::Msg::WatchFailed("why".into())));
     assert!(matches!(
         loop_end.try_recv(),
-        Ok(Msg::Sound(sound::Msg::Music(music::Msg::Output(true))))
+        Ok(Msg::Sound(media::Msg::Music(music::Msg::Output(true))))
     ));
     assert!(matches!(
         loop_end.try_recv(),

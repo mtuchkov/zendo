@@ -8,10 +8,11 @@ use crate::core::app::new::tests;
 use crate::core::app::{
     BaseHash, Cmd, FileOp, Msg, Own, PasteInto, Refusal, Setting, Visible, step,
 };
+use crate::core::media::attention as core_attention;
 use crate::core::rekey::KeyTarget;
 use crate::core::{
-    agent, agent_log, app, attention as core_attention, background, conflicts, copies, docs, fonts,
-    leaving, library, link_open, look, rekey, shared, syntax_ask, tips, work, writes,
+    agent, agent_log, app, background, conflicts, copies, docs, fonts, leaving, library, link_open,
+    look, rekey, shared, syntax_ask, tips, work, writes,
 };
 use crate::runtime::perform_backup::reconcile;
 use crate::runtime::perform_fonts;

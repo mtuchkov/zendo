@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::edges::EdgeKind;
 use super::nodes::{Index, Kind, Source, walk};
 use super::{Graph, Item, component};
-use crate::core_update;
+use crate::{core_update, pillars};
 
 /// The component of the core that a module belongs to, without `shared`, which every component
 /// may name.
@@ -206,7 +206,13 @@ fn without_shape(graph: &Graph, sources: &[Source]) -> Vec<Item> {
 /// The enum `name` of the component `c`, as its module exports it: `core::app::Msg` for the root.
 pub fn enum_of(graph: &Graph, index: &Index, c: &str, name: &str) -> Option<usize> {
     let module = if c == "root" { "app" } else { c };
-    let path = ["crate", "core", module, name].map(str::to_string);
+    let module = pillars::module_of(module);
+    let path: Vec<String> = ["crate", "core"]
+        .into_iter()
+        .map(str::to_string)
+        .chain(module)
+        .chain([name.to_string()])
+        .collect();
     let found = index.resolve(&[], &path, None)?;
     let node = &graph.nodes[found];
     (node.kind == Kind::Enum && owner(&node.module) == Some(c)).then_some(found)

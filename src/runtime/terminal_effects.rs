@@ -5,7 +5,8 @@ use std::io::Write;
 
 use super::{shown, sound};
 use crate::core::app::{Cmd, SafeCmd};
-use crate::core::{attention, copies, fonts, look, sound as core_sound};
+use crate::core::media::{self, attention};
+use crate::core::{copies, fonts, look};
 use crate::runtime::{Executor, frames, pointer};
 use crate::text::select;
 use std::io;
@@ -68,7 +69,7 @@ fn bytes(command: SafeCmd, played: fn() -> bool) -> Option<Vec<u8>> {
         SafeCmd::Look(look::SafeCmd::Fonts(fonts::SafeCmd::Escape(text))) => {
             Some(text.into_bytes())
         }
-        SafeCmd::Sound(core_sound::SafeCmd::Attention(attention::SafeCmd::Ring)) => {
+        SafeCmd::Sound(media::SafeCmd::Attention(attention::SafeCmd::Ring)) => {
             (!played()).then(|| sound::BELL.to_vec())
         }
         _ => None,

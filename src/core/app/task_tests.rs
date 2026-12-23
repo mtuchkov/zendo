@@ -6,10 +6,10 @@ use crate::core::app::{
     App, chip_keys, files_apply, find as app_find, library as app_library, work as app_work,
 };
 use crate::core::chat_input::Cmd as ChatCmd;
+use crate::core::media::{self, attention};
 use crate::core::shared::disk::Source;
 use crate::core::{
-    agent, app, attention, docs, find as core_find, library as core_library, sound, tabs,
-    work as core_work,
+    agent, app, docs, find as core_find, library as core_library, tabs, work as core_work,
 };
 
 // TICKET-6, TICKET-8: a cancel names the field and the ticket: the tickets of two fields can be
@@ -50,7 +50,7 @@ fn a_cancel_names_the_field_and_the_ticket() {
     assert_eq!(tabs.task(), Some((Task::TabsWhose(2), ticket)));
     assert!(Cmd::cancel(Task::Peek, None).is_none());
     assert_eq!(
-        Cmd::Safe(SafeCmd::Sound(sound::SafeCmd::Attention(
+        Cmd::Safe(SafeCmd::Sound(media::SafeCmd::Attention(
             attention::SafeCmd::Ring
         )))
         .task(),

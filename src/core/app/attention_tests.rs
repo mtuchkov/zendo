@@ -7,9 +7,10 @@ use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::new::tests::{fork_waits, with_fork};
 use crate::core::app::{Cmd, SafeCmd, chat, cli, events, side_chat, step as app_step, wake};
+use crate::core::media;
 use crate::core::shared::agent;
 use crate::core::side_chats::Msg as SidesMsg;
-use crate::core::{agent as core_agent, side_chats, sound};
+use crate::core::{agent as core_agent, side_chats};
 use std::time::Duration;
 
 // COMP-5, COMP-6, ATTN-1, LOFI-13: an end that the user does not see calls the user; the music
@@ -19,11 +20,11 @@ use std::time::Duration;
 fn the_root_gives_the_bell_of_the_attention_to_the_runtime() {
     let mut app = tests::app();
     let at = app.now;
-    let ended = sound::Msg::ended(1, false, at.instant);
+    let ended = media::Msg::ended(1, false, at.instant);
     let cmds = app_step::update(&mut app, Msg::Sound(ended), at);
     let rings = cmds
         .iter()
-        .filter(|c| matches!(c, Cmd::Safe(SafeCmd::Sound(sound::SafeCmd::Attention(_)))))
+        .filter(|c| matches!(c, Cmd::Safe(SafeCmd::Sound(media::SafeCmd::Attention(_)))))
         .count();
     assert_eq!(
         (rings, app.sound.attention().bells()),

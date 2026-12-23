@@ -803,13 +803,6 @@ digraph app {
     label="core::app::write_rows";
     "core::app::write_rows::fn" [label="fn", shape=note];
   }
-  subgraph "cluster_core::attention" {
-    label="core::attention";
-    "core::attention::Attention" [label="Attention"];
-    "core::attention::Msg" [label="Msg"];
-    "core::attention::SafeCmd" [label="SafeCmd"];
-    "core::attention::Out" [label="Out"];
-  }
   subgraph "cluster_core::background" {
     label="core::background";
     "core::background::Bg" [label="Bg"];
@@ -1524,6 +1517,35 @@ digraph app {
     label="core::lsp::sync";
     "core::lsp::sync::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_core::media" {
+    label="core::media";
+    "core::media::Sound" [label="Sound"];
+    "core::media::Msg" [label="Msg"];
+    "core::media::Cmd" [label="Cmd"];
+    "core::media::SafeCmd" [label="SafeCmd"];
+    "core::media::Shown" [label="Shown"];
+    "core::media::Out" [label="Out"];
+  }
+  subgraph "cluster_core::media::attention" {
+    label="core::media::attention";
+    "core::media::attention::Attention" [label="Attention"];
+    "core::media::attention::Msg" [label="Msg"];
+    "core::media::attention::SafeCmd" [label="SafeCmd"];
+    "core::media::attention::Out" [label="Out"];
+  }
+  subgraph "cluster_core::media::music" {
+    label="core::media::music";
+    "core::media::music::Output" [label="Output"];
+    "core::media::music::Cmd" [label="Cmd"];
+    "core::media::music::Msg" [label="Msg"];
+    "core::media::music::Out" [label="Out"];
+    "core::media::music::State" [label="State"];
+    "core::media::music::Shown" [label="Shown"];
+  }
+  subgraph "cluster_core::media::music::model" {
+    label="core::media::music::model";
+    "core::media::music::model::Music" [label="Music"];
+  }
   subgraph "cluster_core::meta" {
     label="core::meta";
     "core::meta::fn" [label="fn", shape=note];
@@ -1531,19 +1553,6 @@ digraph app {
     "core::meta::Msg" [label="Msg"];
     "core::meta::Out" [label="Out"];
     "core::meta::Meta" [label="Meta"];
-  }
-  subgraph "cluster_core::music" {
-    label="core::music";
-    "core::music::Output" [label="Output"];
-    "core::music::Cmd" [label="Cmd"];
-    "core::music::Msg" [label="Msg"];
-    "core::music::Out" [label="Out"];
-    "core::music::State" [label="State"];
-    "core::music::Shown" [label="Shown"];
-  }
-  subgraph "cluster_core::music::model" {
-    label="core::music::model";
-    "core::music::model::Music" [label="Music"];
   }
   subgraph "cluster_core::names" {
     label="core::names";
@@ -2123,15 +2132,6 @@ digraph app {
   subgraph "cluster_core::side_chats::names" {
     label="core::side_chats::names";
     "core::side_chats::names::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_core::sound" {
-    label="core::sound";
-    "core::sound::Sound" [label="Sound"];
-    "core::sound::Msg" [label="Msg"];
-    "core::sound::Cmd" [label="Cmd"];
-    "core::sound::SafeCmd" [label="SafeCmd"];
-    "core::sound::Shown" [label="Shown"];
-    "core::sound::Out" [label="Out"];
   }
   subgraph "cluster_core::status" {
     label="core::status";
@@ -3024,70 +3024,74 @@ digraph app {
     "runtime::lsp_servers::Servers" [label="Servers"];
     "runtime::lsp_servers::fn" [label="fn", shape=note];
   }
-  subgraph "cluster_runtime::music" {
-    label="runtime::music";
-    "runtime::music::fn" [label="fn", shape=note];
-    "runtime::music::Control" [label="Control"];
-    "runtime::music::Speaker" [label="Speaker"];
+  subgraph "cluster_runtime::media::music" {
+    label="runtime::media::music";
+    "runtime::media::music::fn" [label="fn", shape=note];
+    "runtime::media::music::Control" [label="Control"];
+    "runtime::media::music::Speaker" [label="Speaker"];
   }
-  subgraph "cluster_runtime::music::output" {
-    label="runtime::music::output";
-    "runtime::music::output::fn" [label="fn", shape=note];
+  subgraph "cluster_runtime::media::music::output" {
+    label="runtime::media::music::output";
+    "runtime::media::music::output::fn" [label="fn", shape=note];
   }
-  subgraph "cluster_runtime::music::synth" {
-    label="runtime::music::synth";
-    "runtime::music::synth::Clock" [label="Clock"];
-    "runtime::music::synth::Synth" [label="Synth"];
+  subgraph "cluster_runtime::media::music::synth" {
+    label="runtime::media::music::synth";
+    "runtime::media::music::synth::Clock" [label="Clock"];
+    "runtime::media::music::synth::Synth" [label="Synth"];
   }
-  subgraph "cluster_runtime::music::synth::band" {
-    label="runtime::music::synth::band";
-    "runtime::music::synth::band::fn" [label="fn", shape=note];
-    "runtime::music::synth::band::Chord" [label="Chord"];
-    "runtime::music::synth::band::Beat" [label="Beat"];
-    "runtime::music::synth::band::Band" [label="Band"];
+  subgraph "cluster_runtime::media::music::synth::band" {
+    label="runtime::media::music::synth::band";
+    "runtime::media::music::synth::band::fn" [label="fn", shape=note];
+    "runtime::media::music::synth::band::Chord" [label="Chord"];
+    "runtime::media::music::synth::band::Beat" [label="Beat"];
+    "runtime::media::music::synth::band::Band" [label="Band"];
   }
-  subgraph "cluster_runtime::music::synth::drums" {
-    label="runtime::music::synth::drums";
-    "runtime::music::synth::drums::Kick" [label="Kick"];
-    "runtime::music::synth::drums::fn" [label="fn", shape=note];
-    "runtime::music::synth::drums::Hit" [label="Hit"];
-    "runtime::music::synth::drums::Vinyl" [label="Vinyl"];
+  subgraph "cluster_runtime::media::music::synth::drums" {
+    label="runtime::media::music::synth::drums";
+    "runtime::media::music::synth::drums::Kick" [label="Kick"];
+    "runtime::media::music::synth::drums::fn" [label="fn", shape=note];
+    "runtime::media::music::synth::drums::Hit" [label="Hit"];
+    "runtime::media::music::synth::drums::Vinyl" [label="Vinyl"];
   }
-  subgraph "cluster_runtime::music::synth::dsp" {
-    label="runtime::music::synth::dsp";
-    "runtime::music::synth::dsp::fn" [label="fn", shape=note];
-    "runtime::music::synth::dsp::Rng" [label="Rng"];
-    "runtime::music::synth::dsp::Osc" [label="Osc"];
-    "runtime::music::synth::dsp::Env" [label="Env"];
-    "runtime::music::synth::dsp::Bands" [label="Bands"];
-    "runtime::music::synth::dsp::Svf" [label="Svf"];
-    "runtime::music::synth::dsp::Voice" [label="Voice"];
-    "runtime::music::synth::dsp::Pool" [label="Pool"];
+  subgraph "cluster_runtime::media::music::synth::dsp" {
+    label="runtime::media::music::synth::dsp";
+    "runtime::media::music::synth::dsp::fn" [label="fn", shape=note];
+    "runtime::media::music::synth::dsp::Rng" [label="Rng"];
+    "runtime::media::music::synth::dsp::Osc" [label="Osc"];
+    "runtime::media::music::synth::dsp::Env" [label="Env"];
+    "runtime::media::music::synth::dsp::Bands" [label="Bands"];
+    "runtime::media::music::synth::dsp::Svf" [label="Svf"];
+    "runtime::media::music::synth::dsp::Voice" [label="Voice"];
+    "runtime::media::music::synth::dsp::Pool" [label="Pool"];
   }
-  subgraph "cluster_runtime::music::synth::master" {
-    label="runtime::music::synth::master";
-    "runtime::music::synth::master::fn" [label="fn", shape=note];
-    "runtime::music::synth::master::Compressor" [label="Compressor"];
-    "runtime::music::synth::master::Master" [label="Master"];
+  subgraph "cluster_runtime::media::music::synth::master" {
+    label="runtime::media::music::synth::master";
+    "runtime::media::music::synth::master::fn" [label="fn", shape=note];
+    "runtime::media::music::synth::master::Compressor" [label="Compressor"];
+    "runtime::media::music::synth::master::Master" [label="Master"];
   }
-  subgraph "cluster_runtime::music::synth::piano" {
-    label="runtime::music::synth::piano";
-    "runtime::music::synth::piano::fn" [label="fn", shape=note];
-    "runtime::music::synth::piano::Piano" [label="Piano"];
-    "runtime::music::synth::piano::Bass" [label="Bass"];
-    "runtime::music::synth::piano::Chime" [label="Chime"];
+  subgraph "cluster_runtime::media::music::synth::piano" {
+    label="runtime::media::music::synth::piano";
+    "runtime::media::music::synth::piano::fn" [label="fn", shape=note];
+    "runtime::media::music::synth::piano::Piano" [label="Piano"];
+    "runtime::media::music::synth::piano::Bass" [label="Bass"];
+    "runtime::media::music::synth::piano::Chime" [label="Chime"];
   }
-  subgraph "cluster_runtime::music::synth::room" {
-    label="runtime::music::synth::room";
-    "runtime::music::synth::room::fn" [label="fn", shape=note];
-    "runtime::music::synth::room::Line" [label="Line"];
-    "runtime::music::synth::room::Comb" [label="Comb"];
-    "runtime::music::synth::room::Channel" [label="Channel"];
-    "runtime::music::synth::room::Room" [label="Room"];
+  subgraph "cluster_runtime::media::music::synth::room" {
+    label="runtime::media::music::synth::room";
+    "runtime::media::music::synth::room::fn" [label="fn", shape=note];
+    "runtime::media::music::synth::room::Line" [label="Line"];
+    "runtime::media::music::synth::room::Comb" [label="Comb"];
+    "runtime::media::music::synth::room::Channel" [label="Channel"];
+    "runtime::media::music::synth::room::Room" [label="Room"];
   }
-  subgraph "cluster_runtime::music::tell" {
-    label="runtime::music::tell";
-    "runtime::music::tell::Teller" [label="Teller"];
+  subgraph "cluster_runtime::media::music::tell" {
+    label="runtime::media::music::tell";
+    "runtime::media::music::tell::Teller" [label="Teller"];
+  }
+  subgraph "cluster_runtime::media::perform_music" {
+    label="runtime::media::perform_music";
+    "runtime::media::perform_music::fn" [label="fn", shape=note];
   }
   subgraph "cluster_runtime::perform" {
     label="runtime::perform";
@@ -3122,10 +3126,6 @@ digraph app {
   subgraph "cluster_runtime::perform_link" {
     label="runtime::perform_link";
     "runtime::perform_link::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_runtime::perform_music" {
-    label="runtime::perform_music";
-    "runtime::perform_music::fn" [label="fn", shape=note];
   }
   subgraph "cluster_runtime::perform_settings" {
     label="runtime::perform_settings";
@@ -4942,12 +4942,12 @@ digraph app {
   "core::app::attention::fn" -> "core::app::terminal::fn" [label="uses"];
   "core::app::attention::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::attention::fn" -> "core::look::Look" [label="reads"];
+  "core::app::attention::fn" -> "core::media::Sound" [label="reads"];
+  "core::app::attention::fn" -> "core::media::Msg" [label="uses"];
   "core::app::attention::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::attention::fn" -> "core::shared::fn" [label="uses"];
   "core::app::attention::fn" -> "core::shared::At" [label="reads"];
   "core::app::attention::fn" -> "core::side_chats::SideChats" [label="reads"];
-  "core::app::attention::fn" -> "core::sound::Sound" [label="reads"];
-  "core::app::attention::fn" -> "core::sound::Msg" [label="uses"];
   "core::app::attention::fn" -> "core::terms_io::Msg" [label="uses"];
   "core::app::attention::fn" -> "core::ui::cli::fn" [label="uses"];
   "core::app::background::fn" -> "core::agent::Agent" [label="reads"];
@@ -5025,6 +5025,7 @@ digraph app {
   "core::app::board_deliver::fn" -> "core::app::work::names::fn" [label="uses"];
   "core::app::board_deliver::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::board_deliver::fn" -> "core::library::view::View" [label="reads"];
+  "core::app::board_deliver::fn" -> "core::media::Msg" [label="uses"];
   "core::app::board_deliver::fn" -> "core::shared::agent::questions::Question" [label="uses"];
   "core::app::board_deliver::fn" -> "core::shared::board::deliver::fn" [label="uses"];
   "core::app::board_deliver::fn" -> "core::shared::board::events::Msg" [label="reads"];
@@ -5038,7 +5039,6 @@ digraph app {
   "core::app::board_deliver::fn" -> "core::shared::Outgoing" [label="uses"];
   "core::app::board_deliver::fn" -> "core::shared::Ask" [label="uses"];
   "core::app::board_deliver::fn" -> "core::side_chats::names::fn" [label="uses"];
-  "core::app::board_deliver::fn" -> "core::sound::Msg" [label="uses"];
   "core::app::board_deliver::fn" -> "core::terms_io::Msg" [label="uses"];
   "core::app::board_deliver::fn" -> "core::transcript::threads::Threads" [label="reads"];
   "core::app::board_deliver::fn" -> "core::transcript::Msg" [label="uses"];
@@ -5365,6 +5365,7 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::link_open::Cmd" [label="uses"];
   "core::app::cmd::Cmd" -> "core::look::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::look::Cmd" [label="uses"];
+  "core::app::cmd::Cmd" -> "core::media::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::pointer::msg::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::rekey::msg::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::rekey::msg::Cmd" [label="uses"];
@@ -5373,15 +5374,14 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::shared::file_op::FileOp" [label="has"];
   "core::app::cmd::Cmd" -> "core::shared::latest::Ticket" [label="uses"];
   "core::app::cmd::Cmd" -> "core::shared::own_text::OwnText" [label="has"];
-  "core::app::cmd::Cmd" -> "core::sound::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::syntax_ask::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::tips::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "text::decor::run::Highlight" [label="has"];
   "core::app::cmd::SafeCmd" -> "core::app::task::Task" [label="has"];
   "core::app::cmd::SafeCmd" -> "core::look::SafeCmd" [label="has"];
+  "core::app::cmd::SafeCmd" -> "core::media::SafeCmd" [label="has"];
   "core::app::cmd::SafeCmd" -> "core::shared::latest::Ticket" [label="has"];
   "core::app::cmd::SafeCmd" -> "core::shared::telemetry::Event" [label="has"];
-  "core::app::cmd::SafeCmd" -> "core::sound::SafeCmd" [label="has"];
   "core::app::cmd::Why" -> "core::shared::latest::Ticket" [label="has"];
   "core::app::cmd::Why" -> "core::shared::other::Other" [label="has"];
   "core::app::cmd::Why" -> "core::shared::place::StepOutput" [label="has"];
@@ -5436,6 +5436,7 @@ digraph app {
   "core::app::code_nav::hover::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::library::view::View" [label="reads"];
+  "core::app::code_nav::hover::fn" -> "core::media::Sound" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::shared::nav::Spot" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::shared::nav::Name" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::shared::nav::Here" [label="reads"];
@@ -5445,7 +5446,6 @@ digraph app {
   "core::app::code_nav::hover::fn" -> "core::shared::row_span::WrittenRows" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::shared::At" [label="reads"];
-  "core::app::code_nav::hover::fn" -> "core::sound::Sound" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::ui::code_hover::fn" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::ui::write::WritePlan" [label="reads"];
@@ -6431,11 +6431,11 @@ digraph app {
   "core::app::input::fn" -> "core::key_seq::Seq" [label="uses"];
   "core::app::input::fn" -> "core::library::view::View" [label="reads"];
   "core::app::input::fn" -> "core::look::Look" [label="reads"];
+  "core::app::input::fn" -> "core::media::Msg" [label="uses"];
   "core::app::input::fn" -> "core::pointer::msg::Msg" [label="uses"];
   "core::app::input::fn" -> "core::recaps::Msg" [label="uses"];
   "core::app::input::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::input::fn" -> "core::shared::Focus" [label="uses"];
-  "core::app::input::fn" -> "core::sound::Msg" [label="uses"];
   "core::app::input::fn" -> "core::terms_io::Msg" [label="uses"];
   "core::app::input::fn" -> "core::tree::view::View" [label="reads"];
   "core::app::input::fn" -> "keys::key::Key" [label="uses"];
@@ -6605,13 +6605,13 @@ digraph app {
   "core::app::App" -> "core::leaving::Leaving" [label="has"];
   "core::app::App" -> "core::link_open::LinkOpen" [label="has"];
   "core::app::App" -> "core::look::Look" [label="has"];
+  "core::app::App" -> "core::media::Sound" [label="has"];
   "core::app::App" -> "core::pointer::Pointer" [label="has"];
   "core::app::App" -> "core::rekey::Rekey" [label="has"];
   "core::app::App" -> "core::shared::state::State" [label="has"];
   "core::app::App" -> "core::shared::Focus" [label="has"];
   "core::app::App" -> "core::shared::At" [label="has"];
   "core::app::App" -> "core::side::SidePanels" [label="has"];
-  "core::app::App" -> "core::sound::Sound" [label="has"];
   "core::app::App" -> "core::status::Status" [label="has"];
   "core::app::App" -> "core::syntax_ask::SyntaxAsk" [label="has"];
   "core::app::App" -> "core::tips::Tips" [label="has"];
@@ -6695,8 +6695,8 @@ digraph app {
   "core::app::mouse::buttons::fn" -> "core::app::terminal::fn" [label="uses"];
   "core::app::mouse::buttons::fn" -> "core::app::upgrade::fn" [label="uses"];
   "core::app::mouse::buttons::fn" -> "core::leaving::Msg" [label="uses"];
+  "core::app::mouse::buttons::fn" -> "core::media::Msg" [label="uses"];
   "core::app::mouse::buttons::fn" -> "core::shared::fn" [label="uses"];
-  "core::app::mouse::buttons::fn" -> "core::sound::Msg" [label="uses"];
   "core::app::mouse::buttons::fn" -> "core::terms_io::Msg" [label="uses"];
   "core::app::mouse::buttons::fn" -> "core::version::Msg" [label="uses"];
   "core::app::mouse::buttons::fn" -> "keys::pane::Pane" [label="uses"];
@@ -6758,13 +6758,13 @@ digraph app {
   "core::app::msg::Msg" -> "core::link_open::News" [label="has"];
   "core::app::msg::Msg" -> "core::look::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::look::Msg" [label="uses"];
+  "core::app::msg::Msg" -> "core::media::Msg" [label="has"];
+  "core::app::msg::Msg" -> "core::media::Msg" [label="uses"];
   "core::app::msg::Msg" -> "core::pointer::msg::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::rekey::msg::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::shared::file_op::FileOp" [label="has"];
   "core::app::msg::Msg" -> "core::shared::file_op::Refusal" [label="has"];
   "core::app::msg::Msg" -> "core::shared::Focus" [label="has"];
-  "core::app::msg::Msg" -> "core::sound::Msg" [label="has"];
-  "core::app::msg::Msg" -> "core::sound::Msg" [label="uses"];
   "core::app::msg::Msg" -> "core::status::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::syntax_ask::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::tips::Msg" [label="has"];
@@ -6804,6 +6804,7 @@ digraph app {
   "core::app::new::fn" -> "core::leaving::Msg" [label="uses"];
   "core::app::new::fn" -> "core::look::Look" [label="uses"];
   "core::app::new::fn" -> "core::look::Msg" [label="uses"];
+  "core::app::new::fn" -> "core::media::Sound" [label="uses"];
   "core::app::new::fn" -> "core::recaps::Msg" [label="uses"];
   "core::app::new::fn" -> "core::rekey::msg::Msg" [label="uses"];
   "core::app::new::fn" -> "core::shared::agent::api::Api" [label="uses"];
@@ -6817,7 +6818,6 @@ digraph app {
   "core::app::new::fn" -> "core::shared::At" [label="reads"];
   "core::app::new::fn" -> "core::shared::At" [label="uses"];
   "core::app::new::fn" -> "core::shared::Programs" [label="reads"];
-  "core::app::new::fn" -> "core::sound::Sound" [label="uses"];
   "core::app::new::fn" -> "core::tips::Tips" [label="uses"];
   "core::app::new::fn" -> "core::ui::fn" [label="uses"];
   "core::app::new::fn" -> "core::version::Update" [label="uses"];
@@ -6969,12 +6969,12 @@ digraph app {
   "core::app::query::fn" -> "core::leaving::Leaving" [label="reads"];
   "core::app::query::fn" -> "core::leaving::Leaving" [label="uses"];
   "core::app::query::fn" -> "core::look::Look" [label="uses"];
+  "core::app::query::fn" -> "core::media::Sound" [label="uses"];
   "core::app::query::fn" -> "core::pointer::Pointer" [label="uses"];
   "core::app::query::fn" -> "core::rekey::Rekey" [label="uses"];
   "core::app::query::fn" -> "core::shared::state::State" [label="uses"];
   "core::app::query::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::query::fn" -> "core::shared::At" [label="uses"];
-  "core::app::query::fn" -> "core::sound::Sound" [label="uses"];
   "core::app::query::fn" -> "core::tips::Tips" [label="uses"];
   "core::app::query::fn" -> "core::version::Update" [label="reads"];
   "core::app::query::fn" -> "core::version::Update" [label="uses"];
@@ -7265,9 +7265,9 @@ digraph app {
   "core::app::sound::fn" -> "core::app::overlays::Msg" [label="uses"];
   "core::app::sound::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::sound::fn" -> "core::app::target::Pointed" [label="uses"];
+  "core::app::sound::fn" -> "core::media::Msg" [label="uses"];
+  "core::app::sound::fn" -> "core::media::Out" [label="uses"];
   "core::app::sound::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
-  "core::app::sound::fn" -> "core::sound::Msg" [label="uses"];
-  "core::app::sound::fn" -> "core::sound::Out" [label="uses"];
   "core::app::sound::fn" -> "keys::Keymap" [label="reads"];
   "core::app::sound::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::spec::fn" -> "core::agent::Agent" [label="reads"];
@@ -7777,11 +7777,11 @@ digraph app {
   "core::app::wake::fn" -> "core::hold::fn" [label="uses"];
   "core::app::wake::fn" -> "core::leaving::Leaving" [label="reads"];
   "core::app::wake::fn" -> "core::library::view::View" [label="reads"];
+  "core::app::wake::fn" -> "core::media::Sound" [label="reads"];
   "core::app::wake::fn" -> "core::pointer::msg::Msg" [label="uses"];
   "core::app::wake::fn" -> "core::shared::session::State" [label="uses"];
   "core::app::wake::fn" -> "core::shared::session::fn" [label="uses"];
   "core::app::wake::fn" -> "core::shared::At" [label="reads"];
-  "core::app::wake::fn" -> "core::sound::Sound" [label="reads"];
   "core::app::wake::fn" -> "core::status::Status" [label="reads"];
   "core::app::wake::fn" -> "core::status::Msg" [label="uses"];
   "core::app::wake::fn" -> "core::transcript::lay::after::fn" [label="uses"];
@@ -8053,10 +8053,6 @@ digraph app {
   "core::app::write_rows::fn" -> "core::shared::row_span::fn" [label="uses"];
   "core::app::write_rows::fn" -> "core::shared::row_span::WrittenRows" [label="reads"];
   "core::app::write_rows::fn" -> "core::ui::write::WritePlan" [label="reads"];
-  "core::attention::Attention" -> "core::attention::Msg" [label="uses"];
-  "core::attention::Attention" -> "core::attention::SafeCmd" [label="uses"];
-  "core::attention::Attention" -> "core::attention::Out" [label="uses"];
-  "core::attention::Out" -> "core::attention::SafeCmd" [label="has"];
   "core::background::Background" -> "core::background::view::fn" [label="uses"];
   "core::background::Background" -> "core::background::Bg" [label="has"];
   "core::background::Background" -> "core::background::Bg" [label="reads"];
@@ -9652,6 +9648,43 @@ digraph app {
   "core::lsp::Lsp" -> "core::shared::lsp::entry::fn" [label="uses"];
   "core::lsp::Lsp" -> "core::shared::lsp::shows::Shows" [label="uses"];
   "core::lsp::Lsp" -> "core::shared::lsp::shows::fn" [label="uses"];
+  "core::media::attention::Attention" -> "core::media::attention::Msg" [label="uses"];
+  "core::media::attention::Attention" -> "core::media::attention::SafeCmd" [label="uses"];
+  "core::media::attention::Attention" -> "core::media::attention::Out" [label="uses"];
+  "core::media::attention::Out" -> "core::media::attention::SafeCmd" [label="has"];
+  "core::media::Sound" -> "core::media::attention::Attention" [label="has"];
+  "core::media::Sound" -> "core::media::attention::Attention" [label="reads"];
+  "core::media::Sound" -> "core::media::attention::Attention" [label="uses"];
+  "core::media::Sound" -> "core::media::attention::Msg" [label="uses"];
+  "core::media::Sound" -> "core::media::attention::Out" [label="uses"];
+  "core::media::Sound" -> "core::media::Msg" [label="uses"];
+  "core::media::Sound" -> "core::media::Cmd" [label="uses"];
+  "core::media::Sound" -> "core::media::SafeCmd" [label="uses"];
+  "core::media::Sound" -> "core::media::Shown" [label="uses"];
+  "core::media::Sound" -> "core::media::Out" [label="uses"];
+  "core::media::Sound" -> "core::media::music::model::Music" [label="has"];
+  "core::media::Sound" -> "core::media::music::model::Music" [label="reads"];
+  "core::media::Sound" -> "core::media::music::model::Music" [label="uses"];
+  "core::media::Sound" -> "core::media::music::Msg" [label="uses"];
+  "core::media::Sound" -> "core::media::music::Out" [label="uses"];
+  "core::media::Sound" -> "core::media::music::Shown" [label="reads"];
+  "core::media::Msg" -> "core::media::attention::Msg" [label="has"];
+  "core::media::Msg" -> "core::media::attention::Msg" [label="uses"];
+  "core::media::Msg" -> "core::media::music::Msg" [label="has"];
+  "core::media::Msg" -> "core::media::music::Msg" [label="uses"];
+  "core::media::Cmd" -> "core::media::music::Cmd" [label="has"];
+  "core::media::SafeCmd" -> "core::media::attention::SafeCmd" [label="has"];
+  "core::media::Out" -> "core::media::Cmd" [label="has"];
+  "core::media::Out" -> "core::media::SafeCmd" [label="has"];
+  "core::media::music::model::Music" -> "core::media::music::Output" [label="uses"];
+  "core::media::music::model::Music" -> "core::media::music::Cmd" [label="uses"];
+  "core::media::music::model::Music" -> "core::media::music::Msg" [label="uses"];
+  "core::media::music::model::Music" -> "core::media::music::Out" [label="uses"];
+  "core::media::music::model::Music" -> "core::media::music::State" [label="uses"];
+  "core::media::music::model::Music" -> "core::media::music::Shown" [label="uses"];
+  "core::media::music::Cmd" -> "core::media::music::Output" [label="has"];
+  "core::media::music::Msg" -> "core::media::music::Output" [label="has"];
+  "core::media::music::Out" -> "core::media::music::Cmd" [label="has"];
   "core::meta::fn" -> "core::meta::Out" [label="uses"];
   "core::meta::fn" -> "core::meta::Meta" [label="reads"];
   "core::meta::fn" -> "core::meta::Meta" [label="uses"];
@@ -9659,15 +9692,6 @@ digraph app {
   "core::meta::Metadata" -> "core::meta::Msg" [label="uses"];
   "core::meta::Metadata" -> "core::meta::Out" [label="uses"];
   "core::meta::Msg" -> "core::meta::Meta" [label="has"];
-  "core::music::model::Music" -> "core::music::Output" [label="uses"];
-  "core::music::model::Music" -> "core::music::Cmd" [label="uses"];
-  "core::music::model::Music" -> "core::music::Msg" [label="uses"];
-  "core::music::model::Music" -> "core::music::Out" [label="uses"];
-  "core::music::model::Music" -> "core::music::State" [label="uses"];
-  "core::music::model::Music" -> "core::music::Shown" [label="uses"];
-  "core::music::Cmd" -> "core::music::Output" [label="has"];
-  "core::music::Msg" -> "core::music::Output" [label="has"];
-  "core::music::Out" -> "core::music::Cmd" [label="has"];
   "core::names::fn" -> "core::names::Asked" [label="uses"];
   "core::names::fn" -> "core::shared::items::Items" [label="uses"];
   "core::names::fn" -> "core::shared::items::Told" [label="reads"];
@@ -10230,30 +10254,6 @@ digraph app {
   "core::side_chats::Msg" -> "core::side_chats::forks::Permission" [label="has"];
   "core::side_chats::Out" -> "core::shared::Outgoing" [label="has"];
   "core::side_chats::Out" -> "core::side_chats::forks::Cmd" [label="has"];
-  "core::sound::Sound" -> "core::attention::Attention" [label="has"];
-  "core::sound::Sound" -> "core::attention::Attention" [label="reads"];
-  "core::sound::Sound" -> "core::attention::Attention" [label="uses"];
-  "core::sound::Sound" -> "core::attention::Msg" [label="uses"];
-  "core::sound::Sound" -> "core::attention::Out" [label="uses"];
-  "core::sound::Sound" -> "core::music::model::Music" [label="has"];
-  "core::sound::Sound" -> "core::music::model::Music" [label="reads"];
-  "core::sound::Sound" -> "core::music::model::Music" [label="uses"];
-  "core::sound::Sound" -> "core::music::Msg" [label="uses"];
-  "core::sound::Sound" -> "core::music::Out" [label="uses"];
-  "core::sound::Sound" -> "core::music::Shown" [label="reads"];
-  "core::sound::Sound" -> "core::sound::Msg" [label="uses"];
-  "core::sound::Sound" -> "core::sound::Cmd" [label="uses"];
-  "core::sound::Sound" -> "core::sound::SafeCmd" [label="uses"];
-  "core::sound::Sound" -> "core::sound::Shown" [label="uses"];
-  "core::sound::Sound" -> "core::sound::Out" [label="uses"];
-  "core::sound::Msg" -> "core::attention::Msg" [label="has"];
-  "core::sound::Msg" -> "core::attention::Msg" [label="uses"];
-  "core::sound::Msg" -> "core::music::Msg" [label="has"];
-  "core::sound::Msg" -> "core::music::Msg" [label="uses"];
-  "core::sound::Cmd" -> "core::music::Cmd" [label="has"];
-  "core::sound::SafeCmd" -> "core::attention::SafeCmd" [label="has"];
-  "core::sound::Out" -> "core::sound::Cmd" [label="has"];
-  "core::sound::Out" -> "core::sound::SafeCmd" [label="has"];
   "core::status::Status" -> "core::status::fn" [label="uses"];
   "core::status::Status" -> "core::status::Shown" [label="uses"];
   "core::status::Status" -> "core::status::Msg" [label="uses"];
@@ -10957,6 +10957,8 @@ digraph app {
   "core::ui::layout::fn" -> "core::library::view::View" [label="reads"];
   "core::ui::layout::fn" -> "core::look::Look" [label="reads"];
   "core::ui::layout::fn" -> "core::look::Shown" [label="reads"];
+  "core::ui::layout::fn" -> "core::media::Sound" [label="reads"];
+  "core::ui::layout::fn" -> "core::media::Shown" [label="reads"];
   "core::ui::layout::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "core::ui::layout::fn" -> "core::shared::note::sums::Facts" [label="reads"];
   "core::ui::layout::fn" -> "core::shared::note::sums::Facts" [label="uses"];
@@ -10968,8 +10970,6 @@ digraph app {
   "core::ui::layout::fn" -> "core::shared::Focus" [label="uses"];
   "core::ui::layout::fn" -> "core::side::Side" [label="uses"];
   "core::ui::layout::fn" -> "core::side::SidePanels" [label="reads"];
-  "core::ui::layout::fn" -> "core::sound::Sound" [label="reads"];
-  "core::ui::layout::fn" -> "core::sound::Shown" [label="reads"];
   "core::ui::layout::fn" -> "core::ui::cli::fn" [label="uses"];
   "core::ui::layout::fn" -> "core::ui::frame::Frame" [label="reads"];
   "core::ui::layout::fn" -> "core::ui::frame::Frame" [label="uses"];
@@ -11971,7 +11971,6 @@ digraph app {
   "runtime::driver::Driver" -> "core::app::sub::Sub" [label="uses"];
   "runtime::driver::Driver" -> "core::app::sub::fn" [label="uses"];
   "runtime::driver::Driver" -> "core::app::target::Target" [label="uses"];
-  "runtime::driver::Driver" -> "core::attention::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::background::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::chat_input::composer_msg::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::conflicts::Cmd" [label="uses"];
@@ -11991,7 +11990,8 @@ digraph app {
   "runtime::driver::Driver" -> "core::library::msg::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::library::msg::News" [label="uses"];
   "runtime::driver::Driver" -> "core::link::cmd::Cmd" [label="uses"];
-  "runtime::driver::Driver" -> "core::music::Msg" [label="uses"];
+  "runtime::driver::Driver" -> "core::media::attention::Msg" [label="uses"];
+  "runtime::driver::Driver" -> "core::media::music::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::pointer::msg::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::rekey::msg::Cmd" [label="uses"];
   "runtime::driver::Driver" -> "core::shared::agent::Event" [label="uses"];
@@ -12350,145 +12350,149 @@ digraph app {
   "runtime::lsp_servers::fn" -> "lsp::detect::fn" [label="uses"];
   "runtime::lsp_servers::fn" -> "setup::config::agent_env::fn" [label="uses"];
   "runtime::lsp_servers::fn" -> "setup::config::lsp_choice::fn" [label="uses"];
+  "runtime::media::music::fn" -> "runtime::media::music::Control" [label="uses"];
+  "runtime::media::music::fn" -> "runtime::media::music::output::fn" [label="uses"];
+  "runtime::media::music::fn" -> "runtime::media::music::synth::Synth" [label="uses"];
+  "runtime::media::music::Control" -> "runtime::media::music::fn" [label="uses"];
+  "runtime::media::music::Control" -> "runtime::media::music::tell::Teller" [label="has"];
+  "runtime::media::music::Speaker" -> "runtime::media::music::Control" [label="has"];
+  "runtime::media::music::Speaker" -> "runtime::media::music::Control" [label="reads"];
+  "runtime::media::music::Speaker" -> "runtime::media::music::Control" [label="uses"];
+  "runtime::media::music::Speaker" -> "runtime::media::music::output::fn" [label="uses"];
+  "runtime::media::music::Speaker" -> "runtime::media::music::tell::Teller" [label="has"];
+  "runtime::media::music::Speaker" -> "runtime::media::music::tell::Teller" [label="uses"];
+  "runtime::media::music::output::fn" -> "runtime::media::music::fn" [label="uses"];
+  "runtime::media::music::output::fn" -> "runtime::media::music::Control" [label="uses"];
+  "runtime::media::music::output::fn" -> "runtime::media::music::synth::Synth" [label="uses"];
+  "runtime::media::music::synth::band::fn" -> "runtime::media::music::synth::band::Chord" [label="reads"];
+  "runtime::media::music::synth::band::fn" -> "runtime::media::music::synth::band::Chord" [label="uses"];
+  "runtime::media::music::synth::band::fn" -> "runtime::media::music::synth::dsp::Rng" [label="uses"];
+  "runtime::media::music::synth::band::Band" -> "runtime::media::music::synth::band::fn" [label="uses"];
+  "runtime::media::music::synth::band::Band" -> "runtime::media::music::synth::band::Chord" [label="reads"];
+  "runtime::media::music::synth::band::Band" -> "runtime::media::music::synth::band::Beat" [label="reads"];
+  "runtime::media::music::synth::band::Band" -> "runtime::media::music::synth::band::Beat" [label="uses"];
+  "runtime::media::music::synth::band::Band" -> "runtime::media::music::synth::drums::Kick" [label="has"];
+  "runtime::media::music::synth::band::Band" -> "runtime::media::music::synth::drums::Hit" [label="has"];
+  "runtime::media::music::synth::band::Band" -> "runtime::media::music::synth::drums::Vinyl" [label="has"];
+  "runtime::media::music::synth::band::Band" -> "runtime::media::music::synth::drums::Vinyl" [label="reads"];
+  "runtime::media::music::synth::band::Band" -> "runtime::media::music::synth::drums::Vinyl" [label="uses"];
+  "runtime::media::music::synth::band::Band" -> "runtime::media::music::synth::dsp::fn" [label="uses"];
+  "runtime::media::music::synth::band::Band" -> "runtime::media::music::synth::dsp::Rng" [label="uses"];
+  "runtime::media::music::synth::band::Band" -> "runtime::media::music::synth::dsp::Pool" [label="has"];
+  "runtime::media::music::synth::band::Band" -> "runtime::media::music::synth::dsp::Pool" [label="reads"];
+  "runtime::media::music::synth::band::Band" -> "runtime::media::music::synth::dsp::Pool" [label="uses"];
+  "runtime::media::music::synth::band::Band" -> "runtime::media::music::synth::piano::Piano" [label="has"];
+  "runtime::media::music::synth::band::Band" -> "runtime::media::music::synth::piano::Bass" [label="has"];
+  "runtime::media::music::synth::band::Band" -> "runtime::media::music::synth::piano::Chime" [label="has"];
+  "runtime::media::music::synth::band::Band" -> "runtime::media::music::synth::room::Room" [label="has"];
+  "runtime::media::music::synth::band::Band" -> "runtime::media::music::synth::room::Room" [label="reads"];
+  "runtime::media::music::synth::band::Band" -> "runtime::media::music::synth::room::Room" [label="uses"];
+  "runtime::media::music::synth::drums::Kick" -> "runtime::media::music::synth::dsp::fn" [label="uses"];
+  "runtime::media::music::synth::drums::Kick" -> "runtime::media::music::synth::dsp::Rng" [label="uses"];
+  "runtime::media::music::synth::drums::Kick" -> "runtime::media::music::synth::dsp::Osc" [label="has"];
+  "runtime::media::music::synth::drums::Kick" -> "runtime::media::music::synth::dsp::Osc" [label="reads"];
+  "runtime::media::music::synth::drums::Kick" -> "runtime::media::music::synth::dsp::Osc" [label="uses"];
+  "runtime::media::music::synth::drums::Kick" -> "runtime::media::music::synth::dsp::Env" [label="has"];
+  "runtime::media::music::synth::drums::Kick" -> "runtime::media::music::synth::dsp::Env" [label="reads"];
+  "runtime::media::music::synth::drums::Kick" -> "runtime::media::music::synth::dsp::Voice" [label="implements"];
+  "runtime::media::music::synth::drums::Hit" -> "runtime::media::music::synth::drums::fn" [label="uses"];
+  "runtime::media::music::synth::drums::Hit" -> "runtime::media::music::synth::dsp::fn" [label="uses"];
+  "runtime::media::music::synth::drums::Hit" -> "runtime::media::music::synth::dsp::Rng" [label="uses"];
+  "runtime::media::music::synth::drums::Hit" -> "runtime::media::music::synth::dsp::Env" [label="has"];
+  "runtime::media::music::synth::drums::Hit" -> "runtime::media::music::synth::dsp::Env" [label="reads"];
+  "runtime::media::music::synth::drums::Hit" -> "runtime::media::music::synth::dsp::Bands" [label="reads"];
+  "runtime::media::music::synth::drums::Hit" -> "runtime::media::music::synth::dsp::Svf" [label="has"];
+  "runtime::media::music::synth::drums::Hit" -> "runtime::media::music::synth::dsp::Svf" [label="reads"];
+  "runtime::media::music::synth::drums::Hit" -> "runtime::media::music::synth::dsp::Svf" [label="uses"];
+  "runtime::media::music::synth::drums::Hit" -> "runtime::media::music::synth::dsp::Voice" [label="implements"];
+  "runtime::media::music::synth::drums::Vinyl" -> "runtime::media::music::synth::drums::fn" [label="uses"];
+  "runtime::media::music::synth::drums::Vinyl" -> "runtime::media::music::synth::dsp::Rng" [label="uses"];
+  "runtime::media::music::synth::drums::Vinyl" -> "runtime::media::music::synth::dsp::Bands" [label="reads"];
+  "runtime::media::music::synth::drums::Vinyl" -> "runtime::media::music::synth::dsp::Svf" [label="has"];
+  "runtime::media::music::synth::drums::Vinyl" -> "runtime::media::music::synth::dsp::Svf" [label="reads"];
+  "runtime::media::music::synth::drums::Vinyl" -> "runtime::media::music::synth::dsp::Svf" [label="uses"];
+  "runtime::media::music::synth::dsp::Env" -> "runtime::media::music::synth::dsp::fn" [label="uses"];
+  "runtime::media::music::synth::dsp::Svf" -> "runtime::media::music::synth::dsp::Bands" [label="uses"];
+  "runtime::media::music::synth::dsp::Voice" -> "runtime::media::music::synth::dsp::Rng" [label="uses"];
+  "runtime::media::music::synth::dsp::Pool" -> "runtime::media::music::synth::dsp::Rng" [label="uses"];
+  "runtime::media::music::synth::master::Compressor" -> "runtime::media::music::synth::master::fn" [label="uses"];
+  "runtime::media::music::synth::master::Master" -> "runtime::media::music::synth::dsp::fn" [label="uses"];
+  "runtime::media::music::synth::master::Master" -> "runtime::media::music::synth::dsp::Svf" [label="has"];
+  "runtime::media::music::synth::master::Master" -> "runtime::media::music::synth::dsp::Svf" [label="uses"];
+  "runtime::media::music::synth::master::Master" -> "runtime::media::music::synth::master::fn" [label="uses"];
+  "runtime::media::music::synth::master::Master" -> "runtime::media::music::synth::master::Compressor" [label="has"];
+  "runtime::media::music::synth::master::Master" -> "runtime::media::music::synth::master::Compressor" [label="reads"];
+  "runtime::media::music::synth::master::Master" -> "runtime::media::music::synth::master::Compressor" [label="uses"];
+  "runtime::media::music::synth::piano::Piano" -> "runtime::media::music::synth::dsp::fn" [label="uses"];
+  "runtime::media::music::synth::piano::Piano" -> "runtime::media::music::synth::dsp::Rng" [label="uses"];
+  "runtime::media::music::synth::piano::Piano" -> "runtime::media::music::synth::dsp::Osc" [label="has"];
+  "runtime::media::music::synth::piano::Piano" -> "runtime::media::music::synth::dsp::Osc" [label="reads"];
+  "runtime::media::music::synth::piano::Piano" -> "runtime::media::music::synth::dsp::Osc" [label="uses"];
+  "runtime::media::music::synth::piano::Piano" -> "runtime::media::music::synth::dsp::Env" [label="has"];
+  "runtime::media::music::synth::piano::Piano" -> "runtime::media::music::synth::dsp::Env" [label="reads"];
+  "runtime::media::music::synth::piano::Piano" -> "runtime::media::music::synth::dsp::Bands" [label="reads"];
+  "runtime::media::music::synth::piano::Piano" -> "runtime::media::music::synth::dsp::Svf" [label="has"];
+  "runtime::media::music::synth::piano::Piano" -> "runtime::media::music::synth::dsp::Svf" [label="reads"];
+  "runtime::media::music::synth::piano::Piano" -> "runtime::media::music::synth::dsp::Svf" [label="uses"];
+  "runtime::media::music::synth::piano::Piano" -> "runtime::media::music::synth::dsp::Voice" [label="implements"];
+  "runtime::media::music::synth::piano::Piano" -> "runtime::media::music::synth::piano::fn" [label="uses"];
+  "runtime::media::music::synth::piano::Bass" -> "runtime::media::music::synth::dsp::fn" [label="uses"];
+  "runtime::media::music::synth::piano::Bass" -> "runtime::media::music::synth::dsp::Rng" [label="uses"];
+  "runtime::media::music::synth::piano::Bass" -> "runtime::media::music::synth::dsp::Osc" [label="has"];
+  "runtime::media::music::synth::piano::Bass" -> "runtime::media::music::synth::dsp::Osc" [label="reads"];
+  "runtime::media::music::synth::piano::Bass" -> "runtime::media::music::synth::dsp::Osc" [label="uses"];
+  "runtime::media::music::synth::piano::Bass" -> "runtime::media::music::synth::dsp::Env" [label="has"];
+  "runtime::media::music::synth::piano::Bass" -> "runtime::media::music::synth::dsp::Env" [label="reads"];
+  "runtime::media::music::synth::piano::Bass" -> "runtime::media::music::synth::dsp::Bands" [label="reads"];
+  "runtime::media::music::synth::piano::Bass" -> "runtime::media::music::synth::dsp::Svf" [label="has"];
+  "runtime::media::music::synth::piano::Bass" -> "runtime::media::music::synth::dsp::Svf" [label="reads"];
+  "runtime::media::music::synth::piano::Bass" -> "runtime::media::music::synth::dsp::Svf" [label="uses"];
+  "runtime::media::music::synth::piano::Bass" -> "runtime::media::music::synth::dsp::Voice" [label="implements"];
+  "runtime::media::music::synth::piano::Chime" -> "runtime::media::music::synth::dsp::fn" [label="uses"];
+  "runtime::media::music::synth::piano::Chime" -> "runtime::media::music::synth::dsp::Rng" [label="uses"];
+  "runtime::media::music::synth::piano::Chime" -> "runtime::media::music::synth::dsp::Osc" [label="has"];
+  "runtime::media::music::synth::piano::Chime" -> "runtime::media::music::synth::dsp::Osc" [label="reads"];
+  "runtime::media::music::synth::piano::Chime" -> "runtime::media::music::synth::dsp::Osc" [label="uses"];
+  "runtime::media::music::synth::piano::Chime" -> "runtime::media::music::synth::dsp::Env" [label="has"];
+  "runtime::media::music::synth::piano::Chime" -> "runtime::media::music::synth::dsp::Env" [label="reads"];
+  "runtime::media::music::synth::piano::Chime" -> "runtime::media::music::synth::dsp::Voice" [label="implements"];
+  "runtime::media::music::synth::piano::Chime" -> "runtime::media::music::synth::piano::fn" [label="uses"];
+  "runtime::media::music::synth::room::Comb" -> "runtime::media::music::synth::room::fn" [label="uses"];
+  "runtime::media::music::synth::room::Comb" -> "runtime::media::music::synth::room::Line" [label="has"];
+  "runtime::media::music::synth::room::Comb" -> "runtime::media::music::synth::room::Line" [label="reads"];
+  "runtime::media::music::synth::room::Channel" -> "runtime::media::music::synth::room::fn" [label="uses"];
+  "runtime::media::music::synth::room::Channel" -> "runtime::media::music::synth::room::Line" [label="has"];
+  "runtime::media::music::synth::room::Channel" -> "runtime::media::music::synth::room::Line" [label="uses"];
+  "runtime::media::music::synth::room::Channel" -> "runtime::media::music::synth::room::Comb" [label="has"];
+  "runtime::media::music::synth::room::Channel" -> "runtime::media::music::synth::room::Comb" [label="uses"];
+  "runtime::media::music::synth::room::Room" -> "runtime::media::music::synth::room::fn" [label="uses"];
+  "runtime::media::music::synth::room::Room" -> "runtime::media::music::synth::room::Channel" [label="has"];
+  "runtime::media::music::synth::room::Room" -> "runtime::media::music::synth::room::Channel" [label="reads"];
+  "runtime::media::music::synth::room::Room" -> "runtime::media::music::synth::room::Channel" [label="uses"];
+  "runtime::media::music::synth::Clock" -> "runtime::media::music::synth::band::fn" [label="uses"];
+  "runtime::media::music::synth::Clock" -> "runtime::media::music::synth::band::Beat" [label="uses"];
+  "runtime::media::music::synth::Synth" -> "runtime::media::music::synth::band::fn" [label="uses"];
+  "runtime::media::music::synth::Synth" -> "runtime::media::music::synth::band::Chord" [label="reads"];
+  "runtime::media::music::synth::Synth" -> "runtime::media::music::synth::band::Beat" [label="reads"];
+  "runtime::media::music::synth::Synth" -> "runtime::media::music::synth::band::Beat" [label="uses"];
+  "runtime::media::music::synth::Synth" -> "runtime::media::music::synth::band::Band" [label="has"];
+  "runtime::media::music::synth::Synth" -> "runtime::media::music::synth::band::Band" [label="reads"];
+  "runtime::media::music::synth::Synth" -> "runtime::media::music::synth::band::Band" [label="uses"];
+  "runtime::media::music::synth::Synth" -> "runtime::media::music::synth::dsp::Rng" [label="has"];
+  "runtime::media::music::synth::Synth" -> "runtime::media::music::synth::dsp::Rng" [label="uses"];
+  "runtime::media::music::synth::Synth" -> "runtime::media::music::synth::master::Master" [label="has"];
+  "runtime::media::music::synth::Synth" -> "runtime::media::music::synth::master::Master" [label="reads"];
+  "runtime::media::music::synth::Synth" -> "runtime::media::music::synth::master::Master" [label="uses"];
+  "runtime::media::music::synth::Synth" -> "runtime::media::music::synth::Clock" [label="has"];
+  "runtime::media::music::synth::Synth" -> "runtime::media::music::synth::Clock" [label="reads"];
+  "runtime::media::music::synth::Synth" -> "runtime::media::music::synth::Clock" [label="uses"];
+  "runtime::media::perform_music::fn" -> "core::media::music::Output" [label="uses"];
+  "runtime::media::perform_music::fn" -> "core::media::music::Cmd" [label="uses"];
+  "runtime::media::perform_music::fn" -> "runtime::media::music::Control" [label="reads"];
+  "runtime::media::perform_music::fn" -> "runtime::media::music::Speaker" [label="uses"];
   "runtime::fn" -> "core::app::new::Machine" [label="uses"];
   "runtime::fn" -> "setup::doctor::version::fn" [label="uses"];
   "runtime::fn" -> "text::editor::date::DateFormat" [label="uses"];
-  "runtime::music::fn" -> "runtime::music::Control" [label="uses"];
-  "runtime::music::fn" -> "runtime::music::output::fn" [label="uses"];
-  "runtime::music::fn" -> "runtime::music::synth::Synth" [label="uses"];
-  "runtime::music::Control" -> "runtime::music::fn" [label="uses"];
-  "runtime::music::Control" -> "runtime::music::tell::Teller" [label="has"];
-  "runtime::music::Speaker" -> "runtime::music::Control" [label="has"];
-  "runtime::music::Speaker" -> "runtime::music::Control" [label="reads"];
-  "runtime::music::Speaker" -> "runtime::music::Control" [label="uses"];
-  "runtime::music::Speaker" -> "runtime::music::output::fn" [label="uses"];
-  "runtime::music::Speaker" -> "runtime::music::tell::Teller" [label="has"];
-  "runtime::music::Speaker" -> "runtime::music::tell::Teller" [label="uses"];
-  "runtime::music::output::fn" -> "runtime::music::fn" [label="uses"];
-  "runtime::music::output::fn" -> "runtime::music::Control" [label="uses"];
-  "runtime::music::output::fn" -> "runtime::music::synth::Synth" [label="uses"];
-  "runtime::music::synth::band::fn" -> "runtime::music::synth::band::Chord" [label="reads"];
-  "runtime::music::synth::band::fn" -> "runtime::music::synth::band::Chord" [label="uses"];
-  "runtime::music::synth::band::fn" -> "runtime::music::synth::dsp::Rng" [label="uses"];
-  "runtime::music::synth::band::Band" -> "runtime::music::synth::band::fn" [label="uses"];
-  "runtime::music::synth::band::Band" -> "runtime::music::synth::band::Chord" [label="reads"];
-  "runtime::music::synth::band::Band" -> "runtime::music::synth::band::Beat" [label="reads"];
-  "runtime::music::synth::band::Band" -> "runtime::music::synth::band::Beat" [label="uses"];
-  "runtime::music::synth::band::Band" -> "runtime::music::synth::drums::Kick" [label="has"];
-  "runtime::music::synth::band::Band" -> "runtime::music::synth::drums::Hit" [label="has"];
-  "runtime::music::synth::band::Band" -> "runtime::music::synth::drums::Vinyl" [label="has"];
-  "runtime::music::synth::band::Band" -> "runtime::music::synth::drums::Vinyl" [label="reads"];
-  "runtime::music::synth::band::Band" -> "runtime::music::synth::drums::Vinyl" [label="uses"];
-  "runtime::music::synth::band::Band" -> "runtime::music::synth::dsp::fn" [label="uses"];
-  "runtime::music::synth::band::Band" -> "runtime::music::synth::dsp::Rng" [label="uses"];
-  "runtime::music::synth::band::Band" -> "runtime::music::synth::dsp::Pool" [label="has"];
-  "runtime::music::synth::band::Band" -> "runtime::music::synth::dsp::Pool" [label="reads"];
-  "runtime::music::synth::band::Band" -> "runtime::music::synth::dsp::Pool" [label="uses"];
-  "runtime::music::synth::band::Band" -> "runtime::music::synth::piano::Piano" [label="has"];
-  "runtime::music::synth::band::Band" -> "runtime::music::synth::piano::Bass" [label="has"];
-  "runtime::music::synth::band::Band" -> "runtime::music::synth::piano::Chime" [label="has"];
-  "runtime::music::synth::band::Band" -> "runtime::music::synth::room::Room" [label="has"];
-  "runtime::music::synth::band::Band" -> "runtime::music::synth::room::Room" [label="reads"];
-  "runtime::music::synth::band::Band" -> "runtime::music::synth::room::Room" [label="uses"];
-  "runtime::music::synth::drums::Kick" -> "runtime::music::synth::dsp::fn" [label="uses"];
-  "runtime::music::synth::drums::Kick" -> "runtime::music::synth::dsp::Rng" [label="uses"];
-  "runtime::music::synth::drums::Kick" -> "runtime::music::synth::dsp::Osc" [label="has"];
-  "runtime::music::synth::drums::Kick" -> "runtime::music::synth::dsp::Osc" [label="reads"];
-  "runtime::music::synth::drums::Kick" -> "runtime::music::synth::dsp::Osc" [label="uses"];
-  "runtime::music::synth::drums::Kick" -> "runtime::music::synth::dsp::Env" [label="has"];
-  "runtime::music::synth::drums::Kick" -> "runtime::music::synth::dsp::Env" [label="reads"];
-  "runtime::music::synth::drums::Kick" -> "runtime::music::synth::dsp::Voice" [label="implements"];
-  "runtime::music::synth::drums::Hit" -> "runtime::music::synth::drums::fn" [label="uses"];
-  "runtime::music::synth::drums::Hit" -> "runtime::music::synth::dsp::fn" [label="uses"];
-  "runtime::music::synth::drums::Hit" -> "runtime::music::synth::dsp::Rng" [label="uses"];
-  "runtime::music::synth::drums::Hit" -> "runtime::music::synth::dsp::Env" [label="has"];
-  "runtime::music::synth::drums::Hit" -> "runtime::music::synth::dsp::Env" [label="reads"];
-  "runtime::music::synth::drums::Hit" -> "runtime::music::synth::dsp::Bands" [label="reads"];
-  "runtime::music::synth::drums::Hit" -> "runtime::music::synth::dsp::Svf" [label="has"];
-  "runtime::music::synth::drums::Hit" -> "runtime::music::synth::dsp::Svf" [label="reads"];
-  "runtime::music::synth::drums::Hit" -> "runtime::music::synth::dsp::Svf" [label="uses"];
-  "runtime::music::synth::drums::Hit" -> "runtime::music::synth::dsp::Voice" [label="implements"];
-  "runtime::music::synth::drums::Vinyl" -> "runtime::music::synth::drums::fn" [label="uses"];
-  "runtime::music::synth::drums::Vinyl" -> "runtime::music::synth::dsp::Rng" [label="uses"];
-  "runtime::music::synth::drums::Vinyl" -> "runtime::music::synth::dsp::Bands" [label="reads"];
-  "runtime::music::synth::drums::Vinyl" -> "runtime::music::synth::dsp::Svf" [label="has"];
-  "runtime::music::synth::drums::Vinyl" -> "runtime::music::synth::dsp::Svf" [label="reads"];
-  "runtime::music::synth::drums::Vinyl" -> "runtime::music::synth::dsp::Svf" [label="uses"];
-  "runtime::music::synth::dsp::Env" -> "runtime::music::synth::dsp::fn" [label="uses"];
-  "runtime::music::synth::dsp::Svf" -> "runtime::music::synth::dsp::Bands" [label="uses"];
-  "runtime::music::synth::dsp::Voice" -> "runtime::music::synth::dsp::Rng" [label="uses"];
-  "runtime::music::synth::dsp::Pool" -> "runtime::music::synth::dsp::Rng" [label="uses"];
-  "runtime::music::synth::master::Compressor" -> "runtime::music::synth::master::fn" [label="uses"];
-  "runtime::music::synth::master::Master" -> "runtime::music::synth::dsp::fn" [label="uses"];
-  "runtime::music::synth::master::Master" -> "runtime::music::synth::dsp::Svf" [label="has"];
-  "runtime::music::synth::master::Master" -> "runtime::music::synth::dsp::Svf" [label="uses"];
-  "runtime::music::synth::master::Master" -> "runtime::music::synth::master::fn" [label="uses"];
-  "runtime::music::synth::master::Master" -> "runtime::music::synth::master::Compressor" [label="has"];
-  "runtime::music::synth::master::Master" -> "runtime::music::synth::master::Compressor" [label="reads"];
-  "runtime::music::synth::master::Master" -> "runtime::music::synth::master::Compressor" [label="uses"];
-  "runtime::music::synth::piano::Piano" -> "runtime::music::synth::dsp::fn" [label="uses"];
-  "runtime::music::synth::piano::Piano" -> "runtime::music::synth::dsp::Rng" [label="uses"];
-  "runtime::music::synth::piano::Piano" -> "runtime::music::synth::dsp::Osc" [label="has"];
-  "runtime::music::synth::piano::Piano" -> "runtime::music::synth::dsp::Osc" [label="reads"];
-  "runtime::music::synth::piano::Piano" -> "runtime::music::synth::dsp::Osc" [label="uses"];
-  "runtime::music::synth::piano::Piano" -> "runtime::music::synth::dsp::Env" [label="has"];
-  "runtime::music::synth::piano::Piano" -> "runtime::music::synth::dsp::Env" [label="reads"];
-  "runtime::music::synth::piano::Piano" -> "runtime::music::synth::dsp::Bands" [label="reads"];
-  "runtime::music::synth::piano::Piano" -> "runtime::music::synth::dsp::Svf" [label="has"];
-  "runtime::music::synth::piano::Piano" -> "runtime::music::synth::dsp::Svf" [label="reads"];
-  "runtime::music::synth::piano::Piano" -> "runtime::music::synth::dsp::Svf" [label="uses"];
-  "runtime::music::synth::piano::Piano" -> "runtime::music::synth::dsp::Voice" [label="implements"];
-  "runtime::music::synth::piano::Piano" -> "runtime::music::synth::piano::fn" [label="uses"];
-  "runtime::music::synth::piano::Bass" -> "runtime::music::synth::dsp::fn" [label="uses"];
-  "runtime::music::synth::piano::Bass" -> "runtime::music::synth::dsp::Rng" [label="uses"];
-  "runtime::music::synth::piano::Bass" -> "runtime::music::synth::dsp::Osc" [label="has"];
-  "runtime::music::synth::piano::Bass" -> "runtime::music::synth::dsp::Osc" [label="reads"];
-  "runtime::music::synth::piano::Bass" -> "runtime::music::synth::dsp::Osc" [label="uses"];
-  "runtime::music::synth::piano::Bass" -> "runtime::music::synth::dsp::Env" [label="has"];
-  "runtime::music::synth::piano::Bass" -> "runtime::music::synth::dsp::Env" [label="reads"];
-  "runtime::music::synth::piano::Bass" -> "runtime::music::synth::dsp::Bands" [label="reads"];
-  "runtime::music::synth::piano::Bass" -> "runtime::music::synth::dsp::Svf" [label="has"];
-  "runtime::music::synth::piano::Bass" -> "runtime::music::synth::dsp::Svf" [label="reads"];
-  "runtime::music::synth::piano::Bass" -> "runtime::music::synth::dsp::Svf" [label="uses"];
-  "runtime::music::synth::piano::Bass" -> "runtime::music::synth::dsp::Voice" [label="implements"];
-  "runtime::music::synth::piano::Chime" -> "runtime::music::synth::dsp::fn" [label="uses"];
-  "runtime::music::synth::piano::Chime" -> "runtime::music::synth::dsp::Rng" [label="uses"];
-  "runtime::music::synth::piano::Chime" -> "runtime::music::synth::dsp::Osc" [label="has"];
-  "runtime::music::synth::piano::Chime" -> "runtime::music::synth::dsp::Osc" [label="reads"];
-  "runtime::music::synth::piano::Chime" -> "runtime::music::synth::dsp::Osc" [label="uses"];
-  "runtime::music::synth::piano::Chime" -> "runtime::music::synth::dsp::Env" [label="has"];
-  "runtime::music::synth::piano::Chime" -> "runtime::music::synth::dsp::Env" [label="reads"];
-  "runtime::music::synth::piano::Chime" -> "runtime::music::synth::dsp::Voice" [label="implements"];
-  "runtime::music::synth::piano::Chime" -> "runtime::music::synth::piano::fn" [label="uses"];
-  "runtime::music::synth::room::Comb" -> "runtime::music::synth::room::fn" [label="uses"];
-  "runtime::music::synth::room::Comb" -> "runtime::music::synth::room::Line" [label="has"];
-  "runtime::music::synth::room::Comb" -> "runtime::music::synth::room::Line" [label="reads"];
-  "runtime::music::synth::room::Channel" -> "runtime::music::synth::room::fn" [label="uses"];
-  "runtime::music::synth::room::Channel" -> "runtime::music::synth::room::Line" [label="has"];
-  "runtime::music::synth::room::Channel" -> "runtime::music::synth::room::Line" [label="uses"];
-  "runtime::music::synth::room::Channel" -> "runtime::music::synth::room::Comb" [label="has"];
-  "runtime::music::synth::room::Channel" -> "runtime::music::synth::room::Comb" [label="uses"];
-  "runtime::music::synth::room::Room" -> "runtime::music::synth::room::fn" [label="uses"];
-  "runtime::music::synth::room::Room" -> "runtime::music::synth::room::Channel" [label="has"];
-  "runtime::music::synth::room::Room" -> "runtime::music::synth::room::Channel" [label="reads"];
-  "runtime::music::synth::room::Room" -> "runtime::music::synth::room::Channel" [label="uses"];
-  "runtime::music::synth::Clock" -> "runtime::music::synth::band::fn" [label="uses"];
-  "runtime::music::synth::Clock" -> "runtime::music::synth::band::Beat" [label="uses"];
-  "runtime::music::synth::Synth" -> "runtime::music::synth::band::fn" [label="uses"];
-  "runtime::music::synth::Synth" -> "runtime::music::synth::band::Chord" [label="reads"];
-  "runtime::music::synth::Synth" -> "runtime::music::synth::band::Beat" [label="reads"];
-  "runtime::music::synth::Synth" -> "runtime::music::synth::band::Beat" [label="uses"];
-  "runtime::music::synth::Synth" -> "runtime::music::synth::band::Band" [label="has"];
-  "runtime::music::synth::Synth" -> "runtime::music::synth::band::Band" [label="reads"];
-  "runtime::music::synth::Synth" -> "runtime::music::synth::band::Band" [label="uses"];
-  "runtime::music::synth::Synth" -> "runtime::music::synth::dsp::Rng" [label="has"];
-  "runtime::music::synth::Synth" -> "runtime::music::synth::dsp::Rng" [label="uses"];
-  "runtime::music::synth::Synth" -> "runtime::music::synth::master::Master" [label="has"];
-  "runtime::music::synth::Synth" -> "runtime::music::synth::master::Master" [label="reads"];
-  "runtime::music::synth::Synth" -> "runtime::music::synth::master::Master" [label="uses"];
-  "runtime::music::synth::Synth" -> "runtime::music::synth::Clock" [label="has"];
-  "runtime::music::synth::Synth" -> "runtime::music::synth::Clock" [label="reads"];
-  "runtime::music::synth::Synth" -> "runtime::music::synth::Clock" [label="uses"];
   "runtime::perform::Context" -> "runtime::perform::fn" [label="uses"];
   "runtime::perform::Context" -> "runtime::placed::Placed" [label="has"];
   "runtime::perform::Context" -> "text::clipboard::fn" [label="uses"];
@@ -12660,10 +12664,6 @@ digraph app {
   "runtime::perform_link::fn" -> "runtime::link_resolve::fn" [label="uses"];
   "runtime::perform_link::fn" -> "runtime::perform::Context" [label="reads"];
   "runtime::perform_link::fn" -> "runtime::perform::Context" [label="uses"];
-  "runtime::perform_music::fn" -> "core::music::Output" [label="uses"];
-  "runtime::perform_music::fn" -> "core::music::Cmd" [label="uses"];
-  "runtime::perform_music::fn" -> "runtime::music::Control" [label="reads"];
-  "runtime::perform_music::fn" -> "runtime::music::Speaker" [label="uses"];
   "runtime::perform_settings::fn" -> "agent::api::ask::LightAsk" [label="uses"];
   "runtime::perform_settings::fn" -> "agent::api::ask::fn" [label="uses"];
   "runtime::perform_settings::fn" -> "agent::api::fn" [label="uses"];
@@ -12772,9 +12772,9 @@ digraph app {
   "runtime::services::Services" -> "core::find::msg::News" [label="uses"];
   "runtime::services::Services" -> "core::link::cmd::Cmd" [label="uses"];
   "runtime::services::Services" -> "core::lsp::msgs::LspCmd" [label="uses"];
-  "runtime::services::Services" -> "core::music::Msg" [label="uses"];
+  "runtime::services::Services" -> "core::media::Cmd" [label="uses"];
+  "runtime::services::Services" -> "core::media::music::Msg" [label="uses"];
   "runtime::services::Services" -> "core::shared::agent::Event" [label="uses"];
-  "runtime::services::Services" -> "core::sound::Cmd" [label="uses"];
   "runtime::services::Services" -> "core::terms_io::TermCmd" [label="uses"];
   "runtime::services::Services" -> "core::terms_io::News" [label="uses"];
   "runtime::services::Services" -> "runtime::board_worker::JournalWorker" [label="has"];
@@ -12789,9 +12789,9 @@ digraph app {
   "runtime::services::Services" -> "runtime::lsp_servers::Servers" [label="has"];
   "runtime::services::Services" -> "runtime::lsp_servers::Servers" [label="reads"];
   "runtime::services::Services" -> "runtime::lsp_servers::Servers" [label="uses"];
-  "runtime::services::Services" -> "runtime::music::Speaker" [label="has"];
-  "runtime::services::Services" -> "runtime::music::Speaker" [label="uses"];
-  "runtime::services::Services" -> "runtime::perform_music::fn" [label="uses"];
+  "runtime::services::Services" -> "runtime::media::music::Speaker" [label="has"];
+  "runtime::services::Services" -> "runtime::media::music::Speaker" [label="uses"];
+  "runtime::services::Services" -> "runtime::media::perform_music::fn" [label="uses"];
   "runtime::services::Services" -> "runtime::sink::Sink" [label="uses"];
   "runtime::services::Services" -> "runtime::sources::Ptys" [label="implements"];
   "runtime::services::Services" -> "session::Resume" [label="uses"];
@@ -12932,11 +12932,11 @@ digraph app {
   "runtime::terminal::crash::Crash" -> "runtime::terminal::crash::fn" [label="uses"];
   "runtime::terminal::effects::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::terminal::effects::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
-  "runtime::terminal::effects::fn" -> "core::attention::SafeCmd" [label="uses"];
   "runtime::terminal::effects::fn" -> "core::copies::Cmd" [label="uses"];
   "runtime::terminal::effects::fn" -> "core::fonts::SafeCmd" [label="uses"];
   "runtime::terminal::effects::fn" -> "core::look::SafeCmd" [label="uses"];
-  "runtime::terminal::effects::fn" -> "core::sound::SafeCmd" [label="uses"];
+  "runtime::terminal::effects::fn" -> "core::media::attention::SafeCmd" [label="uses"];
+  "runtime::terminal::effects::fn" -> "core::media::SafeCmd" [label="uses"];
   "runtime::terminal::effects::fn" -> "runtime::executor::Executor" [label="uses"];
   "runtime::terminal::effects::fn" -> "runtime::frames::Bytes" [label="uses"];
   "runtime::terminal::effects::fn" -> "runtime::pointer::fn" [label="uses"];
@@ -12997,8 +12997,8 @@ digraph app {
   "runtime::terminal::start::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::terminal::start::fn" -> "core::app::query::fn" [label="uses"];
   "runtime::terminal::start::fn" -> "core::library::msg::News" [label="uses"];
-  "runtime::terminal::start::fn" -> "core::music::Output" [label="uses"];
-  "runtime::terminal::start::fn" -> "core::music::Msg" [label="uses"];
+  "runtime::terminal::start::fn" -> "core::media::music::Output" [label="uses"];
+  "runtime::terminal::start::fn" -> "core::media::music::Msg" [label="uses"];
   "runtime::terminal::start::fn" -> "core::tips::Msg" [label="uses"];
   "runtime::terminal::start::fn" -> "core::version::Msg" [label="uses"];
   "runtime::terminal::start::fn" -> "runtime::executor::Executor" [label="uses"];
@@ -13013,7 +13013,7 @@ digraph app {
   "runtime::terminal::start::fn" -> "runtime::terminal::start::Start" [label="uses"];
   "runtime::terminal::start::fn" -> "runtime::tty::Hold" [label="uses"];
   "runtime::terminal::start::Start" -> "core::app::cmd::Cmd" [label="has"];
-  "runtime::terminal::start::Start" -> "core::music::Output" [label="has"];
+  "runtime::terminal::start::Start" -> "core::media::music::Output" [label="has"];
   "runtime::terminal::start::Start" -> "setup::sync::syncer::Syncer" [label="has"];
   "runtime::terminal::start::Start" -> "telemetry::Telemetry" [label="has"];
   "runtime::tree_git::fn" -> "atomic::in_place::fn" [label="uses"];
@@ -13625,7 +13625,7 @@ digraph app {
   "setup::doctor::checks::fn" -> "docs::structure::fn" [label="uses"];
   "setup::doctor::checks::fn" -> "lsp::programs::System" [label="uses"];
   "setup::doctor::checks::fn" -> "repo::fn" [label="uses"];
-  "setup::doctor::checks::fn" -> "runtime::music::fn" [label="uses"];
+  "setup::doctor::checks::fn" -> "runtime::media::music::fn" [label="uses"];
   "setup::doctor::checks::fn" -> "runtime::syntax_load::fn" [label="uses"];
   "setup::doctor::checks::fn" -> "setup::config::UserConfig" [label="reads"];
   "setup::doctor::checks::fn" -> "setup::config::UserConfig" [label="uses"];

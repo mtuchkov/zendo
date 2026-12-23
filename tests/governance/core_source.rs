@@ -6,7 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::exceptions;
+use crate::{exceptions, pillars};
 use std::fmt::Debug;
 use std::fs;
 use syn::visit;
@@ -525,7 +525,7 @@ impl<'ast> Visit<'ast> for Waiting {
     fn visit_field(&mut self, field: &'ast syn::Field) {
         // A command in any type of the field: a list, a queue, an option, a tuple.
         let mut names = CommandTypes {
-            in_music: self.path.starts_with("src/runtime/music"),
+            in_music: self.path.starts_with("src/runtime/media/music"),
             found: false,
         };
         names.visit_type(&field.ty);
@@ -548,7 +548,8 @@ impl<'ast> Visit<'ast> for Waiting {
 }
 
 /// A type that names a command of the runtime, or an ask of the board or the music (`Ask` alone
-/// in `src/runtime/music`, else `music::Ask`; the `Ask` of the agent is a question, no command).
+/// in `src/runtime/media/music`, else `music::Ask`; the `Ask` of the agent is a question, no
+/// command).
 struct CommandTypes {
     in_music: bool,
     found: bool,
@@ -569,7 +570,7 @@ impl<'ast> Visit<'ast> for CommandTypes {
 // no field holds a list of commands, and no function takes them out of the model.
 #[test]
 fn the_model_holds_no_command() {
-    let found: Vec<String> = code(&["src/core", "src/runtime/music"])
+    let found: Vec<String> = code(&["src/core", "src/runtime/media/music"])
         .iter()
         .flat_map(|(path, text)| {
             let mut waiting = Waiting {
@@ -806,8 +807,8 @@ fn each_event_goes_through_update() {
 }
 
 /// The lines of each component of `src/core` that name its parent, the root, or a sibling: the
-/// parents (`agent`, `codenav`, `docs`, `jobs`, `leaving`, `look`, `sound`) and the modules of the
-/// root (`app`, `ui`, `work`) are not components.
+/// parents (`agent`, `codenav`, `docs`, `jobs`, `leaving`, `look`, and the group of each pillar,
+/// `crate::pillars`) and the modules of the root (`app`, `ui`, `work`) are not components.
 fn neighbors() -> Vec<(String, usize)> {
     let (files, components) = component_files();
     // The aliases of `src/core/mod.rs` (`pub use editor::read as reader`) name their component.
@@ -818,7 +819,7 @@ fn neighbors() -> Vec<(String, usize)> {
             let text = fs::read_to_string(path).unwrap();
             // The component of a file is the one of its module: a file that a component includes
             // with `#[path]` is a part of it.
-            let me = paths::module_of(path).get(2).cloned().unwrap_or_default();
+            let me = owner(path);
             (
                 path.display().to_string(),
                 paths::named(&text, &paths::module_of(path))
@@ -831,6 +832,15 @@ fn neighbors() -> Vec<(String, usize)> {
         .collect()
 }
 
+/// The component of a file of `src/core`, by its module: a child of a pillar too.
+fn owner(path: &Path) -> String {
+    let module = paths::module_of(path);
+    let names = module.get(2..).unwrap_or_default();
+    pillars::component_in_core(names)
+        .unwrap_or_default()
+        .to_string()
+}
+
 /// The files of the components of `src/core`, and the names of the components.
 fn component_files() -> (Vec<PathBuf>, Vec<String>) {
     let core = Path::new("src/core");
@@ -840,37 +850,43 @@ fn component_files() -> (Vec<PathBuf>, Vec<String>) {
         .collect();
     let stem = |path: &Path| path.file_stem().unwrap().to_string_lossy().into_owned();
     let parents = [
-        "mod", "agent", "codenav", "docs", "jobs", "leaving", "look", "shared", "sound",
+        "mod", "agent", "codenav", "docs", "jobs", "leaving", "look", "shared",
     ];
+    let children = pillars::children().iter();
+    let children: Vec<(String, String)> = children
+        .flat_map(|(p, kids)| kids.iter().map(move |c| (format!("{p}/{c}"), c.clone())))
+        .collect();
     let components: Vec<String> = top
         .iter()
         .map(|(path, _)| stem(path))
         .filter(|s| !parents.contains(&s.as_str()))
+        .chain(children.iter().map(|(_, c)| c.clone()))
         .collect();
-    // A file in the folder of a component (`src/core/terms_io/terminals.rs`) is a part of it.
-    let inner: Vec<(PathBuf, String)> = components
+    // A file in the folder of a component (`src/core/terms_io/terminals.rs`) is a part of it; a
+    // child of a pillar is its file and its folder in the folder of the pillar.
+    let homes = components
         .iter()
-        .flat_map(|c| {
-            if core.join(c).is_dir() {
-                code(&[&format!("src/core/{c}")])
+        .filter(|c| !children.iter().any(|(_, kid)| kid == *c))
+        .cloned()
+        .chain(children.iter().map(|(home, _)| home.clone()));
+    let inner: Vec<(PathBuf, String)> = homes
+        .flat_map(|home| {
+            let file = core.join(format!("{home}.rs"));
+            let folder = core.join(&home);
+            let own = file.is_file() && !top.iter().any(|(path, _)| path == &file);
+            let own = if own {
+                code(&[&file.display().to_string()])
             } else {
                 Vec::new()
-            }
+            };
+            let inside = if folder.is_dir() {
+                code(&[&folder.display().to_string()])
+            } else {
+                Vec::new()
+            };
+            own.into_iter().chain(inside)
         })
         .collect();
-    let owner = |path: &Path| {
-        path.strip_prefix(core)
-            .ok()
-            .and_then(|rest| rest.iter().next())
-            .map(|first| {
-                Path::new(first)
-                    .file_stem()
-                    .unwrap()
-                    .to_string_lossy()
-                    .into_owned()
-            })
-            .unwrap_or_default()
-    };
     let files: Vec<PathBuf> = top
         .into_iter()
         .chain(inner)
@@ -881,7 +897,8 @@ fn component_files() -> (Vec<PathBuf>, Vec<String>) {
 }
 
 /// Whether the `path` that the component `me` names is its parent, the root, or a sibling, with
-/// the `aliases` of `src/core/mod.rs`.
+/// the `aliases` of `src/core/mod.rs`. A path into a child of a pillar names the child; a path
+/// into a pillar elsewhere names its group, a parent.
 fn names_a_neighbor(
     me: &str,
     path: &[String],
@@ -894,17 +911,19 @@ fn names_a_neighbor(
             .find(|(alias, _)| alias == name)
             .map_or(name.to_string(), |(_, of)| of.clone())
     };
-    let (root, first) = (
-        path.get(1).map(String::as_str),
-        path.get(2).map(|name| part(name)),
-    );
-    match (root, first.as_deref()) {
+    let first = path.get(2).map(|name| part(name));
+    let named = match (first.as_deref(), path.get(3)) {
+        (Some(pillar), Some(child)) if pillars::is_child(pillar, child) => Some(child.clone()),
+        _ => first,
+    };
+    let parent = |name: &str| {
+        ["app", "agent", "codenav", "docs", "jobs", "leaving", "look"].contains(&name)
+            || pillars::children().contains_key(name)
+    };
+    match (path.get(1).map(String::as_str), named.as_deref()) {
         (Some("app"), _) => true,
         (Some("core"), Some(name)) => {
-            [
-                "app", "agent", "codenav", "docs", "jobs", "leaving", "look", "sound",
-            ]
-            .contains(&name)
+            parent(name)
                 || (components.iter().any(|c| c == name)
                     && name != me
                     && !name.starts_with(&format!("{me}_")))
@@ -951,6 +970,33 @@ fn the_shared_types_name_no_component() {
     assert!(
         named.is_empty(),
         "a shared type of the core names a part of the core: {named:#?}"
+    );
+}
+
+// COMP-2: the check of the neighbors sees each child of a pillar as a component with its files,
+// and a path into the group of its pillar as a path into its parent (#363).
+#[test]
+fn the_neighbors_of_a_child_of_a_pillar_are_checked() {
+    let (files, components) = component_files();
+    let model = Path::new("src/core/media/music/model.rs");
+    assert!(
+        ["attention", "music"]
+            .iter()
+            .all(|c| components.iter().any(|n| n == c)),
+        "attention and music are components: {components:?}"
+    );
+    assert!(files.iter().any(|f| f == model), "the files hold {model:?}");
+    assert_eq!(owner(model), "music");
+    let path = |text: &str| text.split("::").map(str::to_string).collect::<Vec<_>>();
+    let into = |p: &str| names_a_neighbor("music", &path(p), &components, &[]);
+    assert!(into("crate::core::media::Msg"), "the group is the parent");
+    assert!(
+        into("crate::core::media::attention::Msg"),
+        "the attention is a sibling"
+    );
+    assert!(
+        !into("crate::core::media::music::Msg"),
+        "the music is the music itself"
     );
 }
 

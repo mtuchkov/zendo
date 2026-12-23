@@ -5,7 +5,7 @@ use super::{
     App, Cmd, Commands, KeyCode, KeyEvent, Overlay, Pointed, SafeCmd, Setting, Target, info,
     overlays,
 };
-use crate::core::sound::{Msg as SoundMsg, Out as SoundOut};
+use crate::core::media::{Msg as SoundMsg, Out as SoundOut};
 use crate::keys::Pane;
 
 /// A message of the sound group: its out-messages go to the runtime, to the status bar, to the

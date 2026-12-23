@@ -1,13 +1,14 @@
 //! What the core asks the runtime to do (chapter 3 of the zendo book): each effect on the outer
 //! world is a command, a value that `update` returns (COMMAND-1, COMMAND-3, COMMAND-4).
 use super::{App, Commands, FileOp, PathBuf, StepOutput, Task, Ticket, version};
+use crate::core::media;
 use crate::core::shared::agent_env::Sources;
 use crate::core::shared::disk::Source;
 use crate::core::shared::own_text::OwnText;
 use crate::core::shared::telemetry;
 use crate::core::{
     agent as core_agent, base_pick, codenav, codex_trust, copies, docs, leaving, link_open, look,
-    pointer, rekey, sound, syntax_ask, tips,
+    pointer, rekey, syntax_ask, tips,
 };
 use crate::text::decor::Highlight;
 
@@ -46,7 +47,7 @@ pub enum Cmd {
     /// the terminal (FONT-34), or set a font by the recipe (FONT-35).
     Look(look::Cmd),
     /// A command of the sound group for the player of the lofi music (COMP-6).
-    Sound(sound::Cmd),
+    Sound(media::Cmd),
     /// A command of the copies for the runtime (COMP-6): put the text on the clipboard of the
     /// system; only a failure answers (COMMAND-8).
     Copies(copies::Cmd),
@@ -112,7 +113,7 @@ pub enum SafeCmd {
     /// write (TELEM-5, TELEM-11).
     Record(telemetry::Event),
     /// A safe command of the sound group: the bell of the terminal (ATTN-1, ATTN-12).
-    Sound(sound::SafeCmd),
+    Sound(media::SafeCmd),
     /// A safe command of the look group: the escape sequence of the recipe, which the loop
     /// writes to the terminal between two frames (FONT-35).
     Look(look::SafeCmd),

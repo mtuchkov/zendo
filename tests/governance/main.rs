@@ -18,6 +18,7 @@ mod message_time;
 mod old_name;
 mod one_arm;
 mod panics;
+mod pillars;
 mod pre_commit;
 mod release;
 mod short_paths;

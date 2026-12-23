@@ -34,6 +34,7 @@ digraph app_top {
   "core/logs" [label="core/logs"];
   "core/look" [label="core/look"];
   "core/lsp" [label="core/lsp"];
+  "core/media" [label="core/media"];
   "core/meta" [label="core/meta"];
   "core/music" [label="core/music"];
   "core/names" [label="core/names"];
@@ -47,7 +48,6 @@ digraph app_top {
   "core/shared" [label="core/shared"];
   "core/side" [label="core/side"];
   "core/side_chats" [label="core/side_chats"];
-  "core/sound" [label="core/sound"];
   "core/status" [label="core/status"];
   "core/syntax_ask" [label="core/syntax_ask"];
   "core/tabs" [label="core/tabs"];
@@ -147,6 +147,8 @@ digraph app_top {
   "core/look" -> "core/fonts" [label="9"];
   "core/look" -> "core/picker" [label="7"];
   "core/lsp" -> "core/shared" [label="20"];
+  "core/media" -> "core/attention" [label="5"];
+  "core/media" -> "core/music" [label="6"];
   "core/names" -> "core/shared" [label="4"];
   "core/nav" -> "core/shared" [label="32"];
   "core/nav" -> "text" [label="2"];
@@ -176,6 +178,7 @@ digraph app_top {
   "core/root" -> "core/link_open" [label="11"];
   "core/root" -> "core/logs" [label="2"];
   "core/root" -> "core/look" [label="34"];
+  "core/root" -> "core/media" [label="17"];
   "core/root" -> "core/meta" [label="4"];
   "core/root" -> "core/names" [label="4"];
   "core/root" -> "core/pointer" [label="21"];
@@ -185,7 +188,6 @@ digraph app_top {
   "core/root" -> "core/shared" [label="513"];
   "core/root" -> "core/side" [label="9"];
   "core/root" -> "core/side_chats" [label="26"];
-  "core/root" -> "core/sound" [label="17"];
   "core/root" -> "core/status" [label="7"];
   "core/root" -> "core/syntax_ask" [label="8"];
   "core/root" -> "core/tabs" [label="13"];
@@ -205,8 +207,6 @@ digraph app_top {
   "core/shared" -> "text" [label="28"];
   "core/side_chats" -> "core/shared" [label="8"];
   "core/side_chats" -> "text" [label="3"];
-  "core/sound" -> "core/attention" [label="5"];
-  "core/sound" -> "core/music" [label="6"];
   "core/tabs" -> "core/shared" [label="16"];
   "core/terms_io" -> "core/shared" [label="19"];
   "core/terms_io" -> "text" [label="1"];
@@ -274,13 +274,13 @@ digraph app_top {
   "runtime" -> "core/link_open" [label="6"];
   "runtime" -> "core/look" [label="2"];
   "runtime" -> "core/lsp" [label="8"];
+  "runtime" -> "core/media" [label="2"];
   "runtime" -> "core/music" [label="7"];
   "runtime" -> "core/pointer" [label="4"];
   "runtime" -> "core/rekey" [label="8"];
   "runtime" -> "core/root" [label="110"];
   "runtime" -> "core/shared" [label="100"];
   "runtime" -> "core/side_chats" [label="4"];
-  "runtime" -> "core/sound" [label="2"];
   "runtime" -> "core/status" [label="7"];
   "runtime" -> "core/syntax_ask" [label="4"];
   "runtime" -> "core/tabs" [label="6"];

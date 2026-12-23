@@ -4,14 +4,15 @@ use super::{App, Commands, Pointed, SESSIONS, Target};
 use crate::core::app::{
     chat, count, events, find, leaving, side_chat, sound as app_sound, spec, terminal, upgrade,
 };
+use crate::core::media;
 use crate::core::terms_io;
-use crate::core::{agent, leaving as core_leaving, sound as core_sound, version};
+use crate::core::{agent, leaving as core_leaving, version};
 use crate::keys::Pane;
 
 /// A button of the top line, of the find panel or of the note. True when the click hit one.
 pub(super) fn click_button(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
     if p.on(&Target::Music) {
-        app_sound::sound_msg(app, cmds, core_sound::Msg::toggle_music());
+        app_sound::sound_msg(app, cmds, media::Msg::toggle_music());
     } else if p.on(&Target::FindRegex) || p.on(&Target::FindOrder) {
         find::click_find_button(app, cmds, p.on(&Target::FindOrder));
     } else if p.on(&Target::FindDeps) {
@@ -25,7 +26,7 @@ pub(super) fn click_button(app: &mut App, cmds: &mut Commands, p: &Pointed) -> b
     }) {
         find::click_find_row(app, cmds, i);
     } else if p.on(&Target::Sound) {
-        app_sound::sound_msg(app, cmds, core_sound::Msg::toggle_sound());
+        app_sound::sound_msg(app, cmds, media::Msg::toggle_sound());
     } else if p.on(&Target::Spec) {
         count::did_by_mouse(app, cmds, Pane::Read, "to_spec");
         spec::note_to_spec(app, cmds);

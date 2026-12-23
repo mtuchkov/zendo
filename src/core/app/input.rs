@@ -9,8 +9,9 @@ use crate::core::app::{
     sound as app_sound, tab, terminal, transcript_keys, tree, version, write, write_large,
 };
 use crate::core::key_seq::{Msg as KeySeqMsg, Seq};
+use crate::core::media;
 use crate::core::terms_io;
-use crate::core::{agent, help, jobs, recaps, sound as core_sound};
+use crate::core::{agent, help, jobs, recaps};
 use crate::keys;
 use crate::keys::{
     Act, ChatAct, CodeAct, DeltaAct, GlobalAct, ReadAct, ToolsAct, TranscriptAct, TreeAct, WriteAct,
@@ -287,7 +288,7 @@ fn run_global(app: &mut App, cmds: &mut Commands, act: GlobalAct, pane: keys::Pa
         GlobalAct::Quit => quit(app, cmds),
         GlobalAct::ToggleTree => modes::toggle_tree(app, cmds),
         GlobalAct::NewNote => float::open_float(app, cmds),
-        GlobalAct::Music => app_sound::sound_msg(app, cmds, core_sound::Msg::toggle_music()),
+        GlobalAct::Music => app_sound::sound_msg(app, cmds, media::Msg::toggle_music()),
         GlobalAct::Find => find::open_find(app, cmds),
         GlobalAct::NextSession | GlobalAct::PrevSession => events::agent_msg(
             app,
