@@ -4,6 +4,7 @@ use super::{App, At, Cmd, Commands, Config, KeyHelp, PathBuf, State, THEMES, rek
 use crate::core::agent::Agent;
 use crate::core::agent::{jobs, recaps};
 use crate::core::app::cli::codex_hooks;
+use crate::core::app::leaving_group;
 use crate::core::app::{
     chat, events, files, find, leaving, lsp, modes, step, syntax_question, terminal,
 };
@@ -18,7 +19,7 @@ use crate::core::shared::codex_home;
 use crate::core::shared::profile::kind_of;
 use crate::core::shared::settings::{Settings, model_of};
 use crate::core::ui::COLUMN;
-use crate::core::{agent, docs, leaving as core_leaving};
+use crate::core::{agent, docs};
 use crate::responsiveness::Responsiveness;
 use crate::text::answers;
 use crate::text::answers::CODEX_TRUST;
@@ -120,7 +121,7 @@ fn log_trust(app: &mut App, cmds: &mut Commands) {
             .iter()
             .map(|line| format!("zendo: {line}"))
             .collect();
-        leaving::leaving_msg(app, cmds, core_leaving::Msg::append(lines));
+        leaving::leaving_msg(app, cmds, leaving_group::Msg::append(lines));
     }
 }
 

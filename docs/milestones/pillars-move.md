@@ -49,7 +49,7 @@ with it. The core has 56 modules, the runtime 62.
 | Media (3) | `sound` (the group), `attention`, `music` | The sound group: the bell and the music. |
 | Root (2) | `app`, `ui` | The common parent of the pillars and its view. |
 | Shared (1) | `shared` | Plain types. |
-| Open (4) | `leaving` (the group), `agent_log`, `background`, `ending` | The quit: see the open items. |
+| Placed (4) | `leaving`, `ending` in `app`; `agent_log`, `background` in Agent | The quit. |
 
 ### The runtime
 

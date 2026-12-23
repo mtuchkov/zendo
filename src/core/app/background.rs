@@ -1,10 +1,11 @@
 //! The background processes of the agent and of the Claude Code sessions (docs/zendo/background.md,
 //! ADR 0016): zendo finds them in its own process tree, shows them, stops one, and asks at quit.
 use super::{App, Commands, Duration, Instant, Item, SESSIONS, Sub, Thread, session_key};
+use crate::core::agent;
 use crate::core::agent::transcript;
+use crate::core::app::leaving_group;
 use crate::core::app::{events, leaving, side_info};
 use crate::core::shared::session::TERMINALS;
-use crate::core::{agent, leaving as core_leaving};
 
 /// A process that starts this soon after a step belongs to that step.
 const SLACK: Duration = Duration::from_secs(2);
@@ -68,7 +69,7 @@ pub(super) fn place(app: &mut App, cmds: &mut Commands, groups: Vec<(u32, Instan
         runs.is_none().then_some(key)
     };
     let threads = groups.into_iter().map(|g| thread(app, g)).collect();
-    leaving::leaving_msg(app, cmds, core_leaving::Msg::placed(threads));
+    leaving::leaving_msg(app, cmds, leaving_group::Msg::placed(threads));
 }
 
 /// A line of the background processes in the chat of the thread `key` (BG-7, BG-8).

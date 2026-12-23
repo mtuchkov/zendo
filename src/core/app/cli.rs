@@ -4,10 +4,11 @@ use super::{
     App, Chip, Cmd, Commands, Item, KeyCode, KeyEvent, PathBuf, SESSIONS, agent, chips, count,
     session_key,
 };
+use crate::core::agent as core_agent;
 use crate::core::agent::{hold, side_chats, terms_io, transcript};
+use crate::core::app::leaving_group;
 use crate::core::app::{ViewMsg, chat, composer, events, find, info, leaving, side_info, work};
 use crate::core::shared::session;
-use crate::core::{agent as core_agent, leaving as core_leaving};
 use crate::keys as crate_keys;
 use crate::keys::{Pane, SessionAct};
 
@@ -245,7 +246,7 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
     if !leaving::leaving_msg(
         app,
         cmds,
-        core_leaving::Msg::quit_processes(app.keys.key(Pane::Question, "ok")),
+        leaving_group::Msg::quit_processes(app.keys.key(Pane::Question, "ok")),
     ) {
         return false;
     }

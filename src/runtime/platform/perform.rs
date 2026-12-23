@@ -5,14 +5,15 @@
 //! the root answers with the data of the message of the root, which only `perform` builds (COMP-6,
 //! ADR 0043).
 use crate::core::agent::{agent_log, background as core_background};
+use crate::core::app::leaving_group;
 use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, SafeCmd};
+use crate::core::codenav;
 use crate::core::machine::codex_trust as core_codex_trust;
 use crate::core::screen::copies as core_copies;
 use crate::core::screen::look;
 use crate::core::screen::look::fonts as core_fonts;
 use crate::core::shared::LogFailure;
 use crate::core::{agent, app};
-use crate::core::{codenav, leaving};
 use crate::procs;
 use crate::runtime::agent::perform_forks;
 use crate::runtime::codenav::lsp_servers;
@@ -177,15 +178,15 @@ fn wrap<T>(answers: impl IntoIterator<Item = T>, into: fn(T) -> Msg) -> Vec<Msg>
 /// only the answers of that child (COMP-6, ADR 0043): the stop of a background group, or the lines
 /// of the log of the start. Each answer is wrapped once, with `From`, into the message of the
 /// group.
-fn leaving_group(ask: leaving::Cmd, root: &Path) -> Vec<leaving::Msg> {
+fn leaving_group(ask: leaving_group::Cmd, root: &Path) -> Vec<leaving_group::Msg> {
     match ask {
-        leaving::Cmd::Stop(ask) => background(root, ask)
+        leaving_group::Cmd::Stop(ask) => background(root, ask)
             .into_iter()
-            .map(leaving::Msg::from)
+            .map(leaving_group::Msg::from)
             .collect(),
-        leaving::Cmd::Log(ask) => logged(root, ask)
+        leaving_group::Cmd::Log(ask) => logged(root, ask)
             .into_iter()
-            .map(leaving::Msg::from)
+            .map(leaving_group::Msg::from)
             .collect(),
     }
 }

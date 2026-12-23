@@ -1,8 +1,10 @@
 //! The sink of the answers of one component into the queue of the loop (ADR 0043).
 use super::{Owned, Sink};
+use crate::core::agent;
 use crate::core::agent::terms_io;
 use crate::core::agent::{background, board_link};
 use crate::core::app::Msg;
+use crate::core::app::leaving_group;
 use crate::core::codenav::lsp;
 use crate::core::docs::library;
 use crate::core::docs::{tree, writes};
@@ -11,7 +13,6 @@ use crate::core::media;
 use crate::core::media::music;
 use crate::core::screen::{copies, pointer, status};
 use crate::core::shared::agent::Event;
-use crate::core::{agent, leaving};
 use std::path::PathBuf;
 use tokio::sync::mpsc::{self, UnboundedSender};
 
@@ -83,7 +84,7 @@ fn each_answer_goes_to_the_variant_of_its_owner() {
         matches!(
             &wrapped,
             [
-                Msg::Leaving(leaving::Msg::Background(background::Msg::Procs {
+                Msg::Leaving(leaving_group::Msg::Background(background::Msg::Procs {
                     me: 1,
                     ..
                 })),

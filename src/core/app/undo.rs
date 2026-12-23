@@ -4,12 +4,13 @@
 //! save, and comes back when the document opens in write mode. The undo of a change of another
 //! writer asks first.
 use super::{App, Commands, KeyCode, KeyEvent, Path, Pointed, Target};
+use crate::core::app::leaving_group;
 use crate::core::app::{
     ComposerMsg, chat, docs_calls, files, files_apply, info, input, leaving, mouse,
 };
+use crate::core::docs;
 use crate::core::docs::{editor, writes};
 use crate::core::shared::AfterWrite;
-use crate::core::{docs, leaving as core_leaving};
 use crate::keys;
 use crate::keys::Pane;
 
@@ -31,7 +32,7 @@ pub(crate) fn on_key(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         app.keys.get::<keys::QuestionAct>(&k) == Some(keys::QuestionAct::Ok),
         k.code == KeyCode::Esc,
     );
-    if leaving::leaving_msg(app, cmds, core_leaving::Msg::answer(ok, esc)) {
+    if leaving::leaving_msg(app, cmds, leaving_group::Msg::answer(ok, esc)) {
         return;
     }
     input::key_in(app, cmds, k);

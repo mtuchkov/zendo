@@ -1,13 +1,14 @@
 //! The buttons that a click on the screen hits: of the top line, of the find panel, of the note,
 //! and of the chat panel.
 use super::{App, Commands, Pointed, SESSIONS, Target};
+use crate::core::agent;
 use crate::core::agent::terms_io;
+use crate::core::app::leaving_group;
 use crate::core::app::{
     chat, count, events, find, leaving, side_chat, sound as app_sound, spec, terminal, upgrade,
 };
 use crate::core::machine::version;
 use crate::core::media;
-use crate::core::{agent, leaving as core_leaving};
 use crate::keys::Pane;
 
 /// A button of the top line, of the find panel or of the note. True when the click hit one.
@@ -67,7 +68,7 @@ pub(super) fn click_panel_button(app: &mut App, cmds: &mut Commands, p: &Pointed
     } else if p.on(&Target::NewTerminal) {
         events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::New));
     } else if p.on(&Target::BgToggle) {
-        leaving::leaving_msg(app, cmds, core_leaving::Msg::toggle_list());
+        leaving::leaving_msg(app, cmds, leaving_group::Msg::toggle_list());
     } else if let Some((pgid, stop)) = p.find(|t| {
         if let Target::Bg(pgid, stop) = t {
             Some((*pgid, *stop))
@@ -76,9 +77,9 @@ pub(super) fn click_panel_button(app: &mut App, cmds: &mut Commands, p: &Pointed
         }
     }) {
         let msg = if stop {
-            core_leaving::Msg::stop(pgid)
+            leaving_group::Msg::stop(pgid)
         } else {
-            core_leaving::Msg::show(pgid)
+            leaving_group::Msg::show(pgid)
         };
         leaving::leaving_msg(app, cmds, msg);
     } else if let Some(cmd) = p.find(|t| {

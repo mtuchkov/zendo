@@ -6,9 +6,9 @@
 use super::{App, Config, Facts, Focus, KeyHelp, TabRun, Update};
 use super::{At, Pointer, conflict, overlays, rekey, status, tips};
 use crate::core::agent::Agent;
+use crate::core::app::leaving_group::Leaving;
 use crate::core::codenav::CodeNav;
 use crate::core::docs::Docs;
-use crate::core::leaving::Leaving;
 use crate::core::media::Sound;
 use crate::core::screen::look::Look;
 use crate::core::screen::rekey::Rekey;
