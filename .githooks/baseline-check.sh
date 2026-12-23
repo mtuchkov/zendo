@@ -30,11 +30,13 @@
 # (tests/governance/app_graph/failure.rs).
 #
 # Issue #229: a new named exception, or an exception of the base with another end (`issue = <n>`
-# or `by_design = "<date>"`), another reason, or a program or a call that the base did not name,
-# passes only when the body of the pull request has the line, or the item of a list, `Exception
-# approved: <table>.<name>` outside a block of code, which the user reviews, and its end is new:
-# an issue that no exception of the base names, or a date of approval from the date of the base to
-# the day after the head. Once the base has the check of the exceptions
+# or `by_design = "<date>"`) or a program or a call that the base did not name, passes only when
+# the body of the pull request has the line, or the item of a list, `Exception approved:
+# <table>.<name>` outside a block of code, which the user reviews, and its end is new: an issue
+# that no exception of the base names, or a date of approval from the date of the base to the day
+# after the head. An exception of the base with the same end and another reason or other fields
+# passes with the line alone; an item of [numbers] changes its reason with no line, as its number
+# has a gate of its own (#363, review round 3). Once the base has the check of the exceptions
 # (tests/governance/exceptions.rs), a name of a new table and the item of a new number are new
 # exceptions too. The count of the exceptions, `governance_exceptions`, may rise by the approved
 # new exceptions. A pull request that closes an issue that an exception still names fails. CI
@@ -198,15 +200,17 @@ calls() {
 }
 
 # The rest of each named exception of the TOML file $1, one `table.name<TAB>rest` on each line:
-# its inline table after the key, without its lists `programs` and `calls` and without the blanks
-# outside its strings, so that two items with the same fields in the same order but those lists
-# have the same rest. The fields are found on the line with the text of each string blanked.
+# its inline table after the key, without the fields $2 (names joined by `|`, each a list or a
+# string) and without the blanks outside its strings, so that two items with the same fields in
+# the same order and the same form but those have the same rest. The fields are found on the line
+# with the text of each string blanked.
 rests() {
-	awk "$ITEM"'
+	awk -v drop="$2" "$ITEM"'
 		table != "" && /^[ \t]*("[^"]+"|[A-Za-z0-9_.:-]+)[ \t]*=/ {
 			b = blank($0)
 			line = $0
-			while (match(b, /[{,][ \t]*(programs|calls)[ \t]*=[ \t]*\[[^]]*\]/)) {
+			field = "[{,][ \t]*(" drop ")[ \t]*=[ \t]*(\\[[^]]*\\]|\"[^\"]*\"|\047[^\047]*\047)"
+			while (match(b, field)) {
 				keep = substr(b, RSTART, 1)
 				b = substr(b, 1, RSTART - 1) keep substr(b, RSTART + RLENGTH)
 				line = substr(line, 1, RSTART - 1) keep substr(line, RSTART + RLENGTH)
@@ -287,6 +291,7 @@ gather() {
 	: >"$work/base-reasons"
 	: >"$work/base-calls"
 	: >"$work/base-rests"
+	: >"$work/base-fields"
 	while IFS= read -r file; do
 		[ "$(git cat-file -t "$base:$file")" = blob ] || continue
 		git show "$base:$file" >"$work/base"
@@ -296,7 +301,8 @@ gather() {
 		programs "$work/base" >>"$work/base-programs"
 		reasons "$work/base" >>"$work/base-reasons"
 		calls "$work/base" >>"$work/base-calls"
-		rests "$work/base" >>"$work/base-rests"
+		rests "$work/base" 'programs|calls' >>"$work/base-rests"
+		rests "$work/base" 'programs|calls|reason' >>"$work/base-fields"
 		names "$work/base" | f="$file" awk '{ sub(/\..*/, ""); print $0, ENVIRON["f"] }' | sort -u >>"$work/base-tables"
 	done <"$work/base-files"
 	cut -d . -f 2- "$work/base-names" >"$work/base-held"
@@ -556,6 +562,16 @@ admit() {
 	echo "✓ baseline-check: $1 of $2 is approved, with the end $end"
 }
 
+# The check of the exception $1 of the file $2, of which $3 says what changed while its end stayed:
+# it passes when the body of the pull request approves it; the end stays that of the base.
+admit_kept() {
+	if ! grep -qxF -- "$1" "$work/approved"; then
+		echo "✗ $1 of $2 $3. Fix the code in its place; when the user approves the change, add the line \`Exception approved: $1\` to the body of the pull request; its end stays (#229)."
+		return 1
+	fi
+	echo "✓ baseline-check: $1 of $2 is approved, with the end of the base"
+}
+
 # The programs of the list $1 that the list $2 does not name, one on each line as `new: <name>`.
 # Each list is `[...]` of strings, or empty; each program is the text of one string, also with a
 # blank, a quote or a comma, so a name that differs from a name of the base in such a character
@@ -582,21 +598,17 @@ beyond() {
 	'
 }
 
-# The check of the exception $1 of the file $2 that the base held: another end, another reason,
-# or a program or a call that the base did not name passes only approved, in each table (#229;
-# AGENTS.md, Code: a new program needs the approval of the user). A program or a call that
-# leaves needs no line.
+# The check of the exception $1 of the file $2 that the base held, in each table (#229; AGENTS.md,
+# Code: a new program needs the approval of the user): another end, or a program or a call that
+# the base did not name, passes only approved with a new end; another reason, or another rest of
+# the item (a field more or less, another value, order or form), passes approved with the end of
+# the base. A program or a call that leaves needs no line, and an item of [numbers] changes its
+# reason freely: its number has a gate of its own, it does not rise.
 changed() {
 	now=$(end_of "$1")
 	before=$(base_end "$1")
 	if [ "$now" != "$before" ]; then
 		admit "$1" "$2" "has the end ${now:-none}, and the base has ${before:-none}"
-		return
-	fi
-	now=$(value_of "$1" "$work/reasons")
-	before=$(base_of "$1" "$work/base-reasons")
-	if [ "$now" != "$before" ]; then
-		admit "$1" "$2" "has the reason ${now:-none}, and the base has ${before:-none}"
 		return
 	fi
 	for list in programs calls; do
@@ -607,6 +619,17 @@ changed() {
 			return
 		fi
 	done
+	now=$(value_of "$1" "$work/reasons")
+	before=$(base_of "$1" "$work/base-reasons")
+	if [ "${1%%.*}" != numbers ] && [ "$now" != "$before" ]; then
+		admit_kept "$1" "$2" "has the reason ${now:-none}, and the base has ${before:-none}"
+		return
+	fi
+	now=$(value_of "$1" "$work/fields")
+	before=$(base_of "$1" "$work/base-fields")
+	if [ "$now" != "$before" ]; then
+		admit_kept "$1" "$2" "has the fields ${now:-none}, and the base has ${before:-none}"
+	fi
 }
 
 # The value of the item $1 in the file $2, whose lines are `table.name<TAB>value`.
@@ -660,7 +683,8 @@ check_file() {
 	programs "$file" >"$work/programs"
 	reasons "$file" >"$work/reasons"
 	calls "$file" >"$work/calls"
-	rests "$file" >"$work/rests"
+	rests "$file" 'programs|calls' >"$work/rests"
+	rests "$file" 'programs|calls|reason' >"$work/fields"
 	while read -r key value; do
 		was=$(was "$file" "$key")
 		if [ -n "$was" ] && [ "$key" = governance_exceptions ]; then

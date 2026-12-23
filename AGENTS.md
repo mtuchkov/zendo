@@ -145,15 +145,18 @@ Rules:
   check as it is, and go on with the plan.
 - WHEN the user approves a new exception, the agent shall record the date and the reason at the
   item, and shall create the issue that removes it unless the user said "by design". The body of
-  the pull request shall have the line `Exception approved: <table>.<name>` for each new exception
-  and for each exception whose end or reason changes or whose programs or calls grow.
+  the pull request shall have the line `Exception approved: <table>.<name>` for each new exception,
+  for each exception whose end changes or that names a program or a call that the base did not
+  name (each with a new end), and for each exception whose reason or other fields change (its end
+  stays). An item of `[numbers]` changes its reason with no line: its number does not rise.
 - The number of exceptions of each check shall only go down. `tests/governance/exceptions.rs`
   checks the form of each item in `cargo test`, and `governance_exceptions` of
   `tests/graph-baseline.toml` counts the items. In CI, `.githooks/baseline-check.sh --base` fails
-  on a new exception, a changed end or reason, or a new program or call without its line, on an
-  end that is not new (an issue that an exception of the base names, or a date before the base or
-  after the day of the head), and on a pull request that closes an issue that an exception still
-  names. `.githooks/exception-issues.sh` fails while an exception names a closed issue.
+  on a new exception, a changed end, reason or field, or a new program or call without its line, on
+  an end that is not new where the end has to be new (an issue that an exception of the base
+  names, or a date before the base or after the day of the head), and on a pull request that
+  closes an issue that an exception still names. `.githooks/exception-issues.sh` fails while an
+  exception names a closed issue.
 - CI checks the GitHub workflows with `actionlint`. The agent shall run `actionlint` before it
   commits a change of `.github/workflows/`.
 
@@ -162,9 +165,10 @@ Rules:
 WHEN a change is one of these, the agent shall make it with no question to the user:
 
 - a rename or a move of a file that an item of a baseline list names (`tests/*-baseline.toml`),
-  which git sees at least 90 % alike, when the item stays in its list with the same reason, the
-  same end and the rest of its fields, names the same programs and calls or fewer, and no item is
-  left at the old path: its key in the list follows the file;
+  which git sees at least 90 % alike, when the item stays in its list with the rest of its fields
+  as written (the same reason, the same end, the same order and form of the fields), names the
+  same programs and calls or fewer, and no item is left at the old path: its key in the list
+  follows the file;
 - a change of a specification that only adds or corrects a reference: a link, an entry of
   `sources` in the front matter, the path or the name of a test. The Source cell of a requirement
   is not a reference.

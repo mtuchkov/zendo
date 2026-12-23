@@ -718,19 +718,40 @@ fn a_changed_end_of_an_exception_of_the_base_needs_its_approval() {
         "Exception approved: tea_b_kept.x::Msg::Key",
     ));
     // Another reason is a change of the exception too (defect found in the review of #363, R-2):
-    // the user approves it, with a new end.
+    // the user approves it, and its end stays (review round 3, F-1).
     let text = GRAPH.replace("reason = \"input\"", "reason = \"the input\"");
     write(&dir, "tests/graph-baseline.toml", &text);
     fails_with(
         &check_with_body(&dir, ""),
         "tea_b_kept.x::Msg::Key of tests/graph-baseline.toml has the reason \"the input\", and the base has \"input\"",
     );
-    let text = text.replace("issue = 187", "issue = 241");
-    write(&dir, "tests/graph-baseline.toml", &text);
     passes(&check_with_body(
         &dir,
         "Exception approved: tea_b_kept.x::Msg::Key",
     ));
+}
+
+#[test]
+fn a_number_that_goes_down_with_another_reason_needs_no_line() {
+    // #363, review round 3, F-1: a number has its own gate, it does not rise; the burn-down of a
+    // number rewords the reason of its item in [numbers] with no line, as `parent_doors` 4 to 3
+    // did in 4758d02c.
+    let dir = repo_229("burn-down");
+    let text = GRAPH_229
+        .replace("tea_b = 2\n", "tea_b = 1\n")
+        .replace("reason = \"b\"", "reason = \"b, one left\"");
+    write(&dir, "tests/graph-baseline.toml", &text);
+    passes(&check_with_body(&dir, ""));
+    // Its end is a change that the user approves, as in each table.
+    let text = text.replace(
+        "tea_b = { reason = \"b, one left\", issue = 187 }",
+        "tea_b = { reason = \"b, one left\", issue = 240 }",
+    );
+    write(&dir, "tests/graph-baseline.toml", &text);
+    fails_with(
+        &check_with_body(&dir, ""),
+        "numbers.tea_b of tests/graph-baseline.toml has the end issue 240, and the base has issue 187",
+    );
 }
 
 #[test]
@@ -1491,6 +1512,27 @@ fn a_held_item_with_another_reason_needs_its_approval() {
         &check_with_body(&dir, ""),
         "own_writes.src/a/out.rs of tests/lists-baseline.toml has the reason \"another\", and the base has \"the sound\"",
     );
+}
+
+#[test]
+fn a_held_item_with_a_new_field_needs_its_approval() {
+    // #363, review round 3, F-4: in place as on a move, the rest of a held item stays as it is
+    // written; a new field needs the line, and its end stays.
+    let dir = repo_own("held-field");
+    write(
+        &dir,
+        "tests/lists-baseline.toml",
+        &OWN.replace(" }", ", scope = \"all\" }"),
+    );
+    commit(&dir, "field");
+    fails_with(
+        &check_with_body(&dir, ""),
+        "own_writes.src/a/out.rs of tests/lists-baseline.toml has the fields",
+    );
+    passes(&check_with_body(
+        &dir,
+        "Exception approved: own_writes.src/a/out.rs",
+    ));
 }
 
 #[test]
