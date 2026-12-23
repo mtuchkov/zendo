@@ -4,11 +4,12 @@
 use super::effects::run as executor_run;
 use super::frame::Screen;
 use super::send;
+use crate::core::app;
 use crate::core::app::{App, Msg, query};
 use crate::core::docs::library;
+use crate::core::machine::version;
 use crate::core::media::music as core_music;
 use crate::core::screen::tips as core_tips;
-use crate::core::{app, version};
 use crate::runtime::perform::Context;
 use crate::runtime::sink::Sink;
 use crate::runtime::{Executor, frames};

@@ -5,10 +5,11 @@ use crate::core::agent::transcript::session_key;
 use crate::core::app::app_config::Config;
 use crate::core::app::new::tests;
 use crate::core::app::{ComposerMsg, chat, chat_keys, cli, events, new, side_chat};
-use crate::core::codex_trust::{Answer, CodexTrust, Msg as TrustMsg, Told};
+use crate::core::machine::codex_trust;
+use crate::core::machine::codex_trust::{Answer, CodexTrust, Msg as TrustMsg, Told};
 use crate::core::shared::session;
 use crate::core::shared::settings::Settings;
-use crate::core::{agent, app as core_app, codex_trust};
+use crate::core::{agent, app as core_app};
 use crate::testing;
 use crate::text::answers;
 

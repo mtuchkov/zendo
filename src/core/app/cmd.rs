@@ -2,13 +2,14 @@
 //! world is a command, a value that `update` returns (COMMAND-1, COMMAND-3, COMMAND-4).
 use super::{App, Commands, FileOp, PathBuf, StepOutput, Task, Ticket, version};
 use crate::core::docs::{base_pick, link_open};
+use crate::core::machine::{codex_trust, syntax_ask};
 use crate::core::media;
 use crate::core::screen::{copies, look, pointer, rekey, tips};
 use crate::core::shared::agent_env::Sources;
 use crate::core::shared::disk::Source;
 use crate::core::shared::own_text::OwnText;
 use crate::core::shared::telemetry;
-use crate::core::{agent as core_agent, codenav, codex_trust, docs, leaving, syntax_ask};
+use crate::core::{agent as core_agent, codenav, docs, leaving};
 use crate::text::decor::Highlight;
 
 /// The effects of zendo on the outer world. Each stage of the move to the core and the runtime

@@ -4,8 +4,8 @@
 use super::{App, Cmd, Commands, Instant, KeyCode, KeyEvent, Pass, PathBuf, Setting};
 use crate::core::app::target::Pointed;
 use crate::core::app::{Question, chat, info};
+use crate::core::machine::syntax_ask::{Msg as SyntaxMsg, Out as SyntaxOut};
 use crate::core::shared::settings::Settings;
-use crate::core::syntax_ask::{Msg as SyntaxMsg, Out as SyntaxOut};
 
 /// The search for the extensions without a syntax, at the start. The question asks the agent for
 /// them: the start looks only with the agent (SYNTAX-1).

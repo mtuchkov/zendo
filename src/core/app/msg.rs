@@ -4,9 +4,10 @@
 use super::{FileOp, KeyEvent, Own, PasteInto, PathBuf, Pointed, Refusal, Saved, Setting, Why};
 use crate::core::app::rekey::Active;
 use crate::core::docs::{base_pick, link_open};
+use crate::core::machine::{codex_trust, syntax_ask, version, watch_limit};
 use crate::core::media;
 use crate::core::screen::{copies, look, pointer, rekey, status, tips};
-use crate::core::{agent, codenav, codex_trust, docs, leaving, syntax_ask, version, watch_limit};
+use crate::core::{agent, codenav, docs, leaving};
 
 /// What can change the state. A message holds data only (MSG-6).
 #[derive(Debug)]

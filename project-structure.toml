@@ -205,6 +205,10 @@ path = "src/core/screen"
 about = "The Screen and input pillar of the core: the panes, the keys, the mouse, the status bar, the theme. Its charter is the AGENTS.md of the folder."
 
 [[entry]]
+path = "src/core/machine"
+about = "The Machine setup pillar of the core: the questions about the machine. Its charter is the AGENTS.md of the folder."
+
+[[entry]]
 path = "src/core/media"
 about = "The Media pillar of the core: the bell and the music. Its charter is the AGENTS.md of the folder."
 

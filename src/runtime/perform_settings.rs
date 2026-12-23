@@ -7,10 +7,10 @@ use crate::agent::api;
 use crate::core::agent::link as core_link;
 use crate::core::app::Setting;
 use crate::core::docs::conflicts;
+use crate::core::machine::syntax_ask;
 use crate::core::screen::rekey::KeysNow;
 use crate::core::screen::{rekey as core_rekey, tips as core_tips};
 use crate::core::shared::agent::api::Api;
-use crate::core::syntax_ask;
 use crate::setup::config::{self, UserConfig};
 use std::path::{Path, PathBuf};
 
@@ -132,7 +132,7 @@ pub(super) fn syntax(
     layers: &config::layers::Sources,
     context: &Context,
 ) -> syntax_ask::Msg {
-    use crate::core::syntax_ask::{Cmd as Ask, Msg as Told};
+    use crate::core::machine::syntax_ask::{Cmd as Ask, Msg as Told};
     match ask {
         Ask::FindUncovered {
             root,

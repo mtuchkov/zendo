@@ -5,8 +5,9 @@ use crate::core::agent::terms_io;
 use crate::core::app::{
     chat, count, events, find, leaving, side_chat, sound as app_sound, spec, terminal, upgrade,
 };
+use crate::core::machine::version;
 use crate::core::media;
-use crate::core::{agent, leaving as core_leaving, version};
+use crate::core::{agent, leaving as core_leaving};
 use crate::keys::Pane;
 
 /// A button of the top line, of the find panel or of the note. True when the click hit one.

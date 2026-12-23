@@ -5,7 +5,7 @@
 
 use super::sink::Sink;
 use super::sources::{Watched, watched};
-use crate::core::syntax_ask::Msg as SyntaxMsg;
+use crate::core::machine::syntax_ask::Msg as SyntaxMsg;
 use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};

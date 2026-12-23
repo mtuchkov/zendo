@@ -1217,17 +1217,6 @@ digraph app {
     "core::codenav::outs::Sub" [label="Sub"];
     "core::codenav::outs::Out" [label="Out"];
   }
-  subgraph "cluster_core::codex_trust" {
-    label="core::codex_trust";
-    "core::codex_trust::Start" [label="Start"];
-    "core::codex_trust::Cmd" [label="Cmd"];
-    "core::codex_trust::Question" [label="Question"];
-    "core::codex_trust::Told" [label="Told"];
-    "core::codex_trust::Answer" [label="Answer"];
-    "core::codex_trust::Msg" [label="Msg"];
-    "core::codex_trust::Out" [label="Out"];
-    "core::codex_trust::CodexTrust" [label="CodexTrust"];
-  }
   subgraph "cluster_core::docs" {
     label="core::docs";
     "core::docs::Docs" [label="Docs"];
@@ -1783,6 +1772,44 @@ digraph app {
     "core::leaving::Msg" [label="Msg"];
     "core::leaving::Cmd" [label="Cmd"];
     "core::leaving::Out" [label="Out"];
+  }
+  subgraph "cluster_core::machine::codex_trust" {
+    label="core::machine::codex_trust";
+    "core::machine::codex_trust::Start" [label="Start"];
+    "core::machine::codex_trust::Cmd" [label="Cmd"];
+    "core::machine::codex_trust::Question" [label="Question"];
+    "core::machine::codex_trust::Told" [label="Told"];
+    "core::machine::codex_trust::Answer" [label="Answer"];
+    "core::machine::codex_trust::Msg" [label="Msg"];
+    "core::machine::codex_trust::Out" [label="Out"];
+    "core::machine::codex_trust::CodexTrust" [label="CodexTrust"];
+  }
+  subgraph "cluster_core::machine::syntax_ask" {
+    label="core::machine::syntax_ask";
+    "core::machine::syntax_ask::fn" [label="fn", shape=note];
+    "core::machine::syntax_ask::Msg" [label="Msg"];
+    "core::machine::syntax_ask::Cmd" [label="Cmd"];
+    "core::machine::syntax_ask::Out" [label="Out"];
+    "core::machine::syntax_ask::Shown" [label="Shown"];
+    "core::machine::syntax_ask::SyntaxAsk" [label="SyntaxAsk"];
+  }
+  subgraph "cluster_core::machine::version" {
+    label="core::machine::version";
+    "core::machine::version::Update" [label="Update"];
+    "core::machine::version::fn" [label="fn", shape=note];
+    "core::machine::version::View" [label="View"];
+    "core::machine::version::Msg" [label="Msg"];
+    "core::machine::version::Out" [label="Out"];
+  }
+  subgraph "cluster_core::machine::watch_limit" {
+    label="core::machine::watch_limit";
+    "core::machine::watch_limit::fn" [label="fn", shape=note];
+    "core::machine::watch_limit::Msg" [label="Msg"];
+    "core::machine::watch_limit::Answer" [label="Answer"];
+    "core::machine::watch_limit::Out" [label="Out"];
+    "core::machine::watch_limit::Ask" [label="Ask"];
+    "core::machine::watch_limit::Shown" [label="Shown"];
+    "core::machine::watch_limit::WatchLimit" [label="WatchLimit"];
   }
   subgraph "cluster_core::media" {
     label="core::media";
@@ -2371,15 +2398,6 @@ digraph app {
     "core::shared::wrap::Visible" [label="Visible"];
     "core::shared::wrap::fn" [label="fn", shape=note];
   }
-  subgraph "cluster_core::syntax_ask" {
-    label="core::syntax_ask";
-    "core::syntax_ask::fn" [label="fn", shape=note];
-    "core::syntax_ask::Msg" [label="Msg"];
-    "core::syntax_ask::Cmd" [label="Cmd"];
-    "core::syntax_ask::Out" [label="Out"];
-    "core::syntax_ask::Shown" [label="Shown"];
-    "core::syntax_ask::SyntaxAsk" [label="SyntaxAsk"];
-  }
   subgraph "cluster_core::ui" {
     label="core::ui";
     "core::ui::fn" [label="fn", shape=note];
@@ -2617,24 +2635,6 @@ digraph app {
   subgraph "cluster_core::ui::write::write_shown" {
     label="core::ui::write::write_shown";
     "core::ui::write::write_shown::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_core::version" {
-    label="core::version";
-    "core::version::Update" [label="Update"];
-    "core::version::fn" [label="fn", shape=note];
-    "core::version::View" [label="View"];
-    "core::version::Msg" [label="Msg"];
-    "core::version::Out" [label="Out"];
-  }
-  subgraph "cluster_core::watch_limit" {
-    label="core::watch_limit";
-    "core::watch_limit::fn" [label="fn", shape=note];
-    "core::watch_limit::Msg" [label="Msg"];
-    "core::watch_limit::Answer" [label="Answer"];
-    "core::watch_limit::Out" [label="Out"];
-    "core::watch_limit::Ask" [label="Ask"];
-    "core::watch_limit::Shown" [label="Shown"];
-    "core::watch_limit::WatchLimit" [label="WatchLimit"];
   }
   subgraph "cluster_docs::delta" {
     label="docs::delta";
@@ -5940,7 +5940,6 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::app::cmd::setting::Setting" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::task::Task" [label="uses"];
   "core::app::cmd::Cmd" -> "core::codenav::outs::Cmd" [label="has"];
-  "core::app::cmd::Cmd" -> "core::codex_trust::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::docs::base_pick::git::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::docs::cmd::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::docs::cmd::Cmd" [label="reads"];
@@ -5948,6 +5947,8 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::docs::link_open::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::docs::link_open::Cmd" [label="uses"];
   "core::app::cmd::Cmd" -> "core::leaving::Cmd" [label="has"];
+  "core::app::cmd::Cmd" -> "core::machine::codex_trust::Cmd" [label="has"];
+  "core::app::cmd::Cmd" -> "core::machine::syntax_ask::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::media::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::screen::copies::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::screen::look::Cmd" [label="has"];
@@ -5961,7 +5962,6 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::shared::file_op::FileOp" [label="has"];
   "core::app::cmd::Cmd" -> "core::shared::latest::Ticket" [label="uses"];
   "core::app::cmd::Cmd" -> "core::shared::own_text::OwnText" [label="has"];
-  "core::app::cmd::Cmd" -> "core::syntax_ask::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "text::decor::run::Highlight" [label="has"];
   "core::app::cmd::SafeCmd" -> "core::app::task::Task" [label="has"];
   "core::app::cmd::SafeCmd" -> "core::media::SafeCmd" [label="has"];
@@ -6172,8 +6172,8 @@ digraph app {
   "core::app::cli::codex_hooks::fn" -> "core::app::App" [label="reads"];
   "core::app::cli::codex_hooks::fn" -> "core::app::App" [label="uses"];
   "core::app::cli::codex_hooks::fn" -> "core::app::new::Facts" [label="reads"];
-  "core::app::cli::codex_hooks::fn" -> "core::codex_trust::Msg" [label="uses"];
-  "core::app::cli::codex_hooks::fn" -> "core::codex_trust::Out" [label="uses"];
+  "core::app::cli::codex_hooks::fn" -> "core::machine::codex_trust::Msg" [label="uses"];
+  "core::app::cli::codex_hooks::fn" -> "core::machine::codex_trust::Out" [label="uses"];
   "core::app::cli::codex_hooks::fn" -> "text::codex_hooks::fn" [label="uses"];
   "core::app::cli::codex_keys::fn" -> "core::app::cli::codex_hooks::fn" [label="uses"];
   "core::app::cli::codex_keys::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -6183,8 +6183,8 @@ digraph app {
   "core::app::cli::codex_keys::fn" -> "core::app::syntax_question::fn" [label="uses"];
   "core::app::cli::codex_keys::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::cli::codex_keys::fn" -> "core::app::target::Pointed" [label="uses"];
-  "core::app::cli::codex_keys::fn" -> "core::codex_trust::Answer" [label="uses"];
-  "core::app::cli::codex_keys::fn" -> "core::codex_trust::Msg" [label="uses"];
+  "core::app::cli::codex_keys::fn" -> "core::machine::codex_trust::Answer" [label="uses"];
+  "core::app::cli::codex_keys::fn" -> "core::machine::codex_trust::Msg" [label="uses"];
   "core::app::cli::codex_keys::fn" -> "keys::Keymap" [label="reads"];
   "core::app::commands::Commands" -> "core::app::cmd::Cmd" [label="has"];
   "core::app::commands::Commands" -> "core::app::cmd::Cmd" [label="uses"];
@@ -7187,6 +7187,9 @@ digraph app {
   "core::app::App" -> "core::docs::link_open::LinkOpen" [label="has"];
   "core::app::App" -> "core::docs::Docs" [label="has"];
   "core::app::App" -> "core::leaving::Leaving" [label="has"];
+  "core::app::App" -> "core::machine::syntax_ask::SyntaxAsk" [label="has"];
+  "core::app::App" -> "core::machine::version::Update" [label="has"];
+  "core::app::App" -> "core::machine::watch_limit::WatchLimit" [label="has"];
   "core::app::App" -> "core::media::Sound" [label="has"];
   "core::app::App" -> "core::screen::copies::Copies" [label="has"];
   "core::app::App" -> "core::screen::help::KeyHelp" [label="has"];
@@ -7200,9 +7203,6 @@ digraph app {
   "core::app::App" -> "core::shared::state::State" [label="has"];
   "core::app::App" -> "core::shared::Focus" [label="has"];
   "core::app::App" -> "core::shared::At" [label="has"];
-  "core::app::App" -> "core::syntax_ask::SyntaxAsk" [label="has"];
-  "core::app::App" -> "core::version::Update" [label="has"];
-  "core::app::App" -> "core::watch_limit::WatchLimit" [label="has"];
   "core::app::App" -> "keys::Keymap" [label="has"];
   "core::app::App" -> "responsiveness::Responsiveness" [label="has"];
   "core::app::modes::fn" -> "core::app::cmd::Cmd" [label="uses"];
@@ -7282,9 +7282,9 @@ digraph app {
   "core::app::mouse::buttons::fn" -> "core::app::terminal::fn" [label="uses"];
   "core::app::mouse::buttons::fn" -> "core::app::upgrade::fn" [label="uses"];
   "core::app::mouse::buttons::fn" -> "core::leaving::Msg" [label="uses"];
+  "core::app::mouse::buttons::fn" -> "core::machine::version::Msg" [label="uses"];
   "core::app::mouse::buttons::fn" -> "core::media::Msg" [label="uses"];
   "core::app::mouse::buttons::fn" -> "core::shared::fn" [label="uses"];
-  "core::app::mouse::buttons::fn" -> "core::version::Msg" [label="uses"];
   "core::app::mouse::buttons::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::mouse::clicks::fn" -> "core::agent::chat_input::composer::chip_view::chip_rows::ChipMove" [label="uses"];
   "core::app::mouse::clicks::fn" -> "core::agent::chat_input::window::Msg" [label="uses"];
@@ -7334,13 +7334,16 @@ digraph app {
   "core::app::msg::Msg" -> "core::app::target::Pointed" [label="has"];
   "core::app::msg::Msg" -> "core::codenav::msgs::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::codenav::msgs::Msg" [label="uses"];
-  "core::app::msg::Msg" -> "core::codex_trust::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::docs::base_pick::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::docs::link_open::News" [label="has"];
   "core::app::msg::Msg" -> "core::docs::msg::News" [label="has"];
   "core::app::msg::Msg" -> "core::docs::msg::News" [label="uses"];
   "core::app::msg::Msg" -> "core::leaving::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::leaving::Msg" [label="uses"];
+  "core::app::msg::Msg" -> "core::machine::codex_trust::Msg" [label="has"];
+  "core::app::msg::Msg" -> "core::machine::syntax_ask::Msg" [label="has"];
+  "core::app::msg::Msg" -> "core::machine::version::Msg" [label="has"];
+  "core::app::msg::Msg" -> "core::machine::watch_limit::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::media::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::media::Msg" [label="uses"];
   "core::app::msg::Msg" -> "core::screen::copies::Msg" [label="has"];
@@ -7353,9 +7356,6 @@ digraph app {
   "core::app::msg::Msg" -> "core::shared::file_op::FileOp" [label="has"];
   "core::app::msg::Msg" -> "core::shared::file_op::Refusal" [label="has"];
   "core::app::msg::Msg" -> "core::shared::Focus" [label="has"];
-  "core::app::msg::Msg" -> "core::syntax_ask::Msg" [label="has"];
-  "core::app::msg::Msg" -> "core::version::Msg" [label="has"];
-  "core::app::msg::Msg" -> "core::watch_limit::Msg" [label="has"];
   "core::app::new::Saved" -> "core::shared::state::State" [label="has"];
   "core::app::new::Saved" -> "text::loglets::Loglets" [label="has"];
   "core::app::new::fn" -> "core::agent::jobs::Msg" [label="uses"];
@@ -7384,9 +7384,10 @@ digraph app {
   "core::app::new::fn" -> "core::app::step::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::syntax_question::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::terminal::fn" [label="uses"];
-  "core::app::new::fn" -> "core::codex_trust::CodexTrust" [label="uses"];
   "core::app::new::fn" -> "core::docs::Docs" [label="uses"];
   "core::app::new::fn" -> "core::leaving::Msg" [label="uses"];
+  "core::app::new::fn" -> "core::machine::codex_trust::CodexTrust" [label="uses"];
+  "core::app::new::fn" -> "core::machine::version::Update" [label="uses"];
   "core::app::new::fn" -> "core::media::Sound" [label="uses"];
   "core::app::new::fn" -> "core::screen::help::KeyHelp" [label="uses"];
   "core::app::new::fn" -> "core::screen::key_seq::KeySeq" [label="uses"];
@@ -7406,10 +7407,9 @@ digraph app {
   "core::app::new::fn" -> "core::shared::At" [label="uses"];
   "core::app::new::fn" -> "core::shared::Programs" [label="reads"];
   "core::app::new::fn" -> "core::ui::fn" [label="uses"];
-  "core::app::new::fn" -> "core::version::Update" [label="uses"];
   "core::app::new::fn" -> "responsiveness::Responsiveness" [label="uses"];
   "core::app::new::fn" -> "text::answers::fn" [label="uses"];
-  "core::app::new::Facts" -> "core::codex_trust::CodexTrust" [label="has"];
+  "core::app::new::Facts" -> "core::machine::codex_trust::CodexTrust" [label="has"];
   "core::app::new::Facts" -> "text::editor::date::DateFormat" [label="has"];
   "core::app::new::Machine" -> "text::editor::date::DateFormat" [label="has"];
   "core::app::new::loaded::fn" -> "core::agent::chat_input::pane::Msg" [label="uses"];
@@ -7507,17 +7507,17 @@ digraph app {
   "core::app::overlays::fn" -> "core::app::overlays::Panel" [label="uses"];
   "core::app::overlays::fn" -> "core::app::overlays::Overlays" [label="reads"];
   "core::app::overlays::fn" -> "core::app::side_info::fn" [label="uses"];
-  "core::app::overlays::fn" -> "core::codex_trust::CodexTrust" [label="reads"];
   "core::app::overlays::fn" -> "core::docs::base_pick::BasePick" [label="reads"];
   "core::app::overlays::fn" -> "core::docs::conflicts::view::View" [label="reads"];
   "core::app::overlays::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::overlays::fn" -> "core::docs::Docs" [label="reads"];
+  "core::app::overlays::fn" -> "core::machine::codex_trust::CodexTrust" [label="reads"];
+  "core::app::overlays::fn" -> "core::machine::syntax_ask::SyntaxAsk" [label="reads"];
+  "core::app::overlays::fn" -> "core::machine::watch_limit::WatchLimit" [label="reads"];
   "core::app::overlays::fn" -> "core::screen::look::Look" [label="reads"];
   "core::app::overlays::fn" -> "core::screen::side::Side" [label="uses"];
   "core::app::overlays::fn" -> "core::screen::tips::Tips" [label="reads"];
   "core::app::overlays::fn" -> "core::shared::state::State" [label="reads"];
-  "core::app::overlays::fn" -> "core::syntax_ask::SyntaxAsk" [label="reads"];
-  "core::app::overlays::fn" -> "core::watch_limit::WatchLimit" [label="reads"];
   "core::app::overlays::Overlays" -> "core::app::overlays::Overlay" [label="has"];
   "core::app::overlays::Overlays" -> "core::app::overlays::Overlay" [label="uses"];
   "core::app::overlays::Overlays" -> "core::app::overlays::Msg" [label="uses"];
@@ -7552,6 +7552,9 @@ digraph app {
   "core::app::query::fn" -> "core::docs::Docs" [label="uses"];
   "core::app::query::fn" -> "core::leaving::Leaving" [label="reads"];
   "core::app::query::fn" -> "core::leaving::Leaving" [label="uses"];
+  "core::app::query::fn" -> "core::machine::version::Update" [label="reads"];
+  "core::app::query::fn" -> "core::machine::version::Update" [label="uses"];
+  "core::app::query::fn" -> "core::machine::version::View" [label="reads"];
   "core::app::query::fn" -> "core::media::Sound" [label="uses"];
   "core::app::query::fn" -> "core::screen::help::KeyHelp" [label="reads"];
   "core::app::query::fn" -> "core::screen::help::KeyHelp" [label="uses"];
@@ -7562,9 +7565,6 @@ digraph app {
   "core::app::query::fn" -> "core::shared::state::State" [label="uses"];
   "core::app::query::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::query::fn" -> "core::shared::At" [label="uses"];
-  "core::app::query::fn" -> "core::version::Update" [label="reads"];
-  "core::app::query::fn" -> "core::version::Update" [label="uses"];
-  "core::app::query::fn" -> "core::version::View" [label="reads"];
   "core::app::questions::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::questions::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::questions::fn" -> "core::agent::transcript::ask::Choice" [label="uses"];
@@ -7625,11 +7625,11 @@ digraph app {
   "core::app::read::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::read::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::read::fn" -> "core::docs::out::Out" [label="uses"];
+  "core::app::read::fn" -> "core::machine::version::Msg" [label="uses"];
   "core::app::read::fn" -> "core::screen::look::Msg" [label="uses"];
   "core::app::read::fn" -> "core::screen::pointer::msg::Msg" [label="uses"];
   "core::app::read::fn" -> "core::shared::other::Other" [label="uses"];
   "core::app::read::fn" -> "core::shared::state::State" [label="reads"];
-  "core::app::read::fn" -> "core::version::Msg" [label="uses"];
   "core::app::read::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::read::large::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::read::large::fn" -> "core::app::files_apply::fn" [label="uses"];
@@ -8027,15 +8027,15 @@ digraph app {
   "core::app::syntax_question::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::syntax_question::fn" -> "core::app::target::Pointed" [label="uses"];
   "core::app::syntax_question::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
+  "core::app::syntax_question::fn" -> "core::machine::syntax_ask::Msg" [label="uses"];
+  "core::app::syntax_question::fn" -> "core::machine::syntax_ask::Out" [label="uses"];
+  "core::app::syntax_question::fn" -> "core::machine::syntax_ask::Shown" [label="reads"];
+  "core::app::syntax_question::fn" -> "core::machine::syntax_ask::SyntaxAsk" [label="reads"];
   "core::app::syntax_question::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "core::app::syntax_question::fn" -> "core::shared::question::Question" [label="uses"];
   "core::app::syntax_question::fn" -> "core::shared::settings::Settings" [label="reads"];
   "core::app::syntax_question::fn" -> "core::shared::settings::Settings" [label="uses"];
   "core::app::syntax_question::fn" -> "core::shared::At" [label="reads"];
-  "core::app::syntax_question::fn" -> "core::syntax_ask::Msg" [label="uses"];
-  "core::app::syntax_question::fn" -> "core::syntax_ask::Out" [label="uses"];
-  "core::app::syntax_question::fn" -> "core::syntax_ask::Shown" [label="reads"];
-  "core::app::syntax_question::fn" -> "core::syntax_ask::SyntaxAsk" [label="reads"];
   "core::app::syntax_question::fn" -> "keys::Keymap" [label="reads"];
   "core::app::tab::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::tab::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
@@ -8079,12 +8079,12 @@ digraph app {
   "core::app::tab::model::TabRun" -> "keys::pane::Pane" [label="uses"];
   "core::app::tab::model::Msg" -> "keys::pane::Pane" [label="has"];
   "core::app::target::Target" -> "core::app::overlays::Overlay" [label="has"];
-  "core::app::target::Target" -> "core::codex_trust::Answer" [label="has"];
+  "core::app::target::Target" -> "core::machine::codex_trust::Answer" [label="has"];
+  "core::app::target::Target" -> "core::machine::watch_limit::Answer" [label="has"];
   "core::app::target::Target" -> "core::screen::rekey::KeyTarget" [label="has"];
   "core::app::target::Target" -> "core::screen::rekey::FloatButton" [label="has"];
   "core::app::target::Target" -> "core::shared::tree::View" [label="has"];
   "core::app::target::Target" -> "core::shared::Focus" [label="has"];
-  "core::app::target::Target" -> "core::watch_limit::Answer" [label="has"];
   "core::app::target::Target" -> "text::select::Region" [label="has"];
   "core::app::target::Under" -> "core::app::target::Target" [label="has"];
   "core::app::target::Pointed" -> "core::app::target::Target" [label="uses"];
@@ -8300,8 +8300,8 @@ digraph app {
   "core::app::upgrade::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::upgrade::fn" -> "core::app::App" [label="reads"];
   "core::app::upgrade::fn" -> "core::app::App" [label="uses"];
-  "core::app::upgrade::fn" -> "core::version::Msg" [label="uses"];
-  "core::app::upgrade::fn" -> "core::version::Out" [label="uses"];
+  "core::app::upgrade::fn" -> "core::machine::version::Msg" [label="uses"];
+  "core::app::upgrade::fn" -> "core::machine::version::Out" [label="uses"];
   "core::app::version::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::version::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::version::fn" -> "core::app::cmd::Why" [label="uses"];
@@ -8383,12 +8383,12 @@ digraph app {
   "core::app::watch_limit::fn" -> "core::app::App" [label="uses"];
   "core::app::watch_limit::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::watch_limit::fn" -> "core::app::target::Pointed" [label="uses"];
+  "core::app::watch_limit::fn" -> "core::machine::watch_limit::Msg" [label="uses"];
+  "core::app::watch_limit::fn" -> "core::machine::watch_limit::Answer" [label="uses"];
+  "core::app::watch_limit::fn" -> "core::machine::watch_limit::Out" [label="uses"];
+  "core::app::watch_limit::fn" -> "core::machine::watch_limit::Shown" [label="reads"];
+  "core::app::watch_limit::fn" -> "core::machine::watch_limit::WatchLimit" [label="reads"];
   "core::app::watch_limit::fn" -> "core::shared::At" [label="reads"];
-  "core::app::watch_limit::fn" -> "core::watch_limit::Msg" [label="uses"];
-  "core::app::watch_limit::fn" -> "core::watch_limit::Answer" [label="uses"];
-  "core::app::watch_limit::fn" -> "core::watch_limit::Out" [label="uses"];
-  "core::app::watch_limit::fn" -> "core::watch_limit::Shown" [label="reads"];
-  "core::app::watch_limit::fn" -> "core::watch_limit::WatchLimit" [label="reads"];
   "core::app::watch_limit::fn" -> "keys::Keymap" [label="reads"];
   "core::app::work::fn" -> "core::agent::chat_input::composer_msg::Msg" [label="uses"];
   "core::app::work::fn" -> "core::agent::jobs::Msg" [label="uses"];
@@ -8865,19 +8865,6 @@ digraph app {
   "core::codenav::outs::Out" -> "core::codenav::outs::Cmd" [label="has"];
   "core::codenav::outs::Out" -> "core::shared::lsp::client::Kind" [label="has"];
   "core::codenav::outs::Out" -> "core::shared::lsp::client::Answer" [label="has"];
-  "core::codex_trust::Cmd" -> "core::codex_trust::Question" [label="has"];
-  "core::codex_trust::Msg" -> "core::codex_trust::Told" [label="has"];
-  "core::codex_trust::Msg" -> "core::codex_trust::Answer" [label="has"];
-  "core::codex_trust::Out" -> "core::codex_trust::Cmd" [label="has"];
-  "core::codex_trust::CodexTrust" -> "core::codex_trust::Start" [label="has"];
-  "core::codex_trust::CodexTrust" -> "core::codex_trust::Start" [label="reads"];
-  "core::codex_trust::CodexTrust" -> "core::codex_trust::Start" [label="uses"];
-  "core::codex_trust::CodexTrust" -> "core::codex_trust::Cmd" [label="uses"];
-  "core::codex_trust::CodexTrust" -> "core::codex_trust::Question" [label="uses"];
-  "core::codex_trust::CodexTrust" -> "core::codex_trust::Told" [label="uses"];
-  "core::codex_trust::CodexTrust" -> "core::codex_trust::Answer" [label="uses"];
-  "core::codex_trust::CodexTrust" -> "core::codex_trust::Msg" [label="uses"];
-  "core::codex_trust::CodexTrust" -> "core::codex_trust::Out" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::cmd::Cmd" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::conflicts::Version" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::conflicts::Versions" [label="uses"];
@@ -10156,6 +10143,38 @@ digraph app {
   "core::leaving::Cmd" -> "core::agent::agent_log::Cmd" [label="has"];
   "core::leaving::Cmd" -> "core::agent::background::Cmd" [label="has"];
   "core::leaving::Out" -> "core::leaving::Cmd" [label="has"];
+  "core::machine::codex_trust::Cmd" -> "core::machine::codex_trust::Question" [label="has"];
+  "core::machine::codex_trust::Msg" -> "core::machine::codex_trust::Told" [label="has"];
+  "core::machine::codex_trust::Msg" -> "core::machine::codex_trust::Answer" [label="has"];
+  "core::machine::codex_trust::Out" -> "core::machine::codex_trust::Cmd" [label="has"];
+  "core::machine::codex_trust::CodexTrust" -> "core::machine::codex_trust::Start" [label="has"];
+  "core::machine::codex_trust::CodexTrust" -> "core::machine::codex_trust::Start" [label="reads"];
+  "core::machine::codex_trust::CodexTrust" -> "core::machine::codex_trust::Start" [label="uses"];
+  "core::machine::codex_trust::CodexTrust" -> "core::machine::codex_trust::Cmd" [label="uses"];
+  "core::machine::codex_trust::CodexTrust" -> "core::machine::codex_trust::Question" [label="uses"];
+  "core::machine::codex_trust::CodexTrust" -> "core::machine::codex_trust::Told" [label="uses"];
+  "core::machine::codex_trust::CodexTrust" -> "core::machine::codex_trust::Answer" [label="uses"];
+  "core::machine::codex_trust::CodexTrust" -> "core::machine::codex_trust::Msg" [label="uses"];
+  "core::machine::codex_trust::CodexTrust" -> "core::machine::codex_trust::Out" [label="uses"];
+  "core::machine::syntax_ask::Out" -> "core::machine::syntax_ask::Cmd" [label="has"];
+  "core::machine::syntax_ask::SyntaxAsk" -> "core::machine::syntax_ask::fn" [label="uses"];
+  "core::machine::syntax_ask::SyntaxAsk" -> "core::machine::syntax_ask::Msg" [label="uses"];
+  "core::machine::syntax_ask::SyntaxAsk" -> "core::machine::syntax_ask::Cmd" [label="uses"];
+  "core::machine::syntax_ask::SyntaxAsk" -> "core::machine::syntax_ask::Out" [label="uses"];
+  "core::machine::syntax_ask::SyntaxAsk" -> "core::machine::syntax_ask::Shown" [label="uses"];
+  "core::machine::version::Update" -> "core::machine::version::fn" [label="uses"];
+  "core::machine::version::Update" -> "core::machine::version::View" [label="uses"];
+  "core::machine::version::Update" -> "core::machine::version::Msg" [label="uses"];
+  "core::machine::version::Update" -> "core::machine::version::Out" [label="uses"];
+  "core::machine::watch_limit::fn" -> "core::machine::watch_limit::Answer" [label="uses"];
+  "core::machine::watch_limit::Msg" -> "core::machine::watch_limit::Answer" [label="has"];
+  "core::machine::watch_limit::Ask" -> "core::machine::watch_limit::fn" [label="uses"];
+  "core::machine::watch_limit::WatchLimit" -> "core::machine::watch_limit::fn" [label="uses"];
+  "core::machine::watch_limit::WatchLimit" -> "core::machine::watch_limit::Msg" [label="uses"];
+  "core::machine::watch_limit::WatchLimit" -> "core::machine::watch_limit::Out" [label="uses"];
+  "core::machine::watch_limit::WatchLimit" -> "core::machine::watch_limit::Ask" [label="has"];
+  "core::machine::watch_limit::WatchLimit" -> "core::machine::watch_limit::Ask" [label="uses"];
+  "core::machine::watch_limit::WatchLimit" -> "core::machine::watch_limit::Shown" [label="uses"];
   "core::media::attention::Attention" -> "core::media::attention::Msg" [label="uses"];
   "core::media::attention::Attention" -> "core::media::attention::SafeCmd" [label="uses"];
   "core::media::attention::Attention" -> "core::media::attention::Out" [label="uses"];
@@ -10694,12 +10713,6 @@ digraph app {
   "core::shared::Ask" -> "core::shared::agent::questions::Pick" [label="has"];
   "core::shared::Ask" -> "core::shared::agent::questions::Pick" [label="uses"];
   "core::shared::Programs" -> "core::shared::session::Command" [label="has"];
-  "core::syntax_ask::Out" -> "core::syntax_ask::Cmd" [label="has"];
-  "core::syntax_ask::SyntaxAsk" -> "core::syntax_ask::fn" [label="uses"];
-  "core::syntax_ask::SyntaxAsk" -> "core::syntax_ask::Msg" [label="uses"];
-  "core::syntax_ask::SyntaxAsk" -> "core::syntax_ask::Cmd" [label="uses"];
-  "core::syntax_ask::SyntaxAsk" -> "core::syntax_ask::Out" [label="uses"];
-  "core::syntax_ask::SyntaxAsk" -> "core::syntax_ask::Shown" [label="uses"];
   "core::ui::back_button::fn" -> "core::app::jumps::fn" [label="uses"];
   "core::ui::back_button::fn" -> "core::app::App" [label="uses"];
   "core::ui::back_button::fn" -> "core::app::query::fn" [label="uses"];
@@ -10872,7 +10885,7 @@ digraph app {
   "core::ui::code_pane::fn" -> "text::code::fn" [label="uses"];
   "core::ui::codex_trust::fn" -> "core::app::App" [label="reads"];
   "core::ui::codex_trust::fn" -> "core::app::App" [label="uses"];
-  "core::ui::codex_trust::fn" -> "core::codex_trust::Answer" [label="uses"];
+  "core::ui::codex_trust::fn" -> "core::machine::codex_trust::Answer" [label="uses"];
   "core::ui::codex_trust::fn" -> "core::shared::theme::Theme" [label="reads"];
   "core::ui::codex_trust::fn" -> "core::shared::theme::Theme" [label="uses"];
   "core::ui::codex_trust::fn" -> "core::shared::theme::Ext" [label="reads"];
@@ -10999,8 +11012,9 @@ digraph app {
   "core::ui::float::fn" -> "text::editor::fn" [label="uses"];
   "core::ui::frame::Frame" -> "core::app::overlays::Overlay" [label="has"];
   "core::ui::frame::Frame" -> "core::app::target::Target" [label="uses"];
-  "core::ui::frame::Frame" -> "core::codex_trust::Answer" [label="has"];
   "core::ui::frame::Frame" -> "core::docs::editor::writer::pass::Pass" [label="has"];
+  "core::ui::frame::Frame" -> "core::machine::codex_trust::Answer" [label="has"];
+  "core::ui::frame::Frame" -> "core::machine::watch_limit::Answer" [label="has"];
   "core::ui::frame::Frame" -> "core::screen::rekey::KeyTarget" [label="has"];
   "core::ui::frame::Frame" -> "core::screen::rekey::FloatButton" [label="has"];
   "core::ui::frame::Frame" -> "core::shared::tree::View" [label="has"];
@@ -11008,7 +11022,6 @@ digraph app {
   "core::ui::frame::Frame" -> "core::shared::Focus" [label="uses"];
   "core::ui::frame::Frame" -> "core::shared::At" [label="has"];
   "core::ui::frame::Frame" -> "core::shared::At" [label="uses"];
-  "core::ui::frame::Frame" -> "core::watch_limit::Answer" [label="has"];
   "core::ui::frame::Frame" -> "text::decor::Decor" [label="has"];
   "core::ui::frame::Frame" -> "text::decor::Decor" [label="uses"];
   "core::ui::frame::Frame" -> "text::select::Region" [label="has"];
@@ -11049,6 +11062,8 @@ digraph app {
   "core::ui::layout::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::ui::layout::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::layout::fn" -> "core::docs::work::view::View" [label="reads"];
+  "core::ui::layout::fn" -> "core::machine::version::Update" [label="reads"];
+  "core::ui::layout::fn" -> "core::machine::version::View" [label="reads"];
   "core::ui::layout::fn" -> "core::media::Sound" [label="reads"];
   "core::ui::layout::fn" -> "core::media::Shown" [label="reads"];
   "core::ui::layout::fn" -> "core::screen::look::Look" [label="reads"];
@@ -11069,8 +11084,6 @@ digraph app {
   "core::ui::layout::fn" -> "core::ui::frame::Frame" [label="uses"];
   "core::ui::layout::fn" -> "core::ui::read::fn" [label="uses"];
   "core::ui::layout::fn" -> "core::ui::write::fn" [label="uses"];
-  "core::ui::layout::fn" -> "core::version::Update" [label="reads"];
-  "core::ui::layout::fn" -> "core::version::View" [label="reads"];
   "core::ui::layout::fn" -> "text::note_names::fn" [label="uses"];
   "core::ui::layout::fn" -> "text::worktree::fn" [label="uses"];
   "core::ui::memo::fn" -> "core::shared::note::sums::Facts" [label="reads"];
@@ -11502,11 +11515,11 @@ digraph app {
   "core::ui::watch_limit::fn" -> "core::app::App" [label="reads"];
   "core::ui::watch_limit::fn" -> "core::app::App" [label="uses"];
   "core::ui::watch_limit::fn" -> "core::app::watch_limit::fn" [label="uses"];
+  "core::ui::watch_limit::fn" -> "core::machine::watch_limit::Answer" [label="uses"];
   "core::ui::watch_limit::fn" -> "core::shared::theme::Theme" [label="reads"];
   "core::ui::watch_limit::fn" -> "core::shared::theme::Theme" [label="uses"];
   "core::ui::watch_limit::fn" -> "core::shared::theme::Ext" [label="reads"];
   "core::ui::watch_limit::fn" -> "core::ui::layers::fn" [label="uses"];
-  "core::ui::watch_limit::fn" -> "core::watch_limit::Answer" [label="uses"];
   "core::ui::watch_limit::fn" -> "keys::Keymap" [label="reads"];
   "core::ui::watch_limit::fn" -> "keys::pane::Pane" [label="uses"];
   "core::ui::write::fn" -> "core::agent::Agent" [label="reads"];
@@ -11547,19 +11560,6 @@ digraph app {
   "core::ui::write::write_shown::fn" -> "core::shared::theme::Theme" [label="uses"];
   "core::ui::write::write_shown::fn" -> "core::ui::float::fn" [label="uses"];
   "core::ui::write::write_shown::fn" -> "core::ui::read::fn" [label="uses"];
-  "core::version::Update" -> "core::version::fn" [label="uses"];
-  "core::version::Update" -> "core::version::View" [label="uses"];
-  "core::version::Update" -> "core::version::Msg" [label="uses"];
-  "core::version::Update" -> "core::version::Out" [label="uses"];
-  "core::watch_limit::fn" -> "core::watch_limit::Answer" [label="uses"];
-  "core::watch_limit::Msg" -> "core::watch_limit::Answer" [label="has"];
-  "core::watch_limit::Ask" -> "core::watch_limit::fn" [label="uses"];
-  "core::watch_limit::WatchLimit" -> "core::watch_limit::fn" [label="uses"];
-  "core::watch_limit::WatchLimit" -> "core::watch_limit::Msg" [label="uses"];
-  "core::watch_limit::WatchLimit" -> "core::watch_limit::Out" [label="uses"];
-  "core::watch_limit::WatchLimit" -> "core::watch_limit::Ask" [label="has"];
-  "core::watch_limit::WatchLimit" -> "core::watch_limit::Ask" [label="uses"];
-  "core::watch_limit::WatchLimit" -> "core::watch_limit::Shown" [label="uses"];
   "docs::delta::Row" -> "docs::delta::Tag" [label="has"];
   "docs::delta::Delta" -> "docs::delta::Row" [label="has"];
   "docs::delta::fn" -> "docs::delta::Tag" [label="uses"];
@@ -11946,9 +11946,9 @@ digraph app {
   "runtime::agent::perform_forks::fn" -> "core::agent::side_chats::forks::Cmd" [label="uses"];
   "runtime::agent::perform_forks::fn" -> "core::agent::side_chats::forks::Told" [label="uses"];
   "runtime::agent::perform_forks::fn" -> "core::agent::side_chats::forks::ForkEdit" [label="reads"];
-  "runtime::agent::perform_forks::fn" -> "core::codex_trust::Cmd" [label="uses"];
-  "runtime::agent::perform_forks::fn" -> "core::codex_trust::Question" [label="uses"];
-  "runtime::agent::perform_forks::fn" -> "core::codex_trust::Told" [label="uses"];
+  "runtime::agent::perform_forks::fn" -> "core::machine::codex_trust::Cmd" [label="uses"];
+  "runtime::agent::perform_forks::fn" -> "core::machine::codex_trust::Question" [label="uses"];
+  "runtime::agent::perform_forks::fn" -> "core::machine::codex_trust::Told" [label="uses"];
   "runtime::agent::perform_forks::fn" -> "setup::answers::Answers" [label="uses"];
   "runtime::agent::perform_forks::fn" -> "setup::codex_trust::fn" [label="uses"];
   "runtime::agent::perform_forks::fn" -> "setup::fonts::recipe::fn" [label="uses"];
@@ -12709,9 +12709,9 @@ digraph app {
   "runtime::perform::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::app::new::Saved" [label="uses"];
   "runtime::perform::fn" -> "core::codenav::outs::Cmd" [label="uses"];
-  "runtime::perform::fn" -> "core::codex_trust::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::leaving::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::leaving::Cmd" [label="uses"];
+  "runtime::perform::fn" -> "core::machine::codex_trust::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::screen::copies::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::screen::look::fonts::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::screen::look::Cmd" [label="uses"];
@@ -12746,6 +12746,8 @@ digraph app {
   "runtime::perform_settings::fn" -> "core::agent::link::cmd::News" [label="uses"];
   "runtime::perform_settings::fn" -> "core::app::cmd::setting::Setting" [label="uses"];
   "runtime::perform_settings::fn" -> "core::docs::conflicts::News" [label="uses"];
+  "runtime::perform_settings::fn" -> "core::machine::syntax_ask::Msg" [label="uses"];
+  "runtime::perform_settings::fn" -> "core::machine::syntax_ask::Cmd" [label="uses"];
   "runtime::perform_settings::fn" -> "core::screen::rekey::msg::Msg" [label="uses"];
   "runtime::perform_settings::fn" -> "core::screen::rekey::msg::KeysNow" [label="uses"];
   "runtime::perform_settings::fn" -> "core::screen::rekey::msg::Cmd" [label="uses"];
@@ -12755,8 +12757,6 @@ digraph app {
   "runtime::perform_settings::fn" -> "core::shared::agent::api::Api" [label="uses"];
   "runtime::perform_settings::fn" -> "core::shared::agent_env::Sources" [label="reads"];
   "runtime::perform_settings::fn" -> "core::shared::agent_env::Sources" [label="uses"];
-  "runtime::perform_settings::fn" -> "core::syntax_ask::Msg" [label="uses"];
-  "runtime::perform_settings::fn" -> "core::syntax_ask::Cmd" [label="uses"];
   "runtime::perform_settings::fn" -> "keys::pane::Pane" [label="reads"];
   "runtime::perform_settings::fn" -> "runtime::perform::Context" [label="reads"];
   "runtime::perform_settings::fn" -> "runtime::perform::Context" [label="uses"];
@@ -12864,8 +12864,8 @@ digraph app {
   "runtime::sources::Sinks" -> "core::agent::board_link::msg::Msg" [label="has"];
   "runtime::sources::Sinks" -> "core::app::msg::Msg" [label="uses"];
   "runtime::sources::Sinks" -> "core::docs::library::msg::News" [label="has"];
+  "runtime::sources::Sinks" -> "core::machine::syntax_ask::Msg" [label="has"];
   "runtime::sources::Sinks" -> "core::screen::status::Msg" [label="has"];
-  "runtime::sources::Sinks" -> "core::syntax_ask::Msg" [label="has"];
   "runtime::sources::Sinks" -> "runtime::sink::Sink" [label="has"];
   "runtime::sources::Sinks" -> "runtime::sink::Sink" [label="uses"];
   "runtime::sources::Sinks" -> "runtime::tree_watch::Sinks" [label="has"];
@@ -12928,7 +12928,7 @@ digraph app {
   "runtime::syntax_load::Loader" -> "text::syntaxes::Syntaxes" [label="has"];
   "runtime::syntax_load::Loader" -> "text::syntaxes::Syntaxes" [label="reads"];
   "runtime::syntax_load::Loader" -> "text::syntaxes::Syntaxes" [label="uses"];
-  "runtime::syntax_watch::fn" -> "core::syntax_ask::Msg" [label="uses"];
+  "runtime::syntax_watch::fn" -> "core::machine::syntax_ask::Msg" [label="uses"];
   "runtime::syntax_watch::fn" -> "runtime::sink::Sink" [label="uses"];
   "runtime::syntax_watch::fn" -> "runtime::sources::fn" [label="uses"];
   "runtime::syntax_watch::fn" -> "runtime::syntax_load::fn" [label="uses"];
@@ -13034,10 +13034,10 @@ digraph app {
   "runtime::terminal::start::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::terminal::start::fn" -> "core::app::query::fn" [label="uses"];
   "runtime::terminal::start::fn" -> "core::docs::library::msg::News" [label="uses"];
+  "runtime::terminal::start::fn" -> "core::machine::version::Msg" [label="uses"];
   "runtime::terminal::start::fn" -> "core::media::music::Output" [label="uses"];
   "runtime::terminal::start::fn" -> "core::media::music::Msg" [label="uses"];
   "runtime::terminal::start::fn" -> "core::screen::tips::Msg" [label="uses"];
-  "runtime::terminal::start::fn" -> "core::version::Msg" [label="uses"];
   "runtime::terminal::start::fn" -> "runtime::executor::Executor" [label="uses"];
   "runtime::terminal::start::fn" -> "runtime::perform::Context" [label="uses"];
   "runtime::terminal::start::fn" -> "runtime::sink::Sink" [label="uses"];
@@ -13108,8 +13108,8 @@ digraph app {
   "runtime::tree_watch::fn" -> "runtime::tree_watching::Woke" [label="uses"];
   "runtime::tree_watch::fn" -> "runtime::tree_watching::Watching" [label="uses"];
   "runtime::tree_watch::Sinks" -> "core::docs::tree::News" [label="has"];
+  "runtime::tree_watch::Sinks" -> "core::machine::watch_limit::Msg" [label="has"];
   "runtime::tree_watch::Sinks" -> "core::screen::status::Msg" [label="has"];
-  "runtime::tree_watch::Sinks" -> "core::watch_limit::Msg" [label="has"];
   "runtime::tree_watch::Sinks" -> "runtime::sink::Sink" [label="has"];
   "runtime::tree_watch::Sinks" -> "runtime::sink::Sink" [label="reads"];
   "runtime::tree_watch::Sinks" -> "runtime::tree_watching::Told" [label="uses"];
@@ -13139,10 +13139,10 @@ digraph app {
   "runtime::tree_watcher::Notify" -> "runtime::tree_watcher::Refused" [label="uses"];
   "runtime::tree_watcher::Notify" -> "runtime::tree_watcher::Watcher" [label="implements"];
   "runtime::tree_watcher::Notify" -> "runtime::tree_watcher::fn" [label="uses"];
+  "runtime::tree_watching::Told" -> "core::machine::watch_limit::Msg" [label="has"];
   "runtime::tree_watching::Told" -> "core::screen::status::Msg" [label="has"];
-  "runtime::tree_watching::Told" -> "core::watch_limit::Msg" [label="has"];
+  "runtime::tree_watching::Watching" -> "core::machine::watch_limit::Msg" [label="uses"];
   "runtime::tree_watching::Watching" -> "core::screen::status::Msg" [label="uses"];
-  "runtime::tree_watching::Watching" -> "core::watch_limit::Msg" [label="uses"];
   "runtime::tree_watching::Watching" -> "runtime::tree_watcher::Heard" [label="has"];
   "runtime::tree_watching::Watching" -> "runtime::tree_watcher::Heard" [label="uses"];
   "runtime::tree_watching::Watching" -> "runtime::tree_watcher::Refused" [label="uses"];
@@ -13802,7 +13802,7 @@ digraph app {
   "setup::doctor::project::fn" -> "setup::doctor::fn" [label="uses"];
   "setup::doctor::project::fn" -> "setup::doctor::Out" [label="uses"];
   "setup::doctor::project::fn" -> "setup::doctor::project::Change" [label="uses"];
-  "setup::doctor::release::fn" -> "core::version::fn" [label="uses"];
+  "setup::doctor::release::fn" -> "core::machine::version::fn" [label="uses"];
   "setup::doctor::release::fn" -> "setup::doctor::Out" [label="uses"];
   "setup::doctor::release::fn" -> "setup::exe::Build" [label="uses"];
   "setup::doctor::settings::fn" -> "setup::config::UserConfig" [label="reads"];

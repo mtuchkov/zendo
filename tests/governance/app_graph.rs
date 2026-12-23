@@ -713,6 +713,11 @@ fn the_groups_are_the_module_the_top_module_and_the_core_component() {
         component(&module("core::screen::rekey::hints")),
         Some("rekey")
     );
+    assert_eq!(component(&module("core::machine")), Some("machine"));
+    assert_eq!(
+        component(&module("core::machine::codex_trust")),
+        Some("codex_trust")
+    );
     assert_eq!(component(&module("runtime::perform")), None);
     assert_eq!(group(&module("core::docs::moves")), "core/docs");
     assert_eq!(group(&module("text::decor")), "text");

@@ -1,6 +1,6 @@
 use super::{Duration, PathBuf, Watched, stamp, watch_from};
 use crate::core::app::Msg;
-use crate::core::syntax_ask;
+use crate::core::machine::syntax_ask;
 use crate::runtime::sink::Sink;
 use crate::runtime::test_folder;
 use crate::testing::waits;

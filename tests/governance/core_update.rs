@@ -488,6 +488,32 @@ fn the_children_of_a_group_in_a_pillar_are_components_of_their_own() {
     assert_eq!(modules.count(), 1, "the look is one component");
 }
 
+// MODEL-3 (#363): each question of the Machine setup pillar is a component with its own file; the
+// pillar has no group, so it is no component (ADR 0048 rule 3).
+#[test]
+fn the_questions_of_the_machine_pillar_are_components_of_their_own() {
+    let all = components();
+    let of = |module: &[&str]| {
+        let module: Vec<String> = module.iter().map(|m| m.to_string()).collect();
+        all.iter()
+            .find(|(m, _)| *m == module)
+            .map(|(_, files)| files.clone())
+    };
+    for question in ["codex_trust", "syntax_ask", "version", "watch_limit"] {
+        let file = format!("src/core/machine/{question}.rs");
+        assert_eq!(
+            of(&["machine", question]),
+            Some(vec![Path::new(&file).to_path_buf()]),
+            "{question} is a component"
+        );
+    }
+    assert_eq!(
+        of(&["machine"]),
+        None,
+        "a pillar with no group is no component"
+    );
+}
+
 // MODEL-3 (#363): a parent of `NOT_COMPONENTS` stays out of the components after its move into a
 // pillar: the group `agent` and its child `jobs`; the other children of the pillar are components,
 // with the files of their folders.

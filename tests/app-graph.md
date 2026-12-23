@@ -317,7 +317,7 @@ The 20 types with the largest fan-out.
 | `lsp` | 0.62 | 49 | 79 | core/shared: Access, Answer, CallItem, Cmd, Encoding, End, Event, Kind, Language, Language.name, Limits, Limits.initialize, Limits.stop, Occurrence, Place, Progress, Symbol, Token, Token.kind, Token.modifiers, core::shared::lsp::position::fn; procs: procs::fn |
 | `bin` | 0.67 | 8 | 12 | runtime: Restore, Writer, runtime::terminal::modes::fn, runtime::tty::fn |
 | `session` | 0.68 | 58 | 85 | core/shared: Command, Fact, Message, News, Output, Snap, State, core::shared::session::fn; mcp: mcp::fn; setup: setup::exe::fn; text: text::codex_hooks::fn, text::hooks::fn, text::shell::fn, text::terminal::fn |
-| `setup` | 0.79 | 431 | 548 | atomic: Locked, atomic::fn, atomic::in_place::fn, atomic::lock::fn, atomic::update::fn; core/root: Setting; core/shared: AgentEnv, AgentEnv.agents_error, AgentEnv.clone, AgentEnv.off, AgentEnv.problems, AgentEnv.profile, AgentEnv.sources, AgentEnv.untrusted, AgentEnv.vars, Choice, Cmd, Entry, Entry.off, Entry.on, Event, FindConfig, Kind, Language, Language.command, Language.install, Language.name, Listed.choice, Listed.through, NotesRepo, NotesRepo.serialize, Profile, Profile.dir, Profile.entry, Profile.package, Profile.version, RepoFile, RepoFile.allowed, RepoFile.home, RepoFile.root, RepoFile.user, Settings, Sources, Sources.profile, Sources.repo, State, Structure, Structure.entries, core::shared::find_rules::problems::fn, core::shared::lsp::choice::fn, core::shared::lsp::entry::fn, core::shared::profile::fn, core::shared::settings::fn; core/version: core::version::fn; docs: Issue, Report.issues, Report.parsed, docs::delta::fn, docs::structure::check::fn, docs::structure::fn; keys: KeySeq, KeySpec, Keymap, Pane; lsp: Programs, Server, System, lsp::detect::fn; repo: Limits, repo::fn; runtime: runtime::media::music::fn, runtime::syntax_load::fn; text: Config, Loglets, text::answers::fn, text::codex_hooks::fn, text::zendo_dir::fn |
+| `setup` | 0.79 | 431 | 548 | atomic: Locked, atomic::fn, atomic::in_place::fn, atomic::lock::fn, atomic::update::fn; core/root: Setting; core/shared: AgentEnv, AgentEnv.agents_error, AgentEnv.clone, AgentEnv.off, AgentEnv.problems, AgentEnv.profile, AgentEnv.sources, AgentEnv.untrusted, AgentEnv.vars, Choice, Cmd, Entry, Entry.off, Entry.on, Event, FindConfig, Kind, Language, Language.command, Language.install, Language.name, Listed.choice, Listed.through, NotesRepo, NotesRepo.serialize, Profile, Profile.dir, Profile.entry, Profile.package, Profile.version, RepoFile, RepoFile.allowed, RepoFile.home, RepoFile.root, RepoFile.user, Settings, Sources, Sources.profile, Sources.repo, State, Structure, Structure.entries, core::shared::find_rules::problems::fn, core::shared::lsp::choice::fn, core::shared::lsp::entry::fn, core::shared::profile::fn, core::shared::settings::fn; core/version: core::machine::version::fn; docs: Issue, Report.issues, Report.parsed, docs::delta::fn, docs::structure::check::fn, docs::structure::fn; keys: KeySeq, KeySpec, Keymap, Pane; lsp: Programs, Server, System, lsp::detect::fn; repo: Limits, repo::fn; runtime: runtime::media::music::fn, runtime::syntax_load::fn; text: Config, Loglets, text::answers::fn, text::codex_hooks::fn, text::zendo_dir::fn |
 | `core` | 0.92 | 5513 | 6004 | keys: Clash, Key, KeySeq, KeySeq.label, KeySeq.spec, KeySpec, Keymap, Keymap.act, Keymap.first, Keymap.get, Keymap.get_or_plain, Keymap.has_default_key, Keymap.hint, Keymap.key, Keymap.keys_of, Keymap.legacy, Pane, Pane.name, keys::act::resolve::fn, keys::actions::fn, keys::free::fn, keys::seq::fn; responsiveness: Responsiveness, Responsiveness.drawn, Responsiveness.end, Responsiveness.framed, Responsiveness.frames, Responsiveness.input, Responsiveness.ran, Responsiveness.take, Stamp, Work; text: Annotation, Ask, BlockState, BlockView, BlockView.above, BlockView.code, BlockView.line, BlockView.line_rows, BlockView.lines, BlockView.row, BlockView.rows, BlockView.src, BlockView.starts, BlockView.state, BlockView.text, Code, Code.paint, CodeKinds, CodeKinds.is_code, DateFormat, DateKey, Decor, Decor.diff, Decor.is_empty, DeltaText, DiffAsk, DiffAsk.key, Dir, DocLog, Editor, Editor.after, Editor.anchor, Editor.as_own_document, Editor.backspace, Editor.clear_text, Editor.clone, Editor.col, Editor.commit, Editor.cursor_visual, Editor.date, Editor.delete, Editor.delete_selection_or, Editor.dirty, Editor.enter, Editor.external_next, Editor.flush, Editor.in_fence, Editor.is_empty, Editor.keep_external, Editor.left, Editor.lines, Editor.logged_again, Editor.move_to_end, Editor.on_edge, Editor.opens_fence, Editor.resume, Editor.right, Editor.row, Editor.segments, Editor.select_with, Editor.selected_text, Editor.selection, Editor.set_line, Editor.slashes_to_date, Editor.spare_wanted, Editor.take, Editor.take_spare, Editor.text, Editor.touched_since, Editor.trim_text_end, Editor.type_over, Editor.type_str, Editor.version, Editor.vertical, Editor.want_x, Edits, Edits.edited, Edits.lines, Edits.memory, Edits.replace, Field, Field.chars, Field.cursor, Field.is_empty, Field.key, Field.paste, Field.replace_at, Field.set, Field.starts_with, Field.strip_prefix, Field.text, Field.trim, Found, Found.end, Found.start, Found.target, Highlight, Hue, Ink, Kept, Kept.anchor_rows, Kept.annotate, Kept.block_of_line, Kept.blocks_in, Kept.comment, Kept.is_code, Kept.live, Kept.remade, Kept.renders, Kept.reserve, Kept.totals, Kept.view, Kind, Line, LineIndex, LineIndex.block, LineIndex.lines, Lit, Live, Live.block, Live.cursor, Live.gain, Live.line, Live.row, Live.rows, Live.words, Live.words_before, Loglet, Loglets, Loglets.text, Mark, PathQuery, Piece, Place, Range, Read, Read.bytes, Read.kind, Refused, Region, Remade, Remade.from, Remade.number, Remade.to, Rendered.code, Rendered.lines, Rendered.rows, Rendered.starts, Rendered.words, Row, Row.clock, Row.fill, Row.filled, Row.text, Selection, Selection.anchor, Selection.chat, Selection.head, Selection.rect, Selection.region, Shape, Shape.budget, Shared, Shared.as_bytes, Shared.clone, Shared.contains, Shared.len, Shared.place, Shared.split_whitespace, SharedLog, SoftStop, SoftStop.step, Target, Tone, Typed, Windows, Windows.first_reads, Windows.held, text::align::fn, text::answers::fn, text::boxtable::fn, text::code::fn, text::codex_hooks::fn, text::counts::fn, text::decor::fn, text::edit::fn, text::editor::fn, text::find_member::fn, text::fnv::fn, text::git_ref::fn, text::ink::fn, text::link_ref::fn, text::markdown::blocks::fn, text::markdown::code::fn, text::markdown::fn, text::markdown::split::fn, text::markdown::wrap::fn, text::merge3::fn, text::note_hash::fn, text::note_names::fn, text::paths::fn, text::select::fn, text::session_ids::fn, text::shell::fn, text::terminal::fn, text::windows::fn, text::worktree::fn, text::zendo_dir::fn |
 | `atomic` | 0.94 | 16 | 17 | setup: setup::config::paths::fn |
 | `text` | 0.96 | 501 | 524 | core/root: Fast, core::ui::memo::fn; core/shared: FindRules, Theme, Theme.acc, Theme.acc2, Theme.add, Theme.bg, Theme.del, Theme.dim, Theme.fg, Theme.line, Theme.panel, Theme.sel, Verdict, core::shared::fn, core::shared::ink::fn, core::shared::theme::fn; setup: setup::config::paths::fn |
@@ -700,7 +700,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `setup::doctor::lsp_place` | 0.00 | 0 | 4 | core/shared: AgentEnv.sources, AgentEnv.untrusted, Language; lsp: lsp::detect::fn; setup: Paths, Paths.env, Paths.locks, Paths.root |
 | `setup::doctor::notes` | 0.00 | 0 | 13 | setup: Out, Paths, Paths.repo_notes, Paths.root, State, State.label, SyncLock, UserConfig, setup::doctor::claude_task::fn, setup::doctor::consolidate::fn, setup::doctor::fix::fn, setup::doctor::fn, setup::sync::fn, setup::sync::git::fn, setup::sync::lock::fn, setup::sync::stage::fn |
 | `setup::doctor::off` | 0.00 | 0 | 6 | core/shared: AgentEnv.agents_error, AgentEnv.off, AgentEnv.profile; setup: Answers, Out, Paths, Paths.agents_off, Paths.env, Terminal; text: text::answers::fn |
-| `setup::doctor::release` | 0.00 | 0 | 3 | core/version: core::version::fn; setup: Build, Out |
+| `setup::doctor::release` | 0.00 | 0 | 3 | core/version: core::machine::version::fn; setup: Build, Out |
 | `setup::doctor::settings` | 0.00 | 0 | 4 | setup: Out, Paths, Paths.locks, Paths.settings, UserConfig, UserConfig.agent, UserConfig.notes, setup::doctor::setup::fn |
 | `setup::doctor::setup` | 0.00 | 0 | 15 | core/shared: AgentEnv.clone, AgentEnv.sources, AgentEnv.vars; repo: repo::fn; setup: Out, Out.color, Paths, Paths.env, Paths.locks, Paths.repo_notes, Paths.root, Paths.settings, Place, UserConfig, UserConfig.agent, UserConfig.copy, UserConfig.notes_repo, UserConfig.system_ca, setup::config::agent_env::fn, setup::doctor::checks::fn, setup::doctor::fn, setup::doctor::fonts::fn, setup::doctor::notes::fn, setup::doctor::project::fn, setup::doctor::settings::fn, setup::sync::fn, setup::sync::git::fn |
 | `setup::doctor::upgrade` | 0.00 | 0 | 6 | setup: Build, Out, setup::doctor::fn, setup::doctor::release::fn, setup::doctor::version::fn, setup::exe::fn |
@@ -1088,9 +1088,12 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `core::app::chat_view::follow` | 1.00 | 1 | 1 |  |
 | `core::codenav::lsp::life` | 1.00 | 1 | 1 |  |
 | `core::codenav::nav::comments` | 1.00 | 4 | 4 |  |
-| `core::codex_trust` | 1.00 | 11 | 11 |  |
 | `core::docs::library::worktree` | 1.00 | 1 | 1 |  |
 | `core::ending` | 1.00 | 5 | 5 |  |
+| `core::machine::codex_trust` | 1.00 | 11 | 11 |  |
+| `core::machine::syntax_ask` | 1.00 | 6 | 6 |  |
+| `core::machine::version` | 1.00 | 4 | 4 |  |
+| `core::machine::watch_limit` | 1.00 | 8 | 8 |  |
 | `core::media::attention` | 1.00 | 4 | 4 |  |
 | `core::media::music` | 1.00 | 3 | 3 |  |
 | `core::screen::copies` | 1.00 | 5 | 5 |  |
@@ -1118,9 +1121,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `core::shared::theme` | 1.00 | 4 | 4 |  |
 | `core::shared::tree::base` | 1.00 | 1 | 1 |  |
 | `core::shared::tree::worktree` | 1.00 | 1 | 1 |  |
-| `core::syntax_ask` | 1.00 | 6 | 6 |  |
-| `core::version` | 1.00 | 4 | 4 |  |
-| `core::watch_limit` | 1.00 | 8 | 8 |  |
 | `keys::key` | 1.00 | 1 | 1 |  |
 | `keys::pane` | 1.00 | 2 | 2 |  |
 | `lsp::disk` | 1.00 | 2 | 2 |  |
@@ -2211,7 +2211,7 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
 - `setup::doctor::project::fn → core::shared::structure::Structure` (uses), weight 8
 - `setup::doctor::project::fn → lsp::programs::System` (uses), weight 8
 - `setup::doctor::project::fn → repo::fn` (uses), weight 8
-- `setup::doctor::release::fn → core::version::fn` (uses), weight 8
+- `setup::doctor::release::fn → core::machine::version::fn` (uses), weight 8
 - `setup::doctor::setup::fn → repo::fn` (uses), weight 8
 - `setup::doctor::version::fn → repo::fn` (uses), weight 8
 - `setup::fonts::recipe::fn → atomic::in_place::fn` (uses), weight 8
@@ -2728,7 +2728,7 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
 - `core::app::overlays::fn → core::agent::Agent` (reads), weight 3
 - `core::app::overlays::fn → core::docs::base_pick::BasePick` (reads), weight 3
 - `core::app::overlays::fn → core::docs::Docs` (reads), weight 3
-- `core::app::overlays::fn → core::watch_limit::WatchLimit` (reads), weight 3
+- `core::app::overlays::fn → core::machine::watch_limit::WatchLimit` (reads), weight 3
 - `core::app::questions::fn → core::agent::Agent` (reads), weight 3
 - `core::app::read::fn → core::agent::Agent` (reads), weight 3
 - `core::app::read::large::fn → core::docs::Docs` (reads), weight 3
@@ -3321,7 +3321,7 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
 - `core::app::overlays::fn → core::agent::Agent` (reads), weight 3
 - `core::app::overlays::fn → core::docs::base_pick::BasePick` (reads), weight 3
 - `core::app::overlays::fn → core::docs::Docs` (reads), weight 3
-- `core::app::overlays::fn → core::watch_limit::WatchLimit` (reads), weight 3
+- `core::app::overlays::fn → core::machine::watch_limit::WatchLimit` (reads), weight 3
 - `core::app::questions::fn → core::agent::Agent` (reads), weight 3
 - `core::app::read::fn → core::agent::Agent` (reads), weight 3
 - `core::app::read::large::fn → core::docs::Docs` (reads), weight 3

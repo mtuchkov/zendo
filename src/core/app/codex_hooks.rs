@@ -8,7 +8,7 @@ use super::{App, Cmd, Commands, PathBuf};
 use crate::core::agent;
 use crate::core::agent::terms_io;
 use crate::core::app::{events, info};
-use crate::core::codex_trust::{Msg as TrustMsg, Out as TrustOut};
+use crate::core::machine::codex_trust::{Msg as TrustMsg, Out as TrustOut};
 use crate::text::codex_hooks;
 use std::path::Path;
 
