@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use zendo::core::agent::Msg as AgentMsg;
 use zendo::core::app::jumps::landing as last_jump;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Mode, ViewMsg, fit, note_tabs};
+use zendo::core::app::{Focus, Mode, ViewMsg, note_tabs};
 use zendo::core::shared::agent;
 
 use zendo::core::editor;
@@ -71,7 +71,7 @@ fn ctrl_click(a: &mut App, text: &str, at: usize) {
 /// The text of the row of the read cursor.
 fn cursor_row(a: &mut App) -> String {
     draw(a, 120, 30);
-    fit::shown(a, editor::Pass::Front).text[query::docs(a).writer().reader().row()]
+    common::shown(a, editor::Pass::Front).text[query::docs(a).writer().reader().row()]
         .trim()
         .to_string()
 }

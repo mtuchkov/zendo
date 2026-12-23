@@ -36,7 +36,7 @@ fn scroll_of(a: &Driver) -> usize {
 }
 
 fn rows(a: &Driver) -> Vec<String> {
-    fit::shown(a, editor::Pass::Front).text.to_vec()
+    common::shown(a, editor::Pass::Front).text.to_vec()
 }
 
 /// The blocks that the models rendered so far, also the live blocks of write mode: the view
@@ -154,7 +154,7 @@ async fn esc_after_an_empty_last_line_draws() {
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 80, 30);
-    let shown = fit::shown(&a, editor::Pass::Front);
+    let shown = common::shown(&a, editor::Pass::Front);
     assert_eq!(
         shown.rows.len(),
         query::docs(&a).writer().editor().lines.len(),
@@ -1591,7 +1591,7 @@ async fn a_new_width_while_a_document_loads_asks_for_a_new_wrap() {
 /// Until the answer of the new wrap comes, the cursor moves on the rows that show, of the new
 /// width `narrow`, in the document `A`.
 fn the_cursor_moves_on_the_rows_that_show(a: &mut Driver, root: &Path, narrow: usize) {
-    let shown = fit::shown(a, editor::Pass::Front).text.to_vec();
+    let shown = common::shown(a, editor::Pass::Front).text.to_vec();
     let row = query::docs(a).writer().reader().row();
     key(a, KeyCode::Down);
     assert_eq!(

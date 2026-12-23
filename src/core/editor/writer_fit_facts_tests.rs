@@ -141,3 +141,45 @@ fn write_mode_keeps_the_row_of_its_cursor_through_a_render() {
     );
     assert!(w.written_moved_in(Pass::Front, None).is_none());
 }
+
+// D22-1: after a render that gave the blocks above the top row of the screen more rows, the scroll
+// moves down by those rows, so that the text stays where it was on the screen.
+#[test]
+fn write_mode_keeps_the_text_on_the_screen_after_rows_above_it_grew() {
+    let mut w = written(100, 0..40, 0);
+    let moved = ReadMsg::RowsMoved {
+        scroll: 10,
+        row: 10,
+        anchor: None,
+    };
+    read::update(&mut w, moved, testing::now().instant);
+    let top = w.written_anchor_in(Pass::Front, 0, (0, 10));
+    let (row, _) = top.expect("the top row of the screen");
+    editor::update(
+        &mut w,
+        editor::Msg::TypeStr("word ".repeat(40)),
+        testing::now(),
+    );
+    let change = DocumentChange {
+        key: 8,
+        path: "/r/w.md".into(),
+        src: Vec::new(),
+        body: None,
+        width: 40,
+        head: vec![],
+        limit: Some(0..40),
+        live: Some((0, false)),
+    };
+    editor::update(
+        &mut w,
+        editor::Msg::Written(Box::new(change)),
+        testing::now(),
+    );
+    let Some(ReadMsg::RowsMoved { scroll, .. }) = w.written_moved_in(Pass::Front, top) else {
+        panic!("a move of the view");
+    };
+    assert!(
+        scroll > 10,
+        "the rows of the long first line above row {row}: {scroll}"
+    );
+}

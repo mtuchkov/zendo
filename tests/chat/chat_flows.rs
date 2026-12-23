@@ -10,8 +10,7 @@ use std::time::{Duration, Instant};
 use std::{fs, thread};
 use zendo::core::app::query;
 use zendo::core::app::{
-    CHAT_KEY, Cmd, ComposerMsg, Focus, Item, PasteInto, SAY_HERE, TAB_PAUSE, ViewMsg, chips, fit,
-    info,
+    CHAT_KEY, Cmd, ComposerMsg, Focus, Item, PasteInto, SAY_HERE, TAB_PAUSE, ViewMsg, chips, info,
 };
 use zendo::core::editor::read;
 use zendo::core::{agent, app as core_app, editor, link};
@@ -327,7 +326,7 @@ async fn say_here_is_a_chip_with_the_line_and_sends_a_default_question() {
     let mut a = app(&root);
     a.open_file(root.join(A));
     draw(&mut a, 140, 30);
-    let at = fit::shown(&a, editor::Pass::Front)
+    let at = common::shown(&a, editor::Pass::Front)
         .text
         .iter()
         .position(|r| r.contains("one"))
@@ -736,7 +735,7 @@ async fn marks_in_a_pasted_or_added_text_are_escaped() {
     );
     a.focus_on(Focus::Note);
     draw(&mut a, 120, 30);
-    let at = fit::shown(&a, editor::Pass::Front)
+    let at = common::shown(&a, editor::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The "))

@@ -1165,7 +1165,7 @@ async fn place_applies_at_close(off: Option<String>) {
         query::docs(&a).library_view().current.map(PathBuf::as_path),
         Some(root.join(NOTE).as_path())
     );
-    let line_1 = fit::shown(&a, editor::Pass::Front).rows[0];
+    let line_1 = common::shown(&a, editor::Pass::Front).rows[0];
     assert_eq!(
         (
             query::docs(&a).writer().reader().scroll(),

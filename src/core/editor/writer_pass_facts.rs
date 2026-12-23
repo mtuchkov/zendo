@@ -4,6 +4,7 @@
 //! of the model.
 use super::{Pass, Writer};
 use crate::core::editor::Mode;
+use crate::core::shared::doc_facts::Save;
 use chrono::{DateTime, Local};
 use ratatui::layout::Rect;
 use std::path::PathBuf;
@@ -90,9 +91,13 @@ impl Writer {
 
     /// The state of the save of the editor of the pass: a change that no save wrote, the time of the
     /// last save of this run, and whether the text has a file.
-    pub fn save_in(&self, pass: Pass) -> (bool, Option<DateTime<Local>>, bool) {
+    pub fn save_in(&self, pass: Pass) -> Save {
         let seen = self.seen(pass);
-        (seen.editor().dirty, seen.saved_at(), seen.path().is_some())
+        Save {
+            dirty: seen.editor().dirty,
+            saved_at: seen.saved_at(),
+            file: seen.path().is_some(),
+        }
     }
 
     /// Write mode of the editor of the pass has a selection.

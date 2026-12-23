@@ -16,7 +16,7 @@ use std::time::Duration;
 use std::{fs, process};
 use zendo::core::app::note_tabs::colors;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Mode, fit, info, note_tabs, overlays};
+use zendo::core::app::{Focus, Mode, info, note_tabs, overlays};
 use zendo::core::editor::read;
 use zendo::core::shared::state::LastDoc;
 use zendo::core::tabs::saved as tabs_saved;
@@ -443,7 +443,7 @@ fn at_cursor(a: &mut App) -> (String, usize) {
     draw(a, 120, 30);
     let view = query::docs(a).writer().reader();
     (
-        fit::shown(a, editor::Pass::Front).text[view.row()]
+        common::shown(a, editor::Pass::Front).text[view.row()]
             .trim()
             .to_string(),
         view.col(),

@@ -15,6 +15,7 @@ use ratatui::backend::TestBackend;
 use ratatui::crossterm::event;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 use std::{env, fs};
 use zendo::core::app::query;
@@ -416,4 +417,13 @@ pub fn follow_out(a: &mut App) {
         );
     }
     panic!("the scroll of the transcript to the end does not end");
+}
+
+/// The rows of the read view of the open document as the screen has it now: the rows of the key
+/// that the root makes for the note pane, or for the main area while the note pane does not show;
+/// before the model has them, none. The tests read the rows whole.
+pub fn shown(a: &core_app::App, pass: editor::Pass) -> Rc<editor::Geometry> {
+    query::docs(a)
+        .writer()
+        .read_rows(core_app::fit::shown_key(a, pass))
 }

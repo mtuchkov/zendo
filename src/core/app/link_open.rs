@@ -63,12 +63,12 @@ pub(super) fn ask_link(
 /// keeps it, while the document of the note pane is that file with that text at that line
 /// (LINK-5).
 fn code_line(app: &App, (path, line): (&Path, usize), text: &str) -> Option<CodeLine> {
-    let (lang, every, line, hashes) = app.docs.code_line_run((path, line), text)?;
+    let run = app.docs.code_line_run((path, line), text)?;
     Some(CodeLine {
-        lang,
-        every,
-        line,
-        hashes,
+        lang: run.lang,
+        every: run.every,
+        line: run.line,
+        hashes: run.hashes,
     })
 }
 

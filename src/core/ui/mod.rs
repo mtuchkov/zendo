@@ -95,8 +95,7 @@ pub(crate) use read_head::title_rows;
 pub(crate) use read_marks::{say_arrow, spec_button_on};
 pub(crate) use read_plan::read_plan_lit;
 pub use read_plan::{
-    ReadPlan, doc_lines, held_editor, read_area, read_body, read_geometry, read_key, read_key_in,
-    read_plan,
+    ReadPlan, doc_lines, held_editor, read_area, read_body, read_key, read_key_in, read_plan,
 };
 pub use read_window::ReadShown;
 use read_window::{ReadOf, model_text, window};

@@ -318,6 +318,12 @@ pub fn ask(kept: &Kept, run: &Run) -> Ask {
     }
 }
 
+/// The rows around the row `row` that the asks for the highlight cover: the screen of `height`
+/// rows, with a screen above and below it (DOC-3, ASYNC-4).
+pub fn near(row: usize, height: usize) -> Range<usize> {
+    row.saturating_sub(2 * height)..row + 2 * height
+}
+
 /// The asks for the runs of code of the rows `rows` of the document `kept`.
 pub fn asks(kept: &Kept, rows: Range<usize>) -> Vec<Ask> {
     kept.code_runs(rows)

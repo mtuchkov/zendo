@@ -2,7 +2,8 @@
 //! plain answers from the blocks of the model, so that the parent reads no document of the editor.
 use super::{Pass, Writer};
 use crate::core::editor::Mode;
-use crate::text::decor::{Ask, asks};
+use crate::core::shared::doc_facts::CodeRun;
+use crate::text::decor::{Ask, asks, near};
 use std::path::Path;
 
 impl Writer {
@@ -17,20 +18,14 @@ impl Writer {
             seen.document()
         };
         let row = seen.reader().scroll();
-        document.map_or_else(Vec::new, |d| {
-            asks(d.kept(), row.saturating_sub(2 * height)..row + 2 * height)
-        })
+        document.map_or_else(Vec::new, |d| asks(d.kept(), near(row, height)))
     }
 
     /// The run of code of the source line `line` of the code file `path` as the highlight keeps
     /// it, while the document of the note pane is that file with the text `text` at that line
     /// (LINK-5): its language, whether it highlights each line, the line in the run and the hashes
     /// of the chunks of the run.
-    pub fn code_line_run(
-        &self,
-        (path, line): (&Path, usize),
-        text: &str,
-    ) -> Option<(String, bool, usize, Vec<u64>)> {
+    pub fn code_line_run(&self, (path, line): (&Path, usize), text: &str) -> Option<CodeRun> {
         let kept = self
             .document()
             .filter(|d| d.path() == path && d.kept().is_code())?
@@ -38,7 +33,12 @@ impl Writer {
         let (run, line, hashes) = kept
             .line_run(line)
             .filter(|_| kept.source().get(line).is_some_and(|(l, _)| l == text))?;
-        Some((run.lang, run.every, line, hashes))
+        Some(CodeRun {
+            lang: run.lang,
+            every: run.every,
+            line,
+            hashes,
+        })
     }
 }
 

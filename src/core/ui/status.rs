@@ -10,6 +10,7 @@ use crate::core::app::wake::SHIMMER_AFTER;
 use crate::core::app::{
     SESSIONS, files_apply, info, overlays, selection as app_selection, terminal, write_large,
 };
+use crate::core::shared::doc_facts::Save;
 use crate::core::shared::structure::Structure;
 use std::path::Path;
 use std::time::Duration;
@@ -204,10 +205,12 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
             // The words of prose, as the word limit counts them.
             let words = fr.word_count;
             let saved = match query::docs(app).save_in(pass) {
-                (true, _, _) => "editing".to_string(),
-                (false, Some(at), _) => format!("saved {}", at.format("%H:%M")),
-                (false, None, true) => "saved".into(),
-                (false, None, false) => "not saved yet".into(),
+                Save { dirty: true, .. } => "editing".to_string(),
+                Save {
+                    saved_at: Some(at), ..
+                } => format!("saved {}", at.format("%H:%M")),
+                Save { file: true, .. } => "saved".into(),
+                Save { .. } => "not saved yet".into(),
             };
             format!("{words} words · {saved}")
         }

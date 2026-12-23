@@ -50,8 +50,9 @@ fn seen<S: AsRef<str>>(src: &[S], first: usize, last: usize) -> usize {
     (first..=last).find(|k| !unseen(src, *k)).unwrap_or(first)
 }
 
-/// `shown_to_source` with whether each row is code and whether it is a row of an annotation: the
-/// decoration of a row of prose is no text, the spaces and bars of a row of code are (NOTE-28);
+/// The source line and char, in the lines `src`, of the place `(row, col)` of the rows `shown`,
+/// whose source lines start on the rows `rows`, with whether each row is code and whether it is a
+/// row of an annotation: the decoration of a row of prose is no text, the spaces and bars of a row of code are (NOTE-28);
 /// an annotation is no text (DOC-19).
 pub fn shown_to_source_in<T, R, F, G, S>(
     shown: &T,
@@ -108,7 +109,9 @@ where
     (v, view, starts, skips, first, last)
 }
 
-/// `source_to_shown` with whether each row is code and whether it is a row of an annotation.
+/// The row and char of the rows `shown` of the source line and char `(line, col)` of the lines
+/// `src`, whose source lines start on the rows `rows`, with whether each row is code and whether it
+/// is a row of an annotation.
 pub fn source_to_shown_in<T, R, F, G, S>(
     shown: &T,
     rows: &R,

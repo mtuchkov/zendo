@@ -1,8 +1,9 @@
 //! What the root asks of the docs group about the editor in front, to decide: plain answers, so that
 //! the root reads no type of the editor and no reader of it (COMP-2, VIEW-1, #290). The editor
-//! answers each from its own model; the decisions are messages of the editor, and the screen draws
-//! from the view of the editor.
+//! answers each from its own model; the decisions are messages of the editor. Each answer that has a
+//! form for one pass is that form for the pass in front (`editor_pass_queries.rs`).
 use super::Docs;
+use crate::core::editor::Pass;
 use crate::core::shared::state::LastDoc;
 use chrono::{DateTime, Local};
 use std::path::{Path, PathBuf};
@@ -11,12 +12,12 @@ use std::time::{Duration, Instant};
 impl Docs {
     /// The editor in front is in write mode (ACTIVE-2).
     pub fn writing(&self) -> bool {
-        self.writer.writing()
+        self.writes_in(Pass::Front)
     }
 
     /// A float with a new note is open (FLOAT-1).
     pub fn float_open(&self) -> bool {
-        self.writer.float_open()
+        self.float_in(Pass::Front)
     }
 
     /// The open float shows the error that turned the notes off (PROFILE-16).
@@ -26,7 +27,7 @@ impl Docs {
 
     /// The file of the text of the editor in front; none before the first save of a new note.
     pub fn edit_path(&self) -> Option<&PathBuf> {
-        self.writer.path()
+        self.path_in(Pass::Front)
     }
 
     /// The question before the undo of an external change is open (UNDO-12).
@@ -36,7 +37,7 @@ impl Docs {
 
     /// When the user opened the float that is open (FLOAT-7, FLOAT-19).
     pub fn float_opened(&self) -> Option<DateTime<Local>> {
-        self.writer.float_opened()
+        self.float_opened_in(Pass::Front)
     }
 
     /// The thread that answers at the mark of "say it here", while the mark is on.
@@ -46,7 +47,7 @@ impl Docs {
 
     /// The first row of the screen of the editor in front.
     pub fn read_scroll(&self) -> usize {
-        self.writer.read_scroll()
+        self.read_scroll_in(Pass::Front)
     }
 
     /// The read cursor of the editor in front: a row and a char of the shown text.
@@ -56,7 +57,7 @@ impl Docs {
 
     /// Read mode has a selection.
     pub fn read_selects(&self) -> bool {
-        self.writer.read_selects()
+        self.read_selects_in(Pass::Front)
     }
 
     /// The selection of read mode, start before end, both ends in it.
@@ -128,7 +129,7 @@ impl Docs {
 
     /// The source lines of the text of the editor in front.
     pub fn edit_lines(&self) -> &[String] {
-        self.writer.edit_lines()
+        self.lines_in(Pass::Front)
     }
 
     /// The source line `row` of the text of the editor in front.
@@ -138,12 +139,12 @@ impl Docs {
 
     /// The text of the editor in front.
     pub fn edit_text(&self) -> String {
-        self.writer.edit_text()
+        self.text_in(Pass::Front)
     }
 
     /// The cursor of write mode of the editor in front: a source line and a char.
     pub fn edit_cursor(&self) -> (usize, usize) {
-        self.writer.edit_cursor()
+        self.cursor_in(Pass::Front)
     }
 
     /// The other end of the selection of write mode; the cursor while no text is selected.
@@ -153,7 +154,7 @@ impl Docs {
 
     /// The selection of write mode, start before end, when it is not empty.
     pub fn edit_selection(&self) -> Option<((usize, usize), (usize, usize))> {
-        self.writer.edit_selection()
+        self.selection_in(Pass::Front)
     }
 
     /// The text of the selection of write mode.
@@ -168,7 +169,7 @@ impl Docs {
 
     /// The version of the text of the editor in front: a new edit gives a new one.
     pub fn edit_version(&self) -> u64 {
-        self.writer.edit_version()
+        self.version_in(Pass::Front)
     }
 
     /// The document that the note pane holds and the version of its text (DOC-1).
@@ -183,7 +184,7 @@ impl Docs {
 
     /// The time of the last change of the text of the editor in front by a key.
     pub fn last_edit(&self) -> Option<Instant> {
-        self.writer.last_edit()
+        self.last_edit_in(Pass::Front)
     }
 
     /// The time since that change at `now`; a text that no key changed is idle since ever.
@@ -193,7 +194,7 @@ impl Docs {
 
     /// The text of the editor in front has a change that no save wrote.
     pub fn edit_dirty(&self) -> bool {
-        self.writer.edit_dirty()
+        self.save_in(Pass::Front).dirty
     }
 
     /// The next undo of the editor in front takes back a change of another writer (UNDO-12).

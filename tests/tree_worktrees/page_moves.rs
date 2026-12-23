@@ -9,7 +9,7 @@ use std::ops::Range;
 use std::path::PathBuf;
 use std::{fs, iter};
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Mode, Msg, fit, info};
+use zendo::core::app::{Focus, Mode, Msg, info};
 use zendo::core::editor::{DocumentChange, Msg as EditorMsg, read};
 use zendo::core::{editor, ui};
 use zendo::runtime::Driver;
@@ -229,7 +229,7 @@ fn read_pages(name: &str, whole: bool, down: usize) -> (Vec<(usize, usize)>, boo
         key(&mut a, KeyCode::PageDown);
         draw(&mut a, 100, 40);
         let cursor = query::docs(&a).writer().reader().cursor();
-        label |= fit::shown(&a, editor::Pass::Front).text[cursor.0].trim() == "rust";
+        label |= common::shown(&a, editor::Pass::Front).text[cursor.0].trim() == "rust";
         places.push(cursor);
     }
     let _ = fs::remove_dir_all(&root);
@@ -397,7 +397,7 @@ async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
     );
     read_view_is(
         &a,
-        &fit::shown(&a, editor::Pass::Front).text.to_vec(),
+        &common::shown(&a, editor::Pass::Front).text.to_vec(),
         "the window has the new rows",
     );
     let _ = fs::remove_dir_all(&root);
@@ -432,7 +432,7 @@ fn text_on_screen(a: &mut Driver) -> (Vec<String>, usize) {
             .1
             .height,
     );
-    let text = fit::shown(a, editor::Pass::Front).text.to_vec();
+    let text = common::shown(a, editor::Pass::Front).text.to_vec();
     (
         text[scroll..(scroll + height).min(text.len())].to_vec(),
         query::docs(a).writer().reader().row() - scroll,

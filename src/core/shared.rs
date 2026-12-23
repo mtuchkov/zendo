@@ -30,6 +30,7 @@ pub mod board;
 pub mod chip_text;
 pub mod codex_home;
 pub mod disk;
+pub mod doc_facts;
 pub mod history;
 pub mod input_view;
 pub mod items;

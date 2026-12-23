@@ -8,7 +8,7 @@ use ratatui::layout::Rect;
 use std::fs;
 use std::rc::Rc;
 use zendo::core::app::query;
-use zendo::core::app::{App, Focus, Msg, fit, overlays};
+use zendo::core::app::{App, Focus, Msg, overlays};
 use zendo::core::editor;
 use zendo::core::editor::read;
 use zendo::core::shared::state::Recap;
@@ -207,7 +207,7 @@ async fn the_core_handles_a_click_without_a_frame() {
         width: 100,
         height: 30,
     });
-    let rows = fit::shown(&a, editor::Pass::Front).text.clone();
+    let rows = common::shown(&a, editor::Pass::Front).text.clone();
     let row = rows
         .iter()
         .position(|text| text.starts_with("line 3 "))
@@ -352,7 +352,7 @@ async fn update_moves_the_cursor_by_screen_rows() {
         height: 30,
     });
     a.open_file(root.join(A));
-    let rows = fit::shown(&a, editor::Pass::Front).text.to_vec();
+    let rows = common::shown(&a, editor::Pass::Front).text.to_vec();
     let first = rows
         .iter()
         .position(|text| text.starts_with("word"))
@@ -409,7 +409,7 @@ async fn a_match_opens_at_its_row_in_a_narrow_pane() {
     typ(&mut a, "target");
     a.settle_find();
     key(&mut a, KeyCode::Enter);
-    let shown = fit::shown(&a, editor::Pass::Front);
+    let shown = common::shown(&a, editor::Pass::Front);
     let row = shown
         .text
         .iter()
@@ -448,7 +448,7 @@ async fn the_rows_of_the_model_follow_the_head_the_text_and_the_width() {
     });
     a.open_file(root.join(rel));
     a.focus_on(Focus::Note);
-    let model = |a: &Driver| fit::shown(a, editor::Pass::Front);
+    let model = |a: &Driver| common::shown(a, editor::Pass::Front);
     let same_as_view = |a: &Driver, when: &str| {
         let kept = model(a);
         read_view_is(
@@ -529,7 +529,7 @@ async fn the_rows_of_a_code_file_are_in_the_model() {
         before,
         "`update` takes the rows of the code from the model: no render, no geometry"
     );
-    let model = fit::shown(&a, editor::Pass::Front).text.to_vec();
+    let model = common::shown(&a, editor::Pass::Front).text.to_vec();
     read_view_is(&a, &model, "the rows of the model are the rows of the view");
     assert!(model.len() > 40, "the lines wrap: {}", model.len());
     let _ = fs::remove_dir_all(&root);
@@ -553,7 +553,7 @@ async fn the_file_of_a_step_opens_at_the_row_of_its_line() {
         height: 30,
     });
     open_step(&mut a, A, Some(15));
-    let shown = fit::shown(&a, editor::Pass::Front);
+    let shown = common::shown(&a, editor::Pass::Front);
     let row = shown
         .text
         .iter()
@@ -584,7 +584,7 @@ async fn a_step_past_the_end_opens_at_the_last_row() {
     });
     // The file has five lines: line 6 is the first one past its end.
     open_step(&mut a, A, Some(6));
-    let last = *fit::shown(&a, editor::Pass::Front)
+    let last = *common::shown(&a, editor::Pass::Front)
         .rows
         .last()
         .expect("rows");

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 use std::{env, fs};
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Mode, fit, overlays};
+use zendo::core::app::{Focus, Mode, overlays};
 
 use zendo::core::shared::note::Note;
 use zendo::core::{app as core_app, docs, editor, find, library, ui};
@@ -407,10 +407,10 @@ async fn the_preview_shows_the_match_and_enter_opens_at_it() {
     );
     draw(&mut a, 140, 40);
     assert!(
-        fit::shown(&a, editor::Pass::Front).text[query::docs(&a).writer().reader().row()]
+        common::shown(&a, editor::Pass::Front).text[query::docs(&a).writer().reader().row()]
             .contains("coffee"),
         "the cursor on the match: {}",
-        fit::shown(&a, editor::Pass::Front).text[query::docs(&a).writer().reader().row()]
+        common::shown(&a, editor::Pass::Front).text[query::docs(&a).writer().reader().row()]
     );
     let _ = fs::remove_dir_all(&root);
 }
@@ -745,12 +745,12 @@ async fn a_new_width_under_a_full_screen_terminal_renders_a_window() {
     all[0] = (A, Box::leak(format!("# Alpha\n\n{note}").into_boxed_str()));
     let root = repo("find-resize-hidden", &all);
     let mut a = under_a_terminal(&root);
-    let wide = fit::shown(&a, editor::Pass::Front).text.to_vec();
+    let wide = common::shown(&a, editor::Pass::Front).text.to_vec();
     a.send(Msg::Resize {
         width: 44,
         height: 30,
     });
-    let narrow = fit::shown(&a, editor::Pass::Front).text.to_vec();
+    let narrow = common::shown(&a, editor::Pass::Front).text.to_vec();
     let rendered = query::docs(&a).writer().renders();
     a.stop_all();
     let _ = fs::remove_dir_all(&root);

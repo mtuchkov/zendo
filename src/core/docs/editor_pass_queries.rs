@@ -4,6 +4,7 @@
 //! editor answers each from its own model.
 use super::Docs;
 use crate::core::editor::Pass;
+use crate::core::shared::doc_facts::{CodeRun, Save};
 use crate::text::decor::Ask;
 use chrono::{DateTime, Local};
 use ratatui::layout::Rect;
@@ -84,7 +85,7 @@ impl Docs {
 
     /// The state of the save of the editor of the pass: a change that no save wrote, the time of the
     /// last save of this run, and whether the text has a file.
-    pub fn save_in(&self, pass: Pass) -> (bool, Option<DateTime<Local>>, bool) {
+    pub fn save_in(&self, pass: Pass) -> Save {
         self.writer.save_in(pass)
     }
 
@@ -112,11 +113,7 @@ impl Docs {
     /// The run of code of the line `line` of the code file `path` while the note pane holds it
     /// with the text `text` there (LINK-5): its language, whether every line highlights, the line
     /// in the run and the hashes of its chunks.
-    pub fn code_line_run(
-        &self,
-        at: (&Path, usize),
-        text: &str,
-    ) -> Option<(String, bool, usize, Vec<u64>)> {
+    pub fn code_line_run(&self, at: (&Path, usize), text: &str) -> Option<CodeRun> {
         self.writer.code_line_run(at, text)
     }
 }

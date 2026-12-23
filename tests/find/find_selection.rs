@@ -6,7 +6,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Mode, fit, overlays};
+use zendo::core::app::{Focus, Mode, overlays};
 use zendo::core::editor;
 use zendo::core::editor::read;
 use zendo::runtime::Driver as App;
@@ -29,7 +29,7 @@ fn open(name: &str) -> (PathBuf, App) {
 
 /// The row of read mode that starts with `text`.
 fn row(a: &App, text: &str) -> usize {
-    fit::shown(a, editor::Pass::Front)
+    common::shown(a, editor::Pass::Front)
         .text
         .iter()
         .position(|l| l.trim_start().starts_with(text))
@@ -40,7 +40,7 @@ fn row(a: &App, text: &str) -> usize {
 fn select_and_find(a: &mut App, from: usize, to: usize) {
     a.reader(read::Msg::Place { row: from, col: 0 });
     a.reader(read::Msg::Select);
-    let end = fit::shown(a, editor::Pass::Front).text[to]
+    let end = common::shown(a, editor::Pass::Front).text[to]
         .trim_end()
         .chars()
         .count()

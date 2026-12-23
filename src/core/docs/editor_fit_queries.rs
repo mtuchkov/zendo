@@ -83,3 +83,7 @@ impl Docs {
         self.writer.read_places_moved_in(pass, places, head)
     }
 }
+
+#[cfg(test)]
+#[path = "editor_fit_queries_tests.rs"]
+mod tests;

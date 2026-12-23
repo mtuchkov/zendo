@@ -52,15 +52,15 @@ fn the_editor_asks_for_the_code_of_its_window() {
 fn the_editor_tells_the_run_of_a_line_of_its_code_file() {
     let w = writer_on("/r/a.rs", &["fn main() {", "    let x = 1;", "}"]);
     let path = Path::new("/r/a.rs");
-    let (lang, _, line, hashes) = w
+    let run = w
         .code_line_run((path, 1), "    let x = 1;")
         .expect("the run of the line");
     assert_eq!(
-        (lang.as_str(), line),
+        (run.lang.as_str(), run.line),
         ("rs", 1),
         "the language of the extension"
     );
-    assert!(!hashes.is_empty());
+    assert!(!run.hashes.is_empty());
     assert_eq!(w.code_line_run((path, 1), "other text"), None);
     assert_eq!(
         w.code_line_run((Path::new("/r/b.rs"), 1), "    let x = 1;"),

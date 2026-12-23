@@ -1,5 +1,6 @@
 //! The answers of the editor for one pass, without an app (COMP-2, COMP-4).
 use crate::core::editor::{Mode, Msg, Pass, Say, Writer, update};
+use crate::core::shared::doc_facts::Save;
 use crate::testing;
 use ratatui::layout::Rect;
 use std::path::PathBuf;
@@ -64,7 +65,7 @@ fn the_error_of_the_float_is_of_the_front() {
     assert_eq!(w.float_error_in(Pass::Front).as_deref(), Some("no notes"));
 }
 
-// COMP-2, VIEW-1: the edit, the version, the save and the selections of each pass are plain
+// COMP-2, COMP-4, VIEW-1: the edit, the version, the save and the selections of each pass are plain
 // answers that follow the messages of the editor.
 #[test]
 fn each_pass_answers_with_its_edit_and_its_save() {
@@ -74,20 +75,26 @@ fn each_pass_answers_with_its_edit_and_its_save() {
     update(&mut w, Msg::Mode(Mode::Write), at);
     let before = w.version_in(Pass::Screen);
     assert_eq!(w.last_edit_in(Pass::Screen), None);
-    assert_eq!(w.save_in(Pass::Front), (false, None, true));
+    let clean = Save {
+        dirty: false,
+        saved_at: None,
+        file: true,
+    };
+    assert_eq!(w.save_in(Pass::Front), clean);
     update(&mut w, Msg::TypeStr("x".into()), at);
     update(&mut w, Msg::Touch, at);
     assert!(w.version_in(Pass::Front) > before);
     assert_eq!(w.last_edit_in(Pass::Front), Some(at.instant));
-    assert!(w.save_in(Pass::Front).0, "a change that no save wrote");
+    assert!(w.save_in(Pass::Front).dirty, "a change that no save wrote");
     let saved = Msg::Saved {
         path: "/r/a.md".into(),
     };
     update(&mut w, saved, at);
-    assert_eq!(w.save_in(Pass::Front).1, Some(at.local));
+    assert_eq!(w.save_in(Pass::Front).saved_at, Some(at.local));
     assert!(!w.text_selected_in(Pass::Front));
-    w.editor_mut().anchor = Some((0, 0));
-    w.editor_mut().col = 2;
+    let row = w.cursor_in(Pass::Front).0;
+    update(&mut w, Msg::Anchor((0, 0)), at);
+    update(&mut w, Msg::Cursor { row, col: 2 }, at);
     assert!(w.text_selected_in(Pass::Front));
     assert!(!w.read_selects_in(Pass::Front));
     assert_eq!(w.read_scroll_in(Pass::Screen), w.read_scroll());
@@ -108,7 +115,7 @@ fn each_pass_answers_with_its_lines_and_its_cursor() {
         ((2, 2), (2, 0))
     );
     assert_eq!(w.selection_in(Pass::Front), None);
-    w.editor_mut().anchor = Some((0, 0));
+    update(&mut w, Msg::Anchor((0, 0)), at);
     assert_eq!(w.selection_in(Pass::Front), Some(((0, 0), (2, 0))));
     assert_eq!(w.selection_in(Pass::Screen), None);
 }

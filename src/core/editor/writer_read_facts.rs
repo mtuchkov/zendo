@@ -9,17 +9,15 @@ use std::rc::Rc;
 
 impl Writer {
     /// The rows of the read view of the key `key`, else no rows.
-    pub(super) fn rows_of(&self, key: Option<u64>) -> Rc<Geometry> {
-        self.document()
-            .filter(|d| Some(d.key()) == key)
-            .map_or_else(Rc::default, |d| Rc::clone(d.geometry()))
+    pub fn read_rows(&self, key: Option<u64>) -> Rc<Geometry> {
+        self.kept_rows(key).map_or_else(Rc::default, Rc::clone)
     }
 
     /// The rows of the read view of the key `key`, while the model has them.
-    pub(super) fn kept_rows(&self, key: Option<u64>) -> Option<&Geometry> {
+    pub(super) fn kept_rows(&self, key: Option<u64>) -> Option<&Rc<Geometry>> {
         self.document()
             .filter(|d| Some(d.key()) == key)
-            .map(|d| d.geometry().as_ref())
+            .map(|d| d.geometry())
     }
 
     /// The row `row` of the read view of the key `key` as plain text.
@@ -45,26 +43,26 @@ impl Writer {
 
     /// The selected rows; without a selection, the paragraph under the cursor.
     pub fn read_selection_rows(&self, key: Option<u64>) -> (usize, usize) {
-        let rows = self.rows_of(key);
+        let rows = self.read_rows(key);
         self.reader().selection_rows(&rows.text, &rows.note)
     }
 
     /// The text of the selection, or of the paragraph under the cursor, with no text of an
     /// annotation (DOC-19).
     pub fn read_selection_text(&self, key: Option<u64>) -> String {
-        let rows = self.rows_of(key);
+        let rows = self.read_rows(key);
         self.reader().selection_text(&rows.text, &rows.note)
     }
 
     /// The selection is in a table (PANES-34).
     pub fn read_selects_in_table(&self, key: Option<u64>) -> bool {
-        self.reader().table(&self.rows_of(key).text).is_some()
+        self.reader().table(&self.read_rows(key).text).is_some()
     }
 
     /// The selected rows as a query of the find panel: a new line before a row that starts a source
     /// line, else a space (FIND-19).
     pub fn read_seed(&self, key: Option<u64>) -> String {
-        let rows = self.rows_of(key);
+        let rows = self.read_rows(key);
         let Some(parts) = self.reader().selected_text(&rows.text, &rows.note) else {
             return String::new();
         };
@@ -89,7 +87,7 @@ impl Writer {
             src.get(i)
                 .is_some_and(|l| !(l.trim().is_empty() || (i == 0 && l.starts_with("# "))))
         };
-        let rows = &self.rows_of(key).rows;
+        let rows = &self.read_rows(key).rows;
         let lo = rows.iter().rposition(|r| *r <= a).unwrap_or(0);
         let row = rows.get(lo).copied().unwrap_or(0);
         let lo = (0..rows.len())

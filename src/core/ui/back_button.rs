@@ -1,7 +1,7 @@
 //! The back button of the navigation history: left of the line where the last move landed, while
 //! that place is the current one, in read mode, in the margin of the note pane
 //! (docs/zendo/panes/jumps.md: JUMP-1, JUMP-2; docs/zendo/panes/history.md).
-use super::{App, Cache, Focus, Frame, Paragraph, Rect, Style, Theme, read_geometry};
+use super::{App, Cache, Focus, Frame, Paragraph, Rect, Style, Theme, read_key_in};
 use crate::core::app::jumps;
 use crate::core::app::query;
 use crate::text::select::Region;
@@ -32,10 +32,9 @@ pub(crate) fn draw_back(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme) {
     ) else {
         return;
     };
-    let Some(rows) = read_geometry(app, pass, pane) else {
-        return;
-    };
-    let Some(&row) = rows.rows.get((line as usize).saturating_sub(1)) else {
+    let key = read_key_in(app, pass, pane);
+    let line = (line as usize).saturating_sub(1);
+    let Some(row) = query::docs(app).read_row_of_line(key, line) else {
         return;
     };
     let Some(dy) = row

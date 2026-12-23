@@ -1740,6 +1740,11 @@ digraph app {
     "core::shared::disk::Source" [label="Source"];
     "core::shared::disk::Opened" [label="Opened"];
   }
+  subgraph "cluster_core::shared::doc_facts" {
+    label="core::shared::doc_facts";
+    "core::shared::doc_facts::Save" [label="Save"];
+    "core::shared::doc_facts::CodeRun" [label="CodeRun"];
+  }
   subgraph "cluster_core::shared::file_op" {
     label="core::shared::file_op";
     "core::shared::file_op::FileOp" [label="FileOp"];
@@ -6058,7 +6063,6 @@ digraph app {
   "core::app::fit::fn" -> "core::app::work::review::fn" [label="uses"];
   "core::app::fit::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::fit::fn" -> "core::docs::Docs" [label="reads"];
-  "core::app::fit::fn" -> "core::editor::geometry::Geometry" [label="uses"];
   "core::app::fit::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::fit::fn" -> "core::editor::read::Msg" [label="uses"];
   "core::app::fit::fn" -> "core::editor::Msg" [label="uses"];
@@ -8641,6 +8645,9 @@ digraph app {
   "core::docs::Docs" -> "core::logs::Kept" [label="uses"];
   "core::docs::Docs" -> "core::logs::Msg" [label="uses"];
   "core::docs::Docs" -> "core::logs::Out" [label="uses"];
+  "core::docs::Docs" -> "core::shared::doc_facts::Save" [label="reads"];
+  "core::docs::Docs" -> "core::shared::doc_facts::Save" [label="uses"];
+  "core::docs::Docs" -> "core::shared::doc_facts::CodeRun" [label="uses"];
   "core::docs::Docs" -> "core::shared::file_op::FileOp" [label="uses"];
   "core::docs::Docs" -> "core::shared::large_draw::Draw" [label="uses"];
   "core::docs::Docs" -> "core::shared::latest::Ticket" [label="uses"];
@@ -8821,6 +8828,9 @@ digraph app {
   "core::editor::writer::Writer" -> "core::editor::writer::notes::Asks" [label="has"];
   "core::editor::writer::Writer" -> "core::editor::writer::notes::Asks" [label="reads"];
   "core::editor::writer::Writer" -> "core::editor::writer::place_facts::fn" [label="uses"];
+  "core::editor::writer::Writer" -> "core::shared::doc_facts::Save" [label="reads"];
+  "core::editor::writer::Writer" -> "core::shared::doc_facts::Save" [label="uses"];
+  "core::editor::writer::Writer" -> "core::shared::doc_facts::CodeRun" [label="uses"];
   "core::editor::writer::Writer" -> "core::shared::latest::Ticket" [label="uses"];
   "core::editor::writer::Writer" -> "core::shared::latest::Latest" [label="reads"];
   "core::editor::writer::Writer" -> "core::shared::state::LastDoc" [label="uses"];
@@ -11030,7 +11040,6 @@ digraph app {
   "core::ui::read_plan::fn" -> "core::app::fn" [label="uses"];
   "core::ui::read_plan::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::read_plan::fn" -> "core::docs::Docs" [label="reads"];
-  "core::ui::read_plan::fn" -> "core::editor::geometry::Geometry" [label="uses"];
   "core::ui::read_plan::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::ui::read_plan::fn" -> "core::editor::writer::pass::Seen" [label="reads"];
   "core::ui::read_plan::fn" -> "core::editor::writer::Writer" [label="reads"];
@@ -11155,6 +11164,8 @@ digraph app {
   "core::ui::status::fn" -> "core::pointer::Shown" [label="reads"];
   "core::ui::status::fn" -> "core::rekey::view::Shown" [label="reads"];
   "core::ui::status::fn" -> "core::rekey::Rekey" [label="reads"];
+  "core::ui::status::fn" -> "core::shared::doc_facts::Save" [label="reads"];
+  "core::ui::status::fn" -> "core::shared::doc_facts::Save" [label="uses"];
   "core::ui::status::fn" -> "core::shared::state::State" [label="reads"];
   "core::ui::status::fn" -> "core::shared::structure::Structure" [label="uses"];
   "core::ui::status::fn" -> "core::shared::fn" [label="uses"];

@@ -1,9 +1,9 @@
 //! What the parent asks of the editor in front to decide (COMP-2, VIEW-1): plain answers about the
 //! mode, the float, the mark of "say it here", the read cursor and the text of write mode. The
 //! answers name no type of the model: the parent decides from them, and changes the editor only by
-//! its messages. The screen draws from the view (`Writer::view`), not from these.
-use super::Writer;
-use crate::core::editor::Mode;
+//! its messages. Each answer that has a form for one pass is that form for the pass in front, so
+//! that one code path answers (`writer_pass_facts.rs`).
+use super::{Pass, Writer};
 use crate::core::shared::state::LastDoc;
 use chrono::{DateTime, Local};
 use std::path::Path;
@@ -11,12 +11,12 @@ use std::path::Path;
 impl Writer {
     /// The editor in front is in write mode: the float, or the note pane in write mode (ACTIVE-2).
     pub fn writing(&self) -> bool {
-        self.mode() == Mode::Write
+        self.writes_in(Pass::Front)
     }
 
     /// A float with a new note is open (FLOAT-1).
     pub fn float_open(&self) -> bool {
-        self.float.is_some()
+        self.float_in(Pass::Front)
     }
 
     /// The open float shows the error that turned the notes off, in place of the note (PROFILE-16).
@@ -27,7 +27,7 @@ impl Writer {
     /// When the user opened the float that is open: the float of a title is the float of that time
     /// (FLOAT-7, FLOAT-19).
     pub fn float_opened(&self) -> Option<DateTime<Local>> {
-        self.float.as_ref().map(|f| f.opened)
+        self.float_opened_in(Pass::Front)
     }
 
     /// The thread that answers at the mark of "say it here", while the mark is on.
@@ -37,7 +37,7 @@ impl Writer {
 
     /// The first row of the screen of the editor in front.
     pub fn read_scroll(&self) -> usize {
-        self.reader().scroll()
+        self.read_scroll_in(Pass::Front)
     }
 
     /// The read cursor of the editor in front: a row and a char of the shown text.
@@ -47,7 +47,7 @@ impl Writer {
 
     /// Read mode has a selection: the read cursor has another end.
     pub fn read_selects(&self) -> bool {
-        self.reader().anchor().is_some()
+        self.read_selects_in(Pass::Front)
     }
 
     /// The selection of read mode, start before end, both ends in it.
@@ -82,7 +82,7 @@ impl Writer {
 
     /// The source lines of the text of the editor in front.
     pub fn edit_lines(&self) -> &[String] {
-        &self.editor().lines
+        self.lines_in(Pass::Front)
     }
 
     /// The source line `row` of the text of the editor in front.
@@ -92,13 +92,12 @@ impl Writer {
 
     /// The text of the editor in front.
     pub fn edit_text(&self) -> String {
-        self.editor().text()
+        self.text_in(Pass::Front)
     }
 
     /// The cursor of write mode of the editor in front: a source line and a char.
     pub fn edit_cursor(&self) -> (usize, usize) {
-        let e = self.editor();
-        (e.row, e.col)
+        self.cursor_in(Pass::Front)
     }
 
     /// The other end of the selection of write mode; the cursor while no text is selected.
@@ -109,7 +108,7 @@ impl Writer {
 
     /// The selection of write mode, start before end, when it is not empty.
     pub fn edit_selection(&self) -> Option<((usize, usize), (usize, usize))> {
-        self.editor().selection()
+        self.selection_in(Pass::Front)
     }
 
     /// The text of the selection of write mode.
@@ -124,7 +123,7 @@ impl Writer {
 
     /// The version of the text of the editor in front: a new edit gives a new one.
     pub fn edit_version(&self) -> u64 {
-        self.editor().version()
+        self.version_in(Pass::Front)
     }
 
     /// The document that the note pane holds and the version of its text (DOC-1).
@@ -139,7 +138,7 @@ impl Writer {
 
     /// The text of the editor in front has a change that no save wrote.
     pub fn edit_dirty(&self) -> bool {
-        self.editor().dirty
+        self.save_in(Pass::Front).dirty
     }
 
     /// The next undo of the editor in front takes back a change of another writer (UNDO-12).

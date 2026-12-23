@@ -17,7 +17,7 @@ impl Writer {
         src: &[String],
         at: (usize, usize),
     ) -> (usize, usize) {
-        let rows = self.rows_of(key);
+        let rows = self.read_rows(key);
         shown_to_source_in(&rows.text, &rows.rows, (&rows.code, &rows.note), src, at)
     }
 
@@ -29,7 +29,7 @@ impl Writer {
         src: &[String],
         at: (usize, usize),
     ) -> (usize, usize) {
-        let rows = self.rows_of(key);
+        let rows = self.read_rows(key);
         source_to_shown_in(&rows.text, &rows.rows, (&rows.code, &rows.note), src, at)
     }
 

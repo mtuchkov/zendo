@@ -106,3 +106,24 @@ fn the_editor_tells_the_comments_of_its_held_code_file() {
     assert_eq!(w.read_comments(&path, version + 1), None, "another version");
     assert_eq!(w.read_comments(Path::new("/r/b.rs"), version), None);
 }
+
+// NOTE-28: on rows that are not the lines, a wrapped item, a place maps to its own source line and
+// back: the map follows the rows.
+#[test]
+fn the_map_follows_rows_that_are_not_the_lines() {
+    let lines = [
+        "- one two three four five six seven eight nine ten eleven",
+        "",
+        "twelve",
+    ];
+    let w = writer_of(&lines);
+    let key = Some(1);
+    let shown = w.read_to_shown(key, &src(&lines), (2, 1));
+    assert!(shown.0 > 2, "the item wraps: {shown:?}");
+    assert_eq!(w.read_to_source(key, &src(&lines), shown), (2, 1));
+    assert_eq!(
+        w.read_to_source(key, &src(&lines), (1, 0)).0,
+        0,
+        "the second row of the item"
+    );
+}

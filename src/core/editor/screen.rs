@@ -1,9 +1,7 @@
 //! The view of the editor (COMP-1, VIEW-1): what the screen draws of the editor of one pass, as
 //! plain data: the read cursor, the selection of read mode and the scroll, the mode, and the state
 //! of the save. It reads the writer and changes nothing; the screen takes these values from it, not
-//! from the reader or the draft of the model. One module of the screen still waits: `ui::code_hover`
-//! takes the scroll of the editor in front from its reader, since the view would make it name the
-//! pass (#290).
+//! from the reader or the draft of the model.
 use super::{Mode, Pass, Pos, Writer};
 use chrono::{DateTime, Local};
 

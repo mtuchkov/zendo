@@ -9,7 +9,6 @@ use crate::core::editor::read;
 use crate::core::ui::{ScreenLayout, WritePlan};
 use crate::core::{agent, docs, editor, rekey as core_rekey, side, terms_io, ui};
 use crate::text::decor::Decor;
-use std::rc::Rc;
 
 /// Draw the screen at the time `at`, which the runtime reads for each frame (VIEW-2, VIEW-8),
 /// with the cache of the view `decor`, which the runtime fills (DOC-3).
@@ -194,15 +193,6 @@ pub(crate) fn read_model(app: &mut App, cmds: &mut Commands) -> Option<u64> {
         .then(|| lay.note_area().unwrap_or_else(|| lay.main()));
     area.and_then(|area| model::fit_document(app, cmds, Pass::Front, area))
         .or_else(|| shown_key(app, Pass::Front))
-}
-
-/// The read view of the open document as the screen has it now: the rows of the note pane, or of
-/// the main area while the note pane does not show; before the model has them, none. The core asks
-/// the editor by `shown_key`; the tests read the rows whole.
-pub fn shown(app: &App, pass: Pass) -> Rc<editor::Geometry> {
-    let lay = ui::layout(app, pass);
-    let area = lay.note_area().unwrap_or_else(|| lay.main());
-    ui::read_geometry(app, pass, area).unwrap_or_default()
 }
 
 /// The key of the rows of the read view of the open document as the screen has it now: the rows

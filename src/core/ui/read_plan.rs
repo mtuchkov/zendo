@@ -5,7 +5,6 @@ use super::{
 };
 use crate::core::app::query;
 use crate::core::app::{DEFAULT_WORDS, info};
-use crate::core::editor;
 use crate::text::decor::Decor;
 use crate::text::editor::Editor;
 use std::borrow::Cow;
@@ -92,18 +91,6 @@ pub fn read_body(app: &App, pass: Pass, note: &Facts<'_>) -> u64 {
         || memo::text_stamp(note),
         |editor| seen.held_hash().unwrap_or_else(|| version(editor)),
     )
-}
-
-/// The rows of the read view of the open document in `area`: the ones of the model when they are
-/// of this text, head and width (DOC-2); none before the model has them, which no view renders.
-pub fn read_geometry(app: &App, pass: Pass, area: Rect) -> Option<Rc<editor::Geometry>> {
-    let key = read_key_in(app, pass, area)?;
-    query::docs(app)
-        .writer()
-        .seen(pass)
-        .document()
-        .filter(|d| d.key() == key)
-        .map(|d| Rc::clone(d.geometry()))
 }
 
 /// The key of the rows of the read view of the open document in `area`: none while no document

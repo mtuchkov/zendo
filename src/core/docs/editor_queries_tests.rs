@@ -147,3 +147,57 @@ fn the_group_gives_each_answer_of_the_editor() {
         "the note pane holds it"
     );
 }
+
+/// The group with a document of read mode of the key 1 at `path` with the lines `lines`.
+fn read_on(path: &str, lines: &[&str]) -> Docs {
+    let mut d = Docs::default();
+    let src = lines
+        .iter()
+        .map(|l| (l.to_string(), markdown::Mark::None))
+        .collect();
+    let change = DocumentChange {
+        key: 1,
+        path: path.into(),
+        src,
+        body: None,
+        width: 40,
+        head: vec![],
+        limit: None,
+        live: None,
+    };
+    edit(&mut d, editor::Msg::Document(Box::new(change)));
+    d
+}
+
+// COMP-2, COMP-4, NOTE-19, PANES-34, FIND-19, DOC-19: the group answers with the rows of read mode
+// of the key and with the selection in them as the editor does; rows of another key are no rows.
+#[test]
+fn the_group_gives_the_rows_of_read_mode_of_a_key() {
+    let lines = ["one two", "", "three"];
+    let mut d = read_on("/r/a.md", &lines);
+    d.update(Msg::Reader(read::Msg::Place { row: 0, col: 0 }), now());
+    d.update(Msg::Reader(read::Msg::Select), now());
+    d.update(Msg::Reader(read::Msg::MoveRows { by: 2 }), now());
+    let src: Vec<String> = lines.map(String::from).to_vec();
+    let key = Some(1);
+    assert_eq!(d.read_row_text(key, 2), Some("three"));
+    assert_eq!(d.read_row_of_line(key, 2), Some(2));
+    assert!(!d.read_row_is_note(key, 0));
+    assert_eq!(d.read_head_rows(key), 0);
+    assert_eq!(d.read_selection_rows(key), (0, 2));
+    assert_eq!(d.read_selection_text(key), "one two\n\nt");
+    let seed = d.read_seed(key);
+    assert!(seed.starts_with("one two\n"), "{seed:?}");
+    assert!(!d.read_selects_in_table(key));
+    assert_eq!(d.read_source_lines(key, &src, (2, 2)), (2, 2));
+    let other = Some(2);
+    assert_eq!(
+        (d.read_row_text(other, 2), d.read_row_of_line(other, 2)),
+        (None, None)
+    );
+    assert_eq!(
+        (d.read_selection_text(other), d.read_seed(other)),
+        (String::new(), String::new())
+    );
+    assert_eq!(d.read_source_lines(other, &src, (2, 2)), (0, 0));
+}

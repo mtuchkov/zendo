@@ -57,3 +57,7 @@ impl Docs {
         self.writer.read_comments(path, version)
     }
 }
+
+#[cfg(test)]
+#[path = "editor_map_queries_tests.rs"]
+mod tests;
