@@ -220,8 +220,8 @@ origin/main HEAD` (`main` has no perf test, and the test of the stack needs its 
   Guard 1 (step 3) makes the group rule of `tests/governance/pillars.rs` independent of the layout:
   today only `x/mod.rs` makes a group, so the children with models of `codenav::nav`,
   `docs::tabs`, `docs::library` and `agent::chat_input` (`composer`, whose `update` sits in
-  `composer_msg` and `window`, and `tools`; `x.rs` + `x/`) count to their parent; it will change
-  numbers, because they become components.
+  `chat_input.rs`, `composer_msg` and `window`, and `tools`; `x.rs` + `x/`) count to their parent;
+  it will change numbers, because they become components.
   The door check (`the_parents_open_no_door_into_their_children` of `core_update.rs`) names its
   parents by hand: the list lacks `Sound`, `CodeNav` and `Leaving` (0 doors today) and cannot take
   `Look` by name (two other structs are named `Look`); guard 1 should derive it from the groups.

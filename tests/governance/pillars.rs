@@ -117,10 +117,34 @@ fn of_the_core(core: &Path) -> Result<BTreeMap<String, BTreeSet<String>>, String
         .collect();
     groups_in_place(&kids, &folders)?;
     one_group_each(&kids)?;
+    no_root_names(core, &kids, &folders)?;
     Ok(found
         .into_iter()
         .map(|(name, _, kids)| (name, kids))
         .collect())
+}
+
+/// An error for a child in `kids` with the name of a module that the `mod.rs` of `core` declares
+/// and that is no pillar of `folders` (`app`, `ui`, `version`): the checks would take the one for
+/// the other.
+fn no_root_names(
+    core: &Path,
+    kids: &[(&String, &PathBuf)],
+    folders: &BTreeMap<&str, &PathBuf>,
+) -> Result<(), String> {
+    let root = fs::read_to_string(core.join("mod.rs")).unwrap_or_default();
+    let root = syn::parse_file(&root).expect("the mod.rs of the core parses");
+    let names: BTreeSet<String> = declared(&root).into_iter().chain(parts(&root)).collect();
+    let clash = kids
+        .iter()
+        .find(|(kid, _)| names.contains(*kid) && !folders.contains_key(kid.as_str()));
+    clash.map_or(Ok(()), |(kid, dir)| {
+        Err(format!(
+            "the child `{kid}` of {} has the name of a module of the root of {}",
+            dir.display(),
+            core.display()
+        ))
+    })
 }
 
 /// An error for a name that is a child of more than one group, of the folders in `kids`.
@@ -264,26 +288,23 @@ fn outside(vis: &syn::Visibility) -> bool {
 }
 
 /// The modules of each group of a pillar with no visibility or `pub(self)` that define a model (a
-/// type with an `update`, MODEL-1), with the `mod.rs` that declares them.
+/// type with an `update`, MODEL-1, in the `mod.rs` of the group or in any of its private
+/// modules), with the `mod.rs` that declares them.
 fn hidden_components(core: &Path) -> Vec<String> {
     groups(core)
         .into_iter()
         .flat_map(|(_, dir)| {
             let private = parts(&mod_rs(&dir));
+            let files = private.iter().flat_map(|m| module_files(&dir, m));
+            let all: Vec<PathBuf> = iter::once(dir.join("mod.rs")).chain(files).collect();
+            let models = models_of(&trees(&all));
             private
                 .into_iter()
-                .filter(|m| defines_a_model(&dir, m))
+                .filter(|m| defined(&trees(&module_files(&dir, m))).any(|t| models.contains(&t)))
                 .map(|m| format!("{}: mod {m}", dir.join("mod.rs").display()))
                 .collect::<Vec<_>>()
         })
         .collect()
-}
-
-/// True when the files of the module `m` of the folder `dir` define a type that has an `update`.
-fn defines_a_model(dir: &Path, m: &str) -> bool {
-    let trees = trees(&module_files(dir, m));
-    let models = models_of(&trees);
-    defined(&trees).any(|t| models.contains(&t))
 }
 
 /// The files of the module `m` of the folder `dir`: `m.rs` and the files of `m/`.

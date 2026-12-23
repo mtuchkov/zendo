@@ -77,12 +77,20 @@ fn a_private_module_with_a_model_fails_the_guard() {
     let pillar = core.join("p");
     fs::create_dir_all(&pillar).unwrap();
     let files = [
-        ("mod.rs", "mod hidden;\nmod part;\npub(super) mod shown;\n"),
+        (
+            "mod.rs",
+            "mod hidden;\nmod part;\nmod sib;\nmod sib_msg;\npub(super) mod shown;\n",
+        ),
         (
             "hidden.rs",
             "pub struct H;\nimpl H { pub fn update(&mut self) {} }\n",
         ),
         ("part.rs", "pub(super) fn update(group: &mut super::G) {}\n"),
+        ("sib.rs", "pub struct Sib;\n"),
+        (
+            "sib_msg.rs",
+            "impl super::sib::Sib { pub fn update(&mut self) {} }\n",
+        ),
         (
             "shown.rs",
             "pub struct S;\nimpl S { pub fn update(&mut self) {} }\n",
@@ -93,9 +101,13 @@ fn a_private_module_with_a_model_fails_the_guard() {
     }
     let found = hidden_components(&core);
     let _ = fs::remove_dir_all(&core);
+    let main = pillar.join("mod.rs");
     assert_eq!(
         found,
-        [format!("{}: mod hidden", pillar.join("mod.rs").display())]
+        [
+            format!("{}: mod hidden", main.display()),
+            format!("{}: mod sib", main.display())
+        ]
     );
 }
 
@@ -233,11 +245,12 @@ fn a_model_under_a_flat_child_is_found() {
             ("p/mod.rs", "pub(super) mod f;\npub(super) mod g;\n"),
             (
                 "p/f.rs",
-                "pub(super) mod k;\npub(super) mod m;\npub(super) mod plain;\n\
-                 mod m_msg;\nmod part;\n",
+                "pub(super) mod k;\npub(super) mod m;\npub(super) mod n;\npub(super) mod plain;\n\
+                 mod m_msg;\nmod part;\nimpl n::N { pub fn update(&mut self) {} }\n",
             ),
             ("p/f/k.rs", model),
             ("p/f/m.rs", "pub struct M;\n"),
+            ("p/f/n.rs", "pub struct N;\n"),
             (
                 "p/f/m_msg.rs",
                 "impl super::m::M { pub fn update(&mut self) {} }\n",
@@ -255,7 +268,8 @@ fn a_model_under_a_flat_child_is_found() {
         found,
         [
             format!("{}: mod k", f.display()),
-            format!("{}: mod m", f.display())
+            format!("{}: mod m", f.display()),
+            format!("{}: mod n", f.display())
         ]
     );
 }
@@ -289,7 +303,8 @@ fn the_names_of_the_groups_are_their_own() {
     assert!(fine.is_ok(), "{fine:?}");
 }
 
-// COMP-1: a name is a child of one group only, and the name of a group is a child only in the
+// COMP-1: a name is a child of one group only, no child has the name of a module of the root of
+// `src/core` that is no pillar (`app`, `version`), and the name of a group is a child only in the
 // folder of its parent: a child of `p` named as the pillar `q`, a child of two groups, and two
 // pillars that name each other as children fail, so `module_in` cannot loop.
 #[test]
@@ -319,6 +334,23 @@ fn a_name_is_a_child_of_one_group_only() {
         ],
     );
     let two = of_the_core(&core).expect_err("`x` is a child of `p` and of `q`");
+    write_all(
+        &core,
+        &[
+            (
+                "mod.rs",
+                "pub mod app;\npub mod p;\npub mod q;\npub mod version;\n",
+            ),
+            ("app/mod.rs", ""),
+            ("version.rs", ""),
+            ("p/mod.rs", "pub(super) mod app;\npub(super) mod version;\n"),
+            ("p/app.rs", ""),
+            ("p/version.rs", ""),
+        ],
+    );
+    let root = of_the_core(&core).expect_err("the children `app` and `version` of `p`");
+    write_all(&core, &[("p/mod.rs", "pub(super) mod version;\n")]);
+    let file = of_the_core(&core).expect_err("the child `version` of `p`");
     let _ = fs::remove_dir_all(&core);
     assert!(pillar.contains("child `q`"), "{pillar}");
     assert!(cross.contains("child `"), "{cross}");
@@ -326,4 +358,6 @@ fn a_name_is_a_child_of_one_group_only() {
         two.contains("`x` is a child of more than one group"),
         "{two}"
     );
+    assert!(root.contains("module of the root"), "{root}");
+    assert!(file.contains("child `version`"), "{file}");
 }
