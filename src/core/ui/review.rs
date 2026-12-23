@@ -3,7 +3,6 @@ use super::{App, Facts, Line, Modifier, Span, Style, Theme, markdown};
 use crate::core::app::info;
 use crate::core::app::query;
 use crate::core::app::work::review;
-use crate::core::shared::paint::confusing_in;
 use std::iter;
 
 /// The review block under the recap: the summary, and each confusing line with why.
@@ -69,17 +68,6 @@ pub(crate) fn review_lines(app: &App, note: &Facts, width: usize, t: &Theme) -> 
     }
     out.push(Line::raw(""));
     out
-}
-
-/// The screen rows of the confusing lines of the open file. `rows` has the first row of each source
-/// line from the line `line0`; `end` is the row after the last of them.
-pub(crate) fn confusing_rows(
-    app: &App,
-    rel: &str,
-    rows: (usize, &[usize]),
-    end: usize,
-) -> Vec<usize> {
-    confusing_in(confusing_lines(app, rel).into_iter(), rows, end)
 }
 
 /// The confusing source lines of the review of the file `rel`; none without a review.

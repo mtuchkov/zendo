@@ -1,24 +1,14 @@
 //! The window of write mode from the blocks of the model is write mode of the whole text for the
 //! rows that it has (DOC-7, DOC-10, DOC-17, NOTE-31, BUDGET-1).
-use super::super::write_shown::spans_of;
-use super::super::{Line, Theme};
+use super::super::view_window::tests;
+use super::super::view_window::tests::over_limit;
+use super::super::view_write_rows::{spans_of, title_line};
 use super::{BlockState, Kept};
 use super::{Window, WindowOf, window};
-use crate::core::app::fit as app_fit;
-use crate::core::app::new;
-use crate::core::app::query;
-use crate::core::app::write_rows::{self, RowSpan};
-use crate::core::app::{App, Msg, step};
-use crate::core::docs::{self, EditorPlain, PlainMsg};
-use crate::core::editor::view_window::tests;
-use crate::core::editor::view_window::tests::over_limit;
-use crate::core::editor::{Msg as EditorMsg, Pass};
 use crate::core::shared::ink;
 use crate::core::shared::ink::tests::styled_chars as cells;
-use crate::core::shared::theme::THEMES;
-use crate::core::ui;
-use crate::core::ui::read_plan::tests as plan_tests;
-use crate::testing;
+use crate::core::shared::row_span::{self, RowSpan};
+use crate::core::shared::theme::{THEMES, Theme};
 use crate::text::counts;
 use crate::text::decor::Decor;
 use crate::text::markdown::{Mark, render_block, render_live_blocks};
@@ -27,7 +17,7 @@ use proptest::prelude::{
     ProptestConfig, Strategy, TestCaseError, any, prop, prop_assert, prop_assert_eq, proptest,
 };
 use proptest::test_runner::RngSeed;
-use ratatui::crossterm::event::KeyCode;
+use ratatui::text::Line;
 use std::env;
 use std::ops::Range;
 use std::rc::Rc;
@@ -120,7 +110,7 @@ fn whole(
     let titled: Vec<usize> = (0..lines.len())
         .map(|l| if title == Some(l) { 0 } else { line_rows[l] })
         .collect();
-    let spans = write_rows::spans(lines, 0, &starts, &titled);
+    let spans = row_span::spans(lines, 0, &starts, &titled);
     let over = over_limit(&r.words, limit).map(|row| row + head);
     Whole {
         lines: r.lines,
@@ -133,7 +123,7 @@ fn whole(
 
 /// The row and the column of the cursor at `at` on the spans.
 fn cursor_of(spans: &[RowSpan], at: (usize, usize)) -> (usize, usize) {
-    let cur = write_rows::cursor_span(spans, at).unwrap_or(0);
+    let cur = row_span::cursor_span(spans, at).unwrap_or(0);
     spans.get(cur).map_or((0, 0), |s| (s.row, s.x_of(at)))
 }
 
@@ -176,14 +166,15 @@ fn case() -> impl Strategy<Value = Case> {
         )
 }
 
-/// The renders of the window that the fit of the app does at most before a draw.
-const FITS: usize = app_fit::FITS;
+/// The renders of the window that the fit of the root does at most before a draw (`app::fit::FITS`).
+const FITS: usize = 8;
 
 /// The fit before a draw (DOC-25): the view follows the cursor, and when the screen comes within
 /// half of the margin of the first block that is not current, or the cursor is in such a block,
 /// the model renders on up to the screen and the margin around the cursor.
 pub(crate) fn fit(kept: &mut Kept, cursor: usize, scroll: usize, height: usize) {
-    let margin = app_fit::margin(height);
+    // The margin of the fit of the root: a quarter of a screen (`app::fit::margin`).
+    let margin = height / 4;
     let top = scroll.saturating_sub(height);
     for _ in 0..FITS {
         let block = kept
@@ -236,7 +227,7 @@ fn check(
     kept.update(&src, width, limit);
     let cursor = at.0;
     fit(&mut kept, cursor, scroll, height);
-    let title = super::super::write_shown::title_line(&lines);
+    let title = title_line(&lines);
     // The head has the rows of the title, as the head of a note has.
     let head = title.map_or(head, |i| {
         head.max(editor::wrap_line(&lines[i], width).len())
@@ -475,7 +466,7 @@ proptest! {
         let line_rows: Vec<usize> = all.rows[w.line0..w.line0 + w.line_rows.len()].iter().map(|r| head + r).collect();
         prop_assert_eq!(&w.line_rows, &line_rows, "the row of each line");
         let starts: Vec<(usize, (usize, usize), usize)> = all.starts.iter().enumerate().filter_map(|(k, s)| s.map(|s| (head + k, s, 0))).collect();
-        let spans = write_rows::spans(&lines, 0, &starts, &all.rows.iter().map(|r| head + r).collect::<Vec<_>>());
+        let spans = row_span::spans(&lines, 0, &starts, &all.rows.iter().map(|r| head + r).collect::<Vec<_>>());
         let n = w.line_rows.len();
         let near = spans_of(&lines[w.line0..w.line0 + n], &w, None, row, width);
         prop_assert_eq!(cursor_of(&near, at), cursor_of(&spans, at), "the row and the column of the cursor");
@@ -625,102 +616,4 @@ fn a_scroll_after_an_opened_comment_shows_the_colors_of_the_whole() {
             "the row {row} with its colors"
         );
     }
-}
-
-/// The app on a screen of 80 by 50 with the note of `body` open in write mode, the cursor on the
-/// line `row`, and the screen drawn.
-fn write_mode_on(body: &str, row: usize) -> App {
-    let mut app = plan_tests::opened(plan_tests::A, body, (80, 50));
-    plan_tests::key(&mut app, KeyCode::Char('i'));
-    let cursor = Msg::docs(PlainMsg::Editor(EditorPlain::Cursor { row, col: 0 }));
-    drop(step::update(&mut app, cursor, testing::now()));
-    plan_tests::screen(&mut app, (80, 50));
-    app
-}
-
-/// The cursor of write mode goes to the line `row` with no message: the fit of the move waits.
-fn cursor_alone(app: &mut App, row: usize) {
-    let cursor = EditorMsg::Cursor { row, col: 0 };
-    let now = query::now(app);
-    drop(new::tests::docs_in(app).update(docs::Msg::Editor(cursor), now));
-}
-
-// DOC-7, DOC-10, VIEW-7 (D24-2, D24-3): before the fit of a move of the cursor, the view takes no
-// live block of another cursor line: it shows a placeholder, with no row of the text; the fit gives
-// the rows of the new cursor line. A line of only tags shows its source while the cursor is on it,
-// and nothing else.
-#[test]
-fn the_view_takes_no_live_block_of_another_cursor_line() {
-    let paragraphs: String = (0..2_000).map(|i| format!("paragraph {i}\n\n")).collect();
-    let mut app = write_mode_on(&format!("# A\n\n#one\n\n#two\n\n{paragraphs}"), 2);
-    let pass = Pass::Front;
-    let area = ui::layout(&app, pass)
-        .editor_area()
-        .expect("write mode shows");
-    let body_rows = |app: &App| {
-        let plan = ui::write_plan(app, pass, area);
-        let head = plan.shown.head.len();
-        let row = |i| {
-            plan.shown
-                .row(i)
-                .spans
-                .iter()
-                .map(|s| s.content.to_string())
-                .collect::<String>()
-        };
-        (head..head + 12).map(row).collect::<Vec<_>>()
-    };
-    let shows = |rows: &[String], tag: &str| rows.iter().any(|r| r.trim() == tag);
-    let rows = body_rows(&app);
-    assert!(
-        shows(&rows, "#one") && !shows(&rows, "#two"),
-        "the cursor line shows its source: {rows:#?}"
-    );
-    cursor_alone(&mut app, 4);
-    let rows = body_rows(&app);
-    assert!(
-        rows.iter().all(|r| r.trim().is_empty()),
-        "before the fit, a placeholder: no row of the text: {rows:#?}"
-    );
-    plan_tests::fit_now(&mut app);
-    let rows = body_rows(&app);
-    assert!(
-        shows(&rows, "#two") && !shows(&rows, "#one"),
-        "after the fit, the new cursor line shows its source, the old one nothing: {rows:#?}"
-    );
-}
-
-// VIEW-4, VIEW-7, BUDGET-1 (D24-2, D24-5): before the fit of a jump of the cursor far down, the view
-// of write mode renders no block and builds no text of the whole note: it shows a placeholder,
-// the head over an empty text; the fit renders the blocks around the cursor line.
-#[test]
-fn before_the_fit_the_view_renders_no_block() {
-    let words = "words that wrap ".repeat(14);
-    let paragraphs: String = (0..1_000)
-        .map(|i| format!("paragraph {i} {words}\n\n"))
-        .collect();
-    let mut app = write_mode_on(&format!("# A\n\n{paragraphs}"), 2);
-    let pass = Pass::Front;
-    let area = ui::layout(&app, pass)
-        .editor_area()
-        .expect("write mode shows");
-    cursor_alone(&mut app, 1_000);
-    let renders = query::docs(&app).writer().renders();
-    let plan = ui::write_plan(&app, pass, area);
-    assert_eq!(
-        query::docs(&app).writer().renders(),
-        renders,
-        "the view renders no block"
-    );
-    assert_eq!(
-        plan.shown.total,
-        plan.shown.head.len(),
-        "a placeholder: the head over an empty text"
-    );
-    plan_tests::fit_now(&mut app);
-    let shown = plan_tests::screen(&mut app, (80, 50));
-    assert!(
-        shown.iter().any(|r| r.contains("paragraph 499")),
-        "the fit shows the rows of the cursor line: {shown:#?}"
-    );
 }

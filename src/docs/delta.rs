@@ -116,14 +116,6 @@ pub fn mix(a: Color, b: Color, t: f32) -> Color {
     Color::Rgb(m(a.0, b.0), m(a.1, b.1), m(a.2, b.2))
 }
 
-/// The mix of the theme's background with the color of a removed line, of its changed words, of
-/// an added line and of its changed words: the theme gives the slots `Hue::DelBg` and the others
-/// these colors (WORK-5).
-pub const DEL_BG: f32 = 0.20;
-pub const DEL_EM: f32 = 0.42;
-pub const ADD_BG: f32 = 0.18;
-pub const ADD_EM: f32 = 0.40;
-
 /// The rows of the delta at `width` columns, with no theme (MODEL-7): line numbers, full-width
 /// rows of the removed and the added lines, and the changed words in a stronger color (WORK-5).
 pub fn rows(d: &Delta, width: usize) -> Vec<ink::Row> {

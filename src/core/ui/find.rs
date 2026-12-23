@@ -86,7 +86,6 @@ pub(crate) fn find_list_rows(app: &App, pass: Pass) -> usize {
 
 /// The panel in the area `col` of its layer.
 pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rect) {
-    let pass = fr.pass;
     let w = col.width;
     draw_modes(f, app, t, Rect { height: 1, ..col });
     let boxr = Rect {
@@ -130,7 +129,7 @@ pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col
         )
     };
     draw_list(f, app, fr, t, list);
-    draw_preview(f, app, (pass, fr.decor()), t, preview);
+    draw_preview(f, app, fr.decor(), t, preview);
 }
 
 /// The modes after the key hint `tab`, in the colors of the session buttons; the number of results
@@ -284,7 +283,7 @@ fn draw_list(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
 /// The selected file as read mode shows it; a match in the text near the top, marked (FIND-3,
 /// FIND-10). The rows come from the blocks that the command of the preview rendered around the
 /// match: the view colors the rows of its window and renders no file (MODEL-7, BUDGET-1).
-fn draw_preview(f: &mut Frame, app: &App, (pass, decor): (Pass, &Decor), t: &Theme, area: Rect) {
+fn draw_preview(f: &mut Frame, app: &App, decor: &Decor, t: &Theme, area: Rect) {
     let find = query::docs(app).find_view();
     let Some((note, Some((kept, _)))) = find.preview.map(|p| (p.note, p.rows)) else {
         return;
@@ -293,7 +292,6 @@ fn draw_preview(f: &mut Frame, app: &App, (pass, decor): (Pass, &Decor), t: &The
     let height = usize::from(inner.height);
     let head = note_head(
         app,
-        pass,
         &note.facts(),
         width,
         t,

@@ -26,7 +26,7 @@ pub(crate) fn click_task(app: &mut App, cmds: &mut Commands, dy: usize, dx: usiz
     };
     let (path, mut lines) = (
         note.path.to_path_buf(),
-        ui::doc_lines(app, Pass::Front, &note).into_owned(),
+        ui::doc_lines(app, &note).into_owned(),
     );
     let key = fit::shown_key(app, Pass::Front);
     let hit = (0..lines.len())
@@ -46,7 +46,7 @@ pub(crate) fn click_task(app: &mut App, cmds: &mut Commands, dy: usize, dx: usiz
 /// and the box is the `[ ]` after the bullet.
 fn click_task_in_write(app: &mut App, cmds: &mut Commands, at: usize, dx: usize) -> bool {
     let plan = fit::written(app, Pass::Front);
-    let spans = &plan.shown.spans;
+    let spans = &plan.rows.spans;
     let Some(k) = spans.iter().position(|s| s.row == at) else {
         return false;
     };

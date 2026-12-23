@@ -1,10 +1,14 @@
 //! The backgrounds of the rows that a view draws, as pure functions of the theme and the rows: the
 //! cursor line, the selection, the occurrences of a name (NAV-28) and the confusing rows of a
-//! review. No model and no decision: the views of the root and of the editor share them.
+//! review, and the arrow of "say it here". No model and no decision: the views of the root and of
+//! the editor share them.
 use super::theme::{Theme, mix};
 use crate::text::editor;
-use ratatui::style::{Color, Style};
+use ratatui::Frame;
+use ratatui::layout::Rect;
+use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
+use ratatui::widgets::Paragraph;
 use unicode_width::UnicodeWidthStr;
 
 /// The background of the cursor line: clearly brighter (or darker, on a light theme) than the page.
@@ -158,4 +162,29 @@ pub fn confusing_in(
         })
         .flat_map(|(a, b)| a..b)
         .collect()
+}
+
+/// The arrow of "say it here": in the empty space left of the marked row `row` of the column
+/// `col`, whose first row on the screen is `scroll`.
+pub fn say_arrow(
+    f: &mut Frame,
+    t: &Theme,
+    (area, col): (Rect, Rect),
+    (row, scroll): (usize, usize),
+) {
+    let h = col.height as usize;
+    if row < scroll || row >= scroll + h || col.x < area.x + 2 {
+        return;
+    }
+    let y = col.y + (row - scroll) as u16;
+    let arrow = Span::styled("→", Style::new().fg(t.acc).add_modifier(Modifier::BOLD));
+    f.render_widget(
+        Paragraph::new(Line::from(arrow)),
+        Rect {
+            x: col.x - 2,
+            y,
+            width: 1,
+            height: 1,
+        },
+    );
 }

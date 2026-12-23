@@ -235,7 +235,7 @@ fn to_name(app: &mut App, cmds: &mut Commands, line: usize, column: usize) {
     let Some(note) = info::note_facts(app) else {
         return;
     };
-    let src = ui::doc_lines(app, Pass::Front, &note);
+    let src = ui::doc_lines(app, &note);
     let key = fit::shown_key(app, Pass::Front);
     let (row, col) = app.docs.read_to_shown(key, &src, (line, column));
     files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Place { row, col }));

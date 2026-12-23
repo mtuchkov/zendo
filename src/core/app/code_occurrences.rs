@@ -7,8 +7,7 @@
 //! the cursor is on no name, or the document, its text or the tab changed (NAV-31).
 use super::{App, Commands, Focus, Instant, Pass, reader_at, served, text};
 use crate::core::app::codenav::code_msg;
-use crate::core::app::write_rows::RowSpan;
-use crate::core::app::{fit, info, lsp, write_rows};
+use crate::core::app::{fit, info, lsp};
 use crate::core::codenav::Msg;
 use crate::core::shared::nav::At;
 use crate::core::ui;
@@ -103,7 +102,7 @@ pub fn read_marks(app: &App, pass: Pass) -> Vec<(usize, usize, usize, bool)> {
     let Some(note) = info::note_facts(app).filter(|_| !list.is_empty()) else {
         return Vec::new();
     };
-    let src = ui::doc_lines(app, pass, &note);
+    let src = ui::doc_lines(app, &note);
     let key = fit::shown_key(app, pass);
     if src.is_empty() || app.docs.read_line_count(key) != src.len() {
         return Vec::new();
@@ -116,21 +115,11 @@ pub fn read_marks(app: &App, pass: Pass) -> Vec<(usize, usize, usize, bool)> {
     marks.collect()
 }
 
-/// The marks of the occurrences on the rows of write mode, from its spans: the row, the cells of
-/// the name, and whether it is written there.
-pub fn write_marks(app: &App, spans: &[RowSpan]) -> Vec<(usize, usize, usize, bool)> {
+/// The occurrences of the name under the cursor for write mode: the source line, the chars
+/// `from..to` of the name, and whether it is written there. The editor puts them on its rows.
+pub fn write_list(app: &App) -> Vec<(usize, usize, usize, bool)> {
     let list = app.codenav.view(text(app)).marks;
-    let marks = list.iter().filter_map(|o| {
-        let span = &spans[write_rows::cursor_span(spans, (o.line, o.from))?];
-        let inside = span.chars.iter().any(|(p, _)| *p == (o.line, o.to - 1));
-        inside.then(|| {
-            (
-                span.row,
-                span.x_of((o.line, o.from)),
-                span.x_of((o.line, o.to)),
-                o.writes,
-            )
-        })
-    });
-    marks.collect()
+    list.iter()
+        .map(|o| (o.line, o.from, o.to, o.writes))
+        .collect()
 }

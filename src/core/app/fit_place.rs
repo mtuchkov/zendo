@@ -15,7 +15,7 @@ pub(super) fn keep_text_place(app: &mut App, cmds: &mut Commands, pass: Pass) {
             return;
         };
         // The lines as they are: no list of them is made for a key (BUDGET-1).
-        let lines = ui::doc_lines(app, pass, &note);
+        let lines = ui::doc_lines(app, &note);
         app.docs.text_place_in(pass, note.path, &lines)
     };
     send(app, cmds, pass, msgs);

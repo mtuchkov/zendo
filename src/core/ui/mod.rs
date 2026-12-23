@@ -61,9 +61,9 @@ mod tree_rows;
 mod tree_strip;
 mod write;
 
-use crate::core::shared::gutter::draw_gutter;
+pub(crate) use crate::core::shared::paint::say_arrow;
 pub use crate::core::shared::paint::{SELECTION, SELECTION_DIM, cursor_line, paint};
-pub(crate) use crate::core::shared::paint::{confusing, occurrences_on, tint, tint_keep};
+pub(crate) use crate::core::shared::paint::{tint, tint_keep};
 use chat::draw_panel;
 use chat_buttons::{BUTTON_W, agent_row};
 pub use chat_plan::{ChatPlaces, ChatRows, chat_places, transcript_holds};
@@ -90,12 +90,12 @@ use overlays::draw_themes;
 pub(crate) use paint::draw_over_limit;
 pub(crate) use read::{HEAD_ROWS, draw_read, draw_spec_button, note_head, shows_code};
 pub(crate) use read_head::title_rows;
-pub(crate) use read_marks::{say_arrow, spec_button_on};
+pub(crate) use read_marks::spec_button_on;
 pub use read_plan::{
     ReadPlan, doc_lines, held_lines, read_area, read_body, read_key, read_key_in, read_key_of,
     read_plan,
 };
-use review::{confusing_lines, confusing_rows, review_lines};
+use review::{confusing_lines, review_lines};
 pub use screen::{Base, Body, Rows, ScreenLayout, layout};
 use status::draw_bottom;
 #[cfg(test)]
@@ -105,7 +105,7 @@ pub use tree::{TreePlan, tree_plan};
 use write::draw_write;
 pub(crate) use write::live_at;
 pub(crate) use write::write_key;
-pub use write::{WritePlan, WriteRows, write_columns, write_plan};
+pub use write::{WritePlan, write_columns, write_plan};
 
 use crate::core::app::{
     ALL_KEY, App, DEFAULT_WORDS, Focus, cli as app_cli, info, overlays as app_overlays,

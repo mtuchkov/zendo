@@ -376,10 +376,6 @@ fn words(app: &App) -> (usize, usize, Option<usize>) {
     }
     // The read view counts them from the blocks of the model (DOC-10).
     let lay = ui::layout(app, Pass::Front);
-    let plan = ui::read_plan(
-        app,
-        Pass::Front,
-        lay.note_area().unwrap_or_else(|| lay.main()),
-    );
+    let plan = ui::read_plan(app, lay.note_area().unwrap_or_else(|| lay.main()));
     (plan.word_count, plan.word_limit, plan.over_limit)
 }

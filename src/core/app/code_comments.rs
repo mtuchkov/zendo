@@ -93,10 +93,7 @@ pub(crate) fn name_link(app: &App, line: usize, text: &str, col: usize) -> Optio
 pub(crate) fn source_of(app: &App, a: (usize, usize), b: (usize, usize)) -> Option<String> {
     // With no document of the read view, no line shows as a comment: none.
     let note = info::note_facts(app)?;
-    let (src, key) = (
-        ui::doc_lines(app, Pass::Front, &note),
-        fit::shown_key(app, Pass::Front),
-    );
+    let (src, key) = (ui::doc_lines(app, &note), fit::shown_key(app, Pass::Front));
     if app.docs.read_line_count(key) != src.len() {
         return None;
     }

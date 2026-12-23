@@ -801,7 +801,6 @@ digraph app {
   }
   subgraph "cluster_core::app::write_rows" {
     label="core::app::write_rows";
-    "core::app::write_rows::RowSpan" [label="RowSpan"];
     "core::app::write_rows::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::attention" {
@@ -1163,6 +1162,23 @@ digraph app {
     label="core::editor::view_window";
     "core::editor::view_window::ReadShown" [label="ReadShown"];
     "core::editor::view_window::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::editor::view_write" {
+    label="core::editor::view_write";
+    "core::editor::view_write::Shown" [label="Shown"];
+    "core::editor::view_write::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::editor::view_write_rows" {
+    label="core::editor::view_write_rows";
+    "core::editor::view_write_rows::Written" [label="Written"];
+    "core::editor::view_write_rows::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::editor::view_write_window" {
+    label="core::editor::view_write_window";
+    "core::editor::view_write_window::WindowOf" [label="WindowOf"];
+    "core::editor::view_write_window::Window" [label="Window"];
+    "core::editor::view_write_window::fn" [label="fn", shape=note];
+    "core::editor::view_write_window::Part" [label="Part"];
   }
   subgraph "cluster_core::editor::writer" {
     label="core::editor::writer";
@@ -1951,6 +1967,12 @@ digraph app {
     label="core::shared::renamed";
     "core::shared::renamed::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_core::shared::row_span" {
+    label="core::shared::row_span";
+    "core::shared::row_span::RowSpan" [label="RowSpan"];
+    "core::shared::row_span::fn" [label="fn", shape=note];
+    "core::shared::row_span::WrittenRows" [label="WrittenRows"];
+  }
   subgraph "cluster_core::shared::saved_tabs" {
     label="core::shared::saved_tabs";
     "core::shared::saved_tabs::Saved" [label="Saved"];
@@ -2539,15 +2561,7 @@ digraph app {
   }
   subgraph "cluster_core::ui::write::write_shown" {
     label="core::ui::write::write_shown";
-    "core::ui::write::write_shown::WriteRows" [label="WriteRows"];
     "core::ui::write::write_shown::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_core::ui::write::write_window" {
-    label="core::ui::write::write_window";
-    "core::ui::write::write_window::WindowOf" [label="WindowOf"];
-    "core::ui::write::write_window::Window" [label="Window"];
-    "core::ui::write::write_window::fn" [label="fn", shape=note];
-    "core::ui::write::write_window::Part" [label="Part"];
   }
   subgraph "cluster_core::version" {
     label="core::version";
@@ -5416,7 +5430,6 @@ digraph app {
   "core::app::code_nav::hover::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::app::target::Pointed" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::app::target::Pointed" [label="uses"];
-  "core::app::code_nav::hover::fn" -> "core::app::write_rows::fn" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::codenav::msgs::Msg" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::codenav::CodeNav" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::codenav::View" [label="reads"];
@@ -5428,13 +5441,14 @@ digraph app {
   "core::app::code_nav::hover::fn" -> "core::shared::nav::Here" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::shared::nav::Here" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::shared::nav::Shown" [label="uses"];
+  "core::app::code_nav::hover::fn" -> "core::shared::row_span::fn" [label="uses"];
+  "core::app::code_nav::hover::fn" -> "core::shared::row_span::WrittenRows" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::shared::At" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::sound::Sound" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::ui::code_hover::fn" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::ui::write::WritePlan" [label="reads"];
-  "core::app::code_nav::hover::fn" -> "core::ui::write::write_shown::WriteRows" [label="reads"];
   "core::app::code_nav::hover::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::code_nav::hover::fn" -> "text::editor::fn" [label="uses"];
   "core::app::code_nav::hover::fn" -> "text::select::Region" [label="uses"];
@@ -5478,9 +5492,9 @@ digraph app {
   "core::app::code_nav::fn" -> "core::shared::lsp::values::Place" [label="uses"];
   "core::app::code_nav::fn" -> "core::shared::nav::Spot" [label="uses"];
   "core::app::code_nav::fn" -> "core::shared::place::Place" [label="uses"];
+  "core::app::code_nav::fn" -> "core::shared::row_span::WrittenRows" [label="reads"];
   "core::app::code_nav::fn" -> "core::shared::At" [label="reads"];
   "core::app::code_nav::fn" -> "core::ui::write::WritePlan" [label="reads"];
-  "core::app::code_nav::fn" -> "core::ui::write::write_shown::WriteRows" [label="reads"];
   "core::app::code_nav::fn" -> "keys::Keymap" [label="reads"];
   "core::app::code_nav::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::code_nav::fn" -> "keys::act::resolve::fn" [label="uses"];
@@ -5498,8 +5512,6 @@ digraph app {
   "core::app::code_nav::occurrences::fn" -> "core::app::App" [label="reads"];
   "core::app::code_nav::occurrences::fn" -> "core::app::App" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::app::overlays::Overlays" [label="reads"];
-  "core::app::code_nav::occurrences::fn" -> "core::app::write_rows::RowSpan" [label="uses"];
-  "core::app::code_nav::occurrences::fn" -> "core::app::write_rows::fn" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::codenav::msgs::Msg" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::codenav::CodeNav" [label="reads"];
   "core::app::code_nav::occurrences::fn" -> "core::codenav::View" [label="reads"];
@@ -5840,7 +5852,6 @@ digraph app {
   "core::app::files::fn" -> "core::docs::out::Out" [label="uses"];
   "core::app::files::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::files::fn" -> "core::editor::kinds::Mode" [label="uses"];
-  "core::app::files::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::files::fn" -> "core::editor::read::Msg" [label="uses"];
   "core::app::files::fn" -> "core::editor::Msg" [label="uses"];
   "core::app::files::fn" -> "core::editor::Out" [label="uses"];
@@ -6080,6 +6091,7 @@ digraph app {
   "core::app::fit::fn" -> "core::editor::read::Msg" [label="uses"];
   "core::app::fit::fn" -> "core::editor::Msg" [label="uses"];
   "core::app::fit::fn" -> "core::rekey::msg::Msg" [label="uses"];
+  "core::app::fit::fn" -> "core::shared::row_span::WrittenRows" [label="reads"];
   "core::app::fit::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::fit::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::fit::fn" -> "core::shared::At" [label="uses"];
@@ -6099,7 +6111,6 @@ digraph app {
   "core::app::fit::fn" -> "core::ui::write::fn" [label="uses"];
   "core::app::fit::fn" -> "core::ui::write::WritePlan" [label="reads"];
   "core::app::fit::fn" -> "core::ui::write::WritePlan" [label="uses"];
-  "core::app::fit::fn" -> "core::ui::write::write_shown::WriteRows" [label="reads"];
   "core::app::fit::fn" -> "text::decor::Decor" [label="uses"];
   "core::app::fit::chat::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::fit::chat::fn" -> "core::agent::Msg" [label="uses"];
@@ -6140,7 +6151,6 @@ digraph app {
   "core::app::fit::model::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::fit::model::fn" -> "core::ui::write::fn" [label="uses"];
   "core::app::fit::model::fn" -> "core::ui::write::WritePlan" [label="reads"];
-  "core::app::fit::model::fn" -> "core::ui::write::write_shown::WriteRows" [label="reads"];
   "core::app::fit::model::fn" -> "text::markdown::Mark" [label="uses"];
   "core::app::fit::model::fn" -> "text::windows::fn" [label="uses"];
   "core::app::fit::place::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -7507,9 +7517,9 @@ digraph app {
   "core::app::tasks::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::tasks::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::tasks::fn" -> "core::editor::Msg" [label="uses"];
+  "core::app::tasks::fn" -> "core::shared::row_span::WrittenRows" [label="reads"];
   "core::app::tasks::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::tasks::fn" -> "core::ui::write::WritePlan" [label="reads"];
-  "core::app::tasks::fn" -> "core::ui::write::write_shown::WriteRows" [label="reads"];
   "core::app::tasks::fn" -> "text::markdown::blocks::fn" [label="uses"];
   "core::app::tasks::fn" -> "text::select::fn" [label="uses"];
   "core::app::terminal::fn" -> "core::agent::Agent" [label="reads"];
@@ -8031,19 +8041,18 @@ digraph app {
   "core::app::write_large::fn" -> "core::shared::At" [label="reads"];
   "core::app::write_large::fn" -> "core::status::Msg" [label="uses"];
   "core::app::write_large::fn" -> "keys::act::resolve::fn" [label="uses"];
-  "core::app::write_rows::RowSpan" -> "text::editor::fn" [label="uses"];
   "core::app::write_rows::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::write_rows::fn" -> "core::app::files_apply::fn" [label="uses"];
   "core::app::write_rows::fn" -> "core::app::fit::fn" [label="uses"];
   "core::app::write_rows::fn" -> "core::app::App" [label="reads"];
   "core::app::write_rows::fn" -> "core::app::App" [label="uses"];
-  "core::app::write_rows::fn" -> "core::app::write_rows::RowSpan" [label="uses"];
   "core::app::write_rows::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::write_rows::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::write_rows::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::write_rows::fn" -> "core::editor::Msg" [label="uses"];
+  "core::app::write_rows::fn" -> "core::shared::row_span::fn" [label="uses"];
+  "core::app::write_rows::fn" -> "core::shared::row_span::WrittenRows" [label="reads"];
   "core::app::write_rows::fn" -> "core::ui::write::WritePlan" [label="reads"];
-  "core::app::write_rows::fn" -> "core::ui::write::write_shown::WriteRows" [label="reads"];
   "core::attention::Attention" -> "core::attention::Msg" [label="uses"];
   "core::attention::Attention" -> "core::attention::SafeCmd" [label="uses"];
   "core::attention::Attention" -> "core::attention::Out" [label="uses"];
@@ -8667,6 +8676,7 @@ digraph app {
   "core::docs::Docs" -> "core::shared::note::sums::Facts" [label="uses"];
   "core::docs::Docs" -> "core::shared::note::Note" [label="uses"];
   "core::docs::Docs" -> "core::shared::own_text::OwnText" [label="uses"];
+  "core::docs::Docs" -> "core::shared::row_span::WrittenRows" [label="uses"];
   "core::docs::Docs" -> "core::shared::state::LastDoc" [label="uses"];
   "core::docs::Docs" -> "core::shared::theme::Theme" [label="uses"];
   "core::docs::Docs" -> "core::shared::At" [label="reads"];
@@ -8817,8 +8827,57 @@ digraph app {
   "core::editor::view_window::fn" -> "core::shared::read_rows::Rows" [label="reads"];
   "core::editor::view_window::fn" -> "core::shared::read_rows::fn" [label="uses"];
   "core::editor::view_window::fn" -> "core::shared::theme::Theme" [label="uses"];
+  "core::editor::view_window::fn" -> "text::counts::fn" [label="uses"];
   "core::editor::view_window::fn" -> "text::markdown::kept::Kept" [label="reads"];
   "core::editor::view_window::fn" -> "text::markdown::kept::Kept" [label="uses"];
+  "core::editor::view_write::Shown" -> "core::editor::view_write_rows::Written" [label="has"];
+  "core::editor::view_write::Shown" -> "core::editor::view_write_rows::Written" [label="reads"];
+  "core::editor::view_write::Shown" -> "core::editor::view_write_window::Window" [label="reads"];
+  "core::editor::view_write::Shown" -> "core::shared::theme::Theme" [label="has"];
+  "core::editor::view_write::fn" -> "core::editor::view_write::Shown" [label="reads"];
+  "core::editor::view_write::fn" -> "core::editor::view_write::Shown" [label="uses"];
+  "core::editor::view_write::fn" -> "core::editor::view_write_rows::Written" [label="reads"];
+  "core::editor::view_write::fn" -> "core::editor::view_write_window::Window" [label="reads"];
+  "core::editor::view_write::fn" -> "core::shared::paint::fn" [label="uses"];
+  "core::editor::view_write::fn" -> "core::shared::row_span::RowSpan" [label="uses"];
+  "core::editor::view_write::fn" -> "core::shared::row_span::fn" [label="uses"];
+  "core::editor::view_write::fn" -> "core::shared::theme::Theme" [label="uses"];
+  "core::editor::view_write_rows::Written" -> "core::editor::view_write_window::Window" [label="has"];
+  "core::editor::view_write_rows::Written" -> "core::shared::row_span::RowSpan" [label="has"];
+  "core::editor::view_write_rows::fn" -> "core::editor::view_write_window::Window" [label="reads"];
+  "core::editor::view_write_rows::fn" -> "core::editor::view_write_window::Window" [label="uses"];
+  "core::editor::view_write_rows::fn" -> "core::shared::row_span::RowSpan" [label="uses"];
+  "core::editor::view_write_rows::fn" -> "core::shared::row_span::fn" [label="uses"];
+  "core::editor::view_write_rows::fn" -> "text::editor::fn" [label="uses"];
+  "core::editor::view_write_window::WindowOf" -> "text::decor::Decor" [label="has"];
+  "core::editor::view_write_window::WindowOf" -> "text::markdown::kept::Kept" [label="has"];
+  "core::editor::view_write_window::WindowOf" -> "text::markdown::kept::live::Live" [label="has"];
+  "core::editor::view_write_window::Window" -> "text::ink::Row" [label="has"];
+  "core::editor::view_write_window::fn" -> "core::editor::view_write_window::WindowOf" [label="reads"];
+  "core::editor::view_write_window::fn" -> "core::editor::view_write_window::WindowOf" [label="uses"];
+  "core::editor::view_write_window::fn" -> "core::editor::view_write_window::Window" [label="reads"];
+  "core::editor::view_write_window::fn" -> "core::editor::view_write_window::Window" [label="uses"];
+  "core::editor::view_write_window::fn" -> "core::editor::view_write_window::Part" [label="uses"];
+  "core::editor::view_write_window::fn" -> "text::decor::Decor" [label="reads"];
+  "core::editor::view_write_window::fn" -> "text::decor::paint::Lit" [label="uses"];
+  "core::editor::view_write_window::fn" -> "text::ink::Hue" [label="uses"];
+  "core::editor::view_write_window::fn" -> "text::ink::Ink" [label="uses"];
+  "core::editor::view_write_window::fn" -> "text::ink::fn" [label="uses"];
+  "core::editor::view_write_window::fn" -> "text::ink::Row" [label="reads"];
+  "core::editor::view_write_window::fn" -> "text::ink::Row" [label="uses"];
+  "core::editor::view_write_window::fn" -> "text::markdown::kept::Kept" [label="reads"];
+  "core::editor::view_write_window::fn" -> "text::markdown::kept::Kept" [label="uses"];
+  "core::editor::view_write_window::fn" -> "text::markdown::kept::live::Live" [label="reads"];
+  "core::editor::view_write_window::fn" -> "text::markdown::kept::live::Live" [label="uses"];
+  "core::editor::view_write_window::fn" -> "text::markdown::kept::view::BlockState" [label="uses"];
+  "core::editor::view_write_window::fn" -> "text::markdown::kept::view::BlockView" [label="reads"];
+  "core::editor::view_write_window::fn" -> "text::markdown::kept::view::BlockView" [label="uses"];
+  "core::editor::view_write_window::fn" -> "text::markdown::Rendered" [label="reads"];
+  "core::editor::view_write_window::Part" -> "core::editor::view_write_window::fn" [label="uses"];
+  "core::editor::view_write_window::Part" -> "text::markdown::kept::live::Live" [label="reads"];
+  "core::editor::view_write_window::Part" -> "text::markdown::kept::live::Live" [label="uses"];
+  "core::editor::view_write_window::Part" -> "text::markdown::kept::view::BlockView" [label="reads"];
+  "core::editor::view_write_window::Part" -> "text::markdown::kept::view::BlockView" [label="uses"];
   "core::editor::writer::Draft" -> "core::editor::writer::fn" [label="uses"];
   "core::editor::writer::Draft" -> "text::editor::Editor" [label="has"];
   "core::editor::writer::fn" -> "text::editor::Editor" [label="uses"];
@@ -8851,6 +8910,16 @@ digraph app {
   "core::editor::writer::Writer" -> "core::editor::view::fn" [label="uses"];
   "core::editor::writer::Writer" -> "core::editor::view_window::ReadShown" [label="uses"];
   "core::editor::writer::Writer" -> "core::editor::view_window::fn" [label="uses"];
+  "core::editor::writer::Writer" -> "core::editor::view_write::Shown" [label="reads"];
+  "core::editor::writer::Writer" -> "core::editor::view_write::Shown" [label="uses"];
+  "core::editor::writer::Writer" -> "core::editor::view_write::fn" [label="uses"];
+  "core::editor::writer::Writer" -> "core::editor::view_write_rows::Written" [label="reads"];
+  "core::editor::writer::Writer" -> "core::editor::view_write_rows::Written" [label="uses"];
+  "core::editor::writer::Writer" -> "core::editor::view_write_rows::fn" [label="uses"];
+  "core::editor::writer::Writer" -> "core::editor::view_write_window::WindowOf" [label="uses"];
+  "core::editor::writer::Writer" -> "core::editor::view_write_window::Window" [label="reads"];
+  "core::editor::writer::Writer" -> "core::editor::view_write_window::Window" [label="uses"];
+  "core::editor::writer::Writer" -> "core::editor::view_write_window::fn" [label="uses"];
   "core::editor::writer::Writer" -> "core::editor::writer::Draft" [label="has"];
   "core::editor::writer::Writer" -> "core::editor::writer::Draft" [label="reads"];
   "core::editor::writer::Writer" -> "core::editor::writer::Draft" [label="uses"];
@@ -8866,6 +8935,9 @@ digraph app {
   "core::editor::writer::Writer" -> "core::shared::latest::Latest" [label="reads"];
   "core::editor::writer::Writer" -> "core::shared::paint::fn" [label="uses"];
   "core::editor::writer::Writer" -> "core::shared::read_rows::RowsOf" [label="uses"];
+  "core::editor::writer::Writer" -> "core::shared::row_span::RowSpan" [label="uses"];
+  "core::editor::writer::Writer" -> "core::shared::row_span::fn" [label="uses"];
+  "core::editor::writer::Writer" -> "core::shared::row_span::WrittenRows" [label="uses"];
   "core::editor::writer::Writer" -> "core::shared::state::LastDoc" [label="uses"];
   "core::editor::writer::Writer" -> "core::shared::theme::Theme" [label="uses"];
   "core::editor::writer::Writer" -> "core::ui::memo::fn" [label="uses"];
@@ -9991,6 +10063,9 @@ digraph app {
   "core::shared::read_rows::fn" -> "text::markdown::kept::view::BlockState" [label="uses"];
   "core::shared::read_rows::fn" -> "text::markdown::kept::view::BlockView" [label="reads"];
   "core::shared::read_rows::fn" -> "text::markdown::kept::view::BlockView" [label="uses"];
+  "core::shared::row_span::RowSpan" -> "text::editor::fn" [label="uses"];
+  "core::shared::row_span::fn" -> "core::shared::row_span::RowSpan" [label="uses"];
+  "core::shared::row_span::WrittenRows" -> "core::shared::row_span::RowSpan" [label="has"];
   "core::shared::saved_tabs::Saved" -> "core::shared::saved_tabs::History" [label="has"];
   "core::shared::saved_tabs::Saved" -> "core::shared::state::LastDoc" [label="has"];
   "core::shared::saved_tabs::History" -> "core::shared::saved_tabs::Visit" [label="has"];
@@ -11021,11 +11096,11 @@ digraph app {
   "core::ui::read::fn" -> "core::app::spec::fn" [label="uses"];
   "core::ui::read::fn" -> "core::app::version::fn" [label="uses"];
   "core::ui::read::fn" -> "core::docs::Docs" [label="reads"];
-  "core::ui::read::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::ui::read::fn" -> "core::library::view::View" [label="reads"];
   "core::ui::read::fn" -> "core::shared::ink::fn" [label="uses"];
   "core::ui::read::fn" -> "core::shared::note::sums::Facts" [label="reads"];
   "core::ui::read::fn" -> "core::shared::note::sums::Facts" [label="uses"];
+  "core::ui::read::fn" -> "core::shared::paint::fn" [label="uses"];
   "core::ui::read::fn" -> "core::shared::theme::Theme" [label="reads"];
   "core::ui::read::fn" -> "core::shared::theme::Theme" [label="uses"];
   "core::ui::read::fn" -> "core::shared::Focus" [label="uses"];
@@ -11080,7 +11155,6 @@ digraph app {
   "core::ui::read_plan::fn" -> "core::app::fn" [label="uses"];
   "core::ui::read_plan::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::read_plan::fn" -> "core::docs::Docs" [label="reads"];
-  "core::ui::read_plan::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::ui::read_plan::fn" -> "core::library::view::View" [label="reads"];
   "core::ui::read_plan::fn" -> "core::shared::note::sums::Facts" [label="reads"];
   "core::ui::read_plan::fn" -> "core::shared::note::sums::Facts" [label="uses"];
@@ -11117,7 +11191,6 @@ digraph app {
   "core::ui::review::fn" -> "core::reviews::Reviews" [label="reads"];
   "core::ui::review::fn" -> "core::shared::note::sums::Facts" [label="reads"];
   "core::ui::review::fn" -> "core::shared::note::sums::Facts" [label="uses"];
-  "core::ui::review::fn" -> "core::shared::paint::fn" [label="uses"];
   "core::ui::review::fn" -> "core::shared::theme::Theme" [label="reads"];
   "core::ui::review::fn" -> "core::shared::theme::Theme" [label="uses"];
   "core::ui::screen::ScreenLayout" -> "core::app::overlays::Overlay" [label="uses"];
@@ -11351,11 +11424,10 @@ digraph app {
   "core::ui::write::fn" -> "core::app::fn" [label="uses"];
   "core::ui::write::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::write::fn" -> "core::app::spec::fn" [label="uses"];
-  "core::ui::write::fn" -> "core::app::write_rows::RowSpan" [label="uses"];
   "core::ui::write::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::write::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
-  "core::ui::write::fn" -> "core::shared::gutter::fn" [label="uses"];
-  "core::ui::write::fn" -> "core::shared::paint::fn" [label="uses"];
+  "core::ui::write::fn" -> "core::shared::row_span::fn" [label="uses"];
+  "core::ui::write::fn" -> "core::shared::row_span::WrittenRows" [label="reads"];
   "core::ui::write::fn" -> "core::shared::theme::Theme" [label="reads"];
   "core::ui::write::fn" -> "core::shared::theme::Theme" [label="uses"];
   "core::ui::write::fn" -> "core::shared::Focus" [label="uses"];
@@ -11369,68 +11441,19 @@ digraph app {
   "core::ui::write::fn" -> "core::ui::read::fn" [label="uses"];
   "core::ui::write::fn" -> "core::ui::read_marks::fn" [label="uses"];
   "core::ui::write::fn" -> "core::ui::review::fn" [label="uses"];
-  "core::ui::write::fn" -> "core::ui::write::WritePlan" [label="reads"];
   "core::ui::write::fn" -> "core::ui::write::WritePlan" [label="uses"];
-  "core::ui::write::fn" -> "core::ui::write::write_shown::WriteRows" [label="reads"];
-  "core::ui::write::fn" -> "core::ui::write::write_shown::WriteRows" [label="uses"];
   "core::ui::write::fn" -> "core::ui::write::write_shown::fn" [label="uses"];
-  "core::ui::write::fn" -> "text::decor::Decor" [label="uses"];
   "core::ui::write::fn" -> "text::select::Region" [label="uses"];
-  "core::ui::write::WritePlan" -> "core::ui::write::write_shown::WriteRows" [label="has"];
-  "core::ui::write::write_shown::WriteRows" -> "core::app::write_rows::RowSpan" [label="has"];
-  "core::ui::write::write_shown::WriteRows" -> "core::app::write_rows::fn" [label="uses"];
-  "core::ui::write::write_shown::WriteRows" -> "core::shared::theme::Theme" [label="has"];
-  "core::ui::write::write_shown::WriteRows" -> "text::ink::Row" [label="has"];
+  "core::ui::write::WritePlan" -> "core::shared::row_span::WrittenRows" [label="has"];
   "core::ui::write::write_shown::fn" -> "core::app::info::fn" [label="uses"];
   "core::ui::write::write_shown::fn" -> "core::app::App" [label="uses"];
   "core::ui::write::write_shown::fn" -> "core::app::query::fn" [label="uses"];
-  "core::ui::write::write_shown::fn" -> "core::app::write_rows::RowSpan" [label="uses"];
-  "core::ui::write::write_shown::fn" -> "core::app::write_rows::fn" [label="uses"];
   "core::ui::write::write_shown::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::write::write_shown::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
-  "core::ui::write::write_shown::fn" -> "core::editor::writer::pass::Seen" [label="reads"];
-  "core::ui::write::write_shown::fn" -> "core::editor::writer::Writer" [label="reads"];
   "core::ui::write::write_shown::fn" -> "core::shared::theme::Theme" [label="reads"];
   "core::ui::write::write_shown::fn" -> "core::shared::theme::Theme" [label="uses"];
   "core::ui::write::write_shown::fn" -> "core::ui::float::fn" [label="uses"];
   "core::ui::write::write_shown::fn" -> "core::ui::read::fn" [label="uses"];
-  "core::ui::write::write_shown::fn" -> "core::ui::write::fn" [label="uses"];
-  "core::ui::write::write_shown::fn" -> "core::ui::write::write_shown::WriteRows" [label="uses"];
-  "core::ui::write::write_shown::fn" -> "core::ui::write::write_window::WindowOf" [label="uses"];
-  "core::ui::write::write_shown::fn" -> "core::ui::write::write_window::Window" [label="reads"];
-  "core::ui::write::write_shown::fn" -> "core::ui::write::write_window::Window" [label="uses"];
-  "core::ui::write::write_shown::fn" -> "core::ui::write::write_window::fn" [label="uses"];
-  "core::ui::write::write_shown::fn" -> "text::decor::Decor" [label="uses"];
-  "core::ui::write::write_shown::fn" -> "text::editor::fn" [label="uses"];
-  "core::ui::write::write_window::WindowOf" -> "text::decor::Decor" [label="has"];
-  "core::ui::write::write_window::WindowOf" -> "text::markdown::kept::Kept" [label="has"];
-  "core::ui::write::write_window::WindowOf" -> "text::markdown::kept::live::Live" [label="has"];
-  "core::ui::write::write_window::Window" -> "text::ink::Row" [label="has"];
-  "core::ui::write::write_window::fn" -> "core::ui::write::write_window::WindowOf" [label="reads"];
-  "core::ui::write::write_window::fn" -> "core::ui::write::write_window::WindowOf" [label="uses"];
-  "core::ui::write::write_window::fn" -> "core::ui::write::write_window::Window" [label="reads"];
-  "core::ui::write::write_window::fn" -> "core::ui::write::write_window::Window" [label="uses"];
-  "core::ui::write::write_window::fn" -> "core::ui::write::write_window::Part" [label="uses"];
-  "core::ui::write::write_window::fn" -> "text::decor::Decor" [label="reads"];
-  "core::ui::write::write_window::fn" -> "text::decor::paint::Lit" [label="uses"];
-  "core::ui::write::write_window::fn" -> "text::ink::Hue" [label="uses"];
-  "core::ui::write::write_window::fn" -> "text::ink::Ink" [label="uses"];
-  "core::ui::write::write_window::fn" -> "text::ink::fn" [label="uses"];
-  "core::ui::write::write_window::fn" -> "text::ink::Row" [label="reads"];
-  "core::ui::write::write_window::fn" -> "text::ink::Row" [label="uses"];
-  "core::ui::write::write_window::fn" -> "text::markdown::kept::Kept" [label="reads"];
-  "core::ui::write::write_window::fn" -> "text::markdown::kept::Kept" [label="uses"];
-  "core::ui::write::write_window::fn" -> "text::markdown::kept::live::Live" [label="reads"];
-  "core::ui::write::write_window::fn" -> "text::markdown::kept::live::Live" [label="uses"];
-  "core::ui::write::write_window::fn" -> "text::markdown::kept::view::BlockState" [label="uses"];
-  "core::ui::write::write_window::fn" -> "text::markdown::kept::view::BlockView" [label="reads"];
-  "core::ui::write::write_window::fn" -> "text::markdown::kept::view::BlockView" [label="uses"];
-  "core::ui::write::write_window::fn" -> "text::markdown::Rendered" [label="reads"];
-  "core::ui::write::write_window::Part" -> "core::ui::write::write_window::fn" [label="uses"];
-  "core::ui::write::write_window::Part" -> "text::markdown::kept::live::Live" [label="reads"];
-  "core::ui::write::write_window::Part" -> "text::markdown::kept::live::Live" [label="uses"];
-  "core::ui::write::write_window::Part" -> "text::markdown::kept::view::BlockView" [label="reads"];
-  "core::ui::write::write_window::Part" -> "text::markdown::kept::view::BlockView" [label="uses"];
   "core::version::Update" -> "core::version::fn" [label="uses"];
   "core::version::Update" -> "core::version::View" [label="uses"];
   "core::version::Update" -> "core::version::Msg" [label="uses"];
@@ -14515,10 +14538,10 @@ digraph app {
   "text::highlight::Carry" -> "text::syntaxes::Engine" [label="reads"];
   "text::highlight::Carry" -> "text::syntaxes::fn" [label="uses"];
   "text::highlight::Carry" -> "text::syntaxes::Syntaxes" [label="uses"];
+  "text::ink::Hue" -> "core::shared::ink::fn" [label="uses"];
   "text::ink::Hue" -> "core::shared::theme::Theme" [label="reads"];
   "text::ink::Hue" -> "core::shared::theme::Theme" [label="uses"];
   "text::ink::Hue" -> "core::shared::theme::fn" [label="uses"];
-  "text::ink::Hue" -> "docs::delta::fn" [label="uses"];
   "text::ink::Hue" -> "text::markdown::table::fn" [label="uses"];
   "text::ink::Ink" -> "core::shared::theme::Theme" [label="uses"];
   "text::ink::Ink" -> "text::ink::Hue" [label="has"];

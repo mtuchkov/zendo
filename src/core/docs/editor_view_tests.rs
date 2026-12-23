@@ -98,3 +98,64 @@ fn the_group_gives_the_words_and_the_held_text() {
         "the hash of the lines that it holds"
     );
 }
+
+// COMP-1, COMP-5, DOC-7, DOC-10: the group draws write mode of its editor with the facts that the
+// root lends, and relays its rows, its words and the line of its title.
+#[test]
+fn the_group_draws_write_mode_and_tells_its_rows() {
+    let mut d = Docs::default();
+    let start = editor::Msg::StartOn {
+        text: "# Title\n\none two".into(),
+        path: "/r/w.md".into(),
+    };
+    edit(&mut d, start);
+    edit(&mut d, editor::Msg::Cursor { row: 2, col: 0 });
+    let change = DocumentChange {
+        key: 7,
+        path: "/r/w.md".into(),
+        src: Vec::new(),
+        body: None,
+        width: 20,
+        head: vec![],
+        limit: None,
+        live: Some((2, true)),
+    };
+    edit(&mut d, editor::Msg::Written(Box::new(change)));
+    let key = (7, (2, true));
+    assert_eq!(d.title_line_in(Pass::Front), Some(0));
+    let rows = d.written_rows_in(Pass::Front, key, (1, Some(0)), (4, 20));
+    assert_eq!(rows.line_row(2), Some(rows.total - 1), "the last row");
+    assert_eq!(
+        d.written_words_in(Pass::Front, key, (1, 0)).0,
+        2,
+        "the words of prose"
+    );
+    let mut term = Terminal::new(TestBackend::new(20, 4)).unwrap();
+    let head = [ratatui::text::Line::raw("Title")];
+    let buf = term
+        .draw(|f| {
+            let area = Rect::new(0, 0, 20, 4);
+            let t = &THEMES[0];
+            let areas = (area, Rect::default(), area, false);
+            let marks = (true, &[][..], &[][..]);
+            d.draw_write(
+                f,
+                Pass::Front,
+                areas,
+                (key, &head, Some(0)),
+                (t, t, Decor::none()),
+                marks,
+            );
+        })
+        .unwrap()
+        .buffer
+        .clone();
+    let row = |y: u16| -> String { (0..20).map(|x| buf[(x, y)].symbol()).collect() };
+    assert_eq!(row(0).trim_end(), "Title");
+    let last = u16::try_from(rows.line_row(2).expect("the row of the text")).unwrap();
+    assert_eq!(
+        row(last).trim_end(),
+        "one two",
+        "the row of the cursor as its source"
+    );
+}

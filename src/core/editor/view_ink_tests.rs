@@ -2,19 +2,21 @@
 //! that is current, and for the live block of the cursor line: in each theme, their cells are the
 //! cells of the old path, which rendered each block of the window again in the view (MODEL-7,
 //! DOC-1, DOC-7, VIEW-4, VIEW-6).
-use super::super::{Line, Style, Theme, markdown};
+use super::super::view_window as read_window;
 use super::{BlockView, Kept, Live};
 use super::{WindowOf, window};
-use crate::core::editor::view_window as read_window;
 use crate::core::shared::ink;
 use crate::core::shared::read_rows::RowsOf as ReadOf;
-use crate::core::shared::theme::THEMES;
+use crate::core::shared::theme::{THEMES, Theme};
 use crate::text::decor::Decor;
+use crate::text::markdown;
 use crate::text::markdown::{BlockState, Mark};
 use proptest::prelude::{
     ProptestConfig, Strategy, TestCaseError, any, prop, prop_assert_eq, prop_oneof, proptest,
 };
 use proptest::test_runner::RngSeed;
+use ratatui::style::Style;
+use ratatui::text::Line;
 use std::{env, slice};
 
 /// The lines of a note: each kind of block, inline styles, links, tags and wide chars.
@@ -116,7 +118,7 @@ fn check(
     (scroll, height): (usize, usize),
 ) -> Result<(), TestCaseError> {
     let title = (!code)
-        .then(|| super::super::write_shown::title_line(lines))
+        .then(|| super::super::view_write_rows::title_line(lines))
         .flatten();
     let head = usize::from(title.is_some());
     let live = kept

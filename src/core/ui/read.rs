@@ -1,11 +1,11 @@
 //! Read mode: the note formatted for the pane, with its recap and the cursor line.
 use super::read_head::recap_lines;
 use super::read_hints::draw_no_notes;
-use super::read_marks::{say_arrow, spec_button_on};
+use super::read_marks::spec_button_on;
 use super::{
-    App, Cache, Facts, Focus, Frame, Line, Modifier, Paragraph, Pass, Rect, Span, Style, Theme,
+    App, Cache, Facts, Focus, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme,
     UnicodeWidthStr, code, confusing_lines, date_label, draw_over_limit, held_lines, markdown,
-    memo, read_area, read_key_of, review_lines, title_rows,
+    memo, read_area, read_key_of, review_lines, say_arrow, title_rows,
 };
 use crate::core::app::code_nav::occurrences;
 use crate::core::app::query;
@@ -20,7 +20,6 @@ use std::rc::Rc;
 /// The head of a note in both modes: the title rows, the date and the tags, and the recap.
 pub(crate) fn note_head(
     app: &App,
-    pass: Pass,
     note: &Facts,
     width: usize,
     t: &Theme,
@@ -43,7 +42,7 @@ pub(crate) fn note_head(
     // version: a key scans only the lines that it changed (BUDGET-1). Else a scan of the whole text,
     // named by its hash while it is held, else by the app and its version, as the rows of write
     // mode, so a found result reads no line.
-    let tags = match held_lines(app, pass, note) {
+    let tags = match held_lines(app, note) {
         Some((lines, version)) => match query::docs(app).held_tags(note.path, version) {
             Some(tags) => Rc::new(tags),
             None => {
@@ -99,8 +98,8 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     };
     fr.regions.push((Region::Note, col));
     let width = usize::from(col.width);
-    let head = note_head(app, pass, &note, width, t, title_rows(note.title, width, t));
-    let (key, head_text) = read_key_of(app, pass, &note, width, &head);
+    let head = note_head(app, &note, width, t, title_rows(note.title, width, t));
+    let (key, head_text) = read_key_of(app, &note, width, &head);
     let word_limit = info::word_limit_for(app, note.path);
     let (words, over) = query::docs(app).read_words(key, head.len(), word_limit);
     (fr.word_limit, fr.word_count, fr.over_limit) = (word_limit, words, over);

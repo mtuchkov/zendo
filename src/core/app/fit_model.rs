@@ -27,10 +27,10 @@ pub(super) fn fit_document(
         return None;
     };
     let read = ui::read_area(app, area).1;
-    let (key, head) = ui::read_key(app, pass, &note, usize::from(read.width));
+    let (key, head) = ui::read_key(app, &note, usize::from(read.width));
     if app.docs.read_document_key() != Some(key) {
         let rows = window_of(app, pass, usize::from(read.height));
-        send_read(app, cmds, pass, (key, head), read, rows);
+        send_read(app, cmds, (key, head), read, rows);
     }
     app.docs.read_document_key()
 }
@@ -73,7 +73,7 @@ pub(super) fn read_rows_current(
         return false;
     };
     let read = ui::read_area(app, area).1;
-    let (key, head) = ui::read_key(app, pass, &note, usize::from(read.width));
+    let (key, head) = ui::read_key(app, &note, usize::from(read.width));
     let body = (
         check.start.saturating_sub(head.len()),
         check.end.saturating_sub(head.len()),
@@ -82,7 +82,7 @@ pub(super) fn read_rows_current(
         return false;
     }
     let (rows_of_head, places) = (head.len(), read_places(app, pass, head.len()));
-    send_read(app, cmds, pass, (key, head), read, rows);
+    send_read(app, cmds, (key, head), read, rows);
     if app.docs.read_document_key().is_none() {
         return false;
     }
@@ -99,7 +99,6 @@ pub(super) fn read_rows_current(
 fn send_read(
     app: &mut App,
     cmds: &mut Commands,
-    pass: Pass,
     (key, head): (u64, Vec<String>),
     read: Rect,
     rows: Range<usize>,
@@ -107,12 +106,12 @@ fn send_read(
     let Some(note) = info::note_facts(app) else {
         return;
     };
-    let stamp = ui::read_body(app, pass, &note);
+    let stamp = ui::read_body(app, &note);
     let same = app.docs.read_same_text(key, stamp, note.path);
     // A text that the note pane holds is read from its editor (DOC-1).
-    let held = ui::held_lines(app, pass, &note).is_some();
+    let held = ui::held_lines(app, &note).is_some();
     let lines = |app| {
-        ui::doc_lines(app, pass, &note)
+        ui::doc_lines(app, &note)
             .iter()
             .map(|line| (line.clone(), markdown::Mark::None))
             .collect()
@@ -199,7 +198,7 @@ pub(super) fn written_rows_current(
         return false;
     }
     let plan = fit::written(app, pass);
-    let head = plan.shown.head.len();
+    let head = plan.head;
     let body = |r: Range<usize>| r.start.saturating_sub(head)..r.end.saturating_sub(head);
     let checked = body(check);
     if app

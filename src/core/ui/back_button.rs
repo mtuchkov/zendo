@@ -32,7 +32,7 @@ pub(crate) fn draw_back(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme) {
     ) else {
         return;
     };
-    let key = read_key_in(app, pass, pane);
+    let key = read_key_in(app, pane);
     let line = (line as usize).saturating_sub(1);
     let Some(row) = query::docs(app).read_row_of_line(key, line) else {
         return;

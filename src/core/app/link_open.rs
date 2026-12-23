@@ -141,7 +141,7 @@ pub(crate) fn open_link_at_reader(app: &mut App, cmds: &mut Commands, or: NoLink
 /// the char, from 0. None while the rows of the model are of another text.
 pub(super) fn reader_at(app: &App) -> Option<(PathBuf, String, usize, usize)> {
     let note = info::note_facts(app)?;
-    let src = ui::doc_lines(app, Pass::Front, &note);
+    let src = ui::doc_lines(app, &note);
     let key = fit::shown_key(app, Pass::Front);
     // The rows of the model must be of this document.
     if src.is_empty() || app.docs.read_line_count(key) != src.len() {

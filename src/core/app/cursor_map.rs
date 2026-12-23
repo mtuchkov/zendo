@@ -15,7 +15,7 @@ use crate::core::{docs, editor, ui};
 /// as read mode shows it; none when no document shows.
 pub fn read_cursor(app: &App) -> Option<(usize, usize)> {
     let note = info::note_facts(app)?;
-    let src = ui::doc_lines(app, Pass::Front, &note);
+    let src = ui::doc_lines(app, &note);
     let key = fit::shown_key(app, Pass::Front);
     Some(app.docs.read_to_source(key, &src, app.docs.read_cursor()))
 }
@@ -41,7 +41,7 @@ pub(crate) fn cursor_to_read(app: &mut App, cmds: &mut Commands) {
     let Some(note) = info::note_facts(app) else {
         return;
     };
-    let src = ui::doc_lines(app, Pass::Front, &note);
+    let src = ui::doc_lines(app, &note);
     let (row, col) = app.docs.read_to_shown(key, &src, app.docs.edit_cursor());
     files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Place { row, col }));
 }

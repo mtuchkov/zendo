@@ -166,7 +166,7 @@ fn a_row_is_a_line_of_the_theme() {
 // are the mixes of the background of each theme with its color of added and of removed text.
 #[test]
 fn the_hues_of_the_delta_mix_the_colors_of_the_theme() {
-    use crate::docs::delta::{ADD_BG, ADD_EM, DEL_BG, DEL_EM, mix};
+    use super::{ADD_BG, ADD_EM, DEL_BG, DEL_EM};
     for t in THEMES.iter() {
         let want = [
             (Hue::AddBg, mix(t.bg, t.add, ADD_BG)),

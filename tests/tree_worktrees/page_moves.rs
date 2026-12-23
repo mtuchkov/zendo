@@ -289,8 +289,8 @@ async fn a_render_below_keeps_the_place_of_the_cursor() {
             .note_area()
             .expect("the note pane");
         let width = usize::from(ui::read_area(&a, area).1.width);
-        let (key, head) = ui::read_key(&a, editor::Pass::Front, &note, width);
-        let src = markdown::plain(&ui::doc_lines(&a, editor::Pass::Front, &note).join("\n"));
+        let (key, head) = ui::read_key(&a, &note, width);
+        let src = markdown::plain(&ui::doc_lines(&a, &note).join("\n"));
         let rows = stale + 3 * k..stale + 3 * (k + 1);
         a.editor(EditorMsg::Document(Box::new(DocumentChange {
             key,
@@ -320,8 +320,8 @@ fn render_rows(a: &mut Driver, rows: Range<usize>) {
         .note_area()
         .expect("the note pane");
     let width = usize::from(ui::read_area(a, area).1.width);
-    let (key, head) = ui::read_key(a, editor::Pass::Front, &note, width);
-    let src = markdown::plain(&ui::doc_lines(a, editor::Pass::Front, &note).join("\n"));
+    let (key, head) = ui::read_key(a, &note, width);
+    let src = markdown::plain(&ui::doc_lines(a, &note).join("\n"));
     a.editor(EditorMsg::Document(Box::new(DocumentChange {
         key,
         path: note.path.to_path_buf(),
@@ -395,11 +395,8 @@ async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
         model.kept().current_in(scroll + 50..scroll + 80),
         "the rows of the window are narrow now"
     );
-    read_view_is(
-        &a,
-        &common::shown(&a, editor::Pass::Front).text.to_vec(),
-        "the window has the new rows",
-    );
+    let rows = common::shown(&a, editor::Pass::Front).text.to_vec();
+    read_view_is(&mut a, &rows, "the window has the new rows");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -415,16 +412,7 @@ fn text_on_screen(a: &mut Driver) -> (Vec<String>, usize) {
             editor::Pass::Front,
             lay.editor_area().expect("write mode shows"),
         );
-        let rows = (scroll..scroll + usize::from(plan.col.height))
-            .map(|i| {
-                plan.shown
-                    .row(i)
-                    .spans
-                    .iter()
-                    .map(|s| s.content.as_ref())
-                    .collect()
-            })
-            .collect();
+        let rows = common::drawn_rows(a, (120, 30), common::write_columns(a));
         return (rows, plan.vrow - scroll);
     }
     let height = usize::from(

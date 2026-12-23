@@ -328,7 +328,7 @@ pub(crate) fn click_write(app: &mut App, cmds: &mut Commands, x: u16, y: u16) ->
 fn write_place(app: &App, x: usize, y: usize) -> Option<(usize, usize)> {
     let plan = fit::written(app, Pass::Front);
     let row = app.docs.read_scroll() + y;
-    plan.shown
+    plan.rows
         .spans
         .iter()
         .find(|s| s.row == row)

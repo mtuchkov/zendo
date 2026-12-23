@@ -201,7 +201,7 @@ pub(crate) fn read_model(app: &mut App, cmds: &mut Commands) -> Option<u64> {
 pub fn shown_key(app: &App, pass: Pass) -> Option<u64> {
     let lay = ui::layout(app, pass);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
-    ui::read_key_in(app, pass, area)
+    ui::read_key_in(app, area)
 }
 
 fn fit_screen(app: &mut App, cmds: &mut Commands, pass: Pass) {
@@ -340,7 +340,7 @@ fn fit_editor(app: &mut App, pass: Pass, lay: &ScreenLayout) {
         read::Msg::Follow {
             vrow: plan.vrow,
             height: usize::from(plan.col.height),
-            total: plan.shown.total,
+            total: plan.rows.total,
         },
     );
 }

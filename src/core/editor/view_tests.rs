@@ -13,6 +13,7 @@ use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Position, Rect};
 use ratatui::style::Color;
+use ratatui::text::Line;
 
 const W: u16 = 40;
 const H: u16 = 5;
@@ -210,4 +211,118 @@ fn the_editor_tells_the_words_of_its_rows() {
     assert_eq!(w.read_words(1, 0, 0), (5, None));
     assert_eq!(w.read_words(1, 1, 2), (5, Some(3)), "the third word");
     assert_eq!(w.read_words(9, 0, 2), (0, None));
+}
+
+/// A writer whose read view has the document of the key 1 with the lines `lines` under the head
+/// rows `head`.
+fn with_head(lines: &[&str], head: &[&str]) -> Writer {
+    let mut w = Writer::default();
+    let change = DocumentChange {
+        key: 1,
+        path: "/r/a.md".into(),
+        src: lines
+            .iter()
+            .map(|l| (l.to_string(), markdown::Mark::None))
+            .collect(),
+        body: None,
+        width: W.into(),
+        head: head.iter().map(|h| h.to_string()).collect(),
+        limit: None,
+        live: None,
+    };
+    editor::update(
+        &mut w,
+        editor::Msg::Document(Box::new(change)),
+        testing::now(),
+    );
+    w
+}
+
+/// The buffer of a draw of `w` under the head rows `head`, rows of the key `key`.
+fn drawn_with(w: &Writer, key: u64, head: &[&str]) -> (Buffer, Position) {
+    let mut term = Terminal::new(TestBackend::new(W, H)).unwrap();
+    term.set_cursor_position(AWAY).unwrap();
+    let head: Vec<Line<'static>> = head.iter().map(|h| Line::raw(h.to_string())).collect();
+    let col = Rect::new(0, 0, W, H);
+    let buf = term
+        .draw(|f| {
+            let style = (&THEMES[0], Decor::none());
+            let areas = (Rect::default(), col, false);
+            w.draw(f, Pass::Front, areas, (key, &head), style, (true, &[], &[]));
+        })
+        .unwrap()
+        .buffer
+        .clone();
+    (buf, term.get_cursor_position().unwrap())
+}
+
+// DOC-10, LAYOUT-3: the rows of the head stand above the text, and a scroll past the first screen
+// draws the rows from the scroll.
+#[test]
+fn the_editor_draws_the_head_and_the_rows_from_the_scroll() {
+    let lines: Vec<String> = (0..20).map(|i| format!("line {i}")).collect();
+    let src: Vec<&str> = lines.iter().flat_map(|l| [l.as_str(), ""]).collect();
+    let mut w = with_head(&src, &["Title", ""]);
+    let (buf, _) = drawn_with(&w, 1, &["Title", ""]);
+    assert_eq!(text(&buf, 0).trim_end(), "Title");
+    assert_eq!(
+        text(&buf, 2).trim_end(),
+        "line 0",
+        "the text under the head"
+    );
+    let place = Msg::SetPlace {
+        scroll: 10,
+        row: 10,
+        col: 0,
+    };
+    update(&mut w, place, testing::now().instant);
+    let (buf, cursor) = drawn_with(&w, 1, &["Title", ""]);
+    let row = w.read_row_text(Some(1), 10).unwrap_or_default().to_string();
+    assert_eq!(
+        text(&buf, 0).trim_end(),
+        row,
+        "the row of the scroll on top"
+    );
+    assert_eq!((cursor.x, cursor.y), (0, 0));
+}
+
+// VIEW-7: before the model has the rows of the key, the pane is empty.
+#[test]
+fn the_editor_draws_no_rows_of_another_key() {
+    let w = with_head(&["one two"], &[]);
+    let (buf, _) = drawn_with(&w, 9, &[]);
+    assert!(
+        (0..H).all(|y| text(&buf, y).trim().is_empty()),
+        "an empty pane"
+    );
+}
+
+// PANES-34: a selection in a table covers the cells between its ends, row by row, not the rows of
+// the text from its start to its end.
+#[test]
+fn the_editor_draws_a_selection_in_a_table() {
+    let mut w = with_head(&["| a | b |", "|---|---|", "| 1 | 2 |"], &[]);
+    let rows: Vec<String> = (0..8)
+        .map_while(|r| w.read_row_text(Some(1), r).map(str::to_string))
+        .collect();
+    let find = |c: char| {
+        rows.iter()
+            .enumerate()
+            .find_map(|(r, t)| t.chars().position(|x| x == c).map(|k| (r, k)))
+    };
+    let ((ra, ca), (r1, c1), (rb, cb)) = (
+        find('a').expect("a"),
+        find('1').expect("1"),
+        find('b').expect("b"),
+    );
+    let at = testing::now().instant;
+    update(&mut w, Msg::Place { row: ra, col: ca }, at);
+    update(&mut w, Msg::Select, at);
+    update(&mut w, Msg::Place { row: r1, col: c1 }, at);
+    let (buf, _) = drawn_with(&w, 1, &[]);
+    let sel = Some(selection_bg(&THEMES[0], false));
+    let cell = |(r, c): (usize, usize)| bg(&buf, (c as u16, r as u16));
+    assert_eq!(cell((ra, ca)), sel, "the first cell");
+    assert_eq!(cell((r1, c1)), sel, "the cell under it");
+    assert_ne!(cell((rb, cb)), sel, "not the next cell of the first row");
 }

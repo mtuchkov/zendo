@@ -298,7 +298,7 @@ fn read_context(app: &App, text: &str, a: usize, b: usize) -> String {
     // Lines that share a row (a paragraph, or a skipped title and blank line): take the first
     // line with text that is not the title.
     let src = info::note_facts(app)
-        .map(|note| ui::doc_lines(app, Pass::Front, &note).into_owned())
+        .map(|note| ui::doc_lines(app, &note).into_owned())
         .unwrap_or_default();
     let (lo, hi) = app
         .docs

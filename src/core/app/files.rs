@@ -1,5 +1,5 @@
 //! Files: open, reload, write mode, save, and changes on disk.
-use super::{App, Commands, Focus, Mode, Pass, PathBuf, Place, SESSIONS};
+use super::{App, Commands, Focus, Mode, PathBuf, Place, SESSIONS};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::note_tabs::colors;
 use crate::core::app::{
@@ -75,9 +75,9 @@ pub fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
     } else if let Some(n) = info::note_facts(app) {
         // Write mode goes on from the text that read mode shows (DOC-1): the text that the note
         // pane holds stays in its editor, with no copy (BUDGET-1).
-        let held = !app.docs.float_open() && ui::held_lines(app, Pass::Front, &n).is_some();
+        let held = !app.docs.float_open() && ui::held_lines(app, &n).is_some();
         let text = || {
-            ui::doc_lines(app, Pass::Front, &n)
+            ui::doc_lines(app, &n)
                 .join("\n")
                 .trim_end_matches('\n')
                 .to_string()

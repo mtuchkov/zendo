@@ -1,129 +1,59 @@
-//! Write mode: the note looks as in read mode; the line with the cursor shows its source.
+//! Write mode: the note looks as in read mode; the line with the cursor shows its source. The root
+//! makes the head and lends the facts; the editor draws the rows of the text (`Docs::draw_write`).
 use super::{
-    App, Cache, Focus, Frame, HEAD_ROWS, Line, Paragraph, Pass, Rect, Style, Theme, code,
-    code_column, column, confusing, confusing_rows, cursor_line, delta, draw_gutter,
-    draw_over_limit, draw_spec_button, float_date, float_date_label, markdown, note_head,
-    occurrences_on, paint, say_arrow, spec_button_on, stamp, tint, title_rows,
+    App, Cache, Focus, Frame, HEAD_ROWS, Pass, Rect, Theme, code, code_column, column,
+    confusing_lines, draw_over_limit, draw_spec_button, float_date_label, spec_button_on, stamp,
 };
 use crate::core::app::code_nav::occurrences;
 use crate::core::app::query;
-use crate::core::app::write_rows::RowSpan;
 use crate::core::app::{DEFAULT_WORDS, info, spec};
-use crate::text::decor::Decor;
+use crate::core::shared::row_span::{WrittenRows, cursor_span};
 use crate::text::select::Region;
-use std::rc::Rc;
-pub use write_shown::WriteRows;
-use write_shown::write_shown;
+use write_shown::write_head;
 
 pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let pass = fr.pass;
-    let plan = write_plan_lit(app, pass, area, fr.decor());
-    let (gut, col, code) = (plan.gut, plan.col, plan.code);
-    let w = col.width as usize;
+    let (gut, col, code) = write_columns(app, pass, area);
+    let w = usize::from(col.width);
     fr.text_width = w;
     fr.regions.push((Region::Note, col));
-    let shown = Rc::clone(&plan.shown);
-    let (head, title, spans) = (shown.head.len(), shown.title, &shown.spans);
-    let (cur, vrow, vx) = (plan.cur, plan.vrow, plan.vx);
-    // The cursor row shows the source of its own words: the rows around it keep their wrap. Code
-    // shows its source on every row.
-    let raw = spans
-        .get(cur)
-        .filter(|s| s.row < shown.total && !code)
-        .map(|s| (s.row, Line::styled(s.text(), Style::new().fg(t.fg))));
-    let line_at = |i: usize| match &raw {
-        Some((row, line)) if *row == i => line.clone(),
-        _ => shown.row(i),
-    };
-    (fr.word_limit, fr.word_count, fr.over_limit) =
-        (plan.word_limit, plan.word_count, plan.over_limit);
-    let h = col.height as usize;
+    let ink = rows_theme(app, pass);
+    let (head, title) = write_head(app, pass, &ink, w);
+    let key = (write_key(app, pass, w), live_at(app, pass));
+    let word_limit = word_limit_of(app, pass);
+    let (words, over) = query::docs(app).written_words_in(pass, key, (head.len(), word_limit));
+    (fr.word_limit, fr.word_count, fr.over_limit) = (word_limit, words, over);
     let scroll = query::docs(app).read_scroll_in(pass);
     // `update` moved the view to the cursor (LAYOUT-3).
     if let Some(row) = fr.over_limit {
         let y0 = col.y as i64 + row as i64 - scroll as i64;
         draw_over_limit(f, app, fr, t, area, col, y0.max(col.y as i64) as u16);
     }
-    let head_rows: Vec<String> = (0..head.min(HEAD_ROWS).min(shown.total))
-        .map(|i| {
-            line_at(i)
-                .spans
-                .iter()
-                .map(|s| s.content.as_ref())
-                .collect()
-        })
-        .collect();
-    let view = screen_rows(app, pass, t, &plan, (scroll, h), line_at);
-    // The markup of the cursor row can make it longer than the column: it shows on the margin.
-    let wide = Rect {
-        width: (area.x + area.width)
-            .saturating_sub(col.x)
-            .min(col.width + 12),
-        ..col
-    };
-    f.render_widget(Paragraph::new(view), wide);
-    draw_spec_buttons(f, app, fr, t, col, &head_rows);
-    if code {
-        draw_gutter(
-            f,
-            t,
-            gut,
-            (shown.line0, &shown.line_rows),
-            scroll,
-            Some(vrow),
-        );
-    }
-    if let Some(row) = say_row_write(app, pass, &shown, (vrow, title)) {
-        say_arrow(f, t, (area, col), (row, scroll));
-    }
-    // The float has the keys, also while the focus of the screen behind is on the chat.
-    if query::docs(app).float_in(pass)
-        || !(query::agent(app).view().shown() && query::focus(app) == Focus::Claude)
-    {
-        f.set_cursor_position((
-            col.x + vx.min(wide.width as usize) as u16,
-            col.y + vrow.saturating_sub(scroll) as u16,
-        ));
-    }
-}
-
-/// The `h` rows of the screen from the row `scroll`, each from `line_at`: the selection over the
-/// occurrences of the name under the cursor, the cursor row, and the confusing rows.
-fn screen_rows(
-    app: &App,
-    pass: Pass,
-    t: &Theme,
-    plan: &WritePlan,
-    (scroll, h): (usize, usize),
-    line_at: impl Fn(usize) -> Line<'static>,
-) -> Vec<Line<'static>> {
-    let (shown, cur, vrow, w) = (&plan.shown, plan.cur, plan.vrow, plan.col.width as usize);
-    let lit = selected_rows(app, pass, &shown.spans, cur);
     let rel = query::docs(app)
         .path_in(pass)
         .map(|p| info::rel(app, p))
         .unwrap_or_default();
-    let marks = confusing_rows(
-        app,
-        &rel,
-        (shown.line0, &shown.line_rows),
-        shown.first + shown.body.len(),
-    );
-    let sel_bg = delta::mix(t.bg, t.acc2, 0.42);
+    let review = confusing_lines(app, &rel);
     // The occurrences of the name under the cursor have their backgrounds, by the cells of their
     // rows (NAV-28).
-    let occurrences = occurrences::write_marks(app, &shown.spans);
-    (scroll..shown.total)
-        .take(h)
-        .map(|i| (i, line_at(i)))
-        .map(|(i, l)| match lit.iter().find(|(row, ..)| *row == i) {
-            // The selection stands over the occurrences (NAV-28).
-            Some((_, a, b)) => paint(occurrences_on(l, i, &occurrences, t), *a, *b, sel_bg),
-            None if i == vrow => occurrences_on(tint(l, cursor_line(t), w), i, &occurrences, t),
-            None if marks.contains(&i) => tint(l, confusing(t), w),
-            None => occurrences_on(l, i, &occurrences, t),
-        })
-        .collect()
+    let occurrences = occurrences::write_list(app);
+    // The float has the keys, also while the focus of the screen behind is on the chat.
+    let cursor_shows = query::docs(app).float_in(pass)
+        || !(query::agent(app).view().shown() && query::focus(app) == Focus::Claude);
+    query::docs(app).draw_write(
+        f,
+        pass,
+        (area, gut, col, code),
+        (key, &head, title),
+        (t, &ink, fr.decor()),
+        (cursor_shows, &review, &occurrences),
+    );
+    let head_rows: Vec<String> = head
+        .iter()
+        .take(HEAD_ROWS)
+        .map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect())
+        .collect();
+    draw_spec_buttons(f, app, fr, t, col, &head_rows);
 }
 
 /// The `[ → spec ]` button of the note on the line of its date, as in read mode (SPEC-1), or in
@@ -158,31 +88,16 @@ fn draw_spec_buttons(
     }
 }
 
-/// The row of the mark of "say it here" in this file: the cursor row `vrow` when the mark is on the
-/// line of the cursor, the first row for the line of the title, else the row of its line.
-fn say_row_write(
-    app: &App,
-    pass: Pass,
-    shown: &WriteRows,
-    (vrow, title): (usize, Option<usize>),
-) -> Option<usize> {
-    let line = query::docs(app).say_line_in(pass)?;
-    if line == query::docs(app).cursor_in(pass).0 {
-        Some(vrow)
-    } else if title == Some(line) {
-        Some(0)
-    } else {
-        shown.line_row(line)
-    }
-}
-
-/// Where write mode is in `area`, and what it shows: the same for `update`, which moves the view
-/// to the cursor, and for the draw (LAYOUT-2).
+/// Where write mode is in `area`, and what its rows are: the same for `update`, which moves the
+/// view to the cursor, and for the draw (LAYOUT-2). The rows of the text are in the editor: the plan
+/// has their spans.
 pub struct WritePlan {
     pub gut: Rect,
     pub col: Rect,
     pub code: bool,
-    pub shown: Rc<WriteRows>,
+    /// The rows of the head.
+    pub head: usize,
+    pub rows: WrittenRows,
     /// The span of the cursor, its row, and its column.
     pub cur: usize,
     pub vrow: usize,
@@ -213,38 +128,47 @@ pub fn write_columns(app: &App, pass: Pass, area: Rect) -> (Rect, Rect, bool) {
 }
 
 pub fn write_plan(app: &App, pass: Pass, area: Rect) -> WritePlan {
-    write_plan_lit(app, pass, area, Decor::none())
-}
-
-/// The write plan with the highlight of code from the cache of the view `decor` (DOC-3).
-pub(crate) fn write_plan_lit(app: &App, pass: Pass, area: Rect, decor: &Decor) -> WritePlan {
-    // The float has a background of its own, and its ink (FLOAT-16).
-    let t = if query::docs(app).float_in(pass) {
-        info::theme(app).on_float()
-    } else {
-        *info::theme(app)
-    };
     let (gut, col, code) = write_columns(app, pass, area);
-    let word_limit = query::docs(app)
-        .path_in(pass)
-        .map_or(DEFAULT_WORDS, |p| info::word_limit_for(app, p));
-    let shown = write_shown(app, pass, (&t, decor), col, word_limit);
-    let at = query::docs(app).cursor_in(pass);
-    let cur = shown.cursor_span(at);
-    let (vrow, vx) = shown.spans.get(cur).map_or((0, 0), |s| (s.row, s.x_of(at)));
-    let (word_count, over_limit) = (shown.word_count, shown.over_limit);
+    let w = usize::from(col.width);
+    let (head, title) = write_head(app, pass, &rows_theme(app, pass), w);
+    let key = (write_key(app, pass, w), live_at(app, pass));
+    let word_limit = word_limit_of(app, pass);
+    let docs = query::docs(app);
+    let rows = docs.written_rows_in(pass, key, (head.len(), title), (usize::from(col.height), w));
+    let (word_count, over_limit) = docs.written_words_in(pass, key, (head.len(), word_limit));
+    let at = docs.cursor_in(pass);
+    let cur = cursor_span(&rows.spans, at).unwrap_or(0);
+    let (vrow, vx) = rows.spans.get(cur).map_or((0, 0), |s| (s.row, s.x_of(at)));
     WritePlan {
         gut,
         col,
         code,
+        head: head.len(),
+        rows,
         cur,
         vrow,
         vx,
         word_limit,
         word_count,
         over_limit,
-        shown,
     }
+}
+
+/// The theme of the rows of write mode of the pass: the float has a background of its own, and its
+/// ink (FLOAT-16).
+fn rows_theme(app: &App, pass: Pass) -> Theme {
+    if query::docs(app).float_in(pass) {
+        info::theme(app).on_float()
+    } else {
+        *info::theme(app)
+    }
+}
+
+/// The word limit of the text of the pass.
+fn word_limit_of(app: &App, pass: Pass) -> usize {
+    query::docs(app)
+        .path_in(pass)
+        .map_or(DEFAULT_WORDS, |p| info::word_limit_for(app, p))
 }
 
 /// The key of the rows of the model in write mode of the note pane at the width `width`: the
@@ -259,42 +183,14 @@ pub(crate) fn write_key(app: &App, pass: Pass, width: usize) -> u64 {
 pub(crate) fn live_at(app: &App, pass: Pass) -> (usize, bool) {
     let docs = query::docs(app);
     let code = docs.path_in(pass).is_some_and(|p| code::is_code(p));
-    let title = if code {
-        None
-    } else {
-        write_shown::title_line(docs.lines_in(pass))
-    };
+    let title = if code { None } else { docs.title_line_in(pass) };
     let row = docs.cursor_in(pass).0;
     (row, title != Some(row))
-}
-
-/// The selected rows: `(row, from, to)` in columns. The cursor row is exact; the others are whole.
-fn selected_rows(
-    app: &App,
-    pass: Pass,
-    spans: &[RowSpan],
-    cur: usize,
-) -> Vec<(usize, usize, usize)> {
-    let Some((a, b)) = query::docs(app).selection_in(pass) else {
-        return Vec::new();
-    };
-    spans
-        .iter()
-        .enumerate()
-        .filter_map(|(k, s)| {
-            let start = s.chars.first().map_or(s.end, |c| c.0);
-            if k == cur {
-                let (from, to) = (s.x_of(a.max(start)), s.x_of(b.min(s.end)));
-                (from < to).then_some((s.row, from, to))
-            } else {
-                (start < b && s.end > a).then_some((s.row, 0, usize::MAX))
-            }
-        })
-        .collect()
 }
 
 #[path = "write_shown.rs"]
 mod write_shown;
 
-#[path = "write_window.rs"]
-mod write_window;
+#[cfg(test)]
+#[path = "write_tests.rs"]
+mod tests;

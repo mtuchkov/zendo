@@ -16,7 +16,7 @@ use std::mem;
 use std::ops::Range;
 
 /// What a window of write mode is made of.
-pub(crate) struct WindowOf<'a> {
+pub(super) struct WindowOf<'a> {
     /// The blocks of the text of the editor, at the width of the column, and the live block of the
     /// cursor line.
     pub kept: &'a Kept,
@@ -32,7 +32,7 @@ pub(crate) struct WindowOf<'a> {
 
 /// The rows of a window of write mode.
 #[derive(Default)]
-pub(crate) struct Window {
+pub(super) struct Window {
     /// The row of the view of the first row of `body`, and the rows of the view in all. The rows
     /// have no theme: the draw colors the ones that it shows (MODEL-7).
     pub first: usize,
@@ -105,7 +105,7 @@ fn parts(v: &BlockView, cursor: bool, live: &Live, model: &Range<usize>) -> Vec<
 }
 
 /// The rows of write mode of the window, none when the model has no block of the cursor line.
-pub(crate) fn window(w: &WindowOf) -> Option<Window> {
+pub(super) fn window(w: &WindowOf) -> Option<Window> {
     let (kept, live) = (w.kept, w.live);
     let bc = kept.block_of_line(live.cursor)?;
     let model = model_rows(w, live);
@@ -115,7 +115,7 @@ pub(crate) fn window(w: &WindowOf) -> Option<Window> {
     } else {
         found.start.min(bc)
     }..found.end.max(bc + 1);
-    let (rows, words) = kept.totals();
+    let rows = kept.totals().0;
     let mut out = Window {
         total: (w.head + rows).saturating_add_signed(live.gain()),
         ..Window::default()
@@ -157,10 +157,20 @@ pub(crate) fn window(w: &WindowOf) -> Option<Window> {
             }
         }
     }
-    let live_words: usize = live.block.words.iter().sum();
-    out.words = (words + live_words).saturating_sub(live.words);
-    out.over_limit = over_limit_row(w, live, live_words);
+    (out.words, out.over_limit) = words_of(kept, live, (w.head, w.word_limit));
     Some(out)
+}
+
+/// The words of the text of `kept` with the live part `live`, and the row of the view of the word
+/// after the first `limit` words, under `head` rows of the head.
+pub(super) fn words_of(
+    kept: &Kept,
+    live: &Live,
+    (head, limit): (usize, usize),
+) -> (usize, Option<usize>) {
+    let live_words: usize = live.block.words.iter().sum();
+    let words = (kept.totals().1 + live_words).saturating_sub(live.words);
+    (words, over_limit_row(kept, live, (head, limit), live_words))
 }
 
 /// The rows of the model in the window: the screen and a screen above and below it, with the live
@@ -257,13 +267,17 @@ fn push_plain(out: &mut Window, v: &BlockView, (from, to): (usize, usize), code:
 
 /// The row of the view of the word after the limit, from the words of the blocks of the model and
 /// of the live part (as `over_limit` of the words of all rows).
-fn over_limit_row(w: &WindowOf, live: &Live, live_words: usize) -> Option<usize> {
-    let limit = w.word_limit;
+fn over_limit_row(
+    kept: &Kept,
+    live: &Live,
+    (head, limit): (usize, usize),
+    live_words: usize,
+) -> Option<usize> {
     if limit == 0 {
         return None;
     }
     if live.words_before > limit {
-        return model_word_row(w, live, limit);
+        return model_word_row(kept, live, head, limit);
     }
     if live.words_before + live_words > limit {
         let mut sum = live.words_before;
@@ -271,19 +285,19 @@ fn over_limit_row(w: &WindowOf, live: &Live, live_words: usize) -> Option<usize>
             sum += n;
             sum > limit
         })?;
-        return Some(w.head + live.row + k);
+        return Some(head + live.row + k);
     }
     // After the live part, the words of the model count for the words that it holds.
-    model_word_row(w, live, limit + live.words - live_words)
+    model_word_row(kept, live, head, limit + live.words - live_words)
 }
 
 /// The row of the view of the word after the first `limit` words of the model, outside the live
 /// part. A block that is not current counts the words of its source, which its rows do not have:
 /// its first row, below the screen and half of the margin (DOC-25).
-fn model_word_row(w: &WindowOf, live: &Live, limit: usize) -> Option<usize> {
-    let v = w.kept.view(w.kept.block_of_word(limit)?)?;
+fn model_word_row(kept: &Kept, live: &Live, head: usize, limit: usize) -> Option<usize> {
+    let v = kept.view(kept.block_of_word(limit)?)?;
     if v.state != BlockState::Current {
-        return Some(view_row(live, w.head, v.row, v.line));
+        return Some(view_row(live, head, v.row, v.line));
     }
     let mut sum = v.words_before;
     let k = v.row_words.iter().position(|n| {
@@ -295,13 +309,13 @@ fn model_word_row(w: &WindowOf, live: &Live, limit: usize) -> Option<usize> {
     } else {
         v.line
     };
-    Some(view_row(live, w.head, v.row + k, line))
+    Some(view_row(live, head, v.row + k, line))
 }
 
 #[cfg(test)]
-#[path = "write_window_tests.rs"]
+#[path = "view_write_window_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "window_ink_tests.rs"]
+#[path = "view_ink_tests.rs"]
 mod ink_tests;

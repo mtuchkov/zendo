@@ -71,6 +71,7 @@ pub mod profile;
 pub mod question;
 pub mod rank;
 pub mod read_rows;
+pub mod row_span;
 pub use place::{Place, StepOutput};
 pub mod recap_input;
 pub use recap_input::RecapInput;

@@ -5,6 +5,7 @@
 //! a line (DOC-8).
 use crate::core::shared::read_rows::{RowsOf, part_of, plain_of, rows_in, window_rows};
 use crate::core::shared::theme::Theme;
+use crate::text::counts;
 use crate::text::markdown::Kept;
 use ratatui::text::Line;
 use std::ops::Range;
@@ -48,6 +49,7 @@ pub(crate) fn window(of: &RowsOf, t: &Theme) -> ReadShown {
     let rows = kept.totals().0;
     let view = window_rows(of.scroll, of.height, head + rows);
     let drawn = rows_in(of, t);
+    counts::windowed(drawn.lines.len());
     let body = view.start.saturating_sub(head)..view.end.saturating_sub(head);
     let blocks = kept.blocks_in(body);
     // The block before the window too: a source line at its end can have its row in the window.

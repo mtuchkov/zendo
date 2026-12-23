@@ -1898,9 +1898,10 @@ async fn a_key_in_write_mode_makes_no_geometry() {
     key(&mut a, KeyCode::Esc);
     a.tick();
     draw(&mut a, 80, 50);
+    let model = kept(&a).text.to_vec();
     read_view_is(
-        &a,
-        &kept(&a).text.to_vec(),
+        &mut a,
+        &model,
         "read mode has the rows that the read view draws",
     );
     assert!(
@@ -1925,7 +1926,7 @@ async fn read_mode_after_an_open_fence_keeps_the_rows_that_it_draws() {
         .geometry()
         .text
         .to_vec();
-    read_view_is(&a, &model, "the rows that the read view draws");
+    read_view_is(&mut a, &model, "the rows that the read view draws");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -2030,12 +2031,15 @@ async fn read_mode_draws_only_the_window() {
         opened <= 80,
         "the blocks of three screens of 50 rows, two rows each: {opened}"
     );
-    // The window copies the rows of three screens at most: the tests of `editor::view_window`.
-    read_view_is(
-        &a,
-        &kept(&a).text.to_vec(),
-        "the window has the rows of the model",
+    let windowed = counts::rows_windowed();
+    view_alone(&a, 80, 50);
+    let windowed = counts::rows_windowed() - windowed;
+    assert!(
+        windowed <= 3 * 50,
+        "the draw copies the rows of the window, three screens at most: {windowed}"
     );
+    let model = kept(&a).text.to_vec();
+    read_view_is(&mut a, &model, "the window has the rows of the model");
     assert!(screen.contains("RECAP"), "the head has the recap: {screen}");
     let colored = counts::rows_colored();
     view_alone(&a, 80, 50);
@@ -2242,32 +2246,30 @@ fn write_screen_is_whole(a: &mut Driver, when: &str) {
     let plan = ui::write_plan(a, editor::Pass::Front, area);
     let (rows, words, line_rows) = whole_write(a, usize::from(plan.col.width));
     let (head, scroll, height) = (
-        plan.shown.head.len(),
+        plan.head,
         query::docs(a).writer().reader().scroll(),
         usize::from(plan.col.height),
     );
     let cursor = query::docs(a).writer().editor().row;
     let shift = plan
-        .shown
+        .rows
         .line_row(cursor)
         .expect("the row of the cursor line") as isize
         - (head + line_rows[cursor]) as isize;
+    let drawn = common::drawn_rows(a, (query::screen(a).width, 50), common::write_columns(a));
     let whole_row = |i: usize| {
         i.checked_add_signed(-shift)
             .filter(|&r| r >= head && r < head + rows.len())
     };
     for i in scroll.max(head)..scroll + height {
-        let Some(at) = whole_row(i) else { continue };
-        let row: String = plan
-            .shown
-            .row(i)
-            .spans
-            .iter()
-            .map(|s| s.content.as_ref())
-            .collect();
+        // The row of the cursor shows the source of its own words.
+        let Some(at) = whole_row(i).filter(|_| i != plan.vrow) else {
+            continue;
+        };
+        let row = drawn.get(i - scroll).map_or("", String::as_str);
         assert_eq!(
             row,
-            rows[at - head],
+            rows[at - head].trim_end(),
             "{when}: the row {i} is the row {at} of the whole: {screen:#?}"
         );
     }
@@ -2516,7 +2518,8 @@ async fn read_mode_renders_the_window_after_esc_and_a_resize() {
         screen.iter().any(|row| row.contains("paragraph 4999")),
         "the end of the note shows: {screen:#?}"
     );
-    read_view_is(&a, &kept(&a).text.to_vec(), "the window at the end");
+    let model = kept(&a).text.to_vec();
+    read_view_is(&mut a, &model, "the window at the end");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -2907,7 +2910,7 @@ async fn the_read_key_of_an_edited_text_hashes_no_line() {
     typ(&mut a, "y");
     let before = counts::lines_hashed();
     let open = info::note_facts(&a).expect("the note is open");
-    let (key, _) = ui::read_key(&a, editor::Pass::Front, &open, 80);
+    let (key, _) = ui::read_key(&a, &open, 80);
     assert_eq!(
         counts::lines_hashed(),
         before,
@@ -2916,7 +2919,7 @@ async fn the_read_key_of_an_edited_text_hashes_no_line() {
     typ(&mut a, "z");
     let open = info::note_facts(&a).expect("the note is open");
     assert_ne!(
-        ui::read_key(&a, editor::Pass::Front, &open, 80).0,
+        ui::read_key(&a, &open, 80).0,
         key,
         "a new version has a new key"
     );
@@ -2949,15 +2952,7 @@ async fn two_apps_with_one_version_of_other_texts_have_other_read_keys() {
     );
     assert_eq!(ea.version(), eb.version(), "the same version");
     assert_ne!(ea.text(), eb.text(), "other texts");
-    let key = |a: &Driver| {
-        ui::read_key(
-            a,
-            editor::Pass::Front,
-            &info::note_facts(a).expect("the note is open"),
-            80,
-        )
-        .0
-    };
+    let key = |a: &Driver| ui::read_key(a, &info::note_facts(a).expect("the note is open"), 80).0;
     assert_ne!(key(&a), key(&b), "other keys");
     let _ = fs::remove_dir_all(&root);
 }
@@ -3026,7 +3021,8 @@ async fn a_new_head_or_width_at_the_end_reads_no_line() {
             screen.iter().any(|row| row.contains("paragraph 4999")),
             "the end of the note shows: {screen:#?}"
         );
-        read_view_is(&a, &kept(&a).text.to_vec(), "the window at the end");
+        let model = kept(&a).text.to_vec();
+        read_view_is(&mut a, &model, "the window at the end");
     }
     let _ = fs::remove_dir_all(&root);
 }
@@ -3071,7 +3067,8 @@ async fn the_way_back_from_write_mode_at_the_end_reads_its_lines_only() {
         screen.iter().any(|row| row.contains("paragraph 4999x")),
         "the typed char at the end: {screen:#?}"
     );
-    read_view_is(&a, &kept(&a).text.to_vec(), "the window at the end");
+    let model = kept(&a).text.to_vec();
+    read_view_is(&mut a, &model, "the window at the end");
     let _ = fs::remove_dir_all(&root);
 }
 

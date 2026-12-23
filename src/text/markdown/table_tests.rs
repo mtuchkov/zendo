@@ -1,6 +1,6 @@
 //! The drawing of each form of table (NOTE-46 to NOTE-51).
 use super::{Mark, Row};
-use crate::core::app::write_rows;
+use crate::core::shared::row_span as write_rows;
 use crate::text::ink::Hue;
 use crate::text::markdown::Inked;
 use crate::text::markdown::blocks;

@@ -14,6 +14,7 @@ use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -347,14 +348,14 @@ pub async fn until_mut(app: &mut App, what: &str, mut done: impl FnMut(&mut App)
     }
 }
 
-/// The read view of the note pane draws the rows `model` of the whole view: the editor has the rows
-/// of the key of the note pane, as many as `model` and the rows of `model` (the window of the draw
-/// is the rows of the model there: the tests of `editor::view_window`).
-pub fn read_view_is(app: &App, model: &[String], when: &str) {
+/// The read view of the note pane draws the rows `model` of the whole view: the editor has as many
+/// rows of the key of the note pane as `model`, and the screen, drawn again, shows the rows of
+/// `model` from the scroll in the text column, below the head.
+pub fn read_view_is(app: &mut App, model: &[String], when: &str) {
     let area = ui::layout(app, editor::Pass::Front)
         .note_area()
         .expect("the note pane shows");
-    let key = ui::read_key_in(app, editor::Pass::Front, area);
+    let key = ui::read_key_in(app, area);
     assert!(key.is_some(), "{when}: the read view shows the note");
     let rows = query::docs(app).writer().read_rows(key);
     assert_eq!(
@@ -362,11 +363,21 @@ pub fn read_view_is(app: &App, model: &[String], when: &str) {
         model.len(),
         "{when}: as many rows as the model"
     );
-    assert_eq!(
-        rows.text.to_vec(),
-        model,
-        "{when}: the rows of the view are the rows of the model"
-    );
+    let col = ui::read_area(app, area).1;
+    let scroll = query::docs(app).read_scroll();
+    let size = query::screen(app);
+    let drawn = drawn_rows(app, (size.width, size.height), col);
+    for (k, row) in drawn.iter().enumerate() {
+        let i = scroll + k;
+        if i < rows.head || i >= model.len() {
+            continue;
+        }
+        assert_eq!(
+            row.as_str(),
+            model[i].trim_end(),
+            "{when}: the row {i} on the screen is the row of the model"
+        );
+    }
 }
 
 /// A time ahead of the clock of the driver, for a test that marks its own times of the input and
@@ -427,4 +438,38 @@ pub fn shown(a: &core_app::App, pass: editor::Pass) -> Rc<editor::Geometry> {
     query::docs(a)
         .writer()
         .read_rows(core_app::fit::shown_key(a, pass))
+}
+
+/// The rows of the text in the rect `at` of the screen of `app` drawn at `w` by `h`, each with its
+/// trailing spaces cut: a wide char takes its cells once.
+pub fn drawn_rows(app: &mut App, (w, h): (u16, u16), at: Rect) -> Vec<String> {
+    use unicode_width::UnicodeWidthStr;
+    let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+    term.draw(|f| app.draw(f)).unwrap();
+    let buf = term.backend().buffer();
+    let at = at.intersection(*buf.area());
+    (at.y..at.bottom())
+        .map(|y| {
+            let mut row = String::new();
+            let mut x = at.x;
+            while x < at.right() {
+                let symbol = buf[(x, y)].symbol();
+                row.push_str(symbol);
+                x += symbol.width().max(1) as u16;
+            }
+            row.trim_end().to_string()
+        })
+        .collect()
+}
+
+/// The text column of write mode and the margin on its right that the row of the cursor can take.
+pub fn write_columns(app: &App) -> Rect {
+    let area = ui::layout(app, editor::Pass::Front)
+        .editor_area()
+        .expect("write mode shows");
+    let col = ui::write_plan(app, editor::Pass::Front, area).col;
+    Rect {
+        width: area.right().saturating_sub(col.x).min(col.width + 12),
+        ..col
+    }
 }
