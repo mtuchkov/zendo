@@ -6,10 +6,10 @@ use crate::core::shared::theme::THEMES;
 use crate::testing::now;
 use crate::text::decor::Decor;
 use crate::text::markdown;
+use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
-use ratatui::{Terminal, text};
 use std::path::Path;
 
 fn edit(d: &mut Docs, msg: editor::Msg) {
@@ -131,7 +131,7 @@ fn the_group_draws_write_mode_and_tells_its_rows() {
         "the words of prose"
     );
     let mut term = Terminal::new(TestBackend::new(20, 4)).unwrap();
-    let head = [text::Line::raw("Title")];
+    let head = [ratatui::text::Line::raw("Title")];
     let buf = term
         .draw(|f| {
             let area = Rect::new(0, 0, 20, 4);
