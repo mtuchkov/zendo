@@ -1,0 +1,171 @@
+diff --git a/tests/governance/app_graph.rs b/tests/governance/app_graph.rs
+index f3abad40..c2a0122e 100644
+--- a/tests/governance/app_graph.rs
++++ b/tests/governance/app_graph.rs
+@@ -206,6 +206,30 @@ pub fn graph(sources: &[Source], tests: &[Source]) -> Graph {
+     graph
+ }
+ 
++/// The graph of the app, with no tests: what the checks outside this file read (`parent_models`).
++pub(crate) fn app() -> Graph {
++    graph(&sources(), &[])
++}
++
++/// The parents of the core for the door check (COMP-11, `core_update.rs`): each model that holds a
++/// model of another component in a field, with its component (`root` for the root), sorted. The
++/// groups and the holders give them, so no list names a parent (#363).
++pub(crate) fn parent_models(graph: &Graph) -> Vec<(String, String)> {
++    let held = graph.edges.keys().filter(|e| {
++        let (a, b) = (&graph.nodes[e.from], &graph.nodes[e.to]);
++        e.kind == EdgeKind::Has
++            && graph.models.contains(&e.from)
++            && graph.models.contains(&e.to)
++            && component(&a.module) != component(&b.module)
++    });
++    let parent = |e: &Edge| {
++        let node = &graph.nodes[e.from];
++        Some((component(&node.module)?.to_string(), node.name.clone()))
++    };
++    let found: BTreeSet<(String, String)> = held.filter_map(parent).collect();
++    found.into_iter().collect()
++}
++
+ /// The models: each type with a method `update`, or that a free `update` changes.
+ fn models(index: &Index, sources: &[Source]) -> BTreeSet<usize> {
+     let of = |source: &Source| {
+@@ -560,6 +584,32 @@ fn count(graph: &Graph, name: &str) -> usize {
+         .map_or(0, |(_, items)| items.len())
+ }
+ 
++// COMP-11 (#363): the parents of the door check are the models that hold a model of another
++// component in a field, the root too; a model that holds only its own types is none.
++#[test]
++fn the_parents_are_the_models_that_hold_a_child() {
++    let model = |name: &str, fields: &str| {
++        format!(
++            "pub struct {name} {{ {fields} }}\nimpl {name} {{ pub fn update(&mut self) {{}} }}\n"
++        )
++    };
++    let graph = fixture(&[
++        (
++            "core::app",
++            &model("App", "d: crate::core::docs::Docs, o: Own"),
++        ),
++        ("core::app::own", "pub struct Own;\n"),
++        (
++            "core::docs",
++            &model("Docs", "t: crate::core::docs::tree::Tree"),
++        ),
++        ("core::docs::tree", &model("Tree", "n: Note")),
++    ]);
++    let found = parent_models(&graph);
++    let want = [("docs", "Docs"), ("root", "App")].map(|(c, n)| (c.to_string(), n.to_string()));
++    assert_eq!(found, want);
++}
++
+ // COMP-2: a field names a type through `Option`, `Vec`, `Box`, maps and tuples: an edge `has`.
+ #[test]
+ fn a_field_type_is_an_edge_has() {
+diff --git a/tests/governance/core_update.rs b/tests/governance/core_update.rs
+index 1eba49d3..0b343258 100644
+--- a/tests/governance/core_update.rs
++++ b/tests/governance/core_update.rs
+@@ -604,6 +604,24 @@ fn only_update_changes_the_model() {
+     );
+ }
+ 
++/// The folder whose files hold the `impl` blocks of a model of the component `c`: `src/core/app`
++/// for the root, the folder of a component in the `x/mod.rs` layout, else the folder that holds
++/// its file `x.rs` and its folder `x/`.
++fn folder_of(c: &str) -> PathBuf {
++    if c == "root" {
++        return PathBuf::from("src/core/app");
++    }
++    let module = pillars::module_of(c);
++    let path = module
++        .iter()
++        .fold(PathBuf::from("src/core"), |at, m| at.join(m));
++    if path.join("mod.rs").is_file() {
++        path
++    } else {
++        path.parent().map_or(path.clone(), Path::to_path_buf)
++    }
++}
++
+ #[test]
+ fn the_parents_open_no_door_into_their_children() {
+     // COMP-11: a parent changes a child only with a message to its `update`. The root is a parent
+@@ -613,9 +631,12 @@ fn the_parents_open_no_door_into_their_children() {
+     // of tests/core-baseline.toml; it only goes down.
+     // Each file of the core is read for each parent: an `impl` of a parent can be in any file of
+     // its module tree (S13C-1).
+-    let found: Vec<String> = ["App", "Agent", "Docs", "Jobs", "ChatPane"]
+-        .into_iter()
+-        .flat_map(|parent| doors::of_the_files(Path::new("src/core"), parent))
++    // The parents come from the groups and the holders of the graph of the app (#363): each model
++    // that holds a model of another component; the files of each are those of its component.
++    let graph = crate::app_graph::app();
++    let found: Vec<String> = crate::app_graph::parent_models(&graph)
++        .iter()
++        .flat_map(|(component, parent)| doors::of_the_files(&folder_of(component), parent))
+         .collect();
+     let text = fs::read_to_string("tests/core-baseline.toml").unwrap();
+     let table: toml::Table = text.parse().unwrap();
+diff --git a/tests/governance/core_update/doors.rs b/tests/governance/core_update/doors.rs
+index 220d5a3a..6ba875c2 100644
+--- a/tests/governance/core_update/doors.rs
++++ b/tests/governance/core_update/doors.rs
+@@ -11,8 +11,8 @@ use syn::visit::Visit;
+ /// `update`: such a function can change a child with no message. Also a free function that is
+ /// not private and takes the parent by `&mut`, and a function of a trait `impl` of the parent
+ /// (`AsMut`, `DerefMut`, `BorrowMut`) that takes `&mut self` or gives a `&mut` (B4D-3).
+-struct Doors {
+-    parent: &'static str,
++struct Doors<'a> {
++    parent: &'a str,
+     /// In an `impl` of the parent: none, or the name of its trait, empty for its own `impl`.
+     in_the_parent: Option<String>,
+     /// In an `impl` of another type: the name of its trait, empty for its own `impl` (B4D-13).
+@@ -28,7 +28,7 @@ struct Doors {
+ 
+ /// The doors of `parent` in the files of `dir`: its `impl` blocks can be in any file of its
+ /// module tree (`agent/reads.rs` of `Agent`), so each file is read (S13C-1).
+-pub fn of_the_files(dir: &Path, parent: &'static str) -> Vec<String> {
++pub fn of_the_files(dir: &Path, parent: &str) -> Vec<String> {
+     let mut files = Vec::new();
+     super::sources(dir, &mut files);
+     files.sort();
+@@ -66,13 +66,13 @@ pub fn of_the_files(dir: &Path, parent: &'static str) -> Vec<String> {
+ }
+ 
+ /// The doors of `parent` in `file`.
+-pub fn of(file: &syn::File, parent: &'static str) -> Vec<String> {
++pub fn of(file: &syn::File, parent: &str) -> Vec<String> {
+     of_in(file, parent, false)
+ }
+ 
+ /// The doors of `parent` in `file`; `home` when the file is a private part of the group of the
+ /// parent (a module that the file of the parent declares with no visibility or `pub(self)`).
+-fn of_in(file: &syn::File, parent: &'static str, home: bool) -> Vec<String> {
++fn of_in(file: &syn::File, parent: &str, home: bool) -> Vec<String> {
+     let mut doors = Doors {
+         parent,
+         in_the_parent: None,
+@@ -85,7 +85,7 @@ fn of_in(file: &syn::File, parent: &'static str, home: bool) -> Vec<String> {
+     doors.found
+ }
+ 
+-impl<'ast> Visit<'ast> for Doors {
++impl<'ast> Visit<'ast> for Doors<'_> {
+     fn visit_item_struct(&mut self, item: &'ast syn::ItemStruct) {
+         if item.ident == self.parent {
+             let open = item
+@@ -180,7 +180,7 @@ impl<'ast> Visit<'ast> for Doors {
+     }
+ }
+ 
+-impl Doors {
++impl Doors<'_> {
+     /// A function with this `pub` can be called from outside the parent: a `pub(super)` function
+     /// or method of a private part of the group of the parent stays inside it; one of a child
+     /// component or of the file of the parent does not.
