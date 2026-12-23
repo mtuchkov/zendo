@@ -30,8 +30,8 @@ pub(crate) use review::{review_hint, review_now, start_review};
 pub(crate) use title::{title_answered, title_on_close, titles_said};
 
 use crate::core::app::{
-    App, Commands, ComposerMsg, DELTA_QUESTION, Focus, Mode, Task, chat, cmd, events, files_apply,
-    fit, info, library, side_info, tree,
+    App, Commands, ComposerMsg, DELTA_QUESTION, Focus, Task, chat, cmd, events, files_apply, fit,
+    info, library, side_info, tree,
 };
 use crate::core::jobs::RecapJob;
 use crate::core::shared::agent::Cmd;
@@ -48,13 +48,8 @@ use std::time::Instant;
 
 /// The text of the note on screen, with unsaved edits.
 pub fn note_text(app: &App, pass: app::Pass) -> Option<String> {
-    if app.docs.writer().seen(pass).mode() == Mode::Write
-        && app.docs.writer().seen(pass).path() == app.docs.library_view().current
-    {
-        return Some(format!(
-            "{}\n",
-            app.docs.writer().seen(pass).editor().text().trim_end()
-        ));
+    if app.docs.writes_in(pass) && app.docs.path_in(pass) == app.docs.library_view().current {
+        return Some(format!("{}\n", app.docs.text_in(pass).trim_end()));
     }
     info::note_facts(app).map(|n| n.body.to_string())
 }

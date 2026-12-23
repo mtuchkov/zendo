@@ -1,0 +1,94 @@
+//! The answers of the editor for one pass, without an app (COMP-2, COMP-4).
+use crate::core::editor::{Mode, Msg, Pass, Writer, update};
+use crate::testing;
+use ratatui::layout::Rect;
+use std::path::PathBuf;
+
+fn held() -> Writer {
+    let mut w = Writer::default();
+    let hold = Msg::Hold {
+        path: "/r/a.md".into(),
+        text: "# A\n\ntext".into(),
+    };
+    update(&mut w, hold, testing::now());
+    w
+}
+
+// COMP-2, FLOAT-8, VIEW-1, ACTIVE-2: with a float open, the screen pass answers for the note pane
+// behind it, in read mode and with its file, and the front for the float, in write mode with no
+// file before its first save; with no float both answer for the note pane.
+#[test]
+fn each_pass_answers_for_its_editor() {
+    let mut w = held();
+    let at = testing::now();
+    for pass in [Pass::Screen, Pass::Front] {
+        assert!(!w.writes_in(pass) && !w.float_in(pass), "{pass:?}");
+        assert_eq!(w.path_in(pass), Some(&PathBuf::from("/r/a.md")));
+    }
+    update(&mut w, Msg::OpenFloat { error: None }, at);
+    let rect = Rect::new(2, 3, 40, 10);
+    update(&mut w, Msg::FloatRect(rect), at);
+    assert!(!w.writes_in(Pass::Screen) && !w.float_in(Pass::Screen));
+    assert!(w.writes_in(Pass::Front) && w.float_in(Pass::Front));
+    assert_eq!(
+        (w.path_in(Pass::Screen).is_some(), w.path_in(Pass::Front)),
+        (true, None)
+    );
+    assert_eq!(
+        (w.float_rect_in(Pass::Screen), w.float_rect_in(Pass::Front)),
+        (None, Some(rect))
+    );
+    assert_eq!(
+        (
+            w.float_opened_in(Pass::Screen),
+            w.float_opened_in(Pass::Front)
+        ),
+        (None, Some(at.local))
+    );
+    assert_eq!(w.text_in(Pass::Screen), "# A\n\ntext");
+    assert_eq!(
+        w.cursor_line_in(Pass::Front),
+        Some(""),
+        "the body line of a new note"
+    );
+    assert_ne!(w.text_in(Pass::Front), w.text_in(Pass::Screen));
+}
+
+// COMP-2, PROFILE-16: the error of a float that the notes turned off is an answer of the front only.
+#[test]
+fn the_error_of_the_float_is_of_the_front() {
+    let mut w = held();
+    let error = Some("no notes".to_string());
+    update(&mut w, Msg::OpenFloat { error }, testing::now());
+    assert_eq!(w.float_error_in(Pass::Screen), None);
+    assert_eq!(w.float_error_in(Pass::Front).as_deref(), Some("no notes"));
+}
+
+// COMP-2, VIEW-1: the edit, the version, the save and the selections of each pass are plain
+// answers that follow the messages of the editor.
+#[test]
+fn each_pass_answers_with_its_edit_and_its_save() {
+    let mut w = held();
+    let at = testing::now();
+    update(&mut w, Msg::StartHeld, at);
+    update(&mut w, Msg::Mode(Mode::Write), at);
+    let before = w.version_in(Pass::Screen);
+    assert_eq!(w.last_edit_in(Pass::Screen), None);
+    assert_eq!(w.save_in(Pass::Front), (false, None, true));
+    update(&mut w, Msg::TypeStr("x".into()), at);
+    update(&mut w, Msg::Touch, at);
+    assert!(w.version_in(Pass::Front) > before);
+    assert_eq!(w.last_edit_in(Pass::Front), Some(at.instant));
+    assert!(w.save_in(Pass::Front).0, "a change that no save wrote");
+    let saved = Msg::Saved {
+        path: "/r/a.md".into(),
+    };
+    update(&mut w, saved, at);
+    assert_eq!(w.save_in(Pass::Front).1, Some(at.local));
+    assert!(!w.text_selected_in(Pass::Front));
+    w.editor_mut().anchor = Some((0, 0));
+    w.editor_mut().col = 2;
+    assert!(w.text_selected_in(Pass::Front));
+    assert!(!w.read_selects_in(Pass::Front));
+    assert_eq!(w.read_scroll_in(Pass::Screen), w.read_scroll());
+}

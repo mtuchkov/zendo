@@ -4,7 +4,7 @@
 //! one ask at a time; an input that changes meanwhile is asked for after the answer. The key of
 //! the input is made of versions and identities, not of the texts (BUDGET-1).
 use crate::core::app::work::recap;
-use crate::core::app::{App, Commands, Focus, Mode, files, fit as app_fit, info, work as app_work};
+use crate::core::app::{App, Commands, Focus, files, fit as app_fit, info, work as app_work};
 use crate::core::{app, docs, ui, work as core_work};
 use crate::keys::DeltaAct;
 use crate::text::decor::DiffAsk;
@@ -67,11 +67,10 @@ pub(crate) fn fit(app: &mut App, max: usize) {
 fn diff_key(app: &App, pass: app::Pass, width: usize) -> u64 {
     let (label, base) = app_work::delta_label(app);
     let path = app.docs.library_view().current;
-    let seen = app.docs.writer().seen(pass);
     // The text of write mode has a version; the text of a note a hash made once for each text.
-    let written = seen.mode() == Mode::Write && seen.path() == path;
+    let written = app.docs.writes_in(pass) && app.docs.path_in(pass) == path;
     let text = if written {
-        seen.editor().version()
+        app.docs.version_in(pass)
     } else {
         info::note_facts(app).map_or(0, |n| ui::text_stamp(&n))
     };

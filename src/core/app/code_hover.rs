@@ -40,7 +40,7 @@ fn applies(app: &App) -> bool {
 /// version of the text counts in read mode too: a reload of the file moves its names.
 fn here(app: &App) -> Here {
     let spot = Spot {
-        version: Some(app.docs.writer().editor().version()),
+        version: Some(app.docs.edit_version()),
         ..spot(app)
     };
     Here {
@@ -127,13 +127,7 @@ fn pointed(app: &App, p: &Pointed) -> Option<(Name, usize)> {
             (
                 line,
                 column,
-                app.docs
-                    .writer()
-                    .editor()
-                    .lines
-                    .get(line)
-                    .cloned()
-                    .unwrap_or_default(),
+                app.docs.edit_line(line).unwrap_or_default().to_string(),
             )
         })?
     } else {

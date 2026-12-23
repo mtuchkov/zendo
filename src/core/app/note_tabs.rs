@@ -165,7 +165,7 @@ fn missing_here(app: &App, path: &str) -> bool {
 pub fn shown_tab(app: &App, pass: Pass) -> Option<String> {
     let files = app.docs.library_view();
     let shows = !app.look.open()
-        && app.docs.writer().seen(pass).float().is_none()
+        && !app.docs.float_in(pass)
         && app.agent.full_screen().is_none()
         && files.peek.is_none()
         && files.opening.is_none();

@@ -1,7 +1,7 @@
 //! The layout: which side panels show, their widths, the top bar.
 use super::{
-    ALL_KEY, App, Cache, Facts, Focus, Frame, Line, Mode, Modifier, Paragraph, Rect, Span, Style,
-    Theme, UnicodeWidthStr, draw_read, draw_write, pulse_bg, titled,
+    ALL_KEY, App, Cache, Facts, Focus, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme,
+    UnicodeWidthStr, draw_read, draw_write, pulse_bg, titled,
 };
 use crate::core::app::query;
 use crate::core::app::{SESSIONS, attention, branch, info, mouse, version};
@@ -122,7 +122,7 @@ pub fn panes(app: &App, width: u16) -> Vec<Focus> {
 
 pub(crate) fn draw_left(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let pass = fr.pass;
-    if query::docs(app).writer().seen(pass).mode() == Mode::Write {
+    if query::docs(app).writes_in(pass) {
         draw_write(f, app, fr, t, area);
     } else {
         draw_read(f, app, fr, t, area);
@@ -200,13 +200,12 @@ pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area
 /// write mode, of the notes or of the version that a held key shows.
 fn top_path(app: &App, fr: &Cache) -> String {
     let pass = fr.pass;
-    let left = match query::docs(app).writer().seen(pass).mode() {
-        Mode::Write => match query::docs(app).writer().seen(pass).path() {
+    let left = match query::docs(app).writes_in(pass) {
+        true => match query::docs(app).path_in(pass) {
             Some(p) => info::rel(app, p),
             None => {
                 let title =
-                    note_names::title_of(&query::docs(app).writer().seen(pass).editor().text())
-                        .unwrap_or_default();
+                    note_names::title_of(&query::docs(app).text_in(pass)).unwrap_or_default();
                 let p = version::new_note_path(app, if title.is_empty() { "note" } else { &title });
                 format!("new note → {}", info::rel(app, &p))
             }

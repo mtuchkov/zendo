@@ -38,7 +38,7 @@ pub(crate) fn transcript_after(app: &App, pass: Pass, w: usize) -> Vec<Row> {
     } else if app.agent.agent_starts() {
         rows.push(after::starting(
             &short_agent(&app.cfg.agent),
-            app.docs.writer().seen(pass).last_edit(),
+            app.docs.last_edit_in(pass),
         ));
     }
     rows

@@ -1,7 +1,7 @@
 //! The corrections that follow the geometry of the screen. They run at the end of each `update`,
 //! with the same `layout` that the view draws into, so the model is correct before the draw
 //! (LAYOUT-3).
-use super::{App, At, Commands, Focus, Mode, Pass, Rect, Target, ViewMsg, overlays, rekey};
+use super::{App, At, Commands, Focus, Pass, Rect, Target, ViewMsg, overlays, rekey};
 use crate::core::app::read::large;
 use crate::core::app::work::review;
 use crate::core::app::{delta, events, files_open, find, input, tree, work};
@@ -253,19 +253,18 @@ fn fit_screen(app: &mut App, cmds: &mut Commands, pass: Pass) {
         });
     }
     // Read mode: the note pane holds the open document (DOC-1).
-    if app.docs.writer().seen(pass).mode() != Mode::Write {
+    if !app.docs.writes_in(pass) {
         hold_document(app, cmds);
     }
     // A note pane that does not show keeps the rows of its window: no reader renders them whole.
-    if lay.note_area().is_none() && app.sized && app.docs.writer().seen(pass).mode() != Mode::Write
-    {
+    if lay.note_area().is_none() && app.sized && !app.docs.writes_in(pass) {
         model::fit_hidden(app, cmds, pass, lay.main());
     }
     // The cursor of the reader stays in the text, and the view follows it, with a margin.
     // The blocks of the window that the view follows to are current before the draw (DOC-25).
     if let Some(area) = lay
         .note_area()
-        .filter(|_| app.sized && app.docs.writer().seen(pass).mode() != Mode::Write)
+        .filter(|_| app.sized && !app.docs.writes_in(pass))
         && let Some(mut shown) = model::fit_document(app, cmds, pass, area)
     {
         let height = ui::read_area(app, area).1.height;
@@ -289,7 +288,7 @@ fn fit_screen(app: &mut App, cmds: &mut Commands, pass: Pass) {
     }
     // The model takes the text of the editor first: the view of write mode draws from it. The
     // blocks of the window that the view follows to are current before the draw (DOC-25).
-    if app.docs.writer().seen(pass).mode() == Mode::Write {
+    if app.docs.writes_in(pass) {
         fit_write(app, cmds, pass, &lay);
     }
     fit_panes(app, pass, &lay);

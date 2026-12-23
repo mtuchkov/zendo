@@ -17,7 +17,7 @@ pub struct Caret {
 pub fn caret(app: &App) -> Caret {
     use crate::keys::Pane;
     let read = input::key_pane(app) == Pane::Read && info::reads(app, app::Pass::Front);
-    look(read, query::docs(app).writer().float().is_some())
+    look(read, query::docs(app).float_open())
 }
 
 /// A blinking block on the char in read mode and in the float; a blinking bar where you type. In

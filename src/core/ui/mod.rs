@@ -112,7 +112,7 @@ pub(crate) use write::write_key;
 pub use write::{WritePlan, WriteRows, write_columns, write_plan};
 
 use crate::core::app::{
-    ALL_KEY, App, DEFAULT_WORDS, Focus, Mode, cli as app_cli, info, overlays as app_overlays,
+    ALL_KEY, App, DEFAULT_WORDS, Focus, cli as app_cli, info, overlays as app_overlays,
     selection as app_selection, wake,
 };
 pub use crate::core::editor::Pass;
@@ -180,7 +180,7 @@ pub(crate) fn selection(app: &App, pass: Pass) -> Option<Selection> {
     query::pointer(app)
         .view(app_selection::pointer_context(app))
         .sel
-        .filter(|_| pass == Pass::Front || query::docs(app).writer().float().is_none())
+        .filter(|_| pass == Pass::Front || !query::docs(app).float_open())
 }
 
 /// The float with a new note, over the screen behind it that `draw` drew. The overlays of the

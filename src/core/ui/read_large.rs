@@ -5,8 +5,7 @@
 //! In write mode (DOC-32) the rows are the lines of the edited text, and the line of the cursor
 //! shows the cursor, its start scrolled so that the cursor fits; no row has a line number.
 use super::{
-    App, Cache, Focus, Frame, Line, Mode, Paragraph, Rect, Span, Style, Theme, cursor_line,
-    tint_keep,
+    App, Cache, Focus, Frame, Line, Paragraph, Rect, Span, Style, Theme, cursor_line, tint_keep,
 };
 use crate::core::app::query;
 use crate::core::shared::large_draw::Row;
@@ -23,8 +22,7 @@ pub(crate) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rec
         return false;
     };
     fr.regions.push((Region::Note, col));
-    let active =
-        query::focus(app) == Focus::Note && query::docs(app).writer().mode() != Mode::Write;
+    let active = query::focus(app) == Focus::Note && !query::docs(app).writing();
     let (rows, failed) = (&draw.rows, draw.failed.as_str());
     let writing = draw.caret.filter(|_| query::focus(app) == Focus::Note);
     let lines: Vec<Line> = rows

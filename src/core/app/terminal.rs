@@ -100,7 +100,7 @@ pub(crate) fn insert_output(app: &mut App, cmds: &mut Commands) {
 pub(crate) fn pane_terminal(app: &App, pass: Pass) -> Option<usize> {
     let shown = app.agent.view().shown()
         && app.focus == Focus::Claude
-        && app.docs.writer().seen(pass).float().is_none()
+        && !app.docs.float_in(pass)
         && !app.look.open();
     app.agent
         .pane_slot()
