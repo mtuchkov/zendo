@@ -222,3 +222,38 @@ fn only_a_question_that_goes_counts_as_asked() {
     assert!(!job_started(&Out::Jobs(jobs::Out::ReviewHint)));
     assert!(!job_started(&Out::Jobs(jobs::Out::Flash("x".into()))));
 }
+
+// WORK-2, WORK-9, COMP-3 (#314): while the agent answers in a chat thread and no title or name is
+// due, an asked recap waits for the idle agent.
+#[test]
+fn a_recap_waits_while_the_agent_answers() {
+    let mut g = up();
+    asked_jobs(&mut g);
+    busy(&mut g, 1);
+    let nothing_due = || Msg::Settle(Settle::default());
+    assert!(
+        !reads_recap(&g.update(nothing_due(), at())),
+        "the chat answers"
+    );
+}
+
+// ADR 0010, FLOAT-18, NAMES-1, COMP-3 (#314): through the light model too, a due title goes before a
+// due name, one question at a time: the name goes with the next settle.
+#[test]
+fn the_light_model_asks_a_title_before_a_name() {
+    let mut g = Agent::default();
+    light(&mut g);
+    talked(&mut g, 0);
+    let opened = at().local;
+    let float = || {
+        Msg::Settle(Settle {
+            float: Some((opened, "One.\nTwo.\nThree.".into())),
+            unnamed: vec![(0, "c".into())],
+            offline: false,
+        })
+    };
+    let first = g.update(float(), at());
+    assert!(asks_title(&first) && !asks_name(&first), "{first:?}");
+    let second = g.update(float(), at());
+    assert!(!asks_title(&second) && asks_name(&second), "{second:?}");
+}

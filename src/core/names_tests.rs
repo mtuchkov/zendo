@@ -129,6 +129,27 @@ fn the_conversation_has_the_first_and_the_last_messages() {
     assert_eq!(text.matches("\n\n").count(), MESSAGES - 1);
 }
 
+// COMP-4, NAMES-1: the component asks no name for a conversation with no question of the user, or
+// with no complete agent message yet, and keeps nothing of it.
+#[test]
+fn the_names_ask_only_for_a_told_conversation() {
+    let (t0, mut names) = (Instant::now(), Names::default());
+    let check = |asked, complete| Msg::Check {
+        n: 1,
+        id: "s".into(),
+        told: Told {
+            asked,
+            complete,
+            size: 50,
+        },
+        busy: None,
+        now: t0,
+    };
+    assert_eq!(names.update(check(false, true)), [], "no question");
+    assert_eq!(names.update(check(true, false)), [], "no complete message");
+    assert_eq!(names.asked("s"), None, "nothing is kept");
+}
+
 // COMP-4, NAMES-10: the component alone asks once for a conversation, and again only when it is
 // due; the time of the next question follows the last one.
 #[test]
