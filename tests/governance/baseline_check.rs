@@ -1399,3 +1399,57 @@ fn a_key_of_the_base_above_0_leaves_the_gate_into_the_table_of_information() {
         "tests/docs-baseline.toml has a table [information]: only tests/graph-baseline.toml has one",
     );
 }
+
+#[test]
+fn a_new_key_or_a_key_at_0_enters_the_table_of_information_only_approved() {
+    // ADR 0048, #229: a key that the base does not hold, or holds at 0, also leaves the gate only
+    // with the line `Exception approved: information.<key>`.
+    let dir = repo_229("information-new");
+    let with = |key: &str| {
+        GRAPH_229.replace("tea_b = 2\n", "tea_b = 2\ngraph_z = 0\n")
+            + &format!("\n[information]\n{key} = {{ reason = \"shown only\" }}\n")
+    };
+    for key in ["graph_new", "graph_z"] {
+        let text = with(key);
+        let text = if key == "graph_z" {
+            text.replace("graph_z = 0\n", "")
+        } else {
+            text
+        };
+        write(&dir, "tests/graph-baseline.toml", &text);
+        fails_with(
+            &check_with_body(&dir, ""),
+            &format!("information.{key} of tests/graph-baseline.toml is new"),
+        );
+        let body = format!("Exception approved: information.{key}");
+        passes(&check_with_body(&dir, &body));
+    }
+}
+
+#[test]
+fn a_key_of_the_information_of_the_base_returns_to_the_gate() {
+    // ADR 0048: a key that leaves the table `[information]` of the base for a number is back in
+    // the gate: its number is the start, and the check says so; the item of its number is a new
+    // exception, as for any new number.
+    let info = GRAPH_229
+        .replace("graph_a = 5\n", "")
+        .replace("governance_exceptions = 3", "governance_exceptions = 2")
+        .replace("graph_a = { reason = \"a\", issue = 187 }\n", "")
+        + "\n[information]\ngraph_a = { reason = \"shown only\" }\n";
+    let dir = repo_with(
+        "information-back",
+        &[
+            ("tests/graph-baseline.toml", &info),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    );
+    write(&dir, "tests/graph-baseline.toml", GRAPH_229);
+    let out = check_with_body(&dir, "Exception approved: numbers.graph_a");
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        text.contains(
+            "`graph_a` of tests/graph-baseline.toml returns from [information] to the gate at 5"
+        ) && !text.contains("strict at 0"),
+        "{text}"
+    );
+}

@@ -319,7 +319,8 @@ check_information() {
 		elif grep -qxF -- "information.$key" "$work/approved"; then
 			echo "✓ baseline-check: information.$key of $GRAPH leaves the gate, approved (ADR 0048)"
 		else
-			echo "✗ information.$key of $GRAPH is new: a key leaves the gate only when the user approves it. Add the line \`Exception approved: information.$key\` to the body of the pull request (ADR 0048, #229)."
+			printf '%s %s\n' "✗ information.$key of $GRAPH is new: a key leaves the gate only when the" \
+				"user approves it. Add the line \`Exception approved: information.$key\` to the body of the pull request (ADR 0048, #229)."
 			bad=1
 		fi
 	done <"$work/head-information"
@@ -613,6 +614,8 @@ check_file() {
 				echo "✗ \`$key\` of $file is $value, above $was at the base. Fix the new items: a number does not go up (#229)."
 				bad=1
 			fi
+		elif [ "$file" = "$GRAPH" ] && grep -qxF -- "$key" "$work/base-information"; then
+			echo "✓ baseline-check: \`$key\` of $file returns from [information] to the gate at $value (ADR 0048)"
 		elif known "$key" && [ "$value" -gt 0 ]; then
 			echo "✗ \`$key\` of $file is $value, and the base had no line: it was strict at 0. Fix the new items."
 			bad=1

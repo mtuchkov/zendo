@@ -15,9 +15,9 @@ fn items(graph: &Graph) -> Vec<String> {
     })
 }
 
-/// The component `b`: its model holds a part, and both have a query; `b` decides from its own
-/// state in `next`.
-const B: &str = "pub struct B { pub open: bool, part: Part }\npub struct Part { pub on: bool }\n\
+/// The component `b`: its model holds a part with a private field, which is state, and both have
+/// a query; `b` decides from its own state in `next`.
+const B: &str = "pub struct B { pub open: bool, part: Part }\npub struct Part { pub on: bool, n: u8 }\n\
                  pub enum Msg { Go }\npub enum Out { Done }\n\
                  impl Part { pub fn on(&self) -> bool { self.on } }\n\
                  impl B {\n\
@@ -111,6 +111,51 @@ fn a_decision_through_a_sink_of_commands_counts() {
             "src/core/app.rs:10  core::app::many → core/b (B.ready)",
             "src/core/app.rs:8  core::app::open → core/b (B.ready)",
             "src/core/app.rs:9  core::app::short → core/b (B.open)",
+        ]
+    );
+}
+
+// ADR 0048, rule 2 (round 2 of the review): a function that builds a message of `b` from the state
+// of `b` and gives it to the `update` of `b`, directly or through a helper of the root, decides
+// too, with no message in its signature (`fit_chat::settle_tail`). A message of another
+// component built from the state of `b` is no decision about `b` by this rule.
+#[test]
+fn a_message_of_the_owner_built_from_its_state_and_sent_is_a_decision() {
+    let methods = "pub fn settle(&mut self) { let on = self.b.ready(); self.b.update(crate::core::b::Msg::Go); }\n\
+                   pub fn other(&mut self) { if self.b.ready() { self.a.update(crate::core::a::Msg::Go) } }\n";
+    let free = "fn send(app: &mut App, m: crate::core::b::Msg) { app.b.update(m) }\n\
+                pub fn tail(app: &mut App) { if app.b.open { send(app, crate::core::b::Msg::Go) } }\n";
+    let graph = tree(&[("core::app", &app(methods, free)), ("core::b", B)], &[]);
+    assert_eq!(
+        items(&graph),
+        [
+            "src/core/app.rs:5  core::app::App::settle → core/b (B.ready)",
+            "src/core/app.rs:9  core::app::tail → core/b (B.open)",
+        ]
+    );
+}
+
+// ADR 0048, rule 2 (round 2 of the review): a method of `b` is a forward only when its whole
+// result is the message (or unit, with a `&mut` sink): a method that gives a flag or a tuple
+// beside the message is read like a query.
+#[test]
+fn a_forward_gives_only_the_message() {
+    let b = B.replace(
+        "pub fn next(&self)",
+        "pub fn pair(&self) -> (bool, Vec<Out>) { todo!() }\n\
+         pub fn flag(&self, out: &mut Vec<Out>) -> bool { todo!() }\n\
+         pub fn push(&self, out: &mut Vec<Out>) {}\n\
+         pub fn next(&self)",
+    );
+    let methods = "pub fn p(&self) -> Vec<Cmd> { if self.b.pair().0 { vec![] } else { vec![] } }\n\
+                   pub fn f(&self) -> Vec<Cmd> { let mut o = vec![]; if self.b.flag(&mut o) {} vec![] }\n\
+                   pub fn q(&self, out: &mut Vec<crate::core::b::Out>) { self.b.push(out) }\n";
+    let graph = tree(&[("core::app", &app(methods, "")), ("core::b", &b)], &[]);
+    assert_eq!(
+        items(&graph),
+        [
+            "src/core/app.rs:6  core::app::App::f → core/b (B.flag)",
+            "src/core/app.rs:5  core::app::App::p → core/b (B.pair)",
         ]
     );
 }

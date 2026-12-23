@@ -53,23 +53,31 @@ fn a_model_with_private_fields_or_outside_the_core_has_no_item() {
     assert_eq!(items(&graph), Vec::<String>::new());
 }
 
-// ADR 0048, rule 1 (round 1 of the review): a public field of a type that the model holds, also
-// through another one, in its own component counts as a field of the model; a type of another
-// component that the model holds is that component's.
+// ADR 0048, rule 1 (rounds 1 and 2 of the review): the state is the model and the structs that it
+// holds through struct fields, where such a struct owns behaviour (a method that takes `&mut self`)
+// or has a private field. A public field of such a struct counts, also through another one. A
+// plain value record (each field visible, no `&mut self` method) is a fact and does not count; nor
+// does a type reached through an enum or a message (a queue of its own `Msg`), nor a type of
+// another component.
 #[test]
 fn a_public_field_of_the_state_that_a_model_holds_counts() {
-    let b = "pub struct B { part: Part, a: crate::core::a::Seen }\npub struct Part { pub on: bool, deep: Deep }\n\
-             pub struct Deep { pub(super) n: u8 }\npub struct Loose { pub x: u8 }\n\
-             pub enum Msg { Go }\npub enum Out { Done }\n\
+    let b = "pub struct B { part: Part, a: crate::core::a::Seen, stamp: Stamp, mode: Mode, queue: Vec<(Msg, u8)> }\n\
+             pub struct Part { pub on: bool, deep: Deep, tool: Tool }\n\
+             pub struct Deep { pub(super) n: u8 }\n\
+             pub struct Tool { pub level: u8 }\nimpl Tool { pub fn tick(&mut self) {} }\n\
+             pub struct Stamp { pub at: u64 }\nimpl Stamp { pub fn age(&self) -> u64 { self.at } }\n\
+             pub enum Mode { On(Inner) }\npub struct Inner { pub x: u8, y: u8 }\n\
+             pub struct Loose { pub x: u8 }\n\
+             pub enum Msg { Go(Payload) }\npub struct Payload { pub p: u8, q: u8 }\npub enum Out { Done }\n\
              impl B { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> crate::view::Ui { todo!() } }\n";
-    let a = "pub struct A;\npub struct Seen { pub y: u8 }\npub enum Msg { Go }\npub enum Out { Done }\n\
+    let a = "pub struct A;\npub struct Seen { pub y: u8, z: u8 }\npub enum Msg { Go }\npub enum Out { Done }\n\
              impl A { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> crate::view::Ui { todo!() } }\n";
     let graph = tree(&[("core::b", b), ("core::a", a)], &[]);
     assert_eq!(
         items(&graph),
         [
             "src/core/b.rs:2  core::b::Part.on (pub)",
-            "src/core/b.rs:3  core::b::Deep.n (pub(super))",
+            "src/core/b.rs:4  core::b::Tool.level (pub)",
         ]
     );
 }

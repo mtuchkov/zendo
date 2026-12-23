@@ -33,17 +33,17 @@ alone.
 
 | Option | Benefit | Cost or constraint |
 | ------ | ------- | ------------------ |
-| Keep COMP-1 to COMP-8 | No change of rules. | A read through a query is debt; nesting only to pass the checks; 746 items that miss the defect. |
+| Keep COMP-1 to COMP-8 | No change. | A query read is debt; nesting only for the checks. |
 | Idiomatic Elm: opaque modules only | Rust privacy enforces it. | A decision outside its data stays invisible. |
-| The middle way | The compiler guards the fields; a check counts the decisions outside their owner. | Two new keys; two read keys become information; a review of the specification. |
+| The middle way | The compiler guards the fields; a check counts the decisions outside their owner. | Two new keys; a review of the specification. |
 
 ## Decision
 
 The user chose the middle way on 2026-12-22; this draft states it for the review of the user.
 
 1. **Opaque modules.** A module that owns state shall keep the fields of its model and of the
-   state that the model holds private, and shall expose `pub fn`s. Any module may call them: a
-   read through a function is no debt. Rule 1 binds each Rust module, so a field visible to the
+   state that the model holds private, and shall expose `pub fn`s. A read through them is no
+   decision: rule 2 does not count it. Rule 1 binds each Rust module, so a field visible to the
    rest of its component counts too. This is the opaque type of Elm (PILLAR-4).
 2. **Decisions live with their data.** A function that gives a `Cmd`, a `Msg` or an out-message
    from the state of a component X of `src/core` shall live in X, the component that owns the
@@ -59,9 +59,9 @@ exhaustive matches.
 
 This record supersedes in part three requirements that come from ADR 0028:
 
-- **COMP-2**, the words "shall not read" and "or of a sibling": a component may read the model of
-  another component through its `pub fn`s, and may name the type that it calls. It still shall not
-  change that model, read its fields, or name a type of its parent.
+- **COMP-2**, the words "shall not read": a component may read the model of another component
+  that it may name through its `pub fn`s. It still shall not change that model, read its fields,
+  or name a type of its parent or of a sibling.
 - **COMP-3**, the whole sentence, for a part that is no component: a module called from one
   `update` gives its result back to it, with no out-message.
 - **COMP-5**, the clause "The message of a parent shall wrap the message of each child", where it
@@ -74,36 +74,36 @@ COMP-7 stays as it is.
 
 The checks of `tests/governance/app_graph/`:
 
-- New key `graph_public_model_fields`: each field of the state of `src/core` (a model and the
-  types of its component that it holds) that is visible outside the module that declares it,
-  also where it reaches no further than the component: rule 1 holds for each module. It starts at
-  249 (2026-12-23), goal 0.
+- New key `graph_public_model_fields`: each field of the state of `src/core` that is visible
+  outside the module that declares it, also inside its component. The state is a model and the
+  structs of its component that it holds in fields and that own behaviour (`&mut self`) or keep a
+  private field; a plain value record is a fact, and a message and what only an enum holds are no
+  state. It starts at 90 (2026-12-23), goal 0.
 - New key `graph_decisions_outside_owner`: each pair of a function of `src/core` and a component
-  X other than its own, where the function gives a `Cmd`, a `Msg` or an out-message, also through
-  a `&mut` sink such as `Commands`, and reads the state of X through a field or a method. A call of
-  a decision of X is a forward, and no read. It starts at 249 and only goes down.
+  X other than its own, where the function gives a `Cmd`, a `Msg` or an out-message (also into a
+  `&mut` sink such as `Commands`), or builds a message of X for its `update`, and reads the state
+  of X through a field or a method. A call of a forward, whose whole result is the message, is no
+  read. It starts at 253 and only goes down.
 - `tea_edges_past_the_parent` and `graph_foreign_reads` stay in the report `tests/app-graph.md` as
   information: the table `[information]` of `tests/graph-baseline.toml` names them, with no
   number that `.githooks/baseline-check.sh` compares. A key enters the table only with the line
   `Exception approved: information.<key>` of the user.
-- `graph_core_cross_edges` and `component_neighbors` of `tests/core-baseline.toml` keep their
-  gates as measures of coupling: a call through a `pub fn` is no debt, but a name of a type of
-  another component still couples the two, and the cycle cuts still count it.
+- Coupling keeps its gates: `component_neighbors` (`tests/core-baseline.toml`, strict at 0)
+  forbids a sibling's type, and `graph_core_cross_edges` (`tests/graph-baseline.toml`) counts a
+  read through a query by any component but the parent, as do the cycle cuts.
 - `tea_flat_messages` and its kept list go (rule 3). Its line stays at 0 and its table empty
   until the base holds them so.
-- The two new keys and the two keys of `[information]` each need their line
-  `Exception approved:` of the user (#229).
+- Each new key and each key of `[information]` needs its line `Exception approved:` (#229).
 - The remaining work of #177 (#363, steps 2 to 6) goes on under these rules.
-- Limitations: the key counts a message and a read in one function also where the message does
-  not depend on the read; a read that the graph misses (#251, #254) is in no decision.
+- Limitations: the decision key counts a message and a read in one function also where the
+  message does not depend on the read; a read moved into a helper that gives no message, and a
+  read that the graph misses (#251, #254), are in no decision.
 
 ## Verification
 
-- Tests on small sources (`tests/governance/app_graph/`): a public field of a model or of its
-  held state counts, a private one does not; a decision outside its owner through a query or
-  through `&mut Commands` counts; a forward to the decision of the owner, a read for the view and
-  a read through a `pub fn` that gives no message do not.
-- The test of the graph fails when a gating key differs from `tests/graph-baseline.toml`, or the
-  items of the report from the code.
+- Tests on small sources (`tests/governance/app_graph/`): a public field of the state counts, of
+  a record, an enum payload or a message does not; a decision outside its owner through a query,
+  `&mut Commands` or a message sent to `update` counts; a forward, a read for the view and a read
+  through a `pub fn` that gives no message do not.
 - `tests/governance/baseline_check.rs`: a key that enters `[information]` leaves the gate only
   approved.

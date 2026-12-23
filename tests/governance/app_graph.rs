@@ -22,6 +22,8 @@ mod bindings_tests;
 mod cycles;
 #[path = "app_graph/cycles_tests.rs"]
 mod cycles_tests;
+#[path = "app_graph/decision_parts.rs"]
+mod decision_parts;
 #[path = "app_graph/decisions.rs"]
 mod decisions;
 #[path = "app_graph/decisions_tests.rs"]
@@ -154,7 +156,9 @@ pub struct Graph {
     /// The view or the query whose value each read reads, none for a read on another value.
     pub origins: BTreeMap<Edge, BTreeSet<Option<origins::Method>>>,
     /// Each function of the code with what it reads (`decisions.rs`).
-    pub functions: Vec<decisions::Function>,
+    pub functions: Vec<decision_parts::Function>,
+    /// The state of the components (`decisions::state`, ADR 0048).
+    pub state: BTreeSet<usize>,
     /// The items of the keys of the opaque modules (ADR 0048): `graph_public_model_fields` and
     /// `graph_decisions_outside_owner`.
     pub opaque: Vec<(&'static str, Vec<Item>)>,
@@ -184,6 +188,7 @@ pub fn graph(sources: &[Source], tests: &[Source]) -> Graph {
     graph.seam = tea_paths::seam_of(&graph, &index, sources);
     graph.closers = tea_paths::closers_of_the_door(&graph, &index, sources);
     graph.tea = tea::keys(&graph, &index, sources, tests);
+    graph.state = decisions::state(&graph, &public_fields::closed(&index, sources));
     graph.opaque = vec![
         (
             "graph_public_model_fields",

@@ -182,8 +182,8 @@ WHERE a decision needs the state of several components, the agent shall use a pa
 - The model shall be data only (MODEL-2), and only `update` shall change it, as the response to a
   message (MODEL-3). The model shall hold no handle, lock, cell or atomic.
 - A module that owns state shall keep the fields of its model, and of the state that the model
-  holds, private, and shall expose `pub fn`s. Any module may call them: a read through a function
-  is no debt
+  holds, private, and shall expose `pub fn`s. A read through them is no decision of rule 2, and
+  `graph_core_cross_edges` still counts it across components
   ([ADR 0048](docs/architecture/decisions/0048-opaque-modules-and-decisions-with-their-data.md),
   rule 1).
 - A function that gives a `Cmd`, a `Msg` or an out-message from the state of a component shall live
@@ -192,7 +192,7 @@ WHERE a decision needs the state of several components, the agent shall use a pa
   component with its own model, messages, `update`, view and out-messages. Other parts shall be
   modules called from one `update`. The existing groups stay, and new code shall not add a group
   only for the rules (ADR 0048, rule 3). A component shall not change the model of another
-  component, and shall not name a type of its parent (ADR 0048).
+  component, and shall not name a type of its parent or of a sibling (ADR 0048).
 - WHEN an action of a component needs a change in another component, the component shall return
   an out-message, and the nearest common parent shall decide which messages its children get
   (COMP-3, COMP-7).

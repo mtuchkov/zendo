@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use syn::visit::Visit;
 
-use super::decisions::{self, Function};
+use super::decision_parts::{Function, Site};
 use super::lcom::Method;
 use super::macros;
 use super::nodes::{Index, Kind, Source, inner_path, walk};
@@ -366,16 +366,17 @@ impl Builder<'_> {
     /// function with what it gives and what it reads, when it has a block (`decisions.rs`,
     /// ADR 0048).
     fn reads(&mut self, body: &Body, found: Vec<Read>) {
-        if body.block.is_some() {
+        if let Some(block) = body.block {
             let line = body.sig.ident.span().start().line;
-            self.found.functions.push(Function {
+            let site = Site {
                 at: format!("{}:{line}", body.file),
-                module: body.module.clone(),
+                module: &body.module,
                 from: body.from,
-                name: body.sig.ident.to_string(),
-                gives: decisions::gives(self.index, &body.module, body.this, body.sig),
-                reads: found.iter().map(|r| (r.0, r.1.clone())).collect(),
-            });
+                this: body.this,
+            };
+            let reads = found.iter().map(|r| (r.0, r.1.clone())).collect();
+            let function = Function::of(self.index, site, (body.sig, block), reads);
+            self.found.functions.push(function);
         }
         for (to, via, line, origin) in found {
             let edge = Edge {
