@@ -217,6 +217,10 @@ origin/main HEAD` (`main` has no perf test, and the test of the stack needs its 
   (only the root); `look/mod.rs` declares `fonts` `pub(crate)` (the runtime) and `picker`
   `pub(in crate::core::screen::look)`. `src/runtime/screen/mod.rs` keeps `pub` the module
   `pointer` (the integration tests name `Mouse`).
+  Guard 1 (step 3) makes the group rule of `tests/governance/pillars.rs` independent of the layout:
+  today only `x/mod.rs` makes a group, so the children with models of `codenav::nav`,
+  `docs::tabs`, `docs::library` and `agent::chat_input` (`x.rs` + `x/`) count to their parent; it
+  will change numbers, because they become components.
   The door check (`the_parents_open_no_door_into_their_children` of `core_update.rs`) names its
   parents by hand: the list lacks `Sound`, `CodeNav` and `Leaving` (0 doors today) and cannot take
   `Look` by name (two other structs are named `Look`); guard 1 should derive it from the groups.

@@ -99,7 +99,8 @@ fn components() -> Vec<(Vec<String>, Vec<PathBuf>)> {
 
 /// The components of the pillars (`crate::pillars`): each group, its `mod.rs` and the files of its
 /// private modules, and each child that is no group, its file and the files of its folder; but
-/// the parents of `NOT_COMPONENTS`. A group in a pillar (`look` in `screen`) is a group of its own.
+/// the parents of `NOT_COMPONENTS` and a pillar with no group, whose files only declare modules
+/// (`pillars::only_declares`). A group in a pillar (`look` in `screen`) is a group of its own.
 fn of_the_pillars(core: &Path) -> Vec<(Vec<String>, Vec<PathBuf>)> {
     let groups = pillars::children();
     groups
@@ -117,10 +118,12 @@ fn of_the_pillars(core: &Path) -> Vec<(Vec<String>, Vec<PathBuf>)> {
             let of_a_group = |m: &Vec<String>| m.last().is_some_and(|c| groups.contains_key(c));
             iter::once(group).chain(children.into_iter().filter(move |(m, _)| !of_a_group(m)))
         })
-        .filter(|(module, _)| {
-            !module
-                .last()
-                .is_some_and(|m| NOT_COMPONENTS.contains(&m.as_str()))
+        .filter(|(module, files)| {
+            let declares_only = files.iter().all(|f| pillars::only_declares(&parse(f)));
+            !declares_only
+                && !module
+                    .last()
+                    .is_some_and(|m| NOT_COMPONENTS.contains(&m.as_str()))
         })
         .collect()
 }
@@ -454,8 +457,8 @@ fn the_children_of_a_pillar_are_components_of_their_own() {
 }
 
 // MODEL-3 (#363): a group in a pillar (`look` in `screen`) is a component with its `mod.rs`, and
-// each of its children is a component with its own file; the pillar with no group is a component
-// with its `mod.rs` alone.
+// each of its children is a component with its own file; a pillar with no group is no component:
+// its `mod.rs` only declares modules (ADR 0048 rule 3).
 #[test]
 fn the_children_of_a_group_in_a_pillar_are_components_of_their_own() {
     let all = components();
@@ -474,8 +477,11 @@ fn the_children_of_a_group_in_a_pillar_are_components_of_their_own() {
     let rekey = of(&["screen", "rekey"]).expect("the rekey is a component");
     assert_eq!(rekey[0], Path::new("src/core/screen/rekey.rs"));
     assert!(rekey.contains(&Path::new("src/core/screen/rekey/view.rs").to_path_buf()));
-    let screen = of(&["screen"]).expect("the pillar is a component");
-    assert_eq!(screen, [Path::new("src/core/screen/mod.rs")]);
+    assert_eq!(
+        of(&["screen"]),
+        None,
+        "a pillar with no group is no component"
+    );
     let modules = all
         .iter()
         .filter(|(m, _)| m.last().is_some_and(|l| l == "look"));
@@ -1019,7 +1025,7 @@ fn ticket_parts<'a>(
     ticket_parts_in(types, name, pillars::children())
 }
 
-/// `ticket_parts` with `kids`, each pillar and its child components (`pillars::children`).
+/// `ticket_parts` with `kids`, each group and its child components (`pillars::children`).
 fn ticket_parts_in<'a>(
     types: &'a [Defined],
     name: &str,
@@ -1061,7 +1067,7 @@ fn ticket_parts_in<'a>(
         .and_then(|t| t.parts.as_ref().map(|parts| (t.name.as_str(), parts)))
 }
 
-/// The component of the module `module` of the core, with `kids`, each pillar and its child
+/// The component of the module `module` of the core, with `kids`, each group and its child
 /// components (`core::codenav::nav::hover` is `nav`).
 fn component_of(module: &str, kids: &BTreeMap<String, BTreeSet<String>>) -> Option<String> {
     let names: Vec<String> = module.split("::").skip(1).map(String::from).collect();

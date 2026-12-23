@@ -696,8 +696,9 @@ fn the_groups_are_the_module_the_top_module_and_the_core_component() {
         Some("music")
     );
     assert_eq!(group(&module("core::media::music")), "core/music");
-    // A child of a group in a pillar is a component of its own too; the pillar with no group is
-    // a component with no model.
+    // A child of a group in a pillar is a component of its own too. The module of a pillar with no
+    // group maps to its name, but the pillar is no component: its `mod.rs` only declares modules
+    // (`pillars::only_declares`), so it holds no node and no shape.
     assert_eq!(component(&module("core::screen")), Some("screen"));
     assert_eq!(component(&module("core::screen::look")), Some("look"));
     assert_eq!(

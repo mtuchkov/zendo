@@ -229,19 +229,25 @@ fn a_component_without_update_has_no_shape() {
 }
 
 // COMP-1 (#363, ADR 0048 rule 3): a module that only declares and re-exports modules, as the
-// `mod.rs` of a pillar with no group, is no component; a module that also defines an item is one.
+// `mod.rs` of a pillar with no group, is no component; a module that also defines an item is one,
+// and so is a module whose code sits in an inline module (`mod inner { … }`).
 #[test]
 fn a_module_that_only_declares_modules_has_no_shape() {
+    let inline = "mod inner { pub struct Q; impl Q { pub fn update(&mut self) {} } }\n";
     let graph = tree(
         &[
             ("core::p", "//! A pillar.\npub mod a;\npub use a::A;\n"),
             ("core::q", "pub mod a;\npub const N: u8 = 0;\n"),
+            ("core::r", inline),
         ],
         &[],
     );
     assert_eq!(
         items(&graph, "tea_components_without_shape"),
-        ["src/core/q.rs:1  core/q (no model, no `Msg`, no `update`, no view)"]
+        [
+            "src/core/q.rs:1  core/q (no model, no `Msg`, no `update`, no view)",
+            "src/core/r.rs:1  core/r (no model, no `Msg`, no view)",
+        ]
     );
 }
 

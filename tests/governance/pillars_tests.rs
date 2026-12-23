@@ -1,7 +1,10 @@
 //! The tests of the pillars as the checks of the components see them.
-use super::{children, component_in, declared, hidden_components, module_in, module_of};
+use super::{
+    children, component_in, declared, hidden_components, models_under_a_flat_child, module_in,
+    module_of, of_the_core,
+};
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::{env, fs};
 use zendo::runtime::test_folder;
 
@@ -169,4 +172,103 @@ fn a_private_module_with_a_model_in_a_group_of_a_pillar_fails_the_guard() {
         found,
         [format!("{}: mod hidden", group.join("mod.rs").display())]
     );
+}
+
+/// A folder of its own for a fixture core of the test `name`, empty.
+fn fixture_core(name: &str) -> PathBuf {
+    let core = test_folder::own(
+        env::temp_dir().join(format!("zendo-pillars-{name}-{}", test_folder::tag())),
+    );
+    let _ = fs::remove_dir_all(&core);
+    core
+}
+
+/// Writes each file of `files` under `core`, with its folders.
+fn write_all(core: &Path, files: &[(&str, &str)]) {
+    for (name, text) in files {
+        let path = core.join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+}
+
+/// The visible modules that define a model under a child of a group in the `x.rs` + `x/` layout
+/// today: the checks see each of them as a part of the child, not as a component of its own.
+const KNOWN_FLAT: [&str; 7] = [
+    "src/core/agent/chat_input.rs: mod tools",
+    "src/core/codenav/nav.rs: mod comments",
+    "src/core/codenav/nav.rs: mod hover",
+    "src/core/codenav/nav.rs: mod occ",
+    "src/core/docs/library.rs: mod peek",
+    "src/core/docs/tabs.rs: mod sessions",
+    "src/core/docs/tabs.rs: mod whose",
+];
+
+// COMP-1 (#363): only the `x/mod.rs` layout makes a child of a group a group. A child in the
+// `x.rs` + `x/` layout whose visible modules define a model stays one component: the known ones
+// are listed, and guard 1 (step 3) makes the rule independent of the layout.
+#[test]
+fn no_new_child_in_the_flat_layout_holds_models() {
+    let found = models_under_a_flat_child(Path::new("src/core"));
+    assert_eq!(
+        found, KNOWN_FLAT,
+        "a child of a group in the `x.rs` + `x/` layout declares visible modules that define a \
+         model: the checks take them as parts of the child, since only `x/mod.rs` makes a group \
+         (tests/governance/pillars.rs). Move the child to `x/mod.rs` if they are its children, or \
+         declare them with no visibility if they are its parts"
+    );
+}
+
+// COMP-1: the guard of the flat layout finds a visible module with a model under a child in the
+// `x.rs` + `x/` layout, and passes a private part and a child in the `x/mod.rs` layout.
+#[test]
+fn a_model_under_a_flat_child_is_found() {
+    let core = fixture_core("flat");
+    let model = "pub struct H;\nimpl H { pub fn update(&mut self) {} }\n";
+    write_all(
+        &core,
+        &[
+            ("p/mod.rs", "pub(super) mod f;\npub(super) mod g;\n"),
+            ("p/f.rs", "pub(super) mod k;\nmod part;\n"),
+            ("p/f/k.rs", model),
+            ("p/f/part.rs", model),
+            ("p/g/mod.rs", "pub(super) mod k2;\n"),
+            ("p/g/k2.rs", model),
+        ],
+    );
+    let found = models_under_a_flat_child(&core);
+    let _ = fs::remove_dir_all(&core);
+    assert_eq!(
+        found,
+        [format!("{}: mod k", core.join("p").join("f.rs").display())]
+    );
+}
+
+// COMP-1: the groups are named by their module alone, so two groups with one name, or a child with
+// the name of its group or of a group above it, fail with a message that names them.
+#[test]
+fn the_names_of_the_groups_are_their_own() {
+    let core = fixture_core("names");
+    write_all(
+        &core,
+        &[
+            ("p/mod.rs", "pub(super) mod g;\n"),
+            ("p/g/mod.rs", "pub(super) mod x;\n"),
+            ("q/mod.rs", "pub(super) mod g;\n"),
+            ("q/g/mod.rs", "pub(super) mod y;\n"),
+        ],
+    );
+    let twice = of_the_core(&core).expect_err("two groups `g`");
+    write_all(&core, &[("q/g/mod.rs", "pub(super) mod q;\n")]);
+    fs::remove_dir_all(core.join("p")).unwrap();
+    let above = of_the_core(&core).expect_err("the child `q` under the pillar `q`");
+    write_all(&core, &[("q/g/mod.rs", "pub(super) mod g;\n")]);
+    let own = of_the_core(&core).expect_err("the child `g` of the group `g`");
+    write_all(&core, &[("q/g/mod.rs", "pub(super) mod y;\n")]);
+    let fine = of_the_core(&core);
+    let _ = fs::remove_dir_all(&core);
+    assert!(twice.contains("two groups have the name `g`"), "{twice}");
+    assert!(above.contains("child `q`"), "{above}");
+    assert!(own.contains("child `g`"), "{own}");
+    assert!(fine.is_ok(), "{fine:?}");
 }
