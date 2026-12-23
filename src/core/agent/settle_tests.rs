@@ -224,15 +224,28 @@ fn only_a_question_that_goes_counts_as_asked() {
 }
 
 // WORK-2, WORK-9, COMP-3 (#314): while the agent answers in a chat thread and no title or name is
-// due, an asked recap waits for the idle agent.
+// due, an asked recap waits for the idle agent; the same group with an idle agent starts it.
 #[test]
 fn a_recap_waits_while_the_agent_answers() {
-    let mut g = up();
-    asked_jobs(&mut g);
-    busy(&mut g, 1);
+    let asked = || {
+        let mut g = up();
+        let recap = recaps::Msg::Ask {
+            rel: "a.md".into(),
+            offline: false,
+        };
+        g.update(Msg::Jobs(jobs::Msg::Recaps(recap)), at());
+        g
+    };
     let nothing_due = || Msg::Settle(Settle::default());
+    let mut idle = asked();
     assert!(
-        !reads_recap(&g.update(nothing_due(), at())),
+        reads_recap(&idle.update(nothing_due(), at())),
+        "the agent is idle"
+    );
+    let mut answers = asked();
+    busy(&mut answers, 1);
+    assert!(
+        !reads_recap(&answers.update(nothing_due(), at())),
         "the chat answers"
     );
 }
