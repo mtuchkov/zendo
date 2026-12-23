@@ -1591,25 +1591,33 @@ fn a_held_item_that_drops_a_whole_list_needs_no_line() {
 fn the_commas_inside_a_string_are_its_text() {
     // #363, review round 5, N5-1: only the separators of a field that leaves the comparison go;
     // the commas of the text of a string stay, on a move and in place.
-    let base = OWN.replace("the sound", "the sound,, here");
-    let dir = repo_with(
-        "moved-commas",
-        &[
-            ("tests/lists-baseline.toml", &base),
-            ("src/a/out.rs", OUT),
-            ("tests/governance/exceptions.rs", "// #229\n"),
-        ],
-    );
-    move_out(
-        &dir,
-        &base
-            .replace("src/a/out.rs", "src/b/out.rs")
-            .replace("the sound,, here", "the sound, here"),
-    );
-    fails_with(
-        &check_with_body(&dir, ""),
-        "own_writes.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
-    );
+    // Each pair of a comma with another comma or a brace is text (wrap-up review, W-1).
+    let pairs = [
+        ("moved-commas", "the sound,, here", "the sound, here"),
+        ("moved-brace-comma", "the sound {, here", "the sound { here"),
+        ("moved-comma-brace", "the sound ,} here", "the sound } here"),
+    ];
+    for (name, was, now) in pairs {
+        let base = OWN.replace("the sound", was);
+        let dir = repo_with(
+            name,
+            &[
+                ("tests/lists-baseline.toml", &base),
+                ("src/a/out.rs", OUT),
+                ("tests/governance/exceptions.rs", "// #229\n"),
+            ],
+        );
+        move_out(
+            &dir,
+            &base
+                .replace("src/a/out.rs", "src/b/out.rs")
+                .replace(was, now),
+        );
+        fails_with(
+            &check_with_body(&dir, ""),
+            "own_writes.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+        );
+    }
     let base = OWN.replace(" }", ", note = \"a,,b\" }");
     let dir = repo_with(
         "held-commas",

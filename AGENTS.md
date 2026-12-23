@@ -149,7 +149,10 @@ Rules:
   for each exception whose end changes or that names a program or a call that the base did not
   name (each with a new end), and for each exception whose reason or other fields change (its end
   stays). An item of `[numbers]` changes the text of its reason with no line, as its number does
-  not rise; the place of its reason, its removal, a new field or a new end need the line.
+  not rise; the place of its reason, its removal, a new field or a new end need the line. The
+  lists `programs` and `calls` are sets, not among the other fields: an empty list that comes, a
+  whole list that leaves, another place of the list in the item, and another order or quote form
+  of its names need no line; only a name that the base did not name needs it.
 - The number of exceptions of each check shall only go down. `tests/governance/exceptions.rs`
   checks the form of each item in `cargo test`, and `governance_exceptions` of
   `tests/graph-baseline.toml` counts the items. In CI, `.githooks/baseline-check.sh --base` fails
@@ -168,9 +171,10 @@ WHEN a change is one of these, the agent shall make it with no question to the u
 
 - a rename or a move of a file that an item of a baseline list names (`tests/*-baseline.toml`),
   which git sees at least 90 % alike, when the item stays in its list with the rest of its fields
-  as written (the same reason, the same end, the same order and form of the fields), names the
-  same programs and calls or fewer, and no item is left at the old path: its key in the list
-  follows the file;
+  as written (the same reason, the same end, the same order and form of the fields but the lists
+  `programs` and `calls`, which are sets, as the rules of the exceptions in Code say), names no
+  program and no call that the old item did not name, and no item is left at the old path: its key
+  in the list follows the file;
 - a change of a specification that only adds or corrects a reference: a link, an entry of
   `sources` in the front matter, the path or the name of a test. The Source cell of a requirement
   is not a reference.

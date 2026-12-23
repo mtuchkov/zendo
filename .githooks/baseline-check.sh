@@ -36,12 +36,12 @@
 # that no exception of the base names, or a date of approval from the date of the base to the day
 # after the head. An exception of the base with the same end and another reason or other fields
 # passes with the line alone; an item of [numbers] changes the text of its reason with no line, as
-# its number has a gate of its own (#363, review round 3), but not its place. Once the base has the check of the exceptions
-# (tests/governance/exceptions.rs), a name of a new table and the item of a new number are new
-# exceptions too. The count of the exceptions, `governance_exceptions`, may rise by the approved
-# new exceptions. A pull request that closes an issue that an exception still names fails. CI
-# gives the body in the variable PR_BODY, and the summary of its job lists the approved names; by
-# hand, `--body <file>` gives it.
+# its number has a gate of its own (#363, review round 3), but not its place. Once the base has the
+# check of the exceptions (tests/governance/exceptions.rs), a name of a new table and the item of a
+# new number are new exceptions too. The count of the exceptions, `governance_exceptions`, may rise
+# by the approved new exceptions. A pull request that closes an issue that an exception still
+# names fails. CI gives the body in the variable PR_BODY, and the summary of its job lists the
+# approved names; by hand, `--body <file>` gives it.
 #
 # AGENTS.md, Auto approve: an item of [external_programs] whose file moved is no new exception,
 # and so is an item of any other table whose name is the path of a file (#363, the moves of the
@@ -202,9 +202,9 @@ calls() {
 # The rest of each named exception of the TOML file $1, one `table.name<TAB>rest` on each line:
 # its inline table after the key, without the fields $2 (names joined by `|`, each a list or a
 # string) and their separators, with the field $3, if any, kept as `@` in its place but its value,
-# and without the blanks outside its strings, so that two items with the same fields in the same order and the
-# same form but those have the same rest. The fields are found on the line with the text of each
-# string blanked.
+# and without the blanks outside its strings, so that two items with the same fields in the same
+# order and the same form but those have the same rest. The fields are found on the line with the
+# text of each string blanked.
 rests() {
 	awk -v drop="$2" -v hide="${3:-}" "$ITEM"'
 		function field(names) {
