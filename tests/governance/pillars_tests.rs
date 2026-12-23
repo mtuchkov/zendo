@@ -79,13 +79,15 @@ fn a_private_module_with_a_model_fails_the_guard() {
     let files = [
         (
             "mod.rs",
-            "mod hidden;\nmod part;\nmod sib;\nmod sib_msg;\npub(super) mod shown;\n",
+            "mod hid2;\nmod hidden;\nmod part;\nmod sib;\nmod sib_msg;\npub(super) mod shown;\n\
+             impl hid2::H2 { pub fn update(&mut self) {} }\n",
         ),
         (
             "hidden.rs",
             "pub struct H;\nimpl H { pub fn update(&mut self) {} }\n",
         ),
         ("part.rs", "pub(super) fn update(group: &mut super::G) {}\n"),
+        ("hid2.rs", "pub struct H2;\n"),
         ("sib.rs", "pub struct Sib;\n"),
         (
             "sib_msg.rs",
@@ -105,6 +107,7 @@ fn a_private_module_with_a_model_fails_the_guard() {
     assert_eq!(
         found,
         [
+            format!("{}: mod hid2", main.display()),
             format!("{}: mod hidden", main.display()),
             format!("{}: mod sib", main.display())
         ]
@@ -339,8 +342,9 @@ fn a_name_is_a_child_of_one_group_only() {
         &[
             (
                 "mod.rs",
-                "pub mod app;\npub mod p;\npub mod q;\npub mod version;\n",
+                "pub mod app;\npub mod look;\npub mod p;\npub mod q;\nmod version;\n",
             ),
+            ("look.rs", ""),
             ("app/mod.rs", ""),
             ("version.rs", ""),
             ("p/mod.rs", "pub(super) mod app;\npub(super) mod version;\n"),
@@ -350,7 +354,15 @@ fn a_name_is_a_child_of_one_group_only() {
     );
     let root = of_the_core(&core).expect_err("the children `app` and `version` of `p`");
     write_all(&core, &[("p/mod.rs", "pub(super) mod version;\n")]);
-    let file = of_the_core(&core).expect_err("the child `version` of `p`");
+    let file = of_the_core(&core).expect_err("the private child `version` of `p`");
+    write_all(
+        &core,
+        &[
+            ("p/mod.rs", "pub(super) mod look;\n"),
+            ("p/look/mod.rs", ""),
+        ],
+    );
+    let group = of_the_core(&core).expect_err("the group `look` of `p`");
     let _ = fs::remove_dir_all(&core);
     assert!(pillar.contains("child `q`"), "{pillar}");
     assert!(cross.contains("child `"), "{cross}");
@@ -360,4 +372,5 @@ fn a_name_is_a_child_of_one_group_only() {
     );
     assert!(root.contains("module of the root"), "{root}");
     assert!(file.contains("child `version`"), "{file}");
+    assert!(group.contains("child `look`"), "{group}");
 }

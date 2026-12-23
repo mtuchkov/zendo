@@ -89,8 +89,9 @@ pub fn module_in(pillars: &BTreeMap<String, BTreeSet<String>>, c: &str) -> Vec<S
 
 /// The groups of the folder `core` and the components that each declares. The checks name a group
 /// and a child by its module alone, so an error names two groups with one name, a name that is a
-/// child of more than one group, and the name of a group that is a child outside the folder of
-/// its parent (also a child named as its own group or as a group above it).
+/// child of more than one group, the name of a group that is a child outside the folder of its
+/// parent (also a child named as its own group or as a group above it), and a child named as a
+/// module of the root of `core`.
 fn of_the_core(core: &Path) -> Result<BTreeMap<String, BTreeSet<String>>, String> {
     let found: Vec<(String, PathBuf, BTreeSet<String>)> = groups(core)
         .into_iter()
@@ -117,27 +118,21 @@ fn of_the_core(core: &Path) -> Result<BTreeMap<String, BTreeSet<String>>, String
         .collect();
     groups_in_place(&kids, &folders)?;
     one_group_each(&kids)?;
-    no_root_names(core, &kids, &folders)?;
+    no_root_names(core, &kids)?;
     Ok(found
         .into_iter()
         .map(|(name, _, kids)| (name, kids))
         .collect())
 }
 
-/// An error for a child in `kids` with the name of a module that the `mod.rs` of `core` declares
-/// and that is no pillar of `folders` (`app`, `ui`, `version`): the checks would take the one for
-/// the other.
-fn no_root_names(
-    core: &Path,
-    kids: &[(&String, &PathBuf)],
-    folders: &BTreeMap<&str, &PathBuf>,
-) -> Result<(), String> {
+/// An error for a child in `kids`, a group too, with the name of a module that the `mod.rs` of
+/// `core` declares (`app`, `ui`, `version`): the checks would take the one for the other. A child
+/// named as a pillar fails `groups_in_place` before.
+fn no_root_names(core: &Path, kids: &[(&String, &PathBuf)]) -> Result<(), String> {
     let root = fs::read_to_string(core.join("mod.rs")).unwrap_or_default();
     let root = syn::parse_file(&root).expect("the mod.rs of the core parses");
     let names: BTreeSet<String> = declared(&root).into_iter().chain(parts(&root)).collect();
-    let clash = kids
-        .iter()
-        .find(|(kid, _)| names.contains(*kid) && !folders.contains_key(kid.as_str()));
+    let clash = kids.iter().find(|(kid, _)| names.contains(*kid));
     clash.map_or(Ok(()), |(kid, dir)| {
         Err(format!(
             "the child `{kid}` of {} has the name of a module of the root of {}",
