@@ -810,9 +810,11 @@ fn each_event_goes_through_update() {
 }
 
 /// The lines of each component of `src/core` that name its parent, the root, or a sibling: the
-/// parents (`jobs`, `leaving`, and each group, `crate::pillars`: the group of each pillar and
-/// `look` in `screen`) and the modules of the root (`app`, `ui`, `work`) are not components; a
-/// parent stays one when it is a child of a pillar (`jobs` in `agent`).
+/// parents (`jobs`, and each group, `crate::pillars`: the group of each pillar and `look` in
+/// `screen`) and the modules of the root (`app`, `ui`, `work`) are not components; a parent stays
+/// one when it is a child of a pillar (`jobs` in `agent`). The leaving group and the ending are
+/// code of the root (`app::leaving_group`, `app::ending`, #363), which this check does not read;
+/// the ending names no neighbour.
 fn neighbors() -> Vec<(String, usize)> {
     let (files, components) = component_files();
     // The aliases of `src/core/mod.rs` (`pub use editor::read as reader`) name their component.
@@ -853,7 +855,7 @@ fn component_files() -> (Vec<PathBuf>, Vec<String>) {
         .filter(|(path, _)| path.parent() == Some(core))
         .collect();
     let stem = |path: &Path| path.file_stem().unwrap().to_string_lossy().into_owned();
-    let parents = ["mod", "jobs", "leaving", "shared"];
+    let parents = ["mod", "jobs", "shared"];
     // A child of a group is its file and its folder in the folder of the group; a child that is a
     // group itself (`look` in `screen`) is a parent.
     let groups = pillars::children();
@@ -921,9 +923,8 @@ fn names_a_neighbor(
     let first = path.get(2).map(|name| part(name)).into_iter();
     let names: Vec<String> = first.chain(path.iter().skip(3).cloned()).collect();
     let named = pillars::component_in_core(&names);
-    let parent = |name: &str| {
-        ["app", "jobs", "leaving"].contains(&name) || pillars::children().contains_key(name)
-    };
+    let parent =
+        |name: &str| ["app", "jobs"].contains(&name) || pillars::children().contains_key(name);
     match (path.get(1).map(String::as_str), named) {
         (Some("app"), _) => true,
         (Some("core"), Some(name)) => {

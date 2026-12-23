@@ -2,9 +2,12 @@
 //! outs, with no other component.
 use crate::core::docs::library::{Answer, Library, Msg, News, Out};
 use crate::core::shared::Ticket;
+use crate::core::shared::note::Note;
 use crate::testing;
 use crate::text::markdown::Kept;
+use chrono::Local;
 use std::path::PathBuf;
+use std::time::Instant;
 
 /// Two blank libraries that wait for the same load, and its ticket.
 fn twins() -> (Library, Library, Ticket) {
@@ -23,49 +26,72 @@ fn twins() -> (Library, Library, Ticket) {
     (a, b, ticket)
 }
 
-// COMP-6, ADR 0048: the library takes a news in its own update; the documents of a load are its
-// message, with the paths whose write waits and the reads that a second zendo held as the paths
-// that the load leaves out.
-#[test]
-fn the_library_takes_a_load_with_the_paths_that_wait() {
-    let (mut news, mut msg, ticket) = twins();
-    let (busy, waits) = (PathBuf::from("/r/docs/b.md"), PathBuf::from("/r/docs/w.md"));
-    let loaded = News::Loaded {
-        ticket,
-        notes: Vec::new(),
-        gone: Vec::new(),
-        busy: vec![busy.clone()],
-    };
-    let waiting = vec![waits.clone()];
-    let outs = news.update(
-        Msg::News {
-            news: loaded,
-            waiting,
-        },
-        testing::now(),
-    );
-    let want = msg.update(
-        Msg::Loaded {
-            ticket,
-            notes: Vec::new(),
-            gone: Vec::new(),
-            waiting: vec![waits, busy.clone()],
-            busy: vec![busy],
-        },
-        testing::now(),
-    );
-    assert_eq!(outs, want);
-    assert_eq!(news.waiting_load(), msg.waiting_load());
+/// The news `news` for `library` at the time of the test, with the paths that wait `waiting`.
+fn told(library: &mut Library, news: News, waiting: Vec<PathBuf>) -> Vec<Out> {
+    library.update(Msg::News { news, waiting }, testing::now())
 }
 
-// COMP-6, DOC-9: the answer of an open is the message of an open with its answer, a refusal too;
-// the blocks of its body are for the editor, and only an open gives them.
+/// The documents of the load `ticket`: each path with its text.
+fn load(ticket: Ticket, notes: &[(&PathBuf, &str)], busy: Vec<PathBuf>) -> News {
+    let note = |(path, body): &(&PathBuf, &str)| Note::of(path, *body, Local::now());
+    News::Loaded {
+        ticket,
+        notes: notes.iter().map(note).collect(),
+        gone: Vec::new(),
+        busy,
+    }
+}
+
+// COMP-6, ADR 0048: the library takes a news in its own update; the documents of a load are its
+// message, and the load leaves out the documents whose write waits and the reads that a second
+// zendo held: the library keeps its own version of each.
+#[test]
+fn the_library_takes_a_load_with_the_paths_that_wait() {
+    let (mut library, _, ticket) = twins();
+    let (busy, waits) = (PathBuf::from("/r/docs/b.md"), PathBuf::from("/r/docs/w.md"));
+    let first = load(
+        ticket,
+        &[(&busy, "# B\nold\n"), (&waits, "# W\nold\n")],
+        Vec::new(),
+    );
+    assert_eq!(told(&mut library, first, Vec::new())[0], Out::Loaded);
+    let Out::Load { ticket, .. } = library.reload() else {
+        panic!("no load asked")
+    };
+    let next = load(
+        ticket,
+        &[(&busy, "# B\nnew\n"), (&waits, "# W\nnew\n")],
+        vec![busy.clone()],
+    );
+    assert_eq!(
+        told(&mut library, next, vec![waits.clone()])[0],
+        Out::Loaded
+    );
+    assert_eq!(
+        library.body_of(&busy),
+        Some("# B\nold\n"),
+        "a read that a second zendo held"
+    );
+    assert_eq!(
+        library.body_of(&waits),
+        Some("# W\nold\n"),
+        "a document whose write waits"
+    );
+}
+
+// COMP-6, DOC-9, S71-21: the answer of an open is the message of an open with its answer: a file
+// that could not be read shows and says why; the blocks of its body are for the editor, and only an
+// open gives them, once.
 #[test]
 fn the_library_takes_an_open_and_gives_back_its_blocks() {
     let (mut news, mut msg, _) = twins();
     let path = PathBuf::from("/r/docs/a.md");
+    let Some(Out::Open { ticket, .. }) = news.open(path.clone(), Instant::now()) else {
+        panic!("an open")
+    };
+    let _ = msg.open(path.clone(), Instant::now());
     let mut opened = News::Opened {
-        ticket: 7,
+        ticket,
         path: path.clone(),
         read: None,
         kept: Some(Box::new(Kept::new(true))),
@@ -74,25 +100,49 @@ fn the_library_takes_an_open_and_gives_back_its_blocks() {
     let blocks = opened.take_blocks().map(|(at, _)| at);
     assert_eq!(blocks, Some(path.clone()));
     assert!(opened.take_blocks().is_none(), "the blocks are taken once");
-    let waiting = Vec::new();
-    let outs = news.update(
-        Msg::News {
-            news: opened,
-            waiting,
-        },
-        testing::now(),
-    );
+    let outs = told(&mut news, opened, Vec::new());
+    let unreadable = Out::Unreadable {
+        path: path.clone(),
+        why: "locked".to_string(),
+    };
+    assert!(outs.contains(&unreadable), "{outs:?}");
+    let answer = Answer::Refused("locked".to_string());
     let want = msg.update(
         Msg::Opened {
-            ticket: 7,
+            ticket,
             path,
             read: None,
-            answer: Answer::Refused("locked".to_string()),
+            answer,
         },
         testing::now(),
     );
     assert_eq!(outs, want);
     assert!(News::Sync(None).take_blocks().is_none());
+}
+
+// COMP-6, DOC-27: the answer of the open of a large document is the message of an open with the
+// answer of a large document: it shows from its windows.
+#[test]
+fn the_library_takes_the_open_of_a_large_document() {
+    let (mut library, _, _) = twins();
+    let path = PathBuf::from("/r/docs/big.md");
+    let Some(Out::Open { ticket, .. }) = library.open(path.clone(), Instant::now()) else {
+        panic!("an open")
+    };
+    let (budget, height) = (1_000, 40);
+    let large = News::LargeOpened {
+        ticket,
+        path: path.clone(),
+        budget,
+        height,
+    };
+    let outs = told(&mut library, large, Vec::new());
+    let shown = Out::Large {
+        path,
+        budget,
+        height,
+    };
+    assert!(outs.contains(&shown), "{outs:?}");
 }
 
 // COMP-6: each other news is the message of the same name; only a load reads the paths that wait.
@@ -103,14 +153,7 @@ fn the_library_takes_any_other_news_as_its_message() {
         ticket,
         error: "gone".to_string(),
     };
-    let waiting = vec![PathBuf::from("/r/docs/w.md")];
-    let outs = news.update(
-        Msg::News {
-            news: failed,
-            waiting,
-        },
-        testing::now(),
-    );
+    let outs = told(&mut news, failed, vec![PathBuf::from("/r/docs/w.md")]);
     let want = msg.update(
         Msg::LoadFailed {
             ticket,
@@ -119,14 +162,7 @@ fn the_library_takes_any_other_news_as_its_message() {
         testing::now(),
     );
     assert_eq!(outs, want);
-    let sync = News::Sync(Some("pull".into()));
-    let outs = news.update(
-        Msg::News {
-            news: sync,
-            waiting: Vec::new(),
-        },
-        testing::now(),
-    );
+    let outs = told(&mut news, News::Sync(Some("pull".into())), Vec::new());
     assert_eq!(
         outs,
         msg.update(Msg::Sync(Some("pull".into())), testing::now())

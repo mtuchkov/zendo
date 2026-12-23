@@ -20,6 +20,10 @@
 //!   field: the models that the root keeps (ADR 0048 rule 3, the open point of the specification)
 //!   are parts that the fan-out of the root counts once, and a loose part is a module or a type of
 //!   the pillar that no component of the pillar and no holder reaches, a grab bag. Strict at 0.
+//!   A known gap: a struct of the root that holds a model of a part makes the part not loose, also
+//!   a stray field of `App` that holds a model of a component that the root names already, so no
+//!   gated key rises. Clippy flags such a field that no code uses, and the root holds only the
+//!   models that it runs (ADR 0048 rule 3).
 //! - `graph_pillar_lcom4_<pillar>` (information, one key for each folder): the classic LCOM4 of the
 //!   core part of the pillar, its nodes linked by each edge of any kind between two of them. It
 //!   counts each model that the root keeps once more, so only a group, which ADR 0048 rule 3 adds
