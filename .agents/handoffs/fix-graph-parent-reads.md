@@ -183,7 +183,8 @@ Items 1 to 4 of the earlier list (#391, #254, ADR 0044, #278) are done (above).
      approved: numbers.tea_edges_through_the_root`), `sound` #409 (80), `look` #410 (77),
      `keyset` (rekey + help) dropped (it raises three keys), `leaving` (ending, background,
      agent_log; 72) in review, then `code` (lsp, nav, link_open). The brief of a group is in
-     the session notes; each group follows `src/core/media/mod.rs` and `src/core/screen/look/mod.rs`.
+     the session notes; each group follows `src/core/media/mod.rs` and
+     `src/core/screen/look/mod.rs`.
    - #191: done as a plan (comment on #191, auto-approved); its PRs P1–P6 can go before the
      user approves `crates/` (U1); W1–W3 wait for U1 and the gates #160, #363, #301.
 
@@ -214,7 +215,8 @@ origin/main HEAD` (`main` has no perf test, and the test of the stack needs its 
   `pointer`, `rekey`, `status` and `tips` `pub mod` (the runtime or the integration tests name
   them), `look` `pub(crate)` (the runtime), and `help`, `key_seq`, `side` `pub(in crate::core)`
   (only the root); `look/mod.rs` declares `fonts` `pub(crate)` (the runtime) and `picker`
-  `pub(in crate::core::screen::look)`.
+  `pub(in crate::core::screen::look)`. `src/runtime/screen/mod.rs` keeps `pub` the module
+  `pointer` (the integration tests name `Mouse`).
   The door check (`the_parents_open_no_door_into_their_children` of `core_update.rs`) names its
   parents by hand: the list lacks `Sound`, `CodeNav` and `Leaving` (0 doors today) and cannot take
   `Look` by name (two other structs are named `Look`); guard 1 should derive it from the groups.

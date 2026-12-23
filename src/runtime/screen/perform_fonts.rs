@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 /// A command of the font list, done with the locks of the runtime in `locks`; the answer is the
 /// message of the font list (COMP-6, ADR 0043).
-pub(super) fn fonts(ask: FontsCmd, locks: &Path) -> FontsMsg {
+pub(in crate::runtime) fn fonts(ask: FontsCmd, locks: &Path) -> FontsMsg {
     match ask {
         FontsCmd::Look {
             dirs,

@@ -6,7 +6,7 @@ use super::Driver;
 use crate::core::app::{Focus, Target};
 use crate::core::screen::rekey::{FloatButton, KeyTarget};
 use crate::core::shared::tree;
-use crate::runtime::pointer::Mouse;
+use crate::runtime::screen::pointer::Mouse;
 use crate::text::select::Region;
 
 /// The elements of the last frame of a test.

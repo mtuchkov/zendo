@@ -29,7 +29,7 @@ use zendo::core::shared::tree as docs_tree;
 use zendo::core::{agent as core_agent, app as core_app, docs};
 use zendo::runtime;
 use zendo::runtime::clock;
-use zendo::runtime::pointer::Mouse;
+use zendo::runtime::screen::pointer::Mouse;
 use zendo::runtime::sources::Ptys;
 use zendo::runtime::{Driver as App, disk_look, sources, terminal, test_folder};
 use zendo::setup::state::load as load_state;
