@@ -7,10 +7,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use syn::visit::Visit;
 
+use super::decisions::{self, Function};
 use super::lcom::Method;
 use super::macros;
 use super::nodes::{Index, Kind, Source, inner_path, walk};
-use super::origins::{Method as Origin, Values};
+use super::origins::{Method as Origin, Read, Values};
 use super::reads::Reads;
 use super::returns::Returns;
 use super::shapes::Shapes;
@@ -54,6 +55,8 @@ pub struct Found {
     /// The method whose value each read reads, none for a read on another value (`origins.rs`).
     pub origins: BTreeMap<Edge, BTreeSet<Option<Origin>>>,
     pub methods: BTreeMap<usize, Vec<Method>>,
+    /// Each function with a body, with what it reads (`decisions.rs`, ADR 0048).
+    pub functions: Vec<Function>,
 }
 
 /// A function of a node or of the free code of a module, with its module and its `Self`.
@@ -359,6 +362,34 @@ impl Builder<'_> {
         params_of(self.index, &body.module, body.this, body.sig)
     }
 
+    /// The edges `reads` of the function `body`, with the method whose value each reads; and the
+    /// function with what it gives and what it reads, when it has a block (`decisions.rs`,
+    /// ADR 0048).
+    fn reads(&mut self, body: &Body, found: Vec<Read>) {
+        if body.block.is_some() {
+            let line = body.sig.ident.span().start().line;
+            self.found.functions.push(Function {
+                at: format!("{}:{line}", body.file),
+                module: body.module.clone(),
+                from: body.from,
+                name: body.sig.ident.to_string(),
+                gives: decisions::gives(self.index, &body.module, body.this, body.sig),
+                reads: found.iter().map(|r| (r.0, r.1.clone())).collect(),
+            });
+        }
+        for (to, via, line, origin) in found {
+            let edge = Edge {
+                from: body.from,
+                to,
+                kind: EdgeKind::Reads,
+                via,
+            };
+            let origins = self.found.origins.entry(edge.clone()).or_default();
+            origins.insert(origin);
+            self.add(body.file, line, edge);
+        }
+    }
+
     /// The edges `uses` and `reads` of a function, and its use of the fields of `self` when it is
     /// a method of a struct.
     fn body(&mut self, body: &Body) {
@@ -412,17 +443,7 @@ impl Builder<'_> {
             reads.visit_block(block);
             method.visit_block(block);
         }
-        for (to, via, line, origin) in reads.found {
-            let edge = Edge {
-                from: body.from,
-                to,
-                kind: EdgeKind::Reads,
-                via,
-            };
-            let origins = self.found.origins.entry(edge.clone()).or_default();
-            origins.insert(origin);
-            self.add(body.file, line, edge);
-        }
+        self.reads(body, reads.found);
         let of_a_struct =
             self.index.nodes[body.from].kind == Kind::Struct && body.this == Some(body.from);
         if of_a_struct && body.sig.receiver().is_some() {

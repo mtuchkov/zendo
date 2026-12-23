@@ -22,6 +22,10 @@ mod bindings_tests;
 mod cycles;
 #[path = "app_graph/cycles_tests.rs"]
 mod cycles_tests;
+#[path = "app_graph/decisions.rs"]
+mod decisions;
+#[path = "app_graph/decisions_tests.rs"]
+mod decisions_tests;
 #[path = "app_graph/delegations.rs"]
 mod delegations;
 #[path = "app_graph/delegations_tests.rs"]
@@ -44,6 +48,10 @@ mod nodes;
 mod nodes_tests;
 #[path = "app_graph/origins.rs"]
 mod origins;
+#[path = "app_graph/public_fields.rs"]
+mod public_fields;
+#[path = "app_graph/public_fields_tests.rs"]
+mod public_fields_tests;
 #[path = "app_graph/queries.rs"]
 mod queries;
 #[path = "app_graph/reads.rs"]
@@ -68,8 +76,6 @@ mod skill_tests;
 mod tea;
 #[path = "app_graph/tea_alone.rs"]
 mod tea_alone;
-#[path = "app_graph/tea_flat.rs"]
-mod tea_flat;
 #[path = "app_graph/tea_past.rs"]
 mod tea_past;
 #[path = "app_graph/tea_paths.rs"]
@@ -133,7 +139,7 @@ fn does_io(module: &[String]) -> bool {
 
 /// The graph: the nodes, each edge with the place where it was first seen, the structs with
 /// LCOM4 > 1 and the parts of their methods, the models of the components (COMP-1), the items of
-/// the TEA keys, and the variants of `tea_flat_messages` that the baseline keeps by name.
+/// the TEA keys and of the keys of the opaque modules (ADR 0048).
 #[derive(Default)]
 pub struct Graph {
     pub nodes: Vec<Node>,
@@ -141,13 +147,17 @@ pub struct Graph {
     pub split: Vec<(usize, Vec<Vec<String>>)>,
     pub models: BTreeSet<usize>,
     pub tea: Vec<(&'static str, Vec<Item>)>,
-    pub kept: BTreeSet<String>,
     pub delegations: BTreeSet<Edge>,
     pub seam: BTreeSet<usize>,
     /// The items of `core::app::query` that close the door of the seam (CORE-3), by name.
     pub closers: Vec<String>,
     /// The view or the query whose value each read reads, none for a read on another value.
     pub origins: BTreeMap<Edge, BTreeSet<Option<origins::Method>>>,
+    /// Each function of the code with what it reads (`decisions.rs`).
+    pub functions: Vec<decisions::Function>,
+    /// The items of the keys of the opaque modules (ADR 0048): `graph_public_model_fields` and
+    /// `graph_decisions_outside_owner`.
+    pub opaque: Vec<(&'static str, Vec<Item>)>,
 }
 
 /// The graph of `sources`, with `tests`, the unit tests of the core and of the runtime and the
@@ -165,6 +175,7 @@ pub fn graph(sources: &[Source], tests: &[Source]) -> Graph {
         nodes: index.nodes.clone(),
         edges: found.edges,
         origins: found.origins,
+        functions: found.functions,
         split,
         models,
         ..Graph::default()
@@ -173,6 +184,16 @@ pub fn graph(sources: &[Source], tests: &[Source]) -> Graph {
     graph.seam = tea_paths::seam_of(&graph, &index, sources);
     graph.closers = tea_paths::closers_of_the_door(&graph, &index, sources);
     graph.tea = tea::keys(&graph, &index, sources, tests);
+    graph.opaque = vec![
+        (
+            "graph_public_model_fields",
+            public_fields::public_model_fields(&graph, &index, sources),
+        ),
+        (
+            "graph_decisions_outside_owner",
+            decisions::outside_owner(&graph),
+        ),
+    ];
     graph
 }
 
@@ -275,8 +296,8 @@ fn pairs(graph: &Graph, keep: &dyn Fn(&Edge, &Node, &Node) -> bool, fix: &Ends) 
         .collect()
 }
 
-/// The keys of the baseline, each with its items; `tea_flat_messages` without the variants that
-/// the baseline keeps by name.
+/// The keys of the baseline, each with its items; the keys of `failure::INFORMATION` are in the
+/// report and in no gate (ADR 0048).
 pub fn keys(graph: &Graph) -> Vec<(&'static str, Vec<Item>)> {
     let none = |_: &Node, _: &Node| String::new();
     let seam = |e: &Edge, a: &Node| top(&a.module) == "runtime" && graph.seam.contains(&e.to);
@@ -317,12 +338,6 @@ pub fn keys(graph: &Graph) -> Vec<(&'static str, Vec<Item>)> {
         &|_, a, b| top(&a.module) == "core" && does_io(&b.module),
         &none,
     );
-    let kept =
-        |key: &str, item: &Item| key != "tea_flat_messages" || !graph.kept.contains(&item.what);
-    let tea = graph.tea.iter().map(|(key, items)| {
-        let items = items.iter().filter(|item| kept(key, item)).cloned();
-        (*key, items.collect())
-    });
     let mut keys = vec![
         ("graph_cross_edges", cross),
         ("graph_core_cross_edges", core_cross),
@@ -330,8 +345,9 @@ pub fn keys(graph: &Graph) -> Vec<(&'static str, Vec<Item>)> {
         ("graph_foreign_reads", foreign),
         ("graph_core_to_io", to_io),
     ];
+    keys.extend(graph.opaque.iter().cloned());
     keys.extend(cycles::keys(graph));
-    keys.extend(tea);
+    keys.extend(graph.tea.iter().cloned());
     keys
 }
 
@@ -411,16 +427,15 @@ fn updating() -> bool {
     env::var("ZENDO_UPDATE_GRAPH").is_ok_and(|v| v == "1")
 }
 
-// COMP-1, COMP-2, COMP-4, COMP-5, COMP-7, COMP-8, CORE-1, CORE-3 (ADR 0040, issue #223): each key
+// COMP-1, COMP-2, COMP-4, COMP-7, COMP-8, CORE-1, CORE-3 (ADR 0040, issue #223): each gating key
 // of tests/graph-baseline.toml is the exact count of the graph of the app, a key with no line is
 // strict at 0, and the summary, the cycles and the items of tests/app-graph.md are current
-// (ADR 0047). Issue #229: the key `governance_exceptions` is the count of the exceptions of the
-// governance checks.
+// (ADR 0047), the items of the information keys too (ADR 0048). Issue #229: the key
+// `governance_exceptions` is the count of the exceptions of the governance checks.
 #[test]
 fn the_numbers_of_the_graph_of_the_app_only_go_down() {
     let table: toml::Table = fs::read_to_string(BASELINE).unwrap().parse().unwrap();
-    let mut graph = graph(&sources(), &tests());
-    graph.kept = failure::kept(&table);
+    let graph = graph(&sources(), &tests());
     let mut keys = keys(&graph);
     keys.push((COUNT, exception_items()));
     let summary = report::summary(&keys);
@@ -448,7 +463,7 @@ fn the_numbers_of_the_graph_of_the_app_only_go_down() {
         wrong.is_empty(),
         "has or implements into free code: {wrong:?}"
     );
-    let mut failures = failure::check(&table, &keys, &graph, &report::listed(&before));
+    let mut failures = failure::check(&table, &keys, &report::listed(&before));
     if !failures.is_empty() && !graph.closers.is_empty() {
         // The door of the queries is closed: each call of the runtime into it counts (CORE-3).
         let names = graph.closers.join(", ");

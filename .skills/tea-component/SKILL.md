@@ -21,8 +21,7 @@ code so that the check passes, and IF that does not fit in the task, THEN it sha
 for the rest (type, priority, sub-issue of the epic), leave the check as it is, and go on with the
 plan."
 
-So no number of `tests/graph-baseline.toml` or `tests/core-baseline.toml` goes up, and no name
-goes into `[tea_flat_messages_kept]`.
+So no number of `tests/graph-baseline.toml` or `tests/core-baseline.toml` goes up.
 
 ## 1. Read the component tree
 
@@ -104,12 +103,9 @@ value that is no reference, option, number or text. Key: `tea_components_without
 The parent gets one variant that wraps the message of the child, `Msg::<Name>(<name>::Msg)`, and
 gives the content to the child and does nothing more with it (COMP-5). It changes the child only
 with a message to its `update` (COMP-11). A move takes each flat variant of the parent that
-belongs to the component into its `Msg`. Key: `tea_flat_messages` (COMP-5) counts each
-variant of the `Msg` and the `Cmd` of a parent that wraps no message of a child: one field carries
-an enum of the child whose name ends with `Msg` or `Cmd`, or an answer that one of them carries
-directly, and no other field holds a type of a component other than the parent. The `Out` of a
-child goes up to the parent and wraps nothing; a model, a `Vec` of messages, or a dummy field of a
-type of a child does not wrap it either.
+belongs to the component into its `Msg`. A group may keep messages of its own
+([ADR 0048](../../docs/architecture/decisions/0048-opaque-modules-and-decisions-with-their-data.md),
+rule 3): no key counts a variant of a parent that wraps no message of a child.
 
 ## 8. The command and its answer
 
@@ -131,11 +127,6 @@ down, each parent wrapping it in the message of its child
 
 Keys:
 
-- `tea_flat_messages` (COMP-5) counts a variant of the root `Cmd` or `Msg` that wraps no message
-  of a child of the root (step 7). Data of the root beside the message (`layers` in
-  `Cmd::Tips { ask, layers }`) is allowed. For a deeper component, wrap the message of the child of
-  the root above it (`Cmd::Agent(agent::Cmd::Board(..))`); a command that is a struct is no
-  message of the measure, so `agent::Cmd::Board(board_link::Cmd)` counts today.
 - `tea_runtime_past_update` (CORE-3) counts a path of `src/runtime` into the core past the
   messages, the commands, the subscriptions with what they carry, the seam and the queries.
 - `tea_tests_past_update` (CORE-3) counts the calls of free functions of the core past that seam

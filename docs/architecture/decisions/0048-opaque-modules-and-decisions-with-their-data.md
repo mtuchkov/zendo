@@ -74,24 +74,21 @@ This record supersedes in part three requirements that come from ADR 0028:
 
 The checks of `tests/governance/app_graph/`:
 
-- New key `graph_public_model_fields`: each field of a model type of `src/core` that is visible
-  outside the module that declares it (`pub`, `pub(crate)`, `pub(super)`, `pub(in …)`). Goal 0;
-  it only goes down.
+- New key `graph_public_model_fields`: each field of a model of `src/core` that is visible
+  outside the module that declares it. It starts at 16 (2026-12-22), goal 0.
 - New key `graph_decisions_outside_owner`: each pair of a function of `src/core` and a component
   X other than its own, where the function gives a `Cmd`, a `Msg` or an out-message and reads the
-  state of X through a field or a method. It only goes down.
+  state of X (its models and the types that they hold) through a field or a method. It starts at
+  34 and only goes down.
 - `tea_edges_past_the_parent` and `graph_foreign_reads` stay in the report `tests/app-graph.md` as
-  information. They leave the gating numbers: the table `[information]` of
-  `tests/graph-baseline.toml` names them, and `.githooks/baseline-check.sh` compares no number
-  of it.
-- `tea_flat_messages` and its kept list go: a message of a group of its own is fine by rule 3.
-  Its line stays at 0 and its table empty until the base holds them so, as a key leaves a
-  baseline.
+  information: the table `[information]` of `tests/graph-baseline.toml` names them, with no
+  number that `.githooks/baseline-check.sh` compares.
+- `tea_flat_messages` and its kept list go (rule 3). Its line stays at 0 and its table empty
+  until the base holds them so.
 - The two new keys are new numbers above 0: each needs its item in `[numbers]` and the line
   `Exception approved:` of the user (#229).
 - The remaining work of #177 (#363, steps 2 to 6) goes on under these rules.
-- Limitation: the graph reads the source without the types of the compiler, so a read that it
-  misses (#251, #254) is in no decision.
+- Limitation: a read that the graph misses (#251, #254) is in no decision.
 
 ## Verification
 

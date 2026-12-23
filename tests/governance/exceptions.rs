@@ -19,6 +19,10 @@ pub const LISTS: &str = "tests/lists-baseline.toml";
 /// The table of each baseline that gives each number above 0 its reason and its end.
 const NUMBERS: &str = "numbers";
 
+/// The table of a baseline that names the keys of a report with no gate (ADR 0048): its items are
+/// no exceptions.
+const INFORMATION: &str = "information";
+
 /// The key of the count of all exceptions, which is no exception itself.
 pub const COUNT: &str = "governance_exceptions";
 
@@ -128,12 +132,13 @@ fn parse(file: &str, text: &str) -> toml::Table {
     text.parse().unwrap_or_else(|e| panic!("{file}: {e}"))
 }
 
-/// The items of each table of the baseline `text` of the file `file`, by table and name.
+/// The items of each table of the baseline `text` of the file `file`, by table and name, but the
+/// table `[information]`, whose items are no exceptions (ADR 0048).
 pub fn of_text(file: &str, text: &str) -> Vec<Exception> {
     let tables = parse(file, text)
         .into_iter()
         .filter_map(|(table, value)| match value {
-            toml::Value::Table(items) => Some((table, items)),
+            toml::Value::Table(items) if table != INFORMATION => Some((table, items)),
             _ => None,
         });
     let items = tables.flat_map(|(table, items)| {

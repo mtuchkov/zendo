@@ -91,17 +91,16 @@ fn items_of(graph: &Graph, key: &str) -> Vec<Item> {
 }
 
 /// The TEA keys.
-const TEA: [&str; 7] = [
+const TEA: [&str; 6] = [
     "tea_components_without_shape",
     "tea_edges_past_the_parent",
-    "tea_flat_messages",
     "tea_components_without_alone_test",
     "tea_runtime_past_update",
     "tea_tests_past_update",
     "tea_edges_through_the_root",
 ];
 
-// COMP-1, COMP-2, COMP-4, COMP-5: a root with two components, each with its own shape and unit
+// COMP-1, COMP-2, COMP-4: a root with two components, each with its own shape and unit
 // tests, breaks no TEA rule.
 #[test]
 fn a_tree_of_components_breaks_no_tea_rule() {
@@ -124,15 +123,6 @@ fn sibling() -> Graph {
         part("B")
     );
     tree(&[("core::b", &b)], &[])
-}
-
-/// A variant `Key` of the message of the root that wraps no message of a child (COMP-5).
-fn flat_key() -> Graph {
-    let app = APP.replace(
-        "B(crate::core::b::Msg) }",
-        "B(crate::core::b::Msg),\n    Key(u8) }",
-    );
-    tree(&[("core::app", &app)], &[])
 }
 
 /// A component `a` with no unit tests, and a component `b` whose test names `a` (COMP-4).
@@ -384,76 +374,6 @@ fn the_parent_is_the_deepest_holder_of_the_model() {
     );
 }
 
-// COMP-5: a variant of the message of a parent that wraps no type of a child is flat, unless the
-// baseline keeps it by name; the message of another module that the parent brings with a `use` is
-// not its own.
-#[test]
-fn a_flat_variant_of_a_parent_counts_unless_kept() {
-    let app = format!("{APP}pub use crate::agent::Cmd;\n");
-    let graph = tree(
-        &[("core::app", &app), ("agent", "pub enum Cmd { Prompt }\n")],
-        &[],
-    );
-    assert_eq!(items(&graph, "tea_flat_messages"), Vec::<String>::new());
-    let mut graph = flat_key();
-    assert_eq!(
-        items(&graph, "tea_flat_messages"),
-        ["src/core/app.rs:3  core::app::Msg::Key (flat)"]
-    );
-    graph.kept = BTreeSet::from(["core::app::Msg::Key".to_string()]);
-    assert_eq!(items(&graph, "tea_flat_messages"), Vec::<String>::new());
-}
-
-// COMP-5 (#243): a variant wraps a child only when one field carries a message of the child, also
-// in a `Box`, and no other field holds a type of a component other than the parent. A message of
-// the child is an enum of it whose name ends with `Msg` or `Cmd`, or an enum that one of them
-// carries directly, such as an answer. The `Out` of a child goes up to the parent, so a variant
-// that carries it is flat. A dummy field of a type of a child, a model of a child, a `Vec` of
-// messages of a child, an enum of a child that no message of it carries directly, or a message of
-// a child beside a type of another component, leave the variant flat too; a command of a child
-// beside data of the root (`Cmd::Tips { ask, layers }`) wraps it.
-#[test]
-fn a_variant_wraps_a_child_only_by_its_message_beside_root_data() {
-    let app = "pub struct App { a: crate::core::a::A, b: crate::core::b::B }\n\
-               pub enum Msg {\n\
-               A(crate::core::a::Msg),\n\
-               Boxed(Box<crate::core::b::Msg>),\n\
-               Done(crate::core::a::Out),\n\
-               Answer(crate::core::a::News),\n\
-               Dummy { x: u8, d: crate::core::a::Seen },\n\
-               Model(crate::core::a::A),\n\
-               Many(Vec<crate::core::a::Msg>),\n\
-               Mixed { go: crate::core::a::Msg, other: crate::core::b::B },\n\
-               Kind(crate::core::a::Kind),\n\
-               Deep(crate::core::a::Deeper),\n\
-               }\n\
-               pub enum Cmd { A { ask: crate::core::a::AskCmd, layers: crate::setup::Sources } }\n\
-               impl App { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> crate::view::Ui { todo!() } }\n";
-    let a = part("A").replace("pub enum Msg { Go }", "pub enum Msg { Go, News(News) }")
-        + "pub enum AskCmd { Ask }\npub enum News { Seen, Deep(Deeper) }\npub enum Deeper { Two }\n\
-           pub enum Kind { One }\npub struct Seen;\n";
-    let graph = tree(
-        &[
-            ("core::app", app),
-            ("core::a", &a),
-            ("setup", "pub struct Sources;\n"),
-        ],
-        &[],
-    );
-    assert_eq!(
-        items(&graph, "tea_flat_messages"),
-        [
-            "src/core/app.rs:5  core::app::Msg::Done (flat)",
-            "src/core/app.rs:7  core::app::Msg::Dummy (flat)",
-            "src/core/app.rs:8  core::app::Msg::Model (flat)",
-            "src/core/app.rs:9  core::app::Msg::Many (flat)",
-            "src/core/app.rs:10  core::app::Msg::Mixed (flat)",
-            "src/core/app.rs:11  core::app::Msg::Kind (flat)",
-            "src/core/app.rs:12  core::app::Msg::Deep (flat)",
-        ]
-    );
-}
-
 // COMP-4: a component with no unit tests, and one whose unit tests name a type of another
 // component, are not tested alone.
 #[test]
@@ -535,43 +455,80 @@ fn the_key_reads_each_unit_test_of_the_runtime_and_each_integration_test() {
     );
 }
 
-// The check of the baseline fails on a line that names no key and on a kept name that is no flat
-// variant; the check of the exceptions fails on a kept name with no reason or no end (#229).
+// The check of the baseline fails on a line that names no key; the check of the exceptions fails on
+// an item with no reason or no end (#229).
 #[test]
 fn the_check_of_the_baseline_fails_on_unknown_and_wrong_names() {
-    let text = "nope = 1\n[tea_flat_messages_kept]\n\
-                \"core::app::Msg::Key\" = { reason = \"input\", issue = 187 }\n\
-                \"core::app::Msg::A\" = { reason = \"a child\", issue = 187 }\n\
-                \"core::app::Msg::Gone\" = { issue = 187 }\n\
-                \"core::app::Msg::Noissue\" = { reason = \"x\" }\n";
+    let text = "nope = 1\n[numbers]\n\
+                \"nope\" = { reason = \"input\", issue = 187 }\n\
+                \"gone\" = { issue = 187 }\n\
+                \"noissue\" = { reason = \"x\" }\n";
     let table: toml::Table = text.parse().unwrap();
-    let mut graph = flat_key();
-    graph.kept = failure::kept(&table);
-    let found = failure::check(&table, &keys(&graph), &graph, &Default::default());
-    let kept = "in [tea_flat_messages_kept] of tests/graph-baseline.toml";
-    for want in [
-        "`nope` in tests/graph-baseline.toml is no key of the check: delete its line.".to_string(),
-        format!("`core::app::Msg::A` {kept} is no flat variant of a parent: delete its line."),
-    ] {
-        assert!(found.contains(&want), "{want}: {found:#?}");
-    }
+    let graph = sibling();
+    let found = failure::check(&table, &keys(&graph), &Default::default());
+    let want = "`nope` in tests/graph-baseline.toml is no key of the check: delete its line.";
+    assert!(found.iter().any(|f| f == want), "{want}: {found:#?}");
     let wrong = exceptions::problems("tests/graph-baseline.toml", text);
-    let named = |name: &str| {
-        format!("`tea_flat_messages_kept.core::app::Msg::{name}` of tests/graph-baseline.toml")
-    };
+    let named = |name: &str| format!("`numbers.{name}` of tests/graph-baseline.toml");
     for want in [
-        format!("{} needs a `reason`", named("Gone")),
-        format!("{} needs one end", named("Noissue")),
+        format!("{} needs a `reason`", named("gone")),
+        format!("{} needs one end", named("noissue")),
     ] {
         assert!(
             wrong.iter().any(|w| w.starts_with(&want)),
             "{want}: {wrong:#?}"
         );
     }
+}
+
+// ADR 0048: the table `[information]` names each information key and no other, an information key
+// has no number and no failure, and a retired key stays at 0 and a retired table empty.
+#[test]
+fn the_information_keys_are_in_no_gate_and_the_retired_ones_at_0() {
+    let graph = sibling();
+    let good = "[information]\n\
+                tea_edges_past_the_parent = { reason = \"r\" }\n\
+                graph_foreign_reads = { reason = \"r\" }\n";
+    let table: toml::Table = good.parse().unwrap();
+    let found = failure::check(&table, &keys(&graph), &Default::default());
     assert!(
-        !found.iter().any(|f| f.contains("`core::app::Msg::Key`")),
-        "{found:#?}"
+        !found
+            .iter()
+            .any(|f| f.contains("tea_edges_past_the_parent")),
+        "an information key has no failure: {found:#?}"
     );
+    let bad = "tea_flat_messages = 2\ngraph_foreign_reads = 1\n\
+               [tea_flat_messages_kept]\n\"x\" = { reason = \"r\", issue = 1 }\n\
+               [information]\ntea_edges_past_the_parent = { reason = \"r\" }\n\
+               graph_split_structs = { reason = \"r\" }\n";
+    let table: toml::Table = bad.parse().unwrap();
+    let found = failure::check(&table, &keys(&graph), &Default::default());
+    let file = "tests/graph-baseline.toml";
+    for want in [
+        format!(
+            "`graph_foreign_reads` is information (ADR 0048) and has no number in {file}: delete its line."
+        ),
+        format!(
+            "`graph_split_structs` in [information] of {file} is no key of the information: delete its line."
+        ),
+        format!(
+            "`tea_flat_messages` of {file} is retired (ADR 0048): keep it at 0 or empty until the base does, then delete it."
+        ),
+        format!(
+            "`tea_flat_messages_kept` of {file} is retired (ADR 0048): keep it at 0 or empty until the base does, then delete it."
+        ),
+    ] {
+        assert!(found.contains(&want), "{want}: {found:#?}");
+    }
+    let table: toml::Table = "tea_flat_messages = 0\n[tea_flat_messages_kept]\n"
+        .parse()
+        .unwrap();
+    let found = failure::check(&table, &keys(&graph), &Default::default());
+    let missing = format!(
+        "`graph_foreign_reads` is information (ADR 0048): name it in [information] of {file}, with its reason."
+    );
+    assert!(found.contains(&missing), "{found:#?}");
+    assert!(!found.iter().any(|f| f.contains("retired")), "{found:#?}");
 }
 
 // A key with no line in the baseline is strict at 0. A line at 0 is strict too: a key leaves a
@@ -580,40 +537,50 @@ fn the_check_of_the_baseline_fails_on_unknown_and_wrong_names() {
 #[test]
 fn a_key_at_0_is_strict() {
     let item = Item {
-        at: "src/core/app.rs:3".into(),
-        what: "core::app::Msg::Key".into(),
-        detail: "flat".into(),
+        at: "src/core/b.rs:1".into(),
+        what: "core/b".into(),
+        detail: "no `update`".into(),
         fix: String::new(),
     };
     let none = BTreeSet::new();
     assert_eq!(
-        failure::failure("tea_flat_messages", None, &[], &none),
+        failure::failure("tea_components_without_shape", None, &[], &none),
         None
     );
-    let strict = failure::failure("tea_flat_messages", None, slice::from_ref(&item), &none);
+    let strict = failure::failure(
+        "tea_components_without_shape",
+        None,
+        slice::from_ref(&item),
+        &none,
+    );
     assert!(strict.is_some_and(|text| {
-        text.starts_with("`tea_flat_messages` is strict at 0, and the code has 1.")
+        text.starts_with("`tea_components_without_shape` is strict at 0, and the code has 1.")
     }));
     assert_eq!(
-        failure::failure("tea_flat_messages", Some(0), &[], &none),
+        failure::failure("tea_components_without_shape", Some(0), &[], &none),
         None,
         "a line at 0 holds the key at 0"
     );
-    let zero = failure::failure("tea_flat_messages", Some(0), slice::from_ref(&item), &none);
+    let zero = failure::failure(
+        "tea_components_without_shape",
+        Some(0),
+        slice::from_ref(&item),
+        &none,
+    );
     assert!(
         zero.is_some_and(|text| text.contains("is 0 in")),
         "a line at 0 is strict"
     );
     let lower = failure::failure(
-        "tea_flat_messages",
+        "tea_components_without_shape",
         Some(1),
         &[],
-        &BTreeSet::from(["core::app::Msg::Key (flat)".to_string()]),
+        &BTreeSet::from(["core/b (no `update`)".to_string()]),
     )
     .unwrap();
     assert!(
-        lower.contains("Removed:\n  core::app::Msg::Key (flat)")
-            && lower.contains("lower `tea_flat_messages` to 0"),
+        lower.contains("Removed:\n  core/b (no `update`)")
+            && lower.contains("lower `tea_components_without_shape` to 0"),
         "{lower}"
     );
 }
@@ -633,7 +600,7 @@ fn the_failure_text_names_the_requirement_the_place_and_the_fix() {
         let found = failure::SENTENCES.iter().find(|(i, _)| *i == id).unwrap();
         format!("{id}: {}", found.1)
     };
-    let cases: [(&str, Graph, &[&str], &str, &str); 6] = [
+    let cases: [(&str, Graph, &[&str], &str, &str); 5] = [
         (
             "tea_components_without_shape",
             without_update(),
@@ -647,13 +614,6 @@ fn the_failure_text_names_the_requirement_the_place_and_the_fix() {
             &["COMP-2", "COMP-7", "COMP-8"],
             "src/core/b.rs:5  core::b::Seen → core::a::Out (has)",
             "send an out-message to the parent `root`, which gives a message to `a` (COMP-3)",
-        ),
-        (
-            "tea_flat_messages",
-            flat_key(),
-            &["COMP-5"],
-            "src/core/app.rs:3  core::app::Msg::Key (flat)",
-            "move `Key` into the `Msg` of the child of `root` that handles it, and wrap that `Msg` in one variant (COMP-5)",
         ),
         (
             "tea_components_without_alone_test",
@@ -714,10 +674,10 @@ fn the_sentences_of_the_failures_are_those_of_the_requirements() {
 // the messages, the out-messages and the parent of each component.
 #[test]
 fn the_report_lists_the_tea_items_and_the_parents() {
-    let graph = flat_key();
+    let graph = without_update();
     let text = report::markdown(&graph, &keys(&graph));
     assert!(
-        text.contains("### `tea_flat_messages`\n\n- `core::app::Msg::Key` (flat)\n"),
+        text.contains("### `tea_components_without_shape`\n\n- `core/b` (no model, no `update`)\n"),
         "{text}"
     );
     assert!(
@@ -730,8 +690,8 @@ fn the_report_lists_the_tea_items_and_the_parents() {
     );
     let listed = report::listed(&text);
     assert_eq!(
-        listed["tea_flat_messages"],
-        BTreeSet::from(["core::app::Msg::Key (flat)".to_string()])
+        listed["tea_components_without_shape"],
+        BTreeSet::from(["core/b (no model, no `update`)".to_string()])
     );
 }
 

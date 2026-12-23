@@ -1360,3 +1360,24 @@ fn a_moved_file_that_git_sees_less_than_90_percent_alike_needs_its_approval() {
         "external_programs.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
     );
 }
+
+#[test]
+fn a_key_of_the_base_above_0_leaves_the_gate_into_the_table_of_information() {
+    // ADR 0048: a key that the table `[information]` names leaves the gate, also above 0 at the
+    // base; its item is no named exception, so it needs no approval, and the check compares no
+    // number of the table. A key that leaves with no item there still fails.
+    let dir = repo_229("information");
+    let moved = GRAPH_229
+        .replace("graph_a = 5\n", "")
+        .replace("governance_exceptions = 3", "governance_exceptions = 2")
+        .replace("graph_a = { reason = \"a\", issue = 187 }\n", "")
+        + "\n[information]\ngraph_a = { reason = \"shown only\" }\n";
+    write(&dir, "tests/graph-baseline.toml", &moved);
+    passes(&check_with_body(&dir, ""));
+    let gone = moved.replace("graph_a = { reason = \"shown only\" }\n", "");
+    write(&dir, "tests/graph-baseline.toml", &gone);
+    fails_with(
+        &check_with_body(&dir, ""),
+        "`graph_a` of tests/graph-baseline.toml was 5 at the base, and no baseline of the checkout holds it",
+    );
+}

@@ -47,31 +47,27 @@ graph_core_cross_edges = 597
 # no method of each other (COMP-1).
 graph_split_structs = 55
 
-# Distinct pairs (A, B) of the kind reads across two top modules, or across two components of
-# src/core without `shared` (COMP-2). A call of `update` on a model of a component is the delegation
-# of a parent (COMP-7) and is no read, and so is a call of its view by its parent. A call of a
-# method on a parameter whose type is a model of another component reads it, but for `update`,
-# `view` and `draw`. A method call or a field on the value of a call of a method or of a free
-# function of the program, a query of the root too (`query::agent(app).threads()`,
-# `app.docs.writer().mode()`), reads the type that the method or the function gives, as the read
-# through a field does, where the graph knows the type of the receiver and one type of the code that
-# the methods of that name give: no type parameter, associated type, option, result, tuple, `Vec`,
-# default method of a trait, associated function, or call of a closure or a parameter that is bound
-# in its scope; a method call on a value of the type of the parameter that the chain starts from,
-# also through a name bound to it, reads nothing (#254). A name that a pattern of a known variant or
-# struct binds has the type of its field, and a field read or a method call through the name reads
-# that type, as through a field chain. A pattern of a struct reads each field that it binds, as
-# `x.field` does; a pattern of a variant reads nothing of its enum (#254). A read of a parent
-# through a view or a query of its child, or on the plain value of that call, as
-# graph_core_cross_edges defines it, is no foreign read; a read of a grandchild past the child, of a
-# sibling or of the parent counts.
-graph_foreign_reads = 486
-
 # Distinct pairs (A, B) of any kind from src/core into the modules that do IO: runtime, docs,
 # lsp, agent, setup, session, board, procs, telemetry, atomic, repo, test_folder,
 # text::clipboard and mcp (CORE-1). Phase 3 of the structural refactor drove it to 0.
 # A key leaves a baseline at 0 (.githooks/baseline-check.sh): the line goes after the merge.
 graph_core_to_io = 0
+
+# The keys of the opaque modules (ADR 0048, tests/governance/app_graph/public_fields.rs and
+# decisions.rs).
+
+# Fields of a model of src/core (a type with an `update`) whose visibility reaches outside the module
+# that declares the struct: `pub`, `pub(crate)`, `pub(super)` and `pub(in <path>)`, but not
+# `pub(self)` or `pub(in <that module>)` (rule 1: a module that owns state keeps its fields private
+# and exposes `pub fn`s). The goal is 0.
+graph_public_model_fields = 16
+
+# Pairs of a function of src/core and a component X other than its own, where the function gives a
+# message (its result or a `&mut` parameter names a struct or an enum whose name ends with `Cmd`,
+# `Msg` or `Out`) and reads the state of X: a field or a method, a query too, of a model of X or of a
+# type of X that such a type holds (rule 2: decisions live with their data). A call of `update` is no
+# read. It only goes down.
+graph_decisions_outside_owner = 34
 
 # The cycles of the graph (issue #307, ADR 0047, tests/governance/app_graph/cycles.rs). A cycle is
 # a set of two or more groups that all reach each other through the distinct pairs of nodes, of
@@ -98,20 +94,11 @@ graph_top_cycle_cut = 32
 # number and no text: a getter named `view` is none.
 tea_components_without_shape = 18
 
-# Distinct pairs (A, B) of the kinds has, uses and reads between two components of src/core whose
-# source is not the parent of the target: a child that names its parent or the root, a sibling
-# that names a sibling, an ancestor that names a component past its parent (COMP-2, COMP-7,
-# COMP-8). An edge from an ancestor into a type of a component under it that a message or a command
-# of the ancestor, or of a component under it, wraps does not count: the ancestor builds a message
-# that goes down its tree. A message of a parent or of a sibling always counts.
-tea_edges_past_the_parent = 260
-
-# Variants of the `Msg` and the `Cmd` of a parent that wrap no message of a child (COMP-5), without
-# the variants that [tea_flat_messages_kept] names. A variant wraps a child when one field carries,
-# also in a Box, an Rc or an Arc, an enum of the child whose name ends with `Msg` or `Cmd`, or an
-# enum that one of them carries directly (an answer), and no other field holds a type of a
-# component other than the parent (#243). #187 lowers it with each component.
-tea_flat_messages = 27
+# Retired by ADR 0048: a message of a group of its own is fine (rule 3), so no check counts the
+# variants of a parent that wrap no message of a child. A key leaves a baseline at 0
+# (.githooks/baseline-check.sh): the line, and the empty table [tea_flat_messages_kept], go after
+# the merge.
+tea_flat_messages = 0
 
 # Components of src/core with no unit tests (`*_tests.rs`), or whose unit tests name a type of a
 # component that is neither the component, a child of it, nor `shared` (COMP-4).
@@ -161,39 +148,54 @@ tea_edges_through_the_root = 62
 # tables of each baseline tests/*-baseline.toml, the items of [numbers] too. It is no exception
 # itself, and it only goes down: an exception that the user approves raises it in the same pull
 # request (.githooks/baseline-check.sh). The report tests/app-graph.md lists each exception.
-governance_exceptions = 101
+governance_exceptions = 85
 
 # Each number above 0, with its reason and its end (issue #229, tests/governance/exceptions.rs).
 [numbers]
 graph_cross_edges = { reason = "pairs between two top modules of src/: a ratchet of the tests, which no plan drives to 0", by_design = "2026-12-13" }
 graph_core_cross_edges = { reason = "pairs between two components of the core, which the component pull requests lower", issue = 187 }
 graph_split_structs = { reason = "structs with LCOM4 > 1: a ratchet of the tests, which no plan drives to 0", by_design = "2026-12-13" }
-graph_foreign_reads = { reason = "reads across top modules or components: a ratchet of the tests, which no plan drives to 0", by_design = "2026-12-13" }
+graph_public_model_fields = { reason = "public fields of the models of the core, which rule 1 of ADR 0048 makes private", issue = 363 }
+graph_decisions_outside_owner = { reason = "decisions outside the component whose state they read, which rule 2 of ADR 0048 moves to their data", issue = 363 }
 graph_component_cycle_cut = { reason = "pairs that close a cycle of the components of the core: the component pull requests lower it", issue = 187 }
 graph_top_cycle_cut = { reason = "pairs that close a cycle of the top modules of src/ past the pairs of graph_core_to_io: the moves of `Theme`, `memo` and the paths of the config lower it", issue = 188 }
 tea_components_without_shape = { reason = "components that lack a part of their shape; the component pull requests lower it", issue = 187 }
-tea_edges_past_the_parent = { reason = "edges past the parent; the component pull requests lower it", issue = 187 }
-tea_flat_messages = { reason = "flat variants of a parent; each component lowers it", issue = 187 }
 tea_components_without_alone_test = { reason = "components with no test of their own; the component pull requests lower it", issue = 187 }
 tea_edges_through_the_root = { reason = "pairs of children of the root that exchange out-messages through it; the group pull requests of #301 lower it", issue = 301 }
 
-# The variants of the root that stay in the `Msg` and the `Cmd` of App: the inventory of #187
-# (https://github.com/mtuchkov/zendo/issues/187#issuecomment-7659519972, "Stay in the root
-# `Msg`/`Cmd` of App"). Each name has its reason and its issue; a name that is no flat variant of a
-# parent fails the check.
+# Retired with tea_flat_messages (ADR 0048): the table stays empty until the base holds it so.
 [tea_flat_messages_kept]
-"core::app::msg::Msg::Key" = { reason = "input that the root routes to the component in focus (COMP-3, COMP-7)", issue = 187 }
-"core::app::msg::Msg::Paste" = { reason = "input that the root routes to the component in focus (COMP-3, COMP-7)", issue = 187 }
-"core::app::msg::Msg::Pointer" = { reason = "input that the root routes to the component under the pointer (COMP-3, COMP-7)", issue = 187 }
-"core::app::msg::Msg::Focus" = { reason = "input that the root gives to `nav` and `sound`", issue = 187 }
-"core::app::msg::Msg::Resize" = { reason = "the size of the screen, which the root keeps for the layout", issue = 187 }
-"core::app::msg::Msg::Keyboard" = { reason = "the keyboard protocol of the terminal, which the root keeps", issue = 187 }
-"core::app::msg::Msg::Tick" = { reason = "the clock of the wakes of the root", issue = 187 }
-"core::app::msg::Msg::Drawn" = { reason = "the frame protocol: the root counts the frames", issue = 187 }
-"core::app::msg::Msg::Frame" = { reason = "the frame protocol: the root gathers the asks of the highlight and of the delta", issue = 187 }
-"core::app::msg::Msg::Highlighted" = { reason = "the frame protocol: the highlight of the frame, for the draw only", issue = 187 }
-"core::app::msg::Msg::Clipboard" = { reason = "routed by `PasteInto` as `Paste` is: to the chat input, the editor or a field", issue = 187 }
-"core::app::msg::Msg::StateLoaded" = { reason = "the start, which fans out to many children", issue = 187 }
-"core::app::cmd::Cmd::LoadState" = { reason = "the start, which fans out to many children", issue = 187 }
-"core::app::cmd::Cmd::Highlight" = { reason = "the frame protocol: the root gathers the asks of the highlight from `docs` and `agent`", issue = 187 }
-"core::app::cmd::Cmd::ReadClipboard" = { reason = "routed by `PasteInto` as `Paste` is: to the chat input, the editor or a field", issue = 187 }
+
+# The keys that the report tests/app-graph.md shows as information, with no number and no gate
+# (ADR 0048: a read through the functions of a module is no debt; tests/governance/app_graph/
+# failure.rs, INFORMATION). Their check runs, the summary marks them, and the report lists their
+# items, which the test keeps current. .githooks/baseline-check.sh compares no number of this table,
+# and its items are no exceptions.
+[information]
+# Distinct pairs (A, B) of the kinds has, uses and reads between two components of src/core whose
+# source is not the parent of the target: a child that names its parent or the root, a sibling
+# that names a sibling, an ancestor that names a component past its parent (COMP-2, COMP-7,
+# COMP-8). An edge from an ancestor into a type of a component under it that a message or a command
+# of the ancestor, or of a component under it, wraps does not count: the ancestor builds a message
+# that goes down its tree. A message of a parent or of a sibling always counts.
+tea_edges_past_the_parent = { reason = "edges past the parent: information, since a read through a function is no debt (ADR 0048)" }
+
+# Distinct pairs (A, B) of the kind reads across two top modules, or across two components of
+# src/core without `shared` (COMP-2). A call of `update` on a model of a component is the delegation
+# of a parent (COMP-7) and is no read, and so is a call of its view by its parent. A call of a
+# method on a parameter whose type is a model of another component reads it, but for `update`,
+# `view` and `draw`. A method call or a field on the value of a call of a method or of a free
+# function of the program, a query of the root too (`query::agent(app).threads()`,
+# `app.docs.writer().mode()`), reads the type that the method or the function gives, as the read
+# through a field does, where the graph knows the type of the receiver and one type of the code that
+# the methods of that name give: no type parameter, associated type, option, result, tuple, `Vec`,
+# default method of a trait, associated function, or call of a closure or a parameter that is bound
+# in its scope; a method call on a value of the type of the parameter that the chain starts from,
+# also through a name bound to it, reads nothing (#254). A name that a pattern of a known variant or
+# struct binds has the type of its field, and a field read or a method call through the name reads
+# that type, as through a field chain. A pattern of a struct reads each field that it binds, as
+# `x.field` does; a pattern of a variant reads nothing of its enum (#254). A read of a parent
+# through a view or a query of its child, or on the plain value of that call, as
+# graph_core_cross_edges defines it, is no foreign read; a read of a grandchild past the child, of a
+# sibling or of the parent counts.
+graph_foreign_reads = { reason = "reads across top modules or components: information, since a read through a function is no debt (ADR 0048)" }

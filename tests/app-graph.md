@@ -1,6 +1,6 @@
 # The type graph of the app
 
-Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040); do not change it by hand. The test compares the summary with the code, and `tests/graph-baseline.toml` holds the numbers that only go down. The full graph `tests/app-graph.dot` is for reading as text and for diffs; it has hundreds of clusters, Graphviz does not render it, and no test compares it, so only a run with `ZENDO_UPDATE_GRAPH=1` keeps it current. `tests/app-graph-top.dot` has one node per top module or core component, renders, and the test compares it whole, as the summary.
+Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040); do not change it by hand. The test compares the summary with the code, and `tests/graph-baseline.toml` holds the numbers that only go down; a key marked information has no number there, and its items are shown only (ADR 0048). The full graph `tests/app-graph.dot` is for reading as text and for diffs; it has hundreds of clusters, Graphviz does not render it, and no test compares it, so only a run with `ZENDO_UPDATE_GRAPH=1` keeps it current. `tests/app-graph-top.dot` has one node per top module or core component, renders, and the test compares it whole, as the summary.
 
 ## Summary
 
@@ -10,18 +10,19 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 | `graph_cross_edges` | 1054 |
 | `graph_core_cross_edges` | 597 |
 | `graph_split_structs` | 55 |
-| `graph_foreign_reads` | 486 |
+| `graph_foreign_reads` (information) | 486 |
 | `graph_core_to_io` | 0 |
+| `graph_public_model_fields` | 16 |
+| `graph_decisions_outside_owner` | 34 |
 | `graph_component_cycle_cut` | 14 |
 | `graph_top_cycle_cut` | 32 |
 | `tea_components_without_shape` | 18 |
-| `tea_edges_past_the_parent` | 260 |
-| `tea_flat_messages` | 27 |
+| `tea_edges_past_the_parent` (information) | 260 |
 | `tea_components_without_alone_test` | 3 |
 | `tea_runtime_past_update` | 0 |
 | `tea_tests_past_update` | 0 |
 | `tea_edges_through_the_root` | 62 |
-| `governance_exceptions` | 101 |
+| `governance_exceptions` | 85 |
 <!-- end of summary -->
 
 ## Top modules of `src/`
@@ -3401,6 +3402,62 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
 - `core::ui::write::fn → core::docs::Docs` (reads), weight 3
 - `core::ui::write::write_shown::fn → core::docs::Docs` (reads), weight 3
 
+### `graph_public_model_fields`
+
+- `core::app::App.agent` (pub)
+- `core::app::App.keys` (pub)
+- `core::board_link::BoardLink.turns` (pub)
+- `core::chat_input::composer::Composer.view` (pub(in crate::core::chat_input))
+- `core::chat_input::composer::Composer.tools` (pub(in crate::core::chat_input))
+- `core::large::registry::LargeDocs.owners` (pub(super))
+- `core::large::registry::LargeDocs.view` (pub(super))
+- `core::large::registry::LargeDocs.leaving` (pub(super))
+- `core::large::registry::LargeDocs.drops` (pub(super))
+- `core::terms_io::terminals::Terminals.view` (pub(in crate::core::terms_io))
+- `core::terms_io::terminals::Terminals.pane` (pub(in crate::core::terms_io))
+- `core::terms_io::terminals::Terminals.pressed` (pub(in crate::core::terms_io))
+- `core::terms_io::terminals::Terminals.quit_asked` (pub(in crate::core::terms_io))
+- `core::terms_io::terminals::Terminals.slots` (pub(super))
+- `core::terms_io::terminals::Terminals.quit_ask` (pub(super))
+- `core::terms_io::terminals::Terminals.asked` (pub(super))
+
+### `graph_decisions_outside_owner`
+
+- `core::agent::Agent::image_said → core/link` (AgentLink.naming_off)
+- `core::agent::Agent::job_tick → core/jobs` (Jobs.takes_job)
+- `core::agent::Agent::name_tick → core/transcript` (Threads.get)
+- `core::agent::Agent::transcript_said → core/terms_io` (Terminals.slot_of_fork)
+- `core::agent::asks::unasked → core/link` (AgentLink.running, AgentLink.takes_images)
+- `core::agent::lift::sides_msg → core/link` (AgentLink.cannot_fork)
+- `core::agent::settle::settle → core/link` (AgentLink.api_ready)
+- `core::app::chat_view::ChatView::settled → core/transcript` (Threads.get)
+- `core::app::code_nav::comments::seen → core/codenav` (CodeNav.ready, CodeNav.serves)
+- `core::app::code_nav::comments::seen → core/docs` (Docs.float_open, Docs.held_version, Docs.library_view, Docs.read_comments, Docs.writing)
+- `core::app::lsp::seen → core/codenav` (CodeNav.wants_text)
+- `core::app::lsp::seen → core/docs` (Docs.held_text, Docs.held_version)
+- `core::app::note_tabs::colors::whose_msg → core/docs` (Docs.tabs)
+- `core::docs::Docs::apart → core/writes` (Writes.text_of)
+- `core::docs::Docs::chosen → core/editor` (Writer.unsaved_of)
+- `core::docs::Docs::chosen → core/writes` (Writes.text_of)
+- `core::docs::Docs::conflict_said → core/conflicts` (Conflicts.text_of_zendo)
+- `core::docs::Docs::conflict_said → core/writes` (Writes.text_of)
+- `core::docs::Docs::keep_both → core/library` (Library.body_of)
+- `core::docs::Docs::loaded → core/writes` (Writes.waiting_paths)
+- `core::docs::Docs::loaded_into_editors → core/conflicts` (Conflicts.holds)
+- `core::docs::Docs::loaded_into_editors → core/editor` (Writer.unsaved_of, Writer.written_docs)
+- `core::docs::Docs::loaded_into_editors → core/library` (Library.text_of)
+- `core::docs::Docs::loaded_into_editors → core/writes` (Writes.waits)
+- `core::docs::Docs::logs_said → core/logs` (Logs.view)
+- `core::docs::Docs::outside → core/library` (Library.waiting_load)
+- `core::docs::Docs::read_places_moved_in → core/editor` (Writer.read_places_moved_in)
+- `core::docs::Docs::text_place_in → core/editor` (Writer.text_place_in)
+- `core::docs::Docs::writes_update → core/writes` (Writes.runs)
+- `core::docs::Docs::written_moved_in → core/editor` (Writer.written_moved_in)
+- `core::docs::loads::said → core/library` (Library.open_note)
+- `core::docs::loads::said → core/writes` (Writes.unsaved)
+- `core::docs::loads::save → core/library` (Library.shared_body_of, Library.waiting_load)
+- `core::docs::loads::save → core/writes` (Writes.new_again)
+
 ### `graph_component_cycle_cut`
 
 - `core::editor::geometry::fn → core::ui::memo::fn` (uses), weight 6
@@ -3737,36 +3794,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
 - `core::docs::out::Out → core::app::task::Task` (has, uses), weight 2
 - `core::docs::Docs → core::app::cmd::Cmd` (uses), weight 2
 
-### `tea_flat_messages`
-
-- `core::agent::Msg::View` (flat)
-- `core::agent::Msg::Event` (flat)
-- `core::agent::Msg::Settle` (flat)
-- `core::agent::Msg::QuestionNotSent` (flat)
-- `core::agent::cmd::Cmd::Board` (flat)
-- `core::docs::msg::Msg::MoveRefused` (flat)
-- `core::docs::msg::Msg::News` (flat)
-- `core::docs::msg::Msg::TreeMove` (flat)
-- `core::docs::msg::Msg::Field` (flat)
-- `core::docs::msg::Msg::Write` (flat)
-- `core::docs::msg::Msg::KeepLog` (flat)
-- `core::docs::msg::Msg::Moved` (flat)
-- `core::jobs::Msg::Start` (flat)
-- `core::jobs::Msg::Text` (flat)
-- `core::jobs::Msg::Failed` (flat)
-- `core::jobs::Msg::Ended` (flat)
-- `core::jobs::Msg::Drop` (flat)
-- `core::jobs::Msg::AgentUp` (flat)
-- `core::app::msg::Msg::Wrote` (flat)
-- `core::app::msg::Msg::WasRead` (flat)
-- `core::app::msg::Msg::FileDone` (flat)
-- `core::app::msg::Msg::ConfigSet` (flat)
-- `core::app::cmd::Cmd::Write` (flat)
-- `core::app::cmd::Cmd::Safe` (flat)
-- `core::app::cmd::Cmd::Read` (flat)
-- `core::app::cmd::Cmd::File` (flat)
-- `core::app::cmd::Cmd::SetConfig` (flat)
-
 ### `tea_components_without_alone_test`
 
 - `core/agent` (names `core::app::chat_view::msg::Msg`, `core::meta::Msg`, `core::recaps::Cmd`, `core::recaps::Msg`, `core::recaps::News`, `core::reviews::Msg`)
@@ -3848,29 +3875,13 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
 - `numbers.graph_component_cycle_cut` (issue 187)
 - `numbers.graph_core_cross_edges` (issue 187)
 - `numbers.graph_cross_edges` (by design 2026-12-13)
-- `numbers.graph_foreign_reads` (by design 2026-12-13)
+- `numbers.graph_decisions_outside_owner` (issue 363)
+- `numbers.graph_public_model_fields` (issue 363)
 - `numbers.graph_split_structs` (by design 2026-12-13)
 - `numbers.graph_top_cycle_cut` (issue 188)
 - `numbers.tea_components_without_alone_test` (issue 187)
 - `numbers.tea_components_without_shape` (issue 187)
-- `numbers.tea_edges_past_the_parent` (issue 187)
 - `numbers.tea_edges_through_the_root` (issue 301)
-- `numbers.tea_flat_messages` (issue 187)
-- `tea_flat_messages_kept.core::app::cmd::Cmd::Highlight` (issue 187)
-- `tea_flat_messages_kept.core::app::cmd::Cmd::LoadState` (issue 187)
-- `tea_flat_messages_kept.core::app::cmd::Cmd::ReadClipboard` (issue 187)
-- `tea_flat_messages_kept.core::app::msg::Msg::Clipboard` (issue 187)
-- `tea_flat_messages_kept.core::app::msg::Msg::Drawn` (issue 187)
-- `tea_flat_messages_kept.core::app::msg::Msg::Focus` (issue 187)
-- `tea_flat_messages_kept.core::app::msg::Msg::Frame` (issue 187)
-- `tea_flat_messages_kept.core::app::msg::Msg::Highlighted` (issue 187)
-- `tea_flat_messages_kept.core::app::msg::Msg::Key` (issue 187)
-- `tea_flat_messages_kept.core::app::msg::Msg::Keyboard` (issue 187)
-- `tea_flat_messages_kept.core::app::msg::Msg::Paste` (issue 187)
-- `tea_flat_messages_kept.core::app::msg::Msg::Pointer` (issue 187)
-- `tea_flat_messages_kept.core::app::msg::Msg::Resize` (issue 187)
-- `tea_flat_messages_kept.core::app::msg::Msg::StateLoaded` (issue 187)
-- `tea_flat_messages_kept.core::app::msg::Msg::Tick` (issue 187)
 - `alone_programs.lsp_end_all` (by design 2026-12-12)
 - `alone_programs.project_structure` (by design 2026-12-12)
 - `alone_programs.write_mode_copies` (by design 2026-12-12)
