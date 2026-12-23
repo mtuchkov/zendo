@@ -1283,26 +1283,38 @@ fn a_moved_file_of_external_programs_with_another_reason_needs_its_approval() {
     );
 }
 
-#[test]
-fn a_moved_file_of_own_writes_needs_its_approval() {
-    // AGENTS.md, Auto approve: the rule covers [external_programs] only; a moved file of another
-    // list is a new exception of #229.
-    let list = "# The lists.\n[own_writes]\n\"src/a/out.rs\" = { reason = \"the sound\", by_design = \"2026-11-20\" }\n";
-    let dir = repo_with(
-        "moved-own-writes",
+/// The list of the files that write the files of zendo at the base, a list of files with a reason
+/// other than [external_programs].
+const OWN: &str = "# The lists.\n[own_writes]\n\"src/a/out.rs\" = { reason = \"the sound\", by_design = \"2026-11-20\" }\n";
+
+/// A repository whose base knows the exceptions of #229 and has the list `OWN` with its file.
+fn repo_own(name: &str) -> PathBuf {
+    repo_with(
+        name,
         &[
-            ("tests/lists-baseline.toml", list),
+            ("tests/lists-baseline.toml", OWN),
             ("src/a/out.rs", OUT),
             ("tests/governance/exceptions.rs", "// #229\n"),
         ],
+    )
+}
+
+#[test]
+fn a_moved_file_of_another_list_keeps_its_item_with_no_approval() {
+    // #363, gate of the move of a pillar: the key of an item of any list of files with a reason
+    // follows a move of its file, as in [external_programs], when the reason and the end stay.
+    let dir = repo_own("moved-own-writes");
+    move_out(&dir, &OWN.replace("src/a/out.rs", "src/b/out.rs"));
+    let out = check_with_body(&dir, "");
+    passes(&out);
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        text.contains(
+            "own_writes.src/b/out.rs of tests/lists-baseline.toml follows the move of src/a/out.rs"
+        ),
+        "{text}"
     );
-    move_out(&dir, &list.replace("src/a/out.rs", "src/b/out.rs"));
-    fails_with(
-        &check_with_body(&dir, ""),
-        "own_writes.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
-    );
-    // The file is in both lists, with no program named and the same reason and end: only the
-    // table of the item tells the two moves apart.
+    // The file is in two lists: each item follows its own move.
     let both = "# The lists.\n[external_programs]\n\"src/a/out.rs\" = { programs = [], reason = \"the sound\", by_design = \"2026-11-20\" }\n\n[own_writes]\n\"src/a/out.rs\" = { reason = \"the sound\", by_design = \"2026-11-20\" }\n";
     let dir = repo_with(
         "moved-both-lists",
@@ -1314,14 +1326,49 @@ fn a_moved_file_of_own_writes_needs_its_approval() {
     );
     move_out(&dir, &both.replace("src/a/out.rs", "src/b/out.rs"));
     let out = check_with_body(&dir, "");
-    fails_with(
-        &out,
-        "own_writes.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
-    );
+    passes(&out);
     let text = String::from_utf8_lossy(&out.stdout);
-    assert!(
-        text.contains("external_programs.src/b/out.rs of tests/lists-baseline.toml follows the move of src/a/out.rs"),
-        "{text}"
+    for table in ["external_programs", "own_writes"] {
+        assert!(
+            text.contains(&format!(
+                "{table}.src/b/out.rs of tests/lists-baseline.toml follows the move of src/a/out.rs"
+            )),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn a_moved_file_of_another_list_with_another_reason_or_end_needs_its_approval() {
+    // #363: only the key follows the file; another reason or another end is a change of the item,
+    // which the user approves (#229).
+    let named = "own_writes.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have";
+    let moved = OWN.replace("src/a/out.rs", "src/b/out.rs");
+    let dir = repo_own("moved-own-reason");
+    move_out(&dir, &moved.replace("the sound", "the sound and more"));
+    fails_with(&check_with_body(&dir, ""), named);
+    let dir = repo_own("moved-own-end");
+    move_out(&dir, &moved.replace("2026-11-20", "2026-11-21"));
+    fails_with(&check_with_body(&dir, ""), named);
+}
+
+#[test]
+fn a_new_file_of_another_list_needs_its_approval() {
+    // #229: an item of a list of files whose file git does not see renamed from the file of an
+    // item of the base is a new exception, also beside a moved one.
+    let dir = repo_own("new-own-writes");
+    write(&dir, "src/c/new.rs", "fn new() {}\n");
+    write(
+        &dir,
+        "tests/lists-baseline.toml",
+        &format!(
+            "{OWN}\"src/c/new.rs\" = {{ reason = \"the sound\", by_design = \"2026-11-20\" }}\n"
+        ),
+    );
+    commit(&dir, "new");
+    fails_with(
+        &check_with_body(&dir, ""),
+        "own_writes.src/c/new.rs of tests/lists-baseline.toml is a named exception that the base does not have",
     );
 }
 

@@ -41,12 +41,14 @@
 # gives the body in the variable PR_BODY, and the summary of its job lists the approved names; by
 # hand, `--body <file>` gives it.
 #
-# AGENTS.md, Auto approve: an item of [external_programs] whose file moved is no new exception.
-# It passes with no line when git sees the file of an item of the base renamed to its name, from
-# the base to the checkout, with at least 90% of the file alike (`git diff -M90%`, where git takes
-# 50% by default), no baseline of the checkout keeps the old item, the item names no program that
-# the old item did not name, and it has the same reason and the same end: only its key follows the
-# file. Any other new item of the list needs its line, also a move with less of the file alike.
+# AGENTS.md, Auto approve: an item of [external_programs] whose file moved is no new exception,
+# and so is an item of any other table whose name is the path of a file (#363, the moves of the
+# pillars). It passes with no line when git sees the file of an item of the base of the same table
+# renamed to its name, from the base to the checkout, with at least 90% of the file alike
+# (`git diff -M90%`, where git takes 50% by default), no baseline of the checkout keeps the old
+# item, the item names no program that the old item did not name, and it has the same reason and
+# the same end: only its key follows the file. Any other new item of the table needs its line, also
+# a move with less of the file alike.
 # The programs of an item are a set of strings: their order, the kind of their quotes, the blanks
 # between them, and a program that leaves need no line; a name that the base does not name, also
 # one that differs only in a blank, a quote or a comma, is new.
@@ -559,15 +561,14 @@ value_of() {
 	awk -F "$tab" -v n="$1" '$1 == n { print $2; exit }' "$2"
 }
 
-# True when the item $1 of [external_programs] of the baseline file whose programs and reasons are
-# in $work/programs and $work/reasons follows the move of its file (AGENTS.md, Auto approve): git
-# sees the file of the item $old of the base renamed to its name, no baseline of the checkout
-# keeps $old, the item names no program that $old did not name, and it has the same reason and
-# end.
+# True when the item $1 of a table of the baseline file whose programs and reasons are in
+# $work/programs and $work/reasons follows the move of its file (AGENTS.md, Auto approve; #363):
+# its name is a path that git sees renamed from the file of the item $old of the same table of the
+# base, no baseline of the checkout keeps $old, the item names no program that $old did not name,
+# and it has the same reason and end.
 moved() {
-	[ "${1%%.*}" = external_programs ] || return 1
 	path=$(awk -F "$tab" -v p="${1#*.}" '$1 ~ /^R/ && $3 == p { print $2; exit }' "$work/renames")
-	old=external_programs.$path
+	old=${1%%.*}.$path
 	[ -n "$path" ] && grep -qxF -- "$old" "$work/base-names" && ! grep -qxF -- "$old" "$work/head-names" || return 1
 	added=$(beyond "$(value_of "$1" "$work/programs")" "$(value_of "$old" "$work/base-programs")")
 	[ -z "$added" ] && [ "$(value_of "$1" "$work/reasons")" = "$(value_of "$old" "$work/base-reasons")" ] &&
