@@ -14,7 +14,7 @@ use zendo::core::app::{Focus, Mode, SafeCmd};
 
 use zendo::core::docs::writes;
 use zendo::core::{app as core_app, docs};
-use zendo::runtime::{Driver as App, perform as runtime_perform};
+use zendo::runtime::platform::{Driver as App, perform as runtime_perform};
 
 const A: &str = "docs/notes/2026-11-20-a.md";
 const Z: &str = "docs/notes/2026-11-20-z.md";
@@ -109,7 +109,7 @@ async fn an_autosave_between_the_move_and_its_answer_goes_to_the_new_name() {
     use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
     use std::time::Duration;
     use zendo::core::app::{Cmd, Msg};
-    use zendo::runtime::{
+    use zendo::runtime::platform::{
         clock,
         perform::{Context, perform},
     };
@@ -257,7 +257,7 @@ async fn an_autosave_before_a_refused_rename_keeps_the_text() {
     use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
     use std::time::Duration;
     use zendo::core::app::{Cmd, Msg};
-    use zendo::runtime::{
+    use zendo::runtime::platform::{
         clock,
         perform::{Context, perform},
     };

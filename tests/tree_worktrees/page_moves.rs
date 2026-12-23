@@ -13,7 +13,7 @@ use zendo::core::app::{Focus, Mode, Msg, info};
 use zendo::core::docs::editor;
 use zendo::core::docs::editor::{DocumentChange, Msg as EditorMsg, read};
 use zendo::core::ui;
-use zendo::runtime::Driver;
+use zendo::runtime::platform::Driver;
 use zendo::text::markdown;
 
 const NOTE: &str = "docs/notes/2026-11-20-a.md";

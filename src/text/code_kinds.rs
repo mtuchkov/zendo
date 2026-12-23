@@ -18,8 +18,8 @@ pub struct CodeKinds(HashMap<String, bool>);
 
 impl CodeKinds {
     /// The extensions of the syntaxes of zendo and of the plugin definitions `plugins`, which the
-    /// runtime reads from the plugin folder (`runtime::syntax_load::load_plugins`). It reads only
-    /// their names and extensions: it builds no syntax set.
+    /// runtime reads from the plugin folder (`runtime::platform::syntax_load::load_plugins`). It
+    /// reads only their names and extensions: it builds no syntax set.
     pub fn known(plugins: &[(PathBuf, SyntaxDefinition)]) -> Self {
         let defaults = SyntaxSet::load_defaults_newlines();
         let toml = syntaxes::toml();

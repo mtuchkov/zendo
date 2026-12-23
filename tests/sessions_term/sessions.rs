@@ -14,7 +14,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, info};
 use zendo::core::shared::session::{Command, State};
 use zendo::procs;
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 
 fn mock() -> Command {
     Command {

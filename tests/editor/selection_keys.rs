@@ -11,7 +11,7 @@ use zendo::core::app::{Focus, Mode};
 use zendo::core::docs::editor;
 use zendo::core::docs::editor::read;
 use zendo::keys::{KeyConfig, Keymap, Pane};
-use zendo::runtime::Driver;
+use zendo::runtime::platform::Driver;
 
 const NOTE: &str = "docs/notes/2026-11-13-sel.md";
 

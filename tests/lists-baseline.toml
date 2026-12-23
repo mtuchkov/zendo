@@ -30,7 +30,7 @@
 "src/setup/sync/git.rs" = { programs = ["git"], reason = "the sync of the notes repository", by_design = "2026-11-20" }
 "src/setup/sync/mod.rs" = { programs = ["git", "scutil", "hostname"], reason = "the origin of a repository, and the name of the machine", by_design = "2026-11-20" }
 "src/text/clipboard.rs" = { programs = ["pbcopy", "pbpaste", "wl-copy", "wl-paste", "xclip", "xsel", "osascript"], reason = "the clipboard; `open` and `xdg-open`, by a variable, for a link", by_design = "2026-11-20" }
-"src/runtime/terminal_sound.rs" = { programs = [], reason = "afplay, by a variable: the sound of a notice on macOS", by_design = "2026-11-20" }
+"src/runtime/platform/terminal_sound.rs" = { programs = [], reason = "afplay, by a variable: the sound of a notice on macOS", by_design = "2026-11-20" }
 "src/lsp/programs.rs" = { programs = [], reason = "language servers, approved by the user on 2026-12-10 (ADR 0037): the server of an entry of [lsp] with --version, and its install command; rust-analyzer and rustup by default, as data of the entry", by_design = "2026-12-10" }
 "src/lsp/session.rs" = { programs = [], reason = "language servers, approved by the user on 2026-12-10 (ADR 0037): the command of an entry of [lsp], as a server of the code of a checkout", by_design = "2026-12-10" }
 "src/bin/" = { programs = [], reason = "the mock programs of the tests", by_design = "2026-11-20" }
@@ -47,7 +47,7 @@
 "src/agent/acp.rs" = { reason = "the log of the agent", by_design = "2026-11-18" }
 "src/session/pty.rs" = { reason = "the hook settings and the MCP config of a session", by_design = "2026-11-18" }
 "src/setup/state.rs" = { reason = "the .gitignore of .zendo", by_design = "2026-11-18" }
-"src/runtime/perform.rs" = { reason = "the files of zendo itself in .zendo: the state and the index of the logs, each to a temporary file and a rename, and the lines of the log of the background mode", by_design = "2026-11-18" }
+"src/runtime/platform/perform.rs" = { reason = "the files of zendo itself in .zendo: the state and the index of the logs, each to a temporary file and a rename, and the lines of the log of the background mode", by_design = "2026-11-18" }
 "src/setup/doctor/upgrade.rs" = { reason = "the cache of the update check", by_design = "2026-11-18" }
 "src/setup/fonts/mod.rs" = { reason = "the list of the recommended fonts that zendo named", by_design = "2026-11-18" }
 "src/setup/fonts/install.rs" = { reason = "the font files, with a temporary file and a rename", by_design = "2026-11-18" }
@@ -60,7 +60,7 @@
 "src/setup/sync/pull.rs" = { reason = "the mark of a pull of the notes sync in `.git/zendo/pulling`: each note that it wrote, appended after the write (B4B-100)", by_design = "2026-12-13" }
 "src/setup/sync/lock.rs" = { reason = "the lock file of the notes sync, `~/.zendo/notes-sync.lock`, with the pid and the folder of its holder (NOTESREP-15)", by_design = "2026-12-13" }
 "src/setup/sync/mirror.rs" = { reason = "the stage of the sync of the notes in `.git/zendo/stage`: copies of the notes that only git reads, so that no git reads a note that a write changes in place (B4B-1)", by_design = "2026-12-13" }
-"src/runtime/tty.rs" = { reason = "the terminal of stdout, opened again by its name for the writer of the frames; no file is written (FAIL-8)", by_design = "2026-12-13" }
+"src/runtime/platform/tty.rs" = { reason = "the terminal of stdout, opened again by its name for the writer of the frames; no file is written (FAIL-8)", by_design = "2026-12-13" }
 "src/tea_demo/runtime/test_folder.rs" = { reason = "the lock file of the folder of a test of the tea demo, in the folder of the locks of the checkout", by_design = "2026-12-13" }
 
 # The files of src that name a crate of system calls, each with the closed set of the items that
@@ -71,7 +71,7 @@
 "src/board/mod.rs" = { calls = ["rustix::process::Pid", "rustix::process::test_kill_process"], reason = "whether the process of a session lives", by_design = "2026-12-13" }
 "src/procs/macos.rs" = { calls = ["libc::CTL_KERN", "libc::KERN_PROCARGS2", "libc::PROC_PIDTBSDINFO", "libc::SZOMB", "libc::c_int", "libc::pid_t", "libc::proc_bsdinfo", "libc::proc_listchildpids", "libc::proc_listpgrppids", "libc::proc_pidinfo", "libc::sysctl"], reason = "the processes, their groups and their arguments on macOS", by_design = "2026-12-13" }
 "src/procs/mod.rs" = { calls = ["rustix::process::Pid", "rustix::process::Signal", "rustix::process::getpgrp", "rustix::process::kill_process_group"], reason = "the process group of zendo and the signals to a group", by_design = "2026-12-13" }
-"src/runtime/tty.rs" = { calls = ["rustix::fs::OFlags", "rustix::fs::fcntl_getfl", "rustix::termios::ttyname"], reason = "the name of the terminal and whether its output blocks", by_design = "2026-12-13" }
+"src/runtime/platform/tty.rs" = { calls = ["rustix::fs::OFlags", "rustix::fs::fcntl_getfl", "rustix::termios::ttyname"], reason = "the name of the terminal and whether its output blocks", by_design = "2026-12-13" }
 "src/session/pty.rs" = { calls = ["rustix::io::fcntl_dupfd_cloexec"], reason = "a second descriptor of the pty of a session", by_design = "2026-12-13" }
 "src/session/pty_io.rs" = { calls = ["rustix::event::PollFd", "rustix::event::PollFlags", "rustix::event::Timespec", "rustix::event::poll", "rustix::fs::OFlags", "rustix::fs::fcntl_getfl", "rustix::fs::fcntl_setfl", "rustix::io::Errno", "rustix::io::fcntl_dupfd_cloexec", "rustix::io::read", "rustix::io::write"], reason = "the reads and the writes of the pty of a session, with a poll and no block; a pty is no file", by_design = "2026-12-13" }
 "src/session/stops.rs" = { calls = ["rustix::process::Pid", "rustix::process::Signal", "rustix::process::getsid", "rustix::process::kill_process", "rustix::process::kill_process_group", "rustix::termios::tcgetpgrp"], reason = "the signals to the processes of a session and the group of its terminal", by_design = "2026-12-13" }
@@ -86,7 +86,7 @@
 "src/atomic.rs" = { reason = "the write by a temporary file and a rename itself, for the files of this list", by_design = "2026-11-29" }
 "src/atomic/backup.rs" = { reason = "the backup that zendo keeps beside a file in a conflict, a whole new file that gets the name of the backup by a rename where the file system has no links (WRITE-19, WRITE-30)", by_design = "2026-11-29" }
 "src/runtime/docs/perform_files.rs" = { reason = "the move of a note or a folder that the user asks for: the file keeps its content and its identity under the new name", by_design = "2026-11-29" }
-"src/runtime/perform.rs" = { reason = "the files of zendo itself in .zendo: the state and the index of the logs", by_design = "2026-11-29" }
+"src/runtime/platform/perform.rs" = { reason = "the files of zendo itself in .zendo: the state and the index of the logs", by_design = "2026-11-29" }
 "src/setup/answers.rs" = { reason = "the mark of the upgrade of the top bar, a file of zendo itself in its data folder (CMD-31); the answers go through atomic::update", by_design = "2026-11-29" }
 "src/setup/fonts/install.rs" = { reason = "the font files that zendo installs, with a temporary file and a rename", by_design = "2026-11-29" }
 "src/board/beats.rs" = { reason = "the heartbeats of the sessions on the message board", by_design = "2026-11-29" }

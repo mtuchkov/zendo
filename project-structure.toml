@@ -213,6 +213,10 @@ path = "src/core/media"
 about = "The Media pillar of the core: the bell and the music. Its charter is the AGENTS.md of the folder."
 
 [[entry]]
+path = "src/runtime/platform"
+about = "The platform of the runtime, which belongs to no pillar: the engine, the terminal, the test driver and the file layer."
+
+[[entry]]
 path = "src/runtime/docs"
 about = "The handler of the Documents pillar in the runtime."
 

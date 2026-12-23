@@ -17,7 +17,8 @@ use zendo::core::docs::work::Base;
 use zendo::core::docs::{PlainMsg, WorkPlain};
 
 use zendo::core::shared::tree::View;
-use zendo::runtime::{Driver as App, test_folder};
+use zendo::runtime::platform::Driver as App;
+use zendo::test_folder;
 
 /// Run git in `dir`, as a test user.
 fn git(dir: &Path, args: &[&str]) -> String {

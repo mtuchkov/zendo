@@ -5,7 +5,7 @@ use super::{
 use crate::atomic;
 use crate::docs::structure;
 use crate::repo::tests;
-use crate::runtime::test_folder;
+use crate::test_folder;
 use std::{env, fs, slice};
 
 fn repo(name: &str, dirs: &[&str], files: &[&str]) -> PathBuf {

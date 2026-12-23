@@ -23,8 +23,9 @@ use zendo::core::docs::tabs::saved as tabs_saved;
 use zendo::core::docs::tabs::whose::Whose;
 use zendo::core::docs::{editor, library, tree};
 use zendo::core::shared::state::LastDoc;
-use zendo::runtime::{Driver as App, test_folder};
+use zendo::runtime::platform::Driver as App;
 use zendo::setup::state::load as load_state;
+use zendo::test_folder;
 
 /// A repository of this test in a folder of its own, without what an earlier run left: `a.md`
 /// links to `b.md` and to `outside`, a file out of the repository.

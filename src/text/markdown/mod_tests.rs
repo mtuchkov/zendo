@@ -3,7 +3,7 @@ use super::{
 };
 use crate::core::shared::theme;
 use crate::core::shared::theme::{THEMES, Theme};
-use crate::runtime::budget;
+use crate::runtime::platform::budget;
 use crate::testing;
 use crate::text::code;
 use ratatui::style;
@@ -530,7 +530,8 @@ fn a_long_code_block_renders_its_starts_near_the_read_time() {
 }
 
 /// The time of `f` on the CPU: the time of the wall less the wait of the thread for a CPU, so that
-/// other programs of a loaded machine do not count (as `runtime::budget::without_stalls` does).
+/// other programs of a loaded machine do not count (as `runtime::platform::budget::without_stalls`
+/// does).
 fn on_cpu(f: impl FnOnce()) -> Duration {
     let (stalled, started) = (budget::stalled(), Instant::now());
     f();

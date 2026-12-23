@@ -1,10 +1,10 @@
-use super::test_folder;
-use super::tree_git::{answer, perform};
+use super::platform::tree_git::{answer, perform};
 use crate::core::shared::structure::Structure;
 use crate::core::shared::tree::{Kind, Made, Scan, Tree, View, Want};
 use crate::docs::structure::load;
 use crate::docs::tree::worktree as worktree_disk;
 use crate::repo::tests;
+use crate::test_folder;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 use std::{env, fs};

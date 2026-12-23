@@ -12,7 +12,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, attention, wake};
 use zendo::core::shared::agent;
 use zendo::core::shared::agent::{Event, ToolInfo, ToolState};
-use zendo::runtime::{Driver as App, clock};
+use zendo::runtime::platform::{Driver as App, clock};
 
 /// The chat of session 1 with a turn that runs since now. The events of the mock agent reach the
 /// app only when the test takes them, so the turn runs on.

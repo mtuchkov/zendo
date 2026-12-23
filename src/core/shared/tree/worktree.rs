@@ -1,6 +1,6 @@
 //! The worktree of an agent session, `.worktrees/<id>` (SESSIONS-21): its files (FILES-26), and the
 //! files that differ from the merge base of its branch and `main` (FILES-27). Git tells them in
-//! `runtime::tree_git`; `docs::tree::worktree` finds the worktree on the disk.
+//! `runtime::platform::tree_git`; `docs::tree::worktree` finds the worktree on the disk.
 use super::{Path, PathBuf, Row, Tree, View};
 
 /// The kind of the change of a file (FILES-83). A moved or renamed file has two places: the old

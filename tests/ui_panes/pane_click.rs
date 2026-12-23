@@ -12,7 +12,7 @@ use zendo::core::agent;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, ViewMsg, input, overlays};
 use zendo::keys::Pane;
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 use zendo::text::select::Region;
 
 fn click(a: &mut App, x: u16, y: u16) {

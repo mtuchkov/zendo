@@ -5,7 +5,7 @@ use super::super::trust::{Command, Owner, run_env};
 use super::super::{AgentEnv, UserConfig};
 use super::{Layered, Origin, Path, PathBuf, Use, load_in};
 use crate::repo::tests;
-use crate::runtime::test_folder;
+use crate::test_folder;
 use std::{env, fs};
 
 /// A clean folder of the test `name`, with the folder of zendo in the home folder `home`: what an

@@ -1,7 +1,7 @@
 use super::{Out, Paths, agents_off, check_layer_files, check_off, config};
-use crate::runtime::test_folder;
 use crate::setup::answers::Answers;
 use crate::setup::config::trust::Terminal;
+use crate::test_folder;
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 

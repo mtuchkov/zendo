@@ -15,8 +15,9 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, info};
 use zendo::core::shared::agent;
 use zendo::keys::Pane;
-use zendo::runtime::{Driver as App, clock, test_folder};
+use zendo::runtime::platform::{Driver as App, clock};
 use zendo::telemetry::Telemetry;
+use zendo::test_folder;
 
 const NOTE: &str = "docs/notes/2026-11-19-a.md";
 
@@ -157,7 +158,7 @@ const HOOKS: [(&str, &str); 6] = [
         "the one place where the actions of the keymap are counted and timed, with the input, the draw and the work in the background",
     ),
     (
-        "src/runtime/driver.rs",
+        "src/runtime/platform/driver.rs",
         "the driver of the tests: the read of an input event, as the terminal loop marks it",
     ),
     (
@@ -219,7 +220,7 @@ fn actions_hold_no_measurement_code() {
     // The loop tells the end of a draw in one place: `Writes::drawn` of its frame (VIEW-10).
     let (step, tui) = (
         fs::read_to_string(root.join("src/core/app/step.rs")).unwrap(),
-        fs::read_to_string(root.join("src/runtime/terminal_frame.rs")).unwrap(),
+        fs::read_to_string(root.join("src/runtime/platform/terminal_frame.rs")).unwrap(),
     );
     assert_eq!(
         (

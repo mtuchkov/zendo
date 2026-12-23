@@ -19,7 +19,7 @@ use zendo::core::docs::editor;
 use zendo::core::docs::editor::read;
 use zendo::core::screen::copies;
 use zendo::keys::Pane;
-use zendo::runtime::{Driver as App, clock};
+use zendo::runtime::platform::{Driver as App, clock};
 use zendo::text::select::Region;
 
 /// The file of the example of the specification, with a plain comment in the body.

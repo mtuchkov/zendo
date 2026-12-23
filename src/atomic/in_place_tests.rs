@@ -3,7 +3,7 @@
 use super::{Path, PathBuf, Permissions, Step, backup_of, disk, fs, in_place, io, is_backup};
 use crate::atomic;
 use crate::atomic::lock;
-use crate::runtime::test_folder;
+use crate::test_folder;
 use rustix::process;
 use rustix::process::Gid;
 use std::os::unix::fs as unix_fs;

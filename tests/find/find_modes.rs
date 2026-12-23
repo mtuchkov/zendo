@@ -11,7 +11,7 @@ use zendo::core::agent;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, ViewMsg, info, overlays};
 use zendo::core::docs::find::FindMode;
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 
 const FILES: [(&str, &str); 4] = [
     ("docs/find.md", "# Find\n\nThe find panel.\n"),

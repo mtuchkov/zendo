@@ -22,7 +22,7 @@ use zendo::core::agent::link;
 use zendo::core::agent::names::STEP_TIME;
 use zendo::core::shared::session::Command;
 use zendo::core::{agent, app as core_app};
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 
 /// Ask in the chat of agent session `n` and wait until the turn ends.
 async fn ask(a: &mut App, n: usize, q: &str) {

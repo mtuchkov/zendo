@@ -7,9 +7,9 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use std::{env, fs, process};
-use zendo::runtime::test_folder;
 use zendo::telemetry;
 use zendo::telemetry::Telemetry;
+use zendo::test_folder;
 
 const NOTE: &str = "docs/notes/2026-11-19-a.md";
 

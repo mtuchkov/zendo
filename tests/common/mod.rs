@@ -28,8 +28,9 @@ use zendo::core::shared::tree::View as TreeView;
 use zendo::core::{app as core_app, ui};
 use zendo::keys::Pane;
 use zendo::runtime;
-use zendo::runtime::{Driver as App, clock, disk_look, test_folder};
+use zendo::runtime::platform::{Driver as App, clock, disk_look};
 use zendo::setup::state::load as load_state;
+use zendo::test_folder;
 use zendo::text::session_ids as ids;
 use zendo::text::zendo_dir;
 
@@ -119,7 +120,7 @@ pub fn measured_app(root: &Path) -> App {
         config(root),
         core_app::Machine {
             measured: true,
-            ..runtime::machine()
+            ..runtime::platform::machine()
         },
     )
     .unwrap()

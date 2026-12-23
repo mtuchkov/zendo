@@ -1,5 +1,5 @@
 use super::{Buffer, Color, Rect, Region, Selection, base64, char_at, col_at, dropped_files};
-use crate::runtime::test_folder;
+use crate::test_folder;
 use ratatui::crossterm::event::KeyModifiers;
 use ratatui::text::Line;
 use ratatui::widgets::{Paragraph, Widget};

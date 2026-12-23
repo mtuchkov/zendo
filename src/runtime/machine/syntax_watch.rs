@@ -4,9 +4,9 @@
 //! comes and goes.
 
 use crate::core::machine::syntax_ask::Msg as SyntaxMsg;
-use crate::runtime::sink::Sink;
-use crate::runtime::sources::{Watched, watched};
-use crate::runtime::syntax_load;
+use crate::runtime::platform::sink::Sink;
+use crate::runtime::platform::sources::{Watched, watched};
+use crate::runtime::platform::syntax_load;
 use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};

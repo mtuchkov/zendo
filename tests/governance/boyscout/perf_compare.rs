@@ -7,7 +7,7 @@ use super::{git, write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::{env, fs};
-use zendo::runtime::test_folder;
+use zendo::test_folder;
 
 const SCRIPT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/.githooks/perf-compare.sh");
 
@@ -435,5 +435,122 @@ fn a_perf_test_from_without_the_test_fails_with_exit_2() {
     assert!(
         left.is_empty(),
         "nothing should stay beside the copies: {left:?}"
+    );
+}
+
+/// The perf test of the checkout `dir` in the platform of the runtime (ADR 0045, the move of
+/// #363): its files beside the files of the commits of `repo`, in `src/runtime/platform`.
+fn platform(dir: &Path) {
+    write(
+        dir,
+        "src/runtime/platform/terminal.rs",
+        "#[cfg(test)]\nmod tests;\n\n#[cfg(test)]\n#[path = \"terminal_perf_tests.rs\"]\nmod perf;\n",
+    );
+    write(
+        dir,
+        "src/runtime/platform/terminal_tests.rs",
+        "fn waits_so_with(\n    after: u8,\n) -> bool {\n    true\n}\n",
+    );
+    write(
+        dir,
+        "src/runtime/platform/terminal_perf_tests.rs",
+        "// the perf test in the platform\n",
+    );
+    write(
+        dir,
+        "src/runtime/platform/terminal_perf_data_tests.rs",
+        "// its data in the platform\n",
+    );
+}
+
+/// After the move of the platform (#363) a revision keeps the perf test of its platform, and
+/// `main` before the move keeps the one of `src/runtime`.
+#[test]
+fn a_revision_with_the_perf_test_in_the_platform_keeps_its_own() {
+    let dir = folder("platform-own");
+    repo(&dir);
+    // The move: the files of the terminal leave `src/runtime`.
+    git(&dir, &["rm", "-q", "src/runtime/terminal*.rs"]);
+    platform(&dir);
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-q", "-m", "the platform"]);
+    let out = copy(&dir, "HEAD");
+    let copied = dir.join("copy");
+    assert!(
+        !stderr(&out).contains("has no perf test"),
+        "{}",
+        stderr(&out)
+    );
+    assert_eq!(
+        read(&copied, "src/runtime/platform/terminal_perf_tests.rs"),
+        "// the perf test in the platform\n"
+    );
+    assert_eq!(
+        read(&copied, "src/runtime/platform/terminal_tests.rs"),
+        "fn waits_so_with(\n    after: u8,\n) -> bool {\n    true\n}\n"
+    );
+}
+
+/// A revision from before the move of the platform, without the perf test, gets the test of a
+/// checkout whose test lives in the platform, in its own folder `src/runtime`.
+#[test]
+fn a_revision_before_the_platform_gets_the_test_of_the_platform() {
+    let dir = folder("platform-overlay");
+    let old = repo(&dir);
+    platform(&dir);
+    let out = copy(&dir, &old);
+    let copied = dir.join("copy");
+    assert!(
+        stderr(&out).contains("has no perf test; it gets the test of this checkout"),
+        "{}",
+        stderr(&out)
+    );
+    assert_eq!(
+        read(&copied, "src/runtime/terminal_perf_tests.rs"),
+        "// the perf test in the platform\n"
+    );
+    assert_eq!(
+        read(&copied, "src/runtime/terminal_perf_data_tests.rs"),
+        "// its data in the platform\n"
+    );
+    assert!(
+        read(&copied, "src/runtime/terminal.rs").contains("mod perf;"),
+        "the copy should declare the perf test"
+    );
+    assert!(
+        !copied.join("src/runtime/platform").exists(),
+        "the copy keeps the folders of its revision"
+    );
+}
+
+/// `PERF_TEST_FROM` with its perf test in the platform gives it to a revision from before the
+/// move, in the folder `src/runtime` of that revision.
+#[test]
+fn a_revision_before_the_platform_gets_the_platform_test_of_perf_test_from() {
+    let dir = folder("platform-test-from");
+    let old = repo(&dir);
+    platform(&dir);
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-q", "-m", "the platform"]);
+    let out = Command::new("sh")
+        .arg(SCRIPT)
+        .args(["--copy", &old, "copy"])
+        .env("PERF_TEST_FROM", "HEAD")
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    let copied = dir.join("copy");
+    assert_eq!(
+        read(&copied, "src/runtime/terminal_perf_tests.rs"),
+        "// the perf test in the platform\n"
+    );
+    assert_eq!(
+        read(&copied, "src/runtime/terminal_tests.rs"),
+        "pub(super) fn waits_so_with(\n    after: u8,\n) -> bool {\n    true\n}\n"
+    );
+    assert!(
+        !copied.join("src/runtime/platform").exists(),
+        "the copy keeps the folders of its revision"
     );
 }

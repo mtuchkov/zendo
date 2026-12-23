@@ -492,14 +492,14 @@ fn each_form_of_a_write_into_the_model_counts() {
         a.step (|app, _| app.state.tree = true);
         a.arrange (|app| { app.state.tree = true; app.state.show_recap = true });
         a.step::<()>(|app, _| zendo::x(app));
-        zendo::runtime::Driver::arrange(&mut a, |app| app.state.tree = true);
+        zendo::runtime::platform::Driver::arrange(&mut a, |app| app.state.tree = true);
         a.alone(|app, cmds| zendo::x(app, { app.quit = true; cmds }));
         assert!(a.step(|app, _| { app.quit = true; true }), "in a macro");
         zendo::core::app::step::run(&mut core, |app, _| app.quit = true);
         a.alone(|app, cmds| zendo::x(app).into_iter().for_each(|c| cmds.push(c)));
         a.alone(|app, cmds| zendo::x(app).into_iter().for_each(|c| { app.quit = true; }));
-        <zendo::runtime::Driver>::arrange(&mut a, |app| { app.state.tree = true; app.state.show_recap = true });
-        <zendo::runtime::Driver as Steps>::step(&mut a, |app, _| zendo::x(app));
+        <zendo::runtime::platform::Driver>::arrange(&mut a, |app| { app.state.tree = true; app.state.show_recap = true });
+        <zendo::runtime::platform::Driver as Steps>::step(&mut a, |app, _| zendo::x(app));
     }"#;
     let writes = of(code);
     let lines: Vec<&str> = writes

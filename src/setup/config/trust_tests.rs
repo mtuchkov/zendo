@@ -3,7 +3,7 @@ use super::{
 };
 use crate::atomic;
 use crate::repo::tests;
-use crate::runtime::test_folder;
+use crate::test_folder;
 #[cfg(not(target_os = "macos"))]
 use std::ffi::OsStr;
 use std::os::unix::fs as unix_fs;

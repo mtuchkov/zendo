@@ -10,8 +10,8 @@ use crate::core::machine::syntax_ask;
 use crate::core::screen::rekey::KeysNow;
 use crate::core::screen::{rekey as core_rekey, tips as core_tips};
 use crate::core::shared::agent::api::Api;
-use crate::runtime::perform::Context;
-use crate::runtime::syntax_load;
+use crate::runtime::platform::perform::Context;
+use crate::runtime::platform::syntax_load;
 use crate::setup::config::{self, UserConfig};
 use std::path::{Path, PathBuf};
 

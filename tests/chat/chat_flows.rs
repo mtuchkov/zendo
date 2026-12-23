@@ -16,7 +16,7 @@ use zendo::core::app::{
 use zendo::core::docs::editor;
 use zendo::core::docs::editor::read;
 use zendo::core::{agent, app as core_app};
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 use zendo::setup::state::load as load_state;
 use zendo::text::terminal;
 

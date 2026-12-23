@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::{env, fs};
-use zendo::runtime::test_folder;
+use zendo::test_folder;
 
 const HOOKS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/.githooks");
 

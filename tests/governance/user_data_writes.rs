@@ -781,7 +781,11 @@ fn a_file_of_system_calls_is_still_checked_for_writes() {
     );
     // Also a glob under an item of the entry: it can bring any name (A3R-91).
     assert_eq!(
-        system_misuse("src/runtime/tty.rs", "use rustix::fs::OFlags::*;", &crates),
+        system_misuse(
+            "src/runtime/platform/tty.rs",
+            "use rustix::fs::OFlags::*;",
+            &crates
+        ),
         ["rustix::fs::OFlags::*"]
     );
 }

@@ -1,7 +1,7 @@
 use super::{Moved, Path, move_profiles, profile_file};
 use crate::atomic;
-use crate::runtime::test_folder;
 use crate::setup::config::layers::load;
+use crate::test_folder;
 use std::fs;
 use std::path::PathBuf;
 

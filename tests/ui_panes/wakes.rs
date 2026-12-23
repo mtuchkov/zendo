@@ -15,7 +15,7 @@ use zendo::core::docs::{library, tree};
 use zendo::core::shared::settings::Settings;
 use zendo::core::{app as core_app, docs};
 use zendo::runtime;
-use zendo::runtime::{Driver, clock};
+use zendo::runtime::platform::{Driver, clock};
 use zendo::setup::state::load as load_state;
 
 /// The time of the timer `name` of the model; a timer that is not in the list fails the test.
@@ -316,7 +316,7 @@ fn an_agent_that_does_not_answer_is_late_at_a_wake() {
         &Settings::default(),
         core_app::Machine::default(),
         at,
-        runtime::app_identity(),
+        runtime::platform::app_identity(),
         true,
     );
     let due = timer(&core, "agent late").expect("the agent was asked for");

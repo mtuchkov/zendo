@@ -2,7 +2,8 @@
 # perf-compare.sh <rev-a> <rev-b>
 #
 # Part III of the boyscout review (AGENTS.md, "Boyscout review"; .skills/zendo-boyscout/SKILL.md):
-# compares the acceptance test of the time budget (src/runtime/terminal_perf_tests.rs, BUDGET-1)
+# compares the acceptance test of the time budget (src/runtime/platform/terminal_perf_tests.rs,
+# BUDGET-1)
 # on two revisions, usually `origin/main` and the head of the top pull request of a stack.
 # AGENTS.md says when it runs, and the skill gives the details.
 #
@@ -10,9 +11,10 @@
 # of `mktemp -d` under $TMPDIR (or /tmp), which the script removes at its end; two release builds
 # take some GB there. A revision without the test gets the files of the test of this checkout, or
 # of the revision PERF_TEST_FROM when the test of the checkout needs an API that the revision has
-# not, with `mod perf` in src/runtime/terminal.rs and `pub(super)` on `waits_so_with` of
-# src/runtime/terminal_tests.rs. Each revision runs
-# `cargo test --release --lib -- runtime::terminal::perf --nocapture --test-threads=1` with
+# not, with `mod perf` in terminal.rs and `pub(super)` on `waits_so_with` of terminal_tests.rs.
+# These files live in src/runtime/platform, or in src/runtime in a revision from before the move of
+# the platform (#363); the test goes into the folder of the revision. Each revision runs
+# `cargo test --release --lib -- terminal::perf:: --nocapture --test-threads=1` with
 # ZENDO_PERF_RUNS=3: each test runs exactly three times, and each step keeps its best of the three,
 # its least longest cycle.
 #
@@ -48,26 +50,46 @@ usage() {
 }
 tab=$(printf '\t')
 
+# The folder of the terminal of the runtime in the tree $1: the platform (ADR 0045), or, in a
+# revision from before the move of the platform (#363), the runtime itself.
+terminal_dir() {
+    if [ -f "$1/src/runtime/platform/terminal.rs" ]; then
+        echo src/runtime/platform
+    else
+        echo src/runtime
+    fi
+}
+
 # The files of the test of the checkout $top, or of the revision PERF_TEST_FROM, in the copy $1,
 # which has none. A revision PERF_TEST_FROM without the test fails with exit 2 before the copy, so
 # that tar, which may take the empty stream of a failed git for an empty archive, gets none; any
 # other failure of the copy stops the script.
 overlay() {
+    into=$(terminal_dir "$1")
     if [ -n "${PERF_TEST_FROM-}" ]; then
-        git -C "$top" cat-file -e "$PERF_TEST_FROM:src/runtime/terminal_perf_tests.rs" 2>/dev/null || {
+        from=""
+        for dir in src/runtime/platform src/runtime; do
+            git -C "$top" cat-file -e "$PERF_TEST_FROM:$dir/terminal_perf_tests.rs" 2>/dev/null &&
+                from=$dir && break
+        done
+        [ -n "$from" ] || {
             echo "perf-compare: PERF_TEST_FROM $PERF_TEST_FROM has no perf test" >&2
             exit 2
         }
-        git -C "$top" archive "$PERF_TEST_FROM" 'src/runtime/terminal_perf*_tests.rs' | tar -x -C "$1"
+        git -C "$top" archive "$PERF_TEST_FROM" "$from/terminal_perf*_tests.rs" | tar -x -C "$1"
+        [ "$from" = "$into" ] || {
+            mv "$1/$from"/terminal_perf*_tests.rs "$1/$into/"
+            [ "$from" = src/runtime ] || rmdir "$1/$from"
+        }
     else
-        for f in "$top"/src/runtime/terminal_perf*_tests.rs; do
-            cp "$f" "$1/src/runtime/"
+        for f in "$top/$(terminal_dir "$top")"/terminal_perf*_tests.rs; do
+            cp "$f" "$1/$into/"
         done
     fi
-    grep -q '^mod perf;' "$1/src/runtime/terminal.rs" ||
-        printf '\n#[cfg(test)]\n#[path = "terminal_perf_tests.rs"]\nmod perf;\n' >>"$1/src/runtime/terminal.rs"
-    sed 's/^fn waits_so_with(/pub(super) fn waits_so_with(/' "$1/src/runtime/terminal_tests.rs" >"$1/terminal_tests.rs.new"
-    mv "$1/terminal_tests.rs.new" "$1/src/runtime/terminal_tests.rs"
+    grep -q '^mod perf;' "$1/$into/terminal.rs" ||
+        printf '\n#[cfg(test)]\n#[path = "terminal_perf_tests.rs"]\nmod perf;\n' >>"$1/$into/terminal.rs"
+    sed 's/^fn waits_so_with(/pub(super) fn waits_so_with(/' "$1/$into/terminal_tests.rs" >"$1/terminal_tests.rs.new"
+    mv "$1/terminal_tests.rs.new" "$1/$into/terminal_tests.rs"
 }
 
 # The revision $1 in the new folder $2, with the files of the test of this checkout, or of the
@@ -75,7 +97,7 @@ overlay() {
 copy() {
     mkdir "$2"
     git -C "$top" archive "$1" | tar -x -C "$2"
-    [ -f "$2/src/runtime/terminal_perf_tests.rs" ] || {
+    [ -f "$2/$(terminal_dir "$2")/terminal_perf_tests.rs" ] || {
         echo "perf-compare: $1 has no perf test; it gets the test of ${PERF_TEST_FROM:-this checkout}" >&2
         overlay "$2"
     }
@@ -87,7 +109,7 @@ measure() {
     folder=$work/$1
     copy "$2" "$folder"
     echo "perf-compare: $2: build and run in $folder" >&2
-    (cd "$folder" && CARGO_INCREMENTAL=0 CARGO_TARGET_DIR="$work/target-$1" ZENDO_PERF_RUNS=3 cargo test --release --lib -- runtime::terminal::perf --nocapture --test-threads=1) >"$work/$1.log" 2>&1 ||
+    (cd "$folder" && CARGO_INCREMENTAL=0 CARGO_TARGET_DIR="$work/target-$1" ZENDO_PERF_RUNS=3 cargo test --release --lib -- terminal::perf:: --nocapture --test-threads=1) >"$work/$1.log" 2>&1 ||
         echo "perf-compare: the test of $2 failed" >&2
     # The first line of a test follows the name of the test on its line.
     sed -n -e "s/^.*PERF$tab/PERF$tab/p" -e "s/^.*PERF-REF$tab/PERF-REF$tab/p" "$work/$1.log" >"$work/$1.perf"
@@ -170,8 +192,8 @@ rev_b=$2
 top=$(git rev-parse --show-toplevel)
 sha_a=$(git rev-parse --verify "$rev_a^{commit}")
 sha_b=$(git rev-parse --verify "$rev_b^{commit}")
-[ -f "$top/src/runtime/terminal_perf_tests.rs" ] || {
-    echo "perf-compare: this checkout has no src/runtime/terminal_perf_tests.rs" >&2
+[ -f "$top/$(terminal_dir "$top")/terminal_perf_tests.rs" ] || {
+    echo "perf-compare: this checkout has no $(terminal_dir "$top")/terminal_perf_tests.rs" >&2
     exit 2
 }
 

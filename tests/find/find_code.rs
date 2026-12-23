@@ -9,7 +9,7 @@ use std::path::Path;
 use zendo::core::app::Focus;
 use zendo::core::app::query;
 use zendo::core::docs::find::FindMode;
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 
 /// A syntax plugin for the files `*.proto` and `*.pb.txt`.
 const PROTO_SYNTAX: &str = "%YAML 1.2\n---\nname: Proto Test\nfile_extensions: [proto, pb.txt]\nscope: source.proto-test\ncontexts:\n  main:\n    - match: '\\bmessage\\b'\n      scope: keyword.proto-test\n";

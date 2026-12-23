@@ -1,5 +1,5 @@
 use super::{Duration, Instant, PathBuf, SyncLock, holder, stale_index_lock};
-use crate::runtime::test_folder;
+use crate::test_folder;
 use crate::testing;
 use crate::testing::waits;
 use std::time::SystemTime;

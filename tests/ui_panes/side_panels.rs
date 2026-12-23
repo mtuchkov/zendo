@@ -14,7 +14,7 @@ use zendo::core::docs::editor;
 use zendo::core::docs::{PlainMsg, WorkPlain};
 use zendo::core::ui::{Base, Body, layout};
 
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 
 const A: &str = "docs/notes/2026-11-30-a.md";
 

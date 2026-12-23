@@ -2,8 +2,8 @@ use super::{CLAUDE, CODEX, Kind, UserConfig, apply_setting, settings_of};
 use crate::atomic;
 use crate::core::app::Setting;
 use crate::keys::Pane;
-use crate::runtime::test_folder;
 use crate::setup::config::paths::json_config_to_toml;
+use crate::test_folder;
 #[cfg(unix)]
 use std::os::unix::fs as unix_fs;
 use std::path::PathBuf;

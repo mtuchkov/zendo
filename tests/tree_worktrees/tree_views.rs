@@ -15,7 +15,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, info, wake};
 use zendo::core::docs::tree as core_tree;
 use zendo::core::shared::tree::View;
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 
 const STRUCTURE: &str = "[project]\nname = \"x\"\n[[entry]]\npath = \"docs/design\"\nmain = true\n";
 
@@ -238,7 +238,7 @@ async fn v_shows_the_hint_for_2_5_seconds() {
 #[tokio::test]
 async fn the_end_of_the_view_hint_is_a_wake() {
     use zendo::core::app::Msg;
-    use zendo::runtime::clock;
+    use zendo::runtime::platform::clock;
     let (root, mut a) = tree_app("tree-hint-wake");
     screen(&mut a);
     let pressed = clock::now();

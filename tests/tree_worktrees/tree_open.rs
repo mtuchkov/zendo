@@ -10,7 +10,7 @@ use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Item, Mode};
 use zendo::core::docs::editor::read;
 use zendo::core::docs::{editor, tree};
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 
 const DESIGN: &str = "docs/design.md";
 

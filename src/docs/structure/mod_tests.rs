@@ -1,6 +1,6 @@
 use super::{FIX_PROMPT, FORMAT, check, quick_fix};
 use crate::core::shared::structure::{Entry, Structure};
-use crate::runtime::test_folder;
+use crate::test_folder;
 use std::path::Path;
 use std::{env, fs};
 

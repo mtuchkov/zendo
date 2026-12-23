@@ -4,7 +4,7 @@
 
 use std::path::Path;
 use std::{env, fs, process};
-use zendo::runtime::test_folder;
+use zendo::test_folder;
 
 /// The check counts: the base of the pull request is `main`, the pushed branch is `main`, or
 /// the checkout is on `main`.

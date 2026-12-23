@@ -18,7 +18,7 @@ use zendo::agent::{self, AgentHandle};
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, ComposerMsg, Focus, Item, Target, info};
 use zendo::core::shared::agent::{Cmd, Event};
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 
 /// A folder of its own for each test, with `.zendo` for the records of the mock agent.
 fn tmpdir(name: &str) -> PathBuf {

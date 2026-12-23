@@ -12,7 +12,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Msg};
 use zendo::core::docs;
 use zendo::core::docs::{editor, library};
-use zendo::runtime::{Driver as App, clock, perform};
+use zendo::runtime::platform::{Driver as App, clock, perform};
 
 const A: &str = "docs/notes/2026-11-20-a.md";
 

@@ -2,7 +2,7 @@ use super::{
     Duration, EVERY, Event, Instant, Path, PathBuf, Telemetry, Trigger, Utc, line, log, read,
 };
 use crate::keys::Pane;
-use crate::runtime::test_folder;
+use crate::test_folder;
 use crate::testing;
 use crate::testing::waits;
 use std::sync::{Arc, Mutex, mpsc};

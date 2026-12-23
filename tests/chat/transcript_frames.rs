@@ -18,7 +18,7 @@ use zendo::core::app::query;
 use zendo::core::app::{At, Focus, Item, Msg, ViewMsg, info};
 use zendo::core::shared::agent::Event;
 use zendo::keys::Pane;
-use zendo::runtime::{Driver as App, clock};
+use zendo::runtime::platform::{Driver as App, clock};
 use zendo::text::select::Region;
 
 fn rows(buf: &Buffer, w: u16, h: u16) -> Vec<String> {

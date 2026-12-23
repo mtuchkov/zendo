@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use zendo::core::app::overlays::Overlay;
 use zendo::core::app::query;
 use zendo::core::docs::find::FindMode;
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 
 /// The screen of the tests: the list stands beside the preview.
 const SCREEN: (u16, u16) = (160, 40);

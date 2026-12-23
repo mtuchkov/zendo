@@ -9,7 +9,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, overlays};
 use zendo::core::docs::editor;
 use zendo::keys::{Keymap, Pane};
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 
 const NOTE: &str = "docs/notes/2026-11-18-undo.md";
 

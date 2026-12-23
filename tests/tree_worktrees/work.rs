@@ -19,7 +19,8 @@ use zendo::core::agent::reviews::Reviews;
 use zendo::core::agent::{jobs, recaps};
 use zendo::core::docs::editor;
 use zendo::docs::delta;
-use zendo::runtime::{Driver as App, test_folder};
+use zendo::runtime::platform::Driver as App;
+use zendo::test_folder;
 
 fn repo(name: &str) -> PathBuf {
     let d =

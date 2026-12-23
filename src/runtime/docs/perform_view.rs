@@ -3,7 +3,7 @@
 use crate::core::docs::work as core_work;
 use crate::core::docs::work::Diffed;
 use crate::docs::delta;
-use crate::runtime::perform::Context;
+use crate::runtime::platform::perform::Context;
 use crate::text::decor;
 use crate::text::decor::{Diff, DiffAsk};
 

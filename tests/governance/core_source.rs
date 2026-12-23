@@ -789,7 +789,10 @@ fn each_event_goes_through_update() {
     };
     let direct: Vec<(String, usize)> = code(&["src/runtime"])
         .into_iter()
-        .filter(|(path, _)| path.to_string_lossy().contains("src/runtime/terminal"))
+        .filter(|(path, _)| {
+            path.to_string_lossy()
+                .contains("src/runtime/platform/terminal")
+        })
         .collect::<Vec<_>>()
         .iter()
         .map(|(path, text)| {

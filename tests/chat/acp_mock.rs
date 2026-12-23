@@ -9,7 +9,7 @@ use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::time;
 use zendo::agent;
 use zendo::core::shared::agent::{Attachment, Cmd, Event};
-use zendo::runtime::test_folder;
+use zendo::test_folder;
 
 fn tmpdir(name: &str) -> PathBuf {
     let d =

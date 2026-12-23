@@ -13,8 +13,8 @@ use std::path::Path;
 use super::range_scan::scan;
 use crate::core::app;
 use crate::core::docs::large::{self, Check, Failure, News, Stamp};
-use crate::runtime::abort;
-use crate::runtime::block_sum::Sum;
+use crate::runtime::platform::abort;
+use crate::runtime::platform::block_sum::Sum;
 use std::{fs, io};
 
 /// The most bytes that one read reads: far more than the ring of a document holds.

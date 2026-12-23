@@ -310,7 +310,7 @@ fn each_other_hook_of_a_panic_calls_the_hook_of_the_end() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut all = Vec::new();
     files(&root.join("src"), &mut all);
-    let home = root.join("src/runtime/terminal_panic.rs");
+    let home = root.join("src/runtime/platform/terminal_panic.rs");
     let breaks: Vec<_> = all
         .iter()
         .filter(|p| p.extension().is_some_and(|e| e == "rs") && **p != home)

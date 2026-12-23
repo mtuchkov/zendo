@@ -18,7 +18,7 @@ use zendo::core::screen::status;
 use zendo::core::shared::state::Recap;
 use zendo::core::shared::theme;
 use zendo::core::{app as core_app, docs, ui};
-use zendo::runtime::{Driver, clock, perform};
+use zendo::runtime::platform::{Driver, clock, perform};
 use zendo::text::counts;
 use zendo::text::markdown;
 

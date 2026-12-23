@@ -17,7 +17,7 @@ use zendo::core::docs::editor;
 use zendo::core::docs::editor::Mode;
 use zendo::core::shared::agent as zendo_agent;
 use zendo::core::{agent as core_agent, app as core_app};
-use zendo::runtime::{Driver as App, clock};
+use zendo::runtime::platform::{Driver as App, clock};
 use zendo::text::decor::Decor;
 use zendo::text::{decor, highlight};
 

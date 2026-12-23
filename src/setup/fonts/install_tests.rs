@@ -1,8 +1,8 @@
 use super::{Font, Net, Origin, Outcome, Part, Path, PathBuf, install};
-use crate::runtime::test_folder;
 use crate::setup::fonts::remote::Bytes;
 use crate::setup::fonts::remote::Source;
 use crate::setup::fonts::test_zip::{sha, zip};
+use crate::test_folder;
 use std::collections::HashMap;
 use std::{env, fs, io, slice};
 

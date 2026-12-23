@@ -9,7 +9,7 @@ use zendo::core::app as core_app;
 use zendo::core::app::query;
 use zendo::core::machine::version::{self, RELEASE_BUILD};
 use zendo::runtime;
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 
 fn with_newer(name: &str) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-17-a.md", "# A\n\nText.\n")]);
@@ -82,7 +82,7 @@ async fn the_upgrade_button_of_a_dev_build_says_to_run_install_dev() {
     );
     let machine = core_app::Machine {
         dev: true,
-        ..runtime::machine()
+        ..runtime::platform::machine()
     };
     let mut a = App::on_machine(config(&root), machine).unwrap();
     a.send(core_app::Msg::Version(version::Msg::Found(Some(
@@ -107,7 +107,7 @@ async fn a_release_build_suggests_no_update_from_main() {
     );
     let machine = core_app::Machine {
         release: true,
-        ..runtime::machine()
+        ..runtime::platform::machine()
     };
     let mut a = App::on_machine(config(&root), machine).unwrap();
     a.send(core_app::Msg::Version(version::Msg::Found(Some(
@@ -134,7 +134,7 @@ async fn the_upgrade_key_of_a_release_build_names_install_sh() {
     );
     let machine = core_app::Machine {
         release: true,
-        ..runtime::machine()
+        ..runtime::platform::machine()
     };
     let mut a = App::on_machine(config(&root), machine).unwrap();
     key(&mut a, KeyCode::Char('U'));

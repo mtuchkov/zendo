@@ -1,5 +1,5 @@
 use super::{FILES, MAX_FILE, Path, PathBuf, Roll, append};
-use crate::runtime::test_folder;
+use crate::test_folder;
 use std::{env, fs, io};
 
 fn dir(name: &str) -> PathBuf {

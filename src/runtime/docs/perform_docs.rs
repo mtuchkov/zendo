@@ -9,8 +9,8 @@ use crate::core::docs::{
 };
 use crate::docs::tree as docs_tree;
 use crate::docs::{disk as docs_disk, notes};
-use crate::runtime::perform::Context;
-use crate::runtime::{disk_look, tree_git};
+use crate::runtime::platform::perform::Context;
+use crate::runtime::platform::{disk_look, tree_git};
 use crate::text::{fnv, note_hash, select, shared};
 use std::path::{Path, PathBuf};
 

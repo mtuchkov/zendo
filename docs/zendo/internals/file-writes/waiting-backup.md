@@ -49,4 +49,4 @@ and `the_backup_of_a_running_write_is_not_left` (WRITE-35), and
 and `a_keep_over_a_backup_link_to_no_file_keeps_the_text_of_zendo` in
 `src/atomic/backup_tests.rs`, `a_note_whose_backup_links_to_no_file_syncs` in
 `src/setup/sync/mirror_tests.rs`, and `the_look_lists_no_backup_link_to_no_file` in
-`src/runtime/disk_look_tests.rs` (WRITE-40).
+`src/runtime/platform/disk_look_tests.rs` (WRITE-40).

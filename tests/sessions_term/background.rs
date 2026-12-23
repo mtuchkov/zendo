@@ -20,7 +20,7 @@ use zendo::core::app::{Focus, info};
 use zendo::core::shared::session::Command;
 use zendo::core::{agent, app as core_app};
 use zendo::procs;
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 
 /// Stop the `sleep` processes under this process that a test of this file left behind: an
 /// earlier test of the same process that failed.

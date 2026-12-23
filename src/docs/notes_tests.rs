@@ -1,5 +1,5 @@
 use super::{load_all, path_for};
-use crate::runtime::test_folder;
+use crate::test_folder;
 use std::{env, fs};
 
 #[test]

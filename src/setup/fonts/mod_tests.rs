@@ -1,5 +1,5 @@
 use super::{FONTS, Origin, PathBuf, note, tip};
-use crate::runtime::test_folder;
+use crate::test_folder;
 use std::{env, fs};
 
 fn folder(name: &str) -> PathBuf {

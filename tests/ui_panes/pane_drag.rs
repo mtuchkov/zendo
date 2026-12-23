@@ -6,7 +6,7 @@ use std::fs;
 use zendo::core::agent;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, ViewMsg};
-use zendo::runtime::Driver;
+use zendo::runtime::platform::Driver;
 
 fn mouse(a: &mut Driver, kind: MouseEventKind, x: u16) {
     a.on_mouse(MouseEvent {

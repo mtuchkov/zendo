@@ -11,7 +11,7 @@ use zendo::core::docs::library::prompt::FilePrompt;
 use zendo::core::docs::{editor, tree};
 use zendo::core::shared::agent::Event;
 use zendo::core::shared::state::Recap;
-use zendo::runtime::Driver;
+use zendo::runtime::platform::Driver;
 
 const NOTE: &str = "docs/notes/2026-11-12-idea.md";
 

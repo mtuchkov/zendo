@@ -47,7 +47,7 @@ The tests are in `tests/sessions_term/attention.rs`.
 | ATTN-12 | Optional   | Where zendo runs on macOS and not over SSH, the system shall play the sound of ATTN-1 itself, with a system sound; elsewhere, or if the player does not start, the system shall ring the terminal bell. While the [music](lofi.md) plays, its chime takes the place of this sound (LOFI-13). | User, 2026-11-14 |
 
 Tests: `the_config_sets_the_sound` (ATTN-9), `sound_goes_into_the_config_and_back` (ATTN-8,
-ATTN-9), and the tests of `src/runtime/terminal_sound_tests.rs` (ATTN-12).
+ATTN-9), and the tests of `src/runtime/platform/terminal_sound_tests.rs` (ATTN-12).
 
 ## Open points
 

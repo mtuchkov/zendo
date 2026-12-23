@@ -4,7 +4,7 @@ use crate::core::codenav::lsp::Key;
 use crate::core::shared::lsp;
 use crate::core::shared::lsp::Language;
 use crate::core::shared::lsp::client;
-use crate::runtime::sink::Sink;
+use crate::runtime::platform::sink::Sink;
 use crate::test_folder;
 use std::fs as std_fs;
 use std::os::unix::fs as unix_fs;

@@ -14,7 +14,7 @@ use zendo::core::agent::transcript;
 use zendo::core::app::query;
 use zendo::core::app::{At, Focus, Item, ViewMsg, info};
 use zendo::core::{agent, app as core_app};
-use zendo::runtime::{Driver as App, clock};
+use zendo::runtime::platform::{Driver as App, clock};
 use zendo::text::select::Region;
 
 fn mouse(a: &mut App, kind: MouseEventKind, x: u16, y: u16) {

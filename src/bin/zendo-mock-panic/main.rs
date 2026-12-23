@@ -1,9 +1,9 @@
 //! A program that panics while it holds the terminal as zendo holds it, for the tests of FAIL-8
 //! (tests/sessions_term/program_terminal.rs): the alternate screen and the raw mode of
-//! `ratatui::init`, the guard `zendo::runtime::terminal::Restore`, and the modes of
-//! `zendo::runtime::terminal::terminal_on`, in the order of `main` of zendo. With the argument
-//! `thread` another thread panics while the loop waits for it, and the loop would draw and make
-//! the file that the third argument names if the program went on (FAIL-9); with `tty` it tells
+//! `ratatui::init`, the guard `zendo::runtime::platform::terminal::Restore`, and the modes of
+//! `zendo::runtime::platform::terminal::terminal_on`, in the order of `main` of zendo. With the
+//! argument `thread` another thread panics while the loop waits for it, and the loop would draw and
+//! make the file that the third argument names if the program went on (FAIL-9); with `tty` it tells
 //! how the writer of the frames writes to the terminal, and panics not; with `writer` the loop
 //! panics while the writer of the frames writes frames that fill a terminal that does not read,
 //! and makes the file that the next argument names when the terminal is full, before the panic;
@@ -23,7 +23,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Barrier};
 use std::time::{Duration, Instant};
 use std::{env, fs as std_fs, io, thread};
-use zendo::runtime::{frames, terminal, tty};
+use zendo::runtime::platform::{frames, terminal, tty};
 
 /// The frames of the writer: more than a terminal that does not read takes, so that the writer
 /// blocks in the middle of a frame, and the loop panics then (S81-1, S81-10).

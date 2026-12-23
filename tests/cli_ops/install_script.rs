@@ -9,7 +9,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::{env, fs};
-use zendo::runtime::test_folder;
+use zendo::test_folder;
 
 const VERSION: &str = "9.8.7";
 const LINUX_X64: &str = "x86_64-unknown-linux-gnu";

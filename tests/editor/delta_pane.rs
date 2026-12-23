@@ -23,7 +23,7 @@ use zendo::core::shared::state;
 use zendo::core::shared::tree::base::AtBase;
 use zendo::core::{app as core_app, ui};
 use zendo::docs::delta;
-use zendo::runtime::{Driver as App, clock};
+use zendo::runtime::platform::{Driver as App, clock};
 use zendo::setup::state::load as load_state;
 use zendo::text::decor::DiffAsk;
 use zendo::text::fnv;

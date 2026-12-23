@@ -1,6 +1,6 @@
 //! The three-way merge by lines, alone.
 use super::{meet, merge3, merge3_edits};
-use crate::runtime::test_folder;
+use crate::test_folder;
 use crate::testing;
 use crate::text::ot;
 use std::path::Path;

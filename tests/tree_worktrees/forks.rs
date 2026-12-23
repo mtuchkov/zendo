@@ -20,7 +20,7 @@ use zendo::core::shared::board::SessionInfo;
 use zendo::core::shared::session;
 use zendo::core::shared::session::TERMINALS;
 use zendo::core::{agent as core_agent, app as core_app};
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 use zendo::setup::codex_trust;
 use zendo::text::session_ids as ids;
 use zendo::{board, mcp, runtime};
@@ -207,7 +207,7 @@ fn mock_cli() -> session::Command {
 fn app_on(root: &Path, dir: &Path) -> App {
     let machine = core_app::Machine {
         board: Some((dir.to_path_buf(), board::repo_of(root))),
-        ..runtime::machine()
+        ..runtime::platform::machine()
     };
     let mut cfg = core_app::Config {
         programs: core_app::Programs {
@@ -1384,7 +1384,7 @@ async fn codex_fork(name: &str) -> (PathBuf, PathBuf, App) {
     let machine = core_app::Machine {
         board: Some((dir.clone(), board::repo_of(&root))),
         codex: Some(home),
-        ..runtime::machine()
+        ..runtime::platform::machine()
     };
     let mut cfg = core_app::Config {
         programs: core_app::Programs {

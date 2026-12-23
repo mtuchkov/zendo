@@ -11,7 +11,7 @@ use crate::core::agent as core_agent;
 use crate::core::agent::link;
 use crate::core::app::Cmd;
 use crate::core::shared::agent::Cmd as AgentCmd;
-use crate::runtime::writer::Writer;
+use crate::runtime::platform::writer::Writer;
 use std::path::{Path, PathBuf};
 use std::thread::Builder;
 

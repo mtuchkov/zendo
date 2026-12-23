@@ -4,7 +4,7 @@ use super::{
     profile_file, profile_is_there, save_into, settings_file,
 };
 use crate::atomic;
-use crate::runtime::test_folder;
+use crate::test_folder;
 use proptest::prelude::{
     Just, ProptestConfig, Strategy, prop, prop_assert_eq, prop_oneof, proptest,
 };

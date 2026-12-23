@@ -2,8 +2,8 @@
 //! files in a folder of its own.
 use super::{Command, Duration, OsStr, Path, Stdio, git, run, with_env};
 use crate::atomic::{Step, disk};
-use crate::runtime::test_folder;
 use crate::setup::sync::stage::commit_in;
+use crate::test_folder;
 use crate::testing::waits;
 use crate::{atomic, testing};
 use std::fs::OpenOptions;

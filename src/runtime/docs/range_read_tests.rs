@@ -12,7 +12,7 @@ use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::docs::{editor, library};
 use crate::core::shared::FileRequest;
 use crate::core::{docs, ui};
-use crate::runtime::{abort, executor, perform};
+use crate::runtime::platform::{abort, executor, perform};
 use crate::testing::waits;
 use crate::testing::waits::Signal;
 use crate::text::decor::Decor;

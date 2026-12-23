@@ -16,8 +16,8 @@ use zendo::core::docs::link_open::{Cmd as LinkCmd, News, NoLink, Opening};
 use zendo::core::docs::{editor, writes};
 use zendo::core::shared::disk::Source;
 use zendo::core::{app as core_app, docs};
-use zendo::runtime::Driver as App;
-use zendo::runtime::clock;
+use zendo::runtime::platform::Driver as App;
+use zendo::runtime::platform::clock;
 
 fn scratch(name: &str) -> PathBuf {
     let code: String = (1..=50).map(|i| format!("fn f{i}() {{}}\n")).collect();

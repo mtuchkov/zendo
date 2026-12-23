@@ -11,7 +11,7 @@ use zendo::core::app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, cursor_map};
 use zendo::core::codenav::lsp::State;
-use zendo::runtime::test_folder;
+use zendo::test_folder;
 
 /// The folder of a test: the repository `repo` with `Cargo.toml` and `src/main.rs`, and the mock
 /// server `bin/rust-analyzer` with the script `script`, whose log is `log`.

@@ -3,8 +3,8 @@ use super::{
     Arc, Duration, Hooks, Instant, Ordering, OwnedFd, READ_ANYWAY, Shared, State, Tell, Teller,
     foreground, runs_a_command,
 };
-use crate::runtime::test_folder;
 use crate::session::screen::Replies;
+use crate::test_folder;
 use crate::testing::waits;
 use crate::text::hooks::EVENTS;
 use std::io::pipe;

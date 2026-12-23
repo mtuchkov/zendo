@@ -7,7 +7,7 @@ use std::fs;
 use std::path::PathBuf;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Target};
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 
 const W: u16 = 140;
 const H: u16 = 30;

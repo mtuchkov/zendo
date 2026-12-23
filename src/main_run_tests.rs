@@ -1,7 +1,7 @@
 use super::{repo_root, start_locks};
 use std::path::{Path, PathBuf};
 use std::{env, fs};
-use zendo::runtime::test_folder;
+use zendo::test_folder;
 use zendo::{atomic, repo};
 
 fn scratch(name: &str) -> PathBuf {

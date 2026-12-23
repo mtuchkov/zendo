@@ -8,7 +8,7 @@ use std::fs;
 use std::path::Path;
 use zendo::core::app::Focus;
 use zendo::core::app::query;
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 
 fn files() -> Vec<(&'static str, &'static str)> {
     vec![

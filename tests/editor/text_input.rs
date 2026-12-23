@@ -11,7 +11,7 @@ use zendo::core::docs::editor::read;
 use zendo::core::docs::{editor, library};
 use zendo::keys::{Keymap, Pane};
 use zendo::runtime;
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 
 const NOTE: &str = "docs/notes/2026-11-17-text.md";
 
@@ -375,7 +375,7 @@ fn a_click_on_a_task_box_in_write_mode() {
 }
 
 fn today() -> String {
-    runtime::system_dates().format(chrono::Local::now().date_naive())
+    runtime::platform::system_dates().format(chrono::Local::now().date_naive())
 }
 
 // TEXT-15, TEXT-16, TEXT-17: in write mode `//` puts the date of today; while the selector is on, `k`

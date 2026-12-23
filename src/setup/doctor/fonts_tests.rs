@@ -2,9 +2,9 @@ use super::{
     BTreeMap, Out, Path, PathBuf, Session, Step, agent_program, config, find_program,
     recipe_doctor, recipe_step,
 };
-use crate::runtime::test_folder;
 use crate::setup::answers;
 use crate::setup::answers::Answers;
+use crate::test_folder;
 use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt;
 use std::{env, fs};
