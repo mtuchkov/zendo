@@ -11,7 +11,13 @@ env:
 
 jobs:
   macos:
-    runs-on: macos-latest
+    # The arm64 runners were not acquired twice (runs 51210761559, 51213729843): the Intel runners
+    # run the probe too.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ macos-latest, macos-15-intel ]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
     - uses: actions/checkout@v4
@@ -55,5 +61,5 @@ jobs:
     - uses: actions/upload-artifact@v4
       if: always()
       with:
-        name: probe-216
+        name: probe-216-${{ matrix.os }}
         path: ${{ runner.temp }}/probe-216
