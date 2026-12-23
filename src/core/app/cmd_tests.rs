@@ -1,8 +1,7 @@
 //! The constructors of the commands of the docs group and of the agent group (COMP-5).
 use crate::core::app::Cmd;
-use crate::core::shared::agent::Cmd as AgentCmd;
 use crate::core::terms_io::TermCmd;
-use crate::core::{agent, chat_input, docs, editor, find, link, side_chats};
+use crate::core::{agent, chat_input, docs, editor, find, side_chats};
 
 // COMP-5: the root wraps the command of a child of the docs group, or the command of the group,
 // into its command for the group.
@@ -39,10 +38,5 @@ fn the_command_of_the_agent_group_is_a_command_of_the_root() {
     assert!(matches!(
         Cmd::agent(TermCmd::StopAll),
         Cmd::Agent(agent::Cmd::Term(TermCmd::StopAll))
-    ));
-    let forget = AgentCmd::Forget { key: "k".into() };
-    assert!(matches!(
-        Cmd::agent(link::Cmd::Agent(forget)),
-        Cmd::Agent(agent::Cmd::Link(link::Cmd::Agent(AgentCmd::Forget { .. })))
     ));
 }

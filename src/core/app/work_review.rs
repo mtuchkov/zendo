@@ -94,16 +94,16 @@ pub(crate) fn review_hint(app: &mut App) {
     }
 }
 
-/// The review of `rel` starts: the agent gets the file with line numbers. True also when the text
-/// is gone: the review does not wait.
-pub(crate) fn start_review(app: &mut App, cmds: &mut Commands, rel: String) -> bool {
+/// The review of `rel` starts: the agent gets the file with line numbers; with the text gone, the
+/// review does not wait.
+pub(crate) fn start_review(app: &mut App, cmds: &mut Commands, rel: String) {
     // The text of the model: the review is of a document that was open in this run.
     let Some(text) = app
         .docs
         .body_of(&app.cfg.root.join(&rel))
         .map(str::to_string)
     else {
-        return true;
+        return;
     };
     let numbered: String = text
         .lines()
@@ -143,5 +143,4 @@ pub(crate) fn start_review(app: &mut App, cmds: &mut Commands, rel: String) -> b
             reads: vec![],
         },
     );
-    true
 }

@@ -2,9 +2,8 @@
 use super::{before_look, look_now};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::read::large;
-use crate::core::app::work::names;
 use crate::core::app::{
-    App, Commands, Overlay, PathBuf, attention, board, branch, events, files_apply, find, info,
+    App, Commands, Overlay, PathBuf, attention, branch, events, files_apply, find, info,
     library as app_library, new, tips as app_tips, tree, undo, version, wake, work, worktree,
 };
 use crate::core::shared::AfterWrite;
@@ -146,9 +145,7 @@ pub(crate) fn settle(app: &mut App, cmds: &mut Commands) {
     work::sync_visit(app, cmds);
     find::track_recent(app, cmds);
     worktree::worktree_recap_tick(app, cmds);
-    names::api_tick(app, cmds);
-    work::recap_tick(app, cmds);
-    board::board_tick(app, cmds);
+    work::agent_settle(app, cmds);
     events::agent_msg(
         app,
         cmds,

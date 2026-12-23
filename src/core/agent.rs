@@ -3,34 +3,41 @@
 //! chat inputs, the message board, the waiting view, and the names, titles and names of pasted
 //! images that the name model writes. They send each other out-messages, so they have one parent
 //! below the root.
+mod asks;
+mod board;
 mod cmd;
 mod event;
 mod input;
 mod lift;
 mod out;
 mod reads;
+mod settle;
 mod start;
 mod terms;
 mod view;
 mod wrap;
+pub use board::Sub;
 pub use cmd::Cmd;
 pub use event::Heard;
 pub use out::{InputOut, Out};
+pub use settle::Settle;
 pub use start::Start;
 
-use crate::core::app::{BoardLink, ChatView, Hold, Threads, ViewMsg};
+use crate::core::app::{ChatView, Hold, Threads, ViewMsg};
+use crate::core::board_link::BoardLink;
+use crate::core::chat_input::ChatPane;
 use crate::core::chat_input::Msg as ChatMsg;
-use crate::core::chat_input::{ChatPane, ComposerMsg, EditMsg, window};
 use crate::core::images::ImageNames;
 use crate::core::jobs::Jobs;
 use crate::core::link::AgentLink;
-use crate::core::shared::At;
 use crate::core::shared::agent;
+use crate::core::shared::{At, SESSIONS};
 use crate::core::side_chats::SideChats;
 use crate::core::terms_io::Terminals;
 use crate::core::titles::Titles;
+use crate::core::transcript::session_key;
 use crate::core::{
-    app, board_link, hold, images, jobs, link, names, side_chats, terms_io, titles, transcript,
+    board_link, hold, images, jobs, link, names, side_chats, terms_io, titles, transcript,
 };
 use std::path::PathBuf;
 
@@ -86,32 +93,15 @@ pub enum Msg {
     Chat(ChatMsg),
     /// An event of the agent process, which the group gives to the child that owns it (ACT-2).
     Event(agent::Event),
+    /// After a message: the group asks for a due name or title, starts the next job of the agent
+    /// and ticks its board, with what the root knows (`Settle`) (COMP-3, COMP-7).
+    Settle(Settle),
     /// The question of the thread `key` did not go to the agent: the write of a note that it
     /// reads failed, for the reason `why`, which names the note (COMMAND-7).
     QuestionNotSent {
         key: String,
         why: String,
     },
-}
-
-/// The group has one carrier of the message of the chat input, `Msg::Chat` (COMP-5). These three
-/// build it for the input of agent session `session` and replace the old variants `Input`, `Edit`
-/// and `Window` one for one.
-impl Msg {
-    /// A message of the chat input of agent session `session`: its changes.
-    pub fn input(session: usize, msg: ComposerMsg) -> Msg {
-        Msg::Chat(ChatMsg::Input { session, msg })
-    }
-
-    /// A message of the edits of the chat input of agent session `session`.
-    pub fn edit(session: usize, msg: EditMsg) -> Msg {
-        Msg::Chat(ChatMsg::Edit { session, msg })
-    }
-
-    /// A message of the chip window of the chat input of agent session `session`.
-    pub fn window(session: usize, msg: window::Msg) -> Msg {
-        Msg::Chat(ChatMsg::Window { session, msg })
-    }
 }
 
 impl Agent {
@@ -177,13 +167,16 @@ impl Agent {
                 let outs = hold::update(&mut self.hold, msg);
                 self.hold_said(outs, at, out);
             }
+            Msg::Settle(s) => settle::settle(self, s, at, out),
             Msg::Board(msg) => out.extend(
                 self.board
                     .update(msg)
                     .into_iter()
                     .filter_map(lift::board_said),
             ),
+            Msg::Names(msg) if asks::name_waits(&self.link, &msg) => {}
             Msg::Names(msg) => out.extend(self.names.update(msg).into_iter().map(Out::Names)),
+            Msg::Titles(msg) if asks::title_waits(&self.link, &msg) => {}
             Msg::Titles(msg) => out.extend(self.titles.update(msg).into_iter().map(Out::Titles)),
             Msg::View(msg) => {
                 let (said, told) = view::view_msg(&mut self.view, &mut self.threads, msg, at);
@@ -240,7 +233,8 @@ impl Agent {
 
     /// What the link tells: a command goes up as a command of the group, the search for the light
     /// models with the commands of the root (COMP-6); the answer for the name of a pasted image goes
-    /// to the image names (CLAUDE-37).
+    /// to the image names (CLAUDE-37); a question that no light model took goes to a throwaway
+    /// session (NAMES-16).
     fn link_said(&mut self, o: link::Out, at: At, out: &mut Vec<Out>) {
         match o {
             link::Out::Flash(text) => out.push(Out::Flash(text)),
@@ -248,13 +242,9 @@ impl Agent {
             link::Out::Find(find) => out.push(Out::Ask(Cmd::Link(link::Cmd::FindApi(find)))),
             link::Out::Hints(api) => out.push(Out::Hints(api)),
             link::Out::Light { api, checking } => out.push(Out::Light { api, checking }),
-            // The image names ask the light model only while one answers: an image that it did
-            // not ask gets no name, as with no way to ask (CLAUDE-37).
-            link::Out::Unasked {
-                question: link::Question::Image(_),
-                ..
-            } => {}
-            link::Out::Unasked { question, prompt } => out.push(Out::Unasked { question, prompt }),
+            link::Out::Unasked { question, prompt } => {
+                asks::unasked(self, question, prompt, at, out)
+            }
             link::Out::Named { n, id, answer } => out.push(Out::Named { n, id, answer }),
             link::Out::Titled {
                 opened,
@@ -281,6 +271,8 @@ impl Agent {
         use crate::core::shared::agent::{Attachment, Cmd};
         let send = |cmd| Msg::Link(link::Msg::Send(cmd));
         match o {
+            // With the naming off, nothing names an image (PROFILE-14).
+            Images::AskApi(_) if self.link.naming_off() => {}
             Images::AskApi(path) => {
                 let question = link::Question::Image(path.clone());
                 self.route(
@@ -354,17 +346,21 @@ impl Agent {
 impl Agent {
     /// The key of the thread of slot `n` of the terminals: an agent session or a fork (FORK-20).
     fn key_of_slot(&self, n: usize) -> String {
-        if n < app::SESSIONS {
-            app::session_key(n)
+        Agent::key_of_id(self.cli.zendo_id(n))
+    }
+
+    /// The key of the thread of zendo session `id`: an agent session or a fork (FORK-1).
+    pub fn key_of_id(id: usize) -> String {
+        if id < SESSIONS {
+            session_key(id)
         } else {
-            side_chats::fork_key(self.cli.zendo_id(n))
+            side_chats::fork_key(id)
         }
     }
 }
 
 /// The number of the agent session of the thread `key`; `SESSIONS` for another thread.
 pub fn session_of(key: &str) -> usize {
-    use crate::core::app::{SESSIONS, session_key};
     (0..SESSIONS)
         .find(|n| session_key(*n) == key)
         .unwrap_or(SESSIONS)

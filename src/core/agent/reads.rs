@@ -1,10 +1,10 @@
 //! The reads of the agent group: the root, the view and the tests read its children; only a
 //! message changes them (COMP-11).
 use super::Agent;
-use crate::core::app::{BoardLink, BoardWatch, ChatView, Hold, Threads};
+use crate::core::app::{ChatView, Hold, Threads};
+use crate::core::board_link::BoardLink;
 use crate::core::jobs::Jobs;
 use crate::core::names;
-use crate::core::shared::board::SessionInfo;
 use crate::core::side_chats::SideChats;
 use crate::core::titles::Titles;
 use std::time::Instant;
@@ -23,13 +23,6 @@ impl Agent {
     /// zendo has a message board between the sessions (ADR 0021).
     pub fn has_board(&self) -> bool {
         self.board.opened()
-    }
-
-    /// The subscription of the board while zendo has one, with the zendo sessions `sessions`: the
-    /// source watches the journal and the processes of the live posts of this repository, and
-    /// writes the heartbeat with the sessions (ADR 0021, BOARD-22).
-    pub fn board_watch(&self, sessions: Vec<SessionInfo>) -> Option<BoardWatch> {
-        self.board.watch(sessions)
     }
 
     /// The agent told its name; the name stays after the agent goes down (ADR 0008).
@@ -67,18 +60,22 @@ impl Agent {
         self.link.cannot_fork()
     }
 
-    /// A light model of the names answers (NAMES-15, NAMES-21).
+    /// A light model of the names answers (NAMES-15, NAMES-21). Only the tests read it: the group
+    /// decides with it when it settles.
+    #[cfg(test)]
     pub fn light_ready(&self) -> bool {
         self.link.api_ready()
     }
 
     /// zendo checks the login of the light model, so it does not know yet whether there is one
-    /// (NAMES-21).
+    /// (NAMES-21). Only the tests read it: the group decides with it (`asks::name_waits`).
+    #[cfg(test)]
     pub fn light_pending(&self) -> bool {
         self.link.api_pending()
     }
 
-    /// A question to the light model has no answer yet.
+    /// A question to the light model has no answer yet. The tests of the program wait for it
+    /// (`tests/`), so it is no `cfg(test)` read.
     pub fn asks_light_model(&self) -> bool {
         self.link.asks()
     }
@@ -88,15 +85,16 @@ impl Agent {
         self.link.naming_off()
     }
 
-    /// A question to the light model for the title of the float that opened at `opened` has no
-    /// answer yet (FLOAT-19).
-    pub fn title_asked(&self, opened: chrono::DateTime<chrono::Local>) -> bool {
-        self.link.asks_title(opened)
+    /// A question for the title of the float that opened at `opened` runs: to the light model, or
+    /// in the throwaway session of a job (FLOAT-19).
+    pub fn asks_title(&self, opened: chrono::DateTime<chrono::Local>) -> bool {
+        self.link.asks_title(opened) || self.jobs.asks_title(opened)
     }
 
     /// The agent can take a job in the background: it runs, told its name, has no job, and no
-    /// input of a recap is read; the jobs know it (WORK-9, ADR 0008).
-    pub fn takes_job(&self) -> bool {
+    /// input of a recap is read; the jobs know it (WORK-9, ADR 0008). The group decides with it
+    /// when it settles.
+    pub(super) fn takes_job(&self) -> bool {
         self.jobs.takes_job()
     }
 
@@ -111,8 +109,9 @@ impl Agent {
         self.threads.any_busy()
     }
 
-    /// The agent can take a job, and answers in no chat thread (WORK-2).
-    pub fn idle(&self) -> bool {
+    /// The agent can take a job, and answers in no chat thread (WORK-2). The group decides with it
+    /// when it settles, and for the time of an automatic recap.
+    pub(super) fn idle(&self) -> bool {
         self.takes_job() && !self.answers()
     }
 
@@ -122,10 +121,10 @@ impl Agent {
         self.jobs.writes_recap_of(rel)
     }
 
-    /// The time at which an automatic recap can start; none while they are off (WORK-10,
-    /// WORK-18).
+    /// The time at which an automatic recap can start, while the agent is idle; none while the
+    /// automatic recaps are off (WORK-2, WORK-10, WORK-18).
     pub fn recap_at(&self, now: Instant) -> Option<Instant> {
-        self.jobs.recap_at(now)
+        self.idle().then(|| self.jobs.recap_at(now)).flatten()
     }
 
     /// The chat threads: their items, turns and queues.

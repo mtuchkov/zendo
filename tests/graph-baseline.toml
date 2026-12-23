@@ -15,7 +15,7 @@
 # seam and of the queries, but a model that a query gives) does not count (CORE-3), nor a call
 # into `core::app::query` while each of its functions is a query of `&App` and the module has no
 # constant and no static: the door through which the runtime reads the model.
-graph_cross_edges = 1060
+graph_cross_edges = 1059
 
 # The same between two different components of src/core, without `shared` (COMP-2). An edge by which
 # a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model of the
@@ -41,7 +41,7 @@ graph_cross_edges = 1060
 # a type that a model of the child holds, of a plain value that another method gives, or by any
 # other component counts (#254). A known limit: the graph does not expand a macro of the program
 # (#251), so a type that a macro declares with the name of a fact of std passes as that fact.
-graph_core_cross_edges = 715
+graph_core_cross_edges = 706
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
@@ -65,7 +65,7 @@ graph_split_structs = 56
 # through a view or a query of its child, or on the plain value of that call, as
 # graph_core_cross_edges defines it, is no foreign read; a read of a grandchild past the child, of a
 # sibling or of the parent counts.
-graph_foreign_reads = 585
+graph_foreign_reads = 582
 
 # Distinct pairs (A, B) of any kind from src/core into the modules that do IO: runtime, docs,
 # lsp, agent, setup, session, board, procs, telemetry, atomic, repo, test_folder,
@@ -81,7 +81,7 @@ graph_core_to_io = 0
 # one cycle. A pair that closes a cycle names a parent, the root or a module above (COMP-2, COMP-7).
 
 # The groups are the components of src/core, `shared` too.
-graph_component_cycle_cut = 17
+graph_component_cycle_cut = 14
 
 # The groups are the top modules of src/, without the pairs of graph_core_to_io, which that key
 # counts already: with them, the cut would keep the core above the modules that do IO (ADR 0028).
@@ -104,18 +104,18 @@ tea_components_without_shape = 19
 # COMP-8). An edge from an ancestor into a type of a component under it that a message or a command
 # of the ancestor, or of a component under it, wraps does not count: the ancestor builds a message
 # that goes down its tree. A message of a parent or of a sibling always counts.
-tea_edges_past_the_parent = 343
+tea_edges_past_the_parent = 336
 
 # Variants of the `Msg` and the `Cmd` of a parent that wrap no message of a child (COMP-5), without
 # the variants that [tea_flat_messages_kept] names. A variant wraps a child when one field carries,
 # also in a Box, an Rc or an Arc, an enum of the child whose name ends with `Msg` or `Cmd`, or an
 # enum that one of them carries directly (an answer), and no other field holds a type of a
 # component other than the parent (#243). #187 lowers it with each component.
-tea_flat_messages = 26
+tea_flat_messages = 27
 
 # Components of src/core with no unit tests (`*_tests.rs`), or whose unit tests name a type of a
 # component that is neither the component, a child of it, nor `shared` (COMP-4).
-tea_components_without_alone_test = 4
+tea_components_without_alone_test = 3
 
 # Distinct paths of a program file of src/runtime into src/core other than the messages, the
 # commands and the subscriptions with what they carry, the seam of the root (`app::new::init`,

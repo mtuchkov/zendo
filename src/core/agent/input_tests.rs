@@ -1,7 +1,7 @@
 //! The chat inputs as the agent group publishes them, through the messages of the group (COMP-4).
 use crate::core::agent::{Agent, Msg};
 use crate::core::chat_input::{ComposerMsg, Msg as ChatMsg, tools, window};
-use crate::core::shared::agent::{Attachment, Command};
+use crate::core::shared::agent::{Attachment, Command, Event};
 use crate::core::shared::input_view::Picks;
 use crate::testing;
 use std::collections::BTreeSet;
@@ -42,7 +42,7 @@ fn the_group_tells_the_facts_of_an_input() {
     assert_eq!(g.chip_file(7, "⟦a.md⟧"), Some(PathBuf::from("/r/a.md")));
     assert_eq!(g.chip_text(7, "⟦sel⟧").as_deref(), Some("> x"));
     assert!(
-        !g.sends_image(7)
+        !g.sends_image_as_link(7)
             && g.input_selection(7).is_none()
             && !g.input_selected(7)
             && !g.in_code(7)
@@ -53,6 +53,34 @@ fn the_group_tells_the_facts_of_an_input() {
     input(&mut g, 7, ComposerMsg::Context("the delta".into()));
     assert_eq!(g.context_about(7), Some(""));
     assert_eq!(g.drafts_due_at(), None, "no tick saw the change yet");
+}
+
+// CLAUDE-37, CLAUDE-39, COMP-2 (#314): the group tells whether an image of the question of a slot
+// goes as a file link: an image waits there for the question that goes, and the agent takes no
+// images in a prompt.
+#[test]
+fn an_image_goes_as_a_link_only_to_an_agent_that_takes_none() {
+    let image = || ComposerMsg::AddChip {
+        base: "Image #1".into(),
+        context: None,
+        attach: Some(Attachment::Image("/tmp/a.png".into())),
+        at_end: true,
+    };
+    let told = |images: bool| {
+        let mut g = Agent::default();
+        input(&mut g, 0, image());
+        input(&mut g, 0, ComposerMsg::TakeQuestion(BTreeSet::new()));
+        let ready = Event::Ready {
+            agent: "claude".into(),
+            can_load: true,
+            can_image: images,
+            can_fork: true,
+        };
+        g.update(Msg::from(ready), testing::now());
+        (g.sends_image_as_link(0), g.sends_image_as_link(1))
+    };
+    assert_eq!(told(false), (true, false), "only the input with the image");
+    assert_eq!(told(true), (false, false), "the agent takes images");
 }
 
 // COMP-2, CLAUDE-22, TOOLS-3, TOOLS-6, CLAUDE-48, CLAUDE-50: the group tells which suggestions show

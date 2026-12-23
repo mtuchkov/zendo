@@ -4,6 +4,7 @@
 //! the app sees an `impl` as an item, not one that a macro writes.
 use super::{Cmd, Msg};
 use crate::core::chat_input::Msg as ChatMsg;
+use crate::core::chat_input::{ComposerMsg, EditMsg, window};
 use crate::core::shared::agent;
 use crate::core::shared::profile::Kind;
 use crate::core::terms_io::TermCmd;
@@ -11,6 +12,26 @@ use crate::core::{board_link, chat_input, images, jobs, link, side_chats, terms_
 use chrono::{DateTime, Local};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+
+/// The group has one carrier of the message of the chat input, `Msg::Chat` (COMP-5). These three
+/// build it for the input of agent session `session` and replace the old variants `Input`, `Edit`
+/// and `Window` one for one.
+impl Msg {
+    /// A message of the chat input of agent session `session`: its changes.
+    pub fn input(session: usize, msg: ComposerMsg) -> Msg {
+        Msg::Chat(ChatMsg::Input { session, msg })
+    }
+
+    /// A message of the edits of the chat input of agent session `session`.
+    pub fn edit(session: usize, msg: EditMsg) -> Msg {
+        Msg::Chat(ChatMsg::Edit { session, msg })
+    }
+
+    /// A message of the chip window of the chat input of agent session `session`.
+    pub fn window(session: usize, msg: window::Msg) -> Msg {
+        Msg::Chat(ChatMsg::Window { session, msg })
+    }
+}
 
 /// What the root asks of the link and of the image names that is a request of the group, not a
 /// message of one child (COMP-5): the root names no type of the link (COMP-2).
@@ -69,26 +90,16 @@ impl Msg {
         Msg::Link(link::Msg::Send(cmd))
     }
 
-    /// Ask the agent `text` in the throwaway session `key`, with nothing beside it: the link sets
-    /// its name model first, while the agent runs (NAMES-12, NAMES-16).
-    pub fn throwaway(key: String, text: String) -> Msg {
-        Msg::Link(link::Msg::Throwaway {
-            key,
-            text,
-            attach: Vec::new(),
-        })
-    }
-
     /// Ask the light model for the name of agent session `n`, whose Claude session is `id`, with
-    /// `prompt`; where none answers, the group gives the prompt back (`Out::Unasked`) (NAMES-15,
+    /// `prompt`; where none answers, the group asks the agent in a throwaway session (NAMES-15,
     /// NAMES-16).
     pub fn ask_name(n: usize, id: String, prompt: String) -> Msg {
         Msg::ask_light(link::Question::Name { n, id }, prompt)
     }
 
     /// Ask the light model for the title of the float that opened at `opened`, whose title of the
-    /// agent is `old`, with `prompt`; where none answers, the group gives the prompt back
-    /// (`Out::Unasked`) (FLOAT-18, FLOAT-19, NAMES-15, NAMES-16).
+    /// agent is `old`, with `prompt`; where none answers, the group asks the agent in a throwaway
+    /// session (FLOAT-18, FLOAT-19, NAMES-15, NAMES-16).
     pub fn ask_title(opened: DateTime<Local>, old: Option<String>, prompt: String) -> Msg {
         Msg::ask_light(link::Question::Title { opened, old }, prompt)
     }
@@ -113,14 +124,10 @@ impl Msg {
         Msg::Link(link::Msg::FindApi { kind, hints, env })
     }
 
-    /// The user pasted the image at `path`; `api` and `sessions` tell where its name can be asked
-    /// (CLAUDE-37, CLAUDE-39).
-    pub fn image_pasted(path: PathBuf, api: bool, sessions: bool) -> Msg {
-        Msg::Images(images::Msg::Pasted {
-            path,
-            api,
-            sessions,
-        })
+    /// The user pasted the image at `path`: the group chooses how its name is asked (CLAUDE-37,
+    /// CLAUDE-39).
+    pub fn image_pasted(path: PathBuf) -> Msg {
+        Msg::Images(images::Msg::Pasted(path))
     }
 }
 
@@ -130,11 +137,6 @@ impl Msg {
     /// The board is in the folder `dir`, for the repository `repo` on the board (ADR 0021).
     pub fn board_open(dir: PathBuf, repo: String) -> Msg {
         Msg::Board(board_link::Msg::Open { dir, repo })
-    }
-
-    /// After a message: each session as it is now, and whether zendo is offline.
-    pub fn board_tick(sessions: Vec<board_link::Session>, offline: bool) -> Msg {
-        Msg::Board(board_link::Msg::Tick { sessions, offline })
     }
 
     /// The user asked a question: the fuse of the board starts again (BOARD-37).
@@ -155,6 +157,23 @@ impl Msg {
     /// The posts that session `n` did not see yet, at the time `now` in ms (BOARD-17).
     pub fn board_context(n: usize, now: u64) -> Msg {
         Msg::Board(board_link::Msg::Context { n, now })
+    }
+}
+
+/// The news of the light model that the runtime tells the link of the group, for the tests of the
+/// root: they give it to see what the root does with the light model (the key hints, the backups
+/// that explain lost changes), and name no type of the link, a child of the group (COMP-2, COMP-4).
+#[cfg(test)]
+impl Msg {
+    /// The runtime found the light model `names` that names, and `hints` of the key hints
+    /// (NAMES-15, REKEY-6).
+    pub fn light_found(names: Option<agent::api::Api>, hints: Option<agent::api::Api>) -> Msg {
+        Msg::from(link::News::ApiFound { names, hints })
+    }
+
+    /// The runtime checked the login of the light model: `api` answers, or none (NAMES-21).
+    pub fn light_checked(api: Option<agent::api::Api>) -> Msg {
+        Msg::from(link::News::ApiChecked(api))
     }
 }
 

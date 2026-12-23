@@ -127,7 +127,7 @@ fn the_group_names_the_open_question_for_a_title() {
         now,
     );
     g.update(Msg::from(link::News::ApiChecked(Some(api()))), now);
-    assert!(!g.title_asked(opened));
+    assert!(!g.asks_title(opened));
     g.update(
         Msg::Link(link::Msg::AskApi {
             question: link::Question::Title { opened, old: None },
@@ -136,8 +136,8 @@ fn the_group_names_the_open_question_for_a_title() {
         }),
         now,
     );
-    assert!(g.title_asked(opened));
-    assert!(!g.title_asked(opened + chrono::Duration::seconds(1)));
+    assert!(g.asks_title(opened));
+    assert!(!g.asks_title(opened + chrono::Duration::seconds(1)));
     g.update(
         Msg::from(link::News::Answer {
             question: link::Question::Title { opened, old: None },
@@ -145,7 +145,7 @@ fn the_group_names_the_open_question_for_a_title() {
         }),
         now,
     );
-    assert!(!g.title_asked(opened));
+    assert!(!g.asks_title(opened));
 }
 
 // COMP-5, ZENDO-2: the group requests wrap the message of their child.
@@ -162,28 +162,19 @@ fn the_requests_of_the_group_wrap_the_messages_of_the_link_and_of_the_images() {
         matches!(start, Msg::Link(link::Msg::StartFor { when: link::Need::Titles, command, .. }) if command == "agent")
     );
     assert!(matches!(
-        Msg::image_pasted(path, true, false),
-        Msg::Images(images::Msg::Pasted {
-            api: true,
-            sessions: false,
-            ..
-        })
+        Msg::image_pasted(path.clone()),
+        Msg::Images(images::Msg::Pasted(p)) if p == path
     ));
 }
 
-// COMP-2, COMP-5, ADR 0008, NAMES-16: the root sends a command to the agent, asks in a throwaway
-// session, tells that the agent went down and finds the light models through the group, and names
-// no type of the link.
+// COMP-2, COMP-5, ADR 0008: the root sends a command to the agent, tells that the agent went down
+// and finds the light models through the group, and names no type of the link.
 #[test]
 fn the_requests_of_the_group_wrap_the_messages_of_the_link_to_the_agent() {
     use crate::core::shared::agent::Cmd as AgentCmd;
     use crate::core::shared::profile::Kind;
     let forget = Msg::send(AgentCmd::Forget { key: "k".into() });
     assert!(matches!(forget, Msg::Link(link::Msg::Send(AgentCmd::Forget { key })) if key == "k"));
-    let asked = Msg::throwaway("(recap) name 1".into(), "which name".into());
-    assert!(
-        matches!(asked, Msg::Link(link::Msg::Throwaway { key, text, attach }) if key == "(recap) name 1" && text == "which name" && attach.is_empty())
-    );
     assert!(
         matches!(Msg::agent_down("gone".into()), Msg::Link(link::Msg::Down(why)) if why == "gone")
     );
@@ -219,40 +210,14 @@ fn the_group_builds_the_questions_for_a_name_and_a_title() {
     ));
 }
 
-// COMP-4, NAMES-16: where no light model answers, the question for a name comes back to the root
-// with its prompt, for a throwaway session.
-#[test]
-fn a_name_that_no_light_model_takes_comes_back_with_its_prompt() {
-    use crate::core::agent::{Agent, Out};
-    use crate::testing;
-    let mut g = Agent::default();
-    let outs = g.update(
-        Msg::ask_name(0, "c".into(), "name it".into()),
-        testing::now(),
-    );
-    assert!(matches!(
-        outs.as_slice(),
-        [Out::Unasked { question: link::Question::Name { n: 0, .. }, prompt }] if prompt == "name it"
-    ));
-}
-
 // COMP-2, COMP-5, ADR 0021, BOARD-9, BOARD-17, BOARD-22, BOARD-37: the root opens the board, tells
-// it the sessions, a question of the user, the end of a turn and the quit, and asks for the posts of
-// a session through the group, with no message of the board.
+// it a question of the user, the end of a turn and the quit, and asks for the posts of a session
+// through the group, with no message of the board.
 #[test]
 fn the_requests_of_the_group_wrap_the_messages_of_the_board() {
     let open = Msg::board_open(PathBuf::from("/b"), "zendo".into());
     assert!(
         matches!(open, Msg::Board(board_link::Msg::Open { dir, repo }) if dir.as_path() == Path::new("/b") && repo == "zendo")
-    );
-    let session = board_link::Session {
-        id: 1,
-        ready: true,
-        ..Default::default()
-    };
-    let tick = Msg::board_tick(vec![session], true);
-    assert!(
-        matches!(tick, Msg::Board(board_link::Msg::Tick { sessions, offline: true }) if sessions.len() == 1 && sessions[0].id == 1)
     );
     assert!(matches!(
         Msg::user_asked(),

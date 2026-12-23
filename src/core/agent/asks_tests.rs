@@ -1,0 +1,288 @@
+//! The questions for a name or a title that no light model takes, in the agent group alone
+//! (COMP-4): the group asks them in a throwaway session of the agent, with no out to the root.
+use super::super::{Agent, Cmd, Msg, Out, Start};
+use crate::core::shared::Programs;
+use crate::core::shared::TitleJob;
+use crate::core::shared::agent;
+use crate::core::shared::agent::api::Api;
+use crate::core::shared::items::Told;
+use crate::core::{jobs, link, names, titles};
+use crate::testing;
+use std::path::PathBuf;
+
+/// A group whose agent runs.
+fn running() -> Agent {
+    let mut g = Agent::default();
+    let start = Msg::start_agent(
+        "agent".into(),
+        Default::default(),
+        "/r".into(),
+        "/r/log".into(),
+    );
+    g.update(start, testing::now());
+    g
+}
+
+/// A light model of the machine.
+fn api() -> Api {
+    Api {
+        path: "claude".into(),
+        model: "haiku".into(),
+        effort: None,
+        env: Default::default(),
+    }
+}
+
+/// The prompt of the only out, a command for the agent: its throwaway session and its text.
+fn prompt_of(outs: &[Out]) -> Option<(&str, &str)> {
+    match outs {
+        [Out::LinkAsk(Cmd::Link(link::Cmd::Agent(agent::Cmd::Prompt { key, text, .. })))] => {
+            Some((key.as_str(), text.as_str()))
+        }
+        _ => None,
+    }
+}
+
+// NAMES-15, NAMES-16, NAMES-1, COMP-3, COMP-7 (#314): where no light model answers, the group asks
+// for the name of the session in a throwaway session of the agent: the jobs hold the job of the
+// name, and the prompt goes to the agent; nothing goes to the root.
+#[test]
+fn a_name_that_no_light_model_takes_goes_to_a_throwaway_session() {
+    let mut g = running();
+    let outs = g.update(
+        Msg::ask_name(0, "c".into(), "name it".into()),
+        testing::now(),
+    );
+    assert_eq!(
+        prompt_of(&outs),
+        Some(("(recap) name 1", "name it")),
+        "{outs:?}"
+    );
+    assert!(
+        g.jobs()
+            .job()
+            .is_some_and(|j| j.name == Some((0, "c".into())) && !j.is_recap())
+    );
+}
+
+// NAMES-15, NAMES-16, FLOAT-18, FLOAT-19, COMP-3, COMP-7 (#314): where no light model answers, the
+// group asks for the title of the float in the throwaway session of the titles: the jobs hold the
+// job of the title, and the prompt goes to the agent; nothing goes to the root. The group tells
+// that the question for the title of that float runs.
+#[test]
+fn a_title_that_no_light_model_takes_goes_to_a_throwaway_session() {
+    let mut g = running();
+    let opened = testing::now().local;
+    let outs = g.update(
+        Msg::ask_title(opened, Some("Old".into()), "title it".into()),
+        testing::now(),
+    );
+    assert_eq!(
+        prompt_of(&outs),
+        Some(("(recap) title", "title it")),
+        "{outs:?}"
+    );
+    let title = TitleJob {
+        opened,
+        old: Some("Old".into()),
+    };
+    assert!(g.jobs().job().is_some_and(|j| j.title == Some(title)));
+    assert!(g.asks_title(opened), "the question for the title runs");
+    assert!(!g.asks_title(opened + chrono::Duration::seconds(1)));
+}
+
+// NAMES-15, COMP-7 (#314): while a light model answers, the question goes to it and waits for its
+// answer, and no job starts.
+#[test]
+fn a_question_that_the_light_model_takes_starts_no_job() {
+    let mut g = running();
+    g.update(
+        Msg::from(link::News::ApiChecked(Some(api()))),
+        testing::now(),
+    );
+    let outs = g.update(
+        Msg::ask_name(0, "c".into(), "name it".into()),
+        testing::now(),
+    );
+    assert!(
+        matches!(
+            &outs[..],
+            [Out::LinkAsk(Cmd::Link(link::Cmd::AskApi { prompt, .. }))] if prompt == "name it"
+        ),
+        "{outs:?}"
+    );
+    assert!(g.asks_light_model() && g.jobs().job().is_none());
+}
+
+// NAMES-1, NAMES-16, COMP-3 (#314): the turn of the throwaway session of a name ends: the group
+// forgets the session, and the answer of the job goes up for the names of the root.
+#[test]
+fn the_answer_of_a_throwaway_name_goes_up_as_the_answer_of_its_job() {
+    let mut g = running();
+    g.update(
+        Msg::ask_name(0, "c".into(), "name it".into()),
+        testing::now(),
+    );
+    let text = agent::Event::Text {
+        key: "(recap) name 1".into(),
+        text: "fox".into(),
+    };
+    g.update(Msg::from(text), testing::now());
+    let end = agent::Event::TurnEnd {
+        key: "(recap) name 1".into(),
+        stop: "end".into(),
+    };
+    let outs = g.update(Msg::from(end), testing::now());
+    let named = outs.iter().any(|o| {
+        matches!(o, Out::Jobs(jobs::Out::NameAnswered { n: 0, id, answer })
+            if id == "c" && answer == "fox")
+    });
+    assert!(named, "{outs:?}");
+    assert!(g.jobs().job().is_none());
+}
+
+/// The group of `running()` whose agent told that it takes images, or not.
+fn ready(images: bool) -> Agent {
+    let mut g = running();
+    let ready = agent::Event::Ready {
+        agent: "claude".into(),
+        can_load: true,
+        can_image: images,
+        can_fork: true,
+    };
+    g.update(Msg::from(ready), testing::now());
+    g
+}
+
+// CLAUDE-37, CLAUDE-39, NAMES-15, COMP-3 (#314): the group chooses how a pasted image gets its
+// name, from what its link knows: the light model while one answers, else a throwaway session
+// where the agent takes images, else no name; the root only tells the paste.
+#[test]
+fn the_group_chooses_how_a_pasted_image_gets_its_name() {
+    let path = PathBuf::from("/tmp/a.png");
+    let pasted = || Msg::image_pasted(path.clone());
+    let mut g = ready(true);
+    let outs = g.update(pasted(), testing::now());
+    assert!(
+        matches!(&prompt_of(&outs), Some((key, _)) if key.ends_with("/tmp/a.png")),
+        "{outs:?}"
+    );
+    let mut g = ready(false);
+    let outs = g.update(pasted(), testing::now());
+    assert!(outs.is_empty(), "no way to ask: {outs:?}");
+    g.update(
+        Msg::from(link::News::ApiChecked(Some(api()))),
+        testing::now(),
+    );
+    let outs = g.update(pasted(), testing::now());
+    assert!(
+        matches!(
+            &outs[..],
+            [Out::LinkAsk(Cmd::Link(link::Cmd::AskApi { image: Some(p), .. }))] if *p == path
+        ),
+        "{outs:?}"
+    );
+}
+
+// PROFILE-14, CLAUDE-37 (#314): with the naming off, a pasted image gets no question.
+#[test]
+fn with_the_naming_off_a_pasted_image_asks_nothing() {
+    let mut g = Agent::of(Start {
+        name_model: None,
+        naming_off: true,
+        root: "/r".into(),
+        at: testing::now().instant,
+        env: Default::default(),
+        shell_env: Default::default(),
+        programs: Programs::default(),
+    });
+    g.update(
+        Msg::start_agent(
+            "agent".into(),
+            Default::default(),
+            "/r".into(),
+            "/r/log".into(),
+        ),
+        testing::now(),
+    );
+    let ready = agent::Event::Ready {
+        agent: "claude".into(),
+        can_load: true,
+        can_image: true,
+        can_fork: true,
+    };
+    g.update(Msg::from(ready), testing::now());
+    let outs = g.update(Msg::image_pasted("/tmp/a.png".into()), testing::now());
+    assert!(outs.is_empty(), "{outs:?}");
+}
+
+/// The group of a run whose naming is off, or on.
+fn of_run(naming_off: bool) -> Agent {
+    Agent::of(Start {
+        name_model: None,
+        naming_off,
+        root: "/r".into(),
+        at: testing::now().instant,
+        env: Default::default(),
+        shell_env: Default::default(),
+        programs: Programs::default(),
+    })
+}
+
+/// The check of agent session 0, whose Claude session `c` has no name: a question is due.
+fn check() -> Msg {
+    Msg::Names(names::Msg::Check {
+        n: 0,
+        id: "c".into(),
+        told: Told {
+            asked: true,
+            complete: true,
+            size: 100,
+        },
+        busy: None,
+        now: testing::now().instant,
+    })
+}
+
+/// The float that opened at `opened` has three lines and no title: its question is due.
+fn typed(opened: chrono::DateTime<chrono::Local>) -> Msg {
+    Msg::Titles(titles::Msg::Typed {
+        opened,
+        text: "One.\nTwo.\nThree.".into(),
+    })
+}
+
+// PROFILE-14, NAMES-10, FLOAT-18, COMP-3 (#314): the group decides that nothing names in a run whose
+// naming is off: a due question for a name or a title does not go; with the naming on it goes.
+#[test]
+fn with_the_naming_off_no_name_and_no_title_is_asked() {
+    let opened = testing::now().local;
+    let mut off = of_run(true);
+    assert!(off.update(check(), testing::now()).is_empty());
+    assert!(off.update(typed(opened), testing::now()).is_empty());
+    let mut on = of_run(false);
+    let asked = on.update(check(), testing::now());
+    assert!(
+        matches!(&asked[..], [Out::Names(names::Out::Ask { n: 0, .. })]),
+        "{asked:?}"
+    );
+    let asked = on.update(typed(opened), testing::now());
+    assert!(
+        matches!(&asked[..], [Out::Titles(titles::Out::AskFloat(_))]),
+        "{asked:?}"
+    );
+}
+
+// NAMES-21, COMP-3 (#314): while zendo checks the login of the light model, no question for a name
+// goes: the group does not know yet where it would go.
+#[test]
+fn while_the_light_model_is_checked_no_name_is_asked() {
+    let mut g = of_run(false);
+    let found = link::News::ApiFound {
+        names: Some(api()),
+        hints: None,
+    };
+    g.update(Msg::from(found), testing::now());
+    assert!(g.light_pending());
+    assert!(g.update(check(), testing::now()).is_empty());
+}

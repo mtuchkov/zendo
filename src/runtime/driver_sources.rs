@@ -5,7 +5,7 @@
 use super::Driver;
 use crate::core::app::query;
 use crate::core::app::{Msg, sub};
-use crate::core::{app, library};
+use crate::core::{agent, app, library};
 use crate::runtime::{disk_look, sources};
 use std::time::{Duration, Instant};
 use tokio::time;
@@ -52,7 +52,7 @@ impl Driver {
     /// The source of the board looks now, as its thread does in the program.
     fn look_at_board(&mut self) {
         let watch = sub::subscriptions(&self.app).into_iter().find_map(|sub| {
-            if let app::Sub::Board(watch) = sub {
+            if let app::Sub::Agent(agent::Sub::Board(watch)) = sub {
                 Some(watch)
             } else {
                 None

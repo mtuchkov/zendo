@@ -8,7 +8,7 @@ use crate::core::conflicts::Found;
 use crate::core::conflicts::{Version, Versions};
 use crate::core::shared::At;
 use crate::core::shared::agent::api::Api;
-use crate::core::{conflicts, docs, editor, link, ui};
+use crate::core::{agent, conflicts, docs, editor, ui};
 use crate::text::decor::Decor;
 use crate::{keys, testing};
 use ratatui::backend::TestBackend;
@@ -55,7 +55,7 @@ fn asking_at(
     // The words name the agent of the config (CODEXCLI-4).
     app.cfg.agent = "claude".into();
     step::update(&mut app, Msg::Resize { width, height }, at);
-    step::update(&mut app, Msg::agent(link::News::ApiChecked(api)), at);
+    step::update(&mut app, Msg::agent(agent::Msg::light_checked(api)), at);
     let path = app.cfg.root.join("docs/notes").join(note);
     let versions = Versions {
         file: Version::Text(file.into()),
@@ -591,10 +591,7 @@ fn while_the_light_model_is_checked_the_button_waits() {
     let (mut app, at, _) = asking(None, FILE, BACKUP, 80, 24);
     step::update(
         &mut app,
-        Msg::agent(link::News::ApiFound {
-            names: Some(api()),
-            hints: None,
-        }),
+        Msg::agent(agent::Msg::light_found(Some(api()), None)),
         at,
     );
     assert!(app.agent.light_pending());
@@ -610,7 +607,7 @@ fn while_the_light_model_is_checked_the_button_waits() {
     );
     step::update(
         &mut app,
-        Msg::agent(link::News::ApiChecked(Some(api()))),
+        Msg::agent(agent::Msg::light_checked(Some(api()))),
         at,
     );
     assert_eq!(

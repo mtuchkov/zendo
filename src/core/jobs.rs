@@ -2,13 +2,17 @@
 //! a time in a throwaway session (a recap, a review, a title and front matter, a name, a title of
 //! a float), and the components that decide which job comes: the recaps, the reviews and the
 //! metadata. The parent asks the agent and does what an answer brings (COMP-7).
-use crate::core::app::RecapJob;
-use crate::core::meta::{self, Metadata};
+use crate::core::meta::{self, Meta, Metadata};
 use crate::core::recaps::{self, Recaps};
 use crate::core::reviews::{self, Reviews};
+use crate::core::shared::TitleJob;
 use crate::core::shared::{At, RecapInput};
+use chrono::{DateTime, Local};
+pub use job::RecapJob;
 use std::iter;
 use std::time::Instant;
+
+mod job;
 
 /// The job of the agent, and the components that wait for it.
 #[derive(Default)]
@@ -47,6 +51,25 @@ pub enum Msg {
     Read(recaps::News),
 }
 
+/// The agent is free: what the agent group tells the jobs in its order of the jobs (WORK-2, WORK-9,
+/// NOTE-22). Each goes to the child of the jobs that it names (COMP-5).
+impl Msg {
+    /// The next review that waits starts.
+    pub fn next_review() -> Msg {
+        Msg::Reviews(reviews::Msg::Next)
+    }
+
+    /// The next file that waits for its metadata takes its question.
+    pub fn next_meta() -> Msg {
+        Msg::Meta(meta::Msg::Next)
+    }
+
+    /// The next recap that waits, or an automatic one, starts.
+    pub fn next_recap() -> Msg {
+        Msg::Recaps(recaps::Msg::Next)
+    }
+}
+
 /// A command of a child of the jobs for the runtime (COMP-6).
 #[derive(Debug)]
 pub enum Cmd {
@@ -62,12 +85,26 @@ pub enum Out {
     Ended {
         key: String,
     },
-    /// The answer of a job that ended, for the part of the root that asked: the metadata of a
-    /// file, the title of a float, the name of an agent session. The jobs give the answer of a
-    /// review and of a recap to their own children.
-    MetaAnswered(Box<RecapJob>),
-    TitleAnswered(Box<RecapJob>),
-    NameAnswered(Box<RecapJob>),
+    /// The answer of a job that ended, for the part of the root that asked: the metadata `meta`
+    /// of the file `rel`, the title of a float, the name of agent session `n` whose Claude session
+    /// is `id`; `failed`: the error of the turn. The jobs give the answer of a review and of a
+    /// recap to their own children.
+    MetaAnswered {
+        rel: String,
+        meta: Meta,
+        answer: String,
+        failed: Option<String>,
+    },
+    TitleAnswered {
+        job: TitleJob,
+        answer: String,
+        failed: Option<String>,
+    },
+    NameAnswered {
+        n: usize,
+        id: String,
+        answer: String,
+    },
     /// What the recaps tell (COMP-3): the recap of the file waits, and the agent has to run;
     /// find the files for an automatic recap; ask the agent for the recap of `input`; keep `text`
     /// as the recap of `rel`, of the text `of_text` with the hash `of_hash`; a line for the status
@@ -194,15 +231,37 @@ impl Jobs {
     /// The answer of the job that ended goes to the child that asked, a review or a recap; the
     /// answers for the root go up (COMP-3, COMP-7).
     fn answered(&mut self, job: RecapJob, at: At) -> Vec<Out> {
-        let RecapJob {
-            meta, title, name, ..
-        } = &job;
-        match (meta.is_some(), title.is_some(), name.is_some()) {
-            (true, ..) => vec![Out::MetaAnswered(Box::new(job))],
-            (_, true, _) => vec![Out::TitleAnswered(Box::new(job))],
-            (.., true) => vec![Out::NameAnswered(Box::new(job))],
-            _ => self.answered_here(job, at),
-        }
+        let answer = match job {
+            RecapJob {
+                meta: Some(meta),
+                rel,
+                buf,
+                failed,
+                ..
+            } => Out::MetaAnswered {
+                rel,
+                meta,
+                answer: buf,
+                failed,
+            },
+            RecapJob {
+                title: Some(job),
+                buf,
+                failed,
+                ..
+            } => Out::TitleAnswered {
+                job,
+                answer: buf,
+                failed,
+            },
+            RecapJob {
+                name: Some((n, id)),
+                buf,
+                ..
+            } => Out::NameAnswered { n, id, answer: buf },
+            job => return self.answered_here(job, at),
+        };
+        vec![answer]
     }
 
     /// The answer of a review or of a recap goes to the child that asked.
@@ -262,6 +321,13 @@ impl Jobs {
         self.job
             .as_ref()
             .is_some_and(|(_, job)| job.is_recap() && job.rel == rel)
+    }
+
+    /// The job of the agent asks for the title of the float that opened at `opened` (FLOAT-19).
+    pub fn asks_title(&self, opened: DateTime<Local>) -> bool {
+        self.job()
+            .and_then(|job| job.title.as_ref())
+            .is_some_and(|title| title.opened == opened)
     }
 
     /// The agent has no job in the background, and no input of a recap is read.

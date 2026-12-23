@@ -1,124 +1,28 @@
 //! What the names and the titles tell the root, without a runtime.
-use super::{App, ask_head_of, mark_tree, names_said, titles_said};
+use super::{App, ask_head_of, mark_tree, names_said};
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
-use crate::core::app::{Commands, Mode, Own, Task, events, files_apply, step, tree as app_tree};
+use crate::core::app::{Commands, Mode, Own, Task, files_apply, step, tree as app_tree};
 use crate::core::{app, docs, editor, library, tree as core_tree, work};
 use crate::testing;
 use std::mem;
 use std::path::PathBuf;
 
-// NAMES-10, FLOAT-18, FLOAT-23: a question for a name or a title that goes counts as asked, so
-// the tick asks one at a time; a name that comes, or a question that only waits, does not.
+// NAMES-3, COMP-3: a name that comes is kept in the state of the repository.
 #[test]
-fn a_question_that_goes_counts_as_asked() {
-    use crate::core::{names, titles};
+fn a_name_that_comes_is_kept() {
+    use crate::core::names;
     let mut app = tests::app();
     let mut cmds = Commands::default();
-    assert!(names_said(
-        &mut app,
-        &mut cmds,
-        names::Out::Ask {
-            n: 0,
-            id: "s".into()
-        }
-    ));
-    assert!(!names_said(
+    names_said(
         &mut app,
         &mut cmds,
         names::Out::Named {
             id: "s".into(),
-            name: "parser".into()
-        }
-    ));
+            name: "parser".into(),
+        },
+    );
     assert_eq!(app.state.names.get("s").map(String::as_str), Some("parser"));
-    assert!(
-        titles_said(&mut app, &mut cmds, titles::Out::Gone),
-        "the question of a gone float is taken"
-    );
-    assert!(!titles_said(
-        &mut app,
-        &mut cmds,
-        titles::Out::Flash("x".into())
-    ));
-}
-
-// NOTE-22, WORK-9: a review that starts, and a file that takes its question for its metadata,
-// count as the job of the tick; a hint or a flash does not.
-#[test]
-fn a_job_that_starts_counts_as_asked() {
-    use crate::core::jobs::Out;
-    let mut app = tests::app();
-    let mut cmds = Commands::default();
-    assert!(!events::jobs_said(
-        &mut app,
-        &mut cmds,
-        Out::Flash("x".into())
-    ));
-    assert!(
-        events::jobs_said(&mut app, &mut cmds, Out::MetaAsk("a.md".into())),
-        "the file took its question"
-    );
-    assert!(!events::jobs_said(&mut app, &mut cmds, Out::ReviewHint));
-    assert!(
-        events::jobs_said(&mut app, &mut cmds, Out::ReviewStart("missing.md".into())),
-        "the review of a file that is gone is taken"
-    );
-}
-
-// WORK-9, COMP-3: a review that waits starts on the tick of the jobs, and the tick counts it.
-#[test]
-fn a_review_that_waits_starts_on_the_tick() {
-    use crate::core::agent::Msg as Group;
-    use crate::core::{jobs, reviews};
-    let mut app = tests::app();
-    let mut cmds = Commands::default();
-    events::agent_msg(
-        &mut app,
-        &mut cmds,
-        Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Ask("a.md".into()))),
-    );
-    assert!(app::agent_step(
-        &mut app,
-        &mut cmds,
-        Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Next))
-    ));
-    assert!(
-        !app::agent_step(
-            &mut app,
-            &mut cmds,
-            Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Next))
-        ),
-        "none waits"
-    );
-}
-
-// NOTE-22, COMP-3: a file that waits for its title takes its question on the tick of the jobs, and
-// the tick counts it.
-#[test]
-fn a_file_that_waits_for_its_metadata_takes_the_tick() {
-    use crate::core::agent::Msg as Group;
-    use crate::core::{jobs, meta};
-    let mut app = tests::app();
-    let mut cmds = Commands::default();
-    events::agent_msg(
-        &mut app,
-        &mut cmds,
-        Group::Jobs(jobs::Msg::Meta(meta::Msg::Ask("a.md".into()))),
-    );
-    assert!(app::agent_step(
-        &mut app,
-        &mut cmds,
-        Group::Jobs(jobs::Msg::Meta(meta::Msg::Next))
-    ));
-    assert!(
-        !app::agent_step(
-            &mut app,
-            &mut cmds,
-            Group::Jobs(jobs::Msg::Meta(meta::Msg::Next))
-        ),
-        "none waits"
-    );
 }
 
 // COMP-3, ADR 0008, UNDO-4, WRITE-3: what the docs group tells the root lands: the delta that

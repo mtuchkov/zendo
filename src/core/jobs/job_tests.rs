@@ -1,7 +1,7 @@
 //! The kinds of the jobs of the agent (ADR 0008).
 use super::RecapJob;
 use crate::core::meta::Meta;
-use crate::core::titles::TitleJob;
+use crate::core::shared::TitleJob;
 use crate::testing;
 
 // WORK-9, WORK-12, FILES-29, WORK-13, NOTE-22, NAMES-1, FLOAT-19: only the recap of a file or of a

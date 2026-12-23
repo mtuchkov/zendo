@@ -350,6 +350,16 @@ impl SideChats {
             .flat_map(|(s, l)| l.iter().filter(|x| x.fork.is_some()).map(move |x| (s, x)))
     }
 
+    /// The number of the open forks of agent session `s` (ASIDE-22).
+    pub fn forks_of(&self, s: usize) -> usize {
+        self.of(s).iter().filter(|x| x.fork.is_some()).count()
+    }
+
+    /// The zendo sessions of the open forks (FORK-18).
+    pub fn fork_ids(&self) -> Vec<usize> {
+        self.forks().filter_map(|(_, x)| x.fork()).collect()
+    }
+
     /// The tab `key` waits for its fork: its first question did not go yet.
     pub fn forking(&self, key: &str) -> bool {
         self.get(key).is_some_and(|x| x.pending.is_some())

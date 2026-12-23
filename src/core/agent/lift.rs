@@ -55,8 +55,20 @@ fn edit_said(out: EditOut) -> Out {
     }
 }
 
-/// A message of the side chats (`Agent::sides_msg`).
+/// A message of the side chats (`Agent::sides_msg`). An agent that copies no session gets no side
+/// chat: the group opens none, and the root says why (ASIDE-6). A fork that cannot open gets no
+/// number: the group tells the root why (FORK-9, ASIDE-22).
 pub(super) fn sides_msg(g: &mut Agent, msg: side_chats::Msg, at: At, out: &mut Vec<Out>) {
+    if g.link.cannot_fork() && matches!(msg, side_chats::Msg::Open { .. }) {
+        return out.push(Out::SideRefused(
+            "this agent cannot copy a session, so it has no side chats",
+        ));
+    }
+    if let side_chats::Msg::AskNumber { parent, .. } = &msg
+        && let Some(why) = g.no_fork_why(*parent)
+    {
+        return out.push(Out::SideRefused(why));
+    }
     g.sides_msg(msg, at, out);
 }
 
@@ -66,6 +78,27 @@ pub(super) fn transcript_said(g: &mut Agent, o: transcript::Out, at: At, out: &m
 }
 
 impl Agent {
+    /// Why agent session `s` gets no fork now, as the user reads it; none while one can open: its
+    /// tab that shows is a fork, its thread runs in its terminal, the agent copies no session, or
+    /// it has the most forks (FORK-9, ASIDE-22).
+    fn no_fork_why(&self, s: usize) -> Option<&'static str> {
+        match () {
+            _ if self.sides.shown(s).and_then(side_chats::fork_id).is_some() => {
+                Some("a fork has no forks of its own")
+            }
+            _ if self.cli.running(s) => {
+                Some("this thread runs in its terminal: make the fork when it is back in zendo")
+            }
+            _ if self.link.cannot_fork() => {
+                Some("this agent cannot copy a session, so it has no forks")
+            }
+            _ if self.sides.forks_of(s) >= side_chats::MOST => {
+                Some("this agent session has 5 forks: close one first")
+            }
+            _ => None,
+        }
+    }
+
     /// A message of the side chats. A tab that closes takes its chat input with it (ASIDE-12),
     /// the answer to an edit of a fork inside its worktree goes to the agent (FORK-10, ASK-1), and
     /// a question for the runtime goes up as a command of the group (COMP-6); the root hears the

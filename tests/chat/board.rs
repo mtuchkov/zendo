@@ -799,7 +799,8 @@ fn board_step(core: &mut app::App, msg: board_link::Msg) -> Vec<app::Cmd> {
 // link is in the tree, and the model keeps no place in the journal: the journal worker does.
 #[test]
 fn the_board_hears_and_asks_through_the_agent_group() {
-    use zendo::core::app::{BoardAsk, Machine};
+    use zendo::core::app::Machine;
+    use zendo::core::board_link::BoardAsk;
     use zendo::core::board_link::Msg as Link;
     let machine = Machine {
         board: Some((PathBuf::from("/board"), "repo".into())),

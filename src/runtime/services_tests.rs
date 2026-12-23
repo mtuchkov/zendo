@@ -1,7 +1,7 @@
 //! The services of the runtime, with the real find worker.
 use super::{Cmd, Duration, Msg, Services, TermCmd, WorkerCmd};
-use crate::core::app::BoardAsk;
 use crate::core::app::SafeCmd;
+use crate::core::board_link::BoardAsk;
 use crate::core::shared::find_grep::{Ask, Out};
 use crate::core::shared::session;
 use crate::core::shared::telemetry::{self as shared_telemetry, Trigger};

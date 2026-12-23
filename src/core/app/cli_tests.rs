@@ -5,7 +5,7 @@ use crate::core::app::new::tests;
 use crate::core::app::{Commands, Msg, ViewMsg, events, float, query, step};
 use crate::core::shared::session;
 use crate::core::shared::session::Message;
-use crate::core::{agent as core_agent, docs, leaving, link, terms_io, transcript};
+use crate::core::{agent as core_agent, docs, leaving, terms_io, transcript};
 use crate::text::terminal;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -113,19 +113,19 @@ fn a_start_and_an_end_in_one_tick_open_the_session_again() {
 fn an_ended_session_goes_at_the_agent() {
     let mut app = kept("s1");
     let mut cmds = Commands::default();
-    let start = link::Msg::Start {
-        command: "agent".into(),
-        env: Default::default(),
-        root: "/r".into(),
-        log: "/r/log".into(),
-    };
-    events::agent_msg(&mut app, &mut cmds, core_agent::Msg::Link(start));
+    let start = core_agent::Msg::start_agent(
+        "agent".into(),
+        Default::default(),
+        "/r".into(),
+        "/r/log".into(),
+    );
+    events::agent_msg(&mut app, &mut cmds, start);
     cmds.link.clear();
     told(&mut app, &mut cmds, vec![], vec![0]);
     let forgot = cmds
         .link
         .into_iter()
-        .any(|c| matches!(c, Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(agent::Cmd::Forget { key }))) if key == session_key(0)));
+        .any(|c| matches!(c, Cmd::Agent(c) if matches!(c.to_agent(), Some(agent::Cmd::Forget { key }) if *key == session_key(0))));
     assert!(forgot, "the agent forgets the session");
 }
 

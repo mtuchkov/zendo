@@ -2,7 +2,8 @@
 //! user sees a slot (COMP-3, COMP-7); its group, the sound, makes its call a chime in the music or
 //! the bell (COMP-8).
 use super::{App, Commands, SESSIONS};
-use crate::core::app::side_info::{id_of_key, key_of_id};
+use crate::core::agent::Agent;
+use crate::core::app::side_info::id_of_key;
 use crate::core::app::sound::sound_msg;
 use crate::core::app::{events, files, side_info, terminal};
 use crate::core::sound::Msg as SoundMsg;
@@ -47,7 +48,7 @@ fn fork_of_key(key: &str) -> Option<usize> {
 /// open, or the terminal of the fork is on the screen, and the terminal has the focus (ATTN-11,
 /// ATTN-13).
 pub(crate) fn sees_fork(app: &App, fork: usize) -> bool {
-    let key = key_of_id(fork);
+    let key = Agent::key_of_id(fork);
     let Some(parent) = app.agent.sides().session_of(&key) else {
         return false;
     };
@@ -104,7 +105,7 @@ pub(crate) fn turn_ended(app: &mut App, cmds: &mut Commands, n: usize) {
 /// The turn of the fork `fork` ended, or a question of it waits: while the user does not see the
 /// fork, it blinks through the slot of its parent (ATTN-13, ACT-11).
 fn fork_turn_ended(app: &mut App, cmds: &mut Commands, fork: usize) {
-    let Some(parent) = app.agent.sides().session_of(&key_of_id(fork)) else {
+    let Some(parent) = app.agent.sides().session_of(&Agent::key_of_id(fork)) else {
         return;
     };
     if !sees_fork(app, fork) {
@@ -148,7 +149,7 @@ pub(crate) fn attention_tick(app: &mut App, cmds: &mut Commands) {
     if !seen.is_empty() {
         sound_msg(app, cmds, SoundMsg::seen(seen));
     }
-    let gone = |f: usize| app.agent.sides().get(&key_of_id(f)).is_none();
+    let gone = |f: usize| app.agent.sides().get(&Agent::key_of_id(f)).is_none();
     let forks = app.sound.forks().into_iter();
     let forks: Vec<usize> = forks.filter(|f| gone(*f) || sees_fork(app, *f)).collect();
     if !forks.is_empty() {

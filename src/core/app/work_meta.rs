@@ -110,12 +110,19 @@ pub(crate) fn ask_meta(app: &mut App, cmds: &mut Commands, rel: String) {
     );
 }
 
-/// The metadata turn ended: the answer goes into the file.
-pub(crate) fn meta_done(app: &mut App, cmds: &mut Commands, job: RecapJob) {
-    let Some(meta) = job.meta else { return };
+/// The metadata turn of the file `rel` ended with `answer`, or the error `failed`: the answer goes
+/// into the file.
+pub(crate) fn meta_done(
+    app: &mut App,
+    cmds: &mut Commands,
+    rel: String,
+    meta: Meta,
+    answer: String,
+    failed: Option<String>,
+) {
     let Some(now) = app
         .docs
-        .body_of(&app.cfg.root.join(&job.rel))
+        .body_of(&app.cfg.root.join(&rel))
         .map(str::to_string)
     else {
         return;
@@ -124,11 +131,11 @@ pub(crate) fn meta_done(app: &mut App, cmds: &mut Commands, job: RecapJob) {
         app,
         cmds,
         agent::Msg::Jobs(jobs::Msg::Meta(MetaMsg::Done {
-            rel: job.rel,
+            rel,
             meta,
             now,
-            answer: job.buf,
-            failed: job.failed,
+            answer,
+            failed,
         })),
     );
 }

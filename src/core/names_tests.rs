@@ -1,6 +1,6 @@
 use super::{
-    Asked, Item, Items, MESSAGE_CHARS, MESSAGES, Msg, Names, Out, STEP_TIME, content, conversation,
-    due, pick, told,
+    Asked, Item, Items, MESSAGE_CHARS, MESSAGES, Msg, Names, Out, STEP_TIME, Told, content,
+    conversation, due, pick, told,
 };
 use crate::core::app::ToolUse;
 use crate::core::shared::items;
@@ -58,30 +58,27 @@ fn told_needs_a_question_and_a_complete_agent_message() {
     let q = Item::User("fix the parser".into());
     let m = Item::Agent("I look at the lexer.".into());
     assert_eq!(
-        told(&Items::from_iter([q.clone()]), true),
+        told(Items::from_iter([q.clone()]).told(true)),
         None,
         "no agent message"
     );
     assert_eq!(
-        told(&Items::from_iter([m.clone()]), false),
+        told(Items::from_iter([m.clone()]).told(false)),
         None,
         "no question"
     );
     assert_eq!(
-        told(&Items::from_iter([q.clone(), m.clone()]), true),
+        told(Items::from_iter([q.clone(), m.clone()]).told(true)),
         None,
         "the message still streams"
     );
     assert_eq!(
-        told(&Items::from_iter([q.clone(), m.clone()]), false),
+        told(Items::from_iter([q.clone(), m.clone()]).told(false)),
         Some(34),
         "the turn ended"
     );
     assert_eq!(
-        told(
-            &Items::from_iter([q.clone(), m.clone(), tools(&["Read a.rs"])]),
-            true
-        ),
+        told(Items::from_iter([q.clone(), m.clone(), tools(&["Read a.rs"])]).told(true)),
         Some(43),
         "a tool call ends the message; its title counts"
     );
@@ -132,6 +129,27 @@ fn the_conversation_has_the_first_and_the_last_messages() {
     assert_eq!(text.matches("\n\n").count(), MESSAGES - 1);
 }
 
+// COMP-4, NAMES-1: the component asks no name for a conversation with no question of the user, or
+// with no complete agent message yet, and keeps nothing of it.
+#[test]
+fn the_names_ask_only_for_a_told_conversation() {
+    let (t0, mut names) = (Instant::now(), Names::default());
+    let check = |asked, complete| Msg::Check {
+        n: 1,
+        id: "s".into(),
+        told: Told {
+            asked,
+            complete,
+            size: 50,
+        },
+        busy: None,
+        now: t0,
+    };
+    assert_eq!(names.update(check(false, true)), [], "no question");
+    assert_eq!(names.update(check(true, false)), [], "no complete message");
+    assert_eq!(names.asked("s"), None, "nothing is kept");
+}
+
 // COMP-4, NAMES-10: the component alone asks once for a conversation, and again only when it is
 // due; the time of the next question follows the last one.
 #[test]
@@ -140,7 +158,11 @@ fn the_names_ask_when_a_question_is_due() {
     let check = |size, now| Msg::Check {
         n: 1,
         id: "s".into(),
-        size,
+        told: Told {
+            asked: true,
+            complete: true,
+            size,
+        },
         busy: Some(t0),
         now,
     };

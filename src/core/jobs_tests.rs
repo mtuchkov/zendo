@@ -246,7 +246,7 @@ fn a_job_that_ended_answers_the_child_that_asked() {
     };
     let out = ended(&mut j, name, "k3", "Nora");
     assert!(
-        matches!(&out[..], [Out::NameAnswered(job)] if job.name == Some((2, "id".into())) && job.buf == "Nora"),
+        matches!(&out[..], [Out::NameAnswered { n: 2, id, answer }] if id == "id" && answer == "Nora"),
         "{out:?}"
     );
     assert!(j.has_no_job(), "no job is left");

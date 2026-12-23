@@ -11,47 +11,13 @@ use crate::core::{agent as core_agent, docs, editor, hold as core_hold, jobs, si
 
 /// A message of the agent group: the root does what the group cannot do alone (COMP-3).
 pub fn agent_msg(app: &mut App, cmds: &mut Commands, msg: core_agent::Msg) {
-    agent_step(app, cmds, msg);
+    let outs = agent_update(app, cmds, msg);
+    agent_said(app, cmds, outs);
 }
 
 /// A command for the agent: the link of the group sends it while the agent runs (ADR 0008).
 pub(crate) fn to_agent(app: &mut App, cmds: &mut Commands, cmd: agent::Cmd) {
     agent_msg(app, cmds, core_agent::Msg::send(cmd));
-}
-
-/// A question in the throwaway session `key`, with nothing beside its text: the link sets its name
-/// model first, while the agent runs (NAMES-12, NAMES-16).
-pub(crate) fn ask_throwaway(app: &mut App, cmds: &mut Commands, key: String, text: String) {
-    agent_msg(app, cmds, core_agent::Msg::throwaway(key, text));
-}
-
-/// Ask the light model with `ask` (`Msg::ask_name`, `Msg::ask_title`): the link asks it while a
-/// light model answers, else it gives the prompt back, for a throwaway session (NAMES-15,
-/// NAMES-16).
-pub(crate) fn ask_light(
-    app: &mut App,
-    cmds: &mut Commands,
-    ask: core_agent::Msg,
-) -> Option<String> {
-    let outs = agent_update(app, cmds, ask);
-    let (unasked, rest): (Vec<_>, Vec<_>) = outs
-        .into_iter()
-        .partition(|o| matches!(o, AgentOut::Unasked { .. }));
-    agent_said(app, cmds, rest);
-    unasked.into_iter().find_map(|o| {
-        if let AgentOut::Unasked { prompt, .. } = o {
-            Some(prompt)
-        } else {
-            None
-        }
-    })
-}
-
-/// A message of the agent group, and whether a question for a name or a title went: the ticks of
-/// the names and the titles ask one at a time.
-pub(crate) fn agent_step(app: &mut App, cmds: &mut Commands, msg: core_agent::Msg) -> bool {
-    let outs = agent_update(app, cmds, msg);
-    agent_said(app, cmds, outs)
 }
 
 /// A message of the agent group: the commands of the link and of the terminals go into their
@@ -233,9 +199,3 @@ fn on_exited(app: &mut App, cmds: &mut Commands, text: String) {
 #[path = "events_said.rs"]
 mod said;
 pub(crate) use said::agent_said;
-#[cfg(test)]
-pub(in crate::core::app) use said::jobs_said;
-
-#[cfg(test)]
-#[path = "events_tests.rs"]
-mod tests;

@@ -3,7 +3,7 @@
 //! sends the answers of its owner through a sink of that owner (ADR 0043).
 use super::sink::Sink;
 use super::sources::{EVERY, Watched, watched};
-use crate::core::app::BoardWatch;
+use crate::core::board_link::BoardWatch;
 use crate::core::{background, board_link};
 use crate::procs;
 use std::time::{Duration, Instant};

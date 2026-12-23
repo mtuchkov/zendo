@@ -1,8 +1,9 @@
 //! The agent group without the root (COMP-4, COMP-7, COMP-8): the out-messages that one child
 //! gives another stay in the group.
 use super::{Agent, Cmd, InputOut, Msg, Out, Start};
-use crate::core::app::{ChatMsg, ComposerMsg, Outgoing, RecapJob, ViewMsg};
+use crate::core::app::{ChatMsg, ComposerMsg, Outgoing, ViewMsg};
 use crate::core::board_link::BOARD_REQUEST;
+use crate::core::jobs::RecapJob;
 use crate::core::shared::Programs;
 use crate::core::shared::RecapInput;
 use crate::core::shared::agent;
@@ -18,21 +19,21 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-// COMP-7, CLAUDE-37, CLAUDE-38: the name of a pasted image goes from the link to the chip of the
-// chat input, with no message to the root.
+// COMP-7, CLAUDE-37, CLAUDE-38, CLAUDE-47: the name of a pasted image goes from the link to the chip
+// of the chat input of the session where the user pasted it, with no message to the root; the input
+// of another session does not change.
 #[test]
 fn the_name_of_an_image_reaches_its_chip_in_the_group() {
     let (mut g, path) = (Agent::default(), PathBuf::from("/tmp/a.png"));
-    g.chat.update(
-        ChatMsg::Input {
-            session: 0,
-            msg: ComposerMsg::AddChip {
-                base: "Image #1".into(),
-                context: None,
-                attach: Some(Attachment::Image(path.clone())),
-                at_end: false,
-            },
-        },
+    let chip = ComposerMsg::AddChip {
+        base: "Image #1".into(),
+        context: None,
+        attach: Some(Attachment::Image(path.clone())),
+        at_end: false,
+    };
+    g.update(Msg::input(2, chip), testing::now());
+    g.update(
+        Msg::input(0, ComposerMsg::TypeStr("other".into())),
         testing::now(),
     );
     let answer = link::News::Answer {
@@ -41,7 +42,8 @@ fn the_name_of_an_image_reaches_its_chip_in_the_group() {
     };
     let out = g.update(Msg::from(answer), testing::now());
     assert!(out.is_empty(), "{out:?}");
-    assert_eq!(g.chip_labels(0)[0], "⟦Image: red car⟧");
+    assert_eq!(g.chip_labels(2), ["⟦Image: red car⟧"]);
+    assert_eq!(g.input_text(0), "other");
 }
 
 // COMP-7, COMP-8, HANDOFF-3, HANDOFF-6, HANDOFF-11: a held turn that ends ends the hold; a stopped
@@ -207,14 +209,9 @@ fn the_group_asks_the_agent_in_order() {
         Msg::Link(link::Msg::NameModel(Some("light".into()))),
         testing::at(t0),
     )));
-    sent.extend(agent_commands(g.update(
-        Msg::Images(images::Msg::Pasted {
-            path: "/tmp/a.png".into(),
-            api: false,
-            sessions: true,
-        }),
-        testing::at(t0),
-    )));
+    sent.extend(agent_commands(
+        g.update(Msg::image_pasted("/tmp/a.png".into()), testing::at(t0)),
+    ));
     assert!(
         matches!(&sent[..], [agent::Cmd::Model { model, .. }, agent::Cmd::Prompt { .. }] if model == "light")
     );
@@ -314,12 +311,13 @@ fn a_throwaway_session_names_a_pasted_image_in_the_group() {
         },
         testing::now(),
     );
-    let pasted = images::Msg::Pasted {
-        path,
-        api: false,
-        sessions: true,
+    let ready = link::Msg::Ready {
+        name: "claude".into(),
+        images: true,
+        fork: true,
     };
-    let sent = agent_commands(g.update(Msg::Images(pasted), testing::at(t0)));
+    g.update(Msg::Link(ready), testing::at(t0));
+    let sent = agent_commands(g.update(Msg::image_pasted(path), testing::at(t0)));
     let [agent::Cmd::Prompt { key, .. }] = &sent[..] else {
         panic!("the prompt of the image: {sent:?}")
     };
@@ -886,7 +884,7 @@ fn the_group_lifts_the_outs_of_the_chat_input() {
 
 // WORK-2, WORK-9, WORK-18, ADR 0008, COMP-4 (#316): the group tells the root, as facts, whether the
 // agent can take a job, whether it is idle in the chat too, whether its job is the recap of a file,
-// and when an automatic recap can start.
+// and when an automatic recap can start: only while the agent is idle.
 #[test]
 fn the_group_tells_when_the_agent_can_take_a_job() {
     let (mut g, now) = (running(), Instant::now());
@@ -916,6 +914,8 @@ fn the_group_tells_when_the_agent_can_take_a_job() {
     g.update(Msg::Jobs(start), testing::at(now));
     assert!(!g.takes_job() && !g.idle(), "a job runs");
     assert!(g.writes_recap_of("a.md") && !g.writes_recap_of("b.md"));
+    assert_eq!(g.recap_at(now), None, "the agent is not idle");
+    g.update(Msg::Jobs(jobs::Msg::Drop), testing::at(now));
     assert_eq!(g.recap_at(now), Some(now));
     g.update(
         Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::AutoOff)),
@@ -1023,13 +1023,13 @@ fn the_group_tells_the_facts_of_the_light_model() {
         image: None,
     };
     g.update(Msg::Link(ask), testing::at(now));
-    assert!(g.asks_light_model() && g.title_asked(opened));
+    assert!(g.asks_light_model() && g.asks_title(opened));
     let answer = link::News::Answer {
         question,
         result: Ok("A title".into()),
     };
     g.update(Msg::from(answer), testing::at(now));
-    assert!(!g.asks_light_model() && !g.title_asked(opened));
+    assert!(!g.asks_light_model() && !g.asks_title(opened));
     let off = Start {
         name_model: None,
         naming_off: true,
@@ -1042,41 +1042,112 @@ fn the_group_tells_the_facts_of_the_light_model() {
     assert!(Agent::of(off).naming_off());
 }
 
-// NAMES-15, NAMES-16, COMP-3 (#314): the link decides where a question for a name or a title goes:
-// to the light model while one answers; else it goes back to the root unasked, with its words, for a
-// throwaway session.
+/// The group of an agent that told whether it copies a session.
+fn forks_told(fork: bool) -> Agent {
+    let mut g = running();
+    let ready = link::Msg::Ready {
+        name: "claude".into(),
+        images: true,
+        fork,
+    };
+    g.update(Msg::Link(ready), testing::now());
+    g
+}
+
+// ASIDE-6, COMP-3 (#314): the group refuses a side chat of an agent that copies no session: it
+// opens none and tells the root, which says why in the chat; another agent opens it.
 #[test]
-fn a_question_that_no_light_model_takes_goes_back_to_the_root() {
-    let (mut g, now) = (Agent::default(), Instant::now());
-    let question = link::Question::Name {
-        n: 0,
-        id: "s".into(),
-    };
-    let ask = || {
-        Msg::Link(link::Msg::AskApi {
-            question: question.clone(),
-            prompt: "which name".into(),
-            image: None,
-        })
-    };
-    let back = g.update(ask(), testing::at(now));
+fn the_group_refuses_a_side_chat_of_an_agent_that_copies_no_session() {
+    let open = || Msg::Sides(side_chats::Msg::Open { session: 0 });
+    let mut g = forks_told(false);
+    let outs = g.update(open(), testing::now());
     assert!(
-        matches!(&back[..], [Out::Unasked { question: q, prompt }] if *q == question && prompt == "which name"),
-        "{back:?}"
+        matches!(&outs[..], [Out::SideRefused(why)] if why.contains("no side chats")),
+        "{outs:?}"
     );
-    g.update(
-        Msg::from(link::News::ApiChecked(Some(api()))),
-        testing::at(now),
-    );
-    let asked = g.update(ask(), testing::at(now));
+    assert!(g.sides.of(0).is_empty());
+    let mut g = forks_told(true);
+    let outs = g.update(open(), testing::now());
     assert!(
-        matches!(
-            &asked[..],
-            [Out::LinkAsk(Cmd::Link(link::Cmd::AskApi { .. }))]
-        ),
-        "{asked:?}"
+        outs.iter().any(|o| matches!(o, Out::SideOpened { .. })),
+        "{outs:?}"
     );
-    assert!(g.asks_light_model());
+}
+
+/// The ask for the number of a fork of agent session `s`, and why the group refuses it, if it does.
+fn fork_refused(g: &mut Agent, s: usize) -> Option<&'static str> {
+    let ask = side_chats::Msg::AskNumber {
+        parent: s,
+        start: 0,
+        ticket: 1,
+    };
+    let outs = g.update(Msg::Sides(ask), testing::now());
+    match outs.as_slice() {
+        [Out::SideRefused(why)] => Some(why),
+        [Out::Ask(Cmd::Forks(_))] => None,
+        _ => panic!("a refusal or the ask of the number: {outs:?}"),
+    }
+}
+
+// FORK-9, ASIDE-22, COMP-3 (#314): the group asks no number for a fork that cannot open, and tells
+// the root why: the tab of the session that shows is a fork, its thread runs in its terminal, the
+// agent copies no session, or the session has 5 forks; else the ask goes to the runtime.
+#[test]
+fn the_group_refuses_a_fork_that_cannot_open() {
+    use crate::core::shared::session::{Fact, News, SLOTS, State};
+    use crate::text::session_ids as ids;
+    assert_eq!(fork_refused(&mut forks_told(true), 0), None);
+    let why = fork_refused(&mut forks_told(false), 0);
+    assert!(
+        why.is_some_and(|why| why.contains("cannot copy a session")),
+        "{why:?}"
+    );
+    let mut g = forks_told(true);
+    (0..side_chats::MOST).for_each(|n| {
+        let fork = side_chats::Msg::OpenFork {
+            session: 0,
+            id: ids::fork(0, n),
+            show: false,
+        };
+        g.update(Msg::Sides(fork), testing::now());
+    });
+    let why = fork_refused(&mut g, 0);
+    assert!(why.is_some_and(|why| why.contains("5 forks")), "{why:?}");
+    assert_eq!(
+        fork_refused(&mut g, 1),
+        None,
+        "the forks of another session"
+    );
+    let shown = side_chats::Msg::OpenFork {
+        session: 1,
+        id: ids::fork(1, 0),
+        show: true,
+    };
+    g.update(Msg::Sides(shown), testing::now());
+    let why = fork_refused(&mut g, 1);
+    assert!(
+        why.is_some_and(|why| why.contains("no forks of its own")),
+        "{why:?}"
+    );
+    let mut facts = vec![None; SLOTS];
+    facts[2] = Some(Fact {
+        state: State::Works,
+        pid: Some(7),
+        busy: true,
+        pending: None,
+        result: None,
+    });
+    let news = News {
+        facts,
+        ..News::default()
+    };
+    let terms = terms_io::Msg::News(terms_io::News::Terms(Box::new(news)));
+    g.update(Msg::Terms(terms), testing::now());
+    let why = fork_refused(&mut g, 2);
+    assert!(
+        why.is_some_and(|why| why.contains("runs in its terminal")),
+        "{why:?}"
+    );
 }
 
 // CLAUDE-37, COMP-7 (#314): a question for the name of an image that no light model takes stays in
@@ -1162,39 +1233,12 @@ fn the_board_answers_through_the_group() {
     );
 }
 
-// COMP-3, ADR 0021, BOARD-3, BOARD-22: the group gives the subscription of the board from its board
-// and the sessions that the root knows; none without a board.
-#[test]
-fn the_group_gives_the_watch_of_the_board() {
-    use board::SessionInfo;
-    let mut g = Agent::default();
-    let sessions = || {
-        vec![SessionInfo {
-            id: 0,
-            name: "one".into(),
-            state: "idle".into(),
-        }]
-    };
-    assert!(!g.has_board());
-    assert!(g.board_watch(sessions()).is_none());
-    g.update(
-        Msg::board_open(PathBuf::from("/b"), "zendo".into()),
-        testing::now(),
-    );
-    assert!(g.has_board());
-    let watch = g.board_watch(sessions()).expect("a board");
-    assert_eq!(watch.dir, Path::new("/b"));
-    assert_eq!(watch.repo, "zendo");
-    assert!(watch.posts.is_empty());
-    assert_eq!(watch.sessions, sessions());
-}
-
 // COMP-3, COMP-4, COMP-7, BOARD-10: the answer to a task of the board that no session took goes to
 // the board, whose command of the journal is the only out of the group: the reply that the board
 // tells stays in the group, and no answer goes to the agent.
 #[test]
 fn the_answer_to_a_task_of_the_board_gives_only_its_command() {
-    use crate::core::board_link::{self, BoardAsk, Session};
+    use crate::core::board_link::{self, BoardAsk};
     let mut g = running();
     g.update(
         Msg::board_open(PathBuf::from("/b"), "zendo".into()),
@@ -1208,15 +1252,7 @@ fn the_answer_to_a_task_of_the_board_gives_only_its_command() {
         Msg::from(board_link::Msg::Events(vec![line])),
         testing::now(),
     );
-    let ready = (0..app::SESSIONS)
-        .map(|id| Session {
-            id,
-            thread: None,
-            ready: true,
-            running: true,
-        })
-        .collect();
-    let tick = g.update(Msg::board_tick(ready, false), testing::now());
+    let tick = g.update(Msg::Settle(super::Settle::default()), testing::now());
     let request = tick.iter().find_map(|o| match o {
         Out::BoardAsk { request, .. } => Some(*request),
         _ => None,
