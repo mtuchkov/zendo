@@ -32,29 +32,24 @@ jobs:
         echo "TMPDIR=$TMPDIR"
     - name: Build the probe
       run: cargo test --test probe_216 --no-run
-    - name: Probe with /bin/sh
+    # The tests before 13b504a5 named the test folder by the link /var/folders/…: the command of
+    # the failure of run 49033008935 had that length.
+    - name: Probe with /bin/sh, the test folder by its link path
       continue-on-error: true
       env:
-        ZENDO_PROBE_DIR: ${{ runner.temp }}/probe-216/sh
+        ZENDO_PROBE_DIR: ${{ runner.temp }}/probe-216/sh-linked
+        ZENDO_PROBE_LINKED: "1"
+        ZENDO_PROBE_RUNS: "30"
+        ZENDO_PROBE_MODES: "0,1"
       run: cargo test --test probe_216 -- --ignored --nocapture
-    - name: Probe with bash --posix
+    # The end of the command on each column of its row: the folder name longer by 0 to 80.
+    - name: Probe with /bin/sh, each column of the end
       continue-on-error: true
       env:
-        ZENDO_PROBE_DIR: ${{ runner.temp }}/probe-216/bash-posix
-        ZENDO_PROBE_SHELL: bash-posix
-        ZENDO_PROBE_RUNS: "50"
+        ZENDO_PROBE_DIR: ${{ runner.temp }}/probe-216/sh-pads
+        ZENDO_PROBE_PADS: "0-80"
+        ZENDO_PROBE_MODES: "0,1"
       run: cargo test --test probe_216 -- --ignored --nocapture
-    - name: Probe with /bin/sh on a loaded machine
-      continue-on-error: true
-      env:
-        ZENDO_PROBE_DIR: ${{ runner.temp }}/probe-216/sh-loaded
-        ZENDO_PROBE_RUNS: "50"
-      run: |
-        n=$(sysctl -n hw.ncpu)
-        for _ in $(seq "$n"); do yes > /dev/null & done
-        cargo test --test probe_216 -- --ignored --nocapture || status=$?
-        kill $(jobs -p) || true
-        exit "${status:-0}"
     - name: Summaries
       if: always()
       run: tail -n 5 "${{ runner.temp }}"/probe-216/*/summary.txt || true

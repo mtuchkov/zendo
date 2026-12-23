@@ -24,7 +24,18 @@ use zendo::session::probe::{self, Event, Record};
 use zendo::text::terminal::shell;
 
 fn app_with(name: &str, program: &str) -> (PathBuf, App) {
-    let root = repo(name, &[("docs/notes/2026-11-12-a.md", "# A\n")]);
+    let root = if env::var("ZENDO_PROBE_LINKED").is_ok() {
+        // The test folder by the path of the temporary folder, not its real path: on macOS the
+        // link `/var/folders/…` of the tests before 13b504a5.
+        let d = env::temp_dir().join(format!("zendo-ui-{name}-{}", zendo::test_folder::tag()));
+        let _ = fs::remove_dir_all(&d);
+        common::make_repo(&d);
+        fs::create_dir_all(d.join("docs/notes")).unwrap();
+        fs::write(d.join("docs/notes/2026-11-12-a.md"), "# A\n").unwrap();
+        d
+    } else {
+        repo(name, &[("docs/notes/2026-11-12-a.md", "# A\n")])
+    };
     let home = root.join(".home");
     fs::create_dir_all(&home).unwrap();
     fs::write(home.join(".bashrc"), "").unwrap();
@@ -118,8 +129,8 @@ struct Run {
     screen: String,
 }
 
-fn one_run(program: &str) -> Run {
-    let (root, mut a, command) = two_results("out-again", program);
+fn one_run(program: &str, name: &str) -> Run {
+    let (root, mut a, command) = two_results(name, program);
     a.open_shell(2, &root);
     let mut texts = Vec::new();
     let mut failed = false;
@@ -255,12 +266,22 @@ async fn probe_216_wrapped_command() {
         .filter_map(|m| m.trim().parse::<usize>().ok())
     {
         probe::SPLIT.store(mode, std::sync::atomic::Ordering::SeqCst);
-        let (mut failed, mut kept_pass) = (0, false);
-        for k in 0..runs {
+        let (mut failed, mut kept_pass, mut done) = (0, false, 0);
+        // `ZENDO_PROBE_PADS=a-b`: one run for each pad from a to b, the folder name longer by the
+        // pad, so the end of the command falls on each column of its row.
+        let pads: Vec<usize> = match env::var("ZENDO_PROBE_PADS").ok().and_then(|p| {
+            let (a, b) = p.split_once('-')?;
+            Some((a.parse().ok()?, b.parse().ok()?))
+        }) {
+            Some((a, b)) => (a..=b).collect(),
+            None => vec![0; runs],
+        };
+        for (k, pad) in pads.into_iter().enumerate() {
+            let name = format!("out-again{}", "x".repeat(pad));
             probe::take();
-            let run = one_run(&program);
+            let run = one_run(&program, &name);
             let status = if run.failed { "FAIL" } else { "pass" };
-            let label = format!("mode{mode}-{k:03}-{status}");
+            let label = format!("mode{mode}-{k:03}-pad{pad:02}-{status}");
             lines.push(format!("{label} {}", summary(run.first.as_ref())));
             eprintln!("{}", lines.last().unwrap());
             if run.failed || !kept_pass {
@@ -272,8 +293,9 @@ async fn probe_216_wrapped_command() {
             }
             kept_pass |= !run.failed;
             failed += usize::from(run.failed);
+            done += 1;
         }
-        counts.push(format!("mode {mode}: {failed} of {runs} failed"));
+        counts.push(format!("mode {mode}: {failed} of {done} failed"));
     }
     lines.extend(counts.iter().cloned());
     fs::write(dir.join("summary.txt"), lines.join("\n") + "\n").unwrap();
