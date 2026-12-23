@@ -73,6 +73,7 @@ The tests are in `tests/tree_worktrees/doc_tabs.rs`.
 
 Retired: TABS-15 (keep the tab when the save fails): a tab change saves in the background (User, 2026-12-03).
 
-Tests that verify detailed requirements are in `tests/tree_worktrees/doc_tabs.rs`, `tests/ui_panes/tab_waits.rs`, `src/core/ui/theme_tests.rs`,
-`src/core/ui/tab_row_tests.rs`, `src/core/docs/tabs_tests.rs` and
-`src/core/docs/tabs/sessions_tests.rs`; each test names its requirements.
+Tests that verify detailed requirements are in `tests/tree_worktrees/doc_tabs.rs`,
+`tests/ui_panes/tab_waits.rs`, `src/core/shared/theme_tests.rs`, `src/core/ui/tab_row_tests.rs`,
+`src/core/docs/tabs_tests.rs` and `src/core/docs/tabs/sessions_tests.rs`; each test names its
+requirements.
