@@ -4,13 +4,13 @@
 //!
 //! - **A decision about X** is a function of `src/core` (a free function, a method or a default
 //!   method of a trait, without the unit tests) whose result or whose `&mut` parameter names a
-//!   message or a sink of messages: a struct or an enum of a component (never of `shared`) whose
-//!   name ends with `Cmd`, `Msg`, `Out`, `Cmds` or `Commands`, also inside a `Vec`, an `Option` or
-//!   a tuple (`Vec<Cmd>`, `&mut Vec<Out>`, `&mut Commands`), or an enum that wraps one in a variant
-//!   (a result `Round::Asked(Out)` of the module). A function whose body builds a message of any
-//!   component (an expression that names it, such as `y::Msg::Go`) decides too, also when it hands
-//!   that message to an `update` with no message in its signature (`fit_chat::settle_tail`,
-//!   `conflict::backup_failed`).
+//!   message or a sink of messages: a struct or an enum of a component, or an enum of `shared`,
+//!   whose name ends with `Cmd`, `Msg`, `Out`, `Cmds` or `Commands`, also inside a `Vec`, an
+//!   `Option` or a tuple (`Vec<Cmd>`, `&mut Vec<Out>`, `&mut Commands`), or an enum that wraps one
+//!   in a variant (a result `Round::Asked(Out)` of the module). A function whose body builds a
+//!   message of any component (an expression that names it, such as `y::Msg::Go`) decides too, also
+//!   when it hands that message to an `update` with no message in its signature
+//!   (`fit_chat::settle_tail`, `conflict::backup_failed`).
 //! - **The state of a component X** of `src/core` (`tea::owner`: the root too, never `shared`) is
 //!   each model of X (a type with an `update`, `Graph::models`) and each struct of X or of `shared`
 //!   that a struct of the state holds in a field, also through another one, where it owns behaviour
@@ -28,9 +28,9 @@
 //! no message, such as a view or a query, is no decision. A struct of `shared` in the state is
 //! state of no component here: a read of it names no X. Limits: the key counts a function that
 //! gives a message and reads X, whether or not the message depends on the read (a message sent on
-//! each call before the read counts too); a
-//! read moved into a helper of the root that gives no message, such as a query that a decision
-//! calls, hides it; and the graph sees only the reads that it can type (#251, #254).
+//! each call before the read counts too); a read moved into a helper of the root that gives no
+//! message, such as a query that a decision calls, hides it; and the graph sees only the reads that
+//! it can type (#251, #254).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::iter::successors;
@@ -44,14 +44,16 @@ use super::{Graph, Item, component, top};
 /// The ends of the names of a message and of a sink of messages.
 const MESSAGES: [&str; 5] = ["Cmd", "Msg", "Out", "Cmds", "Commands"];
 
-/// True for a message or a sink of messages: a struct or an enum of a component whose name ends
-/// with `Cmd`, `Msg`, `Out`, `Cmds` or `Commands`. A type of `shared` is none, as a record of a
-/// post of the board named `Msg`: `shared` holds no decision.
+/// True for a message or a sink of messages: a type whose name ends with `Cmd`, `Msg`, `Out`,
+/// `Cmds` or `Commands`, a struct or an enum of a component, or an enum of `shared`
+/// (`shared::agent::Cmd`). A struct of `shared` is a record, as a post of the board named `Msg`.
 fn message(graph: &Graph, node: usize) -> bool {
     let node = &graph.nodes[node];
-    let typed = matches!(node.kind, Kind::Struct | Kind::Enum);
     let named = MESSAGES.iter().any(|end| node.name.ends_with(end));
-    typed && named && owner(&node.module).is_some()
+    let typed = matches!(node.kind, Kind::Struct | Kind::Enum);
+    let of_component = owner(&node.module).is_some() && typed;
+    let shared_enum = component(&node.module) == Some("shared") && node.kind == Kind::Enum;
+    named && (of_component || shared_enum)
 }
 
 /// The enums that wrap a message in a variant, such as a result `Round::Asked(Out)` of a module.

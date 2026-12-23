@@ -49,9 +49,9 @@ action, a click, a paste, an answer, a tick. A message holds data only (MSG-6). 
 
 WHEN an event needs a change in another component, `update` returns an `Out` that tells what
 occurred, such as `Out::FileDeleted(path)` (COMP-3). The parent matches it and gives its other
-children their own messages (COMP-7). The component names no type of its parent or the root,
-changes no model but its own, and reads another model only through its `pub fn`s (COMP-2,
-ADR 0048).
+children their own messages (COMP-7). The component names no type of its parent, a sibling or
+the root, changes no model but its own, and reads another model only through its `pub fn`s
+(COMP-2, ADR 0048).
 
 Keys: `graph_core_cross_edges` (COMP-2), and `tea_edges_past_the_parent` (COMP-2, COMP-7, COMP-8)
 and `graph_foreign_reads` (COMP-2) as information with no gate (section 10). Where the parent is the
@@ -189,7 +189,9 @@ come first:
 2. **Decisions live with their data.** A function that gives a `Cmd`, a `Msg` or an out-message
    (also into `&mut Commands`, wrapped in a result enum of the module, or as a message of any
    component given to an `update`) from the state of component X lives in X, the component that
-   owns the data; a call of a forward of X (its whole result is the message) is no read. Key:
+   owns the data; a call of a forward of X (its whole result is the message) is no read. A message
+   is a type named `…Cmd`, `…Msg` or `…Out` of a component, or such an enum of `shared`
+   (`shared::agent::Cmd`); a record struct of `shared` is none. Key:
    `graph_decisions_outside_owner`.
 3. **Components only for local state.** A nested model, `Msg` and `update` with out-messages is
    for truly local state (a picker, a dropdown, a terminal); other parts are modules called from

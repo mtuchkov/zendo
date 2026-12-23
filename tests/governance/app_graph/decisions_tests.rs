@@ -196,3 +196,23 @@ fn a_record_of_shared_named_like_a_message_is_no_message() {
     );
     assert_eq!(items(&graph), Vec::<String>::new());
 }
+
+// ADR 0048, rule 2 (round 5 of the review): an enum of `shared` named as a command, a message or
+// an out-message (`shared::agent::Cmd`) is a message, unlike a record struct of `shared`.
+#[test]
+fn a_command_enum_of_shared_is_a_message() {
+    let methods = "pub fn c(&self) -> crate::core::shared::Cmd { if self.b.ready() { todo!() } else { todo!() } }\n";
+    let shared = "pub enum Cmd { Go }\n";
+    let graph = tree(
+        &[
+            ("core::app", &app(methods, "")),
+            ("core::b", B),
+            ("core::shared", shared),
+        ],
+        &[],
+    );
+    assert_eq!(
+        items(&graph),
+        ["src/core/app.rs:5  core::app::App::c → core/b (B.ready)"]
+    );
+}
