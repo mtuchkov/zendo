@@ -1,7 +1,7 @@
 use super::{input, take_attach, take_message, take_text};
 use crate::core::agent;
 use crate::core::agent::chat_input::Cmd as ChatCmd;
-use crate::core::agent::chat_input::window;
+use crate::core::agent::chat_input::composer::window;
 use crate::core::agent::transcript;
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;

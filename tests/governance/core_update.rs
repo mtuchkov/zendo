@@ -10,10 +10,11 @@ use std::path::{Path, PathBuf};
 use crate::core_source::paths;
 use crate::pillars;
 use std::collections::{BTreeMap, BTreeSet};
-use std::{fs, iter};
+use std::{env, fs, iter};
 use syn::ext::IdentExt;
 use syn::visit;
 use syn::visit::Visit;
+use zendo::test_folder;
 
 #[path = "core_update/cells.rs"]
 pub(crate) mod cells;
@@ -621,6 +622,48 @@ fn only_update_changes_the_model() {
         baseline,
         "`model_changers` in tests/core-baseline.toml is {baseline}, the code has {total}:\n{}",
         list.join("\n")
+    );
+}
+
+// MODEL-3 (#363): a child of a group has the files that it includes with `#[path]`, and theirs,
+// but its unit tests: so the model of `composer` is the type whose `update` sits in them.
+#[test]
+fn a_child_has_the_files_that_it_includes() {
+    let dir =
+        test_folder::own(env::temp_dir().join(format!("zendo-included-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let files = [
+        (
+            "c.rs",
+            "#[path = \"part.rs\"]\nmod part;\n#[cfg(test)]\n#[path = \"c_tests.rs\"]\nmod tests;\n",
+        ),
+        ("part.rs", "#[path = \"deep.rs\"]\nmod deep;\n"),
+        ("deep.rs", ""),
+        ("c_tests.rs", ""),
+    ];
+    for (name, text) in files {
+        fs::write(dir.join(name), text).unwrap();
+    }
+    let found = included(&dir.join("c.rs"));
+    let _ = fs::remove_dir_all(&dir);
+    assert_eq!(found, [dir.join("part.rs"), dir.join("deep.rs")]);
+    let composer: Vec<PathBuf> = components()
+        .into_iter()
+        .find(|(module, _)| module.last().is_some_and(|m| m == "composer"))
+        .map(|(_, files)| files)
+        .unwrap_or_default();
+    let folder = Path::new("src/core/agent/chat_input");
+    for name in ["at.rs", "composer_msg.rs", "composer_edit.rs", "window.rs"] {
+        assert!(
+            composer.contains(&folder.join(name)),
+            "{name}: {composer:?}"
+        );
+    }
+    assert!(
+        composer
+            .iter()
+            .all(|f| !f.to_string_lossy().ends_with("_tests.rs"))
     );
 }
 

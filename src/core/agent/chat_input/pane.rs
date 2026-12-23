@@ -4,7 +4,7 @@
 //! know their slot, the pane does.
 use super::{Cmd, Composer, ComposerMsg, ComposerOut, EditMsg, EditOut, News};
 use crate::core::agent::chat_input;
-use crate::core::agent::chat_input::window;
+use crate::core::agent::chat_input::composer::window;
 use crate::core::shared::agent::{Attachment, Command};
 use crate::core::shared::state::InputDraft;
 use crate::core::shared::{At, Chip, SESSIONS, Ticket};

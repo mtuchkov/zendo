@@ -1,5 +1,6 @@
 //! The chat inputs as the agent group publishes them, through the messages of the group (COMP-4).
-use crate::core::agent::chat_input::{ComposerMsg, Msg as ChatMsg, tools, window};
+use crate::core::agent::chat_input::composer::window;
+use crate::core::agent::chat_input::{ComposerMsg, Msg as ChatMsg, tools};
 use crate::core::agent::{Agent, Msg};
 use crate::core::shared::agent::{Attachment, Command, Event};
 use crate::core::shared::input_view::Picks;

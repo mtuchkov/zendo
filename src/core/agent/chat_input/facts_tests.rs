@@ -1,5 +1,6 @@
 //! The facts of the chat pane, after its messages (COMP-2, COMP-4).
-use crate::core::agent::chat_input::{ChatPane, ComposerMsg, EditMsg, Msg, tools, window};
+use crate::core::agent::chat_input::composer::window;
+use crate::core::agent::chat_input::{ChatPane, ComposerMsg, EditMsg, Msg, tools};
 use crate::core::shared::agent::{Attachment, Command};
 use crate::keys::ChatAct;
 use crate::testing;

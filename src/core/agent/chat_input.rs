@@ -18,5 +18,4 @@ pub use composer::at::{AT_ROWS, AtKey, AtPick};
 pub use composer::composer_edit::{EditMsg, EditOut, update};
 pub use composer::composer_msg::{Msg as ComposerMsg, Out as ComposerOut};
 pub use composer::slash::Slash;
-pub use composer::window;
 pub use pane::{ChatPane, Msg, Out};

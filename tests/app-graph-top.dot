@@ -92,7 +92,7 @@ digraph app_top {
   "board" -> "text" [label="3"];
   "core/agent" -> "core/board_link" [label="10"];
   "core/agent" -> "core/chat_input" [label="6"];
-  "core/agent" -> "core/composer" [label="6"];
+  "core/agent" -> "core/composer" [label="7"];
   "core/agent" -> "core/hold" [label="5"];
   "core/agent" -> "core/images" [label="7"];
   "core/agent" -> "core/jobs" [label="10"];
@@ -109,7 +109,7 @@ digraph app_top {
   "core/base_pick" -> "core/shared" [label="3"];
   "core/base_pick" -> "text" [label="4"];
   "core/board_link" -> "core/shared" [label="12"];
-  "core/chat_input" -> "core/composer" [label="12"];
+  "core/chat_input" -> "core/composer" [label="16"];
   "core/chat_input" -> "core/shared" [label="17"];
   "core/chat_input" -> "core/tools" [label="1"];
   "core/codenav" -> "core/comments" [label="4"];
@@ -184,7 +184,7 @@ digraph app_top {
   "core/root" -> "core/chat_input" [label="4"];
   "core/root" -> "core/codenav" [label="21"];
   "core/root" -> "core/codex_trust" [label="12"];
-  "core/root" -> "core/composer" [label="20"];
+  "core/root" -> "core/composer" [label="24"];
   "core/root" -> "core/conflicts" [label="9"];
   "core/root" -> "core/copies" [label="5"];
   "core/root" -> "core/docs" [label="161"];
