@@ -1,17 +1,13 @@
 //! The title of a new note in the float, joined with the app: the parent of the titles component
 //! (`crate::core::titles`) asks the agent or its API, and writes the title into the float or the
 //! file (COMP-7, docs/zendo/float-title.md).
-use super::{App, Local, RECAP_PREFIX, RecapJob};
+use super::{App, Local};
 use crate::core::app::{Commands, chat, events, files, files_apply, info, version};
 use crate::core::titles::{Msg as TitlesMsg, Out as TitlesOut, TitleJob, with_title};
-use crate::core::{agent, app, docs, editor, jobs, meta};
-use crate::text::fnv;
+use crate::core::{agent, app, docs, editor, meta};
 use crate::text::note_names;
 use chrono::DateTime;
 use std::path::{Path, PathBuf};
-
-/// The name of the throwaway session that writes titles.
-const TITLE_KEY: &str = "title";
 
 /// What the titles tell the root: ask for a title, or write it (COMP-3). True when it asked, or
 /// the question that it took had no float any more.
@@ -119,7 +115,7 @@ fn ask_for_float(app: &mut App, cmds: &mut Commands, job: TitleJob) -> bool {
         .edit_path()
         .map_or_else(|| "new note".to_string(), |p| info::rel(app, p));
     let text = app.docs.edit_text();
-    send_title(app, cmds, job, rel, text)
+    send_title(app, cmds, job, &rel, &text)
 }
 
 /// The question for the title of the note of a closed float in `path`.
@@ -128,44 +124,23 @@ fn ask_for_file(app: &mut App, cmds: &mut Commands, job: TitleJob, path: &Path) 
         return true;
     };
     let rel = info::rel(app, path);
-    send_title(app, cmds, job, rel, text)
+    send_title(app, cmds, job, &rel, &text)
 }
 
-/// The question for a title: the link asks the light model while one answers, else a throwaway
-/// session of the name model asks (FLOAT-18, NAMES-15, NAMES-16).
-fn send_title(
-    app: &mut App,
-    cmds: &mut Commands,
-    job: TitleJob,
-    rel: String,
-    text: String,
-) -> bool {
+/// The question for a title: the link asks the light model while one answers, else the agent group
+/// asks in a throwaway session of the name model (FLOAT-18, NAMES-15, NAMES-16).
+fn send_title(app: &mut App, cmds: &mut Commands, job: TitleJob, rel: &str, text: &str) -> bool {
     let prompt = meta::prompt(
         "TITLE: <the title>\n",
         &app.now.local.format("%Y-%m-%d").to_string(),
-        &rel,
-        &text,
+        rel,
+        text,
     );
-    let ask = agent::Msg::ask_title(job.opened, job.old.clone(), prompt);
-    let Some(prompt) = events::ask_light(app, cmds, ask) else {
-        return true;
-    };
-    let key = format!("{RECAP_PREFIX}{TITLE_KEY}");
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Start {
-            key: key.clone(),
-            job: Box::new(RecapJob {
-                rel,
-                hash: fnv::hash(&text),
-                text,
-                title: Some(job),
-                ..RecapJob::default()
-            }),
-        }),
+        agent::Msg::ask_title(job.opened, job.old, prompt),
     );
-    events::ask_throwaway(app, cmds, key, prompt);
     true
 }
 

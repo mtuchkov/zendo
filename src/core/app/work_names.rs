@@ -1,10 +1,10 @@
 //! The names of the agent sessions, joined with the app: the parent of the names component
 //! (`crate::core::names`) asks the agent or its API, and keeps the names in the state of the
 //! repository (COMP-7, NAMES-3).
-use super::{App, Instant, RECAP_PREFIX, RecapJob, title};
+use super::{App, Instant, title};
 use crate::core::app::{Commands, SESSIONS, cmd, events, session_key};
 use crate::core::names::{Msg as NamesMsg, NAME_PROMPT, Out as NamesOut, conversation, told};
-use crate::core::{agent, app, jobs, transcript};
+use crate::core::{agent, app, transcript};
 
 /// The name of agent session `n`, if its Claude session has one (NAMES-3).
 pub fn session_name(app: &App, n: usize) -> Option<String> {
@@ -124,7 +124,7 @@ pub(super) fn name_tick(app: &mut App, cmds: &mut Commands) -> bool {
 }
 
 /// Ask for the name of agent session `n` now: the link asks the light model while one answers,
-/// else a throwaway session asks (NAMES-15, NAMES-16).
+/// else the agent group asks in a throwaway session (NAMES-15, NAMES-16).
 fn ask_name(app: &mut App, cmds: &mut Commands, n: usize, id: String) {
     let Some(t) = app.agent.threads().get(&session_key(n)) else {
         return;
@@ -133,23 +133,7 @@ fn ask_name(app: &mut App, cmds: &mut Commands, n: usize, id: String) {
     let prompt = NAME_PROMPT
         .replace("{{TAKEN}}", &taken_names(app, n).join(", "))
         .replace("{{MESSAGES}}", &messages);
-    let ask = agent::Msg::ask_name(n, id.clone(), prompt);
-    let Some(prompt) = events::ask_light(app, cmds, ask) else {
-        return;
-    };
-    let key = format!("{RECAP_PREFIX}name {}", n + 1);
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Jobs(jobs::Msg::Start {
-            key: key.clone(),
-            job: Box::new(RecapJob {
-                name: Some((n, id)),
-                ..RecapJob::default()
-            }),
-        }),
-    );
-    events::ask_throwaway(app, cmds, key, prompt);
+    events::agent_msg(app, cmds, agent::Msg::ask_name(n, id, prompt));
 }
 
 /// The answer for the name of agent session `n`, of the light model or of a throwaway session: its

@@ -3,6 +3,7 @@
 //! chat inputs, the message board, the waiting view, and the names, titles and names of pasted
 //! images that the name model writes. They send each other out-messages, so they have one parent
 //! below the root.
+mod asks;
 mod cmd;
 mod event;
 mod input;
@@ -240,7 +241,8 @@ impl Agent {
 
     /// What the link tells: a command goes up as a command of the group, the search for the light
     /// models with the commands of the root (COMP-6); the answer for the name of a pasted image goes
-    /// to the image names (CLAUDE-37).
+    /// to the image names (CLAUDE-37); a question that no light model took goes to a throwaway
+    /// session (NAMES-16).
     fn link_said(&mut self, o: link::Out, at: At, out: &mut Vec<Out>) {
         match o {
             link::Out::Flash(text) => out.push(Out::Flash(text)),
@@ -248,13 +250,9 @@ impl Agent {
             link::Out::Find(find) => out.push(Out::Ask(Cmd::Link(link::Cmd::FindApi(find)))),
             link::Out::Hints(api) => out.push(Out::Hints(api)),
             link::Out::Light { api, checking } => out.push(Out::Light { api, checking }),
-            // The image names ask the light model only while one answers: an image that it did
-            // not ask gets no name, as with no way to ask (CLAUDE-37).
-            link::Out::Unasked {
-                question: link::Question::Image(_),
-                ..
-            } => {}
-            link::Out::Unasked { question, prompt } => out.push(Out::Unasked { question, prompt }),
+            link::Out::Unasked { question, prompt } => {
+                asks::unasked(self, question, prompt, at, out)
+            }
             link::Out::Named { n, id, answer } => out.push(Out::Named { n, id, answer }),
             link::Out::Titled {
                 opened,

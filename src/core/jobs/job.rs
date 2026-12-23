@@ -1,9 +1,9 @@
-//! The jobs of the agent in the background: recaps, titles, reviews.
-
+//! The job of the agent in the background: a recap, a review, a title and front matter, the name
+//! of an agent session or the title of a float (ADR 0008).
 use crate::core::meta::Meta;
-pub use crate::core::recaps::{AUTO_PER_HOUR, AUTO_REST, IDLE};
 use crate::core::titles::TitleJob;
 
+/// The job of the agent in the background, and its answer so far.
 #[derive(Clone, Debug, Default)]
 pub struct RecapJob {
     pub rel: String,
@@ -31,5 +31,5 @@ impl RecapJob {
 }
 
 #[cfg(test)]
-#[path = "jobs_tests.rs"]
+#[path = "job_tests.rs"]
 mod tests;

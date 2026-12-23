@@ -171,19 +171,14 @@ fn the_requests_of_the_group_wrap_the_messages_of_the_link_and_of_the_images() {
     ));
 }
 
-// COMP-2, COMP-5, ADR 0008, NAMES-16: the root sends a command to the agent, asks in a throwaway
-// session, tells that the agent went down and finds the light models through the group, and names
-// no type of the link.
+// COMP-2, COMP-5, ADR 0008: the root sends a command to the agent, tells that the agent went down
+// and finds the light models through the group, and names no type of the link.
 #[test]
 fn the_requests_of_the_group_wrap_the_messages_of_the_link_to_the_agent() {
     use crate::core::shared::agent::Cmd as AgentCmd;
     use crate::core::shared::profile::Kind;
     let forget = Msg::send(AgentCmd::Forget { key: "k".into() });
     assert!(matches!(forget, Msg::Link(link::Msg::Send(AgentCmd::Forget { key })) if key == "k"));
-    let asked = Msg::throwaway("(recap) name 1".into(), "which name".into());
-    assert!(
-        matches!(asked, Msg::Link(link::Msg::Throwaway { key, text, attach }) if key == "(recap) name 1" && text == "which name" && attach.is_empty())
-    );
     assert!(
         matches!(Msg::agent_down("gone".into()), Msg::Link(link::Msg::Down(why)) if why == "gone")
     );
@@ -216,23 +211,6 @@ fn the_group_builds_the_questions_for_a_name_and_a_title() {
             prompt,
             image: None,
         }) if at == opened && old == "Old" && prompt == "title it"
-    ));
-}
-
-// COMP-4, NAMES-16: where no light model answers, the question for a name comes back to the root
-// with its prompt, for a throwaway session.
-#[test]
-fn a_name_that_no_light_model_takes_comes_back_with_its_prompt() {
-    use crate::core::agent::{Agent, Out};
-    use crate::testing;
-    let mut g = Agent::default();
-    let outs = g.update(
-        Msg::ask_name(0, "c".into(), "name it".into()),
-        testing::now(),
-    );
-    assert!(matches!(
-        outs.as_slice(),
-        [Out::Unasked { question: link::Question::Name { n: 0, .. }, prompt }] if prompt == "name it"
     ));
 }
 

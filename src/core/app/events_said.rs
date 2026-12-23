@@ -47,7 +47,6 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             | AgentOut::Titles(_)
             | AgentOut::Jobs(_)
             | AgentOut::Hints(_)
-            | AgentOut::Unasked { .. }
             | AgentOut::Light { .. }
             | AgentOut::Named { .. }
             | AgentOut::Titled { .. }) => asked |= answers_said(app, cmds, out),
@@ -182,9 +181,6 @@ fn answers_said(app: &mut App, cmds: &mut Commands, out: AgentOut) -> bool {
         // of the light model for a name and a title go where the answers of a throwaway session
         // go (NAMES-10, FLOAT-19).
         AgentOut::Hints(api) => new::hints_found(app, cmds, api),
-        // Cannot be reached: only `ask_light` asks the light model from the root, and it takes
-        // the question that the link did not ask; the group keeps that of an image.
-        AgentOut::Unasked { .. } => {}
         // The backups keep the light model that explains lost changes (WRITE-20).
         AgentOut::Light { api, checking } => conflict::light(app, cmds, api, checking),
         AgentOut::Named { n, id, answer } => work::named(app, cmds, n, id, &answer),
@@ -209,9 +205,18 @@ pub(in crate::core::app) fn jobs_said(app: &mut App, cmds: &mut Commands, out: j
     match out {
         // The group told the agent to forget the throwaway session already.
         Out::Ended { .. } => {}
-        Out::MetaAnswered(job) => work::meta_done(app, cmds, *job),
-        Out::TitleAnswered(job) => work::title_job_answered(app, cmds, *job),
-        Out::NameAnswered(job) => work::name_job_answered(app, cmds, *job),
+        Out::MetaAnswered {
+            rel,
+            meta,
+            answer,
+            failed,
+        } => work::meta_done(app, cmds, rel, meta, answer, failed),
+        Out::TitleAnswered {
+            job,
+            answer,
+            failed,
+        } => work::title_job_answered(app, cmds, job, &answer, failed),
+        Out::NameAnswered { n, id, answer } => work::named(app, cmds, n, id, &answer),
         Out::RecapAsked => work::recap_asked(app, cmds),
         Out::RecapAuto => work::recap_auto(app, cmds),
         Out::RecapStart { input, auto } => work::start_recap(app, cmds, input, auto),

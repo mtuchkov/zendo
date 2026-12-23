@@ -19,34 +19,6 @@ pub(crate) fn to_agent(app: &mut App, cmds: &mut Commands, cmd: agent::Cmd) {
     agent_msg(app, cmds, core_agent::Msg::send(cmd));
 }
 
-/// A question in the throwaway session `key`, with nothing beside its text: the link sets its name
-/// model first, while the agent runs (NAMES-12, NAMES-16).
-pub(crate) fn ask_throwaway(app: &mut App, cmds: &mut Commands, key: String, text: String) {
-    agent_msg(app, cmds, core_agent::Msg::throwaway(key, text));
-}
-
-/// Ask the light model with `ask` (`Msg::ask_name`, `Msg::ask_title`): the link asks it while a
-/// light model answers, else it gives the prompt back, for a throwaway session (NAMES-15,
-/// NAMES-16).
-pub(crate) fn ask_light(
-    app: &mut App,
-    cmds: &mut Commands,
-    ask: core_agent::Msg,
-) -> Option<String> {
-    let outs = agent_update(app, cmds, ask);
-    let (unasked, rest): (Vec<_>, Vec<_>) = outs
-        .into_iter()
-        .partition(|o| matches!(o, AgentOut::Unasked { .. }));
-    agent_said(app, cmds, rest);
-    unasked.into_iter().find_map(|o| {
-        if let AgentOut::Unasked { prompt, .. } = o {
-            Some(prompt)
-        } else {
-            None
-        }
-    })
-}
-
 /// A message of the agent group, and whether a question for a name or a title went: the ticks of
 /// the names and the titles ask one at a time.
 pub(crate) fn agent_step(app: &mut App, cmds: &mut Commands, msg: core_agent::Msg) -> bool {

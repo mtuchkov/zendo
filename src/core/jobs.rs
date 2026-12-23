@@ -2,13 +2,16 @@
 //! a time in a throwaway session (a recap, a review, a title and front matter, a name, a title of
 //! a float), and the components that decide which job comes: the recaps, the reviews and the
 //! metadata. The parent asks the agent and does what an answer brings (COMP-7).
-use crate::core::app::RecapJob;
-use crate::core::meta::{self, Metadata};
+use crate::core::meta::{self, Meta, Metadata};
 use crate::core::recaps::{self, Recaps};
 use crate::core::reviews::{self, Reviews};
 use crate::core::shared::{At, RecapInput};
+use crate::core::titles::TitleJob;
+pub use job::RecapJob;
 use std::iter;
 use std::time::Instant;
+
+mod job;
 
 /// The job of the agent, and the components that wait for it.
 #[derive(Default)]
@@ -62,12 +65,26 @@ pub enum Out {
     Ended {
         key: String,
     },
-    /// The answer of a job that ended, for the part of the root that asked: the metadata of a
-    /// file, the title of a float, the name of an agent session. The jobs give the answer of a
-    /// review and of a recap to their own children.
-    MetaAnswered(Box<RecapJob>),
-    TitleAnswered(Box<RecapJob>),
-    NameAnswered(Box<RecapJob>),
+    /// The answer of a job that ended, for the part of the root that asked: the metadata `meta`
+    /// of the file `rel`, the title of a float, the name of agent session `n` whose Claude session
+    /// is `id`; `failed`: the error of the turn. The jobs give the answer of a review and of a
+    /// recap to their own children.
+    MetaAnswered {
+        rel: String,
+        meta: Meta,
+        answer: String,
+        failed: Option<String>,
+    },
+    TitleAnswered {
+        job: TitleJob,
+        answer: String,
+        failed: Option<String>,
+    },
+    NameAnswered {
+        n: usize,
+        id: String,
+        answer: String,
+    },
     /// What the recaps tell (COMP-3): the recap of the file waits, and the agent has to run;
     /// find the files for an automatic recap; ask the agent for the recap of `input`; keep `text`
     /// as the recap of `rel`, of the text `of_text` with the hash `of_hash`; a line for the status
@@ -194,15 +211,37 @@ impl Jobs {
     /// The answer of the job that ended goes to the child that asked, a review or a recap; the
     /// answers for the root go up (COMP-3, COMP-7).
     fn answered(&mut self, job: RecapJob, at: At) -> Vec<Out> {
-        let RecapJob {
-            meta, title, name, ..
-        } = &job;
-        match (meta.is_some(), title.is_some(), name.is_some()) {
-            (true, ..) => vec![Out::MetaAnswered(Box::new(job))],
-            (_, true, _) => vec![Out::TitleAnswered(Box::new(job))],
-            (.., true) => vec![Out::NameAnswered(Box::new(job))],
-            _ => self.answered_here(job, at),
-        }
+        let answer = match job {
+            RecapJob {
+                meta: Some(meta),
+                rel,
+                buf,
+                failed,
+                ..
+            } => Out::MetaAnswered {
+                rel,
+                meta,
+                answer: buf,
+                failed,
+            },
+            RecapJob {
+                title: Some(job),
+                buf,
+                failed,
+                ..
+            } => Out::TitleAnswered {
+                job,
+                answer: buf,
+                failed,
+            },
+            RecapJob {
+                name: Some((n, id)),
+                buf,
+                ..
+            } => Out::NameAnswered { n, id, answer: buf },
+            job => return self.answered_here(job, at),
+        };
+        vec![answer]
     }
 
     /// The answer of a review or of a recap goes to the child that asked.

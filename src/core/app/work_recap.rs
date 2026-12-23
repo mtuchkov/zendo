@@ -4,6 +4,7 @@ use super::{
 };
 use crate::core::app::{Commands, chat, cmd, events, info, work};
 use crate::core::recaps::Msg as RecapsMsg;
+use crate::core::titles::TitleJob;
 use crate::core::{agent, app, jobs, meta as core_meta, reviews};
 use crate::text::fnv;
 use std::path::{Path, PathBuf};
@@ -195,18 +196,16 @@ pub(crate) fn keep_recap(
     info::flash(app, format!("recap ready: {title}"));
 }
 
-/// The title of the float that a job asked for came (FLOAT-19).
-pub(crate) fn title_job_answered(app: &mut App, cmds: &mut Commands, job: RecapJob) {
-    if let Some(tj) = job.title {
-        title::titled(app, cmds, tj, &job.buf, job.failed);
-    }
-}
-
-/// The name of the agent session that a job asked for came (NAMES-1).
-pub(crate) fn name_job_answered(app: &mut App, cmds: &mut Commands, job: RecapJob) {
-    if let Some((n, id)) = job.name {
-        names::named(app, cmds, n, id, &job.buf);
-    }
+/// The title of the float that a job asked for came, `answer`, or the error `failed` of its turn
+/// (FLOAT-19).
+pub(crate) fn title_job_answered(
+    app: &mut App,
+    cmds: &mut Commands,
+    job: TitleJob,
+    answer: &str,
+    failed: Option<String>,
+) {
+    title::titled(app, cmds, job, answer, failed);
 }
 
 /// The recap prompt: the file, and its changes against git HEAD, or else its last commit (WORK-12).

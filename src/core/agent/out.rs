@@ -10,7 +10,7 @@ use crate::core::shared::question::Question;
 use crate::core::shared::session::Message;
 use crate::core::shared::state::InputDraft;
 use crate::core::shared::{Chip, Ticket};
-use crate::core::{jobs, link, names, terms_io, titles};
+use crate::core::{jobs, names, terms_io, titles};
 use chrono::{DateTime, Local};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -222,12 +222,6 @@ pub enum Out {
     Light {
         api: Option<Api>,
         checking: bool,
-    },
-    /// No light model answers: the link did not ask `question`, whose words were `prompt`; the
-    /// root asks in a throwaway session (NAMES-15, NAMES-16).
-    Unasked {
-        question: link::Question,
-        prompt: String,
     },
     /// The answer of the light model for the name of agent session `n`, whose Claude session is
     /// `id`; empty after an error (NAMES-10).

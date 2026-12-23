@@ -23,8 +23,7 @@ pub(crate) use meta::ask_for_meta;
 pub(crate) use meta::{ask_meta, meta_done, meta_write};
 pub(crate) use names::{name_at, named, names_said};
 pub(crate) use recap::{
-    keep_recap, name_job_answered, recap_asked, recap_at, recap_auto, recap_tick, start_recap,
-    title_job_answered,
+    keep_recap, recap_asked, recap_at, recap_auto, recap_tick, start_recap, title_job_answered,
 };
 pub use review::{
     REVIEW_CHORD, REVIEW_LINES, Review, Reviews, drop_old_review, parse_review, review_key,
@@ -34,9 +33,10 @@ pub(crate) use review::{review_hint, review_now, start_review};
 pub(crate) use title::{title_answered, title_on_close, titles_said};
 
 use crate::core::app::{
-    App, Commands, ComposerMsg, DELTA_QUESTION, Focus, Mode, RecapJob, Task, chat, cmd, events,
-    files_apply, fit, info, library, side_info, tree,
+    App, Commands, ComposerMsg, DELTA_QUESTION, Focus, Mode, Task, chat, cmd, events, files_apply,
+    fit, info, library, side_info, tree,
 };
+use crate::core::jobs::RecapJob;
 use crate::core::shared::agent::Cmd;
 use crate::core::shared::state::{Recap, Snapshot};
 use crate::core::shared::{RECAP_PREFIX, RecapInput};

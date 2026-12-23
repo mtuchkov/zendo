@@ -69,26 +69,16 @@ impl Msg {
         Msg::Link(link::Msg::Send(cmd))
     }
 
-    /// Ask the agent `text` in the throwaway session `key`, with nothing beside it: the link sets
-    /// its name model first, while the agent runs (NAMES-12, NAMES-16).
-    pub fn throwaway(key: String, text: String) -> Msg {
-        Msg::Link(link::Msg::Throwaway {
-            key,
-            text,
-            attach: Vec::new(),
-        })
-    }
-
     /// Ask the light model for the name of agent session `n`, whose Claude session is `id`, with
-    /// `prompt`; where none answers, the group gives the prompt back (`Out::Unasked`) (NAMES-15,
+    /// `prompt`; where none answers, the group asks the agent in a throwaway session (NAMES-15,
     /// NAMES-16).
     pub fn ask_name(n: usize, id: String, prompt: String) -> Msg {
         Msg::ask_light(link::Question::Name { n, id }, prompt)
     }
 
     /// Ask the light model for the title of the float that opened at `opened`, whose title of the
-    /// agent is `old`, with `prompt`; where none answers, the group gives the prompt back
-    /// (`Out::Unasked`) (FLOAT-18, FLOAT-19, NAMES-15, NAMES-16).
+    /// agent is `old`, with `prompt`; where none answers, the group asks the agent in a throwaway
+    /// session (FLOAT-18, FLOAT-19, NAMES-15, NAMES-16).
     pub fn ask_title(opened: DateTime<Local>, old: Option<String>, prompt: String) -> Msg {
         Msg::ask_light(link::Question::Title { opened, old }, prompt)
     }
