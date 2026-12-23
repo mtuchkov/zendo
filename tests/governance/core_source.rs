@@ -807,7 +807,7 @@ fn each_event_goes_through_update() {
 }
 
 /// The lines of each component of `src/core` that name its parent, the root, or a sibling: the
-/// parents (`agent`, `codenav`, `docs`, `jobs`, `leaving`, `look`, and the group of each pillar,
+/// parents (`agent`, `docs`, `jobs`, `leaving`, `look`, and the group of each pillar,
 /// `crate::pillars`) and the modules of the root (`app`, `ui`, `work`) are not components.
 fn neighbors() -> Vec<(String, usize)> {
     let (files, components) = component_files();

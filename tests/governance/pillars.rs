@@ -41,6 +41,15 @@ pub fn is_child(pillar: &str, child: &str) -> bool {
 /// The component of a module of the core, given by its names after `core`: a child of a pillar
 /// (`media`, `music`, `model` gives `music`), else its first name.
 pub fn component_in_core(names: &[String]) -> Option<&str> {
+    component_in(children(), names)
+}
+
+/// `component_in_core` with `pillars`, each pillar and its child components.
+pub fn component_in<'a>(
+    pillars: &BTreeMap<String, BTreeSet<String>>,
+    names: &'a [String],
+) -> Option<&'a str> {
+    let is_child = |p: &String, c: &String| pillars.get(p).is_some_and(|kids| kids.contains(c));
     match names {
         [pillar, child, ..] if is_child(pillar, child) => Some(child),
         [first, ..] => Some(first),
