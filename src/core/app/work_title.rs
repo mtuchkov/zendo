@@ -1,6 +1,6 @@
 //! The title of a new note in the float, joined with the app: the parent of the titles component
-//! (`crate::core::agent::titles`) asks the agent or its API, and writes the title into the float or the
-//! file (COMP-7, docs/zendo/float-title.md).
+//! (`crate::core::agent::titles`) asks the agent or its API, and writes the title into the float or
+//! the file (COMP-7, docs/zendo/float-title.md).
 use super::{App, Local};
 use crate::core::agent::meta;
 use crate::core::agent::titles::{Msg as TitlesMsg, Out as TitlesOut, with_title};

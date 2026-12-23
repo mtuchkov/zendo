@@ -1,6 +1,6 @@
 //! The chat threads of the agent sessions: their items, their turns and their queues (ADR 0008).
-//! The transcript component (`crate::core::agent::transcript`) changes them; the view of the chat pane
-//! is `ChatView`. The threads do not see the app.
+//! The transcript component (`crate::core::agent::transcript`) changes them; the view of the chat
+//! pane is `ChatView`. The threads do not see the app.
 use super::Thread;
 use crate::core::shared::Items;
 use std::collections::HashMap;

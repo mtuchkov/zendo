@@ -1,6 +1,7 @@
 //! What the link, the hold and the jobs tell, routed in the group (COMP-3, COMP-7): an
 //! out-message for a sibling goes back into the group as its message, the rest goes up to the
-//! root.
+//! root. `Agent::image_said` stays in `mod.rs`: here its use of `images::IMAGE_PROMPT` would add
+//! the pair `said::fn → images::fn` to `graph_core_cross_edges`, with no new dependency.
 use super::{Agent, Cmd, Msg, Out, asks, hold, images, jobs, link};
 use crate::core::shared::{At, agent};
 
