@@ -19,21 +19,19 @@ fn the_name_of_an_image_is_short_lowercase_words() {
     assert_eq!(image_name("\n...\n"), None);
 }
 
-// COMP-4, ADR 0008, CLAUDE-37, NAMES-15: the API names the image when it answers; else a throwaway
-// session does, where the agent takes images; its answer comes in parts and goes with the turn.
+// COMP-4, ADR 0008, CLAUDE-37, NAMES-15: the light model is asked first; where none took the
+// question, a throwaway session names the image; its answer comes in parts and goes with the turn.
 #[test]
 fn the_name_of_an_image_comes_in_parts() {
     let (mut m, path) = (ImageNames::default(), PathBuf::from("/tmp/a.png"));
-    let pasted = |api, sessions| Msg::Pasted {
-        path: path.clone(),
-        api,
-        sessions,
-    };
-    assert_eq!(m.update(pasted(true, true)), [Out::AskApi(path.clone())]);
-    assert_eq!(m.update(pasted(false, false)), [], "no way to ask");
+    assert_eq!(
+        m.update(Msg::Pasted(path.clone())),
+        [Out::AskApi(path.clone())]
+    );
+    assert!(m.idle(), "no throwaway session yet");
     let key = format!("{IMAGE_PREFIX}/tmp/a.png");
     assert_eq!(
-        m.update(pasted(false, true)),
+        m.update(Msg::Unasked(path.clone())),
         [Out::Ask {
             key: key.clone(),
             path: path.clone()

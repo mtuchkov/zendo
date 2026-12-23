@@ -88,10 +88,10 @@ impl Agent {
         self.link.naming_off()
     }
 
-    /// A question to the light model for the title of the float that opened at `opened` has no
-    /// answer yet (FLOAT-19).
-    pub fn title_asked(&self, opened: chrono::DateTime<chrono::Local>) -> bool {
-        self.link.asks_title(opened)
+    /// A question for the title of the float that opened at `opened` runs: to the light model, or
+    /// in the throwaway session of a job (FLOAT-19).
+    pub fn asks_title(&self, opened: chrono::DateTime<chrono::Local>) -> bool {
+        self.link.asks_title(opened) || self.jobs.asks_title(opened)
     }
 
     /// The agent can take a job in the background: it runs, told its name, has no job, and no

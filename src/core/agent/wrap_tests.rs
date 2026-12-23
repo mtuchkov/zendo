@@ -127,7 +127,7 @@ fn the_group_names_the_open_question_for_a_title() {
         now,
     );
     g.update(Msg::from(link::News::ApiChecked(Some(api()))), now);
-    assert!(!g.title_asked(opened));
+    assert!(!g.asks_title(opened));
     g.update(
         Msg::Link(link::Msg::AskApi {
             question: link::Question::Title { opened, old: None },
@@ -136,8 +136,8 @@ fn the_group_names_the_open_question_for_a_title() {
         }),
         now,
     );
-    assert!(g.title_asked(opened));
-    assert!(!g.title_asked(opened + chrono::Duration::seconds(1)));
+    assert!(g.asks_title(opened));
+    assert!(!g.asks_title(opened + chrono::Duration::seconds(1)));
     g.update(
         Msg::from(link::News::Answer {
             question: link::Question::Title { opened, old: None },
@@ -145,7 +145,7 @@ fn the_group_names_the_open_question_for_a_title() {
         }),
         now,
     );
-    assert!(!g.title_asked(opened));
+    assert!(!g.asks_title(opened));
 }
 
 // COMP-5, ZENDO-2: the group requests wrap the message of their child.
@@ -162,12 +162,8 @@ fn the_requests_of_the_group_wrap_the_messages_of_the_link_and_of_the_images() {
         matches!(start, Msg::Link(link::Msg::StartFor { when: link::Need::Titles, command, .. }) if command == "agent")
     );
     assert!(matches!(
-        Msg::image_pasted(path, true, false),
-        Msg::Images(images::Msg::Pasted {
-            api: true,
-            sessions: false,
-            ..
-        })
+        Msg::image_pasted(path.clone()),
+        Msg::Images(images::Msg::Pasted(p)) if p == path
     ));
 }
 

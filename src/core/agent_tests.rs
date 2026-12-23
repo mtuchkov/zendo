@@ -208,14 +208,9 @@ fn the_group_asks_the_agent_in_order() {
         Msg::Link(link::Msg::NameModel(Some("light".into()))),
         testing::at(t0),
     )));
-    sent.extend(agent_commands(g.update(
-        Msg::Images(images::Msg::Pasted {
-            path: "/tmp/a.png".into(),
-            api: false,
-            sessions: true,
-        }),
-        testing::at(t0),
-    )));
+    sent.extend(agent_commands(
+        g.update(Msg::image_pasted("/tmp/a.png".into()), testing::at(t0)),
+    ));
     assert!(
         matches!(&sent[..], [agent::Cmd::Model { model, .. }, agent::Cmd::Prompt { .. }] if model == "light")
     );
@@ -315,12 +310,13 @@ fn a_throwaway_session_names_a_pasted_image_in_the_group() {
         },
         testing::now(),
     );
-    let pasted = images::Msg::Pasted {
-        path,
-        api: false,
-        sessions: true,
+    let ready = link::Msg::Ready {
+        name: "claude".into(),
+        images: true,
+        fork: true,
     };
-    let sent = agent_commands(g.update(Msg::Images(pasted), testing::at(t0)));
+    g.update(Msg::Link(ready), testing::at(t0));
+    let sent = agent_commands(g.update(Msg::image_pasted(path), testing::at(t0)));
     let [agent::Cmd::Prompt { key, .. }] = &sent[..] else {
         panic!("the prompt of the image: {sent:?}")
     };
@@ -1024,13 +1020,13 @@ fn the_group_tells_the_facts_of_the_light_model() {
         image: None,
     };
     g.update(Msg::Link(ask), testing::at(now));
-    assert!(g.asks_light_model() && g.title_asked(opened));
+    assert!(g.asks_light_model() && g.asks_title(opened));
     let answer = link::News::Answer {
         question,
         result: Ok("A title".into()),
     };
     g.update(Msg::from(answer), testing::at(now));
-    assert!(!g.asks_light_model() && !g.title_asked(opened));
+    assert!(!g.asks_light_model() && !g.asks_title(opened));
     let off = Start {
         name_model: None,
         naming_off: true,

@@ -103,14 +103,10 @@ impl Msg {
         Msg::Link(link::Msg::FindApi { kind, hints, env })
     }
 
-    /// The user pasted the image at `path`; `api` and `sessions` tell where its name can be asked
-    /// (CLAUDE-37, CLAUDE-39).
-    pub fn image_pasted(path: PathBuf, api: bool, sessions: bool) -> Msg {
-        Msg::Images(images::Msg::Pasted {
-            path,
-            api,
-            sessions,
-        })
+    /// The user pasted the image at `path`: the group chooses how its name is asked (CLAUDE-37,
+    /// CLAUDE-39).
+    pub fn image_pasted(path: PathBuf) -> Msg {
+        Msg::Images(images::Msg::Pasted(path))
     }
 }
 

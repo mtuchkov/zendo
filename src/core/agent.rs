@@ -184,7 +184,9 @@ impl Agent {
                     .into_iter()
                     .filter_map(lift::board_said),
             ),
+            Msg::Names(msg) if asks::name_waits(&self.link, &msg) => {}
             Msg::Names(msg) => out.extend(self.names.update(msg).into_iter().map(Out::Names)),
+            Msg::Titles(msg) if asks::title_waits(&self.link, &msg) => {}
             Msg::Titles(msg) => out.extend(self.titles.update(msg).into_iter().map(Out::Titles)),
             Msg::View(msg) => {
                 let (said, told) = view::view_msg(&mut self.view, &mut self.threads, msg, at);
@@ -279,6 +281,8 @@ impl Agent {
         use crate::core::shared::agent::{Attachment, Cmd};
         let send = |cmd| Msg::Link(link::Msg::Send(cmd));
         match o {
+            // With the naming off, nothing names an image (PROFILE-14).
+            Images::AskApi(_) if self.link.naming_off() => {}
             Images::AskApi(path) => {
                 let question = link::Question::Image(path.clone());
                 self.route(

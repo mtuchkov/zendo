@@ -38,12 +38,9 @@ pub(super) fn wants_title(app: &App) -> bool {
             .is_some_and(|opened| app.agent.titles().live(opened, &app.docs.edit_text()))
 }
 
-/// Ask the name model for the title of the float, or of a closed float. True when it asked.
+/// Ask the name model for the title of the float, or of a closed float; the agent group asks none
+/// while the naming is off (PROFILE-14). True when it asked.
 pub(super) fn title_tick(app: &mut App, cmds: &mut Commands) -> bool {
-    // PROFILE-14: with the naming off, no title is asked.
-    if app.agent.naming_off() {
-        return false;
-    }
     let typed = app.docs.float_opened().map(|opened| TitlesMsg::Typed {
         opened,
         text: app.docs.edit_text(),
@@ -58,7 +55,7 @@ pub(crate) fn title_on_close(app: &mut App, cmds: &mut Commands, path: PathBuf) 
     let Some(opened) = app.docs.float_opened() else {
         return;
     };
-    let quiet = app.cfg.offline || title_runs(app, opened);
+    let quiet = app.cfg.offline || app.agent.asks_title(opened);
     events::agent_msg(
         app,
         cmds,
@@ -142,17 +139,6 @@ fn send_title(app: &mut App, cmds: &mut Commands, job: TitleJob, rel: &str, text
         agent::Msg::ask_title(job.opened, job.old, prompt),
     );
     true
-}
-
-/// A question for the title of the float that opened at `opened` runs.
-fn title_runs(app: &App, opened: DateTime<Local>) -> bool {
-    app.agent.title_asked(opened)
-        || app
-            .agent
-            .jobs()
-            .job()
-            .and_then(|j| j.title.as_ref())
-            .is_some_and(|j| j.opened == opened)
 }
 
 /// The title as the first line of the note in the float; the cursor stays on its char

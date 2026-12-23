@@ -7,6 +7,7 @@ use crate::core::recaps::{self, Recaps};
 use crate::core::reviews::{self, Reviews};
 use crate::core::shared::{At, RecapInput};
 use crate::core::titles::TitleJob;
+use chrono::{DateTime, Local};
 pub use job::RecapJob;
 use std::iter;
 use std::time::Instant;
@@ -301,6 +302,13 @@ impl Jobs {
         self.job
             .as_ref()
             .is_some_and(|(_, job)| job.is_recap() && job.rel == rel)
+    }
+
+    /// The job of the agent asks for the title of the float that opened at `opened` (FLOAT-19).
+    pub fn asks_title(&self, opened: DateTime<Local>) -> bool {
+        self.job()
+            .and_then(|job| job.title.as_ref())
+            .is_some_and(|title| title.opened == opened)
     }
 
     /// The agent has no job in the background, and no input of a recap is read.

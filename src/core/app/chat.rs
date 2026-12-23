@@ -160,7 +160,7 @@ pub(crate) fn send_input(app: &mut App, cmds: &mut Commands) {
     let Some(q) = take_question(app, cmds, absent).map(|v| Question { with_doc, ..v }) else {
         return;
     };
-    if !app.agent.takes_images() && app.agent.sends_image(side_info::input_slot(app)) {
+    if app.agent.sends_image_as_link(side_info::input_slot(app)) {
         info::flash(
             app,
             format!(

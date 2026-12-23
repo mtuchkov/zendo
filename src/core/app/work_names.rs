@@ -95,11 +95,10 @@ pub(crate) fn name_at(app: &App) -> Option<Instant> {
 }
 
 /// Ask for the name of the first agent session that is due: it has none, and its conversation
-/// has a question and an agent message (NAMES-1, NAMES-10, NAMES-17). True when it asked.
+/// has a question and an agent message (NAMES-1, NAMES-10, NAMES-17). The agent group asks none
+/// while the naming is off or the light model is checked (PROFILE-14, NAMES-21). True when it
+/// asked.
 pub(super) fn name_tick(app: &mut App, cmds: &mut Commands) -> bool {
-    if app.agent.light_pending() || app.agent.naming_off() {
-        return false;
-    }
     let check = |n: usize| {
         let (id, t) = (
             claude_session(app, n)?,

@@ -24,13 +24,11 @@ pub struct ImageNames {
 /// A message of the image names.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Msg {
-    /// The user pasted the image at `path`. `api`: the API of the agent answers; `sessions`: the
-    /// agent runs and takes images in a prompt.
-    Pasted {
-        path: PathBuf,
-        api: bool,
-        sessions: bool,
-    },
+    /// The user pasted the image at `path`: the light model is asked first (NAMES-15).
+    Pasted(PathBuf),
+    /// No light model took the question for the image at `path`, and the agent runs and takes
+    /// images in a prompt: a throwaway session asks (CLAUDE-39).
+    Unasked(PathBuf),
     /// A part of the answer in the throwaway session `key`.
     Text { key: String, text: String },
     /// The turn of `key` ended; `ok`: without an error.
@@ -42,7 +40,7 @@ pub enum Msg {
 /// What the image names tell their parent.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Out {
-    /// Ask the API for the name of the image at `path`.
+    /// Ask the light model for the name of the image at `path`, where one answers.
     AskApi(PathBuf),
     /// Ask in the throwaway session `key` for the name of the image at `path`.
     Ask { key: String, path: PathBuf },
@@ -55,20 +53,13 @@ pub enum Out {
 impl ImageNames {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
-            Msg::Pasted {
-                path, api: true, ..
-            } => vec![Out::AskApi(path)],
-            Msg::Pasted {
-                path,
-                sessions: true,
-                ..
-            } => {
+            Msg::Pasted(path) => vec![Out::AskApi(path)],
+            Msg::Unasked(path) => {
                 let key = format!("{IMAGE_PREFIX}{}", path.display());
                 self.naming
                     .insert(key.clone(), (path.clone(), String::new()));
                 vec![Out::Ask { key, path }]
             }
-            Msg::Pasted { .. } => vec![],
             Msg::Text { key, text } => {
                 if let Some((_, buf)) = self.naming.get_mut(&key) {
                     buf.push_str(&text);

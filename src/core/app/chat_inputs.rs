@@ -4,7 +4,7 @@
 use crate::core::agent;
 use crate::core::app::{
     App, AtKey, Attachment, ChatMsg, Chip, Commands, ComposerMsg, KeyEvent, PathBuf, Question,
-    chips, events, held, info, side_info, undo, work,
+    chips, events, held, info, side_info, undo,
 };
 use crate::keys::ChatAct;
 use crate::text::editor::DateKey;
@@ -28,7 +28,8 @@ pub fn attach_pasted_image(app: &mut App, cmds: &mut Commands, path: PathBuf) {
         format!("Image #{n}"),
         Attachment::Image(path.clone()),
     );
-    work::name_image(app, cmds, path);
+    // The group chooses how the name model names it (CLAUDE-37, CLAUDE-39, NAMES-15).
+    events::agent_msg(app, cmds, agent::Msg::image_pasted(path));
 }
 
 /// Text pasted into the chat: the chat input asks the runtime whether it is dropped files, and

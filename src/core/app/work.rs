@@ -5,8 +5,6 @@
 //! state, and the changes of the note in the chat. The jobs of the agent that write recaps,
 //! titles, names, metadata and reviews are its submodules.
 
-#[path = "work_image_names.rs"]
-mod image_names;
 #[path = "work_meta.rs"]
 mod meta;
 #[path = "work_names.rs"]
@@ -18,7 +16,6 @@ pub mod review;
 #[path = "work_title.rs"]
 mod title;
 
-pub(crate) use image_names::name_image;
 pub(crate) use meta::ask_for_meta;
 pub(crate) use meta::{ask_meta, meta_done, meta_write};
 pub(crate) use names::{name_at, named, names_said};
