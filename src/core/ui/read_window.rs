@@ -6,7 +6,6 @@
 //! rows of the model as plain text. The words come from the sums of the blocks. In a code file a
 //! block is a line (DOC-8).
 use super::{Line, Style, Theme};
-use crate::core::app::cursor_map;
 use crate::text::decor::{Decor, Lit};
 use crate::text::markdown::{BlockState, BlockView, Kept};
 use std::ops::Range;
@@ -181,29 +180,6 @@ fn over_limit_row(kept: &Kept, head: usize, limit: usize) -> Option<usize> {
         sum > limit
     })?;
     Some(head + v.row + v.above + k)
-}
-
-/// The row of the view of the source line and char `at`, through the block of its line; a line
-/// after the text is its last line.
-pub(crate) fn say_row(kept: &Kept, head: usize, (line, col): (usize, usize)) -> usize {
-    let Some(v) = kept
-        .block_of_line(line)
-        .or(kept.block_count().checked_sub(1))
-        .and_then(|i| kept.view(i))
-    else {
-        return 0;
-    };
-    let src: Vec<&str> = v.src.iter().map(|(l, _)| l.as_str()).collect();
-    // The rows of its text, under the rows of its annotations (DOC-19).
-    let text: Vec<String> = v.row_texts(v.above..v.rows).map(str::to_string).collect();
-    let (row, _) = cursor_map::source_to_shown_in(
-        &text,
-        v.line_rows,
-        (v.code, &[]),
-        &src,
-        (line - v.line, col),
-    );
-    head + v.row + v.above + row
 }
 
 #[cfg(test)]

@@ -8,8 +8,7 @@
 //! or `alt`, or a function key, so that a key that types stays a key of the text (Design).
 use super::link_open::{ask_link, reader_at};
 use super::{
-    App, Commands, Focus, Instant, KeyCode, KeyEvent, Mode, Overlay, Pass, Place, Pointed, Region,
-    Target,
+    App, Commands, Focus, Instant, KeyCode, KeyEvent, Overlay, Pass, Place, Pointed, Region, Target,
 };
 use crate::core::link_open::NoLink;
 use crate::core::shared::lsp::client::{Kind, Place as Found};

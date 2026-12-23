@@ -5,7 +5,7 @@ use super::read_marks::{InTable, say_arrow, screen_rows, spec_button_on};
 use super::{
     App, Cache, Facts, Focus, Frame, Line, Modifier, Paragraph, Pass, ReadShown, Rect, Span, Style,
     Theme, UnicodeWidthStr, code, confusing_rows, date_label, draw_gutter, draw_over_limit,
-    held_editor, markdown, memo, model_text, read_plan_lit, review_lines, say_row,
+    held_editor, markdown, memo, model_text, read_plan_lit, review_lines,
 };
 use crate::core::app::code_nav::occurrences;
 use crate::core::app::query;
@@ -156,7 +156,7 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
             active.then_some(row),
         );
     }
-    if let Some(row) = say_row_read(app, pass, &note) {
+    if let Some(row) = query::docs(app).say_row_in(pass, note.path) {
         say_arrow(f, t, (area, col), (row, scroll));
     }
     let head: Vec<String> = (0..HEAD_ROWS.min(shown.total))
@@ -249,16 +249,4 @@ fn draw_no_version(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
             ..col
         },
     );
-}
-
-/// The row of the read view where the mark of "say it here" is, in this note: through the block of
-/// its line.
-fn say_row_read(app: &App, pass: Pass, note: &Facts) -> Option<usize> {
-    let say = query::docs(app)
-        .writer()
-        .seen(pass)
-        .say()
-        .filter(|s| s.path == note.path)?;
-    let d = query::docs(app).writer().seen(pass).document()?;
-    Some(say_row(d.kept(), d.head_rows(), (say.line, say.col)))
 }

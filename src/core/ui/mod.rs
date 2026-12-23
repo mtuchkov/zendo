@@ -99,7 +99,7 @@ pub use read_plan::{
     read_plan,
 };
 pub use read_window::ReadShown;
-use read_window::{ReadOf, model_text, say_row, window};
+use read_window::{ReadOf, model_text, window};
 use review::{confusing, confusing_rows, review_lines};
 pub use screen::{Base, Body, Rows, ScreenLayout, layout};
 use status::draw_bottom;

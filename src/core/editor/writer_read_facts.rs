@@ -9,14 +9,14 @@ use std::rc::Rc;
 
 impl Writer {
     /// The rows of the read view of the key `key`, else no rows.
-    fn rows_of(&self, key: Option<u64>) -> Rc<Geometry> {
+    pub(super) fn rows_of(&self, key: Option<u64>) -> Rc<Geometry> {
         self.document()
             .filter(|d| Some(d.key()) == key)
             .map_or_else(Rc::default, |d| Rc::clone(d.geometry()))
     }
 
     /// The rows of the read view of the key `key`, while the model has them.
-    fn kept_rows(&self, key: Option<u64>) -> Option<&Geometry> {
+    pub(super) fn kept_rows(&self, key: Option<u64>) -> Option<&Geometry> {
         self.document()
             .filter(|d| Some(d.key()) == key)
             .map(|d| d.geometry().as_ref())

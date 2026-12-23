@@ -5,7 +5,6 @@ use crate::core::editor::{DocumentChange, TextPlace};
 use crate::testing;
 use crate::text::ink::Ink;
 use crate::text::{ink, markdown};
-use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 /// A writer whose model has the rows of `lines` (DOC-2); the tests of the view use it too.
@@ -241,10 +240,7 @@ fn a_plain_message_of_the_read_view_names_its_message() {
             col: 1
         }
     ));
-    let fit = Msg::Fit {
-        rows: Rc::new(editor::Geometry::default()),
-        height: 9,
-    };
+    let fit = Msg::Fit { height: 9 };
     assert!(
         matches!(
             super::PlainMsg::try_from(fit),
@@ -252,4 +248,22 @@ fn a_plain_message_of_the_read_view_names_its_message() {
         ),
         "a fit stays in the core"
     );
+}
+
+// LAYOUT-3, COMP-4: a fit keeps the cursor in the rows of the document of the model, which the
+// message does not carry.
+#[test]
+fn a_fit_keeps_the_cursor_in_the_rows_of_the_document() {
+    let mut w = writer_of(&["one two", "", "three"]);
+    let now = testing::now().instant;
+    let moved = Msg::RowsMoved {
+        scroll: 0,
+        row: 10,
+        anchor: None,
+    };
+    update(&mut w, moved, now);
+    update(&mut w, Msg::Fit { height: 5 }, now);
+    assert_eq!(w.reader().cursor(), (2, 0), "on the last row");
+    update(&mut w, Msg::Screen(Box::new(Msg::Fit { height: 5 })), now);
+    assert_eq!(w.reader().cursor(), (2, 0));
 }

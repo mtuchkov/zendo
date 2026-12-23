@@ -6,10 +6,10 @@
 //! FILES-120). While the server does not run, every comment shows as it is. The screen holds to the
 //! text of its top row when the places come (FILES-124). The code group asks the server for the
 //! tokens (`core::codenav`).
-use super::{App, Commands, Mode, Pass};
+use super::{App, Commands, Pass};
 use crate::core::app::codenav::code_msg;
 use crate::core::app::read::large;
-use crate::core::app::{cursor_map, files_apply, fit, info};
+use crate::core::app::{files_apply, fit, info};
 use crate::core::codenav::Msg;
 use crate::core::editor::Comments;
 use crate::core::{docs, editor, ui};
@@ -22,30 +22,23 @@ use std::path::PathBuf;
 /// over it: the places that come apply to that document.
 fn seen(app: &App) -> Msg {
     let none = Msg::comments(None, (false, false), None, false);
-    let (files, writer) = (app.docs.library_view(), app.docs.writer());
-    let plain = writer.float().is_none()
+    let files = app.docs.library_view();
+    let plain = !app.docs.float_open()
         && files.opening.is_none()
         && files.peek.is_none()
         && large::lines(app).is_none();
-    let Some((path, editor)) = writer.held().filter(|(p, _)| {
-        plain
-            && writer.mode() == Mode::Read
-            && files.current.is_some_and(|c| c == p)
-            && code::is_code(p)
+    let Some((path, version)) = app.docs.held_version().filter(|(p, _)| {
+        plain && !app.docs.writing() && files.current.is_some_and(|c| c == p) && code::is_code(p)
     }) else {
         return none;
     };
-    let Some((lines, has)) = writer
-        .document()
-        .filter(|d| d.path() == path && d.version() == Some(editor.version()))
-        .map(|d| d.kept().comments())
-    else {
+    let Some((shows, has)) = app.docs.read_comments(path, version) else {
         return none;
     };
     let served = app.codenav.serves(path);
     let ready = served && app.codenav.ready(path);
-    let doc = Some((path.to_path_buf(), editor.version()));
-    Msg::comments(doc, (served, ready), has, !lines.is_empty())
+    let doc = Some((path.to_path_buf(), version));
+    Msg::comments(doc, (served, ready), has, shows)
 }
 
 /// The end of each step: a text whose places the document lacks is asked for, once, while its
@@ -62,9 +55,8 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
 pub(crate) fn answered(app: &mut App, cmds: &mut Commands, lines: Option<Vec<Range<usize>>>) {
     let held = app
         .docs
-        .writer()
-        .held()
-        .map(|(p, editor)| (p.to_path_buf(), editor.version()));
+        .held_version()
+        .map(|(p, version)| (p.to_path_buf(), version));
     code_msg(app, cmds, Msg::tokens(lines, held));
 }
 
@@ -89,8 +81,8 @@ pub(crate) fn give(
 /// The char of the name of a link to a name under the char `col` of the line `line`, `text`, in a
 /// rendered comment of a file whose server runs (FILES-122).
 pub(crate) fn name_link(app: &App, line: usize, text: &str, col: usize) -> Option<usize> {
-    let d = app.docs.writer().document()?;
-    let shown = d.kept().shows_comment(line) && app.codenav.serves(d.path());
+    let path = app.docs.read_document_path()?;
+    let shown = app.docs.read_shows_comment(line) && app.codenav.serves(path);
     link_ref::name_at(text, col).filter(|_| shown)
 }
 
@@ -99,34 +91,23 @@ pub(crate) fn name_link(app: &App, line: usize, text: &str, col: usize) -> Optio
 /// with its marks, so that a paste into code stays valid, and a line of code from or to the end of
 /// the selection (FILES-123). With `a` at `b`, the line under the cursor.
 pub(crate) fn source_of(app: &App, a: (usize, usize), b: (usize, usize)) -> Option<String> {
-    let (note, d) = (info::note_facts(app)?, app.docs.writer().document()?);
-    let (src, shown, kept) = (
+    // With no document of the read view, no line shows as a comment: none.
+    let note = info::note_facts(app)?;
+    let (src, key) = (
         ui::doc_lines(app, Pass::Front, &note),
-        fit::shown(app, Pass::Front),
-        d.kept(),
+        fit::shown_key(app, Pass::Front),
     );
-    if shown.rows.len() != src.len() {
+    if app.docs.read_line_count(key) != src.len() {
         return None;
     }
-    let to_source = |p| {
-        cursor_map::shown_to_source_in(
-            &shown.text,
-            &shown.rows,
-            (&shown.code, &shown.note),
-            &src[..],
-            p,
-        )
-    };
+    let to_source = |p| app.docs.read_to_source(key, &src, p);
+    let comment = |l: usize| app.docs.read_shows_comment(l);
     let ((l1, c1), (l2, c2)) = (to_source(a.min(b)), to_source(a.max(b)));
-    if !(l1..=l2).any(|l| kept.shows_comment(l)) {
+    if !(l1..=l2).any(comment) {
         return None;
     }
-    let from = if kept.shows_comment(l1) { 0 } else { c1 };
-    let to = if kept.shows_comment(l2) {
-        usize::MAX
-    } else {
-        c2 + 1
-    };
+    let from = if comment(l1) { 0 } else { c1 };
+    let to = if comment(l2) { usize::MAX } else { c2 + 1 };
     let part = |l: usize| {
         let (start, end) = (
             if l == l1 { from } else { 0 },
@@ -162,13 +143,13 @@ pub(crate) fn screen_source(app: &App, cells: ScreenCells) -> Option<String> {
         head,
     } = cells;
     let reads = note && info::reads(app, Pass::Front);
-    let shown = fit::shown(app, Pass::Front);
+    let key = fit::shown_key(app, Pass::Front);
     let at = |(x, y): (u16, u16)| {
         let row = app.docs.read_scroll() + usize::from(y.saturating_sub(origin.1));
         (
             row,
             select::col_at(
-                shown.text.get(row).map_or("", String::as_str),
+                app.docs.read_row_text(key, row).unwrap_or(""),
                 usize::from(x.saturating_sub(origin.0)),
             ),
         )

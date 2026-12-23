@@ -4,56 +4,51 @@ use super::{
     App, Commands, FITS, Pass, Rect, keep_read_places, margin, read_places, written_column,
 };
 use crate::core::app::{files_apply, fit, info};
-use crate::core::editor::{DocumentBody, DocumentChange, read};
+use crate::core::editor::{DocumentBody, DocumentChange};
 use crate::core::{docs, editor, ui};
 use crate::text::{markdown, windows};
 use std::ops::Range;
-use std::rc::Rc;
 
 /// The rows of the read view in the note pane, which the model keeps: they follow the text of the
 /// document, its head and the width, and only the blocks that changed render again, up to the
-/// screen and the margin (DOC-2, DOC-7, DOC-8, DOC-10). The view draws its window from them.
+/// screen and the margin (DOC-2, DOC-7, DOC-8, DOC-10). The view draws its window from them. The
+/// key of the rows of the document, none while the model has none.
 pub(super) fn fit_document(
     app: &mut App,
     cmds: &mut Commands,
     pass: Pass,
     area: Rect,
-) -> Option<Rc<editor::Geometry>> {
+) -> Option<u64> {
     let Some(note) = info::note_facts(app) else {
         // A peek that waits for its version keeps the blocks: a key that ends it fits first.
-        if seen(app, pass).document().is_some() && app.docs.library_view().peek.is_none() {
+        if app.docs.read_document_key().is_some() && app.docs.library_view().peek.is_none() {
             files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::NoDocument));
         }
         return None;
     };
     let read = ui::read_area(app, area).1;
     let (key, head) = ui::read_key(app, pass, &note, usize::from(read.width));
-    if seen(app, pass).document().is_none_or(|d| d.key() != key) {
+    if app.docs.read_document_key() != Some(key) {
         let rows = window_of(app, pass, usize::from(read.height));
         send_read(app, cmds, pass, (key, head), read, rows);
     }
-    seen(app, pass).document().map(|d| Rc::clone(d.geometry()))
+    app.docs.read_document_key()
 }
 
 /// A note pane that does not show: the model keeps the rows of the read view for `area`, the main
 /// area, with the blocks of its window current, as for a pane that shows (DOC-25, BUDGET-1).
 pub(super) fn fit_hidden(app: &mut App, cmds: &mut Commands, pass: Pass, area: Rect) {
     if fit_document(app, cmds, pass, area).is_some() {
-        (0..FITS).any(|_| fit_read_window(app, cmds, pass, area).is_none());
+        (0..FITS).any(|_| !fit_read_window(app, cmds, pass, area));
     }
 }
 
 /// Read mode: when the rows of the screen and half of the margin, or of the screen above it, meet
 /// a block that is not current, the model makes the blocks of the screen and the margin current
-/// (DOC-25); its new rows, none when it did not.
-pub(super) fn fit_read_window(
-    app: &mut App,
-    cmds: &mut Commands,
-    pass: Pass,
-    area: Rect,
-) -> Option<Rc<editor::Geometry>> {
+/// (DOC-25); true when it did.
+pub(super) fn fit_read_window(app: &mut App, cmds: &mut Commands, pass: Pass, area: Rect) -> bool {
     let height = usize::from(ui::read_area(app, area).1.height);
-    let near = seen(app, pass).reader().scroll() + height + margin(height) / 2;
+    let near = app.docs.read_scroll_in(pass) + height + margin(height) / 2;
     read_rows_current(
         app,
         cmds,
@@ -65,7 +60,7 @@ pub(super) fn fit_read_window(
 }
 
 /// Read mode: when the rows `check` of the view meet a block that is not current, the model makes
-/// the blocks of the rows `rows` current; its new rows, none when it did not (DOC-25).
+/// the blocks of the rows `rows` current; true when it did (DOC-25).
 pub(super) fn read_rows_current(
     app: &mut App,
     cmds: &mut Commands,
@@ -73,28 +68,28 @@ pub(super) fn read_rows_current(
     area: Rect,
     check: Range<usize>,
     rows: Range<usize>,
-) -> Option<Rc<editor::Geometry>> {
-    let note = info::note_facts(app)?;
+) -> bool {
+    let Some(note) = info::note_facts(app) else {
+        return false;
+    };
     let read = ui::read_area(app, area).1;
     let (key, head) = ui::read_key(app, pass, &note, usize::from(read.width));
-    let body =
-        |r: Range<usize>| r.start.saturating_sub(head.len())..r.end.saturating_sub(head.len());
-    let current = seen(app, pass)
-        .document()
-        .filter(|d| d.key() == key)
-        .map(|d| d.kept().current_in(body(check)))?;
-    if current {
-        return None;
+    let body = (
+        check.start.saturating_sub(head.len()),
+        check.end.saturating_sub(head.len()),
+    );
+    if app.docs.read_rows_current(key, body) != Some(false) {
+        return false;
     }
     let (rows_of_head, places) = (head.len(), read_places(app, pass, head.len()));
     send_read(app, cmds, pass, (key, head), read, rows);
-    let shown = seen(app, pass)
-        .document()
-        .map(|d| Rc::clone(d.geometry()))?;
+    if app.docs.read_document_key().is_none() {
+        return false;
+    }
     places
         .into_iter()
-        .for_each(|places| keep_read_places(app, cmds, pass, places, (&shown, rows_of_head)));
-    Some(shown)
+        .for_each(|places| keep_read_places(app, cmds, pass, places, rows_of_head));
+    true
 }
 
 /// The text that read mode shows under the key `key` with the head rows `head`, for the column
@@ -113,9 +108,7 @@ fn send_read(
         return;
     };
     let stamp = ui::read_body(app, pass, &note);
-    let same = seen(app, pass)
-        .document()
-        .is_some_and(|d| (d.key() == key || d.body() == Some(stamp)) && d.path() == note.path);
+    let same = app.docs.read_same_text(key, stamp, note.path);
     // A text that the note pane holds is read from its editor (DOC-1).
     let held = ui::held_editor(app, pass, &note).is_some();
     let lines = |app| {
@@ -159,11 +152,8 @@ pub(super) fn fit_written(app: &mut App, cmds: &mut Commands, pass: Pass) {
     let col = written_column(app, pass);
     let key = ui::write_key(app, pass, usize::from(col.width));
     let at = ui::live_at(app, pass);
-    match seen(app, pass)
-        .written_document()
-        .filter(|d| d.key() == key)
-    {
-        Some(d) if d.live().is_some_and(|l| (l.cursor, l.raw) == at) => {}
+    match app.docs.written_live_in(pass, key) {
+        Some(live) if live == Some(at) => {}
         Some(_) => editor_msg(app, cmds, pass, editor::Msg::Live(at)),
         None => {
             let rows = window_of(app, pass, usize::from(col.height));
@@ -177,7 +167,7 @@ pub(super) fn fit_written(app: &mut App, cmds: &mut Commands, pass: Pass) {
 /// screen and the margin current (DOC-25). True when it did.
 pub(super) fn fit_window(app: &mut App, cmds: &mut Commands, pass: Pass) -> bool {
     let height = usize::from(written_column(app, pass).height);
-    let near = seen(app, pass).reader().scroll() + height + margin(height) / 2;
+    let near = app.docs.read_scroll_in(pass) + height + margin(height) / 2;
     written_rows_current(
         app,
         cmds,
@@ -202,74 +192,32 @@ pub(super) fn written_rows_current(
     }
     let col = written_column(app, pass);
     let key = ui::write_key(app, pass, usize::from(col.width));
-    let Some(kept) = seen(app, pass)
-        .written_document()
-        .filter(|d| d.key() == key)
-        .map(|d| d.kept())
-    else {
-        return false;
-    };
     // The head is shorter than a screen: rows that are current wherever it ends ask for no plan
     // (BUDGET-1).
-    if kept.current_in(check.start.saturating_sub(usize::from(col.height))..check.end) {
+    let above = check.start.saturating_sub(usize::from(col.height));
+    if app.docs.written_current_in(pass, key, (above, check.end)) != Some(false) {
         return false;
     }
     let plan = fit::written(app, pass);
     let head = plan.shown.head.len();
     let body = |r: Range<usize>| r.start.saturating_sub(head)..r.end.saturating_sub(head);
-    if kept.current_in(body(check)) {
+    let checked = body(check);
+    if app
+        .docs
+        .written_current_in(pass, key, (checked.start, checked.end))
+        != Some(false)
+    {
         return false;
     }
-    let top = written_anchor(app, pass, head, (plan.vrow, usize::from(plan.col.height)));
+    let view = (plan.vrow, usize::from(plan.col.height));
+    let top = app.docs.written_anchor_in(pass, head, view);
     send(app, cmds, pass, (key, col), body(rows));
     // The text on the screen stays where it was: the scroll moves by the rows that the blocks
     // above the cursor, or above the screen, gained or lost (D22-1).
-    let now = top.and_then(|(row, place)| {
-        Some((
-            row,
-            seen(app, pass)
-                .written_document()?
-                .kept()
-                .row_of_place(place)?,
-        ))
-    });
-    if let Some((row, now)) = now {
-        let v = seen(app, pass).reader();
-        let scroll = v.scroll().saturating_add(now).saturating_sub(row);
-        let (row, anchor) = (v.row(), v.anchor().map(|a| a.0));
-        super::reader(
-            app,
-            pass,
-            read::Msg::RowsMoved {
-                scroll,
-                row,
-                anchor,
-            },
-        );
+    if let Some(msg) = app.docs.written_moved_in(pass, top) {
+        super::reader(app, pass, msg);
     }
     true
-}
-
-/// The row of the model that the screen of write mode keeps through a render, and its place in the
-/// text: the line of the cursor while the cursor is on the screen, so that it keeps its row on the
-/// screen as the view put it, else the top row of the screen; none while the screen starts in the
-/// head (D22-1).
-fn written_anchor(
-    app: &App,
-    pass: Pass,
-    head: usize,
-    (vrow, height): (usize, usize),
-) -> Option<(usize, (usize, isize))> {
-    let (kept, scroll) = (
-        seen(app, pass).written_document()?.kept(),
-        seen(app, pass).reader().scroll(),
-    );
-    if (scroll..scroll + height).contains(&vrow) {
-        let place = (seen(app, pass).editor().row, 0);
-        return Some((kept.row_of_place(place)?, place));
-    }
-    let row = scroll.checked_sub(head)?;
-    Some((row, kept.place_of_row(row)?))
 }
 
 /// The text of the editor under the key `key` for the column `col`, with the rows `rows` current:
@@ -282,7 +230,7 @@ fn send(
     (key, col): (u64, Rect),
     rows: Range<usize>,
 ) {
-    let path = seen(app, pass).path().cloned().unwrap_or_default();
+    let path = app.docs.path_in(pass).cloned().unwrap_or_default();
     let live = Some(ui::live_at(app, pass));
     // Write mode names no stamp; the size of the note says whether it shows as plain rows.
     let len = info::note_facts(app)
@@ -305,11 +253,6 @@ fn send(
     editor_msg(app, cmds, pass, editor::Msg::Written(Box::new(change)));
 }
 
-/// What the editor of the pass `pass` shows.
-fn seen(app: &App, pass: Pass) -> editor::Seen<'_> {
-    app.docs.writer().seen(pass)
-}
-
 /// The message `msg` for the editor of the pass: of the note pane behind a float (FLOAT-8), else
 /// the one in front, the float while one is open.
 fn editor_msg(app: &mut App, cmds: &mut Commands, pass: Pass, msg: editor::Msg) {
@@ -324,7 +267,7 @@ fn editor_msg(app: &mut App, cmds: &mut Commands, pass: Pass, msg: editor::Msg) 
 /// The rows of the view that must be current for a screen of `height` rows: the screen, the margin
 /// after it, and a screen above it, which holds the head (DOC-10, DOC-25).
 fn window_of(app: &App, pass: Pass, height: usize) -> Range<usize> {
-    let scroll = seen(app, pass).reader().scroll();
+    let scroll = app.docs.read_scroll_in(pass);
     scroll.saturating_sub(height)..scroll + height + margin(height)
 }
 
@@ -337,8 +280,7 @@ pub(crate) fn hold_document(app: &mut App, cmds: &mut Commands) {
     };
     if app
         .docs
-        .writer()
-        .held()
+        .held_version()
         .is_some_and(|(held, _)| held == path)
     {
         return;

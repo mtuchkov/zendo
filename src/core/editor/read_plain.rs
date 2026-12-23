@@ -1,7 +1,6 @@
 //! The messages of the read view that the test driver sends, in plain data: the root `Msg` is
-//! `Send`, and the rows of a fit are in an `Rc` (CORE-3, issue #188). A fit and the other
-//! corrections of the view come from the core alone, so the plain form has none of them; the rows
-//! stay no `Arc`.
+//! `Send` (CORE-3, issue #188). A fit and the other corrections of the view come from the core
+//! alone, so the plain form has none of them.
 use super::Msg;
 
 /// A message of the read view that a test sends, as a key or a click sends it: each variant is the

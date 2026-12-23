@@ -13,7 +13,7 @@ mod geometry;
 pub use crate::text::markdown::Annotation;
 pub use geometry::{
     Annotated, Body as DocumentBody, Change as DocumentChange, Column, Comments, Document, Flags,
-    Geometry, LineRows, Moved, Texts,
+    Geometry, LineRows, Moved, Texts, say_row, shown_to_source_in, source_to_shown_in,
 };
 mod kinds;
 pub mod read;

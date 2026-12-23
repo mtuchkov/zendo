@@ -16,7 +16,7 @@ use super::{
 };
 use crate::core::app::codenav::code_msg;
 use crate::core::app::write_rows::cursor_span;
-use crate::core::app::{cursor_map, fit, info};
+use crate::core::app::{fit, info};
 use crate::core::codenav::Msg;
 use crate::core::shared::nav::{Here, Name, Shown, Spot};
 use crate::core::ui;
@@ -141,18 +141,12 @@ fn pointed(app: &App, p: &Pointed) -> Option<(Name, usize)> {
 fn read_place(app: &App, row: usize, x: usize) -> Option<(usize, usize, String)> {
     let note = info::note_facts(app)?;
     let src = ui::doc_lines(app, Pass::Front, &note);
-    let shown = fit::shown(app, Pass::Front);
-    if src.is_empty() || shown.rows.len() != src.len() {
+    let key = fit::shown_key(app, Pass::Front);
+    if src.is_empty() || app.docs.read_line_count(key) != src.len() {
         return None;
     }
-    let i = select::char_at(shown.text.get(row)?, x)?;
-    let (line, column) = cursor_map::shown_to_source_in(
-        &shown.text,
-        &shown.rows,
-        (&shown.code, &shown.note),
-        &src[..],
-        (row, i),
-    );
+    let i = select::char_at(app.docs.read_row_text(key, row)?, x)?;
+    let (line, column) = app.docs.read_to_source(key, &src, (row, i));
     Some((line, column, src.get(line)?.clone()))
 }
 
@@ -172,10 +166,9 @@ pub(crate) fn run(app: &mut App, cmds: &mut Commands, pane: Pane) {
 fn read_cursor(app: &App) -> Option<(Name, (usize, usize))> {
     let (_, text, line, column) = reader_at(app)?;
     let (row, i) = app.docs.read_cursor();
-    let shown = fit::shown(app, Pass::Front);
-    let x: usize = shown
-        .text
-        .get(row)?
+    let x: usize = app
+        .docs
+        .read_row_text(fit::shown_key(app, Pass::Front), row)?
         .chars()
         .take(i)
         .map(editor::char_width)

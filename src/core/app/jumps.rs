@@ -67,7 +67,10 @@ pub(super) fn jump_in_doc(app: &mut App, cmds: &mut Commands, line: u32) {
 /// a move of the history, whose button stands at that line (JUMP-1, NAV-2, HIST-2).
 pub(super) fn jump_to(app: &mut App, cmds: &mut Commands, place: Place, line: u32, column: usize) {
     let Some(from) = here(app) else { return };
-    let lines = fit::shown(app, Pass::Front).rows.len().max(1) as u32;
+    let lines = app
+        .docs
+        .read_line_count(fit::shown_key(app, Pass::Front))
+        .max(1) as u32;
     files::when_open(app, cmds, place);
     app.focus = Focus::Note;
     // A line past the end jumped to the last line: the button stands there.

@@ -8,7 +8,7 @@
 use super::{App, Commands, Focus, Instant, Pass, reader_at, served, text};
 use crate::core::app::codenav::code_msg;
 use crate::core::app::write_rows::RowSpan;
-use crate::core::app::{cursor_map, fit, info, lsp, write_rows};
+use crate::core::app::{fit, info, lsp, write_rows};
 use crate::core::codenav::Msg;
 use crate::core::shared::nav::At;
 use crate::core::ui;
@@ -104,19 +104,11 @@ pub fn read_marks(app: &App, pass: Pass) -> Vec<(usize, usize, usize, bool)> {
         return Vec::new();
     };
     let src = ui::doc_lines(app, pass, &note);
-    let shown = fit::shown(app, pass);
-    if src.is_empty() || shown.rows.len() != src.len() {
+    let key = fit::shown_key(app, pass);
+    if src.is_empty() || app.docs.read_line_count(key) != src.len() {
         return Vec::new();
     }
-    let at = |line: usize, column: usize| {
-        cursor_map::source_to_shown_in(
-            &shown.text,
-            &shown.rows,
-            (&shown.code, &shown.note),
-            &src[..],
-            (line, column),
-        )
-    };
+    let at = |line: usize, column: usize| app.docs.read_to_shown(key, &src, (line, column));
     let marks = list.iter().filter_map(|o| {
         let ((row, from), (end, to)) = (at(o.line, o.from), at(o.line, o.to - 1));
         (row == end).then_some((row, from, to + 1, o.writes))

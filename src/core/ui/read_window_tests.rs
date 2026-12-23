@@ -1,7 +1,7 @@
 //! The window of read mode from the blocks of the model is read mode of the whole note for the rows
 //! that it has (DOC-2, DOC-10, DOC-17, BUDGET-1).
-use super::{Kept, Line, ReadOf, ReadShown, Style, plain_of, say_row, window};
-use crate::core::app::cursor_map::source_to_shown_in;
+use super::{Kept, Line, ReadOf, ReadShown, Style, plain_of, window};
+use crate::core::editor::{say_row, source_to_shown_in};
 use crate::core::ui::code_pane;
 use crate::core::ui::ink::tests::styled_chars as cells;
 use crate::core::ui::review::confusing_in;
@@ -420,28 +420,13 @@ fn the_read_window_colors_only_the_rows_of_the_window() {
     assert_eq!(kept.renders(), renders, "no block renders again");
 }
 
-// NOTE-25, DOC-19 (D28-4, D28-10): the row of the say mark and the row of the word after the limit
-// are rows of the text, under the rows of an annotation of their block.
+// NOTE-25, DOC-19 (D28-10): the row of the word after the limit is a row of the text, under the
+// rows of an annotation of its block. The row of the say mark: the tests of the editor.
 #[test]
-fn the_say_mark_and_the_word_limit_go_under_an_annotation() {
+fn the_word_limit_goes_under_an_annotation() {
     use crate::text::ink::{Ink, Row};
     use crate::text::markdown::Annotation;
     let by_ann = |line: usize| Annotation::new(line, vec![Row::whole("by Ann", Ink::default())], 1);
-    let mut kept = Kept::code("rs");
-    kept.update(
-        &(0..10)
-            .map(|i| (format!("line {i}"), Mark::None))
-            .collect::<Vec<_>>(),
-        40,
-        None,
-    );
-    kept.annotate(vec![by_ann(4)]);
-    let rows: Vec<usize> = (0..=6).map(|col| say_row(&kept, 2, (4, col))).collect();
-    assert_eq!(
-        rows,
-        [2 + kept.rows()[4]; 7],
-        "each char of the line is on its row"
-    );
     let mut kept = Kept::new(true);
     kept.update(&markdown::plain("one two\n\nthree four\n"), 40, None);
     kept.annotate(vec![by_ann(2)]);
