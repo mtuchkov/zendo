@@ -1,16 +1,21 @@
 //! The pillars of the core (ADR 0045, docs/zendo/internals/pillars.md) as the checks of the
 //! components see them. A pillar is a folder of `src/core` with a `mod.rs`, but the root (`app`,
-//! `ui`) and `shared`. Each module that the `mod.rs` of a pillar declares visible outside it
-//! (`pub mod music;`, `pub(super) mod copies;`, `pub(crate)`, `pub(in <path>)`) is a component of
-//! its own, named as its module; a private module (`mod asks;`, and `pub(self) mod`, which rustc
-//! takes as private) is a part of the group of the pillar, the component named as the pillar. So
-//! the move of a component into its pillar keeps its name in the graph and in the baselines.
+//! `ui`) and `shared`. Each module that the `mod.rs` of a pillar declares with `pub` or a
+//! restricted visibility other than `self` (`pub(in crate::core::media) mod music;`,
+//! `pub(super)`, `pub(crate)`, `pub`) is a component of its own, named as its module; a module
+//! with no visibility or with `pub(self)` (`mod asks;`) is a part of the group of the pillar, the
+//! component named as the pillar. So the move of a component into its pillar keeps its name in
+//! the graph and in the baselines.
 //!
-//! The convention: the `mod.rs` of a pillar declares each child component `pub(super)` or wider;
-//! `a_pillar_declares_each_component_visibly` fails on a private module that defines a model. A
-//! child sits under the module of the group, so Rust lets it see the private items and fields of
-//! the group; only the path check of COMP-2 (`component_neighbors` of `core_source`, where a path
-//! into the pillar outside a child names the group, a parent) stops a child from using them.
+//! The convention: the `mod.rs` of a pillar declares each child component
+//! `pub(in crate::core::<pillar>) mod x;`, what the term "Visible outside a pillar" of the
+//! specification asks for an item that only the pillar uses, or wider where code outside the
+//! pillar names it. rustc takes `pub(in crate::core::<pillar>)` there as private; the checks keep
+//! it a component on purpose, as the mark of a child. `a_pillar_declares_each_component_visibly`
+//! fails on a module with no visibility or with `pub(self)` that defines a model. A child sits
+//! under the module of the group, so Rust lets it see the private items and fields of the group;
+//! only the path check of COMP-2 (`component_neighbors` of `core_source`, where a path into the
+//! pillar outside a child names the group, a parent) stops a child from using them.
 
 use crate::core_update::{Models, of_tests, sources};
 use std::collections::{BTreeMap, BTreeSet};
@@ -68,13 +73,14 @@ fn of_the_core(core: &Path) -> BTreeMap<String, BTreeSet<String>> {
         .collect()
 }
 
-/// The modules that `file` declares visible outside it, but a module of the unit tests.
+/// The modules that `file` declares as child components (`outside`), but a module of the unit
+/// tests.
 pub fn declared(file: &syn::File) -> BTreeSet<String> {
     modules(file, true)
 }
 
-/// The modules that `file` declares, but a module of the unit tests: the visible ones, or the
-/// private ones.
+/// The modules that `file` declares, but a module of the unit tests: the child components
+/// (`outside`), or the others.
 fn modules(file: &syn::File, visible: bool) -> BTreeSet<String> {
     let of = |item: &syn::Item| match item {
         syn::Item::Mod(m) if outside(&m.vis) == visible && !of_tests(&m.attrs) => {
@@ -85,8 +91,9 @@ fn modules(file: &syn::File, visible: bool) -> BTreeSet<String> {
     file.items.iter().filter_map(of).collect()
 }
 
-/// True for a visibility that reaches outside the module: not private, not `pub(self)` and not
-/// `pub(in self)`.
+/// True for the visibility of a child component: `pub`, or restricted to a path other than
+/// `self`; `pub(in crate::core::<pillar>)` counts though rustc takes it as private in the `mod.rs`
+/// of the pillar.
 fn outside(vis: &syn::Visibility) -> bool {
     match vis {
         syn::Visibility::Inherited => false,
@@ -95,8 +102,8 @@ fn outside(vis: &syn::Visibility) -> bool {
     }
 }
 
-/// The private modules of each pillar that define a model (a type with an `update`, MODEL-1), with
-/// the `mod.rs` that declares them.
+/// The modules of each pillar with no visibility or `pub(self)` that define a model (a type with
+/// an `update`, MODEL-1), with the `mod.rs` that declares them.
 fn hidden_components(core: &Path) -> Vec<String> {
     let pillars = fs::read_dir(core).expect("src/core is a folder").flatten();
     let pillars = pillars.map(|entry| entry.path()).filter(|dir| {

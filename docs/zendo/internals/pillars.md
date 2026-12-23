@@ -1,19 +1,18 @@
 ---
 status: "draft"
 revision: "2"
-date: "2026-12-22"
+date: "2026-12-23"
 parent: "internals.md"
 prev: "document/document.md"
 level: "the grouping of the core and the runtime into pillars over a shared platform, and the guards and charters that keep the groups"
-note: "From ADR 0045, which the user approved on 2026-12-16 (#363, step 1). Auto-approved for the final review of the user (2026-12-22): the requirement IDs, the terms marked Design, and the defaults of the open points wait for that review. The plan of the moves, with the place of each module of today, is the milestone docs/milestones/pillars-move.md. Revision 2 (2026-12-22): the place of each module moved to that milestone, PILLAR-2 (PILLAR-1 checks the folder) and PILLAR-3 (CORE-1 covers it) are retired, and the terms are measured. Retired identifiers are never reused."
+note: "From ADR 0045, which the user approved on 2026-12-16 (#363, step 1). Auto-approved for the final review of the user (2026-12-22): the requirement IDs, the terms marked Design, and the defaults of the open points wait for that review. The plan of the moves, with the place of each module of today, is the milestone docs/milestones/pillars-move.md. Revision 2 (2026-12-22): the place of each module moved to that milestone, PILLAR-2 and PILLAR-3 are retired, and the terms are measured. 2026-12-23: an open point on the models that the root holds."
 ---
 
 # Pillars over a shared platform
 
 Sources: [ADR 0045](../../architecture/decisions/0045-pillars-over-a-shared-platform.md).
 
-Parent: [Internals of the TUI](internals.md). The plan of the moves:
-[the milestone](../../milestones/pillars-move.md).
+Parent: [Internals](internals.md).
 
 ## Layers first, then pillars
 
@@ -22,21 +21,21 @@ feature that the user sees; its core part keeps CORE-1.
 
 | Pillar | What the user sees | Folder (Design) |
 | ------ | ------------------ | --------------- |
-| Documents | The note, the tabs, the file tree, find, the backups | `docs` |
-| Agent | The chat, the sessions, the terminals, the board | `agent` |
-| Code navigation | The jumps, the hover, the occurrences | `codenav` |
-| Screen and input | The panes, the keys, the mouse, the status bar, the theme | `screen` |
+| Documents | The note, tabs, file tree, find, backups | `docs` |
+| Agent | The chat, sessions, terminals, board | `agent` |
+| Code navigation | The jumps, hover, occurrences | `codenav` |
+| Screen and input | The panes, keys, mouse, status bar, theme | `screen` |
 | Machine setup | The questions about the machine | `machine` |
 | Media | The bell and the music | `media` |
 
-**The core** is the pillars, `shared` (plain types) and the root, `src/core/app` and
-`src/core/ui`, their common parent (COMP-3, COMP-7).
+**The core** is the pillars, the root, the common parent of the pillars (`src/core/app`,
+`src/core/ui`; COMP-3, COMP-7), and `shared` (plain types).
 
-**The runtime** is a thin handler for each pillar and the platform, `src/runtime/platform`, of no
-pillar: the engine, the terminal, the test driver and the file layer.
+**The runtime** is a thin handler for each pillar and the platform (`src/runtime/platform`), which
+belongs to no pillar: the engine, terminal, test driver and file layer.
 
-**The folder is the place**: no list names the pillar of a module, and only the user adds a
-pillar, as a new folder.
+**The folder is the place**: no list names the pillar of a module; a new pillar is a new folder,
+so only the user adds it.
 
 ## Terms
 
@@ -47,7 +46,7 @@ pillar, as a new folder.
   each pillar in a field: the model type is in the interface with no visible field, and so are the
   constructor of the model and `update`, which the root calls (Design).
 - **A decision**: a function that returns a command, a message or an out-message (Design).
-- **One page**: at most 500 words, counted as `tests/governance/doc_limits.rs` counts (Design).
+- **One page**: at most 500 words, as `tests/governance/doc_limits.rs` counts (Design).
 
 ## Architecturally significant requirements
 
@@ -73,10 +72,10 @@ pillar, as a new folder.
 **`a_pillar_shows_only_its_interface`** (unit test, `tests/governance`; verifies PILLAR-4)
 
 - Given each pillar folder of the core.
-- When the test reads the items that are visible outside the folder.
-- Then each one is an item that PILLAR-4 allows.
+- When the test reads the items visible outside the folder.
+- Then PILLAR-4 allows each one.
 
-**`the_graph_keeps_the_pillars`** (unit test, keys of `tests/graph-baseline.toml`; verifies PILLAR-5, PILLAR-6, PILLAR-7)
+**`the_graph_keeps_the_pillars`** (unit test, `tests/graph-baseline.toml`; verifies PILLAR-5, PILLAR-6, PILLAR-7)
 
 - Given the type graph of the app.
 - When the test counts what PILLAR-5, PILLAR-6 and PILLAR-7 limit.
@@ -85,8 +84,8 @@ pillar, as a new folder.
 **`each_pillar_has_a_true_charter`** (unit test, `tests/governance`; verifies PILLAR-8, PILLAR-9, PILLAR-10)
 
 - Given each pillar folder of the core.
-- When the test reads its `AGENTS.md`, its `CLAUDE.md` and its interface.
-- Then each rule of PILLAR-8, PILLAR-9 and PILLAR-10 holds.
+- When the test reads its `AGENTS.md`, `CLAUDE.md` and interface.
+- Then PILLAR-8, PILLAR-9 and PILLAR-10 hold.
 
 ## Detailed requirements
 
@@ -100,7 +99,8 @@ pillar, as a new folder.
 | PILLAR-16 | Event | When a pull request touches a pillar, the boyscout review shall check the change against the charter of that pillar. | User, 2026-12-16 |
 | PILLAR-17 | Ubiquitous | The interface of a pillar of the runtime shall hold only the handler that the engine calls. | Design |
 
-Retired in revision 2: PILLAR-2, PILLAR-3.
+Retired in revision 2: PILLAR-2 (PILLAR-1 checks the folder), PILLAR-3 (CORE-1
+covers it). Retired identifiers are never reused.
 
 ## Open points
 
@@ -108,5 +108,5 @@ Retired in revision 2: PILLAR-2, PILLAR-3.
 | ------------- | ------- | ----------- |
 | Are the terms marked Design right? Default: yes. | PILLAR-4, PILLAR-6, PILLAR-8 | User |
 | Does guard 1 also cover the runtime part? Default: yes (PILLAR-17). | PILLAR-17 | User |
-| The folder names and the place of each module: see the milestone. | PILLAR-1, PILLAR-13 | User |
-| Screen and input and Machine setup get no group (ADR 0048 rule 3): the root holds their modules' models, unlike PILLAR-4 and the terms. Default: reword after the user's review. | PILLAR-4 | User |
+| The folder names and the place of each module: see [the milestone](../../milestones/pillars-move.md). | PILLAR-1, PILLAR-13 | User |
+| The root holds the models of the modules that no group holds (ADR 0048 rule 3): `base_pick`, Machine setup, and Screen and input but `look`'s `fonts` and `picker`. Default: the root keeps them, and the interface of PILLAR-4 is what the `mod.rs` of the folder makes visible; reword after the user's review. | PILLAR-4 | User |

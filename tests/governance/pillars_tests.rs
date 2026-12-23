@@ -27,27 +27,31 @@ fn each_child_of_a_pillar_has_a_name_of_its_own() {
     );
 }
 
-// COMP-1: a module that the `mod.rs` of a pillar declares visible outside it is a component of its
-// own; a private one, `pub(self)` too as rustc takes it, and a module of the unit tests are not.
+// COMP-1: a module that the `mod.rs` of a pillar declares with `pub` or a restricted visibility
+// other than `self` is a component of its own, `pub(in crate::core::<pillar>)` too (the
+// convention); a module with no visibility or with `pub(self)`, and a module of the unit tests,
+// are not.
 #[test]
 fn a_visible_module_of_a_pillar_is_a_component() {
     let text = "pub mod a;\npub(crate) mod b;\npub(super) mod c;\npub(in crate::core) mod d;\n\
+                pub(in crate::core::p) mod g;\n\
                 pub(self) mod e;\nmod f;\n#[cfg(test)]\npub mod tests;\n";
     let found = declared(&syn::parse_file(text).unwrap());
-    let want: BTreeSet<String> = ["a", "b", "c", "d"].map(str::to_string).into();
+    let want: BTreeSet<String> = ["a", "b", "c", "d", "g"].map(str::to_string).into();
     assert_eq!(found, want);
 }
 
-// COMP-1, COMP-2: the `mod.rs` of a pillar declares each child component `pub(super)` or wider: a
-// private module that defines a model would be a part of the group, and no check would see it as
-// a component.
+// COMP-1, COMP-2: the `mod.rs` of a pillar declares each child component
+// `pub(in crate::core::<pillar>)` or wider: a module with no visibility or with `pub(self)` that
+// defines a model would be a part of the group, and no check would see it as a component.
 #[test]
 fn a_pillar_declares_each_component_visibly() {
     let hidden = hidden_components(Path::new("src/core"));
     assert!(
         hidden.is_empty(),
-        "these modules of a pillar define a model and are private, so the checks take them as a \
-         part of the group of the pillar: declare each `pub(super) mod` or wider \
+        "these modules of a pillar define a model and have no visibility or `pub(self)`, so the \
+         checks take them as a part of the group of the pillar: declare each \
+         `pub(in crate::core::<pillar>) mod`, or wider where code outside the pillar names it \
          (tests/governance/pillars.rs):\n{hidden:#?}"
     );
 }
