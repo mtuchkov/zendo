@@ -285,6 +285,7 @@ pub(crate) mod field;
 mod msg;
 pub use msg::{Answer, Asked, Cmd, Msg, News};
 pub(crate) mod new;
+mod news;
 mod opening;
 pub(crate) mod ops;
 mod out;

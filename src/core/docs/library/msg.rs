@@ -14,6 +14,12 @@ use std::path::{Path, PathBuf};
 /// A message of the library.
 #[derive(Clone, Debug)]
 pub enum Msg {
+    /// A news of the runtime (COMP-6); `waiting`: the paths whose write waits, which a load leaves
+    /// out of its documents with the reads that a second zendo held.
+    News {
+        news: News,
+        waiting: Vec<PathBuf>,
+    },
     /// A new file or folder from the tree (FILES-17); `works`: a worktree view shows, and the agent
     /// of its worktree answers now, so a popup asks first (FILES-37); `at`: the folder of the
     /// selection of the tree, where a new file or folder starts.
@@ -358,7 +364,7 @@ pub enum Asked {
 
 /// What the runtime tells the library: the answers of its commands and the label of the sync of
 /// the notes (COMP-6).
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub enum News {
     /// The documents of load `ticket`, the newest first; `gone`: the files from outside the notes
     /// folder that are there no more; `busy`: the reads that a second zendo held.

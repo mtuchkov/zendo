@@ -1566,6 +1566,10 @@ digraph app {
     label="core::docs::library::new";
     "core::docs::library::new::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_core::docs::library::news" {
+    label="core::docs::library::news";
+    "core::docs::library::news::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_core::docs::library::opening" {
     label="core::docs::library::opening";
     "core::docs::library::opening::Opening" [label="Opening"];
@@ -9565,6 +9569,7 @@ digraph app {
   "core::docs::large::Out" -> "core::shared::latest::Ticket" [label="uses"];
   "core::docs::library::disk::Watch" -> "core::shared::disk::Stamp" [label="uses"];
   "core::docs::library::msg::Msg" -> "core::docs::library::msg::Answer" [label="has"];
+  "core::docs::library::msg::Msg" -> "core::docs::library::msg::News" [label="has"];
   "core::docs::library::msg::Msg" -> "core::shared::disk::Look" [label="has"];
   "core::docs::library::msg::Msg" -> "core::shared::disk::Seen" [label="has"];
   "core::docs::library::msg::Msg" -> "core::shared::disk::StructureNow" [label="has"];
@@ -9590,7 +9595,13 @@ digraph app {
   "core::docs::library::msg::News" -> "core::shared::latest::Ticket" [label="has"];
   "core::docs::library::msg::News" -> "core::shared::note::Note" [label="has"];
   "core::docs::library::msg::News" -> "text::markdown::kept::Kept" [label="has"];
+  "core::docs::library::msg::News" -> "text::markdown::kept::Kept" [label="uses"];
   "core::docs::library::msg::News" -> "text::shared::Shared" [label="has"];
+  "core::docs::library::news::fn" -> "core::docs::library::msg::Msg" [label="uses"];
+  "core::docs::library::news::fn" -> "core::docs::library::msg::Answer" [label="uses"];
+  "core::docs::library::news::fn" -> "core::docs::library::msg::News" [label="uses"];
+  "core::docs::library::news::fn" -> "core::shared::latest::Ticket" [label="uses"];
+  "core::docs::library::news::fn" -> "core::shared::note::Note" [label="uses"];
   "core::docs::library::opening::Opening" -> "core::shared::wrap::Wrap" [label="has"];
   "core::docs::library::ops::fn" -> "core::shared::rank::fn" [label="uses"];
   "core::docs::library::out::Out" -> "core::docs::library::msg::Cmd" [label="has"];
@@ -9632,6 +9643,7 @@ digraph app {
   "core::docs::library::Library" -> "core::docs::library::msg::Answer" [label="uses"];
   "core::docs::library::Library" -> "core::docs::library::msg::Asked" [label="uses"];
   "core::docs::library::Library" -> "core::docs::library::new::fn" [label="uses"];
+  "core::docs::library::Library" -> "core::docs::library::news::fn" [label="uses"];
   "core::docs::library::Library" -> "core::docs::library::opening::Opening" [label="has"];
   "core::docs::library::Library" -> "core::docs::library::opening::Opening" [label="uses"];
   "core::docs::library::Library" -> "core::docs::library::opening::fn" [label="uses"];
@@ -9802,7 +9814,6 @@ digraph app {
   "core::docs::Docs" -> "core::docs::large::registry::LargeDocs" [label="has"];
   "core::docs::Docs" -> "core::docs::large::registry::LargeDocs" [label="reads"];
   "core::docs::Docs" -> "core::docs::library::msg::Msg" [label="uses"];
-  "core::docs::Docs" -> "core::docs::library::msg::Answer" [label="uses"];
   "core::docs::Docs" -> "core::docs::library::msg::News" [label="uses"];
   "core::docs::Docs" -> "core::docs::library::out::Out" [label="uses"];
   "core::docs::Docs" -> "core::docs::library::view::View" [label="uses"];
@@ -9857,7 +9868,6 @@ digraph app {
   "core::docs::Docs" -> "core::shared::large_draw::Draw" [label="uses"];
   "core::docs::Docs" -> "core::shared::latest::Ticket" [label="uses"];
   "core::docs::Docs" -> "core::shared::note::sums::Facts" [label="uses"];
-  "core::docs::Docs" -> "core::shared::note::Note" [label="uses"];
   "core::docs::Docs" -> "core::shared::own_text::OwnText" [label="uses"];
   "core::docs::Docs" -> "core::shared::row_span::WrittenRows" [label="uses"];
   "core::docs::Docs" -> "core::shared::state::LastDoc" [label="uses"];

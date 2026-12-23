@@ -111,10 +111,10 @@ digraph app_top {
   "core/docs" -> "core/editor" [label="19"];
   "core/docs" -> "core/find" [label="10"];
   "core/docs" -> "core/large" [label="6"];
-  "core/docs" -> "core/library" [label="20"];
+  "core/docs" -> "core/library" [label="19"];
   "core/docs" -> "core/logs" [label="5"];
   "core/docs" -> "core/root" [label="5"];
-  "core/docs" -> "core/shared" [label="30"];
+  "core/docs" -> "core/shared" [label="29"];
   "core/docs" -> "core/tabs" [label="8"];
   "core/docs" -> "core/tree" [label="12"];
   "core/docs" -> "core/work" [label="8"];
@@ -133,7 +133,7 @@ digraph app_top {
   "core/key_seq" -> "keys" [label="10"];
   "core/large" -> "core/shared" [label="26"];
   "core/large" -> "text" [label="22"];
-  "core/library" -> "core/shared" [label="56"];
+  "core/library" -> "core/shared" [label="58"];
   "core/library" -> "text" [label="11"];
   "core/link" -> "core/shared" [label="12"];
   "core/link_open" -> "core/shared" [label="5"];

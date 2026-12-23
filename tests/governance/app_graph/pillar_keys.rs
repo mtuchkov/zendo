@@ -19,7 +19,7 @@
 //!   cannot join two parts. A part is loose when a struct outside the pillar holds no model of it in a
 //!   field: the models that the root keeps (ADR 0048 rule 3, the open point of the specification)
 //!   are parts that the fan-out of the root counts once, and a loose part is a module or a type of
-//!   the pillar that no component of the pillar and no holder reaches, a grab bag. Its goal is 0.
+//!   the pillar that no component of the pillar and no holder reaches, a grab bag. Strict at 0.
 //! - `graph_pillar_lcom4_<pillar>` (information, one key for each folder): the classic LCOM4 of the
 //!   core part of the pillar, its nodes linked by each edge of any kind between two of them. It
 //!   counts each model that the root keeps once more, so only a group, which ADR 0048 rule 3 adds

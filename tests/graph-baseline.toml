@@ -41,7 +41,7 @@ graph_cross_edges = 1054
 # a type that a model of the child holds, of a plain value that another method gives, or by any
 # other component counts (#254). A known limit: the graph does not expand a macro of the program
 # (#251), so a type that a macro declares with the name of a fact of std passes as that fact.
-graph_core_cross_edges = 597
+graph_core_cross_edges = 594
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
@@ -106,11 +106,11 @@ graph_root_fan_out = 42
 # parent to its child (as graph_core_cross_edges takes it); another edge between two components
 # links nothing. A part is loose when no struct outside the pillar holds a model of it: the models
 # that the root keeps (ADR 0048 rule 3) count once, in graph_root_fan_out. A loose part is a module
-# or a type that no component of the pillar and no holder reaches. Each only goes down, and its goal is 0. The classic LCOM4 of
-# each pillar, which counts the models that the root keeps once more, is information below.
+# or a type that no component of the pillar and no holder reaches. Strict at 0. The classic LCOM4
+# of each pillar, which counts the models that the root keeps once more, is information below.
 graph_pillar_loose_parts_agent = 0
 graph_pillar_loose_parts_codenav = 0
-graph_pillar_loose_parts_docs = 1
+graph_pillar_loose_parts_docs = 0
 graph_pillar_loose_parts_machine = 0
 graph_pillar_loose_parts_media = 0
 graph_pillar_loose_parts_screen = 0
@@ -194,7 +194,7 @@ tea_edges_through_the_root = 60
 # tables of each baseline tests/*-baseline.toml, the items of [numbers] too. It is no exception
 # itself, and it only goes down: an exception that the user approves raises it in the same pull
 # request (.githooks/baseline-check.sh). The report tests/app-graph.md lists each exception.
-governance_exceptions = 88
+governance_exceptions = 87
 
 # Each number above 0, with its reason and its end (issue #229, tests/governance/exceptions.rs).
 [numbers]
@@ -203,9 +203,8 @@ graph_core_cross_edges = { reason = "pairs between two components of the core, w
 graph_split_structs = { reason = "structs with LCOM4 > 1: a ratchet of the tests, which no plan drives to 0", by_design = "2026-12-13" }
 graph_public_model_fields = { reason = "public fields of the state of the core, which rule 1 of ADR 0048 makes private", issue = 363 }
 graph_decisions_outside_owner = { reason = "decisions outside the component whose state they read, which rule 2 of ADR 0048 moves to their data", issue = 363 }
-graph_platform_to_pillar = { reason = "pairs from the platform into the pillars, which part C of step 3 of #363 takes out (PILLAR-5): until then a number of the milestone of the moves, approved on the date of its end", by_design = "2026-12-23" }
-graph_pillar_loose_parts_docs = { reason = "`library::News`, the news of the runtime for the library, which only the docs group reads (`library_feed`), so no part of the library reaches it: the library can take its news in an update of its own", by_design = "2026-12-23" }
-graph_root_fan_out = { reason = "components that the root names, with the models that the root keeps (ADR 0048 rule 3): a ratchet of PILLAR-7", by_design = "2026-12-23" }
+graph_platform_to_pillar = { reason = "pairs from the platform into the pillars, which part C of step 3 of #363 takes out (PILLAR-5)", issue = 363 }
+graph_root_fan_out = { reason = "components that the root names, with the models that the root keeps (ADR 0048 rule 3): the group pull requests of #301 lower it (PILLAR-7)", issue = 301 }
 graph_component_cycle_cut = { reason = "pairs that close a cycle of the components of the core: the component pull requests lower it", issue = 187 }
 graph_top_cycle_cut = { reason = "pairs that close a cycle of the top modules of src/ past the pairs of graph_core_to_io: the moves of `Theme`, `memo` and the paths of the config lower it", issue = 188 }
 tea_components_without_shape = { reason = "components that lack a part of their shape; the component pull requests lower it", issue = 187 }
