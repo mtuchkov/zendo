@@ -1,7 +1,7 @@
 //! What the root reads of the code group: what the screen draws, the facts of the servers that
 //! decide what applies, and the times of the next timed changes (VIEW-1, COMP-2).
 use super::{CodeNav, Sub, View};
-use crate::core::lsp::{Key, State};
+use crate::core::codenav::lsp::{Key, State};
 use crate::core::shared::lsp::client::Kind;
 use crate::core::shared::lsp::shows::Shows;
 use std::path::Path;

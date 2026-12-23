@@ -16,8 +16,8 @@ use super::sink::Sink;
 use crate::agent::AgentHandle;
 use crate::core::app::{Cmd, Msg, SafeCmd};
 use crate::core::codenav;
+use crate::core::codenav::lsp::LspCmd;
 use crate::core::find::WorkerCmd;
-use crate::core::lsp::LspCmd;
 use crate::core::media::{self, music as core_music};
 use crate::core::shared::agent::Event;
 use crate::core::terms_io::TermCmd;
@@ -52,7 +52,7 @@ pub struct Services {
     /// The speaker of the lofi music, with its audio thread.
     speaker: Speaker,
     /// The language servers of the checkouts (ADR 0037).
-    servers: super::lsp_servers::Servers,
+    servers: super::codenav::lsp_servers::Servers,
     /// The folder of the locks of the reads of the settings (FIND-57).
     locks: PathBuf,
 }
@@ -67,7 +67,7 @@ impl Services {
         }));
         // The terminals tell their changes with the wake of the services (ASYNC-1).
         let terms = Sessions::default();
-        let servers = super::lsp_servers::Servers::new(Sink::new(&queue));
+        let servers = super::codenav::lsp_servers::Servers::new(Sink::new(&queue));
         let copying = super::copy_worker::Copying::new(Sink::new(&queue));
         Self {
             queue,

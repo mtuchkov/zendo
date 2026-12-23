@@ -5,12 +5,12 @@ use super::super::tests::{
     sent,
 };
 use super::{Answer, Key, Lsp, LspCmd, MEASURE_EVERY, Out, Run, Seen, State, client};
-use crate::core::lsp::LIMITS;
-use crate::core::lsp::SETTLE;
-use crate::core::lsp::Want;
-use crate::core::lsp::Wanted;
-use crate::core::lsp::msgs::Msg;
-use crate::core::lsp::msgs::News;
+use crate::core::codenav::lsp::LIMITS;
+use crate::core::codenav::lsp::SETTLE;
+use crate::core::codenav::lsp::Want;
+use crate::core::codenav::lsp::Wanted;
+use crate::core::codenav::lsp::msgs::Msg;
+use crate::core::codenav::lsp::msgs::News;
 use crate::core::shared::lsp::Language;
 use crate::core::shared::lsp::client::Kind;
 use crate::core::shared::lsp::client::{End, Event, Progress};

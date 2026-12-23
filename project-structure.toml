@@ -189,8 +189,16 @@ claude = """
 - Git for the notes repo runs with no prompts and a time limit; the sync never delays the start or the screen."""
 
 [[entry]]
+path = "src/core/codenav"
+about = "The Code navigation pillar of the core: the jumps, the hover, the occurrences. Its charter is the AGENTS.md of the folder."
+
+[[entry]]
 path = "src/core/media"
 about = "The Media pillar of the core: the bell and the music. Its charter is the AGENTS.md of the folder."
+
+[[entry]]
+path = "src/runtime/codenav"
+about = "The handler of the Code navigation pillar in the runtime."
 
 [[entry]]
 path = "src/runtime/media"

@@ -2,10 +2,10 @@
 //! what it shows, with no other component. Each moved route between the servers and navigation
 //! has its test (COMP-8).
 use super::{Cmd, CodeNav, Msg, Out, Sub};
-use crate::core::lsp::{Looked, LspCmd, News, Run};
-use crate::core::nav;
-use crate::core::nav::hover::PAUSE;
-use crate::core::nav::occ::REST;
+use crate::core::codenav::lsp::{Looked, LspCmd, News, Run};
+use crate::core::codenav::nav;
+use crate::core::codenav::nav::hover::PAUSE;
+use crate::core::codenav::nav::occ::REST;
 use crate::core::shared::Focus;
 use crate::core::shared::lsp::client::{
     self, Access, Answer, CallItem, Event, Kind, Occurrence, Place, Symbol,

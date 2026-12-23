@@ -1,7 +1,7 @@
 //! The messages of the code group (COMP-5): a message of one child, which the root builds with the
 //! functions below and names no type of a child (COMP-2).
-use crate::core::lsp::{self, Other, Want};
-use crate::core::nav::{self, Landed, comments, hover, occ};
+use crate::core::codenav::lsp::{self, Other, Want};
+use crate::core::codenav::nav::{self, Landed, comments, hover, occ};
 use crate::core::shared::lsp::client::{Kind, Symbol};
 use crate::core::shared::nav::{At, Here, Name};
 use std::ops::Range;

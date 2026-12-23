@@ -7,14 +7,14 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use super::sink::Sink;
 use crate::core::app::Sub;
 use crate::core::codenav;
-use crate::core::lsp::{Looked, LspCmd, News, Run, Wanted};
+use crate::core::codenav::lsp::{Looked, LspCmd, News, Run, Wanted};
 use crate::core::shared::lsp::{Language, client};
 use crate::lsp;
 use crate::lsp::Start;
-use crate::runtime::lsp_client::{self, Server};
+use crate::runtime::codenav::lsp_client::{self, Server};
+use crate::runtime::sink::Sink;
 use crate::setup::config;
 use crate::setup::config::lsp_choice;
 use std::{env, fs};

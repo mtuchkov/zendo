@@ -849,9 +849,7 @@ fn component_files() -> (Vec<PathBuf>, Vec<String>) {
         .filter(|(path, _)| path.parent() == Some(core))
         .collect();
     let stem = |path: &Path| path.file_stem().unwrap().to_string_lossy().into_owned();
-    let parents = [
-        "mod", "agent", "codenav", "docs", "jobs", "leaving", "look", "shared",
-    ];
+    let parents = ["mod", "agent", "docs", "jobs", "leaving", "look", "shared"];
     let children = pillars::children().iter();
     let children: Vec<(String, String)> = children
         .flat_map(|(p, kids)| kids.iter().map(move |c| (format!("{p}/{c}"), c.clone())))
@@ -917,7 +915,7 @@ fn names_a_neighbor(
         _ => first,
     };
     let parent = |name: &str| {
-        ["app", "agent", "codenav", "docs", "jobs", "leaving", "look"].contains(&name)
+        ["app", "agent", "docs", "jobs", "leaving", "look"].contains(&name)
             || pillars::children().contains_key(name)
     };
     match (path.get(1).map(String::as_str), named.as_deref()) {

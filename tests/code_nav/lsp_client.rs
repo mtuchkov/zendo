@@ -19,7 +19,7 @@ use zendo::core::shared::lsp::client::{
 use zendo::core::shared::lsp::position::Encoding;
 use zendo::lsp::Start;
 use zendo::procs;
-use zendo::runtime::lsp_client::{self as client, Server};
+use zendo::runtime::codenav::lsp_client::{self as client, Server};
 use zendo::runtime::test_folder;
 
 fn folder(name: &str) -> PathBuf {

@@ -1,5 +1,5 @@
 //! What the code group tells the root, and what it asks of the runtime (COMP-3, COMP-6).
-use crate::core::lsp::{self, LspCmd};
+use crate::core::codenav::lsp::{self, LspCmd};
 use crate::core::shared::lsp::client::{Answer, Kind};
 use std::ops::Range;
 use std::path::PathBuf;

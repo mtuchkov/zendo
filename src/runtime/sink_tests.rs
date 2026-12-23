@@ -1,10 +1,11 @@
 //! The sink of the answers of one component into the queue of the loop (ADR 0043).
 use super::{Owned, Sink};
 use crate::core::app::Msg;
+use crate::core::codenav::lsp;
 use crate::core::media;
 use crate::core::media::music;
 use crate::core::shared::agent::Event;
-use crate::core::{agent, background, board_link, copies, leaving, library, lsp, pointer, status};
+use crate::core::{agent, background, board_link, copies, leaving, library, pointer, status};
 use crate::core::{syntax_ask, terms_io, tree, version, watch_limit, writes};
 use std::path::PathBuf;
 use tokio::sync::mpsc::{self, UnboundedSender};

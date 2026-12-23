@@ -3,8 +3,8 @@ use super::super::tests::{
     active, at, checkout, event, failed, follow, key, lsp, reading, ready, seen,
 };
 use super::{Duration, IDLE, Lsp, MEASURE_EVERY};
-use crate::core::lsp::msgs::Msg;
-use crate::core::lsp::msgs::News;
+use crate::core::codenav::lsp::msgs::Msg;
+use crate::core::codenav::lsp::msgs::News;
 use crate::core::shared::lsp::client::Answer;
 use crate::core::shared::lsp::client::Event;
 use crate::core::shared::lsp::client::Kind;

@@ -892,7 +892,7 @@ struct Defined {
 }
 
 /// The module of the source file `file` of `src`, without `crate`: `src/core/app/cmd.rs` is
-/// `core::app::cmd`, `src/core/lsp/mod.rs` is `core::lsp`, and a file that a sibling mounts with
+/// `core::app::cmd`, `src/core/media/mod.rs` is `core::media`, and a file that a sibling mounts with
 /// `#[path]` is the module that the sibling declares (`src/core/app/fork_io.rs` is
 /// `core::app::forks::io`).
 fn module_of(file: &Path) -> String {
@@ -942,9 +942,10 @@ fn types_of_the_core() -> Vec<Defined> {
 
 /// The type that the name `name` of `type_names` names, and its parts when it holds a ticket.
 /// A path names the type of its own module, or else the one type of that name in a module under
-/// it, which the module gives on (`crate::core::app::Why` is the `Why` of `core::app::cmd`); a
-/// name alone names the one type of that name that holds a ticket. Two candidates fail: the check
-/// does not guess.
+/// it of the same component, which the module gives on (`crate::core::app::Why` is the `Why` of
+/// `core::app::cmd`; `crate::core::codenav::Msg` is not the `Msg` of the child `nav`); a name
+/// alone names the one type of that name that holds a ticket. Two candidates fail: the check does
+/// not guess.
 fn ticket_parts<'a>(
     types: &'a [Defined],
     name: &str,
@@ -964,7 +965,12 @@ fn ticket_parts<'a>(
                             .is_some_and(|rest| rest.starts_with("::"))
                 })
                 .partition(|t| t.module == m);
-            if own.is_empty() { under } else { own }
+            let mine = |t: &&Defined| component_of(&t.module) == component_of(m);
+            if own.is_empty() {
+                under.into_iter().filter(mine).collect()
+            } else {
+                own
+            }
         }
     };
     let modules: Vec<&str> = found.iter().map(|t| t.module.as_str()).collect();
@@ -975,6 +981,12 @@ fn ticket_parts<'a>(
     found
         .first()
         .and_then(|t| t.parts.as_ref().map(|parts| (t.name.as_str(), parts)))
+}
+
+/// The component of the module `module` of the core (`core::codenav::nav::hover` is `nav`).
+fn component_of(module: &str) -> Option<String> {
+    let names: Vec<String> = module.split("::").skip(1).map(String::from).collect();
+    pillars::component_in_core(&names).map(String::from)
 }
 
 /// The parts of each variant of `Msg` that carry no ticket, by the name of the variant: none for
@@ -1097,18 +1109,18 @@ fn defined(module: &str, name: &str, ticket: bool) -> Defined {
 
 #[test]
 fn a_path_names_its_own_module_before_a_module_under_it() {
-    // TICKET-1, COMP-5: `crate::core::nav::Msg` is the `Msg` of `nav`, also where the modules
-    // under it define a `Msg` too, in any order of the files.
+    // TICKET-1, COMP-5: `crate::core::codenav::nav::Msg` is the `Msg` of `nav`, also where the
+    // modules under it define a `Msg` too, in any order of the files.
     let types = [
-        defined("core::nav::hover", "Msg", true),
-        defined("core::nav", "Msg", false),
-        defined("core::nav::occ", "Msg", true),
+        defined("core::codenav::nav::hover", "Msg", true),
+        defined("core::codenav::nav", "Msg", false),
+        defined("core::codenav::nav::occ", "Msg", true),
     ];
     assert!(
-        ticket_parts(&types, "core::nav::Msg").is_none(),
+        ticket_parts(&types, "core::codenav::nav::Msg").is_none(),
         "the `Msg` of `nav` holds no ticket"
     );
-    assert!(ticket_parts(&types, "core::nav::hover::Msg").is_some());
+    assert!(ticket_parts(&types, "core::codenav::nav::hover::Msg").is_some());
     let types = [
         defined("core::app::cmd", "Why", true),
         defined("core::app", "App", false),
@@ -1125,10 +1137,27 @@ fn a_path_that_two_modules_under_it_answer_fails() {
     // TICKET-1: with no type of its own module, a path that names a type of two modules under it
     // fails: the check does not guess which one the module gives on.
     let types = [
-        defined("core::nav::hover", "Msg", true),
-        defined("core::nav::occ", "Msg", false),
+        defined("core::codenav::nav::hover", "Msg", true),
+        defined("core::codenav::nav::occ", "Msg", false),
     ];
-    let _ = ticket_parts(&types, "core::nav::Msg");
+    let _ = ticket_parts(&types, "core::codenav::nav::Msg");
+}
+
+#[test]
+fn a_path_into_a_pillar_names_a_type_of_its_group() {
+    // TICKET-1, COMP-5: `crate::core::codenav::Msg` is the `Msg` that the group gives on from its
+    // part `msgs`; the child components `nav` and `lsp` of the pillar define a `Msg` of their own,
+    // which a path into a child names.
+    let types = [
+        defined("core::codenav::nav", "Msg", false),
+        defined("core::codenav::msgs", "Msg", true),
+        defined("core::codenav::lsp::msgs", "Msg", false),
+    ];
+    assert!(
+        ticket_parts(&types, "core::codenav::Msg").is_some(),
+        "the `Msg` of the group, not of a child"
+    );
+    assert!(ticket_parts(&types, "core::codenav::nav::Msg").is_none());
 }
 
 #[test]

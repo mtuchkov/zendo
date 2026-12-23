@@ -3,8 +3,8 @@ use super::super::tests::{
     active, at, checkout, event, failed, found, key, lsp, reading, ready, seen, sent,
 };
 use super::{Answer, Held, Lsp, LspCmd, Other, Out, PathBuf, Want, client};
-use crate::core::lsp::msgs::Msg;
-use crate::core::lsp::msgs::Seen;
+use crate::core::codenav::lsp::msgs::Msg;
+use crate::core::codenav::lsp::msgs::Seen;
 use crate::core::shared::lsp::client::Kind;
 
 fn main_rs() -> PathBuf {
