@@ -21,10 +21,9 @@ further than Elm: any read of another model is debt (COMP-2), each change betwee
 out-message (COMP-3), and the check of COMP-5 counts each variant of a parent that wraps no child.
 
 The app graph counts these reads: `tea_edges_past_the_parent` 260 and `graph_foreign_reads` 486 on
-2026-12-22. Elm treats a read through the functions of a module as normal: the type is opaque. The
-defects of the reviews of #290 and #314 were of another kind: a decision taken outside the
-component that owns the data, such as a parent that read a getter of its child and chose the
-command itself.
+2026-12-22. Elm treats a read through the functions of a module as normal. The defects of the
+reviews of #290 and #314 were of another kind: a decision taken outside the component that owns the
+data, such as a parent that read a getter of its child and chose the command.
 
 The decision needed: rules and checks that count that defect and leave a read through a function
 alone.
@@ -35,7 +34,7 @@ alone.
 | ------ | ------- | ------------------ |
 | Keep COMP-1 to COMP-8 | No change. | A query read is debt; nesting only for the checks. |
 | Idiomatic Elm: opaque modules only | Rust privacy enforces it. | A decision outside its data stays invisible. |
-| The middle way | The compiler guards the fields; a check counts the decisions outside their owner. | Two new keys; a review of the specification. |
+| The middle way | The compiler guards the fields; a check counts decisions outside their owner. | Two new keys; a review. |
 
 ## Decision
 
@@ -95,14 +94,15 @@ The checks of `tests/governance/app_graph/`:
 - Each new key and each key of `[information]` needs its line `Exception approved:` (#229).
 - The remaining work of #177 (#363, steps 2 to 6) goes on under these rules.
 - Limitations: the decision key counts a message and a read in one function also where the
-  message does not depend on the read, such as a message sent on each call before the read; a read moved into a helper that gives no message, and a
-  read that the graph misses (#251, #254), are in no decision.
+  message does not depend on the read, such as a message sent on each call before the read. A
+  read moved into a helper that gives no message, a read of a struct of `shared` (state of its
+  holder for rule 1, of no component for rule 2), and a read that the graph misses (#251, #254)
+  are in no decision.
 
 ## Verification
 
 - Tests on small sources (`tests/governance/app_graph/`): a public field of the state counts, of
-  a record, an enum payload or a message does not; a decision outside its owner through a query,
-  `&mut Commands` or a message sent to `update` counts; a forward, a read for the view and a read
-  through a `pub fn` that gives no message do not.
+  a record or a message does not; a decision through a query, `&mut Commands` or a message sent to
+  `update` counts; a forward, a view and a `pub fn` that gives no message do not.
 - `tests/governance/baseline_check.rs`: a key that enters `[information]` leaves the gate only
   approved.

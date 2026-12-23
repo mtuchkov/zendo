@@ -136,9 +136,9 @@ fn a_message_of_the_owner_built_from_its_state_and_sent_is_a_decision() {
     );
 }
 
-// ADR 0048, rule 2 (round 2 of the review): a method of `b` is a forward only when its whole
-// result is the message (or unit, with a `&mut` sink): a method that gives a flag or a tuple
-// beside the message is read like a query.
+// ADR 0048, rule 2 (rounds 2 and 4 of the review): a method of `b` is a forward only when its
+// whole result is the message (or unit, with a `&mut` sink): a method that gives a flag or a tuple
+// beside the message, or a result enum that wraps it beside other data, is read like a query.
 #[test]
 fn a_forward_gives_only_the_message() {
     let b = B.replace(
@@ -146,17 +146,20 @@ fn a_forward_gives_only_the_message() {
         "pub fn pair(&self) -> (bool, Vec<Out>) { todo!() }\n\
          pub fn flag(&self, out: &mut Vec<Out>) -> bool { todo!() }\n\
          pub fn push(&self, out: &mut Vec<Out>) {}\n\
+         pub fn r(&self) -> R { todo!() }\n\
          pub fn next(&self)",
-    );
+    ) + "pub enum R { Done(bool), Asked(Out) }\n";
     let methods = "pub fn p(&self) -> Vec<Cmd> { if self.b.pair().0 { vec![] } else { vec![] } }\n\
                    pub fn f(&self) -> Vec<Cmd> { let mut o = vec![]; if self.b.flag(&mut o) {} vec![] }\n\
-                   pub fn q(&self, out: &mut Vec<crate::core::b::Out>) { self.b.push(out) }\n";
+                   pub fn q(&self, out: &mut Vec<crate::core::b::Out>) { self.b.push(out) }\n\
+                   pub fn w(&self) -> Vec<Cmd> { let _ = self.b.r(); vec![] }\n";
     let graph = tree(&[("core::app", &app(methods, "")), ("core::b", &b)], &[]);
     assert_eq!(
         items(&graph),
         [
             "src/core/app.rs:6  core::app::App::f → core/b (B.flag)",
             "src/core/app.rs:5  core::app::App::p → core/b (B.pair)",
+            "src/core/app.rs:8  core::app::App::w → core/b (B.r)",
         ]
     );
 }
@@ -173,4 +176,23 @@ fn a_message_wrapped_in_a_result_enum_is_a_decision() {
         items(&graph),
         ["src/core/app.rs:5  core::app::App::round → core/b (B.ready)"]
     );
+}
+
+// ADR 0048, rule 2 (round 4 of the review): a message is a type of a component; a record of
+// `shared` whose name ends with `Msg` (a post of the board) is none, and an enum that wraps it is
+// no result that gives a message.
+#[test]
+fn a_record_of_shared_named_like_a_message_is_no_message() {
+    let methods = "pub fn ev(&self) -> crate::core::shared::Event { if self.b.ready() { todo!() } else { todo!() } }\n\
+                   pub fn post(&self) -> crate::core::shared::Msg { if self.b.open { todo!() } else { todo!() } }\n";
+    let shared = "pub struct Msg { pub text: String }\npub enum Event { Posted(Msg) }\n";
+    let graph = tree(
+        &[
+            ("core::app", &app(methods, "")),
+            ("core::b", B),
+            ("core::shared", shared),
+        ],
+        &[],
+    );
+    assert_eq!(items(&graph), Vec::<String>::new());
 }

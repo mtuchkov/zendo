@@ -70,11 +70,13 @@ graph_public_model_fields = 141
 # graph_public_model_fields defines it (rule 2: decisions live with the data of the component that
 # owns it). A function decides when its result or a `&mut` parameter names a message (a struct or an
 # enum whose name ends with `Cmd`, `Msg`, `Out`, `Cmds` or `Commands`, such as `&mut Commands`, or
-# an enum that wraps one, such as a result `Round::Asked(Out)`), or when its body builds a message
-# of any component, also to hand it to an `update`. A call of `update`, and a call of a forward (a
-# decision whose whole result is the message or the sink), is no read. The key counts a message and
-# a read in one function also where the message does not depend on the read, such as a message sent
-# on each call before the read. It only goes down.
+# an enum that wraps one, such as a result `Round::Asked(Out)`; a type of `shared` is no message),
+# or when its body builds a message of any component, also to hand it to an `update`. A read of a
+# struct of `shared` names no component X (it is state of its holder for rule 1 only). A call of
+# `update`, and a call of a forward (a decision whose whole result is the message or the sink, not a
+# result enum), is no read. The key counts a message and a read in one function also where the
+# message does not depend on the read, such as a message sent on each call before the read. It only
+# goes down.
 graph_decisions_outside_owner = 261
 
 # The cycles of the graph (issue #307, ADR 0047, tests/governance/app_graph/cycles.rs). A cycle is

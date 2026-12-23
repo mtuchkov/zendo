@@ -182,14 +182,14 @@ come first:
 
 1. **Opaque modules.** The model and the state that it holds keep their fields private, also from
    the rest of the component, and expose `pub fn`s. A plain value record (each field visible, no
-   `&mut self` method) is a fact; a struct of `shared` that the state holds is state of its
-   holder. A read through a `pub fn` is no decision, and `graph_core_cross_edges` still counts it
-   across components, but for a parent through the query of its child. Key:
-   `graph_public_model_fields`, goal 0.
+   `&mut self` method) is a fact; a struct of `shared` that the state holds is state of its holder
+   for rule 1, and a read of it names no component for rule 2. A read through a `pub fn` is no
+   decision, and `graph_core_cross_edges` still counts it across components, but for a parent
+   through the query of its child. Key: `graph_public_model_fields`, goal 0.
 2. **Decisions live with their data.** A function that gives a `Cmd`, a `Msg` or an out-message
-   (also into `&mut Commands`, or as a message of X given to its `update`) from the state of
-   component X lives in X, the component that owns the data; a call of a forward of X (its whole
-   result is the message) is no read. Key:
+   (also into `&mut Commands`, wrapped in a result enum of the module, or as a message of any
+   component given to an `update`) from the state of component X lives in X, the component that
+   owns the data; a call of a forward of X (its whole result is the message) is no read. Key:
    `graph_decisions_outside_owner`.
 3. **Components only for local state.** A nested model, `Msg` and `update` with out-messages is
    for truly local state (a picker, a dropdown, a terminal); other parts are modules called from

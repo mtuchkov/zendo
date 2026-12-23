@@ -4,12 +4,12 @@
 //!
 //! - **A decision about X** is a function of `src/core` (a free function, a method or a default
 //!   method of a trait, without the unit tests) whose result or whose `&mut` parameter names a
-//!   message or a sink of messages: a struct or an enum of the code whose name ends with `Cmd`,
-//!   `Msg`, `Out`, `Cmds` or `Commands`, also inside a `Vec`, an `Option` or a tuple (`Vec<Cmd>`,
-//!   `&mut Vec<Out>`, `&mut Commands`), or an enum that wraps one in a variant (a result
-//!   `Round::Asked(Out)` of the module). A function whose body builds a message of any component
-//!   (an expression that names it, such as `y::Msg::Go`) decides too, also when it hands that
-//!   message to an `update` with no message in its signature (`fit_chat::settle_tail`,
+//!   message or a sink of messages: a struct or an enum of a component (never of `shared`) whose
+//!   name ends with `Cmd`, `Msg`, `Out`, `Cmds` or `Commands`, also inside a `Vec`, an `Option` or
+//!   a tuple (`Vec<Cmd>`, `&mut Vec<Out>`, `&mut Commands`), or an enum that wraps one in a variant
+//!   (a result `Round::Asked(Out)` of the module). A function whose body builds a message of any
+//!   component (an expression that names it, such as `y::Msg::Go`) decides too, also when it hands
+//!   that message to an `update` with no message in its signature (`fit_chat::settle_tail`,
 //!   `conflict::backup_failed`).
 //! - **The state of a component X** of `src/core` (`tea::owner`: the root too, never `shared`) is
 //!   each model of X (a type with an `update`, `Graph::models`) and each struct of X or of `shared`
@@ -21,7 +21,7 @@
 //!   X: a field, or a method, a query too (`reads.rs`). A call of `update` is the delegation of a
 //!   parent (COMP-7), and no read. A call of a forward is no read either: a decision whose whole
 //!   result is the message or the sink, or that gives nothing and takes a sink; a method that
-//!   gives a flag or a tuple beside the message is read as a query.
+//!   gives a flag, a tuple or a result enum beside the message is read as a query.
 //!
 //! An item is a pair of a decision and a component X other than the component of the decision
 //! (`app_graph::component`, `shared` too) whose state it reads. A function that reads X and gives
@@ -44,12 +44,14 @@ use super::{Graph, Item, component, top};
 /// The ends of the names of a message and of a sink of messages.
 const MESSAGES: [&str; 5] = ["Cmd", "Msg", "Out", "Cmds", "Commands"];
 
-/// True for a message or a sink of messages: a struct or an enum whose name ends with `Cmd`, `Msg`,
-/// `Out`, `Cmds` or `Commands`.
+/// True for a message or a sink of messages: a struct or an enum of a component whose name ends
+/// with `Cmd`, `Msg`, `Out`, `Cmds` or `Commands`. A type of `shared` is none, as a record of a
+/// post of the board named `Msg`: `shared` holds no decision.
 fn message(graph: &Graph, node: usize) -> bool {
     let node = &graph.nodes[node];
     let typed = matches!(node.kind, Kind::Struct | Kind::Enum);
-    typed && MESSAGES.iter().any(|end| node.name.ends_with(end))
+    let named = MESSAGES.iter().any(|end| node.name.ends_with(end));
+    typed && named && owner(&node.module).is_some()
 }
 
 /// The enums that wrap a message in a variant, such as a result `Round::Asked(Out)` of a module.
@@ -70,7 +72,8 @@ fn decides(function: &Function, gives: &Gives) -> bool {
 }
 
 /// True for a forward: a decision whose whole result is the message or the sink, or that gives
-/// nothing and takes a sink as `&mut`; a flag or a tuple beside the message makes it no forward.
+/// nothing and takes a sink as `&mut`. A flag, a tuple or a result enum beside the message makes it
+/// no forward, so `gives` is the plain test of a message here.
 fn forwards(function: &Function, gives: &Gives) -> bool {
     let whole = !function.whole.is_empty() && function.whole.iter().all(|&n| gives(n));
     whole || (function.unit && decides(function, gives))
@@ -137,7 +140,7 @@ pub fn outside_owner(graph: &Graph) -> Vec<Item> {
     let forward: BTreeSet<(usize, &str)> = graph
         .functions
         .iter()
-        .filter(|f| forwards(f, &gives))
+        .filter(|f| forwards(f, &|n| message(graph, n)))
         .map(|f| (f.from, f.name.as_str()))
         .collect();
     let decisions = graph.functions.iter().filter(|f| {
