@@ -49,14 +49,15 @@ action, a click, a paste, an answer, a tick. A message holds data only (MSG-6). 
 
 WHEN an event needs a change in another component, `update` returns an `Out` that tells what
 occurred, such as `Out::FileDeleted(path)` (COMP-3). The parent matches it and gives its other
-children their own messages (COMP-7). The component names no type of its parent, a sibling or the
-root, and reads no model but its own (COMP-2).
+children their own messages (COMP-7). The component names no type of its parent or the root,
+changes no model but its own, and reads another model only through its `pub fn`s (COMP-2,
+ADR 0048).
 
-Keys: `tea_edges_past_the_parent` (COMP-2, COMP-7, COMP-8), `graph_core_cross_edges` and
-`graph_foreign_reads` (COMP-2). Where the parent is the root, `tea_edges_through_the_root` (COMP-8,
-#301) counts each pair (A, B) of children of the root where an arm of the root on an out-message of
-A (an `Out`, or what the `update` of A gives), or an `if` or a `match` on the value of the `update`
-of A, gives B a message or changes it: children that exchange out-messages get a parent of their
+Keys: `graph_core_cross_edges` (COMP-2), and `tea_edges_past_the_parent` (COMP-2, COMP-7, COMP-8)
+and `graph_foreign_reads` (COMP-2) as information with no gate (section 10). Where the parent is
+the root, `tea_edges_through_the_root` (COMP-8, #301) counts each pair (A, B) of children of the
+root where an arm of the root on an out-message of A (an `Out`, or what the `update` of A gives),
+or an `if` or a `match` on the value of the `update` of A, gives B a message or changes it: children that exchange out-messages get a parent of their
 own under the root. A parent that holds the model of its child, names its `Msg`, `Cmd` and `Out`
 and what they carry, calls its `update` and its view, reads it through its queries, and
 reads the value of its view or of a query where that value is a fact (section 11) adds to none of
@@ -175,6 +176,22 @@ other component (COMP-4); it names only the component, its children and `core::s
 
 ## 10. Lower the numbers in the same commit
 
+The rules of
+[ADR 0048](../../docs/architecture/decisions/0048-opaque-modules-and-decisions-with-their-data.md)
+come first:
+
+1. **Opaque modules.** The model keeps its fields private and exposes `pub fn`s; any module may
+   call them. Key: `graph_public_model_fields`, goal 0.
+2. **Decisions live with their data.** A function that gives a `Cmd`, a `Msg` or an out-message
+   from the state of module X lives in X. Key: `graph_decisions_outside_owner`.
+3. **Components only for local state.** A nested model, `Msg` and `update` with out-messages is
+   for truly local state (a picker, a dropdown, a terminal); other parts are modules called from
+   one `update`. The existing groups stay; add no group only for the rules.
+
+`tea_edges_past_the_parent` and `graph_foreign_reads` are information: the report lists their items
+and the table `[information]` of `tests/graph-baseline.toml` names them, with no number. The
+pillars of #363 (ADR 0045) come next under these rules.
+
 1. Run `cargo nextest run --test governance the_numbers_of_the_graph`. A failure names each new
    item with its place and its fix: fix it in the code, and run again until no item is new.
    A type that moves between two top modules of `src/` (into the core from `src/docs`, say) can
@@ -182,8 +199,8 @@ other component (COMP-4); it names only the component, its children and `core::s
    its new home. Move the rest that uses it as well. Or, when no key goes up, keep the change:
    name each new item in the pull request, and create an issue for the move that stays (type,
    priority, sub-issue of the epic). A key that goes up is no option.
-2. Lower each key whose count went down to the count in `tests/graph-baseline.toml`, and delete a
-   line at 0: the key is then strict. The same holds for `tests/core-baseline.toml`.
+2. Lower each gating key whose count went down to the count in `tests/graph-baseline.toml`, and
+   delete a line at 0: the key is then strict. The same holds for `tests/core-baseline.toml`.
 3. Run the test with `ZENDO_UPDATE_GRAPH=1`: it writes `tests/app-graph.md` and
    `tests/app-graph.dot`. Run it again without it: it passes.
 4. Commit the baselines, the report and the full graph with the change. The pull request names

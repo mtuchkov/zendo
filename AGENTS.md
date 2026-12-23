@@ -181,14 +181,23 @@ WHERE a decision needs the state of several components, the agent shall use a pa
   It shall not live in a module that holds a model, also where older code does so (`src/docs`).
 - The model shall be data only (MODEL-2), and only `update` shall change it, as the response to a
   message (MODEL-3). The model shall hold no handle, lock, cell or atomic.
-- A new part with a state shall be a component with its own model, messages, `update` and view
-  (COMP-1). It shall not read or change the model of another component, and shall not name a type
-  of its parent or of a sibling (COMP-2).
+- A module that owns state shall keep the fields of its model private and shall expose `pub fn`s.
+  Any module may call them: a read through a function is no debt
+  ([ADR 0048](docs/architecture/decisions/0048-opaque-modules-and-decisions-with-their-data.md),
+  rule 1).
+- A function that gives a `Cmd`, a `Msg` or an out-message from the state of a module shall live
+  in that module (ADR 0048, rule 2).
+- WHERE a part has truly local state, such as a picker, a dropdown or a terminal, it shall be a
+  component with its own model, messages, `update`, view and out-messages (COMP-1). Other parts
+  shall be modules called from one `update`. The existing groups stay, and new code shall not add
+  a group only for the rules (ADR 0048, rule 3). A component shall not change the model of another
+  component, and shall not name a type of its parent (COMP-2).
 - WHEN an action of a component needs a change in another component, the component shall return
   an out-message, and the nearest common parent shall decide which messages its children get
   (COMP-3, COMP-7).
-- The message of a parent shall wrap the message of each child (COMP-5): keys, clicks, pastes and
-  answers reach a component as its own messages, not as calls into its model.
+- The message of a parent shall wrap the message of each child component (COMP-5): keys, clicks,
+  pastes and answers reach a component as its own messages, not as calls into its model. A group
+  may have messages of its own (ADR 0048).
 - The runtime shall give the result of a command as a message of the component that asked, with
   its ticket or key, and the core shall apply it only while the model still waits for it
   (COMP-6, TICKET-1).
@@ -201,11 +210,14 @@ WHERE a decision needs the state of several components, the agent shall use a pa
   baseline, and shall lower it in the same commit WHEN it removes an old pattern. Each number and
   each named exception follows the rule of the exceptions of section Code.
 - `tests/governance/app_graph.rs` builds the graph of the types of `src/` and checks its numbers
-  in `tests/graph-baseline.toml` by the same rule (ADR 0040): the cohesion keys `graph_*`, and the
-  TEA keys `tea_*` of COMP-1, COMP-2, COMP-4, COMP-5, COMP-7, COMP-8 and CORE-3. A key at 0
-  leaves the baseline, and its check is then strict. A failure names the requirement, each new
-  item at its place, and its fix. `ZENDO_UPDATE_GRAPH=1` writes the report `tests/app-graph.md`
-  and the full graph `tests/app-graph.dot`.
+  in `tests/graph-baseline.toml` by the same rule (ADR 0040): the cohesion keys `graph_*`, the
+  keys of the opaque modules `graph_public_model_fields` and `graph_decisions_outside_owner`
+  (ADR 0048), and the TEA keys `tea_*` of COMP-1, COMP-2, COMP-4, COMP-7, COMP-8 and CORE-3.
+  `tea_edges_past_the_parent` and `graph_foreign_reads` are information: the report lists their
+  items, and the table `[information]` names them with no number. A key at 0 leaves the baseline,
+  and its check is then strict. A failure names the requirement, each new item at its place, and
+  its fix. `ZENDO_UPDATE_GRAPH=1` writes the report `tests/app-graph.md` and the full graph
+  `tests/app-graph.dot`.
 - CI runs `.githooks/baseline-check.sh --base <rev>` (job `baselines`): a number of a baseline
   of `tests/` (each file `tests/*-baseline.toml`) above its value at the base, a key of the base
   above 0 that no baseline holds, or a named exception that the base does not have, fails; a new
