@@ -1,5 +1,5 @@
 use super::{Failure, File, LineIndex, Path, Scan, SeekFrom, Sum, scan, scan_open, stamp};
-use crate::runtime::abort;
+use crate::runtime::platform::abort;
 use crate::test_folder;
 use crate::testing::waits;
 use crate::text::windows::BLOCK;

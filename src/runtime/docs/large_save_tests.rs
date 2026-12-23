@@ -18,7 +18,7 @@ use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::docs::{conflicts, library};
 use crate::core::shared::FileRequest;
 use crate::runtime::docs::range_scan::scan;
-use crate::runtime::perform::{Context, perform};
+use crate::runtime::platform::perform::{Context, perform};
 use crate::{test_folder, testing};
 use ratatui::crossterm::event;
 use ratatui::crossterm::event::KeyEvent;

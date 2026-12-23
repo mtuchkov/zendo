@@ -4,13 +4,13 @@ use super::{
     has_api_key, is_claude_agent, is_tls_error, is_zendo_repo, npm_errors, settings, setup,
     upgrade, version_line, with_system_ca,
 };
-use crate::runtime::test_folder;
 use crate::setup::doctor::agent_checks::codex_note;
 use crate::setup::doctor::upgrade::cached_head;
 use crate::setup::doctor::upgrade::same_commit;
 use crate::setup::doctor::version::help_version_for;
 use crate::setup::doctor::version::version_line_in;
 use crate::setup::{config as setup_config, sync};
+use crate::test_folder;
 use std::fs::Permissions;
 use std::process::Stdio;
 use std::{env, fs, path, process};

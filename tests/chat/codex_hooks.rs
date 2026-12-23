@@ -13,7 +13,7 @@ use zendo::core::app::overlays::Overlay;
 use zendo::core::app::query;
 use zendo::core::shared::session::{Command, State};
 use zendo::runtime;
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 use zendo::setup::answers::{Answers, CODEX_TRUST};
 use zendo::setup::{answers, codex_trust};
 use zendo::text::terminal;
@@ -60,7 +60,7 @@ fn app_on(root: &Path, machine: impl FnOnce(app::Machine) -> app::Machine) -> Ap
         zendo: Some(env!("CARGO_BIN_EXE_zendo-mock-cli").into()),
         // As the start of zendo: the questions whose yes did not persist (CMD-33).
         ask_again: Answers::at(root.join("answers.json"), root.join("locks")).retries(),
-        ..runtime::machine()
+        ..runtime::platform::machine()
     };
     let mut a = App::on_machine(cfg, machine(base)).unwrap();
     a.transcript(transcript::Msg::Session {

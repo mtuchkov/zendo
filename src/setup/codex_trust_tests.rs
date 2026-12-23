@@ -1,5 +1,5 @@
 use super::{is_trusted, record, state, state_with, trusts, with_trust};
-use crate::runtime::test_folder;
+use crate::test_folder;
 use crate::text::codex_hooks;
 use std::path::PathBuf;
 use std::{env, fs};

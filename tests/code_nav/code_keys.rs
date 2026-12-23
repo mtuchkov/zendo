@@ -8,7 +8,7 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 use std::fs;
 use std::path::PathBuf;
 use zendo::core::app::{Focus, note_tabs};
-use zendo::runtime::Driver;
+use zendo::runtime::platform::Driver;
 
 // NAV-18, NAV-19, HIST-5: the acceptance test of code-keys.md. In `src/main.rs`, whose server is on,
 // `g` waits and the status bar shows it with the keys that can follow; `d` opens the definition.

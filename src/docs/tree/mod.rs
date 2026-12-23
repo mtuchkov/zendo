@@ -1,6 +1,6 @@
 //! The file tree on the disk: the notes folder, the named paths and the text check of a file. The
 //! data of the tree, and what it makes of its scans, are `core::shared::tree`; the walk of a scan is
-//! `runtime::tree_walk`.
+//! `runtime::platform::tree_walk`.
 use crate::core::shared::tree::Scan;
 use std::path::{Path, PathBuf};
 use std::{fs, str};

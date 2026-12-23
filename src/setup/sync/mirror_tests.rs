@@ -1,7 +1,7 @@
 //! The copy of the notes into the stage, each test with its folders in a folder of its own.
 use super::{Duration, Path, PathBuf, SystemTime, fs, mirror};
 use crate::atomic;
-use crate::runtime::test_folder;
+use crate::test_folder;
 use std::fs as std_fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
 

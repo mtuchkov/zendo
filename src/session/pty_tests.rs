@@ -2,7 +2,8 @@ use super::{
     Arc, Cli, CommandBuilder, Hooks, Inbox, Instant, Path, Tell, agent_env_for_shell, for_terminal,
 };
 use crate::core::shared::session::{Message, State};
-use crate::runtime::{budget as runtime_budget, test_folder};
+use crate::runtime::platform::budget as runtime_budget;
+use crate::test_folder;
 use crate::testing;
 use crate::testing::waits;
 use rustix::process;

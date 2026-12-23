@@ -113,7 +113,14 @@ EOF
 
 # Part III: the table of the steps, each within its gate, or the top pull request of the stack,
 # whose file in a branch holds such a table.
-references=src/runtime/terminal_perf_reference_tests.rs
+references=src/runtime/platform/terminal_perf_reference_tests.rs
+
+# The file of the table of references at the commit $1: in the platform of the runtime, or, in a
+# commit from before the move of the platform (#363), in src/runtime.
+references_at() {
+    git cat-file -e "$1:$references" 2>/dev/null && { echo "$references"; return; }
+    echo src/runtime/terminal_perf_reference_tests.rs
+}
 
 # The rows of the steps of the table of part III of the evidence $1.
 perf_rows() {
@@ -139,13 +146,14 @@ over_rows() {
 # ms" a line; none when the commit has no such file. When it reads another number of steps than
 # REFERENCE declares, it prints the reason and returns 1.
 listed_steps() {
-    listing=$(git show "$1:$references" 2>/dev/null) || return 0
+    at=$(references_at "$1")
+    listing=$(git show "$1:$at" 2>/dev/null) || return 0
     declared=$(printf '%s\n' "$listing" | sed -n 's/.*REFERENCE:[[:space:]]*\[([^]]*);[[:space:]]*\([0-9][0-9]*\)\].*/\1/p' | head -n 1)
     read_steps=$(printf '%s\n' "$listing" |
         sed -n 's/^[[:space:]]*("\([^"]*\)",[[:space:]]*"\([^"]*\)",[[:space:]]*\([0-9][0-9]*\)),.*/\1|\2|\3/p')
     count=$(printf '%s' "$read_steps" | grep -c '' || true)
     [ "$count" = "$declared" ] || {
-        echo "$references of $1 declares ${declared:-no number of} steps in REFERENCE, and the check reads $count"
+        echo "$at of $1 declares ${declared:-no number of} steps in REFERENCE, and the check reads $count"
         return 1
     }
     printf '%s\n' "$read_steps"

@@ -2,7 +2,7 @@ use super::{Api, Image, Value, args, ask, result};
 #[cfg(unix)]
 use crate::agent::api as agent_api;
 use crate::agent::api::ask::LightAsk;
-use crate::runtime::test_folder as runtime_test_folder;
+use crate::test_folder as runtime_test_folder;
 #[cfg(unix)]
 use crate::test_folder as crate_test_folder;
 #[cfg(unix)]

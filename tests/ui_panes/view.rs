@@ -20,7 +20,8 @@ use zendo::core::shared::note::Note;
 use zendo::core::shared::settings::Settings;
 use zendo::core::{app as core_app, docs, ui};
 use zendo::runtime;
-use zendo::runtime::{Driver, clock, test_folder};
+use zendo::runtime::platform::{Driver, clock};
+use zendo::test_folder;
 use zendo::text::decor::Decor;
 
 const A: &str = "docs/notes/2026-11-20-a.md";
@@ -258,7 +259,7 @@ fn first_model(root: &Path, at: core_app::At) -> (App, core_app::Ticket) {
         &Settings::default(),
         core_app::Machine::default(),
         at,
-        runtime::app_identity(),
+        runtime::platform::app_identity(),
         false,
     );
     let ticket = first

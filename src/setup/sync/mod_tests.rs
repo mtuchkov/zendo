@@ -3,7 +3,7 @@ use super::{
     Syncer, Worker, clean_name, commit_in, git, location_dir, locations, normalize_origin, prepare,
     pull_push_in,
 };
-use crate::runtime::test_folder;
+use crate::test_folder;
 use crate::testing;
 use crate::testing::waits;
 #[cfg(unix)]

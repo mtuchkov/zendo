@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use super::{Ask, BoardAsk, Cursor, Journal, Link};
 use crate::board;
 use crate::core::shared::board::{self as shared_board, Event, How, Kind, Line};
-use crate::runtime::test_folder;
+use crate::test_folder;
 use std::fs;
 use std::fs::OpenOptions;
 use std::io::Write;

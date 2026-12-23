@@ -2,7 +2,7 @@
 use super::{Change, Cli, Sessions, stops};
 use crate::core::shared::session::News;
 use crate::procs;
-use crate::runtime::test_folder;
+use crate::test_folder;
 use crate::testing::waits;
 use crate::text::terminal::shell;
 use rustix::process as rustix_process;

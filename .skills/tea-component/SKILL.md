@@ -113,8 +113,8 @@ rule 3): no key counts a variant of a parent that wraps no message of a child.
 The component asks with an out-message that carries its command type (`lsp::Out::Do(LspCmd)`); each
 parent passes it up in its own `Out` (`agent::Out::Board(board_link::Out)`,
 `codenav::Out::Ask(codenav::Cmd::Lsp(c))`), and the root turns it into one variant of its `Cmd`
-(`Cmd::Code(c)`). `src/runtime/perform.rs` gives that variant to one function for the owner, which
-answers with one variant of the root `Msg` (`Msg::code(lsp::News)`).
+(`Cmd::Code(c)`). `src/runtime/platform/perform.rs` gives that variant to one function for the
+owner, which answers with one variant of the root `Msg` (`Msg::code(lsp::News)`).
 Where the runtime needs data that only the root holds (`app.cfg`), the root variant carries it as a
 field beside the child's command (`Cmd::Tips { ask, layers }`); the child does not name the type of
 that data. Where a command carries a constant of a module of IO (a question or a mark of
@@ -137,12 +137,12 @@ Keys:
   seam; the command and the answer of the component add none.
 
 A command that a service of the runtime takes (`Music`, `Term`, `Find`, the send of `Lsp`) goes
-through `Services::take` in `src/runtime/services.rs`, which gives it to the one function of its
-owner; `perform.rs` keeps an arm with no answer for it. A helper of the test driver for the
-component (such as `music_msg` in `src/runtime/driver_msgs.rs`) calls no function of the core: it
-sends `Msg::<Name>(…)` with `send`, and the line of `tea_runtime_past_update` goes. A request of
-the driver with no key (open a file, end a visit) is a message of the child that owns the work,
-which passes it up to the root; a message of a child of the docs group goes in plain data
+through `Services::take` in `src/runtime/platform/services.rs`, which gives it to the one function
+of its owner; `perform.rs` keeps an arm with no answer for it. A helper of the test driver for the
+component (such as `music_msg` in `src/runtime/platform/driver_msgs.rs`) calls no function of the
+core: it sends `Msg::<Name>(…)` with `send`, and the line of `tea_runtime_past_update` goes. A
+request of the driver with no key (open a file, end a visit) is a message of the child that owns the
+work, which passes it up to the root; a message of a child of the docs group goes in plain data
 (`docs::News::Plain`), since the root `Msg` is `Send`. It is the one news that is a request of a
 test, not a fact of the runtime: its `PlainMsg` narrows the message of each child to the requests
 that a test sends (`EditorPlain`, `LibraryPlain` and the others, with `TryFrom`), never a message of
@@ -159,7 +159,8 @@ A variant that moves or gets a new name changes these places with it:
   `tests/governance/core_update.rs`, the list of the answers of the runtime with their reason; the
   list stays in alphabetical order, so a new name goes to its place;
 - the kind of the message in `src/core/app/msg_kind.rs`;
-- `STARTS` in `src/runtime/terminal_scenario_tests.rs`, the answers of the start, by that kind;
+- `STARTS` in `src/runtime/platform/terminal_scenario_tests.rs`, the answers of the start, by that
+  kind;
 - `src/core/app/cmd_order.rs`, the lane of each command;
 - each test that sends the old variant: `cargo build --tests` names them.
 

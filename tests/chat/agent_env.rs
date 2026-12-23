@@ -21,8 +21,9 @@ use zendo::core::shared::agent::api::Api;
 use zendo::agent;
 use zendo::core::shared::agent::Event;
 use zendo::core::shared::session::Command;
-use zendo::runtime::{Driver as App, clock, test_folder};
+use zendo::runtime::platform::{Driver as App, clock};
 use zendo::setup::config::{self, AgentEnv, UserConfig};
+use zendo::test_folder;
 use zendo::text::terminal;
 use zendo::text::zendo_dir;
 

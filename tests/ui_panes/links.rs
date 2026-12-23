@@ -19,7 +19,7 @@ use zendo::core::app::{Focus, Mode, ViewMsg, note_tabs, wake};
 use zendo::core::docs::editor;
 use zendo::core::shared::agent::Event;
 
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 
 /// A repository of this test in a folder of its own, without what an earlier run left.
 fn scratch(name: &str, note: &str) -> PathBuf {

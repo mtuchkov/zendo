@@ -22,7 +22,7 @@ use zendo::core::media::attention as core_attention;
 use zendo::core::shared::agent::Event;
 use zendo::core::shared::session::{Command, State};
 use zendo::core::{agent, app};
-use zendo::runtime::{Driver as App, clock};
+use zendo::runtime::platform::{Driver as App, clock};
 use zendo::text::session_ids as ids;
 use zendo::text::terminal::shell;
 

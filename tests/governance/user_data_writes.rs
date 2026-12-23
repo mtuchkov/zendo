@@ -1,6 +1,6 @@
 //! FAIL-2: zendo writes user data only through `zendo::atomic`, so a write is complete or does not
-//! happen. The writer of the documents is the writer of the runtime (`runtime/writer.rs`, one
-//! queue for each path), which writes in place with a backup through `atomic::lock` and
+//! happen. The writer of the documents is the writer of the runtime (`runtime/platform/writer.rs`,
+//! one queue for each path), which writes in place with a backup through `atomic::lock` and
 //! `Locked::write` (ADR 0029, WRITE-8); the config, the keymap, doctor, setup and the fonts write
 //! the same way through `atomic::update` and `atomic::in_place`, under the locks of the runtime
 //! (WRITE-17). A file of `src` may write a file in another way only when it is in `own_writes` of
@@ -781,7 +781,11 @@ fn a_file_of_system_calls_is_still_checked_for_writes() {
     );
     // Also a glob under an item of the entry: it can bring any name (A3R-91).
     assert_eq!(
-        system_misuse("src/runtime/tty.rs", "use rustix::fs::OFlags::*;", &crates),
+        system_misuse(
+            "src/runtime/platform/tty.rs",
+            "use rustix::fs::OFlags::*;",
+            &crates
+        ),
         ["rustix::fs::OFlags::*"]
     );
 }

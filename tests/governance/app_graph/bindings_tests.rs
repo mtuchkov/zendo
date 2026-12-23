@@ -302,10 +302,10 @@ const REKEY: &str = "pub enum Cmd { Write { target: KeyTarget, word: u8 }, Ask {
                      pub struct KeyTarget { pub pane: crate::keys::Pane, pub action: u8 }\n";
 const KEYS: &str = "pub struct Pane;\nimpl Pane { pub fn name(&self) -> u8 { 0 } }\n";
 
-// COMP-2, CORE-3 (issue #254, comment on `src/runtime/perform.rs`): a tuple of names bound from
-// a `match` whose arms give tuples of names that the arms bind has, at each place, the type that
-// every arm that gives a value agrees on; an arm that returns gives none. A place where two arms
-// give different types has no type.
+// COMP-2, CORE-3 (issue #254, comment on `src/runtime/platform/perform.rs`): a tuple of names bound
+// from a `match` whose arms give tuples of names that the arms bind has, at each place, the type
+// that every arm that gives a value agrees on; an arm that returns gives none. A place where two
+// arms give different types has no type.
 #[test]
 fn a_tuple_bound_from_a_match_takes_the_types_of_its_arms() {
     let runtime = "use crate::core::a::Cmd;\npub fn f(ask: Cmd) -> u8 {\n\

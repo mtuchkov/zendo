@@ -1,5 +1,5 @@
 use super::{Path, io, write, write_when, write_with};
-use crate::runtime::test_folder;
+use crate::test_folder;
 #[cfg(unix)]
 use std::fs::Permissions;
 use std::io::Write;

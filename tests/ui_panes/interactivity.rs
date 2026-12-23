@@ -24,7 +24,7 @@ use zendo::core::shared::settings::Settings;
 use zendo::core::shared::tree as docs_tree;
 use zendo::core::{agent, app as core_app};
 use zendo::runtime;
-use zendo::runtime::{Driver as App, clock};
+use zendo::runtime::platform::{Driver as App, clock};
 
 fn chat(name: &str) -> (PathBuf, App) {
     let root = repo(name, &[("docs/a.md", "# A\n\none\n\ntwo\n\nthree\n")]);
@@ -543,7 +543,7 @@ fn step_core(name: &str) -> (PathBuf, core_app::App) {
         &Settings::default(),
         core_app::Machine::default(),
         clock::now(),
-        runtime::app_identity(),
+        runtime::platform::app_identity(),
         false,
     );
     (root, core)

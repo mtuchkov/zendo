@@ -104,12 +104,12 @@ fn each_way_to_reach_the_runtime_counts() {
     // the crate, a glob, a path in a macro; a module of the same name of a crate of the system, a
     // word in a string and a field `runtime` do not count.
     for text in [
-        "fn t() { let _ = crate::runtime::clock::now(); }",
+        "fn t() { let _ = crate::runtime::platform::clock::now(); }",
         "use crate::{runtime as rt}; fn t() { let _ = rt::clock::now(); }",
         "use super::super::super::runtime as rt; fn t() { let _ = rt::clock::now(); }",
         "use crate as c; fn t() { let _ = c::runtime::clock::now(); }",
         "use crate::runtime::*; fn t() {}",
-        "fn t() { assert!(crate::runtime::clock::now() == x); }",
+        "fn t() { assert!(crate::runtime::platform::clock::now() == x); }",
     ] {
         assert!(!of(text).is_empty(), "the runtime: {text}");
     }

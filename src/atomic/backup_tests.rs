@@ -4,7 +4,7 @@
 use super::{Disk, Locked, Step, disk, fs, io};
 use crate::atomic;
 use crate::atomic::{lock, try_lock};
-use crate::runtime::test_folder;
+use crate::test_folder;
 use std::os::unix::fs as unix_fs;
 use std::os::unix::fs::PermissionsExt;
 use std::panic;

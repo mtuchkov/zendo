@@ -8,7 +8,7 @@ use std::{env, fs, io, process};
 use zendo::core::app::Config;
 use zendo::core::shared::settings::Settings;
 use zendo::keys::DEFAULT_KEYMAP;
-use zendo::runtime::syntax_load;
+use zendo::runtime::platform::syntax_load;
 use zendo::setup::answers::Answers;
 use zendo::setup::config::{self, UserConfig, layers};
 use zendo::setup::doctor;

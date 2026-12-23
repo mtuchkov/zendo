@@ -1,5 +1,5 @@
 use super::{Build, PathBuf, build, live};
-use crate::runtime::test_folder;
+use crate::test_folder;
 use std::{env, fs};
 
 /// A folder of its own for a test; an earlier run of the test leaves nothing.

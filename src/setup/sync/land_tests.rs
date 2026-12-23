@@ -1,13 +1,13 @@
 //! The pull lands in the notes through zendo, each test with its repos and its lock files in a
 //! folder of its own.
 use super::{Duration, Landed, OsStr, OsString, Path, batch, changes, diff, land};
-use crate::runtime::test_folder;
 use crate::setup::sync::git::State;
 use crate::setup::sync::git::pull_push_in;
 use crate::setup::sync::stage::commit_in;
 use crate::setup::sync::syncer::Syncer;
 use crate::setup::sync::syncer::Worker;
 use crate::setup::sync::{git, mirror};
+use crate::test_folder;
 use crate::testing::waits;
 use crate::{atomic, testing};
 use std::cell::RefCell;

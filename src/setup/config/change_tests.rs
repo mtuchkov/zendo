@@ -1,6 +1,6 @@
 use super::{change_file, left_backups, left_of};
 use crate::atomic;
-use crate::runtime::test_folder;
+use crate::test_folder;
 use std::cell::RefCell;
 use std::fs;
 use std::fs::Permissions;

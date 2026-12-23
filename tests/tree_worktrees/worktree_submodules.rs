@@ -6,8 +6,8 @@ use std::{env, fs, process};
 use zendo::core::shared::tree::base::Rev;
 use zendo::core::shared::tree::{ChangeKind, worktree};
 use zendo::runtime::docs::tree_git_read::{read_at, read_head};
-use zendo::runtime::test_folder;
-use zendo::runtime::tree_git::changes;
+use zendo::runtime::platform::tree_git::changes;
+use zendo::test_folder;
 
 /// Run git in `dir`, as a test user; file URLs of submodules are allowed.
 fn git(dir: &Path, args: &[&str]) -> String {

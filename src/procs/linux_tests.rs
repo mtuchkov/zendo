@@ -1,5 +1,5 @@
 use super::{leader_runs, start, tree, zombie};
-use crate::runtime::test_folder;
+use crate::test_folder;
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 

@@ -1,6 +1,6 @@
 use super::{Beat, Journal, PathBuf, dir_of, journal, proc_alive, proc_start, repo_of, tools};
 use crate::core::shared::board::How;
-use crate::runtime::test_folder;
+use crate::test_folder;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
 use std::time::Duration;

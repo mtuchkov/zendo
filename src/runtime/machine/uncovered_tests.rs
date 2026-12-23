@@ -1,7 +1,7 @@
 use super::uncovered_with;
 use crate::core::app;
-use crate::runtime::test_folder;
 use crate::setup::config::{self, UserConfig, layers};
+use crate::test_folder;
 use crate::text::syntaxes::Syntaxes;
 use std::path::Path;
 use std::{env, fs};

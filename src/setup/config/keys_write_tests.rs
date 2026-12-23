@@ -1,7 +1,7 @@
 use super::{KeySeq, KeySpec, Pane, Path, PathBuf, UserConfig, write_keys};
 use crate::atomic;
 use crate::keys::KeyConfig;
-use crate::runtime::test_folder;
+use crate::test_folder;
 use std::{env, fs};
 
 /// A clean folder of the test: what an interrupted run left goes first.

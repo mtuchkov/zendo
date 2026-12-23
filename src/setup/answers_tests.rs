@@ -1,7 +1,7 @@
 use super::{
     Answers, CODEX_TRUST, FONT_RECIPE, PathBuf, fingerprint, mark_upgrade, take_upgrade_mark,
 };
-use crate::runtime::test_folder;
+use crate::test_folder;
 use crate::testing::waits;
 use std::io::ErrorKind;
 use std::{env, fs, thread};

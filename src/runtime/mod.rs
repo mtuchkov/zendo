@@ -1,89 +1,11 @@
 //! The runtime: what does the IO for the core (chapter 1 of the zendo book). It gives each event
-//! to `update` as a message with its time, and does the commands that `update` returns.
-mod abort;
+//! to `update` as a message with its time, and does the commands that `update` returns. Each
+//! pillar has its handler in a folder of its own, over the platform, which belongs to no pillar
+//! (ADR 0045).
 mod agent;
-pub mod block_sum;
-pub mod budget;
-pub mod clock;
 pub mod codenav;
-pub mod digest;
-pub mod disk_look;
 pub mod docs;
-mod driver;
-mod driver_msgs;
-mod driver_screen;
-mod executor;
-pub mod exit;
-mod exit_words;
-mod folder_watch;
-pub mod frames;
-mod given_paths;
-mod lane;
-pub mod line_scan;
 mod machine;
 pub mod media;
-pub mod perform;
-mod placed;
+pub mod platform;
 pub mod screen;
-pub mod services;
-pub mod sink;
-pub mod sources;
-mod sources_polled;
-pub mod syntax_load;
-pub mod terminal;
-pub mod tree_git;
-mod tree_git_submodule;
-#[cfg(test)]
-mod tree_tests;
-pub(crate) mod tree_walk;
-pub(crate) mod tree_watch;
-#[cfg(test)]
-mod tree_watch_hooks;
-pub(crate) mod tree_watcher;
-mod tree_watching;
-mod write_locked;
-use crate::core::app;
-use crate::setup::doctor;
-/// The folders of the tests: a test helper of the crate, not of the runtime; the integration
-/// tests name it here.
-pub use crate::test_folder;
-use crate::text::editor::DateFormat;
-use std::env;
-use std::sync::atomic::{AtomicU64, Ordering};
-pub mod tty;
-mod writer;
-
-pub use driver::Driver;
-pub use executor::{EXIT_LIMIT, Executor};
-
-/// A new identity of an app of this process, for `app::new::init`: no two apps get the same one.
-/// The cache of the view is shared by the apps of a thread, and keeps the results of each apart
-/// by it (VIEW-6).
-pub fn app_identity() -> u64 {
-    static NEXT: AtomicU64 = AtomicU64::new(1);
-    NEXT.fetch_add(1, Ordering::Relaxed)
-}
-
-/// The facts of the machine that the core shows: the runtime reads them once, at the start. The
-/// program adds the fonts, the message board and whether the actions are measured (`main`). The
-/// keymap file is no fact of the machine: `config::settings_of` reads it under the locks of the
-/// program, and `Driver::on_machine` under those of its context (WRITE-17, A3R-100, A3R-110,
-/// A3R-120).
-pub fn machine() -> app::Machine {
-    app::Machine {
-        version: doctor::help_version(),
-        dates: system_dates(),
-        ..Default::default()
-    }
-}
-
-/// The format of the dates of the locale of the system: the first of `LC_ALL`, `LC_TIME` and
-/// `LANG` that is set and not empty (TEXT-15). The runtime reads the environment; `text` only
-/// turns the name of the locale into a format (CORE-1).
-pub fn system_dates() -> DateFormat {
-    let var = ["LC_ALL", "LC_TIME", "LANG"]
-        .into_iter()
-        .filter_map(|v| env::var(v).ok())
-        .find(|v| !v.is_empty());
-    DateFormat::from_locale(&var.unwrap_or_default())
-}

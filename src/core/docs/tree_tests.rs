@@ -15,8 +15,9 @@ use std::time::{Duration, Instant};
 use std::{env, fs};
 
 /// The files and the folders under `dir`, relative to `root`, without the hidden ones, as the walk
-/// of the runtime lists them for a repository with no ignore file. `runtime::tree_tests` scans the
-/// same fixtures with the walk of the runtime and checks the same lists, so the two stay equal.
+/// of the runtime lists them for a repository with no ignore file. `runtime::platform::tree_tests`
+/// scans the same fixtures with the walk of the runtime and checks the same lists, so the two stay
+/// equal.
 fn walked(root: &Path, dir: &Path, found: &mut (Vec<PathBuf>, Vec<PathBuf>)) {
     let mut entries: Vec<_> = fs::read_dir(dir)
         .unwrap()

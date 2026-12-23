@@ -5,7 +5,7 @@ use super::{
     pauses, read, read_with, read_within, try_lock, up_to,
 };
 use crate::atomic::in_place;
-use crate::runtime::test_folder;
+use crate::test_folder;
 use crate::testing::waits as testing_waits;
 use crate::testing::waits::Stepped;
 use rustix::{fs as rustix_fs, io as rustix_io};

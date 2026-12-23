@@ -5,7 +5,7 @@ use super::super::trust::{Command, Owner, Terminal, run_env};
 use super::super::{AgentEnv, UserConfig};
 use crate::atomic;
 use crate::repo::tests;
-use crate::runtime::test_folder;
+use crate::test_folder;
 use std::os::unix::fs as unix_fs;
 use std::path::{Path, PathBuf};
 use std::{env, fs as std_fs};

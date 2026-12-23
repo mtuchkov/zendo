@@ -18,7 +18,7 @@ use zendo::core::agent::transcript;
 use zendo::core::app::{At, Item, Msg, ViewMsg, info};
 use zendo::core::shared::agent::{Event, ToolState};
 use zendo::keys::Pane;
-use zendo::runtime::{Driver as App, clock};
+use zendo::runtime::platform::{Driver as App, clock};
 
 fn rows(buf: &Buffer, w: u16, h: u16) -> Vec<String> {
     (0..h)

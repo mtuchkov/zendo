@@ -9,7 +9,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::{env, fs};
-use zendo::runtime::test_folder;
+use zendo::test_folder;
 
 const SCRIPT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/.githooks/boyscout.sh");
 const PR: &str = "7";
@@ -51,6 +51,11 @@ fn repo(name: &str) -> PathBuf {
 /// The repository of `repo`, with the table of references `of_main` on `main` and `of_work` on
 /// `work` (no file for "").
 fn repo_with(name: &str, of_main: &str, of_work: &str) -> PathBuf {
+    repo_with_main_at(name, REFERENCES_PATH, of_main, of_work)
+}
+
+/// The repository of `repo_with`, with the table of references of `main` in the file `main_at`.
+fn repo_with_main_at(name: &str, main_at: &str, of_main: &str, of_work: &str) -> PathBuf {
     let dir = test_folder::own(
         env::temp_dir().join(format!("zendo-boyscout-{name}-{}", test_folder::tag())),
     );
@@ -77,7 +82,7 @@ fn repo_with(name: &str, of_main: &str, of_work: &str) -> PathBuf {
         "---\nstatus: draft\n---\n\n# 0001 A decision\n\nThe check shall drop a review.\n",
     );
     write(&dir, "docs/zendo/x.md", "# X\n\nThe system shall show x.\n");
-    references(&dir, of_main);
+    references_at(&dir, main_at, of_main);
     git(&dir, &["add", "-A"]);
     git(&dir, &["commit", "-q", "-m", "base"]);
     git(&dir, &["switch", "-q", "-c", "work"]);
@@ -90,16 +95,23 @@ fn repo_with(name: &str, of_main: &str, of_work: &str) -> PathBuf {
 
 /// The table of references `text` in the work tree of `dir`, or no file for "".
 fn references(dir: &Path, text: &str) {
+    references_at(dir, REFERENCES_PATH, text);
+}
+
+/// The table of references `text` in the file `at` of the work tree of `dir`, or no file for "".
+fn references_at(dir: &Path, at: &str, text: &str) {
     if text.is_empty() {
-        let _ = fs::remove_file(dir.join(REFERENCES_PATH));
+        let _ = fs::remove_file(dir.join(at));
     } else {
-        write(dir, REFERENCES_PATH, text);
+        write(dir, at, text);
     }
 }
 
 /// The table of references of the perf tests of the repository: the steps that part III shall
 /// have a row for.
-const REFERENCES_PATH: &str = "src/runtime/terminal_perf_reference_tests.rs";
+const REFERENCES_PATH: &str = "src/runtime/platform/terminal_perf_reference_tests.rs";
+/// The table of references of a commit from before the move of the platform of the runtime (#363).
+const REFERENCES_BEFORE_THE_PLATFORM: &str = "src/runtime/terminal_perf_reference_tests.rs";
 const REFERENCES: &str = "const REFERENCE: [(&str, &str, u64); 3] = [\n    (\"perf-document-10-mb\", \"open\", 2), // 1,371 us\n    (\"perf-tree\", \"tree_open\", 1),           // 970 us\n    (\"perf-tree\", \"tree_expand\", 11),        // 10,124 us\n];\n";
 
 /// Part III of the evidence: the table of `.githooks/perf-compare.sh`, every step within its gate;

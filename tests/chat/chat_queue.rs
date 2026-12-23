@@ -7,7 +7,7 @@ use std::fs;
 use std::path::PathBuf;
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Item};
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 
 fn users(a: &App) -> usize {
     query::agent(a).threads().get(CHAT_KEY).map_or(0, |t| {

@@ -5,9 +5,9 @@ use crate::core::app;
 use crate::core::docs::base_pick;
 use crate::core::shared::tree::base::{AtBase, BaseSaid, Rev};
 use crate::core::shared::tree::worktree;
-use crate::runtime::perform;
-use crate::runtime::test_folder;
-use crate::runtime::tree_git;
+use crate::runtime::platform::perform;
+use crate::runtime::platform::tree_git;
+use crate::test_folder;
 use std::ffi::OsStr;
 #[cfg(unix)]
 use std::os::unix::fs as unix_fs;

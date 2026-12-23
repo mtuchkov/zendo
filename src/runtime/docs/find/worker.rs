@@ -4,7 +4,7 @@ use super::pages::{Kinds, Ordered, Pager};
 use super::{TextFiles, search};
 use crate::core::shared::find_grep::{Ask, DirAsk, Out};
 use crate::core::shared::find_rules::FindRules;
-use crate::runtime::syntax_load;
+use crate::runtime::platform::syntax_load;
 use crate::setup::config::layers;
 use crate::text::code_kinds::CodeKinds;
 use crate::text::find_member::shown_of;

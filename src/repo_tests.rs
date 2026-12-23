@@ -1,5 +1,5 @@
 use super::{Limits, Path, PathBuf, git_dir, is_repo, root_within};
-use crate::runtime::test_folder;
+use crate::test_folder;
 use std::ffi::OsStr;
 #[cfg(unix)]
 use std::os::unix::fs as unix_fs;

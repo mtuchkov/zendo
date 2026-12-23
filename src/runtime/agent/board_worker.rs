@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use super::perform_board::Cursor;
 use crate::core::agent::board_link::{Cmd as Ask, Msg as Link};
-use crate::runtime::sink::Sink;
+use crate::runtime::platform::sink::Sink;
 use std::iter;
 use std::thread::Builder;
 

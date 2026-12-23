@@ -1,5 +1,5 @@
 use super::{io, meet_halfway, update};
-use crate::runtime::test_folder;
+use crate::test_folder;
 use std::fs;
 use std::path::PathBuf;
 

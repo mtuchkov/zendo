@@ -16,7 +16,7 @@ use zendo::core::app::Focus;
 use zendo::core::app::query;
 use zendo::core::shared::session::Command;
 use zendo::mcp;
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 
 /// The answers of the server that `program args` starts, to an initialize and a call of `session`.
 fn ask(program: &str, args: &[String]) -> Vec<Value> {

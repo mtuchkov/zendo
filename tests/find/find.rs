@@ -13,8 +13,9 @@ use zendo::core::app::{Focus, Mode, overlays};
 use zendo::core::docs::{editor, find, library};
 use zendo::core::shared::note::Note;
 use zendo::core::{app as core_app, docs, ui};
-use zendo::runtime::{Driver as App, clock, perform, test_folder};
+use zendo::runtime::platform::{Driver as App, clock, perform};
 use zendo::setup::config::NotesRepo;
+use zendo::test_folder;
 
 const A: &str = "docs/a.md";
 const B: &str = "docs/b.md";

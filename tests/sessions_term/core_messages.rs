@@ -28,11 +28,12 @@ use zendo::core::shared::state;
 use zendo::core::shared::tree as docs_tree;
 use zendo::core::{agent as core_agent, app as core_app, docs};
 use zendo::runtime;
-use zendo::runtime::clock;
+use zendo::runtime::platform::clock;
+use zendo::runtime::platform::sources::Ptys;
+use zendo::runtime::platform::{Driver as App, disk_look, sources, terminal};
 use zendo::runtime::screen::pointer::Mouse;
-use zendo::runtime::sources::Ptys;
-use zendo::runtime::{Driver as App, disk_look, sources, terminal, test_folder};
 use zendo::setup::state::load as load_state;
+use zendo::test_folder;
 use zendo::text::decor::Decor;
 use zendo::text::terminal as text_terminal;
 
@@ -315,7 +316,7 @@ fn the_first_frame_does_not_wait() {
         &Settings::default(),
         core_app::Machine::default(),
         at,
-        runtime::app_identity(),
+        runtime::platform::app_identity(),
         true,
     );
     the_first_commands_bring_the_state_the_documents_and_the_agent(&first);
@@ -443,7 +444,7 @@ fn bare(name: &str) -> (core_app::App, core_app::At, PathBuf) {
         &Settings::default(),
         core_app::Machine::default(),
         at,
-        runtime::app_identity(),
+        runtime::platform::app_identity(),
         false,
     );
     (core, at, root)
@@ -858,7 +859,7 @@ fn claude() -> session::Command {
 // started again when the session closes.
 #[test]
 fn the_model_decides_which_sources_run() {
-    use zendo::runtime::sources::PtySubs;
+    use zendo::runtime::platform::sources::PtySubs;
     let (mut core, at, root) = bare("sources");
     let (mut subs, mut service) = (PtySubs::default(), Screens::default());
     let terminal = text_terminal::shell(0);
@@ -914,7 +915,7 @@ fn the_model_decides_which_sources_run() {
 // one output, one message comes, and the model has the screen.
 #[test]
 fn a_source_pushes_its_events() {
-    use zendo::runtime::sources::PtySubs;
+    use zendo::runtime::platform::sources::PtySubs;
     let (mut core, at, root) = bare("push");
     let (mut subs, mut service) = (PtySubs::default(), Screens::default());
     agent(
@@ -1074,7 +1075,7 @@ fn core_of_a_repository_with_a_note() -> (core_app::App, PathBuf) {
         &Settings::default(),
         core_app::Machine::default(),
         clock::now(),
-        runtime::app_identity(),
+        runtime::platform::app_identity(),
         false,
     );
     (core, root)

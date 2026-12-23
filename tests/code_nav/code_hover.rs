@@ -15,7 +15,7 @@ use zendo::core::app::{Cmd, Focus, Mode, Msg, wake};
 use zendo::core::codenav;
 use zendo::core::codenav::lsp::{LspCmd, News, Run, State};
 use zendo::core::shared::lsp::client::{self, Answer, Event};
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 use zendo::text::select::Region;
 
 const HOVER: &str = "```rust\npub struct Store\n```\n\nThe store of the notes.";

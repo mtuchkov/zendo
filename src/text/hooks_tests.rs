@@ -1,5 +1,5 @@
 use super::settings;
-use crate::runtime::test_folder;
+use crate::test_folder;
 use std::process::Stdio;
 use std::{env, fs, process};
 

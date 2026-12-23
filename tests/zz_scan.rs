@@ -2,7 +2,7 @@ use std::env;
 use std::path::PathBuf;
 use std::time::Instant;
 use zendo::core::shared::tree::{Tree, View};
-use zendo::runtime::tree_git::perform;
+use zendo::runtime::platform::tree_git::perform;
 
 /// The time of a scan of `SCAN_DIR` and of the rows of its frames (BUDGET-1), by hand:
 /// `SCAN_DIR=<repo> cargo test --release --test zz_scan -- --ignored --nocapture`.

@@ -4,7 +4,7 @@ use super::{
 };
 use crate::atomic;
 use crate::docs::notes;
-use crate::runtime::test_folder;
+use crate::test_folder;
 use crate::testing::waits;
 use std::{env, fs, io, process};
 

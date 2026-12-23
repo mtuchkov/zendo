@@ -4,7 +4,7 @@ use super::{
 };
 use crate::repo;
 use crate::repo::tests;
-use crate::runtime::test_folder;
+use crate::test_folder;
 use std::{env, fs, process};
 
 /// A clean folder of the test `name`: what an interrupted run left goes first.

@@ -1,6 +1,6 @@
 //! The syntaxes of zendo: those of syntect, TOML, and the plugin files that the runtime reads
-//! (NOTE-21, `runtime::syntax_load`). This module does no IO: it builds the syntaxes from their
-//! definitions and holds the ones of now; a load of the runtime puts new ones in (SYNTAX-5).
+//! (NOTE-21, `runtime::platform::syntax_load`). This module does no IO: it builds the syntaxes from
+//! their definitions and holds the ones of now; a load of the runtime puts new ones in (SYNTAX-5).
 
 use crate::text::highlight::{Cache, Config, DEFAULT_LANGUAGES};
 use crate::text::syntax_refs;

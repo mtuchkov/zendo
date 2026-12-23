@@ -1,6 +1,6 @@
 use super::{Inbox, Stamp};
 use crate::core::shared::session::Message;
-use crate::runtime::test_folder;
+use crate::test_folder;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};

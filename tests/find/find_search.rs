@@ -16,7 +16,7 @@ use zendo::core::docs;
 use zendo::core::docs::find;
 use zendo::core::docs::find::{FindMode, WorkerCmd as FindCmd};
 use zendo::core::shared::find_grep::{Hit, Out};
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 
 fn alt(a: &mut App, c: char) {
     a.on_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::ALT));

@@ -9,7 +9,7 @@ use zendo::core::app;
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Item, Mode};
 use zendo::runtime;
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 
 /// A font folder with the Regular style of the fonts `with`.
 fn fonts(root: &Path, with: &[&str]) -> Vec<PathBuf> {
@@ -48,7 +48,7 @@ fn app_of(name: &str, with: &[&str], recipe: Option<&str>, offline: bool) -> (Pa
             root.join("terminal-fonts.toml"),
             "test-term".into(),
         ),
-        ..runtime::machine()
+        ..runtime::platform::machine()
     };
     let a = App::on_machine(
         app::Config {

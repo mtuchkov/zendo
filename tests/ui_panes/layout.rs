@@ -13,7 +13,7 @@ use zendo::core::docs::editor;
 use zendo::core::docs::editor::read;
 use zendo::core::shared::state::Recap;
 use zendo::core::ui::{Base, Body, layout, read_plan};
-use zendo::runtime::Driver;
+use zendo::runtime::platform::Driver;
 
 const A: &str = "docs/notes/2026-11-20-a.md";
 

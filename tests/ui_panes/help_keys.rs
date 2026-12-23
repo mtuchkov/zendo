@@ -9,7 +9,7 @@ use zendo::core::app::{Focus, Mode, ViewMsg, overlays};
 use zendo::core::agent;
 use zendo::core::docs::editor;
 use zendo::keys::Pane;
-use zendo::runtime::Driver;
+use zendo::runtime::platform::Driver;
 
 // PANES-16, PANES-26: f1 shows the keys of the pane in focus or of the mode, and the status bar always names it.
 #[tokio::test]

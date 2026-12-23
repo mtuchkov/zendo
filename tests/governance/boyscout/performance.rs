@@ -3,8 +3,9 @@
 //! request of the stack whose file holds it.
 
 use super::{
-    PERFORMANCE, PR, REFERENCES, altered, check, check_against, compared, evidence, fails_with,
-    git, measured, references, repo, repo_with, write,
+    PERFORMANCE, PR, REFERENCES, REFERENCES_BEFORE_THE_PLATFORM, altered, check, check_against,
+    compared, evidence, fails_with, git, measured, references, repo, repo_with, repo_with_main_at,
+    write,
 };
 use std::fs;
 use std::path::Path;
@@ -214,6 +215,33 @@ fn a_removed_step_passes() {
     assert!(
         out.status.success(),
         "a removed step does not block: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+/// A `main` from before the move of the platform of the runtime (#363) holds its table of
+/// references in `src/runtime`: the check reads it there, so a removed step keeps the reference of
+/// `main`.
+#[test]
+fn a_main_before_the_platform_keeps_its_table_of_references() {
+    let gone = "| perf-tree | tree_gone | 1.000 ms | 1.200 ms | 0.970 ms | - | - | removed |\n";
+    let dir = repo_with_main_at(
+        "removed-step-before-the-platform",
+        REFERENCES_BEFORE_THE_PLATFORM,
+        &with_step(REFERENCES, "(\"perf-tree\", \"tree_gone\", 1),"),
+        REFERENCES,
+    );
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    altered(
+        &dir,
+        "lower the reference |\n",
+        &format!("lower the reference |\n{gone}"),
+    );
+    let out = check(&dir);
+    assert!(
+        out.status.success(),
+        "the table of main before the platform counts: {}",
         String::from_utf8_lossy(&out.stderr)
     );
 }
@@ -531,7 +559,7 @@ fn a_table_of_references_that_the_check_cannot_read_fails() {
     let out = check(&dir);
     fails_with(
         &out,
-        "part III: the table of references of the head cannot be read: src/runtime/terminal_perf_reference_tests.rs of ",
+        "part III: the table of references of the head cannot be read: src/runtime/platform/terminal_perf_reference_tests.rs of ",
     );
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(

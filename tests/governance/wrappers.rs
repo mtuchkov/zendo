@@ -406,7 +406,10 @@ fn a_module_brought_as_self_is_followed() {
                     d(link::Cmd::Agent(agent::Cmd::Cancel { key }));\n\
                     e(l::Cmd::Agent(agent::Cmd::Open { key }));\n\
                 }\n";
-    assert_eq!(wraps_of("src/runtime/sources_tests.rs", text), [6, 7]);
+    assert_eq!(
+        wraps_of("src/runtime/platform/sources_tests.rs", text),
+        [6, 7]
+    );
 }
 
 // Issue #187, COMP-5: the variant `Agent` of the `Cmd` of the link carries a command for the agent
@@ -424,7 +427,10 @@ fn the_agent_command_of_the_link_is_no_wrap() {
                        run(Root::Agent(agent::Cmd::Forks(ask)));\n\
                        run(Cmd::Agent(agent::Cmd::Forks(ask)));\n\
                    }\n";
-    assert_eq!(wraps_of("src/runtime/executor_tests.rs", outside), [7, 8]);
+    assert_eq!(
+        wraps_of("src/runtime/platform/executor_tests.rs", outside),
+        [7, 8]
+    );
     let own = "pub use cmd::{Cmd, Find};\n\
                fn f() {\n\
                    a(Cmd::Agent(cmd));\n\

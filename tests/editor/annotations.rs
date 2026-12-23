@@ -16,7 +16,7 @@ use zendo::core::docs::editor::{
 };
 use zendo::core::screen::copies;
 use zendo::core::shared::Ticket;
-use zendo::runtime::{Driver, clock};
+use zendo::runtime::platform::{Driver, clock};
 use zendo::text::ink::{Ink, Row};
 use zendo::text::select::Region;
 

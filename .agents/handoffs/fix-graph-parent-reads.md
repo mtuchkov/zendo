@@ -198,7 +198,8 @@ origin/main HEAD` (`main` has no perf test, and the test of the stack needs its 
 - #363 steps 2–6: in work; `fix-graph-parent-reads/pillars-structure.diff` is applied pillar by
   pillar (Media first, `refactor/pillars-media`; then Code navigation, `refactor/pillars-codenav`;
   then Agent, `refactor/pillars-agent`; then Documents, `refactor/pillars-docs`; then Screen and
-  input, `refactor/pillars-screen`; then Machine setup, `refactor/pillars-machine`).
+  input, `refactor/pillars-screen`; then Machine setup, `refactor/pillars-machine`; then the
+  platform of the runtime, `refactor/pillars-platform`, the last move of step 2).
   Step 3 (guard 1) must narrow what the Media pillar exposes today: `pub mod music` of
   `src/runtime/media/mod.rs` gives `Speaker` to `services` and `doctor` (PILLAR-17), and
   `Sound::attention()` / `music()` expose the child models for the tests (PILLAR-4). The rules hold
@@ -225,6 +226,16 @@ origin/main HEAD` (`main` has no perf test, and the test of the stack needs its 
   `machine::syntax_watch::{Stamp, stamp}` (the milestone lists it). The platform move or guard 1
   (step 3) closes it; the likely fix moves `Stamp`/`stamp`, which only read the folder, into
   `syntax_load`, or lets the pillar pass the stamp to the file layer.
+  The platform move put each module of the runtime that is no pillar's into
+  `src/runtime/platform/` (flat), with the PILLAR-5 gaps of the milestone left for guard 1: the
+  platform still names the pillar handlers (`perform`, `services`, `executor`, `driver`) and the
+  types of the pillars. `src/runtime/mod.rs` declares only the platform and the six pillars;
+  the test module `tree_tests`, which the plan of the moves placed nowhere, went into the platform
+  beside `tree_git`, which it tests. `platform/mod.rs` holds `app_identity`, `machine`,
+  `system_dates` and the re-exports `Driver`, `Executor` and `EXIT_LIMIT`; the callers name
+  `runtime::platform::…`, and the test helper is `crate::test_folder`, no longer re-exported by
+  the runtime. `perf-compare.sh` and `boyscout.sh` read the perf test and its references in the
+  platform, or in `src/runtime` for a revision from before the move (main until the merge).
   Guard 1 (step 3) makes the group rule of `tests/governance/pillars.rs` independent of the layout:
   today only `x/mod.rs` makes a group, so the children with models of `codenav::nav`,
   `docs::tabs`, `docs::library` and `agent::chat_input` (`composer`, whose `update` sits in

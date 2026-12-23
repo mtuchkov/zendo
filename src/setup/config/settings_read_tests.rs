@@ -1,6 +1,6 @@
 use super::{BRIEF, held_notices};
 use crate::atomic;
-use crate::runtime::test_folder;
+use crate::test_folder;
 use std::fs;
 use std::path::PathBuf;
 

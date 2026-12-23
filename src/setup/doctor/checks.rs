@@ -9,7 +9,7 @@ use super::{
 use crate::core::shared::structure::Structure;
 use crate::docs::structure;
 use crate::runtime::media::music;
-use crate::runtime::syntax_load;
+use crate::runtime::platform::syntax_load;
 use crate::{lsp as crate_lsp, repo};
 use std::{fs, io};
 

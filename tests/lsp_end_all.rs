@@ -13,7 +13,7 @@ use zendo::core::shared::lsp::client;
 use zendo::lsp::Start;
 use zendo::procs;
 use zendo::runtime::codenav::lsp_client;
-use zendo::runtime::test_folder;
+use zendo::test_folder;
 
 fn log(dir: &Path) -> Vec<Value> {
     let text = fs::read_to_string(dir.join("log")).unwrap_or_default();

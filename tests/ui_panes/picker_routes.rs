@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use zendo::core::app::Focus;
 use zendo::core::app::query;
 use zendo::keys::Pane;
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 
 fn click(a: &mut App, x: u16, y: u16) {
     for kind in [

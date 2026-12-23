@@ -1,6 +1,6 @@
 //! The program in a pseudo-terminal: the real UI loop with the executor and the services of the
-//! runtime. The other tests of the TUI drive the core with `runtime::Driver`, which does each
-//! command at once; this test shows that the loop of the program does the same work (CORE-6,
+//! runtime. The other tests of the TUI drive the core with `runtime::platform::Driver`, which does
+//! each command at once; this test shows that the loop of the program does the same work (CORE-6,
 //! CORE-7, ASYNC-1, WRITE-7, ADR 0028).
 
 use std::io::{Read, Write};
@@ -15,8 +15,8 @@ use crate::panic_probe;
 use std::fs::Permissions;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::{env, fs, mem, thread};
-use zendo::runtime::test_folder;
 use zendo::telemetry;
+use zendo::test_folder;
 
 const NOTE: &str = "docs/notes/2026-11-20-a.md";
 
@@ -848,7 +848,7 @@ fn a_report_that_cannot_be_written_leaves_the_message() {
     let _ = fs::remove_dir_all(dir);
 }
 
-/// Whether a `use` item of `text` brings `zendo::runtime::terminal` under its own name.
+/// Whether a `use` item of `text` brings `zendo::runtime::platform::terminal` under its own name.
 fn takes_terminal(text: &str) -> bool {
     fn leaves(prefix: &mut Vec<String>, tree: &syn::UseTree, out: &mut Vec<Vec<String>>) {
         match tree {
@@ -875,16 +875,20 @@ fn takes_terminal(text: &str) -> bool {
         }
     }
     out.iter()
-        .any(|path| path == &["zendo", "runtime", "terminal"])
+        .any(|path| path == &["zendo", "runtime", "platform", "terminal"])
 }
 
 // The exact forms: a path that ends as the guard does, and a new name for another module, are not
 // the guard of zendo (issue #304).
 #[test]
 fn the_guard_is_found_only_in_its_exact_form() {
-    assert!(takes_terminal("use zendo::runtime::{clock, terminal};"));
-    assert!(!takes_terminal("use zendo::runtime::{other as terminal};"));
-    assert!(!takes_terminal("use zendo::runtime::x_terminal;"));
+    assert!(takes_terminal(
+        "use zendo::runtime::platform::{clock, terminal};"
+    ));
+    assert!(!takes_terminal(
+        "use zendo::runtime::platform::{other as terminal};"
+    ));
+    assert!(!takes_terminal("use zendo::runtime::platform::x_terminal;"));
 }
 
 /// FAIL-9, FAIL-11: the program `name`, with the lines `code`, sets the end by a panic before it
@@ -925,8 +929,8 @@ fn ends_by_a_panic_first(name: &str, code: &[&str], at: usize) {
 // the modes go on; the test program above holds the terminal in the same order.
 #[test]
 fn zendo_arms_the_guard_of_the_terminal() {
-    // `terminal` is `zendo::runtime::terminal`, which each file takes with a `use` under its own
-    // name (issue #304).
+    // `terminal` is `zendo::runtime::platform::terminal`, which each file takes with a `use` under
+    // its own name (issue #304).
     let (arm, on) = (
         "let restore = terminal::Restore::arm();",
         "terminal::terminal_on();",
@@ -945,7 +949,7 @@ fn zendo_arms_the_guard_of_the_terminal() {
             .collect();
         assert!(
             takes_terminal(text),
-            "{name} takes `zendo::runtime::terminal` as `terminal`"
+            "{name} takes `zendo::runtime::platform::terminal` as `terminal`"
         );
         let at = code
             .iter()
@@ -988,7 +992,7 @@ fn zendo_arms_the_guard_of_the_terminal() {
         "the loop at the line {run:?}, the drop of the guard at {drop:?}"
     );
     assert!(
-        !include_str!("../../src/runtime/terminal_panic.rs").contains("env::var"),
+        !include_str!("../../src/runtime/platform/terminal_panic.rs").contains("env::var"),
         "the guard reads no variable of the environment"
     );
 }

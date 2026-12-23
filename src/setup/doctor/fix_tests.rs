@@ -1,7 +1,7 @@
 use super::{Out, write_quick_fix};
 use crate::atomic;
 use crate::core::shared::structure::Structure;
-use crate::runtime::test_folder;
+use crate::test_folder;
 use std::{env, fs};
 
 // WRITE-17, CMD-15, FAIL-6, A3R-11: a second zendo changes the structure file between the read of

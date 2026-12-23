@@ -15,7 +15,7 @@ use zendo::core::app::{ComposerMsg, Focus, Item, Mode, version};
 use zendo::core::docs::editor;
 use zendo::core::shared::session;
 use zendo::core::{agent, app as core_app};
-use zendo::runtime::Driver as App;
+use zendo::runtime::platform::Driver as App;
 
 const NOTE: &str = "docs/notes/2026-11-17-tea.md";
 const DESIGN: &str = "docs/design.md";

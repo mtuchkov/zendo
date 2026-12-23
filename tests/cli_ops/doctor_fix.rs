@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::{env, fs};
 use zendo::atomic;
-use zendo::runtime::test_folder;
 use zendo::setup::doctor as setup_doctor;
+use zendo::test_folder;
 
 /// Make `dir` a git repository as git sees one, with no program: a `.git` folder with `HEAD`,
 /// `objects` and `refs` (ZENDO-8).

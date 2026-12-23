@@ -1,5 +1,5 @@
 use super::{Bases, Opening, Path, PathBuf, find_file, resolve};
-use crate::runtime::test_folder;
+use crate::test_folder;
 use crate::text::link_ref::links_at;
 use std::fs as std_fs;
 #[cfg(unix)]

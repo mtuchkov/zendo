@@ -15,7 +15,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Msg};
 use zendo::core::docs::editor;
 use zendo::core::docs::editor::read;
-use zendo::runtime::Driver;
+use zendo::runtime::platform::Driver;
 
 const NOTE: &str = "docs/notes/2026-11-20-a.md";
 

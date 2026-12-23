@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 use std::os::unix::fs::PermissionsExt;
 use std::{env, fs, mem, thread};
-use zendo::runtime::test_folder;
+use zendo::test_folder;
 
 const COLS: u16 = 120;
 const REPLY: &str = "see [the docs](https://example.com/docs) and [b.rs](src/b.rs#L40) and [the faq](https://example.com/faq) now";

@@ -1,6 +1,6 @@
 use super::{Ctx, PROTOCOL, config_json, instructions, serve, serve_with};
 use crate::board::Journal;
-use crate::runtime::test_folder;
+use crate::test_folder;
 use serde_json::{Value, json};
 use std::path::Path;
 use std::time::Duration;

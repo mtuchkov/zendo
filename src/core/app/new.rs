@@ -127,8 +127,8 @@ fn log_trust(app: &mut App, cmds: &mut Commands) {
 /// The first model, and the commands that bring the rest: the saved state, the documents,
 /// the light model, and with `connect` the agent. `user` is the config file as the runtime
 /// read it, `machine` what it read from the machine, `at` the time of the start, `identity` the
-/// one that the runtime gives this app (`runtime::app_identity`). The first frame draws from this model and waits for none of them
-/// (CORE-6, CORE-7, ZENDO-2).
+/// one that the runtime gives this app (`runtime::platform::app_identity`). The first frame draws
+/// from this model and waits for none of them (CORE-6, CORE-7, ZENDO-2).
 pub fn init(
     cfg: Config,
     user: &Settings,
