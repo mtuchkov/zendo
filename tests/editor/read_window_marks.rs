@@ -10,7 +10,7 @@ use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::path::PathBuf;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Msg, fit};
+use zendo::core::app::{Focus, Msg};
 use zendo::core::editor::read;
 use zendo::core::{agent, editor, jobs, reviews};
 use zendo::runtime::Driver;
@@ -51,7 +51,7 @@ fn x_of(row: &str, text: &str) -> u16 {
 
 /// Put the read cursor on the row of the model that holds `text`, at its first char.
 fn place_on(a: &mut Driver, text: &str) {
-    let shown = fit::shown(a, editor::Pass::Front);
+    let shown = common::shown(a, editor::Pass::Front);
     let row = shown
         .text
         .iter()

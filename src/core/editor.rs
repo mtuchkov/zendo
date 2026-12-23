@@ -13,19 +13,23 @@ mod geometry;
 pub use crate::text::markdown::Annotation;
 pub use geometry::{
     Annotated, Body as DocumentBody, Change as DocumentChange, Column, Comments, Document, Flags,
-    Geometry, LineRows, Moved, Texts,
+    Geometry, LineRows, Moved, Texts, shown_to_source_in,
 };
+use geometry::{say_row, source_to_shown_in};
 mod kinds;
 pub mod read;
 mod reader;
 mod reader_place;
-mod screen;
+mod view;
+mod view_window;
+mod view_write;
+mod view_write_rows;
+mod view_write_window;
 mod writer;
 use crate::text::editor::{DateFormat, DateKey};
 pub use float::Float;
 pub use kinds::{Mode, Say};
 pub use reader::{Pos, Reader, TextPlace};
-pub use screen::Screen;
 pub use writer::{Draft, Pass, Seen, Writer};
 
 /// A message of the editor.

@@ -7,7 +7,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::PathBuf;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Mode, fit};
+use zendo::core::app::{Focus, Mode};
 use zendo::core::editor;
 use zendo::core::editor::read;
 use zendo::keys::{KeyConfig, Keymap, Pane};
@@ -32,7 +32,7 @@ fn writing(name: &str) -> (PathBuf, Driver) {
     let root = repo(name, &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let row = fit::shown(&a, editor::Pass::Front)
+    let row = common::shown(&a, editor::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The first"))

@@ -2,7 +2,7 @@
 //! the shell blocks and the steps on the rows, the source of a message of the agent under a place,
 //! whose markdown links show only their text (LINK-1, LINK-8), and all rows for a test.
 use super::{Item, Local, Of, Shown, item_row, row_text};
-use crate::core::app::cursor_map;
+use crate::core::editor;
 use crate::core::transcript::lay::ItemInks;
 use crate::text::markdown;
 use std::borrow::Cow;
@@ -26,8 +26,10 @@ impl<'a> Shown<'a> {
         let src: Vec<&str> = lines.iter().map(|(l, _)| l.as_str()).collect();
         let no_notes = vec![false; shown.len()];
         let at = (row - laid.first(i), col);
+        // The rows of a message are no rows of the editor: the map of the editor takes them as
+        // plain rows (NOTE-28).
         let (line, char) =
-            cursor_map::shown_to_source_in(&shown, &inked.rows, (&inked.code, &no_notes), &src, at);
+            editor::shown_to_source_in(&shown, &inked.rows, (&inked.code, &no_notes), &src, at);
         Some((src.get(line)?.to_string(), char))
     }
 

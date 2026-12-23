@@ -8,7 +8,7 @@ use ratatui::layout::Rect;
 use std::fs;
 use std::rc::Rc;
 use zendo::core::app::query;
-use zendo::core::app::{App, Focus, Msg, fit, overlays};
+use zendo::core::app::{App, Focus, Msg, overlays};
 use zendo::core::editor;
 use zendo::core::editor::read;
 use zendo::core::shared::state::Recap;
@@ -99,7 +99,7 @@ async fn the_cursor_is_visible_after_update() {
         let area = layout(a, editor::Pass::Front)
             .note_area()
             .expect("the note pane shows");
-        usize::from(read_plan(a, editor::Pass::Front, area).col.height)
+        usize::from(read_plan(a, area).col.height)
     };
     let first = height(&a);
     assert!(first > 3 && first < 20, "{first}");
@@ -207,7 +207,7 @@ async fn the_core_handles_a_click_without_a_frame() {
         width: 100,
         height: 30,
     });
-    let rows = fit::shown(&a, editor::Pass::Front).text.clone();
+    let rows = common::shown(&a, editor::Pass::Front).text.clone();
     let row = rows
         .iter()
         .position(|text| text.starts_with("line 3 "))
@@ -309,7 +309,7 @@ fn reader_shows(a: &App, when: &str) {
     let (row, scroll, h) = (
         query::docs(a).writer().reader().row(),
         query::docs(a).writer().reader().scroll(),
-        usize::from(read_plan(a, editor::Pass::Front, area).col.height),
+        usize::from(read_plan(a, area).col.height),
     );
     assert!(
         row >= scroll && row < scroll + h,
@@ -352,7 +352,7 @@ async fn update_moves_the_cursor_by_screen_rows() {
         height: 30,
     });
     a.open_file(root.join(A));
-    let rows = fit::shown(&a, editor::Pass::Front).text.to_vec();
+    let rows = common::shown(&a, editor::Pass::Front).text.to_vec();
     let first = rows
         .iter()
         .position(|text| text.starts_with("word"))
@@ -381,7 +381,11 @@ async fn update_moves_the_cursor_by_screen_rows() {
         first + 1,
         "the second row of the paragraph"
     );
-    read_view_is(&a, &rows, "the rows of the model are the rows of the view");
+    read_view_is(
+        &mut a,
+        &rows,
+        "the rows of the model are the rows of the view",
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -409,7 +413,7 @@ async fn a_match_opens_at_its_row_in_a_narrow_pane() {
     typ(&mut a, "target");
     a.settle_find();
     key(&mut a, KeyCode::Enter);
-    let shown = fit::shown(&a, editor::Pass::Front);
+    let shown = common::shown(&a, editor::Pass::Front);
     let row = shown
         .text
         .iter()
@@ -448,8 +452,8 @@ async fn the_rows_of_the_model_follow_the_head_the_text_and_the_width() {
     });
     a.open_file(root.join(rel));
     a.focus_on(Focus::Note);
-    let model = |a: &Driver| fit::shown(a, editor::Pass::Front);
-    let same_as_view = |a: &Driver, when: &str| {
+    let model = |a: &Driver| common::shown(a, editor::Pass::Front);
+    let same_as_view = |a: &mut Driver, when: &str| {
         let kept = model(a);
         read_view_is(
             a,
@@ -457,7 +461,7 @@ async fn the_rows_of_the_model_follow_the_head_the_text_and_the_width() {
             &format!("{when}: the rows of the model are the rows of the view"),
         );
     };
-    same_as_view(&a, "at the start");
+    same_as_view(&mut a, "at the start");
     assert!(
         model(&a).text.iter().any(|row| row.contains("RECAP")),
         "the head has the recap"
@@ -481,7 +485,7 @@ async fn the_rows_of_the_model_follow_the_head_the_text_and_the_width() {
         !model(&a).text.iter().any(|row| row.contains("RECAP")),
         "the head has no recap"
     );
-    same_as_view(&a, "after the recap hides");
+    same_as_view(&mut a, "after the recap hides");
     // The text of the document changes on disk, and the next look of the library takes it.
     fs::write(root.join(rel), format!("{body}\nnew line\n")).unwrap();
     a.look();
@@ -490,14 +494,14 @@ async fn the_rows_of_the_model_follow_the_head_the_text_and_the_width() {
         model(&a).text.iter().any(|row| row == "new line"),
         "the rows have the new text"
     );
-    same_as_view(&a, "after the write");
+    same_as_view(&mut a, "after the write");
     let wide = model(&a).text.len();
     a.send(Msg::Resize {
         width: 60,
         height: 30,
     });
     assert!(model(&a).text.len() > wide, "a narrow pane has more rows");
-    same_as_view(&a, "after the resize");
+    same_as_view(&mut a, "after the resize");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -529,8 +533,12 @@ async fn the_rows_of_a_code_file_are_in_the_model() {
         before,
         "`update` takes the rows of the code from the model: no render, no geometry"
     );
-    let model = fit::shown(&a, editor::Pass::Front).text.to_vec();
-    read_view_is(&a, &model, "the rows of the model are the rows of the view");
+    let model = common::shown(&a, editor::Pass::Front).text.to_vec();
+    read_view_is(
+        &mut a,
+        &model,
+        "the rows of the model are the rows of the view",
+    );
     assert!(model.len() > 40, "the lines wrap: {}", model.len());
     let _ = fs::remove_dir_all(&root);
 }
@@ -553,7 +561,7 @@ async fn the_file_of_a_step_opens_at_the_row_of_its_line() {
         height: 30,
     });
     open_step(&mut a, A, Some(15));
-    let shown = fit::shown(&a, editor::Pass::Front);
+    let shown = common::shown(&a, editor::Pass::Front);
     let row = shown
         .text
         .iter()
@@ -584,7 +592,7 @@ async fn a_step_past_the_end_opens_at_the_last_row() {
     });
     // The file has five lines: line 6 is the first one past its end.
     open_step(&mut a, A, Some(6));
-    let last = *fit::shown(&a, editor::Pass::Front)
+    let last = *common::shown(&a, editor::Pass::Front)
         .rows
         .last()
         .expect("rows");

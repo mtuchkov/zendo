@@ -9,7 +9,7 @@ use std::ops::Range;
 use std::path::PathBuf;
 use std::{fs, iter};
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Mode, Msg, fit, info};
+use zendo::core::app::{Focus, Mode, Msg, info};
 use zendo::core::editor::{DocumentChange, Msg as EditorMsg, read};
 use zendo::core::{editor, ui};
 use zendo::runtime::Driver;
@@ -229,7 +229,7 @@ fn read_pages(name: &str, whole: bool, down: usize) -> (Vec<(usize, usize)>, boo
         key(&mut a, KeyCode::PageDown);
         draw(&mut a, 100, 40);
         let cursor = query::docs(&a).writer().reader().cursor();
-        label |= fit::shown(&a, editor::Pass::Front).text[cursor.0].trim() == "rust";
+        label |= common::shown(&a, editor::Pass::Front).text[cursor.0].trim() == "rust";
         places.push(cursor);
     }
     let _ = fs::remove_dir_all(&root);
@@ -289,8 +289,8 @@ async fn a_render_below_keeps_the_place_of_the_cursor() {
             .note_area()
             .expect("the note pane");
         let width = usize::from(ui::read_area(&a, area).1.width);
-        let (key, head) = ui::read_key(&a, editor::Pass::Front, &note, width);
-        let src = markdown::plain(&ui::doc_lines(&a, editor::Pass::Front, &note).join("\n"));
+        let (key, head) = ui::read_key(&a, &note, width);
+        let src = markdown::plain(&ui::doc_lines(&a, &note).join("\n"));
         let rows = stale + 3 * k..stale + 3 * (k + 1);
         a.editor(EditorMsg::Document(Box::new(DocumentChange {
             key,
@@ -320,8 +320,8 @@ fn render_rows(a: &mut Driver, rows: Range<usize>) {
         .note_area()
         .expect("the note pane");
     let width = usize::from(ui::read_area(a, area).1.width);
-    let (key, head) = ui::read_key(a, editor::Pass::Front, &note, width);
-    let src = markdown::plain(&ui::doc_lines(a, editor::Pass::Front, &note).join("\n"));
+    let (key, head) = ui::read_key(a, &note, width);
+    let src = markdown::plain(&ui::doc_lines(a, &note).join("\n"));
     a.editor(EditorMsg::Document(Box::new(DocumentChange {
         key,
         path: note.path.to_path_buf(),
@@ -395,11 +395,8 @@ async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
         model.kept().current_in(scroll + 50..scroll + 80),
         "the rows of the window are narrow now"
     );
-    read_view_is(
-        &a,
-        &fit::shown(&a, editor::Pass::Front).text.to_vec(),
-        "the window has the new rows",
-    );
+    let rows = common::shown(&a, editor::Pass::Front).text.to_vec();
+    read_view_is(&mut a, &rows, "the window has the new rows");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -415,16 +412,7 @@ fn text_on_screen(a: &mut Driver) -> (Vec<String>, usize) {
             editor::Pass::Front,
             lay.editor_area().expect("write mode shows"),
         );
-        let rows = (scroll..scroll + usize::from(plan.col.height))
-            .map(|i| {
-                plan.shown
-                    .row(i)
-                    .spans
-                    .iter()
-                    .map(|s| s.content.as_ref())
-                    .collect()
-            })
-            .collect();
+        let rows = common::drawn_rows(a, (120, 30), common::write_columns(a));
         return (rows, plan.vrow - scroll);
     }
     let height = usize::from(
@@ -432,7 +420,7 @@ fn text_on_screen(a: &mut Driver) -> (Vec<String>, usize) {
             .1
             .height,
     );
-    let text = fit::shown(a, editor::Pass::Front).text.to_vec();
+    let text = common::shown(a, editor::Pass::Front).text.to_vec();
     (
         text[scroll..(scroll + height).min(text.len())].to_vec(),
         query::docs(a).writer().reader().row() - scroll,
@@ -440,15 +428,23 @@ fn text_on_screen(a: &mut Driver) -> (Vec<String>, usize) {
 }
 
 /// How far the text moved down from `before` to `after`, negative when it moved up: the smallest
-/// shift under which the rows that both screens show are the same.
-fn moved(before: &[String], after: &[String]) -> Option<isize> {
+/// shift under which the rows that both screens show are the same. The rows `at` of each screen do
+/// not count: in write mode they are the rows of the cursor, which show the source of their own
+/// words, as `write_screen_is_whole` skips it; read mode gives rows past the end (`usize::MAX`).
+fn moved(before: &[String], after: &[String], at: (usize, usize)) -> Option<isize> {
     let same = |s: isize| {
-        let (b, a) = if s >= 0 {
-            (before, &after[(s as usize).min(after.len())..])
+        let (b, a, skip) = if s >= 0 {
+            let s = (s as usize).min(after.len());
+            (before, &after[s..], (at.0, at.1.checked_sub(s)))
         } else {
-            (&before[s.unsigned_abs().min(before.len())..], after)
+            let s = s.unsigned_abs().min(before.len());
+            (&before[s..], after, (at.0.wrapping_sub(s), Some(at.1)))
         };
-        a.iter().zip(b).all(|(x, y)| x == y)
+        a.iter()
+            .zip(b)
+            .enumerate()
+            .filter(|(k, _)| Some(*k) != skip.1 && *k != skip.0)
+            .all(|(_, (x, y))| x == y)
     };
     (0..before.len() as isize)
         .flat_map(|s| [s, -s])
@@ -462,7 +458,14 @@ fn up_is_continuous(a: &mut Driver, n: usize, when: &str) {
     for k in 0..n {
         key(a, KeyCode::Up);
         let (after, now) = text_on_screen(a);
-        let by = moved(&before, &after);
+        // Only write mode draws the row of the cursor as its source: read mode compares every row.
+        let writes = query::docs(a).writer().mode() == Mode::Write;
+        let skip = if writes {
+            (y, now)
+        } else {
+            (usize::MAX, usize::MAX)
+        };
+        let by = moved(&before, &after, skip);
         assert!(
             matches!(by, Some(0 | 1)),
             "{when}: the key {k} moves the text by {by:?} rows: {before:#?} → {after:#?}"

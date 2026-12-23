@@ -12,11 +12,11 @@ pub(crate) fn click_task(app: &mut App, cmds: &mut Commands, dy: usize, dx: usiz
     if app.docs.writing() {
         return click_task_in_write(app, cmds, at, dx);
     }
-    let row = fit::shown(app, Pass::Front)
-        .text
-        .get(at)
-        .cloned()
-        .unwrap_or_default();
+    let row = app
+        .docs
+        .read_row_text(fit::shown_key(app, Pass::Front), at)
+        .unwrap_or_default()
+        .to_string();
     let under = row.chars().nth(select::col_at(&row, dx));
     if !under.is_some_and(|c| c == TASK_OPEN || c == TASK_DONE) {
         return false;
@@ -26,11 +26,11 @@ pub(crate) fn click_task(app: &mut App, cmds: &mut Commands, dy: usize, dx: usiz
     };
     let (path, mut lines) = (
         note.path.to_path_buf(),
-        ui::doc_lines(app, Pass::Front, &note).into_owned(),
+        ui::doc_lines(app, &note).into_owned(),
     );
-    let shown = fit::shown(app, Pass::Front);
+    let key = fit::shown_key(app, Pass::Front);
     let hit = (0..lines.len())
-        .find(|i| shown.rows.get(*i) == Some(&at) && task_box(&lines[*i]).is_some());
+        .find(|i| app.docs.read_row_of_line(key, *i) == Some(at) && task_box(&lines[*i]).is_some());
     let Some(i) = hit else { return false };
     lines[i] = toggle_task(&lines[i]).unwrap_or_default();
     files::write_doc(
@@ -46,7 +46,7 @@ pub(crate) fn click_task(app: &mut App, cmds: &mut Commands, dy: usize, dx: usiz
 /// and the box is the `[ ]` after the bullet.
 fn click_task_in_write(app: &mut App, cmds: &mut Commands, at: usize, dx: usize) -> bool {
     let plan = fit::written(app, Pass::Front);
-    let spans = &plan.shown.spans;
+    let spans = &plan.rows.spans;
     let Some(k) = spans.iter().position(|s| s.row == at) else {
         return false;
     };

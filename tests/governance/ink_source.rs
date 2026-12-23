@@ -215,12 +215,12 @@ fn the_check_sees_a_theme_in_each_form() {
         ["Line", "ratatui", "Stylize", "Line"]
     );
     assert_eq!(
-        colors("let k = &crate::core::ui::theme::THEMES[0];"),
+        colors("let k = &crate::core::shared::theme::THEMES[0];"),
         ["theme", "THEMES"]
     );
     assert!(
         colors("    Line,\nlet i = Ink::of(Hue::Line).bold(); // a Theme\n/// a Style").is_empty()
     );
-    let text = "use crate::core::ui::theme::Theme;\nfn render(t: &Theme) {}\nfn rows() {}\nfn new(t: &Theme) {}\n";
+    let text = "use crate::core::shared::theme::Theme;\nfn render(t: &Theme) {}\nfn rows() {}\nfn new(t: &Theme) {}\n";
     assert_eq!(colors_outside("a.rs", text, &["render"]), ["Theme"]);
 }

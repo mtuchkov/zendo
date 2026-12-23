@@ -3,19 +3,17 @@
 //! documents that show. The runtime puts it into the cache of the view, away from the loop, and
 //! the view draws plain code until it is there (DOC-6). An ask of what the cache has costs the
 //! runtime no work.
-use super::{App, Cmd, Commands, Focus, Mode};
+use super::{App, Cmd, Commands, Focus};
 use crate::core::app::info;
 use crate::core::editor::Pass;
 use crate::core::ui;
-use crate::text::decor::{Highlight, asks};
+use crate::text::decor::{Highlight, asks, near};
 
 /// The asks for the code of the windows of the documents that show: the note pane, the float, and
 /// the preview of the find panel; and of the messages of the chat. Each ask carries the text of its run, which the model shares: the
 /// runtime never needs more lines.
 pub(crate) fn ask(app: &App, cmds: &mut Commands) {
     let h = usize::from(app.screen.height).max(1);
-    // The rows of the model around a row: the screen, with a screen above and below it.
-    let near = |row: usize| row.saturating_sub(2 * h)..row + 2 * h;
     let passes: &[Pass] = if app.docs.float_open() {
         &[Pass::Screen, Pass::Front]
     } else {
@@ -23,18 +21,10 @@ pub(crate) fn ask(app: &App, cmds: &mut Commands) {
     };
     let mut out = Vec::new();
     for pass in passes {
-        let seen = app.docs.writer().seen(*pass);
-        let document = if seen.mode() == Mode::Write {
-            seen.written_document()
-        } else {
-            seen.document()
-        };
-        if let Some(d) = document {
-            out.extend(asks(d.kept(), near(seen.reader().scroll())));
-        }
+        out.extend(app.docs.highlight_asks_in(*pass, h));
     }
     if let Some((kept, line)) = app.docs.find_view().preview.and_then(|p| p.rows) {
-        out.extend(asks(kept, near(kept.row_of_line(line))));
+        out.extend(asks(kept, near(kept.row_of_line(line), h)));
     }
     // The code of the messages of the chat: at the end of the thread that the session view that
     // waits draws, else around the window of the chat pane (DOC-3, ASYNC-4, HANDOFF-1).
@@ -47,7 +37,7 @@ pub(crate) fn ask(app: &App, cmds: &mut Commands) {
     } else if app.agent.view().shown() {
         let rows = app.agent.view().rows(app.agent.threads()).drawn();
         let on = app.agent.view().transcript().on() && app.focus == Focus::Claude;
-        out.extend(rows.asks(near(app.agent.view().start_rows(&rows, h, on))));
+        out.extend(rows.asks(near(app.agent.view().start_rows(&rows, h, on), h)));
     }
     // The asks of a frame name each run that a window wants, also none: a parse of a run that no
     // window wants stops (TICKET-10).

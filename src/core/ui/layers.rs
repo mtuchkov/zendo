@@ -31,11 +31,7 @@ fn area_of(app: &App, pass: Pass, overlay: Overlay, screen: Rect, rows: Option<&
         // The find panel stands in the main area, between the top line and the rule.
         Overlay::Find => super::find::find_rect(rows.map_or(screen, |rows| rows.main)),
         // The float stands over the note pane of the screen behind it (FLOAT-8).
-        Overlay::Float => query::docs(app)
-            .writer()
-            .seen(pass)
-            .float()
-            .map_or(screen, |float| float.rect),
+        Overlay::Float => query::docs(app).float_rect_in(pass).unwrap_or(screen),
         // The help over the float takes the screen; the other one leaves the status bar free.
         Overlay::Help if query::overlays(app).over(Overlay::Help, Overlay::Float) => {
             super::overlay_keys::help_rect(app, &t, screen)

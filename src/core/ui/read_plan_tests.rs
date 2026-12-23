@@ -35,7 +35,7 @@ fn note(body: &str) -> Note {
 fn each_change_of_the_text_or_the_head_gives_another_key() {
     let mut app = tests::app();
     let (open, done) = (note("# A\n\n- [ ] tea\n"), note("# A\n\n- [x] tea\n"));
-    let key = |app: &App, n: &Note| read_key(app, editor::Pass::Front, &n.facts(), 60).0;
+    let key = |app: &App, n: &Note| read_key(app, &n.facts(), 60).0;
     assert_ne!(key(&app, &open), key(&app, &done), "a checked task");
     let recap = |text: &str| Recap {
         text: text.into(),
@@ -142,9 +142,7 @@ fn head_now(app: &App) -> String {
         .note_area()
         .expect("the note pane");
     let width = usize::from(read_area(app, area).1.width);
-    read_key(app, editor::Pass::Front, &note, width)
-        .1
-        .join("\n")
+    read_key(app, &note, width).1.join("\n")
 }
 
 // DOC-2, BUDGET-1 (D21-4): the head takes the tags of the model only while the model is of the

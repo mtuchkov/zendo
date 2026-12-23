@@ -1,7 +1,7 @@
 //! The corrections that follow the geometry of the screen. They run at the end of each `update`,
 //! with the same `layout` that the view draws into, so the model is correct before the draw
 //! (LAYOUT-3).
-use super::{App, At, Commands, Focus, Mode, Pass, Rect, Target, ViewMsg, overlays, rekey};
+use super::{App, At, Commands, Focus, Pass, Rect, Target, ViewMsg, overlays, rekey};
 use crate::core::app::read::large;
 use crate::core::app::work::review;
 use crate::core::app::{delta, events, files_open, find, input, tree, work};
@@ -9,8 +9,6 @@ use crate::core::editor::read;
 use crate::core::ui::{ScreenLayout, WritePlan};
 use crate::core::{agent, docs, editor, rekey as core_rekey, side, terms_io, ui};
 use crate::text::decor::Decor;
-use std::mem;
-use std::rc::Rc;
 
 /// Draw the screen at the time `at`, which the runtime reads for each frame (VIEW-2, VIEW-8),
 /// with the cache of the view `decor`, which the runtime fills (DOC-3).
@@ -134,16 +132,9 @@ pub(crate) fn reach(app: &mut App, cmds: &mut Commands, by: isize) {
     };
     let h = usize::from(ui::read_area(app, area).1.height);
     let (check, rows) = rows(reached(app, by, h), h);
-    if let Some(shown) = model::read_rows_current(app, cmds, Pass::Front, area, check, rows) {
-        keep_text_place(app, cmds, Pass::Front, &shown);
-        reader(
-            app,
-            Pass::Front,
-            read::Msg::Fit {
-                rows: shown,
-                height: h,
-            },
-        );
+    if model::read_rows_current(app, cmds, Pass::Front, area, check, rows) {
+        keep_text_place(app, cmds, Pass::Front);
+        reader(app, Pass::Front, read::Msg::Fit { height: h });
     }
 }
 
@@ -194,23 +185,23 @@ pub fn text_width(app: &App) -> usize {
 /// The rows of the read view of the open document in the model, made now for the text, the head
 /// and the width of read mode up to the screen and the margin (DOC-10): a switch from write mode
 /// renders no whole document. While the note pane does not show, they are made for the main area,
-/// the size that `shown` reads (DOC-9, BUDGET-1).
-pub(crate) fn read_model(app: &mut App, cmds: &mut Commands) -> Rc<editor::Geometry> {
+/// the area of `shown_key` (DOC-9, BUDGET-1). The key of the rows: the editor answers from them.
+pub(crate) fn read_model(app: &mut App, cmds: &mut Commands) -> Option<u64> {
     let lay = ui::layout(app, Pass::Front);
     let area = app
         .sized
         .then(|| lay.note_area().unwrap_or_else(|| lay.main()));
     area.and_then(|area| model::fit_document(app, cmds, Pass::Front, area))
-        .unwrap_or_else(|| shown(app, Pass::Front))
+        .or_else(|| shown_key(app, Pass::Front))
 }
 
-/// The read view of the open document as the screen has it now: its rows for the keys and
-/// the mouse. While the note pane does not show, the rows are the ones of the main area; before the
-/// model has them, none.
-pub fn shown(app: &App, pass: Pass) -> Rc<editor::Geometry> {
+/// The key of the rows of the read view of the open document as the screen has it now: the rows
+/// of the note pane, or of the main area while the note pane does not show. The editor answers for
+/// the keys and the mouse from the rows of this key; before the model has them, from none.
+pub fn shown_key(app: &App, pass: Pass) -> Option<u64> {
     let lay = ui::layout(app, pass);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
-    ui::read_geometry(app, pass, area).unwrap_or_default()
+    ui::read_key_in(app, area)
 }
 
 fn fit_screen(app: &mut App, cmds: &mut Commands, pass: Pass) {
@@ -253,43 +244,34 @@ fn fit_screen(app: &mut App, cmds: &mut Commands, pass: Pass) {
         });
     }
     // Read mode: the note pane holds the open document (DOC-1).
-    if app.docs.writer().seen(pass).mode() != Mode::Write {
+    if !app.docs.writes_in(pass) {
         hold_document(app, cmds);
     }
     // A note pane that does not show keeps the rows of its window: no reader renders them whole.
-    if lay.note_area().is_none() && app.sized && app.docs.writer().seen(pass).mode() != Mode::Write
-    {
+    if lay.note_area().is_none() && app.sized && !app.docs.writes_in(pass) {
         model::fit_hidden(app, cmds, pass, lay.main());
     }
     // The cursor of the reader stays in the text, and the view follows it, with a margin.
     // The blocks of the window that the view follows to are current before the draw (DOC-25).
     if let Some(area) = lay
         .note_area()
-        .filter(|_| app.sized && app.docs.writer().seen(pass).mode() != Mode::Write)
-        && let Some(mut shown) = model::fit_document(app, cmds, pass, area)
+        .filter(|_| app.sized && !app.docs.writes_in(pass))
+        && model::fit_document(app, cmds, pass, area).is_some()
     {
-        let height = ui::read_area(app, area).1.height;
+        let height = usize::from(ui::read_area(app, area).1.height);
         for _ in 0..FITS {
-            keep_text_place(app, cmds, pass, &shown);
-            // The next rows take the ones that stay from these, with no copy when none holds them:
-            // the message takes them with it.
-            reader(
-                app,
-                pass,
-                read::Msg::Fit {
-                    rows: mem::take(&mut shown),
-                    height: usize::from(height),
-                },
-            );
-            match model::fit_read_window(app, cmds, pass, area) {
-                Some(more) => shown = more,
-                None => break,
+            keep_text_place(app, cmds, pass);
+            // The view fits to the rows of the document: the root holds none of them, so the next
+            // rows take the ones that stay with no copy.
+            reader(app, pass, read::Msg::Fit { height });
+            if !model::fit_read_window(app, cmds, pass, area) {
+                break;
             }
         }
     }
     // The model takes the text of the editor first: the view of write mode draws from it. The
     // blocks of the window that the view follows to are current before the draw (DOC-25).
-    if app.docs.writer().seen(pass).mode() == Mode::Write {
+    if app.docs.writes_in(pass) {
         fit_write(app, cmds, pass, &lay);
     }
     fit_panes(app, pass, &lay);
@@ -358,7 +340,7 @@ fn fit_editor(app: &mut App, pass: Pass, lay: &ScreenLayout) {
         read::Msg::Follow {
             vrow: plan.vrow,
             height: usize::from(plan.col.height),
-            total: plan.shown.total,
+            total: plan.rows.total,
         },
     );
 }

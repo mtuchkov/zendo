@@ -1,5 +1,5 @@
 use super::{caret_line, on_cursor};
-use crate::core::ui::theme::THEMES;
+use crate::core::shared::theme::THEMES;
 
 /// The text of the caret line of `text` with the caret at the char `col`, `width` columns wide.
 fn shown(text: &str, col: usize, width: usize) -> String {

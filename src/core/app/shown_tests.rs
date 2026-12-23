@@ -1,8 +1,8 @@
 //! The rows of the transcript from the laid rows of the model (MODEL-7, VIEW-1, VIEW-4).
 use super::{Item, Items, Laid, Line, Row, Rows, Shown};
 use crate::core::shared::ToolUse;
+use crate::core::shared::theme;
 use crate::core::transcript::{Frozen, FrozenMsg};
-use crate::core::ui::theme;
 use crate::testing;
 use crate::text::decor::Decor;
 use crate::text::ink::Ink;

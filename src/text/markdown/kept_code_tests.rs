@@ -2,7 +2,7 @@
 //! they render as the whole file, an edit renders again only the lines whose text changed, and
 //! with the highlight of the cache of the view they have the colors of the whole file.
 use super::{BlockState, Kept, Mark};
-use crate::core::ui::theme::THEMES;
+use crate::core::shared::theme::THEMES;
 use crate::text::markdown::Rendered;
 use crate::text::markdown::plain;
 use crate::text::{code, decor, highlight};

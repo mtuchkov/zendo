@@ -1,12 +1,19 @@
 //! The colors of the inks: the one place where a row with no theme gets the styles of a theme
 //! (MODEL-7). The layout of a row reads no theme; a new theme styles the same rows again.
 use super::theme::{Theme, mix};
-use crate::docs::delta;
 use crate::text::counts;
 use crate::text::ink::{Hue, Ink, Row};
 use crate::text::markdown::TABLE_STRIPE;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
+
+/// The mix of the theme's background with the color of a removed line, of its changed words, of
+/// an added line and of its changed words: the theme gives the slots `Hue::DelBg`
+/// and the others these colors (WORK-5).
+pub const DEL_BG: f32 = 0.20;
+pub const DEL_EM: f32 = 0.42;
+pub const ADD_BG: f32 = 0.18;
+pub const ADD_EM: f32 = 0.40;
 
 impl Hue {
     /// The color of the slot in the theme `t`; none for no color.
@@ -24,10 +31,10 @@ impl Hue {
             Hue::Panel => t.panel,
             Hue::Sel => t.sel,
             Hue::Stripe => mix(t.bg, t.fg, TABLE_STRIPE),
-            Hue::AddBg => delta::mix(t.bg, t.add, delta::ADD_BG),
-            Hue::AddEm => delta::mix(t.bg, t.add, delta::ADD_EM),
-            Hue::DelBg => delta::mix(t.bg, t.del, delta::DEL_BG),
-            Hue::DelEm => delta::mix(t.bg, t.del, delta::DEL_EM),
+            Hue::AddBg => mix(t.bg, t.add, ADD_BG),
+            Hue::AddEm => mix(t.bg, t.add, ADD_EM),
+            Hue::DelBg => mix(t.bg, t.del, DEL_BG),
+            Hue::DelEm => mix(t.bg, t.del, DEL_EM),
         })
     }
 }

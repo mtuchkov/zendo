@@ -1,7 +1,7 @@
 //! A file of code in the colors of a theme: the rows of the layout, which reads no theme
 //! (MODEL-7), styled.
 use super::inked;
-use crate::core::ui::theme::Theme;
+use crate::core::shared::theme::Theme;
 use crate::text::markdown::Rendered;
 
 /// The rows of a file in the colors of the theme `t`: each line wrapped at `width`, in the colors

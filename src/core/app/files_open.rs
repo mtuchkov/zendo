@@ -1,6 +1,6 @@
 //! The open of a document (DOC-9, DOC-12): one command reads it, parses and wraps it; the current
 //! document stays on the screen until its answer comes.
-use super::{App, CHAT_MARK, Cmd, Commands, Pass, Path, PathBuf, Place, StepOutput, cursor_map};
+use super::{App, CHAT_MARK, Cmd, Commands, Pass, Path, PathBuf, Place, StepOutput};
 use crate::core::app::read::large;
 use crate::core::app::{
     ViewMsg, Visible, chip_keys, delta, events, files, files_apply, fit, info, library, side_info,
@@ -232,18 +232,12 @@ fn to_name(app: &mut App, cmds: &mut Commands, line: usize, column: usize) {
     if !to_line(app, cmds, line, NEVER) {
         return;
     }
-    let shown = fit::shown(app, Pass::Front);
     let Some(note) = info::note_facts(app) else {
         return;
     };
-    let src = ui::doc_lines(app, Pass::Front, &note);
-    let (row, col) = cursor_map::source_to_shown_in(
-        &shown.text,
-        &shown.rows,
-        (&shown.code, &shown.note),
-        &src[..],
-        (line, column),
-    );
+    let src = ui::doc_lines(app, &note);
+    let key = fit::shown_key(app, Pass::Front);
+    let (row, col) = app.docs.read_to_shown(key, &src, (line, column));
     files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Place { row, col }));
 }
 
@@ -251,23 +245,21 @@ fn to_name(app: &mut App, cmds: &mut Commands, line: usize, column: usize) {
 /// ends with `said` when the file has no such line. True when the line is in the file.
 fn to_line(app: &mut App, cmds: &mut Commands, line: usize, said: &str) -> bool {
     let large = large::lines(app);
-    let shown = large.is_none().then(|| fit::shown(app, Pass::Front));
-    let there = line
-        < large
-            .or(shown.as_ref().map(|shown| shown.rows.len()))
-            .unwrap_or(0);
+    let key = large.is_none().then(|| fit::shown_key(app, Pass::Front));
+    let lines = key.map(|key| app.docs.read_line_count(key));
+    let there = line < large.or(lines).unwrap_or(0);
     if !there {
         info::flash(app, no_line(line, said));
     }
-    let Some(shown) = shown else {
+    let Some(key) = key else {
         large::to(app, cmds, None, line);
         return there;
     };
-    let row = shown
-        .rows
-        .get(line)
-        .or(shown.rows.last())
-        .copied()
+    let last = lines.unwrap_or(0).checked_sub(1);
+    let row = app
+        .docs
+        .read_row_of_line(key, line)
+        .or_else(|| last.and_then(|l| app.docs.read_row_of_line(key, l)))
         .unwrap_or(0);
     files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Jump(row)));
     there

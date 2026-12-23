@@ -1,5 +1,5 @@
 use super::{Caret, seq};
-use crate::core::ui::theme::CARET;
+use crate::core::shared::theme::CARET;
 
 // FLOAT-16: the block of the float in the caret color; out of the float, the color of the
 // terminal, as a block in read mode and a bar where you type.

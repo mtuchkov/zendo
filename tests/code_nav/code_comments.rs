@@ -13,7 +13,7 @@ use serde_json::json;
 use std::fs;
 use zendo::core::app::code_nav::hover;
 use zendo::core::app::query;
-use zendo::core::app::{CHAT_KEY, Cmd, Focus, Msg, fit};
+use zendo::core::app::{CHAT_KEY, Cmd, Focus, Msg};
 use zendo::core::editor::read;
 use zendo::core::{app, copies, editor};
 use zendo::keys::Pane;
@@ -164,7 +164,7 @@ fn copied(a: &mut App) -> Option<String> {
 
 /// The read cursor on the char `col` of the first row of the source line `line`.
 fn place(a: &mut App, line: usize, col: usize) {
-    let row = fit::shown(a, editor::Pass::Front).rows[line];
+    let row = common::shown(a, editor::Pass::Front).rows[line];
     a.reader(read::Msg::Place { row, col });
 }
 
@@ -212,7 +212,7 @@ async fn a_copy_in_a_rendered_comment_gives_the_source() {
 async fn a_link_to_a_name_opens_its_definition() {
     let p = store_mock("comments-link");
     let mut a = rendered(&p).await;
-    let shown = fit::shown(&a, editor::Pass::Front);
+    let shown = common::shown(&a, editor::Pass::Front);
     let row = shown.rows[2];
     let text = shown.text.get(row).cloned().unwrap_or_default();
     let col = text
@@ -243,7 +243,7 @@ async fn a_link_to_a_name_opens_its_definition() {
 async fn the_cursor_keeps_its_line_across_modes() {
     let p = store_mock("comments-modes");
     let mut a = rendered(&p).await;
-    let row = fit::shown(&a, editor::Pass::Front).rows[5];
+    let row = common::shown(&a, editor::Pass::Front).rows[5];
     a.reader(read::Msg::Place { row, col: 4 });
     act(&mut a, Pane::Read, "write");
     assert_eq!(
@@ -263,7 +263,7 @@ async fn the_cursor_keeps_its_line_across_modes() {
 async fn a_markdown_link_to_a_name_opens_its_definition() {
     let p = store_mock("comments-link-path");
     let mut a = rendered(&p).await;
-    let shown = fit::shown(&a, editor::Pass::Front);
+    let shown = common::shown(&a, editor::Pass::Front);
     let row = shown.rows[2];
     let text = shown.text.get(row).cloned().unwrap_or_default();
     let col = text

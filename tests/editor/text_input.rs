@@ -6,7 +6,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::PathBuf;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Mode, fit, overlays};
+use zendo::core::app::{Focus, Mode, overlays};
 use zendo::core::editor::read;
 use zendo::core::{editor, library};
 use zendo::keys::{Keymap, Pane};
@@ -342,7 +342,7 @@ fn a_click_on_a_task_box_in_write_mode() {
     let mut a = app(&root);
     a.open_file(root.join(TASKS));
     draw(&mut a, 120, 30);
-    let at = fit::shown(&a, editor::Pass::Front)
+    let at = common::shown(&a, editor::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("intro"))

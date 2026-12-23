@@ -10,7 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use zendo::core::app::query;
-use zendo::core::app::{Cmd, Focus, Mode, Msg, SafeCmd, Task, Ticket, fit, note_tabs};
+use zendo::core::app::{Cmd, Focus, Mode, Msg, SafeCmd, Task, Ticket, note_tabs};
 use zendo::core::editor::read;
 use zendo::core::link_open::{Cmd as LinkCmd, News, NoLink, Opening};
 use zendo::core::shared::disk::Source;
@@ -288,12 +288,12 @@ async fn the_way_back_survives_a_new_width() {
     let root = repo("tab-waits-back-width", &[("docs/a.md", text.as_str())]);
     let mut a = on_a(&root);
     let line = text.lines().position(|l| l.starts_with("see [")).unwrap();
-    let row = fit::shown(&a, editor::Pass::Front).rows[line];
+    let row = common::shown(&a, editor::Pass::Front).rows[line];
     a.reader(read::Msg::Jump(row));
     click(&mut a, "the assignment", 3, KeyModifiers::CONTROL);
     let at = |a: &mut App, w: u16| {
         draw(a, w, 30);
-        fit::shown(a, editor::Pass::Front).text[query::docs(a).writer().reader().row()]
+        common::shown(a, editor::Pass::Front).text[query::docs(a).writer().reader().row()]
             .trim()
             .to_string()
     };

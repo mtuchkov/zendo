@@ -5,6 +5,7 @@
 use super::{App, Block, Cache, Clear, Focus, Frame, Paragraph, Rect, Region, Style, Theme};
 use crate::core::app::code_nav::hover;
 use crate::core::app::query;
+use crate::core::shared::ink;
 use ratatui::widgets::Padding;
 
 /// The cells of the border and of the padding of the hover, on each axis.
@@ -48,7 +49,7 @@ fn area(app: &App, col: Rect, pane: Rect) -> Option<Rect> {
     let h = hover::shown(app)?;
     let y = h
         .row
-        .checked_sub(query::docs(app).writer().reader().scroll())
+        .checked_sub(query::docs(app).read_scroll())
         .filter(|y| *y < usize::from(col.height))?;
     place(
         col,
@@ -88,7 +89,7 @@ pub(super) fn draw_hover(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme) {
     let end = (scroll + usize::from(inner.height)).min(h.rows.len());
     f.render_widget(Clear, area);
     f.render_widget(
-        Paragraph::new(super::ink::lines(&h.rows[scroll..end], t)).block(block),
+        Paragraph::new(ink::lines(&h.rows[scroll..end], t)).block(block),
         area,
     );
     fr.regions.push((Region::Hover, inner));

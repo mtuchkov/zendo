@@ -1,7 +1,7 @@
 //! The code of a message of the chat from the cache of the view (DOC-3, ASYNC-4).
 use super::{CHUNK, Code, Decor, Mark, Row};
-use crate::core::ui::ink::tests;
-use crate::core::ui::theme;
+use crate::core::shared::ink::tests;
+use crate::core::shared::theme;
 use crate::text::decor::fill;
 use crate::text::decor::fill::Filled;
 use crate::text::markdown::plain;

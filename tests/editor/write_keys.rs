@@ -6,7 +6,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::time::Duration;
 use zendo::core::app::query;
-use zendo::core::app::{ComposerMsg, Focus, Mode, fit};
+use zendo::core::app::{ComposerMsg, Focus, Mode};
 use zendo::core::editor;
 use zendo::core::editor::read;
 use zendo::keys::Pane;
@@ -31,7 +31,7 @@ async fn writing_saves_after_a_pause() {
     let root = repo("flow-autosave", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = fit::shown(&a, editor::Pass::Front)
+    let at = common::shown(&a, editor::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The first"))
@@ -75,7 +75,7 @@ async fn the_save_keeps_the_empty_lines_at_the_end() {
     // The first look at the disk: the next look sees what changed since.
     a.look();
     draw(&mut a, 120, 30);
-    let at = fit::shown(&a, editor::Pass::Front)
+    let at = common::shown(&a, editor::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The first"))
@@ -121,7 +121,7 @@ async fn alt_a_s_b_work_in_read_and_write_mode() {
     for write in [false, true] {
         let mut a = app(&root);
         draw(&mut a, 120, 30);
-        let at = fit::shown(&a, editor::Pass::Front)
+        let at = common::shown(&a, editor::Pass::Front)
             .text
             .iter()
             .position(|r| r.starts_with("The first"))
@@ -171,7 +171,7 @@ async fn the_cursor_row_keeps_its_words() {
     let root = repo("flow-cursor-row", &[(rel, long)]);
     let mut a = app(&root);
     let read = draw(&mut a, 100, 30);
-    let at = fit::shown(&a, editor::Pass::Front)
+    let at = common::shown(&a, editor::Pass::Front)
         .text
         .iter()
         .position(|r| r.contains("architecture"))
@@ -225,7 +225,7 @@ async fn select_up_starts_where_the_cursor_was() {
     );
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = fit::shown(&a, editor::Pass::Front)
+    let at = common::shown(&a, editor::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The second"))
@@ -268,7 +268,7 @@ async fn the_cursor_keeps_its_column_through_a_short_row() {
     );
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = fit::shown(&a, editor::Pass::Front)
+    let at = common::shown(&a, editor::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The first"))

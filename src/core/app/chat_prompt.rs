@@ -1,6 +1,6 @@
 //! The text of a question with its context: the rules of the file, its path, the line of the
 //! cursor, the context of the chat input and the posts of the board.
-use super::{ALL_KEY, App, Commands, Mode, NEW_KEY, Pass, Path, PathBuf, Thread};
+use super::{ALL_KEY, App, Commands, NEW_KEY, Pass, Path, PathBuf, Thread};
 use crate::core::app::{board, info, side_info, version};
 
 /// The text of a question with its context, and the file to attach: the file on screen when
@@ -63,7 +63,6 @@ fn screen_doc_lines(
     fresh: bool,
     text: &mut String,
 ) -> (Option<PathBuf>, Option<PathBuf>) {
-    let screen = app.docs.writer().seen(Pass::Screen);
     let new = info::scope(app, Pass::Screen) == NEW_KEY;
     let Some(p) = app
         .docs
@@ -74,16 +73,15 @@ fn screen_doc_lines(
     else {
         text.push_str(&format!(
             "The note is not saved yet. Its text:\n{}\n",
-            screen.editor().text()
+            app.docs.text_in(Pass::Screen)
         ));
         return (None, None);
     };
     let file = (file_lines(app, &p, key, fresh, text), Some(p));
-    let e = screen.editor();
-    if let Some(line) = e
-        .lines
-        .get(e.row)
-        .filter(|l| screen.mode() == Mode::Write && !l.trim().is_empty())
+    if let Some(line) = app
+        .docs
+        .cursor_line_in(Pass::Screen)
+        .filter(|l| app.docs.writes_in(Pass::Screen) && !l.trim().is_empty())
     {
         text.push_str(&format!("Current line: {line}\n"));
     }

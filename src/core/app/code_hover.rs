@@ -15,10 +15,10 @@ use super::{
     reader_at, served, spot, text, write_place, writes_code,
 };
 use crate::core::app::codenav::code_msg;
-use crate::core::app::write_rows::cursor_span;
-use crate::core::app::{cursor_map, fit, info};
+use crate::core::app::{fit, info};
 use crate::core::codenav::Msg;
 use crate::core::shared::nav::{Here, Name, Shown, Spot};
+use crate::core::shared::row_span::cursor_span;
 use crate::core::ui;
 use crate::core::ui::code_hover;
 use crate::text::{editor, select};
@@ -40,7 +40,7 @@ fn applies(app: &App) -> bool {
 /// version of the text counts in read mode too: a reload of the file moves its names.
 fn here(app: &App) -> Here {
     let spot = Spot {
-        version: Some(app.docs.writer().editor().version()),
+        version: Some(app.docs.edit_version()),
         ..spot(app)
     };
     Here {
@@ -127,13 +127,7 @@ fn pointed(app: &App, p: &Pointed) -> Option<(Name, usize)> {
             (
                 line,
                 column,
-                app.docs
-                    .writer()
-                    .editor()
-                    .lines
-                    .get(line)
-                    .cloned()
-                    .unwrap_or_default(),
+                app.docs.edit_line(line).unwrap_or_default().to_string(),
             )
         })?
     } else {
@@ -146,19 +140,13 @@ fn pointed(app: &App, p: &Pointed) -> Option<(Name, usize)> {
 /// mode. None while the rows of the model are of another text.
 fn read_place(app: &App, row: usize, x: usize) -> Option<(usize, usize, String)> {
     let note = info::note_facts(app)?;
-    let src = ui::doc_lines(app, Pass::Front, &note);
-    let shown = fit::shown(app, Pass::Front);
-    if src.is_empty() || shown.rows.len() != src.len() {
+    let src = ui::doc_lines(app, &note);
+    let key = fit::shown_key(app, Pass::Front);
+    if src.is_empty() || app.docs.read_line_count(key) != src.len() {
         return None;
     }
-    let i = select::char_at(shown.text.get(row)?, x)?;
-    let (line, column) = cursor_map::shown_to_source_in(
-        &shown.text,
-        &shown.rows,
-        (&shown.code, &shown.note),
-        &src[..],
-        (row, i),
-    );
+    let i = select::char_at(app.docs.read_row_text(key, row)?, x)?;
+    let (line, column) = app.docs.read_to_source(key, &src, (row, i));
     Some((line, column, src.get(line)?.clone()))
 }
 
@@ -178,10 +166,9 @@ pub(crate) fn run(app: &mut App, cmds: &mut Commands, pane: Pane) {
 fn read_cursor(app: &App) -> Option<(Name, (usize, usize))> {
     let (_, text, line, column) = reader_at(app)?;
     let (row, i) = app.docs.read_cursor();
-    let shown = fit::shown(app, Pass::Front);
-    let x: usize = shown
-        .text
-        .get(row)?
+    let x: usize = app
+        .docs
+        .read_row_text(fit::shown_key(app, Pass::Front), row)?
         .chars()
         .take(i)
         .map(editor::char_width)
@@ -193,7 +180,7 @@ fn read_cursor(app: &App) -> Option<(Name, (usize, usize))> {
 fn write_cursor(app: &App) -> Option<(Name, (usize, usize))> {
     let (row, col) = app.docs.edit_cursor();
     let plan = fit::written(app, Pass::Front);
-    let span = &plan.shown.spans[cursor_span(&plan.shown.spans, (row, col))?];
+    let span = &plan.rows.spans[cursor_span(&plan.rows.spans, (row, col))?];
     name_of(
         app.docs.edit_line(row)?,
         row,

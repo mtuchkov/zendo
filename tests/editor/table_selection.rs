@@ -5,8 +5,8 @@ use common::{app, draw, key, repo};
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::fs;
 use std::time::Duration;
+use zendo::core::app::Focus;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, fit};
 use zendo::core::editor;
 use zendo::core::editor::read;
 use zendo::runtime::Driver;
@@ -38,12 +38,12 @@ fn the_keys_of_read_mode_select_in_a_column() {
     let root = repo("table-keys", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let row = fit::shown(&a, editor::Pass::Front)
+    let row = common::shown(&a, editor::Pass::Front)
         .text
         .iter()
         .position(|r| r.contains("keep it"))
         .expect("the table row");
-    let col = fit::shown(&a, editor::Pass::Front).text[row]
+    let col = common::shown(&a, editor::Pass::Front).text[row]
         .chars()
         .position(|c| c == 'k')
         .unwrap();
@@ -118,12 +118,12 @@ fn the_keys_stop_at_the_edge_of_a_cell_and_two_quick_presses_go_on() {
     let root = repo("table-soft", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let row = fit::shown(&a, editor::Pass::Front)
+    let row = common::shown(&a, editor::Pass::Front)
         .text
         .iter()
         .position(|r| r.contains("keep it"))
         .expect("the table row");
-    let col = fit::shown(&a, editor::Pass::Front).text[row]
+    let col = common::shown(&a, editor::Pass::Front).text[row]
         .chars()
         .position(|c| c == 'N')
         .unwrap();
@@ -138,11 +138,11 @@ fn the_keys_stop_at_the_edge_of_a_cell_and_two_quick_presses_go_on() {
     let one = query::docs(&a)
         .writer()
         .reader()
-        .table(&fit::shown(&a, editor::Pass::Front).text)
+        .table(&common::shown(&a, editor::Pass::Front).text)
         .expect("a selection in the table")
         .cols;
-    let row =
-        fit::shown(&a, editor::Pass::Front).text[query::docs(&a).writer().reader().row()].clone();
+    let row = common::shown(&a, editor::Pass::Front).text[query::docs(&a).writer().reader().row()]
+        .clone();
     assert_eq!(
         row.chars().nth(query::docs(&a).writer().reader().col() + 1),
         Some('│'),
@@ -155,7 +155,7 @@ fn the_keys_stop_at_the_edge_of_a_cell_and_two_quick_presses_go_on() {
     let two = query::docs(&a)
         .writer()
         .reader()
-        .table(&fit::shown(&a, editor::Pass::Front).text)
+        .table(&common::shown(&a, editor::Pass::Front).text)
         .expect("a selection in the table")
         .cols;
     assert!(

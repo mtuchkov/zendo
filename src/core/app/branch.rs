@@ -2,7 +2,7 @@
 //! the checkout of the active agent session, of the open document while the note pane has the focus,
 //! and of the view while the file tree has the focus; the float names the branch of its note.
 use super::version::Other;
-use super::{App, Focus, Mode, Pass, Path, PathBuf, SESSIONS};
+use super::{App, Focus, Pass, Path, PathBuf, SESSIONS};
 use crate::core::app::side_info;
 use crate::core::shared::state::LastDoc;
 use crate::text::worktree;
@@ -30,14 +30,11 @@ fn session_branch(app: &App) -> Option<String> {
 /// (FILES-63), the note in write mode, else the open document. A new note goes to the checkout of
 /// the session (FILES-49, FILES-62).
 pub fn doc_branch(app: &App, pass: Pass) -> Option<String> {
-    let path = match (
-        app.docs.library_view().peek,
-        app.docs.writer().seen(pass).mode(),
-    ) {
+    let path = match (app.docs.library_view().peek, app.docs.writes_in(pass)) {
         (Some(Other::Main), _) => return Some("main".into()),
         (Some(Other::Disk), _) => return main_branch(app),
-        (None, Mode::Write) => app.docs.writer().seen(pass).path().map(PathBuf::as_path),
-        (None, _) => app.docs.library_view().current.map(path::PathBuf::as_path),
+        (None, true) => app.docs.path_in(pass).map(PathBuf::as_path),
+        (None, false) => app.docs.library_view().current.map(path::PathBuf::as_path),
     };
     path.map_or_else(|| session_branch(app), |p| branch_at(app, p))
 }

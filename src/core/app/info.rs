@@ -1,6 +1,6 @@
 //! Small getters of the app state.
 use super::{
-    ALL_KEY, App, Commands, DEFAULT_WORDS, Duration, Instant, Mode, NEW_KEY, Pass, Path, PathBuf,
+    ALL_KEY, App, Commands, DEFAULT_WORDS, Duration, Instant, NEW_KEY, Pass, Path, PathBuf,
     SESSIONS, SPLIT_PROMPT, THEMES, Theme, WAITS_FOR_NOTES, session_key,
 };
 use crate::core::app::handoff::handoff_command;
@@ -211,13 +211,11 @@ pub fn scope(app: &App, pass: Pass) -> String {
         .agent
         .view()
         .pinned()
-        .filter(|_| app.docs.writer().seen(pass).float().is_none())
+        .filter(|_| !app.docs.float_in(pass))
     {
         return p.to_string();
     }
-    if app.docs.writer().seen(pass).mode() == Mode::Write
-        && app.docs.writer().seen(pass).path().is_none()
-    {
+    if app.docs.writes_in(pass) && app.docs.path_in(pass).is_none() {
         return NEW_KEY.into();
     }
     match active_doc(app, pass) {
@@ -321,16 +319,17 @@ pub fn change_width(app: &mut App, cmds: &mut Commands, by: i16) {
 /// The file of the editor that has the keys: the note of the float while one is open (none before
 /// its first save), else the open document.
 pub(crate) fn active_doc(app: &App, pass: Pass) -> Option<&PathBuf> {
-    match app.docs.writer().seen(pass).float() {
-        Some(_) => app.docs.writer().seen(pass).path(),
-        None => app.docs.library_view().current,
+    if app.docs.float_in(pass) {
+        app.docs.path_in(pass)
+    } else {
+        app.docs.library_view().current
     }
 }
 
 /// The note pane reads and has the keys of read mode: in read mode, and no theme picker beside it
 /// takes them (ACTIVE-2, PANES-15).
 pub(crate) fn reads(app: &App, pass: Pass) -> bool {
-    app.docs.writer().seen(pass).mode() == Mode::Read && !app.look.open()
+    !app.docs.writes_in(pass) && !app.look.open()
 }
 
 /// The identity of this app among the apps of the process (VIEW-6).
@@ -377,10 +376,6 @@ fn words(app: &App) -> (usize, usize, Option<usize>) {
     }
     // The read view counts them from the blocks of the model (DOC-10).
     let lay = ui::layout(app, Pass::Front);
-    let plan = ui::read_plan(
-        app,
-        Pass::Front,
-        lay.note_area().unwrap_or_else(|| lay.main()),
-    );
+    let plan = ui::read_plan(app, lay.note_area().unwrap_or_else(|| lay.main()));
     (plan.word_count, plan.word_limit, plan.over_limit)
 }

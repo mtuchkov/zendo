@@ -60,10 +60,9 @@ pub enum Msg {
         cursor: Pos,
         anchor: Option<Pos>,
     },
-    /// The screen shows `height` rows of `rows`: the cursor stays in the text, and the view
-    /// follows it (LAYOUT-3).
+    /// The screen shows `height` rows of the rows of the document: the cursor stays in the text,
+    /// and the view follows it (LAYOUT-3).
     Fit {
-        rows: Rc<super::Geometry>,
         height: usize,
     },
     /// Write mode: the view of `height` rows follows the row `vrow` of the cursor of the editor,
@@ -105,13 +104,13 @@ pub fn update(writer: &mut Writer, msg: Msg, now: Instant) -> Vec<Out> {
         Msg::Click(row) => return click(writer, row),
         msg => msg,
     };
-    let Some(msg) = corrected(writer.reader_mut(), msg) else {
-        return Vec::new();
-    };
     let rows = writer
         .document()
         .map(|d| Rc::clone(d.geometry()))
         .unwrap_or_default();
+    let Some(msg) = corrected(writer.reader_mut(), &rows, msg) else {
+        return Vec::new();
+    };
     let v = writer.reader_mut();
     let before = v.cursor();
     let keeps = matches!(
@@ -151,11 +150,11 @@ fn click(writer: &Writer, row: usize) -> Vec<Out> {
         .collect()
 }
 
-/// The corrections of the view for the screen: they read no rows of the model, and the place of
-/// the cursor in the text stays. Another message comes back.
-fn corrected(v: &mut super::Reader, msg: Msg) -> Option<Msg> {
+/// The corrections of the view for the screen: a fit reads the rows `rows` of the document, and
+/// the place of the cursor in the text stays. Another message comes back.
+fn corrected(v: &mut super::Reader, rows: &super::Geometry, msg: Msg) -> Option<Msg> {
     match msg {
-        Msg::Fit { rows, height } => {
+        Msg::Fit { height } => {
             v.off_notes(&rows.text, &rows.note, true);
             v.fit(&rows.text, height);
         }

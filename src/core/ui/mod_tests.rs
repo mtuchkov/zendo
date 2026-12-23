@@ -1,6 +1,6 @@
 use super::{Line, THEMES, cursor_line, tint_keep, user_lines};
+use crate::core::shared::ink;
 use crate::core::transcript::lay;
-use crate::core::ui::ink;
 use crate::core::ui::status_keys::group_label;
 
 // CLAUDE-24: the messages of the user and of the agent look different: the user's on a block of

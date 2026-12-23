@@ -14,6 +14,8 @@ thread_local! {
     static BYTES_HASHED: Cell<usize> = const { Cell::new(0) };
     /// The rows that the view colored on this thread.
     static COLORED: Cell<usize> = const { Cell::new(0) };
+    /// The rows that the windows of read mode copied on this thread.
+    static WINDOWED: Cell<usize> = const { Cell::new(0) };
 }
 
 /// The cache made a result of `kind`.
@@ -34,6 +36,11 @@ pub(crate) fn bytes_read(bytes: usize) {
 /// The view colored a row.
 pub(crate) fn row_colored() {
     COLORED.set(COLORED.get() + 1);
+}
+
+/// A window of read mode copied `rows` rows.
+pub(crate) fn windowed(rows: usize) {
+    WINDOWED.set(WINDOWED.get() + rows);
 }
 
 /// The results of `kind` that the cache made on this thread, not found: a test counts the renders
@@ -58,4 +65,11 @@ pub fn bytes_hashed() -> usize {
 /// of its window, not of the whole text (DOC-10, BUDGET-1).
 pub fn rows_colored() -> usize {
     COLORED.get()
+}
+
+/// The rows that the windows of read mode copied so far on this thread: a test sees that a draw
+/// copies the rows of the screen and a screen above and below it, not of the whole text (DOC-10,
+/// BUDGET-1).
+pub fn rows_windowed() -> usize {
+    WINDOWED.get()
 }

@@ -1,7 +1,7 @@
 //! "Here is what I want to say": `ctrl-shift-s` marks a place in the note with an arrow, and the chat asks
 //! the agent to turn the idea of the user into text that connects with the paragraphs around it.
 //! With a selection, the agent writes the selection again.
-use super::{App, Commands, Focus, Pass, Say, cursor_map};
+use super::{App, Commands, Focus, Pass, Say};
 use crate::core::app::{ComposerMsg, chat, events, files_apply, fit, info, selection, side_info};
 use crate::core::editor::read;
 use crate::core::{agent, docs, editor, ui};
@@ -264,19 +264,10 @@ pub(crate) fn start_say(app: &mut App, cmds: &mut Commands) {
 /// The mark, the source lines around it, the selected text, and the source: from the read cursor.
 fn say_in_read(app: &App) -> Place {
     let lines = info::note_facts(app)
-        .map(|note| ui::doc_lines(app, Pass::Front, &note).into_owned())
+        .map(|note| ui::doc_lines(app, &note).into_owned())
         .unwrap_or_default();
-    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
-    let shown = fit::shown(app, Pass::Front);
-    let to_src = |p| {
-        cursor_map::shown_to_source_in(
-            &shown.text,
-            &shown.rows,
-            (&shown.code, &shown.note),
-            &refs,
-            p,
-        )
-    };
+    let key = fit::shown_key(app, Pass::Front);
+    let to_src = |p| app.docs.read_to_source(key, &lines, p);
     let (start, end) = match selection::read_selection(app) {
         Some((a, b)) => (to_src(a), to_src(b)),
         None => {

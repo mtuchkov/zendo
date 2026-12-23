@@ -14,7 +14,9 @@ use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 use std::{env, fs};
 use zendo::core::app::query;
@@ -346,25 +348,44 @@ pub async fn until_mut(app: &mut App, what: &str, mut done: impl FnMut(&mut App)
     }
 }
 
-/// The read view of the note pane draws the rows `model` of the whole view: its window, the screen
-/// and a screen above and below it, has the rows of `model` there, and the view has their number.
-pub fn read_view_is(app: &App, model: &[String], when: &str) {
+/// The read view of the note pane draws the rows `model` of the whole view: the editor has as many
+/// rows of the key of the note pane as `model`, and the screen, drawn again, shows the rows of
+/// `model` from the scroll in the text column, below the head, and no row past the end of the
+/// text.
+pub fn read_view_is(app: &mut App, model: &[String], when: &str) {
     let area = ui::layout(app, editor::Pass::Front)
         .note_area()
         .expect("the note pane shows");
-    let shown = ui::read_plan(app, editor::Pass::Front, area)
-        .shown
-        .expect("the read view shows the note");
+    let key = ui::read_key_in(app, area);
+    assert!(key.is_some(), "{when}: the read view shows the note");
+    let rows = query::docs(app).writer().read_rows(key);
     assert_eq!(
-        shown.total,
+        rows.text.len(),
         model.len(),
         "{when}: as many rows as the model"
     );
-    assert_eq!(
-        shown.text[..],
-        model[shown.rows()],
-        "{when}: the rows of the window are the rows of the model"
-    );
+    let col = ui::read_area(app, area).1;
+    let scroll = query::docs(app).read_scroll();
+    let size = query::screen(app);
+    let drawn = drawn_rows(app, (size.width, size.height), col);
+    for (k, row) in drawn.iter().enumerate() {
+        let i = scroll + k;
+        if i >= model.len() {
+            assert!(
+                row.is_empty(),
+                "{when}: no row on the screen past the text, {i}: {row:?}"
+            );
+            continue;
+        }
+        if i < rows.head {
+            continue;
+        }
+        assert_eq!(
+            row.as_str(),
+            model[i].trim_end(),
+            "{when}: the row {i} on the screen is the row of the model"
+        );
+    }
 }
 
 /// A time ahead of the clock of the driver, for a test that marks its own times of the input and
@@ -416,4 +437,47 @@ pub fn follow_out(a: &mut App) {
         );
     }
     panic!("the scroll of the transcript to the end does not end");
+}
+
+/// The rows of the read view of the open document as the screen has it now: the rows of the key
+/// that the root makes for the note pane, or for the main area while the note pane does not show;
+/// before the model has them, none. The tests read the rows whole.
+pub fn shown(a: &core_app::App, pass: editor::Pass) -> Rc<editor::Geometry> {
+    query::docs(a)
+        .writer()
+        .read_rows(core_app::fit::shown_key(a, pass))
+}
+
+/// The rows of the text in the rect `at` of the screen of `app` drawn at `w` by `h`, each with its
+/// trailing spaces cut: a wide char takes its cells once.
+pub fn drawn_rows(app: &mut App, (w, h): (u16, u16), at: Rect) -> Vec<String> {
+    use unicode_width::UnicodeWidthStr;
+    let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+    term.draw(|f| app.draw(f)).unwrap();
+    let buf = term.backend().buffer();
+    let at = at.intersection(*buf.area());
+    (at.y..at.bottom())
+        .map(|y| {
+            let mut row = String::new();
+            let mut x = at.x;
+            while x < at.right() {
+                let symbol = buf[(x, y)].symbol();
+                row.push_str(symbol);
+                x += symbol.width().max(1) as u16;
+            }
+            row.trim_end().to_string()
+        })
+        .collect()
+}
+
+/// The text column of write mode and the margin on its right that the row of the cursor can take.
+pub fn write_columns(app: &App) -> Rect {
+    let area = ui::layout(app, editor::Pass::Front)
+        .editor_area()
+        .expect("write mode shows");
+    let col = ui::write_plan(app, editor::Pass::Front, area).col;
+    Rect {
+        width: area.right().saturating_sub(col.x).min(col.width + 12),
+        ..col
+    }
 }

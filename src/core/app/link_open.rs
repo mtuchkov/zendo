@@ -3,7 +3,7 @@
 //! its commands to the runtime, and opens what it tells: a file in a tab of the note pane, a key
 //! that does what it did before (COMP-3, COMP-6).
 use super::note_tabs::TabChange;
-use super::{App, Cmd, Commands, Focus, Pass, Path, PathBuf, SafeCmd, ViewMsg, cursor_map};
+use super::{App, Cmd, Commands, Focus, Pass, Path, PathBuf, SafeCmd, ViewMsg};
 use crate::core::app::code_nav::comments;
 use crate::core::app::{
     Task, code_nav, events, files, files_apply, fit, info, input, jumps, note_tabs, steps,
@@ -63,20 +63,12 @@ pub(super) fn ask_link(
 /// keeps it, while the document of the note pane is that file with that text at that line
 /// (LINK-5).
 fn code_line(app: &App, (path, line): (&Path, usize), text: &str) -> Option<CodeLine> {
-    let d = app
-        .docs
-        .writer()
-        .document()
-        .filter(|d| d.path() == path && d.kept().is_code())?;
-    let (run, line, hashes) = d
-        .kept()
-        .line_run(line)
-        .filter(|_| d.kept().source().get(line).is_some_and(|(l, _)| l == text))?;
+    let run = app.docs.code_line_run((path, line), text)?;
     Some(CodeLine {
         lang: run.lang,
         every: run.every,
-        line,
-        hashes,
+        line: run.line,
+        hashes: run.hashes,
     })
 }
 
@@ -149,19 +141,13 @@ pub(crate) fn open_link_at_reader(app: &mut App, cmds: &mut Commands, or: NoLink
 /// the char, from 0. None while the rows of the model are of another text.
 pub(super) fn reader_at(app: &App) -> Option<(PathBuf, String, usize, usize)> {
     let note = info::note_facts(app)?;
-    let src = ui::doc_lines(app, Pass::Front, &note);
-    let shown = fit::shown(app, Pass::Front);
+    let src = ui::doc_lines(app, &note);
+    let key = fit::shown_key(app, Pass::Front);
     // The rows of the model must be of this document.
-    if src.is_empty() || shown.rows.len() != src.len() {
+    if src.is_empty() || app.docs.read_line_count(key) != src.len() {
         return None;
     }
-    let (line, col) = cursor_map::shown_to_source_in(
-        &shown.text,
-        &shown.rows,
-        (&shown.code, &shown.note),
-        &src[..],
-        app.docs.read_cursor(),
-    );
+    let (line, col) = app.docs.read_to_source(key, &src, app.docs.read_cursor());
     Some((
         note.path.to_path_buf(),
         src.get(line).cloned().unwrap_or_default(),

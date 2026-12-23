@@ -9,7 +9,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::rc::Rc;
 use zendo::core::app::query;
-use zendo::core::app::{Cmd, Focus, Msg, Pointed, Target, Under, fit};
+use zendo::core::app::{Cmd, Focus, Msg, Pointed, Target, Under};
 use zendo::core::copies;
 use zendo::core::docs::Cmd as DocsCmd;
 use zendo::core::editor::{
@@ -41,7 +41,7 @@ fn opened(name: &str, text: &str) -> (PathBuf, Driver) {
 
 /// The geometry of the read view in the model.
 fn shown(a: &Driver) -> Rc<Geometry> {
-    fit::shown(a, Pass::Front)
+    common::shown(a, Pass::Front)
 }
 
 /// The core asks the source of annotations, with the places that the structure knows reserved:

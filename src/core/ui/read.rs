@@ -1,16 +1,16 @@
 //! Read mode: the note formatted for the pane, with its recap and the cursor line.
 use super::read_head::recap_lines;
 use super::read_hints::draw_no_notes;
-use super::read_marks::{InTable, say_arrow, screen_rows, spec_button_on};
+use super::read_marks::spec_button_on;
 use super::{
-    App, Cache, Facts, Focus, Frame, Line, Modifier, Paragraph, Pass, ReadShown, Rect, Span, Style,
-    Theme, UnicodeWidthStr, code, confusing_rows, date_label, draw_gutter, draw_over_limit,
-    held_editor, markdown, memo, model_text, read_plan_lit, review_lines, say_row,
+    App, Cache, Facts, Focus, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme,
+    UnicodeWidthStr, code, confusing_lines, date_label, draw_over_limit, held_lines, markdown,
+    memo, read_area, read_key_of, review_lines, say_arrow, title_rows,
 };
 use crate::core::app::code_nav::occurrences;
 use crate::core::app::query;
 use crate::core::app::{info, spec, version};
-use crate::core::editor::Screen;
+use crate::core::shared::ink;
 use crate::text::note_names;
 use crate::text::select::Region;
 use crate::text::worktree;
@@ -20,7 +20,6 @@ use std::rc::Rc;
 /// The head of a note in both modes: the title rows, the date and the tags, and the recap.
 pub(crate) fn note_head(
     app: &App,
-    pass: Pass,
     note: &Facts,
     width: usize,
     t: &Theme,
@@ -43,23 +42,14 @@ pub(crate) fn note_head(
     // version: a key scans only the lines that it changed (BUDGET-1). Else a scan of the whole text,
     // named by its hash while it is held, else by the app and its version, as the rows of write
     // mode, so a found result reads no line.
-    let tags = match held_editor(app, pass, note) {
-        Some(editor) => match query::docs(app)
-            .writer()
-            .seen(pass)
-            .document()
-            .filter(|d| d.version() == Some(editor.version()) && d.path() == note.path)
-        {
-            Some(doc) => Rc::new(doc.kept().tags().to_vec()),
+    let tags = match held_lines(app, note) {
+        Some((lines, version)) => match query::docs(app).held_tags(note.path, version) {
+            Some(tags) => Rc::new(tags),
             None => {
                 let key = query::docs(app)
-                    .writer()
-                    .seen(pass)
                     .held_hash()
-                    .unwrap_or_else(|| {
-                        memo::stamp((info::identity(app), note.path, editor.version()))
-                    });
-                memo::memo("tags", key, 1, || note_names::tags_in(&editor.text()))
+                    .unwrap_or_else(|| memo::stamp((info::identity(app), note.path, version)));
+                memo::memo("tags", key, 1, || note_names::tags_in(&lines.join("\n")))
             }
         },
         None => memo::memo("tags", memo::text_stamp(note), 1, || {
@@ -81,7 +71,7 @@ pub(crate) fn note_head(
     lines.push(Line::raw(""));
     let rel = info::rel(app, note.path);
     let recap_rows = |text: &str| {
-        super::ink::lines(
+        ink::lines(
             query::docs(app).recap_rows(text, width).unwrap_or_default(),
             t,
         )
@@ -98,20 +88,22 @@ pub(crate) fn shows_code(path: &Path) -> bool {
 
 pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let pass = fr.pass;
-    let plan = read_plan_lit(app, pass, area, fr.decor());
-    let (gut, col, code) = (plan.gut, plan.col, plan.code);
+    let (gut, col, code) = read_area(app, area);
     fr.text_width = col.width as usize;
     if super::read_large::draw(f, app, fr, t, col) {
         return;
     }
-    let (Some(shown), Some(note)) = (plan.shown.clone(), info::note_facts(app)) else {
+    let Some(note) = info::note_facts(app) else {
         return draw_no_version(f, app, t, col);
     };
     fr.regions.push((Region::Note, col));
-    (fr.word_limit, fr.word_count, fr.over_limit) =
-        (plan.word_limit, plan.word_count, plan.over_limit);
-    let view = query::docs(app).writer().view(pass);
-    let (h, scroll, row) = (col.height as usize, view.scroll, view.row);
+    let width = usize::from(col.width);
+    let head = note_head(app, &note, width, t, title_rows(note.title, width, t));
+    let (key, head_text) = read_key_of(app, &note, width, &head);
+    let word_limit = info::word_limit_for(app, note.path);
+    let (words, over) = query::docs(app).read_words(key, head.len(), word_limit);
+    (fr.word_limit, fr.word_count, fr.over_limit) = (word_limit, words, over);
+    let scroll = query::docs(app).read_scroll_in(pass);
     // `update` kept the cursor in the text and the view on the cursor (LAYOUT-3).
     if let Some(r) = fr.over_limit {
         let y0 = col.y as i64 + r as i64 - scroll as i64;
@@ -119,90 +111,32 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     }
     // The cursor and the selection show only where the keys go.
     let active = info::reads(app, pass) && query::focus(app) == Focus::Note;
-    let marks = confusing_rows(
-        app,
-        &info::rel(app, note.path),
-        (shown.line0, &shown.line_rows),
-        shown.end,
-    );
-    let w = col.width as usize;
-    let table = if active {
-        table_of(app, pass, view)
-    } else {
-        None
-    };
+    let review = confusing_lines(app, &info::rel(app, note.path));
     // The occurrences of the name under the cursor have their backgrounds (NAV-28).
     let occurrences = if active {
         occurrences::read_marks(app, pass)
     } else {
         Vec::new()
     };
-    // The rows of the screen, from the window (DOC-10).
-    let rows = screen_rows(
-        active.then_some(view),
-        &shown,
-        t,
-        (scroll, h, w),
-        (&marks, table.as_ref(), &occurrences),
+    // The editor draws its rows from the window of its model (DOC-10).
+    query::docs(app).draw(
+        f,
+        pass,
+        (gut, col, code),
+        (key, &head),
+        (t, fr.decor()),
+        (active, &review, &occurrences),
     );
-    f.render_widget(Paragraph::new(rows), col);
-    if code {
-        draw_gutter(
-            f,
-            t,
-            gut,
-            (shown.line0, &shown.line_rows),
-            scroll,
-            active.then_some(row),
-        );
-    }
-    if let Some(row) = say_row_read(app, pass, &note) {
+    if let Some(row) = query::docs(app).say_row_in(pass, note.path) {
         say_arrow(f, t, (area, col), (row, scroll));
     }
-    let head: Vec<String> = (0..HEAD_ROWS.min(shown.total))
-        .map(|i| shown.text_of(i).to_string())
+    // The spec button looks for the date in the rows of the head while the model has the rows.
+    let shows = query::docs(app).read_document_key() == Some(key);
+    let head_rows: Vec<String> = head_text
+        .into_iter()
+        .take(if shows { HEAD_ROWS } else { 0 })
         .collect();
-    draw_spec_button(f, app, fr, t, col, &note, &head);
-    if active {
-        place_cursor(f, view, &shown, col);
-    }
-}
-
-/// The block cursor on the current char of the window `shown` in the column `col`, when its row is
-/// on the screen; the terminal makes it blink.
-fn place_cursor(f: &mut Frame, view: Screen, shown: &ReadShown, col: Rect) {
-    let (h, scroll, row) = (col.height as usize, view.scroll, view.row);
-    if row >= scroll && row < scroll + h {
-        let x: usize = shown
-            .text_of(row)
-            .chars()
-            .take(view.col)
-            .map(|c| unicode_width::UnicodeWidthChar::width(c).unwrap_or(0))
-            .sum();
-        f.set_cursor_position((
-            col.x + (x as u16).min(col.width.saturating_sub(1)),
-            col.y + (row - scroll) as u16,
-        ));
-    }
-}
-
-fn table_of(app: &App, pass: Pass, view: Screen) -> Option<InTable> {
-    use crate::text::boxtable::{REACH, in_table};
-    let (anchor, cursor) = (view.anchor?, (view.row, view.col));
-    let rows = anchor.0.min(cursor.0).saturating_sub(REACH)..anchor.0.max(cursor.0) + REACH + 1;
-    let text = query::docs(app)
-        .writer()
-        .seen(pass)
-        .document()
-        .map(|d| model_text(d.head(), d.kept(), rows.clone()))
-        .unwrap_or_default();
-    let first = rows.start;
-    let range = in_table(
-        &text,
-        (anchor.0 - first, anchor.1),
-        (cursor.0 - first, cursor.1),
-    )?;
-    Some((range, first, text))
+    draw_spec_button(f, app, fr, t, col, &note, &head_rows);
 }
 
 /// The rows at the top of a note in which the line of the date can be.
@@ -220,7 +154,7 @@ pub(crate) fn draw_spec_button(
     rows: &[String],
 ) {
     if spec::is_note(app, note.path) {
-        let scroll = query::docs(app).writer().view(fr.pass).scroll;
+        let scroll = query::docs(app).read_scroll_in(fr.pass);
         spec_button_on(f, fr, t, col, (&date_label(note), rows), scroll);
     }
 }
@@ -249,16 +183,4 @@ fn draw_no_version(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
             ..col
         },
     );
-}
-
-/// The row of the read view where the mark of "say it here" is, in this note: through the block of
-/// its line.
-fn say_row_read(app: &App, pass: Pass, note: &Facts) -> Option<usize> {
-    let say = query::docs(app)
-        .writer()
-        .seen(pass)
-        .say()
-        .filter(|s| s.path == note.path)?;
-    let d = query::docs(app).writer().seen(pass).document()?;
-    Some(say_row(d.kept(), d.head_rows(), (say.line, say.col)))
 }

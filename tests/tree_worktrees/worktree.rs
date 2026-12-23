@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::{env, fs, process};
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Mode, fit, info, wake};
+use zendo::core::app::{Focus, Mode, info, wake};
 use zendo::core::library::prompt::FilePrompt;
 use zendo::core::shared::tree::View;
 use zendo::core::{app as core_app, editor, tree as core_tree};
@@ -1042,7 +1042,7 @@ fn seen(a: &App) -> (usize, String) {
     let (scroll, row) = place(a);
     (
         row - scroll,
-        fit::shown(a, editor::Pass::Front).text[row].clone(),
+        common::shown(a, editor::Pass::Front).text[row].clone(),
     )
 }
 

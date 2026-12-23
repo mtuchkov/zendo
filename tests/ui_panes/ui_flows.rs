@@ -212,7 +212,7 @@ async fn say_marks_the_place_until_the_answer_ends() {
     let root = repo("flow-say", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = fit::shown(&a, editor::Pass::Front)
+    let at = common::shown(&a, editor::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The first"))
@@ -258,7 +258,7 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
     let root = repo("flow-write", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let row = fit::shown(&a, editor::Pass::Front)
+    let row = common::shown(&a, editor::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The second bold"))
@@ -315,7 +315,7 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 120, 30);
     assert_eq!(
-        &fit::shown(&a, editor::Pass::Front).text[query::docs(&a).writer().reader().row()]
+        &common::shown(&a, editor::Pass::Front).text[query::docs(&a).writer().reader().row()]
             [query::docs(&a).writer().reader().col()..query::docs(&a).writer().reader().col() + 4],
         "bold"
     );
@@ -328,7 +328,7 @@ fn typing_past_the_column_breaks_the_line() {
     let root = repo("flow-wrap", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = fit::shown(&a, editor::Pass::Front)
+    let at = common::shown(&a, editor::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The first"))
@@ -373,7 +373,7 @@ fn write_mode_wraps_as_read_mode_and_keeps_the_head() {
     common::saved(&root, |s| s.file(rel).recap = Some(recap));
     let mut a = app(&root);
     let read = draw(&mut a, 100, 30);
-    let row = fit::shown(&a, editor::Pass::Front)
+    let row = common::shown(&a, editor::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("A zendo is"))
@@ -427,7 +427,7 @@ async fn say_and_add_to_chat_work_in_write_mode() {
     let root = repo("flow-write-keys", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = fit::shown(&a, editor::Pass::Front)
+    let at = common::shown(&a, editor::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The first"))
@@ -501,7 +501,7 @@ async fn alt_shift_selects_words_in_read_mode_and_the_chat() {
     let root = repo("flow-words", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let row = fit::shown(&a, editor::Pass::Front)
+    let row = common::shown(&a, editor::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The first"))

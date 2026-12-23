@@ -1,5 +1,5 @@
 use super::{Modifier, cut, server_text, tab_style, window};
-use crate::core::ui::theme;
+use crate::core::shared::theme;
 use crate::testing;
 use std::time::Duration;
 

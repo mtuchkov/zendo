@@ -1,7 +1,7 @@
 //! The styles of the inks in each theme (MODEL-7), and the cells of rows for the tests of the
 //! renders.
 use super::{Hue, Ink, Line, Modifier, Row, Span, Style, TABLE_STRIPE, Theme, lines, mix};
-use crate::core::ui::theme::THEMES;
+use crate::core::shared::theme::THEMES;
 use crate::text::highlight::Kind;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
@@ -166,7 +166,7 @@ fn a_row_is_a_line_of_the_theme() {
 // are the mixes of the background of each theme with its color of added and of removed text.
 #[test]
 fn the_hues_of_the_delta_mix_the_colors_of_the_theme() {
-    use crate::docs::delta::{ADD_BG, ADD_EM, DEL_BG, DEL_EM, mix};
+    use super::{ADD_BG, ADD_EM, DEL_BG, DEL_EM};
     for t in THEMES.iter() {
         let want = [
             (Hue::AddBg, mix(t.bg, t.add, ADD_BG)),

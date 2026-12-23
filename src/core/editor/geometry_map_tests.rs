@@ -1,7 +1,55 @@
-use super::{shown_to_source, shown_to_source_in, source_to_shown};
-use crate::core::ui::theme;
+//! The map between the rows of the read view and the source lines, with no model (NOTE-28).
+use super::{LineRows, Texts};
+use super::{shown_to_source_in, source_to_shown_in};
+use crate::core::shared::theme;
+use crate::text::markdown::{Annotation, Kept, Mark};
 use crate::text::{code, markdown};
 use std::slice;
+
+/// The source line and char under a cursor of the formatted text, with no code and no annotation.
+fn shown_to_source<T: Texts + ?Sized, R: LineRows + ?Sized, S: AsRef<str>>(
+    shown: &T,
+    rows: &R,
+    src: &[S],
+    at: (usize, usize),
+) -> (usize, usize) {
+    shown_to_source_in(shown, rows, (&[][..], &[][..]), src, at)
+}
+
+/// The formatted row and char of a source line and char, with no code and no annotation.
+fn source_to_shown<T: Texts + ?Sized, R: LineRows + ?Sized, S: AsRef<str>>(
+    shown: &T,
+    rows: &R,
+    src: &[S],
+    at: (usize, usize),
+) -> (usize, usize) {
+    source_to_shown_in(shown, rows, (&[][..], &[][..]), src, at)
+}
+
+// NOTE-25, DOC-19 (D28-4): the row of the say mark is a row of the text, under the rows of an
+// annotation of its block: each char of its line is on the row of the line.
+#[test]
+fn the_say_mark_goes_under_an_annotation() {
+    use crate::text::ink::{Ink, Row};
+    let by_ann = |line: usize| Annotation::new(line, vec![Row::whole("by Ann", Ink::default())], 1);
+    let mut kept = Kept::code("rs");
+    kept.update(
+        &(0..10)
+            .map(|i| (format!("line {i}"), Mark::None))
+            .collect::<Vec<_>>(),
+        40,
+        None,
+    );
+    kept.annotate(vec![by_ann(4)]);
+    let rows: Vec<usize> = (0..=6)
+        .map(|col| super::say_row(&kept, 2, (4, col)))
+        .collect();
+    assert_eq!(
+        rows,
+        [2 + kept.rows()[4]; 7],
+        "each char of the line is on its row"
+    );
+}
 
 // NOTE-28: a joined paragraph and a list item map char by char, both ways.
 #[test]
