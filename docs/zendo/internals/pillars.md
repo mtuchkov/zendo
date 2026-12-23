@@ -109,4 +109,4 @@ covers it). Retired identifiers are never reused.
 | Are the terms marked Design right? Default: yes. | PILLAR-4, PILLAR-6, PILLAR-8 | User |
 | Does guard 1 also cover the runtime part? Default: yes (PILLAR-17). | PILLAR-17 | User |
 | The folder names and the place of each module: see [the milestone](../../milestones/pillars-move.md). | PILLAR-1, PILLAR-13 | User |
-| The root holds the models of the modules that no group holds (ADR 0048 rule 3): `base_pick`, `link_open`, Machine setup, and Screen and input but `look`'s `fonts` and `picker`. Default: the root keeps them, though PILLAR-4 and the term name one model of each pillar; reword after the user's review. | PILLAR-4 | User |
+| The root holds the models of the modules that no group holds (ADR 0048 rule 3): `base_pick`, `link_open`, Agent's `background` and `agent_log` (in `leaving`), Machine setup, and Screen and input but `look`'s `fonts` and `picker`. Default: the root keeps them, and PILLAR-4 and the term mean each model of the pillar; reword after the user's review. | PILLAR-4 | User |

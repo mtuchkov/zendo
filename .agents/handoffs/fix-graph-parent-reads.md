@@ -194,6 +194,10 @@ origin/main HEAD` (`main` has no perf test, and the test of the stack needs its 
 
 ## Remaining of the epic (2026-12-22)
 
+- #363 step 3 (guard 1) must narrow what the Media pillar exposes today: `pub mod music` of
+  `src/runtime/media/mod.rs` gives `Speaker` to `services` and `doctor` (PILLAR-17), and
+  `Sound::attention()` / `music()` expose the child models for the tests (PILLAR-4). The rules hold
+  only after guard 1 (review of the Media move, R3-6).
 - #363 steps 2–6: in work; `fix-graph-parent-reads/pillars-structure.diff` is applied pillar by
   pillar (Media first, `refactor/pillars-media`).
 - #216: done on `fix/wrapped-command-probe` (2026-12-22): the macOS probe (runs 51216476152,
@@ -262,8 +266,3 @@ origin/main HEAD` (`main` has no perf test, and the test of the stack needs its 
   front matter; `wc -w` counts more.
 - Format the code with `cargo +1.100.1 fmt`; CI checks it with `cargo +1.100.1 fmt --all -- --check`.
 - The last commit of the work deletes this file and its folder: `main` has no handoff.
-
-- #363 step 3 (guard 1) must narrow what the moved pillars expose today: `pub mod music` of
-  `src/runtime/media/mod.rs` gives `Speaker` to `services` and `doctor` (PILLAR-17), and
-  `Sound::attention()` / `music()` expose the child models for the tests (PILLAR-4). The rules hold
-  only after guard 1 (review of the Media move, R3-6).
