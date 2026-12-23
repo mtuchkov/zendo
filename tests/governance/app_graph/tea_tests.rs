@@ -674,7 +674,7 @@ fn the_failure_text_names_the_requirement_the_place_and_the_fix() {
 // The sentences of the failures are those of the requirement tables of docs/zendo/internals.
 #[test]
 fn the_sentences_of_the_failures_are_those_of_the_requirements() {
-    let docs = ["components.md", "core-and-runtime.md"]
+    let docs = ["components.md", "core-and-runtime.md", "pillars.md"]
         .map(|f| fs::read_to_string(format!("docs/zendo/internals/{f}")).unwrap())
         .concat();
     for (id, sentence) in failure::SENTENCES {

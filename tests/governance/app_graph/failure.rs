@@ -10,7 +10,7 @@ use super::Item;
 const FILE: &str = "tests/graph-baseline.toml";
 
 /// The requirements that the keys check, with their sentences (`docs/zendo/internals`).
-pub const SENTENCES: [(&str, &str); 7] = [
+pub const SENTENCES: [(&str, &str); 10] = [
     (
         "COMP-1",
         "The model shall be a tree of components, and each component shall have its own model, messages, `update` and `view`.",
@@ -39,10 +39,18 @@ pub const SENTENCES: [(&str, &str); 7] = [
         "CORE-3",
         "The runtime shall make no decision of its own: it shall call a service only for a command or a subscription of the core, and shall give each result to the core.",
     ),
+    ("PILLAR-5", "The platform shall name no type of a pillar."),
+    ("PILLAR-6", "`shared` shall hold no model and no decision."),
+    (
+        "PILLAR-7",
+        "The fan-out of the root and the cohesion number (LCOM4) of each pillar shall not rise above their numbers in the baseline of the graph.",
+    ),
 ];
 
 /// Each key with the requirements that it checks, and the fix of an item that has none of its own.
-pub const RULES: [(&str, &[&str], &str); 16] = [
+/// A rule whose key ends with `_` is the rule of each key that starts with it
+/// (`graph_pillar_lcom4_<pillar>`).
+pub const RULES: [(&str, &[&str], &str); 20] = [
     (
         "graph_cross_edges",
         &["COMP-2"],
@@ -77,6 +85,26 @@ pub const RULES: [(&str, &[&str], &str); 16] = [
         "graph_decisions_outside_owner",
         &[],
         "move the decision into the component whose state it reads, and call its function (ADR 0048, rule 2)",
+    ),
+    (
+        "graph_platform_to_pillar",
+        &["PILLAR-5"],
+        "let the platform own a trait or a plain type that the handler of the pillar implements or fills, so that the platform names no type of a pillar (PILLAR-5)",
+    ),
+    (
+        "graph_shared_models_and_decisions",
+        &["PILLAR-6"],
+        "move the model or the decision into the pillar whose data it reads, so that `shared` holds only plain types (PILLAR-6)",
+    ),
+    (
+        "graph_root_fan_out",
+        &["PILLAR-7"],
+        "let a group of the pillar hold the component and route its messages, so that the root names the pillar and not each of its parts (PILLAR-7)",
+    ),
+    (
+        "graph_pillar_lcom4_",
+        &["PILLAR-7"],
+        "link the part to the rest of its pillar through the group that holds it, or move it into the pillar of the feature that the user sees through it (PILLAR-7, PILLAR-11)",
     ),
     (
         "graph_component_cycle_cut",
@@ -130,12 +158,15 @@ pub fn reported(item: &Item) -> String {
     format!("{} ({})", item.what, item.detail)
 }
 
+/// The rule of `key`: the rule of its name, or the rule whose name ends with `_` and starts it.
+fn rule(key: &str) -> Option<&'static (&'static str, &'static [&'static str], &'static str)> {
+    let of = |k: &str| k == key || (k.ends_with('_') && key.starts_with(k));
+    RULES.iter().find(|(k, _, _)| of(k))
+}
+
 /// The requirements of `key`, each as `ID: sentence`.
 fn requirements(key: &str) -> Vec<String> {
-    let ids = RULES
-        .iter()
-        .find(|(k, _, _)| *k == key)
-        .map_or(&[][..], |r| r.1);
+    let ids = rule(key).map_or(&[][..], |r| r.1);
     let sentence = |id: &&str| SENTENCES.iter().find(|(i, _)| i == id).map_or("", |s| s.1);
     ids.iter()
         .map(|id| format!("{id}: {}", sentence(id)))
@@ -144,7 +175,7 @@ fn requirements(key: &str) -> Vec<String> {
 
 /// The fix of an item: its own, or the one of its key.
 fn fix_of<'a>(key: &str, item: &'a Item) -> &'a str {
-    let of_key = RULES.iter().find(|(k, _, _)| *k == key).map_or("", |r| r.2);
+    let of_key = rule(key).map_or("", |r| r.2);
     if item.fix.is_empty() {
         of_key
     } else {

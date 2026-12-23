@@ -79,6 +79,37 @@ graph_public_model_fields = 141
 # message sent on each call before the read. It only goes down.
 graph_decisions_outside_owner = 261
 
+# The keys of the pillars (ADR 0045, "Guards against rot"; docs/zendo/internals/pillars.md;
+# tests/governance/app_graph/pillar_keys.rs). The folder of a module is its pillar: a folder of
+# src/core with a `mod.rs` but `app`, `ui` and `shared`, or a folder of src/runtime with a `mod.rs`
+# but `platform`.
+
+# Distinct pairs (A, B) of any kind from a node of the platform (src/runtime/platform) into a
+# struct, an enum or a trait of a pillar of the core or of the runtime (PILLAR-5). A call of a free
+# function of a pillar names no type and does not count (`perform` gives each command to its
+# handler), nor does a type alias of std types (`syntax_load` names `Stamp`) or a path inside a
+# macro of the program (#251: the `owned!` routes of `sink`). The goal is 0: the platform depends
+# on traits or plain types that it owns, and the handler of each pillar implements or fills them.
+graph_platform_to_pillar = 135
+
+# The models (a type with an `update`) and the decisions (graph_decisions_outside_owner: a function
+# that gives or builds a message) of src/core/shared (PILLAR-6). Strict at 0.
+graph_shared_models_and_decisions = 0
+
+# The components of src/core, but the root and `shared`, that the root (`core::app`, `core::ui`)
+# names by an edge of any kind (PILLAR-7). It only goes down.
+graph_root_fan_out = 41
+
+# The LCOM4 of the core part of each pillar, one key for each folder (PILLAR-7): the number of
+# parts of the nodes of the pillar, linked by each edge of any kind between two of them, each part
+# named by its components. The root and the runtime part link no parts. Each only goes down.
+graph_pillar_lcom4_agent = 3
+graph_pillar_lcom4_codenav = 1
+graph_pillar_lcom4_docs = 3
+graph_pillar_lcom4_machine = 4
+graph_pillar_lcom4_media = 1
+graph_pillar_lcom4_screen = 9
+
 # The cycles of the graph (issue #307, ADR 0047, tests/governance/app_graph/cycles.rs). A cycle is
 # a set of two or more groups that all reach each other through the distinct pairs of nodes, of
 # any kind, between them. A key counts the pairs of nodes of one fewest cut: the pairs of groups
@@ -158,7 +189,7 @@ tea_edges_through_the_root = 62
 # tables of each baseline tests/*-baseline.toml, the items of [numbers] too. It is no exception
 # itself, and it only goes down: an exception that the user approves raises it in the same pull
 # request (.githooks/baseline-check.sh). The report tests/app-graph.md lists each exception.
-governance_exceptions = 85
+governance_exceptions = 93
 
 # Each number above 0, with its reason and its end (issue #229, tests/governance/exceptions.rs).
 [numbers]
@@ -167,6 +198,14 @@ graph_core_cross_edges = { reason = "pairs between two components of the core, w
 graph_split_structs = { reason = "structs with LCOM4 > 1: a ratchet of the tests, which no plan drives to 0", by_design = "2026-12-13" }
 graph_public_model_fields = { reason = "public fields of the state of the core, which rule 1 of ADR 0048 makes private", issue = 363 }
 graph_decisions_outside_owner = { reason = "decisions outside the component whose state they read, which rule 2 of ADR 0048 moves to their data", issue = 363 }
+graph_platform_to_pillar = { reason = "pairs from the platform into the types of the pillars, which part C of step 3 of #363 takes out (PILLAR-5)", issue = 363 }
+graph_root_fan_out = { reason = "components that the root names: a ratchet of PILLAR-7, which no plan drives to 0", by_design = "2026-12-23" }
+graph_pillar_lcom4_agent = { reason = "the parts of the pillar Agent: a ratchet of PILLAR-7, whose goal is 1", by_design = "2026-12-23" }
+graph_pillar_lcom4_codenav = { reason = "the parts of the pillar Code navigation: a ratchet of PILLAR-7, whose goal is 1", by_design = "2026-12-23" }
+graph_pillar_lcom4_docs = { reason = "the parts of the pillar Documents: a ratchet of PILLAR-7, whose goal is 1", by_design = "2026-12-23" }
+graph_pillar_lcom4_machine = { reason = "the parts of the pillar Machine setup, which has no group (ADR 0048 rule 3): a ratchet of PILLAR-7", by_design = "2026-12-23" }
+graph_pillar_lcom4_media = { reason = "the parts of the pillar Media: a ratchet of PILLAR-7, whose goal is 1", by_design = "2026-12-23" }
+graph_pillar_lcom4_screen = { reason = "the parts of the pillar Screen and input, which has no group (ADR 0048 rule 3): a ratchet of PILLAR-7", by_design = "2026-12-23" }
 graph_component_cycle_cut = { reason = "pairs that close a cycle of the components of the core: the component pull requests lower it", issue = 187 }
 graph_top_cycle_cut = { reason = "pairs that close a cycle of the top modules of src/ past the pairs of graph_core_to_io: the moves of `Theme`, `memo` and the paths of the config lower it", issue = 188 }
 tea_components_without_shape = { reason = "components that lack a part of their shape; the component pull requests lower it", issue = 187 }

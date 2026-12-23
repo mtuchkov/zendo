@@ -44,6 +44,55 @@ pub fn children() -> &'static BTreeMap<String, BTreeSet<String>> {
     CHILDREN.get_or_init(|| of_the_core(Path::new("src/core")).unwrap_or_else(|e| panic!("{e}")))
 }
 
+/// The folders of `src/runtime` with a `mod.rs` that are no pillar.
+const NO_RUNTIME_PILLAR: [&str; 1] = ["platform"];
+
+/// The pillars of each layer, `core` and `runtime`, by their folder names: each folder of the layer
+/// with a `mod.rs`, but the root and `shared` of the core and the platform of the runtime. The
+/// folder is the place: no list names the pillar of a module (ADR 0045).
+pub fn pillars() -> &'static BTreeMap<&'static str, BTreeSet<String>> {
+    static PILLARS: OnceLock<BTreeMap<&'static str, BTreeSet<String>>> = OnceLock::new();
+    PILLARS.get_or_init(|| {
+        BTreeMap::from([
+            ("core", folders(Path::new("src/core"), &NO_PILLAR)),
+            (
+                "runtime",
+                folders(Path::new("src/runtime"), &NO_RUNTIME_PILLAR),
+            ),
+        ])
+    })
+}
+
+/// The folders of `layer` with a `mod.rs`, but those of `no`.
+fn folders(layer: &Path, no: &[&str]) -> BTreeSet<String> {
+    let entries = fs::read_dir(layer).expect("a layer of src is a folder");
+    let dirs = entries.flatten().map(|entry| entry.path());
+    let dirs = dirs.filter(|dir| dir.join("mod.rs").is_file());
+    let names = dirs.map(|dir| {
+        dir.file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned()
+    });
+    names.filter(|name| !no.contains(&name.as_str())).collect()
+}
+
+/// The pillar of a module, given by its path from `crate`: `core::docs::tree` and
+/// `runtime::docs::find` give `docs`; the root, `shared`, the platform and the other top modules
+/// of `src/` give none.
+pub fn pillar_of(module: &[String]) -> Option<&str> {
+    let [layer, folder, ..] = module else {
+        return None;
+    };
+    let ours = pillars().get(layer.as_str())?;
+    ours.contains(folder).then_some(folder.as_str())
+}
+
+/// True for a module of the platform of the runtime (`runtime::platform` and the modules in it).
+pub fn in_platform(module: &[String]) -> bool {
+    matches!(module, [layer, folder, ..] if layer == "runtime" && folder == "platform")
+}
+
 /// True when `child` is a component of its own in the group `pillar`.
 pub fn is_child(pillar: &str, child: &str) -> bool {
     children().get(pillar).is_some_and(|c| c.contains(child))

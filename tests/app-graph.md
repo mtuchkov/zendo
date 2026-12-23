@@ -14,6 +14,15 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 | `graph_core_to_io` | 0 |
 | `graph_public_model_fields` | 141 |
 | `graph_decisions_outside_owner` | 261 |
+| `graph_platform_to_pillar` | 135 |
+| `graph_shared_models_and_decisions` | 0 |
+| `graph_root_fan_out` | 41 |
+| `graph_pillar_lcom4_agent` | 3 |
+| `graph_pillar_lcom4_codenav` | 1 |
+| `graph_pillar_lcom4_docs` | 3 |
+| `graph_pillar_lcom4_machine` | 4 |
+| `graph_pillar_lcom4_media` | 1 |
+| `graph_pillar_lcom4_screen` | 9 |
 | `graph_component_cycle_cut` | 14 |
 | `graph_top_cycle_cut` | 32 |
 | `tea_components_without_shape` | 18 |
@@ -22,7 +31,7 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 | `tea_runtime_past_update` | 0 |
 | `tea_tests_past_update` | 0 |
 | `tea_edges_through_the_root` | 62 |
-| `governance_exceptions` | 85 |
+| `governance_exceptions` | 93 |
 <!-- end of summary -->
 
 ## Top modules of `src/`
@@ -3811,6 +3820,227 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
 - `core::docs::loads::seen_failed → core/library` (Library.waiting_load)
 - `core::docs::loads::seen_failed → core/writes` (Writes.unsaved)
 
+### `graph_platform_to_pillar`
+
+- `runtime::platform::exit_words::fn → core::docs::Docs` (reads), weight 12
+- `runtime::platform::exit_words::fn → core::docs::writes::view::View` (reads), weight 12
+- `runtime::platform::exit_words::fn → core::docs::writes::Writes` (reads), weight 12
+- `runtime::platform::perform::fn → core::agent::chat_input::cmd::News` (reads), weight 12
+- `runtime::platform::perform::fn → core::agent::jobs::Msg` (reads), weight 12
+- `runtime::platform::perform::fn → core::agent::side_chats::forks::Told` (reads), weight 12
+- `runtime::platform::sources::Sources → core::agent::board_link::BoardWatch` (has, reads), weight 12
+- `runtime::platform::sources_polled::BoardEye → core::agent::board_link::BoardWatch` (reads, uses), weight 12
+- `runtime::platform::writer::fn → core::docs::conflicts::Cmd` (reads), weight 12
+- `runtime::platform::driver::Driver → core::agent::background::Msg` (uses), weight 8
+- `runtime::platform::driver::Driver → core::agent::board::Sub` (uses), weight 8
+- `runtime::platform::driver::Driver → core::agent::chat_input::composer_msg::Msg` (uses), weight 8
+- `runtime::platform::driver::Driver → core::agent::cmd::Cmd` (uses), weight 8
+- `runtime::platform::driver::Driver → core::agent::link::cmd::Cmd` (uses), weight 8
+- `runtime::platform::driver::Driver → core::agent::Msg` (uses), weight 8
+- `runtime::platform::driver::Driver → core::agent::terms_io::TermCmd` (uses), weight 8
+- `runtime::platform::driver::Driver → core::agent::terms_io::Msg` (uses), weight 8
+- `runtime::platform::driver::Driver → core::agent::transcript::Msg` (uses), weight 8
+- `runtime::platform::driver::Driver → core::docs::cmd::Cmd` (uses), weight 8
+- `runtime::platform::driver::Driver → core::docs::conflicts::Cmd` (uses), weight 8
+- `runtime::platform::driver::Driver → core::docs::editor::read::Msg` (uses), weight 8
+- `runtime::platform::driver::Driver → core::docs::editor::read::plain::PlainMsg` (uses), weight 8
+- `runtime::platform::driver::Driver → core::docs::editor::Msg` (uses), weight 8
+- `runtime::platform::driver::Driver → core::docs::find::cmd::Cmd` (uses), weight 8
+- `runtime::platform::driver::Driver → core::docs::library::msg::Msg` (uses), weight 8
+- `runtime::platform::driver::Driver → core::docs::library::msg::News` (uses), weight 8
+- `runtime::platform::driver::Driver → core::docs::plain::PlainMsg` (uses), weight 8
+- `runtime::platform::driver::Driver → core::docs::plain::TreePlain` (uses), weight 8
+- `runtime::platform::driver::Driver → core::docs::plain::WorkPlain` (uses), weight 8
+- `runtime::platform::driver::Driver → core::docs::plain::FindPlain` (uses), weight 8
+- `runtime::platform::driver::Driver → core::docs::plain_editor::EditorPlain` (uses), weight 8
+- `runtime::platform::driver::Driver → core::docs::plain_library::LibraryPlain` (uses), weight 8
+- `runtime::platform::driver::Driver → core::docs::tree::msg::Msg` (uses), weight 8
+- `runtime::platform::driver::Driver → core::docs::writes::msg::News` (uses), weight 8
+- `runtime::platform::driver::Driver → core::media::attention::Msg` (uses), weight 8
+- `runtime::platform::driver::Driver → core::media::music::Msg` (uses), weight 8
+- `runtime::platform::driver::Driver → core::screen::pointer::msg::Msg` (uses), weight 8
+- `runtime::platform::driver::Driver → core::screen::rekey::msg::Cmd` (uses), weight 8
+- `runtime::platform::driver::Driver → core::screen::status::Msg` (uses), weight 8
+- `runtime::platform::driver::Driver → core::screen::tips::Msg` (uses), weight 8
+- `runtime::platform::driver_screen::Screen → core::screen::rekey::KeyTarget` (uses), weight 8
+- `runtime::platform::driver_screen::Screen → core::screen::rekey::FloatButton` (uses), weight 8
+- `runtime::platform::driver::steps::Terminal → core::screen::copies::Cmd` (uses), weight 8
+- `runtime::platform::driver::steps::Terminal → core::screen::pointer::msg::Msg` (uses), weight 8
+- `runtime::platform::executor::Executor → core::agent::cmd::Cmd` (uses), weight 8
+- `runtime::platform::executor::Executor → core::agent::link::cmd::Cmd` (uses), weight 8
+- `runtime::platform::executor::Executor → core::agent::Msg` (uses), weight 8
+- `runtime::platform::executor::Executor → core::docs::cmd::Cmd` (uses), weight 8
+- `runtime::platform::executor::Executor → core::docs::library::msg::Cmd` (uses), weight 8
+- `runtime::platform::executor::Executor → core::docs::tree::Cmd` (uses), weight 8
+- `runtime::platform::executor::Executor → core::docs::writes::msg::Cmd` (uses), weight 8
+- `runtime::platform::exit::fn → core::docs::cmd::Cmd` (uses), weight 8
+- `runtime::platform::exit::fn → core::screen::status::Msg` (uses), weight 8
+- `runtime::platform::lane::fn → core::agent::chat_input::cmd::Cmd` (uses), weight 8
+- `runtime::platform::lane::fn → core::agent::cmd::Cmd` (uses), weight 8
+- `runtime::platform::lane::fn → core::docs::cmd::Cmd` (uses), weight 8
+- `runtime::platform::lane::fn → core::docs::library::msg::Cmd` (uses), weight 8
+- `runtime::platform::lane::fn → core::docs::tree::Cmd` (uses), weight 8
+- `runtime::platform::lane::fn → core::screen::rekey::msg::Cmd` (uses), weight 8
+- `runtime::platform::perform::fn → core::agent::agent_log::Msg` (uses), weight 8
+- `runtime::platform::perform::fn → core::agent::agent_log::Cmd` (uses), weight 8
+- `runtime::platform::perform::fn → core::agent::background::Msg` (uses), weight 8
+- `runtime::platform::perform::fn → core::agent::background::Cmd` (uses), weight 8
+- `runtime::platform::perform::fn → core::agent::cmd::Cmd` (uses), weight 8
+- `runtime::platform::perform::fn → core::agent::Msg` (uses), weight 8
+- `runtime::platform::perform::fn → core::codenav::outs::Cmd` (uses), weight 8
+- `runtime::platform::perform::fn → core::machine::codex_trust::Msg` (uses), weight 8
+- `runtime::platform::perform::fn → core::screen::copies::Msg` (uses), weight 8
+- `runtime::platform::perform::fn → core::screen::look::fonts::Msg` (uses), weight 8
+- `runtime::platform::perform::fn → core::screen::look::Cmd` (uses), weight 8
+- `runtime::platform::services::Services → core::agent::cmd::Cmd` (uses), weight 8
+- `runtime::platform::services::Services → core::agent::link::cmd::Cmd` (uses), weight 8
+- `runtime::platform::services::Services → core::agent::terms_io::TermCmd` (uses), weight 8
+- `runtime::platform::services::Services → core::agent::terms_io::News` (uses), weight 8
+- `runtime::platform::services::Services → core::codenav::lsp::msgs::LspCmd` (uses), weight 8
+- `runtime::platform::services::Services → core::codenav::outs::Cmd` (uses), weight 8
+- `runtime::platform::services::Services → core::docs::cmd::Cmd` (uses), weight 8
+- `runtime::platform::services::Services → core::docs::find::cmd::Cmd` (uses), weight 8
+- `runtime::platform::services::Services → core::docs::find::cmd::WorkerCmd` (uses), weight 8
+- `runtime::platform::services::Services → core::docs::find::msg::News` (uses), weight 8
+- `runtime::platform::services::Services → core::media::Cmd` (uses), weight 8
+- `runtime::platform::services::Services → core::media::music::Msg` (uses), weight 8
+- `runtime::platform::sources::fn → core::docs::library::msg::News` (uses), weight 8
+- `runtime::platform::sources::fn → core::docs::tree::News` (uses), weight 8
+- `runtime::platform::sources::fn → core::screen::status::Msg` (uses), weight 8
+- `runtime::platform::sources::Sinks → core::agent::background::Msg` (has), weight 8
+- `runtime::platform::sources::Sinks → core::agent::board_link::msg::Msg` (has), weight 8
+- `runtime::platform::sources::Sinks → core::docs::library::msg::News` (has), weight 8
+- `runtime::platform::sources::Sinks → core::machine::syntax_ask::Msg` (has), weight 8
+- `runtime::platform::sources::Sinks → core::screen::status::Msg` (has), weight 8
+- `runtime::platform::sources::Sources → core::agent::board::Sub` (uses), weight 8
+- `runtime::platform::sources_polled::fn → core::agent::background::Msg` (uses), weight 8
+- `runtime::platform::sources_polled::fn → core::agent::board_link::msg::Msg` (uses), weight 8
+- `runtime::platform::sources_polled::fn → core::agent::board_link::BoardWatch` (uses), weight 8
+- `runtime::platform::sources_polled::BoardEye → core::agent::board_link::msg::Msg` (uses), weight 8
+- `runtime::platform::terminal::effects::fn → core::media::attention::SafeCmd` (uses), weight 8
+- `runtime::platform::terminal::effects::fn → core::media::SafeCmd` (uses), weight 8
+- `runtime::platform::terminal::effects::fn → core::screen::copies::Cmd` (uses), weight 8
+- `runtime::platform::terminal::effects::fn → core::screen::look::fonts::SafeCmd` (uses), weight 8
+- `runtime::platform::terminal::effects::fn → core::screen::look::SafeCmd` (uses), weight 8
+- `runtime::platform::terminal::start::fn → core::docs::library::msg::News` (uses), weight 8
+- `runtime::platform::terminal::start::fn → core::machine::version::Msg` (uses), weight 8
+- `runtime::platform::terminal::start::fn → core::media::music::Output` (uses), weight 8
+- `runtime::platform::terminal::start::fn → core::media::music::Msg` (uses), weight 8
+- `runtime::platform::terminal::start::fn → core::screen::tips::Msg` (uses), weight 8
+- `runtime::platform::terminal::start::Start → core::media::music::Output` (has), weight 8
+- `runtime::platform::tree_watch::fn → core::docs::tree::News` (uses), weight 8
+- `runtime::platform::tree_watch::Sinks → core::docs::tree::News` (has), weight 8
+- `runtime::platform::tree_watch::Sinks → core::machine::watch_limit::Msg` (has), weight 8
+- `runtime::platform::tree_watch::Sinks → core::screen::status::Msg` (has), weight 8
+- `runtime::platform::tree_watch::Known → core::docs::tree::News` (uses), weight 8
+- `runtime::platform::tree_watching::Told → core::machine::watch_limit::Msg` (has), weight 8
+- `runtime::platform::tree_watching::Told → core::screen::status::Msg` (has), weight 8
+- `runtime::platform::tree_watching::Watching → core::machine::watch_limit::Msg` (uses), weight 8
+- `runtime::platform::tree_watching::Watching → core::screen::status::Msg` (uses), weight 8
+- `runtime::platform::writer::fn → core::docs::cmd::Cmd` (uses), weight 8
+- `runtime::platform::writer::fn → core::docs::msg::News` (uses), weight 8
+- `runtime::platform::writer::fn → core::docs::writes::msg::Cmd` (uses), weight 8
+- `runtime::platform::writer::fn → core::docs::writes::msg::News` (uses), weight 8
+- `runtime::platform::writer::Shared → core::docs::writes::msg::News` (has, uses), weight 8
+- `runtime::platform::writer::Writer → core::docs::writes::msg::News` (uses), weight 8
+- `runtime::platform::driver::Driver → runtime::agent::perform_board::Cursor` (has, reads), weight 0
+- `runtime::platform::driver::Driver → runtime::screen::pointer::Mouse` (reads), weight 0
+- `runtime::platform::driver_screen::Screen → runtime::screen::pointer::Mouse` (has, reads), weight 0
+- `runtime::platform::driver::steps::Terminal → runtime::screen::pointer::Mouse` (has), weight 0
+- `runtime::platform::executor::Executor → runtime::agent::agent_gate::Release` (uses), weight 0
+- `runtime::platform::executor::Executor → runtime::agent::agent_gate::AgentGate` (has), weight 0
+- `runtime::platform::services::Services → runtime::agent::board_worker::JournalWorker` (has, uses), weight 0
+- `runtime::platform::services::Services → runtime::codenav::lsp_servers::Servers` (has, reads, uses), weight 0
+- `runtime::platform::services::Services → runtime::docs::find::worker::Settings` (uses), weight 0
+- `runtime::platform::services::Services → runtime::docs::find::worker::Worker` (has, uses), weight 0
+- `runtime::platform::services::Services → runtime::media::music::Speaker` (has, uses), weight 0
+- `runtime::platform::services::Services → runtime::screen::copy_worker::Copying` (has, reads, uses), weight 0
+- `runtime::platform::terminal::fn → runtime::screen::pointer::Mouse` (uses), weight 0
+- `runtime::platform::terminal::frame::Shown → runtime::screen::pointer::Mouse` (has), weight 0
+
+### `graph_root_fan_out`
+
+- `root → core/agent` (has, reads, uses)
+- `root → core/base_pick` (has, reads, uses)
+- `root → core/chat_input` (uses)
+- `root → core/codenav` (has, reads, uses)
+- `root → core/codex_trust` (has, reads, uses)
+- `root → core/conflicts` (reads, uses)
+- `root → core/copies` (has, uses)
+- `root → core/docs` (has, reads, uses)
+- `root → core/editor` (has, uses)
+- `root → core/find` (reads, uses)
+- `root → core/help` (has, reads, uses)
+- `root → core/hold` (uses)
+- `root → core/jobs` (reads, uses)
+- `root → core/key_seq` (has, reads, uses)
+- `root → core/large` (uses)
+- `root → core/leaving` (has, reads, uses)
+- `root → core/library` (reads, uses)
+- `root → core/link_open` (has, uses)
+- `root → core/logs` (uses)
+- `root → core/look` (has, reads, uses)
+- `root → core/media` (has, reads, uses)
+- `root → core/meta` (uses)
+- `root → core/names` (reads, uses)
+- `root → core/pointer` (has, reads, uses)
+- `root → core/recaps` (uses)
+- `root → core/rekey` (has, reads, uses)
+- `root → core/reviews` (reads, uses)
+- `root → core/side` (has, reads, uses)
+- `root → core/side_chats` (reads, uses)
+- `root → core/status` (has, reads, uses)
+- `root → core/syntax_ask` (has, reads, uses)
+- `root → core/tabs` (reads, uses)
+- `root → core/terms_io` (uses)
+- `root → core/tips` (has, reads, uses)
+- `root → core/titles` (reads, uses)
+- `root → core/transcript` (has, reads, uses)
+- `root → core/tree` (reads, uses)
+- `root → core/version` (has, reads, uses)
+- `root → core/watch_limit` (has, reads, uses)
+- `root → core/work` (reads, uses)
+- `root → core/writes` (reads, uses)
+
+### `graph_pillar_lcom4_agent`
+
+- `core/agent: {agent, board_link, chat_input, hold, images, jobs, link, meta, names, recaps, reviews, side_chats, terms_io, titles, transcript}` (LCOM4 3)
+- `core/agent: {agent_log}` (LCOM4 3)
+- `core/agent: {background}` (LCOM4 3)
+
+### `graph_pillar_lcom4_codenav`
+
+- `core/codenav: {codenav, lsp, nav}` (LCOM4 1)
+
+### `graph_pillar_lcom4_docs`
+
+- `core/docs: {base_pick}` (LCOM4 3)
+- `core/docs: {conflicts, docs, editor, find, large, library, logs, tabs, tree, work, writes}` (LCOM4 3)
+- `core/docs: {link_open}` (LCOM4 3)
+
+### `graph_pillar_lcom4_machine`
+
+- `core/machine: {codex_trust}` (LCOM4 4)
+- `core/machine: {syntax_ask}` (LCOM4 4)
+- `core/machine: {version}` (LCOM4 4)
+- `core/machine: {watch_limit}` (LCOM4 4)
+
+### `graph_pillar_lcom4_media`
+
+- `core/media: {attention, media, music}` (LCOM4 1)
+
+### `graph_pillar_lcom4_screen`
+
+- `core/screen: {copies}` (LCOM4 9)
+- `core/screen: {fonts, look, picker}` (LCOM4 9)
+- `core/screen: {help}` (LCOM4 9)
+- `core/screen: {key_seq}` (LCOM4 9)
+- `core/screen: {pointer}` (LCOM4 9)
+- `core/screen: {rekey}` (LCOM4 9)
+- `core/screen: {side}` (LCOM4 9)
+- `core/screen: {status}` (LCOM4 9)
+- `core/screen: {tips}` (LCOM4 9)
+
 ### `graph_component_cycle_cut`
 
 - `core::agent::transcript::lay::fn → core::ui::memo::fn` (uses), weight 6
@@ -4229,7 +4459,15 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
 - `numbers.graph_core_cross_edges` (issue 187)
 - `numbers.graph_cross_edges` (by design 2026-12-13)
 - `numbers.graph_decisions_outside_owner` (issue 363)
+- `numbers.graph_pillar_lcom4_agent` (by design 2026-12-23)
+- `numbers.graph_pillar_lcom4_codenav` (by design 2026-12-23)
+- `numbers.graph_pillar_lcom4_docs` (by design 2026-12-23)
+- `numbers.graph_pillar_lcom4_machine` (by design 2026-12-23)
+- `numbers.graph_pillar_lcom4_media` (by design 2026-12-23)
+- `numbers.graph_pillar_lcom4_screen` (by design 2026-12-23)
+- `numbers.graph_platform_to_pillar` (issue 363)
 - `numbers.graph_public_model_fields` (issue 363)
+- `numbers.graph_root_fan_out` (by design 2026-12-23)
 - `numbers.graph_split_structs` (by design 2026-12-13)
 - `numbers.graph_top_cycle_cut` (issue 188)
 - `numbers.tea_components_without_alone_test` (issue 187)

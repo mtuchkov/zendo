@@ -50,6 +50,10 @@ mod nodes;
 mod nodes_tests;
 #[path = "app_graph/origins.rs"]
 mod origins;
+#[path = "app_graph/pillar_keys.rs"]
+mod pillar_keys;
+#[path = "app_graph/pillar_keys_tests.rs"]
+mod pillar_keys_tests;
 #[path = "app_graph/public_fields.rs"]
 mod public_fields;
 #[path = "app_graph/public_fields_tests.rs"]
@@ -352,6 +356,7 @@ pub fn keys(graph: &Graph) -> Vec<(&'static str, Vec<Item>)> {
         ("graph_core_to_io", to_io),
     ];
     keys.extend(graph.opaque.iter().cloned());
+    keys.extend(pillar_keys::keys(graph));
     keys.extend(cycles::keys(graph));
     keys.extend(graph.tea.iter().cloned());
     keys

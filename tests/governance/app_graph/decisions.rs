@@ -122,7 +122,7 @@ pub fn state(graph: &Graph, closed: &BTreeSet<usize>) -> BTreeSet<usize> {
 }
 
 /// The path of a function: `core::a::A::go` for a method, `core::a::go` for a free function.
-fn path(graph: &Graph, function: &Function) -> String {
+pub fn path(graph: &Graph, function: &Function) -> String {
     let node = &graph.nodes[function.from];
     let base = if node.kind == Kind::Free {
         function.module.join("::")
@@ -132,24 +132,30 @@ fn path(graph: &Graph, function: &Function) -> String {
     format!("{base}::{}", function.name)
 }
 
+/// The decisions of `src/core`: each function whose result or `&mut` parameter gives a message, a
+/// sink or an enum that wraps one, or whose body builds one (see the module).
+pub fn decisions(graph: &Graph) -> Vec<&Function> {
+    let wraps = wrappers(graph);
+    let gives = |n: usize| message(graph, n) || wraps.contains(&n);
+    let decision = |f: &&Function| {
+        let builds = f.builds.iter().any(|&n| gives(n));
+        top(&f.module) == "core" && (decides(f, &gives) || builds)
+    };
+    graph.functions.iter().filter(decision).collect()
+}
+
 /// The items of `graph_decisions_outside_owner`: each decision and component X other than its
 /// own whose state it reads, with the members that it reads; a call of a method that is itself a
 /// decision is a forward to it, and no read.
 pub fn outside_owner(graph: &Graph) -> Vec<Item> {
     let state = &graph.state;
-    let wraps = wrappers(graph);
-    let gives = |n: usize| message(graph, n) || wraps.contains(&n);
     let forward: BTreeSet<(usize, &str)> = graph
         .functions
         .iter()
         .filter(|f| forwards(f, &|n| message(graph, n)))
         .map(|f| (f.from, f.name.as_str()))
         .collect();
-    let decisions = graph.functions.iter().filter(|f| {
-        let builds = f.builds.iter().any(|&n| gives(n));
-        top(&f.module) == "core" && (decides(f, &gives) || builds)
-    });
-    let reads = decisions.flat_map(|f| {
+    let reads = decisions(graph).into_iter().flat_map(|f| {
         let here = component(&f.module);
         let read = f.reads.iter().filter(|(to, via)| {
             state.contains(to) && via != "update" && !forward.contains(&(*to, via.as_str()))
