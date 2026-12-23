@@ -5451,8 +5451,6 @@ digraph app {
   "core::app::code_nav::fn" -> "core::codenav::CodeNav" [label="reads"];
   "core::app::code_nav::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::code_nav::fn" -> "core::docs::Docs" [label="reads"];
-  "core::app::code_nav::fn" -> "core::editor::geometry::Geometry" [label="reads"];
-  "core::app::code_nav::fn" -> "core::editor::geometry::column::Column" [label="reads"];
   "core::app::code_nav::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::code_nav::fn" -> "core::editor::Msg" [label="uses"];
   "core::app::code_nav::fn" -> "core::library::view::View" [label="reads"];
@@ -6667,8 +6665,6 @@ digraph app {
   "core::app::mouse::fn" -> "core::app::work::fn" [label="uses"];
   "core::app::mouse::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::mouse::fn" -> "core::docs::Docs" [label="reads"];
-  "core::app::mouse::fn" -> "core::editor::geometry::Geometry" [label="reads"];
-  "core::app::mouse::fn" -> "core::editor::geometry::column::Column" [label="reads"];
   "core::app::mouse::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::mouse::fn" -> "core::editor::read::Msg" [label="uses"];
   "core::app::mouse::fn" -> "core::editor::Msg" [label="uses"];
@@ -7039,8 +7035,6 @@ digraph app {
   "core::app::read::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::read::fn" -> "core::docs::out::Out" [label="uses"];
   "core::app::read::fn" -> "core::docs::Docs" [label="reads"];
-  "core::app::read::fn" -> "core::editor::geometry::Geometry" [label="reads"];
-  "core::app::read::fn" -> "core::editor::geometry::column::Column" [label="reads"];
   "core::app::read::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::read::fn" -> "core::editor::read::Msg" [label="uses"];
   "core::app::read::fn" -> "core::editor::Msg" [label="uses"];
@@ -7138,11 +7132,8 @@ digraph app {
   "core::app::selection::fn" -> "core::chat_input::composer_msg::Msg" [label="uses"];
   "core::app::selection::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::selection::fn" -> "core::docs::Docs" [label="reads"];
-  "core::app::selection::fn" -> "core::editor::geometry::Geometry" [label="reads"];
   "core::app::selection::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::selection::fn" -> "core::editor::read::Msg" [label="uses"];
-  "core::app::selection::fn" -> "core::editor::reader::Reader" [label="reads"];
-  "core::app::selection::fn" -> "core::editor::writer::Writer" [label="reads"];
   "core::app::selection::fn" -> "core::library::view::View" [label="reads"];
   "core::app::selection::fn" -> "core::look::Look" [label="reads"];
   "core::app::selection::fn" -> "core::pointer::msg::Context" [label="uses"];
@@ -7527,8 +7518,6 @@ digraph app {
   "core::app::tasks::fn" -> "core::app::App" [label="uses"];
   "core::app::tasks::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::tasks::fn" -> "core::docs::Docs" [label="reads"];
-  "core::app::tasks::fn" -> "core::editor::geometry::Geometry" [label="reads"];
-  "core::app::tasks::fn" -> "core::editor::geometry::column::Column" [label="reads"];
   "core::app::tasks::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::tasks::fn" -> "core::editor::Msg" [label="uses"];
   "core::app::tasks::fn" -> "core::ui::read_plan::fn" [label="uses"];
@@ -8824,6 +8813,8 @@ digraph app {
   "core::editor::writer::fn" -> "text::editor::Editor" [label="uses"];
   "core::editor::writer::Writer" -> "core::editor::float::Float" [label="has"];
   "core::editor::writer::Writer" -> "core::editor::float::Float" [label="uses"];
+  "core::editor::writer::Writer" -> "core::editor::geometry::Geometry" [label="reads"];
+  "core::editor::writer::Writer" -> "core::editor::geometry::Geometry" [label="uses"];
   "core::editor::writer::Writer" -> "core::editor::geometry::Document" [label="has"];
   "core::editor::writer::Writer" -> "core::editor::geometry::Document" [label="uses"];
   "core::editor::writer::Writer" -> "core::editor::geometry::Change" [label="reads"];

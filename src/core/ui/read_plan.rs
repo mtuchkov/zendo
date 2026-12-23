@@ -97,15 +97,21 @@ pub fn read_body(app: &App, pass: Pass, note: &Facts<'_>) -> u64 {
 /// The rows of the read view of the open document in `area`: the ones of the model when they are
 /// of this text, head and width (DOC-2); none before the model has them, which no view renders.
 pub fn read_geometry(app: &App, pass: Pass, area: Rect) -> Option<Rc<editor::Geometry>> {
-    let note = info::note_facts(app)?;
-    let width = usize::from(read_area(app, area).1.width);
-    let (key, _) = read_key(app, pass, &note, width);
+    let key = read_key_in(app, pass, area)?;
     query::docs(app)
         .writer()
         .seen(pass)
         .document()
         .filter(|d| d.key() == key)
         .map(|d| Rc::clone(d.geometry()))
+}
+
+/// The key of the rows of the read view of the open document in `area`: none while no document
+/// shows.
+pub fn read_key_in(app: &App, pass: Pass, area: Rect) -> Option<u64> {
+    let note = info::note_facts(app)?;
+    let width = usize::from(read_area(app, area).1.width);
+    Some(read_key(app, pass, &note, width).0)
 }
 
 pub fn read_plan(app: &App, pass: Pass, area: Rect) -> ReadPlan {

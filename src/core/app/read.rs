@@ -157,11 +157,11 @@ fn read_action(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize) {
 /// take the message of the annotation, and the cursor does not go into it (DOC-22, DOC-23). The
 /// rows of the head are no rows of the document.
 pub(crate) fn click_annotation(app: &mut App, cmds: &mut Commands, row: usize) -> bool {
-    let shown = fit::shown(app, Pass::Front);
-    if shown.note.get(row) != Some(&true) {
+    let key = fit::shown_key(app, Pass::Front);
+    if !app.docs.read_row_is_note(key, row) {
         return false;
     }
-    let click = docs::Msg::Reader(read::Msg::Click(row - shown.head));
+    let click = docs::Msg::Reader(read::Msg::Click(row - app.docs.read_head_rows(key)));
     let outs = docs_calls::docs_update(app, cmds, click);
     let on = |o: &docs::Out| matches!(o, docs::Out::Editor(editor::Out::OnAnnotation { .. }));
     let (on, said): (Vec<_>, Vec<_>) = outs.into_iter().partition(on);

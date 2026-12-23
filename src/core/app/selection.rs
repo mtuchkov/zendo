@@ -11,7 +11,6 @@ use crate::core::app::{
 use crate::core::editor::read;
 use crate::core::{agent, docs, ui};
 use crate::text::find_member::NEW_LINE;
-use std::collections::HashSet;
 use std::path::PathBuf;
 
 /// The selection in read mode, start before end, both ends in it: ((row, col), (row, col)).
@@ -21,25 +20,23 @@ pub fn read_selection(app: &App) -> Option<((usize, usize), (usize, usize))> {
 
 /// The selected rows; without a selection, the paragraph under the cursor.
 pub fn selection_rows(app: &App) -> (usize, usize) {
-    let shown = fit::shown(app, Pass::Front);
-    let reader = app.docs.writer().reader();
-    reader.selection_rows(&shown.text, &shown.note)
+    app.docs
+        .read_selection_rows(fit::shown_key(app, Pass::Front))
 }
 
 /// The text of the selection, or of the paragraph under the cursor, with no text of an
 /// annotation (DOC-19).
 pub(crate) fn selection_text(app: &App) -> String {
-    let shown = fit::shown(app, Pass::Front);
-    let reader = app.docs.writer().reader();
-    reader.selection_text(&shown.text, &shown.note)
+    app.docs
+        .read_selection_text(fit::shown_key(app, Pass::Front))
 }
 
 /// The selection as a query of the find panel: each new line of the source as `⏎`; in read
 /// mode, a row that wraps the line before joins with a space (FIND-19).
 pub(crate) fn find_seed(app: &App) -> String {
     let in_table = || {
-        let shown = fit::shown(app, Pass::Front);
-        app.docs.writer().reader().table(&shown.text).is_some()
+        app.docs
+            .read_selects_in_table(fit::shown_key(app, Pass::Front))
     };
     let text = if app.look.open() {
         String::new()
@@ -292,21 +289,7 @@ pub(crate) fn add_line_to_chat(app: &mut App, cmds: &mut Commands) {
 
 /// The selected rows of read mode: a new line before a row that starts a source line.
 fn read_seed(app: &App) -> String {
-    let shown = fit::shown(app, Pass::Front);
-    let Some(parts) = app
-        .docs
-        .writer()
-        .reader()
-        .selected_text(&shown.text, &shown.note)
-    else {
-        return String::new();
-    };
-    let starts: HashSet<usize> = shown.rows.iter().copied().collect();
-    let sep = |r: usize| if starts.contains(&r) { "\n" } else { " " };
-    parts.into_iter().enumerate().fold(
-        String::new(),
-        |s, (i, (r, p))| if i == 0 { p } else { s + sep(r) + &p },
-    )
+    app.docs.read_seed(fit::shown_key(app, Pass::Front))
 }
 
 /// `text` from rows `a` to `b` of read mode, quoted with its file and source lines.
@@ -317,17 +300,9 @@ fn read_context(app: &App, text: &str, a: usize, b: usize) -> String {
     let src = info::note_facts(app)
         .map(|note| ui::doc_lines(app, Pass::Front, &note).into_owned())
         .unwrap_or_default();
-    let text_at = |i: usize| {
-        src.get(i)
-            .is_some_and(|l| !(l.trim().is_empty() || (i == 0 && l.starts_with("# "))))
-    };
-    let shown = fit::shown(app, Pass::Front);
-    let lo = shown.rows.iter().rposition(|r| *r <= a).unwrap_or(0);
-    let row = shown.rows.get(lo).copied().unwrap_or(0);
-    let lo = (0..shown.rows.len())
-        .find(|i| shown.rows[*i] == row && text_at(*i))
-        .unwrap_or(lo);
-    let hi = shown.rows.iter().rposition(|r| *r <= b).unwrap_or(lo);
+    let (lo, hi) = app
+        .docs
+        .read_source_lines(fit::shown_key(app, Pass::Front), &src, (a, b));
     let rel = app
         .docs
         .library_view()

@@ -213,6 +213,14 @@ pub fn shown(app: &App, pass: Pass) -> Rc<editor::Geometry> {
     ui::read_geometry(app, pass, area).unwrap_or_default()
 }
 
+/// The key of the rows of the read view of the open document as the screen has it now, in the
+/// area that `shown` reads: the editor answers from the rows of this key.
+pub fn shown_key(app: &App, pass: Pass) -> Option<u64> {
+    let lay = ui::layout(app, pass);
+    let area = lay.note_area().unwrap_or_else(|| lay.main());
+    ui::read_key_in(app, pass, area)
+}
+
 fn fit_screen(app: &mut App, cmds: &mut Commands, pass: Pass) {
     // FILES-58: while the tree shows, it shows the open document, whatever changed it.
     if app.state.tree {

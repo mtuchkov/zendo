@@ -198,11 +198,11 @@ fn place_reader(app: &mut App, cmds: &mut Commands, dy: usize, dx: usize) {
     if app_read::click_annotation(app, cmds, at) {
         return;
     }
-    let row = fit::shown(app, Pass::Front)
-        .text
-        .get(at)
-        .cloned()
-        .unwrap_or_default();
+    let row = app
+        .docs
+        .read_row_text(fit::shown_key(app, Pass::Front), at)
+        .unwrap_or_default()
+        .to_string();
     files_apply::docs_msg(
         app,
         cmds,

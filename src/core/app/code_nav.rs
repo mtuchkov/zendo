@@ -275,11 +275,14 @@ pub(crate) fn click_read(app: &mut App, cmds: &mut Commands, x: u16, y: u16) -> 
     if let Some(column) = comments::name_link(app, line, &text, column) {
         return ask(app, cmds, Kind::Definition, line, column);
     }
-    let row = fit::shown(app, Pass::Front)
-        .text
-        .get(app.docs.read_scroll() + usize::from(y))
-        .cloned()
-        .unwrap_or_default();
+    let row = app
+        .docs
+        .read_row_text(
+            fit::shown_key(app, Pass::Front),
+            app.docs.read_scroll() + usize::from(y),
+        )
+        .unwrap_or_default()
+        .to_string();
     let on = select::char_at(&row, usize::from(x))
         .and_then(|i| row.chars().nth(i))
         .is_some_and(|c| !c.is_whitespace());

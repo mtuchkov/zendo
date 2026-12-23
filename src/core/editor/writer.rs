@@ -359,6 +359,8 @@ mod notes;
 mod pass;
 #[path = "writer_pass_facts.rs"]
 mod pass_facts;
+#[path = "writer_read_facts.rs"]
+mod read_facts;
 pub use pass::{Pass, Seen};
 
 #[cfg(test)]

@@ -75,6 +75,57 @@ impl Docs {
         self.writer.read_place(path, open)
     }
 
+    /// The row `row` of the read view of the key `key` as plain text.
+    pub fn read_row_text(&self, key: Option<u64>, row: usize) -> Option<&str> {
+        self.writer.read_row_text(key, row)
+    }
+
+    /// The row of the read view of the key `key` where the source line `line` starts.
+    pub fn read_row_of_line(&self, key: Option<u64>, line: usize) -> Option<usize> {
+        self.writer.read_row_of_line(key, line)
+    }
+
+    /// The row `row` of the read view of the key `key` is a row of an annotation (DOC-19).
+    pub fn read_row_is_note(&self, key: Option<u64>, row: usize) -> bool {
+        self.writer.read_row_is_note(key, row)
+    }
+
+    /// The rows of the head above the text of the read view of the key `key`.
+    pub fn read_head_rows(&self, key: Option<u64>) -> usize {
+        self.writer.read_head_rows(key)
+    }
+
+    /// The selected rows of read mode of the rows of the key `key`; without a selection, the
+    /// paragraph under the cursor.
+    pub fn read_selection_rows(&self, key: Option<u64>) -> (usize, usize) {
+        self.writer.read_selection_rows(key)
+    }
+
+    /// The text of the selection of read mode, or of the paragraph under the cursor (DOC-19).
+    pub fn read_selection_text(&self, key: Option<u64>) -> String {
+        self.writer.read_selection_text(key)
+    }
+
+    /// The selection of read mode is in a table (PANES-34).
+    pub fn read_selects_in_table(&self, key: Option<u64>) -> bool {
+        self.writer.read_selects_in_table(key)
+    }
+
+    /// The selected rows of read mode as a query of the find panel (FIND-19).
+    pub fn read_seed(&self, key: Option<u64>) -> String {
+        self.writer.read_seed(key)
+    }
+
+    /// The first and the last source line of the rows `a` to `b` of read mode in the lines `src`.
+    pub fn read_source_lines(
+        &self,
+        key: Option<u64>,
+        src: &[String],
+        rows: (usize, usize),
+    ) -> (usize, usize) {
+        self.writer.read_source_lines(key, src, rows)
+    }
+
     /// The source lines of the text of the editor in front.
     pub fn edit_lines(&self) -> &[String] {
         self.writer.edit_lines()
