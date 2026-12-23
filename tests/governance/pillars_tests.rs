@@ -307,7 +307,8 @@ fn the_names_of_the_groups_are_their_own() {
 }
 
 // COMP-1: a name is a child of one group only, no child has the name of a module of the root of
-// `src/core` that is no pillar (`app`, `version`), and the name of a group is a child only in the
+// `src/core` that is no pillar (`app`, a private `version`, a nested group `look` of `p` beside the
+// root's `look`), and the name of a group is a child only in the
 // folder of its parent: a child of `p` named as the pillar `q`, a child of two groups, and two
 // pillars that name each other as children fail, so `module_in` cannot loop.
 #[test]
@@ -371,6 +372,12 @@ fn a_name_is_a_child_of_one_group_only() {
         "{two}"
     );
     assert!(root.contains("module of the root"), "{root}");
-    assert!(file.contains("child `version`"), "{file}");
-    assert!(group.contains("child `look`"), "{group}");
+    assert!(
+        file.contains("child `version`") && file.contains("module of the root"),
+        "{file}"
+    );
+    assert!(
+        group.contains("child `look`") && group.contains("module of the root"),
+        "{group}"
+    );
 }
