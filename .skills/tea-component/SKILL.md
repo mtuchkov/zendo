@@ -57,8 +57,8 @@ Keys: `graph_core_cross_edges` (COMP-2), and `tea_edges_past_the_parent` (COMP-2
 and `graph_foreign_reads` (COMP-2) as information with no gate (section 10). Where the parent is
 the root, `tea_edges_through_the_root` (COMP-8, #301) counts each pair (A, B) of children of the
 root where an arm of the root on an out-message of A (an `Out`, or what the `update` of A gives),
-or an `if` or a `match` on the value of the `update` of A, gives B a message or changes it: children that exchange out-messages get a parent of their
-own under the root. A parent that holds the model of its child, names its `Msg`, `Cmd` and `Out`
+or an `if` or a `match` on the value of the `update` of A, gives B a message or changes it:
+children that exchange out-messages get a parent of their own under the root. A parent that holds the model of its child, names its `Msg`, `Cmd` and `Out`
 and what they carry, calls its `update` and its view, reads it through its queries, and
 reads the value of its view or of a query where that value is a fact (section 11) adds to none of
 them. The types that a view or a query of the child takes as a parameter that is a fact and where no
@@ -180,10 +180,13 @@ The rules of
 [ADR 0048](../../docs/architecture/decisions/0048-opaque-modules-and-decisions-with-their-data.md)
 come first:
 
-1. **Opaque modules.** The model keeps its fields private and exposes `pub fn`s; any module may
-   call them. Key: `graph_public_model_fields`, goal 0.
+1. **Opaque modules.** The model and the state that it holds keep their fields private, also from
+   the rest of the component, and expose `pub fn`s; any module may call them. Key:
+   `graph_public_model_fields`, goal 0.
 2. **Decisions live with their data.** A function that gives a `Cmd`, a `Msg` or an out-message
-   from the state of module X lives in X. Key: `graph_decisions_outside_owner`.
+   (also into `&mut Commands`) from the state of component X lives in X, the component that owns
+   the data; a call of a decision of X is a forward, not a read. Key:
+   `graph_decisions_outside_owner`.
 3. **Components only for local state.** A nested model, `Msg` and `update` with out-messages is
    for truly local state (a picker, a dropdown, a terminal); other parts are modules called from
    one `update`. The existing groups stay; add no group only for the rules.

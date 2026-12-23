@@ -16,59 +16,59 @@ sources:
 
 ## Context
 
-ADR 0028 made the TUI a core that decides and a runtime that does. The component rules of
-[Components](../../zendo/internals/components.md) go further than Elm: any read of the model of
-another component is debt (COMP-2), each change between components goes through an out-message
-(COMP-3), and the check of COMP-5 counts each variant of a parent that wraps no message of a child.
+The component rules of [Components](../../zendo/internals/components.md), from ADR 0028, go
+further than Elm: any read of another model is debt (COMP-2), each change between components is an
+out-message (COMP-3), and the check of COMP-5 counts each variant of a parent that wraps no child.
 
 The app graph counts these reads: `tea_edges_past_the_parent` 260 and `graph_foreign_reads` 486 on
-2026-12-22. Elm treats a read through the functions of a module as normal: the type is opaque, and
-its module decides what others may see. The defects that the reviews of #290 and #314 found were of
-another kind: a decision about data taken outside the module that owns the data, such as a parent
-that read a getter of its child and chose the command itself.
+2026-12-22. Elm treats a read through the functions of a module as normal: the type is opaque. The
+defects of the reviews of #290 and #314 were of another kind: a decision taken outside the
+component that owns the data, such as a parent that read a getter of its child and chose the
+command itself.
 
 The decision needed: rules and checks that count that defect and leave a read through a function
-alone, with the Rust compiler as the guard where it can be.
+alone.
 
 ## Options
 
 | Option | Benefit | Cost or constraint |
 | ------ | ------- | ------------------ |
-| Keep COMP-1 to COMP-8 as they are | No change of rules. | A read through a query is debt; a nested `Model`, `Msg` and `update` for each part only to pass the checks; 746 items that miss the real defect. |
-| Idiomatic Elm: opaque modules only | Rust privacy enforces it; no check needed. | A decision outside its data stays invisible. |
-| The middle way: opaque modules, decisions with their data, nesting only for local state | The compiler guards the fields; a check counts the decisions outside their owner. | Two new keys; the old read keys become information; the specification needs a review. |
+| Keep COMP-1 to COMP-8 | No change of rules. | A read through a query is debt; nesting only to pass the checks; 746 items that miss the defect. |
+| Idiomatic Elm: opaque modules only | Rust privacy enforces it. | A decision outside its data stays invisible. |
+| The middle way | The compiler guards the fields; a check counts the decisions outside their owner. | Two new keys; two read keys become information; a review of the specification. |
 
 ## Decision
 
-The user chose the middle way on 2026-12-22. This record is the draft of the rules, for the review
-of the user.
+The user chose the middle way on 2026-12-22; this draft states it for the review of the user.
 
-1. **Opaque modules.** A module that owns state shall keep the fields of its model private and
-   shall expose `pub fn`s. Any module may call them: a read through a function is no debt. This is
-   the opaque type of Elm, enforced by Rust privacy, and it matches PILLAR-4.
-2. **Decisions live with their data.** A function that returns a `Cmd`, a `Msg` or an out-message
-   from the state of module X shall live in X.
+1. **Opaque modules.** A module that owns state shall keep the fields of its model and of the
+   state that the model holds private, and shall expose `pub fn`s. Any module may call them: a
+   read through a function is no debt. Rule 1 binds each Rust module, so a field visible to the
+   rest of its component counts too. This is the opaque type of Elm (PILLAR-4).
+2. **Decisions live with their data.** A function that gives a `Cmd`, a `Msg` or an out-message
+   from the state of a component X of `src/core` shall live in X, the component that owns the
+   data.
 3. **Nested components only for local state.** A nested model, `Msg` and `update` with
    out-messages shall be used only for truly local state, such as a picker, a dropdown or a
    terminal. Other parts shall be modules called from one `update`. The existing groups stay, and
    new code shall not add a group only for the rules.
 
-Unchanged: CORE-1 (no IO in the core; effects as `Cmd` and results as `Msg`), MODEL-2 and MODEL-3,
-the tickets of COMP-6, KEYMAP-5, the one stack of the overlays, and `Msg` grouped by feature, so
-that each `match` stays exhaustive.
+Unchanged: CORE-1 (no IO in the core; effects as `Cmd`, results as `Msg`), MODEL-2, MODEL-3, the
+tickets of COMP-6, KEYMAP-5, the one stack of the overlays, and `Msg` grouped by feature for
+exhaustive matches.
 
 This record supersedes in part three requirements that come from ADR 0028:
 
 - **COMP-2**, the words "shall not read" and "or of a sibling": a component may read the model of
-  another component through the `pub fn`s of the module that owns it, and may name the type that
-  it calls. It still shall not change that model, read its fields, or name a type of its parent.
+  another component through its `pub fn`s, and may name the type that it calls. It still shall not
+  change that model, read its fields, or name a type of its parent.
 - **COMP-3**, the whole sentence, for a part that is no component: a module called from one
-  `update` gives its result back to that `update`, with no out-message. COMP-3 holds between
-  components.
+  `update` gives its result back to it, with no out-message.
 - **COMP-5**, the clause "The message of a parent shall wrap the message of each child", where it
-  is read as "each variant of a parent shall wrap a message of a child": a group may have messages
-  of its own. A parent still gives the message of a child to that child and does nothing more with
-  it.
+  is read as "each variant of a parent wraps a message of a child": a group may have messages of
+  its own.
+
+COMP-7 stays as it is.
 
 ## Consequences
 
@@ -84,10 +84,14 @@ The checks of `tests/governance/app_graph/`:
   a decision of X is a forward, and no read. It starts at 249 and only goes down.
 - `tea_edges_past_the_parent` and `graph_foreign_reads` stay in the report `tests/app-graph.md` as
   information: the table `[information]` of `tests/graph-baseline.toml` names them, with no
-  number that `.githooks/baseline-check.sh` compares.
+  number that `.githooks/baseline-check.sh` compares. A key enters the table only with the line
+  `Exception approved: information.<key>` of the user.
+- `graph_core_cross_edges` and `component_neighbors` of `tests/core-baseline.toml` keep their
+  gates as measures of coupling: a call through a `pub fn` is no debt, but a name of a type of
+  another component still couples the two, and the cycle cuts still count it.
 - `tea_flat_messages` and its kept list go (rule 3). Its line stays at 0 and its table empty
   until the base holds them so.
-- The two new keys are new numbers above 0: each needs its item in `[numbers]` and the line
+- The two new keys and the two keys of `[information]` each need their line
   `Exception approved:` of the user (#229).
 - The remaining work of #177 (#363, steps 2 to 6) goes on under these rules.
 - Limitations: the key counts a message and a read in one function also where the message does
@@ -95,9 +99,11 @@ The checks of `tests/governance/app_graph/`:
 
 ## Verification
 
-- Tests on small sources (`tests/governance/app_graph/`): a public field of a model counts, a
-  private one does not; a decision outside its owner through a query counts; a read for the view
-  and a read through a `pub fn` that gives no command do not count.
-- The test of the graph fails when a gating key differs from `tests/graph-baseline.toml`, and
-  when the items of the report, the information keys too, differ from the code.
-- `tests/governance/baseline_check.rs`: a key that moves into `[information]` leaves the gate.
+- Tests on small sources (`tests/governance/app_graph/`): a public field of a model or of its
+  held state counts, a private one does not; a decision outside its owner through a query or
+  through `&mut Commands` counts; a forward to the decision of the owner, a read for the view and
+  a read through a `pub fn` that gives no message do not.
+- The test of the graph fails when a gating key differs from `tests/graph-baseline.toml`, or the
+  items of the report from the code.
+- `tests/governance/baseline_check.rs`: a key that enters `[information]` leaves the gate only
+  approved.
