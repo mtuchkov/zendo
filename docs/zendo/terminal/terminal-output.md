@@ -84,6 +84,8 @@ Tests that verify detailed requirements: `alt_o_again_goes_through_the_terminals
 `a_long_output_keeps_the_last_500_lines` in `tests/sessions_term/terminal_output.rs` (TERM-28 to
 TERM-33).
 `a_wrapped_command_leaves_no_tail_in_the_result`, `a_wrapped_command_over_three_rows_and_in_pieces`,
+`a_command_wrapped_by_bash_3_2_leaves_no_tail_in_the_result`,
+`a_command_that_fills_its_rows_in_bash_3_2_leaves_no_tail`,
 `a_prompt_with_no_space_leaves_no_echo` and, for a block of several lines,
 `a_block_of_three_lines_with_bracketed_paste_leaves_no_echo`,
 `a_block_with_a_wrapped_line_with_bracketed_paste_leaves_no_echo`,
