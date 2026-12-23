@@ -12,7 +12,8 @@ use std::time::Instant;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, SafeCmd};
 
-use zendo::core::{app as core_app, docs, writes};
+use zendo::core::docs::writes;
+use zendo::core::{app as core_app, docs};
 use zendo::runtime::{Driver as App, perform as runtime_perform};
 
 const A: &str = "docs/notes/2026-11-20-a.md";

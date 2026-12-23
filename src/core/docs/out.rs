@@ -1,7 +1,8 @@
 //! What the docs group tells the root, and the outs of its children that become its own.
 use super::Cmd;
+use crate::core::docs::{editor, find, library, tabs, tree, work, writes};
 use crate::core::shared::own_text::OwnText;
-use crate::core::{app, editor, find, library, shared as core_shared, tabs, tree, work, writes};
+use crate::core::{app, shared as core_shared};
 use crate::text::field::Typed;
 use std::path::PathBuf;
 

@@ -7,8 +7,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, overlays};
-use zendo::core::editor;
-use zendo::core::editor::read;
+use zendo::core::docs::editor;
+use zendo::core::docs::editor::read;
 use zendo::runtime::Driver as App;
 
 const A: &str = "docs/a.md";

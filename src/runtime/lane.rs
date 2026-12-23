@@ -10,7 +10,8 @@ use std::time::{Duration, Instant};
 
 use crate::core::agent::chat_input;
 use crate::core::app::{Cmd, Own, SafeCmd};
-use crate::core::{agent, docs, library, rekey, tree};
+use crate::core::docs::{library, tree};
+use crate::core::{agent, docs, rekey};
 use crate::runtime::writer;
 use std::path::PathBuf;
 use std::thread;

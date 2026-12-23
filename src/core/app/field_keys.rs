@@ -2,8 +2,9 @@
 //! does the text; the app does the clipboard (TEXT-1, TEXT-2, TEXT-3).
 use super::{App, Cmd, Commands, KeyEvent, Overlay, PasteInto, PathBuf, held};
 use crate::core::app::{chat, count, docs_calls, files_apply, find, info, input, pointer, undo};
+use crate::core::docs;
+use crate::core::docs::editor;
 use crate::core::docs::{FieldAt, FieldMsg};
-use crate::core::{docs, editor};
 use crate::keys::{FieldAct, Pane};
 use crate::text::field::Typed;
 

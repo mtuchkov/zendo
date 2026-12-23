@@ -7,8 +7,8 @@ use super::{
 };
 use crate::core::app::info;
 use crate::core::app::query;
+use crate::core::docs::tree;
 use crate::core::shared::tree::{Row, View};
-use crate::core::tree;
 use crate::keys::Pane;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;

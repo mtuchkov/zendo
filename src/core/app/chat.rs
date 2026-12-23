@@ -9,7 +9,8 @@ use crate::core::app::{
     ViewMsg, cli, events, field_keys, files, files_apply, find, float, info, library, modes,
     side_info, steps, terminal,
 };
-use crate::core::{agent, docs, editor, look};
+use crate::core::docs::editor;
+use crate::core::{agent, docs, look};
 use crate::keys::Pane;
 use crate::text::zendo_dir;
 use std::collections::BTreeMap;

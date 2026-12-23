@@ -2,8 +2,8 @@
 use std::path::PathBuf;
 
 use crate::core::docs::{Cmd, News, large};
+use crate::core::docs::{conflicts, editor, find, library, tabs, tree, work, writes};
 use crate::core::shared::{Latest, Ticket};
-use crate::core::{conflicts, editor, find, library, tabs, tree, work, writes};
 use crate::text::shared::Shared;
 
 fn ticket() -> Ticket {

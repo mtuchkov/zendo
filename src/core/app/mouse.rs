@@ -8,8 +8,9 @@ use crate::core::app::{
     cmd, delta, events, files_apply, fit, jumps, pointer, read as app_read, selection, steps,
     tasks, terminal_mouse, transcript_mouse, work,
 };
-use crate::core::editor::read as editor_read;
-use crate::core::{agent, docs, editor, key_seq, ui};
+use crate::core::docs::editor;
+use crate::core::docs::editor::read as editor_read;
+use crate::core::{agent, docs, key_seq, ui};
 use crate::text::select;
 
 /// A press, a release or the wheel is input of the user: the recaps wait, a run of `tab` ends, and

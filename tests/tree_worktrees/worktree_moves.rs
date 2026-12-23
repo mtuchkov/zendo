@@ -9,11 +9,12 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, 
 use ratatui::style::Modifier;
 use std::path::{Path, PathBuf};
 use std::{env, fs, process};
+use zendo::core::app as core_app;
 use zendo::core::app::query;
 use zendo::core::app::{FileOp, Focus, Refusal, Target};
+use zendo::core::docs::tree::Change;
+use zendo::core::docs::{tree as core_tree, writes};
 use zendo::core::shared::tree::View;
-use zendo::core::tree::Change;
-use zendo::core::{app as core_app, tree as core_tree, writes};
 use zendo::runtime::{Driver as App, test_folder};
 
 /// Run git in `dir`, as a test user.

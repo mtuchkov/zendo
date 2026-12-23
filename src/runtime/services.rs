@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::Notify;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
-use super::find::Worker;
+use super::docs::find::Worker;
 use super::media::music::Speaker;
 use super::sink::Sink;
 use crate::agent::AgentHandle;
@@ -19,10 +19,11 @@ use crate::core::agent::{link, terms_io};
 use crate::core::app::{Cmd, Msg, SafeCmd};
 use crate::core::codenav;
 use crate::core::codenav::lsp::LspCmd;
-use crate::core::find::WorkerCmd;
+use crate::core::docs::find;
+use crate::core::docs::find::WorkerCmd;
 use crate::core::media::{self, music as core_music};
 use crate::core::shared::agent::Event;
-use crate::core::{agent as core_agent, app, docs, find};
+use crate::core::{agent as core_agent, app, docs};
 #[cfg(test)]
 use crate::session::Gate;
 use crate::session::{Resume, Sessions};
@@ -38,7 +39,7 @@ pub struct Services {
     wake: Arc<Notify>,
     /// The worker of the find panel, started with its first command, and its walk of the files.
     finder: Option<Worker>,
-    pub(super) walk: super::find::Walk,
+    pub(super) walk: super::docs::find::Walk,
     /// The process of the agent, while one was started.
     agent: Option<AgentHandle>,
     /// The journal worker of the message board, started with its first ask.
@@ -74,7 +75,7 @@ impl Services {
             queue,
             wake: terms.changed.clone(),
             finder: None,
-            walk: super::find::walk,
+            walk: super::docs::find::walk,
             agent: None,
             journal: None,
             copying,
@@ -315,7 +316,7 @@ impl Services {
                 open,
             } => finder.walk(
                 (roots, notes, plugins, open),
-                Some(super::find::Settings {
+                Some(super::docs::find::Settings {
                     locks: self.locks.clone(),
                     config,
                     layers,

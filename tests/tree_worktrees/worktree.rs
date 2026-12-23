@@ -13,11 +13,12 @@ use zendo::core::shared::disk::Source;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::{env, fs, process};
+use zendo::core::app as core_app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, info, wake};
-use zendo::core::library::prompt::FilePrompt;
+use zendo::core::docs::library::prompt::FilePrompt;
+use zendo::core::docs::{editor, tree as core_tree};
 use zendo::core::shared::tree::View;
-use zendo::core::{app as core_app, editor, tree as core_tree};
 use zendo::docs::disk;
 use zendo::runtime::{Driver as App, clock, test_folder};
 

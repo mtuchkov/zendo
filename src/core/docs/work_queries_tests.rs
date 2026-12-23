@@ -1,7 +1,7 @@
 //! The plain answers of the docs group about the work, with no root (COMP-4).
 use super::Docs;
 use crate::core::docs::Msg;
-use crate::core::work::{self, ENGAGED};
+use crate::core::docs::work::{self, ENGAGED};
 use crate::testing::now;
 use std::path::Path;
 

@@ -3,10 +3,11 @@ use super::{Duration, Executor, Exit, Left, end, exit, last_words, leave, leavin
 use crate::core::app::new::tests;
 use crate::core::app::{App, Cmd, Config, Mode, Msg, cli, fit, overlays, query, step};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg};
+use crate::core::docs::{conflicts, library, writes};
 use crate::core::leaving as core_leaving;
 use crate::core::shared::FileRequest;
 use crate::core::shared::note::Note;
-use crate::core::{app, conflicts, docs, library, status, writes};
+use crate::core::{app, docs, status};
 use crate::keys::KeyConfig;
 use crate::runtime::perform::Context;
 use crate::runtime::{clock, perform, test_folder};
@@ -153,7 +154,7 @@ static STOPPED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
 /// The answer of the fake disk to a look of the backups at `path` (WRITE-23, WRITE-26).
 fn looked(path: PathBuf) -> Vec<Msg> {
-    use crate::core::conflicts::{Found, Version, Versions};
+    use crate::core::docs::conflicts::{Found, Version, Versions};
     let stopped = STOPPED.lock().unwrap().contains(&path);
     let versions = Versions {
         file: Version::Text("outside\n".into()),

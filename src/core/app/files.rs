@@ -7,15 +7,16 @@ use crate::core::app::{
     ViewMsg, branch, conflict, cursor_map, events, files_apply, files_open, float, info,
     library as app_library, modes, note_tabs, steps, undo, version, work, write_large,
 };
-use crate::core::editor::read;
+use crate::core::docs::editor;
+use crate::core::docs::editor::read;
 #[cfg(test)]
-use crate::core::library as core_library;
+use crate::core::docs::library as core_library;
 #[cfg(test)]
 use crate::core::shared::Ticket;
 use crate::core::shared::disk::Look;
 #[cfg(test)]
 use crate::core::shared::note::Note;
-use crate::core::{agent, docs, editor, look, ui};
+use crate::core::{agent, docs, look, ui};
 use crate::text::note_names;
 
 /// Read the documents again: also after the agent may have written a note. The file of the

@@ -12,7 +12,7 @@ use std::fs;
 use std::path::Path;
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Item, info};
-use zendo::core::editor;
+use zendo::core::docs::editor;
 
 use zendo::runtime::Driver as App;
 

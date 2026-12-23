@@ -12,8 +12,9 @@ use zendo::core::agent::terms_io;
 use zendo::core::agent::{titles, transcript};
 use zendo::core::app::query;
 use zendo::core::app::{ComposerMsg, Focus, Item, Mode, version};
+use zendo::core::docs::editor;
 use zendo::core::shared::session;
-use zendo::core::{agent, app as core_app, editor};
+use zendo::core::{agent, app as core_app};
 use zendo::runtime::Driver as App;
 
 const NOTE: &str = "docs/notes/2026-11-17-tea.md";

@@ -18,8 +18,9 @@ use crate::core::agent;
 use crate::core::agent::board_link::BoardWatch;
 use crate::core::agent::{background, board_link};
 use crate::core::app::{Msg, Sub};
+use crate::core::docs::{library, tree};
 use crate::core::shared::tree::{Scan, Scanned};
-use crate::core::{library, status, syntax_ask, tree};
+use crate::core::{status, syntax_ask};
 #[cfg(test)]
 use crate::testing::waits::{self, Signal};
 use std::collections::BTreeSet;

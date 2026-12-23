@@ -11,10 +11,11 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Mode, Msg, SafeCmd, Task, Ticket, note_tabs};
-use zendo::core::editor::read;
-use zendo::core::link_open::{Cmd as LinkCmd, News, NoLink, Opening};
+use zendo::core::docs::editor::read;
+use zendo::core::docs::link_open::{Cmd as LinkCmd, News, NoLink, Opening};
+use zendo::core::docs::{editor, writes};
 use zendo::core::shared::disk::Source;
-use zendo::core::{app as core_app, docs, editor, writes};
+use zendo::core::{app as core_app, docs};
 use zendo::runtime::Driver as App;
 use zendo::runtime::clock;
 

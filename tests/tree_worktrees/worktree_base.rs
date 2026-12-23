@@ -10,11 +10,11 @@ use std::path::{Path, PathBuf};
 use std::{env, fs, process};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, info, work};
-use zendo::core::base_pick;
-use zendo::core::base_pick::BasePick;
+use zendo::core::docs::base_pick;
+use zendo::core::docs::base_pick::BasePick;
+use zendo::core::docs::tree as core_tree;
+use zendo::core::docs::work::Base;
 use zendo::core::docs::{PlainMsg, WorkPlain};
-use zendo::core::tree as core_tree;
-use zendo::core::work::Base;
 
 use zendo::core::shared::tree::View;
 use zendo::runtime::{Driver as App, test_folder};

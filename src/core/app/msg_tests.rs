@@ -2,7 +2,8 @@
 use crate::core::agent::chat_input::{Msg as ChatMsg, News};
 use crate::core::agent::{side_chats, terms_io};
 use crate::core::app::Msg;
-use crate::core::{agent, docs, editor, work};
+use crate::core::docs::{editor, work};
+use crate::core::{agent, docs};
 
 // COMP-5: the root wraps the news of a child of the docs group, or the news of the group, into
 // its message for the group.

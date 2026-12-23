@@ -14,10 +14,11 @@ use super::writer::{Does, Writer};
 use crate::agent::AgentHandle;
 use crate::core::agent::link;
 use crate::core::app::{Cmd, Msg, SafeCmd};
+use crate::core::docs::{library, tree, writes};
 use crate::core::shared::agent::Event;
 #[cfg(test)]
 use crate::core::shared::disk::{Look, Seen};
-use crate::core::{agent as core_agent, app, docs, library, tree, writes};
+use crate::core::{agent as core_agent, app, docs};
 use crate::telemetry;
 use crate::text::decor::{Decor, Highlight};
 use std::cell::RefCell;
@@ -284,7 +285,7 @@ impl Executor {
 
     /// The look at the disk and the walk of the find panel of a test: slow services.
     #[cfg(test)]
-    pub(crate) fn slow_services(&self, look: fn(&Look) -> Seen, walk: super::find::Walk) {
+    pub(crate) fn slow_services(&self, look: fn(&Look) -> Seen, walk: super::docs::find::Walk) {
         self.sources.borrow_mut().set_look(look);
         self.services.borrow_mut().walk = walk;
     }

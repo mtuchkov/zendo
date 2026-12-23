@@ -5,7 +5,7 @@ use super::{
     App, Cmd, Commands, Focus, KeyEvent, Overlay, PasteInto, PathBuf, Pointed, Target, held,
 };
 use crate::core::app::{info, input, library, rekey as app_rekey, work};
-use crate::core::base_pick::{Label, Msg, Out};
+use crate::core::docs::base_pick::{Label, Msg, Out};
 use crate::core::rekey as core_rekey;
 use crate::keys::{FieldAct, ListAct, QuestionAct};
 use crate::text::git_ref;

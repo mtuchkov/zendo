@@ -3,7 +3,7 @@
 //! read view from its rows and the source lines that the root gives (#290).
 use super::{App, Commands, Pass};
 use crate::core::app::{files_apply, info};
-use crate::core::editor::read;
+use crate::core::docs::editor::read;
 use crate::core::{docs, ui};
 
 /// The read cursor is a place in the text (DOC-4): new rows of the same document, of another

@@ -7,8 +7,9 @@ use super::{App, Commands, KeyCode, KeyEvent, Path, Pointed, Target};
 use crate::core::app::{
     ComposerMsg, chat, docs_calls, files, files_apply, info, input, leaving, mouse,
 };
+use crate::core::docs::{editor, writes};
 use crate::core::shared::AfterWrite;
-use crate::core::{docs, editor, leaving as core_leaving, writes};
+use crate::core::{docs, leaving as core_leaving};
 use crate::keys;
 use crate::keys::Pane;
 

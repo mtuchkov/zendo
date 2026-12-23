@@ -9,8 +9,10 @@ use crate::core::app::{
     Task, code_nav, events, files, files_apply, fit, info, input, jumps, note_tabs, steps,
     transcript_keys, version,
 };
-use crate::core::editor::read;
-use crate::core::link_open::{CodeLine, Here, Msg as LinkOpenMsg, NoLink, Out as LinkOpenOut};
+use crate::core::docs::editor::read;
+use crate::core::docs::link_open::{
+    CodeLine, Here, Msg as LinkOpenMsg, NoLink, Out as LinkOpenOut,
+};
 use crate::core::shared::lsp::client;
 use crate::core::{agent, docs, ui};
 use crate::keys::{Pane, TranscriptAct};

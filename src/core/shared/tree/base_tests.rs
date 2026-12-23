@@ -1,5 +1,5 @@
 //! The base of the worktree changed view that the tree keeps (FILES-93, FILES-96, FILES-97). Git
-//! for the base is tested in `runtime::tree_git_base`.
+//! for the base is tested in `runtime::docs::tree_git_base`.
 use super::{Path, Tree};
 use crate::core::shared::tree;
 use std::path::PathBuf;

@@ -5,7 +5,8 @@ use super::{App, Commands, KeyEvent};
 use crate::core::app::{
     count, date_keys, files, files_apply, files_open, find, input, selection, steps, work, write,
 };
-use crate::core::{docs, editor};
+use crate::core::docs;
+use crate::core::docs::editor;
 use crate::keys;
 use crate::keys::Pane;
 

@@ -3,7 +3,8 @@
 //! what it tells, which goes to the root, but the structure, which the library keeps too, and its
 //! commands.
 use super::{Cmd, Docs, FieldMsg, Out};
-use crate::core::{library, shared, tree};
+use crate::core::docs::{library, tree};
+use crate::core::shared;
 use std::path::Path;
 use std::time::Instant;
 
@@ -58,7 +59,7 @@ impl Docs {
     /// What the tree tells: a command goes on as a command of the group, what a key did in its
     /// filter as the words of a field, the structure to the library, and the rest to the root.
     fn tree_said(&mut self, out: tree::Out, at: shared::At) -> Vec<Out> {
-        use crate::core::tree::Out as TreeOut;
+        use crate::core::docs::tree::Out as TreeOut;
         match out {
             TreeOut::Do(ask) => vec![Out::Do(Cmd::Tree(ask))],
             TreeOut::Typed(typed) => vec![Out::Typed(typed)],

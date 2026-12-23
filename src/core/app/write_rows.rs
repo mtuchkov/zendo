@@ -8,7 +8,7 @@ use crate::core::shared::row_span::cursor_span;
 /// Up or down by rows on the screen, as write mode shows them; the editor's own rows when the
 /// screen has none yet.
 pub(crate) fn write_vertical(app: &mut App, cmds: &mut Commands, delta: isize) {
-    use crate::core::editor::Msg as Edit;
+    use crate::core::docs::editor::Msg as Edit;
     let plan = fit::written(app, Pass::Front);
     let (spans, width) = (&plan.rows.spans, usize::from(plan.col.width));
     let cursor = app.docs.edit_cursor();

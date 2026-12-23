@@ -5,7 +5,7 @@ use super::{
 };
 use crate::core::app::handoff::handoff_command;
 use crate::core::app::{ComposerMsg, chat, cmd, events, fit, side_info, version};
-use crate::core::base_pick::BasePick;
+use crate::core::docs::base_pick::BasePick;
 use crate::core::shared::note::Facts;
 use crate::core::shared::profile::{Names, Profile, kind_of};
 use crate::core::shared::session;

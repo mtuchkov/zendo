@@ -1,7 +1,7 @@
 //! The plain answers of the docs group about the editor in front, with no root (COMP-4).
 use super::Docs;
 use crate::core::docs::Msg;
-use crate::core::editor::{self, DocumentChange, Mode, Say, read};
+use crate::core::docs::editor::{self, DocumentChange, Mode, Say, read};
 use crate::testing::now;
 use crate::text::markdown;
 use std::path::{Path, PathBuf};

@@ -8,7 +8,7 @@ use std::fs;
 use std::path::Path;
 use zendo::core::app::Focus;
 use zendo::core::app::query;
-use zendo::core::find::FindMode;
+use zendo::core::docs::find::FindMode;
 use zendo::runtime::Driver as App;
 
 /// A syntax plugin for the files `*.proto` and `*.pb.txt`.

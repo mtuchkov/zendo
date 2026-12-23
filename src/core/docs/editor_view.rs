@@ -3,7 +3,7 @@
 //! answers that the root needs from the window before the draw. The root names no type of the
 //! editor and reads no part of its model to draw it.
 use super::Docs;
-use crate::core::editor::Pass;
+use crate::core::docs::editor::Pass;
 use crate::core::shared::paint::Mark;
 use crate::core::shared::row_span::WrittenRows;
 use crate::core::shared::theme::Theme;

@@ -3,7 +3,7 @@
 //! answers each from its own model; the decisions are messages of the editor. Each answer that has a
 //! form for one pass is that form for the pass in front (`editor_pass_queries.rs`).
 use super::Docs;
-use crate::core::editor::Pass;
+use crate::core::docs::editor::Pass;
 use crate::core::shared::state::LastDoc;
 use chrono::{DateTime, Local};
 use std::path::{Path, PathBuf};

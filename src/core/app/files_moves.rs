@@ -7,7 +7,8 @@ use crate::core::app::{
     App, Cmd, Commands, FileOp, Path, PathBuf, SafeCmd, cmd, conflict, events, find, info, library,
     tree, version,
 };
-use crate::core::{agent, docs, logs, writes};
+use crate::core::docs::{logs, writes};
+use crate::core::{agent, docs};
 
 /// The runtime gave a new note the file `at`: a file with the name `asked` was there, of a
 /// worktree or of another program. The document, its writes that wait, its undo history and

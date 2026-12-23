@@ -14,10 +14,11 @@ use std::path::{Path, PathBuf};
 use zendo::core::agent::link;
 use zendo::core::app::query;
 use zendo::core::app::{At, Focus, Mode, NEW_KEY, fit, info, input, overlays};
-use zendo::core::editor::read;
+use zendo::core::docs::editor;
+use zendo::core::docs::editor::read;
 use zendo::core::media::music;
 use zendo::core::shared::tree;
-use zendo::core::{agent, app as core_app, editor};
+use zendo::core::{agent, app as core_app};
 use zendo::keys::Pane;
 use zendo::runtime::Driver as App;
 use zendo::setup::config::AgentEnv;
@@ -1480,7 +1481,7 @@ fn model_stamp(app: &core_app::App) -> String {
 // the scroll and the cursor that the same size gives it with no float.
 #[tokio::test]
 async fn the_fit_corrects_the_note_pane_behind_a_float() {
-    use zendo::core::editor::Pass;
+    use zendo::core::docs::editor::Pass;
     let root = repo("float-fit-behind", &files());
     let scrolled = || {
         let mut a = app(&root);

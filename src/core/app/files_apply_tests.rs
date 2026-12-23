@@ -6,14 +6,13 @@ use crate::core::app::SafeCmd;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::{BaseHash, files, files_apply, info, library_said, step, version, worktree};
-use crate::core::find::WorkerCmd;
+use crate::core::docs::find::WorkerCmd;
+use crate::core::docs::{conflicts, editor, find, library, work, writes};
 use crate::core::shared::Ticket;
 use crate::core::shared::note::Note;
 use crate::core::shared::state;
 use crate::core::shared::tree;
-use crate::core::{
-    app, conflicts, docs, editor, find, library, shared as core_shared, ui, work, writes,
-};
+use crate::core::{app, docs, shared as core_shared, ui};
 use crate::keys::Pane;
 use crate::text::decor::Decor;
 use crate::text::editor::SPARE_FROM;
@@ -1883,7 +1882,7 @@ fn a_new_name_typed_as_the_moved_path_stays() {
     // FILES-13, FILES-16 (B4B-310): a new folder or file typed as the very path that the tree
     // moves names the place that the move frees: it stays; a path under a moved folder follows it,
     // with its end `/` (B4B-313).
-    use crate::core::library::TreeAct;
+    use crate::core::docs::library::TreeAct;
     let cases = [
         (
             TreeAct::New { folder: true },
@@ -1982,7 +1981,7 @@ fn the_file_of_a_question_follows_a_move() {
     // FILES-13, FILES-16 (B4B-310, B4B-313): the rename question of `f/a.md` with its name not
     // changed follows the rename of the file, name and all, so `enter` moves nothing; the move
     // question of `f/a.md` to the folder `f` follows the rename of `docs/notes`.
-    use crate::core::library::{TreeAct, prompt::FilePrompt};
+    use crate::core::docs::library::{TreeAct, prompt::FilePrompt};
     let rename = question_then_move(
         TreeAct::File(Some("docs/notes/f/a.md".into()), 'r'),
         (None, 0),

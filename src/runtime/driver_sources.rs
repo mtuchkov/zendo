@@ -5,7 +5,8 @@
 use super::Driver;
 use crate::core::app::query;
 use crate::core::app::{Msg, sub};
-use crate::core::{agent, app, library};
+use crate::core::docs::library;
+use crate::core::{agent, app};
 use crate::runtime::{disk_look, sources};
 use std::time::{Duration, Instant};
 use tokio::time;

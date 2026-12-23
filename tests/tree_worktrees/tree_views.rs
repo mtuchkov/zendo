@@ -13,8 +13,8 @@ use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, info, wake};
+use zendo::core::docs::tree as core_tree;
 use zendo::core::shared::tree::View;
-use zendo::core::tree as core_tree;
 use zendo::runtime::Driver as App;
 
 const STRUCTURE: &str = "[project]\nname = \"x\"\n[[entry]]\npath = \"docs/design\"\nmain = true\n";

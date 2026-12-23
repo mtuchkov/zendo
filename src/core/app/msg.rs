@@ -3,10 +3,11 @@
 //! The runtime brings the time with the message; the core reads no clock (MSG-3).
 use super::{FileOp, KeyEvent, Own, PasteInto, PathBuf, Pointed, Refusal, Saved, Setting, Why};
 use crate::core::app::rekey::Active;
+use crate::core::docs::{base_pick, link_open};
 use crate::core::media;
 use crate::core::{
-    agent, base_pick, codenav, codex_trust, copies, docs, leaving, link_open, look, pointer, rekey,
-    status, syntax_ask, tips, version, watch_limit,
+    agent, codenav, codex_trust, copies, docs, leaving, look, pointer, rekey, status, syntax_ask,
+    tips, version, watch_limit,
 };
 
 /// What can change the state. A message holds data only (MSG-6).

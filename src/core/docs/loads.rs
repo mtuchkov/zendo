@@ -3,10 +3,11 @@
 //! asked later reads after the write in the ordered lane (S75-4); each write keeps its own load
 //! (S75-9), until no write of its path waits (S75-12).
 use super::Docs;
+use crate::core::docs::writes::{Msg as WritesMsg, News, Out as WritesOut};
+use crate::core::docs::{conflicts, editor, library};
 use crate::core::shared::Ticket;
 use crate::core::shared::note::Note;
-use crate::core::writes::{Msg as WritesMsg, News, Out as WritesOut};
-use crate::core::{app, conflicts, editor, library, shared};
+use crate::core::{app, shared};
 use crate::text::shared::Shared;
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -126,7 +127,7 @@ pub(super) fn seen_failed(
 /// command name it the same way (TICKET-6, TICKET-7).
 pub(super) fn task_of(asked: library::Asked) -> app::Task {
     use crate::core::app::Task;
-    use crate::core::library::Asked;
+    use crate::core::docs::library::Asked;
     match asked {
         Asked::Notes => Task::Notes,
         Asked::Marks => Task::Marks,
@@ -141,7 +142,7 @@ pub(super) fn task_of(asked: library::Asked) -> app::Task {
 /// a command of the group, and what a key did in its field as the words of a field.
 pub(super) fn said(docs: &Docs, out: library::Out) -> Vec<super::Out> {
     use crate::core::app::Task;
-    use crate::core::library::{Cmd as LibraryCmd, Out};
+    use crate::core::docs::library::{Cmd as LibraryCmd, Out};
     let cancel =
         |task, ticket: Option<Ticket>| ticket.map(|ticket| super::Out::Cancel { task, ticket });
     match out {

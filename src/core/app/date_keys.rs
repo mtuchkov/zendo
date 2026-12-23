@@ -2,7 +2,8 @@
 //! before every other key while the selector is on (TEXT-15, TEXT-16, TEXT-17).
 use super::{App, Commands, KeyCode, KeyEvent};
 use crate::core::app::{docs_calls, files_apply};
-use crate::core::{docs, editor};
+use crate::core::docs;
+use crate::core::docs::editor;
 use crate::keys;
 use crate::text::editor::DateKey;
 

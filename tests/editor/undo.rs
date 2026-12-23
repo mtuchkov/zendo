@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, overlays};
-use zendo::core::editor;
+use zendo::core::docs::editor;
 use zendo::keys::{Keymap, Pane};
 use zendo::runtime::Driver as App;
 

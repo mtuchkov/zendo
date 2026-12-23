@@ -1,6 +1,6 @@
 //! The lines of the base window (FILES-92, FILES-95).
 use super::{INNER, ROWS, body};
-use crate::core::base_pick::{Answer, BasePick, Cmd, Label, Msg, Out};
+use crate::core::docs::base_pick::{Answer, BasePick, Cmd, Label, Msg, Out};
 use crate::keys::ListAct;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::slice;

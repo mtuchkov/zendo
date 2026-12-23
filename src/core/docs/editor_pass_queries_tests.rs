@@ -1,7 +1,7 @@
 //! The plain answers of the docs group about the editor of one pass, with no root (COMP-4).
 use super::Docs;
 use crate::core::docs::Msg;
-use crate::core::editor::{self, DocumentChange, Pass};
+use crate::core::docs::editor::{self, DocumentChange, Pass};
 use crate::testing::now;
 use crate::text::markdown;
 use std::path::{Path, PathBuf};

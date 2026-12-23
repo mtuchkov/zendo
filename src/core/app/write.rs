@@ -5,7 +5,8 @@ use crate::core::app::{
     chat, docs_calls, files, files_apply, fit, link_open, modes, say, selection, undo, work,
     write_large, write_rows,
 };
-use crate::core::{docs, editor};
+use crate::core::docs;
+use crate::core::docs::editor;
 use crate::keys;
 use crate::keys::WriteAct;
 use crate::text::code;
@@ -67,7 +68,7 @@ fn write_action(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool>
 
 /// The actions that change the text, then the moves.
 fn write_edit(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
-    use crate::core::editor::Msg as Edit;
+    use crate::core::docs::editor::Msg as Edit;
     let page = fit::view_height(app) as isize - 2;
     let rows = [
         (WriteAct::Up, -1),
@@ -137,7 +138,7 @@ fn write_key(app: &mut App, cmds: &mut Commands, k: KeyEvent) -> bool {
 /// A message of the editor: the parent copies what it copies. `Some(edited)`; none when the
 /// action is no edit of the editor.
 fn edit(app: &mut App, cmds: &mut Commands, msg: editor::Msg) -> Option<bool> {
-    use crate::core::editor::Out;
+    use crate::core::docs::editor::Out;
     let mut edited = false;
     for out in docs_calls::docs_update(app, cmds, docs::Msg::Editor(msg)) {
         match out {

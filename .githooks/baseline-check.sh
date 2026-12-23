@@ -30,26 +30,31 @@
 # (tests/governance/app_graph/failure.rs).
 #
 # Issue #229: a new named exception, or an exception of the base with another end (`issue = <n>`
-# or `by_design = "<date>"`) or, in [external_programs], a program that the base did not name,
-# passes only when the body of the pull request has the line, or the item of a list, `Exception
-# approved: <table>.<name>` outside a block of code, which the user reviews, and its end is new:
-# an issue that no exception of the base names, or a date of approval from the date of the base to
-# the day after the head. Once the base has the check of the exceptions
-# (tests/governance/exceptions.rs), a name of a new table and the item of a new number are new
-# exceptions too. The count of the exceptions, `governance_exceptions`, may rise by the approved
-# new exceptions. A pull request that closes an issue that an exception still names fails. CI
-# gives the body in the variable PR_BODY, and the summary of its job lists the approved names; by
-# hand, `--body <file>` gives it.
+# or `by_design = "<date>"`) or a program or a call that the base did not name, passes only when
+# the body of the pull request has the line, or the item of a list, `Exception approved:
+# <table>.<name>` outside a block of code, which the user reviews, and its end is new: an issue
+# that no exception of the base names, or a date of approval from the date of the base to the day
+# after the head. An exception of the base with the same end and another reason or other fields
+# passes with the line alone; an item of [numbers] changes the text of its reason with no line, as
+# its number has a gate of its own (#363, review round 3), but not its place. Once the base has the
+# check of the exceptions (tests/governance/exceptions.rs), a name of a new table and the item of a
+# new number are new exceptions too. The count of the exceptions, `governance_exceptions`, may rise
+# by the approved new exceptions. A pull request that closes an issue that an exception still
+# names fails. CI gives the body in the variable PR_BODY, and the summary of its job lists the
+# approved names; by hand, `--body <file>` gives it.
 #
-# AGENTS.md, Auto approve: an item of [external_programs] whose file moved is no new exception.
-# It passes with no line when git sees the file of an item of the base renamed to its name, from
-# the base to the checkout, with at least 90% of the file alike (`git diff -M90%`, where git takes
-# 50% by default), no baseline of the checkout keeps the old item, the item names no program that
-# the old item did not name, and it has the same reason and the same end: only its key follows the
-# file. Any other new item of the list needs its line, also a move with less of the file alike.
-# The programs of an item are a set of strings: their order, the kind of their quotes, the blanks
-# between them, and a program that leaves need no line; a name that the base does not name, also
-# one that differs only in a blank, a quote or a comma, is new.
+# AGENTS.md, Auto approve: an item of [external_programs] whose file moved is no new exception,
+# and so is an item of any other table whose name is the path of a file (#363, the moves of the
+# pillars). It passes with no line when git sees the file of an item of the base of the same table
+# renamed to its name, from the base to the checkout, with at least 90% of the file alike
+# (`git diff -M90%`, where git takes 50% by default), no baseline of the checkout keeps the old
+# item, the item names no program and no call that the old item did not name, and the rest of the
+# item (its reason, its end and each other field, in their order; a blank outside a string does
+# not count) is that of the old item: only its key follows the file. Any other new item of the
+# table needs its line, also a move with less of the file alike.
+# The programs and the calls of an item are sets of strings: their order, the kind of their
+# quotes, the blanks between them, and a program or a call that leaves need no line; a name that
+# the base does not name, also one that differs only in a blank, a quote or a comma, is new.
 #
 #   .githooks/baseline-check.sh --base <rev> [--body <file>]
 #   .githooks/baseline-check.sh --list    (the files that the check reads, one on each line)
@@ -168,18 +173,75 @@ ends() {
 	' "$1"
 }
 
-# The programs of each named exception of the TOML file $1, one `table.name<TAB>programs` on each
-# line: its list `programs = [...]` as it is written, or empty. The list is read on the line with
-# the text of each string blanked, so that a text in a reason is no list.
-programs() {
-	awk "$ITEM"'
+# The list $2 (`programs` or `calls`) of each named exception of the TOML file $1, one
+# `table.name<TAB>list` on each line: its list `$2 = [...]` as it is written, or empty. The list is
+# read on the line with the text of each string blanked, so that a text in a reason is no list.
+listed() {
+	awk -v field="$2" "$ITEM"'
 		table != "" && /^[ \t]*("[^"]+"|[A-Za-z0-9_.:-]+)[ \t]*=/ {
 			list = ""
-			if (match(blank($0), /[{,][ \t]*programs[ \t]*=[ \t]*\[[^]]*\]/)) {
+			if (match(blank($0), "[{,][ \t]*" field "[ \t]*=[ \t]*\\[[^]]*\\]")) {
 				list = substr($0, RSTART, RLENGTH)
 				sub(/^[^=]*=[ \t]*/, "", list)
 			}
 			print table "." item($0) "\t" list
+		}
+	' "$1"
+}
+
+# The programs of each named exception of the TOML file $1, as `listed` gives them.
+programs() {
+	listed "$1" programs
+}
+
+# The calls of each named exception of the TOML file $1, as `listed` gives them.
+calls() {
+	listed "$1" calls
+}
+
+# The rest of each named exception of the TOML file $1, one `table.name<TAB>rest` on each line:
+# its inline table after the key, without the fields $2 (names joined by `|`, each a list or a
+# string) and their separators, with the field $3, if any, kept as `@` in its place but its value,
+# and without the blanks outside its strings, so that two items with the same fields in the same
+# order and the same form but those have the same rest. The fields are found on the line with the
+# text of each string blanked.
+rests() {
+	awk -v drop="$2" -v hide="${3:-}" "$ITEM"'
+		function field(names) {
+			return "[{,][ \t]*(" names ")[ \t]*=[ \t]*(\\[[^]]*\\]|\"[^\"]*\"|\047[^\047]*\047)"
+		}
+		# Each field of `pattern` leaves `b` and `line`: with `put`, its name and value become `put`
+		# after the separator; without, the field leaves with one separator, its own comma, or the
+		# comma after it when it is the first field. Only separators go, never the text of a string.
+		function cut(pattern, put,    at, len, head) {
+			while (match(b, pattern)) {
+				at = RSTART
+				len = RLENGTH
+				head = substr(b, at, 1)
+				if (put != "") {
+					head = head put
+				} else if (head == ",") {
+					head = ""
+				} else if (match(substr(b, at + len), /^[ \t]*,/)) {
+					len += RLENGTH
+				}
+				b = substr(b, 1, at - 1) head substr(b, at + len)
+				line = substr(line, 1, at - 1) head substr(line, at + len)
+			}
+		}
+		table != "" && /^[ \t]*("[^"]+"|[A-Za-z0-9_.:-]+)[ \t]*=/ {
+			b = blank($0)
+			line = $0
+			cut(field(drop), "")
+			if (hide != "") cut(field(hide), "@")
+			from = index(b, "=") + 1
+			to = 0
+			for (i = length(b); i > 0 && !to; i--) if (substr(b, i, 1) == "}") to = i
+			rest = ""
+			for (i = from; i <= to; i++) {
+				if (substr(b, i, 1) !~ /[ \t]/) rest = rest substr(line, i, 1)
+			}
+			print table "." item($0) "\t" rest
 		}
 	' "$1"
 }
@@ -243,6 +305,9 @@ gather() {
 	: >"$work/base-ends"
 	: >"$work/base-programs"
 	: >"$work/base-reasons"
+	: >"$work/base-calls"
+	: >"$work/base-rests"
+	: >"$work/base-fields"
 	while IFS= read -r file; do
 		[ "$(git cat-file -t "$base:$file")" = blob ] || continue
 		git show "$base:$file" >"$work/base"
@@ -251,6 +316,9 @@ gather() {
 		ends "$work/base" >>"$work/base-ends"
 		programs "$work/base" >>"$work/base-programs"
 		reasons "$work/base" >>"$work/base-reasons"
+		calls "$work/base" >>"$work/base-calls"
+		rests "$work/base" 'programs|calls' >>"$work/base-rests"
+		rests "$work/base" 'programs|calls' reason >>"$work/base-fields"
 		names "$work/base" | f="$file" awk '{ sub(/\..*/, ""); print $0, ENVIRON["f"] }' | sort -u >>"$work/base-tables"
 	done <"$work/base-files"
 	cut -d . -f 2- "$work/base-names" >"$work/base-held"
@@ -510,6 +578,16 @@ admit() {
 	echo "✓ baseline-check: $1 of $2 is approved, with the end $end"
 }
 
+# The check of the exception $1 of the file $2, of which $3 says what changed while its end stayed:
+# it passes when the body of the pull request approves it; the end stays that of the base.
+admit_kept() {
+	if ! grep -qxF -- "$1" "$work/approved"; then
+		echo "✗ $1 of $2 $3. Fix the code in its place; when the user approves the change, add the line \`Exception approved: $1\` to the body of the pull request; its end stays (#229)."
+		return 1
+	fi
+	echo "✓ baseline-check: $1 of $2 is approved, with the end of the base"
+}
+
 # The programs of the list $1 that the list $2 does not name, one on each line as `new: <name>`.
 # Each list is `[...]` of strings, or empty; each program is the text of one string, also with a
 # blank, a quote or a comma, so a name that differs from a name of the base in such a character
@@ -536,9 +614,13 @@ beyond() {
 	'
 }
 
-# The check of the exception $1 of the file $2 that the base held: another end, or in
-# [external_programs] a program that the base did not name, passes only approved (AGENTS.md,
-# Code: a new program needs the approval of the user).
+# The check of the exception $1 of the file $2 that the base held, in each table (#229; AGENTS.md,
+# Code: a new program needs the approval of the user): another end, or a program or a call that
+# the base did not name, passes only approved with a new end; another reason, or another rest of
+# the item as written (a field more or less, another value, another order of the fields, the place
+# of the reason too, or another form), passes approved with the end of the base. A program or a
+# call that leaves, also with its whole field, needs no line, and an item of [numbers] changes the
+# text of its reason freely: its number has a gate of its own, it does not rise.
 changed() {
 	now=$(end_of "$1")
 	before=$(base_end "$1")
@@ -546,11 +628,24 @@ changed() {
 		admit "$1" "$2" "has the end ${now:-none}, and the base has ${before:-none}"
 		return
 	fi
-	[ "${1%%.*}" = external_programs ] || return 0
-	now=$(value_of "$1" "$work/programs")
-	before=$(base_of "$1" "$work/base-programs")
-	if [ -n "$(beyond "$now" "$before")" ]; then
-		admit "$1" "$2" "has the programs ${now:-none}, and the base has ${before:-none}"
+	for list in programs calls; do
+		now=$(value_of "$1" "$work/$list")
+		before=$(base_of "$1" "$work/base-$list")
+		if [ -n "$(beyond "$now" "$before")" ]; then
+			admit "$1" "$2" "has the $list ${now:-none}, and the base has ${before:-none}"
+			return
+		fi
+	done
+	now=$(value_of "$1" "$work/reasons")
+	before=$(base_of "$1" "$work/base-reasons")
+	if [ "${1%%.*}" != numbers ] && [ "$now" != "$before" ]; then
+		admit_kept "$1" "$2" "has the reason ${now:-none}, and the base has ${before:-none}"
+		return
+	fi
+	now=$(value_of "$1" "$work/fields")
+	before=$(base_of "$1" "$work/base-fields")
+	if [ "$now" != "$before" ]; then
+		admit_kept "$1" "$2" "has the fields ${now:-none}, and the base has ${before:-none}"
 	fi
 }
 
@@ -559,19 +654,18 @@ value_of() {
 	awk -F "$tab" -v n="$1" '$1 == n { print $2; exit }' "$2"
 }
 
-# True when the item $1 of [external_programs] of the baseline file whose programs and reasons are
-# in $work/programs and $work/reasons follows the move of its file (AGENTS.md, Auto approve): git
-# sees the file of the item $old of the base renamed to its name, no baseline of the checkout
-# keeps $old, the item names no program that $old did not name, and it has the same reason and
-# end.
+# True when the item $1 of a table of the baseline file whose lists and rests are in $work
+# follows the move of its file (AGENTS.md, Auto approve; #363): its name is a path that git sees
+# renamed from the file of the item $old of the same table of the base, no baseline of the
+# checkout keeps $old, the item names no program and no call that $old did not name, and the rest
+# of the item, with its reason and its end, is the rest of $old: only its key follows the file.
 moved() {
-	[ "${1%%.*}" = external_programs ] || return 1
 	path=$(awk -F "$tab" -v p="${1#*.}" '$1 ~ /^R/ && $3 == p { print $2; exit }' "$work/renames")
-	old=external_programs.$path
+	old=${1%%.*}.$path
 	[ -n "$path" ] && grep -qxF -- "$old" "$work/base-names" && ! grep -qxF -- "$old" "$work/head-names" || return 1
 	added=$(beyond "$(value_of "$1" "$work/programs")" "$(value_of "$old" "$work/base-programs")")
-	[ -z "$added" ] && [ "$(value_of "$1" "$work/reasons")" = "$(value_of "$old" "$work/base-reasons")" ] &&
-		[ "$(end_of "$1")" = "$(value_of "$old" "$work/base-ends")" ]
+	added=$added$(beyond "$(value_of "$1" "$work/calls")" "$(value_of "$old" "$work/base-calls")")
+	[ -z "$added" ] && [ "$(value_of "$1" "$work/rests")" = "$(value_of "$old" "$work/base-rests")" ]
 }
 
 # True when the item $1 of [numbers] is the start of a new key: the base has no value of it, and
@@ -605,6 +699,9 @@ check_file() {
 	ends "$file" >"$work/ends"
 	programs "$file" >"$work/programs"
 	reasons "$file" >"$work/reasons"
+	calls "$file" >"$work/calls"
+	rests "$file" 'programs|calls' >"$work/rests"
+	rests "$file" 'programs|calls' reason >"$work/fields"
 	while read -r key value; do
 		was=$(was "$file" "$key")
 		if [ -n "$was" ] && [ "$key" = governance_exceptions ]; then

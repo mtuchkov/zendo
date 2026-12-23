@@ -11,12 +11,13 @@ use std::time::Duration;
 use std::{env, fs, process};
 use zendo::core::app::query;
 use zendo::core::app::{Config, Mode, work};
+use zendo::core::docs::work::ENGAGED;
 use zendo::core::docs::{PlainMsg, WorkPlain};
-use zendo::core::work::ENGAGED;
 
+use zendo::core::agent;
 use zendo::core::agent::reviews::Reviews;
 use zendo::core::agent::{jobs, recaps};
-use zendo::core::{agent, editor};
+use zendo::core::docs::editor;
 use zendo::docs::delta;
 use zendo::runtime::{Driver as App, test_folder};
 

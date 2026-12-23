@@ -3,7 +3,8 @@ use super::{App, ask_head_of, mark_tree, names_said};
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{Commands, Mode, Own, Task, files_apply, step, tree as app_tree};
-use crate::core::{app, docs, editor, library, tree as core_tree, work};
+use crate::core::docs::{editor, library, tree as core_tree, work};
+use crate::core::{app, docs};
 use crate::testing;
 use std::mem;
 use std::path::PathBuf;
@@ -147,8 +148,8 @@ fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
 #[test]
 fn the_delta_reads_main_for_the_main_base() {
     use crate::core::app::Cmd;
+    use crate::core::docs::work::{Cmd as WorkCmd, Msg as WorkMsg};
     use crate::core::shared::tree::base::Rev;
-    use crate::core::work::{Cmd as WorkCmd, Msg as WorkMsg};
     let mut app = tests::app();
     let mut cmds = Commands::default();
     let work = |app: &mut App, cmds: &mut Commands, msg| {
@@ -201,7 +202,7 @@ fn the_delta_reads_main_for_the_main_base() {
 // there is nothing to ask about, and changes open the chat with them.
 #[test]
 fn the_changes_of_the_note_reach_the_chat_through_the_docs_group() {
-    use crate::core::work::News;
+    use crate::core::docs::work::News;
     let mut app = tests::app();
     let told = |diff: &str| {
         app::Msg::docs(News::Told {

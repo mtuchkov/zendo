@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Item, Mode};
-use zendo::core::editor::read;
-use zendo::core::{editor, tree};
+use zendo::core::docs::editor::read;
+use zendo::core::docs::{editor, tree};
 use zendo::runtime::Driver as App;
 
 const DESIGN: &str = "docs/design.md";

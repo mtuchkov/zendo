@@ -3,11 +3,12 @@
 //! agent session; each step writes the open document into the active tab (TABS-3, TABS-4, TABS-13).
 use super::{App, Cmd, Commands, Focus, Pass, Path, PathBuf, Place, Pointed, Target, Why};
 use crate::core::app::{cmd, docs_calls, files, files_apply, find, info, jumps, version};
+use crate::core::docs;
+use crate::core::docs::tabs as core_tabs;
+use crate::core::docs::tabs::{Out as TabsOut, SessionMsg as TabsMsg, Tabs};
 use crate::core::shared::disk::Source;
 use crate::core::shared::state;
 use crate::core::shared::state::LastDoc;
-use crate::core::tabs::{Out as TabsOut, SessionMsg as TabsMsg, Tabs};
-use crate::core::{docs, tabs as core_tabs};
 use crate::keys;
 
 /// A change of the tabs of the note pane (docs/zendo/panes/tabs.md).

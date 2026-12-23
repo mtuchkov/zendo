@@ -12,9 +12,10 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 use zendo::core::app::query;
 use zendo::core::app::{Cmd, Msg};
-use zendo::core::find::{FindMode, WorkerCmd as FindCmd};
+use zendo::core::docs;
+use zendo::core::docs::find;
+use zendo::core::docs::find::{FindMode, WorkerCmd as FindCmd};
 use zendo::core::shared::find_grep::{Hit, Out};
-use zendo::core::{docs, find};
 use zendo::runtime::Driver as App;
 
 fn alt(a: &mut App, c: char) {

@@ -58,8 +58,8 @@ fn components() -> Vec<(Vec<String>, Vec<PathBuf>)> {
         .filter(|name| !name.ends_with("_tests") && !NOT_COMPONENTS.contains(&name.as_str()))
         .collect();
     names.sort();
-    // A file that a component includes with `#[path]` (`tabs_saved.rs` of `tabs`) is a
-    // part of it, not a component of its own.
+    // A file that a component includes with `#[path]` is a part of it, not a component of its
+    // own.
     let included = |name: &String| {
         names.iter().any(|other| {
             other != name
@@ -731,16 +731,16 @@ fn each_answer_of_a_command_goes_into_a_latest() {
     // `pending` and `watched` (TICKET-1).
     let named = [
         (
-            "src/core/docs/loads.rs: Loads._",
-            "the load that waited when each write was asked: no answer goes into it, it names the load whose answer a write makes old",
-        ),
-        (
-            "src/core/editor/geometry_notes.rs: Annotated.ticket",
+            "src/core/docs/editor/geometry_notes.rs: Annotated.ticket",
             "an answer of the annotations carries the ticket of its ask; the `Latest` of the writer checks it",
         ),
         (
-            "src/core/editor/writer_notes.rs: Asks.asked",
+            "src/core/docs/editor/writer_notes.rs: Asks.asked",
             "the ask that waits beside its `Latest<()>`, with the version of the text it is for",
+        ),
+        (
+            "src/core/docs/loads.rs: Loads._",
+            "the load that waited when each write was asked: no answer goes into it, it names the load whose answer a write makes old",
         ),
     ];
     let mut files = Vec::new();
@@ -780,7 +780,7 @@ fn answers_of_the_runtime() -> Vec<String> {
         .collect();
     let mut files = Vec::new();
     sources(Path::new("src/runtime"), &mut files);
-    // `zendo::core::library::Msg::` is no `Msg::`: the char before the name ends a word.
+    // `zendo::core::docs::library::Msg::` is no `Msg::`: the char before the name ends a word.
     let named = |text: &str| -> Vec<String> {
         text.match_indices("Msg::")
             .filter(|(at, _)| {
@@ -841,7 +841,7 @@ fn names_a_ticket(ty: &syn::Type) -> bool {
 /// `Box` and `Why`, `crate::core::media::music::Msg` names `core::media::music::Msg`, and
 /// `crate::docs::grep::Out` names none. A path that starts with a name of a `use` item of the
 /// file, `uses`, starts with the path of that item: `link_open::News` with
-/// `use crate::core::link_open;` names `core::link_open::News` (issue #304).
+/// `use crate::core::docs::link_open;` names `core::docs::link_open::News` (issue #304).
 fn type_names(ty: &syn::Type, uses: &BTreeMap<String, Vec<String>>) -> Vec<String> {
     struct Names<'a>(Vec<String>, &'a BTreeMap<String, Vec<String>>);
     impl<'ast> Visit<'ast> for Names<'_> {
@@ -1112,9 +1112,9 @@ fn a_path_of_the_core_names_the_type_of_its_own_module() {
         "the music has no message with a ticket"
     );
     assert_eq!(
-        parts(syn::parse_quote!(crate::core::tabs::whose::Msg)),
+        parts(syn::parse_quote!(crate::core::docs::tabs::whose::Msg)),
         1,
-        "the message of the colors of the tabs, which `tabs` mounts with `#[path]`, holds a ticket"
+        "the message of the colors of the tabs, a module of `tabs`, holds a ticket"
     );
     assert_eq!(
         parts(syn::parse_quote!(crate::core::app::Why)),
@@ -1128,11 +1128,13 @@ fn a_path_of_the_core_names_the_type_of_its_own_module() {
     );
     let uses = BTreeMap::from([(
         "link_open".to_string(),
-        ["crate", "core", "link_open"].map(String::from).to_vec(),
+        ["crate", "core", "docs", "link_open"]
+            .map(String::from)
+            .to_vec(),
     )]);
     assert_eq!(
         type_names(&syn::parse_quote!(link_open::News), &uses),
-        ["core::link_open::News"],
+        ["core::docs::link_open::News"],
         "a path from the name of a `use` (issue #304)"
     );
     assert!(

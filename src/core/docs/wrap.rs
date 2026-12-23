@@ -3,7 +3,7 @@
 //! `impl` is written by hand: the graph of the app sees an `impl` as an item, not one that a
 //! macro writes.
 use super::{Cmd, News, PlainMsg, large};
-use crate::core::{conflicts, editor, find, library, tabs, tree, work, writes};
+use crate::core::docs::{conflicts, editor, find, library, tabs, tree, work, writes};
 
 impl From<editor::News> for News {
     fn from(news: editor::News) -> Self {

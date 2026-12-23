@@ -196,7 +196,7 @@ origin/main HEAD` (`main` has no perf test, and the test of the stack needs its 
 
 - #363 steps 2–6: in work; `fix-graph-parent-reads/pillars-structure.diff` is applied pillar by
   pillar (Media first, `refactor/pillars-media`; then Code navigation, `refactor/pillars-codenav`;
-  then Agent, `refactor/pillars-agent`).
+  then Agent, `refactor/pillars-agent`; then Documents, `refactor/pillars-docs`).
   Step 3 (guard 1) must narrow what the Media pillar exposes today: `pub mod music` of
   `src/runtime/media/mod.rs` gives `Speaker` to `services` and `doctor` (PILLAR-17), and
   `Sound::attention()` / `music()` expose the child models for the tests (PILLAR-4). The rules hold
@@ -205,6 +205,10 @@ origin/main HEAD` (`main` has no perf test, and the test of the stack needs its 
   both modules of `src/runtime/codenav/mod.rs`. Agent declares each child `pub mod` in
   `src/core/agent/mod.rs`: the integration tests, the runtime or the root name each one, and the
   unused items of `images`, `meta`, `agent_log` and `chat_input` warn as dead code when narrower.
+  Documents declares each child `pub mod` in `src/core/docs/mod.rs`: the integration tests or the
+  doc tests name most; `large` and `logs` warn as dead code when narrower. `src/runtime/docs/mod.rs`
+  keeps `pub` the five modules that were `pub` (`large_save`, `range_read`, `range_scan`,
+  `tree_git_base`, `tree_git_read`) and `pub(crate)` `find`.
   The door check (`the_parents_open_no_door_into_their_children` of `core_update.rs`) names its
   parents by hand: the list lacks `Sound`, `CodeNav` and `Leaving` (0 doors today) and cannot take
   `Look` by name (two other structs are named `Look`); guard 1 should derive it from the groups.

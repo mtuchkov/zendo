@@ -14,8 +14,8 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, ViewMsg, note_tabs};
 use zendo::core::shared::agent;
 
-use zendo::core::editor;
-use zendo::core::editor::Msg as EditorMsg;
+use zendo::core::docs::editor;
+use zendo::core::docs::editor::Msg as EditorMsg;
 use zendo::runtime::Driver as App;
 
 /// A repository of this test in a folder of its own, without what an earlier run left.

@@ -1,4 +1,4 @@
-//! The root side of the work on a document, the component `core::work` under the docs group
+//! The root side of the work on a document, the component `core::docs::work` under the docs group
 //! (COMP-3, COMP-7): the root names the messages of the work here and in `app::delta`, the root
 //! side of the delta pane. It gives the work the visits and the recaps of the heads, asks it for
 //! the base, and does what the work tells: the focus, the commands, a visit that counted in the
@@ -35,10 +35,11 @@ use crate::core::app::{
     App, Commands, ComposerMsg, DELTA_QUESTION, Focus, Task, chat, cmd, events, files_apply, fit,
     info, library, side_info, tree,
 };
+use crate::core::docs::work;
 use crate::core::shared::agent::Cmd;
 use crate::core::shared::state::{Recap, Snapshot};
 use crate::core::shared::{RECAP_PREFIX, RecapInput};
-use crate::core::{agent, app, docs, ui, work};
+use crate::core::{agent, app, docs, ui};
 use crate::docs::delta;
 use crate::text::decor::DeltaText;
 use crate::text::fnv;
@@ -259,7 +260,7 @@ pub(crate) fn base_moved(app: &mut App, cmds: &mut Commands) {
 /// heads: the note on the screen, in read mode and in write mode, and the note of the preview of
 /// find, each at its width. The view takes the rows and renders none (VIEW-4, S81-121).
 pub(crate) fn lay_recaps(app: &mut App, cmds: &mut Commands) {
-    use crate::core::editor::Pass;
+    use crate::core::docs::editor::Pass;
     if !app.state.show_recap {
         return;
     }
@@ -306,7 +307,7 @@ pub(crate) fn work_msg(app: &mut App, cmds: &mut Commands, msg: work::Msg) {
 /// goes to the runtime in the order of the step, a visit that counted is kept, and the changes of
 /// the note go to the chat (COMP-3).
 pub(crate) fn work_said(app: &mut App, cmds: &mut Commands, out: work::Out) {
-    use crate::core::work::Out;
+    use crate::core::docs::work::Out;
     match out {
         Out::Open(open) => app.focus = if open { Focus::Delta } else { Focus::Note },
         Out::Do(ask) => cmds.push(app::Cmd::docs(ask)),

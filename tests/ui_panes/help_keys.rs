@@ -6,7 +6,8 @@ use std::fs;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, ViewMsg, overlays};
 
-use zendo::core::{agent, editor};
+use zendo::core::agent;
+use zendo::core::docs::editor;
 use zendo::keys::Pane;
 use zendo::runtime::Driver;
 

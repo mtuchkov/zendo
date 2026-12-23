@@ -25,10 +25,10 @@ mod terminal_mouse;
 pub mod wake;
 use crate::core::agent::Agent;
 pub(crate) use crate::core::agent::chat_input::composer;
-use crate::core::base_pick::BasePick;
 use crate::core::codenav::CodeNav;
+use crate::core::docs::base_pick::BasePick;
+use crate::core::docs::link_open::LinkOpen;
 use crate::core::leaving::Leaving;
-use crate::core::link_open::LinkOpen;
 use crate::core::look::Look;
 use crate::core::media::Sound;
 use crate::core::rekey::Rekey;
@@ -112,10 +112,10 @@ pub use crate::core::agent::transcript::Threads;
 pub use crate::core::agent::transcript::{
     ATTACH_EVERY, CHAT_KEY, NEW_KEY, SESSIONS, Thread, session_key,
 };
-pub use crate::core::editor::Float;
-pub use crate::core::editor::Mode;
-pub use crate::core::editor::Say;
-pub use crate::core::editor::{Draft, Pass, Pos, Reader, Writer};
+pub use crate::core::docs::editor::Float;
+pub use crate::core::docs::editor::Mode;
+pub use crate::core::docs::editor::Say;
+pub use crate::core::docs::editor::{Draft, Pass, Pos, Reader, Writer};
 pub use crate::core::help::KeyHelp;
 pub use crate::core::pointer::{
     Context as PointerContext, Msg as PointerMsg, Out as PointerOut, Pointer,

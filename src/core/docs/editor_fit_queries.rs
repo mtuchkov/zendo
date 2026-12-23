@@ -3,7 +3,7 @@
 //! read view that the editor decides. The root makes the keys of the rows and sends the messages;
 //! the editor answers each from its own model.
 use super::Docs;
-use crate::core::editor::{Pass, read};
+use crate::core::docs::editor::{Pass, read};
 use std::path::Path;
 
 /// A row of the rows of a document and its place in the text (DOC-25).

@@ -717,9 +717,52 @@ fn a_changed_end_of_an_exception_of_the_base_needs_its_approval() {
         &dir,
         "Exception approved: tea_b_kept.x::Msg::Key",
     ));
+    // Another reason is a change of the exception too (defect found in the review of #363, R-2):
+    // the user approves it, and its end stays (review round 3, F-1).
     let text = GRAPH.replace("reason = \"input\"", "reason = \"the input\"");
     write(&dir, "tests/graph-baseline.toml", &text);
+    fails_with(
+        &check_with_body(&dir, ""),
+        "tea_b_kept.x::Msg::Key of tests/graph-baseline.toml has the reason \"the input\", and the base has \"input\"",
+    );
+    passes(&check_with_body(
+        &dir,
+        "Exception approved: tea_b_kept.x::Msg::Key",
+    ));
+}
+
+#[test]
+fn a_number_that_goes_down_with_another_reason_needs_no_line() {
+    // #363, review round 3, F-1: a number has its own gate, it does not rise; the burn-down of a
+    // number rewords the reason of its item in [numbers] with no line, as `parent_doors` 4 to 3
+    // did in 4758d02c.
+    let dir = repo_229("burn-down");
+    let text = GRAPH_229
+        .replace("tea_b = 2\n", "tea_b = 1\n")
+        .replace("reason = \"b\"", "reason = \"b, one left\"");
+    write(&dir, "tests/graph-baseline.toml", &text);
     passes(&check_with_body(&dir, ""));
+    // A field more is a change of the item, which the user approves (review round 4, N-2).
+    let field = text.replace(
+        "tea_b = { reason = \"b, one left\", issue = 187 }",
+        "tea_b = { reason = \"b, one left\", issue = 187, scope = \"x\" }",
+    );
+    write(&dir, "tests/graph-baseline.toml", &field);
+    fails_with(
+        &check_with_body(&dir, ""),
+        "numbers.tea_b of tests/graph-baseline.toml has the fields",
+    );
+    passes(&check_with_body(&dir, "Exception approved: numbers.tea_b"));
+    // Its end is a change that the user approves, as in each table.
+    let text = text.replace(
+        "tea_b = { reason = \"b, one left\", issue = 187 }",
+        "tea_b = { reason = \"b, one left\", issue = 240 }",
+    );
+    write(&dir, "tests/graph-baseline.toml", &text);
+    fails_with(
+        &check_with_body(&dir, ""),
+        "numbers.tea_b of tests/graph-baseline.toml has the end issue 240, and the base has issue 187",
+    );
 }
 
 #[test]
@@ -1283,26 +1326,38 @@ fn a_moved_file_of_external_programs_with_another_reason_needs_its_approval() {
     );
 }
 
-#[test]
-fn a_moved_file_of_own_writes_needs_its_approval() {
-    // AGENTS.md, Auto approve: the rule covers [external_programs] only; a moved file of another
-    // list is a new exception of #229.
-    let list = "# The lists.\n[own_writes]\n\"src/a/out.rs\" = { reason = \"the sound\", by_design = \"2026-11-20\" }\n";
-    let dir = repo_with(
-        "moved-own-writes",
+/// The list of the files that write the files of zendo at the base, a list of files with a reason
+/// other than [external_programs].
+const OWN: &str = "# The lists.\n[own_writes]\n\"src/a/out.rs\" = { reason = \"the sound\", by_design = \"2026-11-20\" }\n";
+
+/// A repository whose base knows the exceptions of #229 and has the list `OWN` with its file.
+fn repo_own(name: &str) -> PathBuf {
+    repo_with(
+        name,
         &[
-            ("tests/lists-baseline.toml", list),
+            ("tests/lists-baseline.toml", OWN),
             ("src/a/out.rs", OUT),
             ("tests/governance/exceptions.rs", "// #229\n"),
         ],
+    )
+}
+
+#[test]
+fn a_moved_file_of_another_list_keeps_its_item_with_no_approval() {
+    // #363, gate of the move of a pillar: the key of an item of any list of files with a reason
+    // follows a move of its file, as in [external_programs], when the reason and the end stay.
+    let dir = repo_own("moved-own-writes");
+    move_out(&dir, &OWN.replace("src/a/out.rs", "src/b/out.rs"));
+    let out = check_with_body(&dir, "");
+    passes(&out);
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        text.contains(
+            "own_writes.src/b/out.rs of tests/lists-baseline.toml follows the move of src/a/out.rs"
+        ),
+        "{text}"
     );
-    move_out(&dir, &list.replace("src/a/out.rs", "src/b/out.rs"));
-    fails_with(
-        &check_with_body(&dir, ""),
-        "own_writes.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
-    );
-    // The file is in both lists, with no program named and the same reason and end: only the
-    // table of the item tells the two moves apart.
+    // The file is in two lists: each item follows its own move.
     let both = "# The lists.\n[external_programs]\n\"src/a/out.rs\" = { programs = [], reason = \"the sound\", by_design = \"2026-11-20\" }\n\n[own_writes]\n\"src/a/out.rs\" = { reason = \"the sound\", by_design = \"2026-11-20\" }\n";
     let dir = repo_with(
         "moved-both-lists",
@@ -1314,15 +1369,337 @@ fn a_moved_file_of_own_writes_needs_its_approval() {
     );
     move_out(&dir, &both.replace("src/a/out.rs", "src/b/out.rs"));
     let out = check_with_body(&dir, "");
-    fails_with(
-        &out,
-        "own_writes.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+    passes(&out);
+    let text = String::from_utf8_lossy(&out.stdout);
+    for table in ["external_programs", "own_writes"] {
+        assert!(
+            text.contains(&format!(
+                "{table}.src/b/out.rs of tests/lists-baseline.toml follows the move of src/a/out.rs"
+            )),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn a_moved_file_of_another_list_with_another_reason_or_end_needs_its_approval() {
+    // #363: only the key follows the file; another reason or another end is a change of the item,
+    // which the user approves (#229).
+    let named = "own_writes.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have";
+    let moved = OWN.replace("src/a/out.rs", "src/b/out.rs");
+    let dir = repo_own("moved-own-reason");
+    move_out(&dir, &moved.replace("the sound", "the sound and more"));
+    fails_with(&check_with_body(&dir, ""), named);
+    let dir = repo_own("moved-own-end");
+    move_out(&dir, &moved.replace("2026-11-20", "2026-11-21"));
+    fails_with(&check_with_body(&dir, ""), named);
+}
+
+#[test]
+fn a_new_file_of_another_list_needs_its_approval() {
+    // #229: an item of a list of files whose file git does not see renamed from the file of an
+    // item of the base is a new exception.
+    let dir = repo_own("new-own-writes");
+    write(&dir, "src/c/new.rs", "fn new() {}\n");
+    write(
+        &dir,
+        "tests/lists-baseline.toml",
+        &format!(
+            "{OWN}\"src/c/new.rs\" = {{ reason = \"the sound\", by_design = \"2026-11-20\" }}\n"
+        ),
     );
+    commit(&dir, "new");
+    fails_with(
+        &check_with_body(&dir, ""),
+        "own_writes.src/c/new.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+    );
+}
+
+/// The list of the system calls of a file at the base, a list of files with a set of calls.
+const CALLS: &str = "# The lists.\n[system_calls]\n\"src/a/out.rs\" = { calls = [\"rustix::fs::OFlags\", \"rustix::fs::fcntl_getfl\"], reason = \"the output\", by_design = \"2026-11-20\" }\n";
+
+/// A repository whose base knows the exceptions of #229 and has the list `CALLS` with its file.
+fn repo_calls(name: &str) -> PathBuf {
+    repo_with(
+        name,
+        &[
+            ("tests/lists-baseline.toml", CALLS),
+            ("src/a/out.rs", OUT),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    )
+}
+
+#[test]
+fn a_moved_item_with_a_new_call_needs_its_approval() {
+    // #363, review R-1: only the key follows the file; a call that the old item did not name is a
+    // new exception, as a new program is (#229).
+    let dir = repo_calls("moved-new-call");
+    let list = CALLS.replace("src/a/out.rs", "src/b/out.rs").replace(
+        "\"rustix::fs::fcntl_getfl\"]",
+        "\"rustix::fs::fcntl_getfl\", \"rustix::fs::open\"]",
+    );
+    move_out(&dir, &list);
+    fails_with(
+        &check_with_body(&dir, ""),
+        "system_calls.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+    );
+}
+
+#[test]
+fn a_moved_item_with_fewer_calls_keeps_its_item_with_no_approval() {
+    // #363, review R-1: the calls are a set that may shrink with the move, as the programs.
+    let dir = repo_calls("moved-fewer-calls");
+    let list = CALLS
+        .replace("src/a/out.rs", "src/b/out.rs")
+        .replace(", \"rustix::fs::fcntl_getfl\"]", "]");
+    move_out(&dir, &list);
+    let out = check_with_body(&dir, "");
+    passes(&out);
     let text = String::from_utf8_lossy(&out.stdout);
     assert!(
-        text.contains("external_programs.src/b/out.rs of tests/lists-baseline.toml follows the move of src/a/out.rs"),
+        text.contains("system_calls.src/b/out.rs of tests/lists-baseline.toml follows the move of src/a/out.rs"),
         "{text}"
     );
+}
+
+#[test]
+fn a_moved_item_with_another_field_needs_its_approval() {
+    // #363, review R-1: the whole item but its key, its programs and its calls stays as it was at
+    // the base, also a field that a list adds later.
+    let dir = repo_own("moved-new-field");
+    let list = OWN
+        .replace("src/a/out.rs", "src/b/out.rs")
+        .replace(" }", ", scope = \"all\" }");
+    move_out(&dir, &list);
+    fails_with(
+        &check_with_body(&dir, ""),
+        "own_writes.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+    );
+    // A blank more or less is no change.
+    let dir = repo_own("moved-blanks");
+    move_out(
+        &dir,
+        &OWN.replace("src/a/out.rs", "src/b/out.rs")
+            .replace("{ reason = ", "{reason =  "),
+    );
+    passes(&check_with_body(&dir, ""));
+}
+
+#[test]
+fn a_moved_file_whose_item_changes_its_list_needs_its_approval() {
+    // #363, review R-4: the item follows the file only in its own list; an item of another list
+    // at the new path is a new exception.
+    let base = "# The lists.\n[own_writes]\n\"src/a/out.rs\" = { reason = \"the sound\", by_design = \"2026-11-20\" }\n\n[rename_writes]\n\"src/z.rs\" = { reason = \"a move\", by_design = \"2026-11-20\" }\n";
+    let dir = repo_with(
+        "moved-other-list",
+        &[
+            ("tests/lists-baseline.toml", base),
+            ("src/a/out.rs", OUT),
+            ("src/z.rs", "fn z() {}\n"),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    );
+    let head = "# The lists.\n[own_writes]\n\n[rename_writes]\n\"src/b/out.rs\" = { reason = \"the sound\", by_design = \"2026-11-20\" }\n\"src/z.rs\" = { reason = \"a move\", by_design = \"2026-11-20\" }\n";
+    move_out(&dir, head);
+    fails_with(
+        &check_with_body(&dir, ""),
+        "rename_writes.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+    );
+}
+
+#[test]
+fn a_held_item_with_another_reason_needs_its_approval() {
+    // #229 (defect found in the review of #363, R-2): an item of any list that the base holds
+    // changes its reason only with the approval of the user, as it changes its end.
+    let dir = repo_own("held-reason");
+    write(
+        &dir,
+        "tests/lists-baseline.toml",
+        &OWN.replace("the sound", "another"),
+    );
+    commit(&dir, "reason");
+    fails_with(
+        &check_with_body(&dir, ""),
+        "own_writes.src/a/out.rs of tests/lists-baseline.toml has the reason \"another\", and the base has \"the sound\"",
+    );
+}
+
+#[test]
+fn a_number_with_a_literal_reason_rewords_it_with_no_line() {
+    // #363, review round 4, N-2: a reason in literal quotes is a reason too.
+    let base = GRAPH_229.replace("tea_b = { reason = \"b\"", "tea_b = { reason = 'b'");
+    let dir = repo_with(
+        "burn-down-literal",
+        &[
+            ("tests/graph-baseline.toml", &base),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    );
+    let text = base
+        .replace("tea_b = 2\n", "tea_b = 1\n")
+        .replace("reason = 'b'", "reason = 'b, one left'");
+    write(&dir, "tests/graph-baseline.toml", &text);
+    passes(&check_with_body(&dir, ""));
+}
+
+#[test]
+fn a_held_item_that_drops_a_whole_list_needs_no_line() {
+    // #363, review round 4, N-1: a program or a call that leaves needs no line, also when its
+    // whole field leaves, as the first of two lists at the start of the item.
+    let base = "# The lists.\n[system_calls]\n\"src/a/out.rs\" = { programs = [], calls = [\"rustix::fs::OFlags\"], reason = \"the output\", by_design = \"2026-11-20\" }\n";
+    let dir = repo_with(
+        "held-drop-list",
+        &[
+            ("tests/lists-baseline.toml", base),
+            ("src/a/out.rs", OUT),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    );
+    let dropped = base.replace("programs = [], ", "");
+    write(&dir, "tests/lists-baseline.toml", &dropped);
+    commit(&dir, "drop programs");
+    passes(&check_with_body(&dir, ""));
+    let dir = repo_calls("held-drop-calls");
+    let dropped = CALLS.replace(
+        "calls = [\"rustix::fs::OFlags\", \"rustix::fs::fcntl_getfl\"], ",
+        "",
+    );
+    write(&dir, "tests/lists-baseline.toml", &dropped);
+    commit(&dir, "drop calls");
+    passes(&check_with_body(&dir, ""));
+    // A whole list at the end of the item (review round 5, N5-2).
+    let base = "# The lists.\n[system_calls]\n\"src/a/out.rs\" = { reason = \"the output\", by_design = \"2026-11-20\", calls = [] }\n";
+    let dir = repo_with(
+        "held-drop-last",
+        &[
+            ("tests/lists-baseline.toml", base),
+            ("src/a/out.rs", OUT),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    );
+    write(
+        &dir,
+        "tests/lists-baseline.toml",
+        &base.replace(", calls = []", ""),
+    );
+    commit(&dir, "drop the last list");
+    passes(&check_with_body(&dir, ""));
+}
+
+#[test]
+fn the_commas_inside_a_string_are_its_text() {
+    // #363, review round 5, N5-1: only the separators of a field that leaves the comparison go;
+    // the commas of the text of a string stay, on a move and in place.
+    // Each pair of a comma with another comma or a brace is text (wrap-up review, W-1).
+    let pairs = [
+        ("moved-commas", "the sound,, here", "the sound, here"),
+        ("moved-brace-comma", "the sound {, here", "the sound { here"),
+        ("moved-comma-brace", "the sound ,} here", "the sound } here"),
+    ];
+    for (name, was, now) in pairs {
+        let base = OWN.replace("the sound", was);
+        let dir = repo_with(
+            name,
+            &[
+                ("tests/lists-baseline.toml", &base),
+                ("src/a/out.rs", OUT),
+                ("tests/governance/exceptions.rs", "// #229\n"),
+            ],
+        );
+        move_out(
+            &dir,
+            &base
+                .replace("src/a/out.rs", "src/b/out.rs")
+                .replace(was, now),
+        );
+        fails_with(
+            &check_with_body(&dir, ""),
+            "own_writes.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+        );
+    }
+    let base = OWN.replace(" }", ", note = \"a,,b\" }");
+    let dir = repo_with(
+        "held-commas",
+        &[
+            ("tests/lists-baseline.toml", &base),
+            ("src/a/out.rs", OUT),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    );
+    write(
+        &dir,
+        "tests/lists-baseline.toml",
+        &base.replace("a,,b", "a,b"),
+    );
+    commit(&dir, "note");
+    fails_with(
+        &check_with_body(&dir, ""),
+        "own_writes.src/a/out.rs of tests/lists-baseline.toml has the fields",
+    );
+}
+
+#[test]
+fn a_held_item_whose_reason_moves_needs_its_approval() {
+    // #363, review round 4, N-3: in place as on a move, the fields keep their order as written,
+    // also the place of the reason; its text alone is free in [numbers].
+    let dir = repo_own("held-order");
+    write(
+        &dir,
+        "tests/lists-baseline.toml",
+        &OWN.replace(
+            "{ reason = \"the sound\", by_design = \"2026-11-20\" }",
+            "{ by_design = \"2026-11-20\", reason = \"the sound\" }",
+        ),
+    );
+    commit(&dir, "order");
+    fails_with(
+        &check_with_body(&dir, ""),
+        "own_writes.src/a/out.rs of tests/lists-baseline.toml has the fields",
+    );
+}
+
+#[test]
+fn a_held_item_with_a_new_field_needs_its_approval() {
+    // #363, review round 3, F-4: in place as on a move, the rest of a held item stays as it is
+    // written; a new field needs the line, and its end stays.
+    let dir = repo_own("held-field");
+    write(
+        &dir,
+        "tests/lists-baseline.toml",
+        &OWN.replace(" }", ", scope = \"all\" }"),
+    );
+    commit(&dir, "field");
+    fails_with(
+        &check_with_body(&dir, ""),
+        "own_writes.src/a/out.rs of tests/lists-baseline.toml has the fields",
+    );
+    passes(&check_with_body(
+        &dir,
+        "Exception approved: own_writes.src/a/out.rs",
+    ));
+}
+
+#[test]
+fn a_held_item_with_a_new_call_needs_its_approval_and_one_with_fewer_passes() {
+    // #229 (defect found in the review of #363, R-2): the calls of an item that the base holds are
+    // a set that may shrink with no line, as the programs; a new call needs the approval.
+    let dir = repo_calls("held-new-call");
+    let more = CALLS.replace(
+        "\"rustix::fs::fcntl_getfl\"]",
+        "\"rustix::fs::fcntl_getfl\", \"rustix::fs::open\"]",
+    );
+    write(&dir, "tests/lists-baseline.toml", &more);
+    commit(&dir, "calls");
+    fails_with(
+        &check_with_body(&dir, ""),
+        "system_calls.src/a/out.rs of tests/lists-baseline.toml has the calls",
+    );
+    let dir = repo_calls("held-fewer-calls");
+    let fewer = CALLS.replace(", \"rustix::fs::fcntl_getfl\"]", "]");
+    write(&dir, "tests/lists-baseline.toml", &fewer);
+    commit(&dir, "calls");
+    passes(&check_with_body(&dir, ""));
 }
 
 #[test]

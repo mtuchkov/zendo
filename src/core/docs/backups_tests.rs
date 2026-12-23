@@ -1,7 +1,8 @@
 //! The backups of the docs group: the reloads after a choice.
 use super::{Docs, Out, PathBuf};
+use crate::core::docs;
 use crate::core::docs::Msg;
-use crate::core::{docs, library, writes};
+use crate::core::docs::{library, writes};
 use crate::testing;
 use std::slice;
 
@@ -60,7 +61,7 @@ fn every_load_looks_at_the_files_of_failed_writes() {
 // their own message; a failed one is told to the root too, which keeps the words of a quit.
 #[test]
 fn a_failed_command_of_a_backup_is_told_to_the_root() {
-    use crate::core::conflicts::{Found, News};
+    use crate::core::docs::conflicts::{Found, News};
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/notes/a.md");
     let failed = News::Found {

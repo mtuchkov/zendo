@@ -3,8 +3,9 @@
 //! With a selection, the agent writes the selection again.
 use super::{App, Commands, Focus, Pass, Say};
 use crate::core::app::{ComposerMsg, chat, events, files_apply, fit, info, selection, side_info};
-use crate::core::editor::read;
-use crate::core::{agent, docs, editor, ui};
+use crate::core::docs::editor;
+use crate::core::docs::editor::read;
+use crate::core::{agent, docs, ui};
 use crate::text::code;
 
 /// The question when the user sends the chip of say here alone.

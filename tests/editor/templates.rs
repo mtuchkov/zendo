@@ -7,8 +7,8 @@ use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use zendo::core::app::Focus;
 use zendo::core::app::query;
-use zendo::core::editor::Mode;
-use zendo::core::tree;
+use zendo::core::docs::editor::Mode;
+use zendo::core::docs::tree;
 
 const STRUCTURE: &str = "[project]\nname = \"t\"\n[[entry]]\npath = \"docs/specs\"\nmain = true\ntemplate = \"docs/templates/spec.md\"\n";
 const TEMPLATE: &str =

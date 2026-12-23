@@ -223,7 +223,7 @@ fn normal(path: &Path) -> String {
     parts.join("/")
 }
 
-/// The module of the file `rel`, a path from the checkout, from `crate`: `src/core/docs.rs` is
+/// The module of the file `rel`, a path from the checkout, from `crate`: `src/core/docs/mod.rs` is
 /// `crate::core::docs`; a file that another loads with `#[path]` (`loaded`) is the module that
 /// the other declares there; a root of a crate (`src/lib.rs`, `tests/<program>/main.rs`) is
 /// `crate`, and `tests/common/` is `crate::common` of each program.

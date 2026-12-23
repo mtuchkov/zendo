@@ -551,7 +551,7 @@ fn a_type_from_outside_the_core_with_the_name_of_a_type_of_the_core_counts() {
             "pub struct Find { rows: Option<Box<crate::text::markdown::Kept>>, threads: Threads }",
         ),
         (
-            "src/core/editor.rs",
+            "src/core/docs/editor.rs",
             "use crate::text::markdown; use crate::text::ink::Row; pub struct Shown { kept: markdown::Kept, recaps: Vec<(u64, Vec<Row>)> } pub struct Threads;",
         ),
     ];
@@ -590,7 +590,7 @@ fn a_type_of_a_glob_with_the_name_of_a_type_of_the_core_counts() {
     let core = [
         ("src/core/app/frozen.rs", "pub struct Live { rows: usize }"),
         (
-            "src/core/editor/geometry.rs",
+            "src/core/docs/editor/geometry.rs",
             "use crate::text::markdown::*; pub struct Geometry { live: Live }",
         ),
     ];
@@ -611,7 +611,7 @@ fn a_path_through_a_glob_counts() {
     let core = [
         ("src/core/app/frozen.rs", "pub struct Live { rows: usize }"),
         (
-            "src/core/editor/geometry.rs",
+            "src/core/docs/editor/geometry.rs",
             "use crate::text::*; pub struct Geometry { live: markdown::Live }",
         ),
     ];

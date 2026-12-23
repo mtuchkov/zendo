@@ -1,11 +1,12 @@
-//! The root side of the delta pane of the work (`core::work`): its keys and its wheel, its fit to
-//! the screen, and the ask for its diff (ASYNC-4, VIEW-4, VIEW-7). Before each frame after
+//! The root side of the delta pane of the work (`core::docs::work`): its keys and its wheel, its
+//! fit to the screen, and the ask for its diff (ASYNC-4, VIEW-4, VIEW-7). Before each frame after
 //! messages, while the pane shows and its input changed, the core asks the runtime for the diff,
-//! one ask at a time; an input that changes meanwhile is asked for after the answer. The key of
-//! the input is made of versions and identities, not of the texts (BUDGET-1).
+//! one ask at a time; an input that changes meanwhile is asked for after the answer. The key of the
+//! input is made of versions and identities, not of the texts (BUDGET-1).
 use crate::core::app::work::recap;
 use crate::core::app::{App, Commands, Focus, files, fit as app_fit, info, work as app_work};
-use crate::core::{app, docs, ui, work as core_work};
+use crate::core::docs::work as core_work;
+use crate::core::{app, docs, ui};
 use crate::keys::DeltaAct;
 use crate::text::decor::DiffAsk;
 use std::path::PathBuf;

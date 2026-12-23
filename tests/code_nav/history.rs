@@ -9,10 +9,11 @@ use serde_json::json;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+use zendo::core::app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, note_tabs};
 use zendo::core::codenav::lsp::State;
-use zendo::core::{app, tree};
+use zendo::core::docs::tree;
 use zendo::runtime::Driver as App;
 
 const NOTE: &str = "# A\n\nfirst words\n\nsee docs/b.md here\n";

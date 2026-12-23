@@ -3,9 +3,10 @@
 //! its request, and the ticket of the request that a new one replaces or that ends with no answer.
 //! The kind of the field and the ticket name the task: the tickets of two fields can be equal.
 use super::{Cmd, SafeCmd, Ticket, Why};
+use crate::core::agent;
 use crate::core::agent::chat_input;
+use crate::core::docs::link_open;
 use crate::core::shared::large_doc::Part;
-use crate::core::{agent, link_open};
 
 /// The field whose request a task answers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

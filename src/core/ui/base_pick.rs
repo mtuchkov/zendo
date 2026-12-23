@@ -3,7 +3,7 @@
 //! width of the window.
 use super::{App, Block, Cache, Clear, Frame, Line, Paragraph, Rect, Span, Style, Theme, markdown};
 use crate::core::app::info;
-use crate::core::base_pick::{Stage, Window};
+use crate::core::docs::base_pick::{Stage, Window};
 
 /// The rows of branches that the window shows at most.
 const ROWS: usize = 12;
