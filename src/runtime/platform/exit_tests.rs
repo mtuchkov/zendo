@@ -1,10 +1,10 @@
 //! The exit with a fake disk: the writes of documents that it holds, lets go, never ends or fails.
 use super::{Duration, Executor, Exit, Left, end, exit, last_words, leave, leaving, way_out};
+use crate::core::app::leaving_group;
 use crate::core::app::new::tests;
 use crate::core::app::{App, Cmd, Config, Mode, Msg, cli, fit, overlays, query, step};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg};
 use crate::core::docs::{conflicts, library, writes};
-use crate::core::leaving as core_leaving;
 use crate::core::screen::status;
 use crate::core::shared::FileRequest;
 use crate::core::shared::note::Note;
@@ -52,7 +52,7 @@ fn move_msg(old: &Path, target: &Path) -> Msg {
 
 /// The quit, as the quit key asks for it.
 fn quit_msg() -> Msg {
-    Msg::leaving(core_leaving::Msg::quit())
+    Msg::leaving(leaving_group::Msg::quit())
 }
 
 /// The documents are read again.
@@ -696,7 +696,7 @@ async fn exit_settled(
             .for_each(|c| executor.run(c))
     };
     let settle = |app: &mut App, executor: &Executor| {
-        step(app, executor, Msg::leaving(core_leaving::Msg::settle()));
+        step(app, executor, Msg::leaving(leaving_group::Msg::settle()));
         query::quits(app)
     };
     exit(

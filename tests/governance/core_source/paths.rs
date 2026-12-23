@@ -104,6 +104,11 @@ impl<'ast> Visit<'ast> for Paths {
         self.tree(&[], &item.tree);
     }
 
+    // A visibility names no item: `pub(in crate::core::docs)` only bounds who sees the item, as
+    // the convention of the pillars asks (docs/zendo/internals/pillars.md, the term "Visible
+    // outside a pillar").
+    fn visit_vis_restricted(&mut self, _: &'ast syn::VisRestricted) {}
+
     fn visit_path(&mut self, path: &'ast syn::Path) {
         self.0.push(
             path.segments

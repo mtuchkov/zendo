@@ -1,6 +1,7 @@
 //! What the core asks the runtime to do (chapter 3 of the zendo book): each effect on the outer
 //! world is a command, a value that `update` returns (COMMAND-1, COMMAND-3, COMMAND-4).
 use super::{App, Commands, FileOp, PathBuf, StepOutput, Task, Ticket, version};
+use crate::core::app::leaving_group;
 use crate::core::docs::{base_pick, link_open};
 use crate::core::machine::{codex_trust, syntax_ask};
 use crate::core::media;
@@ -9,7 +10,7 @@ use crate::core::shared::agent_env::Sources;
 use crate::core::shared::disk::Source;
 use crate::core::shared::own_text::OwnText;
 use crate::core::shared::telemetry;
-use crate::core::{agent as core_agent, codenav, docs, leaving};
+use crate::core::{agent as core_agent, codenav, docs};
 use crate::text::decor::Highlight;
 
 /// The effects of zendo on the outer world. Each stage of the move to the core and the runtime
@@ -34,7 +35,7 @@ pub enum Cmd {
     /// A command of the leaving group for the runtime (COMP-6): the stop or the kill signal to
     /// a process group (BG-3, BG-9), or the lines of the start (TRUST-10), each written into the
     /// log of the repository, `.zendo/agent.log`; only a failure answers (COMMAND-8).
-    Leaving(leaving::Cmd),
+    Leaving(leaving_group::Cmd),
     /// A command of a child of the agent group for the runtime (COMP-6): what the message board
     /// asks of its journal, the questions about the checkouts of the forks (FORK-7, FORK-10,
     /// FORK-19, HISTORY-12), what the chat inputs ask: the files of the `@` suggestions, the

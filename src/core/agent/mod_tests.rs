@@ -517,7 +517,8 @@ fn an_edit_inside_a_fork_goes_to_the_agent_in_the_group() {
 // of the system, goes from the chat input up to the root as a line of the group, as it is.
 #[test]
 fn an_open_outside_goes_up_as_a_line_of_the_chip_window() {
-    use crate::core::agent::chat_input::{Cmd as ChatCmd, News, window};
+    use crate::core::agent::chat_input::composer::window;
+    use crate::core::agent::chat_input::{Cmd as ChatCmd, News};
     use crate::core::shared::disk::Opened;
     let (mut g, at) = (Agent::default(), Instant::now());
     let click = || {

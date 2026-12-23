@@ -2,7 +2,7 @@
 //! (CLAUDE-48 to CLAUDE-53, TOOLS-1, TOOLS-10).
 use super::{
     App, Block, Cache, Clear, Frame, Line, Modifier, Paragraph, Pass, Rect, Span, Style, Theme,
-    UnicodeWidthStr, chip_styles, delta,
+    UnicodeWidthStr, blend, chip_styles,
 };
 use crate::core::app::chip_keys::tools;
 use crate::core::app::chips::{CLOSE, OPEN, chip_ranges};
@@ -151,7 +151,7 @@ pub(crate) fn draw_chip_view(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme
     };
     let close = CLOSE_BUTTON;
     let color = chip_styles(t)[v.style].bg.unwrap_or(t.acc2);
-    let bg = delta::mix(t.panel, color, CHIP_DIM);
+    let bg = blend(t.panel, color, CHIP_DIM);
     let block = Block::bordered()
         .border_style(Style::new().fg(color))
         .style(Style::new().bg(bg).fg(t.fg))

@@ -89,7 +89,7 @@ fn cut(q: &str, ranges: Vec<(usize, usize)>) -> String {
 
 impl Composer {
     /// Put a chip into the chat input: at the cursor, or at the end. The label is unique.
-    pub(in crate::core::agent::chat_input) fn add_chip(
+    pub(in crate::core::agent::chat_input::composer) fn add_chip(
         &mut self,
         base: String,
         context: Option<String>,
@@ -118,7 +118,7 @@ impl Composer {
 
     /// `text` and a chip `label` with `context`, before what the input holds: the context goes only
     /// with that text (SPEC-10).
-    pub(in crate::core::agent::chat_input) fn put_first(
+    pub(in crate::core::agent::chat_input::composer) fn put_first(
         &mut self,
         text: &str,
         label: &str,
@@ -134,7 +134,7 @@ impl Composer {
 
     /// Questions that go back into the input, before what it holds: each chip in them is a chip
     /// again (CLAUDE-34, CLAUDE-62).
-    pub(in crate::core::agent::chat_input) fn put_back(&mut self, shown: &str) {
+    pub(in crate::core::agent::chat_input::composer) fn put_back(&mut self, shown: &str) {
         let rest = self.input.take();
         let chars: Vec<char> = shown.chars().collect();
         let at = chip_ranges(shown).into_iter().fold(0, |at, (a, b)| {
@@ -158,7 +158,10 @@ impl Composer {
 
     /// A pasted text as a chip at the cursor that starts with the text; the text goes as context
     /// (CLAUDE-42). Its source line names no label: a label has marks (CLAUDE-61).
-    pub(in crate::core::agent::chat_input) fn paste_chip(&mut self, text: &str) -> String {
+    pub(in crate::core::agent::chat_input::composer) fn paste_chip(
+        &mut self,
+        text: &str,
+    ) -> String {
         let quoted: Vec<String> = text
             .trim_matches('\n')
             .lines()
@@ -191,7 +194,11 @@ impl Composer {
 
     /// Label the chip `old` with a free label from `base`, in the input and in the chips; the
     /// cursor stays at its place in the text.
-    pub(in crate::core::agent::chat_input) fn rename_chip(&mut self, old: &str, base: &str) {
+    pub(in crate::core::agent::chat_input::composer) fn rename_chip(
+        &mut self,
+        old: &str,
+        base: &str,
+    ) {
         let new = self.free_label(base);
         let Some(row) = self.input.lines.iter().position(|l| l.contains(old)) else {
             return;
@@ -219,7 +226,10 @@ impl Composer {
     }
 
     /// Left, right, backspace and delete in the chat input: a chip is one unit. True when it was a chip.
-    pub(in crate::core::agent::chat_input) fn chip_key(&mut self, act: keys::ChatAct) -> bool {
+    pub(in crate::core::agent::chat_input::composer) fn chip_key(
+        &mut self,
+        act: keys::ChatAct,
+    ) -> bool {
         use crate::keys::ChatAct;
         let range = match act {
             ChatAct::Left | ChatAct::Backspace => self.chip_at(true),

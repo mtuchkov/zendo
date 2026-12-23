@@ -17,7 +17,7 @@ const END: &str = "<!-- end of summary -->";
 /// The summary block: each key with its count; an information key says so (ADR 0048).
 pub fn summary(keys: &[(&str, Vec<Item>)]) -> String {
     let kind = |key: &str| {
-        if super::failure::INFORMATION.contains(&key) {
+        if super::failure::is_information(key) {
             " (information)"
         } else {
             ""

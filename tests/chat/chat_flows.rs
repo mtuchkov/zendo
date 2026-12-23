@@ -11,7 +11,7 @@ use std::{fs, thread};
 use zendo::core::agent::link;
 use zendo::core::app::query;
 use zendo::core::app::{
-    CHAT_KEY, Cmd, ComposerMsg, Focus, Item, PasteInto, SAY_HERE, TAB_PAUSE, ViewMsg, chips, info,
+    CHAT_KEY, Cmd, ComposerMsg, Focus, Item, PasteInto, SAY_HERE, TAB_PAUSE, ViewMsg, info,
 };
 use zendo::core::docs::editor;
 use zendo::core::docs::editor::read;
@@ -730,9 +730,9 @@ async fn marks_in_a_pasted_or_added_text_are_escaped() {
     a.focus_on(Focus::Claude);
     a.on_paste("a ⟦b⟧".into());
     assert_eq!(common::input::text(&a), "a \\⟦b\\⟧");
+    // The text of an escaped mark finds no chip either: `chips_tests.rs` of the core checks it.
     assert!(
-        common::input::chips(&a).is_empty()
-            && chips::chip_ranges(&common::input::text(&a)).is_empty(),
+        common::input::chips(&a).is_empty(),
         "an escaped mark is no chip"
     );
     a.focus_on(Focus::Note);

@@ -23,6 +23,7 @@ impl Library {
     /// of the message of the root: each part takes the form of it that it needs (MSG-3).
     pub fn update(&mut self, msg: Msg, now: At) -> Vec<Out> {
         match msg {
+            Msg::News { news, waiting } => self.update(super::news::message(news, waiting), now),
             Msg::Done { op, result } => self.done(op, result, now.local),
             Msg::Loaded {
                 ticket,
@@ -58,14 +59,10 @@ impl Library {
                 doc,
                 text,
             } => {
-                let note = self.other_version(other, doc.zip(text), now.local);
-                self.peek_said(
-                    Peek::Read {
-                        ticket,
-                        note: note.map(Box::new),
-                    },
-                    now,
-                )
+                let note = self
+                    .other_version(other, doc.zip(text), now.local)
+                    .map(Box::new);
+                self.peek_said(Peek::Read { ticket, note }, now)
             }
             Msg::PeekKey { up, held } => self.peek_said(Peek::Key { up, held }, now),
             Msg::PeekTick => self.peek_said(Peek::Tick, now),
@@ -296,7 +293,8 @@ impl Library {
             // A document opens: its place waits for it (DOC-12).
             Msg::TakePlace => {}
             // The messages that tell the parent something are done before.
-            Msg::Done { .. }
+            Msg::News { .. }
+            | Msg::Done { .. }
             | Msg::Loaded { .. }
             | Msg::LoadFailed { .. }
             | Msg::Seen(_)

@@ -1,7 +1,7 @@
 //! The open of a document (DOC-9, DOC-12): one command reads it, parses and wraps it; the current
 //! document stays on the screen until its answer comes.
 use super::{App, CHAT_MARK, Cmd, Commands, Pass, Path, PathBuf, Place, StepOutput};
-use crate::core::agent::chat_input::window;
+use crate::core::agent::chat_input::composer::window;
 use crate::core::app::read::large;
 use crate::core::app::{
     ViewMsg, Visible, chip_keys, delta, events, files, files_apply, fit, info, library, side_info,

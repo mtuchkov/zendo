@@ -2,7 +2,7 @@
 #[cfg(test)]
 use super::thread_ink::{agent_inked, question_of, user_inked};
 use super::{
-    App, Cache, Focus, Frame, Line, Paragraph, Rect, Theme, cursor_line, delta, paint, tint_keep,
+    App, Cache, Focus, Frame, Line, Paragraph, Rect, Theme, blend, cursor_line, paint, tint_keep,
 };
 #[cfg(test)]
 use crate::core::app::Item;
@@ -112,7 +112,7 @@ pub(super) fn draw_transcript(
     let on = query::agent(app).view().transcript().on() && query::focus(app) == Focus::Claude;
     let tr = query::agent(app).view().transcript();
     let (row, col) = tr.cursor();
-    let sel = delta::mix(t.bg, t.acc2, 0.42);
+    let sel = blend(t.bg, t.acc2, 0.42);
     let table = if on { tr.table(rows) } else { None };
     let view: Vec<Line> = (start..)
         .zip(window.lines)

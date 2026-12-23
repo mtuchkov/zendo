@@ -26,8 +26,9 @@ pub use panic::Restore;
 pub use start::{Input, Start, spawn_input};
 use start::{begin, open_screen, started, tell_the_sync, told_the_terminal};
 
+use crate::core::app;
+use crate::core::app::leaving_group;
 use crate::core::app::{App, Msg, query, step, sub, wake};
-use crate::core::{app, leaving};
 use crate::runtime::platform::sink::Sink;
 use crate::runtime::platform::{EXIT_LIMIT, Executor, budget, clock, exit, frames, tty};
 use crate::runtime::screen::pointer::Mouse;
@@ -306,7 +307,7 @@ async fn leaves(
     let until = deadline.unwrap_or_else(|| Instant::now() + EXIT_LIMIT);
     let screen = RefCell::new(screen);
     let settle = |app: &mut App, executor: &Executor| {
-        send(app, executor, Msg::leaving(leaving::Msg::settle()));
+        send(app, executor, Msg::leaving(leaving_group::Msg::settle()));
         let quits = query::quits(app);
         // The program ends: the last frame is written within the limit, and its write is in the
         // telemetry before the telemetry ends (FRAME-8).

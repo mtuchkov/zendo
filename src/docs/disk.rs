@@ -2,7 +2,7 @@
 //! a known text, and the text of a source. The values that these functions give, and what a look
 //! asks and finds, are `core::shared::disk`. Each function here reads the disk, so the runtime
 //! calls it away from the UI loop (ADR 0028).
-use super::structure;
+use super::{delta, structure};
 use crate::atomic;
 use crate::core::shared::RecapInput;
 use crate::core::shared::disk::{Opened, Source, StructureNow};
@@ -139,11 +139,16 @@ pub fn recap_input(
     let commit = head
         .as_ref()
         .and_then(|_| last_commit(root, &rel, COMMIT_MAX));
+    let diff = head
+        .as_deref()
+        .map(|h| delta::unified(h, &text, &rel))
+        .unwrap_or_default();
     Some(RecapInput {
         rel,
         text,
         head,
         commit,
+        diff,
     })
 }
 

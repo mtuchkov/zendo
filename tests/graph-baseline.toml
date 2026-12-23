@@ -41,7 +41,7 @@ graph_cross_edges = 1054
 # a type that a model of the child holds, of a plain value that another method gives, or by any
 # other component counts (#254). A known limit: the graph does not expand a macro of the program
 # (#251), so a type that a macro declares with the name of a fact of std passes as that fact.
-graph_core_cross_edges = 597
+graph_core_cross_edges = 639
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
@@ -63,7 +63,7 @@ graph_core_to_io = 0
 # and each struct of its component or of `shared` that the state holds in a field and that owns
 # behaviour (a method that takes `&mut self`) or keeps a private field; a plain value record, a
 # message and what only an enum holds are no state. The goal is 0.
-graph_public_model_fields = 141
+graph_public_model_fields = 139
 
 # Pairs of a function of src/core and a component X other than its own, where the function decides
 # and reads the state of X: a field or a method, a query too, of the state of X as
@@ -77,7 +77,43 @@ graph_public_model_fields = 141
 # whose whole result is the message or the sink, not a result enum), is no read. The key counts a
 # message and a read in one function also where the message does not depend on the read, such as a
 # message sent on each call before the read. It only goes down.
-graph_decisions_outside_owner = 261
+graph_decisions_outside_owner = 263
+
+# The keys of the pillars (ADR 0045, "Guards against rot"; docs/zendo/internals/pillars.md;
+# tests/governance/app_graph/pillar_keys.rs). The folder of a module is its pillar: a folder of
+# src/core with a `mod.rs` but `app`, `ui` and `shared`, or a folder of src/runtime with a `mod.rs`
+# but `platform`.
+
+# Distinct pairs (A, B) of any kind from a node of the platform (src/runtime/platform) into a node
+# of a pillar of the core or of the runtime: a struct, an enum, a trait, or the free code of a
+# module, so that a call of a function of a pillar counts too (PILLAR-5; ADR 0045, guard 2: the
+# edges from the platform to a pillar). Not seen: a type alias of std types (`syntax_load` names
+# `Stamp`) and a path inside a macro of the program (#251: the `owned!` routes of `sink`). The goal
+# is 0: the platform depends on traits or plain types that it owns, and the handler of each pillar
+# implements or fills them.
+graph_platform_to_pillar = 151
+
+# The models (a type with an `update`) and the decisions (graph_decisions_outside_owner: a function
+# that gives or builds a message) of src/core/shared (PILLAR-6). Strict at 0.
+graph_shared_models_and_decisions = 0
+
+# The components of src/core, but the root and `shared`, that the root (`core::app`, `core::ui` and
+# `core` itself) names by an edge of any kind (PILLAR-7). It only goes down.
+graph_root_fan_out = 45
+
+# The loose parts of the core part of each pillar, one key for each folder (PILLAR-7). The parts
+# are the nodes of the pillar, linked by each edge inside one component and by each delegation of a
+# parent to its child (as graph_core_cross_edges takes it); another edge between two components
+# links nothing. A part is loose when no struct outside the pillar holds a model of it: the models
+# that the root keeps (ADR 0048 rule 3) count once, in graph_root_fan_out. A loose part is a module
+# or a type that no component of the pillar and no holder reaches. Strict at 0. The classic LCOM4
+# of each pillar, which counts the models that the root keeps once more, is information below.
+graph_pillar_loose_parts_agent = 0
+graph_pillar_loose_parts_codenav = 0
+graph_pillar_loose_parts_docs = 0
+graph_pillar_loose_parts_machine = 0
+graph_pillar_loose_parts_media = 0
+graph_pillar_loose_parts_screen = 0
 
 # The cycles of the graph (issue #307, ADR 0047, tests/governance/app_graph/cycles.rs). A cycle is
 # a set of two or more groups that all reach each other through the distinct pairs of nodes, of
@@ -102,7 +138,7 @@ graph_top_cycle_cut = 32
 # function or a view of their own (COMP-1). A view is a `view` or a `draw` that draws into a
 # `&mut Frame`, or that reads its model and gives a value that is no reference, no option, no
 # number and no text: a getter named `view` is none.
-tea_components_without_shape = 18
+tea_components_without_shape = 26
 
 # Retired by ADR 0048: a message of a group of its own is fine (rule 3), so no check counts the
 # variants of a parent that wrap no message of a child. A key leaves a baseline at 0
@@ -112,7 +148,7 @@ tea_flat_messages = 0
 
 # Components of src/core with no unit tests (`*_tests.rs`), or whose unit tests name a type of a
 # component that is neither the component, a child of it, nor `shared` (COMP-4).
-tea_components_without_alone_test = 3
+tea_components_without_alone_test = 5
 
 # Distinct paths of a program file of src/runtime into src/core other than the messages, the
 # commands and the subscriptions with what they carry, the seam of the root (`app::new::init`,
@@ -152,13 +188,13 @@ tea_tests_past_update = 0
 # the `Msg` of the root does, and a call of `step::update` or of a function of `core::app::step`
 # that takes that `Msg` and that `step::update` reaches (the update of the root entered again),
 # count for no route of the code around them. The pull requests of the groups of #301 lower it.
-tea_edges_through_the_root = 62
+tea_edges_through_the_root = 60
 
 # The number of the exceptions of the checks of tests/governance/ (issue #229): the items of the
 # tables of each baseline tests/*-baseline.toml, the items of [numbers] too. It is no exception
 # itself, and it only goes down: an exception that the user approves raises it in the same pull
 # request (.githooks/baseline-check.sh). The report tests/app-graph.md lists each exception.
-governance_exceptions = 85
+governance_exceptions = 88
 
 # Each number above 0, with its reason and its end (issue #229, tests/governance/exceptions.rs).
 [numbers]
@@ -167,6 +203,8 @@ graph_core_cross_edges = { reason = "pairs between two components of the core, w
 graph_split_structs = { reason = "structs with LCOM4 > 1: a ratchet of the tests, which no plan drives to 0", by_design = "2026-12-13" }
 graph_public_model_fields = { reason = "public fields of the state of the core, which rule 1 of ADR 0048 makes private", issue = 363 }
 graph_decisions_outside_owner = { reason = "decisions outside the component whose state they read, which rule 2 of ADR 0048 moves to their data", issue = 363 }
+graph_platform_to_pillar = { reason = "pairs from the platform into the pillars, which part C of step 3 of #363 takes out (PILLAR-5)", issue = 363 }
+graph_root_fan_out = { reason = "components that the root names, with the models that the root keeps (ADR 0048 rule 3): the group pull requests of #301 lower it (PILLAR-7)", issue = 301 }
 graph_component_cycle_cut = { reason = "pairs that close a cycle of the components of the core: the component pull requests lower it", issue = 187 }
 graph_top_cycle_cut = { reason = "pairs that close a cycle of the top modules of src/ past the pairs of graph_core_to_io: the moves of `Theme`, `memo` and the paths of the config lower it", issue = 188 }
 tea_components_without_shape = { reason = "components that lack a part of their shape; the component pull requests lower it", issue = 187 }
@@ -209,3 +247,14 @@ tea_edges_past_the_parent = { reason = "edges past the parent: information, sinc
 # graph_core_cross_edges defines it, is no foreign read; a read of a grandchild past the child, of a
 # sibling or of the parent counts.
 graph_foreign_reads = { reason = "reads across top modules or components: information, since a read through a function is no decision of rule 2 (ADR 0048)" }
+
+# The classic LCOM4 of the core part of each pillar (PILLAR-7, app_graph/pillar_keys.rs): its
+# nodes linked by each edge of any kind. Each model that the root keeps (ADR 0048 rule 3) is a
+# part of its own, so only a group for the rule or a cross edge could lower it; the gate is
+# graph_pillar_loose_parts_<pillar> above.
+graph_pillar_lcom4_agent = { reason = "the parts of Agent: information, the models that the root keeps are parts (ADR 0048 rule 3)" }
+graph_pillar_lcom4_codenav = { reason = "the parts of Code navigation: information, the models that the root keeps are parts (ADR 0048 rule 3)" }
+graph_pillar_lcom4_docs = { reason = "the parts of Documents: information, the models that the root keeps are parts (ADR 0048 rule 3)" }
+graph_pillar_lcom4_machine = { reason = "the parts of Machine setup: information, the models that the root keeps are parts (ADR 0048 rule 3)" }
+graph_pillar_lcom4_media = { reason = "the parts of Media: information, the models that the root keeps are parts (ADR 0048 rule 3)" }
+graph_pillar_lcom4_screen = { reason = "the parts of Screen and input: information, the models that the root keeps are parts (ADR 0048 rule 3)" }

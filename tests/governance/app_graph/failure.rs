@@ -10,7 +10,7 @@ use super::Item;
 const FILE: &str = "tests/graph-baseline.toml";
 
 /// The requirements that the keys check, with their sentences (`docs/zendo/internals`).
-pub const SENTENCES: [(&str, &str); 7] = [
+pub const SENTENCES: [(&str, &str); 10] = [
     (
         "COMP-1",
         "The model shall be a tree of components, and each component shall have its own model, messages, `update` and `view`.",
@@ -39,10 +39,18 @@ pub const SENTENCES: [(&str, &str); 7] = [
         "CORE-3",
         "The runtime shall make no decision of its own: it shall call a service only for a command or a subscription of the core, and shall give each result to the core.",
     ),
+    ("PILLAR-5", "The platform shall name no type of a pillar."),
+    ("PILLAR-6", "`shared` shall hold no model and no decision."),
+    (
+        "PILLAR-7",
+        "The fan-out of the root and the cohesion number (LCOM4) of each pillar shall not rise above their numbers in the baseline of the graph.",
+    ),
 ];
 
 /// Each key with the requirements that it checks, and the fix of an item that has none of its own.
-pub const RULES: [(&str, &[&str], &str); 16] = [
+/// A rule whose key ends with `_` is the rule of each key that starts with it
+/// (`graph_pillar_lcom4_<pillar>`).
+pub const RULES: [(&str, &[&str], &str); 21] = [
     (
         "graph_cross_edges",
         &["COMP-2"],
@@ -77,6 +85,31 @@ pub const RULES: [(&str, &[&str], &str); 16] = [
         "graph_decisions_outside_owner",
         &[],
         "move the decision into the component whose state it reads, and call its function (ADR 0048, rule 2)",
+    ),
+    (
+        "graph_platform_to_pillar",
+        &["PILLAR-5"],
+        "let the platform own a trait or a plain type that the handler of the pillar implements or fills, so that the platform names no type and calls no function of a pillar (PILLAR-5)",
+    ),
+    (
+        "graph_shared_models_and_decisions",
+        &["PILLAR-6"],
+        "move the model or the decision into the pillar whose data it reads, so that `shared` holds only plain types (PILLAR-6)",
+    ),
+    (
+        "graph_root_fan_out",
+        &["PILLAR-7"],
+        "move the read or the message into the component that owns it, or let a group that the pillar has already route it; add no group only for this rule (PILLAR-7, ADR 0048 rule 3)",
+    ),
+    (
+        "graph_pillar_loose_parts_",
+        &["PILLAR-7"],
+        "move the loose module or type into the component that uses it, or into the pillar of the feature that the user sees through it (PILLAR-11); add no group and no edge only to join parts (ADR 0048 rule 3)",
+    ),
+    (
+        "graph_pillar_lcom4_",
+        &["PILLAR-7"],
+        "move a module or a type that no component of the pillar uses into the component or the pillar that uses it (PILLAR-11); add no group and no edge only to join parts (ADR 0048 rule 3)",
     ),
     (
         "graph_component_cycle_cut",
@@ -130,12 +163,15 @@ pub fn reported(item: &Item) -> String {
     format!("{} ({})", item.what, item.detail)
 }
 
+/// The rule of `key`: the rule of its name, or the rule whose name ends with `_` and starts it.
+fn rule(key: &str) -> Option<&'static (&'static str, &'static [&'static str], &'static str)> {
+    let of = |k: &str| k == key || (k.ends_with('_') && key.starts_with(k));
+    RULES.iter().find(|(k, _, _)| of(k))
+}
+
 /// The requirements of `key`, each as `ID: sentence`.
 fn requirements(key: &str) -> Vec<String> {
-    let ids = RULES
-        .iter()
-        .find(|(k, _, _)| *k == key)
-        .map_or(&[][..], |r| r.1);
+    let ids = rule(key).map_or(&[][..], |r| r.1);
     let sentence = |id: &&str| SENTENCES.iter().find(|(i, _)| i == id).map_or("", |s| s.1);
     ids.iter()
         .map(|id| format!("{id}: {}", sentence(id)))
@@ -144,7 +180,7 @@ fn requirements(key: &str) -> Vec<String> {
 
 /// The fix of an item: its own, or the one of its key.
 fn fix_of<'a>(key: &str, item: &'a Item) -> &'a str {
-    let of_key = RULES.iter().find(|(k, _, _)| *k == key).map_or("", |r| r.2);
+    let of_key = rule(key).map_or("", |r| r.2);
     if item.fix.is_empty() {
         of_key
     } else {
@@ -214,7 +250,21 @@ const NUMBERS: &str = "numbers";
 /// read through the functions of a module is no decision of rule 2. The report lists their items.
 pub const INFORMATION: [&str; 2] = ["tea_edges_past_the_parent", "graph_foreign_reads"];
 
-/// The table of the baseline that names the keys of [`INFORMATION`], each with its reason.
+/// The starts of the names of the keys that the report shows as information, one key for each
+/// pillar: the classic LCOM4 of a pillar counts the models that the root keeps once more, so only a
+/// group, which ADR 0048 rule 3 adds for no rule, could lower it (`pillar_keys.rs`).
+pub const INFORMATION_STARTS: [&str; 1] = [super::pillar_keys::LCOM4];
+
+/// True for a key that the report shows as information: a key of [`INFORMATION`], or a key that
+/// starts with a name of [`INFORMATION_STARTS`].
+pub fn is_information(key: &str) -> bool {
+    INFORMATION.contains(&key)
+        || INFORMATION_STARTS
+            .iter()
+            .any(|start| key.starts_with(start))
+}
+
+/// The table of the baseline that names the information keys, each with its reason.
 pub const INFORMATION_TABLE: &str = "information";
 
 /// The key and the table that ADR 0048 retired: they stay in the baseline at 0 and empty until the
@@ -232,22 +282,22 @@ fn line(table: &toml::Table, key: &str) -> Option<usize> {
 }
 
 /// The problems of the information and of the retired names: the table `[information]` names
-/// each key of [`INFORMATION`] and no other, an information key has no number, and a retired name
-/// is 0 or empty.
-fn ungated_problems(table: &toml::Table) -> Vec<String> {
+/// each information key of `information` and no other, an information key has no number, and a
+/// retired name is 0 or empty.
+fn ungated_problems(table: &toml::Table, information: &[&str]) -> Vec<String> {
     let named: BTreeSet<&str> = table
         .get(INFORMATION_TABLE)
         .and_then(toml::Value::as_table)
         .into_iter()
         .flat_map(|t| t.keys().map(String::as_str))
         .collect();
-    let missing = INFORMATION.iter().filter(|k| !named.contains(*k)).map(|k| {
+    let missing = information.iter().filter(|k| !named.contains(*k)).map(|k| {
         format!("`{k}` is information (ADR 0048): name it in [{INFORMATION_TABLE}] of {FILE}, with its reason.")
     });
-    let stray = named.iter().filter(|k| !INFORMATION.contains(*k)).map(|k| {
+    let stray = named.iter().filter(|k| !information.contains(*k)).map(|k| {
         format!("`{k}` in [{INFORMATION_TABLE}] of {FILE} is no key of the information: delete its line.")
     });
-    let numbered = INFORMATION
+    let numbered = information
         .iter()
         .filter(|k| table.contains_key(**k))
         .map(|k| {
@@ -277,7 +327,12 @@ pub fn check(
     listed: &BTreeMap<String, BTreeSet<String>>,
 ) -> Vec<String> {
     let none = BTreeSet::new();
-    let gating = keys.iter().filter(|(key, _)| !INFORMATION.contains(key));
+    let information: Vec<&str> = keys
+        .iter()
+        .map(|(key, _)| *key)
+        .filter(|key| is_information(key))
+        .collect();
+    let gating = keys.iter().filter(|(key, _)| !is_information(key));
     let each = gating.filter_map(|(key, items)| {
         failure(
             key,
@@ -296,5 +351,7 @@ pub fn check(
         .keys()
         .filter(|name| !known(name))
         .map(|name| format!("`{name}` in {FILE} is no key of the check: delete its line."));
-    each.chain(unknown).chain(ungated_problems(table)).collect()
+    each.chain(unknown)
+        .chain(ungated_problems(table, &information))
+        .collect()
 }

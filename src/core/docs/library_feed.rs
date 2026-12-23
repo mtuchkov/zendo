@@ -8,7 +8,7 @@ use crate::core::docs::library::{Msg, News, Out as LibraryOut};
 use crate::core::docs::{editor, large, library};
 use crate::core::shared;
 use crate::core::shared::At;
-use crate::core::shared::note::{Facts, Note};
+use crate::core::shared::note::Facts;
 use crate::text::markdown;
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime};
@@ -27,6 +27,11 @@ impl Docs {
     /// A message of the library: what it tells goes on.
     fn library_update(&mut self, msg: Msg, at: At) -> Vec<Out> {
         let outs = self.library.update(msg, at);
+        self.library_told(outs, at)
+    }
+
+    /// What the library told on a message or a news: it goes on.
+    fn library_told(&mut self, outs: Vec<LibraryOut>, at: At) -> Vec<Out> {
         outs.into_iter()
             .flat_map(|out| match out {
                 // A look that the library took gives the backups (COMP-3, TICKET-1).
@@ -53,26 +58,9 @@ impl Docs {
             .collect()
     }
 
-    /// The documents of the load `ticket` came. A document whose write waits has no news in a
-    /// load: the writes tell the library, and the editors take the changes of the others.
-    fn loaded(
-        &mut self,
-        ticket: shared::Ticket,
-        notes: Vec<Note>,
-        (gone, busy): (Vec<PathBuf>, Vec<PathBuf>),
-        at: At,
-    ) -> Vec<Out> {
-        super::loads::seen_failed(self, ticket, (&notes, &gone, &busy));
-        let mut waiting = self.writes.waiting_paths();
-        waiting.extend(busy.iter().cloned());
-        let loaded = Msg::Loaded {
-            ticket,
-            notes,
-            gone,
-            waiting,
-            busy,
-        };
-        let outs = self.library.update(loaded, at);
+    /// What the library told on the documents of a load. A document whose write waits has no
+    /// news in a load: the writes tell the library, and the editors take the changes of the others.
+    fn loaded(&mut self, outs: Vec<LibraryOut>, at: At) -> Vec<Out> {
         let into_editors = |docs: &mut Self, out: &LibraryOut| {
             let loaded = matches!(out, LibraryOut::Loaded);
             if loaded {
@@ -90,83 +78,51 @@ impl Docs {
             .collect()
     }
 
-    /// What the runtime tells the library goes to it. The blocks of an open that shows go to the
-    /// editor before the root takes the open (DOC-9).
-    fn library_news(&mut self, news: News, at: At) -> Vec<Out> {
-        use crate::core::docs::library::Answer;
-        let msg = match news {
-            News::Loaded {
-                ticket,
-                notes,
-                gone,
-                busy,
-            } => return self.loaded(ticket, notes, (gone, busy), at),
-            News::Opened {
-                ticket,
-                path,
-                read,
-                kept,
-                refused,
-            } => {
-                let answer = refused.map_or(Answer::Read, Answer::Refused);
-                let opened = Msg::Opened {
-                    ticket,
-                    path: path.clone(),
-                    read,
-                    answer,
-                };
-                return self.opened(opened, (path, kept), at);
-            }
-            News::LargeOpened {
-                ticket,
-                path,
-                budget,
-                height,
-            } => Msg::Opened {
-                ticket,
-                path,
-                read: None,
-                answer: Answer::Large { budget, height },
-            },
-            News::LoadFailed { ticket, error } => Msg::LoadFailed { ticket, error },
-            News::Hashed { body, hash } => Msg::Hashed { body, hash },
-            News::Folders { parent, names } => Msg::Folders { parent, names },
-            News::Seen(seen) => Msg::Seen(seen),
-            News::Marked { ticket, marks } => Msg::Marked { ticket, marks },
-            News::Sync(label) => Msg::Sync(label),
-            News::WorktreeDiff {
-                wt,
-                diff,
-                name,
-                base,
-            } => Msg::WorktreeDiff {
-                wt,
-                diff,
-                name,
-                base,
-            },
+    /// What the runtime tells the library goes to it, and the group routes what the library
+    /// told: the writes see the documents of a load first, and the blocks of an open that shows go
+    /// to the editor before the root takes the open (DOC-9).
+    fn library_news(&mut self, mut news: News, at: At) -> Vec<Out> {
+        let (load, open) = (
+            matches!(news, News::Loaded { .. }),
+            matches!(news, News::Opened { .. }),
+        );
+        if let News::Loaded {
+            ticket,
+            notes,
+            gone,
+            busy,
+        } = &news
+        {
+            super::loads::seen_failed(self, *ticket, (notes, gone, busy));
+        }
+        let blocks = news.take_blocks();
+        let waiting = if load {
+            self.writes.waiting_paths()
+        } else {
+            Vec::new()
         };
-        self.library_update(msg, at)
+        let outs = self.library.update(Msg::News { news, waiting }, at);
+        match (load, open) {
+            (true, _) => self.loaded(outs, at),
+            (_, true) => self.opened(outs, blocks, at),
+            _ => self.library_told(outs, at),
+        }
     }
 
-    /// The answer of an open: when its document shows, the editor takes its blocks `kept`, and then
-    /// the root the open (DOC-9).
+    /// What the library told on the answer of an open: when its document shows, the editor takes
+    /// the `blocks` of its body, and then the root the open (DOC-9).
     fn opened(
         &mut self,
-        opened: Msg,
-        (path, kept): (PathBuf, Option<Box<markdown::Kept>>),
+        outs: Vec<LibraryOut>,
+        blocks: Option<(PathBuf, Box<markdown::Kept>)>,
         at: At,
     ) -> Vec<Out> {
-        let outs = self.library.update(opened, at);
-        let mut kept = kept;
+        let mut blocks = blocks;
         let mut said = Vec::new();
         for out in outs {
             let shown = matches!(out, LibraryOut::Shown { .. });
-            if let Some(blocks) = kept.take_if(|_| shown) {
-                let blocks = editor::Msg::Blocks {
-                    path: path.clone(),
-                    kept: blocks,
-                };
+            if let Some((path, kept)) = blocks.take_if(|_| shown) {
+                let blocks = editor::Msg::Blocks { path, kept };
                 let told = editor::update(&mut self.writer, blocks, at);
                 said.extend(told.into_iter().map(super::editor_said));
             }

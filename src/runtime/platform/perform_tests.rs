@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use super::{Context, perform};
 use crate::core::agent::{agent_log, background};
+use crate::core::app::leaving_group;
 use crate::core::app::new::tests;
 use crate::core::app::{
     BaseHash, Cmd, FileOp, Msg, Own, PasteInto, Refusal, Setting, Visible, step,
@@ -15,7 +16,7 @@ use crate::core::media::attention as core_attention;
 use crate::core::screen::look::fonts;
 use crate::core::screen::rekey::KeyTarget;
 use crate::core::screen::{copies, look, rekey, tips};
-use crate::core::{agent, app, docs, leaving, shared};
+use crate::core::{agent, app, docs, shared};
 use crate::runtime::docs::perform_backup::reconcile;
 use crate::runtime::docs::perform_link::link_open;
 use crate::runtime::machine::perform_settings::keys_now;
@@ -410,7 +411,7 @@ fn a_group_that_zendo_may_not_stop_gets_no_signal() {
     let context = Context::new(dir.clone());
     use crate::core::agent::background::{Cmd as BgCmd, Msg as BgMsg};
     let answers = perform(
-        Cmd::Leaving(leaving::Cmd::Stop(BgCmd::Stop {
+        Cmd::Leaving(leaving_group::Cmd::Stop(BgCmd::Stop {
             pgid: 1,
             force: false,
             label: "npm run dev".into(),
@@ -418,7 +419,7 @@ fn a_group_that_zendo_may_not_stop_gets_no_signal() {
         &context,
     );
     assert!(
-        matches!(&answers[..], [Msg::Leaving(leaving::Msg::Background(BgMsg::Refused { pgid: 1, label }))] if label == "npm run dev"),
+        matches!(&answers[..], [Msg::Leaving(leaving_group::Msg::Background(BgMsg::Refused { pgid: 1, label }))] if label == "npm run dev"),
         "{answers:?}"
     );
     let log = fs::read_to_string(dir.join(".zendo/agent.log")).unwrap_or_default();
@@ -1550,7 +1551,7 @@ fn a_command_whose_success_tells_nothing_answers_only_its_failure() {
     // message.
     use crate::core::agent::agent_log;
     let append = |lines: &[&str]| {
-        Cmd::Leaving(leaving::Cmd::Log(agent_log::Cmd::Append(
+        Cmd::Leaving(leaving_group::Cmd::Log(agent_log::Cmd::Append(
             lines.iter().map(|line| line.to_string()).collect(),
         )))
     };
@@ -1560,7 +1561,7 @@ fn a_command_whose_success_tells_nothing_answers_only_its_failure() {
     let answers = perform(append(&lines), &Context::new(broken.clone()));
     let log = broken.join(".zendo").join("agent.log");
     assert!(
-        matches!(&answers[..], [Msg::Leaving(leaving::Msg::Log(agent_log::Msg::Failed(failure)))] if failure.file == log && !failure.error.is_empty()),
+        matches!(&answers[..], [Msg::Leaving(leaving_group::Msg::Log(agent_log::Msg::Failed(failure)))] if failure.file == log && !failure.error.is_empty()),
         "one failure that names the log file: {answers:?}"
     );
     // ADR 0043: the function of the log answers with the message of the log, with no wrap.

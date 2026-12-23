@@ -10,10 +10,11 @@ use std::path::{Path, PathBuf};
 use crate::core_source::paths;
 use crate::pillars;
 use std::collections::{BTreeMap, BTreeSet};
-use std::{fs, iter};
+use std::{env, fs, iter};
 use syn::ext::IdentExt;
 use syn::visit;
 use syn::visit::Visit;
+use zendo::test_folder;
 
 #[path = "core_update/cells.rs"]
 pub(crate) mod cells;
@@ -97,9 +98,10 @@ fn components() -> Vec<(Vec<String>, Vec<PathBuf>)> {
         .collect()
 }
 
-/// The components of the pillars (`crate::pillars`): each group, its `mod.rs` and the files of its
-/// private modules, and each child that is no group, its file and the files of its folder; but
-/// the parents of `NOT_COMPONENTS` and a pillar with no group, whose files only declare modules
+/// The components of the pillars (`crate::pillars`): each group, its main file (`x/mod.rs`, or
+/// `x.rs` beside `x/`) and the files of its private modules, and each child that is no group, its
+/// file, the files that it includes with `#[path]` and the files of its folder; but the parents of
+/// `NOT_COMPONENTS` and a pillar with no group, whose files only declare modules
 /// (`pillars::only_declares`). A group in a pillar (`look` in `screen`) is a group of its own.
 fn of_the_pillars(core: &Path) -> Vec<(Vec<String>, Vec<PathBuf>)> {
     let groups = pillars::children();
@@ -111,7 +113,7 @@ fn of_the_pillars(core: &Path) -> Vec<(Vec<String>, Vec<PathBuf>)> {
             let children: Vec<_> = kids.iter().map(|c| child(&module, &folder, c)).collect();
             let mut all = Vec::new();
             sources(&folder, &mut all);
-            let main = folder.join("mod.rs");
+            let main = pillars::main_file(&folder);
             let of_a_child = |f: &PathBuf| children.iter().any(|(_, files)| files.contains(f));
             let parts = all.into_iter().filter(|f| f != &main && !of_a_child(f));
             let group = (module, iter::once(main.clone()).chain(parts).collect());
@@ -129,7 +131,8 @@ fn of_the_pillars(core: &Path) -> Vec<(Vec<String>, Vec<PathBuf>)> {
 }
 
 /// The child `c` of the group of the module `group` in `folder`: its module, and its file or the
-/// `mod.rs` of its folder first, then the files of its folder.
+/// `mod.rs` of its folder first, then the files that it includes with `#[path]` beside it (`at.rs`
+/// of `composer`), then the files of its folder.
 fn child(group: &[String], folder: &Path, c: &str) -> (Vec<String>, Vec<PathBuf>) {
     let inner = folder.join(c);
     let file = folder.join(format!("{c}.rs"));
@@ -144,7 +147,25 @@ fn child(group: &[String], folder: &Path, c: &str) -> (Vec<String>, Vec<PathBuf>
     }
     inside.retain(|f| f != &main);
     let module = group.iter().cloned().chain([c.to_string()]).collect();
-    (module, [vec![main], inside].concat())
+    (
+        module,
+        [vec![main.clone()], included(&main), inside].concat(),
+    )
+}
+
+/// The files that `file` includes with `#[path = "…"]` from its folder, and the files that these
+/// include, but the unit tests (`*_tests.rs`).
+fn included(file: &Path) -> Vec<PathBuf> {
+    let text = fs::read_to_string(file).unwrap_or_default();
+    let dir = file.parent().unwrap_or(Path::new("."));
+    let named = text
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("#[path = \""))
+        .filter_map(|rest| rest.split_once('"').map(|(name, _)| dir.join(name)))
+        .filter(|path| path.is_file() && !path.to_string_lossy().ends_with("_tests.rs"));
+    named
+        .flat_map(|path| iter::once(path.clone()).chain(included(&path)))
+        .collect()
 }
 
 /// An item that exists only in the unit tests of the crate (`#[cfg(test)]`): it is no way into a
@@ -601,6 +622,48 @@ fn only_update_changes_the_model() {
         baseline,
         "`model_changers` in tests/core-baseline.toml is {baseline}, the code has {total}:\n{}",
         list.join("\n")
+    );
+}
+
+// MODEL-3 (#363): a child of a group has the files that it includes with `#[path]`, and theirs,
+// but its unit tests: so the model of `composer` is the type whose `update` sits in them.
+#[test]
+fn a_child_has_the_files_that_it_includes() {
+    let dir =
+        test_folder::own(env::temp_dir().join(format!("zendo-included-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let files = [
+        (
+            "c.rs",
+            "#[path = \"part.rs\"]\nmod part;\n#[cfg(test)]\n#[path = \"c_tests.rs\"]\nmod tests;\n",
+        ),
+        ("part.rs", "#[path = \"deep.rs\"]\nmod deep;\n"),
+        ("deep.rs", ""),
+        ("c_tests.rs", ""),
+    ];
+    for (name, text) in files {
+        fs::write(dir.join(name), text).unwrap();
+    }
+    let found = included(&dir.join("c.rs"));
+    let _ = fs::remove_dir_all(&dir);
+    assert_eq!(found, [dir.join("part.rs"), dir.join("deep.rs")]);
+    let composer: Vec<PathBuf> = components()
+        .into_iter()
+        .find(|(module, _)| module.last().is_some_and(|m| m == "composer"))
+        .map(|(_, files)| files)
+        .unwrap_or_default();
+    let folder = Path::new("src/core/agent/chat_input");
+    for name in ["at.rs", "composer_msg.rs", "composer_edit.rs", "window.rs"] {
+        assert!(
+            composer.contains(&folder.join(name)),
+            "{name}: {composer:?}"
+        );
+    }
+    assert!(
+        composer
+            .iter()
+            .all(|f| !f.to_string_lossy().ends_with("_tests.rs"))
     );
 }
 

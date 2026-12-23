@@ -93,7 +93,7 @@ fn chip_window_cancels(app: &mut App) {
     use crate::core::app::Commands;
     let mut cmds = Commands::default();
     let content = "@/repo/a.md".to_string();
-    use crate::core::agent::chat_input::window::Msg as Window;
+    use crate::core::agent::chat_input::composer::window::Msg as Window;
     chip_keys::chip_msg(
         app,
         &mut cmds,

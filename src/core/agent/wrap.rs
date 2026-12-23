@@ -4,7 +4,8 @@
 //! the app sees an `impl` as an item, not one that a macro writes.
 use super::{Cmd, Msg};
 use crate::core::agent::chat_input::Msg as ChatMsg;
-use crate::core::agent::chat_input::{ComposerMsg, EditMsg, window};
+use crate::core::agent::chat_input::composer::window;
+use crate::core::agent::chat_input::{ComposerMsg, EditMsg};
 use crate::core::agent::terms_io::TermCmd;
 use crate::core::agent::{board_link, chat_input, images, jobs, link, side_chats, terms_io};
 use crate::core::shared::agent;

@@ -9,10 +9,7 @@
 //! so the root runs them and gives the group the quit of the background processes (TERM-18).
 use crate::core::agent::agent_log::{self, AgentLog};
 use crate::core::agent::background::{self, Background};
-use crate::core::ending::{self, Ending};
-use ratatui::Frame;
-use ratatui::layout::Rect;
-use ratatui::style::Style;
+use crate::core::app::ending::{self, Ending};
 use std::time::Instant;
 
 /// The models of the leaving group.
@@ -192,19 +189,6 @@ impl Leaving {
         self.background.height(key)
     }
 
-    /// Draw the background line of the thread `key` and the open list in `area` at `now`; it
-    /// gives the places for the mouse (VIEW-1, BG-1, BG-3, BG-8, BG-11).
-    pub fn draw(
-        &self,
-        f: &mut Frame,
-        area: Rect,
-        style: Style,
-        key: &str,
-        now: Instant,
-    ) -> (Option<Rect>, Vec<(Rect, u32, bool)>) {
-        self.background.draw(f, area, style, key, now)
-    }
-
     /// The group takes a message at `at`, the time of the step of the parent (MSG-3); `terminals`
     /// are the processes of the terminals of the user, whose subtrees hold no background process.
     pub fn update(&mut self, msg: Msg, at: Instant, terminals: &[u32]) -> Vec<Out> {
@@ -253,5 +237,5 @@ impl Leaving {
 }
 
 #[cfg(test)]
-#[path = "leaving_tests.rs"]
+#[path = "leaving_group_tests.rs"]
 mod tests;

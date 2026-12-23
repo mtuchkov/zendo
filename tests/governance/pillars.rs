@@ -2,18 +2,14 @@
 //! components see them. A pillar is a folder of `src/core` with a `mod.rs`, but the root (`app`,
 //! `ui`) and `shared`. Each module that the `mod.rs` of a pillar declares with `pub` or a
 //! restricted visibility other than `self` (`pub(in crate::core::media) mod music;`,
-//! `pub(super)`, `pub(crate)`, `pub`) is a component of its own, named as its module; a module
-//! with no visibility or with `pub(self)` (`mod asks;`) is a part of the group of the pillar, the
-//! component named as the pillar. So the move of a component into its pillar keeps its name in
-//! the graph and in the baselines. A child with a folder that has a `mod.rs` (`look` in
-//! `screen`) is a group too, by the same rule: each module that its `mod.rs` declares visibly is
-//! a component of its own (`fonts`, `picker`), the others are parts of the group. Only the
-//! `x/mod.rs` layout makes a child a group: a child in the `x.rs` + `x/` layout is one component
-//! with all the modules of its folder, also the visible ones that define a model (known today:
-//! `codenav::nav`, `docs::tabs`, `docs::library`, and `agent::chat_input` with its `composer`,
-//! whose `update` sits in other files of the child, and `tools`;
-//! `no_new_child_in_the_flat_layout_holds_models`). A pillar with no group (Screen and input,
-//! Machine setup, ADR 0048 rule 3) is no component: its `mod.rs` only declares modules
+//! `pub(super)`, `pub(crate)`, `pub`) and that defines a model (a type with an `update` in any file
+//! of the group, MODEL-1) is a component of its own, named as its module; any other module (`mod
+//! asks;`, or a visible module with no model) is a part of the group of the pillar, the component
+//! named as the pillar. So the move of a component into its pillar keeps its name in the graph and
+//! in the baselines. A child with a folder that has children of its own is a group too, by the same
+//! rule, in either layout: `x/mod.rs` (`look` in `screen`: `fonts`, `picker`) or `x.rs` beside `x/`
+//! (`library` in `docs`: `peek`; `nav`, `tabs`, `chat_input`). A pillar with no group (Screen and
+//! input, Machine setup, ADR 0048 rule 3) is no component: its `mod.rs` only declares modules
 //! (`only_declares`).
 //!
 //! The convention: the `mod.rs` of a pillar declares each child component
@@ -38,10 +34,60 @@ use syn::visit::Visit;
 const NO_PILLAR: [&str; 3] = ["app", "ui", "shared"];
 
 /// Each group of the core with its child components, by its name: each pillar, and each child of a
-/// group with a folder that has a `mod.rs` (`look` in `screen`).
+/// group with children of its own, in either layout (`look` in `screen`, `library` in `docs`).
 pub fn children() -> &'static BTreeMap<String, BTreeSet<String>> {
     static CHILDREN: OnceLock<BTreeMap<String, BTreeSet<String>>> = OnceLock::new();
     CHILDREN.get_or_init(|| of_the_core(Path::new("src/core")).unwrap_or_else(|e| panic!("{e}")))
+}
+
+/// The folders of `src/runtime` with a `mod.rs` that are no pillar.
+const NO_RUNTIME_PILLAR: [&str; 1] = ["platform"];
+
+/// The pillars of each layer, `core` and `runtime`, by their folder names: each folder of the layer
+/// with a `mod.rs`, but the root and `shared` of the core and the platform of the runtime. The
+/// folder is the place: no list names the pillar of a module (ADR 0045).
+pub fn pillars() -> &'static BTreeMap<&'static str, BTreeSet<String>> {
+    static PILLARS: OnceLock<BTreeMap<&'static str, BTreeSet<String>>> = OnceLock::new();
+    PILLARS.get_or_init(|| {
+        BTreeMap::from([
+            ("core", folders(Path::new("src/core"), &NO_PILLAR)),
+            (
+                "runtime",
+                folders(Path::new("src/runtime"), &NO_RUNTIME_PILLAR),
+            ),
+        ])
+    })
+}
+
+/// The folders of `layer` with a `mod.rs`, but those of `no`: the one rule of a pillar folder, for
+/// the pillars of each layer and for the groups of the core.
+fn folders(layer: &Path, no: &[&str]) -> BTreeSet<String> {
+    let entries = fs::read_dir(layer).expect("a layer of src is a folder");
+    let dirs = entries.flatten().map(|entry| entry.path());
+    let dirs = dirs.filter(|dir| dir.join("mod.rs").is_file());
+    let names = dirs.map(|dir| {
+        dir.file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned()
+    });
+    names.filter(|name| !no.contains(&name.as_str())).collect()
+}
+
+/// The pillar of a module, given by its path from `crate`: `core::docs::tree` and
+/// `runtime::docs::find` give `docs`; the root, `shared`, the platform and the other top modules
+/// of `src/` give none.
+pub fn pillar_of(module: &[String]) -> Option<&str> {
+    let [layer, folder, ..] = module else {
+        return None;
+    };
+    let ours = pillars().get(layer.as_str())?;
+    ours.contains(folder).then_some(folder.as_str())
+}
+
+/// True for a module of the platform of the runtime (`runtime::platform` and the modules in it).
+pub fn in_platform(module: &[String]) -> bool {
+    matches!(module, [layer, folder, ..] if layer == "runtime" && folder == "platform")
 }
 
 /// True when `child` is a component of its own in the group `pillar`.
@@ -97,7 +143,7 @@ fn of_the_core(core: &Path) -> Result<BTreeMap<String, BTreeSet<String>>, String
     let found: Vec<(String, PathBuf, BTreeSet<String>)> = groups(core)
         .into_iter()
         .map(|(name, dir)| {
-            let kids = declared(&mod_rs(&dir));
+            let kids = kids_of(&dir);
             (name, dir, kids)
         })
         .collect();
@@ -178,55 +224,54 @@ fn groups_in_place(
 }
 
 /// The groups of the folder `core`, each with its folder: the pillars, and in each group each
-/// child with a folder that has a `mod.rs`.
+/// child with a folder that has child components of its own, in either layout (`x/mod.rs`, or
+/// `x.rs` beside `x/`).
 fn groups(core: &Path) -> Vec<(String, PathBuf)> {
-    let entries = fs::read_dir(core).expect("src/core is a folder");
-    let pillars = entries.flatten().map(|entry| entry.path()).filter(|dir| {
-        let name = dir.file_name().unwrap_or_default().to_string_lossy();
-        dir.join("mod.rs").is_file() && !NO_PILLAR.contains(&name.as_ref())
-    });
-    pillars
-        .flat_map(|dir| {
-            let name = dir.file_name().unwrap_or_default().to_string_lossy();
-            group_and_inner(name.into_owned(), dir)
+    folders(core, &NO_PILLAR)
+        .into_iter()
+        .flat_map(|name| {
+            let dir = core.join(&name);
+            group_and_inner(name, dir)
         })
         .collect()
 }
 
 /// The group `name` in the folder `dir`, and the groups among its children.
 fn group_and_inner(name: String, dir: PathBuf) -> Vec<(String, PathBuf)> {
-    let inner = declared(&mod_rs(&dir))
+    let inner = kids_of(&dir)
         .into_iter()
         .map(|kid| (dir.join(&kid), kid))
-        .filter(|(folder, _)| folder.join("mod.rs").is_file())
+        .filter(|(folder, _)| folder.is_dir() && main_file(folder).is_file())
+        .filter(|(folder, _)| !kids_of(folder).is_empty())
         .flat_map(|(folder, kid)| group_and_inner(kid, folder));
     iter::once((name, dir.clone())).chain(inner).collect()
 }
 
-/// The visible modules that define a model under a child of a group in the `x.rs` + `x/` layout,
-/// with the file that declares them: only `x/mod.rs` makes a group, so the checks take these
-/// modules as parts of the child. A model counts by the `update` in any file of the child.
-fn models_under_a_flat_child(core: &Path) -> Vec<String> {
-    let flat = groups(core).into_iter().flat_map(|(_, dir)| {
-        let kids = declared(&mod_rs(&dir)).into_iter();
-        let kids = kids.map(move |kid| (dir.join(format!("{kid}.rs")), dir.join(kid)));
-        kids.filter(|(file, folder)| file.is_file() && folder.is_dir())
-    });
-    let mut found: Vec<String> = flat
-        .flat_map(|(file, folder)| {
-            let mut all = vec![file.clone()];
-            sources(&folder, &mut all);
-            let models = models_of(&trees(&all));
-            let visible = declared(&trees(slice::from_ref(&file))[0]);
-            visible
-                .into_iter()
-                .filter(|m| defined(&trees(&module_files(&folder, m))).any(|t| models.contains(&t)))
-                .map(|m| format!("{}: mod {m}", file.display()))
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    found.sort();
-    found
+/// The file that declares the modules of the group in the folder `dir`: `dir/mod.rs`, or the file
+/// `dir.rs` beside the folder.
+pub fn main_file(dir: &Path) -> PathBuf {
+    let mod_rs = dir.join("mod.rs");
+    if mod_rs.is_file() {
+        mod_rs
+    } else {
+        dir.with_extension("rs")
+    }
+}
+
+/// The child components of the group in the folder `dir`: the modules that its main file declares
+/// visibly (`declared`) and that define a model, a type with an `update` in any file of the group
+/// (MODEL-1). A visible module with no model is a part of the group.
+fn kids_of(dir: &Path) -> BTreeSet<String> {
+    let main = main_file(dir);
+    let mut all = vec![main.clone()];
+    sources(dir, &mut all);
+    let models = models_of(&trees(&all));
+    let holds = |m: &String| defined(&trees(&module_files(dir, m))).any(|t| models.contains(&t));
+    let declared = trees(slice::from_ref(&main))
+        .first()
+        .map(declared)
+        .unwrap_or_default();
+    declared.into_iter().filter(holds).collect()
 }
 
 /// True for a file that only declares and re-exports modules, as the `mod.rs` of a pillar with no
@@ -242,9 +287,9 @@ pub fn only_declares(tree: &syn::File) -> bool {
     tree.items.iter().all(declares)
 }
 
-/// The parsed `mod.rs` of the folder `dir`.
-fn mod_rs(dir: &Path) -> syn::File {
-    let text = fs::read_to_string(dir.join("mod.rs")).unwrap();
+/// The parsed main file of the group in the folder `dir` (`main_file`).
+fn main_tree(dir: &Path) -> syn::File {
+    let text = fs::read_to_string(main_file(dir)).unwrap();
     syn::parse_file(&text).unwrap()
 }
 
@@ -284,23 +329,75 @@ fn outside(vis: &syn::Visibility) -> bool {
 }
 
 /// The modules of each group of a pillar with no visibility or `pub(self)` that define a model (a
-/// type with an `update`, MODEL-1, in the `mod.rs` of the group or in any of its private
-/// modules), with the `mod.rs` that declares them.
+/// type with an `update`, MODEL-1, in the main file of the group or in any of its private
+/// modules), with the main file that declares them. The model of the group itself may sit in a
+/// private module that the main file re-exports (`pub use pane::ChatPane;` of `chat_input`): one
+/// model, when the main file defines none; a second re-exported model fails.
 fn hidden_components(core: &Path) -> Vec<String> {
     groups(core)
         .into_iter()
         .flat_map(|(_, dir)| {
-            let private = parts(&mod_rs(&dir));
+            let main = main_file(&dir);
+            let tree = main_tree(&dir);
+            let own = re_exported(&tree);
+            let private = parts(&tree);
             let files = private.iter().flat_map(|m| module_files(&dir, m));
-            let all: Vec<PathBuf> = iter::once(dir.join("mod.rs")).chain(files).collect();
+            let all: Vec<PathBuf> = iter::once(main.clone()).chain(files).collect();
             let models = models_of(&trees(&all));
+            let of = |m: &String| -> Vec<String> {
+                let files = trees(&module_files(&dir, m));
+                defined(&files).filter(|t| models.contains(t)).collect()
+            };
+            // One model of a part may be the group's own: the main file defines none, and it
+            // re-exports exactly one model of its private parts.
+            let shown: Vec<(String, String)> = private
+                .iter()
+                .flat_map(|m| of(m).into_iter().map(move |t| (m.clone(), t)))
+                .filter(|pair| own.contains(pair))
+                .collect();
+            let main_models = defined(&trees(slice::from_ref(&main))).any(|t| models.contains(&t));
+            let exempt = (shown.len() == 1 && !main_models).then(|| shown[0].clone());
+            let hides = |m: &String| {
+                let own = |t: &String| exempt.as_ref() == Some(&(m.clone(), t.clone()));
+                of(m).iter().any(|t| !own(t))
+            };
             private
                 .into_iter()
-                .filter(|m| defined(&trees(&module_files(&dir, m))).any(|t| models.contains(&t)))
-                .map(|m| format!("{}: mod {m}", dir.join("mod.rs").display()))
+                .filter(hides)
+                .map(|m| format!("{}: mod {m}", main.display()))
                 .collect::<Vec<_>>()
         })
         .collect()
+}
+
+/// Each name that a visible `use` of `tree` re-exports from one of its modules: `pub use
+/// pane::{ChatPane, Msg};` gives (`pane`, `ChatPane`) and (`pane`, `Msg`).
+fn re_exported(tree: &syn::File) -> BTreeSet<(String, String)> {
+    fn names(tree: &syn::UseTree, out: &mut Vec<String>) {
+        match tree {
+            syn::UseTree::Name(n) => out.push(n.ident.to_string()),
+            syn::UseTree::Rename(r) => out.push(r.ident.to_string()),
+            syn::UseTree::Group(g) => g.items.iter().for_each(|t| names(t, out)),
+            syn::UseTree::Path(_) | syn::UseTree::Glob(_) => {}
+        }
+    }
+    let visible = tree.items.iter().filter_map(|item| match item {
+        syn::Item::Use(u) if outside(&u.vis) => Some(&u.tree),
+        _ => None,
+    });
+    let pairs = visible.filter_map(|tree| match tree {
+        syn::UseTree::Path(p) => {
+            let mut out = Vec::new();
+            names(&p.tree, &mut out);
+            Some(
+                out.into_iter()
+                    .map(|n| (p.ident.to_string(), n))
+                    .collect::<Vec<_>>(),
+            )
+        }
+        _ => None,
+    });
+    pairs.flatten().collect()
 }
 
 /// The files of the module `m` of the folder `dir`: `m.rs` and the files of `m/`.

@@ -14,8 +14,13 @@ pub(crate) fn height(app: &App) -> u16 {
 /// mark, of the names and of the `×` for the mouse.
 pub(super) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let key = side_info::thread_key(app);
-    let (toggle, buttons) =
-        query::leaving(app).draw(f, area, Style::new().fg(t.dim), &key, fr.now().instant);
+    let (toggle, buttons) = query::leaving(app).background().draw(
+        f,
+        area,
+        Style::new().fg(t.dim),
+        &key,
+        fr.now().instant,
+    );
     if toggle.is_some() {
         fr.bg_toggle = toggle;
     }

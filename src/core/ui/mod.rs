@@ -114,8 +114,7 @@ use crate::core::app::{
 pub use crate::core::docs::editor::Pass;
 use crate::core::shared::note::Facts;
 use crate::core::shared::theme;
-use crate::core::shared::theme::{THEMES, Theme};
-use crate::docs::delta;
+use crate::core::shared::theme::{THEMES, Theme, blend};
 use crate::text::code;
 use crate::text::markdown;
 use crate::text::select::{Region, Selection};

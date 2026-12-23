@@ -50,6 +50,10 @@ mod nodes;
 mod nodes_tests;
 #[path = "app_graph/origins.rs"]
 mod origins;
+#[path = "app_graph/pillar_keys.rs"]
+mod pillar_keys;
+#[path = "app_graph/pillar_keys_tests.rs"]
+mod pillar_keys_tests;
 #[path = "app_graph/public_fields.rs"]
 mod public_fields;
 #[path = "app_graph/public_fields_tests.rs"]
@@ -302,7 +306,7 @@ fn pairs(graph: &Graph, keep: &dyn Fn(&Edge, &Node, &Node) -> bool, fix: &Ends) 
         .collect()
 }
 
-/// The keys of the baseline, each with its items; the keys of `failure::INFORMATION` are in the
+/// The keys of the baseline, each with its items; the keys of `failure::is_information` are in the
 /// report and in no gate (ADR 0048).
 pub fn keys(graph: &Graph) -> Vec<(&'static str, Vec<Item>)> {
     let none = |_: &Node, _: &Node| String::new();
@@ -352,6 +356,7 @@ pub fn keys(graph: &Graph) -> Vec<(&'static str, Vec<Item>)> {
         ("graph_core_to_io", to_io),
     ];
     keys.extend(graph.opaque.iter().cloned());
+    keys.extend(pillar_keys::keys(graph));
     keys.extend(cycles::keys(graph));
     keys.extend(graph.tea.iter().cloned());
     keys

@@ -5,7 +5,7 @@ date: "2026-12-23"
 parent: "internals.md"
 prev: "document/document.md"
 level: "the grouping of the core and the runtime into pillars over a shared platform, and the guards and charters that keep the groups"
-note: "From ADR 0045, which the user approved on 2026-12-16 (#363, step 1). Auto-approved for the final review of the user (2026-12-22): the requirement IDs, the terms marked Design, and the defaults of the open points wait for that review. The plan of the moves, with the place of each module of today, is the milestone docs/milestones/pillars-move.md. Revision 2 (2026-12-22): the place of each module moved to that milestone, PILLAR-2 and PILLAR-3 are retired, and the terms are measured. 2026-12-23: an open point on the models that the root holds."
+note: "From ADR 0045, which the user approved on 2026-12-16 (#363, step 1). Auto-approved for the final review of the user (2026-12-22): the requirement IDs, the terms marked Design, and the defaults of the open points wait for that review. The plan of the moves, with the place of each module of today, is the milestone docs/milestones/pillars-move.md. Revision 2 (2026-12-22): the place of each module moved to that milestone, PILLAR-2 and PILLAR-3 are retired, and the terms are measured. 2026-12-23: an open point on the models that the root holds, which also names the loose parts that PILLAR-7 gates (auto-approved for the final review of the user)."
 ---
 
 # Pillars over a shared platform
@@ -14,10 +14,10 @@ Sources: [ADR 0045](../../architecture/decisions/0045-pillars-over-a-shared-plat
 
 Parent: [Internals of the TUI](internals.md).
 
-## Layers first, then pillars
+## Layers, then pillars
 
-Inside each layer of [Core and runtime](core-and-runtime.md), a pillar groups the modules of one
-feature that the user sees; its core part keeps CORE-1.
+In each layer of [Core and runtime](core-and-runtime.md), a pillar groups the modules of one
+feature the user sees; its core part keeps CORE-1.
 
 | Pillar | What the user sees | Folder (Design) |
 | ------ | ------------------ | --------------- |
@@ -28,25 +28,25 @@ feature that the user sees; its core part keeps CORE-1.
 | Machine setup | Questions about the machine | `machine` |
 | Media | Bell, music | `media` |
 
-**The core** is the pillars, the root (the common parent of the pillars: `src/core/app`,
-`src/core/ui`; COMP-3, COMP-7) and `shared` (plain types).
+**The core** is the pillars, the root (their common parent: `src/core/app`, `src/core/ui`;
+COMP-3, COMP-7) and `shared` (plain types).
 
-**The runtime** is a thin handler for each pillar and the platform (`src/runtime/platform`), which
-belongs to no pillar: the engine, terminal, test driver and file layer.
+**The runtime** is a thin handler for each pillar and the platform (`src/runtime/platform`, of no
+pillar): engine, terminal, test driver, file layer.
 
-**The folder is the place**: no list names the pillar of a module; a new pillar is a new folder,
-so only the user adds it.
+**The folder is the place**: no list names the pillar of a module; only the user adds a pillar
+folder.
 
 ## Terms
 
-- **Visible outside a pillar**: code outside the folder of the pillar can name the item. An item
-  that only the pillar uses is `pub(in crate::<layer>::<pillar>)` or narrower (Design), with the
-  layer `core` or `runtime`: `pub(super)` in the `mod.rs` of a pillar is visible to the whole layer.
-- **The interface of a pillar**: the items that are visible outside it. The root holds the model of
-  each pillar in a field: the model type is in the interface with no visible field, and so are the
-  constructor of the model and `update`, which the root calls (Design).
+- **Visible outside a pillar**: code outside the pillar folder can name the item. An item that only
+  the pillar uses is `pub(in crate::<layer>::<pillar>)` (layer `core` or `runtime`) or narrower
+  (Design): `pub(super)` in the `mod.rs` of a pillar reaches the whole layer.
+- **The interface of a pillar**: the items visible outside it. The root holds the model of each
+  pillar in a field and calls its constructor and `update`: these, and the model type with no
+  visible field, are in it (Design).
 - **A decision**: a function that returns a command, a message or an out-message (Design).
-- **One page**: at most 500 words, as `tests/governance/doc_limits.rs` counts (Design).
+- **One page**: at most 500 words by `tests/governance/doc_limits.rs` (Design).
 
 ## Architecturally significant requirements
 
@@ -75,11 +75,12 @@ so only the user adds it.
 - When the test reads the items visible outside the folder.
 - Then PILLAR-4 allows each one.
 
-**`the_graph_keeps_the_pillars`** (unit test, keys of `tests/graph-baseline.toml`; verifies PILLAR-5, PILLAR-6, PILLAR-7)
+**`the_graph_keeps_the_pillars`** (unit test, `tests/governance`; verifies PILLAR-5, PILLAR-6, PILLAR-7)
 
 - Given the type graph of the app.
 - When the test counts what PILLAR-5, PILLAR-6 and PILLAR-7 limit.
 - Then the counts of PILLAR-5 and PILLAR-6 are 0, and no count is above its baseline.
+- And PILLAR-7 counts the loose parts of each pillar, not LCOM4.
 
 **`each_pillar_has_a_true_charter`** (unit test, `tests/governance`; verifies PILLAR-8, PILLAR-9, PILLAR-10)
 
@@ -109,4 +110,4 @@ covers it). Retired identifiers are never reused.
 | Are the terms marked Design right? Default: yes. | PILLAR-4, PILLAR-6, PILLAR-8 | User |
 | Does guard 1 also cover the runtime part? Default: yes (PILLAR-17). | PILLAR-17 | User |
 | The folder names and the place of each module: see [the milestone](../../milestones/pillars-move.md). | PILLAR-1, PILLAR-13 | User |
-| The root holds models that no group of their pillar holds (ADR 0048 rule 3): `base_pick`, `link_open`, Agent's `background` and `agent_log` (in `leaving`), Machine setup, and Screen and input but `look`'s `fonts` and `picker`. Default: the root keeps them, and PILLAR-4 and the term mean each model of the pillar; reword after the user's review. | PILLAR-4 | User |
+| The root holds models that no group of their pillar holds (ADR 0048 rule 3): `base_pick`, `link_open`, Agent's `background` and `agent_log` (in `leaving`), Machine setup, and Screen and input but `look`'s `fonts` and `picker`. Default: the root keeps them, PILLAR-4 and the term mean each model of the pillar, and PILLAR-7 gates the loose parts of a pillar (no model held outside it), not LCOM4 (information), which counts these models; reword after the user's review. | PILLAR-4, PILLAR-7 | User |

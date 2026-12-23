@@ -1,7 +1,6 @@
 //! The tests of the pillars as the checks of the components see them.
 use super::{
-    children, component_in, declared, hidden_components, models_under_a_flat_child, module_in,
-    module_of, of_the_core,
+    children, component_in, declared, hidden_components, module_in, module_of, of_the_core,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -79,7 +78,8 @@ fn the_machine_pillar_has_its_four_questions() {
 }
 
 // COMP-1: the guard of the convention finds a private module of a pillar that defines a model, and
-// passes a private part of the group that only changes the model of the group.
+// passes a private part of the group that only changes the model of the group, and the model of
+// the group in a private part that the main file re-exports.
 #[test]
 fn a_private_module_with_a_model_fails_the_guard() {
     let core = test_folder::own(
@@ -91,8 +91,13 @@ fn a_private_module_with_a_model_fails_the_guard() {
     let files = [
         (
             "mod.rs",
-            "mod hid2;\nmod hidden;\nmod part;\nmod sib;\nmod sib_msg;\npub(super) mod shown;\n\
+            "mod hid2;\nmod hidden;\nmod own;\nmod part;\nmod sib;\nmod sib_msg;\n\
+             pub(super) mod shown;\npub use own::Own;\n\
              impl hid2::H2 { pub fn update(&mut self) {} }\n",
+        ),
+        (
+            "own.rs",
+            "pub struct Own;\nimpl Own { pub fn update(&mut self) {} }\n",
         ),
         (
             "hidden.rs",
@@ -124,6 +129,49 @@ fn a_private_module_with_a_model_fails_the_guard() {
             format!("{}: mod sib", main.display())
         ]
     );
+}
+
+// COMP-1 (#363): the main file of a group may re-export one model of its private parts, its own;
+// a second re-exported model, or one beside a model of the main file, fails the guard.
+#[test]
+fn a_second_re_exported_model_fails_the_guard() {
+    let core = fixture_core("re-exported");
+    let own = |name: &str| {
+        format!("pub struct {name};\nimpl {name} {{ pub fn update(&mut self) {{}} }}\n")
+    };
+    write_all(
+        &core,
+        &[
+            ("p/mod.rs", "mod own;\npub use own::Own;\n"),
+            ("p/own.rs", &own("Own")),
+        ],
+    );
+    let one = hidden_components(&core);
+    write_all(
+        &core,
+        &[
+            (
+                "p/mod.rs",
+                "mod own;\nmod own2;\npub use own::Own;\npub use own2::Own2;\n",
+            ),
+            ("p/own2.rs", &own("Own2")),
+        ],
+    );
+    let two = hidden_components(&core);
+    write_all(
+        &core,
+        &[(
+            "p/mod.rs",
+            &format!("mod own;\npub use own::Own;\n{}", own("G")),
+        )],
+    );
+    let beside = hidden_components(&core);
+    let _ = fs::remove_dir_all(&core);
+    let main = core.join("p").join("mod.rs");
+    let line = |m: &str| format!("{}: mod {m}", main.display());
+    assert!(one.is_empty(), "{one:?}");
+    assert_eq!(two, [line("own"), line("own2")]);
+    assert_eq!(beside, [line("own")]);
 }
 
 // COMP-1 (#363): a child of a pillar with a folder that has a `mod.rs` is a group too: the look
@@ -210,54 +258,68 @@ fn fixture_core(name: &str) -> PathBuf {
     core
 }
 
-/// Writes each file of `files` under `core`, with its folders.
+/// A model: a type with an `update` (MODEL-1).
+const MODEL: &str = "pub struct H;\nimpl H { pub fn update(&mut self) {} }\n";
+
+/// Writes each file of `files` under `core`, with its folders. An empty file gets a model, and so
+/// does a module that a file declares and that has no file yet, so that a visible module of a
+/// group is a child component (`kids_of`).
 fn write_all(core: &Path, files: &[(&str, &str)]) {
     for (name, text) in files {
         let path = core.join(name);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, text).unwrap();
+        fs::write(&path, if text.is_empty() { MODEL } else { text }).unwrap();
+    }
+    for (name, text) in files {
+        let path = core.join(name);
+        let dir = if path.ends_with("mod.rs") {
+            path.parent().unwrap().to_path_buf()
+        } else {
+            path.with_extension("")
+        };
+        let tree = syn::parse_file(text).unwrap();
+        let declared = declared(&tree).into_iter().chain(super::parts(&tree));
+        let missing: Vec<String> = declared
+            .filter(|m| {
+                !dir.join(format!("{m}.rs")).is_file() && !dir.join(m).join("mod.rs").is_file()
+            })
+            .collect();
+        for m in missing {
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join(format!("{m}.rs")), MODEL).unwrap();
+        }
     }
 }
 
-/// The visible modules that define a model under a child of a group in the `x.rs` + `x/` layout
-/// today: the checks see each of them as a part of the child, not as a component of its own.
-const KNOWN_FLAT: [&str; 8] = [
-    "src/core/agent/chat_input.rs: mod composer",
-    "src/core/agent/chat_input.rs: mod tools",
-    "src/core/codenav/nav.rs: mod comments",
-    "src/core/codenav/nav.rs: mod hover",
-    "src/core/codenav/nav.rs: mod occ",
-    "src/core/docs/library.rs: mod peek",
-    "src/core/docs/tabs.rs: mod sessions",
-    "src/core/docs/tabs.rs: mod whose",
-];
-
-// COMP-1 (#363): only the `x/mod.rs` layout makes a child of a group a group. A child in the
-// `x.rs` + `x/` layout whose visible modules define a model stays one component: the known ones
-// are listed, and guard 1 (step 3) makes the rule independent of the layout.
+// COMP-1 (#363): the layout does not make a group: a child in the `x.rs` + `x/` layout whose
+// visible modules define a model is a group as one in `x/mod.rs` is, and these modules are its
+// children (the chat input, the jumps of the code, the library and the tabs).
 #[test]
-fn no_new_child_in_the_flat_layout_holds_models() {
-    let found = models_under_a_flat_child(Path::new("src/core"));
-    assert_eq!(
-        found, KNOWN_FLAT,
-        "a child of a group in the `x.rs` + `x/` layout declares visible modules that define a \
-         model: the checks take them as parts of the child, since only `x/mod.rs` makes a group \
-         (tests/governance/pillars.rs). Move the child to `x/mod.rs` if they are its children, or \
-         declare them with no visibility if they are its parts"
-    );
+fn a_child_in_the_flat_layout_with_models_is_a_group() {
+    let kids = |g: &str| children().get(g).cloned().unwrap_or_default();
+    let want = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<BTreeSet<_>>();
+    assert!(want(&["composer", "tools"]).is_subset(&kids("chat_input")));
+    assert!(want(&["comments", "hover", "occ"]).is_subset(&kids("nav")));
+    assert!(want(&["peek"]).is_subset(&kids("library")));
+    assert!(want(&["sessions", "whose"]).is_subset(&kids("tabs")));
+    assert_eq!(module_of("peek"), ["docs", "library", "peek"]);
 }
 
-// COMP-1: the guard of the flat layout finds a visible module with a model under a child in the
-// `x.rs` + `x/` layout, also one whose `update` sits in another file of the child, and passes a
-// visible module with no model, a private part and a child in the `x/mod.rs` layout.
+// COMP-1 (#363): in either layout, a visible module of a group that defines a model is a child
+// component, also one whose `update` sits in another file of the group; a visible module with no
+// model is a part, and a private module with a model fails the guard. A child with a folder is a
+// group only when it has children of its own.
 #[test]
-fn a_model_under_a_flat_child_is_found() {
+fn the_group_rule_is_the_same_in_both_layouts() {
     let core = fixture_core("flat");
-    let model = "pub struct H;\nimpl H { pub fn update(&mut self) {} }\n";
+    let model = MODEL;
     write_all(
         &core,
         &[
-            ("p/mod.rs", "pub(super) mod f;\npub(super) mod g;\n"),
+            (
+                "p/mod.rs",
+                "pub(super) mod f;\npub(super) mod g;\npub(super) mod lone;\n",
+            ),
             (
                 "p/f.rs",
                 "pub(super) mod k;\npub(super) mod m;\npub(super) mod n;\npub(super) mod plain;\n\
@@ -271,22 +333,31 @@ fn a_model_under_a_flat_child_is_found() {
                 "impl super::m::M { pub fn update(&mut self) {} }\n",
             ),
             ("p/f/plain.rs", "pub struct P;\n"),
-            ("p/f/part.rs", model),
+            (
+                "p/f/part.rs",
+                "pub struct Q;\nimpl Q { pub fn update(&mut self) {} }\n",
+            ),
             ("p/g/mod.rs", "pub(super) mod k2;\n"),
             ("p/g/k2.rs", model),
+            (
+                "p/lone.rs",
+                "mod inner;\npub struct L;\nimpl L { pub fn update(&mut self) {} }\n",
+            ),
+            ("p/lone/inner.rs", "pub struct I;\n"),
         ],
     );
-    let found = models_under_a_flat_child(&core);
+    let groups = of_the_core(&core);
+    let hidden = hidden_components(&core);
     let _ = fs::remove_dir_all(&core);
+    let set = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<BTreeSet<_>>();
+    let want = BTreeMap::from([
+        ("f".to_string(), set(&["k", "m", "n"])),
+        ("g".to_string(), set(&["k2"])),
+        ("p".to_string(), set(&["f", "g", "lone"])),
+    ]);
+    assert_eq!(groups, Ok(want));
     let f = core.join("p").join("f.rs");
-    assert_eq!(
-        found,
-        [
-            format!("{}: mod k", f.display()),
-            format!("{}: mod m", f.display()),
-            format!("{}: mod n", f.display())
-        ]
-    );
+    assert_eq!(hidden, [format!("{}: mod part", f.display())]);
 }
 
 // COMP-1: the groups are named by their module alone, so two groups with one name, or a child with

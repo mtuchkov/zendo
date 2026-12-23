@@ -4,8 +4,9 @@
 //! parent gives the session, the document and the time, and opens the file of a chip with the
 //! runtime (COMP-7).
 use super::Composer;
-use super::composer::chip_view::{ChipView, context_lines};
-use super::composer::chips;
+use super::chip_view::{ChipView, context_lines};
+use super::chips;
+use crate::core::agent::chat_input::tools;
 use crate::core::shared::agent::Attachment;
 use crate::core::shared::disk::Opened;
 use crate::core::shared::{At, CHAT_MARK, Ticket};
@@ -31,13 +32,13 @@ pub enum Msg {
     Show { label: String, lines: Vec<String> },
     /// Move the scroll of the window, in rows of `width` cells (CLAUDE-50).
     Scroll {
-        by: super::composer::chip_view::ChipMove,
+        by: super::chip_view::ChipMove,
         width: usize,
     },
     /// `esc` closes the window (CLAUDE-51).
     Close,
     /// A message of the chat tools under the input (TOOLS-1 to TOOLS-12).
-    Tools(super::tools::Msg),
+    Tools(tools::Msg),
 }
 
 /// What the chip window tells its parent.

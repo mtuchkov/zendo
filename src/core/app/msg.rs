@@ -2,12 +2,13 @@
 //! a value that says what occurred, and each message goes into `update` (MSG-1, MSG-2, MSG-5).
 //! The runtime brings the time with the message; the core reads no clock (MSG-3).
 use super::{FileOp, KeyEvent, Own, PasteInto, PathBuf, Pointed, Refusal, Saved, Setting, Why};
+use crate::core::app::leaving_group;
 use crate::core::app::rekey::Active;
 use crate::core::docs::{base_pick, link_open};
 use crate::core::machine::{codex_trust, syntax_ask, version, watch_limit};
 use crate::core::media;
 use crate::core::screen::{copies, look, pointer, rekey, status, tips};
-use crate::core::{agent, codenav, docs, leaving};
+use crate::core::{agent, codenav, docs};
 
 /// What can change the state. A message holds data only (MSG-6).
 #[derive(Debug)]
@@ -98,7 +99,7 @@ pub enum Msg {
     /// steps of the quit run (WRITE-7, CORE-3); a test asks with it for a quit and for the end of
     /// the actions (decision D3 of #188). What the steps of the quit decided is the answer of the
     /// root to the group, which the runtime cannot build.
-    Leaving(leaving::Msg),
+    Leaving(leaving_group::Msg),
     /// A message of the copies, which the root passes on to them (COMP-5): the runtime tells with
     /// it a copy that no tool of the clipboard of the system took (COMMAND-8).
     Copies(copies::Msg),
@@ -171,7 +172,7 @@ impl Msg {
     /// The message of the root for the leaving group: the message of the ending, of the
     /// background processes or of the log of the agent (COMP-5). The root names only its child,
     /// the group (COMP-2).
-    pub fn leaving(msg: impl Into<leaving::Msg>) -> Self {
+    pub fn leaving(msg: impl Into<leaving_group::Msg>) -> Self {
         Msg::Leaving(msg.into())
     }
 
