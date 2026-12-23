@@ -40,7 +40,6 @@ use crate::core::shared::agent::Cmd;
 use crate::core::shared::state::{Recap, Snapshot};
 use crate::core::shared::{RECAP_PREFIX, RecapInput};
 use crate::core::{agent, app, docs, ui};
-use crate::docs::delta;
 use crate::text::decor::DeltaText;
 use crate::text::fnv;
 use crate::text::worktree;

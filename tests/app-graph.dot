@@ -10846,6 +10846,7 @@ digraph app {
   "core::ui::chip_view::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::ui::chip_view::fn" -> "core::shared::theme::Theme" [label="reads"];
   "core::ui::chip_view::fn" -> "core::shared::theme::Theme" [label="uses"];
+  "core::ui::chip_view::fn" -> "core::shared::theme::fn" [label="uses"];
   "core::ui::chip_view::fn" -> "core::ui::chat_plan::ChatPlaces" [label="reads"];
   "core::ui::chip_view::fn" -> "core::ui::chat_plan::fn" [label="uses"];
   "core::ui::chip_view::fn" -> "core::ui::frame::Frame" [label="reads"];
@@ -10957,6 +10958,7 @@ digraph app {
   "core::ui::find::fn" -> "core::shared::read_rows::fn" [label="uses"];
   "core::ui::find::fn" -> "core::shared::theme::Theme" [label="reads"];
   "core::ui::find::fn" -> "core::shared::theme::Theme" [label="uses"];
+  "core::ui::find::fn" -> "core::shared::theme::fn" [label="uses"];
   "core::ui::find::fn" -> "core::shared::At" [label="uses"];
   "core::ui::find::fn" -> "core::ui::find_marks::fn" [label="uses"];
   "core::ui::find::fn" -> "core::ui::find_query::fn" [label="uses"];
@@ -11202,6 +11204,7 @@ digraph app {
   "core::ui::paint::fn" -> "core::shared::profile::Names" [label="reads"];
   "core::ui::paint::fn" -> "core::shared::theme::Theme" [label="reads"];
   "core::ui::paint::fn" -> "core::shared::theme::Theme" [label="uses"];
+  "core::ui::paint::fn" -> "core::shared::theme::fn" [label="uses"];
   "core::ui::paint::fn" -> "core::ui::frame::Frame" [label="reads"];
   "core::ui::paint::fn" -> "core::ui::frame::Frame" [label="uses"];
   "core::ui::paint::fn" -> "keys::Keymap" [label="reads"];
@@ -11445,6 +11448,7 @@ digraph app {
   "core::ui::thread::fn" -> "core::shared::paint::fn" [label="uses"];
   "core::ui::thread::fn" -> "core::shared::theme::Theme" [label="reads"];
   "core::ui::thread::fn" -> "core::shared::theme::Theme" [label="uses"];
+  "core::ui::thread::fn" -> "core::shared::theme::fn" [label="uses"];
   "core::ui::thread::fn" -> "core::shared::Focus" [label="uses"];
   "core::ui::thread::fn" -> "core::shared::At" [label="uses"];
   "core::ui::thread::fn" -> "core::ui::frame::Frame" [label="reads"];
@@ -11591,6 +11595,7 @@ digraph app {
   "docs::disk::fn" -> "core::shared::disk::Opened" [label="uses"];
   "docs::disk::fn" -> "core::shared::recap_input::RecapInput" [label="uses"];
   "docs::disk::fn" -> "core::shared::structure::Structure" [label="uses"];
+  "docs::disk::fn" -> "docs::delta::fn" [label="uses"];
   "docs::disk::fn" -> "docs::structure::fn" [label="uses"];
   "docs::disk::fn" -> "setup::doctor::fix::fn" [label="uses"];
   "docs::disk::fn" -> "setup::doctor::fix::Problem" [label="uses"];

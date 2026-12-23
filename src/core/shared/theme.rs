@@ -300,6 +300,18 @@ pub fn mix(a: Color, b: Color, k: f32) -> Color {
     }
 }
 
+/// `a` blended with `b`: `t` 0 gives `a`, 1 gives `b`; a colour that is not RGB counts as black.
+/// The marks of a selection, of a find and of a chip, and the background of a removed line.
+pub fn blend(a: Color, b: Color, t: f32) -> Color {
+    let rgb = |c: Color| match c {
+        Color::Rgb(r, g, b) => (f32::from(r), f32::from(g), f32::from(b)),
+        _ => (0.0, 0.0, 0.0),
+    };
+    let (a, b) = (rgb(a), rgb(b));
+    let m = |x: f32, y: f32| (x + (y - x) * t).round().clamp(0.0, 255.0) as u8;
+    Color::Rgb(m(a.0, b.0), m(a.1, b.1), m(a.2, b.2))
+}
+
 #[cfg(test)]
 #[path = "theme_tests.rs"]
 mod tests;

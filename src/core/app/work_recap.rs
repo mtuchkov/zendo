@@ -1,7 +1,5 @@
 //! Recaps: when they run, and what they keep.
-use super::{
-    App, Cmd, Instant, Local, RECAP_PREFIX, Recap, RecapInput, RecapJob, delta, names, title,
-};
+use super::{App, Cmd, Instant, Local, RECAP_PREFIX, Recap, RecapInput, RecapJob, names, title};
 use crate::core::agent;
 use crate::core::agent::jobs;
 use crate::core::agent::recaps::Msg as RecapsMsg;
@@ -201,11 +199,7 @@ fn recap_prompt(path: &Path, input: &RecapInput) -> String {
         path.display(),
         input.text
     ));
-    let d = input
-        .head
-        .as_deref()
-        .map(|h| delta::unified(h, &input.text, &input.rel))
-        .unwrap_or_default();
+    let d = &input.diff;
     match (&input.head, &input.commit) {
         (Some(_), _) if !d.trim().is_empty() => prompt.push_str(&format!("{GIT_CHANGES}\n{d}\n")),
         (Some(_), Some(c)) => prompt.push_str(&format!("{LAST_COMMIT}\n{c}\n")),

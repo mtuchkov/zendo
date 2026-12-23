@@ -11,4 +11,7 @@ pub struct RecapInput {
     pub head: Option<String>,
     /// The last commit that changed the file.
     pub commit: Option<String>,
+    /// The changes of the file against git HEAD, a unified diff; empty: none, or git does not have
+    /// the file.
+    pub diff: String,
 }

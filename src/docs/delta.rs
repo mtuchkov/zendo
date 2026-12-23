@@ -109,7 +109,8 @@ fn rgb(c: Color) -> (f32, f32, f32) {
     }
 }
 
-/// Mix two theme colors: `t` = 0 gives `a`, 1 gives `b`.
+/// Mix two theme colors: `t` = 0 gives `a`, 1 gives `b`. The core has the same blend of its own
+/// (`core::shared::theme::blend`, CORE-1); the integration tests take the expected colours here.
 pub fn mix(a: Color, b: Color, t: f32) -> Color {
     let (a, b) = (rgb(a), rgb(b));
     let m = |x: f32, y: f32| (x + (y - x) * t).round().clamp(0.0, 255.0) as u8;

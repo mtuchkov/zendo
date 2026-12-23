@@ -1,4 +1,4 @@
-use super::{Color, THEMES, Theme, mix, pulse};
+use super::{Color, THEMES, Theme, blend, mix, pulse};
 use std::time::Duration;
 
 // ATTN-3: the pulse of a blinking button goes from 0 to 1 in 1 s and back to 0 in 2 s, smoothly.
@@ -202,4 +202,15 @@ fn each_theme_has_a_foreign_color_other_than_the_danger_color() {
             t.name
         );
     }
+}
+
+// CORE-1 (#363): the blend of the marks and of the delta is the core's own: the ends at 0 and 1,
+// the middle rounded, and a colour that is not RGB counts as black, as in the delta pane.
+#[test]
+fn blend_mixes_rgb_and_takes_a_colour_with_no_rgb_as_black() {
+    let (a, b) = (Color::Rgb(0, 100, 200), Color::Rgb(255, 0, 100));
+    assert_eq!(blend(a, b, 0.0), a);
+    assert_eq!(blend(a, b, 1.0), b);
+    assert_eq!(blend(a, b, 0.5), Color::Rgb(128, 50, 150));
+    assert_eq!(blend(Color::Reset, b, 0.4), Color::Rgb(102, 0, 40));
 }

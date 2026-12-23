@@ -1,7 +1,7 @@
 //! The area past the word limit. The backgrounds of the rows, the cursor line and the selection,
 //! are drawing functions of `core::shared::paint`.
 use super::{
-    App, Block, Cache, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme, delta, markdown,
+    App, Block, Cache, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme, blend, markdown,
 };
 use crate::core::app::info;
 use crate::keys::Pane;
@@ -21,7 +21,7 @@ pub(crate) fn draw_over_limit(
     if y0 >= area.bottom() {
         return;
     }
-    let red = delta::mix(t.bg, t.del, 0.10);
+    let red = blend(t.bg, t.del, 0.10);
     f.render_widget(
         Block::new().style(Style::new().bg(red)),
         Rect {

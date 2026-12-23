@@ -5,7 +5,7 @@ use super::find_marks::{match_cols, path_spans, snippet_line, when_label};
 pub(crate) use super::find_query::draw_regex_button;
 use super::{
     App, Block, Cache, Frame, Line, Modifier, Paragraph, Pass, Rect, Span, Style, Theme,
-    UnicodeWidthStr, cursor_line, delta, layout, note_head, paint, tint, title_rows,
+    UnicodeWidthStr, blend, cursor_line, layout, note_head, paint, tint, title_rows,
 };
 use crate::core::app;
 use crate::core::app::query;
@@ -326,7 +326,7 @@ fn draw_preview(f: &mut Frame, app: &App, decor: &Decor, t: &Theme, area: Rect) 
         .and_then(|r| r.checked_sub(top))
         .filter(|r| *r < lines.len())
     {
-        let mark = delta::mix(t.bg, t.acc2, 0.42);
+        let mark = blend(t.bg, t.acc2, 0.42);
         // The place of a symbol shows on its whole line: a code file has no match to mark.
         let found = find.mark.filter(|_| !super::find_symbols::shows(app));
         lines[r] = match match_cols(&lines[r], found) {

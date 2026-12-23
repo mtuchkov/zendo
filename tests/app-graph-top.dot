@@ -206,7 +206,7 @@ digraph app_top {
   "core/root" -> "core/recaps" [label="6"];
   "core/root" -> "core/rekey" [label="21"];
   "core/root" -> "core/reviews" [label="5"];
-  "core/root" -> "core/shared" [label="513"];
+  "core/root" -> "core/shared" [label="517"];
   "core/root" -> "core/side" [label="9"];
   "core/root" -> "core/side_chats" [label="26"];
   "core/root" -> "core/status" [label="7"];

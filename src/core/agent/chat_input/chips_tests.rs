@@ -50,6 +50,10 @@ fn a_file_chip_says_its_folder_tail_and_name_head() {
 fn chips_are_found_by_their_marks() {
     assert_eq!(chip_ranges("⟦ab⟧ x ⟦c⟧"), vec![(0, 4), (7, 10)]);
     assert!(chip_ranges("[selection] plain").is_empty());
+    assert!(
+        chip_ranges("a \\⟦b\\⟧").is_empty(),
+        "an escaped mark is no chip"
+    );
 }
 
 // CLAUDE-61, CLAUDE-64: an escaped text reads back as it was; a run of `\\` before a mark or at
