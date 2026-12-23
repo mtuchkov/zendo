@@ -1,0 +1,116 @@
+diff --git a/src/core/agent/chat_input.rs b/src/core/agent/chat_input.rs
+index 8ee51b8e..8784e820 100644
+--- a/src/core/agent/chat_input.rs
++++ b/src/core/agent/chat_input.rs
+@@ -4,14 +4,13 @@
+ //! clipboard, the templates and the shared edits with the copy of the pointer. The chat pane
+ //! (`pane.rs`), a child of the agent group, holds the input of each slot and asks the runtime with
+ //! `Cmd` for what an input needs; the answers come back as `News` (COMP-6). The composer owns its
+-//! model and its messages: its edits (`composer_edit.rs`), its messages (`composer_msg.rs`) and its
+-//! window (`window.rs`) are its files.
++//! model and its messages: its edits (`composer_edit.rs`), its messages (`composer_msg.rs`), its
++//! window (`window.rs`) and the chat tools that its model holds (`tools.rs`) are its files.
+ mod cmd;
+ pub mod composer;
+ mod facts;
+ mod pane;
+ mod shown;
+-pub mod tools;
+ pub use cmd::{Cmd, News};
+ pub use composer::Composer;
+ pub use composer::at::{AT_ROWS, AtKey, AtPick};
+diff --git a/src/core/agent/chat_input/composer.rs b/src/core/agent/chat_input/composer.rs
+index 4de04e05..cbd7eaee 100644
+--- a/src/core/agent/chat_input/composer.rs
++++ b/src/core/agent/chat_input/composer.rs
+@@ -49,7 +49,7 @@ pub struct Composer {
+     opening: shared::Latest<()>,
+     last_click: Option<(String, Instant)>,
+     /// The chat tools under the input (TOOLS-1 to TOOLS-12).
+-    pub(in crate::core::agent::chat_input::composer) tools: super::tools::Tools,
++    pub(in crate::core::agent::chat_input::composer) tools: tools::Tools,
+ }
+ 
+ impl Default for Composer {
+@@ -102,7 +102,7 @@ impl Composer {
+     }
+ 
+     /// The chat tools: the cursor on them and the choice of the open document.
+-    pub fn tools(&self) -> &super::tools::Tools {
++    pub fn tools(&self) -> &tools::Tools {
+         &self.tools
+     }
+ 
+@@ -355,6 +355,8 @@ mod draft;
+ pub use chip_view::ChipView;
+ #[path = "slash.rs"]
+ pub(crate) mod slash;
++#[path = "tools.rs"]
++pub mod tools;
+ #[path = "window.rs"]
+ pub mod window;
+ 
+diff --git a/src/core/agent/chat_input/facts_tests.rs b/src/core/agent/chat_input/facts_tests.rs
+index f385ad5e..a917a1cc 100644
+--- a/src/core/agent/chat_input/facts_tests.rs
++++ b/src/core/agent/chat_input/facts_tests.rs
+@@ -1,6 +1,6 @@
+ //! The facts of the chat pane, after its messages (COMP-2, COMP-4).
+-use crate::core::agent::chat_input::composer::window;
+-use crate::core::agent::chat_input::{ChatPane, ComposerMsg, EditMsg, Msg, tools};
++use crate::core::agent::chat_input::composer::{tools, window};
++use crate::core::agent::chat_input::{ChatPane, ComposerMsg, EditMsg, Msg};
+ use crate::core::shared::agent::{Attachment, Command};
+ use crate::keys::ChatAct;
+ use crate::testing;
+diff --git a/src/core/agent/chat_input/tools.rs b/src/core/agent/chat_input/tools.rs
+index be454ff4..97b179b6 100644
+--- a/src/core/agent/chat_input/tools.rs
++++ b/src/core/agent/chat_input/tools.rs
+@@ -1,5 +1,6 @@
+ //! The chat tools under the chat input (docs/zendo/chat-tools.md): the cursor on them and the
+-//! choice of the open document. The parent tells how many tools show and which document is open.
++//! choice of the open document. The composer holds them, and its window gives them their messages;
++//! the parent tells how many tools show and which document is open.
+ 
+ /// The cursor on the chat tools and the open document that the user selected.
+ #[derive(Clone, Debug, Default)]
+diff --git a/src/core/agent/chat_input/window.rs b/src/core/agent/chat_input/window.rs
+index f6a851f9..c3d32b53 100644
+--- a/src/core/agent/chat_input/window.rs
++++ b/src/core/agent/chat_input/window.rs
+@@ -6,7 +6,7 @@
+ use super::Composer;
+ use super::chip_view::{ChipView, context_lines};
+ use super::chips;
+-use crate::core::agent::chat_input::tools;
++use super::tools;
+ use crate::core::shared::agent::Attachment;
+ use crate::core::shared::disk::Opened;
+ use crate::core::shared::{At, CHAT_MARK, Ticket};
+diff --git a/src/core/agent/input_tests.rs b/src/core/agent/input_tests.rs
+index 125315de..c10d8ea8 100644
+--- a/src/core/agent/input_tests.rs
++++ b/src/core/agent/input_tests.rs
+@@ -1,6 +1,7 @@
+ //! The chat inputs as the agent group publishes them, through the messages of the group (COMP-4).
+ use crate::core::agent::chat_input::composer::window;
+-use crate::core::agent::chat_input::{ComposerMsg, Msg as ChatMsg, tools};
++use crate::core::agent::chat_input::composer::tools;
++use crate::core::agent::chat_input::{ComposerMsg, Msg as ChatMsg};
+ use crate::core::agent::{Agent, Msg};
+ use crate::core::shared::agent::{Attachment, Command, Event};
+ use crate::core::shared::input_view::Picks;
+diff --git a/src/core/app/tools_keys.rs b/src/core/app/tools_keys.rs
+index 849cfe28..77d37dd6 100644
+--- a/src/core/app/tools_keys.rs
++++ b/src/core/app/tools_keys.rs
+@@ -7,7 +7,7 @@
+ //! for the session does not change it (TOOLS-5).
+ use super::{ALL_KEY, App, Commands, NEW_KEY, Pass, Path, PathBuf, SESSIONS};
+ use crate::core::agent::chat_input::composer::window;
+-use crate::core::agent::chat_input::tools::Msg;
++use crate::core::agent::chat_input::composer::tools::Msg;
+ use crate::core::app::{info, side_info, version};
+ use crate::keys;
+ use std::iter;
