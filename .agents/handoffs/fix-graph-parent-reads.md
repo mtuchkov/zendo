@@ -205,6 +205,9 @@ origin/main HEAD` (`main` has no perf test, and the test of the stack needs its 
   both modules of `src/runtime/codenav/mod.rs`. Agent declares each child `pub mod` in
   `src/core/agent/mod.rs`: the integration tests, the runtime or the root name each one, and the
   unused items of `images`, `meta`, `agent_log` and `chat_input` warn as dead code when narrower.
+  The door check (`the_parents_open_no_door_into_their_children` of `core_update.rs`) names its
+  parents by hand: the list lacks `Sound`, `CodeNav` and `Leaving` (0 doors today) and cannot take
+  `Look` by name (two other structs are named `Look`); guard 1 should derive it from the groups.
 - #216: done on `fix/wrapped-command-probe` (2026-12-22): the macOS probe (runs 51216476152,
   51221874464, report [probe-216.md](fix-graph-parent-reads/probe-216.md)) found no timing element;
   the captured bytes are pinned in two tests. Open, without a ticket: the edge of #373

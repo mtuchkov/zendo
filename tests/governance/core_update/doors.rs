@@ -68,7 +68,8 @@ pub fn of(file: &syn::File, parent: &'static str) -> Vec<String> {
     of_in(file, parent, false)
 }
 
-/// The doors of `parent` in `file`, a module right under the module of the parent when `home`.
+/// The doors of `parent` in `file`; `home` when the file is a private part of the group of the
+/// parent (a module that the file of the parent declares with no visibility).
 fn of_in(file: &syn::File, parent: &'static str, home: bool) -> Vec<String> {
     let mut doors = Doors {
         parent,
@@ -179,7 +180,8 @@ impl<'ast> Visit<'ast> for Doors {
 
 impl Doors {
     /// A function with this `pub` can be called from outside the parent: a `pub(super)` function
-    /// of a module right under the module of the parent stays inside it.
+    /// or method of a private part of the group of the parent stays inside it; one of a child
+    /// component or of the file of the parent does not.
     fn open(&self, vis: &syn::Visibility) -> bool {
         match vis {
             syn::Visibility::Inherited => false,
@@ -370,7 +372,8 @@ fn only_a_private_part_of_the_group_is_home() {
         dir.join("agent/mod.rs"),
         "mod said; pub(in crate::core::agent) mod titles;
         pub struct Agent { hold: u8 }
-        impl Agent { pub fn update(&mut self, msg: Msg) {} pub(super) fn in_mod(&mut self) {} }",
+        impl Agent { pub fn update(&mut self, msg: Msg) {} pub(super) fn in_mod(&mut self) {} }
+        pub(super) fn free_in_mod(a: &mut Agent) {}",
     )
     .unwrap();
     fs::write(
@@ -390,6 +393,7 @@ fn only_a_private_part_of_the_group_is_home() {
         of_the_files(&dir, "Agent"),
         [
             format!("{}: fn in_mod", file("mod.rs")),
+            format!("{}: fn free_in_mod", file("mod.rs")),
             format!("{}: fn x", file("titles.rs")),
             format!("{}: fn y", file("titles.rs")),
         ]
