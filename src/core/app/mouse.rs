@@ -10,7 +10,8 @@ use crate::core::app::{
 };
 use crate::core::docs::editor;
 use crate::core::docs::editor::read as editor_read;
-use crate::core::{agent, docs, key_seq, ui};
+use crate::core::screen::key_seq;
+use crate::core::{agent, docs, ui};
 use crate::text::select;
 
 /// A press, a release or the wheel is input of the user: the recaps wait, a run of `tab` ends, and

@@ -28,7 +28,7 @@ use start::{begin, open_screen, started, tell_the_sync, told_the_terminal};
 
 use crate::core::app::{App, Msg, query, step, sub, wake};
 use crate::core::{app, leaving};
-use crate::runtime::pointer::Mouse;
+use crate::runtime::screen::pointer::Mouse;
 use crate::runtime::sink::Sink;
 use crate::runtime::{EXIT_LIMIT, Executor, budget, clock, exit, frames, tty};
 use anyhow::Result;

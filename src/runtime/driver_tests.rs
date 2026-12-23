@@ -1,6 +1,7 @@
 //! The start of the driver of the tests, and its quit with a terminal.
 use super::Driver;
 use super::steps::Terminal;
+use crate::core::app;
 use crate::core::app::SafeCmd;
 use crate::core::app::query;
 use crate::core::app::{Task, fit};
@@ -8,9 +9,9 @@ use crate::core::docs::editor::{self, read};
 use crate::core::docs::library;
 use crate::core::docs::writes;
 use crate::core::docs::{LibraryPlain, PlainMsg};
-use crate::core::pointer as core_pointer;
+use crate::core::screen::pointer as core_pointer;
+use crate::core::screen::{status, tips};
 use crate::core::shared::FileRequest;
-use crate::core::{app, status, tips};
 use crate::repo::tests::make_repo;
 use crate::setup::config;
 use crate::setup::state;

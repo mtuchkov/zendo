@@ -14,7 +14,7 @@ use crate::core::app;
 use crate::core::app::query;
 use crate::core::app::{Focus, new, step};
 use crate::core::docs::{LibraryPlain, PlainMsg};
-use crate::core::pointer;
+use crate::core::screen::pointer;
 use crate::core::shared::FileRequest;
 use crate::runtime::budget::Budget;
 use crate::runtime::frames::Hold;

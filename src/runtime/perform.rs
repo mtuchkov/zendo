@@ -8,15 +8,16 @@ use super::codenav::lsp_servers;
 use super::docs::perform_docs::{chat_input, docs_group, jobs};
 use super::docs::perform_files as files;
 use super::docs::perform_view as view;
-use super::perform_fonts;
 use super::perform_settings::{link, rekey, set_config, syntax, tips};
+use super::screen::perform_fonts;
 use crate::core::agent::{agent_log, background as core_background};
 use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, SafeCmd};
+use crate::core::screen::copies as core_copies;
+use crate::core::screen::look;
+use crate::core::screen::look::fonts as core_fonts;
 use crate::core::shared::LogFailure;
-use crate::core::{
-    agent, app, codex_trust as core_codex_trust, copies as core_copies, fonts as core_fonts,
-};
-use crate::core::{codenav, leaving, look};
+use crate::core::{agent, app, codex_trust as core_codex_trust};
+use crate::core::{codenav, leaving};
 use crate::procs;
 use crate::setup::{logs, state};
 use crate::text::decor::Decor;

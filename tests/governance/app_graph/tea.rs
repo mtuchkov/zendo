@@ -143,10 +143,11 @@ fn mark(shape: &mut Shape, sig: &syn::Signature) {
     shape.view |= is_view(sig);
 }
 
-/// The shape of each component from its code.
+/// The shape of each component from its code; a component whose files only declare modules has
+/// none.
 fn shapes(sources: &[Source]) -> BTreeMap<String, Shape> {
     let mut shapes: BTreeMap<String, Shape> = BTreeMap::new();
-    for source in sources {
+    for source in sources.iter().filter(|s| !pillars::only_declares(&s.tree)) {
         let Some(c) = owner(&source.module) else {
             continue;
         };

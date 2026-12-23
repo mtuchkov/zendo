@@ -16,11 +16,12 @@ use crate::core::app::{
 use crate::core::docs::FieldAt;
 use crate::core::docs::editor;
 use crate::core::docs::find::{FromCode, Msg as FindMsg, Out as FindOut};
+use crate::core::screen::look;
 use crate::core::shared::find_rules::FindRules;
 use crate::core::shared::lsp::client::Symbol;
 use crate::core::shared::settings::Settings;
 use crate::core::shared::state;
-use crate::core::{agent, docs, look, shared, ui};
+use crate::core::{agent, docs, shared, ui};
 use crate::keys;
 use std::iter;
 

@@ -1,7 +1,7 @@
 //! The worker of the copies, with tools of the test in the place of the clipboard of the system.
 use super::{Copier, Copying};
 use crate::core::app::Msg;
-use crate::core::copies;
+use crate::core::screen::copies;
 use crate::runtime::sink::Sink;
 use crate::testing::waits;
 use std::sync::mpsc;

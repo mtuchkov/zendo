@@ -2,7 +2,7 @@
 use super::{Cmd, Commands};
 use crate::core::app::new::tests;
 use crate::core::app::{App, Msg, Own, held, pointer, step};
-use crate::core::copies;
+use crate::core::screen::copies;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 fn write(text: &str) -> Cmd {
@@ -118,7 +118,7 @@ fn the_end_of_the_step_copies_the_last_text() {
 // the copy, which stay in sight; a copy after the failure says what it said before it.
 #[test]
 fn a_copy_that_no_tool_took_waits_behind_the_words_of_the_copy() {
-    use crate::core::status::{self, FLASH};
+    use crate::core::screen::status::{self, FLASH};
     use std::time::Duration;
     let mut app = tests::app();
     let at = app.now;

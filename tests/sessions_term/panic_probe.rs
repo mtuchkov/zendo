@@ -11,7 +11,7 @@ use std::{env, fs, io, thread};
 use tokio::sync::mpsc;
 use zendo::atomic;
 use zendo::core::app::{Cmd, Msg};
-use zendo::core::tips;
+use zendo::core::screen::tips;
 use zendo::runtime::perform::Context;
 use zendo::runtime::{Executor, terminal};
 

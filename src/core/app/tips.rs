@@ -1,8 +1,8 @@
 //! The tips component in the app (docs/zendo/tips.md): the parent gives it its messages, tells it
 //! whether the music question waits, and does what it tells (COMP-3, COMP-7).
 use super::{App, Cmd, Commands, KeyEvent, Overlay, Pointed, Setting, Target};
-use crate::core::tips::{Msg as TipsMsg, Out as TipsOut};
-pub use crate::core::tips::{TIPS, Tips};
+use crate::core::screen::tips::{Msg as TipsMsg, Out as TipsOut};
+pub use crate::core::screen::tips::{TIPS, Tips};
 
 /// A message of the tips: its out-messages become commands.
 pub fn tips_msg(app: &mut App, cmds: &mut Commands, msg: TipsMsg) {

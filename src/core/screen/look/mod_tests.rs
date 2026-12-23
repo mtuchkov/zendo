@@ -1,7 +1,7 @@
 //! The look group alone: a model and a message, and its model, its commands and its out-messages
 //! (COMP-4), with no other component.
 use super::{Cmd, Fonts, Look, Msg, Out, SafeCmd, Shown};
-use crate::core::fonts;
+use crate::core::screen::look::fonts;
 use crate::keys::ThemeAct;
 
 /// The look at the fonts of the place of the tests.

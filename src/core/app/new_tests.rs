@@ -4,10 +4,11 @@ use crate::core::agent::side_chats;
 use crate::core::app::Focus;
 use crate::core::app::msg::Msg;
 use crate::core::app::{chat, modes, side_chat, step};
+use crate::core::screen::look;
+use crate::core::screen::look::fonts as core_fonts;
 use crate::core::shared::settings::Settings;
 use crate::core::shared::state::State;
 use crate::core::{agent as core_agent, docs};
-use crate::core::{fonts as core_fonts, look};
 use crate::testing;
 use crate::text::session_ids as ids;
 use std::path::Path;
@@ -267,8 +268,8 @@ fn auto_recap_false_or_an_error_turns_the_idle_recaps_off() {
 #[test]
 fn a_failure_of_the_log_of_the_start_waits_for_the_words_that_show() {
     use crate::core::agent::agent_log;
+    use crate::core::screen::status::{self, FLASH};
     use crate::core::shared::LogFailure;
-    use crate::core::status::{self, FLASH};
     use std::time::Duration;
     let mut app = app();
     let at = app.now;

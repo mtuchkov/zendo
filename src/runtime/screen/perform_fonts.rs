@@ -1,12 +1,12 @@
 //! The commands of the font list of the theme picker (docs/zendo/fonts-tip.md): the look at the
 //! fonts on the machine and at the recipe of the terminal, and the set of a font by the recipe.
-use crate::core::fonts::{Cmd as FontsCmd, Font, Msg as FontsMsg};
+use crate::core::screen::look::fonts::{Cmd as FontsCmd, Font, Msg as FontsMsg};
 use crate::setup::fonts::{self, recipe};
 use std::path::{Path, PathBuf};
 
 /// A command of the font list, done with the locks of the runtime in `locks`; the answer is the
 /// message of the font list (COMP-6, ADR 0043).
-pub(super) fn fonts(ask: FontsCmd, locks: &Path) -> FontsMsg {
+pub(in crate::runtime) fn fonts(ask: FontsCmd, locks: &Path) -> FontsMsg {
     match ask {
         FontsCmd::Look {
             dirs,

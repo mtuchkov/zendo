@@ -5,7 +5,7 @@ use super::modes::cursor_shape;
 use super::send;
 use crate::core::app::{App, Msg, Target, count, fit, query};
 use crate::runtime::frames::{Writer, Written};
-use crate::runtime::pointer::Mouse;
+use crate::runtime::screen::pointer::Mouse;
 use crate::runtime::{Executor, budget, clock, digest, frames};
 use anyhow::Result;
 use ratatui::Terminal;

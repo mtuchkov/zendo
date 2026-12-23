@@ -5,7 +5,7 @@ use super::{
 };
 use crate::core::app::query;
 use crate::core::app::{SESSIONS, attention, branch, info, mouse, version};
-use crate::core::side::Side;
+use crate::core::screen::side::Side;
 use crate::text::note_names;
 use crate::text::worktree;
 

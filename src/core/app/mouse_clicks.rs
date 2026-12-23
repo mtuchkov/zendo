@@ -10,7 +10,7 @@ use crate::core::app::{
     Target, base_pick, chip_keys, conflict, count, find, float, input, modes, note_tabs, overlays,
     pointer, rekey, side_info, sound, tips, tree, undo, watch_limit,
 };
-use crate::core::look;
+use crate::core::screen::look;
 use crate::keys::Pane;
 
 /// The top overlay takes the mouse: only its buttons count, also where they lie outside the

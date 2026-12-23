@@ -5,9 +5,10 @@ use crate::core::app::{App, Cmd, Config, Mode, Msg, cli, fit, overlays, query, s
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg};
 use crate::core::docs::{conflicts, library, writes};
 use crate::core::leaving as core_leaving;
+use crate::core::screen::status;
 use crate::core::shared::FileRequest;
 use crate::core::shared::note::Note;
-use crate::core::{app, docs, status};
+use crate::core::{app, docs};
 use crate::keys::KeyConfig;
 use crate::runtime::perform::Context;
 use crate::runtime::{clock, perform, test_folder};

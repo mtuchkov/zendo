@@ -6,7 +6,7 @@ use ratatui::crossterm::event::{MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
 
 use crate::core::app::{Msg, Pointed, Target, Under};
-use crate::core::pointer;
+use crate::core::screen::pointer;
 use crate::text::select::Selection;
 use ratatui::buffer::Buffer;
 

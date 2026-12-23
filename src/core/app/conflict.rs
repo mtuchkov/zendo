@@ -5,8 +5,9 @@ use super::{App, Commands, FileOp, KeyCode, KeyEvent, PathBuf, Pointed, Target};
 use crate::core::app::{files, files_apply, info, write_large};
 use crate::core::docs::conflicts::{Light, Msg as ConflictsMsg, Side};
 use crate::core::docs::writes;
+use crate::core::screen::status;
 use crate::core::shared::agent::api::Api;
-use crate::core::{docs, status, ui};
+use crate::core::{docs, ui};
 
 fn conflicts_msg(app: &mut App, cmds: &mut Commands, msg: ConflictsMsg) {
     files_apply::docs_msg(app, cmds, docs::Msg::Conflicts(msg));

@@ -807,9 +807,9 @@ fn each_event_goes_through_update() {
 }
 
 /// The lines of each component of `src/core` that name its parent, the root, or a sibling: the
-/// parents (`jobs`, `leaving`, `look`, and the group of each pillar, `crate::pillars`)
-/// and the modules of the root (`app`, `ui`, `work`) are not components; a parent stays one when
-/// it is a child of a pillar (`jobs` in `agent`).
+/// parents (`jobs`, `leaving`, and each group, `crate::pillars`: the group of each pillar and
+/// `look` in `screen`) and the modules of the root (`app`, `ui`, `work`) are not components; a
+/// parent stays one when it is a child of a pillar (`jobs` in `agent`).
 fn neighbors() -> Vec<(String, usize)> {
     let (files, components) = component_files();
     // The aliases of `src/core/mod.rs` (`pub use editor::read as reader`) name their component.
@@ -850,11 +850,15 @@ fn component_files() -> (Vec<PathBuf>, Vec<String>) {
         .filter(|(path, _)| path.parent() == Some(core))
         .collect();
     let stem = |path: &Path| path.file_stem().unwrap().to_string_lossy().into_owned();
-    let parents = ["mod", "jobs", "leaving", "look", "shared"];
-    let children = pillars::children().iter();
-    let children: Vec<(String, String)> = children
-        .flat_map(|(p, kids)| kids.iter().map(move |c| (format!("{p}/{c}"), c.clone())))
-        .filter(|(_, c)| !parents.contains(&c.as_str()))
+    let parents = ["mod", "jobs", "leaving", "shared"];
+    // A child of a group is its file and its folder in the folder of the group; a child that is a
+    // group itself (`look` in `screen`) is a parent.
+    let groups = pillars::children();
+    let children: Vec<(String, String)> = groups
+        .values()
+        .flatten()
+        .filter(|c| !parents.contains(&c.as_str()) && !groups.contains_key(*c))
+        .map(|c| (pillars::module_of(c).join("/"), c.clone()))
         .collect();
     let components: Vec<String> = top
         .iter()
@@ -897,8 +901,8 @@ fn component_files() -> (Vec<PathBuf>, Vec<String>) {
 }
 
 /// Whether the `path` that the component `me` names is its parent, the root, or a sibling, with
-/// the `aliases` of `src/core/mod.rs`. A path into a child of a pillar names the child; a path
-/// into a pillar elsewhere names its group, a parent.
+/// the `aliases` of `src/core/mod.rs`. A path into a child of a pillar, or of a group in it, names
+/// the child; a path into a group elsewhere names the group, a parent.
 fn names_a_neighbor(
     me: &str,
     path: &[String],
@@ -911,15 +915,13 @@ fn names_a_neighbor(
             .find(|(alias, _)| alias == name)
             .map_or(name.to_string(), |(_, of)| of.clone())
     };
-    let first = path.get(2).map(|name| part(name));
-    let named = match (first.as_deref(), path.get(3)) {
-        (Some(pillar), Some(child)) if pillars::is_child(pillar, child) => Some(child.clone()),
-        _ => first,
-    };
+    let first = path.get(2).map(|name| part(name)).into_iter();
+    let names: Vec<String> = first.chain(path.iter().skip(3).cloned()).collect();
+    let named = pillars::component_in_core(&names);
     let parent = |name: &str| {
-        ["app", "jobs", "leaving", "look"].contains(&name) || pillars::children().contains_key(name)
+        ["app", "jobs", "leaving"].contains(&name) || pillars::children().contains_key(name)
     };
-    match (path.get(1).map(String::as_str), named.as_deref()) {
+    match (path.get(1).map(String::as_str), named) {
         (Some("app"), _) => true,
         (Some("core"), Some(name)) => {
             parent(name)
@@ -996,6 +998,51 @@ fn the_neighbors_of_a_child_of_a_pillar_are_checked() {
     assert!(
         !into("crate::core::media::music::Msg"),
         "the music is the music itself"
+    );
+}
+
+// COMP-2 (#363): a group in a pillar (`look` in `screen`) is a parent, as before its move: no
+// component, and each of its children (`fonts`, `picker`) is a component with its files; a path
+// into a child names the child, a path into the group elsewhere names the parent.
+#[test]
+fn the_children_of_a_group_in_a_pillar_are_checked() {
+    let (files, components) = component_files();
+    assert!(
+        !components.iter().any(|c| c == "look"),
+        "the look is a parent: {components:?}"
+    );
+    assert!(
+        ["fonts", "picker", "tips", "rekey"]
+            .iter()
+            .all(|c| components.iter().any(|n| n == c)),
+        "the children of the look and of the pillar are components: {components:?}"
+    );
+    let fonts = Path::new("src/core/screen/look/fonts.rs");
+    assert!(files.iter().any(|f| f == fonts), "the files hold {fonts:?}");
+    assert!(
+        !files
+            .iter()
+            .any(|f| f == Path::new("src/core/screen/look/mod.rs")),
+        "no file of the group is checked as a component"
+    );
+    assert_eq!(owner(fonts), "fonts");
+    let path = |text: &str| text.split("::").map(str::to_string).collect::<Vec<_>>();
+    let into = |p: &str| names_a_neighbor("fonts", &path(p), &components, &[]);
+    assert!(
+        into("crate::core::screen::look::Msg"),
+        "the look is the parent"
+    );
+    assert!(
+        into("crate::core::screen::look::picker::Msg"),
+        "the picker is a sibling"
+    );
+    assert!(
+        into("crate::core::screen::tips::Msg"),
+        "a child of the pillar is a component"
+    );
+    assert!(
+        !into("crate::core::screen::look::fonts::Msg"),
+        "the fonts are the fonts themselves"
     );
 }
 

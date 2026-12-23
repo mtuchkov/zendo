@@ -6,8 +6,9 @@ use super::{
 };
 use crate::core::agent::transcript;
 use crate::core::app::{ComposerMsg, Task, ViewMsg, events, files, info, overlays};
+use crate::core::screen::side;
 use crate::core::shared::disk::Source;
-use crate::core::{agent, app, side};
+use crate::core::{agent, app};
 use std::path::PathBuf;
 
 #[path = "steps_model.rs"]

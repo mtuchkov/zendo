@@ -683,7 +683,7 @@ fn the_groups_are_the_module_the_top_module_and_the_core_component() {
     assert_eq!(component(&module("core::ui::fit")), Some("root"));
     assert_eq!(component(&module("core")), Some("root"));
     assert_eq!(component(&module("core::agent::view")), Some("agent"));
-    assert_eq!(component(&module("core::tips")), Some("tips"));
+    assert_eq!(component(&module("core::screen::tips")), Some("tips"));
     // A child of a pillar is a component of its own; the rest of the pillar is its group.
     assert_eq!(component(&module("core::media")), Some("media"));
     assert_eq!(component(&module("core::media::tests")), Some("media"));
@@ -696,6 +696,23 @@ fn the_groups_are_the_module_the_top_module_and_the_core_component() {
         Some("music")
     );
     assert_eq!(group(&module("core::media::music")), "core/music");
+    // A child of a group in a pillar is a component of its own too. The module of a pillar with no
+    // group maps to its name, but the pillar is no component: its `mod.rs` only declares modules
+    // (`pillars::only_declares`), so it holds no node and no shape.
+    assert_eq!(component(&module("core::screen")), Some("screen"));
+    assert_eq!(component(&module("core::screen::look")), Some("look"));
+    assert_eq!(
+        component(&module("core::screen::look::tests")),
+        Some("look")
+    );
+    assert_eq!(
+        component(&module("core::screen::look::fonts")),
+        Some("fonts")
+    );
+    assert_eq!(
+        component(&module("core::screen::rekey::hints")),
+        Some("rekey")
+    );
     assert_eq!(component(&module("runtime::perform")), None);
     assert_eq!(group(&module("core::docs::moves")), "core/docs");
     assert_eq!(group(&module("text::decor")), "text");
@@ -748,7 +765,7 @@ fn the_unit_tests_are_skipped() {
     );
     let files: Vec<String> = files().iter().map(|f| f.display().to_string()).collect();
     assert!(
-        files.iter().any(|f| f == "src/core/tips.rs"),
+        files.iter().any(|f| f == "src/core/screen/tips.rs"),
         "the sources of src/"
     );
     assert!(

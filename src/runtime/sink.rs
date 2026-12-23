@@ -35,6 +35,7 @@
 //! ```
 use tokio::sync::mpsc::UnboundedSender;
 
+use crate::core::agent;
 use crate::core::agent::terms_io;
 use crate::core::agent::{background, board_link};
 use crate::core::app::Msg;
@@ -42,8 +43,8 @@ use crate::core::codenav::lsp;
 use crate::core::docs::library;
 use crate::core::docs::{tree, writes};
 use crate::core::media::music;
+use crate::core::screen::{copies, pointer, status};
 use crate::core::shared::agent::Event;
-use crate::core::{agent, copies, pointer, status};
 use crate::core::{syntax_ask, version, watch_limit};
 
 /// The answer of one component, which goes into the message of the root by the one route of its

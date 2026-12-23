@@ -8,8 +8,9 @@ use crate::core::app::work::review;
 use crate::core::app::{delta, events, files_open, find, input, tree, work};
 use crate::core::docs::editor;
 use crate::core::docs::editor::read;
+use crate::core::screen::{rekey as core_rekey, side};
 use crate::core::ui::{ScreenLayout, WritePlan};
-use crate::core::{agent, docs, rekey as core_rekey, side, ui};
+use crate::core::{agent, docs, ui};
 use crate::text::decor::Decor;
 
 /// Draw the screen at the time `at`, which the runtime reads for each frame (VIEW-2, VIEW-8),

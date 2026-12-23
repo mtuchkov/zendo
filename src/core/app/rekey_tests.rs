@@ -3,7 +3,7 @@ use super::{App, Cmd, KeyEvent, RekeyMsg};
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::{fit, step};
-use crate::core::rekey::{Cmd as RekeyCmd, KeyTarget};
+use crate::core::screen::rekey::{Cmd as RekeyCmd, KeyTarget};
 use crate::core::shared::agent::api::Api;
 use crate::keys::Pane;
 use crate::{keys, testing};

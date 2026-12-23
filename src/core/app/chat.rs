@@ -10,7 +10,8 @@ use crate::core::app::{
     side_info, steps, terminal,
 };
 use crate::core::docs::editor;
-use crate::core::{agent, docs, look};
+use crate::core::screen::look;
+use crate::core::{agent, docs};
 use crate::keys::Pane;
 use crate::text::zendo_dir;
 use std::collections::BTreeMap;

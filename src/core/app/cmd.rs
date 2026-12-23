@@ -3,14 +3,12 @@
 use super::{App, Commands, FileOp, PathBuf, StepOutput, Task, Ticket, version};
 use crate::core::docs::{base_pick, link_open};
 use crate::core::media;
+use crate::core::screen::{copies, look, pointer, rekey, tips};
 use crate::core::shared::agent_env::Sources;
 use crate::core::shared::disk::Source;
 use crate::core::shared::own_text::OwnText;
 use crate::core::shared::telemetry;
-use crate::core::{
-    agent as core_agent, codenav, codex_trust, copies, docs, leaving, look, pointer, rekey,
-    syntax_ask, tips,
-};
+use crate::core::{agent as core_agent, codenav, codex_trust, docs, leaving, syntax_ask};
 use crate::text::decor::Highlight;
 
 /// The effects of zendo on the outer world. Each stage of the move to the core and the runtime

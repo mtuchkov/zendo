@@ -201,6 +201,10 @@ path = "src/core/codenav"
 about = "The Code navigation pillar of the core: the jumps, the hover, the occurrences. Its charter is the AGENTS.md of the folder."
 
 [[entry]]
+path = "src/core/screen"
+about = "The Screen and input pillar of the core: the panes, the keys, the mouse, the status bar, the theme. Its charter is the AGENTS.md of the folder."
+
+[[entry]]
 path = "src/core/media"
 about = "The Media pillar of the core: the bell and the music. Its charter is the AGENTS.md of the folder."
 
@@ -215,6 +219,10 @@ about = "The handler of the Agent pillar in the runtime."
 [[entry]]
 path = "src/runtime/codenav"
 about = "The handler of the Code navigation pillar in the runtime."
+
+[[entry]]
+path = "src/runtime/screen"
+about = "The handler of the Screen and input pillar in the runtime."
 
 [[entry]]
 path = "src/runtime/media"

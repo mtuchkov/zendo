@@ -45,7 +45,7 @@ pub struct Services {
     /// The journal worker of the message board, started with its first ask.
     journal: Option<super::agent::board_worker::JournalWorker>,
     /// The copies to the clipboard of the system, in their order (PANES-69).
-    pub(super) copying: super::copy_worker::Copying,
+    pub(super) copying: super::screen::copy_worker::Copying,
     /// The Claude Code sessions and the shells in their terminals.
     terms: Sessions,
     /// The log of the actions of the user; off until the start of the program turns it on
@@ -70,7 +70,7 @@ impl Services {
         // The terminals tell their changes with the wake of the services (ASYNC-1).
         let terms = Sessions::default();
         let servers = super::codenav::lsp_servers::Servers::new(Sink::new(&queue));
-        let copying = super::copy_worker::Copying::new(Sink::new(&queue));
+        let copying = super::screen::copy_worker::Copying::new(Sink::new(&queue));
         Self {
             queue,
             wake: terms.changed.clone(),

@@ -5,8 +5,8 @@ use super::{
 };
 use crate::core::app::query;
 use crate::core::app::{code_nav, info};
-use crate::core::help::KeyHelp;
-use crate::core::rekey::KeyTarget;
+use crate::core::screen::help::KeyHelp;
+use crate::core::screen::rekey::KeyTarget;
 use crate::keys::{ACTIONS, Pane};
 use std::collections::BTreeSet;
 

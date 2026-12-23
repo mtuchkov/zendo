@@ -11,12 +11,13 @@ use crate::core::docs::editor;
 use crate::core::docs::editor::read;
 #[cfg(test)]
 use crate::core::docs::library as core_library;
+use crate::core::screen::look;
 #[cfg(test)]
 use crate::core::shared::Ticket;
 use crate::core::shared::disk::Look;
 #[cfg(test)]
 use crate::core::shared::note::Note;
-use crate::core::{agent, docs, look, ui};
+use crate::core::{agent, docs, ui};
 use crate::text::note_names;
 
 /// Read the documents again: also after the agent may have written a note. The file of the
