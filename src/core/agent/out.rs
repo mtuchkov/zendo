@@ -169,6 +169,8 @@ pub enum Out {
     SideBoundary(String),
     SideRefork(String),
     SideAgain,
+    /// The group opened no side chat: the agent copies no session (ASIDE-6).
+    SideRefused,
     SideNumber {
         n: Option<usize>,
         ticket: u64,

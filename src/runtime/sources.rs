@@ -14,7 +14,9 @@ use tokio::sync::mpsc::UnboundedSender;
 use super::sink::Sink;
 pub use super::sources_polled::{BoardEye, scan};
 use super::sources_polled::{watch_board, watch_procs};
-use crate::core::app::{BoardWatch, Msg, Sub};
+use crate::core::agent;
+use crate::core::app::{Msg, Sub};
+use crate::core::board_link::BoardWatch;
 use crate::core::shared::tree::{Scan, Scanned};
 use crate::core::{background, board_link, library, status, syntax_ask, tree};
 #[cfg(test)]
@@ -202,7 +204,7 @@ impl Sources {
             move |look, sinks| watch_disk(look, sinks, (&told, does), every),
         );
         let board = wanted.iter().find_map(|sub| match sub {
-            Sub::Board(watch) => Some(watch.clone()),
+            Sub::Agent(agent::Sub::Board(watch)) => Some(watch.clone()),
             _ => None,
         });
         follow(&mut self.procs, groups, &sinks.procs, watch_procs);

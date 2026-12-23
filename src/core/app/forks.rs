@@ -7,7 +7,7 @@ use crate::core::agent::{Msg as AgentMsg, Out as AgentOut};
 use crate::core::app::side_chat::{keep_typed, say_in, sides_msg};
 use crate::core::app::side_info::side_session;
 use crate::core::app::{ComposerMsg, chat, cli, cmd, events, info, questions, side_chat};
-use crate::core::side_chats::{MOST, Msg as SidesMsg, fork_id};
+use crate::core::side_chats::{Msg as SidesMsg, fork_id};
 use crate::core::{side_chats, transcript};
 use crate::text::session_ids as ids;
 use io::Then;
@@ -23,30 +23,8 @@ pub mod pending;
 pub(crate) fn open_fork(app: &mut App, cmds: &mut Commands, q: Question, scope: String) {
     chat::ensure_agent(app, cmds);
     let s = side_session(app);
-    let why = match () {
-        _ if app.agent.sides().shown(s).and_then(fork_id).is_some() => {
-            Some("a fork has no forks of its own")
-        }
-        _ if app.agent.slot_runs(s) => {
-            Some("this thread runs in its terminal: make the fork when it is back in zendo")
-        }
-        _ if app.agent.cannot_fork() => {
-            Some("this agent cannot copy a session, so it has no forks")
-        }
-        _ if app
-            .agent
-            .sides()
-            .of(s)
-            .iter()
-            .filter(|x| x.fork().is_some())
-            .count()
-            >= MOST =>
-        {
-            Some("this agent session has 5 forks: close one first")
-        }
-        _ => None,
-    };
-    if let Some(why) = why {
+    // The agent group tells why no fork opens (FORK-9, ASIDE-22).
+    if let Some(why) = app.agent.no_fork_why(s) {
         keep_typed(app, cmds, &q.shown);
         return info::flash(app, why);
     }

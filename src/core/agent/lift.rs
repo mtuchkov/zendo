@@ -56,7 +56,12 @@ fn edit_said(out: EditOut) -> Out {
 }
 
 /// A message of the side chats (`Agent::sides_msg`).
+/// An agent that copies no session gets no side chat: the group opens none, and the root says why
+/// (ASIDE-6).
 pub(super) fn sides_msg(g: &mut Agent, msg: side_chats::Msg, at: At, out: &mut Vec<Out>) {
+    if g.link.cannot_fork() && matches!(msg, side_chats::Msg::Open { .. }) {
+        return out.push(Out::SideRefused);
+    }
     g.sides_msg(msg, at, out);
 }
 

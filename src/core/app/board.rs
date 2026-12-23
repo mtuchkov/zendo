@@ -1,36 +1,22 @@
-//! The board component in the app (BOARD, ADR 0021): the parent tells it the sessions as they
-//! are, delivers what it won, and writes into the chats what it tells (COMP-3, COMP-7).
-use super::{App, Cmd, Commands, SESSIONS, Sub};
+//! The message board of the agent group in the app (BOARD, ADR 0021): the root tells the group to
+//! tick its board after a message, delivers what the board won, and writes into the chats what it
+//! tells (COMP-3, COMP-7).
+use super::{App, Cmd, Commands, Sub};
 use crate::core::shared::board::SessionInfo;
 
-use crate::core::app::side_info::{key_of_id, zendo_ids, zendo_name};
-use crate::core::app::{board_deliver, cli, events};
-use crate::core::{agent, board_link};
-
-/// The agent of zendo session `n` runs: a thread with an agent session, or Claude Code (BOARD-3).
-fn board_running(app: &App, n: usize) -> bool {
-    board_slot(app, n).is_some()
-        || app
-            .agent
-            .threads()
-            .get(&key_of_id(n))
-            .is_some_and(|t| t.session.is_some())
-}
+use crate::core::agent;
+use crate::core::app::side_info::{zendo_ids, zendo_name};
+use crate::core::app::{board_deliver, events};
 
 /// The slot of the terminal that runs zendo session `id` now: of an agent session or of a fork
 /// (FORK-20).
 pub(crate) fn board_slot(app: &App, id: usize) -> Option<usize> {
-    let n = if id < SESSIONS {
-        Some(id)
-    } else {
-        cli::fork_slot_running(app, id)
-    };
-    n.filter(|n| app.agent.slot_runs(*n))
+    app.agent.board_slot(id)
 }
 
-/// The board is a subscription while zendo has one: the source watches the journal and the
-/// processes of the posts, and beats with the sessions as they are (BOARD-22). The sessions are
-/// built only while zendo has a board.
+/// The board is a subscription of the agent group while zendo has one: the source watches the
+/// journal and the processes of the posts, and beats with the sessions as they are (BOARD-22). The
+/// sessions are built only while zendo has a board.
 pub(crate) fn board_sub(app: &App) -> Option<Sub> {
     if !app.agent.has_board() {
         return None;
@@ -40,32 +26,21 @@ pub(crate) fn board_sub(app: &App) -> Option<Sub> {
         .map(|n| SessionInfo {
             id: n,
             name: zendo_name(app, n).unwrap_or_default(),
-            state: board_state(app, n).into(),
+            state: app.agent.session_state(n).into(),
         })
         .collect();
-    app.agent.board_watch(sessions).map(Sub::Board)
+    app.agent.board_sub(sessions).map(Sub::Agent)
 }
 
-/// After a message: the board reads the journal when its source told a change, and decides
-/// what follows from the board and from the sessions as they are now. While an ask of the board
-/// waits for its answer, the state of the board is not the newest, and the board waits.
+/// After a message: the board reads the journal when its source told a change, and decides what
+/// follows from the board and from the sessions as the agent group knows them now. While an ask of
+/// the board waits for its answer, the state of the board is not the newest, and the board waits.
 pub fn board_tick(app: &mut App, cmds: &mut Commands) {
-    let session = |id: usize| {
-        let t = app.agent.threads().get(&key_of_id(id));
-        let busy = t.is_some_and(|t| t.busy.is_some() || t.asking().is_some());
-        board_link::Session {
-            id,
-            thread: t.and_then(|t| t.session.clone()),
-            ready: !busy || board_slot(app, id).is_some(),
-            running: board_running(app, id),
-        }
-    };
-    let sessions = zendo_ids(app).into_iter().map(session).collect();
-    events::agent_msg(app, cmds, agent::Msg::board_tick(sessions, app.cfg.offline));
+    events::agent_msg(app, cmds, agent::Msg::board_tick(app.cfg.offline));
 }
 
 pub(crate) fn board_state_name(app: &App, n: usize) -> &'static str {
-    board_state(app, n)
+    app.agent.session_state(n)
 }
 
 /// The posts that session `n` did not see yet, and the posts whose lease expired since it saw
@@ -81,17 +56,6 @@ pub fn board_posts_context(app: &mut App, n: usize) -> String {
         }
     };
     outs.into_iter().find_map(context).unwrap_or_default()
-}
-
-fn board_state(app: &App, n: usize) -> &'static str {
-    let t = app.agent.threads().get(&key_of_id(n));
-    match () {
-        _ if board_slot(app, n).is_some() => "claude code",
-        _ if t.is_some_and(|t| t.busy.is_some()) => "works",
-        _ if t.is_some_and(|t| t.asking().is_some()) => "waits",
-        _ if t.is_some_and(|t| t.session.is_some()) => "idle",
-        _ => "no thread",
-    }
 }
 
 /// What the board tells: the messages that it won go to their sessions, and the chats get what

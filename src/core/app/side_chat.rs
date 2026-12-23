@@ -42,16 +42,6 @@ pub(crate) fn input_of_key(app: &mut App, cmds: &mut Commands, key: &str, msg: C
 /// or nothing; the question goes to the side chat (ASIDE-6, ASIDE-7, ASIDE-8, ASIDE-22).
 pub(crate) fn open_side(app: &mut App, cmds: &mut Commands, q: Question, scope: String) {
     chat::ensure_agent(app, cmds);
-    if app.agent.cannot_fork() {
-        keep_typed(app, cmds, &q.shown);
-        let thread = thread_key(app);
-        return say_in(
-            app,
-            cmds,
-            &thread,
-            Item::Error("this agent cannot copy a session, so it has no side chats".into()),
-        );
-    }
     // The files and images of the question go with it into the side chat.
     let attach = chat::take_attach(app, cmds);
     let opened = sides_msg(
@@ -62,6 +52,17 @@ pub(crate) fn open_side(app: &mut App, cmds: &mut Commands, q: Question, scope: 
         },
     );
     chat::input(app, cmds, ComposerMsg::GiveAttach(attach));
+    // The agent group opens none for an agent that copies no session (ASIDE-6).
+    if opened.iter().any(|o| matches!(o, AgentOut::SideRefused)) {
+        keep_typed(app, cmds, &q.shown);
+        let thread = thread_key(app);
+        return say_in(
+            app,
+            cmds,
+            &thread,
+            Item::Error("this agent cannot copy a session, so it has no side chats".into()),
+        );
+    }
     if !opened
         .iter()
         .any(|o| matches!(o, AgentOut::SideOpened { .. }))

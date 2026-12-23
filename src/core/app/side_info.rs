@@ -55,9 +55,7 @@ pub fn id_of_key(key: &str) -> Option<usize> {
 
 /// The zendo sessions of this zendo: the agent sessions and their open forks (FORK-3, FORK-18).
 pub fn zendo_ids(app: &App) -> Vec<usize> {
-    (0..SESSIONS)
-        .chain(app.agent.sides().forks().filter_map(|(_, x)| x.fork()))
-        .collect()
+    app.agent.zendo_ids()
 }
 
 /// The name of zendo session `id`: of its agent session, or the first words of a fork.

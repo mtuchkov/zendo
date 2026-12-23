@@ -4,6 +4,7 @@
 //! images that the name model writes. They send each other out-messages, so they have one parent
 //! below the root.
 mod asks;
+mod board;
 mod cmd;
 mod event;
 mod input;
@@ -14,12 +15,14 @@ mod start;
 mod terms;
 mod view;
 mod wrap;
+pub use board::Sub;
 pub use cmd::Cmd;
 pub use event::Heard;
 pub use out::{InputOut, Out};
 pub use start::Start;
 
-use crate::core::app::{BoardLink, ChatView, Hold, Threads, ViewMsg};
+use crate::core::app::{ChatView, Hold, Threads, ViewMsg};
+use crate::core::board_link::BoardLink;
 use crate::core::chat_input::Msg as ChatMsg;
 use crate::core::chat_input::{ChatPane, ComposerMsg, EditMsg, window};
 use crate::core::images::ImageNames;
@@ -178,6 +181,7 @@ impl Agent {
                 let outs = hold::update(&mut self.hold, msg);
                 self.hold_said(outs, at, out);
             }
+            Msg::Board(board_link::Msg::Tick { offline }) => board::tick(self, offline, out),
             Msg::Board(msg) => out.extend(
                 self.board
                     .update(msg)

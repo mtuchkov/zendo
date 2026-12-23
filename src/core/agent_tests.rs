@@ -1039,6 +1039,69 @@ fn the_group_tells_the_facts_of_the_light_model() {
     assert!(Agent::of(off).naming_off());
 }
 
+/// The group of an agent that told whether it copies a session.
+fn forks_told(fork: bool) -> Agent {
+    let mut g = running();
+    let ready = link::Msg::Ready {
+        name: "claude".into(),
+        images: true,
+        fork,
+    };
+    g.update(Msg::Link(ready), testing::now());
+    g
+}
+
+// ASIDE-6, COMP-3 (#314): the group refuses a side chat of an agent that copies no session: it
+// opens none and tells the root, which says why in the chat; another agent opens it.
+#[test]
+fn the_group_refuses_a_side_chat_of_an_agent_that_copies_no_session() {
+    let open = || Msg::Sides(side_chats::Msg::Open { session: 0 });
+    let mut g = forks_told(false);
+    let outs = g.update(open(), testing::now());
+    assert!(matches!(&outs[..], [Out::SideRefused]), "{outs:?}");
+    assert!(g.sides.of(0).is_empty());
+    let mut g = forks_told(true);
+    let outs = g.update(open(), testing::now());
+    assert!(
+        outs.iter().any(|o| matches!(o, Out::SideOpened { .. })),
+        "{outs:?}"
+    );
+}
+
+// FORK-9, ASIDE-22, COMP-3 (#314): the group tells why agent session `s` gets no fork now: its tab
+// that shows is a fork, the agent copies no session, or it has 5 forks; none while one can open.
+#[test]
+fn the_group_tells_why_a_session_gets_no_fork() {
+    use crate::text::session_ids as ids;
+    assert_eq!(forks_told(true).no_fork_why(0), None);
+    assert!(
+        forks_told(false)
+            .no_fork_why(0)
+            .is_some_and(|why| why.contains("cannot copy a session"))
+    );
+    let mut g = forks_told(true);
+    (0..side_chats::MOST).for_each(|n| {
+        let fork = side_chats::Msg::OpenFork {
+            session: 0,
+            id: ids::fork(0, n),
+            show: false,
+        };
+        g.update(Msg::Sides(fork), testing::now());
+    });
+    assert!(g.no_fork_why(0).is_some_and(|why| why.contains("5 forks")));
+    assert_eq!(g.no_fork_why(1), None, "the forks of another session");
+    let shown = side_chats::Msg::OpenFork {
+        session: 1,
+        id: ids::fork(1, 0),
+        show: true,
+    };
+    g.update(Msg::Sides(shown), testing::now());
+    assert!(
+        g.no_fork_why(1)
+            .is_some_and(|why| why.contains("no forks of its own"))
+    );
+}
+
 // CLAUDE-37, COMP-7 (#314): a question for the name of an image that no light model takes stays in
 // the group: the image gets no name, and the root hears nothing.
 #[test]
@@ -1122,39 +1185,12 @@ fn the_board_answers_through_the_group() {
     );
 }
 
-// COMP-3, ADR 0021, BOARD-3, BOARD-22: the group gives the subscription of the board from its board
-// and the sessions that the root knows; none without a board.
-#[test]
-fn the_group_gives_the_watch_of_the_board() {
-    use board::SessionInfo;
-    let mut g = Agent::default();
-    let sessions = || {
-        vec![SessionInfo {
-            id: 0,
-            name: "one".into(),
-            state: "idle".into(),
-        }]
-    };
-    assert!(!g.has_board());
-    assert!(g.board_watch(sessions()).is_none());
-    g.update(
-        Msg::board_open(PathBuf::from("/b"), "zendo".into()),
-        testing::now(),
-    );
-    assert!(g.has_board());
-    let watch = g.board_watch(sessions()).expect("a board");
-    assert_eq!(watch.dir, Path::new("/b"));
-    assert_eq!(watch.repo, "zendo");
-    assert!(watch.posts.is_empty());
-    assert_eq!(watch.sessions, sessions());
-}
-
 // COMP-3, COMP-4, COMP-7, BOARD-10: the answer to a task of the board that no session took goes to
 // the board, whose command of the journal is the only out of the group: the reply that the board
 // tells stays in the group, and no answer goes to the agent.
 #[test]
 fn the_answer_to_a_task_of_the_board_gives_only_its_command() {
-    use crate::core::board_link::{self, BoardAsk, Session};
+    use crate::core::board_link::{self, BoardAsk};
     let mut g = running();
     g.update(
         Msg::board_open(PathBuf::from("/b"), "zendo".into()),
@@ -1168,15 +1204,7 @@ fn the_answer_to_a_task_of_the_board_gives_only_its_command() {
         Msg::from(board_link::Msg::Events(vec![line])),
         testing::now(),
     );
-    let ready = (0..app::SESSIONS)
-        .map(|id| Session {
-            id,
-            thread: None,
-            ready: true,
-            running: true,
-        })
-        .collect();
-    let tick = g.update(Msg::board_tick(ready, false), testing::now());
+    let tick = g.update(Msg::board_tick(false), testing::now());
     let request = tick.iter().find_map(|o| match o {
         Out::BoardAsk { request, .. } => Some(*request),
         _ => None,

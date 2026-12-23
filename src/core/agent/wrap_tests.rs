@@ -211,23 +211,18 @@ fn the_group_builds_the_questions_for_a_name_and_a_title() {
 }
 
 // COMP-2, COMP-5, ADR 0021, BOARD-9, BOARD-17, BOARD-22, BOARD-37: the root opens the board, tells
-// it the sessions, a question of the user, the end of a turn and the quit, and asks for the posts of
-// a session through the group, with no message of the board.
+// it to tick, a question of the user, the end of a turn and the quit, and asks for the posts of a
+// session through the group, with no message of the board.
 #[test]
 fn the_requests_of_the_group_wrap_the_messages_of_the_board() {
     let open = Msg::board_open(PathBuf::from("/b"), "zendo".into());
     assert!(
         matches!(open, Msg::Board(board_link::Msg::Open { dir, repo }) if dir.as_path() == Path::new("/b") && repo == "zendo")
     );
-    let session = board_link::Session {
-        id: 1,
-        ready: true,
-        ..Default::default()
-    };
-    let tick = Msg::board_tick(vec![session], true);
-    assert!(
-        matches!(tick, Msg::Board(board_link::Msg::Tick { sessions, offline: true }) if sessions.len() == 1 && sessions[0].id == 1)
-    );
+    assert!(matches!(
+        Msg::board_tick(true),
+        Msg::Board(board_link::Msg::Tick { offline: true })
+    ));
     assert!(matches!(
         Msg::user_asked(),
         Msg::Board(board_link::Msg::UserAsked)

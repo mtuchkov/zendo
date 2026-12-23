@@ -57,6 +57,8 @@ pub struct BoardLink {
     pub(in crate::core::board_link) shown: HashSet<String>,
     /// The agent session of the thread of each session, to see a new thread (BOARD-7, BOARD-15).
     threads: Vec<Option<String>>,
+    /// The zendo sessions as the parent told them last, for the next tick (COMP-7).
+    sessions: Vec<Session>,
     /// For each session, the posts that it saw, and whether it saw them expired (BOARD-17).
     pub(in crate::core::board_link) seen: HashMap<usize, HashMap<String, bool>>,
 }
@@ -173,7 +175,8 @@ impl BoardLink {
             Msg::Tick { .. } if mem::take(&mut self.stirred) => {
                 return self.ask(BoardAsk::Poll).into_iter().collect();
             }
-            Msg::Tick { sessions, offline } => return self.tick(sessions, offline),
+            Msg::Tick { offline } => return self.tick(offline),
+            Msg::Sessions(sessions) => self.sessions = sessions,
             Msg::Reply { request, to } => match self.choices.remove(&request) {
                 Some(msg) => {
                     return self
@@ -204,9 +207,11 @@ impl BoardLink {
         Vec::new()
     }
 
-    /// A tick on the newest state: the deliveries, the watched messages, the questions of the
-    /// tasks without a target, the ends of the threads and the leases of the posts.
-    fn tick(&mut self, sessions: Vec<Session>, offline: bool) -> Vec<Out> {
+    /// A tick on the newest state, with the sessions that the parent told last: the deliveries,
+    /// the watched messages, the questions of the tasks without a target, the ends of the threads
+    /// and the leases of the posts.
+    fn tick(&mut self, offline: bool) -> Vec<Out> {
+        let sessions = mem::take(&mut self.sessions);
         self.held.clear();
         let mut out = if offline {
             Vec::new()

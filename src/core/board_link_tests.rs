@@ -27,13 +27,16 @@ fn answer(b: &mut BoardLink, out: &[Out]) {
     });
 }
 
+/// The parent tells the board the sessions as they are, then a tick follows (COMP-7).
+fn tick_with(b: &mut BoardLink, sessions: Vec<Session>, offline: bool) -> Vec<Out> {
+    b.update(Msg::Sessions(sessions));
+    b.update(Msg::Tick { offline })
+}
+
 /// The command of the stirred journal: a change that the source told, then a tick.
 fn poll(b: &mut BoardLink) -> Vec<Out> {
     b.update(Msg::Stirred(Vec::new()));
-    b.update(Msg::Tick {
-        sessions: Vec::new(),
-        offline: false,
-    })
+    tick_with(b, Vec::new(), false)
 }
 
 // COMP-4, BOARD-7, BOARD-22, BOARD-37: the board alone: a tick with nothing to deliver gives
@@ -48,17 +51,8 @@ fn the_board_runs_alone() {
         ready: true,
         running: true,
     };
-    assert!(
-        b.update(Msg::Tick {
-            sessions: vec![session("a")],
-            offline: false
-        })
-        .is_empty()
-    );
-    let out = b.update(Msg::Tick {
-        sessions: vec![session("b")],
-        offline: false,
-    });
+    assert!(tick_with(&mut b, vec![session("a")], false).is_empty());
+    let out = tick_with(&mut b, vec![session("b")], false);
     assert!(commands(&out).iter().any(|c| matches!(&c.ask, BoardAsk::Append(events) if matches!(events.as_slice(), [Event::ThreadEnd { session: 0, .. }]))), "{out:?}");
     answer(&mut b, &out);
     assert!(
@@ -124,10 +118,7 @@ fn ids(b: &BoardLink) -> Vec<&str> {
 
 /// A tick with each session ready and running.
 fn tick(b: &mut BoardLink) -> Vec<Out> {
-    b.update(Msg::Tick {
-        sessions: ready(),
-        offline: false,
-    })
+    tick_with(b, ready(), false)
 }
 
 /// The request ids of the questions of the board among the outs.
@@ -215,19 +206,13 @@ fn an_ask_gives_its_command_at_once() {
         1,
         msg("t", 1, None, board::Kind::Task),
     )]));
-    let request = b
-        .update(Msg::Tick {
-            sessions: ready(),
-            offline: false,
-        })
-        .iter()
-        .find_map(|o| {
-            if let Out::Ask { request, .. } = o {
-                Some(*request)
-            } else {
-                None
-            }
-        });
+    let request = tick_with(&mut b, ready(), false).iter().find_map(|o| {
+        if let Out::Ask { request, .. } = o {
+            Some(*request)
+        } else {
+            None
+        }
+    });
     let polled = poll(&mut b);
     let [
         Cmd {
@@ -283,10 +268,7 @@ fn the_events_fold_in_order() {
         1,
         msg("a", 1, Some("session:2"), board::Kind::Question),
     )]));
-    let out = b.update(Msg::Tick {
-        sessions: ready(),
-        offline: false,
-    });
+    let out = tick_with(&mut b, ready(), false);
     let claim = commands(&out)
         .first()
         .map(|c| c.ticket)
@@ -351,11 +333,7 @@ fn a_late_answer_of_an_old_ticket_is_dropped() {
     let polled = poll(&mut b);
     let ticket = commands(&polled)[0].ticket;
     assert!(
-        b.update(Msg::Tick {
-            sessions: ready(),
-            offline: false
-        })
-        .is_empty(),
+        tick_with(&mut b, ready(), false).is_empty(),
         "the board waits for the answer of its poll"
     );
     b.update(Msg::Done {
@@ -371,11 +349,7 @@ fn a_late_answer_of_an_old_ticket_is_dropped() {
         "a second answer of the ticket"
     );
     assert!(
-        !commands(&b.update(Msg::Tick {
-            sessions: ready(),
-            offline: false
-        }))
-        .is_empty(),
+        !commands(&tick_with(&mut b, ready(), false)).is_empty(),
         "the board claims again after the answer"
     );
 }
@@ -426,12 +400,7 @@ fn the_fuse_marks_the_sessions_whose_deliveries_it_holds() {
         ready: true,
         running: true,
     });
-    let tick_all = |b: &mut BoardLink| {
-        b.update(Msg::Tick {
-            sessions: sessions.clone(),
-            offline: false,
-        })
-    };
+    let tick_all = |b: &mut BoardLink| tick_with(b, sessions.clone(), false);
     b.turns = FUSE;
     let marks = |b: &BoardLink| (0..fork + 1).filter(|n| b.holds(*n)).collect::<Vec<_>>();
     assert!(marks(&b).is_empty(), "nothing is held before a tick");
@@ -451,10 +420,7 @@ fn the_fuse_marks_the_sessions_whose_deliveries_it_holds() {
             ..s.clone()
         })
         .collect();
-    b.update(Msg::Tick {
-        sessions: busy,
-        offline: false,
-    });
+    tick_with(&mut b, busy, false);
     assert_eq!(
         marks(&b),
         [fork],

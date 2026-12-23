@@ -142,8 +142,8 @@ fn a_number_and_an_input_are_not_used_twice() {
     );
 }
 
-// FORK-1, ASIDE-9, ASIDE-22: a fork is a tab by its id; a session has at most 5 forks beside its
-// side chats.
+// FORK-1, ASIDE-9, ASIDE-22, FORK-18: a fork is a tab by its id; a session has at most 5 forks beside
+// its side chats; the open forks tell their zendo sessions.
 #[test]
 fn forks_are_tabs_by_their_ids() {
     let mut s = SideChats::default();
@@ -163,6 +163,8 @@ fn forks_are_tabs_by_their_ids() {
     assert_eq!(s.get(&keys[0]).unwrap().label(), "0-0 try the other parser");
     assert!(s.get(&keys[0]).unwrap().waits());
     assert_eq!(s.forks().count(), MOST);
+    let numbers: Vec<usize> = (0..MOST).map(|n| ids::fork(0, n)).collect();
+    assert_eq!(s.fork_ids(), numbers, "the zendo sessions of the forks");
     assert!(is_tab(&keys[0]) && is_tab(&side) && !is_tab("(chat)"));
 }
 

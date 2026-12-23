@@ -107,7 +107,6 @@ pub use crate::core::chat_input::{ComposerMsg, Msg as ChatMsg};
 pub use crate::core::shared::BaseHash;
 pub mod version;
 pub(crate) mod write_large;
-pub use crate::core::board_link::{BoardAsk, BoardLink, BoardWatch};
 pub use crate::core::editor::Float;
 pub use crate::core::editor::Mode;
 pub use crate::core::editor::Say;

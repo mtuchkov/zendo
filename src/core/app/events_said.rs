@@ -70,7 +70,8 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             | AgentOut::SidePending(_)
             | AgentOut::SideBoundary(_)
             | AgentOut::SideRefork(_)
-            | AgentOut::SideAgain => {}
+            | AgentOut::SideAgain
+            | AgentOut::SideRefused => {}
             // The callers of the chat input read its outs (`chat::input`, `chat_input_msg`).
             AgentOut::Chat(_) => {}
             AgentOut::ChipFlash(text) | AgentOut::TermFlash(text) => info::flash(app, text),
