@@ -2,11 +2,11 @@
 //! board with the sessions as its threads, its terminals and its forks know them, and builds the
 //! subscription of the board. The tests give the group messages only.
 use super::super::{Agent, Cmd, Msg, Out, Sub};
-use crate::core::app::Outgoing;
 use crate::core::board_link::{self, BoardAsk, Cmd as BoardCmd};
+use crate::core::shared::agent::Question;
 use crate::core::shared::board::{self, Event, SessionInfo};
 use crate::core::shared::session::{Fact, News, SLOTS, State};
-use crate::core::shared::{At, SESSIONS};
+use crate::core::shared::{Ask, At, Item, Outgoing, SESSIONS};
 use crate::core::transcript::session_key;
 use crate::core::{side_chats, terms_io, transcript};
 use crate::testing;
@@ -44,6 +44,24 @@ fn busy(g: &mut Agent, n: usize) {
         known: None,
     };
     g.update(Msg::Transcript(send), at());
+}
+
+/// The agent asks the user a question in the thread of agent session `n`, which waits for the
+/// answer (ACT-4).
+fn asking(g: &mut Agent, n: usize) {
+    let question = Question {
+        field: "f".into(),
+        text: "which".into(),
+        choices: vec![("a".into(), "A".into())],
+        many: false,
+        other: None,
+    };
+    let item = Item::Question(Box::new(Ask::new(7, vec![question])));
+    let msg = transcript::Msg::Item {
+        key: session_key(n),
+        item,
+    };
+    g.update(Msg::Transcript(msg), at());
 }
 
 /// The terminals of the slots `slots` run Claude Code, as the runtime tells.
@@ -152,6 +170,21 @@ fn claude_code_in_its_terminal_takes_the_board() {
     busy(&mut g, 2);
     terminals_run(&mut g, &[2, 3]);
     assert_eq!(claimants(&ticked(&mut g)), [2, 3]);
+}
+
+// BOARD-3, BOARD-22, ACT-4, COMP-3 (#314): a session whose question waits for the user does not
+// take a message of the board, and its state on the board is "waits"; while Claude Code runs it in
+// its terminal, it takes the message.
+#[test]
+fn a_session_whose_question_waits_takes_the_board_only_in_claude_code() {
+    let mut g = with_board();
+    to_all(&mut g);
+    session(&mut g, 0, "a");
+    asking(&mut g, 0);
+    assert_eq!(g.session_state(0), "waits");
+    assert!(ticked(&mut g).is_empty(), "the question waits");
+    terminals_run(&mut g, &[0]);
+    assert_eq!(claimants(&ticked(&mut g)), [0]);
 }
 
 // BOARD-3, BOARD-22, FORK-18, FORK-20, COMP-2 (#314): the group tells the zendo sessions with their
