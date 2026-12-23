@@ -18,7 +18,7 @@ use crate::core::screen::{copies, look, rekey, tips};
 use crate::core::{agent, app, docs, leaving, shared};
 use crate::runtime::docs::perform_backup::reconcile;
 use crate::runtime::docs::perform_link::link_open;
-use crate::runtime::perform_settings::keys_now;
+use crate::runtime::machine::perform_settings::keys_now;
 use crate::runtime::screen::perform_fonts;
 use crate::runtime::test_folder;
 use crate::setup::config::layers;

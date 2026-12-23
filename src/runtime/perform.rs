@@ -8,7 +8,7 @@ use super::codenav::lsp_servers;
 use super::docs::perform_docs::{chat_input, docs_group, jobs};
 use super::docs::perform_files as files;
 use super::docs::perform_view as view;
-use super::perform_settings::{link, rekey, set_config, syntax, tips};
+use super::machine::perform_settings::{link, rekey, set_config, syntax, tips};
 use super::screen::perform_fonts;
 use crate::core::agent::{agent_log, background as core_background};
 use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, SafeCmd};

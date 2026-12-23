@@ -331,7 +331,7 @@ fn a_tuple_bound_from_a_match_takes_the_types_of_its_arms() {
     assert_eq!(edges_of(&graph, EdgeKind::Reads), Vec::<String>::new());
 }
 
-// COMP-2, CORE-3 (issue #210, `rekey` of `src/runtime/perform_settings.rs`): an arm that returns
+// COMP-2, CORE-3 (issue #210, `rekey` of `src/runtime/machine/perform_settings.rs`): an arm that returns
 // in a block, as rustfmt writes `=> { return n; }`, gives no value, as the same arm with no block
 // does: the tuple that the `match` binds keeps the types of the other arms, and the reads through
 // its names are the same in both forms.

@@ -220,7 +220,7 @@ impl Sources {
             &mut self.syntaxes,
             syntaxes,
             &sinks.syntaxes,
-            super::syntax_watch::watch_syntaxes,
+            super::machine::syntax_watch::watch_syntaxes,
         );
         let tree = wanted.iter().find_map(|sub| match sub {
             Sub::Tree(scan) => Some(scan.clone()),

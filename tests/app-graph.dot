@@ -3075,6 +3075,19 @@ digraph app {
     label="runtime::line_scan";
     "runtime::line_scan::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_runtime::machine::perform_settings" {
+    label="runtime::machine::perform_settings";
+    "runtime::machine::perform_settings::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_runtime::machine::syntax_watch" {
+    label="runtime::machine::syntax_watch";
+    "runtime::machine::syntax_watch::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_runtime::machine::uncovered" {
+    label="runtime::machine::uncovered";
+    "runtime::machine::uncovered::fn" [label="fn", shape=note];
+    "runtime::machine::uncovered::Seen" [label="Seen"];
+  }
   subgraph "cluster_runtime::media::music" {
     label="runtime::media::music";
     "runtime::media::music::fn" [label="fn", shape=note];
@@ -3149,10 +3162,6 @@ digraph app {
     "runtime::perform::Context" [label="Context"];
     "runtime::perform::fn" [label="fn", shape=note];
   }
-  subgraph "cluster_runtime::perform_settings" {
-    label="runtime::perform_settings";
-    "runtime::perform_settings::fn" [label="fn", shape=note];
-  }
   subgraph "cluster_runtime::placed" {
     label="runtime::placed";
     "runtime::placed::Placed" [label="Placed"];
@@ -3201,10 +3210,6 @@ digraph app {
     label="runtime::syntax_load";
     "runtime::syntax_load::fn" [label="fn", shape=note];
     "runtime::syntax_load::Loader" [label="Loader"];
-  }
-  subgraph "cluster_runtime::syntax_watch" {
-    label="runtime::syntax_watch";
-    "runtime::syntax_watch::fn" [label="fn", shape=note];
   }
   subgraph "cluster_runtime::terminal" {
     label="runtime::terminal";
@@ -3297,11 +3302,6 @@ digraph app {
     "runtime::tty::Tty" [label="Tty"];
     "runtime::tty::fn" [label="fn", shape=note];
     "runtime::tty::Out" [label="Out"];
-  }
-  subgraph "cluster_runtime::uncovered" {
-    label="runtime::uncovered";
-    "runtime::uncovered::fn" [label="fn", shape=note];
-    "runtime::uncovered::Seen" [label="Seen"];
   }
   subgraph "cluster_runtime::write_locked" {
     label="runtime::write_locked";
@@ -12144,9 +12144,9 @@ digraph app {
   "runtime::docs::perform_backup::fn" -> "core::shared::base_hash::BaseHash" [label="uses"];
   "runtime::docs::perform_backup::fn" -> "core::shared::file_op::FileOp" [label="uses"];
   "runtime::docs::perform_backup::fn" -> "core::shared::file_op::Refusal" [label="uses"];
+  "runtime::docs::perform_backup::fn" -> "runtime::machine::perform_settings::fn" [label="uses"];
   "runtime::docs::perform_backup::fn" -> "runtime::perform::Context" [label="reads"];
   "runtime::docs::perform_backup::fn" -> "runtime::perform::Context" [label="uses"];
-  "runtime::docs::perform_backup::fn" -> "runtime::perform_settings::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "core::agent::chat_input::cmd::Cmd" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "core::agent::chat_input::cmd::News" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "core::agent::jobs::Msg" [label="uses"];
@@ -12545,6 +12545,48 @@ digraph app {
   "runtime::lane::Lane" -> "runtime::lane::Shared" [label="uses"];
   "runtime::lane::Lane" -> "runtime::writer::fn" [label="uses"];
   "runtime::line_scan::fn" -> "text::windows::index::LineIndex" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "agent::api::ask::LightAsk" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "agent::api::ask::fn" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "agent::api::fn" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "core::agent::link::cmd::Cmd" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "core::agent::link::cmd::Find" [label="reads"];
+  "runtime::machine::perform_settings::fn" -> "core::agent::link::cmd::Find" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "core::agent::link::cmd::Question" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "core::agent::link::cmd::News" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "core::app::cmd::setting::Setting" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "core::docs::conflicts::News" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "core::machine::syntax_ask::Msg" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "core::machine::syntax_ask::Cmd" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "core::screen::rekey::msg::Msg" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "core::screen::rekey::msg::KeysNow" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "core::screen::rekey::msg::Cmd" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "core::screen::rekey::KeyTarget" [label="reads"];
+  "runtime::machine::perform_settings::fn" -> "core::screen::tips::Msg" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "core::screen::tips::Cmd" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "core::shared::agent::api::Api" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "core::shared::agent_env::Sources" [label="reads"];
+  "runtime::machine::perform_settings::fn" -> "core::shared::agent_env::Sources" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "keys::pane::Pane" [label="reads"];
+  "runtime::machine::perform_settings::fn" -> "runtime::machine::uncovered::fn" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "runtime::perform::Context" [label="reads"];
+  "runtime::machine::perform_settings::fn" -> "runtime::perform::Context" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "runtime::syntax_load::fn" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "setup::config::file_choice::fn" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "setup::config::keys_write::fn" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "setup::config::layers::Layered" [label="reads"];
+  "runtime::machine::perform_settings::fn" -> "setup::config::layers::fn" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "setup::config::fn" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "setup::config::UserConfig" [label="reads"];
+  "runtime::machine::perform_settings::fn" -> "setup::config::UserConfig" [label="uses"];
+  "runtime::machine::syntax_watch::fn" -> "core::machine::syntax_ask::Msg" [label="uses"];
+  "runtime::machine::syntax_watch::fn" -> "runtime::sink::Sink" [label="uses"];
+  "runtime::machine::syntax_watch::fn" -> "runtime::sources::fn" [label="uses"];
+  "runtime::machine::syntax_watch::fn" -> "runtime::syntax_load::fn" [label="uses"];
+  "runtime::machine::uncovered::fn" -> "docs::disk::fn" [label="uses"];
+  "runtime::machine::uncovered::fn" -> "docs::tree::fn" [label="uses"];
+  "runtime::machine::uncovered::fn" -> "repo::fn" [label="uses"];
+  "runtime::machine::uncovered::fn" -> "runtime::machine::uncovered::Seen" [label="uses"];
+  "runtime::machine::uncovered::fn" -> "text::highlight::fn" [label="uses"];
   "runtime::media::music::fn" -> "runtime::media::music::Control" [label="uses"];
   "runtime::media::music::fn" -> "runtime::media::music::output::fn" [label="uses"];
   "runtime::media::music::fn" -> "runtime::media::music::synth::Synth" [label="uses"];
@@ -12728,47 +12770,14 @@ digraph app {
   "runtime::perform::fn" -> "runtime::docs::perform_link::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::docs::perform_view::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::docs::tree_git_base::fn" [label="uses"];
+  "runtime::perform::fn" -> "runtime::machine::perform_settings::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::perform::Context" [label="reads"];
   "runtime::perform::fn" -> "runtime::perform::Context" [label="uses"];
-  "runtime::perform::fn" -> "runtime::perform_settings::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::screen::perform_fonts::fn" [label="uses"];
   "runtime::perform::fn" -> "setup::logs::fn" [label="uses"];
   "runtime::perform::fn" -> "setup::state::fn" [label="uses"];
   "runtime::perform::fn" -> "text::clipboard::fn" [label="uses"];
   "runtime::perform::fn" -> "text::zendo_dir::fn" [label="uses"];
-  "runtime::perform_settings::fn" -> "agent::api::ask::LightAsk" [label="uses"];
-  "runtime::perform_settings::fn" -> "agent::api::ask::fn" [label="uses"];
-  "runtime::perform_settings::fn" -> "agent::api::fn" [label="uses"];
-  "runtime::perform_settings::fn" -> "core::agent::link::cmd::Cmd" [label="uses"];
-  "runtime::perform_settings::fn" -> "core::agent::link::cmd::Find" [label="reads"];
-  "runtime::perform_settings::fn" -> "core::agent::link::cmd::Find" [label="uses"];
-  "runtime::perform_settings::fn" -> "core::agent::link::cmd::Question" [label="uses"];
-  "runtime::perform_settings::fn" -> "core::agent::link::cmd::News" [label="uses"];
-  "runtime::perform_settings::fn" -> "core::app::cmd::setting::Setting" [label="uses"];
-  "runtime::perform_settings::fn" -> "core::docs::conflicts::News" [label="uses"];
-  "runtime::perform_settings::fn" -> "core::machine::syntax_ask::Msg" [label="uses"];
-  "runtime::perform_settings::fn" -> "core::machine::syntax_ask::Cmd" [label="uses"];
-  "runtime::perform_settings::fn" -> "core::screen::rekey::msg::Msg" [label="uses"];
-  "runtime::perform_settings::fn" -> "core::screen::rekey::msg::KeysNow" [label="uses"];
-  "runtime::perform_settings::fn" -> "core::screen::rekey::msg::Cmd" [label="uses"];
-  "runtime::perform_settings::fn" -> "core::screen::rekey::KeyTarget" [label="reads"];
-  "runtime::perform_settings::fn" -> "core::screen::tips::Msg" [label="uses"];
-  "runtime::perform_settings::fn" -> "core::screen::tips::Cmd" [label="uses"];
-  "runtime::perform_settings::fn" -> "core::shared::agent::api::Api" [label="uses"];
-  "runtime::perform_settings::fn" -> "core::shared::agent_env::Sources" [label="reads"];
-  "runtime::perform_settings::fn" -> "core::shared::agent_env::Sources" [label="uses"];
-  "runtime::perform_settings::fn" -> "keys::pane::Pane" [label="reads"];
-  "runtime::perform_settings::fn" -> "runtime::perform::Context" [label="reads"];
-  "runtime::perform_settings::fn" -> "runtime::perform::Context" [label="uses"];
-  "runtime::perform_settings::fn" -> "runtime::syntax_load::fn" [label="uses"];
-  "runtime::perform_settings::fn" -> "runtime::uncovered::fn" [label="uses"];
-  "runtime::perform_settings::fn" -> "setup::config::file_choice::fn" [label="uses"];
-  "runtime::perform_settings::fn" -> "setup::config::keys_write::fn" [label="uses"];
-  "runtime::perform_settings::fn" -> "setup::config::layers::Layered" [label="reads"];
-  "runtime::perform_settings::fn" -> "setup::config::layers::fn" [label="uses"];
-  "runtime::perform_settings::fn" -> "setup::config::fn" [label="uses"];
-  "runtime::perform_settings::fn" -> "setup::config::UserConfig" [label="reads"];
-  "runtime::perform_settings::fn" -> "setup::config::UserConfig" [label="uses"];
   "runtime::screen::copy_worker::Copying" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::screen::copy_worker::Copying" -> "core::screen::copies::Msg" [label="has"];
   "runtime::screen::copy_worker::Copying" -> "core::screen::copies::Msg" [label="uses"];
@@ -12886,6 +12895,7 @@ digraph app {
   "runtime::sources::Sources" -> "core::shared::tree::scan::Scanned" [label="has"];
   "runtime::sources::Sources" -> "core::shared::tree::scan::Scanned" [label="uses"];
   "runtime::sources::Sources" -> "runtime::disk_look::fn" [label="uses"];
+  "runtime::sources::Sources" -> "runtime::machine::syntax_watch::fn" [label="uses"];
   "runtime::sources::Sources" -> "runtime::sink::Sink" [label="reads"];
   "runtime::sources::Sources" -> "runtime::sources::fn" [label="uses"];
   "runtime::sources::Sources" -> "runtime::sources::Ptys" [label="uses"];
@@ -12896,7 +12906,6 @@ digraph app {
   "runtime::sources::Sources" -> "runtime::sources::Sinks" [label="reads"];
   "runtime::sources::Sources" -> "runtime::sources::Sinks" [label="uses"];
   "runtime::sources::Sources" -> "runtime::sources_polled::fn" [label="uses"];
-  "runtime::sources::Sources" -> "runtime::syntax_watch::fn" [label="uses"];
   "runtime::sources::Sources" -> "runtime::tree_watch::fn" [label="uses"];
   "runtime::sources::Sources" -> "runtime::tree_watch::Sinks" [label="reads"];
   "runtime::sources::Sources" -> "runtime::tree_watcher::Backend" [label="has"];
@@ -12921,17 +12930,13 @@ digraph app {
   "runtime::syntax_load::fn" -> "text::syntaxes::Engine" [label="reads"];
   "runtime::syntax_load::fn" -> "text::syntaxes::Engine" [label="uses"];
   "runtime::syntax_load::fn" -> "text::syntaxes::fn" [label="uses"];
+  "runtime::syntax_load::Loader" -> "runtime::machine::syntax_watch::fn" [label="uses"];
   "runtime::syntax_load::Loader" -> "runtime::syntax_load::fn" [label="uses"];
-  "runtime::syntax_load::Loader" -> "runtime::syntax_watch::fn" [label="uses"];
   "runtime::syntax_load::Loader" -> "text::highlight::Config" [label="has"];
   "runtime::syntax_load::Loader" -> "text::highlight::Config" [label="uses"];
   "runtime::syntax_load::Loader" -> "text::syntaxes::Syntaxes" [label="has"];
   "runtime::syntax_load::Loader" -> "text::syntaxes::Syntaxes" [label="reads"];
   "runtime::syntax_load::Loader" -> "text::syntaxes::Syntaxes" [label="uses"];
-  "runtime::syntax_watch::fn" -> "core::machine::syntax_ask::Msg" [label="uses"];
-  "runtime::syntax_watch::fn" -> "runtime::sink::Sink" [label="uses"];
-  "runtime::syntax_watch::fn" -> "runtime::sources::fn" [label="uses"];
-  "runtime::syntax_watch::fn" -> "runtime::syntax_load::fn" [label="uses"];
   "runtime::terminal::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::terminal::fn" -> "core::app::App" [label="uses"];
   "runtime::terminal::fn" -> "core::app::msg::Msg" [label="uses"];
@@ -13163,11 +13168,6 @@ digraph app {
   "runtime::tty::fn" -> "runtime::tty::Out" [label="uses"];
   "runtime::tty::Out" -> "runtime::tty::Tty" [label="has"];
   "runtime::tty::Out" -> "runtime::tty::Tty" [label="reads"];
-  "runtime::uncovered::fn" -> "docs::disk::fn" [label="uses"];
-  "runtime::uncovered::fn" -> "docs::tree::fn" [label="uses"];
-  "runtime::uncovered::fn" -> "repo::fn" [label="uses"];
-  "runtime::uncovered::fn" -> "runtime::uncovered::Seen" [label="uses"];
-  "runtime::uncovered::fn" -> "text::highlight::fn" [label="uses"];
   "runtime::write_locked::fn" -> "atomic::in_place::Locked" [label="uses"];
   "runtime::write_locked::fn" -> "atomic::in_place::Step" [label="uses"];
   "runtime::write_locked::fn" -> "atomic::lock::fn" [label="uses"];

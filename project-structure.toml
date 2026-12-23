@@ -229,6 +229,10 @@ path = "src/runtime/screen"
 about = "The handler of the Screen and input pillar in the runtime."
 
 [[entry]]
+path = "src/runtime/machine"
+about = "The handler of the Machine setup pillar in the runtime."
+
+[[entry]]
 path = "src/runtime/media"
 about = "The handler of the Media pillar in the runtime."
 

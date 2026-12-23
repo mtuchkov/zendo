@@ -2,6 +2,7 @@ use super::{Duration, PathBuf, Watched, stamp, watch_from};
 use crate::core::app::Msg;
 use crate::core::machine::syntax_ask;
 use crate::runtime::sink::Sink;
+use crate::runtime::syntax_load::Loader;
 use crate::runtime::test_folder;
 use crate::testing::waits;
 use crate::text::syntaxes::Syntaxes;
@@ -40,7 +41,7 @@ fn a_syntax_between_the_load_and_the_first_look_is_a_change() {
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     let syntaxes = Syntaxes::new();
-    let loader = super::super::syntax_load::Loader::new(&syntaxes);
+    let loader = Loader::new(&syntaxes);
     loader.load(&dir);
     fs::write(dir.join("ears.sublime-syntax"), "name: EARS\n").unwrap();
     let watched: Watched<PathBuf> = Arc::new(Mutex::new(Some(dir.clone())));

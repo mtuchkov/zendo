@@ -1,7 +1,7 @@
 //! The load of the syntaxes from the plugin folder: the files that the runtime reads, and the
 //! syntaxes that it builds from them and puts in (NOTE-21, SYNTAX-5, SYNTAX-9).
 
-use super::syntax_watch::Stamp;
+use super::machine::syntax_watch::Stamp;
 use crate::setup::config;
 use crate::text::highlight::Config;
 use crate::text::syntaxes;
@@ -125,7 +125,7 @@ impl<'a> Loader<'a> {
     /// Load the syntaxes of the plugin folder `dir` with the languages of `cfg`.
     fn load_with(&self, cfg: Option<&Config>, dir: &Path) {
         let load = self.loads.fetch_add(1, Ordering::SeqCst) + 1;
-        let stamp = super::syntax_watch::stamp(dir);
+        let stamp = super::machine::syntax_watch::stamp(dir);
         let mut read = self.read.lock().unwrap();
         // The stamp of a newer load stays: the loads take their numbers in the order they start.
         if read.as_ref().is_none_or(|(last, ..)| *last < load) {

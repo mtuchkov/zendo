@@ -145,7 +145,7 @@ fn the_look_starts_from_the_folder_that_the_load_read() {
     loader.load(&dir);
     assert_eq!(
         loader.read_stamp(&dir),
-        Some(super::super::syntax_watch::stamp(&dir))
+        Some(super::super::machine::syntax_watch::stamp(&dir))
     );
     assert_eq!(
         loader.read_stamp(&dir.join("other")),

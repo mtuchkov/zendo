@@ -219,7 +219,9 @@ origin/main HEAD` (`main` has no perf test, and the test of the stack needs its 
   `pointer` (the integration tests name `Mouse`).
   Machine setup has no group either: `src/core/machine/mod.rs` declares `version` and
   `watch_limit` `pub mod` (the integration tests name them) and `codex_trust` and `syntax_ask`
-  `pub(crate)` (the runtime).
+  `pub(crate)` (the runtime). `src/runtime/machine/mod.rs` declares `perform_settings` and
+  `syntax_watch` `pub(super)` and `uncovered` private (only `perform_settings` calls it); the file
+  layer's `syntax_load` still names `machine::syntax_watch::{Stamp, stamp}`.
   Guard 1 (step 3) makes the group rule of `tests/governance/pillars.rs` independent of the layout:
   today only `x/mod.rs` makes a group, so the children with models of `codenav::nav`,
   `docs::tabs`, `docs::library` and `agent::chat_input` (`composer`, whose `update` sits in

@@ -9,8 +9,8 @@ use crate::core::app;
 use crate::core::app::BaseHash;
 use crate::core::docs::conflicts::{Cmd, Found, News, Side, Version, Versions};
 use crate::core::docs::writes;
+use crate::runtime::machine::perform_settings;
 use crate::runtime::perform::Context;
-use crate::runtime::perform_settings;
 use std::io;
 
 /// Does one command of the backups and answers with the news of the backups only, which the
