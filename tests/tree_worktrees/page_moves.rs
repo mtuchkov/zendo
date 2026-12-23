@@ -428,9 +428,9 @@ fn text_on_screen(a: &mut Driver) -> (Vec<String>, usize) {
 }
 
 /// How far the text moved down from `before` to `after`, negative when it moved up: the smallest
-/// shift under which the rows that both screens show are the same. The rows of the cursor, `at` in
-/// each screen, do not count: in write mode the row of the cursor shows the source of its own
-/// words, as `write_screen_is_whole` skips it.
+/// shift under which the rows that both screens show are the same. The rows `at` of each screen do
+/// not count: in write mode they are the rows of the cursor, which show the source of their own
+/// words, as `write_screen_is_whole` skips it; read mode gives rows past the end (`usize::MAX`).
 fn moved(before: &[String], after: &[String], at: (usize, usize)) -> Option<isize> {
     let same = |s: isize| {
         let (b, a, skip) = if s >= 0 {
@@ -458,7 +458,14 @@ fn up_is_continuous(a: &mut Driver, n: usize, when: &str) {
     for k in 0..n {
         key(a, KeyCode::Up);
         let (after, now) = text_on_screen(a);
-        let by = moved(&before, &after, (y, now));
+        // Only write mode draws the row of the cursor as its source: read mode compares every row.
+        let writes = query::docs(a).writer().mode() == Mode::Write;
+        let skip = if writes {
+            (y, now)
+        } else {
+            (usize::MAX, usize::MAX)
+        };
+        let by = moved(&before, &after, skip);
         assert!(
             matches!(by, Some(0 | 1)),
             "{when}: the key {k} moves the text by {by:?} rows: {before:#?} → {after:#?}"
