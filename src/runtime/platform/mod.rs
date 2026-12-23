@@ -27,6 +27,8 @@ pub mod syntax_load;
 pub mod terminal;
 pub mod tree_git;
 pub(super) mod tree_git_submodule;
+#[cfg(test)]
+mod tree_tests;
 pub(crate) mod tree_walk;
 pub(crate) mod tree_watch;
 #[cfg(test)]

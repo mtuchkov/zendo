@@ -229,9 +229,9 @@ origin/main HEAD` (`main` has no perf test, and the test of the stack needs its 
   The platform move put each module of the runtime that is no pillar's into
   `src/runtime/platform/` (flat), with the PILLAR-5 gaps of the milestone left for guard 1: the
   platform still names the pillar handlers (`perform`, `services`, `executor`, `driver`) and the
-  types of the pillars. `src/runtime/mod.rs` declares the platform, the six pillars and the test
-  module `tree_tests`, which the plan of the moves places nowhere (open point; it tests `tree_git`
-  and the walk of the file layer). `platform/mod.rs` holds `app_identity`, `machine`,
+  types of the pillars. `src/runtime/mod.rs` declares only the platform and the six pillars;
+  the test module `tree_tests`, which the plan of the moves placed nowhere, went into the platform
+  beside `tree_git`, which it tests. `platform/mod.rs` holds `app_identity`, `machine`,
   `system_dates` and the re-exports `Driver`, `Executor` and `EXIT_LIMIT`; the callers name
   `runtime::platform::…`, and the test helper is `crate::test_folder`, no longer re-exported by
   the runtime. `perf-compare.sh` and `boyscout.sh` read the perf test and its references in the

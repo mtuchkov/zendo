@@ -1,4 +1,4 @@
-use super::platform::tree_git::{answer, perform};
+use super::tree_git::{answer, perform};
 use crate::core::shared::structure::Structure;
 use crate::core::shared::tree::{Kind, Made, Scan, Tree, View, Want};
 use crate::docs::structure::load;

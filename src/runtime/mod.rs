@@ -9,7 +9,3 @@ mod machine;
 pub mod media;
 pub mod platform;
 pub mod screen;
-// The tests of the walk and of git of the file tree: the plan of the moves (#363) places them in
-// no folder.
-#[cfg(test)]
-mod tree_tests;
