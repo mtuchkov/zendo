@@ -183,7 +183,7 @@ Items 1 to 4 of the earlier list (#391, #254, ADR 0044, #278) are done (above).
      approved: numbers.tea_edges_through_the_root`), `sound` #409 (80), `look` #410 (77),
      `keyset` (rekey + help) dropped (it raises three keys), `leaving` (ending, background,
      agent_log; 72) in review, then `code` (lsp, nav, link_open). The brief of a group is in
-     the session notes; each group follows `src/core/sound.rs` and `src/core/look.rs`.
+     the session notes; each group follows `src/core/media/mod.rs` and `src/core/look.rs`.
    - #191: done as a plan (comment on #191, auto-approved); its PRs P1–P6 can go before the
      user approves `crates/` (U1); W1–W3 wait for U1 and the gates #160, #363, #301.
 
@@ -194,7 +194,8 @@ origin/main HEAD` (`main` has no perf test, and the test of the stack needs its 
 
 ## Remaining of the epic (2026-12-22)
 
-- #363 steps 2–6: wait for the user's approval of `fix-graph-parent-reads/pillars-structure.diff`.
+- #363 steps 2–6: in work; `fix-graph-parent-reads/pillars-structure.diff` is applied pillar by
+  pillar (Media first, `refactor/pillars-media`).
 - #216: done on `fix/wrapped-command-probe` (2026-12-22): the macOS probe (runs 51216476152,
   51221874464, report [probe-216.md](fix-graph-parent-reads/probe-216.md)) found no timing element;
   the captured bytes are pinned in two tests. Open, without a ticket: the edge of #373

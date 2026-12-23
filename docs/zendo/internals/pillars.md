@@ -5,7 +5,7 @@ date: "2026-12-22"
 parent: "internals.md"
 prev: "document/document.md"
 level: "the grouping of the core and the runtime into pillars over a shared platform, and the guards and charters that keep the groups"
-note: "From ADR 0045, which the user approved on 2026-12-16 (#363, step 1). Auto-approved for the final review of the user (2026-12-22): the requirement IDs, the terms marked Design, and the defaults of the open points wait for that review. The plan of the moves, with the place of each module of today, is the milestone docs/milestones/pillars-move.md. Revision 2 (2026-12-22): the place of each module moved to that milestone, PILLAR-2 and PILLAR-3 are retired, and the terms are measured."
+note: "From ADR 0045, which the user approved on 2026-12-16 (#363, step 1). Auto-approved for the final review of the user (2026-12-22): the requirement IDs, the terms marked Design, and the defaults of the open points wait for that review. The plan of the moves, with the place of each module of today, is the milestone docs/milestones/pillars-move.md. Revision 2 (2026-12-22): the place of each module moved to that milestone, PILLAR-2 (PILLAR-1 checks the folder) and PILLAR-3 (CORE-1 covers it) are retired, and the terms are measured. Retired identifiers are never reused."
 ---
 
 # Pillars over a shared platform
@@ -13,12 +13,12 @@ note: "From ADR 0045, which the user approved on 2026-12-16 (#363, step 1). Auto
 Sources: [ADR 0045](../../architecture/decisions/0045-pillars-over-a-shared-platform.md).
 
 Parent: [Internals of the TUI](internals.md). The plan of the moves:
-[the milestone of the pillars](../../milestones/pillars-move.md).
+[the milestone](../../milestones/pillars-move.md).
 
 ## Layers first, then pillars
 
 Inside each layer of [Core and runtime](core-and-runtime.md), a pillar groups the modules of one
-feature that the user sees. The core part of a pillar keeps CORE-1.
+feature that the user sees; its core part keeps CORE-1.
 
 | Pillar | What the user sees | Folder (Design) |
 | ------ | ------------------ | --------------- |
@@ -29,14 +29,14 @@ feature that the user sees. The core part of a pillar keeps CORE-1.
 | Machine setup | The questions about the machine | `machine` |
 | Media | The bell and the music | `media` |
 
-**The core** is the pillars, the root and `shared`. The root, the common parent of the pillars
-(COMP-3, COMP-7), is `src/core/app` and `src/core/ui`. `shared` holds plain types.
+**The core** is the pillars, `shared` (plain types) and the root, `src/core/app` and
+`src/core/ui`, their common parent (COMP-3, COMP-7).
 
-**The runtime** is the platform, `src/runtime/platform`, and a thin handler for each pillar. The
-platform belongs to no pillar: the engine, the terminal, the test driver and the file layer.
+**The runtime** is a thin handler for each pillar and the platform, `src/runtime/platform`, of no
+pillar: the engine, the terminal, the test driver and the file layer.
 
-**The folder is the place.** No list names the pillar of a module. A new pillar is a new folder,
-so only the user adds it.
+**The folder is the place**: no list names the pillar of a module, and only the user adds a
+pillar, as a new folder.
 
 ## Terms
 
@@ -100,8 +100,7 @@ so only the user adds it.
 | PILLAR-16 | Event | When a pull request touches a pillar, the boyscout review shall check the change against the charter of that pillar. | User, 2026-12-16 |
 | PILLAR-17 | Ubiquitous | The interface of a pillar of the runtime shall hold only the handler that the engine calls. | Design |
 
-Retired in revision 2: PILLAR-2 (PILLAR-1 checks the folder), PILLAR-3 (CORE-1
-covers it). Retired identifiers are never reused.
+Retired in revision 2: PILLAR-2, PILLAR-3.
 
 ## Open points
 
@@ -110,3 +109,4 @@ covers it). Retired identifiers are never reused.
 | Are the terms marked Design right? Default: yes. | PILLAR-4, PILLAR-6, PILLAR-8 | User |
 | Does guard 1 also cover the runtime part? Default: yes (PILLAR-17). | PILLAR-17 | User |
 | The folder names and the place of each module: see the milestone. | PILLAR-1, PILLAR-13 | User |
+| Screen and input and Machine setup get no group (ADR 0048 rule 3): the root holds their modules' models, unlike PILLAR-4 and the terms. Default: reword after the user's review. | PILLAR-4 | User |
