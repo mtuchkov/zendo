@@ -49,9 +49,9 @@ pub fn component_in<'a>(
     pillars: &BTreeMap<String, BTreeSet<String>>,
     names: &'a [String],
 ) -> Option<&'a str> {
-    let is_child = |p: &String, c: &String| pillars.get(p).is_some_and(|kids| kids.contains(c));
+    let declares = |p: &String, c: &String| pillars.get(p).is_some_and(|kids| kids.contains(c));
     match names {
-        [pillar, child, ..] if is_child(pillar, child) => Some(child),
+        [pillar, child, ..] if declares(pillar, child) => Some(child),
         [first, ..] => Some(first),
         [] => None,
     }
