@@ -189,6 +189,14 @@ claude = """
 - Git for the notes repo runs with no prompts and a time limit; the sync never delays the start or the screen."""
 
 [[entry]]
+path = "src/core/media"
+about = "The Media pillar of the core: the bell and the music. Its charter is the AGENTS.md of the folder."
+
+[[entry]]
+path = "src/runtime/media"
+about = "The handler of the Media pillar in the runtime."
+
+[[entry]]
 path = "resources"
 label = "Resources"
 about = "Texts built into the binary: the project-structure.toml format and the instructions for Claude to repair it, to move notes and to consolidate them."

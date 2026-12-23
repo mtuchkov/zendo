@@ -6,10 +6,11 @@ use crate::core::agent::Agent;
 use crate::core::app::side_info::zendo_name;
 use crate::core::app::work::names;
 use crate::core::app::{attention as app_attention, board, chat, events, sound as app_sound};
+use crate::core::media;
 use crate::core::shared::agent::Question;
 use crate::core::shared::board::{FUSE, Msg, label, tagged};
 use crate::core::shared::session;
-use crate::core::{agent, side_chats, sound as core_sound, terms_io, transcript};
+use crate::core::{agent, side_chats, terms_io, transcript};
 use crate::text::session_ids as ids;
 
 /// Send `msgs` to session `r` as one question: to Claude Code while it runs, else to the
@@ -59,7 +60,7 @@ pub(crate) fn board_send(app: &mut App, cmds: &mut Commands, r: usize, msgs: &[M
     chat::send_now(app, cmds, key, out, known);
     // Only an agent session gets here: a fork returned above, and its id is not a slot.
     if r < SESSIONS && !super::attention::sees(app, r) {
-        let blink = core_sound::Msg::blink(r, app.now.instant);
+        let blink = media::Msg::blink(r, app.now.instant);
         app_sound::sound_msg(app, cmds, blink);
     }
 }

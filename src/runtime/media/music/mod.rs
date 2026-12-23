@@ -1,7 +1,7 @@
 //! Lofi music that zendo makes itself (docs/zendo/lofi.md, ADR 0006): the synth, the audio output
 //! and the speaker that controls them, which only the runtime calls. The synth runs in the audio
-//! thread; the model of the music is in the core (`core::music`), and the runtime performs its
-//! commands with the speaker (LOFI-4, ADR 0028).
+//! thread; the model of the music is in the core (`core::media::music`), and the runtime performs
+//! its commands with the speaker (LOFI-4, ADR 0028).
 mod output;
 pub mod synth;
 mod tell;

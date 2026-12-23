@@ -4,8 +4,11 @@
 //! have one parent below the root, which decides these messages; the root gets only what goes
 //! out of the group: the settings to save, the line of the status bar, the question of the first
 //! start, and the commands for the runtime.
-use crate::core::attention::{self, Attention};
-use crate::core::music::{self, Music};
+pub mod attention;
+pub mod music;
+
+use attention::Attention;
+use music::Music;
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -251,5 +254,5 @@ impl Sound {
 }
 
 #[cfg(test)]
-#[path = "sound_tests.rs"]
+#[path = "mod_tests.rs"]
 mod tests;

@@ -9,9 +9,10 @@ use std::path::Path;
 use std::time::Duration;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, info, overlays};
+use zendo::core::media::music;
 use zendo::core::shared::agent as zendo_agent;
 use zendo::core::shared::input_view::Picks;
-use zendo::core::{agent as core_agent, app as core_app, docs, library, music, tips};
+use zendo::core::{agent as core_agent, app as core_app, docs, library, tips};
 use zendo::runtime::{Driver, clock};
 
 const A: &str = "docs/notes/2026-11-30-a.md";

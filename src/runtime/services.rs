@@ -11,18 +11,17 @@ use tokio::sync::Notify;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 use super::find::Worker;
-use super::music::Speaker;
+use super::media::music::Speaker;
 use super::sink::Sink;
 use crate::agent::AgentHandle;
 use crate::core::app::{Cmd, Msg, SafeCmd};
 use crate::core::codenav;
 use crate::core::find::WorkerCmd;
 use crate::core::lsp::LspCmd;
+use crate::core::media::{self, music as core_music};
 use crate::core::shared::agent::Event;
 use crate::core::terms_io::TermCmd;
-use crate::core::{
-    agent as core_agent, app, docs, find, link, music as core_music, sound as core_sound, terms_io,
-};
+use crate::core::{agent as core_agent, app, docs, find, link, terms_io};
 #[cfg(test)]
 use crate::session::Gate;
 use crate::session::{Resume, Sessions};
@@ -279,8 +278,8 @@ impl Services {
                 self.telemetry.record(event);
                 return None;
             }
-            Cmd::Sound(core_sound::Cmd::Music(ask)) => {
-                super::perform_music::music(&mut self.speaker, ask);
+            Cmd::Sound(media::Cmd::Music(ask)) => {
+                super::media::perform_music::music(&mut self.speaker, ask);
                 return None;
             }
             // The worker of the copies takes them in their order, off the lane (PANES-69).

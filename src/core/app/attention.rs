@@ -6,7 +6,7 @@ use crate::core::agent::Agent;
 use crate::core::app::side_info::id_of_key;
 use crate::core::app::sound::sound_msg;
 use crate::core::app::{events, files, side_info, terminal};
-use crate::core::sound::Msg as SoundMsg;
+use crate::core::media::Msg as SoundMsg;
 use crate::core::{agent, terms_io, ui};
 use std::time::Instant;
 

@@ -15,7 +15,7 @@
 //! ```
 //!
 //! ```compile_fail,E0061
-//! use zendo::core::{app::Msg, music};
+//! use zendo::core::{app::Msg, media::music};
 //! use zendo::runtime::sink::Sink;
 //!
 //! let (queue, _loop_end) = tokio::sync::mpsc::unbounded_channel::<Msg>();
@@ -25,18 +25,20 @@
 //! The answer of the music goes to the music, through its group:
 //!
 //! ```
-//! use zendo::core::{app::Msg, music, sound};
+//! use zendo::core::app::Msg;
+//! use zendo::core::media::{self, music};
 //! use zendo::runtime::sink::Sink;
 //!
 //! let (queue, mut loop_end) = tokio::sync::mpsc::unbounded_channel::<Msg>();
 //! Sink::<music::Msg>::new(&queue).send(music::Msg::Output(true));
-//! assert!(matches!(loop_end.try_recv(), Ok(Msg::Sound(sound::Msg::Music(music::Msg::Output(true))))));
+//! assert!(matches!(loop_end.try_recv(), Ok(Msg::Sound(media::Msg::Music(music::Msg::Output(true))))));
 //! ```
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::core::app::Msg;
+use crate::core::media::music;
 use crate::core::shared::agent::Event;
-use crate::core::{agent, background, board_link, copies, library, lsp, music, pointer, status};
+use crate::core::{agent, background, board_link, copies, library, lsp, pointer, status};
 use crate::core::{syntax_ask, terms_io, tree, version, watch_limit, writes};
 
 /// The answer of one component, which goes into the message of the root by the one route of its

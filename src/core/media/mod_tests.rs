@@ -1,7 +1,7 @@
 //! The sound group alone: a model and a message, and its model, its commands and its
 //! out-messages (COMP-4), with no other component.
 use super::{Cmd, Msg, Out, SafeCmd, Shown, Sound};
-use crate::core::{attention, music};
+use crate::core::media::{attention, music};
 use std::path::PathBuf;
 use std::time::Instant;
 

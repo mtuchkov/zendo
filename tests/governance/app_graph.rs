@@ -8,7 +8,7 @@
 
 use crate::core_source::paths;
 use crate::exceptions::{COUNT, Exception};
-use crate::{core_source, core_update, exceptions};
+use crate::{core_source, core_update, exceptions, pillars};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::{env, fs};
@@ -221,14 +221,15 @@ pub fn top(module: &[String]) -> &str {
 }
 
 /// The component of a module of `src/core`: its top-level component, a parent (`agent`, `docs`,
-/// `jobs`), or the root (`app`, `ui` and `core` itself).
+/// `jobs`), a child of a pillar (`media::music` gives `music`, `crate::pillars`), or the root
+/// (`app`, `ui` and `core` itself).
 pub fn component(module: &[String]) -> Option<&str> {
     if top(module) != "core" {
         return None;
     }
     match module.get(1).map(String::as_str) {
         None | Some("app" | "ui") => Some("root"),
-        Some(name) => Some(name),
+        Some(_) => pillars::component_in_core(&module[1..]),
     }
 }
 

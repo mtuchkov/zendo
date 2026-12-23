@@ -3,7 +3,8 @@ use tokio::sync::mpsc::unbounded_channel;
 
 use super::run_to;
 use crate::core::app::{Cmd, Msg, Own, SafeCmd};
-use crate::core::{attention, copies, fonts, look, pointer, sound};
+use crate::core::media::{self, attention};
+use crate::core::{copies, fonts, look, pointer};
 use crate::runtime::Executor;
 use crate::runtime::perform::Context;
 use crate::testing::waits;
@@ -52,7 +53,7 @@ async fn the_loop_writes_the_copy_and_the_bell_to_the_terminal_itself() {
                 "\x1b[1m".into(),
             )))),
             Cmd::Copies(copies::Cmd::Copy("hello world".into())),
-            Cmd::Safe(SafeCmd::Sound(sound::SafeCmd::Attention(
+            Cmd::Safe(SafeCmd::Sound(media::SafeCmd::Attention(
                 attention::SafeCmd::Ring,
             ))),
         ],
@@ -80,7 +81,7 @@ async fn the_loop_writes_the_copy_and_the_bell_to_the_terminal_itself() {
     let mut terminal: Vec<u8> = Vec::new();
     run_to(
         &executor,
-        vec![Cmd::Safe(SafeCmd::Sound(sound::SafeCmd::Attention(
+        vec![Cmd::Safe(SafeCmd::Sound(media::SafeCmd::Attention(
             attention::SafeCmd::Ring,
         )))],
         &mut terminal,

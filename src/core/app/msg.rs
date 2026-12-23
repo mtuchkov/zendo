@@ -3,9 +3,10 @@
 //! The runtime brings the time with the message; the core reads no clock (MSG-3).
 use super::{FileOp, KeyEvent, Own, PasteInto, PathBuf, Pointed, Refusal, Saved, Setting, Why};
 use crate::core::app::rekey::Active;
+use crate::core::media;
 use crate::core::{
     agent, base_pick, codenav, codex_trust, copies, docs, leaving, link_open, look, pointer, rekey,
-    sound, status, syntax_ask, tips, version, watch_limit,
+    status, syntax_ask, tips, version, watch_limit,
 };
 
 /// What can change the state. A message holds data only (MSG-6).
@@ -83,7 +84,7 @@ pub enum Msg {
     /// of the runtime tells with it that the output of the music plays or died (LOFI-3); a test
     /// sends with it what the parts of the core tell the attention, the bell, a blink, a seen
     /// slot, the sound button.
-    Sound(sound::Msg),
+    Sound(media::Msg),
     /// A message of the version, which the root passes on to the version (COMP-5): the runtime
     /// tells with it the answer of the check for a newer zendo, the newer commit or none.
     Version(version::Msg),
@@ -176,7 +177,7 @@ impl Msg {
 
     /// The message of the root for the sound group: the message of the attention or of the music
     /// (COMP-5). The root names only its child, the group (COMP-2).
-    pub fn sound(msg: impl Into<sound::Msg>) -> Self {
+    pub fn sound(msg: impl Into<media::Msg>) -> Self {
         Msg::Sound(msg.into())
     }
 

@@ -8,11 +8,11 @@ use crate::core::app::{
 };
 use crate::core::codex_trust::CodexTrust;
 use crate::core::look::Look;
+use crate::core::media::Sound;
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::codex_home;
 use crate::core::shared::profile::kind_of;
 use crate::core::shared::settings::{Settings, model_of};
-use crate::core::sound::Sound;
 use crate::core::tips::Tips;
 use crate::core::ui::COLUMN;
 use crate::core::version::Update;
