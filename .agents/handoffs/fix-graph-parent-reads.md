@@ -195,7 +195,16 @@ origin/main HEAD` (`main` has no perf test, and the test of the stack needs its 
 
 ## Remaining of the epic (2026-12-22)
 
-- #363 steps 2–6: in work; `fix-graph-parent-reads/pillars-structure.diff` is applied pillar by
+- #363 step 3 (2026-12-23, `refactor/pillars-guards`, PR #435): part A (keys of PILLAR-5/6/7) and
+  part B so far (one group rule in both layouts, eight new components, composer owns its model,
+  the CORE-1 gap of `docs::delta` closed) are done and reviewed. Waiting for the user: the patch
+  `fix-graph-parent-reads/363-door-parents.patch` (`parent_doors` 3 -> 66) and the patch
+  `fix-graph-parent-reads/363-reexported-module.patch` (the graph follows a re-exported module;
+  `graph_cross_edges` 1054 -> 1093, `graph_core_cross_edges` 639 -> 644, `graph_top_cycle_cut`
+  32 -> 33); the permission system refused both rises. Not started: the interface test
+  `a_pillar_shows_only_its_interface` (it also changes numbers), part C (`graph_platform_to_pillar`
+  151 -> 0), steps 4–6.
+- #363 steps 2–6: step 2 done; `fix-graph-parent-reads/pillars-structure.diff` is applied pillar by
   pillar (Media first, `refactor/pillars-media`; then Code navigation, `refactor/pillars-codenav`;
   then Agent, `refactor/pillars-agent`; then Documents, `refactor/pillars-docs`; then Screen and
   input, `refactor/pillars-screen`; then Machine setup, `refactor/pillars-machine`; then the
