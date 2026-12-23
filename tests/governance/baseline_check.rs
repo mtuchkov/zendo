@@ -1568,6 +1568,67 @@ fn a_held_item_that_drops_a_whole_list_needs_no_line() {
     write(&dir, "tests/lists-baseline.toml", &dropped);
     commit(&dir, "drop calls");
     passes(&check_with_body(&dir, ""));
+    // A whole list at the end of the item (review round 5, N5-2).
+    let base = "# The lists.\n[system_calls]\n\"src/a/out.rs\" = { reason = \"the output\", by_design = \"2026-11-20\", calls = [] }\n";
+    let dir = repo_with(
+        "held-drop-last",
+        &[
+            ("tests/lists-baseline.toml", base),
+            ("src/a/out.rs", OUT),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    );
+    write(
+        &dir,
+        "tests/lists-baseline.toml",
+        &base.replace(", calls = []", ""),
+    );
+    commit(&dir, "drop the last list");
+    passes(&check_with_body(&dir, ""));
+}
+
+#[test]
+fn the_commas_inside_a_string_are_its_text() {
+    // #363, review round 5, N5-1: only the separators of a field that leaves the comparison go;
+    // the commas of the text of a string stay, on a move and in place.
+    let base = OWN.replace("the sound", "the sound,, here");
+    let dir = repo_with(
+        "moved-commas",
+        &[
+            ("tests/lists-baseline.toml", &base),
+            ("src/a/out.rs", OUT),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    );
+    move_out(
+        &dir,
+        &base
+            .replace("src/a/out.rs", "src/b/out.rs")
+            .replace("the sound,, here", "the sound, here"),
+    );
+    fails_with(
+        &check_with_body(&dir, ""),
+        "own_writes.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+    );
+    let base = OWN.replace(" }", ", note = \"a,,b\" }");
+    let dir = repo_with(
+        "held-commas",
+        &[
+            ("tests/lists-baseline.toml", &base),
+            ("src/a/out.rs", OUT),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    );
+    write(
+        &dir,
+        "tests/lists-baseline.toml",
+        &base.replace("a,,b", "a,b"),
+    );
+    commit(&dir, "note");
+    fails_with(
+        &check_with_body(&dir, ""),
+        "own_writes.src/a/out.rs of tests/lists-baseline.toml has the fields",
+    );
 }
 
 #[test]

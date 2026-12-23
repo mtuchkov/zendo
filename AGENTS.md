@@ -148,15 +148,16 @@ Rules:
   the pull request shall have the line `Exception approved: <table>.<name>` for each new exception,
   for each exception whose end changes or that names a program or a call that the base did not
   name (each with a new end), and for each exception whose reason or other fields change (its end
-  stays). An item of `[numbers]` changes its reason with no line: its number does not rise.
+  stays). An item of `[numbers]` changes the text of its reason with no line, as its number does
+  not rise; the place of its reason, its removal, a new field or a new end need the line.
 - The number of exceptions of each check shall only go down. `tests/governance/exceptions.rs`
   checks the form of each item in `cargo test`, and `governance_exceptions` of
   `tests/graph-baseline.toml` counts the items. In CI, `.githooks/baseline-check.sh --base` fails
-  on a new exception, a changed end, field, or reason (but of `[numbers]`), or a new program or call
-  without its line, on an end that is not new where the end has to be new (an issue that an
-  exception of the base names, or a date before the base or after the day of the head), and on a
-  pull request that closes an issue that an exception still names. `.githooks/exception-issues.sh`
-  fails while an exception names a closed issue.
+  on a new exception, a changed end or field, a changed reason (but the text of the reason of an
+  item of `[numbers]`), or a new program or call without its line, on an end that is not new where
+  the end has to be new (an issue that an exception of the base names, or a date before the base
+  or after the day of the head), and on a pull request that closes an issue that an exception
+  still names. `.githooks/exception-issues.sh` fails while an exception names a closed issue.
 - CI checks the GitHub workflows with `actionlint`. The agent shall run `actionlint` before it
   commits a change of `.github/workflows/`.
 

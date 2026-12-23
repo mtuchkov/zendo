@@ -35,8 +35,8 @@
 # <table>.<name>` outside a block of code, which the user reviews, and its end is new: an issue
 # that no exception of the base names, or a date of approval from the date of the base to the day
 # after the head. An exception of the base with the same end and another reason or other fields
-# passes with the line alone; an item of [numbers] changes its reason with no line, as its number
-# has a gate of its own (#363, review round 3). Once the base has the check of the exceptions
+# passes with the line alone; an item of [numbers] changes the text of its reason with no line, as
+# its number has a gate of its own (#363, review round 3), but not its place. Once the base has the check of the exceptions
 # (tests/governance/exceptions.rs), a name of a new table and the item of a new number are new
 # exceptions too. The count of the exceptions, `governance_exceptions`, may rise by the approved
 # new exceptions. A pull request that closes an issue that an exception still names fails. CI
@@ -201,8 +201,8 @@ calls() {
 
 # The rest of each named exception of the TOML file $1, one `table.name<TAB>rest` on each line:
 # its inline table after the key, without the fields $2 (names joined by `|`, each a list or a
-# string), with the field $3, if any, kept as `@` in its place but its value, and without the
-# blanks outside its strings, so that two items with the same fields in the same order and the
+# string) and their separators, with the field $3, if any, kept as `@` in its place but its value,
+# and without the blanks outside its strings, so that two items with the same fields in the same order and the
 # same form but those have the same rest. The fields are found on the line with the text of each
 # string blanked.
 rests() {
@@ -210,11 +210,23 @@ rests() {
 		function field(names) {
 			return "[{,][ \t]*(" names ")[ \t]*=[ \t]*(\\[[^]]*\\]|\"[^\"]*\"|\047[^\047]*\047)"
 		}
-		function cut(pattern, put) {
+		# Each field of `pattern` leaves `b` and `line`: with `put`, its name and value become `put`
+		# after the separator; without, the field leaves with one separator, its own comma, or the
+		# comma after it when it is the first field. Only separators go, never the text of a string.
+		function cut(pattern, put,    at, len, head) {
 			while (match(b, pattern)) {
-				keep = substr(b, RSTART, 1) put
-				b = substr(b, 1, RSTART - 1) keep substr(b, RSTART + RLENGTH)
-				line = substr(line, 1, RSTART - 1) keep substr(line, RSTART + RLENGTH)
+				at = RSTART
+				len = RLENGTH
+				head = substr(b, at, 1)
+				if (put != "") {
+					head = head put
+				} else if (head == ",") {
+					head = ""
+				} else if (match(substr(b, at + len), /^[ \t]*,/)) {
+					len += RLENGTH
+				}
+				b = substr(b, 1, at - 1) head substr(b, at + len)
+				line = substr(line, 1, at - 1) head substr(line, at + len)
 			}
 		}
 		table != "" && /^[ \t]*("[^"]+"|[A-Za-z0-9_.:-]+)[ \t]*=/ {
@@ -229,9 +241,6 @@ rests() {
 			for (i = from; i <= to; i++) {
 				if (substr(b, i, 1) !~ /[ \t]/) rest = rest substr(line, i, 1)
 			}
-			gsub(/,,+/, ",", rest)
-			gsub(/\{,/, "{", rest)
-			gsub(/,\}/, "}", rest)
 			print table "." item($0) "\t" rest
 		}
 	' "$1"
