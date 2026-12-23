@@ -12,16 +12,17 @@ use std::time::Instant;
 use zendo::core::agent::terms_io;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Task, ToolUse, ViewMsg, new, overlays, step};
+use zendo::core::docs::tree as core_tree;
 use zendo::core::docs::{EditorPlain, LibraryPlain, PlainMsg, WorkPlain};
 use zendo::core::pointer as core_pointer;
 use zendo::core::shared::FileRequest;
 use zendo::core::shared::agent::{Event, ToolInfo, ToolState};
-use zendo::core::tree as core_tree;
 
 use zendo::core::agent::transcript;
+use zendo::core::docs::editor;
 use zendo::core::shared::settings::Settings;
 use zendo::core::shared::tree as docs_tree;
-use zendo::core::{agent, app as core_app, editor};
+use zendo::core::{agent, app as core_app};
 use zendo::runtime;
 use zendo::runtime::{Driver as App, clock};
 

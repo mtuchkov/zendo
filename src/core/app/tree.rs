@@ -1,14 +1,14 @@
-//! The root side of the file tree, a component of the docs group (`core::tree`): its keys, the
-//! files that it opens, the view that the state keeps, and the questions of the other modules of
-//! the root, which name no message of the tree.
+//! The root side of the file tree, a component of the docs group (`core::docs::tree`): its keys,
+//! the files that it opens, the view that the state keeps, and the questions of the other modules
+//! of the root, which name no message of the tree.
 use super::{App, Commands, Focus, Instant, KeyEvent, Path, PathBuf};
 use crate::core::app::{
     base_pick, chat, cmd, count, field_keys, files, files_apply, float, info, jumps, library,
     modes, work, worktree,
 };
 use crate::core::docs::FieldAt;
+use crate::core::docs::tree::{Msg as TreeMsg, Out as TreeOut};
 use crate::core::shared::tree as docs_tree;
-use crate::core::tree::{Msg as TreeMsg, Out as TreeOut};
 use crate::core::{app, docs};
 use crate::keys::{ListAct, Pane, TreeAct as TreeKey};
 

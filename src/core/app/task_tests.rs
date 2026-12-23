@@ -6,11 +6,10 @@ use crate::core::app::new::tests;
 use crate::core::app::{
     App, chip_keys, files_apply, find as app_find, library as app_library, work as app_work,
 };
+use crate::core::docs::{find as core_find, library as core_library, tabs, work as core_work};
 use crate::core::media::{self, attention};
 use crate::core::shared::disk::Source;
-use crate::core::{
-    agent, app, docs, find as core_find, library as core_library, tabs, work as core_work,
-};
+use crate::core::{agent, app, docs};
 
 // TICKET-6, TICKET-8: a cancel names the field and the ticket: the tickets of two fields can be
 // equal.
@@ -123,7 +122,7 @@ fn chip_window_cancels(app: &mut App) {
 /// The head of the delta: the pane opens, asks, and closes.
 fn head_cancels(app: &mut App) {
     use crate::core::app::Commands;
-    use crate::core::work::Msg as WorkMsg;
+    use crate::core::docs::work::Msg as WorkMsg;
     let mut cmds = Commands::default();
     let work = |app: &mut App, cmds: &mut Commands, msg| {
         files_apply::docs_msg(app, cmds, docs::Msg::Work(msg))

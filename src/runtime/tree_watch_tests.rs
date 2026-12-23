@@ -3,8 +3,9 @@ use super::{
     Watched, full, hold, interval, watch_tree,
 };
 use crate::core::app::Msg;
+use crate::core::docs;
+use crate::core::docs::tree;
 use crate::core::watch_limit::Msg as LimitMsg;
-use crate::core::{docs, tree};
 use crate::runtime::sink::Sink;
 use crate::runtime::test_folder;
 use crate::runtime::tree_watch_hooks::{Gate, HOLDS};

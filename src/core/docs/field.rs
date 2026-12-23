@@ -2,7 +2,7 @@
 //! panel, the name filter of the tree, and the name or the folder of a question about a file. The
 //! group gives each to the child that types in it.
 
-use crate::core::{find, library};
+use crate::core::docs::{find, library};
 use ratatui::crossterm::event::KeyEvent;
 
 /// The one-line fields of the docs group.

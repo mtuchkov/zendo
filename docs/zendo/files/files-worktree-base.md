@@ -90,6 +90,6 @@ Tests that verify detailed requirements, in `src/runtime/tree_git_base_tests.rs`
 `no_choice_counts_from_main_or_origin_main` (FILES-97),
 `a_rev_expression_or_an_invalid_name_is_no_branch` (FILES-99), and
 `the_recap_diff_counts_from_the_chosen_branch` (FILES-100); in `src/docs/tree/base_tests.rs`:
-`the_tree_keeps_a_base_for_each_checkout` (FILES-96, FILES-97); in `src/core/base_pick_tests.rs`:
-`typing_filters_the_branches` (FILES-92) and `an_invalid_name_says_so_and_fetches_nothing`
-(FILES-99).
+`the_tree_keeps_a_base_for_each_checkout` (FILES-96, FILES-97); in
+`src/core/docs/base_pick_tests.rs`: `typing_filters_the_branches` (FILES-92) and
+`an_invalid_name_says_so_and_fetches_nothing` (FILES-99).

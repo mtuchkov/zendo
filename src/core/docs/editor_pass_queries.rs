@@ -3,7 +3,7 @@
 //! and the front at the float. Plain answers, so that the root reads no type of the editor; the
 //! editor answers each from its own model.
 use super::Docs;
-use crate::core::editor::Pass;
+use crate::core::docs::editor::Pass;
 use crate::core::shared::doc_facts::{CodeRun, Save};
 use crate::text::decor::Ask;
 use chrono::{DateTime, Local};

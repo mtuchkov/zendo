@@ -26,8 +26,9 @@ use super::tree_watch_hooks::round;
 pub(crate) use super::tree_watch_hooks::{hold, rounds};
 use super::tree_watcher::Backend;
 use super::tree_watching::{Told, Watching, Woke};
+use crate::core::docs::tree;
 use crate::core::shared::tree::{Scan, Scanned, Want};
-use crate::core::{status, tree, watch_limit};
+use crate::core::{status, watch_limit};
 use crate::docs::tree::{named_of, notes_folders, notes_of};
 use std::{env, mem};
 

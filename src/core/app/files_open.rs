@@ -7,7 +7,7 @@ use crate::core::app::{
     ViewMsg, Visible, chip_keys, delta, events, files, files_apply, fit, info, library, side_info,
     tree,
 };
-use crate::core::editor::{TextPlace, read};
+use crate::core::docs::editor::{TextPlace, read};
 use crate::core::shared::JUMP_LEAD;
 use crate::core::{agent, app, docs, shared, ui};
 

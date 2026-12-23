@@ -14,10 +14,11 @@ use super::writer::{Does, Writer};
 use crate::agent::AgentHandle;
 use crate::core::agent::link;
 use crate::core::app::{Cmd, Msg, SafeCmd};
+use crate::core::docs::{library, tree, writes};
 use crate::core::shared::agent::Event;
 #[cfg(test)]
 use crate::core::shared::disk::{Look, Seen};
-use crate::core::{agent as core_agent, app, docs, library, tree, writes};
+use crate::core::{agent as core_agent, app, docs};
 use crate::telemetry;
 use crate::text::decor::{Decor, Highlight};
 use std::cell::RefCell;

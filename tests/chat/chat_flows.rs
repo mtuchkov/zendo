@@ -13,8 +13,9 @@ use zendo::core::app::query;
 use zendo::core::app::{
     CHAT_KEY, Cmd, ComposerMsg, Focus, Item, PasteInto, SAY_HERE, TAB_PAUSE, ViewMsg, chips, info,
 };
-use zendo::core::editor::read;
-use zendo::core::{agent, app as core_app, editor};
+use zendo::core::docs::editor;
+use zendo::core::docs::editor::read;
+use zendo::core::{agent, app as core_app};
 use zendo::runtime::Driver as App;
 use zendo::setup::state::load as load_state;
 use zendo::text::terminal;

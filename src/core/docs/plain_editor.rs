@@ -8,7 +8,7 @@
 //! form, as they change only what the read view shows and write nothing: the render of rows of the
 //! read view (`Document`, as a page down asks for it) and the ask of annotations (`AskAnnotations`,
 //! as the fit asks for it).
-use crate::core::editor::{DocumentChange, Mode, Msg, read};
+use crate::core::docs::editor::{DocumentChange, Mode, Msg, read};
 
 /// A message of the editor that a test sends, as a key or a click sends it, or as the core asks
 /// the read view (`Document`, `AskAnnotations`; `LibraryPlain::KeepAsIs` is the third message that

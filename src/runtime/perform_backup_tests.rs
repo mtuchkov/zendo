@@ -2,9 +2,10 @@
 use std::path::{Path, PathBuf};
 
 use crate::atomic;
+use crate::core::app;
 use crate::core::app::{BaseHash, Cmd, Msg};
-use crate::core::conflicts::{Cmd as BackupCmd, Found, Side, Version, Versions};
-use crate::core::{app, conflicts, writes};
+use crate::core::docs::conflicts::{Cmd as BackupCmd, Found, Side, Version, Versions};
+use crate::core::docs::{conflicts, writes};
 use crate::runtime::perform::{Context, perform};
 use crate::runtime::perform_files::write_note;
 use crate::runtime::test_folder;

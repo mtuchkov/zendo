@@ -10,7 +10,7 @@ use super::link_open::{ask_link, reader_at};
 use super::{
     App, Commands, Focus, Instant, KeyCode, KeyEvent, Overlay, Pass, Place, Pointed, Region, Target,
 };
-use crate::core::link_open::NoLink;
+use crate::core::docs::link_open::NoLink;
 use crate::core::shared::lsp::client::{Kind, Place as Found};
 use crate::keys::{CodeAct, Pane};
 
@@ -20,8 +20,9 @@ use crate::core::app::{
     count, files, files_apply, fit, info, input, jumps, link_open, lsp, write_large,
 };
 use crate::core::codenav::Msg;
+use crate::core::docs;
+use crate::core::docs::editor;
 use crate::core::shared::nav::Spot;
-use crate::core::{docs, editor};
 use crate::keys;
 use crate::text::select;
 use std::path::Path;

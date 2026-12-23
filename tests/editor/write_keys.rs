@@ -7,8 +7,8 @@ use std::fs;
 use std::time::Duration;
 use zendo::core::app::query;
 use zendo::core::app::{ComposerMsg, Focus, Mode};
-use zendo::core::editor;
-use zendo::core::editor::read;
+use zendo::core::docs::editor;
+use zendo::core::docs::editor::read;
 use zendo::keys::Pane;
 use zendo::runtime::Driver;
 

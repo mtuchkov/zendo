@@ -1,6 +1,7 @@
 use super::{Facts, Nested, Path, PathBuf, facts, perform, rules};
-use crate::core::tabs::whose;
-use crate::core::{app, docs, tabs};
+use crate::core::docs::tabs;
+use crate::core::docs::tabs::whose;
+use crate::core::{app, docs};
 use crate::runtime::perform as runtime_perform;
 use crate::test_folder;
 use std::fs as std_fs;

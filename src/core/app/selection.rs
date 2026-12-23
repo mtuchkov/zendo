@@ -8,7 +8,7 @@ use crate::core::app::code_nav::comments::ScreenCells;
 use crate::core::app::{
     ComposerMsg, chat, code_nav, count, events, files_apply, fit, info, pointer, side_info, work,
 };
-use crate::core::editor::read;
+use crate::core::docs::editor::read;
 use crate::core::{agent, docs, ui};
 use crate::text::find_member::NEW_LINE;
 use std::path::PathBuf;

@@ -11,8 +11,8 @@ use super::{
 };
 use crate::core::app::query;
 use crate::core::app::{conflict, info};
-use crate::core::conflicts;
-use crate::core::conflicts::Row;
+use crate::core::docs::conflicts;
+use crate::core::docs::conflicts::Row;
 
 /// The widest the question gets.
 const WIDTH: u16 = 72;

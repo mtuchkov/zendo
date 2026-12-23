@@ -1,7 +1,7 @@
 //! The commands of the search of a link (docs/zendo/panes/links.md, ADR 0031): the comments of a
 //! line of code from the cache of the highlight, the search of the target of a link on the disk,
 //! and the web address for the program of the system.
-use crate::core::link_open::{Cmd as LinkOpenCmd, LinkAsk, News, Opening};
+use crate::core::docs::link_open::{Cmd as LinkOpenCmd, LinkAsk, News, Opening};
 use crate::docs::link_find::Bases;
 use std::env;
 use std::path::{Path, PathBuf};

@@ -4,9 +4,9 @@
 use super::perform::Context;
 use super::perform_files as files;
 use crate::core::agent::{chat_input as core_chat_input, jobs as core_jobs};
-use crate::core::{
-    docs, editor as core_editor, find as core_find, library as core_library, tabs,
-    tree as core_tree,
+use crate::core::docs;
+use crate::core::docs::{
+    editor as core_editor, find as core_find, library as core_library, tabs, tree as core_tree,
 };
 use crate::docs::tree as docs_tree;
 use crate::docs::{disk as docs_disk, notes};
@@ -47,7 +47,7 @@ pub(super) fn docs_group(command: docs::Cmd, context: &Context) -> Vec<docs::New
 /// disk, the hashes of files and of a note, the changes of a worktree. The program gives a look to
 /// its source (`Executor::run`); the driver of the tests, which has no source thread, does it here.
 fn library(ask: core_library::Cmd, context: &Context) -> core_library::News {
-    use crate::core::library::{Cmd as Ask, News};
+    use crate::core::docs::library::{Cmd as Ask, News};
     use crate::docs::disk;
     match ask {
         Ask::LoadNotes {

@@ -1,8 +1,8 @@
 //! The commands that fill the cache of the view away from the loop: the highlight of the code of
 //! a window, and the commands of the work, with the diffs of the delta pane (DOC-3, ASYNC-4).
 use super::perform::Context;
-use crate::core::work as core_work;
-use crate::core::work::Diffed;
+use crate::core::docs::work as core_work;
+use crate::core::docs::work::Diffed;
 use crate::docs::delta;
 use crate::text::decor;
 use crate::text::decor::{Diff, DiffAsk};
@@ -28,7 +28,7 @@ pub(super) fn highlight(context: &Context, highlight: decor::Highlight) -> usize
 /// message tells the model its rows and the diffs that the cache keeps, and asks for a draw
 /// (VIEW-7). A diff that the cache has comes again with no work.
 fn diff(context: &Context, ask: DiffAsk) -> core_work::News {
-    use crate::core::work::News;
+    use crate::core::docs::work::News;
     let lock = || context.decor.lock().unwrap();
     let diffed = |rows| Diffed {
         key: ask.key,
@@ -57,7 +57,7 @@ fn diff(context: &Context, ask: DiffAsk) -> core_work::News {
 /// for the chat (WORK-8), or the text of a base of the delta with what the base was (WORK-15,
 /// WORK-17). The answer is the news of the work, which `perform` gives to the docs group (COMP-6).
 pub(super) fn work(context: &Context, command: core_work::Cmd) -> core_work::News {
-    use crate::core::work::{Cmd, News};
+    use crate::core::docs::work::{Cmd, News};
     match command {
         Cmd::Diff(ask) => diff(context, *ask),
         Cmd::DeltaText(ask) => News::Told {

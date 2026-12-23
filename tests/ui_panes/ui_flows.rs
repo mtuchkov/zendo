@@ -6,11 +6,11 @@ use std::fs;
 use std::path::Path;
 use zendo::core::app::query;
 use zendo::core::app::{ComposerMsg, Focus, Mode, fit, info};
-use zendo::core::editor::read;
-use zendo::core::library::prompt::FilePrompt;
+use zendo::core::docs::editor::read;
+use zendo::core::docs::library::prompt::FilePrompt;
+use zendo::core::docs::{editor, tree};
 use zendo::core::shared::agent::Event;
 use zendo::core::shared::state::Recap;
-use zendo::core::{editor, tree};
 use zendo::runtime::Driver;
 
 const NOTE: &str = "docs/notes/2026-11-12-idea.md";

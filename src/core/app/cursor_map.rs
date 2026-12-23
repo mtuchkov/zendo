@@ -8,8 +8,9 @@
 //! (`editor::Msg::Cursor`, `read::Msg::Place`).
 use super::{App, Commands, Pass};
 use crate::core::app::{files_apply, fit, info};
-use crate::core::editor::read;
-use crate::core::{docs, editor, ui};
+use crate::core::docs::editor;
+use crate::core::docs::editor::read;
+use crate::core::{docs, ui};
 
 /// The source line and char, from 0, of the read cursor of the document that shows, in its text
 /// as read mode shows it; none when no document shows.

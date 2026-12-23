@@ -10,8 +10,9 @@ use std::path::PathBuf;
 use std::{fs, iter};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, Msg, info};
-use zendo::core::editor::{DocumentChange, Msg as EditorMsg, read};
-use zendo::core::{editor, ui};
+use zendo::core::docs::editor;
+use zendo::core::docs::editor::{DocumentChange, Msg as EditorMsg, read};
+use zendo::core::ui;
 use zendo::runtime::Driver;
 use zendo::text::markdown;
 

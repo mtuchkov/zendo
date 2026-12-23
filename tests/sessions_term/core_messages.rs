@@ -17,6 +17,7 @@ use tokio::sync::mpsc::UnboundedReceiver;
 use zendo::core::agent::{background, link, terms_io};
 use zendo::core::app::{Msg, Refusal, fit, info, new, step, sub, wake};
 use zendo::core::docs::{LibraryPlain, PlainMsg, TreePlain};
+use zendo::core::docs::{editor, library, tree as core_tree, writes};
 use zendo::core::shared::agent as zendo_agent;
 use zendo::core::shared::note::Note;
 use zendo::core::shared::session;
@@ -24,9 +25,7 @@ use zendo::core::shared::session::Snap;
 use zendo::core::shared::settings::Settings;
 use zendo::core::shared::state;
 use zendo::core::shared::tree as docs_tree;
-use zendo::core::{
-    agent as core_agent, app as core_app, docs, editor, library, status, tree as core_tree, writes,
-};
+use zendo::core::{agent as core_agent, app as core_app, docs, status};
 use zendo::runtime;
 use zendo::runtime::clock;
 use zendo::runtime::pointer::Mouse;

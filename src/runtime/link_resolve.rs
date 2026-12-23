@@ -2,7 +2,7 @@
 //! candidates at the cursor, and the first whose target exists opens: a file, a note, a heading of
 //! a markdown file, a web address. The runtime does it away from the loop; the core reads no file.
 use crate::atomic;
-use crate::core::link_open::Opening;
+use crate::core::docs::link_open::Opening;
 use crate::docs::link_find;
 use crate::docs::link_find::Bases;
 use crate::text::link_ref;

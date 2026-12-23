@@ -472,7 +472,7 @@ fn a_constructor_wraps_only_its_own_group() {
 #[test]
 fn only_the_root_types_have_the_constructors() {
     let text = "impl Msg {\n    pub fn docs(w: W) -> Self { Msg::Docs(docs::News::Work(w)) }\n}\n";
-    assert_eq!(wraps_of("src/core/library/msg.rs", text), [2]);
+    assert_eq!(wraps_of("src/core/docs/library/msg.rs", text), [2]);
     assert!(wraps_of("src/core/app/msg.rs", text).is_empty());
     let aliased = "use crate::core::app::Msg as Root;\nimpl Root {\n    pub fn docs(w: W) -> Self { Root::Docs(docs::News::Work(w)) }\n}\n";
     assert!(wraps_of("src/core/app/new.rs", aliased).is_empty());

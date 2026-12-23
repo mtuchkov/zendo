@@ -4,7 +4,7 @@
 //! narrows the message of each child to the requests of a test: the news of the runtime, as a scan,
 //! a diff or what the worker of the find panel found, has no plain form.
 use super::{EditorPlain, LibraryPlain, Msg};
-use crate::core::{find, tree, work};
+use crate::core::docs::{find, tree, work};
 #[cfg(test)]
 use std::path::PathBuf;
 

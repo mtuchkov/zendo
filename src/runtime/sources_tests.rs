@@ -4,7 +4,8 @@ use super::{
     Sources, Sub, Told, ToldTree, Watched,
 };
 use crate::core::agent::{background, board_link};
-use crate::core::{agent, docs, library, status, tree};
+use crate::core::docs::{library, tree};
+use crate::core::{agent, docs, status};
 use crate::runtime::tree_watcher::Backend;
 use crate::runtime::{test_folder, tree_watch};
 use crate::testing::waits::{WITHIN, wait_until};

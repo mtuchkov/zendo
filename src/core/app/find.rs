@@ -1,6 +1,6 @@
 //! Find (find.md, find-modes.md, find-background.md, find-regex.md): the root side of the find
-//! panel, a component of the docs group (`core::find`): its keys, its open and close, and what it
-//! tells, and the library that its lists are made of; the worker searches off the UI thread
+//! panel, a component of the docs group (`core::docs::find`): its keys, its open and close, and
+//! what it tells, and the library that its lists are made of; the worker searches off the UI thread
 //! (ADR 0017).
 use super::{
     ALL_KEY, App, Cmd, Commands, Focus, KeyCode, KeyEvent, Mode, Overlay, Pass, Path, PathBuf,
@@ -14,12 +14,13 @@ use crate::core::app::{
     note_tabs, pointer, selection, version,
 };
 use crate::core::docs::FieldAt;
-use crate::core::find::{FromCode, Msg as FindMsg, Out as FindOut};
+use crate::core::docs::editor;
+use crate::core::docs::find::{FromCode, Msg as FindMsg, Out as FindOut};
 use crate::core::shared::find_rules::FindRules;
 use crate::core::shared::lsp::client::Symbol;
 use crate::core::shared::settings::Settings;
 use crate::core::shared::state;
-use crate::core::{agent, docs, editor, look, shared, ui};
+use crate::core::{agent, docs, look, shared, ui};
 use crate::keys;
 use std::iter;
 

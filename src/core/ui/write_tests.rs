@@ -1,8 +1,8 @@
 //! Write mode of the app before the fit of a move of the cursor: the view takes no live block of
 //! another cursor line and renders no block (DOC-7, DOC-10, VIEW-4, VIEW-7, BUDGET-1).
 use crate::core::app::{App, Msg, fit, new, query, step};
+use crate::core::docs::editor::{Msg as EditorMsg, Pass};
 use crate::core::docs::{self, EditorPlain, PlainMsg};
-use crate::core::editor::{Msg as EditorMsg, Pass};
 use crate::core::ui;
 use crate::core::ui::read_plan::tests as plan_tests;
 use crate::testing;

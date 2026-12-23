@@ -9,11 +9,11 @@ use crate::core::app::new::tests;
 use crate::core::app::{
     BaseHash, Cmd, FileOp, Msg, Own, PasteInto, Refusal, Setting, Visible, step,
 };
+use crate::core::docs::{conflicts, library, link_open, work, writes};
 use crate::core::media::attention as core_attention;
 use crate::core::rekey::KeyTarget;
 use crate::core::{
-    agent, app, conflicts, copies, docs, fonts, leaving, library, link_open, look, rekey, shared,
-    syntax_ask, tips, work, writes,
+    agent, app, copies, docs, fonts, leaving, look, rekey, shared, syntax_ask, tips,
 };
 use crate::runtime::perform_backup::reconcile;
 use crate::runtime::perform_fonts;
@@ -1531,7 +1531,7 @@ fn the_room_for_a_save_answers_through_the_docs_group() {
     // BUDGET-1, COMP-6: the room for the text of the next save comes back in the news of the docs
     // group for the editor, which the group gives to it; the runtime does not know where the
     // editor is.
-    use crate::core::editor::{Cmd as EditorCmd, News};
+    use crate::core::docs::editor::{Cmd as EditorCmd, News};
     let answer = perform(
         Cmd::docs(EditorCmd::Spare { bytes: 64 }),
         &Context::default(),
@@ -1638,7 +1638,7 @@ fn a_copy_that_a_tool_takes_tells_nothing() {
 // link, with no wrap of the root; the opener of the test takes the address.
 #[test]
 fn an_open_of_a_link_answers_the_search_of_the_link() {
-    use crate::core::link_open::{Cmd as LinkOpenCmd, News};
+    use crate::core::docs::link_open::{Cmd as LinkOpenCmd, News};
     let context = Context {
         opener: |_| Ok(()),
         ..Context::default()

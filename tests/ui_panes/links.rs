@@ -13,10 +13,11 @@ use std::sync::Mutex;
 use std::{fs, io};
 use zendo::core::agent::Msg as AgentMsg;
 use zendo::core::agent::transcript;
+use zendo::core::app as core_app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, ViewMsg, note_tabs, wake};
+use zendo::core::docs::editor;
 use zendo::core::shared::agent::Event;
-use zendo::core::{app as core_app, editor};
 
 use zendo::runtime::Driver as App;
 

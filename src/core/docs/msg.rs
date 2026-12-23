@@ -1,7 +1,7 @@
 //! The messages of the docs group: what goes to its children, and the news of the runtime.
 use super::{FieldAt, FieldMsg, Follow, PlainMsg};
-use crate::core::editor::read;
-use crate::core::{conflicts, editor, find, large, library, logs, tabs, tree, work, writes};
+use crate::core::docs::editor::read;
+use crate::core::docs::{conflicts, editor, find, large, library, logs, tabs, tree, work, writes};
 use crate::text::shared as text_shared;
 use std::path::PathBuf;
 

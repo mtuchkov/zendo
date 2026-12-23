@@ -1,8 +1,8 @@
 //! Git for the base of the worktree changed view (FILES-91 to FILES-99), away from the UI loop
 //! (CORE-1): the local branches to choose from, whether a name names a commit, and the fetch of a
 //! branch that only `origin` has.
-use crate::core::base_pick;
-use crate::core::base_pick::{Answer, Cmd, Found};
+use crate::core::docs::base_pick;
+use crate::core::docs::base_pick::{Answer, Cmd, Found};
 use crate::setup::sync::git;
 use crate::text::git_ref;
 use std::path::Path;

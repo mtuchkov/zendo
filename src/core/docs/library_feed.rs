@@ -3,11 +3,12 @@
 //! open for the editor; and what the root reads of it: its view, and the questions about a path
 //! that it answers with plain data (COMP-2, COMP-3).
 use super::{Docs, Out};
-use crate::core::conflicts::Msg as ConflictsMsg;
-use crate::core::library::{Msg, News, Out as LibraryOut};
+use crate::core::docs::conflicts::Msg as ConflictsMsg;
+use crate::core::docs::library::{Msg, News, Out as LibraryOut};
+use crate::core::docs::{editor, large, library};
+use crate::core::shared;
 use crate::core::shared::At;
 use crate::core::shared::note::{Facts, Note};
-use crate::core::{editor, large, library, shared};
 use crate::text::markdown;
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime};
@@ -92,7 +93,7 @@ impl Docs {
     /// What the runtime tells the library goes to it. The blocks of an open that shows go to the
     /// editor before the root takes the open (DOC-9).
     fn library_news(&mut self, news: News, at: At) -> Vec<Out> {
-        use crate::core::library::Answer;
+        use crate::core::docs::library::Answer;
         let msg = match news {
             News::Loaded {
                 ticket,

@@ -10,7 +10,7 @@ use std::path::Path;
 use zendo::core::agent;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, ViewMsg, info, overlays};
-use zendo::core::find::FindMode;
+use zendo::core::docs::find::FindMode;
 use zendo::runtime::Driver as App;
 
 const FILES: [(&str, &str); 4] = [

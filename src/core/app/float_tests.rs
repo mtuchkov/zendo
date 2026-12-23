@@ -1,7 +1,8 @@
 //! The new note in a float, with the model of a test and its commands.
 use crate::core::app::new::tests;
 use crate::core::app::{Cmd, files, float, step};
-use crate::core::{docs, editor};
+use crate::core::docs;
+use crate::core::docs::editor;
 
 /// The writes that `cmds` ask for.
 fn writes(cmds: &[Cmd]) -> usize {

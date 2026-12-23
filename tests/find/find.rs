@@ -10,8 +10,9 @@ use std::{env, fs};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, overlays};
 
+use zendo::core::docs::{editor, find, library};
 use zendo::core::shared::note::Note;
-use zendo::core::{app as core_app, docs, editor, find, library, ui};
+use zendo::core::{app as core_app, docs, ui};
 use zendo::runtime::{Driver as App, clock, perform, test_folder};
 use zendo::setup::config::NotesRepo;
 

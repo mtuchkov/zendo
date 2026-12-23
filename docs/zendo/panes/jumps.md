@@ -71,6 +71,6 @@ and `jumps_go_back_one_at_a_time` (JUMP-4, JUMP-6) in `tests/ui_panes/jumps.rs`;
 and `a_link_to_a_heading_names_the_heading` in `src/text/link_ref_tests.rs`, and
 `a_heading_link_gives_the_line_of_the_heading` in `src/runtime/link_resolve_tests.rs` (JUMP-3);
 `the_history_goes_back_one_step_at_a_time_and_stays` and `a_rename_changes_the_places_of_the_history` in
-`src/core/tabs_tests.rs` (JUMP-4, JUMP-5); `the_button_stays_in_the_note_pane` and `the_button_works_beside_the_tree_and_the_chat` (JUMP-7),
+`src/core/docs/tabs_tests.rs` (JUMP-4, JUMP-5); `the_button_stays_in_the_note_pane` and `the_button_works_beside_the_tree_and_the_chat` (JUMP-7),
 `a_jump_from_write_mode_finds_the_heading_of_the_new_text`, `a_jump_past_the_end_has_its_button_at_the_last_line`
 and `the_float_has_no_jumps` (JUMP-1) in `tests/ui_panes/jumps.rs`; `a_heading_is_found_as_github_finds_it` (JUMP-3).

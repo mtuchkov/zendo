@@ -2,7 +2,8 @@
 //! renders.
 use crate::core::app::new::tests;
 use crate::core::app::{Cmd, Commands, Msg, files, step};
-use crate::core::{docs, library};
+use crate::core::docs;
+use crate::core::docs::library;
 use crate::testing;
 use std::path::PathBuf;
 

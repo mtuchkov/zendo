@@ -25,9 +25,9 @@ use super::write_locked::{Over, under_lock};
 use crate::atomic;
 use crate::atomic::Step;
 use crate::core::app::BaseHash;
-use crate::core::large;
-use crate::core::large::{Base, Draft};
-pub use crate::core::large::{Saved, Sized, Waiting};
+use crate::core::docs::large;
+use crate::core::docs::large::{Base, Draft};
+pub use crate::core::docs::large::{Saved, Sized, Waiting};
 
 /// Saves the edits of `draft` over the file `path`, under its lock in `locks`, if the file still
 /// has the bytes of the base of the draft.

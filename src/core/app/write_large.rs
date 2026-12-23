@@ -10,7 +10,7 @@
 use super::{App, Commands, Duration, Focus, Instant, KeyEvent};
 use crate::core::app::read::large as read_large;
 use crate::core::app::{chat, files_apply, info, modes, work};
-use crate::core::large;
+use crate::core::docs::large;
 use crate::core::shared::large_doc::{Edit, Move, Step};
 use crate::core::{docs, status};
 use crate::keys;

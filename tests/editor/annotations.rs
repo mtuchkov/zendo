@@ -12,7 +12,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Msg, Pointed, Target, Under};
 use zendo::core::copies;
 use zendo::core::docs::Cmd as DocsCmd;
-use zendo::core::editor::{
+use zendo::core::docs::editor::{
     Annotated, Annotation, Geometry, Msg as EditorMsg, News as EditorNews, Pass, read,
 };
 use zendo::core::shared::Ticket;

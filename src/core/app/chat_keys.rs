@@ -9,7 +9,8 @@ use crate::core::app::{
     ComposerMsg, ViewMsg, at_keys, chat, cli, cmd, events, files_apply, fit, forks, info,
     questions, side_chat, side_info, steps, terminal,
 };
-use crate::core::{agent as core_agent, docs, editor};
+use crate::core::docs::editor;
+use crate::core::{agent as core_agent, docs};
 use crate::keys;
 use crate::keys::ChatAct;
 

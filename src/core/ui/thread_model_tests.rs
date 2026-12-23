@@ -12,12 +12,13 @@ use crate::core::app::query;
 use crate::core::app::{
     At, Outgoing, Rows, Shown, Thread, ToolUse, ViewMsg, events, fit, info, mouse, selection, step,
 };
+use crate::core::docs::editor;
 use crate::core::shared::agent as crate_agent;
 use crate::core::shared::agent::{ToolInfo, ToolState};
 use crate::core::shared::session;
 use crate::core::shared::session::Fact;
 use crate::core::shared::theme;
-use crate::core::{agent as core_agent, app, editor, ui};
+use crate::core::{agent as core_agent, app, ui};
 use crate::keys::Pane;
 use crate::testing;
 use crate::text::decor;

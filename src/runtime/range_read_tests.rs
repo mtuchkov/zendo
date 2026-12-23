@@ -7,10 +7,11 @@ use crate::core::app::query;
 use crate::core::app::{App, Cmd, Focus, Latest, Msg, PointerMsg, step};
 use crate::core::app::{SafeCmd, Task};
 use crate::core::docs::News as Docs;
+use crate::core::docs::large::{LargeDocs, Part, Scan};
 use crate::core::docs::{LibraryPlain, PlainMsg};
-use crate::core::large::{LargeDocs, Part, Scan};
+use crate::core::docs::{editor, library};
 use crate::core::shared::FileRequest;
-use crate::core::{docs, editor, library, ui};
+use crate::core::{docs, ui};
 use crate::testing::waits;
 use crate::testing::waits::Signal;
 use crate::text::decor::Decor;
@@ -458,7 +459,7 @@ fn lines_of(path: &Path, lines: Range<usize>) -> Vec<String> {
 
 /// The rows of `lines` of the document `doc` as words.
 fn rows_of(docs: &LargeDocs, doc: u64, lines: Range<usize>) -> Vec<String> {
-    use crate::core::large::Row;
+    use crate::core::docs::large::Row;
     let word = |row: Row| match row {
         Row::Text(text) | Row::Cut(text) => text,
         other => format!("{other:?}"),

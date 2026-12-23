@@ -9,8 +9,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, info};
+use zendo::core::docs::tree as core_tree;
 use zendo::core::shared::tree::View;
-use zendo::core::tree as core_tree;
 
 // FILES-20, FILES-21: `v` comes to the text view: it lists code files; a code file opens in the note pane in the colors
 // of its language.

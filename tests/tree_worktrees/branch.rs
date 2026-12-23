@@ -11,7 +11,7 @@ use zendo::core::app::query;
 use zendo::text::counts;
 
 use zendo::core::app as core_app;
-use zendo::core::editor::read;
+use zendo::core::docs::editor::read;
 use zendo::core::shared::state::Recap;
 use zendo::core::shared::tree::View;
 use zendo::runtime::{Driver as App, clock, test_folder};

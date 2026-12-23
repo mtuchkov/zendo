@@ -14,7 +14,8 @@ use std::path::{Path, PathBuf};
 use zendo::core::app::query;
 use zendo::core::app::wake::SAVING_AFTER;
 use zendo::core::app::{FileOp, Focus, Mode};
-use zendo::core::{app as core_app, docs, editor, writes};
+use zendo::core::docs::{editor, writes};
+use zendo::core::{app as core_app, docs};
 use zendo::runtime::Driver as App;
 
 const A: &str = "docs/notes/2026-11-20-a.md";

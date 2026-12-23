@@ -2,7 +2,7 @@
 //! HEAD, with what the base was or why it was not read (WORK-6, WORK-14 to WORK-17).
 use super::tree_git_base::{LIMIT, asks, check};
 use super::tree_git_submodule::GITLINK;
-use crate::core::base_pick::Found;
+use crate::core::docs::base_pick::Found;
 use crate::core::shared::tree::base::{AtBase, BaseSaid, Rev};
 use crate::repo;
 use crate::setup::sync;

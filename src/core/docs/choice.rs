@@ -1,9 +1,10 @@
 //! The choice of a version of a backup: the file holds the version that the user chose, and the
 //! text that waits goes on it, moves its edits onto it, or meets it (S74-3).
 use super::{Docs, Out};
-use crate::core::library::{Msg as LibraryMsg, Out as LibraryOut};
-use crate::core::writes::Msg as WritesMsg;
-use crate::core::{editor, shared as core_shared};
+use crate::core::docs::editor;
+use crate::core::docs::library::{Msg as LibraryMsg, Out as LibraryOut};
+use crate::core::docs::writes::Msg as WritesMsg;
+use crate::core::shared as core_shared;
 use crate::text::{merge3, shared as text_shared};
 use std::path::PathBuf;
 

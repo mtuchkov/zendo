@@ -1,6 +1,6 @@
 //! The base of the worktree changed view that the user chooses (FILES-91 to FILES-97): the base of
 //! each checkout in the tree, and the text of a file at a base of the delta. The names of the refs,
-//! the work of git for the base window and its answer are of the window (`core::base_pick`).
+//! the work of git for the base window and its answer are of the window (`core::docs::base_pick`).
 use super::Tree;
 use crate::text::git_ref;
 use std::path::{Path, PathBuf};

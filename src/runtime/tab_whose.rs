@@ -1,6 +1,6 @@
 //! The facts of the disk of the file of a tab (docs/zendo/panes/tab-colors.md: TABS-21, TABS-22):
 //! the runtime looks at the disk of the checkout of the session, with no program, and tells the
-//! core, which makes of them whose the file is (`core::tabs::whose::whose`).
+//! core, which makes of them whose the file is (`core::docs::tabs::whose::whose`).
 //!
 //! The facts of a file in the checkout: whether it is in the `.git` folder of the checkout; the
 //! `.git` of the outermost folder between the checkout and the file that has one of its own: a
@@ -22,8 +22,8 @@
 //! `.gitmodules` and the global gitignore. The look of the core stamps them, and an edit of one
 //! asks again, also while the tree does not show (TABS-22).
 use crate::core::app::Ticket;
-use crate::core::tabs;
-use crate::core::tabs::whose::{Facts, Files, Nested};
+use crate::core::docs::tabs;
+use crate::core::docs::tabs::whose::{Facts, Files, Nested};
 use crate::text::paths::lexical;
 use ignore::gitignore;
 use std::collections::BTreeSet;

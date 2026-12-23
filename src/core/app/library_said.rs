@@ -2,7 +2,7 @@
 //! out-messages.
 use super::{App, Cmd, Commands, SafeCmd};
 use crate::core::app::{files, files_open, info, library, note_tabs, worktree};
-use crate::core::library::Out;
+use crate::core::docs::library::Out;
 use crate::core::shared::FileRequest as Request;
 
 /// What the library tells the root: a flash, a file op, and what a file that went, moved or came

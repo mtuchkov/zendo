@@ -1,7 +1,7 @@
 //! The view of the editor through the docs group, with no root (COMP-1, COMP-4).
 use super::Docs;
 use crate::core::docs::Msg;
-use crate::core::editor::{self, DocumentChange, Pass, read};
+use crate::core::docs::editor::{self, DocumentChange, Pass, read};
 use crate::core::shared::theme::THEMES;
 use crate::testing::now;
 use crate::text::decor::Decor;

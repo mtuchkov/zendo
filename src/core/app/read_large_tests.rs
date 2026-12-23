@@ -7,8 +7,9 @@ use crate::core::app::{
     App, Cmd, Commands, Focus, Msg, files, info, note_tabs, read as app_read, step as app_step,
     write_large,
 };
-use crate::core::large::{self, Scan, Stamp};
-use crate::core::{docs, editor, library, shared, ui};
+use crate::core::docs::large::{self, Scan, Stamp};
+use crate::core::docs::{editor, library};
+use crate::core::{docs, shared, ui};
 use crate::testing;
 use crate::text::decor::Decor;
 use crate::text::windows;

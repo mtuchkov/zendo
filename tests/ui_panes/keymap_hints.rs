@@ -10,9 +10,10 @@ use std::time::Instant;
 use zendo::core::agent::{hold as core_hold, jobs, reviews};
 use zendo::core::app::query;
 use zendo::core::app::{ComposerMsg, Focus, hold as app_hold};
-use zendo::core::find::FindMode;
+use zendo::core::docs::find::FindMode;
+use zendo::core::docs::tree as core_tree;
 use zendo::core::media::music;
-use zendo::core::{agent, app, tree as core_tree};
+use zendo::core::{agent, app};
 
 use zendo::core::shared::tree::View;
 use zendo::keys::{ACTIONS, DEFAULT_KEYMAP, KeyConfig, Keymap, LINUX_KEYMAP, MAC_KEYMAP, Pane};

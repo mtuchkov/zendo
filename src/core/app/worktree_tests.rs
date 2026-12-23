@@ -2,7 +2,8 @@
 use super::{App, Commands, Instant, recap_prompt, worktree_diff};
 use crate::core::app::new::tests;
 use crate::core::app::{files_apply, tree as app_tree};
-use crate::core::{docs, library, tree as core_tree};
+use crate::core::docs;
+use crate::core::docs::{library, tree as core_tree};
 
 // FILES-100, FILES-97: the prompt of the recap names the base that the changes count from.
 #[test]

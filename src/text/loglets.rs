@@ -1,7 +1,7 @@
-//! The loglets of the documents as their file holds them (UNDO-4, ADR 0014): for each document,
-//! by its repository path, the operations of undo and redo, the head, and the text at the head.
-//! A copy of a loglet shares its text and its operations: the runtime makes the text of the file
-//! from a copy, so that the loop copies no text of a document (BUDGET-1). `core::logs` keeps the
+//! The loglets of the documents as their file holds them (UNDO-4, ADR 0014): for each document, by
+//! its repository path, the operations of undo and redo, the head, and the text at the head. A copy
+//! of a loglet shares its text and its operations: the runtime makes the text of the file from a
+//! copy, so that the loop copies no text of a document (BUDGET-1). `core::docs::logs` keeps the
 //! loglets; `setup::logs` reads their file, and the runtime writes it (`runtime::perform`).
 use crate::text::loglet::Loglet;
 use crate::text::shared::Shared;

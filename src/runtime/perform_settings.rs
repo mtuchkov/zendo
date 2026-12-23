@@ -6,9 +6,10 @@ use super::perform::Context;
 use crate::agent::api;
 use crate::core::agent::link as core_link;
 use crate::core::app::Setting;
+use crate::core::docs::conflicts;
 use crate::core::rekey::KeysNow;
 use crate::core::shared::agent::api::Api;
-use crate::core::{conflicts, rekey as core_rekey, syntax_ask, tips as core_tips};
+use crate::core::{rekey as core_rekey, syntax_ask, tips as core_tips};
 use crate::setup::config::{self, UserConfig};
 use std::path::{Path, PathBuf};
 

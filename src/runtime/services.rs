@@ -19,10 +19,11 @@ use crate::core::agent::{link, terms_io};
 use crate::core::app::{Cmd, Msg, SafeCmd};
 use crate::core::codenav;
 use crate::core::codenav::lsp::LspCmd;
-use crate::core::find::WorkerCmd;
+use crate::core::docs::find;
+use crate::core::docs::find::WorkerCmd;
 use crate::core::media::{self, music as core_music};
 use crate::core::shared::agent::Event;
-use crate::core::{agent as core_agent, app, docs, find};
+use crate::core::{agent as core_agent, app, docs};
 #[cfg(test)]
 use crate::session::Gate;
 use crate::session::{Resume, Sessions};

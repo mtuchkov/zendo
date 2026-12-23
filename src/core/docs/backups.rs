@@ -5,14 +5,15 @@
 use super::Cmd;
 use super::loads::said;
 use super::{Docs, Out};
-use crate::core::conflicts::{
+use crate::core::docs::conflicts::{
     Msg as ConflictsMsg, News as ConflictsNews, Out as ConflictsOut, Version, Versions,
 };
-use crate::core::large::Out as LargeOut;
-use crate::core::library::{Msg as LibraryMsg, Out as LibraryOut};
+use crate::core::docs::editor;
+use crate::core::docs::large::Out as LargeOut;
+use crate::core::docs::library::{Msg as LibraryMsg, Out as LibraryOut};
+use crate::core::docs::writes::{Msg as WritesMsg, News as WritesNews, Out as WritesOut};
+use crate::core::shared as core_shared;
 use crate::core::shared::large_doc::{Sized, Waiting};
-use crate::core::writes::{Msg as WritesMsg, News as WritesNews, Out as WritesOut};
-use crate::core::{editor, shared as core_shared};
 use crate::text::merge3;
 use std::path::PathBuf;
 

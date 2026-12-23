@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, overlays};
-use zendo::core::find::FindMode;
+use zendo::core::docs::find::FindMode;
 use zendo::runtime::Driver as App;
 
 fn alt(a: &mut App, c: char) {

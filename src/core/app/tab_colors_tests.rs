@@ -4,9 +4,10 @@ use crate::core::app::SafeCmd;
 use crate::core::app::app_config::Config;
 use crate::core::app::new::tests;
 use crate::core::app::{Task, docs_calls, new, note_tabs, version};
+use crate::core::docs::tabs;
+use crate::core::docs::tabs::{SessionMsg, whose};
 use crate::core::shared::settings::Settings;
-use crate::core::tabs::{SessionMsg, whose};
-use crate::core::{app, docs, tabs};
+use crate::core::{app, docs};
 use crate::testing;
 use std::path::Path;
 

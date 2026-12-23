@@ -6,9 +6,10 @@ use std::{fs, iter};
 use syn::visit;
 use syn::visit::Visit;
 
-/// The module of a file of the core: `src/core/editor/read.rs` is `crate::core::editor::read`, and
-/// a file that a sibling includes with `#[path]` is the module that the sibling declares
-/// (`tabs_saved.rs` is `crate::core::tabs::saved`).
+/// The module of a file of the core: `src/core/docs/editor/read.rs` is
+/// `crate::core::docs::editor::read`, and a file that a sibling includes with `#[path]` is the
+/// module that the sibling declares (`editor/geometry_make.rs` is
+/// `crate::core::docs::editor::geometry::make`).
 pub fn module_of(file: &Path) -> Vec<String> {
     if let Some((includer, name)) = included_by(file) {
         return module_of(&includer)

@@ -2,7 +2,8 @@
 //! (TEXT-14).
 use super::{App, Commands, Pass};
 use crate::core::app::{files, files_apply, fit, info};
-use crate::core::{docs, editor, ui};
+use crate::core::docs::editor;
+use crate::core::{docs, ui};
 use crate::text::markdown::{TASK_DONE, TASK_OPEN, task_box, toggle_task};
 use crate::text::select;
 

@@ -7,8 +7,9 @@ use crate::core::app::{
     App, BaseHash, Cmd, Commands, Focus, Mode, Msg, Task, cli, conflict, files, files_apply,
     step as app_step, wake, write_large,
 };
-use crate::core::large::{self, Failure, Saved, Scan, Stamp, Step};
-use crate::core::{docs, editor, library, ui};
+use crate::core::docs::large::{self, Failure, Saved, Scan, Stamp, Step};
+use crate::core::docs::{editor, library};
+use crate::core::{docs, ui};
 use crate::testing;
 use crate::text::decor::Decor;
 use crate::text::windows::LineIndex;
@@ -499,7 +500,7 @@ fn undo_and_redo_work_on_the_edits() {
 // backup shows with the bytes of the two files, not their text.
 #[test]
 fn a_waiting_backup_asks_its_question_without_the_texts() {
-    use crate::core::large::{Sized, Waiting};
+    use crate::core::docs::large::{Sized, Waiting};
     let text = text(20_000);
     let mut app = writing(&text);
     typed(&mut app, "x");

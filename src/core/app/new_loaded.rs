@@ -6,7 +6,8 @@ use crate::core::app::{
     App, ChatMsg, Commands, Focus, PathBuf, events, files, find, forks, info, library, modes,
     note_tabs, theme, tree,
 };
-use crate::core::{agent, docs, logs, look};
+use crate::core::docs::logs;
+use crate::core::{agent, docs, look};
 
 /// The saved state came: the theme, the agent session, the chat inputs as the user left
 /// them (CLAUDE-45). The look at the disk that follows opens the last document of the

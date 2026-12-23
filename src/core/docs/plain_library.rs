@@ -6,7 +6,7 @@
 //! action, as the user does, so it names no file that a delete, a rename or a move changes. The
 //! keep of a document as it is after its move to spec (`KeepAsIs`, which the core composes) keeps a
 //! plain form: it sets what the view shows and writes nothing.
-use crate::core::library::Msg;
+use crate::core::docs::library::Msg;
 #[cfg(test)]
 use crate::core::shared::FileOp;
 use crate::core::shared::FileRequest;

@@ -13,7 +13,8 @@ use tokio::sync::mpsc::UnboundedSender;
 
 use super::sink::Sink;
 use crate::core::app::{Cmd, Msg};
-use crate::core::{docs, writes};
+use crate::core::docs;
+use crate::core::docs::writes;
 use std::thread::Builder;
 
 /// Does one write and gives its answers.
@@ -289,7 +290,7 @@ fn failure(path: &Path, answers: &[Msg]) -> Option<String> {
 /// an answer told, a change from outside with `old` merged in, and its own base names that file
 /// (WRITE-10). The core says which, as no hash can tell it (S71-13).
 fn replace(old: Cmd, new: Cmd) -> Cmd {
-    use crate::core::writes::Cmd::Write;
+    use crate::core::docs::writes::Cmd::Write;
     let (
         Cmd::Docs(docs::Cmd::Writes(Write {
             base: under,

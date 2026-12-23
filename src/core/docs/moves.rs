@@ -3,9 +3,10 @@
 //! move from a name that a waiting move goes to waits for that answer: it goes to the runtime when
 //! the move before it is done, and goes back with it when the runtime refuses it (S76-34, S76-35).
 use super::{Docs, Out, loads};
+use crate::core::app;
 use crate::core::app::FileOp;
+use crate::core::docs::{editor, library, work, writes};
 use crate::core::shared::At;
-use crate::core::{app, editor, library, work, writes};
 use crate::text::shared;
 use std::mem;
 use std::path::{Path, PathBuf};
@@ -223,6 +224,40 @@ pub(super) fn follow(docs: &mut Docs, old: PathBuf, new: PathBuf, editors: bool,
 }
 
 impl Docs {
+    /// A move of the file `old` to `new`: the library, the editors and the writes follow it.
+    pub(super) fn moved_to(
+        &mut self,
+        old: PathBuf,
+        new: PathBuf,
+        follow: Follow,
+        at: At,
+    ) -> Vec<Out> {
+        // A move that the core asks for waits for its answer; the undo of its refusal
+        // ends it (S76-27, S76-33).
+        match follow {
+            Follow::Asked => self.moving.asked(&old, &new),
+            Follow::Back => self.moving.answered(&new, &old),
+            Follow::Now => {}
+        }
+        // The writes that waited for a move that went back go where the file is (B4B-90).
+        let back = if follow == Follow::Back {
+            self.moving.writes_back(&new, &old)
+        } else {
+            Vec::new()
+        };
+        self.library.update(
+            library::Msg::Moved {
+                old: old.clone(),
+                new: new.clone(),
+            },
+            at,
+        );
+        super::moves::follow(self, old, new, follow == Follow::Now, at);
+        back.into_iter()
+            .map(|(was, write)| send_back(self, was, write))
+            .collect()
+    }
+
     /// A move of `path` that the core asked for waits for its answer (S76-30).
     pub(crate) fn moves_from(&self, path: &Path) -> bool {
         self.moving.from(path)

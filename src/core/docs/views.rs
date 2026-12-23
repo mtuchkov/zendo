@@ -2,11 +2,11 @@
 use super::Docs;
 use crate::core::app::Writer;
 #[cfg(test)]
-use crate::core::large;
+use crate::core::docs::large;
 #[cfg(test)]
-use crate::core::library::Library;
-use crate::core::tabs::Tabs;
-use crate::core::{conflicts, find, work, writes};
+use crate::core::docs::library::Library;
+use crate::core::docs::tabs::Tabs;
+use crate::core::docs::{conflicts, find, work, writes};
 use crate::text::shared as text_shared;
 use std::path::{Path, PathBuf};
 

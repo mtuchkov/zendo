@@ -5,7 +5,8 @@ use crate::core::app::new::tests;
 use crate::core::app::new::tests::state_in;
 use crate::core::app::overlays::Overlay;
 use crate::core::app::{Commands, Msg, find, input, step};
-use crate::core::{editor, tips};
+use crate::core::docs::editor;
+use crate::core::tips;
 use crate::keys::Pane;
 use crate::testing;
 

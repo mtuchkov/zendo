@@ -1,9 +1,10 @@
 //! Git for the base of the worktree changed view and of the delta, in real git repositories (FILES-91 to FILES-97, WORK-14).
 use super::super::tree_git_read::{file_at, file_in, read_at, read_head};
 use super::{Found, Path, branches, check, fetch};
+use crate::core::app;
+use crate::core::docs::base_pick;
 use crate::core::shared::tree::base::{AtBase, BaseSaid, Rev};
 use crate::core::shared::tree::worktree;
-use crate::core::{app, base_pick};
 use crate::runtime::perform;
 use crate::runtime::test_folder;
 use std::ffi::OsStr;

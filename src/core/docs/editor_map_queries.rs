@@ -2,7 +2,7 @@
 //! lines (COMP-2, NOTE-28, #290): plain answers, so that the root reads no rows of the editor. The
 //! rows are the ones of the key that the root makes; the editor answers each from its own model.
 use super::Docs;
-use crate::core::editor::Pass;
+use crate::core::docs::editor::Pass;
 use std::path::Path;
 
 impl Docs {

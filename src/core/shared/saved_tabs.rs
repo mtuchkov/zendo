@@ -1,6 +1,6 @@
 //! The tabs of the note pane of one agent session as the state file keeps them (TABS-13;
 //! docs/zendo/panes/tabs.md, ADR 0031): data with no IO. The model of the tabs is
-//! `core::tabs::Tabs`, which reads and gives this form (`core::tabs::saved`).
+//! `core::docs::tabs::Tabs`, which reads and gives this form (`core::docs::tabs::saved`).
 use super::state::LastDoc;
 use serde::{Deserialize, Serialize};
 
@@ -21,7 +21,7 @@ pub struct Saved {
 }
 
 /// The navigation history of an agent session as the state file keeps it, with its tabs (HIST-6;
-/// docs/zendo/panes/history.md). The model is `core::tabs::history::History`.
+/// docs/zendo/panes/history.md). The model is `core::docs::tabs::history::History`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct History {
     #[serde(default)]

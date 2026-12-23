@@ -2,7 +2,8 @@
 use crate::core::agent::terms_io::TermCmd;
 use crate::core::agent::{chat_input, side_chats};
 use crate::core::app::Cmd;
-use crate::core::{agent, docs, editor, find};
+use crate::core::docs::{editor, find};
+use crate::core::{agent, docs};
 
 // COMP-5: the root wraps the command of a child of the docs group, or the command of the group,
 // into its command for the group.

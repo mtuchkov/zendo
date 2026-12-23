@@ -2,7 +2,8 @@
 use super::{App, Cmd, Commands, Label, Msg, PathBuf, base_msg, set_base};
 use crate::core::app::new::tests;
 use crate::core::app::{files_apply, step};
-use crate::core::{app, base_pick, docs, library, tree};
+use crate::core::docs::{base_pick, library, tree};
+use crate::core::{app, docs};
 use std::time::Instant;
 
 fn work_moves(app: &App) -> u64 {

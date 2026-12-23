@@ -1,5 +1,5 @@
 use super::{Cmd, SafeCmd};
-use crate::core::large::Cmd as LargeCmd;
+use crate::core::docs::large::Cmd as LargeCmd;
 use crate::core::rekey::{Cmd as RekeyCmd, KeyTarget};
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::{Latest, Ticket};
@@ -52,8 +52,8 @@ fn a_write_of_the_keys_is_in_order_and_a_question_is_not() {
 // commands of the root.
 #[test]
 fn a_command_of_a_backup_is_in_order_and_its_question_to_the_light_model_is_not() {
-    use crate::core::conflicts::Cmd as BackupCmd;
     use crate::core::docs;
+    use crate::core::docs::conflicts::Cmd as BackupCmd;
     let look = docs::Cmd::Conflicts(BackupCmd::Look {
         path: "/r/a.md".into(),
     });
@@ -74,7 +74,7 @@ fn a_command_of_a_backup_is_in_order_and_its_question_to_the_light_model_is_not(
 
 /// The scan, a read and the save of the large document 1, with the ticket `ticket`.
 fn large_asks(ticket: Ticket) -> [LargeCmd; 3] {
-    use crate::core::large::{Draft, Part, Scan};
+    use crate::core::docs::large::{Draft, Part, Scan};
     use crate::text::windows::{Kind, Read};
     let path = PathBuf::from("/r/big.log");
     let read = Read {
@@ -120,7 +120,7 @@ fn the_save_of_a_large_document_is_in_order_and_its_scan_and_reads_are_not() {
 #[test]
 fn a_command_of_a_large_document_names_the_task_of_its_part() {
     use crate::core::app::Task;
-    use crate::core::large::Part;
+    use crate::core::docs::large::Part;
     let ticket = Latest::<()>::default().start().0;
     let tasks = large_asks(ticket).map(|ask| Cmd::docs(ask).task());
     assert_eq!(
@@ -162,7 +162,7 @@ fn a_set_of_a_font_is_in_order_and_a_look_is_not() {
 // address goes to the program of the system beside them.
 #[test]
 fn a_search_of_a_link_is_in_order_and_an_open_is_not() {
-    use crate::core::link_open::{Cmd as LinkCmd, LinkAsk, NoLink};
+    use crate::core::docs::link_open::{Cmd as LinkCmd, LinkAsk, NoLink};
     let ask = Box::new(LinkAsk {
         found: Vec::new(),
         dirs: Vec::new(),

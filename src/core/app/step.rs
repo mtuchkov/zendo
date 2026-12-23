@@ -13,7 +13,8 @@ use crate::core::app::{
     note_tabs, pointer, rekey, selection, sound, steps, syntax_question, tips, tree, undo, upgrade,
     version, wake, watch_limit, work, write_large,
 };
-use crate::core::{agent, docs, link_open as core_link_open, side, ui};
+use crate::core::docs::link_open as core_link_open;
+use crate::core::{agent, docs, side, ui};
 use ratatui::layout::Size;
 use std::mem;
 

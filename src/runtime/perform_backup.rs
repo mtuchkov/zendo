@@ -6,9 +6,10 @@ use std::path::Path;
 use super::perform::Context;
 use crate::atomic;
 use crate::atomic::Locked;
+use crate::core::app;
 use crate::core::app::BaseHash;
-use crate::core::conflicts::{Cmd, Found, News, Side, Version, Versions};
-use crate::core::{app, writes};
+use crate::core::docs::conflicts::{Cmd, Found, News, Side, Version, Versions};
+use crate::core::docs::writes;
 use std::io;
 
 /// Does one command of the backups and answers with the news of the backups only, which the
@@ -18,7 +19,7 @@ use std::io;
 ///
 /// ```compile_fail,E0308
 /// use std::path::PathBuf;
-/// use zendo::core::{conflicts, docs, writes};
+/// use zendo::core::docs::{self, conflicts, writes};
 ///
 /// fn reconcile(path: PathBuf) -> conflicts::News {
 ///     docs::News::from(writes::News::Waits { path })
@@ -30,7 +31,7 @@ use std::io;
 ///
 /// ```
 /// use std::path::PathBuf;
-/// use zendo::core::{conflicts, docs, writes};
+/// use zendo::core::docs::{self, conflicts, writes};
 ///
 /// fn docs_group(path: PathBuf) -> docs::News {
 ///     docs::News::from(writes::News::Waits { path })

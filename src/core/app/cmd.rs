@@ -1,14 +1,15 @@
 //! What the core asks the runtime to do (chapter 3 of the zendo book): each effect on the outer
 //! world is a command, a value that `update` returns (COMMAND-1, COMMAND-3, COMMAND-4).
 use super::{App, Commands, FileOp, PathBuf, StepOutput, Task, Ticket, version};
+use crate::core::docs::{base_pick, link_open};
 use crate::core::media;
 use crate::core::shared::agent_env::Sources;
 use crate::core::shared::disk::Source;
 use crate::core::shared::own_text::OwnText;
 use crate::core::shared::telemetry;
 use crate::core::{
-    agent as core_agent, base_pick, codenav, codex_trust, copies, docs, leaving, link_open, look,
-    pointer, rekey, syntax_ask, tips,
+    agent as core_agent, codenav, codex_trust, copies, docs, leaving, look, pointer, rekey,
+    syntax_ask, tips,
 };
 use crate::text::decor::Highlight;
 
