@@ -5,14 +5,8 @@ use super::{App, Cmd, Commands, Sub};
 use crate::core::shared::board::SessionInfo;
 
 use crate::core::agent;
-use crate::core::app::side_info::{zendo_ids, zendo_name};
+use crate::core::app::side_info::zendo_name;
 use crate::core::app::{board_deliver, events};
-
-/// The slot of the terminal that runs zendo session `id` now: of an agent session or of a fork
-/// (FORK-20).
-pub(crate) fn board_slot(app: &App, id: usize) -> Option<usize> {
-    app.agent.board_slot(id)
-}
 
 /// The board is a subscription of the agent group while zendo has one: the source watches the
 /// journal and the processes of the posts, and beats with the sessions as they are (BOARD-22). The
@@ -21,7 +15,9 @@ pub(crate) fn board_sub(app: &App) -> Option<Sub> {
     if !app.agent.has_board() {
         return None;
     }
-    let sessions = zendo_ids(app)
+    let sessions = app
+        .agent
+        .zendo_ids()
         .into_iter()
         .map(|n| SessionInfo {
             id: n,
@@ -37,10 +33,6 @@ pub(crate) fn board_sub(app: &App) -> Option<Sub> {
 /// the board waits for its answer, the state of the board is not the newest, and the board waits.
 pub fn board_tick(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(app, cmds, agent::Msg::board_tick(app.cfg.offline));
-}
-
-pub(crate) fn board_state_name(app: &App, n: usize) -> &'static str {
-    app.agent.session_state(n)
 }
 
 /// The posts that session `n` did not see yet, and the posts whose lease expired since it saw

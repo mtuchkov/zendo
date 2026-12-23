@@ -3,8 +3,8 @@
 //! subscription of the board, so the root names no type of the board (COMP-2).
 use super::{Agent, Out, lift};
 use crate::core::board_link::{self, BoardWatch, Session};
+use crate::core::shared::SESSIONS;
 use crate::core::shared::board::SessionInfo;
-use crate::core::{app, side_chats};
 
 /// A source of events that the agent group listens to (SUB-1, SUB-4).
 #[derive(Clone, Debug, PartialEq)]
@@ -27,13 +27,13 @@ impl Agent {
     /// The zendo sessions of this zendo: the agent sessions and their open forks (FORK-3,
     /// FORK-18).
     pub fn zendo_ids(&self) -> Vec<usize> {
-        (0..app::SESSIONS).chain(self.sides.fork_ids()).collect()
+        (0..SESSIONS).chain(self.sides.fork_ids()).collect()
     }
 
     /// The slot of the terminal that runs zendo session `id` now: of an agent session or of a
     /// fork (FORK-20).
     pub fn board_slot(&self, id: usize) -> Option<usize> {
-        let n = if id < app::SESSIONS {
+        let n = if id < SESSIONS {
             Some(id)
         } else {
             self.cli.running_fork(id)
@@ -79,15 +79,6 @@ impl Agent {
             }
         };
         self.zendo_ids().into_iter().map(session).collect()
-    }
-
-    /// The key of the thread of zendo session `id`: an agent session or a fork.
-    fn key_of_id(id: usize) -> String {
-        if id < app::SESSIONS {
-            app::session_key(id)
-        } else {
-            side_chats::fork_key(id)
-        }
     }
 }
 

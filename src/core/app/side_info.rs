@@ -4,7 +4,6 @@
 use super::{App, SESSIONS, session_key};
 use crate::core::app::work::names;
 use crate::core::side_chats;
-use crate::core::side_chats::fork_key;
 
 /// The thread of the active agent session, also while one of its tabs shows.
 pub fn thread_key(app: &App) -> String {
@@ -37,25 +36,11 @@ pub fn slot_of_key(app: &App, key: &str) -> usize {
     }
 }
 
-/// The key of the thread of zendo session `id`: an agent session or a fork.
-pub fn key_of_id(id: usize) -> String {
-    if id < SESSIONS {
-        session_key(id)
-    } else {
-        fork_key(id)
-    }
-}
-
 /// The zendo session of the thread `key`: an agent session or a fork.
 pub fn id_of_key(key: &str) -> Option<usize> {
     (0..SESSIONS)
         .find(|n| session_key(*n) == key)
         .or_else(|| side_chats::fork_id(key))
-}
-
-/// The zendo sessions of this zendo: the agent sessions and their open forks (FORK-3, FORK-18).
-pub fn zendo_ids(app: &App) -> Vec<usize> {
-    app.agent.zendo_ids()
 }
 
 /// The name of zendo session `id`: of its agent session, or the first words of a fork.

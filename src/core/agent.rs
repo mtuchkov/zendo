@@ -28,13 +28,14 @@ use crate::core::chat_input::{ChatPane, ComposerMsg, EditMsg, window};
 use crate::core::images::ImageNames;
 use crate::core::jobs::Jobs;
 use crate::core::link::AgentLink;
-use crate::core::shared::At;
 use crate::core::shared::agent;
+use crate::core::shared::{At, SESSIONS};
 use crate::core::side_chats::SideChats;
 use crate::core::terms_io::Terminals;
 use crate::core::titles::Titles;
+use crate::core::transcript::session_key;
 use crate::core::{
-    app, board_link, hold, images, jobs, link, names, side_chats, terms_io, titles, transcript,
+    board_link, hold, images, jobs, link, names, side_chats, terms_io, titles, transcript,
 };
 use std::path::PathBuf;
 
@@ -165,12 +166,12 @@ impl Agent {
                 .link
                 .update(msg, at.instant)
                 .into_iter()
-                .for_each(|o| self.link_said(o, at, out)),
+                .for_each(|o| asks::link_said(self, o, at, out)),
             Msg::Images(msg) => self
                 .images
                 .update(msg)
                 .into_iter()
-                .for_each(|o| self.image_said(o, at, out)),
+                .for_each(|o| asks::image_said(self, o, at, out)),
             Msg::Transcript(msg) => {
                 view::before_event(&mut self.view, &self.threads, &msg);
                 transcript::update(&mut self.threads, msg, at)
@@ -245,79 +246,6 @@ impl Agent {
         out.push(Out::Jobs(o));
     }
 
-    /// What the link tells: a command goes up as a command of the group, the search for the light
-    /// models with the commands of the root (COMP-6); the answer for the name of a pasted image goes
-    /// to the image names (CLAUDE-37); a question that no light model took goes to a throwaway
-    /// session (NAMES-16).
-    fn link_said(&mut self, o: link::Out, at: At, out: &mut Vec<Out>) {
-        match o {
-            link::Out::Flash(text) => out.push(Out::Flash(text)),
-            link::Out::Cmd(cmd) => out.push(Out::LinkAsk(Cmd::Link(cmd))),
-            link::Out::Find(find) => out.push(Out::Ask(Cmd::Link(link::Cmd::FindApi(find)))),
-            link::Out::Hints(api) => out.push(Out::Hints(api)),
-            link::Out::Light { api, checking } => out.push(Out::Light { api, checking }),
-            link::Out::Unasked { question, prompt } => {
-                asks::unasked(self, question, prompt, at, out)
-            }
-            link::Out::Named { n, id, answer } => out.push(Out::Named { n, id, answer }),
-            link::Out::Titled {
-                opened,
-                old,
-                answer,
-            } => out.push(Out::Titled {
-                opened,
-                old,
-                answer,
-            }),
-            link::Out::ImageAnswer { path, answer } => {
-                self.route(Msg::Images(images::Msg::Answer { path, answer }), at, out)
-            }
-            // The jobs start a recap only while the agent is up (WORK-9).
-            link::Out::Up(up) => self.route(Msg::Jobs(jobs::Msg::AgentUp(up)), at, out),
-        }
-    }
-
-    /// What the image names tell: the link asks the light model or a throwaway session of the
-    /// agent, where it sets the name model first (NAMES-12), and forgets the session; a name labels
-    /// the chip of the image in the chat input (CLAUDE-37 to CLAUDE-39).
-    fn image_said(&mut self, o: images::Out, at: At, out: &mut Vec<Out>) {
-        use crate::core::images::{IMAGE_PROMPT, Out as Images};
-        use crate::core::shared::agent::{Attachment, Cmd};
-        let send = |cmd| Msg::Link(link::Msg::Send(cmd));
-        match o {
-            // With the naming off, nothing names an image (PROFILE-14).
-            Images::AskApi(_) if self.link.naming_off() => {}
-            Images::AskApi(path) => {
-                let question = link::Question::Image(path.clone());
-                self.route(
-                    Msg::Link(link::Msg::AskApi {
-                        question,
-                        prompt: IMAGE_PROMPT.into(),
-                        image: Some(path),
-                    }),
-                    at,
-                    out,
-                );
-            }
-            Images::Ask { key, path } => {
-                let attach = vec![Attachment::Image(path)];
-                self.route(
-                    Msg::Link(link::Msg::Throwaway {
-                        key,
-                        text: IMAGE_PROMPT.into(),
-                        attach,
-                    }),
-                    at,
-                    out,
-                );
-            }
-            Images::Forget(key) => self.route(send(Cmd::Forget { key }), at, out),
-            Images::Named { path, name } => {
-                self.chat_msg(ChatMsg::LabelImage { path, name }, at, out)
-            }
-        }
-    }
-
     fn hold_said(&mut self, outs: Vec<hold::Out>, at: At, out: &mut Vec<Out>) {
         use crate::core::hold::Out as H;
         use crate::core::transcript::Msg as T;
@@ -360,17 +288,21 @@ impl Agent {
 impl Agent {
     /// The key of the thread of slot `n` of the terminals: an agent session or a fork (FORK-20).
     fn key_of_slot(&self, n: usize) -> String {
-        if n < app::SESSIONS {
-            app::session_key(n)
+        Agent::key_of_id(self.cli.zendo_id(n))
+    }
+
+    /// The key of the thread of zendo session `id`: an agent session or a fork (FORK-1).
+    pub fn key_of_id(id: usize) -> String {
+        if id < SESSIONS {
+            session_key(id)
         } else {
-            side_chats::fork_key(self.cli.zendo_id(n))
+            side_chats::fork_key(id)
         }
     }
 }
 
 /// The number of the agent session of the thread `key`; `SESSIONS` for another thread.
 pub fn session_of(key: &str) -> usize {
-    use crate::core::app::{SESSIONS, session_key};
     (0..SESSIONS)
         .find(|n| session_key(*n) == key)
         .unwrap_or(SESSIONS)

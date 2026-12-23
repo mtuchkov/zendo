@@ -2,7 +2,8 @@
 //! and the question of the session of a task without a target; the board decides them
 //! (BOARD-1 to BOARD-3, BOARD-6, BOARD-10, BOARD-11, BOARD-37).
 use super::{App, Ask, Commands, Item, Outgoing, SESSIONS};
-use crate::core::app::side_info::{key_of_id, zendo_name};
+use crate::core::agent::Agent;
+use crate::core::app::side_info::zendo_name;
 use crate::core::app::work::names;
 use crate::core::app::{attention as app_attention, board, chat, events, sound as app_sound};
 use crate::core::shared::agent::Question;
@@ -20,9 +21,9 @@ pub(crate) fn board_send(app: &mut App, cmds: &mut Commands, r: usize, msgs: &[M
         .collect::<Vec<_>>()
         .join("\n");
     let tags = msgs.iter().map(tagged).collect::<Vec<_>>().join("\n\n");
-    let key = key_of_id(r);
+    let key = Agent::key_of_id(r);
     // A session or a fork that runs in its terminal gets the messages there (BOARD-8).
-    if let Some(n) = board::board_slot(app, r) {
+    if let Some(n) = app.agent.board_slot(r) {
         return board_send_cli(app, cmds, (n, &key), &shown, &tags);
     }
     chat::ensure_agent(app, cmds);
@@ -70,13 +71,13 @@ pub(super) fn board_held(app: &mut App, cmds: &mut Commands, r: usize) {
         app,
         cmds,
         agent::Msg::Transcript(transcript::Msg::Item {
-            key: key_of_id(r),
+            key: Agent::key_of_id(r),
             item: Item::Info(format!(
                 "the board started {FUSE} turns in a row: messages from other sessions wait until you ask a question"
             )),
         }),
     );
-    app_attention::calls(app, cmds, &key_of_id(r));
+    app_attention::calls(app, cmds, &Agent::key_of_id(r));
 }
 
 /// A message that a watch printed shows in the chat of its session (BOARD-21).
@@ -89,7 +90,7 @@ pub(super) fn board_show_watched(app: &mut App, cmds: &mut Commands, r: usize, m
         app,
         cmds,
         agent::Msg::Transcript(transcript::Msg::Item {
-            key: key_of_id(r),
+            key: Agent::key_of_id(r),
             item: Item::User(shown),
         }),
     );
@@ -116,13 +117,13 @@ pub(super) fn board_ask(app: &mut App, cmds: &mut Commands, request: u64, m: &Ms
         app,
         cmds,
         agent::Msg::Transcript(transcript::Msg::Item {
-            key: key_of_id(m.from),
+            key: Agent::key_of_id(m.from),
             item: Item::Question(Box::new(Ask::new(request, vec![q]))),
         }),
     );
     // A fork blinks with no bell, and its tab shows the waiting question with `!` (ATTN-13,
     // ASIDE-20).
-    app_attention::calls(app, cmds, &key_of_id(m.from));
+    app_attention::calls(app, cmds, &Agent::key_of_id(m.from));
 }
 
 /// The messages go to Claude Code, which queues them while it works (BOARD-8).
@@ -160,7 +161,7 @@ fn board_choice_title(app: &App, n: usize) -> String {
     let name = names::session_name(app, n)
         .map(|s| format!(" · {s}"))
         .unwrap_or_default();
-    format!("session {n}{name} · {}", board::board_state_name(app, n))
+    format!("session {n}{name} · {}", app.agent.session_state(n))
 }
 
 #[cfg(test)]

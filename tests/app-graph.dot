@@ -4621,10 +4621,12 @@ digraph app {
   "core::agent::asks::fn" -> "core::agent::Agent" [label="uses"];
   "core::agent::asks::fn" -> "core::agent::Msg" [label="uses"];
   "core::agent::asks::fn" -> "core::images::Msg" [label="uses"];
+  "core::agent::asks::fn" -> "core::images::Out" [label="uses"];
   "core::agent::asks::fn" -> "core::jobs::job::RecapJob" [label="uses"];
   "core::agent::asks::fn" -> "core::link::cmd::Question" [label="uses"];
   "core::agent::asks::fn" -> "core::link::AgentLink" [label="reads"];
   "core::agent::asks::fn" -> "core::link::AgentLink" [label="uses"];
+  "core::agent::asks::fn" -> "core::link::Out" [label="uses"];
   "core::agent::asks::fn" -> "core::names::Msg" [label="uses"];
   "core::agent::asks::fn" -> "core::shared::title_job::TitleJob" [label="uses"];
   "core::agent::asks::fn" -> "core::shared::fn" [label="uses"];
@@ -4870,6 +4872,7 @@ digraph app {
   "core::app::at_keys::fn" -> "core::shared::agent::attach::Attachment" [label="uses"];
   "core::app::at_keys::fn" -> "keys::Keymap" [label="reads"];
   "core::app::attention::fn" -> "core::agent::Agent" [label="reads"];
+  "core::app::attention::fn" -> "core::agent::Agent" [label="uses"];
   "core::app::attention::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::attention::fn" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::app::attention::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -4951,6 +4954,7 @@ digraph app {
   "core::app::board::fn" -> "core::shared::board::session_info::SessionInfo" [label="uses"];
   "core::app::board::fn" -> "core::shared::At" [label="reads"];
   "core::app::board_deliver::fn" -> "core::agent::Agent" [label="reads"];
+  "core::app::board_deliver::fn" -> "core::agent::Agent" [label="uses"];
   "core::app::board_deliver::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::board_deliver::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::board_deliver::fn" -> "core::app::attention::fn" [label="uses"];
