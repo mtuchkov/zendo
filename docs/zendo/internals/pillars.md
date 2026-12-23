@@ -75,7 +75,7 @@ folder.
 - When the test reads the items visible outside the folder.
 - Then PILLAR-4 allows each one.
 
-**`the_graph_keeps_the_pillars`** (unit test, `tests/graph-baseline.toml`; verifies PILLAR-5, PILLAR-6, PILLAR-7)
+**`the_graph_keeps_the_pillars`** (unit test, `tests/governance`; verifies PILLAR-5, PILLAR-6, PILLAR-7)
 
 - Given the type graph of the app.
 - When the test counts what PILLAR-5, PILLAR-6 and PILLAR-7 limit.

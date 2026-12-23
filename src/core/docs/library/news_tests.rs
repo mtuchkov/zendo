@@ -2,12 +2,13 @@
 //! outs, with no other component.
 use crate::core::docs::library::{Answer, Library, Msg, News, Out};
 use crate::core::shared::Ticket;
+use crate::core::shared::disk::{Seen, Stamp};
 use crate::core::shared::note::Note;
 use crate::testing;
 use crate::text::markdown::Kept;
 use chrono::Local;
 use std::path::PathBuf;
-use std::time::Instant;
+use std::time::{Duration, Instant, SystemTime};
 
 /// Two blank libraries that wait for the same load, and its ticket.
 fn twins() -> (Library, Library, Ticket) {
@@ -77,6 +78,25 @@ fn the_library_takes_a_load_with_the_paths_that_wait() {
         Some("# W\nold\n"),
         "a document whose write waits"
     );
+    // S71-27: the library keeps the busy reads of the load; the end of the backup of one, the end
+    // of the write of a second zendo, is a change that the next look tells.
+    let look = |backups: &[&PathBuf]| Seen {
+        notes: (2, Some(SystemTime::UNIX_EPOCH + Duration::from_secs(10))),
+        backups: backups
+            .iter()
+            .map(|p| ((*p).clone(), Stamp::default()))
+            .collect(),
+        ..Seen::default()
+    };
+    assert!(!library.seen(look(&[&busy]), 0).notes, "the first look");
+    assert!(
+        !library.seen(look(&[&busy]), 0).notes,
+        "the write still goes"
+    );
+    assert!(
+        library.seen(look(&[]), 0).notes,
+        "the write of the busy read ended"
+    );
 }
 
 // COMP-6, DOC-9, S71-21: the answer of an open is the message of an open with its answer: a file
@@ -118,6 +138,26 @@ fn the_library_takes_an_open_and_gives_back_its_blocks() {
     );
     assert_eq!(outs, want);
     assert!(News::Sync(None).take_blocks().is_none());
+}
+
+// COMP-6, DOC-9: the note that an open read is the version of its document that the library keeps.
+#[test]
+fn the_library_keeps_the_note_that_an_open_read() {
+    let (mut library, _, _) = twins();
+    let path = PathBuf::from("/r/docs/n.md");
+    let Some(Out::Open { ticket, .. }) = library.open(path.clone(), Instant::now()) else {
+        panic!("an open")
+    };
+    let read = Note::of(&path, "# N\nread\n", Local::now());
+    let opened = News::Opened {
+        ticket,
+        path: path.clone(),
+        read: Some(Box::new(read)),
+        kept: None,
+        refused: None,
+    };
+    let _ = told(&mut library, opened, Vec::new());
+    assert_eq!(library.body_of(&path), Some("# N\nread\n"));
 }
 
 // COMP-6, DOC-27: the answer of the open of a large document is the message of an open with the
