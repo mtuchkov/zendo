@@ -33,7 +33,12 @@ use std::path::{Path, PathBuf};
 /// The answer to the question `ticket` of the tabs of agent session `session`: the news of the tabs,
 /// which `perform` gives to the docs group (COMP-6).
 /// `global`: the global gitignore of the user counts, as the context of the runtime says.
-pub(super) fn perform(session: usize, ticket: Ticket, files: Files, global: bool) -> tabs::News {
+pub(in crate::runtime) fn perform(
+    session: usize,
+    ticket: Ticket,
+    files: Files,
+    global: bool,
+) -> tabs::News {
     let facts = files
         .tabs
         .iter()
@@ -55,7 +60,7 @@ pub(super) fn perform(session: usize, ticket: Ticket, files: Files, global: bool
 
 /// The files of the rules of git that the facts of `files` in `checkout` depend on, there or
 /// not, in path order; `global`: the global gitignore of the user too.
-pub(super) fn rules<'a>(
+pub(in crate::runtime) fn rules<'a>(
     checkout: &Path,
     files: impl Iterator<Item = &'a PathBuf>,
     global: bool,
@@ -104,7 +109,7 @@ fn gitdir(at: &Path) -> Option<PathBuf> {
 
 /// The facts of the disk of the file `file` for the checkout `checkout`; `global`: the global
 /// gitignore of the user counts, as it does for git. A file outside the checkout has none.
-pub(super) fn facts(checkout: &Path, file: &Path, global: bool) -> Facts {
+pub(in crate::runtime) fn facts(checkout: &Path, file: &Path, global: bool) -> Facts {
     let (checkout, file) = (lexical(checkout), lexical(file));
     let Ok(rel) = file.strip_prefix(&checkout) else {
         return Facts::default();

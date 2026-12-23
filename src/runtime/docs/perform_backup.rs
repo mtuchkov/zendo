@@ -3,13 +3,14 @@
 //! decides (ADR 0028).
 use std::path::Path;
 
-use super::perform::Context;
 use crate::atomic;
 use crate::atomic::Locked;
 use crate::core::app;
 use crate::core::app::BaseHash;
 use crate::core::docs::conflicts::{Cmd, Found, News, Side, Version, Versions};
 use crate::core::docs::writes;
+use crate::runtime::perform::Context;
+use crate::runtime::perform_settings;
 use std::io;
 
 /// Does one command of the backups and answers with the news of the backups only, which the
@@ -43,7 +44,7 @@ use std::io;
 /// }
 /// # let _ = (docs_group(PathBuf::new()), reconcile(PathBuf::new()));
 /// ```
-pub(super) fn reconcile(context: &Context, r: Cmd) -> News {
+pub(in crate::runtime) fn reconcile(context: &Context, r: Cmd) -> News {
     let failed = |error: io::Error| Found::Failed(error.to_string());
     let (path, found) = match r {
         // The backup of a write of a second zendo that runs now is no backup that waits.
@@ -77,7 +78,7 @@ pub(super) fn reconcile(context: &Context, r: Cmd) -> News {
             api,
             ticket,
             prompt,
-        } => return super::perform_settings::explained(&api, ticket, &prompt),
+        } => return perform_settings::explained(&api, ticket, &prompt),
     };
     News::Found {
         path,
@@ -88,7 +89,7 @@ pub(super) fn reconcile(context: &Context, r: Cmd) -> News {
 /// The answer as the core gets it: a version larger than `large`, the budget of the windows of a
 /// document, goes as its bytes and their hash, never as its text, which the core would hold and
 /// compare on the loop (DOC-27, BUDGET-1, A6W-110). A choice names the same hash (WRITE-29).
-pub(super) fn shrink(found: Found, large: u64) -> Found {
+pub(in crate::runtime) fn shrink(found: Found, large: u64) -> Found {
     let Found::Both(Versions { file, backup }) = found else {
         return found;
     };
@@ -106,7 +107,7 @@ pub(super) fn shrink(found: Found, large: u64) -> Found {
 }
 
 /// The two files as they are under the lock: none when no backup is there.
-pub(super) fn found(locked: &Locked) -> Found {
+pub(in crate::runtime) fn found(locked: &Locked) -> Found {
     match locked.versions() {
         Ok((_, None)) => Found::None,
         Ok((file, backup)) => Found::Both(Versions {
@@ -155,7 +156,7 @@ fn choose(locked: &Locked, keep: Side, shown: (Option<BaseHash>, Option<BaseHash
 /// A move, a delete or a new file of a file whose backup waits changes neither file: the refusal
 /// names the backup, the step and the path, whose look the core asks for (WRITE-26, WRITE-23,
 /// S73-1, COMP-6). None when no backup waits.
-pub(super) fn file_op_waits(real: &app::FileOp) -> Option<app::Refusal> {
+pub(in crate::runtime) fn file_op_waits(real: &app::FileOp) -> Option<app::Refusal> {
     use crate::core::app::{FileOp, Refusal};
     let paths = match real {
         FileOp::Delete { path } | FileOp::Make { path, .. } => vec![path.clone()],
@@ -172,7 +173,7 @@ pub(super) fn file_op_waits(real: &app::FileOp) -> Option<app::Refusal> {
 
 /// The answer to a write of `path` over a backup that waits, which the writes get: the backups
 /// look at the two files themselves (WRITE-26, COMP-6).
-pub(super) fn waits(path: &Path, locked: &Locked) -> Option<writes::News> {
+pub(in crate::runtime) fn waits(path: &Path, locked: &Locked) -> Option<writes::News> {
     let path = path.to_path_buf();
     locked
         .backup_there()

@@ -3,6 +3,7 @@
 //! and the web address for the program of the system.
 use crate::core::docs::link_open::{Cmd as LinkOpenCmd, LinkAsk, News, Opening};
 use crate::docs::link_find::Bases;
+use crate::runtime::perform;
 use std::env;
 use std::path::{Path, PathBuf};
 
@@ -10,7 +11,7 @@ use std::path::{Path, PathBuf};
 /// of the system (`text::clipboard::open_outside`, or the opener of a test), and its cache of the
 /// view has the highlight of the code that the screen shows (LINK-5). The answer is the news of the
 /// search of the link only, which the dispatch of `perform` wraps (ADR 0043, COMP-6).
-pub(super) fn link_open(ask: LinkOpenCmd, context: &super::perform::Context) -> News {
+pub(in crate::runtime) fn link_open(ask: LinkOpenCmd, context: &perform::Context) -> News {
     match ask {
         LinkOpenCmd::Find { ticket, or, ask } => News::Found {
             ticket,

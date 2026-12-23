@@ -1,10 +1,11 @@
 //! The texts of the bases of the delta: at a branch, at the merge base of the worktree, or at git
 //! HEAD, with what the base was or why it was not read (WORK-6, WORK-14 to WORK-17).
 use super::tree_git_base::{LIMIT, asks, check};
-use super::tree_git_submodule::GITLINK;
 use crate::core::docs::base_pick::Found;
 use crate::core::shared::tree::base::{AtBase, BaseSaid, Rev};
 use crate::repo;
+use crate::runtime::tree_git_submodule::GITLINK;
+use crate::runtime::{tree_git, tree_git_submodule};
 use crate::setup::sync;
 use crate::text::{git_ref, worktree};
 use std::ffi::OsStr;
@@ -57,8 +58,8 @@ pub fn read_at(dir: &Path, rel: &str, rev: &Rev) -> AtBase {
         Rev::MergeBase(to) => {
             let name = to
                 .clone()
-                .unwrap_or_else(|| super::tree_git::default_base(dir).to_string());
-            match super::tree_git::base(dir, Some(&name)) {
+                .unwrap_or_else(|| tree_git::default_base(dir).to_string());
+            match tree_git::base(dir, Some(&name)) {
                 Ok(commit) => at(&commit, &name),
                 // WORK-17: git HEAD in place of the base.
                 Err(e) => {
@@ -142,7 +143,7 @@ pub(crate) fn file_in(
     if matches!(rel.rsplit('/').next().unwrap_or_default(), "" | "." | "..") {
         return Ok(None);
     }
-    if let Some((outer, rest)) = super::tree_git_submodule::holder(dir, rel) {
+    if let Some((outer, rest)) = tree_git_submodule::holder(dir, rel) {
         match entry(dir, commit, &outer, env)? {
             Some(e) if e.mode == GITLINK => return file_in(&dir.join(&outer), &e.id, &rest, env),
             // A folder at the base: its files are in the commit itself.

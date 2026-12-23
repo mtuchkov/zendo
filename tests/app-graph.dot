@@ -2928,6 +2928,91 @@ digraph app {
     label="runtime::disk_look";
     "runtime::disk_look::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_runtime::docs::find" {
+    label="runtime::docs::find";
+    "runtime::docs::find::fn" [label="fn", shape=note];
+    "runtime::docs::find::TextFiles" [label="TextFiles"];
+  }
+  subgraph "cluster_runtime::docs::find::file" {
+    label="runtime::docs::find::file";
+    "runtime::docs::find::file::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_runtime::docs::find::pages" {
+    label="runtime::docs::find::pages";
+    "runtime::docs::find::pages::fn" [label="fn", shape=note];
+    "runtime::docs::find::pages::Ordered" [label="Ordered"];
+    "runtime::docs::find::pages::Kinds" [label="Kinds"];
+    "runtime::docs::find::pages::Page" [label="Page"];
+    "runtime::docs::find::pages::Pager" [label="Pager"];
+    "runtime::docs::find::pages::Place" [label="Place"];
+    "runtime::docs::find::pages::Look" [label="Look"];
+  }
+  subgraph "cluster_runtime::docs::find::read" {
+    label="runtime::docs::find::read";
+    "runtime::docs::find::read::Compiled" [label="Compiled"];
+    "runtime::docs::find::read::fn" [label="fn", shape=note];
+    "runtime::docs::find::read::Readers" [label="Readers"];
+    "runtime::docs::find::read::Answer" [label="Answer"];
+  }
+  subgraph "cluster_runtime::docs::find::worker" {
+    label="runtime::docs::find::worker";
+    "runtime::docs::find::worker::fn" [label="fn", shape=note];
+    "runtime::docs::find::worker::Settings" [label="Settings"];
+    "runtime::docs::find::worker::Job" [label="Job"];
+    "runtime::docs::find::worker::Worker" [label="Worker"];
+    "runtime::docs::find::worker::State" [label="State"];
+  }
+  subgraph "cluster_runtime::docs::large_save" {
+    label="runtime::docs::large_save";
+    "runtime::docs::large_save::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_runtime::docs::link_resolve" {
+    label="runtime::docs::link_resolve";
+    "runtime::docs::link_resolve::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_runtime::docs::perform_backup" {
+    label="runtime::docs::perform_backup";
+    "runtime::docs::perform_backup::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_runtime::docs::perform_docs" {
+    label="runtime::docs::perform_docs";
+    "runtime::docs::perform_docs::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_runtime::docs::perform_files" {
+    label="runtime::docs::perform_files";
+    "runtime::docs::perform_files::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_runtime::docs::perform_link" {
+    label="runtime::docs::perform_link";
+    "runtime::docs::perform_link::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_runtime::docs::perform_view" {
+    label="runtime::docs::perform_view";
+    "runtime::docs::perform_view::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_runtime::docs::range_read" {
+    label="runtime::docs::range_read";
+    "runtime::docs::range_read::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_runtime::docs::range_scan" {
+    label="runtime::docs::range_scan";
+    "runtime::docs::range_scan::fn" [label="fn", shape=note];
+    "runtime::docs::range_scan::Going" [label="Going"];
+    "runtime::docs::range_scan::Found" [label="Found"];
+  }
+  subgraph "cluster_runtime::docs::tab_whose" {
+    label="runtime::docs::tab_whose";
+    "runtime::docs::tab_whose::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_runtime::docs::tree_git_base" {
+    label="runtime::docs::tree_git_base";
+    "runtime::docs::tree_git_base::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_runtime::docs::tree_git_read" {
+    label="runtime::docs::tree_git_read";
+    "runtime::docs::tree_git_read::fn" [label="fn", shape=note];
+    "runtime::docs::tree_git_read::Entry" [label="Entry"];
+  }
   subgraph "cluster_runtime::driver" {
     label="runtime::driver";
     "runtime::driver::Driver" [label="Driver"];
@@ -2958,40 +3043,6 @@ digraph app {
   subgraph "cluster_runtime::exit_words" {
     label="runtime::exit_words";
     "runtime::exit_words::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_runtime::find" {
-    label="runtime::find";
-    "runtime::find::fn" [label="fn", shape=note];
-    "runtime::find::TextFiles" [label="TextFiles"];
-  }
-  subgraph "cluster_runtime::find::file" {
-    label="runtime::find::file";
-    "runtime::find::file::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_runtime::find::pages" {
-    label="runtime::find::pages";
-    "runtime::find::pages::fn" [label="fn", shape=note];
-    "runtime::find::pages::Ordered" [label="Ordered"];
-    "runtime::find::pages::Kinds" [label="Kinds"];
-    "runtime::find::pages::Page" [label="Page"];
-    "runtime::find::pages::Pager" [label="Pager"];
-    "runtime::find::pages::Place" [label="Place"];
-    "runtime::find::pages::Look" [label="Look"];
-  }
-  subgraph "cluster_runtime::find::read" {
-    label="runtime::find::read";
-    "runtime::find::read::Compiled" [label="Compiled"];
-    "runtime::find::read::fn" [label="fn", shape=note];
-    "runtime::find::read::Readers" [label="Readers"];
-    "runtime::find::read::Answer" [label="Answer"];
-  }
-  subgraph "cluster_runtime::find::worker" {
-    label="runtime::find::worker";
-    "runtime::find::worker::fn" [label="fn", shape=note];
-    "runtime::find::worker::Settings" [label="Settings"];
-    "runtime::find::worker::Job" [label="Job"];
-    "runtime::find::worker::Worker" [label="Worker"];
-    "runtime::find::worker::State" [label="State"];
   }
   subgraph "cluster_runtime::folder_watch" {
     label="runtime::folder_watch";
@@ -3025,17 +3076,9 @@ digraph app {
     "runtime::lane::Shared" [label="Shared"];
     "runtime::lane::Lane" [label="Lane"];
   }
-  subgraph "cluster_runtime::large_save" {
-    label="runtime::large_save";
-    "runtime::large_save::fn" [label="fn", shape=note];
-  }
   subgraph "cluster_runtime::line_scan" {
     label="runtime::line_scan";
     "runtime::line_scan::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_runtime::link_resolve" {
-    label="runtime::link_resolve";
-    "runtime::link_resolve::fn" [label="fn", shape=note];
   }
   subgraph "cluster_runtime::media::music" {
     label="runtime::media::music";
@@ -3111,33 +3154,13 @@ digraph app {
     "runtime::perform::Context" [label="Context"];
     "runtime::perform::fn" [label="fn", shape=note];
   }
-  subgraph "cluster_runtime::perform_backup" {
-    label="runtime::perform_backup";
-    "runtime::perform_backup::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_runtime::perform_docs" {
-    label="runtime::perform_docs";
-    "runtime::perform_docs::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_runtime::perform_files" {
-    label="runtime::perform_files";
-    "runtime::perform_files::fn" [label="fn", shape=note];
-  }
   subgraph "cluster_runtime::perform_fonts" {
     label="runtime::perform_fonts";
     "runtime::perform_fonts::fn" [label="fn", shape=note];
   }
-  subgraph "cluster_runtime::perform_link" {
-    label="runtime::perform_link";
-    "runtime::perform_link::fn" [label="fn", shape=note];
-  }
   subgraph "cluster_runtime::perform_settings" {
     label="runtime::perform_settings";
     "runtime::perform_settings::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_runtime::perform_view" {
-    label="runtime::perform_view";
-    "runtime::perform_view::fn" [label="fn", shape=note];
   }
   subgraph "cluster_runtime::placed" {
     label="runtime::placed";
@@ -3147,16 +3170,6 @@ digraph app {
     label="runtime::pointer";
     "runtime::pointer::Mouse" [label="Mouse"];
     "runtime::pointer::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_runtime::range_read" {
-    label="runtime::range_read";
-    "runtime::range_read::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_runtime::range_scan" {
-    label="runtime::range_scan";
-    "runtime::range_scan::fn" [label="fn", shape=note];
-    "runtime::range_scan::Going" [label="Going"];
-    "runtime::range_scan::Found" [label="Found"];
   }
   subgraph "cluster_runtime::services" {
     label="runtime::services";
@@ -3192,10 +3205,6 @@ digraph app {
   subgraph "cluster_runtime::syntax_watch" {
     label="runtime::syntax_watch";
     "runtime::syntax_watch::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_runtime::tab_whose" {
-    label="runtime::tab_whose";
-    "runtime::tab_whose::fn" [label="fn", shape=note];
   }
   subgraph "cluster_runtime::terminal" {
     label="runtime::terminal";
@@ -3244,15 +3253,6 @@ digraph app {
   subgraph "cluster_runtime::tree_git" {
     label="runtime::tree_git";
     "runtime::tree_git::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_runtime::tree_git_base" {
-    label="runtime::tree_git_base";
-    "runtime::tree_git_base::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_runtime::tree_git_read" {
-    label="runtime::tree_git_read";
-    "runtime::tree_git_read::fn" [label="fn", shape=note];
-    "runtime::tree_git_read::Entry" [label="Entry"];
   }
   subgraph "cluster_runtime::tree_git_submodule" {
     label="runtime::tree_git_submodule";
@@ -12016,6 +12016,300 @@ digraph app {
   "runtime::disk_look::fn" -> "docs::tree::worktree::fn" [label="uses"];
   "runtime::disk_look::fn" -> "repo::fn" [label="uses"];
   "runtime::disk_look::fn" -> "text::zendo_dir::fn" [label="uses"];
+  "runtime::docs::find::file::fn" -> "core::shared::find_grep::Snippet" [label="uses"];
+  "runtime::docs::find::file::fn" -> "core::shared::find_grep::Hit" [label="reads"];
+  "runtime::docs::find::file::fn" -> "core::shared::find_grep::Hit" [label="uses"];
+  "runtime::docs::find::file::fn" -> "core::shared::find_grep::Ask" [label="uses"];
+  "runtime::docs::find::file::fn" -> "docs::notes::fn" [label="uses"];
+  "runtime::docs::find::file::fn" -> "docs::search_lines::fn" [label="uses"];
+  "runtime::docs::find::file::fn" -> "text::note_names::fn" [label="uses"];
+  "runtime::docs::find::fn" -> "atomic::in_place::fn" [label="uses"];
+  "runtime::docs::find::fn" -> "core::shared::find_grep::Hit" [label="uses"];
+  "runtime::docs::find::fn" -> "core::shared::find_grep::Ask" [label="uses"];
+  "runtime::docs::find::fn" -> "runtime::docs::find::TextFiles" [label="reads"];
+  "runtime::docs::find::fn" -> "runtime::docs::find::TextFiles" [label="uses"];
+  "runtime::docs::find::fn" -> "runtime::docs::find::read::Compiled" [label="uses"];
+  "runtime::docs::find::fn" -> "runtime::docs::find::read::fn" [label="uses"];
+  "runtime::docs::find::fn" -> "text::code_kinds::CodeKinds" [label="reads"];
+  "runtime::docs::find::TextFiles" -> "text::code_kinds::CodeKinds" [label="has"];
+  "runtime::docs::find::pages::Kinds" -> "core::shared::find_rules::FindRules" [label="has"];
+  "runtime::docs::find::pages::Kinds" -> "runtime::docs::find::TextFiles" [label="has"];
+  "runtime::docs::find::pages::Page" -> "core::shared::find_grep::Hit" [label="has"];
+  "runtime::docs::find::pages::Pager" -> "core::shared::find_grep::Ask" [label="has"];
+  "runtime::docs::find::pages::Pager" -> "core::shared::find_grep::Ask" [label="uses"];
+  "runtime::docs::find::pages::Pager" -> "runtime::docs::find::pages::Ordered" [label="uses"];
+  "runtime::docs::find::pages::Pager" -> "runtime::docs::find::pages::Kinds" [label="uses"];
+  "runtime::docs::find::pages::Pager" -> "runtime::docs::find::pages::Page" [label="uses"];
+  "runtime::docs::find::pages::Pager" -> "runtime::docs::find::pages::Place" [label="uses"];
+  "runtime::docs::find::pages::Pager" -> "runtime::docs::find::pages::Look" [label="uses"];
+  "runtime::docs::find::pages::Pager" -> "runtime::docs::find::read::Compiled" [label="has"];
+  "runtime::docs::find::pages::Pager" -> "runtime::docs::find::read::Compiled" [label="uses"];
+  "runtime::docs::find::pages::Pager" -> "runtime::docs::find::read::fn" [label="uses"];
+  "runtime::docs::find::pages::Pager" -> "text::find_member::PathQuery" [label="has"];
+  "runtime::docs::find::pages::Place" -> "core::shared::find_grep::Hit" [label="has"];
+  "runtime::docs::find::pages::Look" -> "core::shared::find_grep::Hit" [label="uses"];
+  "runtime::docs::find::pages::Look" -> "core::shared::find_grep::Ask" [label="has"];
+  "runtime::docs::find::pages::Look" -> "core::shared::find_grep::Ask" [label="reads"];
+  "runtime::docs::find::pages::Look" -> "docs::tree::fn" [label="uses"];
+  "runtime::docs::find::pages::Look" -> "runtime::docs::find::fn" [label="uses"];
+  "runtime::docs::find::pages::Look" -> "runtime::docs::find::TextFiles" [label="reads"];
+  "runtime::docs::find::pages::Look" -> "runtime::docs::find::pages::fn" [label="uses"];
+  "runtime::docs::find::pages::Look" -> "runtime::docs::find::pages::Ordered" [label="uses"];
+  "runtime::docs::find::pages::Look" -> "runtime::docs::find::pages::Kinds" [label="reads"];
+  "runtime::docs::find::pages::Look" -> "runtime::docs::find::pages::Kinds" [label="uses"];
+  "runtime::docs::find::pages::Look" -> "runtime::docs::find::pages::Page" [label="reads"];
+  "runtime::docs::find::pages::Look" -> "runtime::docs::find::pages::Page" [label="uses"];
+  "runtime::docs::find::pages::Look" -> "runtime::docs::find::pages::Place" [label="reads"];
+  "runtime::docs::find::pages::Look" -> "runtime::docs::find::pages::Place" [label="uses"];
+  "runtime::docs::find::pages::Look" -> "text::find_member::fn" [label="uses"];
+  "runtime::docs::find::pages::Look" -> "text::find_member::PathQuery" [label="has"];
+  "runtime::docs::find::read::Compiled" -> "core::shared::find_grep::Ask" [label="uses"];
+  "runtime::docs::find::read::Compiled" -> "runtime::docs::find::read::fn" [label="uses"];
+  "runtime::docs::find::read::fn" -> "core::shared::find_grep::Hit" [label="uses"];
+  "runtime::docs::find::read::fn" -> "core::shared::find_grep::Ask" [label="uses"];
+  "runtime::docs::find::read::fn" -> "runtime::docs::find::file::fn" [label="uses"];
+  "runtime::docs::find::read::fn" -> "runtime::docs::find::fn" [label="uses"];
+  "runtime::docs::find::read::fn" -> "runtime::docs::find::read::Compiled" [label="reads"];
+  "runtime::docs::find::read::fn" -> "runtime::docs::find::read::Compiled" [label="uses"];
+  "runtime::docs::find::read::fn" -> "runtime::docs::find::read::Readers" [label="uses"];
+  "runtime::docs::find::read::fn" -> "runtime::docs::find::read::Answer" [label="reads"];
+  "runtime::docs::find::read::fn" -> "runtime::docs::find::read::Answer" [label="uses"];
+  "runtime::docs::find::read::fn" -> "text::find_member::fn" [label="uses"];
+  "runtime::docs::find::read::Readers" -> "core::shared::find_grep::Hit" [label="has"];
+  "runtime::docs::find::read::Readers" -> "core::shared::find_grep::Hit" [label="uses"];
+  "runtime::docs::find::read::Answer" -> "core::shared::find_grep::Hit" [label="has"];
+  "runtime::docs::find::worker::fn" -> "core::shared::find_grep::Ask" [label="uses"];
+  "runtime::docs::find::worker::fn" -> "core::shared::find_grep::DirAsk" [label="uses"];
+  "runtime::docs::find::worker::fn" -> "core::shared::find_grep::Out" [label="uses"];
+  "runtime::docs::find::worker::fn" -> "core::shared::find_rules::FindRules" [label="uses"];
+  "runtime::docs::find::worker::fn" -> "runtime::docs::find::fn" [label="uses"];
+  "runtime::docs::find::worker::fn" -> "runtime::docs::find::pages::Pager" [label="uses"];
+  "runtime::docs::find::worker::fn" -> "runtime::docs::find::worker::Settings" [label="reads"];
+  "runtime::docs::find::worker::fn" -> "runtime::docs::find::worker::Settings" [label="uses"];
+  "runtime::docs::find::worker::fn" -> "runtime::docs::find::worker::Job" [label="uses"];
+  "runtime::docs::find::worker::fn" -> "runtime::docs::find::worker::State" [label="uses"];
+  "runtime::docs::find::worker::fn" -> "setup::config::layers::Layered" [label="reads"];
+  "runtime::docs::find::worker::fn" -> "setup::config::layers::fn" [label="uses"];
+  "runtime::docs::find::worker::fn" -> "setup::config::UserConfig" [label="reads"];
+  "runtime::docs::find::worker::Settings" -> "core::shared::agent_env::Sources" [label="has"];
+  "runtime::docs::find::worker::Job" -> "core::shared::find_grep::Ask" [label="has"];
+  "runtime::docs::find::worker::Job" -> "core::shared::find_grep::DirAsk" [label="has"];
+  "runtime::docs::find::worker::Job" -> "runtime::docs::find::worker::Settings" [label="has"];
+  "runtime::docs::find::worker::Worker" -> "core::shared::find_grep::Ask" [label="uses"];
+  "runtime::docs::find::worker::Worker" -> "core::shared::find_grep::DirAsk" [label="uses"];
+  "runtime::docs::find::worker::Worker" -> "core::shared::find_grep::Out" [label="has"];
+  "runtime::docs::find::worker::Worker" -> "core::shared::find_grep::Out" [label="uses"];
+  "runtime::docs::find::worker::Worker" -> "runtime::docs::find::worker::fn" [label="uses"];
+  "runtime::docs::find::worker::Worker" -> "runtime::docs::find::worker::Settings" [label="uses"];
+  "runtime::docs::find::worker::Worker" -> "runtime::docs::find::worker::Job" [label="has"];
+  "runtime::docs::find::worker::Worker" -> "runtime::docs::find::worker::Job" [label="uses"];
+  "runtime::docs::find::worker::State" -> "core::shared::find_grep::Out" [label="uses"];
+  "runtime::docs::find::worker::State" -> "core::shared::find_rules::FindRules" [label="has"];
+  "runtime::docs::find::worker::State" -> "runtime::docs::find::TextFiles" [label="has"];
+  "runtime::docs::find::worker::State" -> "runtime::docs::find::TextFiles" [label="reads"];
+  "runtime::docs::find::worker::State" -> "runtime::docs::find::pages::Ordered" [label="has"];
+  "runtime::docs::find::worker::State" -> "runtime::docs::find::pages::Ordered" [label="uses"];
+  "runtime::docs::find::worker::State" -> "runtime::docs::find::pages::Kinds" [label="uses"];
+  "runtime::docs::find::worker::State" -> "runtime::docs::find::pages::Pager" [label="has"];
+  "runtime::docs::find::worker::State" -> "runtime::docs::find::worker::fn" [label="uses"];
+  "runtime::docs::find::worker::State" -> "runtime::docs::find::worker::Settings" [label="uses"];
+  "runtime::docs::find::worker::State" -> "runtime::syntax_load::fn" [label="uses"];
+  "runtime::docs::find::worker::State" -> "text::code_kinds::CodeKinds" [label="reads"];
+  "runtime::docs::find::worker::State" -> "text::code_kinds::CodeKinds" [label="uses"];
+  "runtime::docs::find::worker::State" -> "text::find_member::fn" [label="uses"];
+  "runtime::docs::large_save::fn" -> "atomic::in_place::Step" [label="uses"];
+  "runtime::docs::large_save::fn" -> "atomic::in_place::fn" [label="uses"];
+  "runtime::docs::large_save::fn" -> "atomic::lock::fn" [label="uses"];
+  "runtime::docs::large_save::fn" -> "core::docs::large::draft::Saved" [label="uses"];
+  "runtime::docs::large_save::fn" -> "core::docs::large::draft::Written" [label="uses"];
+  "runtime::docs::large_save::fn" -> "core::docs::large::draft::Base" [label="reads"];
+  "runtime::docs::large_save::fn" -> "core::docs::large::draft::Base" [label="uses"];
+  "runtime::docs::large_save::fn" -> "core::docs::large::draft::Draft" [label="uses"];
+  "runtime::docs::large_save::fn" -> "core::docs::large::Stamp" [label="reads"];
+  "runtime::docs::large_save::fn" -> "core::shared::base_hash::BaseHash" [label="uses"];
+  "runtime::docs::large_save::fn" -> "core::shared::large_doc::Waiting" [label="uses"];
+  "runtime::docs::large_save::fn" -> "core::shared::large_doc::Sized" [label="uses"];
+  "runtime::docs::large_save::fn" -> "runtime::block_sum::Sum" [label="uses"];
+  "runtime::docs::large_save::fn" -> "runtime::docs::perform_files::fn" [label="uses"];
+  "runtime::docs::large_save::fn" -> "runtime::write_locked::Over" [label="uses"];
+  "runtime::docs::large_save::fn" -> "runtime::write_locked::fn" [label="uses"];
+  "runtime::docs::large_save::fn" -> "text::windows::edits::Edits" [label="reads"];
+  "runtime::docs::link_resolve::fn" -> "atomic::in_place::fn" [label="uses"];
+  "runtime::docs::link_resolve::fn" -> "core::docs::link_open::Opening" [label="uses"];
+  "runtime::docs::link_resolve::fn" -> "docs::link_find::Bases" [label="reads"];
+  "runtime::docs::link_resolve::fn" -> "docs::link_find::Bases" [label="uses"];
+  "runtime::docs::link_resolve::fn" -> "docs::link_find::fn" [label="uses"];
+  "runtime::docs::link_resolve::fn" -> "text::link_ref::Target" [label="uses"];
+  "runtime::docs::link_resolve::fn" -> "text::link_ref::Found" [label="uses"];
+  "runtime::docs::link_resolve::fn" -> "text::link_ref::fn" [label="uses"];
+  "runtime::docs::perform_backup::fn" -> "atomic::in_place::Locked" [label="uses"];
+  "runtime::docs::perform_backup::fn" -> "atomic::lock::fn" [label="uses"];
+  "runtime::docs::perform_backup::fn" -> "core::docs::conflicts::Side" [label="uses"];
+  "runtime::docs::perform_backup::fn" -> "core::docs::conflicts::Version" [label="reads"];
+  "runtime::docs::perform_backup::fn" -> "core::docs::conflicts::Version" [label="uses"];
+  "runtime::docs::perform_backup::fn" -> "core::docs::conflicts::Versions" [label="reads"];
+  "runtime::docs::perform_backup::fn" -> "core::docs::conflicts::Versions" [label="uses"];
+  "runtime::docs::perform_backup::fn" -> "core::docs::conflicts::Found" [label="uses"];
+  "runtime::docs::perform_backup::fn" -> "core::docs::conflicts::Cmd" [label="uses"];
+  "runtime::docs::perform_backup::fn" -> "core::docs::conflicts::News" [label="uses"];
+  "runtime::docs::perform_backup::fn" -> "core::docs::writes::msg::News" [label="uses"];
+  "runtime::docs::perform_backup::fn" -> "core::shared::base_hash::BaseHash" [label="uses"];
+  "runtime::docs::perform_backup::fn" -> "core::shared::file_op::FileOp" [label="uses"];
+  "runtime::docs::perform_backup::fn" -> "core::shared::file_op::Refusal" [label="uses"];
+  "runtime::docs::perform_backup::fn" -> "runtime::perform::Context" [label="reads"];
+  "runtime::docs::perform_backup::fn" -> "runtime::perform::Context" [label="uses"];
+  "runtime::docs::perform_backup::fn" -> "runtime::perform_settings::fn" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "core::agent::chat_input::cmd::Cmd" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "core::agent::chat_input::cmd::News" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "core::agent::jobs::Msg" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "core::agent::jobs::Cmd" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "core::docs::cmd::Cmd" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "core::docs::conflicts::News" [label="reads"];
+  "runtime::docs::perform_docs::fn" -> "core::docs::editor::News" [label="reads"];
+  "runtime::docs::perform_docs::fn" -> "core::docs::editor::News" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "core::docs::editor::Cmd" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "core::docs::find::cmd::Cmd" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "core::docs::find::msg::News" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "core::docs::large::News" [label="reads"];
+  "runtime::docs::perform_docs::fn" -> "core::docs::library::msg::Cmd" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "core::docs::library::msg::News" [label="reads"];
+  "runtime::docs::perform_docs::fn" -> "core::docs::library::msg::News" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "core::docs::msg::News" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "core::docs::tabs::News" [label="reads"];
+  "runtime::docs::perform_docs::fn" -> "core::docs::tabs::Cmd" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "core::docs::tree::Cmd" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "core::docs::tree::News" [label="reads"];
+  "runtime::docs::perform_docs::fn" -> "core::docs::tree::News" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "core::docs::work::msg::News" [label="reads"];
+  "runtime::docs::perform_docs::fn" -> "docs::disk::fn" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "docs::notes::fn" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "docs::tree::fn" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "runtime::disk_look::fn" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "runtime::docs::perform_backup::fn" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "runtime::docs::perform_files::fn" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "runtime::docs::perform_view::fn" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "runtime::docs::range_read::fn" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "runtime::docs::tab_whose::fn" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "runtime::perform::Context" [label="reads"];
+  "runtime::docs::perform_docs::fn" -> "runtime::perform::Context" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "runtime::tree_git::fn" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "text::clipboard::fn" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "text::fnv::fn" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "text::note_hash::fn" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "text::shared::fn" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "atomic::in_place::Locked" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "atomic::in_place::fn" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "atomic::stop::fn" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "core::docs::find::msg::News" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "core::docs::library::msg::News" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "core::docs::writes::msg::Cmd" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "core::docs::writes::msg::News" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "core::shared::base_hash::BaseHash" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "core::shared::disk::Source" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "core::shared::file_op::FileOp" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "core::shared::file_op::Refusal" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "core::shared::latest::Ticket" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "core::shared::note::Note" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "core::shared::tree::base::AtBase" [label="reads"];
+  "runtime::docs::perform_files::fn" -> "core::shared::wrap::Wrap" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "core::shared::wrap::Visible" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "docs::disk::fn" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "docs::notes::fn" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "runtime::docs::perform_backup::fn" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "runtime::docs::tree_git_read::fn" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "runtime::perform::Context" [label="reads"];
+  "runtime::docs::perform_files::fn" -> "runtime::perform::Context" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "runtime::write_locked::Over" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "runtime::write_locked::fn" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "text::code::fn" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "text::markdown::kept::Kept" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "text::markdown::fn" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "text::shared::Shared" [label="reads"];
+  "runtime::docs::perform_link::fn" -> "core::docs::link_open::LinkAsk" [label="reads"];
+  "runtime::docs::perform_link::fn" -> "core::docs::link_open::LinkAsk" [label="uses"];
+  "runtime::docs::perform_link::fn" -> "core::docs::link_open::CodeLine" [label="reads"];
+  "runtime::docs::perform_link::fn" -> "core::docs::link_open::Opening" [label="uses"];
+  "runtime::docs::perform_link::fn" -> "core::docs::link_open::News" [label="uses"];
+  "runtime::docs::perform_link::fn" -> "core::docs::link_open::Cmd" [label="uses"];
+  "runtime::docs::perform_link::fn" -> "docs::link_find::Bases" [label="uses"];
+  "runtime::docs::perform_link::fn" -> "runtime::docs::link_resolve::fn" [label="uses"];
+  "runtime::docs::perform_link::fn" -> "runtime::perform::Context" [label="reads"];
+  "runtime::docs::perform_link::fn" -> "runtime::perform::Context" [label="uses"];
+  "runtime::docs::perform_view::fn" -> "core::docs::work::msg::News" [label="uses"];
+  "runtime::docs::perform_view::fn" -> "core::docs::work::msg::Cmd" [label="uses"];
+  "runtime::docs::perform_view::fn" -> "core::docs::work::Diffed" [label="uses"];
+  "runtime::docs::perform_view::fn" -> "docs::delta::Delta" [label="reads"];
+  "runtime::docs::perform_view::fn" -> "docs::delta::fn" [label="uses"];
+  "runtime::docs::perform_view::fn" -> "runtime::docs::tree_git_read::fn" [label="uses"];
+  "runtime::docs::perform_view::fn" -> "runtime::perform::Context" [label="reads"];
+  "runtime::docs::perform_view::fn" -> "runtime::perform::Context" [label="uses"];
+  "runtime::docs::perform_view::fn" -> "text::decor::delta::DiffAsk" [label="reads"];
+  "runtime::docs::perform_view::fn" -> "text::decor::delta::DiffAsk" [label="uses"];
+  "runtime::docs::perform_view::fn" -> "text::decor::delta::DeltaText" [label="reads"];
+  "runtime::docs::perform_view::fn" -> "text::decor::delta::Diff" [label="uses"];
+  "runtime::docs::perform_view::fn" -> "text::decor::fill::Filled" [label="uses"];
+  "runtime::docs::perform_view::fn" -> "text::decor::run::Highlight" [label="uses"];
+  "runtime::docs::perform_view::fn" -> "text::decor::run::fn" [label="uses"];
+  "runtime::docs::range_read::fn" -> "core::app::msg::Msg" [label="uses"];
+  "runtime::docs::range_read::fn" -> "core::docs::large::Stamp" [label="reads"];
+  "runtime::docs::range_read::fn" -> "core::docs::large::Stamp" [label="uses"];
+  "runtime::docs::range_read::fn" -> "core::docs::large::Check" [label="reads"];
+  "runtime::docs::range_read::fn" -> "core::docs::large::Check" [label="uses"];
+  "runtime::docs::range_read::fn" -> "core::docs::large::Failure" [label="uses"];
+  "runtime::docs::range_read::fn" -> "core::docs::large::Cmd" [label="uses"];
+  "runtime::docs::range_read::fn" -> "core::docs::large::News" [label="uses"];
+  "runtime::docs::range_read::fn" -> "runtime::abort::fn" [label="uses"];
+  "runtime::docs::range_read::fn" -> "runtime::block_sum::Sum" [label="uses"];
+  "runtime::docs::range_read::fn" -> "runtime::docs::large_save::fn" [label="uses"];
+  "runtime::docs::range_read::fn" -> "runtime::docs::range_scan::fn" [label="uses"];
+  "runtime::docs::range_read::fn" -> "text::windows::Read" [label="reads"];
+  "runtime::docs::range_scan::fn" -> "core::docs::large::Stamp" [label="reads"];
+  "runtime::docs::range_scan::fn" -> "core::docs::large::Stamp" [label="uses"];
+  "runtime::docs::range_scan::fn" -> "core::docs::large::Scan" [label="reads"];
+  "runtime::docs::range_scan::fn" -> "core::docs::large::Scan" [label="uses"];
+  "runtime::docs::range_scan::fn" -> "core::docs::large::Failure" [label="uses"];
+  "runtime::docs::range_scan::fn" -> "runtime::abort::fn" [label="uses"];
+  "runtime::docs::range_scan::fn" -> "runtime::block_sum::Sum" [label="uses"];
+  "runtime::docs::range_scan::fn" -> "runtime::docs::range_read::fn" [label="uses"];
+  "runtime::docs::range_scan::fn" -> "runtime::docs::range_scan::Going" [label="reads"];
+  "runtime::docs::range_scan::fn" -> "runtime::docs::range_scan::Going" [label="uses"];
+  "runtime::docs::range_scan::fn" -> "runtime::docs::range_scan::Found" [label="uses"];
+  "runtime::docs::range_scan::fn" -> "text::windows::index::LineIndex" [label="reads"];
+  "runtime::docs::range_scan::fn" -> "text::windows::index::LineIndex" [label="uses"];
+  "runtime::docs::range_scan::Going" -> "core::docs::large::Stamp" [label="uses"];
+  "runtime::docs::range_scan::Going" -> "core::docs::large::Scan" [label="uses"];
+  "runtime::docs::range_scan::Going" -> "runtime::block_sum::Sum" [label="has"];
+  "runtime::docs::range_scan::Going" -> "runtime::block_sum::Sum" [label="reads"];
+  "runtime::docs::range_scan::Going" -> "text::windows::index::LineIndex" [label="has"];
+  "runtime::docs::range_scan::Going" -> "text::windows::index::LineIndex" [label="reads"];
+  "runtime::docs::range_scan::Found" -> "core::docs::large::Scan" [label="has"];
+  "runtime::docs::tab_whose::fn" -> "core::docs::tabs::whose::Facts" [label="uses"];
+  "runtime::docs::tab_whose::fn" -> "core::docs::tabs::whose::Nested" [label="uses"];
+  "runtime::docs::tab_whose::fn" -> "core::docs::tabs::whose::Files" [label="reads"];
+  "runtime::docs::tab_whose::fn" -> "core::docs::tabs::whose::Files" [label="uses"];
+  "runtime::docs::tab_whose::fn" -> "core::docs::tabs::News" [label="uses"];
+  "runtime::docs::tab_whose::fn" -> "core::shared::latest::Ticket" [label="uses"];
+  "runtime::docs::tab_whose::fn" -> "text::paths::fn" [label="uses"];
+  "runtime::docs::tree_git_base::fn" -> "core::docs::base_pick::git::Cmd" [label="uses"];
+  "runtime::docs::tree_git_base::fn" -> "core::docs::base_pick::git::Answer" [label="uses"];
+  "runtime::docs::tree_git_base::fn" -> "core::docs::base_pick::git::Found" [label="uses"];
+  "runtime::docs::tree_git_base::fn" -> "core::docs::base_pick::Msg" [label="uses"];
+  "runtime::docs::tree_git_base::fn" -> "setup::sync::git::fn" [label="uses"];
+  "runtime::docs::tree_git_base::fn" -> "text::git_ref::fn" [label="uses"];
+  "runtime::docs::tree_git_read::fn" -> "core::docs::base_pick::git::Found" [label="uses"];
+  "runtime::docs::tree_git_read::fn" -> "core::shared::tree::base::Rev" [label="uses"];
+  "runtime::docs::tree_git_read::fn" -> "core::shared::tree::base::BaseSaid" [label="reads"];
+  "runtime::docs::tree_git_read::fn" -> "core::shared::tree::base::BaseSaid" [label="uses"];
+  "runtime::docs::tree_git_read::fn" -> "core::shared::tree::base::AtBase" [label="reads"];
+  "runtime::docs::tree_git_read::fn" -> "core::shared::tree::base::AtBase" [label="uses"];
+  "runtime::docs::tree_git_read::fn" -> "repo::fn" [label="uses"];
+  "runtime::docs::tree_git_read::fn" -> "runtime::docs::tree_git_base::fn" [label="uses"];
+  "runtime::docs::tree_git_read::fn" -> "runtime::docs::tree_git_read::Entry" [label="uses"];
+  "runtime::docs::tree_git_read::fn" -> "runtime::tree_git::fn" [label="uses"];
+  "runtime::docs::tree_git_read::fn" -> "runtime::tree_git_submodule::fn" [label="uses"];
+  "runtime::docs::tree_git_read::fn" -> "setup::sync::git::fn" [label="uses"];
+  "runtime::docs::tree_git_read::fn" -> "text::git_ref::fn" [label="uses"];
+  "runtime::docs::tree_git_read::fn" -> "text::worktree::fn" [label="uses"];
   "runtime::driver::Driver" -> "core::agent::background::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::agent::board::Sub" [label="uses"];
   "runtime::driver::Driver" -> "core::agent::chat_input::composer_msg::Msg" [label="uses"];
@@ -12197,107 +12491,6 @@ digraph app {
   "runtime::exit_words::fn" -> "core::docs::Docs" [label="reads"];
   "runtime::exit_words::fn" -> "core::docs::writes::view::View" [label="reads"];
   "runtime::exit_words::fn" -> "core::docs::writes::Writes" [label="reads"];
-  "runtime::find::file::fn" -> "core::shared::find_grep::Snippet" [label="uses"];
-  "runtime::find::file::fn" -> "core::shared::find_grep::Hit" [label="reads"];
-  "runtime::find::file::fn" -> "core::shared::find_grep::Hit" [label="uses"];
-  "runtime::find::file::fn" -> "core::shared::find_grep::Ask" [label="uses"];
-  "runtime::find::file::fn" -> "docs::notes::fn" [label="uses"];
-  "runtime::find::file::fn" -> "docs::search_lines::fn" [label="uses"];
-  "runtime::find::file::fn" -> "text::note_names::fn" [label="uses"];
-  "runtime::find::fn" -> "atomic::in_place::fn" [label="uses"];
-  "runtime::find::fn" -> "core::shared::find_grep::Hit" [label="uses"];
-  "runtime::find::fn" -> "core::shared::find_grep::Ask" [label="uses"];
-  "runtime::find::fn" -> "runtime::find::TextFiles" [label="reads"];
-  "runtime::find::fn" -> "runtime::find::TextFiles" [label="uses"];
-  "runtime::find::fn" -> "runtime::find::read::Compiled" [label="uses"];
-  "runtime::find::fn" -> "runtime::find::read::fn" [label="uses"];
-  "runtime::find::fn" -> "text::code_kinds::CodeKinds" [label="reads"];
-  "runtime::find::TextFiles" -> "text::code_kinds::CodeKinds" [label="has"];
-  "runtime::find::pages::Kinds" -> "core::shared::find_rules::FindRules" [label="has"];
-  "runtime::find::pages::Kinds" -> "runtime::find::TextFiles" [label="has"];
-  "runtime::find::pages::Page" -> "core::shared::find_grep::Hit" [label="has"];
-  "runtime::find::pages::Pager" -> "core::shared::find_grep::Ask" [label="has"];
-  "runtime::find::pages::Pager" -> "core::shared::find_grep::Ask" [label="uses"];
-  "runtime::find::pages::Pager" -> "runtime::find::pages::Ordered" [label="uses"];
-  "runtime::find::pages::Pager" -> "runtime::find::pages::Kinds" [label="uses"];
-  "runtime::find::pages::Pager" -> "runtime::find::pages::Page" [label="uses"];
-  "runtime::find::pages::Pager" -> "runtime::find::pages::Place" [label="uses"];
-  "runtime::find::pages::Pager" -> "runtime::find::pages::Look" [label="uses"];
-  "runtime::find::pages::Pager" -> "runtime::find::read::Compiled" [label="has"];
-  "runtime::find::pages::Pager" -> "runtime::find::read::Compiled" [label="uses"];
-  "runtime::find::pages::Pager" -> "runtime::find::read::fn" [label="uses"];
-  "runtime::find::pages::Pager" -> "text::find_member::PathQuery" [label="has"];
-  "runtime::find::pages::Place" -> "core::shared::find_grep::Hit" [label="has"];
-  "runtime::find::pages::Look" -> "core::shared::find_grep::Hit" [label="uses"];
-  "runtime::find::pages::Look" -> "core::shared::find_grep::Ask" [label="has"];
-  "runtime::find::pages::Look" -> "core::shared::find_grep::Ask" [label="reads"];
-  "runtime::find::pages::Look" -> "docs::tree::fn" [label="uses"];
-  "runtime::find::pages::Look" -> "runtime::find::fn" [label="uses"];
-  "runtime::find::pages::Look" -> "runtime::find::TextFiles" [label="reads"];
-  "runtime::find::pages::Look" -> "runtime::find::pages::fn" [label="uses"];
-  "runtime::find::pages::Look" -> "runtime::find::pages::Ordered" [label="uses"];
-  "runtime::find::pages::Look" -> "runtime::find::pages::Kinds" [label="reads"];
-  "runtime::find::pages::Look" -> "runtime::find::pages::Kinds" [label="uses"];
-  "runtime::find::pages::Look" -> "runtime::find::pages::Page" [label="reads"];
-  "runtime::find::pages::Look" -> "runtime::find::pages::Page" [label="uses"];
-  "runtime::find::pages::Look" -> "runtime::find::pages::Place" [label="reads"];
-  "runtime::find::pages::Look" -> "runtime::find::pages::Place" [label="uses"];
-  "runtime::find::pages::Look" -> "text::find_member::fn" [label="uses"];
-  "runtime::find::pages::Look" -> "text::find_member::PathQuery" [label="has"];
-  "runtime::find::read::Compiled" -> "core::shared::find_grep::Ask" [label="uses"];
-  "runtime::find::read::Compiled" -> "runtime::find::read::fn" [label="uses"];
-  "runtime::find::read::fn" -> "core::shared::find_grep::Hit" [label="uses"];
-  "runtime::find::read::fn" -> "core::shared::find_grep::Ask" [label="uses"];
-  "runtime::find::read::fn" -> "runtime::find::file::fn" [label="uses"];
-  "runtime::find::read::fn" -> "runtime::find::fn" [label="uses"];
-  "runtime::find::read::fn" -> "runtime::find::read::Compiled" [label="reads"];
-  "runtime::find::read::fn" -> "runtime::find::read::Compiled" [label="uses"];
-  "runtime::find::read::fn" -> "runtime::find::read::Readers" [label="uses"];
-  "runtime::find::read::fn" -> "runtime::find::read::Answer" [label="reads"];
-  "runtime::find::read::fn" -> "runtime::find::read::Answer" [label="uses"];
-  "runtime::find::read::fn" -> "text::find_member::fn" [label="uses"];
-  "runtime::find::read::Readers" -> "core::shared::find_grep::Hit" [label="has"];
-  "runtime::find::read::Readers" -> "core::shared::find_grep::Hit" [label="uses"];
-  "runtime::find::read::Answer" -> "core::shared::find_grep::Hit" [label="has"];
-  "runtime::find::worker::fn" -> "core::shared::find_grep::Ask" [label="uses"];
-  "runtime::find::worker::fn" -> "core::shared::find_grep::DirAsk" [label="uses"];
-  "runtime::find::worker::fn" -> "core::shared::find_grep::Out" [label="uses"];
-  "runtime::find::worker::fn" -> "core::shared::find_rules::FindRules" [label="uses"];
-  "runtime::find::worker::fn" -> "runtime::find::fn" [label="uses"];
-  "runtime::find::worker::fn" -> "runtime::find::pages::Pager" [label="uses"];
-  "runtime::find::worker::fn" -> "runtime::find::worker::Settings" [label="reads"];
-  "runtime::find::worker::fn" -> "runtime::find::worker::Settings" [label="uses"];
-  "runtime::find::worker::fn" -> "runtime::find::worker::Job" [label="uses"];
-  "runtime::find::worker::fn" -> "runtime::find::worker::State" [label="uses"];
-  "runtime::find::worker::fn" -> "setup::config::layers::Layered" [label="reads"];
-  "runtime::find::worker::fn" -> "setup::config::layers::fn" [label="uses"];
-  "runtime::find::worker::fn" -> "setup::config::UserConfig" [label="reads"];
-  "runtime::find::worker::Settings" -> "core::shared::agent_env::Sources" [label="has"];
-  "runtime::find::worker::Job" -> "core::shared::find_grep::Ask" [label="has"];
-  "runtime::find::worker::Job" -> "core::shared::find_grep::DirAsk" [label="has"];
-  "runtime::find::worker::Job" -> "runtime::find::worker::Settings" [label="has"];
-  "runtime::find::worker::Worker" -> "core::shared::find_grep::Ask" [label="uses"];
-  "runtime::find::worker::Worker" -> "core::shared::find_grep::DirAsk" [label="uses"];
-  "runtime::find::worker::Worker" -> "core::shared::find_grep::Out" [label="has"];
-  "runtime::find::worker::Worker" -> "core::shared::find_grep::Out" [label="uses"];
-  "runtime::find::worker::Worker" -> "runtime::find::worker::fn" [label="uses"];
-  "runtime::find::worker::Worker" -> "runtime::find::worker::Settings" [label="uses"];
-  "runtime::find::worker::Worker" -> "runtime::find::worker::Job" [label="has"];
-  "runtime::find::worker::Worker" -> "runtime::find::worker::Job" [label="uses"];
-  "runtime::find::worker::State" -> "core::shared::find_grep::Out" [label="uses"];
-  "runtime::find::worker::State" -> "core::shared::find_rules::FindRules" [label="has"];
-  "runtime::find::worker::State" -> "runtime::find::TextFiles" [label="has"];
-  "runtime::find::worker::State" -> "runtime::find::TextFiles" [label="reads"];
-  "runtime::find::worker::State" -> "runtime::find::pages::Ordered" [label="has"];
-  "runtime::find::worker::State" -> "runtime::find::pages::Ordered" [label="uses"];
-  "runtime::find::worker::State" -> "runtime::find::pages::Kinds" [label="uses"];
-  "runtime::find::worker::State" -> "runtime::find::pages::Pager" [label="has"];
-  "runtime::find::worker::State" -> "runtime::find::worker::fn" [label="uses"];
-  "runtime::find::worker::State" -> "runtime::find::worker::Settings" [label="uses"];
-  "runtime::find::worker::State" -> "runtime::syntax_load::fn" [label="uses"];
-  "runtime::find::worker::State" -> "text::code_kinds::CodeKinds" [label="reads"];
-  "runtime::find::worker::State" -> "text::code_kinds::CodeKinds" [label="uses"];
-  "runtime::find::worker::State" -> "text::find_member::fn" [label="uses"];
   "runtime::folder_watch::fn" -> "atomic::in_place::fn" [label="uses"];
   "runtime::folder_watch::fn" -> "runtime::folder_watch::Told" [label="uses"];
   "runtime::folder_watch::fn" -> "runtime::folder_watch::Heard" [label="uses"];
@@ -12363,32 +12556,7 @@ digraph app {
   "runtime::lane::Lane" -> "runtime::lane::Shared" [label="reads"];
   "runtime::lane::Lane" -> "runtime::lane::Shared" [label="uses"];
   "runtime::lane::Lane" -> "runtime::writer::fn" [label="uses"];
-  "runtime::large_save::fn" -> "atomic::in_place::Step" [label="uses"];
-  "runtime::large_save::fn" -> "atomic::in_place::fn" [label="uses"];
-  "runtime::large_save::fn" -> "atomic::lock::fn" [label="uses"];
-  "runtime::large_save::fn" -> "core::docs::large::draft::Saved" [label="uses"];
-  "runtime::large_save::fn" -> "core::docs::large::draft::Written" [label="uses"];
-  "runtime::large_save::fn" -> "core::docs::large::draft::Base" [label="reads"];
-  "runtime::large_save::fn" -> "core::docs::large::draft::Base" [label="uses"];
-  "runtime::large_save::fn" -> "core::docs::large::draft::Draft" [label="uses"];
-  "runtime::large_save::fn" -> "core::docs::large::Stamp" [label="reads"];
-  "runtime::large_save::fn" -> "core::shared::base_hash::BaseHash" [label="uses"];
-  "runtime::large_save::fn" -> "core::shared::large_doc::Waiting" [label="uses"];
-  "runtime::large_save::fn" -> "core::shared::large_doc::Sized" [label="uses"];
-  "runtime::large_save::fn" -> "runtime::block_sum::Sum" [label="uses"];
-  "runtime::large_save::fn" -> "runtime::perform_files::fn" [label="uses"];
-  "runtime::large_save::fn" -> "runtime::write_locked::Over" [label="uses"];
-  "runtime::large_save::fn" -> "runtime::write_locked::fn" [label="uses"];
-  "runtime::large_save::fn" -> "text::windows::edits::Edits" [label="reads"];
   "runtime::line_scan::fn" -> "text::windows::index::LineIndex" [label="uses"];
-  "runtime::link_resolve::fn" -> "atomic::in_place::fn" [label="uses"];
-  "runtime::link_resolve::fn" -> "core::docs::link_open::Opening" [label="uses"];
-  "runtime::link_resolve::fn" -> "docs::link_find::Bases" [label="reads"];
-  "runtime::link_resolve::fn" -> "docs::link_find::Bases" [label="uses"];
-  "runtime::link_resolve::fn" -> "docs::link_find::fn" [label="uses"];
-  "runtime::link_resolve::fn" -> "text::link_ref::Target" [label="uses"];
-  "runtime::link_resolve::fn" -> "text::link_ref::Found" [label="uses"];
-  "runtime::link_resolve::fn" -> "text::link_ref::fn" [label="uses"];
   "runtime::media::music::fn" -> "runtime::media::music::Control" [label="uses"];
   "runtime::media::music::fn" -> "runtime::media::music::output::fn" [label="uses"];
   "runtime::media::music::fn" -> "runtime::media::music::synth::Synth" [label="uses"];
@@ -12566,103 +12734,20 @@ digraph app {
   "runtime::perform::fn" -> "procs::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::agent::perform_forks::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::codenav::lsp_servers::fn" [label="uses"];
+  "runtime::perform::fn" -> "runtime::docs::perform_backup::fn" [label="uses"];
+  "runtime::perform::fn" -> "runtime::docs::perform_docs::fn" [label="uses"];
+  "runtime::perform::fn" -> "runtime::docs::perform_files::fn" [label="uses"];
+  "runtime::perform::fn" -> "runtime::docs::perform_link::fn" [label="uses"];
+  "runtime::perform::fn" -> "runtime::docs::perform_view::fn" [label="uses"];
+  "runtime::perform::fn" -> "runtime::docs::tree_git_base::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::perform::Context" [label="reads"];
   "runtime::perform::fn" -> "runtime::perform::Context" [label="uses"];
-  "runtime::perform::fn" -> "runtime::perform_backup::fn" [label="uses"];
-  "runtime::perform::fn" -> "runtime::perform_docs::fn" [label="uses"];
-  "runtime::perform::fn" -> "runtime::perform_files::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::perform_fonts::fn" [label="uses"];
-  "runtime::perform::fn" -> "runtime::perform_link::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::perform_settings::fn" [label="uses"];
-  "runtime::perform::fn" -> "runtime::perform_view::fn" [label="uses"];
-  "runtime::perform::fn" -> "runtime::tree_git_base::fn" [label="uses"];
   "runtime::perform::fn" -> "setup::logs::fn" [label="uses"];
   "runtime::perform::fn" -> "setup::state::fn" [label="uses"];
   "runtime::perform::fn" -> "text::clipboard::fn" [label="uses"];
   "runtime::perform::fn" -> "text::zendo_dir::fn" [label="uses"];
-  "runtime::perform_backup::fn" -> "atomic::in_place::Locked" [label="uses"];
-  "runtime::perform_backup::fn" -> "atomic::lock::fn" [label="uses"];
-  "runtime::perform_backup::fn" -> "core::docs::conflicts::Side" [label="uses"];
-  "runtime::perform_backup::fn" -> "core::docs::conflicts::Version" [label="reads"];
-  "runtime::perform_backup::fn" -> "core::docs::conflicts::Version" [label="uses"];
-  "runtime::perform_backup::fn" -> "core::docs::conflicts::Versions" [label="reads"];
-  "runtime::perform_backup::fn" -> "core::docs::conflicts::Versions" [label="uses"];
-  "runtime::perform_backup::fn" -> "core::docs::conflicts::Found" [label="uses"];
-  "runtime::perform_backup::fn" -> "core::docs::conflicts::Cmd" [label="uses"];
-  "runtime::perform_backup::fn" -> "core::docs::conflicts::News" [label="uses"];
-  "runtime::perform_backup::fn" -> "core::docs::writes::msg::News" [label="uses"];
-  "runtime::perform_backup::fn" -> "core::shared::base_hash::BaseHash" [label="uses"];
-  "runtime::perform_backup::fn" -> "core::shared::file_op::FileOp" [label="uses"];
-  "runtime::perform_backup::fn" -> "core::shared::file_op::Refusal" [label="uses"];
-  "runtime::perform_backup::fn" -> "runtime::perform::Context" [label="reads"];
-  "runtime::perform_backup::fn" -> "runtime::perform::Context" [label="uses"];
-  "runtime::perform_backup::fn" -> "runtime::perform_settings::fn" [label="uses"];
-  "runtime::perform_docs::fn" -> "core::agent::chat_input::cmd::Cmd" [label="uses"];
-  "runtime::perform_docs::fn" -> "core::agent::chat_input::cmd::News" [label="uses"];
-  "runtime::perform_docs::fn" -> "core::agent::jobs::Msg" [label="uses"];
-  "runtime::perform_docs::fn" -> "core::agent::jobs::Cmd" [label="uses"];
-  "runtime::perform_docs::fn" -> "core::docs::cmd::Cmd" [label="uses"];
-  "runtime::perform_docs::fn" -> "core::docs::conflicts::News" [label="reads"];
-  "runtime::perform_docs::fn" -> "core::docs::editor::News" [label="reads"];
-  "runtime::perform_docs::fn" -> "core::docs::editor::News" [label="uses"];
-  "runtime::perform_docs::fn" -> "core::docs::editor::Cmd" [label="uses"];
-  "runtime::perform_docs::fn" -> "core::docs::find::cmd::Cmd" [label="uses"];
-  "runtime::perform_docs::fn" -> "core::docs::find::msg::News" [label="uses"];
-  "runtime::perform_docs::fn" -> "core::docs::large::News" [label="reads"];
-  "runtime::perform_docs::fn" -> "core::docs::library::msg::Cmd" [label="uses"];
-  "runtime::perform_docs::fn" -> "core::docs::library::msg::News" [label="reads"];
-  "runtime::perform_docs::fn" -> "core::docs::library::msg::News" [label="uses"];
-  "runtime::perform_docs::fn" -> "core::docs::msg::News" [label="uses"];
-  "runtime::perform_docs::fn" -> "core::docs::tabs::News" [label="reads"];
-  "runtime::perform_docs::fn" -> "core::docs::tabs::Cmd" [label="uses"];
-  "runtime::perform_docs::fn" -> "core::docs::tree::Cmd" [label="uses"];
-  "runtime::perform_docs::fn" -> "core::docs::tree::News" [label="reads"];
-  "runtime::perform_docs::fn" -> "core::docs::tree::News" [label="uses"];
-  "runtime::perform_docs::fn" -> "core::docs::work::msg::News" [label="reads"];
-  "runtime::perform_docs::fn" -> "docs::disk::fn" [label="uses"];
-  "runtime::perform_docs::fn" -> "docs::notes::fn" [label="uses"];
-  "runtime::perform_docs::fn" -> "docs::tree::fn" [label="uses"];
-  "runtime::perform_docs::fn" -> "runtime::disk_look::fn" [label="uses"];
-  "runtime::perform_docs::fn" -> "runtime::perform::Context" [label="reads"];
-  "runtime::perform_docs::fn" -> "runtime::perform::Context" [label="uses"];
-  "runtime::perform_docs::fn" -> "runtime::perform_backup::fn" [label="uses"];
-  "runtime::perform_docs::fn" -> "runtime::perform_files::fn" [label="uses"];
-  "runtime::perform_docs::fn" -> "runtime::perform_view::fn" [label="uses"];
-  "runtime::perform_docs::fn" -> "runtime::range_read::fn" [label="uses"];
-  "runtime::perform_docs::fn" -> "runtime::tab_whose::fn" [label="uses"];
-  "runtime::perform_docs::fn" -> "runtime::tree_git::fn" [label="uses"];
-  "runtime::perform_docs::fn" -> "text::clipboard::fn" [label="uses"];
-  "runtime::perform_docs::fn" -> "text::fnv::fn" [label="uses"];
-  "runtime::perform_docs::fn" -> "text::note_hash::fn" [label="uses"];
-  "runtime::perform_docs::fn" -> "text::shared::fn" [label="uses"];
-  "runtime::perform_files::fn" -> "atomic::in_place::Locked" [label="uses"];
-  "runtime::perform_files::fn" -> "atomic::in_place::fn" [label="uses"];
-  "runtime::perform_files::fn" -> "atomic::stop::fn" [label="uses"];
-  "runtime::perform_files::fn" -> "core::docs::find::msg::News" [label="uses"];
-  "runtime::perform_files::fn" -> "core::docs::library::msg::News" [label="uses"];
-  "runtime::perform_files::fn" -> "core::docs::writes::msg::Cmd" [label="uses"];
-  "runtime::perform_files::fn" -> "core::docs::writes::msg::News" [label="uses"];
-  "runtime::perform_files::fn" -> "core::shared::base_hash::BaseHash" [label="uses"];
-  "runtime::perform_files::fn" -> "core::shared::disk::Source" [label="uses"];
-  "runtime::perform_files::fn" -> "core::shared::file_op::FileOp" [label="uses"];
-  "runtime::perform_files::fn" -> "core::shared::file_op::Refusal" [label="uses"];
-  "runtime::perform_files::fn" -> "core::shared::latest::Ticket" [label="uses"];
-  "runtime::perform_files::fn" -> "core::shared::note::Note" [label="uses"];
-  "runtime::perform_files::fn" -> "core::shared::tree::base::AtBase" [label="reads"];
-  "runtime::perform_files::fn" -> "core::shared::wrap::Wrap" [label="uses"];
-  "runtime::perform_files::fn" -> "core::shared::wrap::Visible" [label="uses"];
-  "runtime::perform_files::fn" -> "docs::disk::fn" [label="uses"];
-  "runtime::perform_files::fn" -> "docs::notes::fn" [label="uses"];
-  "runtime::perform_files::fn" -> "runtime::perform::Context" [label="reads"];
-  "runtime::perform_files::fn" -> "runtime::perform::Context" [label="uses"];
-  "runtime::perform_files::fn" -> "runtime::perform_backup::fn" [label="uses"];
-  "runtime::perform_files::fn" -> "runtime::tree_git_read::fn" [label="uses"];
-  "runtime::perform_files::fn" -> "runtime::write_locked::Over" [label="uses"];
-  "runtime::perform_files::fn" -> "runtime::write_locked::fn" [label="uses"];
-  "runtime::perform_files::fn" -> "text::code::fn" [label="uses"];
-  "runtime::perform_files::fn" -> "text::markdown::kept::Kept" [label="uses"];
-  "runtime::perform_files::fn" -> "text::markdown::fn" [label="uses"];
-  "runtime::perform_files::fn" -> "text::shared::Shared" [label="reads"];
   "runtime::perform_fonts::fn" -> "core::fonts::Font" [label="uses"];
   "runtime::perform_fonts::fn" -> "core::fonts::Msg" [label="uses"];
   "runtime::perform_fonts::fn" -> "core::fonts::Cmd" [label="uses"];
@@ -12671,16 +12756,6 @@ digraph app {
   "runtime::perform_fonts::fn" -> "setup::fonts::recipe::Recipes" [label="uses"];
   "runtime::perform_fonts::fn" -> "setup::fonts::recipe::fn" [label="uses"];
   "runtime::perform_fonts::fn" -> "setup::fonts::recipe::System" [label="uses"];
-  "runtime::perform_link::fn" -> "core::docs::link_open::LinkAsk" [label="reads"];
-  "runtime::perform_link::fn" -> "core::docs::link_open::LinkAsk" [label="uses"];
-  "runtime::perform_link::fn" -> "core::docs::link_open::CodeLine" [label="reads"];
-  "runtime::perform_link::fn" -> "core::docs::link_open::Opening" [label="uses"];
-  "runtime::perform_link::fn" -> "core::docs::link_open::News" [label="uses"];
-  "runtime::perform_link::fn" -> "core::docs::link_open::Cmd" [label="uses"];
-  "runtime::perform_link::fn" -> "docs::link_find::Bases" [label="uses"];
-  "runtime::perform_link::fn" -> "runtime::link_resolve::fn" [label="uses"];
-  "runtime::perform_link::fn" -> "runtime::perform::Context" [label="reads"];
-  "runtime::perform_link::fn" -> "runtime::perform::Context" [label="uses"];
   "runtime::perform_settings::fn" -> "agent::api::ask::LightAsk" [label="uses"];
   "runtime::perform_settings::fn" -> "agent::api::ask::fn" [label="uses"];
   "runtime::perform_settings::fn" -> "agent::api::fn" [label="uses"];
@@ -12714,21 +12789,6 @@ digraph app {
   "runtime::perform_settings::fn" -> "setup::config::fn" [label="uses"];
   "runtime::perform_settings::fn" -> "setup::config::UserConfig" [label="reads"];
   "runtime::perform_settings::fn" -> "setup::config::UserConfig" [label="uses"];
-  "runtime::perform_view::fn" -> "core::docs::work::msg::News" [label="uses"];
-  "runtime::perform_view::fn" -> "core::docs::work::msg::Cmd" [label="uses"];
-  "runtime::perform_view::fn" -> "core::docs::work::Diffed" [label="uses"];
-  "runtime::perform_view::fn" -> "docs::delta::Delta" [label="reads"];
-  "runtime::perform_view::fn" -> "docs::delta::fn" [label="uses"];
-  "runtime::perform_view::fn" -> "runtime::perform::Context" [label="reads"];
-  "runtime::perform_view::fn" -> "runtime::perform::Context" [label="uses"];
-  "runtime::perform_view::fn" -> "runtime::tree_git_read::fn" [label="uses"];
-  "runtime::perform_view::fn" -> "text::decor::delta::DiffAsk" [label="reads"];
-  "runtime::perform_view::fn" -> "text::decor::delta::DiffAsk" [label="uses"];
-  "runtime::perform_view::fn" -> "text::decor::delta::DeltaText" [label="reads"];
-  "runtime::perform_view::fn" -> "text::decor::delta::Diff" [label="uses"];
-  "runtime::perform_view::fn" -> "text::decor::fill::Filled" [label="uses"];
-  "runtime::perform_view::fn" -> "text::decor::run::Highlight" [label="uses"];
-  "runtime::perform_view::fn" -> "text::decor::run::fn" [label="uses"];
   "runtime::pointer::Mouse" -> "core::app::msg::Msg" [label="uses"];
   "runtime::pointer::Mouse" -> "core::app::target::Target" [label="has"];
   "runtime::pointer::Mouse" -> "core::app::target::Target" [label="uses"];
@@ -12740,39 +12800,6 @@ digraph app {
   "runtime::pointer::fn" -> "runtime::pointer::Mouse" [label="uses"];
   "runtime::pointer::fn" -> "text::select::Selection" [label="reads"];
   "runtime::pointer::fn" -> "text::select::Selection" [label="uses"];
-  "runtime::range_read::fn" -> "core::app::msg::Msg" [label="uses"];
-  "runtime::range_read::fn" -> "core::docs::large::Stamp" [label="reads"];
-  "runtime::range_read::fn" -> "core::docs::large::Stamp" [label="uses"];
-  "runtime::range_read::fn" -> "core::docs::large::Check" [label="reads"];
-  "runtime::range_read::fn" -> "core::docs::large::Check" [label="uses"];
-  "runtime::range_read::fn" -> "core::docs::large::Failure" [label="uses"];
-  "runtime::range_read::fn" -> "core::docs::large::Cmd" [label="uses"];
-  "runtime::range_read::fn" -> "core::docs::large::News" [label="uses"];
-  "runtime::range_read::fn" -> "runtime::abort::fn" [label="uses"];
-  "runtime::range_read::fn" -> "runtime::block_sum::Sum" [label="uses"];
-  "runtime::range_read::fn" -> "runtime::large_save::fn" [label="uses"];
-  "runtime::range_read::fn" -> "runtime::range_scan::fn" [label="uses"];
-  "runtime::range_read::fn" -> "text::windows::Read" [label="reads"];
-  "runtime::range_scan::fn" -> "core::docs::large::Stamp" [label="reads"];
-  "runtime::range_scan::fn" -> "core::docs::large::Stamp" [label="uses"];
-  "runtime::range_scan::fn" -> "core::docs::large::Scan" [label="reads"];
-  "runtime::range_scan::fn" -> "core::docs::large::Scan" [label="uses"];
-  "runtime::range_scan::fn" -> "core::docs::large::Failure" [label="uses"];
-  "runtime::range_scan::fn" -> "runtime::abort::fn" [label="uses"];
-  "runtime::range_scan::fn" -> "runtime::block_sum::Sum" [label="uses"];
-  "runtime::range_scan::fn" -> "runtime::range_read::fn" [label="uses"];
-  "runtime::range_scan::fn" -> "runtime::range_scan::Going" [label="reads"];
-  "runtime::range_scan::fn" -> "runtime::range_scan::Going" [label="uses"];
-  "runtime::range_scan::fn" -> "runtime::range_scan::Found" [label="uses"];
-  "runtime::range_scan::fn" -> "text::windows::index::LineIndex" [label="reads"];
-  "runtime::range_scan::fn" -> "text::windows::index::LineIndex" [label="uses"];
-  "runtime::range_scan::Going" -> "core::docs::large::Stamp" [label="uses"];
-  "runtime::range_scan::Going" -> "core::docs::large::Scan" [label="uses"];
-  "runtime::range_scan::Going" -> "runtime::block_sum::Sum" [label="has"];
-  "runtime::range_scan::Going" -> "runtime::block_sum::Sum" [label="reads"];
-  "runtime::range_scan::Going" -> "text::windows::index::LineIndex" [label="has"];
-  "runtime::range_scan::Going" -> "text::windows::index::LineIndex" [label="reads"];
-  "runtime::range_scan::Found" -> "core::docs::large::Scan" [label="has"];
   "runtime::services::Services" -> "agent::fn" [label="uses"];
   "runtime::services::Services" -> "agent::AgentHandle" [label="has"];
   "runtime::services::Services" -> "agent::AgentHandle" [label="uses"];
@@ -12802,10 +12829,10 @@ digraph app {
   "runtime::services::Services" -> "runtime::copy_worker::Copying" [label="has"];
   "runtime::services::Services" -> "runtime::copy_worker::Copying" [label="reads"];
   "runtime::services::Services" -> "runtime::copy_worker::Copying" [label="uses"];
-  "runtime::services::Services" -> "runtime::find::fn" [label="uses"];
-  "runtime::services::Services" -> "runtime::find::worker::Settings" [label="uses"];
-  "runtime::services::Services" -> "runtime::find::worker::Worker" [label="has"];
-  "runtime::services::Services" -> "runtime::find::worker::Worker" [label="uses"];
+  "runtime::services::Services" -> "runtime::docs::find::fn" [label="uses"];
+  "runtime::services::Services" -> "runtime::docs::find::worker::Settings" [label="uses"];
+  "runtime::services::Services" -> "runtime::docs::find::worker::Worker" [label="has"];
+  "runtime::services::Services" -> "runtime::docs::find::worker::Worker" [label="uses"];
   "runtime::services::Services" -> "runtime::media::music::Speaker" [label="has"];
   "runtime::services::Services" -> "runtime::media::music::Speaker" [label="uses"];
   "runtime::services::Services" -> "runtime::media::perform_music::fn" [label="uses"];
@@ -12905,13 +12932,6 @@ digraph app {
   "runtime::syntax_watch::fn" -> "runtime::sink::Sink" [label="uses"];
   "runtime::syntax_watch::fn" -> "runtime::sources::fn" [label="uses"];
   "runtime::syntax_watch::fn" -> "runtime::syntax_load::fn" [label="uses"];
-  "runtime::tab_whose::fn" -> "core::docs::tabs::whose::Facts" [label="uses"];
-  "runtime::tab_whose::fn" -> "core::docs::tabs::whose::Nested" [label="uses"];
-  "runtime::tab_whose::fn" -> "core::docs::tabs::whose::Files" [label="reads"];
-  "runtime::tab_whose::fn" -> "core::docs::tabs::whose::Files" [label="uses"];
-  "runtime::tab_whose::fn" -> "core::docs::tabs::News" [label="uses"];
-  "runtime::tab_whose::fn" -> "core::shared::latest::Ticket" [label="uses"];
-  "runtime::tab_whose::fn" -> "text::paths::fn" [label="uses"];
   "runtime::terminal::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::terminal::fn" -> "core::app::App" [label="uses"];
   "runtime::terminal::fn" -> "core::app::msg::Msg" [label="uses"];
@@ -13047,26 +13067,6 @@ digraph app {
   "runtime::tree_git::fn" -> "runtime::tree_walk::Walk" [label="uses"];
   "runtime::tree_git::fn" -> "runtime::tree_walk::Walked" [label="uses"];
   "runtime::tree_git::fn" -> "setup::sync::git::fn" [label="uses"];
-  "runtime::tree_git_base::fn" -> "core::docs::base_pick::git::Cmd" [label="uses"];
-  "runtime::tree_git_base::fn" -> "core::docs::base_pick::git::Answer" [label="uses"];
-  "runtime::tree_git_base::fn" -> "core::docs::base_pick::git::Found" [label="uses"];
-  "runtime::tree_git_base::fn" -> "core::docs::base_pick::Msg" [label="uses"];
-  "runtime::tree_git_base::fn" -> "setup::sync::git::fn" [label="uses"];
-  "runtime::tree_git_base::fn" -> "text::git_ref::fn" [label="uses"];
-  "runtime::tree_git_read::fn" -> "core::docs::base_pick::git::Found" [label="uses"];
-  "runtime::tree_git_read::fn" -> "core::shared::tree::base::Rev" [label="uses"];
-  "runtime::tree_git_read::fn" -> "core::shared::tree::base::BaseSaid" [label="reads"];
-  "runtime::tree_git_read::fn" -> "core::shared::tree::base::BaseSaid" [label="uses"];
-  "runtime::tree_git_read::fn" -> "core::shared::tree::base::AtBase" [label="reads"];
-  "runtime::tree_git_read::fn" -> "core::shared::tree::base::AtBase" [label="uses"];
-  "runtime::tree_git_read::fn" -> "repo::fn" [label="uses"];
-  "runtime::tree_git_read::fn" -> "runtime::tree_git::fn" [label="uses"];
-  "runtime::tree_git_read::fn" -> "runtime::tree_git_base::fn" [label="uses"];
-  "runtime::tree_git_read::fn" -> "runtime::tree_git_read::Entry" [label="uses"];
-  "runtime::tree_git_read::fn" -> "runtime::tree_git_submodule::fn" [label="uses"];
-  "runtime::tree_git_read::fn" -> "setup::sync::git::fn" [label="uses"];
-  "runtime::tree_git_read::fn" -> "text::git_ref::fn" [label="uses"];
-  "runtime::tree_git_read::fn" -> "text::worktree::fn" [label="uses"];
   "runtime::tree_git_submodule::fn" -> "core::shared::tree::worktree::Change" [label="uses"];
   "runtime::tree_git_submodule::fn" -> "runtime::tree_git::fn" [label="uses"];
   "runtime::tree_git_submodule::fn" -> "runtime::tree_git_submodule::Link" [label="reads"];

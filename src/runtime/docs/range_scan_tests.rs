@@ -1,4 +1,5 @@
 use super::{Failure, File, LineIndex, Path, Scan, SeekFrom, Sum, scan, scan_open, stamp};
+use crate::runtime::abort;
 use crate::test_folder;
 use crate::testing::waits;
 use crate::text::windows::BLOCK;
@@ -176,7 +177,7 @@ fn a_file_that_grows_during_its_scan_has_more() {
 fn a_cancelled_scan_stops() {
     let path = file_with("zendo-range-scan-stop", &long(1, 100));
     let flag = Arc::new(AtomicBool::new(true));
-    let answer = super::super::abort::running(Some(flag), || scan(&path, None, &[]));
+    let answer = abort::running(Some(flag), || scan(&path, None, &[]));
     assert_eq!(
         answer.err(),
         Some(Failure::Failed("the scan was cancelled".into()))

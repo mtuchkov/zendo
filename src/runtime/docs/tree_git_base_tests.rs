@@ -7,6 +7,7 @@ use crate::core::shared::tree::base::{AtBase, BaseSaid, Rev};
 use crate::core::shared::tree::worktree;
 use crate::runtime::perform;
 use crate::runtime::test_folder;
+use crate::runtime::tree_git;
 use std::ffi::OsStr;
 #[cfg(unix)]
 use std::os::unix::fs as unix_fs;
@@ -93,7 +94,7 @@ fn a_name_is_a_branch_or_a_missing_branch() {
 #[test]
 fn a_rev_expression_or_an_invalid_name_is_no_branch() {
     let d = repo("invalid");
-    let id = super::super::tree_git::base(&d, Some("main")).unwrap();
+    let id = tree_git::base(&d, Some("main")).unwrap();
     for name in [
         "-x",
         "a..b",
@@ -130,19 +131,12 @@ fn no_choice_counts_from_main_or_origin_main() {
             "topic",
         ],
     );
-    assert_eq!(
-        super::super::tree_git::default_base(&d.join(".worktrees/1")),
-        "main"
-    );
-    assert_eq!(
-        super::super::tree_git::default_base(&d),
-        "main",
-        "no origin/main"
-    );
+    assert_eq!(tree_git::default_base(&d.join(".worktrees/1")), "main");
+    assert_eq!(tree_git::default_base(&d), "main", "no origin/main");
     git(&d, &["update-ref", "refs/remotes/origin/main", "main"]);
-    assert_eq!(super::super::tree_git::default_base(&d), "origin/main");
+    assert_eq!(tree_git::default_base(&d), "origin/main");
     assert_eq!(
-        super::super::tree_git::default_base(&d.join(".worktrees/1")),
+        tree_git::default_base(&d.join(".worktrees/1")),
         "main",
         "a worktree keeps main"
     );
@@ -152,7 +146,7 @@ fn no_choice_counts_from_main_or_origin_main() {
             .collect::<Vec<_>>()
     };
     assert_eq!(
-        names(super::super::tree_git::changes(&d.join(".worktrees/1"), None).unwrap()),
+        names(tree_git::changes(&d.join(".worktrees/1"), None).unwrap()),
         ["a.md"]
     );
     let _ = std_fs::remove_dir_all(&d);
@@ -222,13 +216,11 @@ fn the_changes_count_from_the_chosen_branch() {
             .collect::<Vec<_>>()
     };
     assert_eq!(
-        names(super::super::tree_git::changes(&d, Some("main")).unwrap()),
+        names(tree_git::changes(&d, Some("main")).unwrap()),
         ["a.md"]
     );
     assert!(
-        super::super::tree_git::changes(&d, Some("topic"))
-            .unwrap()
-            .is_empty(),
+        tree_git::changes(&d, Some("topic")).unwrap().is_empty(),
         "no change against its own branch"
     );
     let _ = std_fs::remove_dir_all(&d);
@@ -238,8 +230,8 @@ fn the_changes_count_from_the_chosen_branch() {
 #[test]
 fn the_recap_diff_counts_from_the_chosen_branch() {
     let d = repo("recap");
-    assert!(super::super::tree_git::diff(&d, 100_000, Some("refs/heads/main")).contains("+topic"));
-    assert!(super::super::tree_git::diff(&d, 100_000, Some("refs/heads/topic")).is_empty());
+    assert!(tree_git::diff(&d, 100_000, Some("refs/heads/main")).contains("+topic"));
+    assert!(tree_git::diff(&d, 100_000, Some("refs/heads/topic")).is_empty());
     let _ = std_fs::remove_dir_all(&d);
 }
 

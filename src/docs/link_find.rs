@@ -1,6 +1,6 @@
 //! The target of a link (docs/zendo/panes/links.md, ADR 0031): where its targets are, and the
-//! headings of a markdown text. The parser gives the candidates at the cursor, and the
-//! runtime opens the first whose target exists (`runtime::link_resolve`); the core reads no file.
+//! headings of a markdown text. The parser gives the candidates at the cursor, and the runtime
+//! opens the first whose target exists (`runtime::docs::link_resolve`); the core reads no file.
 use std::path::{Path, PathBuf};
 
 /// Where the targets of a text are: the folders of a relative path in order, the notes, the home

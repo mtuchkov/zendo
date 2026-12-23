@@ -651,35 +651,35 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `runtime::clock` | 0.00 | 0 | 1 | core/shared: At |
 | `runtime::codenav::lsp_servers` | 0.00 | 0 | 18 | core/codenav: Sub; core/lsp: Key.checkout, Key.language, Looked, LspCmd, News, Run, Run.clone, Run.key, Wanted, Wanted.command, Wanted.limits, Wanted.options, Wanted.run; core/root: Sub; core/shared: Cmd, Language; lsp: Start, lsp::detect::fn; runtime: Server, Sink, Sink.clone, Sink.send, runtime::codenav::lsp_client::fn; setup: setup::config::agent_env::fn, setup::config::lsp_choice::fn |
 | `runtime::disk_look` | 0.00 | 0 | 10 | atomic: atomic::in_place::fn, atomic::lock::fn; core/shared: Look, Look.branches, Look.exist, Look.notes, Look.number, Look.open, Look.root, Look.sessions, Look.stamp, Seen, Stamp; docs: docs::notes::fn, docs::structure::fn, docs::tree::worktree::fn; repo: repo::fn; text: text::zendo_dir::fn |
+| `runtime::docs::find::file` | 0.00 | 0 | 6 | core/shared: Ask, Hit, Hit.count, Hit.exact, Hit.snippets, Snippet; docs: docs::notes::fn, docs::search_lines::fn; text: text::note_names::fn |
+| `runtime::docs::large_save` | 0.00 | 0 | 16 | atomic: Step, atomic::in_place::fn, atomic::lock::fn; core/large: Base, Base.block, Draft, Saved, Stamp.len, Written; core/shared: BaseHash, Sized, Waiting; runtime: Over, Sum, runtime::docs::perform_files::fn, runtime::write_locked::fn; text: Edits.apply |
+| `runtime::docs::link_resolve` | 0.00 | 0 | 7 | atomic: atomic::in_place::fn; core/link_open: Opening; docs: Bases, Bases.dirs, Bases.doc, Bases.home, Bases.notes, docs::link_find::fn; text: Found, Target, text::link_ref::fn |
+| `runtime::docs::perform_backup` | 0.00 | 0 | 14 | atomic: Locked, atomic::lock::fn; core/conflicts: Cmd, Found, News, Side, Version, Version.hash, Versions, Versions.backup, Versions.file; core/shared: BaseHash, FileOp, Refusal; core/writes: News; runtime: Context, Context.large, Context.locks, runtime::perform_settings::fn |
+| `runtime::docs::perform_docs` | 0.00 | 0 | 34 | core/chat_input: Cmd, News; core/conflicts: News.into; core/docs: Cmd, News; core/editor: Cmd, News, News.into; core/find: Cmd, News; core/jobs: Cmd, Msg; core/large: News.into; core/library: Cmd, News, News.into; core/tabs: Cmd, News.into; core/tree: Cmd, News, News.into; core/work: News.into; docs: docs::disk::fn, docs::notes::fn, docs::tree::fn; runtime: Context, Context.global_ignore, Context.large, Context.locks, Context.opener, Context.root, runtime::disk_look::fn, runtime::docs::perform_backup::fn, runtime::docs::perform_files::fn, runtime::docs::perform_view::fn, runtime::docs::range_read::fn, runtime::docs::tab_whose::fn, runtime::tree_git::fn; text: text::clipboard::fn, text::fnv::fn, text::note_hash::fn, text::shared::fn |
+| `runtime::docs::perform_files` | 0.00 | 0 | 27 | atomic: Locked, atomic::in_place::fn, atomic::stop::fn; core/find: News; core/library: News; core/shared: AtBase.text, BaseHash, FileOp, Note, Refusal, Source, Ticket, Visible, Wrap; core/writes: Cmd, News; docs: docs::disk::fn, docs::notes::fn; runtime: Context, Context.large, Context.locks, Context.placed, Over, runtime::docs::perform_backup::fn, runtime::docs::tree_git_read::fn, runtime::write_locked::fn; text: Kept, Shared.clone, text::code::fn, text::markdown::fn |
+| `runtime::docs::perform_link` | 0.00 | 0 | 8 | core/link_open: Cmd, CodeLine.every, CodeLine.hashes, CodeLine.lang, CodeLine.line, LinkAsk, LinkAsk.dirs, LinkAsk.doc, LinkAsk.found, LinkAsk.notes, News, Opening; docs: Bases; runtime: Context, Context.decor, Context.opener, runtime::docs::link_resolve::fn |
+| `runtime::docs::perform_view` | 0.00 | 0 | 13 | core/work: Cmd, Diffed, News; docs: Delta.added, Delta.is_empty, Delta.removed, docs::delta::fn; runtime: Context, Context.decor, runtime::docs::tree_git_read::fn; text: DeltaText.label, DeltaText.new, DeltaText.old, DeltaText.rel, Diff, DiffAsk, DiffAsk.key, DiffAsk.label, DiffAsk.new, DiffAsk.old, DiffAsk.path, DiffAsk.width, Filled, Highlight, text::decor::run::fn |
+| `runtime::docs::range_read` | 0.00 | 0 | 11 | core/large: Check, Check.block, Check.first, Check.stamp, Check.sums, Cmd, Failure, News, Stamp, Stamp.file, Stamp.len; core/root: Msg; runtime: Sum, runtime::abort::fn, runtime::docs::large_save::fn, runtime::docs::range_scan::fn; text: Read.bytes |
+| `runtime::docs::tab_whose` | 0.00 | 0 | 6 | core/shared: Ticket; core/tabs: Facts, Files, Files.checkout, Files.tabs, Nested, News; text: text::paths::fn |
+| `runtime::docs::tree_git_base` | 0.00 | 0 | 6 | core/base_pick: Answer, Cmd, Found, Msg; setup: setup::sync::git::fn; text: text::git_ref::fn |
 | `runtime::driver` | 0.00 | 0 | 78 | core/agent: Cmd, Msg, Sub; core/attention: Msg; core/background: Msg; core/chat_input: Msg; core/conflicts: Cmd; core/docs: Cmd, EditorPlain, FindPlain, LibraryPlain, PlainMsg, TreePlain, WorkPlain; core/editor: Msg, PlainMsg; core/find: Cmd; core/leaving: Leaving.pgids, Msg; core/library: Msg, News; core/link: Cmd; core/music: Msg; core/pointer: Msg; core/rekey: Cmd; core/root: App, Cmd, Config, Config.agent_env, Config.root, Config.user_config, Machine, Msg, SafeCmd, Sub, Target, core::app::count::fn, core::app::find::fn, core::app::fit::fn, core::app::lsp::fn, core::app::new::fn, core::app::query::fn, core::app::side_info::fn, core::app::step::fn, core::app::sub::fn; core/shared: AgentEnv.sources, At, At.instant, At.local, Event, FileRequest, Focus; core/status: Msg; core/terms_io: Msg, TermCmd; core/tips: Msg; core/transcript: Msg; core/tree: Msg; core/writes: News; runtime: BoardEye, BoardEye.look, Context, Context.clone, Context.decor, Context.locks, Context.opener, Cursor, Cursor.batch, Mouse.message, Mouse.place_of, Mouse.show, PtySubs, PtySubs.sync, Screen, Services, Services.poll, Services.screens, Services.servers, Services.stop_agent, Services.take, Services.telemetry, Services.tell_terms, Services.term_news, Services.terminal_printed, Services.terminal_text, Services.wait, Terminal, Terminal.copied, Terminal.frame, Terminal.mouse, Terminal.take, runtime::clock::fn, runtime::disk_look::fn, runtime::fn, runtime::perform::fn, runtime::sources_polled::fn, runtime::syntax_load::fn, runtime::terminal::fn, runtime::writer::fn; setup: Layered.cfg, UserConfig.highlight, setup::config::fn, setup::config::layers::fn; telemetry: Telemetry, Telemetry.finish; text: Decor |
 | `runtime::driver::steps` | 0.00 | 0 | 6 | core/copies: Cmd; core/pointer: Msg; core/root: Cmd, SafeCmd; runtime: Mouse, runtime::pointer::fn |
 | `runtime::driver_screen` | 0.00 | 0 | 7 | core/rekey: FloatButton, KeyTarget; core/root: Target; core/shared: Focus, View; runtime: Mouse, Mouse.place_of, Mouse.places; text: Region |
 | `runtime::executor::stop` | 0.00 | 0 | 3 | core/root: Cmd, Msg; runtime: Context |
 | `runtime::exit_words` | 0.00 | 0 | 5 | core/docs: Docs.moves_waiting, Docs.texts_in_no_file, Docs.writes, Docs.writes_held_by_moves; core/root: App, core::app::query::fn; core/writes: View.failed, View.running, Writes.view |
-| `runtime::find::file` | 0.00 | 0 | 6 | core/shared: Ask, Hit, Hit.count, Hit.exact, Hit.snippets, Snippet; docs: docs::notes::fn, docs::search_lines::fn; text: text::note_names::fn |
-| `runtime::large_save` | 0.00 | 0 | 16 | atomic: Step, atomic::in_place::fn, atomic::lock::fn; core/large: Base, Base.block, Draft, Saved, Stamp.len, Written; core/shared: BaseHash, Sized, Waiting; runtime: Over, Sum, runtime::perform_files::fn, runtime::write_locked::fn; text: Edits.apply |
 | `runtime::line_scan` | 0.00 | 0 | 1 | text: LineIndex |
-| `runtime::link_resolve` | 0.00 | 0 | 7 | atomic: atomic::in_place::fn; core/link_open: Opening; docs: Bases, Bases.dirs, Bases.doc, Bases.home, Bases.notes, docs::link_find::fn; text: Found, Target, text::link_ref::fn |
 | `runtime::media::music::output` | 0.00 | 0 | 3 | runtime: Control, Synth, runtime::media::music::fn |
 | `runtime::media::perform_music` | 0.00 | 0 | 4 | core/music: Cmd, Output; runtime: Control.report, Speaker |
-| `runtime::perform_backup` | 0.00 | 0 | 14 | atomic: Locked, atomic::lock::fn; core/conflicts: Cmd, Found, News, Side, Version, Version.hash, Versions, Versions.backup, Versions.file; core/shared: BaseHash, FileOp, Refusal; core/writes: News; runtime: Context, Context.large, Context.locks, runtime::perform_settings::fn |
-| `runtime::perform_docs` | 0.00 | 0 | 34 | core/chat_input: Cmd, News; core/conflicts: News.into; core/docs: Cmd, News; core/editor: Cmd, News, News.into; core/find: Cmd, News; core/jobs: Cmd, Msg; core/large: News.into; core/library: Cmd, News, News.into; core/tabs: Cmd, News.into; core/tree: Cmd, News, News.into; core/work: News.into; docs: docs::disk::fn, docs::notes::fn, docs::tree::fn; runtime: Context, Context.global_ignore, Context.large, Context.locks, Context.opener, Context.root, runtime::disk_look::fn, runtime::perform_backup::fn, runtime::perform_files::fn, runtime::perform_view::fn, runtime::range_read::fn, runtime::tab_whose::fn, runtime::tree_git::fn; text: text::clipboard::fn, text::fnv::fn, text::note_hash::fn, text::shared::fn |
-| `runtime::perform_files` | 0.00 | 0 | 27 | atomic: Locked, atomic::in_place::fn, atomic::stop::fn; core/find: News; core/library: News; core/shared: AtBase.text, BaseHash, FileOp, Note, Refusal, Source, Ticket, Visible, Wrap; core/writes: Cmd, News; docs: docs::disk::fn, docs::notes::fn; runtime: Context, Context.large, Context.locks, Context.placed, Over, runtime::perform_backup::fn, runtime::tree_git_read::fn, runtime::write_locked::fn; text: Kept, Shared.clone, text::code::fn, text::markdown::fn |
 | `runtime::perform_fonts` | 0.00 | 0 | 8 | core/fonts: Cmd, Font, Msg; setup: Recipes, System, setup::fonts::catalog::fn, setup::fonts::fn, setup::fonts::recipe::fn |
-| `runtime::perform_link` | 0.00 | 0 | 8 | core/link_open: Cmd, CodeLine.every, CodeLine.hashes, CodeLine.lang, CodeLine.line, LinkAsk, LinkAsk.dirs, LinkAsk.doc, LinkAsk.found, LinkAsk.notes, News, Opening; docs: Bases; runtime: Context, Context.decor, Context.opener, runtime::link_resolve::fn |
 | `runtime::perform_settings` | 0.00 | 0 | 29 | agent: LightAsk, agent::api::ask::fn, agent::api::fn; core/conflicts: News; core/link: Cmd, Find, Find.env, Find.hints, Find.kind, Find.names, News, Question; core/rekey: Cmd, KeyTarget.action, KeyTarget.pane, KeysNow, Msg; core/root: Setting; core/shared: Api, Sources, Sources.profile; core/syntax_ask: Cmd, Msg; core/tips: Cmd, Msg; keys: Pane.name; runtime: Context, Context.locks, runtime::syntax_load::fn, runtime::uncovered::fn; setup: Layered.cfg, UserConfig, UserConfig.keymap, UserConfig.keymap_in, UserConfig.tips, setup::config::file_choice::fn, setup::config::fn, setup::config::keys_write::fn, setup::config::layers::fn |
-| `runtime::perform_view` | 0.00 | 0 | 13 | core/work: Cmd, Diffed, News; docs: Delta.added, Delta.is_empty, Delta.removed, docs::delta::fn; runtime: Context, Context.decor, runtime::tree_git_read::fn; text: DeltaText.label, DeltaText.new, DeltaText.old, DeltaText.rel, Diff, DiffAsk, DiffAsk.key, DiffAsk.label, DiffAsk.new, DiffAsk.old, DiffAsk.path, DiffAsk.width, Filled, Highlight, text::decor::run::fn |
-| `runtime::range_read` | 0.00 | 0 | 11 | core/large: Check, Check.block, Check.first, Check.stamp, Check.sums, Cmd, Failure, News, Stamp, Stamp.file, Stamp.len; core/root: Msg; runtime: Sum, runtime::abort::fn, runtime::large_save::fn, runtime::range_scan::fn; text: Read.bytes |
-| `runtime::services` | 0.00 | 0 | 32 | agent: AgentHandle, agent::fn; core/agent: Cmd; core/codenav: Cmd; core/docs: Cmd; core/find: Cmd, News, WorkerCmd; core/link: Cmd; core/lsp: LspCmd; core/media: Cmd; core/music: Msg; core/root: Cmd, Msg, SafeCmd, Sub; core/shared: Event; core/terms_io: News, TermCmd; runtime: Copying, Copying.take, JournalWorker, Ptys, Servers, Servers.finish, Servers.send, Servers.sync, Settings, Sink, Speaker, Worker, runtime::find::fn, runtime::media::perform_music::fn; session: Resume, Sessions, Sessions.finish, Sessions.news, Sessions.notify, Sessions.open, Sessions.open_shell, Sessions.paste, Sessions.printed, Sessions.put, Sessions.screens, Sessions.scroll, Sessions.size, Sessions.stop_all, Sessions.tell, Sessions.text, Sessions.watch, Sessions.write; telemetry: Telemetry, Telemetry.finish_until, Telemetry.record, Telemetry.tick |
+| `runtime::services` | 0.00 | 0 | 32 | agent: AgentHandle, agent::fn; core/agent: Cmd; core/codenav: Cmd; core/docs: Cmd; core/find: Cmd, News, WorkerCmd; core/link: Cmd; core/lsp: LspCmd; core/media: Cmd; core/music: Msg; core/root: Cmd, Msg, SafeCmd, Sub; core/shared: Event; core/terms_io: News, TermCmd; runtime: Copying, Copying.take, JournalWorker, Ptys, Servers, Servers.finish, Servers.send, Servers.sync, Settings, Sink, Speaker, Worker, runtime::docs::find::fn, runtime::media::perform_music::fn; session: Resume, Sessions, Sessions.finish, Sessions.news, Sessions.notify, Sessions.open, Sessions.open_shell, Sessions.paste, Sessions.printed, Sessions.put, Sessions.screens, Sessions.scroll, Sessions.size, Sessions.stop_all, Sessions.tell, Sessions.text, Sessions.watch, Sessions.write; telemetry: Telemetry, Telemetry.finish_until, Telemetry.record, Telemetry.tick |
 | `runtime::sink` | 0.00 | 0 | 2 | core/root: Msg |
 | `runtime::syntax_watch` | 0.00 | 0 | 4 | core/syntax_ask: Msg; runtime: Sink, runtime::sources::fn, runtime::syntax_load::fn |
-| `runtime::tab_whose` | 0.00 | 0 | 6 | core/shared: Ticket; core/tabs: Facts, Files, Files.checkout, Files.tabs, Nested, News; text: text::paths::fn |
 | `runtime::terminal` | 0.00 | 0 | 28 | core/leaving: Msg; core/root: App, Cmd, Msg, core::app::query::fn, core::app::step::fn, core::app::sub::fn, core::app::wake::fn; core/shared: At; runtime: Executor, Exit, Hold, Input, Input.event, Input.read, Mouse, Redraw, Restore, Screen, Screen.writes, Sink, Start, Start.given_up, Start.music, Writes, Writes.on_way, Written, runtime::budget::fn, runtime::clock::fn, runtime::executor::fn, runtime::exit::fn, runtime::terminal::frame::fn, runtime::terminal::start::fn, runtime::tty::fn |
 | `runtime::terminal::caret` | 0.00 | 0 | 1 | core/root: Caret, Caret.block, Caret.color |
 | `runtime::terminal::effects` | 0.00 | 0 | 12 | core/attention: SafeCmd; core/copies: Cmd; core/fonts: SafeCmd; core/look: SafeCmd; core/media: SafeCmd; core/root: Cmd, SafeCmd; runtime: Bytes, Executor, runtime::pointer::fn, runtime::terminal::sound::fn; text: text::clipboard::fn |
 | `runtime::terminal::modes` | 0.00 | 0 | 4 | core/root: App, Caret, core::ui::caret::fn; runtime: runtime::terminal::caret::fn |
 | `runtime::tree_git` | 0.00 | 0 | 12 | atomic: atomic::in_place::fn; core/shared: Change, ChangeKind, Made, Scan, Scan.root, Scan.want, Scanned, Scanned.against, Scanned.changes, Scanned.scan, Scanned.with_made, Want; docs: docs::tree::fn; runtime: Link, Walk, Walked; setup: setup::sync::git::fn |
-| `runtime::tree_git_base` | 0.00 | 0 | 6 | core/base_pick: Answer, Cmd, Found, Msg; setup: setup::sync::git::fn; text: text::git_ref::fn |
 | `session::stops` | 0.00 | 0 | 1 | session: session::teller::fn |
 | `setup::codex_trust` | 0.00 | 0 | 3 | atomic: atomic::update::fn; text: text::answers::fn, text::codex_hooks::fn |
 | `setup::config::agent_env` | 0.00 | 0 | 7 | core/shared: AgentEnv; repo: Limits, repo::fn; setup: UserConfig, UserConfig.profile_dirs, UserConfig.profiles, UserConfig.system_ca, setup::config::envrc::fn, setup::config::layers::fn, setup::config::trust::fn |
@@ -767,7 +767,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `core::app::chat_view` | 0.04 | 1 | 25 | core/root: Asked, Asked.moves, Asked.places, Asked.then, Follow, Freeze, Freeze.again, Freeze.holds, Freeze.key, Freeze.moved, Freeze.peek, Freeze.refreeze, Freeze.rows, Freeze.take, Kept, Live, Live.after, Live.at, Live.names, Msg, Out, Places, Refreeze, Round, Shown, Shown.is_empty, Shown.len, Shown.place_of, Shown.row_of, Then, Transcript, Transcript.cursor, Transcript.drag_to, Transcript.enter_at, Transcript.focus, Transcript.go_to_end, Transcript.go_to_last_text, Transcript.key, Transcript.move_rows, Transcript.on, Transcript.place, Transcript.places, Transcript.put, Transcript.selection, Transcript.set_free, Transcript.show_rows, Transcript.unselect, core::app::chat_view::follow::fn; core/shared: At; core/transcript: RowPlace, Threads, Threads.get, core::agent::transcript::laid::follow::fn; text: Row, text::select::fn |
 | `core::ui::layers` | 0.04 | 1 | 24 | core/docs: Docs.float_rect_in; core/editor: Pass; core/root: App, Body, Overlay, Overlays.bottom_up, Overlays.over, Rows, core::app::info::fn, core::app::query::fn, core::app::syntax_question::fn, core::app::undo::fn, core::ui::base_pick::fn, core::ui::chip_view::fn, core::ui::codex_trust::fn, core::ui::conflict::fn, core::ui::find::fn, core::ui::overlay_keys::fn, core::ui::overlays::fn, core::ui::rekey::fn, core::ui::tips::fn, core::ui::watch_limit::fn; core/shared: Focus |
 | `core::ui::tree` | 0.04 | 1 | 24 | core/agent: Agent.writes_recap_of; core/docs: Docs.library_view, Docs.tree_view; core/library: View.marked; core/root: App, App.keys, FilterOf, Frame, Frame.tree_fold, Frame.tree_moves, Frame.tree_rows, HeadNames, RowsOf, core::app::info::fn, core::app::query::fn, core::ui::field::fn, core::ui::tree_head::fn, core::ui::tree_rows::fn, core::ui::tree_strip::fn; core/shared: Focus, Names.agent, Row, State.files, State.session, Theme, Theme.dim, Theme.fg, Theme.line, Theme.panel, Theme.sel, View; core/tree: View, View.about, View.base, View.changes, View.changes_dir, View.changes_shown, View.current, View.deleted, View.error, View.extensions, View.files, View.filter, View.label, View.main_checkout, View.project, View.regex, View.rows, View.rules, View.scanning, View.scroll, View.sel, View.view, View.walking, View.worktree, View.worktree_view; keys: Keymap.first, Keymap.hint, Keymap.key, Pane |
-| `runtime::perform` | 0.04 | 2 | 47 | core/agent: Cmd, Msg; core/agent_log: Cmd, Msg; core/background: Cmd, Msg; core/chat_input: News.into; core/codenav: Cmd; core/codex_trust: Msg; core/copies: Msg; core/fonts: Msg; core/jobs: Msg.into; core/leaving: Cmd, Msg; core/look: Cmd; core/root: Cmd, Msg, Own, PasteInto, SafeCmd, Saved; core/shared: FileOp, LogFailure, OwnText.made, Refusal; core/side_chats: Told.into; procs: procs::fn; runtime: Placed, runtime::agent::perform_forks::fn, runtime::codenav::lsp_servers::fn, runtime::perform_backup::fn, runtime::perform_docs::fn, runtime::perform_files::fn, runtime::perform_fonts::fn, runtime::perform_link::fn, runtime::perform_settings::fn, runtime::perform_view::fn, runtime::tree_git_base::fn; setup: setup::logs::fn, setup::state::fn; text: Decor, text::clipboard::fn, text::windows::fn, text::zendo_dir::fn |
+| `runtime::perform` | 0.04 | 2 | 47 | core/agent: Cmd, Msg; core/agent_log: Cmd, Msg; core/background: Cmd, Msg; core/chat_input: News.into; core/codenav: Cmd; core/codex_trust: Msg; core/copies: Msg; core/fonts: Msg; core/jobs: Msg.into; core/leaving: Cmd, Msg; core/look: Cmd; core/root: Cmd, Msg, Own, PasteInto, SafeCmd, Saved; core/shared: FileOp, LogFailure, OwnText.made, Refusal; core/side_chats: Told.into; procs: procs::fn; runtime: Placed, runtime::agent::perform_forks::fn, runtime::codenav::lsp_servers::fn, runtime::docs::perform_backup::fn, runtime::docs::perform_docs::fn, runtime::docs::perform_files::fn, runtime::docs::perform_link::fn, runtime::docs::perform_view::fn, runtime::docs::tree_git_base::fn, runtime::perform_fonts::fn, runtime::perform_settings::fn; setup: setup::logs::fn, setup::state::fn; text: Decor, text::clipboard::fn, text::windows::fn, text::zendo_dir::fn |
 | `core::app::code_nav::comments` | 0.05 | 1 | 22 | core/codenav: CodeNav.ready, CodeNav.serves, Msg; core/docs: Docs.float_open, Docs.held_version, Docs.library_view, Docs.read_comments, Docs.read_document_path, Docs.read_line_count, Docs.read_row_text, Docs.read_scroll, Docs.read_shows_comment, Docs.read_to_source, Docs.writing, Msg; core/editor: Comments, Msg, Pass; core/library: View.current, View.opening, View.peek; core/root: App, App.codenav, App.docs, Commands, ScreenLayout.main, ScreenLayout.note_area, core::app::codenav::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::read::large::fn, core::ui::read_plan::fn, core::ui::screen::fn; text: text::code::fn, text::link_ref::fn, text::select::fn |
 | `core::app::say` | 0.05 | 1 | 22 | core/agent: Msg; core/chat_input: Msg; core/docs: Docs.edit_cursor, Docs.edit_lines, Docs.edit_selected_text, Docs.edit_selection, Docs.float_open, Docs.read_cursor, Docs.read_to_source, Docs.writing, Msg; core/editor: Msg, Pass, Say; core/root: App, App.docs, App.focus, Commands, core::app::chat::fn, core::app::chat::inputs::fn, core::app::events::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::selection::fn, core::app::side_info::fn, core::ui::read_plan::fn; core/shared: Focus; text: text::code::fn |
 | `core::agent::transcript::lay` | 0.05 | 1 | 21 | core/root: core::ui::memo::fn; core/shared: Item, Items; core/transcript: core::agent::transcript::lay::chips::fn, core::agent::transcript::lay::questions::fn, core::agent::transcript::lay::steps::fn; text: Code, Code.paint, Hue, Ink, Lit, Rendered.lines, Rendered.rows, Row, Row.clock, Row.fill, Tone, text::ink::fn, text::markdown::fn, text::markdown::split::fn, text::markdown::wrap::fn, text::shell::fn |
@@ -799,7 +799,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `runtime::sources_polled` | 0.08 | 1 | 13 | board: Beat, Journal, board::fn; core/background: Msg; core/board_link: BoardWatch, BoardWatch.dir, BoardWatch.posts, BoardWatch.repo, BoardWatch.sessions, Msg; procs: procs::fn; runtime: Sink, runtime::sources::fn |
 | `core::docs::library::msg` | 0.08 | 2 | 25 | core/shared: FileOp, FileRequest, Look, Note, Other, Place, Refusal, Seen, StructureNow, Ticket, Visible, Wrap; text: Kept, Shared |
 | `core::docs::editor::reader` | 0.08 | 1 | 12 | core/editor: Flags, TextPlace, Texts, core::docs::editor::reader::select::fn, core::docs::editor::reader_place::fn; core/shared: core::shared::fn; text: Dir, Range, SoftStop, SoftStop.step, text::boxtable::fn |
-| `runtime::tree_git_read` | 0.08 | 1 | 12 | core/base_pick: Found; core/shared: AtBase, AtBase.said, AtBase.text, BaseSaid, BaseSaid.unread, Rev; repo: repo::fn; runtime: runtime::tree_git::fn, runtime::tree_git_base::fn, runtime::tree_git_submodule::fn; setup: setup::sync::git::fn; text: text::git_ref::fn, text::worktree::fn |
+| `runtime::docs::tree_git_read` | 0.08 | 1 | 12 | core/base_pick: Found; core/shared: AtBase, AtBase.said, AtBase.text, BaseSaid, BaseSaid.unread, Rev; repo: repo::fn; runtime: runtime::docs::tree_git_base::fn, runtime::tree_git::fn, runtime::tree_git_submodule::fn; setup: setup::sync::git::fn; text: text::git_ref::fn, text::worktree::fn |
 | `setup::doctor::fix` | 0.08 | 1 | 12 | atomic: atomic::fn, atomic::update::fn; core/shared: Structure, Structure.entries; docs: Issue, Report.issues, Report.parsed, docs::delta::fn, docs::structure::check::fn, docs::structure::fn; setup: Out, Paths, Paths.locks, Paths.root, setup::doctor::claude_task::fn |
 | `text::decor::chat` | 0.08 | 1 | 12 | text: Ask, Chunks, Decor, Lit, Mark, Rendered, Rendered.code, Rendered.lines, Rendered.starts, Row, text::decor::fn, text::markdown::fence::fn |
 | `core::codenav::msgs` | 0.09 | 2 | 23 | core/lsp: Held, Msg, News, Other, Seen, Want; core/nav: Landed, Msg, Seen; core/shared: At, Here, Kind, Name, Place.column, Place.line, Place.path, Symbol, Symbol.item, Symbol.name, Symbol.place; text: Row |
@@ -834,7 +834,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `core::docs::editor::read` | 0.12 | 1 | 8 | core/editor: Geometry, Geometry.note, Geometry.text, Out, PlainMsg, Reader, Reader.anchor_changed, Reader.cursor, Reader.forget_place, Reader.off_notes, TextPlace, Texts, Writer |
 | `lsp::symbols` | 0.12 | 1 | 8 | core/shared: Access, CallItem, Encoding, Occurrence, Place, Symbol, core::shared::lsp::position::fn |
 | `runtime::copy_worker` | 0.12 | 1 | 8 | core/copies: Cmd, Msg; core/root: Cmd; runtime: Sink, Sink.clone, runtime::perform::fn |
-| `runtime::find` | 0.12 | 1 | 8 | atomic: atomic::in_place::fn; core/shared: Ask, Hit; runtime: Compiled, runtime::find::read::fn; text: CodeKinds, CodeKinds.is_code |
+| `runtime::docs::find` | 0.12 | 1 | 8 | atomic: atomic::in_place::fn; core/shared: Ask, Hit; runtime: Compiled, runtime::docs::find::read::fn; text: CodeKinds, CodeKinds.is_code |
 | `runtime::media::music::synth::drums` | 0.12 | 2 | 16 | runtime: Bands.band, Bands.high, Env, Env.active, Env.busy, Env.hit, Env.tick, Osc, Osc.set, Osc.step, Rng, Svf, Svf.clear, Svf.tick, Voice, runtime::media::music::synth::dsp::fn |
 | `runtime::sources` | 0.12 | 5 | 40 | core/agent: Sub; core/background: Msg; core/board_link: BoardWatch, BoardWatch.clone, Msg; core/library: News; core/root: Msg, Sub; core/shared: Look, Look.clone, Scan, Scan.clone, Scanned, Seen; core/status: Msg; core/syntax_ask: Msg; core/tree: News; runtime: Backend, FolderWatch, Sink, Sink.clone, Sinks, Sinks.tree, runtime::disk_look::fn, runtime::folder_watch::fn, runtime::sources_polled::fn, runtime::syntax_watch::fn, runtime::tree_git::fn, runtime::tree_watch::fn |
 | `setup::config::consent_save` | 0.12 | 1 | 8 | setup: Record, Record.fields, setup::config::agent_env::fn, setup::config::change::fn, setup::config::read::fn, setup::config::trust::fn, setup::config::trust_save::fn, setup::config::write::fn |
@@ -851,7 +851,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `core::agent::transcript::ask` | 0.14 | 1 | 7 | core/shared: Ask, Ask.at, Ask.cursor, Ask.done, Ask.picks, Ask.questions, Ask.request, Item, Items.change; core/transcript: Out, Thread.items, Threads |
 | `core::docs::editor::view_window` | 0.14 | 1 | 7 | core/shared: Rows.first, Rows.lines, Rows.text, RowsOf, RowsOf.head, RowsOf.height, RowsOf.kept, RowsOf.scroll, Theme, core::shared::read_rows::fn; text: Kept, Kept.blocks_in, Kept.totals, Kept.view, text::counts::fn |
 | `core::pointer` | 0.14 | 2 | 14 | core/pointer: Cmd, Context, Context.note, Context.transcript, Msg, Out; core/shared: Focus; text: Region, Selection, Selection.region |
-| `runtime::range_scan` | 0.14 | 2 | 14 | core/large: Failure, Scan, Scan.index, Scan.stamp, Scan.sums, Stamp, Stamp.len; runtime: Sum, Sum.end, runtime::abort::fn, runtime::range_read::fn; text: LineIndex, LineIndex.block, LineIndex.bytes, LineIndex.push, LineIndex.shrink_to_fit |
+| `runtime::docs::range_scan` | 0.14 | 2 | 14 | core/large: Failure, Scan, Scan.index, Scan.stamp, Scan.sums, Stamp, Stamp.len; runtime: Sum, Sum.end, runtime::abort::fn, runtime::docs::range_read::fn; text: LineIndex, LineIndex.block, LineIndex.bytes, LineIndex.push, LineIndex.shrink_to_fit |
 | `setup::fonts::install` | 0.14 | 1 | 7 | setup: Font, Font.name, Font.parts, Net, Origin, Part, Part.file, Part.origin, Part.sha256, Zip, setup::fonts::fn |
 | `text::markdown::table_grid` | 0.14 | 1 | 7 | text: Cell, Model, Part, Source, text::markdown::blocks::fn, text::markdown::table_find::fn |
 | `tea_demo::runtime::run_loop` | 0.15 | 4 | 27 | tea_demo: Cmd, Cycle, Disk, Event, Executor, Executor.board, Executor.is_writing, Executor.save, Executor.status, Executor.store, HitMap, HitMap.click, Input, Model, Msg, Saver, Saver.done, Saver.hurry, Saver.is_idle, Saver.note, Saver.start, Saver.wake, Screen, Sources, Sources.sync, Telemetry, Ui.buffer, Ui.hits, Watch, tea_demo::core::app::fn, tea_demo::core::app::save::fn, tea_demo::core::app::view::fn |
@@ -935,7 +935,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `runtime::media::music::synth::band` | 0.27 | 4 | 15 | runtime: Bass, Chime, Hit, Kick, Piano, Pool, Pool.clear, Pool.play, Pool.tick, Rng, Room, Room.clear, Room.tick, Vinyl, Vinyl.clear, Vinyl.tick, runtime::media::music::synth::dsp::fn |
 | `core::agent::transcript::laid` | 0.27 | 3 | 11 | core/shared: Items; core/transcript: ItemInks, Memory, Memory.dropping, Memory.emptied, Memory.gone, Memory.held, Memory.live, Memory.recent, Memory.spare, Memory.tick, Use, Use.place, core::agent::transcript::laid::follow::fn, core::agent::transcript::laid::memory::fn, core::agent::transcript::lay::fn |
 | `core::codenav::nav::hover` | 0.27 | 6 | 22 | core/shared: Here, Name, Shown; text: Row |
-| `runtime::find::worker` | 0.27 | 9 | 33 | core/shared: Ask, DirAsk, FindRules, Out, Sources; runtime: Kinds, Ordered, Pager, TextFiles, TextFiles.code, TextFiles.included, runtime::find::fn, runtime::syntax_load::fn; setup: Layered.cfg, UserConfig.find, setup::config::layers::fn; text: CodeKinds, CodeKinds.clone, text::find_member::fn |
+| `runtime::docs::find::worker` | 0.27 | 9 | 33 | core/shared: Ask, DirAsk, FindRules, Out, Sources; runtime: Kinds, Ordered, Pager, TextFiles, TextFiles.code, TextFiles.included, runtime::docs::find::fn, runtime::syntax_load::fn; setup: Layered.cfg, UserConfig.find, setup::config::layers::fn; text: CodeKinds, CodeKinds.clone, text::find_member::fn |
 | `runtime::tree_watching` | 0.27 | 3 | 11 | core/status: Msg; core/watch_limit: Msg; runtime: Backend, Backend.limit, Backend.start, Heard, Refused, Watcher |
 | `text::decor::fill` | 0.27 | 3 | 11 | core/root: core::ui::memo::fn; text: Ask, Ask.every, Ask.lang, Ask.want, Carry, Decor, Kind, text::decor::fn, text::highlight::fn, text::syntaxes::fn |
 | `core::agent::side_chats` | 0.28 | 5 | 18 | core/shared: Outgoing, Outgoing.question, core::shared::fn; core/side_chats: Cmd, Permission, Told, core::agent::side_chats::forks::fn, core::agent::side_chats::names::fn; text: text::session_ids::fn |
@@ -969,7 +969,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `core::shared::items` | 0.33 | 2 | 6 | core/shared: Facts, Index, Index.agents, Index.asked, Index.command_before, Index.fronted, Index.inserted, Index.mark, Index.marked, Index.moved, Index.open, Index.question, Index.set, Index.size, Index.stepping, Index.tool, Index.user, Item, core::shared::items::index::fn |
 | `core::shared::lsp::client` | 0.33 | 3 | 9 | core/shared: CallItem, Encoding, Occurrence, Place, Progress, Symbol |
 | `core::shared::nav` | 0.33 | 1 | 3 | core/shared: Focus; text: Row |
-| `runtime::find::read` | 0.33 | 4 | 12 | core/shared: Ask, Hit; runtime: runtime::find::file::fn, runtime::find::fn; text: text::find_member::fn |
+| `runtime::docs::find::read` | 0.33 | 4 | 12 | core/shared: Ask, Hit; runtime: runtime::docs::find::file::fn, runtime::docs::find::fn; text: text::find_member::fn |
 | `text::markdown::wrap` | 0.33 | 2 | 6 | text: Ink, Row, Tone, text::ink::fn |
 | `core::docs::tabs` | 0.35 | 8 | 23 | core/shared: LastDoc, LastDoc.path, Saved, Saved.active, Saved.clock, Saved.docs, Saved.history, Saved.used, Ticket, core::shared::renamed::fn; core/tabs: Classes, Facts, Files, History, History.moved, History.rename, History.saved, History.step, Msg, Went |
 | `tea_demo::core::board::saved` | 0.35 | 6 | 17 | tea_demo: Hue, Seed, Seed.0, Tile, TileId, tea_demo::core::board::fn |
@@ -989,7 +989,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `core::media` | 0.39 | 7 | 18 | core/attention: Attention, Attention.blinking, Attention.blinks, Attention.focused, Attention.fork_since, Attention.forks, Attention.forks_since, Attention.since, Attention.sound, Msg, Out, SafeCmd; core/music: Cmd, Msg, Music, Music.view, Out, Shown.lit |
 | `core::ui::screen` | 0.39 | 9 | 23 | core/agent: Agent.full_screen, Agent.hold; core/docs: Docs.float_rect_in; core/editor: Pass; core/root: App, Layer, Overlay, core::app::query::fn, core::ui::float::fn, core::ui::layers::fn, core::ui::layout::fn; core/shared: Focus; core/side: Side |
 | `core::ui::tree_head` | 0.40 | 2 | 5 | core/root: Frame, Frame.find_regex, Frame.tree_base, core::ui::find_query::fn; core/shared: Theme, Theme.acc, Theme.acc2, Theme.bg, Theme.dim, Theme.fg |
-| `runtime::find::pages` | 0.40 | 10 | 25 | core/shared: Ask, Ask.text, FindRules, Hit; docs: docs::tree::fn; runtime: Compiled, TextFiles, TextFiles.code, runtime::find::fn, runtime::find::read::fn; text: PathQuery, text::find_member::fn |
+| `runtime::docs::find::pages` | 0.40 | 10 | 25 | core/shared: Ask, Ask.text, FindRules, Hit; docs: docs::tree::fn; runtime: Compiled, TextFiles, TextFiles.code, runtime::docs::find::fn, runtime::docs::find::read::fn; text: PathQuery, text::find_member::fn |
 | `session::messages` | 0.40 | 2 | 5 | core/shared: Message; session: Tail |
 | `tea_demo::runtime::watch` | 0.40 | 2 | 5 | tea_demo: Msg |
 | `text::markdown::change` | 0.40 | 2 | 5 | core/root: Fast; text: Mark |
@@ -1327,29 +1327,29 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
 - `main::run::fn → core::shared::agent_env::AgentEnv` (reads, uses), weight 12
 - `main::run::fn → setup::config::layers::Layered` (reads), weight 12
 - `main::run::fn → setup::config::UserConfig` (reads, uses), weight 12
+- `runtime::docs::find::fn → text::code_kinds::CodeKinds` (reads), weight 12
+- `runtime::docs::find::worker::fn → setup::config::layers::Layered` (reads), weight 12
+- `runtime::docs::find::worker::fn → setup::config::UserConfig` (reads), weight 12
+- `runtime::docs::find::worker::State → text::code_kinds::CodeKinds` (reads, uses), weight 12
+- `runtime::docs::large_save::fn → text::windows::edits::Edits` (reads), weight 12
+- `runtime::docs::link_resolve::fn → docs::link_find::Bases` (reads, uses), weight 12
+- `runtime::docs::perform_files::fn → text::shared::Shared` (reads), weight 12
+- `runtime::docs::perform_view::fn → docs::delta::Delta` (reads), weight 12
+- `runtime::docs::perform_view::fn → text::decor::delta::DiffAsk` (reads, uses), weight 12
+- `runtime::docs::perform_view::fn → text::decor::delta::DeltaText` (reads), weight 12
+- `runtime::docs::range_read::fn → text::windows::Read` (reads), weight 12
+- `runtime::docs::range_scan::fn → text::windows::index::LineIndex` (reads, uses), weight 12
+- `runtime::docs::range_scan::Going → text::windows::index::LineIndex` (has, reads), weight 12
 - `runtime::driver::Driver → core::leaving::Leaving` (reads), weight 12
 - `runtime::driver::Driver → setup::config::layers::Layered` (reads), weight 12
 - `runtime::driver::Driver → setup::config::UserConfig` (reads), weight 12
 - `runtime::driver::Driver → telemetry::Telemetry` (reads, uses), weight 12
 - `runtime::exit_words::fn → core::docs::writes::view::View` (reads), weight 12
 - `runtime::exit_words::fn → core::docs::writes::Writes` (reads), weight 12
-- `runtime::find::fn → text::code_kinds::CodeKinds` (reads), weight 12
-- `runtime::find::worker::fn → setup::config::layers::Layered` (reads), weight 12
-- `runtime::find::worker::fn → setup::config::UserConfig` (reads), weight 12
-- `runtime::find::worker::State → text::code_kinds::CodeKinds` (reads, uses), weight 12
-- `runtime::large_save::fn → text::windows::edits::Edits` (reads), weight 12
-- `runtime::link_resolve::fn → docs::link_find::Bases` (reads, uses), weight 12
-- `runtime::perform_files::fn → text::shared::Shared` (reads), weight 12
 - `runtime::perform_settings::fn → keys::pane::Pane` (reads), weight 12
 - `runtime::perform_settings::fn → setup::config::layers::Layered` (reads), weight 12
 - `runtime::perform_settings::fn → setup::config::UserConfig` (reads, uses), weight 12
-- `runtime::perform_view::fn → docs::delta::Delta` (reads), weight 12
-- `runtime::perform_view::fn → text::decor::delta::DiffAsk` (reads, uses), weight 12
-- `runtime::perform_view::fn → text::decor::delta::DeltaText` (reads), weight 12
 - `runtime::pointer::fn → text::select::Selection` (reads, uses), weight 12
-- `runtime::range_read::fn → text::windows::Read` (reads), weight 12
-- `runtime::range_scan::fn → text::windows::index::LineIndex` (reads, uses), weight 12
-- `runtime::range_scan::Going → text::windows::index::LineIndex` (has, reads), weight 12
 - `runtime::services::Services → session::Sessions` (has, reads, uses), weight 12
 - `runtime::services::Services → telemetry::Telemetry` (has, reads), weight 12
 - `runtime::syntax_load::fn → text::syntaxes::Engine` (reads, uses), weight 12
@@ -1980,6 +1980,56 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
 - `runtime::disk_look::fn → docs::tree::worktree::fn` (uses), weight 8
 - `runtime::disk_look::fn → repo::fn` (uses), weight 8
 - `runtime::disk_look::fn → text::zendo_dir::fn` (uses), weight 8
+- `runtime::docs::find::file::fn → docs::notes::fn` (uses), weight 8
+- `runtime::docs::find::file::fn → docs::search_lines::fn` (uses), weight 8
+- `runtime::docs::find::file::fn → text::note_names::fn` (uses), weight 8
+- `runtime::docs::find::fn → atomic::in_place::fn` (uses), weight 8
+- `runtime::docs::find::TextFiles → text::code_kinds::CodeKinds` (has), weight 8
+- `runtime::docs::find::pages::Pager → text::find_member::PathQuery` (has), weight 8
+- `runtime::docs::find::pages::Look → docs::tree::fn` (uses), weight 8
+- `runtime::docs::find::pages::Look → text::find_member::fn` (uses), weight 8
+- `runtime::docs::find::pages::Look → text::find_member::PathQuery` (has), weight 8
+- `runtime::docs::find::read::fn → text::find_member::fn` (uses), weight 8
+- `runtime::docs::find::worker::fn → setup::config::layers::fn` (uses), weight 8
+- `runtime::docs::find::worker::State → text::find_member::fn` (uses), weight 8
+- `runtime::docs::large_save::fn → atomic::in_place::Step` (uses), weight 8
+- `runtime::docs::large_save::fn → atomic::in_place::fn` (uses), weight 8
+- `runtime::docs::large_save::fn → atomic::lock::fn` (uses), weight 8
+- `runtime::docs::link_resolve::fn → atomic::in_place::fn` (uses), weight 8
+- `runtime::docs::link_resolve::fn → docs::link_find::fn` (uses), weight 8
+- `runtime::docs::link_resolve::fn → text::link_ref::Target` (uses), weight 8
+- `runtime::docs::link_resolve::fn → text::link_ref::Found` (uses), weight 8
+- `runtime::docs::link_resolve::fn → text::link_ref::fn` (uses), weight 8
+- `runtime::docs::perform_backup::fn → atomic::in_place::Locked` (uses), weight 8
+- `runtime::docs::perform_backup::fn → atomic::lock::fn` (uses), weight 8
+- `runtime::docs::perform_docs::fn → docs::disk::fn` (uses), weight 8
+- `runtime::docs::perform_docs::fn → docs::notes::fn` (uses), weight 8
+- `runtime::docs::perform_docs::fn → docs::tree::fn` (uses), weight 8
+- `runtime::docs::perform_docs::fn → text::clipboard::fn` (uses), weight 8
+- `runtime::docs::perform_docs::fn → text::fnv::fn` (uses), weight 8
+- `runtime::docs::perform_docs::fn → text::note_hash::fn` (uses), weight 8
+- `runtime::docs::perform_docs::fn → text::shared::fn` (uses), weight 8
+- `runtime::docs::perform_files::fn → atomic::in_place::Locked` (uses), weight 8
+- `runtime::docs::perform_files::fn → atomic::in_place::fn` (uses), weight 8
+- `runtime::docs::perform_files::fn → atomic::stop::fn` (uses), weight 8
+- `runtime::docs::perform_files::fn → docs::disk::fn` (uses), weight 8
+- `runtime::docs::perform_files::fn → docs::notes::fn` (uses), weight 8
+- `runtime::docs::perform_files::fn → text::code::fn` (uses), weight 8
+- `runtime::docs::perform_files::fn → text::markdown::kept::Kept` (uses), weight 8
+- `runtime::docs::perform_files::fn → text::markdown::fn` (uses), weight 8
+- `runtime::docs::perform_link::fn → docs::link_find::Bases` (uses), weight 8
+- `runtime::docs::perform_view::fn → docs::delta::fn` (uses), weight 8
+- `runtime::docs::perform_view::fn → text::decor::delta::Diff` (uses), weight 8
+- `runtime::docs::perform_view::fn → text::decor::fill::Filled` (uses), weight 8
+- `runtime::docs::perform_view::fn → text::decor::run::Highlight` (uses), weight 8
+- `runtime::docs::perform_view::fn → text::decor::run::fn` (uses), weight 8
+- `runtime::docs::tab_whose::fn → text::paths::fn` (uses), weight 8
+- `runtime::docs::tree_git_base::fn → setup::sync::git::fn` (uses), weight 8
+- `runtime::docs::tree_git_base::fn → text::git_ref::fn` (uses), weight 8
+- `runtime::docs::tree_git_read::fn → repo::fn` (uses), weight 8
+- `runtime::docs::tree_git_read::fn → setup::sync::git::fn` (uses), weight 8
+- `runtime::docs::tree_git_read::fn → text::git_ref::fn` (uses), weight 8
+- `runtime::docs::tree_git_read::fn → text::worktree::fn` (uses), weight 8
 - `runtime::driver::Driver → core::app::count::fn` (uses), weight 8
 - `runtime::driver::Driver → core::app::find::fn` (uses), weight 8
 - `runtime::driver::Driver → core::app::fit::fn` (uses), weight 8
@@ -1998,28 +2048,8 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
 - `runtime::executor::Executor → text::decor::run::Highlight` (uses), weight 8
 - `runtime::exit::fn → core::app::cli::fn` (uses), weight 8
 - `runtime::exit::fn → core::app::step::fn` (uses), weight 8
-- `runtime::find::file::fn → docs::notes::fn` (uses), weight 8
-- `runtime::find::file::fn → docs::search_lines::fn` (uses), weight 8
-- `runtime::find::file::fn → text::note_names::fn` (uses), weight 8
-- `runtime::find::fn → atomic::in_place::fn` (uses), weight 8
-- `runtime::find::TextFiles → text::code_kinds::CodeKinds` (has), weight 8
-- `runtime::find::pages::Pager → text::find_member::PathQuery` (has), weight 8
-- `runtime::find::pages::Look → docs::tree::fn` (uses), weight 8
-- `runtime::find::pages::Look → text::find_member::fn` (uses), weight 8
-- `runtime::find::pages::Look → text::find_member::PathQuery` (has), weight 8
-- `runtime::find::read::fn → text::find_member::fn` (uses), weight 8
-- `runtime::find::worker::fn → setup::config::layers::fn` (uses), weight 8
-- `runtime::find::worker::State → text::find_member::fn` (uses), weight 8
 - `runtime::folder_watch::fn → atomic::in_place::fn` (uses), weight 8
-- `runtime::large_save::fn → atomic::in_place::Step` (uses), weight 8
-- `runtime::large_save::fn → atomic::in_place::fn` (uses), weight 8
-- `runtime::large_save::fn → atomic::lock::fn` (uses), weight 8
 - `runtime::line_scan::fn → text::windows::index::LineIndex` (uses), weight 8
-- `runtime::link_resolve::fn → atomic::in_place::fn` (uses), weight 8
-- `runtime::link_resolve::fn → docs::link_find::fn` (uses), weight 8
-- `runtime::link_resolve::fn → text::link_ref::Target` (uses), weight 8
-- `runtime::link_resolve::fn → text::link_ref::Found` (uses), weight 8
-- `runtime::link_resolve::fn → text::link_ref::fn` (uses), weight 8
 - `runtime::fn → setup::doctor::version::fn` (uses), weight 8
 - `runtime::fn → text::editor::date::DateFormat` (uses), weight 8
 - `runtime::perform::Context → text::clipboard::fn` (uses), weight 8
@@ -2030,29 +2060,11 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
 - `runtime::perform::fn → setup::state::fn` (uses), weight 8
 - `runtime::perform::fn → text::clipboard::fn` (uses), weight 8
 - `runtime::perform::fn → text::zendo_dir::fn` (uses), weight 8
-- `runtime::perform_backup::fn → atomic::in_place::Locked` (uses), weight 8
-- `runtime::perform_backup::fn → atomic::lock::fn` (uses), weight 8
-- `runtime::perform_docs::fn → docs::disk::fn` (uses), weight 8
-- `runtime::perform_docs::fn → docs::notes::fn` (uses), weight 8
-- `runtime::perform_docs::fn → docs::tree::fn` (uses), weight 8
-- `runtime::perform_docs::fn → text::clipboard::fn` (uses), weight 8
-- `runtime::perform_docs::fn → text::fnv::fn` (uses), weight 8
-- `runtime::perform_docs::fn → text::note_hash::fn` (uses), weight 8
-- `runtime::perform_docs::fn → text::shared::fn` (uses), weight 8
-- `runtime::perform_files::fn → atomic::in_place::Locked` (uses), weight 8
-- `runtime::perform_files::fn → atomic::in_place::fn` (uses), weight 8
-- `runtime::perform_files::fn → atomic::stop::fn` (uses), weight 8
-- `runtime::perform_files::fn → docs::disk::fn` (uses), weight 8
-- `runtime::perform_files::fn → docs::notes::fn` (uses), weight 8
-- `runtime::perform_files::fn → text::code::fn` (uses), weight 8
-- `runtime::perform_files::fn → text::markdown::kept::Kept` (uses), weight 8
-- `runtime::perform_files::fn → text::markdown::fn` (uses), weight 8
 - `runtime::perform_fonts::fn → setup::fonts::catalog::fn` (uses), weight 8
 - `runtime::perform_fonts::fn → setup::fonts::fn` (uses), weight 8
 - `runtime::perform_fonts::fn → setup::fonts::recipe::Recipes` (uses), weight 8
 - `runtime::perform_fonts::fn → setup::fonts::recipe::fn` (uses), weight 8
 - `runtime::perform_fonts::fn → setup::fonts::recipe::System` (uses), weight 8
-- `runtime::perform_link::fn → docs::link_find::Bases` (uses), weight 8
 - `runtime::perform_settings::fn → agent::api::ask::LightAsk` (uses), weight 8
 - `runtime::perform_settings::fn → agent::api::ask::fn` (uses), weight 8
 - `runtime::perform_settings::fn → agent::api::fn` (uses), weight 8
@@ -2060,11 +2072,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
 - `runtime::perform_settings::fn → setup::config::keys_write::fn` (uses), weight 8
 - `runtime::perform_settings::fn → setup::config::layers::fn` (uses), weight 8
 - `runtime::perform_settings::fn → setup::config::fn` (uses), weight 8
-- `runtime::perform_view::fn → docs::delta::fn` (uses), weight 8
-- `runtime::perform_view::fn → text::decor::delta::Diff` (uses), weight 8
-- `runtime::perform_view::fn → text::decor::fill::Filled` (uses), weight 8
-- `runtime::perform_view::fn → text::decor::run::Highlight` (uses), weight 8
-- `runtime::perform_view::fn → text::decor::run::fn` (uses), weight 8
 - `runtime::services::Services → agent::fn` (uses), weight 8
 - `runtime::services::Services → agent::AgentHandle` (has, uses), weight 8
 - `runtime::services::Services → session::Resume` (uses), weight 8
@@ -2076,7 +2083,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
 - `runtime::syntax_load::fn → text::highlight::Config` (uses), weight 8
 - `runtime::syntax_load::fn → text::syntaxes::fn` (uses), weight 8
 - `runtime::syntax_load::Loader → text::highlight::Config` (has, uses), weight 8
-- `runtime::tab_whose::fn → text::paths::fn` (uses), weight 8
 - `runtime::terminal::fn → core::app::step::fn` (uses), weight 8
 - `runtime::terminal::fn → core::app::sub::fn` (uses), weight 8
 - `runtime::terminal::fn → core::app::wake::fn` (uses), weight 8
@@ -2091,12 +2097,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
 - `runtime::tree_git::fn → atomic::in_place::fn` (uses), weight 8
 - `runtime::tree_git::fn → docs::tree::fn` (uses), weight 8
 - `runtime::tree_git::fn → setup::sync::git::fn` (uses), weight 8
-- `runtime::tree_git_base::fn → setup::sync::git::fn` (uses), weight 8
-- `runtime::tree_git_base::fn → text::git_ref::fn` (uses), weight 8
-- `runtime::tree_git_read::fn → repo::fn` (uses), weight 8
-- `runtime::tree_git_read::fn → setup::sync::git::fn` (uses), weight 8
-- `runtime::tree_git_read::fn → text::git_ref::fn` (uses), weight 8
-- `runtime::tree_git_read::fn → text::worktree::fn` (uses), weight 8
 - `runtime::tree_git_submodule::fn → setup::sync::git::fn` (uses), weight 8
 - `runtime::tree_walk::Walk → atomic::in_place::fn` (uses), weight 8
 - `runtime::tree_walk::Walk → docs::tree::fn` (uses), weight 8
@@ -2890,7 +2890,7 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
 - `core::ui::frame::Frame` (LCOM4 3: {buttons, chips, clear_buttons, clear_pane_buttons, clear_places, cover, hits, questions} {decor} {now})
 - `core::ui::screen::ScreenLayout` (LCOM4 2: {editor_area, main, note_area, pane, panes, rows, terminal_size} {layer})
 - `lsp::programs::System` (LCOM4 2: {check} {install})
-- `runtime::find::worker::Worker` (LCOM4 3: {close, more, search, stop, walk} {halt} {poll, wait})
+- `runtime::docs::find::worker::Worker` (LCOM4 3: {close, more, search, stop, walk} {halt} {poll, wait})
 - `runtime::frames::Slot` (LCOM4 2: {close, lock, put, put_bytes, take} {write})
 - `runtime::frames::Bytes` (LCOM4 2: {flush} {write})
 - `runtime::media::music::Control` (LCOM4 3: {chimes} {failed, open, report} {playing})
@@ -3047,6 +3047,42 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
 - `runtime::codenav::lsp_servers::Servers → core::codenav::lsp::Run` (reads), weight 12
 - `runtime::codenav::lsp_servers::Servers → core::codenav::lsp::Wanted` (reads), weight 12
 - `runtime::disk_look::fn → core::shared::disk::Look` (reads), weight 12
+- `runtime::docs::find::file::fn → core::shared::find_grep::Hit` (reads), weight 12
+- `runtime::docs::find::fn → text::code_kinds::CodeKinds` (reads), weight 12
+- `runtime::docs::find::pages::Look → core::shared::find_grep::Ask` (reads), weight 12
+- `runtime::docs::find::worker::fn → setup::config::layers::Layered` (reads), weight 12
+- `runtime::docs::find::worker::fn → setup::config::UserConfig` (reads), weight 12
+- `runtime::docs::find::worker::State → text::code_kinds::CodeKinds` (reads), weight 12
+- `runtime::docs::large_save::fn → core::docs::large::draft::Base` (reads), weight 12
+- `runtime::docs::large_save::fn → core::docs::large::Stamp` (reads), weight 12
+- `runtime::docs::large_save::fn → text::windows::edits::Edits` (reads), weight 12
+- `runtime::docs::link_resolve::fn → docs::link_find::Bases` (reads), weight 12
+- `runtime::docs::perform_backup::fn → core::docs::conflicts::Version` (reads), weight 12
+- `runtime::docs::perform_backup::fn → core::docs::conflicts::Versions` (reads), weight 12
+- `runtime::docs::perform_docs::fn → core::docs::conflicts::News` (reads), weight 12
+- `runtime::docs::perform_docs::fn → core::docs::editor::News` (reads), weight 12
+- `runtime::docs::perform_docs::fn → core::docs::large::News` (reads), weight 12
+- `runtime::docs::perform_docs::fn → core::docs::library::msg::News` (reads), weight 12
+- `runtime::docs::perform_docs::fn → core::docs::tabs::News` (reads), weight 12
+- `runtime::docs::perform_docs::fn → core::docs::tree::News` (reads), weight 12
+- `runtime::docs::perform_docs::fn → core::docs::work::msg::News` (reads), weight 12
+- `runtime::docs::perform_files::fn → core::shared::tree::base::AtBase` (reads), weight 12
+- `runtime::docs::perform_files::fn → text::shared::Shared` (reads), weight 12
+- `runtime::docs::perform_link::fn → core::docs::link_open::LinkAsk` (reads), weight 12
+- `runtime::docs::perform_link::fn → core::docs::link_open::CodeLine` (reads), weight 12
+- `runtime::docs::perform_view::fn → docs::delta::Delta` (reads), weight 12
+- `runtime::docs::perform_view::fn → text::decor::delta::DiffAsk` (reads), weight 12
+- `runtime::docs::perform_view::fn → text::decor::delta::DeltaText` (reads), weight 12
+- `runtime::docs::range_read::fn → core::docs::large::Stamp` (reads), weight 12
+- `runtime::docs::range_read::fn → core::docs::large::Check` (reads), weight 12
+- `runtime::docs::range_read::fn → text::windows::Read` (reads), weight 12
+- `runtime::docs::range_scan::fn → core::docs::large::Stamp` (reads), weight 12
+- `runtime::docs::range_scan::fn → core::docs::large::Scan` (reads), weight 12
+- `runtime::docs::range_scan::fn → text::windows::index::LineIndex` (reads), weight 12
+- `runtime::docs::range_scan::Going → text::windows::index::LineIndex` (reads), weight 12
+- `runtime::docs::tab_whose::fn → core::docs::tabs::whose::Files` (reads), weight 12
+- `runtime::docs::tree_git_read::fn → core::shared::tree::base::BaseSaid` (reads), weight 12
+- `runtime::docs::tree_git_read::fn → core::shared::tree::base::AtBase` (reads), weight 12
 - `runtime::driver::Driver → core::app::app_config::Config` (reads), weight 12
 - `runtime::driver::Driver → core::leaving::Leaving` (reads), weight 12
 - `runtime::driver::Driver → core::shared::agent_env::AgentEnv` (reads), weight 12
@@ -3057,50 +3093,17 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
 - `runtime::exit_words::fn → core::docs::Docs` (reads), weight 12
 - `runtime::exit_words::fn → core::docs::writes::view::View` (reads), weight 12
 - `runtime::exit_words::fn → core::docs::writes::Writes` (reads), weight 12
-- `runtime::find::file::fn → core::shared::find_grep::Hit` (reads), weight 12
-- `runtime::find::fn → text::code_kinds::CodeKinds` (reads), weight 12
-- `runtime::find::pages::Look → core::shared::find_grep::Ask` (reads), weight 12
-- `runtime::find::worker::fn → setup::config::layers::Layered` (reads), weight 12
-- `runtime::find::worker::fn → setup::config::UserConfig` (reads), weight 12
-- `runtime::find::worker::State → text::code_kinds::CodeKinds` (reads), weight 12
-- `runtime::large_save::fn → core::docs::large::draft::Base` (reads), weight 12
-- `runtime::large_save::fn → core::docs::large::Stamp` (reads), weight 12
-- `runtime::large_save::fn → text::windows::edits::Edits` (reads), weight 12
-- `runtime::link_resolve::fn → docs::link_find::Bases` (reads), weight 12
 - `runtime::perform::fn → core::agent::chat_input::cmd::News` (reads), weight 12
 - `runtime::perform::fn → core::agent::jobs::Msg` (reads), weight 12
 - `runtime::perform::fn → core::agent::side_chats::forks::Told` (reads), weight 12
 - `runtime::perform::fn → core::shared::own_text::OwnText` (reads), weight 12
-- `runtime::perform_backup::fn → core::docs::conflicts::Version` (reads), weight 12
-- `runtime::perform_backup::fn → core::docs::conflicts::Versions` (reads), weight 12
-- `runtime::perform_docs::fn → core::docs::conflicts::News` (reads), weight 12
-- `runtime::perform_docs::fn → core::docs::editor::News` (reads), weight 12
-- `runtime::perform_docs::fn → core::docs::large::News` (reads), weight 12
-- `runtime::perform_docs::fn → core::docs::library::msg::News` (reads), weight 12
-- `runtime::perform_docs::fn → core::docs::tabs::News` (reads), weight 12
-- `runtime::perform_docs::fn → core::docs::tree::News` (reads), weight 12
-- `runtime::perform_docs::fn → core::docs::work::msg::News` (reads), weight 12
-- `runtime::perform_files::fn → core::shared::tree::base::AtBase` (reads), weight 12
-- `runtime::perform_files::fn → text::shared::Shared` (reads), weight 12
-- `runtime::perform_link::fn → core::docs::link_open::LinkAsk` (reads), weight 12
-- `runtime::perform_link::fn → core::docs::link_open::CodeLine` (reads), weight 12
 - `runtime::perform_settings::fn → core::agent::link::cmd::Find` (reads), weight 12
 - `runtime::perform_settings::fn → core::rekey::KeyTarget` (reads), weight 12
 - `runtime::perform_settings::fn → core::shared::agent_env::Sources` (reads), weight 12
 - `runtime::perform_settings::fn → keys::pane::Pane` (reads), weight 12
 - `runtime::perform_settings::fn → setup::config::layers::Layered` (reads), weight 12
 - `runtime::perform_settings::fn → setup::config::UserConfig` (reads), weight 12
-- `runtime::perform_view::fn → docs::delta::Delta` (reads), weight 12
-- `runtime::perform_view::fn → text::decor::delta::DiffAsk` (reads), weight 12
-- `runtime::perform_view::fn → text::decor::delta::DeltaText` (reads), weight 12
 - `runtime::pointer::fn → text::select::Selection` (reads), weight 12
-- `runtime::range_read::fn → core::docs::large::Stamp` (reads), weight 12
-- `runtime::range_read::fn → core::docs::large::Check` (reads), weight 12
-- `runtime::range_read::fn → text::windows::Read` (reads), weight 12
-- `runtime::range_scan::fn → core::docs::large::Stamp` (reads), weight 12
-- `runtime::range_scan::fn → core::docs::large::Scan` (reads), weight 12
-- `runtime::range_scan::fn → text::windows::index::LineIndex` (reads), weight 12
-- `runtime::range_scan::Going → text::windows::index::LineIndex` (reads), weight 12
 - `runtime::services::Services → session::Sessions` (reads), weight 12
 - `runtime::services::Services → telemetry::Telemetry` (reads), weight 12
 - `runtime::sources::Sources → core::agent::board_link::BoardWatch` (reads), weight 12
@@ -3109,12 +3112,9 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
 - `runtime::sources_polled::BoardEye → core::agent::board_link::BoardWatch` (reads), weight 12
 - `runtime::syntax_load::fn → text::syntaxes::Engine` (reads), weight 12
 - `runtime::syntax_load::Loader → text::syntaxes::Syntaxes` (reads), weight 12
-- `runtime::tab_whose::fn → core::docs::tabs::whose::Files` (reads), weight 12
 - `runtime::terminal::caret::fn → core::ui::caret::Caret` (reads), weight 12
 - `runtime::tree_git::fn → core::shared::tree::scan::Scan` (reads), weight 12
 - `runtime::tree_git::fn → core::shared::tree::scan::Scanned` (reads), weight 12
-- `runtime::tree_git_read::fn → core::shared::tree::base::BaseSaid` (reads), weight 12
-- `runtime::tree_git_read::fn → core::shared::tree::base::AtBase` (reads), weight 12
 - `runtime::tree_walk::Walk → core::shared::tree::scan::Scan` (reads), weight 12
 - `runtime::tree_watch::fn → core::shared::tree::scan::Scan` (reads), weight 12
 - `runtime::tree_watch::Known → core::shared::tree::scan::Scan` (reads), weight 12
@@ -4288,8 +4288,8 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
 - `rename_writes.src/atomic/backup.rs` (by design 2026-11-29)
 - `rename_writes.src/board/beats.rs` (by design 2026-11-29)
 - `rename_writes.src/board/journal.rs` (by design 2026-11-29)
+- `rename_writes.src/runtime/docs/perform_files.rs` (by design 2026-11-29)
 - `rename_writes.src/runtime/perform.rs` (by design 2026-11-29)
-- `rename_writes.src/runtime/perform_files.rs` (by design 2026-11-29)
 - `rename_writes.src/setup/answers.rs` (by design 2026-11-29)
 - `rename_writes.src/setup/doctor/fix.rs` (by design 2026-11-29)
 - `rename_writes.src/setup/fonts/install.rs` (by design 2026-11-29)

@@ -1,9 +1,9 @@
 //! The commands that fill the cache of the view away from the loop: the highlight of the code of
 //! a window, and the commands of the work, with the diffs of the delta pane (DOC-3, ASYNC-4).
-use super::perform::Context;
 use crate::core::docs::work as core_work;
 use crate::core::docs::work::Diffed;
 use crate::docs::delta;
+use crate::runtime::perform::Context;
 use crate::text::decor;
 use crate::text::decor::{Diff, DiffAsk};
 
@@ -12,7 +12,7 @@ use crate::text::decor::{Diff, DiffAsk};
 /// the other, as the executor starts them (the driver of the tests). A message asks for a draw when
 /// the cache got something new: the answer is the number of runs that filled it with something
 /// new, one message of the root (`Highlighted`) each, which `perform` builds.
-pub(super) fn highlight(context: &Context, highlight: decor::Highlight) -> usize {
+pub(in crate::runtime) fn highlight(context: &Context, highlight: decor::Highlight) -> usize {
     use crate::text::decor::{Filled, Highlight, run};
     let runs = match highlight {
         Highlight::Run(id, ask) => vec![(id, ask)],
@@ -56,7 +56,7 @@ fn diff(context: &Context, ask: DiffAsk) -> core_work::News {
 /// A command of the work, done: the diff of the delta pane, the text of the changes of the note
 /// for the chat (WORK-8), or the text of a base of the delta with what the base was (WORK-15,
 /// WORK-17). The answer is the news of the work, which `perform` gives to the docs group (COMP-6).
-pub(super) fn work(context: &Context, command: core_work::Cmd) -> core_work::News {
+pub(in crate::runtime) fn work(context: &Context, command: core_work::Cmd) -> core_work::News {
     use crate::core::docs::work::{Cmd, News};
     match command {
         Cmd::Diff(ask) => diff(context, *ask),

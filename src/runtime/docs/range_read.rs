@@ -10,10 +10,11 @@ use std::io::{ErrorKind, Read as _, Seek, SeekFrom};
 use std::ops::Range;
 use std::path::Path;
 
-use super::block_sum::Sum;
 use super::range_scan::scan;
 use crate::core::app;
 use crate::core::docs::large::{self, Check, Failure, News, Stamp};
+use crate::runtime::abort;
+use crate::runtime::block_sum::Sum;
 use std::{fs, io};
 
 /// The most bytes that one read reads: far more than the ring of a document holds.
@@ -110,7 +111,7 @@ pub fn stamp(metadata: &Metadata) -> Stamp {
     }
 }
 
-pub(super) fn failed(error: &io::Error) -> Failure {
+pub(in crate::runtime) fn failed(error: &io::Error) -> Failure {
     Failure::Failed(error.to_string())
 }
 
@@ -155,7 +156,7 @@ pub fn read_range(
         .map_err(|error| failed(&error))?;
     let mut text = Vec::with_capacity(usize::try_from(length).unwrap_or(0));
     for block in blocks(&bytes, check.block.max(1)) {
-        if super::abort::stopped() {
+        if abort::stopped() {
             return Err(Failure::Failed("the read was cancelled".into()));
         }
         let from = text.len();

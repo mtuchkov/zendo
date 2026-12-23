@@ -11,9 +11,10 @@ use std::io::{ErrorKind, Read as _, Seek, SeekFrom};
 use std::ops::Range;
 use std::path::Path;
 
-use super::block_sum::Sum;
 use super::range_read::{failed, grew, stamp};
 use crate::core::docs::large::{Failure, Scan, Stamp};
+use crate::runtime::abort;
+use crate::runtime::block_sum::Sum;
 use crate::text::windows::LineIndex;
 use std::collections::BTreeSet;
 use std::{fs, mem};
@@ -92,7 +93,7 @@ fn scan_open(
         .map_err(|error| failed(&error))?;
     let mut buffer = vec![0u8; CHUNK];
     while going.index.bytes() < before.len {
-        if super::abort::stopped() {
+        if abort::stopped() {
             return Err(Failure::Failed("the scan was cancelled".into()));
         }
         let want = usize::try_from(before.len - going.index.bytes())

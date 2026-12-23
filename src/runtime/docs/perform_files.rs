@@ -3,8 +3,6 @@ use crate::core::shared::disk::Source;
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
-use super::perform::Context;
-use super::write_locked::{Over, under_lock};
 use crate::atomic;
 use crate::atomic::Locked;
 use crate::core::app::{BaseHash, FileOp, Refusal};
@@ -13,6 +11,8 @@ use crate::core::shared::Visible;
 use crate::core::shared::note::Note;
 use crate::core::{app, shared};
 use crate::docs::{disk, notes};
+use crate::runtime::perform::Context;
+use crate::runtime::write_locked::{Over, under_lock};
 use crate::text::{code, markdown};
 use std::cmp::Reverse;
 use std::io::ErrorKind;
@@ -24,7 +24,7 @@ use std::{fs, io};
 /// nothing is written, and the core gets the file (WRITE-10). A new note, for which the core
 /// knows no file, does not take a file that is there: it gets the next free name beside it, and
 /// the core hears of it (NOTE-35).
-pub(super) fn write_note(context: &Context, write: writes::Cmd) -> Vec<writes::News> {
+pub(in crate::runtime) fn write_note(context: &Context, write: writes::Cmd) -> Vec<writes::News> {
     let writes::Cmd::Write {
         path,
         body,
@@ -124,7 +124,7 @@ fn free_beside(path: &Path) -> PathBuf {
 /// The operation on the files as they are: a note that got a different name is under that name,
 /// and a name inside a folder that moved before is inside its new name, also the target of a move
 /// (B4B-190).
-pub(super) fn in_place(context: &Context, op: FileOp) -> FileOp {
+pub(in crate::runtime) fn in_place(context: &Context, op: FileOp) -> FileOp {
     let placed = context.placed.lock().unwrap();
     match op {
         FileOp::Delete { path } => FileOp::Delete {
@@ -150,13 +150,13 @@ pub(super) fn in_place(context: &Context, op: FileOp) -> FileOp {
     }
 }
 
-pub(super) fn file_op(locks: &Path, op: &FileOp) -> Result<Option<String>, Refusal> {
+pub(in crate::runtime) fn file_op(locks: &Path, op: &FileOp) -> Result<Option<String>, Refusal> {
     file_op_when(atomic::alive(), locks, op)
 }
 
 /// `file_op`, when zendo is `alive`: else its error, and no change of a file (FAIL-9). The gate
 /// is here, directly before the change, and not only at the start of the command.
-pub(super) fn file_op_when(
+pub(in crate::runtime) fn file_op_when(
     alive: io::Result<()>,
     locks: &Path,
     op: &FileOp,
@@ -199,7 +199,7 @@ pub(super) fn file_op_when(
 /// the margin at the place of the open render; in a code file each line gets its state too, so
 /// that a jump renders only its window. Nothing is highlighted: the view asks for the highlight of
 /// its window (DOC-3, R2C-11).
-pub(super) fn open_document(
+pub(in crate::runtime) fn open_document(
     context: &Context,
     ticket: u64,
     path: PathBuf,
@@ -263,14 +263,14 @@ fn unreadable(error: &anyhow::Error) -> String {
 const NOT_UTF8: &str = "the file is not UTF-8 text, and zendo does not write over it: save it as UTF-8 in another editor";
 
 /// The error of a write over a file that is not UTF-8 text (FAIL-5).
-pub(super) fn not_utf8() -> io::Error {
+pub(in crate::runtime) fn not_utf8() -> io::Error {
     io::Error::new(ErrorKind::InvalidData, NOT_UTF8)
 }
 
 /// The read of the preview of the find panel, away from the loop of the UI: the file, and the
 /// blocks of its body at the width `size.0`, with only the rows of a screen of `size.1` rows
 /// around the source line `line` rendered (FIND-3, BUDGET-1).
-pub(super) fn find_preview(
+pub(in crate::runtime) fn find_preview(
     context: &Context,
     ticket: app::Ticket,
     path: &Path,
@@ -303,7 +303,7 @@ pub(super) fn find_preview(
 /// `extra` that are there no more, not the ones that the load may not look at (S76-22); and the files that a second zendo writes now, whose text the
 /// core keeps (S71-23). A folder that cannot be read gives its reason, not an empty list (FAIL-1).
 /// A file longer than `large` is not read whole, except `open`, the open note of the library (A6W-91).
-pub(super) fn load_notes(
+pub(in crate::runtime) fn load_notes(
     locks: &Path,
     dir: &Path,
     (extra, open): (&[PathBuf], Option<&Path>),
@@ -341,11 +341,11 @@ pub(super) fn load_notes(
 }
 
 /// The notes of a load, the files that are gone, and the files whose read was busy.
-pub(super) type Loaded = (Vec<Note>, Vec<PathBuf>, Vec<PathBuf>);
+pub(in crate::runtime) type Loaded = (Vec<Note>, Vec<PathBuf>, Vec<PathBuf>);
 
 /// The text of a read, for the message of the root (`WasRead`); none when there is no such file or
 /// commit.
-pub(super) fn read_text(context: &Context, source: Source) -> Option<String> {
+pub(in crate::runtime) fn read_text(context: &Context, source: Source) -> Option<String> {
     use crate::core::shared::disk::Source;
     match source {
         Source::At { root, rel, rev } => super::tree_git_read::at_base(&root, &rel, &rev).text,

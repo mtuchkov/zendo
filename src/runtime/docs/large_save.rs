@@ -19,15 +19,15 @@ use std::fs::File;
 use std::path::Path;
 use std::{io, str};
 
-use super::block_sum::Sum;
 use super::perform_files::not_utf8;
-use super::write_locked::{Over, under_lock};
 use crate::atomic;
 use crate::atomic::Step;
 use crate::core::app::BaseHash;
 use crate::core::docs::large;
 use crate::core::docs::large::{Base, Draft};
 pub use crate::core::docs::large::{Saved, Sized, Waiting};
+use crate::runtime::block_sum::Sum;
+use crate::runtime::write_locked::{Over, under_lock};
 
 /// Saves the edits of `draft` over the file `path`, under its lock in `locks`, if the file still
 /// has the bytes of the base of the draft.
@@ -36,7 +36,7 @@ pub fn save(locks: &Path, path: &Path, draft: &Draft) -> io::Result<Saved> {
 }
 
 /// As `save`, with the steps of the write on `disk`: a test stops the write halfway.
-pub(super) fn save_with(
+pub(in crate::runtime) fn save_with(
     locks: &Path,
     path: &Path,
     draft: &Draft,

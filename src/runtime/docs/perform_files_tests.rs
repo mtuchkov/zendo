@@ -1,9 +1,9 @@
 //! The open of a large document on a real file, through the commands of the runtime.
-use super::super::Driver;
 use crate::core::app;
 use crate::core::app::query;
 use crate::core::app::{Focus, Mode, fit, info, write_large};
 use crate::core::shared::disk::Source;
+use crate::runtime::Driver;
 use crate::runtime::{clock, machine};
 use crate::test_folder;
 use crate::text::decor::Highlight;

@@ -1,7 +1,6 @@
 //! The commands that read the documents and the files of the repository through `crate::docs`:
 //! the commands of the docs group, and the jobs and the chat inputs of the agent group. Each
 //! function answers with the message of its owner only (COMP-6, ADR 0043); `perform` wraps it.
-use super::perform::Context;
 use super::perform_files as files;
 use crate::core::agent::{chat_input as core_chat_input, jobs as core_jobs};
 use crate::core::docs;
@@ -10,6 +9,8 @@ use crate::core::docs::{
 };
 use crate::docs::tree as docs_tree;
 use crate::docs::{disk as docs_disk, notes};
+use crate::runtime::perform::Context;
+use crate::runtime::{disk_look, tree_git};
 use crate::text::{fnv, note_hash, select, shared};
 use std::path::{Path, PathBuf};
 
@@ -18,7 +19,7 @@ use std::path::{Path, PathBuf};
 /// question of the tabs of a session whose files they show, a write, a command of the work, of the
 /// editor, of the find panel, of the file tree or of the library. Each answer is wrapped once,
 /// with `From`, into the news of the group.
-pub(super) fn docs_group(command: docs::Cmd, context: &Context) -> Vec<docs::News> {
+pub(in crate::runtime) fn docs_group(command: docs::Cmd, context: &Context) -> Vec<docs::News> {
     match command {
         docs::Cmd::Conflicts(r) => vec![super::perform_backup::reconcile(context, r).into()],
         docs::Cmd::Tabs {
@@ -82,7 +83,7 @@ fn library(ask: core_library::Cmd, context: &Context) -> core_library::News {
             base,
             name,
         } => {
-            let diff = super::tree_git::diff(&root.join(&wt), DIFF_MAX, base.as_deref());
+            let diff = tree_git::diff(&root.join(&wt), DIFF_MAX, base.as_deref());
             News::WorktreeDiff {
                 wt,
                 diff,
@@ -94,7 +95,7 @@ fn library(ask: core_library::Cmd, context: &Context) -> core_library::News {
             names: disk::folders_in(&root, &parent),
             parent,
         },
-        Ask::LookAtDisk(look) => News::Seen(Box::new(super::disk_look::look(&look))),
+        Ask::LookAtDisk(look) => News::Seen(Box::new(disk_look::look(&look))),
         Ask::HashFiles {
             ticket,
             root,
@@ -119,7 +120,7 @@ fn tree(ask: core_tree::Cmd) -> core_tree::News {
             core_tree::News::Structure(Box::new(docs_disk::load_structure(&root)))
         }
         core_tree::Cmd::ScanTree(scan) => {
-            core_tree::News::Scanned(Box::new(super::tree_git::perform(scan)))
+            core_tree::News::Scanned(Box::new(tree_git::perform(scan)))
         }
     }
 }
@@ -161,7 +162,7 @@ fn editor(ask: core_editor::Cmd) -> core_editor::News {
 
 /// A command of the jobs: the input of a recap, read from the root of the repository (WORK-12).
 /// The answer is the news of the recaps in the message of the jobs (COMP-6).
-pub(super) fn jobs(ask: core_jobs::Cmd, context: &Context) -> core_jobs::Msg {
+pub(in crate::runtime) fn jobs(ask: core_jobs::Cmd, context: &Context) -> core_jobs::Msg {
     use crate::core::agent::recaps::{Cmd as Ask, News};
     let news = match ask {
         core_jobs::Cmd::Recaps(Ask::Input { candidates, auto }) => {
@@ -177,7 +178,10 @@ pub(super) fn jobs(ask: core_jobs::Cmd, context: &Context) -> core_jobs::Msg {
 /// A command of the chat inputs: the files of the repository for the `@` suggestions, the file
 /// of a chip for its window or the program of the system (CLAUDE-49, CLAUDE-52), and the files
 /// that a paste names (CLAUDE-16). The answer is the news of the chat inputs (COMP-6).
-pub(super) fn chat_input(ask: core_chat_input::Cmd, context: &Context) -> core_chat_input::News {
+pub(in crate::runtime) fn chat_input(
+    ask: core_chat_input::Cmd,
+    context: &Context,
+) -> core_chat_input::News {
     use crate::core::agent::chat_input::{Cmd as Ask, News};
     use crate::docs::disk;
     match ask {

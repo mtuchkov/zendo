@@ -15,9 +15,9 @@ use crate::core::rekey::KeyTarget;
 use crate::core::{
     agent, app, copies, docs, fonts, leaving, look, rekey, shared, syntax_ask, tips,
 };
-use crate::runtime::perform_backup::reconcile;
+use crate::runtime::docs::perform_backup::reconcile;
+use crate::runtime::docs::perform_link::link_open;
 use crate::runtime::perform_fonts;
-use crate::runtime::perform_link::link_open;
 use crate::runtime::perform_settings::keys_now;
 use crate::runtime::test_folder;
 use crate::setup::config::layers;

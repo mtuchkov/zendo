@@ -5,11 +5,11 @@
 //! the root answers with the data of the message of the root, which only `perform` builds (COMP-6,
 //! ADR 0043).
 use super::codenav::lsp_servers;
-use super::perform_docs::{chat_input, docs_group, jobs};
-use super::perform_files as files;
+use super::docs::perform_docs::{chat_input, docs_group, jobs};
+use super::docs::perform_files as files;
+use super::docs::perform_view as view;
 use super::perform_fonts;
 use super::perform_settings::{link, rekey, set_config, syntax, tips};
-use super::perform_view as view;
 use crate::core::agent::{agent_log, background as core_background};
 use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, SafeCmd};
 use crate::core::shared::LogFailure;
@@ -127,13 +127,15 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
             .collect(),
         Cmd::Tips { ask, layers } => vec![Msg::Tips(tips(ask, &layers, context))],
         Cmd::Syntax { ask, layers } => vec![Msg::Syntax(syntax(ask, &layers, context))],
-        Cmd::Base(cmd) => vec![Msg::Base(super::tree_git_base::perform(cmd))],
+        Cmd::Base(cmd) => vec![Msg::Base(super::docs::tree_git_base::perform(cmd))],
         Cmd::Codex(ask) => wrap(
             super::agent::perform_forks::codex(ask, &context.locks)
                 .map(core_codex_trust::Msg::Told),
             Msg::Codex,
         ),
-        Cmd::LinkOpen(ask) => vec![Msg::LinkOpen(super::perform_link::link_open(ask, context))],
+        Cmd::LinkOpen(ask) => vec![Msg::LinkOpen(super::docs::perform_link::link_open(
+            ask, context,
+        ))],
         // The commands for the system around zendo: the clipboard, the bell, the light model, the
         // signals. The commands of the services have no answer here: the services of the runtime
         // take them before.
@@ -215,7 +217,7 @@ fn safe(command: SafeCmd, context: &Context) {
 /// answer is the result of the message of the root (`FileDone`).
 fn file(context: &Context, op: &FileOp) -> Result<Option<String>, Refusal> {
     let real = files::in_place(context, op.clone());
-    let result = super::perform_backup::file_op_waits(&real)
+    let result = super::docs::perform_backup::file_op_waits(&real)
         .map_or_else(|| files::file_op(&context.locks, &real), Err);
     // The commands that wait in the queue still name the file as it was: they go to the
     // file under its new name until the core follows it (FILES-13), from the name that

@@ -12,6 +12,7 @@ use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::docs::{editor, library};
 use crate::core::shared::FileRequest;
 use crate::core::{docs, ui};
+use crate::runtime::{abort, executor, perform};
 use crate::testing::waits;
 use crate::testing::waits::Signal;
 use crate::text::decor::Decor;
@@ -272,7 +273,7 @@ fn a_cancelled_read_stops() {
     let path = file_with("zendo-range-read-stop", "one\ntwo\n");
     let scan = scanned(&path);
     let flag = Arc::new(AtomicBool::new(true));
-    let answer = super::super::abort::running(Some(flag), || {
+    let answer = abort::running(Some(flag), || {
         read_range(&path, 0..8, &check_of(&scan, &(0..8)))
     });
     assert_eq!(
@@ -288,7 +289,7 @@ fn a_cancelled_read_stops() {
 fn a_command_answers_through_the_runtime() {
     let path = file_with("zendo-range-read-command", "one\ntwo\n");
     let ticket = Latest::<()>::default().start().0;
-    let context = super::super::perform::Context::default();
+    let context = perform::Context::default();
     let index = Cmd::docs(large::Cmd::Index {
         doc: 7,
         ticket,
@@ -304,7 +305,7 @@ fn a_command_answers_through_the_runtime() {
             grown: false,
             more: false,
         })),
-    ] = &super::super::perform::perform(index, &context)[..]
+    ] = &perform::perform(index, &context)[..]
     else {
         panic!("no index")
     };
@@ -322,7 +323,7 @@ fn a_command_answers_through_the_runtime() {
         read: read.clone(),
         check,
     });
-    let answer = super::super::perform::perform(command, &context);
+    let answer = perform::perform(command, &context);
     assert!(
         matches!(&answer[..], [Msg::Docs(Docs::Large(News::Read { doc: 7, part: Part::Head, ticket: t, read: r, answer: Ok(text), grown: false }))] if *t == ticket && *r == read && text == b"one\ntwo\n"),
         "{answer:?}"
@@ -336,13 +337,13 @@ static READ_RUNS: Signal = Signal::new();
 
 /// A read that runs until its task is cancelled, or for twice `WITHIN`: it looks at its stop flag
 /// between its steps, as a read of a large document does.
-fn read_until_stopped(_: Cmd, _: &super::super::perform::Context) -> Vec<Msg> {
+fn read_until_stopped(_: Cmd, _: &perform::Context) -> Vec<Msg> {
     READ_RUNS.set();
     let until = Instant::now() + waits::WITHIN * 2;
-    while !super::super::abort::stopped() && Instant::now() < until {
+    while !abort::stopped() && Instant::now() < until {
         thread::sleep(Duration::from_millis(2));
     }
-    SAW_STOP.store(super::super::abort::stopped(), Ordering::SeqCst);
+    SAW_STOP.store(abort::stopped(), Ordering::SeqCst);
     vec![Msg::Tick]
 }
 
@@ -352,11 +353,8 @@ fn read_until_stopped(_: Cmd, _: &super::super::perform::Context) -> Vec<Msg> {
 async fn a_cancel_stops_a_read_that_runs() {
     SAW_STOP.store(false, Ordering::SeqCst);
     let (results, mut answers) = mpsc::unbounded_channel();
-    let mut executor = super::super::executor::Executor::start_with(
-        read_until_stopped,
-        super::super::perform::Context::default(),
-        results,
-    );
+    let mut executor =
+        executor::Executor::start_with(read_until_stopped, perform::Context::default(), results);
     let ticket = Latest::<()>::default().start().0;
     let read = Read {
         kind: Kind::Place,
@@ -609,7 +607,7 @@ fn a_rewrite_after_the_spot_passed_the_end_is_found() {
 
 /// The app with the file `name` of `text` in the folder of `context` open in read mode on a
 /// screen of 100 by 30: the open, the scan and each read done by the runtime of `context`.
-fn opened_from_disk(context: &super::super::perform::Context, name: &str, text: &str) -> App {
+fn opened_from_disk(context: &perform::Context, name: &str, text: &str) -> App {
     let path = context.root.join(name);
     fs::write(&path, text).unwrap();
     let mut app = tests::app();
@@ -635,14 +633,14 @@ fn opened_from_disk(context: &super::super::perform::Context, name: &str, text: 
 
 /// Does each open, scan and read among `cmds` through the runtime of `context`, and those of
 /// their answers.
-fn perform_all(app: &mut App, context: &super::super::perform::Context, mut cmds: Vec<Cmd>) {
+fn perform_all(app: &mut App, context: &perform::Context, mut cmds: Vec<Cmd>) {
     while let Some(cmd) = cmds.pop() {
         if matches!(
             cmd,
             Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { .. }))
                 | Cmd::Docs(docs::Cmd::Large(_))
         ) {
-            for msg in super::super::perform::perform(cmd, context) {
+            for msg in perform::perform(cmd, context) {
                 cmds.extend(step::update(app, msg, testing::now()));
             }
         }
@@ -692,7 +690,7 @@ fn a_large_document_shows_no_line_numbers() {
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(&folder).unwrap();
     let text: String = iter::repeat_n("fn alpha() { beta(); }\n", 8_000).collect();
-    let mut context = super::super::perform::Context::new(folder.clone());
+    let mut context = perform::Context::new(folder.clone());
     let mut whole = opened_from_disk(&context, "whole.rs", &text);
     assert!(
         query::docs(&whole).large_view().is_none()

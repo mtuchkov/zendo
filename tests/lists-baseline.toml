@@ -85,7 +85,7 @@
 [rename_writes]
 "src/atomic.rs" = { reason = "the write by a temporary file and a rename itself, for the files of this list", by_design = "2026-11-29" }
 "src/atomic/backup.rs" = { reason = "the backup that zendo keeps beside a file in a conflict, a whole new file that gets the name of the backup by a rename where the file system has no links (WRITE-19, WRITE-30)", by_design = "2026-11-29" }
-"src/runtime/perform_files.rs" = { reason = "the move of a note or a folder that the user asks for: the file keeps its content and its identity under the new name", by_design = "2026-11-29" }
+"src/runtime/docs/perform_files.rs" = { reason = "the move of a note or a folder that the user asks for: the file keeps its content and its identity under the new name", by_design = "2026-11-29" }
 "src/runtime/perform.rs" = { reason = "the files of zendo itself in .zendo: the state and the index of the logs", by_design = "2026-11-29" }
 "src/setup/answers.rs" = { reason = "the mark of the upgrade of the top bar, a file of zendo itself in its data folder (CMD-31); the answers go through atomic::update", by_design = "2026-11-29" }
 "src/setup/fonts/install.rs" = { reason = "the font files that zendo installs, with a temporary file and a rename", by_design = "2026-11-29" }

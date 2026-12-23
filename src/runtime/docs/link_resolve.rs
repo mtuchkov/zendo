@@ -14,7 +14,7 @@ use std::path::{Component, Path, PathBuf};
 /// The first candidate whose target exists: a path in the first folder that has it, a note, a
 /// heading, a web address. Where none exists, the target of the first explicit link is missing
 /// (LINK-3, LINK-7, LINK-11, JUMP-3).
-pub(super) fn resolve(found: &[Found], b: &Bases) -> Option<Opening> {
+pub(in crate::runtime) fn resolve(found: &[Found], b: &Bases) -> Option<Opening> {
     let hit = found.iter().find_map(|f| match &f.target {
         Target::Url(u) => Some(Opening::Url(u.clone())),
         Target::Note(n) => note_file(b.notes, n).map(|p| Opening::File(p, None)),

@@ -6,8 +6,8 @@ use crate::core::app;
 use crate::core::app::{BaseHash, Cmd, Msg};
 use crate::core::docs::conflicts::{Cmd as BackupCmd, Found, Side, Version, Versions};
 use crate::core::docs::{conflicts, writes};
+use crate::runtime::docs::perform_files::write_note;
 use crate::runtime::perform::{Context, perform};
-use crate::runtime::perform_files::write_note;
 use crate::runtime::test_folder;
 use std::fs;
 

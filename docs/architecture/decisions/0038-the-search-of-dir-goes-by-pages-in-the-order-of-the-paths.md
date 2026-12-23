@@ -89,7 +89,7 @@ This decision supersedes these parts of ADR 0017, for the order dir only:
 
 ## Verification
 
-- `src/runtime/find/mod_tests.rs`: `the_worker_searches_dir_by_pages`.
+- `src/runtime/docs/find/mod_tests.rs`: `the_worker_searches_dir_by_pages`.
 - `src/core/docs/find_tests.rs`: `dir_asks_the_worker_for_pages`.
 - `tests/find/find_pages.rs`: `dir_comes_in_pages_in_the_order_of_the_paths`,
   `a_path_after_the_stop_waits_for_its_page`, `a_new_mode_in_dir_fills_its_page`,
