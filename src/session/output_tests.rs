@@ -581,3 +581,49 @@ fn a_progress_row_with_no_space_that_is_not_the_end_of_the_command_stays() {
     r.free();
     assert_eq!(r.result().unwrap().text, "100%");
 }
+
+/// The command of the macOS probe of #216 with the test folder at `dir`: 144 columns with the
+/// link path `/var/folders/…`, 152 with the real path `/private/var/folders/…`.
+fn probe_216_command(dir: &str) -> String {
+    format!(
+        "sh -c 'until [ -e {dir}/T/zendo-ui-out-again-6200852462175836726/go ]; do sleep 0.01; done'; echo first"
+    )
+}
+
+// TERM-27, TERM-78: bash 3.2.57 (`/bin/sh` of macOS, no bracketed paste) wraps the echo of a
+// command of 144 columns after the prompt `sh-3.2$ ` at 80 columns with a space and a bare
+// carriage return; the rule before #373 kept the second row, with `echo first` (#216, the macOS
+// run 49033008935). The bytes are a capture of the macOS probe of #216 (run 51221874464), the
+// same in each of its runs.
+#[test]
+fn a_command_wrapped_by_bash_3_2_leaves_no_tail_in_the_result() {
+    let command = probe_216_command("/var/folders/kl/lhh6k5f533nfshpqxfwsbm7r0000gn");
+    let (row, rest) = command.split_at(72);
+    let mut r = Recorder::default();
+    r.feed(b"sh-3.2$ ");
+    r.run(&command, &command);
+    r.feed(format!("{row} \r{rest}\r\nfirst\r\nsh-3.2$ ").as_bytes());
+    r.free();
+    assert_eq!(r.result().unwrap().text, "first");
+}
+
+// TERM-27, TERM-78: a command that ends at the last column of its second row: bash 3.2.57 writes
+// a space and a bare carriage return at each full row, goes up, right 79 columns, clears the row
+// and writes the last character again; the rule before #373 kept the line `t`. The bytes are a
+// capture of the macOS probe of #216 (run 51216476152, the same in each of its runs), which read
+// the echo in pieces of 1 to 30 bytes: the bytes come here one at a time.
+#[test]
+fn a_command_that_fills_its_rows_in_bash_3_2_leaves_no_tail() {
+    let command = probe_216_command("/private/var/folders/kl/lhh6k5f533nfshpqxfwsbm7r0000gn");
+    let (row, rest) = command.split_at(72);
+    let echo = format!(
+        "{row} \r{rest} \r\x1b[A{}\x1b[Kt\r\nfirst\r\nsh-3.2$ ",
+        "\x1b[C".repeat(79)
+    );
+    let mut r = Recorder::default();
+    r.feed(b"sh-3.2$ ");
+    r.run(&command, &command);
+    echo.as_bytes().iter().for_each(|b| r.feed(&[*b]));
+    r.free();
+    assert_eq!(r.result().unwrap().text, "first");
+}

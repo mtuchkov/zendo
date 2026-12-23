@@ -110,9 +110,10 @@ fn whole(line: &str, want: &str) -> bool {
 
 /// The first bare carriage return of the raw row comes after text and before more bytes, as
 /// readline writes at the wrap of a line wider than the terminal: a space or the first character
-/// of the next row, then `\r` (bash 5.2). An edge that #216 leaves open: when no echo row comes
-/// first, a first row of output with such a return whose text ends the command, as `done` of
-/// `printf 'x\r'; echo done`, is taken for the tail of a wrapped echo, and its line goes.
+/// of the next row, then `\r` (bash 5.2, and bash 3.2 of macOS: the probe of #216). An edge that
+/// stays open (recorded in #373): when no echo row comes first, a first row of output with such a
+/// return whose text ends the command, as `done` of `printf 'x\r'; echo done`, is taken for the
+/// tail of a wrapped echo, and its line goes.
 fn wrapped(raw: &[u8]) -> bool {
     let bare = |i: &usize| raw[*i] == b'\r' && raw.get(i + 1).is_some_and(|b| *b != b'\r');
     (1..raw.len())

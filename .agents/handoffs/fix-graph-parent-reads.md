@@ -165,8 +165,8 @@ Items 1 to 4 of the earlier list (#391, #254, ADR 0044, #278) are done (above).
 6. **#320**, and teach `baseline-check.sh` a rename (git rename detection, same programs): the
    Known gap of #390.
 7. **#295**: a question of a fork blinks as one of a session (ADR 0046).
-8. **#216**: the echo requirement next to TERM-27, for the review of the user; #373 keeps the
-   timing part open.
+8. **#216**: closed on `fix/wrapped-command-probe` (2026-12-22): the timing part was a path
+   length. TERM-78 (#402) still waits for the review of the user.
 9. The other open tickets of the epic:
    - #319: done; #393 says `Closes #319` (steps 1–4 and 6 in #357 and #393; 5 and 7 dropped).
    - #228: #406 (`ci/graph-changes`).
@@ -195,7 +195,11 @@ origin/main HEAD` (`main` has no perf test, and the test of the stack needs its 
 ## Remaining of the epic (2026-12-22)
 
 - #363 steps 2–6: wait for the user's approval of `fix-graph-parent-reads/pillars-structure.diff`.
-- #216: the part that depends on timing needs a raw capture of the failure on macOS.
+- #216: done on `fix/wrapped-command-probe` (2026-12-22): the macOS probe (runs 51216476152,
+  51221874464, report [probe-216.md](fix-graph-parent-reads/probe-216.md)) found no timing element;
+  the captured bytes are pinned in two tests. Open, without a ticket: the edge of #373
+  (`printf 'x\r'; echo done` loses the line `done`), written in the doc of `wrapped` in
+  `src/session/echo.rs`.
 - #290 and #314 stay open with `Refs`: what stays is listed in #420 and #419.
 - The perf check of the top (part III, origin/main 31f37065 → 9ca388e2) is in
   `fix-graph-parent-reads/perf-top.out`: every step within its gate; the largest change

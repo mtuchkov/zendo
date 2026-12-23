@@ -170,6 +170,11 @@ fn two_results(name: &str) -> (PathBuf, App) {
     wait(&mut a, "the result of the F5 terminal", |a| {
         result(a, 0).is_some_and(|(ended, _, output)| ended && output.contains("first"))
     });
+    // TERM-78: the whole output, so that a tail of the echo cannot pass (#216).
+    for (i, want) in [(0, "first"), (1, "second")] {
+        let output = result(&a, i).map(|(_, _, output)| output);
+        assert_eq!(output.as_deref(), Some(want), "the output of terminal {i}");
+    }
     to_input(&mut a);
     (root, a)
 }
