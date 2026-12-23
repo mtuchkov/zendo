@@ -48,7 +48,6 @@ digraph app_top {
   "core/rekey" [label="core/rekey"];
   "core/reviews" [label="core/reviews"];
   "core/root" [label="core/root"];
-  "core/sessions" [label="core/sessions"];
   "core/shared" [label="core/shared"];
   "core/side" [label="core/side"];
   "core/side_chats" [label="core/side_chats"];
@@ -58,7 +57,6 @@ digraph app_top {
   "core/terms_io" [label="core/terms_io"];
   "core/tips" [label="core/tips"];
   "core/titles" [label="core/titles"];
-  "core/tools" [label="core/tools"];
   "core/transcript" [label="core/transcript"];
   "core/tree" [label="core/tree"];
   "core/version" [label="core/version"];
@@ -109,9 +107,8 @@ digraph app_top {
   "core/base_pick" -> "core/shared" [label="3"];
   "core/base_pick" -> "text" [label="4"];
   "core/board_link" -> "core/shared" [label="12"];
-  "core/chat_input" -> "core/composer" [label="16"];
+  "core/chat_input" -> "core/composer" [label="17"];
   "core/chat_input" -> "core/shared" [label="17"];
-  "core/chat_input" -> "core/tools" [label="1"];
   "core/codenav" -> "core/comments" [label="4"];
   "core/codenav" -> "core/hover" [label="4"];
   "core/codenav" -> "core/lsp" [label="16"];
@@ -120,7 +117,6 @@ digraph app_top {
   "core/codenav" -> "core/shared" [label="19"];
   "core/codenav" -> "text" [label="1"];
   "core/composer" -> "core/shared" [label="34"];
-  "core/composer" -> "core/tools" [label="2"];
   "core/composer" -> "text" [label="4"];
   "core/conflicts" -> "core/shared" [label="8"];
   "core/docs" -> "core/conflicts" [label="12"];
@@ -130,9 +126,8 @@ digraph app_top {
   "core/docs" -> "core/library" [label="19"];
   "core/docs" -> "core/logs" [label="5"];
   "core/docs" -> "core/root" [label="5"];
-  "core/docs" -> "core/sessions" [label="1"];
   "core/docs" -> "core/shared" [label="29"];
-  "core/docs" -> "core/tabs" [label="7"];
+  "core/docs" -> "core/tabs" [label="11"];
   "core/docs" -> "core/tree" [label="12"];
   "core/docs" -> "core/work" [label="8"];
   "core/docs" -> "core/writes" [label="18"];
@@ -184,7 +179,7 @@ digraph app_top {
   "core/root" -> "core/chat_input" [label="4"];
   "core/root" -> "core/codenav" [label="21"];
   "core/root" -> "core/codex_trust" [label="12"];
-  "core/root" -> "core/composer" [label="24"];
+  "core/root" -> "core/composer" [label="25"];
   "core/root" -> "core/conflicts" [label="9"];
   "core/root" -> "core/copies" [label="5"];
   "core/root" -> "core/docs" [label="161"];
@@ -215,7 +210,6 @@ digraph app_top {
   "core/root" -> "core/terms_io" [label="15"];
   "core/root" -> "core/tips" [label="12"];
   "core/root" -> "core/titles" [label="7"];
-  "core/root" -> "core/tools" [label="1"];
   "core/root" -> "core/transcript" [label="72"];
   "core/root" -> "core/tree" [label="11"];
   "core/root" -> "core/version" [label="11"];
@@ -226,14 +220,12 @@ digraph app_top {
   "core/root" -> "keys" [label="106"];
   "core/root" -> "responsiveness" [label="5"];
   "core/root" -> "text" [label="109"];
-  "core/sessions" -> "core/tabs" [label="5"];
-  "core/sessions" -> "core/whose" [label="1"];
   "core/shared" -> "keys" [label="3"];
   "core/shared" -> "text" [label="28"];
   "core/side_chats" -> "core/shared" [label="8"];
   "core/side_chats" -> "text" [label="3"];
   "core/tabs" -> "core/shared" [label="13"];
-  "core/tabs" -> "core/whose" [label="5"];
+  "core/tabs" -> "core/whose" [label="6"];
   "core/terms_io" -> "core/shared" [label="19"];
   "core/terms_io" -> "text" [label="1"];
   "core/titles" -> "core/shared" [label="3"];

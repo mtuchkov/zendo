@@ -100,12 +100,12 @@ impl Docs {
 
     /// The tabs of the note pane of agent session `session`, when it has some.
     pub fn tabs(&self, session: usize) -> Option<&Tabs> {
-        self.tabs.of(session)
+        self.tabs.get(&session)
     }
 
     /// The tabs of each agent session.
     pub fn all_tabs(&self) -> impl Iterator<Item = (usize, &Tabs)> {
-        self.tabs.all()
+        self.tabs.iter().map(|(session, tabs)| (*session, tabs))
     }
 
     /// The large documents, and the read view of the one that the note pane shows (A6b draft): the

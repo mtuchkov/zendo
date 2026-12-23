@@ -2,7 +2,7 @@
 //! docs/zendo/panes/tabs.md, ADR 0031): the documents with their places, the active one, and the
 //! navigation history of the session (docs/zendo/panes/history.md). The active tab is the last
 //! document of the session (FILES-50): each step writes the open document into it. The saved form
-//! is `saved::Saved`, and the docs group holds the tabs of each session in `sessions::Sessions`.
+//! is `saved::Saved`, and the docs group holds the tabs of each session (`docs::tabs_feed`).
 use crate::core::shared;
 use crate::core::shared::renamed;
 use crate::core::shared::state::LastDoc;
@@ -11,8 +11,8 @@ use std::path::PathBuf;
 
 pub mod history;
 use history::{History, Went};
+mod news;
 pub mod saved;
-pub mod sessions;
 pub mod whose;
 
 /// The most tabs of a session (TABS-17).
@@ -31,7 +31,7 @@ pub struct Tabs {
     whose: whose::Classes,
 }
 
-/// A message of the tabs of the agent sessions, which the docs group holds in `sessions::Sessions`.
+/// A message of the tabs of the agent sessions, which the docs group routes (`docs::tabs_feed`).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Msg {
     /// A message of the tabs of agent session `session`; a session with no tabs gets them.

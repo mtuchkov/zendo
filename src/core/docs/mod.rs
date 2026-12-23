@@ -14,8 +14,8 @@ use editor::read;
 use find::Find;
 use library::Library;
 use logs::Logs;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
-use tabs::sessions;
 use tree::FileTree;
 
 pub mod base_pick;
@@ -57,7 +57,7 @@ pub struct Docs {
     /// asked for it (WRITE-31, S75-4, S75-9).
     load_before: loads::Loads,
     /// The tabs of the note pane of each agent session (TABS-3).
-    tabs: sessions::Sessions,
+    tabs: BTreeMap<usize, tabs::Tabs>,
     /// The moves that the core asked for and the runtime has not answered: the library has the
     /// text under the new name, the editors and the writes under the old one (S76-26, S76-27).
     moving: moves::Moves,
@@ -76,7 +76,7 @@ pub use field::{FieldAt, FieldMsg};
 
 mod out;
 pub use out::Out;
-use out::{editor_said, find_said, tabs_said};
+use out::{editor_said, find_said};
 
 impl Docs {
     /// The docs group of a run, with the library of the documents of the repository `root` and of
@@ -274,12 +274,7 @@ impl Docs {
             }
             Msg::KeepLog { rel } => self.keep_log(rel, at),
             Msg::Library(msg) => library_feed::update(self, msg, at),
-            Msg::Tabs(msg) => self
-                .tabs
-                .update(msg)
-                .into_iter()
-                .flat_map(|(session, out)| tabs_said(session, out))
-                .collect(),
+            Msg::Tabs(msg) => self.tabs_update(msg),
             Msg::Writes(writes::Msg::News(writes::News::Ended { path, done })) => {
                 loads::ended(self, path, done)
             }
@@ -322,6 +317,7 @@ mod library_feed;
 mod loads;
 mod move_names;
 mod moves;
+mod tabs_feed;
 mod tree_feed;
 mod views;
 mod work_queries;

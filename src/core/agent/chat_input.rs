@@ -4,14 +4,13 @@
 //! clipboard, the templates and the shared edits with the copy of the pointer. The chat pane
 //! (`pane.rs`), a child of the agent group, holds the input of each slot and asks the runtime with
 //! `Cmd` for what an input needs; the answers come back as `News` (COMP-6). The composer owns its
-//! model and its messages: its edits (`composer_edit.rs`), its messages (`composer_msg.rs`) and its
-//! window (`window.rs`) are its files.
+//! model and its messages: its edits (`composer_edit.rs`), its messages (`composer_msg.rs`), its
+//! window (`window.rs`) and the chat tools that its model holds (`tools.rs`) are its files.
 mod cmd;
 pub mod composer;
 mod facts;
 mod pane;
 mod shown;
-pub mod tools;
 pub use cmd::{Cmd, News};
 pub use composer::Composer;
 pub use composer::at::{AT_ROWS, AtKey, AtPick};

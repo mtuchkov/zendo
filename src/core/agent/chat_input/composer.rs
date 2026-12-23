@@ -49,7 +49,7 @@ pub struct Composer {
     opening: shared::Latest<()>,
     last_click: Option<(String, Instant)>,
     /// The chat tools under the input (TOOLS-1 to TOOLS-12).
-    pub(in crate::core::agent::chat_input::composer) tools: super::tools::Tools,
+    pub(in crate::core::agent::chat_input::composer) tools: tools::Tools,
 }
 
 impl Default for Composer {
@@ -102,7 +102,7 @@ impl Composer {
     }
 
     /// The chat tools: the cursor on them and the choice of the open document.
-    pub fn tools(&self) -> &super::tools::Tools {
+    pub fn tools(&self) -> &tools::Tools {
         &self.tools
     }
 
@@ -355,6 +355,8 @@ mod draft;
 pub use chip_view::ChipView;
 #[path = "slash.rs"]
 pub(crate) mod slash;
+#[path = "tools.rs"]
+pub mod tools;
 #[path = "window.rs"]
 pub mod window;
 

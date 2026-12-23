@@ -6,7 +6,7 @@
 use super::Composer;
 use super::chip_view::{ChipView, context_lines};
 use super::chips;
-use crate::core::agent::chat_input::tools;
+use super::tools;
 use crate::core::shared::agent::Attachment;
 use crate::core::shared::disk::Opened;
 use crate::core::shared::{At, CHAT_MARK, Ticket};

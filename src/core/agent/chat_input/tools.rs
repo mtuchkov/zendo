@@ -1,5 +1,6 @@
 //! The chat tools under the chat input (docs/zendo/chat-tools.md): the cursor on them and the
-//! choice of the open document. The parent tells how many tools show and which document is open.
+//! choice of the open document. The composer holds them, and its window gives them their messages;
+//! the parent tells how many tools show and which document is open.
 
 /// The cursor on the chat tools and the open document that the user selected.
 #[derive(Clone, Debug, Default)]

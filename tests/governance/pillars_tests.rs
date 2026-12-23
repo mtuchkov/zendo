@@ -298,10 +298,10 @@ fn write_all(core: &Path, files: &[(&str, &str)]) {
 fn a_child_in_the_flat_layout_with_models_is_a_group() {
     let kids = |g: &str| children().get(g).cloned().unwrap_or_default();
     let want = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<BTreeSet<_>>();
-    assert!(want(&["composer", "tools"]).is_subset(&kids("chat_input")));
+    assert!(want(&["composer"]).is_subset(&kids("chat_input")));
     assert!(want(&["comments", "hover", "occ"]).is_subset(&kids("nav")));
     assert!(want(&["peek"]).is_subset(&kids("library")));
-    assert!(want(&["sessions", "whose"]).is_subset(&kids("tabs")));
+    assert!(want(&["whose"]).is_subset(&kids("tabs")));
     assert_eq!(module_of("peek"), ["docs", "library", "peek"]);
 }
 

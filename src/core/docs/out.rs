@@ -76,19 +76,6 @@ impl Out {
     }
 }
 
-/// What the tabs of agent session `session` tell: a question goes on as a command of the group,
-/// after the cancel of the question that it makes old (TABS-21, TICKET-6).
-pub(super) fn tabs_said(session: usize, out: tabs::Out) -> Vec<Out> {
-    match out {
-        tabs::Out::Ask { ask, replaced } => replaced
-            .map(|ticket| Out::TabsCancel { session, ticket })
-            .into_iter()
-            .chain([Out::Do(Cmd::Tabs { session, ask })])
-            .collect(),
-        out => vec![Out::Tabs(out)],
-    }
-}
-
 /// What the editor or its read view tells: a command goes on as a command of the group.
 pub(super) fn editor_said(out: editor::Out) -> Out {
     match out {
