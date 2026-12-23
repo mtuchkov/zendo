@@ -4,7 +4,7 @@ use super::{
 };
 use crate::core::app::{Commands, chat, cmd, events, info, work};
 use crate::core::recaps::Msg as RecapsMsg;
-use crate::core::titles::TitleJob;
+use crate::core::shared::TitleJob;
 use crate::core::{agent, app, jobs, meta as core_meta, reviews};
 use crate::text::fnv;
 use std::path::{Path, PathBuf};

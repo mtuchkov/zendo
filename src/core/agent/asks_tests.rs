@@ -2,9 +2,9 @@
 //! (COMP-4): the group asks them in a throwaway session of the agent, with no out to the root.
 use super::super::{Agent, Cmd, Msg, Out, Start};
 use crate::core::shared::Programs;
+use crate::core::shared::TitleJob;
 use crate::core::shared::agent;
 use crate::core::shared::agent::api::Api;
-use crate::core::titles::TitleJob;
 use crate::core::{jobs, link, names, titles};
 use crate::testing;
 use std::path::PathBuf;

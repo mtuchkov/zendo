@@ -92,10 +92,10 @@ digraph app_top {
   "core/agent" -> "core/link" [label="13"];
   "core/agent" -> "core/names" [label="4"];
   "core/agent" -> "core/root" [label="6"];
-  "core/agent" -> "core/shared" [label="38"];
+  "core/agent" -> "core/shared" [label="39"];
   "core/agent" -> "core/side_chats" [label="10"];
   "core/agent" -> "core/terms_io" [label="7"];
-  "core/agent" -> "core/titles" [label="5"];
+  "core/agent" -> "core/titles" [label="4"];
   "core/agent" -> "core/transcript" [label="14"];
   "core/agent_log" -> "core/shared" [label="2"];
   "core/background" -> "core/shared" [label="6"];
@@ -131,8 +131,7 @@ digraph app_top {
   "core/jobs" -> "core/meta" [label="5"];
   "core/jobs" -> "core/recaps" [label="6"];
   "core/jobs" -> "core/reviews" [label="4"];
-  "core/jobs" -> "core/shared" [label="2"];
-  "core/jobs" -> "core/titles" [label="2"];
+  "core/jobs" -> "core/shared" [label="4"];
   "core/key_seq" -> "keys" [label="10"];
   "core/large" -> "core/shared" [label="26"];
   "core/large" -> "text" [label="22"];
@@ -183,7 +182,7 @@ digraph app_top {
   "core/root" -> "core/recaps" [label="6"];
   "core/root" -> "core/rekey" [label="21"];
   "core/root" -> "core/reviews" [label="6"];
-  "core/root" -> "core/shared" [label="432"];
+  "core/root" -> "core/shared" [label="434"];
   "core/root" -> "core/side" [label="9"];
   "core/root" -> "core/side_chats" [label="26"];
   "core/root" -> "core/sound" [label="17"];
@@ -192,7 +191,7 @@ digraph app_top {
   "core/root" -> "core/tabs" [label="13"];
   "core/root" -> "core/terms_io" [label="15"];
   "core/root" -> "core/tips" [label="12"];
-  "core/root" -> "core/titles" [label="9"];
+  "core/root" -> "core/titles" [label="7"];
   "core/root" -> "core/transcript" [label="72"];
   "core/root" -> "core/tree" [label="11"];
   "core/root" -> "core/version" [label="11"];
@@ -211,6 +210,7 @@ digraph app_top {
   "core/tabs" -> "core/shared" [label="16"];
   "core/terms_io" -> "core/shared" [label="19"];
   "core/terms_io" -> "text" [label="1"];
+  "core/titles" -> "core/shared" [label="3"];
   "core/transcript" -> "core/root" [label="1"];
   "core/transcript" -> "core/shared" [label="47"];
   "core/transcript" -> "text" [label="37"];

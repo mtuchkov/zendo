@@ -3,7 +3,8 @@
 //! file (COMP-7, docs/zendo/float-title.md).
 use super::{App, Local};
 use crate::core::app::{Commands, chat, events, files, files_apply, info, version};
-use crate::core::titles::{Msg as TitlesMsg, Out as TitlesOut, TitleJob, with_title};
+use crate::core::shared::TitleJob;
+use crate::core::titles::{Msg as TitlesMsg, Out as TitlesOut, with_title};
 use crate::core::{agent, app, docs, editor, meta};
 use crate::text::note_names;
 use chrono::DateTime;

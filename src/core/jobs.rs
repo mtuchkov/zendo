@@ -5,8 +5,8 @@
 use crate::core::meta::{self, Meta, Metadata};
 use crate::core::recaps::{self, Recaps};
 use crate::core::reviews::{self, Reviews};
+use crate::core::shared::TitleJob;
 use crate::core::shared::{At, RecapInput};
-use crate::core::titles::TitleJob;
 use chrono::{DateTime, Local};
 pub use job::RecapJob;
 use std::iter;

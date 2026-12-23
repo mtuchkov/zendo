@@ -1,7 +1,7 @@
 //! The job of the agent in the background: a recap, a review, a title and front matter, the name
 //! of an agent session or the title of a float (ADR 0008).
 use crate::core::meta::Meta;
-use crate::core::titles::TitleJob;
+use crate::core::shared::TitleJob;
 
 /// The job of the agent in the background, and its answer so far.
 #[derive(Clone, Debug, Default)]

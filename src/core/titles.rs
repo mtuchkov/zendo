@@ -3,6 +3,7 @@
 //! again when the float closes if the text changed since (FLOAT-18 to FLOAT-23). A title of the
 //! user stays (FLOAT-21). The component keeps the closed floats and their questions; the parent
 //! asks the agent or its API and writes the title into the float or the file (COMP-7).
+use crate::core::shared::TitleJob;
 use chrono::{DateTime, Local};
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -20,14 +21,6 @@ pub struct Titling {
     pub asked: bool,
     /// The title of the agent, and the body of the note when the title went in.
     pub agent: Option<(String, String)>,
-}
-
-/// A question for the title of the note of the float that opened at `opened`. `old`: the title of
-/// the agent that the answer replaces.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TitleJob {
-    pub opened: DateTime<Local>,
-    pub old: Option<String>,
 }
 
 /// A closed float: the time it opened, and the file of its note.

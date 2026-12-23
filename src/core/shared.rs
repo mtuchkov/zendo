@@ -68,6 +68,8 @@ pub mod rank;
 pub use place::{Place, StepOutput};
 pub mod recap_input;
 pub use recap_input::RecapInput;
+pub mod title_job;
+pub use title_job::TitleJob;
 pub mod wrap;
 pub use wrap::{Visible, Wrap};
 

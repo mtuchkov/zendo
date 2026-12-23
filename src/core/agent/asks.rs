@@ -5,8 +5,8 @@
 use super::{Agent, Msg, Out};
 use crate::core::jobs::{self, RecapJob};
 use crate::core::link::AgentLink;
+use crate::core::shared::TitleJob;
 use crate::core::shared::{At, RECAP_PREFIX};
-use crate::core::titles::TitleJob;
 use crate::core::{images, link, names, titles};
 
 /// The name of the throwaway session that writes titles.
