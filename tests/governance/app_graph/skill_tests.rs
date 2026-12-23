@@ -69,7 +69,7 @@ fn the_skill_of_a_component_names_each_tea_key_and_no_other() {
         missing.is_empty(),
         "{SKILL} names no step that the TEA keys {missing:?} check: add the step with its key"
     );
-    let known = |k: &&String| keys.contains(*k) || *k == failure::KEPT;
+    let known = |k: &&String| keys.contains(*k);
     let unknown: Vec<&String> = named.iter().filter(|k| !known(k)).collect();
     assert!(
         unknown.is_empty(),

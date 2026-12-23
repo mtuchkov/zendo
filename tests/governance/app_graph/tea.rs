@@ -1,10 +1,9 @@
 //! The TEA keys of the app graph (issue #223): the rules of the components of `src/core` checked
 //! on the graph. Each component has its model, its messages, its `update` and its view (COMP-1);
 //! an edge between two components starts at the parent of its target (COMP-2, COMP-7, COMP-8,
-//! `tea_past.rs`); a parent wraps the message of each child (COMP-5); each component has unit
-//! tests of its own (COMP-4); the runtime calls the core only through its seam (CORE-3); the root
-//! routes the out-messages of few pairs of its children, as each group gets a parent (COMP-8,
-//! `tea_root.rs`).
+//! `tea_past.rs`, information since ADR 0048); each component has unit tests of its own (COMP-4);
+//! the runtime calls the core only through its seam (CORE-3); the root routes the out-messages of
+//! few pairs of its children, as each group gets a parent (COMP-8, `tea_root.rs`).
 //! The parent of a component is the deepest component that holds a model of it in a field; a
 //! component that no other one holds is a child of the root.
 
@@ -213,7 +212,7 @@ pub fn enum_of(graph: &Graph, index: &Index, c: &str, name: &str) -> Option<usiz
     (node.kind == Kind::Enum && owner(&node.module) == Some(c)).then_some(found)
 }
 
-/// The items of the TEA keys, but the names of `tea_flat_messages` that the baseline keeps.
+/// The items of the TEA keys.
 pub fn keys(
     graph: &Graph,
     index: &Index,
@@ -234,10 +233,6 @@ pub fn keys(
         (
             "tea_edges_past_the_parent",
             super::tea_past::past_the_parent(graph, index, sources),
-        ),
-        (
-            "tea_flat_messages",
-            super::tea_flat::flat(graph, index, sources),
         ),
         (
             "tea_components_without_alone_test",

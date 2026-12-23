@@ -21,8 +21,7 @@ code so that the check passes, and IF that does not fit in the task, THEN it sha
 for the rest (type, priority, sub-issue of the epic), leave the check as it is, and go on with the
 plan."
 
-So no number of `tests/graph-baseline.toml` or `tests/core-baseline.toml` goes up, and no name
-goes into `[tea_flat_messages_kept]`.
+So no number of `tests/graph-baseline.toml` or `tests/core-baseline.toml` goes up.
 
 ## 1. Read the component tree
 
@@ -50,36 +49,37 @@ action, a click, a paste, an answer, a tick. A message holds data only (MSG-6). 
 
 WHEN an event needs a change in another component, `update` returns an `Out` that tells what
 occurred, such as `Out::FileDeleted(path)` (COMP-3). The parent matches it and gives its other
-children their own messages (COMP-7). The component names no type of its parent, a sibling or the
-root, and reads no model but its own (COMP-2).
+children their own messages (COMP-7). The component names no type of its parent, a sibling or
+the root, changes no model but its own, and reads another model only through its `pub fn`s
+(COMP-2, ADR 0048).
 
-Keys: `tea_edges_past_the_parent` (COMP-2, COMP-7, COMP-8), `graph_core_cross_edges` and
-`graph_foreign_reads` (COMP-2). Where the parent is the root, `tea_edges_through_the_root` (COMP-8,
-#301) counts each pair (A, B) of children of the root where an arm of the root on an out-message of
-A (an `Out`, or what the `update` of A gives), or an `if` or a `match` on the value of the `update`
-of A, gives B a message or changes it: children that exchange out-messages get a parent of their
-own under the root. A parent that holds the model of its child, names its `Msg`, `Cmd` and `Out`
-and what they carry, calls its `update` and its view, reads it through its queries, and
-reads the value of its view or of a query where that value is a fact (section 11) adds to none of
-them. The types that a view or a query of the child takes as a parameter that is a fact and where no
-type that it reaches is held by a model of the child, but an enum with no field, with what they
-hold, are a part of the same interface as the payloads of `Msg`: the parent names, holds and builds
-them freely, also by a call of an associated function of such a type by its path
-(`c::Screen::of(1)`, `side::Screen`, #254). A query is a method of the model of the child, in the
-code of the child, that takes `&self` and facts, no `&mut`, no callback and no type parameter, and
-gives a fact, not a model: a value of std (a flag, a number, a text, a path, a time, a date, and an
-option, a result, a tuple, a slice, a `Vec`, a set or a map of them), or a type of the child or of
-`shared` by value that holds no borrow, no trait and no function, and reaches no model, no type that
-the model holds but an enum with no field, and no other component. A model that implements `Deref`
-and a generic `impl` block give no query. A name gives a query only if each method of the model with
-that name is a query, also a default method of a trait and a method of a blanket impl. A read of a
-public field of the child, a call that changes it or gives a part of it (`&Inner`, `View<'_>`,
-`&Vec<Item>`, a copy of a field, an iterator), a call that takes a callback, the view of a
-grandchild that the child forwards, and a read of a grandchild past the child or of a sibling still
-count, also through a parameter. So does a parameter type of a view that is no fact (a borrow, a
-part of a model of the child, a type behind a reference), a parameter type of a method that is no
-view and no query (one that changes the child, a view of the unit tests), and a parameter type that
-a grandparent, a sibling or the runtime names.
+Keys: `graph_core_cross_edges` (COMP-2), and `tea_edges_past_the_parent` (COMP-2, COMP-7, COMP-8)
+and `graph_foreign_reads` (COMP-2) as information with no gate (section 10). Where the parent is the
+root, `tea_edges_through_the_root` (COMP-8, #301) counts each pair (A, B) of children of the root
+where an arm of the root on an out-message of A (an `Out`, or what the `update` of A gives), or an
+`if` or a `match` on the value of the `update` of A, gives B a message or changes it: children that
+exchange out-messages get a parent of their own under the root. A parent that holds the model of its
+child, names its `Msg`, `Cmd` and `Out` and what they carry, calls its `update` and its view, reads
+it through its queries, and reads the value of its view or of a query where that value is a fact
+(section 11) adds to none of them. The types that a view or a query of the child takes as a
+parameter that is a fact and where no type that it reaches is held by a model of the child, but an
+enum with no field, with what they hold, are a part of the same interface as the payloads of `Msg`:
+the parent names, holds and builds them freely, also by a call of an associated function of such a
+type by its path (`c::Screen::of(1)`, `side::Screen`, #254). A query is a method of the model of the
+child, in the code of the child, that takes `&self` and facts, no `&mut`, no callback and no type
+parameter, and gives a fact, not a model: a value of std (a flag, a number, a text, a path, a time,
+a date, and an option, a result, a tuple, a slice, a `Vec`, a set or a map of them), or a type of
+the child or of `shared` by value that holds no borrow, no trait and no function, and reaches no
+model, no type that the model holds but an enum with no field, and no other component. A model that
+implements `Deref` and a generic `impl` block give no query. A name gives a query only if each
+method of the model with that name is a query, also a default method of a trait and a method of a
+blanket impl. A read of a public field of the child, a call that changes it or gives a part of it
+(`&Inner`, `View<'_>`, `&Vec<Item>`, a copy of a field, an iterator), a call that takes a callback,
+the view of a grandchild that the child forwards, and a read of a grandchild past the child or of a
+sibling still count, also through a parameter. So does a parameter type of a view that is no fact (a
+borrow, a part of a model of the child, a type behind a reference), a parameter type of a method
+that is no view and no query (one that changes the child, a view of the unit tests), and a parameter
+type that a grandparent, a sibling or the runtime names.
 
 A model that the root changes through its methods and public fields, with no `update` of its own,
 gives the root an edge into each of them. WHEN the model gets its own `update`, each of those
@@ -104,12 +104,9 @@ value that is no reference, option, number or text. Key: `tea_components_without
 The parent gets one variant that wraps the message of the child, `Msg::<Name>(<name>::Msg)`, and
 gives the content to the child and does nothing more with it (COMP-5). It changes the child only
 with a message to its `update` (COMP-11). A move takes each flat variant of the parent that
-belongs to the component into its `Msg`. Key: `tea_flat_messages` (COMP-5) counts each
-variant of the `Msg` and the `Cmd` of a parent that wraps no message of a child: one field carries
-an enum of the child whose name ends with `Msg` or `Cmd`, or an answer that one of them carries
-directly, and no other field holds a type of a component other than the parent. The `Out` of a
-child goes up to the parent and wraps nothing; a model, a `Vec` of messages, or a dummy field of a
-type of a child does not wrap it either.
+belongs to the component into its `Msg`. A group may keep messages of its own
+([ADR 0048](../../docs/architecture/decisions/0048-opaque-modules-and-decisions-with-their-data.md),
+rule 3): no key counts a variant of a parent that wraps no message of a child.
 
 ## 8. The command and its answer
 
@@ -131,11 +128,6 @@ down, each parent wrapping it in the message of its child
 
 Keys:
 
-- `tea_flat_messages` (COMP-5) counts a variant of the root `Cmd` or `Msg` that wraps no message
-  of a child of the root (step 7). Data of the root beside the message (`layers` in
-  `Cmd::Tips { ask, layers }`) is allowed. For a deeper component, wrap the message of the child of
-  the root above it (`Cmd::Agent(agent::Cmd::Board(..))`); a command that is a struct is no
-  message of the measure, so `agent::Cmd::Board(board_link::Cmd)` counts today.
 - `tea_runtime_past_update` (CORE-3) counts a path of `src/runtime` into the core past the
   messages, the commands, the subscriptions with what they carry, the seam and the queries.
 - `tea_tests_past_update` (CORE-3) counts the calls of free functions of the core past that seam
@@ -184,6 +176,31 @@ other component (COMP-4); it names only the component, its children and `core::s
 
 ## 10. Lower the numbers in the same commit
 
+The rules of
+[ADR 0048](../../docs/architecture/decisions/0048-opaque-modules-and-decisions-with-their-data.md)
+come first:
+
+1. **Opaque modules.** The model and the state that it holds keep their fields private, also from
+   the rest of the component, and expose `pub fn`s. A plain value record (each field visible, no
+   `&mut self` method) is a fact; a struct of `shared` that the state holds is state of its holder
+   for rule 1, and a read of it names no component for rule 2. A read through a `pub fn` is no
+   decision, and `graph_core_cross_edges` still counts it across components, but for a parent
+   through the query of its child. Key: `graph_public_model_fields`, goal 0.
+2. **Decisions live with their data.** A function that gives a `Cmd`, a `Msg` or an out-message
+   (also into `&mut Commands`, wrapped in a result enum of the module, or as a message of any
+   component given to an `update`) from the state of component X lives in X, the component that
+   owns the data; a call of a forward of X (its whole result is the message) is no read. A message
+   is a type named `…Cmd`, `…Msg` or `…Out` of a component, or such an enum of `shared`
+   (`shared::agent::Cmd`); a record struct of `shared` is none. Key:
+   `graph_decisions_outside_owner`.
+3. **Components only for local state.** A nested model, `Msg` and `update` with out-messages is
+   for truly local state (a picker, a dropdown, a terminal); other parts are modules called from
+   one `update`. The existing groups stay; add no group only for the rules.
+
+`tea_edges_past_the_parent` and `graph_foreign_reads` are information: the report lists their items
+and the table `[information]` of `tests/graph-baseline.toml` names them, with no number. The
+pillars of #363 (ADR 0045) come next under these rules.
+
 1. Run `cargo nextest run --test governance the_numbers_of_the_graph`. A failure names each new
    item with its place and its fix: fix it in the code, and run again until no item is new.
    A type that moves between two top modules of `src/` (into the core from `src/docs`, say) can
@@ -191,8 +208,8 @@ other component (COMP-4); it names only the component, its children and `core::s
    its new home. Move the rest that uses it as well. Or, when no key goes up, keep the change:
    name each new item in the pull request, and create an issue for the move that stays (type,
    priority, sub-issue of the epic). A key that goes up is no option.
-2. Lower each key whose count went down to the count in `tests/graph-baseline.toml`, and delete a
-   line at 0: the key is then strict. The same holds for `tests/core-baseline.toml`.
+2. Lower each gating key whose count went down to the count in `tests/graph-baseline.toml`, and
+   delete a line at 0: the key is then strict. The same holds for `tests/core-baseline.toml`.
 3. Run the test with `ZENDO_UPDATE_GRAPH=1`: it writes `tests/app-graph.md` and
    `tests/app-graph.dot`. Run it again without it: it passes.
 4. Commit the baselines, the report and the full graph with the change. The pull request names

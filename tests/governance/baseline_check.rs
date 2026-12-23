@@ -1360,3 +1360,106 @@ fn a_moved_file_that_git_sees_less_than_90_percent_alike_needs_its_approval() {
         "external_programs.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
     );
 }
+
+#[test]
+fn a_key_of_the_base_above_0_leaves_the_gate_into_the_table_of_information() {
+    // ADR 0048: a key that the table `[information]` of the graph baseline names leaves the gate,
+    // also above 0 at the base. Its item is no named exception, and the check compares no number
+    // of the table; a key that enters the table needs the line `Exception approved:
+    // information.<key>`, and once the base names it, no line. A key that leaves with no item
+    // there still fails, and another baseline has no such table.
+    let dir = repo_229("information");
+    let moved = GRAPH_229
+        .replace("graph_a = 5\n", "")
+        .replace("governance_exceptions = 3", "governance_exceptions = 2")
+        .replace("graph_a = { reason = \"a\", issue = 187 }\n", "")
+        + "\n[information]\ngraph_a = { reason = \"shown only\" }\n";
+    write(&dir, "tests/graph-baseline.toml", &moved);
+    fails_with(
+        &check_with_body(&dir, ""),
+        "information.graph_a of tests/graph-baseline.toml is new: a key leaves the gate only when the user approves it",
+    );
+    passes(&check_with_body(
+        &dir,
+        "Exception approved: information.graph_a",
+    ));
+    commit(&dir, "graph_a is information");
+    passes(&check_against(&dir, "HEAD"));
+    let gone = moved.replace("graph_a = { reason = \"shown only\" }\n", "");
+    write(&dir, "tests/graph-baseline.toml", &gone);
+    fails_with(
+        &check_against(&dir, "HEAD~1"),
+        "`graph_a` of tests/graph-baseline.toml was 5 at the base, and no baseline of the checkout holds it",
+    );
+    write(&dir, "tests/graph-baseline.toml", &moved);
+    let docs = format!("{DOCS}\n[information]\nlong_docs = {{ reason = \"r\" }}\n");
+    write(&dir, "tests/docs-baseline.toml", &docs);
+    fails_with(
+        &check_against(&dir, "HEAD"),
+        "tests/docs-baseline.toml has a table [information]: only tests/graph-baseline.toml has one",
+    );
+}
+
+#[test]
+fn a_new_key_or_a_key_at_0_enters_the_table_of_information_only_approved() {
+    // ADR 0048, #229: a key that the base does not hold, or holds at 0, also leaves the gate only
+    // with the line `Exception approved: information.<key>`. The base of the second case holds
+    // `graph_z = 0`.
+    let at_0 = GRAPH_229.replace("tea_b = 2\n", "tea_b = 2\ngraph_z = 0\n");
+    let cases = [
+        (
+            "graph_new",
+            repo_229("information-new"),
+            GRAPH_229.to_string(),
+        ),
+        (
+            "graph_z",
+            repo_with(
+                "information-at-0",
+                &[
+                    ("tests/graph-baseline.toml", &at_0),
+                    ("tests/governance/exceptions.rs", "// #229\n"),
+                ],
+            ),
+            GRAPH_229.to_string(),
+        ),
+    ];
+    for (key, dir, base) in cases {
+        let text = base + &format!("\n[information]\n{key} = {{ reason = \"shown only\" }}\n");
+        write(&dir, "tests/graph-baseline.toml", &text);
+        fails_with(
+            &check_with_body(&dir, ""),
+            &format!("information.{key} of tests/graph-baseline.toml is new"),
+        );
+        let body = format!("Exception approved: information.{key}");
+        passes(&check_with_body(&dir, &body));
+    }
+}
+
+#[test]
+fn a_key_of_the_information_of_the_base_returns_to_the_gate() {
+    // ADR 0048: a key that leaves the table `[information]` of the base for a number is back in
+    // the gate: its number is the start, and the check says so; the item of its number is a new
+    // exception, as for any new number.
+    let info = GRAPH_229
+        .replace("graph_a = 5\n", "")
+        .replace("governance_exceptions = 3", "governance_exceptions = 2")
+        .replace("graph_a = { reason = \"a\", issue = 187 }\n", "")
+        + "\n[information]\ngraph_a = { reason = \"shown only\" }\n";
+    let dir = repo_with(
+        "information-back",
+        &[
+            ("tests/graph-baseline.toml", &info),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    );
+    write(&dir, "tests/graph-baseline.toml", GRAPH_229);
+    let out = check_with_body(&dir, "Exception approved: numbers.graph_a");
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        text.contains(
+            "`graph_a` of tests/graph-baseline.toml returns from [information] to the gate at 5"
+        ) && !text.contains("strict at 0"),
+        "{text}"
+    );
+}

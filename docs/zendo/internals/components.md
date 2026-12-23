@@ -16,6 +16,9 @@ Sources: the chapter [Components](../../book/07-components.md) of the zendo book
 
 Parent: [Internals of the TUI](internals.md).
 
+Decision record: [ADR 0048](../../architecture/decisions/0048-opaque-modules-and-decisions-with-their-data.md),
+a draft that changes COMP-2, COMP-3 and COMP-5 in part.
+
 ## A small core inside the large one
 
 The [model](model.md) of zendo is large: the editor, the reader, the chat, the file tree, find,

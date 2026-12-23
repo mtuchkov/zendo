@@ -4,13 +4,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{Graph, Item};
+use super::Item;
 
 /// The baseline file of the keys.
 const FILE: &str = "tests/graph-baseline.toml";
 
 /// The requirements that the keys check, with their sentences (`docs/zendo/internals`).
-pub const SENTENCES: [(&str, &str); 8] = [
+pub const SENTENCES: [(&str, &str); 7] = [
     (
         "COMP-1",
         "The model shall be a tree of components, and each component shall have its own model, messages, `update` and `view`.",
@@ -22,10 +22,6 @@ pub const SENTENCES: [(&str, &str); 8] = [
     (
         "COMP-4",
         "A component shall be testable alone: a test shall give its model and a message, and shall check its model, its commands and its out-messages, with no other component.",
-    ),
-    (
-        "COMP-5",
-        "The message of a parent shall wrap the message of each child, and `update` of the parent shall give the content to that child and do nothing more with it.",
     ),
     (
         "COMP-7",
@@ -46,7 +42,7 @@ pub const SENTENCES: [(&str, &str); 8] = [
 ];
 
 /// Each key with the requirements that it checks, and the fix of an item that has none of its own.
-pub const RULES: [(&str, &[&str], &str); 15] = [
+pub const RULES: [(&str, &[&str], &str); 16] = [
     (
         "graph_cross_edges",
         &["COMP-2"],
@@ -65,12 +61,22 @@ pub const RULES: [(&str, &[&str], &str); 15] = [
     (
         "graph_foreign_reads",
         &["COMP-2"],
-        "give the reader the value in its message, or ask the owner with an out-message (COMP-3)",
+        "read through a `pub fn` of the component that owns the data, and move a decision into it (ADR 0048)",
     ),
     (
         "graph_core_to_io",
         &["CORE-1"],
         "return a command that the runtime performs, and take its result as a message (CORE-1)",
+    ),
+    (
+        "graph_public_model_fields",
+        &[],
+        "make the field private, and give the readers a `pub fn` of the model (ADR 0048, rule 1)",
+    ),
+    (
+        "graph_decisions_outside_owner",
+        &[],
+        "move the decision into the component whose state it reads, and call its function (ADR 0048, rule 2)",
     ),
     (
         "graph_component_cycle_cut",
@@ -90,12 +96,7 @@ pub const RULES: [(&str, &[&str], &str); 15] = [
     (
         "tea_edges_past_the_parent",
         &["COMP-2", "COMP-7", "COMP-8"],
-        "send an out-message to the parent, which gives a message to the other component (COMP-3)",
-    ),
-    (
-        "tea_flat_messages",
-        &["COMP-5"],
-        "move the variant into the message of the child that handles it, and wrap that message in one variant (COMP-5)",
+        "read through a `pub fn` of the component that owns the data, and move a decision into it (ADR 0048)",
     ),
     (
         "tea_components_without_alone_test",
@@ -209,14 +210,16 @@ pub fn failure(
 /// The table of the baseline that gives each number above 0 its reason and its end (issue #229).
 const NUMBERS: &str = "numbers";
 
-/// The table of the baseline that keeps variants out of `tea_flat_messages` by name.
-pub const KEPT: &str = "tea_flat_messages_kept";
+/// The keys that the report shows as information, with no number of the baseline (ADR 0048): a
+/// read through the functions of a module is no decision of rule 2. The report lists their items.
+pub const INFORMATION: [&str; 2] = ["tea_edges_past_the_parent", "graph_foreign_reads"];
 
-/// The names of the variants that the baseline keeps out of `tea_flat_messages`.
-pub fn kept(table: &toml::Table) -> BTreeSet<String> {
-    let names = table.get(KEPT).and_then(toml::Value::as_table);
-    names.into_iter().flat_map(|t| t.keys().cloned()).collect()
-}
+/// The table of the baseline that names the keys of [`INFORMATION`], each with its reason.
+pub const INFORMATION_TABLE: &str = "information";
+
+/// The key and the table that ADR 0048 retired: they stay in the baseline at 0 and empty until the
+/// base holds them so, as a key leaves a baseline (.githooks/baseline-check.sh), and then go.
+pub const RETIRED: [&str; 2] = ["tea_flat_messages", "tea_flat_messages_kept"];
 
 /// The number of `key` in the baseline, if it has a line.
 fn line(table: &toml::Table, key: &str) -> Option<usize> {
@@ -228,43 +231,54 @@ fn line(table: &toml::Table, key: &str) -> Option<usize> {
     )
 }
 
-/// The problems of the names that the baseline keeps: each is a flat variant of a parent. The
-/// reason and the end of each are checked with each exception (`exceptions.rs`, issue #229).
-fn kept_problems(table: &toml::Table, graph: &Graph) -> Vec<String> {
-    let flat = graph
-        .tea
-        .iter()
-        .find(|(key, _)| *key == "tea_flat_messages");
-    let flat: BTreeSet<&str> = flat
-        .into_iter()
-        .flat_map(|(_, items)| items.iter().map(|i| i.what.as_str()))
-        .collect();
-    let names = table
-        .get(KEPT)
+/// The problems of the information and of the retired names: the table `[information]` names
+/// each key of [`INFORMATION`] and no other, an information key has no number, and a retired name
+/// is 0 or empty.
+fn ungated_problems(table: &toml::Table) -> Vec<String> {
+    let named: BTreeSet<&str> = table
+        .get(INFORMATION_TABLE)
         .and_then(toml::Value::as_table)
-        .cloned()
-        .unwrap_or_default();
-    let problem = |name: &String| {
-        (!flat.contains(name.as_str())).then(|| {
-            format!(
-                "`{name}` in [{KEPT}] of {FILE} is no flat variant of a parent: delete its line."
-            )
-        })
+        .into_iter()
+        .flat_map(|t| t.keys().map(String::as_str))
+        .collect();
+    let missing = INFORMATION.iter().filter(|k| !named.contains(*k)).map(|k| {
+        format!("`{k}` is information (ADR 0048): name it in [{INFORMATION_TABLE}] of {FILE}, with its reason.")
+    });
+    let stray = named.iter().filter(|k| !INFORMATION.contains(*k)).map(|k| {
+        format!("`{k}` in [{INFORMATION_TABLE}] of {FILE} is no key of the information: delete its line.")
+    });
+    let numbered = INFORMATION
+        .iter()
+        .filter(|k| table.contains_key(**k))
+        .map(|k| {
+            format!("`{k}` is information (ADR 0048) and has no number in {FILE}: delete its line.")
+        });
+    let open = |v: &toml::Value| match v {
+        toml::Value::Integer(n) => *n != 0,
+        toml::Value::Table(t) => !t.is_empty(),
+        _ => true,
     };
-    names.keys().filter_map(problem).collect()
+    let retired = RETIRED.iter().filter(|k| table.get(**k).is_some_and(open)).map(|k| {
+        format!("`{k}` of {FILE} is retired (ADR 0048): keep it at 0 or empty until the base does, then delete it.")
+    });
+    missing
+        .chain(stray)
+        .chain(numbered)
+        .chain(retired)
+        .collect()
 }
 
-/// The failures of the baseline against the keys of the code: each key whose number differs, each
-/// line that names no key, and each name of [`KEPT`] with a problem. `listed` holds the items of
-/// each key in the report before the run.
+/// The failures of the baseline against the keys of the code: each gating key whose number
+/// differs, each line that names no key, and each problem of the information and of the retired
+/// names. `listed` holds the items of each key in the report before the run.
 pub fn check(
     table: &toml::Table,
     keys: &[(&str, Vec<Item>)],
-    graph: &Graph,
     listed: &BTreeMap<String, BTreeSet<String>>,
 ) -> Vec<String> {
     let none = BTreeSet::new();
-    let each = keys.iter().filter_map(|(key, items)| {
+    let gating = keys.iter().filter(|(key, _)| !INFORMATION.contains(key));
+    let each = gating.filter_map(|(key, items)| {
         failure(
             key,
             line(table, key),
@@ -272,13 +286,15 @@ pub fn check(
             listed.get(*key).unwrap_or(&none),
         )
     });
-    let known =
-        |name: &String| name == KEPT || name == NUMBERS || keys.iter().any(|(key, _)| key == name);
+    let tables = [NUMBERS, INFORMATION_TABLE];
+    let known = |name: &String| {
+        tables.contains(&name.as_str())
+            || RETIRED.contains(&name.as_str())
+            || keys.iter().any(|(key, _)| key == name)
+    };
     let unknown = table
         .keys()
         .filter(|name| !known(name))
         .map(|name| format!("`{name}` in {FILE} is no key of the check: delete its line."));
-    each.chain(unknown)
-        .chain(kept_problems(table, graph))
-        .collect()
+    each.chain(unknown).chain(ungated_problems(table)).collect()
 }
