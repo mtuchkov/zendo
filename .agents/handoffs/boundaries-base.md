@@ -7,11 +7,11 @@ folder holds every critic report and the two waiting patches.
 
 ## The plan and the decisions
 
-- **The plan** is `.worktrees/4-10/.agents/architecture-boundaries-plan.md`, owned by fork session
-  4-10 (a snapshot: [plan-snapshot.md](boundaries-base/plan-snapshot.md)). Read the live file first;
-  4-10 changes it with the user and tells session 4 on the board. Its last change (2026-12-23): C2
-  is now the crate of the repository checks (`crates/zendo-checks`, with `zendo-test-folder`), the
-  demo is C2b; C6 removes only the layer checks.
+- **The plan** is [architecture-boundaries-plan.md](boundaries-base/architecture-boundaries-plan.md)
+  in the notes of this handoff (moved here from fork session 4-10 on 2026-12-23, at the user's word; it is the
+  copy to follow and to change). Its last change (2026-12-23): C2 is now the crate of the repository
+  checks (`crates/zendo-checks`, with `zendo-test-folder`), the demo is C2b; C6 removes only the
+  layer checks. When the user changes the plan with fork 4-10, keep this file in step.
 - **Nothing merges into `main`.** All work stacks on the tip. The user merges by hand, when and if.
 - **Taken with their defaults** (the user: "stop and do this"): D1 (#363 stops after the written
   guards; the narrow interface of a pillar moves to S6; PILLAR-5 to 0, the charters and their skill
