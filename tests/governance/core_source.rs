@@ -973,6 +973,33 @@ fn the_shared_types_name_no_component() {
     );
 }
 
+// COMP-2: the check of the neighbors sees each child of a pillar as a component with its files,
+// and a path into the group of its pillar as a path into its parent (#363).
+#[test]
+fn the_neighbors_of_a_child_of_a_pillar_are_checked() {
+    let (files, components) = component_files();
+    let model = Path::new("src/core/media/music/model.rs");
+    assert!(
+        ["attention", "music"]
+            .iter()
+            .all(|c| components.iter().any(|n| n == c)),
+        "attention and music are components: {components:?}"
+    );
+    assert!(files.iter().any(|f| f == model), "the files hold {model:?}");
+    assert_eq!(owner(model), "music");
+    let path = |text: &str| text.split("::").map(str::to_string).collect::<Vec<_>>();
+    let into = |p: &str| names_a_neighbor("music", &path(p), &components, &[]);
+    assert!(into("crate::core::media::Msg"), "the group is the parent");
+    assert!(
+        into("crate::core::media::attention::Msg"),
+        "the attention is a sibling"
+    );
+    assert!(
+        !into("crate::core::media::music::Msg"),
+        "the music is the music itself"
+    );
+}
+
 #[test]
 fn a_component_names_no_neighbor() {
     check("component_neighbors", &neighbors());

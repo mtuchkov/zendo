@@ -684,6 +684,18 @@ fn the_groups_are_the_module_the_top_module_and_the_core_component() {
     assert_eq!(component(&module("core")), Some("root"));
     assert_eq!(component(&module("core::agent::view")), Some("agent"));
     assert_eq!(component(&module("core::tips")), Some("tips"));
+    // A child of a pillar is a component of its own; the rest of the pillar is its group.
+    assert_eq!(component(&module("core::media")), Some("media"));
+    assert_eq!(component(&module("core::media::tests")), Some("media"));
+    assert_eq!(
+        component(&module("core::media::attention")),
+        Some("attention")
+    );
+    assert_eq!(
+        component(&module("core::media::music::model")),
+        Some("music")
+    );
+    assert_eq!(group(&module("core::media::music")), "core/music");
     assert_eq!(component(&module("runtime::perform")), None);
     assert_eq!(group(&module("core::docs::moves")), "core/docs");
     assert_eq!(group(&module("text::decor")), "text");

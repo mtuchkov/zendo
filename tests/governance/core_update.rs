@@ -31,7 +31,7 @@ const INNER_MODELS: [&str; 2] = ["Laid", "Memory"];
 /// The files of the core that are no component: the parents and the shared types.
 const NOT_COMPONENTS: [&str; 5] = ["mod", "agent", "docs", "jobs", "shared"];
 
-fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
+pub(crate) fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(dir).unwrap().flatten() {
         let path = entry.path();
         if path.is_dir() {
@@ -419,6 +419,26 @@ fn changers_of(
     };
     changers.visit_file(&parse(file));
     changers.found
+}
+
+// MODEL-3: the check of the changers sees each child of a pillar as a component, with its home
+// under the pillar and its folder (#363).
+#[test]
+fn the_children_of_a_pillar_are_components_of_their_own() {
+    let all = components();
+    let of = |module: &[&str]| {
+        let module: Vec<String> = module.iter().map(|m| m.to_string()).collect();
+        all.iter()
+            .find(|(m, _)| *m == module)
+            .map(|(_, files)| files.clone())
+    };
+    let music = of(&["media", "music"]).expect("the music is a component");
+    assert_eq!(music[0], Path::new("src/core/media/music.rs"));
+    assert!(music.contains(&Path::new("src/core/media/music/model.rs").to_path_buf()));
+    let attention = of(&["media", "attention"]).expect("the attention is a component");
+    assert_eq!(attention, [Path::new("src/core/media/attention.rs")]);
+    let group = of(&["media"]).expect("the group of the pillar is a component");
+    assert_eq!(group, [Path::new("src/core/media/mod.rs")]);
 }
 
 #[test]
