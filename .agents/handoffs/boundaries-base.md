@@ -47,6 +47,19 @@ folder holds every critic report and the two waiting patches.
 7. **Mark the base** — not done: a branch name that does not move, after steps 2–6.
 8. **The 17 PRs outside the tip** — surveyed: [prs-outside-tip.md](boundaries-base/prs-outside-tip.md)
    (TAKE / CLOSE / LEAVE for each). Every close and take is the user's decision.
+   **Task from fork 4-10 (the user agreed, 2026-12-23): take the ten user-facing bug fixes into
+   the base now**, before the crates move the files: #127 (issue 87), #130 (75), #131 (77),
+   #132 (83), #133 (92), #134 (93), #135 (96), #136 (95), #137 (103), #141 (107). Do not merge or
+   cherry-pick blindly; for each: (1) port its test to the current code and run it on
+   `boundaries/base`; (2) if it fails, the bug is still there: fix it in the current code, one
+   commit for each bug, naming the issue and the old PR; (3) if it passes, check that the ported
+   test really exercises the bug, then report it as already fixed. Tell the user which of the ten
+   were real on the tip. Note: #130, #136 and #137 change requirement texts (FAIL-4, TERM-7,
+   CLAUDE-28): the user agreed to take them, so word the text as the PR does and list it for the
+   user's review. For the other seven (#126, #138, #140, #199, #200, #308, #366): check what still
+   applies and propose (the survey above has a first reading); closing any of the 17 PRs or their
+   issues is the user's: collect the list and ask once. Report the result to session 4-10 on the
+   board (task `m1a2a5012a1d1e9c211`: status `done` or `failed`).
 
 **Done when** the CI of the base is green and each of the seven flows has a test. Then C0.
 
