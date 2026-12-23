@@ -4,13 +4,14 @@
 use super::find_marks::{match_cols, path_spans, snippet_line, when_label};
 pub(crate) use super::find_query::draw_regex_button;
 use super::{
-    App, Block, Cache, Frame, Line, Modifier, Paragraph, Pass, ReadOf, Rect, Span, Style, Theme,
-    UnicodeWidthStr, cursor_line, delta, layout, note_head, paint, read_window, tint, title_rows,
+    App, Block, Cache, Frame, Line, Modifier, Paragraph, Pass, Rect, Span, Style, Theme,
+    UnicodeWidthStr, cursor_line, delta, layout, note_head, paint, tint, title_rows,
 };
 use crate::core::app;
 use crate::core::app::query;
 use crate::core::app::{info, overlays};
 use crate::core::find::Row;
+use crate::core::shared::read_rows::{RowsOf, rows_in};
 use crate::keys::Pane;
 use crate::text::decor::Decor;
 
@@ -306,13 +307,12 @@ fn draw_preview(f: &mut Frame, app: &App, (pass, decor): (Pass, &Decor), t: &The
     let top = row
         .filter(|r| r + 3 > height)
         .map_or(0, |r| r.saturating_sub(2));
-    let shown = read_window::window(
-        &ReadOf {
+    let shown = rows_in(
+        &RowsOf {
             kept,
             head: &head,
             scroll: top,
             height,
-            word_limit: 0,
             decor,
         },
         t,

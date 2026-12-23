@@ -6,7 +6,7 @@
 //! `~/.zendo/syntaxes/` adds a language that is on at once. A whole file in the note pane uses every
 //! language that zendo knows. The colors come from the zendo theme.
 
-use crate::core::ui::theme::Theme;
+use crate::core::shared::theme::Theme;
 #[cfg(test)]
 use crate::text::markdown;
 use ratatui::style::{Modifier, Style};

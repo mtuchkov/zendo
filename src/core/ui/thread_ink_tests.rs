@@ -4,11 +4,11 @@ use super::{Item, Line, MessageChips, PLAY, Theme, agent_inked, user_inked};
 use crate::core::app::{Ask, ToolUse, chips};
 use crate::core::shared::agent;
 use crate::core::shared::agent::{ToolInfo, ToolState};
+use crate::core::shared::ink;
+use crate::core::shared::ink::tests;
+use crate::core::shared::ink::tests::assert_cells;
+use crate::core::shared::theme::THEMES;
 use crate::core::transcript::lay::{item_inked, steps};
-use crate::core::ui::ink;
-use crate::core::ui::ink::tests;
-use crate::core::ui::ink::tests::assert_cells;
-use crate::core::ui::theme::THEMES;
 use crate::text::markdown;
 use proptest::prelude::{
     ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, prop_oneof, proptest,

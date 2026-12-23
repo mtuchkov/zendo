@@ -22,12 +22,10 @@ mod find_symbols;
 mod float;
 pub mod frame;
 mod hits;
-pub mod ink;
 mod layers;
 mod layout;
 mod memo;
 mod questions;
-pub mod theme;
 use crate::core::app;
 use crate::core::app::query;
 use crate::text::decor::Decor;
@@ -43,7 +41,6 @@ mod read_hints;
 mod read_large;
 mod read_marks;
 mod read_plan;
-mod read_window;
 mod rekey;
 mod review;
 mod screen;
@@ -64,6 +61,9 @@ mod tree_rows;
 mod tree_strip;
 mod write;
 
+use crate::core::shared::gutter::draw_gutter;
+pub use crate::core::shared::paint::{SELECTION, SELECTION_DIM, cursor_line, paint};
+pub(crate) use crate::core::shared::paint::{confusing, occurrences_on, tint, tint_keep};
 use chat::draw_panel;
 use chat_buttons::{BUTTON_W, agent_row};
 pub use chat_plan::{ChatPlaces, ChatRows, chat_places, transcript_holds};
@@ -75,7 +75,6 @@ use cli::{
     agent_bg, agent_label, button_label, draw_cli, draw_hold, draw_pane_terminal, pulse_bg, titled,
 };
 pub(crate) use code_pane::code_column;
-use code_pane::draw_gutter;
 pub(crate) use conflict::conflict_list_room;
 pub(crate) use delta_pane::draw_delta;
 pub use delta_pane::{DeltaPlan, delta_plan};
@@ -88,18 +87,15 @@ pub use layers::Layer;
 pub use layout::{MUSIC, NOTE_MIN, SOUND, UPGRADE, panes, shown_sides, side_widths};
 pub(crate) use layout::{column, date_label, draw_left, draw_top};
 use overlays::draw_themes;
-pub(crate) use paint::{Mark, draw_over_limit, occurrences_on, paint_marks, tint, tint_keep};
-pub use paint::{SELECTION, SELECTION_DIM, cursor_line, paint};
+pub(crate) use paint::draw_over_limit;
 pub(crate) use read::{HEAD_ROWS, draw_read, draw_spec_button, note_head, shows_code};
 pub(crate) use read_head::title_rows;
 pub(crate) use read_marks::{say_arrow, spec_button_on};
-pub(crate) use read_plan::read_plan_lit;
 pub use read_plan::{
-    ReadPlan, doc_lines, held_editor, read_area, read_body, read_key, read_key_in, read_plan,
+    ReadPlan, doc_lines, held_lines, read_area, read_body, read_key, read_key_in, read_key_of,
+    read_plan,
 };
-pub use read_window::ReadShown;
-use read_window::{ReadOf, model_text, window};
-use review::{confusing, confusing_rows, review_lines};
+use review::{confusing_lines, confusing_rows, review_lines};
 pub use screen::{Base, Body, Rows, ScreenLayout, layout};
 use status::draw_bottom;
 #[cfg(test)]
@@ -117,7 +113,8 @@ use crate::core::app::{
 };
 pub use crate::core::editor::Pass;
 use crate::core::shared::note::Facts;
-use crate::core::ui::theme::{THEMES, Theme};
+use crate::core::shared::theme;
+use crate::core::shared::theme::{THEMES, Theme};
 use crate::docs::delta;
 use crate::text::code;
 use crate::text::markdown;

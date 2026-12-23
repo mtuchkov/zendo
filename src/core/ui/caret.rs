@@ -3,7 +3,7 @@
 use crate::core::app;
 use crate::core::app::query;
 use crate::core::app::{App, info, input};
-use crate::core::ui::theme::CARET;
+use crate::core::shared::theme::CARET;
 use ratatui::style::Color;
 
 /// The shape and the color of the cursor. No color: the color of the terminal.

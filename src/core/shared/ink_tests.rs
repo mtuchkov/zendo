@@ -1,7 +1,7 @@
 //! The styles of the inks in each theme (MODEL-7), and the cells of rows for the tests of the
 //! renders.
 use super::{Hue, Ink, Line, Modifier, Row, Span, Style, TABLE_STRIPE, Theme, lines, mix};
-use crate::core::ui::theme::THEMES;
+use crate::core::shared::theme::THEMES;
 use crate::text::highlight::Kind;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;

@@ -337,6 +337,7 @@ mod editor_fit_queries;
 mod editor_map_queries;
 mod editor_pass_queries;
 mod editor_queries;
+mod editor_view;
 mod large_queries;
 mod library_feed;
 mod loads;

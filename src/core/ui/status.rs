@@ -12,6 +12,7 @@ use crate::core::app::{
 };
 use crate::core::shared::doc_facts::Save;
 use crate::core::shared::structure::Structure;
+use crate::core::shared::theme;
 use std::path::Path;
 use std::time::Duration;
 
@@ -132,7 +133,7 @@ fn shimmer(name: &str, long: Duration, t: &Theme) -> Vec<Span<'static>> {
         .map(|(i, c)| {
             Span::styled(
                 c.to_string(),
-                Style::new().fg(super::theme::mix(t.dim, t.fg, light(i))),
+                Style::new().fg(theme::mix(t.dim, t.fg, light(i))),
             )
         })
         .collect()

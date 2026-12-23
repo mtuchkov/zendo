@@ -1,7 +1,7 @@
 //! The blocks that the model keeps, and the ones that an edit renders again (DOC-7, DOC-15,
 //! DOC-16).
 use super::{BlockState, Kept, Lines, Mark, Parse, count_words};
-use crate::core::ui::theme;
+use crate::core::shared::theme;
 use crate::text::code;
 use crate::text::markdown::blocks;
 use crate::text::markdown::plain;

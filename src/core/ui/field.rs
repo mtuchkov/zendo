@@ -1,5 +1,5 @@
 //! A one-line text field on the screen: its text, with the selection in the selection color (TEXT-2).
-use super::theme::Theme;
+use crate::core::shared::theme::Theme;
 use crate::text::field::Field;
 use ratatui::Frame;
 use ratatui::layout::Rect;

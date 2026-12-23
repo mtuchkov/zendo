@@ -82,9 +82,10 @@ pub(super) fn write_shown(
     col: Rect,
     word_limit: usize,
 ) -> Rc<WriteRows> {
-    let (w, editor) = (
-        col.width as usize,
-        query::docs(app).writer().seen(pass).editor(),
+    let w = col.width as usize;
+    let (lines, cursor) = (
+        query::docs(app).lines_in(pass),
+        query::docs(app).cursor_in(pass).0,
     );
     let (head, title) = write_head(app, pass, t, w);
     let at = super::live_at(app, pass);
@@ -117,9 +118,9 @@ pub(super) fn write_shown(
     let n = shown
         .line_rows
         .len()
-        .min(editor.lines.len().saturating_sub(shown.line0));
-    let lines = &editor.lines[shown.line0..shown.line0 + n];
-    let spans = spans_of(lines, &shown, title, editor.row, w);
+        .min(lines.len().saturating_sub(shown.line0));
+    let lines = &lines[shown.line0..shown.line0 + n];
+    let spans = spans_of(lines, &shown, title, cursor, w);
     let Window {
         first,
         body,
@@ -178,13 +179,8 @@ pub(super) fn spans_of(
 /// The head of write mode, and the source line of the title, which is in the head: as source
 /// while the cursor is on it. A code file has the head with its name.
 fn write_head(app: &App, pass: Pass, t: &Theme, w: usize) -> (Vec<Line<'static>>, Option<usize>) {
-    let lines = &query::docs(app).writer().seen(pass).editor().lines;
-    if let Some(p) = query::docs(app)
-        .writer()
-        .seen(pass)
-        .file()
-        .filter(|p| code::is_code(p))
-    {
+    let lines = query::docs(app).lines_in(pass);
+    if let Some(p) = query::docs(app).path_in(pass).filter(|p| code::is_code(p)) {
         let name = p
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
@@ -196,26 +192,26 @@ fn write_head(app: &App, pass: Pass, t: &Theme, w: usize) -> (Vec<Line<'static>>
         return (head, None);
     }
     let title = title_line(lines);
-    let on_title = title.is_some_and(|i| i == query::docs(app).writer().seen(pass).editor().row);
+    let on_title = title.is_some_and(|i| i == query::docs(app).cursor_in(pass).0);
     let title_rows = match title {
         Some(i) if on_title => markdown::raw_rows(&lines[i], w, t),
         // The float with an empty title: `new note` in its place (FLOAT-22).
         Some(i)
-            if query::docs(app).writer().seen(pass).float().is_some()
+            if query::docs(app).float_in(pass)
                 && lines[i].trim_start_matches('#').trim().is_empty() =>
         {
             vec![Line::styled("new note", Style::new().fg(t.dim))]
         }
         Some(i) => title_rows(lines[i].trim_start_matches('#').trim(), w, t),
-        None if query::docs(app).writer().seen(pass).float().is_some() => {
+        None if query::docs(app).float_in(pass) => {
             vec![Line::styled("new note", Style::new().fg(t.dim))]
         }
         None => Vec::new(),
     };
     // The float has its own head: the title, and the time when it opened (FLOAT-7).
     let note = info::note_facts(app).filter(|n| {
-        query::docs(app).writer().seen(pass).float().is_none()
-            && query::docs(app).writer().seen(pass).path() == Some(&n.path.to_path_buf())
+        !query::docs(app).float_in(pass)
+            && query::docs(app).path_in(pass) == Some(&n.path.to_path_buf())
     });
     let mut out = match note {
         Some(n) => note_head(app, pass, &n, w, t, title_rows),

@@ -4,8 +4,8 @@ use super::{
     Arc, Ask, CHUNK, Chunks, Decor, Filled, Highlight, Kept, Lit, Mark, ask, asks, fill, filled,
     painted, run,
 };
-use crate::core::ui::ink::tests;
-use crate::core::ui::theme;
+use crate::core::shared::ink::tests;
+use crate::core::shared::theme;
 use crate::text::markdown::plain;
 use crate::text::{code, highlight, ink, markdown};
 use proptest::prelude::ProptestConfig;

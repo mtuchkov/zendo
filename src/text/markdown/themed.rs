@@ -3,8 +3,8 @@
 use super::{
     Inked, Mark, Parse, Rendered, inked, inked_blocks, inked_live, raw_inked, split, wrap_with,
 };
-use crate::core::ui::ink;
-use crate::core::ui::theme::Theme;
+use crate::core::shared::ink;
+use crate::core::shared::theme::Theme;
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 

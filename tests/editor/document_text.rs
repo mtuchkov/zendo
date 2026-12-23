@@ -14,7 +14,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, Msg, fit, info, wake};
 use zendo::core::editor::{Msg as EditorMsg, read};
 use zendo::core::shared::state::Recap;
-use zendo::core::ui::theme;
+use zendo::core::shared::theme;
 use zendo::core::{app as core_app, docs, editor, library, status, ui};
 use zendo::runtime::{Driver, clock, perform};
 use zendo::text::counts;
@@ -2030,16 +2030,7 @@ async fn read_mode_draws_only_the_window() {
         opened <= 80,
         "the blocks of three screens of 50 rows, two rows each: {opened}"
     );
-    let area = ui::layout(&a, editor::Pass::Front)
-        .note_area()
-        .expect("the note pane shows");
-    let plan = ui::read_plan(&a, editor::Pass::Front, area);
-    let shown = plan.shown.expect("the read view shows the note");
-    assert!(
-        shown.lines.len() <= 3 * usize::from(plan.col.height),
-        "the rows of the window: {}",
-        shown.lines.len()
-    );
+    // The window copies the rows of three screens at most: the tests of `editor::view_window`.
     read_view_is(
         &a,
         &kept(&a).text.to_vec(),

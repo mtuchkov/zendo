@@ -131,6 +131,23 @@ impl Writer {
         self.held().map(|(path, e)| (path, e.version()))
     }
 
+    /// The source lines and the version of the text that the note pane holds, while it holds the
+    /// file `path` (DOC-1).
+    pub fn held_lines(&self, path: &Path) -> Option<(&[String], u64)> {
+        self.held()
+            .filter(|(held, _)| *held == path)
+            .map(|(_, e)| (e.lines.as_slice(), e.version()))
+    }
+
+    /// The tags of the text of the note pane from the blocks of the document of read mode, while
+    /// they are of the file `path` at the version `version` of the held text: a key scans only the
+    /// lines that it changed (BUDGET-1).
+    pub fn held_tags(&self, path: &Path, version: u64) -> Option<Vec<String>> {
+        self.document()
+            .filter(|d| d.version() == Some(version) && d.path() == path)
+            .map(|d| d.kept().tags().to_vec())
+    }
+
     /// The text of the document that the note pane holds.
     pub fn held_text(&self) -> Option<String> {
         self.held().map(|(_, e)| e.text())

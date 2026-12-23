@@ -347,24 +347,25 @@ pub async fn until_mut(app: &mut App, what: &str, mut done: impl FnMut(&mut App)
     }
 }
 
-/// The read view of the note pane draws the rows `model` of the whole view: its window, the screen
-/// and a screen above and below it, has the rows of `model` there, and the view has their number.
+/// The read view of the note pane draws the rows `model` of the whole view: the editor has the rows
+/// of the key of the note pane, as many as `model` and the rows of `model` (the window of the draw
+/// is the rows of the model there: the tests of `editor::view_window`).
 pub fn read_view_is(app: &App, model: &[String], when: &str) {
     let area = ui::layout(app, editor::Pass::Front)
         .note_area()
         .expect("the note pane shows");
-    let shown = ui::read_plan(app, editor::Pass::Front, area)
-        .shown
-        .expect("the read view shows the note");
+    let key = ui::read_key_in(app, editor::Pass::Front, area);
+    assert!(key.is_some(), "{when}: the read view shows the note");
+    let rows = query::docs(app).writer().read_rows(key);
     assert_eq!(
-        shown.total,
+        rows.text.len(),
         model.len(),
         "{when}: as many rows as the model"
     );
     assert_eq!(
-        shown.text[..],
-        model[shown.rows()],
-        "{when}: the rows of the window are the rows of the model"
+        rows.text.to_vec(),
+        model,
+        "{when}: the rows of the view are the rows of the model"
     );
 }
 

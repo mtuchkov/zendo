@@ -23,7 +23,7 @@ use zendo::core::find::FindMode;
 use zendo::core::lsp::{LspCmd, SETTLE};
 use zendo::core::shared::lsp::client;
 use zendo::core::shared::lsp::shows::Shows;
-use zendo::core::ui::theme::Theme;
+use zendo::core::shared::theme::Theme;
 use zendo::core::{app, codenav, lsp as core_lsp, ui};
 use zendo::docs::delta;
 use zendo::runtime::Driver as App;

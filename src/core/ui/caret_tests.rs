@@ -1,5 +1,5 @@
 use super::{CARET, Caret, Color, look};
-use crate::core::ui::theme::THEMES;
+use crate::core::shared::theme::THEMES;
 
 // FLOAT-16: in the float the cursor is a block in the caret color of the float.
 #[test]

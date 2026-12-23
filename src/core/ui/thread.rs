@@ -15,6 +15,8 @@ use crate::core::app;
 #[cfg(test)]
 use crate::core::app::after;
 #[cfg(test)]
+use crate::core::shared::ink as themed;
+#[cfg(test)]
 pub(crate) use crate::core::transcript::lay::{Blocks, MessageChips, PLAY};
 use crate::text::decor::Decor;
 #[cfg(test)]
@@ -78,7 +80,7 @@ pub(crate) fn transcript_after(
 #[cfg(test)]
 fn agent_blocks(s: &str, t: &Theme, w: usize) -> (Vec<Line<'static>>, Blocks) {
     let (rows, blocks) = agent_inked(s, w);
-    (super::ink::lines(&rows, t), blocks)
+    (themed::lines(&rows, t), blocks)
 }
 
 /// A message of the user: a block of the selection color, with `›` in the accent color.
@@ -92,7 +94,7 @@ pub(crate) fn user_lines(s: &str, t: &Theme, w: usize) -> Vec<Line<'static>> {
 #[cfg(test)]
 fn user_lines_chips(s: &str, t: &Theme, w: usize) -> (Vec<Line<'static>>, MessageChips) {
     let (rows, chips) = user_inked(s, w);
-    (super::ink::lines(&rows, t), chips)
+    (themed::lines(&rows, t), chips)
 }
 
 /// The window of the thread from its row `start`, of the rows `rows`. While the transcript has

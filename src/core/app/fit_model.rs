@@ -110,7 +110,7 @@ fn send_read(
     let stamp = ui::read_body(app, pass, &note);
     let same = app.docs.read_same_text(key, stamp, note.path);
     // A text that the note pane holds is read from its editor (DOC-1).
-    let held = ui::held_editor(app, pass, &note).is_some();
+    let held = ui::held_lines(app, pass, &note).is_some();
     let lines = |app| {
         ui::doc_lines(app, pass, &note)
             .iter()

@@ -1,11 +1,12 @@
 //! The window of read mode from the blocks of the model is read mode of the whole note for the rows
 //! that it has (DOC-2, DOC-10, DOC-17, BUDGET-1).
-use super::{Kept, Line, ReadOf, ReadShown, Style, plain_of, window};
+use super::{Kept, Line, ReadShown, over_limit_row, plain_of, window};
 use crate::core::editor::{say_row, source_to_shown_in};
-use crate::core::ui::code_pane;
-use crate::core::ui::ink::tests::styled_chars as cells;
-use crate::core::ui::review::confusing_in;
-use crate::core::ui::theme::THEMES;
+use crate::core::shared::gutter;
+use crate::core::shared::ink::tests::styled_chars as cells;
+use crate::core::shared::paint::confusing_in;
+use crate::core::shared::read_rows::RowsOf as ReadOf;
+use crate::core::shared::theme::THEMES;
 use crate::text::counts;
 use crate::text::decor::Decor;
 use crate::text::markdown::Mark;
@@ -15,6 +16,7 @@ use proptest::prelude::{
     proptest,
 };
 use proptest::test_runner::RngSeed;
+use ratatui::style::Style;
 use std::{env, iter};
 
 /// Read mode of a whole note at a width: its rows, the oracle of the window.
@@ -204,9 +206,9 @@ fn case() -> impl Strategy<Value = Case> {
 }
 
 /// The rows of `rows` that `w` draws: the screen of `scroll` and `height` within the view.
-fn on_screen(rows: Vec<usize>, w: &ReadShown, scroll: usize, height: usize) -> Vec<usize> {
+fn on_screen(rows: Vec<usize>, total: usize, scroll: usize, height: usize) -> Vec<usize> {
     rows.into_iter()
-        .filter(|r| *r >= scroll && *r < (scroll + height).min(w.total))
+        .filter(|r| *r >= scroll && *r < (scroll + height).min(total))
         .collect()
 }
 
@@ -232,7 +234,6 @@ fn check(
             head: &head,
             scroll,
             height,
-            word_limit,
             decor: &decor,
         },
         &THEMES[0],
@@ -240,10 +241,11 @@ fn check(
     let all = whole(&lines, &head, width);
     let model: Vec<String> = head.iter().map(plain_of).chain(kept.text()).collect();
     let end = w.first + w.lines.len();
-    prop_assert_eq!(w.total, model.len(), "the rows of the view");
+    let total = head.len() + kept.totals().0;
+    prop_assert_eq!(total, model.len(), "the rows of the view");
     prop_assert!(
-        w.first <= scroll.saturating_sub(height).min(w.total)
-            && end >= (scroll + 2 * height).min(w.total),
+        w.first <= scroll.saturating_sub(height).min(total)
+            && end >= (scroll + 2 * height).min(total),
         "the window has the screen and a screen above and below it: {}..{}",
         w.first,
         end
@@ -292,8 +294,9 @@ fn check_marks(
         all.words.iter().sum::<usize>(),
         over_limit(&all.words, word_limit),
     );
+    let total = head + kept.totals().0;
     prop_assert_eq!(
-        (w.words, w.over_limit),
+        (kept.totals().1, over_limit_row(kept, head, word_limit)),
         (words, over),
         "the words and the row of the word after the limit"
     );
@@ -301,8 +304,8 @@ fn check_marks(
     let near = confusing_in(marked.iter().copied(), (w.line0, &w.line_rows), w.end);
     let far = confusing_in(marked.iter().copied(), (0, &all.rows), all.lines.len());
     prop_assert_eq!(
-        on_screen(near, w, scroll, height),
-        on_screen(far, w, scroll, height),
+        on_screen(near, total, scroll, height),
+        on_screen(far, total, scroll, height),
         "the confusing rows on the screen"
     );
     let say = (say.0.index(lines.len() + 2), say.1);
@@ -351,13 +354,14 @@ proptest! {
         let mut kept = Kept::code(lang);
         kept.update(&lines.iter().map(|l| (l.clone(), Mark::None)).collect::<Vec<_>>(), width, None);
         let decor = decor::filled(&kept);
-        let w = window(&ReadOf { kept: &kept, head: &head, scroll, height, word_limit: 10, decor: &decor }, &THEMES[0]);
+        let w = window(&ReadOf { kept: &kept, head: &head, scroll, height, decor: &decor }, &THEMES[0]);
         let end = w.first + w.lines.len();
-        prop_assert_eq!(w.total, all.lines.len());
+        let total = head.len() + kept.totals().0;
+        prop_assert_eq!(total, all.lines.len());
         prop_assert_eq!(cells(&w.lines), cells(&all.lines[w.first..end]), "the rows and their colors");
-        prop_assert!(w.first <= scroll.saturating_sub(height).min(w.total) && end >= (scroll + 2 * height).min(w.total));
+        prop_assert!(w.first <= scroll.saturating_sub(height).min(total) && end >= (scroll + 2 * height).min(total));
         let cursor = Some(scroll + cursor % height);
-        let gutter = |rows: (usize, &[usize])| code_pane::gutter_rows(rows, scroll, height, cursor);
+        let gutter = |rows: (usize, &[usize])| gutter::gutter_rows(rows, scroll, height, cursor);
         prop_assert_eq!(gutter((w.line0, &w.line_rows)), gutter((0, &all.rows)), "the line numbers on the screen");
     }
 }
@@ -385,7 +389,6 @@ fn the_read_window_colors_only_the_rows_of_the_window() {
         head: &head,
         scroll: 990,
         height: 20,
-        word_limit: 100,
         decor: Decor::none(),
     };
     let w = window(&of, &THEMES[0]);
@@ -400,7 +403,6 @@ fn the_read_window_colors_only_the_rows_of_the_window() {
         w.first,
         w.first + w.lines.len()
     );
-    assert_eq!(w.total, 3 + 10_000);
     let colored = counts::rows_colored();
     let w = window(
         &ReadOf {
@@ -430,19 +432,8 @@ fn the_word_limit_goes_under_an_annotation() {
     let mut kept = Kept::new(true);
     kept.update(&markdown::plain("one two\n\nthree four\n"), 40, None);
     kept.annotate(vec![by_ann(2)]);
-    let w = window(
-        &ReadOf {
-            kept: &kept,
-            head: &head_of(1),
-            scroll: 0,
-            height: 20,
-            word_limit: 2,
-            decor: Decor::none(),
-        },
-        &THEMES[0],
-    );
     assert_eq!(
-        w.over_limit,
+        over_limit_row(&kept, 1, 2),
         Some(1 + kept.rows()[2]),
         "the third word, on the row of its line"
     );

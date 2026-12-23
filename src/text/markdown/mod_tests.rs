@@ -1,8 +1,8 @@
 use super::{
     Ink, Mark, Rendered, TABLE_STRIPE, diff_lines, inline, new_text, plain, render, render_live,
 };
-use crate::core::ui::theme;
-use crate::core::ui::theme::{THEMES, Theme};
+use crate::core::shared::theme;
+use crate::core::shared::theme::{THEMES, Theme};
 use crate::runtime::budget;
 use crate::testing;
 use crate::text::code;

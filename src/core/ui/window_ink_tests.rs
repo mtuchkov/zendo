@@ -5,9 +5,10 @@
 use super::super::{Line, Style, Theme, markdown};
 use super::{BlockView, Kept, Live};
 use super::{WindowOf, window};
-use crate::core::ui::ink;
-use crate::core::ui::read_window::{self, ReadOf};
-use crate::core::ui::theme::THEMES;
+use crate::core::editor::view_window as read_window;
+use crate::core::shared::ink;
+use crate::core::shared::read_rows::RowsOf as ReadOf;
+use crate::core::shared::theme::THEMES;
 use crate::text::decor::Decor;
 use crate::text::markdown::{BlockState, Mark};
 use proptest::prelude::{
@@ -142,7 +143,6 @@ fn check(
                 head: &heads,
                 scroll,
                 height,
-                word_limit: 0,
                 decor: Decor::none(),
             },
             &t,
@@ -279,7 +279,6 @@ fn check_plain(kept: &mut Kept, (scroll, height): (usize, usize)) -> Result<(), 
                 head: &[],
                 scroll,
                 height,
-                word_limit: 0,
                 decor: Decor::none(),
             },
             &t,

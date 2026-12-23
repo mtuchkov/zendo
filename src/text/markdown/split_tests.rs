@@ -1,7 +1,7 @@
 //! The blocks of a document render as the whole document (DOC-7, DOC-15, DOC-16).
 use super::{Mark, Parse, Rendered, blocks, count_rows, render_from, render_live_blocks};
+use crate::core::shared::theme::THEMES;
 use crate::core::ui;
-use crate::core::ui::theme::THEMES;
 use crate::text::markdown::plain;
 use crate::text::markdown::themed::render_block;
 use crate::text::markdown::themed::render_blocks;

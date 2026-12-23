@@ -1,8 +1,8 @@
 //! The rows of a hover: its code in the colors of the language of the file, its documentation as
 //! a note in read mode.
 use super::{fenced, lay};
-use crate::core::ui::ink;
-use crate::core::ui::theme::THEMES;
+use crate::core::shared::ink;
+use crate::core::shared::theme::THEMES;
 use crate::text::markdown::FILE_FENCE;
 use std::collections::HashSet;
 

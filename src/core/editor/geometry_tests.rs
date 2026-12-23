@@ -1,6 +1,6 @@
 //! The document of the read view in the model (DOC-2, DOC-7).
 use super::{Change, Document};
-use crate::core::ui::theme;
+use crate::core::shared::theme;
 use crate::text::markdown;
 use std::rc::Rc;
 

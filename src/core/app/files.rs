@@ -75,7 +75,7 @@ pub fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
     } else if let Some(n) = info::note_facts(app) {
         // Write mode goes on from the text that read mode shows (DOC-1): the text that the note
         // pane holds stays in its editor, with no copy (BUDGET-1).
-        let held = !app.docs.float_open() && ui::held_editor(app, Pass::Front, &n).is_some();
+        let held = !app.docs.float_open() && ui::held_lines(app, Pass::Front, &n).is_some();
         let text = || {
             ui::doc_lines(app, Pass::Front, &n)
                 .join("\n")

@@ -1,15 +1,11 @@
-//! The read view as data: its rows from the blocks of the model, and where they are on the screen.
+//! The read view as data: where it is on the screen, the key of its rows in the model, and its
+//! words. The editor draws the rows (`Docs::draw`).
 use super::{
-    App, Facts, Pass, ReadOf, ReadShown, Rect, code_column, column, memo, note_head, shows_code,
-    title_rows, window,
+    App, Facts, Line, Pass, Rect, code_column, column, memo, note_head, shows_code, title_rows,
 };
 use crate::core::app::query;
 use crate::core::app::{DEFAULT_WORDS, info};
-use crate::text::decor::Decor;
-use crate::text::editor::Editor;
 use std::borrow::Cow;
-use std::path::Path;
-use std::rc::Rc;
 
 /// Where the read view of the open document is in `area`, and what it shows: the same for
 /// `update`, which keeps the cursor in it, and for the draw (LAYOUT-2).
@@ -19,9 +15,6 @@ pub struct ReadPlan {
     /// The text column.
     pub col: Rect,
     pub code: bool,
-    /// The rows of the window: the screen and a screen above and below it. None: the document has
-    /// no version to show.
-    pub shown: Option<Rc<ReadShown>>,
     pub word_limit: usize,
     pub word_count: usize,
     /// The row of the word after the limit.
@@ -39,26 +32,21 @@ pub fn read_area(app: &App, area: Rect) -> (Rect, Rect, bool) {
     (gut, col, code)
 }
 
-/// The editor of the note pane when it holds `note` (DOC-1): read mode shows its text. While the
-/// user peeks at another version, the note is that version, and no editor holds it (FILES-45,
-/// FILES-47).
-pub fn held_editor<'a>(app: &'a App, pass: Pass, note: &Facts<'_>) -> Option<&'a Editor> {
+/// The source lines and the version of the text of `note` that the note pane holds (DOC-1): read
+/// mode shows them. While the user peeks at another version, the note is that version, and no
+/// editor holds it (FILES-45, FILES-47).
+pub fn held_lines<'a>(app: &'a App, _pass: Pass, note: &Facts<'_>) -> Option<(&'a [String], u64)> {
     if query::docs(app).library_view().peek.is_some() {
         return None;
     }
-    query::docs(app)
-        .writer()
-        .seen(pass)
-        .held()
-        .filter(|(path, _)| Path::new(path) == note.path)
-        .map(|(_, editor)| editor)
+    query::docs(app).held_lines(note.path)
 }
 
 /// The lines of `note` that read mode shows: the text that the note pane holds, else the text of
 /// the library. Every map of rows to source lines takes these lines (DOC-1).
 pub fn doc_lines<'a>(app: &'a App, pass: Pass, note: &Facts<'_>) -> Cow<'a, [String]> {
-    match held_editor(app, pass, note) {
-        Some(editor) => Cow::Borrowed(&editor.lines),
+    match held_lines(app, pass, note) {
+        Some((lines, _)) => Cow::Borrowed(lines),
         None => Cow::Owned(note.body.lines().map(str::to_string).collect()),
     }
 }
@@ -70,6 +58,18 @@ pub fn doc_lines<'a>(app: &'a App, pass: Pass, note: &Facts<'_>) -> Cow<'a, [Str
 pub fn read_key(app: &App, pass: Pass, note: &Facts<'_>, width: usize) -> (u64, Vec<String>) {
     let t = info::theme(app);
     let head = note_head(app, pass, note, width, t, title_rows(note.title, width, t));
+    read_key_of(app, pass, note, width, &head)
+}
+
+/// The key of the rows of the read view of `note` at `width` under the rows `head`, and those rows
+/// as text.
+pub fn read_key_of(
+    app: &App,
+    pass: Pass,
+    note: &Facts<'_>,
+    width: usize,
+    head: &[Line<'static>],
+) -> (u64, Vec<String>) {
     let text: Vec<String> = head
         .iter()
         .map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect())
@@ -85,11 +85,10 @@ pub fn read_key(app: &App, pass: Pass, note: &Facts<'_>, width: usize) -> (u64, 
 /// editor: the identity of the app, the editor and its version name one text, with no line read
 /// (BUDGET-1).
 pub fn read_body(app: &App, pass: Pass, note: &Facts<'_>) -> u64 {
-    let seen = query::docs(app).writer().seen(pass);
-    let version = |editor: &Editor| memo::stamp((info::identity(app), note.path, editor.version()));
-    held_editor(app, pass, note).map_or_else(
+    let version = |v: u64| memo::stamp((info::identity(app), note.path, v));
+    held_lines(app, pass, note).map_or_else(
         || memo::text_stamp(note),
-        |editor| seen.held_hash().unwrap_or_else(|| version(editor)),
+        |(_, v)| query::docs(app).held_hash().unwrap_or_else(|| version(v)),
     )
 }
 
@@ -101,70 +100,26 @@ pub fn read_key_in(app: &App, pass: Pass, area: Rect) -> Option<u64> {
     Some(read_key(app, pass, &note, width).0)
 }
 
+/// Where the read view of the open document is in `area`, and its words from the blocks of the
+/// model: none before the model has the rows of its key (DOC-10).
 pub fn read_plan(app: &App, pass: Pass, area: Rect) -> ReadPlan {
-    read_plan_lit(app, pass, area, Decor::none())
-}
-
-/// The read plan with the highlight of code from the cache of the view `decor` (DOC-3).
-pub(crate) fn read_plan_lit(app: &App, pass: Pass, area: Rect, decor: &Decor) -> ReadPlan {
     let note = info::note_facts(app);
     let (gut, col, code) = read_area(app, area);
     let word_limit = note
         .as_ref()
         .map_or(DEFAULT_WORDS, |n| info::word_limit_for(app, n.path));
-    let shown = note.map(|n| read_shown(app, pass, &n, (col, word_limit), decor));
-    let (word_count, over_limit) = shown
-        .as_ref()
-        .map_or((0, None), |shown| (shown.words, shown.over_limit));
+    let (word_count, over_limit) = note.map_or((0, None), |n| {
+        let (key, head) = read_key(app, pass, &n, usize::from(col.width));
+        query::docs(app).read_words(key, head.len(), word_limit)
+    });
     ReadPlan {
         gut,
         col,
         code,
-        shown,
         word_limit,
         word_count,
         over_limit,
     }
-}
-
-/// The window of read mode of `note` in the column `col`: the rows of the window from the blocks of
-/// the model, colored for the theme, and no block rendered (DOC-10, MODEL-7, BUDGET-1). Before the
-/// model has the rows of this text, head and width, a draw that comes before the first fit, the
-/// view shows a placeholder: an empty pane (VIEW-7).
-fn read_shown(
-    app: &App,
-    pass: Pass,
-    note: &Facts<'_>,
-    (col, word_limit): (Rect, usize),
-    decor: &Decor,
-) -> Rc<ReadShown> {
-    let t = info::theme(app);
-    let width = usize::from(col.width);
-    let (key, _) = read_key(app, pass, note, width);
-    let (scroll, height) = (
-        query::docs(app).read_scroll_in(pass),
-        usize::from(col.height),
-    );
-    let Some(d) = query::docs(app)
-        .writer()
-        .seen(pass)
-        .document()
-        .filter(|d| d.key() == key)
-    else {
-        return Rc::default();
-    };
-    let head = note_head(app, pass, note, width, t, title_rows(note.title, width, t));
-    Rc::new(window(
-        &ReadOf {
-            kept: d.kept(),
-            head: &head,
-            scroll,
-            height,
-            word_limit,
-            decor,
-        },
-        t,
-    ))
 }
 
 #[cfg(test)]
