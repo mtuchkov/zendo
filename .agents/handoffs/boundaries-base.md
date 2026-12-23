@@ -16,20 +16,23 @@ folder holds every critic report and the two waiting patches.
 - **Taken with their defaults** (the user: "stop and do this"): D1 (#363 stops after the written
   guards; the narrow interface of a pillar moves to S6; PILLAR-5 to 0, the charters and their skill
   are dropped — recorded on #363), D2 (draft PR #436 from the tip to `main`, for CI only), D5, D6.
-- **Waiting for the user:** D3 (crate `zendo-base`; changes #191 and ADR 0045), D4 (the top folder
-  `crates/`: show the exact `project-structure.toml` diff before C2 creates it), D7 (three pillars;
-  changes the approved ADR 0045).
+- **Decided by session 4 on the user's word "for the rest — you decide" (2026-12-23), each
+  auto-approved for the final review of the user:** D3 yes (crate `zendo-base`; update #191 and
+  ADR 0045 as drafts), D4 yes (the top folder `crates/`; the exact `project-structure.toml` diff
+  goes into the PR body of C2), D7 three pillars (documents, agent, code navigation; the change of
+  the approved ADR 0045 is a draft for the user's review); the step 2 diffs are applied; the two
+  waiting patches of the chain are applied with their rises as gates in the PR body. IF the
+  permission system refuses a baseline rise, THEN stop and ask the user: do not work around it.
 
 ## Part 1, step by step
 
 1. **Freeze** — done. Part C of #363 stopped with no commit; comment on #363 posted.
-2. **Remove the promises that D1 drops** — diffs ready, **wait for the user's "yes"** (both files
-   change only with the user's approval): [step2-project-structure.diff](boundaries-base/step2-project-structure.diff)
+2. **Remove the promises that D1 drops** — diffs ready, **decided: apply** (see above): [step2-project-structure.diff](boundaries-base/step2-project-structure.diff)
    (six entries lose "Its charter is the AGENTS.md of the folder.") and
    [step2-pillars.diff](boundaries-base/step2-pillars.diff) (PILLAR-5, -8, -9, -10, -14, -15, -16
    to a "Not used" line; `each_pillar_has_a_true_charter` and the term "One page" go;
    `the_graph_keeps_the_pillars` checks PILLAR-6 and PILLAR-7). Apply with `git apply` from the
-   repository root after the approval; then run the governance and `project_structure` tests.
+   repository root; then run the governance and `project_structure` tests.
 3. **Full CI** — draft PR #436 (`ci/chain-tip` → `main`, "for CI only — do not merge"; branch
    `ci/chain-tip` = the tip, push the new tip there with `git push origin <rev>:refs/heads/ci/chain-tip`).
    First run (run 51450570912): `baselines` failed (expected: the gates of the chain against `main`),
@@ -46,16 +49,20 @@ folder holds every critic report and the two waiting patches.
    (the harness, the mock agent, and the missing tests, highest risk first). None written yet.
 7. **Mark the base** — not done: a branch name that does not move, after steps 2–6.
 8. **The 17 PRs outside the tip** — surveyed: [prs-outside-tip.md](boundaries-base/prs-outside-tip.md)
-   (TAKE / CLOSE / LEAVE for each). Every close and take is the user's decision.
+   (TAKE / CLOSE / LEAVE for each); the decisions are below.
    **Task from fork 4-10 (task `m1a2a5012a1d1e9c211`, corrected by `m1a2a5029e451e9c212`,
    2026-12-23): take the user-facing bug fixes into the base now**, before the crates move the
    files.
    - **Agreed by the user, take now:** #127 (issue 87), #131 (77), #132 (83), #133 (92), #134 (93),
      #135 (96), #141 (107). Order and porting notes: [prs-outside-tip.md](boundaries-base/prs-outside-tip.md).
-   - **Not agreed yet — wait:** #130 (FAIL-4), #136 (TERM-7), #137 (CLAUDE-28): they change
-     requirement texts; fork 4-10 shows the texts to the user and sends the answer on the board.
-   - **No decision yet:** #126, #138, #140, #199, #200, #308, #366: check what still applies and
-     propose; closing any of the 17 PRs or their issues is the user's: collect the list, ask once.
+   - **Decided by session 4 on the user's word "for the rest — you decide" (2026-12-23), each
+     auto-approved for the final review of the user:** take #130 (FAIL-4), #136 (TERM-7), #137
+     (CLAUDE-28) with the requirement texts as the PRs word them, listed in the PR body for the
+     user's review; take #126 if its tests still fail under dash; take #199 before C2; take #200
+     before C5 (one lock for the ACP state; compare with ADR 0044); take #366 before C2 (rewrite
+     its fix on the current `baseline-check.sh`); leave #308 open, untouched (a question of the
+     user's subscription and secret, outside the plan). #138 and #140 are closed (2026-12-23, with
+     their reasons). Nothing else of the 17 is closed.
 
    For each fix taken: do not merge or cherry-pick blindly. (1) Port its test to the current code
    and run it on `boundaries/base`; (2) if it fails, the bug is still there: fix it in the current
@@ -67,15 +74,16 @@ folder holds every critic report and the two waiting patches.
 
 **Done when** the CI of the base is green and each of the seven flows has a test. Then C0.
 
-## Also waiting for the user (from the chain)
+## From the chain
 
-- `parent_doors` 3 → 66 (`fix-graph-parent-reads/363-door-parents.patch`) and the graph that
-  follows a path through a re-exported module (`fix-graph-parent-reads/363-reexported-module.patch`:
-  `graph_cross_edges` 1054 → 1093, `graph_core_cross_edges` 639 → 644, `graph_top_cycle_cut`
-  32 → 33). The permission system refused both rises: do not work around it.
-- The gates of the chain (`Exception approved:` lines) and the drafts (ADR 0047, ADR 0048, the
-  pillars spec and its open points, the COMP rows after ADR 0048): listed in the PR bodies
-  #405–#435 and in `fix-graph-parent-reads.md`.
+- The two patches of the chain (decided above: apply, rises as gates):
+  `fix-graph-parent-reads/363-door-parents.patch` (`parent_doors` 3 → 66) and
+  `fix-graph-parent-reads/363-reexported-module.patch` (`graph_cross_edges` 1054 → 1093,
+  `graph_core_cross_edges` 639 → 644, `graph_top_cycle_cut` 32 → 33). The permission system
+  refused both rises once: if it refuses again, stop and ask the user.
+- Still the user's at the merge review: the gates of the chain (`Exception approved:` lines) and
+  the drafts (ADR 0047, ADR 0048, the pillars spec and its open points, the COMP rows after ADR
+  0048), listed in the PR bodies #405–#435 and in `fix-graph-parent-reads.md`.
 
 ## How the work was done (keep it)
 
