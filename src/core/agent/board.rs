@@ -42,8 +42,8 @@ impl Agent {
     }
 
     /// The state of zendo session `id` on the board: Claude Code runs it, its thread works or
-    /// waits for an answer of the user, it is idle with an agent session, or it has no thread
-    /// (BOARD-22).
+    /// waits for an answer of the user, it is idle with an agent session, or it has no thread; the
+    /// heartbeat of this zendo carries it (ADR 0021).
     pub fn session_state(&self, id: usize) -> &'static str {
         let t = self.threads.get(&Agent::key_of_id(id));
         match () {

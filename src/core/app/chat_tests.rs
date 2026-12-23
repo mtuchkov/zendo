@@ -40,7 +40,7 @@ fn the_root_takes_what_leaves_the_chat_input() {
 
 // CLAUDE-47: the queue of a thread goes back into the input of its session while another session
 // is active. The name of a pasted image labels its chip in its session in the agent group
-// (`agent_tests::the_name_of_an_image_labels_the_chip_of_its_session`).
+// (`agent_tests::the_name_of_an_image_reaches_its_chip_in_the_group`).
 #[test]
 fn background_changes_go_to_the_input_of_their_session() {
     let mut a = tests::app();

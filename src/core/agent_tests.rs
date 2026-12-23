@@ -19,36 +19,11 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-// COMP-7, CLAUDE-37, CLAUDE-38: the name of a pasted image goes from the link to the chip of the
-// chat input, with no message to the root.
+// COMP-7, CLAUDE-37, CLAUDE-38, CLAUDE-47: the name of a pasted image goes from the link to the chip
+// of the chat input of the session where the user pasted it, with no message to the root; the input
+// of another session does not change.
 #[test]
 fn the_name_of_an_image_reaches_its_chip_in_the_group() {
-    let (mut g, path) = (Agent::default(), PathBuf::from("/tmp/a.png"));
-    g.chat.update(
-        ChatMsg::Input {
-            session: 0,
-            msg: ComposerMsg::AddChip {
-                base: "Image #1".into(),
-                context: None,
-                attach: Some(Attachment::Image(path.clone())),
-                at_end: false,
-            },
-        },
-        testing::now(),
-    );
-    let answer = link::News::Answer {
-        question: link::Question::Image(path),
-        result: Ok("red car".into()),
-    };
-    let out = g.update(Msg::from(answer), testing::now());
-    assert!(out.is_empty(), "{out:?}");
-    assert_eq!(g.chip_labels(0)[0], "⟦Image: red car⟧");
-}
-
-// CLAUDE-47, CLAUDE-38, COMP-7 (#314): the name of a pasted image labels its chip in the input of the
-// session where the user pasted it; the input of another session does not change.
-#[test]
-fn the_name_of_an_image_labels_the_chip_of_its_session() {
     let (mut g, path) = (Agent::default(), PathBuf::from("/tmp/a.png"));
     let chip = ComposerMsg::AddChip {
         base: "Image #1".into(),
@@ -65,7 +40,8 @@ fn the_name_of_an_image_labels_the_chip_of_its_session() {
         question: link::Question::Image(path),
         result: Ok("red car".into()),
     };
-    g.update(Msg::from(answer), testing::now());
+    let out = g.update(Msg::from(answer), testing::now());
+    assert!(out.is_empty(), "{out:?}");
     assert_eq!(g.chip_labels(2), ["⟦Image: red car⟧"]);
     assert_eq!(g.input_text(0), "other");
 }

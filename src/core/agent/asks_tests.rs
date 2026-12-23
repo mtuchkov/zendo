@@ -95,13 +95,10 @@ fn a_title_that_no_light_model_takes_goes_to_a_throwaway_session() {
 #[test]
 fn a_question_that_the_light_model_takes_starts_no_job() {
     let mut g = running();
-    let api = Api {
-        path: "claude".into(),
-        model: "haiku".into(),
-        effort: None,
-        env: Default::default(),
-    };
-    g.update(Msg::from(link::News::ApiChecked(Some(api))), testing::now());
+    g.update(
+        Msg::from(link::News::ApiChecked(Some(api()))),
+        testing::now(),
+    );
     let outs = g.update(
         Msg::ask_name(0, "c".into(), "name it".into()),
         testing::now(),

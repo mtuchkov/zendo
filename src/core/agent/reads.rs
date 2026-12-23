@@ -66,12 +66,14 @@ impl Agent {
     }
 
     /// zendo checks the login of the light model, so it does not know yet whether there is one
-    /// (NAMES-21).
+    /// (NAMES-21). Only the tests read it: the group decides with it (`asks::name_waits`).
+    #[cfg(test)]
     pub fn light_pending(&self) -> bool {
         self.link.api_pending()
     }
 
-    /// A question to the light model has no answer yet.
+    /// A question to the light model has no answer yet. The tests of the program wait for it
+    /// (`tests/`), so it is no `cfg(test)` read.
     pub fn asks_light_model(&self) -> bool {
         self.link.asks()
     }

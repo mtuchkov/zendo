@@ -172,7 +172,7 @@ fn claude_code_in_its_terminal_takes_the_board() {
     assert_eq!(claimants(&ticked(&mut g)), [2, 3]);
 }
 
-// BOARD-3, BOARD-22, ACT-4, COMP-3 (#314): a session whose question waits for the user does not
+// BOARD-3, ADR 0021, ACT-4, COMP-3 (#314): a session whose question waits for the user does not
 // take a message of the board, and its state on the board is "waits"; while Claude Code runs it in
 // its terminal, it takes the message.
 #[test]
@@ -187,7 +187,7 @@ fn a_session_whose_question_waits_takes_the_board_only_in_claude_code() {
     assert_eq!(claimants(&ticked(&mut g)), [0]);
 }
 
-// BOARD-3, BOARD-22, FORK-18, FORK-20, COMP-2 (#314): the group tells the zendo sessions with their
+// BOARD-3, ADR 0021, FORK-18, FORK-20, COMP-2 (#314): the group tells the zendo sessions with their
 // forks, the slot that runs each in a terminal, and the state of each on the board: no thread, idle
 // with a Claude session, works while it answers, Claude Code while its terminal runs.
 #[test]
@@ -228,7 +228,7 @@ fn the_group_tells_the_sessions_their_terminals_and_their_states() {
     assert_eq!(g.board_slot(1), None);
 }
 
-// COMP-3, ADR 0021, BOARD-3, BOARD-22 (#314): the group builds the subscription of its board, while
+// COMP-3, ADR 0021, BOARD-3 (#314): the group builds the subscription of its board, while
 // it has one, with the sessions that the root names.
 #[test]
 fn the_group_builds_the_subscription_of_its_board() {
