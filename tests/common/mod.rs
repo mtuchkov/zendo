@@ -350,7 +350,8 @@ pub async fn until_mut(app: &mut App, what: &str, mut done: impl FnMut(&mut App)
 
 /// The read view of the note pane draws the rows `model` of the whole view: the editor has as many
 /// rows of the key of the note pane as `model`, and the screen, drawn again, shows the rows of
-/// `model` from the scroll in the text column, below the head.
+/// `model` from the scroll in the text column, below the head, and no row past the end of the
+/// text.
 pub fn read_view_is(app: &mut App, model: &[String], when: &str) {
     let area = ui::layout(app, editor::Pass::Front)
         .note_area()
@@ -369,7 +370,14 @@ pub fn read_view_is(app: &mut App, model: &[String], when: &str) {
     let drawn = drawn_rows(app, (size.width, size.height), col);
     for (k, row) in drawn.iter().enumerate() {
         let i = scroll + k;
-        if i < rows.head || i >= model.len() {
+        if i >= model.len() {
+            assert!(
+                row.is_empty(),
+                "{when}: no row on the screen past the text, {i}: {row:?}"
+            );
+            continue;
+        }
+        if i < rows.head {
             continue;
         }
         assert_eq!(

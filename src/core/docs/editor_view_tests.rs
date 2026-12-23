@@ -105,7 +105,7 @@ fn the_group_gives_the_words_and_the_held_text() {
 fn the_group_draws_write_mode_and_tells_its_rows() {
     let mut d = Docs::default();
     let start = editor::Msg::StartOn {
-        text: "# Title\n\none two".into(),
+        text: "# Title\n\none **two**".into(),
         path: "/r/w.md".into(),
     };
     edit(&mut d, start);
@@ -155,7 +155,7 @@ fn the_group_draws_write_mode_and_tells_its_rows() {
     let last = u16::try_from(rows.line_row(2).expect("the row of the text")).unwrap();
     assert_eq!(
         row(last).trim_end(),
-        "one two",
+        "one **two**",
         "the row of the cursor as its source"
     );
 }

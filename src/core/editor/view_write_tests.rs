@@ -9,6 +9,7 @@ use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Position, Rect};
+use ratatui::style::Modifier;
 use ratatui::text::Line;
 
 const W: u16 = 40;
@@ -99,6 +100,33 @@ fn the_editor_draws_write_mode_under_the_head() {
         (cursor.x, cursor.y),
         AWAY,
         "no cursor where it does not show"
+    );
+}
+
+// NOTE-32, DOC-7: the row of the cursor shows its source with its markup, in the color of the
+// text; the rows around it show as read mode shows them.
+#[test]
+fn the_cursor_row_shows_its_source() {
+    let mut w = writing("one **two**\n\nthree **four**");
+    editor::update(&mut w, Msg::Cursor { row: 0, col: 1 }, testing::now());
+    written(&mut w);
+    let (buf, _) = drawn(&w, &["Head"], true);
+    assert_eq!(
+        text(&buf, 1).trim(),
+        "one **two**",
+        "the cursor row as its source"
+    );
+    assert_eq!(
+        text(&buf, 3).trim(),
+        "three four",
+        "the next row as read mode shows it"
+    );
+    let two = text(&buf, 1).find("two").expect("the word") as u16;
+    let style = buf[(two, 1)].style();
+    assert_eq!(style.fg, Some(THEMES[0].fg), "the color of the text");
+    assert!(
+        !style.add_modifier.contains(Modifier::BOLD),
+        "no style of the markup"
     );
 }
 

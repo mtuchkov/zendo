@@ -412,7 +412,12 @@ fn text_on_screen(a: &mut Driver) -> (Vec<String>, usize) {
             editor::Pass::Front,
             lay.editor_area().expect("write mode shows"),
         );
-        let rows = common::drawn_rows(a, (120, 30), common::write_columns(a));
+        let mut rows = common::drawn_rows(a, (120, 30), common::write_columns(a));
+        // The row of the cursor shows the source of its own words, as `write_screen_is_whole`
+        // skips it: it compares with any row.
+        if let Some(row) = rows.get_mut(plan.vrow - scroll) {
+            *row = CURSOR_ROW.to_string();
+        }
         return (rows, plan.vrow - scroll);
     }
     let height = usize::from(
@@ -427,6 +432,10 @@ fn text_on_screen(a: &mut Driver) -> (Vec<String>, usize) {
     )
 }
 
+/// The row of the cursor of write mode in the rows of `text_on_screen`: it shows the source of its
+/// own words, and compares with any row.
+const CURSOR_ROW: &str = "\u{0}the row of the cursor";
+
 /// How far the text moved down from `before` to `after`, negative when it moved up: the smallest
 /// shift under which the rows that both screens show are the same.
 fn moved(before: &[String], after: &[String]) -> Option<isize> {
@@ -436,7 +445,9 @@ fn moved(before: &[String], after: &[String]) -> Option<isize> {
         } else {
             (&before[s.unsigned_abs().min(before.len())..], after)
         };
-        a.iter().zip(b).all(|(x, y)| x == y)
+        a.iter()
+            .zip(b)
+            .all(|(x, y)| x == y || x == CURSOR_ROW || y == CURSOR_ROW)
     };
     (0..before.len() as isize)
         .flat_map(|s| [s, -s])
