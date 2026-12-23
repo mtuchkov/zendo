@@ -1,13 +1,14 @@
 use super::{input, take_attach, take_message, take_text};
+use crate::core::agent;
+use crate::core::agent::chat_input::Cmd as ChatCmd;
+use crate::core::agent::chat_input::window;
+use crate::core::agent::transcript;
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{
     App, Cmd, Commands, ComposerMsg, Outgoing, Task, chat_keys, chip_keys, session_key, side_info,
 };
-use crate::core::chat_input::Cmd as ChatCmd;
-use crate::core::chat_input::window;
 use crate::core::shared::agent::Attachment;
-use crate::core::{agent, transcript};
 use std::path::PathBuf;
 
 // CLAUDE-59, CLAUDE-60: the root takes what leaves the chat input as the value that its caller

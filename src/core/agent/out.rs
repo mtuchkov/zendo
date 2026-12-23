@@ -1,8 +1,9 @@
 //! What the agent group and its chat input tell: the out-messages of the group to the root, and
 //! the outs of the chat input to the caller of its message (COMP-3).
 use super::{Cmd, Heard};
+use crate::core::agent::chat_input::AtKey;
+use crate::core::agent::{jobs, names, terms_io, titles};
 use crate::core::app::{Outgoing, ViewOut};
-use crate::core::chat_input::AtKey;
 use crate::core::shared::agent::Attachment;
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::board;
@@ -10,7 +11,6 @@ use crate::core::shared::question::Question;
 use crate::core::shared::session::Message;
 use crate::core::shared::state::InputDraft;
 use crate::core::shared::{Chip, Ticket};
-use crate::core::{jobs, names, terms_io, titles};
 use chrono::{DateTime, Local};
 use std::collections::BTreeMap;
 use std::path::PathBuf;

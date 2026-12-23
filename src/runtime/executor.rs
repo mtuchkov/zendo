@@ -5,18 +5,19 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc::UnboundedSender;
 
-use super::agent_gate::{AgentGate, Release};
+use super::agent::agent_gate::{AgentGate, Release};
 use super::lane::Lane;
 use super::perform::Context;
 use super::services::Services;
 use super::writer::{Does, Writer};
 #[cfg(test)]
 use crate::agent::AgentHandle;
+use crate::core::agent::link;
 use crate::core::app::{Cmd, Msg, SafeCmd};
 use crate::core::shared::agent::Event;
 #[cfg(test)]
 use crate::core::shared::disk::{Look, Seen};
-use crate::core::{agent as core_agent, app, docs, library, link, tree, writes};
+use crate::core::{agent as core_agent, app, docs, library, tree, writes};
 use crate::telemetry;
 use crate::text::decor::{Decor, Highlight};
 use std::cell::RefCell;

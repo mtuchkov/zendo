@@ -3,12 +3,12 @@
 //! runtime what the disk and git say of their worktrees; the root goes on with the action that
 //! waits for each answer (`pending`, `io`).
 use super::{App, Ask, Commands, Item, Path, PathBuf, Question, SESSIONS, agent, session_key};
+use crate::core::agent::side_chats::{Msg as SidesMsg, fork_id};
 use crate::core::agent::{Msg as AgentMsg, Out as AgentOut};
+use crate::core::agent::{side_chats, transcript};
 use crate::core::app::side_chat::{keep_typed, say_in, sides_msg};
 use crate::core::app::side_info::side_session;
 use crate::core::app::{ComposerMsg, chat, cli, cmd, events, info, questions, side_chat};
-use crate::core::side_chats::{Msg as SidesMsg, fork_id};
-use crate::core::{side_chats, transcript};
 use crate::text::session_ids as ids;
 use io::Then;
 use pending::{WaitMsg, WaitOut, Waiting};

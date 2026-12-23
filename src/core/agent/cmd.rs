@@ -1,9 +1,9 @@
 //! The commands of the children of the agent group (COMP-5, COMP-6).
 
+use crate::core::agent::terms_io::TermCmd;
+use crate::core::agent::{board_link, chat_input, jobs, link, side_chats};
 #[cfg(test)]
 use crate::core::shared::agent;
-use crate::core::terms_io::TermCmd;
-use crate::core::{board_link, chat_input, jobs, link, side_chats};
 
 /// A command of a child of the agent group. The root wraps it in one variant of its `Cmd`, and
 /// the runtime answers with the message of the child in the message of the group, so it does not

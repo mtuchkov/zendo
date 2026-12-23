@@ -2,12 +2,13 @@
 //! with the same `layout` that the view draws into, so the model is correct before the draw
 //! (LAYOUT-3).
 use super::{App, At, Commands, Focus, Pass, Rect, Target, ViewMsg, overlays, rekey};
+use crate::core::agent::terms_io;
 use crate::core::app::read::large;
 use crate::core::app::work::review;
 use crate::core::app::{delta, events, files_open, find, input, tree, work};
 use crate::core::editor::read;
 use crate::core::ui::{ScreenLayout, WritePlan};
-use crate::core::{agent, docs, editor, rekey as core_rekey, side, terms_io, ui};
+use crate::core::{agent, docs, editor, rekey as core_rekey, side, ui};
 use crate::text::decor::Decor;
 
 /// Draw the screen at the time `at`, which the runtime reads for each frame (VIEW-2, VIEW-8),

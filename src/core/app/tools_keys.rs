@@ -6,9 +6,9 @@
 //! (TOOLS-16). Its id is its path in the repository without the worktree, so a checkout of its own
 //! for the session does not change it (TOOLS-5).
 use super::{ALL_KEY, App, Commands, NEW_KEY, Pass, Path, PathBuf, SESSIONS};
+use crate::core::agent::chat_input::tools::Msg;
+use crate::core::agent::chat_input::window;
 use crate::core::app::{info, side_info, version};
-use crate::core::chat_input::tools::Msg;
-use crate::core::chat_input::window;
 use crate::keys;
 use std::iter;
 

@@ -24,8 +24,8 @@ pub(crate) mod terminal;
 mod terminal_mouse;
 pub mod wake;
 use crate::core::agent::Agent;
+pub(crate) use crate::core::agent::chat_input::composer;
 use crate::core::base_pick::BasePick;
-pub(crate) use crate::core::chat_input::composer;
 use crate::core::codenav::CodeNav;
 use crate::core::leaving::Leaving;
 use crate::core::link_open::LinkOpen;
@@ -103,16 +103,20 @@ pub mod work;
 pub(crate) mod worktree;
 mod write;
 pub mod write_rows;
-pub use crate::core::chat_input::{ComposerMsg, Msg as ChatMsg};
+pub use crate::core::agent::chat_input::{ComposerMsg, Msg as ChatMsg};
 pub use crate::core::shared::BaseHash;
 pub mod version;
 pub(crate) mod write_large;
+pub use crate::core::agent::hold::{CONTINUE, HOLD_AGAIN, Hold};
+pub use crate::core::agent::transcript::Threads;
+pub use crate::core::agent::transcript::{
+    ATTACH_EVERY, CHAT_KEY, NEW_KEY, SESSIONS, Thread, session_key,
+};
 pub use crate::core::editor::Float;
 pub use crate::core::editor::Mode;
 pub use crate::core::editor::Say;
 pub use crate::core::editor::{Draft, Pass, Pos, Reader, Writer};
 pub use crate::core::help::KeyHelp;
-pub use crate::core::hold::{CONTINUE, HOLD_AGAIN, Hold};
 pub use crate::core::pointer::{
     Context as PointerContext, Msg as PointerMsg, Out as PointerOut, Pointer,
 };
@@ -123,8 +127,6 @@ pub use crate::core::shared::{At, Programs};
 pub use crate::core::shared::{Chip, Item, Outgoing, ToolUse};
 pub use crate::core::shared::{FileOp, Place, Refusal, StepOutput, Visible, Wrap};
 pub use crate::core::shared::{Latest, Ticket};
-pub use crate::core::transcript::Threads;
-pub use crate::core::transcript::{ATTACH_EVERY, CHAT_KEY, NEW_KEY, SESSIONS, Thread, session_key};
 pub use crate::core::version::Update;
 pub use app_config::Config;
 pub use at::{AT_ROWS, AtKey};

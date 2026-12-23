@@ -7,8 +7,8 @@
 //! groups to place in a thread, the lines for the chats and the status bar, and the commands for
 //! the runtime. The steps of the quit wait for the answer of the terminals, a child of the agent,
 //! so the root runs them and gives the group the quit of the background processes (TERM-18).
-use crate::core::agent_log::{self, AgentLog};
-use crate::core::background::{self, Background};
+use crate::core::agent::agent_log::{self, AgentLog};
+use crate::core::agent::background::{self, Background};
 use crate::core::ending::{self, Ending};
 use ratatui::Frame;
 use ratatui::layout::Rect;

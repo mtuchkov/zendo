@@ -2,7 +2,8 @@
 use super::super::settle::parent::send;
 use super::super::{ChatView, Msg, Threads};
 use super::Follow;
-use crate::core::{app, transcript};
+use crate::core::agent::transcript;
+use crate::core::app;
 use crate::testing;
 use crate::text::ink::{Ink, Row, piece};
 use std::iter;
@@ -506,7 +507,7 @@ fn paragraph(i: usize) -> String {
 /// A view and its threads with 41 items, fitted, and the cycle of the counts of each step: with
 /// `counted` the rows are counted, else the fit guesses them.
 fn fitted_copy(counted: bool, t0: Instant) -> (ChatView, Threads, impl Fn(&mut Threads)) {
-    use crate::core::transcript::{Msg as T, update};
+    use crate::core::agent::transcript::{Msg as T, update};
     let (mut t, mut th) = (ChatView::default(), Threads::default());
     th.entry_in_test("a")
         .push(app::Item::Info("first".into()), t0);

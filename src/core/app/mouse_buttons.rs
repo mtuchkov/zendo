@@ -1,11 +1,11 @@
 //! The buttons that a click on the screen hits: of the top line, of the find panel, of the note,
 //! and of the chat panel.
 use super::{App, Commands, Pointed, SESSIONS, Target};
+use crate::core::agent::terms_io;
 use crate::core::app::{
     chat, count, events, find, leaving, side_chat, sound as app_sound, spec, terminal, upgrade,
 };
 use crate::core::media;
-use crate::core::terms_io;
 use crate::core::{agent, leaving as core_leaving, version};
 use crate::keys::Pane;
 

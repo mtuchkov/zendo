@@ -187,7 +187,7 @@ impl Index {
             });
         }
         // Twice: a `use` can start with a name that another `use` of the module brings
-        // (`use crate::core::chat_input::composer;` and `pub use composer::Composer;`).
+        // (`use crate::core::agent::chat_input::composer;` and `pub use composer::Composer;`).
         for (module, items) in uses {
             let names = |items: &[syn::Item], known: &[Named]| {
                 let items = items

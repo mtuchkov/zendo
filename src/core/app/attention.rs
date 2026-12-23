@@ -3,11 +3,12 @@
 //! the bell (COMP-8).
 use super::{App, Commands, SESSIONS};
 use crate::core::agent::Agent;
+use crate::core::agent::terms_io;
 use crate::core::app::side_info::id_of_key;
 use crate::core::app::sound::sound_msg;
 use crate::core::app::{events, files, side_info, terminal};
 use crate::core::media::Msg as SoundMsg;
-use crate::core::{agent, terms_io, ui};
+use crate::core::{agent, ui};
 use std::time::Instant;
 
 /// The user sees session slot `n`: it is on the screen, or the chat of its agent session is, and

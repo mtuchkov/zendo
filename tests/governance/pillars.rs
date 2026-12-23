@@ -88,6 +88,12 @@ pub fn declared(file: &syn::File) -> BTreeSet<String> {
     modules(file, true)
 }
 
+/// The modules that `file` declares as parts of its group (no visibility or `pub(self)`), but a
+/// module of the unit tests.
+pub fn parts(file: &syn::File) -> BTreeSet<String> {
+    modules(file, false)
+}
+
 /// The modules that `file` declares, but a module of the unit tests: the child components
 /// (`outside`), or the others.
 fn modules(file: &syn::File, visible: bool) -> BTreeSet<String> {

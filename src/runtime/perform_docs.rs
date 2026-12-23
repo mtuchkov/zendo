@@ -3,9 +3,10 @@
 //! function answers with the message of its owner only (COMP-6, ADR 0043); `perform` wraps it.
 use super::perform::Context;
 use super::perform_files as files;
+use crate::core::agent::{chat_input as core_chat_input, jobs as core_jobs};
 use crate::core::{
-    chat_input as core_chat_input, docs, editor as core_editor, find as core_find,
-    jobs as core_jobs, library as core_library, tabs, tree as core_tree,
+    docs, editor as core_editor, find as core_find, library as core_library, tabs,
+    tree as core_tree,
 };
 use crate::docs::tree as docs_tree;
 use crate::docs::{disk as docs_disk, notes};
@@ -161,7 +162,7 @@ fn editor(ask: core_editor::Cmd) -> core_editor::News {
 /// A command of the jobs: the input of a recap, read from the root of the repository (WORK-12).
 /// The answer is the news of the recaps in the message of the jobs (COMP-6).
 pub(super) fn jobs(ask: core_jobs::Cmd, context: &Context) -> core_jobs::Msg {
-    use crate::core::recaps::{Cmd as Ask, News};
+    use crate::core::agent::recaps::{Cmd as Ask, News};
     let news = match ask {
         core_jobs::Cmd::Recaps(Ask::Input { candidates, auto }) => {
             let read =
@@ -177,7 +178,7 @@ pub(super) fn jobs(ask: core_jobs::Cmd, context: &Context) -> core_jobs::Msg {
 /// of a chip for its window or the program of the system (CLAUDE-49, CLAUDE-52), and the files
 /// that a paste names (CLAUDE-16). The answer is the news of the chat inputs (COMP-6).
 pub(super) fn chat_input(ask: core_chat_input::Cmd, context: &Context) -> core_chat_input::News {
-    use crate::core::chat_input::{Cmd as Ask, News};
+    use crate::core::agent::chat_input::{Cmd as Ask, News};
     use crate::docs::disk;
     match ask {
         Ask::ListFiles { session } => News::FilesListed {

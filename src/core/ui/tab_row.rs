@@ -3,11 +3,11 @@
 use super::{
     App, Cache, Focus, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr,
 };
+use crate::core::agent::transcript::lay::after;
 use crate::core::app::note_tabs::colors;
 use crate::core::app::{lsp as app_lsp, note_tabs};
 use crate::core::shared::lsp::shows::Shows;
 use crate::core::tabs::whose::Whose;
-use crate::core::transcript::lay::after;
 use std::time::Instant;
 
 /// The close button of a tab, after its name (TABS-20).

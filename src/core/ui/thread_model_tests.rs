@@ -5,6 +5,8 @@
 use super::probe::{chat_app, long_app};
 use super::tests::{Op, assert_same, message, op, reference, reference_from};
 use super::{App, Focus, Item, Rect, Theme, thread_after};
+use crate::core::agent::transcript::{Msg, laid, update};
+use crate::core::agent::{hold, terms_io};
 use crate::core::app::new::tests::{agent_in, state_in};
 use crate::core::app::query;
 use crate::core::app::{
@@ -15,8 +17,7 @@ use crate::core::shared::agent::{ToolInfo, ToolState};
 use crate::core::shared::session;
 use crate::core::shared::session::Fact;
 use crate::core::shared::theme;
-use crate::core::transcript::{Msg, laid, update};
-use crate::core::{agent as core_agent, app, editor, hold, terms_io, ui};
+use crate::core::{agent as core_agent, app, editor, ui};
 use crate::keys::Pane;
 use crate::testing;
 use crate::text::decor;

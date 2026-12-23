@@ -2,10 +2,11 @@
 use super::{
     App, Cmd, Instant, Local, RECAP_PREFIX, Recap, RecapInput, RecapJob, delta, names, title,
 };
+use crate::core::agent;
+use crate::core::agent::jobs;
+use crate::core::agent::recaps::Msg as RecapsMsg;
 use crate::core::app::{Commands, chat, cmd, events, info, work};
-use crate::core::recaps::Msg as RecapsMsg;
 use crate::core::shared::TitleJob;
-use crate::core::{agent, jobs};
 use crate::text::fnv;
 use std::path::{Path, PathBuf};
 

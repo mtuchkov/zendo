@@ -2,13 +2,14 @@
 use super::{
     App, Cmd, Commands, Focus, KeyEvent, Pass, PasteInto, Question, SESSIONS, agent, fresh, held,
 };
+use crate::core::agent::{chat_input, side_chats, transcript};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::forks::io;
 use crate::core::app::{
     ComposerMsg, ViewMsg, at_keys, chat, cli, cmd, events, files_apply, fit, forks, info,
     questions, side_chat, side_info, steps, terminal,
 };
-use crate::core::{agent as core_agent, chat_input, docs, editor, side_chats, transcript};
+use crate::core::{agent as core_agent, docs, editor};
 use crate::keys;
 use crate::keys::ChatAct;
 

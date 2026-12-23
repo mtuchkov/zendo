@@ -4,11 +4,11 @@
 use super::{
     App, Commands, Focus, Item, Outgoing, Question, SESSIONS, agent, chips, composer, session_key,
 };
+use crate::core::agent::side_chats::{self, Msg as SidesMsg, fork_id, is_side};
+use crate::core::agent::transcript::Msg as TMsg;
 use crate::core::agent::{Msg as AgentMsg, Out as AgentOut};
 use crate::core::app::side_info::{side_session, slot_of_key, thread_key};
 use crate::core::app::{ComposerMsg, chat, events, forks, info};
-use crate::core::side_chats::{self, Msg as SidesMsg, fork_id, is_side};
-use crate::core::transcript::Msg as TMsg;
 
 /// A message of the side chats; their outs come back to the caller.
 pub(crate) fn sides_msg(app: &mut App, cmds: &mut Commands, msg: SidesMsg) -> Vec<AgentOut> {

@@ -1,4 +1,7 @@
 use super::{board_ask, board_held, board_send};
+use crate::core::agent as core_agent;
+use crate::core::agent::transcript::session_key;
+use crate::core::agent::{side_chats, transcript};
 use crate::core::app::cmd::Cmd;
 use crate::core::app::new::tests;
 use crate::core::app::new::tests::{fork_waits, with_fork};
@@ -6,8 +9,6 @@ use crate::core::app::side_chat::sides_msg;
 use crate::core::app::{ALL_KEY, chat, events, step};
 use crate::core::shared::agent;
 use crate::core::shared::board;
-use crate::core::transcript::session_key;
-use crate::core::{agent as core_agent, side_chats, transcript};
 use crate::text::session_ids as ids;
 
 /// The prompts and the forks that the commands send to the agent: `F` for a fork, else the text.

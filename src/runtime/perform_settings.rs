@@ -4,12 +4,11 @@
 //! 0043); `perform` wraps it.
 use super::perform::Context;
 use crate::agent::api;
+use crate::core::agent::link as core_link;
 use crate::core::app::Setting;
 use crate::core::rekey::KeysNow;
 use crate::core::shared::agent::api::Api;
-use crate::core::{
-    conflicts, link as core_link, rekey as core_rekey, syntax_ask, tips as core_tips,
-};
+use crate::core::{conflicts, rekey as core_rekey, syntax_ask, tips as core_tips};
 use crate::setup::config::{self, UserConfig};
 use std::path::{Path, PathBuf};
 
@@ -42,7 +41,7 @@ pub(super) fn set_config(
 /// variables of the agents (NAMES-15, REKEY-6, ENV-1), the check of the `claude` login
 /// (NAMES-21), and the answer to one question.
 pub(super) fn link(ask: core_link::Cmd) -> Option<core_link::News> {
-    use crate::core::link::{Cmd as Ask, Find, News, Question};
+    use crate::core::agent::link::{Cmd as Ask, Find, News, Question};
     let news = match ask {
         Ask::StartAgent { .. } | Ask::Agent(_) => return None,
         Ask::FindApi(Find {

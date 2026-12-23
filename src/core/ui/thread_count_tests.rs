@@ -4,14 +4,15 @@
 use super::probe::{agent_text, chat_app, draw, long_app, user_text};
 use super::tests::{press, reference};
 use super::{App, Focus, Item, panel_tail, thread_after, transcript_after};
+use crate::core::agent::transcript;
+use crate::core::agent::transcript::laid::COUNT_BYTES;
 use crate::core::app::new::tests as app_tests;
 use crate::core::app::new::tests::{agent_in, state_in};
 use crate::core::app::query;
 use crate::core::app::{At, Msg, Refreeze, ViewMsg, events, info, modes, selection, step, wake};
 use crate::core::shared::agent as crate_agent;
-use crate::core::transcript::laid::COUNT_BYTES;
 use crate::core::ui::chat_plan::transcript_holds;
-use crate::core::{agent as core_agent, editor, look, transcript, ui};
+use crate::core::{agent as core_agent, editor, look, ui};
 use crate::testing;
 use crate::text::decor::Decor;
 use ratatui::backend::TestBackend;

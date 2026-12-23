@@ -8,7 +8,7 @@ use syn::visit::Visit;
 
 /// The module of a file of the core: `src/core/editor/read.rs` is `crate::core::editor::read`, and
 /// a file that a sibling includes with `#[path]` is the module that the sibling declares
-/// (`transcript_ask.rs` is `crate::core::transcript::ask`).
+/// (`tabs_saved.rs` is `crate::core::tabs::saved`).
 pub fn module_of(file: &Path) -> Vec<String> {
     if let Some((includer, name)) = included_by(file) {
         return module_of(&includer)

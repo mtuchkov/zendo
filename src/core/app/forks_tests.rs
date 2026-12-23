@@ -1,10 +1,11 @@
 use super::{App, Question, Then, close_fork, ids, io, open_tab, session_key, sides_msg};
+use crate::core::agent;
+use crate::core::agent::side_chats;
+use crate::core::agent::side_chats::{Cmd as ForkCmd, Msg as SidesMsg, Told};
 use crate::core::app::cmd::Cmd;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::{ALL_KEY, ComposerMsg, chat, step};
-use crate::core::side_chats::{Cmd as ForkCmd, Msg as SidesMsg, Told};
-use crate::core::{agent, side_chats};
 use crate::testing;
 
 /// The ticket of the question for the number of a fork of agent session 0 among `cmds`.

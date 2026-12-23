@@ -4,9 +4,10 @@ use super::{
     App, CHAT_MARK, Cmd, Commands, Focus, Item, Place, Refreeze, StepOutput, Ticket, ToolUse, Why,
     chips,
 };
+use crate::core::agent::transcript;
 use crate::core::app::{ComposerMsg, Task, ViewMsg, events, files, info, overlays};
 use crate::core::shared::disk::Source;
-use crate::core::{agent, app, side, transcript};
+use crate::core::{agent, app, side};
 use std::path::PathBuf;
 
 #[path = "steps_model.rs"]

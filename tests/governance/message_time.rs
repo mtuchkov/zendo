@@ -8,10 +8,10 @@ use syn::visit::{self, Visit};
 
 /// The files of the jobs and of their children.
 const FILES: [&str; 4] = [
-    "src/core/jobs.rs",
-    "src/core/recaps.rs",
-    "src/core/reviews.rs",
-    "src/core/meta.rs",
+    "src/core/agent/jobs.rs",
+    "src/core/agent/recaps.rs",
+    "src/core/agent/reviews.rs",
+    "src/core/agent/meta.rs",
 ];
 
 /// The types that hold a time.
@@ -61,9 +61,9 @@ fn no_message_of_the_jobs_holds_a_time() {
 
 /// The files of the chat input, a child of the agent group.
 const CHAT_INPUT: [&str; 3] = [
-    "src/core/chat_input/pane.rs",
-    "src/core/chat_input/window.rs",
-    "src/core/chat_input/composer_msg.rs",
+    "src/core/agent/chat_input/pane.rs",
+    "src/core/agent/chat_input/window.rs",
+    "src/core/agent/chat_input/composer_msg.rs",
 ];
 
 // MSG-3, COMP-4 (#310): no message of the chat pane, of its inputs or of the chip window holds a

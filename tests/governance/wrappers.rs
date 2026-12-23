@@ -73,15 +73,15 @@ struct Wraps {
 
 /// The files of the link to the agent, where `Cmd` names the command of the link.
 fn of_the_link(file: &str) -> bool {
-    file == "src/core/link.rs"
-        || file == "src/core/link_tests.rs"
-        || file.starts_with("src/core/link/")
+    file == "src/core/agent/link.rs"
+        || file == "src/core/agent/link_tests.rs"
+        || file.starts_with("src/core/agent/link/")
 }
 
 impl Wraps {
     /// The variant `Agent` of the `Cmd` of the link, a command for the agent process with the
-    /// name of the group, which is no wrap of the root: its path goes through `core::link`, or
-    /// the file is one of the link and the path names its own `Cmd` (`Cmd`, `super::Cmd`,
+    /// name of the group, which is no wrap of the root: its path goes through `core::agent::link`,
+    /// or the file is one of the link and the path names its own `Cmd` (`Cmd`, `super::Cmd`,
     /// `super::cmd::Cmd`, `self::Cmd`). Each other `Agent` and `Docs` of a `Msg` or a `Cmd` is the
     /// wrapper of the root.
     fn link_agent(&self, full: &[String]) -> bool {
@@ -91,7 +91,7 @@ impl Wraps {
         if owner != "Cmd" || variant != "Agent" {
             return false;
         }
-        let through_link = before.windows(2).any(|w| w[0] == "core" && w[1] == "link");
+        let through_link = before.windows(3).any(|w| w == ["core", "agent", "link"]);
         let own = |name: &String| ["super", "self", "cmd"].contains(&name.as_str());
         through_link || (of_the_link(&self.file) && before.iter().all(own))
     }
@@ -398,8 +398,8 @@ fn each_path_of_a_root_type_is_found() {
 fn a_module_brought_as_self_is_followed() {
     let text = "use crate::core::app::msg::{self};\n\
                 use crate::core::app::cmd::{self as c};\n\
-                use crate::core::link::{self};\n\
-                use crate::core::link::{self as l};\n\
+                use crate::core::agent::link::{self};\n\
+                use crate::core::agent::link::{self as l};\n\
                 fn f() {\n\
                     a(msg::Msg::Agent(agent::Msg::Board(m)));\n\
                     b(c::Cmd::Docs(docs::Cmd::Find(x)));\n\
@@ -410,12 +410,13 @@ fn a_module_brought_as_self_is_followed() {
 }
 
 // Issue #187, COMP-5: the variant `Agent` of the `Cmd` of the link carries a command for the agent
-// process and is no wrap of the root: through a path of `core::link`, and in the files of the link,
-// where `Cmd` is its own; a root type there is still found, also through `self::` and `Self`.
+// process and is no wrap of the root: through a path of `core::agent::link`, and in the files of
+// the link, where `Cmd` is its own; a root type there is still found, also through `self::` and
+// `Self`.
 #[test]
 fn the_agent_command_of_the_link_is_no_wrap() {
-    let outside = "use crate::core::link;\n\
-                   use crate::core::link::Cmd as LinkCmd;\n\
+    let outside = "use crate::core::agent::link;\n\
+                   use crate::core::agent::link::Cmd as LinkCmd;\n\
                    use crate::core::app::Cmd as Root;\n\
                    fn f() {\n\
                        run(Cmd::agent(link::Cmd::Agent(agent::Cmd::Cancel { key })));\n\
@@ -429,9 +430,9 @@ fn the_agent_command_of_the_link_is_no_wrap() {
                    a(Cmd::Agent(cmd));\n\
                    b(Cmd::Agent(agent::Cmd::Cancel { key }));\n\
                }\n";
-    assert!(wraps_of("src/core/link.rs", own).is_empty());
+    assert!(wraps_of("src/core/agent/link.rs", own).is_empty());
     let view = "fn f() { a(super::cmd::Cmd::Agent(agent::Cmd::Cancel { key })); }\n";
-    assert!(wraps_of("src/core/link/view.rs", view).is_empty());
+    assert!(wraps_of("src/core/agent/link/view.rs", view).is_empty());
     let tests = "use super::{AgentLink, Cmd, Msg};\n\
                  use crate::core::app::Cmd as Root;\n\
                  fn f() {\n\
@@ -439,7 +440,7 @@ fn the_agent_command_of_the_link_is_no_wrap() {
                      b(Cmd::Agent(agent::Cmd::Cancel { key }));\n\
                      c(Root::Agent(agent::Cmd::Link(ask)));\n\
                  }\n";
-    assert_eq!(wraps_of("src/core/link_tests.rs", tests), [6]);
+    assert_eq!(wraps_of("src/core/agent/link_tests.rs", tests), [6]);
     let root_in_the_link = "use crate::core::app::Cmd;\n\
                             fn f() {\n\
                                 a(self::Cmd::Agent(agent::Cmd::Link(ask)));\n\
@@ -452,7 +453,7 @@ fn the_agent_command_of_the_link_is_no_wrap() {
                                 fn h() -> Self { Self::Agent(agent::Cmd::Link(ask)) }\n\
                             }\n";
     assert_eq!(
-        wraps_of("src/core/link/view.rs", root_in_the_link),
+        wraps_of("src/core/agent/link/view.rs", root_in_the_link),
         [3, 4, 7, 10]
     );
 }

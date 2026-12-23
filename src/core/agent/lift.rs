@@ -1,14 +1,14 @@
 //! What the side chats and the transcript tell, lifted into the outs of the group (COMP-3,
 //! COMP-7): the group keeps what is its own and tells the root only what the root does.
 use super::{Agent, ChatMsg, Cmd, InputOut, Msg, Out, session_of};
+use crate::core::agent::board_link::{self, BOARD_REQUEST};
+use crate::core::agent::chat_input::ComposerMsg;
+use crate::core::agent::chat_input::{ComposerOut, EditOut, Out as ChatOut};
+use crate::core::agent::side_chats::{self, FORK_ASK};
+use crate::core::agent::{hold, link, transcript};
 use crate::core::app;
-use crate::core::board_link::{self, BOARD_REQUEST};
-use crate::core::chat_input::ComposerMsg;
-use crate::core::chat_input::{ComposerOut, EditOut, Out as ChatOut};
 use crate::core::shared::agent::Pick;
 use crate::core::shared::{At, agent};
-use crate::core::side_chats::{self, FORK_ASK};
-use crate::core::{hold, link, transcript};
 
 /// What the chat pane tells: a command goes on to the root as a command of the group.
 pub(super) fn chat_said(o: ChatOut) -> Option<Out> {
@@ -104,7 +104,7 @@ impl Agent {
     /// a question for the runtime goes up as a command of the group (COMP-6); the root hears the
     /// other outs.
     fn sides_msg(&mut self, msg: side_chats::Msg, at: At, out: &mut Vec<Out>) {
-        use crate::core::side_chats::Out as SidesOut;
+        use crate::core::agent::side_chats::Out as SidesOut;
         let outs = self.sides.update(msg);
         for o in &outs {
             if let SidesOut::Closed { input, .. } = o {
@@ -179,7 +179,7 @@ impl Agent {
     }
 
     fn transcript_said(&mut self, o: transcript::Out, at: At, out: &mut Vec<Out>) {
-        use crate::core::transcript::Out as T;
+        use crate::core::agent::transcript::Out as T;
         match o {
             T::Prompt {
                 key,
@@ -250,7 +250,7 @@ impl Agent {
 /// of the group (COMP-3, COMP-6). The reply to a question of the board is for the group alone
 /// (`replied`).
 pub(super) fn board_said(o: board_link::Out) -> Option<Out> {
-    use crate::core::board_link::Out as B;
+    use crate::core::agent::board_link::Out as B;
     Some(match o {
         B::Won { session, msgs } => Out::BoardWon { session, msgs },
         B::Held(n) => Out::BoardHeld(n),

@@ -1,9 +1,9 @@
 //! The leaving group alone: a model and a message, and its model, its commands and its
 //! out-messages (COMP-4), with no other component.
 use super::{Cmd, Leaving, Msg, Out};
+use crate::core::agent::{agent_log, background};
 use crate::core::shared::LogFailure;
 use crate::core::shared::procs::Proc;
-use crate::core::{agent_log, background};
 use std::time::Instant;
 
 /// The failure of a line of the log file of the tests.

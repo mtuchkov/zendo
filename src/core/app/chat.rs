@@ -3,12 +3,12 @@ use super::{
     ALL_KEY, App, Attachment, Commands, Focus, Mode, NEW_KEY, Pass, Path, PathBuf, Question,
     SESSIONS, TabMsg, Thread,
 };
+use crate::core::agent::terms_io;
 use crate::core::app::chip_keys::tools;
 use crate::core::app::{
     ViewMsg, cli, events, field_keys, files, files_apply, find, float, info, library, modes,
     side_info, steps, terminal,
 };
-use crate::core::terms_io;
 use crate::core::{agent, docs, editor, look};
 use crate::keys::Pane;
 use crate::text::zendo_dir;

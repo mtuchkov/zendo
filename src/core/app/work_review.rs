@@ -1,10 +1,11 @@
 //! The review on request in the app: the parent saves the file, starts the agent and sends the
 //! prompt of the reviews component (COMP-3, COMP-7).
 use super::{App, Cmd, RECAP_PREFIX, RecapJob};
+use crate::core::agent::jobs;
+use crate::core::agent::reviews::{Msg as ReviewMsg, REVIEW_PROMPT};
+pub use crate::core::agent::reviews::{REVIEW_CHORD, REVIEW_LINES, Review, Reviews, parse_review};
 use crate::core::app::{Commands, events, files, info};
-use crate::core::reviews::{Msg as ReviewMsg, REVIEW_PROMPT};
-pub use crate::core::reviews::{REVIEW_CHORD, REVIEW_LINES, Review, Reviews, parse_review};
-use crate::core::{agent, app, jobs};
+use crate::core::{agent, app};
 use crate::keys::Pane;
 use crate::text::fnv;
 use std::path::PathBuf;

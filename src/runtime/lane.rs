@@ -8,8 +8,9 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, mpsc};
 use std::thread::{Builder, JoinHandle};
 use std::time::{Duration, Instant};
 
+use crate::core::agent::chat_input;
 use crate::core::app::{Cmd, Own, SafeCmd};
-use crate::core::{agent, chat_input, docs, library, rekey, tree};
+use crate::core::{agent, docs, library, rekey, tree};
 use crate::runtime::writer;
 use std::path::PathBuf;
 use std::thread;

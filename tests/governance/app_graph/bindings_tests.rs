@@ -258,9 +258,9 @@ fn subpatterns_or_patterns_rests_and_guards_type_their_names() {
     }
 }
 
-// COMP-2, CORE-3 (issue #254, comment on `src/runtime/perform_board.rs`): a struct pattern takes
-// the fields of the struct: each field that it binds is a read of the struct, as `x.field` is,
-// and the name that it binds has the type of the field; a field that it matches with `_` is no
+// COMP-2, CORE-3 (issue #254, comment on `src/runtime/agent/perform_board.rs`): a struct pattern
+// takes the fields of the struct: each field that it binds is a read of the struct, as `x.field`
+// is, and the name that it binds has the type of the field; a field that it matches with `_` is no
 // read. A tuple struct pattern reads its fields by their number. A closure parameter and the
 // pattern of a `for` loop read and type the same way.
 #[test]

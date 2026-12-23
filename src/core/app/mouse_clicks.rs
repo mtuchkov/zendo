@@ -2,6 +2,7 @@
 //! chips, the buttons and the tree; a click elsewhere is a press in a region.
 use super::buttons::{click_button, click_panel_button};
 use super::{press, wheel_rows};
+use crate::core::agent::chat_input::window;
 use crate::core::app::chip_keys::tools;
 use crate::core::app::cli::codex_keys;
 use crate::core::app::{
@@ -9,7 +10,6 @@ use crate::core::app::{
     Target, base_pick, chip_keys, conflict, count, find, float, input, modes, note_tabs, overlays,
     pointer, rekey, side_info, sound, tips, tree, undo, watch_limit,
 };
-use crate::core::chat_input::window;
 use crate::core::look;
 use crate::keys::Pane;
 

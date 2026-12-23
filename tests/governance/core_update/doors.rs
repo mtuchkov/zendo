@@ -1,5 +1,6 @@
 //! COMP-11: the ways into the children of a parent past a message.
 
+use crate::pillars;
 use std::fs;
 use std::path::{Path, PathBuf};
 use syn::visit;
@@ -18,8 +19,9 @@ struct Doors {
     in_another: Option<String>,
     /// The `impl` is for `&mut Parent`: each receiver `self` is a `&mut` of the parent.
     mut_self: bool,
-    /// The file is a module right under the module of the parent: a `pub(super)` function in it
-    /// stays inside the parent.
+    /// The file is a private part of the group of the parent, a module right under its module
+    /// that it declares with no visibility or `pub(self)`: a `pub(super)` function in it stays
+    /// inside the parent.
     home: bool,
     found: Vec<String>,
 }
@@ -35,24 +37,30 @@ pub fn of_the_files(dir: &Path, parent: &'static str) -> Vec<String> {
             .unwrap()
             .contains(&format!("pub struct {parent} "))
     };
-    // The folder of the module of the parent: `docs.rs` and `docs/mod.rs` have `docs/`.
-    let folder = files.iter().find(declares).map(|file| {
-        if file.ends_with("mod.rs") {
-            file.parent().unwrap().to_path_buf()
+    // The folder of the module of the parent: `docs.rs` and `docs/mod.rs` have `docs/`. Its
+    // private parts are the modules that the file of the parent declares with no visibility or
+    // `pub(self)` (`crate::pillars`); a child component of a pillar is no part (review R-2 of
+    // #363).
+    let home = files.iter().find(declares).map(|main| {
+        let folder = if main.ends_with("mod.rs") {
+            main.parent().unwrap().to_path_buf()
         } else {
-            file.with_extension("")
-        }
+            main.with_extension("")
+        };
+        (folder, pillars::parts(&super::parse(main)))
     });
+    let at_home = |file: &Path| {
+        home.as_ref().is_some_and(|(folder, parts)| {
+            let stem = file.file_stem().unwrap_or_default().to_string_lossy();
+            file.parent() == Some(folder.as_path()) && parts.contains(stem.as_ref())
+        })
+    };
     files
         .iter()
         .flat_map(|file| {
-            of_in(
-                &super::parse(file),
-                parent,
-                folder.as_deref() == file.parent(),
-            )
-            .into_iter()
-            .map(move |what| format!("{}: {what}", file.display()))
+            of_in(&super::parse(file), parent, at_home(file))
+                .into_iter()
+                .map(move |what| format!("{}: {what}", file.display()))
         })
         .collect()
 }
@@ -62,7 +70,8 @@ pub fn of(file: &syn::File, parent: &'static str) -> Vec<String> {
     of_in(file, parent, false)
 }
 
-/// The doors of `parent` in `file`, a module right under the module of the parent when `home`.
+/// The doors of `parent` in `file`; `home` when the file is a private part of the group of the
+/// parent (a module that the file of the parent declares with no visibility or `pub(self)`).
 fn of_in(file: &syn::File, parent: &'static str, home: bool) -> Vec<String> {
     let mut doors = Doors {
         parent,
@@ -143,8 +152,9 @@ impl<'ast> Visit<'ast> for Doors {
         let changes = function.sig.receiver().is_some_and(|receiver| {
             self.mut_self || (receiver.reference.is_some() && receiver.mutability.is_some())
         });
-        // The function of a trait is as open as the trait.
-        let open = !trait_name.is_empty() || !matches!(function.vis, syn::Visibility::Inherited);
+        // The function of a trait is as open as the trait; a method is as open as a free function
+        // (review R-1 of #363).
+        let open = !trait_name.is_empty() || self.open(&function.vis);
         if function.sig.ident != "update"
             && (gives_mut || changes)
             && open
@@ -172,7 +182,8 @@ impl<'ast> Visit<'ast> for Doors {
 
 impl Doors {
     /// A function with this `pub` can be called from outside the parent: a `pub(super)` function
-    /// of a module right under the module of the parent stays inside it.
+    /// or method of a private part of the group of the parent stays inside it; one of a child
+    /// component or of the file of the parent does not.
     fn open(&self, vis: &syn::Visibility) -> bool {
         match vis {
             syn::Visibility::Inherited => false,
@@ -295,13 +306,13 @@ fn a_free_function_or_a_trait_of_a_parent_that_gives_a_child_is_a_door() {
             "impl DerefMut fn deref_mut"
         ]
     );
-    // A `pub(super)` function of a module right under the module of the parent stays inside it.
+    // A `pub(super)` function of a private part of the parent stays inside it.
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("doors-free-functions");
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(dir.join("docs")).unwrap();
     fs::write(
         dir.join("docs.rs"),
-        "pub struct Docs { writer: Writer } pub(super) fn out(docs: &mut Docs) {}",
+        "mod loads; pub struct Docs { writer: Writer } pub(super) fn out(docs: &mut Docs) {}",
     )
     .unwrap();
     fs::write(
@@ -347,5 +358,46 @@ fn a_trait_for_a_mut_reference_of_the_parent_is_a_door() {
     assert_eq!(
         of(&syn::parse_file(code).unwrap(), "Docs"),
         ["impl OpenWriter fn open_writer"]
+    );
+}
+
+#[test]
+fn only_a_private_part_of_the_group_is_home() {
+    // COMP-11, COMP-2 (#363, review R-1, R-2): a `pub(super)` function on the parent stays inside
+    // it only in a private part of its group (`mod said;`), a method and a free function alike.
+    // In the file of a child component of the pillar (`pub(in crate::core::agent) mod titles;`)
+    // and in the `mod.rs` of the group itself, it is a door.
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("doors-private-parts");
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("agent")).unwrap();
+    fs::write(
+        dir.join("agent/mod.rs"),
+        "mod said; pub(in crate::core::agent) mod titles;
+        pub struct Agent { hold: u8 }
+        impl Agent { pub fn update(&mut self, msg: Msg) {} pub(super) fn in_mod(&mut self) {} }
+        pub(super) fn free_in_mod(a: &mut Agent) {}",
+    )
+    .unwrap();
+    fs::write(
+        dir.join("agent/said.rs"),
+        "impl Agent { pub(super) fn method(&mut self) {} }
+        pub(super) fn free(group: &mut Agent) {}",
+    )
+    .unwrap();
+    fs::write(
+        dir.join("agent/titles.rs"),
+        "pub(super) fn x(a: &mut super::Agent) {}
+        impl super::Agent { pub(super) fn y(&mut self) {} }",
+    )
+    .unwrap();
+    let file = |name: &str| dir.join("agent").join(name).display().to_string();
+    assert_eq!(
+        of_the_files(&dir, "Agent"),
+        [
+            format!("{}: fn in_mod", file("mod.rs")),
+            format!("{}: fn free_in_mod", file("mod.rs")),
+            format!("{}: fn x", file("titles.rs")),
+            format!("{}: fn y", file("titles.rs")),
+        ]
     );
 }

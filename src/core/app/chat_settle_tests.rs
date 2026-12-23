@@ -2,7 +2,8 @@
 //! view asks for, as the agent group does (COMP-3, COMP-7), so that a test of the view gives it a
 //! message and checks its state.
 use super::super::{ChatView, Msg, Out, Threads};
-use crate::core::{app, transcript};
+use crate::core::agent::transcript;
+use crate::core::app;
 use crate::testing;
 use std::time::Instant;
 

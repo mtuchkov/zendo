@@ -1,10 +1,11 @@
 //! The steps that a test takes without a key: a function of the state, with the commands that it
 //! asks for, the times of an input event and of a draw, and the telemetry log of the test.
 use super::{App, At, Cmd, Driver, Msg, PathBuf, clock};
+use crate::core::agent::terms_io;
 use crate::core::app::{Focus, ViewMsg, count, find as app_find, query, step};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg, WorkPlain};
 use crate::core::shared::FileRequest as Request;
-use crate::core::{agent, app, copies, leaving, pointer as core_pointer, terms_io, tree, writes};
+use crate::core::{agent, app, copies, leaving, pointer as core_pointer, tree, writes};
 use crate::runtime::pointer::Mouse;
 use crate::runtime::{pointer, terminal, writer};
 use crate::telemetry;

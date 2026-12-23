@@ -1,4 +1,5 @@
 use super::{App, Cmd, Commands, Instant, KeyCode, KeyEvent, Setting, at_start, shown_question};
+use crate::core::agent::transcript::session_key;
 use crate::core::app::app_config::Config;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
@@ -6,7 +7,6 @@ use crate::core::app::{fit, new, overlays, step, sub, wake};
 use crate::core::rekey::KeyTarget;
 use crate::core::shared::settings::Settings;
 use crate::core::syntax_ask::{Cmd as SyntaxCmd, Msg as SyntaxMsg, QUIET};
-use crate::core::transcript::session_key;
 use crate::core::{agent, app as core_app, rekey};
 use crate::keys::Pane;
 use crate::{keys, testing};
@@ -212,7 +212,7 @@ fn esc_closes_the_question_without_an_answer() {
 // at the checkout finds no changes that are not committed.
 #[test]
 fn yes_opens_a_chat_with_the_syntax_instructions() {
-    use crate::core::side_chats::{Cmd as ForkCmd, Told};
+    use crate::core::agent::side_chats::{Cmd as ForkCmd, Told};
     let mut app = app();
     found(&mut app, &["proto"]);
     let mut cmds = press(&mut app, "yes");

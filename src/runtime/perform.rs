@@ -10,11 +10,11 @@ use super::perform_files as files;
 use super::perform_fonts;
 use super::perform_settings::{link, rekey, set_config, syntax, tips};
 use super::perform_view as view;
+use crate::core::agent::{agent_log, background as core_background};
 use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, SafeCmd};
 use crate::core::shared::LogFailure;
 use crate::core::{
-    agent, agent_log, app, background as core_background, codex_trust as core_codex_trust,
-    copies as core_copies, fonts as core_fonts,
+    agent, app, codex_trust as core_codex_trust, copies as core_copies, fonts as core_fonts,
 };
 use crate::core::{codenav, leaving, look};
 use crate::procs;
@@ -129,7 +129,8 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
         Cmd::Syntax { ask, layers } => vec![Msg::Syntax(syntax(ask, &layers, context))],
         Cmd::Base(cmd) => vec![Msg::Base(super::tree_git_base::perform(cmd))],
         Cmd::Codex(ask) => wrap(
-            super::perform_forks::codex(ask, &context.locks).map(core_codex_trust::Msg::Told),
+            super::agent::perform_forks::codex(ask, &context.locks)
+                .map(core_codex_trust::Msg::Told),
             Msg::Codex,
         ),
         Cmd::LinkOpen(ask) => vec![Msg::LinkOpen(super::perform_link::link_open(ask, context))],
@@ -259,7 +260,9 @@ fn agent_group(ask: agent::Cmd, context: &Context) -> Vec<agent::Msg> {
         agent::Cmd::Board(_) => Vec::new(),
         // The services take each command of the terminals.
         agent::Cmd::Term(_) => Vec::new(),
-        agent::Cmd::Forks(ask) => vec![super::perform_forks::perform(ask, &context.root).into()],
+        agent::Cmd::Forks(ask) => {
+            vec![super::agent::perform_forks::perform(ask, &context.root).into()]
+        }
         agent::Cmd::ChatInput(ask) => vec![chat_input(ask, context).into()],
         agent::Cmd::Link(ask) => link(ask).map(agent::Msg::from).into_iter().collect(),
         agent::Cmd::Jobs(ask) => vec![jobs(ask, context).into()],

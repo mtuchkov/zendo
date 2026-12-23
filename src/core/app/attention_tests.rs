@@ -3,14 +3,15 @@
 use super::{
     App, Commands, attention_tick, blinks, button_since, sees, sees_fork, tab_since, turn_ended,
 };
+use crate::core::agent as core_agent;
+use crate::core::agent::side_chats;
+use crate::core::agent::side_chats::Msg as SidesMsg;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::new::tests::{fork_waits, with_fork};
 use crate::core::app::{Cmd, SafeCmd, chat, cli, events, side_chat, step as app_step, wake};
 use crate::core::media;
 use crate::core::shared::agent;
-use crate::core::side_chats::Msg as SidesMsg;
-use crate::core::{agent as core_agent, side_chats};
 use std::time::Duration;
 
 // COMP-5, COMP-6, ATTN-1, LOFI-13: an end that the user does not see calls the user; the music

@@ -5,6 +5,7 @@ use super::{
     App, Begin, Duration, EXIT_LIMIT, Event, Executor, Input, Instant, Msg, Restore, Result, Start,
     executor_run, mpsc, run_on,
 };
+use crate::core::agent::terms_io;
 use crate::core::app::new::tests;
 use crate::core::app::query;
 use crate::core::app::{At, Cmd, info, step};
@@ -14,7 +15,7 @@ use crate::core::shared::FileRequest;
 use crate::core::shared::disk::{Look, Seen};
 use crate::core::shared::note::Note;
 use crate::core::shared::state;
-use crate::core::{agent, docs, library, terms_io, version, writes};
+use crate::core::{agent, docs, library, version, writes};
 use crate::runtime::budget::Budget;
 use crate::runtime::frames::Hold;
 use crate::runtime::perform::Context;

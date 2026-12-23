@@ -1,7 +1,8 @@
 //! The constructors of the messages of the docs group and of the agent group (COMP-5).
+use crate::core::agent::chat_input::{Msg as ChatMsg, News};
+use crate::core::agent::{side_chats, terms_io};
 use crate::core::app::Msg;
-use crate::core::chat_input::{Msg as ChatMsg, News};
-use crate::core::{agent, docs, editor, side_chats, terms_io, work};
+use crate::core::{agent, docs, editor, work};
 
 // COMP-5: the root wraps the news of a child of the docs group, or the news of the group, into
 // its message for the group.

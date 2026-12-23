@@ -8,10 +8,11 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use std::{fs, process};
+use zendo::core::agent::transcript;
+use zendo::core::app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, info};
 use zendo::core::shared::session::{Command, State};
-use zendo::core::{app, transcript};
 use zendo::procs;
 use zendo::runtime::Driver as App;
 

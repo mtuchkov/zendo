@@ -1,11 +1,12 @@
 //! The questions of the chat: each goes to the transcript, which sends it to the agent.
 use super::prompt::prompt_text;
 use super::{ensure_agent, saved_for_question, take_attach, without_session};
+use crate::core::agent;
+use crate::core::agent::{side_chats, transcript};
 use crate::core::app::{
     App, Attachment, Commands, Outgoing, PathBuf, Question, ViewMsg, cli, events, forks, fresh,
     info, side_chat, side_info,
 };
-use crate::core::{agent, side_chats, transcript};
 
 /// Open the session of the chat before the first question: the last session shows its
 /// messages, and the agent sends its slash commands.

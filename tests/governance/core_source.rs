@@ -807,8 +807,9 @@ fn each_event_goes_through_update() {
 }
 
 /// The lines of each component of `src/core` that name its parent, the root, or a sibling: the
-/// parents (`agent`, `docs`, `jobs`, `leaving`, `look`, and the group of each pillar,
-/// `crate::pillars`) and the modules of the root (`app`, `ui`, `work`) are not components.
+/// parents (`docs`, `jobs`, `leaving`, `look`, and the group of each pillar, `crate::pillars`)
+/// and the modules of the root (`app`, `ui`, `work`) are not components; a parent stays one when
+/// it is a child of a pillar (`jobs` in `agent`).
 fn neighbors() -> Vec<(String, usize)> {
     let (files, components) = component_files();
     // The aliases of `src/core/mod.rs` (`pub use editor::read as reader`) name their component.
@@ -849,10 +850,11 @@ fn component_files() -> (Vec<PathBuf>, Vec<String>) {
         .filter(|(path, _)| path.parent() == Some(core))
         .collect();
     let stem = |path: &Path| path.file_stem().unwrap().to_string_lossy().into_owned();
-    let parents = ["mod", "agent", "docs", "jobs", "leaving", "look", "shared"];
+    let parents = ["mod", "docs", "jobs", "leaving", "look", "shared"];
     let children = pillars::children().iter();
     let children: Vec<(String, String)> = children
         .flat_map(|(p, kids)| kids.iter().map(move |c| (format!("{p}/{c}"), c.clone())))
+        .filter(|(_, c)| !parents.contains(&c.as_str()))
         .collect();
     let components: Vec<String> = top
         .iter()
@@ -860,8 +862,8 @@ fn component_files() -> (Vec<PathBuf>, Vec<String>) {
         .filter(|s| !parents.contains(&s.as_str()))
         .chain(children.iter().map(|(_, c)| c.clone()))
         .collect();
-    // A file in the folder of a component (`src/core/terms_io/terminals.rs`) is a part of it; a
-    // child of a pillar is its file and its folder in the folder of the pillar.
+    // A file in the folder of a component (`src/core/agent/terms_io/terminals.rs`) is a part of
+    // it; a child of a pillar is its file and its folder in the folder of the pillar.
     let homes = components
         .iter()
         .filter(|c| !children.iter().any(|(_, kid)| kid == *c))
@@ -915,7 +917,7 @@ fn names_a_neighbor(
         _ => first,
     };
     let parent = |name: &str| {
-        ["app", "agent", "docs", "jobs", "leaving", "look"].contains(&name)
+        ["app", "docs", "jobs", "leaving", "look"].contains(&name)
             || pillars::children().contains_key(name)
     };
     match (path.get(1).map(String::as_str), named.as_deref()) {
@@ -995,6 +997,36 @@ fn the_neighbors_of_a_child_of_a_pillar_are_checked() {
     assert!(
         !into("crate::core::media::music::Msg"),
         "the music is the music itself"
+    );
+}
+
+// COMP-2 (#363): a parent that is a child of a pillar (`jobs` in `agent`) stays a parent, as
+// before its move: no component, and a path into it from its child names the parent.
+#[test]
+fn a_parent_in_a_pillar_is_no_component() {
+    let (files, components) = component_files();
+    assert!(
+        pillars::is_child("agent", "jobs"),
+        "the jobs are a child of the agent pillar"
+    );
+    assert!(
+        !components.iter().any(|c| c == "jobs"),
+        "the jobs are a parent: {components:?}"
+    );
+    let jobs = Path::new("src/core/agent/jobs");
+    assert!(
+        !files
+            .iter()
+            .any(|f| f.starts_with(jobs) || f == &jobs.with_extension("rs")),
+        "no file of the jobs is checked as a component"
+    );
+    assert!(components.iter().any(|c| c == "recaps"), "{components:?}");
+    let path = "crate::core::agent::jobs::Msg"
+        .split("::")
+        .map(str::to_string);
+    assert!(
+        names_a_neighbor("recaps", &path.collect::<Vec<_>>(), &components, &[]),
+        "the jobs are the parent of the recaps"
     );
 }
 

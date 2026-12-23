@@ -7,8 +7,8 @@
 use crate::board as crate_board;
 use crate::board::tools::Ctx;
 use crate::board::{Journal, schema, tools as board_tools};
+use crate::core::agent::side_chats;
 use crate::core::app::{SESSIONS, session_key};
-use crate::core::side_chats;
 use crate::setup::exe;
 use crate::text::session_ids as ids;
 use agent_client_protocol::v1::schema::{McpServer, McpServerStdio};

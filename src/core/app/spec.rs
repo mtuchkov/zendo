@@ -3,11 +3,12 @@
 //! goes to the free agent session with the lowest id, else into the chat input of the active one
 //! with `/new` (SPEC-1, SPEC-9, SPEC-10). In the float, the button closes the float first (SPEC-6).
 use super::{App, Commands, Pass, Path, PathBuf, SESSIONS, session_key};
+use crate::core::agent;
+use crate::core::agent::terms_io;
+use crate::core::agent::titles;
 use crate::core::app::{
     ComposerMsg, chat, cli, events, files, float, info, library, side_info, version,
 };
-use crate::core::terms_io;
-use crate::core::{agent, titles};
 use crate::keys::Pane;
 
 pub const SPEC_PROMPT: &str = include_str!(concat!(

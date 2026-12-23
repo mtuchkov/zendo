@@ -1,10 +1,10 @@
 //! The view of the chat pane and the transcript, its sibling, in the agent group (COMP-3, COMP-7):
 //! the view reads the threads, and asks the group to lay the items of its rows; the group lays
 //! them in the transcript and tells the view.
+use crate::core::agent::transcript;
+use crate::core::agent::transcript::{Msg as TranscriptMsg, Out as TranscriptOut};
 use crate::core::app::{ChatView, Threads, ViewMsg, ViewOut};
 use crate::core::shared::At;
-use crate::core::transcript;
-use crate::core::transcript::{Msg as TranscriptMsg, Out as TranscriptOut};
 
 /// A message of the view. Each round of rows that it asks to lay goes to the transcript, and the
 /// view goes on with `Settled`, at the time `at` of the message of the root (MSG-3). What the view

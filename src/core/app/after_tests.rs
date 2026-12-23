@@ -1,11 +1,12 @@
 //! The rows after the items of the thread of the chat with no theme: the places of the spinners
 //! and of the key that the draw fills (VIEW-8, KEYMAP-11, SESSIONS-20).
 use super::{App, Pass, Row, thread_after, transcript_after};
+use crate::core::agent::terms_io;
 use crate::core::app::new::tests;
 use crate::core::app::{At, Msg, events, files_apply, step};
 use crate::core::shared::session;
 use crate::core::shared::session::{Fact, State};
-use crate::core::{agent, docs, editor, terms_io};
+use crate::core::{agent, docs, editor};
 use crate::keys;
 use crate::keys::{KeyConfig, Pane};
 use crate::text::ink::Place;

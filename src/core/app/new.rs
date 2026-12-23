@@ -2,6 +2,7 @@
 //! saved state, the documents and the facts of the disk come as messages (CORE-7).
 use super::{App, At, Cmd, Commands, Config, KeyHelp, PathBuf, State, THEMES, rekey};
 use crate::core::agent::Agent;
+use crate::core::agent::{jobs, recaps};
 use crate::core::app::cli::codex_hooks;
 use crate::core::app::{
     chat, events, files, find, leaving, lsp, modes, step, syntax_question, terminal,
@@ -16,9 +17,7 @@ use crate::core::shared::settings::{Settings, model_of};
 use crate::core::tips::Tips;
 use crate::core::ui::COLUMN;
 use crate::core::version::Update;
-use crate::core::{
-    agent, docs, jobs, key_seq, leaving as core_leaving, look, recaps, rekey as core_rekey,
-};
+use crate::core::{agent, docs, key_seq, leaving as core_leaving, look, rekey as core_rekey};
 use crate::responsiveness::Responsiveness;
 use crate::text::answers;
 use crate::text::answers::CODEX_TRUST;

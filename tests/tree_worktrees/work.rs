@@ -14,8 +14,9 @@ use zendo::core::app::{Config, Mode, work};
 use zendo::core::docs::{PlainMsg, WorkPlain};
 use zendo::core::work::ENGAGED;
 
-use zendo::core::reviews::Reviews;
-use zendo::core::{agent, editor, jobs, recaps};
+use zendo::core::agent::reviews::Reviews;
+use zendo::core::agent::{jobs, recaps};
+use zendo::core::{agent, editor};
 use zendo::docs::delta;
 use zendo::runtime::{Driver as App, test_folder};
 

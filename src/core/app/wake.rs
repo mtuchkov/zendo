@@ -2,6 +2,7 @@
 //! the runtime sends one timer message then. No message comes while nothing changes (SUB-3):
 //! the core has no interval and does not poll.
 use super::{App, ChatMsg, Commands, Duration, Instant, PointerMsg, ViewMsg, held};
+use crate::core::agent::transcript::lay::after as lay_after;
 use crate::core::app::code_nav::{hover, occurrences};
 use crate::core::app::{
     HOLD_AGAIN, cli, events, files, fit, info, lsp, overlays, pointer, syntax_question, tree,
@@ -9,7 +10,6 @@ use crate::core::app::{
 };
 use crate::core::shared::session;
 use crate::core::shared::session::SLOTS;
-use crate::core::transcript::lay::after as lay_after;
 use crate::core::{agent, status};
 
 /// While messages come, the steps that follow the state run at most this often; a timer runs

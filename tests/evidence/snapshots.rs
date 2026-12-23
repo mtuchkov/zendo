@@ -17,13 +17,14 @@ use ratatui::crossterm::event::{
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 use std::{env, fs, process};
+use zendo::core::agent::side_chats;
 use zendo::core::app::{Cmd, Focus, Msg, info, lsp};
 use zendo::core::codenav::lsp::{LspCmd, News, Run};
 use zendo::core::shared::agent as zendo_agent;
 use zendo::core::shared::lsp::client::{self, Answer, Event, Place, Progress, Symbol};
 use zendo::core::shared::lsp::position::Encoding;
 use zendo::core::shared::state;
-use zendo::core::{agent as core_agent, app, codenav, side_chats};
+use zendo::core::{agent as core_agent, app, codenav};
 use zendo::runtime::{Driver as App, test_folder};
 use zendo::text::editor::DateFormat;
 use zendo::text::fnv;

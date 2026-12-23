@@ -11,10 +11,11 @@ use std::process::Stdio;
 use std::time::Duration;
 use std::{env, fs, process};
 use zendo::agent::api;
+use zendo::core::agent::transcript;
 use zendo::core::app::query;
 use zendo::core::app::{Config, Focus, info};
 use zendo::core::shared::agent::api::Api;
-use zendo::core::{app, status, transcript};
+use zendo::core::{app, status};
 
 use zendo::agent;
 use zendo::core::shared::agent::Event;

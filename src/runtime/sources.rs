@@ -15,10 +15,11 @@ use super::sink::Sink;
 pub use super::sources_polled::{BoardEye, scan};
 use super::sources_polled::{watch_board, watch_procs};
 use crate::core::agent;
+use crate::core::agent::board_link::BoardWatch;
+use crate::core::agent::{background, board_link};
 use crate::core::app::{Msg, Sub};
-use crate::core::board_link::BoardWatch;
 use crate::core::shared::tree::{Scan, Scanned};
-use crate::core::{background, board_link, library, status, syntax_ask, tree};
+use crate::core::{library, status, syntax_ask, tree};
 #[cfg(test)]
 use crate::testing::waits::{self, Signal};
 use std::collections::BTreeSet;

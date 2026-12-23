@@ -6,6 +6,8 @@ use super::{
     ALL_KEY, App, Cmd, Commands, Focus, KeyCode, KeyEvent, Mode, Overlay, Pass, Path, PathBuf,
     Place, SafeCmd, overlays,
 };
+use crate::core::agent::hold;
+use crate::core::agent::terms_io;
 use crate::core::app::code_nav::search;
 use crate::core::app::{
     Task, ViewMsg, chat, cmd, events, field_keys, files, files_apply, info, jumps, modes,
@@ -17,8 +19,7 @@ use crate::core::shared::find_rules::FindRules;
 use crate::core::shared::lsp::client::Symbol;
 use crate::core::shared::settings::Settings;
 use crate::core::shared::state;
-use crate::core::terms_io;
-use crate::core::{agent, docs, editor, hold, look, shared, ui};
+use crate::core::{agent, docs, editor, look, shared, ui};
 use crate::keys;
 use std::iter;
 

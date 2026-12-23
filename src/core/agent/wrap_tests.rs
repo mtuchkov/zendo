@@ -2,11 +2,13 @@
 //! (COMP-5).
 use std::path::{Path, PathBuf};
 
+use crate::core::agent::board_link::BoardAsk;
+use crate::core::agent::chat_input::{Msg as ChatMsg, News};
+use crate::core::agent::terms_io::TermCmd;
 use crate::core::agent::{Cmd, Msg};
-use crate::core::board_link::BoardAsk;
-use crate::core::chat_input::{Msg as ChatMsg, News};
-use crate::core::terms_io::TermCmd;
-use crate::core::{board_link, chat_input, images, jobs, link, recaps, side_chats, terms_io};
+use crate::core::agent::{
+    board_link, chat_input, images, jobs, link, recaps, side_chats, terms_io,
+};
 
 // COMP-5, COMP-6: the message of the board, the answer of the side chats, the news of the chat
 // inputs, the news of the terminals, the news of the link and the message of the jobs become the

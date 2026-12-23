@@ -1,5 +1,6 @@
 //! A move of a file and the answers that are on their way.
 use super::{App, Cmd, Commands, FileOp, PathBuf, Refusal, docs_msg};
+use crate::core::agent::transcript;
 use crate::core::app::Path;
 use crate::core::app::SafeCmd;
 use crate::core::app::msg::Msg;
@@ -11,8 +12,7 @@ use crate::core::shared::note::Note;
 use crate::core::shared::state;
 use crate::core::shared::tree;
 use crate::core::{
-    app, conflicts, docs, editor, find, library, shared as core_shared, transcript, ui, work,
-    writes,
+    app, conflicts, docs, editor, find, library, shared as core_shared, ui, work, writes,
 };
 use crate::keys::Pane;
 use crate::text::decor::Decor;

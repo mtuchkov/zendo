@@ -1,11 +1,12 @@
 //! The task of note to spec (docs/zendo/note-to-spec.md).
 use super::{Pass, free_session, session_key, spec_question, spec_task};
+use crate::core::agent as core_agent;
+use crate::core::agent::transcript;
 use crate::core::app::cmd::Cmd;
 use crate::core::app::new::tests;
 use crate::core::app::{chat, events, info, step};
 use crate::core::shared::Item;
 use crate::core::shared::agent;
-use crate::core::{agent as core_agent, transcript};
 use std::slice;
 
 // SPEC-2, SPEC-4: the task names the note and the project structure, asks to update or to write a

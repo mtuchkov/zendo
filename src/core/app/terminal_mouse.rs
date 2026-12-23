@@ -4,8 +4,9 @@ use super::{
     App, Commands, Focus, MouseButton, MouseEventKind, Pointed, PointerMsg, Rect, Region,
     Selection, Under,
 };
+use crate::core::agent;
+use crate::core::agent::terms_io;
 use crate::core::app::{events, pointer, selection};
-use crate::core::{agent, terms_io};
 
 /// Give the event to the program of the session under the pointer: the terminals decide whether
 /// the program takes it (TERM-43), and the wheel over a program on the alternate screen is arrow
