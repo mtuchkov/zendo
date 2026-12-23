@@ -220,8 +220,11 @@ origin/main HEAD` (`main` has no perf test, and the test of the stack needs its 
   Machine setup has no group either: `src/core/machine/mod.rs` declares `version` and
   `watch_limit` `pub mod` (the integration tests name them) and `codex_trust` and `syntax_ask`
   `pub(crate)` (the runtime). `src/runtime/machine/mod.rs` declares `perform_settings` and
-  `syntax_watch` `pub(super)` and `uncovered` private (only `perform_settings` calls it); the file
-  layer's `syntax_load` still names `machine::syntax_watch::{Stamp, stamp}`.
+  `syntax_watch` `pub(super)` and `uncovered` private (only `perform_settings` calls it). The move
+  left a PILLAR-5 gap: the file layer's `syntax_load` names the pillar's
+  `machine::syntax_watch::{Stamp, stamp}` (the milestone lists it). The platform move or guard 1
+  (step 3) closes it; the likely fix moves `Stamp`/`stamp`, which only read the folder, into
+  `syntax_load`, or lets the pillar pass the stamp to the file layer.
   Guard 1 (step 3) makes the group rule of `tests/governance/pillars.rs` independent of the layout:
   today only `x/mod.rs` makes a group, so the children with models of `codenav::nav`,
   `docs::tabs`, `docs::library` and `agent::chat_input` (`composer`, whose `update` sits in

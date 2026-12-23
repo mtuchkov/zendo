@@ -12,8 +12,8 @@
 //! with all the modules of its folder, also the visible ones that define a model (known today:
 //! `codenav::nav`, `docs::tabs`, `docs::library`, and `agent::chat_input` with its `composer`,
 //! whose `update` sits in other files of the child, and `tools`;
-//! `no_new_child_in_the_flat_layout_holds_models`). A pillar with no group (Screen and input, ADR
-//! 0048 rule 3) is no component: its `mod.rs` only declares modules (`only_declares`).
+//! `no_new_child_in_the_flat_layout_holds_models`). A pillar with no group (Screen and input,
+//! Machine setup, ADR 0048 rule 3) is no component: its `mod.rs` only declares modules (`only_declares`).
 //!
 //! The convention: the `mod.rs` of a pillar declares each child component
 //! `pub(in crate::core::<pillar>) mod x;`, what the term "Visible outside a pillar" of the
@@ -126,7 +126,7 @@ fn of_the_core(core: &Path) -> Result<BTreeMap<String, BTreeSet<String>>, String
 }
 
 /// An error for a child in `kids`, a group too, with the name of a module that the `mod.rs` of
-/// `core` declares (`app`, `ui`, `version`): the checks would take the one for the other. A child
+/// `core` declares (`app`, `ui`, `ending`): the checks would take the one for the other. A child
 /// named as a pillar fails `groups_in_place` before.
 fn no_root_names(core: &Path, kids: &[(&String, &PathBuf)]) -> Result<(), String> {
     let root = fs::read_to_string(core.join("mod.rs")).unwrap_or_default();

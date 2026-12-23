@@ -7,8 +7,7 @@ use std::fs;
 use std::path::PathBuf;
 use zendo::core::app as core_app;
 use zendo::core::app::query;
-use zendo::core::machine::version;
-use zendo::core::machine::version::RELEASE_BUILD;
+use zendo::core::machine::version::{self, RELEASE_BUILD};
 use zendo::runtime;
 use zendo::runtime::Driver as App;
 
