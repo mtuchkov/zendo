@@ -204,8 +204,14 @@ fn summary(r: Option<&Record>) -> String {
             _ => None,
         })
         .collect();
+    // The first raw row holds a bare carriage return after text: the wrap of readline.
+    let row = r.out.split(|b| *b == b'\n').next().unwrap_or_default();
+    let bare = row
+        .windows(2)
+        .skip(1)
+        .any(|w| w[0] == b'\r' && w[1] != b'\n');
     format!(
-        "before run [{}] after run [{}]",
+        "before run [{}] after run [{}] bare-cr-in-row-0 {bare}",
         before.join(" "),
         parts.join(" ")
     )
@@ -259,6 +265,10 @@ async fn probe_216_wrapped_command() {
             eprintln!("{}", lines.last().unwrap());
             if run.failed || !kept_pass {
                 save(&dir, &label, &run);
+            }
+            // The raw bytes of each run, for a replay with other rules.
+            if let Some(r) = &run.first {
+                fs::write(dir.join(format!("{label}.out")), &r.out).unwrap();
             }
             kept_pass |= !run.failed;
             failed += usize::from(run.failed);
