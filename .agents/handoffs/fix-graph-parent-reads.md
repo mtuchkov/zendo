@@ -183,7 +183,7 @@ Items 1 to 4 of the earlier list (#391, #254, ADR 0044, #278) are done (above).
      approved: numbers.tea_edges_through_the_root`), `sound` #409 (80), `look` #410 (77),
      `keyset` (rekey + help) dropped (it raises three keys), `leaving` (ending, background,
      agent_log; 72) in review, then `code` (lsp, nav, link_open). The brief of a group is in
-     the session notes; each group follows `src/core/media/mod.rs` and `src/core/look.rs`.
+     the session notes; each group follows `src/core/media/mod.rs` and `src/core/screen/look/mod.rs`.
    - #191: done as a plan (comment on #191, auto-approved); its PRs P1–P6 can go before the
      user approves `crates/` (U1); W1–W3 wait for U1 and the gates #160, #363, #301.
 
@@ -196,7 +196,8 @@ origin/main HEAD` (`main` has no perf test, and the test of the stack needs its 
 
 - #363 steps 2–6: in work; `fix-graph-parent-reads/pillars-structure.diff` is applied pillar by
   pillar (Media first, `refactor/pillars-media`; then Code navigation, `refactor/pillars-codenav`;
-  then Agent, `refactor/pillars-agent`; then Documents, `refactor/pillars-docs`).
+  then Agent, `refactor/pillars-agent`; then Documents, `refactor/pillars-docs`; then Screen and
+  input, `refactor/pillars-screen`).
   Step 3 (guard 1) must narrow what the Media pillar exposes today: `pub mod music` of
   `src/runtime/media/mod.rs` gives `Speaker` to `services` and `doctor` (PILLAR-17), and
   `Sound::attention()` / `music()` expose the child models for the tests (PILLAR-4). The rules hold
@@ -209,6 +210,11 @@ origin/main HEAD` (`main` has no perf test, and the test of the stack needs its 
   doc tests name most; `large` and `logs` warn as dead code when narrower. `src/runtime/docs/mod.rs`
   keeps `pub` the five modules that were `pub` (`large_save`, `range_read`, `range_scan`,
   `tree_git_base`, `tree_git_read`) and `pub(crate)` `find`.
+  Screen and input has no group (ADR 0048 rule 3): `src/core/screen/mod.rs` declares `copies`,
+  `pointer`, `rekey`, `status` and `tips` `pub mod` (the runtime or the integration tests name
+  them), `look` `pub(crate)` (the runtime), and `help`, `key_seq`, `side` `pub(in crate::core)`
+  (only the root); `look/mod.rs` declares `fonts` `pub(crate)` (the runtime) and `picker`
+  `pub(in crate::core::screen::look)`.
   The door check (`the_parents_open_no_door_into_their_children` of `core_update.rs`) names its
   parents by hand: the list lacks `Sound`, `CodeNav` and `Leaving` (0 doors today) and cannot take
   `Look` by name (two other structs are named `Look`); guard 1 should derive it from the groups.

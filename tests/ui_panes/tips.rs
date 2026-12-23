@@ -9,12 +9,13 @@ use ratatui::crossterm::event::{
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+use zendo::core::app;
 use zendo::core::app::Focus;
 use zendo::core::app::query;
 use zendo::core::docs::tree;
 use zendo::core::media::music;
 use zendo::core::media::music::Output;
-use zendo::core::{app, status, tips};
+use zendo::core::screen::{status, tips};
 
 use zendo::runtime::Driver as App;
 use zendo::setup::config::UserConfig;

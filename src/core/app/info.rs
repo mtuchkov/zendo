@@ -6,11 +6,12 @@ use super::{
 use crate::core::app::handoff::handoff_command;
 use crate::core::app::{ComposerMsg, chat, cmd, events, fit, side_info, version};
 use crate::core::docs::base_pick::BasePick;
+use crate::core::screen::side::SidePanels;
+use crate::core::screen::status;
 use crate::core::shared::note::Facts;
 use crate::core::shared::profile::{Names, Profile, kind_of};
 use crate::core::shared::session;
-use crate::core::side::SidePanels;
-use crate::core::{agent, status, ui};
+use crate::core::{agent, ui};
 use crate::text::code;
 use crate::text::code::CODE_WIDTH;
 use std::path;

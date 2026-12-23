@@ -2,8 +2,9 @@
 use crate::core::app::{
     App, Cmd, Commands, KeyEvent, PointerMsg, chat, count, docs_calls, files_apply, info, pointer,
 };
+use crate::core::docs;
 use crate::core::docs::editor;
-use crate::core::{copies, docs};
+use crate::core::screen::copies;
 use crate::keys;
 
 /// The text that a step put on the clipboard goes to the copies, and the status bar says so.

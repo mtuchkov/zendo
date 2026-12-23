@@ -1,7 +1,7 @@
 //! The modes of the screen: the notes list, search and the theme picker.
 use super::{App, Cmd, Commands, Focus, KeyCode, KeyEvent, SafeCmd, THEMES};
 use crate::core::app::{cmd, info, tree, work};
-use crate::core::look::{self, Out};
+use crate::core::screen::look::{self, Out};
 use crate::keys::ThemeAct;
 
 /// The tree pane opens with the saved view, a new scan and the open document, and takes the focus;

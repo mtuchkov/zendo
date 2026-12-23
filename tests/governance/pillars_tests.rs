@@ -1,6 +1,6 @@
 //! The tests of the pillars as the checks of the components see them.
-use super::{children, declared, hidden_components};
-use std::collections::BTreeSet;
+use super::{children, component_in, declared, hidden_components, module_in, module_of};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::{env, fs};
 use zendo::runtime::test_folder;
@@ -93,5 +93,80 @@ fn a_private_module_with_a_model_fails_the_guard() {
     assert_eq!(
         found,
         [format!("{}: mod hidden", pillar.join("mod.rs").display())]
+    );
+}
+
+// COMP-1 (#363): a child of a pillar with a folder that has a `mod.rs` is a group too: the look
+// group of Screen and input keeps the font list and the theme picker as its children, and each
+// of the nine modules of the pillar is a child of the pillar.
+#[test]
+fn a_group_in_a_pillar_has_children_of_its_own() {
+    let screen: BTreeSet<String> = [
+        "copies", "help", "key_seq", "look", "pointer", "rekey", "side", "status", "tips",
+    ]
+    .map(str::to_string)
+    .into();
+    assert_eq!(children().get("screen"), Some(&screen));
+    let look: BTreeSet<String> = ["fonts", "picker"].map(str::to_string).into();
+    assert_eq!(children().get("look"), Some(&look));
+    assert_eq!(module_of("fonts"), ["screen", "look", "fonts"]);
+    assert_eq!(module_of("look"), ["screen", "look"]);
+    assert_eq!(module_of("screen"), ["screen"]);
+}
+
+// COMP-1: the component of a module goes down the groups while each next name is a child of the
+// group: a child of a group in a pillar is its own component, a part of a group is the group.
+#[test]
+fn a_child_of_a_group_in_a_pillar_is_its_component() {
+    let set = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<BTreeSet<_>>();
+    let groups = BTreeMap::from([
+        ("p".to_string(), set(&["g", "c"])),
+        ("g".to_string(), set(&["k"])),
+    ]);
+    let of = |path: &str| {
+        let names: Vec<String> = path.split("::").map(str::to_string).collect();
+        component_in(&groups, &names).map(str::to_string)
+    };
+    assert_eq!(of("p::g::k::x").as_deref(), Some("k"));
+    assert_eq!(of("p::g::k").as_deref(), Some("k"));
+    assert_eq!(of("p::g").as_deref(), Some("g"));
+    assert_eq!(of("p::g::part").as_deref(), Some("g"));
+    assert_eq!(
+        of("p::c::k").as_deref(),
+        Some("c"),
+        "k is a child of g, not of c"
+    );
+    assert_eq!(of("p::part").as_deref(), Some("p"));
+    assert_eq!(of("q::k").as_deref(), Some("q"));
+    assert_eq!(component_in(&groups, &[]), None);
+    assert_eq!(module_in(&groups, "k"), ["p", "g", "k"]);
+    assert_eq!(module_in(&groups, "c"), ["p", "c"]);
+    assert_eq!(module_in(&groups, "p"), ["p"]);
+}
+
+// COMP-1: the guard of the convention also reads the `mod.rs` of a group in a pillar.
+#[test]
+fn a_private_module_with_a_model_in_a_group_of_a_pillar_fails_the_guard() {
+    let core = test_folder::own(
+        env::temp_dir().join(format!("zendo-pillars-nested-{}", test_folder::tag())),
+    );
+    let _ = fs::remove_dir_all(&core);
+    let group = core.join("p").join("g");
+    fs::create_dir_all(&group).unwrap();
+    let model = "pub struct H;\nimpl H { pub fn update(&mut self) {} }\n";
+    let files = [
+        ("p/mod.rs", "pub(super) mod g;\n"),
+        ("p/g/mod.rs", "mod hidden;\npub(super) mod shown;\n"),
+        ("p/g/hidden.rs", model),
+        ("p/g/shown.rs", model),
+    ];
+    for (name, text) in files {
+        fs::write(core.join(name), text).unwrap();
+    }
+    let found = hidden_components(&core);
+    let _ = fs::remove_dir_all(&core);
+    assert_eq!(
+        found,
+        [format!("{}: mod hidden", group.join("mod.rs").display())]
     );
 }

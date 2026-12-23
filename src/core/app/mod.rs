@@ -26,16 +26,17 @@ pub mod wake;
 use crate::core::agent::Agent;
 pub(crate) use crate::core::agent::chat_input::composer;
 use crate::core::codenav::CodeNav;
+use crate::core::docs;
 use crate::core::docs::base_pick::BasePick;
 use crate::core::docs::link_open::LinkOpen;
 use crate::core::leaving::Leaving;
-use crate::core::look::Look;
 use crate::core::media::Sound;
-use crate::core::rekey::Rekey;
-use crate::core::side::SidePanels;
+use crate::core::screen::look::Look;
+use crate::core::screen::rekey::Rekey;
+use crate::core::screen::side::SidePanels;
+use crate::core::screen::{copies, key_seq, status};
 use crate::core::syntax_ask::SyntaxAsk;
 use crate::core::watch_limit::WatchLimit;
-use crate::core::{copies, docs, key_seq, status};
 use crate::keys;
 use crate::responsiveness::Responsiveness;
 use std::collections::HashSet;
@@ -116,8 +117,8 @@ pub use crate::core::docs::editor::Float;
 pub use crate::core::docs::editor::Mode;
 pub use crate::core::docs::editor::Say;
 pub use crate::core::docs::editor::{Draft, Pass, Pos, Reader, Writer};
-pub use crate::core::help::KeyHelp;
-pub use crate::core::pointer::{
+pub use crate::core::screen::help::KeyHelp;
+pub use crate::core::screen::pointer::{
     Context as PointerContext, Msg as PointerMsg, Out as PointerOut, Pointer,
 };
 pub use crate::core::shared::Ask;

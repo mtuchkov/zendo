@@ -228,6 +228,23 @@ fn a_component_without_update_has_no_shape() {
     );
 }
 
+// COMP-1 (#363, ADR 0048 rule 3): a module that only declares and re-exports modules, as the
+// `mod.rs` of a pillar with no group, is no component; a module that also defines an item is one.
+#[test]
+fn a_module_that_only_declares_modules_has_no_shape() {
+    let graph = tree(
+        &[
+            ("core::p", "//! A pillar.\npub mod a;\npub use a::A;\n"),
+            ("core::q", "pub mod a;\npub const N: u8 = 0;\n"),
+        ],
+        &[],
+    );
+    assert_eq!(
+        items(&graph, "tea_components_without_shape"),
+        ["src/core/q.rs:1  core/q (no model, no `Msg`, no `update`, no view)"]
+    );
+}
+
 // COMP-2: a child that names its parent is an edge past the parent.
 #[test]
 fn a_child_that_names_its_parent_is_past_the_parent() {

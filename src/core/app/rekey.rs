@@ -1,12 +1,12 @@
 //! The change of a key in place (docs/zendo/panes/key-change.md) in the root: the clicks and the
-//! keys go to the component `core::rekey` as its messages, and the root does what it tells: the
+//! keys go to the component `core::screen::rekey` as its messages, and the root does what it tells: the
 //! commands for the runtime, the keymap that a write left, and the float in the stack of the
 //! overlays (COMP-3, COMP-7).
 use super::{App, Cmd, Commands, Focus, KeyEvent, Overlay, Pointed, Target, overlays};
 use crate::core::app::info;
-use crate::core::rekey::Msg as RekeyMsg;
-use crate::core::rekey::Out as RekeyOut;
-use crate::core::{help, rekey};
+use crate::core::screen::rekey::Msg as RekeyMsg;
+use crate::core::screen::rekey::Out as RekeyOut;
+use crate::core::screen::{help, rekey};
 
 /// The active panel: the pane in focus, write mode in front, and the top overlay. The
 /// key button goes back to text when it changes (REKEY-30).

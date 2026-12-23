@@ -2,7 +2,8 @@
 use super::{Cmd, SafeCmd};
 use crate::core::agent::chat_input;
 use crate::core::docs::link_open;
-use crate::core::{agent, docs, look, rekey};
+use crate::core::screen::{look, rekey};
+use crate::core::{agent, docs};
 
 impl Cmd {
     /// Whether the order of this command among the commands of its kind counts: two writes of

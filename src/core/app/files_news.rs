@@ -8,8 +8,9 @@ use crate::core::app::{
     library as app_library, new, tips as app_tips, tree, undo, version, wake, work, worktree,
 };
 use crate::core::docs::{library as core_library, writes};
+use crate::core::screen::tips as core_tips;
 use crate::core::shared::AfterWrite;
-use crate::core::{agent, docs, shared, tips as core_tips};
+use crate::core::{agent, docs, shared};
 use std::mem;
 
 /// What the runtime tells the writes goes to the docs group (COMP-6). A write that the runtime

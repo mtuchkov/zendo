@@ -14,7 +14,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Task, ToolUse, ViewMsg, new, overlays, step};
 use zendo::core::docs::tree as core_tree;
 use zendo::core::docs::{EditorPlain, LibraryPlain, PlainMsg, WorkPlain};
-use zendo::core::pointer as core_pointer;
+use zendo::core::screen::pointer as core_pointer;
 use zendo::core::shared::FileRequest;
 use zendo::core::shared::agent::{Event, ToolInfo, ToolState};
 

@@ -4,7 +4,7 @@ use ratatui::layout::Rect;
 
 use super::Mouse;
 use crate::core::app::{Focus, Msg, Pointed, Target, overlays};
-use crate::core::pointer;
+use crate::core::screen::pointer;
 use crate::text::select::Region;
 use ratatui::buffer::Buffer;
 

@@ -6,7 +6,7 @@ use super::{
 };
 use crate::core::app::{info, input, library, rekey as app_rekey, work};
 use crate::core::docs::base_pick::{Label, Msg, Out};
-use crate::core::rekey as core_rekey;
+use crate::core::screen::rekey as core_rekey;
 use crate::keys::{FieldAct, ListAct, QuestionAct};
 use crate::text::git_ref;
 

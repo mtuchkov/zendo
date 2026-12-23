@@ -4,7 +4,7 @@ use ratatui::layout::Rect;
 
 use super::Driver;
 use crate::core::app::{Focus, Target};
-use crate::core::rekey::{FloatButton, KeyTarget};
+use crate::core::screen::rekey::{FloatButton, KeyTarget};
 use crate::core::shared::tree;
 use crate::runtime::pointer::Mouse;
 use crate::text::select::Region;

@@ -10,11 +10,11 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Msg, Pointed, Target, Under};
-use zendo::core::copies;
 use zendo::core::docs::Cmd as DocsCmd;
 use zendo::core::docs::editor::{
     Annotated, Annotation, Geometry, Msg as EditorMsg, News as EditorNews, Pass, read,
 };
+use zendo::core::screen::copies;
 use zendo::core::shared::Ticket;
 use zendo::runtime::{Driver, clock};
 use zendo::text::ink::{Ink, Row};

@@ -2,6 +2,7 @@
 use super::{
     App, Commands, Focus, KeyEvent, KeyModifiers, Overlay, Pass, PointerMsg, TabMsg, overlays,
 };
+use crate::core::agent;
 use crate::core::agent::terms_io;
 use crate::core::agent::{jobs, recaps};
 use crate::core::app::chip_keys::tools;
@@ -10,9 +11,9 @@ use crate::core::app::{
     events, find, float, info, modes, mouse, note_tabs, pointer, read, selection, side_info,
     sound as app_sound, tab, terminal, transcript_keys, tree, version, write, write_large,
 };
-use crate::core::key_seq::{Msg as KeySeqMsg, Seq};
 use crate::core::media;
-use crate::core::{agent, help};
+use crate::core::screen::help;
+use crate::core::screen::key_seq::{Msg as KeySeqMsg, Seq};
 use crate::keys;
 use crate::keys::{
     Act, ChatAct, CodeAct, DeltaAct, GlobalAct, ReadAct, ToolsAct, TranscriptAct, TreeAct, WriteAct,

@@ -8,16 +8,17 @@ use crate::core::app::{
     chat, events, files, find, leaving, lsp, modes, step, syntax_question, terminal,
 };
 use crate::core::codex_trust::CodexTrust;
-use crate::core::look::Look;
 use crate::core::media::Sound;
+use crate::core::screen::look::Look;
+use crate::core::screen::tips::Tips;
+use crate::core::screen::{key_seq, look, rekey as core_rekey};
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::codex_home;
 use crate::core::shared::profile::kind_of;
 use crate::core::shared::settings::{Settings, model_of};
-use crate::core::tips::Tips;
 use crate::core::ui::COLUMN;
 use crate::core::version::Update;
-use crate::core::{agent, docs, key_seq, leaving as core_leaving, look, rekey as core_rekey};
+use crate::core::{agent, docs, leaving as core_leaving};
 use crate::responsiveness::Responsiveness;
 use crate::text::answers;
 use crate::text::answers::CODEX_TRUST;

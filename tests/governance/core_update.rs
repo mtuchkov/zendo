@@ -97,39 +97,25 @@ fn components() -> Vec<(Vec<String>, Vec<PathBuf>)> {
         .collect()
 }
 
-/// The components of the pillars (`crate::pillars`): the group of each pillar, its `mod.rs` and
-/// the files of its private modules, and each child, its file and the files of its folder; but
-/// the parents of `NOT_COMPONENTS`.
+/// The components of the pillars (`crate::pillars`): each group, its `mod.rs` and the files of its
+/// private modules, and each child that is no group, its file and the files of its folder; but
+/// the parents of `NOT_COMPONENTS`. A group in a pillar (`look` in `screen`) is a group of its own.
 fn of_the_pillars(core: &Path) -> Vec<(Vec<String>, Vec<PathBuf>)> {
-    let child = |p: &String, c: &String| -> (Vec<String>, Vec<PathBuf>) {
-        let folder = core.join(p).join(c);
-        let file = core.join(p).join(format!("{c}.rs"));
-        let main = if file.is_file() {
-            file
-        } else {
-            folder.join("mod.rs")
-        };
-        let mut inside = Vec::new();
-        if folder.is_dir() {
-            sources(&folder, &mut inside);
-        }
-        inside.retain(|f| f != &main);
-        (vec![p.clone(), c.clone()], [vec![main], inside].concat())
-    };
-    pillars::children()
+    let groups = pillars::children();
+    groups
         .iter()
-        .flat_map(|(p, kids)| {
-            let children: Vec<_> = kids.iter().map(|c| child(p, c)).collect();
+        .flat_map(|(g, kids)| {
+            let module = pillars::module_of(g);
+            let folder = module.iter().fold(core.to_path_buf(), |at, m| at.join(m));
+            let children: Vec<_> = kids.iter().map(|c| child(&module, &folder, c)).collect();
             let mut all = Vec::new();
-            sources(&core.join(p), &mut all);
-            let main = core.join(p).join("mod.rs");
+            sources(&folder, &mut all);
+            let main = folder.join("mod.rs");
             let of_a_child = |f: &PathBuf| children.iter().any(|(_, files)| files.contains(f));
             let parts = all.into_iter().filter(|f| f != &main && !of_a_child(f));
-            let group = (
-                vec![p.clone()],
-                iter::once(main.clone()).chain(parts).collect(),
-            );
-            iter::once(group).chain(children)
+            let group = (module, iter::once(main.clone()).chain(parts).collect());
+            let of_a_group = |m: &Vec<String>| m.last().is_some_and(|c| groups.contains_key(c));
+            iter::once(group).chain(children.into_iter().filter(move |(m, _)| !of_a_group(m)))
         })
         .filter(|(module, _)| {
             !module
@@ -137,6 +123,25 @@ fn of_the_pillars(core: &Path) -> Vec<(Vec<String>, Vec<PathBuf>)> {
                 .is_some_and(|m| NOT_COMPONENTS.contains(&m.as_str()))
         })
         .collect()
+}
+
+/// The child `c` of the group of the module `group` in `folder`: its module, and its file or the
+/// `mod.rs` of its folder first, then the files of its folder.
+fn child(group: &[String], folder: &Path, c: &str) -> (Vec<String>, Vec<PathBuf>) {
+    let inner = folder.join(c);
+    let file = folder.join(format!("{c}.rs"));
+    let main = if file.is_file() {
+        file
+    } else {
+        inner.join("mod.rs")
+    };
+    let mut inside = Vec::new();
+    if inner.is_dir() {
+        sources(&inner, &mut inside);
+    }
+    inside.retain(|f| f != &main);
+    let module = group.iter().cloned().chain([c.to_string()]).collect();
+    (module, [vec![main], inside].concat())
 }
 
 /// An item that exists only in the unit tests of the crate (`#[cfg(test)]`): it is no way into a
@@ -446,6 +451,35 @@ fn the_children_of_a_pillar_are_components_of_their_own() {
     assert_eq!(attention, [Path::new("src/core/media/attention.rs")]);
     let group = of(&["media"]).expect("the group of the pillar is a component");
     assert_eq!(group, [Path::new("src/core/media/mod.rs")]);
+}
+
+// MODEL-3 (#363): a group in a pillar (`look` in `screen`) is a component with its `mod.rs`, and
+// each of its children is a component with its own file; the pillar with no group is a component
+// with its `mod.rs` alone.
+#[test]
+fn the_children_of_a_group_in_a_pillar_are_components_of_their_own() {
+    let all = components();
+    let of = |module: &[&str]| {
+        let module: Vec<String> = module.iter().map(|m| m.to_string()).collect();
+        all.iter()
+            .find(|(m, _)| *m == module)
+            .map(|(_, files)| files.clone())
+    };
+    let fonts = of(&["screen", "look", "fonts"]).expect("the fonts are a component");
+    assert_eq!(fonts, [Path::new("src/core/screen/look/fonts.rs")]);
+    let picker = of(&["screen", "look", "picker"]).expect("the picker is a component");
+    assert_eq!(picker, [Path::new("src/core/screen/look/picker.rs")]);
+    let look = of(&["screen", "look"]).expect("the look is a component");
+    assert_eq!(look, [Path::new("src/core/screen/look/mod.rs")]);
+    let rekey = of(&["screen", "rekey"]).expect("the rekey is a component");
+    assert_eq!(rekey[0], Path::new("src/core/screen/rekey.rs"));
+    assert!(rekey.contains(&Path::new("src/core/screen/rekey/view.rs").to_path_buf()));
+    let screen = of(&["screen"]).expect("the pillar is a component");
+    assert_eq!(screen, [Path::new("src/core/screen/mod.rs")]);
+    let modules = all
+        .iter()
+        .filter(|(m, _)| m.last().is_some_and(|l| l == "look"));
+    assert_eq!(modules.count(), 1, "the look is one component");
 }
 
 // MODEL-3 (#363): a parent of `NOT_COMPONENTS` stays out of the components after its move into a

@@ -9,7 +9,8 @@ use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant};
 
 use super::tree_watcher::{Backend, Heard, Refused, Started};
-use crate::core::{status, watch_limit};
+use crate::core::screen::status;
+use crate::core::watch_limit;
 use std::{mem, thread};
 
 /// A change is walked when its folder is quiet this long...

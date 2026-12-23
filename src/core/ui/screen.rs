@@ -104,7 +104,7 @@ fn rows(app: &App, area: Rect) -> Rows {
 /// The panes side by side, and the theme picker at their right: the note fills what the side
 /// panels leave (SIDE-8).
 fn pane_rects(app: &App, main: Rect) -> (Vec<(Focus, Rect)>, Option<Rect>) {
-    use crate::core::side::Side;
+    use crate::core::screen::side::Side;
     let sides = shown_sides(app, main.width);
     let note = sides
         .iter()

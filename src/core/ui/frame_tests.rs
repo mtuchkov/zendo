@@ -1,7 +1,7 @@
 //! The frame without an app (ADR 0008): what the view drew, as elements for the mouse.
 use super::{Focus, Frame, Rect};
 use crate::core::app::Target;
-use crate::core::rekey::KeyTarget;
+use crate::core::screen::rekey::KeyTarget;
 use crate::keys;
 use crate::keys::Pane;
 use crate::text::select::Region;

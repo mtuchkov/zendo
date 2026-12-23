@@ -7,7 +7,7 @@ use std::thread;
 
 use super::sink::Sink;
 use crate::core::app::Cmd;
-use crate::core::copies;
+use crate::core::screen::copies;
 
 /// The copies of a run: the worker, started with the first copy, and the tools that it tries.
 pub(super) struct Copying {

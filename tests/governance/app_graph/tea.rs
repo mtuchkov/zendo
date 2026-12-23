@@ -143,10 +143,18 @@ fn mark(shape: &mut Shape, sig: &syn::Signature) {
     shape.view |= is_view(sig);
 }
 
-/// The shape of each component from its code.
+/// True for a file that only declares and re-exports modules, as the `mod.rs` of a pillar with no
+/// group (ADR 0048 rule 3): it gives its component no part of the shape and no place.
+fn only_declares(source: &Source) -> bool {
+    let declares = |item: &syn::Item| matches!(item, syn::Item::Mod(_) | syn::Item::Use(_));
+    source.tree.items.iter().all(declares)
+}
+
+/// The shape of each component from its code; a component whose files only declare modules has
+/// none.
 fn shapes(sources: &[Source]) -> BTreeMap<String, Shape> {
     let mut shapes: BTreeMap<String, Shape> = BTreeMap::new();
-    for source in sources {
+    for source in sources.iter().filter(|s| !only_declares(s)) {
         let Some(c) = owner(&source.module) else {
             continue;
         };

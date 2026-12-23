@@ -10,7 +10,7 @@ use std::time::Instant;
 use zendo::core::agent::link;
 use zendo::core::app::query;
 use zendo::core::app::{Cmd, Msg};
-use zendo::core::rekey;
+use zendo::core::screen::rekey;
 use zendo::keys::{KeySeq, Pane};
 
 /// The light model of the key hints at the mock: `haiku` with low effort (REKEY-6).

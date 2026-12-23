@@ -4,7 +4,7 @@
 //! under it is active again (OVERLAY-3).
 use super::App;
 use crate::core::app::side_info;
-use crate::core::side;
+use crate::core::screen::side;
 
 /// An overlay that takes every key and every click while it is open.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -154,7 +154,7 @@ pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 12] {
 
 /// Which side panels are open in `app` now; the side panels keep their order (SIDE-6).
 pub(crate) fn sides_now(app: &App) -> [(side::Side, bool); 4] {
-    use crate::core::side::Side;
+    use crate::core::screen::side::Side;
     [
         (Side::Tree, app.state.tree),
         (Side::Chat, app.agent.view().shown()),

@@ -3,7 +3,7 @@
 use super::{App, Cache, Frame, Rect, Span, Style, Theme, UnicodeWidthStr};
 use crate::core::app::info;
 use crate::core::app::query;
-use crate::core::rekey::{KeyTarget, Look};
+use crate::core::screen::rekey::{KeyTarget, Look};
 use crate::keys::{KEYS_APART, KeySeq, Pane};
 use ratatui::crossterm::event::KeyCode;
 

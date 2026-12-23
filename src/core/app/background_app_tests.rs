@@ -107,8 +107,8 @@ fn a_refused_stop_whose_log_fails_shows_both() {
     use crate::core::agent::background::Msg as BgMsg;
     use crate::core::app::leaving::leaving_msg;
     use crate::core::app::new::tests;
+    use crate::core::screen::status::{self, FLASH};
     use crate::core::shared::LogFailure;
-    use crate::core::status::{self, FLASH};
     let mut app = tests::app();
     let mut cmds = Commands::default();
     let refused = BgMsg::Refused {
@@ -147,8 +147,8 @@ fn a_broken_log_shows_once_for_the_start_and_the_stops() {
     use crate::core::agent::background::Msg as BgMsg;
     use crate::core::app::leaving::leaving_msg;
     use crate::core::app::new::tests;
+    use crate::core::screen::status::{self, FLASH};
     use crate::core::shared::LogFailure;
-    use crate::core::status::{self, FLASH};
     let mut app = tests::app();
     let mut cmds = Commands::default();
     let failure = LogFailure {

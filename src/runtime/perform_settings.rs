@@ -7,9 +7,10 @@ use crate::agent::api;
 use crate::core::agent::link as core_link;
 use crate::core::app::Setting;
 use crate::core::docs::conflicts;
-use crate::core::rekey::KeysNow;
+use crate::core::screen::rekey::KeysNow;
+use crate::core::screen::{rekey as core_rekey, tips as core_tips};
 use crate::core::shared::agent::api::Api;
-use crate::core::{rekey as core_rekey, syntax_ask, tips as core_tips};
+use crate::core::syntax_ask;
 use crate::setup::config::{self, UserConfig};
 use std::path::{Path, PathBuf};
 

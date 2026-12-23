@@ -11,10 +11,10 @@ use crate::core::app::{
 };
 use crate::core::docs::{conflicts, library, link_open, work, writes};
 use crate::core::media::attention as core_attention;
-use crate::core::rekey::KeyTarget;
-use crate::core::{
-    agent, app, copies, docs, fonts, leaving, look, rekey, shared, syntax_ask, tips,
-};
+use crate::core::screen::look::fonts;
+use crate::core::screen::rekey::KeyTarget;
+use crate::core::screen::{copies, look, rekey, tips};
+use crate::core::{agent, app, docs, leaving, shared, syntax_ask};
 use crate::runtime::docs::perform_backup::reconcile;
 use crate::runtime::docs::perform_link::link_open;
 use crate::runtime::perform_fonts;

@@ -265,7 +265,7 @@ fn an_ask_of_the_board_that_waits_does_not_hold_the_last_write_of_the_telemetry(
 // the executor, so no write waits behind a tool of the clipboard; its answer comes to the sink.
 #[tokio::test]
 async fn a_copy_goes_to_the_worker_of_the_copies() {
-    use crate::core::copies;
+    use crate::core::screen::copies;
     use tokio::time;
     const NO_TOOLS: [(&str, &[&str]); 1] = [("zendo-no-such-copy-tool", &[])];
     let locks = env::temp_dir().join(format!("zendo-services-copy-{}", test_folder::tag()));

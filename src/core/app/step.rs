@@ -14,7 +14,8 @@ use crate::core::app::{
     version, wake, watch_limit, work, write_large,
 };
 use crate::core::docs::link_open as core_link_open;
-use crate::core::{agent, docs, side, ui};
+use crate::core::screen::side;
+use crate::core::{agent, docs, ui};
 use ratatui::layout::Size;
 use std::mem;
 

@@ -1,6 +1,6 @@
 //! The mouse in the chat transcript: a click places its cursor, the wheel scrolls it, also during
 //! a drag that selects its rows (PANES-50, ADR 0026). The pointer tells the rows of a drag and the
-//! drag at the edge of the pane (`core::pointer`, PANES-52).
+//! drag at the edge of the pane (`core::screen::pointer`, PANES-52).
 use super::{App, Commands, PointerMsg};
 use crate::core::app::{events, pointer};
 use crate::core::{agent, app, ui};

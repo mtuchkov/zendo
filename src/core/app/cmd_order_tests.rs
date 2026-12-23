@@ -1,6 +1,6 @@
 use super::{Cmd, SafeCmd};
 use crate::core::docs::large::Cmd as LargeCmd;
-use crate::core::rekey::{Cmd as RekeyCmd, KeyTarget};
+use crate::core::screen::rekey::{Cmd as RekeyCmd, KeyTarget};
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::{Latest, Ticket};
 use crate::keys;
@@ -133,8 +133,8 @@ fn a_command_of_a_large_document_names_the_task_of_its_part() {
 // the look at the fonts reads beside it, and the loop writes an escape sequence itself.
 #[test]
 fn a_set_of_a_font_is_in_order_and_a_look_is_not() {
-    use crate::core::fonts::{Cmd as FontsCmd, SafeCmd as FontsSafe};
-    use crate::core::look;
+    use crate::core::screen::look;
+    use crate::core::screen::look::fonts::{Cmd as FontsCmd, SafeCmd as FontsSafe};
     let set = FontsCmd::Set {
         recipes: "recipes.toml".into(),
         terminal: "kitty".into(),
@@ -187,8 +187,9 @@ fn a_search_of_a_link_is_in_order_and_an_open_is_not() {
 fn only_the_follow_of_a_note_keeps_its_order_among_the_safe_commands() {
     use crate::core::app::Task;
     use crate::core::media::{self, attention};
+    use crate::core::screen::look;
+    use crate::core::screen::look::fonts;
     use crate::core::shared::telemetry::{Event, Trigger};
-    use crate::core::{fonts, look};
     use chrono::DateTime;
     let follow = SafeCmd::NoteFollowed {
         asked: "/r/docs/new.md".into(),
@@ -220,7 +221,8 @@ fn only_the_follow_of_a_note_keeps_its_order_among_the_safe_commands() {
 #[test]
 fn a_copy_is_out_of_the_lane_and_the_log_of_the_start_is_in_it() {
     use crate::core::agent::agent_log;
-    use crate::core::{copies, leaving};
+    use crate::core::leaving;
+    use crate::core::screen::copies;
     assert!(!Cmd::Copies(copies::Cmd::Copy("word".into())).in_order());
     assert!(
         Cmd::Leaving(leaving::Cmd::Log(agent_log::Cmd::Append(vec![
