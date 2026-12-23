@@ -10,7 +10,8 @@
 //! a component of its own (`fonts`, `picker`), the others are parts of the group. Only the
 //! `x/mod.rs` layout makes a child a group: a child in the `x.rs` + `x/` layout is one component
 //! with all the modules of its folder, also the visible ones that define a model (known today:
-//! `codenav::nav`, `docs::tabs`, `docs::library`, `agent::chat_input`;
+//! `codenav::nav`, `docs::tabs`, `docs::library`, and `agent::chat_input` with its `composer`,
+//! whose `update` sits in other files of the child, and `tools`;
 //! `no_new_child_in_the_flat_layout_holds_models`). A pillar with no group (Screen and input, ADR
 //! 0048 rule 3) is no component: its `mod.rs` only declares modules (`only_declares`).
 //!
@@ -27,9 +28,9 @@
 use crate::core_update::{Models, of_tests, sources};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::iter;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
+use std::{iter, slice};
 use syn::visit::Visit;
 
 /// The folders of `src/core` with a `mod.rs` that are no pillar.
@@ -86,37 +87,79 @@ pub fn module_in(pillars: &BTreeMap<String, BTreeSet<String>>, c: &str) -> Vec<S
     above.into_iter().chain([c.to_string()]).collect()
 }
 
-/// The groups of the folder `core` and the components that each declares; an error names two
-/// groups with one name, or a child with the name of its group or of a group above it, since the
-/// checks name a group by its module alone.
+/// The groups of the folder `core` and the components that each declares. The checks name a group
+/// and a child by its module alone, so an error names two groups with one name, a name that is a
+/// child of more than one group, and the name of a group that is a child outside the folder of
+/// its parent (also a child named as its own group or as a group above it).
 fn of_the_core(core: &Path) -> Result<BTreeMap<String, BTreeSet<String>>, String> {
-    groups(core)
+    let found: Vec<(String, PathBuf, BTreeSet<String>)> = groups(core)
         .into_iter()
-        .try_fold(BTreeMap::new(), |mut map, (name, dir, above)| {
+        .map(|(name, dir)| {
             let kids = declared(&mod_rs(&dir));
-            let clash = kids.iter().find(|kid| **kid == name || above.contains(kid));
-            if let Some(kid) = clash {
-                return Err(format!(
-                    "the child `{kid}` of the group `{name}` ({}) has the name of its group or of \
-                     a group above it ({above:?})",
-                    dir.display()
-                ));
-            }
-            match map.insert(name.clone(), (dir.clone(), kids)) {
-                Some((other, _)) => Err(format!(
-                    "two groups have the name `{name}`: {} and {}",
-                    other.display(),
-                    dir.display()
-                )),
-                None => Ok(map),
-            }
+            (name, dir, kids)
         })
-        .map(|map| map.into_iter().map(|(n, (_, kids))| (n, kids)).collect())
+        .collect();
+    let folders = found
+        .iter()
+        .try_fold(BTreeMap::new(), |mut folders, (name, dir, _)| match folders
+            .insert(name.as_str(), dir)
+        {
+            Some(other) => Err(format!(
+                "two groups have the name `{name}`: {} and {}",
+                other.display(),
+                dir.display()
+            )),
+            None => Ok(folders),
+        })?;
+    let kids: Vec<(&String, &PathBuf)> = found
+        .iter()
+        .flat_map(|(_, dir, kids)| kids.iter().map(move |kid| (kid, dir)))
+        .collect();
+    groups_in_place(&kids, &folders)?;
+    one_group_each(&kids)?;
+    Ok(found
+        .into_iter()
+        .map(|(name, _, kids)| (name, kids))
+        .collect())
 }
 
-/// The groups of the folder `core`, each with its folder and the names of the groups above it:
-/// the pillars, and in each group each child with a folder that has a `mod.rs`.
-fn groups(core: &Path) -> Vec<(String, PathBuf, Vec<String>)> {
+/// An error for a name that is a child of more than one group, of the folders in `kids`.
+fn one_group_each(kids: &[(&String, &PathBuf)]) -> Result<(), String> {
+    let mut seen: BTreeMap<&String, &PathBuf> = BTreeMap::new();
+    kids.iter()
+        .try_for_each(|(kid, dir)| match seen.insert(kid, dir) {
+            Some(other) => Err(format!(
+                "`{kid}` is a child of more than one group: {} and {}",
+                other.display(),
+                dir.display()
+            )),
+            None => Ok(()),
+        })
+}
+
+/// An error for a child of the folder `dir` in `kids` with the name of a group whose folder is not
+/// `dir/<name>`: a pillar, a group elsewhere, its own group or a group above it.
+fn groups_in_place(
+    kids: &[(&String, &PathBuf)],
+    folders: &BTreeMap<&str, &PathBuf>,
+) -> Result<(), String> {
+    let misplaced = kids.iter().find_map(|(kid, dir)| {
+        let group = folders.get(kid.as_str())?;
+        (dir.join(kid.as_str()) != **group).then_some((kid, dir, group))
+    });
+    misplaced.map_or(Ok(()), |(kid, dir, group)| {
+        Err(format!(
+            "the child `{kid}` of {} has the name of the group {}, which is no child of that \
+             folder",
+            dir.display(),
+            group.display()
+        ))
+    })
+}
+
+/// The groups of the folder `core`, each with its folder: the pillars, and in each group each
+/// child with a folder that has a `mod.rs`.
+fn groups(core: &Path) -> Vec<(String, PathBuf)> {
     let entries = fs::read_dir(core).expect("src/core is a folder");
     let pillars = entries.flatten().map(|entry| entry.path()).filter(|dir| {
         let name = dir.file_name().unwrap_or_default().to_string_lossy();
@@ -125,45 +168,39 @@ fn groups(core: &Path) -> Vec<(String, PathBuf, Vec<String>)> {
     pillars
         .flat_map(|dir| {
             let name = dir.file_name().unwrap_or_default().to_string_lossy();
-            group_and_inner(name.into_owned(), dir, Vec::new())
+            group_and_inner(name.into_owned(), dir)
         })
         .collect()
 }
 
-/// The group `name` in the folder `dir` under the groups `above`, and the groups among its
-/// children.
-fn group_and_inner(
-    name: String,
-    dir: PathBuf,
-    above: Vec<String>,
-) -> Vec<(String, PathBuf, Vec<String>)> {
-    let under: Vec<String> = above.iter().cloned().chain([name.clone()]).collect();
+/// The group `name` in the folder `dir`, and the groups among its children.
+fn group_and_inner(name: String, dir: PathBuf) -> Vec<(String, PathBuf)> {
     let inner = declared(&mod_rs(&dir))
         .into_iter()
         .map(|kid| (dir.join(&kid), kid))
         .filter(|(folder, _)| folder.join("mod.rs").is_file())
-        .flat_map(|(folder, kid)| group_and_inner(kid, folder, under.clone()));
-    iter::once((name, dir.clone(), above))
-        .chain(inner)
-        .collect()
+        .flat_map(|(folder, kid)| group_and_inner(kid, folder));
+    iter::once((name, dir.clone())).chain(inner).collect()
 }
 
 /// The visible modules that define a model under a child of a group in the `x.rs` + `x/` layout,
 /// with the file that declares them: only `x/mod.rs` makes a group, so the checks take these
-/// modules as parts of the child.
+/// modules as parts of the child. A model counts by the `update` in any file of the child.
 fn models_under_a_flat_child(core: &Path) -> Vec<String> {
-    let flat = groups(core).into_iter().flat_map(|(_, dir, _)| {
+    let flat = groups(core).into_iter().flat_map(|(_, dir)| {
         let kids = declared(&mod_rs(&dir)).into_iter();
         let kids = kids.map(move |kid| (dir.join(format!("{kid}.rs")), dir.join(kid)));
         kids.filter(|(file, folder)| file.is_file() && folder.is_dir())
     });
     let mut found: Vec<String> = flat
         .flat_map(|(file, folder)| {
-            let text = fs::read_to_string(&file).unwrap();
-            let visible = declared(&syn::parse_file(&text).unwrap());
+            let mut all = vec![file.clone()];
+            sources(&folder, &mut all);
+            let models = models_of(&trees(&all));
+            let visible = declared(&trees(slice::from_ref(&file))[0]);
             visible
                 .into_iter()
-                .filter(|m| defines_a_model(&folder, m))
+                .filter(|m| defined(&trees(&module_files(&folder, m))).any(|t| models.contains(&t)))
                 .map(|m| format!("{}: mod {m}", file.display()))
                 .collect::<Vec<_>>()
         })
@@ -231,7 +268,7 @@ fn outside(vis: &syn::Visibility) -> bool {
 fn hidden_components(core: &Path) -> Vec<String> {
     groups(core)
         .into_iter()
-        .flat_map(|(_, dir, _)| {
+        .flat_map(|(_, dir)| {
             let private = parts(&mod_rs(&dir));
             private
                 .into_iter()
@@ -244,29 +281,46 @@ fn hidden_components(core: &Path) -> Vec<String> {
 
 /// True when the files of the module `m` of the folder `dir` define a type that has an `update`.
 fn defines_a_model(dir: &Path, m: &str) -> bool {
+    let trees = trees(&module_files(dir, m));
+    let models = models_of(&trees);
+    defined(&trees).any(|t| models.contains(&t))
+}
+
+/// The files of the module `m` of the folder `dir`: `m.rs` and the files of `m/`.
+fn module_files(dir: &Path, m: &str) -> Vec<PathBuf> {
     let mut files = vec![dir.join(format!("{m}.rs"))];
     if dir.join(m).is_dir() {
         sources(&dir.join(m), &mut files);
     }
-    let trees: Vec<syn::File> = files
+    files
+}
+
+/// The parsed files of `files` that exist.
+fn trees(files: &[PathBuf]) -> Vec<syn::File> {
+    files
         .iter()
         .filter_map(|f| fs::read_to_string(f).ok())
         .filter_map(|text| syn::parse_file(&text).ok())
-        .collect();
+        .collect()
+}
+
+/// The types that have an `update` in `trees` (MODEL-1).
+fn models_of(trees: &[syn::File]) -> BTreeSet<String> {
     let mut models = Models::default();
     trees.iter().for_each(|tree| models.visit_file(tree));
-    let defined = |tree: &syn::File| -> Vec<String> {
-        let name = |item: &syn::Item| match item {
-            syn::Item::Struct(s) => Some(s.ident.to_string()),
-            syn::Item::Enum(e) => Some(e.ident.to_string()),
-            _ => None,
-        };
-        tree.items.iter().filter_map(name).collect()
+    models.found.into_iter().collect()
+}
+
+/// The structs and enums that `trees` define at their top.
+fn defined(trees: &[syn::File]) -> impl Iterator<Item = String> + '_ {
+    let name = |item: &syn::Item| match item {
+        syn::Item::Struct(s) => Some(s.ident.to_string()),
+        syn::Item::Enum(e) => Some(e.ident.to_string()),
+        _ => None,
     };
     trees
         .iter()
-        .flat_map(defined)
-        .any(|t| models.found.contains(&t))
+        .flat_map(move |tree| tree.items.iter().filter_map(name))
 }
 
 #[path = "pillars_tests.rs"]

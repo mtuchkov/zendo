@@ -194,7 +194,8 @@ fn write_all(core: &Path, files: &[(&str, &str)]) {
 
 /// The visible modules that define a model under a child of a group in the `x.rs` + `x/` layout
 /// today: the checks see each of them as a part of the child, not as a component of its own.
-const KNOWN_FLAT: [&str; 7] = [
+const KNOWN_FLAT: [&str; 8] = [
+    "src/core/agent/chat_input.rs: mod composer",
     "src/core/agent/chat_input.rs: mod tools",
     "src/core/codenav/nav.rs: mod comments",
     "src/core/codenav/nav.rs: mod hover",
@@ -220,7 +221,8 @@ fn no_new_child_in_the_flat_layout_holds_models() {
 }
 
 // COMP-1: the guard of the flat layout finds a visible module with a model under a child in the
-// `x.rs` + `x/` layout, and passes a private part and a child in the `x/mod.rs` layout.
+// `x.rs` + `x/` layout, also one whose `update` sits in another file of the child, and passes a
+// visible module with no model, a private part and a child in the `x/mod.rs` layout.
 #[test]
 fn a_model_under_a_flat_child_is_found() {
     let core = fixture_core("flat");
@@ -229,8 +231,18 @@ fn a_model_under_a_flat_child_is_found() {
         &core,
         &[
             ("p/mod.rs", "pub(super) mod f;\npub(super) mod g;\n"),
-            ("p/f.rs", "pub(super) mod k;\nmod part;\n"),
+            (
+                "p/f.rs",
+                "pub(super) mod k;\npub(super) mod m;\npub(super) mod plain;\n\
+                 mod m_msg;\nmod part;\n",
+            ),
             ("p/f/k.rs", model),
+            ("p/f/m.rs", "pub struct M;\n"),
+            (
+                "p/f/m_msg.rs",
+                "impl super::m::M { pub fn update(&mut self) {} }\n",
+            ),
+            ("p/f/plain.rs", "pub struct P;\n"),
             ("p/f/part.rs", model),
             ("p/g/mod.rs", "pub(super) mod k2;\n"),
             ("p/g/k2.rs", model),
@@ -238,9 +250,13 @@ fn a_model_under_a_flat_child_is_found() {
     );
     let found = models_under_a_flat_child(&core);
     let _ = fs::remove_dir_all(&core);
+    let f = core.join("p").join("f.rs");
     assert_eq!(
         found,
-        [format!("{}: mod k", core.join("p").join("f.rs").display())]
+        [
+            format!("{}: mod k", f.display()),
+            format!("{}: mod m", f.display())
+        ]
     );
 }
 
@@ -271,4 +287,43 @@ fn the_names_of_the_groups_are_their_own() {
     assert!(above.contains("child `q`"), "{above}");
     assert!(own.contains("child `g`"), "{own}");
     assert!(fine.is_ok(), "{fine:?}");
+}
+
+// COMP-1: a name is a child of one group only, and the name of a group is a child only in the
+// folder of its parent: a child of `p` named as the pillar `q`, a child of two groups, and two
+// pillars that name each other as children fail, so `module_in` cannot loop.
+#[test]
+fn a_name_is_a_child_of_one_group_only() {
+    let core = fixture_core("children");
+    write_all(
+        &core,
+        &[
+            ("p/mod.rs", "pub(super) mod q;\n"),
+            ("p/q.rs", ""),
+            ("q/mod.rs", "pub(super) mod x;\n"),
+            ("q/x.rs", ""),
+        ],
+    );
+    let pillar = of_the_core(&core).expect_err("the child `q` of `p` names the pillar `q`");
+    write_all(
+        &core,
+        &[("q/mod.rs", "pub(super) mod p;\n"), ("q/p.rs", "")],
+    );
+    let cross = of_the_core(&core).expect_err("`p` and `q` name each other");
+    write_all(
+        &core,
+        &[
+            ("p/mod.rs", "pub(super) mod x;\n"),
+            ("p/x.rs", ""),
+            ("q/mod.rs", "pub(super) mod x;\n"),
+        ],
+    );
+    let two = of_the_core(&core).expect_err("`x` is a child of `p` and of `q`");
+    let _ = fs::remove_dir_all(&core);
+    assert!(pillar.contains("child `q`"), "{pillar}");
+    assert!(cross.contains("child `"), "{cross}");
+    assert!(
+        two.contains("`x` is a child of more than one group"),
+        "{two}"
+    );
 }
