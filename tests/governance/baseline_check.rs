@@ -717,9 +717,20 @@ fn a_changed_end_of_an_exception_of_the_base_needs_its_approval() {
         &dir,
         "Exception approved: tea_b_kept.x::Msg::Key",
     ));
+    // Another reason is a change of the exception too (defect found in the review of #363, R-2):
+    // the user approves it, with a new end.
     let text = GRAPH.replace("reason = \"input\"", "reason = \"the input\"");
     write(&dir, "tests/graph-baseline.toml", &text);
-    passes(&check_with_body(&dir, ""));
+    fails_with(
+        &check_with_body(&dir, ""),
+        "tea_b_kept.x::Msg::Key of tests/graph-baseline.toml has the reason \"the input\", and the base has \"input\"",
+    );
+    let text = text.replace("issue = 187", "issue = 241");
+    write(&dir, "tests/graph-baseline.toml", &text);
+    passes(&check_with_body(
+        &dir,
+        "Exception approved: tea_b_kept.x::Msg::Key",
+    ));
 }
 
 #[test]
@@ -1463,6 +1474,45 @@ fn a_moved_file_whose_item_changes_its_list_needs_its_approval() {
         &check_with_body(&dir, ""),
         "rename_writes.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
     );
+}
+
+#[test]
+fn a_held_item_with_another_reason_needs_its_approval() {
+    // #229 (defect found in the review of #363, R-2): an item of any list that the base holds
+    // changes its reason only with the approval of the user, as it changes its end.
+    let dir = repo_own("held-reason");
+    write(
+        &dir,
+        "tests/lists-baseline.toml",
+        &OWN.replace("the sound", "another"),
+    );
+    commit(&dir, "reason");
+    fails_with(
+        &check_with_body(&dir, ""),
+        "own_writes.src/a/out.rs of tests/lists-baseline.toml has the reason \"another\", and the base has \"the sound\"",
+    );
+}
+
+#[test]
+fn a_held_item_with_a_new_call_needs_its_approval_and_one_with_fewer_passes() {
+    // #229 (defect found in the review of #363, R-2): the calls of an item that the base holds are
+    // a set that may shrink with no line, as the programs; a new call needs the approval.
+    let dir = repo_calls("held-new-call");
+    let more = CALLS.replace(
+        "\"rustix::fs::fcntl_getfl\"]",
+        "\"rustix::fs::fcntl_getfl\", \"rustix::fs::open\"]",
+    );
+    write(&dir, "tests/lists-baseline.toml", &more);
+    commit(&dir, "calls");
+    fails_with(
+        &check_with_body(&dir, ""),
+        "system_calls.src/a/out.rs of tests/lists-baseline.toml has the calls",
+    );
+    let dir = repo_calls("held-fewer-calls");
+    let fewer = CALLS.replace(", \"rustix::fs::fcntl_getfl\"]", "]");
+    write(&dir, "tests/lists-baseline.toml", &fewer);
+    commit(&dir, "calls");
+    passes(&check_with_body(&dir, ""));
 }
 
 #[test]

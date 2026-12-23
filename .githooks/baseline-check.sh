@@ -30,7 +30,7 @@
 # (tests/governance/app_graph/failure.rs).
 #
 # Issue #229: a new named exception, or an exception of the base with another end (`issue = <n>`
-# or `by_design = "<date>"`) or, in [external_programs], a program that the base did not name,
+# or `by_design = "<date>"`), another reason, or a program or a call that the base did not name,
 # passes only when the body of the pull request has the line, or the item of a list, `Exception
 # approved: <table>.<name>` outside a block of code, which the user reviews, and its end is new:
 # an issue that no exception of the base names, or a date of approval from the date of the base to
@@ -582,9 +582,10 @@ beyond() {
 	'
 }
 
-# The check of the exception $1 of the file $2 that the base held: another end, or in
-# [external_programs] a program that the base did not name, passes only approved (AGENTS.md,
-# Code: a new program needs the approval of the user).
+# The check of the exception $1 of the file $2 that the base held: another end, another reason,
+# or a program or a call that the base did not name passes only approved, in each table (#229;
+# AGENTS.md, Code: a new program needs the approval of the user). A program or a call that
+# leaves needs no line.
 changed() {
 	now=$(end_of "$1")
 	before=$(base_end "$1")
@@ -592,12 +593,20 @@ changed() {
 		admit "$1" "$2" "has the end ${now:-none}, and the base has ${before:-none}"
 		return
 	fi
-	[ "${1%%.*}" = external_programs ] || return 0
-	now=$(value_of "$1" "$work/programs")
-	before=$(base_of "$1" "$work/base-programs")
-	if [ -n "$(beyond "$now" "$before")" ]; then
-		admit "$1" "$2" "has the programs ${now:-none}, and the base has ${before:-none}"
+	now=$(value_of "$1" "$work/reasons")
+	before=$(base_of "$1" "$work/base-reasons")
+	if [ "$now" != "$before" ]; then
+		admit "$1" "$2" "has the reason ${now:-none}, and the base has ${before:-none}"
+		return
 	fi
+	for list in programs calls; do
+		now=$(value_of "$1" "$work/$list")
+		before=$(base_of "$1" "$work/base-$list")
+		if [ -n "$(beyond "$now" "$before")" ]; then
+			admit "$1" "$2" "has the $list ${now:-none}, and the base has ${before:-none}"
+			return
+		fi
+	done
 }
 
 # The value of the item $1 in the file $2, whose lines are `table.name<TAB>value`.
