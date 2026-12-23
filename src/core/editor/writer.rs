@@ -349,6 +349,8 @@ impl Writer {
 
 #[path = "writer_active.rs"]
 mod active;
+#[path = "writer_document_facts.rs"]
+mod document_facts;
 #[path = "writer_facts.rs"]
 mod facts;
 #[path = "writer_notes.rs"]

@@ -4,9 +4,10 @@
 //! editor answers each from its own model.
 use super::Docs;
 use crate::core::editor::Pass;
+use crate::text::decor::Ask;
 use chrono::{DateTime, Local};
 use ratatui::layout::Rect;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 impl Docs {
@@ -50,6 +51,27 @@ impl Docs {
         self.writer.cursor_line_in(pass)
     }
 
+    /// The source lines of the text of the editor of the pass.
+    pub fn lines_in(&self, pass: Pass) -> &[String] {
+        self.writer.lines_in(pass)
+    }
+
+    /// The cursor of write mode of the editor of the pass: a source line and a char.
+    pub fn cursor_in(&self, pass: Pass) -> (usize, usize) {
+        self.writer.cursor_in(pass)
+    }
+
+    /// The selection of write mode of the editor of the pass, start before end.
+    pub fn selection_in(&self, pass: Pass) -> Option<((usize, usize), (usize, usize))> {
+        self.writer.selection_in(pass)
+    }
+
+    /// The source line of the mark of "say it here" while it is in the file of the editor of the
+    /// pass.
+    pub fn say_line_in(&self, pass: Pass) -> Option<usize> {
+        self.writer.say_line_in(pass)
+    }
+
     /// The version of the text of the editor of the pass.
     pub fn version_in(&self, pass: Pass) -> u64 {
         self.writer.version_in(pass)
@@ -79,6 +101,23 @@ impl Docs {
     /// The first row of the screen of the editor of the pass.
     pub fn read_scroll_in(&self, pass: Pass) -> usize {
         self.writer.read_scroll_in(pass)
+    }
+
+    /// The asks for the highlight of the code of the window of the editor of the pass, a screen of
+    /// `height` rows around it (DOC-3, ASYNC-4).
+    pub fn highlight_asks_in(&self, pass: Pass, height: usize) -> Vec<Ask> {
+        self.writer.highlight_asks_in(pass, height)
+    }
+
+    /// The run of code of the line `line` of the code file `path` while the note pane holds it
+    /// with the text `text` there (LINK-5): its language, whether every line highlights, the line
+    /// in the run and the hashes of its chunks.
+    pub fn code_line_run(
+        &self,
+        at: (&Path, usize),
+        text: &str,
+    ) -> Option<(String, bool, usize, Vec<u64>)> {
+        self.writer.code_line_run(at, text)
     }
 }
 

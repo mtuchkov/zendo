@@ -54,6 +54,30 @@ impl Writer {
         e.lines.get(e.row).map(String::as_str)
     }
 
+    /// The source lines of the text of the editor of the pass.
+    pub fn lines_in(&self, pass: Pass) -> &[String] {
+        &self.seen(pass).editor().lines
+    }
+
+    /// The cursor of write mode of the editor of the pass: a source line and a char.
+    pub fn cursor_in(&self, pass: Pass) -> (usize, usize) {
+        let e = self.seen(pass).editor();
+        (e.row, e.col)
+    }
+
+    /// The selection of write mode of the editor of the pass, start before end.
+    pub fn selection_in(&self, pass: Pass) -> Option<((usize, usize), (usize, usize))> {
+        self.seen(pass).editor().selection()
+    }
+
+    /// The source line of the mark of "say it here" while it is in the file of the editor of the
+    /// pass.
+    pub fn say_line_in(&self, pass: Pass) -> Option<usize> {
+        let seen = self.seen(pass);
+        let say = seen.say().filter(|s| seen.path() == Some(&s.path))?;
+        Some(say.line)
+    }
+
     /// The version of the text of the editor of the pass: a new edit gives a new one.
     pub fn version_in(&self, pass: Pass) -> u64 {
         self.seen(pass).editor().version()

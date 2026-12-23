@@ -3,7 +3,7 @@
 //! documents that show. The runtime puts it into the cache of the view, away from the loop, and
 //! the view draws plain code until it is there (DOC-6). An ask of what the cache has costs the
 //! runtime no work.
-use super::{App, Cmd, Commands, Focus, Mode};
+use super::{App, Cmd, Commands, Focus};
 use crate::core::app::info;
 use crate::core::editor::Pass;
 use crate::core::ui;
@@ -23,15 +23,7 @@ pub(crate) fn ask(app: &App, cmds: &mut Commands) {
     };
     let mut out = Vec::new();
     for pass in passes {
-        let seen = app.docs.writer().seen(*pass);
-        let document = if seen.mode() == Mode::Write {
-            seen.written_document()
-        } else {
-            seen.document()
-        };
-        if let Some(d) = document {
-            out.extend(asks(d.kept(), near(seen.reader().scroll())));
-        }
+        out.extend(app.docs.highlight_asks_in(*pass, h));
     }
     if let Some((kept, line)) = app.docs.find_view().preview.and_then(|p| p.rows) {
         out.extend(asks(kept, near(kept.row_of_line(line))));

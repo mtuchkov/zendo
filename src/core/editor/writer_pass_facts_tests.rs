@@ -1,5 +1,5 @@
 //! The answers of the editor for one pass, without an app (COMP-2, COMP-4).
-use crate::core::editor::{Mode, Msg, Pass, Writer, update};
+use crate::core::editor::{Mode, Msg, Pass, Say, Writer, update};
 use crate::testing;
 use ratatui::layout::Rect;
 use std::path::PathBuf;
@@ -91,4 +91,43 @@ fn each_pass_answers_with_its_edit_and_its_save() {
     assert!(w.text_selected_in(Pass::Front));
     assert!(!w.read_selects_in(Pass::Front));
     assert_eq!(w.read_scroll_in(Pass::Screen), w.read_scroll());
+}
+
+// COMP-2, FLOAT-8: the lines, the cursor and the selection of write mode are of the editor of the
+// pass: the float in front, the note pane on the screen behind it.
+#[test]
+fn each_pass_answers_with_its_lines_and_its_cursor() {
+    let mut w = held();
+    let at = testing::now();
+    update(&mut w, Msg::Cursor { row: 2, col: 2 }, at);
+    update(&mut w, Msg::OpenFloat { error: None }, at);
+    assert_eq!(w.lines_in(Pass::Screen), ["# A", "", "text"]);
+    assert_eq!(w.lines_in(Pass::Front), ["# ", "", ""]);
+    assert_eq!(
+        (w.cursor_in(Pass::Screen), w.cursor_in(Pass::Front)),
+        ((2, 2), (2, 0))
+    );
+    assert_eq!(w.selection_in(Pass::Front), None);
+    w.editor_mut().anchor = Some((0, 0));
+    assert_eq!(w.selection_in(Pass::Front), Some(((0, 0), (2, 0))));
+    assert_eq!(w.selection_in(Pass::Screen), None);
+}
+
+// COMP-2: the mark of "say it here" answers with its line only in the file that it is in.
+#[test]
+fn the_mark_of_say_it_here_is_of_its_file() {
+    let mut w = held();
+    let at = testing::now();
+    let say = Say {
+        path: "/r/a.md".into(),
+        line: 2,
+        col: 0,
+        key: "s1".into(),
+        rewrite: false,
+    };
+    update(&mut w, Msg::StartSay(say), at);
+    assert_eq!(w.say_line_in(Pass::Screen), Some(2));
+    update(&mut w, Msg::OpenFloat { error: None }, at);
+    assert_eq!(w.say_line_in(Pass::Front), None, "the float has no file");
+    assert_eq!(w.say_line_in(Pass::Screen), Some(2));
 }

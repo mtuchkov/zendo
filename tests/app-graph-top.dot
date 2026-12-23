@@ -121,10 +121,10 @@ digraph app_top {
   "core/docs" -> "core/tree" [label="12"];
   "core/docs" -> "core/work" [label="8"];
   "core/docs" -> "core/writes" [label="18"];
-  "core/docs" -> "text" [label="10"];
+  "core/docs" -> "text" [label="11"];
   "core/editor" -> "core/root" [label="2"];
   "core/editor" -> "core/shared" [label="8"];
-  "core/editor" -> "text" [label="33"];
+  "core/editor" -> "text" [label="35"];
   "core/find" -> "core/shared" [label="34"];
   "core/find" -> "text" [label="10"];
   "core/help" -> "keys" [label="2"];
@@ -164,7 +164,7 @@ digraph app_top {
   "core/root" -> "core/conflicts" [label="9"];
   "core/root" -> "core/copies" [label="5"];
   "core/root" -> "core/docs" [label="161"];
-  "core/root" -> "core/editor" [label="159"];
+  "core/root" -> "core/editor" [label="149"];
   "core/root" -> "core/find" [label="12"];
   "core/root" -> "core/help" [label="6"];
   "core/root" -> "core/hold" [label="7"];
@@ -200,7 +200,7 @@ digraph app_top {
   "core/root" -> "core/writes" [label="9"];
   "core/root" -> "keys" [label="106"];
   "core/root" -> "responsiveness" [label="5"];
-  "core/root" -> "text" [label="149"];
+  "core/root" -> "text" [label="148"];
   "core/shared" -> "keys" [label="3"];
   "core/shared" -> "text" [label="18"];
   "core/side_chats" -> "core/shared" [label="8"];

@@ -31,6 +31,9 @@ fn the_group_answers_for_the_editor_of_each_pass() {
     assert!(d.float_opened_in(front).is_some() && d.float_rect_in(front).is_some());
     assert_eq!(d.text_in(screen), "# A\n\ntext");
     assert!(d.cursor_line_in(screen).is_some());
+    assert_eq!(d.lines_in(screen), ["# A", "", "text"]);
+    assert_eq!((d.cursor_in(front), d.selection_in(front)), ((2, 0), None));
+    assert_eq!(d.say_line_in(screen), None);
     assert_eq!(d.save_in(screen), (false, None, true));
     assert!(!d.save_in(front).2, "a new note has no file");
     assert!(!d.text_selected_in(front) && !d.read_selects_in(screen));

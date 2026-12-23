@@ -38,7 +38,7 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     (fr.word_limit, fr.word_count, fr.over_limit) =
         (plan.word_limit, plan.word_count, plan.over_limit);
     let h = col.height as usize;
-    let scroll = query::docs(app).writer().view(pass).scroll;
+    let scroll = query::docs(app).read_scroll_in(pass);
     // `update` moved the view to the cursor (LAYOUT-3).
     if let Some(row) = fr.over_limit {
         let y0 = col.y as i64 + row as i64 - scroll as i64;
@@ -77,7 +77,7 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
         say_arrow(f, t, (area, col), (row, scroll));
     }
     // The float has the keys, also while the focus of the screen behind is on the chat.
-    if query::docs(app).writer().seen(pass).float().is_some()
+    if query::docs(app).float_in(pass)
         || !(query::agent(app).view().shown() && query::focus(app) == Focus::Claude)
     {
         f.set_cursor_position((
@@ -100,9 +100,7 @@ fn screen_rows(
     let (shown, cur, vrow, w) = (&plan.shown, plan.cur, plan.vrow, plan.col.width as usize);
     let lit = selected_rows(app, pass, &shown.spans, cur);
     let rel = query::docs(app)
-        .writer()
-        .seen(pass)
-        .file()
+        .path_in(pass)
         .map(|p| info::rel(app, p))
         .unwrap_or_default();
     let marks = confusing_rows(
@@ -141,25 +139,21 @@ fn draw_spec_buttons(
 ) {
     let pass = fr.pass;
     if let Some(n) = info::note_facts(app).filter(|n| {
-        query::docs(app).writer().seen(pass).float().is_none()
-            && query::docs(app).writer().seen(pass).path() == Some(&n.path.to_path_buf())
+        !query::docs(app).float_in(pass)
+            && query::docs(app).path_in(pass) == Some(&n.path.to_path_buf())
     }) {
         draw_spec_button(f, app, fr, t, col, &n, head_rows);
     }
     if let Some(date) = query::docs(app)
-        .writer()
-        .seen(pass)
-        .float()
+        .float_opened_in(pass)
         .filter(|_| {
             query::docs(app)
-                .writer()
-                .seen(pass)
-                .path()
+                .path_in(pass)
                 .is_some_and(|p| spec::is_note(app, p))
         })
-        .map(|fl| float_date_label(fl.opened))
+        .map(float_date_label)
     {
-        let scroll = query::docs(app).writer().view(pass).scroll;
+        let scroll = query::docs(app).read_scroll_in(pass);
         spec_button_on(f, fr, t, col, (&date, head_rows), scroll);
     }
 }
@@ -172,17 +166,13 @@ fn say_row_write(
     shown: &WriteRows,
     (vrow, title): (usize, Option<usize>),
 ) -> Option<usize> {
-    let say = query::docs(app)
-        .writer()
-        .seen(pass)
-        .say()
-        .filter(|s| query::docs(app).writer().seen(pass).path() == Some(&s.path))?;
-    if say.line == query::docs(app).writer().seen(pass).editor().row {
+    let line = query::docs(app).say_line_in(pass)?;
+    if line == query::docs(app).cursor_in(pass).0 {
         Some(vrow)
-    } else if title == Some(say.line) {
+    } else if title == Some(line) {
         Some(0)
     } else {
-        shown.line_row(say.line)
+        shown.line_row(line)
     }
 }
 
@@ -205,15 +195,13 @@ pub struct WritePlan {
 /// The gutter and the column of write mode in `area`, and whether the text is code: with no rows.
 pub fn write_columns(app: &App, pass: Pass, area: Rect) -> (Rect, Rect, bool) {
     if query::docs(app)
-        .writer()
-        .seen(pass)
-        .file()
-        .is_some_and(code::is_code)
+        .path_in(pass)
+        .is_some_and(|p| code::is_code(p))
     {
         let (gut, col) = code_column(
             area,
             info::code_width(app),
-            query::docs(app).writer().seen(pass).editor().lines.len(),
+            query::docs(app).lines_in(pass).len(),
         );
         return (gut, col, true);
     }
@@ -231,20 +219,17 @@ pub fn write_plan(app: &App, pass: Pass, area: Rect) -> WritePlan {
 /// The write plan with the highlight of code from the cache of the view `decor` (DOC-3).
 pub(crate) fn write_plan_lit(app: &App, pass: Pass, area: Rect, decor: &Decor) -> WritePlan {
     // The float has a background of its own, and its ink (FLOAT-16).
-    let t = if query::docs(app).writer().seen(pass).float().is_some() {
+    let t = if query::docs(app).float_in(pass) {
         info::theme(app).on_float()
     } else {
         *info::theme(app)
     };
-    let editor = query::docs(app).writer().seen(pass).editor();
     let (gut, col, code) = write_columns(app, pass, area);
     let word_limit = query::docs(app)
-        .writer()
-        .seen(pass)
-        .path()
+        .path_in(pass)
         .map_or(DEFAULT_WORDS, |p| info::word_limit_for(app, p));
     let shown = write_shown(app, pass, (&t, decor), col, word_limit);
-    let at = (editor.row, editor.col);
+    let at = query::docs(app).cursor_in(pass);
     let cur = shown.cursor_span(at);
     let (vrow, vx) = shown.spans.get(cur).map_or((0, 0), |s| (s.row, s.x_of(at)));
     let (word_count, over_limit) = (shown.word_count, shown.over_limit);
@@ -265,34 +250,22 @@ pub(crate) fn write_plan_lit(app: &App, pass: Pass, area: Rect, decor: &Decor) -
 /// The key of the rows of the model in write mode of the note pane at the width `width`: the
 /// path and the version of the editor (DOC-2).
 pub(crate) fn write_key(app: &App, pass: Pass, width: usize) -> u64 {
-    let path = query::docs(app)
-        .writer()
-        .seen(pass)
-        .path()
-        .cloned()
-        .unwrap_or_default();
-    stamp((
-        &path,
-        query::docs(app).writer().seen(pass).editor().version(),
-        width,
-    ))
+    let path = query::docs(app).path_in(pass).cloned().unwrap_or_default();
+    stamp((&path, query::docs(app).version_in(pass), width))
 }
 
 /// The cursor line of write mode of the pass, and whether it shows as source: not on the title,
 /// which the head shows; a code file has no title. The model renders its block live (DOC-7).
 pub(crate) fn live_at(app: &App, pass: Pass) -> (usize, bool) {
-    let editor = query::docs(app).writer().seen(pass).editor();
-    let code = query::docs(app)
-        .writer()
-        .seen(pass)
-        .file()
-        .is_some_and(code::is_code);
+    let docs = query::docs(app);
+    let code = docs.path_in(pass).is_some_and(|p| code::is_code(p));
     let title = if code {
         None
     } else {
-        write_shown::title_line(&editor.lines)
+        write_shown::title_line(docs.lines_in(pass))
     };
-    (editor.row, title != Some(editor.row))
+    let row = docs.cursor_in(pass).0;
+    (row, title != Some(row))
 }
 
 /// The selected rows: `(row, from, to)` in columns. The cursor row is exact; the others are whole.
@@ -302,7 +275,7 @@ fn selected_rows(
     spans: &[RowSpan],
     cur: usize,
 ) -> Vec<(usize, usize, usize)> {
-    let Some((a, b)) = query::docs(app).writer().seen(pass).editor().selection() else {
+    let Some((a, b)) = query::docs(app).selection_in(pass) else {
         return Vec::new();
     };
     spans
