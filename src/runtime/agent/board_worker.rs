@@ -7,12 +7,12 @@ use std::sync::mpsc;
 use std::time::Instant;
 
 use super::perform_board::Cursor;
-use super::sink::Sink;
 use crate::core::agent::board_link::{Cmd as Ask, Msg as Link};
+use crate::runtime::sink::Sink;
 use std::iter;
 use std::thread::Builder;
 
-pub(super) struct JournalWorker {
+pub(in crate::runtime) struct JournalWorker {
     /// The asks for the thread; none after the exit closed it.
     asks: Option<mpsc::Sender<Ask>>,
     /// The thread did each ask and ended.
@@ -21,7 +21,7 @@ pub(super) struct JournalWorker {
 
 impl JournalWorker {
     /// The worker on the journal, which tells the messages of the board link into `sink`.
-    pub(super) fn start(sink: Sink<Link>) -> Self {
+    pub(in crate::runtime) fn start(sink: Sink<Link>) -> Self {
         let tell = move |link| {
             sink.send(link);
         };
@@ -30,7 +30,10 @@ impl JournalWorker {
 
     /// The worker with the `cursor` of a test, which tells the messages of the board link with
     /// `tell`.
-    pub(super) fn start_with(tell: impl Fn(Link) + Send + 'static, mut cursor: Cursor) -> Self {
+    pub(in crate::runtime) fn start_with(
+        tell: impl Fn(Link) + Send + 'static,
+        mut cursor: Cursor,
+    ) -> Self {
         let (asks, waiting) = mpsc::channel();
         let (end, ended) = mpsc::channel();
         let run = move || {
@@ -48,7 +51,7 @@ impl JournalWorker {
     }
 
     /// One more ask, behind the ones that wait.
-    pub(super) fn ask(&self, ask: Ask) {
+    pub(in crate::runtime) fn ask(&self, ask: Ask) {
         if let Some(asks) = &self.asks {
             drop(asks.send(ask));
         }
@@ -56,7 +59,7 @@ impl JournalWorker {
 
     /// At the exit: the asks that wait are done by `until`, as the quit removes the heartbeat
     /// (BOARD-22, WRITE-7). False when one still runs then.
-    pub(super) fn finish(&mut self, until: Instant) -> bool {
+    pub(in crate::runtime) fn finish(&mut self, until: Instant) -> bool {
         drop(self.asks.take());
         self.ended
             .recv_timeout(until.saturating_duration_since(Instant::now()))

@@ -201,6 +201,10 @@ path = "src/core/media"
 about = "The Media pillar of the core: the bell and the music. Its charter is the AGENTS.md of the folder."
 
 [[entry]]
+path = "src/runtime/agent"
+about = "The handler of the Agent pillar in the runtime."
+
+[[entry]]
 path = "src/runtime/codenav"
 about = "The handler of the Code navigation pillar in the runtime."
 

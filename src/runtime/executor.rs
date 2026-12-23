@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc::UnboundedSender;
 
-use super::agent_gate::{AgentGate, Release};
+use super::agent::agent_gate::{AgentGate, Release};
 use super::lane::Lane;
 use super::perform::Context;
 use super::services::Services;

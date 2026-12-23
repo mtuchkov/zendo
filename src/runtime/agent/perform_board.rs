@@ -10,16 +10,16 @@ use crate::core::shared::board::How;
 use std::process;
 
 /// The claims of one ask that this zendo won, for each session.
-pub(super) type Won = Vec<(usize, Vec<String>)>;
+pub(in crate::runtime) type Won = Vec<(usize, Vec<String>)>;
 
 /// Does one ask on the journal in a folder: `ask`, or a fake of a test.
-pub(super) type Does = Box<dyn FnMut(&Path, BoardAsk) -> Won + Send>;
+pub(in crate::runtime) type Does = Box<dyn FnMut(&Path, BoardAsk) -> Won + Send>;
 
 /// The place in the journal after the lines that the board got, and its folder.
 type At = (PathBuf, Place);
 
 /// The place in the journal, and how the asks are done. None: the board got no line yet.
-pub(super) struct Cursor {
+pub(in crate::runtime) struct Cursor {
     at: Option<At>,
     does: Does,
 }
@@ -31,14 +31,14 @@ impl Default for Cursor {
 }
 
 impl Cursor {
-    pub(super) fn with(does: Does) -> Self {
+    pub(in crate::runtime) fn with(does: Does) -> Self {
         Self { at: None, does }
     }
 
     /// The asks of one batch in their order, then one read of the journal: the messages of the
     /// board link, the new lines first, then the answer of each ask, which the sink of the board
     /// wraps (ADR 0043, COMP-6).
-    pub(super) fn batch(&mut self, asks: Vec<Ask>) -> Vec<Link> {
+    pub(in crate::runtime) fn batch(&mut self, asks: Vec<Ask>) -> Vec<Link> {
         let dir = asks.last().map(|a| a.dir.clone()).unwrap_or_default();
         let done: Vec<Link> = asks
             .into_iter()
@@ -70,7 +70,7 @@ fn read(at: &mut Option<At>, dir: PathBuf) -> Option<Link> {
 
 /// Does one ask on the journal: the read after the batch is the poll; a claim gives the
 /// messages that this zendo won (BOARD-1, BOARD-28).
-pub(super) fn ask(dir: &Path, ask: BoardAsk) -> Won {
+pub(in crate::runtime) fn ask(dir: &Path, ask: BoardAsk) -> Won {
     let journal = Journal::at(dir);
     match ask {
         BoardAsk::Poll => Vec::new(),

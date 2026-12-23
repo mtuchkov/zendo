@@ -2867,21 +2867,30 @@ digraph app {
     "runtime::abort::Handle" [label="Handle"];
     "runtime::abort::fn" [label="fn", shape=note];
   }
-  subgraph "cluster_runtime::agent_gate" {
-    label="runtime::agent_gate";
-    "runtime::agent_gate::Release" [label="Release"];
-    "runtime::agent_gate::AgentGate" [label="AgentGate"];
-    "runtime::agent_gate::fn" [label="fn", shape=note];
+  subgraph "cluster_runtime::agent::agent_gate" {
+    label="runtime::agent::agent_gate";
+    "runtime::agent::agent_gate::Release" [label="Release"];
+    "runtime::agent::agent_gate::AgentGate" [label="AgentGate"];
+    "runtime::agent::agent_gate::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_runtime::agent::board_worker" {
+    label="runtime::agent::board_worker";
+    "runtime::agent::board_worker::JournalWorker" [label="JournalWorker"];
+    "runtime::agent::board_worker::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_runtime::agent::perform_board" {
+    label="runtime::agent::perform_board";
+    "runtime::agent::perform_board::Cursor" [label="Cursor"];
+    "runtime::agent::perform_board::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_runtime::agent::perform_forks" {
+    label="runtime::agent::perform_forks";
+    "runtime::agent::perform_forks::fn" [label="fn", shape=note];
   }
   subgraph "cluster_runtime::block_sum" {
     label="runtime::block_sum";
     "runtime::block_sum::fn" [label="fn", shape=note];
     "runtime::block_sum::Sum" [label="Sum"];
-  }
-  subgraph "cluster_runtime::board_worker" {
-    label="runtime::board_worker";
-    "runtime::board_worker::JournalWorker" [label="JournalWorker"];
-    "runtime::board_worker::fn" [label="fn", shape=note];
   }
   subgraph "cluster_runtime::budget" {
     label="runtime::budget";
@@ -3106,11 +3115,6 @@ digraph app {
     label="runtime::perform_backup";
     "runtime::perform_backup::fn" [label="fn", shape=note];
   }
-  subgraph "cluster_runtime::perform_board" {
-    label="runtime::perform_board";
-    "runtime::perform_board::Cursor" [label="Cursor"];
-    "runtime::perform_board::fn" [label="fn", shape=note];
-  }
   subgraph "cluster_runtime::perform_docs" {
     label="runtime::perform_docs";
     "runtime::perform_docs::fn" [label="fn", shape=note];
@@ -3122,10 +3126,6 @@ digraph app {
   subgraph "cluster_runtime::perform_fonts" {
     label="runtime::perform_fonts";
     "runtime::perform_fonts::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_runtime::perform_forks" {
-    label="runtime::perform_forks";
-    "runtime::perform_forks::fn" [label="fn", shape=note];
   }
   subgraph "cluster_runtime::perform_link" {
     label="runtime::perform_link";
@@ -11912,26 +11912,48 @@ digraph app {
   "runtime::abort::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::abort::fn" -> "runtime::abort::Aborts" [label="uses"];
   "runtime::abort::fn" -> "runtime::abort::Handle" [label="uses"];
-  "runtime::agent_gate::Release" -> "core::app::cmd::Cmd" [label="has"];
-  "runtime::agent_gate::AgentGate" -> "core::app::cmd::Cmd" [label="has"];
-  "runtime::agent_gate::AgentGate" -> "core::app::cmd::Cmd" [label="uses"];
-  "runtime::agent_gate::AgentGate" -> "core::shared::agent::Cmd" [label="uses"];
-  "runtime::agent_gate::AgentGate" -> "runtime::agent_gate::Release" [label="uses"];
-  "runtime::agent_gate::AgentGate" -> "runtime::agent_gate::fn" [label="uses"];
-  "runtime::agent_gate::AgentGate" -> "runtime::writer::Writer" [label="uses"];
-  "runtime::agent_gate::fn" -> "core::agent::cmd::Cmd" [label="uses"];
-  "runtime::agent_gate::fn" -> "core::agent::link::cmd::Cmd" [label="uses"];
-  "runtime::agent_gate::fn" -> "core::app::cmd::Cmd" [label="uses"];
-  "runtime::agent_gate::fn" -> "core::shared::agent::Cmd" [label="uses"];
-  "runtime::agent_gate::fn" -> "runtime::writer::Writer" [label="uses"];
+  "runtime::agent::agent_gate::Release" -> "core::app::cmd::Cmd" [label="has"];
+  "runtime::agent::agent_gate::AgentGate" -> "core::app::cmd::Cmd" [label="has"];
+  "runtime::agent::agent_gate::AgentGate" -> "core::app::cmd::Cmd" [label="uses"];
+  "runtime::agent::agent_gate::AgentGate" -> "core::shared::agent::Cmd" [label="uses"];
+  "runtime::agent::agent_gate::AgentGate" -> "runtime::agent::agent_gate::Release" [label="uses"];
+  "runtime::agent::agent_gate::AgentGate" -> "runtime::agent::agent_gate::fn" [label="uses"];
+  "runtime::agent::agent_gate::AgentGate" -> "runtime::writer::Writer" [label="uses"];
+  "runtime::agent::agent_gate::fn" -> "core::agent::cmd::Cmd" [label="uses"];
+  "runtime::agent::agent_gate::fn" -> "core::agent::link::cmd::Cmd" [label="uses"];
+  "runtime::agent::agent_gate::fn" -> "core::app::cmd::Cmd" [label="uses"];
+  "runtime::agent::agent_gate::fn" -> "core::shared::agent::Cmd" [label="uses"];
+  "runtime::agent::agent_gate::fn" -> "runtime::writer::Writer" [label="uses"];
+  "runtime::agent::board_worker::JournalWorker" -> "core::agent::board_link::cmd::Cmd" [label="has"];
+  "runtime::agent::board_worker::JournalWorker" -> "core::agent::board_link::cmd::Cmd" [label="uses"];
+  "runtime::agent::board_worker::JournalWorker" -> "core::agent::board_link::msg::Msg" [label="uses"];
+  "runtime::agent::board_worker::JournalWorker" -> "runtime::agent::board_worker::fn" [label="uses"];
+  "runtime::agent::board_worker::JournalWorker" -> "runtime::agent::perform_board::Cursor" [label="uses"];
+  "runtime::agent::board_worker::JournalWorker" -> "runtime::sink::Sink" [label="uses"];
+  "runtime::agent::board_worker::fn" -> "core::agent::board_link::cmd::Cmd" [label="uses"];
+  "runtime::agent::perform_board::Cursor" -> "board::journal::Place" [label="has"];
+  "runtime::agent::perform_board::Cursor" -> "core::agent::board_link::cmd::Cmd" [label="uses"];
+  "runtime::agent::perform_board::Cursor" -> "core::agent::board_link::cmd::BoardAsk" [label="has"];
+  "runtime::agent::perform_board::Cursor" -> "core::agent::board_link::cmd::BoardAsk" [label="uses"];
+  "runtime::agent::perform_board::Cursor" -> "core::agent::board_link::msg::Msg" [label="uses"];
+  "runtime::agent::perform_board::Cursor" -> "runtime::agent::perform_board::fn" [label="uses"];
+  "runtime::agent::perform_board::fn" -> "board::journal::Journal" [label="uses"];
+  "runtime::agent::perform_board::fn" -> "board::journal::Place" [label="uses"];
+  "runtime::agent::perform_board::fn" -> "core::agent::board_link::cmd::BoardAsk" [label="uses"];
+  "runtime::agent::perform_board::fn" -> "core::agent::board_link::msg::Msg" [label="uses"];
+  "runtime::agent::perform_board::fn" -> "core::shared::board::events::How" [label="uses"];
+  "runtime::agent::perform_forks::fn" -> "core::agent::side_chats::forks::Cmd" [label="uses"];
+  "runtime::agent::perform_forks::fn" -> "core::agent::side_chats::forks::Told" [label="uses"];
+  "runtime::agent::perform_forks::fn" -> "core::agent::side_chats::forks::ForkEdit" [label="reads"];
+  "runtime::agent::perform_forks::fn" -> "core::codex_trust::Cmd" [label="uses"];
+  "runtime::agent::perform_forks::fn" -> "core::codex_trust::Question" [label="uses"];
+  "runtime::agent::perform_forks::fn" -> "core::codex_trust::Told" [label="uses"];
+  "runtime::agent::perform_forks::fn" -> "setup::answers::Answers" [label="uses"];
+  "runtime::agent::perform_forks::fn" -> "setup::codex_trust::fn" [label="uses"];
+  "runtime::agent::perform_forks::fn" -> "setup::fonts::recipe::fn" [label="uses"];
+  "runtime::agent::perform_forks::fn" -> "text::answers::fn" [label="uses"];
+  "runtime::agent::perform_forks::fn" -> "text::session_ids::fn" [label="uses"];
   "runtime::block_sum::Sum" -> "runtime::block_sum::fn" [label="uses"];
-  "runtime::board_worker::JournalWorker" -> "core::agent::board_link::cmd::Cmd" [label="has"];
-  "runtime::board_worker::JournalWorker" -> "core::agent::board_link::cmd::Cmd" [label="uses"];
-  "runtime::board_worker::JournalWorker" -> "core::agent::board_link::msg::Msg" [label="uses"];
-  "runtime::board_worker::JournalWorker" -> "runtime::board_worker::fn" [label="uses"];
-  "runtime::board_worker::JournalWorker" -> "runtime::perform_board::Cursor" [label="uses"];
-  "runtime::board_worker::JournalWorker" -> "runtime::sink::Sink" [label="uses"];
-  "runtime::board_worker::fn" -> "core::agent::board_link::cmd::Cmd" [label="uses"];
   "runtime::budget::fn" -> "runtime::budget::Edge" [label="uses"];
   "runtime::budget::Budget" -> "runtime::budget::fn" [label="uses"];
   "runtime::budget::Budget" -> "runtime::budget::Calls" [label="has"];
@@ -12055,6 +12077,8 @@ digraph app {
   "runtime::driver::Driver" -> "core::tips::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::tree::msg::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::writes::msg::News" [label="uses"];
+  "runtime::driver::Driver" -> "runtime::agent::perform_board::Cursor" [label="has"];
+  "runtime::driver::Driver" -> "runtime::agent::perform_board::Cursor" [label="reads"];
   "runtime::driver::Driver" -> "runtime::clock::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::disk_look::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::driver_screen::Screen" [label="uses"];
@@ -12065,8 +12089,6 @@ digraph app {
   "runtime::driver::Driver" -> "runtime::perform::Context" [label="reads"];
   "runtime::driver::Driver" -> "runtime::perform::Context" [label="uses"];
   "runtime::driver::Driver" -> "runtime::perform::fn" [label="uses"];
-  "runtime::driver::Driver" -> "runtime::perform_board::Cursor" [label="has"];
-  "runtime::driver::Driver" -> "runtime::perform_board::Cursor" [label="reads"];
   "runtime::driver::Driver" -> "runtime::pointer::Mouse" [label="reads"];
   "runtime::driver::Driver" -> "runtime::services::Services" [label="has"];
   "runtime::driver::Driver" -> "runtime::services::Services" [label="reads"];
@@ -12120,8 +12142,8 @@ digraph app {
   "runtime::executor::Executor" -> "runtime::abort::Aborts" [label="reads"];
   "runtime::executor::Executor" -> "runtime::abort::Aborts" [label="uses"];
   "runtime::executor::Executor" -> "runtime::abort::fn" [label="uses"];
-  "runtime::executor::Executor" -> "runtime::agent_gate::Release" [label="uses"];
-  "runtime::executor::Executor" -> "runtime::agent_gate::AgentGate" [label="has"];
+  "runtime::executor::Executor" -> "runtime::agent::agent_gate::Release" [label="uses"];
+  "runtime::executor::Executor" -> "runtime::agent::agent_gate::AgentGate" [label="has"];
   "runtime::executor::Executor" -> "runtime::budget::Budget" [label="has"];
   "runtime::executor::Executor" -> "runtime::budget::Budget" [label="uses"];
   "runtime::executor::Executor" -> "runtime::digest::fn" [label="uses"];
@@ -12541,6 +12563,7 @@ digraph app {
   "runtime::perform::fn" -> "core::shared::own_text::OwnText" [label="reads"];
   "runtime::perform::fn" -> "core::shared::LogFailure" [label="uses"];
   "runtime::perform::fn" -> "procs::fn" [label="uses"];
+  "runtime::perform::fn" -> "runtime::agent::perform_forks::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::codenav::lsp_servers::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::perform::Context" [label="reads"];
   "runtime::perform::fn" -> "runtime::perform::Context" [label="uses"];
@@ -12548,7 +12571,6 @@ digraph app {
   "runtime::perform::fn" -> "runtime::perform_docs::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::perform_files::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::perform_fonts::fn" [label="uses"];
-  "runtime::perform::fn" -> "runtime::perform_forks::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::perform_link::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::perform_settings::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::perform_view::fn" [label="uses"];
@@ -12574,17 +12596,6 @@ digraph app {
   "runtime::perform_backup::fn" -> "runtime::perform::Context" [label="reads"];
   "runtime::perform_backup::fn" -> "runtime::perform::Context" [label="uses"];
   "runtime::perform_backup::fn" -> "runtime::perform_settings::fn" [label="uses"];
-  "runtime::perform_board::Cursor" -> "board::journal::Place" [label="has"];
-  "runtime::perform_board::Cursor" -> "core::agent::board_link::cmd::Cmd" [label="uses"];
-  "runtime::perform_board::Cursor" -> "core::agent::board_link::cmd::BoardAsk" [label="has"];
-  "runtime::perform_board::Cursor" -> "core::agent::board_link::cmd::BoardAsk" [label="uses"];
-  "runtime::perform_board::Cursor" -> "core::agent::board_link::msg::Msg" [label="uses"];
-  "runtime::perform_board::Cursor" -> "runtime::perform_board::fn" [label="uses"];
-  "runtime::perform_board::fn" -> "board::journal::Journal" [label="uses"];
-  "runtime::perform_board::fn" -> "board::journal::Place" [label="uses"];
-  "runtime::perform_board::fn" -> "core::agent::board_link::cmd::BoardAsk" [label="uses"];
-  "runtime::perform_board::fn" -> "core::agent::board_link::msg::Msg" [label="uses"];
-  "runtime::perform_board::fn" -> "core::shared::board::events::How" [label="uses"];
   "runtime::perform_docs::fn" -> "core::agent::chat_input::cmd::Cmd" [label="uses"];
   "runtime::perform_docs::fn" -> "core::agent::chat_input::cmd::News" [label="uses"];
   "runtime::perform_docs::fn" -> "core::agent::jobs::Msg" [label="uses"];
@@ -12659,17 +12670,6 @@ digraph app {
   "runtime::perform_fonts::fn" -> "setup::fonts::recipe::Recipes" [label="uses"];
   "runtime::perform_fonts::fn" -> "setup::fonts::recipe::fn" [label="uses"];
   "runtime::perform_fonts::fn" -> "setup::fonts::recipe::System" [label="uses"];
-  "runtime::perform_forks::fn" -> "core::agent::side_chats::forks::Cmd" [label="uses"];
-  "runtime::perform_forks::fn" -> "core::agent::side_chats::forks::Told" [label="uses"];
-  "runtime::perform_forks::fn" -> "core::agent::side_chats::forks::ForkEdit" [label="reads"];
-  "runtime::perform_forks::fn" -> "core::codex_trust::Cmd" [label="uses"];
-  "runtime::perform_forks::fn" -> "core::codex_trust::Question" [label="uses"];
-  "runtime::perform_forks::fn" -> "core::codex_trust::Told" [label="uses"];
-  "runtime::perform_forks::fn" -> "setup::answers::Answers" [label="uses"];
-  "runtime::perform_forks::fn" -> "setup::codex_trust::fn" [label="uses"];
-  "runtime::perform_forks::fn" -> "setup::fonts::recipe::fn" [label="uses"];
-  "runtime::perform_forks::fn" -> "text::answers::fn" [label="uses"];
-  "runtime::perform_forks::fn" -> "text::session_ids::fn" [label="uses"];
   "runtime::perform_link::fn" -> "core::link_open::LinkAsk" [label="reads"];
   "runtime::perform_link::fn" -> "core::link_open::LinkAsk" [label="uses"];
   "runtime::perform_link::fn" -> "core::link_open::CodeLine" [label="reads"];
@@ -12793,8 +12793,8 @@ digraph app {
   "runtime::services::Services" -> "core::media::Cmd" [label="uses"];
   "runtime::services::Services" -> "core::media::music::Msg" [label="uses"];
   "runtime::services::Services" -> "core::shared::agent::Event" [label="uses"];
-  "runtime::services::Services" -> "runtime::board_worker::JournalWorker" [label="has"];
-  "runtime::services::Services" -> "runtime::board_worker::JournalWorker" [label="uses"];
+  "runtime::services::Services" -> "runtime::agent::board_worker::JournalWorker" [label="has"];
+  "runtime::services::Services" -> "runtime::agent::board_worker::JournalWorker" [label="uses"];
   "runtime::services::Services" -> "runtime::codenav::lsp_servers::Servers" [label="has"];
   "runtime::services::Services" -> "runtime::codenav::lsp_servers::Servers" [label="reads"];
   "runtime::services::Services" -> "runtime::codenav::lsp_servers::Servers" [label="uses"];

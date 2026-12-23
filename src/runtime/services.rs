@@ -42,7 +42,7 @@ pub struct Services {
     /// The process of the agent, while one was started.
     agent: Option<AgentHandle>,
     /// The journal worker of the message board, started with its first ask.
-    journal: Option<super::board_worker::JournalWorker>,
+    journal: Option<super::agent::board_worker::JournalWorker>,
     /// The copies to the clipboard of the system, in their order (PANES-69).
     pub(super) copying: super::copy_worker::Copying,
     /// The Claude Code sessions and the shells in their terminals.
@@ -293,7 +293,7 @@ impl Services {
                 let queue = &self.queue;
                 self.journal
                     .get_or_insert_with(|| {
-                        super::board_worker::JournalWorker::start(Sink::new(queue))
+                        super::agent::board_worker::JournalWorker::start(Sink::new(queue))
                     })
                     .ask(ask);
                 return None;

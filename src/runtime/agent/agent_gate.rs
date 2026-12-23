@@ -7,11 +7,11 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use tokio::sync::Notify;
 
-use super::writer::Writer;
 use crate::core::agent as core_agent;
 use crate::core::agent::link;
 use crate::core::app::Cmd;
 use crate::core::shared::agent::Cmd as AgentCmd;
+use crate::runtime::writer::Writer;
 use std::path::{Path, PathBuf};
 use std::thread::Builder;
 
@@ -21,7 +21,7 @@ type Outcome = Arc<OnceLock<Result<(), String>>>;
 
 /// What the executor does with a command for the agent.
 #[derive(Debug)]
-pub(super) enum Release {
+pub(in crate::runtime) enum Release {
     /// The command goes to the agent now.
     Send(Cmd),
     /// The question of the thread did not go: the write of a note that it reads failed.
@@ -31,7 +31,7 @@ pub(super) enum Release {
 }
 
 #[derive(Default)]
-pub(super) struct AgentGate {
+pub(in crate::runtime) struct AgentGate {
     /// The commands of each thread that wait, in order; a question with the end of its writes.
     held: HashMap<String, VecDeque<(Option<Outcome>, Cmd)>>,
 }

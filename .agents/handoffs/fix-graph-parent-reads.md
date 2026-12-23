@@ -195,13 +195,16 @@ origin/main HEAD` (`main` has no perf test, and the test of the stack needs its 
 ## Remaining of the epic (2026-12-22)
 
 - #363 steps 2–6: in work; `fix-graph-parent-reads/pillars-structure.diff` is applied pillar by
-  pillar (Media first, `refactor/pillars-media`; then Code navigation, `refactor/pillars-codenav`).
+  pillar (Media first, `refactor/pillars-media`; then Code navigation, `refactor/pillars-codenav`;
+  then Agent, `refactor/pillars-agent`).
   Step 3 (guard 1) must narrow what the Media pillar exposes today: `pub mod music` of
   `src/runtime/media/mod.rs` gives `Speaker` to `services` and `doctor` (PILLAR-17), and
   `Sound::attention()` / `music()` expose the child models for the tests (PILLAR-4). The rules hold
   only after guard 1 (review of the Media move, R3-6). Code navigation exposes `pub mod lsp` of
   `src/core/codenav/mod.rs` (the runtime handler and the integration tests name its types) and
-  both modules of `src/runtime/codenav/mod.rs`.
+  both modules of `src/runtime/codenav/mod.rs`. Agent declares each child `pub mod` in
+  `src/core/agent/mod.rs`: the integration tests, the runtime or the root name each one, and the
+  unused items of `images`, `meta`, `agent_log` and `chat_input` warn as dead code when narrower.
 - #216: done on `fix/wrapped-command-probe` (2026-12-22): the macOS probe (runs 51216476152,
   51221874464, report [probe-216.md](fix-graph-parent-reads/probe-216.md)) found no timing element;
   the captured bytes are pinned in two tests. Open, without a ticket: the edge of #373

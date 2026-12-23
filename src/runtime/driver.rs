@@ -39,7 +39,7 @@ pub struct Driver {
     /// The source of the board, which the driver steps at a tick.
     board: super::sources::BoardEye,
     /// The place in the journal of the board: the driver does each ask at once, as a batch.
-    journal: super::perform_board::Cursor,
+    journal: super::agent::perform_board::Cursor,
     /// The sources of the screens of the terminals that show.
     ptys: super::sources::PtySubs,
     /// What the terminal of the test has: its last frame, and its clipboard.
