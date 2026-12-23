@@ -71,8 +71,8 @@ with it. The core has 56 modules, the runtime 62.
 
 Today these modules of the platform name the types of a pillar: `executor`, `exit`, `lane`,
 `perform`, `services`, `sink`, `sources`, `sources_polled`, `syntax_load`, `terminal`, the three
-modules of the test driver, `tree_watch`, `tree_watching` and `writer`. The move of each pillar takes its names
-out of them.
+modules of the test driver, `tree_watch`, `tree_watching` and `writer`. The move of each pillar
+takes its names out of them.
 
 ## Acceptance
 

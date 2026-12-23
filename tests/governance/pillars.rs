@@ -13,7 +13,8 @@
 //! `codenav::nav`, `docs::tabs`, `docs::library`, and `agent::chat_input` with its `composer`,
 //! whose `update` sits in other files of the child, and `tools`;
 //! `no_new_child_in_the_flat_layout_holds_models`). A pillar with no group (Screen and input,
-//! Machine setup, ADR 0048 rule 3) is no component: its `mod.rs` only declares modules (`only_declares`).
+//! Machine setup, ADR 0048 rule 3) is no component: its `mod.rs` only declares modules
+//! (`only_declares`).
 //!
 //! The convention: the `mod.rs` of a pillar declares each child component
 //! `pub(in crate::core::<pillar>) mod x;`, what the term "Visible outside a pillar" of the
