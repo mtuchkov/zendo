@@ -20,7 +20,8 @@ struct Doors {
     /// The `impl` is for `&mut Parent`: each receiver `self` is a `&mut` of the parent.
     mut_self: bool,
     /// The file is a private part of the group of the parent, a module right under its module
-    /// that it declares with no visibility: a `pub(super)` function in it stays inside the parent.
+    /// that it declares with no visibility or `pub(self)`: a `pub(super)` function in it stays
+    /// inside the parent.
     home: bool,
     found: Vec<String>,
 }
@@ -37,8 +38,9 @@ pub fn of_the_files(dir: &Path, parent: &'static str) -> Vec<String> {
             .contains(&format!("pub struct {parent} "))
     };
     // The folder of the module of the parent: `docs.rs` and `docs/mod.rs` have `docs/`. Its
-    // private parts are the modules that the file of the parent declares with no visibility
-    // (`crate::pillars`); a child component of a pillar is no part (review R-2 of #363).
+    // private parts are the modules that the file of the parent declares with no visibility or
+    // `pub(self)` (`crate::pillars`); a child component of a pillar is no part (review R-2 of
+    // #363).
     let home = files.iter().find(declares).map(|main| {
         let folder = if main.ends_with("mod.rs") {
             main.parent().unwrap().to_path_buf()
@@ -69,7 +71,7 @@ pub fn of(file: &syn::File, parent: &'static str) -> Vec<String> {
 }
 
 /// The doors of `parent` in `file`; `home` when the file is a private part of the group of the
-/// parent (a module that the file of the parent declares with no visibility).
+/// parent (a module that the file of the parent declares with no visibility or `pub(self)`).
 fn of_in(file: &syn::File, parent: &'static str, home: bool) -> Vec<String> {
     let mut doors = Doors {
         parent,
