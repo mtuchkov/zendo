@@ -98,8 +98,9 @@ fn components() -> Vec<(Vec<String>, Vec<PathBuf>)> {
 }
 
 /// The components of the pillars (`crate::pillars`): each group, its main file (`x/mod.rs`, or
-/// `x.rs` beside `x/`) and the files of its private modules, and each child that is no group, its file and the files of its folder; but
-/// the parents of `NOT_COMPONENTS` and a pillar with no group, whose files only declare modules
+/// `x.rs` beside `x/`) and the files of its private modules, and each child that is no group, its
+/// file, the files that it includes with `#[path]` and the files of its folder; but the parents of
+/// `NOT_COMPONENTS` and a pillar with no group, whose files only declare modules
 /// (`pillars::only_declares`). A group in a pillar (`look` in `screen`) is a group of its own.
 fn of_the_pillars(core: &Path) -> Vec<(Vec<String>, Vec<PathBuf>)> {
     let groups = pillars::children();
@@ -129,7 +130,8 @@ fn of_the_pillars(core: &Path) -> Vec<(Vec<String>, Vec<PathBuf>)> {
 }
 
 /// The child `c` of the group of the module `group` in `folder`: its module, and its file or the
-/// `mod.rs` of its folder first, then the files of its folder.
+/// `mod.rs` of its folder first, then the files that it includes with `#[path]` beside it (`at.rs`
+/// of `composer`), then the files of its folder.
 fn child(group: &[String], folder: &Path, c: &str) -> (Vec<String>, Vec<PathBuf>) {
     let inner = folder.join(c);
     let file = folder.join(format!("{c}.rs"));
@@ -144,7 +146,25 @@ fn child(group: &[String], folder: &Path, c: &str) -> (Vec<String>, Vec<PathBuf>
     }
     inside.retain(|f| f != &main);
     let module = group.iter().cloned().chain([c.to_string()]).collect();
-    (module, [vec![main], inside].concat())
+    (
+        module,
+        [vec![main.clone()], included(&main), inside].concat(),
+    )
+}
+
+/// The files that `file` includes with `#[path = "…"]` from its folder, and the files that these
+/// include, but the unit tests (`*_tests.rs`).
+fn included(file: &Path) -> Vec<PathBuf> {
+    let text = fs::read_to_string(file).unwrap_or_default();
+    let dir = file.parent().unwrap_or(Path::new("."));
+    let named = text
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("#[path = \""))
+        .filter_map(|rest| rest.split_once('"').map(|(name, _)| dir.join(name)))
+        .filter(|path| path.is_file() && !path.to_string_lossy().ends_with("_tests.rs"));
+    named
+        .flat_map(|path| iter::once(path.clone()).chain(included(&path)))
+        .collect()
 }
 
 /// An item that exists only in the unit tests of the crate (`#[cfg(test)]`): it is no way into a

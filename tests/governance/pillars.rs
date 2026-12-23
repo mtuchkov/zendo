@@ -34,7 +34,7 @@ use syn::visit::Visit;
 const NO_PILLAR: [&str; 3] = ["app", "ui", "shared"];
 
 /// Each group of the core with its child components, by its name: each pillar, and each child of a
-/// group with a folder that has a `mod.rs` (`look` in `screen`).
+/// group with children of its own, in either layout (`look` in `screen`, `library` in `docs`).
 pub fn children() -> &'static BTreeMap<String, BTreeSet<String>> {
     static CHILDREN: OnceLock<BTreeMap<String, BTreeSet<String>>> = OnceLock::new();
     CHILDREN.get_or_init(|| of_the_core(Path::new("src/core")).unwrap_or_else(|e| panic!("{e}")))
@@ -331,7 +331,8 @@ fn outside(vis: &syn::Visibility) -> bool {
 /// The modules of each group of a pillar with no visibility or `pub(self)` that define a model (a
 /// type with an `update`, MODEL-1, in the main file of the group or in any of its private
 /// modules), with the main file that declares them. The model of the group itself may sit in a
-/// private module that the main file re-exports (`pub use pane::ChatPane;` of `chat_input`).
+/// private module that the main file re-exports (`pub use pane::ChatPane;` of `chat_input`): one
+/// model, when the main file defines none; a second re-exported model fails.
 fn hidden_components(core: &Path) -> Vec<String> {
     groups(core)
         .into_iter()
@@ -343,10 +344,22 @@ fn hidden_components(core: &Path) -> Vec<String> {
             let files = private.iter().flat_map(|m| module_files(&dir, m));
             let all: Vec<PathBuf> = iter::once(main.clone()).chain(files).collect();
             let models = models_of(&trees(&all));
+            let of = |m: &String| -> Vec<String> {
+                let files = trees(&module_files(&dir, m));
+                defined(&files).filter(|t| models.contains(t)).collect()
+            };
+            // One model of a part may be the group's own: the main file defines none, and it
+            // re-exports exactly one model of its private parts.
+            let shown: Vec<(String, String)> = private
+                .iter()
+                .flat_map(|m| of(m).into_iter().map(move |t| (m.clone(), t)))
+                .filter(|pair| own.contains(pair))
+                .collect();
+            let main_models = defined(&trees(slice::from_ref(&main))).any(|t| models.contains(&t));
+            let exempt = (shown.len() == 1 && !main_models).then(|| shown[0].clone());
             let hides = |m: &String| {
-                let found = defined(&trees(&module_files(&dir, m))).collect::<Vec<_>>();
-                let foreign = |t: &String| !own.contains(&(m.clone(), t.clone()));
-                found.iter().any(|t| models.contains(t) && foreign(t))
+                let own = |t: &String| exempt.as_ref() == Some(&(m.clone(), t.clone()));
+                of(m).iter().any(|t| !own(t))
             };
             private
                 .into_iter()

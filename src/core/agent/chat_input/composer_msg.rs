@@ -3,7 +3,8 @@
 //! chips and the context that go with the next question, the file suggestions, the slash commands,
 //! and what a question takes out of the input. The parent reads the files, the clipboard and the
 //! history (COMP-7).
-use super::{AtKey, Composer};
+use super::Composer;
+use super::at::AtKey;
 use crate::core::shared::Chip;
 use crate::core::shared::agent;
 use crate::core::shared::agent::Attachment;

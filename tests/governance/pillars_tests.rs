@@ -131,6 +131,49 @@ fn a_private_module_with_a_model_fails_the_guard() {
     );
 }
 
+// COMP-1 (#363): the main file of a group may re-export one model of its private parts, its own;
+// a second re-exported model, or one beside a model of the main file, fails the guard.
+#[test]
+fn a_second_re_exported_model_fails_the_guard() {
+    let core = fixture_core("re-exported");
+    let own = |name: &str| {
+        format!("pub struct {name};\nimpl {name} {{ pub fn update(&mut self) {{}} }}\n")
+    };
+    write_all(
+        &core,
+        &[
+            ("p/mod.rs", "mod own;\npub use own::Own;\n"),
+            ("p/own.rs", &own("Own")),
+        ],
+    );
+    let one = hidden_components(&core);
+    write_all(
+        &core,
+        &[
+            (
+                "p/mod.rs",
+                "mod own;\nmod own2;\npub use own::Own;\npub use own2::Own2;\n",
+            ),
+            ("p/own2.rs", &own("Own2")),
+        ],
+    );
+    let two = hidden_components(&core);
+    write_all(
+        &core,
+        &[(
+            "p/mod.rs",
+            &format!("mod own;\npub use own::Own;\n{}", own("G")),
+        )],
+    );
+    let beside = hidden_components(&core);
+    let _ = fs::remove_dir_all(&core);
+    let main = core.join("p").join("mod.rs");
+    let line = |m: &str| format!("{}: mod {m}", main.display());
+    assert!(one.is_empty(), "{one:?}");
+    assert_eq!(two, [line("own"), line("own2")]);
+    assert_eq!(beside, [line("own")]);
+}
+
 // COMP-1 (#363): a child of a pillar with a folder that has a `mod.rs` is a group too: the look
 // group of Screen and input keeps the font list and the theme picker as its children, and each
 // of the nine modules of the pillar is a child of the pillar.

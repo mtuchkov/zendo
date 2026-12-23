@@ -53,7 +53,10 @@ pub fn matches(commands: &[Command], q: &str) -> Vec<Command> {
 
 impl Composer {
     /// The commands of the agent, as it sent them.
-    pub(in crate::core::agent::chat_input) fn set_commands(&mut self, commands: Vec<Command>) {
+    pub(in crate::core::agent::chat_input::composer) fn set_commands(
+        &mut self,
+        commands: Vec<Command>,
+    ) {
         self.slash.commands = with_own(commands);
     }
 
@@ -66,7 +69,7 @@ impl Composer {
     }
 
     /// After a key in the chat input: open, update or close the suggestions.
-    pub(in crate::core::agent::chat_input) fn update_slash(&mut self) {
+    pub(in crate::core::agent::chat_input::composer) fn update_slash(&mut self) {
         let token = self
             .slash_token()
             .filter(|_| !self.slash.commands.is_empty());
@@ -85,7 +88,7 @@ impl Composer {
     /// The keys of the open suggestions: the arrows choose, `tab` takes one, `esc` closes. `enter`
     /// takes one when the name is not complete yet; else it sends. True when the key was used.
     /// `take`: the key of `next_pane`, which takes a suggestion here.
-    pub(in crate::core::agent::chat_input) fn key_slash(
+    pub(in crate::core::agent::chat_input::composer) fn key_slash(
         &mut self,
         k: &KeyEvent,
         act: Option<keys::ChatAct>,

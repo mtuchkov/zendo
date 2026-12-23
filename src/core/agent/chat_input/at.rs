@@ -60,7 +60,10 @@ impl Composer {
     /// After a key in the chat input: open, update or close the suggestions. `named` are the
     /// templates that project-structure.toml names. The files of the repository come from the
     /// runtime; until then the suggestions are empty. True when the model has to ask for them.
-    pub(in crate::core::agent::chat_input) fn update_at(&mut self, named: &[PathBuf]) -> bool {
+    pub(in crate::core::agent::chat_input::composer) fn update_at(
+        &mut self,
+        named: &[PathBuf],
+    ) -> bool {
         let Some((at, query)) = self.at_token() else {
             self.at = None;
             (self.at_files, self.at_asked, self.at_templates) = (None, false, false);
@@ -90,7 +93,7 @@ impl Composer {
     }
 
     /// The files of the repository came: the open suggestions take them.
-    pub(in crate::core::agent::chat_input) fn files_listed(
+    pub(in crate::core::agent::chat_input::composer) fn files_listed(
         &mut self,
         files: Vec<PathBuf>,
         named: &[PathBuf],
@@ -107,7 +110,7 @@ impl Composer {
 
     /// The keys of the open suggestions: the arrows choose, tab or enter takes one, esc closes.
     /// `take`: the key of `next_pane`, which takes a suggestion here.
-    pub(in crate::core::agent::chat_input) fn key_at(
+    pub(in crate::core::agent::chat_input::composer) fn key_at(
         &mut self,
         k: &KeyEvent,
         act: Option<keys::ChatAct>,
@@ -148,7 +151,7 @@ impl Composer {
     }
 
     /// `ctrl-t` in the chat: an `@` whose suggestions show only templates.
-    pub(in crate::core::agent::chat_input) fn pick_template(&mut self) {
+    pub(in crate::core::agent::chat_input::composer) fn pick_template(&mut self) {
         let before = self.input.lines[self.input.row]
             .chars()
             .nth(self.input.col.wrapping_sub(1));
