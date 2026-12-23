@@ -2,7 +2,7 @@
 //! a throwaway session of the agent, where the jobs hold the job of a name or a title until the
 //! turn ends; the root only asks the group (NAMES-15, NAMES-16, FLOAT-18, FLOAT-19, CLAUDE-39,
 //! COMP-3, COMP-7).
-use super::{Agent, ChatMsg, Cmd, Msg, Out};
+use super::{Agent, Msg, Out};
 use crate::core::jobs::{self, RecapJob};
 use crate::core::link::AgentLink;
 use crate::core::shared::TitleJob;
@@ -42,89 +42,6 @@ pub(super) fn unasked(
         link::Question::Image(path) => {
             if g.link.running() && g.link.takes_images() {
                 g.route(Msg::Images(images::Msg::Unasked(path)), at, out);
-            }
-        }
-    }
-}
-
-/// What the link tells (`Agent::link_said`).
-pub(super) fn link_said(g: &mut Agent, o: link::Out, at: At, out: &mut Vec<Out>) {
-    g.link_said(o, at, out);
-}
-
-/// What the image names tell (`Agent::image_said`).
-pub(super) fn image_said(g: &mut Agent, o: images::Out, at: At, out: &mut Vec<Out>) {
-    g.image_said(o, at, out);
-}
-
-impl Agent {
-    /// What the link tells: a command goes up as a command of the group, the search for the light
-    /// models with the commands of the root (COMP-6); the answer for the name of a pasted image goes
-    /// to the image names (CLAUDE-37); a question that no light model took goes to a throwaway
-    /// session (NAMES-16).
-    fn link_said(&mut self, o: link::Out, at: At, out: &mut Vec<Out>) {
-        match o {
-            link::Out::Flash(text) => out.push(Out::Flash(text)),
-            link::Out::Cmd(cmd) => out.push(Out::LinkAsk(Cmd::Link(cmd))),
-            link::Out::Find(find) => out.push(Out::Ask(Cmd::Link(link::Cmd::FindApi(find)))),
-            link::Out::Hints(api) => out.push(Out::Hints(api)),
-            link::Out::Light { api, checking } => out.push(Out::Light { api, checking }),
-            link::Out::Unasked { question, prompt } => unasked(self, question, prompt, at, out),
-            link::Out::Named { n, id, answer } => out.push(Out::Named { n, id, answer }),
-            link::Out::Titled {
-                opened,
-                old,
-                answer,
-            } => out.push(Out::Titled {
-                opened,
-                old,
-                answer,
-            }),
-            link::Out::ImageAnswer { path, answer } => {
-                self.route(Msg::Images(images::Msg::Answer { path, answer }), at, out)
-            }
-            // The jobs start a recap only while the agent is up (WORK-9).
-            link::Out::Up(up) => self.route(Msg::Jobs(jobs::Msg::AgentUp(up)), at, out),
-        }
-    }
-
-    /// What the image names tell: the link asks the light model or a throwaway session of the
-    /// agent, where it sets the name model first (NAMES-12), and forgets the session; a name labels
-    /// the chip of the image in the chat input (CLAUDE-37 to CLAUDE-39).
-    fn image_said(&mut self, o: images::Out, at: At, out: &mut Vec<Out>) {
-        use crate::core::images::{IMAGE_PROMPT, Out as Images};
-        use crate::core::shared::agent::{Attachment, Cmd};
-        let send = |cmd| Msg::Link(link::Msg::Send(cmd));
-        match o {
-            // With the naming off, nothing names an image (PROFILE-14).
-            Images::AskApi(_) if self.link.naming_off() => {}
-            Images::AskApi(path) => {
-                let question = link::Question::Image(path.clone());
-                self.route(
-                    Msg::Link(link::Msg::AskApi {
-                        question,
-                        prompt: IMAGE_PROMPT.into(),
-                        image: Some(path),
-                    }),
-                    at,
-                    out,
-                );
-            }
-            Images::Ask { key, path } => {
-                let attach = vec![Attachment::Image(path)];
-                self.route(
-                    Msg::Link(link::Msg::Throwaway {
-                        key,
-                        text: IMAGE_PROMPT.into(),
-                        attach,
-                    }),
-                    at,
-                    out,
-                );
-            }
-            Images::Forget(key) => self.route(send(Cmd::Forget { key }), at, out),
-            Images::Named { path, name } => {
-                self.chat_msg(ChatMsg::LabelImage { path, name }, at, out)
             }
         }
     }

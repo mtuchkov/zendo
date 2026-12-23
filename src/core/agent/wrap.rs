@@ -4,6 +4,7 @@
 //! the app sees an `impl` as an item, not one that a macro writes.
 use super::{Cmd, Msg};
 use crate::core::chat_input::Msg as ChatMsg;
+use crate::core::chat_input::{ComposerMsg, EditMsg, window};
 use crate::core::shared::agent;
 use crate::core::shared::profile::Kind;
 use crate::core::terms_io::TermCmd;
@@ -11,6 +12,26 @@ use crate::core::{board_link, chat_input, images, jobs, link, side_chats, terms_
 use chrono::{DateTime, Local};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+
+/// The group has one carrier of the message of the chat input, `Msg::Chat` (COMP-5). These three
+/// build it for the input of agent session `session` and replace the old variants `Input`, `Edit`
+/// and `Window` one for one.
+impl Msg {
+    /// A message of the chat input of agent session `session`: its changes.
+    pub fn input(session: usize, msg: ComposerMsg) -> Msg {
+        Msg::Chat(ChatMsg::Input { session, msg })
+    }
+
+    /// A message of the edits of the chat input of agent session `session`.
+    pub fn edit(session: usize, msg: EditMsg) -> Msg {
+        Msg::Chat(ChatMsg::Edit { session, msg })
+    }
+
+    /// A message of the chip window of the chat input of agent session `session`.
+    pub fn window(session: usize, msg: window::Msg) -> Msg {
+        Msg::Chat(ChatMsg::Window { session, msg })
+    }
+}
 
 /// What the root asks of the link and of the image names that is a request of the group, not a
 /// message of one child (COMP-5): the root names no type of the link (COMP-2).

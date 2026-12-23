@@ -4621,12 +4621,10 @@ digraph app {
   "core::agent::asks::fn" -> "core::agent::Agent" [label="uses"];
   "core::agent::asks::fn" -> "core::agent::Msg" [label="uses"];
   "core::agent::asks::fn" -> "core::images::Msg" [label="uses"];
-  "core::agent::asks::fn" -> "core::images::Out" [label="uses"];
   "core::agent::asks::fn" -> "core::jobs::job::RecapJob" [label="uses"];
   "core::agent::asks::fn" -> "core::link::cmd::Question" [label="uses"];
   "core::agent::asks::fn" -> "core::link::AgentLink" [label="reads"];
   "core::agent::asks::fn" -> "core::link::AgentLink" [label="uses"];
-  "core::agent::asks::fn" -> "core::link::Out" [label="uses"];
   "core::agent::asks::fn" -> "core::names::Msg" [label="uses"];
   "core::agent::asks::fn" -> "core::shared::title_job::TitleJob" [label="uses"];
   "core::agent::asks::fn" -> "core::shared::fn" [label="uses"];

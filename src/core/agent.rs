@@ -23,8 +23,8 @@ pub use start::Start;
 
 use crate::core::app::{ChatView, Hold, Threads, ViewMsg};
 use crate::core::board_link::BoardLink;
+use crate::core::chat_input::ChatPane;
 use crate::core::chat_input::Msg as ChatMsg;
-use crate::core::chat_input::{ChatPane, ComposerMsg, EditMsg, window};
 use crate::core::images::ImageNames;
 use crate::core::jobs::Jobs;
 use crate::core::link::AgentLink;
@@ -99,26 +99,6 @@ pub enum Msg {
     },
 }
 
-/// The group has one carrier of the message of the chat input, `Msg::Chat` (COMP-5). These three
-/// build it for the input of agent session `session` and replace the old variants `Input`, `Edit`
-/// and `Window` one for one.
-impl Msg {
-    /// A message of the chat input of agent session `session`: its changes.
-    pub fn input(session: usize, msg: ComposerMsg) -> Msg {
-        Msg::Chat(ChatMsg::Input { session, msg })
-    }
-
-    /// A message of the edits of the chat input of agent session `session`.
-    pub fn edit(session: usize, msg: EditMsg) -> Msg {
-        Msg::Chat(ChatMsg::Edit { session, msg })
-    }
-
-    /// A message of the chip window of the chat input of agent session `session`.
-    pub fn window(session: usize, msg: window::Msg) -> Msg {
-        Msg::Chat(ChatMsg::Window { session, msg })
-    }
-}
-
 impl Agent {
     /// The agent group of a run: its terminals and its link are built from `start` (COMP-1).
     pub fn of(start: Start) -> Agent {
@@ -166,12 +146,12 @@ impl Agent {
                 .link
                 .update(msg, at.instant)
                 .into_iter()
-                .for_each(|o| asks::link_said(self, o, at, out)),
+                .for_each(|o| self.link_said(o, at, out)),
             Msg::Images(msg) => self
                 .images
                 .update(msg)
                 .into_iter()
-                .for_each(|o| asks::image_said(self, o, at, out)),
+                .for_each(|o| self.image_said(o, at, out)),
             Msg::Transcript(msg) => {
                 view::before_event(&mut self.view, &self.threads, &msg);
                 transcript::update(&mut self.threads, msg, at)
@@ -244,6 +224,79 @@ impl Agent {
             );
         }
         out.push(Out::Jobs(o));
+    }
+
+    /// What the link tells: a command goes up as a command of the group, the search for the light
+    /// models with the commands of the root (COMP-6); the answer for the name of a pasted image goes
+    /// to the image names (CLAUDE-37); a question that no light model took goes to a throwaway
+    /// session (NAMES-16).
+    fn link_said(&mut self, o: link::Out, at: At, out: &mut Vec<Out>) {
+        match o {
+            link::Out::Flash(text) => out.push(Out::Flash(text)),
+            link::Out::Cmd(cmd) => out.push(Out::LinkAsk(Cmd::Link(cmd))),
+            link::Out::Find(find) => out.push(Out::Ask(Cmd::Link(link::Cmd::FindApi(find)))),
+            link::Out::Hints(api) => out.push(Out::Hints(api)),
+            link::Out::Light { api, checking } => out.push(Out::Light { api, checking }),
+            link::Out::Unasked { question, prompt } => {
+                asks::unasked(self, question, prompt, at, out)
+            }
+            link::Out::Named { n, id, answer } => out.push(Out::Named { n, id, answer }),
+            link::Out::Titled {
+                opened,
+                old,
+                answer,
+            } => out.push(Out::Titled {
+                opened,
+                old,
+                answer,
+            }),
+            link::Out::ImageAnswer { path, answer } => {
+                self.route(Msg::Images(images::Msg::Answer { path, answer }), at, out)
+            }
+            // The jobs start a recap only while the agent is up (WORK-9).
+            link::Out::Up(up) => self.route(Msg::Jobs(jobs::Msg::AgentUp(up)), at, out),
+        }
+    }
+
+    /// What the image names tell: the link asks the light model or a throwaway session of the
+    /// agent, where it sets the name model first (NAMES-12), and forgets the session; a name labels
+    /// the chip of the image in the chat input (CLAUDE-37 to CLAUDE-39).
+    fn image_said(&mut self, o: images::Out, at: At, out: &mut Vec<Out>) {
+        use crate::core::images::{IMAGE_PROMPT, Out as Images};
+        use crate::core::shared::agent::{Attachment, Cmd};
+        let send = |cmd| Msg::Link(link::Msg::Send(cmd));
+        match o {
+            // With the naming off, nothing names an image (PROFILE-14).
+            Images::AskApi(_) if self.link.naming_off() => {}
+            Images::AskApi(path) => {
+                let question = link::Question::Image(path.clone());
+                self.route(
+                    Msg::Link(link::Msg::AskApi {
+                        question,
+                        prompt: IMAGE_PROMPT.into(),
+                        image: Some(path),
+                    }),
+                    at,
+                    out,
+                );
+            }
+            Images::Ask { key, path } => {
+                let attach = vec![Attachment::Image(path)];
+                self.route(
+                    Msg::Link(link::Msg::Throwaway {
+                        key,
+                        text: IMAGE_PROMPT.into(),
+                        attach,
+                    }),
+                    at,
+                    out,
+                );
+            }
+            Images::Forget(key) => self.route(send(Cmd::Forget { key }), at, out),
+            Images::Named { path, name } => {
+                self.chat_msg(ChatMsg::LabelImage { path, name }, at, out)
+            }
+        }
     }
 
     fn hold_said(&mut self, outs: Vec<hold::Out>, at: At, out: &mut Vec<Out>) {
