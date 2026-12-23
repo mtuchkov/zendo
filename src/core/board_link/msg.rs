@@ -23,11 +23,11 @@ pub enum Msg {
         ticket: u64,
         won: Vec<(usize, Vec<String>)>,
     },
-    /// Each zendo session as the parent knows it now (COMP-7): the next tick decides on them.
-    Sessions(Vec<Session>),
-    /// After a message: the board decides what follows from the journal and from the sessions
-    /// that the parent told last; `offline`: no agent runs in this zendo.
-    Tick { offline: bool },
+    /// After a message: each session as it is now.
+    Tick {
+        sessions: Vec<Session>,
+        offline: bool,
+    },
     /// The answer to a question of the board: the session that takes the task, or none (BOARD-10,
     /// BOARD-12).
     Reply { request: u64, to: Option<usize> },

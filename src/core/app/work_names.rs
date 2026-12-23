@@ -1,22 +1,14 @@
 //! The names of the agent sessions, joined with the app: the parent of the names component
 //! (`crate::core::names`) asks the agent or its API, and keeps the names in the state of the
 //! repository (COMP-7, NAMES-3).
-use super::{App, Instant, title};
+use super::{App, Instant};
 use crate::core::app::{Commands, SESSIONS, cmd, events, session_key};
-use crate::core::names::{Msg as NamesMsg, NAME_PROMPT, Out as NamesOut, conversation, told};
-use crate::core::{agent, app, transcript};
+use crate::core::names::{Msg as NamesMsg, NAME_PROMPT, Out as NamesOut, conversation};
+use crate::core::{agent, transcript};
 
 /// The name of agent session `n`, if its Claude session has one (NAMES-3).
 pub fn session_name(app: &App, n: usize) -> Option<String> {
     claude_session(app, n).and_then(|id| app.state.names.get(&id).cloned())
-}
-
-/// Called on every tick: take the answers of the API, and ask it for a title or a name that is
-/// due. A question through the API waits neither for the agent nor for the recaps (ADR 0010).
-pub(crate) fn api_tick(app: &mut App, cmds: &mut Commands) {
-    if app.agent.light_ready() && !title::title_tick(app, cmds) {
-        name_tick(app, cmds);
-    }
 }
 
 /// Claude Code started a Claude session in agent session `n`. After `/clear` it is a new
@@ -63,17 +55,13 @@ fn taken_names(app: &App, n: usize) -> Vec<String> {
         .collect()
 }
 
-/// What the names tell the root: ask for a name, or keep it (COMP-3). True when it asked.
-pub(crate) fn names_said(app: &mut App, cmds: &mut Commands, out: NamesOut) -> bool {
+/// What the names tell the root: ask for a name, or keep it (COMP-3).
+pub(crate) fn names_said(app: &mut App, cmds: &mut Commands, out: NamesOut) {
     match out {
-        NamesOut::Ask { n, id } => {
-            ask_name(app, cmds, n, id);
-            true
-        }
+        NamesOut::Ask { n, id } => ask_name(app, cmds, n, id),
         NamesOut::Named { id, name } => {
             app.state.names.insert(id, name);
             cmd::save_state(app, cmds);
-            false
         }
     }
 }
@@ -94,32 +82,13 @@ pub(crate) fn name_at(app: &App) -> Option<Instant> {
         .min()
 }
 
-/// Ask for the name of the first agent session that is due: it has none, and its conversation
-/// has a question and an agent message (NAMES-1, NAMES-10, NAMES-17). The agent group asks none
-/// while the naming is off or the light model is checked (PROFILE-14, NAMES-21). True when it
-/// asked.
-pub(super) fn name_tick(app: &mut App, cmds: &mut Commands) -> bool {
-    let check = |n: usize| {
-        let (id, t) = (
-            claude_session(app, n)?,
-            app.agent.threads().get(&session_key(n))?,
-        );
-        let size = told(&t.items, t.busy.is_some())?;
-        Some(NamesMsg::Check {
-            n,
-            id,
-            size,
-            busy: t.busy,
-            now: app.now.instant,
-        })
-    };
-    let checks: Vec<NamesMsg> = (0..SESSIONS)
+/// Each agent session with no name yet, and its Claude session: the agent group asks for the name
+/// of the first one that is due (NAMES-1, NAMES-3).
+pub(crate) fn unnamed(app: &App) -> Vec<(usize, String)> {
+    (0..SESSIONS)
         .filter(|n| session_name(app, *n).is_none())
-        .filter_map(check)
-        .collect();
-    checks
-        .into_iter()
-        .any(|msg| app::agent_step(app, cmds, agent::Msg::Names(msg)))
+        .filter_map(|n| claude_session(app, n).map(|id| (n, id)))
+        .collect()
 }
 
 /// Ask for the name of agent session `n` now: the link asks the light model while one answers,

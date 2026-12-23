@@ -60,7 +60,9 @@ impl Agent {
         self.link.cannot_fork()
     }
 
-    /// A light model of the names answers (NAMES-15, NAMES-21).
+    /// A light model of the names answers (NAMES-15, NAMES-21). Only the tests read it: the group
+    /// decides with it when it settles.
+    #[cfg(test)]
     pub fn light_ready(&self) -> bool {
         self.link.api_ready()
     }
@@ -90,8 +92,9 @@ impl Agent {
     }
 
     /// The agent can take a job in the background: it runs, told its name, has no job, and no
-    /// input of a recap is read; the jobs know it (WORK-9, ADR 0008).
-    pub fn takes_job(&self) -> bool {
+    /// input of a recap is read; the jobs know it (WORK-9, ADR 0008). The group decides with it
+    /// when it settles.
+    pub(super) fn takes_job(&self) -> bool {
         self.jobs.takes_job()
     }
 
@@ -106,8 +109,9 @@ impl Agent {
         self.threads.any_busy()
     }
 
-    /// The agent can take a job, and answers in no chat thread (WORK-2).
-    pub fn idle(&self) -> bool {
+    /// The agent can take a job, and answers in no chat thread (WORK-2). The group decides with it
+    /// when it settles, and for the time of an automatic recap.
+    pub(super) fn idle(&self) -> bool {
         self.takes_job() && !self.answers()
     }
 
@@ -117,10 +121,10 @@ impl Agent {
         self.jobs.writes_recap_of(rel)
     }
 
-    /// The time at which an automatic recap can start; none while they are off (WORK-10,
-    /// WORK-18).
+    /// The time at which an automatic recap can start, while the agent is idle; none while the
+    /// automatic recaps are off (WORK-2, WORK-10, WORK-18).
     pub fn recap_at(&self, now: Instant) -> Option<Instant> {
-        self.jobs.recap_at(now)
+        self.idle().then(|| self.jobs.recap_at(now)).flatten()
     }
 
     /// The chat threads: their items, turns and queues.

@@ -8,9 +8,8 @@ use crate::core::app::{
 };
 use crate::core::{agent as core_agent, jobs};
 
-/// The root does the out-messages of the agent group; true when a question went (`agent_step`).
-pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>) -> bool {
-    let mut asked = false;
+/// The root does the out-messages of the agent group.
+pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>) {
     for out in outs {
         match out {
             AgentOut::Flash(text) => info::flash(app, info::names(app).fill(&text)),
@@ -49,7 +48,7 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             | AgentOut::Hints(_)
             | AgentOut::Light { .. }
             | AgentOut::Named { .. }
-            | AgentOut::Titled { .. }) => asked |= answers_said(app, cmds, out),
+            | AgentOut::Titled { .. }) => answers_said(app, cmds, out),
             out @ (AgentOut::BoardWon { .. }
             | AgentOut::BoardHeld(_)
             | AgentOut::BoardWatched { .. }
@@ -88,7 +87,6 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             AgentOut::Heard(h) => heard(app, cmds, h),
         }
     }
-    asked
 }
 
 /// The out-messages of the agent group about the threads, their sessions and the drafts of the
@@ -172,12 +170,12 @@ fn forks_said(app: &mut App, cmds: &mut Commands, out: AgentOut) {
 }
 
 /// The out-messages of the agent group about the names, the titles, the jobs and the light
-/// model; true when a question went.
-fn answers_said(app: &mut App, cmds: &mut Commands, out: AgentOut) -> bool {
+/// model.
+fn answers_said(app: &mut App, cmds: &mut Commands, out: AgentOut) {
     match out {
-        AgentOut::Names(out) => return work::names_said(app, cmds, out),
-        AgentOut::Titles(out) => return work::titles_said(app, cmds, out),
-        AgentOut::Jobs(out) => return jobs_said(app, cmds, out),
+        AgentOut::Names(out) => work::names_said(app, cmds, out),
+        AgentOut::Titles(out) => work::titles_said(app, cmds, out),
+        AgentOut::Jobs(out) => jobs_said(app, cmds, out),
         // The light model of the key hints goes to the change of a key (REKEY-6); the answers
         // of the light model for a name and a title go where the answers of a throwaway session
         // go (NAMES-10, FLOAT-19).
@@ -197,11 +195,10 @@ fn answers_said(app: &mut App, cmds: &mut Commands, out: AgentOut) -> bool {
             "`agent_said` gave `answers_said` another out: {other:?}"
         ),
     }
-    false
 }
 
-/// What the jobs tell the root. True when a review started or a file took its question.
-pub(in crate::core::app) fn jobs_said(app: &mut App, cmds: &mut Commands, out: jobs::Out) -> bool {
+/// What the jobs tell the root.
+pub(in crate::core::app) fn jobs_said(app: &mut App, cmds: &mut Commands, out: jobs::Out) {
     use crate::core::jobs::Out;
     match out {
         // The group told the agent to forget the throwaway session already.
@@ -233,17 +230,13 @@ pub(in crate::core::app) fn jobs_said(app: &mut App, cmds: &mut Commands, out: j
         Out::Waits => chat::ensure_agent(app, cmds),
         Out::ReviewNow => work::review_now(app, cmds),
         Out::ReviewHint => work::review_hint(app),
-        Out::ReviewStart(rel) => return work::start_review(app, cmds, rel),
-        Out::MetaAsk(rel) => {
-            work::ask_meta(app, cmds, rel);
-            return true;
-        }
+        Out::ReviewStart(rel) => work::start_review(app, cmds, rel),
+        Out::MetaAsk(rel) => work::ask_meta(app, cmds, rel),
         Out::MetaWrite { rel, text, what } => work::meta_write(app, cmds, rel, text, what),
         Out::Flash(text) => info::flash(app, text),
         // The runtime reads the file and git; the recap starts when the input comes.
         Out::Do(cmd) => cmds.push(Cmd::agent(cmd)),
     }
-    false
 }
 
 /// Ask the agent to open the session of the thread `key`, with the session that the repository

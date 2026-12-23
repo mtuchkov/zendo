@@ -51,6 +51,25 @@ pub enum Msg {
     Read(recaps::News),
 }
 
+/// The agent is free: what the agent group tells the jobs in its order of the jobs (WORK-2, WORK-9,
+/// NOTE-22). Each goes to the child of the jobs that it names (COMP-5).
+impl Msg {
+    /// The next review that waits starts.
+    pub fn next_review() -> Msg {
+        Msg::Reviews(reviews::Msg::Next)
+    }
+
+    /// The next file that waits for its metadata takes its question.
+    pub fn next_meta() -> Msg {
+        Msg::Meta(meta::Msg::Next)
+    }
+
+    /// The next recap that waits, or an automatic one, starts.
+    pub fn next_recap() -> Msg {
+        Msg::Recaps(recaps::Msg::Next)
+    }
+}
+
 /// A command of a child of the jobs for the runtime (COMP-6).
 #[derive(Debug)]
 pub enum Cmd {

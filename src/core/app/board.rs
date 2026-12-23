@@ -1,12 +1,13 @@
-//! The message board of the agent group in the app (BOARD, ADR 0021): the root tells the group to
-//! tick its board after a message, delivers what the board won, and writes into the chats what it
-//! tells (COMP-3, COMP-7).
+//! The message board of the agent group in the app (BOARD, ADR 0021): the group ticks its board
+//! when it settles after a message (`work::agent_settle`); the root builds the subscription of the
+//! board with the names of the sessions, delivers what the board won, and writes into the chats
+//! what it tells (COMP-3, COMP-7).
 use super::{App, Cmd, Commands, Sub};
 use crate::core::shared::board::SessionInfo;
 
 use crate::core::agent;
+use crate::core::app::board_deliver;
 use crate::core::app::side_info::zendo_name;
-use crate::core::app::{board_deliver, events};
 
 /// The board is a subscription of the agent group while zendo has one: the source watches the
 /// journal and the processes of the posts, and beats with the sessions as they are (BOARD-22). The
@@ -26,13 +27,6 @@ pub(crate) fn board_sub(app: &App) -> Option<Sub> {
         })
         .collect();
     app.agent.board_sub(sessions).map(Sub::Agent)
-}
-
-/// After a message: the board reads the journal when its source told a change, and decides what
-/// follows from the board and from the sessions as the agent group knows them now. While an ask of
-/// the board waits for its answer, the state of the board is not the newest, and the board waits.
-pub fn board_tick(app: &mut App, cmds: &mut Commands) {
-    events::agent_msg(app, cmds, agent::Msg::board_tick(app.cfg.offline));
 }
 
 /// The posts that session `n` did not see yet, and the posts whose lease expired since it saw

@@ -718,7 +718,7 @@ fn walks_of_events(n: usize) -> Vec<(&'static str, usize)> {
     ));
     out.push((
         "the size of the conversation",
-        walks(|| names::told(&t.items, true)),
+        walks(|| names::told(t.items.told(true))),
     ));
     out
 }
@@ -777,7 +777,7 @@ fn replay_after_clear(before: bool, at: At) {
         at,
     );
     let items = &th.get("k").unwrap().items;
-    let told = names::told(items, true);
+    let told = names::told(items.told(true));
     assert!(
         told.is_some(),
         "an item before: {before}: the name is asked while the turn runs"

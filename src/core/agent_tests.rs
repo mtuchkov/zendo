@@ -884,7 +884,7 @@ fn the_group_lifts_the_outs_of_the_chat_input() {
 
 // WORK-2, WORK-9, WORK-18, ADR 0008, COMP-4 (#316): the group tells the root, as facts, whether the
 // agent can take a job, whether it is idle in the chat too, whether its job is the recap of a file,
-// and when an automatic recap can start.
+// and when an automatic recap can start: only while the agent is idle.
 #[test]
 fn the_group_tells_when_the_agent_can_take_a_job() {
     let (mut g, now) = (running(), Instant::now());
@@ -914,6 +914,8 @@ fn the_group_tells_when_the_agent_can_take_a_job() {
     g.update(Msg::Jobs(start), testing::at(now));
     assert!(!g.takes_job() && !g.idle(), "a job runs");
     assert!(g.writes_recap_of("a.md") && !g.writes_recap_of("b.md"));
+    assert_eq!(g.recap_at(now), None, "the agent is not idle");
+    g.update(Msg::Jobs(jobs::Msg::Drop), testing::at(now));
     assert_eq!(g.recap_at(now), Some(now));
     g.update(
         Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::AutoOff)),
@@ -1250,7 +1252,7 @@ fn the_answer_to_a_task_of_the_board_gives_only_its_command() {
         Msg::from(board_link::Msg::Events(vec![line])),
         testing::now(),
     );
-    let tick = g.update(Msg::board_tick(false), testing::now());
+    let tick = g.update(Msg::Settle(super::Settle::default()), testing::now());
     let request = tick.iter().find_map(|o| match o {
         Out::BoardAsk { request, .. } => Some(*request),
         _ => None,

@@ -1,8 +1,9 @@
 //! The message board in the agent group (BOARD, ADR 0021): the group tells its board the zendo
 //! sessions as its threads, its terminals and its forks know them (COMP-7), and builds the
 //! subscription of the board, so the root names no type of the board (COMP-2).
-use super::{Agent, Out, lift};
+use super::{Agent, Msg, Out};
 use crate::core::board_link::{self, BoardWatch, Session};
+use crate::core::shared::At;
 use crate::core::shared::SESSIONS;
 use crate::core::shared::board::SessionInfo;
 
@@ -14,13 +15,12 @@ pub enum Sub {
     Board(BoardWatch),
 }
 
-/// After a message: the board hears the sessions as the group knows them now, then ticks;
-/// `offline`: no agent runs in this zendo (BOARD-1 to BOARD-3).
-pub(super) fn tick(g: &mut Agent, offline: bool, out: &mut Vec<Out>) {
+/// After a message: the board ticks with the sessions as the group knows them now; `offline`: no
+/// agent runs in this zendo (BOARD-1 to BOARD-3).
+pub(super) fn tick(g: &mut Agent, offline: bool, at: At, out: &mut Vec<Out>) {
     let sessions = g.board_sessions();
-    let told = g.board.update(board_link::Msg::Sessions(sessions));
-    let ticked = g.board.update(board_link::Msg::Tick { offline });
-    out.extend(told.into_iter().chain(ticked).filter_map(lift::board_said));
+    let tick = board_link::Msg::Tick { sessions, offline };
+    g.route(Msg::Board(tick), at, out);
 }
 
 impl Agent {

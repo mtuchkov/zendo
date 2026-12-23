@@ -1,7 +1,7 @@
 //! The board of the agent group without the root (COMP-4): after a message the group ticks its
 //! board with the sessions as its threads, its terminals and its forks know them, and builds the
 //! subscription of the board. The tests give the group messages only.
-use super::super::{Agent, Cmd, Msg, Out, Sub};
+use super::super::{Agent, Cmd, Msg, Out, Settle, Sub};
 use crate::core::board_link::{self, BoardAsk, Cmd as BoardCmd};
 use crate::core::shared::agent::Question;
 use crate::core::shared::board::{self, Event, SessionInfo};
@@ -111,9 +111,9 @@ fn to_all(g: &mut Agent) {
     g.update(Msg::from(board_link::Msg::Events(vec![line])), at());
 }
 
-/// The board commands among the outs of the group when its board ticks after a message.
+/// The board commands among the outs of the group when it settles after a message.
 fn ticked(g: &mut Agent) -> Vec<BoardAsk> {
-    g.update(Msg::board_tick(false), at())
+    g.update(Msg::Settle(Settle::default()), at())
         .into_iter()
         .filter_map(|o| match o {
             Out::BoardCmd(Cmd::Board(BoardCmd { ask, .. })) => Some(ask),
@@ -133,8 +133,8 @@ fn claimants(asks: &[BoardAsk]) -> Vec<usize> {
         .collect()
 }
 
-// COMP-3, COMP-7, BOARD-7, BOARD-15 (#314): after a message, the root only tells the group to tick
-// its board: the group tells the board the sessions as its threads know them, so a new Claude
+// COMP-3, COMP-7, BOARD-7, BOARD-15 (#314): after a message, the root only tells the group to
+// settle: the group ticks its board with the sessions as its threads know them, so a new Claude
 // session of an agent session ends the thread of the board.
 #[test]
 fn the_group_tells_its_board_the_sessions_as_it_knows_them() {

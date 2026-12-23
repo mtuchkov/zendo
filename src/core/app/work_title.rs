@@ -5,19 +5,19 @@ use super::{App, Local};
 use crate::core::app::{Commands, chat, events, files, files_apply, info, version};
 use crate::core::shared::TitleJob;
 use crate::core::titles::{Msg as TitlesMsg, Out as TitlesOut, with_title};
-use crate::core::{agent, app, docs, editor, meta};
+use crate::core::{agent, docs, editor, meta};
 use crate::text::note_names;
 use chrono::DateTime;
 use std::path::{Path, PathBuf};
 
-/// What the titles tell the root: ask for a title, or write it (COMP-3). True when it asked, or
-/// the question that it took had no float any more.
-pub(crate) fn titles_said(app: &mut App, cmds: &mut Commands, out: TitlesOut) -> bool {
+/// What the titles tell the root: ask for a title, or write it (COMP-3). The question of a float
+/// that is gone needs nothing more.
+pub(crate) fn titles_said(app: &mut App, cmds: &mut Commands, out: TitlesOut) {
     match out {
         TitlesOut::Waits => chat::ensure_agent_without_api(app, cmds),
-        TitlesOut::AskFloat(job) => return ask_for_float(app, cmds, job),
-        TitlesOut::Ask { job, path } => return ask_for_file(app, cmds, job, &path),
-        TitlesOut::Gone => return true,
+        TitlesOut::AskFloat(job) => ask_for_float(app, cmds, job),
+        TitlesOut::Ask { job, path } => ask_for_file(app, cmds, job, &path),
+        TitlesOut::Gone => {}
         TitlesOut::IntoFloat { title, text } => title_into_float(app, cmds, &title, &text),
         TitlesOut::IntoFile {
             path,
@@ -27,7 +27,6 @@ pub(crate) fn titles_said(app: &mut App, cmds: &mut Commands, out: TitlesOut) ->
         } => title_into_file(app, cmds, &path, &title, old.as_deref(), rename),
         TitlesOut::Flash(text) => info::flash(app, text),
     }
-    false
 }
 
 /// The float waits for a title, or a closed float does: the agent has to run.
@@ -37,17 +36,6 @@ pub(super) fn wants_title(app: &App) -> bool {
             .docs
             .float_opened()
             .is_some_and(|opened| app.agent.titles().live(opened, &app.docs.edit_text()))
-}
-
-/// Ask the name model for the title of the float, or of a closed float; the agent group asks none
-/// while the naming is off (PROFILE-14). True when it asked.
-pub(super) fn title_tick(app: &mut App, cmds: &mut Commands) -> bool {
-    let typed = app.docs.float_opened().map(|opened| TitlesMsg::Typed {
-        opened,
-        text: app.docs.edit_text(),
-    });
-    typed.is_some_and(|msg| app::agent_step(app, cmds, agent::Msg::Titles(msg)))
-        || app::agent_step(app, cmds, agent::Msg::Titles(TitlesMsg::Next))
 }
 
 /// The float closes with its note in `path`: the titles decide whether a title is asked
@@ -107,27 +95,27 @@ pub(super) fn titled(
 }
 
 /// The question for the title of the note of the open float (FLOAT-18).
-fn ask_for_float(app: &mut App, cmds: &mut Commands, job: TitleJob) -> bool {
+fn ask_for_float(app: &mut App, cmds: &mut Commands, job: TitleJob) {
     let rel = app
         .docs
         .edit_path()
         .map_or_else(|| "new note".to_string(), |p| info::rel(app, p));
     let text = app.docs.edit_text();
-    send_title(app, cmds, job, &rel, &text)
+    send_title(app, cmds, job, &rel, &text);
 }
 
 /// The question for the title of the note of a closed float in `path`.
-fn ask_for_file(app: &mut App, cmds: &mut Commands, job: TitleJob, path: &Path) -> bool {
+fn ask_for_file(app: &mut App, cmds: &mut Commands, job: TitleJob, path: &Path) {
     let Some(text) = app.docs.body_of(path).map(str::to_string) else {
-        return true;
+        return;
     };
     let rel = info::rel(app, path);
-    send_title(app, cmds, job, &rel, &text)
+    send_title(app, cmds, job, &rel, &text);
 }
 
 /// The question for a title: the link asks the light model while one answers, else the agent group
 /// asks in a throwaway session of the name model (FLOAT-18, NAMES-15, NAMES-16).
-fn send_title(app: &mut App, cmds: &mut Commands, job: TitleJob, rel: &str, text: &str) -> bool {
+fn send_title(app: &mut App, cmds: &mut Commands, job: TitleJob, rel: &str, text: &str) {
     let prompt = meta::prompt(
         "TITLE: <the title>\n",
         &app.now.local.format("%Y-%m-%d").to_string(),
@@ -139,7 +127,6 @@ fn send_title(app: &mut App, cmds: &mut Commands, job: TitleJob, rel: &str, text
         cmds,
         agent::Msg::ask_title(job.opened, job.old, prompt),
     );
-    true
 }
 
 /// The title as the first line of the note in the float; the cursor stays on its char

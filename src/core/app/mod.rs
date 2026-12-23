@@ -43,7 +43,7 @@ pub(crate) mod chip_keys;
 mod date_keys;
 pub(crate) mod decor_ask;
 pub mod events;
-pub(crate) use events::{agent_said, agent_step};
+pub(crate) use events::agent_said;
 mod field_keys;
 pub mod files;
 pub(crate) mod files_apply;

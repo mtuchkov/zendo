@@ -20,7 +20,7 @@ pub(crate) use meta::ask_for_meta;
 pub(crate) use meta::{ask_meta, meta_done, meta_write};
 pub(crate) use names::{name_at, named, names_said};
 pub(crate) use recap::{
-    keep_recap, recap_asked, recap_at, recap_auto, recap_tick, start_recap, title_job_answered,
+    agent_settle, keep_recap, recap_asked, recap_at, recap_auto, start_recap, title_job_answered,
 };
 pub use review::{
     REVIEW_CHORD, REVIEW_LINES, Review, Reviews, drop_old_review, parse_review, review_key,

@@ -197,6 +197,11 @@ digraph app {
     "core::agent::out::Out" [label="Out"];
     "core::agent::out::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_core::agent::settle" {
+    label="core::agent::settle";
+    "core::agent::settle::Settle" [label="Settle"];
+    "core::agent::settle::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_core::agent::start" {
     label="core::agent::start";
     "core::agent::start::Start" [label="Start"];
@@ -4631,11 +4636,11 @@ digraph app {
   "core::agent::asks::fn" -> "core::shared::At" [label="uses"];
   "core::agent::asks::fn" -> "core::titles::Msg" [label="uses"];
   "core::agent::board::Sub" -> "core::board_link::BoardWatch" [label="has"];
-  "core::agent::board::fn" -> "core::agent::lift::fn" [label="uses"];
   "core::agent::board::fn" -> "core::agent::out::Out" [label="uses"];
-  "core::agent::board::fn" -> "core::agent::Agent" [label="reads"];
   "core::agent::board::fn" -> "core::agent::Agent" [label="uses"];
+  "core::agent::board::fn" -> "core::agent::Msg" [label="uses"];
   "core::agent::board::fn" -> "core::board_link::msg::Msg" [label="uses"];
+  "core::agent::board::fn" -> "core::shared::At" [label="uses"];
   "core::agent::cmd::Cmd" -> "core::board_link::cmd::Cmd" [label="has"];
   "core::agent::cmd::Cmd" -> "core::board_link::cmd::Cmd" [label="uses"];
   "core::agent::cmd::Cmd" -> "core::chat_input::cmd::Cmd" [label="has"];
@@ -4691,6 +4696,17 @@ digraph app {
   "core::agent::out::fn" -> "core::agent::out::Out" [label="uses"];
   "core::agent::out::fn" -> "core::terms_io::Out" [label="uses"];
   "core::agent::out::fn" -> "core::terms_io::Said" [label="uses"];
+  "core::agent::settle::fn" -> "core::agent::board::fn" [label="uses"];
+  "core::agent::settle::fn" -> "core::agent::out::Out" [label="uses"];
+  "core::agent::settle::fn" -> "core::agent::settle::Settle" [label="reads"];
+  "core::agent::settle::fn" -> "core::agent::settle::Settle" [label="uses"];
+  "core::agent::settle::fn" -> "core::agent::Agent" [label="reads"];
+  "core::agent::settle::fn" -> "core::agent::Agent" [label="uses"];
+  "core::agent::settle::fn" -> "core::jobs::Out" [label="uses"];
+  "core::agent::settle::fn" -> "core::link::AgentLink" [label="reads"];
+  "core::agent::settle::fn" -> "core::names::Out" [label="uses"];
+  "core::agent::settle::fn" -> "core::shared::At" [label="uses"];
+  "core::agent::settle::fn" -> "core::titles::Out" [label="uses"];
   "core::agent::start::Start" -> "core::shared::Programs" [label="has"];
   "core::agent::view::fn" -> "core::app::chat_view::ChatView" [label="uses"];
   "core::agent::view::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
@@ -4702,7 +4718,6 @@ digraph app {
   "core::agent::view::fn" -> "core::transcript::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::asks::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::board::Sub" [label="uses"];
-  "core::agent::Agent" -> "core::agent::board::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::cmd::Cmd" [label="uses"];
   "core::agent::Agent" -> "core::agent::event::Heard" [label="uses"];
   "core::agent::Agent" -> "core::agent::event::To" [label="uses"];
@@ -4710,6 +4725,9 @@ digraph app {
   "core::agent::Agent" -> "core::agent::lift::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::out::Out" [label="uses"];
   "core::agent::Agent" -> "core::agent::out::fn" [label="uses"];
+  "core::agent::Agent" -> "core::agent::settle::Settle" [label="reads"];
+  "core::agent::Agent" -> "core::agent::settle::Settle" [label="uses"];
+  "core::agent::Agent" -> "core::agent::settle::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::start::Start" [label="reads"];
   "core::agent::Agent" -> "core::agent::start::Start" [label="uses"];
   "core::agent::Agent" -> "core::agent::view::fn" [label="uses"];
@@ -4752,6 +4770,7 @@ digraph app {
   "core::agent::Agent" -> "core::link::Out" [label="uses"];
   "core::agent::Agent" -> "core::names::Names" [label="has"];
   "core::agent::Agent" -> "core::names::Names" [label="uses"];
+  "core::agent::Agent" -> "core::names::Msg" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::attach::Attachment" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::questions::Pick" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::tool::ToolInfo" [label="reads"];
@@ -4783,6 +4802,7 @@ digraph app {
   "core::agent::Agent" -> "core::terms_io::fn" [label="uses"];
   "core::agent::Agent" -> "core::titles::Titles" [label="has"];
   "core::agent::Agent" -> "core::titles::Titles" [label="uses"];
+  "core::agent::Agent" -> "core::titles::Msg" [label="uses"];
   "core::agent::Agent" -> "core::transcript::thread::fn" [label="uses"];
   "core::agent::Agent" -> "core::transcript::threads::Threads" [label="has"];
   "core::agent::Agent" -> "core::transcript::threads::Threads" [label="reads"];
@@ -4790,6 +4810,7 @@ digraph app {
   "core::agent::Agent" -> "core::transcript::Msg" [label="uses"];
   "core::agent::Agent" -> "core::transcript::Out" [label="uses"];
   "core::agent::Agent" -> "core::transcript::fn" [label="uses"];
+  "core::agent::Msg" -> "core::agent::settle::Settle" [label="has"];
   "core::agent::Msg" -> "core::app::chat_view::msg::Msg" [label="has"];
   "core::agent::Msg" -> "core::board_link::msg::Msg" [label="has"];
   "core::agent::Msg" -> "core::board_link::msg::Msg" [label="uses"];
@@ -4940,11 +4961,9 @@ digraph app {
   "core::app::board::fn" -> "core::agent::out::Out" [label="uses"];
   "core::app::board::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::board::fn" -> "core::agent::Msg" [label="uses"];
-  "core::app::board::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::board::fn" -> "core::app::board_deliver::fn" [label="uses"];
   "core::app::board::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::board::fn" -> "core::app::commands::Commands" [label="uses"];
-  "core::app::board::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::board::fn" -> "core::app::App" [label="reads"];
   "core::app::board::fn" -> "core::app::App" [label="uses"];
   "core::app::board::fn" -> "core::app::side_info::fn" [label="uses"];
@@ -5907,7 +5926,6 @@ digraph app {
   "core::app::files_apply::moves::fn" -> "core::writes::msg::Msg" [label="uses"];
   "core::app::files::news::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::files::news::fn" -> "core::app::attention::fn" [label="uses"];
-  "core::app::files::news::fn" -> "core::app::board::fn" [label="uses"];
   "core::app::files::news::fn" -> "core::app::branch::fn" [label="uses"];
   "core::app::files::news::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::files::news::fn" -> "core::app::events::fn" [label="uses"];
@@ -5930,7 +5948,6 @@ digraph app {
   "core::app::files::news::fn" -> "core::app::version::fn" [label="uses"];
   "core::app::files::news::fn" -> "core::app::wake::fn" [label="uses"];
   "core::app::files::news::fn" -> "core::app::work::fn" [label="uses"];
-  "core::app::files::news::fn" -> "core::app::work::names::fn" [label="uses"];
   "core::app::files::news::fn" -> "core::app::work::recap::fn" [label="uses"];
   "core::app::files::news::fn" -> "core::app::worktree::fn" [label="uses"];
   "core::app::files::news::fn" -> "core::docs::msg::Msg" [label="uses"];
@@ -7906,7 +7923,6 @@ digraph app {
   "core::app::work::names::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::work::names::fn" -> "core::app::App" [label="reads"];
   "core::app::work::names::fn" -> "core::app::App" [label="uses"];
-  "core::app::work::names::fn" -> "core::app::work::title::fn" [label="uses"];
   "core::app::work::names::fn" -> "core::names::fn" [label="uses"];
   "core::app::work::names::fn" -> "core::names::Names" [label="reads"];
   "core::app::work::names::fn" -> "core::names::Msg" [label="uses"];
@@ -7917,6 +7933,7 @@ digraph app {
   "core::app::work::names::fn" -> "core::transcript::thread::fn" [label="uses"];
   "core::app::work::names::fn" -> "core::transcript::threads::Threads" [label="reads"];
   "core::app::work::names::fn" -> "core::transcript::Msg" [label="uses"];
+  "core::app::work::recap::fn" -> "core::agent::settle::Settle" [label="uses"];
   "core::app::work::recap::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::work::recap::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::work::recap::fn" -> "core::app::app_config::Config" [label="reads"];
@@ -7934,9 +7951,7 @@ digraph app {
   "core::app::work::recap::fn" -> "core::jobs::job::RecapJob" [label="uses"];
   "core::app::work::recap::fn" -> "core::jobs::Msg" [label="uses"];
   "core::app::work::recap::fn" -> "core::library::view::View" [label="reads"];
-  "core::app::work::recap::fn" -> "core::meta::Msg" [label="uses"];
   "core::app::work::recap::fn" -> "core::recaps::Msg" [label="uses"];
-  "core::app::work::recap::fn" -> "core::reviews::Msg" [label="uses"];
   "core::app::work::recap::fn" -> "core::shared::agent::Cmd" [label="uses"];
   "core::app::work::recap::fn" -> "core::shared::recap_input::RecapInput" [label="reads"];
   "core::app::work::recap::fn" -> "core::shared::recap_input::RecapInput" [label="uses"];
@@ -8160,7 +8175,6 @@ digraph app {
   "core::board_link::BoardLink" -> "core::board_link::cmd::Cmd" [label="uses"];
   "core::board_link::BoardLink" -> "core::board_link::cmd::BoardAsk" [label="uses"];
   "core::board_link::BoardLink" -> "core::board_link::msg::Msg" [label="uses"];
-  "core::board_link::BoardLink" -> "core::board_link::msg::Session" [label="has"];
   "core::board_link::BoardLink" -> "core::board_link::msg::Session" [label="uses"];
   "core::board_link::BoardLink" -> "core::board_link::msg::Out" [label="uses"];
   "core::board_link::BoardLink" -> "core::board_link::fn" [label="uses"];
@@ -9057,9 +9071,12 @@ digraph app {
   "core::jobs::Jobs" -> "core::shared::At" [label="uses"];
   "core::jobs::Msg" -> "core::jobs::job::RecapJob" [label="has"];
   "core::jobs::Msg" -> "core::meta::Msg" [label="has"];
+  "core::jobs::Msg" -> "core::meta::Msg" [label="uses"];
   "core::jobs::Msg" -> "core::recaps::Msg" [label="has"];
+  "core::jobs::Msg" -> "core::recaps::Msg" [label="uses"];
   "core::jobs::Msg" -> "core::recaps::News" [label="has"];
   "core::jobs::Msg" -> "core::reviews::Msg" [label="has"];
+  "core::jobs::Msg" -> "core::reviews::Msg" [label="uses"];
   "core::jobs::Cmd" -> "core::recaps::Cmd" [label="has"];
   "core::jobs::Out" -> "core::jobs::Cmd" [label="has"];
   "core::jobs::Out" -> "core::meta::Meta" [label="has"];
@@ -9588,12 +9605,14 @@ digraph app {
   "core::names::fn" -> "core::names::Asked" [label="uses"];
   "core::names::fn" -> "core::shared::items::Items" [label="uses"];
   "core::names::fn" -> "core::shared::items::Told" [label="reads"];
+  "core::names::fn" -> "core::shared::items::Told" [label="uses"];
   "core::names::fn" -> "core::shared::Item" [label="uses"];
   "core::names::Names" -> "core::names::fn" [label="uses"];
   "core::names::Names" -> "core::names::Asked" [label="has"];
   "core::names::Names" -> "core::names::Asked" [label="uses"];
   "core::names::Names" -> "core::names::Msg" [label="uses"];
   "core::names::Names" -> "core::names::Out" [label="uses"];
+  "core::names::Msg" -> "core::shared::items::Told" [label="has"];
   "core::nav::comments::Msg" -> "core::nav::comments::Seen" [label="has"];
   "core::nav::comments::Comments" -> "core::nav::comments::Seen" [label="reads"];
   "core::nav::comments::Comments" -> "core::nav::comments::Seen" [label="uses"];

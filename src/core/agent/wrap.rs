@@ -139,12 +139,6 @@ impl Msg {
         Msg::Board(board_link::Msg::Open { dir, repo })
     }
 
-    /// After a message: the board decides on the sessions as the group knows them now;
-    /// `offline`: no agent runs in this zendo (BOARD-1 to BOARD-3).
-    pub fn board_tick(offline: bool) -> Msg {
-        Msg::Board(board_link::Msg::Tick { offline })
-    }
-
     /// The user asked a question: the fuse of the board starts again (BOARD-37).
     pub fn user_asked() -> Msg {
         Msg::Board(board_link::Msg::UserAsked)

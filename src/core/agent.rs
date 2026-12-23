@@ -11,6 +11,7 @@ mod input;
 mod lift;
 mod out;
 mod reads;
+mod settle;
 mod start;
 mod terms;
 mod view;
@@ -19,6 +20,7 @@ pub use board::Sub;
 pub use cmd::Cmd;
 pub use event::Heard;
 pub use out::{InputOut, Out};
+pub use settle::Settle;
 pub use start::Start;
 
 use crate::core::app::{ChatView, Hold, Threads, ViewMsg};
@@ -91,6 +93,9 @@ pub enum Msg {
     Chat(ChatMsg),
     /// An event of the agent process, which the group gives to the child that owns it (ACT-2).
     Event(agent::Event),
+    /// After a message: the group asks for a due name or title, starts the next job of the agent
+    /// and ticks its board, with what the root knows (`Settle`) (COMP-3, COMP-7).
+    Settle(Settle),
     /// The question of the thread `key` did not go to the agent: the write of a note that it
     /// reads failed, for the reason `why`, which names the note (COMMAND-7).
     QuestionNotSent {
@@ -162,7 +167,7 @@ impl Agent {
                 let outs = hold::update(&mut self.hold, msg);
                 self.hold_said(outs, at, out);
             }
-            Msg::Board(board_link::Msg::Tick { offline }) => board::tick(self, offline, out),
+            Msg::Settle(s) => settle::settle(self, s, at, out),
             Msg::Board(msg) => out.extend(
                 self.board
                     .update(msg)

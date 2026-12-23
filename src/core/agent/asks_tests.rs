@@ -5,6 +5,7 @@ use crate::core::shared::Programs;
 use crate::core::shared::TitleJob;
 use crate::core::shared::agent;
 use crate::core::shared::agent::api::Api;
+use crate::core::shared::items::Told;
 use crate::core::{jobs, link, names, titles};
 use crate::testing;
 use std::path::PathBuf;
@@ -233,7 +234,11 @@ fn check() -> Msg {
     Msg::Names(names::Msg::Check {
         n: 0,
         id: "c".into(),
-        size: 100,
+        told: Told {
+            asked: true,
+            complete: true,
+            size: 100,
+        },
         busy: None,
         now: testing::now().instant,
     })

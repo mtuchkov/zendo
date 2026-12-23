@@ -5,7 +5,7 @@ use super::{
 use crate::core::app::{Commands, chat, cmd, events, info, work};
 use crate::core::recaps::Msg as RecapsMsg;
 use crate::core::shared::TitleJob;
-use crate::core::{agent, app, jobs, meta as core_meta, reviews};
+use crate::core::{agent, jobs};
 use crate::text::fnv;
 use std::path::{Path, PathBuf};
 
@@ -88,8 +88,8 @@ fn auto_candidates(app: &App, counted: Option<&Path>) -> Vec<(String, Option<Str
         .collect()
 }
 
-/// The time at which an automatic recap can start, while the agent is idle and a file was
-/// worked on in the last week.
+/// The time at which an automatic recap can start, while the agent is idle, as the agent group
+/// knows, and a file was worked on in the last week.
 pub(crate) fn recap_at(app: &App) -> Option<Instant> {
     let week = chrono::Duration::days(7);
     let worked = app
@@ -97,43 +97,27 @@ pub(crate) fn recap_at(app: &App) -> Option<Instant> {
         .files
         .values()
         .any(|f| f.worked_at.is_some_and(|t| app.now.local - t < week));
-    let ready = !app.cfg.offline && app.agent.idle() && (worked || work::visit_counts(app));
+    let ready = !app.cfg.offline && (worked || work::visit_counts(app));
     ready.then(|| app.agent.recap_at(app.now.instant)).flatten()
 }
 
-/// Called on every tick: start a requested recap, or an automatic one when all is idle. A
-/// question for a name does not wait for the turns of the chat (NAMES-1).
-pub(crate) fn recap_tick(app: &mut App, cmds: &mut Commands) {
-    // A title does not wait for the user: the agent starts for it, where no API answers
-    // (FLOAT-18, FLOAT-19, NAMES-16).
+/// After a message: a title does not wait for the user, so the agent starts for it where no light
+/// model answers (FLOAT-18, FLOAT-19, NAMES-16); then the agent group asks for a due title or name,
+/// starts the next job of the agent and ticks its board, with what the root knows: the open float,
+/// the agent sessions with no name, and whether zendo is offline (WORK-2, WORK-9, NAMES-1).
+pub(crate) fn agent_settle(app: &mut App, cmds: &mut Commands) {
     if title::wants_title(app) {
         chat::ensure_agent_for_titles(app, cmds);
     }
-    if !app.agent.takes_job() {
-        return;
-    }
-    let idle = app.agent.idle();
-    if idle
-        && (app::agent_step(
-            app,
-            cmds,
-            agent::Msg::Jobs(jobs::Msg::Reviews(reviews::Msg::Next)),
-        ) || app::agent_step(
-            app,
-            cmds,
-            agent::Msg::Jobs(jobs::Msg::Meta(core_meta::Msg::Next)),
-        ))
-    {
-        return;
-    }
-    if title::title_tick(app, cmds) || names::name_tick(app, cmds) || !idle {
-        return;
-    }
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Jobs(jobs::Msg::Recaps(RecapsMsg::Next)),
-    );
+    let settle = agent::Settle {
+        float: app
+            .docs
+            .float_opened()
+            .map(|opened| (opened, app.docs.edit_text())),
+        unnamed: names::unnamed(app),
+        offline: app.cfg.offline,
+    };
+    events::agent_msg(app, cmds, agent::Msg::Settle(settle));
 }
 
 /// Ask the agent for the recap of `input`.

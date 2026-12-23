@@ -1,6 +1,6 @@
 use super::{
-    Asked, Item, Items, MESSAGE_CHARS, MESSAGES, Msg, Names, Out, STEP_TIME, content, conversation,
-    due, pick, told,
+    Asked, Item, Items, MESSAGE_CHARS, MESSAGES, Msg, Names, Out, STEP_TIME, Told, content,
+    conversation, due, pick, told,
 };
 use crate::core::app::ToolUse;
 use crate::core::shared::items;
@@ -58,30 +58,27 @@ fn told_needs_a_question_and_a_complete_agent_message() {
     let q = Item::User("fix the parser".into());
     let m = Item::Agent("I look at the lexer.".into());
     assert_eq!(
-        told(&Items::from_iter([q.clone()]), true),
+        told(Items::from_iter([q.clone()]).told(true)),
         None,
         "no agent message"
     );
     assert_eq!(
-        told(&Items::from_iter([m.clone()]), false),
+        told(Items::from_iter([m.clone()]).told(false)),
         None,
         "no question"
     );
     assert_eq!(
-        told(&Items::from_iter([q.clone(), m.clone()]), true),
+        told(Items::from_iter([q.clone(), m.clone()]).told(true)),
         None,
         "the message still streams"
     );
     assert_eq!(
-        told(&Items::from_iter([q.clone(), m.clone()]), false),
+        told(Items::from_iter([q.clone(), m.clone()]).told(false)),
         Some(34),
         "the turn ended"
     );
     assert_eq!(
-        told(
-            &Items::from_iter([q.clone(), m.clone(), tools(&["Read a.rs"])]),
-            true
-        ),
+        told(Items::from_iter([q.clone(), m.clone(), tools(&["Read a.rs"])]).told(true)),
         Some(43),
         "a tool call ends the message; its title counts"
     );
@@ -140,7 +137,11 @@ fn the_names_ask_when_a_question_is_due() {
     let check = |size, now| Msg::Check {
         n: 1,
         id: "s".into(),
-        size,
+        told: Told {
+            asked: true,
+            complete: true,
+            size,
+        },
         busy: Some(t0),
         now,
     };
