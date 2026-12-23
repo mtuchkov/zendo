@@ -79,8 +79,8 @@ fn a_path_in_an_attribute_is_short() {
 // of the same module joins a private `use` item of that module.
 #[test]
 fn a_path_in_a_use_stays_and_its_name_serves_the_paths() {
-    let text = "use crate::core::docs::Docs as Group;\nuse std::path::Path;\npub use crate::core::library::Library;\n\nfn f(_: &std::path::PathBuf, _: &std::path::Path) -> crate::core::docs::Docs {\n    use crate::core::tree::FileTree;\n    Group::default()\n}\n";
-    let want = "use crate::core::docs::Docs as Group;\nuse std::path::{Path, PathBuf};\npub use crate::core::library::Library;\n\nfn f(_: &PathBuf, _: &Path) -> Group {\n    use crate::core::tree::FileTree;\n    Group::default()\n}\n";
+    let text = "use crate::core::docs::Docs as Group;\nuse std::path::Path;\npub use crate::core::docs::library::Library;\n\nfn f(_: &std::path::PathBuf, _: &std::path::Path) -> crate::core::docs::Docs {\n    use crate::core::docs::tree::FileTree;\n    Group::default()\n}\n";
+    let want = "use crate::core::docs::Docs as Group;\nuse std::path::{Path, PathBuf};\npub use crate::core::docs::library::Library;\n\nfn f(_: &PathBuf, _: &Path) -> Group {\n    use crate::core::docs::tree::FileTree;\n    Group::default()\n}\n";
     assert_eq!(after(text, "crate::core::app"), want);
 }
 
@@ -96,11 +96,11 @@ fn the_rewrite_keeps_the_layout_of_the_rest_of_a_file() {
 // Issue #304: a second run of the rewrite changes nothing.
 #[test]
 fn a_second_run_changes_nothing() {
-    let text = "use std::fmt;\n\nfn f() -> crate::core::docs::News {\n    let _ = std::fs::read(\"a\");\n    assert!(crate::core::app::Msg::Docs(crate::core::docs::News::Library(crate::core::library::News::Seen)).is_docs());\n    crate::core::docs::News::Large\n}\n";
-    let once = after(text, "crate::core::tree");
+    let text = "use std::fmt;\n\nfn f() -> crate::core::docs::News {\n    let _ = std::fs::read(\"a\");\n    assert!(crate::core::app::Msg::Docs(crate::core::docs::News::Library(crate::core::docs::library::News::Seen)).is_docs());\n    crate::core::docs::News::Large\n}\n";
+    let once = after(text, "crate::core::docs::tree");
     assert_ne!(once, text);
     assert!(
-        rewrite(&once, &module("crate::core::tree"), &known()).is_none(),
+        rewrite(&once, &module("crate::core::docs::tree"), &known()).is_none(),
         "the second run changed:\n{once}"
     );
 }

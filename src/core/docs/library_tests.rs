@@ -1938,13 +1938,25 @@ fn an_answer_that_refused_the_file_asks_for_no_load() {
 }
 
 /// The files of the docs group itself under `src/core`: `docs/mod.rs` and its private parts, not
-/// the files of the children that it declares `pub mod`.
+/// the files of its children. A child is a module that `mod.rs` declares with a visibility other
+/// than private or `pub(self)`, the rule of `pillars::declared` of `tests/governance`, which this
+/// crate cannot call.
 fn group_files() -> Vec<String> {
     let docs = path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/core/docs");
-    let text = fs::read_to_string(docs.join("mod.rs")).unwrap();
-    let children: Vec<&str> = text
-        .lines()
-        .filter_map(|l| l.strip_prefix("pub mod ")?.strip_suffix(';'))
+    let file = syn::parse_file(&fs::read_to_string(docs.join("mod.rs")).unwrap()).unwrap();
+    let children: Vec<String> = file
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            syn::Item::Mod(m) => match &m.vis {
+                syn::Visibility::Public(_) => Some(m.ident.to_string()),
+                syn::Visibility::Restricted(r) if !r.path.is_ident("self") => {
+                    Some(m.ident.to_string())
+                }
+                _ => None,
+            },
+            _ => None,
+        })
         .collect();
     fs::read_dir(&docs)
         .unwrap()
@@ -1954,7 +1966,7 @@ fn group_files() -> Vec<String> {
         .filter(|p| {
             !children
                 .iter()
-                .any(|c| p.file_stem().is_some_and(|s| s == *c))
+                .any(|c| p.file_stem().is_some_and(|s| s == c.as_str()))
         })
         .map(|p| format!("docs/{}", p.file_name().unwrap().to_string_lossy()))
         .collect()
