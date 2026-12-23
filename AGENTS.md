@@ -155,9 +155,10 @@ Rules:
   `tests/graph-baseline.toml` counts the items. In CI, `.githooks/baseline-check.sh --base` fails
   on a new exception, a changed end or field, a changed reason (but the text of the reason of an
   item of `[numbers]`), or a new program or call without its line, on an end that is not new where
-  the end has to be new (an issue that an exception of the base names, or a date before the base
-  or after the day of the head), and on a pull request that closes an issue that an exception
-  still names. `.githooks/exception-issues.sh` fails while an exception names a closed issue.
+  the end has to be new (an issue that an exception of the base names, or a date before the date
+  of the base or more than one day after the day of the head commit, in UTC), and on a pull
+  request that closes an issue that an exception still names. `.githooks/exception-issues.sh`
+  fails while an exception names a closed issue.
 - CI checks the GitHub workflows with `actionlint`. The agent shall run `actionlint` before it
   commits a change of `.github/workflows/`.
 
