@@ -22,7 +22,7 @@ feature that the user sees. The core part of a pillar keeps CORE-1.
 
 | Pillar | What the user sees | Folder (Design) |
 | ------ | ------------------ | --------------- |
-| Documents | The note, the tabs, the file tree, find, the backups | `documents` |
+| Documents | The note, the tabs, the file tree, find, the backups | `docs` |
 | Agent | The chat, the sessions, the terminals, the board | `agent` |
 | Code navigation | The jumps, the hover, the occurrences | `codenav` |
 | Screen and input | The panes, the keys, the mouse, the status bar, the theme | `screen` |

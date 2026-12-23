@@ -84,9 +84,9 @@ The milestone is accepted when these acceptance tests of the specification pass:
 
 | Open item | Affected | Needed from |
 | --------- | -------- | ----------- |
-| Are the folder names `documents`, `agent`, `codenav`, `screen`, `machine` and `media` right? Default: yes. | PILLAR-1 | User, with the diff of `project-structure.toml` |
-| Where does the quit go: the `leaving` group, `ending`, `background` (the background processes of the chat) and `agent_log` (the log of the agent)? Default: they stay in place until the user decides; the proposal is the root folder `app` for `leaving` and `ending`, and Agent for `background` and `agent_log`. | PILLAR-1, PILLAR-13 | User |
-| A component whose parent is the root today, such as `base_pick`, `copies` or `status`: does it become a child of a group in its pillar, so that the root holds one model for each pillar? Default: yes, in the move of its pillar. | PILLAR-4 | User |
+| The folder names: `docs` (the user, 2026-12-22), `agent`, `codenav`, `screen`, `machine` and `media`. Decided: yes, auto-approved for the final review of the user. | PILLAR-1 | User, with the diff of `project-structure.toml` |
+| Where does the quit go: the `leaving` group, `ending`, `background` (the background processes of the chat) and `agent_log` (the log of the agent)? Decided (auto-approved for the final review of the user): the root folder `app` for `leaving` and `ending`, and Agent for `background` and `agent_log`. | PILLAR-1, PILLAR-13 | User |
+| A component whose parent is the root today, such as `base_pick`, `copies` or `status`: does it become a child of a group in its pillar, so that the root holds one model for each pillar? Decided: no; it moves into the folder of its pillar and the root keeps holding its model, because ADR 0048 (rule 3) adds no group only for the rules. Auto-approved for the final review of the user. | PILLAR-4 | User |
 | The views of `ui` and the parts of `app` that serve one pillar: do they move into that pillar? Default: yes, in the move of the pillar. | PILLAR-1, PILLAR-7 | User |
 | A handler that does the commands of more than one pillar: `perform_docs`, `perform_settings`, `perform_forks`. Default: it splits by owner in the moves, and stays in the listed pillar until then. | PILLAR-12 | User |
 | A helper that names no pillar and that one pillar calls: `uncovered` (only `perform_settings`), `block_sum` (only the handlers of `large`). Default: `uncovered` goes with its caller; `block_sum` is a digest, so it stays in the file layer. | PILLAR-12 | User |
