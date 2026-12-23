@@ -5,7 +5,7 @@ use crate::core::app::msg::Msg;
 use crate::core::app::{chat, modes, side_chat, step};
 use crate::core::shared::settings::Settings;
 use crate::core::shared::state::State;
-use crate::core::{agent as core_agent, docs, link, side_chats};
+use crate::core::{agent as core_agent, docs, side_chats};
 use crate::core::{fonts as core_fonts, look};
 use crate::testing;
 use crate::text::session_ids as ids;
@@ -120,15 +120,15 @@ fn a_broken_strict_setting_turns_its_light_model_off() {
         );
         let cmds = step::update(
             &mut app,
-            Msg::agent(link::News::ApiFound {
-                names: Some(api.clone()),
-                hints: Some(api.clone()),
-            }),
+            Msg::agent(core_agent::Msg::light_found(
+                Some(api.clone()),
+                Some(api.clone()),
+            )),
             testing::now(),
         );
         let checks = cmds
             .iter()
-            .any(|c| matches!(c, Cmd::Agent(core_agent::Cmd::Link(link::Cmd::CheckApi(_)))));
+            .any(|c| matches!(c, Cmd::Agent(c) if c.checks_light()));
         assert_eq!((checks, app.rekey.api().is_some()), (names, hints), "{off}");
     }
 }

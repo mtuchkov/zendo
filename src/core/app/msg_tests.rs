@@ -1,7 +1,7 @@
 //! The constructors of the messages of the docs group and of the agent group (COMP-5).
 use crate::core::app::Msg;
 use crate::core::chat_input::{Msg as ChatMsg, News};
-use crate::core::{agent, board_link, docs, editor, link, side_chats, terms_io, work};
+use crate::core::{agent, docs, editor, side_chats, terms_io, work};
 
 // COMP-5: the root wraps the news of a child of the docs group, or the news of the group, into
 // its message for the group.
@@ -38,19 +38,9 @@ fn the_answers_of_the_agent_group_are_a_message_of_the_root() {
         Msg::Agent(agent::Msg::Sides(side_chats::Msg::Told(_)))
     ));
     assert!(matches!(
-        Msg::agent(agent::Msg::Board(board_link::Msg::Quit)),
-        Msg::Agent(agent::Msg::Board(board_link::Msg::Quit))
-    ));
-    assert!(matches!(
         Msg::agent(terms_io::News::Screens(Vec::new())),
         Msg::Agent(agent::Msg::Terms(terms_io::Msg::News(
             terms_io::News::Screens(_)
         )))
-    ));
-    assert!(matches!(
-        Msg::agent(link::News::ApiChecked(None)),
-        Msg::Agent(agent::Msg::Link(link::Msg::News(link::News::ApiChecked(
-            None
-        ))))
     ));
 }

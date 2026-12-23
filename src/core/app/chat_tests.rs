@@ -8,7 +8,7 @@ use crate::core::app::{
 use crate::core::chat_input::Cmd as ChatCmd;
 use crate::core::chat_input::window;
 use crate::core::shared::agent::Attachment;
-use crate::core::{agent, agent as core_agent, images, transcript};
+use crate::core::{agent, agent as core_agent, transcript};
 use std::path::PathBuf;
 
 // CLAUDE-59, CLAUDE-60: the root takes what leaves the chat input as the value that its caller
@@ -100,10 +100,7 @@ fn background_changes_go_to_the_input_of_their_session() {
     events::agent_msg(
         &mut a,
         &mut cmds,
-        core_agent::Msg::Images(images::Msg::Answer {
-            path: img.clone(),
-            answer: "red car".into(),
-        }),
+        core_agent::Msg::image_named(img.clone(), "red car".into()),
     );
     assert_eq!(
         a.agent.input_text(side_info::input_slot(&a)),

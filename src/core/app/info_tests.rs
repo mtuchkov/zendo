@@ -32,18 +32,17 @@ fn the_root_fills_the_names_in_what_the_components_say() {
 // limit, 60 s for a command that is no `npx`; the status bar wakes 1 ms past the limit.
 #[test]
 fn the_agent_is_late_only_past_its_limit() {
-    use crate::core::link;
     use std::time::Duration;
     let mut app = tests::app();
     app.cfg.agent = "claude-code-acp".into();
     let (asked, limit) = (app.now.instant, Duration::from_secs(60));
-    let start = link::Msg::Start {
-        command: "agent".into(),
-        env: Default::default(),
-        root: "/r".into(),
-        log: "/r/log".into(),
-    };
-    events::agent_msg(&mut app, &mut Commands::default(), agent::Msg::Link(start));
+    let start = agent::Msg::start_agent(
+        "agent".into(),
+        Default::default(),
+        "/r".into(),
+        "/r/log".into(),
+    );
+    events::agent_msg(&mut app, &mut Commands::default(), start);
     assert_eq!(
         super::agent_late_at(&app),
         Some(asked + limit + Duration::from_millis(1))

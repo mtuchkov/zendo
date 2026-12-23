@@ -1,5 +1,7 @@
 //! The commands of the children of the agent group (COMP-5, COMP-6).
 
+#[cfg(test)]
+use crate::core::shared::agent;
 use crate::core::terms_io::TermCmd;
 use crate::core::{board_link, chat_input, jobs, link, side_chats};
 
@@ -25,4 +27,30 @@ pub enum Cmd {
     /// A command of the jobs of the agent: the read of the input of a recap, which the jobs hear
     /// back in their `News` (WORK-12).
     Jobs(jobs::Cmd),
+}
+
+/// What a command of the group carries, for the tests of the root, which name no type of a child
+/// of the group (COMP-2, COMP-4).
+#[cfg(test)]
+impl Cmd {
+    /// The command for the agent process that this command carries (ADR 0008).
+    pub fn to_agent(&self) -> Option<&agent::Cmd> {
+        match self {
+            Cmd::Link(link::Cmd::Agent(cmd)) => Some(cmd),
+            _ => None,
+        }
+    }
+
+    /// The words of the question to the light model that this command carries (NAMES-15).
+    pub fn light_prompt(&self) -> Option<&str> {
+        match self {
+            Cmd::Link(link::Cmd::AskApi { prompt, .. }) => Some(prompt),
+            _ => None,
+        }
+    }
+
+    /// The command checks the login of the light model (NAMES-21).
+    pub fn checks_light(&self) -> bool {
+        matches!(self, Cmd::Link(link::Cmd::CheckApi(_)))
+    }
 }

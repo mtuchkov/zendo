@@ -1,11 +1,11 @@
 //! The messages of the agent group in the root (COMP-3, COMP-7).
 use super::agent_msg;
+use crate::core::agent;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::{Cmd, Commands, step};
 use crate::core::shared::agent::Cmd as AgentCmd;
 use crate::core::shared::agent::api::Api;
-use crate::core::{agent, link};
 use crate::testing;
 
 // NAMES-15, NAMES-16 (#314): the root only asks the group for a name; with no light model the group
@@ -25,9 +25,8 @@ fn an_ask_of_the_root_goes_to_the_light_model_or_to_a_throwaway_session() {
     let ask = || agent::Msg::ask_name(0, "s".into(), "which name".into());
     agent_msg(&mut app, &mut cmds, ask());
     assert!(
-        matches!(&cmds.link[..], [Cmd::Agent(agent::Cmd::Link(link::Cmd::Agent(
-            AgentCmd::Prompt { key, text, .. }
-        )))] if key == "(recap) name 1" && text == "which name"),
+        matches!(&cmds.link[..], [Cmd::Agent(c)]
+            if matches!(c.to_agent(), Some(AgentCmd::Prompt { key, text, .. }) if key == "(recap) name 1" && text == "which name")),
         "{:?}",
         cmds.link
     );
@@ -37,12 +36,12 @@ fn an_ask_of_the_root_goes_to_the_light_model_or_to_a_throwaway_session() {
         effort: None,
         env: Default::default(),
     };
-    let checked = Msg::agent(link::News::ApiChecked(Some(api)));
+    let checked = Msg::agent(agent::Msg::light_checked(Some(api)));
     step::update(&mut app, checked, testing::now());
     cmds.link.clear();
     agent_msg(&mut app, &mut cmds, ask());
     assert!(
-        matches!(&cmds.link[..], [Cmd::Agent(agent::Cmd::Link(link::Cmd::AskApi { prompt, .. }))] if prompt == "which name"),
+        matches!(&cmds.link[..], [Cmd::Agent(c)] if c.light_prompt() == Some("which name")),
         "{:?}",
         cmds.link
     );

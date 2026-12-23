@@ -5,7 +5,7 @@ use crate::core::app::new::tests;
 use crate::core::app::{At, Msg, events, files_apply, step};
 use crate::core::shared::session;
 use crate::core::shared::session::{Fact, State};
-use crate::core::{agent, docs, editor, link, terms_io};
+use crate::core::{agent, docs, editor, terms_io};
 use crate::keys;
 use crate::keys::{KeyConfig, Pane};
 use crate::text::ink::Place;
@@ -60,15 +60,13 @@ fn the_spinner_of_the_session_turns_since_zendo_started() {
 fn the_spinner_of_the_start_of_the_agent_turns_since_the_last_edit() {
     let mut app = tests::app();
     let edit = app.now.instant + Duration::from_secs(7);
-    let start = link::Msg::Start {
-        command: "npx claude-code-acp".into(),
-        env: Default::default(),
-        root: "/r".into(),
-        log: "/r/log".into(),
-    };
-    step::run(&mut app, |a, c| {
-        events::agent_msg(a, c, agent::Msg::Link(start))
-    });
+    let start = agent::Msg::start_agent(
+        "npx claude-code-acp".into(),
+        Default::default(),
+        "/r".into(),
+        "/r/log".into(),
+    );
+    step::run(&mut app, |a, c| events::agent_msg(a, c, start));
     // The edit comes in a step at its time: the editor takes the time of the step (MSG-3).
     let at = At {
         instant: edit,

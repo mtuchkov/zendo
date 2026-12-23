@@ -7,20 +7,19 @@ use crate::core::app::{ALL_KEY, chat, events, step};
 use crate::core::shared::agent;
 use crate::core::shared::board;
 use crate::core::transcript::session_key;
-use crate::core::{agent as core_agent, link, side_chats, transcript};
+use crate::core::{agent as core_agent, side_chats, transcript};
 use crate::text::session_ids as ids;
 
 /// The prompts and the forks that the commands send to the agent: `F` for a fork, else the text.
 fn to_agent(cmds: &[Cmd]) -> Vec<String> {
     cmds.iter()
         .filter_map(|c| match c {
-            Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(agent::Cmd::Fork {
-                key, ..
-            }))) => Some(format!("F {key}")),
-            Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(agent::Cmd::Prompt {
-                text,
-                ..
-            }))) => Some(text.clone()),
+            Cmd::Agent(c) => c.to_agent(),
+            _ => None,
+        })
+        .filter_map(|c| match c {
+            agent::Cmd::Fork { key, .. } => Some(format!("F {key}")),
+            agent::Cmd::Prompt { text, .. } => Some(text.clone()),
             _ => None,
         })
         .collect()
