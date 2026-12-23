@@ -742,6 +742,17 @@ fn a_number_that_goes_down_with_another_reason_needs_no_line() {
         .replace("reason = \"b\"", "reason = \"b, one left\"");
     write(&dir, "tests/graph-baseline.toml", &text);
     passes(&check_with_body(&dir, ""));
+    // A field more is a change of the item, which the user approves (review round 4, N-2).
+    let field = text.replace(
+        "tea_b = { reason = \"b, one left\", issue = 187 }",
+        "tea_b = { reason = \"b, one left\", issue = 187, scope = \"x\" }",
+    );
+    write(&dir, "tests/graph-baseline.toml", &field);
+    fails_with(
+        &check_with_body(&dir, ""),
+        "numbers.tea_b of tests/graph-baseline.toml has the fields",
+    );
+    passes(&check_with_body(&dir, "Exception approved: numbers.tea_b"));
     // Its end is a change that the user approves, as in each table.
     let text = text.replace(
         "tea_b = { reason = \"b, one left\", issue = 187 }",
@@ -1511,6 +1522,71 @@ fn a_held_item_with_another_reason_needs_its_approval() {
     fails_with(
         &check_with_body(&dir, ""),
         "own_writes.src/a/out.rs of tests/lists-baseline.toml has the reason \"another\", and the base has \"the sound\"",
+    );
+}
+
+#[test]
+fn a_number_with_a_literal_reason_rewords_it_with_no_line() {
+    // #363, review round 4, N-2: a reason in literal quotes is a reason too.
+    let base = GRAPH_229.replace("tea_b = { reason = \"b\"", "tea_b = { reason = 'b'");
+    let dir = repo_with(
+        "burn-down-literal",
+        &[
+            ("tests/graph-baseline.toml", &base),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    );
+    let text = base
+        .replace("tea_b = 2\n", "tea_b = 1\n")
+        .replace("reason = 'b'", "reason = 'b, one left'");
+    write(&dir, "tests/graph-baseline.toml", &text);
+    passes(&check_with_body(&dir, ""));
+}
+
+#[test]
+fn a_held_item_that_drops_a_whole_list_needs_no_line() {
+    // #363, review round 4, N-1: a program or a call that leaves needs no line, also when its
+    // whole field leaves, as the first of two lists at the start of the item.
+    let base = "# The lists.\n[system_calls]\n\"src/a/out.rs\" = { programs = [], calls = [\"rustix::fs::OFlags\"], reason = \"the output\", by_design = \"2026-11-20\" }\n";
+    let dir = repo_with(
+        "held-drop-list",
+        &[
+            ("tests/lists-baseline.toml", base),
+            ("src/a/out.rs", OUT),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    );
+    let dropped = base.replace("programs = [], ", "");
+    write(&dir, "tests/lists-baseline.toml", &dropped);
+    commit(&dir, "drop programs");
+    passes(&check_with_body(&dir, ""));
+    let dir = repo_calls("held-drop-calls");
+    let dropped = CALLS.replace(
+        "calls = [\"rustix::fs::OFlags\", \"rustix::fs::fcntl_getfl\"], ",
+        "",
+    );
+    write(&dir, "tests/lists-baseline.toml", &dropped);
+    commit(&dir, "drop calls");
+    passes(&check_with_body(&dir, ""));
+}
+
+#[test]
+fn a_held_item_whose_reason_moves_needs_its_approval() {
+    // #363, review round 4, N-3: in place as on a move, the fields keep their order as written,
+    // also the place of the reason; its text alone is free in [numbers].
+    let dir = repo_own("held-order");
+    write(
+        &dir,
+        "tests/lists-baseline.toml",
+        &OWN.replace(
+            "{ reason = \"the sound\", by_design = \"2026-11-20\" }",
+            "{ by_design = \"2026-11-20\", reason = \"the sound\" }",
+        ),
+    );
+    commit(&dir, "order");
+    fails_with(
+        &check_with_body(&dir, ""),
+        "own_writes.src/a/out.rs of tests/lists-baseline.toml has the fields",
     );
 }
 

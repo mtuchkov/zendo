@@ -201,20 +201,27 @@ calls() {
 
 # The rest of each named exception of the TOML file $1, one `table.name<TAB>rest` on each line:
 # its inline table after the key, without the fields $2 (names joined by `|`, each a list or a
-# string) and without the blanks outside its strings, so that two items with the same fields in
-# the same order and the same form but those have the same rest. The fields are found on the line
-# with the text of each string blanked.
+# string), with the field $3, if any, kept as `@` in its place but its value, and without the
+# blanks outside its strings, so that two items with the same fields in the same order and the
+# same form but those have the same rest. The fields are found on the line with the text of each
+# string blanked.
 rests() {
-	awk -v drop="$2" "$ITEM"'
-		table != "" && /^[ \t]*("[^"]+"|[A-Za-z0-9_.:-]+)[ \t]*=/ {
-			b = blank($0)
-			line = $0
-			field = "[{,][ \t]*(" drop ")[ \t]*=[ \t]*(\\[[^]]*\\]|\"[^\"]*\"|\047[^\047]*\047)"
-			while (match(b, field)) {
-				keep = substr(b, RSTART, 1)
+	awk -v drop="$2" -v hide="${3:-}" "$ITEM"'
+		function field(names) {
+			return "[{,][ \t]*(" names ")[ \t]*=[ \t]*(\\[[^]]*\\]|\"[^\"]*\"|\047[^\047]*\047)"
+		}
+		function cut(pattern, put) {
+			while (match(b, pattern)) {
+				keep = substr(b, RSTART, 1) put
 				b = substr(b, 1, RSTART - 1) keep substr(b, RSTART + RLENGTH)
 				line = substr(line, 1, RSTART - 1) keep substr(line, RSTART + RLENGTH)
 			}
+		}
+		table != "" && /^[ \t]*("[^"]+"|[A-Za-z0-9_.:-]+)[ \t]*=/ {
+			b = blank($0)
+			line = $0
+			cut(field(drop), "")
+			if (hide != "") cut(field(hide), "@")
 			from = index(b, "=") + 1
 			to = 0
 			for (i = length(b); i > 0 && !to; i--) if (substr(b, i, 1) == "}") to = i
@@ -222,8 +229,8 @@ rests() {
 			for (i = from; i <= to; i++) {
 				if (substr(b, i, 1) !~ /[ \t]/) rest = rest substr(line, i, 1)
 			}
-			gsub(/\{,/, "{", rest)
 			gsub(/,,+/, ",", rest)
+			gsub(/\{,/, "{", rest)
 			gsub(/,\}/, "}", rest)
 			print table "." item($0) "\t" rest
 		}
@@ -302,7 +309,7 @@ gather() {
 		reasons "$work/base" >>"$work/base-reasons"
 		calls "$work/base" >>"$work/base-calls"
 		rests "$work/base" 'programs|calls' >>"$work/base-rests"
-		rests "$work/base" 'programs|calls|reason' >>"$work/base-fields"
+		rests "$work/base" 'programs|calls' reason >>"$work/base-fields"
 		names "$work/base" | f="$file" awk '{ sub(/\..*/, ""); print $0, ENVIRON["f"] }' | sort -u >>"$work/base-tables"
 	done <"$work/base-files"
 	cut -d . -f 2- "$work/base-names" >"$work/base-held"
@@ -601,9 +608,10 @@ beyond() {
 # The check of the exception $1 of the file $2 that the base held, in each table (#229; AGENTS.md,
 # Code: a new program needs the approval of the user): another end, or a program or a call that
 # the base did not name, passes only approved with a new end; another reason, or another rest of
-# the item (a field more or less, another value, order or form), passes approved with the end of
-# the base. A program or a call that leaves needs no line, and an item of [numbers] changes its
-# reason freely: its number has a gate of its own, it does not rise.
+# the item as written (a field more or less, another value, another order of the fields, the place
+# of the reason too, or another form), passes approved with the end of the base. A program or a
+# call that leaves, also with its whole field, needs no line, and an item of [numbers] changes the
+# text of its reason freely: its number has a gate of its own, it does not rise.
 changed() {
 	now=$(end_of "$1")
 	before=$(base_end "$1")
@@ -684,7 +692,7 @@ check_file() {
 	reasons "$file" >"$work/reasons"
 	calls "$file" >"$work/calls"
 	rests "$file" 'programs|calls' >"$work/rests"
-	rests "$file" 'programs|calls|reason' >"$work/fields"
+	rests "$file" 'programs|calls' reason >"$work/fields"
 	while read -r key value; do
 		was=$(was "$file" "$key")
 		if [ -n "$was" ] && [ "$key" = governance_exceptions ]; then
