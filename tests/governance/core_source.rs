@@ -1005,6 +1005,20 @@ fn the_neighbors_of_a_child_of_a_pillar_are_checked() {
     );
 }
 
+// COMP-2 (#363): a visibility restricted to the group (`pub(in crate::core::docs)`) names no item,
+// so it names no neighbour; a path in the code does.
+#[test]
+fn a_visibility_names_no_neighbor() {
+    let text = "pub(in crate::core::docs) fn f() {}\npub(in crate::core::docs) struct S;\n\
+                fn g() -> crate::core::docs::Msg { todo!() }\n";
+    let module: Vec<String> = ["core", "docs", "tabs"].map(str::to_string).into();
+    let found = paths::named(text, &module);
+    assert_eq!(
+        found,
+        [["crate", "core", "docs", "Msg"].map(str::to_string)]
+    );
+}
+
 // COMP-2 (#363): a group in a pillar (`look` in `screen`) is a parent, as before its move: no
 // component, and each of its children (`fonts`, `picker`) is a component with its files; a path
 // into a child names the child, a path into the group elsewhere names the parent.

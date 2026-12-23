@@ -25,7 +25,11 @@ key_literals = 0
 app_methods = 0
 
 # Lines of a component of src/core that name its parent, the root or a sibling (COMP-2). Stage 5.
-component_neighbors = 0
+# A visibility (`pub(in crate::core::docs)`) names no item. The group rule of #363, the same in
+# both layouts, made `composer` (it names `AtKey`, `AtPick`, `Chip`, `Slash` of `chat_input` and its
+# sibling `tools`) and `sessions` (it names `Msg`, `News`, `Out`, `SessionMsg`, `Tabs` of `tabs` and
+# `whose`) components.
+component_neighbors = 12
 
 # Lines of tests that write into the model with `Driver::arrange`: the world of a test that no
 # message makes yet, such as a mock program or a saved session (MODEL-3). Stage 5, S12 step 3; a
@@ -80,6 +84,7 @@ model_cells = 2
 [numbers]
 frame_reads = { reason = "the wrapper of the view, `fit::draw`, gives the places of the frame to the runtime", issue = 160 }
 test_arrange = { reason = "the fuse of the board after 10 turns", issue = 160 }
+component_neighbors = { reason = "`chat_input::composer` and `tabs::sessions`, components since the group rule of #363 is the same in both layouts, name their parent and a sibling", issue = 363 }
 model_changers = { reason = "`BoardLink.turns`, which the fuse test of the board writes", issue = 160 }
 parent_doors = { reason = "the fields `agent` and `keys` of `App` and `Agent::board_mut`: `agent` and `board_mut` serve the fuse test of the board (#160, decision D2 of #188); `keys` is typed outside the core (KEYMAP-5), and its query would add a pair to `keys::Keymap`; by_design stands in for an issue, because the user forbade new issues", by_design = "2026-12-16" }
 model_cells = { reason = "the static `WALKED` of a test, and `Wanted` of the find list", issue = 160 }

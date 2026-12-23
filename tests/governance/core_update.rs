@@ -97,8 +97,8 @@ fn components() -> Vec<(Vec<String>, Vec<PathBuf>)> {
         .collect()
 }
 
-/// The components of the pillars (`crate::pillars`): each group, its `mod.rs` and the files of its
-/// private modules, and each child that is no group, its file and the files of its folder; but
+/// The components of the pillars (`crate::pillars`): each group, its main file (`x/mod.rs`, or
+/// `x.rs` beside `x/`) and the files of its private modules, and each child that is no group, its file and the files of its folder; but
 /// the parents of `NOT_COMPONENTS` and a pillar with no group, whose files only declare modules
 /// (`pillars::only_declares`). A group in a pillar (`look` in `screen`) is a group of its own.
 fn of_the_pillars(core: &Path) -> Vec<(Vec<String>, Vec<PathBuf>)> {
@@ -111,7 +111,7 @@ fn of_the_pillars(core: &Path) -> Vec<(Vec<String>, Vec<PathBuf>)> {
             let children: Vec<_> = kids.iter().map(|c| child(&module, &folder, c)).collect();
             let mut all = Vec::new();
             sources(&folder, &mut all);
-            let main = folder.join("mod.rs");
+            let main = pillars::main_file(&folder);
             let of_a_child = |f: &PathBuf| children.iter().any(|(_, files)| files.contains(f));
             let parts = all.into_iter().filter(|f| f != &main && !of_a_child(f));
             let group = (module, iter::once(main.clone()).chain(parts).collect());

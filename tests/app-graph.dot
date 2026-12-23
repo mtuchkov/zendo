@@ -4874,6 +4874,7 @@ digraph app {
   "core::agent::chat_input::window::Msg" -> "core::shared::disk::Opened" [label="has"];
   "core::agent::chat_input::window::Msg" -> "core::shared::latest::Ticket" [label="has"];
   "core::agent::chat_input::window::Out" -> "core::shared::latest::Ticket" [label="has"];
+  "core::agent::chat_input::window::fn" -> "core::agent::chat_input::composer::Composer" [label="reads"];
   "core::agent::chat_input::window::fn" -> "core::agent::chat_input::composer::Composer" [label="uses"];
   "core::agent::chat_input::window::fn" -> "core::agent::chat_input::window::Msg" [label="uses"];
   "core::agent::chat_input::window::fn" -> "core::agent::chat_input::window::Out" [label="uses"];
@@ -4881,6 +4882,7 @@ digraph app {
   "core::agent::chat_input::window::fn" -> "core::shared::At" [label="uses"];
   "core::agent::chat_input::EditMsg" -> "core::shared::history::Sent" [label="has"];
   "core::agent::chat_input::EditMsg" -> "text::editor::date::DateFormat" [label="has"];
+  "core::agent::chat_input::fn" -> "core::agent::chat_input::composer::Composer" [label="reads"];
   "core::agent::chat_input::fn" -> "core::agent::chat_input::composer::Composer" [label="uses"];
   "core::agent::chat_input::fn" -> "core::agent::chat_input::EditMsg" [label="uses"];
   "core::agent::chat_input::fn" -> "core::agent::chat_input::EditOut" [label="uses"];
