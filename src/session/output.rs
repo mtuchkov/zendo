@@ -45,6 +45,12 @@ pub struct Recorder {
     /// The moment that the terminal became free while a command waits (TERM-27).
     free_since: Option<Instant>,
     last: Option<Output>,
+    /// Probe of #216: the steps since the start of the terminal, and its start.
+    pub(super) probe: Vec<super::probe::Event>,
+    pub(super) probe_start: Option<Instant>,
+    /// Probe of #216: the second write of a split command, what the echo of the first one ends
+    /// with, and the input of the program.
+    pub(super) probe_rest: Option<(Vec<u8>, Vec<u8>, std::sync::mpsc::Sender<Vec<u8>>)>,
 }
 
 const MARK: &[u8] = b"\x1b]133;";
@@ -54,6 +60,32 @@ const FREE_QUIET: Duration = Duration::from_millis(300);
 impl Recorder {
     /// The bytes of the shell, in the order that it prints them.
     pub fn feed(&mut self, bytes: &[u8]) {
+        let at = super::probe::since(&mut self.probe_start);
+        let phase = match self.phase {
+            Phase::Idle => "idle",
+            Phase::Command => "command",
+            Phase::Output => "output",
+        };
+        self.probe
+            .push(super::probe::Event::Chunk(at, phase, bytes.to_vec()));
+        self.feed_inner(bytes);
+    }
+
+    /// Probe of #216: the screen shows the echo of the first part of a split command, with its
+    /// rows joined: the second part goes.
+    pub(super) fn probe_echoed(&mut self, screen: &str) {
+        let echoed = self
+            .probe_rest
+            .as_ref()
+            .is_some_and(|(_, tail, _)| screen.contains(&*String::from_utf8_lossy(tail)));
+        if echoed && let Some((rest, _, input)) = self.probe_rest.take() {
+            let at = super::probe::since(&mut self.probe_start);
+            self.probe.push(super::probe::Event::Write(at, rest.clone()));
+            let _ = input.send(rest);
+        }
+    }
+
+    fn feed_inner(&mut self, bytes: &[u8]) {
         let mut data = mem::take(&mut self.carry);
         data.extend_from_slice(bytes);
         let mut rest = &data[..];
@@ -76,6 +108,8 @@ impl Recorder {
     /// prompt. Without marks, the command starts here (TERM-27); with marks, the command is the
     /// text after the B mark.
     pub fn enter(&mut self, line: &str) {
+        let at = super::probe::since(&mut self.probe_start);
+        self.probe.push(super::probe::Event::Enter(at));
         let typed = plain(&self.command).trim().to_string();
         self.start(
             line,
@@ -90,6 +124,8 @@ impl Recorder {
 
     /// zendo puts `command` into the shell as `sent` and presses `enter` (TERM-1).
     pub fn run(&mut self, command: &str, sent: &str) {
+        let at = super::probe::since(&mut self.probe_start);
+        self.probe.push(super::probe::Event::Run(at));
         self.start(command, command.trim().to_string(), sent);
     }
 
@@ -209,7 +245,15 @@ impl Recorder {
 
     /// The end of the command. `prompt`: the output ends with the prompt of the shell, which goes.
     fn finish(&mut self, exit: Option<i32>, prompt: bool) {
-        self.last = Some(self.output(exit, Some(prompt)));
+        let last = self.output(exit, Some(prompt));
+        super::probe::push(super::probe::Record {
+            command: last.command.clone(),
+            sent: self.sent.clone(),
+            events: self.probe.clone(),
+            out: self.out.clone(),
+            text: last.text.clone(),
+        });
+        self.last = Some(last);
         self.late_exit = false;
         // fish sends no B mark: the next command must not take this one.
         (self.phase, self.command, self.out) = (Phase::Idle, Vec::new(), Vec::new());

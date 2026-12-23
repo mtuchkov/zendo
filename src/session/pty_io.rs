@@ -212,6 +212,10 @@ fn shown(bytes: &[u8], screen: &Shared, stamp: impl FnOnce()) -> Vec<u8> {
     let mut p = screen.lock_for_output();
     p.process(bytes);
     p.callbacks_mut().1.feed(bytes);
+    if p.callbacks_mut().1.probe_rest.is_some() {
+        let screen = p.screen().contents();
+        p.callbacks_mut().1.probe_echoed(&screen);
+    }
     stamp();
     mem::take(&mut p.callbacks_mut().0)
 }

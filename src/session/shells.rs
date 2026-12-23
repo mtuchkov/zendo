@@ -54,6 +54,24 @@ impl Sessions {
             bytes.push(b'\r');
             c.with_recorder(|r| r.run(&text, &sent));
         }
+        let (rows, cols, col) =
+            c.with_screen(|s| (s.size().0.get(), s.size().1.get(), s.cursor_position().1));
+        c.with_recorder(|r| {
+            let at = super::probe::since(&mut r.probe_start);
+            r.probe.push(super::probe::Event::Put(at, rows, cols, col));
+        });
+        let mode = super::probe::split();
+        if run && mode > 0 {
+            // The first write ends at the last column of the row of the prompt (mode 1), or one
+            // character later (mode 2).
+            let start = bytes
+                .windows(sent.len().max(1))
+                .position(|w| w == sent.as_bytes())
+                .unwrap_or(0);
+            let first = start + usize::from(cols.saturating_sub(col)) + mode - 1;
+            c.probe_split(&bytes, first);
+            return;
+        }
         c.write(&bytes);
     }
 }

@@ -263,6 +263,10 @@ impl Cli {
     /// program to read them (S81-33).
     pub fn write(&self, bytes: &[u8]) {
         self.screen.lock().screen_mut().set_scrollback(0);
+        self.with_recorder(|r| {
+            let at = super::probe::since(&mut r.probe_start);
+            r.probe.push(super::probe::Event::Write(at, bytes.to_vec()));
+        });
         let _ = self.threads.input.send(bytes.to_vec());
     }
 
@@ -276,6 +280,27 @@ impl Cli {
     pub fn resize(&self, size: (u16, u16)) {
         let _ = self.master.resize(pty_size(size));
         self.screen.lock().set_size(nz(size.0), nz(size.1));
+        self.with_recorder(|r| {
+            let at = super::probe::since(&mut r.probe_start);
+            r.probe.push(super::probe::Event::Resize(at, size.0, size.1));
+        });
+    }
+
+    /// Probe of #216: `bytes` in two writes, the first `first` bytes now and the rest when the
+    /// shell echoed the end of the first part.
+    pub fn probe_split(&self, bytes: &[u8], first: usize) {
+        let (head, rest) = bytes.split_at(first.min(bytes.len()));
+        let tail = head[head.len().saturating_sub(6)..].to_vec();
+        // A bracketed paste is echoed only at its end: two pastes, then.
+        let (head, rest) = if bytes.starts_with(b"\x1b[200~") {
+            ([head, b"\x1b[201~"].concat(), [b"\x1b[200~", rest].concat())
+        } else {
+            (head.to_vec(), rest.to_vec())
+        };
+        let (head, rest) = (&head[..], &rest[..]);
+        let input = self.threads.input.clone();
+        self.with_recorder(|r| r.probe_rest = Some((rest.to_vec(), tail, input)));
+        self.write(head);
     }
 
     /// Stop the program: the thread that waits for it stops it, so the loop does not wait. What

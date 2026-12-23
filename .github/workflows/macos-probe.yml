@@ -1,0 +1,59 @@
+name: macOS probe
+
+# A temporary workflow of the branch ci/macos-probe (#216): the probe test of a wrapped command in
+# a shell without marks records the raw bytes of each run whose result keeps a tail of the command.
+on:
+  push:
+    branches: [ "ci/macos-probe" ]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@v4
+    - uses: Swatinem/rust-cache@v2
+      with:
+        shared-key: macos-probe
+    - name: Shells
+      run: |
+        ls -l /bin/sh /bin/bash
+        sh --version || true
+        bash --version || true
+        echo "TMPDIR=$TMPDIR"
+    - name: Build the probe
+      run: cargo test --test probe_216 --no-run
+    - name: Probe with /bin/sh
+      continue-on-error: true
+      env:
+        ZENDO_PROBE_DIR: ${{ runner.temp }}/probe-216/sh
+      run: cargo test --test probe_216 -- --ignored --nocapture
+    - name: Probe with bash --posix
+      continue-on-error: true
+      env:
+        ZENDO_PROBE_DIR: ${{ runner.temp }}/probe-216/bash-posix
+        ZENDO_PROBE_SHELL: bash-posix
+        ZENDO_PROBE_RUNS: "50"
+      run: cargo test --test probe_216 -- --ignored --nocapture
+    - name: Probe with /bin/sh on a loaded machine
+      continue-on-error: true
+      env:
+        ZENDO_PROBE_DIR: ${{ runner.temp }}/probe-216/sh-loaded
+        ZENDO_PROBE_RUNS: "50"
+      run: |
+        n=$(sysctl -n hw.ncpu)
+        for _ in $(seq "$n"); do yes > /dev/null & done
+        cargo test --test probe_216 -- --ignored --nocapture || status=$?
+        kill $(jobs -p) || true
+        exit "${status:-0}"
+    - name: Summaries
+      if: always()
+      run: tail -n 5 "${{ runner.temp }}"/probe-216/*/summary.txt || true
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: probe-216
+        path: ${{ runner.temp }}/probe-216

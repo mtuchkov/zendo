@@ -9,6 +9,7 @@ mod echo;
 mod messages;
 mod output;
 mod pty;
+pub mod probe;
 mod pty_io;
 mod screen;
 mod shells;
