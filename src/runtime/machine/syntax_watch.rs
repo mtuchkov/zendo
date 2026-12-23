@@ -3,9 +3,10 @@
 //! a look at its list each `EVERY` costs less than a watch that must follow the folder when it
 //! comes and goes.
 
-use super::sink::Sink;
-use super::sources::{Watched, watched};
-use crate::core::syntax_ask::Msg as SyntaxMsg;
+use crate::core::machine::syntax_ask::Msg as SyntaxMsg;
+use crate::runtime::sink::Sink;
+use crate::runtime::sources::{Watched, watched};
+use crate::runtime::syntax_load;
 use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -39,8 +40,8 @@ pub(crate) fn stamp(dir: &Path) -> Stamp {
 
 /// The source: a message of the question about the syntaxes when the stamp of the folder changes,
 /// while the core listens (ADR 0043).
-pub(super) fn watch_syntaxes(dir: Watched<PathBuf>, sink: Sink<SyntaxMsg>) {
-    watch_from(dir, sink, super::syntax_load::read_stamp);
+pub(in crate::runtime) fn watch_syntaxes(dir: Watched<PathBuf>, sink: Sink<SyntaxMsg>) {
+    watch_from(dir, sink, syntax_load::read_stamp);
 }
 
 /// `watch_syntaxes` whose first look compares with the stamp that `read` gives for the folder: the

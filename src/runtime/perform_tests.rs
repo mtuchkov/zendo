@@ -10,14 +10,15 @@ use crate::core::app::{
     BaseHash, Cmd, FileOp, Msg, Own, PasteInto, Refusal, Setting, Visible, step,
 };
 use crate::core::docs::{conflicts, library, link_open, work, writes};
+use crate::core::machine::syntax_ask;
 use crate::core::media::attention as core_attention;
 use crate::core::screen::look::fonts;
 use crate::core::screen::rekey::KeyTarget;
 use crate::core::screen::{copies, look, rekey, tips};
-use crate::core::{agent, app, docs, leaving, shared, syntax_ask};
+use crate::core::{agent, app, docs, leaving, shared};
 use crate::runtime::docs::perform_backup::reconcile;
 use crate::runtime::docs::perform_link::link_open;
-use crate::runtime::perform_settings::keys_now;
+use crate::runtime::machine::perform_settings::keys_now;
 use crate::runtime::screen::perform_fonts;
 use crate::runtime::test_folder;
 use crate::setup::config::layers;
@@ -1494,7 +1495,7 @@ fn a_decline_keeps_the_declined_extensions_of_the_run() {
 // no wrap, and the arm of `perform` gives it the layers of the command and wraps it once.
 #[test]
 fn the_search_of_the_syntaxes_names_the_file_of_a_decline() {
-    use crate::core::syntax_ask::{Cmd as SyntaxCmd, Msg as SyntaxMsg};
+    use crate::core::machine::syntax_ask::{Cmd as SyntaxCmd, Msg as SyntaxMsg};
     use crate::setup::config::repo_file::overrides_file;
     let dir = folder("team-highlight-file");
     let config = dir.join("config.toml");

@@ -4,14 +4,11 @@
 pub mod agent;
 pub mod app;
 pub mod codenav;
-pub mod codex_trust;
 pub mod docs;
 pub mod ending;
 pub mod leaving;
+pub mod machine;
 pub mod media;
 pub mod screen;
 pub mod shared;
-pub mod syntax_ask;
 pub mod ui;
-pub mod version;
-pub mod watch_limit;

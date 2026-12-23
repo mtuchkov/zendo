@@ -3,7 +3,7 @@
 use super::{
     App, Block, Clear, Frame, Line, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr, markdown,
 };
-use crate::core::codex_trust::Answer;
+use crate::core::machine::codex_trust::Answer;
 use crate::keys::Pane;
 
 /// The text of the popup.

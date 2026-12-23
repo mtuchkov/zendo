@@ -6,12 +6,12 @@ use crate::core::app::Msg;
 use crate::core::codenav::lsp;
 use crate::core::docs::library;
 use crate::core::docs::{tree, writes};
+use crate::core::machine::{syntax_ask, version, watch_limit};
 use crate::core::media;
 use crate::core::media::music;
 use crate::core::screen::{copies, pointer, status};
 use crate::core::shared::agent::Event;
 use crate::core::{agent, leaving};
-use crate::core::{syntax_ask, version, watch_limit};
 use std::path::PathBuf;
 use tokio::sync::mpsc::{self, UnboundedSender};
 

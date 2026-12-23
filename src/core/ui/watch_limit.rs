@@ -4,7 +4,7 @@ use super::{
     App, Block, Clear, Frame, Line, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr, markdown,
 };
 use crate::core::app::watch_limit;
-use crate::core::watch_limit::Answer;
+use crate::core::machine::watch_limit::Answer;
 use crate::keys::Pane;
 
 /// The widest the question gets: the three answers fit in one row.

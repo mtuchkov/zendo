@@ -19,9 +19,9 @@ use crate::core::agent::board_link::BoardWatch;
 use crate::core::agent::{background, board_link};
 use crate::core::app::{Msg, Sub};
 use crate::core::docs::{library, tree};
+use crate::core::machine::syntax_ask;
 use crate::core::screen::status;
 use crate::core::shared::tree::{Scan, Scanned};
-use crate::core::syntax_ask;
 #[cfg(test)]
 use crate::testing::waits::{self, Signal};
 use std::collections::BTreeSet;
@@ -220,7 +220,7 @@ impl Sources {
             &mut self.syntaxes,
             syntaxes,
             &sinks.syntaxes,
-            super::syntax_watch::watch_syntaxes,
+            super::machine::syntax_watch::watch_syntaxes,
         );
         let tree = wanted.iter().find_map(|sub| match sub {
             Sub::Tree(scan) => Some(scan.clone()),

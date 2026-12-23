@@ -3,7 +3,7 @@
 use super::{App, Commands, KeyCode, KeyEvent};
 use crate::core::app::target::Pointed;
 use crate::core::app::{overlays, syntax_question};
-use crate::core::codex_trust::{Answer, Msg as TrustMsg};
+use crate::core::machine::codex_trust::{Answer, Msg as TrustMsg};
 
 /// A key of the popup `top` of the machine.
 pub(crate) fn key(app: &mut App, cmds: &mut Commands, top: overlays::Overlay, k: &KeyEvent) {

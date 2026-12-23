@@ -5,9 +5,9 @@ use common::{app, config, draw, key, repo};
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::fs;
 use std::path::PathBuf;
+use zendo::core::app as core_app;
 use zendo::core::app::query;
-use zendo::core::version::RELEASE_BUILD;
-use zendo::core::{app as core_app, version};
+use zendo::core::machine::version::{self, RELEASE_BUILD};
 use zendo::runtime;
 use zendo::runtime::Driver as App;
 

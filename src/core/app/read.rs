@@ -9,8 +9,9 @@ use crate::core::app::{
 use crate::core::docs::editor;
 use crate::core::docs::editor::read;
 use crate::core::docs::link_open::NoLink;
+use crate::core::machine::version as core_version;
 use crate::core::screen::look;
-use crate::core::{agent, docs, version as core_version};
+use crate::core::{agent, docs};
 use crate::keys::{Pane, ReadAct};
 
 #[path = "read_large.rs"]

@@ -66,6 +66,18 @@ fn the_media_pillar_has_the_attention_and_the_music() {
     assert_eq!(children().get("media"), Some(&want));
 }
 
+// COMP-1 (#363): each of the four questions of the Machine setup pillar is a child of the pillar, a
+// component of its own (`the_questions_of_the_machine_pillar_are_components_of_their_own` of
+// `core_update.rs` checks that the pillar has no group).
+#[test]
+fn the_machine_pillar_has_its_four_questions() {
+    let want: BTreeSet<String> = ["codex_trust", "syntax_ask", "version", "watch_limit"]
+        .map(str::to_string)
+        .into();
+    assert_eq!(children().get("machine"), Some(&want));
+    assert_eq!(module_of("version"), ["machine", "version"]);
+}
+
 // COMP-1: the guard of the convention finds a private module of a pillar that defines a model, and
 // passes a private part of the group that only changes the model of the group.
 #[test]

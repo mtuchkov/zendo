@@ -1,5 +1,5 @@
 use super::{Ask, Path, PathBuf, Told, codex, perform, resolved, uncommitted};
-use crate::core::codex_trust;
+use crate::core::machine::codex_trust;
 use std::os::unix::fs as unix_fs;
 use std::{env, fs as std_fs, process};
 

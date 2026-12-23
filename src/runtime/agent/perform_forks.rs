@@ -3,7 +3,7 @@
 use std::path::{Component, Path, PathBuf};
 
 use crate::core::agent::side_chats::{Cmd as Ask, Told};
-use crate::core::codex_trust as core_codex_trust;
+use crate::core::machine::codex_trust as core_codex_trust;
 use crate::setup::answers::{Answers, CODEX_TRUST, FONT_RECIPE, fingerprint};
 use crate::setup::fonts::recipe;
 use crate::setup::{answers, codex_trust as setup_codex_trust};
@@ -78,7 +78,7 @@ pub fn perform(ask: Ask, root: &Path) -> Told {
 /// nothing back. A trust or a working recipe that a check finds is the memory of a yes: a no from
 /// before goes.
 pub fn codex(ask: core_codex_trust::Cmd, locks: &Path) -> Option<core_codex_trust::Told> {
-    use crate::core::codex_trust::{Cmd as Ask, Told};
+    use crate::core::machine::codex_trust::{Cmd as Ask, Told};
     let kept = |path: Option<PathBuf>| {
         path.map_or_else(Answers::none, |p| Answers::at(p, locks.to_path_buf()))
     };
@@ -156,7 +156,7 @@ fn recorded(locks: &Path, config: &Path, kept: Answers) -> core_codex_trust::Tol
 /// The answer of the user to `question` about `state`: a no is kept (CMD-32), and the mark of the
 /// question goes (CMD-33).
 fn answered(kept: &Answers, question: core_codex_trust::Question, state: &str, no: bool) {
-    use crate::core::codex_trust::Question;
+    use crate::core::machine::codex_trust::Question;
     let (question, mark) = match question {
         Question::Trust => (CODEX_TRUST, CODEX_TRUST.to_string()),
         Question::Recipe(terminal) => (FONT_RECIPE, answers::recipe_mark(&terminal)),

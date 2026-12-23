@@ -1,8 +1,8 @@
 //! The builds that `zendo upgrade` does not build again: a development build says to run
 //! install-dev.sh (CMD-29), and a release build gives the line of install.sh (CMD-35).
 use super::Out;
-use crate::core::version::DEV_BUILD;
-pub use crate::core::version::INSTALL_LINE;
+use crate::core::machine::version::DEV_BUILD;
+pub use crate::core::machine::version::INSTALL_LINE;
 pub use crate::setup::exe::Build;
 
 /// What `zendo upgrade` of the build `build` says in place of an upgrade, and its result: false,

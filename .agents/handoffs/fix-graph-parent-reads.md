@@ -198,7 +198,7 @@ origin/main HEAD` (`main` has no perf test, and the test of the stack needs its 
 - #363 steps 2–6: in work; `fix-graph-parent-reads/pillars-structure.diff` is applied pillar by
   pillar (Media first, `refactor/pillars-media`; then Code navigation, `refactor/pillars-codenav`;
   then Agent, `refactor/pillars-agent`; then Documents, `refactor/pillars-docs`; then Screen and
-  input, `refactor/pillars-screen`).
+  input, `refactor/pillars-screen`; then Machine setup, `refactor/pillars-machine`).
   Step 3 (guard 1) must narrow what the Media pillar exposes today: `pub mod music` of
   `src/runtime/media/mod.rs` gives `Speaker` to `services` and `doctor` (PILLAR-17), and
   `Sound::attention()` / `music()` expose the child models for the tests (PILLAR-4). The rules hold
@@ -217,6 +217,14 @@ origin/main HEAD` (`main` has no perf test, and the test of the stack needs its 
   (only the root); `look/mod.rs` declares `fonts` `pub(crate)` (the runtime) and `picker`
   `pub(in crate::core::screen::look)`. `src/runtime/screen/mod.rs` keeps `pub` the module
   `pointer` (the integration tests name `Mouse`).
+  Machine setup has no group either: `src/core/machine/mod.rs` declares `version` and
+  `watch_limit` `pub mod` (the integration tests name them) and `codex_trust` and `syntax_ask`
+  `pub(crate)` (the runtime). `src/runtime/machine/mod.rs` declares `perform_settings` and
+  `syntax_watch` `pub(super)` and `uncovered` private (only `perform_settings` calls it). The move
+  left a PILLAR-5 gap: the file layer's `syntax_load` names the pillar's
+  `machine::syntax_watch::{Stamp, stamp}` (the milestone lists it). The platform move or guard 1
+  (step 3) closes it; the likely fix moves `Stamp`/`stamp`, which only read the folder, into
+  `syntax_load`, or lets the pillar pass the stamp to the file layer.
   Guard 1 (step 3) makes the group rule of `tests/governance/pillars.rs` independent of the layout:
   today only `x/mod.rs` makes a group, so the children with models of `codenav::nav`,
   `docs::tabs`, `docs::library` and `agent::chat_input` (`composer`, whose `update` sits in

@@ -2,21 +2,22 @@
 //! a setting of a button, the keys of an action, the tips, the syntaxes, the link, and the lost
 //! changes of a backup. Each function answers with the message of its owner only (COMP-6, ADR
 //! 0043); `perform` wraps it.
-use super::perform::Context;
 use crate::agent::api;
 use crate::core::agent::link as core_link;
 use crate::core::app::Setting;
 use crate::core::docs::conflicts;
+use crate::core::machine::syntax_ask;
 use crate::core::screen::rekey::KeysNow;
 use crate::core::screen::{rekey as core_rekey, tips as core_tips};
 use crate::core::shared::agent::api::Api;
-use crate::core::syntax_ask;
+use crate::runtime::perform::Context;
+use crate::runtime::syntax_load;
 use crate::setup::config::{self, UserConfig};
 use std::path::{Path, PathBuf};
 
 /// A setting that a button changed, into the file of the config over the `layers` of the run.
 /// The answer is the failure of the message of the root (`ConfigSet`).
-pub(super) fn set_config(
+pub(in crate::runtime) fn set_config(
     context: &Context,
     config: &Path,
     layers: &config::layers::Sources,
@@ -42,7 +43,7 @@ pub(super) fn set_config(
 /// light model answers in the news of the link (COMP-6): the light models on the machine with the
 /// variables of the agents (NAMES-15, REKEY-6, ENV-1), the check of the `claude` login
 /// (NAMES-21), and the answer to one question.
-pub(super) fn link(ask: core_link::Cmd) -> Option<core_link::News> {
+pub(in crate::runtime) fn link(ask: core_link::Cmd) -> Option<core_link::News> {
     use crate::core::agent::link::{Cmd as Ask, Find, News, Question};
     let news = match ask {
         Ask::StartAgent { .. } | Ask::Agent(_) => return None,
@@ -92,7 +93,7 @@ pub(super) fn link(ask: core_link::Cmd) -> Option<core_link::News> {
 
 /// The keymap as the settings of the run give it after a write of keys (PROFILE-11, REPO-1).
 /// The files are read under the locks of the runtime in `locks` (WRITE-17, A3R-72).
-pub(super) fn keys_now(
+pub(in crate::runtime) fn keys_now(
     locks: &Path,
     config: &Path,
     layers: &config::layers::Sources,
@@ -110,7 +111,7 @@ pub(super) fn keys_now(
 
 /// A command of the tips: whether the config file over its `layers` wants the tips (TIPS-7), in
 /// the message of the tips (COMP-6).
-pub(super) fn tips(
+pub(in crate::runtime) fn tips(
     ask: core_tips::Cmd,
     layers: &config::layers::Sources,
     context: &Context,
@@ -127,12 +128,12 @@ pub(super) fn tips(
 /// that no syntax covers, with the file of the settings over the `layers` of the run that a decline
 /// goes to (SYNTAX-1, REPO-3), or the load of the syntaxes of the plugin folder, built again
 /// (SYNTAX-5). The answer is the message of the question (COMP-6).
-pub(super) fn syntax(
+pub(in crate::runtime) fn syntax(
     ask: syntax_ask::Cmd,
     layers: &config::layers::Sources,
     context: &Context,
 ) -> syntax_ask::Msg {
-    use crate::core::syntax_ask::{Cmd as Ask, Msg as Told};
+    use crate::core::machine::syntax_ask::{Cmd as Ask, Msg as Told};
     match ask {
         Ask::FindUncovered {
             root,
@@ -144,7 +145,7 @@ pub(super) fn syntax(
             file: config::layers::file_for_in(&context.locks, &config, layers, key),
         },
         Ask::Load { dir } => {
-            super::syntax_load::load(&dir);
+            syntax_load::load(&dir);
             Told::Loaded
         }
     }
@@ -153,7 +154,7 @@ pub(super) fn syntax(
 /// A command of the change of a key: write the keys of one action over the `layers` of the run and read the keymap again (REKEY-2,
 /// REKEY-16), a failed write changing no key (REKEY-27); or ask the light model for free keys, whose error gives none (REKEY-13).
 /// The answer is the message of the change of a key, whatever panel it names (COMP-6).
-pub(super) fn rekey<A>(
+pub(in crate::runtime) fn rekey<A>(
     ask: core_rekey::Cmd,
     layered: bool,
     layers: &config::layers::Sources,
@@ -210,7 +211,7 @@ pub(super) fn rekey<A>(
 
 /// The answer of the light model `api` to the question of a backup with `ticket` about its lost
 /// changes, or its error: the news of the backups (WRITE-20, COMP-6).
-pub(super) fn explained(api: &Api, ticket: u64, prompt: &str) -> conflicts::News {
+pub(in crate::runtime) fn explained(api: &Api, ticket: u64, prompt: &str) -> conflicts::News {
     let answer = api::ask(api, &api::LightAsk::Lost(ticket), prompt, None);
     conflicts::News::Explained { ticket, answer }
 }
