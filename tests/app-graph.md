@@ -14,15 +14,21 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 | `graph_core_to_io` | 0 |
 | `graph_public_model_fields` | 141 |
 | `graph_decisions_outside_owner` | 261 |
-| `graph_platform_to_pillar` | 135 |
+| `graph_platform_to_pillar` | 151 |
 | `graph_shared_models_and_decisions` | 0 |
 | `graph_root_fan_out` | 42 |
-| `graph_pillar_lcom4_agent` | 3 |
-| `graph_pillar_lcom4_codenav` | 1 |
-| `graph_pillar_lcom4_docs` | 3 |
-| `graph_pillar_lcom4_machine` | 4 |
-| `graph_pillar_lcom4_media` | 1 |
-| `graph_pillar_lcom4_screen` | 9 |
+| `graph_pillar_loose_parts_agent` | 0 |
+| `graph_pillar_loose_parts_codenav` | 0 |
+| `graph_pillar_loose_parts_docs` | 1 |
+| `graph_pillar_loose_parts_machine` | 0 |
+| `graph_pillar_loose_parts_media` | 0 |
+| `graph_pillar_loose_parts_screen` | 0 |
+| `graph_pillar_lcom4_agent` (information) | 3 |
+| `graph_pillar_lcom4_codenav` (information) | 1 |
+| `graph_pillar_lcom4_docs` (information) | 3 |
+| `graph_pillar_lcom4_machine` (information) | 4 |
+| `graph_pillar_lcom4_media` (information) | 1 |
+| `graph_pillar_lcom4_screen` (information) | 9 |
 | `graph_component_cycle_cut` | 14 |
 | `graph_top_cycle_cut` | 32 |
 | `tea_components_without_shape` | 18 |
@@ -31,7 +37,7 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 | `tea_runtime_past_update` | 0 |
 | `tea_tests_past_update` | 0 |
 | `tea_edges_through_the_root` | 60 |
-| `governance_exceptions` | 93 |
+| `governance_exceptions` | 88 |
 <!-- end of summary -->
 
 ## Top modules of `src/`
@@ -3941,15 +3947,31 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
 - `runtime::platform::driver::Driver → runtime::screen::pointer::Mouse` (reads), weight 0
 - `runtime::platform::driver_screen::Screen → runtime::screen::pointer::Mouse` (has, reads), weight 0
 - `runtime::platform::driver::steps::Terminal → runtime::screen::pointer::Mouse` (has), weight 0
+- `runtime::platform::driver::steps::Terminal → runtime::screen::pointer::fn` (uses), weight 0
 - `runtime::platform::executor::Executor → runtime::agent::agent_gate::Release` (uses), weight 0
 - `runtime::platform::executor::Executor → runtime::agent::agent_gate::AgentGate` (has), weight 0
+- `runtime::platform::perform::fn → runtime::agent::perform_forks::fn` (uses), weight 0
+- `runtime::platform::perform::fn → runtime::codenav::lsp_servers::fn` (uses), weight 0
+- `runtime::platform::perform::fn → runtime::docs::perform_backup::fn` (uses), weight 0
+- `runtime::platform::perform::fn → runtime::docs::perform_docs::fn` (uses), weight 0
+- `runtime::platform::perform::fn → runtime::docs::perform_files::fn` (uses), weight 0
+- `runtime::platform::perform::fn → runtime::docs::perform_link::fn` (uses), weight 0
+- `runtime::platform::perform::fn → runtime::docs::perform_view::fn` (uses), weight 0
+- `runtime::platform::perform::fn → runtime::docs::tree_git_base::fn` (uses), weight 0
+- `runtime::platform::perform::fn → runtime::machine::perform_settings::fn` (uses), weight 0
+- `runtime::platform::perform::fn → runtime::screen::perform_fonts::fn` (uses), weight 0
 - `runtime::platform::services::Services → runtime::agent::board_worker::JournalWorker` (has, uses), weight 0
 - `runtime::platform::services::Services → runtime::codenav::lsp_servers::Servers` (has, reads, uses), weight 0
+- `runtime::platform::services::Services → runtime::docs::find::fn` (uses), weight 0
 - `runtime::platform::services::Services → runtime::docs::find::worker::Settings` (uses), weight 0
 - `runtime::platform::services::Services → runtime::docs::find::worker::Worker` (has, uses), weight 0
 - `runtime::platform::services::Services → runtime::media::music::Speaker` (has, uses), weight 0
+- `runtime::platform::services::Services → runtime::media::perform_music::fn` (uses), weight 0
 - `runtime::platform::services::Services → runtime::screen::copy_worker::Copying` (has, reads, uses), weight 0
+- `runtime::platform::sources::Sources → runtime::machine::syntax_watch::fn` (uses), weight 0
+- `runtime::platform::syntax_load::Loader → runtime::machine::syntax_watch::fn` (uses), weight 0
 - `runtime::platform::terminal::fn → runtime::screen::pointer::Mouse` (uses), weight 0
+- `runtime::platform::terminal::effects::fn → runtime::screen::pointer::fn` (uses), weight 0
 - `runtime::platform::terminal::frame::Shown → runtime::screen::pointer::Mouse` (has), weight 0
 
 ### `graph_root_fan_out`
@@ -3997,44 +4019,48 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
 - `root → core/work` (reads, uses)
 - `root → core/writes` (reads, uses)
 
+### `graph_pillar_loose_parts_docs`
+
+- `core/docs: {library}` (loose part)
+
 ### `graph_pillar_lcom4_agent`
 
-- `core/agent: {agent, board_link, chat_input, hold, images, jobs, link, meta, names, recaps, reviews, side_chats, terms_io, titles, transcript}` (LCOM4 3)
-- `core/agent: {agent_log}` (LCOM4 3)
-- `core/agent: {background}` (LCOM4 3)
+- `core/agent: {agent, board_link, chat_input, hold, images, jobs, link, meta, names, recaps, reviews, side_chats, terms_io, titles, transcript}` (part)
+- `core/agent: {agent_log}` (part)
+- `core/agent: {background}` (part)
 
 ### `graph_pillar_lcom4_codenav`
 
-- `core/codenav: {codenav, lsp, nav}` (LCOM4 1)
+- `core/codenav: {codenav, lsp, nav}` (part)
 
 ### `graph_pillar_lcom4_docs`
 
-- `core/docs: {base_pick}` (LCOM4 3)
-- `core/docs: {conflicts, docs, editor, find, large, library, logs, tabs, tree, work, writes}` (LCOM4 3)
-- `core/docs: {link_open}` (LCOM4 3)
+- `core/docs: {base_pick}` (part)
+- `core/docs: {conflicts, docs, editor, find, large, library, logs, tabs, tree, work, writes}` (part)
+- `core/docs: {link_open}` (part)
 
 ### `graph_pillar_lcom4_machine`
 
-- `core/machine: {codex_trust}` (LCOM4 4)
-- `core/machine: {syntax_ask}` (LCOM4 4)
-- `core/machine: {version}` (LCOM4 4)
-- `core/machine: {watch_limit}` (LCOM4 4)
+- `core/machine: {codex_trust}` (part)
+- `core/machine: {syntax_ask}` (part)
+- `core/machine: {version}` (part)
+- `core/machine: {watch_limit}` (part)
 
 ### `graph_pillar_lcom4_media`
 
-- `core/media: {attention, media, music}` (LCOM4 1)
+- `core/media: {attention, media, music}` (part)
 
 ### `graph_pillar_lcom4_screen`
 
-- `core/screen: {copies}` (LCOM4 9)
-- `core/screen: {fonts, look, picker}` (LCOM4 9)
-- `core/screen: {help}` (LCOM4 9)
-- `core/screen: {key_seq}` (LCOM4 9)
-- `core/screen: {pointer}` (LCOM4 9)
-- `core/screen: {rekey}` (LCOM4 9)
-- `core/screen: {side}` (LCOM4 9)
-- `core/screen: {status}` (LCOM4 9)
-- `core/screen: {tips}` (LCOM4 9)
+- `core/screen: {copies}` (part)
+- `core/screen: {fonts, look, picker}` (part)
+- `core/screen: {help}` (part)
+- `core/screen: {key_seq}` (part)
+- `core/screen: {pointer}` (part)
+- `core/screen: {rekey}` (part)
+- `core/screen: {side}` (part)
+- `core/screen: {status}` (part)
+- `core/screen: {tips}` (part)
 
 ### `graph_component_cycle_cut`
 
@@ -4452,13 +4478,8 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
 - `numbers.graph_core_cross_edges` (issue 187)
 - `numbers.graph_cross_edges` (by design 2026-12-13)
 - `numbers.graph_decisions_outside_owner` (issue 363)
-- `numbers.graph_pillar_lcom4_agent` (by design 2026-12-23)
-- `numbers.graph_pillar_lcom4_codenav` (by design 2026-12-23)
-- `numbers.graph_pillar_lcom4_docs` (by design 2026-12-23)
-- `numbers.graph_pillar_lcom4_machine` (by design 2026-12-23)
-- `numbers.graph_pillar_lcom4_media` (by design 2026-12-23)
-- `numbers.graph_pillar_lcom4_screen` (by design 2026-12-23)
-- `numbers.graph_platform_to_pillar` (issue 363)
+- `numbers.graph_pillar_loose_parts_docs` (by design 2026-12-23)
+- `numbers.graph_platform_to_pillar` (by design 2026-12-23)
 - `numbers.graph_public_model_fields` (issue 363)
 - `numbers.graph_root_fan_out` (by design 2026-12-23)
 - `numbers.graph_split_structs` (by design 2026-12-13)

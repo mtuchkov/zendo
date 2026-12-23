@@ -69,7 +69,7 @@ with it. The core has 56 modules, the runtime 62.
 `large_save`, `range_read` and `range_scan` read and write files, but they name the types of
 `large`, so they are handlers of Documents (PILLAR-5).
 
-Today these modules of the platform name the types of a pillar: `executor`, `exit`, `lane`,
+Today these modules of the platform name a pillar: `executor`, `exit`, `exit_words`, `lane`,
 `perform`, `services`, `sink`, `sources`, `sources_polled`, `syntax_load`, `terminal`, the three
 modules of the test driver, `tree_watch`, `tree_watching` and `writer`. The move of each pillar
 takes its names out of them.

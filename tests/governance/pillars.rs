@@ -63,7 +63,8 @@ pub fn pillars() -> &'static BTreeMap<&'static str, BTreeSet<String>> {
     })
 }
 
-/// The folders of `layer` with a `mod.rs`, but those of `no`.
+/// The folders of `layer` with a `mod.rs`, but those of `no`: the one rule of a pillar folder, for
+/// the pillars of each layer and for the groups of the core.
 fn folders(layer: &Path, no: &[&str]) -> BTreeSet<String> {
     let entries = fs::read_dir(layer).expect("a layer of src is a folder");
     let dirs = entries.flatten().map(|entry| entry.path());
@@ -229,15 +230,11 @@ fn groups_in_place(
 /// The groups of the folder `core`, each with its folder: the pillars, and in each group each
 /// child with a folder that has a `mod.rs`.
 fn groups(core: &Path) -> Vec<(String, PathBuf)> {
-    let entries = fs::read_dir(core).expect("src/core is a folder");
-    let pillars = entries.flatten().map(|entry| entry.path()).filter(|dir| {
-        let name = dir.file_name().unwrap_or_default().to_string_lossy();
-        dir.join("mod.rs").is_file() && !NO_PILLAR.contains(&name.as_ref())
-    });
-    pillars
-        .flat_map(|dir| {
-            let name = dir.file_name().unwrap_or_default().to_string_lossy();
-            group_and_inner(name.into_owned(), dir)
+    folders(core, &NO_PILLAR)
+        .into_iter()
+        .flat_map(|name| {
+            let dir = core.join(&name);
+            group_and_inner(name, dir)
         })
         .collect()
 }

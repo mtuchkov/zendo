@@ -306,7 +306,7 @@ fn pairs(graph: &Graph, keep: &dyn Fn(&Edge, &Node, &Node) -> bool, fix: &Ends) 
         .collect()
 }
 
-/// The keys of the baseline, each with its items; the keys of `failure::INFORMATION` are in the
+/// The keys of the baseline, each with its items; the keys of `failure::is_information` are in the
 /// report and in no gate (ADR 0048).
 pub fn keys(graph: &Graph) -> Vec<(&'static str, Vec<Item>)> {
     let none = |_: &Node, _: &Node| String::new();
