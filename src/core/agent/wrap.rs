@@ -166,8 +166,9 @@ impl Msg {
     }
 }
 
-/// What the runtime tells the link of the group, for the tests of the root, which name no type of
-/// a child of the group (COMP-2, COMP-4).
+/// The news of the light model that the runtime tells the link of the group, for the tests of the
+/// root: they give it to see what the root does with the light model (the key hints, the backups
+/// that explain lost changes), and name no type of the link, a child of the group (COMP-2, COMP-4).
 #[cfg(test)]
 impl Msg {
     /// The runtime found the light model `names` that names, and `hints` of the key hints
@@ -179,15 +180,6 @@ impl Msg {
     /// The runtime checked the login of the light model: `api` answers, or none (NAMES-21).
     pub fn light_checked(api: Option<agent::api::Api>) -> Msg {
         Msg::from(link::News::ApiChecked(api))
-    }
-
-    /// The light model answered `answer` for the name of the pasted image at `path` (CLAUDE-37).
-    pub fn image_named(path: PathBuf, answer: String) -> Msg {
-        let question = link::Question::Image(path);
-        Msg::from(link::News::Answer {
-            question,
-            result: Ok(answer),
-        })
     }
 }
 

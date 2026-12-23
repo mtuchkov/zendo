@@ -45,6 +45,31 @@ fn the_name_of_an_image_reaches_its_chip_in_the_group() {
     assert_eq!(g.chip_labels(0)[0], "⟦Image: red car⟧");
 }
 
+// CLAUDE-47, CLAUDE-38, COMP-7 (#314): the name of a pasted image labels its chip in the input of the
+// session where the user pasted it; the input of another session does not change.
+#[test]
+fn the_name_of_an_image_labels_the_chip_of_its_session() {
+    let (mut g, path) = (Agent::default(), PathBuf::from("/tmp/a.png"));
+    let chip = ComposerMsg::AddChip {
+        base: "Image #1".into(),
+        context: None,
+        attach: Some(Attachment::Image(path.clone())),
+        at_end: false,
+    };
+    g.update(Msg::input(2, chip), testing::now());
+    g.update(
+        Msg::input(0, ComposerMsg::TypeStr("other".into())),
+        testing::now(),
+    );
+    let answer = link::News::Answer {
+        question: link::Question::Image(path),
+        result: Ok("red car".into()),
+    };
+    g.update(Msg::from(answer), testing::now());
+    assert_eq!(g.chip_labels(2), ["⟦Image: red car⟧"]);
+    assert_eq!(g.input_text(0), "other");
+}
+
 // COMP-7, COMP-8, HANDOFF-3, HANDOFF-6, HANDOFF-11: a held turn that ends ends the hold; a stopped
 // turn that does not end in time stops the thread, puts the queue back and starts Claude Code,
 // then says so.

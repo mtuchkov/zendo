@@ -29,8 +29,9 @@ pub enum Cmd {
     Jobs(jobs::Cmd),
 }
 
-/// What a command of the group carries, for the tests of the root, which name no type of a child
-/// of the group (COMP-2, COMP-4).
+/// The command for the agent process that a command of the group carries, for the tests of the
+/// root: they check what the root sends to the agent (a prompt, a fork, a forget), and name no type
+/// of the link, a child of the group (COMP-2, COMP-4).
 #[cfg(test)]
 impl Cmd {
     /// The command for the agent process that this command carries (ADR 0008).
@@ -39,18 +40,5 @@ impl Cmd {
             Cmd::Link(link::Cmd::Agent(cmd)) => Some(cmd),
             _ => None,
         }
-    }
-
-    /// The words of the question to the light model that this command carries (NAMES-15).
-    pub fn light_prompt(&self) -> Option<&str> {
-        match self {
-            Cmd::Link(link::Cmd::AskApi { prompt, .. }) => Some(prompt),
-            _ => None,
-        }
-    }
-
-    /// The command checks the login of the light model (NAMES-21).
-    pub fn checks_light(&self) -> bool {
-        matches!(self, Cmd::Link(link::Cmd::CheckApi(_)))
     }
 }

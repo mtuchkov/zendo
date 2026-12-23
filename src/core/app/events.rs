@@ -207,7 +207,3 @@ mod said;
 pub(crate) use said::agent_said;
 #[cfg(test)]
 pub(in crate::core::app) use said::jobs_said;
-
-#[cfg(test)]
-#[path = "events_tests.rs"]
-mod tests;

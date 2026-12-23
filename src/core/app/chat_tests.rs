@@ -2,13 +2,12 @@ use super::{input, take_attach, take_message, take_text};
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{
-    App, Cmd, Commands, ComposerMsg, Outgoing, Task, chat_keys, chip_keys, events, session_key,
-    side_info,
+    App, Cmd, Commands, ComposerMsg, Outgoing, Task, chat_keys, chip_keys, session_key, side_info,
 };
 use crate::core::chat_input::Cmd as ChatCmd;
 use crate::core::chat_input::window;
 use crate::core::shared::agent::Attachment;
-use crate::core::{agent, agent as core_agent, transcript};
+use crate::core::{agent, transcript};
 use std::path::PathBuf;
 
 // CLAUDE-59, CLAUDE-60: the root takes what leaves the chat input as the value that its caller
@@ -39,26 +38,13 @@ fn the_root_takes_what_leaves_the_chat_input() {
     assert_eq!(take_text(&mut app, &mut cmds), "again");
 }
 
-// CLAUDE-47: the queue of a thread goes back into the input of its session, and the name of a
-// pasted image labels its chip in the session where the user pasted it, while another session is
-// active.
+// CLAUDE-47: the queue of a thread goes back into the input of its session while another session
+// is active. The name of a pasted image labels its chip in its session in the agent group
+// (`agent_tests::the_name_of_an_image_labels_the_chip_of_its_session`).
 #[test]
 fn background_changes_go_to_the_input_of_their_session() {
     let mut a = tests::app();
     let mut cmds = Commands::default();
-    let img = PathBuf::from("/tmp/zendo-test-paste.png");
-    a.agent.update(
-        core_agent::Msg::input(
-            0,
-            ComposerMsg::AddChip {
-                base: "Image #1".into(),
-                context: None,
-                attach: Some(Attachment::Image(img.clone())),
-                at_end: false,
-            },
-        ),
-        a.now,
-    );
     // A turn runs, so the next question waits in the queue.
     transcript::update(
         a.agent.threads_mut(),
@@ -97,21 +83,13 @@ fn background_changes_go_to_the_input_of_their_session() {
     );
     a.state.session = 1;
     chat_keys::queue_to_input(&mut a, &mut cmds, &session_key(0));
-    events::agent_msg(
-        &mut a,
-        &mut cmds,
-        core_agent::Msg::image_named(img.clone(), "red car".into()),
-    );
     assert_eq!(
         a.agent.input_text(side_info::input_slot(&a)),
         "",
         "the active session does not change"
     );
     let first = a.agent.input_text(0);
-    assert!(
-        first.contains("queued") && first.contains("⟦Image: red car⟧"),
-        "{first}"
-    );
+    assert!(first.contains("queued"), "{first}");
 }
 
 /// A click on the chip `content` of a message in the chat of agent session 0.

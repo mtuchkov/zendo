@@ -118,7 +118,7 @@ fn a_broken_strict_setting_turns_its_light_model_off() {
             testing::identity(),
             false,
         );
-        let cmds = step::update(
+        step::update(
             &mut app,
             Msg::agent(core_agent::Msg::light_found(
                 Some(api.clone()),
@@ -126,10 +126,12 @@ fn a_broken_strict_setting_turns_its_light_model_off() {
             )),
             testing::now(),
         );
-        let checks = cmds
-            .iter()
-            .any(|c| matches!(c, Cmd::Agent(c) if c.checks_light()));
-        assert_eq!((checks, app.rekey.api().is_some()), (names, hints), "{off}");
+        let names_on = !app.agent.naming_off();
+        assert_eq!(
+            (names_on, app.rekey.api().is_some()),
+            (names, hints),
+            "{off}"
+        );
     }
 }
 
