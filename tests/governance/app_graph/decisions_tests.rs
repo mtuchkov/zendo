@@ -78,3 +78,39 @@ fn a_read_for_the_view_or_through_a_pub_fn_is_no_decision() {
     let graph = tree(&[("core::app", &app(methods, "")), ("core::b", B)], &[]);
     assert_eq!(items(&graph), Vec::<String>::new());
 }
+
+// ADR 0048, rule 2 (round 1 of the review): a function that only forwards to the decision of `b`,
+// a method of `b` that gives a message, reads nothing of the state of `b` and is no item, as the
+// forwarders `Docs::*_in` of `core::docs` to `Writer`; a function that reads more of `b` beside the
+// forward still counts, with the reads that are no forward.
+#[test]
+fn a_forward_to_the_decision_of_the_owner_is_no_decision() {
+    let methods = "pub fn fwd(&self) -> Vec<crate::core::b::Out> { self.b.next() }\n\
+                   pub fn mixed(&self) -> Vec<crate::core::b::Out> { if self.b.ready() { self.b.next() } else { vec![] } }\n";
+    let graph = tree(&[("core::app", &app(methods, "")), ("core::b", B)], &[]);
+    assert_eq!(
+        items(&graph),
+        ["src/core/app.rs:6  core::app::App::mixed → core/b (B.ready)"]
+    );
+}
+
+// ADR 0048, rule 2 (round 1 of the review): a function that pushes commands or messages into a
+// sink that it takes as `&mut` decides too: a type whose name ends with `Commands` or `Cmds`, or a
+// `Vec` of messages, as `code_search::open_query` pushes into `&mut Commands`.
+#[test]
+fn a_decision_through_a_sink_of_commands_counts() {
+    let free = "pub struct Commands { all: Vec<Cmd> }\npub struct Cmds;\n\
+                pub fn open(app: &App, cmds: &mut Commands) { if app.b.ready() {} }\n\
+                pub fn short(app: &App, cmds: &mut Cmds) { if app.b.open {} }\n\
+                pub fn many(app: &App, out: &mut Vec<Msg>) { if app.b.ready() {} }\n\
+                pub fn count(app: &App, n: &mut usize) { if app.b.ready() {} }\n";
+    let graph = tree(&[("core::app", &app("", free)), ("core::b", B)], &[]);
+    assert_eq!(
+        items(&graph),
+        [
+            "src/core/app.rs:10  core::app::many → core/b (B.ready)",
+            "src/core/app.rs:8  core::app::open → core/b (B.ready)",
+            "src/core/app.rs:9  core::app::short → core/b (B.open)",
+        ]
+    );
+}

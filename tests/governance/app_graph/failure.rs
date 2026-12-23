@@ -61,7 +61,7 @@ pub const RULES: [(&str, &[&str], &str); 16] = [
     (
         "graph_foreign_reads",
         &["COMP-2"],
-        "give the reader the value in its message, or ask the owner with an out-message (COMP-3)",
+        "read through a `pub fn` of the component that owns the data, and move a decision into it (ADR 0048)",
     ),
     (
         "graph_core_to_io",
@@ -96,7 +96,7 @@ pub const RULES: [(&str, &[&str], &str); 16] = [
     (
         "tea_edges_past_the_parent",
         &["COMP-2", "COMP-7", "COMP-8"],
-        "send an out-message to the parent, which gives a message to the other component (COMP-3)",
+        "read through a `pub fn` of the component that owns the data, and move a decision into it (ADR 0048)",
     ),
     (
         "tea_components_without_alone_test",

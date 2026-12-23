@@ -1363,9 +1363,11 @@ fn a_moved_file_that_git_sees_less_than_90_percent_alike_needs_its_approval() {
 
 #[test]
 fn a_key_of_the_base_above_0_leaves_the_gate_into_the_table_of_information() {
-    // ADR 0048: a key that the table `[information]` names leaves the gate, also above 0 at the
-    // base; its item is no named exception, so it needs no approval, and the check compares no
-    // number of the table. A key that leaves with no item there still fails.
+    // ADR 0048: a key that the table `[information]` of the graph baseline names leaves the gate,
+    // also above 0 at the base. Its item is no named exception, and the check compares no number
+    // of the table; a key that enters the table needs the line `Exception approved:
+    // information.<key>`, and once the base names it, no line. A key that leaves with no item
+    // there still fails, and another baseline has no such table.
     let dir = repo_229("information");
     let moved = GRAPH_229
         .replace("graph_a = 5\n", "")
@@ -1373,11 +1375,27 @@ fn a_key_of_the_base_above_0_leaves_the_gate_into_the_table_of_information() {
         .replace("graph_a = { reason = \"a\", issue = 187 }\n", "")
         + "\n[information]\ngraph_a = { reason = \"shown only\" }\n";
     write(&dir, "tests/graph-baseline.toml", &moved);
-    passes(&check_with_body(&dir, ""));
+    fails_with(
+        &check_with_body(&dir, ""),
+        "information.graph_a of tests/graph-baseline.toml is new: a key leaves the gate only when the user approves it",
+    );
+    passes(&check_with_body(
+        &dir,
+        "Exception approved: information.graph_a",
+    ));
+    commit(&dir, "graph_a is information");
+    passes(&check_against(&dir, "HEAD"));
     let gone = moved.replace("graph_a = { reason = \"shown only\" }\n", "");
     write(&dir, "tests/graph-baseline.toml", &gone);
     fails_with(
-        &check_with_body(&dir, ""),
+        &check_against(&dir, "HEAD~1"),
         "`graph_a` of tests/graph-baseline.toml was 5 at the base, and no baseline of the checkout holds it",
+    );
+    write(&dir, "tests/graph-baseline.toml", &moved);
+    let docs = format!("{DOCS}\n[information]\nlong_docs = {{ reason = \"r\" }}\n");
+    write(&dir, "tests/docs-baseline.toml", &docs);
+    fails_with(
+        &check_against(&dir, "HEAD"),
+        "tests/docs-baseline.toml has a table [information]: only tests/graph-baseline.toml has one",
     );
 }

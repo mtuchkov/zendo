@@ -52,3 +52,24 @@ fn a_model_with_private_fields_or_outside_the_core_has_no_item() {
     let graph = tree(&[("core::b", &b), ("docs", docs)], &[]);
     assert_eq!(items(&graph), Vec::<String>::new());
 }
+
+// ADR 0048, rule 1 (round 1 of the review): a public field of a type that the model holds, also
+// through another one, in its own component counts as a field of the model; a type of another
+// component that the model holds is that component's.
+#[test]
+fn a_public_field_of_the_state_that_a_model_holds_counts() {
+    let b = "pub struct B { part: Part, a: crate::core::a::Seen }\npub struct Part { pub on: bool, deep: Deep }\n\
+             pub struct Deep { pub(super) n: u8 }\npub struct Loose { pub x: u8 }\n\
+             pub enum Msg { Go }\npub enum Out { Done }\n\
+             impl B { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> crate::view::Ui { todo!() } }\n";
+    let a = "pub struct A;\npub struct Seen { pub y: u8 }\npub enum Msg { Go }\npub enum Out { Done }\n\
+             impl A { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> crate::view::Ui { todo!() } }\n";
+    let graph = tree(&[("core::b", b), ("core::a", a)], &[]);
+    assert_eq!(
+        items(&graph),
+        [
+            "src/core/b.rs:2  core::b::Part.on (pub)",
+            "src/core/b.rs:3  core::b::Deep.n (pub(super))",
+        ]
+    );
+}

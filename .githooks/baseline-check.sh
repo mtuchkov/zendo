@@ -7,8 +7,9 @@
 # tests/governance/baseline_check.rs checks that each baseline of tests/ is such a file (`--list`).
 #
 # A key is a line `name = <number>` before the first table of the file; a named exception is a
-# line `"name" = { ... }` or `name = { ... }` in a table `[table]`, but in the table `[information]`. Any other line that is not
-# blank and no comment fails: the check reads no other form. A key is compared with its value in
+# line `"name" = { ... }` or `name = { ... }` in a table `[table]`, except in the table
+# `[information]`. Any other line that is not blank and no comment fails: the check reads no other
+# form. A key is compared with its value in
 # the same file at the base, else with its value in any baseline file of the base, so a renamed
 # file keeps its numbers. A key or a table that no file of tests/ at the base names in quotes is
 # new: its number and its names are the start, also in a file that the base does not have, which
@@ -17,13 +18,16 @@
 # checkout holds fails, also with its file: a key leaves at 0, so a new name or a deleted file is
 # no way around its number. A name that the base held in its table is no new exception, nor in a
 # new table when the base held it in a table that the checkout has no more (a renamed table); a
-# table that holds a name of the base goes on from the base. A table of the base that held a name leaves
-# empty: the checkout keeps its header or one of its names.
+# table that holds a name of the base goes on from the base. A table of the base that held a name
+# leaves empty: the checkout keeps its header or one of its names.
 #
-# ADR 0048: the table `[information]` names the keys that the report of their check shows as
-# information, with no number in a gate. An item of it is no named exception, and the check compares
-# no number of it; a key of the base above 0 that it names leaves the gate. Its test keeps the
-# table to the keys that the code shows so (tests/governance/app_graph/failure.rs).
+# ADR 0048: the table `[information]` of tests/graph-baseline.toml, and of no other baseline, names
+# the keys that the report of their check shows as information, with no number in a gate. An item
+# of it is no named exception, and the check compares no number of it; a key of the base above 0
+# that it names leaves the gate. A key that enters the table, one that the table of the base does
+# not name, leaves the gate only with the line `Exception approved: information.<key>` in the body
+# of the pull request (#229). Its test keeps the table to the keys that the code shows so
+# (tests/governance/app_graph/failure.rs).
 #
 # Issue #229: a new named exception, or an exception of the base with another end (`issue = <n>`
 # or `by_design = "<date>"`) or, in [external_programs], a program that the base did not name,
@@ -54,6 +58,8 @@ set -eu
 start=$(pwd)
 cd "$(git rev-parse --show-toplevel)"
 tab=$(printf '\t')
+# The baseline whose table `[information]` the check reads (ADR 0048).
+GRAPH=tests/graph-baseline.toml
 
 # The baseline files of the checkout, one on each line.
 files() {
@@ -253,10 +259,17 @@ gather() {
 	: >"$work/head-names"
 	: >"$work/head-headers"
 	: >"$work/head-ends"
+	: >"$work/base-information"
+	if [ "$(git cat-file -t "$base:$GRAPH" 2>/dev/null)" = blob ]; then
+		git show "$base:$GRAPH" >"$work/base"
+		information "$work/base" >"$work/base-information"
+	fi
 	: >"$work/head-information"
+	if [ -f "$GRAPH" ]; then
+		information "$GRAPH" >"$work/head-information"
+	fi
 	for file in tests/*-baseline.toml; do
 		if [ -f "$file" ]; then
-			information "$file" >>"$work/head-information"
 			ends "$file" | f="$file" awk '{ print $0 "\t" ENVIRON["f"] }' >>"$work/head-ends"
 			keys "$file" >>"$work/head-keys"
 			names "$file" >>"$work/head-names"
@@ -280,7 +293,7 @@ was() {
 }
 
 # The check that each key of the base above 0 is still in a baseline of the checkout, as a key or
-# as an item of `[information]` (ADR 0048).
+# as an item of `[information]` of $GRAPH (ADR 0048).
 check_gone() {
 	bad=0
 	while read -r key value file; do
@@ -292,6 +305,30 @@ check_gone() {
 			bad=1
 		fi
 	done <"$work/base-keys"
+	return "$bad"
+}
+
+# The check of the keys that leave the gate (ADR 0048, #229): each item of `[information]` of
+# $GRAPH that the table of the base does not name needs its line `Exception approved:
+# information.<key>`, and no other baseline has the table.
+check_information() {
+	bad=0
+	while IFS= read -r key; do
+		if grep -qxF -- "$key" "$work/base-information"; then
+			continue
+		elif grep -qxF -- "information.$key" "$work/approved"; then
+			echo "✓ baseline-check: information.$key of $GRAPH leaves the gate, approved (ADR 0048)"
+		else
+			echo "✗ information.$key of $GRAPH is new: a key leaves the gate only when the user approves it. Add the line \`Exception approved: information.$key\` to the body of the pull request (ADR 0048, #229)."
+			bad=1
+		fi
+	done <"$work/head-information"
+	for file in tests/*-baseline.toml; do
+		if [ -f "$file" ] && [ "$file" != "$GRAPH" ] && headers "$file" | grep -qxF information; then
+			echo "✗ $file has a table [information]: only $GRAPH has one (ADR 0048)."
+			bad=1
+		fi
+	done
 	return "$bad"
 }
 
@@ -653,6 +690,7 @@ for file in tests/*-baseline.toml; do
 	fi
 done
 check_gone || status=1
+check_information || status=1
 check_tables || status=1
 check_count || status=1
 check_closes || status=1

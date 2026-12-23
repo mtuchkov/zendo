@@ -56,18 +56,21 @@ graph_core_to_io = 0
 # The keys of the opaque modules (ADR 0048, tests/governance/app_graph/public_fields.rs and
 # decisions.rs).
 
-# Fields of a model of src/core (a type with an `update`) whose visibility reaches outside the module
-# that declares the struct: `pub`, `pub(crate)`, `pub(super)` and `pub(in <path>)`, but not
-# `pub(self)` or `pub(in <that module>)` (rule 1: a module that owns state keeps its fields private
-# and exposes `pub fn`s). The goal is 0.
-graph_public_model_fields = 16
+# Fields of the state of src/core (a model, a type with an `update`, or a type of its component that
+# a model holds, also through another one) whose visibility reaches outside the module that declares
+# the struct, also where it reaches no further than the component: `pub`, `pub(crate)`, `pub(super)`
+# and `pub(in <path>)`, but not `pub(self)` or `pub(in <that module>)` (rule 1: a module that owns
+# state keeps its fields private and exposes `pub fn`s). The goal is 0.
+graph_public_model_fields = 249
 
 # Pairs of a function of src/core and a component X other than its own, where the function gives a
 # message (its result or a `&mut` parameter names a struct or an enum whose name ends with `Cmd`,
-# `Msg` or `Out`) and reads the state of X: a field or a method, a query too, of a model of X or of a
-# type of X that such a type holds (rule 2: decisions live with their data). A call of `update` is no
-# read. It only goes down.
-graph_decisions_outside_owner = 34
+# `Msg`, `Out`, `Cmds` or `Commands`, such as `&mut Commands`) and reads the state of X: a field or a
+# method, a query too, of a model of X or of a type of X that such a type holds (rule 2: decisions
+# live with the data of the component that owns it). A call of `update`, and a call of a method that
+# is itself a decision (a forward to the owner), is no read. The key counts a message and a read in
+# one function also where the message does not depend on the read. It only goes down.
+graph_decisions_outside_owner = 249
 
 # The cycles of the graph (issue #307, ADR 0047, tests/governance/app_graph/cycles.rs). A cycle is
 # a set of two or more groups that all reach each other through the distinct pairs of nodes, of
@@ -155,7 +158,7 @@ governance_exceptions = 85
 graph_cross_edges = { reason = "pairs between two top modules of src/: a ratchet of the tests, which no plan drives to 0", by_design = "2026-12-13" }
 graph_core_cross_edges = { reason = "pairs between two components of the core, which the component pull requests lower", issue = 187 }
 graph_split_structs = { reason = "structs with LCOM4 > 1: a ratchet of the tests, which no plan drives to 0", by_design = "2026-12-13" }
-graph_public_model_fields = { reason = "public fields of the models of the core, which rule 1 of ADR 0048 makes private", issue = 363 }
+graph_public_model_fields = { reason = "public fields of the state of the core, which rule 1 of ADR 0048 makes private", issue = 363 }
 graph_decisions_outside_owner = { reason = "decisions outside the component whose state they read, which rule 2 of ADR 0048 moves to their data", issue = 363 }
 graph_component_cycle_cut = { reason = "pairs that close a cycle of the components of the core: the component pull requests lower it", issue = 187 }
 graph_top_cycle_cut = { reason = "pairs that close a cycle of the top modules of src/ past the pairs of graph_core_to_io: the moves of `Theme`, `memo` and the paths of the config lower it", issue = 188 }

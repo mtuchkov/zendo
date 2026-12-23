@@ -3,11 +3,13 @@
 //! rule 1: opaque modules). A module that owns state keeps the fields of its model private and
 //! exposes `pub fn`s, so that Rust privacy makes the model an opaque type of Elm (PILLAR-4).
 //!
-//! An item is a field of a struct of `src/core` that is a model (a type with an `update`,
-//! `Graph::models`), without the unit tests, whose visibility reaches outside the module that
-//! declares the struct: `pub`, `pub(crate)`, `pub(super)` or `pub(in <path>)`, but not
-//! `pub(self)` or `pub(in <that module>)`, which reach only the module and its children. The goal
-//! is 0: the key only goes down.
+//! An item is a field of a struct of `src/core` that is state (`decisions::state`: a model, a type
+//! with an `update`, or a type of its component that a model holds, also through another one),
+//! without the unit tests, whose visibility reaches outside the module that declares the struct:
+//! `pub`, `pub(crate)`, `pub(super)` or `pub(in <path>)`, also where it reaches no further than
+//! the component, since rule 1 holds for each module. `pub(self)` and `pub(in <that module>)`
+//! reach only the module and its children and do not count. The goal is 0: the key only goes
+//! down.
 
 use super::nodes::{Index, Source, walk};
 use super::{Graph, Item, top};
@@ -44,8 +46,9 @@ fn name(field: &syn::Field, n: usize) -> String {
         .map_or_else(|| n.to_string(), ToString::to_string)
 }
 
-/// The items of `graph_public_model_fields` in `sources`.
+/// The items of `graph_public_model_fields` in `sources`: the open fields of the state.
 pub fn public_model_fields(graph: &Graph, index: &Index, sources: &[Source]) -> Vec<Item> {
+    let state = super::decisions::state(graph);
     let mut found = Vec::new();
     for source in sources.iter().filter(|s| top(&s.module) == "core") {
         walk(&source.tree.items, &source.module, &mut |item, module| {
@@ -55,7 +58,7 @@ pub fn public_model_fields(graph: &Graph, index: &Index, sources: &[Source]) -> 
             let Some(node) = index.place(module, &model.ident.to_string()) else {
                 return;
             };
-            if !graph.models.contains(&node) {
+            if !state.contains(&node) {
                 return;
             }
             let fields = model.fields.iter().enumerate();

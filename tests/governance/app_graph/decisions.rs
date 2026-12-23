@@ -3,21 +3,24 @@
 //! rule 2: decisions live with their data).
 //!
 //! - **A decision** is a function of `src/core` (a free function, a method or a default method of
-//!   a trait, without the unit tests) whose result or whose `&mut` parameter names a message: a
-//!   struct or an enum of the code whose name ends with `Cmd`, `Msg` or `Out`, also inside a
-//!   `Vec`, an `Option` or a tuple (`Vec<Cmd>`, `&mut Vec<Out>`).
+//!   a trait, without the unit tests) whose result or whose `&mut` parameter names a message or a
+//!   sink of messages: a struct or an enum of the code whose name ends with `Cmd`, `Msg`, `Out`,
+//!   `Cmds` or `Commands`, also inside a `Vec`, an `Option` or a tuple (`Vec<Cmd>`,
+//!   `&mut Vec<Out>`, `&mut Commands`).
 //! - **The state of a component X** of `src/core` (`tea::owner`: the root too, never `shared`) is
 //!   each model of X (a type with an `update`, `Graph::models`) and each type of X that such a type
 //!   holds in a field, also through another one (the edges `has` inside X).
 //! - **A read of the state of X** is an edge `reads` of the function into a type of the state of
 //!   X: a field, or a method, a query too (`reads.rs`). A call of `update` is the delegation of a
-//!   parent (COMP-7), and no read.
+//!   parent (COMP-7), and no read. A call of a method that is itself a decision is a forward to
+//!   the decision of its owner, and no read either: the fix of an item calls such a method.
 //!
 //! An item is a pair of a decision and a component X other than the component of the decision
 //! (`app_graph::component`, `shared` too) whose state it reads. A function that reads X and gives
 //! no message, such as a view or a query, is no decision; a read of a message or of another value
-//! that no model holds is no read of the state. The graph sees only the reads that it can type
-//! (#251, #254): a decision whose read it misses is no item.
+//! that no model holds is no read of the state. Two limits: the key counts a function that gives
+//! a message and reads X, whether or not the message depends on the read; and the graph sees only
+//! the reads that it can type (#251, #254), so a decision whose read it misses is no item.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::iter::successors;
@@ -68,19 +71,25 @@ pub fn gives(
     nodes.collect()
 }
 
-/// True for a message: a struct or an enum whose name ends with `Cmd`, `Msg` or `Out`.
+/// The ends of the names of a message and of a sink of messages.
+const MESSAGES: [&str; 5] = ["Cmd", "Msg", "Out", "Cmds", "Commands"];
+
+/// True for a message or a sink of messages: a struct or an enum whose name ends with `Cmd`, `Msg`,
+/// `Out`, `Cmds` or `Commands`.
 fn message(graph: &Graph, node: usize) -> bool {
     let node = &graph.nodes[node];
     let typed = matches!(node.kind, Kind::Struct | Kind::Enum);
-    typed
-        && ["Cmd", "Msg", "Out"]
-            .iter()
-            .any(|end| node.name.ends_with(end))
+    typed && MESSAGES.iter().any(|end| node.name.ends_with(end))
+}
+
+/// True for a decision: a function that gives a message or a sink of messages.
+fn decides(graph: &Graph, function: &Function) -> bool {
+    function.gives.iter().any(|&n| message(graph, n))
 }
 
 /// The state of the components: their models, and each type of the same component that one of
 /// them holds in a field, also through another type.
-fn state(graph: &Graph) -> BTreeSet<usize> {
+pub fn state(graph: &Graph) -> BTreeSet<usize> {
     let models = graph.models.iter().copied();
     let start: BTreeSet<usize> = models
         .filter(|&m| owner(&graph.nodes[m].module).is_some())
@@ -114,19 +123,21 @@ fn path(graph: &Graph, function: &Function) -> String {
 }
 
 /// The items of `graph_decisions_outside_owner`: each decision and component X other than its
-/// own whose state it reads, with the members that it reads.
+/// own whose state it reads, with the members that it reads; a call of a method that is itself a
+/// decision is a forward to it, and no read.
 pub fn outside_owner(graph: &Graph) -> Vec<Item> {
     let state = state(graph);
-    let decisions = graph
-        .functions
-        .iter()
-        .filter(|f| top(&f.module) == "core" && f.gives.iter().any(|&n| message(graph, n)));
+    let decisions = graph.functions.iter().filter(|f| decides(graph, f));
+    let forwards: BTreeSet<(usize, &str)> = decisions
+        .clone()
+        .map(|f| (f.from, f.name.as_str()))
+        .collect();
+    let decisions = decisions.filter(|f| top(&f.module) == "core");
     let reads = decisions.flat_map(|f| {
         let here = component(&f.module);
-        let read = f
-            .reads
-            .iter()
-            .filter(|(to, via)| state.contains(to) && via != "update");
+        let read = f.reads.iter().filter(|(to, via)| {
+            state.contains(to) && via != "update" && !forwards.contains(&(*to, via.as_str()))
+        });
         let foreign = read.filter_map(move |(to, via)| {
             let node = &graph.nodes[*to];
             let x = owner(&node.module).filter(|x| Some(*x) != here)?;

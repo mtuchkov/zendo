@@ -74,12 +74,14 @@ This record supersedes in part three requirements that come from ADR 0028:
 
 The checks of `tests/governance/app_graph/`:
 
-- New key `graph_public_model_fields`: each field of a model of `src/core` that is visible
-  outside the module that declares it. It starts at 16 (2026-12-22), goal 0.
+- New key `graph_public_model_fields`: each field of the state of `src/core` (a model and the
+  types of its component that it holds) that is visible outside the module that declares it,
+  also where it reaches no further than the component: rule 1 holds for each module. It starts at
+  249 (2026-12-23), goal 0.
 - New key `graph_decisions_outside_owner`: each pair of a function of `src/core` and a component
-  X other than its own, where the function gives a `Cmd`, a `Msg` or an out-message and reads the
-  state of X (its models and the types that they hold) through a field or a method. It starts at
-  34 and only goes down.
+  X other than its own, where the function gives a `Cmd`, a `Msg` or an out-message, also through
+  a `&mut` sink such as `Commands`, and reads the state of X through a field or a method. A call of
+  a decision of X is a forward, and no read. It starts at 249 and only goes down.
 - `tea_edges_past_the_parent` and `graph_foreign_reads` stay in the report `tests/app-graph.md` as
   information: the table `[information]` of `tests/graph-baseline.toml` names them, with no
   number that `.githooks/baseline-check.sh` compares.
@@ -88,7 +90,8 @@ The checks of `tests/governance/app_graph/`:
 - The two new keys are new numbers above 0: each needs its item in `[numbers]` and the line
   `Exception approved:` of the user (#229).
 - The remaining work of #177 (#363, steps 2 to 6) goes on under these rules.
-- Limitation: a read that the graph misses (#251, #254) is in no decision.
+- Limitations: the key counts a message and a read in one function also where the message does
+  not depend on the read; a read that the graph misses (#251, #254) is in no decision.
 
 ## Verification
 
