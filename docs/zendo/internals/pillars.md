@@ -12,7 +12,7 @@ note: "From ADR 0045, which the user approved on 2026-12-16 (#363, step 1). Auto
 
 Sources: [ADR 0045](../../architecture/decisions/0045-pillars-over-a-shared-platform.md).
 
-Parent: [Internals](internals.md).
+Parent: [Internals of the TUI](internals.md).
 
 ## Layers first, then pillars
 
@@ -21,15 +21,15 @@ feature that the user sees; its core part keeps CORE-1.
 
 | Pillar | What the user sees | Folder (Design) |
 | ------ | ------------------ | --------------- |
-| Documents | The note, tabs, file tree, find, backups | `docs` |
-| Agent | The chat, sessions, terminals, board | `agent` |
-| Code navigation | The jumps, hover, occurrences | `codenav` |
-| Screen and input | The panes, keys, mouse, status bar, theme | `screen` |
-| Machine setup | The questions about the machine | `machine` |
-| Media | The bell and the music | `media` |
+| Documents | Note, tabs, file tree, find, backups | `docs` |
+| Agent | Chat, sessions, terminals, board | `agent` |
+| Code navigation | Jumps, hover, occurrences | `codenav` |
+| Screen and input | Panes, keys, mouse, status bar, theme | `screen` |
+| Machine setup | Questions about the machine | `machine` |
+| Media | Bell, music | `media` |
 
-**The core** is the pillars, the root, the common parent of the pillars (`src/core/app`,
-`src/core/ui`; COMP-3, COMP-7), and `shared` (plain types).
+**The core** is the pillars, the root (the common parent of the pillars: `src/core/app`,
+`src/core/ui`; COMP-3, COMP-7) and `shared` (plain types).
 
 **The runtime** is a thin handler for each pillar and the platform (`src/runtime/platform`), which
 belongs to no pillar: the engine, terminal, test driver and file layer.
@@ -75,7 +75,7 @@ so only the user adds it.
 - When the test reads the items visible outside the folder.
 - Then PILLAR-4 allows each one.
 
-**`the_graph_keeps_the_pillars`** (unit test, `tests/graph-baseline.toml`; verifies PILLAR-5, PILLAR-6, PILLAR-7)
+**`the_graph_keeps_the_pillars`** (unit test, keys of `tests/graph-baseline.toml`; verifies PILLAR-5, PILLAR-6, PILLAR-7)
 
 - Given the type graph of the app.
 - When the test counts what PILLAR-5, PILLAR-6 and PILLAR-7 limit.
@@ -109,4 +109,4 @@ covers it). Retired identifiers are never reused.
 | Are the terms marked Design right? Default: yes. | PILLAR-4, PILLAR-6, PILLAR-8 | User |
 | Does guard 1 also cover the runtime part? Default: yes (PILLAR-17). | PILLAR-17 | User |
 | The folder names and the place of each module: see [the milestone](../../milestones/pillars-move.md). | PILLAR-1, PILLAR-13 | User |
-| The root holds the models of the modules that no group holds (ADR 0048 rule 3): `base_pick`, Machine setup, and Screen and input but `look`'s `fonts` and `picker`. Default: the root keeps them, and the interface of PILLAR-4 is what the `mod.rs` of the folder makes visible; reword after the user's review. | PILLAR-4 | User |
+| The root holds the models of the modules that no group holds (ADR 0048 rule 3): `base_pick`, `link_open`, Machine setup, and Screen and input but `look`'s `fonts` and `picker`. Default: the root keeps them, though PILLAR-4 and the term name one model of each pillar; reword after the user's review. | PILLAR-4 | User |

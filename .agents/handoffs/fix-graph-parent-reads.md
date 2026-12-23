@@ -262,3 +262,8 @@ origin/main HEAD` (`main` has no perf test, and the test of the stack needs its 
   front matter; `wc -w` counts more.
 - Format the code with `cargo +1.100.1 fmt`; CI checks it with `cargo +1.100.1 fmt --all -- --check`.
 - The last commit of the work deletes this file and its folder: `main` has no handoff.
+
+- #363 step 3 (guard 1) must narrow what the moved pillars expose today: `pub mod music` of
+  `src/runtime/media/mod.rs` gives `Speaker` to `services` and `doctor` (PILLAR-17), and
+  `Sound::attention()` / `music()` expose the child models for the tests (PILLAR-4). The rules hold
+  only after guard 1 (review of the Media move, R3-6).
