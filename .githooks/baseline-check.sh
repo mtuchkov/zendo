@@ -563,7 +563,7 @@ base_item() {
 	replaced "$1" | awk -F "$tab" -v e="$2" '
 		NR == 1 { first = $1 }
 		$2 == e && same == "" { same = $1 }
-		END { print same != "" ? same : first }
+		END { print (same != "" ? same : first) }
 	'
 }
 

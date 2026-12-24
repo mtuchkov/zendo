@@ -13,6 +13,7 @@ mod exceptions;
 mod external_programs;
 mod graph_changes;
 mod handoffs;
+mod hook_awk;
 mod ink_source;
 mod message_time;
 mod old_name;
