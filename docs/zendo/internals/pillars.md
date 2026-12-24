@@ -1,11 +1,12 @@
 ---
 status: "draft"
-revision: "3"
+revision: "4"
 date: "2026-12-23"
 parent: "internals.md"
 prev: "document/document.md"
+next: "seams.md"
 level: "the grouping of the core and the runtime into pillars over a shared platform, and the guards that keep the groups"
-note: "From ADR 0045, which the user approved on 2026-12-16 (#363, step 1). Auto-approved for the final review of the user (2026-12-22): the requirement IDs, the terms marked Design, and the defaults of the open points wait for that review. The plan of the moves, with the place of each module of today, is the milestone docs/milestones/pillars-move.md. Revision 2 (2026-12-22): the place of each module moved to that milestone, PILLAR-2 and PILLAR-3 are retired, and the terms are measured. 2026-12-23: an open point on the models that the root holds, which also names the loose parts that PILLAR-7 gates (auto-approved for the final review of the user). Revision 3 (2026-12-23, decision D1 of the plan of real boundaries, auto-approved for the final review of the user): #363 stops after the written guards; PILLAR-5 and the charters are retired."
+note: "From ADR 0045, which the user approved on 2026-12-16 (#363, step 1). Auto-approved for the final review of the user (2026-12-22): the requirement IDs, the terms marked Design, and the defaults of the open points wait for that review. The plan of the moves, with the place of each module of today, is the milestone docs/milestones/pillars-move.md. Revision 2 (2026-12-22): the place of each module moved to that milestone, PILLAR-2 and PILLAR-3 are retired, and the terms are measured. 2026-12-23: an open point on the models that the root holds, which also names the loose parts that PILLAR-7 gates (auto-approved for the final review of the user). Revision 3 (2026-12-23, decision D1 of the plan of real boundaries, auto-approved for the final review of the user): #363 stops after the written guards; PILLAR-5 and the charters are retired. Revision 4 (User, 2026-12-23 (D7), decision D7 of the plan of real boundaries, auto-approved for the final review of the user): three pillars; Screen and input is the ground under them; Machine setup and Media are plain modules; PILLAR-1, PILLAR-4, PILLAR-11 and PILLAR-12 name the place `seams`, the facts and the events; the rule of `seams` is proposed in seams.md."
 ---
 
 # Pillars over a shared platform
@@ -17,19 +18,22 @@ Parent: [Internals of the TUI](internals.md).
 ## Layers, then pillars
 
 In each layer of [Core and runtime](core-and-runtime.md), a pillar groups the modules of one
-feature the user sees; its core part keeps CORE-1.
+feature the user sees; its core part keeps CORE-1. There are three pillars (User, 2026-12-23 (D7)).
 
 | Pillar | What the user sees | Folder (Design) |
 | ------ | ------------------ | --------------- |
 | Documents | Note, tabs, file tree, find, backups | `docs` |
 | Agent | Chat, sessions, terminals, board | `agent` |
 | Code navigation | Jumps, hover, occurrences | `codenav` |
-| Screen and input | Panes, keys, mouse, status bar, theme | `screen` |
-| Machine setup | Questions about the machine | `machine` |
-| Media | Bell, music | `media` |
 
-**The core** is the pillars, the root (their common parent: `src/core/app`, `src/core/ui`;
-COMP-3, COMP-7) and `shared` (plain types).
+**The ground** is Screen and input (`screen`): panes, keys, mouse, status bar, theme and the stack
+of overlays. Each pillar stands on it, so it has no rules of a pillar. **Plain modules** are Machine
+setup (`machine`) and Media (`media`): small features with no rules of a pillar. **Seams**
+(`seams`, Design) hold the decisions that need the data of two pillars:
+[Seams between the pillars](seams.md).
+
+**The core** is the pillars, the ground, the plain modules, the seams, the root (their common
+parent: `src/core/app`, `src/core/ui`; COMP-3, COMP-7) and `shared` (plain types).
 
 **The runtime** is a thin handler for each pillar and the platform (`src/runtime/platform`, of no
 pillar): engine, terminal, test driver, file layer.
@@ -51,8 +55,8 @@ folder.
 
 | ID | Pattern | Requirement | Source |
 | -- | ------- | ----------- | ------ |
-| PILLAR-1 | Ubiquitous | Each module of the core shall live in the folder of one pillar, in `app` or `ui` of the root, or in `shared`, and each module of the runtime shall live in the platform or in the folder of one pillar. | User, 2026-12-16 |
-| PILLAR-4 | Ubiquitous | The interface of a pillar of the core shall hold only its messages, its commands, its out-messages, its view, its `update`, the constructor of its model, the types that these carry, and its model type with no visible field. | User, 2026-12-16; Design |
+| PILLAR-1 | Ubiquitous | Each module of the core shall live in the folder of one pillar, in `screen`, `machine`, `media` or `seams`, in `app` or `ui` of the root, or in `shared`, and each module of the runtime shall live in the platform, in the folder of one pillar, or in `screen`, `machine` or `media`. | User, 2026-12-16; User, 2026-12-23 (D7) |
+| PILLAR-4 | Ubiquitous | The interface of a pillar of the core shall hold only its messages, its commands, its out-messages, its view, its `update`, the constructor of its model, the facts and the events that it reports, the types that these carry, and its model type with no visible field. | User, 2026-12-16; User, 2026-12-23 (D7); Design |
 | PILLAR-6 | Ubiquitous | `shared` shall hold no model and no decision. | User, 2026-12-16 |
 | PILLAR-7 | Ubiquitous | The fan-out of the root and the cohesion number (LCOM4) of each pillar shall not rise above their numbers in the baseline of the graph. | User, 2026-12-16 |
 
@@ -81,8 +85,8 @@ folder.
 
 | ID | Pattern | Requirement | Source |
 | -- | ------- | ----------- | ------ |
-| PILLAR-11 | Ubiquitous | A module of the core shall go into the pillar of the feature that the user sees through it. | User, 2026-12-16 |
-| PILLAR-12 | Ubiquitous | A module of the runtime shall go into the pillar of the owner whose commands it does; a module that names no type of a pillar shall go into the platform when it is a part that ADR 0045 names or when several pillars call it, and into the pillar of its callers in each other case. | User, 2026-12-16; ADR 0043; Design |
+| PILLAR-11 | Ubiquitous | A module of the core shall go into the pillar, into `screen`, `machine` or `media`, of the feature that the user sees through it, and a decision on the data of two pillars into `seams`. | User, 2026-12-16; User, 2026-12-23 (D7) |
+| PILLAR-12 | Ubiquitous | A module of the runtime shall go into the pillar, or into `screen`, `machine` or `media`, of the owner whose commands it does; a module that names no type of an owner shall go into the platform when it is a part that ADR 0045 names or when several owners call it, and to its callers in each other case. | User, 2026-12-16; User, 2026-12-23 (D7); ADR 0043; Design |
 | PILLAR-13 | Unwanted | If a module fits no pillar, then the plan of the moves shall name it as an open point for the user, and no change shall add a pillar for it. | ADR 0045 (Consequences) |
 | PILLAR-17 | Ubiquitous | The interface of a pillar of the runtime shall hold only the handler that the engine calls. | Design |
 
@@ -101,3 +105,4 @@ the plan of real boundaries, 2026-12-23): PILLAR-5 (the platform names no pillar
 | Does guard 1 also cover the runtime part? Default: yes (PILLAR-17). | PILLAR-17 | User |
 | The folder names and the place of each module: see [the milestone](../../milestones/pillars-move.md). | PILLAR-1, PILLAR-13 | User |
 | The root holds models that no group of their pillar holds (ADR 0048 rule 3): `base_pick`, `link_open`, Agent's `background` and `agent_log` (in `leaving`), Machine setup, and Screen and input but `look`'s `fonts` and `picker`. Default: the root keeps them, PILLAR-4 and the term mean each model of the pillar, and PILLAR-7 gates the loose parts of a pillar (no model held outside it), not LCOM4 (information), which counts these models; reword after the user's review. | PILLAR-4, PILLAR-7 | User |
+| The guards still count `screen`, `machine` and `media` as pillars and do not read `seams` (revision 4). Default: step S6 of the plan of real boundaries changes them. | PILLAR-1 | User |

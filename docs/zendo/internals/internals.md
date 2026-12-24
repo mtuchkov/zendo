@@ -22,6 +22,7 @@ children:
   - "file-writes/file-writes.md"
   - "document/document.md"
   - "pillars.md"
+  - "seams.md"
 level: "the parts of the TUI and the path of an event through them; one child for each chapter of the zendo book"
 note: "From the zendo book, which the user named the target architecture on 2026-11-20. It takes the place of docs/architecture/tui-architecture. It has no requirement of its own: it is implemented since 2026-12-08, when each of its children is."
 ---
@@ -96,6 +97,7 @@ messages through their parent. The UI loop waits only for messages, so no IO can
 | [File writes](file-writes/file-writes.md) | [File writes and external consistency](../../book/14-file-writes.md) | WRITE |
 | [The document](document/document.md) | [The document](../../book/15-document.md) | DOC |
 | [Pillars over a shared platform](pillars.md) | None; [ADR 0045](../../architecture/decisions/0045-pillars-over-a-shared-platform.md) | PILLAR |
+| [Seams between the pillars](seams.md) | None; the plan of real boundaries (#177) | None |
 
 ## Shared inputs of the acceptance tests
 
