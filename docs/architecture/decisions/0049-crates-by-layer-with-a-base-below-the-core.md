@@ -20,7 +20,7 @@ zendo is one crate. 15 of its top modules form one cycle, and only source checks
 of ADR 0028: a wrong `use` builds. The libraries name `core` mostly for `core::shared`.
 
 A one-line edit rebuilds the whole crate. Best of three of `cargo check` and `cargo nextest run
---no-run` on a busy machine (method in the C0 details); one crate at C0, the crates at C7:
+--no-run` on a busy machine (method in the C0 details):
 
 | One-line edit in | check, C0 | no-run, C0 | check, C7 | no-run, C7 |
 | ---------------- | --------: | ---------: | --------: | ---------: |
@@ -53,13 +53,12 @@ Option C. D is decided again after the seams.
 | `zendo-checks` | `tests/governance` | none |
 | `zendo-test-support` | the test folder and the shared test helpers; never shipped | none |
 
-The crates shall live in `crates/<name>/`, each with only the normal zendo dependencies of its
-row; any crate may take `zendo-test-support` as a dev-dependency. `zendo-base` and `zendo-core`
-shall have no direct normal dependency on an IO crate (U6 of #191). Base shall have no crate of
-the terminal (crossterm, rustix, mio, signal-hook) in its tree on any target (K1): its keys and
-mouse events are its own types; one function of the runtime converts those of crossterm and drops
-the state of the keypad and lock keys, which nothing reads. `libc`, which `sha2` brings on
-aarch64, is no terminal.
+The crates shall live in `crates/<name>/`, with the normal zendo dependencies of their row; any
+crate may take `zendo-test-support` as a dev-dependency. `zendo-base` and `zendo-core` shall have no
+direct normal dependency on an IO crate (U6 of #191). Base shall have no crate of the terminal
+(crossterm, rustix, mio, signal-hook) in its tree on any target (K1): its keys and mouse events are
+its own types; one function of the runtime converts those of crossterm and drops the state of the
+keypad and lock keys, which nothing reads. `libc`, which `sha2` brings on aarch64, is no terminal.
 
 ### Version and build values
 
@@ -75,7 +74,7 @@ version `0.0.0` and `publish = false`, and shall not read `CARGO_PKG_VERSION` or
   the subscriptions, the view, the wake, read-only queries and the value types of `Msg`, `Cmd` and
   the config; a model stays opaque (ADR 0048).
 - The root shall re-export each moved module by name, never a glob (#304), and a crate shall keep
-  the module paths of the root, so that the paths of `tests/` stay.
+  the module paths of the root.
 
 ### Tests
 
@@ -93,12 +92,11 @@ version `0.0.0` and `publish = false`, and shall not read `CARGO_PKG_VERSION` or
 ### The standard library
 
 The `clippy.toml` of `zendo-base` and of `zendo-core` shall each forbid the files, processes,
-threads, the clock (also `chrono`), the environment, the network and the standard streams, also
-in their tests: a test reaches them only through `zendo-test-support`. The file of the core shall
-also forbid the terminal (crossterm, ratatui), which only the core reaches (Layers). Their
-`lib.rs` shall forbid, in the lib, the only target of these crates, with no doc tests, the lints
-of the bans and of the stream macros, so no `allow` turns one off; a test may print. Each file
-shall repeat the root keys.
+threads, the clock (also `chrono`), the environment, the network and the standard streams, also in
+their tests: a test reaches them only through `zendo-test-support`. The file of the core shall also
+forbid the terminal (crossterm, ratatui). Their `lib.rs` shall forbid, in the lib, the only target
+of these crates, with no doc tests, the lints of the bans and of the stream macros, so no `allow`
+turns one off; a test may print. Each file shall repeat the root keys.
 
 ## Consequences
 
@@ -108,13 +106,14 @@ shall repeat the root keys.
   `crates/` (D4).
 - C6 removed each source check that the compiler or clippy replaces, with a planted mistake as
   proof (D5); the app graph stays.
-- Limitations: a call that no list names passes clippy. The stream lints read the outermost
-  macro call, so a print macro inside a local `macro_rules!` passes. CI lints only unix targets,
-  so code under `cfg(not(unix))` gets no lint; the two such blocks of base (`lsp/position.rs`)
-  only convert paths to bytes and back. The check of the doc tests finds them only in the forms
-  that it reads: it misses docs that a macro of another crate writes, a doc block split by an
-  attribute line, a fence inside a blockquote, an open fence in a list item and a doc attribute
-  passed through a `meta` macro argument (C0 details).
+- Limitations: a call that no list names passes clippy. The stream lints read the outermost macro
+  call, so a print macro inside a local `macro_rules!` passes. CI lints only unix targets, so code
+  under `cfg(not(unix))` gets no lint; the two such blocks of base (`lsp/position.rs`) only convert
+  paths to bytes and back. The check of the doc tests misses docs that a macro of another crate
+  writes, a doc block split by an attribute line, a fence inside a blockquote, an open fence in a
+  list item and a doc that any macro metavariable in an attribute position writes, as the exception
+  for `$doc` covers each (C0 details). Since C6, `code_only` reads no `br"…"` or `cr"…"` after an
+  identifier as a raw string, which gives a false pass of the forbid check.
 
 ## Verification
 
