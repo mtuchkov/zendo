@@ -11,7 +11,7 @@ use proptest::prelude::{
     BoxedStrategy, ProptestConfig, Strategy, prop, prop_assert_eq, prop_oneof, proptest,
 };
 use proptest::test_runner::RngSeed;
-use ratatui::text::Line;
+use ratatui_core::text::Line;
 use zendo_test_support::testing;
 
 fn src(lines: &[String]) -> Vec<(String, Mark)> {

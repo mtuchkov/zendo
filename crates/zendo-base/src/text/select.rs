@@ -2,9 +2,9 @@
 //! the system in `runtime::platform::clipboard`.
 
 use crate::keys::KeyModifiers;
-use ratatui::buffer::Buffer;
-use ratatui::layout::{Position, Rect};
-use ratatui::style::Color;
+use ratatui_core::buffer::Buffer;
+use ratatui_core::layout::{Position, Rect};
+use ratatui_core::style::Color;
 use unicode_width::UnicodeWidthStr;
 
 use super::boxtable;

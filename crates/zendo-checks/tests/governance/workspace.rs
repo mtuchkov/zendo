@@ -4,7 +4,8 @@
 //! either (TEA-1), nor does base, the layer below the core; the core depends only on base, and the
 //! runtime only on the core and base; the support of the tests is a dev-dependency only, so that no
 //! user gets it. Base and the core depend on no crate of IO of zendo (the runtime, the processes,
-//! the terminals, the sound, the agent).
+//! the terminals, the sound, the agent), and the tree of base holds no crate of the terminal, also
+//! through another crate and on each target (step K1).
 
 use serde_json::Value;
 use std::process::Command;
@@ -113,9 +114,9 @@ const IO: [&str; 10] = [
 ];
 
 /// The dependencies of base and of the core on a crate of `IO`, of each kind but the
-/// dev-dependencies, on each target. A crate that they take through another one is not seen:
-/// ratatui brings crossterm for the key events of `keys`, and crossterm its system calls (ADR
-/// 0049); the clippy files of base and of the core forbid their calls.
+/// dev-dependencies, on each target. A crate that they take through another one is not seen here:
+/// the core takes crossterm through ratatui, and its clippy file forbids its calls and its event
+/// stream; base takes no terminal at all (`tree_of_base`).
 fn io_below_the_runtime(metadata: &str) -> Vec<Dependency> {
     dependencies(metadata)
         .into_iter()
@@ -124,35 +125,49 @@ fn io_below_the_runtime(metadata: &str) -> Vec<Dependency> {
         .collect()
 }
 
-/// The crates of crossterm in the text `metadata` of `cargo metadata` with its resolve that have the
-/// feature `event-stream`, by their ids. Base gets the features of crossterm that the workspace
-/// turns on; with `event-stream`, it could name `crossterm::event::EventStream`, which its clippy
-/// file cannot forbid while no crate turns the feature on (ADR 0049).
-fn event_streams(metadata: &str) -> Vec<String> {
-    let metadata: Value = serde_json::from_str(metadata).expect("the metadata of cargo");
-    let nodes = metadata["resolve"]["nodes"]
-        .as_array()
-        .cloned()
-        .unwrap_or_default();
-    nodes
-        .iter()
-        .filter(|node| {
-            let id = node["id"].as_str().unwrap_or_default();
-            let on = node["features"].as_array().cloned().unwrap_or_default();
-            id.contains("#crossterm@") && on.iter().any(|feature| feature == "event-stream")
-        })
-        .filter_map(|node| Some(node["id"].as_str()?.to_owned()))
-        .collect()
+/// The crates that the tree of base shall not hold, also through another crate (ADR 0049, step
+/// K1): the terminal and the system calls that it brings, which base needs for nothing since its
+/// keys are its own types. `libc` is not here: on aarch64, `sha2` takes it through `cpufeatures`
+/// to ask for the features of the processor, and the clippy file of base keeps the IO out of base.
+const NOT_UNDER_BASE: [&str; 4] = ["crossterm", "rustix", "mio", "signal-hook"];
+
+/// The crates of `NOT_UNDER_BASE` in the text `tree` of `cargo tree --prefix none --format {p}`,
+/// one line for each crate as `<name> v<version>`, sorted and each once.
+fn io_in(tree: &str) -> Vec<String> {
+    let mut found: Vec<String> = tree
+        .lines()
+        .filter_map(|line| line.split_whitespace().next())
+        .filter(|name| NOT_UNDER_BASE.contains(name))
+        .map(str::to_owned)
+        .collect();
+    found.sort();
+    found.dedup();
+    found
+}
+
+/// The normal dependencies of base, also through other crates, on each target (`--target all`),
+/// with the features that base itself turns on: `cargo tree` resolves the features of base alone,
+/// as a build of base does. `cargo metadata` would show the features of the whole workspace, as
+/// the calendar of ratatui that the root turns on, which base does not build.
+fn tree_of_base() -> String {
+    let out = Command::new(env!("CARGO"))
+        .args(["tree", "--offline", "--edges", "normal", "--target", "all"])
+        .args(["--prefix", "none"])
+        .args(["--format", "{p}", "--package", BASE])
+        .current_dir(zendo_checks::root())
+        .output()
+        .expect("cargo tree starts");
+    assert!(
+        out.status.success(),
+        "cargo tree: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout).expect("the tree of cargo is UTF-8")
 }
 
 /// The metadata of the workspace of the repository, from `cargo metadata`.
 fn metadata() -> String {
     cargo_metadata(&["--no-deps"])
-}
-
-/// The metadata of the workspace with the resolve of its dependencies and their features.
-fn resolved() -> String {
-    cargo_metadata(&[])
 }
 
 /// The output of `cargo metadata` with the arguments `more`, offline.
@@ -324,30 +339,36 @@ fn a_crate_of_io_under_base_is_found() {
     assert_eq!(found, want.map(|(a, b)| (a.to_owned(), b.to_owned())));
 }
 
-// ADR 0049, step C3: no crate of the workspace turns on the feature `event-stream` of crossterm,
-// whose `EventStream` the clippy file of base would have to forbid.
+// ADR 0049, step K1: the tree of base holds no terminal and no system calls of the terminal, also
+// through another crate and on each target: its keys and its mouse events are its own types, and
+// the runtime converts the events of crossterm.
 #[test]
-fn no_crate_turns_on_the_event_stream_of_crossterm() {
-    let found = event_streams(&resolved());
+fn the_tree_of_base_holds_no_crate_of_the_terminal_on_any_target() {
+    let found = io_in(&tree_of_base());
     assert!(
         found.is_empty(),
-        "the feature `event-stream` of crossterm is on, so base can name `crossterm::event::EventStream`: add it to the disallowed types of crates/zendo-base/clippy.toml (ADR 0049): {found:?}"
+        "the tree of base holds a crate of the terminal (ADR 0049, step K1): find the dependency that brings it with `cargo tree -p zendo-base --target all -i <crate>`: {found:?}"
     );
 }
 
-// ADR 0049, step C3: a crossterm with the feature `event-stream` in the resolve is found; one
-// without it, and another crate with a feature of that name, are not.
+// ADR 0049, step K1: each crate of `NOT_UNDER_BASE` in a tree is found once, also deep and seen
+// again; a crate with a name that only starts like one, and the other crates, are not, also
+// `libc` under `sha2`, as on aarch64.
 #[test]
-fn an_event_stream_of_crossterm_is_found() {
-    let node = |id: &str, features: &[&str]| serde_json::json!({ "id": id, "features": features });
-    let metadata = serde_json::json!({ "resolve": { "nodes": [
-        node("registry+https://github.com/rust-lang/crates.io-index#crossterm@0.29.0", &["events", "event-stream"]),
-        node("registry+https://github.com/rust-lang/crates.io-index#crossterm@0.28.1", &["events"]),
-        node("registry+https://github.com/rust-lang/crates.io-index#other@1.0.0", &["event-stream"]),
-    ] } })
-    .to_string();
-    assert_eq!(
-        event_streams(&metadata),
-        ["registry+https://github.com/rust-lang/crates.io-index#crossterm@0.29.0"]
-    );
+fn a_terminal_deep_in_the_tree_of_base_is_found() {
+    let tree = "zendo-base v0.0.0 (/zendo/crates/zendo-base)\n\
+                ratatui v0.30.2\n\
+                crossterm v0.29.0\n\
+                signal-hook v0.3.18\n\
+                signal-hook-registry v1.4.8\n\
+                libc v0.2.191\n\
+                mio v1.2.4\n\
+                libc v0.2.191\n\
+                crossterm v0.29.0 (*)\n\
+                rustix v1.1.6\n\
+                regex v1.13.1\n";
+    assert_eq!(io_in(tree), ["crossterm", "mio", "rustix", "signal-hook"]);
+    let aarch64 =
+        "zendo-base v0.0.0\nlibcore v1.0.0\nsha2 v0.10.9\ncpufeatures v0.2.17\nlibc v0.2.191\n";
+    assert_eq!(io_in(aarch64), Vec::<String>::new());
 }

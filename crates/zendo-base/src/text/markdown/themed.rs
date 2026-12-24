@@ -5,8 +5,8 @@ use super::{
 };
 use crate::core::shared::ink;
 use crate::core::shared::theme::Theme;
-use ratatui::style::Style;
-use ratatui::text::{Line, Span};
+use ratatui_core::style::Style;
+use ratatui_core::text::{Line, Span};
 
 /// A row of a render in the colors of a theme.
 pub type StyledLine = Line<'static>;

@@ -81,12 +81,8 @@ fn a_root_key_that_a_crate_file_drops_is_found() {
 
 /// The methods that base and the core shall not call, also in their tests (ADR 0049, The standard
 /// library): a sample of each kind of IO, the files, a process, a thread, the clock, the
-/// environment, the network and the terminal, also through crossterm and ratatui.
-const IO_BANS: [&str; 25] = [
-    "crossterm::terminal::enable_raw_mode",
-    "crossterm::terminal::size",
-    "crossterm::event::poll",
-    "ratatui::init",
+/// environment and the network.
+const IO_BANS: [&str; 21] = [
     "std::fs::read",
     "std::fs::write",
     "std::fs::File::open",
@@ -110,11 +106,27 @@ const IO_BANS: [&str; 25] = [
     "std::process::exit",
 ];
 
-/// The paths of `bans` that the `disallowed-methods` of the clippy file `text` do not name.
-fn not_banned(text: &str, bans: &[&str]) -> Vec<String> {
+/// The methods of the terminal that the core shall not call, also in its tests: the core takes
+/// crossterm through ratatui. Base has no crate of the terminal at all (ADR 0049, step K1), so its
+/// file names none.
+const TERMINAL_BANS: [&str; 5] = [
+    "crossterm::terminal::enable_raw_mode",
+    "crossterm::terminal::size",
+    "crossterm::event::read",
+    "crossterm::event::poll",
+    "ratatui::init",
+];
+
+/// The types of the terminal that the core shall not name, also in its tests (step K1): the event
+/// stream of crossterm reads the terminal, should a crate turn on its feature `event-stream`.
+const TERMINAL_TYPE_BANS: [&str; 2] = ["crossterm::event::EventStream", "ratatui::Terminal"];
+
+/// The paths of `bans` that the list `key` (`disallowed-methods` or `disallowed-types`) of the
+/// clippy file `text` does not name.
+fn not_banned(text: &str, key: &str, bans: &[&str]) -> Vec<String> {
     let table: toml::Table = toml::from_str(text).unwrap_or_default();
     let banned: Vec<&str> = table
-        .get("disallowed-methods")
+        .get(key)
         .and_then(toml::Value::as_array)
         .into_iter()
         .flatten()
@@ -131,17 +143,25 @@ fn not_banned(text: &str, bans: &[&str]) -> Vec<String> {
 }
 
 // ADR 0049 (The standard library): the clippy files of base and of the core forbid each kind of
-// IO, so that clippy fails a call of base, of the core or of their tests that does IO.
+// IO, so that clippy fails a call of base, of the core or of their tests that does IO; the file of
+// the core forbids the methods and the types of the terminal too, which only the core can reach
+// (step K1).
 #[test]
 fn the_clippy_files_of_base_and_the_core_forbid_the_io() {
-    let missing: Vec<String> = [
+    let terminal = [IO_BANS.as_slice(), TERMINAL_BANS.as_slice()].concat();
+    let (base, core) = (
         "crates/zendo-base/clippy.toml",
         "crates/zendo-core/clippy.toml",
+    );
+    let missing: Vec<String> = [
+        (base, "disallowed-methods", IO_BANS.as_slice()),
+        (core, "disallowed-methods", terminal.as_slice()),
+        (core, "disallowed-types", TERMINAL_TYPE_BANS.as_slice()),
     ]
-    .iter()
-    .flat_map(|file| {
+    .into_iter()
+    .flat_map(|(file, key, bans)| {
         let text = fs::read_to_string(zendo_checks::at(file)).unwrap();
-        not_banned(&text, &IO_BANS)
+        not_banned(&text, key, bans)
             .into_iter()
             .map(move |ban| format!("{file}: {ban}"))
     })
@@ -152,17 +172,28 @@ fn the_clippy_files_of_base_and_the_core_forbid_the_io() {
     );
 }
 
-// ADR 0049: a ban that a clippy file drops is found, in either form of an entry; a file that is
-// no TOML bans nothing.
+// ADR 0049: a ban that a clippy file drops is found, in either form of an entry and in the list of
+// its key only; a file that is no TOML bans nothing.
 #[test]
 fn a_ban_that_the_clippy_file_of_base_drops_is_found() {
-    let text = "disallowed-methods = [\"std::fs::read\", { path = \"std::env::var\" }]\n";
+    let text = "disallowed-methods = [\"std::fs::read\", { path = \"std::env::var\" }]\n\
+                disallowed-types = [{ path = \"a::Stream\", allow-invalid = true }]\n";
+    let methods = "disallowed-methods";
     assert_eq!(
         not_banned(
             text,
+            methods,
             &["std::fs::read", "std::env::var", "std::thread::spawn"]
         ),
         ["std::thread::spawn"]
     );
-    assert_eq!(not_banned("= 1", &["std::fs::read"]), ["std::fs::read"]);
+    assert_eq!(not_banned(text, methods, &["a::Stream"]), ["a::Stream"]);
+    assert_eq!(
+        not_banned(text, "disallowed-types", &["a::Stream"]),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        not_banned("= 1", methods, &["std::fs::read"]),
+        ["std::fs::read"]
+    );
 }

@@ -11,7 +11,11 @@ publish = false
 [dependencies]
 chrono = { version = "0.4.45", features = ["serde"] }
 globset = "0.4.21"
-ratatui = "0.30.2"
+# The value types of the screen and the paragraph, without the terminal: ratatui itself brings
+# crossterm and its system calls (ADR 0049, step K1). The features are those that ratatui turns on,
+# but the calendar, which base does not use.
+ratatui-core = { version = "0.1.2", default-features = false, features = ["layout-cache", "std", "underline-color"] }
+ratatui-widgets = { version = "0.3.2", default-features = false, features = ["std"] }
 regex = "1.13.1"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

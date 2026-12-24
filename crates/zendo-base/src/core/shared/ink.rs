@@ -4,8 +4,8 @@ use super::theme::{Theme, mix};
 use crate::text::counts;
 use crate::text::ink::{Hue, Ink, Row};
 use crate::text::markdown::TABLE_STRIPE;
-use ratatui::style::{Color, Modifier, Style};
-use ratatui::text::{Line, Span};
+use ratatui_core::style::{Color, Modifier, Style};
+use ratatui_core::text::{Line, Span};
 
 /// The mix of the theme's background with the color of a removed line, of its changed words, of
 /// an added line and of its changed words: the theme gives the slots `Hue::DelBg`

@@ -6,7 +6,7 @@ use crate::text::decor::fill;
 use crate::text::decor::fill::Filled;
 use crate::text::markdown::plain;
 use crate::text::{highlight, markdown};
-use ratatui::style::Style;
+use ratatui_core::style::Style;
 use std::sync::Mutex;
 
 /// A message of the agent with prose, a fence of rust of `n` lines, a fence of no language, and a

@@ -9,8 +9,8 @@ use super::ink;
 use super::theme::Theme;
 use crate::text::decor::{Decor, Lit};
 use crate::text::markdown::{BlockState, BlockView, Kept};
-use ratatui::style::Style;
-use ratatui::text::Line;
+use ratatui_core::style::Style;
+use ratatui_core::text::Line;
 use std::ops::Range;
 
 /// What a window of rows is made of.

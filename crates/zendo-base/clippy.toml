@@ -15,29 +15,12 @@ warn-on-all-wildcard-imports = true
 absolute-paths-max-segments = 2
 
 # ADR 0049 (The standard library): base does no IO, also in its tests: no file, process, thread,
-# network, clock, environment or terminal, also through crossterm and ratatui, whose value types
-# (keys, styles, text) base uses. A test of base reaches them only through the crate
+# network, clock, environment or terminal. Base has no crate of the terminal in its tree (step K1):
+# its keys are its own types, and its styles and text come from ratatui-core, which has no
+# terminal. A test of base reaches them only through the crate
 # zendo-test-support (`testing::now`, `testing::proptest_seed`, `testing::host`). The locks stay:
 # the caches of the text hold a `Mutex` or a `OnceLock`.
 disallowed-methods = [
-    { path = "crossterm::terminal::enable_raw_mode", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "crossterm::terminal::disable_raw_mode", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "crossterm::terminal::is_raw_mode_enabled", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "crossterm::terminal::size", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "crossterm::terminal::window_size", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "crossterm::event::read", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "crossterm::event::poll", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "crossterm::cursor::position", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "crossterm::ExecutableCommand::execute", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "crossterm::QueueableCommand::queue", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "crossterm::SynchronizedUpdate::sync_update", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "ratatui::init", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "ratatui::try_init", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "ratatui::init_with_options", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "ratatui::try_init_with_options", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "ratatui::restore", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "ratatui::try_restore", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "ratatui::run", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "std::fs::read", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "std::fs::write", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "std::fs::read_to_string", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
@@ -99,9 +82,6 @@ disallowed-methods = [
     { path = "std::process::abort", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
 ]
 disallowed-types = [
-    { path = "ratatui::Terminal", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "ratatui::DefaultTerminal", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
-    { path = "ratatui::backend::CrosstermBackend", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "std::fs::File", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "std::process::Command", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "std::net::TcpStream", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },

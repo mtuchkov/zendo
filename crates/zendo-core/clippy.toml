@@ -101,6 +101,7 @@ disallowed-methods = [
 disallowed-types = [
     { path = "ratatui::Terminal", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "ratatui::DefaultTerminal", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "crossterm::event::EventStream", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support", allow-invalid = true },
     { path = "ratatui::backend::CrosstermBackend", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "std::fs::File", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "std::process::Command", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },

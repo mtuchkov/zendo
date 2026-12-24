@@ -1,11 +1,11 @@
 //! The line numbers on the left of a code file: a wrapped line has its number on its first row
 //! only. A drawing function of the rows, with no model and no decision.
 use super::theme::Theme;
-use ratatui::Frame;
-use ratatui::layout::Rect;
-use ratatui::style::Style;
-use ratatui::text::Line;
-use ratatui::widgets::Paragraph;
+use ratatui_core::layout::Rect;
+use ratatui_core::style::Style;
+use ratatui_core::terminal::Frame;
+use ratatui_core::text::Line;
+use ratatui_widgets::paragraph::Paragraph;
 
 /// The line numbers of the rows on the screen. `rows` has the first row of each line from the line
 /// `line0`; the line of `cursor` shows in the text color.

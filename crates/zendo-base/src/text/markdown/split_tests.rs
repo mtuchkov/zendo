@@ -12,7 +12,7 @@ use proptest::prelude::{
     ProptestConfig, Strategy, any, prop, prop_assert_eq, prop_oneof, proptest,
 };
 use proptest::test_runner::RngSeed;
-use ratatui::style::Modifier;
+use ratatui_core::style::Modifier;
 use std::rc::Rc;
 use std::{iter, mem};
 use zendo_test_support::testing;

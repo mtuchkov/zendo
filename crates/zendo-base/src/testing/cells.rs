@@ -4,11 +4,12 @@ use crate::core::shared::ink::lines;
 use crate::core::shared::theme::Theme;
 use crate::text::highlight::Kind;
 use crate::text::ink::Row;
-use ratatui::buffer::Buffer;
-use ratatui::layout::Rect;
-use ratatui::text::{Line, Span};
-use ratatui::widgets::{Paragraph, Widget};
-use ratatui::{style, text};
+use ratatui_core::buffer::Buffer;
+use ratatui_core::layout::Rect;
+use ratatui_core::text::{Line, Span};
+use ratatui_core::widgets::Widget;
+use ratatui_core::{style, text};
+use ratatui_widgets::paragraph::Paragraph;
 use unicode_width::UnicodeWidthStr;
 
 /// The chars of the lines `lines` with the style of each, the style of a line under the style of

@@ -1,6 +1,6 @@
 //! Color themes. Each theme has the same named slots as the design canvas.
 
-use ratatui::style::Color;
+use ratatui_core::style::Color;
 use std::f32::consts::TAU;
 use std::time::Duration;
 

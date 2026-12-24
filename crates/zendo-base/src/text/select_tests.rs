@@ -1,7 +1,8 @@
 use super::{Buffer, Color, Rect, Region, Selection, char_at, col_at};
 use crate::keys::KeyModifiers;
-use ratatui::text::Line;
-use ratatui::widgets::{Paragraph, Widget};
+use ratatui_core::text::Line;
+use ratatui_core::widgets::Widget;
+use ratatui_widgets::paragraph::Paragraph;
 use std::iter;
 
 #[test]

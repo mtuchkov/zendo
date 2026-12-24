@@ -8,7 +8,7 @@
 
 use crate::core::shared::theme::Theme;
 use crate::text::markdown;
-use ratatui::style::{Modifier, Style};
+use ratatui_core::style::{Modifier, Style};
 use serde::{Deserialize, Serialize};
 use std::cell;
 use std::collections::hash_map::DefaultHasher;

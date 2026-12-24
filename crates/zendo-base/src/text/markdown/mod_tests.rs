@@ -4,9 +4,9 @@ use super::{
 use crate::core::shared::theme;
 use crate::core::shared::theme::{THEMES, Theme};
 use crate::text::code;
-use ratatui::style;
-use ratatui::style::Modifier;
-use ratatui::text::Line;
+use ratatui_core::style;
+use ratatui_core::style::Modifier;
+use ratatui_core::text::Line;
 use std::time::Duration;
 use unicode_width::UnicodeWidthStr;
 use zendo_test_support::testing;
@@ -245,7 +245,7 @@ fn table_rows_alternate_backgrounds() {
             r.lines[row]
         );
     }
-    use ratatui::style::Color;
+    use ratatui_core::style::Color;
     let (Color::Rgb(r0, g0, b0), Color::Rgb(r1, g1, b1)) = (t.bg, stripe) else {
         panic!("rgb theme")
     };
