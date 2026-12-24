@@ -294,12 +294,7 @@ subsystems out. The root collects the facts and sends the messages.
   what a pillar offers. Then the large removal: `app_graph`, `core_update`, the rest of
   `core_source`, `pillars` and `wrappers` are the candidates, with `graph_changes` about 20,000 lines
   together with C6. Delete each with the proof of C6, or by a decision that its number helps nobody. If a pillar needs more than about 30 names, its seams are not finished.
-- **R1. Ratchets to zero** (after S6, before P1). Bring `graph_decisions_outside_owner`,
-  `tea_components_without_shape` and `parent_doors` to 0. Each fix is a real change: a decision
-  moves to its data, a component gets its full shape, a door closes through a message or a query.
-  Then the three keys leave the baselines, and their checks are strict. *Done when* the three keys
-  are 0 and strict.
-- **P1. The platform crate** (after S6 and R1, with S8). Count the pairs of `graph_platform_to_pillar` that
+- **P1. The platform crate** (after S6, with S8). Count the pairs of `graph_platform_to_pillar` that
   are left after the seams. The modules that name a pillar today (`perform`, `services`, `sink`,
   `sources`, `exit`, `terminal`, `writer`, `tree_watch`) stay in the platform as generic
   mechanisms: the naming moves to the pillar, and the platform keeps only a trait or a plain type
@@ -366,6 +361,11 @@ subsystems out. The root collects the facts and sends the messages.
       clipboard (IO)                                           → root or screen
       the document knowledge in writer, exit, tree_watch       → documents (the mechanism stays)
     ```
+- **R1. Ratchets to zero** (after P1). Bring `graph_decisions_outside_owner`,
+  `tea_components_without_shape` and `parent_doors` to 0. Each fix is a real change: a decision
+  moves to its data, a component gets its full shape, a door closes through a message or a query.
+  Then the three keys leave the baselines, and their checks are strict. *Done when* the three keys
+  are 0 and strict.
 - **S7. Prove it on a real feature.** Build one feature that the user wants and that crosses the
   agent and a document. Record the files and crates that it touched. Compare with one feature of
   the same kind from the history of `main`.
@@ -374,7 +374,7 @@ subsystems out. The root collects the facts and sends the messages.
 
 ## Part 4. Test by hand
 
-Once, by the user, after C7, K1, S6, R1 and P1: no refactoring is left. In a release build, the user walks the
+Once, by the user, after C7, K1, S6, P1 and R1: no refactoring is left. In a release build, the user walks the
 seven flows, plus: start with an old config and state file, a 50 MB file, a repository with
 worktrees, macOS. Prepare a short script for each flow: what to press and what must happen. A defect
 gets a test and a fix on the tip; `git bisect` over the chain finds the step that caused it, so each
@@ -387,13 +387,13 @@ step must build and pass its tests.
 ```text
 Part 1 ──► C0 ► C1 ► C2 ► C2b ► C3 ► C4 ► C5 ► C6 ► C7 ──────────────────┐
    │                                    ├──► K1 ───────────────────────────┤
-   │                                    └──► S3 ► S4 ► S5 ► S6 ► R1 ► P1 ──┴─► Part 4 ► S7 ► S8
+   │                                    └──► S3 ► S4 ► S5 ► S6 ► P1 ► R1 ──┴─► Part 4 ► S7 ► S8
    └─ S1 ► S2 (documents only, no conflict with the moves)
 ```
 
 S3 waits for C5 because both change the same files of the core. C6, K1 and S3 can run side by side.
-R1 comes after S6, when the pillars are closed, and before P1. P1 comes before part 4; it belongs
-with S8, which decides on the crates of the pillars.
+P1 comes after S6, when the pillars are closed; it belongs with S8, which decides on the crates of
+the pillars. R1 comes after P1 and before part 4 (the user's word of 2026-12-24).
 
 ## Risks
 

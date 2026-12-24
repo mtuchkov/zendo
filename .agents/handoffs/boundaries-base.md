@@ -101,11 +101,11 @@ with `mem::take`).
    in base, the conversion from crossterm in the runtime; base builds with no crossterm in its
    dependency tree.
 4. S3 (after C5), then S4–S6.
-5. R1 after S6, before P1 (the user's word of 2026-12-24): `graph_decisions_outside_owner`,
-   `tea_components_without_shape` and `parent_doors` to 0 by real changes, then strict.
-6. P1 after S6 and R1, with S8 (the user's word of 2026-12-24): the platform crate
+5. P1 after S6, with S8 (the user's word of 2026-12-24): the platform crate
    `zendo-platform` with no dependency on a pillar; it restores the goal of 0 for
    `graph_platform_to_pillar`.
+6. R1 after P1 (the user's word of 2026-12-24): `graph_decisions_outside_owner`,
+   `tea_components_without_shape` and `parent_doors` to 0 by real changes, then strict.
 7. Part 4: the acceptance of the user.
 8. S7–S8.
 
