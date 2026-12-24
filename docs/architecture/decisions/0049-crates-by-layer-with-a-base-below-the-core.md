@@ -1,7 +1,7 @@
 ---
 status: "draft"
 date: "2026-12-23"
-note: "Auto-approved for the final review of the user: the word of the user of 2026-12-23 is that nothing waits for the user before the acceptance. Step C0 of the plan of real boundaries (#177); D3 (a crate below the core) and D4 (the top folder `crates/`) taken with their defaults on the word of the user of 2026-12-23. It changes the layers of ADR 0045 and the crates of #191; see Consequences. The rules of the test-only items and of the tests that start a program came with step C3, 2026-12-24, on the same word; the version from `main`, the build values in doctor, the files in memory of the tests of the core, the end of the guard of the layers and the timings of C5 came with step C5, 2026-12-24, on the same word; the own keys of base and their seam in the runtime came with step K1, 2026-12-24, on the same word."
+note: "Auto-approved for the final review of the user: the word of the user of 2026-12-23 is that nothing waits for the user before the acceptance. Step C0 of the plan of real boundaries (#177); D3 (a crate below the core) and D4 (the top folder `crates/`) taken with their defaults on the word of the user of 2026-12-23. It changes the layers of ADR 0045 and the crates of #191; see Consequences. The rules of the test-only items and of the tests that start a program came with step C3, 2026-12-24, on the same word; the version from `main`, the build values in doctor, the files in memory of the tests of the core, the end of the guard of the layers and the timings of C5 came with step C5, 2026-12-24, on the same word; the own keys of base and their seam in the runtime came with step K1, 2026-12-24, on the same word; the end of the source checks that the compiler and clippy replace (C6), the bans that clippy took over from them, and the timings of C7 came with steps C6 and C7, 2026-12-24, on the same word."
 sources:
   - "The user, 2026-12-23: the plan of real boundaries, decisions D3, D4, D5 and D7; nothing waits for the user before the acceptance"
   - "#191 (the plan of the workspace, findings F1 to F11, decisions U1 to U8)"
@@ -19,15 +19,14 @@ sources:
 zendo is one crate. 15 of its top modules form one cycle, and only source checks hold the boundary
 of ADR 0028: a wrong `use` builds. The libraries name `core` mostly for `core::shared`.
 
-A one-line edit rebuilds the whole crate. Method (C0 details): own target, `CARGO_INCREMENTAL=0`,
-warm; one literal changed; best of three of `cargo check` and `cargo nextest run --no-run`; a busy
-machine; one crate at C0, the crates at C5:
+A one-line edit rebuilds the whole crate. Best of three of `cargo check` and `cargo nextest run
+--no-run` on a busy machine (method in the C0 details); one crate at C0, the crates at C7:
 
-| One-line edit in | check, C0 | no-run, C0 | check, C5 | no-run, C5 |
+| One-line edit in | check, C0 | no-run, C0 | check, C7 | no-run, C7 |
 | ---------------- | --------: | ---------: | --------: | ---------: |
-| `text`           | 10.8 s    | 53.4 s     | 9.7 s     | 32.8 s     |
-| `core`           | 10.6 s    | 54.3 s     | 7.2 s     | 28.1 s     |
-| `runtime`        | 11.6 s    | 62.0 s     | 3.4 s     | 19.2 s     |
+| `text`           | 10.8 s    | 53.4 s     | 11.1 s    | 34.8 s     |
+| `core`           | 10.6 s    | 54.3 s     | 8.0 s     | 29.1 s     |
+| `runtime`        | 11.6 s    | 62.0 s     | 4.2 s     | 21.5 s     |
 
 ## Options
 
@@ -40,7 +39,7 @@ machine; one crate at C0, the crates at C5:
 
 ## Decision
 
-Option C, a proposal for the review of the user. D is decided again after the seams.
+Option C. D is decided again after the seams.
 
 ### Layers
 
@@ -68,7 +67,6 @@ The version of the root package shall stay the one version of zendo. A member cr
 version `0.0.0` and `publish = false`, and shall not read `CARGO_PKG_VERSION` or a build value
 (`ZENDO_*` of `build.rs`). The root shall read them and pass them down: to the runtime at start
 (`main` gives the version to each service), and to the core in `Machine` (CORE-6).
-The build values are in `setup::doctor::version`.
 
 ### Visibility
 
@@ -96,30 +94,32 @@ The build values are in `setup::doctor::version`.
 
 The `clippy.toml` of `zendo-base` and of `zendo-core` shall each forbid the files, processes,
 threads, the clock (also `chrono`), the environment, the network and the standard streams, also
-in their tests, with no `allow`: a test reaches them only through `zendo-test-support`. The file
-of the core shall also forbid the terminal (crossterm, ratatui), which only the core reaches
-(Layers). Each file shall repeat the root keys.
+in their tests: a test reaches them only through `zendo-test-support`. The file of the core shall
+also forbid the terminal (crossterm, ratatui), which only the core reaches (Layers). Their
+`lib.rs` shall forbid, in the lib, the only target of these crates, with no doc tests, the lints
+of the bans and of the stream macros, so no `allow` turns one off; a test may print. Each file
+shall repeat the root keys.
 
 ## Consequences
 
 - **ADR 0045** gets a draft revision: a layer below the core, its pillars under `crates/`.
 - **#191**: base takes text, `keys` and `shared`; C0 to C7 replace P1 to W4.
-- **ADR 0041** stays: only the root has a version.
 - The paths in the code, the checks and `AGENTS.md` follow each move; the project structure gains
   `crates/` (D4).
-- A source check that the compiler or clippy replaces goes with a planted mistake as proof (D5,
-  C6); the app graph stays. The guard of the layers went at C5: `workspace.rs` checks the layer
-  table in `cargo metadata`.
-- Limitations: a call that no list names passes clippy.
+- C6 removed each source check that the compiler or clippy replaces, with a planted mistake as
+  proof (D5); the app graph stays.
+- Limitations: a call that no list names passes clippy. The stream lints read the outermost
+  macro call, so a print macro inside a local `macro_rules!` passes. CI lints only unix targets,
+  so code under `cfg(not(unix))` gets no lint; the two such blocks of base (`lsp/position.rs`)
+  only convert paths to bytes and back. The check of the doc tests reads the source, not the docs
+  that a macro of another crate writes.
 
 ## Verification
 
-- `cargo metadata` shows the dependencies of the layer table, no direct normal dependency on an IO
-  crate in base and core, and `zendo-test-support` only as a dev-dependency.
+- `workspace.rs` reads in `cargo metadata` the layer table and the dependency rules above.
 - `cargo tree --target all` of base holds no crate of the terminal (Layers) on any target,
   `x86_64-unknown-linux-gnu`, `aarch64-apple-darwin` and `aarch64-unknown-linux-gnu` too.
 - A planted `use` of a higher crate fails the build; a planted `std::fs::read` in base or core
   fails clippy.
 - `zendo-checks` finds no read of the version or a build value under `crates/`.
 - Each step runs the same tests as before.
-- Build time: C7 repeats the method of the Context on the moved paths.
