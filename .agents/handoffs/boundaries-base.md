@@ -41,12 +41,14 @@ Commits since `4fba69f6` are listed with their step.
    force-push is needed. `baselines` fails on the gates below (expected).
 4. **`component_neighbors` 8 → 0** — done, `fead6e2b`. The notes and the WIP patch of this step in
    the folder are history only.
-5. **Speed** — next: `PERF_TEST_FROM=origin/test/perf-acceptance .githooks/perf-compare.sh origin/main <tip>`
-   on a quiet machine, after a board post `cpu:perf-measurement` (release it after).
+5. **Speed** — done: `.githooks/perf-compare.sh origin/main b9e3d85f` passed all 33 gated steps on
+   run 1. Slower but within the gates: document-50-mb `write_wheel` +34 %, `write_pages` +34 %,
+   `write_save` +19 %, `read_wheel` +18 %; the ungated transcript start went from 1.3 to 2.5 ms.
 6. **Tests of the seven flows** — done, 11 commits `5f7ccad1`..`8215beeb`; survey:
    [flows-missing-tests.md](boundaries-base/flows-missing-tests.md). It includes `1e1bb1de`
    (TOOLS-16 defect): write mode follows a rename outside zendo.
-7. **Mark the base** — not done: a branch name that does not move, after steps 2–6.
+7. **Mark the base** — done: the branch `boundaries/part-1-base` marks `c743790f` (pushed; it does
+   not move).
 8. **The 17 PRs outside the tip** — done for the decided ones; survey:
    [prs-outside-tip.md](boundaries-base/prs-outside-tip.md). Each bug was real on the tip; one
    commit per bug, each names the issue and the old PR:
@@ -59,9 +61,10 @@ Commits since `4fba69f6` are listed with their step.
 
 Outside the plan: `247c7da9` fixes a race of the panic limit (the end limit started before the
 report was written; FAIL-11 test failed on a busy machine). `62eec738` fixes the macOS awk of
-`baseline-check.sh` (test `hook_awk`).
+`baseline-check.sh` (test `hook_awk`). `c743790f` fixes a lint (the queue of a thread is taken
+with `mem::take`).
 
-**Done when** the CI of the base is green and each of the seven flows has a test. Then C0.
+**Part 1 is complete.**
 
 ## Part 2, so far
 
@@ -74,12 +77,29 @@ report was written; FAIL-11 test failed on a busy machine). `62eec738` fixes the
   and answers them `cancelled`), `f0ae0374` (wrong requirement IDs in code), `c927453a` (seams
   update).
 
+- **C1** — done, `17c6c249`..`6ead6b90`: the layers guard of ADR 0049 21 → 0;
+  `graph_top_cycle_cut` 33 → 23 (no longer a gate).
+- **C2** — done, `d49bc691`..`ffe1b74b`: the cargo workspace, `crates/zendo-checks`,
+  `crates/zendo-test-support`, and the `crates/` entry of `project-structure.toml` (D4).
+- **CI fixes** — `1f3bbe94` and `796a4e26`: the macOS jobs run on `macos-15`; the D6 check now pins
+  `macos-15`.
+- **C2b** — done, `bcc3c518`..`9213af22`: the demo crate, the check of the version source, and the
+  graph reads the member crates.
+- **C3** — done, `382159de`..`8fba5090`: `crates/zendo-base`; the counters are always on; the
+  `testing` feature; the clippy bans of base, also the terminal IO of crossterm and ratatui; the
+  dependency guard, also `event-stream`.
+- **C4** — done, `d04f017d`..`b9e3d85f`: the interface of the core is 16 items (about 2 %); each
+  `pub(crate)` of `src/core` is `pub(in crate::core)`, so the compiler is the guard; the runtime
+  tests build the app through the public `init`. Defect fix `37f2d9e6`: one look number had two
+  answers.
+
 ## Next
 
-1. C1 — in work in a copy, at the critic.
-2. Step 5 (perf on a quiet machine, board post).
-3. Step 7 (mark the base).
-4. Then C1 → C2 → …; S3 waits for C5.
+1. C5 (crates `zendo-core` and `zendo-runtime`) — in work in a copy.
+2. C6–C7.
+3. S3 (after C5), then S4–S6.
+4. Part 4: the acceptance of the user.
+5. S7–S8.
 
 ## From the chain
 
@@ -93,7 +113,22 @@ report was written; FAIL-11 test failed on a busy machine). `62eec738` fixes the
 ## For the review of the user
 
 - **Gates** (`.githooks/baseline-check.sh --base 99866ad5`): `parent_doors` 3 → 26,
-  `graph_cross_edges` 1054 → 1093, `graph_top_cycle_cut` 32 → 33.
+  `graph_cross_edges` 1054 → 1084, and the new item
+  `system_calls.crates/zendo-test-support/src/testing/waits.rs`: git sees the move 87 % alike, below
+  the 90 % of the auto approve, and no honest change reaches 90 % in one range (two merges would
+  avoid it).
+- **The `crates/` entry of `project-structure.toml`** (D4): the exact text is in `cb2bcc22` and in
+  the current file.
+- **The D6 check pins `macos-15`** in place of `macos-latest`.
+- **Release builds run in parallel again:** the earlier serialization was dropped.
+- **Decisions of C3:** the counters are always on; the `testing` feature; no enum variant only for
+  tests; the test helpers of base live in test-support.
+- **Base keeps crossterm through a dependency** (its key types); the follow-up of the C4 seam gives
+  base keys of zendo's own.
+- **C4 defect fix `37f2d9e6`**, proposed requirement: "When the core asks for a look at the disk
+  under a number, the system shall ask under that number the same branches as the source of the
+  disk, so that each number has one answer for them."
+- **`main` has no required status checks;** only the owner can change that.
 - **Requirement texts taken as the old PRs word them:** TERM-7 in
   `docs/zendo/terminal/shell-blocks.md`, CLAUDE-28 in `docs/zendo/chat.md`, FAIL-4 in
   `docs/zendo/failures.md`. FAIL-4 mixes an Event clause and a State clause.
@@ -116,7 +151,7 @@ report was written; FAIL-11 test failed on a busy machine). `62eec738` fixes the
 - **ADR 0045:** the needed changes listed at the end of seams.md.
 - **#191:** the base takes text, keys and shared; the clipboard IO goes to the runtime;
   test-folder becomes test-support; ADR 0049 is its "ADR 0047"; C0–C7 replace P1–W4.
-- **The clipboard IO moved to the runtime.**
+- **The clipboard IO moved to the runtime** (C1).
 - **UX question:** the order of the three quits with a background process and a busy terminal.
 
 ## For the plan (no new tickets)
@@ -135,7 +170,13 @@ report was written; FAIL-11 test failed on a busy machine). `62eec738` fixes the
   until esc or the exit of the agent.
 - Between esc and the end of the turn, a pick on the open question is dropped.
 - C5: the runtime tests that use `core::times` need a home (C2 or C3 decides).
-- `c0-details.md` names `core::ui::memo`, which C1 moves to `text::memo`.
+- `c0-details.md` names `core::ui::memo`, which C1 moved to `text::memo`.
+- The GitHub macOS runners drop jobs for capacity ("not acquired"), on `macos-latest` and on
+  `macos-15`: a part may need a manual rerun.
+- `move_as_title` should become a real message.
+- Under one look number, an older fact can arrive after a newer one; the next look heals it.
+- C3 follow-up: the key types of zendo in base, then no crossterm in base.
+- The perf slowdowns of step 5 (document-50-mb writes +34 %).
 
 ## Reports to the user
 
