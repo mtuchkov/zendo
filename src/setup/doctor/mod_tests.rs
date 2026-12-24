@@ -603,7 +603,10 @@ fn setup_writes_no_key_of_a_later_layer_into_a_table() {
         )) && text.contains("machine = \"m\""),
         "{text}"
     );
-    assert!(!text.contains("999") && !text.contains("width"), "{text}");
+    assert!(
+        !text.contains("sync_seconds") && !text.contains("width"),
+        "{text}"
+    );
     assert_eq!(
         fs::read_to_string(&overrides).unwrap(),
         "[notes]\nsync_seconds = 999\n"
