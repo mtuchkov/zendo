@@ -225,7 +225,8 @@ async fn upgrade_and_restart(exe: Option<PathBuf>) {
     println!("Start zendo again to use the new version.");
 }
 
-/// The machine of the program: its fonts, its board, and whether it measures.
+/// The machine of the program: the version of its help, its fonts, its board, and whether it
+/// measures.
 fn machine(
     fonts: (Vec<PathBuf>, PathBuf, String),
     board: Option<(PathBuf, String)>,
@@ -242,6 +243,7 @@ fn machine(
     );
     let ask_again = Answers::of_machine().retries();
     app::Machine {
+        version: doctor::help_version(),
         fonts,
         board,
         measured,

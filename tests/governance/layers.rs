@@ -232,7 +232,7 @@ fn each_top_module_has_a_layer() {
 
 /// The paths up the layers that step C1 has not cut yet. WHEN a cut removes some, its commit
 /// lowers the number; C1 ends at 0.
-const LEFT: usize = 4;
+const LEFT: usize = 2;
 
 #[test]
 fn no_module_names_a_module_of_a_higher_layer() {

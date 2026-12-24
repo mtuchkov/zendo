@@ -11667,9 +11667,9 @@ digraph app {
   "docs::disk::fn" -> "core::shared::recap_input::RecapInput" [label="uses"];
   "docs::disk::fn" -> "core::shared::structure::Structure" [label="uses"];
   "docs::disk::fn" -> "docs::delta::fn" [label="uses"];
+  "docs::disk::fn" -> "docs::structure::check::fn" [label="uses"];
+  "docs::disk::fn" -> "docs::structure::check::Report" [label="reads"];
   "docs::disk::fn" -> "docs::structure::fn" [label="uses"];
-  "docs::disk::fn" -> "setup::doctor::fix::fn" [label="uses"];
-  "docs::disk::fn" -> "setup::doctor::fix::Problem" [label="uses"];
   "docs::disk::fn" -> "text::fnv::fn" [label="uses"];
   "docs::disk::fn" -> "text::worktree::fn" [label="uses"];
   "docs::notes::fn" -> "atomic::lock::fn" [label="uses"];
@@ -11897,6 +11897,7 @@ digraph app {
   "main::fn" -> "setup::doctor::project::fn" [label="uses"];
   "main::fn" -> "setup::doctor::setup::fn" [label="uses"];
   "main::fn" -> "setup::doctor::upgrade::fn" [label="uses"];
+  "main::fn" -> "setup::doctor::version::fn" [label="uses"];
   "main::fn" -> "setup::exe::fn" [label="uses"];
   "main::fn" -> "setup::fonts::fn" [label="uses"];
   "main::fn" -> "setup::fonts::recipe::fn" [label="uses"];
@@ -12816,7 +12817,6 @@ digraph app {
   "runtime::platform::lane::Lane" -> "runtime::platform::writer::fn" [label="uses"];
   "runtime::platform::line_scan::fn" -> "text::windows::index::LineIndex" [label="uses"];
   "runtime::platform::fn" -> "core::app::new::Machine" [label="uses"];
-  "runtime::platform::fn" -> "setup::doctor::version::fn" [label="uses"];
   "runtime::platform::fn" -> "text::editor::date::DateFormat" [label="uses"];
   "runtime::platform::perform::Context" -> "runtime::platform::perform::fn" [label="uses"];
   "runtime::platform::perform::Context" -> "runtime::platform::placed::Placed" [label="has"];

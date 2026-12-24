@@ -240,7 +240,6 @@ digraph app_top {
   "docs" -> "atomic" [label="3"];
   "docs" -> "core/shared" [label="13"];
   "docs" -> "repo" [label="2"];
-  "docs" -> "setup" [label="2"];
   "docs" -> "text" [label="10"];
   "lsp" -> "core/shared" [label="28"];
   "lsp" -> "procs" [label="2"];
@@ -252,7 +251,7 @@ digraph app_top {
   "main" -> "mcp" [label="1"];
   "main" -> "repo" [label="2"];
   "main" -> "runtime" [label="10"];
-  "main" -> "setup" [label="36"];
+  "main" -> "setup" [label="37"];
   "main" -> "tea_demo" [label="1"];
   "main" -> "telemetry" [label="1"];
   "main" -> "text" [label="2"];
@@ -316,7 +315,7 @@ digraph app_top {
   "runtime" -> "procs" [label="2"];
   "runtime" -> "repo" [label="3"];
   "runtime" -> "session" [label="2"];
-  "runtime" -> "setup" [label="32"];
+  "runtime" -> "setup" [label="31"];
   "runtime" -> "telemetry" [label="4"];
   "runtime" -> "text" [label="56"];
   "session" -> "core/shared" [label="21"];

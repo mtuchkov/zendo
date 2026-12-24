@@ -7,7 +7,6 @@ use crate::atomic;
 use crate::core::shared::RecapInput;
 use crate::core::shared::disk::{Opened, Source, StructureNow};
 use crate::core::shared::structure::Structure;
-use crate::setup::doctor;
 use crate::text::{fnv, worktree};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -17,8 +16,8 @@ use std::{fs, io, process};
 /// The structure file of `root` as it is now.
 pub fn load_structure(root: &Path) -> StructureNow {
     let structure = structure::load(root);
-    let issues = match (&structure, doctor::structure_problem(root)) {
-        (Some(Ok(_)), Some(doctor::Problem::Issues(list))) => list.len(),
+    let issues = match &structure {
+        Some(Ok(_)) => structure_issues(root),
         _ => 0,
     };
     StructureNow {
@@ -28,6 +27,16 @@ pub fn load_structure(root: &Path) -> StructureNow {
             .and_then(|m| m.modified())
             .ok(),
     }
+}
+
+/// The things in the structure file of `root` that zendo does not understand, as `zendo doctor`
+/// counts them: none in a file that cannot be read or does not parse.
+fn structure_issues(root: &Path) -> usize {
+    let Ok(text) = fs::read_to_string(root.join(Structure::FILE)) else {
+        return 0;
+    };
+    let report = structure::check(&text, root);
+    report.parsed.map_or(0, |_| report.issues.len())
 }
 
 /// The files of `known`, relative to `root`, whose text has a different hash now; read under the

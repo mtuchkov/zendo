@@ -37,7 +37,6 @@ pub(crate) mod tree_watcher;
 pub(super) mod tree_watching;
 pub(super) mod write_locked;
 use crate::core::app;
-use crate::setup::doctor;
 use crate::text::editor::DateFormat;
 use std::env;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -56,13 +55,13 @@ pub fn app_identity() -> u64 {
 }
 
 /// The facts of the machine that the core shows: the runtime reads them once, at the start. The
-/// program adds the fonts, the message board and whether the actions are measured (`main`). The
-/// keymap file is no fact of the machine: `config::settings_of` reads it under the locks of the
-/// program, and `Driver::on_machine` under those of its context (WRITE-17, A3R-100, A3R-110,
-/// A3R-120).
+/// program adds the version of the help, which `setup::doctor` above the runtime makes, the fonts,
+/// the message board and whether the actions are measured (`main`); with no version, the help
+/// shows the version of the package. The keymap file is no fact of the machine:
+/// `config::settings_of` reads it under the locks of the program, and `Driver::on_machine` under
+/// those of its context (WRITE-17, A3R-100, A3R-110, A3R-120).
 pub fn machine() -> app::Machine {
     app::Machine {
-        version: doctor::help_version(),
         dates: system_dates(),
         ..Default::default()
     }
