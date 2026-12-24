@@ -145,8 +145,8 @@ async fn an_action_waits_for_the_work_that_it_started() {
     let _ = fs::remove_dir_all(&data);
 }
 
-/// The files of `src` of the root and of the core (ADR 0049), outside the module of the
-/// measurements, that use it, with their reason.
+/// The files of `src` of the root, of the runtime and of the core (ADR 0049), outside the module
+/// of the measurements, that use it, with their reason.
 const HOOKS: [(&str, &str); 7] = [
     ("src/lib.rs", "re-exports the module of the core"),
     ("crates/zendo-core/src/lib.rs", "declares the module"),
@@ -163,11 +163,11 @@ const HOOKS: [(&str, &str); 7] = [
         "the one place where the actions of the keymap are counted and timed, with the input, the draw and the work in the background",
     ),
     (
-        "src/runtime/platform/driver.rs",
+        "crates/zendo-runtime/src/runtime/platform/driver.rs",
         "the driver of the tests: the read of an input event, as the terminal loop marks it",
     ),
     (
-        "src/telemetry/mod.rs",
+        "crates/zendo-runtime/src/telemetry/mod.rs",
         "deletes the old folder `responsiveness/` of the data folder (TELEM-14)",
     ),
 ];
@@ -194,6 +194,7 @@ fn actions_hold_no_measurement_code() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut files = Vec::new();
     sources(&root.join("src"), &mut files);
+    sources(&root.join("crates/zendo-runtime/src"), &mut files);
     sources(&root.join("crates/zendo-core/src"), &mut files);
     let users: Vec<String> = files
         .iter()
@@ -226,7 +227,10 @@ fn actions_hold_no_measurement_code() {
     // The loop tells the end of a draw in one place: `Writes::drawn` of its frame (VIEW-10).
     let (step, tui) = (
         fs::read_to_string(root.join("crates/zendo-core/src/core/app/step.rs")).unwrap(),
-        fs::read_to_string(root.join("src/runtime/platform/terminal_frame.rs")).unwrap(),
+        fs::read_to_string(
+            root.join("crates/zendo-runtime/src/runtime/platform/terminal_frame.rs"),
+        )
+        .unwrap(),
     );
     assert_eq!(
         (

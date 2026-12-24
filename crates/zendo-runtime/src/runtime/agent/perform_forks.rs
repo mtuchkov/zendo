@@ -17,7 +17,7 @@ use std::{fs, process};
 /// compile:
 ///
 /// ```compile_fail,E0308
-/// use zendo::core::agent::{self, side_chats};
+/// use zendo_core::core::agent::{self, side_chats};
 ///
 /// fn perform(ticket: u64) -> side_chats::Told {
 ///     agent::Msg::from(side_chats::Told::Failed { ticket })
@@ -28,7 +28,7 @@ use std::{fs, process};
 /// answer of the side chats:
 ///
 /// ```
-/// use zendo::core::agent::{self, side_chats};
+/// use zendo_core::core::agent::{self, side_chats};
 ///
 /// fn agent_group(ticket: u64) -> agent::Msg {
 ///     agent::Msg::from(side_chats::Told::Failed { ticket })

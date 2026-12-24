@@ -25,26 +25,26 @@ const KNOWN: [&str; 3] = ["2024-11-05", "2025-03-26", PROTOCOL];
 /// The rules of a zendo session, in XML tags; `{{ID}}` stands for its id.
 const INSTRUCTIONS: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/resources/mcp-instructions.md"
+    "/../../resources/mcp-instructions.md"
 ));
 
 /// The rules of zendo session 0, which works in the main checkout (SESSIONS-23).
 const MAIN_INSTRUCTIONS: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/resources/mcp-instructions-main.md"
+    "/../../resources/mcp-instructions-main.md"
 ));
 
 /// The rules of a fork of a zendo session (FORK-1, FORK-4, FORK-12); `{{PARENT}}` stands for the id
 /// of its parent and `{{PARENT_DIR}}` for the checkout of the parent.
 const FORK_INSTRUCTIONS: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/resources/mcp-instructions-fork.md"
+    "/../../resources/mcp-instructions-fork.md"
 ));
 
 /// The rules of the message board; `{{EXE}}` stands for the path of zendo (BOARD-12, BOARD-25).
 const BOARD_INSTRUCTIONS: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/resources/mcp-board.md"
+    "/../../resources/mcp-board.md"
 ));
 
 /// The instructions of the server of zendo session `session`, with the rules of the board when it

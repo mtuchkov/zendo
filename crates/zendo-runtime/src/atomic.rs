@@ -26,8 +26,8 @@ pub use lock::{
 #[cfg(test)]
 pub(crate) use lock::{on_first_pause, pauses};
 pub use stop::{alive, stopped};
-#[cfg(test)]
-pub(crate) use update::meet_halfway;
+#[cfg(any(test, feature = "testing"))]
+pub use update::meet_halfway;
 pub use update::update;
 
 /// No write starts from now on (FAIL-9). Only the hook of a panic calls it: the process ends then.

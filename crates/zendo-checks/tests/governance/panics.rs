@@ -309,12 +309,11 @@ fn breaks_the_end(text: &str) -> usize {
 // home. Any other code may only put a hook in front of it that calls it: the rule has no list.
 #[test]
 fn each_other_hook_of_a_panic_calls_the_hook_of_the_end() {
-    let root = zendo_checks::root();
     let mut all = Vec::new();
     zendo_checks::folders("src")
         .iter()
         .for_each(|src| files(&zendo_checks::at(src), &mut all));
-    let home = root.join("src/runtime/platform/terminal_panic.rs");
+    let home = zendo_checks::at("src/runtime/platform/terminal_panic.rs");
     let breaks: Vec<_> = all
         .iter()
         .filter(|p| p.extension().is_some_and(|e| e == "rs") && **p != home)

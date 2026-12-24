@@ -556,3 +556,87 @@ fn a_revision_before_the_platform_gets_the_platform_test_of_perf_test_from() {
         "the copy keeps the folders of its revision"
     );
 }
+
+/// The perf test of the checkout `dir` in the platform of the crate of the runtime (ADR 0049, step
+/// C5): the files of `platform`, in `crates/zendo-runtime/src/runtime/platform`.
+fn runtime_crate(dir: &Path) {
+    platform(dir);
+    let (from, to) = (
+        "src/runtime/platform",
+        "crates/zendo-runtime/src/runtime/platform",
+    );
+    for file in [
+        "terminal.rs",
+        "terminal_tests.rs",
+        "terminal_perf_tests.rs",
+        "terminal_perf_data_tests.rs",
+    ] {
+        let text = read(dir, &format!("{from}/{file}"));
+        write(dir, &format!("{to}/{file}"), &text);
+    }
+    git(
+        dir,
+        &[
+            "rm",
+            "-q",
+            "-r",
+            "--cached",
+            "--ignore-unmatch",
+            "src/runtime",
+        ],
+    );
+    fs::remove_dir_all(dir.join("src/runtime")).unwrap();
+}
+
+/// After the move of the runtime to its crate (ADR 0049) a revision keeps the perf test of the
+/// platform of its crate.
+#[test]
+fn a_revision_with_the_perf_test_in_the_crate_of_the_runtime_keeps_its_own() {
+    let dir = folder("crate-own");
+    repo(&dir);
+    runtime_crate(&dir);
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-q", "-m", "the crate of the runtime"]);
+    let out = copy(&dir, "HEAD");
+    let copied = dir.join("copy");
+    assert!(
+        !stderr(&out).contains("has no perf test"),
+        "{}",
+        stderr(&out)
+    );
+    assert_eq!(
+        read(
+            &copied,
+            "crates/zendo-runtime/src/runtime/platform/terminal_perf_tests.rs"
+        ),
+        "// the perf test in the platform\n"
+    );
+}
+
+/// `PERF_TEST_FROM` with its perf test in the crate of the runtime gives it to a revision from
+/// before the crate, in the folder of that revision, and leaves no folder of the crate in the copy.
+#[test]
+fn a_revision_before_the_crate_gets_the_crate_test_of_perf_test_from() {
+    let dir = folder("crate-test-from");
+    let old = repo(&dir);
+    runtime_crate(&dir);
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-q", "-m", "the crate of the runtime"]);
+    let out = Command::new("sh")
+        .arg(script())
+        .args(["--copy", &old, "copy"])
+        .env("PERF_TEST_FROM", "HEAD")
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    let copied = dir.join("copy");
+    assert_eq!(
+        read(&copied, "src/runtime/terminal_perf_tests.rs"),
+        "// the perf test in the platform\n"
+    );
+    assert!(
+        !zendo_checks::at(copied.join("crates")).exists(),
+        "the copy keeps the folders of its revision"
+    );
+}

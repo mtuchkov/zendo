@@ -80,7 +80,7 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
 fn nothing_leaves_the_machine_without_the_agreement() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut files = Vec::new();
-    sources(&root.join("src/telemetry"), &mut files);
+    sources(&root.join("crates/zendo-runtime/src/telemetry"), &mut files);
     assert!(!files.is_empty(), "the code of the log");
     let sends: Vec<String> = files
         .iter()

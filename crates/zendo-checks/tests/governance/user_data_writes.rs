@@ -744,7 +744,7 @@ fn each_form_of_a_system_call_is_an_item() {
 // put into `change.rs`, the writer of the settings, are each caught.
 #[test]
 fn a_file_of_system_calls_is_still_checked_for_writes() {
-    let file = "src/setup/config/change.rs";
+    let file = "crates/zendo-runtime/src/setup/config/change.rs";
     let text = fs::read_to_string(zendo_checks::at(file)).unwrap();
     let crates = our_system_crates();
     assert!(

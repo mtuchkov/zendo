@@ -20,7 +20,7 @@ use std::io;
 ///
 /// ```compile_fail,E0308
 /// use std::path::PathBuf;
-/// use zendo::core::docs::{self, conflicts, writes};
+/// use zendo_core::core::docs::{self, conflicts, writes};
 ///
 /// fn reconcile(path: PathBuf) -> conflicts::News {
 ///     docs::News::from(writes::News::Waits { path })
@@ -32,7 +32,7 @@ use std::io;
 ///
 /// ```
 /// use std::path::PathBuf;
-/// use zendo::core::docs::{self, conflicts, writes};
+/// use zendo_core::core::docs::{self, conflicts, writes};
 ///
 /// fn docs_group(path: PathBuf) -> docs::News {
 ///     docs::News::from(writes::News::Waits { path })

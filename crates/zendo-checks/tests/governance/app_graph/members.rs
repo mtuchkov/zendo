@@ -3,8 +3,9 @@
 //! leaves `src` keeps its nodes, its keys and the edges to it. In a file of such a crate,
 //! `crate::x` is `crate::<module>::x`; in any file, `<crate>::x` is `crate::<module>::x`. A crate
 //! whose modules keep the paths that they have in the root crate (base: `core::shared`, `text`,
-//! `keys`; the core: `core`, `responsiveness`) stands for the root itself: its module is empty,
-//! and `<crate>::x` is `crate::x`.
+//! `keys`; the core: `core`, `responsiveness`; the runtime: `runtime`, `setup` and the other
+//! modules of IO) stands for the root itself: its module is empty, and `<crate>::x` is
+//! `crate::x`.
 
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
@@ -21,7 +22,12 @@ pub struct Member {
 
 /// The crates of the app beside the root package. The checks and the support of the tests are no
 /// part of the app.
-pub const MEMBERS: [Member; 3] = [
+pub const MEMBERS: [Member; 4] = [
+    Member {
+        src: "crates/zendo-runtime/src",
+        name: "zendo_runtime",
+        module: "",
+    },
     Member {
         src: "crates/zendo-core/src",
         name: "zendo_core",
@@ -149,6 +155,7 @@ fn a_crate_in_neither_list_is_found() {
         "crates/zendo-test-support",
         "crates/zendo-base",
         "crates/zendo-core",
+        "crates/zendo-runtime",
         "crates/zendo-new",
     ]
     .map(PathBuf::from);
@@ -209,6 +216,13 @@ fn a_path_into_base_is_a_path_of_the_root() {
     );
     assert_eq!(
         zendo_checks::app_folders("src/runtime"),
-        [PathBuf::from("src/runtime")]
+        [PathBuf::from("crates/zendo-runtime/src/runtime")]
+    );
+    assert_eq!(
+        zendo_checks::app_folders("src/setup"),
+        [
+            PathBuf::from("src/setup"),
+            PathBuf::from("crates/zendo-runtime/src/setup")
+        ]
     );
 }

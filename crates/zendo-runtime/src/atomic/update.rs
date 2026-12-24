@@ -4,7 +4,7 @@
 //! from a text that a second zendo changes, and write over the change of the second zendo.
 use std::io;
 use std::path::Path;
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 use std::{cell, thread};
 
 /// Changes the file `path` under its lock in `locks`: `edit` gets the bytes of the file (none when
@@ -32,8 +32,8 @@ pub fn update<E>(
 /// lock and waits: the first pause of `writer` between two tries of a lock waits for that, not for
 /// a time, so the meeting does not hang on the speed of the machine. A `writer` that ends with no
 /// pause lets the write go on too. Returns what `writer` returned.
-#[cfg(test)]
-pub(crate) fn meet_halfway<T: Send>(
+#[cfg(any(test, feature = "testing"))]
+pub fn meet_halfway<T: Send>(
     locks: &Path,
     path: &Path,
     partial: Option<&[u8]>,

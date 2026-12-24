@@ -13,9 +13,9 @@ use std::{io, thread};
 use super::in_place::{Locked, backup_of};
 use super::target;
 use crate::setup::config;
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 use std::cell;
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 use std::cell::RefCell;
 #[cfg(test)]
 use zendo_test_support::testing::waits;
@@ -367,24 +367,26 @@ fn take(
     ))
 }
 
-/// The pause between two tries of a lock. In a test, the first pause of a thread can do what the
-/// test set with `on_first_pause` in place of the time (A3R-1), and a pause can be a step of the
-/// test (`testing::waits::on_pause`); each pause of a thread counts (A3R-20).
+/// The pause between two tries of a lock. In a test, also of the root through the feature
+/// `testing`, the first pause of a thread can do what the test set with `on_first_pause` in place
+/// of the time (A3R-1), and each pause of a thread counts (A3R-20); in a test of the runtime, a
+/// pause can be a step of the test (`testing::waits::on_pause`).
 fn pause() {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "testing"))]
     {
         PAUSES.with(|n| n.set(n.get() + 1));
         if let Some(wait) = FIRST.with(|w| w.borrow_mut().take()) {
             return wait();
         }
-        if waits::paused_by_test() {
-            return;
-        }
+    }
+    #[cfg(test)]
+    if waits::paused_by_test() {
+        return;
     }
     thread::sleep(LOCK_PAUSE);
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 thread_local! {
     /// What the next pause of this thread does in place of its time, once.
     static FIRST: RefCell<Option<Box<dyn FnOnce()>>> = const { RefCell::new(None) };
@@ -394,7 +396,7 @@ thread_local! {
 
 /// The next pause of this thread between two tries of a lock runs `wait` in place of its time:
 /// a test lets a second holder go when this thread met its lock, not after a time.
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 pub(crate) fn on_first_pause(wait: impl FnOnce() + 'static) {
     FIRST.with(|w| *w.borrow_mut() = Some(Box::new(wait)));
 }

@@ -8,12 +8,12 @@ use std::path::Path;
 /// The format, for people and for Claude. Embedded from `resources/`.
 pub const FORMAT: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/resources/project-structure.md"
+    "/../../resources/project-structure.md"
 ));
 /// Agent instructions for `zendo doctor --fix`. Embedded from `resources/`.
 pub const FIX_PROMPT: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/resources/fix-project-structure.md"
+    "/../../resources/fix-project-structure.md"
 ));
 
 const TOP_KEYS: [&str; 3] = ["meta", "project", "entry"];

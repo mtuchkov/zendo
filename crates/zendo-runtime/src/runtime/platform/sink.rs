@@ -7,16 +7,16 @@
 //! compiles:
 //!
 //! ```compile_fail,E0277
-//! use zendo::core::app::Msg;
-//! use zendo::runtime::platform::sink::Sink;
+//! use zendo_core::core::app::Msg;
+//! use zendo_runtime::runtime::platform::sink::Sink;
 //!
 //! let (queue, _loop_end) = tokio::sync::mpsc::unbounded_channel::<Msg>();
 //! let _ = Sink::<Msg>::new(&queue);
 //! ```
 //!
 //! ```compile_fail,E0061
-//! use zendo::core::{app::Msg, media::music};
-//! use zendo::runtime::platform::sink::Sink;
+//! use zendo_core::core::{app::Msg, media::music};
+//! use zendo_runtime::runtime::platform::sink::Sink;
 //!
 //! let (queue, _loop_end) = tokio::sync::mpsc::unbounded_channel::<Msg>();
 //! let _ = Sink::<music::Msg>::new(&queue, |_| Msg::Tick);
@@ -25,9 +25,9 @@
 //! The answer of the music goes to the music, through its group:
 //!
 //! ```
-//! use zendo::core::app::Msg;
-//! use zendo::core::media::{self, music};
-//! use zendo::runtime::platform::sink::Sink;
+//! use zendo_core::core::app::Msg;
+//! use zendo_core::core::media::{self, music};
+//! use zendo_runtime::runtime::platform::sink::Sink;
 //!
 //! let (queue, mut loop_end) = tokio::sync::mpsc::unbounded_channel::<Msg>();
 //! Sink::<music::Msg>::new(&queue).send(music::Msg::Output(true));

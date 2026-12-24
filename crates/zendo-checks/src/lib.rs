@@ -59,11 +59,16 @@ pub fn folders(folder: &str) -> Vec<PathBuf> {
 }
 
 /// The source folders of the crates of the app below the root package (ADR 0049), from the top
-/// layer down: the core and base. Their modules keep the paths that they have in the root crate
-/// (`core`, `responsiveness`; `core::shared`, `text`, `keys`, `testing`), so that each folder
-/// stands for `src`: `crates/zendo-base/src/core/shared.rs` is the file `src/core/shared.rs` of the
-/// app. A folder that two crates hold, as `src/core`, is the one of the higher crate for `at`.
-pub const MEMBER_SRCS: [&str; 2] = ["crates/zendo-core/src", "crates/zendo-base/src"];
+/// layer down: the runtime, the core and base. Their modules keep the paths that they have in the
+/// root crate (`runtime`, `setup` without doctor and the other modules of IO; `core`,
+/// `responsiveness`; `core::shared`, `text`, `keys`, `testing`), so that each folder stands for
+/// `src`: `crates/zendo-base/src/core/shared.rs` is the file `src/core/shared.rs` of the app. A
+/// folder that two crates hold, as `src/core`, is the one of the higher crate for `at`.
+pub const MEMBER_SRCS: [&str; 3] = [
+    "crates/zendo-runtime/src",
+    "crates/zendo-core/src",
+    "crates/zendo-base/src",
+];
 
 /// The folders of the app that hold the folder `folder` of `src` (such as `src/core` or
 /// `src/text`): the one of the root crate, then the one of each crate of `MEMBER_SRCS`, each where

@@ -137,15 +137,15 @@ fn only_the_loop_writes_to_the_terminal() {
             }
         }
     }
-    // The text and the shared types of the core are in the crate of base, the core in its own
-    // crate (ADR 0049).
+    // The folders from the crate of the runtime: the text and the shared types of the core are in
+    // the crate of base, the core in its own crate (ADR 0049).
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut all = Vec::new();
     [
         "src/runtime",
-        "crates/zendo-base/src/text",
-        "crates/zendo-core/src/core",
-        "crates/zendo-base/src/core",
+        "../zendo-base/src/text",
+        "../zendo-core/src/core",
+        "../zendo-base/src/core",
         "src/docs",
         "src/session",
     ]
