@@ -96,11 +96,16 @@ with `mem::take`).
 - **S3–S4** — done, `8118335a`..`da420c96`: the pilot of seam 2. Each decision of the flow moved
   to the documents, so seam 2 has no seam module; `graph_decisions_outside_owner` 262 → 258;
   `seams.md` revision 2. Critic reports: `/data0/tmp-s4/critic-s3c-r1.md` to `-r3.md`.
+- **C6–C7** — done, `e5b8d078`..`efca196a`: the source checks of the interface of the core, of
+  CORE-8 and of CORE-1 went, each with a planted mistake as proof; the clippy files of base and the
+  core gained the bans that only those checks held, their `lib.rs` forbid the ban lints, and
+  `workspace` and `doc_tests` keep both crates lib-only with no doc tests; ADR 0049 has the timings
+  of C7. Critic reports: `/data0/tmp-s4/critic-c6-r1.md` to `-r6.md`.
 
 ## Next
 
 1. C5 (crates `zendo-core` and `zendo-runtime`) — in work in a copy.
-2. C6–C7.
+2. C6–C7 — done (see Part 2).
 3. K1 after C5, with C6 (the user's word of 2026-12-24): key, modifier and mouse types of zendo
    in base, the conversion from crossterm in the runtime; base builds with no crossterm in its
    dependency tree.
@@ -123,6 +128,22 @@ K1 and R1 make the target principles of the plan hold with no exception.
 - Still the user's at the merge review: the gates of the chain (`Exception approved:` lines) and
   the drafts (ADR 0047, ADR 0048, the pillars spec and its open points, the COMP rows after ADR
   0048), listed in the PR bodies #405–#435 and in `fix-graph-parent-reads.md`.
+
+## Follow-ups
+
+Planned for step R1 of the plan:
+
+- (a) The check of the doc tests misses four forms that rustdoc runs (L, M, N2 and P of
+  `/data0/tmp-s4/critic-c6-r6.md`): a doc block split by an attribute line, a fence inside a
+  blockquote, an open fence in a list item, and a doc attribute passed through a `meta` macro
+  argument. ADR 0049 Limitations names them; the plants are in
+  [c0-details.md](boundaries-base/c0-details.md) (C6).
+- (b) A regression of C6: `code_only` (`clippy_files/code_only.rs`) no longer reads `br"…"` and
+  `cr"…"` as raw strings after an identifier, since its guard stops at the `r`. With
+  `#![cfg_attr(any(), x(br"\"))]` in the head of base `lib.rs`, the forbid removed and placed in a
+  later string, `the_core_uses_no_io` passes falsely. The plant is
+  `/data0/tmp-s4/critic-c6-r6/lib_brplant.rs`. Fix: let `b` or `c` stand right before the `r`, and
+  test `br"\"` and `cr"\"`.
 
 ## For the review of the user
 
@@ -162,6 +183,14 @@ K1 and R1 make the target principles of the plan hold with no exception.
 - **TOOLS-16:** the proposed requirement that write mode follows an outside rename; its text is in
   the message of `1e1bb1de`.
 - **ADR 0049** (draft).
+- **The acceptance steps of CORE-1 and CORE-8** (step C6), auto-approved for the final review of
+  the user: `the_core_uses_no_io` reads the clippy files and the `lib.rs` of base and the core, and
+  `the_core_does_not_name_the_runtime` reads the dependencies in `cargo metadata`, not the source
+  (`docs/zendo/internals/core-and-runtime.md`). The requirements did not change.
+- **Offer: the numbers of the app graph block nothing** (plan, step C6). Default, auto-approved
+  for the final review of the user: yes for the numbers of `tests/graph-baseline.toml`, which
+  become a report; no for the rule checks (`core_source`, `core_update`, `pillars`, `wrappers` and
+  the keys of `tests/core-baseline.toml`), which keep failing.
 - **seams.md:** the owners of the seams, its proposed requirements, and the proposed revisions of
   NOTE-27 and COMMAND-7.
 - **pillars.md revision 4:** three pillars; the texts of PILLAR-1, -4, -11 and -12.

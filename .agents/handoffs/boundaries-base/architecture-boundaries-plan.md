@@ -194,12 +194,13 @@ Each step is one pull request, stacked on the one before, that leaves zendo work
   leaves the dependencies of base. The dependency guard of base checks the transitive crates too:
   no rustix, mio or signal-hook; `libc`, which `sha2` brings on aarch64, is no terminal. *Done
   when* base builds with no crossterm in its dependency tree.
-- **C6. Remove the checks of the layers.** For each source check: write the mistake that it catches,
+- **C6. Remove the checks of the layers.** *Done (2026-12-24).* For each source check: write the mistake that it catches,
   see whether the build or clippy fails without the check, and only then delete it. Crates replace
   only the checks between layers: a part of `core_source` and of `tea_demo_source`, about 1,500 to
   2,000 of the 31,000 lines. The graph of the app (12,600 lines) checks links *inside* the core,
   which crates do not see. Offer the user to make its numbers a report that blocks nothing from here on.
-- **C7. Measure again** with the method of C0 and record both results in ADR 0049.
+- **C7. Measure again** with the method of C0 and record both results in ADR 0049. *Done
+  (2026-12-24).*
 
 **What crates do not give.** The standard library stays reachable: a core crate can still call
 `std::fs`, start a thread or read the clock. A `clippy.toml` of its own with `disallowed-methods`
@@ -382,6 +383,8 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
   moves to its data, a component gets its full shape, a door closes through a message or a query.
   Then the three keys leave the baselines, and their checks are strict. *Done when* the three keys
   are 0 and strict.
+  *Follow-ups from C6* (the handoff): the check of the doc tests reads the four forms that it
+  misses, and `code_only` reads `br"…"` and `cr"…"` after an identifier again.
 - **S7. Prove it on a real feature.** Build one feature that the user wants and that crosses the
   agent and a document. Record the files and crates that it touched. Compare with one feature of
   the same kind from the history of `main`.
