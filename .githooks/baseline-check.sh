@@ -33,15 +33,23 @@
 # or `by_design = "<date>"`) or a program or a call that the base did not name, passes only when
 # the body of the pull request has the line, or the item of a list, `Exception approved:
 # <table>.<name>` outside a block of code, which the user reviews, and its end is new: an issue
-# that no exception of the base names, or a date of approval from the date of the base to the day
-# after the head. An exception of the base with the same end and another reason or other fields
-# passes with the line alone; an item of [numbers] changes the text of its reason with no line, as
-# its number has a gate of its own (#363, review round 3), but not its place. Once the base has the
-# check of the exceptions (tests/governance/exceptions.rs), a name of a new table and the item of a
-# new number are new exceptions too. The count of the exceptions, `governance_exceptions`, may rise
-# by the approved new exceptions. A pull request that closes an issue that an exception still
-# names fails. CI gives the body in the variable PR_BODY, and the summary of its job lists the
-# approved names; by hand, `--body <file>` gives it.
+# that no exception of the base names, or a date of approval (#293): a day of the calendar, from
+# the day before the first commit of the repository to the day after the head commit, both in
+# UTC, as the user dates it in the zone of the user, and after the date of approval that it
+# replaces. The base is no bound: in a stack of pull requests it is the head of the pull request
+# below, newer than many true approvals. So a true old date passes, and so does a copied old date:
+# the line of the user in the body is the gate, and the date only catches a date to come, a date
+# before the repository, a day that is not in the calendar, and an approval that is not after the
+# one that it replaces. The first commit is the earliest root of the history, so a shallow clone
+# stops the check with code 2. A table that takes the place of several tables of the base keeps
+# the end of any of them. An exception of the base with the same end and another reason or other
+# fields passes with the line alone; an item of [numbers] changes the text of its reason with no
+# line, as its number has a gate of its own (#363, review round 3), but not its place. Once the
+# base has the check of the exceptions (tests/governance/exceptions.rs), a name of a new table and
+# the item of a new number are new exceptions too. The count of the exceptions,
+# `governance_exceptions`, may rise by the approved new exceptions. A pull request that closes an
+# issue that an exception still names fails. CI gives the body in the variable PR_BODY, and the
+# summary of its job lists the approved names; by hand, `--body <file>` gives it.
 #
 # AGENTS.md, Auto approve: an item of [external_programs] whose file moved is no new exception,
 # and so is an item of any other table whose name is the path of a file (#363, the moves of the
@@ -525,25 +533,79 @@ end_of() {
 	awk -F "$tab" -v n="$1" '$1 == n { print $2; exit }' "$work/ends"
 }
 
-# The value of the exception $1 at the base in the file $2, whose lines are
-# `table.name<TAB>value`: of the same table and name, else of the same name in the table that its
-# table takes the place of.
-base_of() {
+# The items of the base that the exception $1 takes the place of, as `table.name<TAB>end`, one on
+# each line: of the same table and name, else of the same name in each table that its table takes
+# the place of: a table of the base that has no header in the checkout, as `held` takes it.
+# Another table that the checkout still has replaces nothing (#293).
+replaced() {
 	awk -F "$tab" -v n="$1" '
-		$1 == n { print $2; found = 1; exit }
-		substr($1, index($1, ".") + 1) == substr(n, index(n, ".") + 1) && !seen { any = $2; seen = 1 }
-		END { if (!found && seen) print any }
-	' "$2"
+		FILENAME == ARGV[1] { header[$0] = 1; next }
+		$1 == n { print; found = 1; exit }
+		{
+			table = $1
+			sub(/\..*/, "", table)
+			name = substr($1, length(table) + 2)
+		}
+		name == substr(n, index(n, ".") + 1) && !(table in header) { any[++count] = $0 }
+		END { for (i = 1; !found && i <= count; i++) print any[i] }
+	' "$work/head-headers" "$work/base-ends"
 }
 
-# The end of the exception $1 at the base.
+# The ends of the exception $1 at the base, one on each line: a table that takes the place of
+# several tables of the base keeps the end of any of them.
 base_end() {
-	base_of "$1" "$work/base-ends"
+	replaced "$1" | cut -f 2
+}
+
+# The item of the base that the exception $1 with the end $2 goes on from, as `table.name`: the
+# first item that it takes the place of with the end $2, else the first.
+base_item() {
+	replaced "$1" | awk -F "$tab" -v e="$2" '
+		NR == 1 { first = $1 }
+		$2 == e && same == "" { same = $1 }
+		END { print same != "" ? same : first }
+	'
+}
+
+# The latest date of approval of the ends $1, one on each line, as an end, or nothing.
+latest_date() {
+	printf '%s\n' "$1" | grep -x 'by_design [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' | sort | tail -n 1
+}
+
+# True when the date $1, `YYYY-MM-DD`, is a day of the calendar.
+calendar_day() {
+	echo "$1" | awk -F - '{
+		y = $1 + 0; m = $2 + 0; d = $3 + 0
+		days = substr("312831303130313130313031", 2 * m - 1, 2) + 0
+		if (m == 2 && (y % 4 == 0 && y % 100 != 0 || y % 400 == 0)) days = 29
+		exit !(m >= 1 && m <= 12 && d >= 1 && d <= days)
+	}'
+}
+
+# Why the date of approval $1 is no new date of approval, or nothing; $2 is the end that it
+# replaces. The user dates an approval in the zone of the user, and the commits are read in UTC,
+# so the window is one day wider on each side (#293).
+stale_date() {
+	replaced_date=""
+	case $2 in
+	by_design\ [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) replaced_date=${2#by_design } ;;
+	esac
+	if ! calendar_day "$1"; then
+		echo "its end, by_design $1, is no day of the calendar"
+	elif [ "$1" = "$replaced_date" ]; then
+		echo "its end, by_design $1, is not new"
+	elif [ "$(day "$1")" -lt $(($(day "$first_date") - 1)) ]; then
+		echo "its end, by_design $1, is before the first commit of the repository"
+	elif [ "$(day "$1")" -gt $(($(day "$head_date") + 1)) ]; then
+		echo "its end, by_design $1, is after the day of the head: a date of approval is no date to come"
+	elif [ -n "$replaced_date" ] && [ "$(day "$1")" -lt "$(day "$replaced_date")" ]; then
+		echo "its end, by_design $1, is before $2, the approval that it replaces"
+	fi
 }
 
 # Why the end $1 of an approved exception is not new, or nothing: a new end is an issue that no
-# exception of the base names, or a date of approval not before the date of the base and not
-# after the day after the head commit (in UTC).
+# exception of the base names, or a date of approval (`stale_date`); $2 is the end of the base
+# that it replaces.
 stale_end() {
 	case $1 in
 	"issue "*)
@@ -551,26 +613,21 @@ stale_end() {
 			echo "its end, $1, is not new"
 		fi
 		;;
-	by_design\ [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9])
-		if [ "$(echo "${1#by_design }" | tr -d -)" -lt "$(echo "$base_date" | tr -d -)" ]; then
-			echo "its end, $1, is not new"
-		elif [ "$(day "${1#by_design }")" -gt $(($(day "$head_date") + 1)) ]; then
-			echo "its end, $1, is after the day of the head: a date of approval is no date to come"
-		fi
-		;;
+	by_design\ [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) stale_date "${1#by_design }" "$2" ;;
 	*) echo "its end, ${1:-none}, is no issue and no date" ;;
 	esac
 }
 
 # The check of the exception $1 of the file $2, of which $3 says what is new: it passes when the
-# body of the pull request approves it and its end is new.
+# body of the pull request approves it and its end is new. $4 is the end of the base that it
+# replaces; a new exception replaces none.
 admit() {
 	end=$(end_of "$1")
 	if ! grep -qxF -- "$1" "$work/approved"; then
 		echo "✗ $1 of $2 $3. Fix the code in its place; when the user approves the exception, add the line \`Exception approved: $1\` to the body of the pull request, with a new issue or the date of the approval as its end (#229)."
 		return 1
 	fi
-	why=$(stale_end "$end")
+	why=$(stale_end "$end" "${4-}")
 	if [ -n "$why" ]; then
 		echo "✗ $1 of $2 $3, and $why: an approved exception names a new issue or the date of its approval (#229)."
 		return 1
@@ -622,31 +679,41 @@ beyond() {
 # call that leaves, also with its whole field, needs no line, and an item of [numbers] changes the
 # text of its reason freely: its number has a gate of its own, it does not rise.
 changed() {
-	now=$(end_of "$1")
+	end=$(end_of "$1")
 	before=$(base_end "$1")
-	if [ "$now" != "$before" ]; then
-		admit "$1" "$2" "has the end ${now:-none}, and the base has ${before:-none}"
+	if ! printf '%s\n' "$before" | grep -qxF -- "$end"; then
+		admit "$1" "$2" "has the end ${end:-none}, and the base has $(either "$before")" "$(latest_date "$before")"
 		return
 	fi
+	prior=$(base_item "$1" "$end")
 	for list in programs calls; do
 		now=$(value_of "$1" "$work/$list")
-		before=$(base_of "$1" "$work/base-$list")
+		before=$(value_of "$prior" "$work/base-$list")
 		if [ -n "$(beyond "$now" "$before")" ]; then
-			admit "$1" "$2" "has the $list ${now:-none}, and the base has ${before:-none}"
+			admit "$1" "$2" "has the $list ${now:-none}, and the base has ${before:-none}" "$end"
 			return
 		fi
 	done
 	now=$(value_of "$1" "$work/reasons")
-	before=$(base_of "$1" "$work/base-reasons")
+	before=$(value_of "$prior" "$work/base-reasons")
 	if [ "${1%%.*}" != numbers ] && [ "$now" != "$before" ]; then
 		admit_kept "$1" "$2" "has the reason ${now:-none}, and the base has ${before:-none}"
 		return
 	fi
 	now=$(value_of "$1" "$work/fields")
-	before=$(base_of "$1" "$work/base-fields")
+	before=$(value_of "$prior" "$work/base-fields")
 	if [ "$now" != "$before" ]; then
 		admit_kept "$1" "$2" "has the fields ${now:-none}, and the base has ${before:-none}"
 	fi
+}
+
+# The ends $1, one on each line, as one text: `none` for no end, and ` or ` between two.
+either() {
+	printf '%s\n' "$1" | awk '
+		{ e = $0 == "" ? "none" : $0 }
+		!(e in seen) { seen[e] = 1; s = s (n++ ? " or " : "") e }
+		END { print s }
+	'
 }
 
 # The value of the item $1 in the file $2, whose lines are `table.name<TAB>value`.
@@ -770,8 +837,18 @@ if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
 	echo "baseline-check: $base is no commit" >&2
 	exit 2
 fi
-base_date=$(git show -s --format=%cs "$base")
-head_date=$(TZ=UTC0 git show -s --date=format-local:%Y-%m-%d --format=%cd HEAD)
+# The days of the first commit of the repository and of the head, in UTC: the window of a date of
+# approval (#293). A shallow clone takes its oldest commit for the first commit, so the check needs
+# the whole history.
+if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+	echo "baseline-check needs the whole history of the repository (git fetch --unshallow)" >&2
+	exit 2
+fi
+utc_day() {
+	TZ=UTC0 git show -s --date=format-local:%Y-%m-%d --format=%cd "$1"
+}
+first_date=$(git rev-list --max-parents=0 HEAD | while read -r root; do utc_day "$root"; done | sort | head -n 1)
+head_date=$(utc_day HEAD)
 # Whether the base knows the exceptions of #229: then each name that it does not hold, also in a
 # new table and in the item of a new number, is a new exception. Before, a new table was the start
 # of its check.

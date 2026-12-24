@@ -12,6 +12,12 @@
 //! that the base held in its table, or in a table that a new table takes the place of, is no new
 //! exception; a table that holds such a name goes on from the base, and a table of the base with
 //! names leaves only empty.
+//!
+//! Issues #229 and #293: a new exception, or another end of an exception of the base, passes only
+//! with the line `Exception approved:` of the user in the body of the pull request and a new end:
+//! an issue that the base does not name, or a date of approval between the day before the first
+//! commit of the repository and the day after the head, in UTC, after the date that it
+//! replaces.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -34,7 +40,18 @@ const DOCS: &str = "# The docs.\nlong_docs = 16\nwrong_rows = 2\n";
 const TESTS: &str = "fn t() { check(\"graph_a\"); check(\"tea_b\"); check(\"tea_b_kept\"); check(\"old_pattern\"); check(\"gone\"); check(\"long_docs\"); check(\"wrong_rows\"); check(\"short_docs\"); }\n";
 
 fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
+    git_on(dir, None, args)
+}
+
+/// As `git`, with the date `date` of the author and of the committer of a commit when it is given.
+fn git_on(dir: &Path, date: Option<&str>, args: &[&str]) -> String {
+    let mut command = Command::new("git");
+    if let Some(date) = date {
+        command
+            .env("GIT_AUTHOR_DATE", date)
+            .env("GIT_COMMITTER_DATE", date);
+    }
+    let out = command
         .arg("-C")
         .arg(dir)
         .args([
@@ -70,6 +87,11 @@ fn repo(name: &str) -> PathBuf {
 
 /// A repository as `repo` makes it, whose base also has the files `extra`.
 fn repo_with(name: &str, extra: &[(&str, &str)]) -> PathBuf {
+    repo_on(name, extra, None)
+}
+
+/// A repository as `repo_with` makes it, whose first commit has the date `date` when it is given.
+fn repo_on(name: &str, extra: &[(&str, &str)], date: Option<&str>) -> PathBuf {
     let dir = test_folder::own(env::temp_dir().join(format!(
         "zendo-baseline-check-{name}-{}",
         test_folder::tag()
@@ -85,7 +107,7 @@ fn repo_with(name: &str, extra: &[(&str, &str)]) -> PathBuf {
         write(&dir, rel, text);
     }
     git(&dir, &["add", "-A"]);
-    git(&dir, &["commit", "-q", "--no-verify", "-m", "base"]);
+    git_on(&dir, date, &["commit", "-q", "--no-verify", "-m", "base"]);
     dir
 }
 
@@ -109,6 +131,17 @@ fn check_against(dir: &Path, base: &str) -> Output {
 fn commit(dir: &Path, message: &str) {
     git(dir, &["add", "-A"]);
     git(dir, &["commit", "-q", "--no-verify", "-m", message]);
+}
+
+/// Commits each change of `dir` with the date `date`, and gives its hash.
+fn commit_on(dir: &Path, message: &str, date: &str) -> String {
+    git(dir, &["add", "-A"]);
+    git_on(
+        dir,
+        Some(date),
+        &["commit", "-q", "--no-verify", "-m", message],
+    );
+    git(dir, &["rev-parse", "HEAD"])
 }
 
 fn passes(out: &Output) {
@@ -636,9 +669,14 @@ fn a_name_of_one_table_of_the_base_copied_into_another_fails() {
 /// `body` in the variable `PR_BODY`, as CI gives it.
 fn check_with_body(dir: &Path, body: &str) -> Output {
     let base = git(dir, &["rev-list", "--max-parents=0", "HEAD"]);
+    check_body_against(dir, &base, body)
+}
+
+/// The check of the checkout of `dir` against `base`, with the body `body` of the pull request.
+fn check_body_against(dir: &Path, base: &str, body: &str) -> Output {
     Command::new("sh")
         .arg(SCRIPT)
-        .args(["--base", &base])
+        .args(["--base", base])
         .current_dir(dir)
         .env("PR_BODY", body)
         .output()
@@ -674,9 +712,10 @@ fn a_new_exception_with_a_new_issue_and_its_approval_passes() {
 }
 
 #[test]
-fn a_new_exception_with_an_issue_or_a_date_of_the_base_fails() {
+fn a_new_exception_with_an_issue_of_the_base_or_a_date_before_the_repository_fails() {
     // Issue #229: an approval names a new end: an issue that no exception of the base names, or a
-    // date of approval not before the base.
+    // date of approval. Issue #293: a date before the first commit of the repository is no date
+    // of approval.
     let dir = repo("old-end");
     let body = "Exception approved: tea_b_kept.x::Msg::Paste";
     let with = |end: &str| format!("{GRAPH}\"x::Msg::Paste\" = {{ reason = \"input\", {end} }}\n");
@@ -692,7 +731,7 @@ fn a_new_exception_with_an_issue_or_a_date_of_the_base_fails() {
     );
     fails_with(
         &check_with_body(&dir, body),
-        "its end, by_design 2000-01-01, is not new",
+        "its end, by_design 2000-01-01, is before the first commit of the repository",
     );
     let today = date_of(&dir, "HEAD");
     write(
@@ -701,6 +740,277 @@ fn a_new_exception_with_an_issue_or_a_date_of_the_base_fails() {
         &with(&format!("by_design = \"{today}\"")),
     );
     passes(&check_with_body(&dir, body));
+}
+
+/// The graph baseline of the base with the item `x::Msg::Paste` and its end `end`.
+fn graph_with_paste(end: &str) -> String {
+    format!("{GRAPH}\"x::Msg::Paste\" = {{ reason = \"input\", {end} }}\n")
+}
+
+#[test]
+fn a_true_date_of_approval_before_the_base_passes() {
+    // Issue #293: in a stack of pull requests the base is the head of the pull request below,
+    // which can be newer than the approval of the user. A true date of approval passes: the
+    // window starts at the first commit of the repository, not at the base.
+    let dir = repo_on("before-base", &[], Some("2026-01-01T12:00:00Z"));
+    write(&dir, "tests/below.txt", "the pull request below\n");
+    let base = commit_on(&dir, "below", "2026-01-10T12:00:00Z");
+    write(
+        &dir,
+        "tests/graph-baseline.toml",
+        &graph_with_paste("by_design = \"2026-01-05\""),
+    );
+    commit_on(&dir, "head", "2026-01-10T13:00:00Z");
+    let body = "Exception approved: tea_b_kept.x::Msg::Paste";
+    passes(&check_body_against(&dir, &base, body));
+    // The line of the user is the gate: the same old date fails without it.
+    fails_with(
+        &check_body_against(&dir, &base, ""),
+        "tea_b_kept.x::Msg::Paste of tests/graph-baseline.toml is a named exception that the base does not have",
+    );
+}
+
+#[test]
+fn the_window_of_a_date_of_approval_is_one_day_wider_than_the_commits_in_utc() {
+    // Issue #293: the user dates an approval in the zone of the user, the check reads the commits
+    // in UTC. A date one day before the first commit or after the head passes, two days fail.
+    let dir = repo_on("zones", &[], Some("2026-01-01T02:00:00+09:00"));
+    let base = git(&dir, &["rev-parse", "HEAD"]);
+    let body = "Exception approved: tea_b_kept.x::Msg::Paste";
+    let check_end = |date: &str| {
+        let end = format!("by_design = \"{date}\"");
+        write(&dir, "tests/graph-baseline.toml", &graph_with_paste(&end));
+        commit_on(&dir, date, "2026-01-10T23:30:00-08:00");
+        check_body_against(&dir, &base, body)
+    };
+    passes(&check_end("2025-12-30"));
+    fails_with(&check_end("2025-12-29"), "is before the first commit");
+    passes(&check_end("2026-01-12"));
+    fails_with(&check_end("2026-01-13"), "is after the day of the head");
+}
+
+#[test]
+fn the_window_starts_at_the_earliest_of_several_first_commits() {
+    // Issue #293: a repository that merged an unrelated history has two first commits; the window
+    // of a date of approval starts at the earlier one, also when git lists the later one first.
+    let dir = repo_on("two-roots", &[], Some("2026-01-08T12:00:00Z"));
+    git(&dir, &["checkout", "-q", "--orphan", "other"]);
+    git(&dir, &["rm", "-q", "-r", "--cached", "."]);
+    write(&dir, "other.txt", "an unrelated history\n");
+    git(&dir, &["add", "other.txt"]);
+    git_on(
+        &dir,
+        Some("2026-01-01T12:00:00Z"),
+        &["commit", "-q", "--no-verify", "-m", "other root"],
+    );
+    git(&dir, &["checkout", "-q", "-f", "main"]);
+    let base = git(&dir, &["rev-parse", "HEAD"]);
+    git_on(
+        &dir,
+        Some("2026-01-09T12:00:00Z"),
+        &[
+            "merge",
+            "-q",
+            "--no-verify",
+            "--allow-unrelated-histories",
+            "-m",
+            "merge",
+            "other",
+        ],
+    );
+    write(
+        &dir,
+        "tests/graph-baseline.toml",
+        &graph_with_paste("by_design = \"2026-01-03\""),
+    );
+    commit_on(&dir, "head", "2026-01-10T12:00:00Z");
+    let body = "Exception approved: tea_b_kept.x::Msg::Paste";
+    passes(&check_body_against(&dir, &base, body));
+}
+
+#[test]
+fn a_shallow_clone_fails_with_a_message_that_it_needs_the_whole_history() {
+    // Issue #293: a shallow clone takes its oldest commit for the first commit of the repository,
+    // so the check stops with code 2 and asks for the whole history.
+    let dir = repo_on("shallow-source", &[], Some("2026-01-01T12:00:00Z"));
+    write(&dir, "tests/below.txt", "below\n");
+    commit_on(&dir, "below", "2026-01-05T12:00:00Z");
+    write(&dir, "tests/head.txt", "head\n");
+    commit_on(&dir, "head", "2026-01-10T12:00:00Z");
+    let clone = test_folder::own(env::temp_dir().join(format!(
+        "zendo-baseline-check-shallow-clone-{}",
+        test_folder::tag()
+    )));
+    let _ = fs::remove_dir_all(&clone);
+    let url = format!("file://{}", dir.display());
+    let target = clone.to_string_lossy().into_owned();
+    git(&dir, &["clone", "-q", "--depth", "1", &url, &target]);
+    let out = check_against(&clone, "HEAD");
+    assert_eq!(
+        out.status.code(),
+        Some(2),
+        "the exit code of a shallow clone"
+    );
+    fails_with(
+        &out,
+        "baseline-check needs the whole history of the repository (git fetch --unshallow)",
+    );
+}
+
+#[test]
+fn a_changed_date_before_the_date_that_it_replaces_fails() {
+    // Issue #293: a new approval of an exception comes after the approval that it replaces.
+    let old = graph_with_paste("by_design = \"2026-01-08\"");
+    let extra = [("tests/graph-baseline.toml", old.as_str())];
+    let dir = repo_on("older", &extra, Some("2026-01-01T12:00:00Z"));
+    let base = git(&dir, &["rev-parse", "HEAD"]);
+    let body = "Exception approved: tea_b_kept.x::Msg::Paste";
+    let check_end = |date: &str| {
+        let end = format!("by_design = \"{date}\"");
+        write(&dir, "tests/graph-baseline.toml", &graph_with_paste(&end));
+        commit_on(&dir, date, "2026-01-10T12:00:00Z");
+        check_body_against(&dir, &base, body)
+    };
+    fails_with(
+        &check_end("2026-01-05"),
+        "its end, by_design 2026-01-05, is before by_design 2026-01-08, the approval that it replaces",
+    );
+    passes(&check_end("2026-01-09"));
+}
+
+#[test]
+fn a_new_exception_with_the_name_of_another_table_replaces_no_date() {
+    // Issue #293: a new exception replaces no approval, also when another table of the base holds
+    // the same name with a later date.
+    let base = format!(
+        "{}\n[tea_c_kept]\n\"y::Z\" = {{ reason = \"r\", issue = 187 }}\n",
+        graph_with_paste("by_design = \"2026-01-10\"")
+    );
+    let extra = [("tests/graph-baseline.toml", base.as_str())];
+    let dir = repo_on("other-table", &extra, Some("2026-01-01T12:00:00Z"));
+    let first = git(&dir, &["rev-parse", "HEAD"]);
+    let new = "\"x::Msg::Paste\" = { reason = \"input\", by_design = \"2026-01-05\" }\n";
+    write(&dir, "tests/graph-baseline.toml", &format!("{base}{new}"));
+    commit_on(&dir, "head", "2026-01-10T13:00:00Z");
+    let body = "Exception approved: tea_c_kept.x::Msg::Paste";
+    passes(&check_body_against(&dir, &first, body));
+}
+
+#[test]
+fn a_renamed_table_keeps_the_end_of_its_own_name_only() {
+    // Issues #227 and #293: the end that a renamed table replaces is the end of the name in the
+    // table that it takes the place of, not in another table of the base that the head still has.
+    let base = format!(
+        "{}\n[old_t]\n\"x::Msg::Paste\" = {{ reason = \"r\", issue = 187 }}\n",
+        graph_with_paste("by_design = \"2026-01-10\"")
+    );
+    let extra = [("tests/graph-baseline.toml", base.as_str())];
+    let dir = repo_on("renamed-own-end", &extra, Some("2026-01-01T12:00:00Z"));
+    let first = git(&dir, &["rev-parse", "HEAD"]);
+    write(
+        &dir,
+        "tests/graph-baseline.toml",
+        &base.replace("[old_t]", "[new_t]"),
+    );
+    commit_on(&dir, "renamed", "2026-01-10T13:00:00Z");
+    passes(&check_body_against(&dir, &first, ""));
+    let dated = base.replace("[old_t]", "[new_t]").replace(
+        "reason = \"r\", issue = 187",
+        "reason = \"r\", by_design = \"2026-01-05\"",
+    );
+    write(&dir, "tests/graph-baseline.toml", &dated);
+    commit_on(&dir, "dated", "2026-01-10T14:00:00Z");
+    let body = "Exception approved: new_t.x::Msg::Paste";
+    passes(&check_body_against(&dir, &first, body));
+}
+
+#[test]
+fn two_merged_tables_keep_the_ends_of_both() {
+    // Issues #227 and #293: a table that takes the place of several tables of the base keeps the
+    // end of any of them, and a new date comes after the latest of their dates, also when that
+    // date is not in the first of them.
+    let table =
+        |name: &str, end: &str| format!("\n[{name}]\n\"y::P\" = {{ reason = \"r\", {end} }}\n");
+    let base = format!(
+        "{GRAPH}{}{}{}",
+        table("o1", "by_design = \"2026-01-03\""),
+        table("o2", "by_design = \"2026-01-08\""),
+        table("o3", "issue = 2")
+    );
+    let extra = [("tests/graph-baseline.toml", base.as_str())];
+    let dir = repo_on("merged-tables", &extra, Some("2026-01-01T12:00:00Z"));
+    let first = git(&dir, &["rev-parse", "HEAD"]);
+    let merged = |end: &str| format!("{GRAPH}\n[n]\n\"y::P\" = {{ reason = \"r\", {end} }}\n");
+    write(&dir, "tests/graph-baseline.toml", &merged("issue = 2"));
+    commit_on(&dir, "merged", "2026-01-10T12:00:00Z");
+    passes(&check_body_against(&dir, &first, ""));
+    write(
+        &dir,
+        "tests/graph-baseline.toml",
+        &merged("by_design = \"2026-01-05\""),
+    );
+    commit_on(&dir, "older", "2026-01-10T13:00:00Z");
+    let body = "Exception approved: n.y::P";
+    fails_with(
+        &check_body_against(&dir, &first, body),
+        "is before by_design 2026-01-08, the approval that it replaces",
+    );
+    write(
+        &dir,
+        "tests/graph-baseline.toml",
+        &merged("by_design = \"2026-01-09\""),
+    );
+    commit_on(&dir, "newer", "2026-01-10T14:00:00Z");
+    passes(&check_body_against(&dir, &first, body));
+    // The line of the user is the gate: the same date fails without it.
+    fails_with(
+        &check_body_against(&dir, &first, ""),
+        "n.y::P of tests/graph-baseline.toml has the end by_design 2026-01-09",
+    );
+}
+
+#[test]
+fn a_date_that_is_no_day_of_the_calendar_fails() {
+    // Issue #293: a date of approval is a day of the calendar.
+    let dir = repo_on("calendar", &[], Some("2026-01-01T12:00:00Z"));
+    let base = git(&dir, &["rev-parse", "HEAD"]);
+    write(
+        &dir,
+        "tests/graph-baseline.toml",
+        &graph_with_paste("by_design = \"2026-02-30\""),
+    );
+    commit_on(&dir, "head", "2026-03-10T12:00:00Z");
+    let body = "Exception approved: tea_b_kept.x::Msg::Paste";
+    fails_with(
+        &check_body_against(&dir, &base, body),
+        "its end, by_design 2026-02-30, is no day of the calendar",
+    );
+}
+
+#[test]
+fn a_new_program_with_the_date_of_the_base_in_the_window_fails() {
+    // Issues #229 and #293: a program that the base did not name needs a new end. The date of the
+    // base is in the window of a date of approval, and it is still no new date.
+    let list = PROGRAMS.replace("2026-11-20", "2026-01-05");
+    let extra = [
+        ("tests/lists-baseline.toml", list.as_str()),
+        ("src/a/out.rs", OUT),
+        ("tests/governance/exceptions.rs", "// #229\n"),
+    ];
+    let dir = repo_on("same-date", &extra, Some("2026-01-01T12:00:00Z"));
+    let base = git(&dir, &["rev-parse", "HEAD"]);
+    let body = "Exception approved: external_programs.src/a/out.rs";
+    let widened = list.replace("\"aplay\"]", "\"aplay\", \"pw-cat\"]");
+    write(&dir, "tests/lists-baseline.toml", &widened);
+    commit_on(&dir, "widened", "2026-01-10T12:00:00Z");
+    fails_with(
+        &check_body_against(&dir, &base, body),
+        "its end, by_design 2026-01-05, is not new",
+    );
+    let dated = widened.replace("2026-01-05", "2026-01-09");
+    write(&dir, "tests/lists-baseline.toml", &dated);
+    commit_on(&dir, "dated", "2026-01-10T13:00:00Z");
+    passes(&check_body_against(&dir, &base, body));
 }
 
 #[test]
