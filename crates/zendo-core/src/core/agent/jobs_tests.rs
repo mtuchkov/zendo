@@ -1,5 +1,6 @@
 //! The jobs of the agent without an app (COMP-4, ADR 0008).
 use super::{Cmd, Jobs, Msg, Out, RecapInput, RecapJob, meta, recaps, reviews};
+use crate::core::shared::RECAP_PREFIX;
 use crate::core::times;
 
 /// The ask of the user for the recap of `rel`.
@@ -413,5 +414,33 @@ fn an_ask_for_the_recap_during_another_job_of_the_file_is_kept() {
             Out::Do(Cmd::Recaps(recaps::Cmd::Input { auto: false, .. }))
         )),
         "one recap of the file on request: {more:?}"
+    );
+}
+
+// WORK-13, COMP-4, seam 3: the text of a file for its review starts the job of the review in a
+// throwaway session, and the jobs give its prompt, with the file in numbered lines; the answer
+// ends the review.
+#[test]
+fn the_text_of_a_file_starts_its_review_with_the_prompt() {
+    let (mut j, now) = (Jobs::default(), times::now());
+    let review = Msg::Review {
+        rel: "a.md".into(),
+        text: "# A\nsoon\n".into(),
+    };
+    let out = j.update(review, now);
+    let [Out::Prompt { key, text }] = &out[..] else {
+        panic!("{out:?}");
+    };
+    assert_eq!(key, &format!("{RECAP_PREFIX}review a.md"));
+    assert!(text.starts_with(reviews::REVIEW_PROMPT), "{text}");
+    assert!(
+        text.ends_with("File: a.md\n--- the file, with line numbers ---\n   1| # A\n   2| soon\n")
+    );
+    assert!(!j.has_no_job(), "the review is the job");
+    j.update(Msg::Text("SUMMARY: s\nLINE 2: why".into()), now);
+    let out = j.update(Msg::Ended(key.clone()), now);
+    assert!(
+        matches!(&out[..], [Out::Ended { .. }, Out::Flash(t)] if t == "review ready: 1 confusing line"),
+        "{out:?}"
     );
 }

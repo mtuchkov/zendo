@@ -261,6 +261,8 @@ pub(in crate::core::app) fn jobs_said(app: &mut App, cmds: &mut Commands, out: j
         Out::MetaAsk(rel) => work::ask_meta(app, cmds, rel),
         Out::MetaWrite { rel, text, what } => work::meta_write(app, cmds, rel, text, what),
         Out::Flash(text) => info::flash(app, text),
+        // The group sent the prompt of the job to the agent.
+        Out::Prompt { .. } => {}
         // The runtime reads the file and git; the recap starts when the input comes.
         Out::Do(cmd) => cmds.push(Cmd::agent(cmd)),
     }

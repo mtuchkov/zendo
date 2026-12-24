@@ -187,6 +187,12 @@ impl Docs {
         self.library.body_of(path)
     }
 
+    /// The text of the document `path` as the model has it, for a job of the agent (seam 3).
+    pub(super) fn text_for_job(&self, path: PathBuf) -> Option<Out> {
+        let text = self.body_of(&path)?.to_string();
+        Some(Out::Text { path, text })
+    }
+
     /// The text of the document `path` as the library knows its file, without the new lines at
     /// its end.
     pub fn text_of(&self, path: &Path) -> Option<String> {

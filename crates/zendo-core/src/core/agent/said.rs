@@ -8,6 +8,16 @@ use crate::core::shared::{At, agent};
 /// The throwaway session of a job that the jobs gave back goes at the agent; the root routes
 /// its answer.
 pub(super) fn job_said(group: &mut Agent, o: jobs::Out, at: At, out: &mut Vec<Out>) {
+    if let jobs::Out::Prompt { key, text } = o {
+        let prompt = agent::Cmd::Prompt {
+            key,
+            known: None,
+            text,
+            attach: vec![],
+            reads: vec![],
+        };
+        return group.route(Msg::Link(link::Msg::Send(prompt)), at, out);
+    }
     if let jobs::Out::Ended { key } = &o {
         group.route(
             Msg::Link(link::Msg::Send(agent::Cmd::Forget { key: key.clone() })),

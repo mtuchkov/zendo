@@ -539,6 +539,24 @@ fn a_file_that_opens_ends_write_mode_after_a_save() {
     assert_eq!(update(&mut w, Msg::Leave, at), [Out::Leave]);
 }
 
+// WORK-13, seam 3: a job of the agent saves nothing in read mode, and the typed text of the
+// editor in front in write mode.
+#[test]
+fn a_job_saves_the_typed_text_of_write_mode() {
+    let mut w = writer("one");
+    let at = times::now();
+    assert!(update(&mut w, Msg::SaveDirty, at).is_empty(), "read mode");
+    update(&mut w, Msg::Mode(Mode::Write), at);
+    let typed = Msg::Type {
+        c: 'x',
+        prose: true,
+        width: 80,
+        dates: DateFormat::default(),
+    };
+    update(&mut w, typed, at);
+    assert_eq!(update(&mut w, Msg::SaveDirty, at), [Out::Save]);
+}
+
 // WRITE-7 (S76-9), seam 7: the quit saves the editor in front only in write mode.
 #[test]
 fn the_quit_saves_only_the_editor_that_writes() {

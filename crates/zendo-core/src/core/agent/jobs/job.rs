@@ -2,6 +2,7 @@
 //! of an agent session or the title of a float (ADR 0008).
 use crate::core::agent::meta::Meta;
 use crate::core::shared::TitleJob;
+use crate::text::fnv;
 
 /// The job of the agent in the background, and its answer so far.
 #[derive(Clone, Debug, Default)]
@@ -23,6 +24,22 @@ pub struct RecapJob {
 }
 
 impl RecapJob {
+    /// The review of the file `rel`, of the text `text` of the model (WORK-13).
+    pub fn review(rel: String, text: String) -> RecapJob {
+        RecapJob {
+            rel,
+            hash: fnv::hash(&text),
+            text,
+            buf: String::new(),
+            auto: false,
+            failed: None,
+            meta: None,
+            review: true,
+            name: None,
+            title: None,
+        }
+    }
+
     /// The job writes a recap: not a review, a title and front matter, a name or a title of a
     /// float.
     pub fn is_recap(&self) -> bool {

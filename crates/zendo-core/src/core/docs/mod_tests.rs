@@ -2364,3 +2364,23 @@ fn a_look_that_saw_the_notes_change_loads_them_again() {
         "the root hears of the look first, then the load goes: {outs:?}"
     );
 }
+
+// Seam 3: the group tells the text of a document of the model for a job of the agent, and nothing
+// for a document that the model does not have.
+#[test]
+fn the_group_tells_the_text_of_a_document_for_a_job() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    assert!(d.update(Msg::Text(path.clone()), times::now()).is_empty());
+    let write = Msg::Write {
+        path: path.clone(),
+        body: "# A\n".into(),
+        new: false,
+    };
+    d.update(write, times::now());
+    let outs = d.update(Msg::Text(path.clone()), times::now());
+    assert!(
+        matches!(&outs[..], [Out::Text { path: p, text }] if *p == path && text == "# A\n"),
+        "{outs:?}"
+    );
+}

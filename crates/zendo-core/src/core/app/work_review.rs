@@ -1,13 +1,13 @@
 //! The review on request in the app: the parent saves the file, starts the agent and sends the
 //! prompt of the reviews component (COMP-3, COMP-7).
-use super::{App, Cmd, RECAP_PREFIX, RecapJob};
+use super::App;
 use crate::core::agent::jobs;
-use crate::core::agent::reviews::{Msg as ReviewMsg, REVIEW_PROMPT};
+use crate::core::agent::reviews::Msg as ReviewMsg;
 pub use crate::core::agent::reviews::{REVIEW_CHORD, REVIEW_LINES, Review, Reviews, parse_review};
-use crate::core::app::{Commands, events, files, info};
-use crate::core::{agent, app};
+use crate::core::app::{Commands, docs_calls, events, files_apply, info};
+use crate::core::docs::editor;
+use crate::core::{agent, app, docs};
 use crate::keys::Pane;
-use crate::text::fnv;
 use std::path::PathBuf;
 
 /// `ctrl-r`, or the review key of the keymap: the first press waits for the second; the
@@ -34,9 +34,8 @@ pub(in crate::core) fn review_now(app: &mut App, cmds: &mut Commands) {
             ),
         );
     }
-    if app.docs.writing() && app.docs.edit_dirty() {
-        files::save(app, cmds);
-    }
+    // The editor in front saves its typed text first.
+    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::SaveDirty));
     let rel = info::rel(app, &path);
     events::agent_msg(
         app,
@@ -95,53 +94,17 @@ pub(in crate::core) fn review_hint(app: &mut App) {
     }
 }
 
-/// The review of `rel` starts: the agent gets the file with line numbers; with the text gone, the
-/// review does not wait.
+/// The review of `rel` starts: the docs group tells the text of the model, and the jobs build the
+/// review and its prompt; with the text gone, the review does not wait (WORK-13).
 pub(in crate::core) fn start_review(app: &mut App, cmds: &mut Commands, rel: String) {
     // The text of the model: the review is of a document that was open in this run.
-    let Some(text) = app
-        .docs
-        .body_of(&app.cfg.root.join(&rel))
-        .map(str::to_string)
-    else {
-        return;
-    };
-    let numbered: String = text
-        .lines()
-        .enumerate()
-        .map(|(i, l)| format!("{:>4}| {l}\n", i + 1))
-        .collect();
-    let prompt =
-        format!("{REVIEW_PROMPT}File: {rel}\n--- the file, with line numbers ---\n{numbered}");
-    let key = format!("{RECAP_PREFIX}review {rel}");
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Jobs(jobs::Msg::Start {
-            key: key.clone(),
-            job: Box::new(RecapJob {
-                rel,
-                hash: fnv::hash(&text),
-                text,
-                buf: String::new(),
-                auto: false,
-                failed: None,
-                meta: None,
-                review: true,
-                name: None,
-                title: None,
-            }),
-        }),
-    );
-    events::to_agent(
-        app,
-        cmds,
-        Cmd::Prompt {
-            key,
-            known: None,
-            text: prompt,
-            attach: vec![],
-            reads: vec![],
-        },
-    );
+    let path = app.cfg.root.join(&rel);
+    let outs = docs_calls::docs_update(app, cmds, docs::Msg::Text(path));
+    let text = outs.into_iter().find_map(|o| match o {
+        docs::Out::Text { text, .. } => Some(text),
+        _ => None,
+    });
+    if let Some(text) = text {
+        events::agent_msg(app, cmds, agent::Msg::Jobs(jobs::Msg::Review { rel, text }));
+    }
 }

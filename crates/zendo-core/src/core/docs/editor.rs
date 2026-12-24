@@ -157,6 +157,9 @@ pub enum Msg {
     Leave,
     /// The user quits: the editor in front saves when it is in write mode (WRITE-7, S76-9).
     SaveWriting,
+    /// A job of the agent reads the document: the editor in front saves its typed text first
+    /// (WORK-13).
+    SaveDirty,
     /// The external change stays (UNDO-12).
     KeepExternal,
     /// The float opens at the time of the update, or closes (FLOAT-1, FLOAT-3).

@@ -175,6 +175,17 @@ pub const REVIEW_PROMPT: &str = "Find the lines of this file that a reader will 
     LINE <number>: <why the line is confusing, in at most 15 words>\n\
     Give at most 12 lines, the most confusing first. The numbers are the line numbers below.\n\n";
 
+/// The prompt of the review of the file `rel` with the text `text`: the agent gets the file with
+/// line numbers (WORK-13).
+pub fn prompt(rel: &str, text: &str) -> String {
+    let numbered: String = text
+        .lines()
+        .enumerate()
+        .map(|(i, l)| format!("{:>4}| {l}\n", i + 1))
+        .collect();
+    format!("{REVIEW_PROMPT}File: {rel}\n--- the file, with line numbers ---\n{numbered}")
+}
+
 #[cfg(test)]
 #[path = "reviews_tests.rs"]
 mod tests;

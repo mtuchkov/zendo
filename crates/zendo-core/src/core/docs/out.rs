@@ -59,6 +59,11 @@ pub enum Out {
     /// A command of the backup of `path` failed, and its text in no file kept a quit once: the
     /// words of the quit stay (WRITE-7, S74-26).
     BackupFailed(PathBuf),
+    /// The text of the document `path` as the model has it, for a job of the agent (seam 3).
+    Text {
+        path: PathBuf,
+        text: String,
+    },
 }
 
 impl Out {

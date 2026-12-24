@@ -6,7 +6,7 @@ use crate::core::agent::meta::{self, Meta, Metadata};
 use crate::core::agent::recaps::{self, Recaps};
 use crate::core::agent::reviews::{self, Reviews};
 use crate::core::shared::TitleJob;
-use crate::core::shared::{At, RecapInput};
+use crate::core::shared::{At, RECAP_PREFIX, RecapInput};
 use chrono::{DateTime, Local};
 pub use job::RecapJob;
 use std::iter;
@@ -46,6 +46,12 @@ pub enum Msg {
     AgentUp(bool),
     Recaps(recaps::Msg),
     Reviews(reviews::Msg),
+    /// The text `text` of the file `rel` came for its review: the job starts in a throwaway
+    /// session, and its prompt goes to the agent (WORK-13).
+    Review {
+        rel: String,
+        text: String,
+    },
     Meta(meta::Msg),
     /// The runtime read the input of a recap, the answer to the command of the recaps (COMP-6).
     Read(recaps::News),
@@ -141,6 +147,12 @@ pub enum Out {
     },
     /// A line of the reviews or the metadata for the status bar, as it is.
     Flash(String),
+    /// The job of the throwaway session `key` started: its prompt `text` goes to the agent, which
+    /// the group sends.
+    Prompt {
+        key: String,
+        text: String,
+    },
     /// A command of the jobs for the runtime, which the parent passes up (COMP-6).
     Do(Cmd),
 }
@@ -205,6 +217,12 @@ impl Jobs {
             Msg::AgentUp(up) => self.agent_up = up,
             Msg::Recaps(msg) => return self.recap_msg(msg, at.instant),
             Msg::Reviews(msg) => return self.review_msg(msg, at),
+            Msg::Review { rel, text } => {
+                let key = format!("{RECAP_PREFIX}review {rel}");
+                let prompt = reviews::prompt(&rel, &text);
+                self.job = Some((key.clone(), RecapJob::review(rel, text)));
+                return vec![Out::Prompt { key, text: prompt }];
+            }
             Msg::Meta(msg) => return self.meta.update(msg).into_iter().map(meta_said).collect(),
             Msg::Read(news) => {
                 // The input that comes ends the read: the agent is free when it runs and has no
