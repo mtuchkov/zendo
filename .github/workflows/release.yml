@@ -28,6 +28,13 @@ jobs:
 
   # Both macOS targets build on macos-latest; Linux builds on Ubuntu 22.04, so the binaries need
   # glibc 2.35 or newer (D3 of the plan of issue #190). The macOS binaries are not signed (D2).
+  # The builds run one after the other (`max-parallel: 1`): GitHub has few macOS arm64 runners. It
+  # tries to get a runner for a job at 0, 5 and 10 minutes and cancels the job at 15 minutes
+  # ("not acquired by Runner of type hosted even after multiple attempts"). With both macOS builds
+  # in the queue at the same time, one can take the one runner at the try that the other missed;
+  # the CI of the tests lost a macOS part so (runs 51450570912, 51527565801, 51549073666,
+  # 51557833701). One after the other, each build has the tries of its own window. A build that
+  # gets no runner ends "cancelled" (grey), not green, and the other builds still run.
   build:
     name: build (${{ matrix.target }})
     needs: check
@@ -35,6 +42,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         include:
         - { target: aarch64-apple-darwin, runner: macos-latest }
