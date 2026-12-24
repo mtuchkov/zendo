@@ -1,6 +1,6 @@
 ---
 name: tea-component
-description: Use before you add a component to src/core of zendo or move a part of the core into a component of its own (issue #187), and whenever tests/governance/app_graph.rs fails on a key tea_*. The steps give the component the shape that the TEA keys of tests/graph-baseline.toml check, so that the governance test passes without a fix of the shape.
+description: Use before you add a component to src/core of zendo or move a part of the core into a component of its own (issue #187), and whenever crates/zendo-checks/tests/governance/app_graph.rs fails on a key tea_*. The steps give the component the shape that the TEA keys of tests/graph-baseline.toml check, so that the governance test passes without a fix of the shape.
 ---
 
 # Add or move a TEA component
@@ -156,7 +156,7 @@ its move to spec (`KeepAsIs`). A new request of a test goes into the plain form 
 A variant that moves or gets a new name changes these places with it:
 
 - `NAMED`, beside `each_answer_of_the_runtime_has_a_ticket_or_a_reason` in
-  `tests/governance/core_update.rs`, the list of the answers of the runtime with their reason; the
+  `crates/zendo-checks/tests/governance/core_update.rs`, the list of the answers of the runtime with their reason; the
   list stays in alphabetical order, so a new name goes to its place;
 - the kind of the message in `src/core/app/msg_kind.rs`;
 - `STARTS` in `src/runtime/platform/terminal_scenario_tests.rs`, the answers of the start, by that
@@ -202,7 +202,7 @@ come first:
 and the table `[information]` of `tests/graph-baseline.toml` names them, with no number. The
 pillars of #363 (ADR 0045) come next under these rules.
 
-1. Run `cargo nextest run --test governance the_numbers_of_the_graph`. A failure names each new
+1. Run `cargo nextest run -p zendo-checks --test governance the_numbers_of_the_graph`. A failure names each new
    item with its place and its fix: fix it in the code, and run again until no item is new.
    A type that moves between two top modules of `src/` (into the core from `src/docs`, say) can
    show new items while the count of the key goes down: the modules that use the type now name
@@ -220,7 +220,7 @@ A move changes no snapshot. A new panel gets a snapshot scenario (`AGENTS.md`, s
 evidence: `SCENARIOS` of `tests/evidence/snapshots.rs`). A moved file is each file of the component
 (`src/core/<name>.rs`, its `_tests.rs` and its folder) and each file that a moved type left: format
 them with `cargo +1.100.1 fmt`, and check with `cargo +1.100.1 fmt --all -- --check`, as CI does.
-`tests/governance/app_graph.rs` checks that this skill names each key `tea_*` and no key that the
+`crates/zendo-checks/tests/governance/app_graph.rs` checks that this skill names each key `tea_*` and no key that the
 baseline does not have.
 
 ## 11. A count goes down only by a change of the design

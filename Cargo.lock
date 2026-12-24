@@ -3648,7 +3648,6 @@ dependencies = [
  "notify",
  "png",
  "portable-pty",
- "proc-macro2",
  "proptest",
  "ratatui",
  "regex",
@@ -3667,6 +3666,20 @@ dependencies = [
  "unicode-segmentation",
  "unicode-width",
  "vt100",
+ "zendo-test-support",
+]
+
+[[package]]
+name = "zendo-checks"
+version = "0.0.0"
+dependencies = [
+ "proc-macro2",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "syn 2.0.119",
+ "toml",
  "zendo-test-support",
 ]
 

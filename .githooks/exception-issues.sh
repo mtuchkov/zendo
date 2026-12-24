@@ -1,10 +1,10 @@
 #!/bin/sh
-# The check that no exception of a governance check names a closed issue (issue #229). Each item
-# of a table of a baseline file tests/*-baseline.toml that ends with `issue = <number>` waits for
-# that issue to remove it: while the item stays, its issue stays open. CI runs it (.github/
+# The check that no exception of a governance check names a closed issue (issue #229). Each item of
+# a table of a baseline file tests/*-baseline.toml that ends with `issue = <number>` waits for that
+# issue to remove it: while the item stays, its issue stays open. CI runs it (.github/
 # workflows/rust.yml, job `baselines`) with `gh`, which needs the network and a token; `cargo test`
-# needs neither: tests/governance/exceptions.rs checks the form of the items, and that this script
-# reads the issues that the check reads (`--list`).
+# needs neither: crates/zendo-checks/tests/governance/exceptions.rs checks the form of the items,
+# and that this script reads the issues that the check reads (`--list`).
 #
 #   .githooks/exception-issues.sh           ask GitHub for the state of each issue; fail while one
 #                                           is closed, or when GitHub does not give it

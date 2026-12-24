@@ -3,7 +3,7 @@
 #
 # A release builds only from a tag vX.Y.Z that names a commit of main, and whose Cargo.toml holds
 # the version X.Y.Z (ADR 0041). <main> is the ref of main, origin/main by default. The first job of
-# .github/workflows/release.yml runs it; tests/governance/release.rs tests it.
+# .github/workflows/release.yml runs it; crates/zendo-checks/tests/governance/release.rs tests it.
 set -eu
 
 tag=${1:?usage: release-check.sh <tag> [<main>]}

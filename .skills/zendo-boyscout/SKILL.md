@@ -62,8 +62,8 @@ and `docs/zendo/internals/core-and-runtime.md`, and checks each changed file of 
   core but `esc`: keys come from the actions of the keymap.
 - COMP-4: a test of a component gives its model and a message, and checks its model, its commands
   and its out-messages, with no other component.
-- `tests/governance/core_source.rs`, `tests/governance/core_update.rs` and
-  `tests/governance/app_graph.rs` pass; the numbers of `tests/core-baseline.toml` and
+- `crates/zendo-checks/tests/governance/core_source.rs`, `crates/zendo-checks/tests/governance/core_update.rs` and
+  `crates/zendo-checks/tests/governance/app_graph.rs` pass; the numbers of `tests/core-baseline.toml` and
   `tests/graph-baseline.toml` do not go up (`.githooks/baseline-check.sh --base <merge base>`),
   and a change that removes an old pattern lowers its number in the same commit.
 
@@ -110,7 +110,7 @@ authority", "No AI attribution", "Failure requirements", "Code", "Tests", "Book"
   `*_tests.rs` file, not inline;
   files of at most 300 lines and functions of at most 70, with fewer branches after a refactoring;
   iterators in place of nested loops; `actionlint` before a change of `.github/workflows/`.
-- Checks: `tests/governance/traceability.rs` and `tests/governance/doc_limits.rs` pass; each number of their baselines
+- Checks: `crates/zendo-checks/tests/governance/traceability.rs` and `crates/zendo-checks/tests/governance/doc_limits.rs` pass; each number of their baselines
   is the exact count, and a change that closes a gap lowers it in the same commit.
 - Commits: each message follows `.skills/git-commit/SKILL.md` and passes `.githooks/commit-msg`;
   only the commit of a release changes the version, by `VERSION.md`; a pull request that closes a

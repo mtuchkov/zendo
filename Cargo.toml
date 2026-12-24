@@ -9,8 +9,8 @@ repository = "https://github.com/mtuchkov/zendo"
 # The crates of zendo (ADR 0049): the root package is the one that ships; the members live in
 # crates/. `cargo test` in the root runs the tests of each default member.
 [workspace]
-members = [".", "crates/zendo-test-support"]
-default-members = [".", "crates/zendo-test-support"]
+members = [".", "crates/zendo-checks", "crates/zendo-test-support"]
+default-members = [".", "crates/zendo-checks", "crates/zendo-test-support"]
 
 [dependencies]
 smart-default = "0.7"
@@ -61,7 +61,6 @@ zendo-test-support = { path = "crates/zendo-test-support" }
 proptest = { version = "1", default-features = false, features = ["std"] }
 serial_test = "3"
 syn = { version = "2", features = ["full", "visit"] }
-proc-macro2 = { version = "1", features = ["span-locations"] }
 # The test renderer of visual evidence (docs/zendo/visual-evidence-pictures.md, EVID-10): the
 # font DejaVu Sans Mono with its license, a rasterizer and a PNG writer, all in Rust.
 dejavu = "2.37"

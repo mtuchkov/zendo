@@ -4,22 +4,22 @@
 # exceptions has a name that the base does not have. CI runs it (.github/workflows/rust.yml, job
 # `baselines`) against the merge base of a pull request, or against the commit before a push.
 # `cargo test` checks that each number equals the code; this script checks that it did not go up.
-# tests/governance/baseline_check.rs checks that each baseline of tests/ is such a file (`--list`).
+# crates/zendo-checks/tests/governance/baseline_check.rs checks that each baseline of tests/ is such
+# a file (`--list`).
 #
-# A key is a line `name = <number>` before the first table of the file; a named exception is a
-# line `"name" = { ... }` or `name = { ... }` in a table `[table]`, except in the table
-# `[information]`. Any other line that is not blank and no comment fails: the check reads no other
-# form. A key is compared with its value in
-# the same file at the base, else with its value in any baseline file of the base, so a renamed
-# file keeps its numbers. A key or a table that no file of tests/ at the base names in quotes is
-# new: its number and its names are the start, also in a file that the base does not have, which
-# the pull request that adds its check brings. A key that the tests of the base name and that no
-# baseline of the base holds was strict at 0. A key of the base above 0 that no baseline of the
-# checkout holds fails, also with its file: a key leaves at 0, so a new name or a deleted file is
-# no way around its number. A name that the base held in its table is no new exception, nor in a
-# new table when the base held it in a table that the checkout has no more (a renamed table); a
-# table that holds a name of the base goes on from the base. A table of the base that held a name
-# leaves empty: the checkout keeps its header or one of its names.
+# A key is a line `name = <number>` before the first table of the file; a named exception is a line
+# `"name" = { ... }` or `name = { ... }` in a table `[table]`, except in the table `[information]`.
+# Any other line that is not blank and no comment fails: the check reads no other form. A key is
+# compared with its value in the same file at the base, else with its value in any baseline file of
+# the base, so a renamed file keeps its numbers. A key or a table that no file of tests/ or crates/
+# at the base names in quotes is new: its number and its names are the start, also in a file that
+# the base does not have, which the pull request that adds its check brings. A key that the tests of
+# the base name and that no baseline of the base holds was strict at 0. A key of the base above 0
+# that no baseline of the checkout holds fails, also with its file: a key leaves at 0, so a new name
+# or a deleted file is no way around its number. A name that the base held in its table is no new
+# exception, nor in a new table when the base held it in a table that the checkout has no more (a
+# renamed table); a table that holds a name of the base goes on from the base. A table of the base
+# that held a name leaves empty: the checkout keeps its header or one of its names.
 #
 # ADR 0048: the table `[information]` of tests/graph-baseline.toml, and of no other baseline, names
 # the keys that the report of their check shows as information, with no number in a gate. An item
@@ -27,7 +27,7 @@
 # that it names leaves the gate. A key that enters the table, one that the table of the base does
 # not name, leaves the gate only with the line `Exception approved: information.<key>` in the body
 # of the pull request (#229). Its test keeps the table to the keys that the code shows so
-# (tests/governance/app_graph/failure.rs).
+# (crates/zendo-checks/tests/governance/app_graph/failure.rs).
 #
 # Issue #229: a new named exception, or an exception of the base with another end (`issue = <n>`
 # or `by_design = "<date>"`) or a program or a call that the base did not name, passes only when
@@ -45,7 +45,8 @@
 # the end of any of them. An exception of the base with the same end and another reason or other
 # fields passes with the line alone; an item of [numbers] changes the text of its reason with no
 # line, as its number has a gate of its own (#363, review round 3), but not its place. Once the
-# base has the check of the exceptions (tests/governance/exceptions.rs), a name of a new table and
+# base has the check of the exceptions (exceptions.rs of tests/governance, or of
+# crates/zendo-checks/tests/governance since ADR 0049), a name of a new table and
 # the item of a new number are new exceptions too. The count of the exceptions,
 # `governance_exceptions`, may rise by the approved new exceptions. A pull request that closes an
 # issue that an exception still names fails. CI gives the body in the variable PR_BODY, and the
@@ -450,9 +451,10 @@ goes_on() {
 		grep "^$1\." "$work/names" | cut -d . -f 2- | grep -qxF -f "$work/base-held"
 }
 
-# True when a file of tests/ at the base names $1 in quotes: the check of the base knows it.
+# True when a file of tests/ or of crates/ at the base names $1 in quotes: the check of the base
+# knows it. The checks moved from tests/governance to crates/zendo-checks (ADR 0049).
 known() {
-	git grep -q -F -e "\"$1\"" "$base" -- tests
+	git grep -q -F -e "\"$1\"" "$base" -- tests crates
 }
 
 # The lines of the body of the pull request, from the file $body_file or from PR_BODY, outside
@@ -853,9 +855,11 @@ head_date=$(utc_day HEAD)
 # new table and in the item of a new number, is a new exception. Before, a new table was the start
 # of its check.
 knows=0
-if git cat-file -e "$base:tests/governance/exceptions.rs" 2>/dev/null; then
-	knows=1
-fi
+for checks in tests/governance crates/zendo-checks/tests/governance; do
+	if git cat-file -e "$base:$checks/exceptions.rs" 2>/dev/null; then
+		knows=1
+	fi
+done
 gather
 approvals
 : >"$work/admitted"

@@ -1,9 +1,10 @@
 //! The constructors of the messages of the docs group and of the agent group (COMP-5).
 use crate::core::agent::chat_input::{Msg as ChatMsg, News};
 use crate::core::agent::{side_chats, terms_io};
-use crate::core::app::Msg;
+use crate::core::app::{App, At, Cmd, Msg, step};
 use crate::core::docs::{editor, work};
 use crate::core::{agent, docs};
+use std::fmt::Debug;
 
 // COMP-5: the root wraps the news of a child of the docs group, or the news of the group, into
 // its message for the group.
@@ -45,4 +46,49 @@ fn the_answers_of_the_agent_group_are_a_message_of_the_root() {
             terms_io::News::Screens(_)
         )))
     ));
+}
+
+// MSG-6, COMMAND-4: a message and a command hold data only: their enums name no function, no
+// handle and no channel, and each is a value that goes to another thread and prints. COMMAND-3:
+// the commands are one enum, the one that `update` returns.
+#[test]
+fn a_message_and_a_command_hold_data_only() {
+    let marks = [
+        "fn(",
+        "Fn(",
+        "FnOnce(",
+        "FnMut(",
+        "dyn ",
+        "Sender",
+        "Receiver",
+        "JoinHandle",
+        "Arc<",
+        "Rc<",
+        "Mutex",
+        "RefCell",
+        "Notify",
+        "Child",
+        "File>",
+    ];
+    let holds = |text: &str| {
+        text.lines()
+            .filter(|line| !line.trim_start().starts_with("//"))
+            .filter(|line| marks.iter().any(|mark| line.contains(mark)))
+            .count()
+    };
+    let found: Vec<(&str, usize)> = [
+        ("msg.rs", holds(include_str!("msg.rs"))),
+        ("cmd.rs", holds(include_str!("cmd.rs"))),
+    ]
+    .into_iter()
+    .filter(|(_, n)| *n > 0)
+    .collect();
+    assert!(
+        found.is_empty(),
+        "a message or a command holds more than data: {found:?}"
+    );
+    fn data<T: Send + Debug + 'static>() {}
+    data::<Msg>();
+    data::<Cmd>();
+    let _: fn(&mut App, Msg, At) -> Vec<Cmd> = step::update;
 }

@@ -1,7 +1,8 @@
 #!/bin/sh
 # The changes of the app graph from a base to the checkout, as the text of a comment of a pull
 # request (issue #228, ADR 0040). The workflow Graph changes (.github/workflows/graph-changes.yml)
-# runs it against the merge base and posts the text; tests/governance/graph_changes.rs checks it.
+# runs it against the merge base and posts the text;
+# crates/zendo-checks/tests/governance/graph_changes.rs checks it.
 #
 # Usage: .githooks/graph-changes.sh --base <rev>
 #

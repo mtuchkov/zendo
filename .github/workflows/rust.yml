@@ -90,7 +90,7 @@ jobs:
   # each on a runner of its own: the run of all tests needs about 10 minutes on the 4 cores of one
   # runner. Each part builds the tests itself, from a shared cache.
   # `macos` runs clippy, the tests and the doctests on macOS, in two parts (issue #203;
-  # tests/governance/workflows.rs checks it).
+  # crates/zendo-checks/tests/governance/workflows.rs checks it).
   test:
     name: test (${{ matrix.shard }}/4)
 
@@ -110,7 +110,7 @@ jobs:
       uses: taiki-e/install-action@v2
       with:
         tool: nextest
-    - name: Run part ${{ matrix.shard }} of the tests, each in a process of its own (with the file and function limits of tests/governance/code_size.rs)
+    - name: Run part ${{ matrix.shard }} of the tests, each in a process of its own (with the file and function limits of crates/zendo-checks/tests/governance/code_size.rs)
       run: cargo nextest run --no-fail-fast --partition count:${{ matrix.shard }}/4
     - name: Run doctests (cargo-nextest does not run them)
       if: matrix.shard == 1

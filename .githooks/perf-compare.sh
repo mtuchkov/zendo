@@ -33,7 +33,7 @@
 # or has "no value".
 #
 # Two parts of the run work alone, with no build, for the tests of the script
-# (tests/governance/boyscout/perf_compare.rs):
+# (crates/zendo-checks/tests/governance/boyscout/perf_compare.rs):
 #   .githooks/perf-compare.sh --table <name-a> <name-b> <a.perf> <b.perf>
 #       the rows of the table from the lines PERF and PERF-REF of the two files, with the exit
 #       codes of the run;

@@ -47,10 +47,11 @@ The project structure is the set of top-level folders, the folders of `docs/`, a
 
 - The agent shall limit each architecture or design document that it writes or revises to two pages,
   about 1,000 words.
-- `tests/governance/doc_limits.rs` checks in `cargo test` the documents of `docs/zendo` and
-  `docs/milestones`: at most 1,000 words after the front matter, and each requirement starts with
-  the word of its pattern. The gaps that exist are counted in `tests/doc-limits-baseline.toml`; WHEN
-  the agent closes a gap, the agent shall lower the number in the same commit.
+- `crates/zendo-checks/tests/governance/doc_limits.rs` checks in `cargo test` the documents of
+  `docs/zendo` and `docs/milestones`: at most 1,000 words after the front matter, and each
+  requirement starts with the word of its pattern. The gaps that exist are counted in
+  `tests/doc-limits-baseline.toml`; WHEN the agent closes a gap, the agent shall lower the number in
+  the same commit.
 - The agent may split a document by topic into sibling documents. If a document does not fit into
   two pages, then the agent shall keep in it only content of one level of detail and shall move more
   detailed content into child documents (the Keep the Altitude rule).
@@ -105,8 +106,8 @@ Rules:
   ([ADR 0040](docs/architecture/decisions/0040-code-size-the-files-of-a-folder-and-formatting.md)).
 - Unit tests shall live in a `*_tests.rs` file beside the code that they test, not inline. A test
   file can be longer than 300 lines.
-- `tests/governance/code_size.rs` checks these limits in `cargo test`. Clippy checks the length and
-  the cognitive complexity of each function (`clippy.toml`); CI runs
+- `crates/zendo-checks/tests/governance/code_size.rs` checks these limits in `cargo test`. Clippy
+  checks the length and the cognitive complexity of each function (`clippy.toml`); CI runs
   `cargo clippy --all-targets -- -D warnings`.
 - The code shall have the default format of `rustfmt` of Rust 1.100.1, width 100, with no
   `rustfmt.toml`. The agent shall format the code with `cargo +1.100.1 fmt`.
@@ -117,23 +118,23 @@ Rules:
   fewer branches and less nesting in each function, not only shorter functions.
 - The agent shall prefer iterators, from the standard library or its own, to nested loops.
 - The agent shall write user data only with `zendo::atomic` (FAIL-2).
-  `tests/governance/user_data_writes.rs` checks it in `cargo test`; a file of `src` that writes a
-  file of zendo itself is in its list `[own_writes]` of `tests/lists-baseline.toml`, with the
-  reason. A new file in the list is a new exception: it needs the approval of the user and its
-  line `Exception approved:` in the pull request.
+  `crates/zendo-checks/tests/governance/user_data_writes.rs` checks it in `cargo test`; a file of
+  `src` that writes a file of zendo itself is in its list `[own_writes]` of
+  `tests/lists-baseline.toml`, with the reason. A new file in the list is a new exception: it needs
+  the approval of the user and its line `Exception approved:` in the pull request.
 - zendo shall need no utility: a program that the user must install for a feature of zendo to
   work. zendo shall do its work in its own code: for example, it shall read and parse a file
   itself, not through a program.
 - WHEN a change makes a file of `src` start a program that the entry of the file in
   `[external_programs]` of `tests/lists-baseline.toml` does not name, or the file has no entry
-  there, the agent shall get the approval of the user for that program first (see Auto approve
-  for a rename or a move).
-  `tests/governance/external_programs.rs` checks it in `cargo test`: a file of `src` that starts a
-  program is in the list, with the programs that it names and the reason.
-- An exception to a check of `tests/governance/` is a named item with its reason and one of: the
-  issue that removes it, or the words "by design" with the date of the approval of the user. Each
-  exception is an item of a table of a baseline file `tests/*-baseline.toml`, one inline table:
-  `"<name>" = { <data of the check>, reason = "...", issue = <number> }`, or with
+  there, the agent shall get the approval of the user for that program first (see Auto approve for a
+  rename or a move). `crates/zendo-checks/tests/governance/external_programs.rs` checks it in
+  `cargo test`: a file of `src` that starts a program is in the list, with the programs that it
+  names and the reason.
+- An exception to a check of `crates/zendo-checks/tests/governance/` is a named item with its reason
+  and one of: the issue that removes it, or the words "by design" with the date of the approval of
+  the user. Each exception is an item of a table of a baseline file `tests/*-baseline.toml`, one
+  inline table: `"<name>" = { <data of the check>, reason = "...", issue = <number> }`, or with
   `by_design = "YYYY-MM-DD"` in place of the issue. Each number of a baseline above 0 has such an
   item in the table `[numbers]` of its file; the lists of the checks are in
   `tests/lists-baseline.toml`.
@@ -153,15 +154,16 @@ Rules:
   lists `programs` and `calls` are sets, not among the other fields: an empty list that comes, a
   whole list that leaves, another place of the list in the item, and another order or quote form
   of its names need no line; only a name that the base did not name needs it.
-- The number of exceptions of each check shall only go down. `tests/governance/exceptions.rs`
-  checks the form of each item in `cargo test`, and `governance_exceptions` of
-  `tests/graph-baseline.toml` counts the items. In CI, `.githooks/baseline-check.sh --base` fails
-  on a new exception, a changed end or field, a changed reason (but the text of the reason of an
-  item of `[numbers]`), or a new program or call without its line, on an end that is not new where
-  the end has to be new (an issue that an exception of the base names, or a date of approval
-  outside the window that the header of `.githooks/baseline-check.sh` states), and on a pull
-  request that closes an issue that an exception still names. `.githooks/exception-issues.sh`
-  fails while an exception names a closed issue.
+- The number of exceptions of each check shall only go down.
+  `crates/zendo-checks/tests/governance/exceptions.rs` checks the form of each item in `cargo test`,
+  and `governance_exceptions` of `tests/graph-baseline.toml` counts the items. In CI,
+  `.githooks/baseline-check.sh --base` fails on a new exception, a changed end or field, a changed
+  reason (but the text of the reason of an item of `[numbers]`), or a new program or call without
+  its line, on an end that is not new where the end has to be new (an issue that an exception of the
+  base names, or a date of approval outside the window that the header of
+  `.githooks/baseline-check.sh` states), and on a pull request that closes an issue that an
+  exception still names. `.githooks/exception-issues.sh` fails while an exception names a closed
+  issue.
 - CI checks the GitHub workflows with `actionlint`. The agent shall run `actionlint` before it
   commits a change of `.github/workflows/`.
 
@@ -219,20 +221,21 @@ WHERE a decision needs the state of several components, the agent shall use a pa
   core shall name no key but `esc`: keys come from the actions of the keymap (KEYMAP-5).
 - A test of a component shall give its model and a message, and check its model, its commands and
   its out-messages, with no other component (COMP-4).
-- `tests/governance/core_source.rs`, `tests/governance/core_update.rs` and
-  `tests/core-baseline.toml` check a part of these rules. The agent shall not raise a number of the
-  baseline, and shall lower it in the same commit WHEN it removes an old pattern. Each number and
-  each named exception follows the rule of the exceptions of section Code.
-- `tests/governance/app_graph.rs` builds the graph of the types of `src/` and checks its numbers
-  in `tests/graph-baseline.toml` by the same rule (ADR 0040): the cohesion keys `graph_*`, the
-  keys of the opaque modules `graph_public_model_fields` and `graph_decisions_outside_owner`
-  (ADR 0048), and the TEA keys `tea_*` of COMP-1, COMP-2, COMP-4, COMP-7, COMP-8 and CORE-3.
-  `tea_edges_past_the_parent` and `graph_foreign_reads` are information: the report lists their
-  items, and the table `[information]` names them with no number; a key enters that table only
-  with the line `Exception approved: information.<key>`. A key at 0 leaves the baseline,
-  and its check is then strict. A failure names the requirement, each new item at its place, and
-  its fix. `ZENDO_UPDATE_GRAPH=1` writes the report `tests/app-graph.md` and the full graph
-  `tests/app-graph.dot`.
+- `crates/zendo-checks/tests/governance/core_source.rs`,
+  `crates/zendo-checks/tests/governance/core_update.rs` and `tests/core-baseline.toml` check a part
+  of these rules. The agent shall not raise a number of the baseline, and shall lower it in the same
+  commit WHEN it removes an old pattern. Each number and each named exception follows the rule of
+  the exceptions of section Code.
+- `crates/zendo-checks/tests/governance/app_graph.rs` builds the graph of the types of `src/` and
+  checks its numbers in `tests/graph-baseline.toml` by the same rule (ADR 0040): the cohesion keys
+  `graph_*`, the keys of the opaque modules `graph_public_model_fields` and
+  `graph_decisions_outside_owner` (ADR 0048), and the TEA keys `tea_*` of COMP-1, COMP-2, COMP-4,
+  COMP-7, COMP-8 and CORE-3. `tea_edges_past_the_parent` and `graph_foreign_reads` are information:
+  the report lists their items, and the table `[information]` names them with no number; a key
+  enters that table only with the line `Exception approved: information.<key>`. A key at 0 leaves
+  the baseline, and its check is then strict. A failure names the requirement, each new item at its
+  place, and its fix. `ZENDO_UPDATE_GRAPH=1` writes the report `tests/app-graph.md` and the full
+  graph `tests/app-graph.dot`.
 - CI runs `.githooks/baseline-check.sh --base <rev>` (job `baselines`): a number of a baseline
   of `tests/` (each file `tests/*-baseline.toml`) above its value at the base, a key of the base
   above 0 that no baseline holds, or a named exception that the base does not have, fails; a new
@@ -319,8 +322,8 @@ WHERE a decision needs the state of several components, the agent shall use a pa
   its own, where `#[serial]` has no effect.
 - Each test that writes files or changes shared state, parallel or sequential, shall start with a
   setup step that removes what an interrupted earlier run of the test left behind.
-- `tests/governance/traceability.rs` checks the links between the specifications in `docs/zendo` and
-  the tests, in `cargo test`:
+- `crates/zendo-checks/tests/governance/traceability.rs` checks the links between the specifications
+  in `docs/zendo` and the tests, in `cargo test`:
   - Each architecturally significant requirement of a specification with the status `implemented`
     or `completed` shall be named in at least one test.
   - Each requirement ID in a test or in the code shall be in a requirement table, or in a `Retired`
@@ -329,7 +332,7 @@ WHERE a decision needs the state of several components, the agent shall use a pa
     check, a browser check and a test with real Claude are not checked.
   - WHEN a test names a requirement of a specification with the status `draft`, the check shall
     list the specification as "waits for the review of the user".
-    `cargo test --test governance traceability -- --nocapture` shows the list.
+    `cargo test -p zendo-checks --test governance traceability -- --nocapture` shows the list.
   - The number of gaps of each kind shall be equal to its number in
     `tests/traceability-baseline.toml`. WHEN the agent closes a gap, the agent shall lower the
     number in the same commit.
@@ -362,8 +365,8 @@ WHERE a decision needs the state of several components, the agent shall use a pa
 - A handoff shall state what is done, what is next, and what the next agent has to watch.
 - The last commit of the work shall delete the handoff and the notes of its branch: `main` shall
   hold no handoff.
-- `tests/governance/handoffs.rs` checks in `cargo test` that the folder is empty on `main` and in a
-  pull request to `main`.
+- `crates/zendo-checks/tests/governance/handoffs.rs` checks in `cargo test` that the folder is empty
+  on `main` and in a pull request to `main`.
 
 ## Book
 
@@ -379,8 +382,9 @@ WHERE a decision needs the state of several components, the agent shall use a pa
   A reviewer is a person or an agent with a new context that did not write the change.
 - The reviewer shall record the review in the front matter of the file: the date, the
   number of passes, the result, and the hash of the whole file with an empty `hash` field.
-- `tests/governance/book_review.rs` checks in `cargo test` that the hash in each review is the hash
-  of the current file. An edit after the review, also an edit of the review data, fails the test.
+- `crates/zendo-checks/tests/governance/book_review.rs` checks in `cargo test` that the hash in each
+  review is the hash of the current file. An edit after the review, also an edit of the review data,
+  fails the test.
 
 ## Defects that the agent finds
 
