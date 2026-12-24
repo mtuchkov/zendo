@@ -608,7 +608,6 @@ fn the_lock_of_a_git_of_the_user_stays_when_zendo_ends_its_fetch() {
 // (B4B-210, `with_no_processes_to_see_the_lock_stays_and_the_status_names_it`).
 #[cfg(target_os = "linux")]
 #[test]
-#[ignore = "fails on the GitHub runner: issue #70"]
 fn a_lock_that_a_live_process_has_open_stays_until_it_ends() {
     let (base, repo, locks) = notes_repo("open-lock");
     let dir = repo.join("a");
@@ -625,8 +624,10 @@ fn a_lock_that_a_live_process_has_open_stays_until_it_ends() {
     )
     .unwrap();
     let lock = repo.join(".git/index.lock");
+    // `exec`: the holder is the process that has the lock open, so its kill closes the lock; a shell
+    // that forks its last command would leave a child that keeps the lock open (issue #70).
     let mut holder = Command::new("sh")
-        .args(["-c", "exec 3<\"$1\"; sleep 30", "sh"])
+        .args(["-c", "exec 3<\"$1\"; exec sleep 30", "sh"])
         .arg(&lock)
         .spawn()
         .unwrap();

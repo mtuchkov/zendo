@@ -456,15 +456,18 @@ fn a_stop_with_nothing_left_keeps_no_id() {
 
 // SESSIONS-19 (S81-100, B4B-5): the end kills the job in the foreground of the terminal of a stop
 // that its waiter reaped, and not the pid of the program: the system can give it to another
-// process, here a stranger in its own session that has the job.
+// process, here a stranger in its own session that has the job. The shell has a terminal, as each
+// program of zendo does: without one, a shell such as dash turns job control off and its job
+// stays in the group of the shell (issue #70).
 #[test]
-#[ignore = "fails on the GitHub runner: issue #70"]
 fn the_end_kills_no_reaped_pid() {
-    use std::os::unix::process::CommandExt;
     let dir = folder("reaped-pid");
     let job_file = dir.join("job.pid");
     let (witness, base) = witness(&dir, "leader");
-    let mut sh = std_process::Command::new("sh");
+    let pair = portable_pty::native_pty_system()
+        .openpty(portable_pty::PtySize::default())
+        .expect("a terminal of the test");
+    let mut sh = portable_pty::CommandBuilder::new("sh");
     sh.args([
         "-c",
         &format!(
@@ -474,30 +477,24 @@ fn the_end_kills_no_reaped_pid() {
             base.display()
         ),
     ]);
-    sh.stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    // SAFETY: `setsid` is async-signal-safe; the closure allocates nothing.
-    unsafe {
-        sh.pre_exec(|| rustix_process::setsid().map(drop).map_err(io::Error::from));
-    }
-    let mut leader = sh.spawn().expect("a process of the test");
+    let mut leader = pair.slave.spawn_command(sh).expect("a process of the test");
+    let leader_pid = leader.process_id().expect("the pid of the shell");
     let job = i32::try_from(pid_in(&job_file)).unwrap();
     assert_eq!(
         pid_in(&base.with_extension("pid")),
-        leader.id(),
+        leader_pid,
         "the leader set its trap"
     );
     let mut s = Sessions::default();
     s.stopped.push(stops::Stopped {
-        pid: Some(leader.id()),
+        pid: Some(leader_pid),
         master: None,
         foreground: Some(job),
         reaped: Arc::new(AtomicBool::new(true)),
     });
     s.finish(std_time::Instant::now());
     let (survived, job_gone) = (
-        answers(leader.id(), &base),
+        answers(leader_pid, &base),
         killed(u32::try_from(job).unwrap()),
     );
     let _ = leader.kill();
@@ -505,6 +502,7 @@ fn the_end_kills_no_reaped_pid() {
     if let Some(pid) = Pid::from_raw(job) {
         let _ = rustix_process::kill_process(pid, Signal::KILL);
     }
+    drop(pair);
     let _ = fs::remove_dir_all(&dir);
     assert!(job_gone, "the job in the foreground is killed");
     assert!(survived, "the end killed a pid that its waiter reaped");
