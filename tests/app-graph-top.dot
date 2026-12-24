@@ -309,7 +309,7 @@ digraph app_top {
   "runtime" -> "core/work" [label="4"];
   "runtime" -> "core/writes" [label="11"];
   "runtime" -> "docs" [label="22"];
-  "runtime" -> "keys" [label="1"];
+  "runtime" -> "keys" [label="10"];
   "runtime" -> "lsp" [label="4"];
   "runtime" -> "procs" [label="2"];
   "runtime" -> "repo" [label="3"];

@@ -3251,6 +3251,10 @@ digraph app {
     "runtime::platform::terminal::frame::Writes" [label="Writes"];
     "runtime::platform::terminal::frame::Shown" [label="Shown"];
   }
+  subgraph "cluster_runtime::platform::terminal::input" {
+    label="runtime::platform::terminal::input";
+    "runtime::platform::terminal::input::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_runtime::platform::terminal::modes" {
     label="runtime::platform::terminal::modes";
     "runtime::platform::terminal::modes::fn" [label="fn", shape=note];
@@ -13524,6 +13528,15 @@ digraph app {
   "runtime::platform::terminal::frame::Writes" -> "core::app::target::Target" [label="has"];
   "runtime::platform::terminal::frame::Writes" -> "core::app::target::Target" [label="uses"];
   "runtime::platform::terminal::frame::Shown" -> "runtime::screen::pointer::Mouse" [label="has"];
+  "runtime::platform::terminal::input::fn" -> "keys::event::KeyCode" [label="uses"];
+  "runtime::platform::terminal::input::fn" -> "keys::event::MediaKeyCode" [label="uses"];
+  "runtime::platform::terminal::input::fn" -> "keys::event::ModifierKeyCode" [label="uses"];
+  "runtime::platform::terminal::input::fn" -> "keys::event::KeyEventKind" [label="uses"];
+  "runtime::platform::terminal::input::fn" -> "keys::event::KeyEvent" [label="uses"];
+  "runtime::platform::terminal::input::fn" -> "keys::modifiers::KeyModifiers" [label="uses"];
+  "runtime::platform::terminal::input::fn" -> "keys::mouse::MouseEvent" [label="uses"];
+  "runtime::platform::terminal::input::fn" -> "keys::mouse::MouseEventKind" [label="uses"];
+  "runtime::platform::terminal::input::fn" -> "keys::mouse::MouseButton" [label="uses"];
   "runtime::platform::terminal::modes::fn" -> "core::app::App" [label="uses"];
   "runtime::platform::terminal::modes::fn" -> "core::ui::caret::Caret" [label="uses"];
   "runtime::platform::terminal::modes::fn" -> "core::ui::caret::fn" [label="uses"];

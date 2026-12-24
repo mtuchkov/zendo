@@ -9,6 +9,8 @@ mod crash;
 mod effects;
 #[path = "terminal_frame.rs"]
 mod frame;
+#[path = "terminal_input.rs"]
+pub mod input;
 #[path = "terminal_modes.rs"]
 mod modes;
 #[path = "terminal_panic.rs"]
