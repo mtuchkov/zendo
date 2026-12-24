@@ -5,6 +5,11 @@
 
 use std::fs;
 
+#[path = "clippy_files/code_only.rs"]
+mod code_only;
+#[path = "clippy_files/doc_tests.rs"]
+mod doc_tests;
+
 /// The keys of the root `clippy.toml` that the file `crate_file` of a crate does not repeat with
 /// the same value, each as `<key>: <what is wrong>`.
 fn not_repeated(root: &str, crate_file: &str) -> Vec<String> {
@@ -79,10 +84,12 @@ fn a_root_key_that_a_crate_file_drops_is_found() {
     assert_eq!(not_repeated(root, "= 1").len(), 1);
 }
 
-/// The methods that base and the core shall not call, also in their tests (ADR 0049, The standard
-/// library): a sample of each kind of IO, the files, a process, a thread, the clock, the
-/// environment and the network.
-const IO_BANS: [&str; 21] = [
+/// The methods that base and the core shall not call, also in their tests (CORE-1, ADR 0049, The
+/// standard library): a sample of each kind of IO, the files, a process, a thread, the clock, the
+/// environment and the network; each method whose call only the source check of CORE-1 found
+/// before step C6; and the links, the owners, the sockets of unix, the lookup of a name and the
+/// parent process, which it did not find.
+const IO_BANS: [&str; 49] = [
     "std::fs::read",
     "std::fs::write",
     "std::fs::File::open",
@@ -104,6 +111,34 @@ const IO_BANS: [&str; 21] = [
     "std::thread::scope",
     "std::thread::Builder::spawn",
     "std::process::exit",
+    "std::fs::DirBuilder::create",
+    "std::process::id",
+    "std::thread::current",
+    "std::thread::yield_now",
+    "std::thread::park",
+    "std::thread::park_timeout",
+    "std::thread::available_parallelism",
+    "std::env::vars_os",
+    "std::sync::mpsc::Receiver::try_recv",
+    "std::time::SystemTime::elapsed",
+    "std::os::unix::fs::symlink",
+    "std::os::unix::fs::chown",
+    "std::os::unix::fs::fchown",
+    "std::os::unix::fs::lchown",
+    "std::os::unix::fs::chroot",
+    "std::path::Path::symlink_metadata",
+    "std::path::Path::try_exists",
+    "std::path::Path::read_link",
+    "std::path::Path::is_symlink",
+    "std::path::absolute",
+    "std::os::unix::net::UnixStream::connect",
+    "std::os::unix::net::UnixListener::bind",
+    "std::os::unix::net::UnixDatagram::bind",
+    "std::os::unix::net::UnixStream::pair",
+    "std::os::unix::net::UnixDatagram::unbound",
+    "std::os::unix::net::UnixDatagram::pair",
+    "std::net::ToSocketAddrs::to_socket_addrs",
+    "std::os::unix::process::parent_id",
 ];
 
 /// The methods of the terminal that the core shall not call, also in its tests: the core takes
@@ -120,6 +155,54 @@ const TERMINAL_BANS: [&str; 5] = [
 /// The types of the terminal that the core shall not name, also in its tests (step K1): the event
 /// stream of crossterm reads the terminal, should a crate turn on its feature `event-stream`.
 const TERMINAL_TYPE_BANS: [&str; 2] = ["crossterm::event::EventStream", "ratatui::Terminal"];
+
+/// The lints that the `lib.rs` of base and of the core forbid (CORE-1, ADR 0049): the bans of the
+/// clippy file, and the macros of the standard streams, `print!`, `println!`, `eprint!`,
+/// `eprintln!` and `dbg!`. No `allow` or `expect` turns a forbidden lint off (E0453), so no
+/// attribute in either crate silences a ban.
+const FORBIDDEN_LINTS: [&str; 5] = [
+    "clippy::disallowed_methods",
+    "clippy::disallowed_types",
+    "clippy::print_stdout",
+    "clippy::print_stderr",
+    "clippy::dbg_macro",
+];
+
+/// The lints of `lints` that no `#![forbid(...)]` of the crate root `text` names in its list: a
+/// forbid at the start of a line before the first item, which may span lines; the comments and
+/// strings of the text do not count.
+fn not_forbidden(text: &str, lints: &[&str]) -> Vec<String> {
+    let text = code_only::code_only(text);
+    let header: usize = text
+        .split_inclusive('\n')
+        .take_while(|line| !starts_an_item(line))
+        .map(str::len)
+        .sum();
+    let header = &text[..header];
+    let named: Vec<&str> = header
+        .match_indices("#![forbid(")
+        .filter(|(at, _)| *at == 0 || header[..*at].ends_with('\n'))
+        .filter_map(|(at, mark)| header[at + mark.len()..].split_once(")]"))
+        .flat_map(|(list, _)| list.split(','))
+        .map(str::trim)
+        .collect();
+    lints
+        .iter()
+        .filter(|lint| !named.contains(lint))
+        .map(|lint| lint.to_string())
+        .collect()
+}
+
+/// Whether `line` of a crate root starts an item: it is no blank line, no comment, no inner
+/// attribute and no line inside or at the end of one.
+fn starts_an_item(line: &str) -> bool {
+    let code = line.trim();
+    !(code.is_empty()
+        || code.starts_with("//")
+        || line.starts_with("#![")
+        || line.starts_with(char::is_whitespace)
+        || code == ")]")
+}
 
 /// The paths of `bans` that the list `key` (`disallowed-methods` or `disallowed-types`) of the
 /// clippy file `text` does not name.
@@ -142,18 +225,20 @@ fn not_banned(text: &str, key: &str, bans: &[&str]) -> Vec<String> {
         .collect()
 }
 
-// ADR 0049 (The standard library): the clippy files of base and of the core forbid each kind of
-// IO, so that clippy fails a call of base, of the core or of their tests that does IO; the file of
-// the core forbids the methods and the types of the terminal too, which only the core can reach
-// (step K1).
+// CORE-1, ADR 0049 (The standard library): the clippy files of base and of the core forbid each
+// kind of IO, and their `lib.rs` forbid those lints and the macros of the standard streams, so
+// that clippy fails a call of base, of the core or of their tests that does IO, and no `allow`
+// turns it off; the file of the core forbids the methods and the types of the terminal too, which
+// only the core can reach (step K1). Neither crate depends on tokio or on the runtime
+// (`workspace`), so the build fails each path to them.
 #[test]
-fn the_clippy_files_of_base_and_the_core_forbid_the_io() {
+fn the_core_uses_no_io() {
     let terminal = [IO_BANS.as_slice(), TERMINAL_BANS.as_slice()].concat();
     let (base, core) = (
         "crates/zendo-base/clippy.toml",
         "crates/zendo-core/clippy.toml",
     );
-    let missing: Vec<String> = [
+    let mut missing: Vec<String> = [
         (base, "disallowed-methods", IO_BANS.as_slice()),
         (core, "disallowed-methods", terminal.as_slice()),
         (core, "disallowed-types", TERMINAL_TYPE_BANS.as_slice()),
@@ -166,9 +251,22 @@ fn the_clippy_files_of_base_and_the_core_forbid_the_io() {
             .map(move |ban| format!("{file}: {ban}"))
     })
     .collect();
+    missing.extend(
+        [
+            "crates/zendo-base/src/lib.rs",
+            "crates/zendo-core/src/lib.rs",
+        ]
+        .iter()
+        .flat_map(|file| {
+            let text = fs::read_to_string(zendo_checks::at(file)).unwrap();
+            not_forbidden(&text, &FORBIDDEN_LINTS)
+                .into_iter()
+                .map(move |lint| format!("{file}: forbid {lint}"))
+        }),
+    );
     assert!(
         missing.is_empty(),
-        "a clippy file of base or of the core does not forbid these methods (ADR 0049): {missing:?}"
+        "base or the core does not forbid these methods or lints (CORE-1, ADR 0049): {missing:?}"
     );
 }
 
@@ -196,4 +294,84 @@ fn a_ban_that_the_clippy_file_of_base_drops_is_found() {
         not_banned("= 1", methods, &["std::fs::read"]),
         ["std::fs::read"]
     );
+}
+
+// CORE-1, ADR 0049: a lint that the forbid of a `lib.rs` drops is found; a `deny` or a comment
+// forbids nothing; a forbid over lines counts.
+#[test]
+fn a_lint_that_the_lib_of_base_does_not_forbid_is_found() {
+    let lints = ["clippy::print_stdout", "clippy::dbg_macro"];
+    let wrapped = "//! base\n#![forbid(\n    clippy::print_stdout,\n    clippy::dbg_macro\n)]\n";
+    assert_eq!(not_forbidden(wrapped, &lints), Vec::<String>::new());
+    assert_eq!(
+        not_forbidden("#![forbid(clippy::print_stdout)]\n", &lints),
+        ["clippy::dbg_macro"]
+    );
+    assert_eq!(
+        not_forbidden(
+            "#![deny(clippy::print_stdout, clippy::dbg_macro)]\n",
+            &lints
+        ),
+        lints
+    );
+    assert_eq!(
+        not_forbidden(
+            "// #![forbid(clippy::print_stdout, clippy::dbg_macro)]\n",
+            &lints
+        ),
+        lints
+    );
+}
+
+// CORE-1, ADR 0049: only the lints in the list of a forbid of the crate root count: a forbid of
+// other lints, with a lint of the list in the next line, forbids none of them; a forbid after the
+// first item, in a module or in a raw string, forbids less than the crate.
+#[test]
+fn a_forbid_of_other_lints_or_after_an_item_is_found() {
+    let lints = ["clippy::print_stdout", "clippy::dbg_macro"];
+    let other = "#![forbid(unsafe_code)]\n#![deny(clippy::print_stdout, clippy::dbg_macro)]\n";
+    assert_eq!(not_forbidden(other, &lints), lints);
+    let partly = "#![forbid(unsafe_code, clippy::dbg_macro)]\n";
+    assert_eq!(not_forbidden(partly, &lints), ["clippy::print_stdout"]);
+    let in_module = "pub mod core {\n#![forbid(clippy::print_stdout, clippy::dbg_macro)]\n}\n";
+    assert_eq!(not_forbidden(in_module, &lints), lints);
+    let in_string =
+        "const S: &str = r#\"\n#![forbid(clippy::print_stdout, clippy::dbg_macro)]\n\"#;\n";
+    assert_eq!(not_forbidden(in_string, &lints), lints);
+}
+
+// CORE-1, ADR 0049: a lint after a comma in a block comment of the list of a forbid is no lint of
+// the forbid.
+#[test]
+fn a_lint_in_a_block_comment_of_the_forbid_is_found() {
+    let lints = ["clippy::print_stdout", "clippy::dbg_macro"];
+    let text = "#![forbid(clippy::print_stdout /*,clippy::dbg_macro,*/)]\n";
+    assert_eq!(not_forbidden(text, &lints), ["clippy::dbg_macro"]);
+}
+
+// CORE-1, ADR 0049: a lint after a comma in a line comment of the list of a forbid is no lint of
+// the forbid.
+#[test]
+fn a_lint_in_a_line_comment_of_the_forbid_is_found() {
+    let lints = ["clippy::print_stdout", "clippy::dbg_macro"];
+    let text = "#![forbid(\n    clippy::print_stdout, // was:,clippy::dbg_macro\n)]\n";
+    assert_eq!(not_forbidden(text, &lints), ["clippy::dbg_macro"]);
+}
+
+// CORE-1, ADR 0049: a forbid line in the text of a doc attribute over lines is no forbid; a forbid
+// after the attribute is.
+#[test]
+fn a_forbid_in_the_text_of_a_doc_attribute_is_found() {
+    let lints = ["clippy::print_stdout", "clippy::dbg_macro"];
+    let text = "#![doc = \"\n#![forbid(clippy::print_stdout, clippy::dbg_macro)]\n\"]\n\
+                #![forbid(clippy::print_stdout)]\n";
+    assert_eq!(not_forbidden(text, &lints), ["clippy::dbg_macro"]);
+}
+
+// CORE-1, ADR 0049: a forbid line in a raw string of a doc attribute over lines is no forbid.
+#[test]
+fn a_forbid_in_a_raw_string_of_a_doc_attribute_is_found() {
+    let lints = ["clippy::print_stdout", "clippy::dbg_macro"];
+    let text = "#![doc = r#\"\n#![forbid(clippy::print_stdout, clippy::dbg_macro)]\n\"#]\n";
+    assert_eq!(not_forbidden(text, &lints), lints);
 }

@@ -4,8 +4,9 @@
 //! either (TEA-1), nor does base, the layer below the core; the core depends only on base, and the
 //! runtime only on the core and base; the support of the tests is a dev-dependency only, so that no
 //! user gets it. Base and the core depend on no crate of IO of zendo (the runtime, the processes,
-//! the terminals, the sound, the agent), and the tree of base holds no crate of the terminal, also
-//! through another crate and on each target (step K1).
+//! the terminals, the sound, the agent), and have only the lib target, which their forbid of the
+//! lints of clippy covers (CORE-1); the tree of base holds no crate of the terminal, also through
+//! another crate and on each target (step K1).
 
 use serde_json::Value;
 use std::process::Command;
@@ -163,6 +164,31 @@ fn tree_of_base() -> String {
         String::from_utf8_lossy(&out.stderr)
     );
     String::from_utf8(out.stdout).expect("the tree of cargo is UTF-8")
+}
+
+/// The code of the crates `crates` in the text `metadata` outside their lib: each target other
+/// than the lib, as `<crate>: <kinds> <name>`, an integration test, a bench, an example, a binary
+/// or a `build.rs` (the kind `custom-build`); and the doc tests of the lib, which rustdoc builds as
+/// crates of their own, as `<crate>: the doc tests of <name>`.
+fn beside_the_lib(metadata: &str, crates: &[&str]) -> Vec<String> {
+    let metadata: Value = serde_json::from_str(metadata).expect("the metadata of cargo");
+    let packages = metadata["packages"].as_array().cloned().unwrap_or_default();
+    packages
+        .into_iter()
+        .filter(|package| crates.contains(&package["name"].as_str().unwrap_or_default()))
+        .flat_map(|package| {
+            let name = package["name"].as_str().unwrap_or_default().to_owned();
+            let targets = package["targets"].as_array().cloned().unwrap_or_default();
+            targets.into_iter().filter_map(move |target| {
+                let lib = target["kind"] == serde_json::json!(["lib"]);
+                match (lib, target["doctest"] == true) {
+                    (false, _) => Some(format!("{name}: {} {}", target["kind"], target["name"])),
+                    (true, true) => Some(format!("{name}: the doc tests of {}", target["name"])),
+                    (true, false) => None,
+                }
+            })
+        })
+        .collect()
 }
 
 /// The metadata of the workspace of the repository, from `cargo metadata`.
@@ -387,4 +413,56 @@ fn a_terminal_deep_in_the_tree_of_base_is_found() {
     let aarch64 =
         "zendo-base v0.0.0\nlibcore v1.0.0\nsha2 v0.10.9\ncpufeatures v0.2.17\nlibc v0.2.191\n";
     assert_eq!(io_in(aarch64), Vec::<String>::new());
+}
+
+// CORE-1, ADR 0049 (The standard library): base and the core have only the lib target, with no
+// doc tests, so that the forbid of their `lib.rs` covers all their code; their unit tests are in
+// the lib.
+#[test]
+fn base_and_the_core_have_only_a_lib() {
+    let found = beside_the_lib(&metadata(), &["zendo-base", "zendo-core"]);
+    assert!(
+        found.is_empty(),
+        "base and the core shall have only the lib target, with `doctest = false`: the forbid of the lints of clippy in their lib.rs covers only the lib and its unit tests, and in an integration test, a bench, an example, a build.rs or a doc test, a crate of its own, an `allow` turns a ban off (CORE-1, ADR 0049): {found:?}"
+    );
+}
+
+// ADR 0049: the doc tests of the lib of base are found; a lib with no doc tests is not.
+#[test]
+fn the_doc_tests_of_the_lib_of_base_are_found() {
+    let lib = |name: &str, doctest: bool| serde_json::json!({ "kind": ["lib"], "name": name, "doctest": doctest });
+    let metadata = serde_json::json!({ "packages": [
+        { "name": "zendo-base", "targets": [lib("zendo_base", true)] },
+        { "name": "zendo-core", "targets": [lib("zendo_core", false)] },
+    ] })
+    .to_string();
+    assert_eq!(
+        beside_the_lib(&metadata, &["zendo-base", "zendo-core"]),
+        ["zendo-base: the doc tests of \"zendo_base\""]
+    );
+}
+
+// ADR 0049: a target beside the lib of base is found, of any kind; the lib and another crate are
+// not.
+#[test]
+fn a_target_beside_the_lib_of_base_is_found() {
+    let target = |kind: &str, name: &str| serde_json::json!({ "kind": [kind], "name": name });
+    let package =
+        |name: &str, targets: Vec<Value>| serde_json::json!({ "name": name, "targets": targets });
+    let metadata = serde_json::json!({ "packages": [
+        package("zendo-base", vec![
+            target("lib", "zendo_base"),
+            target("test", "plant"),
+            target("custom-build", "build-script-build"),
+        ]),
+        package("zendo-runtime", vec![target("test", "pty")]),
+    ] })
+    .to_string();
+    assert_eq!(
+        beside_the_lib(&metadata, &["zendo-base", "zendo-core"]),
+        [
+            "zendo-base: [\"test\"] \"plant\"",
+            "zendo-base: [\"custom-build\"] \"build-script-build\"",
+        ]
+    );
 }

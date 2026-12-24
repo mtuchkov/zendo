@@ -2,7 +2,7 @@
 //! resources/keymap-{linux,mac}.toml; a keymap file of the user (`keymap` in the config) changes
 //! them, and `[keys.<pane>]` in `~/.zendo/config.toml` changes single keys after the file:
 //!
-//! ```toml
+//! ```text
 //! [keys.read]
 //! add_to_chat = ["+", "m"]
 //! ```

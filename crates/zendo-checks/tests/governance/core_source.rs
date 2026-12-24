@@ -1,9 +1,10 @@
 //! The move to the core and the runtime (ADR 0028, docs/milestones/tea-architecture.md). The
-//! checks of the stages that are done are strict: the core does no IO, reads no clock and holds no
-//! handle; that it does not name the runtime, the crates hold (`workspace`, CORE-8, ADR 0049). For
-//! the stages to come, the number of each old pattern that is still in the code of the TUI is
-//! equal to its baseline in `tests/core-baseline.toml`: a new use of an old pattern fails, and a
-//! stage that removes uses lowers the number.
+//! checks of the stages that are done are strict: the model holds no handle and no command, and the
+//! tests of the core wait for nothing. That the core does no IO, reads no clock and does not name
+//! the runtime, its crate and its clippy file hold (`clippy_files`, `workspace`, CORE-1, CORE-8,
+//! ADR 0049). For the stages to come, the number of each old pattern that is still in the code of
+//! the TUI is equal to its baseline in `tests/core-baseline.toml`: a new use of an old pattern
+//! fails, and a stage that removes uses lowers the number.
 
 use std::path::{Path, PathBuf};
 
@@ -42,8 +43,9 @@ const MODELS: [&str; 6] = [
     "src/docs/link_find.rs",
 ];
 
-/// Marks of IO in a line of code (CORE-1): the file system, a process, a thread, the network,
-/// the environment, the clipboard, and the functions of the services that read or write.
+/// Marks of IO in a line of code of a model outside the core (CORE-1): the file system, a process,
+/// a thread, the network, the environment, the clipboard, and the functions of the services that
+/// read or write. In base and the core, clippy and the crates hold CORE-1 (ADR 0049).
 const IO: [&str; 48] = [
     "std::fs",
     "fs::",
@@ -372,54 +374,6 @@ fn a_core_call_of_a_loader_of_the_docs_is_io() {
             "{call}"
         );
     }
-}
-
-// CORE-1: the core does no IO: it uses no file system, no network, no process and no thread.
-#[test]
-fn the_core_uses_no_io() {
-    none("does IO", &IO);
-}
-
-// CORE-1 (issue #229, ADR 0049): `text`, which the core names, reads no file, no process, no
-// environment and no clock; the programs of the clipboard run in `runtime::platform::clipboard`,
-// which the app graph counts as a module that does IO (`IO` of
-// crates/zendo-checks/tests/governance/app_graph.rs). (Its caches hold a `Mutex`: `text` is no
-// model, so the handles of MODEL-2 are not checked here.)
-#[test]
-fn text_does_no_io() {
-    // A mark that starts with a letter starts a word: `syntax_refs::` is no `fs::`.
-    let word = |line: &str, mark: &str| {
-        line.match_indices(mark).any(|(at, _)| {
-            !mark.starts_with(|c: char| c.is_alphanumeric())
-                || !line[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_')
-        })
-    };
-    let marked = |text: &String| {
-        text.lines()
-            .filter(|line| IO.iter().chain(&CLOCK).any(|mark| word(line, mark)))
-            .count()
-    };
-    let files = with_uses(code(&["crates/zendo-base/src/text"])).into_iter();
-    let found: Vec<(String, usize)> = files
-        .map(|(path, text)| (path.display().to_string(), marked(&text)))
-        .filter(|(_, n)| *n > 0)
-        .collect();
-    let list: Vec<String> = found
-        .iter()
-        .map(|(path, n)| format!("{n:4} {path}"))
-        .collect();
-    assert!(
-        found.is_empty(),
-        "these files of text do IO: move the IO into the runtime, which gives its result to the code of text:\n{}",
-        list.join("\n")
-    );
-}
-
-// CORE-1, MSG-3, CORE-6: the core reads no clock: the time comes with each message, and `init`
-// gets the time of the start.
-#[test]
-fn the_core_reads_no_clock() {
-    none("reads a clock", &CLOCK);
 }
 
 // MODEL-2: the model is data only: it holds no channel, no handle of a task, a thread or a

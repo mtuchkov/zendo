@@ -80,6 +80,34 @@ disallowed-methods = [
     { path = "std::thread::Builder::spawn_scoped", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "std::process::exit", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "std::process::abort", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::fs::DirBuilder::create", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::process::id", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::thread::current", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::thread::yield_now", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::thread::park", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::thread::park_timeout", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::thread::available_parallelism", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::env::vars_os", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::sync::mpsc::Receiver::try_recv", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::time::SystemTime::elapsed", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::os::unix::fs::symlink", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::os::unix::fs::chown", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::os::unix::fs::fchown", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::os::unix::fs::lchown", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::os::unix::fs::chroot", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::path::Path::symlink_metadata", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::path::Path::try_exists", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::path::Path::read_link", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::path::Path::is_symlink", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::path::absolute", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::os::unix::net::UnixStream::connect", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::os::unix::net::UnixListener::bind", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::os::unix::net::UnixDatagram::bind", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::os::unix::net::UnixStream::pair", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::os::unix::net::UnixDatagram::unbound", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::os::unix::net::UnixDatagram::pair", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::net::ToSocketAddrs::to_socket_addrs", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::os::unix::process::parent_id", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
 ]
 disallowed-types = [
     { path = "std::fs::File", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
@@ -87,3 +115,9 @@ disallowed-types = [
     { path = "std::net::TcpStream", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "std::thread::JoinHandle", reason = "base does no IO (ADR 0049): a test reaches it through zendo-test-support" },
 ]
+
+# ADR 0049 (The standard library): no standard stream, also through `print!`, `println!`,
+# `eprint!`, `eprintln!` and `dbg!` (the lints `print_stdout`, `print_stderr` and `dbg_macro`
+# of lib.rs); a test may print what it measured.
+allow-print-in-tests = true
+allow-dbg-in-tests = true
