@@ -5,11 +5,9 @@ use super::{
     shown, written,
 };
 use crate::core::agent as core_agent;
-use crate::core::app;
-use crate::core::app::new::tests;
-use crate::core::app::new::tests::agent_in;
 use crate::core::app::{ViewMsg, info, query, step};
 use crate::core::shared::agent;
+use crate::runtime::platform::test_app;
 use crate::runtime::platform::{frames, perform};
 use crate::telemetry;
 use ratatui::buffer::Buffer;
@@ -65,7 +63,7 @@ fn text(buf: &Buffer) -> String {
 // sends no message, so the item has no rows yet and shows empty.
 #[tokio::test]
 async fn the_frame_after_messages_lays_its_rows_first() {
-    let mut app = tests::app();
+    let mut app = test_app::app();
     let at = clock::now();
     step::update(
         &mut app,
@@ -81,10 +79,11 @@ async fn the_frame_after_messages_lays_its_rows_first() {
         at,
     );
     let key = info::key(&app);
-    agent_in(&mut app)
-        .threads_mut()
-        .entry_in_test(&key)
-        .push(app::Item::Agent("An answer.".into()), at.instant);
+    let answer = agent::Event::Text {
+        key: key.clone(),
+        text: "An answer.".into(),
+    };
+    step::update(&mut app, Msg::agent(answer), at);
     step::update(&mut app, Msg::Tick, at);
     step::update(
         &mut app,
@@ -116,7 +115,7 @@ async fn a_slow_write_of_a_frame_is_a_record() {
     let dir =
         test_folder::own(env::temp_dir().join(format!("zendo-slow-frames-{}", test_folder::tag())));
     let _ = fs::remove_dir_all(&dir);
-    let mut app = tests::app();
+    let mut app = test_app::app();
     let (results, _answers) = mpsc::unbounded_channel();
     let mut executor =
         Executor::start_with(|_, _| Vec::new(), perform::Context::default(), results);
@@ -162,7 +161,7 @@ async fn a_slow_write_of_a_frame_is_a_record() {
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_written_frame_is_the_frame_of_the_mouse() {
-    let mut app = tests::app();
+    let mut app = test_app::app();
     let (results, _answers) = mpsc::unbounded_channel();
     let executor = Executor::start_with(|_, _| Vec::new(), perform::Context::default(), results);
     let mut writes = Writes::default();
@@ -195,7 +194,7 @@ async fn a_slow_write_at_the_exit_is_a_record() {
     let dir =
         test_folder::own(env::temp_dir().join(format!("zendo-exit-frames-{}", test_folder::tag())));
     let _ = fs::remove_dir_all(&dir);
-    let mut app = tests::app();
+    let mut app = test_app::app();
     step::update(
         &mut app,
         Msg::Resize {
@@ -251,7 +250,7 @@ async fn a_slow_write_at_the_exit_is_a_record() {
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn the_frame_shows_the_frame_message_of_its_draw() {
-    let mut app = tests::app();
+    let mut app = test_app::app();
     step::update(
         &mut app,
         Msg::Resize {
@@ -291,7 +290,7 @@ async fn the_writes_of_one_minute_are_one_digest_of_their_times() {
         env::temp_dir().join(format!("zendo-frame-minutes-{}", test_folder::tag())),
     );
     let _ = fs::remove_dir_all(&dir);
-    let mut app = tests::app();
+    let mut app = test_app::app();
     let (results, _answers) = mpsc::unbounded_channel();
     let mut executor =
         Executor::start_with(|_, _| Vec::new(), perform::Context::default(), results);

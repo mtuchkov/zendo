@@ -2,7 +2,6 @@
 //! files in a folder of their own beside it.
 use crate::core::app::SafeCmd;
 use crate::core::app::query;
-use crate::core::times;
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
@@ -10,7 +9,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::{BaseHash, Draft, Path, Saved, Step, io, save, save_with};
 use crate::atomic::{backup_of, disk};
-use crate::core::app::new::tests;
 use crate::core::app::{App, Cmd, Focus, Msg, PointerMsg, step};
 use crate::core::docs;
 use crate::core::docs::conflicts::{Cmd as BackupCmd, Found, Side};
@@ -19,7 +17,9 @@ use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::docs::{conflicts, library};
 use crate::core::shared::FileRequest;
 use crate::runtime::docs::range_scan::scan;
+use crate::runtime::platform::clock;
 use crate::runtime::platform::perform::{Context, perform};
+use crate::runtime::platform::test_app;
 use ratatui::crossterm::event;
 use ratatui::crossterm::event::KeyEvent;
 use std::collections::VecDeque;
@@ -312,7 +312,7 @@ fn drive(app: &mut App, context: &Context, cmds: Vec<Cmd>) {
             cmd @ (Cmd::Docs(docs::Cmd::Large(_))
             | Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { .. }))) => {
                 for msg in perform(cmd, context) {
-                    queue.extend(step::update(app, msg, times::now()));
+                    queue.extend(step::update(app, msg, clock::now()));
                 }
             }
             _ => {}
@@ -321,7 +321,7 @@ fn drive(app: &mut App, context: &Context, cmds: Vec<Cmd>) {
 }
 
 fn press(app: &mut App, context: &Context, code: event::KeyCode, modifiers: event::KeyModifiers) {
-    let cmds = step::update(app, Msg::Key(KeyEvent::new(code, modifiers)), times::now());
+    let cmds = step::update(app, Msg::Key(KeyEvent::new(code, modifiers)), clock::now());
     drive(app, context, cmds);
 }
 
@@ -336,22 +336,22 @@ fn a_large_document_saves_its_edits_from_the_file() {
     let (_, locks, path) = big_file("write-mode", &text);
     let mut context = Context::new(path.parent().unwrap().to_path_buf());
     (context.locks, context.large) = (locks, 64 << 10);
-    let mut app = tests::app();
+    let mut app = test_app::app();
     step::update(
         &mut app,
         Msg::Resize {
             width: 100,
             height: 30,
         },
-        times::now(),
+        clock::now(),
     );
     let open = PlainMsg::Library(LibraryPlain::Request(FileRequest::OpenFile(path.clone())));
-    let cmds = step::update(&mut app, Msg::docs(open), times::now());
+    let cmds = step::update(&mut app, Msg::docs(open), clock::now());
     drive(&mut app, &context, cmds);
     let cmds = step::update(
         &mut app,
         Msg::Mouse(PointerMsg::Focus(Focus::Note)),
-        times::now(),
+        clock::now(),
     );
     drive(&mut app, &context, cmds);
     (0..900).for_each(|_| press(&mut app, &context, KeyCode::PageDown, KeyModifiers::NONE));

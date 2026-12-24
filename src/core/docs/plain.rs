@@ -20,8 +20,8 @@ use std::path::PathBuf;
 /// a document as it is after its move to spec (`LibraryPlain::KeepAsIs`). Only a
 /// unit test of the runtime, which drives a model on a disk of its own, asks for the write of a
 /// document (`Write`) or a file operation of the tree with no question (`LibraryPlain::File`),
-/// and moves a file as a title does with no message (`step::move_as_title`); the program and the
-/// integration tests have no such message.
+/// and moves a file as a title does with no message (`app::testing::move_as_title`); the program
+/// and the integration tests have no such message.
 #[derive(Debug)]
 pub enum PlainMsg {
     Library(LibraryPlain),

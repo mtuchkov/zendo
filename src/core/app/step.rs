@@ -18,8 +18,6 @@ use crate::core::screen::side;
 use crate::core::{agent, docs, ui};
 use ratatui::layout::Size;
 use std::mem;
-#[cfg(test)]
-use std::path::Path;
 
 /// The only way into the state: the message changes it, and the commands that it asks for go
 /// back to the runtime (MSG-2, COMMAND-6). The commands of the step wait in `cmds`, not in the
@@ -33,19 +31,6 @@ pub fn update(app: &mut App, msg: Msg, at: At) -> Vec<Cmd> {
 /// (`held::play_held`).
 pub(crate) fn update_into(app: &mut App, mut cmds: Commands, msg: Msg, at: At) -> Vec<Cmd> {
     step(app, &mut cmds, msg, at);
-    finish(app, cmds)
-}
-
-/// The move of `old` to `target` that the title of a closed float asks for (FLOAT-20), as a step
-/// of a unit test of the runtime, which makes the commands of the move wait. No message asks for a
-/// move: only the core chooses the paths of a move, so the program and the integration tests have
-/// no such step.
-#[cfg(test)]
-pub(crate) fn move_as_title(app: &mut App, old: &Path, target: &Path, at: At) -> Vec<Cmd> {
-    app.now = at;
-    let mut cmds = Commands::default();
-    library::today(app, &mut cmds);
-    files_apply::move_file(app, &mut cmds, old, target);
     finish(app, cmds)
 }
 

@@ -6,9 +6,8 @@ use super::{
     executor_run, mpsc, run_on,
 };
 use crate::core::agent::terms_io;
-use crate::core::app::new::tests;
 use crate::core::app::query;
-use crate::core::app::{At, Cmd, info, step};
+use crate::core::app::{At, Cmd, Config, info, step};
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::docs::{library, writes};
 use crate::core::machine::version;
@@ -16,14 +15,14 @@ use crate::core::media::music as core_music;
 use crate::core::shared::FileRequest;
 use crate::core::shared::disk::{Look, Seen};
 use crate::core::shared::note::Note;
-use crate::core::shared::state;
-use crate::core::times;
 use crate::core::{agent, docs};
 use crate::runtime::platform::budget;
 use crate::runtime::platform::budget::Budget;
+use crate::runtime::platform::clock;
 use crate::runtime::platform::frames::Hold;
 use crate::runtime::platform::perform::Context;
 use crate::runtime::platform::sink::Sink;
+use crate::runtime::platform::test_app;
 use crate::setup::sync;
 use crate::setup::sync::Syncer;
 use crate::telemetry;
@@ -73,7 +72,7 @@ pub(super) fn begin_never(
 /// The commands of `msgs`, each a message of a test at the time of now, one after the other: the
 /// tests drive the core with messages (CORE-3).
 pub(super) fn sent(app: &mut App, msgs: impl IntoIterator<Item = Msg>) -> Vec<Cmd> {
-    sent_at(app, msgs, times::now())
+    sent_at(app, msgs, clock::now())
 }
 
 /// `sent` at the time `at`.
@@ -95,7 +94,7 @@ pub(super) fn music_answered() -> Msg {
 
 /// An app with a write of a document that runs at the start, and the start that holds it.
 fn writing() -> (App, Start) {
-    let mut app = tests::app();
+    let mut app = test_app::app();
     let write = PlainMsg::Write {
         path: PathBuf::from("/loop/a.md"),
         body: "a\n".into(),
@@ -377,7 +376,7 @@ async fn a_writer_that_stops_ends_the_loop_within_the_limit() {
 #[serial_test::serial(shown)]
 async fn a_frame_on_its_way_keeps_the_loop_from_settling() {
     forget_the_waits();
-    let (mut app, mut start) = (two_notes(), Start::default());
+    let (mut app, mut start) = (two_notes("zendo-loop-frame-on-way"), Start::default());
     let (takes, begins, gate) = held();
     let before = Instant::now();
     scripted(
@@ -434,7 +433,7 @@ async fn a_frame_on_its_way_keeps_the_loop_from_settling() {
 #[serial_test::serial(shown)]
 async fn the_end_of_the_writer_wakes_the_loop() {
     forget_the_waits();
-    let mut app = tests::app();
+    let mut app = test_app::app();
     let mut start = Start::default();
     let (_keys_tx, mut keys) = mpsc::unbounded_channel::<Input>();
     let (takes, _begins, gate) = held();
@@ -496,7 +495,7 @@ fn begin_stats(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>
 async fn the_last_slow_write_is_in_the_telemetry() {
     within_three_runs(|| async {
         let _ = fs::remove_dir_all(stats());
-        let mut app = tests::app();
+        let mut app = test_app::app();
         let mut start = Start::default();
         let (keys_tx, mut keys) = mpsc::unbounded_channel();
         let (takes, begins, gate) = held();
@@ -559,7 +558,7 @@ pub(super) fn key_of(code: KeyCode, modifiers: KeyModifiers) -> Input {
 #[serial_test::serial(shown)]
 async fn a_blocked_terminal_does_not_stop_the_loop() {
     within_three_runs(|| async {
-        let mut app = tests::app();
+        let mut app = test_app::app();
         let tree = query::state(&app).tree;
         let mut start = Start::default();
         let (keys_tx, mut keys) = mpsc::unbounded_channel();
@@ -768,7 +767,7 @@ async fn a_slow_terminal_is_not_in_the_budget() {
     budget::without_stalls();
     within_three_runs(|| async {
         let _ = fs::remove_dir_all(stats());
-        let (mut app, mut start) = (two_notes(), Start::default());
+        let (mut app, mut start) = (two_notes("zendo-loop-slow-terminal"), Start::default());
         let (flushes, took) = (Flushes::default(), Arc::default());
         let terminal = Odd(TestBackend::new(80, 24), Takes::Timed(Duration::from_millis(50), Arc::clone(&took)), false, flushes.clone());
         let began = Instant::now();
@@ -835,17 +834,37 @@ fn begin_slow(_: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -
     executor
 }
 
-/// An app with the notes a and b in its library, and a open.
-pub(super) fn two_notes() -> App {
-    let mut app = tests::app();
+/// The folder of the loop test `name`, on the disk, with the notes a and b; what an interrupted run
+/// left there goes first.
+fn notes_folder(name: &str) -> PathBuf {
+    let root = test_folder::temp(name);
+    let _ = fs::remove_dir_all(&root);
+    let notes = root.join("docs/notes");
+    fs::create_dir_all(&notes).expect("the notes folder");
+    fs::write(notes.join("2026-11-20-a.md"), A_TEXT).expect("the note a");
+    fs::write(notes.join("2026-11-21-b.md"), B_TEXT).expect("the note b");
+    root
+}
+
+/// The texts of the notes a and b.
+const A_TEXT: &str = "# A\n\none\ntwo\nthree\n";
+const B_TEXT: &str = "# B\n\nbeta\n";
+
+/// An app on the notes a and b of the folder of the loop test `name` (`notes_folder`), with b open
+/// before a, and a open.
+pub(super) fn two_notes(name: &str) -> App {
+    let root = notes_folder(name);
+    let notes = root.join("docs/notes");
+    let mut app = test_app::app_of(Config {
+        root: root.clone(),
+        notes_dir: notes.clone(),
+        ..Config::default()
+    });
     // The steps of the setup are a minute before the loop starts: its first step settles the
     // model, as after a start with no steps before it (SUB-3).
     let before = Instant::now().checked_sub(Duration::from_secs(60));
-    let setup = times::at(before.unwrap_or_else(Instant::now));
-    let (a, b) = (
-        PathBuf::from("/loop/docs/notes/2026-11-20-a.md"),
-        PathBuf::from("/loop/docs/notes/2026-11-21-b.md"),
-    );
+    let setup = clock::at(before.unwrap_or_else(Instant::now));
+    let (a, b) = (notes.join("2026-11-20-a.md"), notes.join("2026-11-21-b.md"));
     let note = |path: &Path, body: &str| Note::of(path, body.to_string(), chrono::Local::now());
     let cmds = sent_at(&mut app, [reload_msg()], setup);
     let ticket = cmds
@@ -860,23 +879,19 @@ pub(super) fn two_notes() -> App {
         .expect("a load");
     let loaded = library::News::Loaded {
         ticket,
-        notes: vec![
-            note(&b, "# B\n\nbeta\n"),
-            note(&a, "# A\n\none\ntwo\nthree\n"),
-        ],
+        notes: vec![note(&b, B_TEXT), note(&a, A_TEXT)],
         gone: Vec::new(),
         busy: Vec::new(),
     };
-    let open = PlainMsg::Library(LibraryPlain::Request(FileRequest::OpenFile(a)));
-    // The question of the music at the first start was answered.
-    let steps = [Msg::docs(loaded), Msg::docs(open), music_answered()];
+    let open = |path| {
+        Msg::docs(PlainMsg::Library(LibraryPlain::Request(
+            FileRequest::OpenFile(path),
+        )))
+    };
+    // b was open before a: the find panel offers it first. The question of the music at the first
+    // start was answered.
+    let steps = [Msg::docs(loaded), open(b), open(a), music_answered()];
     let _ = sent_at(&mut app, steps, setup);
-    // b was open before: the find panel offers it first.
-    tests::root_in(&mut app, Path::new("/loop"), Path::new("/loop/docs/notes"));
-    tests::state_in(&mut app).recent = vec![state::Opened {
-        path: "docs/notes/2026-11-21-b.md".into(),
-        at: chrono::Local::now(),
-    }];
     app
 }
 
@@ -891,7 +906,7 @@ async fn keys_change_the_screen_while_services_are_slow() {
     budget::without_stalls();
     within_three_runs(|| async {
         let _ = fs::remove_dir_all(stats());
-        let (mut app, mut start) = (two_notes(), Start::default());
+        let (mut app, mut start) = (two_notes("zendo-loop-keys-slow-services"), Start::default());
         let key = |code| key_of(code, KeyModifiers::NONE);
         // Each key, and what the frame after it shows: a text, or the cursor one row lower (S81-32).
         let steps = [
@@ -919,7 +934,7 @@ async fn keys_change_the_screen_while_services_are_slow() {
                     .collect();
                 // The file opens while its service never answers.
                 frame_after(flushes, began, "the file b opens", |text, _| {
-                    text.contains("/loop/docs/notes/2026-11-21-b.md")
+                    text.contains("docs/notes/2026-11-21-b.md")
                 });
                 waits
             },
@@ -1027,7 +1042,7 @@ async fn a_telemetry_write_comes_while_idle() {
     // The folder of this test: the script reads it on a thread of its own.
     let dir = idle_stats();
     let _ = fs::remove_dir_all(&dir);
-    let (mut app, mut start) = (two_notes(), Start::default());
+    let (mut app, mut start) = (two_notes("zendo-loop-telemetry-idle"), Start::default());
     let read = dir.clone();
     scripted(&mut app, &mut start, begin_idle, plain(), move |keys, _| {
         let _ = keys.send(key_of(KeyCode::Char('j'), KeyModifiers::NONE));
@@ -1071,7 +1086,7 @@ async fn a_sync_label_comes_while_idle() {
         syncer: Some(Syncer::start(worker, Duration::from_millis(200))),
         ..Start::default()
     };
-    let (mut app, began) = (two_notes(), Instant::now());
+    let (mut app, began) = (two_notes("zendo-loop-sync-idle"), Instant::now());
     scripted(
         &mut app,
         &mut start,
@@ -1134,7 +1149,7 @@ async fn a_hanging_log_write_does_not_spin_the_loop() {
     forget_the_waits();
     let ((began, begins), (lets_go, go)) = (sync_mpsc::channel(), sync_mpsc::channel());
     *LOG_HANGS.lock().unwrap() = Some((began, go));
-    let (mut app, mut start) = (two_notes(), Start::default());
+    let (mut app, mut start) = (two_notes("zendo-loop-hanging-log"), Start::default());
     scripted(
         &mut app,
         &mut start,

@@ -1,7 +1,7 @@
 //! The exit with a fake disk: the writes of documents that it holds, lets go, never ends or fails.
 use super::{Duration, Executor, Exit, Left, end, exit, last_words, leave, leaving, way_out};
 use crate::core::app::leaving_group;
-use crate::core::app::new::tests;
+use crate::core::app::testing;
 use crate::core::app::{App, Cmd, Config, Mode, Msg, fit, overlays, query, step};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg};
 use crate::core::docs::{conflicts, library, writes};
@@ -10,6 +10,7 @@ use crate::core::shared::note::Note;
 use crate::core::{app, docs};
 use crate::keys::KeyConfig;
 use crate::runtime::platform::perform::Context;
+use crate::runtime::platform::test_app;
 use crate::runtime::platform::{clock, perform};
 use crate::{keys, runtime};
 use ratatui::backend::TestBackend;
@@ -24,7 +25,7 @@ use zendo_test_support::testing::waits::{WITHIN, never_answers, wait_until};
 use zendo_test_support::testing::{over, within_three_runs, within_three_runs_now};
 
 /// A step of a test: a message, or the move that the title of a closed float asks for
-/// (FLOAT-20), which no message asks for (`step::move_as_title`).
+/// (FLOAT-20), which no message asks for (`app::testing::move_as_title`).
 enum Step {
     Msg(Msg),
     Move(PathBuf, PathBuf),
@@ -43,7 +44,7 @@ fn sent<S: Into<Step>>(app: &mut App, steps: impl IntoIterator<Item = S>) -> Vec
         .into_iter()
         .flat_map(|s| match s.into() {
             Step::Msg(msg) => step::update(app, msg, clock::now()),
-            Step::Move(old, target) => step::move_as_title(app, &old, &target, clock::now()),
+            Step::Move(old, target) => testing::move_as_title(app, &old, &target, clock::now()),
         })
         .collect()
 }
@@ -258,7 +259,7 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
 fn quitting(body: &str) -> (App, Executor, UnboundedReceiver<Msg>) {
     let (results, answers) = unbounded_channel();
     let executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app();
+    let mut app = test_app::app();
     let path = PathBuf::from("/exit/a.md");
     let cmds = sent(&mut app, [write_msg(path, body)]);
     cmds.into_iter().for_each(|c| executor.run(c));
@@ -404,7 +405,7 @@ fn a_drop_with_no_exit_waits_only_to_the_limit() {
         let (results, _answers) = unbounded_channel();
         let executor = Executor::start_with(disk, Context::default(), results);
         let cmds = sent(
-            &mut tests::app(),
+            &mut test_app::app(),
             [write_msg(PathBuf::from(format!("/exit/{name}")), "never\n")],
         );
         cmds.into_iter().for_each(|c| executor.run(c));
@@ -478,7 +479,7 @@ async fn a_failed_write_of_the_float_at_the_exit_keeps_its_text() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app_of(Config {
+    let mut app = test_app::app_of(Config {
         notes_dir: PathBuf::from("/exit/notes-float"),
         ..Config::default()
     });
@@ -729,7 +730,7 @@ async fn the_exit_with_no_write_ends_through_the_message_of_the_exit() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app();
+    let mut app = test_app::app();
     let quit = Msg::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
     step::update(&mut app, quit, clock::now())
         .into_iter()
@@ -784,7 +785,7 @@ async fn the_quit_saves_once_before_the_wait() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app_of(Config {
+    let mut app = test_app::app_of(Config {
         notes_dir: PathBuf::from("/exit/notes-once"),
         ..Config::default()
     });
@@ -820,7 +821,7 @@ async fn the_quit_from_the_find_panel_saves_first() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app_of(Config {
+    let mut app = test_app::app_of(Config {
         notes_dir: PathBuf::from("/exit/notes-find"),
         ..Config::default()
     });
@@ -878,7 +879,7 @@ fn a_way_out_with_no_exit_names_what_it_gave_up() {
         let name = format!("drawn-{run}.md");
         let (results, _answers) = unbounded_channel();
         let mut executor = Executor::start_with(disk, Context::default(), results);
-        let mut app = tests::app();
+        let mut app = test_app::app();
         write_of(&mut app, &executor, &name, "never\n");
         wait_until("the write that never ends starts", || writes_of(&name) == 1);
         let mut given_up = None;
@@ -917,7 +918,7 @@ fn a_way_out_with_no_error_changes_nothing() {
     assert_eq!(
         way_out(
             drawn,
-            &mut tests::app(),
+            &mut test_app::app(),
             &mut executor,
             &mut unbounded_channel().1,
             &mut given_up
@@ -946,7 +947,7 @@ async fn the_quit_key_with_no_modifier_in_the_theme_picker_saves_first() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app_of(Config {
+    let mut app = test_app::app_of(Config {
         notes_dir: PathBuf::from("/exit/notes-picker"),
         ..Config::default()
     });
@@ -1000,7 +1001,7 @@ async fn a_write_that_failed_in_read_mode_is_written_again_at_the_quit() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app_of(Config {
+    let mut app = test_app::app_of(Config {
         notes_dir: PathBuf::from("/exit/notes-read"),
         ..Config::default()
     });
@@ -1072,7 +1073,7 @@ async fn the_loop_keeps_one_deadline_for_one_quit() {
     within_three_runs(|| async {
         let (results, mut answers) = unbounded_channel();
         let mut executor = Executor::start_with(disk, Context::default(), results);
-        let mut app = tests::app();
+        let mut app = test_app::app();
         let mut deadline = None;
         let limit = Duration::from_millis(400);
         assert_eq!(
@@ -1117,7 +1118,7 @@ async fn the_loop_keeps_one_deadline_for_one_quit() {
         assert!(matches!(second, Some(Exit::Ends(_))), "{second:?}");
         let took = start.elapsed();
         // A model with no quit asked.
-        let mut calm = tests::app();
+        let mut calm = test_app::app();
         assert_eq!(
             leaving_once(
                 &mut calm,
@@ -1170,7 +1171,7 @@ async fn a_failed_write_is_no_write_that_runs() {
     // while a write runs, and the message at the limit names only the writes that run.
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app();
+    let mut app = test_app::app();
     // The failure of the write stops the first quit; the second quit tries the text again, and its
     // failure stops nothing: the quit stays asked with a failed write (S76-3, S76-12).
     write_of(&mut app, &executor, "failed.md", "fails\n");
@@ -1244,7 +1245,7 @@ async fn writes_that_replace_each_other_and_fail_wait_for_the_quit() {
     // fail, no write runs, and the text waits for the quit.
     let (results, mut answers) = unbounded_channel();
     let executor = Executor::start_with(failing_disk, Context::default(), results);
-    let mut app = tests::app();
+    let mut app = test_app::app();
     write_of(&mut app, &executor, "replaced.md", "held:replaced\n");
     gate_started("replaced");
     write_of(&mut app, &executor, "replaced.md", "two\n");
@@ -1279,7 +1280,7 @@ async fn the_exit_waits_for_a_held_move() {
     fs::write(&a, "# A\n").unwrap();
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start(Context::new(root.clone()), results);
-    let mut app = tests::app();
+    let mut app = test_app::app();
     let note = Note::of(&a, "# A\n".to_string(), chrono::Local::now());
     load_notes(&mut app, vec![note]);
     let cmds = sent(
@@ -1321,7 +1322,7 @@ async fn the_exit_waits_for_a_held_move() {
 fn quitting_with_moves(moves: &[(&str, &str)]) -> (App, Executor, UnboundedReceiver<Msg>) {
     let (results, answers) = unbounded_channel();
     let executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app();
+    let mut app = test_app::app();
     let at = |name: &str| PathBuf::from(format!("/exit/{name}"));
     let asked = moves.iter().map(|(old, new)| move_msg(&at(old), &at(new)));
     let cmds = sent(&mut app, asked.chain([quit_msg().into()]));
@@ -1422,7 +1423,7 @@ fn typed(text: &str) -> (App, Executor, UnboundedReceiver<Msg>) {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     let (results, answers) = unbounded_channel();
     let executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app();
+    let mut app = test_app::app();
     let cmds = sent(&mut app, [float_msg()]);
     cmds.into_iter().for_each(|c| executor.run(c));
     for c in text.chars() {
@@ -1483,7 +1484,7 @@ fn a_way_out_does_a_held_move_that_its_drain_releases() {
     fs::write(&a, "# A\n").unwrap();
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start(Context::new(root.clone()), results);
-    let mut app = tests::app();
+    let mut app = test_app::app();
     let note = Note::of(&a, "# A\n".to_string(), chrono::Local::now());
     load_notes(&mut app, vec![note]);
     let cmds = sent(&mut app, [move_msg(&a, &b), move_msg(&b, &c)]);
@@ -1564,7 +1565,7 @@ fn moved_and_saved(
     fs::write(&a, "# A\n").unwrap();
     let (results, answers) = unbounded_channel();
     let executor = Executor::start(Context::new(root.to_path_buf()), results);
-    let mut app = tests::app();
+    let mut app = test_app::app();
     let note = Note::of(&a, "# A\n".to_string(), chrono::Local::now());
     load_notes(&mut app, vec![note]);
     let asked = [
@@ -1637,7 +1638,7 @@ fn a_way_out_names_no_move_that_ended() {
     // with the drain, and the way out names only the write.
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app();
+    let mut app = test_app::app();
     let cmds = sent(
         &mut app,
         [move_msg(
@@ -1675,7 +1676,7 @@ fn a_way_out_names_each_text_that_a_backup_stopped() {
     // names both texts, as texts that wait for the choice of a version, not as failed writes.
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app();
+    let mut app = test_app::app();
     write_of(&mut app, &executor, "probe-bk-1.md", "backup one\n");
     write_of(&mut app, &executor, "probe-bk-2.md", "backup two\n");
     let mut given = None;
@@ -1733,7 +1734,7 @@ fn on_disk_with(
     }
     let (results, answers) = unbounded_channel();
     let executor = Executor::start_with(perform, Context::new(root.to_path_buf()), results);
-    let mut app = tests::app();
+    let mut app = test_app::app();
     let loaded = Note::of(&at(note), "# A\n".to_string(), chrono::Local::now());
     load_notes(&mut app, vec![loaded]);
     let asked = moves.iter().map(|(old, new)| move_msg(&at(old), &at(new)));
@@ -1950,7 +1951,7 @@ fn a_way_out_names_a_sent_move_that_did_not_end() {
     // out names it.
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app();
+    let mut app = test_app::app();
     let cmds = sent(
         &mut app,
         [move_msg(
@@ -1989,7 +1990,7 @@ async fn a_quit_names_each_text_that_a_backup_stopped() {
     // and names both.
     let (results, mut answers) = unbounded_channel();
     let executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app();
+    let mut app = test_app::app();
     write_of(&mut app, &executor, "probe-q-bk-1.md", "backup one\n");
     write_of(&mut app, &executor, "probe-q-bk-2.md", "backup two\n");
     // The answers of the writes, and of what their steps asked for.
@@ -2027,7 +2028,7 @@ async fn a_quit_while_a_text_waits_for_a_choice_stays_once() {
         async move {
             let (results, mut answers) = unbounded_channel();
             let mut executor = Executor::start_with(disk, Context::default(), results);
-            let mut app = tests::app();
+            let mut app = test_app::app();
             write_of(&mut app, &executor, &name, "backup\n");
             executor
                 .drain(&mut answers, |answer| {
@@ -2161,7 +2162,7 @@ async fn a_failed_keep_of_each_stopped_text_keeps_the_words_of_the_quit() {
     // at the quit; a keep of the second that fails keeps the words of the quit too.
     let (results, mut answers) = unbounded_channel();
     let executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app();
+    let mut app = test_app::app();
     write_of(&mut app, &executor, "p15-bk-1.md", "backup one\n");
     write_of(&mut app, &executor, "p15-bk-2.md", "backup two\n");
     executor

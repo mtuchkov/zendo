@@ -2,7 +2,6 @@ use super::{
     Check, Failure, MAX_READ, News, Path, Range, SeekFrom, Stamp, large, perform, read_range, scan,
     stamp,
 };
-use crate::core::app::new::tests;
 use crate::core::app::query;
 use crate::core::app::testing;
 use crate::core::app::{App, Cmd, Focus, Latest, Msg, PointerMsg, step};
@@ -12,8 +11,9 @@ use crate::core::docs::large::{LargeDocs, Part, Scan};
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::docs::{editor, library};
 use crate::core::shared::FileRequest;
-use crate::core::times;
 use crate::core::{docs, ui};
+use crate::runtime::platform::clock;
+use crate::runtime::platform::test_app;
 use crate::runtime::platform::{abort, executor, perform};
 use crate::text::decor::Decor;
 use crate::text::windows;
@@ -612,22 +612,22 @@ fn a_rewrite_after_the_spot_passed_the_end_is_found() {
 fn opened_from_disk(context: &perform::Context, name: &str, text: &str) -> App {
     let path = context.root.join(name);
     fs::write(&path, text).unwrap();
-    let mut app = tests::app();
+    let mut app = test_app::app();
     let cmds = step::update(
         &mut app,
         Msg::Resize {
             width: 100,
             height: 30,
         },
-        times::now(),
+        clock::now(),
     );
     perform_all(&mut app, context, cmds);
     let open = PlainMsg::Library(LibraryPlain::Request(FileRequest::OpenFile(path)));
-    let mut cmds = step::update(&mut app, Msg::docs(open), times::now());
+    let mut cmds = step::update(&mut app, Msg::docs(open), clock::now());
     cmds.extend(step::update(
         &mut app,
         Msg::Mouse(PointerMsg::Focus(Focus::Note)),
-        times::now(),
+        clock::now(),
     ));
     perform_all(&mut app, context, cmds);
     app
@@ -643,7 +643,7 @@ fn perform_all(app: &mut App, context: &perform::Context, mut cmds: Vec<Cmd>) {
                 | Cmd::Docs(docs::Cmd::Large(_))
         ) {
             for msg in perform::perform(cmd, context) {
-                cmds.extend(step::update(app, msg, times::now()));
+                cmds.extend(step::update(app, msg, clock::now()));
             }
         }
     }
@@ -657,7 +657,7 @@ fn screen(app: &mut App) -> Vec<String> {
             drop(ui::draw(
                 f,
                 app,
-                times::now(),
+                clock::now(),
                 editor::Pass::Screen,
                 Decor::none(),
             ))
@@ -711,7 +711,7 @@ fn a_large_document_shows_no_line_numbers() {
     for _ in 0..20 {
         assert!(text_with_no_number(&mut large), "{:?}", screen(&mut large));
         let key = KeyEvent::new(KeyCode::PageDown, KeyModifiers::NONE);
-        let cmds = step::update(&mut large, Msg::Key(key), times::now());
+        let cmds = step::update(&mut large, Msg::Key(key), clock::now());
         perform_all(&mut large, &context, cmds);
     }
     assert!(

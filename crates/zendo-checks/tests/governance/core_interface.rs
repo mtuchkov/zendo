@@ -134,4 +134,4 @@ fn no_item_of_the_core_is_open_to_the_whole_crate() {
 
 /// The visibilities `pub(crate)` left in `src/core`; the last step of C4 makes them
 /// `pub(in crate::core)`.
-const LEFT: usize = 804;
+const LEFT: usize = 802;

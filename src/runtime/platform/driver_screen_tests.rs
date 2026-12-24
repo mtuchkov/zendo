@@ -2,9 +2,8 @@
 use super::Driver;
 use crate::core::app;
 use crate::core::app::fit;
-use crate::core::app::new::tests;
 use crate::core::docs::{PlainMsg, WorkPlain};
-use crate::core::shared::state::Recap;
+use crate::core::shared::state::{Recap, State};
 use crate::runtime::platform::clock;
 use crate::text::markdown;
 use ratatui::backend::TestBackend;
@@ -39,12 +38,8 @@ fn the_view_calls_no_renderer() {
         user_config: root.join("zendo-config.toml"),
         programs: Default::default(),
     };
-    let mut a = Driver::new(config).unwrap();
-    a.send(app::Msg::Resize {
-        width: 100,
-        height: 40,
-    });
-    // The note has a recap: the model lays its rows, and the head shows them (S81-121).
+    // The note has a recap in the saved state of the last run, which the start reads: the model
+    // lays its rows, and the head shows them (S81-121).
     let recap = Recap {
         text: "- **done** a recapped thing".into(),
         of_hash: String::new(),
@@ -52,12 +47,19 @@ fn the_view_calls_no_renderer() {
         at: chrono::Local::now(),
         auto: true,
     };
-    a.arrange(|app| {
-        tests::state_in(app)
-            .files
-            .entry("docs/notes/2026-11-20-a.md".into())
-            .or_default()
-            .recap = Some(recap)
+    let mut state = State::unread();
+    let file = state.files.entry("docs/notes/2026-11-20-a.md".into());
+    file.or_default().recap = Some(recap);
+    fs::create_dir_all(root.join(".zendo")).unwrap();
+    fs::write(
+        root.join(".zendo/db.json"),
+        serde_json::to_string(&state).unwrap(),
+    )
+    .unwrap();
+    let mut a = Driver::new(config).unwrap();
+    a.send(app::Msg::Resize {
+        width: 100,
+        height: 40,
     });
     for (file, text) in [
         (note.clone(), "done a recapped thing"),

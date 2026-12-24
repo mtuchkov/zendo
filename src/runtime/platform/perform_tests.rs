@@ -1,14 +1,12 @@
 //! The commands on real files, each test in a folder of its own.
 use crate::core::app::SafeCmd;
 use crate::core::app::query;
-use crate::core::times;
 use std::path::{Path, PathBuf};
 
 use super::{Context, perform};
 use crate::atomic;
 use crate::core::agent::{agent_log, background};
 use crate::core::app::leaving_group;
-use crate::core::app::new::tests;
 use crate::core::app::{
     BaseHash, Cmd, FileOp, Msg, Own, PasteInto, Refusal, Setting, Visible, step,
 };
@@ -23,6 +21,8 @@ use crate::runtime::docs::perform_backup::reconcile;
 use crate::runtime::docs::perform_link::link_open;
 use crate::runtime::machine::perform_settings::keys_now;
 use crate::runtime::platform::clipboard;
+use crate::runtime::platform::clock;
+use crate::runtime::platform::test_app;
 use crate::runtime::screen::perform_fonts;
 use crate::setup::config::layers;
 use crate::text::loglet::Loglet;
@@ -1205,10 +1205,10 @@ fn a_failed_write_of_an_override_counts_for_the_run() {
     fs::write(&config, "tips = true\n").unwrap();
     let context = context(&dir);
     // The user turns the sound on in the app: off, then on, as the button does.
-    let mut app = tests::app();
+    let mut app = test_app::app();
     let toggle = || Msg::sound(core_attention::Msg::ToggleSound);
     let cmds: Vec<Cmd> = (0..2)
-        .flat_map(|_| step::update(&mut app, toggle(), times::now()))
+        .flat_map(|_| step::update(&mut app, toggle(), clock::now()))
         .collect();
     let setting = cmds.iter().rev().find_map(|c| {
         if let Cmd::SetConfig { setting, .. } = c {
@@ -1249,7 +1249,7 @@ fn a_failed_write_of_an_override_counts_for_the_run() {
         ("tips = true\n".into(), "sound = false\n".into())
     );
     for msg in set {
-        step::update(&mut app, msg, times::now());
+        step::update(&mut app, msg, clock::now());
     }
     let shown = query::status(&app).view().said.unwrap_or_default();
     assert!(

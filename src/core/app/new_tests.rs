@@ -70,13 +70,6 @@ pub(crate) fn docs_in(app: &mut App) -> &mut docs::Docs {
     &mut app.docs
 }
 
-/// A unit test gives the config of a model the folders `root` and `notes_dir`, while its documents
-/// keep the folders of its start: the world of the tests of the loop with two notes, which no
-/// message makes (MODEL-3). A model of `app_of` has the folders in its documents too.
-pub(crate) fn root_in(app: &mut App, root: &Path, notes_dir: &Path) {
-    (app.cfg.root, app.cfg.notes_dir) = (root.to_path_buf(), notes_dir.to_path_buf());
-}
-
 /// The model of a unit test: the start of a run with the config `cfg`, now.
 pub(crate) fn app_of(cfg: Config) -> App {
     init(

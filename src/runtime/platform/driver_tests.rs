@@ -5,6 +5,7 @@ use crate::atomic;
 use crate::core::app;
 use crate::core::app::SafeCmd;
 use crate::core::app::query;
+use crate::core::app::testing;
 use crate::core::app::{Task, fit};
 use crate::core::docs::editor::{self, read};
 use crate::core::docs::library;
@@ -445,13 +446,13 @@ fn the_steps_of_the_driver_answer_at_the_time_of_the_last_message() {
 }
 
 /// The core moves `old` to `target`, as the title of a closed float does (FLOAT-20): a step that
-/// only a unit test takes (`step::move_as_title`). Its commands wait until the next step, as while
-/// the runtime works on them.
+/// only a unit test takes (`app::testing::move_as_title`). Its commands wait until the next step,
+/// as while the runtime works on them.
 fn move_waits(d: &mut Driver, old: &Path, target: &Path) {
     let at = d.step_time();
     d.went_to(at);
     (d.touched, d.arranged) = (true, false);
-    let commands = app::step::move_as_title(&mut d.app, old, target, at);
+    let commands = testing::move_as_title(&mut d.app, old, target, at);
     d.waiting.extend(commands);
 }
 

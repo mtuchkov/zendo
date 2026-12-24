@@ -41,6 +41,8 @@ use crate::core::app;
 use crate::text::editor::DateFormat;
 use std::env;
 use std::sync::atomic::{AtomicU64, Ordering};
+#[cfg(test)]
+pub(crate) mod test_app;
 pub mod tty;
 pub(super) mod writer;
 

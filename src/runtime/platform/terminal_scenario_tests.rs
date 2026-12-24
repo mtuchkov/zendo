@@ -8,17 +8,18 @@ use super::tests::{
     wait_until_telling, waited_at_step, waits_settled, waits_so_far, waits_with_no_timer,
 };
 use super::{App, Begin, Duration, Event, Executor, Input, Instant, Msg, Start, mpsc, run_on};
-use crate::core::app::new::tests;
 use crate::core::app::query;
 use crate::core::app::{Cmd, Config, FileOp, Focus, PointerMsg, ViewMsg, fit, info};
 use crate::core::docs::{PlainMsg, TreePlain};
 use crate::core::docs::{library, tree};
 use crate::core::shared::agent;
 use crate::core::shared::disk::{Look, Seen};
+use crate::core::shared::state::State;
 use crate::core::{agent as core_agent, docs};
 use crate::runtime::platform::frames::Hold;
 use crate::runtime::platform::perform::Context;
 use crate::runtime::platform::sources::HeldLooks;
+use crate::runtime::platform::test_app;
 use crate::runtime::platform::tree_watch;
 use crate::text::decor::Decor;
 use ratatui::backend::TestBackend;
@@ -299,7 +300,7 @@ async fn each_event_becomes_one_message() {
     lock(&CALLS).clear();
     forget_the_waits();
     // The question of the music at the first start was answered: the inputs go to the panes.
-    let mut app = tests::app();
+    let mut app = test_app::app();
     let _ = sent(&mut app, [music_answered()]);
     let (mut app, mut start) = loading(app);
     let began = Instant::now();
@@ -624,7 +625,7 @@ fn recorded_until(done: impl Fn(&[(&'static str, String)]) -> bool) -> bool {
 #[serial_test::serial(shown)]
 async fn an_idle_loop_does_not_wake() {
     forget_the_waits();
-    let (mut app, mut start) = (two_notes(), Start::default());
+    let (mut app, mut start) = (two_notes("zendo-loop-idle"), Start::default());
     let (flushes, began) = (Flushes::default(), Instant::now());
     let shown = Arc::clone(&flushes);
     let (did, (idle, at)) = recorded(&mut app, &mut start, (begin_never, &flushes), move |keys| {
@@ -696,7 +697,7 @@ fn seen_in(got: &[(&'static str, String)]) -> usize {
 #[serial_test::serial(shown)]
 async fn the_start_tells_a_fact_of_the_disk_once_whoever_looks_first() {
     forget_the_waits();
-    let (mut app, mut start) = (two_notes(), Start::default());
+    let (mut app, mut start) = (two_notes("zendo-loop-fact-once"), Start::default());
     let (flushes, began) = (Flushes::default(), Instant::now());
     let shown = Arc::clone(&flushes);
     let (_, (sent, seen)) = recorded(
@@ -741,7 +742,7 @@ async fn the_start_tells_a_fact_of_the_disk_once_whoever_looks_first() {
 /// A model with the chat open, which has the keys; the question of the music at the first start
 /// was answered.
 fn chat() -> App {
-    let mut app = tests::app();
+    let mut app = test_app::app();
     let open = Msg::agent(core_agent::Msg::View(ViewMsg::Open));
     let _ = sent(&mut app, [open, music_answered()]);
     let _ = sent(&mut app, [Msg::Mouse(PointerMsg::Focus(Focus::Claude))]);
@@ -825,7 +826,7 @@ async fn a_burst_of_messages_gives_one_frame() {
 async fn the_runtime_does_only_what_the_core_asks() {
     lock(&CALLS).clear();
     lock(&ANSWERS).clear();
-    let (mut app, mut start) = loading(two_notes());
+    let (mut app, mut start) = loading(two_notes("zendo-loop-only-asked"));
     let (did, quit) = recorded(
         &mut app,
         &mut start,
@@ -1018,8 +1019,13 @@ async fn a_key_is_handled_while_a_command_runs() {
         notes_dir: root.join("docs"),
         ..Config::default()
     };
-    let mut app = tests::app_of(cfg);
-    tests::state_in(&mut app).tree = true;
+    let mut app = test_app::app_of(cfg);
+    // The tree was open at the last run: the saved state says so.
+    let tree = State {
+        tree: true,
+        ..State::unread()
+    };
+    test_app::loaded(&mut app, tree);
     let fill = TreePlain::try_from(tree::Msg::Fill).expect("a request of a test");
     let first = sent(&mut app, [Msg::docs(PlainMsg::Tree(fill))]);
     let _ = sent(&mut app, [music_answered()]);

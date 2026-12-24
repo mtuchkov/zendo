@@ -1,4 +1,5 @@
 //! The queues of the writer with a fake disk that holds a write as long as the test says.
+use crate::core::app::testing;
 use crate::core::shared::note::Note;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
@@ -7,13 +8,13 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 use super::{Does, Writer};
-use crate::core::app::new::tests;
 use crate::core::app::{App, BaseHash, Cmd, Msg, step};
 use crate::core::docs;
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::docs::{conflicts, library, writes};
 use crate::runtime;
 use crate::runtime::platform::sink::Sink;
+use crate::runtime::platform::test_app;
 use crate::runtime::platform::{clock, perform};
 use std::{fs, iter, thread};
 use zendo_test_support::test_folder;
@@ -436,7 +437,7 @@ fn sent(app: &mut App, msgs: impl IntoIterator<Item = Msg>) -> Vec<Cmd> {
 
 /// A core whose library holds the note `old` alone, with the commands of the load.
 fn one_note(old: &Path) -> (App, Vec<Cmd>) {
-    let mut app = tests::app();
+    let mut app = test_app::app();
     let loads = sent(
         &mut app,
         [Msg::docs(PlainMsg::Library(LibraryPlain::Reload))],
@@ -512,7 +513,7 @@ async fn a_new_note_at_the_old_name_does_not_write_over_the_moved_note() {
         new: true,
     };
     // The move of the title of a closed float (FLOAT-20), which no message asks for.
-    let mut commands = step::move_as_title(&mut app, &old, &moved, clock::now());
+    let mut commands = testing::move_as_title(&mut app, &old, &moved, clock::now());
     commands.extend(sent(&mut app, [Msg::docs(write)]));
     pump(&mut app, &executor, &mut answers, commands).await;
     drop(executor);
