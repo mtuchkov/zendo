@@ -1256,6 +1256,37 @@ async fn ctrl_o_on_a_busy_fork_waits_for_its_turn() {
     remove(&[&root, &dir]);
 }
 
+// FORK-13, seam 6: a fork whose first question waits for the turn of its parent goes when that
+// turn ends: the fork sends its question, and its agent answers it.
+#[tokio::test]
+async fn a_waiting_fork_goes_when_the_turn_of_its_parent_ends() {
+    let (root, dir, mut a) = fork_app("fork-wait-goes");
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    send(&mut a, "slow");
+    send(&mut a, "/fork go on");
+    assert_eq!(shown(&a), "(fork 0-0)");
+    let waits = query::agent(&a)
+        .threads()
+        .get("(fork 0-0)")
+        .is_some_and(|t| {
+            t.items
+                .iter()
+                .any(|i| matches!(i, Item::Info(s) if s.contains("waits")))
+        });
+    assert!(
+        waits && !answered(&a, "(fork 0-0)"),
+        "the fork waits for the turn of its parent"
+    );
+    until(
+        &mut a,
+        "the answer of the fork after the turn of its parent",
+        |a| answered(a, CHAT_KEY) && answered(a, "(fork 0-0)"),
+    )
+    .await;
+    remove(&[&root, &dir]);
+}
+
 // FORK-13: a fork whose first question waits for the turn of its parent does not stay busy when
 // the agent stops; the question goes back into its input.
 #[tokio::test]
