@@ -1,7 +1,7 @@
 ---
 status: "draft"
 date: "2026-12-23"
-note: "Auto-approved for the final review of the user: the word of the user of 2026-12-23 is that nothing waits for the user before the acceptance. Step C0 of the plan of real boundaries (#177); D3 (a crate below the core) and D4 (the top folder `crates/`) taken with their defaults on the word of the user of 2026-12-23. It changes the layers of ADR 0045 and the crates of #191; see Consequences. The rules of the test-only items and of the tests that start a program came with step C3, 2026-12-24, on the same word; the version from `main`, the build values in doctor, the files in memory of the tests of the core, the end of the guard of the layers and the timings of C5 came with step C5, 2026-12-24, on the same word."
+note: "Auto-approved for the final review of the user: the word of the user of 2026-12-23 is that nothing waits for the user before the acceptance. Step C0 of the plan of real boundaries (#177); D3 (a crate below the core) and D4 (the top folder `crates/`) taken with their defaults on the word of the user of 2026-12-23. It changes the layers of ADR 0045 and the crates of #191; see Consequences. The rules of the test-only items and of the tests that start a program came with step C3, 2026-12-24, on the same word; the version from `main`, the build values in doctor, the files in memory of the tests of the core, the end of the guard of the layers and the timings of C5 came with step C5, 2026-12-24, on the same word; the own keys of base and their seam in the runtime came with step K1, 2026-12-24, on the same word."
 sources:
   - "The user, 2026-12-23: the plan of real boundaries, decisions D3, D4, D5 and D7; nothing waits for the user before the acceptance"
   - "#191 (the plan of the workspace, findings F1 to F11, decisions U1 to U8)"
@@ -56,9 +56,11 @@ Option C, a proposal for the review of the user. D is decided again after the se
 
 The crates shall live in `crates/<name>/`, each with only the normal zendo dependencies of its
 row; any crate may take `zendo-test-support` as a dev-dependency. `zendo-base` and `zendo-core`
-shall have no direct normal dependency on an IO crate (U6 of #191).
-Exception: base takes the event types of crossterm through ratatui; its clippy file forbids their
-calls.
+shall have no direct normal dependency on an IO crate (U6 of #191). Base shall have no crate of
+the terminal (crossterm, rustix, mio, signal-hook) in its tree on any target (K1): its keys and
+mouse events are its own types; one function of the runtime converts those of crossterm and drops
+the state of the keypad and lock keys, which nothing reads. `libc`, which `sha2` brings on
+aarch64, is no terminal.
 
 ### Version and build values
 
@@ -92,10 +94,11 @@ The build values are in `setup::doctor::version`.
 
 ### The standard library
 
-`zendo-base` and `zendo-core` shall each have a `clippy.toml` that forbids the files, processes,
-threads, the clock (also `chrono`), the environment, the network, the standard streams and the
-terminal (crossterm, ratatui), also in their tests, with no `allow`: a test reaches them only
-through `zendo-test-support`. Each file shall repeat the root keys.
+The `clippy.toml` of `zendo-base` and of `zendo-core` shall each forbid the files, processes,
+threads, the clock (also `chrono`), the environment, the network and the standard streams, also
+in their tests, with no `allow`: a test reaches them only through `zendo-test-support`. The file
+of the core shall also forbid the terminal (crossterm, ratatui), which only the core reaches
+(Layers). Each file shall repeat the root keys.
 
 ## Consequences
 
@@ -113,6 +116,8 @@ through `zendo-test-support`. Each file shall repeat the root keys.
 
 - `cargo metadata` shows the dependencies of the layer table, no direct normal dependency on an IO
   crate in base and core, and `zendo-test-support` only as a dev-dependency.
+- `cargo tree --target all` of base holds no crate of the terminal (Layers) on any target,
+  `x86_64-unknown-linux-gnu`, `aarch64-apple-darwin` and `aarch64-unknown-linux-gnu` too.
 - A planted `use` of a higher crate fails the build; a planted `std::fs::read` in base or core
   fails clippy.
 - `zendo-checks` finds no read of the version or a build value under `crates/`.
