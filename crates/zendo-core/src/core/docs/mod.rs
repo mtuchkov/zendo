@@ -272,7 +272,7 @@ impl Docs {
             ),
             Msg::Write { path, body, new } => loads::save(self, (path, body, new), at),
             Msg::Quit => self.quit(at),
-            Msg::Text(path) => self.text_for_job(path).into_iter().collect(),
+            Msg::Review { path, rel } => self.review(&path, rel).into_iter().collect(),
             Msg::Conflicts(msg) => backups::conflicts_msg(self, msg, at),
             Msg::Moved { old, new, follow } => self.moved_to(old, new, follow, at),
             Msg::Large(msg) => self.large_msg(msg, at),

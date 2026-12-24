@@ -4,7 +4,7 @@ use super::App;
 use crate::core::agent::jobs;
 use crate::core::agent::reviews::Msg as ReviewMsg;
 pub use crate::core::agent::reviews::{REVIEW_CHORD, REVIEW_LINES, Review, Reviews, parse_review};
-use crate::core::app::{Commands, docs_calls, events, files_apply, info};
+use crate::core::app::{Commands, events, files_apply, info};
 use crate::core::docs::editor;
 use crate::core::{agent, app, docs};
 use crate::keys::Pane;
@@ -94,17 +94,15 @@ pub(in crate::core) fn review_hint(app: &mut App) {
     }
 }
 
-/// The review of `rel` starts: the docs group tells the text of the model, and the jobs build the
-/// review and its prompt; with the text gone, the review does not wait (WORK-13).
+/// The review of `rel` starts: the docs group starts it with the text of the model, and the jobs
+/// build the review and its prompt; with the text gone, the review does not wait (WORK-13).
 pub(in crate::core) fn start_review(app: &mut App, cmds: &mut Commands, rel: String) {
-    // The text of the model: the review is of a document that was open in this run.
     let path = app.cfg.root.join(&rel);
-    let outs = docs_calls::docs_update(app, cmds, docs::Msg::Text(path));
-    let text = outs.into_iter().find_map(|o| match o {
-        docs::Out::Text { text, .. } => Some(text),
-        _ => None,
-    });
-    if let Some(text) = text {
-        events::agent_msg(app, cmds, agent::Msg::Jobs(jobs::Msg::Review { rel, text }));
-    }
+    files_apply::docs_msg(app, cmds, docs::Msg::Review { path, rel });
+}
+
+/// The docs group started the review of `rel` with its text: the jobs build the review and its
+/// prompt (WORK-13).
+pub(in crate::core) fn review_text(app: &mut App, cmds: &mut Commands, rel: String, text: String) {
+    events::agent_msg(app, cmds, agent::Msg::Jobs(jobs::Msg::Review { rel, text }));
 }

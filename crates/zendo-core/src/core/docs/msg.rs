@@ -52,9 +52,12 @@ pub enum Msg {
     /// The user quits, after the save of write mode: the texts whose write failed go once more,
     /// and a text of zendo in no file keeps zendo open once (WRITE-7, S76-12, S74-20).
     Quit,
-    /// A job of the agent asks for the text of the document `0` as the model has it: the group
-    /// tells it, or nothing when the model has none (seam 3).
-    Text(PathBuf),
+    /// The agent reviews the document `path`, `rel` in the repository: the review starts with the
+    /// text of the model; with the text gone, it does not start (WORK-13, seam 3).
+    Review {
+        path: PathBuf,
+        rel: String,
+    },
     /// A message of the backups that wait (WRITE-23).
     Conflicts(conflicts::Msg),
     /// The document `rel` is on disk: the history of the editor goes to the store (UNDO-4).

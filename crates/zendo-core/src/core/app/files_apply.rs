@@ -69,8 +69,8 @@ pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::
         docs::Out::Flash(words) => info::flash(app, words),
         docs::Out::Reached(line) => files_open::unsay_no_line(app, line),
         docs::Out::Stays => {}
-        // The sender of `docs::Msg::Text` reads the text (`work::start_review`).
-        docs::Out::Text { .. } => {}
+        // The review starts: the jobs of the agent build it (WORK-13).
+        docs::Out::Review { rel, text } => work::review_text(app, cmds, rel, text),
         // The commands of the editor go with the commands of the root, in the order of the step,
         // as the root sent them before the docs group (BUDGET-1, DOC-23); the group lifts each
         // (`docs::editor_said`), and one that comes unlifted goes the same way.

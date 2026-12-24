@@ -59,9 +59,10 @@ pub enum Out {
     /// A command of the backup of `path` failed, and its text in no file kept a quit once: the
     /// words of the quit stay (WRITE-7, S74-26).
     BackupFailed(PathBuf),
-    /// The text of the document `path` as the model has it, for a job of the agent (seam 3).
-    Text {
-        path: PathBuf,
+    /// The review of the document `rel` starts with its text `text` as the model has it: the
+    /// root passes it to the jobs of the agent (WORK-13, seam 3).
+    Review {
+        rel: String,
         text: String,
     },
 }

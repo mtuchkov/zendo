@@ -6991,6 +6991,7 @@ digraph app {
   "core::app::files_apply::fn" -> "core::app::task::Task" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::work::fn" [label="uses"];
+  "core::app::files_apply::fn" -> "core::app::work::review::fn" [label="uses"];
   "core::app::files_apply::fn" -> "core::docs::cmd::Cmd" [label="reads"];
   "core::app::files_apply::fn" -> "core::docs::cmd::Cmd" [label="uses"];
   "core::app::files_apply::fn" -> "core::docs::editor::Out" [label="uses"];
@@ -9116,7 +9117,6 @@ digraph app {
   "core::app::work::review::fn" -> "core::agent::reviews::Msg" [label="uses"];
   "core::app::work::review::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::work::review::fn" -> "core::app::commands::Commands" [label="uses"];
-  "core::app::work::review::fn" -> "core::app::docs_calls::fn" [label="uses"];
   "core::app::work::review::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::work::review::fn" -> "core::app::files_apply::fn" [label="uses"];
   "core::app::work::review::fn" -> "core::app::info::fn" [label="uses"];
@@ -9127,7 +9127,6 @@ digraph app {
   "core::app::work::review::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::work::review::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::work::review::fn" -> "core::docs::msg::Msg" [label="uses"];
-  "core::app::work::review::fn" -> "core::docs::out::Out" [label="uses"];
   "core::app::work::review::fn" -> "core::shared::profile::Names" [label="reads"];
   "core::app::work::review::fn" -> "keys::Keymap" [label="reads"];
   "core::app::work::review::fn" -> "keys::pane::Pane" [label="uses"];

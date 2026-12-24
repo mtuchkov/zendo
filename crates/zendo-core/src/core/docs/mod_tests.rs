@@ -2365,22 +2365,26 @@ fn a_look_that_saw_the_notes_change_loads_them_again() {
     );
 }
 
-// Seam 3: the group tells the text of a document of the model for a job of the agent, and nothing
-// for a document that the model does not have.
+// WORK-13, seam 3: the review of a document starts only when the model has its text: the group
+// tells the review with the text, and nothing for a document that the model does not have.
 #[test]
-fn the_group_tells_the_text_of_a_document_for_a_job() {
+fn a_review_starts_only_with_the_text_of_the_model() {
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/notes/a.md");
-    assert!(d.update(Msg::Text(path.clone()), times::now()).is_empty());
+    let review = || Msg::Review {
+        path: path.clone(),
+        rel: "docs/notes/a.md".into(),
+    };
+    assert!(d.update(review(), times::now()).is_empty(), "no text");
     let write = Msg::Write {
         path: path.clone(),
         body: "# A\n".into(),
         new: false,
     };
     d.update(write, times::now());
-    let outs = d.update(Msg::Text(path.clone()), times::now());
+    let outs = d.update(review(), times::now());
     assert!(
-        matches!(&outs[..], [Out::Text { path: p, text }] if *p == path && text == "# A\n"),
+        matches!(&outs[..], [Out::Review { rel, text }] if rel == "docs/notes/a.md" && text == "# A\n"),
         "{outs:?}"
     );
 }

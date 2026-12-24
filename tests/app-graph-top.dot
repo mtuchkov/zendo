@@ -187,7 +187,7 @@ digraph app_top {
   "core/root" -> "core/composer" [label="30"];
   "core/root" -> "core/conflicts" [label="9"];
   "core/root" -> "core/copies" [label="5"];
-  "core/root" -> "core/docs" [label="163"];
+  "core/root" -> "core/docs" [label="162"];
   "core/root" -> "core/editor" [label="101"];
   "core/root" -> "core/find" [label="12"];
   "core/root" -> "core/help" [label="6"];
