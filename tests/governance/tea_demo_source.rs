@@ -323,7 +323,7 @@ fn module(file: &Path) -> Segments {
 }
 
 /// What a path names.
-enum Named {
+pub(crate) enum Named {
     /// A module path from the root of this crate.
     Own(Segments),
     /// A path into a different crate, or into `std`.
@@ -335,7 +335,7 @@ enum Named {
 /// The names of the crates that the code can name: the keys of the dependency tables of
 /// `Cargo.toml`, and the crates of the language. A crate that only `Cargo.lock` holds has no
 /// name in the code.
-fn crates() -> Vec<String> {
+pub(crate) fn crates() -> Vec<String> {
     let manifest = fs::read_to_string(root().join("Cargo.toml")).unwrap();
     let tables: toml::Table = toml::from_str(&manifest).unwrap();
     // `[dependencies]`, `[dev-dependencies]`, and the same tables below `[target.….]`.
@@ -396,8 +396,25 @@ fn resolve(path: &[String], module: &[String], locals: &[String], crates: &[Stri
 
 /// Each path of `file`, with what it names.
 fn named(file: &Path, crates: &[String]) -> Vec<Named> {
-    let module = module(file);
-    let names = Names::of(file);
+    named_in(file, &module(file), crates)
+}
+
+/// Each path of `file`, the module `module`, with what it names.
+fn named_in(file: &Path, module: &[String], crates: &[String]) -> Vec<Named> {
+    let text = fs::read_to_string(file).unwrap();
+    named_in_text(&text, &file.display().to_string(), module, crates)
+}
+
+/// Each path of the source `text` of the file `name`, the module `module`, with what it names. A
+/// text that does not parse fails with the name of its file.
+pub(crate) fn named_in_text(
+    text: &str,
+    name: &str,
+    module: &[String],
+    crates: &[String],
+) -> Vec<Named> {
+    let mut names = Names::default();
+    names.visit_file(&syn::parse_file(text).unwrap_or_else(|error| panic!("{name}: {error}")));
     let within = |scope: &Segments| module.iter().chain(scope).cloned().collect::<Segments>();
     names
         .paths
