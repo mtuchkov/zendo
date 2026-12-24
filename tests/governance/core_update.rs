@@ -7,6 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::app_graph;
 use crate::core_source::paths;
 use crate::pillars;
 use std::collections::{BTreeMap, BTreeSet};
@@ -667,6 +668,24 @@ fn a_child_has_the_files_that_it_includes() {
     );
 }
 
+/// The folder whose files hold the `impl` blocks of a model of the component `c`: `src/core/app`
+/// for the root, the folder of a component in the `x/mod.rs` layout, else the folder that holds
+/// its file `x.rs` and its folder `x/`.
+fn folder_of(c: &str) -> PathBuf {
+    if c == "root" {
+        return PathBuf::from("src/core/app");
+    }
+    let module = pillars::module_of(c);
+    let path = module
+        .iter()
+        .fold(PathBuf::from("src/core"), |at, m| at.join(m));
+    if path.join("mod.rs").is_file() {
+        path
+    } else {
+        path.parent().map_or(path.clone(), Path::to_path_buf)
+    }
+}
+
 #[test]
 fn the_parents_open_no_door_into_their_children() {
     // COMP-11: a parent changes a child only with a message to its `update`. The root is a parent
@@ -676,9 +695,12 @@ fn the_parents_open_no_door_into_their_children() {
     // of tests/core-baseline.toml; it only goes down.
     // Each file of the core is read for each parent: an `impl` of a parent can be in any file of
     // its module tree (S13C-1).
-    let found: Vec<String> = ["App", "Agent", "Docs", "Jobs", "ChatPane"]
-        .into_iter()
-        .flat_map(|parent| doors::of_the_files(Path::new("src/core"), parent))
+    // The parents come from the groups and the holders of the graph of the app (#363): each model
+    // that holds a model of another component; the files of each are those of its component.
+    let graph = app_graph::app();
+    let found: Vec<String> = app_graph::parent_models(&graph)
+        .iter()
+        .flat_map(|(component, parent)| doors::of_the_files(&folder_of(component), parent))
         .collect();
     let text = fs::read_to_string("tests/core-baseline.toml").unwrap();
     let table: toml::Table = text.parse().unwrap();

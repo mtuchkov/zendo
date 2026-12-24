@@ -11,8 +11,8 @@ use syn::visit::Visit;
 /// `update`: such a function can change a child with no message. Also a free function that is
 /// not private and takes the parent by `&mut`, and a function of a trait `impl` of the parent
 /// (`AsMut`, `DerefMut`, `BorrowMut`) that takes `&mut self` or gives a `&mut` (B4D-3).
-struct Doors {
-    parent: &'static str,
+struct Doors<'a> {
+    parent: &'a str,
     /// In an `impl` of the parent: none, or the name of its trait, empty for its own `impl`.
     in_the_parent: Option<String>,
     /// In an `impl` of another type: the name of its trait, empty for its own `impl` (B4D-13).
@@ -28,7 +28,7 @@ struct Doors {
 
 /// The doors of `parent` in the files of `dir`: its `impl` blocks can be in any file of its
 /// module tree (`agent/reads.rs` of `Agent`), so each file is read (S13C-1).
-pub fn of_the_files(dir: &Path, parent: &'static str) -> Vec<String> {
+pub fn of_the_files(dir: &Path, parent: &str) -> Vec<String> {
     let mut files = Vec::new();
     super::sources(dir, &mut files);
     files.sort();
@@ -66,13 +66,13 @@ pub fn of_the_files(dir: &Path, parent: &'static str) -> Vec<String> {
 }
 
 /// The doors of `parent` in `file`.
-pub fn of(file: &syn::File, parent: &'static str) -> Vec<String> {
+pub fn of(file: &syn::File, parent: &str) -> Vec<String> {
     of_in(file, parent, false)
 }
 
 /// The doors of `parent` in `file`; `home` when the file is a private part of the group of the
 /// parent (a module that the file of the parent declares with no visibility or `pub(self)`).
-fn of_in(file: &syn::File, parent: &'static str, home: bool) -> Vec<String> {
+fn of_in(file: &syn::File, parent: &str, home: bool) -> Vec<String> {
     let mut doors = Doors {
         parent,
         in_the_parent: None,
@@ -85,7 +85,7 @@ fn of_in(file: &syn::File, parent: &'static str, home: bool) -> Vec<String> {
     doors.found
 }
 
-impl<'ast> Visit<'ast> for Doors {
+impl<'ast> Visit<'ast> for Doors<'_> {
     fn visit_item_struct(&mut self, item: &'ast syn::ItemStruct) {
         if item.ident == self.parent {
             let open = item
@@ -180,7 +180,7 @@ impl<'ast> Visit<'ast> for Doors {
     }
 }
 
-impl Doors {
+impl Doors<'_> {
     /// A function with this `pub` can be called from outside the parent: a `pub(super)` function
     /// or method of a private part of the group of the parent stays inside it; one of a child
     /// component or of the file of the parent does not.

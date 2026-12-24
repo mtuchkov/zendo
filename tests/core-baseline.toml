@@ -54,8 +54,10 @@ model_changers = 1
 # through its query too, and through which the fuse test of the board reaches `Agent::board_mut`,
 # its turns (decision D2); `keys`, whose type lives outside the core (it names `KeyCode::`,
 # KEYMAP-5) and whose query would add a pair to `keys::Keymap`; and `Agent::board_mut`. Phase 3
-# ends at 3: `agent` and `Agent::board_mut` (the fuse test, #160), and `keys`.
-parent_doors = 3
+# ends at 3: `agent` and `Agent::board_mut` (the fuse test, #160), and `keys`. From #363 the check
+# takes its parents from the graph of the app, each model that holds a model of another component,
+# in place of a list of five: the doors of the parents of the docs group count too.
+parent_doors = 30
 
 # Fields of a struct or of a variant of an enum, type aliases and statics (of a thread with any
 # `pub`, or of the process) of the core, outside the view (`src/core/ui`), that hold a `Cell`, a

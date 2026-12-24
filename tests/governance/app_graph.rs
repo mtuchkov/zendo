@@ -206,6 +206,30 @@ pub fn graph(sources: &[Source], tests: &[Source]) -> Graph {
     graph
 }
 
+/// The graph of the app, with no tests: what the checks outside this file read (`parent_models`).
+pub(crate) fn app() -> Graph {
+    graph(&sources(), &[])
+}
+
+/// The parents of the core for the door check (COMP-11, `core_update.rs`): each model that holds a
+/// model of another component in a field, with its component (`root` for the root), sorted. The
+/// groups and the holders give them, so no list names a parent (#363).
+pub(crate) fn parent_models(graph: &Graph) -> Vec<(String, String)> {
+    let held = graph.edges.keys().filter(|e| {
+        let (a, b) = (&graph.nodes[e.from], &graph.nodes[e.to]);
+        e.kind == EdgeKind::Has
+            && graph.models.contains(&e.from)
+            && graph.models.contains(&e.to)
+            && component(&a.module) != component(&b.module)
+    });
+    let parent = |e: &Edge| {
+        let node = &graph.nodes[e.from];
+        Some((component(&node.module)?.to_string(), node.name.clone()))
+    };
+    let found: BTreeSet<(String, String)> = held.filter_map(parent).collect();
+    found.into_iter().collect()
+}
+
 /// The models: each type with a method `update`, or that a free `update` changes.
 fn models(index: &Index, sources: &[Source]) -> BTreeSet<usize> {
     let of = |source: &Source| {
@@ -558,6 +582,32 @@ fn count(graph: &Graph, name: &str) -> usize {
         .into_iter()
         .find(|(key, _)| *key == name)
         .map_or(0, |(_, items)| items.len())
+}
+
+// COMP-11 (#363): the parents of the door check are the models that hold a model of another
+// component in a field, the root too; a model that holds only its own types is none.
+#[test]
+fn the_parents_are_the_models_that_hold_a_child() {
+    let model = |name: &str, fields: &str| {
+        format!(
+            "pub struct {name} {{ {fields} }}\nimpl {name} {{ pub fn update(&mut self) {{}} }}\n"
+        )
+    };
+    let graph = fixture(&[
+        (
+            "core::app",
+            &model("App", "d: crate::core::docs::Docs, o: Own"),
+        ),
+        ("core::app::own", "pub struct Own;\n"),
+        (
+            "core::docs",
+            &model("Docs", "t: crate::core::docs::tree::Tree"),
+        ),
+        ("core::docs::tree", &model("Tree", "n: Note")),
+    ]);
+    let found = parent_models(&graph);
+    let want = [("docs", "Docs"), ("root", "App")].map(|(c, n)| (c.to_string(), n.to_string()));
+    assert_eq!(found, want);
 }
 
 // COMP-2: a field names a type through `Option`, `Vec`, `Box`, maps and tuples: an edge `has`.
