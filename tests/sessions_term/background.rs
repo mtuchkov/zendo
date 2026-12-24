@@ -11,12 +11,14 @@ use common::{app, ctrl, draw, key, repo, typ, until};
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use serial_test::serial;
 use std::fs;
+use std::path::PathBuf;
 use std::time::Instant;
 use zendo::core::agent::background::Bg;
 use zendo::core::agent::terms_io;
 use zendo::core::agent::{background, transcript};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, info};
+use zendo::core::docs::editor;
 use zendo::core::shared::session::Command;
 use zendo::core::{agent, app as core_app};
 use zendo::procs;
@@ -402,5 +404,88 @@ async fn the_mark_stays_under_the_pointer() {
         "the list is above the line: {row:?} {mark:?}"
     );
     assert_eq!(items(&a), before, "the transcript does not change");
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// The note of the tests of the quit with a busy agent.
+const NOTE: &str = "docs/notes/2026-12-23-quit.md";
+
+/// Seam 7 of the flows between the subsystems: a note open in write mode with ` unsaved` typed and
+/// not saved, a background process of the agent, and a turn of the agent that runs: its edit of
+/// the note waits until the test makes the file of the second value.
+async fn busy_everywhere(name: &str, secs: &str) -> (PathBuf, PathBuf, App) {
+    let root = repo(name, &[(NOTE, "# Quit\n\n- first\n\nThe paragraph.\n")]);
+    let go = root.join("go");
+    let mut cfg = common::config(&root);
+    cfg.agent_env
+        .vars
+        .insert("ZENDO_MOCK_EDIT_UNTIL".into(), go.display().to_string());
+    let mut a = App::new(cfg).unwrap();
+    // The clock of the driver stands: no autosave writes the unsaved text, and the two quits are
+    // one run of quits.
+    a.freeze();
+    a.open_file(root.join(NOTE));
+    ask(&mut a, &format!("background {secs}")).await;
+    scan_until(&mut a, "one background process", |a| {
+        query::leaving(a).pgids().len() == 1
+    });
+    common::select_open_document(&mut a);
+    a.focus_on(Focus::Claude);
+    typ(&mut a, "add a requirement");
+    key(&mut a, KeyCode::Enter);
+    a.focus_on(Focus::Note);
+    draw(&mut a, 160, 40);
+    key(&mut a, KeyCode::Char('i'));
+    a.editor(editor::Msg::Cursor { row: 4, col: 14 });
+    typ(&mut a, " unsaved");
+    assert!(
+        query::agent(&a)
+            .threads()
+            .get(&session_key(0))
+            .is_some_and(|t| t.busy.is_some()),
+        "the turn of the edit runs"
+    );
+    (root, go, a)
+}
+
+// BG-4, WRITE-7, UNDO-13, WRITE-12: the user quits with unsaved text, a background process and a
+// turn of the agent that runs; the first quit asks, the edit of the agent comes between the two
+// quits, and the second quit stops the process and writes the text of the user merged with the
+// edit of the agent.
+#[tokio::test]
+#[serial]
+async fn the_quit_with_unsaved_text_a_process_and_a_turn_keeps_every_text() {
+    clean(&["6501"]);
+    let (root, go, mut a) = busy_everywhere("bg-quit-busy", "6501").await;
+    a.quit();
+    assert!(!a.settle_quit(), "the first quit asks");
+    assert!(
+        query::status(&a)
+            .view()
+            .said
+            .is_some_and(|m| m.contains("1 background process runs")),
+        "{:?}",
+        query::status(&a).view().said
+    );
+    let pgid = query::leaving(&a).pgids()[0];
+    fs::write(&go, "").unwrap();
+    until(&mut a, "the edit of the agent in the editor", |a| {
+        query::docs(a)
+            .writer()
+            .editor()
+            .text()
+            .contains("- WHEN the mock agent")
+    })
+    .await;
+    a.quit();
+    assert!(a.settle_quit(), "the second quit quits");
+    gone(pgid);
+    let saved = fs::read_to_string(root.join(NOTE)).unwrap();
+    assert!(
+        saved.contains("- WHEN the mock agent")
+            && saved.trim_end().ends_with("The paragraph. unsaved"),
+        "the file has the edit of the agent and the text of the user: {saved}"
+    );
+    clean(&["6501"]);
     let _ = fs::remove_dir_all(&root);
 }
