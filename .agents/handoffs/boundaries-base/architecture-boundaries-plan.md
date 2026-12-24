@@ -77,7 +77,7 @@ zendo (root)       main, the mocks, doctor, re-exports          5 %
 zendo-tea-demo     the demo, depends on no zendo crate            3 %
 
 zendo-checks       the checks of the repository (tests/governance); not shipped
-zendo-test-folder  the temporary folders of tests; not shipped
+zendo-test-support the temporary folders and shared helpers of tests; not shipped (ADR 0049)
 ```
 
 Percentages are of non-test code. An arrow points at what a crate may use; nothing points up.
@@ -94,11 +94,11 @@ crate or a cycle. Decide again after part 3.
 | From → to | Places | Cut |
 | --------- | -----: | --- |
 | base → core | 7 | Move the cache of the view (`core::ui::memo`: `Fast`, the stamps) down to base |
-| base → setup | 1 | `text::clipboard` takes the data folder as an argument |
-| core → outside | 2 | Move `docs::delta` down to base |
+| base → setup | 1 | The IO of `text::clipboard` moves to the runtime; base keeps `base64` and `osc52` (ADR 0049) |
+| core → outside | 0 | None left: no core file names `docs::delta` now; it stays in `docs` (ADR 0049) |
 | config → core | 1 | Move the type `Setting` down to base |
 | runtime → doctor | 2 | Move the called parts down, or pass them in from `main` |
-| `testing` ↔ others | few | Split it: each crate gets its own test helpers |
+| `testing` ↔ others | few | The shared helpers move to the dev-only crate `zendo-test-support` (ADR 0049) |
 
 The runtime also uses the core in 335 places. That direction is allowed, but 786 lines of the core
 say `pub(crate)`, and the ones that the runtime needs become a small public interface (C4).
@@ -116,8 +116,9 @@ Each step is one pull request, stacked on the one before, that leaves zendo work
   layout, CI and the cache are tried where a mistake is cheap.
   - `git mv tests/governance` to `crates/zendo-checks`; it keeps its test names. It must not depend
     on `zendo`: a change of a document or a rule then runs the checks without building the app.
-  - `src/test_folder.rs` moves to `crates/zendo-test-folder`, a dev-dependency only. It is a public
-    module of the product today.
+  - `src/test_folder.rs` and the shared helpers of `testing` move to `crates/zendo-test-support`,
+    a dev-dependency only ([c0-details.md](c0-details.md)). `test_folder` is a public module of the
+    product today.
   - The one test of `core_source` that names types of the core
     (`a_message_and_a_command_hold_data_only`) moves next to the core.
   - The checks find the repository root from one function, not from `CARGO_MANIFEST_DIR` in 18
