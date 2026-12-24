@@ -111,14 +111,15 @@ shall repeat the root keys.
 - Limitations: a call that no list names passes clippy. The stream lints read the outermost
   macro call, so a print macro inside a local `macro_rules!` passes. CI lints only unix targets,
   so code under `cfg(not(unix))` gets no lint; the two such blocks of base (`lsp/position.rs`)
-  only convert paths to bytes and back. The check of the doc tests reads the source, not the docs
-  that a macro of another crate writes.
+  only convert paths to bytes and back. The check of the doc tests finds them only in the forms
+  that it reads: it misses docs that a macro of another crate writes, a doc block split by an
+  attribute line, a fence inside a blockquote, an open fence in a list item and a doc attribute
+  passed through a `meta` macro argument (C0 details).
 
 ## Verification
 
-- `workspace.rs` reads in `cargo metadata` the layer table and the dependency rules above.
-- `cargo tree --target all` of base holds no crate of the terminal (Layers) on any target,
-  `x86_64-unknown-linux-gnu`, `aarch64-apple-darwin` and `aarch64-unknown-linux-gnu` too.
+- `workspace.rs` reads the layer table and the dependency rules above in `cargo metadata`, and
+  the tree of base in `cargo tree --target all`.
 - A planted `use` of a higher crate fails the build; a planted `std::fs::read` in base or core
   fails clippy.
 - `zendo-checks` finds no read of the version or a build value under `crates/`.

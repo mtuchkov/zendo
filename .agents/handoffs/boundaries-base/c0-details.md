@@ -184,6 +184,27 @@ attribute (also `include_str!`, `cfg_attr`), a block doc comment (`/**`, `/*!`),
 least indented line of its block. The plants of the reviews (a fence, a heading then an indented
 line, `#[doc = …]`, `/** … */`) fail it; the fence of `keys/mod.rs` became `text`. `code_only`
 also skips char literals, as `'"'`, apart from lifetimes and labels.
+
+The check finds a doc test only in the forms that it reads. Rustdoc still runs one in four forms
+that pass it, clippy and rustfmt (round 6 of the review of C6, each planted with
+`std::fs::read_to_string` in base; no file of base or the core uses one today):
+
+- A doc block split by an attribute line: `/// Text`, `///`, `#[allow(dead_code)]`,
+  `///     code`. The check takes a block as a run of consecutive doc lines; rustdoc joins all
+  doc fragments of the item and removes their shared indent, so the last line is an indented code
+  block.
+- A fence inside a blockquote: `` /// > ``` ``, `/// > code`, `` /// > ``` ``. A fence must come
+  first in the trimmed line.
+- An open fence in a list item: `` /// - ``` ``, `///   code`, with no closing fence. A closed
+  one is caught only at its closing line.
+- A doc attribute passed through a `meta` macro argument:
+  `macro_rules! m { ($m:meta) => { #[$m] pub fn p() {} } }` with
+  ``m!(doc = "```\n…\n```");``. The exception for a doc metavariable looks for the word `doc`,
+  so it exempts each metavariable in attribute position, and the call passes `doc = …` without
+  `#[`.
+
+Step R1 of the plan closes them.
+
 The check of the forbid reads the code without its comments and strings
 (`clippy_files/code_only.rs`): a lint in a comment of the list or a forbid line in a doc attribute
 does not count.
