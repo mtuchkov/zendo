@@ -120,6 +120,37 @@ Timing after C3 (method below, `cargo check -q`, 3 runs, load 2 to 5 on 64 cores
 `crates/zendo-base/src/text/answers.rs` 9.6, 9.3, 9.4 s (base and the root rebuild); an edit in
 `src/core/app/chat.rs` 9.3, 6.9, 7.0 s (the root only).
 
+## C5: the core and the runtime in their crates
+
+Taken on the word of the user of 2026-12-23 (auto-approved for the final review of the user):
+
+- The test hooks of the core, behind its feature `testing`: `core::app::testing` (the large
+  documents, `large_docs_of`, `large_view`, the notes, the written plan, and the steps
+  `move_as_title`, `write` and `tree_file`, which replace the test-only variants
+  `PlainMsg::Write`, `LibraryPlain::File` and `library::Msg::File`, gone). Of the runtime, behind
+  its feature `testing`: `atomic::meet_halfway` and the pause hook of the locks, for two tests of
+  doctor.
+- The clippy file of the core forbids the IO of the list above, also in its tests; 80 test files
+  take the clock, the seed and the test terminal (`testing::screen`) from `zendo-test-support`,
+  and read the sources through `testing::files`. The tests of the library and of the tree, which
+  answer as the runtime does, keep their files in memory (`docs::fake_disk`): no test of the core
+  writes a file, so no list of writes gets an item.
+- `main` reads the version once and gives it to the telemetry (`Telemetry::version`), the MCP
+  server (`serve`), the report of a panic (`Restore::reports_in`) and the loop
+  (`terminal::Start::version`), which gives it to each language server (`lsp::Start::version`).
+  The marks of a development and of a release build are in `setup::doctor::version`.
+- The temporary guard of the layers went: five planted paths up fail the build (E0433). The table
+  `MAY_USE` of `workspace.rs` checks the layers in `cargo metadata`; base and the core depend on
+  no crate of IO.
+- `zendo_checks::at` finds a path of `src` that the root no longer holds in the crate that holds
+  it; the graph reads its files in the order of their paths in `src`.
+- A folder of a list follows the move of the folder in `baseline-check.sh` (Auto approve).
+
+Timing after C5 (method below, `cargo check -q` and `cargo nextest run --no-run`, 3 runs, load 6 to
+20): an edit in `crates/zendo-base/src/text/answers.rs` (`:` to `-`) 9.7, 10.1, 9.7 s and 32.8,
+33.0, 32.9 s; in `crates/zendo-core/src/core/app/chat.rs` 9.8, 7.5, 7.2 s and 32.7, 28.1, 28.1 s;
+in `crates/zendo-runtime/src/runtime/docs/large_save.rs` 7.2, 3.6, 3.4 s and 27.9, 19.2, 19.3 s.
+
 ## The timing method
 
 Script used for the table of ADR 0049 (in a `git archive` copy, own target):

@@ -43,10 +43,10 @@ file (WRITE-26).
 Tests that verify detailed requirements: `a_save_names_a_left_backup_of_the_config_and_the_step`
 and `the_backup_of_a_running_write_is_not_left` (WRITE-35), and
 `a_backup_link_to_no_file_is_no_left_backup` (WRITE-35, WRITE-40), in
-`src/setup/config/change_tests.rs`; the tests of the button in `crates/zendo-core/src/core/app/conflict_tests.rs`
+`crates/zendo-runtime/src/setup/config/change_tests.rs`; the tests of the button in `crates/zendo-core/src/core/app/conflict_tests.rs`
 (WRITE-36 to WRITE-39); `a_save_removes_a_backup_link_to_no_file_and_no_other_backup` and
-`a_save_whose_link_to_no_file_does_not_go_fails_with_its_error` in `src/atomic/in_place_tests.rs`,
+`a_save_whose_link_to_no_file_does_not_go_fails_with_its_error` in `crates/zendo-runtime/src/atomic/in_place_tests.rs`,
 and `a_keep_over_a_backup_link_to_no_file_keeps_the_text_of_zendo` in
-`src/atomic/backup_tests.rs`, `a_note_whose_backup_links_to_no_file_syncs` in
-`src/setup/sync/mirror_tests.rs`, and `the_look_lists_no_backup_link_to_no_file` in
-`src/runtime/platform/disk_look_tests.rs` (WRITE-40).
+`crates/zendo-runtime/src/atomic/backup_tests.rs`, `a_note_whose_backup_links_to_no_file_syncs` in
+`crates/zendo-runtime/src/setup/sync/mirror_tests.rs`, and `the_look_lists_no_backup_link_to_no_file` in
+`crates/zendo-runtime/src/runtime/platform/disk_look_tests.rs` (WRITE-40).

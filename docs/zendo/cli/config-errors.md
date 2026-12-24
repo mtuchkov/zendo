@@ -48,5 +48,5 @@ opens a text over several lines takes the lines up to the next end of such a tex
 | CMD-28 | Ubiquitous | The system shall read a config file in a time that grows at most in step with its length, and shall give up the look ahead for the end of a setting only in a file with thousands of typos. | CMD-17 |
 
 Property tests check CMD-23 to CMD-27 on thousands of generated files
-(`src/setup/config/properties_tests.rs`); `a_long_file_with_many_typos_is_read_fast` and
+(`crates/zendo-runtime/src/setup/config/properties_tests.rs`); `a_long_file_with_many_typos_is_read_fast` and
 `a_deep_list_is_read_fast` check CMD-28.

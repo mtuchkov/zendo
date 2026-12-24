@@ -78,7 +78,7 @@ of its own: a paste, a cut, a mark, `enter`.
 | UNDO-10 | Ubiquitous | The system shall take the keys of undo and redo from `[write]`, `[chat]` and `[textbox]` of the keymap, and show them in the help. | Design |
 
 Tests that verify detailed requirements: the tests of `crates/zendo-base/src/text/ot_tests.rs`,
-`crates/zendo-base/src/text/loglet_tests.rs`, `crates/zendo-base/src/text/editor/history_tests.rs` and `src/setup/logs_tests.rs`
+`crates/zendo-base/src/text/loglet_tests.rs`, `crates/zendo-base/src/text/editor/history_tests.rs` and `crates/zendo-runtime/src/setup/logs_tests.rs`
 (UNDO-2, UNDO-3, UNDO-7 to UNDO-9), and in `tests/editor/undo.rs`:
 `undo_moves_the_cursor_to_the_change` (UNDO-8), `undo_keys_are_in_the_keymap` (UNDO-10).
 

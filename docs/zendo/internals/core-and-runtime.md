@@ -78,7 +78,7 @@ The form of an event is in [Messages](messages.md), the form of an order to the 
 - Then the core returns the order to delete `notes/a.md`, the model shows that the delete runs, and
   the test touched no file and waited for nothing.
 
-**`the_runtime_does_only_what_the_core_asks`** (scenario test with fake services, `src/runtime/platform/terminal_scenario_tests.rs`; verifies CORE-3)
+**`the_runtime_does_only_what_the_core_asks`** (scenario test with fake services, `crates/zendo-runtime/src/runtime/platform/terminal_scenario_tests.rs`; verifies CORE-3)
 
 - Given the runtime with fake services that record each call.
 - When a scenario of keys, answers and events runs.

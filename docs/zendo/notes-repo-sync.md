@@ -37,4 +37,4 @@ Tests that verify detailed requirements: `a_busy_lock_skips_the_interval_without
 (NOTESREP-15), `index_lock_shows_after_three_failures_and_then_clears` (NOTESREP-16, NOTESREP-17),
 `a_failure_clears_without_a_new_note` (NOTESREP-17), `an_old_index_lock_without_a_sync_is_stale`
 (NOTESREP-18), `offline_clears_when_the_network_comes_back` (NOTESREP-19); the tests of the lock of
-the index in `src/setup/sync/git_tests.rs` (NOTESREP-20, NOTESREP-21).
+the index in `crates/zendo-runtime/src/setup/sync/git_tests.rs` (NOTESREP-20, NOTESREP-21).

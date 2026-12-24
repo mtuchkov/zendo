@@ -30,4 +30,4 @@ lines of a paragraph. A query with `⏎` is text, also when it starts with `#` o
 | FIND-20 | Event      | When the query has `⏎`, the system shall list the files whose text the mode searches (FIND-53) and has the lines of the query one after another, with a line break for each `⏎`, without regard to letter case, indentation, the marks of headings, quotes and lists, and blank lines. | User, 2026-11-18; Design |
 
 Tests that verify detailed requirements: the tests of `tests/find/find_selection.rs` (FIND-19,
-FIND-20), and the tests of `src/docs/search_lines_tests.rs` (FIND-20).
+FIND-20), and the tests of `crates/zendo-runtime/src/docs/search_lines_tests.rs` (FIND-20).

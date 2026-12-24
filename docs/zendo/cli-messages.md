@@ -81,7 +81,7 @@ hooks to the file of the session.
 
 Tests of the detailed requirements: `a_question_from_the_chat_shows_once` (CLIMSG-4) and
 `the_end_of_the_session_replaces_the_messages` (CLIMSG-7) in `tests/sessions_term/cli_messages.rs`;
-unit tests of the message file in `src/session/messages_tests.rs` (CLIMSG-6, CLIMSG-8 to CLIMSG-11);
+unit tests of the message file in `crates/zendo-runtime/src/session/messages_tests.rs` (CLIMSG-6, CLIMSG-8 to CLIMSG-11);
 `the_steps_of_a_turn_show_in_the_chat` (CLIMSG-8, CLIMSG-9) and `the_steps_show_after_a_clear`
 (CLIMSG-10) in `tests/sessions_term/cli_messages.rs`.
 

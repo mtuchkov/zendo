@@ -83,7 +83,7 @@ an allowed command to the agent.
 
 - CLAUDE-3, CLAUDE-12 and CLAUDE-33 of [Claude](../../zendo/claude.md) are retired; ASK-1 and ASK-2
   replace them. TERM-2 takes `Run in zendo shell`.
-- `src/agent/acp.rs` allows only edits and the tools of `zendo`, in place of the check on `execute`, and sends the
+- `crates/zendo-runtime/src/agent/acp.rs` allows only edits and the tools of `zendo`, in place of the check on `execute`, and sends the
   other questions to the app with the raw input of the call. The app gets a question item in the
   thread, and a focus on its options.
 - With the hook, the agent of Claude sees a normal shell result for a command that ran in zendo.

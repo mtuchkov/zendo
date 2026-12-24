@@ -15,7 +15,7 @@ sources:
 
 Issue #5 reported two faults that a switch of the agent session showed:
 
-- `git()` in `src/setup/sync/git.rs` waited for git to end before it read the output of git. An
+- `git()` in `crates/zendo-runtime/src/setup/sync/git.rs` waited for git to end before it read the output of git. An
   output larger than the pipe buffer (64 KiB on Linux) blocked git, so each call ran to its limit
   of 5 s. The worktree changed view (FILES-27) ran `git diff` and `git ls-files` on the UI thread
   on each switch of the session (FILES-32) and every 5 s, so the UI froze.
@@ -70,7 +70,7 @@ Proposal, not yet accepted:
 
 ## Verification
 
-- `a_large_output_does_not_hang_git` in `src/setup/sync/mod_tests.rs`: about 460 KB of output return
+- `a_large_output_does_not_hang_git` in `crates/zendo-runtime/src/setup/sync/mod_tests.rs`: about 460 KB of output return
   before the limit.
 - `the_changed_view_reads_git_off_the_ui_thread` and `a_git_error_shows_in_the_changed_view` in
   `tests/tree_worktrees/worktree.rs`: a switch of the session returns before git answers, and an

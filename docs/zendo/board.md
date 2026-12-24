@@ -105,4 +105,4 @@ BOARD-37 are in [Limits of the board](board-limits.md).
 
 Tests of the detailed requirements in `tests/chat/board.rs`: `assign_without_a_target_asks_the_user`
 (BOARD-10) and `a_message_shows_with_its_sender` (BOARD-11); unit tests of the instructions in
-`src/mcp/mod_tests.rs` (BOARD-12).
+`crates/zendo-runtime/src/mcp/mod_tests.rs` (BOARD-12).

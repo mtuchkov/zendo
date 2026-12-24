@@ -79,6 +79,6 @@ PANES-35, PANES-36, PANES-40, PANES-41), `the_keys_of_read_mode_select_in_a_colu
 `c_copies_and_x_cuts_the_selection_in_write_mode` and `x_cuts_the_selection_in_the_chat_input`
 (PANES-37), `without_a_selection_c_and_x_are_text` (PANES-38),
 `the_selection_keys_are_in_the_keymap_and_the_help` (PANES-39),
-`the_copies_reach_the_tool_in_their_order` in `src/runtime/screen/copy_worker_tests.rs` (PANES-69).
+`the_copies_reach_the_tool_in_their_order` in `crates/zendo-runtime/src/runtime/screen/copy_worker_tests.rs` (PANES-69).
 
 The identifiers keep the topic `PANES`: they came from [Panes and layouts](panes.md).

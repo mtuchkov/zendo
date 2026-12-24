@@ -18,7 +18,7 @@ sources:
 COMP-6 asks the runtime to give the result of a command as a message of the component that asked.
 Today each function of the runtime returns `Msg` or `Vec<Msg>`, so it can build a message of any
 component. The check of #226 walks the graph to find an answer that goes to another owner. Its
-walk is a heuristic: it starts at `perform`, follows free functions of `src/runtime` at most 4
+walk is a heuristic: it starts at `perform`, follows free functions of `crates/zendo-runtime/src/runtime` at most 4
 calls deep, and does not read `executor.tell`. A refactor that moves the code of an answer into
 such a place drops the number while the defect stays.
 

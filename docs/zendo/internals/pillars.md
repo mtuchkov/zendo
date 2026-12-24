@@ -35,7 +35,7 @@ setup (`machine`) and Media (`media`): small features with no rules of a pillar.
 **The core** is the pillars, the ground, the plain modules, the seams, the root (their common
 parent: `crates/zendo-core/src/core/app`, `crates/zendo-core/src/core/ui`; COMP-3, COMP-7) and `shared` (plain types).
 
-**The runtime** is a thin handler for each pillar and the platform (`src/runtime/platform`, of no
+**The runtime** is a thin handler for each pillar and the platform (`crates/zendo-runtime/src/runtime/platform`, of no
 pillar): engine, terminal, test driver, file layer.
 
 **The folder is the place**: no list names the pillar of a module; only the user adds a pillar
@@ -64,7 +64,7 @@ folder.
 
 **`each_module_lives_in_one_place`** (unit test, `crates/zendo-checks/tests/governance`; verifies PILLAR-1)
 
-- Given the folders `crates/zendo-core/src/core` and `src/runtime`.
+- Given the folders `crates/zendo-core/src/core` and `crates/zendo-runtime/src/runtime`.
 - When the test reads the path of each module.
 - Then each module is in a place that PILLAR-1 allows.
 

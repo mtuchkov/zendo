@@ -16,7 +16,7 @@ sources:
 
 ADR 0028 splits zendo into a core that decides and a runtime that does, a hard and checked boundary
 (CORE-1). Inside each layer no boundary is visible: `crates/zendo-core/src/core` holds about sixty modules in one
-folder, and `src/runtime` about seventy.
+folder, and `crates/zendo-runtime/src/runtime` about seventy.
 
 The cost shows in `core::library::Library`: 38 fields, two unrelated halves (LCOM4 = 2 in
 `tests/app-graph.md`), and about 40 getters that the docs group reads. Nothing told a maintainer
@@ -48,7 +48,7 @@ Option B.
 - **The runtime is the platform plus a thin handler for each pillar; the core is the pillars plus
   the root and `shared`.** The root is the common parent of the pillars (COMP-3, COMP-7).
 - **The folder is the mapping.** A module of a pillar lives in `crates/zendo-core/src/core/<pillar>/` or
-  `src/runtime/<pillar>/`; the platform lives in `src/runtime/platform/`. No list names the pillar
+  `crates/zendo-runtime/src/runtime/<pillar>/`; the platform lives in `crates/zendo-runtime/src/runtime/platform/`. No list names the pillar
   of a module. A new pillar is a new folder, so it is a change of the project structure, which only
   the user approves.
 - **Typed answers follow the pillars (ADR 0043).** A handler answers only the owner of its pillar;
@@ -93,8 +93,8 @@ Each guard is a check, not a rule in prose.
 - A specification, `docs/zendo/internals/pillars.md`, beside `core-and-runtime.md`, places each
   module and states the requirements of the guards and the charters. Its acceptance tests are the
   governance tests of the folders and of the charters.
-- The project structure gains `crates/zendo-core/src/core/<pillar>/`, `src/runtime/platform/` and
-  `src/runtime/<pillar>/`, with the approval of the user of the exact change. The moves are pure,
+- The project structure gains `crates/zendo-core/src/core/<pillar>/`, `crates/zendo-runtime/src/runtime/platform/` and
+  `crates/zendo-runtime/src/runtime/<pillar>/`, with the approval of the user of the exact change. The moves are pure,
   one pull request per pillar, and no number of `tests/graph-baseline.toml` rises.
 - #301 changes its criterion: the pillars first; the graph of cohesion checks the groups inside a
   pillar; a parent of the TEA only where its leaves exchange messages.

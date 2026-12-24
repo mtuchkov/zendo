@@ -4,7 +4,7 @@ date: "2026-11-18"
 sources:
   - "The user, 2026-11-18, in chat: the sessions hand off work and ask each other through zendo and the MCP server `zendo`; channels for one, many and all sessions; questions and tasks with answers and statuses; posts about shared resources with a lease that another session can ask about, and a tombstone when the owner is dead; persistence is good; the board shall work with more than one zendo process."
   - "../../zendo/board.md, board-posts.md, board-leases.md, board-watch.md (BOARD-1 to BOARD-35)"
-  - "src/mcp/mod.rs: `zendo mcp --session N` is a stdio process that the agent starts; it has no connection to the zendo process."
+  - "crates/zendo-runtime/src/mcp/mod.rs: `zendo mcp --session N` is a stdio process that the agent starts; it has no connection to the zendo process."
   - "../../zendo/cli-messages.md (CLIMSG-2): the hooks of Claude Code append lines to a file, and zendo reads them on each tick."
   - "ADR 0003 (state in the repository), ADR 0009 (no UI stalls), ADR 0016 (process tree), ADR 0022 (one daemon for each user)"
 ---

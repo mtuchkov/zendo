@@ -192,8 +192,9 @@ WHERE a decision needs the state of several components, the agent shall use a pa
 
 - The core shall do no IO (CORE-1): no file, process, network, clock, thread, channel or terminal
   call. An effect is a `Cmd` that the runtime performs; its result comes back as a `Msg`.
-- New code that does IO shall live in `src/runtime`, or in a module that only the runtime calls.
-  It shall not live in a module that holds a model, also where older code does so (`src/docs`).
+- New code that does IO shall live in `crates/zendo-runtime/src/runtime`, or in a module that only
+  the runtime calls. It shall not live in a module that holds a model, also where older code does
+  so (`crates/zendo-runtime/src/docs`).
 - The model shall be data only (MODEL-2), and only `update` shall change it, as the response to a
   message (MODEL-3). The model shall hold no handle, lock, cell or atomic.
 - A module that owns state shall keep the fields of its model, and of the state that the model

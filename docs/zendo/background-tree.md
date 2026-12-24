@@ -35,6 +35,6 @@ zendo counts only a process group in which a shell or the background terminal of
 | BG-13 | State     | While no command step runs, the last command step started more than 10 s ago, and the background line shows no process, the system shall not read the process tree. | User, 2026-11-18; ADR 0023 |
 | BG-14 | Ubiquitous | The system shall find the background processes without a start of a program, without a list of the other processes of the computer, and without a signal other than the stop of a group (BG-3, BG-9). | User, 2026-11-18; ADR 0023 |
 
-Tests: `a_group_without_a_shell_does_not_count` (BG-5) in `src/procs/procs_tests.rs`;
+Tests: `a_group_without_a_shell_does_not_count` (BG-5) in `crates/zendo-runtime/src/procs/procs_tests.rs`;
 `the_tree_is_read_only_around_commands` (BG-13) in `crates/zendo-core/src/core/app/background_app_tests.rs`;
-`a_group_runs_while_its_leader_runs` (BG-10, BG-14) in `src/procs/linux_tests.rs`.
+`a_group_runs_while_its_leader_runs` (BG-10, BG-14) in `crates/zendo-runtime/src/procs/linux_tests.rs`.

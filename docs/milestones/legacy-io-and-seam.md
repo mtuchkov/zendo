@@ -22,7 +22,7 @@ In scope:
 
 - The types and the pure functions that the core takes from `docs`, `setup`, `agent`, `lsp`,
   `session`, `board`, `procs` and `telemetry` move into the component that owns them, or into
-  `core::shared`; their IO stays in its module or moves to `src/runtime` (CORE-1).
+  `core::shared`; their IO stays in its module or moves to `crates/zendo-runtime/src/runtime` (CORE-1).
 - The runtime calls the core only through `init`, `update`, the view, the subscriptions and the
   queries: free functions that read a model and change nothing (CORE-3). The exit, the loop and
   the test driver send messages; a request of the runtime, such as to open a file or to end a
@@ -53,8 +53,8 @@ Each key only goes down; each pull request lowers its numbers in the same commit
 | Key | Baseline | Counts | Start | Target |
 | --- | -------- | ------ | ----: | -----: |
 | `graph_core_to_io` | `tests/graph-baseline.toml` | Distinct pairs from `crates/zendo-core/src/core` into the modules that do IO (CORE-1). | 371 | 0 |
-| `tea_runtime_past_update` | `tests/graph-baseline.toml` | Paths of the program files of `src/runtime` into the core past the seam (CORE-3). | 38 | 0 |
-| `tea_tests_past_update` | `tests/graph-baseline.toml` | Calls of free functions of the core past the same seam in the unit tests of `src/runtime` and in the integration tests of `tests/`; a helper of the core that reads no model counts, a type or a constant counts not (CORE-3). | 159 | 0 |
+| `tea_runtime_past_update` | `tests/graph-baseline.toml` | Paths of the program files of `crates/zendo-runtime/src/runtime` into the core past the seam (CORE-3). | 38 | 0 |
+| `tea_tests_past_update` | `tests/graph-baseline.toml` | Calls of free functions of the core past the same seam in the unit tests of `crates/zendo-runtime/src/runtime` and in the integration tests of `tests/`; a helper of the core that reads no model counts, a type or a constant counts not (CORE-3). | 159 | 0 |
 | `parent_doors` | `tests/core-baseline.toml` | Public fields of the parents and their functions that give a `&mut` (COMP-11). | 26 | 2 |
 
 `crates/zendo-checks/tests/governance/app_graph.rs` computes the three keys of the graph, and

@@ -12,7 +12,7 @@ sources:
 
 zendo must let the user work with Claude on the open file: ask, get answers as a stream, and allow or
 discard each edit. Claude must use the Claude Code login that the user already has. The user must
-be able to continue a thread in Claude Code. The connection is in `src/agent/`; the rest of zendo
+be able to continue a thread in Claude Code. The connection is in `crates/zendo-runtime/src/agent/`; the rest of zendo
 sees only commands and events.
 
 ## Options

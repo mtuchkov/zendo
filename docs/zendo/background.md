@@ -85,7 +85,7 @@ starts real child processes in a folder of its own.
 - When the user presses the quit key again.
 - Then zendo stops the process and quits.
 
-Detailed tests: `a_group_runs_while_its_leader_runs` (BG-10, BG-14) in `src/procs/linux_tests.rs`.
+Detailed tests: `a_group_runs_while_its_leader_runs` (BG-10, BG-14) in `crates/zendo-runtime/src/procs/linux_tests.rs`.
 
 ## Detailed requirements
 

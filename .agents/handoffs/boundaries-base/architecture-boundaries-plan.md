@@ -181,6 +181,8 @@ Each step is one pull request, stacked on the one before, that leaves zendo work
 - **C5. `zendo-core` and `zendo-runtime`.** Pure `git mv`, in two pull requests. The root re-exports
   the old names, so the tests in `tests/` (630 uses of `zendo::core`) do not change.
   *Done when* the full CI, the install script and the performance check pass.
+  *Follow-up from C5:* the unit tests of the runtime that start `git` or `sh` move to the root
+  `tests/`, as ADR 0049 (Tests) says; C5 left them beside their code.
 - **K1. Own key types in base** (after C5; it may run with C6). Base defines plain key, modifier
   and mouse types of zendo, with no dependency. The conversion from the events of crossterm moves
   into the runtime: one seam function where the terminal is read. The keymap and the input of the

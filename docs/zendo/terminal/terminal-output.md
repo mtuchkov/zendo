@@ -92,7 +92,7 @@ TERM-33).
 `a_block_of_three_lines_in_zsh_leaves_no_empty_lines`, `a_joined_block_of_three_lines_leaves_no_echo`,
 `a_wrapped_joined_block_leaves_no_echo`, `a_block_after_a_prompt_with_no_space_leaves_no_echo`,
 `marks_without_c_leave_no_echo_of_a_block` and `a_c_mark_leaves_the_output_of_a_block_as_it_is` in
-`src/session/output_tests.rs` verify TERM-78; `an_output_equal_to_the_end_of_the_command_stays`,
+`crates/zendo-runtime/src/session/output_tests.rs` verify TERM-78; `an_output_equal_to_the_end_of_the_command_stays`,
 `an_output_equal_to_a_line_of_the_block_stays`, `the_empty_lines_of_a_joined_block_in_zsh_stay`,
 `a_progress_row_that_is_not_the_end_of_the_command_stays` and
 `a_progress_row_with_no_space_that_is_not_the_end_of_the_command_stays` verify its limit with

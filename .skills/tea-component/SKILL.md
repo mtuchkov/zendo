@@ -113,7 +113,7 @@ rule 3): no key counts a variant of a parent that wraps no message of a child.
 The component asks with an out-message that carries its command type (`lsp::Out::Do(LspCmd)`); each
 parent passes it up in its own `Out` (`agent::Out::Board(board_link::Out)`,
 `codenav::Out::Ask(codenav::Cmd::Lsp(c))`), and the root turns it into one variant of its `Cmd`
-(`Cmd::Code(c)`). `src/runtime/platform/perform.rs` gives that variant to one function for the
+(`Cmd::Code(c)`). `crates/zendo-runtime/src/runtime/platform/perform.rs` gives that variant to one function for the
 owner, which answers with one variant of the root `Msg` (`Msg::code(lsp::News)`).
 Where the runtime needs data that only the root holds (`app.cfg`), the root variant carries it as a
 field beside the child's command (`Cmd::Tips { ask, layers }`); the child does not name the type of
@@ -128,18 +128,18 @@ down, each parent wrapping it in the message of its child
 
 Keys:
 
-- `tea_runtime_past_update` (CORE-3) counts a path of `src/runtime` into the core past the
+- `tea_runtime_past_update` (CORE-3) counts a path of `crates/zendo-runtime/src/runtime` into the core past the
   messages, the commands, the subscriptions with what they carry, the seam and the queries.
 - `tea_tests_past_update` (CORE-3) counts the calls of free functions of the core past that seam
-  in the unit tests of `src/runtime` and in the integration tests of `tests/`: a test of the
+  in the unit tests of `crates/zendo-runtime/src/runtime` and in the integration tests of `tests/`: a test of the
   component sends its message or presses the key of the user, and reads the model through a query.
-- `graph_cross_edges` (COMP-2, CORE-1) counts an edge of `src/runtime` into the core past that
+- `graph_cross_edges` (COMP-2, CORE-1) counts an edge of `crates/zendo-runtime/src/runtime` into the core past that
   seam; the command and the answer of the component add none.
 
 A command that a service of the runtime takes (`Music`, `Term`, `Find`, the send of `Lsp`) goes
-through `Services::take` in `src/runtime/platform/services.rs`, which gives it to the one function
+through `Services::take` in `crates/zendo-runtime/src/runtime/platform/services.rs`, which gives it to the one function
 of its owner; `perform.rs` keeps an arm with no answer for it. A helper of the test driver for the
-component (such as `music_msg` in `src/runtime/platform/driver_msgs.rs`) calls no function of the
+component (such as `music_msg` in `crates/zendo-runtime/src/runtime/platform/driver_msgs.rs`) calls no function of the
 core: it sends `Msg::<Name>(…)` with `send`, and the line of `tea_runtime_past_update` goes. A
 request of the driver with no key (open a file, end a visit) is a message of the child that owns the
 work, which passes it up to the root; a message of a child of the docs group goes in plain data
@@ -159,7 +159,7 @@ A variant that moves or gets a new name changes these places with it:
   `crates/zendo-checks/tests/governance/core_update.rs`, the list of the answers of the runtime with their reason; the
   list stays in alphabetical order, so a new name goes to its place;
 - the kind of the message in `crates/zendo-core/src/core/app/msg_kind.rs`;
-- `STARTS` in `src/runtime/platform/terminal_scenario_tests.rs`, the answers of the start, by that
+- `STARTS` in `crates/zendo-runtime/src/runtime/platform/terminal_scenario_tests.rs`, the answers of the start, by that
   kind;
 - `crates/zendo-core/src/core/app/cmd_order.rs`, the lane of each command;
 - each test that sends the old variant: `cargo build --tests` names them.
@@ -204,7 +204,7 @@ pillars of #363 (ADR 0045) come next under these rules.
 
 1. Run `cargo nextest run -p zendo-checks --test governance the_numbers_of_the_graph`. A failure names each new
    item with its place and its fix: fix it in the code, and run again until no item is new.
-   A type that moves between two top modules of `src/` (into the core from `src/docs`, say) can
+   A type that moves between two top modules of `src/` (into the core from `crates/zendo-runtime/src/docs`, say) can
    show new items while the count of the key goes down: the modules that use the type now name
    its new home. Move the rest that uses it as well. Or, when no key goes up, keep the change:
    name each new item in the pull request, and create an issue for the move that stays (type,

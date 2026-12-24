@@ -69,7 +69,7 @@ lock for each frame, as the first writer did.
 
 ## Consequences
 
-- `src/runtime/platform/tty.rs` holds the shared terminal (`Shared`, `Given`), the open file of the
+- `crates/zendo-runtime/src/runtime/platform/tty.rs` holds the shared terminal (`Shared`, `Given`), the open file of the
   writer (`Tty`), the output (`Out`) and the choice of the two holds (`Hold::EachWrite` for the
   terminal of its own, `Hold::EachFrame` for the fallback).
 - The bytes of the loop between frames (the clipboard, the bell, the shape of the cursor) go

@@ -33,7 +33,7 @@ Phase 0 is this document and the two decision records.
 
 Out of scope, each in a milestone of its own:
 
-- Phase 3: the IO of the modules that hold a model moves to `src/runtime`, and the runtime calls
+- Phase 3: the IO of the modules that hold a model moves to `crates/zendo-runtime/src/runtime`, and the runtime calls
   the core only through `update` and the read-only queries. The keys of
   [its milestone](legacy-io-and-seam.md), in `tests/graph-baseline.toml` and
   `tests/core-baseline.toml`, count what is left. It starts when phase 2 is complete.
@@ -106,7 +106,7 @@ The milestone is accepted when:
 
 Issue #177 closes when phases 0 to 6 are complete, phase 3 with its keys at the targets of its
 milestone, and each side item has an issue: the layout in `step.rs` (#160), the features of
-`tokio`, the locks of `src/agent/acp.rs`, a Cargo feature for the music (`cpal`), and the milestone
+`tokio`, the locks of `crates/zendo-runtime/src/agent/acp.rs`, a Cargo feature for the music (`cpal`), and the milestone
 of phase 3.
 
 ## Open items

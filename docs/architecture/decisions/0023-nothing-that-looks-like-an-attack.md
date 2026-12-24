@@ -69,7 +69,7 @@ The user chose the third option on 2026-11-18.
 ## Verification
 
 - `zendo_reads_no_credential_of_another_program` (NAMES-22) and the tests of `claude -p` in
-  `src/agent/api/`, and the mock `claude` of `tests/common/claude.rs` for the names, the titles and
+  `crates/zendo-runtime/src/agent/api/`, and the mock `claude` of `tests/common/claude.rs` for the names, the titles and
   the key hints.
 - `the_tree_is_read_only_around_commands` (BG-13), `a_group_runs_while_its_leader_runs` (BG-10,
   BG-14), and the tests of `tests/sessions_term/background.rs`.

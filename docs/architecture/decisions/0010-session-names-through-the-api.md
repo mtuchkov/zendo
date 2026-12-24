@@ -84,6 +84,6 @@ Accepted: the direct API with a fallback to the throwaway session.
   `the_openai_api_names_a_codex_session`, `a_pasted_image_gets_its_name_from_the_api` with a mock
   HTTP server; the other tests cover the fallback.
 - `tests/sessions_term/session_names.rs`: `claude_p_names_a_claude_session` with a mock `claude`.
-- `src/agent/api/api_tests.rs`: the choice of the API and of the credential, the `ant` token, the
+- `crates/zendo-runtime/src/agent/api/api_tests.rs`: the choice of the API and of the credential, the `ant` token, the
   bodies of the requests, the parse of the answers, and the model names.
-- `src/agent/api/cli_tests.rs`: the flags of `claude -p`, its input line, its login, its result.
+- `crates/zendo-runtime/src/agent/api/cli_tests.rs`: the flags of `claude -p`, its input line, its login, its result.

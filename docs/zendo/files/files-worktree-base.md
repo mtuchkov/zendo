@@ -85,7 +85,7 @@ FILES-94, FILES-95)
 | FILES-99 | Unwanted   | If the typed name is not a valid name of a branch, or is a revision that is not a branch or a tag, then the system shall show that in the base window and shall not run the fetch. | Design |
 | FILES-100 | Ubiquitous | The system shall use the chosen base of a checkout in place of the base of FILES-27 and FILES-81, in the worktree changed view and in the worktree recap of FILES-28. | Design |
 
-Tests that verify detailed requirements, in `src/runtime/docs/tree_git_base_tests.rs`:
+Tests that verify detailed requirements, in `crates/zendo-runtime/src/runtime/docs/tree_git_base_tests.rs`:
 `a_branch_of_origin_is_fetched_into_a_local_branch` (FILES-95, FILES-98),
 `no_choice_counts_from_main_or_origin_main` (FILES-97),
 `a_rev_expression_or_an_invalid_name_is_no_branch` (FILES-99), and

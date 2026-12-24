@@ -41,7 +41,7 @@ Tests that verify detailed requirements: `bash_starts_as_it_is`, `zsh_starts_as_
 `a_b_mark_without_c_ends_when_the_terminal_is_quiet`, `an_a_mark_in_the_output_ends_the_command`,
 `a_b_mark_in_the_output_ends_the_command` and
 `marks_without_c_end_a_quiet_command_and_a_late_d_gives_the_exit_code` in
-`src/session/output_tests.rs`, and `a_shell_gets_no_vte_version` in `src/session/pty_tests.rs`
+`crates/zendo-runtime/src/session/output_tests.rs`, and `a_shell_gets_no_vte_version` in `crates/zendo-runtime/src/session/pty_tests.rs`
 (TERM-27, TERM-74 to TERM-76).
 
 ## History

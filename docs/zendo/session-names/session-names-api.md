@@ -76,7 +76,7 @@ verify NAMES-15, FLOAT-18, FLOAT-19)
 - Then the mock `claude` gets one question for the title, the title goes into the float or the file,
   and the agent does not start.
 
-**`zendo_reads_no_credential_of_another_program`** (unit test in `src/agent/api/api_tests.rs`;
+**`zendo_reads_no_credential_of_another_program`** (unit test in `crates/zendo-runtime/src/agent/api/api_tests.rs`;
 verifies NAMES-22)
 
 - Given `ant` and `claude` on the `PATH`.
@@ -93,5 +93,5 @@ The other tests of session names and titles cover the fallback of NAMES-16.
 | NAMES-19 | Unwanted | If `claude -p` answers with an error, then the system shall show the error once in the flash line and ask again by NAMES-10. | Design |
 
 Tests: `an_error_of_the_light_model_shows_once` in `tests/sessions_term/session_names.rs`
-(NAMES-19); the choice of the light model and NAMES-18 in `src/agent/api/api_tests.rs`; the flags,
-the login and the result of `claude -p` in `src/agent/api/cli_tests.rs`.
+(NAMES-19); the choice of the light model and NAMES-18 in `crates/zendo-runtime/src/agent/api/api_tests.rs`; the flags,
+the login and the result of `claude -p` in `crates/zendo-runtime/src/agent/api/cli_tests.rs`.

@@ -1,7 +1,7 @@
 ---
 status: "draft"
 date: "2026-12-23"
-note: "Auto-approved for the final review of the user: the word of the user of 2026-12-23 is that nothing waits for the user before the acceptance. Step C0 of the plan of real boundaries (#177); D3 (a crate below the core) and D4 (the top folder `crates/`) taken with their defaults on the word of the user of 2026-12-23. It changes the layers of ADR 0045 and the crates of #191; see Consequences. The rules of the test-only items and of the tests that start a program came with step C3, 2026-12-24, on the same word."
+note: "Auto-approved for the final review of the user: the word of the user of 2026-12-23 is that nothing waits for the user before the acceptance. Step C0 of the plan of real boundaries (#177); D3 (a crate below the core) and D4 (the top folder `crates/`) taken with their defaults on the word of the user of 2026-12-23. It changes the layers of ADR 0045 and the crates of #191; see Consequences. The rules of the test-only items and of the tests that start a program came with step C3, 2026-12-24, on the same word; the version from `main`, the build values in doctor, the files in memory of the tests of the core, the end of the guard of the layers and the timings of C5 came with step C5, 2026-12-24, on the same word."
 sources:
   - "The user, 2026-12-23: the plan of real boundaries, decisions D3, D4, D5 and D7; nothing waits for the user before the acceptance"
   - "#191 (the plan of the workspace, findings F1 to F11, decisions U1 to U8)"
@@ -19,15 +19,15 @@ sources:
 zendo is one crate. 15 of its top modules form one cycle, and only source checks hold the boundary
 of ADR 0028: a wrong `use` builds. The libraries name `core` mostly for `core::shared`.
 
-A one-line edit rebuilds the whole crate. Method: own target, `CARGO_INCREMENTAL=0`, warm; one
-string literal changed in `src/text/answers.rs`, `crates/zendo-core/src/core/app/chat.rs` or
-`src/runtime/docs/large_save.rs`; best of three; a busy machine:
+A one-line edit rebuilds the whole crate. Method (C0 details): own target, `CARGO_INCREMENTAL=0`,
+warm; one literal changed; best of three of `cargo check` and `cargo nextest run --no-run`; a busy
+machine; one crate at C0, the crates at C5:
 
-| One-line edit in | `cargo check` | `cargo nextest run --no-run` |
-| ---------------- | ------------: | ---------------------------: |
-| `src/text`       | 10.8 s        | 53.4 s                       |
-| `crates/zendo-core/src/core`       | 10.6 s        | 54.3 s                       |
-| `src/runtime`    | 11.6 s        | 62.0 s                       |
+| One-line edit in | check, C0 | no-run, C0 | check, C5 | no-run, C5 |
+| ---------------- | --------: | ---------: | --------: | ---------: |
+| `text`           | 10.8 s    | 53.4 s     | 9.7 s     | 32.8 s     |
+| `core`           | 10.6 s    | 54.3 s     | 7.2 s     | 28.1 s     |
+| `runtime`        | 11.6 s    | 62.0 s     | 3.4 s     | 19.2 s     |
 
 ## Options
 
@@ -56,17 +56,17 @@ Option C, a proposal for the review of the user. D is decided again after the se
 
 The crates shall live in `crates/<name>/`, each with only the normal zendo dependencies of its
 row; any crate may take `zendo-test-support` as a dev-dependency. `zendo-base` and `zendo-core`
-shall have no direct normal dependency on an IO crate (U6 of #191), such as `tokio` or `rustix`.
-Exception: through ratatui, base takes the key and mouse event types of crossterm, which brings
-rustix, libc and mio; its clippy file forbids their calls. Event types of zendo, converted in the
-runtime, would remove them (a seam of C4).
+shall have no direct normal dependency on an IO crate (U6 of #191).
+Exception: base takes the event types of crossterm through ratatui; its clippy file forbids their
+calls.
 
 ### Version and build values
 
 The version of the root package shall stay the one version of zendo. A member crate shall have the
 version `0.0.0` and `publish = false`, and shall not read `CARGO_PKG_VERSION` or a build value
-(`ZENDO_*` of `build.rs`). The root shall read them and pass them down: to the runtime at start,
-and to the core in `Machine` (CORE-6).
+(`ZENDO_*` of `build.rs`). The root shall read them and pass them down: to the runtime at start
+(`main` gives the version to each service), and to the core in `Machine` (CORE-6).
+The build values are in `setup::doctor::version`.
 
 ### Visibility
 
@@ -74,42 +74,39 @@ and to the core in `Machine` (CORE-6).
 - The public interface of `zendo-core` shall be what the runtime calls (C4): `init`, `update`,
   the subscriptions, the view, the wake, read-only queries and the value types of `Msg`, `Cmd` and
   the config; a model stays opaque (ADR 0048).
-- If it needs more than a quarter of the 784 `pub(crate)` lines of the core, the move shall stop
-  for the user.
-- The root `lib.rs` and `zendo-core` shall re-export each moved module by name, never a glob
-  (#304), and a crate shall keep the module paths of the root (`zendo_base::core::shared`), so
-  that the paths of `tests/` stay.
+- The root shall re-export each moved module by name, never a glob (#304), and a crate shall keep
+  the module paths of the root, so that the paths of `tests/` stay.
 
 ### Tests
 
 - A unit test shall stay beside its code and may use its crate, the crates below, and
   `zendo-test-support`; a test that uses a higher layer moves up (C1).
-- The integration tests and the snapshots shall stay in the root `tests/`, beside the mocks.
+- The integration tests and the snapshots shall stay in the root `tests/`.
 - The checks shall run from `zendo-checks` in the root `cargo test`.
 - A crate shall have no test-only item that a crate above needs: a budget count is always on (it
   is no state); a test helper for its types is in its module `testing`, behind its feature
-  `testing`, which only a dev-dependency turns on; a shipped enum has no test-only variant.
+  `testing`, which only a dev-dependency turns on (`core::app::testing`, `atomic::meet_halfway`);
+  a shipped enum has no test-only variant.
+- A test of the core keeps its files in memory (`docs::fake_disk`).
 - A test that starts a program, such as `git` or `sh`, shall be in the root `tests/`.
 
 ### The standard library
 
-`zendo-base` and `zendo-core` shall each have a `clippy.toml` whose `disallowed-methods` and
-`disallowed-types` forbid the files, processes, threads, the clock (also `chrono`), the
-environment, the network, the standard streams and the terminal (crossterm, ratatui), also in their
-tests, with no `allow`: a test
-reaches them only through `zendo-test-support`. Each file shall repeat the root keys, as clippy
-reads only the nearest one.
+`zendo-base` and `zendo-core` shall each have a `clippy.toml` that forbids the files, processes,
+threads, the clock (also `chrono`), the environment, the network, the standard streams and the
+terminal (crossterm, ratatui), also in their tests, with no `allow`: a test reaches them only
+through `zendo-test-support`. Each file shall repeat the root keys.
 
 ## Consequences
 
 - **ADR 0045** gets a draft revision: a layer below the core, its pillars under `crates/`.
-- **#191**: text, `keys` and `shared` go to base; `zendo-test-folder` becomes
-  `zendo-test-support`; C0 to C7 replace P1 to W4.
+- **#191**: base takes text, `keys` and `shared`; C0 to C7 replace P1 to W4.
 - **ADR 0041** stays: only the root has a version.
 - The paths in the code, the checks and `AGENTS.md` follow each move; the project structure gains
   `crates/` (D4).
 - A source check that the compiler or clippy replaces goes with a planted mistake as proof (D5,
-  C6); the app graph stays.
+  C6); the app graph stays. The guard of the layers went at C5: `workspace.rs` checks the layer
+  table in `cargo metadata`.
 - Limitations: a call that no list names passes clippy.
 
 ## Verification

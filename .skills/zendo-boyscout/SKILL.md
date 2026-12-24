@@ -36,9 +36,9 @@ and `docs/zendo/internals/core-and-runtime.md`, and checks each changed file of 
 `tests/` against each rule of them. In particular:
 
 - CORE-1: the core makes no file, process, network, clock, thread, channel or terminal call, and
-  does not use the asynchronous runtime (tokio). New IO lives in `src/runtime`, or in a module that
+  does not use the asynchronous runtime (tokio). New IO lives in `crates/zendo-runtime/src/runtime`, or in a module that
   only the runtime calls, never in a module that holds a model, also where older code does so
-  (`src/docs`).
+  (`crates/zendo-runtime/src/docs`).
 - CORE-2, CORE-3: the core holds all the state and makes each decision; an effect leaves it as a
   `Cmd`, and its result comes back as a `Msg`. The runtime decides nothing: it calls a service only
   for a command or a subscription of the core, and gives each result to the core.
@@ -137,7 +137,7 @@ The details:
   pause their builds and tests, and check that no cargo runs (`ps`). Release the post at the end.
 - **The run.** `.githooks/perf-compare.sh origin/main <head>`. It builds each revision in a copy
   of its own with a target of its own (some GB under `$TMPDIR`), runs the perf tests of
-  `src/runtime/platform/terminal_perf_tests.rs` in a release build exactly three times
+  `crates/zendo-runtime/src/runtime/platform/terminal_perf_tests.rs` in a release build exactly three times
   (`ZENDO_PERF_RUNS=3`), and prints the part `[performance]`: for each step the reference, the
   gate, the longest cycle of `main` and of the head (the best of the three runs: the least longest
   cycle), the change, and the verdict of the head. Alone, without the variable, the test runs at
@@ -147,7 +147,7 @@ The details:
   test fits `main` and has the same table of references.
 - **The gate.** The reference of a step is its longest cycle on `main`, the best of three runs on
   a quiet machine, rounded up to the next whole millisecond (the table of
-  `src/runtime/platform/terminal_perf_reference_tests.rs`); the gate is the reference +20 %. The
+  `crates/zendo-runtime/src/runtime/platform/terminal_perf_reference_tests.rs`); the gate is the reference +20 %. The
   step `start`, the loop from its first commands up to its first frame after the data are loaded
   (for the transcript, after its events were applied), has no gate: the script prints its numbers
   apart, as information. The 8 ms of the budget and the 4 ms of a slow `update` are information
