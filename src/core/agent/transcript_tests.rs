@@ -426,6 +426,64 @@ fn the_question_of_the_agent_takes_the_choices_of_the_user() {
     ));
 }
 
+// COMP-4, ACT-4, ACT-5: the end of a turn closes the open question of the agent that the turn
+// asked: it waits no more, and a later choice of the user gives no answer for the agent. A question
+// of the board in the thread is no question of the turn, and still waits (BOARD-10).
+#[test]
+fn the_end_of_a_turn_closes_its_open_question() {
+    use crate::core::shared::agent::Question;
+    let q = Question {
+        field: "f".into(),
+        text: "which".into(),
+        choices: vec![("a".into(), "A".into())],
+        many: false,
+        other: None,
+    };
+    let at = testing::now();
+    let ask = |th: &mut Threads, a: app::Ask| {
+        let item = Item::Question(Box::new(a));
+        update(
+            th,
+            Msg::Item {
+                key: "k".into(),
+                item,
+            },
+            at,
+        )
+    };
+    let end = |th: &mut Threads| {
+        let stop = "end_turn".to_string();
+        let msg = Msg::TurnEnd {
+            key: "k".into(),
+            stop,
+            held: false,
+        };
+        update(th, msg, at)
+    };
+    let choose = |th: &mut Threads, choice| {
+        let msg = Msg::Choose {
+            key: "k".into(),
+            choice,
+        };
+        update(th, msg, at)
+    };
+    let mut th = Threads::default();
+    ask(&mut th, app::Ask::in_turn(4, vec![q.clone()]));
+    end(&mut th);
+    assert!(
+        th.get("k").unwrap().asking().is_none(),
+        "the question of the turn waits no more"
+    );
+    let late = choose(&mut th, Choice::Answer(String::new()));
+    assert!(late.is_empty(), "no answer after the turn: {late:?}");
+    ask(&mut th, app::Ask::new(9, vec![q]));
+    end(&mut th);
+    assert!(
+        th.get("k").unwrap().asking().is_some(),
+        "the question of the board waits"
+    );
+}
+
 // RESP-1: a question gets its number when it comes: an idle one goes with it, the ones that wait
 // in the queue keep theirs when they leave it, and a question sent at once gets one too (the
 // review of S12 step 5, P14-8).

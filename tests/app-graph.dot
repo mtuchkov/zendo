@@ -4494,11 +4494,13 @@ digraph app {
   }
   "agent::acp::Shared" -> "agent::conn::Caps" [label="reads"];
   "agent::acp::Shared" -> "agent::conn::Caps" [label="uses"];
+  "agent::acp::Shared" -> "agent::questions::fn" [label="uses"];
   "agent::acp::Shared" -> "agent::settings::fn" [label="uses"];
   "agent::acp::Shared" -> "agent::settings::Setting" [label="has"];
   "agent::acp::Shared" -> "agent::settings::Setting" [label="uses"];
   "agent::acp::Shared" -> "agent::settings::Action" [label="uses"];
   "agent::acp::Shared" -> "core::shared::agent::questions::Pick" [label="has"];
+  "agent::acp::Shared" -> "core::shared::agent::questions::Pick" [label="uses"];
   "agent::acp::Shared" -> "core::shared::agent::Event" [label="has"];
   "agent::acp::Shared" -> "core::shared::agent::Event" [label="uses"];
   "agent::acp::Shared" -> "core::shared::agent::Command" [label="has"];
@@ -5315,6 +5317,7 @@ digraph app {
   "core::agent::titles::Out" -> "core::shared::title_job::TitleJob" [label="has"];
   "core::agent::transcript::ask::fn" -> "core::agent::transcript::ask::Choice" [label="uses"];
   "core::agent::transcript::ask::fn" -> "core::agent::transcript::thread::Thread" [label="reads"];
+  "core::agent::transcript::ask::fn" -> "core::agent::transcript::thread::Thread" [label="uses"];
   "core::agent::transcript::ask::fn" -> "core::agent::transcript::threads::Threads" [label="uses"];
   "core::agent::transcript::ask::fn" -> "core::agent::transcript::Out" [label="uses"];
   "core::agent::transcript::ask::fn" -> "core::shared::items::Items" [label="reads"];
@@ -5478,6 +5481,7 @@ digraph app {
   "core::agent::transcript::Out" -> "core::shared::agent::attach::Attachment" [label="has"];
   "core::agent::transcript::Out" -> "core::shared::agent::questions::Pick" [label="has"];
   "core::agent::transcript::Out" -> "core::shared::Outgoing" [label="has"];
+  "core::agent::transcript::fn" -> "core::agent::transcript::ask::fn" [label="uses"];
   "core::agent::transcript::fn" -> "core::agent::transcript::cli::fn" [label="uses"];
   "core::agent::transcript::fn" -> "core::agent::transcript::life::fn" [label="uses"];
   "core::agent::transcript::fn" -> "core::agent::transcript::thread::Thread" [label="reads"];

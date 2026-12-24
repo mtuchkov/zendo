@@ -1,7 +1,7 @@
 //! The question of the agent in a thread, and the steps of its turns, in the transcript
 //! (docs/zendo/activity.md: ACT-4, ACT-5, ACT-11; docs/zendo/interactivity.md: INTER-2): the user
 //! moves the cursor over the choices, picks, answers or cancels; a step opens or closes.
-use super::{Item, Out, Threads};
+use super::{Item, Out, Thread, Threads};
 use crate::core::shared::Ask;
 
 /// What the user does with the question of the agent that waits in a thread.
@@ -31,6 +31,20 @@ pub(super) fn choose(threads: &mut Threads, key: &str, choice: Choice) -> Option
             }
         })
         .flatten()
+}
+
+/// The turn of the thread `t` ended: its open question waits no more, as no answer reaches the
+/// agent after the turn (ACT-4). A question of no turn, such as one of the board, still waits.
+pub(super) fn close_in_turn(t: &mut Thread) {
+    let Some(at) = t.items.last_question() else {
+        return;
+    };
+    let of_turn = |it: &Item| matches!(it, Item::Question(a) if !a.done && a.in_turn);
+    t.items.change(at, of_turn, |it| {
+        if let Item::Question(a) = it {
+            a.done = true;
+        }
+    });
 }
 
 /// A question of the agent that waits for an answer.

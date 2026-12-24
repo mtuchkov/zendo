@@ -3,9 +3,6 @@ use super::{
     settings,
 };
 use agent_client_protocol::v1::schema::{SessionConfigOptionCategory, SessionConfigSelectOption};
-use std::collections::{HashMap, HashSet};
-use std::sync::Mutex;
-use std::sync::atomic::AtomicU64;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::sync::mpsc::unbounded_channel;
 
@@ -164,20 +161,7 @@ fn no_value_or_an_unknown_value_shows_the_values() {
 
 fn shared() -> (Shared, UnboundedReceiver<Event>) {
     let (events, rx) = unbounded_channel();
-    let s = Shared {
-        events,
-        keys: Mutex::new(HashMap::new()),
-        answers: Mutex::new(HashMap::new()),
-        replies: Mutex::new(HashMap::new()),
-        next: AtomicU64::new(1),
-        loading: Mutex::new(None),
-        commands: Mutex::new(None),
-        settings: Mutex::new(HashMap::new()),
-        listed: Mutex::new(Vec::new()),
-        read_only: Mutex::new(HashSet::new()),
-        forks: Mutex::new(HashSet::new()),
-    };
-    (s, rx)
+    (Shared::new(events), rx)
 }
 
 fn codex_options() -> Vec<SessionConfigOption> {

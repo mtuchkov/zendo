@@ -191,6 +191,8 @@ pub struct Ask {
     pub cursor: usize,
     /// The answer went to the agent, or the user cancelled the question.
     pub done: bool,
+    /// A question of the turn of its thread: the end of the turn closes it (ACT-4).
+    pub in_turn: bool,
 }
 
 impl Ask {
@@ -201,6 +203,15 @@ impl Ask {
             questions,
             picks,
             ..Default::default()
+        }
+    }
+
+    /// A question that the agent asks in the turn of its thread: the end of the turn closes it,
+    /// as no answer can reach the agent then (ACT-4).
+    pub fn in_turn(request: u64, questions: Vec<Question>) -> Self {
+        Ask {
+            in_turn: true,
+            ..Ask::new(request, questions)
         }
     }
 

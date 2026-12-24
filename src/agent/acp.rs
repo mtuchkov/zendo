@@ -16,9 +16,10 @@ pub(super) struct Shared {
     pub(super) events: UnboundedSender<Event>,
     /// Session id → note key.
     pub(super) keys: Mutex<HashMap<String, String>>,
-    pub(super) answers: Mutex<HashMap<u64, Answer>>,
-    /// The open questions of the agent and their replies (ACT-4).
-    pub(super) replies: Mutex<HashMap<u64, super::questions::Reply>>,
+    /// The open permission requests of the agent: the thread key of each, and its answer.
+    pub(super) answers: Mutex<HashMap<u64, (String, Answer)>>,
+    /// The open questions of the agent: the thread key of each, and its reply (ACT-4).
+    pub(super) replies: Mutex<HashMap<u64, (String, super::questions::Reply)>>,
     pub(super) next: AtomicU64,
     /// While a session is loading, its replayed messages carry this key.
     pub(super) loading: Mutex<Option<String>>,
@@ -36,6 +37,23 @@ pub(super) struct Shared {
 }
 
 impl Shared {
+    /// The state of a connection whose events go to `events`, before the agent opens a session.
+    pub(super) fn new(events: UnboundedSender<Event>) -> Self {
+        Shared {
+            events,
+            keys: Mutex::new(HashMap::new()),
+            answers: Mutex::new(HashMap::new()),
+            replies: Mutex::new(HashMap::new()),
+            next: AtomicU64::new(1),
+            loading: Mutex::new(None),
+            commands: Mutex::new(None),
+            settings: Mutex::new(HashMap::new()),
+            listed: Mutex::new(Vec::new()),
+            read_only: Mutex::new(HashSet::new()),
+            forks: Mutex::new(HashSet::new()),
+        }
+    }
+
     pub(super) fn key_of(&self, id: &SessionId) -> String {
         let id = id.0.to_string();
         if let Some(k) = self.keys.lock().unwrap().get(&id) {
@@ -133,7 +151,8 @@ fn on_permission(
             option.map(Into::into),
         )));
     });
-    s.answers.lock().unwrap().insert(request, answer);
+    let entry = (key.clone(), answer);
+    s.answers.lock().unwrap().insert(request, entry);
     s.emit(Event::Permission {
         key,
         request,

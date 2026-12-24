@@ -1,13 +1,14 @@
 //! The questions of the agent: a form of ACP elicitation as questions with choices, and the picks of
 //! the user as the content of the form (docs/zendo/activity.md: ACT-4).
-use super::{Event, Ordering, Shared};
+use super::{Answer, Event, Ordering, Shared};
 use crate::core::shared::agent::{Pick, Question};
 use agent_client_protocol::v1::schema::{
     CreateElicitationRequest, CreateElicitationResponse, ElicitationAcceptAction,
     ElicitationAction, ElicitationContentValue, ElicitationMode, ElicitationPropertySchema,
     ElicitationSchema, ElicitationScope, EnumOption, MultiSelectItems,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Mutex;
 
 /// The reply to a question of the agent: the picks, or `None` to cancel it.
 pub(super) type Reply = Box<dyn FnOnce(Option<Vec<Pick>>) + Send>;
@@ -153,12 +154,42 @@ pub(super) fn ask(
         };
         respond(CreateElicitationResponse::new(action));
     });
-    s.replies.lock().unwrap().insert(request, reply);
+    s.replies
+        .lock()
+        .unwrap()
+        .insert(request, (key.clone(), reply));
     s.emit(Event::Question {
         key,
         request,
         questions,
     });
+}
+
+impl Shared {
+    /// The turn of the thread `key` ended or is cancelled: each question and each permission
+    /// request of the agent that waits in it is answered as cancelled, as ACP requires after
+    /// `session/cancel`, and goes, so that a late answer of the user does not reach the agent
+    /// (ACT-4).
+    pub(super) fn drop_waiting(&self, key: &str) {
+        let replies: Vec<Reply> = take_of(&self.replies, key);
+        let answers: Vec<Answer> = take_of(&self.answers, key);
+        replies.into_iter().for_each(|reply| reply(None));
+        answers.into_iter().for_each(|answer| answer(None));
+    }
+}
+
+/// The entries of the thread `key` leave `map`; the lock is free again when they come back.
+fn take_of<T>(map: &Mutex<HashMap<u64, (String, T)>>, key: &str) -> Vec<T> {
+    let mut map = map.lock().unwrap();
+    let ids: Vec<u64> = map
+        .iter()
+        .filter(|(_, (k, _))| k == key)
+        .map(|(id, _)| *id)
+        .collect();
+    ids.iter()
+        .filter_map(|id| map.remove(id))
+        .map(|(_, value)| value)
+        .collect()
 }
 
 #[cfg(test)]

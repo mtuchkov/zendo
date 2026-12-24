@@ -32,7 +32,7 @@ use agent_client_protocol::v1::schema::{
     ToolCallContent, ToolKind,
 };
 use agent_client_protocol::{AcpAgent, Agent, Client};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
@@ -111,12 +111,14 @@ async fn apply(conn: &mut Conn, cmd: Cmd) -> Result<(), agent_client_protocol::E
         }
         Cmd::Open { key, known } => conn.open_thread(key, known).await?,
         Cmd::Answer { request, option } => {
-            if let Some(answer) = conn.shared.answers.lock().unwrap().remove(&request) {
+            let answer = conn.shared.answers.lock().unwrap().remove(&request);
+            if let Some((_, answer)) = answer {
                 answer(option);
             }
         }
         Cmd::Reply { request, picks } => {
-            if let Some(reply) = conn.shared.replies.lock().unwrap().remove(&request) {
+            let reply = conn.shared.replies.lock().unwrap().remove(&request);
+            if let Some((_, reply)) = reply {
                 reply(picks);
             }
         }
@@ -168,19 +170,7 @@ pub fn spawn(
 ) -> (AgentHandle, UnboundedReceiver<Event>) {
     let (tx, rx) = unbounded_channel();
     let (etx, erx) = unbounded_channel();
-    let shared = Arc::new(Shared {
-        events: etx,
-        keys: Mutex::new(HashMap::new()),
-        answers: Mutex::new(HashMap::new()),
-        replies: Mutex::new(HashMap::new()),
-        next: AtomicU64::new(1),
-        loading: Mutex::new(None),
-        commands: Mutex::new(None),
-        settings: Mutex::new(HashMap::new()),
-        listed: Mutex::new(Vec::new()),
-        read_only: Mutex::new(HashSet::new()),
-        forks: Mutex::new(HashSet::new()),
-    });
+    let shared = Arc::new(Shared::new(etx));
     tokio::spawn(async move {
         let s = shared.clone();
         let to_serve = shared.clone();

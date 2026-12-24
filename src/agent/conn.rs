@@ -32,7 +32,8 @@ pub(super) struct Conn {
 
 impl Shared {
     /// The end of a turn, or its error, for the app.
-    fn end_turn(&self, key: String, end: Result<PromptResponse, Error>) {
+    pub(super) fn end_turn(&self, key: String, end: Result<PromptResponse, Error>) {
+        self.drop_waiting(&key);
         match end {
             Ok(r) => self.emit(Event::TurnEnd {
                 key,
@@ -167,13 +168,16 @@ impl Conn {
         })
     }
 
+    /// The turn of the thread `key` stops: what waits in it is answered as cancelled (ACT-4).
     pub(super) fn cancel(&self, key: &str) -> Result<(), Error> {
-        match self.sessions.get(key) {
+        let sent = match self.sessions.get(key) {
             Some(id) => self
                 .cx
                 .send_notification(super::CancelNotification::new(id.clone())),
             None => Ok(()),
-        }
+        };
+        self.shared.drop_waiting(key);
+        sent
     }
 
     pub(super) async fn forget(&mut self, key: &str) {

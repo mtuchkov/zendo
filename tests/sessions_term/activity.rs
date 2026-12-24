@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 use zendo::core::app as core_app;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, attention, wake};
+use zendo::core::app::{Focus, Item, attention, wake};
 use zendo::core::shared::agent;
 use zendo::core::shared::agent::{Event, ToolInfo, ToolState};
 use zendo::runtime::platform::{Driver as App, clock};
@@ -207,6 +207,51 @@ async fn an_own_answer_goes_to_the_agent() {
     })
     .await;
     assert!(screen(&mut a).contains(r#"{"question_0_custom":"maybe later"}"#));
+    let _ = fs::remove_dir_all(&root);
+}
+
+// ACT-4, ACT-5: a question of the agent whose turn ended waits no more: the chat shows it with no
+// answer, and the text that the user sends then is a new question, not an answer to it.
+#[tokio::test]
+async fn a_question_whose_turn_ended_takes_no_answer() {
+    use ratatui::crossterm::event::KeyCode;
+    let root = repo("act-question-ended", &[]);
+    let mut a = app(&root);
+    a.open_panel();
+    a.focus_on(Focus::Claude);
+    let q = agent::Question {
+        field: "question_0".into(),
+        text: "Shall I go on?".into(),
+        choices: vec![("yes".into(), "Yes".into())],
+        ..Default::default()
+    };
+    a.on_agent(Event::Question {
+        key: session_key(0),
+        request: 1,
+        questions: vec![q],
+    });
+    let asking = |a: &App| {
+        query::agent(a)
+            .threads()
+            .get(&session_key(0))
+            .is_some_and(|t| t.asking().is_some())
+    };
+    assert!(asking(&a), "the question waits");
+    a.on_agent(Event::TurnEnd {
+        key: session_key(0),
+        stop: "cancelled".into(),
+    });
+    let s = screen(&mut a);
+    assert!(!asking(&a) && s.contains("→ no answer"), "{s}");
+    typ(&mut a, "go on");
+    key(&mut a, KeyCode::Enter);
+    let t = &query::agent(&a).threads()[&session_key(0)];
+    assert!(
+        t.items
+            .iter()
+            .any(|i| matches!(i, Item::User(q) if q == "go on")),
+        "a new question"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 

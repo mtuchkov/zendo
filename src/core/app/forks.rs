@@ -303,7 +303,7 @@ pub(crate) fn outside_asked(
         many: false,
         other: None,
     };
-    questions::on_question(app, cmds, key, Box::new(Ask::new(request, vec![q])));
+    questions::on_question(app, cmds, key, Box::new(Ask::in_turn(request, vec![q])));
 }
 
 /// A question about the checkouts failed, and the status bar shows it: its action waits no more,

@@ -6,6 +6,7 @@ use crate::core::app::cmd::Cmd;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::{ALL_KEY, ComposerMsg, chat, step};
+use crate::core::shared::agent::Event;
 use crate::testing;
 
 /// The ticket of the question for the number of a fork of agent session 0 among `cmds`.
@@ -197,4 +198,30 @@ fn a_failed_question_gives_the_typed_text_back() {
         "/new x",
         "the new thread goes back into the input"
     );
+}
+
+// FORK-10, ACT-4: the question of an edit of a fork outside its worktree is a question of the turn
+// of the fork: the end of the turn closes it, and no later pick goes to the agent.
+#[test]
+fn the_end_of_its_turn_closes_the_outside_question_of_a_fork() {
+    let mut app = tests::app();
+    let key = fork_tab(&mut app);
+    let choices = vec![("allow".to_string(), "Allow".to_string())];
+    step::run(&mut app, |app, cmds| {
+        let (title, request) = ("Edit /elsewhere/a.md".to_string(), side_chats::FORK_ASK + 1);
+        super::outside_asked(app, cmds, key.clone(), request, title, choices)
+    });
+    let asking = |app: &App| {
+        app.agent
+            .threads()
+            .get(&key)
+            .is_some_and(|t| t.asking().is_some())
+    };
+    assert!(asking(&app), "the question waits");
+    let ended = agent::Msg::Event(Event::TurnEnd {
+        key: key.clone(),
+        stop: "cancelled".into(),
+    });
+    step::update(&mut app, Msg::agent(ended), testing::now());
+    assert!(!asking(&app), "the end of the turn closes it");
 }

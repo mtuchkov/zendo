@@ -348,6 +348,7 @@ fn turn_end(threads: &mut Threads, key: String, stop: String, held: bool, now: A
     if stop == "cancelled" {
         t.push(Item::Info("stopped".into()), now.instant);
     }
+    ask::close_in_turn(t);
     let answered = Out::Answered {
         key: key.clone(),
         n: t.turn,

@@ -112,7 +112,7 @@ impl Agent {
                 questions,
             } => To::Root(Heard::Question {
                 key,
-                ask: Box::new(Ask::new(request, questions)),
+                ask: Box::new(Ask::in_turn(request, questions)),
             }),
             Event::Tool {
                 key,
