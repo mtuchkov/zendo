@@ -43,6 +43,6 @@ The color is the background of the active tab, and the ink of a tab that is not 
 | TABS-23 | Ubiquitous | The system shall define a foreign color in each theme, other than the danger color. | User, 2026-12-10 |
 
 Tests that verify detailed requirements are in `tests/tree_worktrees/doc_tabs.rs`,
-`crates/zendo-base/src/core/shared/theme_tests.rs`, `src/core/ui/tab_row_tests.rs`,
-`src/core/docs/tabs/whose_tests.rs`, `src/core/app/tab_colors_tests.rs` and
+`crates/zendo-base/src/core/shared/theme_tests.rs`, `crates/zendo-core/src/core/ui/tab_row_tests.rs`,
+`crates/zendo-core/src/core/docs/tabs/whose_tests.rs`, `crates/zendo-core/src/core/app/tab_colors_tests.rs` and
 `src/runtime/docs/tab_whose_tests.rs`; each test names its requirements.

@@ -12,7 +12,7 @@ note: "From issue #179 and the plan v12 of issue #177. The numbers are from main
 # Milestone: the structural refactor
 
 On `main` at 0.163.8, the 714 non-test source files of `src/` were never formatted,
-`src/core/app` holds 160 of them, `tests/` builds 133 test programs, and `step.rs` and `perform.rs`
+`crates/zendo-core/src/core/app` holds 160 of them, `tests/` builds 133 test programs, and `step.rs` and `perform.rs`
 find the handler of a message or a command through three chains with a fallback at each end. This
 milestone changes the structure of the code and of the tests, not what the user sees. It comes after
 [the core and the runtime](tea-architecture.md) and keeps its rules
@@ -75,7 +75,7 @@ grouping by owner applies ADR 0028.
 Ended. From Refactor 2.0 to the last pull request of issue #187, the core had a fallback for a
 message without a handler: a warning in the status bar and a command that wrote a line to the log,
 with no panic (issue #179). Its two temporary requirements had no ID. The fallback ended when
-`src/core/app/step.rs` became one exhaustive `match`: the compiler now refuses a message without a
+`crates/zendo-core/src/core/app/step.rs` became one exhaustive `match`: the compiler now refuses a message without a
 handler. [The failure default](../zendo/failures.md) gets no new requirement and stays at FAIL-8.
 
 These lists exist only during the milestone:

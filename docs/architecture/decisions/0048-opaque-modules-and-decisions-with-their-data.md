@@ -45,7 +45,7 @@ The user chose the middle way on 2026-12-22; this draft states it for the review
    decision: rule 2 does not count it. Rule 1 binds each Rust module, so a field visible to the
    rest of its component counts too. This is the opaque type of Elm (PILLAR-4).
 2. **Decisions live with their data.** A function that gives a `Cmd`, a `Msg` or an out-message
-   from the state of a component X of `src/core` shall live in X, the component that owns the
+   from the state of a component X of `crates/zendo-core/src/core` shall live in X, the component that owns the
    data.
 3. **Nested components only for local state.** A nested model, `Msg` and `update` with
    out-messages shall be used only for truly local state, such as a picker, a dropdown or a
@@ -73,12 +73,12 @@ COMP-7 stays as it is.
 
 The checks of `crates/zendo-checks/tests/governance/app_graph/`:
 
-- New key `graph_public_model_fields`: each field of the state of `src/core` that is visible
+- New key `graph_public_model_fields`: each field of the state of `crates/zendo-core/src/core` that is visible
   outside the module that declares it, also inside its component. The state is a model and the
   structs of its component or of `shared` that it holds in fields and that own behaviour
   (`&mut self`) or keep a private field; a value record, a message and what only an enum holds
   are no state. It starts at 141 (2026-12-23), goal 0.
-- New key `graph_decisions_outside_owner`: each pair of a function of `src/core` and a component
+- New key `graph_decisions_outside_owner`: each pair of a function of `crates/zendo-core/src/core` and a component
   X other than its own, where the function gives a `Cmd`, a `Msg` or an out-message (also into a
   `&mut` sink such as `Commands`, or wrapped in a result enum), or builds a message of any
   component, and reads the state of X. A call of a forward, whose whole result is the message, is

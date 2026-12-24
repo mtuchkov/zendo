@@ -1,11 +1,11 @@
 ---
 name: tea-component
-description: Use before you add a component to src/core of zendo or move a part of the core into a component of its own (issue #187), and whenever crates/zendo-checks/tests/governance/app_graph.rs fails on a key tea_*. The steps give the component the shape that the TEA keys of tests/graph-baseline.toml check, so that the governance test passes without a fix of the shape.
+description: Use before you add a component to crates/zendo-core/src/core of zendo or move a part of the core into a component of its own (issue #187), and whenever crates/zendo-checks/tests/governance/app_graph.rs fails on a key tea_*. The steps give the component the shape that the TEA keys of tests/graph-baseline.toml check, so that the governance test passes without a fix of the shape.
 ---
 
 # Add or move a TEA component
 
-A component of `src/core` has its own model, messages, out-messages, `update`, view and tests
+A component of `crates/zendo-core/src/core` has its own model, messages, out-messages, `update`, view and tests
 ([Components](../../docs/zendo/internals/components.md),
 [Core and runtime](../../docs/zendo/internals/core-and-runtime.md)). Each step names the key of
 `tests/graph-baseline.toml` that checks it. Work test first, and end with the full check of
@@ -32,7 +32,7 @@ needs a reason (COMP-10); a rule across children lives in their parent (COMP-9).
 
 ## 2. The model
 
-A module `src/core/<name>.rs`, declared in `src/core/mod.rs`. The model is a struct with private
+A module `crates/zendo-core/src/core/<name>.rs`, declared in `crates/zendo-core/src/core/mod.rs`. The model is a struct with private
 fields, data only: no channel, handle, file, lock, cell or atomic (MODEL-2). Only its `update`
 changes it (MODEL-3). A field that a command fills is a `Latest<T>` of `core::shared`
 (TICKET-2). The parent holds the model in a field.
@@ -158,10 +158,10 @@ A variant that moves or gets a new name changes these places with it:
 - `NAMED`, beside `each_answer_of_the_runtime_has_a_ticket_or_a_reason` in
   `crates/zendo-checks/tests/governance/core_update.rs`, the list of the answers of the runtime with their reason; the
   list stays in alphabetical order, so a new name goes to its place;
-- the kind of the message in `src/core/app/msg_kind.rs`;
+- the kind of the message in `crates/zendo-core/src/core/app/msg_kind.rs`;
 - `STARTS` in `src/runtime/platform/terminal_scenario_tests.rs`, the answers of the start, by that
   kind;
-- `src/core/app/cmd_order.rs`, the lane of each command;
+- `crates/zendo-core/src/core/app/cmd_order.rs`, the lane of each command;
 - each test that sends the old variant: `cargo build --tests` names them.
 
 A variant whose name stays (`Msg::Codex` that wraps `codex_trust::Msg` in place of a flat type)
@@ -170,7 +170,7 @@ reason tells what the answer carries and how it holds back a late one.
 
 ## 9. A test of the component alone
 
-`src/core/<name>_tests.rs`, declared with `#[cfg(test)] #[path = "<name>_tests.rs"] mod tests;`.
+`crates/zendo-core/src/core/<name>_tests.rs`, declared with `#[cfg(test)] #[path = "<name>_tests.rs"] mod tests;`.
 Each test gives the model and a message, and checks the model and the out-messages, with no
 other component (COMP-4); it names only the component, its children and `core::shared`. Key:
 `tea_components_without_alone_test` (COMP-4).
@@ -218,7 +218,7 @@ pillars of #363 (ADR 0045) come next under these rules.
 
 A move changes no snapshot. A new panel gets a snapshot scenario (`AGENTS.md`, section Visual
 evidence: `SCENARIOS` of `tests/evidence/snapshots.rs`). A moved file is each file of the component
-(`src/core/<name>.rs`, its `_tests.rs` and its folder) and each file that a moved type left: format
+(`crates/zendo-core/src/core/<name>.rs`, its `_tests.rs` and its folder) and each file that a moved type left: format
 them with `cargo +1.100.1 fmt`, and check with `cargo +1.100.1 fmt --all -- --check`, as CI does.
 `crates/zendo-checks/tests/governance/app_graph.rs` checks that this skill names each key `tea_*` and no key that the
 baseline does not have.

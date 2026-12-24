@@ -20,13 +20,13 @@ zendo is one crate. 15 of its top modules form one cycle, and only source checks
 of ADR 0028: a wrong `use` builds. The libraries name `core` mostly for `core::shared`.
 
 A one-line edit rebuilds the whole crate. Method: own target, `CARGO_INCREMENTAL=0`, warm; one
-string literal changed in `src/text/answers.rs`, `src/core/app/chat.rs` or
+string literal changed in `src/text/answers.rs`, `crates/zendo-core/src/core/app/chat.rs` or
 `src/runtime/docs/large_save.rs`; best of three; a busy machine:
 
 | One-line edit in | `cargo check` | `cargo nextest run --no-run` |
 | ---------------- | ------------: | ---------------------------: |
 | `src/text`       | 10.8 s        | 53.4 s                       |
-| `src/core`       | 10.6 s        | 54.3 s                       |
+| `crates/zendo-core/src/core`       | 10.6 s        | 54.3 s                       |
 | `src/runtime`    | 11.6 s        | 62.0 s                       |
 
 ## Options

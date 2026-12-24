@@ -50,7 +50,7 @@ Time the actions in the hook of the usage counts.
   events of the runs that ended to the log of ADR 0025, which keeps them in memory and writes them
   in a thread of its own.
 
-The hook in `src/app/count.rs` shall be the only code outside `src/responsiveness/` that reports an
+The hook in `src/app/count.rs` shall be the only code outside `crates/zendo-core/src/responsiveness/` that reports an
 action to the measurements.
 
 ## Consequences

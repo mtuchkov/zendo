@@ -22,7 +22,7 @@ The groups of the graph form cycles, which no check counts. A cycle means that n
 can be read, tested or moved without the others. This record decides how a pair gets a weight, how
 the cycles are counted, and whether the checks read the history of git.
 
-Measured on the head of pull request #306, between two components of `src/core`:
+Measured on the head of pull request #306, between two components of `crates/zendo-core/src/core`:
 
 - 1,540 pairs: a parent names its child in 779, a component names `shared` in 379.
 - 6 of the 46 components are one cycle: `agent`, `docs`, `editor`, `jobs`, `root`, `transcript`.
@@ -34,7 +34,7 @@ Measured on the head of pull request #306, between two components of `src/core`:
   never up; those of the top modules rose from 42 to 48 when the music moved the right way (#241),
   and stayed 33 without the pairs of `graph_core_to_io`.
 - In the history of `main`, 20 pairs of files of two groups change together 3 times or more, 10 of
-  them with `keys/actions.rs`, the table of the action names, and none with a file of `src/core`.
+  them with `keys/actions.rs`, the table of the action names, and none with a file of `crates/zendo-core/src/core`.
 
 ## Options
 
@@ -54,14 +54,14 @@ final review of the user.
 - The strength of an edge shall be 1 for a delegation of a parent to its child, 2 for `has`, `uses`
   and `implements`, and 3 for `reads`. A pair shall have the strength of its strongest edge.
 - The distance of a pair shall be 1 between a parent and its child or into `shared`, 2 between two
-  children of one parent, 3 between two other components of `src/core`, 4 between two top modules
-  of `src/`, 5 from `src/core` into a module that does IO (CORE-1), and 0 inside one group.
+  children of one parent, 3 between two other components of `crates/zendo-core/src/core`, 4 between two top modules
+  of `src/`, 5 from `crates/zendo-core/src/core` into a module that does IO (CORE-1), and 0 inside one group.
 - The weight of a pair shall be its strength × its distance. The report `tests/app-graph.md` shall
   list the pairs of each key by their weight, the largest first.
 - A cycle is a set of two or more groups that all reach each other through the pairs of the
-  graph. The report shall list the cycles of the top modules and of the components of `src/core`.
+  graph. The report shall list the cycles of the top modules and of the components of `crates/zendo-core/src/core`.
 - Two keys shall count the fewest pairs whose removal leaves no cycle:
-  `graph_component_cycle_cut` between the components of `src/core`, and `graph_top_cycle_cut`
+  `graph_component_cycle_cut` between the components of `crates/zendo-core/src/core`, and `graph_top_cycle_cut`
   between the top modules of `src/` without the pairs of `graph_core_to_io`. Each shall only go
   down, and the report shall list the pairs of one such cut.
 - No check of `crates/zendo-checks/tests/governance/` shall read the history of git.

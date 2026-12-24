@@ -70,7 +70,7 @@ The user chose the default of each row of the table:
   Its nodes are the structs, the enums and the traits outside the unit tests, and the free code of
   each module; its edges are has (a field type), uses (a type that a function names), reads (a
   field chain through `self` or a parameter, by the declared field types) and implements; its groups
-  are the module, the top module of `src/` and the component of `src/core`. Each key of
+  are the module, the top module of `src/` and the component of `crates/zendo-core/src/core`. Each key of
   `tests/graph-baseline.toml` shall only go down: `graph_cross_edges`, `graph_core_cross_edges`,
   `graph_split_structs` (LCOM4 > 1), `graph_foreign_reads` and `graph_core_to_io`; the TEA keys
   `tea_*` count on it what breaks COMP-1, COMP-2, COMP-4, COMP-5, COMP-7, COMP-8 and CORE-3. A key

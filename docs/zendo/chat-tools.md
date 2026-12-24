@@ -56,7 +56,7 @@ This document has none of its own: TOOLS-3 works within CLAUDE-26 of [Claude](cl
 | TOOLS-16 | Ubiquitous | The system shall show, toggle and send the tool `open document` for the document of the note pane, not for a float over it. | User, 2026-12-10 |
 
 Tests: `tests/chat/chat_tools.rs`, `tests/chat/side_chats.rs`,
-`src/core/agent/chat_input/tools_tests.rs`.
+`crates/zendo-core/src/core/agent/chat_input/tools_tests.rs`.
 
 ## Open points
 

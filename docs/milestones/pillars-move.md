@@ -13,7 +13,7 @@ note: "Steps 2 and 3 of issue #363 (decision D1 of the plan of real boundaries, 
 Parent: [the structural refactor](structural-refactor.md).
 
 This is the plan of the moves of issue #363 as of 2026-12-22: the place of each module of
-`src/core` and `src/runtime` today, by the rules of [the pillars](../zendo/internals/pillars.md).
+`crates/zendo-core/src/core` and `src/runtime` today, by the rules of [the pillars](../zendo/internals/pillars.md).
 When the plan and the folders differ, the folders win. The last move of #363 deletes the plan of
 the moves from this document, because no list names the pillar of a module (ADR 0045).
 
@@ -34,7 +34,7 @@ Out of scope: the workspace of #191, which cuts the crates by layer after this m
 
 ## The plan of the moves
 
-A module is a `mod` of `src/core/mod.rs` or of `src/runtime/mod.rs`; its files and its children go
+A module is a `mod` of `crates/zendo-core/src/core/mod.rs` or of `src/runtime/mod.rs`; its files and its children go
 with it. The core has 56 modules, the runtime 62.
 
 ### The core
