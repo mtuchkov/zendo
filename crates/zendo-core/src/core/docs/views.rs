@@ -1,9 +1,9 @@
 //! The queries of the docs group: what the view, the runtime and the root read of its children.
 use super::Docs;
 use crate::core::app::Writer;
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 use crate::core::docs::large;
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 use crate::core::docs::library::Library;
 use crate::core::docs::tabs::Tabs;
 use crate::core::docs::{conflicts, find, work, writes};
@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 impl Docs {
     /// The documents and the open one, the questions about a file: the unit tests read the model.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "testing"))]
     pub(in crate::core) fn files(&self) -> &Library {
         &self.library
     }
@@ -109,16 +109,16 @@ impl Docs {
     }
 
     /// The large documents, and the read view of the one that the note pane shows (A6b draft): the
-    /// unit tests read them.
-    #[cfg(test)]
-    pub fn large(&self) -> &large::LargeDocs {
+    /// unit tests read them (`app::testing::large_docs_of` for the runtime).
+    #[cfg(any(test, feature = "testing"))]
+    pub(in crate::core) fn large(&self) -> &large::LargeDocs {
         &self.large
     }
 
     /// The read view of the large document that the note pane shows, while it is the current
-    /// document: the unit tests read it.
-    #[cfg(test)]
-    pub fn large_view(&self) -> Option<&large::View> {
+    /// document: the unit tests read it (`app::testing::large_view` for the runtime).
+    #[cfg(any(test, feature = "testing"))]
+    pub(in crate::core) fn large_view(&self) -> Option<&large::View> {
         self.large
             .shown()
             .filter(|view| self.library.current().map(PathBuf::as_path) == Some(view.path()))

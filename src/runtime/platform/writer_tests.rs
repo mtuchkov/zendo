@@ -507,14 +507,17 @@ async fn a_new_note_at_the_old_name_does_not_write_over_the_moved_note() {
     let (mut app, _) = one_note(&old);
     let (results, mut answers) = unbounded_channel();
     let executor = runtime::platform::Executor::start(perform::Context::new(root.clone()), results);
-    let write = PlainMsg::Write {
-        path: old.clone(),
-        body: "# New\n\nnew words\n".into(),
-        new: true,
-    };
     // The move of the title of a closed float (FLOAT-20), which no message asks for.
     let mut commands = testing::move_as_title(&mut app, &old, &moved, clock::now());
-    commands.extend(sent(&mut app, [Msg::docs(write)]));
+    // The first save of the new note, which only the core decides (WRITE-13).
+    let body = "# New\n\nnew words\n";
+    commands.extend(testing::write(
+        &mut app,
+        old.clone(),
+        body,
+        true,
+        clock::now(),
+    ));
     pump(&mut app, &executor, &mut answers, commands).await;
     drop(executor);
     assert_eq!(

@@ -3667,6 +3667,7 @@ dependencies = [
  "unicode-width",
  "vt100",
  "zendo-base",
+ "zendo-core",
  "zendo-tea-demo",
  "zendo-test-support",
 ]
@@ -3703,6 +3704,26 @@ dependencies = [
  "sha2",
  "syn 2.0.119",
  "toml",
+ "zendo-test-support",
+]
+
+[[package]]
+name = "zendo-core"
+version = "0.0.0"
+dependencies = [
+ "chrono",
+ "proptest",
+ "ratatui",
+ "regex",
+ "serde_json",
+ "similar",
+ "smart-default",
+ "syn 2.0.119",
+ "toml",
+ "unicode-segmentation",
+ "unicode-width",
+ "vt100",
+ "zendo-base",
  "zendo-test-support",
 ]
 

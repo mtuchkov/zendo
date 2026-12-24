@@ -13,7 +13,7 @@ use crate::keys::Pane;
 
 pub const SPEC_PROMPT: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/resources/note-to-spec.md"
+    "/../../resources/note-to-spec.md"
 ));
 
 /// The label of the button in the head of a note (SPEC-1).

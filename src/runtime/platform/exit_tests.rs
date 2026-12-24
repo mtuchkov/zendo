@@ -24,11 +24,13 @@ use zendo_test_support::test_folder;
 use zendo_test_support::testing::waits::{WITHIN, never_answers, wait_until};
 use zendo_test_support::testing::{over, within_three_runs, within_three_runs_now};
 
-/// A step of a test: a message, or the move that the title of a closed float asks for
-/// (FLOAT-20), which no message asks for (`app::testing::move_as_title`).
+/// A step of a test: a message, the move that the title of a closed float asks for (FLOAT-20),
+/// which no message asks for (`app::testing::move_as_title`), or the write of a text to a document
+/// as a save asks for it (WRITE-13), which only the core decides (`app::testing::write`).
 enum Step {
     Msg(Msg),
     Move(PathBuf, PathBuf),
+    Write(PathBuf, String),
 }
 
 impl From<Msg> for Step {
@@ -45,17 +47,14 @@ fn sent<S: Into<Step>>(app: &mut App, steps: impl IntoIterator<Item = S>) -> Vec
         .flat_map(|s| match s.into() {
             Step::Msg(msg) => step::update(app, msg, clock::now()),
             Step::Move(old, target) => testing::move_as_title(app, &old, &target, clock::now()),
+            Step::Write(path, body) => testing::write(app, path, &body, false, clock::now()),
         })
         .collect()
 }
 
 /// The write of `body` to the document `path`, as a save asks for it (WRITE-13).
-fn write_msg(path: impl Into<PathBuf>, body: &str) -> Msg {
-    Msg::docs(PlainMsg::Write {
-        path: path.into(),
-        body: body.into(),
-        new: false,
-    })
+fn write_msg(path: impl Into<PathBuf>, body: &str) -> Step {
+    Step::Write(path.into(), body.into())
 }
 
 /// The move of `old` to `target`, as the title of a closed float asks for it (FLOAT-20).
@@ -1571,7 +1570,7 @@ fn moved_and_saved(
     let asked = [
         move_msg(&a, &b),
         move_msg(&b, &c),
-        write_msg(c.clone(), "# A\nmore\n").into(),
+        write_msg(c.clone(), "# A\nmore\n"),
     ];
     let quit = quit.then(|| quit_msg().into());
     let cmds = sent(&mut app, asked.into_iter().chain(quit));
@@ -1738,7 +1737,7 @@ fn on_disk_with(
     let loaded = Note::of(&at(note), "# A\n".to_string(), chrono::Local::now());
     load_notes(&mut app, vec![loaded]);
     let asked = moves.iter().map(|(old, new)| move_msg(&at(old), &at(new)));
-    let saved = save.map(|(path, text)| write_msg(at(path), text).into());
+    let saved = save.map(|(path, text)| write_msg(at(path), text));
     let quit = quit.then(|| quit_msg().into());
     let cmds = sent(&mut app, asked.chain(saved).chain(quit));
     cmds.into_iter()
@@ -2382,7 +2381,7 @@ async fn saves_of_both_names_of_a_moving_note_keep_the_newest_text() {
             [
                 write_msg(notes.join("a.md"), "# A\nold name\n"),
                 write_msg(notes.join("c.md"), "# A\nnew name\n"),
-                quit_msg(),
+                quit_msg().into(),
             ],
         );
         cmds.into_iter().for_each(|cmd| executor.run(cmd));
@@ -2550,7 +2549,7 @@ async fn a_way_out_names_no_late_move_that_ended() {
 fn saves_now(app: &mut App, executor: &Executor, root: &Path, saves: &[(&str, &str)], quit: bool) {
     let at = |name: &str| root.join("docs/notes").join(name);
     let asked = saves.iter().map(|(name, text)| write_msg(at(name), text));
-    let cmds = sent(app, asked.chain(quit.then(quit_msg)));
+    let cmds = sent(app, asked.chain(quit.then(|| quit_msg().into())));
     cmds.into_iter().for_each(|cmd| executor.run(cmd));
 }
 
@@ -2953,7 +2952,7 @@ async fn a_title_move_there_back_and_there_again_goes_to_the_runtime() {
 
 /// The tree asks for `op` now; the commands go to the executor.
 fn tree_now(app: &mut App, executor: &Executor, op: app::FileOp) {
-    let cmds = sent(app, [Msg::docs(PlainMsg::Library(LibraryPlain::File(op)))]);
+    let cmds = testing::tree_file(app, op, clock::now());
     cmds.into_iter().for_each(|cmd| executor.run(cmd));
 }
 

@@ -387,16 +387,15 @@ pub fn keys(graph: &Graph) -> Vec<(&'static str, Vec<Item>)> {
 }
 
 /// The paths of the source files of `src/` and of the crates of the app in `crates/`
-/// (`members::MEMBERS`), without the unit tests (`*_tests.rs`): those of `src/` first, each folder
-/// sorted.
+/// (`members::MEMBERS`), without the unit tests (`*_tests.rs`), sorted by their paths in `src`
+/// (`zendo_checks::in_app_src`): a move of a module to a crate changes no order of the report.
 fn files() -> Vec<PathBuf> {
-    let sorted = |folder: PathBuf| {
-        let mut files = Vec::new();
-        core_source::sources(&folder, &mut files);
-        files.sort();
-        files
-    };
-    members::folders().into_iter().flat_map(sorted).collect()
+    let mut files = Vec::new();
+    members::folders()
+        .iter()
+        .for_each(|folder| core_source::sources(folder, &mut files));
+    files.sort_by_cached_key(|file| zendo_checks::in_app_src(file));
+    files
 }
 
 /// The source file `file`, with its module from `crate`.
@@ -884,7 +883,8 @@ fn the_unit_tests_are_skipped() {
 
 /// The source files that the graph reads, by their paths from the root.
 fn files_of_the_app() -> Vec<String> {
-    files().iter().map(|f| f.display().to_string()).collect()
+    let in_src = |f: &PathBuf| zendo_checks::in_app_src(f).display().to_string();
+    files().iter().map(in_src).collect()
 }
 
 // COMP-1, TEA-2, ADR 0049: the graph reads each crate of the app in `crates/` as a module of the

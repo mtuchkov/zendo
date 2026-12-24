@@ -14,7 +14,7 @@ pub const QUIET: Duration = Duration::from_secs(1);
 /// The instructions of zendo to find the syntaxes (SYNTAX-6 to SYNTAX-8).
 const SYNTAX_PROMPT: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/resources/syntax-prompt.md"
+    "/../../resources/syntax-prompt.md"
 ));
 
 /// The extensions that the popup names at most: a longer list ends with the number of the others,

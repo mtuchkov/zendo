@@ -11,9 +11,24 @@ pub fn root() -> &'static Path {
         .expect("the crate of the checks is in crates/ of the repository")
 }
 
-/// The path `path` from the root of the repository; an absolute path stays as it is.
+/// The path `path` from the root of the repository; an absolute path stays as it is. A path of
+/// `src` that the root package does not hold is the file of the crate of `MEMBER_SRCS` that holds
+/// it (ADR 0049), so that a check names each file of the app by its path in `src`
+/// (`in_app_src`): `src/core/app/mod.rs` is `crates/zendo-core/src/core/app/mod.rs`.
 pub fn at(path: impl AsRef<Path>) -> PathBuf {
-    root().join(path)
+    let path = path.as_ref();
+    let rooted = root().join(path);
+    if rooted.exists() {
+        return rooted;
+    }
+    let rest = path.strip_prefix("src").ok();
+    let held = rest.and_then(|rest| {
+        MEMBER_SRCS
+            .iter()
+            .map(|src| root().join(src).join(rest))
+            .find(|held| held.exists())
+    });
+    held.unwrap_or(rooted)
 }
 
 /// The folder of each crate of the workspace, by its path from the root: the root package (an
@@ -43,28 +58,34 @@ pub fn folders(folder: &str) -> Vec<PathBuf> {
         .collect()
 }
 
-/// The source folder of the crate `zendo-base` (ADR 0049). Its modules keep the paths that they
-/// have in the root crate (`core::shared`, `text`, `keys`, `testing`), so that its folder stands
-/// for `src`: `crates/zendo-base/src/core/shared.rs` is the file `src/core/shared.rs` of the app.
-pub const BASE_SRC: &str = "crates/zendo-base/src";
+/// The source folders of the crates of the app below the root package (ADR 0049), from the top
+/// layer down: the core and base. Their modules keep the paths that they have in the root crate
+/// (`core`, `responsiveness`; `core::shared`, `text`, `keys`, `testing`), so that each folder
+/// stands for `src`: `crates/zendo-base/src/core/shared.rs` is the file `src/core/shared.rs` of the
+/// app. A folder that two crates hold, as `src/core`, is the one of the higher crate for `at`.
+pub const MEMBER_SRCS: [&str; 2] = ["crates/zendo-core/src", "crates/zendo-base/src"];
 
 /// The folders of the app that hold the folder `folder` of `src` (such as `src/core` or
-/// `src/text`): the one of the root crate, then the one of base, each where it is there. A check
-/// that reads a folder of `src` reads each of them, so that no file of base leaves it.
+/// `src/text`): the one of the root crate, then the one of each crate of `MEMBER_SRCS`, each where
+/// it is there. A check that reads a folder of `src` reads each of them, so that no file of a
+/// member crate leaves it.
 pub fn app_folders(folder: &str) -> Vec<PathBuf> {
     let rest = folder.strip_prefix("src").unwrap_or(folder);
-    [
-        PathBuf::from(folder),
-        PathBuf::from(format!("{BASE_SRC}{rest}")),
-    ]
-    .into_iter()
-    .filter(|path| at(path).exists())
-    .collect()
+    let members = MEMBER_SRCS
+        .iter()
+        .map(|src| PathBuf::from(format!("{src}{rest}")));
+    [PathBuf::from(folder)]
+        .into_iter()
+        .filter(|path| root().join(path).exists())
+        .chain(members.filter(|path| root().join(path).exists()))
+        .collect()
 }
 
-/// The path of `file` in `src` of the app: a file of base is the file of `src` that it stands
-/// for; any other path stays as it is.
+/// The path of `file` in `src` of the app: a file of a crate of `MEMBER_SRCS` is the file of `src`
+/// that it stands for; any other path stays as it is.
 pub fn in_app_src(file: &Path) -> PathBuf {
-    file.strip_prefix(BASE_SRC)
-        .map_or_else(|_| file.to_path_buf(), |rest| Path::new("src").join(rest))
+    MEMBER_SRCS
+        .iter()
+        .find_map(|src| file.strip_prefix(src).ok())
+        .map_or_else(|| file.to_path_buf(), |rest| Path::new("src").join(rest))
 }

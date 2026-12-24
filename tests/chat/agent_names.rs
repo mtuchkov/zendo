@@ -4,10 +4,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The folders and files whose texts the user sees; the shared types of the core and the keys are
-/// in the crate of base (ADR 0049).
+/// The folders and files whose texts the user sees; the core is in its crate, the shared types of
+/// the core and the keys in the crate of base (ADR 0049).
 const UI: [&str; 6] = [
-    "src/core",
+    "crates/zendo-core/src/core",
     "crates/zendo-base/src/core",
     "crates/zendo-base/src/keys/actions.rs",
     "crates/zendo-base/src/keys/actions_edit.rs",
@@ -94,5 +94,8 @@ fn the_profiles_free_only_their_name_constants() {
     assert!(!names_claude(rel, "    cli_name: \"Claude Code\","));
     assert!(names_claude(rel, "    let hint = \"Ask Claude\";"));
     assert!(names_claude(rel, "    name: \"Ask Claude\","));
-    assert!(names_claude("src/core/ui/x.rs", "    name: \"Claude\","));
+    assert!(names_claude(
+        "crates/zendo-core/src/core/ui/x.rs",
+        "    name: \"Claude\","
+    ));
 }

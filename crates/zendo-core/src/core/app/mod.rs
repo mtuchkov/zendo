@@ -22,7 +22,7 @@ pub mod sub;
 mod task;
 pub(in crate::core) mod terminal;
 mod terminal_mouse;
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 pub mod testing;
 pub mod wake;
 use crate::core::agent::Agent;
@@ -264,7 +264,7 @@ pub const ALL_KEY: &str = "(all notes)";
 pub const DEFAULT_WORDS: usize = 1000;
 pub const SPLIT_PROMPT: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/resources/split-document.md"
+    "/../../resources/split-document.md"
 ));
 
 pub use crate::core::shared::DELTA_QUESTION;

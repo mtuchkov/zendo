@@ -2,6 +2,7 @@
 //! files in a folder of their own beside it.
 use crate::core::app::SafeCmd;
 use crate::core::app::query;
+use crate::core::app::testing;
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
@@ -355,7 +356,7 @@ fn a_large_document_saves_its_edits_from_the_file() {
     );
     drive(&mut app, &context, cmds);
     (0..900).for_each(|_| press(&mut app, &context, KeyCode::PageDown, KeyModifiers::NONE));
-    let row = query::docs(&app).large_view().unwrap().row();
+    let row = testing::large_view(query::docs(&app)).unwrap().row();
     assert!(
         (20_000..30_000).contains(&row),
         "the middle of the file: {row}"
@@ -376,8 +377,11 @@ fn a_large_document_saves_its_edits_from_the_file() {
         "the edited line, each other byte as it was"
     );
     assert!(
-        !query::docs(&app).large().saving()
-            && !query::docs(&app).large().writing().unwrap().unsaved()
+        !testing::large_docs_of(query::docs(&app)).saving()
+            && !testing::large_docs_of(query::docs(&app))
+                .writing()
+                .unwrap()
+                .unsaved()
     );
     press(&mut app, &context, KeyCode::Char('i'), KeyModifiers::NONE);
     press(

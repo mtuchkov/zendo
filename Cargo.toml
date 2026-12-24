@@ -9,13 +9,15 @@ repository = "https://github.com/mtuchkov/zendo"
 # The crates of zendo (ADR 0049): the root package is the one that ships; the members live in
 # crates/. `cargo test` in the root runs the tests of each default member.
 [workspace]
-members = [".", "crates/zendo-base", "crates/zendo-checks", "crates/zendo-tea-demo", "crates/zendo-test-support"]
-default-members = [".", "crates/zendo-base", "crates/zendo-checks", "crates/zendo-tea-demo", "crates/zendo-test-support"]
+members = [".", "crates/zendo-base", "crates/zendo-checks", "crates/zendo-core", "crates/zendo-tea-demo", "crates/zendo-test-support"]
+default-members = [".", "crates/zendo-base", "crates/zendo-checks", "crates/zendo-core", "crates/zendo-tea-demo", "crates/zendo-test-support"]
 
 [dependencies]
 # The layer below the core (ADR 0049): the shared types of the core, the text and the keys; the
 # core and the root re-export its modules by name.
 zendo-base = { path = "crates/zendo-base" }
+# The core (ADR 0028, ADR 0049): the root and the runtime re-export its modules by name.
+zendo-core = { path = "crates/zendo-core" }
 # The tea demo, `zendo tea-demo` (ADR 0049): only `main` names it (TEA-1).
 zendo-tea-demo = { path = "crates/zendo-tea-demo" }
 smart-default = "0.7"
@@ -62,6 +64,9 @@ libc = "0.2"
 [dev-dependencies]
 # The helpers of the tests that build the types of base (ADR 0049): only the tests turn them on.
 zendo-base = { path = "crates/zendo-base", features = ["testing"] }
+# The test hooks of the core for the unit tests of the runtime (ADR 0049): only the tests turn
+# them on.
+zendo-core = { path = "crates/zendo-core", features = ["testing"] }
 # The folders and the helpers of the tests (ADR 0049): a dev-dependency only.
 zendo-test-support = { path = "crates/zendo-test-support" }
 # Property tests: generated files against a strict reader (docs/zendo/cli/config-errors.md).

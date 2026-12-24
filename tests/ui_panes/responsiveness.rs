@@ -145,16 +145,21 @@ async fn an_action_waits_for_the_work_that_it_started() {
     let _ = fs::remove_dir_all(&data);
 }
 
-/// The files of `src`, outside the module of the measurements, that use it, with their reason.
-const HOOKS: [(&str, &str); 6] = [
-    ("src/lib.rs", "declares the module"),
-    ("src/core/app/mod.rs", "the field of the app"),
+/// The files of `src` of the root and of the core (ADR 0049), outside the module of the
+/// measurements, that use it, with their reason.
+const HOOKS: [(&str, &str); 7] = [
+    ("src/lib.rs", "re-exports the module of the core"),
+    ("crates/zendo-core/src/lib.rs", "declares the module"),
     (
-        "src/core/app/new.rs",
+        "crates/zendo-core/src/core/app/mod.rs",
+        "the field of the app",
+    ),
+    (
+        "crates/zendo-core/src/core/app/new.rs",
         "the start makes the field, with the measurements on where the machine of the start says so",
     ),
     (
-        "src/core/app/count.rs",
+        "crates/zendo-core/src/core/app/count.rs",
         "the one place where the actions of the keymap are counted and timed, with the input, the draw and the work in the background",
     ),
     (
@@ -189,6 +194,7 @@ fn actions_hold_no_measurement_code() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut files = Vec::new();
     sources(&root.join("src"), &mut files);
+    sources(&root.join("crates/zendo-core/src"), &mut files);
     let users: Vec<String> = files
         .iter()
         .map(|p| {
@@ -197,7 +203,7 @@ fn actions_hold_no_measurement_code() {
                 .to_string_lossy()
                 .replace('\\', "/")
         })
-        .filter(|f| !f.starts_with("src/responsiveness/"))
+        .filter(|f| !f.starts_with("crates/zendo-core/src/responsiveness/"))
         .filter(|f| {
             let text = fs::read_to_string(root.join(f)).unwrap();
             USES.iter().any(|w| text.contains(w))
@@ -211,7 +217,7 @@ fn actions_hold_no_measurement_code() {
         other.is_empty(),
         "these files measure time outside the one place (RESP-2); measure in `count::did`:\n{other:#?}"
     );
-    let count = fs::read_to_string(root.join("src/core/app/count.rs")).unwrap();
+    let count = fs::read_to_string(root.join("crates/zendo-core/src/core/app/count.rs")).unwrap();
     assert_eq!(
         count.matches(".responsiveness.ran(").count(),
         1,
@@ -219,7 +225,7 @@ fn actions_hold_no_measurement_code() {
     );
     // The loop tells the end of a draw in one place: `Writes::drawn` of its frame (VIEW-10).
     let (step, tui) = (
-        fs::read_to_string(root.join("src/core/app/step.rs")).unwrap(),
+        fs::read_to_string(root.join("crates/zendo-core/src/core/app/step.rs")).unwrap(),
         fs::read_to_string(root.join("src/runtime/platform/terminal_frame.rs")).unwrap(),
     );
     assert_eq!(

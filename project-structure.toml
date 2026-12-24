@@ -189,27 +189,27 @@ claude = """
 - Git for the notes repo runs with no prompts and a time limit; the sync never delays the start or the screen."""
 
 [[entry]]
-path = "src/core/docs"
+path = "crates/zendo-core/src/core/docs"
 about = "The Documents pillar of the core: the note, the tabs, the file tree, find, the backups."
 
 [[entry]]
-path = "src/core/agent"
+path = "crates/zendo-core/src/core/agent"
 about = "The Agent pillar of the core: the chat, the sessions, the terminals, the board."
 
 [[entry]]
-path = "src/core/codenav"
+path = "crates/zendo-core/src/core/codenav"
 about = "The Code navigation pillar of the core: the jumps, the hover, the occurrences."
 
 [[entry]]
-path = "src/core/screen"
+path = "crates/zendo-core/src/core/screen"
 about = "The Screen and input pillar of the core: the panes, the keys, the mouse, the status bar, the theme."
 
 [[entry]]
-path = "src/core/machine"
+path = "crates/zendo-core/src/core/machine"
 about = "The Machine setup pillar of the core: the questions about the machine."
 
 [[entry]]
-path = "src/core/media"
+path = "crates/zendo-core/src/core/media"
 about = "The Media pillar of the core: the bell and the music."
 
 [[entry]]

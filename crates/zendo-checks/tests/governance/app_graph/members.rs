@@ -3,7 +3,8 @@
 //! leaves `src` keeps its nodes, its keys and the edges to it. In a file of such a crate,
 //! `crate::x` is `crate::<module>::x`; in any file, `<crate>::x` is `crate::<module>::x`. A crate
 //! whose modules keep the paths that they have in the root crate (base: `core::shared`, `text`,
-//! `keys`) stands for the root itself: its module is empty, and `<crate>::x` is `crate::x`.
+//! `keys`; the core: `core`, `responsiveness`) stands for the root itself: its module is empty,
+//! and `<crate>::x` is `crate::x`.
 
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
@@ -20,7 +21,12 @@ pub struct Member {
 
 /// The crates of the app beside the root package. The checks and the support of the tests are no
 /// part of the app.
-pub const MEMBERS: [Member; 2] = [
+pub const MEMBERS: [Member; 3] = [
+    Member {
+        src: "crates/zendo-core/src",
+        name: "zendo_core",
+        module: "",
+    },
     Member {
         src: "crates/zendo-base/src",
         name: "zendo_base",
@@ -142,15 +148,16 @@ fn a_crate_in_neither_list_is_found() {
         "crates/zendo-tea-demo",
         "crates/zendo-test-support",
         "crates/zendo-base",
+        "crates/zendo-core",
         "crates/zendo-new",
     ]
     .map(PathBuf::from);
     assert_eq!(unlisted(&crates), ["crates/zendo-new"]);
 }
 
-// ADR 0049: base stands for the root: a path into base from any file, and a path of a file of
-// base from its own crate, are the paths of the root; a file of base is the file of `src` that it
-// stands for, and each folder of `src` that base holds is read in both crates.
+// ADR 0049: base and the core stand for the root: a path into base from any file, and a path of a
+// file of base from its own crate, are the paths of the root; a file of base or of the core is the
+// file of `src` that it stands for, and each folder of `src` that both hold is read in both crates.
 #[test]
 fn a_path_into_base_is_a_path_of_the_root() {
     let rooted_text = |file: &str, text: &str| {
@@ -184,9 +191,21 @@ fn a_path_into_base_is_a_path_of_the_root() {
     assert_eq!(
         zendo_checks::app_folders("src/core"),
         [
-            PathBuf::from("src/core"),
+            PathBuf::from("crates/zendo-core/src/core"),
             PathBuf::from("crates/zendo-base/src/core")
         ]
+    );
+    assert_eq!(
+        zendo_checks::in_app_src(Path::new("crates/zendo-core/src/core/app/mod.rs")),
+        Path::new("src/core/app/mod.rs")
+    );
+    assert_eq!(
+        zendo_checks::at("src/core/app/mod.rs"),
+        zendo_checks::at("crates/zendo-core/src/core/app/mod.rs")
+    );
+    assert_eq!(
+        zendo_checks::at("src/core/shared/note.rs"),
+        zendo_checks::at("crates/zendo-base/src/core/shared/note.rs")
     );
     assert_eq!(
         zendo_checks::app_folders("src/runtime"),

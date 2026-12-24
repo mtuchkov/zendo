@@ -695,7 +695,7 @@ fn a_large_document_shows_no_line_numbers() {
     let mut context = perform::Context::new(folder.clone());
     let mut whole = opened_from_disk(&context, "whole.rs", &text);
     assert!(
-        query::docs(&whole).large_view().is_none()
+        testing::large_view(query::docs(&whole)).is_none()
             && screen(&mut whole)
                 .iter()
                 .any(|row| row.contains(" 1 fn alpha()")),
@@ -705,7 +705,7 @@ fn a_large_document_shows_no_line_numbers() {
     context.large = 64 << 10;
     let mut large = opened_from_disk(&context, "large.rs", &text);
     assert!(
-        query::docs(&large).large_view().is_some(),
+        testing::large_view(query::docs(&large)).is_some(),
         "the file opens from its windows"
     );
     for _ in 0..20 {
@@ -716,9 +716,7 @@ fn a_large_document_shows_no_line_numbers() {
     }
     assert!(
         text_with_no_number(&mut large)
-            && query::docs(&large)
-                .large_view()
-                .is_some_and(|view| view.top() > 400),
+            && testing::large_view(query::docs(&large)).is_some_and(|view| view.top() > 400),
         "past the head window: {:?}",
         screen(&mut large)
     );

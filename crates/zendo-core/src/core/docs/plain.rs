@@ -5,8 +5,6 @@
 //! a diff or what the worker of the find panel found, has no plain form.
 use super::{EditorPlain, LibraryPlain, Msg};
 use crate::core::docs::{find, tree, work};
-#[cfg(test)]
-use std::path::PathBuf;
 
 /// A request of a test to the docs group, not a fact of the runtime: the plain message of one
 /// child, as a key, a click or a part of the core sends it, narrowed to the requests that a test
@@ -19,9 +17,9 @@ use std::path::PathBuf;
 /// the ask of annotations (`EditorPlain::Document`, `EditorPlain::AskAnnotations`), and the keep of
 /// a document as it is after its move to spec (`LibraryPlain::KeepAsIs`). Only a
 /// unit test of the runtime, which drives a model on a disk of its own, asks for the write of a
-/// document (`Write`) or a file operation of the tree with no question (`LibraryPlain::File`),
-/// and moves a file as a title does with no message (`app::testing::move_as_title`); the program
-/// and the integration tests have no such message.
+/// document, a file operation of the tree with no question and the move of a file as a title does,
+/// each as a step of the core with no message (`app::testing::write`, `tree_file` and
+/// `move_as_title`); the program and the integration tests have no such message.
 #[derive(Debug)]
 pub enum PlainMsg {
     Library(LibraryPlain),
@@ -29,14 +27,6 @@ pub enum PlainMsg {
     Find(FindPlain),
     Tree(TreePlain),
     Work(WorkPlain),
-    /// The write of `body` to the document `path`, as a save asks for it (WRITE-13); `new` for
-    /// the first save of a new note.
-    #[cfg(test)]
-    Write {
-        path: PathBuf,
-        body: String,
-        new: bool,
-    },
 }
 
 impl From<PlainMsg> for Msg {
@@ -47,12 +37,6 @@ impl From<PlainMsg> for Msg {
             PlainMsg::Find(msg) => Msg::Find(msg.into_msg()),
             PlainMsg::Tree(msg) => Msg::Tree(msg.into_msg()),
             PlainMsg::Work(msg) => Msg::Work(msg.into_msg()),
-            #[cfg(test)]
-            PlainMsg::Write { path, body, new } => Msg::Write {
-                path,
-                body: body.into(),
-                new,
-            },
         }
     }
 }

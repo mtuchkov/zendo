@@ -6,7 +6,7 @@ use std::collections::VecDeque;
 
 pub const META_PROMPT: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/resources/add-metadata.md"
+    "/../../resources/add-metadata.md"
 ));
 
 /// The files that wait for a title or front matter from the agent, after write mode.

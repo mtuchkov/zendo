@@ -895,11 +895,17 @@ fn rows(d: &mut Driver, (width, height): (u16, u16)) -> Vec<String> {
 /// it: the key of the tree renames only a file (FILES-13), so only a unit test asks for it.
 fn rename_folder(d: &mut Driver, root: &Path) {
     let (old, target) = (root.join("docs/f"), root.join("docs/g"));
-    d.files(library::Msg::File(app::FileOp::Move {
+    let op = app::FileOp::Move {
         old,
         target,
         done: Some("renamed"),
-    }));
+    };
+    let at = d.step_time();
+    d.went_to(at);
+    (d.touched, d.arranged) = (true, false);
+    let commands = testing::tree_file(&mut d.app, op, at);
+    d.waiting.extend(commands);
+    d.settle();
     d.tick();
 }
 

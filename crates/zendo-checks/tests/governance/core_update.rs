@@ -923,7 +923,8 @@ fn tickets_outside_a_latest(file: &Path) -> Vec<String> {
             }
         }
     }
-    let mut fields = Fields(file, Vec::new());
+    let name = zendo_checks::in_app_src(file);
+    let mut fields = Fields(&name, Vec::new());
     fields.visit_file(&parse(file));
     fields.1
 }

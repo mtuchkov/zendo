@@ -146,8 +146,6 @@ impl Library {
             } => Some(self.ask_open(ticket, path, text, (wrap, visible))),
             // The parent opens or moves the file that the runtime names (decision D3 of #188).
             Msg::Request(request) => Some(Out::Request(request)),
-            #[cfg(test)]
-            Msg::File(op) => Some(Out::File(op)),
             msg => self.change(msg, now),
         }
     }
@@ -322,8 +320,6 @@ impl Library {
             | Msg::WrapOpen { .. }
             | Msg::Ask { .. }
             | Msg::Request(_) => {}
-            #[cfg(test)]
-            Msg::File(_) => {}
         }
         None
     }

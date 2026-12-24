@@ -134,7 +134,7 @@ const TESTED: [(&str, &str); 20] = [
     ),
     (
         "syntaxes",
-        "the_question_waits_for_a_pause_of_the_keys (src/core/app/syntax_question_tests.rs)",
+        "the_question_waits_for_a_pause_of_the_keys (crates/zendo-core/src/core/app/syntax_question_tests.rs)",
     ),
     (
         "follow",

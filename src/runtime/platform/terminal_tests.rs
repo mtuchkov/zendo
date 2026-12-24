@@ -7,6 +7,7 @@ use super::{
 };
 use crate::core::agent::terms_io;
 use crate::core::app::query;
+use crate::core::app::testing;
 use crate::core::app::{At, Cmd, Config, info, step};
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::docs::{library, writes};
@@ -95,12 +96,8 @@ pub(super) fn music_answered() -> Msg {
 /// An app with a write of a document that runs at the start, and the start that holds it.
 fn writing() -> (App, Start) {
     let mut app = test_app::app();
-    let write = PlainMsg::Write {
-        path: PathBuf::from("/loop/a.md"),
-        body: "a\n".into(),
-        new: false,
-    };
-    let cmds = sent(&mut app, [Msg::docs(write)]);
+    let path = PathBuf::from("/loop/a.md");
+    let cmds = testing::write(&mut app, path, "a\n", false, clock::now());
     (
         app,
         Start {
