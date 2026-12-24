@@ -4,6 +4,7 @@
 mod common;
 
 mod active_panel;
+mod agent_asks;
 mod box_keys;
 mod driver_draw;
 mod fonts_tip;
