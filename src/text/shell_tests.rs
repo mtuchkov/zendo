@@ -4,7 +4,8 @@ fn cmds(src: &str) -> Vec<String> {
     blocks(src).into_iter().map(|b| b.command).collect()
 }
 
-// TERM-7: fenced blocks of a shell language, and blocks where each line with text has a `$ ` prompt.
+// TERM-7: fenced blocks of a shell language, and blocks where the first line with text has a `$ `
+// prompt.
 #[test]
 fn shell_blocks_are_shell_fences_and_prompt_blocks() {
     let src = "Run:\n\n```sh\ncargo test\nls -la\n```\n\n```rust\nfn main() {}\n```\n\n```\n$ echo hi\n```\n\n```\nplain text\n```\n";
@@ -25,11 +26,26 @@ fn shell_blocks_are_shell_fences_and_prompt_blocks() {
 fn a_prompt_block_gives_only_the_commands() {
     let src = "```console\n$ echo hi\nhi\n$ ls\na.md\n```\n";
     assert_eq!(cmds(src), vec!["echo hi\nls"]);
-    let untagged = "```\n$ echo hi\nhi\n```\n";
-    assert!(
-        cmds(untagged).is_empty(),
-        "an untagged block with output is not a shell block"
+    let untagged = "```\n$ echo one\none\n$ echo two\n```\n";
+    assert_eq!(
+        cmds(untagged),
+        vec!["echo one\necho two"],
+        "an untagged block with output (issue #95)"
     );
+}
+
+// TERM-7: a block without a shell language is a shell block only when its first line with text
+// has a prompt.
+#[test]
+fn a_block_that_starts_with_output_is_not_a_prompt_block() {
+    assert!(cmds("```\nTotal: 5\n$ echo hi\n```\n").is_empty());
+    assert!(cmds("```\nplain text\n```\n").is_empty());
+}
+
+// TERM-7: an empty line before the first prompt does not count: the first line with text has it.
+#[test]
+fn a_prompt_block_may_start_with_an_empty_line() {
+    assert_eq!(cmds("```text\n\n$ ls\na.md\n```\n"), vec!["ls"]);
 }
 
 #[test]
