@@ -76,10 +76,12 @@ fn click(a: &mut App, x: u16, y: u16) {
     }
 }
 
-/// Draw, then double-click the chip `n` of the chat input.
+/// Draw, then double-click the chip `n` of the chat input. The clock of the driver stops first,
+/// so the two clicks are a double-click (`DOUBLE_CLICK`) also on a busy machine.
 fn double_click_chip(a: &mut App, n: usize) {
     draw_buf(a, 160, 30);
     let (r, _) = a.screen().chip_rects()[n].clone();
+    a.freeze();
     click(a, r.x + 1, r.y);
     click(a, r.x + 1, r.y);
 }
@@ -181,6 +183,8 @@ async fn a_double_click_on_a_chip_shows_its_text_over_the_input() {
     a.on_paste("first line\nsecond line\nthird line\n".into());
     draw_buf(&mut a, 160, 30);
     let (r, _) = a.screen().chip_rects()[0].clone();
+    // A stopped clock: the two clicks are a double-click also on a busy machine.
+    a.freeze();
     click(&mut a, r.x + 1, r.y);
     assert!(!common::input::window_open(&a), "one click changes nothing");
     click(&mut a, r.x + 1, r.y);
@@ -333,6 +337,8 @@ async fn the_transcript_shows_chips_and_opens_them() {
         on_screen.contains("first line") || rows[r.y as usize].contains("first line"),
         "the chip shows its label: {rows:#?}"
     );
+    // A stopped clock: each two clicks are a double-click also on a busy machine.
+    a.freeze();
     click(&mut a, r.x + 1, r.y);
     click(&mut a, r.x + 1, r.y);
     let (rows, _) = draw_buf(&mut a, 160, TALL);
