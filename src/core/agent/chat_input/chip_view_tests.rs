@@ -37,6 +37,56 @@ fn a_context_shows_its_quote_plain_and_its_source_dim() {
     );
 }
 
+// CLAUDE-48 (issue #107): the cells of a table, with a tab between them (PANES-40), show in
+// columns: the screen draws no tab, so the cells of a row would run into one another.
+#[test]
+fn the_cells_of_a_table_show_in_columns() {
+    let lines = context_lines(
+        "Selected text from a.md (about lines 7–9):\n> Name\tWhat\n> a1\tb1\n> a22\tb2\n> after",
+    );
+    let text: Vec<&str> = lines.iter().map(|(l, _)| l.as_str()).collect();
+    assert_eq!(
+        text,
+        [
+            "Selected text from a.md (about lines 7–9):",
+            "Name  What",
+            "a1    b1",
+            "a22   b2",
+            "after"
+        ]
+    );
+}
+
+// CLAUDE-48: a wide char takes two cells of its column; an empty cell keeps its column.
+#[test]
+fn a_column_is_as_wide_as_its_widest_cell_on_the_screen() {
+    let lines = context_lines("> 日本\tx\n> \ty\n> a\tb\tc");
+    let text: Vec<&str> = lines.iter().map(|(l, _)| l.as_str()).collect();
+    assert_eq!(text, ["日本  x", "      y", "a     b  c"]);
+}
+
+// CLAUDE-48: tab-indented code (Go, a Makefile) is no table: its leading tabs are indentation
+// of a fixed width, so its nesting shows.
+#[test]
+fn the_leading_tabs_of_code_are_its_indentation() {
+    let lines = context_lines(
+        "Text that the user pasted:\n> if err != nil {\n> \tlog.Println(err)\n> \tif retry {\n> \t\treturn err\n> \t}\n> }",
+    );
+    let text: Vec<&str> = lines.iter().map(|(l, _)| l.as_str()).collect();
+    assert_eq!(
+        text,
+        [
+            "Text that the user pasted:",
+            "if err != nil {",
+            "    log.Println(err)",
+            "    if retry {",
+            "        return err",
+            "    }",
+            "}"
+        ]
+    );
+}
+
 fn view(lines: Vec<String>) -> ChipView {
     ChipView::new(
         "label".into(),

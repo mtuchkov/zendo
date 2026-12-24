@@ -2,7 +2,9 @@
 //! CLAUDE-53).
 use super::Composer;
 use crate::core::shared::Ticket;
+use std::iter;
 use std::time::{Duration, Instant};
+use unicode_width::UnicodeWidthStr;
 
 /// Two clicks on one chip within this time are a double-click.
 pub const DOUBLE_CLICK: Duration = Duration::from_millis(500);
@@ -27,11 +29,7 @@ pub struct ChipView {
 impl ChipView {
     /// The window of the chip `label` with the lines `lines` in the style `style`, at its top.
     pub fn new(label: String, lines: Vec<(String, bool)>, style: usize) -> Self {
-        let widest = lines
-            .iter()
-            .map(|(l, _)| unicode_width::UnicodeWidthStr::width(l.as_str()))
-            .max()
-            .unwrap_or(0);
+        let widest = lines.iter().map(|(l, _)| l.width()).max().unwrap_or(0);
         ChipView {
             label,
             lines,
@@ -44,16 +42,76 @@ impl ChipView {
     }
 }
 
-/// The lines of a context: the quoted text plain, without `> `; the line of its source dim.
+/// The lines of a context: the quoted text plain, without `> `; the line of its source dim. The
+/// cells of the rows of a table line up in columns (CLAUDE-48).
 pub fn context_lines(ctx: &str) -> Vec<(String, bool)> {
-    ctx.lines()
+    let lines = ctx
+        .lines()
         .map(
             |l| match l.strip_prefix("> ").or((l == ">").then_some("")) {
                 Some(q) => (q.to_string(), false),
                 None => (l.to_string(), true),
             },
         )
-        .collect()
+        .collect();
+    in_columns(lines)
+}
+
+/// The cells between two columns of a table in the chip window.
+const CELL_GAP: usize = 2;
+/// The cells of a leading tab of code in the chip window.
+const TAB_INDENT: usize = 4;
+
+/// The rows of a table, a tab between their cells (PANES-40), in columns: in each run of lines
+/// with a tab, a cell is as wide as the widest cell of its column, and two spaces follow it. The
+/// screen draws no tab, so without this the cells of a row run into one another. A run where each
+/// tab leads its line is code, not a table: its tabs are indentation of a fixed width.
+fn in_columns(mut lines: Vec<(String, bool)>) -> Vec<(String, bool)> {
+    let tabbed = |l: &(String, bool)| l.0.contains('\t');
+    let between_cells = |l: &(String, bool)| l.0.trim_start_matches('\t').contains('\t');
+    lines
+        .chunk_by_mut(|a, b| tabbed(a) && tabbed(b))
+        .filter(|run| run.iter().any(tabbed))
+        .for_each(|run| {
+            if run.iter().any(between_cells) {
+                let widths = column_widths(run.iter().map(|(l, _)| l.as_str()));
+                run.iter_mut().for_each(|(l, _)| *l = padded(l, &widths));
+            } else {
+                run.iter_mut().for_each(|(l, _)| *l = indented(l));
+            }
+        });
+    lines
+}
+
+/// `line` with each leading tab as `TAB_INDENT` spaces.
+fn indented(line: &str) -> String {
+    let code = line.trim_start_matches('\t');
+    " ".repeat((line.len() - code.len()) * TAB_INDENT) + code
+}
+
+/// The width on the screen of the widest cell of each column of `rows`.
+fn column_widths<'a>(rows: impl Iterator<Item = &'a str>) -> Vec<usize> {
+    rows.flat_map(|row| row.split('\t').enumerate())
+        .fold(Vec::new(), |mut widths, (i, cell)| {
+            widths.resize(widths.len().max(i + 1), 0);
+            widths[i] = widths[i].max(cell.width());
+            widths
+        })
+}
+
+/// The cells of `row` with the spaces that fill each cell but the last to the width of its column.
+fn padded(row: &str, widths: &[usize]) -> String {
+    let last = row.split('\t').count() - 1;
+    row.split('\t')
+        .zip(widths)
+        .enumerate()
+        .fold(String::new(), |mut out, (i, (cell, w))| {
+            out.push_str(cell);
+            if i < last {
+                out.extend(iter::repeat_n(' ', w - cell.width() + CELL_GAP));
+            }
+            out
+        })
 }
 
 impl Composer {

@@ -217,3 +217,58 @@ async fn alt_and_a_drag_put_the_selection_into_the_chat() {
     );
     let _ = fs::remove_dir_all(&root);
 }
+
+// CLAUDE-48, PANES-44 (issue #107): alt and a drag over two rows of a table make a chip whose
+// window shows each row on a line of its own, with a gap between its cells.
+#[tokio::test]
+async fn the_chip_window_of_a_table_shows_its_rows_and_cells() {
+    let root = repo("table-chip-window", &files());
+    let mut a = app(&root);
+    let screen = draw(&mut a, 140, 30);
+    let at = |row: &str, t: &str| {
+        let y = screen
+            .iter()
+            .position(|r| r.contains(row))
+            .expect("the table row");
+        let x = screen[y][..screen[y].find(t).expect("the cell")]
+            .chars()
+            .count();
+        (x, y)
+    };
+    let ((x, y), (x2, y2)) = (at("Name", "Name"), at("Branch", "main"));
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x2 + 3, y2);
+    mouse_with(
+        &mut a,
+        MouseEventKind::Up(MouseButton::Left),
+        x2 + 3,
+        y2,
+        KeyModifiers::ALT,
+    );
+    draw(&mut a, 140, 30);
+    let (r, _) = a.screen().chip_rects()[0].clone();
+    let (cx, cy) = (usize::from(r.x) + 1, usize::from(r.y));
+    // The two clicks are a double-click on a stopped clock, also on a busy machine.
+    a.freeze();
+    for _ in 0..2 {
+        mouse(&mut a, MouseEventKind::Down(MouseButton::Left), cx, cy);
+        mouse(&mut a, MouseEventKind::Up(MouseButton::Left), cx, cy);
+    }
+    let screen = draw(&mut a, 140, 30);
+    let v = a.screen().chip_view_rect().expect("the chip window");
+    let rows: Vec<String> = screen[usize::from(v.y)..usize::from(v.bottom())]
+        .iter()
+        .map(|r| {
+            r.chars()
+                .skip(usize::from(v.x))
+                .take(usize::from(v.width))
+                .collect()
+        })
+        .collect();
+    assert!(
+        rows.iter().any(|r| r.contains("Name    keep it")),
+        "{rows:#?}"
+    );
+    assert!(rows.iter().any(|r| r.contains("Branch  main")), "{rows:#?}");
+    let _ = fs::remove_dir_all(&root);
+}
