@@ -465,3 +465,51 @@ fn an_event_of_a_closed_side_chat_is_late() {
     s.update(Msg::Close(key.clone()));
     assert!(matches!(&late(&mut s, &key)[..], [Out::Late(k)] if *k == key));
 }
+
+// FORK-13, ATTN-13, seam 6: the end of the turn of a thread lets go each of its tabs whose first
+// question waited for it, once; a tab of another agent session keeps waiting. The tabs of forks
+// tell their zendo sessions, also a fork whose first question did not go yet.
+#[test]
+fn the_end_of_a_turn_lets_its_waiting_forks_go() {
+    let mut s = SideChats::default();
+    let (a, b) = (
+        open_fork(&mut s, 0, 0, true),
+        open_fork(&mut s, 0, 1, false),
+    );
+    let other = open_fork(&mut s, 1, 0, true).unwrap();
+    for (key, waits) in [(a.clone(), true), (b, false), (Some(other.clone()), true)] {
+        let out = question("go on");
+        let key = key.unwrap();
+        s.update(Msg::Forking { key, out, waits });
+    }
+    let went = |outs: Vec<Out>| match &outs[..] {
+        [Out::Go(keys)] => keys.clone(),
+        _ => panic!("{outs:?}"),
+    };
+    assert_eq!(went(s.update(Msg::TurnEnded(0))), [a.clone().unwrap()]);
+    assert!(!s.get(&a.unwrap()).unwrap().waits(), "it waits no more");
+    assert!(went(s.update(Msg::TurnEnded(0))).is_empty(), "once");
+    assert!(s.get(&other).unwrap().waits(), "another session waits");
+    let tabs = [ids::fork(0, 0), ids::fork(0, 1), ids::fork(1, 0)];
+    assert_eq!(s.fork_tabs(), tabs);
+}
+
+// FORK-13, seam 6: the end of a turn of a session past the agent sessions lets no tab go; it is
+// not taken as the last agent session.
+#[test]
+fn the_end_of_a_turn_past_the_sessions_lets_no_fork_go() {
+    let mut s = SideChats::default();
+    let last = open_fork(&mut s, SESSIONS - 1, 0, true).unwrap();
+    let out = question("go on");
+    s.update(Msg::Forking {
+        key: last.clone(),
+        out,
+        waits: true,
+    });
+    let outs = s.update(Msg::TurnEnded(SESSIONS));
+    assert!(
+        matches!(&outs[..], [Out::Go(keys)] if keys.is_empty()),
+        "{outs:?}"
+    );
+    assert!(s.get(&last).unwrap().waits(), "the last session waits");
+}

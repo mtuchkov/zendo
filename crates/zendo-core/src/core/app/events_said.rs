@@ -77,6 +77,7 @@ pub(in crate::core) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<
             | AgentOut::SideBoundary(_)
             | AgentOut::SideRefork(_)
             | AgentOut::SideAgain
+            | AgentOut::SidesGo(_)
             | AgentOut::SideRefused(_)
             | AgentOut::Chat(_) => {}
             AgentOut::ChipFlash(text) | AgentOut::TermFlash(text) => info::flash(app, text),

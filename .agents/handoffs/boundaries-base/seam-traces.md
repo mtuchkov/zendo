@@ -432,7 +432,9 @@ user chooses another session.
 ### Owners
 
 - **agent**: the delivery, the claim, the fuse, the landing, the fork edit and its question, the
-  checkout of a fork (steps 1, 2, 5, 6, 7, 9).
+  checkout of a fork (steps 1, 2, 5, 6, 7, 9). Step S5 moved the choice of the forks that waited
+  for the end of the turn of their parent into the side chats (`side_chats::Msg::TurnEnded`,
+  `Out::Go`, FORK-13); the root sends the first question of each.
 - **docs**: the edit of an open note (step 4) and the follow of the session (step 8): docs gives a
   `Follow` out-message, the root passes it on.
 - No seam module (S4): the agent chooses the target of a delivery from its own facts (step 3); the

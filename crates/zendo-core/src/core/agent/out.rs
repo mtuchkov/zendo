@@ -184,6 +184,9 @@ pub enum Out {
     SideBoundary(String),
     SideRefork(String),
     SideAgain,
+    /// The tabs that waited for the end of the turn of their thread: their first questions go now
+    /// (FORK-13).
+    SidesGo(Vec<String>),
     /// The group opened no side chat, or asked no number for a fork, for the reason that the user
     /// reads (ASIDE-6, FORK-9, ASIDE-22).
     SideRefused(&'static str),

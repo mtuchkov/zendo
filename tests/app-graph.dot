@@ -7323,11 +7323,9 @@ digraph app {
   "core::app::forks::pending::WaitMsg" -> "core::app::forks::pending::Waiting" [label="has"];
   "core::app::forks::pending::WaitOut" -> "core::app::forks::pending::Waiting" [label="has"];
   "core::app::forks::fn" -> "core::agent::chat_input::composer::composer_msg::Msg" [label="uses"];
-  "core::app::forks::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::forks::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::forks::fn" -> "core::agent::out::Out" [label="uses"];
   "core::app::forks::fn" -> "core::agent::side_chats::names::fn" [label="uses"];
-  "core::app::forks::fn" -> "core::agent::side_chats::SideChats" [label="reads"];
   "core::app::forks::fn" -> "core::agent::side_chats::Msg" [label="uses"];
   "core::app::forks::fn" -> "core::agent::transcript::thread::fn" [label="uses"];
   "core::app::forks::fn" -> "core::agent::transcript::Msg" [label="uses"];

@@ -150,6 +150,9 @@ pub enum Msg {
     TakePending(String),
     /// The first question of the tab `key` waits for the end of the turn of the thread, or no more.
     Waits { key: String, waits: bool },
+    /// The turn of the thread of agent session `session` ended: each tab of it whose first
+    /// question waited for that end waits no more, and goes (FORK-13).
+    TurnEnded(usize),
     /// A question goes to the fork of the tab `key`: the first one takes the boundary.
     Bound(String),
     /// The agent of the side chat `key` stopped: its next question forks the session `from`.
@@ -202,6 +205,9 @@ pub enum Out {
     Refork(String),
     /// The press confirms the action that waited.
     Again,
+    /// The tabs `0` waited for the end of the turn of their thread, which ended: their first
+    /// questions go (FORK-13).
+    Go(Vec<String>),
     /// A question about the checkouts of the forks for the runtime (COMP-6).
     Ask(Cmd),
     /// The number of the new fork for the action that waits with `ticket`; none: no number is left.
@@ -270,6 +276,7 @@ impl SideChats {
                 .get_mut(&key)
                 .and_then(|side| side.refork.take())
                 .map(Out::Refork),
+            Msg::TurnEnded(session) => Some(Out::Go(self.turn_ended(session))),
             Msg::AskNumber {
                 parent,
                 start,
@@ -320,6 +327,18 @@ impl SideChats {
             Msg::Pressed { what, at } => self.confirm = Some((what, at)),
             _ => {}
         }
+    }
+
+    /// The turn of the thread of agent session `s` ended: the tabs whose first question waited for
+    /// it wait no more (FORK-13). A session past the agent sessions has no tab.
+    fn turn_ended(&mut self, s: usize) -> Vec<String> {
+        let tabs = self.of.get_mut(s).into_iter().flatten();
+        tabs.filter(|x| x.waits)
+            .map(|side| {
+                side.waits = false;
+                side.key.clone()
+            })
+            .collect()
     }
 
     /// The tabs of agent session `s`.

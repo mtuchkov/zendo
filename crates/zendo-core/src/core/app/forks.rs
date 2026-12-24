@@ -239,29 +239,18 @@ pub(in crate::core) fn end_fork(app: &mut App, cmds: &mut Commands, key: &str) {
     side_chat::close_side_key(app, cmds, key);
 }
 
-/// The forks of the parent `key` whose first question waited for the end of its turn go now
-/// (FORK-13).
+/// The forks of the parent `key` whose first question waited for the end of its turn go now: the
+/// side chats tell which (FORK-13).
 pub(in crate::core) fn forks_after_turn(app: &mut App, cmds: &mut Commands, key: &str) {
     let Some(s) = (0..SESSIONS).find(|n| session_key(*n) == key) else {
         return;
     };
-    let waiting: Vec<String> = app
-        .agent
-        .sides()
-        .of(s)
-        .iter()
-        .filter(|x| x.waits())
-        .map(|x| x.key().to_string())
-        .collect();
-    for k in waiting {
-        sides_msg(
-            app,
-            cmds,
-            SidesMsg::Waits {
-                key: k.clone(),
-                waits: false,
-            },
-        );
+    let outs = sides_msg(app, cmds, SidesMsg::TurnEnded(s));
+    let go = outs.into_iter().flat_map(|o| match o {
+        AgentOut::SidesGo(keys) => keys,
+        _ => Vec::new(),
+    });
+    for k in go.collect::<Vec<_>>() {
         side_chat::send_fork(app, cmds, &k);
     }
 }
