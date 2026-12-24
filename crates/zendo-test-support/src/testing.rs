@@ -1,10 +1,10 @@
-//! Helpers of the unit tests that are of no one module and name no module of zendo: the identity
-//! of an app, with no runtime, so that the tests of the core do not name the runtime (CORE-8), the
+//! Helpers of the unit tests that are of no one module and name no module of zendo: the identity of
+//! an app, with no runtime, so that the tests of the core do not name the runtime (CORE-8), the
 //! rule of three runs for a bound on the time of a run, which times a pure function too, and the
 //! wait of a thread for a CPU, and the clock of a test. The time of a message of a test is built in
 //! `core::times` from this clock. The waits of a test for another thread or process are in `waits`,
-//! which no test of the core names (`tests/governance/core_source.rs`). The folders of the tests
-//! are in `crate::test_folder`.
+//! which no test of the core names (`crates/zendo-checks/tests/governance/core_source.rs`). The
+//! folders of the tests are in `crate::test_folder`.
 use std::fs;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};

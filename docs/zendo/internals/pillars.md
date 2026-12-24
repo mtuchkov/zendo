@@ -62,19 +62,19 @@ folder.
 
 ### Acceptance tests
 
-**`each_module_lives_in_one_place`** (unit test, `tests/governance`; verifies PILLAR-1)
+**`each_module_lives_in_one_place`** (unit test, `crates/zendo-checks/tests/governance`; verifies PILLAR-1)
 
 - Given the folders `src/core` and `src/runtime`.
 - When the test reads the path of each module.
 - Then each module is in a place that PILLAR-1 allows.
 
-**`a_pillar_shows_only_its_interface`** (unit test, `tests/governance`; verifies PILLAR-4)
+**`a_pillar_shows_only_its_interface`** (unit test, `crates/zendo-checks/tests/governance`; verifies PILLAR-4)
 
 - Given each pillar folder of the core.
 - When the test reads the items visible outside the folder.
 - Then PILLAR-4 allows each one.
 
-**`the_graph_keeps_the_pillars`** (unit test, `tests/governance`; verifies PILLAR-6, PILLAR-7)
+**`the_graph_keeps_the_pillars`** (unit test, `crates/zendo-checks/tests/governance`; verifies PILLAR-6, PILLAR-7)
 
 - Given the type graph of the app.
 - When the test counts what PILLAR-6 and PILLAR-7 limit.

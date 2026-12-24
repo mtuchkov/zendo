@@ -72,7 +72,7 @@ MODEL-1)
   process, and a file.
 - Then it finds none.
 
-**`only_update_changes_the_model`** (unit test, `tests/governance/core_update.rs`, a ratchet until the end of the move; verifies MODEL-3)
+**`only_update_changes_the_model`** (unit test, `crates/zendo-checks/tests/governance/core_update.rs`, a ratchet until the end of the move; verifies MODEL-3)
 
 - Given the source code of the core.
 - When the test looks for the functions that get the model for a change.

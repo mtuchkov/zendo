@@ -1,7 +1,7 @@
 //! The waits of a unit test for another thread or process (AGENTS.md, Tests): a poll with a
 //! deadline far above its normal time, a signal, the steps of a job that pauses, and a fifo where
-//! another thread or process waits. The tests of the core name none of them: the core
-//! has no thread and does no IO (`tests/governance/core_source.rs`).
+//! another thread or process waits. The tests of the core name none of them: the core has no thread
+//! and does no IO (`crates/zendo-checks/tests/governance/core_source.rs`).
 #[cfg(not(target_os = "macos"))]
 use rustix::fs::{CWD, Mode, mkfifoat};
 use std::cell::RefCell;

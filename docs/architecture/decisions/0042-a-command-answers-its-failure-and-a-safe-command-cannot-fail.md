@@ -92,4 +92,4 @@ outcome of the player comes back through the subscription of its owner.
 - The acceptance tests of COMMAND-8 and COMMAND-9 in `commands.md`.
 - A missing clipboard tool sends its failure once; a second copy shows nothing new.
 - A panic in the work of `Cancel` on the loop thread sends the failure of the guard.
-- `tests/governance/one_arm.rs` and the counts of `[tea_flat_messages_kept]` as stated above.
+- `crates/zendo-checks/tests/governance/one_arm.rs` and the counts of `[tea_flat_messages_kept]` as stated above.

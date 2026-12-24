@@ -2053,8 +2053,8 @@ fn an_answer_that_refused_the_file_asks_for_no_load() {
 
 /// The files of the docs group itself under `src/core`: `docs/mod.rs` and its private parts, not
 /// the files of its children. A child is a module that `mod.rs` declares with a visibility other
-/// than private or `pub(self)`, the rule of `pillars::declared` of `tests/governance`, which this
-/// crate cannot call.
+/// than private or `pub(self)`, the rule of `pillars::declared` of
+/// `crates/zendo-checks/tests/governance`, which this crate cannot call.
 fn group_files() -> Vec<String> {
     let docs = path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/core/docs");
     let file = syn::parse_file(&fs::read_to_string(docs.join("mod.rs")).unwrap()).unwrap();

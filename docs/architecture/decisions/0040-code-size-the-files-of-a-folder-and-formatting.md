@@ -66,7 +66,7 @@ The user chose the default of each row of the table:
 
 - The code-size check shall count lines of code: a non-test file of `src/` shall have at most 300,
   and a function at most 70.
-- The test `tests/governance/app_graph.rs` shall build a graph of the types of `src/` on each run.
+- The test `crates/zendo-checks/tests/governance/app_graph.rs` shall build a graph of the types of `src/` on each run.
   Its nodes are the structs, the enums and the traits outside the unit tests, and the free code of
   each module; its edges are has (a field type), uses (a type that a function names), reads (a
   field chain through `self` or a parameter, by the declared field types) and implements; its groups
@@ -99,6 +99,6 @@ The user chose the default of each row of the table:
   lines of code, and the format check fails on a file that `rustfmt` changes.
 - Refactor 4.2: tests on small sources check each edge kind, LCOM4 and the groups, and the test of
   the graph fails when a key differs from `tests/graph-baseline.toml`.
-- Issue #210: `tests/governance/workflows.rs` checks that the list of the unformatted files, its
+- Issue #210: `crates/zendo-checks/tests/governance/workflows.rs` checks that the list of the unformatted files, its
   script and its check are gone, and that the job `format` of CI runs
   `cargo +1.100.1 fmt --all -- --check`.

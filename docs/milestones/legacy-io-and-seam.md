@@ -57,8 +57,8 @@ Each key only goes down; each pull request lowers its numbers in the same commit
 | `tea_tests_past_update` | `tests/graph-baseline.toml` | Calls of free functions of the core past the same seam in the unit tests of `src/runtime` and in the integration tests of `tests/`; a helper of the core that reads no model counts, a type or a constant counts not (CORE-3). | 159 | 0 |
 | `parent_doors` | `tests/core-baseline.toml` | Public fields of the parents and their functions that give a `&mut` (COMP-11). | 26 | 2 |
 
-`tests/governance/app_graph.rs` computes the three keys of the graph, and
-`tests/governance/core_update.rs` computes `parent_doors`; `tests/app-graph.md` lists the items.
+`crates/zendo-checks/tests/governance/app_graph.rs` computes the three keys of the graph, and
+`crates/zendo-checks/tests/governance/core_update.rs` computes `parent_doors`; `tests/app-graph.md` lists the items.
 
 ## Temporary behavior
 

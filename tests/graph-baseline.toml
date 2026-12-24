@@ -1,13 +1,13 @@
-# The numbers of the graph of the types of the app that tests/governance/app_graph.rs counts
-# (ADR 0040, issue #223). Each number is the exact count: a new item fails the check, and a removed
-# item fails it until its number here goes down. The report tests/app-graph.md lists the items of
-# each key in its section "Items of the keys"; `ZENDO_UPDATE_GRAPH=1` writes it again. A node is a
-# struct, an enum or a trait of src/, or the free code of a module (its functions, constants and
-# statics); std and the other crates are no node. A type alias is no node: the code that names it
-# names each type of the alias (a part of a tuple, an argument of a generic). The graph counts the
-# reads, the calls and the names inside the common macros of std (`vec!`, the format family,
-# `write!`, the asserts, `matches!`) as outside them; a macro of the program or of another crate
-# gives only the paths of its tokens (#251).
+# The numbers of the graph of the types of the app that
+# crates/zendo-checks/tests/governance/app_graph.rs counts (ADR 0040, issue #223). Each number is
+# the exact count: a new item fails the check, and a removed item fails it until its number here
+# goes down. The report tests/app-graph.md lists the items of each key in its section "Items of the
+# keys"; `ZENDO_UPDATE_GRAPH=1` writes it again. A node is a struct, an enum or a trait of src/, or
+# the free code of a module (its functions, constants and statics); std and the other crates are no
+# node. A type alias is no node: the code that names it names each type of the alias (a part of a
+# tuple, an argument of a generic). The graph counts the reads, the calls and the names inside the
+# common macros of std (`vec!`, the format family, `write!`, the asserts, `matches!`) as outside
+# them; a macro of the program or of another crate gives only the paths of its tokens (#251).
 
 # Distinct pairs (A, B) of the kinds has, uses and reads between two different top modules of
 # src/ (COMP-2, CORE-1). An edge of src/runtime into a type of the core that tea_runtime_past_update
@@ -53,8 +53,8 @@ graph_split_structs = 55
 # A key leaves a baseline at 0 (.githooks/baseline-check.sh): the line goes after the merge.
 graph_core_to_io = 0
 
-# The keys of the opaque modules (ADR 0048, tests/governance/app_graph/public_fields.rs and
-# decisions.rs).
+# The keys of the opaque modules (ADR 0048,
+# crates/zendo-checks/tests/governance/app_graph/public_fields.rs and decisions.rs).
 
 # Fields of the state of src/core whose visibility reaches outside the module that declares the
 # struct, also where it reaches no further than the component: `pub`, `pub(crate)`, `pub(super)` and
@@ -80,9 +80,9 @@ graph_public_model_fields = 139
 graph_decisions_outside_owner = 262
 
 # The keys of the pillars (ADR 0045, "Guards against rot"; docs/zendo/internals/pillars.md;
-# tests/governance/app_graph/pillar_keys.rs). The folder of a module is its pillar: a folder of
-# src/core with a `mod.rs` but `app`, `ui` and `shared`, or a folder of src/runtime with a `mod.rs`
-# but `platform`.
+# crates/zendo-checks/tests/governance/app_graph/pillar_keys.rs). The folder of a module is its
+# pillar: a folder of src/core with a `mod.rs` but `app`, `ui` and `shared`, or a folder of
+# src/runtime with a `mod.rs` but `platform`.
 
 # Distinct pairs (A, B) of any kind from a node of the platform (src/runtime/platform) into a node
 # of a pillar of the core or of the runtime: a struct, an enum, a trait, or the free code of a
@@ -115,12 +115,13 @@ graph_pillar_loose_parts_machine = 0
 graph_pillar_loose_parts_media = 0
 graph_pillar_loose_parts_screen = 0
 
-# The cycles of the graph (issue #307, ADR 0047, tests/governance/app_graph/cycles.rs). A cycle is
-# a set of two or more groups that all reach each other through the distinct pairs of nodes, of
-# any kind, between them. A key counts the pairs of nodes of one fewest cut: the pairs of groups
-# whose removal leaves no cycle, with the fewest pairs of nodes in total; the section `Cycles` of
-# tests/app-graph.md lists the sets and the cut. The search is exact and fails above 20 groups in
-# one cycle. A pair that closes a cycle names a parent, the root or a module above (COMP-2, COMP-7).
+# The cycles of the graph (issue #307, ADR 0047,
+# crates/zendo-checks/tests/governance/app_graph/cycles.rs). A cycle is a set of two or more groups
+# that all reach each other through the distinct pairs of nodes, of any kind, between them. A key
+# counts the pairs of nodes of one fewest cut: the pairs of groups whose removal leaves no cycle,
+# with the fewest pairs of nodes in total; the section `Cycles` of tests/app-graph.md lists the sets
+# and the cut. The search is exact and fails above 20 groups in one cycle. A pair that closes a
+# cycle names a parent, the root or a module above (COMP-2, COMP-7).
 
 # The groups are the components of src/core, `shared` too.
 graph_component_cycle_cut = 11
@@ -129,9 +130,9 @@ graph_component_cycle_cut = 11
 # counts already: with them, the cut would keep the core above the modules that do IO (ADR 0028).
 graph_top_cycle_cut = 23
 
-# The TEA keys (tests/governance/app_graph/tea.rs, tea_alone.rs, tea_paths.rs and
-# tea_test_paths.rs). The parent of a component is the deepest component that holds a model of it
-# in a field of a struct; a component that no other one holds is a child of the root. `shared` is
+# The TEA keys (crates/zendo-checks/tests/governance/app_graph/tea.rs, tea_alone.rs, tea_paths.rs
+# and tea_test_paths.rs). The parent of a component is the deepest component that holds a model of
+# it in a field of a struct; a component that no other one holds is a child of the root. `shared` is
 # no component.
 
 # Components of src/core that lack a model (a type with `update`), a `Msg` enum, an `update`
@@ -190,13 +191,15 @@ tea_tests_past_update = 0
 # count for no route of the code around them. The pull requests of the groups of #301 lower it.
 tea_edges_through_the_root = 60
 
-# The number of the exceptions of the checks of tests/governance/ (issue #229): the items of the
-# tables of each baseline tests/*-baseline.toml, the items of [numbers] too. It is no exception
-# itself, and it only goes down: an exception that the user approves raises it in the same pull
-# request (.githooks/baseline-check.sh). The report tests/app-graph.md lists each exception.
+# The number of the exceptions of the checks of crates/zendo-checks/tests/governance/ (issue #229):
+# the items of the tables of each baseline tests/*-baseline.toml, the items of [numbers] too. It is
+# no exception itself, and it only goes down: an exception that the user approves raises it in the
+# same pull request (.githooks/baseline-check.sh). The report tests/app-graph.md lists each
+# exception.
 governance_exceptions = 87
 
-# Each number above 0, with its reason and its end (issue #229, tests/governance/exceptions.rs).
+# Each number above 0, with its reason and its end (issue #229,
+# crates/zendo-checks/tests/governance/exceptions.rs).
 [numbers]
 graph_cross_edges = { reason = "pairs between two top modules of src/: a ratchet of the tests, which no plan drives to 0", by_design = "2026-12-13" }
 graph_core_cross_edges = { reason = "pairs between two components of the core, which the component pull requests lower", issue = 187 }
@@ -214,11 +217,11 @@ tea_edges_through_the_root = { reason = "pairs of children of the root that exch
 # Retired with tea_flat_messages (ADR 0048): the table stays empty until the base holds it so.
 [tea_flat_messages_kept]
 
-# The keys that the report tests/app-graph.md shows as information, with no number and no gate
-# (ADR 0048: a read through the functions of a module is no decision of rule 2;
-# tests/governance/app_graph/failure.rs, INFORMATION). Their check runs, the summary marks them,
-# and the report lists their items, which the test keeps current. .githooks/baseline-check.sh
-# compares no number of this table, and its items are no exceptions.
+# The keys that the report tests/app-graph.md shows as information, with no number and no gate (ADR
+# 0048: a read through the functions of a module is no decision of rule 2;
+# crates/zendo-checks/tests/governance/app_graph/failure.rs, INFORMATION). Their check runs, the
+# summary marks them, and the report lists their items, which the test keeps current.
+# .githooks/baseline-check.sh compares no number of this table, and its items are no exceptions.
 [information]
 # Distinct pairs (A, B) of the kinds has, uses and reads between two components of src/core whose
 # source is not the parent of the target: a child that names its parent or the root, a sibling

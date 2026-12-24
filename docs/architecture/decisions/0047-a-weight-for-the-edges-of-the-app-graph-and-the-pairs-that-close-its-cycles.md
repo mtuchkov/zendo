@@ -5,7 +5,7 @@ note: "Auto-approved for the final review of the user (2026-12-22): the defaults
 sources:
   - "Issue #307 and its first comment, the draft of this record (numbered 0042 there)"
   - "ADR 0040 (code size, the cohesion of the app, and formatting); ADR 0028 (a core that decides and a runtime that does)"
-  - "tests/governance/app_graph.rs, tests/governance/app_graph/cycles.rs, tests/graph-baseline.toml, tests/app-graph.md"
+  - "crates/zendo-checks/tests/governance/app_graph.rs, crates/zendo-checks/tests/governance/app_graph/cycles.rs, tests/graph-baseline.toml, tests/app-graph.md"
   - "docs/zendo/internals/components.md (COMP-2, COMP-5, COMP-7); docs/milestones/structural-refactor.md (phase 3)"
   - "V. Khononov, Balancing Coupling in Software Design, 2024: strength and distance"
 ---
@@ -64,7 +64,7 @@ final review of the user.
   `graph_component_cycle_cut` between the components of `src/core`, and `graph_top_cycle_cut`
   between the top modules of `src/` without the pairs of `graph_core_to_io`. Each shall only go
   down, and the report shall list the pairs of one such cut.
-- No check of `tests/governance/` shall read the history of git.
+- No check of `crates/zendo-checks/tests/governance/` shall read the history of git.
 
 ## Consequences
 
@@ -88,6 +88,6 @@ final review of the user.
 
 - Tests on small sources check each level of the strength and of the distance, a cycle of two and
   of three groups, no cycle in a chain, a cycle with one weak edge, a cut that the cheapest arcs
-  miss, and the bound (`tests/governance/app_graph/cycles_tests.rs`, `weight_tests.rs`).
+  miss, and the bound (`crates/zendo-checks/tests/governance/app_graph/cycles_tests.rs`, `weight_tests.rs`).
 - The test of the graph fails when a key differs from `tests/graph-baseline.toml`, and when the
   cycles or the items of the keys of `tests/app-graph.md`, in their order, differ from the code.

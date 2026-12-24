@@ -62,9 +62,9 @@ pub(super) async fn change(
         None => (ToolKind::Delete, format!("rm {}", path.display())),
     };
     // A rename writes the text under the new name and deletes the old file, not by `fs::rename`
-    // (`src/bin/` writes no file by a rename, tests/governance/user_data_writes.rs): the watch of
-    // zendo takes both as a change of the folder, as it takes the rename event of `mv`, which no
-    // test of the mock gives.
+    // (`src/bin/` writes no file by a rename,
+    // crates/zendo-checks/tests/governance/user_data_writes.rs): the watch of zendo takes both as a
+    // change of the folder, as it takes the rename event of `mv`, which no test of the mock gives.
     to.map_or(Ok(()), |to| {
         fs::read(path).and_then(|text| fs::write(to, text))
     })

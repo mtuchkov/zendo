@@ -9,7 +9,7 @@ sources:
   - "0047-a-weight-for-the-edges-of-the-app-graph-and-the-pairs-that-close-its-cycles.md"
   - "../../zendo/internals/components.md (COMP-2, COMP-3, COMP-5)"
   - "../../guides/elm-refactoring.md (pattern 4)"
-  - "tests/governance/app_graph.rs, tests/graph-baseline.toml, tests/app-graph.md"
+  - "crates/zendo-checks/tests/governance/app_graph.rs, tests/graph-baseline.toml, tests/app-graph.md"
 ---
 
 # 0048 Opaque modules, and decisions with their data
@@ -71,7 +71,7 @@ COMP-7 stays as it is.
 
 ## Consequences
 
-The checks of `tests/governance/app_graph/`:
+The checks of `crates/zendo-checks/tests/governance/app_graph/`:
 
 - New key `graph_public_model_fields`: each field of the state of `src/core` that is visible
   outside the module that declares it, also inside its component. The state is a model and the
@@ -102,9 +102,9 @@ The checks of `tests/governance/app_graph/`:
 
 ## Verification
 
-- Tests on small sources (`tests/governance/app_graph/`): a public field of the state counts, of
+- Tests on small sources (`crates/zendo-checks/tests/governance/app_graph/`): a public field of the state counts, of
   a record, an enum payload or a message does not; a decision outside its owner through a query,
   `&mut Commands` or a message sent to `update` counts; a forward, a read for the view and a
   `pub fn` that gives no message do not.
-- `tests/governance/baseline_check.rs`: a key that enters `[information]` leaves the gate only
+- `crates/zendo-checks/tests/governance/baseline_check.rs`: a key that enters `[information]` leaves the gate only
   approved.
