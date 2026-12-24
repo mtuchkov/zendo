@@ -307,6 +307,12 @@ subsystems out. The root collects the facts and sends the messages.
   `zendo-platform`, below the runtime pillars, so that the compiler holds the rule. *Done when* the
   platform crate builds with no dependency on a pillar. P1 restores the goal of 0 for
   `graph_platform_to_pillar` that D1 dropped (the user's word of 2026-12-24).
+  - **The writer.** The writer becomes a service of the platform: one queue for each path, one
+    write at a time, the last request wins (WRITE-1, WRITE-2). The wait of a read for the last write
+    of its path (COMMAND-7) is a request to the writer, which answers when that write ends; the
+    executor no longer asks the writer synchronously. What a write of a document or a backup is
+    stays with the documents pillar. *Done when* the writer names no pillar and the executor asks
+    the writer nothing synchronously (the user's word of 2026-12-24).
 - **S7. Prove it on a real feature.** Build one feature that the user wants and that crosses the
   agent and a document. Record the files and crates that it touched. Compare with one feature of
   the same kind from the history of `main`.
