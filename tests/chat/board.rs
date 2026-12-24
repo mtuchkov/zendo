@@ -16,6 +16,7 @@ use zendo::board::tools::{Ctx, call};
 use zendo::core::agent::{board_link, side_chats, transcript};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Item, new};
+use zendo::core::docs::editor;
 use zendo::core::shared::board::{self as shared_board, FUSE, How};
 use zendo::core::shared::session;
 use zendo::core::{agent, app};
@@ -842,4 +843,66 @@ fn the_board_hears_and_asks_through_the_agent_group() {
         matches!(board_commands(&cmds)[..], [b] if matches!(b.ask, BoardAsk::Poll) && b.ticket != ticket),
         "after the answer the change that came asks with a new ticket: {cmds:?}"
     );
+}
+
+// BOARD-2, BOARD-11, UNDO-13, WRITE-12: a task of the board to agent session 2 makes its agent
+// edit the note that session 0 shows in write mode with unsaved text (seam 6 of the flows); the
+// editor merges the edit with no question, and the save keeps both.
+#[tokio::test]
+async fn a_task_of_the_board_edits_a_note_with_unsaved_text() {
+    const NOTE: &str = "docs/notes/2026-12-23-board.md";
+    let root = repo(
+        "board-edit",
+        &[(NOTE, "# Board\n\n- first\n\nThe paragraph.\n")],
+    );
+    let dir = board_dir("edit");
+    // The edit of the mock agent waits until the test makes the file `go`.
+    let go = root.join("go");
+    let mut cfg = common::config(&root);
+    cfg.agent_env
+        .vars
+        .insert("ZENDO_MOCK_EDIT_UNTIL".into(), go.display().to_string());
+    let mut a = app_of(cfg, &dir);
+    // The clock of the driver stands: no autosave writes the unsaved text while the agent works.
+    a.freeze();
+    a.open_file(root.join(NOTE));
+    a.focus_on(Focus::Note);
+    common::draw(&mut a, 160, 40);
+    key(&mut a, KeyCode::Char('i'));
+    a.editor(editor::Msg::Cursor { row: 4, col: 14 });
+    typ(&mut a, " unsaved");
+    let task = format!(
+        "Note file: {}\nadd a requirement",
+        root.join(NOTE).display()
+    );
+    tool(
+        &server(&a, 3),
+        "assign",
+        json!({ "to": "session:2", "text": task }),
+    );
+    drive(&mut [&mut a], "the task in the thread of session 2", |x| {
+        from_board(x[0], 2).len() == 1
+    })
+    .await;
+    fs::write(&go, "").unwrap();
+    let text = |a: &App| query::docs(a).writer().editor().text();
+    drive(&mut [&mut a], "the edit of the agent in the editor", |x| {
+        text(x[0]).contains("- WHEN the mock agent")
+    })
+    .await;
+    assert_eq!(query::state(&a).session, 0, "session 0 shows");
+    assert!(
+        text(&a).ends_with("The paragraph. unsaved"),
+        "the unsaved text stays: {}",
+        text(&a)
+    );
+    a.save();
+    let saved = fs::read_to_string(root.join(NOTE)).unwrap();
+    assert!(
+        saved.contains("- WHEN the mock agent")
+            && saved.trim_end().ends_with("The paragraph. unsaved"),
+        "the save keeps both: {saved}"
+    );
+    let _ = fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&dir);
 }
