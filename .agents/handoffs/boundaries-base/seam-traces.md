@@ -29,7 +29,7 @@ and the `WriteAct::Say` arm of `app/write.rs` call `app/say.rs::start_say`.
 | - | ---- | ---- | ------------- | ----- | ------------ |
 | 1 | Take the mark, the selection and the lines, in read or write mode | `app/say.rs::start_say` (`if docs.writing()`) | root | docs | NOTE-25, NOTE-26 |
 | 2 | Build the context: the text around the mark; the words of code or of a document | `app/say.rs::say_context`, `cursor_place`, `default_question` | root | docs | NOTE-25, NOTE-26, NOTE-33, NOTE-44 |
-| 3 | Open the chat and start the agent | `app/chat.rs::open_panel` | root | agent | CLAUDE-26 |
+| 3 | Open the chat and start the agent; read mode stays, and the float keeps the keys | `app/chat.rs::open_panel`, `editor::Msg::Behind` (`Out::KeepsKeys`) | agent; docs (S5) | agent; docs | CLAUDE-26, FLOAT-3, FLOAT-10 |
 | 4 | Set the mark of say it here with the key of the thread | `docs::Msg::Editor(StartSay)`, `docs/editor/writer.rs::start_say` | root picks the key | docs, with the key of the agent in the message | NOTE-25 |
 | 5 | Put the context as a chip into the input | `ComposerMsg::AddChip` | root passes | agent | NOTE-25, NOTE-26, CLAUDE-59 |
 | 6 | Save a note with unsaved text, then build the prompt: rules, `Note file:`, the context | `app/chat.rs::send_input`, `app/chat_asks.rs::ask_question`, `app/chat.rs::saved_for_question`, `app/chat_prompt.rs::prompt_text` | root | docs saves; seam builds the prompt | COMMAND-7, TOOLS-3, TOOLS-16, HISTORY-10 |

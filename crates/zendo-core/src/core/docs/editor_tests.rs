@@ -557,6 +557,22 @@ fn a_job_saves_the_typed_text_of_write_mode() {
     assert_eq!(update(&mut w, Msg::SaveDirty, at), [Out::Save]);
 }
 
+// CLAUDE-26, FLOAT-3, FLOAT-10, seam 1: the chat that opens beside the note pane keeps write mode
+// and read mode; a float in front keeps the keys.
+#[test]
+fn the_chat_beside_keeps_the_mode_and_the_float_keeps_the_keys() {
+    let mut w = writer("one");
+    let at = times::now();
+    assert!(update(&mut w, Msg::Behind, at).is_empty(), "read mode");
+    assert_eq!(w.mode(), Mode::Read);
+    update(&mut w, Msg::Mode(Mode::Write), at);
+    assert!(update(&mut w, Msg::Behind, at).is_empty(), "write mode");
+    assert_eq!(w.mode(), Mode::Write, "write mode stays");
+    update(&mut w, Msg::OpenFloat { error: None }, at);
+    assert_eq!(update(&mut w, Msg::Behind, at), [Out::KeepsKeys]);
+    assert!(w.float().is_some(), "the float stays");
+}
+
 // WRITE-7 (S76-9), seam 7: the quit saves the editor in front only in write mode.
 #[test]
 fn the_quit_saves_only_the_editor_that_writes() {

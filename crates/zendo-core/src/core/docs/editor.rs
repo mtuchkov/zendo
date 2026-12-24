@@ -160,6 +160,9 @@ pub enum Msg {
     /// A job of the agent reads the document: the editor in front saves its typed text first
     /// (WORK-13).
     SaveDirty,
+    /// The chat opens beside the note pane: read mode stays read mode, and a float in front keeps
+    /// the keys (CLAUDE-26, FLOAT-3, FLOAT-10).
+    Behind,
     /// The external change stays (UNDO-12).
     KeepExternal,
     /// The float opens at the time of the update, or closes (FLOAT-1, FLOAT-3).
@@ -285,6 +288,9 @@ pub enum Out {
     Save,
     /// Save the editor in front, and end its write mode: a file opens (DOC-12).
     Leave,
+    /// The float in front keeps the keys and the focus of the screen behind it (FLOAT-3,
+    /// FLOAT-10).
+    KeepsKeys,
     WriteNew,
     /// A command for the runtime: the room of a first save.
     Do(Cmd),

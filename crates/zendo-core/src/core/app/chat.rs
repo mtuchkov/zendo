@@ -1,13 +1,13 @@
 //! The chat: the agent, threads, questions, answers to proposals, attachments.
 use super::{
-    ALL_KEY, App, Attachment, Commands, Focus, Mode, NEW_KEY, Pass, Path, PathBuf, Question,
-    SESSIONS, TabMsg, Thread,
+    ALL_KEY, App, Attachment, Commands, Focus, NEW_KEY, Pass, Path, PathBuf, Question, SESSIONS,
+    TabMsg, Thread,
 };
 use crate::core::agent::terms_io;
 use crate::core::app::chip_keys::tools;
 use crate::core::app::{
-    ViewMsg, cli, events, field_keys, files, files_apply, find, float, info, library, modes,
-    side_info, steps, terminal,
+    ViewMsg, cli, docs_calls, events, field_keys, files, files_apply, find, float, info, library,
+    modes, side_info, steps, terminal,
 };
 use crate::core::docs::editor;
 use crate::core::screen::look;
@@ -56,15 +56,19 @@ pub fn open_panel(app: &mut App, cmds: &mut Commands) {
         return info::say_offline(app);
     }
     ensure_agent(app, cmds);
-    if !app.docs.writing() {
-        files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Mode(Mode::Read)))
-    }
-    if !app.docs.float_open() {
+    // The docs group keeps read mode, and tells whether the float keeps the keys, and the screen
+    // behind its focus (FLOAT-3, FLOAT-10).
+    let outs = docs_calls::docs_update(app, cmds, docs::Msg::Editor(editor::Msg::Behind));
+    let keeps = outs
+        .iter()
+        .any(|o| matches!(o, docs::Out::Editor(editor::Out::KeepsKeys)));
+    outs.into_iter()
+        .for_each(|o| files_apply::docs_said(app, cmds, o));
+    if !keeps {
         modes::look_msg(app, cmds, look::Msg::close());
     } // the chat takes the screen (PANES-15)
     events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Show));
-    // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).
-    if !app.docs.float_open() {
+    if !keeps {
         app.focus = Focus::Claude;
         events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Focus(false)));
     }

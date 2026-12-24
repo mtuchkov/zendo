@@ -2,7 +2,7 @@
 //! shared edits of the rich editors, and the life of the editors: the mode, the document, the float
 //! and the saves.
 use super::edits::{retitle, rich};
-use super::{Cmd, Float, Msg, News, Out, Pass, Writer, read};
+use super::{Cmd, Float, Mode, Msg, News, Out, Pass, Writer, read};
 use crate::core::shared::{AfterWrite, At};
 use crate::text::edit;
 use crate::text::editor::Editor;
@@ -22,6 +22,7 @@ pub fn update(writer: &mut Writer, msg: Msg, at: At) -> Vec<Out> {
             return front_writes(writer, Out::Save);
         }
         Msg::SaveDirty => return Vec::new(),
+        Msg::Behind => return behind(writer, at),
         msg => msg,
     };
     let msg = match shared(writer.editor_mut(), msg) {
@@ -36,6 +37,18 @@ pub fn update(writer: &mut Writer, msg: Msg, at: At) -> Vec<Out> {
         }
     };
     edited.then_some(Out::Edited).into_iter().collect()
+}
+
+/// The chat opens beside the note pane: read mode stays read mode, and a float in front keeps the
+/// keys (CLAUDE-26, FLOAT-3, FLOAT-10).
+fn behind(writer: &mut Writer, at: At) -> Vec<Out> {
+    let mut outs = if writer.writes_in(Pass::Front) {
+        Vec::new()
+    } else {
+        update(writer, Msg::Mode(Mode::Read), at)
+    };
+    outs.extend(writer.float_in(Pass::Front).then_some(Out::KeepsKeys));
+    outs
 }
 
 /// `out` while the editor in front is in write mode (DOC-12, WRITE-7).

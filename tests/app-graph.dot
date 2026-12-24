@@ -6137,6 +6137,7 @@ digraph app {
   "core::app::chat::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::app::chat::fn" -> "core::app::cli::fn" [label="uses"];
   "core::app::chat::fn" -> "core::app::commands::Commands" [label="uses"];
+  "core::app::chat::fn" -> "core::app::docs_calls::fn" [label="uses"];
   "core::app::chat::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::chat::fn" -> "core::app::field_keys::fn" [label="uses"];
   "core::app::chat::fn" -> "core::app::files::fn" [label="uses"];
@@ -6156,12 +6157,13 @@ digraph app {
   "core::app::chat::fn" -> "core::app::tab::model::Msg" [label="uses"];
   "core::app::chat::fn" -> "core::app::terminal::fn" [label="uses"];
   "core::app::chat::fn" -> "core::app::chip_keys::tools::fn" [label="uses"];
-  "core::app::chat::fn" -> "core::docs::editor::kinds::Mode" [label="uses"];
   "core::app::chat::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::chat::fn" -> "core::docs::editor::Msg" [label="uses"];
+  "core::app::chat::fn" -> "core::docs::editor::Out" [label="uses"];
   "core::app::chat::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::chat::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::chat::fn" -> "core::docs::msg::Msg" [label="uses"];
+  "core::app::chat::fn" -> "core::docs::out::Out" [label="uses"];
   "core::app::chat::fn" -> "core::screen::look::Msg" [label="uses"];
   "core::app::chat::fn" -> "core::shared::agent::attach::Attachment" [label="uses"];
   "core::app::chat::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
@@ -9716,6 +9718,7 @@ digraph app {
   "core::docs::editor::reader::select::fn" -> "text::boxtable::fn" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::edits::fn" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::float::Float" [label="uses"];
+  "core::docs::editor::step::fn" -> "core::docs::editor::kinds::Mode" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::read::fn" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::writer::Writer" [label="uses"];
