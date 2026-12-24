@@ -7,7 +7,7 @@ use crate::core::shared::TitleJob;
 use crate::core::shared::agent;
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::items::Told;
-use crate::testing;
+use crate::core::times;
 use std::path::PathBuf;
 
 /// A group whose agent runs.
@@ -19,7 +19,7 @@ fn running() -> Agent {
         "/r".into(),
         "/r/log".into(),
     );
-    g.update(start, testing::now());
+    g.update(start, times::now());
     g
 }
 
@@ -49,10 +49,7 @@ fn prompt_of(outs: &[Out]) -> Option<(&str, &str)> {
 #[test]
 fn a_name_that_no_light_model_takes_goes_to_a_throwaway_session() {
     let mut g = running();
-    let outs = g.update(
-        Msg::ask_name(0, "c".into(), "name it".into()),
-        testing::now(),
-    );
+    let outs = g.update(Msg::ask_name(0, "c".into(), "name it".into()), times::now());
     assert_eq!(
         prompt_of(&outs),
         Some(("(recap) name 1", "name it")),
@@ -72,10 +69,10 @@ fn a_name_that_no_light_model_takes_goes_to_a_throwaway_session() {
 #[test]
 fn a_title_that_no_light_model_takes_goes_to_a_throwaway_session() {
     let mut g = running();
-    let opened = testing::now().local;
+    let opened = times::now().local;
     let outs = g.update(
         Msg::ask_title(opened, Some("Old".into()), "title it".into()),
-        testing::now(),
+        times::now(),
     );
     assert_eq!(
         prompt_of(&outs),
@@ -96,14 +93,8 @@ fn a_title_that_no_light_model_takes_goes_to_a_throwaway_session() {
 #[test]
 fn a_question_that_the_light_model_takes_starts_no_job() {
     let mut g = running();
-    g.update(
-        Msg::from(link::News::ApiChecked(Some(api()))),
-        testing::now(),
-    );
-    let outs = g.update(
-        Msg::ask_name(0, "c".into(), "name it".into()),
-        testing::now(),
-    );
+    g.update(Msg::from(link::News::ApiChecked(Some(api()))), times::now());
+    let outs = g.update(Msg::ask_name(0, "c".into(), "name it".into()), times::now());
     assert!(
         matches!(
             &outs[..],
@@ -119,20 +110,17 @@ fn a_question_that_the_light_model_takes_starts_no_job() {
 #[test]
 fn the_answer_of_a_throwaway_name_goes_up_as_the_answer_of_its_job() {
     let mut g = running();
-    g.update(
-        Msg::ask_name(0, "c".into(), "name it".into()),
-        testing::now(),
-    );
+    g.update(Msg::ask_name(0, "c".into(), "name it".into()), times::now());
     let text = agent::Event::Text {
         key: "(recap) name 1".into(),
         text: "fox".into(),
     };
-    g.update(Msg::from(text), testing::now());
+    g.update(Msg::from(text), times::now());
     let end = agent::Event::TurnEnd {
         key: "(recap) name 1".into(),
         stop: "end".into(),
     };
-    let outs = g.update(Msg::from(end), testing::now());
+    let outs = g.update(Msg::from(end), times::now());
     let named = outs.iter().any(|o| {
         matches!(o, Out::Jobs(jobs::Out::NameAnswered { n: 0, id, answer })
             if id == "c" && answer == "fox")
@@ -150,7 +138,7 @@ fn ready(images: bool) -> Agent {
         can_image: images,
         can_fork: true,
     };
-    g.update(Msg::from(ready), testing::now());
+    g.update(Msg::from(ready), times::now());
     g
 }
 
@@ -162,19 +150,16 @@ fn the_group_chooses_how_a_pasted_image_gets_its_name() {
     let path = PathBuf::from("/tmp/a.png");
     let pasted = || Msg::image_pasted(path.clone());
     let mut g = ready(true);
-    let outs = g.update(pasted(), testing::now());
+    let outs = g.update(pasted(), times::now());
     assert!(
         matches!(&prompt_of(&outs), Some((key, _)) if key.ends_with("/tmp/a.png")),
         "{outs:?}"
     );
     let mut g = ready(false);
-    let outs = g.update(pasted(), testing::now());
+    let outs = g.update(pasted(), times::now());
     assert!(outs.is_empty(), "no way to ask: {outs:?}");
-    g.update(
-        Msg::from(link::News::ApiChecked(Some(api()))),
-        testing::now(),
-    );
-    let outs = g.update(pasted(), testing::now());
+    g.update(Msg::from(link::News::ApiChecked(Some(api()))), times::now());
+    let outs = g.update(pasted(), times::now());
     assert!(
         matches!(
             &outs[..],
@@ -191,7 +176,7 @@ fn with_the_naming_off_a_pasted_image_asks_nothing() {
         name_model: None,
         naming_off: true,
         root: "/r".into(),
-        at: testing::now().instant,
+        at: times::now().instant,
         env: Default::default(),
         shell_env: Default::default(),
         programs: Programs::default(),
@@ -203,7 +188,7 @@ fn with_the_naming_off_a_pasted_image_asks_nothing() {
             "/r".into(),
             "/r/log".into(),
         ),
-        testing::now(),
+        times::now(),
     );
     let ready = agent::Event::Ready {
         agent: "claude".into(),
@@ -211,8 +196,8 @@ fn with_the_naming_off_a_pasted_image_asks_nothing() {
         can_image: true,
         can_fork: true,
     };
-    g.update(Msg::from(ready), testing::now());
-    let outs = g.update(Msg::image_pasted("/tmp/a.png".into()), testing::now());
+    g.update(Msg::from(ready), times::now());
+    let outs = g.update(Msg::image_pasted("/tmp/a.png".into()), times::now());
     assert!(outs.is_empty(), "{outs:?}");
 }
 
@@ -222,7 +207,7 @@ fn of_run(naming_off: bool) -> Agent {
         name_model: None,
         naming_off,
         root: "/r".into(),
-        at: testing::now().instant,
+        at: times::now().instant,
         env: Default::default(),
         shell_env: Default::default(),
         programs: Programs::default(),
@@ -240,7 +225,7 @@ fn check() -> Msg {
             size: 100,
         },
         busy: None,
-        now: testing::now().instant,
+        now: times::now().instant,
     })
 }
 
@@ -256,17 +241,17 @@ fn typed(opened: chrono::DateTime<chrono::Local>) -> Msg {
 // naming is off: a due question for a name or a title does not go; with the naming on it goes.
 #[test]
 fn with_the_naming_off_no_name_and_no_title_is_asked() {
-    let opened = testing::now().local;
+    let opened = times::now().local;
     let mut off = of_run(true);
-    assert!(off.update(check(), testing::now()).is_empty());
-    assert!(off.update(typed(opened), testing::now()).is_empty());
+    assert!(off.update(check(), times::now()).is_empty());
+    assert!(off.update(typed(opened), times::now()).is_empty());
     let mut on = of_run(false);
-    let asked = on.update(check(), testing::now());
+    let asked = on.update(check(), times::now());
     assert!(
         matches!(&asked[..], [Out::Names(names::Out::Ask { n: 0, .. })]),
         "{asked:?}"
     );
-    let asked = on.update(typed(opened), testing::now());
+    let asked = on.update(typed(opened), times::now());
     assert!(
         matches!(&asked[..], [Out::Titles(titles::Out::AskFloat(_))]),
         "{asked:?}"
@@ -282,7 +267,7 @@ fn while_the_light_model_is_checked_no_name_is_asked() {
         names: Some(api()),
         hints: None,
     };
-    g.update(Msg::from(found), testing::now());
+    g.update(Msg::from(found), times::now());
     assert!(g.light_pending());
-    assert!(g.update(check(), testing::now()).is_empty());
+    assert!(g.update(check(), times::now()).is_empty());
 }

@@ -13,9 +13,9 @@ use crate::core::app::{At, Msg, Refreeze, ViewMsg, events, info, modes, selectio
 use crate::core::docs::editor;
 use crate::core::screen::look;
 use crate::core::shared::agent as crate_agent;
+use crate::core::times;
 use crate::core::ui::chat_plan::transcript_holds;
 use crate::core::{agent as core_agent, ui};
-use crate::testing;
 use crate::text::decor::Decor;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -120,7 +120,7 @@ fn follow_out(app: &mut App, mut at: At) -> At {
         else {
             return at;
         };
-        at = testing::at(due.max(at.instant + Duration::from_millis(20)));
+        at = times::at(due.max(at.instant + Duration::from_millis(20)));
         tick(app, at);
     }
     panic!("the scroll to the end does not end");
@@ -158,7 +158,7 @@ fn budget(app: &mut App, bytes: usize) {
     transcript::update(
         agent_in(app).threads_mut(),
         transcript::Msg::Budget { key, bytes },
-        testing::now(),
+        times::now(),
     );
 }
 
@@ -935,7 +935,7 @@ fn budget_work(app: &mut App, w: usize) -> usize {
         drop(transcript::update(
             agent_in(app).threads_mut(),
             transcript::Msg::Fit { key, width: w },
-            testing::now(),
+            times::now(),
         ))
     })
 }

@@ -2,7 +2,7 @@
 use crate::core::docs::editor::read::tests::writer_of;
 use crate::core::docs::editor::{self, Mode, Say, TextPlace, read};
 use crate::core::shared::state::LastDoc;
-use crate::testing;
+use crate::core::times;
 use std::path::Path;
 
 // COMP-2, ACTIVE-2, FLOAT-1, PROFILE-16: the mode and the float are plain answers that follow the
@@ -10,7 +10,7 @@ use std::path::Path;
 #[test]
 fn the_editor_tells_its_mode_and_its_float() {
     let mut w = writer_of(&["one"]);
-    let at = testing::now();
+    let at = times::now();
     assert!(!w.writing() && !w.float_open() && !w.float_failed());
     assert_eq!(w.float_opened(), None);
     editor::update(&mut w, editor::Msg::Mode(Mode::Write), at);
@@ -29,7 +29,7 @@ fn the_editor_tells_its_mode_and_its_float() {
 #[test]
 fn the_editor_tells_the_thread_of_its_mark() {
     let mut w = writer_of(&["one"]);
-    let at = testing::now();
+    let at = times::now();
     assert_eq!(w.say_key(), None);
     let say = Say {
         path: "/r/a.md".into(),
@@ -51,7 +51,7 @@ fn the_editor_tells_the_thread_of_its_mark() {
 #[test]
 fn the_mark_ends_only_with_the_turn_of_its_question() {
     let mut w = writer_of(&["one"]);
-    let at = testing::now();
+    let at = times::now();
     let say = Say {
         path: "/r/a.md".into(),
         line: 0,
@@ -89,7 +89,7 @@ fn the_mark_ends_only_with_the_turn_of_its_question() {
 #[test]
 fn the_mark_takes_its_question_again_when_it_goes_back_into_the_input() {
     let mut w = writer_of(&["one"]);
-    let at = testing::now();
+    let at = times::now();
     let say = Say {
         path: "/r/a.md".into(),
         line: 0,
@@ -146,7 +146,7 @@ fn the_mark_takes_its_question_again_when_it_goes_back_into_the_input() {
 #[test]
 fn the_editor_tells_the_place_of_its_read_cursor() {
     let mut w = writer_of(&["one two", "", "three four"]);
-    let at = testing::now().instant;
+    let at = times::now().instant;
     assert_eq!(w.read_last_row(), Some(2), "three rows, no head");
     let place = read::Msg::SetPlace {
         scroll: 1,
@@ -191,7 +191,7 @@ fn the_editor_tells_the_place_of_its_read_cursor() {
 #[test]
 fn the_editor_tells_its_text_and_its_cursor() {
     let mut w = writer_of(&["one"]);
-    let at = testing::now();
+    let at = times::now();
     let start = editor::Msg::StartOn {
         text: "one\ntwo".into(),
         path: "/r/a.md".into(),
@@ -221,7 +221,7 @@ fn the_editor_tells_its_text_and_its_cursor() {
 #[test]
 fn the_editor_tells_its_selection_of_write_mode() {
     let mut w = writer_of(&["one"]);
-    let at = testing::now();
+    let at = times::now();
     let start = editor::Msg::StartOn {
         text: "one two".into(),
         path: "/r/a.md".into(),

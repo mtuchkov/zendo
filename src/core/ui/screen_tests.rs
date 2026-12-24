@@ -7,8 +7,8 @@ use crate::core::app::overlays::Overlay;
 use crate::core::app::{Commands, Msg, find, input, step};
 use crate::core::docs::editor;
 use crate::core::screen::tips;
+use crate::core::times;
 use crate::keys::Pane;
-use crate::testing;
 
 /// A model of 160 × 40 with the file tree open.
 fn app() -> App {
@@ -20,7 +20,7 @@ fn app() -> App {
             width: 160,
             height: 40,
         },
-        testing::now(),
+        times::now(),
     );
     app
 }
@@ -38,13 +38,13 @@ fn the_layout_gives_a_layer_for_each_overlay_in_the_order_of_the_stack() {
         layout(&app, editor::Pass::Front).layers.is_empty(),
         "no overlay, no layer"
     );
-    step::update(&mut app, Msg::Tips(tips::Msg::Loaded(true)), testing::now());
+    step::update(&mut app, Msg::Tips(tips::Msg::Loaded(true)), times::now());
     step::update(
         &mut app,
         Msg::Tips(tips::Msg::MusicWaits(false)),
-        testing::now(),
+        times::now(),
     );
-    step::update(&mut app, Msg::Tick, testing::now());
+    step::update(&mut app, Msg::Tick, times::now());
     input::open_help(&mut app, Pane::Read);
     let lay = layout(&app, editor::Pass::Front);
     assert_eq!(overlays(&lay), [Overlay::Tips, Overlay::Help]);

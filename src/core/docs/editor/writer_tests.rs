@@ -1,7 +1,7 @@
 //! The writer without an app (ADR 0008).
 use super::{Duration, Float, Instant, NEW_NOTE, Path, PathBuf, Say, Writer};
 use crate::core::docs::editor;
-use crate::testing;
+use crate::core::times;
 use crate::text::ink::Ink;
 use crate::text::{ink, markdown};
 use std::iter;
@@ -116,15 +116,15 @@ fn a_change_to_another_file_ends_the_ask() {
     use crate::core::docs::editor::{Annotated, Annotation, Msg, News, update};
     let mut w = Writer::default();
     let lines = ["fn one() {}", "fn two() {}"];
-    update(&mut w, document_msg("/r/a.rs", &lines), testing::now());
-    update(&mut w, Msg::AskAnnotations(Vec::new()), testing::now());
+    update(&mut w, document_msg("/r/a.rs", &lines), times::now());
+    update(&mut w, Msg::AskAnnotations(Vec::new()), times::now());
     let (ticket, version) = w.annotations_asked().expect("the ask of a.rs");
     update(
         &mut w,
         document_msg("/r/b.rs", &["fn other() {}"]),
-        testing::now(),
+        times::now(),
     );
-    update(&mut w, document_msg("/r/a.rs", &lines), testing::now());
+    update(&mut w, document_msg("/r/a.rs", &lines), times::now());
     assert_eq!(
         w.document().map(|d| d.kept().edits()),
         Some(version),
@@ -140,7 +140,7 @@ fn a_change_to_another_file_ends_the_ask() {
     update(
         &mut w,
         Msg::News(News::Annotated(Box::new(late))),
-        testing::now(),
+        times::now(),
     );
     assert_eq!(
         w.document().map(|d| d.kept().annotations().len()),
@@ -185,7 +185,7 @@ fn the_places_of_comments_keep_the_top_row() {
         limit: None,
         live: None,
     };
-    update(&mut w, Msg::Document(Box::new(change)), testing::now());
+    update(&mut w, Msg::Document(Box::new(change)), times::now());
     let top = w.document().expect("a document").kept().row_of_line(60);
     w.reader_mut().rows_moved(top, top + 2, None);
     let text = |w: &Writer, row: usize| {
@@ -205,9 +205,9 @@ fn the_places_of_comments_keep_the_top_row() {
     update(
         &mut w,
         comments("/r/a.rs", version.map(|v| v + 1)),
-        testing::now(),
+        times::now(),
     );
-    update(&mut w, comments("/r/b.rs", version), testing::now());
+    update(&mut w, comments("/r/b.rs", version), times::now());
     assert_eq!(
         (
             w.reader().scroll(),
@@ -216,7 +216,7 @@ fn the_places_of_comments_keep_the_top_row() {
         (top, Some(true)),
         "nothing changed"
     );
-    update(&mut w, comments("/r/a.rs", version), testing::now());
+    update(&mut w, comments("/r/a.rs", version), times::now());
     assert_ne!(w.reader().scroll(), top, "the rows above the screen moved");
     assert_eq!(
         text(&w, w.reader().scroll()),

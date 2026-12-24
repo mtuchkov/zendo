@@ -3,7 +3,7 @@ use super::{Docs, Out, PathBuf};
 use crate::core::docs;
 use crate::core::docs::Msg;
 use crate::core::docs::{library, writes};
-use crate::testing;
+use crate::core::times;
 use std::slice;
 
 // WRITE-7 (S76-22): every load of the docs group looks at the files of failed writes: also the
@@ -25,14 +25,14 @@ fn every_load_looks_at_the_files_of_failed_writes() {
             path: a.clone(),
             result: Err("no room".into()),
         })),
-        testing::now(),
+        times::now(),
     );
     d.update(
         Msg::Writes(writes::Msg::News(writes::News::Ended {
             path: a.clone(),
             done: 0,
         })),
-        testing::now(),
+        times::now(),
     );
     let extra = |outs: Vec<Out>| {
         outs.into_iter()
@@ -46,12 +46,12 @@ fn every_load_looks_at_the_files_of_failed_writes() {
             .expect("a load")
     };
     assert_eq!(
-        extra(d.went(b.clone(), testing::now())),
+        extra(d.went(b.clone(), times::now())),
         slice::from_ref(&a),
         "the reload of a backup that went"
     );
     assert_eq!(
-        extra(d.no_text_chosen(b, false, testing::now())),
+        extra(d.no_text_chosen(b, false, times::now())),
         [a],
         "the reload after a choice with no text"
     );
@@ -68,7 +68,7 @@ fn a_failed_command_of_a_backup_is_told_to_the_root() {
         path: path.clone(),
         found: Found::Failed("no room".into()),
     };
-    let outs = d.update(Msg::News(failed.into()), testing::now());
+    let outs = d.update(Msg::News(failed.into()), times::now());
     assert!(
         matches!(&outs[..], [Out::Library(library::Out::Flash(f)), Out::BackupFailed(p)] if f.contains("no room") && *p == path),
         "{outs:?}"
@@ -77,7 +77,7 @@ fn a_failed_command_of_a_backup_is_told_to_the_root() {
         path,
         found: Found::None,
     };
-    let outs = d.update(Msg::News(none.into()), testing::now());
+    let outs = d.update(Msg::News(none.into()), times::now());
     assert!(
         !outs.iter().any(|o| matches!(o, Out::BackupFailed(_))),
         "{outs:?}"

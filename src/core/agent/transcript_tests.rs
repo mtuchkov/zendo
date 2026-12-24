@@ -3,8 +3,8 @@ use super::{At, Choice, Instant, Item, Msg, Out, Outgoing, Threads, ToolState, T
 use crate::core::agent::names;
 use crate::core::shared::agent;
 use crate::core::shared::items;
+use crate::core::times;
 use crate::core::{app, shared};
-use crate::testing;
 use std::hint;
 use std::time::Duration;
 
@@ -35,7 +35,7 @@ fn outgoing(text: &str) -> Outgoing {
 // tools, an update only moves it forward, and its end asks the parent to reload.
 #[test]
 fn the_answer_and_the_tool_calls_go_into_the_thread() {
-    let (mut th, at) = (Threads::default(), testing::now());
+    let (mut th, at) = (Threads::default(), times::now());
     let key = || "k".to_string();
     update(
         &mut th,
@@ -124,7 +124,7 @@ fn tool_calls_go_into_the_thread(th: &mut Threads, at: At) {
 // a held turn ends its hold.
 #[test]
 fn the_end_of_a_turn_gives_the_next_message() {
-    let (mut th, at) = (Threads::default(), testing::now());
+    let (mut th, at) = (Threads::default(), times::now());
     let end = At {
         instant: at.instant + Duration::from_secs(2),
         ..at
@@ -192,7 +192,7 @@ fn the_end_of_a_turn_gives_the_next_message() {
 // of the thread is kept before the prompt goes.
 #[test]
 fn a_question_waits_or_goes_to_the_agent() {
-    let (mut th, at) = (Threads::default(), testing::now());
+    let (mut th, at) = (Threads::default(), times::now());
     assert!(
         matches!(&update(&mut th, Msg::Ask { key: "k".into(), out: outgoing("one") }, at)[..], [Out::Numbered { key, n: 1 }, Out::Dispatch { out, .. }] if key == "k" && out.text == "one" && out.n == 1)
     );
@@ -244,7 +244,7 @@ fn a_question_waits_or_goes_to_the_agent() {
 #[test]
 fn the_messages_of_claude_code_go_into_the_thread() {
     use crate::core::shared::session::Message;
-    let (mut th, at) = (Threads::default(), testing::now());
+    let (mut th, at) = (Threads::default(), times::now());
     let cli = |m: Message| Msg::Cli {
         key: "k".into(),
         message: m,
@@ -287,7 +287,7 @@ fn the_messages_of_claude_code_go_into_the_thread() {
 // opens once; a late turn ends the thread.
 #[test]
 fn a_new_thread_keeps_its_queue_and_a_late_turn_ends() {
-    let (mut th, at) = (Threads::default(), testing::now());
+    let (mut th, at) = (Threads::default(), times::now());
     th.entry("k")
         .queue
         .extend([outgoing("one"), outgoing("two")]);
@@ -350,7 +350,7 @@ fn the_prompt_resumes_the_session_that_was_kept() {
             out: outgoing("one"),
             known: None,
         },
-        testing::now(),
+        times::now(),
     );
     assert!(
         matches!(
@@ -385,7 +385,7 @@ fn the_question_of_the_agent_takes_the_choices_of_the_user() {
                 key: "k".into(),
                 choice,
             },
-            testing::now(),
+            times::now(),
         )
     };
     choose(&mut th, Choice::Up);
@@ -439,7 +439,7 @@ fn the_end_of_a_turn_closes_its_open_question() {
         many: false,
         other: None,
     };
-    let at = testing::now();
+    let at = times::now();
     let ask = |th: &mut Threads, a: app::Ask| {
         let item = Item::Question(Box::new(a));
         update(
@@ -489,7 +489,7 @@ fn the_end_of_a_turn_closes_its_open_question() {
 // review of S12 step 5, P14-8).
 #[test]
 fn each_question_gets_its_own_number_when_it_comes() {
-    let (mut th, at) = (Threads::default(), testing::now());
+    let (mut th, at) = (Threads::default(), times::now());
     let unnumbered = |text: &str| Outgoing {
         n: 0,
         ..outgoing(text)
@@ -766,7 +766,7 @@ fn call_events(at: At) -> Vec<(&'static str, Msg, At)> {
 /// The items that each event of a turn, a question and a resume walks in a thread of `n` items,
 /// and the items that the reads of the thread walk after them.
 fn walks_of_events(n: usize) -> Vec<(&'static str, usize)> {
-    let at = testing::now();
+    let at = times::now();
     let end = At {
         instant: at.instant + Duration::from_secs(2),
         ..at
@@ -934,7 +934,7 @@ fn a_session_after_a_clear_has_no_old_turn(at: At) {
 // of a resumed session went in front.
 #[test]
 fn the_replay_after_a_clear_is_in_the_conversation_for_the_name() {
-    let at = testing::now();
+    let at = times::now();
     for before in [false, true] {
         replay_after_clear(before, at);
     }
@@ -945,7 +945,7 @@ fn the_replay_after_a_clear_is_in_the_conversation_for_the_name() {
 // the replay, then the question.
 #[test]
 fn a_replay_goes_before_the_question_that_waits() {
-    let (mut th, at) = (Threads::default(), testing::now());
+    let (mut th, at) = (Threads::default(), times::now());
     update(
         &mut th,
         Msg::Send {
@@ -1002,7 +1002,7 @@ fn a_replay_goes_before_the_question_that_waits() {
 // between two of them with no end of the first (a replay chunk).
 #[test]
 fn the_end_of_a_turn_times_each_open_run() {
-    let (mut th, at) = (Threads::default(), testing::now());
+    let (mut th, at) = (Threads::default(), times::now());
     let end = At {
         instant: at.instant + Duration::from_secs(2),
         ..at
@@ -1064,7 +1064,7 @@ fn the_end_of_a_turn_times_each_open_run() {
 // late, until the end of that turn takes it back; the news of a busy thread is kept.
 #[test]
 fn the_news_of_a_dropped_turn_tells_that_it_is_late() {
-    let (mut th, at) = (Threads::default(), testing::now());
+    let (mut th, at) = (Threads::default(), times::now());
     let news = |th: &mut Threads| update(th, Msg::News { key: "k".into() }, at);
     assert!(news(&mut th).is_empty(), "no thread");
     th.entry("k").busy = Some(at.instant);
@@ -1080,8 +1080,8 @@ fn the_news_of_a_dropped_turn_tells_that_it_is_late() {
 // news, times its tools and ends at the times of the updates.
 #[test]
 fn the_transcript_takes_the_time_of_the_update() {
-    let (mut th, t0) = (Threads::default(), testing::now().instant);
-    let at = |secs| testing::at(t0 + Duration::from_secs(secs));
+    let (mut th, t0) = (Threads::default(), times::now().instant);
+    let at = |secs| times::at(t0 + Duration::from_secs(secs));
     update(
         &mut th,
         Msg::Send {
@@ -1193,8 +1193,8 @@ fn timed_items() -> Vec<(Msg, u64)> {
 #[test]
 fn the_items_and_a_held_turn_take_the_time_of_the_update() {
     use crate::core::shared::session::Message;
-    let (mut th, t0) = (Threads::default(), testing::now().instant);
-    let at = |secs| testing::at(t0 + Duration::from_secs(secs));
+    let (mut th, t0) = (Threads::default(), times::now().instant);
+    let at = |secs| times::at(t0 + Duration::from_secs(secs));
     let k = || "k".to_string();
     let cli = |message| Msg::Cli { key: k(), message };
     let items = timed_items();
@@ -1251,7 +1251,7 @@ fn the_items_and_a_held_turn_take_the_time_of_the_update() {
 
 /// A held turn starts at the time of its update.
 fn a_held_turn_starts_at_its_update(th: &mut Threads, t0: Instant) {
-    let at = |secs| testing::at(t0 + Duration::from_secs(secs));
+    let at = |secs| times::at(t0 + Duration::from_secs(secs));
     update(
         th,
         Msg::Hold {
@@ -1283,7 +1283,7 @@ fn the_file_of_a_step_goes_to_the_parent() {
             place: "docs/a.md".into(),
             line: Some(3),
         },
-        testing::now(),
+        times::now(),
     );
     assert!(
         matches!(&out[..], [Out::OpenStepFile { place, line: Some(3) }] if place == "docs/a.md"),
@@ -1309,7 +1309,7 @@ fn a_fork_starts_with_the_copy_of_its_thread() {
         from: "k".into(),
         to: "f".into(),
     };
-    assert!(update(&mut th, msg, testing::now()).is_empty());
+    assert!(update(&mut th, msg, times::now()).is_empty());
     let shown = |key: &str| format!("{:?}", th.get(key).unwrap().items.to_vec());
     assert_eq!(
         shown("f"),
@@ -1328,7 +1328,7 @@ fn a_fork_starts_with_the_copy_of_its_thread() {
 #[test]
 fn a_new_copy_takes_the_place_of_the_old_one() {
     let (mut th, now) = (Threads::default(), Instant::now());
-    let at = testing::now();
+    let at = times::now();
     [Item::User("go".into()), Item::Agent("one".into())]
         .into_iter()
         .for_each(|i| th.entry("k").push(i, now));

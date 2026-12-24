@@ -3,7 +3,7 @@ use super::{Item, Items, Laid, Line, Row, Rows, Shown};
 use crate::core::agent::transcript::{Frozen, FrozenMsg};
 use crate::core::shared::ToolUse;
 use crate::core::shared::theme;
-use crate::testing;
+use crate::core::times;
 use crate::text::decor::Decor;
 use crate::text::ink::Ink;
 use crate::text::{decor, ink};
@@ -231,7 +231,7 @@ fn the_clock_of_a_run_shows_at_the_read() {
         40,
         usize::MAX / 2,
     );
-    let now = testing::at(started + Duration::from_secs(3));
+    let now = times::at(started + Duration::from_secs(3));
     let rows = Shown::new(f.laid(), f.items(), &[], Some(now));
     assert_eq!(
         (rows.text(0).as_deref(), rows.text(2).as_deref()),
@@ -241,7 +241,7 @@ fn the_clock_of_a_run_shows_at_the_read() {
         f.laid(),
         f.items(),
         &[],
-        Some(testing::at(started + Duration::from_secs(5))),
+        Some(times::at(started + Duration::from_secs(5))),
     );
     assert_eq!(
         later.window(0..1, |row| Line::raw(row.text.clone())).lines[0].to_string(),

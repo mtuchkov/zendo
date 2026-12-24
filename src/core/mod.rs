@@ -9,4 +9,6 @@ pub mod machine;
 pub mod media;
 pub mod screen;
 pub mod shared;
+#[cfg(test)]
+pub(crate) mod times;
 pub mod ui;

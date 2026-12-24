@@ -4,7 +4,7 @@ use crate::core::agent::{Agent, Cmd, Msg, Out, Start};
 use crate::core::shared::Programs;
 use crate::core::shared::session::output::Output;
 use crate::core::shared::session::{Fact, News, Snap, State};
-use crate::testing;
+use crate::core::times;
 use crate::text::terminal::shell;
 use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEventKind};
 use std::collections::BTreeMap;
@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 fn terms(g: &mut Agent, msg: terms_io::Msg) -> Vec<Out> {
-    g.update(Msg::Terms(msg), testing::now())
+    g.update(Msg::Terms(msg), times::now())
 }
 
 /// The news of the runtime where slot `n` waits for the user, with the process 7, and the shell of

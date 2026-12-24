@@ -2,7 +2,7 @@
 use crate::core::docs::editor::read::tests::writer_of;
 use crate::core::docs::editor::read::{Msg, update};
 use crate::core::docs::editor::{self, DocumentChange, Pass, TextPlace, Writer};
-use crate::testing;
+use crate::core::times;
 use crate::text::markdown::Mark;
 use std::ops::Range;
 use std::path::Path;
@@ -19,7 +19,7 @@ const LINES: [&str; 3] = ["one two", "", "three four"];
 #[test]
 fn the_place_of_the_cursor_is_remembered_from_the_rows() {
     let mut w = writer_of(&LINES);
-    let now = testing::now().instant;
+    let now = times::now().instant;
     update(&mut w, Msg::Place { row: 2, col: 6 }, now);
     let doc = Path::new("/r/a.md");
     let msgs = w.text_place_in(Pass::Front, doc, &src(&LINES));
@@ -37,7 +37,7 @@ fn the_place_of_the_cursor_is_remembered_from_the_rows() {
 #[test]
 fn new_rows_put_the_cursor_back_on_its_place() {
     let mut w = writer_of(&LINES);
-    let now = testing::now().instant;
+    let now = times::now().instant;
     let doc = Path::new("/r/a.md");
     let old = TextPlace::at(doc.into(), 9, (2, 3));
     update(&mut w, Msg::Remember(old.clone()), now);
@@ -81,7 +81,7 @@ fn no_document_tells_no_place() {
 #[test]
 fn a_render_moves_the_cursor_to_the_row_of_its_place() {
     let mut w = writer_of(&LINES);
-    let now = testing::now().instant;
+    let now = times::now().instant;
     update(&mut w, Msg::Place { row: 2, col: 1 }, now);
     let places = w.read_places_in(Pass::Front, 0).expect("current rows");
     assert_eq!(places.0, 2, "the row of the cursor");
@@ -128,7 +128,7 @@ fn document(
         limit,
         live: None,
     };
-    editor::update(w, editor::Msg::Document(Box::new(change)), testing::now());
+    editor::update(w, editor::Msg::Document(Box::new(change)), times::now());
 }
 
 // DOC-4, DOC-25: a render of a window under the same text that left the rows of the cursor as they
@@ -146,7 +146,7 @@ fn a_window_render_above_the_cursor_keeps_its_place() {
         .collect();
     let mut w = Writer::default();
     document(&mut w, 1, (&lines, &[]), Some(0..10));
-    let now = testing::now().instant;
+    let now = times::now().instant;
     update(&mut w, Msg::Place { row: 2, col: 1 }, now);
     let doc = Path::new("/r/a.md");
     let msgs = w.text_place_in(Pass::Front, doc, &lines);
@@ -175,7 +175,7 @@ fn a_cursor_in_the_head_keeps_its_row() {
     let lines = src(&LINES);
     let mut w = Writer::default();
     document(&mut w, 1, (&lines, &["Title", ""]), None);
-    let now = testing::now().instant;
+    let now = times::now().instant;
     update(&mut w, Msg::Place { row: 0, col: 4 }, now);
     let doc = Path::new("/r/a.md");
     let head = TextPlace {
@@ -229,7 +229,7 @@ fn a_place_on_a_bullet_goes_back_over_the_bullet() {
         .position(|c| c == 'o')
         .expect("the text of the item");
     assert!(col > 0, "a bullet before the text: {row:?}");
-    let now = testing::now().instant;
+    let now = times::now().instant;
     for (lead, want) in [(0, col), (col, 0)] {
         let at = TextPlace {
             lead: (lead, 0),
@@ -248,7 +248,7 @@ fn a_place_on_a_bullet_goes_back_over_the_bullet() {
 #[test]
 fn a_render_moves_the_other_end_to_the_row_of_its_place() {
     let mut w = writer_of(&LINES);
-    let now = testing::now().instant;
+    let now = times::now().instant;
     update(&mut w, Msg::Place { row: 0, col: 1 }, now);
     update(&mut w, Msg::Select, now);
     update(&mut w, Msg::MoveRows { by: 2 }, now);

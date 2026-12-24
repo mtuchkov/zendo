@@ -9,8 +9,8 @@ use crate::core::app::{
 };
 use crate::core::docs::large::{self, Failure, Saved, Scan, Stamp, Step};
 use crate::core::docs::{editor, library};
+use crate::core::times;
 use crate::core::{docs, ui};
-use crate::testing;
 use crate::text::decor::Decor;
 use crate::text::windows::LineIndex;
 use ratatui::backend::TestBackend;
@@ -34,7 +34,7 @@ fn text(lines: usize) -> String {
 }
 
 fn step(app: &mut App, msg: Msg) -> Vec<Cmd> {
-    app_step::update(app, msg, testing::now())
+    app_step::update(app, msg, times::now())
 }
 
 fn key(app: &mut App, code: KeyCode) -> Vec<Cmd> {
@@ -175,7 +175,7 @@ fn writing(text: &str) -> App {
 
 /// The rows of the screen.
 fn screen(app: &mut App) -> Vec<String> {
-    let at = testing::now();
+    let at = times::now();
     let mut terminal = ratatui::Terminal::new(TestBackend::new(100, 30)).expect("a terminal");
     terminal
         .draw(|f| drop(ui::draw(f, app, at, editor::Pass::Screen, Decor::none())))
@@ -594,7 +594,7 @@ fn the_autosave_saves_the_edits_after_a_pause() {
             .iter()
             .any(|(name, at)| *name == "autosave" && at.is_some_and(|at| at > edited))
     );
-    let later = testing::at(edited + Duration::from_secs(2));
+    let later = times::at(edited + Duration::from_secs(2));
     let cmds = app_step::update(&mut app, Msg::Tick, later);
     let (saved, _) = save_of(&cmds, &text);
     assert_eq!(saved, format!("x{text}"));
@@ -862,7 +862,7 @@ fn a_quit_after_the_scan_of_a_save_failed_names_the_edits_and_does_not_wait() {
     // FAIL-4: the message is the warning, which stays while the edits are in no file: a minute
     // later the status bar still shows it, in the color of a warning.
     assert_eq!(info::warning(&app), Some(flash(&app)));
-    let later = testing::at(testing::now().instant + Duration::from_secs(60));
+    let later = times::at(times::now().instant + Duration::from_secs(60));
     app_step::update(&mut app, Msg::Tick, later);
     assert_eq!(
         status_color(&mut app, later, "big.log"),

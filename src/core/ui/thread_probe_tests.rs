@@ -9,8 +9,8 @@ use crate::core::app::{App, At, Focus, Item, Msg, Outgoing, ToolUse, chat, info,
 use crate::core::docs::editor;
 use crate::core::shared::agent;
 use crate::core::shared::items;
+use crate::core::times;
 use crate::core::{app, ui};
-use crate::testing;
 use crate::text::counts;
 use crate::text::decor::Decor;
 use ratatui::backend::TestBackend;
@@ -84,7 +84,7 @@ pub(super) fn item(i: usize, now: Instant) -> Item {
 /// A model of 160 × 48 with the chat open and its input focused.
 pub(super) fn chat_app() -> (App, At) {
     let mut app = tests::app();
-    let at = testing::now();
+    let at = times::now();
     step::update(
         &mut app,
         Msg::Resize {

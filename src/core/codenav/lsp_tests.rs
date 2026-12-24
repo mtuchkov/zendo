@@ -5,13 +5,13 @@ use super::{
 };
 use crate::core::shared::lsp::Listed;
 use crate::core::shared::lsp::client::{End, Event, Progress};
-use crate::testing;
+use crate::core::times;
 use std::sync::OnceLock;
 
 /// The time of the start of the tests.
 pub fn t0() -> Instant {
     static T0: OnceLock<Instant> = OnceLock::new();
-    *T0.get_or_init(|| testing::now().instant)
+    *T0.get_or_init(|| times::now().instant)
 }
 
 /// `t0` and `secs` seconds.

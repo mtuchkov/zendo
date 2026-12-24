@@ -9,9 +9,10 @@ use crate::core::docs::conflicts::{Version, Versions};
 use crate::core::docs::{conflicts, editor};
 use crate::core::shared::At;
 use crate::core::shared::agent::api::Api;
+use crate::core::times;
 use crate::core::{agent, docs, ui};
+use crate::keys;
 use crate::text::decor::Decor;
-use crate::{keys, testing};
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 use ratatui::layout::{Position, Rect};
@@ -48,7 +49,7 @@ fn asking_at(
     width: u16,
     height: u16,
 ) -> (App, At, PathBuf) {
-    let at = testing::now();
+    let at = times::now();
     let mut app = App {
         keys: keys::Keymap::defaults(),
         ..tests::app()
@@ -999,7 +1000,7 @@ fn a_refusal_for_a_backup_that_waits_asks_for_its_look() {
             why,
         }),
     };
-    let commands = step::update(&mut app, refused, testing::now());
+    let commands = step::update(&mut app, refused, times::now());
     assert!(
         commands.iter().any(|c| matches!(
             c,

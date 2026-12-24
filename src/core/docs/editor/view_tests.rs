@@ -5,7 +5,7 @@ use crate::core::docs::editor::read::{Msg, update};
 use crate::core::docs::editor::{self, DocumentChange, Pass, Writer};
 use crate::core::shared::paint::{Mark, confusing, cursor_line, occurrence_bg, selection_bg};
 use crate::core::shared::theme::THEMES;
-use crate::testing;
+use crate::core::times;
 use crate::text::decor::Decor;
 use crate::text::markdown;
 use ratatui::Terminal;
@@ -81,11 +81,7 @@ fn bg(buf: &Buffer, (x, y): (u16, u16)) -> Option<Color> {
 #[test]
 fn the_editor_draws_its_rows_the_cursor_line_and_the_block_cursor() {
     let mut w = writer_of(&["one two", "", "three four"]);
-    update(
-        &mut w,
-        Msg::Place { row: 2, col: 3 },
-        testing::now().instant,
-    );
+    update(&mut w, Msg::Place { row: 2, col: 3 }, times::now().instant);
     let t = &THEMES[0];
     let (buf, cursor) = drawn(&w, Lent::default());
     assert_eq!(text(&buf, 0).trim_end(), "one two");
@@ -111,7 +107,7 @@ fn the_editor_draws_its_rows_the_cursor_line_and_the_block_cursor() {
 #[test]
 fn the_editor_draws_its_selection() {
     let mut w = writer_of(&["one two", "", "three four"]);
-    let at = testing::now().instant;
+    let at = times::now().instant;
     update(&mut w, Msg::Place { row: 0, col: 4 }, at);
     update(&mut w, Msg::Select, at);
     update(&mut w, Msg::MoveRows { by: 2 }, at);
@@ -127,11 +123,7 @@ fn the_editor_draws_its_selection() {
 #[test]
 fn the_editor_draws_the_occurrences_and_the_confusing_rows() {
     let mut w = writer_of(&["one two", "", "three four"]);
-    update(
-        &mut w,
-        Msg::Place { row: 2, col: 0 },
-        testing::now().instant,
-    );
+    update(&mut w, Msg::Place { row: 2, col: 0 }, times::now().instant);
     let t = &THEMES[0];
     let lent = Lent {
         review: &[0],
@@ -164,13 +156,9 @@ fn the_editor_draws_the_line_numbers_of_a_code_file() {
     editor::update(
         &mut w,
         editor::Msg::Document(Box::new(change)),
-        testing::now(),
+        times::now(),
     );
-    update(
-        &mut w,
-        Msg::Place { row: 1, col: 0 },
-        testing::now().instant,
-    );
+    update(&mut w, Msg::Place { row: 1, col: 0 }, times::now().instant);
     let lent = Lent {
         gutter: 4,
         ..Lent::default()
@@ -191,7 +179,7 @@ fn the_editor_draws_the_line_numbers_of_a_code_file() {
 #[test]
 fn the_screen_behind_a_float_draws_the_note_pane() {
     let mut w = writer_of(&["one", "", "two"]);
-    let at = testing::now();
+    let at = times::now();
     update(&mut w, Msg::Place { row: 2, col: 2 }, at.instant);
     editor::update(&mut w, editor::Msg::OpenFloat { error: None }, at);
     let behind = Lent {
@@ -233,7 +221,7 @@ fn with_head(lines: &[&str], head: &[&str]) -> Writer {
     editor::update(
         &mut w,
         editor::Msg::Document(Box::new(change)),
-        testing::now(),
+        times::now(),
     );
     w
 }
@@ -275,7 +263,7 @@ fn the_editor_draws_the_head_and_the_rows_from_the_scroll() {
         row: 10,
         col: 0,
     };
-    update(&mut w, place, testing::now().instant);
+    update(&mut w, place, times::now().instant);
     let (buf, cursor) = drawn_with(&w, 1, &["Title", ""]);
     let row = w.read_row_text(Some(1), 10).unwrap_or_default().to_string();
     assert_eq!(
@@ -315,7 +303,7 @@ fn the_editor_draws_a_selection_in_a_table() {
         find('1').expect("1"),
         find('b').expect("b"),
     );
-    let at = testing::now().instant;
+    let at = times::now().instant;
     update(&mut w, Msg::Place { row: ra, col: ca }, at);
     update(&mut w, Msg::Select, at);
     update(&mut w, Msg::Place { row: r1, col: c1 }, at);

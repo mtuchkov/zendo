@@ -1,5 +1,5 @@
 use super::{Msg, Out, Reviews, parse_review};
-use crate::testing;
+use crate::core::times;
 
 // WORK-13: the review is a summary and the confusing lines, with why.
 #[test]
@@ -26,7 +26,7 @@ fn a_review_has_a_summary_and_lines() {
 // open.
 #[test]
 fn the_reviews_run_alone() {
-    let (mut r, now) = (Reviews::default(), testing::now());
+    let (mut r, now) = (Reviews::default(), times::now());
     assert_eq!(
         r.update(Msg::Key, now),
         [Out::Hint],
@@ -57,11 +57,11 @@ fn the_reviews_run_alone() {
 // the update that brought its answer.
 #[test]
 fn the_review_key_and_the_review_take_the_time_of_their_update() {
-    let (mut r, now) = (Reviews::default(), testing::now());
+    let (mut r, now) = (Reviews::default(), times::now());
     assert_eq!(r.update(Msg::Key, now), [Out::Hint]);
-    let late = testing::at(now.instant + super::REVIEW_CHORD);
+    let late = times::at(now.instant + super::REVIEW_CHORD);
     assert_eq!(r.update(Msg::Key, late), [Out::Hint], "after the chord");
-    let soon = testing::at(late.instant + super::REVIEW_CHORD / 2);
+    let soon = times::at(late.instant + super::REVIEW_CHORD / 2);
     assert_eq!(r.update(Msg::Key, soon), [Out::Now], "within the chord");
     let done = Msg::Done {
         rel: "a.md".into(),

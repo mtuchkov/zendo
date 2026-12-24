@@ -5,10 +5,11 @@ use crate::core::app::{At, Commands, Msg, find, fit, float, input, step, wake};
 use crate::core::docs::editor;
 use crate::core::screen::rekey::KeyTarget;
 use crate::core::screen::{rekey, tips};
+use crate::core::times;
 use crate::core::ui;
+use crate::keys;
 use crate::keys::Pane;
 use crate::text::decor::Decor;
-use crate::{keys, testing};
 use crossterm_event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
@@ -46,7 +47,7 @@ fn tips_then_key_float() -> (App, At) {
 /// A model of 120 × 30 with the window of the change of a key of the read view, over the tips
 /// when `tips`.
 fn key_float(tips: bool) -> (App, At) {
-    let at = testing::now();
+    let at = times::now();
     let mut app = App {
         keys: keys::Keymap::defaults(),
         ..tests::app()
@@ -175,7 +176,7 @@ fn a_closed_overlay_gives_the_keys_back() {
 fn the_float_is_an_overlay_of_the_stack() {
     // OVERLAY-1, OVERLAY-2, OVERLAY-5, FLOAT-14: the float opens over the find panel and takes the
     // keys; the help opens over the float; the order comes from the stack.
-    let at = testing::now();
+    let at = times::now();
     let mut app = tests::app();
     let mut cmds = Commands::default();
     step::update(

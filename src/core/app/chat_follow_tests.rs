@@ -4,7 +4,7 @@ use super::super::{ChatView, Msg, Threads};
 use super::Follow;
 use crate::core::agent::transcript;
 use crate::core::app;
-use crate::testing;
+use crate::core::times;
 use crate::text::ink::{Ink, Row, piece};
 use std::iter;
 use std::time::{Duration, Instant};
@@ -24,7 +24,7 @@ fn fit_at(t: &mut ChatView, th: &mut Threads, n: usize, at: Instant) {
             key: "a".into(),
             width: 80,
         },
-        testing::now(),
+        times::now(),
     );
     let rows = (0..n)
         .map(|i| Row::of(vec![piece(format!("row {i}"), Ink::default())]))
@@ -44,7 +44,7 @@ fn fit_at(t: &mut ChatView, th: &mut Threads, n: usize, at: Instant) {
             width: 80,
             height: H,
             hold: false,
-            now: testing::at(at),
+            now: times::at(at),
         },
         th,
     );
@@ -191,7 +191,7 @@ fn the_scroll_to_the_end_asks_for_a_timer() {
             width: 80,
             height: H,
             hold: false,
-            now: testing::at(t0),
+            now: times::at(t0),
         },
         &mut th,
     );
@@ -391,7 +391,7 @@ fn another_thread_ends_the_scroll_to_the_end() {
             width: 60,
             height: H,
             hold: false,
-            now: testing::at(t0),
+            now: times::at(t0),
         },
         &mut th,
     );
@@ -417,7 +417,7 @@ fn another_thread_ends_the_scroll_to_the_end_of_the_old() {
             key: "b".into(),
             width: 80,
         },
-        testing::now(),
+        times::now(),
     );
     send(
         &mut t,
@@ -426,7 +426,7 @@ fn another_thread_ends_the_scroll_to_the_end_of_the_old() {
             width: 80,
             height: H,
             hold: false,
-            now: testing::at(t0),
+            now: times::at(t0),
         },
         &mut th,
     );
@@ -519,7 +519,7 @@ fn fitted_copy(counted: bool, t0: Instant) -> (ChatView, Threads, impl Fn(&mut T
                     key: "a".into(),
                     bytes: 0,
                 },
-                testing::now(),
+                times::now(),
             );
         }
         update(
@@ -528,7 +528,7 @@ fn fitted_copy(counted: bool, t0: Instant) -> (ChatView, Threads, impl Fn(&mut T
                 key: "a".into(),
                 width: 100,
             },
-            testing::now(),
+            times::now(),
         );
         if counted {
             update(
@@ -537,7 +537,7 @@ fn fitted_copy(counted: bool, t0: Instant) -> (ChatView, Threads, impl Fn(&mut T
                     key: "a".into(),
                     rows: 0..usize::MAX,
                 },
-                testing::now(),
+                times::now(),
             );
         }
     };
@@ -549,7 +549,7 @@ fn fitted_copy(counted: bool, t0: Instant) -> (ChatView, Threads, impl Fn(&mut T
             width: 100,
             height: H,
             hold: false,
-            now: testing::at(t0),
+            now: times::at(t0),
         },
         &mut th,
     );
@@ -565,7 +565,7 @@ fn fitted_copy(counted: bool, t0: Instant) -> (ChatView, Threads, impl Fn(&mut T
             width: 100,
             height: H,
             hold: false,
-            now: testing::at(t0),
+            now: times::at(t0),
         },
         &mut th,
     );
@@ -601,7 +601,7 @@ fn the_scroll_does_not_depend_on_the_counts_of_the_fits() {
                     width: 100,
                     height: H,
                     hold: false,
-                    now: testing::at(at),
+                    now: times::at(at),
                 },
                 th,
             );

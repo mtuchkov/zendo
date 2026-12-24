@@ -2,12 +2,12 @@
 use crate::core::agent::chat_input::composer::{tools, window};
 use crate::core::agent::chat_input::{ChatPane, ComposerMsg, EditMsg, Msg};
 use crate::core::shared::agent::{Attachment, Command};
+use crate::core::times;
 use crate::keys::ChatAct;
-use crate::testing;
 use std::path::PathBuf;
 
 fn input(p: &mut ChatPane, session: usize, msg: ComposerMsg) {
-    p.update(Msg::Input { session, msg }, testing::now());
+    p.update(Msg::Input { session, msg }, times::now());
 }
 
 fn chip(
@@ -82,7 +82,7 @@ fn the_pane_tells_the_selection_and_the_date_selector() {
             session: 0,
             msg: act(ChatAct::SelectHome),
         },
-        testing::now(),
+        times::now(),
     );
     assert_eq!(p.input_selection(0).as_deref(), Some("abc"));
     assert!(p.input_selected(0) && !p.input_selected(1));
@@ -96,14 +96,14 @@ fn the_pane_tells_the_selection_and_the_date_selector() {
             session: 1,
             msg: typed('/'),
         },
-        testing::now(),
+        times::now(),
     );
     p.update(
         Msg::Edit {
             session: 1,
             msg: typed('/'),
         },
-        testing::now(),
+        times::now(),
     );
     assert!(p.date_open(1), "`//` opens the date selector");
 }
@@ -167,7 +167,7 @@ fn the_pane_tells_the_suggestions_that_show() {
     let list = ["review", "recap", "rename", "redo", "rest"]
         .map(command)
         .to_vec();
-    p.update(Msg::Commands(list), testing::now());
+    p.update(Msg::Commands(list), times::now());
     assert!(p.slash_commands(0).contains(&"review".to_string()));
     assert_eq!(p.pick_rows(0), 0);
     input(&mut p, 0, ComposerMsg::TypeStr("/re".into()));
@@ -196,13 +196,13 @@ fn the_pane_tells_the_tools_and_the_chip_window() {
         msg: window::Msg::Tools(msg),
     };
     assert_eq!(p.tools_cursor(0), None);
-    p.update(tools(tools::Msg::Enter), testing::now());
+    p.update(tools(tools::Msg::Enter), times::now());
     assert_eq!(p.tools_cursor(0), Some(0));
     p.update(
         tools(tools::Msg::ToggleDoc {
             id: "notes/a.md".into(),
         }),
-        testing::now(),
+        times::now(),
     );
     assert!(p.doc_selected(0, "notes/a.md") && !p.doc_selected(0, "notes/b.md"));
     assert!(!p.chip_window_open(0) && p.chip_window_scroll(0).is_none());
@@ -215,7 +215,7 @@ fn the_pane_tells_the_tools_and_the_chip_window() {
             session: 0,
             msg: show,
         },
-        testing::now(),
+        times::now(),
     );
     assert!(p.chip_window_open(0));
     assert_eq!(p.chip_window_scroll(0), Some((0, 0)));

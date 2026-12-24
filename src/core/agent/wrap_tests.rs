@@ -1,5 +1,6 @@
 //! The messages and the commands of the children of the agent group, wrapped by the group
 //! (COMP-5).
+use crate::core::times;
 use std::path::{Path, PathBuf};
 
 use crate::core::agent::board_link::BoardAsk;
@@ -113,8 +114,8 @@ fn the_command_of_each_child_becomes_the_command_of_the_group() {
 fn the_group_names_the_open_question_for_a_title() {
     use crate::core::agent::Agent;
     use crate::core::shared::agent::api::Api;
-    use crate::testing;
-    let (mut g, now, opened) = (Agent::default(), testing::now(), chrono::Local::now());
+
+    let (mut g, now, opened) = (Agent::default(), times::now(), chrono::Local::now());
     let api = || Api {
         path: "claude".into(),
         model: "haiku".into(),

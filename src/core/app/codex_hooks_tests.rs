@@ -8,6 +8,7 @@ use crate::core::app::{ComposerMsg, chat, chat_keys, cli, events, new, side_chat
 use crate::core::machine::codex_trust::{self, Answer, CodexTrust, Msg as TrustMsg, Told};
 use crate::core::shared::session;
 use crate::core::shared::settings::Settings;
+use crate::core::times;
 use crate::core::{agent, app as core_app};
 use crate::testing;
 use crate::text::answers;
@@ -32,7 +33,7 @@ fn app() -> App {
         cfg,
         &user,
         core_app::Machine::default(),
-        testing::now(),
+        times::now(),
         testing::identity(),
         false,
     )
@@ -185,7 +186,7 @@ fn the_review_runs_codex_also_with_another_agent() {
         cfg,
         &user,
         core_app::Machine::default(),
-        testing::now(),
+        times::now(),
         testing::identity(),
         false,
     )
@@ -232,7 +233,7 @@ fn recipe_checks_at_start(again: &[&str], terminal: &str) -> Vec<String> {
         Config::default(),
         &user,
         machine,
-        testing::now(),
+        times::now(),
         testing::identity(),
         false,
     )

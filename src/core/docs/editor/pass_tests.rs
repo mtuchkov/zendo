@@ -2,7 +2,7 @@
 use super::{Mode, Pass, PathBuf, Writer};
 use crate::core::docs::editor::writer::NEW_NOTE;
 use crate::core::docs::editor::{Msg, update};
-use crate::testing;
+use crate::core::times;
 use std::ptr;
 
 // FLOAT-8, VIEW-1: with a float open, the screen sees the note pane as its editor, with its
@@ -17,7 +17,7 @@ fn the_screen_sees_the_note_pane_and_the_front_sees_the_float() {
             path: "/r/a.md".into(),
             text: "# A\n\ntext".into(),
         },
-        testing::now(),
+        times::now(),
     );
     let both = |w: &Writer| {
         (
@@ -30,7 +30,7 @@ fn the_screen_sees_the_note_pane_and_the_front_sees_the_float() {
         (Some("/r/a.md".into()), Some("/r/a.md".into())),
         "no float: one editor"
     );
-    update(&mut w, Msg::OpenFloat { error: None }, testing::now());
+    update(&mut w, Msg::OpenFloat { error: None }, times::now());
     let (screen, front) = (w.seen(Pass::Screen), w.seen(Pass::Front));
     assert!(screen.float().is_none() && screen.float_number().is_none() && front.float().is_some());
     assert_eq!((screen.mode(), front.mode()), (Mode::Read, Mode::Write));

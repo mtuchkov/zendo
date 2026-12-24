@@ -12,8 +12,8 @@ use crate::core::screen::pointer;
 use crate::core::shared::FileRequest;
 use crate::core::shared::note::Note;
 use crate::core::shared::state::Recap;
+use crate::core::times;
 use crate::core::{docs, ui};
-use crate::testing;
 use crate::text::decor::Decor;
 use crate::text::markdown;
 use ratatui::Terminal;
@@ -82,7 +82,7 @@ pub(crate) fn opened(path: &str, body: &str, (width, height): (u16, u16)) -> App
     let msgs = [Msg::Resize { width, height }, Msg::docs(open), focus];
     let mut cmds: Vec<Cmd> = msgs
         .into_iter()
-        .flat_map(|msg| step::update(&mut app, msg, testing::now()))
+        .flat_map(|msg| step::update(&mut app, msg, times::now()))
         .collect();
     while let Some(cmd) = cmds.pop() {
         if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
@@ -106,7 +106,7 @@ pub(crate) fn opened(path: &str, body: &str, (width, height): (u16, u16)) -> App
                 kept: Some(Box::new(kept)),
                 refused: None,
             };
-            cmds.extend(step::update(&mut app, Msg::docs(news), testing::now()));
+            cmds.extend(step::update(&mut app, Msg::docs(news), times::now()));
         }
     }
     app
@@ -115,7 +115,7 @@ pub(crate) fn opened(path: &str, body: &str, (width, height): (u16, u16)) -> App
 /// A key of the user with no modifier.
 pub(crate) fn key(app: &mut App, code: KeyCode) {
     let key = KeyEvent::from(code);
-    drop(step::update(app, Msg::Key(key), testing::now()));
+    drop(step::update(app, Msg::Key(key), times::now()));
 }
 
 /// The fit of a change that went into the model with no message, as the runtime corrected it
@@ -127,9 +127,9 @@ pub(crate) fn fit_now(app: &mut App) {
 /// The rows of the screen of `app` of `width` by `height`, drawn after a message, as the loop
 /// draws it (MSG-8).
 pub(crate) fn screen(app: &mut App, (width, height): (u16, u16)) -> Vec<String> {
-    drop(step::update(app, Msg::Frame, testing::now()));
+    drop(step::update(app, Msg::Frame, times::now()));
     let mut term = Terminal::new(TestBackend::new(width, height)).expect("a test terminal");
-    term.draw(|f| drop(fit::draw(app, f, testing::now(), Decor::none())))
+    term.draw(|f| drop(fit::draw(app, f, times::now(), Decor::none())))
         .expect("a draw");
     let buf = term.backend().buffer();
     (0..height)

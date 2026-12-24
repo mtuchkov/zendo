@@ -8,6 +8,7 @@ use crate::core::screen::look;
 use crate::core::screen::look::fonts as core_fonts;
 use crate::core::shared::settings::Settings;
 use crate::core::shared::state::State;
+use crate::core::times;
 use crate::core::{agent as core_agent, docs};
 use crate::testing;
 use crate::text::session_ids as ids;
@@ -82,7 +83,7 @@ pub(crate) fn app_of(cfg: Config) -> App {
         cfg,
         &Settings::default(),
         Machine::default(),
-        testing::now(),
+        times::now(),
         testing::identity(),
         false,
     )
@@ -116,7 +117,7 @@ fn a_broken_strict_setting_turns_its_light_model_off() {
             cfg,
             &Settings::default(),
             Machine::default(),
-            testing::now(),
+            times::now(),
             testing::identity(),
             false,
         );
@@ -126,7 +127,7 @@ fn a_broken_strict_setting_turns_its_light_model_off() {
                 Some(api.clone()),
                 Some(api.clone()),
             )),
-            testing::now(),
+            times::now(),
         );
         let names_on = !app.agent.naming_off();
         assert_eq!(
@@ -146,7 +147,7 @@ fn init_takes_the_facts_of_the_machine() {
             Config::default(),
             &Settings::default(),
             machine,
-            testing::now(),
+            times::now(),
             testing::identity(),
             false,
         )
@@ -207,7 +208,7 @@ fn init_takes_the_facts_of_the_machine() {
 fn the_keyboard_protocol_comes_as_a_message() {
     let mut app = app();
     assert!(!app.keys.legacy);
-    step::update(&mut app, Msg::Keyboard { legacy: true }, testing::now());
+    step::update(&mut app, Msg::Keyboard { legacy: true }, times::now());
     assert!(app.keys.legacy);
 }
 
@@ -215,7 +216,7 @@ fn the_keyboard_protocol_comes_as_a_message() {
 // `auto_recap` in any file of the run, over a `true` of an earlier file; by default they are on.
 #[test]
 fn auto_recap_false_or_an_error_turns_the_idle_recaps_off() {
-    let now = testing::now();
+    let now = times::now();
     let on = |cfg: Config, user: Settings| {
         init(
             cfg,

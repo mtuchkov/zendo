@@ -2,7 +2,7 @@
 //! without an app (COMP-2, COMP-4, NOTE-28).
 use crate::core::docs::editor::read::tests::writer_of;
 use crate::core::docs::editor::{self, Pass, Say};
-use crate::testing;
+use crate::core::times;
 use std::iter;
 use std::path::Path;
 
@@ -49,7 +49,7 @@ fn the_editor_tells_the_row_of_the_say_mark_in_its_file() {
         key: "t".into(),
         rewrite: false,
     };
-    editor::update(&mut w, editor::Msg::StartSay(say), testing::now());
+    editor::update(&mut w, editor::Msg::StartSay(say), times::now());
     assert_eq!(w.say_row_in(Pass::Front, Path::new("/r/a.md")), Some(2));
     assert_eq!(w.say_row_in(Pass::Screen, Path::new("/r/a.md")), Some(2));
     assert_eq!(w.say_row_in(Pass::Front, Path::new("/r/b.md")), None);
@@ -91,7 +91,7 @@ fn the_editor_tells_the_comments_of_its_held_code_file() {
         limit: None,
         live: None,
     };
-    update(&mut w, Msg::Document(Box::new(change)), testing::now());
+    update(&mut w, Msg::Document(Box::new(change)), times::now());
     let (path, version) = w.held_version().map(|(p, v)| (p.to_path_buf(), v)).unwrap();
     assert_eq!(w.read_comments(&path, version), Some((false, None)));
     let comments = Comments {
@@ -100,7 +100,7 @@ fn the_editor_tells_the_comments_of_its_held_code_file() {
         lines: iter::once(5..8).collect(),
         rows: 0..20,
     };
-    update(&mut w, Msg::Comments(Box::new(comments)), testing::now());
+    update(&mut w, Msg::Comments(Box::new(comments)), times::now());
     assert_eq!(w.read_comments(&path, version), Some((true, Some(version))));
     assert!(w.read_shows_comment(6) && !w.read_shows_comment(9));
     assert_eq!(w.read_comments(&path, version + 1), None, "another version");

@@ -4,8 +4,8 @@ use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{Commands, Mode, Own, Task, files_apply, step, tree as app_tree};
 use crate::core::docs::{editor, library, tree as core_tree, work};
+use crate::core::times;
 use crate::core::{app, docs};
-use crate::testing;
 use std::mem;
 use std::path::PathBuf;
 
@@ -118,7 +118,7 @@ fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
             .any(|c| matches!(c, Cmd::Safe(SafeCmd::Cancel(Task::Marks, t)) if *t == older)),
         "{asked:?}"
     );
-    let at = testing::now();
+    let at = times::now();
     step::update(
         &mut app,
         Msg::docs(library::News::Marked {

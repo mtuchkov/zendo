@@ -7,6 +7,7 @@ use crate::core::app::{Task, docs_calls, new, note_tabs, version};
 use crate::core::docs::tabs;
 use crate::core::docs::tabs::{SessionMsg, whose};
 use crate::core::shared::settings::Settings;
+use crate::core::times;
 use crate::core::{app, docs};
 use crate::testing;
 use std::path::Path;
@@ -25,7 +26,7 @@ fn a_key_has_no_dot_dot() {
         cfg,
         &Settings::default(),
         machine,
-        testing::now(),
+        times::now(),
         testing::identity(),
         false,
     )

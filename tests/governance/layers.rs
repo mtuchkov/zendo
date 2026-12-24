@@ -230,17 +230,13 @@ fn each_top_module_has_a_layer() {
     assert!(missing.is_empty(), "top modules with no layer: {missing:?}");
 }
 
-/// The paths up the layers that step C1 has not cut yet. WHEN a cut removes some, its commit
-/// lowers the number; C1 ends at 0.
-const LEFT: usize = 1;
-
 #[test]
 fn no_module_names_a_module_of_a_higher_layer() {
     // ADR 0049 (Layers, Tests): a path points down the layers only, also in a test.
     let found = upward();
-    assert_eq!(
-        found.len(),
-        LEFT,
-        "the paths up the layers of ADR 0049 are not as many as LEFT: {found:#?}"
+    assert!(
+        found.is_empty(),
+        "{} paths up the layers of ADR 0049: {found:#?}",
+        found.len()
     );
 }

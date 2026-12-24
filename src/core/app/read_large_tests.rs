@@ -9,8 +9,8 @@ use crate::core::app::{
 };
 use crate::core::docs::large::{self, Scan, Stamp};
 use crate::core::docs::{editor, library};
+use crate::core::times;
 use crate::core::{docs, shared, ui};
-use crate::testing;
 use crate::text::decor::Decor;
 use crate::text::windows;
 use crate::text::windows::LineIndex;
@@ -33,7 +33,7 @@ fn text(lines: usize) -> String {
 }
 
 fn step(app: &mut App, msg: Msg) -> Vec<Cmd> {
-    app_step::update(app, msg, testing::now())
+    app_step::update(app, msg, times::now())
 }
 
 fn key(app: &mut App, code: KeyCode) -> Vec<Cmd> {
@@ -168,7 +168,7 @@ fn opened_by(
 
 /// The rows of the note pane, one string for each row of the screen.
 fn screen(app: &mut App) -> Vec<String> {
-    let at = testing::now();
+    let at = times::now();
     let mut terminal = ratatui::Terminal::new(TestBackend::new(100, 30)).expect("a terminal");
     terminal
         .draw(|f| drop(ui::draw(f, app, at, editor::Pass::Screen, Decor::none())))
@@ -685,7 +685,7 @@ fn an_answer_goes_through_the_step_to_its_owner() {
             path: "/docs/big.md".into(),
             shape,
         }),
-        testing::now(),
+        times::now(),
     );
     let scan = open
         .into_iter()

@@ -1,6 +1,6 @@
 //! The jobs of the agent without an app (COMP-4, ADR 0008).
 use super::{Cmd, Jobs, Msg, Out, RecapInput, RecapJob, meta, recaps, reviews};
-use crate::testing;
+use crate::core::times;
 
 /// The ask of the user for the recap of `rel`.
 fn ask(rel: &str) -> Msg {
@@ -29,7 +29,7 @@ fn job(rel: &str) -> RecapJob {
 // stays with it, and its end gives it back once.
 #[test]
 fn the_agent_has_one_job_in_the_background() {
-    let (mut j, now) = (Jobs::default(), testing::now());
+    let (mut j, now) = (Jobs::default(), times::now());
     assert!(j.has_no_job());
     j.update(
         Msg::Start {
@@ -66,7 +66,7 @@ fn the_agent_has_one_job_in_the_background() {
 // recap counts as waiting. A recap whose input came when the agent had no time goes first.
 #[test]
 fn the_input_of_a_recap_holds_the_work() {
-    let (mut j, now) = (Jobs::default(), testing::now());
+    let (mut j, now) = (Jobs::default(), times::now());
     j.update(ask("a.md"), now);
     j.update(Msg::Recaps(recaps::Msg::Next), now);
     assert!(!j.has_no_job() && j.recaps.waits("a.md") && !j.recaps.waits("b.md"));
@@ -105,7 +105,7 @@ fn the_input_of_a_recap_holds_the_work() {
 // job; else the recap that the user asked for goes first again.
 #[test]
 fn the_input_of_a_recap_starts_it_while_the_agent_is_free() {
-    let (mut j, now) = (Jobs::default(), testing::now());
+    let (mut j, now) = (Jobs::default(), times::now());
     let came = || {
         Msg::Read(recaps::News::Input {
             auto: false,
@@ -157,7 +157,7 @@ fn the_input_of_a_recap_starts_it_while_the_agent_is_free() {
 // the jobs.
 #[test]
 fn the_jobs_route_the_reviews_and_the_metadata() {
-    let (mut j, now) = (Jobs::default(), testing::now());
+    let (mut j, now) = (Jobs::default(), times::now());
     let review = j.update(Msg::Reviews(reviews::Msg::Ask("a.md".into())), now);
     assert!(matches!(&review[..], [Out::Waits]), "{review:?}");
     assert!(
@@ -197,7 +197,7 @@ fn the_jobs_route_the_reviews_and_the_metadata() {
 
 /// A job in the throwaway session `key`, with the answer `answer`, that ended.
 fn ended(j: &mut Jobs, job: RecapJob, key: &str, answer: &str) -> Vec<Out> {
-    let now = testing::now();
+    let now = times::now();
     j.update(
         Msg::Start {
             key: key.into(),
@@ -256,7 +256,7 @@ fn a_job_that_ended_answers_the_child_that_asked() {
 // has no job, and no input of a recap is read.
 #[test]
 fn the_jobs_know_when_the_agent_can_take_a_job() {
-    let (mut j, now) = (Jobs::default(), testing::now());
+    let (mut j, now) = (Jobs::default(), times::now());
     assert!(!j.takes_job(), "the agent is not up");
     j.update(Msg::AgentUp(true), now);
     assert!(j.takes_job());
@@ -283,7 +283,7 @@ fn the_jobs_know_when_the_agent_can_take_a_job() {
 // of the same file runs gives nothing and keeps the job.
 #[test]
 fn only_the_end_of_the_session_of_the_job_gives_it_back() {
-    let (mut j, now) = (Jobs::default(), testing::now());
+    let (mut j, now) = (Jobs::default(), times::now());
     assert!(
         j.update(Msg::Ended("(recap) a.md".into()), now).is_empty(),
         "no job held"
@@ -322,7 +322,7 @@ fn only_the_end_of_the_session_of_the_job_gives_it_back() {
 // the file of a recap job while it runs, and none after it went.
 #[test]
 fn the_jobs_tell_whether_they_write_the_recap_of_a_file() {
-    let (mut j, now) = (Jobs::default(), testing::now());
+    let (mut j, now) = (Jobs::default(), times::now());
     assert!(!j.writes_recap_of("a.md"), "no job");
     let review = RecapJob {
         review: true,
@@ -353,7 +353,7 @@ fn the_jobs_tell_whether_they_write_the_recap_of_a_file() {
 // the recap of that file hears that it is on its way, with no fact from the root.
 #[test]
 fn an_ask_for_the_recap_of_the_file_of_the_job_is_on_its_way() {
-    let (mut j, now) = (Jobs::default(), testing::now());
+    let (mut j, now) = (Jobs::default(), times::now());
     j.update(
         Msg::Start {
             key: "(recap) a.md".into(),
@@ -375,7 +375,7 @@ fn an_ask_for_the_recap_of_the_file_of_the_job_is_on_its_way() {
 // no recap.
 #[test]
 fn an_ask_for_the_recap_during_another_job_of_the_file_is_kept() {
-    let (mut j, now) = (Jobs::default(), testing::now());
+    let (mut j, now) = (Jobs::default(), times::now());
     j.update(Msg::AgentUp(true), now);
     let review = RecapJob {
         review: true,

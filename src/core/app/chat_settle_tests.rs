@@ -4,7 +4,7 @@
 use super::super::{ChatView, Msg, Out, Threads};
 use crate::core::agent::transcript;
 use crate::core::app;
-use crate::testing;
+use crate::core::times;
 use std::time::Instant;
 
 /// The message to the view, with each round of rows that it asks for laid in `threads` and
@@ -22,7 +22,7 @@ pub(in crate::core::app::chat_view) fn send(
                     transcript::update(
                         threads,
                         transcript::Msg::Settle { key, rows },
-                        testing::now(),
+                        times::now(),
                     );
                     next = Some(Msg::Settled);
                 }
@@ -49,14 +49,14 @@ fn the_view_asks_its_parent_to_lay_its_rows() {
             key: "a".into(),
             width: 40,
         },
-        testing::now(),
+        times::now(),
     );
     let fit = || Msg::Fit {
         key: "a".into(),
         width: 40,
         height: 20,
         hold: false,
-        now: testing::now(),
+        now: times::now(),
     };
     let moves = |th: &Threads| th.get("a").map(|t| t.laid().moves());
     let (before, mut outs, mut rounds) = (moves(&th), t.update(fit(), &th), 0);
@@ -73,7 +73,7 @@ fn the_view_asks_its_parent_to_lay_its_rows() {
                 key: key.clone(),
                 rows: rows.clone(),
             },
-            testing::now(),
+            times::now(),
         );
         (outs, rounds) = (t.update(Msg::Settled, &th), rounds + 1);
     }
@@ -92,7 +92,7 @@ fn the_view_asks_its_parent_to_lay_its_rows() {
             key: "a".into(),
             width: 40,
         },
-        testing::now(),
+        times::now(),
     );
     send(&mut u, fit(), &mut tu);
     assert_eq!(
@@ -123,7 +123,7 @@ fn a_round_with_no_answer_goes_with_the_next_message() {
             key: "a".into(),
             bytes: 0,
         },
-        testing::now(),
+        times::now(),
     );
     transcript::update(
         &mut th,
@@ -131,14 +131,14 @@ fn a_round_with_no_answer_goes_with_the_next_message() {
             key: "a".into(),
             width: 40,
         },
-        testing::now(),
+        times::now(),
     );
     let fit = Msg::Fit {
         key: "a".into(),
         width: 40,
         height: 20,
         hold: false,
-        now: testing::now(),
+        now: times::now(),
     };
     assert!(
         matches!(&t.update(fit, &th)[..], [Out::Settle { .. }]),
@@ -151,7 +151,7 @@ fn a_round_with_no_answer_goes_with_the_next_message() {
             key: "a".into(),
             rows: 0..usize::MAX,
         },
-        testing::now(),
+        times::now(),
     );
     let scroll = t.scroll;
     assert!(t.update(Msg::Settled, &th).is_empty(), "no round waits");

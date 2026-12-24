@@ -18,9 +18,9 @@ use crate::core::shared::agent::{ToolInfo, ToolState};
 use crate::core::shared::session;
 use crate::core::shared::session::Fact;
 use crate::core::shared::theme;
+use crate::core::times;
 use crate::core::{agent as core_agent, app, ui};
 use crate::keys::Pane;
-use crate::testing;
 use crate::text::decor;
 use crate::text::decor::{Decor, Highlight};
 use proptest::collection;
@@ -79,7 +79,7 @@ fn settle_model(app: &mut App, key: &str, h: usize, rows: impl Fn(usize) -> Rang
                 key: key.to_string(),
                 rows: range,
             },
-            testing::now(),
+            times::now(),
         );
         if query::agent(app).threads()[key].laid().moves() == moves {
             break;

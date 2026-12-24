@@ -12,7 +12,7 @@ use crate::core::shared::lsp::client::{
 };
 use crate::core::shared::lsp::{Language, Listed};
 use crate::core::shared::nav::{At, Here, Mark, Name, Spot};
-use crate::testing;
+use crate::core::times;
 use crate::text::ink::Row;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -58,7 +58,7 @@ fn ready() -> (CodeNav, Instant) {
         on: list(&[ROOT]),
         ..Default::default()
     };
-    let (mut code, t0, at) = (CodeNav::new(vec![lang]), testing::now().instant, spot(FILE));
+    let (mut code, t0, at) = (CodeNav::new(vec![lang]), times::now().instant, spot(FILE));
     let follow = || {
         Msg::servers(
             t0,

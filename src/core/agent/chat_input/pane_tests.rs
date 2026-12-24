@@ -5,7 +5,7 @@ use crate::core::shared::agent as crate_agent;
 use crate::core::shared::agent::Attachment;
 use crate::core::shared::disk::Opened;
 use crate::core::shared::state::InputDraft;
-use crate::testing;
+use crate::core::times;
 use crate::text::editor::DateFormat;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -17,7 +17,7 @@ trait UpNow {
 
 impl UpNow for ChatPane {
     fn up(&mut self, msg: Msg) -> Vec<Out> {
-        self.update(msg, testing::now())
+        self.update(msg, times::now())
     }
 }
 
@@ -139,8 +139,8 @@ fn the_pane_asks_the_runtime_for_what_an_input_needs() {
             content: content.into(),
         },
     };
-    p.update(click("@/repo/a.md"), testing::at(at));
-    let first = p.update(click("@/repo/a.md"), testing::at(at));
+    p.update(click("@/repo/a.md"), times::at(at));
+    let first = p.update(click("@/repo/a.md"), times::at(at));
     let [
         Out::Do(Cmd::OpenChip {
             session: 3,
@@ -155,8 +155,8 @@ fn the_pane_asks_the_runtime_for_what_an_input_needs() {
     };
     assert_eq!(path, &PathBuf::from("/repo/a.md"));
     let ticket = *ticket;
-    p.update(click("@/repo/b.md"), testing::at(at));
-    let second = p.update(click("@/repo/b.md"), testing::at(at));
+    p.update(click("@/repo/b.md"), times::at(at));
+    let second = p.update(click("@/repo/b.md"), times::at(at));
     assert!(
         matches!(&second[..], [Out::Cancel { session: 3, ticket: old }, Out::Do(Cmd::OpenChip { session: 3, .. })] if *old == ticket),
         "{second:?}"
@@ -186,8 +186,8 @@ fn image_click() -> Msg {
 fn the_answers_of_the_runtime_go_to_the_input_or_up() {
     let mut p = ChatPane::default();
     let at = Instant::now();
-    p.update(image_click(), testing::at(at));
-    let asked = p.update(image_click(), testing::at(at));
+    p.update(image_click(), times::at(at));
+    let asked = p.update(image_click(), times::at(at));
     let [Out::Do(Cmd::OpenChip { ticket, label, .. })] = &asked[..] else {
         panic!("the chip asks for its file: {asked:?}")
     };
@@ -209,8 +209,8 @@ fn the_answers_of_the_runtime_go_to_the_input_or_up() {
         session: 1,
         msg: window::Msg::Close,
     });
-    p.update(image_click(), testing::at(at));
-    let again = p.update(image_click(), testing::at(at));
+    p.update(image_click(), times::at(at));
+    let again = p.update(image_click(), times::at(at));
     let [Out::Do(Cmd::OpenChip { ticket, label, .. })] = &again[..] else {
         panic!("the chip asks for its file again: {again:?}")
     };
@@ -248,7 +248,7 @@ fn the_answers_of_the_runtime_go_to_the_input_or_up() {
 #[test]
 fn the_pane_gives_the_time_of_its_update_to_the_input() {
     let mut p = ChatPane::default();
-    let day = testing::noon(chrono::NaiveDate::from_ymd_opt(2026, 12, 3).expect("a date"));
+    let day = times::noon(chrono::NaiveDate::from_ymd_opt(2026, 12, 3).expect("a date"));
     for c in "//".chars() {
         let msg = EditMsg::Type {
             c,
@@ -268,9 +268,9 @@ fn the_pane_gives_the_time_of_its_update_to_the_input() {
 #[test]
 fn a_tick_takes_the_time_of_the_update() {
     let mut p = ChatPane::default();
-    let t0 = testing::now().instant;
+    let t0 = times::now().instant;
     let tick = |p: &mut ChatPane, after: u64| {
-        p.update(Msg::Tick, testing::at(t0 + Duration::from_secs(after)))
+        p.update(Msg::Tick, times::at(t0 + Duration::from_secs(after)))
     };
     p.composer_mut(0).update(ComposerMsg::TypeStr("a".into()));
     assert!(tick(&mut p, 0).is_empty(), "the change starts the 2 s");
@@ -292,14 +292,14 @@ fn a_double_click_takes_the_time_of_the_updates() {
             content: "@/repo/a.md".into(),
         },
     };
-    let t0 = testing::now().instant;
+    let t0 = times::now().instant;
     let mut p = ChatPane::default();
-    p.update(click(), testing::at(t0));
-    let slow = p.update(click(), testing::at(t0 + Duration::from_secs(10)));
+    p.update(click(), times::at(t0));
+    let slow = p.update(click(), times::at(t0 + Duration::from_secs(10)));
     assert!(slow.is_empty(), "10 s apart are two clicks: {slow:?}");
     let fast = p.update(
         click(),
-        testing::at(t0 + Duration::from_secs(10) + Duration::from_millis(100)),
+        times::at(t0 + Duration::from_secs(10) + Duration::from_millis(100)),
     );
     assert!(
         matches!(&fast[..], [Out::Do(Cmd::OpenChip { session: 0, .. })]),

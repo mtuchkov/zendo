@@ -2,7 +2,7 @@
 use super::Docs;
 use crate::core::docs::Msg;
 use crate::core::docs::editor::{self, DocumentChange, Pass};
-use crate::testing::now;
+use crate::core::times::now;
 use crate::text::markdown;
 use std::path::{Path, PathBuf};
 

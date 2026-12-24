@@ -1,11 +1,11 @@
 //! The chat input alone (COMP-4).
 use super::{ChatAct, Composer, DateFormat, EditMsg, EditOut, Sent, update};
 use crate::core::shared::At;
-use crate::testing;
+use crate::core::times;
 
 /// The time of an update at noon of `day` of December 2026.
 fn noon(day: u32) -> At {
-    testing::noon(chrono::NaiveDate::from_ymd_opt(2026, 12, day).expect("a date"))
+    times::noon(chrono::NaiveDate::from_ymd_opt(2026, 12, day).expect("a date"))
 }
 
 fn ty(c: char) -> EditMsg {
@@ -21,14 +21,14 @@ fn ty(c: char) -> EditMsg {
 fn the_chat_input_runs_alone() {
     let mut c = Composer::default();
     for ch in "hi".chars() {
-        update(&mut c, ty(ch), testing::now());
+        update(&mut c, ty(ch), times::now());
     }
     let act = |act, history| EditMsg::Act {
         act,
         width: 40,
         history,
     };
-    update(&mut c, act(ChatAct::Backspace, Vec::new()), testing::now());
+    update(&mut c, act(ChatAct::Backspace, Vec::new()), times::now());
     assert_eq!(c.input().text(), "h");
     let before = Sent {
         text: "old".into(),
@@ -36,9 +36,9 @@ fn the_chat_input_runs_alone() {
         chips: Vec::new(),
         merged: None,
     };
-    update(&mut c, act(ChatAct::Up, vec![before]), testing::now());
+    update(&mut c, act(ChatAct::Up, vec![before]), times::now());
     assert_eq!(c.input().text(), "old", "the message before");
-    let pasted = update(&mut c, act(ChatAct::Paste, Vec::new()), testing::now());
+    let pasted = update(&mut c, act(ChatAct::Paste, Vec::new()), times::now());
     assert_eq!(pasted, [EditOut::Paste]);
 }
 

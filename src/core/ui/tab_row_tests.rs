@@ -1,6 +1,6 @@
 use super::{Modifier, cut, server_text, tab_style, window};
 use crate::core::shared::theme;
-use crate::testing;
+use crate::core::times;
 use std::time::Duration;
 
 #[test]
@@ -39,7 +39,7 @@ fn a_name_is_cut_by_its_width_on_the_screen() {
 #[test]
 fn the_server_takes_at_most_half_of_the_tab_row() {
     use crate::core::shared::lsp::shows::Shows;
-    let now = testing::now().instant;
+    let now = times::now().instant;
     let reading = Shows::Reading {
         name: "rust-analyzer".into(),
         percent: Some(42),

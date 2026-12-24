@@ -17,6 +17,7 @@ use crate::core::shared::FileRequest;
 use crate::core::shared::disk::{Look, Seen};
 use crate::core::shared::note::Note;
 use crate::core::shared::state;
+use crate::core::times;
 use crate::core::{agent, docs};
 use crate::runtime::platform::budget;
 use crate::runtime::platform::budget::Budget;
@@ -25,8 +26,8 @@ use crate::runtime::platform::perform::Context;
 use crate::runtime::platform::sink::Sink;
 use crate::setup::sync;
 use crate::setup::sync::Syncer;
+use crate::telemetry;
 use crate::test_folder;
-use crate::{telemetry, testing};
 use ratatui::backend::{Backend, ClearType, TestBackend, WindowSize};
 use ratatui::buffer::{Buffer, Cell};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -72,7 +73,7 @@ pub(super) fn begin_never(
 /// The commands of `msgs`, each a message of a test at the time of now, one after the other: the
 /// tests drive the core with messages (CORE-3).
 pub(super) fn sent(app: &mut App, msgs: impl IntoIterator<Item = Msg>) -> Vec<Cmd> {
-    sent_at(app, msgs, testing::now())
+    sent_at(app, msgs, times::now())
 }
 
 /// `sent` at the time `at`.
@@ -840,7 +841,7 @@ pub(super) fn two_notes() -> App {
     // The steps of the setup are a minute before the loop starts: its first step settles the
     // model, as after a start with no steps before it (SUB-3).
     let before = Instant::now().checked_sub(Duration::from_secs(60));
-    let setup = testing::at(before.unwrap_or_else(Instant::now));
+    let setup = times::at(before.unwrap_or_else(Instant::now));
     let (a, b) = (
         PathBuf::from("/loop/docs/notes/2026-11-20-a.md"),
         PathBuf::from("/loop/docs/notes/2026-11-21-b.md"),

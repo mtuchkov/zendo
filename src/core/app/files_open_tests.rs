@@ -4,7 +4,7 @@ use crate::core::app::new::tests;
 use crate::core::app::{Cmd, Commands, Msg, files, step};
 use crate::core::docs;
 use crate::core::docs::library;
-use crate::testing;
+use crate::core::times;
 use std::path::PathBuf;
 
 // DOC-9, DOC-10: the command of an open carries the margin after the screen, a quarter of the
@@ -18,7 +18,7 @@ fn the_command_of_an_open_carries_its_margin() {
             width: 100,
             height: 30,
         },
-        testing::now(),
+        times::now(),
     );
     let mut cmds = Commands::default();
     files::open_file(&mut app, &mut cmds, PathBuf::from("/r/a.md"));

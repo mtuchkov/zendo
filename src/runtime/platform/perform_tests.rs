@@ -1,9 +1,11 @@
 //! The commands on real files, each test in a folder of its own.
 use crate::core::app::SafeCmd;
 use crate::core::app::query;
+use crate::core::times;
 use std::path::{Path, PathBuf};
 
 use super::{Context, perform};
+use crate::atomic;
 use crate::core::agent::{agent_log, background};
 use crate::core::app::leaving_group;
 use crate::core::app::new::tests;
@@ -26,7 +28,6 @@ use crate::setup::config::layers;
 use crate::test_folder;
 use crate::text::loglet::Loglet;
 use crate::text::ot;
-use crate::{atomic, testing};
 use std::collections::BTreeMap;
 use std::fs::Permissions;
 use std::sync::mpsc;
@@ -1207,7 +1208,7 @@ fn a_failed_write_of_an_override_counts_for_the_run() {
     let mut app = tests::app();
     let toggle = || Msg::sound(core_attention::Msg::ToggleSound);
     let cmds: Vec<Cmd> = (0..2)
-        .flat_map(|_| step::update(&mut app, toggle(), testing::now()))
+        .flat_map(|_| step::update(&mut app, toggle(), times::now()))
         .collect();
     let setting = cmds.iter().rev().find_map(|c| {
         if let Cmd::SetConfig { setting, .. } = c {
@@ -1248,7 +1249,7 @@ fn a_failed_write_of_an_override_counts_for_the_run() {
         ("tips = true\n".into(), "sound = false\n".into())
     );
     for msg in set {
-        step::update(&mut app, msg, testing::now());
+        step::update(&mut app, msg, times::now());
     }
     let shown = query::status(&app).view().said.unwrap_or_default();
     assert!(

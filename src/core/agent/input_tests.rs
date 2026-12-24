@@ -5,12 +5,12 @@ use crate::core::agent::chat_input::{ComposerMsg, Msg as ChatMsg};
 use crate::core::agent::{Agent, Msg};
 use crate::core::shared::agent::{Attachment, Command, Event};
 use crate::core::shared::input_view::Picks;
-use crate::testing;
+use crate::core::times;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 fn input(g: &mut Agent, n: usize, msg: ComposerMsg) {
-    g.update(Msg::input(n, msg), testing::now());
+    g.update(Msg::input(n, msg), times::now());
 }
 
 // COMP-2, COMP-4, TEXT-1, SPEC-9, CLAUDE-57, HISTORY-7: the group tells the facts of the input of
@@ -78,7 +78,7 @@ fn an_image_goes_as_a_link_only_to_an_agent_that_takes_none() {
             can_image: images,
             can_fork: true,
         };
-        g.update(Msg::from(ready), testing::now());
+        g.update(Msg::from(ready), times::now());
         (g.sends_image_as_link(0), g.sends_image_as_link(1))
     };
     assert_eq!(told(false), (true, false), "only the input with the image");
@@ -96,17 +96,17 @@ fn the_group_tells_the_suggestions_the_tools_and_the_window() {
         description: "review it".into(),
         hint: None,
     };
-    g.update(Msg::Chat(ChatMsg::Commands(vec![review])), testing::now());
+    g.update(Msg::Chat(ChatMsg::Commands(vec![review])), times::now());
     assert!(g.slash_commands(0).contains(&"review".to_string()));
     input(&mut g, 0, ComposerMsg::TypeStr("/rev".into()));
     input(&mut g, 0, ComposerMsg::UpdateSlash);
     assert!(g.slash_open(0) && !g.at_open(0));
     assert_eq!(g.pick_rows(0), 1);
     let tools = |msg| Msg::window(0, window::Msg::Tools(msg));
-    g.update(tools(tools::Msg::Enter), testing::now());
+    g.update(tools(tools::Msg::Enter), times::now());
     g.update(
         tools(tools::Msg::ToggleDoc { id: "a.md".into() }),
-        testing::now(),
+        times::now(),
     );
     assert_eq!(g.tools_cursor(0), Some(0));
     assert!(g.doc_selected(0, "a.md"));
@@ -115,7 +115,7 @@ fn the_group_tells_the_suggestions_the_tools_and_the_window() {
         label: "out".into(),
         lines: vec!["one".into()],
     };
-    g.update(Msg::window(0, show), testing::now());
+    g.update(Msg::window(0, show), times::now());
     assert!(g.chip_window_open(0));
     assert_eq!(g.chip_window_scroll(0), Some((0, 0)));
 }
@@ -135,7 +135,7 @@ fn the_group_passes_on_the_views_of_an_input() {
         description: "review it".into(),
         hint: None,
     };
-    g.update(Msg::Chat(ChatMsg::Commands(vec![review])), testing::now());
+    g.update(Msg::Chat(ChatMsg::Commands(vec![review])), times::now());
     input(&mut g, 2, ComposerMsg::TypeStr("/re".into()));
     input(&mut g, 2, ComposerMsg::UpdateSlash);
     assert!(matches!(g.picks(2), Some(Picks::Slash { total: 1, .. })));
@@ -143,7 +143,7 @@ fn the_group_passes_on_the_views_of_an_input() {
         label: "out".into(),
         lines: vec!["one".into(), "two".into()],
     };
-    g.update(Msg::window(1, show), testing::now());
+    g.update(Msg::window(1, show), times::now());
     assert_eq!(g.chip_window(1).map(|h| h.widest), Some(3));
     assert_eq!(g.chip_window_rows(1, 10, 10), 2);
     assert_eq!(g.chip_window_lines(1, 10, 1), [("one".to_string(), false)]);

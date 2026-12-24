@@ -3,7 +3,7 @@
 use super::Docs;
 use crate::core::docs::Msg;
 use crate::core::docs::editor::{self, Comments, DocumentBody, DocumentChange, Pass, Say};
-use crate::testing::now;
+use crate::core::times::now;
 use crate::text::markdown;
 use std::iter;
 use std::path::Path;

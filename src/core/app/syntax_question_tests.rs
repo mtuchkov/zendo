@@ -8,6 +8,7 @@ use crate::core::machine::syntax_ask::{Cmd as SyntaxCmd, Msg as SyntaxMsg, QUIET
 use crate::core::screen::rekey;
 use crate::core::screen::rekey::KeyTarget;
 use crate::core::shared::settings::Settings;
+use crate::core::times;
 use crate::core::{agent, app as core_app};
 use crate::keys::Pane;
 use crate::{keys, testing};
@@ -23,7 +24,7 @@ fn send(app: &mut App, code: KeyCode) -> Vec<Cmd> {
     step::update(
         app,
         Msg::Key(KeyEvent::new(code, KeyModifiers::NONE)),
-        testing::now(),
+        times::now(),
     )
 }
 
@@ -36,7 +37,7 @@ fn start(app: &mut App) -> Vec<Cmd> {
         declined: Vec::new(),
         key: "highlight",
     };
-    step::update(app, Msg::Syntax(msg), testing::at(Instant::now() - QUIET))
+    step::update(app, Msg::Syntax(msg), times::at(Instant::now() - QUIET))
 }
 
 /// The search that the start asked for found `exts`; the commands of its step.
@@ -47,7 +48,7 @@ fn list(app: &mut App, exts: &[&str]) -> Vec<Cmd> {
             exts: exts.iter().map(|e| e.to_string()).collect(),
             file: Default::default(),
         }),
-        testing::now(),
+        times::now(),
     )
 }
 
@@ -152,7 +153,7 @@ fn the_question_waits_for_a_pause_of_the_keys() {
         .find(|(name, _)| *name == "syntaxes")
         .and_then(|(_, at)| at)
         .expect("a wake of the question");
-    step::update(&mut app, Msg::Tick, testing::at(due));
+    step::update(&mut app, Msg::Tick, times::at(due));
     let asking = shown(&app).expect("the question shows after the pause");
     assert!(asking.contains("`.f` and 2 more"), "{asking}");
 }
@@ -175,7 +176,7 @@ fn the_question_waits_while_the_key_float_shows() {
         step::update(
             &mut app,
             Msg::Rekey(rekey::Msg::Click { target, active }),
-            testing::now(),
+            times::now(),
         );
     }
     found(&mut app, &["proto"]);
@@ -190,7 +191,7 @@ fn the_question_waits_while_the_key_float_shows() {
         .find(|(name, _)| *name == "syntaxes")
         .and_then(|(_, at)| at)
         .expect("a wake of the question");
-    step::update(&mut app, Msg::Tick, testing::at(due));
+    step::update(&mut app, Msg::Tick, times::at(due));
     assert!(app.syntaxes.asking(), "the question shows after the float");
 }
 
@@ -230,7 +231,7 @@ fn yes_opens_a_chat_with_the_syntax_instructions() {
         dirty: None,
         ticket: ticket.expect("the new chat looks at the checkout first"),
     };
-    cmds.extend(step::update(&mut app, Msg::agent(told), testing::now()));
+    cmds.extend(step::update(&mut app, Msg::agent(told), times::now()));
     let shown = format!(
         "{:?}",
         app.agent.threads().get(&session_key(0)).map(|t| &t.items)
@@ -275,7 +276,7 @@ fn the_start_looks_only_with_the_agent() {
             Config::default(),
             &Settings::default(),
             core_app::Machine::default(),
-            testing::now(),
+            times::now(),
             testing::identity(),
             connect,
         );
@@ -316,7 +317,7 @@ fn a_change_of_the_plugin_folder_asks_for_a_load() {
     let cmds = step::update(
         &mut app,
         Msg::Syntax(SyntaxMsg::Changed { dir: dir.clone() }),
-        testing::now(),
+        times::now(),
     );
     assert!(
         cmds.iter()

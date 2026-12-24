@@ -4,6 +4,7 @@
 //! keeps two files in memory and answers as the real one: a save writes only over the bytes of
 //! its base, a read only from the file of its scan.
 use crate::core::app::SafeCmd;
+use crate::core::times;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -16,7 +17,6 @@ use crate::core::app::{App, BaseHash, Cmd, Commands, Focus, Msg, cli, conflict, 
 use crate::core::docs;
 use crate::core::docs::large::{self, Failure, Saved, Scan, Sized, Stamp, Step, Waiting, Written};
 use crate::core::docs::library;
-use crate::testing;
 use crate::text::windows::LineIndex;
 use proptest::test_runner::{RngSeed, TestRunner};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -145,7 +145,7 @@ impl World {
 
     fn msg(&mut self, msg: Msg) {
         self.clock += Duration::from_millis(10);
-        let cmds = step::update(&mut self.app, msg, testing::at(self.clock));
+        let cmds = step::update(&mut self.app, msg, times::at(self.clock));
         self.take(cmds);
     }
 

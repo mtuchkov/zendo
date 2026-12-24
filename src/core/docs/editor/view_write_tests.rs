@@ -3,7 +3,7 @@
 use crate::core::docs::editor::{self, DocumentChange, Msg, Pass, Say, Writer};
 use crate::core::shared::paint::{cursor_line, selection_bg};
 use crate::core::shared::theme::THEMES;
-use crate::testing;
+use crate::core::times;
 use crate::text::decor::Decor;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -39,7 +39,7 @@ fn written(w: &mut Writer) {
         limit: None,
         live: Some((w.cursor_in(Pass::Front).0, true)),
     };
-    editor::update(w, Msg::Written(Box::new(change)), testing::now());
+    editor::update(w, Msg::Written(Box::new(change)), times::now());
 }
 
 /// The buffer and the cursor of a draw of write mode of `w` under the rows `head`.
@@ -73,7 +73,7 @@ fn text(buf: &Buffer, y: u16) -> String {
 #[test]
 fn the_editor_draws_write_mode_under_the_head() {
     let mut w = writing("one **two**\n\nthree");
-    editor::update(&mut w, Msg::Cursor { row: 2, col: 3 }, testing::now());
+    editor::update(&mut w, Msg::Cursor { row: 2, col: 3 }, times::now());
     written(&mut w);
     let t = &THEMES[0];
     let (buf, cursor) = drawn(&w, &["Head"], true);
@@ -108,7 +108,7 @@ fn the_editor_draws_write_mode_under_the_head() {
 #[test]
 fn the_cursor_row_shows_its_source() {
     let mut w = writing("one **two**\n\nthree **four**");
-    editor::update(&mut w, Msg::Cursor { row: 0, col: 1 }, testing::now());
+    editor::update(&mut w, Msg::Cursor { row: 0, col: 1 }, times::now());
     written(&mut w);
     let (buf, _) = drawn(&w, &["Head"], true);
     assert_eq!(
@@ -134,7 +134,7 @@ fn the_cursor_row_shows_its_source() {
 #[test]
 fn the_editor_draws_the_selection_of_write_mode() {
     let mut w = writing("one two three");
-    let at = testing::now();
+    let at = times::now();
     editor::update(&mut w, Msg::Anchor((0, 4)), at);
     editor::update(&mut w, Msg::Cursor { row: 0, col: 7 }, at);
     written(&mut w);
@@ -157,7 +157,7 @@ fn the_editor_draws_the_arrow_of_say_it_here() {
         key: "s".into(),
         rewrite: false,
     };
-    editor::update(&mut w, Msg::StartSay(say), testing::now());
+    editor::update(&mut w, Msg::StartSay(say), times::now());
     let (buf, _) = drawn(&w, &[], true);
     assert_eq!(buf[(0, 4)].symbol(), "→");
     assert_eq!(

@@ -2,7 +2,7 @@
 use super::{Msg, Out, Writer, update};
 use crate::core::docs::editor;
 use crate::core::docs::editor::{DocumentChange, TextPlace};
-use crate::testing;
+use crate::core::times;
 use crate::text::ink::Ink;
 use crate::text::{ink, markdown};
 use std::time::{Duration, Instant};
@@ -27,7 +27,7 @@ pub(in crate::core::docs::editor) fn writer_of(lines: &[&str]) -> Writer {
     editor::update(
         &mut w,
         editor::Msg::Document(Box::new(change)),
-        testing::now(),
+        times::now(),
     );
     w
 }
@@ -37,29 +37,21 @@ pub(in crate::core::docs::editor) fn writer_of(lines: &[&str]) -> Writer {
 #[test]
 fn the_read_view_moves_by_its_messages() {
     let mut w = writer_of(&["one two", "", "three"]);
-    update(&mut w, Msg::MoveRows { by: 1 }, testing::now().instant);
+    update(&mut w, Msg::MoveRows { by: 1 }, times::now().instant);
     assert_eq!(w.reader().cursor().0, 1);
-    update(
-        &mut w,
-        Msg::Place { row: 0, col: 0 },
-        testing::now().instant,
-    );
-    update(&mut w, Msg::Select, testing::now().instant);
-    update(&mut w, Msg::MoveCol { right: true }, testing::now().instant);
+    update(&mut w, Msg::Place { row: 0, col: 0 }, times::now().instant);
+    update(&mut w, Msg::Select, times::now().instant);
+    update(&mut w, Msg::MoveCol { right: true }, times::now().instant);
     assert_eq!(
         (w.reader().cursor(), w.reader().anchor()),
         ((0, 1), Some((0, 0)))
     );
-    let out = update(
-        &mut w,
-        Msg::MoveWord { right: true },
-        testing::now().instant,
-    );
+    let out = update(&mut w, Msg::MoveWord { right: true }, times::now().instant);
     assert!(
         matches!(out[..], [Out::Steps(n)] if n == 3),
         "the chars to the next word count: {out:?}"
     );
-    update(&mut w, Msg::Unselect, testing::now().instant);
+    update(&mut w, Msg::Unselect, times::now().instant);
     assert_eq!(w.reader().anchor(), None);
 }
 
@@ -67,20 +59,16 @@ fn the_read_view_moves_by_its_messages() {
 #[test]
 fn a_selection_starts_at_the_place_of_the_cursor() {
     let mut w = Writer::default();
-    update(
-        &mut w,
-        Msg::Place { row: 2, col: 3 },
-        testing::now().instant,
-    );
+    update(&mut w, Msg::Place { row: 2, col: 3 }, times::now().instant);
     let at = TextPlace::at("/r/a.md".into(), 1, (5, 7));
-    update(&mut w, Msg::Remember(at), testing::now().instant);
-    update(&mut w, Msg::ToggleSelect, testing::now().instant);
+    update(&mut w, Msg::Remember(at), times::now().instant);
+    update(&mut w, Msg::ToggleSelect, times::now().instant);
     assert_eq!(
         w.reader().at().and_then(|at| at.anchor),
         Some((5, 7)),
         "the other end at the place of the cursor"
     );
-    update(&mut w, Msg::ToggleSelect, testing::now().instant);
+    update(&mut w, Msg::ToggleSelect, times::now().instant);
     assert_eq!(
         w.reader().at().and_then(|at| at.anchor),
         None,
@@ -110,12 +98,12 @@ fn annotated() -> Writer {
     editor::update(
         &mut w,
         editor::Msg::Document(Box::new(change)),
-        testing::now(),
+        times::now(),
     );
     editor::update(
         &mut w,
         editor::Msg::AskAnnotations(vec![(2, 1)]),
-        testing::now(),
+        times::now(),
     );
     let (ticket, version) = w.annotations_asked().expect("the ask");
     let row = vec![ink::Row::whole("Ann", Ink::default())];
@@ -128,7 +116,7 @@ fn annotated() -> Writer {
     editor::update(
         &mut w,
         editor::Msg::News(News::Annotated(Box::new(answer))),
-        testing::now(),
+        times::now(),
     );
     w
 }
@@ -141,26 +129,22 @@ fn a_click_on_an_annotation_tells_its_message() {
     let mut w = annotated();
     let rows = w.document().expect("a document").geometry().rows.clone();
     assert_eq!(
-        update(&mut w, Msg::Click(rows[1] - 1), testing::now().instant),
+        update(&mut w, Msg::Click(rows[1] - 1), times::now().instant),
         [Out::OnAnnotation { click: Some(7) }],
         "the author row of line 1"
     );
     assert_eq!(
-        update(&mut w, Msg::Click(rows[2] - 1), testing::now().instant),
+        update(&mut w, Msg::Click(rows[2] - 1), times::now().instant),
         [Out::OnAnnotation { click: None }],
         "the reserved place"
     );
     assert_eq!(
-        update(&mut w, Msg::Click(rows[1]), testing::now().instant),
+        update(&mut w, Msg::Click(rows[1]), times::now().instant),
         [],
         "the text of line 1"
     );
     assert_eq!(
-        update(
-            &mut Writer::default(),
-            Msg::Click(0),
-            testing::now().instant
-        ),
+        update(&mut Writer::default(), Msg::Click(0), times::now().instant),
         [],
         "no document"
     );
@@ -183,7 +167,7 @@ const TABLE: [&str; 8] = [
 // time.
 #[test]
 fn the_read_view_takes_the_time_of_its_update() {
-    let t0 = testing::now().instant;
+    let t0 = times::now().instant;
     let press = |w: &mut Writer, at: Instant| {
         update(w, Msg::MoveCol { right: true }, at);
         update(
@@ -255,7 +239,7 @@ fn a_plain_message_of_the_read_view_names_its_message() {
 #[test]
 fn a_fit_keeps_the_cursor_in_the_rows_of_the_document() {
     let mut w = writer_of(&["one two", "", "three"]);
-    let now = testing::now().instant;
+    let now = times::now().instant;
     let moved = Msg::RowsMoved {
         scroll: 0,
         row: 10,

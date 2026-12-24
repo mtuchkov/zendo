@@ -3,12 +3,12 @@ use crate::core::agent::chat_input::composer::window;
 use crate::core::agent::chat_input::{ChatPane, ComposerMsg, Msg};
 use crate::core::shared::agent::{Attachment, Command};
 use crate::core::shared::input_view::{ChipHead, Picks};
-use crate::testing;
+use crate::core::times;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 fn input(p: &mut ChatPane, session: usize, msg: ComposerMsg) {
-    p.update(Msg::Input { session, msg }, testing::now());
+    p.update(Msg::Input { session, msg }, times::now());
 }
 
 // VIEW-1, TEXT-1, CLAUDE-57: the view of the input gives the rows around the cursor in a box of a
@@ -59,7 +59,7 @@ fn the_view_of_the_suggestions_gives_their_page() {
     };
     p.update(
         Msg::Commands(vec![command("review"), command("recap")]),
-        testing::now(),
+        times::now(),
     );
     input(&mut p, 0, ComposerMsg::TypeStr("/rev".into()));
     input(&mut p, 0, ComposerMsg::UpdateSlash);
@@ -121,7 +121,7 @@ fn the_view_of_the_chip_window_gives_its_rows() {
             session: 0,
             msg: show,
         },
-        testing::now(),
+        times::now(),
     );
     let ChipHead { label, widest, .. } = p.chip_window(0).expect("the window");
     assert_eq!((label.as_str(), widest), ("out", 10));

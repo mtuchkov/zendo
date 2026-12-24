@@ -12,8 +12,8 @@ use crate::core::shared::find_grep;
 use crate::core::shared::note::Note;
 use crate::core::shared::tree as docs_tree;
 use crate::core::shared::{BaseHash, Ticket, Visible};
+use crate::core::times;
 use crate::core::{app, docs, shared as core_shared};
-use crate::testing;
 use crate::text::editor::SPARE_FROM;
 use crate::text::field::Typed;
 use crate::text::ink::Ink;
@@ -30,7 +30,7 @@ fn note(path: &str, body: &str) -> Note {
 
 /// The ticket of the load that the library asked for.
 fn load(d: &mut Docs) -> app::Ticket {
-    let outs = d.update(Msg::Library(FilesMsg::Reload), testing::now());
+    let outs = d.update(Msg::Library(FilesMsg::Reload), times::now());
     outs.into_iter()
         .find_map(|o| {
             if let Out::Do(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) = o {
@@ -58,7 +58,7 @@ fn a_load_keeps_the_text_that_waits_for_its_write() {
             busy: vec![],
             held: None,
         }),
-        testing::now(),
+        times::now(),
     );
     assert!(matches!(&out[..], [Out::Library(Effect::Loaded)]));
     d.writes.update(writes::Msg::Ask {
@@ -76,7 +76,7 @@ fn a_load_keeps_the_text_that_waits_for_its_write() {
             busy: vec![],
             held: None,
         }),
-        testing::now(),
+        times::now(),
     );
     assert!(old.is_empty(), "an older load");
     d.update(
@@ -88,7 +88,7 @@ fn a_load_keeps_the_text_that_waits_for_its_write() {
             busy: vec![],
             held: None,
         }),
-        testing::now(),
+        times::now(),
     );
     assert_eq!(
         d.library.notes()[0].body(),
@@ -111,7 +111,7 @@ fn a_moved_file_takes_its_waiting_writes() {
             body: "mine".into(),
             new: false,
         },
-        testing::now(),
+        times::now(),
     );
     d.update(
         Msg::Moved {
@@ -119,7 +119,7 @@ fn a_moved_file_takes_its_waiting_writes() {
             new: new.clone(),
             follow: Follow::Now,
         },
-        testing::now(),
+        times::now(),
     );
     assert!(d.writes.waits(&new) && !d.writes.waits(&old));
 }
@@ -136,13 +136,9 @@ fn a_change_outside_reaches_the_editor() {
             text: "one\nmine".into(),
             path: path.clone(),
         },
-        testing::now(),
+        times::now(),
     );
-    editor::update(
-        &mut d.writer,
-        editor::Msg::Mode(Mode::Write),
-        testing::now(),
-    );
+    editor::update(&mut d.writer, editor::Msg::Mode(Mode::Write), times::now());
     let ticket = load(&mut d);
     d.update(
         Msg::Library(FilesMsg::Loaded {
@@ -153,7 +149,7 @@ fn a_change_outside_reaches_the_editor() {
             busy: vec![],
             held: None,
         }),
-        testing::now(),
+        times::now(),
     );
     d.update(
         Msg::Write {
@@ -161,14 +157,14 @@ fn a_change_outside_reaches_the_editor() {
             body: "one\nmine\n".into(),
             new: false,
         },
-        testing::now(),
+        times::now(),
     );
     let out = d.update(
         Msg::News(News::Writes(writes::News::Outside {
             path: path.clone(),
             disk: "theirs\n\none\n".into(),
         })),
-        testing::now(),
+        times::now(),
     );
     assert!(matches!(&out[..], [Out::Write(_)]), "{out:?}");
     assert!(
@@ -183,7 +179,7 @@ fn a_change_outside_reaches_the_editor() {
 fn the_date_of_today_reaches_the_library() {
     let mut d = Docs::default();
     let day = chrono::NaiveDate::from_ymd_opt(2030, 1, 2).expect("a date");
-    d.update(Msg::Library(FilesMsg::Today), testing::noon(day));
+    d.update(Msg::Library(FilesMsg::Today), times::noon(day));
     assert_eq!(d.library.today(), day);
 }
 
@@ -203,7 +199,7 @@ fn a_write_holds_the_whole_text_of_its_file() {
             busy: vec![],
             held: None,
         }),
-        testing::now(),
+        times::now(),
     );
     let first = d.update(
         Msg::Write {
@@ -211,7 +207,7 @@ fn a_write_holds_the_whole_text_of_its_file() {
             body: "a b\n".into(),
             new: false,
         },
-        testing::now(),
+        times::now(),
     );
     assert!(
         matches!(&first[..], [Out::Write(super::Cmd::Writes(writes::Cmd::Write { base: Some(base), queued: false, .. }))] if *base == BaseHash::of("a\n\n")),
@@ -223,7 +219,7 @@ fn a_write_holds_the_whole_text_of_its_file() {
             body: "a b c\n".into(),
             new: false,
         },
-        testing::now(),
+        times::now(),
     );
     assert!(
         matches!(&second[..], [Out::Write(super::Cmd::Writes(writes::Cmd::Write { base: Some(base), queued: true, .. }))] if *base == BaseHash::of("a b\n")),
@@ -243,13 +239,9 @@ fn the_merge_of_a_change_from_outside_keeps_its_base() {
             text: "one\nmine".into(),
             path: path.clone(),
         },
-        testing::now(),
+        times::now(),
     );
-    editor::update(
-        &mut d.writer,
-        editor::Msg::Mode(Mode::Write),
-        testing::now(),
-    );
+    editor::update(&mut d.writer, editor::Msg::Mode(Mode::Write), times::now());
     let ticket = load(&mut d);
     d.update(
         Msg::Library(FilesMsg::Loaded {
@@ -260,7 +252,7 @@ fn the_merge_of_a_change_from_outside_keeps_its_base() {
             busy: vec![],
             held: None,
         }),
-        testing::now(),
+        times::now(),
     );
     d.update(
         Msg::Write {
@@ -268,7 +260,7 @@ fn the_merge_of_a_change_from_outside_keeps_its_base() {
             body: "one\nmine\n".into(),
             new: false,
         },
-        testing::now(),
+        times::now(),
     );
     let waits = d.update(
         Msg::Write {
@@ -276,7 +268,7 @@ fn the_merge_of_a_change_from_outside_keeps_its_base() {
             body: "one\nmine two\n".into(),
             new: false,
         },
-        testing::now(),
+        times::now(),
     );
     assert!(
         matches!(
@@ -293,7 +285,7 @@ fn the_merge_of_a_change_from_outside_keeps_its_base() {
             path: path.clone(),
             disk: "theirs\n\none\n".into(),
         })),
-        testing::now(),
+        times::now(),
     );
     assert!(
         matches!(&out[..], [Out::Write(super::Cmd::Writes(writes::Cmd::Write { base: Some(base), queued: false, .. }))] if *base == BaseHash::of("theirs\n\none\n")),
@@ -317,7 +309,7 @@ fn an_older_look_gives_the_conflicts_no_backups() {
             backups: [(path.clone(), stamp(bytes))].into(),
             ..Default::default()
         };
-        let outs = d.update(Msg::Library(FilesMsg::Seen(Box::new(seen))), testing::now());
+        let outs = d.update(Msg::Library(FilesMsg::Seen(Box::new(seen))), times::now());
         outs.iter().any(|o| matches!(o, Out::Do(super::Cmd::Conflicts(conflicts::Cmd::Look { path: p })) if *p == path))
     };
     assert!(
@@ -347,7 +339,7 @@ fn an_own_write_is_no_busy_read() {
                 .collect(),
             ..Default::default()
         };
-        let outs = d.update(Msg::Library(FilesMsg::Seen(Box::new(seen))), testing::now());
+        let outs = d.update(Msg::Library(FilesMsg::Seen(Box::new(seen))), times::now());
         outs.iter()
             .any(|o| matches!(o, Out::Library(Effect::Seen(c)) if c.notes))
     };
@@ -358,7 +350,7 @@ fn an_own_write_is_no_busy_read() {
             body: "mine".into(),
             new: false,
         },
-        testing::now(),
+        times::now(),
     );
     let ticket = load(&mut d);
     d.update(
@@ -370,7 +362,7 @@ fn an_own_write_is_no_busy_read() {
             busy: vec![],
             held: None,
         }),
-        testing::now(),
+        times::now(),
     );
     assert!(!changed(&mut d, &[&path]), "the own write runs");
     assert!(!changed(&mut d, &[]), "its backup went: no change");
@@ -393,7 +385,7 @@ fn the_loads_of_the_writes_go_with_the_writes() {
                 body: text.into(),
                 new: false,
             },
-            testing::now(),
+            times::now(),
         );
     }
     d.update(
@@ -402,14 +394,14 @@ fn the_loads_of_the_writes_go_with_the_writes() {
             body: "b\n".into(),
             new: false,
         },
-        testing::now(),
+        times::now(),
     );
     d.update(
         Msg::Writes(writes::Msg::News(writes::News::Written {
             path: a.clone(),
             result: Ok("one\n".into()),
         })),
-        testing::now(),
+        times::now(),
     );
     assert!(!d.load_before.is_empty(), "a write of a.md still waits");
     d.update(
@@ -417,18 +409,18 @@ fn the_loads_of_the_writes_go_with_the_writes() {
             path: a,
             result: Ok("two\n".into()),
         })),
-        testing::now(),
+        times::now(),
     );
     d.update(
         Msg::Writes(writes::Msg::News(writes::News::Written {
             path: b.clone(),
             result: Err("no room".into()),
         })),
-        testing::now(),
+        times::now(),
     );
     d.update(
         Msg::Writes(writes::Msg::News(writes::News::Ended { path: b, done: 1 })),
-        testing::now(),
+        times::now(),
     );
     assert!(d.load_before.is_empty());
 }
@@ -445,7 +437,7 @@ fn load_with(d: &mut Docs, gone: Vec<PathBuf>, busy: Vec<PathBuf>) -> Vec<Out> {
             busy,
             held: None,
         }),
-        testing::now(),
+        times::now(),
     )
 }
 
@@ -470,14 +462,14 @@ fn a_busy_file_of_a_failed_write_is_not_gone() {
             path: path.clone(),
             result: Err("no room".into()),
         })),
-        testing::now(),
+        times::now(),
     );
     d.update(
         Msg::Writes(writes::Msg::News(writes::News::Ended {
             path: path.clone(),
             done: 1,
         })),
-        testing::now(),
+        times::now(),
     );
     load_with(&mut d, vec![], vec![path.clone()]);
     assert_eq!(gone_marks(&d), [false]);
@@ -511,11 +503,11 @@ fn a_new_note_of_a_failed_write_is_not_gone() {
             path: path.clone(),
             result: Err("no room".into()),
         })),
-        testing::now(),
+        times::now(),
     );
     d.update(
         Msg::Writes(writes::Msg::News(writes::News::Ended { path, done: 1 })),
-        testing::now(),
+        times::now(),
     );
     let ticket = load(&mut d);
     d.update(
@@ -527,7 +519,7 @@ fn a_new_note_of_a_failed_write_is_not_gone() {
             busy: vec![],
             held: None,
         }),
-        testing::now(),
+        times::now(),
     );
     assert_eq!(
         d.writes
@@ -559,21 +551,21 @@ fn each_write_that_starts_is_counted() {
             body: "a\nb\nc\n".into(),
             new: false,
         },
-        testing::now(),
+        times::now(),
     ));
     d.update(
         Msg::Writes(writes::Msg::News(writes::News::Written {
             path: path.clone(),
             result: Ok("a\nb\nc\n".into()),
         })),
-        testing::now(),
+        times::now(),
     );
     d.update(
         Msg::Writes(writes::Msg::News(writes::News::Ended {
             path: path.clone(),
             done: 1,
         })),
-        testing::now(),
+        times::now(),
     );
     asked += writes_in(&d.update(
         Msg::Write {
@@ -581,14 +573,14 @@ fn each_write_that_starts_is_counted() {
             body: "a mine\nb\nc\n".into(),
             new: false,
         },
-        testing::now(),
+        times::now(),
     ));
     asked += writes_in(&d.update(
         Msg::News(News::Writes(writes::News::Outside {
             path: path.clone(),
             disk: "a\nb\nc theirs\n".into(),
         })),
-        testing::now(),
+        times::now(),
     ));
     assert_eq!(asked, 3, "a save, a save, and the merge");
     assert_eq!(d.writes.sent_of(&path), 3, "each write is counted once");
@@ -659,16 +651,16 @@ fn a_load_looks_at_the_files_of_failed_writes() {
             path: path.clone(),
             result: Err("no room".into()),
         })),
-        testing::now(),
+        times::now(),
     );
     d.update(
         Msg::Writes(writes::Msg::News(writes::News::Ended {
             path: path.clone(),
             done: 0,
         })),
-        testing::now(),
+        times::now(),
     );
-    let outs = d.update(Msg::Library(FilesMsg::Reload), testing::now());
+    let outs = d.update(Msg::Library(FilesMsg::Reload), times::now());
     let extra = outs
         .into_iter()
         .find_map(|o| {
@@ -698,14 +690,14 @@ fn a_load_that_cannot_look_keeps_the_mark_of_a_failed_write() {
             path: path.clone(),
             result: Err("no room".into()),
         })),
-        testing::now(),
+        times::now(),
     );
     d.update(
         Msg::Writes(writes::Msg::News(writes::News::Ended {
             path: path.clone(),
             done: 1,
         })),
-        testing::now(),
+        times::now(),
     );
     load_with(&mut d, vec![path.clone()], vec![]);
     assert_eq!(gone_marks(&d), [true]);
@@ -732,7 +724,7 @@ fn a_load_that_cannot_look_keeps_the_mark_of_a_failed_write() {
             busy: vec![],
             held: None,
         }),
-        testing::now(),
+        times::now(),
     );
     assert_eq!(
         gone_marks(&d),
@@ -756,7 +748,7 @@ fn a_written_text_ends_the_writes_asked_before_it() {
                 body: text(n).into(),
                 new: false,
             },
-            testing::now(),
+            times::now(),
         );
     }
     d.update(
@@ -764,7 +756,7 @@ fn a_written_text_ends_the_writes_asked_before_it() {
             path: a.clone(),
             result: Ok(text(498).into()),
         })),
-        testing::now(),
+        times::now(),
     );
     assert_eq!(
         d.load_before.len(&a),
@@ -802,20 +794,17 @@ fn only_the_newest_load_marks_the_file_of_a_failed_write() {
             path: path.clone(),
             result: Err("no room".into()),
         })),
-        testing::now(),
+        times::now(),
     );
     d.update(
         Msg::Writes(writes::Msg::News(writes::News::Ended {
             path: path.clone(),
             done: 1,
         })),
-        testing::now(),
+        times::now(),
     );
     let ticket = load(&mut d);
-    d.update(
-        loaded_msg(ticket, vec![], vec![path.clone()]),
-        testing::now(),
-    );
+    d.update(loaded_msg(ticket, vec![], vec![path.clone()]), times::now());
     assert_eq!(
         d.writes
             .unsaved()
@@ -827,9 +816,9 @@ fn only_the_newest_load_marks_the_file_of_a_failed_write() {
     let (older, newer) = (load(&mut d), load(&mut d));
     d.update(
         loaded_msg(older, vec![note("/r/docs/notes/a.md", "disk\n")], vec![]),
-        testing::now(),
+        times::now(),
     );
-    d.update(loaded_msg(newer, vec![], vec![]), testing::now());
+    d.update(loaded_msg(newer, vec![], vec![]), times::now());
     assert_eq!(
         d.writes
             .unsaved()
@@ -846,7 +835,7 @@ fn only_the_newest_load_marks_the_file_of_a_failed_write() {
 fn a_new_load_cancels_the_load_that_waits() {
     let mut d = Docs::default();
     let first = load(&mut d);
-    let outs = d.update(Msg::Library(FilesMsg::Reload), testing::now());
+    let outs = d.update(Msg::Library(FilesMsg::Reload), times::now());
     let cancelled: Vec<_> = outs
         .iter()
         .filter_map(|o| {
@@ -887,7 +876,7 @@ fn the_group_passes_up_what_the_large_documents_tell() {
             path: "/r/big.md".into(),
             shape,
         }),
-        testing::now(),
+        times::now(),
     );
     let [Out::Do(super::Cmd::Large(large::Cmd::Index { doc, ticket, .. }))] = &open[..] else {
         panic!("one scan: {open:?}")
@@ -904,14 +893,14 @@ fn the_group_passes_up_what_the_large_documents_tell() {
         grown: false,
         more: false,
     };
-    let reads = d.update(Msg::News(News::Large(answer)), testing::now());
+    let reads = d.update(Msg::News(News::Large(answer)), times::now());
     assert!(
         reads
             .iter()
             .any(|out| matches!(out, Out::Do(super::Cmd::Large(large::Cmd::Read { .. })))),
         "the news reaches the owner of the document: {reads:?}"
     );
-    let closed = d.update(Msg::Large(large::Msg::Close(*doc)), testing::now());
+    let closed = d.update(Msg::Large(large::Msg::Close(*doc)), times::now());
     assert!(
         closed.iter().all(
             |out| matches!(out, Out::Cancel { task: app::Task::Large(at, _), .. } if at == doc)
@@ -1021,7 +1010,7 @@ fn backup_waits_answer(doc: u64, ticket: core_shared::Ticket, path: &Path) -> Ms
 // no out-message that carries the backup to the root, and no step of the root is needed.
 #[test]
 fn a_backup_that_a_large_document_found_goes_to_the_backups_through_the_group() {
-    let at = testing::now();
+    let at = times::now();
     let (mut d, doc, ticket, path) = saving_large(at);
     let outs = d.update(backup_waits_answer(doc, ticket, &path), at);
     assert!(
@@ -1036,7 +1025,7 @@ fn a_backup_that_a_large_document_found_goes_to_the_backups_through_the_group() 
 #[test]
 fn a_backup_of_a_save_that_answers_after_its_document_closed_still_goes_to_the_backups() {
     use crate::core::docs::large;
-    let at = testing::now();
+    let at = times::now();
     let (mut d, doc, ticket, path) = saving_large(at);
     d.update(Msg::Large(large::Msg::Close(doc)), at);
     d.update(backup_waits_answer(doc, ticket, &path), at);
@@ -1054,7 +1043,7 @@ fn the_group_says_when_the_undo_history_changes() {
     let mut d = Docs::default();
     let gone = |rel: &str| Msg::Logs(logs::Msg::Remove(rel.into()));
     assert!(
-        d.update(gone("docs/a.md"), testing::now()).is_empty(),
+        d.update(gone("docs/a.md"), times::now()).is_empty(),
         "no history to go"
     );
     let mut log = Loglet::default();
@@ -1067,7 +1056,7 @@ fn the_group_says_when_the_undo_history_changes() {
                 text: "ab".into(),
             },
         }),
-        testing::now(),
+        times::now(),
     );
     let [Out::Logs(text)] = <[Out; 1]>::try_from(put).expect("one out-message") else {
         panic!("the history file")
@@ -1079,7 +1068,7 @@ fn the_group_says_when_the_undo_history_changes() {
     );
     assert!(d.has_log("docs/a.md"), "the history of the document");
     let [Out::Logs(text)] =
-        <[Out; 1]>::try_from(d.update(gone("docs/a.md"), testing::now())).expect("one out-message")
+        <[Out; 1]>::try_from(d.update(gone("docs/a.md"), times::now())).expect("one out-message")
     else {
         panic!("the history file")
     };
@@ -1105,13 +1094,13 @@ fn the_group_tells_whether_a_document_has_a_history() {
                 text: "ab".into(),
             },
         }),
-        testing::now(),
+        times::now(),
     );
     assert!(d.has_log("docs/a.md"), "the history of the document");
     assert!(!d.has_log("docs/b.md"), "another document");
     d.update(
         Msg::Logs(logs::Msg::Remove("docs/a.md".into())),
-        testing::now(),
+        times::now(),
     );
     assert!(!d.has_log("docs/a.md"), "the history went");
 }
@@ -1121,7 +1110,7 @@ fn the_group_tells_whether_a_document_has_a_history() {
 #[test]
 fn the_group_resumes_the_stored_history_in_its_editor() {
     let mut d = Docs::default();
-    let (path, at) = (PathBuf::from("/r/docs/a.md"), testing::now());
+    let (path, at) = (PathBuf::from("/r/docs/a.md"), times::now());
     d.update(
         Msg::Editor(editor::Msg::StartOn {
             text: "theirs note mine".into(),
@@ -1317,7 +1306,7 @@ fn the_tabs_ask_through_the_group() {
             msg: SessionMsg::Whose(whose::Msg::Follow(files(name))),
         })
     };
-    let first = match &d.update(follow("a.md"), testing::now())[..] {
+    let first = match &d.update(follow("a.md"), times::now())[..] {
         [
             Out::Do(super::Cmd::Tabs {
                 session: 2,
@@ -1326,7 +1315,7 @@ fn the_tabs_ask_through_the_group() {
         ] => *ticket,
         outs => panic!("{outs:?}"),
     };
-    let outs = d.update(follow("b.md"), testing::now());
+    let outs = d.update(follow("b.md"), times::now());
     let asked = |named: &whose::Files| *named == files("b.md");
     assert!(
         matches!(&outs[..], [Out::TabsCancel { session: 2, ticket }, Out::Do(super::Cmd::Tabs { session: 2, ask: TabsCmd::Whose { files, .. } })] if *ticket == first && asked(files)),
@@ -1349,13 +1338,9 @@ fn the_news_of_the_writes_go_to_the_writes() {
             text: "a".into(),
             path: path.clone(),
         },
-        testing::now(),
+        times::now(),
     );
-    editor::update(
-        &mut d.writer,
-        editor::Msg::Mode(Mode::Write),
-        testing::now(),
-    );
+    editor::update(&mut d.writer, editor::Msg::Mode(Mode::Write), times::now());
     d.update(
         Msg::Write {
             path: path.clone(),
@@ -1480,7 +1465,7 @@ fn the_commands_and_the_news_of_the_editor_go_through_the_group() {
             text,
             path: "/r/a.md".into(),
         }),
-        testing::now(),
+        times::now(),
     );
     let Some(bytes) = asked.iter().find_map(|o| {
         if let Out::Do(super::Cmd::Editor(EditorCmd::Spare { bytes })) = o {
@@ -1525,11 +1510,11 @@ fn annotations_go_through_the_group(d: &mut Docs, at: chrono::DateTime<chrono::L
     };
     d.update(
         Msg::Editor(EditorMsg::Document(Box::new(change))),
-        testing::now(),
+        times::now(),
     );
     d.update(
         Msg::Editor(EditorMsg::AskAnnotations(Vec::new())),
-        testing::now(),
+        times::now(),
     );
     let (ticket, version) = d.writer().annotations_asked().expect("the ask");
     let row = vec![ink::Row::whole("Ann", Ink::default())];
@@ -1547,7 +1532,7 @@ fn annotations_go_through_the_group(d: &mut Docs, at: chrono::DateTime<chrono::L
         .is_empty()
     );
     let author = d.writer().document().expect("a document").geometry().rows[1] - 1;
-    let clicked = d.update(Msg::Reader(read::Msg::Click(author)), testing::now());
+    let clicked = d.update(Msg::Reader(read::Msg::Click(author)), times::now());
     let on = editor::Out::OnAnnotation { click: Some(7) };
     assert!(
         matches!(&clicked[..], [Out::Editor(out)] if *out == on),
@@ -1573,7 +1558,7 @@ fn the_commands_and_the_news_of_the_find_panel_go_through_the_group() {
         settings: ("/r/zendo-config.toml".into(), Default::default()),
         code: None,
     };
-    let opened = d.update(Msg::Find(open), testing::now());
+    let opened = d.update(Msg::Find(open), times::now());
     assert!(
         matches!(
             &opened[..],
@@ -1603,7 +1588,7 @@ fn the_commands_and_the_news_of_the_find_panel_go_through_the_group() {
             at: FieldAt::Find,
             msg: FieldMsg::Paste("alpha".into()),
         },
-        testing::now(),
+        times::now(),
     );
     assert!(
         matches!(&pasted[..], [Out::Typed(Typed::Changed)]),
@@ -1628,7 +1613,7 @@ fn listed_files_go_through_the_group(d: &mut Docs) {
             width: 80,
             height: 20,
         }),
-        testing::now(),
+        times::now(),
     );
     let listed = d.update(
         Msg::Find(FindMsg::Listed {
@@ -1638,7 +1623,7 @@ fn listed_files_go_through_the_group(d: &mut Docs) {
             wanted: vec!["/r/b.md".into()],
             last: None,
         }),
-        testing::now(),
+        times::now(),
     );
     assert!(
         matches!(
@@ -1654,7 +1639,7 @@ fn listed_files_go_through_the_group(d: &mut Docs) {
 
 /// The group of a store at `/r` whose notes folder is `/r/docs/notes`.
 fn group() -> Docs {
-    Docs::of("/r".into(), "/r/docs/notes".into(), testing::now())
+    Docs::of("/r".into(), "/r/docs/notes".into(), times::now())
 }
 
 // COMP-6, ADR 0009: a command of the tree goes up as a command of the group; the read of the
@@ -1669,7 +1654,7 @@ fn a_command_of_the_tree_goes_up_as_a_command_of_the_group() {
             worktree: None,
             main: false,
         }),
-        testing::now(),
+        times::now(),
     );
     assert!(
         matches!(&scan[..], [Out::Do(cmd @ super::Cmd::Tree(core_tree::Cmd::ScanTree(_)))] if !cmd.structure_read()),
@@ -1677,7 +1662,7 @@ fn a_command_of_the_tree_goes_up_as_a_command_of_the_group() {
     );
     let read = d.update(
         Msg::Tree(core_tree::Msg::LoadStructure("/r".into())),
-        testing::now(),
+        times::now(),
     );
     assert!(
         matches!(&read[..], [Out::Do(cmd @ super::Cmd::Tree(core_tree::Cmd::LoadStructure { .. }))] if cmd.structure_read()),
@@ -1696,7 +1681,7 @@ fn the_structure_of_the_tree_goes_to_the_library() {
         ..Default::default()
     };
     let news = core_tree::News::Structure(Box::new(broken));
-    let said = d.update(Msg::News(News::Tree(news)), testing::now());
+    let said = d.update(Msg::News(News::Tree(news)), times::now());
     assert!(
         matches!(&said[..], [Out::Library(Effect::Flash(text)), Out::Tree(core_tree::Out::Structured)] if text.contains("does not parse")),
         "{said:?}"
@@ -1728,11 +1713,11 @@ fn the_group_gives_the_tree_the_open_document_and_the_notes() {
             busy: vec![],
             held: None,
         }),
-        testing::now(),
+        times::now(),
     );
     d.update(
         Msg::Tree(core_tree::Msg::ShowView(docs_tree::View::Notes)),
-        testing::now(),
+        times::now(),
     );
     let view = d.tree_view();
     let rows: Vec<&Path> = view
@@ -1885,7 +1870,7 @@ fn the_news_of_the_library_goes_to_it_and_the_blocks_to_the_editor() {
     let path = PathBuf::from("/r/code.rs");
     let asked = d.update(
         Msg::Library(FilesMsg::Open { path: path.clone() }),
-        testing::now(),
+        times::now(),
     );
     let [Out::Library(Effect::Open { ticket, .. })] = &asked[..] else {
         panic!("an open: {asked:?}")
@@ -1900,7 +1885,7 @@ fn the_news_of_the_library_goes_to_it_and_the_blocks_to_the_editor() {
             wrap,
             visible,
         }),
-        testing::now(),
+        times::now(),
     );
     assert!(
         matches!(&ask[..], [Out::Do(cmd @ super::Cmd::Library(library::Cmd::OpenDocument { .. }))] if !cmd.with_root()),
@@ -1914,7 +1899,7 @@ fn the_news_of_the_library_goes_to_it_and_the_blocks_to_the_editor() {
         kept: Some(kept),
         refused: None,
     };
-    let said = d.update(Msg::News(News::Library(opened)), testing::now());
+    let said = d.update(Msg::News(News::Library(opened)), times::now());
     assert!(
         said.iter()
             .any(|out| matches!(out, Out::Library(Effect::Shown { write: false }))),
@@ -1968,7 +1953,7 @@ fn the_group_takes_a_plain_message_as_the_message_of_its_child() {
     let request = core_shared::FileRequest::OpenFile(path);
     let plain = docs::PlainMsg::Library(LibraryPlain::Request(request.clone()));
     sent(&plain);
-    let outs = Docs::default().update(Msg::News(News::from(plain)), testing::now());
+    let outs = Docs::default().update(Msg::News(News::from(plain)), times::now());
     assert!(
         matches!(&outs[..], [Out::Library(Effect::Request(r))] if *r == request),
         "{outs:?}"
@@ -2117,7 +2102,7 @@ fn facts_of_the_library_and_the_others_have_no_plain_form(path: PathBuf, text: S
 #[test]
 fn a_save_that_did_not_write_is_told_as_words_and_a_stay_by_the_group() {
     use crate::core::docs::large;
-    let at = testing::now();
+    let at = times::now();
     let (mut d, doc, ticket, path) = saving_large(at);
     let failed = large::News::Saved {
         doc,
@@ -2139,7 +2124,7 @@ fn a_save_that_did_not_write_is_told_as_words_and_a_stay_by_the_group() {
 /// lines high, and the scan of its view.
 fn large_shown() -> (Docs, LargeCmd) {
     use crate::core::docs::large;
-    let (mut d, path, at) = (group(), PathBuf::from("/r/big.md"), testing::now());
+    let (mut d, path, at) = (group(), PathBuf::from("/r/big.md"), times::now());
     let asked = d.update(Msg::Library(FilesMsg::Open { path: path.clone() }), at);
     let [Out::Library(Effect::Open { ticket, .. })] = &asked[..] else {
         panic!("an open: {asked:?}")
@@ -2174,7 +2159,7 @@ fn large_shown() -> (Docs, LargeCmd) {
 #[test]
 fn a_large_file_that_opens_shows_in_the_view_of_the_group() {
     use crate::core::docs::large;
-    let (mut d, path, at) = (group(), PathBuf::from("/r/big.md"), testing::now());
+    let (mut d, path, at) = (group(), PathBuf::from("/r/big.md"), times::now());
     let asked = d.update(Msg::Library(FilesMsg::Open { path: path.clone() }), at);
     let [Out::Library(Effect::Open { ticket, .. })] = &asked[..] else {
         panic!("an open: {asked:?}")
@@ -2247,7 +2232,7 @@ fn a_place_that_a_later_scan_counted_is_told_by_the_group() {
     use crate::core::docs::large;
     use crate::core::shared::large_doc::Move;
     let (mut d, scan) = large_shown();
-    let at = testing::now();
+    let at = times::now();
     d.update(large_scanned(&scan, 7), at);
     d.update(
         Msg::Large(large::Msg::Move {
@@ -2281,13 +2266,13 @@ fn a_fit_closes_the_view_of_a_document_that_the_note_pane_left() {
             budget: 1024,
             height: 10,
         }),
-        testing::now(),
+        times::now(),
     );
     assert!(
         d.large_open() && !d.large_shows(),
         "the library shows no such document"
     );
-    d.update(Msg::Large(large::Msg::Fit { height: 10 }), testing::now());
+    d.update(Msg::Large(large::Msg::Fit { height: 10 }), times::now());
     assert!(
         !d.large_open(),
         "the fit closed the view of the document that was left"

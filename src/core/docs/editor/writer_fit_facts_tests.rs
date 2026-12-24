@@ -3,7 +3,7 @@
 use crate::core::docs::editor::read::tests::writer_of;
 use crate::core::docs::editor::read::{self, Msg as ReadMsg};
 use crate::core::docs::editor::{self, DocumentBody, DocumentChange, Pass, Writer};
-use crate::testing;
+use crate::core::times;
 use std::ops::Range;
 use std::path::Path;
 
@@ -23,11 +23,7 @@ fn written(n: usize, limit: Range<usize>, live: usize) -> Writer {
         limit: Some(limit),
         live: Some((live, false)),
     };
-    editor::update(
-        &mut w,
-        editor::Msg::Written(Box::new(change)),
-        testing::now(),
-    );
+    editor::update(&mut w, editor::Msg::Written(Box::new(change)), times::now());
     w
 }
 
@@ -76,7 +72,7 @@ fn a_stamp_names_the_text_of_before() {
     editor::update(
         &mut w,
         editor::Msg::Document(Box::new(change)),
-        testing::now(),
+        times::now(),
     );
     assert!(w.read_same_text(2, 5, Path::new("/r/a.md")));
     assert!(!w.read_same_text(2, 6, Path::new("/r/a.md")));
@@ -114,7 +110,7 @@ fn write_mode_keeps_the_row_of_its_cursor_through_a_render() {
             row: 4,
             anchor: None,
         },
-        testing::now().instant,
+        times::now().instant,
     );
     let top = w.written_anchor_in(Pass::Front, 0, (0, 10));
     assert_eq!(
@@ -152,13 +148,13 @@ fn write_mode_keeps_the_text_on_the_screen_after_rows_above_it_grew() {
         row: 10,
         anchor: None,
     };
-    read::update(&mut w, moved, testing::now().instant);
+    read::update(&mut w, moved, times::now().instant);
     let top = w.written_anchor_in(Pass::Front, 0, (0, 10));
     let (row, _) = top.expect("the top row of the screen");
     editor::update(
         &mut w,
         editor::Msg::TypeStr("word ".repeat(40)),
-        testing::now(),
+        times::now(),
     );
     let change = DocumentChange {
         key: 8,
@@ -170,11 +166,7 @@ fn write_mode_keeps_the_text_on_the_screen_after_rows_above_it_grew() {
         limit: Some(0..40),
         live: Some((0, false)),
     };
-    editor::update(
-        &mut w,
-        editor::Msg::Written(Box::new(change)),
-        testing::now(),
-    );
+    editor::update(&mut w, editor::Msg::Written(Box::new(change)), times::now());
     let Some(ReadMsg::RowsMoved { scroll, .. }) = w.written_moved_in(Pass::Front, top) else {
         panic!("a move of the view");
     };

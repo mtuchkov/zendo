@@ -5,8 +5,9 @@ use crate::core::app::new::tests;
 use crate::core::app::{fit, step};
 use crate::core::screen::rekey::{Cmd as RekeyCmd, KeyTarget};
 use crate::core::shared::agent::api::Api;
+use crate::core::times;
+use crate::keys;
 use crate::keys::Pane;
-use crate::{keys, testing};
 use ratatui::crossterm::event::KeyCode;
 use ratatui::crossterm::event::KeyModifiers;
 
@@ -18,7 +19,7 @@ fn key(code: KeyCode, mods: KeyModifiers) -> Msg {
 // reads; a question to the light model carries none.
 #[test]
 fn only_a_write_of_the_keys_carries_the_layers() {
-    let at = testing::now();
+    let at = times::now();
     let mut app = App {
         keys: keys::Keymap::defaults(),
         ..tests::app()

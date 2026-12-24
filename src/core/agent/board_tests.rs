@@ -9,12 +9,12 @@ use crate::core::shared::agent::Question;
 use crate::core::shared::board::{self, Event, SessionInfo};
 use crate::core::shared::session::{Fact, News, SLOTS, State};
 use crate::core::shared::{Ask, At, Item, Outgoing, SESSIONS};
-use crate::testing;
+use crate::core::times;
 use crate::text::session_ids as ids;
 use std::path::{Path, PathBuf};
 
 fn at() -> At {
-    testing::now()
+    times::now()
 }
 
 /// The thread of agent session `n` has the Claude session `id`.

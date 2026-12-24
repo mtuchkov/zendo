@@ -1,6 +1,6 @@
 //! The answers of the editor about the document of its read view, without an app (COMP-2, COMP-4).
 use crate::core::docs::editor::{self, DocumentChange, Pass, Writer};
-use crate::testing;
+use crate::core::times;
 use crate::text::markdown;
 use std::path::Path;
 
@@ -24,7 +24,7 @@ fn writer_on(path: &str, lines: &[&str]) -> Writer {
     editor::update(
         &mut w,
         editor::Msg::Document(Box::new(change)),
-        testing::now(),
+        times::now(),
     );
     w
 }

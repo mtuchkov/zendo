@@ -7,7 +7,7 @@ use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::{ALL_KEY, ComposerMsg, chat, step};
 use crate::core::shared::agent::Event;
-use crate::testing;
+use crate::core::times;
 
 /// The ticket of the question for the number of a fork of agent session 0 among `cmds`.
 fn number_asked(cmds: &[Cmd]) -> Option<u64> {
@@ -42,7 +42,7 @@ fn a_fork_opens_only_at_the_answer_that_waits() {
     let ticket = number_asked(&cmds).unwrap_or_else(|| {
         panic!("the number of the fork is asked through the agent group: {cmds:?}")
     });
-    let at = testing::now();
+    let at = times::now();
     step::update(&mut app, number_told(3, ticket + 1), at);
     assert!(
         app.agent.sides().of(0).is_empty(),
@@ -92,7 +92,7 @@ fn dirty_asked(cmds: &[Cmd]) -> Option<u64> {
 
 /// The answer `told` of the runtime about the checkouts, as the runtime gives it (COMP-6).
 fn told(app: &mut App, told: Told) {
-    step::update(app, Msg::agent(told), testing::now());
+    step::update(app, Msg::agent(told), times::now());
 }
 
 // FORK-8, FORK-19, TICKET-1: the close of a fork waits for the look at its checkout; an answer of
@@ -222,6 +222,6 @@ fn the_end_of_its_turn_closes_the_outside_question_of_a_fork() {
         key: key.clone(),
         stop: "cancelled".into(),
     });
-    step::update(&mut app, Msg::agent(ended), testing::now());
+    step::update(&mut app, Msg::agent(ended), times::now());
     assert!(!asking(&app), "the end of the turn closes it");
 }

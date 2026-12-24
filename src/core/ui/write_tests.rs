@@ -3,9 +3,9 @@
 use crate::core::app::{App, Msg, fit, new, query, step};
 use crate::core::docs::editor::{Msg as EditorMsg, Pass};
 use crate::core::docs::{self, EditorPlain, PlainMsg};
+use crate::core::times;
 use crate::core::ui;
 use crate::core::ui::read_plan::tests as plan_tests;
-use crate::testing;
 use crate::text::decor::Decor;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -19,7 +19,7 @@ fn body_rows(app: &App) -> Vec<String> {
         .expect("write mode shows");
     let plan = ui::write_plan(app, Pass::Front, area);
     let mut term = Terminal::new(TestBackend::new(80, 50)).expect("a test terminal");
-    term.draw(|f| drop(fit::draw(app, f, testing::now(), Decor::none())))
+    term.draw(|f| drop(fit::draw(app, f, times::now(), Decor::none())))
         .expect("a draw");
     let buf = term.backend().buffer();
     let top = plan.head.saturating_sub(query::docs(app).read_scroll());
@@ -36,7 +36,7 @@ fn write_mode_on(body: &str, row: usize) -> App {
     let mut app = plan_tests::opened(plan_tests::A, body, (80, 50));
     plan_tests::key(&mut app, KeyCode::Char('i'));
     let cursor = Msg::docs(PlainMsg::Editor(EditorPlain::Cursor { row, col: 0 }));
-    drop(step::update(&mut app, cursor, testing::now()));
+    drop(step::update(&mut app, cursor, times::now()));
     plan_tests::screen(&mut app, (80, 50));
     app
 }

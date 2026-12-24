@@ -2,7 +2,7 @@
 use super::Docs;
 use crate::core::docs::Msg;
 use crate::core::docs::work::{self, ENGAGED};
-use crate::testing::now;
+use crate::core::times::now;
 use std::path::Path;
 
 fn work(d: &mut Docs, msg: work::Msg) {

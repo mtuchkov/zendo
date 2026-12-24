@@ -2,7 +2,7 @@
 use super::RecapJob;
 use crate::core::agent::meta::Meta;
 use crate::core::shared::TitleJob;
-use crate::testing;
+use crate::core::times;
 
 // WORK-9, WORK-12, FILES-29, WORK-13, NOTE-22, NAMES-1, FLOAT-19: only the recap of a file or of a
 // worktree is a recap job; a review, a title and front matter, a name and a title of a float are
@@ -36,7 +36,7 @@ fn only_a_recap_of_a_file_or_a_worktree_is_a_recap_job() {
     };
     let title = RecapJob {
         title: Some(TitleJob {
-            opened: testing::now().local,
+            opened: times::now().local,
             old: None,
         }),
         ..RecapJob::default()

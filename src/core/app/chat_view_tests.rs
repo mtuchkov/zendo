@@ -2,7 +2,7 @@
 use super::settle::parent::send;
 use super::{ChatView, Msg, Out, Threads};
 use crate::core::app;
-use crate::testing;
+use crate::core::times;
 use crate::text::ink::{Ink, Row, piece};
 use std::time::Instant;
 
@@ -26,7 +26,7 @@ fn fit_rows(t: &mut ChatView, threads: &mut Threads, rows: Vec<String>, h: usize
             width: 80,
             height: h,
             hold: false,
-            now: testing::now(),
+            now: times::now(),
         },
         threads,
     );
@@ -324,7 +324,7 @@ fn a_new_width_keeps_the_number_of_the_first_row() {
                 key: "a".into(),
                 width,
             },
-            testing::now(),
+            times::now(),
         );
         send(
             t,
@@ -333,7 +333,7 @@ fn a_new_width_keeps_the_number_of_the_first_row() {
                 width,
                 height: 10,
                 hold: false,
-                now: testing::now(),
+                now: times::now(),
             },
             th,
         );
@@ -356,7 +356,7 @@ fn a_new_width_keeps_the_number_of_the_first_row() {
             id: "s".into(),
             resumed: true,
         },
-        testing::now(),
+        times::now(),
     );
     assert_eq!(fit(&mut t, &mut th, 6), 212, "two rows came above the view");
 }

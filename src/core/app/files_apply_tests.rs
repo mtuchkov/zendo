@@ -12,12 +12,13 @@ use crate::core::shared::Ticket;
 use crate::core::shared::note::Note;
 use crate::core::shared::state;
 use crate::core::shared::tree;
+use crate::core::times;
 use crate::core::{app, docs, shared as core_shared, ui};
+use crate::keys;
 use crate::keys::Pane;
 use crate::text::decor::Decor;
 use crate::text::editor::SPARE_FROM;
 use crate::text::shared as text_shared;
-use crate::{keys, testing};
 use ratatui::backend::TestBackend;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
@@ -168,7 +169,7 @@ fn a_placed_note_is_news_of_the_writes_that_the_root_follows() {
         asked: asked.clone(),
         at,
     };
-    let commands = step::update(&mut app, Msg::docs(placed), testing::now());
+    let commands = step::update(&mut app, Msg::docs(placed), times::now());
     assert!(
         commands
             .iter()
@@ -594,7 +595,7 @@ fn a_move_that_the_core_asks_for_takes_its_failed_write() {
     files::change_doc(&mut app, &mut cmds, old.clone(), "# Title\n".to_string());
     super::move_file(&mut app, &mut cmds, &old, &new);
     drop(step::finish(&mut app, mem::take(&mut cmds)));
-    let at = testing::now();
+    let at = times::now();
     let answers = [
         Msg::docs(writes::News::Written {
             path: old.clone(),
@@ -708,7 +709,7 @@ fn a_save_after_a_refused_move_has_the_base_of_the_note() {
         },
         result: Err(Refusal::Exists),
     };
-    drop(step::update(&mut app, refused, testing::now()));
+    drop(step::update(&mut app, refused, times::now()));
     assert!(
         !app.docs.moves_from(&old) && !app.docs.moves_from(&new),
         "no move waits: both names are free again (S76-30)"
@@ -765,7 +766,7 @@ fn the_editor_follows_a_move_that_the_core_asks_for() {
         },
         result: Ok(None),
     };
-    drop(step::update(&mut app, done, testing::now()));
+    drop(step::update(&mut app, done, times::now()));
     assert_eq!(
         app.docs.writer().path(),
         Some(&new),
@@ -850,8 +851,8 @@ fn a_second_move_while_the_first_waits_keeps_the_base() {
         },
         result: Ok(None),
     };
-    drop(step::update(&mut app, done(&a, &b), testing::now()));
-    let went = step::update(&mut app, done(&b, &c), testing::now());
+    drop(step::update(&mut app, done(&a, &b), times::now()));
+    let went = step::update(&mut app, done(&b, &c), times::now());
     let base = went
         .iter()
         .find_map(|command| {
@@ -888,7 +889,7 @@ fn two_refused_moves_leave_no_move_waiting() {
         },
         result: Err(Refusal::Failed("no room".into())),
     };
-    drop(step::update(&mut app, refused, testing::now()));
+    drop(step::update(&mut app, refused, times::now()));
     assert!(
         [&a, &b, &c].iter().all(|path| !app.docs.moves_from(path)),
         "no move waits"
@@ -978,7 +979,7 @@ fn a_second_move_waits_for_the_answer_of_the_first() {
         },
         result: Err(Refusal::Exists),
     };
-    let after = step::update(&mut app, refused, testing::now());
+    let after = step::update(&mut app, refused, times::now());
     assert!(
         moves_in(&after).is_empty(),
         "the second move never goes: {after:?}"
@@ -1016,7 +1017,7 @@ fn a_second_move_goes_when_the_first_is_done() {
         },
         result: Ok(None),
     };
-    let after = step::update(&mut app, done, testing::now());
+    let after = step::update(&mut app, done, times::now());
     assert_eq!(moves_in(&after), [(b.clone(), c.clone())]);
     assert!(app.docs.moves_from(&b) && !app.docs.moves_from(&a));
 }
@@ -1063,7 +1064,7 @@ fn a_delete_of_a_note_whose_move_waits_waits_for_it() {
             },
             result: Ok(None),
         };
-        drop(step::update(&mut app, done, testing::now()));
+        drop(step::update(&mut app, done, times::now()));
     }
     assert!(deleted(&mut app), "the delete goes once the moves are done");
 }
@@ -1315,7 +1316,7 @@ fn a_title_move_asked_before_the_answer_of_a_folder_rename_follows_the_folder() 
     drop(step::update(
         &mut app,
         done("f", "g", Some("renamed")),
-        testing::now(),
+        times::now(),
     ));
     assert_eq!(
         app.docs.writer().path(),
@@ -1334,7 +1335,7 @@ fn a_title_move_asked_before_the_answer_of_a_folder_rename_follows_the_folder() 
         [at("g/b.md")],
         "the library has the note in the new folder"
     );
-    let said = step::update(&mut app, done("f/a.md", "f/b.md", None), testing::now());
+    let said = step::update(&mut app, done("f/a.md", "f/b.md", None), times::now());
     assert_eq!(
         app.docs.writer().path(),
         Some(&at("g/b.md")),
@@ -1367,7 +1368,7 @@ fn the_open_document_follows_a_renamed_folder() {
         },
         result: Ok(None),
     };
-    drop(step::update(&mut app, done, testing::now()));
+    drop(step::update(&mut app, done, times::now()));
     assert_eq!(
         app.docs.writer().path(),
         Some(&at("g/a.md")),
@@ -1411,7 +1412,7 @@ fn a_rename_of_a_folder_that_holds_a_waiting_tree_move_waits() {
         op: rename("p/f", "p/g"),
         result: Ok(None),
     };
-    drop(step::update(&mut app, done, testing::now()));
+    drop(step::update(&mut app, done, times::now()));
     assert!(goes(&mut app, rename("p", "q")), "after the answer it goes");
 }
 
@@ -1546,7 +1547,7 @@ fn a_question_that_waits_follows_the_rename_that_it_waits_for() {
             op: rename,
             result: Ok(None),
         },
-        testing::now(),
+        times::now(),
     ));
     let text = app
         .docs
@@ -1581,7 +1582,7 @@ fn a_question_that_waits_says_nothing_of_a_refused_rename() {
         op: rename,
         result: Err(app::Refusal::Failed("busy".into())),
     };
-    drop(step::update(&mut app, refused, testing::now()));
+    drop(step::update(&mut app, refused, times::now()));
     let text = app
         .docs
         .library_view()
@@ -1599,7 +1600,7 @@ fn a_question_that_waits_says_nothing_of_a_refused_rename() {
 
 /// The last row of the screen of `app`, drawn `width` columns wide and 30 rows high.
 fn last_row(app: &mut App, width: u16) -> String {
-    let at = testing::now();
+    let at = times::now();
     step::update(app, Msg::Resize { width, height: 30 }, at);
     let mut terminal = ratatui::Terminal::new(TestBackend::new(width, 30)).expect("a terminal");
     terminal
@@ -1689,7 +1690,7 @@ fn open_then_move(app: &mut App, (open, old, target): (&Path, &Path, &Path)) -> 
         },
         result: Ok(None),
     };
-    step::update(app, done, testing::now())
+    step::update(app, done, times::now())
 }
 
 #[test]
@@ -1721,7 +1722,7 @@ fn a_late_refusal_of_an_earlier_open_says_nothing() {
             },
             result: Ok(None),
         };
-        drop(step::update(&mut app, done, testing::now()));
+        drop(step::update(&mut app, done, times::now()));
     }
     let mut cmds = app::Commands::default();
     files::library_news(
@@ -1769,7 +1770,7 @@ fn the_note_of_a_spec_task_follows_a_renamed_folder() {
         },
         result: Ok(None),
     };
-    drop(step::update(&mut app, done, testing::now()));
+    drop(step::update(&mut app, done, times::now()));
     assert!(
         app.docs.as_is(&at("g/a.md")),
         "the note shows as it is under its new name"
@@ -1803,7 +1804,7 @@ fn the_note_of_a_spec_task_that_opens_follows_its_rename() {
         },
         result: Ok(None),
     };
-    drop(step::update(&mut app, done, testing::now()));
+    drop(step::update(&mut app, done, times::now()));
     assert_eq!(
         app.docs.library_view().opening,
         Some(&at("f/c.md")),
@@ -2164,7 +2165,7 @@ fn an_edit_changes_the_text_and_its_version() {
     use crate::core::app::query;
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     let mut app = tests::app();
-    let at = testing::now();
+    let at = times::now();
     let mut cmds = Commands::default();
     let note = docs::Msg::Editor(editor::Msg::StartOn {
         text: "# A\n\nText.".into(),

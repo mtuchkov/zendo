@@ -5,7 +5,7 @@ use crate::core::agent::transcript::session_key;
 use crate::core::agent::{jobs, link, meta, names, recaps, reviews, titles, transcript};
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::{At, Item, Outgoing};
-use crate::testing;
+use crate::core::times;
 
 /// The group whose agent runs and told its name: the jobs know that it is up.
 fn up() -> Agent {
@@ -16,13 +16,13 @@ fn up() -> Agent {
         "/r".into(),
         "/r/log".into(),
     );
-    g.update(start, testing::now());
+    g.update(start, times::now());
     let ready = link::Msg::Ready {
         name: "claude".into(),
         images: true,
         fork: true,
     };
-    g.update(Msg::Link(ready), testing::now());
+    g.update(Msg::Link(ready), times::now());
     g
 }
 
@@ -34,7 +34,7 @@ fn light(g: &mut Agent) {
         effort: None,
         env: Default::default(),
     };
-    g.update(Msg::from(link::News::ApiChecked(Some(api))), testing::now());
+    g.update(Msg::from(link::News::ApiChecked(Some(api))), times::now());
 }
 
 /// The thread of agent session `n` has a question and an answer: its name is due (NAMES-1).
@@ -65,7 +65,7 @@ fn busy(g: &mut Agent, n: usize) {
 }
 
 fn at() -> At {
-    testing::now()
+    times::now()
 }
 
 /// What the root knows: agent session 0 has no name and the Claude session `c`; the float, when

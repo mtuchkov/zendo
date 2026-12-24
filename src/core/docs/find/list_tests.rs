@@ -7,7 +7,7 @@ use crate::core::docs::find::WorkerCmd;
 use crate::core::docs::find::msg::News;
 use crate::core::shared::find_grep::{Hit, Out, Snippet};
 use crate::core::shared::find_rules::FindRules;
-use crate::testing;
+use crate::core::times;
 use crate::text::find_member;
 use std::iter;
 
@@ -71,9 +71,7 @@ impl Panel {
         for out in self.find.update(msg) {
             match out {
                 find::Out::Do(find::Cmd::Worker(WorkerCmd::Search { seq, .. })) => self.seq = seq,
-                find::Out::Recent(path) => {
-                    self.recent.insert(0, (path, testing::now().local, true))
-                }
+                find::Out::Recent(path) => self.recent.insert(0, (path, times::now().local, true)),
                 _ => {}
             }
         }
@@ -381,7 +379,7 @@ fn only_the_places_that_count_sort_first() {
     p.files(&paths);
     p.query("zebra");
     p.titles(&paths);
-    let at = testing::now().local;
+    let at = times::now().local;
     let recent = |p: &mut Panel, of: &[&str]| {
         p.recent = of
             .iter()

@@ -1,38 +1,20 @@
-//! Helpers of the unit tests that are of no one module: the time of a message and the identity of
-//! an app, with no runtime, so that the tests of the core do not name the runtime (CORE-8), and
-//! the rule of three runs for a bound on the time of a run, which times a pure function too. The
-//! waits of a test for another thread or process are in `waits`, which no test of the core names
-//! (`tests/governance/core_source.rs`). The folders of the tests are in `crate::test_folder`.
+//! Helpers of the unit tests that are of no one module and name no module of zendo: the identity
+//! of an app, with no runtime, so that the tests of the core do not name the runtime (CORE-8), the
+//! rule of three runs for a bound on the time of a run, which times a pure function too, and the
+//! wait of a thread for a CPU, and the clock of a test. The time of a message of a test is built in
+//! `core::times` from this clock. The waits of a test for another thread or process are in `waits`,
+//! which no test of the core names (`tests/governance/core_source.rs`). The folders of the tests
+//! are in `crate::test_folder`.
 use std::fs;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use crate::core::app::At;
 use std::future::Future;
 
-/// The time now, for a message of a test.
-pub(crate) fn now() -> At {
-    at(Instant::now())
-}
-
-/// The time of `instant`, for a message of a test.
-pub(crate) fn at(instant: Instant) -> At {
-    At {
-        instant,
-        local: chrono::Local::now(),
-    }
-}
-
-/// A time for a test that needs a date: its calendar time is noon of `day` in the local zone, and
-/// its instant is the instant of now.
-pub(crate) fn noon(day: chrono::NaiveDate) -> At {
-    let noon = day
-        .and_hms_opt(12, 0, 0)
-        .and_then(|t| t.and_local_timezone(chrono::Local).single());
-    At {
-        local: noon.expect("noon of a day is a local time"),
-        ..now()
-    }
+/// The clock now, for the time of a message of a test: its instant and its calendar time. The core
+/// reads no clock, also in a test (CORE-1): `core::times` builds the time from these values.
+pub(crate) fn clock() -> (Instant, chrono::DateTime<chrono::Local>) {
+    (Instant::now(), chrono::Local::now())
 }
 
 /// A new identity of an app of a test, for `app::new::init`: no two apps of the process get the

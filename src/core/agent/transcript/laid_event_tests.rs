@@ -6,7 +6,7 @@ use crate::core::agent::transcript::lay::item_inked;
 use crate::core::agent::transcript::{Msg, Threads, update};
 use crate::core::shared::agent::ToolState;
 use crate::core::shared::{At, Item, Outgoing, ToolUse};
-use crate::testing;
+use crate::core::times;
 
 const KEY: &str = "(chat)";
 const H: usize = 20;
@@ -73,7 +73,7 @@ fn cycle(threads: &mut Threads) -> Work {
             key: key(),
             width: 60,
         },
-        testing::now(),
+        times::now(),
     );
     for _ in 0..settles(H) {
         let (rows, moves) = (threads[KEY].laid().rows(), threads[KEY].laid().moves());
@@ -83,7 +83,7 @@ fn cycle(threads: &mut Threads) -> Work {
                 key: key(),
                 rows: around(rows.saturating_sub(H), H),
             },
-            testing::now(),
+            times::now(),
         );
         if threads[KEY].laid().moves() == moves {
             break;
@@ -101,7 +101,7 @@ fn thread(n: usize) -> Threads {
             key: key(),
             width: 60,
         },
-        testing::now(),
+        times::now(),
     );
     for i in 0..n {
         update(
@@ -110,7 +110,7 @@ fn thread(n: usize) -> Threads {
                 key: key(),
                 item: Item::Agent(format!("message {i} of the agent")),
             },
-            testing::now(),
+            times::now(),
         );
     }
     threads
@@ -122,7 +122,7 @@ fn thread(n: usize) -> Threads {
 // does not show lays nothing, also while the cycles of the other thread run.
 #[test]
 fn a_burst_of_chunks_lays_its_message_once_in_the_next_cycle() {
-    let (mut threads, at) = (thread(50), testing::now());
+    let (mut threads, at) = (thread(50), times::now());
     cycle(&mut threads);
     let chunk = |key: &str| {
         Msg::Text { key: key.to_string(), text: "A line of the answer of about one hundred bytes, which the agent streams in a chunk of its own.\n\n".into() }
@@ -214,7 +214,7 @@ fn a_thread_in_the_background_lays_nothing(
 // and counts a part, and the rows held stay those of the window.
 #[test]
 fn a_replay_lays_nothing_until_a_cycle() {
-    let (mut threads, at) = (thread(0), testing::now());
+    let (mut threads, at) = (thread(0), times::now());
     update(
         &mut threads,
         Msg::Send {
@@ -266,7 +266,7 @@ fn a_replay_lays_nothing_until_a_cycle() {
 
 /// A thread of `n` items, two of them tool runs, laid and counted.
 fn counted_thread(n: usize) -> (Threads, At) {
-    let (mut threads, at) = (thread(0), testing::now());
+    let (mut threads, at) = (thread(0), times::now());
     let run = |i: usize| Msg::Tool {
         key: key(),
         tool: tool(&format!("t{i}"), ToolState::Done),
@@ -441,7 +441,7 @@ fn the_rows_follow_the_width_of_the_pane() {
             .len()
             + 1
     };
-    let (mut threads, at) = (Threads::default(), testing::now());
+    let (mut threads, at) = (Threads::default(), times::now());
     update(
         &mut threads,
         item(KEY, "a text of some words that wraps"),

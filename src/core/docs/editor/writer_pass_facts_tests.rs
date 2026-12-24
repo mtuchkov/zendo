@@ -1,7 +1,7 @@
 //! The answers of the editor for one pass, without an app (COMP-2, COMP-4).
 use crate::core::docs::editor::{Mode, Msg, Pass, Say, Writer, update};
 use crate::core::shared::doc_facts::Save;
-use crate::testing;
+use crate::core::times;
 use ratatui::layout::Rect;
 use std::path::PathBuf;
 
@@ -11,7 +11,7 @@ fn held() -> Writer {
         path: "/r/a.md".into(),
         text: "# A\n\ntext".into(),
     };
-    update(&mut w, hold, testing::now());
+    update(&mut w, hold, times::now());
     w
 }
 
@@ -21,7 +21,7 @@ fn held() -> Writer {
 #[test]
 fn each_pass_answers_for_its_editor() {
     let mut w = held();
-    let at = testing::now();
+    let at = times::now();
     for pass in [Pass::Screen, Pass::Front] {
         assert!(!w.writes_in(pass) && !w.float_in(pass), "{pass:?}");
         assert_eq!(w.path_in(pass), Some(&PathBuf::from("/r/a.md")));
@@ -60,7 +60,7 @@ fn each_pass_answers_for_its_editor() {
 fn the_error_of_the_float_is_of_the_front() {
     let mut w = held();
     let error = Some("no notes".to_string());
-    update(&mut w, Msg::OpenFloat { error }, testing::now());
+    update(&mut w, Msg::OpenFloat { error }, times::now());
     assert_eq!(w.float_error_in(Pass::Screen), None);
     assert_eq!(w.float_error_in(Pass::Front).as_deref(), Some("no notes"));
 }
@@ -70,7 +70,7 @@ fn the_error_of_the_float_is_of_the_front() {
 #[test]
 fn each_pass_answers_with_its_edit_and_its_save() {
     let mut w = held();
-    let at = testing::now();
+    let at = times::now();
     update(&mut w, Msg::StartHeld, at);
     update(&mut w, Msg::Mode(Mode::Write), at);
     let before = w.version_in(Pass::Screen);
@@ -105,7 +105,7 @@ fn each_pass_answers_with_its_edit_and_its_save() {
 #[test]
 fn each_pass_answers_with_its_lines_and_its_cursor() {
     let mut w = held();
-    let at = testing::now();
+    let at = times::now();
     update(&mut w, Msg::Cursor { row: 2, col: 2 }, at);
     update(&mut w, Msg::OpenFloat { error: None }, at);
     assert_eq!(w.lines_in(Pass::Screen), ["# A", "", "text"]);
@@ -124,7 +124,7 @@ fn each_pass_answers_with_its_lines_and_its_cursor() {
 #[test]
 fn the_mark_of_say_it_here_is_of_its_file() {
     let mut w = held();
-    let at = testing::now();
+    let at = times::now();
     let say = Say {
         path: "/r/a.md".into(),
         line: 2,

@@ -2,12 +2,12 @@
 use crate::core::docs::editor::Writer;
 use crate::core::docs::editor::read::tests::writer_of;
 use crate::core::docs::editor::read::{Msg, update};
-use crate::testing;
+use crate::core::times;
 
 /// The rows `one two`, an empty row and `three`, of the key 1, with the rows 0 to 2 selected.
 fn selected() -> Writer {
     let mut w = writer_of(&["one two", "", "three"]);
-    let now = testing::now().instant;
+    let now = times::now().instant;
     update(&mut w, Msg::Place { row: 0, col: 0 }, now);
     update(&mut w, Msg::Select, now);
     update(&mut w, Msg::MoveRows { by: 2 }, now);

@@ -4,7 +4,7 @@ use crate::core::docs::library::{Answer, Library, Msg, News, Out};
 use crate::core::shared::Ticket;
 use crate::core::shared::disk::{Seen, Stamp};
 use crate::core::shared::note::Note;
-use crate::testing;
+use crate::core::times;
 use crate::text::markdown::Kept;
 use chrono::Local;
 use std::path::PathBuf;
@@ -12,13 +12,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 /// Two blank libraries that wait for the same load, and its ticket.
 fn twins() -> (Library, Library, Ticket) {
-    let blank = || {
-        Library::blank(
-            PathBuf::from("/r"),
-            PathBuf::from("/r/docs"),
-            testing::now(),
-        )
-    };
+    let blank = || Library::blank(PathBuf::from("/r"), PathBuf::from("/r/docs"), times::now());
     let (mut a, mut b) = (blank(), blank());
     let Out::Load { ticket, .. } = a.reload() else {
         panic!("no load asked")
@@ -35,7 +29,7 @@ fn told(library: &mut Library, news: News, waiting: Vec<PathBuf>) -> Vec<Out> {
             waiting,
             held: None,
         },
-        testing::now(),
+        times::now(),
     )
 }
 
@@ -141,7 +135,7 @@ fn the_library_takes_an_open_and_gives_back_its_blocks() {
             read: None,
             answer,
         },
-        testing::now(),
+        times::now(),
     );
     assert_eq!(outs, want);
     assert!(News::Sync(None).take_blocks().is_none());
@@ -206,12 +200,12 @@ fn the_library_takes_any_other_news_as_its_message() {
             ticket,
             error: "gone".to_string(),
         },
-        testing::now(),
+        times::now(),
     );
     assert_eq!(outs, want);
     let outs = told(&mut news, News::Sync(Some("pull".into())), Vec::new());
     assert_eq!(
         outs,
-        msg.update(Msg::Sync(Some("pull".into())), testing::now())
+        msg.update(Msg::Sync(Some("pull".into())), times::now())
     );
 }

@@ -2,6 +2,7 @@
 //! files in a folder of their own beside it.
 use crate::core::app::SafeCmd;
 use crate::core::app::query;
+use crate::core::times;
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
@@ -19,7 +20,7 @@ use crate::core::docs::{conflicts, library};
 use crate::core::shared::FileRequest;
 use crate::runtime::docs::range_scan::scan;
 use crate::runtime::platform::perform::{Context, perform};
-use crate::{test_folder, testing};
+use crate::test_folder;
 use ratatui::crossterm::event;
 use ratatui::crossterm::event::KeyEvent;
 use std::collections::VecDeque;
@@ -311,7 +312,7 @@ fn drive(app: &mut App, context: &Context, cmds: Vec<Cmd>) {
             cmd @ (Cmd::Docs(docs::Cmd::Large(_))
             | Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { .. }))) => {
                 for msg in perform(cmd, context) {
-                    queue.extend(step::update(app, msg, testing::now()));
+                    queue.extend(step::update(app, msg, times::now()));
                 }
             }
             _ => {}
@@ -320,11 +321,7 @@ fn drive(app: &mut App, context: &Context, cmds: Vec<Cmd>) {
 }
 
 fn press(app: &mut App, context: &Context, code: event::KeyCode, modifiers: event::KeyModifiers) {
-    let cmds = step::update(
-        app,
-        Msg::Key(KeyEvent::new(code, modifiers)),
-        testing::now(),
-    );
+    let cmds = step::update(app, Msg::Key(KeyEvent::new(code, modifiers)), times::now());
     drive(app, context, cmds);
 }
 
@@ -346,15 +343,15 @@ fn a_large_document_saves_its_edits_from_the_file() {
             width: 100,
             height: 30,
         },
-        testing::now(),
+        times::now(),
     );
     let open = PlainMsg::Library(LibraryPlain::Request(FileRequest::OpenFile(path.clone())));
-    let cmds = step::update(&mut app, Msg::docs(open), testing::now());
+    let cmds = step::update(&mut app, Msg::docs(open), times::now());
     drive(&mut app, &context, cmds);
     let cmds = step::update(
         &mut app,
         Msg::Mouse(PointerMsg::Focus(Focus::Note)),
-        testing::now(),
+        times::now(),
     );
     drive(&mut app, &context, cmds);
     (0..900).for_each(|_| press(&mut app, &context, KeyCode::PageDown, KeyModifiers::NONE));

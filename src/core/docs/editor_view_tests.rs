@@ -3,7 +3,7 @@ use super::Docs;
 use crate::core::docs::Msg;
 use crate::core::docs::editor::{self, DocumentChange, Pass, read};
 use crate::core::shared::theme::THEMES;
-use crate::testing::now;
+use crate::core::times::now;
 use crate::text::decor::Decor;
 use crate::text::markdown;
 use ratatui::Terminal;

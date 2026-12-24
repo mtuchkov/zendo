@@ -2,7 +2,7 @@
 use super::super::settle::parent::send;
 use crate::core::agent::transcript::{Msg, update};
 use crate::core::app::{ChatView, Item, Threads, ViewMsg};
-use crate::testing;
+use crate::core::times;
 use crate::text::ink::{Ink, Row, piece};
 use std::time::Instant;
 
@@ -26,7 +26,7 @@ fn view(
     hold: bool,
     after: &[&str],
 ) -> (Vec<String>, usize) {
-    let now = testing::now();
+    let now = times::now();
     send(
         t,
         ViewMsg::After {
@@ -103,7 +103,7 @@ fn the_rows_stay_while_the_transcript_has_the_keys() {
 #[test]
 fn a_message_that_grows_keeps_its_frozen_rows() {
     let (mut t, mut th) = (ChatView::default(), Threads::default());
-    let now = testing::now();
+    let now = times::now();
     update(
         &mut th,
         Msg::User {
@@ -262,7 +262,7 @@ fn a_new_width_or_a_step_freezes_the_new_rows() {
 #[test]
 fn a_freeze_lays_no_rows() {
     let (mut t, mut th) = (ChatView::default(), Threads::default());
-    let now = testing::now();
+    let now = times::now();
     (0..5000).for_each(|i| {
         th.entry_in_test("a")
             .push(Item::Info(format!("message {i}")), now.instant)
