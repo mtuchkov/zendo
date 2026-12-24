@@ -16,6 +16,7 @@ use zendo::core::app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, code_nav, jumps, lsp, note_tabs, overlays, wake};
 use zendo::core::codenav::lsp::State;
+use zendo::core::docs::editor;
 use zendo::core::docs::find::FindMode;
 use zendo::core::shared::lsp::client;
 use zendo::core::shared::lsp::shows::Shows;
@@ -304,6 +305,40 @@ async fn a_ctrl_click_in_write_mode_opens_the_definition() {
         read_cursor(&mut a),
         (4, 14),
         "back at the name that the click put the cursor on"
+    );
+}
+
+// NAV-2, TABS-16, HIST-2, seam 4 (step 13): a definition that opens from write mode ends write
+// mode as `done` does: the typed text is saved, the read cursor takes the char of the write cursor
+// on the name, and the way back leads there.
+#[tokio::test]
+async fn a_definition_from_write_mode_saves_the_typed_text() {
+    let p = mock("write-saves", |root| {
+        vec![(
+            "textDocument/definition",
+            location(root, "src/store.rs", 6, 11),
+        )]
+    });
+    let mut a = ready(&p, "").await;
+    key(&mut a, KeyCode::Char('i'));
+    a.tick();
+    // A space at the end of the first line: the places of the names stay.
+    a.editor(editor::Msg::Cursor { row: 0, col: 99 });
+    typ(&mut a, " ");
+    ctrl_click(&mut a, "Store::new", 2);
+    shows(&mut a, &p.root, "src/store.rs").await;
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Read);
+    let main = fs::read_to_string(p.root.join("src/main.rs")).unwrap();
+    assert!(
+        main.lines().next().is_some_and(|l| l.ends_with(' ')),
+        "{main}"
+    );
+    press(&mut a, KeyCode::Left, KeyModifiers::ALT);
+    shows(&mut a, &p.root, "src/main.rs").await;
+    assert_eq!(
+        read_cursor(&mut a),
+        (4, 14),
+        "back at the name of the write cursor"
     );
 }
 
