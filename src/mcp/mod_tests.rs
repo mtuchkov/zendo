@@ -10,7 +10,7 @@ use zendo_test_support::test_folder;
 fn talk(session: usize, lines: &[Value]) -> Vec<Value> {
     let input: String = lines.iter().map(|l| format!("{l}\n")).collect();
     let mut out = Vec::new();
-    serve_with(input.as_bytes(), &mut out, session, None).unwrap();
+    serve_with(input.as_bytes(), &mut out, (session, "1.2.3"), None).unwrap();
     String::from_utf8(out)
         .unwrap()
         .lines()
@@ -140,7 +140,7 @@ fn the_config_starts_zendo_mcp_with_the_session() {
 fn responses_get_no_answer_and_bad_json_a_parse_error() {
     let input = "{\"jsonrpc\":\"2.0\",\"id\":5,\"result\":{}}\nnot json\n";
     let mut out = Vec::new();
-    serve(input.as_bytes(), &mut out, 1).unwrap();
+    serve(input.as_bytes(), &mut out, 1, "1.2.3").unwrap();
     let r: Vec<Value> = String::from_utf8(out)
         .unwrap()
         .lines()
@@ -225,7 +225,7 @@ fn the_board_tools_are_listed_and_called() {
     ];
     let input: String = lines.iter().map(|l| format!("{l}\n")).collect();
     let mut out = Vec::new();
-    serve_with(input.as_bytes(), &mut out, 3, Some(&ctx)).unwrap();
+    serve_with(input.as_bytes(), &mut out, (3, "1.2.3"), Some(&ctx)).unwrap();
     let r: Vec<Value> = String::from_utf8(out)
         .unwrap()
         .lines()

@@ -122,7 +122,7 @@ async fn github_head() -> Option<String> {
 /// than 5 s; until the next day, the answer of that check holds, also when GitHub did not answer
 /// (CMD-4, CMD-20). `None` for builds not installed from git, and for a release build (CMD-34).
 pub async fn update_available() -> Option<String> {
-    if env::var("ZENDO_NO_UPDATE_CHECK").is_ok() || exe::release_build() {
+    if env::var("ZENDO_NO_UPDATE_CHECK").is_ok() || super::release_build() {
         return None;
     }
     let mine = installed_commit()?;

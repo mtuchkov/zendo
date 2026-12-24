@@ -22,6 +22,9 @@ mod args;
 mod run;
 use run::Run;
 
+/// The version of zendo: only the root reads it, and passes it to the runtime (ADR 0049).
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 /// `zendo board watch --session N [--for ID] [--timeout S]`: the watch of the board (BOARD-20).
 /// None for other arguments.
 fn board_watch() -> Result<Option<i32>> {
@@ -63,7 +66,8 @@ async fn main() -> Result<()> {
     terminal::Restore::ends_by_panic();
     // Before anything else: the server only answers on stdin and stdout.
     if let Some(n) = mcp_session() {
-        return Ok(mcp::serve(io::stdin().lock(), io::stdout().lock(), n)?);
+        let (input, output) = (io::stdin().lock(), io::stdout().lock());
+        return Ok(mcp::serve(input, output, n, VERSION)?);
     }
     if let Some(code) = board_watch()? {
         process::exit(code);
@@ -97,16 +101,18 @@ async fn main() -> Result<()> {
                 1
             })
         }
-        Run::Upgrade(force) => process::exit(if doctor::upgrade(force, exe::build(), true).await {
-            0
-        } else {
-            1
-        }),
+        Run::Upgrade(force) => {
+            process::exit(if doctor::upgrade(force, doctor::build(), true).await {
+                0
+            } else {
+                1
+            })
+        }
     };
     // The path of this binary, before an upgrade replaces it.
     let exe = exe::exe();
     // FAIL-11: a panic adds its report to a file of zendo in the repository.
-    terminal::Restore::reports_in(state::panic_log(&cfg.root), state::add_report);
+    terminal::Restore::reports_in(state::panic_log(&cfg.root), state::add_report, VERSION);
     let (mut app, mut start) = open_app(cfg).await?;
 
     let term = ratatui::init();
@@ -172,7 +178,7 @@ async fn open_app(cfg: Config) -> Result<(App, terminal::Start)> {
         runtime::platform::app_identity(),
         connect,
     );
-    let telemetry = telemetry::Telemetry::for_process(stats);
+    let telemetry = telemetry::Telemetry::for_process(stats).version(VERSION);
     let said = start_notices(query::key_problems(&app), &problems, old_notes);
     // PROFILE-19: the strict settings with an error, in red, first.
     info::flash_red(&mut app, red);
@@ -183,6 +189,7 @@ async fn open_app(cfg: Config) -> Result<(App, terminal::Start)> {
             first,
             update: Some(update_rx),
             telemetry: Some(telemetry),
+            version: VERSION,
             syncer,
             ..Default::default()
         },
@@ -206,7 +213,7 @@ fn start_notices(keys: usize, env: &[String], old_notes: usize) -> Vec<String> {
 async fn upgrade_and_restart(exe: Option<PathBuf>) {
     // The new version and an exit take the place of this process with no end of its runtime.
     lsp_client::end_all();
-    if !doctor::upgrade(false, exe::build(), false).await {
+    if !doctor::upgrade(false, doctor::build(), false).await {
         process::exit(1);
     }
     if let Some(exe) = exe {
@@ -247,8 +254,8 @@ fn machine(
         fonts,
         board,
         measured,
-        dev: exe::dev_build(),
-        release: exe::release_build(),
+        dev: doctor::dev_build(),
+        release: doctor::release_build(),
         codex,
         answers,
         zendo: exe::exe(),

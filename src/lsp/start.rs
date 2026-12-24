@@ -17,4 +17,6 @@ pub struct Start {
     pub limits: Limits,
     /// The `initializationOptions` of `initialize` (LSP-23).
     pub options: Option<Options>,
+    /// The version of zendo that `initialize` names, which the root reads (ADR 0049).
+    pub version: &'static str,
 }

@@ -46,6 +46,7 @@ async fn end_all_ends_the_groups_of_the_servers() {
         root: dir.clone(),
         limits: LIMITS,
         options: None,
+        version: "1.2.3",
     });
     let pids = wait_for_async("the mock, deaf, and its program run", || {
         let lines = log(&dir);
@@ -83,6 +84,7 @@ async fn a_server_that_starts_after_the_end_ends_at_once(dir: &Path) {
         root: late.clone(),
         limits: LIMITS,
         options: None,
+        version: "1.2.3",
     });
     let end = time::timeout(WITHIN, async {
         while let Some(event) = events.recv().await {

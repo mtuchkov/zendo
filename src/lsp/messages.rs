@@ -68,10 +68,11 @@ pub fn reply(id: &Value, method: &str, params: &Value, root: &Path) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "result": result})
 }
 
-/// The params of `initialize` for the checkout `root` and the process `pid` of zendo, with the
-/// `initializationOptions` of the entry, where it has them (LSP-23).
-pub fn initialize(root: &Path, pid: u32, options: Option<&Options>) -> Value {
+/// The params of `initialize` for the checkout `root` and the process `pid` of zendo `version`,
+/// with the `initializationOptions` of the entry, where it has them (LSP-23).
+pub fn initialize(root: &Path, (pid, version): (u32, &str), options: Option<&Options>) -> Value {
     let mut params = capabilities(root, pid);
+    params["clientInfo"]["version"] = version.into();
     if let Some(options) = options {
         params["initializationOptions"] = Value::Object(options.clone());
     }
@@ -92,7 +93,7 @@ fn capabilities(root: &Path, pid: u32) -> Value {
     let link = json!({"linkSupport": true});
     json!({
         "processId": pid,
-        "clientInfo": {"name": "zendo", "version": env!("CARGO_PKG_VERSION")},
+        "clientInfo": {"name": "zendo"},
         "rootUri": uri(root),
         "workspaceFolders": folders(root),
         "capabilities": {

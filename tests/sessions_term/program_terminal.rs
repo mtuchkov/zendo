@@ -939,7 +939,8 @@ fn ends_by_a_panic_first(name: &str, code: &[&str], at: usize) {
         "{name} names no file for the reports of its panics"
     );
     // zendo itself adds each report with the function of its state, which has its own test.
-    let zendo = "terminal::Restore::reports_in(state::panic_log(&cfg.root), state::add_report);";
+    let zendo =
+        "terminal::Restore::reports_in(state::panic_log(&cfg.root), state::add_report, VERSION);";
     assert!(
         name != "src/main.rs" || code.contains(&zendo),
         "{name} does not add its reports with `state::add_report`"

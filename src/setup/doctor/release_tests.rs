@@ -1,4 +1,5 @@
 use super::{Build, INSTALL_LINE, Out, instead_of_upgrade};
+use crate::setup::doctor::build;
 
 // CMD-35: `zendo upgrade` of a release build gives the line of install.sh, and does not upgrade.
 #[test]
@@ -23,4 +24,12 @@ fn only_a_build_from_git_upgrades() {
     let mut o = Out::new();
     assert_eq!(instead_of_upgrade(Build::Git, &mut o), None);
     assert_eq!(o.text(), "");
+}
+
+// CMD-34, CMD-35: build.rs passes `ZENDO_RELEASE` on; the build of the tests is no release build
+// and no development build.
+#[test]
+fn build_rs_passes_the_release_mark_on() {
+    assert_eq!(option_env!("ZENDO_RELEASE"), Some("0"));
+    assert_eq!(build(), Build::Git);
 }

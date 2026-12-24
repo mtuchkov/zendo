@@ -12,13 +12,13 @@ fn root() -> &'static Path {
 #[test]
 fn initialize_gives_the_options_of_the_entry() {
     let options = json!({"checkOnSave": false, "cargo": {"features": "all"}});
-    let p = initialize(root(), 42, options.as_object());
+    let p = initialize(root(), (42, "1.2.3"), options.as_object());
     assert_eq!(p["initializationOptions"], options);
 }
 
 #[test]
 fn initialize_asks_for_utf8_and_names_the_root() {
-    let p = initialize(Path::new("/r/a b"), 42, None);
+    let p = initialize(Path::new("/r/a b"), (42, "1.2.3"), None);
     assert!(
         p.get("initializationOptions").is_none(),
         "no options: no key"

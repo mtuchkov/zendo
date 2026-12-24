@@ -345,6 +345,11 @@ impl Services {
         self.servers.sync(wanted);
     }
 
+    /// The version of zendo that the language servers hear at their start (ADR 0049).
+    pub fn set_version(&mut self, version: &'static str) {
+        self.servers.version = version;
+    }
+
     /// What the services have now, without a wait: the news of the find panel, which its worker
     /// sent, and the news of the terminals (COMP-6).
     pub fn poll(&mut self) -> (Vec<find::News>, Option<terms_io::News>) {

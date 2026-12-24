@@ -308,6 +308,11 @@ impl Executor {
         self.services.borrow_mut().telemetry = telemetry;
     }
 
+    /// The version of zendo that the services name, which the root gives at the start (ADR 0049).
+    pub fn set_version(&self, version: &'static str) {
+        self.services.borrow_mut().set_version(version);
+    }
+
     /// At the exit: the log of the actions is written, and the commands in order and the writes of
     /// documents that still wait are done, within `limit` (WRITE-7, TELEM-9). When one that
     /// changes something still runs after the limit, its name comes back for the message of the

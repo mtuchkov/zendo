@@ -136,6 +136,7 @@ fn with_limits(
         root: dir.to_path_buf(),
         limits,
         options: None,
+        version: "1.2.3",
     })
 }
 
@@ -215,6 +216,7 @@ async fn the_options_of_the_entry_reach_the_server() {
         root: dir.clone(),
         limits,
         options: options.as_object().cloned(),
+        version: "1.2.3",
     });
     ready(&mut rx).await;
     let init = logged(&dir, "the initialize", |m| m["method"] == "initialize").await;
@@ -707,6 +709,7 @@ async fn a_server_that_cannot_start_ends() {
         root: dir.clone(),
         limits,
         options: None,
+        version: "1.2.3",
     });
     assert!(matches!(ended(&mut rx).await, End::Missing(_)));
     let dir = folder("silent-initialize");
@@ -725,6 +728,7 @@ async fn a_server_that_cannot_start_ends() {
         root: dir.clone(),
         limits,
         options: None,
+        version: "1.2.3",
     });
     let End::Failed(reason) = ended(&mut rx).await else {
         panic!("not a failure")
@@ -737,6 +741,7 @@ async fn a_server_that_cannot_start_ends() {
         root: dir.join("gone"),
         limits,
         options: None,
+        version: "1.2.3",
     });
     let End::Failed(reason) = ended(&mut rx).await else {
         panic!("a missing checkout is no missing server")

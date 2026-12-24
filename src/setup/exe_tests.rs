@@ -1,4 +1,4 @@
-use super::{Build, PathBuf, build, live};
+use super::{PathBuf, live};
 use std::{env, fs};
 use zendo_test_support::test_folder;
 
@@ -30,12 +30,4 @@ fn a_path_that_exists_stays() {
     fs::write(&odd, "").unwrap();
     assert_eq!(live(&odd), odd);
     assert_eq!(live(&d), d);
-}
-
-// CMD-34, CMD-35: build.rs passes `ZENDO_RELEASE` on; the build of the tests is no release build
-// and no development build.
-#[test]
-fn build_rs_passes_the_release_mark_on() {
-    assert_eq!(option_env!("ZENDO_RELEASE"), Some("0"));
-    assert_eq!(build(), Build::Git);
 }

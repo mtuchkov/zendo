@@ -66,6 +66,8 @@ pub struct Start {
     pub update: Option<Receiver<Option<String>>>,
     /// The log of the actions of the user, when the config has it on (TELEM-12).
     pub telemetry: Option<telemetry::Telemetry>,
+    /// The version of zendo, which the root reads (ADR 0049); empty in a test of the loop.
+    pub version: &'static str,
     /// What the exit gave up, for the terminal after it; the last sync of the notes does not run
     /// then, so that it commits no file halfway through a write (S76-5, S76-7).
     pub given_up: Option<String>,
@@ -110,6 +112,7 @@ pub(super) fn begin_with(
     build: fn(&App, mpsc::UnboundedSender<Msg>) -> Executor,
 ) -> Executor {
     let executor = build(app, results.clone());
+    executor.set_version(start.version);
     if let Some(telemetry) = start.telemetry.take() {
         executor.set_telemetry(telemetry);
     }

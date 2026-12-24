@@ -45,9 +45,9 @@ static WAITS: AtomicBool = AtomicBool::new(false);
 /// Adds a report to the file of the reports.
 pub type AddReport = fn(&Path, &str) -> io::Result<()>;
 
-/// The file of the reports of the panics and what adds a report to it, when the program keeps
-/// them (FAIL-11).
-static REPORTS: OnceLock<(PathBuf, AddReport)> = OnceLock::new();
+/// The file of the reports of the panics, what adds a report to it, and the version of zendo that
+/// a report names, when the program keeps them (FAIL-11).
+static REPORTS: OnceLock<(PathBuf, AddReport, &'static str)> = OnceLock::new();
 
 /// The exit status of a program that a panic ended, as Rust gives it.
 const PANICKED: i32 = 101;
@@ -128,10 +128,11 @@ impl Restore {
         restore();
     }
 
-    /// The file `log` gets the report of a panic that ends the program, through `add`
-    /// (FAIL-11). Without it, the program keeps no report. The first call counts.
-    pub fn reports_in(log: PathBuf, add: AddReport) {
-        let _ = REPORTS.set((log, add));
+    /// The file `log` gets the report of a panic that ends the program, through `add`, with the
+    /// version `version` of zendo, which the root reads (FAIL-11, ADR 0049). Without it, the
+    /// program keeps no report. The first call counts.
+    pub fn reports_in(log: PathBuf, add: AddReport, version: &'static str) {
+        let _ = REPORTS.set((log, add, version));
     }
 
     /// The end by a panic takes at most `limit` (FAIL-9): a test program gives a short one.
@@ -215,7 +216,7 @@ fn end(panic: &panic::PanicHookInfo) {
         .to_string();
     let kept = REPORTS
         .get()
-        .map(|(log, add)| (log.as_path(), add(log, &crash.report(&at))));
+        .map(|(log, add, version)| (log.as_path(), add(log, &crash.report(version, &at))));
     if let Some(reported) = reported {
         let _ = reported.send(());
     }

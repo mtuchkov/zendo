@@ -113,7 +113,7 @@ fn command_of(mode: &str) -> Cmd {
 /// itself panics. The loop waits and would go on (FAIL-9).
 fn panics_in(mode: &str, log: PathBuf) {
     terminal::Restore::ends_by_panic();
-    terminal::Restore::reports_in(log, add_report);
+    terminal::Restore::reports_in(log, add_report, env!("CARGO_PKG_VERSION"));
     let _terminal = ratatui::init();
     let _restore = terminal::Restore::arm();
     terminal::terminal_on();

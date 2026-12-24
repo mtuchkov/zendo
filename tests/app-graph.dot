@@ -3219,7 +3219,6 @@ digraph app {
   subgraph "cluster_runtime::platform::terminal::crash" {
     label="runtime::platform::terminal::crash";
     "runtime::platform::terminal::crash::Crash" [label="Crash"];
-    "runtime::platform::terminal::crash::fn" [label="fn", shape=note];
   }
   subgraph "cluster_runtime::platform::terminal::effects" {
     label="runtime::platform::terminal::effects";
@@ -3645,11 +3644,11 @@ digraph app {
   subgraph "cluster_setup::doctor::version" {
     label="setup::doctor::version";
     "setup::doctor::version::fn" [label="fn", shape=note];
+    "setup::doctor::version::Build" [label="Build"];
   }
   subgraph "cluster_setup::exe" {
     label="setup::exe";
     "setup::exe::fn" [label="fn", shape=note];
-    "setup::exe::Build" [label="Build"];
   }
   subgraph "cluster_setup::fonts" {
     label="setup::fonts";
@@ -13440,7 +13439,6 @@ digraph app {
   "runtime::platform::terminal::fn" -> "runtime::screen::pointer::Mouse" [label="uses"];
   "runtime::platform::terminal::caret::fn" -> "core::ui::caret::Caret" [label="reads"];
   "runtime::platform::terminal::caret::fn" -> "core::ui::caret::Caret" [label="uses"];
-  "runtime::platform::terminal::crash::Crash" -> "runtime::platform::terminal::crash::fn" [label="uses"];
   "runtime::platform::terminal::effects::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::platform::terminal::effects::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "runtime::platform::terminal::effects::fn" -> "core::media::attention::SafeCmd" [label="uses"];
@@ -14355,7 +14353,7 @@ digraph app {
   "setup::doctor::project::fn" -> "setup::doctor::project::Change" [label="uses"];
   "setup::doctor::release::fn" -> "core::machine::version::fn" [label="uses"];
   "setup::doctor::release::fn" -> "setup::doctor::Out" [label="uses"];
-  "setup::doctor::release::fn" -> "setup::exe::Build" [label="uses"];
+  "setup::doctor::release::fn" -> "setup::doctor::version::Build" [label="uses"];
   "setup::doctor::settings::fn" -> "core::shared::profile::Kind" [label="uses"];
   "setup::doctor::settings::fn" -> "core::shared::profile::Profile" [label="uses"];
   "setup::doctor::settings::fn" -> "core::shared::profile::fn" [label="uses"];
@@ -14401,10 +14399,10 @@ digraph app {
   "setup::doctor::upgrade::fn" -> "setup::doctor::Out" [label="uses"];
   "setup::doctor::upgrade::fn" -> "setup::doctor::release::fn" [label="uses"];
   "setup::doctor::upgrade::fn" -> "setup::doctor::version::fn" [label="uses"];
+  "setup::doctor::upgrade::fn" -> "setup::doctor::version::Build" [label="uses"];
   "setup::doctor::upgrade::fn" -> "setup::exe::fn" [label="uses"];
-  "setup::doctor::upgrade::fn" -> "setup::exe::Build" [label="uses"];
   "setup::doctor::version::fn" -> "repo::fn" [label="uses"];
-  "setup::exe::fn" -> "setup::exe::Build" [label="uses"];
+  "setup::doctor::version::fn" -> "setup::doctor::version::Build" [label="uses"];
   "setup::fonts::catalog::fn" -> "setup::fonts::catalog_more::fn" [label="uses"];
   "setup::fonts::catalog::fn" -> "setup::fonts::Font" [label="uses"];
   "setup::fonts::catalog::fn" -> "setup::fonts::Part" [label="uses"];

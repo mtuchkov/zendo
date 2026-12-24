@@ -108,22 +108,34 @@ pub fn board(session: usize, cwd: &Path) -> Option<Ctx> {
     })
 }
 
-/// Answer each request on `input` on `output`, until `input` ends.
-pub fn serve(input: impl BufRead, output: impl Write, session: usize) -> io::Result<()> {
+/// Answer each request on `input` on `output`, until `input` ends, as the server of zendo
+/// `version`, which the root reads (ADR 0049).
+pub fn serve(
+    input: impl BufRead,
+    output: impl Write,
+    session: usize,
+    version: &str,
+) -> io::Result<()> {
     let cwd = env::current_dir().unwrap_or_default();
-    serve_with(input, output, session, board(session, &cwd).as_ref())
+    serve_with(
+        input,
+        output,
+        (session, version),
+        board(session, &cwd).as_ref(),
+    )
 }
 
-/// `serve` with the board `ctx`; without it, only the tool `session`.
+/// `serve` of the session and the version `(session, version)` with the board `ctx`; without
+/// it, only the tool `session`.
 pub fn serve_with(
     input: impl BufRead,
     mut output: impl Write,
-    session: usize,
+    (session, version): (usize, &str),
     ctx: Option<&Ctx>,
 ) -> io::Result<()> {
     for line in input.lines() {
         let reply = match serde_json::from_str::<Value>(&line?) {
-            Ok(msg) => answer(&msg, session, ctx),
+            Ok(msg) => answer(&msg, (session, version), ctx),
             Err(_) => Some(
                 json!({ "jsonrpc": "2.0", "id": null, "error": { "code": -32700, "message": "parse error" } }),
             ),
@@ -136,15 +148,16 @@ pub fn serve_with(
     Ok(())
 }
 
-/// The answer to one message; none for a notification or a response of the client.
-fn answer(msg: &Value, session: usize, ctx: Option<&Ctx>) -> Option<Value> {
+/// The answer to one message of the session and the version `(session, version)`; none for a
+/// notification or a response of the client.
+fn answer(msg: &Value, (session, version): (usize, &str), ctx: Option<&Ctx>) -> Option<Value> {
     let id = msg.get("id")?.clone();
     let params = &msg["params"];
     let result = match msg.get("method")?.as_str().unwrap_or_default() {
         "initialize" => json!({
             "protocolVersion": params["protocolVersion"].as_str().filter(|v| KNOWN.contains(v)).unwrap_or(PROTOCOL),
             "capabilities": { "tools": {} },
-            "serverInfo": { "name": "zendo", "version": env!("CARGO_PKG_VERSION") },
+            "serverInfo": { "name": "zendo", "version": version },
             "instructions": instructions(session, ctx),
         }),
         "ping" => json!({}),

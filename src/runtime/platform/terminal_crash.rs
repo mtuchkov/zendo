@@ -16,14 +16,12 @@ pub(super) struct Crash {
     pub trace: String,
 }
 
-/// The version of zendo that the report names.
-const VERSION: &str = env!("CARGO_PKG_VERSION");
-
 impl Crash {
-    /// The report of the panic at the time `at`, for the file of the reports (FAIL-11).
-    pub(super) fn report(&self, at: &str) -> String {
+    /// The report of the panic of zendo `version` at the time `at`, for the file of the reports
+    /// (FAIL-11).
+    pub(super) fn report(&self, version: &str, at: &str) -> String {
         let (said, trace) = (self.said("panic: ", "\nplace: ", "\nthread: "), &self.trace);
-        format!("--- zendo {VERSION}, {at}\n{said}\ntrace:\n{trace}\n\n")
+        format!("--- zendo {version}, {at}\n{said}\ntrace:\n{trace}\n\n")
     }
 
     /// The text of the panic, then `at` and its place, then `on` and its thread.

@@ -26,7 +26,7 @@ mod off;
 pub use off::{agents_off, agents_off_here};
 mod project;
 mod release;
-pub use release::{Build, INSTALL_LINE};
+pub use release::INSTALL_LINE;
 mod settings;
 mod setup;
 mod upgrade;
@@ -50,7 +50,10 @@ use setup::fix_adapter;
 pub use setup::setup;
 use upgrade::AFTER_UPGRADE;
 pub use upgrade::{update_available, upgrade};
-pub use version::{help_version, installed_commit, is_zendo_repo, local_clone, version_line};
+pub use version::{
+    Build, build, dev_build, help_version, installed_commit, is_zendo_repo, local_clone,
+    release_build, version_line,
+};
 
 use crate::agent;
 use crate::core::shared::agent::{Cmd, Event};

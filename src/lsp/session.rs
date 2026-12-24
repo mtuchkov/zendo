@@ -184,7 +184,11 @@ async fn handshake(
     let id = conn
         .call(
             "initialize",
-            messages::initialize(&start.root, process::id(), start.options.as_ref()),
+            messages::initialize(
+                &start.root,
+                (process::id(), start.version),
+                start.options.as_ref(),
+            ),
         )
         .map_err(|_| Exit::Gone)?;
     let deadline = time::sleep(start.limits.initialize);

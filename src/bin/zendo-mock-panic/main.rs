@@ -201,7 +201,11 @@ fn main() {
     match (mode.as_str(), env::args().nth(2), env::args().nth(3)) {
         // The writer on a terminal that takes no byte: the end comes at its limit, a short one.
         ("writer", _, Some(log)) => {
-            terminal::Restore::reports_in(PathBuf::from(log), add_report_before_the_limit);
+            terminal::Restore::reports_in(
+                PathBuf::from(log),
+                add_report_before_the_limit,
+                env!("CARGO_PKG_VERSION"),
+            );
             terminal::Restore::ends_within(Duration::from_millis(300));
         }
         ("writer", ..) | (_, None, _) => {}
@@ -209,16 +213,24 @@ fn main() {
         // and the end after it has no time of its own. A trace that takes longer than the limit
         // ends the program before the add begins, with the same failure.
         ("stuck", Some(log), _) => {
-            terminal::Restore::reports_in(PathBuf::from(log), add_report_that_never_returns);
+            terminal::Restore::reports_in(
+                PathBuf::from(log),
+                add_report_that_never_returns,
+                env!("CARGO_PKG_VERSION"),
+            );
             terminal::Restore::reports_within(Duration::from_secs(1));
             terminal::Restore::ends_within(Duration::ZERO);
         }
         // The hook holds for up to `HOLD` in the add of the report: the limit of the end counts
         // from the report, so the wait and its words apply.
-        ("drop", Some(log), _) => {
-            terminal::Restore::reports_in(PathBuf::from(log), add_report_and_hold)
+        ("drop", Some(log), _) => terminal::Restore::reports_in(
+            PathBuf::from(log),
+            add_report_and_hold,
+            env!("CARGO_PKG_VERSION"),
+        ),
+        (_, Some(log), _) => {
+            terminal::Restore::reports_in(PathBuf::from(log), append, env!("CARGO_PKG_VERSION"))
         }
-        (_, Some(log), _) => terminal::Restore::reports_in(PathBuf::from(log), append),
     }
     let terminal = ratatui::init();
     let restore = terminal::Restore::arm();

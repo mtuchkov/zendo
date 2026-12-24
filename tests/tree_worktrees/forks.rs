@@ -47,7 +47,7 @@ fn ctx(dir: &PathBuf, session: usize) -> Ctx {
 fn talk(session: usize, ctx: Option<&Ctx>, lines: &[Value]) -> Vec<Value> {
     let input: String = lines.iter().map(|l| format!("{l}\n")).collect();
     let mut out = Vec::new();
-    mcp::serve_with(input.as_bytes(), &mut out, session, ctx).unwrap();
+    mcp::serve_with(input.as_bytes(), &mut out, (session, "1.2.3"), ctx).unwrap();
     String::from_utf8(out)
         .unwrap()
         .lines()

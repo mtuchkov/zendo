@@ -102,7 +102,7 @@ fn a_slow_write_does_not_delay_the_screen() {
 // process; nothing of the user; no time for an event without one.
 #[test]
 fn an_event_is_one_line_of_json() {
-    let out = line(&event("add_to_chat", Some(12)), 4711);
+    let out = line(&event("add_to_chat", Some(12)), 4711, "1.2.3");
     assert!(!out.contains('\n'), "{out}");
     let v: serde_json::Value = serde_json::from_str(&out).expect("JSON");
     let mut keys: Vec<&str> = v.as_object().unwrap().keys().map(String::as_str).collect();
@@ -130,12 +130,17 @@ fn an_event_is_one_line_of_json() {
             Some(4711)
         )
     );
-    assert_eq!(v["zendo"].as_str(), Some(env!("CARGO_PKG_VERSION")));
+    assert_eq!(
+        v["zendo"].as_str(),
+        Some("1.2.3"),
+        "the version that the root gives"
+    );
     assert!(
         !out.contains('/') && !out.contains(&env::var("USER").unwrap_or_else(|_| "\u{0}".into())),
         "no path and no user name: {out}"
     );
-    let none: serde_json::Value = serde_json::from_str(&line(&event("send", None), 1)).unwrap();
+    let none: serde_json::Value =
+        serde_json::from_str(&line(&event("send", None), 1, "1.2.3")).unwrap();
     assert!(none.get("wait_ms").is_none(), "no time: {none}");
 }
 

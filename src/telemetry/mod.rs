@@ -37,11 +37,12 @@ fn trigger_name(trigger: Trigger) -> &'static str {
     }
 }
 
-/// One line of JSON of `event`, with nothing that identifies the user (TELEM-6, TELEM-7).
-pub fn line(event: &Event, pid: u32) -> String {
+/// One line of JSON of `event` of the process `pid` of zendo `version`, with nothing that
+/// identifies the user (TELEM-6, TELEM-7).
+pub fn line(event: &Event, pid: u32, version: &str) -> String {
     let mut v = serde_json::json!({
         "at": event.at.to_rfc3339_opts(SecondsFormat::Millis, true),
-        "zendo": env!("CARGO_PKG_VERSION"),
+        "zendo": version,
         "os": OS,
         "pid": pid,
         "pane": event.pane.name(),
@@ -60,6 +61,8 @@ pub struct Telemetry {
     /// The folder of the log; `None` when the log is off.
     dir: Option<PathBuf>,
     pid: u32,
+    /// The version of zendo that each line names: the root gives it at the start (ADR 0049).
+    version: &'static str,
     waiting: Vec<Event>,
     /// The records of the measurements of the runtime that wait, as lines (BUDGET-7, FRAME-8).
     measured: Vec<String>,
@@ -76,6 +79,7 @@ impl Default for Telemetry {
         Telemetry {
             dir: None,
             pid: 0,
+            version: "",
             waiting: Vec::new(),
             measured: Vec::new(),
             sent: Instant::now(),
@@ -89,6 +93,11 @@ impl Telemetry {
     /// The log with `every` between two writes, in place of `EVERY`: for a test of the loop.
     pub fn every(self, every: Duration) -> Telemetry {
         Telemetry { every, ..self }
+    }
+
+    /// The log whose lines name the version `version` of zendo, which the root reads (ADR 0049).
+    pub fn version(self, version: &'static str) -> Telemetry {
+        Telemetry { version, ..self }
     }
 
     /// The log of process `pid` in `telemetry/` of the data folder `data`.
@@ -141,7 +150,7 @@ impl Telemetry {
         if self.writer.is_none() {
             return;
         }
-        let mut line = serde_json::json!({ "at": Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true), "zendo": env!("CARGO_PKG_VERSION"), "os": OS, "pid": self.pid });
+        let mut line = serde_json::json!({ "at": Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true), "zendo": self.version, "os": OS, "pid": self.pid });
         if let (Some(line), serde_json::Value::Object(fields)) = (line.as_object_mut(), record) {
             line.extend(fields);
         }
@@ -208,7 +217,8 @@ impl Telemetry {
 
     fn send(&mut self, now: Instant) {
         self.sent = now;
-        let events = self.waiting.drain(..).map(|e| line(&e, self.pid));
+        let (pid, version) = (self.pid, self.version);
+        let events = self.waiting.drain(..).map(|e| line(&e, pid, version));
         let lines = events.chain(self.measured.drain(..)).collect();
         if let Some(w) = &mut self.writer {
             w.send(lines);

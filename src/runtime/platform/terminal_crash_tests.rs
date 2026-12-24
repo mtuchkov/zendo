@@ -52,9 +52,9 @@ fn a_report_that_is_not_written_keeps_the_panic_in_the_message() {
 // trace.
 #[test]
 fn the_report_holds_the_panic_its_place_the_thread_the_version_and_the_trace() {
-    let report = crash().report("2026-12-15 10:00:00");
+    let report = crash().report("1.2.3", "2026-12-15 10:00:00");
     for part in [
-        env!("CARGO_PKG_VERSION"),
+        "--- zendo 1.2.3,",
         "2026-12-15 10:00:00",
         "panic: index out of bounds",
         "place: src/core/a.rs:7:3",
@@ -71,8 +71,8 @@ fn the_report_holds_the_panic_its_place_the_thread_the_version_and_the_trace() {
 fn a_second_report_is_added_behind_the_first() {
     let root = test_folder::temp("crash-reports");
     let log = state::panic_log(&root);
-    state::add_report(&log, &crash().report("first")).unwrap();
-    state::add_report(&log, &crash().report("second")).unwrap();
+    state::add_report(&log, &crash().report("1.2.3", "first")).unwrap();
+    state::add_report(&log, &crash().report("1.2.3", "second")).unwrap();
     let text = fs::read_to_string(&log).unwrap();
     let (first, second) = (
         text.find(", first\n").unwrap(),

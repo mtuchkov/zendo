@@ -23,6 +23,8 @@ use tokio::runtime::Handle;
 pub struct Servers {
     sink: Sink<News>,
     on: BTreeMap<Run, Server>,
+    /// The version of zendo that a server hears at its start, which the root gives (ADR 0049).
+    pub(in crate::runtime) version: &'static str,
 }
 
 impl Servers {
@@ -30,6 +32,7 @@ impl Servers {
         Servers {
             sink,
             on: BTreeMap::new(),
+            version: "",
         }
     }
 
@@ -66,6 +69,7 @@ impl Servers {
             root: wanted.run.key.checkout.clone(),
             limits: wanted.limits,
             options: wanted.options.clone(),
+            version: self.version,
         };
         let (server, mut events) = lsp_client::start(start);
         let (sink, run) = (self.sink.clone(), wanted.run.clone());
