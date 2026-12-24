@@ -2,7 +2,7 @@
 //! "Guards against rot"; `docs/zendo/internals/pillars.md`). The folder of a module is its pillar
 //! (`pillars::pillar_of`).
 //!
-//! - `graph_platform_to_pillar` (PILLAR-5): the distinct pairs (A, B) of any kind from a node of
+//! - `graph_platform_to_pillar` (a measure): the distinct pairs (A, B) of any kind from a node of
 //!   the platform of the runtime (`src/runtime/platform`) into a node of a pillar of the core or of
 //!   the runtime: a struct, an enum, a trait, or the free code of a module, so that a call of a
 //!   function of a pillar counts too (ADR 0045, guard 2: the edges from the platform to a pillar).
@@ -84,7 +84,7 @@ fn named(
     })
 }
 
-/// The items of `graph_platform_to_pillar` (PILLAR-5).
+/// The items of `graph_platform_to_pillar` (ADR 0045, guard 2).
 fn platform_to_pillar(graph: &Graph) -> Vec<Item> {
     let none = |_: &Node, _: &Node| String::new();
     let keep =

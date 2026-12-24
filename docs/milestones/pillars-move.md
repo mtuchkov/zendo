@@ -1,11 +1,11 @@
 ---
 status: "draft"
-date: "2026-12-22"
+date: "2026-12-23"
 version: "0.165.118"
 parent: "structural-refactor.md"
 spec: "../zendo/internals/pillars.md"
 level: "the scope, the temporary behavior, and the acceptance of one milestone"
-note: "Steps 2 to 6 of issue #363, from ADR 0045, which the user approved on 2026-12-16, and the component tree of tests/app-graph.md of 2026-12-22. Auto-approved for the final review of the user (2026-12-22). The version is the one of the branch that adds the document; it changes to the version of main when the milestone completes."
+note: "Steps 2 and 3 of issue #363 (decision D1 of the plan of real boundaries, 2026-12-23, stops the rest), from ADR 0045, which the user approved on 2026-12-16, and the component tree of tests/app-graph.md of 2026-12-22. Auto-approved for the final review of the user (2026-12-22). The version is the one of the branch that adds the document; it changes to the version of main when the milestone completes."
 ---
 
 # Milestone: the moves into the pillars
@@ -20,8 +20,8 @@ the moves from this document, because no list names the pillar of a module (ADR 
 ## Scope
 
 In scope: the folders of the pillars and of the platform, after the approval of the user of the
-shown diff of `project-structure.toml`; pure moves, one pull request for each pillar; the guards,
-the charters, the skill `update-pillar-agents` and the rules of `AGENTS.md` (steps 3 to 6 of #363).
+shown diff of `project-structure.toml`; pure moves, one pull request for each pillar; the written
+guards (step 3 of #363); D1 (2026-12-23) drops the charters and their skill.
 
 Out of scope: the workspace of #191, which cuts the crates by layer after this milestone.
 
@@ -30,7 +30,7 @@ Out of scope: the workspace of #191, which cuts the crates by layer after this m
 - A module stays in its folder of today until the move of its pillar. PILLAR-1 holds after the
   last move.
 - No move raises a number of `tests/graph-baseline.toml`.
-- The key of PILLAR-5 starts above 0 and goes down with each move.
+- The key `graph_platform_to_pillar` does not rise.
 
 ## The plan of the moves
 
@@ -67,7 +67,7 @@ with it. The core has 56 modules, the runtime 62.
 | Platform: file layer (16) | `block_sum`, `disk_look`, `folder_watch`, `given_paths`, `line_scan`, `placed`, `syntax_load`, `tree_git`, `tree_git_submodule`, `tree_walk`, `tree_watch`, `tree_watch_hooks`, `tree_watcher`, `tree_watching`, `write_locked`, `writer` | ADR 0045: the watches, git, the reads and writes, the digests and the scans; `syntax_load` reads the syntaxes for several pillars. |
 
 `large_save`, `range_read` and `range_scan` read and write files, but they name the types of
-`large`, so they are handlers of Documents (PILLAR-5).
+`large`, so they are handlers of Documents (ADR 0045).
 
 Today these modules of the platform name a pillar: `executor`, `exit`, `exit_words`, `lane`,
 `perform`, `services`, `sink`, `sources`, `sources_polled`, `syntax_load`, `terminal`, the three
@@ -77,8 +77,8 @@ takes its names out of them.
 ## Acceptance
 
 The milestone is accepted when these acceptance tests of the specification pass:
-`each_module_lives_in_one_place`, `a_pillar_shows_only_its_interface`,
-`the_graph_keeps_the_pillars` and `each_pillar_has_a_true_charter`.
+`each_module_lives_in_one_place` (not written yet) and `the_graph_keeps_the_pillars`;
+`a_pillar_shows_only_its_interface` moves to step S6 (D1).
 
 ## Open items
 
@@ -90,4 +90,4 @@ The milestone is accepted when these acceptance tests of the specification pass:
 | The views of `ui` and the parts of `app` that serve one pillar: do they move into that pillar? Decided in the move of Media (auto-approved for the final review of the user): a part or a view that takes only the model of one pillar moves with it; a part of `app` that takes the `App`, such as `app::sound`, stays in the root, because it would name its parent (COMP-2). | PILLAR-1, PILLAR-7 | User |
 | A handler that does the commands of more than one pillar: `perform_docs`, `perform_settings`, `perform_forks`. Default: it splits by owner in the moves, and stays in the listed pillar until then. | PILLAR-12 | User |
 | A helper that names no pillar and that one pillar calls: `uncovered` (only `perform_settings`), `block_sum` (only the handlers of `large`). Default: `uncovered` goes with its caller; `block_sum` is a digest, so it stays in the file layer. | PILLAR-12 | User |
-| The test driver names the messages of every pillar (`driver_msgs`). Default: the pillars give it their test messages. | PILLAR-5 | User |
+| The test driver names the messages of every pillar (`driver_msgs`). Default: the pillars give it their test messages. | ADR 0045 | User |

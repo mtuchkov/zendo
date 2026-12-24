@@ -1,4 +1,4 @@
-//! The tests of the keys of the pillars (`pillar_keys.rs`, PILLAR-5, PILLAR-6, PILLAR-7).
+//! The tests of the keys of the pillars (`pillar_keys.rs`, ADR 0045 guard 2, PILLAR-6, PILLAR-7).
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -17,10 +17,10 @@ fn items(graph: &Graph, key: &str) -> Vec<String> {
     found(graph, key).iter().map(failure::reported).collect()
 }
 
-// PILLAR-5: a node of the platform that names a type of a pillar of the core or of the runtime, or
-// calls a function of a pillar, is an item, each pair once; a type of the root and a type of the
-// platform are none, and a handler of a pillar of the runtime that names a type of a pillar of the
-// core is no node of the platform.
+// ADR 0045, guard 2: a node of the platform that names a type of a pillar of the core or of the
+// runtime, or calls a function of a pillar, is an item, each pair once; a type of the root and a
+// type of the platform are none, and a handler of a pillar of the runtime that names a type of a
+// pillar of the core is no node of the platform.
 #[test]
 fn the_platform_names_no_type_and_calls_no_function_of_a_pillar() {
     let perform = "pub struct Own;\n\
@@ -256,12 +256,11 @@ fn the_failure_of_the_loose_parts_names_its_rule() {
     assert!(text.contains("add no group"), "{text}");
 }
 
-// PILLAR-5, PILLAR-6, PILLAR-7: the acceptance test of docs/zendo/internals/pillars.md. Given the
-// type graph of the app, the count of PILLAR-6 is 0 and no gated count of PILLAR-5 or PILLAR-7 is
-// above its number in tests/graph-baseline.toml (a key with no line is strict at 0; the LCOM4 of a
-// pillar is information). The count of PILLAR-5 is above 0 until the platform takes the names of
-// the pillars out of its modules (docs/milestones/pillars-move.md, temporary behavior); its
-// baseline goes down to 0 then.
+// PILLAR-6, PILLAR-7: the acceptance test of docs/zendo/internals/pillars.md. Given the type graph
+// of the app, the count of PILLAR-6 is 0 and no gated count is above its number in
+// tests/graph-baseline.toml (a key with no line is strict at 0; the LCOM4 of a pillar is
+// information). The gated count `graph_platform_to_pillar` (ADR 0045, guard 2) is a ratchet above
+// 0: it only goes down (decision D1 of the plan of real boundaries, 2026-12-23).
 #[test]
 fn the_graph_keeps_the_pillars() {
     let table: toml::Table = fs::read_to_string(BASELINE).unwrap().parse().unwrap();
@@ -298,7 +297,7 @@ fn the_graph_keeps_the_pillars() {
         .collect();
     assert!(
         above.is_empty(),
-        "a count of the pillars is above its baseline (PILLAR-5, PILLAR-7): fix each new item \
+        "a count of the pillars is above its baseline (PILLAR-7, ADR 0045): fix each new item \
          (the test the_numbers_of_the_graph_of_the_app_only_go_down names them):\n{}",
         above.join("\n")
     );

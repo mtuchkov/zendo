@@ -86,11 +86,11 @@ graph_decisions_outside_owner = 263
 
 # Distinct pairs (A, B) of any kind from a node of the platform (src/runtime/platform) into a node
 # of a pillar of the core or of the runtime: a struct, an enum, a trait, or the free code of a
-# module, so that a call of a function of a pillar counts too (PILLAR-5; ADR 0045, guard 2: the
+# module, so that a call of a function of a pillar counts too (ADR 0045, guard 2: the
 # edges from the platform to a pillar). Not seen: a type alias of std types (`syntax_load` names
-# `Stamp`) and a path inside a macro of the program (#251: the `owned!` routes of `sink`). The goal
-# is 0: the platform depends on traits or plain types that it owns, and the handler of each pillar
-# implements or fills them.
+# `Stamp`) and a path inside a macro of the program (#251: the `owned!` routes of `sink`). A ratchet
+# with no goal of 0 (decision D1 of the plan of real boundaries, 2026-12-23): the number only goes
+# down, when the platform depends on traits or plain types that it owns.
 graph_platform_to_pillar = 151
 
 # The models (a type with an `update`) and the decisions (graph_decisions_outside_owner: a function
@@ -203,7 +203,7 @@ graph_core_cross_edges = { reason = "pairs between two components of the core, w
 graph_split_structs = { reason = "structs with LCOM4 > 1: a ratchet of the tests, which no plan drives to 0", by_design = "2026-12-13" }
 graph_public_model_fields = { reason = "public fields of the state of the core, which rule 1 of ADR 0048 makes private", issue = 363 }
 graph_decisions_outside_owner = { reason = "decisions outside the component whose state they read, which rule 2 of ADR 0048 moves to their data", issue = 363 }
-graph_platform_to_pillar = { reason = "pairs from the platform into the pillars, which part C of step 3 of #363 takes out (PILLAR-5)", issue = 363 }
+graph_platform_to_pillar = { reason = "pairs from the platform into the pillars, a ratchet with no goal of 0 after decision D1 of the plan of real boundaries (ADR 0045, guard 2)", issue = 363 }
 graph_root_fan_out = { reason = "components that the root names, with the models that the root keeps (ADR 0048 rule 3): the group pull requests of #301 lower it (PILLAR-7)", issue = 301 }
 graph_component_cycle_cut = { reason = "pairs that close a cycle of the components of the core: the component pull requests lower it", issue = 187 }
 graph_top_cycle_cut = { reason = "pairs that close a cycle of the top modules of src/ past the pairs of graph_core_to_io: the moves of `Theme`, `memo` and the paths of the config lower it", issue = 188 }

@@ -10,7 +10,7 @@ use super::Item;
 const FILE: &str = "tests/graph-baseline.toml";
 
 /// The requirements that the keys check, with their sentences (`docs/zendo/internals`).
-pub const SENTENCES: [(&str, &str); 10] = [
+pub const SENTENCES: [(&str, &str); 9] = [
     (
         "COMP-1",
         "The model shall be a tree of components, and each component shall have its own model, messages, `update` and `view`.",
@@ -39,7 +39,6 @@ pub const SENTENCES: [(&str, &str); 10] = [
         "CORE-3",
         "The runtime shall make no decision of its own: it shall call a service only for a command or a subscription of the core, and shall give each result to the core.",
     ),
-    ("PILLAR-5", "The platform shall name no type of a pillar."),
     ("PILLAR-6", "`shared` shall hold no model and no decision."),
     (
         "PILLAR-7",
@@ -88,8 +87,8 @@ pub const RULES: [(&str, &[&str], &str); 21] = [
     ),
     (
         "graph_platform_to_pillar",
-        &["PILLAR-5"],
-        "let the platform own a trait or a plain type that the handler of the pillar implements or fills, so that the platform names no type and calls no function of a pillar (PILLAR-5)",
+        &[],
+        "let the platform own a trait or a plain type that the handler of the pillar implements or fills, so that the platform names no type and calls no function of a pillar (ADR 0045, guard 2)",
     ),
     (
         "graph_shared_models_and_decisions",
