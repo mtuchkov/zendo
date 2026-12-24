@@ -8,7 +8,7 @@ use crate::core::agent as core_agent;
 use crate::core::app;
 use crate::core::app::new::tests;
 use crate::core::app::new::tests::agent_in;
-use crate::core::app::{ViewMsg, count, info, step};
+use crate::core::app::{ViewMsg, info, query, step};
 use crate::core::shared::agent;
 use crate::runtime::platform::{frames, perform};
 use crate::telemetry;
@@ -275,11 +275,11 @@ async fn the_frame_shows_the_frame_message_of_its_draw() {
             .expect("a report");
         assert_eq!(
             written.shows,
-            count::frames(&app),
+            query::frames(&app),
             "the count of the frame messages, this one too"
         );
     }
-    assert_eq!(count::frames(&app), 2);
+    assert_eq!(query::frames(&app), 2);
 }
 
 // FRAME-9, FRAME-10 (S81-16): the writes of one minute make one digest of their times: two writes

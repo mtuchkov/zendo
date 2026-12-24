@@ -97,7 +97,7 @@ impl Default for LargeDocs {
 
 impl LargeDocs {
     /// The large documents whose views open with windows of the margin `margin`: the unit tests
-    /// keep their windows small.
+    /// keep their windows small (`app::testing::large_docs` for the runtime).
     #[cfg(test)]
     pub(crate) fn with_margin(margin: usize) -> Self {
         Self {
@@ -115,7 +115,8 @@ impl LargeDocs {
         (doc, cmds)
     }
 
-    /// The owner of the document `doc`: the unit tests read it.
+    /// The owner of the document `doc`: the unit tests read it (`app::testing::large` for the
+    /// runtime).
     #[cfg(test)]
     pub(crate) fn get(&self, doc: u64) -> Option<&Large> {
         self.owners.get(&doc)
@@ -267,16 +268,9 @@ impl LargeDocs {
         outs
     }
 
-    /// The write mode of the document of the view, while it has one.
-    #[cfg(not(test))]
-    pub(super) fn writing(&self) -> Option<&Writing> {
-        self.shown_owner()?.writing()
-    }
-
-    /// The write mode of the document of the view, while it has one: the unit tests of the root
-    /// and of the runtime read its draft too.
-    #[cfg(test)]
-    pub(crate) fn writing(&self) -> Option<&Writing> {
+    /// The write mode of the document of the view, while it has one: the tests of the root and of
+    /// the runtime read its draft too.
+    pub fn writing(&self) -> Option<&Writing> {
         self.shown_owner()?.writing()
     }
 

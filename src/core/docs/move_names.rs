@@ -110,7 +110,7 @@ impl super::Docs {
     /// The old name of a move of the tree that waits and that a file operation of the tree on
     /// `path` would reach: the operation waits for its answer, since the core has the names of the
     /// files from before that move (B4B-221, B4B-222).
-    pub(crate) fn tree_moves_under(&self, path: &Path) -> Option<PathBuf> {
+    pub fn tree_moves_under(&self, path: &Path) -> Option<PathBuf> {
         self.moving.tree_under(path)
     }
 

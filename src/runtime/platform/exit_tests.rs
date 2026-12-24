@@ -2,7 +2,7 @@
 use super::{Duration, Executor, Exit, Left, end, exit, last_words, leave, leaving, way_out};
 use crate::core::app::leaving_group;
 use crate::core::app::new::tests;
-use crate::core::app::{App, Cmd, Config, Mode, Msg, cli, fit, overlays, query, step};
+use crate::core::app::{App, Cmd, Config, Mode, Msg, fit, overlays, query, step};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg};
 use crate::core::docs::{conflicts, library, writes};
 use crate::core::screen::status;
@@ -344,7 +344,7 @@ async fn the_exit_waits_for_the_writes() {
         frames.len()
     );
     assert!(frames[0].contains("saving…"), "{}", frames[0]);
-    assert!(cli::writes_done(&app));
+    assert!(query::writes_done(&app));
     end(
         &mut app,
         &mut executor,

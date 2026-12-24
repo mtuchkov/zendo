@@ -2,7 +2,7 @@
 //! over a note in write mode.
 use crate::core::app;
 use crate::core::app::query;
-use crate::core::app::{Focus, Mode, fit, info, write_large};
+use crate::core::app::{Focus, Mode, fit, info, testing};
 use crate::core::shared::disk::Source;
 use crate::runtime::platform::Driver;
 use crate::runtime::platform::clock;
@@ -138,7 +138,7 @@ fn a_large_file_opens_from_its_windows() {
     );
     key(&mut a, KeyCode::Home);
     key(&mut a, KeyCode::Char('i'));
-    assert!(write_large::writes(&a), "write mode is on (DOC-32)");
+    assert!(query::docs(&a).large_writes(), "write mode is on (DOC-32)");
     key(&mut a, KeyCode::Char('x'));
     assert!(
         fs::read_to_string(&path).unwrap() == text,
@@ -198,11 +198,7 @@ fn a_note_that_grows_past_the_budget_stays_open() {
         "the screen stays on the note"
     );
     assert!(
-        query::docs(&a)
-            .files()
-            .notes()
-            .iter()
-            .any(|note| note.path == grow),
+        testing::notes(&a).iter().any(|note| note.path == grow),
         "the note stays in the notes"
     );
     assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
@@ -402,7 +398,7 @@ fn the_wheel_over_a_grown_line_does_the_work_of_the_screen() {
         // Notches 100 ms apart: each moves three rows, not one as in a fast run (PANES-20).
         let start = Instant::now();
         (1..=4).for_each(|k| wheel_down(&mut a, start + Duration::from_millis(100 * k)));
-        let spans = fit::written(&a, app::Pass::Front).rows.spans.len();
+        let spans = testing::written(&a, app::Pass::Front).rows.spans.len();
         let at = cursor(&a);
         let _ = fs::remove_dir_all(&root);
         (at, spans)
@@ -438,7 +434,7 @@ fn a_notch_on_a_screen_lower_than_a_notch_lands_where_the_keys_land() {
     };
     let (mut by_wheel, wheel_root) = small("zendo-notch-low-wheel");
     let (mut by_keys, keys_root) = small("zendo-notch-low-keys");
-    let rows = usize::from(fit::written(&by_wheel, app::Pass::Front).col.height);
+    let rows = usize::from(testing::written(&by_wheel, app::Pass::Front).col.height);
     assert!(rows < 3, "the screen has fewer rows than a notch: {rows}");
     wheel_down(&mut by_wheel, Instant::now());
     (0..3).for_each(|_| key(&mut by_keys, KeyCode::Down));

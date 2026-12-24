@@ -7610,7 +7610,10 @@ digraph app {
   "core::app::query::fn" -> "core::agent::Agent" [label="uses"];
   "core::app::query::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::query::fn" -> "core::app::app_config::Config" [label="uses"];
+  "core::app::query::fn" -> "core::app::cli::fn" [label="uses"];
   "core::app::query::fn" -> "core::app::conflict::fn" [label="uses"];
+  "core::app::query::fn" -> "core::app::count::fn" [label="uses"];
+  "core::app::query::fn" -> "core::app::find::fn" [label="uses"];
   "core::app::query::fn" -> "core::app::leaving_group::Leaving" [label="reads"];
   "core::app::query::fn" -> "core::app::leaving_group::Leaving" [label="uses"];
   "core::app::query::fn" -> "core::app::App" [label="reads"];
@@ -12202,8 +12205,6 @@ digraph app {
   "runtime::platform::driver::Driver" -> "core::app::cmd::Cmd" [label="has"];
   "runtime::platform::driver::Driver" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::platform::driver::Driver" -> "core::app::cmd::SafeCmd" [label="uses"];
-  "runtime::platform::driver::Driver" -> "core::app::count::fn" [label="uses"];
-  "runtime::platform::driver::Driver" -> "core::app::find::fn" [label="uses"];
   "runtime::platform::driver::Driver" -> "core::app::fit::fn" [label="uses"];
   "runtime::platform::driver::Driver" -> "core::app::leaving_group::Leaving" [label="reads"];
   "runtime::platform::driver::Driver" -> "core::app::leaving_group::Msg" [label="uses"];
@@ -12345,7 +12346,6 @@ digraph app {
   "runtime::platform::executor::stop::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::platform::executor::stop::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::platform::executor::stop::fn" -> "runtime::platform::perform::Context" [label="uses"];
-  "runtime::platform::exit::fn" -> "core::app::cli::fn" [label="uses"];
   "runtime::platform::exit::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::platform::exit::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "runtime::platform::exit::fn" -> "core::app::leaving_group::Msg" [label="uses"];
@@ -12671,7 +12671,6 @@ digraph app {
   "runtime::platform::terminal::frame::Screen" -> "runtime::platform::terminal::frame::Writes" [label="uses"];
   "runtime::platform::terminal::frame::Screen" -> "runtime::platform::terminal::panic::Restore" [label="uses"];
   "runtime::platform::terminal::frame::Screen" -> "runtime::platform::tty::Hold" [label="uses"];
-  "runtime::platform::terminal::frame::fn" -> "core::app::count::fn" [label="uses"];
   "runtime::platform::terminal::frame::fn" -> "core::app::fit::fn" [label="uses"];
   "runtime::platform::terminal::frame::fn" -> "core::app::App" [label="uses"];
   "runtime::platform::terminal::frame::fn" -> "core::app::msg::Msg" [label="uses"];

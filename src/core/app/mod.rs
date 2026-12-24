@@ -22,6 +22,8 @@ pub mod sub;
 mod task;
 pub(crate) mod terminal;
 mod terminal_mouse;
+#[cfg(test)]
+pub mod testing;
 pub mod wake;
 use crate::core::agent::Agent;
 pub(crate) use crate::core::agent::chat_input::composer;

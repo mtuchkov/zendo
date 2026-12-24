@@ -10,7 +10,7 @@ use tokio::sync::mpsc::UnboundedReceiver;
 use super::Executor;
 use super::exit_words::{given_up, moves_of, way_out_words};
 use crate::core::app::leaving_group;
-use crate::core::app::{App, Msg, cli, query, step};
+use crate::core::app::{App, Msg, query, step};
 use crate::core::screen::status;
 use crate::core::{app, docs};
 use crate::runtime::platform::{clock, writer};
@@ -107,7 +107,7 @@ pub async fn leave(
 ) -> Left {
     let end = tokio_time::Instant::now() + limit;
     draw(app);
-    while !cli::writes_done(app) {
+    while !query::writes_done(app) {
         match tokio_time::timeout_at(end, results.recv()).await {
             Ok(Some(msg)) => step(app, msg),
             _ => break,

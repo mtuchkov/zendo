@@ -3,7 +3,7 @@
 use super::{App, At, Cmd, Driver, Msg, PathBuf, clock};
 use crate::core::agent::terms_io;
 use crate::core::app::leaving_group;
-use crate::core::app::{Focus, ViewMsg, count, find as app_find, query, step};
+use crate::core::app::{Focus, ViewMsg, query, step};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg, WorkPlain};
 use crate::core::docs::{tree, writes};
 use crate::core::screen::{copies, pointer as core_pointer};
@@ -125,7 +125,7 @@ impl Driver {
     pub fn settle_find(&mut self) {
         self.settle();
         let end = Instant::now() + Duration::from_secs(30);
-        while app_find::finding(&self.app) {
+        while query::finding(&self.app) {
             assert!(
                 Instant::now() < end,
                 "not within 30 s: the end of the walk and the search of the find panel"
@@ -145,7 +145,7 @@ impl Driver {
     /// built after the messages (MSG-8), and the write names it (FRAME-7).
     pub fn drawn_at(&mut self, at: Instant) {
         self.send_at(Msg::Frame, clock::at(at));
-        let frame = count::frames(&self.app);
+        let frame = query::frames(&self.app);
         self.send_at(Msg::Drawn { frame }, clock::at(at));
         self.sent = false;
     }

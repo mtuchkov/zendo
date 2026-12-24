@@ -4,6 +4,7 @@ use super::{
 };
 use crate::core::app::new::tests;
 use crate::core::app::query;
+use crate::core::app::testing;
 use crate::core::app::{App, Cmd, Focus, Latest, Msg, PointerMsg, step};
 use crate::core::app::{SafeCmd, Task};
 use crate::core::docs::News as Docs;
@@ -463,7 +464,7 @@ fn rows_of(docs: &LargeDocs, doc: u64, lines: Range<usize>) -> Vec<String> {
         Row::Text(text) | Row::Cut(text) => text,
         other => format!("{other:?}"),
     };
-    docs.get(doc)
+    testing::large(docs, doc)
         .unwrap()
         .rows(lines)
         .into_iter()
@@ -494,7 +495,7 @@ fn write_at(path: &Path, at: u64, text: &[u8]) {
 /// lines, fewer than `limit`.
 fn rewrite_while_growing(name: &str, (lines, at): (usize, u64), view: Range<usize>, limit: usize) {
     let path = file_with(name, &log_lines(lines));
-    let mut docs = LargeDocs::with_margin(LOG.margin);
+    let mut docs = testing::large_docs(LOG.margin);
     let (doc, cmds) = open(&mut docs, &path);
     assert!(drive(&mut docs, cmds, 50, || {}) < 50);
     write_at(&path, at, b"\n\n\n\n");
@@ -512,7 +513,7 @@ fn rewrite_while_growing(name: &str, (lines, at): (usize, u64), view: Range<usiz
         run < limit,
         "scans and reads without an end: {run} commands"
     );
-    assert_eq!(docs.get(doc).unwrap().failed(), None);
+    assert_eq!(testing::large(&docs, doc).unwrap().failed(), None);
     assert_eq!(
         rows_of(&docs, doc, view.clone()),
         lines_of(&path, view),
@@ -553,7 +554,7 @@ fn a_rewritten_late_block_in_a_growing_file_ends() {
 #[test]
 fn a_rewrite_between_the_windows_is_found_by_the_next_scan() {
     let path = file_with("zendo-range-read-rewrite-between", &log_lines(1300));
-    let mut docs = LargeDocs::with_margin(LOG.margin);
+    let mut docs = testing::large_docs(LOG.margin);
     let (doc, cmds) = open(&mut docs, &path);
     assert!(drive(&mut docs, cmds, 50, || {}) < 50);
     let show = docs.update(large::Msg::Show {
@@ -572,7 +573,7 @@ fn a_rewrite_between_the_windows_is_found_by_the_next_scan() {
         });
         assert!(drive(&mut docs, show, 50, || {}) < 50);
     }
-    assert_eq!(docs.get(doc).unwrap().lines(), Some(1307));
+    assert_eq!(testing::large(&docs, doc).unwrap().lines(), Some(1307));
     assert_eq!(rows_of(&docs, doc, 1290..1300), lines_of(&path, 1290..1300));
 }
 
@@ -596,14 +597,14 @@ fn grow_and_touch(docs: &mut LargeDocs, doc: u64, path: &Path, lines: Range<usiz
 #[test]
 fn a_rewrite_after_the_spot_passed_the_end_is_found() {
     let path = file_with("zendo-range-read-spot-round", &log_lines(1300));
-    let mut docs = LargeDocs::with_margin(LOG.margin);
+    let mut docs = testing::large_docs(LOG.margin);
     let (doc, cmds) = open(&mut docs, &path);
     assert!(drive(&mut docs, cmds, 50, || {}) < 50);
     grow_and_touch(&mut docs, doc, &path, 1300..1304);
     write_at(&path, 600_100, b"\n\n\n\n");
     grow_and_touch(&mut docs, doc, &path, 1304..1307);
     let file = fs::read_to_string(&path).unwrap().lines().count();
-    assert_eq!(docs.get(doc).unwrap().lines(), Some(file));
+    assert_eq!(testing::large(&docs, doc).unwrap().lines(), Some(file));
 }
 
 /// The app with the file `name` of `text` in the folder of `context` open in read mode on a

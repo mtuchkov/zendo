@@ -4,7 +4,7 @@
 //! live outside the core: the keymap and the timing of the actions. A query that
 //! names one would add a pair of the graph (`graph_core_to_io`, `graph_cross_edges`).
 use super::{App, Config, Facts, Focus, KeyHelp, TabRun, Update};
-use super::{At, Pointer, conflict, overlays, rekey, status, tips};
+use super::{At, Pointer, cli, conflict, count, find, overlays, rekey, status, tips};
 use crate::core::agent::Agent;
 use crate::core::app::leaving_group::Leaving;
 use crate::core::codenav::CodeNav;
@@ -154,6 +154,22 @@ pub fn key_problems(app: &App) -> usize {
 /// The user asked for the upgrade at the quit: zendo upgrades and starts again.
 pub fn upgrades(app: &App) -> bool {
     app.update.view().upgrades
+}
+
+/// The number of the last frame after messages (FRAME-6): the frame that a write shows.
+pub fn frames(app: &App) -> u64 {
+    count::frames(app)
+}
+
+/// The walk or the search of an open find panel has not ended: a test waits for it.
+pub fn finding(app: &App) -> bool {
+    find::finding(app)
+}
+
+/// No write of a document and no move of a note waits for its answer: the program can end
+/// (S76-36).
+pub fn writes_done(app: &App) -> bool {
+    cli::writes_done(app)
 }
 
 #[cfg(test)]

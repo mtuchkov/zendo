@@ -264,14 +264,14 @@ impl Docs {
     }
 
     /// A move that the core asked for waits for its answer: the exit waits for it too (S76-36).
-    pub(crate) fn moves_wait(&self) -> bool {
+    pub fn moves_wait(&self) -> bool {
         self.moving.any()
     }
 
     /// The moves that wait for their answers, as their old and new names, in the order of their
     /// asks: the exit names them when it gives them up (S76-38). With `sent` false only the held
     /// ones, which never went to the runtime.
-    pub(crate) fn moves_waiting(&self, sent: bool) -> Vec<(PathBuf, PathBuf)> {
+    pub fn moves_waiting(&self, sent: bool) -> Vec<(PathBuf, PathBuf)> {
         self.moving
             .0
             .iter()

@@ -293,7 +293,7 @@ digraph app_top {
   "runtime" -> "core/music" [label="7"];
   "runtime" -> "core/pointer" [label="4"];
   "runtime" -> "core/rekey" [label="8"];
-  "runtime" -> "core/root" [label="115"];
+  "runtime" -> "core/root" [label="111"];
   "runtime" -> "core/shared" [label="101"];
   "runtime" -> "core/side_chats" [label="4"];
   "runtime" -> "core/status" [label="7"];

@@ -28,7 +28,7 @@ impl Docs {
     }
 
     /// The writes of documents that the runtime has not confirmed (WRITE-13).
-    pub(crate) fn writes(&self) -> &writes::Writes {
+    pub fn writes(&self) -> &writes::Writes {
         &self.writes
     }
 

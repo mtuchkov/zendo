@@ -3,7 +3,7 @@
 //! (FRAME-1, FRAME-3).
 use super::modes::cursor_shape;
 use super::send;
-use crate::core::app::{App, Msg, Target, count, fit, query};
+use crate::core::app::{App, Msg, Target, fit, query};
 use crate::runtime::platform::frames::{Writer, Written};
 use crate::runtime::platform::{Executor, budget, clock, digest, frames};
 use crate::runtime::screen::pointer::Mouse;
@@ -102,7 +102,7 @@ pub(super) fn draw(
     let (frame, cursor, hits) = frame(&mut screen.canvas, app, executor, why)?;
     let (number, replaced) = screen
         .writer
-        .show(frame.clone(), cursor, count::frames(app));
+        .show(frame.clone(), cursor, query::frames(app));
     screen.writes.built(number, replaced, (frame, hits));
     cursor_shape(app, &mut screen.bytes());
     Ok(())
