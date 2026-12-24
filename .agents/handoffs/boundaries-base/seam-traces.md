@@ -2,11 +2,17 @@
 
 Working notes of steps S1 and S2 of the plan of real boundaries (#177), traced from the code of
 `boundaries/base` on 2026-12-23. Not authoritative: the owners, the proposed requirements and the
-open points are in `docs/zendo/internals/seams.md`. These notes become the module documentation of
-`src/core/seams/` in steps S3 and S5.
+open points are in `docs/zendo/internals/seams.md`.
+
+**The rule after the pilot (S4, 2026-12-24, option 1).** The owner of the data decides; the root only
+passes messages on. A seam module of `src/core/seams/` exists only where one decision needs the
+data of two pillars: seam 1 (`say`, the prompt) and seam 7 (`quit`, the order of the questions).
+Seams 2 to 6 have none. In the step tables, "Owner" names the pillar that decides after the moves;
+"seam" stays only in seams 1 and 7. The seam module notes of seams 1 and 7 become the module
+documentation of `src/core/seams/` in step S5.
 
 Paths are under `src/core/`; `rt/` is `src/runtime/`. "Root" is `app/`. "Decides today" names the
-folder whose code makes the choice now; "Owner" is the owner chosen in S2. The flow tests of part 1,
+folder whose code makes the choice now; "Owner" is the owner after the rule of S4 above. The flow tests of part 1,
 step 6, `Out::MovedOutside` and `app/files_moves.rs::moved_outside` (the change of the flows) are on
 the base.
 
@@ -24,14 +30,14 @@ and the `WriteAct::Say` arm of `app/write.rs` call `app/say.rs::start_say`.
 | 1 | Take the mark, the selection and the lines, in read or write mode | `app/say.rs::start_say` (`if docs.writing()`) | root | docs | NOTE-25, NOTE-26 |
 | 2 | Build the context: the text around the mark; the words of code or of a document | `app/say.rs::say_context`, `cursor_place`, `default_question` | root | docs | NOTE-25, NOTE-26, NOTE-33, NOTE-44 |
 | 3 | Open the chat and start the agent | `app/chat.rs::open_panel` | root | agent | CLAUDE-26 |
-| 4 | Set the mark of say it here with the key of the thread | `docs::Msg::Editor(StartSay)`, `docs/editor/writer.rs::start_say` | root picks the key | seam | NOTE-25 |
+| 4 | Set the mark of say it here with the key of the thread | `docs::Msg::Editor(StartSay)`, `docs/editor/writer.rs::start_say` | root picks the key | docs, with the key of the agent in the message | NOTE-25 |
 | 5 | Put the context as a chip into the input | `ComposerMsg::AddChip` | root passes | agent | NOTE-25, NOTE-26, CLAUDE-59 |
 | 6 | Save a note with unsaved text, then build the prompt: rules, `Note file:`, the context | `app/chat.rs::send_input`, `app/chat_asks.rs::ask_question`, `app/chat.rs::saved_for_question`, `app/chat_prompt.rs::prompt_text` | root | docs saves; seam builds the prompt | COMMAND-7, TOOLS-3, TOOLS-16, HISTORY-10 |
 | 7 | Queue the question while the thread is busy, else send it | `agent/transcript.rs` (`Msg::Ask`, `Out::Dispatch`) | agent | agent | CLAUDE-66 |
 | 8 | Send in the thread or in a fork | `app/events_said.rs::threads_said`, `app/chat_asks.rs::dispatch`, `send_now`, `agent/lift.rs` (`Cmd::Prompt`) | root | agent | none |
 | 9 | Hold the prompt until the write of the note ends; send it over ACP | `rt/platform/executor.rs`, `rt/agent/agent_gate.rs`, `src/agent/mod.rs::apply` | runtime | runtime | COMMAND-7, WRITE-11 |
 | 10 | The agent writes the file itself; the end of the tool call reloads the documents | seam 2, steps 1 to 8 | see seam 2 | see seam 2 | UNDO-13 |
-| 11 | End the mark at the end of the turn of its own question, on esc, or when the agent exits | `app/chat_asks.rs::ask_checked` (`SaySent`), `agent/transcript.rs` (`Out::Numbered`, `Out::Answered`, `Out::Withdrawn`), `docs/editor/writer_say.rs`; `app/chat_keys.rs::back`, `app/events.rs::on_exited` | docs | seam | NOTE-27 |
+| 11 | End the mark at the end of the turn of its own question, on esc, or when the agent exits | `app/chat_asks.rs::ask_checked` (`SaySent`), `agent/transcript.rs` (`Out::Numbered`, `Out::Answered`, `Out::Withdrawn`), `docs/editor/writer_say.rs`; `app/chat_keys.rs::back`, `app/events.rs::on_exited` | docs | docs, at the end of the turn that the agent tells | NOTE-27 |
 
 ### Failures and late answers
 
@@ -66,9 +72,11 @@ and the `WriteAct::Say` arm of `app/write.rs` call `app/say.rs::start_say`.
 - **docs**: the place, the selection and the context text (steps 1, 2), as a fact of the document;
   the save before the question.
 - **agent**: the chat, the queue, fresh thread or fork (steps 3, 5, 7, 8).
-- **seam `say`**: the prompt from the facts of the document and the settings of the agent (step 6);
-  the start and the end of the mark (steps 4, 11). The end shall follow the turn of the question,
-  not the thread: the proposed revision of NOTE-27 in `seams.md`.
+- **seam `say`** (a seam module: one text from the data of two pillars): the prompt from the note in
+  front and its context (docs) and the input, the rules and the thread of the agent (step 6).
+- **docs** also: the start and the end of the mark (steps 4, 11); the agent tells the key and the
+  end of the turn as messages. The end shall follow the turn of the question, not the thread: the
+  proposed revision of NOTE-27 in `seams.md`.
 
 ## Seam 2: the agent changes a file that is open
 
@@ -82,13 +90,14 @@ ways (the triggers):
 - **T2, the turn ends.** `app/events_said.rs::turn_ended` reloads each time.
 - **T3, the watch of the disk.** `rt/platform/sources.rs::watch_disk` and `rt/platform/disk_look.rs::look`
   give `library::News::Seen`.
-- **T4, the terminal gets the focus back.** `app/attention.rs::on_focus` reloads in write mode.
+- **T4, the terminal gets the focus back.** `app/attention.rs::on_focus` passes
+  `docs::Msg::Focused` on; `docs/mod.rs::focused` reloads in write mode.
 
 ### Steps
 
 | # | Step | Code | Decides today | Owner | Requirements |
 | - | ---- | ---- | ------------- | ----- | ------------ |
-| 1 | `AgentOut::Reload` becomes a reload of the documents | `app/events_said.rs::agent_said`, `app/files.rs::reload` | root | seam | WORK-7, WRITE-11; none for "before the turn ends" |
+| 1 | `AgentOut::Reload` becomes a reload of the documents | `app/events_said.rs::agent_said`, `app/files.rs::reload` | agent tells; root passes | agent | WORK-7, WRITE-11; none for "before the turn ends" |
 | 2 | Start a load with a new ticket; cancel the load that it replaces | `docs/library.rs::reload`, `docs/loads.rs::said` | docs | docs | TICKET-1, TICKET-6 |
 | 3 | Load the notes and the open file | `docs::Cmd::Library(LoadNotes)`, `rt/docs/perform_files.rs::load_notes`, back `News::Loaded` | runtime | runtime | WRITE-13, WRITE-31 |
 | 4 | Tell the library the session of the look | `app/files_news.rs::library_news`, `app/files.rs::before_look` | root | docs, with the session of the screen as a fact | FILES-38, FILES-42 |
@@ -96,10 +105,10 @@ ways (the triggers):
 | 6 | Each editor: a clash keeps both; else an outside change | `docs/backups.rs::loaded_into_editors` (`merge3::meet`, `keep_both`) | docs | docs | WRITE-12, WRITE-18 |
 | 7 | Merge the change with the unsaved text | `docs/editor/writer_active.rs::external`, `src/text/editor/history.rs::external` | docs | docs | UNDO-6, UNDO-13 |
 | 8 | A save meets a change on the disk: merge, or keep both | `app/files.rs::write_note`, `rt/docs/perform_files.rs::write_note`, `docs/writes/outside.rs::outside` | docs | docs | WRITE-10, WRITE-12 |
-| 9 | The undo of an outside change asks first | `app/undo.rs::after_write` (`if docs.undoes_external()`) | root | docs | UNDO-12 |
+| 9 | The undo of an outside change asks first | `app/undo.rs::after_write` passes `editor::Msg::AfterWrite`; `docs/editor/step.rs` (`writer.undoes_external()`) | docs | docs | UNDO-12 |
 | 10 | The conflict question | `docs::Cmd::Conflicts(Keep)`, `rt/docs/perform_backup.rs::reconcile`, `app/conflict.rs::key_conflict` | docs | docs | WRITE-19, WRITE-26, WRITE-29 |
-| 11 | T3: a change of the notes reloads; a large document scans again | `docs/library/disk.rs::seen`, `app/files_news.rs::seen_changed`, `app/read_large.rs::touched` | root | docs | SUB-3, FILES-40, FILES-44 |
-| 12 | A delete or a rename of the document of write mode | `docs/library.rs` (`Out::MovedOutside`), `app/files_moves.rs::moved_outside`: the tool `open document` and the undo log follow | root | seam | TOOLS-5; none for write mode |
+| 11 | T3: a change of the notes reloads; a large document that shows scans again | `docs/library/disk.rs::seen`, `docs/library_feed.rs::seen` (`ReloadSoon`, `large::Msg::Touched`), `docs/mod.rs::large_msg`; `app/files_news.rs::seen_changed` takes the rest of the look | docs | docs | SUB-3, FILES-40, FILES-44, A6W-31 |
+| 12 | A delete or a rename of the document of write mode | `docs/library.rs` (`Out::MovedOutside`), `app/files_moves.rs::moved_outside`: the tool `open document` and the undo log follow | docs tells; root passes | docs | TOOLS-5; none for write mode |
 
 ### Failures and late answers
 
@@ -134,16 +143,28 @@ ways (the triggers):
   `an_edit_of_another_session_merges_with_unsaved_text` (1 to 7),
   `the_edit_reaches_write_mode_before_the_turn_ends` (T1 alone),
   `an_agent_delete_keeps_the_unsaved_text` and `an_agent_rename_keeps_one_document` (5, 12).
-- No test: T3 into an editor with unsaved text; a late load after a switch in write mode; an agent
-  edit of a large document; the conflict question after an agent edit.
+- Pilot tests of S3, same file: `the_watch_brings_a_change_from_outside_into_unsaved_text` (T3, 11),
+  `the_focus_brings_an_agent_rename_before_its_tool_call` (T4),
+  `an_agent_edit_that_meets_unsaved_text_keeps_both_and_asks` (6, 10),
+  `a_late_tool_call_after_a_switch_of_the_session_loses_no_text` (5, 8),
+  `a_large_document_scans_again_when_the_watch_sees_a_change` (11),
+  `a_held_load_that_answers_after_the_load_of_the_agent_changes_nothing` (2),
+  `the_end_of_the_turn_brings_a_change_that_no_tool_call_reported` (T2); unit:
+  `docs/mod_tests.rs::a_change_on_the_disk_scans_no_large_document_that_the_note_pane_left` (11).
 
 ### Owners
 
-- **agent**: a done tool call reports that files changed (T1).
-- **seam `agent_edit`**: an agent fact (a tool call or a turn ended) in, a reload of the documents
-  out (step 1); a move from outside in, the tool and the undo log out (step 12).
-- **docs**: all else, also the session of a look (step 4), with the session of the screen as a fact. The checks in the root (`on_focus`, `seen_changed`, `touched`, `after_write`,
-  `open_file`) read only the data of documents, so they move into docs (ADR 0048).
+No seam module (S4): no decision of the flow needs the data of two pillars.
+
+- **agent**: a done tool call or an ended turn tells a reload (T1, T2, step 1); the root passes
+  `library::Msg::Reload` on.
+- **docs**: all else, also the session of a look (step 4), with the session of the screen as a
+  fact; a move from outside (step 12): docs tells `Out::MovedOutside`, and the root passes it to
+  the tool `open document` and the undo log. Step S3 moved the checks of the root that read only
+  the data of documents into docs (ADR 0048): the focus (`docs::Msg::Focused`), the look
+  (`library_feed.rs::seen`), the scan of a large document (`large_msg`), the undo after a save
+  (`editor::Msg::AfterWrite`), and the end of write mode at an open (`editor::Msg::Leave`, which
+  tells `Out::Leave`; the root saves).
 
 ## Seam 3: the agent works on a note
 
@@ -158,20 +179,20 @@ mode, `app/files.rs::finish_write` calls `app/work_meta.rs::ask_for_meta`. Title
 
 | # | Step | Code | Decides today | Owner | Requirements |
 | - | ---- | ---- | ------------- | ----- | ------------ |
-| 1 | The settle gives the facts: float, unnamed, offline | `app/files_news.rs::settle`, `app/work_recap.rs::agent_settle` | root | seam | none |
+| 1 | The settle gives the facts: float, unnamed, offline | `app/files_news.rs::settle`, `app/work_recap.rs::agent_settle` | root | agent, with the facts of docs in the message | none |
 | 2 | Choose the next job: review, meta, title, name, recap | `agent/settle.rs::job_tick` | agent | agent | none for the order |
 | 3 | Pass the job out on | `app/events_said.rs::jobs_said`, `answers_said` | root passes | root | COMP-3 |
-| 4 | Build the prompt from the text, start the job | `app/work_review.rs::start_review`, `app/work_recap.rs::start_recap`, `app/work_meta.rs::ask_meta`, `app/work_title.rs::send_title`, `app/work_names.rs::ask_name`; then `jobs::Msg::Start` and `Cmd::Prompt`, which `app/events.rs::to_agent` only wraps | root | seam | see the jobs |
+| 4 | Build the prompt from the text, start the job | `app/work_review.rs::start_review`, `app/work_recap.rs::start_recap`, `app/work_meta.rs::ask_meta`, `app/work_title.rs::send_title`, `app/work_names.rs::ask_name`; then `jobs::Msg::Start` and `Cmd::Prompt`, which `app/events.rs::to_agent` only wraps | root | agent, with the text that docs tells | see the jobs |
 | 5 | Take the answer | `agent/event.rs::job_event`, `agent/jobs.rs::ended`, `answered_here` | agent | agent | WORK-2 |
 
 ### The jobs
 
 | Job | Steps (code) | Decisions in the root today | Owner | Requirements |
 | --- | ------------ | --------------------------- | ----- | ------------ |
-| Review | `agent/reviews.rs::update` → `app/work_review.rs::review_now` (offline, save) → `start_review` (numbered body) → `reviews::Done`; `app/fit.rs::fit_screen` drops an old review | offline, save, the body | agent: chord, queue; docs: save, body; seam: start | WORK-4, WORK-10 |
-| Recap | `agent/recaps.rs::update` → `app/work.rs::ask_counted_visit` → `docs/work.rs` → `app/work_recap.rs::recap_auto_of`; `Cmd::Jobs(Recaps)` in `rt/docs/perform_docs.rs::jobs` → `app/work_recap.rs::start_recap`, `keep_recap` | the candidates, keep | docs: candidates, keep; seam: start | WORK-13, WORK-18, WORK-20 |
-| Meta | `app/work_meta.rs::ask_for_meta`, `meta_needs` → `agent/meta.rs` queue → `ask_meta` → `meta_done` → `meta_write` → `app/files.rs::change_doc` | needs, the text of now | docs: needs, `with_meta`; seam: start, write | NOTE-22, NOTE-23, WRITE-3 |
-| Float title | `agent/titles.rs` → `app/work_title.rs::send_title` (light model `link::Cmd::AskApi`, or a throwaway session `agent/asks.rs`) → `titled` (matches the float by `opened`) → `title_into_float`, `title_into_file`, `name_by_title` | quiet, the float, the rename | docs: `opened`, the rename; seam: start | FLOAT-18 to FLOAT-23, SPEC-7, NOTE-7 |
+| Review | `agent/reviews.rs::update` → `app/work_review.rs::review_now` (offline, save) → `start_review` (numbered body) → `reviews::Done`; `app/fit.rs::fit_screen` drops an old review | offline, save, the body | agent: chord, queue, start; docs: save, body | WORK-4, WORK-10 |
+| Recap | `agent/recaps.rs::update` → `app/work.rs::ask_counted_visit` → `docs/work.rs` → `app/work_recap.rs::recap_auto_of`; `Cmd::Jobs(Recaps)` in `rt/docs/perform_docs.rs::jobs` → `app/work_recap.rs::start_recap`, `keep_recap` | the candidates, keep | docs: candidates, keep; agent: start | WORK-13, WORK-18, WORK-20 |
+| Meta | `app/work_meta.rs::ask_for_meta`, `meta_needs` → `agent/meta.rs` queue → `ask_meta` → `meta_done` → `meta_write` → `app/files.rs::change_doc` | needs, the text of now | docs: needs, `with_meta`, write; agent: start | NOTE-22, NOTE-23, WRITE-3 |
+| Float title | `agent/titles.rs` → `app/work_title.rs::send_title` (light model `link::Cmd::AskApi`, or a throwaway session `agent/asks.rs`) → `titled` (matches the float by `opened`) → `title_into_float`, `title_into_file`, `name_by_title` | quiet, the float, the rename | docs: `opened`, the rename; agent: start | FLOAT-18 to FLOAT-23, SPEC-7, NOTE-7 |
 | Names | `app/work_names.rs::unnamed` → `agent/names.rs` → `ask_name` → `named` → `names_said`; `claude_session_started` keeps or drops on resume or clear | open, keep | agent | NAMES-1 to NAMES-3, NAMES-10, NAMES-15 to NAMES-17 |
 
 ### Failures and late answers
@@ -210,8 +231,8 @@ mode, `app/files.rs::finish_write` calls `app/work_meta.rs::ask_for_meta`. Title
 - **agent**: the order of the jobs, the queues, the chord, the names of sessions.
 - **docs**: what a document needs (`meta_needs`, `with_meta`, `with_title`, `name_by_title`), the
   candidates of a recap and its keep; the check of `opened` for a late title.
-- **seam `work`**: a job of the agent and the text of a document in, a prompt out (steps 1, 4); an
-  answer in, a change of the document out.
+- No seam module (S4): docs tells what a document needs, with its text; the agent builds the
+  prompt of the job (steps 1, 4); the answer goes to docs as a message, and docs makes the change.
 
 ## Seam 4: the user follows a link or a name
 
@@ -226,16 +247,16 @@ place (`Here`) of an answer.
 
 | # | Step | Code | Decides today | Owner | Requirements |
 | - | ---- | ---- | ------------- | ----- | ------------ |
-| 1 | Take the texts around the link from the rows of the agent | `app/link_open.rs::open_link_at_transcript` | root | agent gives the texts; seam asks | LINK-1, LINK-8 |
+| 1 | Take the texts around the link from the rows of the agent | `app/link_open.rs::open_link_at_transcript` | root | agent gives the texts; docs searches | LINK-1, LINK-8 |
 | 2 | From write mode: no link in the float; save first | `app/link_open.rs::open_link_at_editor`, `app/files.rs::save` | root | docs | LINK-8, LINK-13, JUMP-3 |
-| 3 | A link or a definition at the pointer | `app/link_open.rs::open_link_at_reader`, `app/code_nav.rs::click_read`, `click_write` | root | seam | LINK-1, NAV-1, NAV-5, FILES-122 |
+| 3 | A link or a definition at the pointer | `app/link_open.rs::open_link_at_reader`, `app/code_nav.rs::click_read`, `click_write` | root | docs | LINK-1, NAV-1, NAV-5, FILES-122 |
 | 4 | The root of the session and the place of the answer | `app/link_open.rs::session_root` (`docs.worktree_of(state.session)`), `here` | root | docs, with the session of the screen as a fact | LINK-7, TICKET-1 |
 | 5 | Find the candidates; a ticket; `LinkOpen(Find)` | `app/link_open.rs::ask_link`, `docs/link_open.rs::update` | docs | docs | LINK-5, LINK-7 |
 | 6 | Resolve on the disk | `rt/docs/perform_link.rs::link_open`, `rt/docs/link_resolve.rs::resolve`, back `News::Found` | runtime | runtime | LINK-3, COMP-6 |
-| 7 | A found link ends the step of the agent that the reader shows | `app/link_open.rs::link_open_msg` (`steps::drop_step_read`) | root | seam | A5R-11, in no table |
+| 7 | A found link ends the step of the agent that the reader shows | `app/link_open.rs::link_open_msg` (`steps::drop_step_read`) | root | agent, at the message of docs | A5R-11, in no table |
 | 8 | Open: a jump in the tab or a new tab | `app/link_open.rs::open_file`, `app/jumps.rs::shows`, `open_link` | root | docs | LINK-2, JUMP-1 |
 | 9 | Leave write mode and keep the unsaved text | `app/note_tabs.rs::leave_and_change`, `app/files.rs::finish_write` | root | docs | TABS-1, TABS-11, TABS-16 |
-| 10 | No link: ask the language server | `app/link_open.rs::no_link` (`NoLink::Code`), `app/code_nav.rs::ask` | root | seam | NAV-1, LINK-8 |
+| 10 | No link: ask the language server | `app/link_open.rs::no_link` (`NoLink::Code`), `app/code_nav.rs::ask` | root | docs tells; codenav asks | NAV-1, LINK-8 |
 | 11 | Send the request; the answer comes back | `codenav/nav.rs::update`, `Cmd::Code(Lsp)`, `rt/platform/services.rs` | codenav | codenav | NAV-2, NAV-7, LSP-17 |
 | 12 | One place, many places, or none; drop it while Find is open | `app/code_places.rs::places` | root | codenav | NAV-6, NAV-8, NAV-29 |
 | 13 | Open the place | `app/code_nav.rs::open`, `app/jumps.rs::jump_to`, `app/files_open.rs::to_line`, `to_name` | root | docs | NAV-2, NAV-3, LINK-10 |
@@ -276,8 +297,9 @@ place (`Here`) of an answer.
   session and the place of the answer (steps 2, 4, 5, 8, 9, 13, 14).
 - **codenav**: the request and the choice among the places (steps 11, 12); the open overlay comes
   as a fact of the screen.
-- **seam `link`**: link or definition (steps 3, 10), the texts of the agent (step 1), the end of a
-  step of the agent (step 7).
+- No seam module (S4): docs decides link or definition at the pointer and tells codenav a word
+  with no link (steps 3, 10); the agent gives the texts around a link (step 1) and ends its step at
+  the message of a found link (step 7).
 
 ## Seam 5: something needs an answer while the user types elsewhere
 
@@ -362,7 +384,7 @@ user chooses another session.
 | - | ---- | ---- | ------------- | ----- | ------------ |
 | 1 | Choose the messages to deliver; claim them | `agent/board.rs::tick`, `agent/board_link.rs::deliver`; `rt/agent/perform_board.rs::ask`, back `Msg::Done` | agent | agent | BOARD-1, BOARD-3, BOARD-37 |
 | 2 | A won claim goes out | `agent/board_link.rs::done` (`Out::Won`), `app/board.rs::board_said` | agent; root passes | agent | BOARD-2 |
-| 3 | Choose the target: terminal, fork or chat; add the prompt text of the documents; blink when not seen | `app/board_deliver.rs::board_send` | root | seam | BOARD-2, ATTN-13, FORK-1, FORK-18, SESSIONS-4 |
+| 3 | Choose the target: terminal, fork or chat; add the prompt text of the documents; blink when not seen | `app/board_deliver.rs::board_send` | root | agent, with the rules text that docs tells in a message | BOARD-2, ATTN-13, FORK-1, FORK-18, SESSIONS-4 |
 | 4 | The turn edits a note with unsaved text | seam 2, steps 1 to 8 | docs | docs | UNDO-6, UNDO-13, WRITE-12; none for a save before the turn |
 | 5 | The turn ends; the answer lands on the board | `app/events_said.rs::turn_ended`, `agent/board_link.rs::update` (`BoardAsk::Land`) | agent | agent | BOARD-9 |
 | 6 | A fork edits: inside or outside its worktree | `agent/event.rs::fork_event`, `agent/side_chats/forks.rs::edit_of`; `rt/agent/perform_forks.rs::perform`, back `Told::Edit` | agent | agent | FORK-10 |
@@ -411,8 +433,8 @@ user chooses another session.
   checkout of a fork (steps 1, 2, 5, 6, 7, 9).
 - **docs**: the edit of an open note (step 4) and the follow of the session (step 8): docs gives a
   `Follow` out-message, the root passes it on.
-- **seam `board`**: the target of a delivery from the facts of the agent, with the prompt text of
-  the documents (step 3).
+- No seam module (S4): the agent chooses the target of a delivery from its own facts (step 3); the
+  rules text of the documents (`prompt_text`) comes to it in a message of docs, not as a decision.
 
 ## Seam 7: the user quits with unsaved text, a busy agent or open terminals
 
@@ -472,7 +494,8 @@ question of the terminals stays. No requirement states the order (proposed requi
 - **docs**: the saves and the stop for a text in no file (step 1): docs tells whether the quit can
   go on.
 - **agent**: the background processes, the terminals, the sessions, a running turn (steps 4, 5, 7).
-- **seam `quit`**: the order of the questions and the last steps (steps 3, 6), from the facts of
+- **seam `quit`** (a seam module: one order from the data of two pillars): the order of the
+  questions and the last steps (steps 3, 6), from the facts of
   docs (unsaved text, text in no file, writes done) and of the agent (terminals, background, a
   running turn).
 ## Known defects of identifiers in the code

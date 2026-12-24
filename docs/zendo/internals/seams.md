@@ -1,11 +1,11 @@
 ---
 status: "draft"
-revision: "1"
-date: "2026-12-23"
+revision: "2"
+date: "2026-12-24"
 parent: "internals.md"
 prev: "pillars.md"
 level: "the seven flows between the pillars, the owner of each decision, and the requirements that the flows still need"
-note: "Steps S1 and S2 of the plan of real boundaries (#177), traced from the code of boundaries/base on 2026-12-23, with decision D7, three pillars (User, 2026-12-23 (D7)). Auto-approved for the final review of the user (2026-12-23): the owners, the proposed requirements and the open points wait for that review."
+note: "Steps S1 and S2 of the plan of real boundaries (#177), traced from the code of boundaries/base on 2026-12-23, with decision D7, three pillars (User, 2026-12-23 (D7)). Auto-approved for the final review of the user (2026-12-23): the owners, the proposed requirements and the open points wait for that review. Revision 2, after the pilot of seam 2 (step S4, 2026-12-24): the owner of the data decides, and a seam module exists only where one decision needs the data of two pillars (option 1). Auto-approved for the final review of the user (2026-12-24)."
 ---
 
 # Seams between the pillars
@@ -20,22 +20,24 @@ input is the ground under them: the session that the user sees, the layout, the 
 Each decision has one owner (Design):
 
 1. A pillar does not know another pillar.
-2. A decision lives with its data
-   ([ADR 0048](../../architecture/decisions/0048-opaque-modules-and-decisions-with-their-data.md)):
-   with one pillar and facts of the ground, in that pillar; with the data of two pillars, in a seam
-   module of `src/core/seams/` (facts in, messages out).
-3. The root decides nothing: it collects facts, calls the seam, and passes messages on.
+2. The owner of the data decides
+   ([ADR 0048](../../architecture/decisions/0048-opaque-modules-and-decisions-with-their-data.md)),
+   with facts of the ground and the messages of the other pillars. A change in another pillar goes
+   out as a message.
+3. A seam module of `src/core/seams/` (facts in, messages out) exists only where one decision
+   needs the data of two pillars.
+4. The root decides nothing: it passes messages on, and gives a seam module its facts.
 
 ## The seven seams
 
-| # | Seam | Seam module decides | Pillars decide |
-| - | ---- | ------------------- | -------------- |
-| 1 | The user asks the agent about the text in front of them | `say`: the prompt; the start and end of the mark | docs: place, context, save; agent: queue, fork |
-| 2 | The agent changes a file that is open | `agent_edit`: an ended tool call or turn to a reload; an outside move to the tool `open document` and the undo log | agent: a tool call changed files; docs: load, merge, conflict, session of a look |
-| 3 | The agent works on a note: review, recap, title, front matter, names | `work`: a job and a text to a prompt; an answer to a change | agent: order of the jobs, queues, names; docs: what a document needs, recap candidates, a late title |
-| 4 | The user follows a link or a name | `link`: link or definition at the pointer; a link that ends a step of the agent | docs: search, root of the session, open, tabs, history; codenav: request, places |
+| # | Seam | Seam module | Pillars decide |
+| - | ---- | ----------- | -------------- |
+| 1 | The user asks the agent about the text in front of them | `say`: the prompt, from the note in front and the input of the agent | docs: place, context, save, the mark, which ends at the turn that the agent tells; agent: queue, fork |
+| 2 | The agent changes a file that is open | none | agent: an ended tool call or turn tells a reload; docs: load, merge, conflict, session of a look, focus, look, undo after a save, a move from outside |
+| 3 | The agent works on a note: review, recap, title, front matter, names | none | agent: jobs, prompts, queues, names; docs: what a document needs, with its text; recap candidates; an answer as a change; a late title |
+| 4 | The user follows a link or a name | none | docs: link or definition at the pointer, search, open, tabs, history; codenav: request, places; agent: its texts, the end of its step |
 | 5 | Something needs an answer while the user types elsewhere | none | agent: question, answer, attention; docs: conflict; the ground: overlays, keys |
-| 6 | A message or a fork moves work between sessions | `board`: the target of a delivery, with the prompt of the documents | agent: board, forks, checkout; docs: follow the session |
+| 6 | A message or a fork moves work between sessions | none | agent: board, the target, forks, checkout, with the rules text that docs tells in a message; docs: follow the session |
 | 7 | The user quits with unsaved text, a busy agent or terminals | `quit`: the order of the questions, the last steps | docs: saves; agent: processes, terminals, a running turn |
 
 ## Proposed revisions
