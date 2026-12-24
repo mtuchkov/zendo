@@ -1,9 +1,9 @@
 //! A code fence that is open at the start of a block (DOC-16), the cuts of its lines into pieces
 //! (DOC-15), and the cache of the highlight of its pieces (DOC-9, BUDGET-1).
 use super::is_separator;
-use crate::core::ui;
 use crate::text::highlight;
 use crate::text::highlight::{Carry, Rows};
+use crate::text::memo;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::iter;
@@ -77,7 +77,7 @@ impl Fence {
         // The text of the state names each of its parts: equal states have equal texts.
         // The state names its load of the syntaxes too: after a reload, no key finds the old pieces
         // (SYNTAX-5).
-        let hash = ui::stamp((&lang, file, carry.as_ref().map(|c| format!("{c:?}"))));
+        let hash = memo::stamp((&lang, file, carry.as_ref().map(|c| format!("{c:?}"))));
         Fence {
             lang,
             file,
@@ -129,7 +129,7 @@ impl Fence {
         let Some(carry) = &self.carry else {
             return (None, self.clone());
         };
-        let key = (self.hash, ui::stamp(body));
+        let key = (self.hash, memo::stamp(body));
         let cache = CACHE.get_or_init(|| Mutex::new((HashMap::new(), 0)));
         let hit = cache
             .lock()

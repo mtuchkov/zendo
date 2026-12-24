@@ -2,7 +2,6 @@
 //! highlight of code and the rows of a document are heavy, and `update` and the view both need
 //! them for the same model (LAYOUT-2): the second one takes the result of the first. The cache
 //! is no state of the application: the same input gives the same result with it and without it.
-use crate::core::shared::note::Facts;
 use crate::text::counts;
 use std::any::Any;
 use std::cell::RefCell;
@@ -123,13 +122,6 @@ pub(crate) fn memo_weighed<V: 'static>(
 pub(crate) fn stamp_lines(lines: &[String]) -> u64 {
     counts::lines_read(lines.len());
     stamp(lines)
-}
-
-/// The stamp of the text of `note`: its hash; while the runtime makes the hash, the place of the
-/// text with its length, the path and the time of the note, which name one text while it lives
-/// (BUDGET-1).
-pub(crate) fn text_stamp(note: &Facts) -> u64 {
-    stamp(&note.key)
 }
 
 /// The hash of an input of the cache.

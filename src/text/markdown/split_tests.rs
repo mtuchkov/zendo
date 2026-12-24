@@ -1,11 +1,11 @@
 //! The blocks of a document render as the whole document (DOC-7, DOC-15, DOC-16).
 use super::{Mark, Parse, Rendered, blocks, count_rows, render_from, render_live_blocks};
 use crate::core::shared::theme::THEMES;
-use crate::core::ui;
 use crate::text::markdown::plain;
 use crate::text::markdown::themed::render_block;
 use crate::text::markdown::themed::render_blocks;
 use crate::text::markdown::themed::render_text;
+use crate::text::memo;
 use crate::text::{highlight, markdown};
 use proptest::prelude::{
     ProptestConfig, Strategy, any, prop, prop_assert_eq, prop_oneof, proptest,
@@ -366,7 +366,7 @@ fn a_piece_of_a_fence_carries_the_fence_above_it() {
         before,
         "the same state of the highlight after the change"
     );
-    let hash = |p: &Parse| ui::stamp(p);
+    let hash = |p: &Parse| memo::stamp(p);
     assert_eq!(
         states(&same).iter().map(hash).collect::<Vec<_>>(),
         before.iter().map(hash).collect::<Vec<_>>(),

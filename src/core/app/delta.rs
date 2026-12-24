@@ -73,7 +73,7 @@ fn diff_key(app: &App, pass: app::Pass, width: usize) -> u64 {
     let text = if written {
         app.docs.version_in(pass)
     } else {
-        info::note_facts(app).map_or(0, |n| ui::text_stamp(&n))
+        info::note_facts(app).map_or(0, |n| ui::stamp(&n.key))
     };
     ui::stamp((info::identity(app), path, label, base, written, text, width))
 }

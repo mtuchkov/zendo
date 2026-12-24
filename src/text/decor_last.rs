@@ -2,7 +2,7 @@
 //! their way, the view shows the last kinds of each line, under its text, so that a line that moved
 //! keeps its own; and the line that an edit changed has the last kinds of its place.
 use super::{Ask, CHUNK, ChunkKinds, Decor, Kinds};
-use crate::core::ui;
+use crate::text::memo;
 
 impl Decor {
     /// The last kinds of the line `line` of the document `doc` in `lang`: what the view shows on
@@ -50,12 +50,12 @@ impl Decor {
 
 /// The key of the last kinds of the line `line` of the document `doc` in `lang`.
 fn line_key(lang: &str, every: bool, doc: u64, line: &str) -> u64 {
-    ui::stamp((lang, every, doc, line))
+    memo::stamp((lang, every, doc, line))
 }
 
 /// The key of the last kinds of the line at the place `at` of the document `doc` in `lang`.
 fn place_key(lang: &str, every: bool, doc: u64, at: usize) -> u64 {
-    ui::stamp((lang, every, doc, "at", at))
+    memo::stamp((lang, every, doc, "at", at))
 }
 
 /// Whether `now` is `was` with one span of chars changed: a typed, a deleted or a replaced span. The

@@ -1,8 +1,9 @@
 //! The read view as data: where it is on the screen, the key of its rows in the model, and its
 //! words. The editor draws the rows (`Docs::draw`).
-use super::{App, Facts, Line, Rect, code_column, column, memo, note_head, shows_code, title_rows};
+use super::{App, Facts, Line, Rect, code_column, column, note_head, shows_code, title_rows};
 use crate::core::app::query;
 use crate::core::app::{DEFAULT_WORDS, info};
+use crate::text::memo;
 use std::borrow::Cow;
 
 /// Where the read view of the open document is in `area`, and what it shows: the same for
@@ -84,7 +85,7 @@ pub fn read_key_of(
 pub fn read_body(app: &App, note: &Facts<'_>) -> u64 {
     let version = |v: u64| memo::stamp((info::identity(app), note.path, v));
     held_lines(app, note).map_or_else(
-        || memo::text_stamp(note),
+        || memo::stamp(&note.key),
         |(_, v)| query::docs(app).held_hash().unwrap_or_else(|| version(v)),
     )
 }

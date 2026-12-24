@@ -8,13 +8,13 @@
 //! chunk of a place stay too: while the new kinds of an edited chunk are on their way, the view
 //! shows the old ones on the lines as they are now (VIEW-7); a chunk that never had kinds shows
 //! plain (DOC-6). The diffs of the delta pane are in it too (`decor_delta.rs`).
-use crate::core::ui;
 use crate::text::highlight::{Carry, Kind};
 #[cfg(test)]
 use crate::text::ink;
 #[cfg(test)]
 use crate::text::markdown::BlockState;
 use crate::text::markdown::{Kept, Mark};
+use crate::text::memo;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::mem;
 use std::ops::Range;
@@ -154,13 +154,13 @@ impl Default for Decor {
 /// The hash of the state of the highlight at the start of a run in `lang`, for the load
 /// `generation` of the syntaxes: after a reload, no key finds the old colors (SYNTAX-5).
 fn start_in(lang: &str, every: bool, generation: u64) -> u64 {
-    ui::stamp((lang, every, "start", generation))
+    memo::stamp((lang, every, "start", generation))
 }
 
 /// The key of a chunk of a run in `lang` whose state at its start has the hash `at`, and whose
 /// lines have the hash `lines`.
 fn key(lang: &str, every: bool, at: u64, lines: u64) -> u64 {
-    ui::stamp((lang, every, at, lines))
+    memo::stamp((lang, every, at, lines))
 }
 
 /// The weight of the kinds of a chunk in bytes, by an estimate.
@@ -278,7 +278,7 @@ impl Decor {
 /// The identity of the run of an ask: its language and the lines of its first chunk. One parse
 /// runs for it at a time (TICKET-10).
 fn run_id(ask: &Ask) -> u64 {
-    ui::stamp((&ask.lang, ask.every, ask.text.hashes.first()))
+    memo::stamp((&ask.lang, ask.every, ask.text.hashes.first()))
 }
 
 /// The hash of the lines of a chunk: of its text, each line with a line feed after it, as the ask

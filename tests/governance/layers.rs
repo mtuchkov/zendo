@@ -2,8 +2,8 @@
 //! stand, the compiler refuses a path up a layer, and this file goes.
 //!
 //! The layers of the crates of ADR 0049, still in one crate: each module of `src` gets the layer of
-//! its future crate, and a path may point only down. Base (`core::shared`, `core::ui::memo`,
-//! `text`, `keys`) uses nothing above it; the core (`core`, `responsiveness`) uses base; the
+//! its future crate, and a path may point only down. Base (`core::shared`, `text` with the cache of
+//! the view, `keys`) uses nothing above it; the core (`core`, `responsiveness`) uses base; the
 //! runtime (the IO and the libraries) uses the core and base; the root (`main`, `lib.rs`, the
 //! mocks, `setup::doctor`) uses all. The helpers of the tests (`test_folder`, `testing`) use
 //! nothing of zendo, and every layer may use them; the demo is a world of its own. The paths are
@@ -32,13 +32,12 @@ enum Layer {
 }
 
 /// The layer of each module, by its path from the crate; the longest prefix wins.
-const LAYERS: [(&str, Layer); 23] = [
+const LAYERS: [(&str, Layer); 22] = [
     ("crate::test_folder", Layer::Support),
     ("crate::testing", Layer::Support),
     ("crate::text", Layer::Base),
     ("crate::keys", Layer::Base),
     ("crate::core::shared", Layer::Base),
-    ("crate::core::ui::memo", Layer::Base),
     ("crate::core", Layer::Core),
     ("crate::responsiveness", Layer::Core),
     ("crate::runtime", Layer::Runtime),
@@ -233,7 +232,7 @@ fn each_top_module_has_a_layer() {
 
 /// The paths up the layers that step C1 has not cut yet. WHEN a cut removes some, its commit
 /// lowers the number; C1 ends at 0.
-const LEFT: usize = 21;
+const LEFT: usize = 13;
 
 #[test]
 fn no_module_names_a_module_of_a_higher_layer() {

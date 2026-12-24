@@ -1,7 +1,7 @@
 //! The place of an edit in a document: the lines that stay the same at its start and at its end,
 //! so that the walk of the blocks finds the old block at each place after it (DOC-15, DOC-16).
 use super::Mark;
-use crate::core::ui::Fast;
+use crate::text::memo::Fast;
 use std::collections::HashMap;
 use std::hash::BuildHasherDefault;
 use std::{cell, iter};

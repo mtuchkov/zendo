@@ -21,6 +21,7 @@ pub mod link_ref;
 pub mod loglet;
 pub mod loglets;
 pub mod markdown;
+pub mod memo;
 pub mod merge3;
 pub mod note_hash;
 pub mod note_names;

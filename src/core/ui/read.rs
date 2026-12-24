@@ -5,12 +5,13 @@ use super::read_marks::spec_button_on;
 use super::{
     App, Cache, Facts, Focus, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme,
     UnicodeWidthStr, code, confusing_lines, date_label, draw_over_limit, held_lines, markdown,
-    memo, read_area, read_key_of, review_lines, say_arrow, title_rows,
+    read_area, read_key_of, review_lines, say_arrow, title_rows,
 };
 use crate::core::app::code_nav::occurrences;
 use crate::core::app::query;
 use crate::core::app::{info, spec, version};
 use crate::core::shared::ink;
+use crate::text::memo;
 use crate::text::note_names;
 use crate::text::select::Region;
 use crate::text::worktree;
@@ -52,7 +53,7 @@ pub(crate) fn note_head(
                 memo::memo("tags", key, 1, || note_names::tags_in(&lines.join("\n")))
             }
         },
-        None => memo::memo("tags", memo::text_stamp(note), 1, || {
+        None => memo::memo("tags", memo::stamp(&note.key), 1, || {
             note_names::tags_in(note.body)
         }),
     };

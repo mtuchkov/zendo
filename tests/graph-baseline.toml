@@ -41,7 +41,7 @@ graph_cross_edges = 1093
 # a type that a model of the child holds, of a plain value that another method gives, or by any
 # other component counts (#254). A known limit: the graph does not expand a macro of the program
 # (#251), so a type that a macro declares with the name of a fact of std passes as that fact.
-graph_core_cross_edges = 634
+graph_core_cross_edges = 631
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
@@ -123,11 +123,11 @@ graph_pillar_loose_parts_screen = 0
 # one cycle. A pair that closes a cycle names a parent, the root or a module above (COMP-2, COMP-7).
 
 # The groups are the components of src/core, `shared` too.
-graph_component_cycle_cut = 14
+graph_component_cycle_cut = 11
 
 # The groups are the top modules of src/, without the pairs of graph_core_to_io, which that key
 # counts already: with them, the cut would keep the core above the modules that do IO (ADR 0028).
-graph_top_cycle_cut = 33
+graph_top_cycle_cut = 26
 
 # The TEA keys (tests/governance/app_graph/tea.rs, tea_alone.rs, tea_paths.rs and
 # tea_test_paths.rs). The parent of a component is the deepest component that holds a model of it

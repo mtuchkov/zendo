@@ -3,8 +3,8 @@
 //! it from its cache.
 use super::change::Change;
 use super::{Kept, Mark, Parse, fence_info};
-use crate::core::ui;
 use crate::text::decor::{CHUNK, Chunks, Run, Text, hashes};
+use crate::text::memo;
 use std::borrow::Cow;
 use std::cell;
 use std::ops::Range;
@@ -42,7 +42,7 @@ impl Kept {
     /// The document of the file `path`: its identity names the last kinds of its lines in the
     /// cache of the view (VIEW-7).
     pub fn named(mut self, path: &Path) -> Self {
-        self.id = ui::stamp(path);
+        self.id = memo::stamp(path);
         self
     }
 

@@ -3,7 +3,7 @@
 //! has no other text: a parse takes the lines of each chunk from the snapshot of its ask, and puts
 //! its kinds under the hash of the same chunk of the same snapshot.
 use super::{Arc, CHUNK, Mark, Range};
-use crate::core::ui;
+use crate::text::memo;
 use std::fmt;
 use std::fmt::{Debug, Formatter};
 
@@ -41,7 +41,7 @@ fn joined(lines: &[(String, Mark)]) -> String {
 /// that the ask made (D26-20).
 pub(super) fn chunk_text(lines: &[(String, Mark)]) -> (String, u64) {
     let text = joined(lines);
-    let hash = ui::stamp_text(&text);
+    let hash = memo::stamp_text(&text);
     (text, hash)
 }
 
