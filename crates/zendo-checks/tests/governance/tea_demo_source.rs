@@ -97,8 +97,15 @@ fn root() -> &'static Path {
     zendo_checks::root()
 }
 
+/// The source folder of the crate of the demo, `zendo-tea-demo` (ADR 0049).
+const DEMO: &str = "crates/zendo-tea-demo/src";
+
+fn demo() -> PathBuf {
+    root().join(DEMO)
+}
+
 fn core() -> PathBuf {
-    root().join("src/tea_demo/core")
+    demo().join("core")
 }
 
 fn stem(file: &Path) -> String {
@@ -297,14 +304,11 @@ impl<'ast> Visit<'ast> for Names {
     }
 }
 
-/// The module of `file` as a path from the crate: `core/board/view.rs` is
-/// `crate::tea_demo::core::board::view`, and a test file is the module `tests` of its subject,
-/// which `test_code_is_only_for_tests` checks.
+/// The module of `file` as a path from the crate of the demo: `core/board/view.rs` is
+/// `crate::core::board::view`, `lib.rs` is `crate`, and a test file is the module `tests` of its
+/// subject, which `test_code_is_only_for_tests` checks.
 fn module(file: &Path) -> Segments {
-    let relative = file
-        .strip_prefix(root().join("src"))
-        .unwrap()
-        .with_extension("");
+    let relative = file.strip_prefix(demo()).unwrap().with_extension("");
     let mut module: Segments = iter::once("crate".to_owned())
         .chain(
             relative
@@ -316,7 +320,7 @@ fn module(file: &Path) -> Segments {
     match name.strip_suffix("_tests") {
         Some("mod") => module.push("tests".to_owned()),
         Some(subject) => module.extend([subject.to_owned(), "tests".to_owned()]),
-        None if name == "mod" => {}
+        None if name == "mod" || name == "lib" => {}
         None => module.push(name),
     }
     module
@@ -332,11 +336,16 @@ pub(crate) enum Named {
     Local,
 }
 
-/// The names of the crates that the code can name: the keys of the dependency tables of
-/// `Cargo.toml`, and the crates of the language. A crate that only `Cargo.lock` holds has no
-/// name in the code.
+/// The names of the crates that the code of the root package can name: the keys of the dependency
+/// tables of its `Cargo.toml`, and the crates of the language. A crate that only `Cargo.lock`
+/// holds has no name in the code.
 pub(crate) fn crates() -> Vec<String> {
-    let manifest = fs::read_to_string(zendo_checks::at("Cargo.toml")).unwrap();
+    crates_of(Path::new("Cargo.toml"))
+}
+
+/// The names of the crates that the code of the package of the manifest `manifest` can name.
+fn crates_of(manifest: &Path) -> Vec<String> {
+    let manifest = fs::read_to_string(zendo_checks::at(manifest)).unwrap();
     let tables: toml::Table = toml::from_str(&manifest).unwrap();
     // `[dependencies]`, `[dev-dependencies]`, and the same tables below `[target.….]`.
     fn direct(table: &toml::Table, names: &mut Vec<String>) {
@@ -449,7 +458,7 @@ fn foreign(file: &Path, crates: &[String], allowed: impl Fn(&[String]) -> bool) 
 fn in_shared(path: &[String]) -> bool {
     SHARED
         .iter()
-        .any(|shared| below(path, &format!("crate::tea_demo::core::{shared}")))
+        .any(|shared| below(path, &format!("crate::core::{shared}")))
 }
 
 /// The files of the component `component`, without the files of its children.
@@ -466,32 +475,43 @@ fn files_of(component: &str) -> Vec<PathBuf> {
         .collect()
 }
 
+/// The crates that the code of the demo can name, and the crates of zendo, which it shall not.
+fn demo_crates() -> Vec<String> {
+    let zendo = zendo_checks::crates().into_iter().filter_map(|krate| {
+        let name = krate.file_name()?.to_string_lossy().replace('-', "_");
+        Some(name)
+    });
+    crates_of(&Path::new(DEMO).with_file_name("Cargo.toml"))
+        .into_iter()
+        .chain(zendo)
+        .collect()
+}
+
 #[test]
 fn the_demo_uses_no_zendo_code() {
-    // TEA-1
-    let demo = root().join("src/tea_demo");
-    let crates = crates();
+    // TEA-1, ADR 0049: the demo is a crate of its own; it names no crate of zendo, and of the
+    // code of zendo only `main` names the demo, to start it.
+    let crates = demo_crates();
     let mut outward = Vec::new();
-    for file in sources(&demo) {
-        outward.extend(foreign(&file, &crates, |path| {
-            below(path, "crate::tea_demo")
-        }));
-        let zendo = named(&file, &crates)
-            .into_iter()
-            .any(|name| matches!(name, Named::Outer(path) if path[0] == "zendo"));
+    for file in sources(&demo()) {
+        let zendo = named(&file, &crates).into_iter().any(
+            |name| matches!(name, Named::Outer(path) if path[0] == "zendo" || path[0].starts_with("zendo_")),
+        );
         outward.extend(zendo.then(|| format!("{}: zendo", file.display())));
     }
     assert!(outward.is_empty(), "the demo uses zendo code: {outward:#?}");
 
-    let allowed = [root().join("src/lib.rs"), root().join("src/main.rs")];
+    let allowed = root().join("src/main.rs");
     let names_the_demo = |file: &PathBuf| {
         fs::read_to_string(zendo_checks::at(file))
             .unwrap()
             .contains("tea_demo")
     };
-    let inward: Vec<_> = sources(&root().join("src"))
+    let inward: Vec<_> = zendo_checks::folders("src")
         .into_iter()
-        .filter(|f| !f.starts_with(&demo) && !allowed.contains(f) && names_the_demo(f))
+        .filter(|folder| root().join(folder) != demo())
+        .flat_map(|folder| sources(&root().join(folder)))
+        .filter(|f| *f != allowed && names_the_demo(f))
         .collect();
     assert!(inward.is_empty(), "zendo uses the demo: {inward:#?}");
 }
@@ -571,7 +591,7 @@ fn test_code_is_only_for_tests() {
     // is `#[cfg(test)] #[path = "x_tests.rs"] mod tests;` in `x.rs`, a file of fixtures is a
     // `#[cfg(test)] mod test_…;`, and a `#[path]` leads to no other file.
     let mut found = Vec::new();
-    for file in sources(&root().join("src/tea_demo")) {
+    for file in sources(&demo()) {
         let mut modules = Modules {
             subject: stem(&file),
             found: Vec::new(),
@@ -604,7 +624,7 @@ fn the_demo_core_does_no_io() {
     // `std` fails: a file system, a network, a process, a thread, a clock, a random source, an
     // asynchronous runtime. So does a macro that reaches the outer world, a door to foreign
     // code, and a method that reads a clock.
-    let crates = crates();
+    let crates = demo_crates();
     let mut found = Vec::new();
     for file in sources(&core()).into_iter().filter(|f| !is_test(f)) {
         let names = Names::of(&file);
@@ -640,10 +660,10 @@ fn the_core_does_not_name_the_runtime() {
     // CORE-1, CORE-4: the runtime depends on the core, never the reverse, also in a test. Each
     // path of the core into the demo stays in the core, so a name that the demo exports again
     // does not bring the runtime in.
-    let crates = crates();
+    let crates = demo_crates();
     let found: Vec<String> = sources(&core())
         .into_iter()
-        .flat_map(|file| foreign(&file, &crates, |path| below(path, "crate::tea_demo::core")))
+        .flat_map(|file| foreign(&file, &crates, |path| below(path, "crate::core")))
         .collect();
     assert!(
         found.is_empty(),
@@ -698,10 +718,10 @@ fn each_part_of_the_core_is_on_its_list() {
 fn a_component_names_no_neighbor() {
     // COMP-2, COMP-4, COMP-7: a component, with its tests, names only itself, its children and
     // the shared types of the core: no sibling, no parent, and nothing of the root.
-    let crates = crates();
+    let crates = demo_crates();
     let mut found = Vec::new();
     for component in COMPONENTS {
-        let own = format!("crate::tea_demo::core::{}", component.replace('/', "::"));
+        let own = format!("crate::core::{}", component.replace('/', "::"));
         for file in files_of(component) {
             found.extend(foreign(&file, &crates, |path| {
                 below(path, &own) || in_shared(path)
@@ -718,7 +738,7 @@ fn a_component_names_no_neighbor() {
 fn the_shared_types_name_no_component() {
     // COMP-2: what every component uses knows none of them, and nothing of the root.
     let core = core();
-    let crates = crates();
+    let crates = demo_crates();
     let shared = sources(&core)
         .into_iter()
         .filter(|f| f.parent() == Some(core.as_path()) && stem(f) != "mod");
@@ -985,7 +1005,7 @@ fn only_the_loop_gives_a_result_its_address() {
         .filter_map(|component| component.rsplit('/').next())
         .collect();
     let mut found = Vec::new();
-    for file in sources(&root().join("src/tea_demo/runtime"))
+    for file in sources(&demo().join("runtime"))
         .into_iter()
         .filter(|f| !is_test(f))
     {

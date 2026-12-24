@@ -3,13 +3,17 @@
 //! module of the file.
 use std::path::{Path, PathBuf};
 use std::{fs, iter};
+
+use crate::app_graph::members;
 use syn::visit;
 use syn::visit::Visit;
 
-/// The module of a file of the core: `src/core/docs/editor/read.rs` is
-/// `crate::core::docs::editor::read`, and a file that a sibling includes with `#[path]` is the
+/// The module of a file of the app: `src/core/docs/editor/read.rs` is
+/// `crate::core::docs::editor::read`, a file that a sibling includes with `#[path]` is the
 /// module that the sibling declares (`editor/geometry_make.rs` is
-/// `crate::core::docs::editor::geometry::make`).
+/// `crate::core::docs::editor::geometry::make`), and `lib.rs` is `crate`. A file of a crate of
+/// the app in `crates/` is below the module of its crate (`app_graph::members`):
+/// `crates/zendo-tea-demo/src/core/ui.rs` is `crate::tea_demo::core::ui`.
 pub fn module_of(file: &Path) -> Vec<String> {
     if let Some((includer, name)) = included_by(file) {
         return module_of(&includer)
@@ -17,10 +21,14 @@ pub fn module_of(file: &Path) -> Vec<String> {
             .chain(iter::once(name))
             .collect();
     }
-    let rest = file.strip_prefix("src").unwrap().with_extension("");
+    let member = members::member_of(file);
+    let folder = member.map_or("src", |member| member.src);
+    let rest = file.strip_prefix(folder).unwrap().with_extension("");
+    let root = rest == Path::new("lib");
     iter::once("crate".to_string())
+        .chain(member.map(|member| member.module.to_string()))
         .chain(rest.iter().map(|part| part.to_string_lossy().into_owned()))
-        .filter(|part| part != "mod")
+        .filter(|part| part != "mod" && !(root && part == "lib"))
         .collect()
 }
 

@@ -14,7 +14,7 @@ use zendo::setup::fonts::recipe;
 use zendo::setup::{answers, codex_trust, doctor, exe, fonts, state};
 use zendo::text::session_ids as ids;
 use zendo::text::zendo_dir;
-use zendo::{board, mcp, runtime, tea_demo, telemetry};
+use zendo::{board, mcp, runtime, telemetry};
 
 #[path = "main_args.rs"]
 mod args;
@@ -70,7 +70,7 @@ async fn main() -> Result<()> {
     }
     // TEA-1: the command is the only place where zendo and the tea demo meet.
     if env::args().nth(1).as_deref() == Some("tea-demo") {
-        return tea_demo::run().await;
+        return zendo_tea_demo::run().await;
     }
     let cfg = match run::parse()? {
         Run::Tui(cfg) => cfg,

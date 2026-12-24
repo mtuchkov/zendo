@@ -9,10 +9,12 @@ repository = "https://github.com/mtuchkov/zendo"
 # The crates of zendo (ADR 0049): the root package is the one that ships; the members live in
 # crates/. `cargo test` in the root runs the tests of each default member.
 [workspace]
-members = [".", "crates/zendo-checks", "crates/zendo-test-support"]
-default-members = [".", "crates/zendo-checks", "crates/zendo-test-support"]
+members = [".", "crates/zendo-checks", "crates/zendo-tea-demo", "crates/zendo-test-support"]
+default-members = [".", "crates/zendo-checks", "crates/zendo-tea-demo", "crates/zendo-test-support"]
 
 [dependencies]
+# The tea demo, `zendo tea-demo` (ADR 0049): only `main` names it (TEA-1).
+zendo-tea-demo = { path = "crates/zendo-tea-demo" }
 smart-default = "0.7"
 agent-client-protocol = { version = "5.2.0", features = ["process", "stdio", "unstable_session_fork"] }
 anyhow = "1.0.104"

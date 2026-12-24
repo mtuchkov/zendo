@@ -1966,10 +1966,10 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `main::fn → setup::fonts::fn` (uses), weight 8
 - `main::fn → setup::fonts::recipe::fn` (uses), weight 8
 - `main::fn → setup::state::fn` (uses), weight 8
-- `main::fn → tea_demo::runtime::fn` (uses), weight 8
 - `main::fn → telemetry::Telemetry` (uses), weight 8
 - `main::fn → text::session_ids::fn` (uses), weight 8
 - `main::fn → text::zendo_dir::fn` (uses), weight 8
+- `main::fn → tea_demo::runtime::fn` (uses), weight 8
 - `main::args::fn → setup::config::paths::fn` (uses), weight 8
 - `main::args::fn → setup::doctor::version::fn` (uses), weight 8
 - `main::run::Run → core::app::app_config::Config` (has), weight 8
@@ -3004,8 +3004,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `setup::config::read::Reader` (LCOM4 2: {add_to_row, block, block_key, problem, settings, take, torn} {lines_of_settings})
 - `setup::doctor::lsp_place::Place` (LCOM4 2: {detected} {show})
 - `setup::sync::syncer::Worker` (LCOM4 2: {last, set, state, step, who} {with_locks})
-- `tea_demo::core::app::save::Save` (LCOM4 2: {conflict} {failed, written})
-- `tea_demo::core::board::tile::Tile` (LCOM4 2: {area, hue, update} {id})
 - `telemetry::Telemetry` (LCOM4 3: {dir} {due, finish, finish_until, measure, record, send, tick, waiting} {every})
 - `text::highlight::Carry` (LCOM4 2: {generation, line, run} {pieces, pieces_with})
 - `text::ink::Ink` (LCOM4 2: {bg, bold, crossed, fg, italic, on_page, style, underlined} {chip})
@@ -3014,6 +3012,8 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `text::markdown::kept::Kept` (LCOM4 2: {anchor_rows, annotate, annotation_at, annotations, apply, begin, block, block_count, block_of_line, block_of_word, block_rows, blocks_in, by_block, changed, code_part_end, code_rows, code_rows_in, code_runs, comment, comment_head, comments, count_parts, count_tail, counted, counts_changed, current_in, edges_same, edits, extend, fence_end, fences_from, finish, first_block, front_end, front_lines, is_code, keep_tail, kept_from, kept_tail, limit_now, line_count, line_run, lit_before, lit_block, live, next_changed, note_rows_in, note_tags, noted, notes_at, notes_of, now, open, own_changed, part, place_of_row, prefix, push_raw, put, put_spare, refence, rehash, rekey, rekeyed, remade, remade_now, remade_since, render, render_lit, render_stale, renders, reserve, restack, restate, resume, rewrap, row_of_line, row_of_place, rows, rows_in, run_hashes, run_of, run_text, share_owned, shift_docs, shift_notes, shifts, show_annotations, show_comments, shows_comment, skim_above, skim_before, skim_part, skim_rest, skim_to, skimmed, skims, source, spare_until, spared, stale, start_of, starts, state_at, stop_at_limit, stop_same, sums, tags, tags_from, tags_moved, text, text_rows, text_rows_in, totals, touch, unrender, update, update_lines, view, walk, walk_change, walk_from, widened, width, window, window_at, words, wrap, wrapped_in} {id, named})
 - `text::markdown::split::Parse` (LCOM4 3: {after_code, is_doc} {is_code} {light})
 - `text::shared::Shared` (LCOM4 6: {and_new_line, capacity, deref, lines, place, reuse, start, trim_new_lines} {as_ref} {as_str} {eq} {fmt} {serialize})
+- `tea_demo::core::app::save::Save` (LCOM4 2: {conflict} {failed, written})
+- `tea_demo::core::board::tile::Tile` (LCOM4 2: {area, hue, update} {id})
 
 ### `graph_foreign_reads`
 
@@ -4613,6 +4613,9 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `external_programs.src/setup/fonts/remote.rs` (by design 2026-11-20)
 - `external_programs.src/setup/sync/git.rs` (by design 2026-11-20)
 - `external_programs.src/setup/sync/mod.rs` (by design 2026-11-20)
+- `own_writes.crates/zendo-tea-demo/src/runtime/safe_file.rs` (by design 2026-12-13)
+- `own_writes.crates/zendo-tea-demo/src/runtime/telemetry.rs` (by design 2026-12-13)
+- `own_writes.crates/zendo-tea-demo/src/runtime/test_folder.rs` (by design 2026-12-13)
 - `own_writes.crates/zendo-test-support/src/test_folder.rs` (by design 2026-12-13)
 - `own_writes.src/agent/acp.rs` (by design 2026-11-18)
 - `own_writes.src/atomic.rs` (by design 2026-11-18)
@@ -4631,9 +4634,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `own_writes.src/setup/sync/lock.rs` (by design 2026-12-13)
 - `own_writes.src/setup/sync/mirror.rs` (by design 2026-12-13)
 - `own_writes.src/setup/sync/pull.rs` (by design 2026-12-13)
-- `own_writes.src/tea_demo/runtime/safe_file.rs` (by design 2026-12-13)
-- `own_writes.src/tea_demo/runtime/telemetry.rs` (by design 2026-12-13)
-- `own_writes.src/tea_demo/runtime/test_folder.rs` (by design 2026-12-13)
 - `own_writes.src/telemetry/log.rs` (by design 2026-12-13)
 - `rename_writes.src/atomic.rs` (by design 2026-11-29)
 - `rename_writes.src/atomic/backup.rs` (by design 2026-11-29)

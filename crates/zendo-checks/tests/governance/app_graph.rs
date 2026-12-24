@@ -44,6 +44,8 @@ mod lcom;
 mod macros;
 #[path = "app_graph/macros_tests.rs"]
 mod macros_tests;
+#[path = "app_graph/members.rs"]
+pub(crate) mod members;
 #[path = "app_graph/nodes.rs"]
 mod nodes;
 #[path = "app_graph/nodes_tests.rs"]
@@ -384,19 +386,28 @@ pub fn keys(graph: &Graph) -> Vec<(&'static str, Vec<Item>)> {
     keys
 }
 
-/// The paths of the source files of `src/`, without the unit tests (`*_tests.rs`), sorted.
+/// The paths of the source files of `src/` and of the crates of the app in `crates/`
+/// (`members::MEMBERS`), without the unit tests (`*_tests.rs`): those of `src/` first, each folder
+/// sorted.
 fn files() -> Vec<PathBuf> {
-    let mut files = Vec::new();
-    core_source::sources(Path::new("src"), &mut files);
-    files.sort();
-    files
+    let sorted = |folder: PathBuf| {
+        let mut files = Vec::new();
+        core_source::sources(&folder, &mut files);
+        files.sort();
+        files
+    };
+    members::folders().into_iter().flat_map(sorted).collect()
 }
 
 /// The source file `file`, with its module from `crate`.
 fn source(file: &Path) -> Source {
-    let module = paths::module_of(file).into_iter().skip(1);
-    let module: Vec<String> = module.filter(|_| !file.ends_with("src/lib.rs")).collect();
-    let tree = core_update::parse(file);
+    source_of(file, &fs::read_to_string(zendo_checks::at(file)).unwrap())
+}
+
+/// The source file `file` with the text `text`, with its module from `crate`.
+fn source_of(file: &Path, text: &str) -> Source {
+    let module = paths::module_of(file).into_iter().skip(1).collect();
+    let tree = members::parse(file, text);
     Source {
         file: file.display().to_string(),
         module,
@@ -404,7 +415,7 @@ fn source(file: &Path) -> Source {
     }
 }
 
-/// The source files of `src/` that are a part of the program.
+/// The source files of the app that are a part of the program.
 fn sources() -> Vec<Source> {
     ungated(files().iter().map(|f| source(f)).collect())
 }
@@ -859,7 +870,7 @@ fn the_unit_tests_are_skipped() {
         "no edge: {:?}",
         edges_of(&graph, EdgeKind::Uses)
     );
-    let files: Vec<String> = files().iter().map(|f| f.display().to_string()).collect();
+    let files = files_of_the_app();
     assert!(
         files.iter().any(|f| f == "src/core/screen/tips.rs"),
         "the sources of src/"
@@ -867,6 +878,67 @@ fn the_unit_tests_are_skipped() {
     assert!(
         !files.iter().any(|f| f.ends_with("_tests.rs")),
         "no unit tests: {files:?}"
+    );
+}
+
+/// The source files that the graph reads, by their paths from the root.
+fn files_of_the_app() -> Vec<String> {
+    files().iter().map(|f| f.display().to_string()).collect()
+}
+
+// COMP-1, TEA-2, ADR 0049: the graph reads each crate of the app in `crates/` as a module of the
+// app: a split struct of the demo counts, a `crate::` path of the demo stays in the demo, and a
+// path of the root into the crate of the demo is an edge.
+#[test]
+fn the_graph_reads_the_crates_of_the_app() {
+    let plant = "use crate::core::sizes::Size;\n\
+                 pub struct Split { a: u8, b: u8 }\n\
+                 impl Split { pub fn one(&self) -> u8 { self.a } pub fn two(&self) -> u8 { self.b } }\n\
+                 pub fn size() -> Size { Size }\n";
+    let files = [
+        ("crates/zendo-tea-demo/src/core/plant.rs", plant),
+        (
+            "crates/zendo-tea-demo/src/core/sizes.rs",
+            "pub struct Size;\n",
+        ),
+        (
+            "src/plant_root.rs",
+            "pub fn start() -> zendo_tea_demo::core::plant::Split { todo!() }\n",
+        ),
+    ];
+    let sources = files.map(|(file, text)| source_of(Path::new(file), text));
+    let modules: Vec<String> = sources.iter().map(|s| s.module.join("::")).collect();
+    assert_eq!(
+        modules,
+        [
+            "tea_demo::core::plant",
+            "tea_demo::core::sizes",
+            "plant_root"
+        ]
+    );
+    let graph = graph(&ungated(sources.into()), &[]);
+    let split: Vec<String> = keys(&graph)
+        .into_iter()
+        .find(|(key, _)| *key == "graph_split_structs")
+        .map(|(_, items)| items.into_iter().map(|i| i.what).collect())
+        .unwrap_or_default();
+    assert_eq!(split.len(), 1, "{split:?}");
+    assert!(
+        split[0].starts_with("tea_demo::core::plant::Split"),
+        "{split:?}"
+    );
+    assert_eq!(
+        edges_of(&graph, EdgeKind::Uses),
+        [
+            "plant_root::fn → tea_demo::core::plant::Split",
+            "tea_demo::core::plant::fn → tea_demo::core::sizes::Size",
+        ]
+    );
+    let read = files_of_the_app();
+    assert!(
+        read.iter()
+            .any(|f| f.starts_with("crates/zendo-tea-demo/src/")),
+        "the sources of the crate of the demo: {read:?}"
     );
 }
 

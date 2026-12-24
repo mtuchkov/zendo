@@ -6,7 +6,7 @@
 //! the view, `keys`) uses nothing above it; the core (`core`, `responsiveness`) uses base; the
 //! runtime (the IO and the libraries) uses the core and base; the root (`main`, `lib.rs`, the
 //! mocks, `setup::doctor`) uses all. The helpers of the tests are the crate `zendo-test-support`,
-//! which every layer may use; the demo is a world of its own. The paths are read as
+//! which every layer may use; the demo is the crate `zendo-tea-demo`. The paths are read as
 //! `tea_demo_source` reads them: from the syntax, in a `use`, in the code and in a macro, also in a
 //! test, which moves up to the layer that it uses.
 
@@ -25,12 +25,10 @@ enum Layer {
     Core,
     Runtime,
     Root,
-    /// `zendo-tea-demo`, which depends on no zendo crate and which no zendo crate uses.
-    Demo,
 }
 
 /// The layer of each module, by its path from the crate; the longest prefix wins.
-const LAYERS: [(&str, Layer); 20] = [
+const LAYERS: [(&str, Layer); 19] = [
     ("crate::text", Layer::Base),
     ("crate::keys", Layer::Base),
     ("crate::core::shared", Layer::Base),
@@ -50,7 +48,6 @@ const LAYERS: [(&str, Layer); 20] = [
     ("crate::setup", Layer::Runtime),
     ("crate::setup::doctor", Layer::Root),
     ("crate", Layer::Root),
-    ("crate::tea_demo", Layer::Demo),
 ];
 
 fn root() -> &'static Path {
@@ -71,11 +68,7 @@ fn layer(path: &[String]) -> Layer {
 
 /// True if code of the layer `from` may name a module of the layer `to`.
 fn may_use(from: Layer, to: Layer) -> bool {
-    match (from, to) {
-        (Layer::Root, _) => true,
-        (Layer::Demo, _) | (_, Layer::Demo) => from == to,
-        _ => to <= from,
-    }
+    to <= from
 }
 
 /// The module of each file of the library, found from `src/lib.rs` through each `mod x;` and its

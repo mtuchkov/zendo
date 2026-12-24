@@ -158,7 +158,7 @@ pub fn of_the_core() -> Vec<String> {
     let others: Vec<(String, String)> = others
         .iter()
         .filter(|file| {
-            !["src/core", "src/runtime", "src/tea_demo"]
+            !["src/core", "src/runtime"]
                 .iter()
                 .any(|dir| file.starts_with(dir))
         })

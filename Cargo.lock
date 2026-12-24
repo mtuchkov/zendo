@@ -3666,6 +3666,7 @@ dependencies = [
  "unicode-segmentation",
  "unicode-width",
  "vt100",
+ "zendo-tea-demo",
  "zendo-test-support",
 ]
 
@@ -3681,6 +3682,20 @@ dependencies = [
  "syn 2.0.119",
  "toml",
  "zendo-test-support",
+]
+
+[[package]]
+name = "zendo-tea-demo"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "notify",
+ "ratatui",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "toml",
 ]
 
 [[package]]
