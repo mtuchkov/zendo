@@ -341,6 +341,33 @@ async fn ctrl_enter_writes_the_document_before_the_search() {
     let _ = fs::remove_dir_all(&root);
 }
 
+// LINK-8, JUMP-3, seam 4 (step 2): the search of `ctrl-enter` in write mode names the document of
+// the editor, and its candidates come from the line of the cursor.
+#[tokio::test]
+async fn ctrl_enter_asks_for_the_link_of_the_line_of_the_cursor() {
+    let root = scratch("write-place");
+    let mut a = on_a(&root);
+    click(&mut a, "src/a.rs:30", 3, KeyModifiers::NONE);
+    key(&mut a, KeyCode::Char('i'));
+    let cmds = a.commands_of(
+        Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL)),
+        clock::now(),
+    );
+    let ask = cmds
+        .iter()
+        .find_map(|c| match c {
+            Cmd::LinkOpen(LinkCmd::Find { ask, .. }) => Some(ask.clone()),
+            _ => None,
+        })
+        .expect("the search of the link");
+    assert_eq!(ask.doc, Some(root.join("docs/a.md")), "the document");
+    assert!(
+        ask.found.first().is_some_and(|f| !f.is_empty()),
+        "a candidate of the line of the cursor: {ask:?}"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
 // LINK-8: `enter` where no text can be a link asks the runtime for nothing and starts write mode
 // in the step of the key.
 #[tokio::test]
