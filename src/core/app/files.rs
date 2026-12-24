@@ -248,14 +248,15 @@ pub(crate) fn look(app: &App, branches: Vec<PathBuf>) -> Look {
 /// A path came on the screen that the looks do not ask about yet, or whose branch the library
 /// neither knows nor waits for: ask for it. The look has a number of its own, which the source of
 /// the disk takes too: the next look of the source is new to it, so a change after this look still
-/// comes (SUB-3).
+/// comes (SUB-3). The look asks each branch that the source asks under that number, not only the
+/// unknown ones, so the two ask one question under one number (TICKET-1).
 pub(crate) fn look_for_new_paths(app: &mut App, cmds: &mut Commands) {
     let wanted = branch::branch_paths(app);
-    let unknown = app_library::branches(app, cmds, wanted);
+    let unknown = app_library::branches(app, cmds, wanted.clone());
     let named = branch::named_paths(app);
     let new = app_library::watch(app, cmds, named);
     if new || !unknown.is_empty() {
-        app_library::look(app, cmds, unknown);
+        app_library::look(app, cmds, wanted);
     }
 }
 
