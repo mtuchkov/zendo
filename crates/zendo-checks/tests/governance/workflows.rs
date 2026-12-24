@@ -1,10 +1,12 @@
-//! The workflows of CI: `.github/workflows/rust.yml` has a job on `macos-latest` that runs clippy
-//! with `-D warnings`, the tests with nextest and the doctests (issue #203, plan of issue #190,
-//! D6). No workflow and no hook checks the version of a commit (ADR 0041, issue #205), and the job
-//! of the workflow `Commit messages` has a name of its own among the required checks (D5). No crate of the build reads YAML, so the check reads the lines of the file: the jobs are
-//! the keys under `jobs:`, their steps are the entries of `steps:`, and the commands are the values
-//! of `run:`, one line or a block. Not read: a `defaults:` block at the top of the workflow, and
-//! `set +e` inside a block of commands.
+//! The workflows of CI: `.github/workflows/rust.yml` has a job on the hosted image `macos-15` that
+//! runs clippy with `-D warnings`, the tests with nextest and the doctests (issue #203, plan of
+//! issue #190, D6). The label was `macos-latest` until 2026-12-24 and changed for runner capacity.
+//! No workflow and no hook checks the version of a commit (ADR 0041, issue #205), and the job of
+//! the workflow `Commit messages` has a name of its own among the required checks (D5). No crate
+//! of the build reads YAML, so the check reads the lines of the file: the jobs are the keys under
+//! `jobs:`, their steps are the entries of `steps:`, and the commands are the values of `run:`,
+//! one line or a block. Not read: a `defaults:` block at the top of the workflow, and `set +e`
+//! inside a block of commands.
 
 use std::fs;
 use std::path::PathBuf;
@@ -18,6 +20,12 @@ const MACOS_COMMANDS: [&str; 3] = [
 
 /// The workflow of the jobs on Linux and on macOS.
 const WORKFLOW: &str = ".github/workflows/rust.yml";
+
+/// The label of the hosted macOS image of the macOS job (D6 of the plan of issue #190). It was
+/// `macos-latest` until 2026-12-24: from 2026-12-23 GitHub gave that label no runner for 6 of 22
+/// jobs, so the job pins an image with more capacity. Review the pin when GitHub announces the
+/// retirement of the image `macos-15`.
+const MACOS_RUNNER: &str = "macos-15";
 
 /// The part of the tests that a runner of a matrix runs: the part of its shard.
 const SHARD: &str = "${{ matrix.shard }}";
@@ -355,11 +363,11 @@ fn lenient_problems(job: &Job) -> Vec<String> {
 }
 
 /// The problems of the workflow `text` against the macOS job of issue #203; empty when one job
-/// on `macos-latest` runs always, runs each command of `MACOS_COMMANDS` in a step that runs, lets
+/// on `MACOS_RUNNER` runs always, runs each command of `MACOS_COMMANDS` in a step that runs, lets
 /// no failure pass, and runs each part of its tests once.
 fn macos_problems(text: &str) -> Vec<String> {
     let Some(job) = macos_job(text) else {
-        return vec!["no job runs on macos-latest".to_string()];
+        return vec![format!("no job runs on {MACOS_RUNNER}")];
     };
     let shards = shards(&job);
     let found = shards.clone().unwrap_or_default();
@@ -379,7 +387,7 @@ fn macos_problems(text: &str) -> Vec<String> {
 
 /// The macOS job of the workflow `text`.
 fn macos_job(text: &str) -> Option<Job> {
-    jobs(text).into_iter().find(|j| runs_on(j, "macos-latest"))
+    jobs(text).into_iter().find(|j| runs_on(j, MACOS_RUNNER))
 }
 
 /// The text of the workflow `WORKFLOW` of the checkout.
@@ -510,7 +518,7 @@ jobs:
 
   # The macOS job.
   macos:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
     - uses: actions/checkout@v4
     - name: Lint
@@ -526,7 +534,7 @@ fn the_check_finds_the_jobs_and_their_commands() {
     let jobs = jobs(GOOD);
     let names: Vec<&str> = jobs.iter().map(|j| j.name.as_str()).collect();
     assert_eq!(names, ["lint", "macos"]);
-    assert!(runs_on(&jobs[1], "macos-latest") && !runs_on(&jobs[0], "macos-latest"));
+    assert!(runs_on(&jobs[1], MACOS_RUNNER) && !runs_on(&jobs[0], MACOS_RUNNER));
     assert_eq!(
         commands(&jobs[1].lines),
         [
@@ -540,8 +548,15 @@ fn the_check_finds_the_jobs_and_their_commands() {
 
 #[test]
 fn the_check_fails_without_a_macos_job() {
-    let linux = GOOD.replace("macos-latest", "ubuntu-latest");
-    assert_eq!(macos_problems(&linux), ["no job runs on macos-latest"]);
+    let linux = GOOD.replace(MACOS_RUNNER, "ubuntu-latest");
+    assert_eq!(macos_problems(&linux), ["no job runs on macos-15"]);
+}
+
+// D6: the job pins the image `MACOS_RUNNER`; `macos-latest` got too few runners (2026-12-24).
+#[test]
+fn the_check_fails_when_the_macos_job_runs_on_macos_latest() {
+    let latest = GOOD.replace(MACOS_RUNNER, "macos-latest");
+    assert_eq!(macos_problems(&latest), ["no job runs on macos-15"]);
 }
 
 #[test]
@@ -602,8 +617,8 @@ fn the_check_fails_when_a_part_of_the_tests_has_no_runner() {
         ["the job macos runs 2 parts of the tests, but its matrix has the shards []"]
     );
     let one_shard = two.replace(
-        "    runs-on: macos-latest\n",
-        "    runs-on: macos-latest\n    strategy:\n      matrix:\n        shard: [ 1 ]\n",
+        "    runs-on: macos-15\n",
+        "    runs-on: macos-15\n    strategy:\n      matrix:\n        shard: [ 1 ]\n",
     );
     assert_eq!(
         macos_problems(&one_shard),
@@ -614,11 +629,13 @@ fn the_check_fails_when_a_part_of_the_tests_has_no_runner() {
 }
 
 // Issue #203, plan of issue #190 (D6): the tests on macOS took 971 s alone in the probe run
-// 49052280761, over 15 minutes, so they run in two parts, each on a runner of its own.
+// 49052280761, over 15 minutes, so they run in two parts, each on a runner of its own, on the
+// hosted image `MACOS_RUNNER`. The label changed from `macos-latest` on 2026-12-24 for runner
+// capacity.
 #[test]
 fn the_tests_on_macos_run_in_two_parts() {
     let job = macos_job(&rust_yml())
-        .unwrap_or_else(|| panic!("{WORKFLOW}: no job runs on macos-latest (issue #203)"));
+        .unwrap_or_else(|| panic!("{WORKFLOW}: no job runs on {MACOS_RUNNER} (issue #203)"));
     assert_eq!(
         parts(&job),
         2,
@@ -633,7 +650,7 @@ fn ci_runs_clippy_the_tests_and_the_doctests_on_macos() {
     let problems = macos_problems(&rust_yml());
     assert!(
         problems.is_empty(),
-        "{WORKFLOW}: a job on macos-latest runs {MACOS_COMMANDS:?} (issue #203): {problems:?}"
+        "{WORKFLOW}: a job on {MACOS_RUNNER} runs {MACOS_COMMANDS:?} (issue #203): {problems:?}"
     );
 }
 
@@ -644,8 +661,8 @@ fn two_parts() -> String {
         "cargo nextest run --no-fail-fast --partition count:${{ matrix.shard }}/2",
     )
     .replace(
-        "    runs-on: macos-latest\n",
-        "    runs-on: macos-latest\n    strategy:\n      matrix:\n        shard: [ 1, 2 ]\n",
+        "    runs-on: macos-15\n",
+        "    runs-on: macos-15\n    strategy:\n      matrix:\n        shard: [ 1, 2 ]\n",
     )
 }
 
@@ -760,16 +777,16 @@ fn the_check_fails_when_a_step_with_a_part_of_the_tests_has_a_condition() {
 #[test]
 fn the_check_fails_when_the_macos_job_has_a_condition() {
     let never = GOOD.replace(
-        "    runs-on: macos-latest\n",
-        "    if: false\n    runs-on: macos-latest\n",
+        "    runs-on: macos-15\n",
+        "    if: false\n    runs-on: macos-15\n",
     );
     assert_eq!(
         macos_problems(&never),
         ["the job macos runs only if: false"]
     );
     let push = GOOD.replace(
-        "    runs-on: macos-latest\n",
-        "    runs-on: macos-latest\n    if: ${{ github.event_name == 'push' }}\n",
+        "    runs-on: macos-15\n",
+        "    runs-on: macos-15\n    if: ${{ github.event_name == 'push' }}\n",
     );
     assert_eq!(
         macos_problems(&push),
@@ -828,8 +845,8 @@ fn the_check_fails_when_a_shell_does_not_stop_at_a_failure() {
     assert_eq!(macos_problems(&with_shell("bash {0}")), both("bash {0}"));
     assert_eq!(macos_problems(&with_shell("pwsh")), both("pwsh"));
     let defaults = GOOD.replace(
-        "    runs-on: macos-latest\n",
-        "    runs-on: macos-latest\n    defaults:\n      run:\n        shell: bash {0}\n",
+        "    runs-on: macos-15\n",
+        "    runs-on: macos-15\n    defaults:\n      run:\n        shell: bash {0}\n",
     );
     let all = [
         doc("bash {0}").replace(

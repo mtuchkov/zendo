@@ -26,15 +26,14 @@ jobs:
     - name: Check the tag against main and Cargo.toml
       run: sh .githooks/release-check.sh "$GITHUB_REF_NAME" origin/main
 
-  # Both macOS targets build on macos-latest; Linux builds on Ubuntu 22.04, so the binaries need
-  # glibc 2.35 or newer (D3 of the plan of issue #190). The macOS binaries are not signed (D2).
-  # The builds run one after the other (`max-parallel: 1`): GitHub has few macOS arm64 runners. It
-  # tries to get a runner for a job at 0, 5 and 10 minutes and cancels the job at 15 minutes
-  # ("not acquired by Runner of type hosted even after multiple attempts"). With both macOS builds
-  # in the queue at the same time, one can take the one runner at the try that the other missed;
-  # the CI of the tests lost a macOS part so (runs 51450570912, 51527565801, 51549073666,
-  # 51557833701). One after the other, each build has the tries of its own window. A build that
-  # gets no runner ends "cancelled" (grey), not green, and the other builds still run.
+  # Both macOS targets build on macos-15 (arm64): x86_64-apple-darwin builds there as a cross
+  # target of rustup. Linux builds on Ubuntu 22.04, so the binaries need glibc 2.35 or newer (D3
+  # of the plan of issue #190). The macOS binaries are not signed (D2). The label is macos-15, not
+  # macos-latest, since 2026-12-24 for runner capacity: from 2026-12-23 GitHub gave macos-latest
+  # no runner for 6 of 22 macOS jobs of the CI of the tests (see .github/workflows/rust.yml).
+  # Running the builds one after the other (`max-parallel: 1`) did not help the CI of the tests,
+  # so the builds run at the same time. A build that gets no runner ends "cancelled" (grey), not
+  # green, and the other builds still run.
   build:
     name: build (${{ matrix.target }})
     needs: check
@@ -42,11 +41,10 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 1
       matrix:
         include:
-        - { target: aarch64-apple-darwin, runner: macos-latest }
-        - { target: x86_64-apple-darwin, runner: macos-latest }
+        - { target: aarch64-apple-darwin, runner: macos-15 }
+        - { target: x86_64-apple-darwin, runner: macos-15 }
         - { target: x86_64-unknown-linux-gnu, runner: ubuntu-22.04 }
         - { target: aarch64-unknown-linux-gnu, runner: ubuntu-22.04-arm }
     env:
