@@ -23,7 +23,11 @@ impl Library {
     /// of the message of the root: each part takes the form of it that it needs (MSG-3).
     pub fn update(&mut self, msg: Msg, now: At) -> Vec<Out> {
         match msg {
-            Msg::News { news, waiting } => self.update(super::news::message(news, waiting), now),
+            Msg::News {
+                news,
+                waiting,
+                held,
+            } => self.update(super::news::message(news, waiting, held), now),
             Msg::Done { op, result } => self.done(op, result, now.local),
             Msg::Loaded {
                 ticket,
@@ -31,15 +35,8 @@ impl Library {
                 gone,
                 waiting,
                 busy,
-            } => {
-                let waits = |path: &Path| waiting.iter().any(|w| w == path);
-                if !self.loaded(ticket, notes, &gone, waits) {
-                    return Vec::new();
-                }
-                self.disk.busy(busy);
-                let again = self.disk.take_again().then(|| self.reload());
-                [Some(Out::Loaded), again].into_iter().flatten().collect()
-            }
+                held,
+            } => self.load_came(ticket, notes, (gone, waiting, busy), held),
             Msg::LoadFailed { ticket, error } => self.load_failed(ticket, &error),
             Msg::Seen(seen) => {
                 // An older look tells the backups nothing (TICKET-1).

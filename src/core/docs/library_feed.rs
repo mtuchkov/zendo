@@ -69,9 +69,12 @@ impl Docs {
                 Vec::new()
             }
         };
+        // A move that the load found goes the way of a move: the editors follow it (TOOLS-16).
         let said = |docs: &mut Self, out: LibraryOut| {
             let editors = into_editors(docs, &out);
-            editors.into_iter().chain(super::loads::said(docs, out))
+            editors
+                .into_iter()
+                .chain(super::moves::library_said(docs, out, at))
         };
         outs.into_iter()
             .flat_map(|out| said(self, out).collect::<Vec<_>>())
@@ -101,7 +104,20 @@ impl Docs {
         } else {
             Vec::new()
         };
-        let outs = self.library.update(Msg::News { news, waiting }, at);
+        // The document of the note pane that write mode holds: the library keeps it open while
+        // its file is gone, and follows its rename (TOOLS-16).
+        let held = self
+            .writes_in(editor::Pass::Screen)
+            .then(|| self.path_in(editor::Pass::Screen).cloned())
+            .flatten();
+        let outs = self.library.update(
+            Msg::News {
+                news,
+                waiting,
+                held,
+            },
+            at,
+        );
         match (load, open) {
             (true, _) => self.loaded(outs, at),
             (_, true) => self.opened(outs, blocks, at),

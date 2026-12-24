@@ -152,7 +152,25 @@ fn keys_moved(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
     version::rename_session_docs(app, old, target);
     tools::moved(app, cmds, old, target);
     find::rename_recent(app, cmds, &ok, &nk);
-    // The undo history and the facts of the file follow it: the old name is free.
+    undo_moved(app, cmds, old, target);
+    events::agent_msg(
+        app,
+        cmds,
+        agent::Msg::Transcript(transcript::Msg::Rename { old: ok, new: nk }),
+    );
+}
+
+/// The file `old` of the document of write mode is `target` now, by a rename from outside: the
+/// choice of the tool `open document` and the undo history follow it (TOOLS-5, UNDO-4).
+pub(crate) fn moved_outside(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
+    tools::moved(app, cmds, old, target);
+    undo_moved(app, cmds, old, target);
+}
+
+/// The undo history and the facts of the file `old` follow it to `target`: the old name is free
+/// (UNDO-4).
+fn undo_moved(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
+    let (ok, nk) = (info::rel(app, old), info::rel(app, target));
     if let Some(facts) = app.state.files.remove(&ok) {
         app.state.files.insert(nk.clone(), facts);
         cmd::save_state(app, cmds);
@@ -160,15 +178,7 @@ fn keys_moved(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
     docs_msg(
         app,
         cmds,
-        docs::Msg::Logs(logs::Msg::Rename {
-            old: ok.clone(),
-            new: nk.clone(),
-        }),
-    );
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Transcript(transcript::Msg::Rename { old: ok, new: nk }),
+        docs::Msg::Logs(logs::Msg::Rename { old: ok, new: nk }),
     );
 }
 

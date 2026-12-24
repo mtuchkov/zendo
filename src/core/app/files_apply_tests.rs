@@ -406,6 +406,7 @@ fn a_load_that_starts_after_a_look_takes_its_change() {
             gone: Vec::new(),
             waiting: Vec::new(),
             busy: Vec::new(),
+            held: None,
         })
     };
     files_apply::docs_msg(&mut app, &mut cmds, loaded(first));

@@ -245,7 +245,7 @@ pub(crate) fn file_op(app: &mut App, cmds: &mut Commands, op: FileOp) {
 
 #[path = "files_moves.rs"]
 mod moves;
-pub(crate) use moves::{file_deleted, file_moved, move_file, note_placed};
+pub(crate) use moves::{file_deleted, file_moved, move_file, moved_outside, note_placed};
 use moves::{undo_move, waits_for_a_move};
 
 #[cfg(test)]

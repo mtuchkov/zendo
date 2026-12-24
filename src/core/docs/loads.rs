@@ -141,8 +141,7 @@ pub(super) fn task_of(asked: library::Asked) -> app::Task {
 /// is each request that the library ends (TICKET-6, TICKET-7). A command of the library goes up as
 /// a command of the group, and what a key did in its field as the words of a field.
 pub(super) fn said(docs: &Docs, out: library::Out) -> Vec<super::Out> {
-    use crate::core::app::Task;
-    use crate::core::docs::library::{Cmd as LibraryCmd, Out};
+    use crate::core::{app::Task, docs::library::Cmd as LibraryCmd, docs::library::Out};
     let cancel =
         |task, ticket: Option<Ticket>| ticket.map(|ticket| super::Out::Cancel { task, ticket });
     match out {
@@ -193,6 +192,7 @@ pub(super) fn said(docs: &Docs, out: library::Out) -> Vec<super::Out> {
         | Out::MadeFolder(_)
         | Out::File(_)
         | Out::Followed { .. }
+        | Out::MovedOutside { .. }
         | Out::Refused { .. }
         | Out::Loaded
         | Out::Watched

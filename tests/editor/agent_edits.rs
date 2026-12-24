@@ -8,11 +8,16 @@ use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::query;
-use zendo::core::app::{CHAT_KEY, Focus, Mode};
+use zendo::core::app::{CHAT_KEY, Focus, Mode, note_tabs};
 use zendo::core::docs::editor;
 use zendo::runtime::platform::Driver as App;
+use zendo::setup::state::load as load_state;
 
 const NOTE: &str = "docs/notes/2026-12-23-flow.md";
+/// The name that the mock agent gives the note on "rename the note".
+const RENAMED: &str = "docs/notes/2026-12-23-flow-renamed.md";
+/// An older note: the newest other document after a delete or a rename of the open one.
+const OTHER: &str = "docs/notes/2026-12-01-other.md";
 /// The line that the mock agent puts after the last bullet of the note.
 const AGENT_LINE: &str = "- WHEN the mock agent proposes a change";
 
@@ -170,54 +175,139 @@ fn notes(root: &Path) -> Vec<(String, String)> {
     all
 }
 
-// FAIL-1, UNDO-13: the agent deletes the note open in write mode with unsaved text; the editor
-// keeps the text, and the end of write mode writes it, so that no text of the user is lost.
+/// The load of the documents has the note `rel` no more, or has it (`there`).
+async fn until_listed(a: &mut App, root: &Path, rel: &str, there: bool) {
+    let path = root.join(rel);
+    until(a, &format!("the documents list {rel}: {there}"), |a| {
+        query::docs(a).titles().iter().any(|(p, _)| *p == path) == there
+    })
+    .await;
+}
+
+// FAIL-1, UNDO-13, TOOLS-16: the agent deletes the note open in write mode with unsaved text; the
+// note stays the open document of the note pane, the editor keeps the text, and the end of write
+// mode writes it, so that no text of the user is lost.
 #[tokio::test]
 async fn an_agent_delete_keeps_the_unsaved_text() {
     let (root, go, mut a) = gated("flow-agent-delete");
+    fs::write(root.join(OTHER), "# Other\n").unwrap();
     asks_and_types(&mut a, &go, "delete the note").await;
     assert!(!root.join(NOTE).exists(), "the mock agent deleted the note");
-    a.tick();
+    until_listed(&mut a, &root, NOTE, false).await;
     assert_eq!(query::docs(&a).writer().mode(), Mode::Write, "write mode");
     assert_eq!(text(&a), "# Flow\n\n- first\n\nThe paragraph. unsaved");
+    assert_eq!(
+        query::docs(&a).library_view().current,
+        query::docs(&a).edit_path(),
+        "the open document is the one of write mode, not the other note"
+    );
     key(&mut a, KeyCode::Esc);
     assert_eq!(query::docs(&a).writer().mode(), Mode::Read);
     assert_eq!(
         notes(&root),
-        [(
-            "2026-12-23-flow.md".to_string(),
-            "# Flow\n\n- first\n\nThe paragraph. unsaved\n".to_string()
-        )],
+        [
+            ("2026-12-01-other.md".to_string(), "# Other\n".to_string()),
+            (
+                "2026-12-23-flow.md".to_string(),
+                "# Flow\n\n- first\n\nThe paragraph. unsaved\n".to_string()
+            )
+        ],
         "the text of the user is in the file"
     );
     let _ = fs::remove_dir_all(&root);
 }
 
-// FAIL-1, FAIL-3, TOOLS-5, TOOLS-16: the agent renames the note open in write mode with unsaved
-// text; the save writes the text into the renamed file and makes no second file, and the open
-// document stays the one that the note pane shows.
+// FAIL-1, FAIL-3, TOOLS-5, TOOLS-16, FILES-87: the agent renames the note open in write mode with
+// unsaved text; write mode follows the rename: the renamed file is the open document, the tool
+// `open document` stays selected, no tab keeps the old name, and the save writes the text into the
+// renamed file and makes no second file. The rename is no move of zendo: no flash says that zendo
+// renamed it, and the state keeps no move of zendo. The mock renames by a new file and a delete of
+// the old one; a rename event of the file system is not tested here.
 #[tokio::test]
-#[ignore = "open question: when the agent renames or deletes the note open in write mode with unsaved text, which document is open? Today the library takes the renamed file, or the newest other note, as the open document (tab row, `open document` tool, the file of a question), while write mode goes on with the old path, and the save makes the old file again beside the renamed one"]
 async fn an_agent_rename_keeps_one_document() {
     let (root, go, mut a) = gated("flow-agent-rename");
+    fs::write(root.join(OTHER), "# Other\n").unwrap();
     asks_and_types(&mut a, &go, "rename the note").await;
-    let renamed = root.join("docs/notes/2026-12-23-flow-renamed.md");
+    let renamed = root.join(RENAMED);
     assert!(renamed.exists(), "the mock agent renamed the note");
-    a.tick();
+    until_listed(&mut a, &root, RENAMED, true).await;
     assert_eq!(text(&a), "# Flow\n\n- first\n\nThe paragraph. unsaved");
     assert_eq!(
-        query::docs(&a).library_view().current,
         query::docs(&a).edit_path(),
-        "the open document is the one of write mode"
+        Some(&renamed),
+        "write mode follows"
     );
+    assert_eq!(
+        query::docs(&a).library_view().current,
+        Some(&renamed),
+        "the renamed file is the open document"
+    );
+    assert!(
+        draw(&mut a, 160, 40)
+            .iter()
+            .any(|r| r.contains("[x] open document")),
+        "the tool stays selected"
+    );
+    let tabs: Vec<String> = note_tabs::tabs(&a).map_or(Vec::new(), |t| {
+        t.docs().iter().map(|d| d.path.clone()).collect()
+    });
+    assert!(
+        !tabs.is_empty() && !tabs.iter().any(|t| t == NOTE),
+        "no tab of the old name: {tabs:?}"
+    );
+    let said = query::status(&a).view().said.unwrap_or_default();
+    assert!(!said.contains("renamed"), "zendo did not rename it: {said}");
     a.save();
+    a.quit();
+    assert!(a.settle_quit(), "the quit");
+    assert!(
+        load_state(&root).moves.is_empty(),
+        "no move that zendo made (FILES-87)"
+    );
     assert_eq!(
         notes(&root),
-        [(
-            "2026-12-23-flow-renamed.md".to_string(),
-            "# Flow\n\n- first\n\nThe paragraph. unsaved\n".to_string()
-        )],
+        [
+            ("2026-12-01-other.md".to_string(), "# Other\n".to_string()),
+            (
+                "2026-12-23-flow-renamed.md".to_string(),
+                "# Flow\n\n- first\n\nThe paragraph. unsaved\n".to_string()
+            )
+        ],
         "one file, with the text of the user"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// UNDO-4, TOOLS-16: the undo history of the note goes with an outside rename: the save from before
+// the rename is undone under the new name, and after the quit no loglet has the old name.
+#[tokio::test]
+async fn an_agent_rename_takes_the_undo_history_along() {
+    let (root, go, mut a) = gated("flow-agent-rename-undo");
+    a.focus_on(Focus::Note);
+    draw(&mut a, 160, 40);
+    key(&mut a, KeyCode::Char('i'));
+    a.editor(editor::Msg::Cursor { row: 4, col: 14 });
+    typ(&mut a, " X");
+    a.save();
+    a.focus_on(Focus::Claude);
+    typ(&mut a, "rename the note");
+    key(&mut a, KeyCode::Enter);
+    a.focus_on(Focus::Note);
+    fs::write(&go, "").unwrap();
+    until_listed(&mut a, &root, RENAMED, true).await;
+    assert_eq!(query::docs(&a).edit_path(), Some(&root.join(RENAMED)));
+    ctrl(&mut a, 'z');
+    assert_eq!(
+        text(&a),
+        "# Flow\n\n- first\n\nThe paragraph.",
+        "the save is undone"
+    );
+    a.quit();
+    assert!(a.settle_quit(), "the quit");
+    let logs = fs::read_to_string(root.join(".zendo/db.log.json")).unwrap_or_default();
+    assert!(
+        logs.contains(RENAMED) && !logs.contains(&format!("\"{NOTE}\"")),
+        "the loglet has the new name only: {logs}"
     );
     let _ = fs::remove_dir_all(&root);
 }

@@ -11,7 +11,7 @@ use crate::core::shared::disk::{Seen, Stamp, StructureNow};
 use crate::core::shared::find_grep;
 use crate::core::shared::note::Note;
 use crate::core::shared::tree as docs_tree;
-use crate::core::shared::{BaseHash, Visible};
+use crate::core::shared::{BaseHash, Ticket, Visible};
 use crate::core::{app, docs, shared as core_shared};
 use crate::testing;
 use crate::text::editor::SPARE_FROM;
@@ -56,6 +56,7 @@ fn a_load_keeps_the_text_that_waits_for_its_write() {
             gone: vec![],
             waiting: vec![],
             busy: vec![],
+            held: None,
         }),
         testing::now(),
     );
@@ -73,6 +74,7 @@ fn a_load_keeps_the_text_that_waits_for_its_write() {
             gone: vec![],
             waiting: vec![],
             busy: vec![],
+            held: None,
         }),
         testing::now(),
     );
@@ -84,6 +86,7 @@ fn a_load_keeps_the_text_that_waits_for_its_write() {
             gone: vec![],
             waiting: vec![],
             busy: vec![],
+            held: None,
         }),
         testing::now(),
     );
@@ -148,6 +151,7 @@ fn a_change_outside_reaches_the_editor() {
             gone: vec![],
             waiting: vec![],
             busy: vec![],
+            held: None,
         }),
         testing::now(),
     );
@@ -197,6 +201,7 @@ fn a_write_holds_the_whole_text_of_its_file() {
             gone: vec![],
             waiting: vec![],
             busy: vec![],
+            held: None,
         }),
         testing::now(),
     );
@@ -253,6 +258,7 @@ fn the_merge_of_a_change_from_outside_keeps_its_base() {
             gone: vec![],
             waiting: vec![],
             busy: vec![],
+            held: None,
         }),
         testing::now(),
     );
@@ -362,6 +368,7 @@ fn an_own_write_is_no_busy_read() {
             gone: vec![],
             waiting: vec![],
             busy: vec![],
+            held: None,
         }),
         testing::now(),
     );
@@ -436,6 +443,7 @@ fn load_with(d: &mut Docs, gone: Vec<PathBuf>, busy: Vec<PathBuf>) -> Vec<Out> {
             gone,
             waiting: vec![],
             busy,
+            held: None,
         }),
         testing::now(),
     )
@@ -517,6 +525,7 @@ fn a_new_note_of_a_failed_write_is_not_gone() {
             gone: vec![],
             waiting: vec![],
             busy: vec![],
+            held: None,
         }),
         testing::now(),
     );
@@ -721,6 +730,7 @@ fn a_load_that_cannot_look_keeps_the_mark_of_a_failed_write() {
             gone: vec![],
             waiting: vec![],
             busy: vec![],
+            held: None,
         }),
         testing::now(),
     );
@@ -763,6 +773,18 @@ fn a_written_text_ends_the_writes_asked_before_it() {
     );
 }
 
+/// The documents of the load `ticket` with no write that waits and no busy read.
+fn loaded_msg(ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf>) -> Msg {
+    Msg::Library(FilesMsg::Loaded {
+        ticket,
+        notes,
+        gone,
+        waiting: vec![],
+        busy: vec![],
+        held: None,
+    })
+}
+
 // WRITE-7, TICKET-1 (S76-17, B4A-5): only the newest load marks the file of a failed write: an
 // older load that found the file changes no mark, and a newer one that could not look at it keeps
 // the mark that it had.
@@ -791,13 +813,7 @@ fn only_the_newest_load_marks_the_file_of_a_failed_write() {
     );
     let ticket = load(&mut d);
     d.update(
-        Msg::Library(FilesMsg::Loaded {
-            ticket,
-            notes: vec![],
-            gone: vec![path.clone()],
-            waiting: vec![],
-            busy: vec![],
-        }),
+        loaded_msg(ticket, vec![], vec![path.clone()]),
         testing::now(),
     );
     assert_eq!(
@@ -810,25 +826,10 @@ fn only_the_newest_load_marks_the_file_of_a_failed_write() {
     );
     let (older, newer) = (load(&mut d), load(&mut d));
     d.update(
-        Msg::Library(FilesMsg::Loaded {
-            ticket: older,
-            notes: vec![note("/r/docs/notes/a.md", "disk\n")],
-            gone: vec![],
-            waiting: vec![],
-            busy: vec![],
-        }),
+        loaded_msg(older, vec![note("/r/docs/notes/a.md", "disk\n")], vec![]),
         testing::now(),
     );
-    d.update(
-        Msg::Library(FilesMsg::Loaded {
-            ticket: newer,
-            notes: vec![],
-            gone: vec![],
-            waiting: vec![],
-            busy: vec![],
-        }),
-        testing::now(),
-    );
+    d.update(loaded_msg(newer, vec![], vec![]), testing::now());
     assert_eq!(
         d.writes
             .unsaved()
@@ -1725,6 +1726,7 @@ fn the_group_gives_the_tree_the_open_document_and_the_notes() {
             gone: vec![],
             waiting: vec![],
             busy: vec![],
+            held: None,
         }),
         testing::now(),
     );
@@ -2059,6 +2061,7 @@ fn facts_of_the_library_and_the_others_have_no_plain_form(path: PathBuf, text: S
             gone: vec![],
             waiting: vec![],
             busy: vec![],
+            held: None,
         },
         FilesMsg::Saved {
             path: path.clone(),

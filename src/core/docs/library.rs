@@ -206,14 +206,17 @@ impl Library {
 
     /// The answer to `reload`: `loaded` is sorted, the newest first, and `gone` are the files
     /// from outside the notes folder that are there no more. A document whose write waits keeps
-    /// the text of the model: the disk has it later. False for an answer that is old.
+    /// the text of the model: the disk has it later. `held`: the document that write mode holds,
+    /// which stays open while its file is gone, and follows a new note with its text, a rename
+    /// from outside (TOOLS-16). None for an answer that is old; else the move that it found.
     fn loaded(
         &mut self,
         ticket: Ticket,
         mut loaded: Vec<Note>,
-        gone: &[PathBuf],
+        (gone, held): (&[PathBuf], Option<&Path>),
         waits: impl Fn(&Path) -> bool,
-    ) -> bool {
+    ) -> Option<Option<Out>> {
+        let renamed = self.renamed_held(held, &loaded);
         let mine: Vec<Note> = self
             .notes()
             .iter()
@@ -224,7 +227,7 @@ impl Library {
         loaded.extend(mine);
         loaded.sort_by_key(|n| Reverse(n.modified));
         if !self.notes.resolve(ticket, loaded) {
-            return false;
+            return None;
         }
         self.load_failed = false;
         // The open document stays, also while it has no version in the session (FILES-40).
@@ -236,10 +239,57 @@ impl Library {
         let first = mem::take(&mut self.first) && self.current.is_none() && self.opening.is_none();
         let known =
             |p: &PathBuf| self.extra.contains(p) || self.notes().iter().any(|n| &n.path == p);
-        if first || self.current.as_ref().is_some_and(|p| !known(p)) {
+        let held = held.filter(|p| self.current.as_deref() == Some(*p));
+        if first || self.current.as_ref().is_some_and(|p| !known(p)) && held.is_none() {
             self.current = self.notes().first().map(|n| n.path.clone());
         }
-        true
+        Some(renamed.map(|(old, target)| {
+            self.moved(&old, &target);
+            Out::MovedOutside { old, target }
+        }))
+    }
+
+    /// The note that the file of the open document `held` became: the load has no file of that
+    /// name, and has one new note, which the library did not know, with the text of that
+    /// document, which is not empty (TOOLS-16). The old name and the new one; none for two such
+    /// notes, an empty text or a rename with an edit: the document stays as after a delete.
+    fn renamed_held(&self, held: Option<&Path>, loaded: &[Note]) -> Option<(PathBuf, PathBuf)> {
+        let old = held.filter(|p| self.current.as_deref() == Some(*p))?;
+        let text = self.notes().iter().find(|n| n.path == old)?.body();
+        let known = |p: &Path| self.notes().iter().any(|n| n.path == p);
+        if text.trim().is_empty() || loaded.iter().any(|n| n.path == old) {
+            return None;
+        }
+        let mut copies = loaded
+            .iter()
+            .filter(|n| !known(&n.path) && n.body() == text);
+        match (copies.next(), copies.next()) {
+            (Some(n), None) => Some((old.to_path_buf(), n.path.clone())),
+            _ => None,
+        }
+    }
+
+    /// The documents of the load `ticket` came: the paths that are `gone`, that keep the text of
+    /// the model (`waiting`), whose read a second zendo held (`busy`), and the document that write
+    /// mode holds (`held`). A move that the load found goes first: the editors follow it before
+    /// they take the load (TOOLS-16).
+    fn load_came(
+        &mut self,
+        ticket: Ticket,
+        notes: Vec<Note>,
+        (gone, waiting, busy): (Vec<PathBuf>, Vec<PathBuf>, Vec<PathBuf>),
+        held: Option<PathBuf>,
+    ) -> Vec<Out> {
+        let waits = |path: &Path| waiting.iter().any(|w| w == path);
+        let Some(moved) = self.loaded(ticket, notes, (&gone, held.as_deref()), waits) else {
+            return Vec::new();
+        };
+        self.disk.busy(busy);
+        let again = self.disk.take_again().then(|| self.reload());
+        [moved, Some(Out::Loaded), again]
+            .into_iter()
+            .flatten()
+            .collect()
     }
 
     /// The answer to `reload` when the notes folder cannot be read: the documents stay as they

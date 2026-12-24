@@ -15,10 +15,12 @@ use std::path::{Path, PathBuf};
 #[derive(Clone, Debug)]
 pub enum Msg {
     /// A news of the runtime (COMP-6); `waiting`: the paths whose write waits, which a load leaves
-    /// out of its documents with the reads that a second zendo held.
+    /// out of its documents with the reads that a second zendo held; `held`: the document of the
+    /// note pane that write mode holds (TOOLS-16).
     News {
         news: News,
         waiting: Vec<PathBuf>,
+        held: Option<PathBuf>,
     },
     /// A new file or folder from the tree (FILES-17); `works`: a worktree view shows, and the agent
     /// of its worktree answers now, so a popup asks first (FILES-37); `at`: the folder of the
@@ -111,13 +113,15 @@ pub enum Msg {
     /// The documents of load `ticket` came, and the paths that are gone; `waiting`: the documents
     /// that keep the text of the model, whose writes wait (the docs group gives them) or whose
     /// read was busy; `busy`: the reads that a second zendo held, which a look reads again when
-    /// its write ends (S71-27, S73-6).
+    /// its write ends (S71-27, S73-6); `held`: the document of the note pane that write mode
+    /// holds, which stays open while its file is gone and follows a rename (TOOLS-16).
     Loaded {
         ticket: Ticket,
         notes: Vec<Note>,
         gone: Vec<PathBuf>,
         waiting: Vec<PathBuf>,
         busy: Vec<PathBuf>,
+        held: Option<PathBuf>,
     },
     /// The load of the documents failed, with the reason.
     LoadFailed {

@@ -29,7 +29,14 @@ fn twins() -> (Library, Library, Ticket) {
 
 /// The news `news` for `library` at the time of the test, with the paths that wait `waiting`.
 fn told(library: &mut Library, news: News, waiting: Vec<PathBuf>) -> Vec<Out> {
-    library.update(Msg::News { news, waiting }, testing::now())
+    library.update(
+        Msg::News {
+            news,
+            waiting,
+            held: None,
+        },
+        testing::now(),
+    )
 }
 
 /// The documents of the load `ticket`: each path with its text.

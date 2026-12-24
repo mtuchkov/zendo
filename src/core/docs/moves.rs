@@ -355,6 +355,10 @@ impl Docs {
                 self.moving.answered(old, target);
                 self.follow_writes(old.clone(), target.clone(), at);
             }
+            // A rename from outside: the editors, the writes and the visit follow (TOOLS-16).
+            library::Out::MovedOutside { old, target } => {
+                self.follow(old.clone(), target.clone(), true, at);
+            }
             _ => {}
         }
         effect

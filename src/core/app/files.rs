@@ -50,6 +50,7 @@ pub(crate) fn notes_loaded(
             gone: gone.to_vec(),
             waiting: busy.clone(),
             busy,
+            held: None,
         }),
     );
 }

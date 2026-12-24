@@ -21,15 +21,16 @@ impl News {
 
 /// The message that the news `news` of the runtime is; `waiting`: the paths whose write waits,
 /// which a load leaves out of its documents with the reads that a second zendo held. The blocks of
-/// an open are for the editor: the group takes them first (`News::take_blocks`).
-pub(super) fn message(news: News, waiting: Vec<PathBuf>) -> Msg {
+/// an open are for the editor: the group takes them first (`News::take_blocks`). `held`: the
+/// document of the note pane that write mode holds, for a load (TOOLS-16).
+pub(super) fn message(news: News, waiting: Vec<PathBuf>, held: Option<PathBuf>) -> Msg {
     match news {
         News::Loaded {
             ticket,
             notes,
             gone,
             busy,
-        } => loaded(ticket, notes, gone, busy, waiting),
+        } => loaded(ticket, notes, gone, busy, (waiting, held)),
         News::Opened {
             ticket,
             path,
@@ -79,7 +80,7 @@ fn loaded(
     notes: Vec<Note>,
     gone: Vec<PathBuf>,
     busy: Vec<PathBuf>,
-    mut waiting: Vec<PathBuf>,
+    (mut waiting, held): (Vec<PathBuf>, Option<PathBuf>),
 ) -> Msg {
     waiting.extend(busy.iter().cloned());
     Msg::Loaded {
@@ -88,6 +89,7 @@ fn loaded(
         gone,
         waiting,
         busy,
+        held,
     }
 }
 

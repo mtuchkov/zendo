@@ -18,6 +18,11 @@ pub(crate) fn library_said(app: &mut App, cmds: &mut Commands, out: Out) {
             super::tree::moved_here(app, cmds, &old, &target);
             apply::file_moved(app, cmds, &old, &target, done)
         }
+        // A rename from outside of the document of write mode: the docs group followed it; the
+        // choice of the tool `open document` and the undo history follow it (TOOLS-5, UNDO-4).
+        // It is no move of zendo: no pair in the tree, no thread, history of places or flash
+        // follows (FILES-87, PROFILE-10, HIST-8).
+        Out::MovedOutside { old, target } => apply::moved_outside(app, cmds, &old, &target),
         Out::MadeFile(path) => apply::file_made(app, cmds, path),
         Out::Request(Request::OpenFile(path)) => files::open_file(app, cmds, path),
         Out::Request(Request::OpenInTab { path, line }) => {

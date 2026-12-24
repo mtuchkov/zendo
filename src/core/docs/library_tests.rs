@@ -57,7 +57,7 @@ fn load(f: &mut Library, ask: Out) {
     let mut notes = notes::load_all(&dir, &dir.join(".locks")).unwrap();
     notes.extend(extra.iter().filter_map(|p| notes::load(p).ok()));
     let gone: Vec<PathBuf> = extra.into_iter().filter(|p| !p.exists()).collect();
-    assert!(f.loaded(ticket, notes, &gone, |_| false));
+    assert!(f.loaded(ticket, notes, (&gone, None), |_| false).is_some());
 }
 
 fn key(code: KeyCode) -> KeyEvent {
@@ -131,11 +131,15 @@ fn a_late_answer_of_an_old_request_does_not_show() {
         )]
     };
     assert!(
-        !f.loaded(old, note("old answer"), &[], |_| false),
+        f.loaded(old, note("old answer"), (&[], None), |_| false)
+            .is_none(),
         "an old answer is discarded"
     );
     assert_eq!(f.notes().len(), 2, "the list is as before");
-    assert!(f.loaded(latest, note("latest answer"), &[], |_| false));
+    assert!(
+        f.loaded(latest, note("latest answer"), (&[], None), |_| false)
+            .is_some()
+    );
     assert_eq!(
         f.notes().iter().map(|n| n.body()).collect::<Vec<_>>(),
         ["latest answer"]
@@ -163,12 +167,103 @@ fn a_load_keeps_the_text_of_a_write_that_waits() {
         ),
     ];
     let waits = |p: &Path| p == a || p == new;
-    assert!(f.loaded(ticket, disk, &[], waits));
+    assert!(f.loaded(ticket, disk, (&[], None), waits).is_some());
     assert_eq!(f.text_of(&a).as_deref(), Some("# A\n\nmine"));
     assert_eq!(
         (f.notes().len(), f.text_of(&new).as_deref()),
         (3, Some("# New"))
     );
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// A load of the files of `docs/` now, each as it is on the disk, for the library `f`.
+fn load_held(f: &mut Library, root: &Path, held: &Path) -> Option<Option<Out>> {
+    let Out::Load { ticket, .. } = f.reload() else {
+        panic!("a load")
+    };
+    let notes = notes::load_all(&root.join("docs"), &root.join("docs/.locks")).unwrap();
+    f.loaded(ticket, notes, (&[], Some(held)), |_| false)
+}
+
+// TOOLS-16: the file of the document that write mode holds is gone from a load: the document stays
+// the open one, not the newest other note.
+#[test]
+fn a_held_document_stays_open_while_its_file_is_gone() {
+    let (root, mut f) = repo("held-gone");
+    let a = root.join("docs/a.md");
+    open_now(&mut f, a.clone());
+    fs::remove_file(&a).unwrap();
+    assert_eq!(load_held(&mut f, &root, &a), Some(None), "no move");
+    assert_eq!(f.current(), Some(&a));
+    let _ = fs::remove_dir_all(&root);
+}
+
+// TOOLS-16: the file of the document that write mode holds has a new name from outside: a load
+// with no file of the old name and a new note with its text moves the open document there, and
+// tells the move.
+#[test]
+fn a_held_document_follows_a_rename_from_outside() {
+    let (root, mut f) = repo("held-renamed");
+    let (a, c) = (root.join("docs/a.md"), root.join("docs/c.md"));
+    open_now(&mut f, a.clone());
+    fs::write(&c, fs::read_to_string(&a).unwrap()).unwrap();
+    fs::remove_file(&a).unwrap();
+    assert_eq!(
+        load_held(&mut f, &root, &a),
+        Some(Some(Out::MovedOutside {
+            old: a.clone(),
+            target: c.clone(),
+        }))
+    );
+    assert_eq!(f.current(), Some(&c));
+    assert!(f.notes().iter().all(|n| n.path != a));
+    let _ = fs::remove_dir_all(&root);
+}
+
+// TOOLS-16: two new notes with the text of the held document are no rename: the document stays
+// open under its old name, as after a delete.
+#[test]
+fn two_copies_of_a_held_document_are_no_rename() {
+    let (root, mut f) = repo("held-two-copies");
+    let a = root.join("docs/a.md");
+    open_now(&mut f, a.clone());
+    let text = fs::read_to_string(&a).unwrap();
+    fs::write(root.join("docs/c.md"), &text).unwrap();
+    fs::write(root.join("docs/d.md"), &text).unwrap();
+    fs::remove_file(&a).unwrap();
+    assert_eq!(load_held(&mut f, &root, &a), Some(None), "no move");
+    assert_eq!(f.current(), Some(&a));
+    let _ = fs::remove_dir_all(&root);
+}
+
+// TOOLS-16: a new note with another text than the held document is no rename, also when the old
+// file is gone: a rename with an edit stays open under its old name, as after a delete.
+#[test]
+fn a_rename_with_an_edit_is_no_rename() {
+    let (root, mut f) = repo("held-renamed-edited");
+    let a = root.join("docs/a.md");
+    open_now(&mut f, a.clone());
+    let text = fs::read_to_string(&a).unwrap();
+    fs::write(root.join("docs/c.md"), format!("{text}more\n")).unwrap();
+    fs::remove_file(&a).unwrap();
+    assert_eq!(load_held(&mut f, &root, &a), Some(None), "no move");
+    assert_eq!(f.current(), Some(&a));
+    let _ = fs::remove_dir_all(&root);
+}
+
+// TOOLS-16: a held document with no text has no rename: each new empty file would match it.
+#[test]
+fn an_empty_held_document_has_no_rename() {
+    let (root, mut f) = repo("held-empty");
+    let a = root.join("docs/a.md");
+    fs::write(&a, "").unwrap();
+    let ask = f.reload();
+    load(&mut f, ask);
+    open_now(&mut f, a.clone());
+    fs::write(root.join("docs/c.md"), "").unwrap();
+    fs::remove_file(&a).unwrap();
+    assert_eq!(load_held(&mut f, &root, &a), Some(None), "no move");
+    assert_eq!(f.current(), Some(&a));
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -668,7 +763,7 @@ fn a_load_of_before_the_open_keeps_the_opened_file() {
     let ask = f.open(root.join("code.rs"), Instant::now());
     let late = answer(&mut f, ask);
     let notes = notes::load_all(&dir, &dir.join(".locks")).unwrap();
-    let _ = f.loaded(early, notes, &[], |_| false);
+    let _ = f.loaded(early, notes, (&[], None), |_| false);
     if let Some(ask) = late {
         load(&mut f, ask);
     }
@@ -998,6 +1093,7 @@ fn answer_load(f: &mut Library, ticket: Ticket, (waiting, busy): (Vec<PathBuf>, 
         gone,
         waiting,
         busy,
+        held: None,
     };
     f.update(loaded, testing::now());
 }
@@ -1084,6 +1180,7 @@ fn a_load_that_waits_takes_the_next_one() {
             gone: Vec::new(),
             waiting: Vec::new(),
             busy: Vec::new(),
+            held: None,
         },
         testing::now(),
     );

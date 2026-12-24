@@ -58,6 +58,11 @@ pub enum Out {
     MadeFolder(PathBuf),
     /// Ask the runtime for an operation on a file; its answer comes as a message.
     File(FileOp),
+    /// The file `old` of the document that write mode holds is `target` now, by a rename from
+    /// outside zendo: the open document followed it, and the editors and the writes follow it
+    /// too. It is no move of zendo: the tree, the threads and the histories keep it as a delete
+    /// and a new file (TOOLS-16, FILES-87).
+    MovedOutside { old: PathBuf, target: PathBuf },
     /// The move of `old` to `target` that the model asked for is done: the editors and the writes
     /// that wait follow the file now, and the runtime can forget the old name (S76-26).
     Followed { old: PathBuf, target: PathBuf },
