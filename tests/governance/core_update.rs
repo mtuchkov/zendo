@@ -668,22 +668,67 @@ fn a_child_has_the_files_that_it_includes() {
     );
 }
 
-/// The folder whose files hold the `impl` blocks of a model of the component `c`: `src/core/app`
-/// for the root, the folder of a component in the `x/mod.rs` layout, else the folder that holds
-/// its file `x.rs` and its folder `x/`.
-fn folder_of(c: &str) -> PathBuf {
+/// The module after `core` of the component `c`: `app` for the root.
+fn module_of_component(c: &str) -> Vec<String> {
     if c == "root" {
-        return PathBuf::from("src/core/app");
-    }
-    let module = pillars::module_of(c);
-    let path = module
-        .iter()
-        .fold(PathBuf::from("src/core"), |at, m| at.join(m));
-    if path.join("mod.rs").is_file() {
-        path
+        vec!["app".to_string()]
     } else {
-        path.parent().map_or(path.clone(), Path::to_path_buf)
+        pillars::module_of(c)
     }
+}
+
+/// The files of the component of the module `module` under `core`, as `child` gives them: its
+/// file `x.rs` or `x/mod.rs`, the files that it includes with `#[path]`, and the files of its
+/// folder `x/`. In the layout `x.rs` + `x/`, the folder that holds `x.rs` holds the files of its
+/// siblings too, and they are no file of the component.
+fn files_of(core: &Path, module: &[String]) -> Vec<PathBuf> {
+    let Some((c, group)) = module.split_last() else {
+        return Vec::new();
+    };
+    let folder = group.iter().fold(core.to_path_buf(), |at, m| at.join(m));
+    child(group, &folder, c).1
+}
+
+// COMP-11 (#363, review F-1 of the door parents): the doors of a parent are read in the files of
+// its component alone. In the layout `library.rs` + `library/`, the folder of the component holds
+// its siblings too, and a struct of the same name in a sibling (`find::list::Library`) opens no
+// door of the model `Library`.
+#[test]
+fn a_type_of_the_same_name_in_a_sibling_is_no_door() {
+    let dir = test_folder::own(
+        env::temp_dir().join(format!("zendo-door-sibling-{}", test_folder::tag())),
+    );
+    let _ = fs::remove_dir_all(&dir);
+    let files = [
+        (
+            "docs/library.rs",
+            "pub(crate) mod ops;\npub struct Library { open: bool }\nimpl Library { pub fn update(&mut self, msg: Msg) {} }\n",
+        ),
+        (
+            "docs/library/ops.rs",
+            "impl super::Library { pub(super) fn moved(&mut self) {} }\n",
+        ),
+        ("docs/find.rs", "mod list;\npub struct Find;\n"),
+        (
+            "docs/find/list.rs",
+            "pub(super) struct Library { pub(super) recent: u8 }\nimpl Library { pub(super) fn take(&mut self) {} }\n",
+        ),
+    ];
+    for (name, text) in files {
+        let path = dir.join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    let module = ["docs".to_string(), "library".to_string()];
+    let found = doors::of_these(files_of(&dir, &module), "Library");
+    let _ = fs::remove_dir_all(&dir);
+    assert_eq!(
+        found,
+        [format!(
+            "{}: fn moved",
+            dir.join("docs/library/ops.rs").display()
+        )]
+    );
 }
 
 #[test]
@@ -693,14 +738,19 @@ fn the_parents_open_no_door_into_their_children() {
     // child. The fields of a parent that are not private, and its functions that are not private
     // and give a `&mut` or take `&mut self`, other than `update`, are the baseline `parent_doors`
     // of tests/core-baseline.toml; it only goes down.
-    // Each file of the core is read for each parent: an `impl` of a parent can be in any file of
-    // its module tree (S13C-1).
     // The parents come from the groups and the holders of the graph of the app (#363): each model
-    // that holds a model of another component; the files of each are those of its component.
+    // that holds a model of another component. The files of the component of each parent are
+    // read (`files_of`): an `impl` of a parent can be in any file of its module tree (S13C-1),
+    // and a type of the same name in a sibling component (`find::list::Library`) is no parent.
     let graph = app_graph::app();
     let found: Vec<String> = app_graph::parent_models(&graph)
         .iter()
-        .flat_map(|(component, parent)| doors::of_the_files(&folder_of(component), parent))
+        .flat_map(|(component, parent)| {
+            doors::of_these(
+                files_of(Path::new("src/core"), &module_of_component(component)),
+                parent,
+            )
+        })
         .collect();
     let text = fs::read_to_string("tests/core-baseline.toml").unwrap();
     let table: toml::Table = text.parse().unwrap();

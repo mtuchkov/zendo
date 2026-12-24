@@ -31,6 +31,11 @@ struct Doors<'a> {
 pub fn of_the_files(dir: &Path, parent: &str) -> Vec<String> {
     let mut files = Vec::new();
     super::sources(dir, &mut files);
+    of_these(files, parent)
+}
+
+/// The doors of `parent` in `files`, the files of its component (`files_of` of `core_update.rs`).
+pub fn of_these(mut files: Vec<PathBuf>, parent: &str) -> Vec<String> {
     files.sort();
     let declares = |file: &&PathBuf| {
         fs::read_to_string(file)
