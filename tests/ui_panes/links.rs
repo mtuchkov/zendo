@@ -984,3 +984,60 @@ async fn a_wheel_turn_that_scrolls_nothing_keeps_the_click() {
     assert_eq!(a.clip(), None, "a click copies nothing");
     let _ = fs::remove_dir_all(&root);
 }
+
+// LINK-1, LINK-2, LINK-7, TABS-11 (seam 4 of the flows): the answer of the mock agent names a file
+// at a line while the user writes in the note with unsaved text; a ctrl-click on it in the
+// transcript opens the file at the line in a tab, and the tab that the user leaves saves the text
+// of the user in its note.
+#[tokio::test]
+async fn a_link_of_the_agent_opens_from_write_mode_and_keeps_the_text() {
+    let root = scratch("agent-link-write", "# N\n\nThe text.\n");
+    let mut cfg = common::config(&root);
+    cfg.agent_env
+        .vars
+        .insert("ZENDO_MOCK_REPLY".into(), "look at src/a.rs:30 now".into());
+    let mut a = App::new(cfg).unwrap();
+    // The clock of the driver stands: no autosave writes the text of the user before the link.
+    a.freeze();
+    a.open_file(root.join("docs/notes/n.md"));
+    a.open_panel();
+    a.focus_on(Focus::Claude);
+    common::typ(&mut a, "where is f30");
+    key(&mut a, KeyCode::Enter);
+    a.focus_on(Focus::Note);
+    draw(&mut a, 160, 40);
+    key(&mut a, KeyCode::Char('i'));
+    a.editor(editor::Msg::Cursor { row: 2, col: 9 });
+    common::typ(&mut a, " Mine.");
+    common::until(&mut a, "the end of the answer", |a| {
+        query::agent(a)
+            .threads()
+            .get(&session_key(0))
+            .is_some_and(|t| t.busy.is_none() && !t.items.is_empty())
+    })
+    .await;
+    follow_out(&mut a);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write, "write mode");
+    assert_eq!(
+        fs::read_to_string(root.join("docs/notes/n.md")).unwrap(),
+        "# N\n\nThe text.\n",
+        "the text of the user is not saved yet"
+    );
+    let at = spot(&mut a, "look at src/a.rs:30", 10);
+    click(&mut a, at, KeyModifiers::CONTROL);
+    assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
+    assert_eq!(line(&a), 30, "the line of the link");
+    let tabs: Vec<String> = note_tabs::tabs(&a)
+        .unwrap()
+        .docs()
+        .iter()
+        .map(|d| d.path.clone())
+        .collect();
+    assert_eq!(tabs, ["docs/notes/n.md", "src/a.rs"], "a tab of the file");
+    assert_eq!(
+        fs::read_to_string(root.join("docs/notes/n.md")).unwrap(),
+        "# N\n\nThe text. Mine.\n",
+        "the text of the user is in its note"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
