@@ -16,6 +16,42 @@ place where two subsystems meet has one owner and one description.
 | 3. Seams | Seven flows between subsystems, each with one owner | The descriptions: any time. The code: after step C5 |
 | 4. Test by hand | The user walks the seven flows, once | All refactoring of parts 2 and 3 is done |
 
+## Target principles
+
+The user approved these principles on 2026-12-24. Each step of the plan moves the code toward them.
+
+1. **The core decides, the runtime does** (ADR 0028). The core holds the model, `update` and the
+   view, and does no IO. It asks for an effect with a `Cmd`. The runtime returns the result as a
+   `Msg` with a ticket, and the core applies it only while the model waits for it (TICKET-1).
+2. **Dependencies point down** (ADR 0049): `root → runtime → core → base` and
+   `runtime → platform → base`. The compiler, not a test that reads source text, catches a wrong
+   dependency. The root assembles the app: `main`, the mocks, doctor, the build values.
+3. **Pure shared code lies at the bottom.** Base holds what several layers need, and touches no
+   disk, network or process: the vocabulary of types, the text algorithms, the keys. A module that
+   does both is split, as the clipboard was.
+4. **Layers talk through a narrow interface.** The runtime sees the messages, the commands, the
+   value types, the read-only queries and `init` of the core. The model is closed (ADR 0048). All
+   other items of the core are visible only inside the core crate.
+5. **A decision lives with its data** (ADR 0048). A component reads the data of another component
+   through a `pub fn`, but does not decide for it. The root passes messages on and decides nothing.
+6. **The core is built of TEA components.** Each component has its own model, messages, `update`
+   and view. A component does not name its parent or a sibling. When it needs a change in a
+   sibling, it returns an out-message, and the common parent decides which child gets it.
+7. **Pillars change without knowing each other.** Three pillars, documents, agent and code
+   navigation, stand on the screen. Machine setup and media are plain modules. A pillar names no
+   other pillar.
+8. **Pillars meet only in seams.** A module of `seams/` makes each decision that needs the data of
+   two pillars, and each of the seven flows has one owner. A pillar gives out messages, events,
+   facts and a view function.
+9. **The runtime of a pillar translates, the platform executes.** The platform reads and writes
+   files, starts processes, and runs the terminal and the event loop. The runtime of a pillar knows
+   what a command of the core means and translates it into calls of the platform. The platform
+   names neither the core nor a pillar; where it needs code above it, it declares a trait that the
+   pillar implements.
+
+Steps K1 and R1 come from the user's word of 2026-12-24, so that these principles hold with no
+exception.
+
 ## Decisions for the user
 
 D1 and D2 are enough to start. D7 is needed before S2.
@@ -141,10 +177,16 @@ Each step is one pull request, stacked on the one before, that leaves zendo work
   from the runtime reaches a `pub(crate)` item.
   *Follow-up from C3:* base takes crossterm through ratatui for its key types, and with it rustix,
   libc and mio (its clippy file forbids their calls); key and mouse types of zendo in base, converted
-  in the runtime at `Msg::Key`, and `ratatui-core` would drop them.
+  in the runtime at `Msg::Key`, and `ratatui-core` would drop them. Step K1 does it.
 - **C5. `zendo-core` and `zendo-runtime`.** Pure `git mv`, in two pull requests. The root re-exports
   the old names, so the tests in `tests/` (630 uses of `zendo::core`) do not change.
   *Done when* the full CI, the install script and the performance check pass.
+- **K1. Own key types in base** (after C5; it may run with C6). Base defines plain key, modifier
+  and mouse types of zendo, with no dependency. The conversion from the events of crossterm moves
+  into the runtime: one seam function where the terminal is read. The keymap and the input of the
+  core use the own types. crossterm, and any type of ratatui that pulls it in, leaves the
+  dependencies of base. The dependency guard of base checks the transitive crates too: no rustix,
+  libc, mio or signal-hook. *Done when* base builds with no crossterm in its dependency tree.
 - **C6. Remove the checks of the layers.** For each source check: write the mistake that it catches,
   see whether the build or clippy fails without the check, and only then delete it. Crates replace
   only the checks between layers: a part of `core_source` and of `tea_demo_source`, about 1,500 to
@@ -252,7 +294,12 @@ subsystems out. The root collects the facts and sends the messages.
   what a pillar offers. Then the large removal: `app_graph`, `core_update`, the rest of
   `core_source`, `pillars` and `wrappers` are the candidates, with `graph_changes` about 20,000 lines
   together with C6. Delete each with the proof of C6, or by a decision that its number helps nobody. If a pillar needs more than about 30 names, its seams are not finished.
-- **P1. The platform crate** (after S6, with S8). Count the pairs of `graph_platform_to_pillar` that
+- **R1. Ratchets to zero** (after S6, before P1). Bring `graph_decisions_outside_owner`,
+  `tea_components_without_shape` and `parent_doors` to 0. Each fix is a real change: a decision
+  moves to its data, a component gets its full shape, a door closes through a message or a query.
+  Then the three keys leave the baselines, and their checks are strict. *Done when* the three keys
+  are 0 and strict.
+- **P1. The platform crate** (after S6 and R1, with S8). Count the pairs of `graph_platform_to_pillar` that
   are left after the seams. Move each dispatcher that still names a pillar (`perform`, `services`,
   `sink`, `sources`, `exit`, `terminal`, `writer`, `tree_watch`) out of `src/runtime/platform` into
   the runtime part of its pillar or into the root. Where a pair remains, the platform owns a trait
@@ -268,7 +315,7 @@ subsystems out. The root collects the facts and sends the messages.
 
 ## Part 4. Test by hand
 
-Once, by the user, after C7, S6 and P1: no refactoring is left. In a release build, the user walks the
+Once, by the user, after C7, K1, S6, R1 and P1: no refactoring is left. In a release build, the user walks the
 seven flows, plus: start with an old config and state file, a 50 MB file, a repository with
 worktrees, macOS. Prepare a short script for each flow: what to press and what must happen. A defect
 gets a test and a fix on the tip; `git bisect` over the chain finds the step that caused it, so each
@@ -279,13 +326,15 @@ step must build and pass its tests.
 ## Order
 
 ```text
-Part 1 ──► C0 ► C1 ► C2 ► C2b ► C3 ► C4 ► C5 ► C6 ► C7 ────────────┐
-   │                                    └──► S3 ► S4 ► S5 ► S6 ► P1 ─┴─► Part 4 ► S7 ► S8
+Part 1 ──► C0 ► C1 ► C2 ► C2b ► C3 ► C4 ► C5 ► C6 ► C7 ──────────────────┐
+   │                                    ├──► K1 ───────────────────────────┤
+   │                                    └──► S3 ► S4 ► S5 ► S6 ► R1 ► P1 ──┴─► Part 4 ► S7 ► S8
    └─ S1 ► S2 (documents only, no conflict with the moves)
 ```
 
-S3 waits for C5 because both change the same files of the core. C6 and S3 can run side by side.
-P1 comes after S6 and before part 4; it belongs with S8, which decides on the crates of the pillars.
+S3 waits for C5 because both change the same files of the core. C6, K1 and S3 can run side by side.
+R1 comes after S6, when the pillars are closed, and before P1. P1 comes before part 4; it belongs
+with S8, which decides on the crates of the pillars.
 
 ## Risks
 

@@ -97,11 +97,19 @@ with `mem::take`).
 
 1. C5 (crates `zendo-core` and `zendo-runtime`) — in work in a copy.
 2. C6–C7.
-3. S3 (after C5), then S4–S6.
-4. P1 after S6, with S8 (the user's word of 2026-12-24): the platform crate `zendo-platform`
-   with no dependency on a pillar; it restores the goal of 0 for `graph_platform_to_pillar`.
-5. Part 4: the acceptance of the user.
-6. S7–S8.
+3. K1 after C5, with C6 (the user's word of 2026-12-24): key, modifier and mouse types of zendo
+   in base, the conversion from crossterm in the runtime; base builds with no crossterm in its
+   dependency tree.
+4. S3 (after C5), then S4–S6.
+5. R1 after S6, before P1 (the user's word of 2026-12-24): `graph_decisions_outside_owner`,
+   `tea_components_without_shape` and `parent_doors` to 0 by real changes, then strict.
+6. P1 after S6 and R1, with S8 (the user's word of 2026-12-24): the platform crate
+   `zendo-platform` with no dependency on a pillar; it restores the goal of 0 for
+   `graph_platform_to_pillar`.
+7. Part 4: the acceptance of the user.
+8. S7–S8.
+
+K1 and R1 make the target principles of the plan hold with no exception.
 
 ## From the chain
 
@@ -177,13 +185,13 @@ with `mem::take`).
   `macos-15`: a part may need a manual rerun.
 - `move_as_title` should become a real message.
 - Under one look number, an older fact can arrive after a newer one; the next look heals it.
-- C3 follow-up: the key types of zendo in base, then no crossterm in base.
+- C3 follow-up: the key types of zendo in base, then no crossterm in base: now step K1.
 - The perf slowdowns of step 5 (document-50-mb writes +34 %).
 
 ## Reports to the user
 
 Every 5 minutes, in the form of
-[status-report-template.md](boundaries-base/status-report-template.md): its table has 19 rows.
+[status-report-template.md](boundaries-base/status-report-template.md): its table has 21 rows.
 
 ## How the work was done (keep it)
 
