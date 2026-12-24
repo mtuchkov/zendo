@@ -116,6 +116,46 @@ async fn an_agent_edit_merges_with_unsaved_text_and_its_undo_asks() {
     let _ = fs::remove_dir_all(&root);
 }
 
+// UNDO-13, WRITE-12: the agent of the second agent session edits the note that the
+// first session shows in write mode with unsaved text; the editor of the first session merges the
+// edit with no question, and the save keeps both.
+#[tokio::test]
+async fn an_edit_of_another_session_merges_with_unsaved_text() {
+    let (root, go, mut a) = gated("flow-agent-other-session");
+    a.switch_session(1);
+    select_open_document(&mut a);
+    a.focus_on(Focus::Claude);
+    typ(&mut a, "add a requirement");
+    key(&mut a, KeyCode::Enter);
+    a.switch_session(0);
+    a.focus_on(Focus::Note);
+    draw(&mut a, 160, 40);
+    key(&mut a, KeyCode::Char('i'));
+    a.editor(editor::Msg::Cursor { row: 4, col: 14 });
+    typ(&mut a, " unsaved");
+    fs::write(&go, "").unwrap();
+    until(
+        &mut a,
+        "the edit of the second session in the editor",
+        |a| text(a).contains(AGENT_LINE),
+    )
+    .await;
+    assert_eq!(query::state(&a).session, 0, "the first session shows");
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write, "write mode");
+    assert!(
+        text(&a).ends_with("The paragraph. unsaved"),
+        "the unsaved text stays: {}",
+        text(&a)
+    );
+    a.save();
+    let saved = disk(&root);
+    assert!(
+        saved.contains(AGENT_LINE) && saved.trim_end().ends_with("The paragraph. unsaved"),
+        "the save keeps both: {saved}"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
 /// The names of the files of the notes folder, with their texts.
 fn notes(root: &Path) -> Vec<(String, String)> {
     let mut all: Vec<(String, String)> = fs::read_dir(root.join("docs/notes"))
