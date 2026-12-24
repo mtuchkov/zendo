@@ -5,9 +5,9 @@ use super::{Blocks, Item, Row, after, agent_laid, item_inked, markdown};
 use crate::core::agent::transcript::Thread;
 use crate::core::shared::agent::{Question, ToolInfo, ToolState};
 use crate::core::shared::{Ask, Outgoing, ToolUse};
+use crate::testing::{assert_look, looks};
 use crate::text::decor;
 use crate::text::decor::Decor;
-use crate::text::ink::tests::{assert_look, looks};
 use std::sync::Mutex;
 use std::time::Instant;
 

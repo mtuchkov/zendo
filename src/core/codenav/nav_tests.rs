@@ -1,7 +1,8 @@
-use super::{CallItem, Kind, Landed, Msg, Nav, Out, PathBuf, hover, occ};
+use super::{Kind, Landed, Msg, Nav, Out, PathBuf, hover, occ};
 use crate::core::shared::Focus;
 use crate::core::shared::lsp::client::{Access, Occurrence};
 use crate::core::shared::nav::{At, Here, Mark, Name, Spot};
+use crate::testing::call_item;
 use crate::text::ink;
 use std::path::Path;
 use std::time::Instant;
@@ -123,7 +124,7 @@ fn a_change_of_the_mode_the_float_the_focus_or_the_text_ends_the_request() {
 #[test]
 fn the_place_of_a_call_stays_until_the_next_place() {
     let mut nav = Nav::default();
-    let item = CallItem::for_test("open");
+    let item = call_item("open");
     let landed = Landed {
         path: PathBuf::from("/r/src/a.rs"),
         line: 3,
@@ -152,7 +153,7 @@ fn the_place_of_a_call_stays_until_the_next_place() {
 #[test]
 fn the_place_of_a_call_counts_for_its_name_in_its_text() {
     let mut nav = Nav::default();
-    let item = CallItem::for_test("open");
+    let item = call_item("open");
     let landed = Landed {
         path: PathBuf::from("/r/src/a.rs"),
         line: 3,

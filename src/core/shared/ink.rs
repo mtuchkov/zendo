@@ -85,4 +85,4 @@ pub fn lines(rows: &[Row], t: &Theme) -> Vec<Line<'static>> {
 
 #[cfg(test)]
 #[path = "ink_tests.rs"]
-pub(crate) mod tests;
+mod tests;

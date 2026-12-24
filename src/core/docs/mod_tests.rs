@@ -1974,8 +1974,8 @@ fn the_group_takes_a_plain_message_as_the_message_of_its_child() {
 // group, or the file action of the tree with its file. So no test can make the editor hold a text
 // that it did not type and save it, or name the file of a delete or a move. The render of rows of
 // the read view, the ask of annotations and the keep of a document as it is keep a plain form:
-// they write nothing. Only a unit test of the runtime asks for the move of a file
-// (`FileRequest::MoveFile`, under `cfg(test)`).
+// they write nothing. Only a unit test of the runtime moves a file with no message
+// (`step::move_as_title`, under `cfg(test)`).
 #[test]
 fn a_message_that_only_the_core_composes_has_no_plain_form() {
     let (path, text) = (

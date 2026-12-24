@@ -4,28 +4,25 @@ use super::logicals::render_logicals;
 use super::{
     Cuts, Fence, HashMap, Inked, Mark, Rendered, bullet, code_lines, code_pieces, heading, join,
 };
-#[cfg(test)]
 use std::cell;
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
-#[cfg(test)]
 thread_local! {
     /// The renders of markdown, of code and of diffs on this thread: a test sees that the view
     /// calls none (VIEW-4).
     static RENDERS: cell::Cell<usize> = const { cell::Cell::new(0) };
 }
 
-/// The renders of markdown, of code and of diffs on this thread so far, for a test (S81-83).
-#[cfg(test)]
-pub(crate) fn renders() -> usize {
+/// The renders of markdown, of code and of diffs on this thread so far, for a test (S81-83). A
+/// count is no state of the application: it changes no result.
+pub fn renders() -> usize {
     RENDERS.with(cell::Cell::get)
 }
 
 /// One more render on this thread, for a test (VIEW-4).
-#[cfg(test)]
-pub(crate) fn rendered() {
+pub fn rendered() {
     RENDERS.with(|n| n.set(n.get() + 1));
 }
 
@@ -136,7 +133,7 @@ impl Iterator for Splits<'_> {
 /// decoration in the cache of the view (DOC-3), so a fence of a block holds no state of it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Parse {
-    pub(super) front: bool,
+    pub(crate) front: bool,
     pub(super) skip_title: bool,
     pub(super) title_skipped: bool,
     pub(super) skip_blank: bool,
@@ -257,14 +254,13 @@ pub fn inked_blocks(src: &[(String, Mark)], width: usize, skip_title: bool) -> I
 
 /// The render of `src` from the state of the parse at its start, and the state at its end
 /// (DOC-16): a block renders as it does in the whole document. The rows have no theme (MODEL-7).
-pub(super) fn render_from(
+pub(crate) fn render_from(
     src: &[(String, Mark)],
     width: usize,
     at: Parse,
     raw_line: Option<usize>,
     live: bool,
 ) -> (Inked, Parse) {
-    #[cfg(test)]
     rendered();
     if at.code {
         return code_lines(src, width, at);

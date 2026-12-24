@@ -12,10 +12,9 @@ mod kept;
 mod logicals;
 mod renderer;
 mod spare;
-mod split;
+pub(crate) mod split;
 use crate::text::editor;
-#[cfg(test)]
-pub(crate) use split::{rendered, renders};
+pub use split::{rendered, renders};
 mod starts;
 mod table;
 mod table_dash;
@@ -39,8 +38,6 @@ pub use kept::{Annotation, BlockState, BlockView, Kept, Live, Remade};
 pub use split::{Parse, blocks, count_rows, inked_blocks, render_live_blocks};
 pub use table::TABLE_STRIPE;
 use table::{is_separator, lines_of, table_at};
-#[cfg(test)]
-pub(crate) use themed::render_chat;
 pub use themed::{StyledLine, raw_rows, render, render_block, render_blocks, render_live, wrap};
 use wrap::{hard_wrap, pad};
 pub use wrap::{wrap_filled, wrap_rows, wrap_with};

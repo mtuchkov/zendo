@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use syntect::parsing::{SyntaxDefinition, SyntaxReference, SyntaxSet};
 
-pub(crate) struct Engine {
+pub struct Engine {
     pub(crate) set: SyntaxSet,
     /// The names of the syntaxes that are on.
     pub(crate) on: BTreeSet<String>,
@@ -22,6 +22,23 @@ pub(crate) struct Engine {
     plain: bool,
 }
 
+impl Engine {
+    /// The names of the syntaxes that are on.
+    pub fn on(&self) -> &BTreeSet<String> {
+        &self.on
+    }
+
+    /// The plugin files that did not load, with the reason.
+    pub fn problems(&self) -> &[String] {
+        &self.problems
+    }
+
+    /// The names of the syntaxes that are on and the problems, for `zendo doctor`.
+    pub fn into_report(self) -> (Vec<String>, Vec<String>) {
+        (self.on.into_iter().collect(), self.problems)
+    }
+}
+
 const TOML_SYNTAX: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/resources/toml.sublime-syntax"
@@ -29,11 +46,11 @@ const TOML_SYNTAX: &str = include_str!(concat!(
 
 /// The syntaxes of the process: those that the highlight of the app uses. A test that loads
 /// syntaxes uses syntaxes of its own, so the syntaxes of the other tests stay.
-pub(crate) static PROCESS: Syntaxes = Syntaxes::new();
+pub static PROCESS: Syntaxes = Syntaxes::new();
 
 /// The syntaxes of now, the numbers of their loads and the pieces that the highlight found with
 /// them; a reload puts new ones in (SYNTAX-5).
-pub(crate) struct Syntaxes {
+pub struct Syntaxes {
     engine: RwLock<Option<Arc<Engine>>>,
     generation: AtomicU64,
     /// The number of the load that the syntaxes of now came from.
@@ -49,7 +66,7 @@ pub(crate) fn toml() -> Option<SyntaxDefinition> {
 
 /// The syntaxes of syntect, TOML and the plugin definitions `defs`, each with its file, with the
 /// languages of `cfg` on; `problems` are those of the files that did not load.
-pub(crate) fn build_from(
+pub fn build_from(
     cfg: Option<&Config>,
     defs: &[(PathBuf, SyntaxDefinition)],
     mut problems: Vec<String>,
@@ -129,7 +146,7 @@ pub(crate) fn find<'a>(set: &'a SyntaxSet, lang: &str) -> Option<&'a SyntaxRefer
 
 impl Syntaxes {
     /// Syntaxes with no load yet: the first look builds the syntaxes of zendo.
-    pub(crate) const fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             engine: RwLock::new(None),
             generation: AtomicU64::new(0),
@@ -144,7 +161,7 @@ impl Syntaxes {
     /// write: a later install always has the higher generation. The syntaxes of zendo that come
     /// over the syntaxes of zendo change nothing: those of now stay, with their generation and
     /// their pieces.
-    pub(crate) fn install(&self, mut engine: Engine, load: u64) {
+    pub fn install(&self, mut engine: Engine, load: u64) {
         let mut held = self.engine.write().unwrap();
         if load <= self.installed.load(Ordering::SeqCst) {
             return;
@@ -160,7 +177,7 @@ impl Syntaxes {
     }
 
     /// The number of the load of the syntaxes: a cache of colors keeps it in its keys.
-    pub(crate) fn generation(&self) -> u64 {
+    pub fn generation(&self) -> u64 {
         self.engine().generation
     }
 
@@ -183,6 +200,12 @@ impl Syntaxes {
         if let Some(c) = self.cache.get() {
             c.lock().unwrap().clear();
         }
+    }
+}
+
+impl Default for Syntaxes {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

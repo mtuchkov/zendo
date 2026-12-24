@@ -6,7 +6,6 @@ use crate::core::app::{App, Cmd, Config, Mode, Msg, cli, fit, overlays, query, s
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg};
 use crate::core::docs::{conflicts, library, writes};
 use crate::core::screen::status;
-use crate::core::shared::FileRequest;
 use crate::core::shared::note::Note;
 use crate::core::{app, docs};
 use crate::keys::KeyConfig;
@@ -24,11 +23,28 @@ use zendo_test_support::test_folder;
 use zendo_test_support::testing::waits::{WITHIN, never_answers, wait_until};
 use zendo_test_support::testing::{over, within_three_runs, within_three_runs_now};
 
-/// The commands of `msgs`, each a message of a test at the time of now, one after the other: the
+/// A step of a test: a message, or the move that the title of a closed float asks for
+/// (FLOAT-20), which no message asks for (`step::move_as_title`).
+enum Step {
+    Msg(Msg),
+    Move(PathBuf, PathBuf),
+}
+
+impl From<Msg> for Step {
+    fn from(msg: Msg) -> Self {
+        Step::Msg(msg)
+    }
+}
+
+/// The commands of `steps`, each a step of a test at the time of now, one after the other: the
 /// tests drive the core with messages (CORE-3).
-fn sent(app: &mut App, msgs: impl IntoIterator<Item = Msg>) -> Vec<Cmd> {
-    msgs.into_iter()
-        .flat_map(|msg| step::update(app, msg, clock::now()))
+fn sent<S: Into<Step>>(app: &mut App, steps: impl IntoIterator<Item = S>) -> Vec<Cmd> {
+    steps
+        .into_iter()
+        .flat_map(|s| match s.into() {
+            Step::Msg(msg) => step::update(app, msg, clock::now()),
+            Step::Move(old, target) => step::move_as_title(app, &old, &target, clock::now()),
+        })
         .collect()
 }
 
@@ -42,12 +58,8 @@ fn write_msg(path: impl Into<PathBuf>, body: &str) -> Msg {
 }
 
 /// The move of `old` to `target`, as the title of a closed float asks for it (FLOAT-20).
-fn move_msg(old: &Path, target: &Path) -> Msg {
-    let request = FileRequest::MoveFile {
-        old: old.to_path_buf(),
-        target: target.to_path_buf(),
-    };
-    Msg::docs(PlainMsg::Library(LibraryPlain::Request(request)))
+fn move_msg(old: &Path, target: &Path) -> Step {
+    Step::Move(old.to_path_buf(), target.to_path_buf())
 }
 
 /// The quit, as the quit key asks for it.
@@ -1270,7 +1282,10 @@ async fn the_exit_waits_for_a_held_move() {
     let mut app = tests::app();
     let note = Note::of(&a, "# A\n".to_string(), chrono::Local::now());
     load_notes(&mut app, vec![note]);
-    let cmds = sent(&mut app, [move_msg(&a, &b), move_msg(&b, &c), quit_msg()]);
+    let cmds = sent(
+        &mut app,
+        [move_msg(&a, &b), move_msg(&b, &c), quit_msg().into()],
+    );
     // The load that the moves ask for reads no notes folder of the app: it does not run here.
     cmds.into_iter()
         .filter(|cmd| {
@@ -1309,7 +1324,7 @@ fn quitting_with_moves(moves: &[(&str, &str)]) -> (App, Executor, UnboundedRecei
     let mut app = tests::app();
     let at = |name: &str| PathBuf::from(format!("/exit/{name}"));
     let asked = moves.iter().map(|(old, new)| move_msg(&at(old), &at(new)));
-    let cmds = sent(&mut app, asked.chain([quit_msg()]));
+    let cmds = sent(&mut app, asked.chain([quit_msg().into()]));
     cmds.into_iter()
         .filter(|cmd| {
             !matches!(
@@ -1555,9 +1570,10 @@ fn moved_and_saved(
     let asked = [
         move_msg(&a, &b),
         move_msg(&b, &c),
-        write_msg(c.clone(), "# A\nmore\n"),
+        write_msg(c.clone(), "# A\nmore\n").into(),
     ];
-    let cmds = sent(&mut app, asked.into_iter().chain(quit.then(quit_msg)));
+    let quit = quit.then(|| quit_msg().into());
+    let cmds = sent(&mut app, asked.into_iter().chain(quit));
     cmds.into_iter()
         .filter(|cmd| {
             !matches!(
@@ -1721,8 +1737,9 @@ fn on_disk_with(
     let loaded = Note::of(&at(note), "# A\n".to_string(), chrono::Local::now());
     load_notes(&mut app, vec![loaded]);
     let asked = moves.iter().map(|(old, new)| move_msg(&at(old), &at(new)));
-    let saved = save.map(|(path, text)| write_msg(at(path), text));
-    let cmds = sent(&mut app, asked.chain(saved).chain(quit.then(quit_msg)));
+    let saved = save.map(|(path, text)| write_msg(at(path), text).into());
+    let quit = quit.then(|| quit_msg().into());
+    let cmds = sent(&mut app, asked.chain(saved).chain(quit));
     cmds.into_iter()
         .filter(|cmd| {
             !matches!(

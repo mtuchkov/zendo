@@ -1,11 +1,12 @@
 //! The cache of the highlight of code (DOC-3, TICKET-9): its keys, its checkpoints, and the kinds
 //! that the view puts on the rows.
 use super::{
-    Arc, Ask, CHUNK, Chunks, Decor, Filled, Highlight, Kept, Lit, Mark, ask, asks, fill, filled,
-    painted, run,
+    Arc, Ask, CHUNK, Chunks, Decor, Filled, Highlight, Kept, Lit, Mark, ask, asks, fill, painted,
+    run,
 };
-use crate::core::shared::ink::tests;
 use crate::core::shared::theme;
+use crate::testing;
+use crate::testing::filled;
 use crate::text::markdown::plain;
 use crate::text::{code, highlight, ink, markdown};
 use proptest::prelude::ProptestConfig;
@@ -143,7 +144,7 @@ pub(super) fn window_is_whole(decor: &Decor, k: &Kept, rows: Range<usize>) -> Re
     for v in k.blocks_in(rows).filter_map(|i| k.view(i)) {
         let painted = lit.rows((v.text, v.starts, v.code), 0..v.rows, (v.line, v.src));
         let got: Vec<_> = painted.iter().map(|r| r.line(&theme::THEMES[0])).collect();
-        let cells = tests::styled_chars;
+        let cells = testing::styled_chars;
         if cells(&got) != cells(&whole.lines[v.row..v.row + v.rows]) {
             return Err(format!("the line {}: {:?}", v.line, v.src));
         }
@@ -757,7 +758,7 @@ fn a_hard_break_in_the_front_matter_keeps_the_colors_in_place() {
     let src = plain(&format!("---\n{line}\n---\n# Title\n\nText.\n"));
     let theme = &theme::THEMES[0];
     let cells = |rows: &[ink::Row]| {
-        tests::styled_chars(&rows.iter().map(|r| r.line(theme)).collect::<Vec<_>>())
+        testing::styled_chars(&rows.iter().map(|r| r.line(theme)).collect::<Vec<_>>())
     };
     for width in 20..120 {
         let mut k = Kept::new(false);

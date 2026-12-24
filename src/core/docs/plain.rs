@@ -19,9 +19,9 @@ use std::path::PathBuf;
 /// the ask of annotations (`EditorPlain::Document`, `EditorPlain::AskAnnotations`), and the keep of
 /// a document as it is after its move to spec (`LibraryPlain::KeepAsIs`). Only a
 /// unit test of the runtime, which drives a model on a disk of its own, asks for the write of a
-/// document (`Write`), a file operation of the tree with no question (`LibraryPlain::File`) or the
-/// move of a title (`FileRequest::MoveFile`); the program and the integration tests have no such
-/// message.
+/// document (`Write`) or a file operation of the tree with no question (`LibraryPlain::File`),
+/// and moves a file as a title does with no message (`step::move_as_title`); the program and the
+/// integration tests have no such message.
 #[derive(Debug)]
 pub enum PlainMsg {
     Library(LibraryPlain),

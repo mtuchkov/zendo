@@ -48,12 +48,6 @@ impl CallItem {
     pub fn json_text(&self) -> &str {
         &self.0
     }
-
-    /// An item of the function `name` alone, for the tests of the core.
-    #[cfg(test)]
-    pub fn for_test(name: &str) -> CallItem {
-        CallItem(serde_json::json!({"name": name}).to_string())
-    }
 }
 
 /// A symbol, a caller or a callee (NAV-29): the letter of its kind, its name, its container or its

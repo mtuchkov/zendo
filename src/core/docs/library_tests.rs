@@ -1987,14 +1987,13 @@ fn the_requests_of_the_runtime_go_to_the_parent() {
         PathBuf::from("/repo/docs"),
         times::now(),
     );
-    let (a, b) = (PathBuf::from("/repo/a.md"), PathBuf::from("/repo/b.md"));
+    let a = PathBuf::from("/repo/a.md");
     let requests = [
         Request::OpenFile(a.clone()),
         Request::OpenInTab {
             path: a.clone(),
             line: Some(3),
         },
-        Request::MoveFile { old: a, target: b },
     ];
     for request in requests {
         let told = f.update(library::Msg::Request(request.clone()), times::now());

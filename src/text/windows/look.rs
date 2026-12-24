@@ -14,8 +14,8 @@ thread_local! {
     static LOOKED: cell::Cell<u64> = const { cell::Cell::new(0) };
 }
 
-/// The lines and the bytes of the windows that the looks of this thread went over so far.
-#[cfg(test)]
+/// The lines and the bytes of the windows that the looks of this thread went over so far. A count
+/// is no state of the application: it changes no result.
 pub fn looked() -> u64 {
     LOOKED.get()
 }

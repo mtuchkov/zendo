@@ -10723,6 +10723,7 @@ digraph app {
   "core::shared::tree::Tree" -> "core::shared::tree::listing::Listing" [label="has"];
   "core::shared::tree::Tree" -> "core::shared::tree::listing::Listing" [label="reads"];
   "core::shared::tree::Tree" -> "core::shared::tree::listing::Listing" [label="uses"];
+  "core::shared::tree::Tree" -> "core::shared::tree::listing::Made" [label="uses"];
   "core::shared::tree::Tree" -> "core::shared::tree::listing::Need" [label="uses"];
   "core::shared::tree::Tree" -> "core::shared::tree::listing::Node" [label="uses"];
   "core::shared::tree::Tree" -> "core::shared::tree::fn" [label="uses"];
@@ -14143,6 +14144,7 @@ digraph app {
   "text::code::fn" -> "text::ink::Row" [label="uses"];
   "text::code::fn" -> "text::markdown::Rendered" [label="reads"];
   "text::code::fn" -> "text::markdown::Rendered" [label="uses"];
+  "text::code::fn" -> "text::markdown::split::fn" [label="uses"];
   "text::code_kinds::CodeKinds" -> "text::code_kinds::fn" [label="uses"];
   "text::code_kinds::CodeKinds" -> "text::syntaxes::fn" [label="uses"];
   "text::codex_hooks::fn" -> "text::codex_hooks::Hook" [label="uses"];
@@ -14766,6 +14768,7 @@ digraph app {
   "text::syntaxes::Syntaxes" -> "text::highlight::Kind" [label="has"];
   "text::syntaxes::Syntaxes" -> "text::highlight::Kind" [label="uses"];
   "text::syntaxes::Syntaxes" -> "text::highlight::Carry" [label="uses"];
+  "text::syntaxes::Syntaxes" -> "text::markdown::split::fn" [label="uses"];
   "text::syntaxes::Syntaxes" -> "text::syntaxes::Engine" [label="has"];
   "text::syntaxes::Syntaxes" -> "text::syntaxes::Engine" [label="reads"];
   "text::syntaxes::Syntaxes" -> "text::syntaxes::Engine" [label="uses"];

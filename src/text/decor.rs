@@ -20,8 +20,6 @@ use std::mem;
 use std::ops::Range;
 use std::str::SplitTerminator;
 use std::sync::Arc;
-#[cfg(test)]
-use std::sync::Mutex;
 use store::Lru;
 
 #[path = "decor_chat.rs"]
@@ -330,17 +328,6 @@ pub fn asks(kept: &Kept, rows: Range<usize>) -> Vec<Ask> {
         .iter()
         .map(|run| ask(kept, run))
         .collect()
-}
-
-/// The cache with the highlight of each run of code of `kept`, as the runtime makes it: a test
-/// compares the rows with the ones of a whole render.
-#[cfg(test)]
-pub(crate) fn filled(kept: &Kept) -> Decor {
-    let decor = Mutex::new(Decor::default());
-    for run in kept.code_runs(0..kept.totals().0) {
-        let _ = fill(&decor, &ask(kept, &run));
-    }
-    decor.into_inner().unwrap()
 }
 
 /// The rows of the blocks of `kept` before the first block that is not current, with the

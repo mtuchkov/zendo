@@ -7,7 +7,6 @@
 //! language that zendo knows. The colors come from the zendo theme.
 
 use crate::core::shared::theme::Theme;
-#[cfg(test)]
 use crate::text::markdown;
 use ratatui::style::{Modifier, Style};
 use serde::{Deserialize, Serialize};
@@ -139,14 +138,13 @@ pub fn file_pieces(lang: &str, lines: &[String]) -> Option<Rows> {
 
 impl Syntaxes {
     /// Whether a syntax of these covers the extension or the name `lang`, on or not (SYNTAX-1).
-    pub(crate) fn knows(&self, lang: &str) -> bool {
+    pub fn knows(&self, lang: &str) -> bool {
         find(&self.engine().set, lang).is_some()
     }
 
     /// The lines of a code block in `lang` cut into pieces with these syntaxes; `every` for a whole
     /// file, where every language is on. None when the language is off or unknown.
-    pub(crate) fn pieces(&self, lang: &str, lines: &[String], every: bool) -> Option<Rows> {
-        #[cfg(test)]
+    pub fn pieces(&self, lang: &str, lines: &[String], every: bool) -> Option<Rows> {
         markdown::rendered();
         let e = self.engine();
         let syntax = find(&e.set, lang).filter(|s| every || e.on.contains(&s.name))?;
@@ -173,7 +171,7 @@ impl Syntaxes {
     }
 
     /// `start_in` with these syntaxes.
-    pub(crate) fn start(&self, lang: &str, every: bool) -> (u64, Option<Carry>) {
+    pub fn start(&self, lang: &str, every: bool) -> (u64, Option<Carry>) {
         let e = self.engine();
         let carry = find(&e.set, lang)
             .filter(|s| every || e.on.contains(&s.name))
@@ -225,7 +223,7 @@ impl Carry {
     }
 
     /// `pieces` with the syntaxes `syntaxes`: None also when they are not the ones of the state.
-    pub(crate) fn pieces_with<S: AsRef<str>>(
+    pub fn pieces_with<S: AsRef<str>>(
         &self,
         syntaxes: &Syntaxes,
         lines: impl IntoIterator<Item = S>,

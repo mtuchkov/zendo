@@ -71,8 +71,8 @@ parent_doors = 26
 # The row cache of the transcript (`Shown.laid`, `HeldRows`, `Part` and the statics of
 # `shown_held.rs`) went with the layout of the transcript in the model (plan W5.3). The geometry
 # of the document, made at its first read (`Document.geometry`, `.base`, `.made`), went with the
-# geometry made by each change of read mode (plan 6.4.5). Left: a counter of a test: the static `WALKED`
-# (`shared/items_index.rs`). No model: `Wanted` (`find/list.rs`), the paths that one build of the
+# geometry made by each change of read mode (plan 6.4.5). Left: the thread-local count `WALKED` of
+# the budget tests (`shared/items_index.rs`), always on since base became a crate (ADR 0049). No model: `Wanted` (`find/list.rs`), the paths that one build of the
 # find list asks the runtime for. Left by design: neither is a model that `update` changes.
 # Since B4D-4 the fields of the types from outside the core that the model holds count too:
 # `Note.hash` (`src/core/shared/note.rs`), a `OnceLock` that a draw filled, is made with the note now.
@@ -89,4 +89,4 @@ frame_reads = { reason = "the wrapper of the view, `fit::draw`, gives the places
 test_arrange = { reason = "the fuse of the board after 10 turns", issue = 160 }
 model_changers = { reason = "`BoardLink.turns`, which the fuse test of the board writes", issue = 160 }
 parent_doors = { reason = "the fields `agent` and `keys` of `App` and `Agent::board_mut`: `agent` and `board_mut` serve the fuse test of the board (#160, decision D2 of #188); `keys` is typed outside the core (KEYMAP-5), and its query would add a pair to `keys::Keymap`; by_design stands in for an issue, because the user forbade new issues", by_design = "2026-12-16" }
-model_cells = { reason = "the static `WALKED` of a test, and `Wanted` of the find list", issue = 160 }
+model_cells = { reason = "the thread-local count `WALKED` of the budget tests (always on, ADR 0049), and `Wanted` of the find list", issue = 160 }

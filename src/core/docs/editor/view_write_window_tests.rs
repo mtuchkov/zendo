@@ -6,13 +6,14 @@ use super::super::view_write_rows::{spans_of, title_line};
 use super::{BlockState, Kept};
 use super::{Window, WindowOf, window};
 use crate::core::shared::ink;
-use crate::core::shared::ink::tests::styled_chars as cells;
 use crate::core::shared::row_span::{self, RowSpan};
 use crate::core::shared::theme::{THEMES, Theme};
+use crate::testing::filled;
+use crate::testing::styled_chars as cells;
 use crate::text::counts;
 use crate::text::decor::Decor;
 use crate::text::markdown::{Mark, render_block, render_live_blocks};
-use crate::text::{code, decor, editor};
+use crate::text::{code, editor};
 use proptest::prelude::{
     ProptestConfig, Strategy, TestCaseError, any, prop, prop_assert, prop_assert_eq, proptest,
 };
@@ -235,7 +236,7 @@ fn check(
     let live = kept
         .live(cursor, title != Some(cursor))
         .expect("a live block");
-    let decor = decor::filled(&kept);
+    let decor = filled(&kept);
     let of = WindowOf {
         kept: &kept,
         live: &live,
@@ -469,7 +470,7 @@ proptest! {
         let mut kept = Kept::code(lang);
         kept.update(&lines.iter().map(|l| (l.clone(), Mark::None)).collect::<Vec<_>>(), width, None);
         let live = kept.live(row, true).expect("a live block");
-        let decor = decor::filled(&kept);
+        let decor = filled(&kept);
         let of = WindowOf { kept: &kept, live: &live, head, scroll, height, word_limit: 0, decor: &decor };
         let w = window(&of).expect("a window");
         let all = code::render(&lines, lang, width, &THEMES[0]);
@@ -609,7 +610,7 @@ fn a_scroll_after_an_opened_comment_shows_the_colors_of_the_whole() {
     );
     let (scroll, height, cursor) = (200, 30, 215);
     let live = kept.live(cursor, true).expect("a live block");
-    let decor = decor::filled(&kept);
+    let decor = filled(&kept);
     let of = WindowOf {
         kept: &kept,
         live: &live,

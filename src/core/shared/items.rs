@@ -13,13 +13,12 @@ use std::time::Instant;
 
 #[path = "items_index.rs"]
 mod index;
-#[cfg(test)]
 pub use index::items_walked;
 pub use index::told_size;
 use index::{Facts, Index, walked};
 
 /// The changes that the log keeps; a stamp older than them gets all items as changed.
-pub(crate) const CHANGES: usize = 1024;
+pub const CHANGES: usize = 1024;
 
 #[derive(Clone, Debug, Default)]
 pub struct Items {

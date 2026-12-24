@@ -10,7 +10,7 @@
 use std::iter;
 
 /// The hook events and the state that each one reports.
-pub(crate) const EVENTS: [(&str, &str); 6] = [
+pub const EVENTS: [(&str, &str); 6] = [
     ("UserPromptSubmit", "works"),
     ("PreToolUse", "works"),
     ("PostToolUse", "works"),

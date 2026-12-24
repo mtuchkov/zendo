@@ -314,4 +314,4 @@ impl Row {
 
 #[cfg(test)]
 #[path = "ink_tests.rs"]
-pub(crate) mod tests;
+mod tests;

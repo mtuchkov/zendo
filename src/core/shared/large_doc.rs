@@ -2,6 +2,7 @@
 //! the moves of the read view, the edits and the steps of write mode, the part of a document that
 //! a cancel names, and the backup that a save met. The large documents hold no model here.
 use crate::core::shared::BaseHash;
+use crate::text::windows::Kind;
 use std::path::PathBuf;
 
 /// A move of the view.
@@ -68,6 +69,17 @@ pub enum Part {
     Ahead,
     /// The save of the edits (DOC-31).
     Save,
+}
+
+/// The part of a read of the window kind `kind`.
+impl From<Kind> for Part {
+    fn from(kind: Kind) -> Self {
+        match kind {
+            Kind::Head => Part::Head,
+            Kind::Tail => Part::Tail,
+            Kind::Place => Part::Place,
+        }
+    }
 }
 
 /// A backup that stops a save, without the text of the two files.

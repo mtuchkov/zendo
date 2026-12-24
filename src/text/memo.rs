@@ -87,7 +87,7 @@ pub fn asked(kind: &'static str) -> usize {
 /// The result of `make` for the input with the hash `stamp` and the size `weight` in bytes;
 /// `kind` names the function, so two functions with the same input do not share a result. The
 /// cache holds a bounded weight (VIEW-6).
-pub(crate) fn memo<V: 'static>(
+pub fn memo<V: 'static>(
     kind: &'static str,
     stamp: u64,
     weight: usize,
@@ -119,13 +119,13 @@ pub(crate) fn memo_weighed<V: 'static>(
 
 /// The hash of the lines of an editor, as `stamp`: each hash of the lines of an editor goes
 /// through it, so a test sees the lines that the hashes read (BUDGET-1).
-pub(crate) fn stamp_lines(lines: &[String]) -> u64 {
+pub fn stamp_lines(lines: &[String]) -> u64 {
     counts::lines_read(lines.len());
     stamp(lines)
 }
 
 /// The hash of an input of the cache.
-pub(crate) fn stamp(input: impl Hash) -> u64 {
+pub fn stamp(input: impl Hash) -> u64 {
     let mut hasher = Fast::default();
     input.hash(&mut hasher);
     counts::bytes_read(hasher.1);

@@ -3,14 +3,15 @@
 use super::{Kept, Line, ReadShown, over_limit_row, plain_of, window};
 use crate::core::docs::editor::{say_row, source_to_shown_in};
 use crate::core::shared::gutter;
-use crate::core::shared::ink::tests::styled_chars as cells;
 use crate::core::shared::paint::confusing_in;
 use crate::core::shared::read_rows::RowsOf as ReadOf;
 use crate::core::shared::theme::THEMES;
+use crate::testing::filled;
+use crate::testing::styled_chars as cells;
 use crate::text::counts;
 use crate::text::decor::Decor;
 use crate::text::markdown::Mark;
-use crate::text::{code, decor, markdown};
+use crate::text::{code, markdown};
 use proptest::prelude::{
     ProptestConfig, Strategy, TestCaseError, any, prop, prop_assert, prop_assert_eq, prop_oneof,
     proptest,
@@ -227,7 +228,7 @@ fn check(
     );
     kept.update(&src, width, limit);
     let head = head_of(head);
-    let decor = decor::filled(&kept);
+    let decor = filled(&kept);
     let w = window(
         &ReadOf {
             kept: &kept,
@@ -353,7 +354,7 @@ proptest! {
         let all = ReadRows { lines: all, text, rows, words, code };
         let mut kept = Kept::code(lang);
         kept.update(&lines.iter().map(|l| (l.clone(), Mark::None)).collect::<Vec<_>>(), width, None);
-        let decor = decor::filled(&kept);
+        let decor = filled(&kept);
         let w = window(&ReadOf { kept: &kept, head: &head, scroll, height, decor: &decor }, &THEMES[0]);
         let end = w.first + w.lines.len();
         let total = head.len() + kept.totals().0;

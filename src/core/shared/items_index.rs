@@ -3,7 +3,6 @@
 //! item and no read walks the items. The place of an item does not change when an item goes before
 //! the first one (`Items::insert`); an item that goes between two others moves the places after it.
 use super::Item;
-#[cfg(test)]
 use std::cell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::Instant;
@@ -216,24 +215,18 @@ impl Index {
     }
 }
 
-#[cfg(test)]
 thread_local! {
     /// The items that walks of the lists visited on this thread.
     static WALKED: cell::Cell<usize> = const { cell::Cell::new(0) };
 }
 
 /// A walk of the lists visited `n` items.
-#[cfg(test)]
 pub(super) fn walked(n: usize) {
     WALKED.set(WALKED.get() + n);
 }
 
-#[cfg(not(test))]
-pub(super) fn walked(_: usize) {}
-
 /// The items that walks of the lists visited on this thread: a test counts the work of an event of
-/// the agent (BUDGET-1).
-#[cfg(test)]
+/// the agent (BUDGET-1). A count is no state of the application: it changes no result.
 pub fn items_walked() -> usize {
     WALKED.get()
 }

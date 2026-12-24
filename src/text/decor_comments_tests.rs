@@ -1,6 +1,6 @@
 //! The comments of a line of code, as the cache of the highlight has its kinds (LINK-5).
 use super::{CHUNK, Decor};
-use crate::text::decor::filled;
+use crate::testing::filled;
 use crate::text::markdown::Kept;
 use crate::text::markdown::plain;
 

@@ -151,8 +151,7 @@ impl<'a> Loader<'a> {
 
 /// What is wrong with the plugins and the language list, for `zendo doctor`.
 pub fn problems(cfg: Option<&Config>) -> (Vec<String>, Vec<String>) {
-    let e = build(cfg, &plugin_dir());
-    (e.on.into_iter().collect(), e.problems)
+    build(cfg, &plugin_dir()).into_report()
 }
 
 #[cfg(test)]

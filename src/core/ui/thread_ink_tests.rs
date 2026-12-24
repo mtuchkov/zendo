@@ -6,9 +6,9 @@ use crate::core::app::{Ask, ToolUse, chips};
 use crate::core::shared::agent;
 use crate::core::shared::agent::{ToolInfo, ToolState};
 use crate::core::shared::ink;
-use crate::core::shared::ink::tests;
-use crate::core::shared::ink::tests::assert_cells;
 use crate::core::shared::theme::THEMES;
+use crate::testing;
+use crate::testing::assert_cells;
 use crate::text::markdown;
 use proptest::prelude::{
     ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, prop_oneof, proptest,
@@ -53,7 +53,7 @@ const LINES: [&str; 24] = [
 fn agent_lines(s: &str, t: &Theme, w: usize) -> Vec<Line<'static>> {
     let on_panel = Theme { panel: t.bg, ..*t };
     // A message of the chat has no front matter: a first `---` is a rule.
-    markdown::render_chat(&markdown::plain(s.trim_end()), w, &on_panel).lines
+    testing::render_chat(&markdown::plain(s.trim_end()), w, &on_panel).lines
 }
 
 fn text() -> impl Strategy<Value = String> {
@@ -218,7 +218,7 @@ proptest! {
             prop_assert_eq!(got.len(), want.len());
             let plain = (0..got.len()).filter(|i| !blocks.iter().any(|b| b.0 == *i));
             // The code of the view is painted on its rows: the same cells, cut into other spans.
-            let cells = tests::styled_chars;
+            let cells = testing::styled_chars;
             for i in plain {
                 prop_assert_eq!(cells(&got[i..=i]), cells(&want[i..=i]));
             }

@@ -19,7 +19,6 @@ use std::ops::Range;
 pub use edits::{Edits, Piece, Source};
 pub use index::{BLOCK, LineIndex};
 pub use look::Line;
-#[cfg(test)]
 pub use look::looked;
 use ring::Ring;
 

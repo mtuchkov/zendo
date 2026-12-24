@@ -23,11 +23,11 @@ fn a_language_is_on_by_config_or_by_plugin_file() {
         &dir,
     );
     assert!(
-        e.on.contains("Ruby") && e.on.contains("EARS") && !e.on.contains("Rust"),
+        e.on().contains("Ruby") && e.on().contains("EARS") && !e.on().contains("Rust"),
         "{:?}",
-        e.on
+        e.on()
     );
-    assert_eq!(e.problems.len(), 2, "{:?}", e.problems);
+    assert_eq!(e.problems().len(), 2, "{:?}", e.problems());
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -46,18 +46,18 @@ fn doctor_names_a_missing_referenced_syntax() {
     .unwrap();
     let e = build(None, &dir);
     let named: Vec<&String> = e
-        .problems
+        .problems()
         .iter()
         .filter(|p| p.contains("outer.sublime-syntax") && p.contains("text.inner"))
         .collect();
-    assert_eq!(named.len(), 1, "{:?}", e.problems);
+    assert_eq!(named.len(), 1, "{:?}", e.problems());
     fs::write(
         dir.join("inner.sublime-syntax"),
         "%YAML 1.2\n---\nname: Inner\nscope: text.inner\nhidden: true\ncontexts:\n  main: []\n  value_or_pop:\n    - match: '(?=\\S)'\n      pop: true\n",
     )
     .unwrap();
     let e = build(None, &dir);
-    assert!(e.problems.is_empty(), "{:?}", e.problems);
+    assert!(e.problems().is_empty(), "{:?}", e.problems());
     let _ = fs::remove_dir_all(&dir);
 }
 

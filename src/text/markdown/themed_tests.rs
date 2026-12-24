@@ -5,8 +5,8 @@ use super::{
     render_blocks, render_live,
 };
 use crate::core::shared::ink;
-use crate::core::shared::ink::tests::assert_cells;
 use crate::core::shared::theme::{THEMES, Theme};
+use crate::testing::assert_cells;
 use crate::text::code;
 use proptest::prelude::{
     Just, ProptestConfig, Strategy, any, prop, prop_assert_eq, prop_oneof, proptest,

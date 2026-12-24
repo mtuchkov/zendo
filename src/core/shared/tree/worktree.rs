@@ -37,7 +37,7 @@ pub struct Change {
 
 impl Change {
     /// The change with its paths in the folder `outer`: a file of a submodule (FILES-111).
-    pub(crate) fn under(self, outer: &Path) -> Change {
+    pub fn under(self, outer: &Path) -> Change {
         let kind = match self.kind {
             ChangeKind::MovedTo(to) => ChangeKind::MovedTo(outer.join(to)),
             ChangeKind::MovedFrom(from) => ChangeKind::MovedFrom(outer.join(from)),

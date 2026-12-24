@@ -3,6 +3,7 @@
 //! with the highlight of the cache of the view they have the colors of the whole file.
 use super::{BlockState, Kept, Mark};
 use crate::core::shared::theme::THEMES;
+use crate::testing::filled;
 use crate::text::markdown::Rendered;
 use crate::text::markdown::plain;
 use crate::text::{code, decor, highlight};
@@ -89,7 +90,7 @@ fn whole(lines: &[String], lang: &str, width: usize) -> Rendered {
 /// that the runtime made of the whole file into the cache of the view, styled as the views style
 /// them (DOC-3).
 fn styled(k: &Kept) -> Vec<Line<'static>> {
-    decor::painted(k, &decor::filled(k))
+    decor::painted(k, &filled(k))
         .iter()
         .map(|row| row.line(&THEMES[0]))
         .collect()

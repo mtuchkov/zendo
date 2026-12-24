@@ -49,10 +49,19 @@ pub fn computed() -> usize {
     COMPUTED.get()
 }
 
+/// One more render on this thread, for a unit test (VIEW-4): the count of `text::markdown`, which
+/// the tests of the views read.
+#[cfg(test)]
+fn rendered() {
+    markdown::rendered();
+}
+
+#[cfg(not(test))]
+fn rendered() {}
+
 pub fn compute(old: &str, new: &str, context: usize) -> Delta {
     COMPUTED.set(COMPUTED.get() + 1);
-    #[cfg(test)]
-    markdown::rendered();
+    rendered();
     let diff = TextDiff::configure()
         .algorithm(Algorithm::Patience)
         .diff_lines(old, new);
@@ -120,8 +129,7 @@ pub fn mix(a: Color, b: Color, t: f32) -> Color {
 /// The rows of the delta at `width` columns, with no theme (MODEL-7): line numbers, full-width
 /// rows of the removed and the added lines, and the changed words in a stronger color (WORK-5).
 pub fn rows(d: &Delta, width: usize) -> Vec<ink::Row> {
-    #[cfg(test)]
-    markdown::rendered();
+    rendered();
     let num_w = d
         .rows
         .iter()
@@ -196,8 +204,7 @@ fn line_rows(r: &Row, num_w: usize, wrap: usize, width: usize) -> Vec<ink::Row> 
 
 /// A unified diff as text, for prompts.
 pub fn unified(old: &str, new: &str, label: &str) -> String {
-    #[cfg(test)]
-    markdown::rendered();
+    rendered();
     TextDiff::from_lines(old, new)
         .unified_diff()
         .context_radius(2)

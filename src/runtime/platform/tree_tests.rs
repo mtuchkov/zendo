@@ -3,6 +3,7 @@ use crate::core::shared::structure::Structure;
 use crate::core::shared::tree::{Kind, Made, Scan, Tree, View, Want};
 use crate::docs::structure::load;
 use crate::docs::tree::worktree as worktree_disk;
+use crate::testing::made_by_the_scan;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 use std::{env, fs};
@@ -588,7 +589,7 @@ fn the_scan_makes_what_the_view_needs() {
             t.worktree = worktree;
         });
         scan_wait(&mut t, &root);
-        let made = t.made_by_the_scan();
+        let made = made_by_the_scan(&mut t);
         assert!(
             made.has_files,
             "{view:?}: the scan listed no file: {made:?}"

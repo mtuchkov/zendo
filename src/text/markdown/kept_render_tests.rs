@@ -2,9 +2,10 @@
 //! pieces, with no theme (MODEL-7, DOC-1, VIEW-4). A step that must change no screen keeps this
 //! text; the property tests of the windows compare the rows with the old path, not with a hue.
 use super::Kept;
+use crate::testing::filled;
+use crate::testing::{assert_look, looks};
 use crate::text::decor;
 use crate::text::ink::Row;
-use crate::text::ink::tests::{assert_look, looks};
 use crate::text::markdown::plain;
 
 /// The rows of all blocks of the model, in order.
@@ -22,7 +23,7 @@ fn model_rows(kept: &Kept) -> Vec<Row> {
             .all(|(row, code)| !code || row.kinds.is_empty()),
         "the model keeps no kind of code"
     );
-    decor::painted(kept, &decor::filled(kept))
+    decor::painted(kept, &filled(kept))
 }
 
 const NOTE: &str = "---\ntitle: A note\ntags: [one, two]\n---\n# One\n## Two\nA *walk* and **run** with `code`, a [link](http://a.b/c), #tag and 漢字の文字.\n\n- an item that wraps at the narrow width\n  - [x] a done task\n> a quote with ~~crossed~~ words\n\n| a | b |\n| - | -: |\n| a cell that wraps in the table | 22 |\n\n```rust\nlet x = \"s\"; // one\n```\n```\nno language\n```\n---\n";

@@ -188,15 +188,6 @@ pub use scan::{Scan, Scanned, Want};
 pub use sections::section_id;
 pub use worktree::ChangeKind;
 
-/// The three facts that `Tree::made_by_the_scan` gives, so that a failure names the one that broke.
-#[cfg(test)]
-#[derive(Debug)]
-pub struct ScanMade {
-    pub has_files: bool,
-    pub made_something: bool,
-    pub unchanged_by_make: bool,
-}
-
 impl Tree {
     pub fn filter_label(&self) -> &'static str {
         match self.view {
@@ -277,17 +268,10 @@ impl Tree {
         out
     }
 
-    /// Did the scan make all that the view needs of the files, so that the tree makes nothing of
-    /// them on the UI thread (BUDGET-1)? For the unit tests.
-    #[cfg(test)]
-    pub fn made_by_the_scan(&mut self) -> ScanMade {
-        let made = self.listing.made().clone();
-        self.listing.make(self.need());
-        ScanMade {
-            has_files: !self.listing.files().is_empty(),
-            made_something: made != Made::default(),
-            unchanged_by_make: *self.listing.made() == made,
-        }
+    /// What the scan and the tree made of the files so far: a test sees that the scan made all
+    /// that the view needs, so that the tree makes nothing of them on the UI thread (BUDGET-1).
+    pub fn made(&self) -> &Made {
+        self.listing.made()
     }
 
     /// The files of the last scan, from the repository root.

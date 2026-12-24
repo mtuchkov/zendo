@@ -23,7 +23,7 @@ use std::time::SystemTime;
 
 use crate::core::shared::Ticket;
 pub use crate::core::shared::large_draw::Row;
-use crate::text::windows::{Kind, LineIndex, Read};
+use crate::text::windows::{LineIndex, Read};
 
 mod answer;
 mod asks;
@@ -54,16 +54,6 @@ pub const RETRIES: u32 = 3;
 
 /// The failure of a file that changes while zendo reads it.
 pub const CHANGING: &str = "the file changes while zendo reads it";
-
-impl From<Kind> for Part {
-    fn from(kind: Kind) -> Self {
-        match kind {
-            Kind::Head => Part::Head,
-            Kind::Tail => Part::Tail,
-            Kind::Place => Part::Place,
-        }
-    }
-}
 
 /// The file as a scan saw it (A6W-2, A6W-22): its bytes, the time of its last change, the time of
 /// the last change of its inode (which `touch -r` and `cp -p` do not set back), with nanoseconds,

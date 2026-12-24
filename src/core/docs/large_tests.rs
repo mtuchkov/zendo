@@ -1,9 +1,9 @@
 use super::{
-    CHANGING, Check, Cmd, Failure, Kind, Large, LineIndex, News, Out, Part, RETRIES, Read, Row,
-    Scan, Stamp, Ticket,
+    CHANGING, Check, Cmd, Failure, Large, LineIndex, News, Out, Part, RETRIES, Read, Row, Scan,
+    Stamp, Ticket,
 };
 use crate::core::shared::Latest;
-use crate::text::windows::Shape;
+use crate::text::windows::{Kind, Shape};
 use std::ops::Range;
 
 /// 100 lines of 8 bytes, `line 00` to `line 99`: 8 lines in a block of 64 bytes.

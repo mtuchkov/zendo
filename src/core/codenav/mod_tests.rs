@@ -8,11 +8,12 @@ use crate::core::codenav::nav::hover::PAUSE;
 use crate::core::codenav::nav::occ::REST;
 use crate::core::shared::Focus;
 use crate::core::shared::lsp::client::{
-    self, Access, Answer, CallItem, Event, Kind, Occurrence, Place, Symbol,
+    self, Access, Answer, Event, Kind, Occurrence, Place, Symbol,
 };
 use crate::core::shared::lsp::{Language, Listed};
 use crate::core::shared::nav::{At, Here, Mark, Name, Spot};
 use crate::core::times;
+use crate::testing::call_item;
 use crate::text::ink::Row;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -387,7 +388,7 @@ fn the_comments_ask_the_tokens_once_and_give_their_lines_to_the_document() {
 #[test]
 fn the_calls_of_the_name_of_a_call_ask_the_next_level() {
     let (mut code, t0) = ready();
-    let item = CallItem::for_test("open");
+    let item = call_item("open");
     let place = Place {
         path: PathBuf::from(FILE),
         line: 3,

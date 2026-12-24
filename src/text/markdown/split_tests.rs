@@ -1,6 +1,7 @@
 //! The blocks of a document render as the whole document (DOC-7, DOC-15, DOC-16).
 use super::{Mark, Parse, Rendered, blocks, count_rows, render_from, render_live_blocks};
 use crate::core::shared::theme::THEMES;
+use crate::testing::render_chat;
 use crate::text::markdown::plain;
 use crate::text::markdown::themed::render_block;
 use crate::text::markdown::themed::render_blocks;
@@ -482,7 +483,7 @@ proptest! {
     #[test]
     fn the_count_of_the_rows_is_the_count_of_the_render(lines in prop::collection::vec(chat_line(), 0..60), width in 4usize..120, theme in 0usize..2) {
         let src: Vec<(String, Mark)> = lines.into_iter().map(|l| (l, Mark::None)).collect();
-        prop_assert_eq!(count_rows(&src, width), markdown::render_chat(&src, width, &THEMES[theme]).lines.len());
+        prop_assert_eq!(count_rows(&src, width), render_chat(&src, width, &THEMES[theme]).lines.len());
         prop_assert_eq!(count_rows(&src, width), markdown::inked_light(&src, width).lines.len(), "the rows that the chat lays");
     }
 }
@@ -532,7 +533,7 @@ proptest! {
             lines.extend(["---".to_string(), "Text after.".to_string()]);
         }
         let src: Vec<(String, Mark)> = lines.into_iter().map(|l| (l, Mark::None)).collect();
-        prop_assert_eq!(count_rows(&src, width), markdown::render_chat(&src, width, &THEMES[0]).lines.len());
+        prop_assert_eq!(count_rows(&src, width), render_chat(&src, width, &THEMES[0]).lines.len());
         prop_assert_eq!(count_rows(&src, width), markdown::inked_light(&src, width).lines.len(), "the rows that the chat lays");
     }
 }

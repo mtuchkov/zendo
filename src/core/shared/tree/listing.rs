@@ -145,7 +145,6 @@ impl Listing {
     }
 
     /// What is made now.
-    #[cfg(test)]
     pub(super) fn made(&self) -> &Made {
         &self.made
     }

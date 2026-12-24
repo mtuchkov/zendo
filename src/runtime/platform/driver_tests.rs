@@ -9,10 +9,8 @@ use crate::core::app::{Task, fit};
 use crate::core::docs::editor::{self, read};
 use crate::core::docs::library;
 use crate::core::docs::writes;
-use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::screen::pointer as core_pointer;
 use crate::core::screen::{status, tips};
-use crate::core::shared::FileRequest;
 use crate::setup::config;
 use crate::setup::state;
 use crate::text::terminal;
@@ -446,14 +444,14 @@ fn the_steps_of_the_driver_answer_at_the_time_of_the_last_message() {
     let _ = fs::remove_dir_all(&root);
 }
 
-/// The core asks for the move of `old` to `target`, as the title of a closed float does
-/// (FLOAT-20): a request that only a unit test sends (`cfg(test)`). Its commands wait until the
-/// next step, as while the runtime works on them.
+/// The core moves `old` to `target`, as the title of a closed float does (FLOAT-20): a step that
+/// only a unit test takes (`step::move_as_title`). Its commands wait until the next step, as while
+/// the runtime works on them.
 fn move_waits(d: &mut Driver, old: &Path, target: &Path) {
-    let (old, target) = (old.to_path_buf(), target.to_path_buf());
-    let request = LibraryPlain::Request(FileRequest::MoveFile { old, target });
     let at = d.step_time();
-    let commands = d.commands_of(app::Msg::docs(PlainMsg::Library(request)), at);
+    d.went_to(at);
+    (d.touched, d.arranged) = (true, false);
+    let commands = app::step::move_as_title(&mut d.app, old, target, at);
     d.waiting.extend(commands);
 }
 

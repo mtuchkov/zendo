@@ -39,7 +39,7 @@ pub(crate) fn row_colored() {
 }
 
 /// A window of read mode copied `rows` rows.
-pub(crate) fn windowed(rows: usize) {
+pub fn windowed(rows: usize) {
     WINDOWED.set(WINDOWED.get() + rows);
 }
 

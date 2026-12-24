@@ -12,7 +12,6 @@ use crate::core::app::{App, BaseHash, Cmd, Msg, step};
 use crate::core::docs;
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::docs::{conflicts, library, writes};
-use crate::core::shared::FileRequest;
 use crate::runtime;
 use crate::runtime::platform::sink::Sink;
 use crate::runtime::platform::{clock, perform};
@@ -507,22 +506,14 @@ async fn a_new_note_at_the_old_name_does_not_write_over_the_moved_note() {
     let (mut app, _) = one_note(&old);
     let (results, mut answers) = unbounded_channel();
     let executor = runtime::platform::Executor::start(perform::Context::new(root.clone()), results);
-    let moving = FileRequest::MoveFile {
-        old: old.clone(),
-        target: moved.clone(),
-    };
     let write = PlainMsg::Write {
         path: old.clone(),
         body: "# New\n\nnew words\n".into(),
         new: true,
     };
-    let commands = sent(
-        &mut app,
-        [
-            Msg::docs(PlainMsg::Library(LibraryPlain::Request(moving))),
-            Msg::docs(write),
-        ],
-    );
+    // The move of the title of a closed float (FLOAT-20), which no message asks for.
+    let mut commands = step::move_as_title(&mut app, &old, &moved, clock::now());
+    commands.extend(sent(&mut app, [Msg::docs(write)]));
     pump(&mut app, &executor, &mut answers, commands).await;
     drop(executor);
     assert_eq!(

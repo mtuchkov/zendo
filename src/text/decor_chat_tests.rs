@@ -1,7 +1,7 @@
 //! The code of a message of the chat from the cache of the view (DOC-3, ASYNC-4).
 use super::{CHUNK, Code, Decor, Mark, Row};
-use crate::core::shared::ink::tests;
 use crate::core::shared::theme;
+use crate::testing;
 use crate::text::decor::fill;
 use crate::text::decor::fill::Filled;
 use crate::text::markdown::plain;
@@ -44,7 +44,7 @@ fn painted(src: &[(String, Mark)], w: usize, decor: &Decor) -> Vec<Row> {
 /// The cells of `rows` in the first theme.
 fn cells(rows: &[Row]) -> Vec<Vec<(char, Style)>> {
     let theme = &theme::THEMES[0];
-    tests::styled_chars(&rows.iter().map(|r| r.line(theme)).collect::<Vec<_>>())
+    testing::styled_chars(&rows.iter().map(|r| r.line(theme)).collect::<Vec<_>>())
 }
 
 // DOC-3, ASYNC-4 (B4C-1): the rows of a message have no colors of code and the same text as the

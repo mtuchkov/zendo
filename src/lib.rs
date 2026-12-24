@@ -13,4 +13,6 @@ pub mod runtime;
 pub mod session;
 pub mod setup;
 pub mod telemetry;
+#[cfg(test)]
+pub mod testing;
 pub mod text;
