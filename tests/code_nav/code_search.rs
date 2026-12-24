@@ -16,7 +16,7 @@ use zendo::core::app::code_nav::{hover, occurrences as code_nav_occurrences};
 use zendo::core::app::overlays::Overlay;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, info, jumps, lsp as app_lsp, wake};
-use zendo::core::codenav::{LspCmd, SETTLE};
+use zendo::core::codenav::LspCmd;
 use zendo::core::docs::find::FindMode;
 use zendo::core::shared::lsp::client;
 use zendo::core::shared::lsp::shows::Shows;
@@ -776,7 +776,11 @@ async fn a_check_after_the_first_indexing_holds_no_request_back() {
         rust(a, &query::cfg(a).root) == State::Ready && indexing(a).is_some()
     })
     .await;
-    a.pass(SETTLE);
+    let now = a.now().instant;
+    let settled = query::codenav(&a)
+        .wake_at(now)
+        .expect("the end of the first indexing has a time");
+    a.pass(settled.saturating_duration_since(now));
     a.tick();
     assert_eq!(indexing(&a), None, "the first indexing is over");
     draw(&mut a, 120, 30);

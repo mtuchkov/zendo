@@ -21,9 +21,8 @@ pub(in crate::core::codenav) mod msgs;
 pub(in crate::core::codenav) mod outs;
 pub use msgs::Msg;
 pub use outs::{Cmd, Out, Sub};
-// What the commands, the news, the subscriptions and the facts of the servers carry (PILLAR-4),
-// and the time after which the first indexing of a server is over (NAV-40, NAV-50).
-pub use lsp::{Key, Looked, LspCmd, News, Run, SETTLE, State, Wanted};
+// What the commands, the news, the subscriptions and the facts of the servers carry (PILLAR-4).
+pub use lsp::{Key, Looked, LspCmd, News, Run, State, Wanted};
 
 /// The models of the code group.
 #[derive(Debug, Default)]
