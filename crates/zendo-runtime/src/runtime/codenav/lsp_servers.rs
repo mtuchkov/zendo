@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use crate::core::app::Sub;
 use crate::core::codenav;
-use crate::core::codenav::lsp::{Looked, LspCmd, News, Run, Wanted};
+use crate::core::codenav::{Looked, LspCmd, News, Run, Wanted};
 use crate::core::shared::lsp::{Language, client};
 use crate::lsp;
 use crate::lsp::Start;

@@ -21,6 +21,9 @@ mod msgs;
 mod outs;
 pub use msgs::Msg;
 pub use outs::{Cmd, Out, Sub};
+// What the commands, the news, the subscriptions and the facts of the servers carry (PILLAR-4),
+// and the time after which the first indexing of a server is over (NAV-40, NAV-50).
+pub use lsp::{Key, Looked, LspCmd, News, Run, SETTLE, State, Wanted};
 
 /// The models of the code group.
 #[derive(Debug, Default)]

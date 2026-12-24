@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use zendo::core::app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, note_tabs};
-use zendo::core::codenav::lsp::State;
+use zendo::core::codenav::State;
 use zendo::core::docs::tree;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver as App;

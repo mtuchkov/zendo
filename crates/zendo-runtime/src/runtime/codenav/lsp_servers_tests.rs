@@ -1,6 +1,6 @@
 //! The look for the languages of a checkout (LSP-2, LSP-3, LSP-8).
 use super::{Looked, LspCmd, News, Path, PathBuf, Run, Servers, look, perform};
-use crate::core::codenav::lsp::Key;
+use crate::core::codenav::Key;
 use crate::core::shared::lsp;
 use crate::core::shared::lsp::Language;
 use crate::core::shared::lsp::client;

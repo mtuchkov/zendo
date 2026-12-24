@@ -39,7 +39,7 @@ use crate::core::agent;
 use crate::core::agent::terms_io;
 use crate::core::agent::{background, board_link};
 use crate::core::app::Msg;
-use crate::core::codenav::lsp;
+use crate::core::codenav;
 use crate::core::docs::library;
 use crate::core::docs::{tree, writes};
 use crate::core::machine::{syntax_ask, version, watch_limit};
@@ -78,7 +78,7 @@ owned! {
     syntax_ask::Msg => Msg::Syntax,
     copies::Msg => Msg::Copies,
     version::Msg => Msg::Version,
-    lsp::News => Msg::code,
+    codenav::News => Msg::code,
     pointer::Msg => Msg::Mouse,
     library::News => Msg::docs,
     tree::News => Msg::docs,

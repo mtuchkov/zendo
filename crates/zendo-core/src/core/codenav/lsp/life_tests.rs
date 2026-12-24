@@ -5,7 +5,6 @@ use super::super::tests::{
     sent,
 };
 use super::{Answer, Key, Lsp, LspCmd, MEASURE_EVERY, Out, Run, Seen, State, client};
-use crate::core::codenav::lsp::LIMITS;
 use crate::core::codenav::lsp::SETTLE;
 use crate::core::codenav::lsp::Want;
 use crate::core::codenav::lsp::Wanted;
@@ -13,6 +12,7 @@ use crate::core::codenav::lsp::msgs::Msg;
 use crate::core::codenav::lsp::msgs::News;
 use crate::core::shared::lsp::Language;
 use crate::core::shared::lsp::client::Kind;
+use crate::core::shared::lsp::client::LIMITS;
 use crate::core::shared::lsp::client::{End, Event, Progress};
 use crate::core::shared::lsp::shows::Shows;
 use std::collections::BTreeSet;

@@ -12,7 +12,7 @@ use zendo::core::app::code_nav::hover;
 use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Mode, Msg, wake};
 use zendo::core::codenav;
-use zendo::core::codenav::lsp::{LspCmd, News, Run, State};
+use zendo::core::codenav::{LspCmd, News, Run, State};
 use zendo::core::shared::lsp::client::{self, Answer, Event};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;

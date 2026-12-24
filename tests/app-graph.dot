@@ -2181,6 +2181,7 @@ digraph app {
   subgraph "cluster_core::shared::lsp::client" {
     label="core::shared::lsp::client";
     "core::shared::lsp::client::Limits" [label="Limits"];
+    "core::shared::lsp::client::fn" [label="fn", shape=note];
     "core::shared::lsp::client::Kind" [label="Kind"];
     "core::shared::lsp::client::Cmd" [label="Cmd"];
     "core::shared::lsp::client::Answer" [label="Answer"];
@@ -9283,7 +9284,6 @@ digraph app {
   "core::codenav::lsp::sync::fn" -> "core::codenav::lsp::Server" [label="reads"];
   "core::codenav::lsp::sync::fn" -> "core::codenav::lsp::Server" [label="uses"];
   "core::codenav::lsp::fn" -> "core::codenav::lsp::State" [label="uses"];
-  "core::codenav::lsp::fn" -> "core::shared::lsp::client::Limits" [label="uses"];
   "core::codenav::lsp::Run" -> "core::codenav::lsp::Key" [label="has"];
   "core::codenav::lsp::Wanted" -> "core::codenav::lsp::Run" [label="has"];
   "core::codenav::lsp::Wanted" -> "core::shared::lsp::client::Limits" [label="has"];
@@ -9323,6 +9323,7 @@ digraph app {
   "core::codenav::lsp::Lsp" -> "core::shared::latest::Latest" [label="has"];
   "core::codenav::lsp::Lsp" -> "core::shared::latest::Latest" [label="reads"];
   "core::codenav::lsp::Lsp" -> "core::shared::latest::Latest" [label="uses"];
+  "core::codenav::lsp::Lsp" -> "core::shared::lsp::client::fn" [label="uses"];
   "core::codenav::lsp::Lsp" -> "core::shared::lsp::client::Cmd" [label="uses"];
   "core::codenav::lsp::Lsp" -> "core::shared::lsp::client::Answer" [label="uses"];
   "core::codenav::lsp::Lsp" -> "core::shared::lsp::client::End" [label="uses"];
@@ -11167,6 +11168,7 @@ digraph app {
   "core::shared::latest::Latest" -> "core::shared::latest::Ticket" [label="has"];
   "core::shared::latest::Latest" -> "core::shared::latest::Ticket" [label="uses"];
   "core::shared::lsp::choice::Listed" -> "core::shared::lsp::choice::Choice" [label="uses"];
+  "core::shared::lsp::client::fn" -> "core::shared::lsp::client::Limits" [label="uses"];
   "core::shared::lsp::client::Cmd" -> "core::shared::lsp::client::Kind" [label="has"];
   "core::shared::lsp::client::Cmd" -> "core::shared::lsp::values::CallItem" [label="has"];
   "core::shared::lsp::client::Answer" -> "core::shared::lsp::values::Place" [label="has"];

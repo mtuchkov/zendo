@@ -31,7 +31,7 @@ use std::time::Duration;
 pub use super::values::{Access, CallItem, Occurrence, Place, Progress, Symbol, Token};
 use std::ops::Range;
 
-/// The times that the client waits for a server; the core sets them (`core::codenav::lsp::LIMITS`).
+/// The times that the client waits for a server; the core gives them to each server (`LIMITS`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {
     /// For the answer to `initialize`.
@@ -39,6 +39,13 @@ pub struct Limits {
     /// For the answer to `shutdown`, then for the end of the process after `exit`.
     pub stop: Duration,
 }
+
+/// The client waits this long for the answer to `initialize`, and for the end of a server that
+/// stops (Design).
+pub const LIMITS: Limits = Limits {
+    initialize: Duration::from_secs(60),
+    stop: Duration::from_secs(2),
+};
 
 /// A request at the place of a name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

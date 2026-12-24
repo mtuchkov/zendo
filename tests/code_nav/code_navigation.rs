@@ -15,7 +15,7 @@ use std::time::Duration;
 use zendo::core::app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, code_nav, jumps, lsp, note_tabs, overlays, wake};
-use zendo::core::codenav::lsp::State;
+use zendo::core::codenav::State;
 use zendo::core::docs::editor;
 use zendo::core::docs::find::FindMode;
 use zendo::core::shared::lsp::client;

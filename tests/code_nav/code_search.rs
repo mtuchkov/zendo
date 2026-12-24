@@ -16,8 +16,7 @@ use zendo::core::app::code_nav::{hover, occurrences as code_nav_occurrences};
 use zendo::core::app::overlays::Overlay;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, info, jumps, lsp as app_lsp, wake};
-use zendo::core::codenav::lsp as core_lsp;
-use zendo::core::codenav::lsp::{LspCmd, SETTLE};
+use zendo::core::codenav::{LspCmd, SETTLE};
 use zendo::core::docs::find::FindMode;
 use zendo::core::shared::lsp::client;
 use zendo::core::shared::lsp::shows::Shows;
@@ -542,10 +541,7 @@ async fn while_the_server_reads_the_code_no_occurrence_shows_and_the_tab_says_so
     // the handshake and the first progress does not end the wait for the first indexing (NAV-40).
     a.freeze();
     until(&mut a, "the server reads", |a| {
-        matches!(
-            rust(a, &query::cfg(a).root),
-            core_lsp::State::Reading { .. }
-        )
+        matches!(rust(a, &query::cfg(a).root), codenav::State::Reading { .. })
     })
     .await;
     a.open_file(p.root.join("src/main.rs"));
@@ -763,7 +759,7 @@ fn checks(name: &str) -> Mock {
 // The tab row still shows the check (NAV-4).
 #[tokio::test]
 async fn a_check_after_the_first_indexing_holds_no_request_back() {
-    use zendo::core::codenav::lsp::State;
+    use zendo::core::codenav::State;
     let p = checks("check");
     let lsp = format!(
         "[lsp.rust]\ncommand = {}\non = [{}]\n",

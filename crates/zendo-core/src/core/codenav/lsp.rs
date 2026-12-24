@@ -42,13 +42,6 @@ pub const AGAIN_AFTER: Duration = Duration::from_secs(60);
 /// index of rust-analyzer, follow each other within it.
 pub const SETTLE: Duration = Duration::from_secs(3);
 
-/// The client waits this long for the answer to `initialize`, and for the end of a server that
-/// stops (Design).
-pub const LIMITS: client::Limits = client::Limits {
-    initialize: Duration::from_secs(60),
-    stop: Duration::from_secs(2),
-};
-
 /// The server of a language in a checkout.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Key {
@@ -304,7 +297,7 @@ impl Lsp {
             },
             command: command(&key.language),
             options: options(&key.language),
-            limits: LIMITS,
+            limits: client::LIMITS,
         })
         .collect()
     }

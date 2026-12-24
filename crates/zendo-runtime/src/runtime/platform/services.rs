@@ -16,7 +16,7 @@ use crate::core::agent::terms_io::TermCmd;
 use crate::core::agent::{link, terms_io};
 use crate::core::app::{Cmd, Msg, SafeCmd};
 use crate::core::codenav;
-use crate::core::codenav::lsp::LspCmd;
+use crate::core::codenav::LspCmd;
 use crate::core::docs::find;
 use crate::core::docs::find::WorkerCmd;
 use crate::core::media::{self, music as core_music};
