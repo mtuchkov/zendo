@@ -8247,9 +8247,11 @@ digraph app {
   "core::app::transcript_keys::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::transcript_keys::fn" -> "core::agent::out::Out" [label="uses"];
   "core::app::transcript_keys::fn" -> "core::app::chat::inputs::fn" [label="uses"];
+  "core::app::transcript_keys::fn" -> "core::app::chat_keys::fn" [label="uses"];
   "core::app::transcript_keys::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::app::transcript_keys::fn" -> "core::app::chat_view::msg::Out" [label="uses"];
   "core::app::transcript_keys::fn" -> "core::app::commands::Commands" [label="uses"];
+  "core::app::transcript_keys::fn" -> "core::app::count::fn" [label="uses"];
   "core::app::transcript_keys::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::transcript_keys::fn" -> "core::app::events::said::fn" [label="uses"];
   "core::app::transcript_keys::fn" -> "core::app::fit::fn" [label="uses"];

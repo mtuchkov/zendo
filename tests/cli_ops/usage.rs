@@ -9,8 +9,9 @@ use ratatui::crossterm::event::{
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use std::{env, fs, process};
+use zendo::core::agent;
 use zendo::core::app::query;
-use zendo::core::app::{Mode, input};
+use zendo::core::app::{Focus, Mode, ViewMsg, input};
 use zendo::core::shared::telemetry::Trigger;
 use zendo::keys::Pane;
 use zendo::runtime::platform::Driver as App;
@@ -160,6 +161,21 @@ async fn typed_text_is_not_counted() {
         !text.contains("some") && !text.contains("2026-11-14-a"),
         "no text and no file name: {text}"
     );
+    clean(&[&root, &data]);
+}
+
+// USAGE-1, ASIDE-11: a key of the tabs of `[chat]` that runs with the focus in the transcript counts
+// under the chat pane, the pane of its binding.
+#[tokio::test]
+async fn a_tab_key_in_the_transcript_counts_under_the_chat() {
+    let (root, data, mut a) = counting("count-tab-transcript");
+    a.open_panel();
+    a.agent_msg(agent::Msg::View(ViewMsg::Show));
+    a.focus_on(Focus::Claude);
+    key(&mut a, KeyCode::Tab);
+    assert_eq!(input::key_pane(&a), Pane::Transcript);
+    alt(&mut a, 'l');
+    assert_eq!(count(&mut a, Pane::Chat, "side_next", Trigger::Key), 1);
     clean(&[&root, &data]);
 }
 

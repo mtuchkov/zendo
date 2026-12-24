@@ -66,6 +66,11 @@ pub(crate) fn did(app: &mut App, cmds: &mut Commands, pane: Pane, act: &str) {
     ran(app, cmds, pane, act, Trigger::Key);
 }
 
+/// A key ran the action `act` of `[chat]` outside the chat input: in the transcript (USAGE-1).
+pub(crate) fn did_in_chat(app: &mut App, cmds: &mut Commands, act: &str) {
+    did(app, cmds, Pane::Chat, act);
+}
+
 /// A key ran the action of `pane` that it has there, if it has one.
 pub(crate) fn did_some(app: &mut App, cmds: &mut Commands, pane: Pane, act: Option<&str>) {
     if let Some(a) = act {

@@ -114,7 +114,9 @@ fn no_link(app: &mut App, cmds: &mut Commands, or: NoLink) {
     match or {
         NoLink::Nothing => {}
         NoLink::Write => files::start_write(app, cmds, false),
-        NoLink::Input => transcript_keys::key_transcript(app, cmds, Some(TranscriptAct::Input)),
+        NoLink::Input => {
+            transcript_keys::key_transcript(app, cmds, Some(TranscriptAct::Input), None)
+        }
         NoLink::Code { line, column } => drop(code_nav::ask(
             app,
             cmds,

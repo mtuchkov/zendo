@@ -249,7 +249,8 @@ fn dispatch(
         Pane::Chat => chat_keys::key_panel(app, cmds, k, name.and_then(ChatAct::of)),
         Pane::Tools => tools::key_tools(app, cmds, name.and_then(ToolsAct::of)),
         Pane::Transcript => {
-            transcript_keys::key_transcript(app, cmds, name.and_then(TranscriptAct::of))
+            let chat = app.keys.get::<ChatAct>(&k);
+            transcript_keys::key_transcript(app, cmds, name.and_then(TranscriptAct::of), chat)
         }
         Pane::Delta => delta::key(app, cmds, name.and_then(DeltaAct::of)),
         Pane::Tree => tree::key_tree(app, cmds, name.and_then(TreeAct::of)),

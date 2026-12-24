@@ -2,16 +2,28 @@
 //! the text to the chat input as a chip of its own color.
 use super::{App, CHAT_MARK, Commands, Refreeze, chips};
 use crate::core::app::{
-    ComposerMsg, ViewMsg, ViewOut, events, fit, info, link_open, selection, steps,
+    ComposerMsg, ViewMsg, ViewOut, chat_keys, count, events, fit, info, link_open, selection, steps,
 };
 use crate::core::docs::link_open::NoLink;
 use crate::core::{agent, app};
-use crate::keys::TranscriptAct;
+use crate::keys::{ChatAct, TranscriptAct};
 
-/// The keys of the transcript.
-pub(crate) fn key_transcript(app: &mut App, cmds: &mut Commands, act: Option<TranscriptAct>) {
+/// The keys of the transcript. A key without an action of the transcript can be a key of the tabs
+/// of the second row of `[chat]`: they work wherever the focus is in the chat (ASIDE-4, ASIDE-11).
+pub(crate) fn key_transcript(
+    app: &mut App,
+    cmds: &mut Commands,
+    act: Option<TranscriptAct>,
+    chat: Option<ChatAct>,
+) {
     let page = fit::view_height(app).saturating_sub(3).max(1) as isize;
-    let Some(act) = act else { return };
+    let Some(act) = act else {
+        // The action counts under `[chat]`, the pane of its binding (USAGE-1).
+        if let Some(c) = chat.filter(|_| chat_keys::tab_key(app, cmds, chat)) {
+            count::did_in_chat(app, cmds, c.name());
+        }
+        return;
+    };
     // `bottom` takes the new rows into the frozen transcript (PANES-54).
     if act == TranscriptAct::Bottom {
         return events::agent_msg(

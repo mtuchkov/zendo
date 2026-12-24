@@ -25,22 +25,15 @@ pub(crate) fn key_panel(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
             if side_chat::side_refuses(app, a.name()) => {}
         Some(ChatAct::NewThread) => new_thread(app, cmds, key),
         Some(ChatAct::Handoff) => cli::open_cli(app, cmds),
-        Some(ChatAct::SideOpen) => side_chat::open_side(
-            app,
-            cmds,
-            Question::default(),
-            info::scope(app, Pass::Front),
-        ),
-        Some(ChatAct::SideClose) => side_chat::close_side(app, cmds),
+        Some(
+            a @ (ChatAct::SideOpen | ChatAct::SideClose | ChatAct::SideNext | ChatAct::SidePrev),
+        ) => drop(tab_key(app, cmds, Some(a))),
         Some(ChatAct::Fork) => forks::open_fork(
             app,
             cmds,
             Question::default(),
             info::scope(app, Pass::Front),
         ),
-        Some(a @ (ChatAct::SideNext | ChatAct::SidePrev)) => {
-            side_chat::step_tab(app, cmds, a == ChatAct::SidePrev)
-        }
         Some(ChatAct::InsertOutput) => terminal::insert_output(app, cmds),
         Some(ChatAct::ScrollUp) => events::agent_msg(
             app,
@@ -69,6 +62,23 @@ pub(crate) fn key_panel(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
         cmds,
         core_agent::Msg::input(side_info::input_slot(app), ComposerMsg::UpdateSlash),
     );
+}
+
+/// The actions of `[chat]` for the tabs of the second row, from the chat input or the transcript
+/// (ASIDE-4, ASIDE-11, ASIDE-19). False for another action.
+pub(crate) fn tab_key(app: &mut App, cmds: &mut Commands, act: Option<ChatAct>) -> bool {
+    match act {
+        Some(ChatAct::SideOpen) => {
+            let scope = info::scope(app, Pass::Front);
+            side_chat::open_side(app, cmds, Question::default(), scope)
+        }
+        Some(ChatAct::SideClose) => side_chat::close_side(app, cmds),
+        Some(a @ (ChatAct::SideNext | ChatAct::SidePrev)) => {
+            side_chat::step_tab(app, cmds, a == ChatAct::SidePrev)
+        }
+        _ => return false,
+    }
+    true
 }
 
 /// `esc` in the chat: the answer of the thread `key` stops; else what the agent says into the
