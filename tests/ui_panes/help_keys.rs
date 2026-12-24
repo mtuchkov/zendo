@@ -1,15 +1,16 @@
 //! The keys help: f1 or alt-? in every pane and mode, and its hint in the status bar.
 use crate::common;
-use common::{app, draw, key, repo, status_bar};
+use common::{app, config, draw, key, repo, status_bar};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Mode, ViewMsg, overlays};
+use zendo::core::app::{Focus, Machine, Mode, ViewMsg, overlays};
 
 use zendo::core::agent;
 use zendo::core::docs::editor;
 use zendo::keys::Pane;
-use zendo::runtime::platform::Driver;
+use zendo::runtime::platform::{self, Driver};
+use zendo::setup::doctor;
 
 // PANES-16, PANES-26: f1 shows the keys of the pane in focus or of the mode, and the status bar always names it.
 #[tokio::test]
@@ -98,15 +99,20 @@ fn the_status_bar_asks_for_zendo_init_without_a_structure_file() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// PANES-30, PANES-31: the help shows the keys in groups, the keymap file, and the version without
-// the notes for the config.
+// PANES-30, PANES-31, CORE-6: the help shows the keys in groups, the keymap file, and the version
+// without the notes for the config. The version comes in `Machine`, from `setup::doctor`, as the
+// program gives it (ADR 0049).
 #[test]
 fn the_help_shows_groups_the_keymap_file_and_the_version() {
     let root = repo(
         "help-groups",
         &[("docs/notes/2026-11-12-a.md", "# A\n\ntext\n")],
     );
-    let mut a = app(&root);
+    let machine = Machine {
+        version: doctor::help_version(),
+        ..platform::machine()
+    };
+    let mut a = Driver::on_machine(config(&root), machine).unwrap();
     key(&mut a, KeyCode::F(1));
     let screen = draw(&mut a, 200, 70).join("\n");
     for s in [

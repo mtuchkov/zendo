@@ -63,12 +63,19 @@ git grep -c 'pub(crate)' -- src/core ':!src/core/shared' ':!src/core/shared.rs' 
   ':!src/core/ui/memo.rs' ':!*_tests.rs' | awk -F: '{s+=$NF} END{print s}'
 ```
 
-## Uses of the version and the build values (C2b moves them to the root)
+## Uses of the version and the build values
 
 `env!("CARGO_PKG_VERSION")`: `core/ui/overlay_keys.rs:48`, `lsp/messages.rs:95`, `mcp/mod.rs:147`,
 `runtime/platform/terminal_crash.rs:20`, `telemetry/mod.rs:44,144`, and `setup/doctor/*` (root).
 `option_env!`: `ZENDO_COMMIT`, `ZENDO_DIRTY`, `ZENDO_SRC` in `setup/doctor/version.rs` (root);
 `ZENDO_DEV_BUILD`, `ZENDO_RELEASE` in `setup/exe.rs` (runtime: passed in).
+
+C2b took the read of the core (`overlay_keys.rs`) out: the help shows the version of `Machine`.
+The reads of the runtime (`lsp`, `mcp`, `telemetry`, `terminal_crash`, and `setup/exe` with
+`ZENDO_DEV_BUILD` and `ZENDO_RELEASE`) stay in `src` and move in C5 with their crate: the root
+passes the values to the runtime at its start. The check `version_source` reads `crates/` and,
+until C5, the folders of `src` that become base and core; once the runtime is in `crates/`, it
+fails each read that is left.
 
 ## The timing method
 

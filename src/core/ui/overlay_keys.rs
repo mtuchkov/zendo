@@ -45,10 +45,7 @@ pub(super) fn draw_help(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, r: 
             .collect();
         f.render_widget(Paragraph::new(lines), *a);
     }
-    let package = concat!("zendo ", env!("CARGO_PKG_VERSION"));
-    let version = Some(query::machine(app).version.as_str())
-        .filter(|line| !line.is_empty())
-        .unwrap_or(package);
+    let version = &query::machine(app).version;
     query::key_help(app).draw(f, bottom, version, Style::new().fg(t.dim));
 }
 

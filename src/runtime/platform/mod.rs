@@ -58,7 +58,7 @@ pub fn app_identity() -> u64 {
 /// The facts of the machine that the core shows: the runtime reads them once, at the start. The
 /// program adds the version of the help, which `setup::doctor` above the runtime makes, the fonts,
 /// the message board and whether the actions are measured (`main`); with no version, the help
-/// shows the version of the package. The keymap file is no fact of the machine:
+/// shows none. The keymap file is no fact of the machine:
 /// `config::settings_of` reads it under the locks of the program, and `Driver::on_machine` under
 /// those of its context (WRITE-17, A3R-100, A3R-110, A3R-120).
 pub fn machine() -> app::Machine {

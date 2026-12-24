@@ -48,7 +48,8 @@ const DISK: u8 = 2;
 /// The facts of the machine that the model keeps as they came.
 #[derive(Default)]
 pub struct Facts {
-    /// The version line of the help; empty: the version of the package.
+    /// The version line of the help, which the program makes: the core reads the version of no
+    /// package (ADR 0049); empty: the help shows no version.
     pub version: String,
     /// The date format of the locale of the system.
     pub dates: DateFormat,
@@ -64,7 +65,8 @@ pub struct Facts {
 /// `facts`, and the fonts and the board go to their components.
 #[derive(Default)]
 pub struct Machine {
-    /// The version line of the help; empty: the version of the package.
+    /// The version line of the help, which the program makes: the core reads the version of no
+    /// package (ADR 0049); empty: the help shows no version.
     pub version: String,
     /// The date format of the locale of the system.
     pub dates: DateFormat,

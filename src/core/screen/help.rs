@@ -76,16 +76,20 @@ impl KeyHelp {
     }
 
     /// Draw the footer of the help in `area`, in `style` (VIEW-1): a free row, the keymap file
-    /// that the config names or how to start one, and `version` (PANES-31).
+    /// that the config names or how to start one, and `version` (PANES-31), if it is not empty.
     pub fn draw(&self, f: &mut Frame, area: Rect, version: &str, style: Style) {
         let keymap = match &self.file {
             Some(path) => format!("  keymap: {path}"),
             None => "  keymap: none · start one: zendo keymap > ~/.zendo/keymap.toml".to_string(),
         };
+        let close = match version {
+            "" => "  any key closes this".to_string(),
+            version => format!("  {version} · any key closes this"),
+        };
         let lines = vec![
             Line::raw(""),
             Line::styled(keymap, style),
-            Line::styled(format!("  {version} · any key closes this"), style),
+            Line::styled(close, style),
         ];
         f.render_widget(Paragraph::new(lines), area);
     }

@@ -66,6 +66,13 @@ fn the_footer_tells_the_keymap_file_and_the_version() {
     );
 }
 
+// PANES-31, CORE-6: the version comes from the runtime in `Machine`; with none, as in a test that
+// gives no version, the last row tells only how to close the help.
+#[test]
+fn the_footer_with_no_version_tells_how_to_close() {
+    assert_eq!(footer(&KeyHelp::default(), "")[2], "  any key closes this");
+}
+
 // PANES-30, PANES-39, TEXT-11, NAV-21, VIEW-1: the help shows the keys of its pane, then the keys
 // while text is selected where the user writes, the keys of a text field in the global help and in
 // the tree, and the global keys; the keys of code come first while code applies in read or write.
