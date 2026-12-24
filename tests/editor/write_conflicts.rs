@@ -1352,3 +1352,33 @@ async fn a_fast_write_does_not_cover_the_status_bar() {
     assert_eq!(read(&root.join(A)).as_deref(), Some("# A mine\n\nfirst\n"));
     let _ = std_fs::remove_dir_all(&root);
 }
+
+// WRITE-7 (S76-9), seam 7 step 1: the quit saves the text of write mode first, and zendo leaves
+// once no text is in no file.
+#[tokio::test]
+async fn the_quit_in_write_mode_writes_the_typed_text_and_leaves() {
+    let root = repo("quit-write-mode", &[(A, "# A\n\nfirst\n")]);
+    let mut a = writes_first_line(&root);
+    a.quit();
+    assert!(query::quit(&a), "zendo leaves");
+    assert_eq!(read(&root.join(A)).as_deref(), Some("# A mine\n\nfirst\n"));
+    let _ = std_fs::remove_dir_all(&root);
+}
+
+// WRITE-7, FAIL-6 (S74-26), seam 7: a keep that fails before any quit keeps no words of the quit:
+// only a text that stopped a quit keeps them.
+#[tokio::test]
+async fn a_failed_keep_before_a_quit_says_no_words_of_the_quit() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = repo("conflict-keep-fails-no-quit", &[(A, "# A\n\nfirst\n")]);
+    let notes = root.join("docs/notes");
+    let mut a = writes_first_line(&root);
+    std_fs::set_permissions(&notes, Permissions::from_mode(0o555)).unwrap();
+    outside_changes_first_line(&mut a, &root);
+    let said = flash(&a);
+    std_fs::set_permissions(&notes, Permissions::from_mode(0o755)).unwrap();
+    assert!(said.contains("only in the editor"), "{said}");
+    assert!(!said.contains("quit again"), "{said}");
+    assert!(!query::quit(&a), "no quit was asked");
+    let _ = std_fs::remove_dir_all(&root);
+}
