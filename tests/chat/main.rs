@@ -13,6 +13,7 @@ mod chat_queue;
 mod chat_tools;
 mod chip_view;
 mod codex_hooks;
+mod say_flow;
 mod side_chats;
 mod transcript_follow;
 mod transcript_frames;
