@@ -292,6 +292,22 @@ fn a_dependency_up_from_the_checks_is_found() {
     assert_eq!(found, want.map(|(a, b)| (a.to_owned(), b.to_owned())));
 }
 
+// CORE-8, ADR 0049: the core and its tests cannot name the runtime. Neither the core nor a crate
+// that it or its tests take (base, the support of the tests) depends on the runtime or the root,
+// with a dependency of any kind, so the compiler refuses each path to them (E0433).
+#[test]
+fn the_core_does_not_name_the_runtime() {
+    let up: Vec<Dependency> = dependencies(&metadata())
+        .into_iter()
+        .filter(|d| [CORE, BASE, SUPPORT].contains(&d.from.as_str()))
+        .filter(|d| [RUNTIME, "zendo"].contains(&d.to.as_str()))
+        .collect();
+    assert!(
+        up.is_empty(),
+        "the core or a crate of its tests depends on the runtime or the root (CORE-8):\n{up:#?}"
+    );
+}
+
 // ADR 0049, steps C3 and C5: base and the core depend on no crate of IO; their tests may, as a
 // dev-dependency, through the support of the tests.
 #[test]

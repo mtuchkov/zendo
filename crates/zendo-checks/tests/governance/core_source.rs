@@ -1,8 +1,9 @@
 //! The move to the core and the runtime (ADR 0028, docs/milestones/tea-architecture.md). The
-//! checks of the stages that are done are strict: the core does no IO, reads no clock, holds no
-//! handle and does not name the runtime. For the stages to come, the number of each old pattern
-//! that is still in the code of the TUI is equal to its baseline in `tests/core-baseline.toml`:
-//! a new use of an old pattern fails, and a stage that removes uses lowers the number.
+//! checks of the stages that are done are strict: the core does no IO, reads no clock and holds no
+//! handle; that it does not name the runtime, the crates hold (`workspace`, CORE-8, ADR 0049). For
+//! the stages to come, the number of each old pattern that is still in the code of the TUI is
+//! equal to its baseline in `tests/core-baseline.toml`: a new use of an old pattern fails, and a
+//! stage that removes uses lowers the number.
 
 use std::path::{Path, PathBuf};
 
@@ -15,8 +16,6 @@ use syn::visit::Visit;
 pub(crate) mod paths;
 #[path = "core_source/renderers.rs"]
 mod renderers;
-#[path = "core_source/runtime_paths.rs"]
-mod runtime_paths;
 #[path = "core_source/use_paths.rs"]
 mod use_paths;
 #[path = "core_source/wrapped.rs"]
@@ -624,28 +623,6 @@ fn the_writes_of_the_tests_into_the_model_are_the_baseline() {
         .map(|(path, w)| (path.clone(), w.arranges))
         .collect();
     check("test_arrange", &arranges);
-}
-
-#[test]
-fn the_core_does_not_name_the_runtime() {
-    // CORE-8, MSG-3: the clock of the runtime is one way back to a read of the time. The unit
-    // tests of the core count too: they take their time and their folders from the crate
-    // `zendo_test_support`, and a test of the seam with the runtime lives in the runtime.
-    let mut paths = Vec::new();
-    CORE.iter()
-        .for_each(|folder| files(Path::new(folder), true, &mut paths));
-    let found: Vec<String> = paths
-        .iter()
-        .flat_map(|path| {
-            runtime_paths::of(&fs::read_to_string(zendo_checks::at(path)).unwrap())
-                .into_iter()
-                .map(move |reach| format!("{}: {reach}", path.display()))
-        })
-        .collect();
-    assert!(
-        found.is_empty(),
-        "the core or its tests name the runtime:\n{found:#?}"
-    );
 }
 
 #[test]
