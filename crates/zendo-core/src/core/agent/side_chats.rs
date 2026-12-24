@@ -360,6 +360,16 @@ impl SideChats {
         self.forks().filter_map(|(_, x)| x.fork()).collect()
     }
 
+    /// The zendo sessions of the tabs of forks, also of a fork whose first question did not go yet
+    /// (ATTN-13).
+    pub fn fork_tabs(&self) -> Vec<usize> {
+        self.of
+            .iter()
+            .flatten()
+            .filter_map(|x| fork_id(&x.key))
+            .collect()
+    }
+
     /// The tab `key` waits for its fork: its first question did not go yet.
     pub fn forking(&self, key: &str) -> bool {
         self.get(key).is_some_and(|x| x.pending.is_some())

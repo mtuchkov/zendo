@@ -185,13 +185,13 @@ fn the_group_tells_the_blinks_of_its_attention() {
     let mut sound = Sound::new(Some(false), None, config(), 3);
     let at = testing::now();
     sound.update(Msg::ended(1, false, at));
-    sound.update(Msg::fork(9, 2, at));
+    sound.update(Msg::fork(9, 2, false, at));
     assert_eq!((sound.blinks(), sound.forks()), (vec![1], vec![9]));
     assert_eq!(
         (sound.since(1), sound.fork_since(9), sound.forks_since(2)),
         (Some(at), Some(at), Some(at))
     );
     sound.update(Msg::seen(vec![1]));
-    sound.update(Msg::forks_seen(vec![9]));
+    sound.update(Msg::forks(vec![9], vec![9]));
     assert!(!sound.blinking(), "no blink is left");
 }

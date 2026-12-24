@@ -103,16 +103,20 @@ pub(in crate::core) fn turn_ended(app: &mut App, cmds: &mut Commands, n: usize) 
     }
 }
 
-/// The turn of the fork `fork` ended, or a question of it waits: while the user does not see the
-/// fork, it blinks through the slot of its parent (ATTN-13, ACT-11).
+/// The turn of the fork `fork` ended, or a question of it waits: the sound group blinks it through
+/// the slot of its parent while the user does not see the fork (ATTN-13, ACT-11).
 fn fork_turn_ended(app: &mut App, cmds: &mut Commands, fork: usize) {
-    let Some(parent) = app.agent.sides().session_of(&Agent::key_of_id(fork)) else {
-        return;
-    };
-    if !sees_fork(app, fork) {
+    if let Some((parent, seen)) = fork_place(app, fork) {
         let at = app.now.instant;
-        sound_msg(app, cmds, SoundMsg::fork(fork, parent, at));
+        sound_msg(app, cmds, SoundMsg::fork(fork, parent, seen, at));
     }
+}
+
+/// The agent session of the parent of the fork `fork`, and whether the user sees the fork: facts of
+/// the agent and of the screen (ATTN-11, ATTN-13).
+fn fork_place(app: &App, fork: usize) -> Option<(usize, bool)> {
+    let parent = app.agent.sides().session_of(&Agent::key_of_id(fork))?;
+    Some((parent, sees_fork(app, fork)))
 }
 
 /// The end of an answer in the chat of an agent session or of a fork. An answer that the user
@@ -141,21 +145,26 @@ pub(in crate::core) fn calls(app: &mut App, cmds: &mut Commands, key: &str) {
     }
 }
 
-/// Each tick: the turns that ended, and the end of the blink of each session and each fork that
-/// the user sees, and of each fork that closed (ATTN-4, ATTN-13).
+/// Each tick: the turns that ended; the sound group ends the blink of each session and each fork
+/// that the user sees, and of each fork that closed (ATTN-4, ATTN-13).
 pub(in crate::core) fn attention_tick(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Finished));
-    let blinks = app.sound.blinks().into_iter();
-    let seen: Vec<usize> = blinks.filter(|n| sees(app, *n)).collect();
-    if !seen.is_empty() {
-        sound_msg(app, cmds, SoundMsg::seen(seen));
-    }
-    let gone = |f: usize| app.agent.sides().get(&Agent::key_of_id(f)).is_none();
-    let forks = app.sound.forks().into_iter();
-    let forks: Vec<usize> = forks.filter(|f| gone(*f) || sees_fork(app, *f)).collect();
-    if !forks.is_empty() {
-        sound_msg(app, cmds, SoundMsg::forks_seen(forks));
-    }
+    let (slots, forks, open) = looked(app);
+    sound_msg(app, cmds, SoundMsg::seen(slots));
+    sound_msg(app, cmds, SoundMsg::forks(forks, open));
+}
+
+/// What the user sees now, facts of the agent and of the screen: the slots, the open forks that
+/// the user sees, and the open forks (ATTN-4, ATTN-11, ATTN-13).
+fn looked(app: &App) -> (Vec<usize>, Vec<usize>, Vec<usize>) {
+    let slots = (0..terminal::slots()).filter(|n| sees(app, *n)).collect();
+    let open = app.agent.sides().fork_tabs();
+    let forks = open
+        .iter()
+        .copied()
+        .filter(|f| sees_fork(app, *f))
+        .collect();
+    (slots, forks, open)
 }
 
 /// The terminal got or lost the focus: the sound group gives it to the attention (ATTN-11) and to

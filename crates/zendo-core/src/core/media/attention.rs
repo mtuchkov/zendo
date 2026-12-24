@@ -127,15 +127,18 @@ pub enum Msg {
     Blink { slot: usize, at: Instant },
     /// The user sees these slots now: their blinks end (ATTN-4).
     Seen(Vec<usize>),
-    /// The turn of the fork `fork` of the agent session of slot `parent` ended while the user did
-    /// not see the fork: it blinks from `at`, through that slot (ATTN-13).
+    /// The user sees the forks `seen` now, and the forks `open` are open: the blinks of the forks
+    /// that the user sees end, and of each fork that closed (ATTN-13).
+    Forks { seen: Vec<usize>, open: Vec<usize> },
+    /// The turn of the fork `fork` of the agent session of slot `parent` ended, or a question of it
+    /// waits; `seen`: the user sees the fork. Unseen, it blinks from `at`, through that slot
+    /// (ATTN-13, ACT-11).
     Fork {
         fork: usize,
         parent: usize,
+        seen: bool,
         at: Instant,
     },
-    /// The user sees these forks now, or they closed: their blinks end (ATTN-13).
-    ForksSeen(Vec<usize>),
     /// The terminal got or lost the focus (ATTN-11).
     Focus(bool),
     /// The sound button (ATTN-8).
@@ -177,8 +180,14 @@ impl Attention {
             }
             Msg::Blink { slot, at } => self.start(slot, at),
             Msg::Seen(slots) => slots.into_iter().for_each(|n| self.stop(n)),
-            Msg::Fork { fork, parent, at } => self.start_fork(fork, parent, at),
-            Msg::ForksSeen(seen) => self.forks.retain(|(f, ..)| !seen.contains(f)),
+            Msg::Forks { seen, open } => {
+                let blinks = |f: &usize| open.contains(f) && !seen.contains(f);
+                self.forks.retain(|(f, ..)| blinks(f));
+            }
+            Msg::Fork { seen: true, .. } => {}
+            Msg::Fork {
+                fork, parent, at, ..
+            } => self.start_fork(fork, parent, at),
             Msg::Focus(focused) => self.focused = focused,
             Msg::ToggleSound => {
                 self.sound = !self.sound;

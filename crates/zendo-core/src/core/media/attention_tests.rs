@@ -144,6 +144,7 @@ fn a_fork_blinks_through_the_slot_of_its_parent() {
         at.update(Msg::Fork {
             fork,
             parent: 0,
+            seen: false,
             at: now
         }),
         []
@@ -151,6 +152,7 @@ fn a_fork_blinks_through_the_slot_of_its_parent() {
     at.update(Msg::Fork {
         fork,
         parent: 0,
+        seen: false,
         at: later,
     });
     assert_eq!(
@@ -162,11 +164,15 @@ fn a_fork_blinks_through_the_slot_of_its_parent() {
         (None, 0, true),
         "no slot of its own, and the screen moves"
     );
-    at.update(Msg::ForksSeen(vec![fork]));
+    at.update(Msg::Forks {
+        seen: vec![fork],
+        open: vec![fork],
+    });
     assert_eq!((at.fork_since(fork), at.blinking()), (None, false));
     at.update(Msg::Fork {
         fork,
         parent: SLOTS,
+        seen: false,
         at: now,
     });
     assert_eq!(
@@ -174,4 +180,37 @@ fn a_fork_blinks_through_the_slot_of_its_parent() {
         (0, false),
         "no new slot"
     );
+}
+
+// COMP-4, ATTN-4, ATTN-13, seam 5: the attention decides which blinks end, with the facts of the
+// screen that the root gives: a slot or a fork that the user sees, and a fork that closed; a fork
+// that the user sees starts no blink.
+#[test]
+fn the_attention_ends_the_blinks_that_the_user_sees() {
+    let (mut at, now) = (attention(), testing::now());
+    let (a, b) = (ids::fork(0, 0), ids::fork(0, 1));
+    let fork = |fork, seen| Msg::Fork {
+        fork,
+        parent: 0,
+        seen,
+        at: now,
+    };
+    at.update(fork(a, true));
+    assert_eq!(at.forks().count(), 0, "a seen fork does not blink");
+    at.update(Msg::Blink { slot: 1, at: now });
+    at.update(Msg::Blink { slot: 2, at: now });
+    at.update(fork(a, false));
+    at.update(fork(b, false));
+    at.update(Msg::Seen(vec![2, 3]));
+    at.update(Msg::Forks {
+        seen: vec![],
+        open: vec![a],
+    });
+    assert_eq!(at.blinks().collect::<Vec<_>>(), [1], "the user sees 2");
+    assert_eq!(at.forks().collect::<Vec<_>>(), [a], "b closed");
+    at.update(Msg::Forks {
+        seen: vec![a],
+        open: vec![a],
+    });
+    assert_eq!(at.forks().count(), 0, "the user sees a");
 }

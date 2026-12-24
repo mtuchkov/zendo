@@ -5,7 +5,7 @@ date: "2026-12-24"
 parent: "internals.md"
 prev: "pillars.md"
 level: "the seven flows between the pillars, the owner of each decision, and the requirements that the flows still need"
-note: "Steps S1 and S2 of the plan of real boundaries (#177), traced from the code of boundaries/base on 2026-12-23, with decision D7, three pillars (User, 2026-12-23 (D7)). Auto-approved for the final review of the user (2026-12-23): the owners, the proposed requirements and the open points wait for that review. Revision 2, after the pilot of seam 2 (step S4, 2026-12-24): the owner of the data decides, and a seam module exists only where one decision needs the data of two pillars (option 1). Auto-approved for the final review of the user (2026-12-24). Revision 3 (step S5, 2026-12-24): seam 7 has no seam module: each question of the quit is decided by the owner of its data, and the root passes the quit on, the documents first."
+note: "Steps S1 and S2 of the plan of real boundaries (#177), traced from the code of boundaries/base on 2026-12-23, with decision D7, three pillars (User, 2026-12-23 (D7)). Auto-approved for the final review of the user (2026-12-23): the owners, the proposed requirements and the open points wait for that review. Revision 2, after the pilot of seam 2 (step S4, 2026-12-24): the owner of the data decides, and a seam module exists only where one decision needs the data of two pillars (option 1). Auto-approved for the final review of the user (2026-12-24). Revision 3 (step S5, 2026-12-24): seam 7 has no seam module: each question of the quit is decided by the owner of its data, and the root passes the quit on, the documents first. Seam 5: the media group ends the blinks, with what the user sees as facts."
 ---
 
 # Seams between the pillars
@@ -36,7 +36,7 @@ Each decision has one owner (Design):
 | 2 | The agent changes a file that is open | none | agent: an ended tool call or turn tells a reload; docs: load, merge, conflict, session of a look, focus, look, undo after a save, a move from outside |
 | 3 | The agent works on a note: review, recap, title, front matter, names | none | agent: jobs, prompts, queues, names; docs: what a document needs, with its text; recap candidates; an answer as a change; a late title |
 | 4 | The user follows a link or a name | none | docs: link or definition at the pointer, search, open, tabs, history; codenav: request, places; agent: its texts, the end of its step |
-| 5 | Something needs an answer while the user types elsewhere | none | agent: question, answer, attention; docs: conflict; the ground: overlays, keys |
+| 5 | Something needs an answer while the user types elsewhere | none | agent: question, answer; media: the blinks; docs: conflict; the ground: overlays, keys |
 | 6 | A message or a fork moves work between sessions | none | agent: board, the target, forks, checkout, with the rules text that docs tells in a message; docs: follow the session |
 | 7 | The user quits with unsaved text, a busy agent or terminals | none | docs: saves, a failed write, a text in no file stops once; agent: processes, terminals, a running turn, the quit off |
 

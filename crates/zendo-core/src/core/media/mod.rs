@@ -46,15 +46,21 @@ impl Msg {
         Msg::Attention(attention::Msg::Seen(slots))
     }
 
-    /// The fork `fork` of the agent session of slot `parent` blinks from `at`, through that slot
-    /// (ATTN-13).
-    pub fn fork(fork: usize, parent: usize, at: Instant) -> Self {
-        Msg::Attention(attention::Msg::Fork { fork, parent, at })
+    /// The user sees the forks `seen` now, and the forks `open` are open: the blinks of the forks
+    /// that the user sees end, and of each fork that closed (ATTN-13).
+    pub fn forks(seen: Vec<usize>, open: Vec<usize>) -> Self {
+        Msg::Attention(attention::Msg::Forks { seen, open })
     }
 
-    /// The user sees these forks now, or they closed: their blinks end (ATTN-13).
-    pub fn forks_seen(forks: Vec<usize>) -> Self {
-        Msg::Attention(attention::Msg::ForksSeen(forks))
+    /// The fork `fork` of the agent session of slot `parent` calls; unseen (`seen` false), it
+    /// blinks from `at`, through that slot (ATTN-13).
+    pub fn fork(fork: usize, parent: usize, seen: bool, at: Instant) -> Self {
+        Msg::Attention(attention::Msg::Fork {
+            fork,
+            parent,
+            seen,
+            at,
+        })
     }
 
     /// The sound button (ATTN-8).

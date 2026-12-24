@@ -315,9 +315,9 @@ The help, the tips and the other overlays.
 | - | ---- | ---- | ------------ | ----- | ------------ |
 | 1 | The question goes up as heard | `agent/event.rs::event` (`Heard::Question`) | agent | agent | ACT-4 |
 | 2 | Put the question into the thread; call the attention | `app/events.rs::heard`, `app/questions.rs::on_question` | root passes | agent | ACT-4, ACT-11 |
-| 3 | Does the user see the session? The view, the slot, the full screen, the session, the focus | `app/attention.rs::calls`, `sees`, `sees_fork`, `turn_ended` | root | agent, with the layout of the screen as a fact | ATTN-1, ATTN-2, ATTN-11, ATTN-13 |
+| 3 | Does the user see the session? The view, the slot, the full screen, the session, the focus | `app/attention.rs::calls`, `sees`, `sees_fork`, `turn_ended`, `fork_place`; `media/attention.rs` (`Msg::Fork { seen }`) | media, with facts | media, with what the user sees as facts of the agent and the screen | ATTN-1, ATTN-2, ATTN-11, ATTN-13 |
 | 4 | Ring the bell | `app/sound.rs::sound_msg`, `media/attention.rs::update` (`SafeCmd::Ring`), `rt/platform/terminal_effects.rs::bytes` | media | media | ATTN-1, ATTN-12 |
-| 5 | End the blink | `app/attention.rs::attention_tick` | root | agent | ATTN-4 |
+| 5 | End the blink | `app/attention.rs::attention_tick`, `looked`; `media/attention.rs` (`Msg::Seen`, `Msg::Forks`) | media, with facts | media | ATTN-4 |
 | 6 | Allow a permission at once; a closed side chat and a job answer no | `agent/event.rs::allow`, `closed_side_event`, `job_event` | agent | agent | ASK-1, ASIDE-2, ASIDE-4 |
 | 7 | A fork edits outside its worktree: a question | `app/forks.rs::outside_asked` | root | agent | FORK-10 |
 | 8 | The status line says that the agent waits for an answer | `agent/transcript/lay_after.rs::status` | agent | agent | ACT-5 |
@@ -367,8 +367,10 @@ The help, the tips and the other overlays.
 - **media**: the bell (step 4).
 - **screen** (the ground): the stack of overlays and the way of a key (steps 9, 12, 14);
   `app/overlays.rs` moves into `screen`, and each pillar tells only whether it asks for its overlay.
-- Whether the user sees the session that asks (steps 3, 5) reads the agent and the layout of the
-  screen (the ground), not a second pillar, so the agent owns it, with the layout as a fact.
+- **media** (the attention) also: the start and the end of a blink (steps 3, 5). Step S5 moved them
+  from the root: the root gives what the user sees, facts of the agent and of the screen
+  (`attention::looked`, `fork_place`), and the attention decides which blink starts or ends
+  (`Msg::Fork { seen }`, `Msg::Seen`, `Msg::Forks`).
 
 ## Seam 6: a message or a fork moves work between sessions and worktrees
 
