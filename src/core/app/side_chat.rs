@@ -184,6 +184,11 @@ pub(crate) fn send_fork(app: &mut App, cmds: &mut Commands, key: &str) {
         .or_else(|| app.state.session(&app.cfg.threads_key(), &parent));
     let Some(from) = from else { return };
     let fork = fork_id(key).is_some();
+    if fork {
+        // The agent copies the session without its messages: the tab shows the copy (FORK-1).
+        let (from, to) = (parent.clone(), key.to_string());
+        transcript_msg(app, cmds, TMsg::Copy { from, to });
+    }
     let servers_of = if fork { key.to_string() } else { parent };
     let cmd = agent::Cmd::Fork {
         key: key.to_string(),

@@ -5425,6 +5425,7 @@ digraph app {
   "core::agent::transcript::lay::steps::fn" -> "text::markdown::wrap::fn" [label="uses"];
   "core::agent::transcript::life::fn" -> "core::agent::transcript::ask::fn" [label="uses"];
   "core::agent::transcript::life::fn" -> "core::agent::transcript::thread::Thread" [label="reads"];
+  "core::agent::transcript::life::fn" -> "core::agent::transcript::thread::Thread" [label="uses"];
   "core::agent::transcript::life::fn" -> "core::agent::transcript::threads::Threads" [label="uses"];
   "core::agent::transcript::life::fn" -> "core::agent::transcript::Msg" [label="uses"];
   "core::agent::transcript::life::fn" -> "core::agent::transcript::Out" [label="uses"];

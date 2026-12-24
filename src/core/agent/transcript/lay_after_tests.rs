@@ -74,10 +74,8 @@ fn a_place_of_a_key_shows_the_key_of_the_keymap() {
 #[test]
 fn the_rows_of_a_turn_keep_their_count_at_each_time() {
     let t0 = Instant::now();
-    let mut th = Thread {
-        busy: Some(t0),
-        ..Thread::default()
-    };
+    let mut th = Thread::default();
+    th.busy = Some(t0);
     let question = "a question that is longer than the width of the pane".to_string();
     th.queue.push(Outgoing {
         question,

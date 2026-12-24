@@ -44,11 +44,24 @@ pub struct Thread {
     /// The chat ended a stopped turn that the agent did not end: the late messages of that turn do
     /// not show (HANDOFF-6).
     pub dropped: bool,
+    /// The first items that are the copy of the thread of the parent of a fork (FORK-1): a new
+    /// copy takes their place.
+    copied: usize,
     /// The rows of the items at the width of the chat pane (MODEL-7): `update` keeps them.
     pub(super) laid: Laid,
 }
 
 impl Thread {
+    /// The number of the first items that are the copy of the thread of the parent (FORK-1).
+    pub(super) fn copied(&self) -> usize {
+        self.copied
+    }
+
+    /// The first `n` items are the copy of the thread of the parent (FORK-1).
+    pub(super) fn set_copied(&mut self, n: usize) {
+        self.copied = n;
+    }
+
     /// The numbers of the questions that wait for an answer: the one of the turn, then the queue.
     /// A question keeps its number when it leaves the queue for the agent (RESP-1).
     pub(crate) fn waiting(&self) -> impl Iterator<Item = usize> + '_ {

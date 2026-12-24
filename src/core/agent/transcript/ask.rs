@@ -22,7 +22,6 @@ pub enum Choice {
 /// The question that waits in the thread `key` takes `choice`.
 pub(super) fn choose(threads: &mut Threads, key: &str, choice: Choice) -> Option<Out> {
     let items = &mut threads.get_mut(key)?.items;
-    let waits = |it: &Item| matches!(it, Item::Question(a) if !a.done);
     items
         .change(items.last_question()?, waits, |it| {
             if let Item::Question(a) = it {
@@ -32,6 +31,11 @@ pub(super) fn choose(threads: &mut Threads, key: &str, choice: Choice) -> Option
             }
         })
         .flatten()
+}
+
+/// A question of the agent that waits for an answer.
+pub(super) fn waits(it: &Item) -> bool {
+    matches!(it, Item::Question(a) if !a.done)
 }
 
 /// The question `a` takes `choice`.

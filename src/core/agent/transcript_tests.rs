@@ -1225,3 +1225,65 @@ fn the_file_of_a_step_goes_to_the_parent() {
     );
     assert!(th.values().next().is_none(), "no thread");
 }
+
+// COMP-4, FORK-1: the copy of a thread goes before the items of the fork, in its order; a question
+// of the agent that waits for an answer stays in the thread only, and the thread does not change.
+#[test]
+fn a_fork_starts_with_the_copy_of_its_thread() {
+    let (mut th, now) = (Threads::default(), Instant::now());
+    let waits = Item::Question(Box::new(app::Ask::new(3, Vec::new())));
+    let thread = [
+        Item::User("first".into()),
+        Item::Agent("answer".into()),
+        waits,
+    ];
+    thread.into_iter().for_each(|i| th.entry("k").push(i, now));
+    th.entry("f").push(Item::User("go".into()), now);
+    let msg = Msg::Copy {
+        from: "k".into(),
+        to: "f".into(),
+    };
+    assert!(update(&mut th, msg, testing::now()).is_empty());
+    let shown = |key: &str| format!("{:?}", th.get(key).unwrap().items.to_vec());
+    assert_eq!(
+        shown("f"),
+        r#"[User("first"), Agent("answer"), User("go")]"#
+    );
+    assert_eq!(
+        th.get("k").unwrap().items.len(),
+        3,
+        "the thread does not change"
+    );
+}
+
+// COMP-4, FORK-1, ASIDE-18: the first question of a fork leaves its thread when the fork fails, and
+// the copy stays; a question of the parent with the same text stays in the copy. A new copy takes
+// the place of the old one: the thread of the parent as it is now, once.
+#[test]
+fn a_new_copy_takes_the_place_of_the_old_one() {
+    let (mut th, now) = (Threads::default(), Instant::now());
+    let at = testing::now();
+    [Item::User("go".into()), Item::Agent("one".into())]
+        .into_iter()
+        .for_each(|i| th.entry("k").push(i, now));
+    th.entry("f").push(Item::User("go".into()), now);
+    let copy = || Msg::Copy {
+        from: "k".into(),
+        to: "f".into(),
+    };
+    let unsend = || Msg::Unsend {
+        key: "f".into(),
+        question: "go".into(),
+    };
+    update(&mut th, copy(), at);
+    update(&mut th, unsend(), at);
+    let shown = |th: &Threads| format!("{:?}", th.get("f").unwrap().items.to_vec());
+    assert_eq!(shown(&th), r#"[User("go"), Agent("one")]"#);
+    th.entry("k").push(Item::Agent("two".into()), now);
+    th.entry("f").push(Item::User("go".into()), now);
+    update(&mut th, copy(), at);
+    assert_eq!(
+        shown(&th),
+        r#"[User("go"), Agent("one"), Agent("two"), User("go")]"#
+    );
+}

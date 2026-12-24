@@ -335,13 +335,11 @@ fn after_rows() -> Vec<(&'static str, Vec<Row>)> {
         n: 1,
         fresh: false,
     };
-    let queue = Thread {
-        queue: vec![
-            queued("a short one"),
-            queued("see ⟦src/a.rs⟧ and a question that wraps"),
-        ],
-        ..Thread::default()
-    };
+    let mut queue = Thread::default();
+    queue.queue = vec![
+        queued("a short one"),
+        queued("see ⟦src/a.rs⟧ and a question that wraps"),
+    ];
     let mut rows = turn_rows(now);
     rows.extend([
         ("queue", after::queue(&queue, 40)),
@@ -391,11 +389,8 @@ fn after_rows() -> Vec<(&'static str, Vec<Row>)> {
 /// The rows after the items of a turn that runs: it thinks, it reads, it asks.
 fn turn_rows(now: Instant) -> Vec<(&'static str, Vec<Row>)> {
     let turn = |items: Vec<Item>, news| {
-        let mut th = Thread {
-            busy: Some(now),
-            news,
-            ..Thread::default()
-        };
+        let mut th = Thread::default();
+        (th.busy, th.news) = (Some(now), news);
         items.into_iter().for_each(|it| th.push(it, now));
         after::status(&th, 80, now).into_iter().collect::<Vec<_>>()
     };

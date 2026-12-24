@@ -358,6 +358,88 @@ async fn a_fork_is_a_child_session_in_its_own_worktree() {
     remove(&[&root, &dir]);
 }
 
+// FORK-1: the transcript of a new fork starts with the copy of the history of its thread: the
+// question and the answer of the parent, then the first question of the fork (issue #83).
+#[tokio::test]
+async fn a_new_fork_shows_the_history_of_its_thread() {
+    let (root, dir, mut a) = fork_app("fork-history");
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    let items_of = |a: &App, key: &str| query::agent(a).threads().get(key).unwrap().items.to_vec();
+    let parent = items_of(&a, CHAT_KEY);
+    send(&mut a, "/fork go");
+    until(&mut a, "the answer of the fork", |a| {
+        answered(a, "(fork 0-0)")
+    })
+    .await;
+    let items = items_of(&a, "(fork 0-0)");
+    let at = |q: &str| {
+        items
+            .iter()
+            .position(|i| matches!(i, Item::User(u) if u == q))
+            .unwrap_or_else(|| panic!("{items:?}"))
+    };
+    let (first, go) = (at("first"), at("go"));
+    assert!(first < go, "{items:?}");
+    assert!(
+        items[first..go].iter().any(|i| matches!(i, Item::Agent(_))),
+        "the answer of the parent shows: {items:?}"
+    );
+    assert_eq!(
+        format!("{:?}", &items[..parent.len()]),
+        format!("{parent:?}"),
+        "the copy is the thread as it was"
+    );
+    assert_eq!(
+        items_of(&a, CHAT_KEY).len(),
+        parent.len(),
+        "the thread does not change"
+    );
+    remove(&[&root, &dir]);
+}
+
+// FORK-1, ASIDE-18: a fork that fails gives its question back; each send of it again copies the
+// thread in the place of the old copy, so the history shows once.
+#[tokio::test]
+async fn a_failed_fork_sent_again_shows_the_history_once() {
+    let name = "fork-resend";
+    let root = repo(name, &[("README.txt", "x\n")]);
+    fs::create_dir_all(root.join(".zendo")).unwrap();
+    let dir = board_dir(name);
+    let machine = core_app::Machine {
+        board: Some((dir.to_path_buf(), board::repo_of(&root))),
+        ..runtime::platform::machine()
+    };
+    let mut cfg = config(&root);
+    cfg.agent_env
+        .vars
+        .insert("ZENDO_MOCK_FAIL_FORK".into(), "1".into());
+    let mut a = App::on_machine(cfg, machine).unwrap();
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    let fork = "(fork 0-0)";
+    let errors = |a: &App| {
+        query::agent(a).threads().get(fork).map_or(0, |t| {
+            t.items
+                .iter()
+                .filter(|i| matches!(i, Item::Error(_)))
+                .count()
+        })
+    };
+    send(&mut a, "/fork go");
+    until(&mut a, "the first error of the fork", |a| errors(a) >= 1).await;
+    a.focus_on(Focus::Claude);
+    key(&mut a, KeyCode::Enter);
+    until(&mut a, "the second error of the fork", |a| errors(a) >= 2).await;
+    let items = query::agent(&a).threads().get(fork).unwrap().items.to_vec();
+    let firsts = items
+        .iter()
+        .filter(|i| matches!(i, Item::User(u) if u == "first"))
+        .count();
+    remove(&[&root, &dir]);
+    assert_eq!(firsts, 1, "the history shows once: {items:?}");
+}
+
 // FORK-10: an edit of a fork in its worktree goes at once; one outside it is a question to the user.
 #[tokio::test]
 async fn a_fork_asks_for_an_edit_outside_its_worktree() {

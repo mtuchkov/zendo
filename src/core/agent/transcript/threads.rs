@@ -80,10 +80,9 @@ impl Threads {
         let lists = &mut self.lists;
         self.map.entry(key.to_string()).or_insert_with(|| {
             *lists += 1;
-            Thread {
-                items: Items::new(*lists),
-                ..Thread::default()
-            }
+            let mut t = Thread::default();
+            t.items = Items::new(*lists);
+            t
         })
     }
 

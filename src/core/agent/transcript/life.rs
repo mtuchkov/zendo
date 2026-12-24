@@ -1,6 +1,6 @@
 //! The life of a thread of the transcript: it goes, starts again, opens, ends a late turn; its
 //! queue; and the first question of a tab that leaves its thread.
-use super::{Item, Msg, Out, Threads, ask};
+use super::{Item, Msg, Out, Thread, Threads, ask};
 use crate::core::shared::Items;
 use std::iter;
 use std::time::Instant;
@@ -60,6 +60,7 @@ pub(super) fn life(threads: &mut Threads, msg: Msg, now: Instant) -> Vec<Out> {
                 (t.session, t.opened) = (None, false);
             }
         }
+        Msg::Copy { from, to } => copy(threads, &from, &to),
         Msg::Choose { key, choice } => {
             return ask::choose(threads, &key, choice).into_iter().collect();
         }
@@ -71,6 +72,27 @@ pub(super) fn life(threads: &mut Threads, msg: Msg, now: Instant) -> Vec<Out> {
     vec![]
 }
 
+/// The items of `from` go before the items of `to`, in their order, in the place of an earlier
+/// copy; a question of the agent that waits for an answer stays in `from` only (FORK-1).
+fn copy(threads: &mut Threads, from: &str, to: &str) {
+    let items: Vec<Item> = threads
+        .get(from)
+        .map(|t| t.items.iter().filter(|i| !ask::waits(i)).cloned().collect())
+        .unwrap_or_default();
+    let (copied, earlier) = (items.len(), threads.get(to).map_or(0, Thread::copied));
+    if earlier == 0 {
+        let t = threads.entry(to);
+        items.into_iter().rev().for_each(|i| t.items.insert(0, i));
+    } else if let Some(mut t) = threads.remove(to) {
+        // A fork that failed kept its copy: the list starts again, with the new copy.
+        let rest: Vec<Item> = t.items.iter().skip(earlier).cloned().collect();
+        t.items = Items::new(threads.entry(to).items.number());
+        items.into_iter().chain(rest).for_each(|i| t.items.push(i));
+        *threads.entry(to) = t;
+    }
+    threads.entry(to).set_copied(copied);
+}
+
 /// The first question of a tab leaves its thread: the other items stay, the turn ends, and the
 /// question goes back with the queue.
 pub(super) fn unsend(threads: &mut Threads, key: String, question: String) -> Vec<Out> {
@@ -80,12 +102,15 @@ pub(super) fn unsend(threads: &mut Threads, key: String, question: String) -> Ve
     let parts = iter::once(question.clone())
         .chain(t.queue.drain(..).map(|o| o.question))
         .collect();
-    let kept: Vec<Item> = t
-        .items
+    // Only the question that the tab sent goes, never an item of the copy of the thread.
+    let mut kept: Vec<Item> = t.items.iter().cloned().collect();
+    let copied = t.copied().min(kept.len());
+    if let Some(at) = kept[copied..]
         .iter()
-        .filter(|i| !matches!(i, Item::User(q) if *q == question))
-        .cloned()
-        .collect();
+        .rposition(|i| matches!(i, Item::User(q) if *q == question))
+    {
+        kept.remove(copied + at);
+    }
     let mut items = Items::new(threads.entry(&key).items.number());
     kept.into_iter().for_each(|i| items.push(i));
     (t.items, t.busy, t.turn, t.news) = (items, None, None, None);
