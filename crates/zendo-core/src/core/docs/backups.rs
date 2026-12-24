@@ -133,9 +133,13 @@ impl Docs {
                 Vec::new()
             }
             ConflictsOut::Flash(text) => vec![Out::Library(LibraryOut::Flash(text))],
-            // A command of the backup that failed goes to the root too, which keeps the words of a
-            // quit (WRITE-7).
-            ConflictsOut::Failed(path) => vec![Out::BackupFailed(path)],
+            // A command of the backup failed for a text in no file that kept a quit once: the root
+            // keeps the words of the quit (WRITE-7, S74-26).
+            ConflictsOut::Failed(path) => (self.writes.stopped_for(&path)
+                && self.texts_in_no_file().contains(&path))
+            .then_some(Out::BackupFailed(path))
+            .into_iter()
+            .collect(),
             ConflictsOut::Unsaved(path) => {
                 editor::update(&mut self.writer, editor::Msg::NotWritten(path), at);
                 Vec::new()

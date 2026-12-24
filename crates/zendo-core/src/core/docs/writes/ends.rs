@@ -2,7 +2,7 @@
 //! writer of the runtime does only the last of the requests that wait (WRITE-2), so one answer can
 //! stand for several requests; the runtime counts each request that it ended, and the core knows
 //! that none is out when the counts are equal (S76-21).
-use super::Writes;
+use super::{Out, Writes};
 use crate::text::shared;
 use std::collections::HashMap;
 use std::mem;
@@ -135,6 +135,27 @@ impl Writes {
             .iter()
             .filter(|(_, waiting)| waiting.failed)
             .map(|(path, waiting)| (path, &waiting.latest, waiting.gone))
+    }
+
+    /// The user quits: each text whose write failed goes once more (WRITE-7, S76-12).
+    pub(super) fn retries(&self) -> Vec<Out> {
+        let retry = |(path, body, _): (&PathBuf, &shared::Shared, bool)| Out::Retry {
+            path: path.clone(),
+            body: body.clone(),
+        };
+        self.unsaved().map(retry).collect()
+    }
+
+    /// The user quits while the texts of zendo `in_no_file` are in no file: each one that no exit
+    /// stopped for stops this one (WRITE-7, S74-20, B4B-94).
+    pub(super) fn quit(&mut self, in_no_file: Vec<PathBuf>) -> Option<Out> {
+        let lost: Vec<PathBuf> = in_no_file
+            .into_iter()
+            .filter(|path| !self.stopped_for(path))
+            .collect();
+        let stays = !lost.is_empty();
+        lost.into_iter().for_each(|path| self.stop_exit(path));
+        stays.then_some(Out::Stays)
     }
 
     /// A load found the file of `path` (`there`), or did not (S76-17).

@@ -49,6 +49,9 @@ pub enum Msg {
         body: text_shared::Shared,
         new: bool,
     },
+    /// The user quits, after the save of write mode: the texts whose write failed go once more,
+    /// and a text of zendo in no file keeps zendo open once (WRITE-7, S76-12, S74-20).
+    Quit,
     /// A message of the backups that wait (WRITE-23).
     Conflicts(conflicts::Msg),
     /// The document `rel` is on disk: the history of the editor goes to the store (UNDO-4).

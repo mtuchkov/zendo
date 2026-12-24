@@ -271,6 +271,7 @@ impl Docs {
                 at,
             ),
             Msg::Write { path, body, new } => loads::save(self, (path, body, new), at),
+            Msg::Quit => self.quit(at),
             Msg::Conflicts(msg) => backups::conflicts_msg(self, msg, at),
             Msg::Moved { old, new, follow } => self.moved_to(old, new, follow, at),
             Msg::Large(msg) => self.large_msg(msg, at),
@@ -329,6 +330,7 @@ mod library_feed;
 mod loads;
 mod move_names;
 mod moves;
+mod quit;
 mod tabs_feed;
 mod tree_feed;
 mod views;
@@ -345,6 +347,9 @@ pub use plain_library::LibraryPlain;
 #[cfg(test)]
 #[path = "fake_disk_tests.rs"]
 mod fake_disk;
+#[cfg(test)]
+#[path = "held_texts_tests.rs"]
+mod held_texts;
 #[cfg(test)]
 #[path = "mod_tests.rs"]
 mod tests;

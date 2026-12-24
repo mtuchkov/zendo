@@ -155,6 +155,8 @@ pub enum Msg {
     AfterWrite(AfterWrite),
     /// A file opens in the note pane: the editor in front ends write mode after a save (DOC-12).
     Leave,
+    /// The user quits: the editor in front saves when it is in write mode (WRITE-7, S76-9).
+    SaveWriting,
     /// The external change stays (UNDO-12).
     KeepExternal,
     /// The float opens at the time of the update, or closes (FLOAT-1, FLOAT-3).

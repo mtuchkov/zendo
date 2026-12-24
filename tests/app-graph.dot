@@ -1672,6 +1672,10 @@ digraph app {
     label="core::docs::plain_library";
     "core::docs::plain_library::LibraryPlain" [label="LibraryPlain"];
   }
+  subgraph "cluster_core::docs::quit" {
+    label="core::docs::quit";
+    "core::docs::quit::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_core::docs::tabs" {
     label="core::docs::tabs";
     "core::docs::tabs::fn" [label="fn", shape=note];
@@ -6685,7 +6689,6 @@ digraph app {
   "core::app::commands::Commands" -> "core::app::cmd::Cmd" [label="has"];
   "core::app::commands::Commands" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::conflict::fn" -> "core::app::commands::Commands" [label="uses"];
-  "core::app::conflict::fn" -> "core::app::files::fn" [label="uses"];
   "core::app::conflict::fn" -> "core::app::files_apply::fn" [label="uses"];
   "core::app::conflict::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::conflict::fn" -> "core::app::App" [label="reads"];
@@ -6697,9 +6700,9 @@ digraph app {
   "core::app::conflict::fn" -> "core::docs::conflicts::view::View" [label="reads"];
   "core::app::conflict::fn" -> "core::docs::conflicts::Side" [label="uses"];
   "core::app::conflict::fn" -> "core::docs::conflicts::Msg" [label="uses"];
+  "core::app::conflict::fn" -> "core::docs::editor::Msg" [label="uses"];
   "core::app::conflict::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::conflict::fn" -> "core::docs::msg::Msg" [label="uses"];
-  "core::app::conflict::fn" -> "core::docs::writes::msg::Msg" [label="uses"];
   "core::app::conflict::fn" -> "core::docs::writes::view::View" [label="reads"];
   "core::app::conflict::fn" -> "core::docs::writes::Writes" [label="reads"];
   "core::app::conflict::fn" -> "core::screen::status::Msg" [label="uses"];
@@ -7439,7 +7442,6 @@ digraph app {
   "core::app::info::fn" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::app::info::fn" -> "core::app::cmd::fn" [label="uses"];
   "core::app::info::fn" -> "core::app::commands::Commands" [label="uses"];
-  "core::app::info::fn" -> "core::app::conflict::fn" [label="uses"];
   "core::app::info::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::info::fn" -> "core::app::fit::fn" [label="uses"];
   "core::app::info::fn" -> "core::app::handoff::fn" [label="uses"];
@@ -10429,6 +10431,7 @@ digraph app {
   "core::docs::Docs" -> "core::docs::msg::News" [label="uses"];
   "core::docs::Docs" -> "core::docs::out::Out" [label="uses"];
   "core::docs::Docs" -> "core::docs::out::fn" [label="uses"];
+  "core::docs::Docs" -> "core::docs::quit::fn" [label="uses"];
   "core::docs::Docs" -> "core::docs::tabs::Tabs" [label="has"];
   "core::docs::Docs" -> "core::docs::tabs::Tabs" [label="uses"];
   "core::docs::Docs" -> "core::docs::tabs::Msg" [label="uses"];

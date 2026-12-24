@@ -178,7 +178,8 @@ pub fn split_document(app: &mut App, cmds: &mut Commands) {
 pub fn warning(app: &App) -> Option<String> {
     let late =
         || agent_late(app).then(|| format!("{} does not answer · zendo doctor", agent_label(app)));
-    super::conflict::warning(app)
+    app.docs
+        .quit_warning()
         .or_else(|| app.docs.large_warning())
         .or_else(|| app.docs.structure_warning())
         .or_else(late)

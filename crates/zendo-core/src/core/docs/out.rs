@@ -56,8 +56,8 @@ pub enum Out {
         task: app::Task,
         ticket: core_shared::Ticket,
     },
-    /// A command of the backup of `path` failed: a quit that waits for its text keeps its words
-    /// (WRITE-7, S74-26).
+    /// A command of the backup of `path` failed, and its text in no file kept a quit once: the
+    /// words of the quit stay (WRITE-7, S74-26).
     BackupFailed(PathBuf),
 }
 

@@ -295,8 +295,9 @@ fn running_at_answer(app: &mut App, cmds: &mut Commands) -> Option<usize> {
 
 /// After each step: a quit that a step called off while it waited for the answer of the
 /// terminals leaves that answer to no quit, so the next quit asks them again (TERM-18, TICKET-1).
+/// The terminals forget an ask that waits; with none, nothing changes.
 pub(in crate::core) fn quit_off(app: &mut App, cmds: &mut Commands) {
-    if !app.quit && app.agent.quit_waits() {
+    if !app.quit {
         events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::QuitOff));
     }
 }

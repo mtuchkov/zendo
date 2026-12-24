@@ -6,8 +6,8 @@ open points are in `docs/zendo/internals/seams.md`.
 
 **The rule after the pilot (S4, 2026-12-24, option 1).** The owner of the data decides; the root only
 passes messages on. A seam module of `src/core/seams/` exists only where one decision needs the
-data of two pillars: seam 1 (`say`, the prompt) and seam 7 (`quit`, the order of the questions).
-Seams 2 to 6 have none. In the step tables, "Owner" names the pillar that decides after the moves;
+data of two pillars: seam 1 (`say`, the prompt). Seams 2 to 7 have none: step S5 found that no
+decision of seam 7 reads the data of two pillars. In the step tables, "Owner" names the pillar that decides after the moves;
 "seam" stays only in seams 1 and 7. The seam module notes of seams 1 and 7 become the module
 documentation of `src/core/seams/` in step S5.
 
@@ -446,12 +446,12 @@ user chooses another session.
 
 | # | Step | Code | Decides today | Owner | Requirements |
 | - | ---- | ---- | ------------- | ----- | ------------ |
-| 1 | Save: the large document, write mode, each text that waits; a text in no file stops the quit once | `app/conflict.rs::quit` (`write_large::quit`, `files::save`, `files::write_doc`, `ExitStopped`) | root | docs | WRITE-3, WRITE-7, WRITE-23, WRITE-34, FAIL-4, DOC-32 |
+| 1 | Save: the large document, write mode, each text that waits; a text in no file stops the quit once | `app/conflict.rs::quit` (`write_large::quit`, `editor::Msg::SaveWriting`, `docs::Msg::Quit` in `docs/quit.rs`) | docs | docs | WRITE-3, WRITE-7, WRITE-23, WRITE-34, FAIL-4, DOC-32 |
 | 2 | The runtime waits for the writes, in a limit of time; then it settles the quit | `rt/platform/exit.rs::leave`, `rt/platform/terminal.rs::leaves`, `app/ending.rs` (`Out::Settle`), `app/leaving.rs::leaving_msg` | runtime | runtime | WRITE-7, CORE-3 |
-| 3 | Ask the terminals what runs | `app/cli.rs::settle_quit`, `running_at_answer`; `terms_io::Msg::CheckQuit`, `rt/platform/services.rs::tell_terms`, back `QuitReady` | root | seam | TERM-18, TICKET-1 |
+| 3 | Ask the terminals what runs | `app/cli.rs::settle_quit`, `running_at_answer`; `terms_io::Msg::CheckQuit`, `rt/platform/services.rs::tell_terms`, back `QuitReady` | agent; root passes | agent | TERM-18, TICKET-1 |
 | 4 | Background processes: the first press asks, the second stops them | `agent/background.rs::quit` (`MayQuit`, `signal`) | agent | agent | BG-4 |
 | 5 | Claude Code sessions and commands in terminals: a second press in 5 s stops them | `agent/terms_io/terminals_shells.rs::quit_again` (`stop_all`); else the root shows a flash | agent; root builds the text | agent | SESSIONS-6, SESSIONS-19, TERM-18 |
-| 6 | Quit: end the visit, keep the drafts, end the actions, leave the board | `app/cli.rs::quit_now` (`end_visit`, `save_drafts`, `end_actions`, `board_quit`) | root | seam | FILES-54, RESP-9; `agent/wrap.rs::board_quit`: BOARD-22, through the heartbeat (ADR 0021) |
+| 6 | Quit: end the visit, keep the drafts, end the actions, leave the board | `app/cli.rs::quit_now` (`end_visit`, `save_drafts`, `end_actions`, `board_quit`) | root passes | each pillar its part | FILES-54, RESP-9; `agent/wrap.rs::board_quit`: BOARD-22, through the heartbeat (ADR 0021) |
 | 7 | A turn of the agent that runs | no step: the core neither asks nor stops it; `rt/platform/services.rs::finish` stops terminals, language servers, telemetry and the journal, not the agent | none | agent | none |
 
 **The order of the questions** is: a text in no file, then the background processes, then the
@@ -494,10 +494,14 @@ question of the terminals stays. No requirement states the order (proposed requi
 - **docs**: the saves and the stop for a text in no file (step 1): docs tells whether the quit can
   go on.
 - **agent**: the background processes, the terminals, the sessions, a running turn (steps 4, 5, 7).
-- **seam `quit`** (a seam module: one order from the data of two pillars): the order of the
-  questions and the last steps (steps 3, 6), from the facts of
-  docs (unsaved text, text in no file, writes done) and of the agent (terminals, background, a
-  running turn).
+- No seam module (S5): no decision of the quit reads the data of two pillars. The order of the
+  questions is the order in which the root passes the quit on: `app/conflict.rs::quit` asks the
+  docs group first (`editor::Msg::SaveWriting`, then `docs::Msg::Quit`, which writes each failed
+  text again and tells `Out::Stays` for a text in no file); only when docs does not stay does the
+  root set the quit, and `app/cli.rs::settle_quit` then passes it to the agent (terminals,
+  background processes). A failed keep of a backup tells the root only for a text that kept a quit
+  (`docs/backups.rs`); the terminals forget an ask of a quit that a step called off
+  (`terms_io::Msg::QuitOff`, sent while no quit waits).
 ## Known defects of identifiers in the code
 
 The code cites these identifiers for a rule that they do not state. This patch changes no code.

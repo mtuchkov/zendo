@@ -1,11 +1,11 @@
 ---
 status: "draft"
-revision: "2"
+revision: "3"
 date: "2026-12-24"
 parent: "internals.md"
 prev: "pillars.md"
 level: "the seven flows between the pillars, the owner of each decision, and the requirements that the flows still need"
-note: "Steps S1 and S2 of the plan of real boundaries (#177), traced from the code of boundaries/base on 2026-12-23, with decision D7, three pillars (User, 2026-12-23 (D7)). Auto-approved for the final review of the user (2026-12-23): the owners, the proposed requirements and the open points wait for that review. Revision 2, after the pilot of seam 2 (step S4, 2026-12-24): the owner of the data decides, and a seam module exists only where one decision needs the data of two pillars (option 1). Auto-approved for the final review of the user (2026-12-24)."
+note: "Steps S1 and S2 of the plan of real boundaries (#177), traced from the code of boundaries/base on 2026-12-23, with decision D7, three pillars (User, 2026-12-23 (D7)). Auto-approved for the final review of the user (2026-12-23): the owners, the proposed requirements and the open points wait for that review. Revision 2, after the pilot of seam 2 (step S4, 2026-12-24): the owner of the data decides, and a seam module exists only where one decision needs the data of two pillars (option 1). Auto-approved for the final review of the user (2026-12-24). Revision 3 (step S5, 2026-12-24): seam 7 has no seam module: each question of the quit is decided by the owner of its data, and the root passes the quit on, the documents first."
 ---
 
 # Seams between the pillars
@@ -38,7 +38,7 @@ Each decision has one owner (Design):
 | 4 | The user follows a link or a name | none | docs: link or definition at the pointer, search, open, tabs, history; codenav: request, places; agent: its texts, the end of its step |
 | 5 | Something needs an answer while the user types elsewhere | none | agent: question, answer, attention; docs: conflict; the ground: overlays, keys |
 | 6 | A message or a fork moves work between sessions | none | agent: board, the target, forks, checkout, with the rules text that docs tells in a message; docs: follow the session |
-| 7 | The user quits with unsaved text, a busy agent or terminals | `quit`: the order of the questions, the last steps | docs: saves; agent: processes, terminals, a running turn |
+| 7 | The user quits with unsaved text, a busy agent or terminals | none | docs: saves, a failed write, a text in no file stops once; agent: processes, terminals, a running turn, the quit off |
 
 ## Proposed revisions
 

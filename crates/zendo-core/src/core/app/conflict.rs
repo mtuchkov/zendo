@@ -2,9 +2,9 @@
 //! the disk go to the docs group, and the question of a backup takes the keys of `[question]`
 //! while it shows.
 use super::{App, Commands, FileOp, KeyCode, KeyEvent, PathBuf, Pointed, Target};
-use crate::core::app::{files, files_apply, info, write_large};
+use crate::core::app::{files_apply, info, write_large};
 use crate::core::docs::conflicts::{Light, Msg as ConflictsMsg, Side};
-use crate::core::docs::writes;
+use crate::core::docs::editor;
 use crate::core::screen::status;
 use crate::core::shared::agent::api::Api;
 use crate::core::{docs, ui};
@@ -13,13 +13,10 @@ fn conflicts_msg(app: &mut App, cmds: &mut Commands, msg: ConflictsMsg) {
     files_apply::docs_msg(app, cmds, docs::Msg::Conflicts(msg));
 }
 
-/// A command of the backup of `path` failed. A keep that fails after the quit stayed for its text:
-/// the message keeps the words of the quit (WRITE-7, S74-26).
-pub(in crate::core) fn backup_failed(app: &mut App, path: &PathBuf) {
-    if !app.quit
-        && app.docs.writes().stopped_for(path)
-        && app.docs.texts_in_no_file().contains(path)
-    {
+/// A command of a backup failed for a text that kept a quit once, and no quit waits: the message
+/// keeps the words of the quit (WRITE-7, S74-26). The docs group decides that the text kept it.
+pub(in crate::core) fn backup_failed(app: &mut App) {
+    if !app.quit {
         app.status.update(
             status::Msg::Append("zendo stays open: quit again to leave without it".into()),
             app.now.instant,
@@ -178,64 +175,18 @@ pub fn holds_op(app: &mut App, cmds: &mut Commands, op: &FileOp) -> bool {
     true
 }
 
-/// The quit: the document in write mode is saved first, and each text whose write failed is written
-/// again (S76-12). A text of zendo that waits for the choice of a version and that no file holds
-/// keeps zendo open once, with a message; the second quit leaves (WRITE-7, S74-20, S74-6).
+/// The quit: the document in write mode is saved first, and the docs group writes each text whose
+/// write failed again (S76-12). A text of zendo that waits for the choice of a version and that no
+/// file holds keeps zendo open once, with a message; the second quit leaves (WRITE-7, S74-20,
+/// S74-6). The docs group decides each step; the root passes its answer on.
 pub(in crate::core) fn quit(app: &mut App, cmds: &mut Commands) {
     if !write_large::quit(app, cmds) {
         return;
     }
-    if app.docs.writing() {
-        files::save(app, cmds);
+    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::SaveWriting));
+    if !write_large::docs_stays(app, cmds, docs::Msg::Quit) {
+        app.quit = true;
     }
-    // A text whose write failed gets one more try; a deleted document has none (WRITE-7, S76-12,
-    // S76-16).
-    let unsaved: Vec<(PathBuf, String)> = app
-        .docs
-        .writes()
-        .unsaved()
-        .map(|(path, text, _)| (path.clone(), text.to_string()))
-        .collect();
-    unsaved
-        .into_iter()
-        .for_each(|(path, text)| files::write_doc(app, cmds, path, text));
-    // Each such text is named (B4B-94).
-    let lost: Vec<PathBuf> = app
-        .docs
-        .texts_in_no_file()
-        .into_iter()
-        .filter(|path| !app.docs.writes().stopped_for(path))
-        .collect();
-    if !lost.is_empty() {
-        lost.into_iter().for_each(|path| {
-            files_apply::docs_msg(app, cmds, docs::Msg::Writes(writes::Msg::ExitStopped(path)))
-        });
-        return info::flash(app, warning(app).unwrap_or_default());
-    }
-    app.quit = true;
-}
-
-/// The warning of the texts of zendo in no file that kept the quit once: it holds while they wait
-/// for the choice of a version (WRITE-34, FAIL-4).
-pub(in crate::core) fn warning(app: &App) -> Option<String> {
-    let names: Vec<String> = app
-        .docs
-        .texts_in_no_file()
-        .iter()
-        .filter(|path| app.docs.writes().stopped_for(path))
-        .map(|path| {
-            path.file_name()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .into_owned()
-        })
-        .collect();
-    (!names.is_empty()).then(|| {
-        format!(
-            "{}: the text of zendo is in no file: it waits for the choice of a version; choose it, or quit again to leave without it",
-            names.join(", ")
-        )
-    })
 }
 
 #[cfg(test)]

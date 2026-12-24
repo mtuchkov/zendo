@@ -83,6 +83,11 @@ pub enum Msg {
     Unknown(PathBuf),
     /// A write of the path failed during an exit: zendo stays open this time (WRITE-7).
     ExitStopped(PathBuf),
+    /// The user quits: each text whose write failed goes once more (WRITE-7, S76-12).
+    Retry,
+    /// The user quits while the texts of zendo `0` are in no file: each one that no exit stopped
+    /// for stops this one (WRITE-7, S74-20, B4B-94).
+    Quit(Vec<PathBuf>),
     /// The document was deleted in zendo (S76-16).
     Deleted(PathBuf),
     /// A load found the file `path` (`there`), or did not (S76-17).
@@ -136,6 +141,10 @@ pub enum Out {
     Placed { asked: PathBuf, at: PathBuf },
     /// A write of `path` met a backup that waits: the backups look at the two files (WRITE-26).
     BackupWaits(PathBuf),
+    /// Write `body` to `path` once more: its write failed, and the user quits (WRITE-7, S76-12).
+    Retry { path: PathBuf, body: Shared },
+    /// The quit stays open once for a text of zendo in no file (WRITE-7, WRITE-34, S74-20).
+    Stays,
 }
 
 impl Writes {
@@ -169,6 +178,8 @@ impl Writes {
                 self.stop_exit(path);
                 None
             }
+            Msg::Retry => return self.retries(),
+            Msg::Quit(in_no_file) => self.quit(in_no_file),
             Msg::Deleted(path) => {
                 self.deleted(&path);
                 None

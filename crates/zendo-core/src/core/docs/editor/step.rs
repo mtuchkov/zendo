@@ -16,13 +16,8 @@ pub fn update(writer: &mut Writer, msg: Msg, at: At) -> Vec<Out> {
         Msg::StartOn { .. } | Msg::StartHeld => return start(writer, msg, at),
         Msg::Read(msg) => return read::update(writer, (*msg).into(), at.instant),
         Msg::AfterWrite(step) => return after_write(writer, step, at),
-        Msg::Leave => {
-            return writer
-                .writes_in(Pass::Front)
-                .then_some(Out::Leave)
-                .into_iter()
-                .collect();
-        }
+        Msg::Leave => return front_writes(writer, Out::Leave),
+        Msg::SaveWriting => return front_writes(writer, Out::Save),
         msg => msg,
     };
     let msg = match shared(writer.editor_mut(), msg) {
@@ -37,6 +32,15 @@ pub fn update(writer: &mut Writer, msg: Msg, at: At) -> Vec<Out> {
         }
     };
     edited.then_some(Out::Edited).into_iter().collect()
+}
+
+/// `out` while the editor in front is in write mode (DOC-12, WRITE-7).
+fn front_writes(writer: &Writer, out: Out) -> Vec<Out> {
+    writer
+        .writes_in(Pass::Front)
+        .then_some(out)
+        .into_iter()
+        .collect()
 }
 
 /// A step that waited for the save before it: the undo of a change from outside opens the question

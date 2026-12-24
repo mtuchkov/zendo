@@ -144,8 +144,8 @@ pub(in crate::core) fn quit(app: &mut App, cmds: &mut Commands) -> bool {
     !docs_stays(app, cmds, docs::Msg::Large(large::Msg::Quit))
 }
 
-/// A message of the docs group; true when the large documents tell `Out::Stays`.
-fn docs_stays(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -> bool {
+/// A message of the docs group; true when it tells `Out::Stays`: the quit stays open once.
+pub(in crate::core) fn docs_stays(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -> bool {
     let mut stays = false;
     for out in app.docs.update(msg, app.now) {
         stays |= matches!(out, docs::Out::Stays);

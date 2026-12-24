@@ -538,3 +538,13 @@ fn a_file_that_opens_ends_write_mode_after_a_save() {
     update(&mut w, Msg::Mode(Mode::Write), at);
     assert_eq!(update(&mut w, Msg::Leave, at), [Out::Leave]);
 }
+
+// WRITE-7 (S76-9), seam 7: the quit saves the editor in front only in write mode.
+#[test]
+fn the_quit_saves_only_the_editor_that_writes() {
+    let mut w = writer("one");
+    let at = times::now();
+    assert!(update(&mut w, Msg::SaveWriting, at).is_empty(), "read mode");
+    update(&mut w, Msg::Mode(Mode::Write), at);
+    assert_eq!(update(&mut w, Msg::SaveWriting, at), [Out::Save]);
+}

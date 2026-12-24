@@ -2,6 +2,7 @@
 use super::{Docs, Out, PathBuf};
 use crate::core::docs;
 use crate::core::docs::Msg;
+use crate::core::docs::held_texts::in_no_file;
 use crate::core::docs::{library, writes};
 use crate::core::times;
 use std::slice;
@@ -58,19 +59,33 @@ fn every_load_looks_at_the_files_of_failed_writes() {
 }
 
 // COMP-5, COMP-6, WRITE-7 (S74-26): the news of a command of the backups goes to the backups as
-// their own message; a failed one is told to the root too, which keeps the words of a quit.
+// their own message; a failed one is told to the root only for a text in no file that kept a quit
+// once, which keeps the words of the quit.
 #[test]
-fn a_failed_command_of_a_backup_is_told_to_the_root() {
+fn a_failed_command_of_a_backup_is_told_to_the_root_after_a_quit_stayed() {
     use crate::core::docs::conflicts::{Found, News};
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/notes/a.md");
-    let failed = News::Found {
-        path: path.clone(),
-        found: Found::Failed("no room".into()),
+    let failed = || {
+        Msg::News(
+            News::Found {
+                path: path.clone(),
+                found: Found::Failed("no room".into()),
+            }
+            .into(),
+        )
     };
-    let outs = d.update(Msg::News(failed.into()), times::now());
+    let outs = d.update(failed(), times::now());
     assert!(
-        matches!(&outs[..], [Out::Library(library::Out::Flash(f)), Out::BackupFailed(p)] if f.contains("no room") && *p == path),
+        matches!(&outs[..], [Out::Library(library::Out::Flash(f))] if f.contains("no room")),
+        "no quit stayed: {outs:?}"
+    );
+    in_no_file(&mut d, &path);
+    let outs = d.update(Msg::Quit, times::now());
+    assert!(outs.iter().any(|o| matches!(o, Out::Stays)), "{outs:?}");
+    let outs = d.update(failed(), times::now());
+    assert!(
+        matches!(&outs[..], [Out::Library(library::Out::Flash(_)), Out::BackupFailed(p)] if *p == path),
         "{outs:?}"
     );
     let none = News::Found {
