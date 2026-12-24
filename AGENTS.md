@@ -176,7 +176,8 @@ WHEN a change is one of these, the agent shall make it with no question to the u
   as written (the same reason, the same end, the same order and form of the fields but the lists
   `programs` and `calls`, which are sets, as the rules of the exceptions in Code say), names no
   program and no call that the old item did not name, and no item is left at the old path: its key
-  in the list follows the file;
+  in the list follows the file; an item that names a folder follows the folder so, when each file
+  of the folder moves to the same place in the new folder and the new folder holds no other file;
 - a change of a specification that only adds or corrects a reference: a link, an entry of
   `sources` in the front matter, the path or the name of a test. The Source cell of a requirement
   is not a reference.

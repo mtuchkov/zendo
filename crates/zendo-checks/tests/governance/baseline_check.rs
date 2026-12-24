@@ -1743,6 +1743,71 @@ fn a_moved_file_of_another_list_with_another_reason_or_end_needs_its_approval() 
     fails_with(&check_with_body(&dir, ""), named);
 }
 
+/// The list of the files that write the files of zendo at the base, with a folder `src/a/`.
+const OWN_FOLDER: &str = "# The lists.\n[rename_writes]\n\"src/a/\" = { reason = \"the sync\", by_design = \"2026-11-20\" }\n";
+
+/// A repository whose base knows the exceptions of #229 and has the list `OWN_FOLDER` with two
+/// files in its folder.
+fn repo_folder(name: &str) -> PathBuf {
+    repo_with(
+        name,
+        &[
+            ("tests/lists-baseline.toml", OWN_FOLDER),
+            ("src/a/out.rs", OUT),
+            ("src/a/deep/more.rs", &OUT.replace("output", "more output")),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    )
+}
+
+/// Moves the folder `src/a` of `dir` to `crates/c/src/a` with git, writes the list with the new
+/// folder, and commits.
+fn move_folder(dir: &Path) {
+    fs::create_dir_all(dir.join("crates/c/src")).unwrap();
+    git(dir, &["mv", "src/a", "crates/c/src/a"]);
+    write(
+        dir,
+        "tests/lists-baseline.toml",
+        &OWN_FOLDER.replace("src/a/", "crates/c/src/a/"),
+    );
+}
+
+#[test]
+fn a_moved_folder_of_a_list_keeps_its_item_with_no_approval() {
+    // AGENTS.md, Auto approve; ADR 0049: the key of a folder of a list follows the move of the
+    // folder, when git sees each of its files renamed to the same place in the new folder and the
+    // new folder has no other file.
+    let dir = repo_folder("moved-folder");
+    move_folder(&dir);
+    commit(&dir, "move");
+    let out = check_with_body(&dir, "");
+    passes(&out);
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        text.contains(
+            "rename_writes.crates/c/src/a/ of tests/lists-baseline.toml follows the move of src/a/"
+        ),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_moved_folder_with_a_new_or_a_left_file_needs_its_approval() {
+    // AGENTS.md, Auto approve; ADR 0049: a folder that gets a new file, or that leaves a file of
+    // the base behind, is no move of the folder: its item is a new exception (#229).
+    let named = "rename_writes.crates/c/src/a/ of tests/lists-baseline.toml is a named exception that the base does not have";
+    let dir = repo_folder("moved-folder-new-file");
+    move_folder(&dir);
+    write(&dir, "crates/c/src/a/new.rs", "fn new() {}\n");
+    commit(&dir, "move");
+    fails_with(&check_with_body(&dir, ""), named);
+    let dir = repo_folder("moved-folder-left-file");
+    move_folder(&dir);
+    git(&dir, &["mv", "crates/c/src/a/deep/more.rs", "src/more.rs"]);
+    commit(&dir, "move");
+    fails_with(&check_with_body(&dir, ""), named);
+}
+
 #[test]
 fn a_new_file_of_another_list_needs_its_approval() {
     // #229: an item of a list of files whose file git does not see renamed from the file of an

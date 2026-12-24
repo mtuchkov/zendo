@@ -59,8 +59,11 @@
 # (`git diff -M90%`, where git takes 50% by default), no baseline of the checkout keeps the old
 # item, the item names no program and no call that the old item did not name, and the rest of the
 # item (its reason, its end and each other field, in their order; a blank outside a string does
-# not count) is that of the old item: only its key follows the file. Any other new item of the
-# table needs its line, also a move with less of the file alike.
+# not count) is that of the old item: only its key follows the file. An item whose name is a
+# folder (it ends with `/`) follows the move of the folder in the same way, when git sees each file
+# of the old folder at the base renamed to the same place in the new folder and the new folder
+# holds no other file (ADR 0049, the moves of the crates). Any other new item of the table needs
+# its line, also a move with less of the file alike.
 # The programs and the calls of an item are sets of strings: their order, the kind of their
 # quotes, the blanks between them, and a program or a call that leaves need no line; a name that
 # the base does not name, also one that differs only in a blank, a quote or a comma, is new.
@@ -723,13 +726,35 @@ value_of() {
 	awk -F "$tab" -v n="$1" '$1 == n { print $2; exit }' "$2"
 }
 
+# The folder of the base that moved whole to the folder $1 (a path that ends with `/`), or
+# nothing (ADR 0049, the moves of the crates): git sees each file of the base in that folder
+# renamed to the same place in $1, and $1 holds no other file.
+moved_folder() {
+	first=$(awk -F "$tab" -v n="$1" '$1 ~ /^R/ && index($3, n) == 1 { print $2 "\t" substr($3, length(n) + 1); exit }' "$work/renames")
+	[ -n "$first" ] || return 0
+	rel=${first#*"$tab"}
+	from=${first%%"$tab"*}
+	case $from in *"/$rel") ;; *) return 0 ;; esac
+	from=${from%"$rel"}
+	git -c core.quotePath=false ls-tree -r --name-only "$base" -- "$from" | sed "s|^$from||" >"$work/folder-base"
+	git -c core.quotePath=false ls-files -- "$1" | sed "s|^$1||" >"$work/folder-head"
+	awk -F "$tab" -v o="$from" -v n="$1" '$1 ~ /^R/ && index($2, o) == 1 && index($3, n) == 1 && substr($2, length(o) + 1) == substr($3, length(n) + 1) { print substr($3, length(n) + 1) }' "$work/renames" >"$work/folder-moved"
+	sort -o "$work/folder-base" "$work/folder-base"
+	sort -o "$work/folder-head" "$work/folder-head"
+	sort -o "$work/folder-moved" "$work/folder-moved"
+	cmp -s "$work/folder-base" "$work/folder-moved" && cmp -s "$work/folder-head" "$work/folder-moved" && echo "$from"
+}
+
 # True when the item $1 of a table of the baseline file whose lists and rests are in $work
 # follows the move of its file (AGENTS.md, Auto approve; #363): its name is a path that git sees
 # renamed from the file of the item $old of the same table of the base, no baseline of the
 # checkout keeps $old, the item names no program and no call that $old did not name, and the rest
 # of the item, with its reason and its end, is the rest of $old: only its key follows the file.
 moved() {
-	path=$(awk -F "$tab" -v p="${1#*.}" '$1 ~ /^R/ && $3 == p { print $2; exit }' "$work/renames")
+	case $1 in
+	*/) path=$(moved_folder "${1#*.}") ;;
+	*) path=$(awk -F "$tab" -v p="${1#*.}" '$1 ~ /^R/ && $3 == p { print $2; exit }' "$work/renames") ;;
+	esac
 	old=${1%%.*}.$path
 	[ -n "$path" ] && grep -qxF -- "$old" "$work/base-names" && ! grep -qxF -- "$old" "$work/head-names" || return 1
 	added=$(beyond "$(value_of "$1" "$work/programs")" "$(value_of "$old" "$work/base-programs")")
