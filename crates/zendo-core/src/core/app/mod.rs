@@ -217,6 +217,9 @@ pub struct App {
     /// processes of the agent and of the Claude Code sessions (BG-1 to BG-13), and the log of the
     /// agent, whose lines the start writes (TRUST-10, COMMAND-8).
     leaving: Leaving,
+    /// What the screen showed at the last look that the sound group got: none, when the group asked
+    /// to look again (ATTN-4, ATTN-11).
+    looked: Option<attention::Looked>,
     /// The sound group: the bell and the blinking buttons when a turn ends, the sound button
     /// (ATTN-1 to ATTN-13), and the lofi music with its button and the question at the first
     /// start (LOFI-8 to LOFI-15).

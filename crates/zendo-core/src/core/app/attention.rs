@@ -11,11 +11,16 @@ use crate::core::media::Msg as SoundMsg;
 use crate::core::{agent, docs, ui};
 use std::time::Instant;
 
-/// The user sees session slot `n`: it is on the screen, or the chat of its agent session is, and
-/// the terminal has the focus (ATTN-11).
+/// The user sees session slot `n`: the screen shows it, and the terminal has the focus (ATTN-11).
 pub(in crate::core) fn sees(app: &App, n: usize) -> bool {
+    app.sound.focused() && shown(app, n)
+}
+
+/// The screen shows session slot `n`: it is on the screen, or the chat of its agent session is; a
+/// fact of the agent and of the screen (ATTN-11).
+pub(in crate::core) fn shown(app: &App, n: usize) -> bool {
     let chat = app.agent.view().shown() && !app.look.open();
-    let shown = match app.agent.full_screen() {
+    match app.agent.full_screen() {
         Some(v) => v == n,
         None => {
             chat && app
@@ -23,8 +28,7 @@ pub(in crate::core) fn sees(app: &App, n: usize) -> bool {
                 .pane_slot()
                 .map_or(n == app.state.session, |p| p == n)
         }
-    };
-    app.sound.focused() && shown
+    }
 }
 
 /// The agent session whose chat is on the screen, with the second row of its tabs: the chat shows,
@@ -45,10 +49,10 @@ fn fork_of_key(key: &str) -> Option<usize> {
     id_of_key(key).filter(|id| *id >= SESSIONS)
 }
 
-/// The user sees the fork `fork`: the chat of its parent is on the screen with the tab of the fork
-/// open, or the terminal of the fork is on the screen, and the terminal has the focus (ATTN-11,
-/// ATTN-13).
-pub(in crate::core) fn sees_fork(app: &App, fork: usize) -> bool {
+/// The screen shows the fork `fork`: the chat of its parent is on the screen with the tab of the
+/// fork open, or the terminal of the fork is on the screen; a fact of the agent and of the screen
+/// (ATTN-11, ATTN-13).
+pub(in crate::core) fn shown_fork(app: &App, fork: usize) -> bool {
     let key = Agent::key_of_id(fork);
     let Some(parent) = app.agent.sides().session_of(&key) else {
         return false;
@@ -56,12 +60,11 @@ pub(in crate::core) fn sees_fork(app: &App, fork: usize) -> bool {
     let terminal = |v: usize| fork_of_slot(app, v) == Some(fork);
     let chat = app.agent.view().shown() && !app.look.open();
     let tab = || chat_shown(app) == Some(parent) && app.agent.sides().shown(parent) == Some(&key);
-    let shown = match (app.agent.full_screen(), app.agent.pane_slot()) {
+    match (app.agent.full_screen(), app.agent.pane_slot()) {
         (Some(v), _) => terminal(v),
         (None, Some(p)) => chat && terminal(p),
         (None, None) => chat && tab(),
-    };
-    app.sound.focused() && shown
+    }
 }
 
 /// Since when the button of slot `n` blinks: for an end of its own, or for a fork of it while
@@ -93,10 +96,10 @@ pub fn blink(app: &App, n: usize) -> Option<f32> {
     ui::blink(app, n, app.now)
 }
 
-/// The turn or the command of slot `n` ended: the bell and the blink, if the user does not see
-/// it (ATTN-1, ATTN-2); the turn of a fork in its terminal blinks the fork too (ATTN-13).
+/// The turn or the command of slot `n` ended: the sound group rings and blinks, if the user does
+/// not see it (ATTN-1, ATTN-2); the turn of a fork in its terminal blinks the fork too (ATTN-13).
 pub(in crate::core) fn turn_ended(app: &mut App, cmds: &mut Commands, n: usize) {
-    let seen = sees(app, n);
+    let seen = shown(app, n);
     sound_msg(app, cmds, SoundMsg::ended(n, seen, app.now.instant));
     if let Some(fork) = fork_of_slot(app, n) {
         fork_turn_ended(app, cmds, fork);
@@ -112,11 +115,11 @@ fn fork_turn_ended(app: &mut App, cmds: &mut Commands, fork: usize) {
     }
 }
 
-/// The agent session of the parent of the fork `fork`, and whether the user sees the fork: facts of
-/// the agent and of the screen (ATTN-11, ATTN-13).
+/// The agent session of the parent of the fork `fork`, and whether the screen shows the fork: facts
+/// of the agent and of the screen (ATTN-11, ATTN-13).
 fn fork_place(app: &App, fork: usize) -> Option<(usize, bool)> {
     let parent = app.agent.sides().session_of(&Agent::key_of_id(fork))?;
-    Some((parent, sees_fork(app, fork)))
+    Some((parent, shown_fork(app, fork)))
 }
 
 /// The end of an answer in the chat of an agent session or of a fork. An answer that the user
@@ -145,27 +148,36 @@ pub(in crate::core) fn calls(app: &mut App, cmds: &mut Commands, key: &str) {
     }
 }
 
-/// Each tick: the turns that ended; the sound group ends the blink of each session and each fork
-/// that the user sees, and of each fork that closed (ATTN-4, ATTN-13).
+/// Each tick: the turns that ended; when what the screen shows changed, or the sound group asked to
+/// look again (a blink started, the focus came back), the sound group gets it, and ends the blink of each session and each fork that the
+/// user sees, and of each fork that closed (ATTN-4, ATTN-13).
 pub(in crate::core) fn attention_tick(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Finished));
-    let (slots, forks, open) = looked(app);
+    let now = looked(app);
+    if app.looked.as_ref() == Some(&now) {
+        return;
+    }
+    let (slots, forks, open) = now.clone();
+    app.looked = Some(now);
     sound_msg(app, cmds, SoundMsg::seen(slots));
     sound_msg(app, cmds, SoundMsg::forks(forks, open));
 }
 
-/// What the user sees now, facts of the agent and of the screen: the slots, the open forks that
-/// the user sees, and the open forks (ATTN-4, ATTN-11, ATTN-13).
-fn looked(app: &App) -> (Vec<usize>, Vec<usize>, Vec<usize>) {
-    let slots = (0..terminal::slots()).filter(|n| sees(app, *n)).collect();
+/// What the screen shows now, facts of the agent and of the screen: the slots, the open forks on
+/// it, and the open forks (ATTN-4, ATTN-11, ATTN-13).
+fn looked(app: &App) -> Looked {
+    let slots = (0..terminal::slots()).filter(|n| shown(app, *n)).collect();
     let open = app.agent.sides().fork_tabs();
     let forks = open
         .iter()
         .copied()
-        .filter(|f| sees_fork(app, *f))
+        .filter(|f| shown_fork(app, *f))
         .collect();
     (slots, forks, open)
 }
+
+/// What the screen shows: the slots, the open forks on it, and the open forks.
+pub(in crate::core) type Looked = (Vec<usize>, Vec<usize>, Vec<usize>);
 
 /// The terminal got or lost the focus: the sound group gives it to the attention (ATTN-11) and to
 /// the music, which pauses without it (LOFI-15); the docs group looks at the file of write mode

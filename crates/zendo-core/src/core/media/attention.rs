@@ -21,6 +21,11 @@ pub struct Attention {
     /// The forks that blink: the zendo session id of each, the slot of its parent, and since when
     /// it blinks (ATTN-13).
     forks: Vec<(usize, usize, Instant)>,
+    /// The slots that the screen showed at the last look of the parent (ATTN-4).
+    shown: Vec<usize>,
+    /// The forks that the screen showed, and the open forks, at the last look of the parent
+    /// (ATTN-13); none before the first one.
+    shown_forks: Option<(Vec<usize>, Vec<usize>)>,
 }
 
 impl Attention {
@@ -51,14 +56,40 @@ impl Attention {
             bells: 0,
             blink: vec![None; slots],
             forks: Vec::new(),
+            shown: Vec::new(),
+            shown_forks: None,
         }
     }
 
-    /// Start the blink of slot `n`; a blink that runs keeps its start.
-    fn start(&mut self, n: usize, now: Instant) {
-        if let Some(b) = self.blink.get_mut(n) {
-            b.get_or_insert(now);
+    /// The slots that the screen showed at the last look: with the focus, their blinks end (ATTN-4,
+    /// ATTN-11).
+    fn look_slots(&mut self) {
+        if self.focused {
+            for n in self.shown.clone() {
+                self.stop(n);
+            }
         }
+    }
+
+    /// The forks that the screen showed, and the open forks, at the last look: with the focus, the
+    /// blinks of the forks on it end; the blink of a fork that closed ends also without it
+    /// (ATTN-11, ATTN-13).
+    fn look_forks(&mut self) {
+        let Some((seen, open)) = &self.shown_forks else {
+            return;
+        };
+        let focused = self.focused;
+        let blinks = |f: &usize| open.contains(f) && !(focused && seen.contains(f));
+        self.forks.retain(|(f, ..)| blinks(f));
+    }
+
+    /// Start the blink of slot `n`; a blink that runs keeps its start. `LookAgain` when a blink
+    /// starts now.
+    fn start(&mut self, n: usize, now: Instant) -> Option<Out> {
+        let b = self.blink.get_mut(n)?;
+        let new = b.is_none();
+        b.get_or_insert(now);
+        new.then_some(Out::LookAgain)
     }
 
     fn stop(&mut self, n: usize) {
@@ -96,10 +127,10 @@ impl Attention {
 
     /// Start the blink of the fork `fork` through the slot `parent`; a blink that runs keeps its
     /// start, and a parent past the slots gets none: a fork gets no slot of its own.
-    fn start_fork(&mut self, fork: usize, parent: usize, at: Instant) {
-        if parent < self.blink.len() && self.fork_since(fork).is_none() {
-            self.forks.push((fork, parent, at));
-        }
+    fn start_fork(&mut self, fork: usize, parent: usize, at: Instant) -> Option<Out> {
+        let new = parent < self.blink.len() && self.fork_since(fork).is_none();
+        new.then(|| self.forks.push((fork, parent, at)))?;
+        Some(Out::LookAgain)
     }
 
     /// The slots that blink.
@@ -114,8 +145,8 @@ impl Attention {
 /// A message of the attention.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Msg {
-    /// The turn or the command of slot `slot` ended; `seen`: the user sees the slot (ATTN-1,
-    /// ATTN-2, ATTN-11).
+    /// The turn or the command of slot `slot` ended; `seen`: the screen shows the slot, which the
+    /// user sees while the terminal has the focus (ATTN-1, ATTN-2, ATTN-11).
     Ended {
         slot: usize,
         seen: bool,
@@ -125,14 +156,14 @@ pub enum Msg {
     Ring,
     /// Slot `slot` blinks from `at`, with no call: a message of the board came to it (BOARD-2).
     Blink { slot: usize, at: Instant },
-    /// The user sees these slots now: their blinks end (ATTN-4).
+    /// The screen shows these slots now: with the focus, their blinks end (ATTN-4, ATTN-11).
     Seen(Vec<usize>),
-    /// The user sees the forks `seen` now, and the forks `open` are open: the blinks of the forks
-    /// that the user sees end, and of each fork that closed (ATTN-13).
+    /// The screen shows the forks `seen` now, and the forks `open` are open: with the focus, the
+    /// blinks of the forks on the screen end; the blink of each fork that closed ends (ATTN-13).
     Forks { seen: Vec<usize>, open: Vec<usize> },
     /// The turn of the fork `fork` of the agent session of slot `parent` ended, or a question of it
-    /// waits; `seen`: the user sees the fork. Unseen, it blinks from `at`, through that slot
-    /// (ATTN-13, ACT-11).
+    /// waits; `seen`: the screen shows the fork. Unless the user sees it, with the focus, it blinks
+    /// from `at`, through that slot (ATTN-13, ACT-11).
     Fork {
         fork: usize,
         parent: usize,
@@ -162,33 +193,42 @@ pub enum Out {
     Call,
     /// Save the setting `sound` in the config file (ATTN-8).
     Save { config: PathBuf, on: bool },
+    /// A blink started, or the focus came back: the parent gives what the screen shows at its
+    /// next look (ATTN-4, ATTN-11).
+    LookAgain,
 }
 
 impl Attention {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
-            Msg::Ended { seen: true, .. } => {}
+            Msg::Ended { seen, .. } if seen && self.focused => {}
             Msg::Ended { slot, at, .. } => {
-                self.start(slot, at);
-                if self.sound {
-                    return vec![Out::Call];
-                }
+                let started = self.start(slot, at);
+                let call = self.sound.then_some(Out::Call);
+                return call.into_iter().chain(started).collect();
             }
             Msg::Ring => {
                 self.bells += 1;
                 return vec![Out::Safe(SafeCmd::Ring)];
             }
-            Msg::Blink { slot, at } => self.start(slot, at),
-            Msg::Seen(slots) => slots.into_iter().for_each(|n| self.stop(n)),
-            Msg::Forks { seen, open } => {
-                let blinks = |f: &usize| open.contains(f) && !seen.contains(f);
-                self.forks.retain(|(f, ..)| blinks(f));
+            Msg::Blink { slot, at } => return self.start(slot, at).into_iter().collect(),
+            Msg::Seen(slots) => {
+                self.shown = slots;
+                self.look_slots();
             }
-            Msg::Fork { seen: true, .. } => {}
+            Msg::Fork { seen, .. } if seen && self.focused => {}
             Msg::Fork {
                 fork, parent, at, ..
-            } => self.start_fork(fork, parent, at),
-            Msg::Focus(focused) => self.focused = focused,
+            } => return self.start_fork(fork, parent, at).into_iter().collect(),
+            Msg::Forks { seen, open } => {
+                self.shown_forks = Some((seen, open));
+                self.look_forks();
+            }
+            // What the screen showed at the last look can be old: the next look decides.
+            Msg::Focus(focused) => {
+                self.focused = focused;
+                return focused.then_some(Out::LookAgain).into_iter().collect();
+            }
             Msg::ToggleSound => {
                 self.sound = !self.sound;
                 let config = self.config.clone();

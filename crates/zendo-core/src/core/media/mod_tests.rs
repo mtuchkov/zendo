@@ -88,8 +88,11 @@ fn an_end_with_no_music_rings_the_bell_once() {
     let outs = sound.update(ended(2));
     assert_eq!(
         outs,
-        [Out::Safe(SafeCmd::Attention(attention::SafeCmd::Ring))],
-        "one bell and nothing else"
+        [
+            Out::Safe(SafeCmd::Attention(attention::SafeCmd::Ring)),
+            Out::LookAgain
+        ],
+        "one bell, and the blink that started"
     );
     assert_eq!(sound.attention().bells(), 1);
 }

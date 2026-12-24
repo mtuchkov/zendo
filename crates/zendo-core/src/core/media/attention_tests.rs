@@ -61,7 +61,7 @@ fn the_attention_runs_alone() {
             seen: false,
             at: now
         }),
-        [Out::Call]
+        [Out::Call, Out::LookAgain]
     );
     assert!(at.since(2).is_some());
     at.update(Msg::Seen(vec![2]));
@@ -79,8 +79,8 @@ fn the_attention_runs_alone() {
             seen: false,
             at: now
         }),
-        [],
-        "no call while silent"
+        [Out::LookAgain],
+        "no call while silent; the blink starts"
     );
 }
 
@@ -147,7 +147,7 @@ fn a_fork_blinks_through_the_slot_of_its_parent() {
             seen: false,
             at: now
         }),
-        []
+        [Out::LookAgain]
     );
     at.update(Msg::Fork {
         fork,
@@ -213,4 +213,55 @@ fn the_attention_ends_the_blinks_that_the_user_sees() {
         open: vec![a],
     });
     assert_eq!(at.forks().count(), 0, "the user sees a");
+}
+
+// ATTN-4, ATTN-11, ATTN-13, seam 5: the attention decides with its own focus. Without the focus a
+// slot or a fork on the screen blinks, and what the screen shows ends no blink; a fork that closed
+// ends its blink. A blink that starts, and the focus that comes back, ask the parent to look again;
+// with the focus, what the screen shows ends the blinks.
+#[test]
+fn the_attention_decides_with_its_own_focus() {
+    let (mut at, now) = (attention(), testing::now());
+    let (a, b) = (ids::fork(0, 0), ids::fork(0, 1));
+    at.update(Msg::Focus(false));
+    let ended = Msg::Ended {
+        slot: 2,
+        seen: true,
+        at: now,
+    };
+    assert!(
+        at.update(ended).contains(&Out::LookAgain),
+        "unfocused, it blinks"
+    );
+    for fork in [a, b] {
+        let msg = Msg::Fork {
+            fork,
+            parent: 0,
+            seen: true,
+            at: now,
+        };
+        assert_eq!(at.update(msg), [Out::LookAgain]);
+    }
+    at.update(Msg::Seen(vec![2]));
+    at.update(Msg::Forks {
+        seen: vec![a],
+        open: vec![a],
+    });
+    assert_eq!(
+        at.blinks().collect::<Vec<_>>(),
+        [2],
+        "no focus: the blink stays"
+    );
+    assert_eq!(at.forks().collect::<Vec<_>>(), [a], "b closed");
+    assert_eq!(at.update(Msg::Focus(true)), [Out::LookAgain]);
+    at.update(Msg::Seen(vec![2]));
+    at.update(Msg::Forks {
+        seen: vec![a],
+        open: vec![a],
+    });
+    assert!(
+        !at.blinking(),
+        "with the focus, what the screen shows ends the blinks"
+    );
+    assert_eq!(at.update(Msg::Blink { slot: 3, at: now }), [Out::LookAgain]);
 }

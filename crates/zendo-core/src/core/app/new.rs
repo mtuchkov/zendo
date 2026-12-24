@@ -255,6 +255,7 @@ fn model(
         responsiveness,
         quit: false,
         quit_asked: false,
+        looked: None,
         leaving: Default::default(),
         rekey: Default::default(),
         base_pick: Default::default(),

@@ -1,7 +1,7 @@
 //! The attention in the app: the root gives it its messages and does what it tells (COMP-5,
 //! COMP-6).
 use super::{
-    App, Commands, attention_tick, blinks, button_since, sees, sees_fork, tab_since, turn_ended,
+    App, Commands, attention_tick, blinks, button_since, sees, shown_fork, tab_since, turn_ended,
 };
 use crate::core::agent as core_agent;
 use crate::core::agent::side_chats;
@@ -57,7 +57,7 @@ fn step(app: &mut App, f: impl FnOnce(&mut App, &mut Commands)) {
 #[test]
 fn the_end_of_a_hidden_fork_blinks_its_parent() {
     let (mut app, fork) = with_fork(1);
-    assert!(!sees_fork(&app, fork), "the user does not see the fork");
+    assert!(!shown_fork(&app, fork), "the user does not see the fork");
     fork_answer_ends(&mut app, fork);
     assert_eq!(
         app.sound.attention().bells(),
@@ -110,7 +110,7 @@ fn a_terminal_turn_of_an_open_fork_rings_and_does_not_blink() {
     step(&mut app, |app, cmds| {
         side_chat::sides_msg(app, cmds, show);
     });
-    assert!(sees_fork(&app, fork), "the tab of the fork is open");
+    assert!(shown_fork(&app, fork), "the tab of the fork is open");
     step(&mut app, |app, cmds| {
         let n = cli::fork_slot(app, cmds, fork).expect("a slot");
         assert!(
@@ -170,7 +170,7 @@ fn a_shown_parent_blinks_the_tab_of_the_fork() {
         };
         side_chat::sides_msg(app, cmds, show);
     });
-    assert!(sees_fork(&app, fork), "the user sees the fork");
+    assert!(shown_fork(&app, fork), "the user sees the fork");
     step(&mut app, attention_tick);
     assert_eq!(
         (
@@ -268,7 +268,7 @@ fn a_question_of_a_hidden_fork_blinks_its_parent_and_then_its_tab() {
         side_chat::sides_msg(app, cmds, show);
         attention_tick(app, cmds);
     });
-    assert!(sees_fork(&app, fork), "the user sees the fork");
+    assert!(shown_fork(&app, fork), "the user sees the fork");
     assert_eq!(
         (
             app.sound.attention().fork_since(fork),
@@ -295,7 +295,7 @@ fn a_question_of_a_seen_fork_does_not_blink() {
     step(&mut app, |app, cmds| {
         side_chat::sides_msg(app, cmds, show);
     });
-    assert!(sees_fork(&app, fork), "the tab of the fork is open");
+    assert!(shown_fork(&app, fork), "the tab of the fork is open");
     fork_asks(&mut app, fork);
     assert!(fork_waits(&app, fork), "the tab of the fork shows `!`");
     assert_eq!(
@@ -314,7 +314,7 @@ fn a_question_of_a_seen_fork_does_not_blink() {
 fn a_tick_keeps_the_blinks_that_the_user_does_not_see() {
     let (mut app, fork) = with_fork(1);
     assert!(
-        !sees(&app, 2) && !sees_fork(&app, fork),
+        !sees(&app, 2) && !shown_fork(&app, fork),
         "the user sees neither"
     );
     step(&mut app, |app, cmds| turn_ended(app, cmds, 2));
@@ -325,4 +325,19 @@ fn a_tick_keeps_the_blinks_that_the_user_does_not_see() {
     step(&mut app, attention_tick);
     let attention = app.sound.attention();
     assert_eq!((attention.since(2), attention.fork_since(fork)), since);
+}
+
+// ATTN-4, seam 5: the root gives the sound group what the screen shows only when it changed, or
+// when a blink started since the last look; a look with the same facts and no new blink gives
+// nothing.
+#[test]
+fn the_facts_of_the_screen_go_only_when_they_change() {
+    let (mut app, _) = with_fork(1);
+    step(&mut app, attention_tick);
+    let first = app.looked.clone();
+    assert!(first.is_some(), "the first look goes");
+    step(&mut app, |app, cmds| turn_ended(app, cmds, 2));
+    assert_eq!(app.looked, None, "a blink started: the next look goes");
+    step(&mut app, attention_tick);
+    assert_eq!(app.looked, first, "the same facts went again");
 }

@@ -53,6 +53,8 @@ pub fn sound_msg(app: &mut App, cmds: &mut Commands, msg: SoundMsg) {
             SoundOut::QuestionClosed => app
                 .overlays
                 .update(overlays::Msg::Close(Overlay::MusicQuestion)),
+            // The next look gives the sound group what the screen shows (ATTN-4).
+            SoundOut::LookAgain => app.looked = None,
         }
     }
 }

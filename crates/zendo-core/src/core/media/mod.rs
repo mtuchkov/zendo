@@ -41,13 +41,13 @@ impl Msg {
         Msg::Attention(attention::Msg::Blink { slot, at })
     }
 
-    /// The user sees these slots now: their blinks end (ATTN-4).
+    /// The screen shows these slots now: with the focus, their blinks end (ATTN-4, ATTN-11).
     pub fn seen(slots: Vec<usize>) -> Self {
         Msg::Attention(attention::Msg::Seen(slots))
     }
 
-    /// The user sees the forks `seen` now, and the forks `open` are open: the blinks of the forks
-    /// that the user sees end, and of each fork that closed (ATTN-13).
+    /// The screen shows the forks `seen` now, and the forks `open` are open: with the focus, the
+    /// blinks of the forks on the screen end; the blink of each fork that closed ends (ATTN-13).
     pub fn forks(seen: Vec<usize>, open: Vec<usize>) -> Self {
         Msg::Attention(attention::Msg::Forks { seen, open })
     }
@@ -147,6 +147,9 @@ pub enum Out {
     QuestionOpened,
     /// The question of the first start got its answer and closed (LOFI-12, OVERLAY-3).
     QuestionClosed,
+    /// A blink started, or the focus came back: the parent gives what the screen shows at its
+    /// next look (ATTN-4, ATTN-11).
+    LookAgain,
 }
 
 impl Sound {
@@ -229,6 +232,7 @@ impl Sound {
             attention::Out::Call => self.music_msg(music::Msg::Call),
             attention::Out::Safe(ask) => vec![Out::Safe(SafeCmd::Attention(ask))],
             attention::Out::Save { config, on } => vec![Out::SaveSound { config, on }],
+            attention::Out::LookAgain => vec![Out::LookAgain],
         })
         .collect()
     }
