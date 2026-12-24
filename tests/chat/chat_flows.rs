@@ -147,9 +147,42 @@ async fn ctrl_j_is_a_new_line_and_the_status_bar_says_so() {
     let _ = fs::remove_dir_all(&root);
 }
 
+// CLAUDE-28, CLAUDE-34 (issue #103): a path after a space, such as `/tmp/x`, matches no command,
+// so no list opens: `up` moves the cursor a line up and `esc` leaves the input, as with no `/`.
+#[tokio::test]
+async fn a_path_after_a_space_opens_no_list_and_keeps_the_keys() {
+    let root = repo("chat-slash-path", &files());
+    let mut a = app(&root);
+    a.open_file(root.join(A));
+    a.open_panel();
+    until(&mut a, "the slash commands of the agent", |a| {
+        common::input::slash_commands(a)
+            .iter()
+            .any(|name| name == "review")
+    })
+    .await;
+    a.focus_on(Focus::Claude);
+    typ(&mut a, "first");
+    a.on_key(KeyEvent::new(KeyCode::Char('j'), KeyModifiers::CONTROL));
+    typ(&mut a, "see /tmp/x");
+    assert!(
+        !common::input::slash_open(&a),
+        "no command matches `/tmp/x`"
+    );
+    key(&mut a, KeyCode::Up);
+    assert_eq!(
+        common::input::cursor(&a).0,
+        0,
+        "`up` moves the cursor a line up"
+    );
+    key(&mut a, KeyCode::Esc);
+    assert_ne!(query::focus(&a), Focus::Claude, "`esc` leaves the input");
+    let _ = fs::remove_dir_all(&root);
+}
+
 // CLAUDE-28: slash commands pass through: the list comes from the agent, `/` shows it, `tab` takes one, and
 // the command goes to the agent as typed. The `/new` of zendo shows in place of the `/new` of the agent
-// (ADR 0027).
+// (ADR 0027). After a space, `/` shows only the commands of the agent (issue #103).
 #[tokio::test]
 async fn slash_commands_come_from_the_agent_and_go_to_it_as_typed() {
     let root = repo("chat-slash", &files());
@@ -174,6 +207,22 @@ async fn slash_commands_come_from_the_agent_and_go_to_it_as_typed() {
     assert!(
         !screen.iter().any(|r| r.contains("the new of the agent")),
         "{screen:#?}"
+    );
+    a.composer(ComposerMsg::TakeText);
+    typ(&mut a, "/si");
+    let screen = draw(&mut a, 160, 30);
+    assert!(
+        screen
+            .iter()
+            .any(|r| r.contains("/side") && r.contains("a side chat")),
+        "`/side` of zendo (issue #103): {screen:#?}"
+    );
+    a.composer(ComposerMsg::TakeText);
+    typ(&mut a, "first the risks, then /");
+    let names = common::input::slash_hits(&a).unwrap_or_default();
+    assert!(
+        names.contains(&"review".to_string()) && !names.contains(&"new".to_string()),
+        "after a space only the commands of the agent: {names:?}"
     );
     a.composer(ComposerMsg::TakeText);
     typ(&mut a, "/rev");

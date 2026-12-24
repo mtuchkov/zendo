@@ -136,7 +136,7 @@ fn the_group_passes_on_the_views_of_an_input() {
         hint: None,
     };
     g.update(Msg::Chat(ChatMsg::Commands(vec![review])), testing::now());
-    input(&mut g, 2, ComposerMsg::TypeStr("/r".into()));
+    input(&mut g, 2, ComposerMsg::TypeStr("/re".into()));
     input(&mut g, 2, ComposerMsg::UpdateSlash);
     assert!(matches!(g.picks(2), Some(Picks::Slash { total: 1, .. })));
     let show = window::Msg::Show {

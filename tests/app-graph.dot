@@ -270,6 +270,7 @@ digraph app {
     label="core::agent::chat_input::composer::slash";
     "core::agent::chat_input::composer::slash::Slash" [label="Slash"];
     "core::agent::chat_input::composer::slash::fn" [label="fn", shape=note];
+    "core::agent::chat_input::composer::slash::Token" [label="Token"];
   }
   subgraph "cluster_core::agent::chat_input::composer::tools" {
     label="core::agent::chat_input::composer::tools";
@@ -4771,6 +4772,7 @@ digraph app {
   "core::agent::chat_input::composer::Composer" -> "core::agent::chat_input::composer::slash::Slash" [label="reads"];
   "core::agent::chat_input::composer::Composer" -> "core::agent::chat_input::composer::slash::Slash" [label="uses"];
   "core::agent::chat_input::composer::Composer" -> "core::agent::chat_input::composer::slash::fn" [label="uses"];
+  "core::agent::chat_input::composer::Composer" -> "core::agent::chat_input::composer::slash::Token" [label="uses"];
   "core::agent::chat_input::composer::Composer" -> "core::agent::chat_input::composer::tools::Tools" [label="has"];
   "core::agent::chat_input::composer::Composer" -> "core::agent::chat_input::composer::tools::Tools" [label="uses"];
   "core::agent::chat_input::composer::Composer" -> "core::agent::chat_input::composer::window::Msg" [label="uses"];
@@ -4872,6 +4874,7 @@ digraph app {
   "core::agent::chat_input::pane::Out" -> "core::shared::state::InputDraft" [label="has"];
   "core::agent::chat_input::shown::fn" -> "core::agent::chat_input::composer::at::fn" [label="uses"];
   "core::agent::chat_input::composer::slash::Slash" -> "core::shared::agent::Command" [label="has"];
+  "core::agent::chat_input::composer::slash::fn" -> "core::shared::agent::Command" [label="reads"];
   "core::agent::chat_input::composer::slash::fn" -> "core::shared::agent::Command" [label="uses"];
   "core::agent::chat_input::composer::tools::Tools" -> "core::agent::chat_input::composer::tools::Msg" [label="uses"];
   "core::agent::chat_input::composer::tools::Tools" -> "core::agent::chat_input::composer::tools::fn" [label="uses"];

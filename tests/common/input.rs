@@ -85,6 +85,14 @@ pub fn at_hits(a: &App) -> Option<Vec<String>> {
     }
 }
 
+/// The names of the slash commands that the suggestions show, while they show.
+pub fn slash_hits(a: &App) -> Option<Vec<String>> {
+    match picks(a)? {
+        Picks::Slash { hits, .. } => Some(hits.into_iter().map(|(name, _)| name).collect()),
+        Picks::At { .. } => None,
+    }
+}
+
 /// The suggestions of the slash commands show.
 pub fn slash_open(a: &App) -> bool {
     query::agent(a).slash_open(slot(a))
