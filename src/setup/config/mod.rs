@@ -30,9 +30,9 @@ mod trust_place;
 mod trust_save;
 mod write;
 
-use crate::core::app::Setting;
 use crate::core::shared::find_rules::FindConfig;
 use crate::core::shared::lsp;
+use crate::core::shared::setting::Setting;
 use crate::core::shared::settings::{Settings, model_of};
 use crate::keys::KeyConfig;
 use crate::text::highlight;

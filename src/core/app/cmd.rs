@@ -183,9 +183,7 @@ impl Cmd {
 #[path = "cmd_order.rs"]
 mod order;
 
-#[path = "cmd_setting.rs"]
-mod setting;
-pub use setting::Setting;
+pub use crate::core::shared::setting::Setting;
 
 #[cfg(test)]
 #[path = "cmd_tests.rs"]

@@ -1,6 +1,6 @@
 use super::{CLAUDE, CODEX, Kind, UserConfig, apply_setting, settings_of};
 use crate::atomic;
-use crate::core::app::Setting;
+use crate::core::shared::setting::Setting;
 use crate::keys::Pane;
 use crate::setup::config::paths::json_config_to_toml;
 use crate::test_folder;

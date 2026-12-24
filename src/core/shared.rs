@@ -43,6 +43,7 @@ pub mod own_text;
 pub mod paint;
 pub mod saved_tabs;
 pub mod session;
+pub mod setting;
 pub mod settings;
 pub mod state;
 pub mod structure;

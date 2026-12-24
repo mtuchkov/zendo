@@ -200,7 +200,7 @@ digraph app_top {
   "core/root" -> "core/recaps" [label="6"];
   "core/root" -> "core/rekey" [label="21"];
   "core/root" -> "core/reviews" [label="5"];
-  "core/root" -> "core/shared" [label="535"];
+  "core/root" -> "core/shared" [label="541"];
   "core/root" -> "core/side" [label="9"];
   "core/root" -> "core/side_chats" [label="26"];
   "core/root" -> "core/status" [label="12"];
@@ -294,8 +294,8 @@ digraph app_top {
   "runtime" -> "core/music" [label="7"];
   "runtime" -> "core/pointer" [label="4"];
   "runtime" -> "core/rekey" [label="8"];
-  "runtime" -> "core/root" [label="116"];
-  "runtime" -> "core/shared" [label="100"];
+  "runtime" -> "core/root" [label="115"];
+  "runtime" -> "core/shared" [label="101"];
   "runtime" -> "core/side_chats" [label="4"];
   "runtime" -> "core/status" [label="7"];
   "runtime" -> "core/syntax_ask" [label="4"];
@@ -324,8 +324,7 @@ digraph app_top {
   "session" -> "text" [label="4"];
   "setup" -> "agent" [label="3"];
   "setup" -> "atomic" [label="28"];
-  "setup" -> "core/root" [label="1"];
-  "setup" -> "core/shared" [label="70"];
+  "setup" -> "core/shared" [label="71"];
   "setup" -> "core/version" [label="1"];
   "setup" -> "docs" [label="6"];
   "setup" -> "keys" [label="7"];

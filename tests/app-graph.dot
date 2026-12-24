@@ -680,10 +680,6 @@ digraph app {
     "core::app::cmd::Own" [label="Own"];
     "core::app::cmd::fn" [label="fn", shape=note];
   }
-  subgraph "cluster_core::app::cmd::setting" {
-    label="core::app::cmd::setting";
-    "core::app::cmd::setting::Setting" [label="Setting"];
-  }
   subgraph "cluster_core::app::code_nav" {
     label="core::app::code_nav";
     "core::app::code_nav::fn" [label="fn", shape=note];
@@ -2314,6 +2310,10 @@ digraph app {
   subgraph "cluster_core::shared::session::output" {
     label="core::shared::session::output";
     "core::shared::session::output::Output" [label="Output"];
+  }
+  subgraph "cluster_core::shared::setting" {
+    label="core::shared::setting";
+    "core::shared::setting::Setting" [label="Setting"];
   }
   subgraph "cluster_core::shared::settings" {
     label="core::shared::settings";
@@ -5973,7 +5973,6 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::app::cmd::Why" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::cmd::Why" [label="uses"];
   "core::app::cmd::Cmd" -> "core::app::cmd::Own" [label="has"];
-  "core::app::cmd::Cmd" -> "core::app::cmd::setting::Setting" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::leaving_group::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::task::Task" [label="uses"];
   "core::app::cmd::Cmd" -> "core::codenav::outs::Cmd" [label="has"];
@@ -5998,6 +5997,7 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::shared::file_op::FileOp" [label="has"];
   "core::app::cmd::Cmd" -> "core::shared::latest::Ticket" [label="uses"];
   "core::app::cmd::Cmd" -> "core::shared::own_text::OwnText" [label="has"];
+  "core::app::cmd::Cmd" -> "core::shared::setting::Setting" [label="has"];
   "core::app::cmd::Cmd" -> "text::decor::run::Highlight" [label="has"];
   "core::app::cmd::SafeCmd" -> "core::app::task::Task" [label="has"];
   "core::app::cmd::SafeCmd" -> "core::media::SafeCmd" [label="has"];
@@ -7400,7 +7400,6 @@ digraph app {
   "core::app::msg::Msg" -> "core::app::cmd::PasteInto" [label="has"];
   "core::app::msg::Msg" -> "core::app::cmd::Why" [label="has"];
   "core::app::msg::Msg" -> "core::app::cmd::Own" [label="has"];
-  "core::app::msg::Msg" -> "core::app::cmd::setting::Setting" [label="has"];
   "core::app::msg::Msg" -> "core::app::leaving_group::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::app::leaving_group::Msg" [label="uses"];
   "core::app::msg::Msg" -> "core::app::new::Saved" [label="has"];
@@ -7427,6 +7426,7 @@ digraph app {
   "core::app::msg::Msg" -> "core::screen::tips::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::shared::file_op::FileOp" [label="has"];
   "core::app::msg::Msg" -> "core::shared::file_op::Refusal" [label="has"];
+  "core::app::msg::Msg" -> "core::shared::setting::Setting" [label="has"];
   "core::app::msg::Msg" -> "core::shared::Focus" [label="has"];
   "core::app::new::Saved" -> "core::shared::state::State" [label="has"];
   "core::app::new::Saved" -> "text::loglets::Loglets" [label="has"];
@@ -7920,7 +7920,6 @@ digraph app {
   "core::app::sound::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::sound::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::sound::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
-  "core::app::sound::fn" -> "core::app::cmd::setting::Setting" [label="uses"];
   "core::app::sound::fn" -> "core::app::commands::Commands" [label="reads"];
   "core::app::sound::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::sound::fn" -> "core::app::info::fn" [label="uses"];
@@ -7933,6 +7932,7 @@ digraph app {
   "core::app::sound::fn" -> "core::media::Msg" [label="uses"];
   "core::app::sound::fn" -> "core::media::Out" [label="uses"];
   "core::app::sound::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
+  "core::app::sound::fn" -> "core::shared::setting::Setting" [label="uses"];
   "core::app::sound::fn" -> "keys::Keymap" [label="reads"];
   "core::app::sound::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::spec::fn" -> "core::agent::chat_input::composer::composer_msg::Msg" [label="uses"];
@@ -7972,7 +7972,6 @@ digraph app {
   "core::app::step::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::step::fn" -> "core::app::cmd::Why" [label="uses"];
   "core::app::step::fn" -> "core::app::cmd::Own" [label="uses"];
-  "core::app::step::fn" -> "core::app::cmd::setting::Setting" [label="uses"];
   "core::app::step::fn" -> "core::app::code_nav::hover::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::codenav::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::cli::codex_hooks::fn" [label="uses"];
@@ -8023,6 +8022,7 @@ digraph app {
   "core::app::step::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::step::fn" -> "core::docs::msg::News" [label="uses"];
   "core::app::step::fn" -> "core::screen::side::Msg" [label="uses"];
+  "core::app::step::fn" -> "core::shared::setting::Setting" [label="uses"];
   "core::app::step::fn" -> "core::shared::At" [label="reads"];
   "core::app::step::fn" -> "core::shared::At" [label="uses"];
   "core::app::step::fn" -> "core::ui::screen::fn" [label="uses"];
@@ -8096,7 +8096,6 @@ digraph app {
   "core::app::syntax_question::fn" -> "core::app::chat::asks::fn" [label="uses"];
   "core::app::syntax_question::fn" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::app::syntax_question::fn" -> "core::app::cmd::Cmd" [label="uses"];
-  "core::app::syntax_question::fn" -> "core::app::cmd::setting::Setting" [label="uses"];
   "core::app::syntax_question::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::syntax_question::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::syntax_question::fn" -> "core::app::App" [label="reads"];
@@ -8113,6 +8112,7 @@ digraph app {
   "core::app::syntax_question::fn" -> "core::machine::syntax_ask::SyntaxAsk" [label="reads"];
   "core::app::syntax_question::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "core::app::syntax_question::fn" -> "core::shared::question::Question" [label="uses"];
+  "core::app::syntax_question::fn" -> "core::shared::setting::Setting" [label="uses"];
   "core::app::syntax_question::fn" -> "core::shared::settings::Settings" [label="reads"];
   "core::app::syntax_question::fn" -> "core::shared::settings::Settings" [label="uses"];
   "core::app::syntax_question::fn" -> "core::shared::At" [label="reads"];
@@ -8241,7 +8241,6 @@ digraph app {
   "core::app::terminal_mouse::fn" -> "text::select::Selection" [label="uses"];
   "core::app::tips::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::tips::fn" -> "core::app::cmd::Cmd" [label="uses"];
-  "core::app::tips::fn" -> "core::app::cmd::setting::Setting" [label="uses"];
   "core::app::tips::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::tips::fn" -> "core::app::App" [label="reads"];
   "core::app::tips::fn" -> "core::app::App" [label="uses"];
@@ -8252,6 +8251,7 @@ digraph app {
   "core::app::tips::fn" -> "core::screen::tips::Msg" [label="uses"];
   "core::app::tips::fn" -> "core::screen::tips::Out" [label="uses"];
   "core::app::tips::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
+  "core::app::tips::fn" -> "core::shared::setting::Setting" [label="uses"];
   "core::app::tips::fn" -> "keys::Keymap" [label="reads"];
   "core::app::chip_keys::tools::fn" -> "core::agent::chat_input::composer::tools::Msg" [label="uses"];
   "core::app::chip_keys::tools::fn" -> "core::agent::chat_input::composer::window::Msg" [label="uses"];
@@ -12366,7 +12366,6 @@ digraph app {
   "runtime::machine::perform_settings::fn" -> "core::agent::link::cmd::Find" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "core::agent::link::cmd::Question" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "core::agent::link::cmd::News" [label="uses"];
-  "runtime::machine::perform_settings::fn" -> "core::app::cmd::setting::Setting" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "core::docs::conflicts::News" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "core::machine::syntax_ask::Msg" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "core::machine::syntax_ask::Cmd" [label="uses"];
@@ -12379,6 +12378,7 @@ digraph app {
   "runtime::machine::perform_settings::fn" -> "core::shared::agent::api::Api" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "core::shared::agent_env::Sources" [label="reads"];
   "runtime::machine::perform_settings::fn" -> "core::shared::agent_env::Sources" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "core::shared::setting::Setting" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "keys::pane::Pane" [label="reads"];
   "runtime::machine::perform_settings::fn" -> "runtime::machine::uncovered::fn" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "runtime::platform::perform::Context" [label="reads"];
@@ -13523,9 +13523,9 @@ digraph app {
   "setup::config::merge::fn" -> "setup::config::merge::Lists" [label="uses"];
   "setup::config::merge::fn" -> "setup::config::merge::Path" [label="reads"];
   "setup::config::merge::fn" -> "setup::config::merge::Path" [label="uses"];
-  "setup::config::fn" -> "core::app::cmd::setting::Setting" [label="uses"];
   "setup::config::fn" -> "core::shared::profile::Profile" [label="uses"];
   "setup::config::fn" -> "core::shared::profile::fn" [label="uses"];
+  "setup::config::fn" -> "core::shared::setting::Setting" [label="uses"];
   "setup::config::fn" -> "core::shared::settings::Settings" [label="uses"];
   "setup::config::fn" -> "setup::config::UserConfig" [label="reads"];
   "setup::config::fn" -> "setup::config::UserConfig" [label="uses"];
