@@ -93,6 +93,10 @@ with `mem::take`).
   tests build the app through the public `init`. Defect fix `37f2d9e6`: one look number had two
   answers.
 
+- **S3–S4** — done, `8118335a`..`da420c96`: the pilot of seam 2. Each decision of the flow moved
+  to the documents, so seam 2 has no seam module; `graph_decisions_outside_owner` 262 → 258;
+  `seams.md` revision 2. Critic reports: `/data0/tmp-s4/critic-s3c-r1.md` to `-r3.md`.
+
 ## Next
 
 1. C5 (crates `zendo-core` and `zendo-runtime`) — in work in a copy.
@@ -100,7 +104,7 @@ with `mem::take`).
 3. K1 after C5, with C6 (the user's word of 2026-12-24): key, modifier and mouse types of zendo
    in base, the conversion from crossterm in the runtime; base builds with no crossterm in its
    dependency tree.
-4. S3 (after C5), then S4–S6.
+4. S3–S4 done (see Part 2); then S5–S6.
 5. P1 after S6, with S8 (the user's word of 2026-12-24): the platform crate
    `zendo-platform` with no dependency on a pillar; it restores the goal of 0 for
    `graph_platform_to_pillar`.
@@ -163,6 +167,10 @@ K1 and R1 make the target principles of the plan hold with no exception.
   test-folder becomes test-support; ADR 0049 is its "ADR 0047"; C0–C7 replace P1–W4.
 - **The clipboard IO moved to the runtime** (C1).
 - **UX question:** the order of the three quits with a background process and a busy terminal.
+- **The decision of S4** (2026-12-24), auto-approved for the final review of the user: option 1.
+  The owner of the data decides, and the root passes messages; seams are rare. A module of
+  `seams/` exists only where one decision needs the data of two pillars: today seam 1 (`say`) and
+  seam 7 (`quit`). Principle 8 of the plan is rewritten to this rule.
 
 ## For the plan (no new tickets)
 

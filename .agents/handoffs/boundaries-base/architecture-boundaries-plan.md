@@ -40,8 +40,12 @@ The user approved these principles on 2026-12-24. Each step of the plan moves th
 7. **Pillars change without knowing each other.** Three pillars, documents, agent and code
    navigation, stand on the screen. Machine setup and media are plain modules. A pillar names no
    other pillar.
-8. **Pillars meet only in seams.** A module of `seams/` makes each decision that needs the data of
-   two pillars, and each of the seven flows has one owner. A pillar gives out messages, events,
+8. **The owner of the data decides; pillars meet through messages.** A pillar decides on its own
+   data, with facts of the ground and the messages of the other pillars. When its action needs a
+   change in another pillar, it returns an out-message, and the root passes it on. A module of
+   `seams/` exists only where one decision needs the data of two pillars: after the pilot of seam 2
+   (S4, 2026-12-24) that is seam 1 (`say`, the prompt) and seam 7 (`quit`, the order of the
+   questions). Each decision of the seven flows has one owner. A pillar gives out messages, events,
    facts and a view function.
 9. **The runtime of a pillar translates, the platform executes.** The platform reads and writes
    files, starts processes, and runs the terminal and the event loop. The runtime of a pillar knows
@@ -264,13 +268,18 @@ The files are a first reading of the code. S1 confirms or corrects them.
 
 ### The shape of a seam in code
 
-One module for each seam, in `src/core/seams/`. It holds a pure function: plain facts in, messages for the
-subsystems out. The root collects the facts and sends the messages.
+Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the root passes messages.
 
-- The seam decides only what needs both sides. What one side can decide alone moves into that side
-  (ADR 0048, rule 2).
-- The function does not take `&mut App`, so a test needs no app: a table of facts and answers.
-- A seam has no state. If it must remember something between two events, one subsystem owns it.
+- A pillar decides on its own data, with facts of the ground and the messages of the other
+  pillars. When its action needs a change in another pillar, it returns an out-message, and the
+  root passes it on (ADR 0048, rule 2).
+- A module of `src/core/seams/` exists only where one decision needs the data of two pillars:
+  today seam 1 (`say`, the prompt) and seam 7 (`quit`, the order of the questions). It holds a pure
+  function: plain facts in, messages for the pillars out. The root gives it the facts.
+- A seam module does not take `&mut App`, so a test needs no app: a table of facts and answers.
+- A seam module has no state. If it must remember something between two events, one pillar owns it.
+- The other five seams are flows with a card in `seams.md` and no module: each decision has its
+  owner pillar.
 
 ### Steps
 
@@ -281,13 +290,17 @@ subsystems out. The root collects the facts and sends the messages.
   `pillars.md` and ADR 0045 for D7 and for the new place `seams/`. Record the
   cards as one child document of `docs/zendo/internals/`, at most two pages. A step that no
   requirement covers gets a proposed requirement for the user's review.
-- **S3. Pilot: seam 2.** Test first: one test for each row of its card, through the real app,
-  before any move. Then move the decisions into the seam module. Cases that must be in the card:
-  unsaved text, a deleted or renamed file, a large file, two sessions, an answer that comes late.
+- **S3. Pilot: seam 2.** *Done (2026-12-24).* Test first: one test for each row of its card,
+  through the real app, before any move. Then move the decisions into the seam module. Cases that
+  must be in the card: unsaved text, a deleted or renamed file, a large file, two sessions, an
+  answer that comes late.
 - **S4. Judge the pilot** with the user. Compare before and after: files that a reader must open to
   follow the flow, functions that take `&mut App`, lines. *If the flow is not easier to follow, stop
-  the seam modules here and keep the cards; ask the user whether S6 still makes sense.*
-- **S5. The other seams**, one pull request each, in the order 1, 4, 3, 5, 7, 6. Seams 5 and 7
+  the seam modules here and keep the cards; ask the user whether S6 still makes sense.* *Done
+  (2026-12-24): option 1, the owners decide, seams are rare. Seam 2 has no seam module: each
+  decision moved to the documents. `graph_decisions_outside_owner` 262 → 258.*
+- **S5. The other seams**, one pull request each, with the rule of S4 (the owner decides; a seam
+  module only for seams 1 and 7), in the order 1, 4, 3, 5, 7, 6. Seams 5 and 7
   touch every subsystem, so they come after the simple ones have settled the shape.
 - **S6. Close the three pillars**, one pull request each. Every inner module becomes
   `pub(in crate::core::<pillar>)`; the `mod.rs` of the pillar gives out only the interface above. The
