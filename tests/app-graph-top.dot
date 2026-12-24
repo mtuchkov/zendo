@@ -182,7 +182,7 @@ digraph app_top {
   "core/root" -> "core/composer" [label="30"];
   "core/root" -> "core/conflicts" [label="9"];
   "core/root" -> "core/copies" [label="5"];
-  "core/root" -> "core/docs" [label="161"];
+  "core/root" -> "core/docs" [label="160"];
   "core/root" -> "core/editor" [label="99"];
   "core/root" -> "core/find" [label="12"];
   "core/root" -> "core/help" [label="6"];
@@ -230,7 +230,7 @@ digraph app_top {
   "core/terms_io" -> "text" [label="1"];
   "core/titles" -> "core/shared" [label="3"];
   "core/transcript" -> "core/root" [label="1"];
-  "core/transcript" -> "core/shared" [label="47"];
+  "core/transcript" -> "core/shared" [label="48"];
   "core/transcript" -> "text" [label="37"];
   "core/tree" -> "core/shared" [label="15"];
   "core/tree" -> "text" [label="4"];

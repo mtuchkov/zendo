@@ -85,6 +85,10 @@ digraph app {
     label="atomic::update";
     "atomic::update::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_bin::zendo-mock-agent::files" {
+    label="bin::zendo-mock-agent::files";
+    "bin::zendo-mock-agent::files::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_bin::zendo-mock-agent::forks" {
     label="bin::zendo-mock-agent::forks";
     "bin::zendo-mock-agent::forks::fn" [label="fn", shape=note];
@@ -1424,6 +1428,10 @@ digraph app {
   subgraph "cluster_core::docs::editor::writer::place_facts" {
     label="core::docs::editor::writer::place_facts";
     "core::docs::editor::writer::place_facts::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::docs::editor::writer::say" {
+    label="core::docs::editor::writer::say";
+    "core::docs::editor::writer::say::Asked" [label="Asked"];
   }
   subgraph "cluster_core::docs::field" {
     label="core::docs::field";
@@ -4600,7 +4608,9 @@ digraph app {
   "atomic::lock::fn" -> "setup::config::paths::fn" [label="uses"];
   "atomic::update::fn" -> "atomic::lock::fn" [label="uses"];
   "atomic::fn" -> "atomic::stop::fn" [label="uses"];
+  "bin::zendo-mock-agent::tasks::fn" -> "bin::zendo-mock-agent::files::fn" [label="uses"];
   "bin::zendo-mock-agent::tasks::fn" -> "bin::zendo-mock-agent::tasks::Script" [label="uses"];
+  "bin::zendo-mock-agent::turn::fn" -> "bin::zendo-mock-agent::files::fn" [label="uses"];
   "bin::zendo-mock-agent::turn::fn" -> "bin::zendo-mock-agent::tasks::fn" [label="uses"];
   "bin::zendo-mock-lsp::main::fn" -> "bin::zendo-mock-lsp::main::Log" [label="uses"];
   "bin::zendo-mock-lsp::main::fn" -> "bin::zendo-mock-lsp::main::Out" [label="uses"];
@@ -5429,9 +5439,12 @@ digraph app {
   "core::agent::transcript::life::fn" -> "core::agent::transcript::threads::Threads" [label="uses"];
   "core::agent::transcript::life::fn" -> "core::agent::transcript::Msg" [label="uses"];
   "core::agent::transcript::life::fn" -> "core::agent::transcript::Out" [label="uses"];
+  "core::agent::transcript::life::fn" -> "core::agent::transcript::fn" [label="uses"];
   "core::agent::transcript::life::fn" -> "core::shared::items::Items" [label="reads"];
   "core::agent::transcript::life::fn" -> "core::shared::items::Items" [label="uses"];
   "core::agent::transcript::life::fn" -> "core::shared::Item" [label="uses"];
+  "core::agent::transcript::life::fn" -> "core::shared::Outgoing" [label="reads"];
+  "core::agent::transcript::life::fn" -> "core::shared::Outgoing" [label="uses"];
   "core::agent::transcript::thread::Thread" -> "core::agent::transcript::laid::Laid" [label="has"];
   "core::agent::transcript::thread::Thread" -> "core::agent::transcript::laid::Laid" [label="reads"];
   "core::agent::transcript::thread::Thread" -> "core::agent::transcript::laid::Laid" [label="uses"];
@@ -6352,7 +6365,6 @@ digraph app {
   "core::app::events::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::app::events::fn" -> "core::app::task::Task" [label="uses"];
   "core::app::events::fn" -> "core::docs::editor::Msg" [label="uses"];
-  "core::app::events::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::events::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::events::fn" -> "core::shared::agent::Cmd" [label="uses"];
   "core::app::events::fn" -> "core::shared::agent::Event" [label="uses"];
@@ -9290,6 +9302,8 @@ digraph app {
   "core::docs::editor::writer::Writer" -> "core::docs::editor::writer::notes::Asks" [label="has"];
   "core::docs::editor::writer::Writer" -> "core::docs::editor::writer::notes::Asks" [label="reads"];
   "core::docs::editor::writer::Writer" -> "core::docs::editor::writer::place_facts::fn" [label="uses"];
+  "core::docs::editor::writer::Writer" -> "core::docs::editor::writer::say::Asked" [label="has"];
+  "core::docs::editor::writer::Writer" -> "core::docs::editor::writer::say::Asked" [label="uses"];
   "core::docs::editor::writer::Writer" -> "core::shared::doc_facts::Save" [label="reads"];
   "core::docs::editor::writer::Writer" -> "core::shared::doc_facts::Save" [label="uses"];
   "core::docs::editor::writer::Writer" -> "core::shared::doc_facts::CodeRun" [label="uses"];

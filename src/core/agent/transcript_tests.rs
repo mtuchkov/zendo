@@ -119,8 +119,9 @@ fn tool_calls_go_into_the_thread(th: &mut Threads, at: At) {
     assert_eq!(th.get("k").unwrap().items.len(), 3);
 }
 
-// COMP-4, CLAUDE-5, CLAUDE-40, CLAUDE-66: a session with a question is kept; the end of a turn
-// times the tools and gives the next message of the queue; a held turn ends its hold.
+// COMP-4, CLAUDE-5, CLAUDE-40, CLAUDE-66, NOTE-27: a session with a question is kept; the end of a
+// turn tells the number of its question, times the tools and gives the next message of the queue;
+// a held turn ends its hold.
 #[test]
 fn the_end_of_a_turn_gives_the_next_message() {
     let (mut th, at) = (Threads::default(), testing::now());
@@ -164,7 +165,8 @@ fn the_end_of_a_turn_gives_the_next_message() {
         end,
     );
     assert!(
-        matches!(&out[..], [Out::Ended { next: Some(o), follows: true, .. }] if o.text == "next")
+        matches!(&out[..], [Out::Answered { key, n: None }, Out::Ended { next: Some(o), follows: true, .. }] if key == "k" && o.text == "next"),
+        "no question ran: the turn has no number: {out:?}"
     );
     let t = th.get("k").unwrap();
     assert!(t.busy.is_none() && t.queue.is_empty());
@@ -182,16 +184,17 @@ fn the_end_of_a_turn_gives_the_next_message() {
         },
         end,
     );
-    assert!(matches!(&held[..], [Out::Held(k)] if k == "k"));
+    assert!(matches!(&held[..], [Out::Answered { .. }, Out::Held(k)] if k == "k"));
 }
 
-// COMP-4, CLAUDE-5, CLAUDE-66: a question waits in the queue while a turn runs; sent, it shows in
-// the thread, its turn runs, and the session of the thread is kept before the prompt goes.
+// COMP-4, CLAUDE-5, CLAUDE-66, RESP-1, NOTE-27: a question tells its number when it comes, and
+// waits in the queue while a turn runs; sent, it shows in the thread, its turn runs, and the session
+// of the thread is kept before the prompt goes.
 #[test]
 fn a_question_waits_or_goes_to_the_agent() {
     let (mut th, at) = (Threads::default(), testing::now());
     assert!(
-        matches!(&update(&mut th, Msg::Ask { key: "k".into(), out: outgoing("one") }, at)[..], [Out::Dispatch { out, .. }] if out.text == "one")
+        matches!(&update(&mut th, Msg::Ask { key: "k".into(), out: outgoing("one") }, at)[..], [Out::Numbered { key, n: 1 }, Out::Dispatch { out, .. }] if key == "k" && out.text == "one" && out.n == 1)
     );
     assert!(
         matches!(&update(&mut th, Msg::Send { key: "k".into(), out: outgoing("one"), known: None }, at)[..], [Out::Prompt { text, .. }] if text == "one"),
@@ -204,17 +207,20 @@ fn a_question_waits_or_goes_to_the_agent() {
             && t.primed
             && matches!(&t.items.to_vec()[..], [Item::User(q)] if q == "one")
     );
-    assert!(
-        update(
-            &mut th,
-            Msg::Ask {
-                key: "k".into(),
-                out: outgoing("two")
+    let two = update(
+        &mut th,
+        Msg::Ask {
+            key: "k".into(),
+            out: Outgoing {
+                n: 0,
+                ..outgoing("two")
             },
-            at
-        )
-        .is_empty(),
-        "the turn runs"
+        },
+        at,
+    );
+    assert!(
+        matches!(&two[..], [Out::Numbered { n: 1, .. }]),
+        "the turn runs: only the number that the question got: {two:?}"
     );
     assert_eq!(th.get("k").unwrap().queue.len(), 1);
     th.entry("k").session = Some("s1".into());
@@ -276,8 +282,9 @@ fn the_messages_of_claude_code_go_into_the_thread() {
     );
 }
 
-// COMP-4, HISTORY-2, HISTORY-10, HANDOFF-6, CLAUDE-47: a new thread keeps the queue when it is
-// asked to; the queue goes back to the input; a thread opens once; a late turn ends the thread.
+// COMP-4, HISTORY-2, HISTORY-10, HANDOFF-6, CLAUDE-47, NOTE-27: a new thread keeps the queue when
+// it is asked to; the queue goes back to the input with the numbers of its questions; a thread
+// opens once; a late turn ends the thread.
 #[test]
 fn a_new_thread_keeps_its_queue_and_a_late_turn_ends() {
     let (mut th, at) = (Threads::default(), testing::now());
@@ -298,7 +305,8 @@ fn a_new_thread_keeps_its_queue_and_a_late_turn_ends() {
         matches!(&update(&mut th, Msg::Next("k".into()), at)[..], [Out::Dispatch { out, .. }] if out.text == "one")
     );
     assert!(
-        matches!(&update(&mut th, Msg::TakeQueue("k".into()), at)[..], [Out::Queued { parts, .. }] if parts == &["two"])
+        matches!(&update(&mut th, Msg::TakeQueue("k".into()), at)[..], [Out::Withdrawn { ns, .. }, Out::Queued { parts, .. }] if ns == &[1] && parts == &["two"]),
+        "the numbers of the questions that go back (NOTE-27)"
     );
     assert!(update(&mut th, Msg::TakeQueue("k".into()), at).is_empty());
     assert!(matches!(
@@ -1256,9 +1264,9 @@ fn a_fork_starts_with_the_copy_of_its_thread() {
     );
 }
 
-// COMP-4, FORK-1, ASIDE-18: the first question of a fork leaves its thread when the fork fails, and
-// the copy stays; a question of the parent with the same text stays in the copy. A new copy takes
-// the place of the old one: the thread of the parent as it is now, once.
+// COMP-4, FORK-1, ASIDE-18, NOTE-27: the first question of a fork leaves its thread when the fork
+// fails, with its number, and the copy stays; a question of the parent with the same text stays in
+// the copy. A new copy takes the place of the old one: the thread of the parent as it is now, once.
 #[test]
 fn a_new_copy_takes_the_place_of_the_old_one() {
     let (mut th, now) = (Threads::default(), Instant::now());
@@ -1276,7 +1284,12 @@ fn a_new_copy_takes_the_place_of_the_old_one() {
         question: "go".into(),
     };
     update(&mut th, copy(), at);
-    update(&mut th, unsend(), at);
+    th.entry("f").turn = Some(7);
+    let gone = update(&mut th, unsend(), at);
+    assert!(
+        matches!(&gone[..], [Out::Withdrawn { ns, .. }, Out::Unsent { .. }] if ns == &[7]),
+        "the number of the question that leaves goes up (NOTE-27): {gone:?}"
+    );
     let shown = |th: &Threads| format!("{:?}", th.get("f").unwrap().items.to_vec());
     assert_eq!(shown(&th), r#"[User("go"), Agent("one")]"#);
     th.entry("k").push(Item::Agent("two".into()), now);

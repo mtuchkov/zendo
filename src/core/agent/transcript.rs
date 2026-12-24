@@ -153,6 +153,12 @@ pub enum Out {
     },
     /// Send `out` to the agent now.
     Dispatch { key: String, out: Outgoing },
+    /// The question that came to the thread `key` has the number `n` (RESP-1).
+    Numbered { key: String, n: usize },
+    /// The turn of the question `n` of the thread `key` ended; none: a turn without a number.
+    Answered { key: String, n: Option<usize> },
+    /// The questions `ns` of the thread `key` went back into the chat input: they do not run.
+    Withdrawn { key: String, ns: Vec<usize> },
     /// Send the prompt `text` with `attach` to the agent in the thread `key`.
     Prompt {
         key: String,
@@ -234,13 +240,7 @@ fn event(threads: &mut Threads, msg: Msg, at: At) -> Vec<Out> {
         }
         Msg::Item { key, item } => threads.entry(&key).push(item, now),
         Msg::TurnEnd { key, stop, held } => return turn_end(threads, key, stop, held, at),
-        Msg::Ask { key, out } => {
-            let out = numbered(threads, out);
-            match threads.get_mut(&key).filter(|t| t.busy.is_some()) {
-                Some(t) => t.queue.push(out),
-                None => return vec![Out::Dispatch { key, out }],
-            }
-        }
+        Msg::Ask { key, out } => return life::ask(threads, key, out),
         Msg::Send { key, out, known } => return send(threads, key, out, known, now),
         // The session of the fork is kept when it comes (CLAUDE-40).
         Msg::Hold { key, out } => drop(send(threads, key, out, None, now)),
@@ -348,18 +348,25 @@ fn turn_end(threads: &mut Threads, key: String, stop: String, held: bool, now: A
     if stop == "cancelled" {
         t.push(Item::Info("stopped".into()), now.instant);
     }
+    let answered = Out::Answered {
+        key: key.clone(),
+        n: t.turn,
+    };
     if held {
-        return vec![Out::Held(key)];
+        return vec![answered, Out::Held(key)];
     }
     // `/new` alone sends nothing: the end of the answer rings as with an empty queue (ATTN-5).
     let follows = t.question_waits();
     let next = (!t.queue.is_empty()).then(|| t.queue.remove(0));
-    vec![Out::Ended {
-        key,
-        stop,
-        follows,
-        next,
-    }]
+    vec![
+        answered,
+        Out::Ended {
+            key,
+            stop,
+            follows,
+            next,
+        },
+    ]
 }
 
 mod ask;

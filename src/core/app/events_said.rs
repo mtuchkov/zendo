@@ -1,5 +1,7 @@
 //! The out-messages of the agent group and of the jobs that the root does.
-use super::{agent_msg, heard, keep_session, put_back, to_agent};
+use super::{
+    agent_msg, heard, keep_session, put_back, say_answered, say_numbered, say_withdrawn, to_agent,
+};
 use crate::core::agent as core_agent;
 use crate::core::agent::Out as AgentOut;
 use crate::core::agent::jobs;
@@ -26,7 +28,10 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             | AgentOut::Queued { .. }
             | AgentOut::Unsent { .. }
             | AgentOut::OpenSession(_)
-            | AgentOut::TurnEnded { .. }) => threads_said(app, cmds, out),
+            | AgentOut::TurnEnded { .. }
+            | AgentOut::Numbered { .. }
+            | AgentOut::Answered { .. }
+            | AgentOut::Withdrawn { .. }) => threads_said(app, cmds, out),
             // The terminals and the sessions of the CLI.
             out @ (AgentOut::StartCli { .. }
             | AgentOut::CliAnswered(_)
@@ -79,14 +84,31 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
                 at_keys::files_listed(app, cmds, session, files)
             }
             AgentOut::Dropped { text, files } => chat::dropped(app, cmds, &text, files),
-            AgentOut::LinkAsk(cmd) => cmds.link.push(Cmd::Agent(cmd)),
-            AgentOut::TermsAsk(cmd) => cmds.terms.push(Cmd::Agent(cmd)),
-            AgentOut::Ask(cmd) => cmds.push(Cmd::Agent(cmd)),
-            AgentOut::ChipCancel { session, ticket } => {
-                cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::Chip(session), ticket)))
-            }
+            // The commands of the group for the runtime.
+            out @ (AgentOut::LinkAsk(_)
+            | AgentOut::TermsAsk(_)
+            | AgentOut::Ask(_)
+            | AgentOut::ChipCancel { .. }) => asks_said(cmds, out),
             AgentOut::Heard(h) => heard(app, cmds, h),
         }
+    }
+}
+
+/// The commands of the agent group: each goes into its part of the step (ADR 0008).
+fn asks_said(cmds: &mut Commands, out: AgentOut) {
+    match out {
+        AgentOut::LinkAsk(cmd) => cmds.link.push(Cmd::Agent(cmd)),
+        AgentOut::TermsAsk(cmd) => cmds.terms.push(Cmd::Agent(cmd)),
+        AgentOut::Ask(cmd) => cmds.push(Cmd::Agent(cmd)),
+        AgentOut::ChipCancel { session, ticket } => {
+            cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::Chip(session), ticket)))
+        }
+        // `agent_said` gives only the outs above: another one here is a defect of its routing, not
+        // an out to drop (COMP-3).
+        other => debug_assert!(
+            false,
+            "`agent_said` gave `asks_said` another out: {other:?}"
+        ),
     }
 }
 
@@ -112,6 +134,9 @@ fn threads_said(app: &mut App, cmds: &mut Commands, out: AgentOut) {
             follows,
             next,
         } => turn_ended(app, cmds, key, stop, follows, next),
+        AgentOut::Numbered { key, n } => say_numbered(app, cmds, key, n),
+        AgentOut::Answered { key, n } => say_answered(app, cmds, key, n),
+        AgentOut::Withdrawn { key, ns } => say_withdrawn(app, cmds, key, ns),
         // `agent_said` gives only the outs above: another one here is a defect of its routing, not
         // an out to drop (COMP-3).
         other => debug_assert!(

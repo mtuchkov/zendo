@@ -77,6 +77,21 @@ pub enum Out {
         follows: bool,
         next: Option<Outgoing>,
     },
+    /// The question that came to the thread `key` has the number `n` (RESP-1).
+    Numbered {
+        key: String,
+        n: usize,
+    },
+    /// The turn of the question `n` of the thread `key` ended; none: a turn without a number.
+    Answered {
+        key: String,
+        n: Option<usize>,
+    },
+    /// The questions `ns` of the thread `key` went back into the chat input: they do not run.
+    Withdrawn {
+        key: String,
+        ns: Vec<usize>,
+    },
     /// A held turn ended: the agent may have changed files.
     Reload,
     /// Start Claude Code for agent session `n`, with the prompt to continue after a stop

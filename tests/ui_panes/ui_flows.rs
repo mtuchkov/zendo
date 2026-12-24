@@ -1,6 +1,6 @@
 //! Flows of the file tree, the chat and the note pane, through keys and a test terminal.
 use crate::common;
-use common::{app, ctrl, draw, key, repo, typ};
+use common::{app, ctrl, draw, key, repo, typ, until};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::Path;
@@ -270,16 +270,82 @@ async fn say_marks_the_place_until_the_answer_ends() {
         row.find('→').unwrap() < row.find("The first").unwrap(),
         "the arrow is left of the line: {row}"
     );
-    let key_of = query::docs(&a).writer().say().unwrap().key.clone();
-    a.on_agent(Event::TurnEnd {
-        key: key_of,
-        stop: "end_turn".into(),
-    });
-    assert!(query::docs(&a).writer().say().is_none());
+    a.focus_on(Focus::Claude);
+    typ(&mut a, "an idea");
+    key(&mut a, KeyCode::Enter);
+    until(&mut a, "the end of the answer at the mark", |a| {
+        query::docs(a).writer().say().is_none()
+    })
+    .await;
     ctrl(&mut a, 'h');
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Esc);
     assert!(query::docs(&a).writer().say().is_none(), "esc in the note");
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// The note pane shows the mark of "say it here" at the line "The first paragraph", and the chat
+/// input holds its chip.
+fn say_at_the_first_paragraph(a: &mut Driver) {
+    a.focus_on(Focus::Note);
+    let at = common::shown(a, editor::Pass::Front)
+        .text
+        .iter()
+        .position(|r| r.starts_with("The first"))
+        .unwrap();
+    a.reader(read::Msg::Place { row: at, col: 0 });
+    ctrl_shift(a, 's');
+    assert!(query::docs(a).writer().say().is_some(), "the mark is on");
+}
+
+/// No turn runs in the thread of the mark, and no question waits.
+fn idle(a: &Driver) -> bool {
+    let key = info::key(a);
+    query::agent(a)
+        .threads()
+        .get(&key)
+        .is_some_and(|t| t.busy.is_none() && t.queue.is_empty())
+}
+
+// NOTE-25, NOTE-27: the mark waits for the answer to its own question: the end of a turn that ran
+// before the user sent that question leaves the mark, and the end of the answer removes it.
+#[tokio::test]
+async fn say_keeps_the_mark_while_an_earlier_turn_ends() {
+    let root = repo("flow-say-earlier", &files());
+    let mut a = app(&root);
+    draw(&mut a, 120, 30);
+    a.open_panel();
+    a.focus_on(Focus::Claude);
+    typ(&mut a, "what is in it");
+    key(&mut a, KeyCode::Enter);
+    say_at_the_first_paragraph(&mut a);
+    until(&mut a, "the end of the earlier turn", idle).await;
+    assert!(
+        query::docs(&a).writer().say().is_some(),
+        "the end of the earlier turn leaves the mark"
+    );
+    a.focus_on(Focus::Claude);
+    typ(&mut a, "an idea");
+    key(&mut a, KeyCode::Enter);
+    until(&mut a, "the end of the answer at the mark", idle).await;
+    assert!(
+        query::docs(&a).writer().say().is_none(),
+        "the end of the answer at the mark removes it"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// NOTE-27: when the agent exits, no answer can end the mark: the mark goes with the agent.
+#[tokio::test]
+async fn say_ends_the_mark_when_the_agent_exits() {
+    let root = repo("flow-say-exit", &files());
+    let mut a = app(&root);
+    draw(&mut a, 120, 30);
+    say_at_the_first_paragraph(&mut a);
+    a.on_agent(Event::Exited {
+        text: "agent stopped".into(),
+    });
+    assert!(query::docs(&a).writer().say().is_none());
     let _ = fs::remove_dir_all(&root);
 }
 

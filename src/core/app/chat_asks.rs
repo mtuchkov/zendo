@@ -146,6 +146,7 @@ fn ask_checked(app: &mut App, cmds: &mut Commands, q: Question, scope: &str, fre
         fresh,
     };
     events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::ToEnd));
+    events::say_sent(app, cmds, key.clone());
     events::agent_msg(
         app,
         cmds,

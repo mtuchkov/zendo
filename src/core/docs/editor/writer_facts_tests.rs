@@ -44,6 +44,103 @@ fn the_editor_tells_the_thread_of_its_mark() {
     assert_eq!(w.say_key(), None);
 }
 
+// COMP-4, NOTE-27: the mark waits for the turn of its own question: the first question that the
+// user sends from the chat input of its thread after the mark. The end of a turn before that
+// question, of another question, or in another thread leaves the mark; the end of the turn of its
+// question removes it.
+#[test]
+fn the_mark_ends_only_with_the_turn_of_its_question() {
+    let mut w = writer_of(&["one"]);
+    let at = testing::now();
+    let say = Say {
+        path: "/r/a.md".into(),
+        line: 0,
+        col: 0,
+        key: "s1".into(),
+        rewrite: false,
+    };
+    let mut up = |msg| drop(editor::update(&mut w, msg, at));
+    up(editor::Msg::StartSay(say));
+    let ended = |key: &str, n| editor::Msg::SayTurnEnded { key: key.into(), n };
+    let numbered = |key: &str, n| editor::Msg::SayNumbered { key: key.into(), n };
+    let sent = |key: &str| editor::Msg::SaySent(key.into());
+    up(ended("s1", Some(3)));
+    up(ended("s1", None));
+    // A question that the user did not send, as a message of the board, and one of another thread.
+    up(numbered("s1", 4));
+    up(sent("s2"));
+    up(numbered("s2", 5));
+    // The question of the mark, then one more.
+    up(sent("s1"));
+    up(numbered("s1", 6));
+    up(sent("s1"));
+    up(numbered("s1", 7));
+    for (key, n) in [("s1", 4), ("s1", 5), ("s1", 7), ("s2", 6)] {
+        up(ended(key, Some(n)));
+    }
+    assert_eq!(w.say_key(), Some("s1"), "no turn of its question ended");
+    editor::update(&mut w, ended("s1", Some(6)), at);
+    assert_eq!(w.say_key(), None, "the turn of its question ended");
+}
+
+// COMP-4, NOTE-27: the question of the mark goes back into the chat input from the queue, so its
+// turn never runs: the user sends it again, and the end of the turn of that question ends the
+// mark. Questions of the thread that go back without the question of the mark change nothing.
+#[test]
+fn the_mark_takes_its_question_again_when_it_goes_back_into_the_input() {
+    let mut w = writer_of(&["one"]);
+    let at = testing::now();
+    let say = Say {
+        path: "/r/a.md".into(),
+        line: 0,
+        col: 0,
+        key: "s1".into(),
+        rewrite: false,
+    };
+    let mut up = |msg| drop(editor::update(&mut w, msg, at));
+    up(editor::Msg::StartSay(say));
+    let sent = |n| {
+        [
+            editor::Msg::SaySent("s1".into()),
+            editor::Msg::SayNumbered {
+                key: "s1".into(),
+                n,
+            },
+        ]
+    };
+    let back = |key: &str, ns: Vec<usize>| editor::Msg::SayWithdrawn {
+        key: key.into(),
+        ns,
+    };
+    sent(4).into_iter().for_each(&mut up);
+    up(back("s1", vec![2, 3]));
+    up(back("s2", vec![4]));
+    up(back("s1", vec![4, 5]));
+    sent(6).into_iter().for_each(&mut up);
+    up(editor::Msg::SayTurnEnded {
+        key: "s1".into(),
+        n: Some(4),
+    });
+    assert_eq!(
+        w.say_key(),
+        Some("s1"),
+        "the question that went back does not run"
+    );
+    editor::update(
+        &mut w,
+        editor::Msg::SayTurnEnded {
+            key: "s1".into(),
+            n: Some(6),
+        },
+        at,
+    );
+    assert_eq!(
+        w.say_key(),
+        None,
+        "the turn of the question sent again ended"
+    );
+}
+
 // COMP-2, DOC-4: the read cursor, its selection and its place are plain answers; the place in the
 // text is only for the document whose rows made it, and not while the cursor is in the head.
 #[test]

@@ -170,6 +170,10 @@ fn life(writer: &mut Writer, msg: Msg, at: At) {
         Msg::FloatRect(rect) => writer.place_float(rect),
         Msg::StartSay(say) => writer.start_say(say),
         Msg::EndSay => writer.end_say(),
+        Msg::SaySent(key) => writer.say_sent(&key),
+        Msg::SayNumbered { key, n } => writer.say_numbered(&key, n),
+        Msg::SayTurnEnded { key, n } => writer.say_turn_ended(&key, n),
+        Msg::SayWithdrawn { key, ns } => writer.say_withdrawn(&key, &ns),
         Msg::Cursor { row, col } => {
             let e = writer.editor_mut();
             e.row = row.min(e.lines.len().saturating_sub(1));

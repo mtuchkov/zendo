@@ -164,6 +164,26 @@ pub enum Msg {
     /// The arrow of "say it here" starts, or ends.
     StartSay(Say),
     EndSay,
+    /// The user sends a question from the chat input of the thread: the question of the arrow, if
+    /// the arrow has none yet (NOTE-27).
+    SaySent(String),
+    /// The question that came to the thread `key` has the number `n` (RESP-1, NOTE-27).
+    SayNumbered {
+        key: String,
+        n: usize,
+    },
+    /// The turn of the question `n` of the thread `key` ended: the turn of the question of the
+    /// arrow ends the arrow (NOTE-27).
+    SayTurnEnded {
+        key: String,
+        n: Option<usize>,
+    },
+    /// The questions `ns` of the thread `key` went back into the chat input: the arrow whose
+    /// question is one of them takes the next question that the user sends (NOTE-27).
+    SayWithdrawn {
+        key: String,
+        ns: Vec<usize>,
+    },
     /// The cursor to line `row`, char `col`, kept in the text (the read cursor goes over).
     Cursor {
         row: usize,

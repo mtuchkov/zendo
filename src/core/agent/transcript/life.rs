@@ -1,6 +1,6 @@
 //! The life of a thread of the transcript: it goes, starts again, opens, ends a late turn; its
 //! queue; and the first question of a tab that leaves its thread.
-use super::{Item, Msg, Out, Thread, Threads, ask};
+use super::{Item, Msg, Out, Outgoing, Thread, Threads, ask};
 use crate::core::shared::Items;
 use std::iter;
 use std::time::Instant;
@@ -27,14 +27,20 @@ pub(super) fn life(threads: &mut Threads, msg: Msg, now: Instant) -> Vec<Out> {
                 .collect();
         }
         Msg::TakeQueue(key) => {
-            let parts: Vec<String> = threads
+            let queue: Vec<_> = threads
                 .get_mut(&key)
-                .map(|t| t.queue.drain(..).map(|o| o.question).collect())
+                .map(|t| t.queue.drain(..).collect())
                 .unwrap_or_default();
-            return (!parts.is_empty())
-                .then_some(Out::Queued { key, parts })
-                .into_iter()
-                .collect();
+            if queue.is_empty() {
+                return Vec::new();
+            }
+            let ns = queue.iter().map(|o| o.n).collect();
+            let parts = queue.into_iter().map(|o| o.question).collect();
+            let withdrawn = Out::Withdrawn {
+                key: key.clone(),
+                ns,
+            };
+            return vec![withdrawn, Out::Queued { key, parts }];
         }
         Msg::Open(key) => {
             let t = threads.entry(&key);
@@ -99,6 +105,11 @@ pub(super) fn unsend(threads: &mut Threads, key: String, question: String) -> Ve
     let Some(mut t) = threads.remove(&key) else {
         return Vec::new();
     };
+    let ns = t
+        .turn
+        .into_iter()
+        .chain(t.queue.iter().map(|o| o.n))
+        .collect();
     let parts = iter::once(question.clone())
         .chain(t.queue.drain(..).map(|o| o.question))
         .collect();
@@ -115,5 +126,26 @@ pub(super) fn unsend(threads: &mut Threads, key: String, question: String) -> Ve
     kept.into_iter().for_each(|i| items.push(i));
     (t.items, t.busy, t.turn, t.news) = (items, None, None, None);
     *threads.entry(&key) = t;
-    vec![Out::Unsent { key, parts }]
+    let withdrawn = Out::Withdrawn {
+        key: key.clone(),
+        ns,
+    };
+    vec![withdrawn, Out::Unsent { key, parts }]
+}
+
+/// The question `out` comes to the thread `key` and gets its number: it waits in the queue while
+/// a turn runs (CLAUDE-66), else it goes now.
+pub(super) fn ask(threads: &mut Threads, key: String, out: Outgoing) -> Vec<Out> {
+    let out = super::numbered(threads, out);
+    let came = Out::Numbered {
+        key: key.clone(),
+        n: out.n,
+    };
+    match threads.get_mut(&key).filter(|t| t.busy.is_some()) {
+        Some(t) => {
+            t.queue.push(out);
+            vec![came]
+        }
+        None => vec![came, Out::Dispatch { key, out }],
+    }
 }

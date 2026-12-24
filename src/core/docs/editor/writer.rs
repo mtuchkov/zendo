@@ -73,6 +73,8 @@ pub struct Writer {
     float: Option<Float>,
     /// `ctrl-shift-s`: the arrow in the note, until the answer ends or `esc`.
     say: Option<Say>,
+    /// The question that answers at the arrow (NOTE-27).
+    say_asked: say::Asked,
     /// The document of the read view, with its geometry (DOC-2).
     document: Option<super::Document>,
     /// The floats opened so far: the number of the open one names its editor (VIEW-6).
@@ -89,6 +91,7 @@ impl Default for Writer {
             mode: Mode::default(),
             float: None,
             say: None,
+            say_asked: say::Asked::Not,
             document: None,
             floats: 0,
             asks: Default::default(),
@@ -341,18 +344,6 @@ impl Writer {
     pub fn float_number(&self) -> Option<u64> {
         self.seen(Pass::Front).float_number()
     }
-
-    pub fn say(&self) -> Option<&Say> {
-        self.say.as_ref()
-    }
-
-    pub(in crate::core::docs::editor) fn start_say(&mut self, say: Say) {
-        self.say = Some(say);
-    }
-
-    pub(in crate::core::docs::editor) fn end_say(&mut self) {
-        self.say = None;
-    }
 }
 
 #[path = "writer_active.rs"]
@@ -375,6 +366,8 @@ mod pass_facts;
 mod place_facts;
 #[path = "writer_read_facts.rs"]
 mod read_facts;
+#[path = "writer_say.rs"]
+mod say;
 pub use pass::{Pass, Seen};
 
 #[cfg(test)]

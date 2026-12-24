@@ -67,6 +67,7 @@ fn the_waiting_view_and_the_transcript_talk_in_the_group() {
         matches!(
             &out[..],
             [
+                Out::Answered { n: None, .. },
                 Out::Reload,
                 Out::StartCli {
                     n: 0,
