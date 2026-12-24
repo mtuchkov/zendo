@@ -41,7 +41,7 @@ impl Engine {
 
 const TOML_SYNTAX: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/resources/toml.sublime-syntax"
+    "/../../resources/toml.sublime-syntax"
 ));
 
 /// The syntaxes of the process: those that the highlight of the app uses. A test that loads

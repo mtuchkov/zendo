@@ -1,12 +1,13 @@
 //! TEMPORARY until step C5 of the plan of real boundaries (#177, #191): then the crates of ADR 0049
 //! stand, the compiler refuses a path up a layer, and this file goes.
 //!
-//! The layers of the crates of ADR 0049, still in one crate: each module of `src` gets the layer of
-//! its future crate, and a path may point only down. Base (`core::shared`, `text` with the cache of
-//! the view, `keys`, and `testing`, the helpers of the tests that build its types) uses nothing
-//! above it; the core (`core`, `responsiveness`) uses base; the
-//! runtime (the IO and the libraries) uses the core and base; the root (`main`, `lib.rs`, the
-//! mocks, `setup::doctor`) uses all. The helpers of the tests are the crate `zendo-test-support`,
+//! The layers of the crates of ADR 0049 that are still in one crate: each module of `src` gets the
+//! layer of its future crate, and a path may point only down. Base (`core::shared`, `text` with
+//! the cache of the view, `keys`, and `testing`, the helpers of the tests that build its types) is
+//! the crate `zendo-base` since step C3: the compiler refuses a path from it up, and the root
+//! re-exports its modules, so a path to them keeps the layer base. The core (`core`,
+//! `responsiveness`) uses base; the runtime (the IO and the libraries) uses the core and base; the
+//! root (`main`, `lib.rs`, the mocks, `setup::doctor`) uses all. The helpers of the tests are the crate `zendo-test-support`,
 //! which every layer may use; the demo is the crate `zendo-tea-demo`. The paths are read as
 //! `tea_demo_source` reads them: from the syntax, in a `use`, in the code and in a macro, also in a
 //! test, which moves up to the layer that it uses.

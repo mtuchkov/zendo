@@ -137,11 +137,19 @@ fn only_the_loop_writes_to_the_terminal() {
             }
         }
     }
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    // The text and the shared types of the core are in the crate of base (ADR 0049).
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut all = Vec::new();
-    ["runtime", "text", "core", "docs", "session"]
-        .iter()
-        .for_each(|dir| files(&src.join(dir), &mut all));
+    [
+        "src/runtime",
+        "crates/zendo-base/src/text",
+        "src/core",
+        "crates/zendo-base/src/core",
+        "src/docs",
+        "src/session",
+    ]
+    .iter()
+    .for_each(|dir| files(&root.join(dir), &mut all));
     // The loop of the terminal writes to it: its modes before and after the loop, and the writer
     // of the frames, which takes stdout from the loop (FRAME-1), or a terminal of its own whose
     // writes the way back stops (FAIL-8).

@@ -13,7 +13,7 @@ use proc_macro2::{TokenStream, TokenTree};
 /// TEMPORARY until step C5 of the plan of real boundaries (#177): the folders of `src` that
 /// become the crates `zendo-base` and `zendo-core` (ADR 0049), checked as a crate of `crates/` is.
 /// The runtime still reads the version in `src` until C5 moves it with its crate.
-const FUTURE_MEMBERS: [&str; 4] = ["src/core", "src/keys", "src/responsiveness", "src/text"];
+const FUTURE_MEMBERS: [&str; 2] = ["src/core", "src/responsiveness"];
 
 /// The values that only the root reads: the version of its package and the build values.
 const ROOT_ONLY: [&str; 6] = [

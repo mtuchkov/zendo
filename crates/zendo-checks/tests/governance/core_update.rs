@@ -171,14 +171,16 @@ fn included(file: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// An item that exists only in the unit tests of the crate (`#[cfg(test)]`): it is no way into a
-/// model of the program (MODEL-3, COMP-11; plan 8.3).
+/// An item that exists only in the tests (`#[cfg(test)]`), or also under the feature `testing` of
+/// a crate, which only a dev-dependency turns on (`#[cfg(any(test, feature = "testing"))]`, ADR
+/// 0049): it is no way into a model of the program (MODEL-3, COMP-11; plan 8.3).
 pub(crate) fn of_tests(attrs: &[syn::Attribute]) -> bool {
     attrs.iter().any(|attr| {
         attr.path().is_ident("cfg")
-            && attr
-                .parse_args::<syn::Ident>()
-                .is_ok_and(|arg| arg == "test")
+            && attr.meta.require_list().is_ok_and(|list| {
+                let args = list.tokens.to_string().replace(' ', "");
+                args == "test" || args == "any(test,feature=\"testing\")"
+            })
     })
 }
 
@@ -947,7 +949,9 @@ fn each_answer_of_a_command_goes_into_a_latest() {
         ),
     ];
     let mut files = Vec::new();
-    sources(Path::new("src/core"), &mut files);
+    for core in zendo_checks::app_folders("src/core") {
+        sources(&core, &mut files);
+    }
     files.sort();
     let found: Vec<String> = files
         .iter()
@@ -1141,7 +1145,9 @@ fn module_of(file: &Path) -> String {
 /// The structs and the enums of the files of the core, in the order of their paths.
 fn types_of_the_core() -> Vec<Defined> {
     let mut files = Vec::new();
-    sources(Path::new("src/core"), &mut files);
+    for core in zendo_checks::app_folders("src/core") {
+        sources(&core, &mut files);
+    }
     files.sort();
     let holds = |fields: &syn::Fields| fields.iter().any(|f| names_a_ticket(&f.ty));
     let mut types = Vec::new();
@@ -1578,4 +1584,18 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
         without, listed,
         "an answer of the runtime with no ticket needs its reason in this list"
     );
+}
+
+// MODEL-3, ADR 0049: an item under `cfg(test)`, or under the feature `testing` of a crate that only
+// a dev-dependency turns on, is of the tests; an item under another feature or none is not.
+#[test]
+fn an_item_of_the_feature_testing_is_of_the_tests() {
+    let attrs = |text: &str| syn::parse_str::<syn::ItemFn>(text).unwrap().attrs;
+    assert!(of_tests(&attrs("#[cfg(test)] fn f() {}")));
+    assert!(of_tests(&attrs(
+        "#[cfg(any(test, feature = \"testing\"))] fn f() {}"
+    )));
+    assert!(!of_tests(&attrs("#[cfg(feature = \"testing\")] fn f() {}")));
+    assert!(!of_tests(&attrs("#[cfg(not(test))] fn f() {}")));
+    assert!(!of_tests(&attrs("fn f() {}")));
 }

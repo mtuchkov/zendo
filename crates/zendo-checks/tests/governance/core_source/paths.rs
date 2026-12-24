@@ -27,6 +27,7 @@ pub fn module_of(file: &Path) -> Vec<String> {
     let root = rest == Path::new("lib");
     iter::once("crate".to_string())
         .chain(member.map(|member| member.module.to_string()))
+        .filter(|part| !part.is_empty())
         .chain(rest.iter().map(|part| part.to_string_lossy().into_owned()))
         .filter(|part| part != "mod" && !(root && part == "lib"))
         .collect()

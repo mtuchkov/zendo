@@ -19,15 +19,18 @@ const COLORS: [&str; 10] = [
 
 /// The folders of the layout: each file in them that is no test is a file of the layout, but for
 /// the styled form of markdown and the files of `mixed_layouts`.
-const LAYOUT_DIRS: [&str; 2] = ["src/text/markdown", "src/core/agent/transcript"];
+const LAYOUT_DIRS: [&str; 2] = [
+    "crates/zendo-base/src/text/markdown",
+    "src/core/agent/transcript",
+];
 
 /// The other files of the layout: the rows with no theme, the rows after the items of the thread
 /// of the chat, which the root lays from the state of the app, the rows of a file of code, and the
 /// parts of a line with chips. The styled form of each of the last two is its child `themed`.
 const LAYOUT_FILES: [&str; 4] = [
-    "src/text/ink.rs",
+    "crates/zendo-base/src/text/ink.rs",
     "src/core/app/after.rs",
-    "src/text/code.rs",
+    "crates/zendo-base/src/text/code.rs",
     "src/core/ui/thread_chips.rs",
 ];
 
@@ -36,7 +39,7 @@ const LAYOUT_FILES: [&str; 4] = [
 const TRANSCRIPT_LAYOUT: &str = "lay";
 
 /// The styled form of markdown: the wrappers that give the rows of the layout a theme.
-const STYLED: &str = "src/text/markdown/themed.rs";
+const STYLED: &str = "crates/zendo-base/src/text/markdown/themed.rs";
 
 /// The files that hold a layout and its styled form, the table `mixed_layouts` of
 /// `tests/lists-baseline.toml`, and their styled functions: each other function and item of the
@@ -160,13 +163,13 @@ fn colors_outside(file: &str, text: &str, styled: &[&str]) -> Vec<String> {
 fn the_files_of_the_layout_name_no_theme() {
     let files = layout();
     for known in [
-        "src/text/markdown/kept_render.rs",
-        "src/text/markdown/mod.rs",
+        "crates/zendo-base/src/text/markdown/kept_render.rs",
+        "crates/zendo-base/src/text/markdown/mod.rs",
         "src/core/agent/transcript/lay_chips.rs",
         "src/core/agent/transcript/lay_after.rs",
         "src/core/app/after.rs",
-        "src/text/ink.rs",
-        "src/text/code.rs",
+        "crates/zendo-base/src/text/ink.rs",
+        "crates/zendo-base/src/text/code.rs",
         "src/core/ui/thread_chips.rs",
     ] {
         assert!(

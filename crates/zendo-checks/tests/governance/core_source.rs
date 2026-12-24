@@ -24,8 +24,9 @@ mod wrapped;
 #[path = "core_source/writes.rs"]
 mod writes;
 
-/// The code that becomes the core.
-const CORE: [&str; 1] = ["src/core"];
+/// The code that becomes the core, with the shared types of base, which the core re-exports
+/// (ADR 0049): each check of the core reads them as before.
+const CORE: [&str; 2] = ["src/core", "crates/zendo-base/src/core"];
 
 /// The models outside the core that stay free of IO, a clock and a handle: data and pure functions,
 /// as the core. The windows of a large document and the links are used by the core; the parsers of
@@ -34,7 +35,7 @@ const CORE: [&str; 1] = ["src/core"];
 /// in the list: no other check scans them, and a read of the disk or a clock there would be a
 /// defect of the same kind as one in the core.
 const MODELS: [&str; 6] = [
-    "src/text/windows",
+    "crates/zendo-base/src/text/windows",
     "src/lsp/symbols.rs",
     "src/lsp/answers.rs",
     "src/lsp/progress.rs",
@@ -399,7 +400,7 @@ fn text_does_no_io() {
             .filter(|line| IO.iter().chain(&CLOCK).any(|mark| word(line, mark)))
             .count()
     };
-    let files = with_uses(code(&["src/text"])).into_iter();
+    let files = with_uses(code(&["crates/zendo-base/src/text"])).into_iter();
     let found: Vec<(String, usize)> = files
         .map(|(path, text)| (path.display().to_string(), marked(&text)))
         .filter(|(_, n)| *n > 0)
@@ -410,7 +411,7 @@ fn text_does_no_io() {
         .collect();
     assert!(
         found.is_empty(),
-        "these files of src/text do IO: move the IO into the runtime, which gives its result to the code of text:\n{}",
+        "these files of text do IO: move the IO into the runtime, which gives its result to the code of text:\n{}",
         list.join("\n")
     );
 }
@@ -571,7 +572,7 @@ impl<'ast> Visit<'ast> for CommandTypes {
 // no field holds a list of commands, and no function takes them out of the model.
 #[test]
 fn the_model_holds_no_command() {
-    let found: Vec<String> = code(&["src/core", "src/runtime/media/music"])
+    let found: Vec<String> = code(&[CORE[0], CORE[1], "src/runtime/media/music"])
         .iter()
         .flat_map(|(path, text)| {
             let mut waiting = Waiting {
@@ -815,7 +816,10 @@ fn component_files() -> (Vec<PathBuf>, Vec<String>) {
     let core = Path::new("src/core");
     let top: Vec<(PathBuf, String)> = code(&CORE)
         .into_iter()
-        .filter(|(path, _)| path.parent() == Some(core))
+        .filter(|(path, _)| {
+            CORE.iter()
+                .any(|folder| path.parent() == Some(Path::new(folder)))
+        })
         .collect();
     let stem = |path: &Path| path.file_stem().unwrap().to_string_lossy().into_owned();
     let parents = ["mod", "jobs", "shared"];
@@ -917,9 +921,9 @@ fn aliases() -> Vec<(String, String)> {
 #[test]
 fn the_shared_types_name_no_component() {
     // COMP-2: what every component uses knows none of them, and nothing of the root: the files
-    // of `src/core/shared.rs` and of its folder, with their `super` paths.
-    let mut files = vec![PathBuf::from("src/core/shared.rs")];
-    sources(Path::new("src/core/shared"), &mut files);
+    // of `core/shared.rs` of base and of its folder, with their `super` paths.
+    let mut files = vec![PathBuf::from("crates/zendo-base/src/core/shared.rs")];
+    sources(Path::new("crates/zendo-base/src/core/shared"), &mut files);
     let named: Vec<String> = files
         .iter()
         .flat_map(|path| {

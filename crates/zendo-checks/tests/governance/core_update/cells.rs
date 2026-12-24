@@ -130,7 +130,9 @@ pub fn of(text: &str) -> Vec<String> {
 /// outside the core that the model holds (B4D-4, B4D-10).
 pub fn of_the_core() -> Vec<String> {
     let mut files = Vec::new();
-    super::sources(Path::new("src/core"), &mut files);
+    for core in zendo_checks::app_folders("src/core") {
+        super::sources(&core, &mut files);
+    }
     files.sort();
     let core: Vec<(String, String)> = files
         .iter()
@@ -153,14 +155,16 @@ pub fn of_the_core() -> Vec<String> {
     // The code of zendo outside the core and the runtime, where the types of the model can come
     // from: the documents, the text, the setup, the agent, the sessions.
     let mut others = Vec::new();
-    super::sources(Path::new("src"), &mut others);
+    for src in zendo_checks::app_folders("src") {
+        super::sources(&src, &mut others);
+    }
     others.sort();
     let others: Vec<(String, String)> = others
         .iter()
         .filter(|file| {
             !["src/core", "src/runtime"]
                 .iter()
-                .any(|dir| file.starts_with(dir))
+                .any(|dir| zendo_checks::in_app_src(file).starts_with(dir))
         })
         .map(|file| {
             (
@@ -182,8 +186,10 @@ fn pairs(files: &[(String, String)]) -> Vec<(&str, &str)> {
 }
 
 /// The module of a file of `src` from `crate`, with no `crate`: `src/text/markdown/kept.rs` is
-/// `text::markdown::kept`.
+/// `text::markdown::kept`; a file of base is the file of `src` that it stands for.
 fn module_of(file: &str) -> Vec<String> {
+    let file = zendo_checks::in_app_src(Path::new(file));
+    let file = file.to_string_lossy();
     let rest = file.trim_start_matches("src/").trim_end_matches(".rs");
     rest.split('/')
         .filter(|part| *part != "mod")

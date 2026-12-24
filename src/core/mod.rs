@@ -8,7 +8,7 @@ pub mod docs;
 pub mod machine;
 pub mod media;
 pub mod screen;
-pub mod shared;
+pub use zendo_base::core::shared;
 #[cfg(test)]
 pub(crate) mod times;
 pub mod ui;

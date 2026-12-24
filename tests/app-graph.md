@@ -1326,12 +1326,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `core::screen::rekey::view::fn → keys::pane::Pane` (reads), weight 12
 - `core::screen::rekey::view::fn → keys::seq::KeySeq` (reads, uses), weight 12
 - `core::screen::rekey::Rekey → keys::Keymap` (reads, uses), weight 12
-- `core::shared::base_hash::BaseHash → text::shared::Shared` (has, reads, uses), weight 12
-- `core::shared::note::Note → text::shared::Shared` (has, reads, uses), weight 12
-- `core::shared::own_text::OwnText → text::loglets::Loglets` (has, reads), weight 12
-- `core::shared::read_rows::fn → text::decor::Decor` (reads), weight 12
-- `core::shared::read_rows::fn → text::markdown::kept::Kept` (reads), weight 12
-- `core::shared::read_rows::fn → text::markdown::kept::view::BlockView` (reads, uses), weight 12
 - `core::ui::base_pick::fn → text::field::Field` (reads), weight 12
 - `core::ui::chat::fn → keys::Keymap` (reads), weight 12
 - `core::ui::cli::fn → keys::Keymap` (reads), weight 12
@@ -1357,9 +1351,9 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `lsp::session::fn → core::shared::lsp::client::Limits` (reads), weight 12
 - `lsp::tokens::fn → core::shared::lsp::values::Token` (reads, uses), weight 12
 - `main::fn → core::app::app_config::Config` (reads, uses), weight 12
-- `main::run::fn → core::shared::agent_env::AgentEnv` (reads, uses), weight 12
 - `main::run::fn → setup::config::layers::Layered` (reads), weight 12
 - `main::run::fn → setup::config::UserConfig` (reads, uses), weight 12
+- `main::run::fn → core::shared::agent_env::AgentEnv` (reads, uses), weight 12
 - `runtime::docs::find::fn → text::code_kinds::CodeKinds` (reads), weight 12
 - `runtime::docs::find::worker::fn → setup::config::layers::Layered` (reads), weight 12
 - `runtime::docs::find::worker::fn → setup::config::UserConfig` (reads), weight 12
@@ -1373,9 +1367,9 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `runtime::docs::range_read::fn → text::windows::Read` (reads), weight 12
 - `runtime::docs::range_scan::fn → text::windows::index::LineIndex` (reads, uses), weight 12
 - `runtime::docs::range_scan::Going → text::windows::index::LineIndex` (has, reads), weight 12
-- `runtime::machine::perform_settings::fn → keys::pane::Pane` (reads), weight 12
 - `runtime::machine::perform_settings::fn → setup::config::layers::Layered` (reads), weight 12
 - `runtime::machine::perform_settings::fn → setup::config::UserConfig` (reads, uses), weight 12
+- `runtime::machine::perform_settings::fn → keys::pane::Pane` (reads), weight 12
 - `runtime::platform::driver::Driver → core::app::leaving_group::Leaving` (reads), weight 12
 - `runtime::platform::driver::Driver → setup::config::layers::Layered` (reads), weight 12
 - `runtime::platform::driver::Driver → setup::config::UserConfig` (reads), weight 12
@@ -1403,8 +1397,8 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `setup::doctor::claude_task::fn → core::shared::agent_env::AgentEnv` (reads), weight 12
 - `setup::doctor::config_checks::fn → core::shared::agent_env::AgentEnv` (reads, uses), weight 12
 - `setup::doctor::consolidate::fn → core::shared::notes_repo::NotesRepo` (reads, uses), weight 12
-- `setup::doctor::fix::fn → core::shared::structure::Structure` (reads, uses), weight 12
 - `setup::doctor::fix::fn → docs::structure::check::Report` (reads), weight 12
+- `setup::doctor::fix::fn → core::shared::structure::Structure` (reads, uses), weight 12
 - `setup::doctor::fonts::fn → core::shared::agent_env::AgentEnv` (reads, uses), weight 12
 - `setup::doctor::lsp::fn → core::shared::lsp::entry::Language` (reads, uses), weight 12
 - `setup::doctor::lsp_place::Place → core::shared::agent_env::AgentEnv` (reads), weight 12
@@ -1415,6 +1409,12 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `setup::doctor::setup::fn → core::shared::agent_env::AgentEnv` (reads, uses), weight 12
 - `setup::doctor::setup::fn → core::shared::profile::Profile` (reads, uses), weight 12
 - `telemetry::fn → core::shared::telemetry::Event` (reads, uses), weight 12
+- `core::shared::base_hash::BaseHash → text::shared::Shared` (has, reads, uses), weight 12
+- `core::shared::note::Note → text::shared::Shared` (has, reads, uses), weight 12
+- `core::shared::own_text::OwnText → text::loglets::Loglets` (has, reads), weight 12
+- `core::shared::read_rows::fn → text::decor::Decor` (reads), weight 12
+- `core::shared::read_rows::fn → text::markdown::kept::Kept` (reads), weight 12
+- `core::shared::read_rows::fn → text::markdown::kept::view::BlockView` (reads, uses), weight 12
 - `text::highlight::Kind → core::shared::theme::Theme` (reads, uses), weight 12
 - `text::ink::Hue → core::shared::theme::Theme` (reads, uses), weight 12
 - `agent::acp::Shared → core::shared::agent::questions::Pick` (has, uses), weight 8
@@ -1426,9 +1426,9 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `agent::acp::fn → core::shared::agent::Command` (uses), weight 8
 - `agent::api::ask::fn → core::shared::agent::api::Api` (uses), weight 8
 - `agent::api::fn → core::shared::profile::Kind` (uses), weight 8
+- `agent::fork::fn → mcp::fn` (uses), weight 8
 - `agent::fork::fn → core::shared::agent::Cmd` (uses), weight 8
 - `agent::fork::fn → core::shared::agent::Event` (uses), weight 8
-- `agent::fork::fn → mcp::fn` (uses), weight 8
 - `agent::fn → core::shared::agent::attach::Attachment` (uses), weight 8
 - `agent::fn → core::shared::agent::attach::fn` (uses), weight 8
 - `agent::fn → core::shared::agent::Cmd` (uses), weight 8
@@ -1438,8 +1438,8 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `agent::questions::fn → core::shared::agent::questions::Question` (uses), weight 8
 - `agent::questions::fn → core::shared::agent::questions::Pick` (uses), weight 8
 - `agent::questions::fn → core::shared::agent::Event` (uses), weight 8
-- `agent::sessions::fn → core::shared::agent::Event` (uses), weight 8
 - `agent::sessions::fn → mcp::fn` (uses), weight 8
+- `agent::sessions::fn → core::shared::agent::Event` (uses), weight 8
 - `agent::settings::fn → core::shared::agent::Event` (uses), weight 8
 - `agent::settings::fn → core::shared::agent::Command` (uses), weight 8
 - `agent::tool_events::fn → core::shared::agent::tool::ToolState` (uses), weight 8
@@ -1544,9 +1544,9 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `core::app::code_nav::fn → keys::act::resolve::fn` (uses), weight 8
 - `core::app::code_nav::fn → text::select::fn` (uses), weight 8
 - `core::app::cli::codex_hooks::fn → text::codex_hooks::fn` (uses), weight 8
-- `core::app::count::fn → keys::pane::Pane` (uses), weight 8
 - `core::app::count::fn → responsiveness::Work` (uses), weight 8
 - `core::app::count::fn → responsiveness::Stamp` (uses), weight 8
+- `core::app::count::fn → keys::pane::Pane` (uses), weight 8
 - `core::app::count::fn → text::select::Region` (uses), weight 8
 - `core::app::date_keys::fn → keys::pane::Pane` (uses), weight 8
 - `core::app::date_keys::fn → text::editor::date::DateKey` (uses), weight 8
@@ -1572,8 +1572,8 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `core::app::input::fn → keys::act::resolve::fn` (uses), weight 8
 - `core::app::library::fn → text::shared::Shared` (uses), weight 8
 - `core::app::link_open::fn → keys::pane::Pane` (uses), weight 8
-- `core::app::App → keys::Keymap` (has), weight 8
 - `core::app::App → responsiveness::Responsiveness` (has), weight 8
+- `core::app::App → keys::Keymap` (has), weight 8
 - `core::app::mouse::fn → text::select::Region` (uses), weight 8
 - `core::app::mouse::fn → text::select::fn` (uses), weight 8
 - `core::app::mouse::fn → text::select::Selection` (uses), weight 8
@@ -1789,31 +1789,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `core::screen::rekey::Rekey → keys::free::fn` (uses), weight 8
 - `core::screen::rekey::Rekey → keys::key::Key` (uses), weight 8
 - `core::screen::rekey::Rekey → keys::seq::KeySeq` (uses), weight 8
-- `core::shared::base_hash::fn → text::note_hash::fn` (uses), weight 8
-- `core::shared::board::compact::fn → text::session_ids::fn` (uses), weight 8
-- `core::shared::board::deliver::fn → text::session_ids::fn` (uses), weight 8
-- `core::shared::board::events::Msg → text::session_ids::fn` (uses), weight 8
-- `core::shared::board::state::State → text::session_ids::fn` (uses), weight 8
-- `core::shared::find_grep::Ask → text::find_member::fn` (uses), weight 8
-- `core::shared::find_grep::Ask → text::find_member::PathQuery` (uses), weight 8
-- `core::shared::find_grep::Out → text::code_kinds::CodeKinds` (has), weight 8
-- `core::shared::ink::fn → text::ink::Row` (uses), weight 8
-- `core::shared::large_doc::Part → text::windows::Kind` (uses), weight 8
-- `core::shared::nav::Shown → text::ink::Row` (has), weight 8
-- `core::shared::note::Note → text::note_hash::fn` (uses), weight 8
-- `core::shared::note::Note → text::note_names::fn` (uses), weight 8
-- `core::shared::paint::fn → text::editor::fn` (uses), weight 8
-- `core::shared::read_rows::RowsOf → text::decor::Decor` (has), weight 8
-- `core::shared::read_rows::RowsOf → text::markdown::kept::Kept` (has), weight 8
-- `core::shared::read_rows::fn → text::decor::paint::Lit` (uses), weight 8
-- `core::shared::read_rows::fn → text::markdown::kept::view::BlockState` (uses), weight 8
-- `core::shared::row_span::RowSpan → text::editor::fn` (uses), weight 8
-- `core::shared::settings::Settings → keys::KeySpec` (uses), weight 8
-- `core::shared::settings::Settings → keys::Keymap` (has, uses), weight 8
-- `core::shared::telemetry::Event → keys::pane::Pane` (has), weight 8
-- `core::shared::tree::Tree → text::field::Field` (has), weight 8
-- `core::shared::tree::Tree → text::git_ref::fn` (uses), weight 8
-- `core::shared::wrap::fn → text::code::fn` (uses), weight 8
 - `core::ui::back_button::fn → text::select::Region` (uses), weight 8
 - `core::ui::base_pick::fn → text::markdown::themed::fn` (uses), weight 8
 - `core::ui::caret::fn → keys::pane::Pane` (uses), weight 8
@@ -1895,8 +1870,8 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `docs::disk::fn → text::fnv::fn` (uses), weight 8
 - `docs::disk::fn → text::worktree::fn` (uses), weight 8
 - `docs::notes::fn → atomic::lock::fn` (uses), weight 8
-- `docs::notes::fn → core::shared::note::Note` (uses), weight 8
 - `docs::notes::fn → repo::fn` (uses), weight 8
+- `docs::notes::fn → core::shared::note::Note` (uses), weight 8
 - `docs::search::fn → core::shared::note::Note` (uses), weight 8
 - `docs::search::fn → text::find_member::fn` (uses), weight 8
 - `docs::search_lines::fn → core::shared::note::Note` (uses), weight 8
@@ -1941,7 +1916,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `main::fn → core::app::new::fn` (uses), weight 8
 - `main::fn → core::app::new::Machine` (uses), weight 8
 - `main::fn → core::app::query::fn` (uses), weight 8
-- `main::fn → core::shared::codex_home::fn` (uses), weight 8
 - `main::fn → mcp::fn` (uses), weight 8
 - `main::fn → runtime::codenav::lsp_client::fn` (uses), weight 8
 - `main::fn → runtime::platform::clock::fn` (uses), weight 8
@@ -1967,20 +1941,18 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `main::fn → setup::fonts::recipe::fn` (uses), weight 8
 - `main::fn → setup::state::fn` (uses), weight 8
 - `main::fn → telemetry::Telemetry` (uses), weight 8
+- `main::fn → core::shared::codex_home::fn` (uses), weight 8
 - `main::fn → text::session_ids::fn` (uses), weight 8
 - `main::fn → text::zendo_dir::fn` (uses), weight 8
 - `main::fn → tea_demo::runtime::fn` (uses), weight 8
 - `main::args::fn → setup::config::paths::fn` (uses), weight 8
 - `main::args::fn → setup::doctor::version::fn` (uses), weight 8
 - `main::run::Run → core::app::app_config::Config` (has), weight 8
-- `main::run::Run → core::shared::agent_env::AgentEnv` (has), weight 8
 - `main::run::Run → setup::doctor::checks::DoctorFlags` (has), weight 8
 - `main::run::Run → setup::doctor::Paths` (has), weight 8
+- `main::run::Run → core::shared::agent_env::AgentEnv` (has), weight 8
 - `main::run::fn → atomic::lock::fn` (uses), weight 8
 - `main::run::fn → core::app::app_config::Config` (uses), weight 8
-- `main::run::fn → core::shared::notes_repo::NotesRepo` (uses), weight 8
-- `main::run::fn → core::shared::settings::Settings` (uses), weight 8
-- `main::run::fn → keys::fn` (uses), weight 8
 - `main::run::fn → repo::Limits` (uses), weight 8
 - `main::run::fn → repo::fn` (uses), weight 8
 - `main::run::fn → runtime::platform::syntax_load::fn` (uses), weight 8
@@ -2001,6 +1973,9 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `main::run::fn → setup::doctor::off::fn` (uses), weight 8
 - `main::run::fn → setup::sync::fn` (uses), weight 8
 - `main::run::fn → setup::sync::syncer::Syncer` (uses), weight 8
+- `main::run::fn → core::shared::notes_repo::NotesRepo` (uses), weight 8
+- `main::run::fn → core::shared::settings::Settings` (uses), weight 8
+- `main::run::fn → keys::fn` (uses), weight 8
 - `mcp::fn → board::journal::Journal` (uses), weight 8
 - `mcp::fn → board::fn` (uses), weight 8
 - `mcp::fn → board::schema::fn` (uses), weight 8
@@ -2008,8 +1983,8 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `mcp::fn → board::tools::fn` (uses), weight 8
 - `mcp::fn → core::agent::side_chats::names::fn` (uses), weight 8
 - `mcp::fn → core::agent::transcript::thread::fn` (uses), weight 8
-- `mcp::fn → core::shared::fn` (uses), weight 8
 - `mcp::fn → setup::exe::fn` (uses), weight 8
+- `mcp::fn → core::shared::fn` (uses), weight 8
 - `mcp::fn → text::session_ids::fn` (uses), weight 8
 - `procs::linux::fn → core::shared::procs::Proc` (uses), weight 8
 - `procs::macos::fn → core::shared::procs::Proc` (uses), weight 8
@@ -2201,9 +2176,9 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `setup::codex_trust::fn → atomic::update::fn` (uses), weight 8
 - `setup::codex_trust::fn → text::answers::fn` (uses), weight 8
 - `setup::codex_trust::fn → text::codex_hooks::fn` (uses), weight 8
-- `setup::config::agent_env::fn → core::shared::agent_env::AgentEnv` (uses), weight 8
 - `setup::config::agent_env::fn → repo::Limits` (uses), weight 8
 - `setup::config::agent_env::fn → repo::fn` (uses), weight 8
+- `setup::config::agent_env::fn → core::shared::agent_env::AgentEnv` (uses), weight 8
 - `setup::config::change::fn → atomic::lock::fn` (uses), weight 8
 - `setup::config::change::fn → atomic::update::fn` (uses), weight 8
 - `setup::config::keys_write::fn → keys::KeySpec` (uses), weight 8
@@ -2242,12 +2217,12 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `setup::doctor::agent_checks::fn → core::shared::profile::Profile` (uses), weight 8
 - `setup::doctor::agent_checks::fn → core::shared::profile::fn` (uses), weight 8
 - `setup::doctor::agent_checks::fn → keys::pane::Pane` (uses), weight 8
-- `setup::doctor::checks::fn → core::shared::structure::Structure` (uses), weight 8
 - `setup::doctor::checks::fn → docs::structure::fn` (uses), weight 8
 - `setup::doctor::checks::fn → lsp::programs::System` (uses), weight 8
 - `setup::doctor::checks::fn → repo::fn` (uses), weight 8
 - `setup::doctor::checks::fn → runtime::media::music::fn` (uses), weight 8
 - `setup::doctor::checks::fn → runtime::platform::syntax_load::fn` (uses), weight 8
+- `setup::doctor::checks::fn → core::shared::structure::Structure` (uses), weight 8
 - `setup::doctor::claude_task::fn → agent::fn` (uses), weight 8
 - `setup::doctor::claude_task::fn → core::shared::agent::Cmd` (uses), weight 8
 - `setup::doctor::claude_task::fn → core::shared::agent::Event` (uses), weight 8
@@ -2264,30 +2239,30 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `setup::doctor::fonts::fn → text::answers::fn` (uses), weight 8
 - `setup::doctor::lsp::Found → core::shared::lsp::choice::Choice` (has), weight 8
 - `setup::doctor::lsp::Found → core::shared::lsp::entry::Language` (has), weight 8
-- `setup::doctor::lsp::fn → core::shared::lsp::choice::Choice` (uses), weight 8
-- `setup::doctor::lsp::fn → core::shared::lsp::entry::fn` (uses), weight 8
 - `setup::doctor::lsp::fn → lsp::programs::Server` (uses), weight 8
 - `setup::doctor::lsp::fn → lsp::programs::Programs` (uses), weight 8
+- `setup::doctor::lsp::fn → core::shared::lsp::choice::Choice` (uses), weight 8
+- `setup::doctor::lsp::fn → core::shared::lsp::entry::fn` (uses), weight 8
+- `setup::doctor::lsp_place::Place → lsp::detect::fn` (uses), weight 8
 - `setup::doctor::lsp_place::Place → core::shared::agent_env::Sources` (has, uses), weight 8
 - `setup::doctor::lsp_place::Place → core::shared::lsp::entry::Language` (uses), weight 8
-- `setup::doctor::lsp_place::Place → lsp::detect::fn` (uses), weight 8
 - `setup::doctor::Paths → core::shared::agent_env::AgentEnv` (has), weight 8
 - `setup::doctor::fn → core::shared::profile::Kind` (uses), weight 8
 - `setup::doctor::fn → core::shared::profile::fn` (uses), weight 8
 - `setup::doctor::off::fn → text::answers::fn` (uses), weight 8
 - `setup::doctor::project::fn → atomic::update::fn` (uses), weight 8
+- `setup::doctor::project::fn → lsp::programs::System` (uses), weight 8
+- `setup::doctor::project::fn → repo::fn` (uses), weight 8
 - `setup::doctor::project::fn → core::shared::profile::Kind` (uses), weight 8
 - `setup::doctor::project::fn → core::shared::profile::fn` (uses), weight 8
 - `setup::doctor::project::fn → core::shared::structure::Structure` (uses), weight 8
-- `setup::doctor::project::fn → lsp::programs::System` (uses), weight 8
-- `setup::doctor::project::fn → repo::fn` (uses), weight 8
 - `setup::doctor::release::fn → core::machine::version::fn` (uses), weight 8
 - `setup::doctor::settings::fn → core::shared::profile::Kind` (uses), weight 8
 - `setup::doctor::settings::fn → core::shared::profile::Profile` (uses), weight 8
 - `setup::doctor::settings::fn → core::shared::profile::fn` (uses), weight 8
+- `setup::doctor::setup::fn → repo::fn` (uses), weight 8
 - `setup::doctor::setup::fn → core::shared::notes_repo::NotesRepo` (uses), weight 8
 - `setup::doctor::setup::fn → core::shared::profile::fn` (uses), weight 8
-- `setup::doctor::setup::fn → repo::fn` (uses), weight 8
 - `setup::doctor::version::fn → repo::fn` (uses), weight 8
 - `setup::fonts::recipe::fn → atomic::in_place::fn` (uses), weight 8
 - `setup::logs::fn → text::loglets::Loglets` (uses), weight 8
@@ -2307,8 +2282,33 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `setup::sync::stage::Stage → atomic::fn` (uses), weight 8
 - `setup::sync::syncer::Worker → atomic::lock::fn` (uses), weight 8
 - `telemetry::fn → core::shared::telemetry::Trigger` (uses), weight 8
-- `telemetry::Telemetry → core::shared::telemetry::Event` (has, uses), weight 8
 - `telemetry::Telemetry → setup::config::paths::fn` (uses), weight 8
+- `telemetry::Telemetry → core::shared::telemetry::Event` (has, uses), weight 8
+- `core::shared::base_hash::fn → text::note_hash::fn` (uses), weight 8
+- `core::shared::board::compact::fn → text::session_ids::fn` (uses), weight 8
+- `core::shared::board::deliver::fn → text::session_ids::fn` (uses), weight 8
+- `core::shared::board::events::Msg → text::session_ids::fn` (uses), weight 8
+- `core::shared::board::state::State → text::session_ids::fn` (uses), weight 8
+- `core::shared::find_grep::Ask → text::find_member::fn` (uses), weight 8
+- `core::shared::find_grep::Ask → text::find_member::PathQuery` (uses), weight 8
+- `core::shared::find_grep::Out → text::code_kinds::CodeKinds` (has), weight 8
+- `core::shared::ink::fn → text::ink::Row` (uses), weight 8
+- `core::shared::large_doc::Part → text::windows::Kind` (uses), weight 8
+- `core::shared::nav::Shown → text::ink::Row` (has), weight 8
+- `core::shared::note::Note → text::note_hash::fn` (uses), weight 8
+- `core::shared::note::Note → text::note_names::fn` (uses), weight 8
+- `core::shared::paint::fn → text::editor::fn` (uses), weight 8
+- `core::shared::read_rows::RowsOf → text::decor::Decor` (has), weight 8
+- `core::shared::read_rows::RowsOf → text::markdown::kept::Kept` (has), weight 8
+- `core::shared::read_rows::fn → text::decor::paint::Lit` (uses), weight 8
+- `core::shared::read_rows::fn → text::markdown::kept::view::BlockState` (uses), weight 8
+- `core::shared::row_span::RowSpan → text::editor::fn` (uses), weight 8
+- `core::shared::settings::Settings → keys::KeySpec` (uses), weight 8
+- `core::shared::settings::Settings → keys::Keymap` (has, uses), weight 8
+- `core::shared::telemetry::Event → keys::pane::Pane` (has), weight 8
+- `core::shared::tree::Tree → text::field::Field` (has), weight 8
+- `core::shared::tree::Tree → text::git_ref::fn` (uses), weight 8
+- `core::shared::wrap::fn → text::code::fn` (uses), weight 8
 - `text::code::themed::fn → core::shared::theme::Theme` (uses), weight 8
 - `text::find_member::fn → core::shared::find_rules::Verdict` (uses), weight 8
 - `text::find_member::fn → core::shared::find_rules::FindRules` (uses), weight 8
@@ -2982,12 +2982,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `core::docs::moves::Moves` (LCOM4 2: {answered, any, asked, from, goes_to, goes_under, held_after, held_over, held_writes, hold, last_name, now, rebase, release, sent_source, source_of, to, writes_after, writes_back} {tree_move, tree_under})
 - `core::screen::rekey::KeyFloat` (LCOM4 7: {choice} {first} {from_model} {message} {opened} {suggestions} {target})
 - `core::screen::tips::Tips` (LCOM4 4: {config, off, open, update} {picked} {status, tip} {with_config})
-- `core::shared::agent_env::AgentEnv` (LCOM4 2: {agents_error, sources} {shell_vars})
-- `core::shared::find_rules::FindRules` (LCOM4 3: {excluded, included, verdicts} {order} {page, rank_by_path, rank_by_text})
-- `core::shared::items::Items` (LCOM4 2: {append, at, change, change_last, change_sized, changed, changed_since, changes_since, command_before, fronts, get, index, insert, is_empty, iter, iter_from, last, last_change, last_question, last_user, len, name_from, new_conversation, open_tools, place, push, running_run, shared, stamp, stamps, to_vec, told, tool} {number})
-- `core::shared::state::State` (LCOM4 3: {file} {forget_note, move_note, session, set_session, take_session} {text})
-- `core::shared::tree::listing::Node` (LCOM4 2: {at} {flatten, rows})
-- `core::shared::At` (LCOM4 2: {since} {today})
 - `core::ui::frame::Frame` (LCOM4 3: {buttons, chips, clear_buttons, clear_pane_buttons, clear_places, cover, hits, questions} {decor} {now})
 - `core::ui::screen::ScreenLayout` (LCOM4 2: {editor_area, main, note_area, pane, panes, rows, terminal_size} {layer})
 - `lsp::programs::System` (LCOM4 2: {check} {install})
@@ -3005,6 +2999,12 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `setup::doctor::lsp_place::Place` (LCOM4 2: {detected} {show})
 - `setup::sync::syncer::Worker` (LCOM4 2: {last, set, state, step, who} {with_locks})
 - `telemetry::Telemetry` (LCOM4 3: {dir} {due, finish, finish_until, measure, record, send, tick, waiting} {every})
+- `core::shared::agent_env::AgentEnv` (LCOM4 2: {agents_error, sources} {shell_vars})
+- `core::shared::find_rules::FindRules` (LCOM4 3: {excluded, included, verdicts} {order} {page, rank_by_path, rank_by_text})
+- `core::shared::items::Items` (LCOM4 2: {append, at, change, change_last, change_sized, changed, changed_since, changes_since, command_before, fronts, get, index, insert, is_empty, iter, iter_from, last, last_change, last_question, last_user, len, name_from, new_conversation, open_tools, place, push, running_run, shared, stamp, stamps, to_vec, told, tool} {number})
+- `core::shared::state::State` (LCOM4 3: {file} {forget_note, move_note, session, set_session, take_session} {text})
+- `core::shared::tree::listing::Node` (LCOM4 2: {at} {flatten, rows})
+- `core::shared::At` (LCOM4 2: {since} {today})
 - `text::highlight::Carry` (LCOM4 2: {generation, line, run} {pieces, pieces_with})
 - `text::ink::Ink` (LCOM4 2: {bg, bold, crossed, fg, italic, on_page, style, underlined} {chip})
 - `text::ink::Row` (LCOM4 2: {filled, insert, lead, line, on_page, pieces, width, with_clock, with_kinds} {with_places})
@@ -3109,12 +3109,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `core::screen::rekey::view::fn → keys::pane::Pane` (reads), weight 12
 - `core::screen::rekey::view::fn → keys::seq::KeySeq` (reads), weight 12
 - `core::screen::rekey::Rekey → keys::Keymap` (reads), weight 12
-- `core::shared::base_hash::BaseHash → text::shared::Shared` (reads), weight 12
-- `core::shared::note::Note → text::shared::Shared` (reads), weight 12
-- `core::shared::own_text::OwnText → text::loglets::Loglets` (reads), weight 12
-- `core::shared::read_rows::fn → text::decor::Decor` (reads), weight 12
-- `core::shared::read_rows::fn → text::markdown::kept::Kept` (reads), weight 12
-- `core::shared::read_rows::fn → text::markdown::kept::view::BlockView` (reads), weight 12
 - `core::ui::base_pick::fn → text::field::Field` (reads), weight 12
 - `core::ui::chat::fn → keys::Keymap` (reads), weight 12
 - `core::ui::cli::fn → keys::Keymap` (reads), weight 12
@@ -3140,9 +3134,9 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `lsp::session::fn → core::shared::lsp::client::Limits` (reads), weight 12
 - `lsp::tokens::fn → core::shared::lsp::values::Token` (reads), weight 12
 - `main::fn → core::app::app_config::Config` (reads), weight 12
-- `main::run::fn → core::shared::agent_env::AgentEnv` (reads), weight 12
 - `main::run::fn → setup::config::layers::Layered` (reads), weight 12
 - `main::run::fn → setup::config::UserConfig` (reads), weight 12
+- `main::run::fn → core::shared::agent_env::AgentEnv` (reads), weight 12
 - `runtime::agent::perform_forks::fn → core::agent::side_chats::forks::ForkEdit` (reads), weight 12
 - `runtime::codenav::lsp_servers::Servers → core::codenav::lsp::Key` (reads), weight 12
 - `runtime::codenav::lsp_servers::Servers → core::codenav::lsp::Run` (reads), weight 12
@@ -3185,18 +3179,18 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `runtime::docs::tree_git_read::fn → core::shared::tree::base::AtBase` (reads), weight 12
 - `runtime::machine::perform_settings::fn → core::agent::link::cmd::Find` (reads), weight 12
 - `runtime::machine::perform_settings::fn → core::screen::rekey::KeyTarget` (reads), weight 12
-- `runtime::machine::perform_settings::fn → core::shared::agent_env::Sources` (reads), weight 12
-- `runtime::machine::perform_settings::fn → keys::pane::Pane` (reads), weight 12
 - `runtime::machine::perform_settings::fn → setup::config::layers::Layered` (reads), weight 12
 - `runtime::machine::perform_settings::fn → setup::config::UserConfig` (reads), weight 12
+- `runtime::machine::perform_settings::fn → core::shared::agent_env::Sources` (reads), weight 12
+- `runtime::machine::perform_settings::fn → keys::pane::Pane` (reads), weight 12
 - `runtime::platform::disk_look::fn → core::shared::disk::Look` (reads), weight 12
 - `runtime::platform::driver::Driver → core::app::app_config::Config` (reads), weight 12
 - `runtime::platform::driver::Driver → core::app::leaving_group::Leaving` (reads), weight 12
-- `runtime::platform::driver::Driver → core::shared::agent_env::AgentEnv` (reads), weight 12
-- `runtime::platform::driver::Driver → core::shared::At` (reads), weight 12
 - `runtime::platform::driver::Driver → setup::config::layers::Layered` (reads), weight 12
 - `runtime::platform::driver::Driver → setup::config::UserConfig` (reads), weight 12
 - `runtime::platform::driver::Driver → telemetry::Telemetry` (reads), weight 12
+- `runtime::platform::driver::Driver → core::shared::agent_env::AgentEnv` (reads), weight 12
+- `runtime::platform::driver::Driver → core::shared::At` (reads), weight 12
 - `runtime::platform::exit_words::fn → core::docs::Docs` (reads), weight 12
 - `runtime::platform::exit_words::fn → core::docs::writes::view::View` (reads), weight 12
 - `runtime::platform::exit_words::fn → core::docs::writes::Writes` (reads), weight 12
@@ -3236,8 +3230,8 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `setup::doctor::claude_task::fn → core::shared::agent_env::AgentEnv` (reads), weight 12
 - `setup::doctor::config_checks::fn → core::shared::agent_env::AgentEnv` (reads), weight 12
 - `setup::doctor::consolidate::fn → core::shared::notes_repo::NotesRepo` (reads), weight 12
-- `setup::doctor::fix::fn → core::shared::structure::Structure` (reads), weight 12
 - `setup::doctor::fix::fn → docs::structure::check::Report` (reads), weight 12
+- `setup::doctor::fix::fn → core::shared::structure::Structure` (reads), weight 12
 - `setup::doctor::fonts::fn → core::shared::agent_env::AgentEnv` (reads), weight 12
 - `setup::doctor::lsp::fn → core::shared::lsp::entry::Language` (reads), weight 12
 - `setup::doctor::lsp_place::Place → core::shared::agent_env::AgentEnv` (reads), weight 12
@@ -3248,6 +3242,12 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `setup::doctor::setup::fn → core::shared::agent_env::AgentEnv` (reads), weight 12
 - `setup::doctor::setup::fn → core::shared::profile::Profile` (reads), weight 12
 - `telemetry::fn → core::shared::telemetry::Event` (reads), weight 12
+- `core::shared::base_hash::BaseHash → text::shared::Shared` (reads), weight 12
+- `core::shared::note::Note → text::shared::Shared` (reads), weight 12
+- `core::shared::own_text::OwnText → text::loglets::Loglets` (reads), weight 12
+- `core::shared::read_rows::fn → text::decor::Decor` (reads), weight 12
+- `core::shared::read_rows::fn → text::markdown::kept::Kept` (reads), weight 12
+- `core::shared::read_rows::fn → text::markdown::kept::view::BlockView` (reads), weight 12
 - `text::highlight::Kind → core::shared::theme::Theme` (reads), weight 12
 - `text::ink::Hue → core::shared::theme::Theme` (reads), weight 12
 - `core::app::after::fn → core::agent::transcript::threads::Threads` (reads), weight 9

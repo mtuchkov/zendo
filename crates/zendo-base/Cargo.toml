@@ -1,0 +1,37 @@
+[package]
+name = "zendo-base"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.89"
+license = "Apache-2.0"
+publish = false
+
+# The layer below the core (ADR 0049): the shared types of the core, the text and the keys. It does
+# no IO and depends on no crate of zendo; the core and the root re-export its modules by name.
+[dependencies]
+chrono = { version = "0.4.45", features = ["serde"] }
+globset = "0.4.21"
+ratatui = "0.30.2"
+regex = "1.13.1"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.10"
+similar = { version = "3.2.1", features = ["inline"] }
+syntect = { version = "5.3.0", default-features = false, features = ["default-syntaxes", "parsing", "regex-fancy", "yaml-load"] }
+toml = "1.2.1"
+unicode-segmentation = "1.13.3"
+unicode-width = "0.2.3"
+vt100 = "0.18.1"
+
+[dev-dependencies]
+# The folders and the helpers of the tests (ADR 0049): a dev-dependency only.
+zendo-test-support = { path = "../zendo-test-support" }
+proptest = { version = "1", default-features = false, features = ["std"] }
+
+# `testing`: the helpers of the tests that build the types of base (the module `testing`). Only a
+# dev-dependency turns it on, so that no build of the program compiles them.
+[features]
+testing = []
+
+[lints]
+workspace = true

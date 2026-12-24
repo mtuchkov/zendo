@@ -3666,7 +3666,29 @@ dependencies = [
  "unicode-segmentation",
  "unicode-width",
  "vt100",
+ "zendo-base",
  "zendo-tea-demo",
+ "zendo-test-support",
+]
+
+[[package]]
+name = "zendo-base"
+version = "0.0.0"
+dependencies = [
+ "chrono",
+ "globset",
+ "proptest",
+ "ratatui",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "similar",
+ "syntect",
+ "toml",
+ "unicode-segmentation",
+ "unicode-width",
+ "vt100",
  "zendo-test-support",
 ]
 

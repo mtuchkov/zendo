@@ -420,12 +420,13 @@ fn sources() -> Vec<Source> {
     ungated(files().iter().map(|f| source(f)).collect())
 }
 
-/// The tests of the TEA keys: the files `*_tests.rs` of `src/core` and of `src/runtime`, and the
-/// integration tests, the files `*.rs` of `tests/`, sorted.
+/// The tests of the TEA keys: the files `*_tests.rs` of `src/core` (with the shared types of base)
+/// and of `src/runtime`, and the integration tests, the files `*.rs` of `tests/`, sorted.
 fn tests() -> Vec<Source> {
     let unit = |path: &Path| path.to_string_lossy().ends_with("_tests.rs");
     let rust = |path: &Path| path.extension().is_some_and(|x| x == "rs");
-    let units = ["src/core", "src/runtime"].map(|dir| files_in(Path::new(dir), &unit));
+    let units = ["src/core", "crates/zendo-base/src/core", "src/runtime"]
+        .map(|dir| files_in(Path::new(dir), &unit));
     let units = units.iter().flatten().map(|f| source(f));
     let programs = files_in(Path::new("tests"), &rust);
     units

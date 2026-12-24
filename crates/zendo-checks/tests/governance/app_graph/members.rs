@@ -1,7 +1,9 @@
 //! ADR 0049: the crates of the app beside the root package. The graph reads their sources as
 //! modules of one app, each below the module that the crate stands for, so that a crate that
 //! leaves `src` keeps its nodes, its keys and the edges to it. In a file of such a crate,
-//! `crate::x` is `crate::<module>::x`; in any file, `<crate>::x` is `crate::<module>::x`.
+//! `crate::x` is `crate::<module>::x`; in any file, `<crate>::x` is `crate::<module>::x`. A crate
+//! whose modules keep the paths that they have in the root crate (base: `core::shared`, `text`,
+//! `keys`) stands for the root itself: its module is empty, and `<crate>::x` is `crate::x`.
 
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
@@ -9,7 +11,7 @@ use std::str::FromStr;
 use proc_macro2::{Group, Ident, Punct, Spacing, TokenStream, TokenTree};
 
 /// A crate of the app in `crates/`: its source folder, its name in a path, and its module in the
-/// graph.
+/// graph, empty for a crate that stands for the root.
 pub struct Member {
     pub src: &'static str,
     pub name: &'static str,
@@ -18,11 +20,18 @@ pub struct Member {
 
 /// The crates of the app beside the root package. The checks and the support of the tests are no
 /// part of the app.
-pub const MEMBERS: [Member; 1] = [Member {
-    src: "crates/zendo-tea-demo/src",
-    name: "zendo_tea_demo",
-    module: "tea_demo",
-}];
+pub const MEMBERS: [Member; 2] = [
+    Member {
+        src: "crates/zendo-base/src",
+        name: "zendo_base",
+        module: "",
+    },
+    Member {
+        src: "crates/zendo-tea-demo/src",
+        name: "zendo_tea_demo",
+        module: "tea_demo",
+    },
+];
 
 /// The crate of the app that holds `file`, by its path from the root; none: the root package.
 pub fn member_of(file: &Path) -> Option<&'static Member> {
@@ -45,7 +54,8 @@ pub fn parse(file: &Path, text: &str) -> syn::File {
 }
 
 /// `tokens` with `crate ::` of the crate `own` and `<member> ::` of each member as
-/// `crate :: <module> ::`, also in the groups and in the arguments of the macros.
+/// `crate :: <module> ::` (`crate ::` for an empty module), also in the groups and in the
+/// arguments of the macros.
 fn rooted(tokens: TokenStream, own: Option<&Member>) -> TokenStream {
     let tokens: Vec<TokenTree> = tokens.into_iter().collect();
     let mut out = Vec::with_capacity(tokens.len());
@@ -68,6 +78,9 @@ fn rooted(tokens: TokenStream, own: Option<&Member>) -> TokenStream {
             _ => None,
         };
         match (token, module) {
+            (TokenTree::Ident(name), Some("")) => {
+                out.push(TokenTree::Ident(Ident::new("crate", name.span())));
+            }
             (TokenTree::Ident(name), Some(module)) => {
                 let span = name.span();
                 out.push(TokenTree::Ident(Ident::new("crate", span)));
@@ -129,7 +142,54 @@ fn a_crate_in_neither_list_is_found() {
         "crates/zendo-tea-demo",
         "crates/zendo-test-support",
         "crates/zendo-base",
+        "crates/zendo-new",
     ]
     .map(PathBuf::from);
-    assert_eq!(unlisted(&crates), ["crates/zendo-base"]);
+    assert_eq!(unlisted(&crates), ["crates/zendo-new"]);
+}
+
+// ADR 0049: base stands for the root: a path into base from any file, and a path of a file of
+// base from its own crate, are the paths of the root; a file of base is the file of `src` that it
+// stands for, and each folder of `src` that base holds is read in both crates.
+#[test]
+fn a_path_into_base_is_a_path_of_the_root() {
+    let rooted_text = |file: &str, text: &str| {
+        let tokens = TokenStream::from_str(text).unwrap();
+        rooted(tokens, member_of(Path::new(file))).to_string()
+    };
+    assert_eq!(
+        rooted_text("src/lib.rs", "pub use zendo_base::{keys, text};"),
+        "pub use crate :: { keys , text } ;"
+    );
+    assert_eq!(
+        rooted_text(
+            "crates/zendo-base/src/text/ink.rs",
+            "use crate::core::shared::theme;"
+        ),
+        "use crate :: core :: shared :: theme ;"
+    );
+    assert_eq!(
+        rooted_text("crates/zendo-tea-demo/src/core/ui.rs", "use crate::core;"),
+        "use crate :: tea_demo :: core ;"
+    );
+    let base = Path::new("crates/zendo-base/src/core/shared/note.rs");
+    assert_eq!(
+        zendo_checks::in_app_src(base),
+        Path::new("src/core/shared/note.rs")
+    );
+    assert_eq!(
+        zendo_checks::in_app_src(Path::new("src/core/app/mod.rs")),
+        Path::new("src/core/app/mod.rs")
+    );
+    assert_eq!(
+        zendo_checks::app_folders("src/core"),
+        [
+            PathBuf::from("src/core"),
+            PathBuf::from("crates/zendo-base/src/core")
+        ]
+    );
+    assert_eq!(
+        zendo_checks::app_folders("src/runtime"),
+        [PathBuf::from("src/runtime")]
+    );
 }

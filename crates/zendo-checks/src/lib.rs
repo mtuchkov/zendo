@@ -42,3 +42,29 @@ pub fn folders(folder: &str) -> Vec<PathBuf> {
         .filter(|path| at(path).is_dir())
         .collect()
 }
+
+/// The source folder of the crate `zendo-base` (ADR 0049). Its modules keep the paths that they
+/// have in the root crate (`core::shared`, `text`, `keys`, `testing`), so that its folder stands
+/// for `src`: `crates/zendo-base/src/core/shared.rs` is the file `src/core/shared.rs` of the app.
+pub const BASE_SRC: &str = "crates/zendo-base/src";
+
+/// The folders of the app that hold the folder `folder` of `src` (such as `src/core` or
+/// `src/text`): the one of the root crate, then the one of base, each where it is there. A check
+/// that reads a folder of `src` reads each of them, so that no file of base leaves it.
+pub fn app_folders(folder: &str) -> Vec<PathBuf> {
+    let rest = folder.strip_prefix("src").unwrap_or(folder);
+    [
+        PathBuf::from(folder),
+        PathBuf::from(format!("{BASE_SRC}{rest}")),
+    ]
+    .into_iter()
+    .filter(|path| at(path).exists())
+    .collect()
+}
+
+/// The path of `file` in `src` of the app: a file of base is the file of `src` that it stands
+/// for; any other path stays as it is.
+pub fn in_app_src(file: &Path) -> PathBuf {
+    file.strip_prefix(BASE_SRC)
+        .map_or_else(|_| file.to_path_buf(), |rest| Path::new("src").join(rest))
+}

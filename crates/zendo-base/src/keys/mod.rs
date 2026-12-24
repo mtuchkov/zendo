@@ -39,13 +39,13 @@ use std::sync::OnceLock;
 /// The default keys on Linux.
 pub const LINUX_KEYMAP: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/resources/keymap-linux.toml"
+    "/../../resources/keymap-linux.toml"
 ));
 /// The default keys on the Mac: alt-} for the previous session, because Apple Terminal sends alt-[
 /// as ESC [, the start of a CSI sequence (TERM-49).
 pub const MAC_KEYMAP: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/resources/keymap-mac.toml"
+    "/../../resources/keymap-mac.toml"
 ));
 /// The default keys of this system, as zendo ships them: `zendo keymap` prints the file.
 pub const DEFAULT_KEYMAP: &str = if cfg!(target_os = "macos") {

@@ -4,18 +4,20 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The folders and files whose texts the user sees.
-const UI: [&str; 5] = [
+/// The folders and files whose texts the user sees; the shared types of the core and the keys are
+/// in the crate of base (ADR 0049).
+const UI: [&str; 6] = [
     "src/core",
-    "src/keys/actions.rs",
-    "src/keys/actions_edit.rs",
-    "src/keys/actions_later.rs",
-    "src/keys/actions_last.rs",
+    "crates/zendo-base/src/core",
+    "crates/zendo-base/src/keys/actions.rs",
+    "crates/zendo-base/src/keys/actions_edit.rs",
+    "crates/zendo-base/src/keys/actions_later.rs",
+    "crates/zendo-base/src/keys/actions_last.rs",
 ];
 
 /// The profiles, the one place that holds the names of the agents; every text of the UI takes them
 /// from there (CODEXCLI-4). Only the lines of its name constants are not scanned.
-const PROFILES: &str = "src/core/shared/profile.rs";
+const PROFILES: &str = "crates/zendo-base/src/core/shared/profile.rs";
 
 /// The `.rs` files under `p`, without the unit tests.
 fn sources(p: &Path) -> Vec<PathBuf> {
@@ -87,7 +89,7 @@ fn no_text_of_the_ui_names_claude_itself() {
 // with the name elsewhere in that file fails.
 #[test]
 fn the_profiles_free_only_their_name_constants() {
-    let rel = "src/core/shared/profile.rs";
+    let rel = "crates/zendo-base/src/core/shared/profile.rs";
     assert!(!names_claude(rel, "    name: \"Claude\","));
     assert!(!names_claude(rel, "    cli_name: \"Claude Code\","));
     assert!(names_claude(rel, "    let hint = \"Ask Claude\";"));

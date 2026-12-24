@@ -12,9 +12,9 @@ use zendo_test_support::test_folder;
 // another pillar.
 #[test]
 fn each_child_of_a_pillar_has_a_name_of_its_own() {
-    let top: BTreeSet<String> = fs::read_dir(zendo_checks::at("src/core"))
-        .unwrap()
-        .flatten()
+    let top: BTreeSet<String> = zendo_checks::app_folders("src/core")
+        .iter()
+        .flat_map(|core| fs::read_dir(zendo_checks::at(core)).unwrap().flatten())
         .filter_map(|e| Some(e.path().file_stem()?.to_string_lossy().into_owned()))
         .collect();
     let mut seen = BTreeSet::new();
