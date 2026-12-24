@@ -459,7 +459,8 @@ impl Index {
     }
 
     /// A path from `crate`: its modules, then the name of a type or of a free item; what follows
-    /// it (a variant, a method) does not matter. A path that ends at a module names the item of
+    /// it (a variant, a method) does not matter. A module that a `use` re-exports is a module of
+    /// the path too. A path that ends at a module names the item of
     /// its parent with that name, as a module is no value and no type: `atomic::update(..)` and
     /// `use super::layout;` name a function (issues #254 and #304). A name that a `use` brings
     /// from another crate names no type below (issue #304).
@@ -469,6 +470,17 @@ impl Index {
             .count()
             .min(path.len().saturating_sub(1));
         let (module, name) = (&path[..depth], path.get(depth)?);
+        // A name with more after it that a `use` of the module brings from a module (`pub use
+        // composer::chips;`): the path goes on in that module.
+        let through = self.uses_of(module).iter().find_map(|(alias, full)| {
+            let full = full.as_ref().filter(|full| self.modules.contains(*full))?;
+            (alias == name && depth + 1 < path.len()).then_some(full)
+        });
+        if let Some(full) = through
+            && seen.insert((module.to_vec(), name.clone()))
+        {
+            return self.absolute(&[full, &path[depth + 1..]].concat(), seen);
+        }
         let foreign = self
             .uses_of(module)
             .iter()

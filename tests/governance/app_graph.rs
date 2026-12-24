@@ -688,6 +688,32 @@ fn a_path_through_a_use_name_or_a_re_export_names_the_declared_type() {
     assert_eq!(edges_of(&graph, EdgeKind::Has), has);
 }
 
+// COMP-2 (#363): a path can go through a module that another module re-exports (`pub use
+// composer::chips;` of `app`): it names the type and the free code of the declared module, by a
+// `use` of the name and in full.
+#[test]
+fn a_path_through_a_re_exported_module_names_the_declared_item() {
+    let app = "pub use crate::core::input::composer::chips;\npub mod keys;\n";
+    let keys = "use super::chips;\n\
+                pub fn f() -> chips::Chip { let _ = chips::label(); chips::Chip }\n\
+                pub fn g() { let _ = crate::core::app::chips::label(); }\n";
+    let graph = fixture(&[
+        ("core::app", app),
+        ("core::app::keys", keys),
+        ("core::input", "pub mod composer;\n"),
+        ("core::input::composer", "pub mod chips;\n"),
+        (
+            "core::input::composer::chips",
+            "pub struct Chip;\npub fn label() -> String { String::new() }\n",
+        ),
+    ]);
+    let uses = [
+        "core::app::keys::fn → core::input::composer::chips::Chip",
+        "core::app::keys::fn → core::input::composer::chips::fn",
+    ];
+    assert_eq!(edges_of(&graph, EdgeKind::Uses), uses);
+}
+
 // COMP-1: `impl Trait for T` belongs to `T`: an edge `implements`, and the edges of its methods
 // start at `T`; a trait of another crate is no node.
 #[test]
