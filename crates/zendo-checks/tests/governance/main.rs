@@ -7,6 +7,7 @@ mod app_graph;
 mod baseline_check;
 mod book_review;
 mod boyscout;
+mod clippy_files;
 mod code_size;
 mod core_source;
 mod core_update;
