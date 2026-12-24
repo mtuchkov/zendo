@@ -747,8 +747,10 @@ fn nothing_writes_after_the_stop_of_a_panic() {
 
 // FAIL-9, FAIL-11 (ADR 0044): with a terminal that takes no byte, the way back and the message
 // block; the program still ends, at the limit of the end, with a failure, and the report is in
-// its file: it is written before the way back. The program finds a full terminal with poll(2):
-// the test runs on Linux.
+// its file: it is written before the way back, and before the limit starts, which counts only the
+// way back and the message. The report of the program says whether the limit ran while it was
+// written: a limit that ran could end the program before the report, on a busy machine. The
+// program finds a full terminal with poll(2): the test runs on Linux.
 #[cfg(target_os = "linux")]
 #[test]
 fn a_terminal_that_takes_no_byte_does_not_hold_the_end() {
@@ -771,6 +773,37 @@ fn a_terminal_that_takes_no_byte_does_not_hold_the_end() {
     assert!(
         reports.contains("panic: a panic of the loop while the writer writes"),
         "the report is not there: {reports:?}"
+    );
+    assert!(
+        reports.contains("the limit of the end: not yet"),
+        "the limit of the end ran while the report was written: {reports:?}"
+    );
+    let _ = fs::remove_dir_all(dir);
+}
+
+// FAIL-9, FAIL-12, FAIL-13 (ADR 0044): a write of the report that never returns does not keep the
+// program alive: the limit of the report ends it with the status of a panic, and no step after
+// the report ran: the terminal did not go back, and no message came.
+#[test]
+fn a_report_that_never_ends_does_not_hold_the_end() {
+    let (dir, log, _) = folder_of_a_panic("panic-stuck");
+    let log_arg = log.display().to_string();
+    let Program {
+        mut child,
+        screen,
+        wrote,
+        ..
+    } = panics_with(&["stuck", &log_arg], true);
+    until(
+        "the program ends with a report that never ends",
+        &screen,
+        || child.try_wait().unwrap().is_some(),
+    );
+    assert_eq!(child.wait().unwrap().exit_code(), 101);
+    let output = String::from_utf8_lossy(&wrote.lock().unwrap()).into_owned();
+    assert!(
+        !output.contains(LEAVE_SCREEN) && !output.contains("The report is in"),
+        "a step after the report ran: {output:?}"
     );
     let _ = fs::remove_dir_all(dir);
 }

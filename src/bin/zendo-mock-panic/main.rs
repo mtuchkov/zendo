@@ -8,7 +8,8 @@
 //! panics while the writer of the frames writes frames that fill a terminal that does not read,
 //! and makes the file that the next argument names when the terminal is full, before the panic;
 //! with `two` two threads panic at the same moment; with `drop` the loop drops its guard while
-//! the hook of a panic runs; with `loop` the thread of the loop panics. A command that panics, and
+//! the hook of a panic runs; with `loop` the thread of the loop panics; with `stuck` it panics and
+//! the add of its report never returns. A command that panics, and
 //! the writes after the stop of a panic, have their program in
 //! tests/sessions_term/panic_probe.rs. Without `writer`, the second argument names
 //! the file of the reports (FAIL-11). zendo itself has no such switch.
@@ -103,6 +104,27 @@ fn append(log: &Path, text: &str) -> io::Result<()> {
     file.write_all(text.as_bytes())
 }
 
+/// Adds the report and tells whether the time limit of the end runs already: the report is
+/// written before the limit starts, which counts only the way back and the message (FAIL-9,
+/// FAIL-11).
+fn add_report_before_the_limit(log: &Path, report: &str) -> io::Result<()> {
+    let limit = if terminal::Restore::the_limit_runs() {
+        "runs"
+    } else {
+        "not yet"
+    };
+    append(log, &format!("{report}the limit of the end: {limit}\n"))
+}
+
+/// Begins the add of the report and never ends it, as a write on a file system that gives no
+/// answer: the limit of the report ends the program (FAIL-9, FAIL-12).
+fn add_report_that_never_returns(log: &Path, _report: &str) -> io::Result<()> {
+    let _ = append(log, "the add of the report begins\n");
+    loop {
+        thread::park();
+    }
+}
+
 /// A thread is in the hook of its panic.
 static IN_THE_HOOK: AtomicBool = AtomicBool::new(false);
 
@@ -179,15 +201,22 @@ fn main() {
     match (mode.as_str(), env::args().nth(2), env::args().nth(3)) {
         // The writer on a terminal that takes no byte: the end comes at its limit, a short one.
         ("writer", _, Some(log)) => {
-            terminal::Restore::reports_in(PathBuf::from(log), append);
+            terminal::Restore::reports_in(PathBuf::from(log), add_report_before_the_limit);
             terminal::Restore::ends_within(Duration::from_millis(300));
         }
         ("writer", ..) | (_, None, _) => {}
-        // The hook holds for up to `HOLD`: the end gets a limit above it, so the wait and its
-        // words apply.
+        // The add of the report never returns: a short limit of the report ends the program,
+        // and the end after it has no time of its own. A trace that takes longer than the limit
+        // ends the program before the add begins, with the same failure.
+        ("stuck", Some(log), _) => {
+            terminal::Restore::reports_in(PathBuf::from(log), add_report_that_never_returns);
+            terminal::Restore::reports_within(Duration::from_secs(1));
+            terminal::Restore::ends_within(Duration::ZERO);
+        }
+        // The hook holds for up to `HOLD` in the add of the report: the limit of the end counts
+        // from the report, so the wait and its words apply.
         ("drop", Some(log), _) => {
-            terminal::Restore::reports_in(PathBuf::from(log), add_report_and_hold);
-            terminal::Restore::ends_within(2 * HOLD);
+            terminal::Restore::reports_in(PathBuf::from(log), add_report_and_hold)
         }
         (_, Some(log), _) => terminal::Restore::reports_in(PathBuf::from(log), append),
     }
@@ -196,7 +225,7 @@ fn main() {
     terminal::terminal_on();
     match mode.as_str() {
         "writer" => writer_panics(terminal, env::args().nth(2)),
-        "loop" => panic!("a panic of the loop for the test of the terminal"),
+        "loop" | "stuck" => panic!("a panic of the loop for the test of the terminal"),
         "two" => two_panic(),
         "drop" => panic_while_the_loop_ends(),
         _ => thread::spawn(|| panic!("a panic of a thread for the test of the terminal"))

@@ -1,15 +1,16 @@
 //! The end of zendo by a panic (ADR 0044). A panic of any thread ends the program in the hook of
 //! the panic, on the thread that panicked, in this order. No command and no write starts any more
-//! (FAIL-9), and the end gets its time limit. The report goes to its file (FAIL-11). The terminal
-//! goes back, when zendo holds it (FAIL-8): the modes that `terminal_on` set first, then the
-//! alternate screen and the raw mode. The panic and the message are printed (FAIL-10), and the
-//! process ends with a failure (FAIL-13). No thread unwinds, and no code catches the panic.
+//! (FAIL-9). The report goes to its file (FAIL-11), within a limit of its own, and the end gets
+//! its time limit, which counts from there. The terminal goes back, when zendo holds it (FAIL-8):
+//! the modes that `terminal_on` set first, then the alternate screen and the raw mode. The panic
+//! and the message are printed (FAIL-10), and the process ends with a failure (FAIL-13). No
+//! thread unwinds, and no code catches the panic.
 use std::backtrace::Backtrace;
 use std::path::{Path, PathBuf};
 #[cfg(not(test))]
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Once, OnceLock};
+use std::sync::{Arc, Once, OnceLock, mpsc};
 use std::time::Duration;
 use std::{io, panic, process, thread};
 
@@ -51,9 +52,21 @@ static REPORTS: OnceLock<(PathBuf, AddReport)> = OnceLock::new();
 /// The exit status of a program that a panic ended, as Rust gives it.
 const PANICKED: i32 = 101;
 
-/// The longest time from a panic to the end of the process, in milliseconds: a terminal that
-/// does not read blocks the way back and the message, and does not keep zendo alive (FAIL-9).
+/// The longest time from the report of a panic to the end of the process, in milliseconds: a
+/// terminal that does not read blocks the way back and the message, and does not keep zendo alive
+/// (FAIL-9).
 static END_LIMIT_MS: AtomicU64 = AtomicU64::new(5000);
+
+/// The longest time of the trace and of the add of the report of a panic, in milliseconds: far
+/// above the time to resolve a trace on a busy machine, and a write of the report that does not
+/// return, as on a file system that gives no answer, does not keep zendo alive (FAIL-9, FAIL-12).
+const REPORT_LIMIT: u64 = 30_000;
+
+/// The limit of the report, `REPORT_LIMIT` unless a test program gives another.
+static REPORT_LIMIT_MS: AtomicU64 = AtomicU64::new(REPORT_LIMIT);
+
+/// The limit of the end runs: the report is written, or its limit is over.
+static LIMIT_RUNS: AtomicBool = AtomicBool::new(false);
 
 /// The terminal that the writer of the frames and the way back share (FAIL-8), through `given`: in
 /// a test build each thread has its own.
@@ -129,6 +142,22 @@ impl Restore {
         );
     }
 
+    /// The limit of the end runs: the report is written, or its limit is over. The add of the
+    /// report of a test program asks it, to show that the report comes first (FAIL-9, FAIL-11).
+    #[doc(hidden)]
+    pub fn the_limit_runs() -> bool {
+        LIMIT_RUNS.load(Ordering::SeqCst)
+    }
+
+    /// The trace and the add of the report of a panic take at most `limit` (FAIL-9, FAIL-12): a
+    /// test program gives a short one.
+    pub fn reports_within(limit: Duration) {
+        REPORT_LIMIT_MS.store(
+            u64::try_from(limit.as_millis()).unwrap_or(u64::MAX),
+            Ordering::SeqCst,
+        );
+    }
+
     /// A panic ends the program now: the thread that asks waits for that end, and does not go on
     /// to the end of `main` with the status of a success (FAIL-13).
     pub fn wait_for_the_end() {
@@ -176,21 +205,20 @@ fn end(panic: &panic::PanicHookInfo) {
             thread::park();
         }
     }
-    // The end has a limit, also when the terminal takes no byte. A thread that does not start,
-    // as at the limit of the threads, leaves the end with no limit.
-    let limit = Duration::from_millis(END_LIMIT_MS.load(Ordering::SeqCst));
-    drop(thread::Builder::new().spawn(move || {
-        thread::sleep(limit);
-        process::exit(PANICKED);
-    }));
+    let reported = start_the_limits();
     let crash = crash_of(panic);
-    // The report needs no terminal: it is written before the way back, which can block.
+    // The report needs no terminal: it is written before the way back, which can block, and
+    // before the limit of the end starts. The trace takes a part of a second to resolve, more on a
+    // busy machine: a limit that ran during it would end the program with no report (FAIL-11).
     let at = chrono::Local::now()
         .format("%Y-%m-%d %H:%M:%S %z")
         .to_string();
     let kept = REPORTS
         .get()
         .map(|(log, add)| (log.as_path(), add(log, &crash.report(&at))));
+    if let Some(reported) = reported {
+        let _ = reported.send(());
+    }
     let armed = ARMED.load(Ordering::SeqCst);
     if armed && !GAVE_BACK.swap(true, Ordering::SeqCst) {
         // The writer of the frames writes nothing more (S81-1).
@@ -204,6 +232,27 @@ fn end(panic: &panic::PanicHookInfo) {
     }
     eprintln!("{}", crash.message(armed, kept));
     process::exit(PANICKED);
+}
+
+/// The limits of the end, on a thread of their own: the trace and the report have the limit of
+/// the report, and from the report, or from that limit, the way back and the message have the
+/// limit of the end, also when the terminal takes no byte (FAIL-9). At the end of both the
+/// process ends with a failure. The hook sends to the sender that it gets when the report is
+/// written. A thread that does not start, as at the limit of the threads, leaves the end with no
+/// limit, and gives no sender.
+fn start_the_limits() -> Option<mpsc::Sender<()>> {
+    let ms = |limit: &AtomicU64| Duration::from_millis(limit.load(Ordering::SeqCst));
+    let (report, end) = (ms(&REPORT_LIMIT_MS), ms(&END_LIMIT_MS));
+    let (reported, waits) = mpsc::channel();
+    thread::Builder::new()
+        .spawn(move || {
+            let _ = waits.recv_timeout(report);
+            LIMIT_RUNS.store(true, Ordering::SeqCst);
+            thread::sleep(end);
+            process::exit(PANICKED);
+        })
+        .ok()
+        .map(|_| reported)
 }
 
 impl Drop for Restore {
