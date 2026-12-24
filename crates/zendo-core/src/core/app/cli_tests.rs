@@ -296,3 +296,40 @@ fn a_way_out_after_the_quit_asks_for_no_second_save() {
     assert_eq!(writes(&again), 0, "no second save: {again:?}");
     assert!(app.quit, "the quit stays asked");
 }
+
+// TERM-18, TICKET-1, seam 7: the root tells the terminals that a quit is called off only when that
+// quit asked them and has not decided: a step with no such ask tells them nothing.
+#[test]
+fn only_a_quit_that_asked_the_terminals_is_called_off_to_them() {
+    let mut app = tests::app();
+    let open = terms_io::Msg::OpenShell {
+        i: 0,
+        root: "/repo".into(),
+    };
+    step::run(&mut app, |app, cmds| {
+        events::agent_msg(app, cmds, core_agent::Msg::Terms(open))
+    });
+    // The terminals hold an ask that no quit of the root made: a step tells them nothing.
+    step::run(&mut app, |app, cmds| {
+        let check = core_agent::Msg::Terms(terms_io::Msg::CheckQuit);
+        events::agent_msg(app, cmds, check)
+    });
+    step::run(&mut app, |_, _| {});
+    assert!(!app.quit_asked, "no quit asked: nothing to call off");
+    assert!(app.agent.quit_waits(), "no step told the terminals");
+    step::run(&mut app, |app, cmds| {
+        let over = core_agent::Msg::Terms(terms_io::Msg::QuitOver);
+        events::agent_msg(app, cmds, over)
+    });
+    app.quit = true;
+    let (quits, _) = step::run(&mut app, settle_quit);
+    assert!(
+        !quits && app.quit_asked && app.agent.quit_waits(),
+        "the quit asks"
+    );
+    step::run(&mut app, |app, _| app.quit = false);
+    assert!(
+        !app.quit_asked && !app.agent.quit_waits(),
+        "called off once"
+    );
+}

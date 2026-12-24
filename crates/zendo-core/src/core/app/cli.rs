@@ -248,6 +248,7 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
         return false;
     };
     events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::QuitOver));
+    app.quit_asked = false;
     if !leaving::leaving_msg(
         app,
         cmds,
@@ -286,6 +287,7 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
 /// The Claude Code sessions and the terminal commands that run at the answer of the terminals to
 /// the ask of the quit; none while the answer has not come.
 fn running_at_answer(app: &mut App, cmds: &mut Commands) -> Option<usize> {
+    app.quit_asked = true;
     let outs = events::agent_update(app, cmds, core_agent::Msg::Terms(terms_io::Msg::CheckQuit));
     outs.into_iter().find_map(|o| match o {
         core_agent::Out::QuitReady(n) => n,
@@ -295,9 +297,10 @@ fn running_at_answer(app: &mut App, cmds: &mut Commands) -> Option<usize> {
 
 /// After each step: a quit that a step called off while it waited for the answer of the
 /// terminals leaves that answer to no quit, so the next quit asks them again (TERM-18, TICKET-1).
-/// The terminals forget an ask that waits; with none, nothing changes.
+/// The root tells the terminals only when its quit asked them and has not decided.
 pub(in crate::core) fn quit_off(app: &mut App, cmds: &mut Commands) {
-    if !app.quit {
+    if !app.quit && app.quit_asked {
+        app.quit_asked = false;
         events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::QuitOff));
     }
 }

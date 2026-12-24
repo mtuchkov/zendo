@@ -210,6 +210,9 @@ pub struct App {
     /// The time of each action of the user; off until the start turns it on (RESP-1).
     responsiveness: Responsiveness,
     quit: bool,
+    /// The quit asked the terminals what runs, and has not decided: a step that calls the quit off
+    /// tells them (TERM-18, TICKET-1).
+    quit_asked: bool,
     /// The leaving group: what the steps of the quit decided (WRITE-7), the background
     /// processes of the agent and of the Claude Code sessions (BG-1 to BG-13), and the log of the
     /// agent, whose lines the start writes (TRUST-10, COMMAND-8).
