@@ -23,10 +23,12 @@ folder holds every critic report and the two waiting patches.
   the approved ADR 0045 is a draft for the user's review); the step 2 diffs are applied; the two
   waiting patches of the chain are applied with their rises as gates in the PR body. IF the
   permission system refuses a baseline rise, THEN stop and ask the user: do not work around it.
+- **The user's word of 2026-12-23:** nothing waits for the user before the acceptance (part 4).
+  Every gate is decided and marked auto-approved; the documents stay `draft`.
 
 ## Part 1, step by step
 
-Tip `db79919b`. Commits since `4fba69f6` are listed with their step.
+Commits since `4fba69f6` are listed with their step.
 
 1. **Freeze** — done. Part C of #363 stopped with no commit; comment on #363 posted.
 2. **Remove the promises that D1 drops** — done, `6f08be75`: PILLAR-5, -8, -9, -10, -14, -15, -16
@@ -41,10 +43,9 @@ Tip `db79919b`. Commits since `4fba69f6` are listed with their step.
    the folder are history only.
 5. **Speed** — next: `PERF_TEST_FROM=origin/test/perf-acceptance .githooks/perf-compare.sh origin/main <tip>`
    on a quiet machine, after a board post `cpu:perf-measurement` (release it after).
-6. **Tests of the seven flows** — in work in a `git archive` copy at `/data0/tmp-s4/flows/`, after
-   critic round 1; survey: [flows-missing-tests.md](boundaries-base/flows-missing-tests.md). It
-   includes a fix of a TOOLS-16 defect: after a rename outside zendo, the current document of the
-   library and the path of write mode disagree. Default decision: write mode follows the rename.
+6. **Tests of the seven flows** — done, 11 commits `5f7ccad1`..`8215beeb`; survey:
+   [flows-missing-tests.md](boundaries-base/flows-missing-tests.md). It includes `1e1bb1de`
+   (TOOLS-16 defect): write mode follows a rename outside zendo.
 7. **Mark the base** — not done: a branch name that does not move, after steps 2–6.
 8. **The 17 PRs outside the tip** — done for the decided ones; survey:
    [prs-outside-tip.md](boundaries-base/prs-outside-tip.md). Each bug was real on the tip; one
@@ -57,17 +58,28 @@ Tip `db79919b`. Commits since `4fba69f6` are listed with their step.
    reported `done` to session 4-10.
 
 Outside the plan: `247c7da9` fixes a race of the panic limit (the end limit started before the
-report was written; FAIL-11 test failed on a busy machine).
+report was written; FAIL-11 test failed on a busy machine). `62eec738` fixes the macOS awk of
+`baseline-check.sh` (test `hook_awk`).
 
 **Done when** the CI of the base is green and each of the seven flows has a test. Then C0.
 
+## Part 2, so far
+
+- **C0** — done, `413f9311` (ADR 0049, draft).
+- **S1–S2** — done, `ad22d293`: `docs/zendo/internals/seams.md`, `pillars.md` revision 4 (D7),
+  [seam-traces.md](boundaries-base/seam-traces.md). CI of `ad22d293` is green but for the three
+  gates.
+- **Fixes of the traced defects** — `e23ee3d3` (the say mark ends only with the turn of its own
+  question), `4039745d` (the end or cancel of a turn closes its questions and permission requests
+  and answers them `cancelled`), `f0ae0374` (wrong requirement IDs in code), `c927453a` (seams
+  update).
+
 ## Next
 
-1. Land step 6: finish the critic rounds in the copy, apply it to `boundaries/base`, full check,
-   commit.
+1. C1 — in work in a copy, at the critic.
 2. Step 5 (perf on a quiet machine, board post).
 3. Step 7 (mark the base).
-4. Part 2. C0 needs the user's approval of ADR 0049.
+4. Then C1 → C2 → …; S3 waits for C5.
 
 ## From the chain
 
@@ -95,7 +107,16 @@ report was written; FAIL-11 test failed on a busy machine).
 - **ADR 0044 is approved**, so this sentence (from `247c7da9`) waits for the user: "the time limit
   of the end is 5 seconds from the report; the trace and the report have their own limit of 30
   seconds; an end at either limit prints no message".
-- **TOOLS-16:** the default decision "write mode follows the rename" (step 6).
+- **TOOLS-16:** the proposed requirement that write mode follows an outside rename; its text is in
+  the message of `1e1bb1de`.
+- **ADR 0049** (draft).
+- **seams.md:** the owners of the seams, its proposed requirements, and the proposed revisions of
+  NOTE-27 and COMMAND-7.
+- **pillars.md revision 4:** three pillars; the texts of PILLAR-1, -4, -11 and -12.
+- **ADR 0045:** the needed changes listed at the end of seams.md.
+- **#191:** the base takes text, keys and shared; the clipboard IO goes to the runtime;
+  test-folder becomes test-support; ADR 0049 is its "ADR 0047"; C0–C7 replace P1–W4.
+- **The clipboard IO moved to the runtime.**
 - **UX question:** the order of the three quits with a background process and a busy terminal.
 
 ## For the plan (no new tickets)
@@ -108,6 +129,13 @@ report was written; FAIL-11 test failed on a busy machine).
 - After a key typed ahead, a prompt that changed since the last command stays in the typed
   command.
 - Typing ahead faster than the shell echoes can lose the last characters of a command.
+- An outside-in test with the mock agent of esc that cancels a waiting permission request:
+  `Conn::cancel` has no test.
+- A new thread that drops its queue, or a removed thread, gives no `Withdrawn`: the say arrow stays
+  until esc or the exit of the agent.
+- Between esc and the end of the turn, a pick on the open question is dropped.
+- C5: the runtime tests that use `core::times` need a home (C2 or C3 decides).
+- `c0-details.md` names `core::ui::memo`, which C1 moves to `text::memo`.
 
 ## Reports to the user
 
