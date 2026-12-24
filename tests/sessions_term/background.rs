@@ -23,6 +23,7 @@ use zendo::core::shared::session::Command;
 use zendo::core::{agent, app as core_app};
 use zendo::procs;
 use zendo::runtime::platform::Driver as App;
+use zendo::text::terminal::shell;
 
 /// Stop the `sleep` processes under this process that a test of this file left behind: an
 /// earlier test of the same process that failed.
@@ -416,13 +417,19 @@ const NOTE: &str = "docs/notes/2026-12-23-quit.md";
 async fn busy_everywhere(name: &str, secs: &str) -> (PathBuf, PathBuf, App) {
     let root = repo(name, &[(NOTE, "# Quit\n\n- first\n\nThe paragraph.\n")]);
     let go = root.join("go");
-    let mut cfg = common::config(&root);
+    let mut cfg = core_app::Config {
+        programs: core_app::Programs {
+            shell: Some("/bin/sh".into()),
+            ..Default::default()
+        },
+        ..common::config(&root)
+    };
     cfg.agent_env
         .vars
         .insert("ZENDO_MOCK_EDIT_UNTIL".into(), go.display().to_string());
     let mut a = App::new(cfg).unwrap();
-    // The clock of the driver stands: no autosave writes the unsaved text, and the two quits are
-    // one run of quits.
+    // The clock of the driver stands: no autosave writes the unsaved text, and the quits of the
+    // test are one run of quits, each within the time of the question before it.
     a.freeze();
     a.open_file(root.join(NOTE));
     ask(&mut a, &format!("background {secs}")).await;
@@ -433,6 +440,14 @@ async fn busy_everywhere(name: &str, secs: &str) -> (PathBuf, PathBuf, App) {
     a.focus_on(Focus::Claude);
     typ(&mut a, "add a requirement");
     key(&mut a, KeyCode::Enter);
+    // The F5 terminal runs a command that waits for its input.
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::F(5));
+    a.term_write(shell(0), b"cat >/dev/null\r");
+    wait_until("the command of the terminal runs", || {
+        a.tick();
+        query::agent(&a).terminal_busy(0)
+    });
     a.focus_on(Focus::Note);
     draw(&mut a, 160, 40);
     key(&mut a, KeyCode::Char('i'));
@@ -448,26 +463,22 @@ async fn busy_everywhere(name: &str, secs: &str) -> (PathBuf, PathBuf, App) {
     (root, go, a)
 }
 
-// BG-4, WRITE-7, UNDO-13, WRITE-12: the user quits with unsaved text, a background process and a
-// turn of the agent that runs; the first quit asks, the edit of the agent comes between the two
-// quits, and the second quit stops the process and writes the text of the user merged with the
-// edit of the agent.
-#[tokio::test]
+// BG-4, TERM-18, WRITE-7, UNDO-13, WRITE-12: the user quits with unsaved text, a background
+// process, a terminal that runs a command and a turn of the agent that runs. The first quit asks;
+// the edit of the agent comes; the user quits again until zendo quits, at most four times. Before
+// the end, zendo asked about the process and about the command of the terminal; the process is
+// stopped, and the file has the text of the user merged with the edit of the agent. The specs do
+// not say how many quits it takes when both kinds run, nor which question comes first.
+#[tokio::test(flavor = "multi_thread")]
 #[serial]
 async fn the_quit_with_unsaved_text_a_process_and_a_turn_keeps_every_text() {
-    clean(&["6501"]);
-    let (root, go, mut a) = busy_everywhere("bg-quit-busy", "6501").await;
+    clean(&["6601"]);
+    let (root, go, mut a) = busy_everywhere("bg-quit-busy", "6601").await;
+    let pgid = query::leaving(&a).pgids()[0];
+    let mut said = Vec::new();
     a.quit();
     assert!(!a.settle_quit(), "the first quit asks");
-    assert!(
-        query::status(&a)
-            .view()
-            .said
-            .is_some_and(|m| m.contains("1 background process runs")),
-        "{:?}",
-        query::status(&a).view().said
-    );
-    let pgid = query::leaving(&a).pgids()[0];
+    said.extend(query::status(&a).view().said);
     fs::write(&go, "").unwrap();
     until(&mut a, "the edit of the agent in the editor", |a| {
         query::docs(a)
@@ -477,8 +488,19 @@ async fn the_quit_with_unsaved_text_a_process_and_a_turn_keeps_every_text() {
             .contains("- WHEN the mock agent")
     })
     .await;
-    a.quit();
-    assert!(a.settle_quit(), "the second quit quits");
+    let quits = (0..3).take_while(|_| {
+        a.quit();
+        let quits = a.settle_quit();
+        said.extend(query::status(&a).view().said);
+        !quits
+    });
+    assert!(quits.count() < 3, "zendo quits within four quits: {said:?}");
+    for asked in ["1 background process runs", "terminal command runs"] {
+        assert!(
+            said.iter().any(|s| s.contains(asked)),
+            "the quit asked `{asked}`: {said:?}"
+        );
+    }
     gone(pgid);
     let saved = fs::read_to_string(root.join(NOTE)).unwrap();
     assert!(
@@ -486,6 +508,7 @@ async fn the_quit_with_unsaved_text_a_process_and_a_turn_keeps_every_text() {
             && saved.trim_end().ends_with("The paragraph. unsaved"),
         "the file has the edit of the agent and the text of the user: {saved}"
     );
-    clean(&["6501"]);
+    a.stop_all();
+    clean(&["6601"]);
     let _ = fs::remove_dir_all(&root);
 }
