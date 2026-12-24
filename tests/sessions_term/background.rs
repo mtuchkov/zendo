@@ -350,3 +350,57 @@ async fn a_process_without_room_shows_as_more() {
     );
     let _ = fs::remove_dir_all(&root);
 }
+
+// BG-11: the list opens above the line, so the mark stays under the pointer: clicks at one place
+// open and close the list, and no click there adds a line to the transcript (issue #93).
+#[tokio::test]
+#[serial]
+async fn the_mark_stays_under_the_pointer() {
+    let root = repo("bg-mark-stays", &[]);
+    let mut a = app(&root);
+    a.open_panel();
+    let (key, at) = (info::key(&a), Instant::now());
+    let found = [Bg {
+        pgid: 1,
+        label: "sleep 300".to_string(),
+        started: at,
+        key: key.clone(),
+        stopping: None,
+    }];
+    a.bg_msg(background::Msg::Found(found.into()));
+    let items = |a: &App| {
+        query::agent(a)
+            .threads()
+            .get(&key)
+            .map_or(0, |t| t.items.len())
+    };
+    let before = items(&a);
+    draw(&mut a, 200, 30);
+    let mark = a.screen().bg_toggle().expect("the mark of the line");
+    for open in [true, false, true] {
+        click(&mut a, mark.x + 4, mark.y);
+        draw(&mut a, 200, 30);
+        assert_eq!(
+            query::leaving(&a).background().open(),
+            open,
+            "a click at the mark opens or closes the list"
+        );
+        assert_eq!(
+            a.screen().bg_toggle(),
+            Some(mark),
+            "the mark stays in its place"
+        );
+    }
+    let row = a
+        .screen()
+        .bg_buttons()
+        .first()
+        .map(|(r, ..)| *r)
+        .expect("the row of the process");
+    assert!(
+        row.y < mark.y,
+        "the list is above the line: {row:?} {mark:?}"
+    );
+    assert_eq!(items(&a), before, "the transcript does not change");
+    let _ = fs::remove_dir_all(&root);
+}

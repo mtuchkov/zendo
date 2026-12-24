@@ -1,6 +1,6 @@
 //! The view of the background processes (VIEW-1): the background line above the chat input, with
-//! a `×` to stop each process, and under `⏷` the list of all of them (docs/zendo/background.md:
-//! BG-1, BG-3; docs/zendo/background-line.md: BG-8, BG-11, BG-12).
+//! a `×` to stop each process, and under `⏷` the list of all of them above the line
+//! (docs/zendo/background.md: BG-1, BG-3; docs/zendo/background-line.md: BG-8, BG-11, BG-12).
 use super::{Background, Bg};
 use crate::core::shared::procs;
 use ratatui::Frame;
@@ -8,7 +8,6 @@ use ratatui::layout::Rect;
 use ratatui::style::Style;
 use ratatui::text::Line;
 use ratatui::widgets::Paragraph;
-use std::iter;
 use std::time::{Duration, Instant};
 
 /// The time since `from`, at `at`.
@@ -72,8 +71,9 @@ impl Background {
         }
     }
 
-    /// Draw the line of the thread `key` and the open list in `area` at `now`. It gives the places
-    /// for the mouse: the mark, which opens or closes the list, and the names and the `×`.
+    /// Draw the line of the thread `key` in the last row of `area`, and the open list above it, at
+    /// `now`. It gives the places for the mouse: the mark, which opens or closes the list, and the
+    /// names and the `×`.
     pub fn draw(
         &self,
         f: &mut Frame,
@@ -88,20 +88,25 @@ impl Background {
         };
         let head = head(self.open, self.of(key).count()).chars().count();
         let toggle = Rect {
+            y: area.bottom() - 1,
             width: head as u16,
             height: 1,
             ..area
         };
-        let open = if self.open {
+        // The list above the line: the area grows upward, so the line, and its mark, stay in
+        // their place under the pointer (BG-11).
+        let list = if self.open {
             self.rows(key, w, now)
         } else {
             Vec::new()
         };
+        let all: Vec<(String, Spots)> = list.into_iter().chain([first]).collect();
+        let skip = all.len().saturating_sub(area.height as usize);
+        let top = area.bottom() - (all.len() - skip) as u16;
         let mut buttons = Vec::new();
-        let all = iter::once(first).chain(open).enumerate();
-        for (y, (text, spots)) in all.take(area.height as usize) {
+        for (y, (text, spots)) in all.into_iter().skip(skip).enumerate() {
             let row = Rect {
-                y: area.y + y as u16,
+                y: top + y as u16,
                 height: 1,
                 ..area
             };

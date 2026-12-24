@@ -234,31 +234,32 @@ fn drawn(b: &Background, key: &str, at: Instant) -> (Vec<String>, Places) {
 }
 
 // VIEW-1, BG-1, BG-8, BG-11: the view draws the background line of a thread with the places of
-// its mark, its names and its `×`, and the list under `⏷`; a click on a name tells its whole
-// command in its chat.
+// its mark, its names and its `×` in the last row of its area, and the list under `⏷` above the
+// line, so the mark stays in its place; a click on a name tells its whole command in its chat.
 #[test]
 fn the_view_draws_the_line_of_a_thread() {
     let (mut b, at) = (Background::default(), Instant::now());
     b.update(Msg::Found(vec![bg(7, "s0", at), bg(8, "s1", at)]), at, &[]);
     assert_eq!(b.height("s0"), 1);
     let (rows, (toggle, buttons)) = drawn(&b, "s0", at);
-    assert_eq!(rows, ["⏵ 1 running · job 7 0 s ×", "", ""]);
+    assert_eq!(rows, ["", "", "⏵ 1 running · job 7 0 s ×"]);
     assert_eq!(
         toggle,
-        Some(Rect::new(0, 0, 11, 1)),
+        Some(Rect::new(0, 2, 11, 1)),
         "the mark and the number"
     );
     assert_eq!(
         buttons,
         [
-            (Rect::new(14, 0, 10, 1), 7, false),
-            (Rect::new(24, 0, 1, 1), 7, true)
+            (Rect::new(14, 2, 10, 1), 7, false),
+            (Rect::new(24, 2, 1, 1), 7, true)
         ]
     );
     b.update(Msg::ToggleList, at, &[]);
     assert_eq!(b.height("s1"), 2, "the line and a row for each process");
-    let (rows, (_, buttons)) = drawn(&b, "s1", at);
-    assert_eq!(rows, ["⏷ 1 running", "  job 8 0 s ×", ""]);
+    let (rows, (toggle, buttons)) = drawn(&b, "s1", at);
+    assert_eq!(rows, ["", "  job 8 0 s ×", "⏷ 1 running"]);
+    assert_eq!(toggle, Some(Rect::new(0, 2, 11, 1)), "the mark stays");
     assert_eq!(
         buttons,
         [
