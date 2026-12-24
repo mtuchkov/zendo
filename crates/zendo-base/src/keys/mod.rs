@@ -14,9 +14,12 @@
 
 mod act;
 mod actions;
+pub mod event;
 mod free;
 mod key;
 mod legacy;
+pub mod modifiers;
+pub mod mouse;
 mod pane;
 mod seq;
 

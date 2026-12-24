@@ -2722,6 +2722,14 @@ digraph app {
     label="keys::actions::later";
     "keys::actions::later::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_keys::event" {
+    label="keys::event";
+    "keys::event::KeyCode" [label="KeyCode"];
+    "keys::event::MediaKeyCode" [label="MediaKeyCode"];
+    "keys::event::ModifierKeyCode" [label="ModifierKeyCode"];
+    "keys::event::KeyEventKind" [label="KeyEventKind"];
+    "keys::event::KeyEvent" [label="KeyEvent"];
+  }
   subgraph "cluster_keys::free" {
     label="keys::free";
     "keys::free::Clash" [label="Clash"];
@@ -2731,6 +2739,17 @@ digraph app {
     label="keys::key";
     "keys::key::Key" [label="Key"];
     "keys::key::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_keys::modifiers" {
+    label="keys::modifiers";
+    "keys::modifiers::KeyModifiers" [label="KeyModifiers"];
+    "keys::modifiers::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_keys::mouse" {
+    label="keys::mouse";
+    "keys::mouse::MouseEvent" [label="MouseEvent"];
+    "keys::mouse::MouseEventKind" [label="MouseEventKind"];
+    "keys::mouse::MouseButton" [label="MouseButton"];
   }
   subgraph "cluster_keys::pane" {
     label="keys::pane";
@@ -12132,6 +12151,15 @@ digraph app {
   "keys::actions::later::fn" -> "keys::pane::Pane" [label="uses"];
   "keys::actions::later::fn" -> "keys::pane::Group" [label="uses"];
   "keys::actions::later::fn" -> "keys::pane::Action" [label="uses"];
+  "keys::event::KeyCode" -> "keys::event::MediaKeyCode" [label="has"];
+  "keys::event::KeyCode" -> "keys::event::ModifierKeyCode" [label="has"];
+  "keys::event::KeyEvent" -> "keys::event::KeyCode" [label="has"];
+  "keys::event::KeyEvent" -> "keys::event::KeyCode" [label="uses"];
+  "keys::event::KeyEvent" -> "keys::event::KeyEventKind" [label="has"];
+  "keys::event::KeyEvent" -> "keys::event::KeyEventKind" [label="uses"];
+  "keys::event::KeyEvent" -> "keys::modifiers::KeyModifiers" [label="has"];
+  "keys::event::KeyEvent" -> "keys::modifiers::KeyModifiers" [label="reads"];
+  "keys::event::KeyEvent" -> "keys::modifiers::KeyModifiers" [label="uses"];
   "keys::free::Clash" -> "keys::pane::Pane" [label="has"];
   "keys::free::Clash" -> "keys::pane::Pane" [label="reads"];
   "keys::free::Clash" -> "keys::seq::fn" [label="uses"];
@@ -12173,6 +12201,11 @@ digraph app {
   "keys::Keymap" -> "keys::seq::KeySeq" [label="has"];
   "keys::Keymap" -> "keys::seq::KeySeq" [label="reads"];
   "keys::Keymap" -> "keys::seq::KeySeq" [label="uses"];
+  "keys::modifiers::KeyModifiers" -> "keys::modifiers::fn" [label="uses"];
+  "keys::modifiers::fn" -> "keys::modifiers::KeyModifiers" [label="uses"];
+  "keys::mouse::MouseEvent" -> "keys::modifiers::KeyModifiers" [label="has"];
+  "keys::mouse::MouseEvent" -> "keys::mouse::MouseEventKind" [label="has"];
+  "keys::mouse::MouseEventKind" -> "keys::mouse::MouseButton" [label="has"];
   "keys::pane::Action" -> "keys::pane::Pane" [label="has"];
   "keys::pane::Action" -> "keys::pane::Group" [label="has"];
   "keys::seq::fn" -> "keys::key::Key" [label="reads"];
