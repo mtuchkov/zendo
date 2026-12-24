@@ -1,6 +1,8 @@
-//! TEMPORARY until step C5 of the plan of real boundaries (#177, #191): then the core is the crate
-//! `zendo-core`, the compiler refuses each path to an item that it does not make `pub`, and this
-//! file goes.
+//! The core is the crate `zendo-core` since step C5 of the plan of real boundaries (#177, #191):
+//! the compiler refuses each path from the runtime to an item that the core does not make `pub`.
+//! This check reads the files of the core in their crate (`src/core` stands for
+//! `crates/zendo-core/src/core`, `zendo_checks::at`) and keeps their visibilities as C4 left them,
+//! until step C6 decides on the source checks.
 //!
 //! The interface of the core (C4, ADR 0049 Visibility): a crate above the core (the runtime and the
 //! root) shall name only `pub` items of the core. While the core and the runtime are one crate, the

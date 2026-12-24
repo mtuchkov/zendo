@@ -1,9 +1,10 @@
 //! ADR 0049: the crates of the workspace and their dependencies, as `cargo metadata` gives them.
 //! The checks and the support of the tests depend on no crate of zendo, so that a change of a
 //! document or a rule runs the checks without a build of the app; the tea demo depends on none
-//! either (TEA-1), nor does base, the layer below the core; the support of the tests is a
-//! dev-dependency only, so that no user gets it. Base depends on no crate of IO of zendo (the
-//! runtime, the processes, the terminals, the sound, the agent).
+//! either (TEA-1), nor does base, the layer below the core; the core depends only on base; the
+//! support of the tests is a dev-dependency only, so that no user gets it. Base and the core
+//! depend on no crate of IO of zendo (the runtime, the processes, the terminals, the sound, the
+//! agent).
 
 use serde_json::Value;
 use std::process::Command;
@@ -16,6 +17,18 @@ const SUPPORT: &str = "zendo-test-support";
 const DEMO: &str = "zendo-tea-demo";
 /// The crate of base, the layer below the core.
 const BASE: &str = "zendo-base";
+/// The crate of the core.
+const CORE: &str = "zendo-core";
+
+/// The crates of the workspace that a crate may depend on (ADR 0049, Layers), but the support of
+/// the tests as a dev-dependency; a crate that is not here, the root, may depend on each.
+const MAY_USE: [(&str, &[&str]); 5] = [
+    (CHECKS, &[]),
+    (SUPPORT, &[]),
+    (DEMO, &[]),
+    (BASE, &[]),
+    (CORE, &[BASE]),
+];
 
 /// A dependency of a crate of the workspace: the crate that depends, the crate that it needs, and
 /// the kind of the dependency (`normal`, `dev` or `build`).
@@ -58,26 +71,31 @@ fn members(metadata: &str) -> Vec<String> {
         .collect()
 }
 
-/// The dependencies that break ADR 0049: a dependency of the checks, of the support of the tests,
-/// of the demo or of base on a crate of the workspace, but the support of the tests as a
-/// dev-dependency of the others; and a dependency on the support of the tests that is no
-/// dev-dependency.
+/// The dependencies that break ADR 0049: a dependency of a crate of `MAY_USE` on a crate of the
+/// workspace that its row does not name, but the support of the tests as a dev-dependency of the
+/// others; and a dependency on the support of the tests that is no dev-dependency.
 fn wrong(metadata: &str) -> Vec<Dependency> {
     let members = members(metadata);
-    let tool = |name: &str| [CHECKS, SUPPORT, DEMO, BASE].contains(&name);
-    let allowed = |d: &Dependency| d.from != SUPPORT && d.to == SUPPORT && d.kind == "dev";
+    let support = |d: &Dependency| d.from != SUPPORT && d.to == SUPPORT && d.kind == "dev";
+    let below = |d: &Dependency| {
+        MAY_USE
+            .iter()
+            .find(|(from, _)| *from == d.from)
+            .is_none_or(|(_, may)| may.contains(&d.to.as_str()))
+    };
     dependencies(metadata)
         .into_iter()
         .filter(|d| {
-            let up = tool(&d.from) && members.contains(&d.to) && !allowed(d);
+            let up = members.contains(&d.to) && !support(d) && !below(d);
             up || (d.to == SUPPORT && d.kind != "dev")
         })
         .collect()
 }
 
-/// The crates of IO that the runtime uses and base shall not depend on (ADR 0049, step C3): the
-/// async runtime, the watch of the files, the terminals of the sessions, the system calls, the
-/// sound, the protocol of the agent, the terminal, and the walks and searches of the files.
+/// The crates of IO that the runtime uses and base and the core shall not depend on (ADR 0049,
+/// steps C3 and C5): the async runtime, the watch of the files, the terminals of the sessions, the
+/// system calls, the sound, the protocol of the agent, the terminal, and the walks and searches of
+/// the files.
 const IO: [&str; 10] = [
     "tokio",
     "notify",
@@ -91,14 +109,15 @@ const IO: [&str; 10] = [
     "grep-searcher",
 ];
 
-/// The dependencies of base on a crate of `IO`, of each kind but the dev-dependencies, on each
-/// target. A crate that base takes through another one is not seen: ratatui brings crossterm for
-/// the key events of `keys`, and crossterm its system calls (ADR 0049); the clippy file of base
-/// forbids their calls.
-fn io_of_base(metadata: &str) -> Vec<Dependency> {
+/// The dependencies of base and of the core on a crate of `IO`, of each kind but the
+/// dev-dependencies, on each target. A crate that they take through another one is not seen:
+/// ratatui brings crossterm for the key events of `keys`, and crossterm its system calls (ADR
+/// 0049); the clippy files of base and of the core forbid their calls.
+fn io_below_the_runtime(metadata: &str) -> Vec<Dependency> {
     dependencies(metadata)
         .into_iter()
-        .filter(|d| d.from == BASE && d.kind != "dev" && IO.contains(&d.to.as_str()))
+        .filter(|d| [BASE, CORE].contains(&d.from.as_str()))
+        .filter(|d| d.kind != "dev" && IO.contains(&d.to.as_str()))
         .collect()
 }
 
@@ -168,13 +187,13 @@ fn sample(crates: &[Crate]) -> String {
 }
 
 // ADR 0049, TEA-1: the checks, the support of the tests, the demo and base depend on no crate of
-// zendo; the support of the tests is a dev-dependency only.
+// zendo, and the core only on base; the support of the tests is a dev-dependency only.
 #[test]
 fn the_checks_and_the_test_support_depend_on_no_crate_of_zendo() {
     let metadata = metadata();
     let members = members(&metadata);
     assert!(
-        [CHECKS, SUPPORT, DEMO, BASE, "zendo"]
+        [CHECKS, SUPPORT, DEMO, BASE, CORE, "zendo"]
             .iter()
             .all(|name| members.contains(&name.to_string())),
         "the crates of the workspace: {members:?}"
@@ -182,14 +201,15 @@ fn the_checks_and_the_test_support_depend_on_no_crate_of_zendo() {
     let wrong = wrong(&metadata);
     assert!(
         wrong.is_empty(),
-        "dependencies that ADR 0049 does not allow: the checks, the support of the tests, the demo and base depend on no crate of zendo, and the support of the tests is a dev-dependency only:\n{wrong:#?}"
+        "dependencies that ADR 0049 does not allow: the checks, the support of the tests, the demo and base depend on no crate of zendo, the core only on base, and the support of the tests is a dev-dependency only:\n{wrong:#?}"
     );
 }
 
 // ADR 0049, TEA-1: a planted dependency of the checks, of the support of the tests, of the demo or
-// of base on zendo, or a normal dependency on the support of the tests, is found; the
-// dev-dependencies of the plan, the demo and base as dependencies of zendo, and the dependencies on
-// crates outside the workspace are not.
+// of base on zendo, of base on the core, of the core on zendo or the demo, or a normal dependency
+// on the support of the tests, is found; the dev-dependencies of the plan, the demo, base and the
+// core as dependencies of zendo, base as a dependency of the core, and the dependencies on crates
+// outside the workspace are not.
 #[test]
 fn a_dependency_up_from_the_checks_is_found() {
     let plan: &[Crate] = &[
@@ -200,8 +220,13 @@ fn a_dependency_up_from_the_checks_is_found() {
                 (DEMO, None),
                 (BASE, None),
                 (BASE, Some("dev")),
+                (CORE, None),
                 ("tokio", None),
             ],
+        ),
+        (
+            CORE,
+            &[(SUPPORT, Some("dev")), (BASE, None), (BASE, Some("dev"))],
         ),
         (CHECKS, &[(SUPPORT, Some("dev")), ("syn", Some("dev"))]),
         (SUPPORT, &[("chrono", None)]),
@@ -214,7 +239,8 @@ fn a_dependency_up_from_the_checks_is_found() {
         (CHECKS, &[("zendo", Some("dev"))]),
         (SUPPORT, &[("zendo", None)]),
         (DEMO, &[("zendo", None)]),
-        (BASE, &[("zendo", None)]),
+        (BASE, &[("zendo", None), (CORE, None)]),
+        (CORE, &[("zendo", None), (DEMO, None)]),
     ];
     let found: Vec<(String, String)> = wrong(&sample(planted))
         .into_iter()
@@ -226,23 +252,27 @@ fn a_dependency_up_from_the_checks_is_found() {
         (SUPPORT, "zendo"),
         (DEMO, "zendo"),
         (BASE, "zendo"),
+        (BASE, CORE),
+        (CORE, "zendo"),
+        (CORE, DEMO),
     ];
     assert_eq!(found, want.map(|(a, b)| (a.to_owned(), b.to_owned())));
 }
 
-// ADR 0049, step C3: base, the layer below the core, depends on no crate of IO; its tests may, as
-// a dev-dependency, through the support of the tests.
+// ADR 0049, steps C3 and C5: base and the core depend on no crate of IO; their tests may, as a
+// dev-dependency, through the support of the tests.
 #[test]
-fn base_depends_on_no_crate_of_io() {
-    let found = io_of_base(&metadata());
+fn base_and_the_core_depend_on_no_crate_of_io() {
+    let found = io_below_the_runtime(&metadata());
     assert!(
         found.is_empty(),
-        "base depends on a crate of IO (ADR 0049): move the code that needs it to the runtime:\n{found:#?}"
+        "base or the core depends on a crate of IO (ADR 0049): move the code that needs it to the runtime:\n{found:#?}"
     );
 }
 
-// ADR 0049, step C3: a planted normal or build dependency of base on a crate of IO is found; a
-// dev-dependency of base, a crate of IO of another crate, and another dependency of base are not.
+// ADR 0049, steps C3 and C5: a planted normal or build dependency of base or of the core on a crate
+// of IO is found; a dev-dependency of base, a crate of IO of another crate, and another dependency
+// of base are not.
 #[test]
 fn a_crate_of_io_under_base_is_found() {
     let planted: &[Crate] = &[
@@ -258,9 +288,10 @@ fn a_crate_of_io_under_base_is_found() {
                 ("grep-searcher", None),
             ],
         ),
+        (CORE, &[("rustix", None), ("ratatui", None)]),
         ("zendo", &[("notify", None)]),
     ];
-    let found: Vec<(String, String)> = io_of_base(&sample(planted))
+    let found: Vec<(String, String)> = io_below_the_runtime(&sample(planted))
         .into_iter()
         .map(|d| (d.from, d.to))
         .collect();
@@ -270,6 +301,7 @@ fn a_crate_of_io_under_base_is_found() {
         (BASE, "crossterm"),
         (BASE, "ignore"),
         (BASE, "grep-searcher"),
+        (CORE, "rustix"),
     ];
     assert_eq!(found, want.map(|(a, b)| (a.to_owned(), b.to_owned())));
 }

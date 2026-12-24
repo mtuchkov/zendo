@@ -10,11 +10,6 @@ use std::str::FromStr;
 
 use proc_macro2::{TokenStream, TokenTree};
 
-/// TEMPORARY until step C5 of the plan of real boundaries (#177): the folders of `src` that
-/// become the crates `zendo-base` and `zendo-core` (ADR 0049), checked as a crate of `crates/` is.
-/// The runtime still reads the version in `src` until C5 moves it with its crate.
-const FUTURE_MEMBERS: [&str; 2] = ["src/core", "src/responsiveness"];
-
 /// The values that only the root reads: the version of its package and the build values.
 const ROOT_ONLY: [&str; 6] = [
     "CARGO_PKG_VERSION",
@@ -88,14 +83,12 @@ fn members() -> Vec<PathBuf> {
         .collect()
 }
 
-// ADR 0049 (Version and build values), CORE-6: no file of a crate of `crates/`, nor of the
-// folders of `src` that become base and core, reads the version of its package or a build value.
+// ADR 0049 (Version and build values), CORE-6: no file of a crate of `crates/` reads the version
+// of its package or a build value.
 #[test]
 fn no_crate_of_crates_reads_the_version_or_a_build_value() {
-    let future = FUTURE_MEMBERS.map(PathBuf::from);
     let found: Vec<String> = members()
         .iter()
-        .chain(&future)
         .flat_map(|krate| rust_files(krate))
         .flat_map(|file| {
             let text = fs::read_to_string(zendo_checks::at(&file)).unwrap();
@@ -106,7 +99,7 @@ fn no_crate_of_crates_reads_the_version_or_a_build_value() {
         .collect();
     assert!(
         found.is_empty(),
-        "a crate of crates/, or a folder of src that becomes base or core, reads the version or a build value; the root reads them and passes them down (ADR 0049):\n{found:#?}"
+        "a crate of crates/ reads the version or a build value; the root reads them and passes them down (ADR 0049):\n{found:#?}"
     );
 }
 
