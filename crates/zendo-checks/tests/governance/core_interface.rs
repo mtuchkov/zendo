@@ -6,10 +6,10 @@
 //! root) shall name only `pub` items of the core. While the core and the runtime are one crate, the
 //! compiler holds this rule when each item that only the core may see says `pub(in crate::core)`:
 //! a path from the runtime to it does not build, in a method call, a field, a glob `use` and a
-//! macro as in a path. This check keeps `pub(crate)`, `pub(in crate)` and, in `src/core/mod.rs`
-//! whose parent is the crate, `pub(super)`, which the runtime could reach, out of the files of
-//! `src/core`, its unit tests too, and reads the visibilities from the syntax, so a comment does
-//! not count.
+//! macro as in a path. This check keeps `pub(crate)`, each `pub(in …)` whose path does not start
+//! with `crate::core` and, in `src/core/mod.rs` whose parent is the crate, `pub(super)`, which the
+//! runtime could reach, out of the files of `src/core`, its unit tests too, and reads the
+//! visibilities from the syntax, so a comment does not count.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -28,9 +28,10 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// The visibilities of a source that open an item to the whole crate: `pub(crate)` and
-/// `pub(in crate)`, and in the top module of the core, whose parent is the crate, `pub(super)`
-/// and `pub(in super)` outside a module of its own in that file.
+/// The visibilities of a source that open an item to the whole crate: `pub(crate)`, each
+/// `pub(in …)` whose path does not start with `crate::core` (a chain of `super` can climb out of
+/// the core), and in the top module of the core, whose parent is the crate, `pub(super)` outside a
+/// module of its own in that file.
 #[derive(Default)]
 struct Crate {
     found: usize,
@@ -43,7 +44,8 @@ struct Crate {
 impl<'ast> Visit<'ast> for Crate {
     fn visit_vis_restricted(&mut self, vis: &'ast syn::VisRestricted) {
         let parent = self.top && self.depth == 0 && vis.path.is_ident("super");
-        self.found += usize::from(vis.path.is_ident("crate") || parent);
+        let outside = vis.in_token.is_some() && !in_the_core(&vis.path);
+        self.found += usize::from(vis.path.is_ident("crate") || parent || outside);
         visit::visit_vis_restricted(self, vis);
     }
 
@@ -56,6 +58,15 @@ impl<'ast> Visit<'ast> for Crate {
             .for_each(|inner| self.visit_item(inner));
         self.depth -= 1;
     }
+}
+
+/// The path `path` of a `pub(in …)` starts with `crate::core`, so it stays in the core.
+fn in_the_core(path: &syn::Path) -> bool {
+    let mut names = path
+        .segments
+        .iter()
+        .map(|segment| segment.ident.to_string());
+    names.next().as_deref() == Some("crate") && names.next().as_deref() == Some("core")
 }
 
 /// The number of the visibilities of the source `text` of the file `name` that open an item to
@@ -109,11 +120,25 @@ fn pub_in_crate_counts_as_pub_crate() {
 #[test]
 fn pub_super_counts_only_in_the_top_module_of_the_core() {
     // ADR 0049 (Visibility), C4: in `src/core/mod.rs` the parent is the crate, so `pub(super)`
-    // there, and `pub(in super)`, open an item to the runtime; in a module of its own inside
-    // that file, and in any other file of the core, the parent is in the core.
-    let text = "pub(super) fn f() {}\npub(in super) fn g() {}\nmod inner { pub(super) fn h() {} }";
-    assert_eq!(crate_wide(text, "src/core/mod.rs"), 2);
+    // there opens an item to the runtime; in a module of its own inside that file, and in any
+    // other file of the core, the parent is in the core.
+    let text = "pub(super) fn f() {}\nmod inner { pub(super) fn h() {} }";
+    assert_eq!(crate_wide(text, "src/core/mod.rs"), 1);
     assert_eq!(crate_wide(text, "src/core/app/plant.rs"), 0);
+}
+
+#[test]
+fn pub_in_a_path_outside_the_core_counts() {
+    // ADR 0049 (Visibility), C4: a chain of `super` can climb out of the core, as
+    // `pub(in super::super)` in `src/core/ui/mod.rs` reaches the crate; so each `pub(in …)` whose
+    // path does not start with `crate::core` counts, in any file of the core.
+    let text = "pub(in super::super) fn f() {}
+                pub(in super) fn g() {}
+                pub(in self) fn h() {}
+                pub(in crate::core) fn i() {}
+                pub(in crate::core::ui) fn j() {}";
+    assert_eq!(crate_wide(text, "src/core/ui/mod.rs"), 3);
+    assert_eq!(crate_wide(text, "src/core/mod.rs"), 3);
 }
 
 #[test]
