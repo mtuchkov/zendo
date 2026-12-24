@@ -2,7 +2,8 @@
 //! The checks and the support of the tests depend on no crate of zendo, so that a change of a
 //! document or a rule runs the checks without a build of the app; the tea demo depends on none
 //! either (TEA-1), nor does base, the layer below the core; the support of the tests is a
-//! dev-dependency only, so that no user gets it.
+//! dev-dependency only, so that no user gets it. Base depends on no crate of IO of zendo (the
+//! runtime, the processes, the terminals, the sound, the agent).
 
 use serde_json::Value;
 use std::process::Command;
@@ -74,16 +75,69 @@ fn wrong(metadata: &str) -> Vec<Dependency> {
         .collect()
 }
 
+/// The crates of IO that the runtime uses and base shall not depend on (ADR 0049, step C3): the
+/// async runtime, the watch of the files, the terminals of the sessions, the system calls, the
+/// sound, the protocol of the agent, the terminal, and the walks and searches of the files.
+const IO: [&str; 10] = [
+    "tokio",
+    "notify",
+    "portable-pty",
+    "rustix",
+    "libc",
+    "cpal",
+    "agent-client-protocol",
+    "crossterm",
+    "ignore",
+    "grep-searcher",
+];
+
+/// The dependencies of base on a crate of `IO`, of each kind but the dev-dependencies, on each
+/// target. A crate that base takes through another one is not seen: ratatui brings crossterm for
+/// the key events of `keys`, and crossterm its system calls (ADR 0049); the clippy file of base
+/// forbids their calls.
+fn io_of_base(metadata: &str) -> Vec<Dependency> {
+    dependencies(metadata)
+        .into_iter()
+        .filter(|d| d.from == BASE && d.kind != "dev" && IO.contains(&d.to.as_str()))
+        .collect()
+}
+
+/// The crates of crossterm in the text `metadata` of `cargo metadata` with its resolve that have the
+/// feature `event-stream`, by their ids. Base gets the features of crossterm that the workspace
+/// turns on; with `event-stream`, it could name `crossterm::event::EventStream`, which its clippy
+/// file cannot forbid while no crate turns the feature on (ADR 0049).
+fn event_streams(metadata: &str) -> Vec<String> {
+    let metadata: Value = serde_json::from_str(metadata).expect("the metadata of cargo");
+    let nodes = metadata["resolve"]["nodes"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    nodes
+        .iter()
+        .filter(|node| {
+            let id = node["id"].as_str().unwrap_or_default();
+            let on = node["features"].as_array().cloned().unwrap_or_default();
+            id.contains("#crossterm@") && on.iter().any(|feature| feature == "event-stream")
+        })
+        .filter_map(|node| Some(node["id"].as_str()?.to_owned()))
+        .collect()
+}
+
 /// The metadata of the workspace of the repository, from `cargo metadata`.
 fn metadata() -> String {
+    cargo_metadata(&["--no-deps"])
+}
+
+/// The metadata of the workspace with the resolve of its dependencies and their features.
+fn resolved() -> String {
+    cargo_metadata(&[])
+}
+
+/// The output of `cargo metadata` with the arguments `more`, offline.
+fn cargo_metadata(more: &[&str]) -> String {
     let out = Command::new(env!("CARGO"))
-        .args([
-            "metadata",
-            "--format-version",
-            "1",
-            "--no-deps",
-            "--offline",
-        ])
+        .args(["metadata", "--format-version", "1", "--offline"])
+        .args(more)
         .current_dir(zendo_checks::root())
         .output()
         .expect("cargo metadata starts");
@@ -174,4 +228,76 @@ fn a_dependency_up_from_the_checks_is_found() {
         (BASE, "zendo"),
     ];
     assert_eq!(found, want.map(|(a, b)| (a.to_owned(), b.to_owned())));
+}
+
+// ADR 0049, step C3: base, the layer below the core, depends on no crate of IO; its tests may, as
+// a dev-dependency, through the support of the tests.
+#[test]
+fn base_depends_on_no_crate_of_io() {
+    let found = io_of_base(&metadata());
+    assert!(
+        found.is_empty(),
+        "base depends on a crate of IO (ADR 0049): move the code that needs it to the runtime:\n{found:#?}"
+    );
+}
+
+// ADR 0049, step C3: a planted normal or build dependency of base on a crate of IO is found; a
+// dev-dependency of base, a crate of IO of another crate, and another dependency of base are not.
+#[test]
+fn a_crate_of_io_under_base_is_found() {
+    let planted: &[Crate] = &[
+        (
+            BASE,
+            &[
+                ("tokio", None),
+                ("libc", Some("build")),
+                ("rustix", Some("dev")),
+                ("ratatui", None),
+                ("crossterm", None),
+                ("ignore", None),
+                ("grep-searcher", None),
+            ],
+        ),
+        ("zendo", &[("notify", None)]),
+    ];
+    let found: Vec<(String, String)> = io_of_base(&sample(planted))
+        .into_iter()
+        .map(|d| (d.from, d.to))
+        .collect();
+    let want = [
+        (BASE, "tokio"),
+        (BASE, "libc"),
+        (BASE, "crossterm"),
+        (BASE, "ignore"),
+        (BASE, "grep-searcher"),
+    ];
+    assert_eq!(found, want.map(|(a, b)| (a.to_owned(), b.to_owned())));
+}
+
+// ADR 0049, step C3: no crate of the workspace turns on the feature `event-stream` of crossterm,
+// whose `EventStream` the clippy file of base would have to forbid.
+#[test]
+fn no_crate_turns_on_the_event_stream_of_crossterm() {
+    let found = event_streams(&resolved());
+    assert!(
+        found.is_empty(),
+        "the feature `event-stream` of crossterm is on, so base can name `crossterm::event::EventStream`: add it to the disallowed types of crates/zendo-base/clippy.toml (ADR 0049): {found:?}"
+    );
+}
+
+// ADR 0049, step C3: a crossterm with the feature `event-stream` in the resolve is found; one
+// without it, and another crate with a feature of that name, are not.
+#[test]
+fn an_event_stream_of_crossterm_is_found() {
+    let node = |id: &str, features: &[&str]| serde_json::json!({ "id": id, "features": features });
+    let metadata = serde_json::json!({ "resolve": { "nodes": [
+        node("registry+https://github.com/rust-lang/crates.io-index#crossterm@0.29.0", &["events", "event-stream"]),
+        node("registry+https://github.com/rust-lang/crates.io-index#crossterm@0.28.1", &["events"]),
+        node("registry+https://github.com/rust-lang/crates.io-index#other@1.0.0", &["event-stream"]),
+    ] } })
+    .to_string();
+    assert_eq!(
+        event_streams(&metadata),
+        ["registry+https://github.com/rust-lang/crates.io-index#crossterm@0.29.0"]
+    );
 }
