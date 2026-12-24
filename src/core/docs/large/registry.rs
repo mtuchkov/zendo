@@ -99,7 +99,7 @@ impl LargeDocs {
     /// The large documents whose views open with windows of the margin `margin`: the unit tests
     /// keep their windows small (`app::testing::large_docs` for the runtime).
     #[cfg(test)]
-    pub(crate) fn with_margin(margin: usize) -> Self {
+    pub(in crate::core) fn with_margin(margin: usize) -> Self {
         Self {
             margin,
             ..Self::default()
@@ -118,7 +118,7 @@ impl LargeDocs {
     /// The owner of the document `doc`: the unit tests read it (`app::testing::large` for the
     /// runtime).
     #[cfg(test)]
-    pub(crate) fn get(&self, doc: u64) -> Option<&Large> {
+    pub(in crate::core) fn get(&self, doc: u64) -> Option<&Large> {
         self.owners.get(&doc)
     }
 
@@ -206,14 +206,14 @@ impl LargeDocs {
 
     /// The read view of the large document that the note pane shows: the unit tests read it.
     #[cfg(test)]
-    pub(crate) fn shown(&self) -> Option<&View> {
+    pub(in crate::core) fn shown(&self) -> Option<&View> {
         self.view.as_ref()
     }
 
     /// The rows of the `height` lines of the view from its top, with the words of the last
     /// failure of its owner: the unit tests read them.
     #[cfg(test)]
-    pub(crate) fn rows(&self, height: usize) -> Option<(Vec<super::Row>, Option<&str>)> {
+    pub(in crate::core) fn rows(&self, height: usize) -> Option<(Vec<super::Row>, Option<&str>)> {
         let view = self.view.as_ref()?;
         let owner = self.owners.get(&view.doc())?;
         Some((owner.rows(view.top()..view.top() + height), owner.failed()))

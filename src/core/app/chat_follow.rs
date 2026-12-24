@@ -22,7 +22,7 @@ const AHEAD: usize = 4;
 
 /// The scroll of a view to the end of the thread.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Follow {
+pub(in crate::core) struct Follow {
     /// The speed, in rows a second.
     speed: f64,
     /// The part of the next row that the view has moved.
@@ -35,7 +35,7 @@ pub(crate) struct Follow {
 
 impl Follow {
     /// A scroll that starts at its first timer message.
-    pub(crate) fn new() -> Self {
+    pub(in crate::core) fn new() -> Self {
         Self {
             speed: SLOWEST,
             part: 0.0,

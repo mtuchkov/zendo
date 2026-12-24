@@ -7,7 +7,11 @@ use unicode_width::UnicodeWidthStr;
 
 /// The pieces of a message with its chips, and the text in the marks of each chip. A label keeps
 /// its words together, so that the wrap does not cut a chip between words.
-pub(crate) fn message_pieces(text: &str, base: Ink, chip: [Ink; 3]) -> (Vec<Piece>, Vec<String>) {
+pub(in crate::core) fn message_pieces(
+    text: &str,
+    base: Ink,
+    chip: [Ink; 3],
+) -> (Vec<Piece>, Vec<String>) {
     let chars: Vec<char> = text.chars().collect();
     let (mut out, mut contents, mut at) = (Vec::new(), Vec::new(), 0);
     for (a, b) in chip_text::chip_ranges(text) {
@@ -37,7 +41,7 @@ pub(crate) fn message_pieces(text: &str, base: Ink, chip: [Ink; 3]) -> (Vec<Piec
 /// The places of the chips in the wrapped rows of a message: each piece that `message_pieces`
 /// marked with the number of a chip is a place of that chip. No color, no look and no text tells
 /// a chip (MODEL-7).
-pub(crate) fn chip_places(rows: &[Row], contents: &[String]) -> MessageChips {
+pub(in crate::core) fn chip_places(rows: &[Row], contents: &[String]) -> MessageChips {
     let mut out = MessageChips::new();
     for (row, l) in rows.iter().enumerate() {
         let mut x = 0u16;
@@ -57,7 +61,7 @@ pub(crate) fn chip_places(rows: &[Row], contents: &[String]) -> MessageChips {
 
 /// The inks of a chip: a selection or a file, text from the chat, and a chip whose file is gone
 /// (CLAUDE-46).
-pub(crate) fn chip_inks() -> [Ink; 3] {
+pub(in crate::core) fn chip_inks() -> [Ink; 3] {
     [
         Ink::of(Hue::Bg).bg(Hue::Acc2),
         Ink::of(Hue::Bg).bg(Hue::Add),

@@ -5,13 +5,13 @@ use crate::core::app::{ComposerMsg, chat, events, info, library, side_info};
 use crate::keys::GlobalAct;
 
 /// After a key in the chat input: open, update or close the file suggestions.
-pub(crate) fn update_at(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn update_at(app: &mut App, cmds: &mut Commands) {
     let named = named_templates(app);
     super::chat::input(app, cmds, ComposerMsg::UpdateAt(named));
 }
 
 /// The files of the repository came for the suggestions of agent session `session`.
-pub(crate) fn files_listed(
+pub(in crate::core) fn files_listed(
     app: &mut App,
     cmds: &mut Commands,
     session: usize,
@@ -28,13 +28,13 @@ pub(crate) fn files_listed(
 
 /// While a question about a file is open, the model asks for the folders that the typed
 /// path can go on with; they are forgotten when the question closes.
-pub(crate) fn ask_folders(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn ask_folders(app: &mut App, cmds: &mut Commands) {
     library::want_folders(app, cmds);
 }
 
 /// A key of the open file suggestions. A file that the user takes goes into the chat as an
 /// attachment; a template brings how to use it. True when the key was used.
-pub(crate) fn key_at(app: &mut App, cmds: &mut Commands, k: KeyEvent) -> bool {
+pub(in crate::core) fn key_at(app: &mut App, cmds: &mut Commands, k: KeyEvent) -> bool {
     use crate::keys::ChatAct;
     // An arrow with a modifier moves the choice as the plain arrow (TEXT-1).
     let act = app
@@ -73,7 +73,7 @@ pub(crate) fn key_at(app: &mut App, cmds: &mut Commands, k: KeyEvent) -> bool {
 }
 
 /// `ctrl-t` in the chat: the suggestions show only templates.
-pub(crate) fn pick_template(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn pick_template(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(
         app,
         cmds,

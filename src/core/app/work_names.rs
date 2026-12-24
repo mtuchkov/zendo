@@ -15,7 +15,7 @@ pub fn session_name(app: &App, n: usize) -> Option<String> {
 /// Claude Code started a Claude session in agent session `n`. After `/clear` it is a new
 /// conversation without a name; a resume keeps the name, also under a new session ID (NAMES-4,
 /// NAMES-7). The agent session continues the new session ID afterwards.
-pub(crate) fn claude_session_started(
+pub(in crate::core) fn claude_session_started(
     app: &mut App,
     cmds: &mut Commands,
     n: usize,
@@ -57,7 +57,7 @@ fn taken_names(app: &App, n: usize) -> Vec<String> {
 }
 
 /// What the names tell the root: ask for a name, or keep it (COMP-3).
-pub(crate) fn names_said(app: &mut App, cmds: &mut Commands, out: NamesOut) {
+pub(in crate::core) fn names_said(app: &mut App, cmds: &mut Commands, out: NamesOut) {
     match out {
         NamesOut::Ask { n, id } => ask_name(app, cmds, n, id),
         NamesOut::Named { id, name } => {
@@ -69,7 +69,7 @@ pub(crate) fn names_said(app: &mut App, cmds: &mut Commands, out: NamesOut) {
 
 /// The time at which a running turn is long enough for the next question for a name
 /// (NAMES-10); none when no turn of a session without a name runs, or the time is over.
-pub(crate) fn name_at(app: &App) -> Option<Instant> {
+pub(in crate::core) fn name_at(app: &App) -> Option<Instant> {
     let at = |n: usize| {
         app.agent.names().next_at(
             &claude_session(app, n)?,
@@ -85,7 +85,7 @@ pub(crate) fn name_at(app: &App) -> Option<Instant> {
 
 /// Each agent session with no name yet, and its Claude session: the agent group asks for the name
 /// of the first one that is due (NAMES-1, NAMES-3).
-pub(crate) fn unnamed(app: &App) -> Vec<(usize, String)> {
+pub(in crate::core) fn unnamed(app: &App) -> Vec<(usize, String)> {
     (0..SESSIONS)
         .filter(|n| session_name(app, *n).is_none())
         .filter_map(|n| claude_session(app, n).map(|id| (n, id)))
@@ -108,7 +108,13 @@ fn ask_name(app: &mut App, cmds: &mut Commands, n: usize, id: String) {
 /// The answer for the name of agent session `n`, of the light model or of a throwaway session: its
 /// first free word names the session, while its Claude session is still `id` and has no name yet
 /// (NAMES-2, NAMES-10, NAMES-17).
-pub(crate) fn named(app: &mut App, cmds: &mut Commands, n: usize, id: String, answer: &str) {
+pub(in crate::core) fn named(
+    app: &mut App,
+    cmds: &mut Commands,
+    n: usize,
+    id: String,
+    answer: &str,
+) {
     let open = claude_session(app, n).as_ref() == Some(&id) && !app.state.names.contains_key(&id);
     let msg = NamesMsg::Answer {
         id,

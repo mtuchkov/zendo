@@ -16,7 +16,7 @@ use std::iter;
 const MARGIN: u16 = 4;
 
 /// The float over the screen behind it, which is drawn already with the state of that screen.
-pub(crate) fn draw_float(f: &mut Frame, app: &App, fr: &mut Cache) {
+pub(in crate::core) fn draw_float(f: &mut Frame, app: &App, fr: &mut Cache) {
     let pass = fr.pass;
     let Some(r) = query::docs(app).float_rect_in(pass) else {
         return;
@@ -96,7 +96,7 @@ pub fn float_rect(app: &App, behind: &ScreenLayout) -> Rect {
 
 /// The area of the text in a float: under its top line and its rule. None for a float that is
 /// too low for text.
-pub(crate) fn float_text_area(float: Rect) -> Option<Rect> {
+pub(in crate::core) fn float_text_area(float: Rect) -> Option<Rect> {
     let inner = float.inner(Margin::new(1, 1));
     (inner.height >= 3).then(|| Rect {
         y: inner.y + 2,
@@ -167,7 +167,7 @@ fn fit_head(text: &str, width: usize) -> String {
 }
 
 /// The date and the time when the user opened the float, under the title (FLOAT-7).
-pub(crate) fn float_date(app: &App, pass: Pass, t: &Theme) -> Vec<Line<'static>> {
+pub(in crate::core) fn float_date(app: &App, pass: Pass, t: &Theme) -> Vec<Line<'static>> {
     let Some(opened) = query::docs(app).float_opened_in(pass) else {
         return Vec::new();
     };
@@ -178,6 +178,6 @@ pub(crate) fn float_date(app: &App, pass: Pass, t: &Theme) -> Vec<Line<'static>>
 }
 
 /// The text of the line of the date of the float (FLOAT-7), where `[ → spec ]` stands (SPEC-6).
-pub(crate) fn float_date_label(opened: chrono::DateTime<chrono::Local>) -> String {
+pub(in crate::core) fn float_date_label(opened: chrono::DateTime<chrono::Local>) -> String {
     opened.format("%a %-d %b · %H:%M").to_string()
 }

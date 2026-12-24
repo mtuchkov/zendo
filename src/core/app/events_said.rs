@@ -12,7 +12,7 @@ use crate::core::app::{
 };
 
 /// The root does the out-messages of the agent group.
-pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>) {
+pub(in crate::core) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>) {
     for out in outs {
         match out {
             AgentOut::Flash(text) => info::flash(app, info::names(app).fill(&text)),

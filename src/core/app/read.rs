@@ -15,7 +15,7 @@ use crate::core::{agent, docs};
 use crate::keys::{Pane, ReadAct};
 
 #[path = "read_large.rs"]
-pub(crate) mod large;
+pub(in crate::core) mod large;
 
 /// Move the read cursor by rows; the view follows it, the column stays where it can.
 fn move_cursor(app: &mut App, cmds: &mut Commands, by: isize) {
@@ -25,7 +25,7 @@ fn move_cursor(app: &mut App, cmds: &mut Commands, by: isize) {
 }
 
 /// A turn of the wheel over the read view of the note pane.
-pub(crate) fn wheel(app: &mut App, cmds: &mut Commands, up: bool, n: usize) {
+pub(in crate::core) fn wheel(app: &mut App, cmds: &mut Commands, up: bool, n: usize) {
     if !large::wheel(app, cmds, up, n) {
         files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Wheel { up, n }));
         work::interact(app, cmds, 1);
@@ -33,7 +33,7 @@ pub(crate) fn wheel(app: &mut App, cmds: &mut Commands, up: bool, n: usize) {
 }
 
 /// Move the read cursor by chars, across rows.
-pub(crate) fn move_col(app: &mut App, cmds: &mut Commands, by: isize) {
+pub(in crate::core) fn move_col(app: &mut App, cmds: &mut Commands, by: isize) {
     files_apply::docs_msg(
         app,
         cmds,
@@ -42,7 +42,7 @@ pub(crate) fn move_col(app: &mut App, cmds: &mut Commands, by: isize) {
     work::interact(app, cmds, 1);
 }
 
-pub(crate) fn key_read(app: &mut App, cmds: &mut Commands, act: Option<ReadAct>) {
+pub(in crate::core) fn key_read(app: &mut App, cmds: &mut Commands, act: Option<ReadAct>) {
     let page = fit::view_height(app).saturating_sub(3).max(1) as isize;
     let Some(act) = act else { return };
     if large::key(app, cmds, act, page) {
@@ -74,7 +74,7 @@ fn step_note(app: &mut App, cmds: &mut Commands, d: isize) {
 }
 
 /// The cursor to the start of the next word, or of this or the previous word.
-pub(crate) fn move_word(app: &mut App, cmds: &mut Commands, right: bool) {
+pub(in crate::core) fn move_word(app: &mut App, cmds: &mut Commands, right: bool) {
     let outs = docs_calls::docs_update(app, cmds, docs::Msg::Reader(read::Msg::MoveWord { right }));
     let steps = outs
         .iter()
@@ -159,7 +159,7 @@ fn read_action(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize) {
 /// A click on the row `row` of the read view: on an annotation, the read view asks its source to
 /// take the message of the annotation, and the cursor does not go into it (DOC-22, DOC-23). The
 /// rows of the head are no rows of the document.
-pub(crate) fn click_annotation(app: &mut App, cmds: &mut Commands, row: usize) -> bool {
+pub(in crate::core) fn click_annotation(app: &mut App, cmds: &mut Commands, row: usize) -> bool {
     let key = fit::shown_key(app, Pass::Front);
     if !app.docs.read_row_is_note(key, row) {
         return false;

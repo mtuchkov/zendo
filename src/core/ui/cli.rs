@@ -19,7 +19,14 @@ use crate::text::session_ids as ids;
 
 /// A session on the full screen: its screen, which the mouse can select from (TERM-46), and the
 /// bottom line.
-pub(crate) fn draw_cli(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, n: usize, area: Rect) {
+pub(in crate::core) fn draw_cli(
+    f: &mut Frame,
+    app: &App,
+    fr: &mut Cache,
+    t: &Theme,
+    n: usize,
+    area: Rect,
+) {
     let [screen, bar] = Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).areas(area);
     fr.regions.push((Region::Panel, screen));
     f.render_widget(Block::new().style(Style::reset()), screen);
@@ -31,7 +38,7 @@ pub(crate) fn draw_cli(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, n: u
 
 /// The rows of the answer in the session view that waits, on a screen `area`: the fit lays the
 /// end of the thread at their width (MODEL-7).
-pub(crate) fn hold_rows(area: Rect) -> Rect {
+pub(in crate::core) fn hold_rows(area: Rect) -> Rect {
     let [screen, _] = Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).areas(area);
     Rect {
         x: screen.x + 2,
@@ -43,7 +50,7 @@ pub(crate) fn hold_rows(area: Rect) -> Rect {
 /// The session view that waits for the end of a turn: the answer of the chat as it streams, and
 /// a bottom line that says when Claude Code starts and how to stop the turn (HANDOFF-1, HANDOFF-7,
 /// HANDOFF-8).
-pub(crate) fn draw_hold(
+pub(in crate::core) fn draw_hold(
     f: &mut Frame,
     app: &App,
     t: &Theme,
@@ -74,7 +81,7 @@ pub(crate) fn draw_hold(
 }
 
 /// A terminal in the chat pane: a head line with its name and keys, and its screen (TERM-37).
-pub(crate) fn draw_pane_terminal(
+pub(in crate::core) fn draw_pane_terminal(
     f: &mut Frame,
     app: &App,
     fr: &mut Cache,
@@ -111,7 +118,7 @@ pub(crate) fn draw_pane_terminal(
 /// The name of session `n`: the F key of an agent session or of the `F5` terminal, `[>]` for
 /// another terminal. With other keys than F6 to F10 in the keymap, the agent sessions are `0` to
 /// `4` (CLAUDE-35, SESSIONS-23); with another key than F5, the first terminal is `[>]` too (TERM-48).
-pub(crate) fn name(app: &App, n: usize) -> String {
+pub(in crate::core) fn name(app: &App, n: usize) -> String {
     use crate::keys::Pane;
     let f_keys = (0..SESSIONS).all(|k| {
         app.keys
@@ -136,7 +143,7 @@ pub(crate) fn name(app: &App, n: usize) -> String {
 
 /// The name of session `n` with the name of its Claude session after the key, if it has one
 /// (NAMES-6).
-pub(crate) fn titled(app: &App, n: usize) -> String {
+pub(in crate::core) fn titled(app: &App, n: usize) -> String {
     let key = name(app, n);
     match names::session_name(app, n).filter(|_| n < SESSIONS) {
         Some(s) => format!("{key} {s}"),
@@ -148,7 +155,7 @@ pub(crate) fn titled(app: &App, n: usize) -> String {
 /// Claude Code session waits for the user, while a question of the agent of one of its tabs waits
 /// (ASIDE-20), or while the fuse holds the deliveries to it (BOARD-37), and the count of its
 /// background processes while the user does not see it (CLAUDE-32, NAMES-6, SESSIONS-14, BG-6).
-pub(crate) fn agent_label(app: &App, n: usize, name_part: &str) -> String {
+pub(in crate::core) fn agent_label(app: &App, n: usize, name_part: &str) -> String {
     let key = name(app, n);
     let mut mark = if query::agent(app).slot_state(n) == Some(session::State::Waits)
         || super::side_tabs::asks(app, n)
@@ -251,7 +258,7 @@ fn key_spans(app: &App, t: &Theme, action: &str, text: &str) -> Vec<Span<'static
 
 /// The text of a session button: its name, and `!` while its Claude Code session waits for the
 /// user (SESSIONS-14). A session that works or is idle, and a terminal, have only the name.
-pub(crate) fn button_label(app: &App, n: usize) -> String {
+pub(in crate::core) fn button_label(app: &App, n: usize) -> String {
     let key = name(app, n);
     match query::agent(app).slot_state(n) {
         Some(session::State::Waits) if n < SESSIONS => format!("{key}!"),
@@ -262,20 +269,20 @@ pub(crate) fn button_label(app: &App, n: usize) -> String {
 /// The color of the button of agent session `n`: the third accent for session 0, which works in
 /// the main checkout, also while it is the active one; the second accent for the others while
 /// they are not active (CLAUDE-32).
-pub(crate) fn agent_bg(t: &Theme, n: usize) -> Color {
+pub(in crate::core) fn agent_bg(t: &Theme, n: usize) -> Color {
     if n == 0 { t.acc3 } else { t.acc2 }
 }
 
 /// The background of the button of session `n`: `bg`, and while it blinks a mix of `bg` and the
 /// accent (the second accent for a button in the accent color) by its pulse (ATTN-3).
-pub(crate) fn pulse_bg(app: &App, t: &Theme, n: usize, bg: Color, now: app::At) -> Color {
+pub(in crate::core) fn pulse_bg(app: &App, t: &Theme, n: usize, bg: Color, now: app::At) -> Color {
     let to = if bg == t.acc { t.acc2 } else { t.acc };
     blink(app, n, now).map_or(bg, |k| theme::mix(bg, to, k))
 }
 
 /// The pulse of the button of slot `n` at the time `now`, 0 to 1, while it blinks: for an end of
 /// its own, or of a fork of it (ATTN-3, ATTN-13).
-pub(crate) fn blink(app: &App, n: usize, now: app::At) -> Option<f32> {
+pub(in crate::core) fn blink(app: &App, n: usize, now: app::At) -> Option<f32> {
     let at = now.instant;
     attention::button_since(app, n).map(|t| theme::pulse(at.saturating_duration_since(t)))
 }

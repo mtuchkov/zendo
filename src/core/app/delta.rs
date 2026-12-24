@@ -17,7 +17,7 @@ pub fn switch_base(app: &mut App, cmds: &mut Commands) {
 }
 
 /// A key of the delta pane (WORK-6, WORK-8, WORK-9).
-pub(crate) fn key(app: &mut App, cmds: &mut Commands, act: Option<DeltaAct>) {
+pub(in crate::core) fn key(app: &mut App, cmds: &mut Commands, act: Option<DeltaAct>) {
     let page = app_fit::view_height(app).saturating_sub(3).max(1);
     match act {
         Some(DeltaAct::Close) => {
@@ -39,24 +39,24 @@ pub(crate) fn key(app: &mut App, cmds: &mut Commands, act: Option<DeltaAct>) {
 }
 
 /// Scroll the delta by `n` rows: a scroll counts as work on the note (WORK-1).
-pub(crate) fn scroll(app: &mut App, cmds: &mut Commands, up: bool, n: usize) {
+pub(in crate::core) fn scroll(app: &mut App, cmds: &mut Commands, up: bool, n: usize) {
     app_work::work_msg(app, cmds, core_work::Msg::Scroll { up, n });
     app_work::interact(app, cmds, 1);
 }
 
 /// The delta pane closes.
-pub(crate) fn close(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn close(app: &mut App, cmds: &mut Commands) {
     app_work::work_msg(app, cmds, core_work::Msg::Close);
 }
 
 /// The delta goes to its top, as for a document that opens.
-pub(crate) fn top(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn top(app: &mut App, cmds: &mut Commands) {
     app_work::work_msg(app, cmds, core_work::Msg::Top);
 }
 
 /// The screen shows the delta pane with `max` as the last first row of its text: the scroll stays
 /// in the text (LAYOUT-3).
-pub(crate) fn fit(app: &mut App, max: usize) {
+pub(in crate::core) fn fit(app: &mut App, max: usize) {
     let said = app
         .docs
         .update(docs::Msg::Work(core_work::Msg::Fit(max)), app.now);
@@ -80,7 +80,7 @@ fn diff_key(app: &App, pass: app::Pass, width: usize) -> u64 {
 
 /// The ask for the diff of the delta pane, when it shows, no ask runs, and the cache has no diff
 /// for its input.
-pub(crate) fn ask_diff(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn ask_diff(app: &mut App, cmds: &mut Commands) {
     let pass = app::Pass::Screen;
     let Some(area) = ui::layout(app, pass).pane(Focus::Delta) else {
         return;
@@ -93,7 +93,7 @@ pub(crate) fn ask_diff(app: &mut App, cmds: &mut Commands) {
 
 /// The work wants the diff of the input `key` of `path` at `width`: the ask takes the base and the
 /// text of the note (ASYNC-4, VIEW-4).
-pub(crate) fn diff_wanted(
+pub(in crate::core) fn diff_wanted(
     app: &mut App,
     cmds: &mut Commands,
     path: PathBuf,

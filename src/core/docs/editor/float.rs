@@ -14,16 +14,16 @@ pub struct Float {
     /// nothing (PROFILE-16).
     pub error: Option<String>,
     /// The text of the new note, and its reader.
-    pub(crate) draft: Draft,
-    pub(crate) reader: Reader,
+    pub(in crate::core) draft: Draft,
+    pub(in crate::core) reader: Reader,
     /// The blocks of its text in write mode, with the live block (DOC-7).
-    pub(crate) document: Option<super::Document>,
+    pub(in crate::core) document: Option<super::Document>,
 }
 
 impl Float {
     /// A float with a new note, opened at `opened`: an empty title line, the cursor on the first
     /// line of the body (FLOAT-17).
-    pub(crate) fn new(opened: chrono::DateTime<Local>, error: Option<String>) -> Self {
+    pub(in crate::core) fn new(opened: chrono::DateTime<Local>, error: Option<String>) -> Self {
         let (draft, reader) = (Draft::new_note(), Reader::default());
         Self {
             opened,

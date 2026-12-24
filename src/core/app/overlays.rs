@@ -129,7 +129,7 @@ impl Overlays {
 /// Which overlays are open in `app` now. The state of each is in its part: the stack keeps their
 /// order. The key float and the music question open and close the stack with their messages
 /// (`rekey::Out`, `music::Out`).
-pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 12] {
+pub(in crate::core) fn open_now(app: &App) -> [(Overlay, bool); 12] {
     [
         (
             Overlay::ChipView,
@@ -153,7 +153,7 @@ pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 12] {
 }
 
 /// Which side panels are open in `app` now; the side panels keep their order (SIDE-6).
-pub(crate) fn sides_now(app: &App) -> [(side::Side, bool); 4] {
+pub(in crate::core) fn sides_now(app: &App) -> [(side::Side, bool); 4] {
     use crate::core::screen::side::Side;
     [
         (Side::Tree, app.state.tree),

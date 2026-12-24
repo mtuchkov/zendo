@@ -9,7 +9,7 @@ use std::ops::Range;
 use std::path::PathBuf;
 mod frozen;
 pub mod laid;
-pub(crate) mod lay;
+pub(in crate::core) mod lay;
 pub use frozen::{Frozen, Msg as FrozenMsg};
 mod thread;
 mod threads;

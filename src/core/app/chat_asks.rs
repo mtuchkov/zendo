@@ -10,7 +10,7 @@ use crate::core::app::{
 
 /// Open the session of the chat before the first question: the last session shows its
 /// messages, and the agent sends its slash commands.
-pub(crate) fn open_session(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn open_session(app: &mut App, cmds: &mut Commands) {
     // A side chat gets its session from a fork at its first question (ASIDE-1).
     let key = side_info::thread_key(app);
     events::agent_msg(
@@ -37,7 +37,7 @@ pub fn ask(app: &mut App, cmds: &mut Commands, question: String, scope: String) 
 
 /// Ask about the file `doc`, where it is: not about the open document or its version in the
 /// checkout of the session (SPEC-1).
-pub(crate) fn ask_about(
+pub(in crate::core) fn ask_about(
     app: &mut App,
     cmds: &mut Commands,
     question: String,
@@ -58,7 +58,12 @@ pub(crate) fn ask_about(
 }
 
 /// A question as the transcript shows it and as it goes to the agent (CLAUDE-59, CLAUDE-62).
-pub(crate) fn ask_question(app: &mut App, cmds: &mut Commands, q: Question, scope: String) {
+pub(in crate::core) fn ask_question(
+    app: &mut App,
+    cmds: &mut Commands,
+    q: Question,
+    scope: String,
+) {
     let (shown, question) = (q.shown.trim().to_string(), q.text.trim().to_string());
     // `/side`, `/btw` and `/fork` are commands of zendo: a tab of the second row (ASIDE-7, FORK-6).
     if side_chats::strip_side(&question)
@@ -171,7 +176,7 @@ fn reads_of(attach: &[Attachment], named: Option<PathBuf>, saved: Option<PathBuf
 }
 
 /// Send a question to the agent now.
-pub(crate) fn dispatch(app: &mut App, cmds: &mut Commands, key: String, out: Outgoing) {
+pub(in crate::core) fn dispatch(app: &mut App, cmds: &mut Commands, key: String, out: Outgoing) {
     if out.fresh {
         return fresh::dispatch_fresh(app, cmds, key, out);
     }
@@ -190,7 +195,7 @@ pub(crate) fn dispatch(app: &mut App, cmds: &mut Commands, key: String, out: Out
 
 /// Send `out` to the agent in the thread `key` now, as it is: a message of the board takes no
 /// boundary and no notice of a fork.
-pub(crate) fn send_now(
+pub(in crate::core) fn send_now(
     app: &mut App,
     cmds: &mut Commands,
     key: String,

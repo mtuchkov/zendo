@@ -13,7 +13,7 @@ use crate::core::{agent, app, docs, shared, ui};
 
 /// Ask for the open `ticket` of `path`, at the width of the read view of the note pane, with the
 /// rows of its screen at the place of the open.
-pub(crate) fn open_document(
+pub(in crate::core) fn open_document(
     app: &mut App,
     cmds: &mut Commands,
     ticket: u64,
@@ -28,7 +28,7 @@ pub(crate) fn open_document(
 
 /// The reader goes to `place` when the document that opens comes: its open renders the screen
 /// there, also when it was asked for already (DOC-9).
-pub(crate) fn when_open(app: &mut App, cmds: &mut Commands, place: shared::Place) {
+pub(in crate::core) fn when_open(app: &mut App, cmds: &mut Commands, place: shared::Place) {
     library::when_open(app, cmds, place);
     let (now, opening) = (visible_of(app), app.docs.library_view().opening.cloned());
     for cmd in &mut cmds.files {
@@ -73,7 +73,7 @@ fn visible_of(app: &App) -> Visible {
 
 /// The width of the read view changed while a document opens: its open goes again at the new
 /// width (DOC-14).
-pub(crate) fn rewrap(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn rewrap(app: &mut App, cmds: &mut Commands) {
     if let Some(path) = app.docs.library_view().opening.cloned() {
         let wrap = wrap_of(app, &path);
         library::wrap_open(app, cmds, wrap);
@@ -100,7 +100,7 @@ fn wrap_of(app: &App, path: &Path) -> app::Wrap {
 /// The answer of the open of now came, as the library tells it: its document is the current one,
 /// the editor has its blocks, and the view goes to the place of the open; with `write`, write mode
 /// starts on a new file (DOC-9, FILES-19).
-pub(crate) fn shown(app: &mut App, cmds: &mut Commands, write: bool) {
+pub(in crate::core) fn shown(app: &mut App, cmds: &mut Commands, write: bool) {
     // The rows of the model come from the blocks before the place of the open needs them, at the
     // top of the view and with no render of a window: the screen at the place of the open is the
     // one that the open rendered, and the loop of the UI renders no block (DOC-9).
@@ -117,7 +117,7 @@ pub(crate) fn shown(app: &mut App, cmds: &mut Commands, write: bool) {
 
 /// The document of the open shows: the tree follows it, the view and the work go to its top, the
 /// chat follows the document, and the place of the open applies.
-pub(crate) fn after_open(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn after_open(app: &mut App, cmds: &mut Commands) {
     // FILES-58: the tree shows the file, also when it was open before.
     tree::follow_open_file(app, cmds);
     files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::ToTop));
@@ -139,14 +139,14 @@ fn no_line(line: usize, said: &str) -> String {
 
 /// The status line no longer says that the file has no line `line`: a later scan of the large
 /// document counted it, and the view went there (A6W-120).
-pub(crate) fn unsay_no_line(app: &mut App, line: usize) {
+pub(in crate::core) fn unsay_no_line(app: &mut App, line: usize) {
     [GONE, NEVER]
         .into_iter()
         .for_each(|said| info::unsay(app, no_line(line, said)));
 }
 
 /// The place of the open applies, when the document shows.
-pub(crate) fn place_when_open(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn place_when_open(app: &mut App, cmds: &mut Commands) {
     // The place is in the open document: it waits while the float has the view, and while the
     // document opens (the library keeps it, DOC-12); in a large document, until its scan counted
     // its lines (A6W-92).

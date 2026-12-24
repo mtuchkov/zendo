@@ -10,7 +10,7 @@ use std::ops::Range;
 use unicode_width::UnicodeWidthStr;
 
 /// The spans of a field: the text in `style`, the selection in `sel`.
-pub(crate) fn spans(f: &Field, style: Style, sel: Style) -> Vec<Span<'static>> {
+pub(in crate::core) fn spans(f: &Field, style: Style, sel: Style) -> Vec<Span<'static>> {
     let chars: Vec<char> = f.text().chars().collect();
     let (a, b) = f.selection().unwrap_or((chars.len(), chars.len()));
     let part = |r: Range<usize>| chars[r].iter().collect::<String>();
@@ -27,7 +27,13 @@ pub(crate) fn spans(f: &Field, style: Style, sel: Style) -> Vec<Span<'static>> {
 
 /// The query line of a search box of width `w` in `boxr`: `/`, the field and its cursor, and `note`
 /// at the right end.
-pub(crate) fn draw_query(f: &mut Frame, t: &Theme, boxr: Rect, q: &Field, note: Span<'static>) {
+pub(in crate::core) fn draw_query(
+    f: &mut Frame,
+    t: &Theme,
+    boxr: Rect,
+    q: &Field,
+    note: Span<'static>,
+) {
     let pad = (boxr.width as usize).saturating_sub(q.width() + note.content.width() + 8);
     let mut line = vec![Span::styled("  / ", Style::new().fg(t.acc))];
     line.extend(spans(q, Style::new(), Style::new().bg(t.sel)));

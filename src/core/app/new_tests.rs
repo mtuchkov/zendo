@@ -15,13 +15,13 @@ use std::path::Path;
 use zendo_test_support::testing;
 
 /// The model of a unit test: the start of a run with the default config, now.
-pub(crate) fn app() -> App {
+pub(in crate::core) fn app() -> App {
     app_of(Config::default())
 }
 
 /// The model of a unit test with the chat on agent session `shown`, and the fork `0-0` of agent
 /// session 0 as a tab that does not show; the fork.
-pub(crate) fn with_fork(shown: usize) -> (App, usize) {
+pub(in crate::core) fn with_fork(shown: usize) -> (App, usize) {
     let mut app = app();
     let fork = ids::fork(0, 0);
     step::run(&mut app, |app, cmds| {
@@ -38,7 +38,7 @@ pub(crate) fn with_fork(shown: usize) -> (App, usize) {
 }
 
 /// A question of the agent waits in the chat of `fork`: its tab shows `!` (ASIDE-20).
-pub(crate) fn fork_waits(app: &App, fork: usize) -> bool {
+pub(in crate::core) fn fork_waits(app: &App, fork: usize) -> bool {
     let key = side_chats::fork_key(fork);
     let thread = app.agent.threads().get(&key);
     thread.and_then(|t| t.asking()).is_some()
@@ -47,31 +47,31 @@ pub(crate) fn fork_waits(app: &App, fork: usize) -> bool {
 /// A unit test of the core puts the focus on `pane` and changes nothing else: the world of a test
 /// that no message makes, as the search moves it to the note and keeps the keys of the transcript
 /// (MODEL-3). A focus message also gives the keys of the chat to its input (PANES-46).
-pub(crate) fn focus_in(app: &mut App, pane: Focus) {
+pub(in crate::core) fn focus_in(app: &mut App, pane: Focus) {
     app.focus = pane;
 }
 
 /// A unit test of the core changes the agent group past the root: it builds a thread with chosen
 /// items (`Agent::threads_mut`), or gives the group a message and drops its out-messages, the
 /// world of a test that no message of the root makes (MODEL-3).
-pub(crate) fn agent_in(app: &mut App) -> &mut core_agent::Agent {
+pub(in crate::core) fn agent_in(app: &mut App) -> &mut core_agent::Agent {
     &mut app.agent
 }
 
 /// A unit test of the core changes the saved state past the root: the world of a test that no
 /// message makes (MODEL-3).
-pub(crate) fn state_in(app: &mut App) -> &mut State {
+pub(in crate::core) fn state_in(app: &mut App) -> &mut State {
     &mut app.state
 }
 
 /// A unit test of the core changes the docs group past the root: it gives the group a message and
 /// drops its out-messages, the world of a test that no message of the root makes (MODEL-3).
-pub(crate) fn docs_in(app: &mut App) -> &mut docs::Docs {
+pub(in crate::core) fn docs_in(app: &mut App) -> &mut docs::Docs {
     &mut app.docs
 }
 
 /// The model of a unit test: the start of a run with the config `cfg`, now.
-pub(crate) fn app_of(cfg: Config) -> App {
+pub(in crate::core) fn app_of(cfg: Config) -> App {
     init(
         cfg,
         &Settings::default(),

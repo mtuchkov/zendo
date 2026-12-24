@@ -12,7 +12,7 @@ use crate::text::decor::{Highlight, asks, near};
 /// The asks for the code of the windows of the documents that show: the note pane, the float, and
 /// the preview of the find panel; and of the messages of the chat. Each ask carries the text of its run, which the model shares: the
 /// runtime never needs more lines.
-pub(crate) fn ask(app: &App, cmds: &mut Commands) {
+pub(in crate::core) fn ask(app: &App, cmds: &mut Commands) {
     let h = usize::from(app.screen.height).max(1);
     let passes: &[Pass] = if app.docs.float_open() {
         &[Pass::Screen, Pass::Front]

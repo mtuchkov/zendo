@@ -15,7 +15,7 @@ fn conflicts_msg(app: &mut App, cmds: &mut Commands, msg: ConflictsMsg) {
 
 /// A command of the backup of `path` failed. A keep that fails after the quit stayed for its text:
 /// the message keeps the words of the quit (WRITE-7, S74-26).
-pub(crate) fn backup_failed(app: &mut App, path: &PathBuf) {
+pub(in crate::core) fn backup_failed(app: &mut App, path: &PathBuf) {
     if !app.quit
         && app.docs.writes().stopped_for(path)
         && app.docs.texts_in_no_file().contains(path)
@@ -30,7 +30,7 @@ pub(crate) fn backup_failed(app: &mut App, path: &PathBuf) {
 /// A key while the question of a backup shows: `yes` keeps the backup, `no` keeps the file, and
 /// `esc` decides later (WRITE-29, WRITE-26). The keys that scroll a window move the list of the
 /// changes: a row, a page of the rows that show, the top or the bottom (WRITE-20, S77-3).
-pub(crate) fn key_conflict(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
+pub(in crate::core) fn key_conflict(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     use crate::keys::{ChipAct, ListAct, QuestionAct};
     let answer = match (
         app.keys.get::<QuestionAct>(&k),
@@ -57,7 +57,7 @@ pub(crate) fn key_conflict(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
 
 /// The list of the changes of the question moves by `by` rows, within the rows that it has on
 /// the screen (WRITE-20, S77-1).
-pub(crate) fn scroll_conflict(app: &mut App, cmds: &mut Commands, by: isize) {
+pub(in crate::core) fn scroll_conflict(app: &mut App, cmds: &mut Commands, by: isize) {
     let room = ui::conflict_list_room(app);
     conflicts_msg(app, cmds, ConflictsMsg::Scroll { by, room });
 }
@@ -72,7 +72,7 @@ fn page_conflict(app: &mut App, cmds: &mut Commands, up: bool) {
 /// The words for the terminal after the exit: the files that another program deleted after their
 /// write failed, which the one more try wrote again (S76-17, S76-22, S76-24). The screen is gone
 /// when the exit ends. The runtime and the tests read it through `query::exit_words` (CORE-3).
-pub(crate) fn exit_words(app: &App) -> Option<String> {
+pub(in crate::core) fn exit_words(app: &App) -> Option<String> {
     let again = app.docs.writes().view().again;
     let names: Vec<String> = again
         .iter()
@@ -94,7 +94,7 @@ pub(crate) fn exit_words(app: &App) -> Option<String> {
 
 /// A click on an answer of the question of a backup (WRITE-29, S74-12), or on its button that
 /// asks Claude to explain the lost changes (WRITE-20).
-pub(crate) fn click_conflict(app: &mut App, cmds: &mut Commands, p: &Pointed) {
+pub(in crate::core) fn click_conflict(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     if p.on(&Target::ConflictExplain) {
         return explain(app, cmds);
     }
@@ -124,7 +124,7 @@ fn explain(app: &mut App, cmds: &mut Commands) {
 
 /// The light model of the names changed, as the link told it: the backups keep it for the next
 /// explanation (WRITE-20, NAMES-21).
-pub(crate) fn light(app: &mut App, cmds: &mut Commands, api: Option<Api>, checking: bool) {
+pub(in crate::core) fn light(app: &mut App, cmds: &mut Commands, api: Option<Api>, checking: bool) {
     let light = match (api, checking) {
         (Some(api), _) => Light::Ready(api),
         (None, true) => Light::Checking,
@@ -146,13 +146,13 @@ pub fn explanation(app: &App) -> Option<String> {
 
 /// The question of the backup of `path` comes again, if it was put off: an open of the file or a
 /// refused change of it (S73-8).
-pub(crate) fn show(app: &mut App, cmds: &mut Commands, path: PathBuf) {
+pub(in crate::core) fn show(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     conflicts_msg(app, cmds, ConflictsMsg::Show(path));
 }
 
 /// A file operation met the backup of `path` that waits: the backups look at the two files, and
 /// the writes of the file wait (WRITE-26, WRITE-23, S73-1).
-pub(crate) fn look(app: &mut App, cmds: &mut Commands, path: PathBuf) {
+pub(in crate::core) fn look(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     conflicts_msg(app, cmds, ConflictsMsg::Look(path));
 }
 
@@ -181,7 +181,7 @@ pub fn holds_op(app: &mut App, cmds: &mut Commands, op: &FileOp) -> bool {
 /// The quit: the document in write mode is saved first, and each text whose write failed is written
 /// again (S76-12). A text of zendo that waits for the choice of a version and that no file holds
 /// keeps zendo open once, with a message; the second quit leaves (WRITE-7, S74-20, S74-6).
-pub(crate) fn quit(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn quit(app: &mut App, cmds: &mut Commands) {
     if !write_large::quit(app, cmds) {
         return;
     }
@@ -217,7 +217,7 @@ pub(crate) fn quit(app: &mut App, cmds: &mut Commands) {
 
 /// The warning of the texts of zendo in no file that kept the quit once: it holds while they wait
 /// for the choice of a version (WRITE-34, FAIL-4).
-pub(crate) fn warning(app: &App) -> Option<String> {
+pub(in crate::core) fn warning(app: &App) -> Option<String> {
     let names: Vec<String> = app
         .docs
         .texts_in_no_file()

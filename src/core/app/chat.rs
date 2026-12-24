@@ -23,12 +23,12 @@ pub fn ensure_agent(app: &mut App, cmds: &mut Commands) {
 }
 
 /// The agent starts where no light model answers (NAMES-16).
-pub(crate) fn ensure_agent_without_api(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn ensure_agent_without_api(app: &mut App, cmds: &mut Commands) {
     start_with(app, cmds, agent::Msg::start_agent_without_api);
 }
 
 /// The agent starts for a title (FLOAT-18, FLOAT-19, NAMES-16).
-pub(crate) fn ensure_agent_for_titles(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn ensure_agent_for_titles(app: &mut App, cmds: &mut Commands) {
     start_with(app, cmds, agent::Msg::start_agent_for_titles);
 }
 
@@ -154,7 +154,7 @@ pub fn toggle_chat(app: &mut App, cmds: &mut Commands) {
 }
 
 /// Send the chat input: the chips in it bring their text as context.
-pub(crate) fn send_input(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn send_input(app: &mut App, cmds: &mut Commands) {
     let absent = app.docs.library_view().absent.clone();
     // The choice of the open document in this input goes with the question, also to a side chat or
     // a fork (TOOLS-3).
@@ -193,11 +193,11 @@ fn without_session(app: &App, key: &str) -> bool {
 #[path = "chat_asks.rs"]
 mod asks;
 pub use asks::ask;
-pub(crate) use asks::{ask_about, ask_question, dispatch, open_session, send_now};
+pub(in crate::core) use asks::{ask_about, ask_question, dispatch, open_session, send_now};
 
 #[path = "chat_inputs.rs"]
 mod inputs;
-pub(crate) use inputs::{
+pub(in crate::core) use inputs::{
     add_text_chip, at_key, close_picks, date_key, dropped, input, input_of, label_of, next_pick,
     paste_into_chat, pasted_into_chat, save_drafts, selected, slash_key, take_attach, take_context,
     take_message, take_question, take_text,
@@ -208,7 +208,7 @@ pub use inputs::{attach, attach_pasted_image};
 mod prompt;
 
 /// `a` in the tree: the file goes to the chat as an attachment; the focus stays in the tree.
-pub(crate) fn attach_tree_file(app: &mut App, cmds: &mut Commands, rel: Option<PathBuf>) {
+pub(in crate::core) fn attach_tree_file(app: &mut App, cmds: &mut Commands, rel: Option<PathBuf>) {
     let Some(rel) = rel else {
         return info::flash(app, "select a file first");
     };

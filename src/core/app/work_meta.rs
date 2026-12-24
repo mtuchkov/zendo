@@ -11,7 +11,7 @@ use std::path::Path;
 
 /// Write `text`, which the agent gave, into the file `rel`: `what` went in. The model has the
 /// text at once; a write that fails says so by itself (WRITE-3).
-pub(crate) fn meta_write(
+pub(in crate::core) fn meta_write(
     app: &mut App,
     cmds: &mut Commands,
     rel: String,
@@ -33,7 +33,7 @@ fn meta_needs(app: &App, path: &Path) -> Option<Meta> {
 }
 
 /// After write mode: ask the agent in the background for what the file lacks.
-pub(crate) fn ask_for_meta(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn ask_for_meta(app: &mut App, cmds: &mut Commands) {
     let Some(path) = app
         .docs
         .library_view()
@@ -55,7 +55,7 @@ pub(crate) fn ask_for_meta(app: &mut App, cmds: &mut Commands) {
 }
 
 /// Ask the agent for what the file `rel` lacks, when it still lacks something.
-pub(crate) fn ask_meta(app: &mut App, cmds: &mut Commands, rel: String) {
+pub(in crate::core) fn ask_meta(app: &mut App, cmds: &mut Commands, rel: String) {
     let path = app.cfg.root.join(&rel);
     let Some(meta) = meta_needs(app, &path) else {
         return;
@@ -113,7 +113,7 @@ pub(crate) fn ask_meta(app: &mut App, cmds: &mut Commands, rel: String) {
 
 /// The metadata turn of the file `rel` ended with `answer`, or the error `failed`: the answer goes
 /// into the file.
-pub(crate) fn meta_done(
+pub(in crate::core) fn meta_done(
     app: &mut App,
     cmds: &mut Commands,
     rel: String,

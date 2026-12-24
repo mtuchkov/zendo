@@ -65,12 +65,12 @@ pub(super) fn active(app: &App) -> rekey::Active {
 }
 
 /// The rows of the main area: the keys that move by a page take them.
-pub(crate) fn view_height(app: &App) -> usize {
+pub(in crate::core) fn view_height(app: &App) -> usize {
     usize::from(ui::layout(app, Pass::Front).main().height)
 }
 
 /// The panes on the screen, left to right.
-pub(crate) fn visible(app: &App) -> Vec<Focus> {
+pub(in crate::core) fn visible(app: &App) -> Vec<Focus> {
     ui::layout(app, Pass::Front)
         .panes()
         .iter()
@@ -79,7 +79,7 @@ pub(crate) fn visible(app: &App) -> Vec<Focus> {
 }
 
 /// The width of the text of the chat input, for the moves up and down in it.
-pub(crate) fn input_width(app: &App) -> usize {
+pub(in crate::core) fn input_width(app: &App) -> usize {
     let chat = ui::layout(app, Pass::Front)
         .pane(Focus::Claude)
         .map(|area| ui::chat_places(app, area));
@@ -88,7 +88,7 @@ pub(crate) fn input_width(app: &App) -> usize {
 }
 
 /// Write mode of the editor as the screen has it now: its rows for the keys and the mouse.
-pub(crate) fn written(app: &App, pass: Pass) -> WritePlan {
+pub(in crate::core) fn written(app: &App, pass: Pass) -> WritePlan {
     let lay = ui::layout(app, pass);
     ui::write_plan(app, pass, lay.editor_area().unwrap_or_else(|| lay.main()))
 }
@@ -99,15 +99,15 @@ mod chat;
 mod model;
 #[path = "fit_place.rs"]
 mod place;
-pub(crate) use chat::{fit_shown, pane_height};
-pub(crate) use model::hold_document;
+pub(in crate::core) use chat::{fit_shown, pane_height};
+pub(in crate::core) use model::hold_document;
 use place::{keep_read_places, keep_text_place, read_places};
 
 /// Before a move of the cursor by `by` rows, the rows that it reaches are current, with half of the
 /// margin around them, so that the move counts the rows of the whole render; the model makes them
 /// current with the margin after them and a screen before them (DOC-25). In write mode the cursor is on the screen: the rows that it
 /// reaches are the screen moved by `by`.
-pub(crate) fn reach(app: &mut App, cmds: &mut Commands, by: isize) {
+pub(in crate::core) fn reach(app: &mut App, cmds: &mut Commands, by: isize) {
     let rows = |(lo, hi): (usize, usize), h: usize| {
         (
             lo.saturating_sub(margin(h) / 2)..hi.saturating_add(margin(h) / 2),
@@ -159,16 +159,16 @@ fn reached(app: &App, by: isize, height: usize) -> (usize, usize) {
 /// The margin after the screen of `height` rows that an edit renders, the open point of DOC-10: a
 /// quarter of a screen, so that a key that changes the state of all the lines after it renders
 /// little more than the screen (BUDGET-1); a scroll renders on with DOC-25.
-pub(crate) fn margin(height: usize) -> usize {
+pub(in crate::core) fn margin(height: usize) -> usize {
     height / 4
 }
 
 /// The renders of the window that the fit does at most before a draw: each follows the cursor to
 /// the rows that the one before rendered (DOC-25).
-pub(crate) const FITS: usize = 8;
+pub(in crate::core) const FITS: usize = 8;
 
 /// The column of write mode as the screen has it now, with no rows made.
-pub(crate) fn written_column(app: &App, pass: Pass) -> Rect {
+pub(in crate::core) fn written_column(app: &App, pass: Pass) -> Rect {
     let lay = ui::layout(app, pass);
     ui::write_columns(app, pass, lay.editor_area().unwrap_or_else(|| lay.main())).1
 }
@@ -189,7 +189,7 @@ pub fn text_width(app: &App) -> usize {
 /// and the width of read mode up to the screen and the margin (DOC-10): a switch from write mode
 /// renders no whole document. While the note pane does not show, they are made for the main area,
 /// the area of `shown_key` (DOC-9, BUDGET-1). The key of the rows: the editor answers from them.
-pub(crate) fn read_model(app: &mut App, cmds: &mut Commands) -> Option<u64> {
+pub(in crate::core) fn read_model(app: &mut App, cmds: &mut Commands) -> Option<u64> {
     let lay = ui::layout(app, Pass::Front);
     let area = app
         .sized

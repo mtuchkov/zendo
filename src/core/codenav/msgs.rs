@@ -156,7 +156,7 @@ impl Msg {
     /// The request of the hover of `name` went where the user is `at`, for the cursor or the
     /// pointer: a test sets a hover up with it, with no server (NAV-12).
     #[cfg(test)]
-    pub(crate) fn hover_asked(name: Name, pointer: bool, at: Here) -> Self {
+    pub(in crate::core) fn hover_asked(name: Name, pointer: bool, at: Here) -> Self {
         hover_msg(hover::Msg::Asked { name, pointer, at })
     }
 

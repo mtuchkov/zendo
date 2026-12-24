@@ -239,7 +239,7 @@ pub fn complete_folder(folders: &Folders, text: &str) -> Option<String> {
 
 /// The folders in each folder of the repository that a question about a file asked for; none:
 /// the answer of the runtime has not come.
-pub(crate) type Folders = HashMap<String, Option<Vec<PathBuf>>>;
+pub(in crate::core) type Folders = HashMap<String, Option<Vec<PathBuf>>>;
 
 impl Library {
     /// The folder of the typed path of the open question, when the model does not know its

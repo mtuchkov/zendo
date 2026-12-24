@@ -26,7 +26,7 @@ pub fn external_question(app: &App) -> String {
     )
 }
 
-pub(crate) fn on_key(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
+pub(in crate::core) fn on_key(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     // A key right after the question of the quit (BG-4): `ok` stops them, `esc` leaves them.
     let (ok, esc) = (
         app.keys.get::<keys::QuestionAct>(&k) == Some(keys::QuestionAct::Ok),
@@ -39,19 +39,19 @@ pub(crate) fn on_key(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     commit_edits(app, cmds);
 }
 
-pub(crate) fn on_paste(app: &mut App, cmds: &mut Commands, s: String) {
+pub(in crate::core) fn on_paste(app: &mut App, cmds: &mut Commands, s: String) {
     chat::paste_in(app, cmds, s);
     commit_edits(app, cmds);
 }
 
-pub(crate) fn on_mouse(app: &mut App, cmds: &mut Commands, p: Pointed) {
+pub(in crate::core) fn on_mouse(app: &mut App, cmds: &mut Commands, p: Pointed) {
     mouse::mouse_in(app, cmds, p);
     commit_edits(app, cmds);
 }
 
 /// The chat input records what changed (UNDO-2). The text fields record their changes by
 /// themselves; a document records at each save (UNDO-16).
-pub(crate) fn commit_edits(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn commit_edits(app: &mut App, cmds: &mut Commands) {
     super::chat::input(app, cmds, ComposerMsg::Commit);
 }
 
@@ -64,7 +64,7 @@ pub(super) fn write_undo(app: &mut App, cmds: &mut Commands) -> Option<bool> {
     None
 }
 
-pub(crate) fn after_write(app: &mut App, cmds: &mut Commands, step: AfterWrite) {
+pub(in crate::core) fn after_write(app: &mut App, cmds: &mut Commands, step: AfterWrite) {
     match step {
         AfterWrite::Undo if app.docs.undoes_external() => files_apply::docs_msg(
             app,
@@ -110,7 +110,7 @@ pub(super) fn click_external_question(app: &mut App, cmds: &mut Commands, p: &Po
 
 /// Write mode on a document: its stored loglet goes on. A change of the file since the last
 /// save is one external operation (UNDO-4, UNDO-6, UNDO-15).
-pub(crate) fn resume_log(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn resume_log(app: &mut App, cmds: &mut Commands) {
     let Some(path) = app.docs.edit_path().cloned() else {
         return;
     };
@@ -119,7 +119,7 @@ pub(crate) fn resume_log(app: &mut App, cmds: &mut Commands) {
 }
 
 /// The document is on disk in `path`: its loglet goes to `.zendo/db.log.json` (UNDO-4).
-pub(crate) fn keep_log(app: &mut App, cmds: &mut Commands, path: &Path) {
+pub(in crate::core) fn keep_log(app: &mut App, cmds: &mut Commands, path: &Path) {
     let rel = info::rel(app, path);
     files_apply::docs_msg(app, cmds, docs::Msg::KeepLog { rel });
 }

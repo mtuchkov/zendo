@@ -8,7 +8,7 @@ use crate::core::shared::tree::View;
 use ratatui::buffer::Buffer;
 
 /// The width of the strip: one column of letters and one empty column.
-pub(crate) const STRIP_W: u16 = 2;
+pub(in crate::core) const STRIP_W: u16 = 2;
 
 /// The name of a view in the hint.
 fn hint_name(v: View) -> &'static str {
@@ -44,7 +44,7 @@ fn places(views: &[View], area: Rect) -> (Vec<(View, u16)>, Option<u16>) {
 }
 
 /// The strip, or the hint over the tree while it shows; both take clicks (FILES-73).
-pub(crate) fn draw_strip(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
+pub(in crate::core) fn draw_strip(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     fr.view_buttons.clear();
     let tree = query::docs(app).tree_view();
     // The first letter stands two rows under the head of the tree, at the first row of files.

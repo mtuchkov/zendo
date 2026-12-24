@@ -4,7 +4,7 @@ use super::{Rect, column};
 use crate::text::code::gutter;
 
 /// The line numbers and the text column, `width` chars wide, of a code file of `n` lines.
-pub(crate) fn code_column(area: Rect, width: u16, n: usize) -> (Rect, Rect) {
+pub(in crate::core) fn code_column(area: Rect, width: u16, n: usize) -> (Rect, Rect) {
     let all = column(area, width + gutter(n));
     let g = gutter(n).min(all.width / 4);
     (

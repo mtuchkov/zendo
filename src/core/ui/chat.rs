@@ -14,7 +14,7 @@ use crate::keys::Pane;
 use crate::text::select::Region;
 use crate::text::terminal;
 
-pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
+pub(in crate::core) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let pass = fr.pass;
     f.render_widget(Block::new().style(Style::new().bg(t.panel)), area);
     // A thin rule on the left edge separates the panel from the note.

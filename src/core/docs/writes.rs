@@ -179,7 +179,7 @@ impl Writes {
     }
 
     /// What the file `path` held when the model knew it last, and the text that waits for it.
-    pub(crate) fn text_of(&self, path: &Path) -> Option<(Option<&str>, &str)> {
+    pub(in crate::core) fn text_of(&self, path: &Path) -> Option<(Option<&str>, &str)> {
         let waiting = self.waiting.get(path)?;
         Some((waiting.disk.as_deref(), &*waiting.latest))
     }
@@ -213,7 +213,7 @@ impl Writes {
     }
 
     /// The paths whose writes wait for the choice of a version (WRITE-26).
-    pub(crate) fn held_paths(&self) -> impl Iterator<Item = &PathBuf> {
+    pub(in crate::core) fn held_paths(&self) -> impl Iterator<Item = &PathBuf> {
         self.held.iter()
     }
 

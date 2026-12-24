@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 /// What the titles tell the root: ask for a title, or write it (COMP-3). The question of a float
 /// that is gone needs nothing more.
-pub(crate) fn titles_said(app: &mut App, cmds: &mut Commands, out: TitlesOut) {
+pub(in crate::core) fn titles_said(app: &mut App, cmds: &mut Commands, out: TitlesOut) {
     match out {
         TitlesOut::Waits => chat::ensure_agent_without_api(app, cmds),
         TitlesOut::AskFloat(job) => ask_for_float(app, cmds, job),
@@ -42,7 +42,7 @@ pub(super) fn wants_title(app: &App) -> bool {
 
 /// The float closes with its note in `path`: the titles decide whether a title is asked
 /// (FLOAT-19, FLOAT-21). A question that runs for this float puts its title into the file.
-pub(crate) fn title_on_close(app: &mut App, cmds: &mut Commands, path: PathBuf) {
+pub(in crate::core) fn title_on_close(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     let Some(opened) = app.docs.float_opened() else {
         return;
     };
@@ -61,7 +61,7 @@ pub(crate) fn title_on_close(app: &mut App, cmds: &mut Commands, path: PathBuf) 
 
 /// The answer of the light model for the title of the float that opened at `opened`, whose title
 /// of the agent was `old`; empty after an error (FLOAT-19).
-pub(crate) fn title_answered(
+pub(in crate::core) fn title_answered(
     app: &mut App,
     cmds: &mut Commands,
     opened: DateTime<Local>,

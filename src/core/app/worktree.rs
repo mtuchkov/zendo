@@ -32,19 +32,24 @@ fn where_now(app: &App) -> (bool, String) {
 }
 
 /// A new file or folder from the tree (FILES-17).
-pub(crate) fn new_file(app: &mut App, cmds: &mut Commands, folder: bool) {
+pub(in crate::core) fn new_file(app: &mut App, cmds: &mut Commands, folder: bool) {
     let here = where_now(app);
     library::new_file(app, cmds, folder, here);
 }
 
 /// `d`, `r` or `m` on the file `rel` of the tree (FILES-37).
-pub(crate) fn file_act(app: &mut App, cmds: &mut Commands, rel: Option<PathBuf>, what: char) {
+pub(in crate::core) fn file_act(
+    app: &mut App,
+    cmds: &mut Commands,
+    rel: Option<PathBuf>,
+    what: char,
+) {
     let here = where_now(app);
     library::file_act(app, cmds, (rel, what), here);
 }
 
 /// The popup is open: `y` goes on with the action; any other key drops it.
-pub(crate) fn key_confirm(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
+pub(in crate::core) fn key_confirm(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     let yes = app.keys.get::<QuestionAct>(&k) == Some(QuestionAct::Yes);
     let at = app.docs.tree_view().folder;
     library::confirm(app, cmds, yes, at);
@@ -60,7 +65,7 @@ pub fn confirm_text(app: &App) -> Option<String> {
 }
 
 /// The time of the next look at the changes of the worktree for its recap.
-pub(crate) fn worktree_recap_at(app: &App) -> Option<Instant> {
+pub(in crate::core) fn worktree_recap_at(app: &App) -> Option<Instant> {
     let tree = app.docs.tree_view();
     let ready = app.state.tree
         && tree.view.is_worktree()
@@ -84,7 +89,7 @@ pub fn worktree_recap_tick(app: &mut App, cmds: &mut Commands) {
 
 /// The changes of the worktree `wt` came: the recap starts when they differ from those of
 /// the last recap, and the agent still has time for it.
-pub(crate) fn worktree_diff(
+pub(in crate::core) fn worktree_diff(
     app: &mut App,
     cmds: &mut Commands,
     wt: PathBuf,

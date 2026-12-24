@@ -8,7 +8,12 @@ use crate::keys;
 use crate::text::editor::DateKey;
 
 /// A key while the date selector is on. True when the selector took it.
-pub(crate) fn date_key(app: &mut App, cmds: &mut Commands, pane: keys::Pane, k: &KeyEvent) -> bool {
+pub(in crate::core) fn date_key(
+    app: &mut App,
+    cmds: &mut Commands,
+    pane: keys::Pane,
+    k: &KeyEvent,
+) -> bool {
     use crate::keys::{DateAct, Pane};
     // The actions of `[date]`, and `esc`, which takes the date as `done` does (TEXT-16, TEXT-17).
     let key = match app.keys.get::<DateAct>(k) {

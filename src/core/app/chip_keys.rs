@@ -8,13 +8,18 @@ use crate::core::{agent, app, ui};
 /// A message of the chip window of the chat input of session `session`: the agent group lifts
 /// the open of the file of a chip as its command, and the root cancels an old open and shows a
 /// line in the status bar (`events::agent_update`, `events::agent_said`; COMP-3, COMP-6).
-pub(crate) fn chip_msg(app: &mut App, cmds: &mut Commands, session: usize, msg: window::Msg) {
+pub(in crate::core) fn chip_msg(
+    app: &mut App,
+    cmds: &mut Commands,
+    session: usize,
+    msg: window::Msg,
+) {
     events::agent_msg(app, cmds, agent::Msg::window(session, msg));
 }
 
 /// The keys while the chip window is open: the scroll keys and `esc`; the others do nothing. A
 /// page is the rows of the window (CLAUDE-50, CLAUDE-51).
-pub(crate) fn key_chip_view(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
+pub(in crate::core) fn key_chip_view(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     use crate::core::agent::chat_input::composer::window::Msg;
     use crate::core::app::ChipMove;
     use crate::keys::ChipAct;
@@ -36,7 +41,7 @@ pub(crate) fn key_chip_view(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
 
 /// Move the scroll of the chip window, in rows of the width that it has on the screen
 /// (CLAUDE-50).
-pub(crate) fn scroll_chip_view(app: &mut App, cmds: &mut Commands, by: app::ChipMove) {
+pub(in crate::core) fn scroll_chip_view(app: &mut App, cmds: &mut Commands, by: app::ChipMove) {
     let width = chip_view_cells(app).0;
     chip_msg(
         app,
@@ -53,4 +58,4 @@ fn chip_view_cells(app: &App) -> (usize, usize) {
 }
 
 #[path = "tools_keys.rs"]
-pub(crate) mod tools;
+pub(in crate::core) mod tools;

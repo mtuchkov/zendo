@@ -16,7 +16,10 @@ pub const CHIP_DIM: f32 = 0.3;
 /// The place of each chip in the rows of the chat input that show in `area`; a row is a line of
 /// the input and the chars `start..end` of it that show. A chip that the wrap cuts has a place in
 /// each of its rows.
-pub(crate) fn chip_rects(area: Rect, rows: &[(&str, usize, usize)]) -> Vec<(Rect, String)> {
+pub(in crate::core) fn chip_rects(
+    area: Rect,
+    rows: &[(&str, usize, usize)],
+) -> Vec<(Rect, String)> {
     let width = |cs: &[char]| {
         cs.iter()
             .map(|c| {
@@ -57,7 +60,7 @@ pub(crate) fn chip_rects(area: Rect, rows: &[(&str, usize, usize)]) -> Vec<(Rect
 }
 
 /// The places of the chips of the transcript on the screen: the rows from `start` show in `body`.
-pub(crate) fn transcript_chip_rects(
+pub(in crate::core) fn transcript_chip_rects(
     chips: &[(usize, u16, u16, String)],
     body: Rect,
     start: usize,
@@ -84,7 +87,12 @@ pub(crate) fn transcript_chip_rects(
 
 /// The tool `[x] open document` or `[ ] open document` under the chat input, in the color of the
 /// cursor while the cursor is on it; its place for the mouse (TOOLS-1, TOOLS-10).
-pub(crate) fn draw_doc_line(f: &mut Frame, app: &App, t: &Theme, area: Rect) -> Option<Rect> {
+pub(in crate::core) fn draw_doc_line(
+    f: &mut Frame,
+    app: &App,
+    t: &Theme,
+    area: Rect,
+) -> Option<Rect> {
     let on = tools::doc_line(app)?;
     let (mark, color) = if on { ("[x]", t.acc) } else { ("[ ]", t.dim) };
     let text = if tools::cursor(app) == Some(0) {
@@ -144,7 +152,13 @@ pub(super) fn chip_view_rect(app: &App, chat: Rect) -> Option<Rect> {
 }
 
 /// The chip window in the area `r` of its layer.
-pub(crate) fn draw_chip_view(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, r: Rect) {
+pub(in crate::core) fn draw_chip_view(
+    f: &mut Frame,
+    app: &App,
+    fr: &mut Cache,
+    t: &Theme,
+    r: Rect,
+) {
     let (agent, n) = (query::agent(app), side_info::input_slot(app));
     let Some(v) = agent.chip_window(n).filter(|_| !r.is_empty()) else {
         return;
@@ -209,7 +223,7 @@ fn fit_label(label: &str, cells: usize) -> String {
 
 /// The cells of the text of the chip window on the screen: its width and its height; None when
 /// it has no place (CLAUDE-50).
-pub(crate) fn chip_view_cells(app: &App) -> Option<(usize, usize)> {
+pub(in crate::core) fn chip_view_cells(app: &App) -> Option<(usize, usize)> {
     let lay = super::layout(app, Pass::Front);
     let r = lay
         .layers

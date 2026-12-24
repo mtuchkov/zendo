@@ -10,13 +10,13 @@ use chips::{chip_inks, chip_places, message_pieces};
 use std::borrow::Cow;
 
 /// The shell blocks of a thread: their first row, the row after them, their command.
-pub(crate) type Blocks = Vec<(usize, usize, String)>;
+pub(in crate::core) type Blocks = Vec<(usize, usize, String)>;
 /// The chips of the messages of the user: the row, the first column, the width, and the text in
 /// the marks of the chip (CLAUDE-63).
-pub(crate) type MessageChips = Vec<(usize, u16, u16, String)>;
+pub(in crate::core) type MessageChips = Vec<(usize, u16, u16, String)>;
 
 /// The play button of a shell block: green, at the right end of its first row (TERM-8).
-pub(crate) const PLAY: &str = "▶";
+pub(in crate::core) const PLAY: &str = "▶";
 
 /// The rows of one item with no theme, and the places in them.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -50,7 +50,7 @@ pub fn chat_doc(items: Option<&Items>, i: usize) -> u64 {
 }
 
 /// The rows of an item at the width `w`. The row of a run of tools keeps a place for its time.
-pub(crate) fn item_inked(it: &Item, w: usize) -> ItemInks {
+pub(in crate::core) fn item_inked(it: &Item, w: usize) -> ItemInks {
     let dim = Ink::of(Hue::Dim);
     let rows = |rows| ItemInks {
         rows,
@@ -100,7 +100,7 @@ pub(crate) fn item_inked(it: &Item, w: usize) -> ItemInks {
 }
 
 /// The question in a message that zendo sent: a replayed message has the context before it.
-pub(crate) fn question_of(s: &str) -> &str {
+pub(in crate::core) fn question_of(s: &str) -> &str {
     s.rsplit_once("\nQuestion: ")
         .map(|(_, q)| q)
         .or_else(|| s.strip_prefix("Question: "))
@@ -110,7 +110,7 @@ pub(crate) fn question_of(s: &str) -> &str {
 /// A message of the user: a block of the selection color, with `›` in the accent color; and the
 /// places of its chips: each `⟦…⟧` shows as a chip with a label from its text (CLAUDE-62,
 /// CLAUDE-64).
-pub(crate) fn user_inked(s: &str, w: usize) -> (Vec<Row>, MessageChips) {
+pub(in crate::core) fn user_inked(s: &str, w: usize) -> (Vec<Row>, MessageChips) {
     let (pieces, contents) = message_pieces(s, Ink::of(Hue::Fg), chip_inks());
     let mut wrapped = markdown::wrap_with(pieces, w.saturating_sub(1), " › ", "   ");
     if let Some(first) = wrapped.first_mut().and_then(|row| row.first_mut()) {
@@ -160,14 +160,14 @@ fn put_play(row: &mut Row, w: usize) {
 
 /// A message of the agent, as the view shows it after the answer of the highlight of its code.
 #[cfg(test)]
-pub(crate) use look_tests::agent_inked;
+pub(in crate::core) use look_tests::agent_inked;
 
 /// A message of the agent: markdown on the page of the chat, so that inline code and code blocks
 /// take the color of the note and stand out from the panel; with a play button on each shell
 /// block, the rows of the blocks, and the code of its fences. The rows have no colors of code: the
 /// view paints them from the cache of the view, which a command fills away from the loop (DOC-3,
 /// ASYNC-4, BUDGET-1).
-pub(crate) fn agent_laid(s: &str, w: usize) -> (Vec<Row>, Blocks, Code) {
+pub(in crate::core) fn agent_laid(s: &str, w: usize) -> (Vec<Row>, Blocks, Code) {
     let src = s.trim_end();
     let lines = markdown::plain(src);
     let r = markdown::inked_light(&lines, w);
@@ -188,7 +188,7 @@ pub(crate) fn agent_laid(s: &str, w: usize) -> (Vec<Row>, Blocks, Code) {
 
 /// The count of the rows of an item with no layout of them, when it has such a count: a message
 /// of the agent.
-pub(crate) fn count_rows(it: &Item, w: usize) -> Option<usize> {
+pub(in crate::core) fn count_rows(it: &Item, w: usize) -> Option<usize> {
     let Item::Agent(s) = it else { return None };
     Some(markdown::count_rows(&markdown::plain(s.trim_end()), w))
 }
@@ -196,12 +196,12 @@ pub(crate) fn count_rows(it: &Item, w: usize) -> Option<usize> {
 #[path = "lay_after.rs"]
 pub mod after;
 #[path = "lay_chips.rs"]
-pub(crate) mod chips;
+pub(in crate::core) mod chips;
 #[path = "lay_questions.rs"]
-pub(crate) mod questions;
+pub(in crate::core) mod questions;
 #[path = "lay_steps.rs"]
-pub(crate) mod steps;
+pub(in crate::core) mod steps;
 
 #[cfg(test)]
 #[path = "lay_look_tests.rs"]
-pub(crate) mod look_tests;
+pub(in crate::core) mod look_tests;

@@ -42,7 +42,7 @@ impl Debug for Saved {
 }
 
 /// What the start still waits for before the first document counts as seen.
-pub(crate) const NOTES: u8 = 1;
+pub(in crate::core) const NOTES: u8 = 1;
 const DISK: u8 = 2;
 
 /// The facts of the machine that the model keeps as they came.
@@ -330,7 +330,7 @@ fn place(
 /// The light model of the key hints that the runtime found on the machine, which the link tells
 /// after its light model of the names: it asks with low effort (REKEY-6). PROFILE-14: with `hints`
 /// off no key hint comes.
-pub(crate) fn hints_found(app: &mut App, cmds: &mut Commands, hints: Option<Api>) {
+pub(in crate::core) fn hints_found(app: &mut App, cmds: &mut Commands, hints: Option<Api>) {
     let hints = hints.filter(|_| !light_off(&app.cfg, "hint_models"));
     rekey::rekey_msg(
         app,
@@ -362,8 +362,8 @@ fn start_recaps(app: &mut App, cmds: &mut Commands, user: &Settings) {
 
 #[path = "new_loaded.rs"]
 mod loaded;
-pub(crate) use loaded::{knows_session, start_has_disk, start_has_notes, state_loaded};
+pub(in crate::core) use loaded::{knows_session, start_has_disk, start_has_notes, state_loaded};
 
 #[cfg(test)]
 #[path = "new_tests.rs"]
-pub(crate) mod tests;
+pub(in crate::core) mod tests;

@@ -28,7 +28,7 @@ pub fn seq_follows(app: &App) -> Option<(keys::Key, Vec<(keys::Key, &'static str
 }
 
 /// The quit key: the text of write mode is saved, and the loop ends.
-pub(crate) fn quit(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn quit(app: &mut App, cmds: &mut Commands) {
     conflict::quit(app, cmds);
 }
 
@@ -348,4 +348,4 @@ mod overlay_keys;
 
 #[path = "input_focus.rs"]
 mod focus;
-pub(crate) use focus::{focus_on, keep_focus_in, next_pane};
+pub(in crate::core) use focus::{focus_on, keep_focus_in, next_pane};

@@ -73,7 +73,7 @@ impl Find {
 
     /// The path of `p` that the rules and the query match: a note of the notes repo as `notes/…`
     /// (FIND-18, FIND-56).
-    pub(crate) fn shown(&self, p: &Path) -> String {
+    pub(in crate::core) fn shown(&self, p: &Path) -> String {
         find_member::shown_of(&self.roots.0, p)
     }
 
@@ -156,7 +156,7 @@ impl Find {
 
     /// The modes Notes, Docs and Code that take the file `p`, with the path `shown`, each with
     /// whether it takes its text too (FIND-49, FIND-51 to FIND-53).
-    pub(crate) fn modes_of(&self, p: &Path, shown: &str) -> [Option<bool>; 3] {
+    pub(in crate::core) fn modes_of(&self, p: &Path, shown: &str) -> [Option<bool>; 3] {
         find_member::modes_of(self.rules(), self.code(), &self.roots.1, p, shown)
     }
 

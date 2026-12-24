@@ -61,7 +61,7 @@ pub fn delta_plan(app: &App, area: Rect) -> DeltaPlan {
     }
 }
 
-pub(crate) fn draw_delta(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
+pub(in crate::core) fn draw_delta(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     // A thin rule separates the delta from the pane on its left.
     if area.x > 0 {
         let rule: Vec<Line> = (0..area.height)

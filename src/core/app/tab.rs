@@ -11,7 +11,7 @@ mod model;
 pub use model::{Msg, TAB_PAUSE, TabRun};
 
 /// `tab` in `pane`.
-pub(crate) fn tab(app: &mut App, cmds: &mut Commands, pane: Pane) {
+pub(in crate::core) fn tab(app: &mut App, cmds: &mut Commands, pane: Pane) {
     app.tab_run.update(Msg::Tab {
         pane,
         now: app.now.instant,

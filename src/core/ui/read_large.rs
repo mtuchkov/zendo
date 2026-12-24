@@ -16,7 +16,13 @@ const LOADING: &str = "loading…";
 
 /// Draws the read view of the large document that the note pane shows, in `col`: false when the
 /// note pane shows no large document.
-pub(crate) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rect) -> bool {
+pub(in crate::core) fn draw(
+    f: &mut Frame,
+    app: &App,
+    fr: &mut Cache,
+    t: &Theme,
+    col: Rect,
+) -> bool {
     let width = usize::from(col.width);
     let Some(draw) = query::docs(app).large_draw(usize::from(col.height), width) else {
         return false;

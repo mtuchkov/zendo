@@ -14,7 +14,7 @@ use std::iter;
 const SPIN: [&str; 4] = ["·  ", "·· ", "···", " ··"];
 
 /// The second row shows: the active agent session has a side chat or a fork (ASIDE-5).
-pub(crate) fn shows(app: &App) -> bool {
+pub(in crate::core) fn shows(app: &App) -> bool {
     !query::agent(app)
         .sides()
         .of(side_info::side_session(app))
@@ -25,7 +25,7 @@ pub(crate) fn shows(app: &App) -> bool {
 /// with a spinner while its agent works and `!` while its agent asks or the fuse holds the
 /// deliveries to its fork (ASIDE-9, ASIDE-10, ASIDE-20, BOARD-37). The key of each tab; none: the
 /// thread.
-pub(crate) fn tabs(app: &App, n: usize, now: app::At) -> Vec<(String, Option<String>)> {
+pub(in crate::core) fn tabs(app: &App, n: usize, now: app::At) -> Vec<(String, Option<String>)> {
     let name = names::session_name(app, n)
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "thread".into());
@@ -55,7 +55,7 @@ fn marked(app: &App, key: &str) -> bool {
 }
 
 /// One of the tabs of agent session `n` waits for the user (ASIDE-20, BOARD-37).
-pub(crate) fn asks(app: &App, n: usize) -> bool {
+pub(in crate::core) fn asks(app: &App, n: usize) -> bool {
     n < SESSIONS
         && query::agent(app)
             .sides()
@@ -112,7 +112,7 @@ fn tab_bg(app: &App, t: &Theme, key: Option<&str>, bg: Color, now: app::At) -> C
 
 /// The second row at `row`, while the active agent session has a tab: the active tab in the accent
 /// color, the others in the second accent, a `×` on each tab but the thread (ASIDE-5, ASIDE-10).
-pub(crate) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row: Rect) {
+pub(in crate::core) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row: Rect) {
     let n = side_info::side_session(app);
     if !shows(app) || row.height == 0 {
         return;

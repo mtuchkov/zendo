@@ -6,7 +6,7 @@ use crate::core::app::query;
 use crate::core::app::side_info;
 
 /// The rows of the background area: the line, and the list while it is open.
-pub(crate) fn height(app: &App) -> u16 {
+pub(in crate::core) fn height(app: &App) -> u16 {
     query::leaving(app).height(&side_info::thread_key(app))
 }
 

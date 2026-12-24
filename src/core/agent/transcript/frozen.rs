@@ -36,7 +36,7 @@ impl Frozen {
     /// The items `items` laid at the width `w` by one cycle that counts `budget` bytes: the rows
     /// of a thread for the tests of their readers.
     #[cfg(test)]
-    pub(crate) fn laid_by(items: Items, w: usize, budget: usize) -> Frozen {
+    pub(in crate::core) fn laid_by(items: Items, w: usize, budget: usize) -> Frozen {
         Frozen {
             laid: Laid::cycled(&items, w, budget),
             items,

@@ -12,7 +12,7 @@ use crate::core::app::{events, pointer, selection};
 /// the program takes it (TERM-43), and the wheel over a program on the alternate screen is arrow
 /// keys, as many as the pointer counts for the turn (TERM-44). False: the program does not take
 /// the event, it is for zendo.
-pub(crate) fn mouse_to_program(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
+pub(in crate::core) fn mouse_to_program(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
     let over = p
         .region()
         .filter(|(region, _)| *region == Region::Panel)
@@ -50,7 +50,7 @@ pub(crate) fn mouse_to_program(app: &mut App, cmds: &mut Commands, p: &Pointed) 
 
 /// The mouse on the full screen of a session whose program does not take it: the wheel scrolls
 /// through the lines that left the screen (TERM-45), and a drag selects text (TERM-46).
-pub(crate) fn mouse_cli(app: &mut App, cmds: &mut Commands, n: usize, p: &Pointed) {
+pub(in crate::core) fn mouse_cli(app: &mut App, cmds: &mut Commands, n: usize, p: &Pointed) {
     match p.kind {
         MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
             pointer::pointer_msg(app, cmds, PointerMsg::Clear);

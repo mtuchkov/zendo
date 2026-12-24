@@ -142,7 +142,7 @@ impl Agent {
 
     /// The threads, for a unit test that builds a thread with chosen items; not in the program.
     #[cfg(test)]
-    pub(crate) fn threads_mut(&mut self) -> &mut Threads {
+    pub(in crate::core) fn threads_mut(&mut self) -> &mut Threads {
         &mut self.threads
     }
 

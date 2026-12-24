@@ -70,12 +70,12 @@ fn each_change_of_the_text_or_the_head_gives_another_key() {
 }
 
 /// The note of the tests of a change before its fit.
-pub(crate) const A: &str = "/r/docs/notes/2026-11-20-a.md";
+pub(in crate::core) const A: &str = "/r/docs/notes/2026-11-20-a.md";
 
 /// The app on a screen of `width` by `height`, with the note `path` of `body` open in read mode
 /// and the note pane in focus: the open is answered as the runtime answers it, with the blocks of
 /// the rows that the screen shows (DOC-9).
-pub(crate) fn opened(path: &str, body: &str, (width, height): (u16, u16)) -> App {
+pub(in crate::core) fn opened(path: &str, body: &str, (width, height): (u16, u16)) -> App {
     let mut app = tests::app();
     let open = PlainMsg::Library(LibraryPlain::Request(FileRequest::OpenFile(path.into())));
     let focus = Msg::Mouse(pointer::Msg::Focus(Focus::Note));
@@ -113,20 +113,20 @@ pub(crate) fn opened(path: &str, body: &str, (width, height): (u16, u16)) -> App
 }
 
 /// A key of the user with no modifier.
-pub(crate) fn key(app: &mut App, code: KeyCode) {
+pub(in crate::core) fn key(app: &mut App, code: KeyCode) {
     let key = KeyEvent::from(code);
     drop(step::update(app, Msg::Key(key), times::now()));
 }
 
 /// The fit of a change that went into the model with no message, as the runtime corrected it
 /// before its next draw: the fit, and the end of a step.
-pub(crate) fn fit_now(app: &mut App) {
+pub(in crate::core) fn fit_now(app: &mut App) {
     drop(step::run(app, fit::fit));
 }
 
 /// The rows of the screen of `app` of `width` by `height`, drawn after a message, as the loop
 /// draws it (MSG-8).
-pub(crate) fn screen(app: &mut App, (width, height): (u16, u16)) -> Vec<String> {
+pub(in crate::core) fn screen(app: &mut App, (width, height): (u16, u16)) -> Vec<String> {
     drop(step::update(app, Msg::Frame, times::now()));
     let mut term = Terminal::new(TestBackend::new(width, height)).expect("a test terminal");
     term.draw(|f| drop(fit::draw(app, f, times::now(), Decor::none())))

@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 /// An open whose answer has not come.
 #[derive(Debug)]
-pub(crate) struct Opening {
+pub(in crate::core) struct Opening {
     ticket: u64,
     path: PathBuf,
     /// Write mode starts when the document shows: a new file of the tree (FILES-19).
@@ -227,7 +227,7 @@ impl Library {
     /// Write mode starts on the document that opens: true once its answer comes. The unit tests
     /// read it.
     #[cfg(test)]
-    pub(crate) fn writes_when_open(&self) -> bool {
+    pub(in crate::core) fn writes_when_open(&self) -> bool {
         self.opening.as_ref().is_some_and(|o| o.write)
     }
 

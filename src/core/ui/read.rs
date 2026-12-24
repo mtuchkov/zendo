@@ -19,7 +19,7 @@ use std::path::Path;
 use std::rc::Rc;
 
 /// The head of a note in both modes: the title rows, the date and the tags, and the recap.
-pub(crate) fn note_head(
+pub(in crate::core) fn note_head(
     app: &App,
     note: &Facts,
     width: usize,
@@ -83,11 +83,11 @@ pub(crate) fn note_head(
 }
 
 /// The file shows as code with line numbers: it is not markdown.
-pub(crate) fn shows_code(path: &Path) -> bool {
+pub(in crate::core) fn shows_code(path: &Path) -> bool {
     code::is_code(path)
 }
 
-pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
+pub(in crate::core) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let pass = fr.pass;
     let (gut, col, code) = read_area(app, area);
     fr.text_width = col.width as usize;
@@ -141,11 +141,11 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
 }
 
 /// The rows at the top of a note in which the line of the date can be.
-pub(crate) const HEAD_ROWS: usize = 12;
+pub(in crate::core) const HEAD_ROWS: usize = 12;
 
 /// `[ → spec ]` at the right end of the line of the date of a note, in read mode and write mode,
 /// when it fits there (SPEC-1, SPEC-3). `rows`: the text of the first rows of the note.
-pub(crate) fn draw_spec_button(
+pub(in crate::core) fn draw_spec_button(
     f: &mut Frame,
     app: &App,
     fr: &mut Cache,

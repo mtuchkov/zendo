@@ -15,7 +15,7 @@ use std::path::Path;
 /// Codex of slot `n` waits for the answer whether its config trusts the hooks of zendo; each start
 /// that comes while the trust is checked or asked for waits too. Without a Codex config, zendo
 /// does not look at the trust, and Codex starts without the hooks now.
-pub(crate) fn waits(app: &mut App, cmds: &mut Commands, n: usize, prompt: Option<&str>) {
+pub(in crate::core) fn waits(app: &mut App, cmds: &mut Commands, n: usize, prompt: Option<&str>) {
     let prompt = prompt.map(str::to_string);
     trust_msg(app, cmds, TrustMsg::Wait { n, prompt });
 }
@@ -23,7 +23,7 @@ pub(crate) fn waits(app: &mut App, cmds: &mut Commands, n: usize, prompt: Option
 /// The questions of a start: after the upgrade of the top bar, the ones that it skipped (CMD-31),
 /// and the ones whose yes did not persist (CMD-33). `trust` looks at the trust of the hooks of
 /// zendo, only on a machine with a Codex home; `recipe` at the font recipe of the terminal.
-pub(crate) fn ask_at_start(
+pub(in crate::core) fn ask_at_start(
     app: &mut App,
     cmds: &mut Commands,
     (trust, recipe): (bool, bool),
@@ -36,7 +36,7 @@ pub(crate) fn ask_at_start(
 
 /// A message of the questions of the machine: their commands go to the runtime, the starts of
 /// Codex that waited start, and the `F5` terminal runs what they ask.
-pub(crate) fn trust_msg(app: &mut App, cmds: &mut Commands, msg: TrustMsg) {
+pub(in crate::core) fn trust_msg(app: &mut App, cmds: &mut Commands, msg: TrustMsg) {
     for out in app.machine.codex.update(msg) {
         match out {
             TrustOut::Ask(ask) => cmds.push(Cmd::Codex(ask)),

@@ -14,7 +14,7 @@ pub fn limit_question(app: &App) -> Option<String> {
 }
 
 /// A message of the question: a command goes into the first free terminal, typed and not run.
-pub(crate) fn watch_limit_msg(app: &mut App, cmds: &mut Commands, msg: LimitMsg) {
+pub(in crate::core) fn watch_limit_msg(app: &mut App, cmds: &mut Commands, msg: LimitMsg) {
     for out in app.watch_limit.update(msg, app.now.instant) {
         match out {
             // With every terminal busy, the command shows in the status bar instead.

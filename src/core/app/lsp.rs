@@ -13,12 +13,12 @@ use crate::core::shared::lsp::shows::Shows;
 use crate::core::shared::settings::Settings;
 
 /// The code group with the servers of the languages of `[lsp]` of the config `user`.
-pub(crate) fn of_config(user: &Settings) -> CodeNav {
+pub(in crate::core) fn of_config(user: &Settings) -> CodeNav {
     CodeNav::new(languages(&user.lsp))
 }
 
 /// The checkout of agent session `n`: its worktree, or the main checkout while it has none.
-pub(crate) fn checkout_of(app: &App, n: usize) -> PathBuf {
+pub(in crate::core) fn checkout_of(app: &App, n: usize) -> PathBuf {
     app.docs
         .worktree_of(n)
         .map_or_else(|| app.cfg.root.clone(), |wt| app.cfg.root.join(wt))
@@ -26,7 +26,7 @@ pub(crate) fn checkout_of(app: &App, n: usize) -> PathBuf {
 
 /// The end of each step: the servers follow the active checkout, the document and the text of the
 /// note pane, and the time.
-pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn follow(app: &mut App, cmds: &mut Commands) {
     code_nav::follow(app, cmds);
     let seen = seen(app);
     let asked = code_msg(app, cmds, seen).asked;
@@ -59,7 +59,7 @@ fn seen(app: &App) -> Msg {
 
 /// The server of the document of the note pane is ready: it is not in its first indexing (NAV-15,
 /// NAV-40).
-pub(crate) fn ready(app: &App) -> bool {
+pub(in crate::core) fn ready(app: &App) -> bool {
     app.docs
         .library_view()
         .current
@@ -83,11 +83,11 @@ pub fn shows(app: &App) -> Option<Shows> {
 }
 
 /// The time of the next timed change of the servers.
-pub(crate) fn wake_at(app: &App) -> Option<Instant> {
+pub(in crate::core) fn wake_at(app: &App) -> Option<Instant> {
     app.codenav.wake_at(app.now.instant)
 }
 
 /// The tab row shows a server that reads the code: its animation moves (NAV-4, VIEW-9).
-pub(crate) fn animates(app: &App) -> bool {
+pub(in crate::core) fn animates(app: &App) -> bool {
     matches!(shows(app), Some(Shows::Reading { .. }))
 }

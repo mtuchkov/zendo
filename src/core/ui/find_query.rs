@@ -57,7 +57,13 @@ pub(super) fn draw_query_line(f: &mut Frame, app: &App, fr: &mut Cache, t: &Them
 
 /// `[.*]` at the right end of a query line: the accent color while on, the error color for an
 /// expression that does not compile (FIND-44, FIND-46, FILES-67). Returns its area, for the mouse.
-pub(crate) fn draw_regex_button(f: &mut Frame, on: bool, bad: bool, t: &Theme, row: Rect) -> Rect {
+pub(in crate::core) fn draw_regex_button(
+    f: &mut Frame,
+    on: bool,
+    bad: bool,
+    t: &Theme,
+    row: Rect,
+) -> Rect {
     let fg = if bad {
         t.del
     } else if on {

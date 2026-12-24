@@ -7,7 +7,7 @@ use crate::core::app::{cli, events, info, undo};
 use crate::keys::{ChatAct, GlobalAct, Pane, SessionAct};
 
 /// The waiting view is on the thread `key`.
-pub(crate) fn holds(app: &App, key: &str) -> bool {
+pub(in crate::core) fn holds(app: &App, key: &str) -> bool {
     app.agent
         .hold()
         .is_some_and(|h| cli::key_of_slot(app, h.n()) == key)
@@ -31,7 +31,7 @@ pub fn hold_line(app: &App) -> String {
 
 /// A key in the waiting view: `ctrl-o`, the leave key, the keys of the sessions and the terminal;
 /// no other key goes anywhere (HANDOFF-4, HANDOFF-9, HANDOFF-10).
-pub(crate) fn key_hold(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
+pub(in crate::core) fn key_hold(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     if app.keys.get::<ChatAct>(&k) == Some(ChatAct::Handoff) {
         count::did(app, cmds, Pane::Chat, "handoff");
         return events::agent_msg(app, cmds, agent::Msg::Hold(HoldMsg::Again(app.now.instant)));

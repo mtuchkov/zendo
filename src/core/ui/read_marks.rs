@@ -6,7 +6,7 @@ use crate::core::app::SPEC_BUTTON;
 
 /// `[ → spec ]` at the right end of the row of `rows` that starts with `date`, when it fits there.
 /// `scroll`: the first row of the note on the screen.
-pub(crate) fn spec_button_on(
+pub(in crate::core) fn spec_button_on(
     f: &mut Frame,
     fr: &mut Cache,
     t: &Theme,

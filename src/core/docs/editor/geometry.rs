@@ -66,7 +66,7 @@ impl Document {
     /// of the document of before stay where they are the same: an edit renders up to the end of the
     /// rows that must be current, and the same key makes each block of those rows current (DOC-10,
     /// DOC-25).
-    pub(crate) fn update(before: Option<Document>, change: Change) -> Document {
+    pub(in crate::core) fn update(before: Option<Document>, change: Change) -> Document {
         let Change {
             key,
             path,
@@ -105,14 +105,22 @@ impl Document {
     /// Read mode of the text that the editor `editor` of the note pane holds, as `update`: the
     /// editor names the lines that changed since the version of the blocks, as in write mode, and
     /// no other line is compared or copied (DOC-1, BUDGET-1).
-    pub(crate) fn held(before: Option<Document>, change: Change, editor: &Editor) -> Document {
+    pub(in crate::core) fn held(
+        before: Option<Document>,
+        change: Change,
+        editor: &Editor,
+    ) -> Document {
         Self::changed(before, Text::Held(editor), change)
     }
 
     /// The document `path` with the lines of the editor `editor` at `width`, as `update`: when the
     /// blocks are of an earlier version of the editor, the editor names the lines that changed
     /// since, and no other line is compared or copied (DOC-7, BUDGET-1).
-    pub(crate) fn written(before: Option<Document>, change: Change, editor: &Editor) -> Document {
+    pub(in crate::core) fn written(
+        before: Option<Document>,
+        change: Change,
+        editor: &Editor,
+    ) -> Document {
         Self::changed(before, Text::Editor(editor), change)
     }
 
@@ -231,7 +239,7 @@ impl Document {
 
     /// Write mode: the document with the live block of the cursor line `cursor`, with that line as
     /// source when `raw` (DOC-7, MODEL-7).
-    pub(crate) fn with_live(mut self, at: (usize, bool)) -> Document {
+    pub(in crate::core) fn with_live(mut self, at: (usize, bool)) -> Document {
         self.relive(Some(at));
         self
     }
@@ -255,7 +263,7 @@ impl Document {
 
     /// The document `path` with the blocks that its open made: its geometry comes with the first
     /// change, which finds the blocks the same (DOC-9).
-    pub(crate) fn of(path: PathBuf, kept: Kept) -> Document {
+    pub(in crate::core) fn of(path: PathBuf, kept: Kept) -> Document {
         Document {
             path,
             kept,

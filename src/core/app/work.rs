@@ -16,18 +16,18 @@ pub mod review;
 #[path = "work_title.rs"]
 mod title;
 
-pub(crate) use meta::ask_for_meta;
-pub(crate) use meta::{ask_meta, meta_done, meta_write};
-pub(crate) use names::{name_at, named, names_said};
-pub(crate) use recap::{
+pub(in crate::core) use meta::ask_for_meta;
+pub(in crate::core) use meta::{ask_meta, meta_done, meta_write};
+pub(in crate::core) use names::{name_at, named, names_said};
+pub(in crate::core) use recap::{
     agent_settle, keep_recap, recap_asked, recap_at, recap_auto, start_recap, title_job_answered,
 };
 pub use review::{
     REVIEW_CHORD, REVIEW_LINES, Review, Reviews, drop_old_review, parse_review, review_key,
     review_of,
 };
-pub(crate) use review::{review_hint, review_now, start_review};
-pub(crate) use title::{title_answered, title_on_close, titles_said};
+pub(in crate::core) use review::{review_hint, review_now, start_review};
+pub(in crate::core) use title::{title_answered, title_on_close, titles_said};
 
 use crate::core::agent::jobs::RecapJob;
 use crate::core::agent::{jobs, recaps};
@@ -170,7 +170,7 @@ fn worktree_base(app: &App, rel: &str) -> Option<String> {
 
 /// The model asks for the open document in git HEAD, which the work takes while the delta pane
 /// shows: once for a document, and again after each look at the disk.
-pub(crate) fn ask_delta_head(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn ask_delta_head(app: &mut App, cmds: &mut Commands) {
     let Some(rel) = app.docs.library_view().current.map(|p| info::rel(app, p)) else {
         return;
     };
@@ -180,7 +180,7 @@ pub(crate) fn ask_delta_head(app: &mut App, cmds: &mut Commands) {
 /// The work asks for the text of `rel` at the base of the delta, when it did not ask yet, in the
 /// repository of zendo with the base of the worktree that the user chose for the checkout of the
 /// file (WORK-14).
-pub(crate) fn ask_head_of(app: &mut App, cmds: &mut Commands, rel: String) {
+pub(in crate::core) fn ask_head_of(app: &mut App, cmds: &mut Commands, rel: String) {
     let chosen = tree::base_of(app, cmds, checkout_of(&rel));
     work_msg(
         app,
@@ -246,19 +246,19 @@ fn delta_told(app: &mut App, cmds: &mut Commands, label: &str, d: &str) {
 
 /// A look at the disk may have changed the file of the delta in git: the next step asks for its
 /// base again.
-pub(crate) fn head_again(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn head_again(app: &mut App, cmds: &mut Commands) {
     work_msg(app, cmds, work::Msg::HeadAgain);
 }
 
 /// The user chose another base of a worktree: the delta reads its base again (WORK-16).
-pub(crate) fn base_moved(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn base_moved(app: &mut App, cmds: &mut Commands) {
     work_msg(app, cmds, work::Msg::BaseMoved);
 }
 
 /// The model lays the rows of each recap that a head of a note shows, before the fit lays the
 /// heads: the note on the screen, in read mode and in write mode, and the note of the preview of
 /// find, each at its width. The view takes the rows and renders none (VIEW-4, S81-121).
-pub(crate) fn lay_recaps(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn lay_recaps(app: &mut App, cmds: &mut Commands) {
     use crate::core::docs::editor::Pass;
     if !app.state.show_recap {
         return;
@@ -298,14 +298,14 @@ pub(crate) fn lay_recaps(app: &mut App, cmds: &mut Commands) {
 }
 
 /// A message of the work, through the docs group.
-pub(crate) fn work_msg(app: &mut App, cmds: &mut Commands, msg: work::Msg) {
+pub(in crate::core) fn work_msg(app: &mut App, cmds: &mut Commands, msg: work::Msg) {
     files_apply::docs_msg(app, cmds, docs::Msg::Work(msg));
 }
 
 /// What the delta and the visit tell the root: the focus follows the pane, a command of the work
 /// goes to the runtime in the order of the step, a visit that counted is kept, and the changes of
 /// the note go to the chat (COMP-3).
-pub(crate) fn work_said(app: &mut App, cmds: &mut Commands, out: work::Out) {
+pub(in crate::core) fn work_said(app: &mut App, cmds: &mut Commands, out: work::Out) {
     use crate::core::docs::work::Out;
     match out {
         Out::Open(open) => app.focus = if open { Focus::Delta } else { Focus::Note },

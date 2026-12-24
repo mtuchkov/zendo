@@ -3,7 +3,7 @@ use super::{App, Line, Modifier, Span, Style, Theme, markdown};
 use crate::core::app::query;
 
 /// The title of a note, bold, wrapped to the width.
-pub(crate) fn title_rows(title: &str, width: usize, t: &Theme) -> Vec<Line<'static>> {
+pub(in crate::core) fn title_rows(title: &str, width: usize, t: &Theme) -> Vec<Line<'static>> {
     markdown::wrap(
         vec![Span::styled(
             title.to_string(),

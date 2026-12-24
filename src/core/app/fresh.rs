@@ -14,7 +14,7 @@ pub fn strip_new(q: &str) -> Option<&str> {
 
 /// The thread of `key` ends: the next question starts a new Claude session, and the name of
 /// the old one goes (HISTORY-2, NAMES-4).
-pub(crate) fn fresh_thread(app: &mut App, cmds: &mut Commands, key: &str) {
+pub(in crate::core) fn fresh_thread(app: &mut App, cmds: &mut Commands, key: &str) {
     forget_thread(app, cmds, key);
     events::agent_msg(
         app,
@@ -28,7 +28,12 @@ pub(crate) fn fresh_thread(app: &mut App, cmds: &mut Commands, key: &str) {
 
 /// `/new`: a new thread, then its text, if it has some. The questions that wait for the end of
 /// the turn wait in the new thread (HISTORY-8, HISTORY-9, HISTORY-10).
-pub(crate) fn dispatch_fresh(app: &mut App, cmds: &mut Commands, key: String, out: Outgoing) {
+pub(in crate::core) fn dispatch_fresh(
+    app: &mut App,
+    cmds: &mut Commands,
+    key: String,
+    out: Outgoing,
+) {
     forget_thread(app, cmds, &key);
     events::agent_msg(
         app,

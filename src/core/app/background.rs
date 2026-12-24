@@ -39,7 +39,7 @@ fn exec_step(t: &Thread, at: Instant, running: bool) -> Option<Instant> {
 
 /// The runtime scans the process tree once a second, only while a command can have gone to
 /// the background (ADR 0023): the subscription exists then, with the groups of the list.
-pub(crate) fn background_sub(app: &App) -> Option<Sub> {
+pub(in crate::core) fn background_sub(app: &App) -> Option<Sub> {
     let pgids = app.leaving.pgids();
     let wanted = scan_wanted(
         app.agent.threads().values(),

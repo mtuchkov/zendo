@@ -39,7 +39,7 @@ pub fn session_path(app: &App, p: &Path) -> PathBuf {
 
 /// The checkout of agent session `session` holds the file `p`: its worktree, or the main checkout
 /// while it has none; a file outside the repo is in each of them.
-pub(crate) fn holds(app: &App, session: usize, p: &Path) -> bool {
+pub(in crate::core) fn holds(app: &App, session: usize, p: &Path) -> bool {
     let Some(doc) = doc_rel(app, p) else {
         return true;
     };
@@ -66,7 +66,7 @@ pub fn new_note_path(app: &App, title: &str) -> PathBuf {
 /// thread stay with that note: a new note gets a different name (NOTE-35). The old name of a
 /// note whose move waits for its answer is taken too: the runtime still sends its writes to the
 /// moved note (S76-30).
-pub(crate) fn name_known(app: &App, path: &Path) -> bool {
+pub(in crate::core) fn name_known(app: &App, path: &Path) -> bool {
     let (rel, state) = (info::rel(app, path), &app.state);
     app.docs.moves_from(path)
         || app.docs.has_log(&rel)
@@ -82,7 +82,7 @@ pub fn doc_missing(app: &App) -> bool {
 
 /// After a change of the agent session: the last document of that session, else the open
 /// document, in the version of that session (FILES-39, FILES-41, FILES-50, FILES-51).
-pub(crate) fn follow_session(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn follow_session(app: &mut App, cmds: &mut Commands) {
     if open_session_doc(app, cmds) {
         return;
     }
@@ -124,7 +124,7 @@ fn open_session_doc(app: &mut App, cmds: &mut Commands) -> bool {
 /// A file on the screen is the last document of the active session, and in read mode the place
 /// in it too. The state file changes with a new document; the place goes to it with the next
 /// save (FILES-50, FILES-52, FILES-54).
-pub(crate) fn track_session_doc(app: &mut App, cmds: &mut Commands, p: &Path) {
+pub(in crate::core) fn track_session_doc(app: &mut App, cmds: &mut Commands, p: &Path) {
     // A document without a file is the last document of no session; the document of the session
     // that the user left is not the one of this session before the screen follows (TABS-3).
     if app.docs.body_of(p).is_none() || app.docs.follows() {
@@ -153,7 +153,7 @@ pub(crate) fn track_session_doc(app: &mut App, cmds: &mut Commands, p: &Path) {
 /// A rename or a move in zendo: the sessions whose last document it was keep it (FILES-53), and
 /// their tabs follow it (TABS-14). Only a session whose checkout holds the file had it: the file
 /// of the same name in another checkout did not move (B4A-1).
-pub(crate) fn rename_session_docs(app: &mut App, old: &Path, new: &Path) {
+pub(in crate::core) fn rename_session_docs(app: &mut App, old: &Path, new: &Path) {
     let moved = app.cfg.root.join(old);
     let known = app
         .state
@@ -176,7 +176,7 @@ pub(crate) fn rename_session_docs(app: &mut App, old: &Path, new: &Path) {
 }
 
 /// `m` or `u` in read mode: show the other version, or note one more auto-repeat of the key.
-pub(crate) fn peek_at(app: &mut App, cmds: &mut Commands, other: Other) {
+pub(in crate::core) fn peek_at(app: &mut App, cmds: &mut Commands, other: Other) {
     // The note of the document in the last commit of `main`, or in the main checkout on disk
     // (FILES-48): the runtime reads it.
     let doc = app
@@ -202,7 +202,7 @@ pub(crate) fn peek_at(app: &mut App, cmds: &mut Commands, other: Other) {
 }
 
 /// The other version came, for the key that is still held.
-pub(crate) fn peeked(
+pub(in crate::core) fn peeked(
     app: &mut App,
     cmds: &mut Commands,
     other: Other,
@@ -220,7 +220,7 @@ pub(crate) fn peeked(
 
 /// `peek_key`; a key that ended a peek has the rows of the version that shows again in the model
 /// before it moves in them (DOC-2, FILES-45).
-pub(crate) fn peek_key_fit(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
+pub(in crate::core) fn peek_key_fit(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
     let (up, ended) = peek_key(app, cmds, k);
     if up {
         return true;
@@ -244,12 +244,12 @@ fn peek_key(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> (bool, bool) {
 }
 
 /// The time at which the held key counts as up, when no auto-repeat comes before.
-pub(crate) fn peek_ends_at(app: &App) -> Option<Instant> {
+pub(in crate::core) fn peek_ends_at(app: &App) -> Option<Instant> {
     app.docs.library_view().peek_ends
 }
 
 /// No auto-repeat of the held key came for a while: it is up (FILES-46).
-pub(crate) fn peek_tick(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn peek_tick(app: &mut App, cmds: &mut Commands) {
     library::peek_tick(app, cmds);
 }
 
@@ -264,13 +264,13 @@ fn session_doc(app: &App) -> Option<(PathBuf, LastDoc)> {
 
 /// The key of a document in the state: its path in the repo without the worktree, else its
 /// whole path.
-pub(crate) fn doc_key(app: &App, p: &Path) -> String {
+pub(in crate::core) fn doc_key(app: &App, p: &Path) -> String {
     let p = in_repo(app, p);
     doc_rel(app, &p).unwrap_or_else(|| p.display().to_string())
 }
 
 /// The path `p` in the repository, with no `.` and no `name/..` (TABS-6, TABS-21).
-pub(crate) fn in_repo(app: &App, p: &Path) -> PathBuf {
+pub(in crate::core) fn in_repo(app: &App, p: &Path) -> PathBuf {
     lexical(&app.cfg.root.join(p))
 }
 

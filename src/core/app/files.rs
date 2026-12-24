@@ -33,7 +33,7 @@ pub fn reload(app: &mut App, cmds: &mut Commands) {
 /// the text of the open document goes on. A file that a second zendo writes now keeps the text
 /// that the library has, as a file whose write waits (S71-23).
 #[cfg(test)]
-pub(crate) fn notes_loaded(
+pub(in crate::core) fn notes_loaded(
     app: &mut App,
     cmds: &mut Commands,
     ticket: Ticket,
@@ -57,7 +57,7 @@ pub(crate) fn notes_loaded(
 
 /// Put the reader where `place` says, now or when the text of the open document comes: a
 /// file from outside the notes is read first (DOC-9).
-pub(crate) fn when_open(app: &mut App, cmds: &mut Commands, place: Place) {
+pub(in crate::core) fn when_open(app: &mut App, cmds: &mut Commands, place: Place) {
     files_open::when_open(app, cmds, place);
     files_open::place_when_open(app, cmds);
 }
@@ -113,7 +113,7 @@ pub fn save(app: &mut App, cmds: &mut Commands) {
 }
 
 /// Write the text of the editor to its file. A new note gets its file name from the title.
-pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn write_note(app: &mut App, cmds: &mut Commands) {
     // PROFILE-16: the float with the notes off writes no note.
     if float::notes_off(app) {
         return;
@@ -181,7 +181,7 @@ pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
 
 /// Ask for the write of `body` to the document `path`. The list of the documents has the
 /// text at once; the command holds what the file had before (WRITE-13).
-pub(crate) fn write_doc(app: &mut App, cmds: &mut Commands, path: PathBuf, body: String) {
+pub(in crate::core) fn write_doc(app: &mut App, cmds: &mut Commands, path: PathBuf, body: String) {
     files_apply::docs_msg(
         app,
         cmds,
@@ -195,7 +195,7 @@ pub(crate) fn write_doc(app: &mut App, cmds: &mut Commands, path: PathBuf, body:
 
 /// A job of zendo gave the document `path` the text `body`: the model has it at once, and
 /// an editor that holds the document takes it as a change from outside (SPEC-7, UNDO-13).
-pub(crate) fn change_doc(app: &mut App, cmds: &mut Commands, path: PathBuf, body: String) {
+pub(in crate::core) fn change_doc(app: &mut App, cmds: &mut Commands, path: PathBuf, body: String) {
     files_apply::docs_msg(
         app,
         cmds,
@@ -219,7 +219,7 @@ pub fn finish_write(app: &mut App, cmds: &mut Commands) {
 /// Ask for a look at the disk now: an event of the user needs the facts of this moment. The
 /// changes made outside zendo (Claude Code, git pull, another editor) come by themselves: the
 /// disk is a subscription (`sub::subscriptions`).
-pub(crate) fn look_now(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn look_now(app: &mut App, cmds: &mut Commands) {
     // The look asks about each path that the screen names now.
     let named = branch::named_paths(app);
     app_library::watch(app, cmds, named);
@@ -230,7 +230,7 @@ pub(crate) fn look_now(app: &mut App, cmds: &mut Commands) {
 
 /// A look at the disk beside the documents, with the notes folder, the open document and the
 /// number of the last look: the source of the disk looks with it (SUB-3).
-pub(crate) fn look(app: &App, branches: Vec<PathBuf>) -> Look {
+pub(in crate::core) fn look(app: &App, branches: Vec<PathBuf>) -> Look {
     let files = app.docs.library_view();
     let (notes, open) = (files.notes_dir.to_path_buf(), files.current.cloned());
     Look {
@@ -250,7 +250,7 @@ pub(crate) fn look(app: &App, branches: Vec<PathBuf>) -> Look {
 /// the disk takes too: the next look of the source is new to it, so a change after this look still
 /// comes (SUB-3). The look asks each branch that the source asks under that number, not only the
 /// unknown ones, so the two ask one question under one number (TICKET-1).
-pub(crate) fn look_for_new_paths(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn look_for_new_paths(app: &mut App, cmds: &mut Commands) {
     let wanted = branch::branch_paths(app);
     let unknown = app_library::branches(app, cmds, wanted.clone());
     let named = branch::named_paths(app);
@@ -286,4 +286,4 @@ pub fn open_file(app: &mut App, cmds: &mut Commands, path: PathBuf) {
 
 #[path = "files_news.rs"]
 mod news;
-pub(crate) use news::{library_news, seen_changed, settle, writes_news};
+pub(in crate::core) use news::{library_news, seen_changed, settle, writes_news};

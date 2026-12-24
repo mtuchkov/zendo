@@ -147,7 +147,7 @@ fn start_drag(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
 }
 
 /// The drag of the pane edge gives `pane` the width `w`, within its bounds.
-pub(crate) fn drag_to(app: &mut App, pane: Focus, w: i32) {
+pub(in crate::core) fn drag_to(app: &mut App, pane: Focus, w: i32) {
     let Some(key) = pane_key(pane) else { return };
     let max = max_width(app, pane);
     app.state

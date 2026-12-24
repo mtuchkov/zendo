@@ -16,7 +16,7 @@ use crate::text::session_ids as ids;
 
 /// Send `msgs` to session `r` as one question: to Claude Code while it runs, else to the
 /// current thread of the chat, which opens if no agent runs (BOARD-2, BOARD-9, SESSIONS-4).
-pub(crate) fn board_send(app: &mut App, cmds: &mut Commands, r: usize, msgs: &[Msg]) {
+pub(in crate::core) fn board_send(app: &mut App, cmds: &mut Commands, r: usize, msgs: &[Msg]) {
     let shown = msgs
         .iter()
         .map(|m| label(m, &zendo_name(app, m.from).unwrap_or_default()))

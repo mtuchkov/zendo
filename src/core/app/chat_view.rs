@@ -268,16 +268,16 @@ impl ChatView {
 }
 
 #[path = "chat_follow.rs"]
-pub(crate) mod follow;
+pub(in crate::core) mod follow;
 #[path = "frozen.rs"]
-pub(crate) mod frozen;
+pub(in crate::core) mod frozen;
 #[path = "chat_view_msg.rs"]
-pub(crate) mod msg;
+pub(in crate::core) mod msg;
 #[path = "chat_settle.rs"]
 mod settle;
 pub use msg::{Msg, Out};
 #[path = "transcript.rs"]
-pub(crate) mod transcript;
+pub(in crate::core) mod transcript;
 
 #[cfg(test)]
 #[path = "chat_view_tests.rs"]

@@ -52,7 +52,7 @@ fn served(app: &App) -> bool {
 }
 
 /// Write mode in a file whose server runs: a ctrl-click there opens a definition (NAV-1).
-pub(crate) fn writes_code(app: &App) -> bool {
+pub(in crate::core) fn writes_code(app: &App) -> bool {
     app.docs.writing() && served(app)
 }
 
@@ -130,12 +130,12 @@ fn name_range(app: &App, line: usize, column: usize) -> Option<(String, (usize, 
 
 /// The request that waits ends with no place, and its server forgets it (NAV-7). True when one
 /// waited.
-pub(crate) fn cancel(app: &mut App, cmds: &mut Commands) -> bool {
+pub(in crate::core) fn cancel(app: &mut App, cmds: &mut Commands) -> bool {
     code_msg(app, cmds, Msg::cancel()).cancelled
 }
 
 /// Where the user is and what takes the keys now (NAV-7).
-pub(crate) fn spot(app: &App) -> Spot {
+pub(in crate::core) fn spot(app: &App) -> Spot {
     let (session, doc) = link_open::here(app);
     let writes = app.docs.writing();
     let version = writes.then(|| app.docs.edit_version());
@@ -154,7 +154,7 @@ pub(crate) fn spot(app: &App) -> Spot {
 /// Each step: a request that waits ends when the user left the document, the tab or the agent
 /// session, or the mode, the float or the focus changed: a late place would end the writing of
 /// the user or take the keys of another pane (NAV-7).
-pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn follow(app: &mut App, cmds: &mut Commands) {
     search::follow(app, cmds);
     code_msg(app, cmds, Msg::follow());
     // The place where a call opened holds while its text stays (NAV-33).
@@ -170,7 +170,7 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
 /// A place opens: in the open document it is a jump; another document opens in its tab, with the
 /// cursor on the name; the way back leads to the place of the cursor now (NAV-2, NAV-3). Write
 /// mode ends first, as for a link (TABS-11).
-pub(crate) fn open(app: &mut App, cmds: &mut Commands, place: Found) {
+pub(in crate::core) fn open(app: &mut App, cmds: &mut Commands, place: Found) {
     code_msg(app, cmds, Msg::unland());
     if app.docs.writing() {
         files::finish_write(app, cmds);
@@ -189,13 +189,18 @@ pub(crate) fn open(app: &mut App, cmds: &mut Commands, place: Found) {
 }
 
 /// The layer `code` stands over the keys of `pane` now (NAV-18).
-pub(crate) fn layer(app: &App, pane: Pane) -> bool {
+pub(in crate::core) fn layer(app: &App, pane: Pane) -> bool {
     matches!(pane, Pane::Read | Pane::Write) && served(app)
 }
 
 /// A key for the pane `code`, before the keys of `pane`: `esc` cancels the request that waits
 /// (NAV-7), an action asks the server (NAV-2). True when the key did something.
-pub(crate) fn code_key(app: &mut App, cmds: &mut Commands, pane: Pane, k: &KeyEvent) -> bool {
+pub(in crate::core) fn code_key(
+    app: &mut App,
+    cmds: &mut Commands,
+    pane: Pane,
+    k: &KeyEvent,
+) -> bool {
     if !layer(app, pane) {
         return false;
     }
@@ -216,7 +221,7 @@ pub(crate) fn code_key(app: &mut App, cmds: &mut Commands, pane: Pane, k: &KeyEv
 
 /// An action of the pane `code` in `pane`, read mode or write mode: it asks the server about the
 /// name under the cursor (NAV-2), from a key or the end of a sequence (NAV-19).
-pub(crate) fn run(app: &mut App, cmds: &mut Commands, pane: Pane, act: CodeAct) {
+pub(in crate::core) fn run(app: &mut App, cmds: &mut Commands, pane: Pane, act: CodeAct) {
     count::did(app, cmds, Pane::Code, act.name());
     let kind = match act {
         CodeAct::Definition => Kind::Definition,
@@ -253,7 +258,7 @@ pub(crate) fn run(app: &mut App, cmds: &mut Commands, pane: Pane, act: CodeAct) 
 /// The layer `code` takes the key `k` over the keys of `pane`: in read mode each key (NAV-18); in
 /// write mode only a key with `ctrl` or `alt`, or a function key, that no action of `write`, of
 /// `selection` or of `global` has: write mode keeps its keys, and typing stays (Design).
-pub(crate) fn layer_takes(app: &App, pane: Pane, k: &KeyEvent) -> bool {
+pub(in crate::core) fn layer_takes(app: &App, pane: Pane, k: &KeyEvent) -> bool {
     let own = [Pane::Write, Pane::Selected, Pane::Global]
         .iter()
         .any(|p| app.keys.act(*p, k).is_some());
@@ -263,7 +268,7 @@ pub(crate) fn layer_takes(app: &App, pane: Pane, k: &KeyEvent) -> bool {
 /// A ctrl-click in read mode on the cell `(x, y)` of the text, where the press put the read cursor:
 /// a link opens (LINK-1, NAV-5); in a file whose server runs, where no link is and the pointer is
 /// on a char of the row that is no space, the definition of the name (NAV-1).
-pub(crate) fn click_read(app: &mut App, cmds: &mut Commands, x: u16, y: u16) -> bool {
+pub(in crate::core) fn click_read(app: &mut App, cmds: &mut Commands, x: u16, y: u16) -> bool {
     if !served(app) {
         return link_open::open_link_at_reader(app, cmds, NoLink::Nothing);
     }
@@ -298,7 +303,7 @@ pub(crate) fn click_read(app: &mut App, cmds: &mut Commands, x: u16, y: u16) -> 
 /// A ctrl-click in write mode on the cell `(x, y)` of the text, in a file whose server runs, on a
 /// char of the row that is no space: the editor cursor goes to the char under the pointer, and a
 /// link there opens, else the definition of the name (NAV-1, NAV-5).
-pub(crate) fn click_write(app: &mut App, cmds: &mut Commands, x: u16, y: u16) -> bool {
+pub(in crate::core) fn click_write(app: &mut App, cmds: &mut Commands, x: u16, y: u16) -> bool {
     let at = write_place(app, usize::from(x), usize::from(y)).filter(|_| writes_code(app));
     let Some((line, column)) = at else {
         return false;
@@ -340,7 +345,7 @@ fn write_place(app: &App, x: usize, y: usize) -> Option<(usize, usize)> {
 mod places;
 #[cfg(test)]
 use places::no_place;
-pub(crate) use places::{open_symbol, places};
+pub(in crate::core) use places::{open_symbol, places};
 
 #[cfg(test)]
 #[path = "code_nav_tests.rs"]

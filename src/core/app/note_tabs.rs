@@ -89,7 +89,7 @@ pub(super) fn keep_tabs(app: &mut App) {
 /// The active tab holds the document that the note pane shows, also a preview of the tree, with
 /// its place in read mode; not the float, a session on the full screen or another version
 /// (TABS-4).
-pub(crate) fn sync_active_tab(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn sync_active_tab(app: &mut App, cmds: &mut Commands) {
     // After the key of a session the screen follows at the answer of a look: until then it shows
     // the document of the session that the user left, which is no tab of this one (TABS-3).
     let Some(path) = shown_tab(app, Pass::Front).filter(|_| !app.docs.follows()) else {
@@ -122,7 +122,7 @@ pub(crate) fn sync_active_tab(app: &mut App, cmds: &mut Commands) {
 /// A document opens: where another tab holds it, that tab becomes active, at its place. The
 /// opener moves the cursor to its line after this, as find and the file of a step do (TABS-4,
 /// TABS-16).
-pub(crate) fn show_tab_of_open(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn show_tab_of_open(app: &mut App, cmds: &mut Commands) {
     let files = app.docs.library_view();
     let Some(path) = files
         .opening
@@ -183,7 +183,7 @@ pub fn open_in_tab(app: &mut App, cmds: &mut Commands, path: PathBuf, line: Opti
 }
 
 /// `global.next_tab`, `global.prev_tab` and `global.close_tab` (TABS-8, TABS-9).
-pub(crate) fn tab_action(app: &mut App, cmds: &mut Commands, act: keys::GlobalAct) {
+pub(in crate::core) fn tab_action(app: &mut App, cmds: &mut Commands, act: keys::GlobalAct) {
     use crate::keys::GlobalAct;
     match act {
         GlobalAct::NextTab => change_tab(app, cmds, TabChange::Step(1)),
@@ -194,7 +194,7 @@ pub(crate) fn tab_action(app: &mut App, cmds: &mut Commands, act: keys::GlobalAc
 
 /// A click on a tab of the tab row makes it active, on its `×` closes it; a mark of an end is
 /// the tab of the nearest hidden tab (TABS-8, TABS-18, TABS-20). True when the click hit a tab.
-pub(crate) fn click_tab(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
+pub(in crate::core) fn click_tab(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
     // The float of a new note stands over the tab row and takes the press.
     if app.docs.float_open() {
         return false;
@@ -338,7 +338,7 @@ pub fn tab_outside(app: &App, path: &str) -> bool {
 
 /// The paths of the tabs of the active session and the active index; the active tab holds the
 /// document on the screen, also before the tick writes it (TABS-4).
-pub(crate) fn tab_paths(app: &App, pass: Pass) -> (Vec<String>, usize) {
+pub(in crate::core) fn tab_paths(app: &App, pass: Pass) -> (Vec<String>, usize) {
     let core_tabs::View { mut paths, active } = tabs(app).map(Tabs::view).unwrap_or_default();
     match (shown_tab(app, pass), paths.get_mut(active)) {
         (Some(live), Some(p)) => *p = live,
@@ -355,7 +355,7 @@ pub(crate) fn tab_paths(app: &App, pass: Pass) -> (Vec<String>, usize) {
 /// (`link/..`) names another file then, and its tab says that its file is not here. A link to the
 /// file opens it again with the key that the runtime resolved for the link (LINK-2); the old
 /// keys are cleaned once, at the start that reads them.
-pub(crate) fn clean_keys(app: &App, state: &mut state::State) {
+pub(in crate::core) fn clean_keys(app: &App, state: &mut state::State) {
     let key = |path: &mut String| {
         if path.split('/').any(|part| part == "." || part == "..") {
             *path = version::doc_key(app, Path::new(path.as_str()));

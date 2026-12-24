@@ -13,7 +13,7 @@ use std::time::Instant;
 
 /// A message of the agent, as the view shows it after the answer of the highlight of its code: for
 /// a test.
-pub(crate) fn agent_inked(s: &str, w: usize) -> (Vec<Row>, Blocks) {
+pub(in crate::core) fn agent_inked(s: &str, w: usize) -> (Vec<Row>, Blocks) {
     let (rows, blocks, code) = agent_laid(s, w);
     let decor = Mutex::new(Decor::default());
     code.asks(0, 0..rows.len()).iter().for_each(|ask| {

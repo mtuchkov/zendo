@@ -13,7 +13,7 @@ use crate::core::codenav::{Msg, Out};
 /// What a message of the group gave back to the function of the root that sent it: the root
 /// measures a fact of the screen only on the out that asks for it (BUDGET-1).
 #[derive(Debug, Default)]
-pub(crate) struct Taken {
+pub(in crate::core) struct Taken {
     /// A request that the root sent went: the name of its server while it is in its first
     /// indexing, which holds the answer back (NAV-24).
     pub asked: Option<Option<String>>,
@@ -32,7 +32,7 @@ pub(crate) struct Taken {
 }
 
 /// A message of the code group, at the time of the step and where the user is now (MSG-3, NAV-7).
-pub(crate) fn code_msg(app: &mut App, cmds: &mut Commands, msg: Msg) -> Taken {
+pub(in crate::core) fn code_msg(app: &mut App, cmds: &mut Commands, msg: Msg) -> Taken {
     let mut taken = Taken::default();
     let here = spot(app);
     for out in app.codenav.update(msg, app.now.instant, &here) {

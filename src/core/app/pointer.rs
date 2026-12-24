@@ -6,7 +6,11 @@ use crate::core::app::{cmd, events, input, link_open, mouse, selection, wake};
 
 /// A message of the pointer: the root does what it tells, and gives back the answers that the
 /// caller asked for (`Lines`, `Paste`, `Dragging`).
-pub(crate) fn pointer_msg(app: &mut App, cmds: &mut Commands, msg: PointerMsg) -> Vec<PointerOut> {
+pub(in crate::core) fn pointer_msg(
+    app: &mut App,
+    cmds: &mut Commands,
+    msg: PointerMsg,
+) -> Vec<PointerOut> {
     let mut answers = Vec::new();
     for out in app.pointer.update(msg) {
         match out {
@@ -37,7 +41,7 @@ pub(crate) fn pointer_msg(app: &mut App, cmds: &mut Commands, msg: PointerMsg) -
 /// A message of the pointer from the runtime or from a test, such as the timer of the edge
 /// scroll and the text of the screen. Only the root asks the pointer for an answer (`Scrolled`,
 /// `Wheel`, `PasteText`), and it waits for it in its own call: a message from outside gets none.
-pub(crate) fn outside_msg(app: &mut App, cmds: &mut Commands, msg: PointerMsg) {
+pub(in crate::core) fn outside_msg(app: &mut App, cmds: &mut Commands, msg: PointerMsg) {
     let answers = pointer_msg(app, cmds, msg);
     debug_assert!(
         answers.is_empty(),
@@ -50,7 +54,7 @@ fn view_msg(app: &mut App, cmds: &mut Commands, msg: ViewMsg) {
 }
 
 /// The lines of a scroll event now: 3 for a wheel notch, 1 inside a fast run of events.
-pub(crate) fn scroll_lines(app: &mut App, cmds: &mut Commands) -> usize {
+pub(in crate::core) fn scroll_lines(app: &mut App, cmds: &mut Commands) -> usize {
     let answers = pointer_msg(app, cmds, PointerMsg::Scrolled(app.now.instant));
     // The pointer answers each scroll event; a wheel notch is the lines of one without a run.
     answers
@@ -67,7 +71,7 @@ pub(crate) fn scroll_lines(app: &mut App, cmds: &mut Commands) -> usize {
 
 /// The text of a paste: the text of the clipboard, else the last text that zendo copied
 /// (TEXT-2).
-pub(crate) fn paste_text(
+pub(in crate::core) fn paste_text(
     app: &mut App,
     cmds: &mut Commands,
     text: Option<String>,
@@ -83,7 +87,7 @@ pub(crate) fn paste_text(
 }
 
 /// The wheel during a drag in the transcript: true when the drag goes on (PANES-52).
-pub(crate) fn wheel_drags(app: &mut App, cmds: &mut Commands) -> bool {
+pub(in crate::core) fn wheel_drags(app: &mut App, cmds: &mut Commands) -> bool {
     let ctx = selection::pointer_context(app);
     pointer_msg(app, cmds, PointerMsg::Wheel(ctx)).contains(&PointerOut::Dragging)
 }

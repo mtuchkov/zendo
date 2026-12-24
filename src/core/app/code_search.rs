@@ -13,7 +13,13 @@ use std::path::PathBuf;
 
 /// The places of an answer of the kind `kind` about the name `name` show in the Symbols tab of the
 /// find panel (NAV-6, NAV-29).
-pub(crate) fn show(app: &mut App, cmds: &mut Commands, kind: Kind, name: &str, rows: Vec<Symbol>) {
+pub(in crate::core) fn show(
+    app: &mut App,
+    cmds: &mut Commands,
+    kind: Kind,
+    name: &str,
+    rows: Vec<Symbol>,
+) {
     let Some(from) = app.docs.library_view().current.cloned() else {
         return;
     };
@@ -40,7 +46,7 @@ pub fn title(kind: Kind, name: &str) -> String {
 
 /// A place that the server gave with no symbol, as a use: the row shows the name and the text of
 /// its line, which the protocol gives in place of a container (NAV-29).
-pub(crate) fn use_of(name: &str, place: Found) -> Symbol {
+pub(in crate::core) fn use_of(name: &str, place: Found) -> Symbol {
     Symbol {
         kind: '·',
         name: name.to_string(),
@@ -51,7 +57,7 @@ pub(crate) fn use_of(name: &str, place: Found) -> Symbol {
 }
 
 /// `code.symbols`: the find panel in its Symbols tab, whose query line takes the query (NAV-29).
-pub(crate) fn open_query(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn open_query(app: &mut App, cmds: &mut Commands) {
     let Some(from) = app.docs.library_view().current.cloned() else {
         return;
     };
@@ -61,7 +67,7 @@ pub(crate) fn open_query(app: &mut App, cmds: &mut Commands) {
 /// The tab asks for the symbols of the project for `query`, with the dependencies where `deps`,
 /// from the server of `from`: the request takes the place of the one that waits; an empty query,
 /// or no server, asks nothing and shows no row.
-pub(crate) fn ask(
+pub(in crate::core) fn ask(
     app: &mut App,
     cmds: &mut Commands,
     (query, deps, from): (String, bool, PathBuf),
@@ -77,13 +83,13 @@ pub(crate) fn ask(
 }
 
 /// The request of the Symbols tab that waits is not wanted any more (TICKET-6).
-pub(crate) fn cancel(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn cancel(app: &mut App, cmds: &mut Commands) {
     code_msg(app, cmds, Msg::cancel_symbols());
 }
 
 /// The symbols of the project came for the latest query: the tab shows them while the panel is
 /// open; an error of the server is said in the flash line.
-pub(crate) fn answered(app: &mut App, cmds: &mut Commands, answer: Answer) {
+pub(in crate::core) fn answered(app: &mut App, cmds: &mut Commands, answer: Answer) {
     let rows = match answer {
         Answer::Symbols(rows) => rows,
         Answer::Failed(why) => {
@@ -99,7 +105,7 @@ pub(crate) fn answered(app: &mut App, cmds: &mut Commands, answer: Answer) {
 
 /// `enter` on a row of the tab: the panel closes, and the place opens as a move of the history
 /// (NAV-29, NAV-36).
-pub(crate) fn open_symbol(app: &mut App, cmds: &mut Commands, row: Symbol) {
+pub(in crate::core) fn open_symbol(app: &mut App, cmds: &mut Commands, row: Symbol) {
     find::close_find(app, cmds);
     app.focus = Focus::Note;
     code_nav::open_symbol(app, cmds, row);
@@ -107,7 +113,7 @@ pub(crate) fn open_symbol(app: &mut App, cmds: &mut Commands, row: Symbol) {
 
 /// Each step: the find panel that code opened closes when the user went to another agent session:
 /// its places are of the checkout of the session that it came from (NAV-7).
-pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn follow(app: &mut App, cmds: &mut Commands) {
     find::follow_session(app, cmds);
 }
 

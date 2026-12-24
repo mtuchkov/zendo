@@ -10,7 +10,13 @@ use crate::core::shared::lsp::client::{Answer, Kind, Symbol};
 /// asked it. A place opens; more places show in the Symbols tab of the find panel (NAV-6, NAV-29);
 /// no place, or an error of the server, is said in the flash line (NAV-8). An answer that comes
 /// while the find panel is open is dropped quietly.
-pub(crate) fn places(app: &mut App, cmds: &mut Commands, kind: Kind, name: &str, answer: Answer) {
+pub(in crate::core) fn places(
+    app: &mut App,
+    cmds: &mut Commands,
+    kind: Kind,
+    name: &str,
+    answer: Answer,
+) {
     if app.overlays.has(Overlay::Find) {
         return;
     }
@@ -49,7 +55,7 @@ pub(super) fn no_place(kind: Kind) -> String {
 
 /// A symbol, a caller or a callee opens at its place, as a move of the history (NAV-36); the place
 /// of a call keeps its function, so that the next level of the calls starts there (NAV-33).
-pub(crate) fn open_symbol(app: &mut App, cmds: &mut Commands, row: Symbol) {
+pub(in crate::core) fn open_symbol(app: &mut App, cmds: &mut Commands, row: Symbol) {
     open(app, cmds, row.place.clone());
     code_msg(app, cmds, Msg::landed(row));
 }

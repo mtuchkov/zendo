@@ -15,7 +15,7 @@ use crate::keys::{Pane, SessionAct};
 /// `ctrl-o`: show the Claude Code session of the active agent session; start it first if it
 /// does not run. While the chat answers, the session view waits for the end of the turn
 /// (SESSIONS-7, HANDOFF-1).
-pub(crate) fn open_cli(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn open_cli(app: &mut App, cmds: &mut Commands) {
     if info::cli_off(app) {
         return;
     }
@@ -65,7 +65,12 @@ pub(crate) fn open_cli(app: &mut App, cmds: &mut Commands) {
 
 /// Start the Claude Code session of agent session `n` and show it; `prompt`: its first prompt
 /// (HANDOFF-5).
-pub(crate) fn start_cli(app: &mut App, cmds: &mut Commands, n: usize, prompt: Option<&str>) {
+pub(in crate::core) fn start_cli(
+    app: &mut App,
+    cmds: &mut Commands,
+    n: usize,
+    prompt: Option<&str>,
+) {
     if info::cli_off(app) {
         return;
     }
@@ -94,7 +99,7 @@ fn thread_of(app: &App, n: usize) -> Option<String> {
 
 /// A key in the session view: leave, another session, or a key for Claude Code (SESSIONS-9 to
 /// SESSIONS-11).
-pub(crate) fn key_cli(app: &mut App, cmds: &mut Commands, n: usize, k: KeyEvent) {
+pub(in crate::core) fn key_cli(app: &mut App, cmds: &mut Commands, n: usize, k: KeyEvent) {
     if app.keys.get::<SessionAct>(&k) == Some(SessionAct::Leave) {
         count::did(app, cmds, Pane::Session, "leave");
         return events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::Leave(n)));
@@ -137,7 +142,7 @@ pub(crate) fn key_cli(app: &mut App, cmds: &mut Commands, n: usize, k: KeyEvent)
 }
 
 /// Paste in the session view.
-pub(crate) fn paste_cli(app: &mut App, cmds: &mut Commands, n: usize, s: &str) {
+pub(in crate::core) fn paste_cli(app: &mut App, cmds: &mut Commands, n: usize, s: &str) {
     events::agent_msg(
         app,
         cmds,
@@ -154,7 +159,7 @@ pub(crate) fn paste_cli(app: &mut App, cmds: &mut Commands, n: usize, s: &str) {
 /// Claude Code as typed, and Claude Code queues it while it works (SESSIONS-4). Each chip goes
 /// at its place: a text as `⟦` its text `⟧`, a file as `@path`, the file of a red chip as its
 /// label (CLAUDE-57, CLAUDE-59, CLAUDE-60).
-pub(crate) fn send_to_cli(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn send_to_cli(app: &mut App, cmds: &mut Commands) {
     let n = active(app);
     let message = super::chat::take_message(app, cmds, side_info::input_slot(app));
     let Some((q, chips)) = message else { return };
@@ -205,7 +210,7 @@ pub(crate) fn send_to_cli(app: &mut App, cmds: &mut Commands) {
 
 /// Other questions of the chat of an agent session whose Claude Code session runs, such as a
 /// split or a question about the delta, do not go (SESSIONS-4). True when it says so.
-pub(crate) fn cli_blocks(app: &mut App, cmds: &mut Commands) -> bool {
+pub(in crate::core) fn cli_blocks(app: &mut App, cmds: &mut Commands) -> bool {
     // A side chat asks its fork through the agent, also while the thread runs in a terminal (ASIDE-16).
     if !app.agent.slot_runs(active(app)) || side_chats::is_side(&info::key(app)) {
         return false;
@@ -290,7 +295,7 @@ fn running_at_answer(app: &mut App, cmds: &mut Commands) -> Option<usize> {
 
 /// After each step: a quit that a step called off while it waited for the answer of the
 /// terminals leaves that answer to no quit, so the next quit asks them again (TERM-18, TICKET-1).
-pub(crate) fn quit_off(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn quit_off(app: &mut App, cmds: &mut Commands) {
     if !app.quit && app.agent.quit_waits() {
         events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::QuitOff));
     }
@@ -310,13 +315,13 @@ fn quit_now(app: &mut App, cmds: &mut Commands) -> bool {
 }
 
 #[path = "codex_hooks.rs"]
-pub(crate) mod codex_hooks;
+pub(in crate::core) mod codex_hooks;
 #[path = "codex_keys.rs"]
-pub(crate) mod codex_keys;
+pub(in crate::core) mod codex_keys;
 #[path = "cli_forks.rs"]
 mod forks;
-pub(crate) use forks::{active, cli_message, fork_slot_running, open_now, term_failed};
-pub(crate) use forks::{cli_ended, fork_slot, key_of_slot};
+pub(in crate::core) use forks::{active, cli_message, fork_slot_running, open_now, term_failed};
+pub(in crate::core) use forks::{cli_ended, fork_slot, key_of_slot};
 
 #[cfg(test)]
 #[path = "cli_tests.rs"]

@@ -35,7 +35,7 @@ pub struct ReadRows {
 }
 
 /// The row where the word after the limit is, in a list of words per row.
-pub(crate) fn over_limit(words: &[usize], limit: usize) -> Option<usize> {
+pub(in crate::core) fn over_limit(words: &[usize], limit: usize) -> Option<usize> {
     if limit == 0 {
         return None;
     }
@@ -95,7 +95,7 @@ fn line() -> impl Strategy<Value = String> {
 
 /// A code file: rust or python with comments and strings that span lines, or lines of a language
 /// that zendo does not know, with lines that wrap.
-pub(crate) fn code_file() -> impl Strategy<Value = (&'static str, Vec<String>)> {
+pub(in crate::core) fn code_file() -> impl Strategy<Value = (&'static str, Vec<String>)> {
     let rust = [
         "fn main() {",
         "}",

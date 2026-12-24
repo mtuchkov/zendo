@@ -3546,7 +3546,7 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `core::app::chat_view::frozen::Freeze.rows` (pub(super))
 - `core::app::App.agent` (pub)
 - `core::app::App.keys` (pub)
-- `core::app::wake::Wakes.large_edited` (pub(crate))
+- `core::app::wake::Wakes.large_edited` (pub(in crate::core))
 - `core::docs::base_pick::window::Window.label` (pub(super))
 - `core::docs::base_pick::window::Window.field` (pub(super))
 - `core::docs::base_pick::window::Window.branches` (pub(super))

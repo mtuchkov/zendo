@@ -64,7 +64,7 @@ impl Thread {
 
     /// The numbers of the questions that wait for an answer: the one of the turn, then the queue.
     /// A question keeps its number when it leaves the queue for the agent (RESP-1).
-    pub(crate) fn waiting(&self) -> impl Iterator<Item = usize> + '_ {
+    pub(in crate::core) fn waiting(&self) -> impl Iterator<Item = usize> + '_ {
         self.busy
             .and(self.turn)
             .into_iter()

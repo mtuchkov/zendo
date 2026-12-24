@@ -11,7 +11,12 @@ use crate::keys;
 use crate::keys::WriteAct;
 use crate::text::code;
 
-pub(crate) fn key_write(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Option<WriteAct>) {
+pub(in crate::core) fn key_write(
+    app: &mut App,
+    cmds: &mut Commands,
+    k: KeyEvent,
+    act: Option<WriteAct>,
+) {
     // A key with a modifier and no action edits as its plain key: `shift-backspace` (TEXT-1).
     let edits = |a: &WriteAct| {
         matches!(

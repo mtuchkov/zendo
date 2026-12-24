@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 impl Docs {
     /// The documents and the open one, the questions about a file: the unit tests read the model.
     #[cfg(test)]
-    pub(crate) fn files(&self) -> &Library {
+    pub(in crate::core) fn files(&self) -> &Library {
         &self.library
     }
 

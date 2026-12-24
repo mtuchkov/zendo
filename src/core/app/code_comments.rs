@@ -44,7 +44,7 @@ fn seen(app: &App) -> Msg {
 
 /// The end of each step: a text whose places the document lacks is asked for, once, while its
 /// server is ready; while its server does not run, the comments show as they are (FILES-120).
-pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn follow(app: &mut App, cmds: &mut Commands) {
     let seen = seen(app);
     code_msg(app, cmds, seen);
 }
@@ -53,7 +53,11 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
 /// the document, which takes them only for that text (FILES-119). An error of the server, as while
 /// it reads the code, shows nothing: the comments stay as they are, and the text is asked again
 /// once (FILES-120).
-pub(crate) fn answered(app: &mut App, cmds: &mut Commands, lines: Option<Vec<Range<usize>>>) {
+pub(in crate::core) fn answered(
+    app: &mut App,
+    cmds: &mut Commands,
+    lines: Option<Vec<Range<usize>>>,
+) {
     let held = app
         .docs
         .held_version()
@@ -63,7 +67,7 @@ pub(crate) fn answered(app: &mut App, cmds: &mut Commands, lines: Option<Vec<Ran
 
 /// The lines of the comments of the text `path` at `version` go to the document; with no version,
 /// its comments show as they are (FILES-119, FILES-120).
-pub(crate) fn give(
+pub(in crate::core) fn give(
     app: &mut App,
     cmds: &mut Commands,
     (path, version): (PathBuf, Option<u64>),
@@ -81,7 +85,7 @@ pub(crate) fn give(
 
 /// The char of the name of a link to a name under the char `col` of the line `line`, `text`, in a
 /// rendered comment of a file whose server runs (FILES-122).
-pub(crate) fn name_link(app: &App, line: usize, text: &str, col: usize) -> Option<usize> {
+pub(in crate::core) fn name_link(app: &App, line: usize, text: &str, col: usize) -> Option<usize> {
     let path = app.docs.read_document_path()?;
     let shown = app.docs.read_shows_comment(line) && app.codenav.serves(path);
     link_ref::name_at(text, col).filter(|_| shown)
@@ -91,7 +95,11 @@ pub(crate) fn name_link(app: &App, line: usize, text: &str, col: usize) -> Optio
 /// ends in it, when one of its lines is a line of a rendered comment: a line of a comment whole,
 /// with its marks, so that a paste into code stays valid, and a line of code from or to the end of
 /// the selection (FILES-123). With `a` at `b`, the line under the cursor.
-pub(crate) fn source_of(app: &App, a: (usize, usize), b: (usize, usize)) -> Option<String> {
+pub(in crate::core) fn source_of(
+    app: &App,
+    a: (usize, usize),
+    b: (usize, usize),
+) -> Option<String> {
     // With no document of the read view, no line shows as a comment: none.
     let note = info::note_facts(app)?;
     let (src, key) = (ui::doc_lines(app, &note), fit::shown_key(app, Pass::Front));
@@ -123,7 +131,7 @@ pub(crate) fn source_of(app: &App, a: (usize, usize), b: (usize, usize)) -> Opti
 
 /// The cells of a mouse selection: the comments need its place on the screen, not its type.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct ScreenCells {
+pub(in crate::core) struct ScreenCells {
     /// The selection is in the note.
     pub note: bool,
     /// The first cell of its region.
@@ -133,7 +141,7 @@ pub(crate) struct ScreenCells {
 }
 
 /// The source text of a mouse selection in read mode, as `source_of` (FILES-123).
-pub(crate) fn screen_source(app: &App, cells: ScreenCells) -> Option<String> {
+pub(in crate::core) fn screen_source(app: &App, cells: ScreenCells) -> Option<String> {
     let ScreenCells {
         note,
         origin,

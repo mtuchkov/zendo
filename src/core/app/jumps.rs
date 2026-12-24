@@ -18,12 +18,12 @@ fn open_key(app: &App) -> Option<String> {
 }
 
 /// The note pane shows the document `p`, in any version.
-pub(crate) fn shows(app: &App, p: &Path) -> bool {
+pub(in crate::core) fn shows(app: &App, p: &Path) -> bool {
     open_key(app).is_some_and(|key| key == version::doc_key(app, p))
 }
 
 /// The place of the read cursor in the open document: the place that a move leaves (HIST-2).
-pub(crate) fn here(app: &App) -> Option<LastDoc> {
+pub(in crate::core) fn here(app: &App) -> Option<LastDoc> {
     let path = open_key(app)?;
     // The place is in the text: it leads to the same line at each width (DOC-4).
     let open = app.docs.library_view().current.map(PathBuf::as_path);
@@ -102,7 +102,12 @@ pub(super) fn open_name(
 
 /// A link opens another document in its tab, at the line `line` from 1 if it names one: a move of
 /// the history (LINK-2, HIST-2).
-pub(crate) fn open_link(app: &mut App, cmds: &mut Commands, path: PathBuf, line: Option<u32>) {
+pub(in crate::core) fn open_link(
+    app: &mut App,
+    cmds: &mut Commands,
+    path: PathBuf,
+    line: Option<u32>,
+) {
     let (from, doc) = (here(app), version::doc_key(app, &path));
     note_tabs::open_in_tab(app, cmds, path, line);
     // Without a line the tab shows the document at its place: the place of its tab.
@@ -124,7 +129,7 @@ pub(crate) fn open_link(app: &mut App, cmds: &mut Commands, path: PathBuf, line:
 /// The file tree, find or the notes list opened the document `path` after the place `from`, at the
 /// source line `line` from 0 if one is known: a move of the history; the document that showed
 /// already is none (HIST-2).
-pub(crate) fn opened(
+pub(in crate::core) fn opened(
     app: &mut App,
     cmds: &mut Commands,
     from: Option<LastDoc>,
@@ -175,7 +180,7 @@ fn gone(app: &App) -> BTreeSet<String> {
 /// of the place before or after is active, or opens again, with the cursor and the first row where
 /// they were (HIST-3, JUMP-2, NAV-3). A document that is gone is skipped, and the flash line says
 /// so (HIST-7). False when there is no such place.
-pub(crate) fn go(app: &mut App, cmds: &mut Commands, forward: bool) -> bool {
+pub(in crate::core) fn go(app: &mut App, cmds: &mut Commands, forward: bool) -> bool {
     let (here, gone) = (here(app), gone(app));
     let TabsOut::Went(went) = tabs_msg(
         app,
@@ -222,7 +227,7 @@ pub(crate) fn go(app: &mut App, cmds: &mut Commands, forward: bool) -> bool {
 
 /// A press on the back button (JUMP-2). True when it hit the button. The float over the screen
 /// takes the press.
-pub(crate) fn click_back(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
+pub(in crate::core) fn click_back(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
     let on = p.on(&Target::JumpBack) && info::reads(app, Pass::Front) && !app.docs.float_open();
     on && go(app, cmds, false)
 }

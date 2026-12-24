@@ -18,7 +18,7 @@ pub fn agent_msg(app: &mut App, cmds: &mut Commands, msg: core_agent::Msg) {
 }
 
 /// A command for the agent: the link of the group sends it while the agent runs (ADR 0008).
-pub(crate) fn to_agent(app: &mut App, cmds: &mut Commands, cmd: agent::Cmd) {
+pub(in crate::core) fn to_agent(app: &mut App, cmds: &mut Commands, cmd: agent::Cmd) {
     agent_msg(app, cmds, core_agent::Msg::send(cmd));
 }
 
@@ -26,7 +26,7 @@ pub(crate) fn to_agent(app: &mut App, cmds: &mut Commands, cmd: agent::Cmd) {
 /// parts of the step, after the asks of the library, and the commands of the other children of
 /// the group into the step, with the cancel of an old open of a chip in its order before the new
 /// open; the other outs come back to the caller.
-pub(crate) fn agent_update(
+pub(in crate::core) fn agent_update(
     app: &mut App,
     cmds: &mut Commands,
     msg: core_agent::Msg,
@@ -199,7 +199,7 @@ fn on_exited(app: &mut App, cmds: &mut Commands, text: String) {
 
 /// The user sends a question from the chat input of the thread `key`: the mark of "say it here"
 /// that waits for its question there takes it (NOTE-27).
-pub(crate) fn say_sent(app: &mut App, cmds: &mut Commands, key: String) {
+pub(in crate::core) fn say_sent(app: &mut App, cmds: &mut Commands, key: String) {
     files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::SaySent(key)));
 }
 
@@ -225,4 +225,4 @@ fn say_withdrawn(app: &mut App, cmds: &mut Commands, key: String, ns: Vec<usize>
 
 #[path = "events_said.rs"]
 mod said;
-pub(crate) use said::agent_said;
+pub(in crate::core) use said::agent_said;

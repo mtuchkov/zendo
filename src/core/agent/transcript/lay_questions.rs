@@ -24,7 +24,7 @@ fn answer(a: &Ask, i: usize) -> String {
 }
 
 /// The rows of a question with no theme (MODEL-7).
-pub(crate) fn rows(a: &Ask, w: usize) -> Vec<Row> {
+pub(in crate::core) fn rows(a: &Ask, w: usize) -> Vec<Row> {
     let (dim, ask) = (Ink::of(Hue::Dim), Ink::of(Hue::Acc).bold());
     let mut out = Vec::new();
     for (i, q) in a.questions.iter().enumerate() {

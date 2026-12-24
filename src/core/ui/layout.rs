@@ -120,7 +120,7 @@ pub fn panes(app: &App, width: u16) -> Vec<Focus> {
     left.chain([Focus::Note]).chain(right).collect()
 }
 
-pub(crate) fn draw_left(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
+pub(in crate::core) fn draw_left(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let pass = fr.pass;
     if query::docs(app).writes_in(pass) {
         draw_write(f, app, fr, t, area);
@@ -129,7 +129,7 @@ pub(crate) fn draw_left(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     }
 }
 
-pub(crate) fn column(area: Rect, width: u16) -> Rect {
+pub(in crate::core) fn column(area: Rect, width: u16) -> Rect {
     let w = width.min(area.width.saturating_sub(4)).max(10);
     Rect {
         x: area.x + (area.width.saturating_sub(w)) / 2,
@@ -138,7 +138,7 @@ pub(crate) fn column(area: Rect, width: u16) -> Rect {
     }
 }
 
-pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
+pub(in crate::core) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let left = top_path(app, fr);
     // PROFILE-8: the profile of the agents stands first, as the badge of the pane in the status bar.
     let badge = query::cfg(app)
@@ -304,7 +304,7 @@ fn draw_top_right(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rec
     width
 }
 
-pub(crate) fn date_label(n: &Facts) -> String {
+pub(in crate::core) fn date_label(n: &Facts) -> String {
     let d = n.created.unwrap_or_else(|| n.modified.date_naive());
     let time = if n.created.is_none_or(|c| c == n.modified.date_naive()) {
         n.modified.format(" · %H:%M").to_string()

@@ -96,7 +96,7 @@ pub fn forks_of(app: &App, s: usize) -> Vec<usize> {
 /// action goes on at its answer, or waits for a second press (FORK-19, FORK-21, HISTORY-12). A
 /// new thread does not start while a fork of its session runs in its terminal, as the fork does
 /// not close then (FORK-20).
-pub(crate) fn confirm_dirty(app: &mut App, cmds: &mut Commands, then: Then) -> bool {
+pub(in crate::core) fn confirm_dirty(app: &mut App, cmds: &mut Commands, then: Then) -> bool {
     let running = then.place().and_then(|(s, _)| {
         forks_of(app, s)
             .into_iter()
@@ -137,7 +137,12 @@ pub(crate) fn confirm_dirty(app: &mut App, cmds: &mut Commands, then: Then) -> b
 /// press; else it goes on now, as a second press. An action whose thread no longer shows, as the
 /// user went to another session or tab, does not go on: what the user typed goes back into the
 /// input of its thread.
-pub(crate) fn dirty_told(app: &mut App, cmds: &mut Commands, dirty: Option<PathBuf>, then: Then) {
+pub(in crate::core) fn dirty_told(
+    app: &mut App,
+    cmds: &mut Commands,
+    dirty: Option<PathBuf>,
+    then: Then,
+) {
     if let Some((session, key)) = then
         .place()
         .filter(|(s, k)| side_info::side_session(app) != *s || info::key(app) != *k)

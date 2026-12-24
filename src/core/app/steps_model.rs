@@ -12,7 +12,7 @@ pub struct StepWait {
 
 /// A message of the read that waits.
 #[derive(Debug)]
-pub(crate) enum StepMsg {
+pub(in crate::core) enum StepMsg {
     /// A click on the file of a step, in this view.
     Click(super::View),
     /// The user went elsewhere: the read that waits ends with no answer.
@@ -23,7 +23,7 @@ pub(crate) enum StepMsg {
 
 /// What the read that waits tells.
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum StepOut {
+pub(in crate::core) enum StepOut {
     /// The ticket of the new read, and the ticket of the read that it replaces, which is
     /// cancelled (TICKET-6).
     Ticket(Ticket, Option<Ticket>),
@@ -34,7 +34,7 @@ pub(crate) enum StepOut {
 }
 
 impl StepWait {
-    pub(crate) fn update(&mut self, msg: StepMsg) -> StepOut {
+    pub(in crate::core) fn update(&mut self, msg: StepMsg) -> StepOut {
         match msg {
             StepMsg::Click(view) => {
                 let (ticket, replaced) = self.latest.start();

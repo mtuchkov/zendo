@@ -197,7 +197,7 @@ type Place = ((usize, usize), (usize, usize), Option<String>, Vec<String>);
 
 /// `ctrl-shift-s` in read mode or write mode: the arrow, the context, and the chat with the
 /// start of the sentence.
-pub(crate) fn start_say(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn start_say(app: &mut App, cmds: &mut Commands) {
     let Some(path) = super::info::active_doc(app, Pass::Front).cloned() else {
         return info::flash(app, "open a note first");
     };

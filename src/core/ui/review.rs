@@ -6,7 +6,12 @@ use crate::core::app::work::review;
 use std::iter;
 
 /// The review block under the recap: the summary, and each confusing line with why.
-pub(crate) fn review_lines(app: &App, note: &Facts, width: usize, t: &Theme) -> Vec<Line<'static>> {
+pub(in crate::core) fn review_lines(
+    app: &App,
+    note: &Facts,
+    width: usize,
+    t: &Theme,
+) -> Vec<Line<'static>> {
     let rel = info::rel(app, note.path);
     let dim = Style::new().fg(t.dim);
     let bar = Span::styled("▎ ", Style::new().fg(t.del));
@@ -71,6 +76,6 @@ pub(crate) fn review_lines(app: &App, note: &Facts, width: usize, t: &Theme) -> 
 }
 
 /// The confusing source lines of the review of the file `rel`; none without a review.
-pub(crate) fn confusing_lines(app: &App, rel: &str) -> Vec<usize> {
+pub(in crate::core) fn confusing_lines(app: &App, rel: &str) -> Vec<usize> {
     review::review_of(app, rel).map_or_else(Vec::new, |r| r.lines.iter().map(|(l, _)| *l).collect())
 }

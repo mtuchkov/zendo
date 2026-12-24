@@ -18,7 +18,7 @@ use model::{StepMsg, StepOut};
 
 /// `o` or a click on a step: open or close it; on the line of a run, all of its steps (INTER-2).
 /// True when the cursor is on a step.
-pub(crate) fn toggle_step(app: &mut App, cmds: &mut Commands) -> bool {
+pub(in crate::core) fn toggle_step(app: &mut App, cmds: &mut Commands) -> bool {
     let Some((item, step)) = step_at_cursor(app) else {
         return false;
     };
@@ -48,7 +48,7 @@ pub(crate) fn toggle_step(app: &mut App, cmds: &mut Commands) -> bool {
 
 /// A click in the transcript: on the file of a step, the file opens at its line (INTER-9); on
 /// another part of a step, the step opens or closes (INTER-2).
-pub(crate) fn click_step(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn click_step(app: &mut App, cmds: &mut Commands) {
     let (row, col) = app.agent.view().transcript().cursor();
     let Some((place, line, output)) = step_file_at(app, row, col) else {
         toggle_step(app, cmds);
@@ -92,7 +92,7 @@ pub fn open_step_file(
 /// is asked, write mode starts, the agent session changes or the chat closes. The read ends with
 /// no answer: it is cancelled, and a late answer opens nothing (TICKET-1, TICKET-7, A5R-3,
 /// A5R-10, A5R-11, A5R-20).
-pub(crate) fn drop_step_read(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn drop_step_read(app: &mut App, cmds: &mut Commands) {
     let StepOut::Cancelled(waited) = app.step_read.update(StepMsg::Cancel) else {
         return;
     };
@@ -104,7 +104,7 @@ pub(crate) fn drop_step_read(app: &mut App, cmds: &mut Commands) {
 /// The file of a step was read: it opens at its line, or the place is no file here. The answer of
 /// a click that a later click replaced, or that comes when the view of the click changed, changes
 /// nothing (TICKET-1, S81-74, A5R-40).
-pub(crate) fn step_read(
+pub(in crate::core) fn step_read(
     app: &mut App,
     cmds: &mut Commands,
     (place, line, output, ticket): (String, Option<u32>, Option<StepOutput>, Ticket),
@@ -135,7 +135,7 @@ const CHIP_LINES: usize = 200;
 
 /// `a` on a step without a selection: its title, its input and the end of its output go to the
 /// question as a chip (INTER-10). True when the cursor is on a step.
-pub(crate) fn step_to_chat(app: &mut App, cmds: &mut Commands) -> bool {
+pub(in crate::core) fn step_to_chat(app: &mut App, cmds: &mut Commands) -> bool {
     if app.agent.view().transcript().selecting() {
         return false;
     }
@@ -219,7 +219,7 @@ fn step_file_at(
 /// The view that the user sees: the agent session, the document, the mode, the pane in focus, the
 /// overlays in their order, the side panels, the view of the tree and the session view.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct View {
+pub(in crate::core) struct View {
     session: usize,
     doc: Option<PathBuf>,
     /// Write mode is on in the editor in front.

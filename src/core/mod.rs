@@ -10,5 +10,5 @@ pub mod media;
 pub mod screen;
 pub use zendo_base::core::shared;
 #[cfg(test)]
-pub(crate) mod times;
+pub(in crate::core) mod times;
 pub mod ui;

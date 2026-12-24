@@ -156,7 +156,7 @@ fn split_now(app: &App, t: &Theme, r: Rect) -> Split {
 
 /// The rows of the list of the question on the screen as it is now, for the keys that move it
 /// (S77-1, S77-3).
-pub(crate) fn conflict_list_room(app: &App) -> usize {
+pub(in crate::core) fn conflict_list_room(app: &App) -> usize {
     let t = *info::theme(app);
     split_now(
         app,

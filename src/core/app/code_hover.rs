@@ -57,12 +57,12 @@ pub fn shown(app: &App) -> Option<&Shown> {
 }
 
 /// The time at which the pause of the pointer is over (NAV-11).
-pub(crate) fn due_at(app: &App) -> Option<Instant> {
+pub(in crate::core) fn due_at(app: &App) -> Option<Instant> {
     app.codenav.hover_due_at()
 }
 
 /// The pointer moved: onto a name, off it, or onto the hover (NAV-11, NAV-14, NAV-16).
-pub(crate) fn moved(app: &mut App, cmds: &mut Commands, p: &Pointed) {
+pub(in crate::core) fn moved(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     // A terminal may tell the moves over a window with no focus: they count for nothing, and the
     // loss of the focus closed the hover already.
     if !app.sound.focused() {
@@ -84,7 +84,7 @@ pub(crate) fn moved(app: &mut App, cmds: &mut Commands, p: &Pointed) {
 
 /// The chars `from..to` of the name under the char `column` of `text`: a run of letters, digits and
 /// `_`, or the one char that is no space; none on a space or past the end of the line (NAV-11).
-pub(crate) fn word_at(text: &str, column: usize) -> Option<(usize, usize)> {
+pub(in crate::core) fn word_at(text: &str, column: usize) -> Option<(usize, usize)> {
     let chars: Vec<char> = text.chars().collect();
     let c = *chars.get(column).filter(|c| !c.is_whitespace())?;
     let word = |c: &char| c.is_alphanumeric() || *c == '_';
@@ -152,7 +152,7 @@ fn read_place(app: &App, row: usize, x: usize) -> Option<(usize, usize, String)>
 }
 
 /// `code.hover`: the hover of the name under the cursor (NAV-12). On a space, nothing.
-pub(crate) fn run(app: &mut App, cmds: &mut Commands, pane: Pane) {
+pub(in crate::core) fn run(app: &mut App, cmds: &mut Commands, pane: Pane) {
     let found = if pane == Pane::Write {
         write_cursor(app)
     } else {
@@ -204,7 +204,7 @@ fn ask(app: &mut App, cmds: &mut Commands, name: Name, place: (usize, usize)) {
 
 /// The end of each step: the hover goes where the user left its place, and a pause that is over
 /// asks its hover (NAV-11, NAV-14). With nothing to follow, the hover asks for no place.
-pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn follow(app: &mut App, cmds: &mut Commands) {
     if code_msg(app, cmds, Msg::hover_step()).locate {
         go_on(app, cmds);
     }
@@ -223,7 +223,7 @@ fn go_on(app: &mut App, cmds: &mut Commands) {
 
 /// The answer of the server: its markdown shows where it was asked; nothing, or an error, shows
 /// nothing and says nothing (NAV-15, NAV-16).
-pub(crate) fn answered(app: &mut App, cmds: &mut Commands, text: Option<String>) {
+pub(in crate::core) fn answered(app: &mut App, cmds: &mut Commands, text: Option<String>) {
     let at = here(app);
     let width = code_hover::text_size(at.width as u16, 0).0;
     let laid = text.and_then(|text| lay::lay(&text, &lang(app), width));
@@ -240,7 +240,7 @@ fn lang(app: &App) -> String {
 
 /// A key closes the hover; `esc` does nothing else while a hover shows (NAV-14). True when the key
 /// is done.
-pub(crate) fn key(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
+pub(in crate::core) fn key(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
     if k.kind == KeyEventKind::Release {
         return false;
     }
@@ -249,14 +249,14 @@ pub(crate) fn key(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
 }
 
 /// The terminal window lost the focus: the hover goes, and the pause is spent (NAV-14).
-pub(crate) fn focus(app: &mut App, cmds: &mut Commands, focused: bool) {
+pub(in crate::core) fn focus(app: &mut App, cmds: &mut Commands, focused: bool) {
     if !focused {
         code_msg(app, cmds, Msg::close_hover());
     }
 }
 
 /// A press of a button outside the hover closes it (NAV-14).
-pub(crate) fn pressed(app: &mut App, cmds: &mut Commands, p: &Pointed) {
+pub(in crate::core) fn pressed(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     if !p.on(&Target::Hover) {
         code_msg(app, cmds, Msg::close_hover());
     }
@@ -265,7 +265,13 @@ pub(crate) fn pressed(app: &mut App, cmds: &mut Commands, p: &Pointed) {
 /// The wheel: over the hover that shows it scrolls the hover, by `n` rows up or down (NAV-13);
 /// over the note pane it closes the hover, and the code scrolls (NAV-14). True when the hover took
 /// it.
-pub(crate) fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool, n: usize) -> bool {
+pub(in crate::core) fn wheel(
+    app: &mut App,
+    cmds: &mut Commands,
+    p: &Pointed,
+    up: bool,
+    n: usize,
+) -> bool {
     if let Some(at) = p.under.iter().find(|u| u.target == Target::Hover) {
         let (_, height) = code_hover::text_size(at.width, at.height);
         // A selection in the hover holds cells, whose text the scroll changes: the code group

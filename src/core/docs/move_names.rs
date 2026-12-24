@@ -116,7 +116,7 @@ impl super::Docs {
 
     /// The answer of the runtime to a move that the core asked for, under the names of the move
     /// now: a move of a folder that was answered before it took its names there (B4B-190).
-    pub(crate) fn as_now(&self, op: app::FileOp) -> app::FileOp {
+    pub(in crate::core) fn as_now(&self, op: app::FileOp) -> app::FileOp {
         use crate::core::app::FileOp;
         match op {
             FileOp::Move {

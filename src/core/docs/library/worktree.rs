@@ -24,7 +24,7 @@ pub enum TreeAct {
 }
 
 impl TreeAct {
-    pub(crate) fn name(&self) -> &'static str {
+    pub(in crate::core) fn name(&self) -> &'static str {
         match self {
             TreeAct::File(_, 'd') => "delete",
             TreeAct::File(_, 'r') => "rename",

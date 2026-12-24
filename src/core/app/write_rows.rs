@@ -8,7 +8,7 @@ use crate::core::shared::row_span::cursor_span;
 /// Up or down by `delta` rows on the screen, for a key or the wheel: the rows that the move reaches
 /// are current first (DOC-25); the move reads the spans of the screens around the view, not a wrap
 /// of the whole text (BUDGET-1).
-pub(crate) fn move_rows(app: &mut App, cmds: &mut Commands, delta: isize) {
+pub(in crate::core) fn move_rows(app: &mut App, cmds: &mut Commands, delta: isize) {
     fit::reach(app, cmds, delta);
     write_vertical(app, cmds, delta);
 }

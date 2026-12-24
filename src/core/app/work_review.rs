@@ -21,7 +21,7 @@ pub fn review_key(app: &mut App, cmds: &mut Commands) {
 }
 
 /// Ask Claude to review the open file now.
-pub(crate) fn review_now(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn review_now(app: &mut App, cmds: &mut Commands) {
     let Some(path) = info::active_doc(app, app::Pass::Front).cloned() else {
         return;
     };
@@ -78,7 +78,7 @@ pub fn drop_old_review(app: &mut App, cmds: &mut Commands) {
 }
 
 /// The first press of the review key: say that a second one asks.
-pub(crate) fn review_hint(app: &mut App) {
+pub(in crate::core) fn review_hint(app: &mut App) {
     let pane = if app.docs.writing() {
         Pane::Write
     } else {
@@ -97,7 +97,7 @@ pub(crate) fn review_hint(app: &mut App) {
 
 /// The review of `rel` starts: the agent gets the file with line numbers; with the text gone, the
 /// review does not wait.
-pub(crate) fn start_review(app: &mut App, cmds: &mut Commands, rel: String) {
+pub(in crate::core) fn start_review(app: &mut App, cmds: &mut Commands, rel: String) {
     // The text of the model: the review is of a document that was open in this run.
     let Some(text) = app
         .docs

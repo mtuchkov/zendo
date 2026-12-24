@@ -14,7 +14,12 @@ use crate::core::{agent as core_agent, docs};
 use crate::keys;
 use crate::keys::ChatAct;
 
-pub(crate) fn key_panel(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Option<ChatAct>) {
+pub(in crate::core) fn key_panel(
+    app: &mut App,
+    cmds: &mut Commands,
+    k: KeyEvent,
+    act: Option<ChatAct>,
+) {
     if act != Some(ChatAct::Back) && questions::question_key(app, cmds, &k, act) {
         return;
     }
@@ -66,7 +71,7 @@ pub(crate) fn key_panel(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
 
 /// The actions of `[chat]` for the tabs of the second row, from the chat input or the transcript
 /// (ASIDE-4, ASIDE-11, ASIDE-19). False for another action.
-pub(crate) fn tab_key(app: &mut App, cmds: &mut Commands, act: Option<ChatAct>) -> bool {
+pub(in crate::core) fn tab_key(app: &mut App, cmds: &mut Commands, act: Option<ChatAct>) -> bool {
     match act {
         Some(ChatAct::SideOpen) => {
             let scope = info::scope(app, Pass::Front);
@@ -148,7 +153,7 @@ fn plain_key(app: &mut App, cmds: &mut Commands, k: &KeyEvent) {
 }
 
 /// The queued questions of a thread go back into the chat input, before what it holds.
-pub(crate) fn queue_to_input(app: &mut App, cmds: &mut Commands, key: &str) {
+pub(in crate::core) fn queue_to_input(app: &mut App, cmds: &mut Commands, key: &str) {
     events::agent_msg(
         app,
         cmds,
@@ -194,7 +199,7 @@ fn is_clear(typed: &str) -> bool {
 /// forks of the thread close, and `/clear` goes to Claude Code (FORK-23, FORK-21, HISTORY-12).
 /// At the answer of the check, nothing goes when the input no longer holds `/clear` or Claude Code
 /// no longer runs.
-pub(crate) fn clear_in_cli(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn clear_in_cli(app: &mut App, cmds: &mut Commands) {
     let typed = app
         .agent
         .input_text(side_info::input_slot(app))
@@ -224,7 +229,7 @@ fn stop_answer(app: &mut App, cmds: &mut Commands, key: String) {
     queue_to_input(app, cmds, &key);
 }
 
-pub(crate) fn new_thread(app: &mut App, cmds: &mut Commands, key: String) {
+pub(in crate::core) fn new_thread(app: &mut App, cmds: &mut Commands, key: String) {
     // Not while Claude Code runs in the session, as `/new` (HISTORY-11).
     if cli::cli_blocks(app, cmds) {
         return;

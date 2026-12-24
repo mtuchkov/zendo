@@ -79,7 +79,7 @@ pub fn tree_plan(app: &App, area: Rect) -> TreePlan {
     }
 }
 
-pub(crate) fn draw_tree(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
+pub(in crate::core) fn draw_tree(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     fr.tree_rows.clear();
     fr.tree_fold.clear();
     fr.tree_moves.clear();

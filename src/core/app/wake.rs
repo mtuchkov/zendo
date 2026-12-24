@@ -41,16 +41,16 @@ pub struct Wakes {
     /// Since when writes run or wait with no pause (WRITE-4).
     writing: Option<Instant>,
     /// The last edit of a large document in write mode: its autosave waits for a pause.
-    pub(crate) large_edited: Option<Instant>,
+    pub(in crate::core) large_edited: Option<Instant>,
 }
 
 /// A drag at the edge of the transcript started, turned or ended: its timer follows it (PANES-52).
-pub(crate) fn edge_drag(app: &mut App, edge: Option<isize>) {
+pub(in crate::core) fn edge_drag(app: &mut App, edge: Option<isize>) {
     app.wakes.edge = edge;
 }
 
 /// The end of each step: since when writes run or wait, while they do (WRITE-4, S76-50).
-pub(crate) fn follow_writes(app: &mut App) {
+pub(in crate::core) fn follow_writes(app: &mut App) {
     let now = app.now.instant;
     app.wakes.writing = (!cli::writes_done(app)).then(|| app.wakes.writing.unwrap_or(now));
 }
@@ -72,7 +72,7 @@ const MOMENT: Duration = Duration::from_millis(1);
 /// After each message: the steps that follow the state and the time. A timer message runs
 /// them always; other messages run them at most each `SETTLE_EVERY`, and the timer of
 /// `next_wake` runs them after the last one.
-pub(crate) fn after(app: &mut App, cmds: &mut Commands, timer: bool) {
+pub(in crate::core) fn after(app: &mut App, cmds: &mut Commands, timer: bool) {
     let now = app.now.instant;
     if timer
         && app.wakes.edge.is_some()
@@ -205,7 +205,7 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 23] {
 }
 
 /// The editor saves after a pause; the message of the status bar goes after its time.
-pub(crate) fn settle_times(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn settle_times(app: &mut App, cmds: &mut Commands) {
     // Drafts that are due go to the state (`agent_said`).
     events::agent_msg(app, cmds, agent::Msg::Chat(ChatMsg::Tick));
     if app.docs.writing() && app.docs.edit_dirty() && app.docs.idle(app.now.instant) > AUTOSAVE {

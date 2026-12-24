@@ -12,7 +12,7 @@ use std::ops::Range;
 
 /// The rows of a window of read mode.
 #[derive(Default)]
-pub(crate) struct ReadShown {
+pub(in crate::core) struct ReadShown {
     /// The rows of the head as plain text.
     pub head: Vec<String>,
     /// The row of the view of the first row of `lines`.
@@ -44,7 +44,7 @@ impl ReadShown {
 }
 
 /// The rows of read mode of the window, from the blocks of the model.
-pub(crate) fn window(of: &RowsOf, t: &Theme) -> ReadShown {
+pub(in crate::core) fn window(of: &RowsOf, t: &Theme) -> ReadShown {
     let (kept, head) = (of.kept, of.head.len());
     let rows = kept.totals().0;
     let view = window_rows(of.scroll, of.height, head + rows);
@@ -71,7 +71,7 @@ pub(crate) fn window(of: &RowsOf, t: &Theme) -> ReadShown {
 
 /// The rows `rows` of the view as plain text, from the head `head` and the blocks of the model,
 /// with no style: the selection in a table looks for its table in them (PANES-35).
-pub(crate) fn model_text(head: &[String], kept: &Kept, rows: Range<usize>) -> Vec<String> {
+pub(in crate::core) fn model_text(head: &[String], kept: &Kept, rows: Range<usize>) -> Vec<String> {
     let end = rows.end.min(head.len() + kept.totals().0);
     let rows = rows.start.min(end)..end;
     let body = rows.start.saturating_sub(head.len())..rows.end.saturating_sub(head.len());
@@ -86,7 +86,7 @@ pub(crate) fn model_text(head: &[String], kept: &Kept, rows: Range<usize>) -> Ve
 }
 
 /// The row of the view of the word after the first `limit` words, from the words of the blocks.
-pub(crate) fn over_limit_row(kept: &Kept, head: usize, limit: usize) -> Option<usize> {
+pub(in crate::core) fn over_limit_row(kept: &Kept, head: usize, limit: usize) -> Option<usize> {
     if limit == 0 {
         return None;
     }
@@ -101,4 +101,4 @@ pub(crate) fn over_limit_row(kept: &Kept, head: usize, limit: usize) -> Option<u
 
 #[cfg(test)]
 #[path = "view_window_tests.rs"]
-pub(crate) mod tests;
+pub(in crate::core) mod tests;

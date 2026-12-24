@@ -14,7 +14,11 @@ use crate::core::app::{background, cli, count, info, input};
 /// quits as the key does; the steps of the quit run, and the ending keeps what they decided, which
 /// the loop reads through `query::quits` (WRITE-7, CORE-3); the end of a run ends the actions that
 /// wait (RESP-9).
-pub(crate) fn leaving_msg(app: &mut App, cmds: &mut Commands, msg: leaving_group::Msg) -> bool {
+pub(in crate::core) fn leaving_msg(
+    app: &mut App,
+    cmds: &mut Commands,
+    msg: leaving_group::Msg,
+) -> bool {
     let mut goes = false;
     let terminals = background::terminals(app);
     for out in app.leaving.update(msg, app.now.instant, &terminals) {

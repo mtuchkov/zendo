@@ -56,13 +56,13 @@ pub fn close_float(app: &mut App, cmds: &mut Commands) {
 }
 
 /// The float is open with the notes off: it shows their error and keeps no text (PROFILE-16).
-pub(crate) fn notes_off(app: &App) -> bool {
+pub(in crate::core) fn notes_off(app: &App) -> bool {
     app.docs.float_failed()
 }
 
 /// A key in the float: the keys of write mode; the keys that open a pane or move the focus do
 /// nothing (FLOAT-10).
-pub(crate) fn key_float(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
+pub(in crate::core) fn key_float(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     use crate::keys::{GlobalAct, WriteAct};
     let global = app.keys.get::<keys::GlobalAct>(&k);
     if global == Some(GlobalAct::Help) {

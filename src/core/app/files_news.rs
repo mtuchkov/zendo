@@ -16,7 +16,7 @@ use std::mem;
 /// What the runtime tells the writes goes to the docs group (COMP-6). A write that the runtime
 /// did lets the steps that waited for it go on; a failed one is told once, and keeps its text in
 /// the editor, marked as not saved (WRITE-3, FAIL-1).
-pub(crate) fn writes_news(app: &mut App, cmds: &mut Commands, news: docs::News) {
+pub(in crate::core) fn writes_news(app: &mut App, cmds: &mut Commands, news: docs::News) {
     for out in app.docs.update(docs::Msg::News(news), app.now) {
         match out {
             docs::Out::Writes(writes::Out::Go(steps)) => written(app, cmds, steps),
@@ -70,7 +70,7 @@ fn not_written(app: &mut App, cmds: &mut Commands, path: PathBuf, error: String,
 /// what the root does first: the library gets the active agent session; then the library tells what
 /// changed (`seen_changed`), and the docs group gives the backups of a look that the library took to
 /// their question (WRITE-23, TICKET-1).
-pub(crate) fn library_news(app: &mut App, cmds: &mut Commands, news: core_library::News) {
+pub(in crate::core) fn library_news(app: &mut App, cmds: &mut Commands, news: core_library::News) {
     if let core_library::News::Seen(_) = &news {
         before_look(app, cmds);
     }
@@ -78,7 +78,11 @@ pub(crate) fn library_news(app: &mut App, cmds: &mut Commands, news: core_librar
 }
 
 /// What follows from what a look changed.
-pub(crate) fn seen_changed(app: &mut App, cmds: &mut Commands, mut changed: shared::Changed) {
+pub(in crate::core) fn seen_changed(
+    app: &mut App,
+    cmds: &mut Commands,
+    mut changed: shared::Changed,
+) {
     // The facts of this look can name paths that no look was asked about, such as the last
     // document of the session in a worktree that the model did not know: the screen follows
     // the session at the answer of one more look, which asks about them (FILES-51).
@@ -132,7 +136,7 @@ pub(crate) fn seen_changed(app: &mut App, cmds: &mut Commands, mut changed: shar
 }
 
 /// The steps that follow the state and the time, after a message (`wake::after`).
-pub(crate) fn settle(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn settle(app: &mut App, cmds: &mut Commands) {
     app_tips::tips_msg(
         app,
         cmds,

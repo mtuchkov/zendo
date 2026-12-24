@@ -11,7 +11,7 @@ use crate::keys::QuestionAct;
 /// The agent asks: the question goes into its thread, and the user who does not see the
 /// session hears the bell and sees the blink; a fork blinks with no bell (ACT-4, ACT-11,
 /// ATTN-13).
-pub(crate) fn on_question(app: &mut App, cmds: &mut Commands, key: String, ask: Box<Ask>) {
+pub(in crate::core) fn on_question(app: &mut App, cmds: &mut Commands, key: String, ask: Box<Ask>) {
     events::agent_msg(
         app,
         cmds,
@@ -24,7 +24,7 @@ pub(crate) fn on_question(app: &mut App, cmds: &mut Commands, key: String, ask: 
 }
 
 /// A key of the chat input while a question waits. True when the key went to the question.
-pub(crate) fn question_key(
+pub(in crate::core) fn question_key(
     app: &mut App,
     cmds: &mut Commands,
     k: &KeyEvent,
@@ -57,7 +57,7 @@ pub(crate) fn question_key(
 }
 
 /// The turn stops: an open question of it is cancelled.
-pub(crate) fn cancel_question(app: &mut App, cmds: &mut Commands, key: &str) {
+pub(in crate::core) fn cancel_question(app: &mut App, cmds: &mut Commands, key: &str) {
     events::agent_msg(
         app,
         cmds,

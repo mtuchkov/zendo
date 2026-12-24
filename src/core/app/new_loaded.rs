@@ -13,7 +13,7 @@ use crate::core::{agent, docs};
 /// The saved state came: the theme, the agent session, the chat inputs as the user left
 /// them (CLAUDE-45). The look at the disk that follows opens the last document of the
 /// session (FILES-55), and the structure file gives the tree its view.
-pub(crate) fn state_loaded(app: &mut App, cmds: &mut Commands, saved: Saved) {
+pub(in crate::core) fn state_loaded(app: &mut App, cmds: &mut Commands, saved: Saved) {
     let Saved { mut state, logs } = saved;
     // Each start shows the structure view, else docs; the view of the last run goes (FILES-66).
     state.tree_view.clear();
@@ -43,17 +43,17 @@ pub(crate) fn state_loaded(app: &mut App, cmds: &mut Commands, saved: Saved) {
 
 /// The first look at the disk with the saved state came: the start knows the agent session and its
 /// worktree.
-pub(crate) fn knows_session(app: &App) -> bool {
+pub(in crate::core) fn knows_session(app: &App) -> bool {
     app.start_waits & DISK == 0
 }
 
 /// The first documents came.
-pub(crate) fn start_has_notes(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn start_has_notes(app: &mut App, cmds: &mut Commands) {
     start_step(app, cmds, NOTES);
 }
 
 /// The first look at the disk with the saved state came.
-pub(crate) fn start_has_disk(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn start_has_disk(app: &mut App, cmds: &mut Commands) {
     start_step(app, cmds, DISK);
 }
 

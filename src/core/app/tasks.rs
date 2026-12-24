@@ -8,7 +8,12 @@ use crate::text::markdown::{TASK_DONE, TASK_OPEN, task_box, toggle_task};
 use crate::text::select;
 
 /// A click at `dx`, `dy` of the note: true when it hit the box of a task and changed it.
-pub(crate) fn click_task(app: &mut App, cmds: &mut Commands, dy: usize, dx: usize) -> bool {
+pub(in crate::core) fn click_task(
+    app: &mut App,
+    cmds: &mut Commands,
+    dy: usize,
+    dx: usize,
+) -> bool {
     let at = app.docs.read_scroll() + dy;
     if app.docs.writing() {
         return click_task_in_write(app, cmds, at, dx);

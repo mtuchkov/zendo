@@ -27,12 +27,12 @@ fn send(app: &mut App, cmds: &mut Commands, step: Step) {
 }
 
 /// Write mode is on in the large document of the note pane.
-pub(crate) fn writes(app: &App) -> bool {
+pub(in crate::core) fn writes(app: &App) -> bool {
     app.docs.large_writes()
 }
 
 /// `i` or enter: write mode on the large document of the note pane, if it shows one; true then.
-pub(crate) fn start(app: &mut App, cmds: &mut Commands) -> bool {
+pub(in crate::core) fn start(app: &mut App, cmds: &mut Commands) -> bool {
     if !app.docs.large_shows() || app.docs.library_view().peek.is_some() {
         return false;
     }
@@ -42,7 +42,12 @@ pub(crate) fn start(app: &mut App, cmds: &mut Commands) -> bool {
 }
 
 /// A key of write mode on a large document: true when it took the key.
-pub(crate) fn key(app: &mut App, cmds: &mut Commands, k: &KeyEvent, act: Option<WriteAct>) -> bool {
+pub(in crate::core) fn key(
+    app: &mut App,
+    cmds: &mut Commands,
+    k: &KeyEvent,
+    act: Option<WriteAct>,
+) -> bool {
     if !writes(app) {
         return false;
     }
@@ -135,7 +140,7 @@ fn moved(app: &mut App, cmds: &mut Commands, by: isize) -> bool {
 /// The quit: the edits of a large document go to the save, and the exit waits for it (WRITE-7).
 /// False when zendo stays open: edits in no file keep it open once, and the status line names
 /// the file and why; the second quit leaves without them (WRITE-34, A6W-180, A6W-191).
-pub(crate) fn quit(app: &mut App, cmds: &mut Commands) -> bool {
+pub(in crate::core) fn quit(app: &mut App, cmds: &mut Commands) -> bool {
     !docs_stays(app, cmds, docs::Msg::Large(large::Msg::Quit))
 }
 
@@ -151,7 +156,7 @@ fn docs_stays(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -> bool {
 
 /// The time of the autosave of the edits of a large document, `after` the last edit: none while
 /// no change waits for it (WRITE-9).
-pub(crate) fn autosave_at(app: &App, after: Duration) -> Option<Instant> {
+pub(in crate::core) fn autosave_at(app: &App, after: Duration) -> Option<Instant> {
     app.wakes
         .large_edited
         .filter(|_| app.docs.large_autosave_waits())
@@ -159,7 +164,7 @@ pub(crate) fn autosave_at(app: &App, after: Duration) -> Option<Instant> {
 }
 
 /// The autosave once the edits paused for `after`.
-pub(crate) fn autosave(app: &mut App, cmds: &mut Commands, after: Duration) {
+pub(in crate::core) fn autosave(app: &mut App, cmds: &mut Commands, after: Duration) {
     if autosave_at(app, after).is_some_and(|at| at <= app.now.instant) {
         send(app, cmds, Step::Save);
     }
@@ -167,7 +172,7 @@ pub(crate) fn autosave(app: &mut App, cmds: &mut Commands, after: Duration) {
 
 /// An answer of the runtime for a large document. A save that a quit waits for and that did not
 /// write keeps zendo open once (WRITE-7).
-pub(crate) fn answer(app: &mut App, cmds: &mut Commands, news: docs::News) {
+pub(in crate::core) fn answer(app: &mut App, cmds: &mut Commands, news: docs::News) {
     let stays = docs_stays(app, cmds, docs::Msg::News(news));
     // A quit that waited for the answer stays once; the second quit leaves (WRITE-7, WRITE-34).
     if app.quit && stays {

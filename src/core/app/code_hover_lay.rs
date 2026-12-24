@@ -8,7 +8,7 @@ use unicode_width::UnicodeWidthStr;
 
 /// The markdown of a hover for the renderer: each fence that names no language gets the language
 /// of the file, `lang`, and every fence the colors of a whole file, where every language is on.
-pub(crate) fn fenced(text: &str, lang: &str) -> String {
+pub(in crate::core) fn fenced(text: &str, lang: &str) -> String {
     let mut open: Option<usize> = None;
     let line = |l: &str, open: &mut Option<usize>| {
         let ticks = l.trim_start().chars().take_while(|c| *c == '`').count();
@@ -52,7 +52,7 @@ fn rows_at(text: &str, lang: &str, width: usize) -> Vec<Row> {
 /// The rows of a hover with the markdown `text` in a file of the language `lang`, at most `most`
 /// cells wide, and the width of its widest row: the rows are laid again at that width, so that the
 /// hover is no wider than its text. None when the text is empty (NAV-15).
-pub(crate) fn lay(text: &str, lang: &str, most: usize) -> Option<(Vec<Row>, usize)> {
+pub(in crate::core) fn lay(text: &str, lang: &str, most: usize) -> Option<(Vec<Row>, usize)> {
     if text.trim().is_empty() || most == 0 {
         return None;
     }

@@ -9,11 +9,11 @@ use crate::keys::{FieldAct, Pane};
 use crate::text::field::Typed;
 
 /// The field that a key goes to.
-pub(crate) type FieldOf = FieldAt;
+pub(in crate::core) type FieldOf = FieldAt;
 
 /// A key in a field: the keys of `[textbox]`, then typing, deleting and the arrows.
 /// `Some(changed)` when the field took the key; `None` when the view of the field does it.
-pub(crate) fn field_key(
+pub(in crate::core) fn field_key(
     app: &mut App,
     cmds: &mut Commands,
     k: &KeyEvent,
@@ -27,7 +27,7 @@ pub(crate) fn field_key(
 }
 
 /// A key of `[textbox]` in a field, with the clipboard. `None` when the key has no action there.
-pub(crate) fn field_action(
+pub(in crate::core) fn field_action(
     app: &mut App,
     cmds: &mut Commands,
     k: &KeyEvent,
@@ -64,7 +64,7 @@ pub(crate) fn field_action(
 
 /// A paste from the terminal into the field that has the keys now; false when no field has
 /// them (TEXT-3).
-pub(crate) fn paste_into_field(app: &mut App, cmds: &mut Commands, text: &str) -> bool {
+pub(in crate::core) fn paste_into_field(app: &mut App, cmds: &mut Commands, text: &str) -> bool {
     if super::base_pick::paste(app, cmds, text) {
         return true;
     }
@@ -89,7 +89,7 @@ pub(crate) fn paste_into_field(app: &mut App, cmds: &mut Commands, text: &str) -
 
 /// The clipboard came for the paste key. Without a clipboard of the system, the last text
 /// that zendo copied goes (TEXT-2). `files`: the files that the text names, for the chat.
-pub(crate) fn clipboard(
+pub(in crate::core) fn clipboard(
     app: &mut App,
     cmds: &mut Commands,
     into: PasteInto,

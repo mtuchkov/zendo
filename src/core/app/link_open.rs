@@ -77,7 +77,7 @@ fn code_line(app: &App, (path, line): (&Path, usize), text: &str) -> Option<Code
 /// A message of the search of a link, while the user is where the root says. An answer of a
 /// search that is not the latest, or that comes when the user went elsewhere, to another document,
 /// tab or agent session, opens nothing (LINK-8, TICKET-1). True when a search of a link went.
-pub(crate) fn link_open_msg(app: &mut App, cmds: &mut Commands, msg: LinkOpenMsg) -> bool {
+pub(in crate::core) fn link_open_msg(app: &mut App, cmds: &mut Commands, msg: LinkOpenMsg) -> bool {
     let mut asked = false;
     for out in app.link_open.update(msg, here(app)) {
         match out {
@@ -129,7 +129,7 @@ fn no_link(app: &mut App, cmds: &mut Commands, or: NoLink) {
 
 /// `enter` in read mode, or a ctrl-click there: the link under the read cursor (LINK-8). False
 /// when no link is there.
-pub(crate) fn open_link_at_reader(app: &mut App, cmds: &mut Commands, or: NoLink) -> bool {
+pub(in crate::core) fn open_link_at_reader(app: &mut App, cmds: &mut Commands, or: NoLink) -> bool {
     let Some((path, text, line, col)) = reader_at(app) else {
         return false;
     };
@@ -163,7 +163,7 @@ pub(super) fn reader_at(app: &App) -> Option<(PathBuf, String, usize, usize)> {
 /// A press with ctrl that did not move clicked the char at `x`, `y` of its region of `height`
 /// rows; `rows`: in the transcript. The click opens the link under the cursor that it placed, and
 /// it is no selection: nothing goes to the clipboard (LINK-1, LINK-9).
-pub(crate) fn clicked(
+pub(in crate::core) fn clicked(
     app: &mut App,
     cmds: &mut Commands,
     (x, y, height): (u16, u16, u16),
@@ -191,7 +191,7 @@ pub(crate) fn clicked(
 }
 
 /// `ctrl-enter` in write mode: the link under the editor cursor (LINK-8).
-pub(crate) fn open_link_at_editor(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn open_link_at_editor(app: &mut App, cmds: &mut Commands) {
     // The float of a new note keeps its text: no link opens from it (LINK-13).
     if app.docs.float_open() {
         return info::flash(app, "links open from the note pane, not from the float");
@@ -215,7 +215,11 @@ pub(crate) fn open_link_at_editor(app: &mut App, cmds: &mut Commands) {
 /// the agent the source line comes first, as in read mode: it has the target of a markdown link
 /// and the whole of a long address (LINK-1). A path that the wrap broke is found in the row
 /// joined with the next or the previous row (ADR 0031). False when no link is there.
-pub(crate) fn open_link_at_transcript(app: &mut App, cmds: &mut Commands, or: NoLink) -> bool {
+pub(in crate::core) fn open_link_at_transcript(
+    app: &mut App,
+    cmds: &mut Commands,
+    or: NoLink,
+) -> bool {
     let transcript = app.agent.view().transcript();
     let ((row, col), rows) = (
         transcript.cursor(),

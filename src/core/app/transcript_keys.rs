@@ -10,7 +10,7 @@ use crate::keys::{ChatAct, TranscriptAct};
 
 /// The keys of the transcript. A key without an action of the transcript can be a key of the tabs
 /// of the second row of `[chat]`: they work wherever the focus is in the chat (ASIDE-4, ASIDE-11).
-pub(crate) fn key_transcript(
+pub(in crate::core) fn key_transcript(
     app: &mut App,
     cmds: &mut Commands,
     act: Option<TranscriptAct>,

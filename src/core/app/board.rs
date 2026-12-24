@@ -12,7 +12,7 @@ use crate::core::app::side_info::zendo_name;
 /// The board is a subscription of the agent group while zendo has one: the source watches the
 /// journal and the processes of the posts, and beats with the sessions as they are (BOARD-22). The
 /// sessions are built only while zendo has a board.
-pub(crate) fn board_sub(app: &App) -> Option<Sub> {
+pub(in crate::core) fn board_sub(app: &App) -> Option<Sub> {
     if !app.agent.has_board() {
         return None;
     }
@@ -47,7 +47,7 @@ pub fn board_posts_context(app: &mut App, n: usize) -> String {
 /// What the board tells: the messages that it won go to their sessions, and the chats get what
 /// it tells (BOARD-2, BOARD-10, BOARD-21, BOARD-37); its command goes in the order of the outs.
 /// The posts of a session go to the caller that asked for them (`board_posts_context`).
-pub(crate) fn board_said(app: &mut App, cmds: &mut Commands, out: agent::Out) {
+pub(in crate::core) fn board_said(app: &mut App, cmds: &mut Commands, out: agent::Out) {
     match out {
         agent::Out::BoardWon { session, msgs } => {
             board_deliver::board_send(app, cmds, session, &msgs)

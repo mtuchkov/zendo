@@ -66,7 +66,7 @@ impl Writes {
 
     /// The requests of `path` that went to the runtime.
     #[cfg(test)]
-    pub(crate) fn sent_of(&self, path: &Path) -> u64 {
+    pub(in crate::core) fn sent_of(&self, path: &Path) -> u64 {
         self.ends.sent_of(path)
     }
 

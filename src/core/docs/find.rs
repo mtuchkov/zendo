@@ -203,7 +203,7 @@ impl Find {
     }
 
     /// The number of the query whose search runs.
-    pub(crate) fn searching(&self) -> Option<u64> {
+    pub(in crate::core) fn searching(&self) -> Option<u64> {
         self.running.then_some(self.seq)
     }
 

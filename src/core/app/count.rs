@@ -9,7 +9,7 @@ use crate::responsiveness::Work;
 use std::collections::BTreeSet;
 
 /// The global actions that choose what the chat pane shows: an agent session or a terminal.
-pub(crate) fn session_action(act: GlobalAct) -> bool {
+pub(in crate::core) fn session_action(act: GlobalAct) -> bool {
     use crate::keys::GlobalAct::{
         NextSession, PrevSession, Session0, Session1, Session2, Session3, Session4, Terminal,
         TerminalRun,
@@ -30,14 +30,14 @@ pub(crate) fn session_action(act: GlobalAct) -> bool {
 
 /// An input event came; the time of its message is the time at which the input thread read
 /// it: the time of its actions starts there (RESP-1).
-pub(crate) fn input_read(app: &mut App) {
+pub(in crate::core) fn input_read(app: &mut App) {
     let works = in_flight(app);
     app.responsiveness.input(app.now.instant, &works);
 }
 
 /// The runtime builds a frame after messages: it shows the results of the actions whose work
 /// ended (FRAME-7).
-pub(crate) fn framed(app: &mut App) {
+pub(in crate::core) fn framed(app: &mut App) {
     let works = in_flight(app);
     app.responsiveness.framed(&works);
 }
@@ -49,7 +49,7 @@ pub fn frames(app: &App) -> u64 {
 
 /// The writer wrote, at the time of this message, a frame not older than frame `frame`: the
 /// actions whose result it shows get their times (RESP-1, FRAME-7).
-pub(crate) fn drawn(app: &mut App, cmds: &mut Commands, frame: u64) {
+pub(in crate::core) fn drawn(app: &mut App, cmds: &mut Commands, frame: u64) {
     app.responsiveness.drawn(stamp(app), frame);
     record(app, cmds);
 }
@@ -62,30 +62,35 @@ pub fn end_actions(app: &mut App, cmds: &mut Commands) {
 }
 
 /// A key ran the action `act` of the keymap pane `pane` (USAGE-1, USAGE-7).
-pub(crate) fn did(app: &mut App, cmds: &mut Commands, pane: Pane, act: &str) {
+pub(in crate::core) fn did(app: &mut App, cmds: &mut Commands, pane: Pane, act: &str) {
     ran(app, cmds, pane, act, Trigger::Key);
 }
 
 /// A key ran the action `act` of `[chat]` outside the chat input: in the transcript (USAGE-1).
-pub(crate) fn did_in_chat(app: &mut App, cmds: &mut Commands, act: &str) {
+pub(in crate::core) fn did_in_chat(app: &mut App, cmds: &mut Commands, act: &str) {
     did(app, cmds, Pane::Chat, act);
 }
 
 /// A key ran the action of `pane` that it has there, if it has one.
-pub(crate) fn did_some(app: &mut App, cmds: &mut Commands, pane: Pane, act: Option<&str>) {
+pub(in crate::core) fn did_some(app: &mut App, cmds: &mut Commands, pane: Pane, act: Option<&str>) {
     if let Some(a) = act {
         did(app, cmds, pane, a);
     }
 }
 
 /// The mouse did what the action `act` of `pane` does (USAGE-1).
-pub(crate) fn did_by_mouse(app: &mut App, cmds: &mut Commands, pane: Pane, act: &str) {
+pub(in crate::core) fn did_by_mouse(app: &mut App, cmds: &mut Commands, pane: Pane, act: &str) {
     ran(app, cmds, pane, act, Trigger::Mouse);
 }
 
 /// The mouse selection is final: a copy, or with alt the text for the chat (PANES-44). The
 /// pane is the one whose keymap has that action for the text under the mouse.
-pub(crate) fn count_selection(app: &mut App, cmds: &mut Commands, region: Region, to_chat: bool) {
+pub(in crate::core) fn count_selection(
+    app: &mut App,
+    cmds: &mut Commands,
+    region: Region,
+    to_chat: bool,
+) {
     let pane = match region {
         Region::Note if app.docs.writing() => Pane::Write,
         Region::Note | Region::Hover => Pane::Read,
@@ -101,7 +106,7 @@ pub(crate) fn count_selection(app: &mut App, cmds: &mut Commands, region: Region
 }
 
 /// A click on the button of an agent session or of the `F5` terminal.
-pub(crate) fn count_session_button(app: &mut App, cmds: &mut Commands, n: usize) {
+pub(in crate::core) fn count_session_button(app: &mut App, cmds: &mut Commands, n: usize) {
     let act = if n < SESSIONS {
         format!("session_{n}")
     } else {

@@ -11,7 +11,7 @@ use crate::core::app::side_info::{side_session, slot_of_key, thread_key};
 use crate::core::app::{ComposerMsg, chat, events, forks, info};
 
 /// A message of the side chats; their outs come back to the caller.
-pub(crate) fn sides_msg(app: &mut App, cmds: &mut Commands, msg: SidesMsg) -> Vec<AgentOut> {
+pub(super) fn sides_msg(app: &mut App, cmds: &mut Commands, msg: SidesMsg) -> Vec<AgentOut> {
     events::agent_update(app, cmds, AgentMsg::Sides(msg))
 }
 
@@ -21,7 +21,7 @@ fn transcript_msg(app: &mut App, cmds: &mut Commands, msg: TMsg) {
 }
 
 /// An item in the thread `key`.
-pub(crate) fn say_in(app: &mut App, cmds: &mut Commands, key: &str, item: Item) {
+pub(super) fn say_in(app: &mut App, cmds: &mut Commands, key: &str, item: Item) {
     transcript_msg(
         app,
         cmds,
@@ -33,14 +33,14 @@ pub(crate) fn say_in(app: &mut App, cmds: &mut Commands, key: &str, item: Item) 
 }
 
 /// A message of the chat input of the thread `key`: of its tab, or of its agent session.
-pub(crate) fn input_of_key(app: &mut App, cmds: &mut Commands, key: &str, msg: ComposerMsg) {
+pub(super) fn input_of_key(app: &mut App, cmds: &mut Commands, key: &str, msg: ComposerMsg) {
     let slot = slot_of_key(app, key);
     chat::input_of(app, cmds, slot, msg);
 }
 
 /// Open a side chat of the active agent session for `q`, `/side <question>` as the user sent it,
 /// or nothing; the question goes to the side chat (ASIDE-6, ASIDE-7, ASIDE-8, ASIDE-22).
-pub(crate) fn open_side(app: &mut App, cmds: &mut Commands, q: Question, scope: String) {
+pub(super) fn open_side(app: &mut App, cmds: &mut Commands, q: Question, scope: String) {
     chat::ensure_agent(app, cmds);
     // The files and images of the question go with it into the side chat.
     let attach = chat::take_attach(app, cmds);
@@ -84,14 +84,14 @@ pub(crate) fn open_side(app: &mut App, cmds: &mut Commands, q: Question, scope: 
 }
 
 /// A side chat or a fork that does not open leaves what the user sent in the input that shows.
-pub(crate) fn keep_typed(app: &mut App, cmds: &mut Commands, typed: &str) {
+pub(super) fn keep_typed(app: &mut App, cmds: &mut Commands, typed: &str) {
     if !typed.is_empty() {
         chat::input(app, cmds, ComposerMsg::PutBack(typed.to_string()));
     }
 }
 
 /// Close the tab `key` and end its fork; its input goes with it.
-pub(crate) fn close_side_key(app: &mut App, cmds: &mut Commands, key: &str) {
+pub(super) fn close_side_key(app: &mut App, cmds: &mut Commands, key: &str) {
     events::to_agent(
         app,
         cmds,
@@ -106,7 +106,7 @@ pub(crate) fn close_side_key(app: &mut App, cmds: &mut Commands, key: &str) {
 /// The first question of a side chat or a fork: the fork of its thread first (ASIDE-1, FORK-1). A
 /// thread without a session has nothing to fork, and the question goes back into the input. A fork
 /// waits for the end of the turn of the thread (FORK-13).
-pub(crate) fn fork_side(app: &mut App, cmds: &mut Commands, key: String, out: Outgoing) {
+pub(super) fn fork_side(app: &mut App, cmds: &mut Commands, key: String, out: Outgoing) {
     let Some(s) = app.agent.sides().session_of(&key) else {
         return;
     };
@@ -164,7 +164,7 @@ pub(crate) fn fork_side(app: &mut App, cmds: &mut Commands, key: String, out: Ou
 
 /// Fork the session of the thread of the tab `key`: a side chat read-only with the MCP servers of
 /// its thread, a fork with its own (ADR 0032, ADR 0033).
-pub(crate) fn send_fork(app: &mut App, cmds: &mut Commands, key: &str) {
+pub(super) fn send_fork(app: &mut App, cmds: &mut Commands, key: &str) {
     let Some(parent) = app.agent.sides().session_of(key).map(session_key) else {
         return;
     };
@@ -201,7 +201,7 @@ pub(crate) fn send_fork(app: &mut App, cmds: &mut Commands, key: &str) {
 
 /// The fork of a side chat or a fork is there: its first question goes with the boundary, and the
 /// parent of a fork hears of it (ASIDE-3, FORK-2, FORK-11).
-pub(crate) fn side_forked(app: &mut App, cmds: &mut Commands, key: &str) {
+pub(super) fn side_forked(app: &mut App, cmds: &mut Commands, key: &str) {
     let Some(out) = take_pending(app, cmds, key) else {
         return;
     };
@@ -237,7 +237,7 @@ fn take_pending(app: &mut App, cmds: &mut Commands, key: &str) -> Option<Outgoin
 /// The text of a question to the thread `key`: with the boundary when it is the first one that the
 /// fork of a side chat or a fork gets (ASIDE-3, FORK-11), and with the notices of the forks for the
 /// thread of an agent session (FORK-2).
-pub(crate) fn bounded(app: &mut App, cmds: &mut Commands, key: &str, text: String) -> String {
+pub(super) fn bounded(app: &mut App, cmds: &mut Commands, key: &str, text: String) -> String {
     let text = forks::with_tells(app, cmds, key, text);
     let boundary = sides_msg(app, cmds, SidesMsg::Bound(key.to_string()))
         .into_iter()
@@ -268,7 +268,7 @@ fn unsend_side(app: &mut App, cmds: &mut Commands, key: &str) -> Option<String> 
 }
 
 /// The fork of a tab failed: its questions go back into its input (ASIDE-18).
-pub(crate) fn side_failed(app: &mut App, cmds: &mut Commands, key: &str) {
+pub(super) fn side_failed(app: &mut App, cmds: &mut Commands, key: &str) {
     if let Some(text) = unsend_side(app, cmds, key) {
         input_of_key(app, cmds, key, ComposerMsg::PutBack(text));
     }
@@ -276,7 +276,7 @@ pub(crate) fn side_failed(app: &mut App, cmds: &mut Commands, key: &str) {
 
 /// The agent cannot fork at all: the tab closes, its questions go back into the input of the
 /// thread, and the thread says why (ASIDE-6).
-pub(crate) fn side_refused(app: &mut App, cmds: &mut Commands, key: &str, text: String) {
+pub(super) fn side_refused(app: &mut App, cmds: &mut Commands, key: &str, text: String) {
     let Some(thread) = app.agent.sides().session_of(key).map(session_key) else {
         return;
     };
@@ -313,7 +313,7 @@ pub(crate) fn side_refused(app: &mut App, cmds: &mut Commands, key: &str, text: 
 /// The agent stopped, and the forks with it. Each side chat stays (ASIDE-24); its next question
 /// goes to a new read-only fork of its own session, so that it keeps its history and can never edit
 /// (ASIDE-2). A first question that waited for its fork goes back into its input.
-pub(crate) fn reopen_sides(app: &mut App, cmds: &mut Commands) {
+pub(super) fn reopen_sides(app: &mut App, cmds: &mut Commands) {
     let keys: Vec<(String, bool)> = (0..SESSIONS)
         .flat_map(|s| {
             app.agent
@@ -346,7 +346,7 @@ pub(crate) fn reopen_sides(app: &mut App, cmds: &mut Commands) {
 
 #[path = "side_chat_keys.rs"]
 mod keys;
-pub(crate) use keys::{
+pub(super) use keys::{
     click_side_tab, close_children_of, close_side, may_start_thread, show_tab, side_refuses,
     step_tab,
 };

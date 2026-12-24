@@ -26,7 +26,7 @@ use crate::keys;
 use std::iter;
 
 /// The most recent files that zendo keeps for a repository.
-pub(crate) const RECENT: usize = 50;
+pub(in crate::core) const RECENT: usize = 50;
 
 /// `alt-/`, `/`: open the find panel in Docs mode, with the selected text as the query
 /// (FIND-1, FIND-15, FIND-19, FIND-22, FIND-27); it has no Symbols tab (NAV-30).
@@ -35,7 +35,7 @@ pub fn open_find(app: &mut App, cmds: &mut Commands) {
 }
 
 /// Open the find panel; from code, in its Symbols tab (NAV-29).
-pub(crate) fn open_find_with(app: &mut App, cmds: &mut Commands, code: Option<FromCode>) {
+pub(in crate::core) fn open_find_with(app: &mut App, cmds: &mut Commands, code: Option<FromCode>) {
     if app.overlays.has(Overlay::Find) {
         return;
     }
@@ -73,20 +73,20 @@ pub(crate) fn open_find_with(app: &mut App, cmds: &mut Commands, code: Option<Fr
 
 /// The first open of the find panel has the rules of `[find]` of the start; each walk reads them
 /// again (FIND-52, FIND-57).
-pub(crate) fn start_rules(app: &mut App, cmds: &mut Commands, user: &Settings) {
+pub(in crate::core) fn start_rules(app: &mut App, cmds: &mut Commands, user: &Settings) {
     let rules = FindRules::of(&user.find.clone().unwrap_or_default());
     find_msg(app, cmds, FindMsg::Rules(Box::new(rules)));
 }
 
 /// `esc`: the screen as it was under the panel (FIND-12).
-pub(crate) fn close_find(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn close_find(app: &mut App, cmds: &mut Commands) {
     find_msg(app, cmds, FindMsg::Close);
 }
 
 /// A key in the find panel: the keys of `[list]`, the page keys of `[read]` that type nothing,
 /// then the field; `esc` is fixed (PANES-48). The query line of the places that code found takes
 /// no text (NAV-29).
-pub(crate) fn key_find(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
+pub(in crate::core) fn key_find(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     use crate::keys::{ListAct, ReadAct};
     let page = app.keys.get::<ReadAct>(&k).filter(|_| pages(app, &k));
     let msg = match (k.code, app.keys.get::<ListAct>(&k), page) {
@@ -136,7 +136,7 @@ fn line_took(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
 }
 
 /// The key is a page key of `[read]` that types nothing: the panel takes it before a global key.
-pub(crate) fn pages(app: &App, k: &KeyEvent) -> bool {
+pub(in crate::core) fn pages(app: &App, k: &KeyEvent) -> bool {
     use crate::keys::ReadAct;
     matches!(
         app.keys.get::<ReadAct>(k),
@@ -150,13 +150,13 @@ fn page_rows(app: &App) -> usize {
 }
 
 /// The wheel over the list moves the selection by the rows of a turn, as in the other panes.
-pub(crate) fn wheel_find(app: &mut App, cmds: &mut Commands, up: bool) {
+pub(in crate::core) fn wheel_find(app: &mut App, cmds: &mut Commands, up: bool) {
     let n = pointer::scroll_lines(app, cmds) as isize;
     find_msg(app, cmds, FindMsg::Step(if up { -n } else { n }));
 }
 
 /// A click on the row `i` of the list opens it, as `enter` does (FIND-78).
-pub(crate) fn click_find_row(app: &mut App, cmds: &mut Commands, i: usize) {
+pub(in crate::core) fn click_find_row(app: &mut App, cmds: &mut Commands, i: usize) {
     find_msg(app, cmds, FindMsg::Pick(i));
 }
 
@@ -172,7 +172,7 @@ pub fn toggle_find_regex(app: &mut App, cmds: &mut Commands) {
 
 /// A click on the order button of the find panel, or on `[.*]` of the panel or of the filter of
 /// the tree (FIND-44, FIND-59, FILES-67).
-pub(crate) fn click_find_button(app: &mut App, cmds: &mut Commands, order: bool) {
+pub(in crate::core) fn click_find_button(app: &mut App, cmds: &mut Commands, order: bool) {
     if order {
         find_msg(app, cmds, FindMsg::Sort);
     } else if app.overlays.has(Overlay::Find) {
@@ -184,7 +184,7 @@ pub(crate) fn click_find_button(app: &mut App, cmds: &mut Commands, order: bool)
 
 /// After a key or a tick: the file in the note pane is the most recent file, unless the float,
 /// the preview of the tree or a session on the full screen shows (FIND-6).
-pub(crate) fn track_recent(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn track_recent(app: &mut App, cmds: &mut Commands) {
     note_tabs::sync_active_tab(app, cmds);
     let shows = !app.look.open()
         && !app.docs.float_open()
@@ -198,7 +198,7 @@ pub(crate) fn track_recent(app: &mut App, cmds: &mut Commands) {
 }
 
 /// The file is the most recent one, and the state keeps it (FIND-4).
-pub(crate) fn add_recent(app: &mut App, cmds: &mut Commands, path: &Path) {
+pub(in crate::core) fn add_recent(app: &mut App, cmds: &mut Commands, path: &Path) {
     let rel = info::rel(app, path);
     app.state.recent.retain(|o| o.path != rel);
     app.state.recent.insert(
@@ -213,7 +213,7 @@ pub(crate) fn add_recent(app: &mut App, cmds: &mut Commands, path: &Path) {
 }
 
 /// A rename or a move in zendo keeps the place of the file in the recent files (FIND-8).
-pub(crate) fn rename_recent(app: &mut App, cmds: &mut Commands, old: &str, new: &str) {
+pub(in crate::core) fn rename_recent(app: &mut App, cmds: &mut Commands, old: &str, new: &str) {
     // A file of a renamed folder follows it too (B4B-223).
     for o in app.state.recent.iter_mut() {
         o.path = shared::renamed(&o.path, old, new);
@@ -223,7 +223,7 @@ pub(crate) fn rename_recent(app: &mut App, cmds: &mut Commands, old: &str, new: 
 
 /// The open panel gets the size of its preview on the screen, and asks for the preview again when
 /// the size is another one (LAYOUT-3).
-pub(crate) fn fit_preview(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn fit_preview(app: &mut App, cmds: &mut Commands) {
     if !app.overlays.has(Overlay::Find) {
         return;
     }
@@ -232,7 +232,7 @@ pub(crate) fn fit_preview(app: &mut App, cmds: &mut Commands) {
 }
 
 /// Each step: the find panel that code opened in another agent session leaves (NAV-7).
-pub(crate) fn follow_session(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn follow_session(app: &mut App, cmds: &mut Commands) {
     if app.overlays.has(Overlay::Find) {
         let session = app.state.session;
         find_msg(app, cmds, FindMsg::Session(session));
@@ -241,7 +241,7 @@ pub(crate) fn follow_session(app: &mut App, cmds: &mut Commands) {
 
 /// What the find panel tells the root: make its lists, cancel the read of an old preview, the
 /// screen under it, the most recent file, a search of the symbols of the project.
-pub(crate) fn find_said(app: &mut App, cmds: &mut Commands, out: FindOut) {
+pub(in crate::core) fn find_said(app: &mut App, cmds: &mut Commands, out: FindOut) {
     match out {
         // The docs group lifts each command of the panel (`docs::find_said`); one that comes
         // unlifted goes with the commands of the root, in the order of the step, as the group
@@ -291,18 +291,18 @@ fn find_msg(app: &mut App, cmds: &mut Commands, msg: FindMsg) {
 }
 
 /// The symbols of the project that the server gave for the latest query, or none (NAV-29).
-pub(crate) fn symbols_came(app: &mut App, cmds: &mut Commands, rows: Vec<Symbol>) {
+pub(in crate::core) fn symbols_came(app: &mut App, cmds: &mut Commands, rows: Vec<Symbol>) {
     find_msg(app, cmds, FindMsg::Symbols(rows));
 }
 
 /// The query changed outside the field, or the files under it did: the search runs again
 /// (FIND-37).
-pub(crate) fn run_again(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn run_again(app: &mut App, cmds: &mut Commands) {
     find_msg(app, cmds, FindMsg::Run);
 }
 
 /// At the start, the open document counts as seen (FIND-6).
-pub(crate) fn started(app: &mut App, cmds: &mut Commands, seen: Option<PathBuf>) {
+pub(in crate::core) fn started(app: &mut App, cmds: &mut Commands, seen: Option<PathBuf>) {
     find_msg(app, cmds, FindMsg::Started(seen));
 }
 

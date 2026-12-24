@@ -119,7 +119,7 @@ impl<'d> Frame<'d> {
     }
 
     /// The frame before the first draw: the height of the view and the width of the text.
-    pub(crate) fn sized(
+    pub(in crate::core) fn sized(
         view_height: usize,
         text_width: usize,
         word_limit: usize,
@@ -136,7 +136,7 @@ impl<'d> Frame<'d> {
     }
 
     /// The time of the draw that made the frame.
-    pub(crate) fn now(&self) -> app::At {
+    pub(in crate::core) fn now(&self) -> app::At {
         self.now.expect("a draw makes the frame with its time")
     }
 

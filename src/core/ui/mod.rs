@@ -8,8 +8,8 @@ mod chat_buttons;
 mod chat_input;
 mod chat_plan;
 mod chip_view;
-pub(crate) mod cli;
-pub(crate) mod code_hover;
+pub(in crate::core) mod cli;
+pub(in crate::core) mod code_hover;
 mod code_pane;
 mod codex_trust;
 mod conflict;
@@ -29,7 +29,7 @@ use crate::core::app;
 use crate::core::app::query;
 use crate::text::decor::Decor;
 pub use crate::text::memo::asked;
-pub(crate) use crate::text::memo::{stamp, stamp_lines};
+pub(in crate::core) use crate::text::memo::{stamp, stamp_lines};
 mod back_button;
 mod overlay_keys;
 mod overlays;
@@ -60,36 +60,36 @@ mod tree_rows;
 mod tree_strip;
 mod write;
 
-pub(crate) use crate::core::shared::paint::say_arrow;
+pub(in crate::core) use crate::core::shared::paint::say_arrow;
 pub use crate::core::shared::paint::{SELECTION, SELECTION_DIM, cursor_line, paint};
-pub(crate) use crate::core::shared::paint::{tint, tint_keep};
+pub(in crate::core) use crate::core::shared::paint::{tint, tint_keep};
 use chat::draw_panel;
 use chat_buttons::{BUTTON_W, agent_row};
 pub use chat_plan::{ChatPlaces, ChatRows, chat_places, transcript_holds};
 pub use chip_view::CHIP_DIM;
-pub(crate) use chip_view::chip_view_cells;
+pub(in crate::core) use chip_view::chip_view_cells;
 use chip_view::{chip_rects, draw_chip_view, draw_doc_line, transcript_chip_rects};
-pub(crate) use cli::blink;
+pub(in crate::core) use cli::blink;
 use cli::{
     agent_bg, agent_label, button_label, draw_cli, draw_hold, draw_pane_terminal, pulse_bg, titled,
 };
-pub(crate) use code_pane::code_column;
-pub(crate) use conflict::conflict_list_room;
-pub(crate) use delta_pane::draw_delta;
+pub(in crate::core) use code_pane::code_column;
+pub(in crate::core) use conflict::conflict_list_room;
+pub(in crate::core) use delta_pane::draw_delta;
 pub use delta_pane::{DeltaPlan, delta_plan};
 use find::draw_find;
-pub(crate) use find::{find_list_rows, find_preview_size};
+pub(in crate::core) use find::{find_list_rows, find_preview_size};
 pub use float::float_rect;
 use float::{draw_float, float_date, float_date_label, float_text_area};
 use frame::Frame as Cache;
 pub use layers::Layer;
 pub use layout::{MUSIC, NOTE_MIN, SOUND, UPGRADE, panes, shown_sides, side_widths};
-pub(crate) use layout::{column, date_label, draw_left, draw_top};
+pub(in crate::core) use layout::{column, date_label, draw_left, draw_top};
 use overlays::draw_themes;
-pub(crate) use paint::draw_over_limit;
-pub(crate) use read::{HEAD_ROWS, draw_read, draw_spec_button, note_head, shows_code};
-pub(crate) use read_head::title_rows;
-pub(crate) use read_marks::spec_button_on;
+pub(in crate::core) use paint::draw_over_limit;
+pub(in crate::core) use read::{HEAD_ROWS, draw_read, draw_spec_button, note_head, shows_code};
+pub(in crate::core) use read_head::title_rows;
+pub(in crate::core) use read_marks::spec_button_on;
 pub use read_plan::{
     ReadPlan, doc_lines, held_lines, read_area, read_body, read_key, read_key_in, read_key_of,
     read_plan,
@@ -98,12 +98,12 @@ use review::{confusing_lines, review_lines};
 pub use screen::{Base, Body, Rows, ScreenLayout, layout};
 use status::draw_bottom;
 #[cfg(test)]
-pub(crate) use thread::user_lines;
-pub(crate) use tree::draw_tree;
+pub(in crate::core) use thread::user_lines;
+pub(in crate::core) use tree::draw_tree;
 pub use tree::{TreePlan, tree_plan};
 use write::draw_write;
-pub(crate) use write::live_at;
-pub(crate) use write::write_key;
+pub(in crate::core) use write::live_at;
+pub(in crate::core) use write::write_key;
 pub use write::{WritePlan, write_columns, write_plan};
 
 use crate::core::app::{
@@ -171,7 +171,7 @@ fn draw_saving(f: &mut Frame, app: &App) {
 
 /// The selection of the mouse that the pass shows: the one of the float is not on the screen
 /// behind it.
-pub(crate) fn selection(app: &App, pass: Pass) -> Option<Selection> {
+pub(in crate::core) fn selection(app: &App, pass: Pass) -> Option<Selection> {
     query::pointer(app)
         .view(app_selection::pointer_context(app))
         .sel

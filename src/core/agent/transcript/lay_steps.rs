@@ -8,7 +8,7 @@ use crate::text::markdown;
 use std::time::Duration;
 
 /// The verb of a kind of tool call in the line of a run.
-pub(crate) fn kind_verb(kind: &str) -> &str {
+pub(in crate::core) fn kind_verb(kind: &str) -> &str {
     match kind {
         "read" => "read",
         "edit" => "edit",
@@ -45,7 +45,7 @@ fn summary(uses: &[ToolUse]) -> String {
 }
 
 /// The time of a run of tools as its line shows it.
-pub(crate) fn shown_time(took: Duration) -> String {
+pub(in crate::core) fn shown_time(took: Duration) -> String {
     format!("{:.0} s", took.as_secs_f32())
 }
 
@@ -120,7 +120,10 @@ fn step_body(u: &ToolUse, dim: Ink, w: usize) -> Vec<Row> {
 /// always, with the first line of its error (ACT-8); each step shows when it is open, and an open
 /// step shows its body (INTER-2). The first row keeps a place for the time of the run: the layout
 /// reads no clock (MODEL-7).
-pub(crate) fn tool_rows(uses: &[ToolUse], w: usize) -> (Vec<Row>, Vec<(usize, Option<usize>)>) {
+pub(in crate::core) fn tool_rows(
+    uses: &[ToolUse],
+    w: usize,
+) -> (Vec<Row>, Vec<(usize, Option<usize>)>) {
     let dim = Ink::of(Hue::Dim);
     let head = summary(uses);
     let mut out = vec![Row {

@@ -6,13 +6,13 @@ use std::time::Instant;
 use zendo_test_support::testing;
 
 /// The time now, for a message of a test.
-pub(crate) fn now() -> At {
+pub(in crate::core) fn now() -> At {
     let (instant, local) = testing::clock();
     At { instant, local }
 }
 
 /// The time of `instant`, for a message of a test.
-pub(crate) fn at(instant: Instant) -> At {
+pub(in crate::core) fn at(instant: Instant) -> At {
     At {
         instant,
         local: testing::clock().1,
@@ -21,7 +21,7 @@ pub(crate) fn at(instant: Instant) -> At {
 
 /// A time for a test that needs a date: its calendar time is noon of `day` in the local zone, and
 /// its instant is the instant of now.
-pub(crate) fn noon(day: chrono::NaiveDate) -> At {
+pub(in crate::core) fn noon(day: chrono::NaiveDate) -> At {
     let noon = day
         .and_hms_opt(12, 0, 0)
         .and_then(|t| t.and_local_timezone(chrono::Local).single());

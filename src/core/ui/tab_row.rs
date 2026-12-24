@@ -18,7 +18,7 @@ const MARK: u16 = 2;
 
 /// The tabs that show, `from..to`: the active tab and as many tabs around it as fit with the marks
 /// of the ends that have more (TABS-12).
-pub(crate) fn window(widths: &[u16], active: usize, width: u16) -> (usize, usize) {
+pub(in crate::core) fn window(widths: &[u16], active: usize, width: u16) -> (usize, usize) {
     let n = widths.len();
     let fits = |(a, b): (usize, usize)| {
         let marks = if a > 0 { MARK } else { 0 } + if b < n { MARK } else { 0 };
@@ -58,7 +58,7 @@ fn tab_style(t: &Theme, active: bool, whose: Whose) -> Style {
 /// Draw the tabs of the active session over the note pane, also one tab, and keep the places of the
 /// tabs, of their `×` and of the marks for a click: a mark stands for the nearest hidden tab on its
 /// side (TABS-5, TABS-12, TABS-18, TABS-20).
-pub(crate) fn draw_tabs(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row: Rect) {
+pub(in crate::core) fn draw_tabs(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row: Rect) {
     let pass = fr.pass;
     fr.tab_buttons.clear();
     let Some(note) = note_rect(fr) else { return };
@@ -170,7 +170,7 @@ fn draw_server(f: &mut Frame, app: &App, now: Instant, t: &Theme, area: Rect) ->
 /// The text of the language server on a tab row `width` columns wide: it takes at most half of
 /// the row, so the active tab keeps its room: the whole text while it fits there, else the short
 /// one, else none (NAV-4, LSP-16, TABS-12).
-pub(crate) fn server_text(shows: &Shows, now: Instant, width: u16) -> Option<String> {
+pub(in crate::core) fn server_text(shows: &Shows, now: Instant, width: u16) -> Option<String> {
     let (whole, short) = match shows {
         Shows::Reading { since, .. } => {
             let spin = after::spin(now.saturating_duration_since(*since));

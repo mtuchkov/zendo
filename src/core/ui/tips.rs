@@ -48,7 +48,7 @@ fn tips_lines(app: &App, t: &Theme, width: u16) -> (Vec<Line<'static>>, String) 
 
 /// The tip menu in the area `r` of its layer: the tips, the option `Do not show tips at start`
 /// and `[ OK ]`; both take a click.
-pub(crate) fn draw_tips(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, r: Rect) {
+pub(in crate::core) fn draw_tips(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, r: Rect) {
     let (lines, option) = tips_lines(app, t, r.width);
     let (rows, h) = (lines.len() as u16, r.height);
     f.render_widget(Clear, r);

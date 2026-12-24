@@ -156,7 +156,7 @@ impl Find {
 
     /// What the worker looks for: nothing for an empty query and for `?` (FIND-41). A query
     /// across lines is text, also when it starts with `#` or `?` (FIND-20).
-    pub(crate) fn ask(&self) -> Option<Ask> {
+    pub(in crate::core) fn ask(&self) -> Option<Ask> {
         let q = self.query.trim();
         if q.contains(NEW_LINE) {
             return Some(Ask::Lines(q.to_string()));

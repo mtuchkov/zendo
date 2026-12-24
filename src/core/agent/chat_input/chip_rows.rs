@@ -203,7 +203,7 @@ impl ChipView {
 
     /// Move the scroll of the text, in rows of `width` cells: at most to the last row, at least to
     /// the first one (CLAUDE-50).
-    pub(crate) fn scroll_rows(&mut self, by: ChipMove, width: usize) {
+    pub(in crate::core) fn scroll_rows(&mut self, by: ChipMove, width: usize) {
         let (width, last) = (width.max(1), self.lines.len().saturating_sub(1));
         let to = match by {
             _ if self.lines.is_empty() => None,

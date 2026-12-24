@@ -13,7 +13,7 @@ use std::time::Instant;
 
 /// The user sees session slot `n`: it is on the screen, or the chat of its agent session is, and
 /// the terminal has the focus (ATTN-11).
-pub(crate) fn sees(app: &App, n: usize) -> bool {
+pub(in crate::core) fn sees(app: &App, n: usize) -> bool {
     let chat = app.agent.view().shown() && !app.look.open();
     let shown = match app.agent.full_screen() {
         Some(v) => v == n,
@@ -48,7 +48,7 @@ fn fork_of_key(key: &str) -> Option<usize> {
 /// The user sees the fork `fork`: the chat of its parent is on the screen with the tab of the fork
 /// open, or the terminal of the fork is on the screen, and the terminal has the focus (ATTN-11,
 /// ATTN-13).
-pub(crate) fn sees_fork(app: &App, fork: usize) -> bool {
+pub(in crate::core) fn sees_fork(app: &App, fork: usize) -> bool {
     let key = Agent::key_of_id(fork);
     let Some(parent) = app.agent.sides().session_of(&key) else {
         return false;
@@ -95,7 +95,7 @@ pub fn blink(app: &App, n: usize) -> Option<f32> {
 
 /// The turn or the command of slot `n` ended: the bell and the blink, if the user does not see
 /// it (ATTN-1, ATTN-2); the turn of a fork in its terminal blinks the fork too (ATTN-13).
-pub(crate) fn turn_ended(app: &mut App, cmds: &mut Commands, n: usize) {
+pub(in crate::core) fn turn_ended(app: &mut App, cmds: &mut Commands, n: usize) {
     let seen = sees(app, n);
     sound_msg(app, cmds, SoundMsg::ended(n, seen, app.now.instant));
     if let Some(fork) = fork_of_slot(app, n) {
@@ -117,7 +117,7 @@ fn fork_turn_ended(app: &mut App, cmds: &mut Commands, fork: usize) {
 
 /// The end of an answer in the chat of an agent session or of a fork. An answer that the user
 /// stopped, or one with a question in the queue after it, does not count (ATTN-5, ATTN-13).
-pub(crate) fn chat_turn_ended(
+pub(in crate::core) fn chat_turn_ended(
     app: &mut App,
     cmds: &mut Commands,
     key: &str,
@@ -133,7 +133,7 @@ pub(crate) fn chat_turn_ended(
 /// The thread `key` calls the user, at the end of its answer or with a question that waits: an
 /// agent session rings and blinks, and a fork blinks as at the end of its turn, with no bell
 /// (ATTN-1, ATTN-2, ATTN-13, ACT-11).
-pub(crate) fn calls(app: &mut App, cmds: &mut Commands, key: &str) {
+pub(in crate::core) fn calls(app: &mut App, cmds: &mut Commands, key: &str) {
     match id_of_key(key) {
         Some(n) if n < SESSIONS => turn_ended(app, cmds, n),
         Some(fork) => fork_turn_ended(app, cmds, fork),
@@ -143,7 +143,7 @@ pub(crate) fn calls(app: &mut App, cmds: &mut Commands, key: &str) {
 
 /// Each tick: the turns that ended, and the end of the blink of each session and each fork that
 /// the user sees, and of each fork that closed (ATTN-4, ATTN-13).
-pub(crate) fn attention_tick(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn attention_tick(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Finished));
     let blinks = app.sound.blinks().into_iter();
     let seen: Vec<usize> = blinks.filter(|n| sees(app, *n)).collect();
@@ -161,7 +161,7 @@ pub(crate) fn attention_tick(app: &mut App, cmds: &mut Commands) {
 /// The terminal got or lost the focus: the sound group gives it to the attention (ATTN-11) and to
 /// the music, which pauses without it (LOFI-15). Back in write mode, zendo looks at the file at
 /// once: a change outside zendo goes into the loglet (UNDO-15).
-pub(crate) fn on_focus(app: &mut App, cmds: &mut Commands, focused: bool) {
+pub(in crate::core) fn on_focus(app: &mut App, cmds: &mut Commands, focused: bool) {
     for msg in SoundMsg::focus(focused) {
         sound_msg(app, cmds, msg);
     }

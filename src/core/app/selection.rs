@@ -26,14 +26,14 @@ pub fn selection_rows(app: &App) -> (usize, usize) {
 
 /// The text of the selection, or of the paragraph under the cursor, with no text of an
 /// annotation (DOC-19).
-pub(crate) fn selection_text(app: &App) -> String {
+pub(in crate::core) fn selection_text(app: &App) -> String {
     app.docs
         .read_selection_text(fit::shown_key(app, Pass::Front))
 }
 
 /// The selection as a query of the find panel: each new line of the source as `⏎`; in read
 /// mode, a row that wraps the line before joins with a space (FIND-19).
-pub(crate) fn find_seed(app: &App) -> String {
+pub(in crate::core) fn find_seed(app: &App) -> String {
     let in_table = || {
         app.docs
             .read_selects_in_table(fit::shown_key(app, Pass::Front))
@@ -62,7 +62,7 @@ fn selection_context(app: &App) -> Option<String> {
 
 /// What the root knows of a release that the pointer does not see: whether the transcript
 /// selects text, and whether a click on the note opens a link (PANES-50, LINK-1, NAV-1).
-pub(crate) fn pointer_context(app: &App) -> PointerContext {
+pub(in crate::core) fn pointer_context(app: &App) -> PointerContext {
     let selection = app.agent.view().transcript().selection();
     let transcript = selection.is_some_and(|(from, to)| from != to);
     let note = info::reads(app, Pass::Front) || code_nav::writes_code(app);
@@ -70,7 +70,7 @@ pub(crate) fn pointer_context(app: &App) -> PointerContext {
 }
 
 /// A drag moves a pane edge in the grab, else the end of the selection, until the button is up.
-pub(crate) fn drag_selection(app: &mut App, cmds: &mut Commands, p: &Pointed) {
+pub(in crate::core) fn drag_selection(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     pointer::pointer_msg(
         app,
         cmds,
@@ -83,7 +83,7 @@ pub(crate) fn drag_selection(app: &mut App, cmds: &mut Commands, p: &Pointed) {
 
 /// The selected text of the transcript, or the message under its cursor: the rows of the
 /// selection get the counts of their render first.
-pub(crate) fn transcript_text(app: &mut App) -> String {
+pub(in crate::core) fn transcript_text(app: &mut App) -> String {
     app.agent
         .update(agent::Msg::View(ViewMsg::SettleSelection), app.now);
     app.agent
@@ -94,13 +94,13 @@ pub(crate) fn transcript_text(app: &mut App) -> String {
 
 /// The button is up: a pane edge stays, a click with ctrl opens its link, and a selection is
 /// final (PANES-10, LINK-1, PANES-43).
-pub(crate) fn end_selection(app: &mut App, cmds: &mut Commands, mods: KeyModifiers) {
+pub(in crate::core) fn end_selection(app: &mut App, cmds: &mut Commands, mods: KeyModifiers) {
     let ctx = pointer_context(app);
     pointer::pointer_msg(app, cmds, PointerMsg::Release { mods, ctx });
 }
 
 /// The selection is final: it goes to the clipboard, or with alt to the chat.
-pub(crate) fn released(app: &mut App, cmds: &mut Commands, sel: Selection, rows: bool) {
+pub(in crate::core) fn released(app: &mut App, cmds: &mut Commands, sel: Selection, rows: bool) {
     let (region, to_chat) = (sel.region, sel.chat);
     count::count_selection(app, cmds, region, to_chat);
     let chat = to_chat.then_some(sel);
@@ -132,7 +132,7 @@ pub(crate) fn released(app: &mut App, cmds: &mut Commands, sel: Selection, rows:
 /// The text of a mouse selection came: with alt it goes to the chat input as a chip, with the
 /// selection that it is of (PANES-44), else to the clipboard. `rows`: the selection is of rows of
 /// the transcript.
-pub(crate) fn selected(
+pub(in crate::core) fn selected(
     app: &mut App,
     cmds: &mut Commands,
     text: String,
@@ -251,7 +251,7 @@ pub fn copy_selection(app: &mut App, cmds: &mut Commands) {
 }
 
 /// Write mode: the selection, or the line of the cursor, goes to the chat as a chip.
-pub(crate) fn add_line_to_chat(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn add_line_to_chat(app: &mut App, cmds: &mut Commands) {
     let row = app.docs.edit_cursor().0;
     let ((lo, _), (hi, _)) = app.docs.edit_selection().unwrap_or(((row, 0), (row, 0)));
     let text = app
@@ -319,4 +319,4 @@ fn read_context(app: &App, text: &str, a: usize, b: usize) -> String {
 
 #[path = "selection_copy.rs"]
 mod copy;
-pub(crate) use copy::{clip_out, copies_msg, selection_key};
+pub(in crate::core) use copy::{clip_out, copies_msg, selection_key};

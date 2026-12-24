@@ -273,7 +273,7 @@ fn window_of(app: &App, pass: Pass, height: usize) -> Range<usize> {
 
 /// The note pane holds the open document, when it holds another one: a load that changes the open
 /// document reaches the held text as a change of the library (`Docs::loaded`).
-pub(crate) fn hold_document(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn hold_document(app: &mut App, cmds: &mut Commands) {
     // The document of the library, not the version that the user peeks at (FILES-45).
     let Some(path) = app.docs.library_view().current.cloned() else {
         return;

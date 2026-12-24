@@ -73,7 +73,7 @@ fn seen(app: &App) -> Option<Seen> {
 /// The end of each step: the occurrences follow the cursor, and a rest that is over asks the
 /// server, while it is ready (NAV-28, NAV-31). The name under the cursor is looked for only when
 /// the cursor moved or the text changed.
-pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn follow(app: &mut App, cmds: &mut Commands) {
     let seen = if applies(app) { seen(app) } else { None };
     let (now, ready) = (app.now.instant, lsp::ready(app));
     if code_msg(app, cmds, Msg::seen(seen.clone(), now, ready)).look {
@@ -84,7 +84,7 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
 }
 
 /// The time at which the rest of the cursor is over, while the server is ready (NAV-28).
-pub(crate) fn due_at(app: &App) -> Option<Instant> {
+pub(in crate::core) fn due_at(app: &App) -> Option<Instant> {
     let doc = app.docs.library_view().current;
     app.codenav.occ_due_at(doc.map(PathBuf::as_path))
 }

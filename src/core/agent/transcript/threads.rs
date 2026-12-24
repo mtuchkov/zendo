@@ -88,7 +88,7 @@ impl Threads {
 
     /// `entry` for a unit test that builds a thread with chosen items; not in the program.
     #[cfg(test)]
-    pub(crate) fn entry_in_test(&mut self, key: &str) -> &mut Thread {
+    pub(in crate::core) fn entry_in_test(&mut self, key: &str) -> &mut Thread {
         self.entry(key)
     }
 

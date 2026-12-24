@@ -12,7 +12,7 @@ const FORMS: [(&str, u16, u16); 3] = [(" ↩ ", 3, 1), ("↩", 1, 1), ("↩", 1,
 /// Draw the back button of the last move into the open document while its line is on the screen,
 /// and keep its place for a click. The button takes the widest form that fits between the rule at
 /// the left of the note pane and the text: it never stands on another pane or on the rule (JUMP-7).
-pub(crate) fn draw_back(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme) {
+pub(in crate::core) fn draw_back(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme) {
     let pass = fr.pass;
     fr.back_button = None;
     let text = fr

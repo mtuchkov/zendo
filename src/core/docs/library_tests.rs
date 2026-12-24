@@ -2120,7 +2120,7 @@ fn no_getter_hands_the_root_a_note() {
             text.lines()
                 .filter(|l| {
                     let l = l.trim_start();
-                    l.starts_with("pub fn ") || l.starts_with("pub(crate) fn ")
+                    l.starts_with("pub fn ") || l.starts_with("pub(in crate::core) fn ")
                 })
                 .filter(|l| {
                     l.split("->").nth(1).is_some_and(|r| {

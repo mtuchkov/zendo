@@ -12,7 +12,7 @@ use ratatui::widgets::Padding;
 const FRAME: (usize, usize) = (4, 2);
 
 /// The cells of the text of a hover of `width` by `height` cells: inside its border and padding.
-pub(crate) fn text_size(width: u16, height: u16) -> (usize, usize) {
+pub(in crate::core) fn text_size(width: u16, height: u16) -> (usize, usize) {
     (
         usize::from(width).saturating_sub(FRAME.0),
         usize::from(height).saturating_sub(FRAME.1),

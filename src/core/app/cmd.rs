@@ -159,7 +159,7 @@ pub enum Own {
 }
 
 /// The saved state changed: the runtime writes it.
-pub(crate) fn save_state(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn save_state(app: &mut App, cmds: &mut Commands) {
     cmds.push(Cmd::Write {
         file: Own::State,
         text: app.state.text().into(),

@@ -25,7 +25,13 @@ fn claude(app: &App) -> bool {
 }
 
 /// The status bar, one line: the question of a file takes its place while it is open (PANES-49).
-pub(crate) fn draw_bottom(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
+pub(in crate::core) fn draw_bottom(
+    f: &mut Frame,
+    app: &App,
+    fr: &mut Cache,
+    t: &Theme,
+    area: Rect,
+) {
     if query::docs(app).library_view().prompt.is_some() {
         draw_file_prompt(f, app, t, area);
     } else {

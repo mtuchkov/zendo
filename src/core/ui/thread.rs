@@ -12,7 +12,7 @@ use crate::core::app::{Shown, info};
 use crate::core::docs::editor::Pass;
 
 #[cfg(test)]
-pub(crate) use crate::core::agent::transcript::lay::{Blocks, MessageChips, PLAY};
+pub(in crate::core) use crate::core::agent::transcript::lay::{Blocks, MessageChips, PLAY};
 use crate::core::app;
 #[cfg(test)]
 use crate::core::app::after;
@@ -26,7 +26,7 @@ use crate::text::ink;
 /// of its model and the rows after its items, which the fit laid at the width of the view
 /// (MODEL-7, HANDOFF-1); the draw fills their places at `now` (VIEW-8, KEYMAP-11), and paints their
 /// code from the cache of the view `decor` (DOC-3).
-pub(crate) fn panel_tail(
+pub(in crate::core) fn panel_tail(
     app: &App,
     t: &Theme,
     (now, decor): (app::At, &Decor),
@@ -54,7 +54,7 @@ fn after_lines(app: &App, rows: &[ink::Row], t: &Theme, now: app::At) -> Vec<Lin
 
 /// The rows after the items of the thread of the chat, for a test.
 #[cfg(test)]
-pub(crate) fn thread_after(
+pub(in crate::core) fn thread_after(
     app: &App,
     pass: Pass,
     t: &Theme,
@@ -66,7 +66,7 @@ pub(crate) fn thread_after(
 
 /// The rows after the items of the thread of the chat pane, for a test.
 #[cfg(test)]
-pub(crate) fn transcript_after(
+pub(in crate::core) fn transcript_after(
     app: &App,
     pass: Pass,
     t: &Theme,
@@ -85,7 +85,7 @@ fn agent_blocks(s: &str, t: &Theme, w: usize) -> (Vec<Line<'static>>, Blocks) {
 
 /// A message of the user: a block of the selection color, with `›` in the accent color.
 #[cfg(test)]
-pub(crate) fn user_lines(s: &str, t: &Theme, w: usize) -> Vec<Line<'static>> {
+pub(in crate::core) fn user_lines(s: &str, t: &Theme, w: usize) -> Vec<Line<'static>> {
     user_lines_chips(s, t, w).0
 }
 

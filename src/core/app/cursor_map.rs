@@ -23,7 +23,7 @@ pub fn read_cursor(app: &App) -> Option<(usize, usize)> {
 
 /// Read → write: the editor cursor on the char of the read cursor.
 /// The lines of the editor are read in place: no copy of the note (BUDGET-1).
-pub(crate) fn cursor_to_editor(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn cursor_to_editor(app: &mut App, cmds: &mut Commands) {
     let key = fit::shown_key(app, Pass::Front);
     let (line, col) = app
         .docs
@@ -37,7 +37,7 @@ pub(crate) fn cursor_to_editor(app: &mut App, cmds: &mut Commands) {
 
 /// Write → read: the read cursor on the char of the editor cursor, in the text as it is now: the
 /// rows are made first, then asked for by their key.
-pub(crate) fn cursor_to_read(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn cursor_to_read(app: &mut App, cmds: &mut Commands) {
     let key = fit::read_model(app, cmds);
     let Some(note) = info::note_facts(app) else {
         return;

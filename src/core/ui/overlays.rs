@@ -8,7 +8,13 @@ use crate::core::app;
 use crate::core::app::query;
 use crate::core::app::{info, worktree};
 
-pub(crate) fn draw_themes(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
+pub(in crate::core) fn draw_themes(
+    f: &mut Frame,
+    app: &App,
+    fr: &mut Cache,
+    t: &Theme,
+    area: Rect,
+) {
     f.render_widget(Block::new().style(Style::new().bg(t.panel)), area);
     let inner = Rect {
         x: area.x + 2,

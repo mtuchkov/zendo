@@ -43,7 +43,7 @@ fn tools_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
 /// The tool `open document` after a click or a key on it (`toggle`), or after each message: another
 /// document, or no document, ends the choice, and the cursor leaves tools that do not show
 /// (TOOLS-2, TOOLS-4, TOOLS-11).
-pub(crate) fn doc_msg(app: &mut App, cmds: &mut Commands, toggle: bool) {
+pub(in crate::core) fn doc_msg(app: &mut App, cmds: &mut Commands, toggle: bool) {
     if toggle {
         return doc_id(app)
             .into_iter()
@@ -57,13 +57,13 @@ pub(crate) fn doc_msg(app: &mut App, cmds: &mut Commands, toggle: bool) {
 
 /// The user selected the open document in the input that shows: the question goes with it, also
 /// a `/side`, `/btw` or `/fork` question, where the tool does not show (TOOLS-3).
-pub(crate) fn chosen(app: &App) -> bool {
+pub(in crate::core) fn chosen(app: &App) -> bool {
     open_doc(app).is_some_and(|id| app.agent.doc_selected(side_info::input_slot(app), &id))
 }
 
 /// A click: on the tool, the cursor stays where it is; elsewhere, the cursor leaves the tools, so
 /// that the keys go where the click put the focus (TOOLS-4, PANES-46).
-pub(crate) fn click(app: &mut App, cmds: &mut Commands, on_tool: bool) {
+pub(in crate::core) fn click(app: &mut App, cmds: &mut Commands, on_tool: bool) {
     if !on_tool && app.agent.tools_cursor(side_info::input_slot(app)).is_some() {
         tools_msg(app, cmds, Msg::Leave);
     }
@@ -71,7 +71,7 @@ pub(crate) fn click(app: &mut App, cmds: &mut Commands, on_tool: bool) {
 
 /// `down` on the last row of the chat input: the cursor goes to the first tool, when one shows
 /// (TOOLS-6).
-pub(crate) fn enter(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn enter(app: &mut App, cmds: &mut Commands) {
     if count(app) > 0 {
         tools_msg(app, cmds, Msg::Enter);
     }
@@ -80,7 +80,7 @@ pub(crate) fn enter(app: &mut App, cmds: &mut Commands) {
 /// A key while the cursor is on the tools. Each tool is on a line of its own, so `left` and
 /// `right` have no tool to go to; the only tool is a checkbox, which needs no confirmation
 /// (TOOLS-4, TOOLS-7 to TOOLS-9).
-pub(crate) fn key_tools(app: &mut App, cmds: &mut Commands, act: Option<keys::ToolsAct>) {
+pub(in crate::core) fn key_tools(app: &mut App, cmds: &mut Commands, act: Option<keys::ToolsAct>) {
     use crate::keys::ToolsAct;
     let count = count(app);
     let msg = match act {
@@ -104,7 +104,7 @@ pub(crate) fn key_tools(app: &mut App, cmds: &mut Commands, act: Option<keys::To
 /// The file or folder `old` has the name `new` now: the choice of the inputs of each session whose
 /// checkout holds it follows it, and of the tabs of that session; a note that shows as it is
 /// (SPEC-11) has its full path as its id (TOOLS-5, TOOLS-15).
-pub(crate) fn moved(app: &mut App, cmds: &mut Commands, old: &Path, new: &Path) {
+pub(in crate::core) fn moved(app: &mut App, cmds: &mut Commands, old: &Path, new: &Path) {
     let (at, to) = (app.cfg.root.join(old), app.cfg.root.join(new));
     let keys = (version::doc_key(app, old), version::doc_key(app, new));
     for (slot, (old, new)) in holding(app, &at)
@@ -121,7 +121,7 @@ pub(crate) fn moved(app: &mut App, cmds: &mut Commands, old: &Path, new: &Path) 
 
 /// The first save of a new note of the note pane: its choice goes with it to its file, in each
 /// input that holds it (TOOLS-5).
-pub(crate) fn first_save(app: &mut App, cmds: &mut Commands, new: bool, path: &Path) {
+pub(in crate::core) fn first_save(app: &mut App, cmds: &mut Commands, new: bool, path: &Path) {
     let key = version::doc_key(app, path);
     for slot in holding(app, &app.cfg.root.join(path))
         .into_iter()

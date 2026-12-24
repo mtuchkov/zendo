@@ -13,7 +13,7 @@ use crate::core::{agent, docs};
 /// The runtime gave a new note the file `at`: a file with the name `asked` was there, of a
 /// worktree or of another program. The document, its writes that wait, its undo history and
 /// its keys follow the file (NOTE-35).
-pub(crate) fn note_placed(app: &mut App, cmds: &mut Commands, asked: &Path, at: &Path) {
+pub(in crate::core) fn note_placed(app: &mut App, cmds: &mut Commands, asked: &Path, at: &Path) {
     docs_msg(
         app,
         cmds,
@@ -46,7 +46,7 @@ pub(crate) fn note_placed(app: &mut App, cmds: &mut Commands, asked: &Path, at: 
 
 /// Move a file, and its thread and session with it. The model has the new path at once; the
 /// runtime moves the file after the writes of the old path that wait.
-pub(crate) fn move_file(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
+pub(in crate::core) fn move_file(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
     if conflict::holds_op(
         app,
         cmds,
@@ -89,7 +89,7 @@ pub(crate) fn move_file(app: &mut App, cmds: &mut Commands, old: &Path, target: 
 
 /// The thread, the session and the history of a deleted file go with it: its name is free
 /// for a new note (NOTE-35).
-pub(crate) fn file_deleted(app: &mut App, cmds: &mut Commands, key: String) {
+pub(in crate::core) fn file_deleted(app: &mut App, cmds: &mut Commands, key: String) {
     // A text whose write failed goes with its document (S76-16).
     let path = app.cfg.root.join(&key);
     docs_msg(app, cmds, docs::Msg::Writes(writes::Msg::Deleted(path)));
@@ -108,7 +108,7 @@ pub(crate) fn file_deleted(app: &mut App, cmds: &mut Commands, key: String) {
 }
 
 /// A renamed or moved file shows in the tree and the notes list under its new name.
-pub(crate) fn file_moved(
+pub(in crate::core) fn file_moved(
     app: &mut App,
     cmds: &mut Commands,
     old: &Path,
@@ -162,7 +162,12 @@ fn keys_moved(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
 
 /// The file `old` of the document of write mode is `target` now, by a rename from outside: the
 /// choice of the tool `open document` and the undo history follow it (TOOLS-5, UNDO-4).
-pub(crate) fn moved_outside(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
+pub(in crate::core) fn moved_outside(
+    app: &mut App,
+    cmds: &mut Commands,
+    old: &Path,
+    target: &Path,
+) {
     tools::moved(app, cmds, old, target);
     undo_moved(app, cmds, old, target);
 }

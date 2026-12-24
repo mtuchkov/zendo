@@ -114,7 +114,7 @@ pub enum Out {
 }
 
 impl Out {
-    pub(crate) fn flash(text: impl Into<String>) -> Option<Out> {
+    pub(in crate::core) fn flash(text: impl Into<String>) -> Option<Out> {
         Some(Out::Flash(text.into()))
     }
 }

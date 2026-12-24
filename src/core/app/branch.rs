@@ -41,7 +41,7 @@ pub fn doc_branch(app: &App, pass: Pass) -> Option<String> {
 
 /// The paths that the screen names and whose file can be gone: the files of the chips in the
 /// chat input, the recent files, and the last document of each agent session in its checkout.
-pub(crate) fn named_paths(app: &App) -> Vec<PathBuf> {
+pub(in crate::core) fn named_paths(app: &App) -> Vec<PathBuf> {
     let root = &app.cfg.root;
     let chips = app.agent.chip_files(side_info::input_slot(app));
     let recent = app.state.recent.iter().map(|o| root.join(&o.path));
@@ -80,7 +80,7 @@ pub(crate) fn named_paths(app: &App) -> Vec<PathBuf> {
 
 /// The paths whose branch the screen can show: the main checkout, the worktree of each agent
 /// session and of the tree view, and a document in a worktree or outside the repository.
-pub(crate) fn branch_paths(app: &App) -> Vec<PathBuf> {
+pub(in crate::core) fn branch_paths(app: &App) -> Vec<PathBuf> {
     let root = &app.cfg.root;
     let sessions = (1..SESSIONS).map(|n| root.join(worktree::rel(n)));
     let view = app.docs.tree_view().worktree.map(|wt| root.join(wt));

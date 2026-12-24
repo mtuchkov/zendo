@@ -107,7 +107,13 @@ pub(super) fn key_float_rect(app: &App, area: Rect) -> Rect {
 /// The key float in the area `r` of its layer, over everything (REKEY-2, REKEY-3, REKEY-11,
 /// REKEY-15, REKEY-25, REKEY-26, REKEY-29): the float draws itself, and the root keeps the places
 /// of its buttons.
-pub(crate) fn draw_key_float(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, r: Rect) {
+pub(in crate::core) fn draw_key_float(
+    f: &mut Frame,
+    app: &App,
+    fr: &mut Cache,
+    t: &Theme,
+    r: Rect,
+) {
     let look = Look {
         fg: t.fg,
         bg: t.bg,

@@ -17,7 +17,7 @@ pub fn docs_msg(app: &mut App, cmds: &mut Commands, msg: docs::Msg) {
 }
 
 /// What the docs group tells the root: the root does what the group cannot do alone (COMP-3).
-pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
+pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
     match out {
         docs::Out::Library(out) => library_said::library_said(app, cmds, out),
         docs::Out::Editor(editor::Out::Copy(text)) => cmds.copy(text),
@@ -83,7 +83,7 @@ pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
 }
 
 /// The keys while a question about a file is open.
-pub(crate) fn key_file_prompt(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
+pub(in crate::core) fn key_file_prompt(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     // The name or the folder takes the keys of `[textbox]`; the files do the typing (TEXT-1).
     if field_keys::field_action(app, cmds, &k, FieldAt::Prompt).is_some() {
         return;
@@ -98,7 +98,7 @@ pub fn complete_folder(app: &App, text: &str) -> Option<String> {
 }
 
 /// The runtime did a file operation, or refused it.
-pub(crate) fn file_done(
+pub(in crate::core) fn file_done(
     app: &mut App,
     cmds: &mut Commands,
     op: FileOp,
@@ -139,14 +139,14 @@ pub(crate) fn file_done(
 /// The documents of the newest load came. Each editor that writes a document takes its change:
 /// the float, and the note pane behind it (WRITE-12). What waited for the text of the open
 /// document goes on.
-pub(crate) fn notes_came(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn notes_came(app: &mut App, cmds: &mut Commands) {
     // The editors took the changes in the docs group (`Docs::loaded`).
     files_open::place_when_open(app, cmds);
     new::start_has_notes(app, cmds);
 }
 
 /// A new file opens to write.
-pub(crate) fn file_made(app: &mut App, cmds: &mut Commands, path: PathBuf) {
+pub(in crate::core) fn file_made(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     info::scan_tree(app, cmds);
     let rel = path
         .strip_prefix(&app.cfg.root)
@@ -162,7 +162,12 @@ pub(crate) fn file_made(app: &mut App, cmds: &mut Commands, path: PathBuf) {
 
 /// A file operation that the runtime did not do shows why (FAIL-1). A move that the model
 /// made by itself goes back to the old path.
-pub(crate) fn file_refused(app: &mut App, cmds: &mut Commands, op: FileOp, refusal: Refusal) {
+pub(in crate::core) fn file_refused(
+    app: &mut App,
+    cmds: &mut Commands,
+    op: FileOp,
+    refusal: Refusal,
+) {
     // A backup of the file that waits refused it: its question comes back (S73-8).
     if let FileOp::Delete { path } | FileOp::Move { old: path, .. } | FileOp::Make { path, .. } =
         &op
@@ -196,7 +201,7 @@ pub(crate) fn file_refused(app: &mut App, cmds: &mut Commands, op: FileOp, refus
 
 /// Why the operation of the open question waits, while the move that it waits for still waits
 /// (B4B-261, B4B-281).
-pub(crate) fn prompt_waits(app: &App) -> Option<String> {
+pub(in crate::core) fn prompt_waits(app: &App) -> Option<String> {
     let path = app.docs.prompt_waits()?;
     let waits = app.docs.moves_under(path) || app.docs.tree_moves_under(path).is_some();
     waits.then(|| {
@@ -209,7 +214,7 @@ pub(crate) fn prompt_waits(app: &App) -> Option<String> {
 
 /// A file operation that the library asks for goes to the runtime, unless a waiting move or a
 /// conflict holds it.
-pub(crate) fn file_op(app: &mut App, cmds: &mut Commands, op: FileOp) {
+pub(in crate::core) fn file_op(app: &mut App, cmds: &mut Commands, op: FileOp) {
     if let Some(path) = waits_for_a_move(app, &op) {
         info::flash(
             app,
@@ -245,7 +250,7 @@ pub(crate) fn file_op(app: &mut App, cmds: &mut Commands, op: FileOp) {
 
 #[path = "files_moves.rs"]
 mod moves;
-pub(crate) use moves::{file_deleted, file_moved, move_file, moved_outside, note_placed};
+pub(in crate::core) use moves::{file_deleted, file_moved, move_file, moved_outside, note_placed};
 use moves::{undo_move, waits_for_a_move};
 
 #[cfg(test)]

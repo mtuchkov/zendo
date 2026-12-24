@@ -336,4 +336,4 @@ mod text;
 
 #[cfg(test)]
 #[path = "shown_tests.rs"]
-pub(crate) mod tests;
+pub(in crate::core) mod tests;

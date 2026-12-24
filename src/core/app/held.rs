@@ -12,7 +12,7 @@ pub use model::{Ask, Held, Told};
 
 /// The input that waited plays in its order, each event with its own time. An event of the
 /// input can ask for one more answer: the rest waits again.
-pub(crate) fn play_held(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn play_held(app: &mut App, cmds: &mut Commands) {
     let now = app.now;
     let Told::Input(input) = app.held.update(Ask::Take) else {
         return;

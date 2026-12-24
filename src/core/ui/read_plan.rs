@@ -122,4 +122,4 @@ pub fn read_plan(app: &App, area: Rect) -> ReadPlan {
 
 #[cfg(test)]
 #[path = "read_plan_tests.rs"]
-pub(crate) mod tests;
+pub(in crate::core) mod tests;

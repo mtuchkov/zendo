@@ -331,14 +331,14 @@ impl Library {
     }
 }
 
-pub(crate) mod disk;
-pub(crate) mod field;
+pub(in crate::core) mod disk;
+pub(in crate::core) mod field;
 mod msg;
 pub use msg::{Answer, Asked, Cmd, Msg, News};
-pub(crate) mod new;
+pub(in crate::core) mod new;
 mod news;
 mod opening;
-pub(crate) mod ops;
+pub(in crate::core) mod ops;
 mod out;
 pub use out::Out;
 pub mod peek;

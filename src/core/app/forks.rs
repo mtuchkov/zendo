@@ -20,7 +20,7 @@ pub mod pending;
 
 /// `/fork <q>` or the action `chat.fork`: a fork of the active agent session; `q` as the user sent
 /// it. The runtime tells the number of the fork (FORK-6, FORK-7, FORK-9, ASIDE-22).
-pub(crate) fn open_fork(app: &mut App, cmds: &mut Commands, q: Question, scope: String) {
+pub(in crate::core) fn open_fork(app: &mut App, cmds: &mut Commands, q: Question, scope: String) {
     chat::ensure_agent(app, cmds);
     let s = side_session(app);
     let start = app
@@ -125,7 +125,7 @@ fn number_told(
 }
 
 /// `/side <q>`, `/btw <q>` or `/fork <q>`: a side chat or a fork (ASIDE-7, FORK-6).
-pub(crate) fn open_tab(app: &mut App, cmds: &mut Commands, q: Question, scope: String) {
+pub(in crate::core) fn open_tab(app: &mut App, cmds: &mut Commands, q: Question, scope: String) {
     if side_chats::strip_fork(&q.text).is_some() {
         open_fork(app, cmds, q, scope)
     } else {
@@ -134,7 +134,7 @@ pub(crate) fn open_tab(app: &mut App, cmds: &mut Commands, q: Question, scope: S
 }
 
 /// The forks that were open come back as tabs, without showing (FORK-5).
-pub(crate) fn restore_forks(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn restore_forks(app: &mut App, cmds: &mut Commands) {
     let ids: Vec<usize> = app
         .state
         .threads
@@ -159,7 +159,7 @@ pub(crate) fn restore_forks(app: &mut App, cmds: &mut Commands) {
 
 /// The fork that shows opens its session the first time, so that its tab shows its messages
 /// (FORK-5).
-pub(crate) fn open_fork_session(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn open_fork_session(app: &mut App, cmds: &mut Commands) {
     let key = info::key(app);
     if fork_id(&key).is_some() && app.state.session(&app.cfg.threads_key(), &key).is_some() {
         events::agent_msg(app, cmds, AgentMsg::Transcript(transcript::Msg::Open(key)));
@@ -168,7 +168,7 @@ pub(crate) fn open_fork_session(app: &mut App, cmds: &mut Commands) {
 
 /// A notice for the thread of the parent of fork `id`; it goes with the next question of the user
 /// there, and starts no turn (FORK-2, FORK-16).
-pub(crate) fn tell_parent(app: &mut App, cmds: &mut Commands, id: usize, what: &str) {
+pub(in crate::core) fn tell_parent(app: &mut App, cmds: &mut Commands, id: usize, what: &str) {
     let Some((parent, _)) = ids::fork_of(id) else {
         return;
     };
@@ -188,7 +188,12 @@ pub(crate) fn tell_parent(app: &mut App, cmds: &mut Commands, id: usize, what: &
 
 /// The notices that wait for the thread `key` go with its question: in the text for the agent, and
 /// as lines in the chat before the question (FORK-2).
-pub(crate) fn with_tells(app: &mut App, cmds: &mut Commands, key: &str, text: String) -> String {
+pub(in crate::core) fn with_tells(
+    app: &mut App,
+    cmds: &mut Commands,
+    key: &str,
+    text: String,
+) -> String {
     let Some(s) = (0..SESSIONS).find(|n| session_key(*n) == key) else {
         return text;
     };
@@ -213,7 +218,7 @@ pub(crate) fn with_tells(app: &mut App, cmds: &mut Commands, key: &str, text: St
 
 /// A fork closes: its parent hears of it, its tab goes, and its worktree and branch stay; with
 /// changes that are not committed, only at a second press (FORK-8, FORK-16, FORK-19).
-pub(crate) fn close_fork(app: &mut App, cmds: &mut Commands, key: &str) {
+pub(in crate::core) fn close_fork(app: &mut App, cmds: &mut Commands, key: &str) {
     let Some(id) = fork_id(key) else { return };
     if cli::fork_slot_running(app, id).is_some() {
         return info::flash(app, "this fork runs in its terminal: end it there first");
@@ -226,7 +231,7 @@ pub(crate) fn close_fork(app: &mut App, cmds: &mut Commands, key: &str) {
 
 /// The fork of the tab `key` ends now, with no question: its parent hears of it, its tab goes, and
 /// its worktree and branch stay (FORK-8, FORK-16, FORK-21).
-pub(crate) fn end_fork(app: &mut App, cmds: &mut Commands, key: &str) {
+pub(in crate::core) fn end_fork(app: &mut App, cmds: &mut Commands, key: &str) {
     let Some(id) = fork_id(key) else { return };
     app.state.take_session(&app.cfg.threads_key(), key);
     cmd::save_state(app, cmds);
@@ -236,7 +241,7 @@ pub(crate) fn end_fork(app: &mut App, cmds: &mut Commands, key: &str) {
 
 /// The forks of the parent `key` whose first question waited for the end of its turn go now
 /// (FORK-13).
-pub(crate) fn forks_after_turn(app: &mut App, cmds: &mut Commands, key: &str) {
+pub(in crate::core) fn forks_after_turn(app: &mut App, cmds: &mut Commands, key: &str) {
     let Some(s) = (0..SESSIONS).find(|n| session_key(*n) == key) else {
         return;
     };
@@ -263,7 +268,12 @@ pub(crate) fn forks_after_turn(app: &mut App, cmds: &mut Commands, key: &str) {
 
 /// The runtime told the number of the next fork: the action that waits for its ticket goes on
 /// (TICKET-1, FORK-7).
-pub(crate) fn number_answered(app: &mut App, cmds: &mut Commands, n: Option<usize>, ticket: u64) {
+pub(in crate::core) fn number_answered(
+    app: &mut App,
+    cmds: &mut Commands,
+    n: Option<usize>,
+    ticket: u64,
+) {
     if let Some(WaitOut::Answered(Waiting::Number { parent, q, scope })) =
         app.fork_waits.update(WaitMsg::Answered(ticket))
     {
@@ -273,7 +283,7 @@ pub(crate) fn number_answered(app: &mut App, cmds: &mut Commands, n: Option<usiz
 
 /// The runtime told the first checkout with changes that are not committed: the action that waits
 /// for its ticket goes on (TICKET-1, FORK-16).
-pub(crate) fn dirty_answered(
+pub(in crate::core) fn dirty_answered(
     app: &mut App,
     cmds: &mut Commands,
     dirty: Option<PathBuf>,
@@ -287,7 +297,7 @@ pub(crate) fn dirty_answered(
 }
 
 /// The edit of a fork goes outside its worktree: the user answers it (FORK-10, ASK-2).
-pub(crate) fn outside_asked(
+pub(in crate::core) fn outside_asked(
     app: &mut App,
     cmds: &mut Commands,
     key: String,
@@ -309,7 +319,7 @@ pub(crate) fn outside_asked(
 /// A question about the checkouts failed, and the status bar shows it: its action waits no more,
 /// and the text that the user typed for it goes back into the input of its thread (FAIL-1,
 /// TICKET-1).
-pub(crate) fn question_failed(app: &mut App, cmds: &mut Commands, ticket: u64) {
+pub(in crate::core) fn question_failed(app: &mut App, cmds: &mut Commands, ticket: u64) {
     use crate::core::app::ComposerMsg::PutBack;
     match app.fork_waits.update(WaitMsg::Answered(ticket)) {
         Some(WaitOut::Answered(Waiting::Number { parent, q, .. })) => {

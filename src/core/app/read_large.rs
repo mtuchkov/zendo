@@ -16,7 +16,7 @@ fn send(app: &mut App, cmds: &mut Commands, msg: large::Msg) {
 }
 
 /// The lines of the read view of the note pane.
-pub(crate) fn height(app: &App) -> usize {
+pub(in crate::core) fn height(app: &App) -> usize {
     let lay = ui::layout(app, Pass::Front);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
     usize::from(ui::read_area(app, area).1.height)
@@ -29,7 +29,7 @@ fn shows(app: &App) -> bool {
 
 /// A key of read mode on a large document: true when it is done. The moves go to the view; an
 /// action that needs the whole text says why it does not run; the others go on as on a note.
-pub(crate) fn key(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize) -> bool {
+pub(in crate::core) fn key(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize) -> bool {
     if !shows(app) {
         return false;
     }
@@ -94,7 +94,7 @@ fn needs_text(act: ReadAct) -> bool {
 }
 
 /// A turn of the wheel over the note pane: true when the view of a large document took it.
-pub(crate) fn wheel(app: &mut App, cmds: &mut Commands, up: bool, n: usize) -> bool {
+pub(in crate::core) fn wheel(app: &mut App, cmds: &mut Commands, up: bool, n: usize) -> bool {
     if !shows(app) {
         return false;
     }
@@ -115,13 +115,13 @@ pub(crate) fn wheel(app: &mut App, cmds: &mut Commands, up: bool, n: usize) -> b
 /// The user moves the view of the large document that shows, or edits it: the place of an open
 /// of that document that waits for its scan goes, so that the scan leaves the view where the user
 /// put it (A6W-140). The place of an open of another document stays for that document.
-pub(crate) fn by_hand(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn by_hand(app: &mut App, cmds: &mut Commands) {
     library::by_hand(app, cmds);
 }
 
 /// After each message: the view of a large document that is no longer the current document
 /// closes with its owner; else it keeps in the screen and in the document.
-pub(crate) fn fit(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn fit(app: &mut App, cmds: &mut Commands) {
     if !app.docs.large_open() {
         return;
     }
@@ -135,14 +135,14 @@ pub(crate) fn fit(app: &mut App, cmds: &mut Commands) {
 
 /// The lines of the large document that the note pane shows, once a scan that started after its
 /// last open counted them (A6W-120).
-pub(crate) fn lines(app: &App) -> Option<usize> {
+pub(in crate::core) fn lines(app: &App) -> Option<usize> {
     app.docs.large_lines()
 }
 
 /// An open of `path` is asked: when the note pane shows it as a large document, its file is
 /// scanned again now, and the place of the open waits for that scan, not for an older one: a line
 /// that the file got since is not said to be past the end (A6W-120).
-pub(crate) fn opens(app: &mut App, cmds: &mut Commands, path: &Path) {
+pub(in crate::core) fn opens(app: &mut App, cmds: &mut Commands, path: &Path) {
     if app.docs.large_shows() {
         send(app, cmds, large::Msg::Reopen(path.to_path_buf()));
     }
@@ -150,7 +150,7 @@ pub(crate) fn opens(app: &mut App, cmds: &mut Commands, path: &Path) {
 
 /// The view of the large document that the note pane shows goes to the line `row`, from the line
 /// `top` when the place names it (A6W-92); the owner reads the lines of that place off the loop.
-pub(crate) fn to(app: &mut App, cmds: &mut Commands, top: Option<usize>, row: usize) {
+pub(in crate::core) fn to(app: &mut App, cmds: &mut Commands, top: Option<usize>, row: usize) {
     let height = height(app);
     send(
         app,
@@ -165,7 +165,7 @@ pub(crate) fn to(app: &mut App, cmds: &mut Commands, top: Option<usize>, row: us
 /// A look at the disk saw a change of the notes or of the open document: the large document that
 /// shows is scanned again (A6W-31). The look comes at most about once a second, so the watch
 /// asks at most one scan for each interval (A6W-51).
-pub(crate) fn touched(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn touched(app: &mut App, cmds: &mut Commands) {
     if app.docs.large_shows() {
         send(app, cmds, large::Msg::Touched);
     }

@@ -34,7 +34,7 @@ fn shows(app: &App, lay: &ScreenLayout) -> Option<Shows> {
 }
 
 /// The rows of the transcript in the chat pane, while the pane shows it.
-pub(crate) fn pane_height(app: &App) -> Option<usize> {
+pub(in crate::core) fn pane_height(app: &App) -> Option<usize> {
     match shows(app, &ui::layout(app, Pass::Front)) {
         Some(Shows::Pane { height, .. }) => Some(height),
         _ => None,
@@ -197,7 +197,7 @@ fn laid_at(app: &App, key: &str, width: usize) -> bool {
 /// costs one layout of its window and no count. Below frozen rows, and in a thread with no rows at the width of the pane, the thread
 /// lays its last item and counts a part of its guesses, as a fit does: the rows that wait below
 /// frozen rows show their number (PANES-53).
-pub(crate) fn fit_shown(app: &mut App) {
+pub(in crate::core) fn fit_shown(app: &mut App) {
     if !app.sized {
         return;
     }

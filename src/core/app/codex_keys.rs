@@ -6,7 +6,12 @@ use crate::core::app::{overlays, syntax_question};
 use crate::core::machine::codex_trust::{Answer, Msg as TrustMsg};
 
 /// A key of the popup `top` of the machine.
-pub(crate) fn key(app: &mut App, cmds: &mut Commands, top: overlays::Overlay, k: &KeyEvent) {
+pub(in crate::core) fn key(
+    app: &mut App,
+    cmds: &mut Commands,
+    top: overlays::Overlay,
+    k: &KeyEvent,
+) {
     match top {
         overlays::Overlay::RecipeQuestion => key_recipe(app, cmds, k),
         overlays::Overlay::SyntaxQuestion => syntax_question::key(app, cmds, k),
@@ -44,7 +49,12 @@ fn key_recipe(app: &mut App, cmds: &mut Commands, k: &KeyEvent) {
 
 /// A click on an answer of the popup `top` of the machine: only an answer of that popup counts,
 /// not one of a popup under it.
-pub(crate) fn click(app: &mut App, cmds: &mut Commands, top: overlays::Overlay, p: &Pointed) {
+pub(in crate::core) fn click(
+    app: &mut App,
+    cmds: &mut Commands,
+    top: overlays::Overlay,
+    p: &Pointed,
+) {
     use crate::core::app::overlays::Overlay;
     use crate::core::app::target::Target;
     match top {

@@ -15,7 +15,7 @@ pub type Active = (Focus, bool, Option<super::overlays::Overlay>);
 /// A message of the change of a key, at the time of the step, with the keymap in effect. A key
 /// and a click in the float get the names of the agent in the help of an action, with which a
 /// clash asks the light model (REKEY-3).
-pub(crate) fn rekey_msg(app: &mut App, cmds: &mut Commands, msg: RekeyMsg<Active>) {
+pub(in crate::core) fn rekey_msg(app: &mut App, cmds: &mut Commands, msg: RekeyMsg<Active>) {
     let asks = matches!(msg, RekeyMsg::Key(_) | RekeyMsg::Press(_));
     let names = asks.then(|| info::names(app));
     for out in app

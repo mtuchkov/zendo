@@ -9,7 +9,7 @@ use crate::core::shared::settings::Settings;
 
 /// The search for the extensions without a syntax, at the start. The question asks the agent for
 /// them: the start looks only with the agent (SYNTAX-1).
-pub(crate) fn at_start(app: &mut App, cmds: &mut Commands, user: &Settings) {
+pub(in crate::core) fn at_start(app: &mut App, cmds: &mut Commands, user: &Settings) {
     let declined = user.declined.clone();
     // The search names the file of a decline by the key of its setting (REPO-3).
     let key = Setting::Declined(Vec::new()).key();
@@ -27,7 +27,7 @@ pub(crate) fn at_start(app: &mut App, cmds: &mut Commands, user: &Settings) {
 
 /// A message of the question at the time of the step (MSG-3): its commands go to the runtime, and
 /// an answer to the agent or to the config.
-pub(crate) fn syntax_msg(app: &mut App, cmds: &mut Commands, msg: SyntaxMsg) {
+pub(in crate::core) fn syntax_msg(app: &mut App, cmds: &mut Commands, msg: SyntaxMsg) {
     for out in app.syntaxes.update(msg, app.now.instant) {
         match out {
             SyntaxOut::Do(ask) => cmds.push(Cmd::Syntax {
@@ -50,7 +50,7 @@ pub fn shown_question(app: &App) -> Option<String> {
 }
 
 /// The time when the list that waits for a pause may show (SYNTAX-13).
-pub(crate) fn due(app: &App) -> Option<Instant> {
+pub(in crate::core) fn due(app: &App) -> Option<Instant> {
     app.syntaxes.due(app.now.instant, free(app))
 }
 
@@ -70,7 +70,7 @@ fn free(app: &App) -> bool {
 
 /// After each step: a key, a paste or a click starts the pause again, and the list that waits
 /// shows when the pause is over and no other popup shows (SYNTAX-2).
-pub(crate) fn after_step(app: &mut App, cmds: &mut Commands, input: bool) {
+pub(in crate::core) fn after_step(app: &mut App, cmds: &mut Commands, input: bool) {
     if input {
         syntax_msg(app, cmds, SyntaxMsg::Heard);
     }
@@ -103,7 +103,7 @@ fn ask_agent(app: &mut App, cmds: &mut Commands, shown: String, text: String) {
 }
 
 /// A key of the popup: `yes` and `ok` say yes, `no` says no, `esc` closes it with no answer.
-pub(crate) fn key(app: &mut App, cmds: &mut Commands, k: &KeyEvent) {
+pub(in crate::core) fn key(app: &mut App, cmds: &mut Commands, k: &KeyEvent) {
     use crate::keys::QuestionAct;
     let yes = match app.keys.get::<QuestionAct>(k) {
         Some(QuestionAct::Yes | QuestionAct::Ok) => Some(Some(true)),
@@ -116,7 +116,7 @@ pub(crate) fn key(app: &mut App, cmds: &mut Commands, k: &KeyEvent) {
 }
 
 /// A click on an answer of the popup.
-pub(crate) fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
+pub(in crate::core) fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     use crate::core::app::target::Target;
     if let Some(yes) = p.find(|t| {
         if let Target::SyntaxAnswer(yes) = t {

@@ -173,7 +173,7 @@ const FITS: usize = 8;
 /// The fit before a draw (DOC-25): the view follows the cursor, and when the screen comes within
 /// half of the margin of the first block that is not current, or the cursor is in such a block,
 /// the model renders on up to the screen and the margin around the cursor.
-pub(crate) fn fit(kept: &mut Kept, cursor: usize, scroll: usize, height: usize) {
+pub(in crate::core) fn fit(kept: &mut Kept, cursor: usize, scroll: usize, height: usize) {
     // The margin of the fit of the root: a quarter of a screen (`app::fit::margin`).
     let margin = height / 4;
     let top = scroll.saturating_sub(height);

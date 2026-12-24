@@ -8,7 +8,7 @@ use crate::core::screen::copies;
 use crate::keys;
 
 /// The text that a step put on the clipboard goes to the copies, and the status bar says so.
-pub(crate) fn clip_out(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn clip_out(app: &mut App, cmds: &mut Commands) {
     let Some(text) = cmds.clip.take() else { return };
     copies_msg(app, cmds, copies::Msg::Copy(text.clone()));
     let n = text.chars().count();
@@ -21,7 +21,7 @@ pub(crate) fn clip_out(app: &mut App, cmds: &mut Commands) {
 
 /// A message of the copies: their command goes to the runtime, and their words wait for the words
 /// that show (COMP-3, FAIL-1, COMMAND-8).
-pub(crate) fn copies_msg(app: &mut App, cmds: &mut Commands, msg: copies::Msg) {
+pub(in crate::core) fn copies_msg(app: &mut App, cmds: &mut Commands, msg: copies::Msg) {
     for out in app.copies.update(msg) {
         match out {
             copies::Out::Do(ask) => cmds.push(Cmd::Copies(ask)),
@@ -32,7 +32,7 @@ pub(crate) fn copies_msg(app: &mut App, cmds: &mut Commands, msg: copies::Msg) {
 
 /// While text is selected in the note in write mode or in the chat input, the keys of
 /// `[selection]` come first: `c` copies and `x` cuts (PANES-37). True when the key did that.
-pub(crate) fn selection_key(
+pub(in crate::core) fn selection_key(
     app: &mut App,
     cmds: &mut Commands,
     pane: keys::Pane,

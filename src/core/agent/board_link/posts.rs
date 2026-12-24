@@ -39,7 +39,7 @@ impl BoardLink {
     /// The text of `posts_context` with no change: a read of what the next question of session
     /// `n` carries, for a unit test of the board.
     #[cfg(test)]
-    pub(crate) fn unseen_posts(&self, n: usize, now: u64) -> String {
+    pub(in crate::core) fn unseen_posts(&self, n: usize, now: u64) -> String {
         context_of(&self.unseen(n, now).0)
     }
 

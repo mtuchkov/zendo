@@ -8,7 +8,7 @@ use crate::keys::Pane;
 
 /// From the row of the word after the limit down, the whole pane is slightly red; the left margin
 /// says why, and how to split the document.
-pub(crate) fn draw_over_limit(
+pub(in crate::core) fn draw_over_limit(
     f: &mut Frame,
     app: &App,
     fr: &Cache,

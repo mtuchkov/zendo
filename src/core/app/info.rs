@@ -76,7 +76,7 @@ pub fn agent_late(app: &App) -> bool {
 }
 
 /// The time at which the agent that has not answered counts as late, for the status bar.
-pub(crate) fn agent_late_at(app: &App) -> Option<Instant> {
+pub(in crate::core) fn agent_late_at(app: &App) -> Option<Instant> {
     let limit = Duration::from_secs(if app.cfg.agent.starts_with("npx") {
         180
     } else {
@@ -243,17 +243,17 @@ pub fn flash(app: &mut App, s: impl Into<String>) {
 }
 
 /// The message `s` goes from the status line, if it shows.
-pub(crate) fn unsay(app: &mut App, s: String) {
+pub(in crate::core) fn unsay(app: &mut App, s: String) {
     app.status.update(status::Msg::Unsay(s), app.now.instant);
 }
 
 /// Why no agent starts in this run: the error of `env`, `agent` or `[profile_dirs]` (PROFILE-14).
-pub(crate) fn agents_off(app: &App) -> Option<String> {
+pub(in crate::core) fn agents_off(app: &App) -> Option<String> {
     app.cfg.agent_env.agents_error().map(|(_, m)| m.clone())
 }
 
 /// Why the chat has no agent: an error of `env` or `agent`, in red (PROFILE-14), else `--offline`.
-pub(crate) fn say_offline(app: &mut App) {
+pub(in crate::core) fn say_offline(app: &mut App) {
     match agents_off(app) {
         Some(why) => flash_red(app, [why]),
         None => flash(
@@ -268,7 +268,7 @@ pub(crate) fn say_offline(app: &mut App) {
 
 /// PROFILE-14: without the variables of the profile, no Claude Code session starts; zendo says
 /// why in red.
-pub(crate) fn cli_off(app: &mut App) -> bool {
+pub(in crate::core) fn cli_off(app: &mut App) -> bool {
     agents_off(app).map(|why| flash_red(app, [why])).is_some()
 }
 
@@ -331,7 +331,7 @@ pub fn change_width(app: &mut App, cmds: &mut Commands, by: i16) {
 
 /// The file of the editor that has the keys: the note of the float while one is open (none before
 /// its first save), else the open document.
-pub(crate) fn active_doc(app: &App, pass: Pass) -> Option<&PathBuf> {
+pub(in crate::core) fn active_doc(app: &App, pass: Pass) -> Option<&PathBuf> {
     if app.docs.float_in(pass) {
         app.docs.path_in(pass)
     } else {
@@ -341,7 +341,7 @@ pub(crate) fn active_doc(app: &App, pass: Pass) -> Option<&PathBuf> {
 
 /// The note pane reads and has the keys of read mode: in read mode, and no theme picker beside it
 /// takes them (ACTIVE-2, PANES-15).
-pub(crate) fn reads(app: &App, pass: Pass) -> bool {
+pub(in crate::core) fn reads(app: &App, pass: Pass) -> bool {
     !app.docs.writes_in(pass) && !app.look.open()
 }
 

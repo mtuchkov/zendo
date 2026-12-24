@@ -11,7 +11,7 @@ use crate::text::ink::Row;
 /// The rows after the items of the thread of the chat at the width `w`: the status of the turn,
 /// the queue and the state of the Claude Code session; with no item and no turn, what the chat
 /// does.
-pub(crate) fn thread_after(app: &App, pass: Pass, w: usize) -> Vec<Row> {
+pub(in crate::core) fn thread_after(app: &App, pass: Pass, w: usize) -> Vec<Row> {
     let key = info::key(app);
     let mut out: Vec<Row> = match app
         .agent
@@ -31,7 +31,7 @@ pub(crate) fn thread_after(app: &App, pass: Pass, w: usize) -> Vec<Row> {
 
 /// The same in the chat pane, with what the link to the agent tells: why it is down, or that it
 /// starts.
-pub(crate) fn transcript_after(app: &App, pass: Pass, w: usize) -> Vec<Row> {
+pub(in crate::core) fn transcript_after(app: &App, pass: Pass, w: usize) -> Vec<Row> {
     let mut rows = thread_after(app, pass, w);
     if let Some(down) = app.agent.agent_down() {
         rows.extend(after::down(&down, w));
@@ -46,7 +46,7 @@ pub(crate) fn transcript_after(app: &App, pass: Pass, w: usize) -> Vec<Row> {
 
 /// The names in the keymap of the keys of the places of `rows`, for the steps of `update` that read
 /// the text of the rows (KEYMAP-11).
-pub(crate) fn key_names(app: &App, rows: &[Row]) -> Vec<(&'static str, String)> {
+pub(in crate::core) fn key_names(app: &App, rows: &[Row]) -> Vec<(&'static str, String)> {
     let actions =
         rows.iter()
             .flat_map(|row| row.places.iter())

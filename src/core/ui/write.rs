@@ -11,7 +11,7 @@ use crate::core::shared::row_span::{WrittenRows, cursor_span};
 use crate::text::select::Region;
 use write_shown::write_head;
 
-pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
+pub(in crate::core) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let pass = fr.pass;
     let (gut, col, code) = write_columns(app, pass, area);
     let w = usize::from(col.width);
@@ -173,14 +173,14 @@ fn word_limit_of(app: &App, pass: Pass) -> usize {
 
 /// The key of the rows of the model in write mode of the note pane at the width `width`: the
 /// path and the version of the editor (DOC-2).
-pub(crate) fn write_key(app: &App, pass: Pass, width: usize) -> u64 {
+pub(in crate::core) fn write_key(app: &App, pass: Pass, width: usize) -> u64 {
     let path = query::docs(app).path_in(pass).cloned().unwrap_or_default();
     stamp((&path, query::docs(app).version_in(pass), width))
 }
 
 /// The cursor line of write mode of the pass, and whether it shows as source: not on the title,
 /// which the head shows; a code file has no title. The model renders its block live (DOC-7).
-pub(crate) fn live_at(app: &App, pass: Pass) -> (usize, bool) {
+pub(in crate::core) fn live_at(app: &App, pass: Pass) -> (usize, bool) {
     let docs = query::docs(app);
     let code = docs.path_in(pass).is_some_and(|p| code::is_code(p));
     let title = if code { None } else { docs.title_line_in(pass) };

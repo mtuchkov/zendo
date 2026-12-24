@@ -68,7 +68,7 @@ pub(super) fn key(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
 }
 
 /// A paste goes into the field of the window, while it is open. True when it took it.
-pub(crate) fn paste(app: &mut App, cmds: &mut Commands, text: &str) -> bool {
+pub(in crate::core) fn paste(app: &mut App, cmds: &mut Commands, text: &str) -> bool {
     if app.overlays.top() != Some(Overlay::BasePick) {
         return false;
     }
@@ -78,7 +78,7 @@ pub(crate) fn paste(app: &mut App, cmds: &mut Commands, text: &str) -> bool {
 
 /// A message of the window: the root gives it to the model and does what its out-messages tell
 /// (COMP-5, COMP-7).
-pub(crate) fn base_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
+pub(in crate::core) fn base_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
     for out in app.base_pick.update(msg) {
         match out {
             Out::Ask(ask) => cmds.push(Cmd::Base(ask)),

@@ -232,7 +232,7 @@ impl Library {
 /// What the looks of the disk told of the notes and of the open document, and the files whose read
 /// a second zendo held at the last load (S71-23).
 #[derive(Debug, Default)]
-pub(crate) struct Watch {
+pub(in crate::core) struct Watch {
     /// The number of the notes, and the newest change of a note or of the open document.
     notes: (usize, Option<SystemTime>),
     busy: Vec<PathBuf>,

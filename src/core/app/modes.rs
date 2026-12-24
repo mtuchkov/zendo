@@ -31,7 +31,7 @@ pub fn open_notes(app: &mut App, cmds: &mut Commands) {
 
 /// What the look group did with a key or a click that reached the theme picker.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Route {
+pub(in crate::core) enum Route {
     /// The picker is closed: the key or the click goes on to the root.
     Unused,
     /// The open picker leaves a global key to the root.
@@ -46,7 +46,7 @@ pub(crate) enum Route {
 /// (COMP-3, COMP-6): it saves the theme that the user keeps, passes the commands to the runtime,
 /// shows the lines in the flash line, and goes on with the key or the click that the group leaves
 /// to it. The group decides the messages between the picker and its font list (COMP-8).
-pub(crate) fn look_msg(app: &mut App, cmds: &mut Commands, msg: look::Msg) -> Route {
+pub(in crate::core) fn look_msg(app: &mut App, cmds: &mut Commands, msg: look::Msg) -> Route {
     let mut route = Route::Took;
     for out in app.look.update(msg) {
         match out {
@@ -68,7 +68,12 @@ pub(crate) fn look_msg(app: &mut App, cmds: &mut Commands, msg: look::Msg) -> Ro
 /// A key reaches the theme picker (PANES-48): the keys of `[theme]` and `esc`, and the open font
 /// list takes each key first (FONT-36). `global` says that the key is for the global actions
 /// (KEYMAP-3): then the open picker passes it back.
-pub(crate) fn theme_key(app: &mut App, cmds: &mut Commands, k: &KeyEvent, global: bool) -> Route {
+pub(in crate::core) fn theme_key(
+    app: &mut App,
+    cmds: &mut Commands,
+    k: &KeyEvent,
+    global: bool,
+) -> Route {
     let act = app.keys.get::<ThemeAct>(k);
     look_msg(
         app,

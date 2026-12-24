@@ -33,20 +33,20 @@ pub fn recap_now(app: &mut App, cmds: &mut Commands) {
 }
 
 /// The recap of the file waits: the agent has to run, and the recap shows when it comes.
-pub(crate) fn recap_asked(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn recap_asked(app: &mut App, cmds: &mut Commands) {
     chat::ensure_agent(app, cmds);
     app.state.show_recap = true;
     info::flash(app, "writing a recap");
 }
 
 /// The recaps ask for the files for an automatic recap.
-pub(crate) fn recap_auto(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn recap_auto(app: &mut App, cmds: &mut Commands) {
     work::ask_counted_visit(app, cmds);
 }
 
 /// The work tells the document of the visit that counts, if any: the recaps ask for the files for
 /// an automatic recap (WORK-10).
-pub(crate) fn recap_auto_of(app: &mut App, cmds: &mut Commands, counted: Option<PathBuf>) {
+pub(in crate::core) fn recap_auto_of(app: &mut App, cmds: &mut Commands, counted: Option<PathBuf>) {
     let candidates = auto_candidates(app, counted.as_deref());
     events::agent_msg(
         app,
@@ -89,7 +89,7 @@ fn auto_candidates(app: &App, counted: Option<&Path>) -> Vec<(String, Option<Str
 
 /// The time at which an automatic recap can start, while the agent is idle, as the agent group
 /// knows, and a file was worked on in the last week.
-pub(crate) fn recap_at(app: &App) -> Option<Instant> {
+pub(in crate::core) fn recap_at(app: &App) -> Option<Instant> {
     let week = chrono::Duration::days(7);
     let worked = app
         .state
@@ -104,7 +104,7 @@ pub(crate) fn recap_at(app: &App) -> Option<Instant> {
 /// model answers (FLOAT-18, FLOAT-19, NAMES-16); then the agent group asks for a due title or name,
 /// starts the next job of the agent and ticks its board, with what the root knows: the open float,
 /// the agent sessions with no name, and whether zendo is offline (WORK-2, WORK-9, NAMES-1).
-pub(crate) fn agent_settle(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn agent_settle(app: &mut App, cmds: &mut Commands) {
     if title::wants_title(app) {
         chat::ensure_agent_for_titles(app, cmds);
     }
@@ -120,7 +120,12 @@ pub(crate) fn agent_settle(app: &mut App, cmds: &mut Commands) {
 }
 
 /// Ask the agent for the recap of `input`.
-pub(crate) fn start_recap(app: &mut App, cmds: &mut Commands, input: RecapInput, auto: bool) {
+pub(in crate::core) fn start_recap(
+    app: &mut App,
+    cmds: &mut Commands,
+    input: RecapInput,
+    auto: bool,
+) {
     let prompt = recap_prompt(&app.cfg.root.join(&input.rel), &input);
     let key = format!("{RECAP_PREFIX}{}", input.rel);
     events::agent_msg(
@@ -152,7 +157,7 @@ pub(crate) fn start_recap(app: &mut App, cmds: &mut Commands, input: RecapInput,
 
 /// Keep `text` as the recap of `rel`, of the text `of_text` with the hash `of_hash`, and say that
 /// it is ready.
-pub(crate) fn keep_recap(
+pub(in crate::core) fn keep_recap(
     app: &mut App,
     cmds: &mut Commands,
     rel: String,
@@ -181,7 +186,7 @@ pub(crate) fn keep_recap(
 
 /// The title of the float that a job asked for came, `answer`, or the error `failed` of its turn
 /// (FLOAT-19).
-pub(crate) fn title_job_answered(
+pub(in crate::core) fn title_job_answered(
     app: &mut App,
     cmds: &mut Commands,
     job: TitleJob,

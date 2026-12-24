@@ -39,7 +39,7 @@ pub fn is_note(app: &App, path: &Path) -> bool {
 }
 
 /// `s` or a click on `[ → spec ]`: the open note, or the note of the float, goes to spec.
-pub(crate) fn note_to_spec(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn note_to_spec(app: &mut App, cmds: &mut Commands) {
     if app.docs.float_open() {
         return float_to_spec(app, cmds);
     }

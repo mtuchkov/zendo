@@ -128,10 +128,5 @@ fn no_item_of_the_core_is_open_to_the_whole_crate() {
     // ADR 0049 (Visibility), C4: an item of the core is `pub` (the interface) or narrower than the
     // core, so the compiler refuses a path from the runtime to it.
     let found = crate_wide_in_core();
-    let total: usize = found.iter().map(|(_, n)| n).sum();
-    assert_eq!(total, LEFT, "`pub(crate)` in src/core: {found:#?}");
+    assert!(found.is_empty(), "`pub(crate)` in src/core: {found:#?}");
 }
-
-/// The visibilities `pub(crate)` left in `src/core`; the last step of C4 makes them
-/// `pub(in crate::core)`.
-const LEFT: usize = 802;

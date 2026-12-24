@@ -2,7 +2,7 @@
 //! or under it in a narrow panel (FIND-3, FIND-5, FIND-10, FIND-13); the Symbols tab has its own
 //! query line and rows (`find_symbols.rs`); the query line of the other modes is `find_query.rs`.
 use super::find_marks::{match_cols, path_spans, snippet_line, when_label};
-pub(crate) use super::find_query::draw_regex_button;
+pub(in crate::core) use super::find_query::draw_regex_button;
 use super::{
     App, Block, Cache, Frame, Line, Modifier, Paragraph, Pass, Rect, Span, Style, Theme,
     UnicodeWidthStr, blend, cursor_line, layout, note_head, paint, tint, title_rows,
@@ -44,7 +44,7 @@ fn preview_column(app: &App, area: Rect) -> Rect {
 
 /// The width of the text of the preview, and the most rows that it has, from the model alone:
 /// the command of the preview renders the rows of that screen (LAYOUT-2, BUDGET-1).
-pub(crate) fn find_preview_size(app: &App, pass: Pass) -> (usize, usize) {
+pub(in crate::core) fn find_preview_size(app: &App, pass: Pass) -> (usize, usize) {
     let lay = layout(app, pass);
     let col = lay
         .layers
@@ -69,7 +69,7 @@ pub(crate) fn find_preview_size(app: &App, pass: Pass) -> (usize, usize) {
 
 /// The rows of the list on the screen, from the model alone: beside the preview, the height of the
 /// body; under it, half of it, as `draw_find` lays it at most.
-pub(crate) fn find_list_rows(app: &App, pass: Pass) -> usize {
+pub(in crate::core) fn find_list_rows(app: &App, pass: Pass) -> usize {
     let lay = layout(app, pass);
     let col = lay
         .layers
@@ -85,7 +85,7 @@ pub(crate) fn find_list_rows(app: &App, pass: Pass) -> usize {
 }
 
 /// The panel in the area `col` of its layer.
-pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rect) {
+pub(in crate::core) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rect) {
     let w = col.width;
     draw_modes(f, app, t, Rect { height: 1, ..col });
     let boxr = Rect {

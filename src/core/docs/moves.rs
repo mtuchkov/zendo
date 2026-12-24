@@ -259,7 +259,7 @@ impl Docs {
     }
 
     /// A move of `path` that the core asked for waits for its answer (S76-30).
-    pub(crate) fn moves_from(&self, path: &Path) -> bool {
+    pub(in crate::core) fn moves_from(&self, path: &Path) -> bool {
         self.moving.from(path)
     }
 
@@ -281,19 +281,19 @@ impl Docs {
     }
 
     /// A move that the core asked for goes to `path` and waits for its answer (S76-35).
-    pub(crate) fn moves_into(&self, path: &Path) -> bool {
+    pub(in crate::core) fn moves_into(&self, path: &Path) -> bool {
         self.moving.goes_to(path)
     }
 
     /// A move that the core asked for goes to `path`, into the folder `path`, or to a name that
     /// holds `path`, and waits for its answer: a file or a folder operation there would make it
     /// fail (S76-37, S76-40, S76-41).
-    pub(crate) fn moves_under(&self, path: &Path) -> bool {
+    pub(in crate::core) fn moves_under(&self, path: &Path) -> bool {
         self.moving.goes_under(path)
     }
 
     /// The moves that wait for the move to `path`, in order (S76-34).
-    pub(crate) fn held_after(&self, path: &Path) -> Vec<(PathBuf, PathBuf)> {
+    pub(in crate::core) fn held_after(&self, path: &Path) -> Vec<(PathBuf, PathBuf)> {
         self.moving.held_after(path)
     }
 

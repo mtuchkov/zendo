@@ -85,7 +85,7 @@ fn question(app: &App) -> Files {
 
 /// The files of the rules of git that the colors of the tabs of the active session depend on, as
 /// the last answer listed them: the look stamps them (TABS-22).
-pub(crate) fn rule_files(app: &App) -> Vec<PathBuf> {
+pub(in crate::core) fn rule_files(app: &App) -> Vec<PathBuf> {
     note_tabs::tabs(app)
         .map(|t| t.whose().rules().to_vec())
         .unwrap_or_default()
@@ -95,7 +95,7 @@ pub(crate) fn rule_files(app: &App) -> Vec<PathBuf> {
 /// question named, or the disk changed for them, they ask the runtime whose files they show,
 /// after a restart and a rename too; the question cancels the one that it makes old (TABS-21,
 /// TABS-22, TICKET-6).
-pub(crate) fn follow_whose(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn follow_whose(app: &mut App, cmds: &mut Commands) {
     // Before the first look the start does not know the worktree of the session.
     if !new::knows_session(app) || note_tabs::tabs(app).is_none() {
         return;
@@ -106,7 +106,7 @@ pub(crate) fn follow_whose(app: &mut App, cmds: &mut Commands) {
 }
 
 /// The runtime told whose files a question of the tabs named (`news`, the answer of the tabs).
-pub(crate) fn whose_found(app: &mut App, cmds: &mut Commands, news: docs::News) {
+pub(in crate::core) fn whose_found(app: &mut App, cmds: &mut Commands, news: docs::News) {
     let outs = docs_calls::docs_update(app, cmds, docs::Msg::News(news));
     whose_said(app, cmds, outs);
 }
@@ -125,7 +125,7 @@ fn whose_said(app: &mut App, cmds: &mut Commands, outs: Vec<docs::Out>) {
 
 /// The tabs of each session go, as the tabs of the saved state replace them: their questions that
 /// wait end (TICKET-7).
-pub(crate) fn tabs_go(app: &App, cmds: &mut Commands) {
+pub(in crate::core) fn tabs_go(app: &App, cmds: &mut Commands) {
     let waiting = app
         .docs
         .all_tabs()

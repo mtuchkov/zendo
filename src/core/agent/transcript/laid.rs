@@ -158,7 +158,7 @@ impl Laid {
     /// The items `items` laid at the width `w` by one cycle that counts `budget` bytes: the rows
     /// of a thread for the tests of their readers.
     #[cfg(test)]
-    pub(crate) fn cycled(items: &Items, w: usize, budget: usize) -> Laid {
+    pub(in crate::core) fn cycled(items: &Items, w: usize, budget: usize) -> Laid {
         let mut laid = Laid {
             budget,
             ..Laid::default()

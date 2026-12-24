@@ -34,14 +34,19 @@ pub fn attach_pasted_image(app: &mut App, cmds: &mut Commands, path: PathBuf) {
 
 /// Text pasted into the chat: the chat input asks the runtime whether it is dropped files, and
 /// the input that comes before its answer waits.
-pub(crate) fn paste_into_chat(app: &mut App, cmds: &mut Commands, text: String) {
+pub(in crate::core) fn paste_into_chat(app: &mut App, cmds: &mut Commands, text: String) {
     app.held.update(held::Ask::Hold(app.now.instant));
     events::agent_msg(app, cmds, agent::Msg::Chat(ChatMsg::Pasted(text)));
 }
 
 /// The answer to a paste into the chat: the text or its files go into the input, the edits
 /// become one step of the history, and the input that waited for the answer plays (TEXT-18).
-pub(crate) fn dropped(app: &mut App, cmds: &mut Commands, text: &str, files: Option<Vec<PathBuf>>) {
+pub(in crate::core) fn dropped(
+    app: &mut App,
+    cmds: &mut Commands,
+    text: &str,
+    files: Option<Vec<PathBuf>>,
+) {
     pasted_into_chat(app, cmds, text, files);
     undo::commit_edits(app, cmds);
     if matches!(app.held.update(held::Ask::Answered), held::Told::Play) {
@@ -53,7 +58,7 @@ pub(crate) fn dropped(app: &mut App, cmds: &mut Commands, text: &str, files: Opt
 /// chips, a long text is a chip (CLAUDE-42), the rest is text. A terminal sends each line end of
 /// a paste as `\r` (xterm, GNOME Terminal): it is a line end, so the chip counts and quotes the
 /// lines of the paste (CLAUDE-20, CLAUDE-41).
-pub(crate) fn pasted_into_chat(
+pub(in crate::core) fn pasted_into_chat(
     app: &mut App,
     cmds: &mut Commands,
     s: &str,
@@ -78,7 +83,7 @@ pub(crate) fn pasted_into_chat(
 }
 
 /// The chat inputs of the sessions go to the state with the rest of it (CLAUDE-45).
-pub(crate) fn save_drafts(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn save_drafts(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(app, cmds, agent::Msg::Chat(ChatMsg::Save));
 }
 
@@ -104,7 +109,7 @@ fn attach_as(app: &mut App, cmds: &mut Commands, label: String, a: Attachment) {
 
 /// A chip of the text `context` goes to the end of the active input, with the label `base`; the
 /// label that the chip got comes back.
-pub(crate) fn add_text_chip(
+pub(in crate::core) fn add_text_chip(
     app: &mut App,
     cmds: &mut Commands,
     base: String,
@@ -123,7 +128,11 @@ pub(crate) fn add_text_chip(
 }
 
 /// A message of the chat input of the active agent session; its outs come back to the caller.
-pub(crate) fn input(app: &mut App, cmds: &mut Commands, msg: ComposerMsg) -> Vec<agent::Out> {
+pub(in crate::core) fn input(
+    app: &mut App,
+    cmds: &mut Commands,
+    msg: ComposerMsg,
+) -> Vec<agent::Out> {
     let session = side_info::input_slot(app);
     input_of(app, cmds, session, msg)
 }
@@ -131,7 +140,7 @@ pub(crate) fn input(app: &mut App, cmds: &mut Commands, msg: ComposerMsg) -> Vec
 /// A message of the chat input of agent session `session`; its outs come back to the caller. The
 /// agent group lifts the list of the files for the suggestions, which the runtime gives, as its
 /// command (COMP-6).
-pub(crate) fn input_of(
+pub(in crate::core) fn input_of(
     app: &mut App,
     cmds: &mut Commands,
     session: usize,
@@ -141,7 +150,7 @@ pub(crate) fn input_of(
 }
 
 /// The label that a chip got, from the outs of the chat input.
-pub(crate) fn label_of(outs: Vec<agent::Out>) -> String {
+pub(in crate::core) fn label_of(outs: Vec<agent::Out>) -> String {
     outs.into_iter()
         .find_map(|o| {
             if let agent::Out::Chat(agent::InputOut::Label(l)) = o {
@@ -154,7 +163,7 @@ pub(crate) fn label_of(outs: Vec<agent::Out>) -> String {
 }
 
 /// What a key did in the file suggestions of the active input; `take`: the key of the next pane.
-pub(crate) fn at_key(
+pub(in crate::core) fn at_key(
     app: &mut App,
     cmds: &mut Commands,
     key: KeyEvent,
@@ -174,7 +183,7 @@ pub(crate) fn at_key(
 }
 
 /// Whether the slash commands of the active input took the key; `take`: the key of the next pane.
-pub(crate) fn slash_key(
+pub(in crate::core) fn slash_key(
     app: &mut App,
     cmds: &mut Commands,
     key: KeyEvent,
@@ -187,14 +196,14 @@ pub(crate) fn slash_key(
 }
 
 /// Whether the date selector of the active input took the key (TEXT-16, TEXT-17).
-pub(crate) fn date_key(app: &mut App, cmds: &mut Commands, key: DateKey) -> bool {
+pub(in crate::core) fn date_key(app: &mut App, cmds: &mut Commands, key: DateKey) -> bool {
     input(app, cmds, ComposerMsg::Date(key))
         .iter()
         .any(|o| matches!(o, agent::Out::Chat(agent::InputOut::Took)))
 }
 
 /// The selected text of the active input, copied, and cut with `cut` (PANES-37).
-pub(crate) fn selected(app: &mut App, cmds: &mut Commands, cut: bool) -> Option<String> {
+pub(in crate::core) fn selected(app: &mut App, cmds: &mut Commands, cut: bool) -> Option<String> {
     input(app, cmds, ComposerMsg::Selected { cut })
         .into_iter()
         .find_map(|o| {
@@ -207,7 +216,7 @@ pub(crate) fn selected(app: &mut App, cmds: &mut Commands, cut: bool) -> Option<
 }
 
 /// The next pick of `n` in the active input.
-pub(crate) fn next_pick(app: &mut App, cmds: &mut Commands, n: usize) -> usize {
+pub(in crate::core) fn next_pick(app: &mut App, cmds: &mut Commands, n: usize) -> usize {
     input(app, cmds, ComposerMsg::NextPick(n))
         .into_iter()
         .find_map(|o| {
@@ -221,7 +230,7 @@ pub(crate) fn next_pick(app: &mut App, cmds: &mut Commands, n: usize) -> usize {
 }
 
 /// The text that leaves the active input.
-pub(crate) fn take_text(app: &mut App, cmds: &mut Commands) -> String {
+pub(in crate::core) fn take_text(app: &mut App, cmds: &mut Commands) -> String {
     input(app, cmds, ComposerMsg::TakeText)
         .into_iter()
         .find_map(|o| {
@@ -235,7 +244,7 @@ pub(crate) fn take_text(app: &mut App, cmds: &mut Commands) -> String {
 }
 
 /// The context of the next question, which leaves the active input.
-pub(crate) fn take_context(app: &mut App, cmds: &mut Commands) -> Option<String> {
+pub(in crate::core) fn take_context(app: &mut App, cmds: &mut Commands) -> Option<String> {
     input(app, cmds, ComposerMsg::TakeContext)
         .into_iter()
         .find_map(|o| {
@@ -249,7 +258,7 @@ pub(crate) fn take_context(app: &mut App, cmds: &mut Commands) -> Option<String>
 }
 
 /// The files and images that leave the active input.
-pub(crate) fn take_attach(app: &mut App, cmds: &mut Commands) -> Vec<Attachment> {
+pub(in crate::core) fn take_attach(app: &mut App, cmds: &mut Commands) -> Vec<Attachment> {
     input(app, cmds, ComposerMsg::TakeAttach)
         .into_iter()
         .find_map(|o| {
@@ -263,7 +272,7 @@ pub(crate) fn take_attach(app: &mut App, cmds: &mut Commands) -> Vec<Attachment>
 }
 
 /// The message for Claude Code and its chips, which leave the input of slot `slot`.
-pub(crate) fn take_message(
+pub(in crate::core) fn take_message(
     app: &mut App,
     cmds: &mut Commands,
     slot: usize,
@@ -280,7 +289,7 @@ pub(crate) fn take_message(
 }
 
 /// The question that leaves the active input; `absent`: the paths that the last look did not find.
-pub(crate) fn take_question(
+pub(in crate::core) fn take_question(
     app: &mut App,
     cmds: &mut Commands,
     absent: BTreeSet<PathBuf>,
@@ -297,7 +306,7 @@ pub(crate) fn take_question(
 }
 
 /// The suggestions of the active input close.
-pub(crate) fn close_picks(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn close_picks(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(
         app,
         cmds,

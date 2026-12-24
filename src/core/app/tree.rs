@@ -36,7 +36,7 @@ pub fn apply_tree_view(app: &mut App, cmds: &mut Commands) {
 }
 
 /// The subscription of the open tree: the scan that its source does again (SUB-3).
-pub(crate) fn tree_sub(app: &App) -> Option<app::Sub> {
+pub(in crate::core) fn tree_sub(app: &App) -> Option<app::Sub> {
     app.docs
         .tree_view()
         .watched
@@ -47,17 +47,17 @@ pub(crate) fn tree_sub(app: &App) -> Option<app::Sub> {
 
 /// The folder whose changes the worktree changed view lists, while it shows: its name is a button
 /// (FILES-91).
-pub(crate) fn changes_shown(app: &App) -> Option<PathBuf> {
+pub(in crate::core) fn changes_shown(app: &App) -> Option<PathBuf> {
     app.docs.tree_view().changes_shown
 }
 
 /// `N`: the Notes view (FILES-69).
-pub(crate) fn show_notes(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn show_notes(app: &mut App, cmds: &mut Commands) {
     show_tree_view(app, cmds, docs_tree::View::Notes);
 }
 
 /// The time of the next scan of the open tree.
-pub(crate) fn tree_stale_at(app: &App) -> Option<Instant> {
+pub(in crate::core) fn tree_stale_at(app: &App) -> Option<Instant> {
     app.docs
         .tree_view()
         .stale
@@ -66,7 +66,7 @@ pub(crate) fn tree_stale_at(app: &App) -> Option<Instant> {
 }
 
 /// The base that the user chose for the checkout `dir` (FILES-93, FILES-100).
-pub(crate) fn base_of(app: &mut App, cmds: &mut Commands, dir: PathBuf) -> Option<String> {
+pub(in crate::core) fn base_of(app: &mut App, cmds: &mut Commands, dir: PathBuf) -> Option<String> {
     let Some(TreeOut::BaseOf(base)) = answer(app, cmds, TreeMsg::BaseOf(dir)) else {
         return None;
     };
@@ -74,12 +74,12 @@ pub(crate) fn base_of(app: &mut App, cmds: &mut Commands, dir: PathBuf) -> Optio
 }
 
 /// The open tree was never filled, or has to fill again.
-pub(crate) fn tree_stale(app: &mut App, cmds: &mut Commands) -> bool {
+pub(in crate::core) fn tree_stale(app: &mut App, cmds: &mut Commands) -> bool {
     app.state.tree && matches!(answer(app, cmds, TreeMsg::Stale), Some(TreeOut::Stale))
 }
 
 /// The moves that zendo made, for the state (FILES-87).
-pub(crate) fn moves(app: &mut App, cmds: &mut Commands) -> Vec<(PathBuf, PathBuf)> {
+pub(in crate::core) fn moves(app: &mut App, cmds: &mut Commands) -> Vec<(PathBuf, PathBuf)> {
     let Some(TreeOut::Moves(moves)) = answer(app, cmds, TreeMsg::Moves) else {
         return Vec::new();
     };
@@ -88,7 +88,7 @@ pub(crate) fn moves(app: &mut App, cmds: &mut Commands) -> Vec<(PathBuf, PathBuf
 
 /// The user chose the base `name` of the checkout `dir`: whether it changed, and then whether it is
 /// the base of the worktree that the worktree views list (FILES-93).
-pub(crate) fn set_base(
+pub(in crate::core) fn set_base(
     app: &mut App,
     cmds: &mut Commands,
     dir: PathBuf,
@@ -103,7 +103,7 @@ pub(crate) fn set_base(
 
 /// The read of the changes of the worktree that a worktree view lists, against its base, for its
 /// recap (FILES-29, FILES-100).
-pub(crate) fn recap_ask(
+pub(in crate::core) fn recap_ask(
     app: &mut App,
     cmds: &mut Commands,
 ) -> Option<(PathBuf, Option<String>, String)> {
@@ -122,7 +122,7 @@ pub fn load_structure(app: &mut App, cmds: &mut Commands) {
 /// Scan the repository `root`, with the notes outside it and the worktree of the session; `main`:
 /// the session works in the main checkout (FILES-25, FILES-32, SESSIONS-23). The rows of the Notes
 /// view group the notes by their age today (FILES-69).
-pub(crate) fn scan(
+pub(in crate::core) fn scan(
     app: &mut App,
     cmds: &mut Commands,
     root: PathBuf,
@@ -141,7 +141,7 @@ pub(crate) fn scan(
 }
 
 /// Outside a repository: scan the notes folder `under` of `root` alone.
-pub(crate) fn scan_in(app: &mut App, cmds: &mut Commands, root: PathBuf, under: PathBuf) {
+pub(in crate::core) fn scan_in(app: &mut App, cmds: &mut Commands, root: PathBuf, under: PathBuf) {
     tree(app, cmds, TreeMsg::ScanIn { root, under });
 }
 
@@ -149,57 +149,61 @@ pub(crate) fn scan_in(app: &mut App, cmds: &mut Commands, root: PathBuf, under: 
 /// its rows once for each change (BUDGET-1); the open document shows when it changed (FILES-58);
 /// the row of a file shows; the name filter closes, its text changed, `[.*]`; a click on a row and
 /// a turn of the wheel (FILES-88); the moves that zendo made before this run (FILES-87).
-pub(crate) fn settle(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn settle(app: &mut App, cmds: &mut Commands) {
     tree(app, cmds, TreeMsg::Settle);
 }
 
-pub(crate) fn follow_current(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn follow_current(app: &mut App, cmds: &mut Commands) {
     tree(app, cmds, TreeMsg::FollowCurrent);
 }
 
-pub(crate) fn reveal(app: &mut App, cmds: &mut Commands, rel: PathBuf) {
+pub(in crate::core) fn reveal(app: &mut App, cmds: &mut Commands, rel: PathBuf) {
     tree(app, cmds, TreeMsg::Reveal(rel));
 }
 
-pub(crate) fn close_filter(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn close_filter(app: &mut App, cmds: &mut Commands) {
     tree(app, cmds, TreeMsg::CloseFilter);
 }
 
-pub(crate) fn filter_changed(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn filter_changed(app: &mut App, cmds: &mut Commands) {
     tree(app, cmds, TreeMsg::FilterChanged);
 }
 
-pub(crate) fn filter_regex(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn filter_regex(app: &mut App, cmds: &mut Commands) {
     tree(app, cmds, TreeMsg::FilterRegex);
 }
 
-pub(crate) fn select_row(app: &mut App, cmds: &mut Commands, i: usize) {
+pub(in crate::core) fn select_row(app: &mut App, cmds: &mut Commands, i: usize) {
     tree(app, cmds, TreeMsg::SelectRow(i));
 }
 
-pub(crate) fn scroll(app: &mut App, cmds: &mut Commands, up: bool, n: usize) {
+pub(in crate::core) fn scroll(app: &mut App, cmds: &mut Commands, up: bool, n: usize) {
     tree(app, cmds, TreeMsg::Scroll { up, n });
 }
 
-pub(crate) fn own_moves(app: &mut App, cmds: &mut Commands, moves: Vec<(PathBuf, PathBuf)>) {
+pub(in crate::core) fn own_moves(
+    app: &mut App,
+    cmds: &mut Commands,
+    moves: Vec<(PathBuf, PathBuf)>,
+) {
     tree(app, cmds, TreeMsg::OwnMoves(moves));
 }
 
 /// What the library did goes to the tree: a move that the runtime did pairs its two places in the
 /// worktree changed view (FILES-87), and a new folder shows in the text view (FILES-17).
-pub(crate) fn moved_here(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
+pub(in crate::core) fn moved_here(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
     if let (Some(old), Some(new)) = (app.docs.in_root(old), app.docs.in_root(target)) {
         tree(app, cmds, TreeMsg::MovedHere { old, new });
     }
 }
 
-pub(crate) fn folder_made(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn folder_made(app: &mut App, cmds: &mut Commands) {
     tree(app, cmds, TreeMsg::FolderMade);
 }
 
 /// The screen shows `rows` rows of the tree in a view of `height` rows: the selection stays in
 /// them (FILES-90). A fit tells nothing.
-pub(crate) fn fit(app: &mut App, rows: usize, height: usize) {
+pub(in crate::core) fn fit(app: &mut App, rows: usize, height: usize) {
     let fit = docs::Msg::Tree(TreeMsg::Fit { rows, height });
     let said = app.docs.update(fit, app.now);
     debug_assert!(said.is_empty(), "a fit tells nothing: {said:?}");
@@ -227,11 +231,11 @@ pub fn tree_activate(app: &mut App, cmds: &mut Commands, focus_note: bool) {
 
 /// `[→]` or `[←]` of a move: the tree selects the place that it leads to, and opens its file unless
 /// it is deleted (FILES-86).
-pub(crate) fn go_to(app: &mut App, cmds: &mut Commands, to: PathBuf) {
+pub(in crate::core) fn go_to(app: &mut App, cmds: &mut Commands, to: PathBuf) {
     tree(app, cmds, TreeMsg::GoTo(to));
 }
 
-pub(crate) fn key_tree(app: &mut App, cmds: &mut Commands, act: Option<TreeKey>) {
+pub(in crate::core) fn key_tree(app: &mut App, cmds: &mut Commands, act: Option<TreeKey>) {
     let Some(act) = act else { return };
     let sent = Sent {
         key: Some(act),
@@ -257,7 +261,7 @@ fn unused_key(app: &mut App, cmds: &mut Commands, act: TreeKey) {
 }
 
 /// Typing in the file name filter of the tree.
-pub(crate) fn key_tree_find(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
+pub(in crate::core) fn key_tree_find(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     // The filter takes the keys of `[textbox]`; the tree does the typing (TEXT-1).
     let filter = FieldAt::Filter;
     if let Some(changed) = field_keys::field_action(app, cmds, &k, filter) {
@@ -283,7 +287,7 @@ pub fn fold_all(app: &mut App, cmds: &mut Commands, open: bool) {
 
 /// A message of the file tree, at the time of the step: the root does what the tree tells, and the
 /// answers to a question come back.
-pub(crate) fn tree(app: &mut App, cmds: &mut Commands, msg: TreeMsg) -> Vec<TreeOut> {
+pub(in crate::core) fn tree(app: &mut App, cmds: &mut Commands, msg: TreeMsg) -> Vec<TreeOut> {
     send(app, cmds, msg, Sent::default())
 }
 
@@ -305,7 +309,7 @@ fn send(app: &mut App, cmds: &mut Commands, msg: TreeMsg, sent: Sent) -> Vec<Tre
 }
 
 /// What the tree tells with a message that the docs group gave it, as the news of the runtime.
-pub(crate) fn told(app: &mut App, cmds: &mut Commands, out: TreeOut) {
+pub(in crate::core) fn told(app: &mut App, cmds: &mut Commands, out: TreeOut) {
     let answer = said(app, cmds, out, Sent::default());
     debug_assert!(answer.is_none(), "an answer goes to its sender: {answer:?}");
 }

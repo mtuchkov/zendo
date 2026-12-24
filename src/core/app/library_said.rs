@@ -8,7 +8,7 @@ use crate::core::shared::FileRequest as Request;
 /// What the library tells the root: a flash, a file op, and what a file that went, moved or came
 /// changes in the chat, the sessions, the tree and the focus; the open that shows, what a look
 /// changed, the changes of a worktree for its recap.
-pub(crate) fn library_said(app: &mut App, cmds: &mut Commands, out: Out) {
+pub(in crate::core) fn library_said(app: &mut App, cmds: &mut Commands, out: Out) {
     use crate::core::app::files_apply as apply;
     match out {
         Out::Flash(text) => info::flash(app, text),

@@ -25,10 +25,10 @@ impl Shown<'_> {
 }
 
 /// The width of the rows of the tests.
-pub(crate) const W: usize = 10;
+pub(in crate::core) const W: usize = 10;
 
 /// An item of `n` rows at the width `W`: words of ten chars, `....a00000` to `....a0000<n-1>`.
-pub(crate) fn block(name: &str, n: usize) -> Item {
+pub(in crate::core) fn block(name: &str, n: usize) -> Item {
     Item::Error(
         (0..n)
             .map(|k| format!("{name:.>5}{k:0>5}"))
@@ -38,12 +38,12 @@ pub(crate) fn block(name: &str, n: usize) -> Item {
 }
 
 /// The rows of `items` at the width `W`, all of them counted.
-pub(crate) fn laid(items: Vec<Item>) -> Frozen {
+pub(in crate::core) fn laid(items: Vec<Item>) -> Frozen {
     Frozen::laid_by(items.into_iter().collect(), W, usize::MAX / 2)
 }
 
 /// `n` items of `rows` rows each, named `i<k>`.
-pub(crate) fn numbered(n: usize, rows: usize) -> Frozen {
+pub(in crate::core) fn numbered(n: usize, rows: usize) -> Frozen {
     laid((0..n).map(|i| block(&format!("i{i}"), rows)).collect())
 }
 

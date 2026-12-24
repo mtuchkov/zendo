@@ -341,20 +341,20 @@ fn sent_chip(c: &Chip) -> String {
 }
 
 #[path = "at.rs"]
-pub(crate) mod at;
+pub(in crate::core) mod at;
 #[path = "chip_view.rs"]
 pub mod chip_view;
 #[path = "chips.rs"]
 pub mod chips;
 #[path = "composer_edit.rs"]
-pub(crate) mod composer_edit;
+pub(in crate::core) mod composer_edit;
 #[path = "composer_msg.rs"]
-pub(crate) mod composer_msg;
+pub(in crate::core) mod composer_msg;
 #[path = "draft.rs"]
 mod draft;
 pub use chip_view::ChipView;
 #[path = "slash.rs"]
-pub(crate) mod slash;
+pub(in crate::core) mod slash;
 #[path = "tools.rs"]
 pub mod tools;
 #[path = "window.rs"]
