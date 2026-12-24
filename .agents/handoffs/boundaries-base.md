@@ -98,8 +98,10 @@ with `mem::take`).
 1. C5 (crates `zendo-core` and `zendo-runtime`) — in work in a copy.
 2. C6–C7.
 3. S3 (after C5), then S4–S6.
-4. Part 4: the acceptance of the user.
-5. S7–S8.
+4. P1 after S6, with S8 (the user's word of 2026-12-24): the platform crate `zendo-platform`
+   with no dependency on a pillar; it restores the goal of 0 for `graph_platform_to_pillar`.
+5. Part 4: the acceptance of the user.
+6. S7–S8.
 
 ## From the chain
 
@@ -181,7 +183,7 @@ with `mem::take`).
 ## Reports to the user
 
 Every 5 minutes, in the form of
-[status-report-template.md](boundaries-base/status-report-template.md).
+[status-report-template.md](boundaries-base/status-report-template.md): its table has 19 rows.
 
 ## How the work was done (keep it)
 
