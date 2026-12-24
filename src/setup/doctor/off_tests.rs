@@ -162,7 +162,8 @@ fn doctor_names_the_problems_of_the_profile_file() {
     };
     let o = Out::new();
     check_layer_files(&env, &dir.join("locks"), &dir.join("config.toml"), &o);
-    let text = o.text();
+    // The folder of the test is no word of doctor: a checkout path can hold any word.
+    let text = o.text().replace(&dir.display().to_string(), "<dir>");
     assert!(
         text.contains("profiles/work.toml line 1") && text.contains("width"),
         "{text}"
