@@ -282,6 +282,8 @@ async fn propose_edit(cx: &Cx, sid: &SessionId, path: &Path, n: u64) -> Result<S
                 ToolCallUpdateFields::new().status(ToolCallStatus::Completed),
             )),
         ))?;
+        // With `ZENDO_MOCK_END_UNTIL`, the turn goes on after the edit until that file is there.
+        files::until_file("ZENDO_MOCK_END_UNTIL").await;
         stream(cx, sid, "\n\nDone. The line is in the note now.").await?;
     } else {
         stream(cx, sid, "\n\nOK, I left the note as it is.").await?;

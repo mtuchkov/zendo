@@ -175,6 +175,53 @@ fn notes(root: &Path) -> Vec<(String, String)> {
     all
 }
 
+// UNDO-6, UNDO-13: the edit of the agent reaches write mode when its tool call ends, while the
+// turn still runs: the end of the turn waits until the test makes the file `end`. A reload at the
+// end of the turn alone does not pass this test.
+#[tokio::test]
+async fn the_edit_reaches_write_mode_before_the_turn_ends() {
+    let root = repo("flow-agent-mid-turn", &files());
+    let (go, end) = (root.join("go"), root.join("end"));
+    let mut cfg = common::config(&root);
+    for (var, file) in [
+        ("ZENDO_MOCK_EDIT_UNTIL", &go),
+        ("ZENDO_MOCK_END_UNTIL", &end),
+    ] {
+        cfg.agent_env
+            .vars
+            .insert(var.into(), file.display().to_string());
+    }
+    let mut a = App::new(cfg).unwrap();
+    a.freeze();
+    a.open_file(root.join(NOTE));
+    a.open_panel();
+    select_open_document(&mut a);
+    a.focus_on(Focus::Claude);
+    typ(&mut a, "add a requirement");
+    key(&mut a, KeyCode::Enter);
+    a.focus_on(Focus::Note);
+    draw(&mut a, 160, 40);
+    key(&mut a, KeyCode::Char('i'));
+    a.editor(editor::Msg::Cursor { row: 4, col: 14 });
+    typ(&mut a, " unsaved");
+    fs::write(&go, "").unwrap();
+    until(&mut a, "the edit of the agent in write mode", |a| {
+        text(a).contains(AGENT_LINE)
+    })
+    .await;
+    assert!(
+        query::agent(&a).threads()[CHAT_KEY].busy.is_some(),
+        "the turn still runs"
+    );
+    assert!(text(&a).ends_with("The paragraph. unsaved"), "{}", text(&a));
+    fs::write(&end, "").unwrap();
+    until(&mut a, "the end of the turn", |a| {
+        query::agent(a).threads()[CHAT_KEY].busy.is_none()
+    })
+    .await;
+    let _ = fs::remove_dir_all(&root);
+}
+
 /// The load of the documents has the note `rel` no more, or has it (`there`).
 async fn until_listed(a: &mut App, root: &Path, rel: &str, there: bool) {
     let path = root.join(rel);
