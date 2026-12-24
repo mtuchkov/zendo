@@ -13,7 +13,7 @@ Written by `crates/zendo-checks/tests/governance/app_graph.rs` with `ZENDO_UPDAT
 | `graph_foreign_reads` (information) | 525 |
 | `graph_core_to_io` | 0 |
 | `graph_public_model_fields` | 139 |
-| `graph_decisions_outside_owner` | 243 |
+| `graph_decisions_outside_owner` | 241 |
 | `graph_platform_to_pillar` | 151 |
 | `graph_shared_models_and_decisions` | 0 |
 | `graph_root_fan_out` | 44 |
@@ -3854,7 +3854,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `core::app::code_nav::follow → core/docs` (Docs.edit_version, Docs.library_view)
 - `core::app::code_nav::hover::ask → core/docs` (Docs.library_view)
 - `core::app::code_nav::hover::moved → core/media` (Sound.focused)
-- `core::app::code_nav::open → core/docs` (Docs.writing)
 - `core::app::code_nav::run → core/docs` (Docs.edit_cursor, Docs.library_view)
 - `core::app::code_nav::search::open_query → core/docs` (Docs.library_view)
 - `core::app::code_nav::search::show → core/docs` (Docs.library_view)
@@ -3930,7 +3929,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `core::app::note_tabs::click_tab → core/docs` (Docs.float_open)
 - `core::app::note_tabs::colors::tabs_go → core/docs` (Docs.all_tabs)
 - `core::app::note_tabs::colors::whose_msg → core/docs` (Docs.tabs)
-- `core::app::note_tabs::leave_and_change → core/docs` (Docs.writing)
 - `core::app::note_tabs::show_active_tab → core/docs` (Docs.shows, Docs.writing)
 - `core::app::note_tabs::show_tab_of_open → core/docs` (Docs.library_view)
 - `core::app::note_tabs::show_tab_of_open → core/tabs` (Tabs.active)

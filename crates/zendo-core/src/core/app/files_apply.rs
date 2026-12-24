@@ -23,6 +23,7 @@ pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::
         docs::Out::Editor(editor::Out::Copy(text)) => cmds.copy(text),
         docs::Out::Editor(editor::Out::Save) => files::save(app, cmds),
         docs::Out::Editor(editor::Out::Leave) => files::leave_write(app, cmds),
+        docs::Out::Editor(editor::Out::Finish) => files::finish_write(app, cmds),
         // The sender of `editor::Msg::Behind` reads it (`chat::open_panel`).
         docs::Out::Editor(editor::Out::KeepsKeys) => {}
         docs::Out::Editor(editor::Out::WriteNew) => files::start_write(app, cmds, true),

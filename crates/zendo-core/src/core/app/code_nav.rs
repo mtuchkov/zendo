@@ -172,9 +172,7 @@ pub(in crate::core) fn follow(app: &mut App, cmds: &mut Commands) {
 /// mode ends first, as for a link (TABS-11).
 pub(in crate::core) fn open(app: &mut App, cmds: &mut Commands, place: Found) {
     code_msg(app, cmds, Msg::unland());
-    if app.docs.writing() {
-        files::finish_write(app, cmds);
-    }
+    files::finish_writing(app, cmds);
     let (line, column) = (place.line, place.column);
     if jumps::shows(app, &place.path) {
         return jumps::jump_to(

@@ -573,6 +573,17 @@ fn the_chat_beside_keeps_the_mode_and_the_float_keeps_the_keys() {
     assert!(w.float().is_some(), "the float stays");
 }
 
+// NAV-2, TABS-16, seam 4: a place that opens ends write mode as `done` does; in read mode it asks
+// for nothing.
+#[test]
+fn a_place_that_opens_ends_write_mode() {
+    let mut w = writer("one");
+    let at = times::now();
+    assert!(update(&mut w, Msg::Finish, at).is_empty(), "read mode");
+    update(&mut w, Msg::Mode(Mode::Write), at);
+    assert_eq!(update(&mut w, Msg::Finish, at), [Out::Finish]);
+}
+
 // WRITE-7 (S76-9), seam 7: the quit saves the editor in front only in write mode.
 #[test]
 fn the_quit_saves_only_the_editor_that_writes() {

@@ -163,6 +163,9 @@ pub enum Msg {
     /// The chat opens beside the note pane: read mode stays read mode, and a float in front keeps
     /// the keys (CLAUDE-26, FLOAT-3, FLOAT-10).
     Behind,
+    /// A place opens in the note pane, or its tab changes: the editor in front ends write mode as
+    /// `done` ends it (NAV-2, TABS-11, TABS-16).
+    Finish,
     /// The external change stays (UNDO-12).
     KeepExternal,
     /// The float opens at the time of the update, or closes (FLOAT-1, FLOAT-3).
@@ -291,6 +294,8 @@ pub enum Out {
     /// The float in front keeps the keys and the focus of the screen behind it (FLOAT-3,
     /// FLOAT-10).
     KeepsKeys,
+    /// End write mode as `done` ends it: the save, the front matter, the read cursor (TABS-16).
+    Finish,
     WriteNew,
     /// A command for the runtime: the room of a first save.
     Do(Cmd),

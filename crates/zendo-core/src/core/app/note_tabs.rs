@@ -251,9 +251,7 @@ fn change_tab(app: &mut App, cmds: &mut Commands, change: TabChange) {
 /// of the editor cursor, as read mode shows it, and the keys after the change go to the
 /// document of the new tab (TABS-11, TABS-16).
 pub(super) fn leave_and_change(app: &mut App, cmds: &mut Commands, change: TabChange) {
-    if app.docs.writing() {
-        files::finish_write(app, cmds);
-    }
+    files::finish_writing(app, cmds);
     do_change(app, cmds, change);
 }
 

@@ -23,6 +23,7 @@ pub fn update(writer: &mut Writer, msg: Msg, at: At) -> Vec<Out> {
         }
         Msg::SaveDirty => return Vec::new(),
         Msg::Behind => return behind(writer, at),
+        Msg::Finish => return front_writes(writer, Out::Finish),
         msg => msg,
     };
     let msg = match shared(writer.editor_mut(), msg) {

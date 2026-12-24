@@ -255,11 +255,11 @@ place (`Here`) of an answer.
 | 6 | Resolve on the disk | `rt/docs/perform_link.rs::link_open`, `rt/docs/link_resolve.rs::resolve`, back `News::Found` | runtime | runtime | LINK-3, COMP-6 |
 | 7 | A found link ends the step of the agent that the reader shows | `app/link_open.rs::link_open_msg` (`steps::drop_step_read`) | root | agent, at the message of docs | A5R-11, in no table |
 | 8 | Open: a jump in the tab or a new tab | `app/link_open.rs::open_file`, `app/jumps.rs::shows`, `open_link` | root | docs | LINK-2, JUMP-1 |
-| 9 | Leave write mode and keep the unsaved text | `app/note_tabs.rs::leave_and_change`, `app/files.rs::finish_write` | root | docs | TABS-1, TABS-11, TABS-16 |
+| 9 | Leave write mode and keep the unsaved text | `app/note_tabs.rs::leave_and_change`, `editor::Msg::Finish` (`Out::Finish`), `app/files.rs::finish_write` | docs (S5) | docs | TABS-1, TABS-11, TABS-16 |
 | 10 | No link: ask the language server | `app/link_open.rs::no_link` (`NoLink::Code`), `app/code_nav.rs::ask` | root | docs tells; codenav asks | NAV-1, LINK-8 |
 | 11 | Send the request; the answer comes back | `codenav/nav.rs::update`, `Cmd::Code(Lsp)`, `rt/platform/services.rs` | codenav | codenav | NAV-2, NAV-7, LSP-17 |
 | 12 | One place, many places, or none; drop it while Find is open | `app/code_places.rs::places` | root | codenav | NAV-6, NAV-8, NAV-29 |
-| 13 | Open the place | `app/code_nav.rs::open`, `app/jumps.rs::jump_to`, `app/files_open.rs::to_line`, `to_name` | root | docs | NAV-2, NAV-3, LINK-10 |
+| 13 | Open the place | `app/code_nav.rs::open` (write mode ends by `editor::Msg::Finish`, S5), `app/jumps.rs::jump_to`, `app/files_open.rs::to_line`, `to_name` | root; docs ends write mode | docs | NAV-2, NAV-3, LINK-10 |
 | 14 | Keep the jump in the history; back | `app/jumps.rs::moved`, `go`, `click_back` | root | docs | HIST-2, HIST-3, JUMP-2, NAV-36 |
 
 ### Failures and late answers
