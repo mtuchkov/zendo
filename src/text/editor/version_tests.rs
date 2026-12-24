@@ -6,7 +6,7 @@ use proptest::prelude::{
     ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, proptest,
 };
 use proptest::test_runner::RngSeed;
-use std::env;
+use zendo_test_support::testing;
 
 /// One action of a user or of the app on the editor: its kind and a number that picks its detail.
 type Action = (u8, usize);
@@ -103,7 +103,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 500,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(testing::proptest_seed()),
         ..ProptestConfig::default()
     })]
 
@@ -135,7 +135,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 500,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(testing::proptest_seed()),
         ..ProptestConfig::default()
     })]
 
@@ -202,7 +202,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 500,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(testing::proptest_seed()),
         ..ProptestConfig::default()
     })]
 
@@ -270,7 +270,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 500,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(testing::proptest_seed()),
         ..ProptestConfig::default()
     })]
 

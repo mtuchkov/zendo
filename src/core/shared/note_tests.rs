@@ -1,6 +1,7 @@
 use super::Note;
 use crate::text::note_hash::{bytes_read, hash_text};
 use std::path::{Path, PathBuf};
+use zendo_test_support::testing;
 
 // BUDGET-1: the lines of a note are counted once, as `lines()` counts them, so a draw of a code
 // file reads no text to size its line numbers.
@@ -22,7 +23,7 @@ fn the_line_count_is_the_count_of_lines() {
             PathBuf::from("a.rs"),
             String::new(),
             None,
-            chrono::Local::now(),
+            testing::clock().1,
             body.to_string(),
         );
         assert_eq!(note.line_count(), body.lines().count(), "{body:?}");
@@ -35,7 +36,7 @@ fn the_line_count_is_the_count_of_lines() {
 #[test]
 fn a_note_of_the_model_waits_for_the_hash_of_the_runtime() {
     use crate::text::shared::Shared;
-    let at = chrono::Local::now();
+    let at = testing::clock().1;
     let body = Shared::counted("# A\n\none\n".to_string(), 3);
     let hash = hash_text(&body);
     let read = bytes_read();

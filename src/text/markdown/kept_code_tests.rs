@@ -12,7 +12,7 @@ use proptest::prelude::{
 };
 use proptest::test_runner::RngSeed;
 use ratatui::text::Line;
-use std::env;
+use zendo_test_support::testing;
 
 fn src(lines: &[String]) -> Vec<(String, Mark)> {
     lines.iter().map(|l| (l.clone(), Mark::None)).collect()
@@ -114,7 +114,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 128,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(testing::proptest_seed()),
         ..ProptestConfig::default()
     })]
 

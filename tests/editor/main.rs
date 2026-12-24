@@ -10,6 +10,7 @@ mod decoration;
 mod delta_pane;
 mod document_text;
 mod float;
+mod merge_git;
 mod new_note;
 mod note_to_spec;
 mod notes_repo;

@@ -2,7 +2,7 @@ use super::{Kind, Line, LineIndex, Range, Read, Refused, Shape, Windows};
 use proptest::collection;
 use proptest::prelude::ProptestConfig;
 use proptest::test_runner::RngSeed;
-use std::env;
+use zendo_test_support::testing;
 
 /// The windows of `text` with index blocks of `block` bytes, none held yet.
 fn windows_of(text: &str, budget: u64, margin: usize, block: u64) -> Windows {
@@ -327,7 +327,7 @@ fn a_read_that_does_not_fit_keeps_nothing() {
 }
 
 proptest::proptest! {
-    #![proptest_config(ProptestConfig { cases: 400, failure_persistence: None, rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)), ..ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { cases: 400, failure_persistence: None, rng_seed: RngSeed::Fixed(testing::proptest_seed()), ..ProptestConfig::default() })]
 
     // DOC-27, DOC-28 (A6b windows), A6W-1, A6W-4, A6W-7, A6W-90: while the user scrolls, the held
     // text is the text of the file, a walk over lines in a row finds what each look finds, the

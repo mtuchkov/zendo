@@ -2,7 +2,7 @@ use super::{LOOK, ToSource, align, first_at_or_after, to_shown, to_source};
 use proptest::prelude::ProptestConfig;
 use proptest::test_runner::RngSeed;
 use proptest::{collection, option};
-use std::env;
+use zendo_test_support::testing;
 
 fn chars(s: &str) -> Vec<char> {
     s.chars().collect()
@@ -86,7 +86,7 @@ fn scan_align(shown: &[char], source: &[char]) -> Vec<Option<usize>> {
 }
 
 proptest::proptest! {
-    #![proptest_config(ProptestConfig { cases: 2000, failure_persistence: None, rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)), ..ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { cases: 2000, failure_persistence: None, rng_seed: RngSeed::Fixed(testing::proptest_seed()), ..ProptestConfig::default() })]
 
     // BUDGET-1, NOTE-28: the far look with its index gives the answer of a scan of the source.
     #[test]
@@ -97,7 +97,7 @@ proptest::proptest! {
 }
 
 proptest::proptest! {
-    #![proptest_config(ProptestConfig { cases: 2000, failure_persistence: None, rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)), ..ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { cases: 2000, failure_persistence: None, rng_seed: RngSeed::Fixed(testing::proptest_seed()), ..ProptestConfig::default() })]
 
     // BUDGET-1: the source of shown chars at growing places, with pointers that move forward, is
     // `to_source` of each.

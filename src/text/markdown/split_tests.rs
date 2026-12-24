@@ -14,8 +14,8 @@ use proptest::prelude::{
 use proptest::test_runner::RngSeed;
 use ratatui::style::Modifier;
 use std::rc::Rc;
-use std::time::{SystemTime, UNIX_EPOCH};
-use std::{env, iter, mem};
+use std::{iter, mem};
+use zendo_test_support::testing;
 
 fn text(r: &Rendered) -> Vec<String> {
     r.lines
@@ -74,7 +74,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 2000,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(testing::proptest_seed()),
         ..ProptestConfig::default()
     })]
 
@@ -292,9 +292,7 @@ fn bar_lines_that_are_no_table_are_cut_in_a_fence() {
 #[test]
 fn the_pieces_of_a_fence_come_from_a_cache() {
     // Lines of this test only: the cache is shared by the tests of the process.
-    let salt = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
+    let salt = testing::identity();
     let src: Vec<(String, Mark)> = open_fence()
         .into_iter()
         .map(|(l, m)| (l.replace("let x", &format!("let s{salt}x")), m))
@@ -429,7 +427,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 300,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(testing::proptest_seed()),
         ..ProptestConfig::default()
     })]
 
@@ -473,7 +471,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 500,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(testing::proptest_seed()),
         ..ProptestConfig::default()
     })]
 
@@ -519,7 +517,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 1000,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(testing::proptest_seed()),
         ..ProptestConfig::default()
     })]
 

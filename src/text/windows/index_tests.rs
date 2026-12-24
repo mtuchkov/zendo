@@ -1,8 +1,8 @@
 use super::{BLOCK, LineIndex};
 use proptest::prelude::ProptestConfig;
 use proptest::test_runner::RngSeed;
-use std::env;
 use std::ops::Range;
+use zendo_test_support::testing;
 
 /// The index of `text` with blocks of `block` bytes, fed in chunks of `size` bytes.
 fn index_in_chunks(text: &str, block: u64, size: usize) -> LineIndex {
@@ -80,7 +80,7 @@ fn the_index_takes_a_word_a_block() {
 }
 
 proptest::proptest! {
-    #![proptest_config(ProptestConfig { cases: 1000, failure_persistence: None, rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)), ..ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { cases: 1000, failure_persistence: None, rng_seed: RngSeed::Fixed(testing::proptest_seed()), ..ProptestConfig::default() })]
 
     // DOC-27 (A6b windows): the index, built from chunks of any size, counts the lines of
     // `str::lines`, with `\r\n` and without a final newline, and the reach of each span of lines

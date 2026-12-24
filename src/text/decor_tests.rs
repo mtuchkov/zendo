@@ -12,10 +12,11 @@ use crate::text::{code, highlight, ink, markdown};
 use proptest::prelude::ProptestConfig;
 use proptest::test_runner::RngSeed;
 use proptest::{collection, prelude, sample, strategy};
+use std::cell;
 use std::ops::Range;
 use std::path::Path;
 use std::sync::Mutex;
-use std::{cell, env};
+use zendo_test_support::testing::proptest_seed;
 
 /// A rust file of `n` lines, with a comment of many lines.
 pub(super) fn rust(n: usize) -> Vec<(String, Mark)> {
@@ -270,7 +271,7 @@ proptest::proptest! {
     #![proptest_config(ProptestConfig {
         cases: 64,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(proptest_seed()),
         ..ProptestConfig::default()
     })]
 

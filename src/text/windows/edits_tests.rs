@@ -5,7 +5,7 @@ use proptest::prelude::{ProptestConfig, prop, prop_assert, prop_assert_eq, propt
 use super::{Edits, Line, Range, Windows};
 use crate::text::windows::{Kind, LineIndex, Read, Shape};
 use proptest::test_runner::RngSeed;
-use std::env;
+use zendo_test_support::testing;
 
 /// The windows of `text` with the whole text in the head.
 fn held(text: &str) -> Windows {
@@ -198,7 +198,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 2000,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(testing::proptest_seed()),
         ..ProptestConfig::default()
     })]
 

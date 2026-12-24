@@ -6,7 +6,8 @@ use proptest::prelude::ProptestConfig;
 use proptest::test_runner::RngSeed;
 use proptest::{collection, prelude, sample, strategy};
 use std::collections::BTreeSet;
-use std::{env, iter};
+use std::iter;
+use zendo_test_support::testing;
 
 /// A code file of `n` lines, each a block (DOC-8), at a width where no line wraps.
 fn code(n: usize) -> Kept {
@@ -581,7 +582,7 @@ proptest::proptest! {
     #![proptest_config(ProptestConfig {
         cases: 400,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(testing::proptest_seed()),
         ..ProptestConfig::default()
     })]
 
@@ -727,7 +728,7 @@ proptest::proptest! {
     #![proptest_config(ProptestConfig {
         cases: 400,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(testing::proptest_seed()),
         ..ProptestConfig::default()
     })]
 

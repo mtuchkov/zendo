@@ -1,5 +1,6 @@
-use super::{BTreeMap, DocLog, Local, Loglet, Loglets, Shared, SharedLog};
+use super::{BTreeMap, DocLog, Loglet, Loglets, Shared, SharedLog};
 use crate::text::ot::Op;
+use zendo_test_support::testing;
 
 fn doc(text: &str) -> SharedLog {
     let mut log = Loglet::default();
@@ -7,7 +8,7 @@ fn doc(text: &str) -> SharedLog {
     SharedLog::new(DocLog {
         text: text.into(),
         log,
-        at: Local::now(),
+        at: testing::clock().1,
     })
 }
 

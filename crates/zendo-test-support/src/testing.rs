@@ -1,13 +1,14 @@
 //! Helpers of the unit tests that are of no one module and name no module of zendo: the identity of
 //! an app, with no runtime, so that the tests of the core do not name the runtime (CORE-8), the
 //! rule of three runs for a bound on the time of a run, which times a pure function too, and the
-//! wait of a thread for a CPU, and the clock of a test. The time of a message of a test is built in
-//! `core::times` from this clock. The waits of a test for another thread or process are in `waits`,
+//! wait of a thread for a CPU, the clock of a test, and the seed of the property tests. The time of
+//! a message of a test is built in `core::times` from this clock. The threads that a test of base
+//! starts are in `host`. The waits of a test for another thread or process are in `waits`,
 //! which no test of the core names (`crates/zendo-checks/tests/governance/core_source.rs`). The
 //! folders of the tests are in `crate::test_folder`.
-use std::fs;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
+use std::{env, fs};
 
 use std::future::Future;
 
@@ -15,6 +16,26 @@ use std::future::Future;
 /// reads no clock, also in a test (CORE-1): `core::times` builds the time from these values.
 pub fn clock() -> (Instant, chrono::DateTime<chrono::Local>) {
     (Instant::now(), chrono::Local::now())
+}
+
+/// The instant now, for a test of base or of the core, whose clippy file forbids the clock: a start
+/// of a measure, or the time of a model of a test.
+pub fn now() -> Instant {
+    Instant::now()
+}
+
+/// The time since `start`, for a measure of a test of base or of the core.
+pub fn since(start: Instant) -> Duration {
+    start.elapsed()
+}
+
+/// The seed of the property tests: `PROPTEST_SEED` when set, else a fixed one, so that a failure
+/// runs again with the same cases.
+pub fn proptest_seed() -> u64 {
+    env::var("PROPTEST_SEED")
+        .ok()
+        .and_then(|seed| seed.parse().ok())
+        .unwrap_or(0x5eed)
 }
 
 /// A new identity of an app of a test, for `app::new::init`: no two apps of the process get the
@@ -68,4 +89,5 @@ pub fn wait_of(text: &str) -> Duration {
     )
 }
 
+pub mod host;
 pub mod waits;

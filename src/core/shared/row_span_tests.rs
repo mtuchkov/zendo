@@ -1,6 +1,6 @@
 use super::{cursor_span, spans, spans_at};
 use std::slice;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use zendo_test_support::testing;
 
 fn lines(s: &str) -> Vec<String> {
@@ -45,12 +45,12 @@ fn the_spans_of_a_long_line_take_linear_time() {
     // A bound on the time of a run: the first of at most three runs within it counts (AGENTS.md,
     // Tests).
     testing::within_three_runs_now(|| {
-        let started = Instant::now();
+        let started = testing::now();
         let spans = spans(slice::from_ref(&line), 0, &starts, &[0]);
         assert_eq!(spans.len(), 2_500);
         testing::over(
             "the spans of a long line",
-            started.elapsed(),
+            testing::since(started),
             Duration::from_secs(2),
         )
     });

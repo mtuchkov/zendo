@@ -7,7 +7,7 @@ use crate::text::code;
 use ratatui::style;
 use ratatui::style::Modifier;
 use ratatui::text::Line;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use unicode_width::UnicodeWidthStr;
 use zendo_test_support::testing;
 
@@ -338,9 +338,9 @@ fn a_long_paragraph_renders_in_linear_time() {
 /// runs within it counts (AGENTS.md, Tests).
 fn in_time(what: &str, secs: u64, mut render: impl FnMut()) {
     testing::within_three_runs_now(|| {
-        let started = Instant::now();
+        let started = testing::now();
         render();
-        testing::over(what, started.elapsed(), Duration::from_secs(secs))
+        testing::over(what, testing::since(started), Duration::from_secs(secs))
     });
 }
 
@@ -532,11 +532,9 @@ fn a_long_code_block_renders_its_starts_near_the_read_time() {
 /// other programs of a loaded machine do not count (as `runtime::platform::budget::without_stalls`
 /// does).
 fn on_cpu(f: impl FnOnce()) -> Duration {
-    let (stalled, started) = (testing::stalled(), Instant::now());
+    let (stalled, started) = (testing::stalled(), testing::now());
     f();
-    started
-        .elapsed()
-        .saturating_sub(testing::stalled().saturating_sub(stalled))
+    testing::since(started).saturating_sub(testing::stalled().saturating_sub(stalled))
 }
 
 /// BUDGET-1: the render of write mode (live) of `src` takes at most four times the render of read

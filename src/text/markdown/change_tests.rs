@@ -1,6 +1,6 @@
 //! The lines that an annotation follows through a change (DOC-19).
 use super::{Mark, follow_all, increasing};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use zendo_test_support::testing;
 
 fn lines(texts: &[&str]) -> Vec<(String, Mark)> {
@@ -83,9 +83,9 @@ fn the_run_of_pairs_in_order_is_one_pass() {
     let mut moved = in_order.clone();
     moved[0].1 = 300_000;
     let time = |pairs: &Vec<(usize, usize)>| {
-        let start = Instant::now();
+        let start = testing::now();
         let run = increasing(pairs.clone());
-        (start.elapsed(), run)
+        (testing::since(start), run)
     };
     // A bound on the time of a run: the first of at most three runs within it counts (AGENTS.md,
     // Tests). Each run takes the shortest of three of each, one after the other, so that a burst

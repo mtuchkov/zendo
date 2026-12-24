@@ -1,5 +1,6 @@
 use super::{Dir, SoftStop};
 use std::time::{Duration, Instant};
+use zendo_test_support::testing;
 
 const TABLE: [&str; 9] = [
     "intro text",
@@ -20,7 +21,7 @@ fn ms(t0: Instant, n: u64) -> Instant {
 #[test]
 fn the_cursor_stops_at_the_edge_of_the_cell() {
     // PANES-42
-    let (mut s, t0) = (SoftStop::default(), Instant::now());
+    let (mut s, t0) = (SoftStop::default(), testing::now());
     assert_eq!(
         s.step(&TABLE, (4, 2), (4, 5), (4, 6), Dir::Right, t0),
         (4, 6),
@@ -36,7 +37,7 @@ fn the_cursor_stops_at_the_edge_of_the_cell() {
 #[test]
 fn two_quick_presses_go_on_to_the_next_cell() {
     // PANES-42: the stop and one more quick press in the same direction.
-    let (mut s, t0) = (SoftStop::default(), Instant::now());
+    let (mut s, t0) = (SoftStop::default(), testing::now());
     assert_eq!(
         s.step(&TABLE, (4, 2), (4, 6), (4, 7), Dir::Right, t0),
         (4, 6)
@@ -60,7 +61,7 @@ fn two_quick_presses_go_on_to_the_next_cell() {
 #[test]
 fn a_slow_press_or_a_held_key_stops_again() {
     // PANES-42
-    let (mut s, t0) = (SoftStop::default(), Instant::now());
+    let (mut s, t0) = (SoftStop::default(), testing::now());
     s.step(&TABLE, (4, 2), (4, 6), (4, 7), Dir::Right, t0);
     assert_eq!(
         s.step(&TABLE, (4, 2), (4, 6), (4, 7), Dir::Right, ms(t0, 900)),
@@ -85,7 +86,7 @@ fn a_slow_press_or_a_held_key_stops_again() {
 #[test]
 fn the_direction_of_the_press_counts() {
     // PANES-42: a stop to the right and a quick press down is a move down in the cell.
-    let (mut s, t0) = (SoftStop::default(), Instant::now());
+    let (mut s, t0) = (SoftStop::default(), testing::now());
     s.step(&TABLE, (4, 2), (4, 6), (4, 7), Dir::Right, t0);
     assert_eq!(
         s.step(&TABLE, (4, 2), (4, 6), (5, 6), Dir::Down, ms(t0, 150)),
@@ -101,7 +102,7 @@ fn the_direction_of_the_press_counts() {
 #[test]
 fn rules_and_borders_are_edges_up_and_down() {
     // PANES-42
-    let (mut s, t0) = (SoftStop::default(), Instant::now());
+    let (mut s, t0) = (SoftStop::default(), testing::now());
     assert_eq!(
         s.step(&TABLE, (2, 2), (2, 2), (3, 2), Dir::Down, t0),
         (2, 2),
@@ -136,7 +137,7 @@ fn a_long_move_stops_at_the_edge() {
     // PANES-42: a word move that leaves the cell goes to its edge first.
     let mut s = SoftStop::default();
     assert_eq!(
-        s.step(&TABLE, (4, 9), (4, 9), (5, 0), Dir::Right, Instant::now()),
+        s.step(&TABLE, (4, 9), (4, 9), (5, 0), Dir::Right, testing::now()),
         (4, 17)
     );
 }
@@ -146,7 +147,7 @@ fn outside_a_table_the_move_is_free() {
     // PANES-36
     let mut s = SoftStop::default();
     assert_eq!(
-        s.step(&TABLE, (0, 2), (0, 2), (4, 7), Dir::Down, Instant::now()),
+        s.step(&TABLE, (0, 2), (0, 2), (4, 7), Dir::Down, testing::now()),
         (4, 7)
     );
 }

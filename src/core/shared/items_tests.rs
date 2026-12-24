@@ -8,9 +8,9 @@ use proptest::prelude::{
     Just, ProptestConfig, Strategy, any, prop_assert_eq, prop_oneof, proptest,
 };
 use proptest::test_runner::RngSeed;
-use std::env;
 use std::rc::Rc;
 use std::time::Duration;
+use zendo_test_support::testing;
 
 fn agent(s: &str) -> Item {
     Item::Agent(s.into())
@@ -393,7 +393,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 256,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(testing::proptest_seed()),
         ..ProptestConfig::default()
     })]
 
@@ -403,7 +403,7 @@ proptest! {
     // time, and the conversation for a name from its first item.
     #[test]
     fn the_index_answers_as_a_walk_of_the_items(ops in collection::vec(op(), 1..60)) {
-        let (mut items, mut from, t0) = (Items::default(), None, Instant::now());
+        let (mut items, mut from, t0) = (Items::default(), None, testing::now());
         for op in &ops {
             apply(&mut items, &mut from, op, t0);
             prop_assert_eq!(index_answers(&items, t0), walk_answers(&items.to_vec(), from.unwrap_or(0), t0), "{:?}", ops);

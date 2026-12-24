@@ -1,7 +1,7 @@
 use super::{BTreeSet, Listing, Made, Need, Node, Path, PathBuf, Row};
 use proptest::prelude::{ProptestConfig, Strategy, prop, prop_assert_eq, proptest};
 use proptest::test_runner::RngSeed;
-use std::env;
+use zendo_test_support::testing;
 
 fn paths(list: &[&str]) -> Vec<PathBuf> {
     list.iter().map(PathBuf::from).collect()
@@ -116,7 +116,7 @@ proptest! {
     // that the agent finds). `PROPTEST_SEED` tries others.
     #![proptest_config(ProptestConfig {
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(testing::proptest_seed()),
         ..ProptestConfig::default()
     })]
 

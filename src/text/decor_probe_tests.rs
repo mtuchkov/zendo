@@ -8,11 +8,12 @@ use super::{Ask, Decor, Highlight, fill, run};
 use crate::text::decor::asks;
 use crate::text::decor::tests::rust;
 use crate::text::markdown::Kept;
+use std::hint;
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
-use std::{hint, thread};
+use std::time::Duration;
 use zendo_test_support::testing;
+use zendo_test_support::testing::host;
 
 /// The longest `begin` on the loop that the probe allows: about twenty times the time that it
 /// takes on 99,840 lines, far below the time of a livelock (D26-12).
@@ -36,7 +37,7 @@ struct Probe {
 fn probe(k: &Kept, rows: &Rows, gap: Duration) -> Probe {
     let decor = Arc::new(Mutex::new(Decor::default()));
     let (tx, rx) = channel();
-    let start = Instant::now();
+    let start = testing::now();
     let mut p = Probe {
         colored: None,
         parses: 0,
@@ -46,31 +47,31 @@ fn probe(k: &Kept, rows: &Rows, gap: Duration) -> Probe {
     };
     let near = |row: usize| row.saturating_sub(100)..row + 100;
     let frame = |p: &mut Probe| {
-        let t = Instant::now();
+        let t = testing::now();
         let asks: Vec<Ask> = rows(p.frames)
             .into_iter()
             .flat_map(|r| asks(k, near(r)))
             .collect();
-        p.asks = p.asks.max(t.elapsed());
-        let t = Instant::now();
+        p.asks = p.asks.max(testing::since(t));
+        let t = testing::now();
         let runs = decor.lock().unwrap().begin(&Highlight::Frame(asks));
-        p.begin = p.begin.max(t.elapsed());
+        p.begin = p.begin.max(testing::since(t));
         p.frames += 1;
         for (id, ask) in runs {
             p.parses += 1;
             let (d, tx) = (Arc::clone(&decor), tx.clone());
-            thread::spawn(move || tx.send(run(&d, id, ask)));
+            host::spawn(move || drop(tx.send(run(&d, id, ask))));
         }
     };
     let wait = |gap: Duration| {
         if !gap.is_zero() {
-            thread::sleep(gap)
+            host::sleep(gap)
         }
     };
     frame(&mut p);
     wait(gap);
     frame(&mut p);
-    while start.elapsed() < Duration::from_secs(180) {
+    while testing::since(start) < Duration::from_secs(180) {
         match rx.recv_timeout(Duration::from_millis(16)) {
             Ok(_) => wait(gap),
             Err(RecvTimeoutError::Timeout) => {}
@@ -83,7 +84,7 @@ fn probe(k: &Kept, rows: &Rows, gap: Duration) -> Probe {
             .collect();
         let mut d = decor.lock().unwrap();
         if d.parses() == 0 && last.iter().all(|a| d.covers(a)) {
-            p.colored = Some(start.elapsed());
+            p.colored = Some(testing::since(start));
             break;
         }
     }
@@ -149,7 +150,7 @@ fn decor_probe() {
 
 /// The time of `f`.
 fn timed<T>(f: impl FnOnce() -> T) -> Duration {
-    let t = Instant::now();
+    let t = testing::now();
     hint::black_box(f());
-    t.elapsed()
+    testing::since(t)
 }
