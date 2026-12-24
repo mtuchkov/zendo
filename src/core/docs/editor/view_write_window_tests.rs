@@ -281,7 +281,8 @@ fn check(
         (w.first + w.body.len()).min(run.end),
     );
     check_rows(&w, &all, (lo, end), (shift, head))?;
-    check_spans(&w, &all, (&lines, title, width), (lo, end), (shift, at))?;
+    let rows = (lo, end, scroll, height);
+    check_spans(&w, &all, (&lines, title, width), rows, (shift, at))?;
     check_over(&w, &all, &run, shift)?;
     if kept.stale().is_none() {
         check_total(&w, &all, head, (scroll, height, cursor_block.row))?;
@@ -340,18 +341,26 @@ fn check_rows(
     Ok(())
 }
 
-/// The spans of the lines of the window on the current rows `lo..end`, and the row and the column
-/// of the cursor `at`, are those of the whole, moved by `shift`.
+/// The spans of the lines of the window on the current rows `lo..end` that keep a span on the
+/// screen of `height` rows at `scroll`, and the row and the column of the cursor `at`, are those
+/// of the whole, moved by `shift`.
 fn check_spans(
     w: &Window,
     all: &Whole,
     (lines, title, width): (&[String], Option<usize>, usize),
-    (lo, end): (usize, usize),
+    (lo, end, scroll, height): (usize, usize, usize, usize),
     (shift, at): (isize, (usize, usize)),
 ) -> Result<(), TestCaseError> {
     let moved = |row: usize| row.saturating_add_signed(shift);
     let n = w.line_rows.len();
-    let spans = spans_of(&lines[w.line0..w.line0 + n], w, title, at.0, width);
+    let spans = spans_of(
+        &lines[w.line0..w.line0 + n],
+        w,
+        title,
+        at,
+        (scroll, height),
+        width,
+    );
     let all_spans: Vec<RowSpan> = all
         .spans
         .iter()
@@ -367,8 +376,11 @@ fn check_spans(
         .filter(|s| title.is_some_and(|i| s.end.0 == i || s.chars.iter().any(|c| c.0.0 == i)))
         .map(|s| s.row)
         .collect();
+    // The rows that have a span: the screen with a screen above and below it (BUDGET-1).
+    let near = scroll.saturating_sub(height)..scroll + 2 * height;
     let shown = |s: &&RowSpan| {
         (lo..end).contains(&s.row)
+            && near.contains(&s.row)
             && s.chars.first().map_or(s.end, |c| c.0).0 >= w.line0
             && !titled.contains(&s.row)
     };
@@ -468,7 +480,7 @@ proptest! {
         let starts: Vec<(usize, (usize, usize), usize)> = all.starts.iter().enumerate().filter_map(|(k, s)| s.map(|s| (head + k, s, 0))).collect();
         let spans = row_span::spans(&lines, 0, &starts, &all.rows.iter().map(|r| head + r).collect::<Vec<_>>());
         let n = w.line_rows.len();
-        let near = spans_of(&lines[w.line0..w.line0 + n], &w, None, row, width);
+        let near = spans_of(&lines[w.line0..w.line0 + n], &w, None, at, (scroll, height), width);
         prop_assert_eq!(cursor_of(&near, at), cursor_of(&spans, at), "the row and the column of the cursor");
     }
 }

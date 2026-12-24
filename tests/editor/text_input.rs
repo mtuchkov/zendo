@@ -374,6 +374,49 @@ fn a_click_on_a_task_box_in_write_mode() {
     let _ = fs::remove_dir_all(&root);
 }
 
+// TEXT-14, NOTE-32, BUDGET-1 (#87): write mode keeps the spans of the rows around the view and the
+// cursor only; a click where the box would be, on a row of a long task line far below its first
+// row, which has no span, is no click on the box of the task.
+#[test]
+fn a_click_on_a_later_row_of_a_long_task_is_no_click_on_its_box() {
+    let long = format!("# Tasks\n\n- [ ] {}\n\nend\n", "word ".repeat(3_000));
+    let root = repo(
+        "text-task-write-long",
+        &[(TASKS, long.as_str()), ("docs/zendo/zendo.md", "# Zendo\n")],
+    );
+    let mut a = app(&root);
+    a.open_file(root.join(TASKS));
+    draw(&mut a, 120, 30);
+    let at = common::shown(&a, editor::Pass::Front)
+        .text
+        .iter()
+        .position(|r| r.starts_with("end"))
+        .unwrap();
+    a.reader(read::Msg::Place { row: at, col: 0 });
+    key(&mut a, KeyCode::Char('i'));
+    let screen = draw(&mut a, 120, 30);
+    let y = screen
+        .iter()
+        .position(|r| r.contains("word word"))
+        .unwrap_or_else(|| panic!("a row of the task: {screen:#?}"));
+    assert!(!screen.iter().any(|r| r.contains('☐')), "{screen:#?}");
+    let x = screen[y]
+        .find("word word")
+        .map(|i| screen[y][..i].chars().count())
+        .unwrap();
+    click(&mut a, (x - 2) as u16, y as u16);
+    let lines = &query::docs(&a).writer().editor().lines;
+    assert!(
+        lines.iter().any(|l| l.starts_with("- [ ] word")),
+        "the task stays open: {:?}",
+        lines
+            .iter()
+            .map(|l| l.chars().take(20).collect::<String>())
+            .collect::<Vec<_>>()
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
 fn today() -> String {
     runtime::platform::system_dates().format(chrono::Local::now().date_naive())
 }

@@ -51,14 +51,14 @@ fn click_task_in_write(app: &mut App, cmds: &mut Commands, at: usize, dx: usize)
     let Some(k) = spans.iter().position(|s| s.row == at) else {
         return false;
     };
-    let line = spans[k].chars.first().map_or(spans[k].end.0, |c| c.0.0);
-    let first = !spans[..k]
-        .iter()
-        .any(|s| s.chars.first().map_or(s.end.0, |c| c.0.0) == line);
+    // The first row of its line starts in the indent of the line: the source decides, not the
+    // spans, which keep only the rows around the view and the cursor (BUDGET-1).
+    let (line, col) = spans[k].chars.first().map_or(spans[k].end, |c| c.0);
+    let first = |l: &str| l.chars().take(col).all(char::is_whitespace);
     let Some(text) = app
         .docs
         .edit_line(line)
-        .filter(|l| first && task_box(l).is_some())
+        .filter(|l| first(l) && task_box(l).is_some())
     else {
         return false;
     };

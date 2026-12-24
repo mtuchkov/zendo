@@ -7291,9 +7291,9 @@ digraph app {
   "core::app::mouse::fn" -> "core::app::transcript_mouse::fn" [label="uses"];
   "core::app::mouse::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::mouse::fn" -> "core::app::work::fn" [label="uses"];
+  "core::app::mouse::fn" -> "core::app::write_rows::fn" [label="uses"];
   "core::app::mouse::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::mouse::fn" -> "core::docs::editor::read::Msg" [label="uses"];
-  "core::app::mouse::fn" -> "core::docs::editor::Msg" [label="uses"];
   "core::app::mouse::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::mouse::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::mouse::fn" -> "core::screen::key_seq::Msg" [label="uses"];

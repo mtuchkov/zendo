@@ -6,9 +6,8 @@ use super::{
 use crate::core::agent::{jobs, recaps, terms_io};
 use crate::core::app::{
     cmd, delta, events, files_apply, fit, jumps, pointer, read as app_read, selection, steps,
-    tasks, terminal_mouse, transcript_mouse, work,
+    tasks, terminal_mouse, transcript_mouse, work, write_rows,
 };
-use crate::core::docs::editor;
 use crate::core::docs::editor::read as editor_read;
 use crate::core::screen::key_seq;
 use crate::core::{agent, docs, ui};
@@ -247,16 +246,9 @@ fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
         Some(Region::Delta) => {
             delta::scroll(app, cmds, up, n);
         }
+        // Write mode: by the rows of the screen, as the keys move (PANES-14, BUDGET-1).
         Some(Region::Note) if app.docs.writing() => {
-            let width = fit::text_width(app);
-            files_apply::docs_msg(
-                app,
-                cmds,
-                docs::Msg::Editor(editor::Msg::Vertical {
-                    delta: if up { -(n as isize) } else { n as isize },
-                    width,
-                }),
-            );
+            write_rows::move_rows(app, cmds, if up { -(n as isize) } else { n as isize });
         }
         Some(Region::Note) => app_read::wheel(app, cmds, up, n),
         Some(Region::Hover) | None => {}

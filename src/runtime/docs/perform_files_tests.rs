@@ -1,4 +1,5 @@
-//! The open of a large document on a real file, through the commands of the runtime.
+//! The open of a large document on a real file, through the commands of the runtime, and the wheel
+//! over a note in write mode.
 use crate::core::app;
 use crate::core::app::query;
 use crate::core::app::{Focus, Mode, fit, info, write_large};
@@ -8,9 +9,13 @@ use crate::runtime::platform::clock;
 use crate::runtime::platform::machine;
 use crate::test_folder;
 use crate::text::decor::Highlight;
+use crate::text::select::Region;
 use ratatui::backend::TestBackend;
 use ratatui::buffer;
+use ratatui::crossterm::event::MouseEventKind;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
 use std::{fs, io};
 
 /// The screen of `a`, 100 by 30, as one string.
@@ -28,6 +33,65 @@ fn screen(a: &Driver) -> String {
 
 fn key(a: &mut Driver, code: KeyCode) {
     a.send(app::Msg::Key(KeyEvent::new(code, KeyModifiers::NONE)));
+}
+
+/// One notch of the wheel down over the text of the note pane at `at`.
+fn wheel_down(a: &mut Driver, at: Instant) {
+    let under = vec![app::Under {
+        target: app::Target::Region(Region::Note),
+        x: 5,
+        y: 5,
+        width: 80,
+        height: 28,
+    }];
+    let pointed = app::Pointed {
+        kind: MouseEventKind::ScrollDown,
+        mods: KeyModifiers::NONE,
+        under,
+        moved: (0, 0),
+    };
+    a.send_at(app::Msg::Pointer(pointed), clock::at(at));
+}
+
+/// A driver of 100 by 30 on the note `grow.md` with the text `text`, in a folder of its own named
+/// after `tag`, with the focus on the note; the budget of plain rows is lowered to 64 KiB.
+fn on_note(tag: &str, text: &str) -> (Driver, PathBuf, PathBuf) {
+    let root = test_folder::temp(tag);
+    let _ = fs::remove_dir_all(&root);
+    let notes = root.join("docs/notes");
+    fs::create_dir_all(&notes).unwrap();
+    let note = notes.join("grow.md");
+    fs::write(&note, text).unwrap();
+    let config = app::Config {
+        root: root.clone(),
+        notes_dir: notes.clone(),
+        agent: "true".into(),
+        agent_env: Default::default(),
+        offline: true,
+        notes_repo: None,
+        notes_off: None,
+        user_config: root.join("zendo-config.toml"),
+        programs: Default::default(),
+    };
+    let small = app::Machine {
+        plain_past: Some(64 << 10),
+        ..machine()
+    };
+    let mut a = Driver::on_machine(config, small).unwrap();
+    a.context.large = 64 << 10;
+    a.send(app::Msg::Resize {
+        width: 100,
+        height: 30,
+    });
+    a.open_file(note.clone());
+    a.focus_on(Focus::Note);
+    (a, root, note)
+}
+
+/// The row and the column of the cursor of write mode.
+fn cursor(a: &Driver) -> (usize, usize) {
+    let e = query::docs(a).writer().editor();
+    (e.row, e.col)
 }
 
 // A6b draft (stage 3a): a file longer than the budget of its windows (lowered to 1 MiB) opens
@@ -284,4 +348,107 @@ fn no_file_operation_starts_once_zendo_ends_by_a_panic() {
         "with no stop the delete runs"
     );
     let _ = fs::remove_dir_all(dir);
+}
+
+// PANES-14, BUDGET-1 (#87): the wheel over the note pane in write mode moves the cursor by the rows
+// that the screen shows, as the key down does: a link in a list shows as its label, not as the
+// rows of its source.
+#[test]
+fn the_wheel_in_write_mode_moves_by_the_rows_of_the_screen() {
+    let text = format!(
+        "# T\n\n- a\n- [l](http://example.com/{})\n- b\n- c\n- d\n- e\n",
+        "p".repeat(400)
+    );
+    let at_a = |tag: &str| {
+        let (mut a, root, _) = on_note(tag, &text);
+        key(&mut a, KeyCode::Char('i'));
+        while cursor(&a).0 < 2 {
+            key(&mut a, KeyCode::Down);
+        }
+        (a, root)
+    };
+    let (mut by_wheel, wheel_root) = at_a("zendo-wheel-rows");
+    let (mut by_keys, keys_root) = at_a("zendo-wheel-keys");
+    wheel_down(&mut by_wheel, Instant::now());
+    (0..3).for_each(|_| key(&mut by_keys, KeyCode::Down));
+    assert_eq!(
+        cursor(&by_keys),
+        (5, 0),
+        "three rows down from `a`: the link, `b` and `c`"
+    );
+    assert_eq!(
+        cursor(&by_wheel),
+        cursor(&by_keys),
+        "a notch of the wheel moves three rows of the screen"
+    );
+    let _ = (
+        fs::remove_dir_all(&wheel_root),
+        fs::remove_dir_all(&keys_root),
+    );
+}
+
+// DOC-35, PANES-14, BUDGET-1 (#87): in write mode, the wheel over a note that grew past the budget
+// of the windows (lowered to 64 KiB) into one long line moves the cursor down the rows of that
+// line, and write mode makes the spans of the rows of the screens around the view and the cursor,
+// not of each row of the line: the same work in a line ten times as long.
+#[test]
+fn the_wheel_over_a_grown_line_does_the_work_of_the_screen() {
+    let work = |words: usize| {
+        let tag = format!("zendo-wheel-grown-{words}");
+        let (mut a, root, note) = on_note(&tag, "# Grow\n\nfirst\n");
+        key(&mut a, KeyCode::Char('i'));
+        fs::write(&note, format!("# Grow\n\nfirst\n{}\n", "x ".repeat(words))).unwrap();
+        a.look();
+        // Notches 100 ms apart: each moves three rows, not one as in a fast run (PANES-20).
+        let start = Instant::now();
+        (1..=4).for_each(|k| wheel_down(&mut a, start + Duration::from_millis(100 * k)));
+        let spans = fit::written(&a, app::Pass::Front).rows.spans.len();
+        let at = cursor(&a);
+        let _ = fs::remove_dir_all(&root);
+        (at, spans)
+    };
+    let (short, long) = (work(40_000), work(400_000));
+    assert!(
+        short.0.0 == 3 && short.0.1 > 0,
+        "the cursor is in the long line: {short:?}"
+    );
+    assert!(
+        short.1 < 200,
+        "the spans of the screens around the view: {short:?}"
+    );
+    assert_eq!(short, long, "the same work in a line ten times as long");
+}
+
+// PANES-14, NOTE-32, BUDGET-1 (#87): the spans of write mode are one run of rows only within a
+// screen of the cursor. On a screen of fewer rows than a notch of the wheel moves, a notch lands
+// where as many key presses land, not at the end of the kept rows.
+#[test]
+fn a_notch_on_a_screen_lower_than_a_notch_lands_where_the_keys_land() {
+    let items: String = (0..200).map(|n| format!("- item {n:03}\n")).collect();
+    let text = format!("# T\n\n{items}");
+    let small = |tag: &str| {
+        let (mut a, root, _) = on_note(tag, &text);
+        a.send(app::Msg::Resize {
+            width: 100,
+            height: 6,
+        });
+        key(&mut a, KeyCode::Char('i'));
+        (0..20).for_each(|_| key(&mut a, KeyCode::Down));
+        (a, root)
+    };
+    let (mut by_wheel, wheel_root) = small("zendo-notch-low-wheel");
+    let (mut by_keys, keys_root) = small("zendo-notch-low-keys");
+    let rows = usize::from(fit::written(&by_wheel, app::Pass::Front).col.height);
+    assert!(rows < 3, "the screen has fewer rows than a notch: {rows}");
+    wheel_down(&mut by_wheel, Instant::now());
+    (0..3).for_each(|_| key(&mut by_keys, KeyCode::Down));
+    assert_eq!(
+        cursor(&by_wheel),
+        cursor(&by_keys),
+        "a notch moves three rows"
+    );
+    let _ = (
+        fs::remove_dir_all(&wheel_root),
+        fs::remove_dir_all(&keys_root),
+    );
 }

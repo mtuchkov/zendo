@@ -1,4 +1,4 @@
-use super::{cursor_span, spans};
+use super::{cursor_span, spans, spans_at};
 use crate::testing;
 use std::slice;
 use std::time::{Duration, Instant};
@@ -80,4 +80,33 @@ fn only_a_char_that_is_no_space_is_under_the_pointer() {
         (0, 14),
         "where a click past the end puts the cursor"
     );
+}
+
+// BUDGET-1, NOTE-32 (#87): the spans of some of the rows are the spans that all the rows have for
+// them, also for a row that holds the end of one source line and the start of the next, and for
+// the rows of the middle of a long line.
+#[test]
+fn the_spans_of_kept_rows_are_their_spans_of_all_rows() {
+    let src = lines(&format!(
+        "aaa bbb\nccc **ddd**\neee\n\n#tag\n{}",
+        "word ".repeat(400)
+    ));
+    let mut starts = vec![(0, (0, 0), 0), (1, (1, 4), 0), (2, (3, 0), 0)];
+    starts.extend((0..25).map(|k| (3 + k, (5, k * 80), 0)));
+    let rows = [0, 0, 0, 2, 3, 3];
+    let all = spans(&src, 0, &starts, &rows);
+    let keeps = [
+        vec![0],
+        vec![1],
+        vec![2],
+        vec![0, 2],
+        vec![1, 12, 13, 14],
+        vec![20, 27],
+        (0..starts.len()).collect(),
+    ];
+    for keep in keeps {
+        let kept = spans_at(&src, 0, (&starts, &rows), &keep);
+        let want: Vec<_> = keep.iter().map(|&k| all[k].clone()).collect();
+        assert_eq!(kept, want, "the rows {keep:?}");
+    }
 }

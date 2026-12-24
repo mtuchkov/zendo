@@ -78,8 +78,7 @@ fn write_edit(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
     ];
     if let Some((_, delta)) = rows.iter().find(|(act, _)| *act == a) {
         edit(app, cmds, Edit::Unselect);
-        fit::reach(app, cmds, *delta);
-        write_rows::write_vertical(app, cmds, *delta);
+        write_rows::move_rows(app, cmds, *delta);
         return Some(false);
     }
     let prose = !app.docs.edit_path().is_some_and(|p| code::is_code(p));
@@ -104,8 +103,7 @@ fn write_edit(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
         WriteAct::SelectUp | WriteAct::SelectDown => {
             let anchor = app.docs.edit_anchor();
             let by = if a == WriteAct::SelectUp { -1 } else { 1 };
-            fit::reach(app, cmds, by);
-            write_rows::write_vertical(app, cmds, by);
+            write_rows::move_rows(app, cmds, by);
             edit(app, cmds, Edit::Anchor(anchor));
             return Some(false);
         }

@@ -183,7 +183,7 @@ digraph app_top {
   "core/root" -> "core/conflicts" [label="9"];
   "core/root" -> "core/copies" [label="5"];
   "core/root" -> "core/docs" [label="161"];
-  "core/root" -> "core/editor" [label="100"];
+  "core/root" -> "core/editor" [label="99"];
   "core/root" -> "core/find" [label="12"];
   "core/root" -> "core/help" [label="6"];
   "core/root" -> "core/hold" [label="7"];

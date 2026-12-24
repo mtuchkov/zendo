@@ -5,7 +5,7 @@
 //! placeholder (VIEW-7). The parent asks for the spans and the words; the rows stay in the editor.
 use super::view_write_window::{Window, WindowOf, window, words_of};
 use super::{Pass, Writer};
-use crate::core::shared::row_span::{RowSpan, WrittenRows, spans};
+use crate::core::shared::row_span::{RowSpan, Start, WrittenRows, spans_at};
 use crate::text::decor::Decor;
 use crate::text::editor;
 
@@ -84,12 +84,13 @@ impl Writer {
         let model = seen.written_document().filter(|d| d.key() == key);
         let found =
             model.and_then(|d| Some((d.kept(), d.live().filter(|l| (l.cursor, l.raw) == at)?)));
+        let scroll = seen.reader().scroll();
         let shown = found.and_then(|(kept, live)| {
             window(&WindowOf {
                 kept,
                 live,
                 head,
-                scroll: seen.reader().scroll(),
+                scroll,
                 height,
                 word_limit: 0,
                 decor,
@@ -106,25 +107,35 @@ impl Writer {
             .len()
             .min(e.lines.len().saturating_sub(window.line0));
         let lines = &e.lines[window.line0..window.line0 + n];
-        let spans = spans_of(lines, &window, title, e.row, width);
+        let spans = spans_of(
+            lines,
+            &window,
+            title,
+            (e.row, e.col),
+            (scroll, height),
+            width,
+        );
         Written { window, spans }
     }
 }
 
 /// The rows on the screen as spans of the source `lines`, which start at the first line of the
 /// rows `shown`: the title rows in the head, when the title is in the rows, then the rows of the
-/// text where they start.
+/// text where they start. Only the rows that a key or the wheel reaches have a span: the screen of
+/// `height` rows at `scroll` with a screen above and below it, and a screen of rows on each side
+/// of the cursor at `at`; a line of many rows makes no span of each of them (BUDGET-1).
 pub(super) fn spans_of(
     lines: &[String],
     shown: &Window,
     title: Option<usize>,
-    cursor: usize,
+    at: (usize, usize),
+    view: (usize, usize),
     w: usize,
 ) -> Vec<RowSpan> {
     let line0 = shown.line0;
     let title = title.filter(|i| (line0..line0 + lines.len()).contains(i));
-    let mut starts: Vec<(usize, (usize, usize), usize)> = match title {
-        Some(i) if i == cursor => editor::wrap_line(&lines[i - line0], w)
+    let mut starts: Vec<Start> = match title {
+        Some(i) if i == at.0 => editor::wrap_line(&lines[i - line0], w)
             .into_iter()
             .enumerate()
             .map(|(k, (a, _))| (k, (i, a), 0))
@@ -137,7 +148,29 @@ pub(super) fn spans_of(
     if let Some(i) = title {
         line_rows[i - line0] = 0;
     }
-    spans(lines, line0, &starts, &line_rows)
+    spans_at(
+        lines,
+        line0,
+        (&starts, &line_rows),
+        &kept_starts(&starts, at, view),
+    )
+}
+
+/// The indices of the starts of the rows that have a span: the rows of the screen of `height` rows
+/// at `scroll` and of a screen above and below it, and a screen of rows on each side of the row of
+/// the cursor at `at`, which a move of a page reaches.
+fn kept_starts(
+    starts: &[Start],
+    at: (usize, usize),
+    (scroll, height): (usize, usize),
+) -> Vec<usize> {
+    let h = height.max(1);
+    let near = scroll.saturating_sub(h)..scroll + 2 * h;
+    let cursor = starts.iter().rposition(|s| s.1 <= at).unwrap_or(0);
+    let around = cursor.saturating_sub(h)..cursor + h + 1;
+    (0..starts.len())
+        .filter(|k| near.contains(&starts[*k].0) || around.contains(k))
+        .collect()
 }
 
 /// The source line of the title: the first line with text after the front matter, when it is `# `.
