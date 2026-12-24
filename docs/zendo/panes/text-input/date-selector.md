@@ -43,5 +43,5 @@ editor. In code, `//` is text.
 - When the user presses `enter`.
 - Then the selector ends and the input still holds the date.
 
-Tests that verify detailed requirements: the tests of `src/text/editor/date_tests.rs` (TEXT-15,
+Tests that verify detailed requirements: the tests of `crates/zendo-base/src/text/editor/date_tests.rs` (TEXT-15,
 TEXT-16, TEXT-17).

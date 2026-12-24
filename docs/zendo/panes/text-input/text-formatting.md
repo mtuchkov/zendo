@@ -73,8 +73,8 @@ everywhere; `ctrl-j` and `shift-enter` make a new line.
 | TEXT-10 | State      | While the cursor of the chat input is in a code block, or at the end of the fence that opens one, the system shall make a new line when the user runs the action `chat.send`, and send when the user runs `chat.send_now`. | User, 2026-11-17 |
 | TEXT-12 | Event      | When the user starts a new line on a quote line, the system shall start the next line with `>`; on an empty quote line, the system shall end the quote. | User, 2026-11-17 |
 
-Tests that verify detailed requirements: the tests of `src/text/editor/list_tests.rs` (TEXT-8,
-TEXT-9, TEXT-12, TEXT-13) and `src/text/editor/fence_tests.rs` (TEXT-5, TEXT-6, TEXT-7), and in
+Tests that verify detailed requirements: the tests of `crates/zendo-base/src/text/editor/list_tests.rs` (TEXT-8,
+TEXT-9, TEXT-12, TEXT-13) and `crates/zendo-base/src/text/editor/fence_tests.rs` (TEXT-5, TEXT-6, TEXT-7), and in
 `tests/editor/text_input.rs`: `a_backtick_on_lines_makes_a_code_block` (TEXT-6),
 `a_click_on_a_task_box_in_write_mode` (TEXT-14), `the_chat_goes_on_with_lists` and
 `the_chat_closes_a_fence_and_enter_stays_in_the_block` (TEXT-8, TEXT-9, TEXT-10).

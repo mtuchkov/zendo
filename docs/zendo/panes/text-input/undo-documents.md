@@ -76,8 +76,8 @@ the change. When the next undo takes back an external operation, zendo asks firs
 | UNDO-14 | Event      | When the user answers `n` to the question of UNDO-12, the system shall keep the external change, move the earlier operations over it, and undo the change of the user before it; on `esc`, the system shall not change the text. | Design |
 | UNDO-15 | Event      | When a document opens in write mode, when the terminal gets the focus in write mode, and before each save, the system shall look at its file for a change from outside. | User, 2026-11-18 |
 
-Tests that verify detailed requirements: the tests of `src/text/loglet_tests.rs`,
-`src/text/editor/history_tests.rs`, `src/text/loglets_tests.rs`, `src/core/docs/logs_tests.rs` and
+Tests that verify detailed requirements: the tests of `crates/zendo-base/src/text/loglet_tests.rs`,
+`crates/zendo-base/src/text/editor/history_tests.rs`, `crates/zendo-base/src/text/loglets_tests.rs`, `src/core/docs/logs_tests.rs` and
 `src/setup/logs_tests.rs` (UNDO-4, UNDO-6, UNDO-11, UNDO-13, UNDO-14, UNDO-16), and in
 `tests/editor/undo.rs`: `undo_and_redo_in_write_mode` (UNDO-17),
 `an_external_change_merges_with_unsaved_text` (UNDO-13), `a_change_while_the_note_was_closed` and

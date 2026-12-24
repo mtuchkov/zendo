@@ -101,7 +101,7 @@ ATTN-13, on the forks, is in [Attention for forks](attention-forks.md). ATTN-7 t
 ATTN-12, on the sound, are in [Sound of attention](attention-sound.md).
 
 Tests: `a_blinking_session_shows_in_the_top_line_while_the_chat_is_closed` (ATTN-10), the tests of
-`pulse` and `mix` in `src/core/shared/theme_tests.rs` (ATTN-3).
+`pulse` and `mix` in `crates/zendo-base/src/core/shared/theme_tests.rs` (ATTN-3).
 
 ## Open points
 

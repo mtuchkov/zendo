@@ -57,7 +57,7 @@ are in [Formatting](text-formatting.md); `//` and the date selector are in
 | TEXT-18 | State      | While the system waits for the clipboard after the paste key, the system shall keep the input that comes and apply it after the pasted text; after 2 seconds with no answer, the system shall apply the input without the paste. | Design |
 | TEXT-11 | Ubiquitous | The system shall take the keys of the text fields from `[textbox]` of the keymap, and show them in the help of the global keys and of the tree. | Design |
 
-Tests that verify detailed requirements: the tests of `src/text/field_tests.rs` (TEXT-1, TEXT-2,
+Tests that verify detailed requirements: the tests of `crates/zendo-base/src/text/field_tests.rs` (TEXT-1, TEXT-2,
 TEXT-3), and in `tests/editor/text_input.rs`: `a_file_name_takes_a_paste_in_one_line` (TEXT-1,
 TEXT-3), `ctrl_x_cuts_in_the_chat_input` (TEXT-4),
 `the_text_box_keys_are_in_the_keymap_and_the_help` (TEXT-11).

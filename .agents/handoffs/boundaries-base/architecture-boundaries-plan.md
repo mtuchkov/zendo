@@ -139,6 +139,9 @@ Each step is one pull request, stacked on the one before, that leaves zendo work
 - **C4. The interface of the core**, still beside the runtime. List what the runtime calls; make
   that public and nothing else; tests of the runtime build the app through it. *Done when* no path
   from the runtime reaches a `pub(crate)` item.
+  *Follow-up from C3:* base takes crossterm through ratatui for its key types, and with it rustix,
+  libc and mio (its clippy file forbids their calls); key and mouse types of zendo in base, converted
+  in the runtime at `Msg::Key`, and `ratatui-core` would drop them.
 - **C5. `zendo-core` and `zendo-runtime`.** Pure `git mv`, in two pull requests. The root re-exports
   the old names, so the tests in `tests/` (630 uses of `zendo::core`) do not change.
   *Done when* the full CI, the install script and the performance check pass.

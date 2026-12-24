@@ -95,5 +95,5 @@ The tests are in `tests/ui_panes/links.rs`, and the unit tests in
 | LINK-13 | State      | While the float of a new note is open, the system shall open no link on `ctrl-enter` and say that links open from the note pane. | Design |
 
 Tests that verify detailed requirements are in `tests/ui_panes/links.rs`, `tests/ui_panes/jumps.rs`, `tests/ui_panes/tab_waits.rs`,
-`src/text/link_ref_tests.rs` and `src/runtime/docs/link_resolve_tests.rs`; each test names its
+`crates/zendo-base/src/text/link_ref_tests.rs` and `src/runtime/docs/link_resolve_tests.rs`; each test names its
 requirements.

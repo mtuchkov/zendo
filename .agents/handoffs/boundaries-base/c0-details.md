@@ -41,6 +41,8 @@ Each file repeats the keys of the root `clippy.toml`, then:
 
 ## Tests that call what the lists forbid (move to `zendo-test-support` calls, C3 and C5)
 
+C3 moved the tests of base (see the section of C3); the tests of the core follow in C5.
+
 About 55 test files of the core and 6 of base call `Instant::now`; 15 and 16 call
 `env::var("PROPTEST_SEED")`; 4 and 3 use `std::fs`; `testing::now` and `testing::at` read the
 clock; 52 test lines call chrono. Each becomes a call of a helper of `zendo-test-support`.
@@ -76,6 +78,47 @@ The reads of the runtime (`lsp`, `mcp`, `telemetry`, `terminal_crash`, and `setu
 passes the values to the runtime at its start. The check `version_source` reads `crates/` and,
 until C5, the folders of `src` that become base and core; once the runtime is in `crates/`, it
 fails each read that is left.
+
+## C3: what base made public, and its test hooks
+
+20 of the 53 non-test `pub(crate)` items of base became `pub`, those that the core, the runtime and
+their tests name (`memo_weighed`, `counts::made_one` and `lines_read` stay `pub(crate)`: only base
+calls them):
+
+- `text::memo`: `memo`, `stamp`, `stamp_lines`.
+- `text::counts`: `windowed`.
+- `text::syntaxes`: `Engine` (its fields stay `pub(crate)`; new `on()`, `problems()`,
+  `into_report()`), `PROCESS`, `Syntaxes` (now with `Default`), `Syntaxes::new`, `install`,
+  `generation`, `build_from`.
+- `text::highlight` (methods of `Syntaxes`): `knows`, `pieces`, `pieces_with`, `start`.
+- `core::shared::tree::worktree::Change::under`, `text::hooks::EVENTS`, `core::shared::items::CHANGES`.
+
+The test-only parts of base that the tests above it need (decisions of 2026-12-24, auto-approved
+for the final review of the user):
+
+- Always on, as `text::counts`: `items::items_walked`, `markdown::renders` and `rendered`,
+  `windows::looked`. The diffs of `docs::delta` count only in a unit test of the root.
+- The module `testing` of base, behind the feature `testing` that only the dev-dependency of the
+  root turns on: `filled`, `render_chat`, `call_item`, `made_by_the_scan` with `ScanMade`, and the
+  cells and the looks of rows (`styled_chars`, `assert_cells`, `looks`, `assert_look`).
+  `cargo tree -e normal` shows base with no feature.
+- `FileRequest::MoveFile` (a `cfg(test)` variant) went; a unit test of the runtime moves a file as
+  a title does with `step::move_as_title`.
+- `impl From<windows::Kind> for large_doc::Part` moved beside `Part` (the orphan rule).
+- The tests of base reach the clock and the threads through `zendo-test-support`
+  (`testing::now`, `since`, `proptest_seed`, `host::spawn`, `host::sleep`). The tests that start
+  `git` or `sh` moved to `tests/editor/merge_git.rs` and `tests/cli_ops/hooks.rs`, so that no
+  list of programs or writes gets an item.
+- The guard of `workspace` reads the direct dependencies of base, crossterm, ignore and
+  grep-searcher among them: ratatui brings crossterm (for the key events of `keys`) and with it
+  rustix, libc and mio. The clippy file of base forbids the terminal calls of crossterm and ratatui
+  (raw mode, the size, the read and the poll of events, `execute`, `queue`, `ratatui::init`,
+  `Terminal`). Follow-up for C4: key and mouse types of zendo in base, converted in the runtime,
+  and `ratatui-core`, would drop crossterm from base.
+
+Timing after C3 (method below, `cargo check -q`, 3 runs, load 2 to 5 on 64 cores): an edit in
+`crates/zendo-base/src/text/answers.rs` 9.6, 9.3, 9.4 s (base and the root rebuild); an edit in
+`src/core/app/chat.rs` 9.3, 6.9, 7.0 s (the root only).
 
 ## The timing method
 

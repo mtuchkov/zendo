@@ -87,4 +87,4 @@ The tests are in `tests/sessions_term/terminal.rs`. They put answers with ` ```s
 Tests that verify detailed requirements: `play_button_and_terminal_buttons` in
 `tests/sessions_term/terminal.rs` (TERM-8, TERM-11, TERM-14),
 `shell_blocks_are_shell_fences_and_prompt_blocks` and `a_prompt_block_gives_only_the_commands` in
-`src/text/shell_tests.rs` (TERM-7, TERM-9).
+`crates/zendo-base/src/text/shell_tests.rs` (TERM-7, TERM-9).

@@ -68,11 +68,11 @@ and `x` cuts; the keys are in `[selection]` of the [keymap](keymap.md).
 | PANES-38 | Unwanted   | If no text is selected, then the system shall type the keys of the actions `selection.copy` and `selection.cut` as text. | User, 2026-11-13 |
 | PANES-39 | Ubiquitous | The system shall take the keys of PANES-37 from `[selection]` of the keymap, and show them in the help of write mode and of the chat as a section of their own. | User, 2026-11-13 |
 
-Tests that verify detailed requirements: the tests of `src/text/boxtable_tests.rs` (PANES-34,
+Tests that verify detailed requirements: the tests of `crates/zendo-base/src/text/boxtable_tests.rs` (PANES-34,
 PANES-35, PANES-36, PANES-40, PANES-41), `the_keys_of_read_mode_select_in_a_column`,
 `a_drag_from_before_a_table_goes_line_by_line` and
 `a_selection_in_a_table_of_the_transcript_keeps_to_the_column` (PANES-34, PANES-36), the tests of
-`src/text/softstop_tests.rs`, `the_keys_stop_at_the_edge_of_a_cell_and_two_quick_presses_go_on` and
+`crates/zendo-base/src/text/softstop_tests.rs`, `the_keys_stop_at_the_edge_of_a_cell_and_two_quick_presses_go_on` and
 `the_keys_of_the_transcript_stop_at_the_edge_of_a_cell` (PANES-42),
 `ctrl_or_shift_selects_whole_lines_in_a_table` (PANES-43), `alt_marks_the_selection_for_the_chat` and
 `alt_and_a_drag_put_the_selection_into_the_chat` (PANES-44, PANES-45),
