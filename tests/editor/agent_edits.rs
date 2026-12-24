@@ -1,0 +1,183 @@
+//! Seam 2 of the flows between the subsystems: the mock agent changes a file that is open in write
+//! mode with text that is not saved. The change goes the way of the program: the turn of the
+//! agent, its tool call, the reload of the documents, and the merge of the editor; the test writes
+//! no file in place of the agent.
+use crate::common;
+use common::{ctrl, draw, key, repo, select_open_document, typ, until};
+use ratatui::crossterm::event::KeyCode;
+use std::fs;
+use std::path::{Path, PathBuf};
+use zendo::core::app::query;
+use zendo::core::app::{CHAT_KEY, Focus, Mode};
+use zendo::core::docs::editor;
+use zendo::runtime::platform::Driver as App;
+
+const NOTE: &str = "docs/notes/2026-12-23-flow.md";
+/// The line that the mock agent puts after the last bullet of the note.
+const AGENT_LINE: &str = "- WHEN the mock agent proposes a change";
+
+fn files() -> Vec<(&'static str, &'static str)> {
+    vec![(NOTE, "# Flow\n\n- first\n\nThe paragraph.\n")]
+}
+
+fn text(a: &App) -> String {
+    query::docs(a).writer().editor().text()
+}
+
+fn disk(root: &Path) -> String {
+    fs::read_to_string(root.join(NOTE)).unwrap()
+}
+
+/// A note open in a repository of its own, the chat with the tool `open document`; a change of
+/// the mock agent waits until the test makes the file of the second value.
+fn gated(name: &str) -> (PathBuf, PathBuf, App) {
+    let root = repo(name, &files());
+    let go = root.join("go");
+    let mut cfg = common::config(&root);
+    cfg.agent_env
+        .vars
+        .insert("ZENDO_MOCK_EDIT_UNTIL".into(), go.display().to_string());
+    let mut a = App::new(cfg).unwrap();
+    // The clock of the driver stands: no autosave writes the unsaved text while the agent works.
+    a.freeze();
+    a.open_file(root.join(NOTE));
+    a.open_panel();
+    select_open_document(&mut a);
+    (root, go, a)
+}
+
+/// The user asks `question` from the chat about the open note, goes back to the note in write
+/// mode and types ` unsaved` at the end of its last paragraph, which is not saved; then the agent
+/// may change the note, and the turn ends.
+async fn asks_and_types(a: &mut App, go: &Path, question: &str) {
+    a.focus_on(Focus::Claude);
+    typ(a, question);
+    key(a, KeyCode::Enter);
+    a.focus_on(Focus::Note);
+    draw(a, 160, 40);
+    key(a, KeyCode::Char('i'));
+    assert_eq!(query::docs(a).writer().mode(), Mode::Write);
+    a.editor(editor::Msg::Cursor { row: 4, col: 14 });
+    typ(a, " unsaved");
+    assert_eq!(text(a), "# Flow\n\n- first\n\nThe paragraph. unsaved");
+    fs::write(go, "").unwrap();
+    until(a, "the end of the turn of the agent", |a| {
+        query::agent(a)
+            .threads()
+            .get(CHAT_KEY)
+            .is_some_and(|t| t.busy.is_none() && !t.items.is_empty())
+    })
+    .await;
+}
+
+// UNDO-13, WRITE-12, UNDO-12: a real edit of the agent in a note with unsaved text merges with no
+// question; the save keeps both, and the undo of the edit of the agent asks first.
+#[tokio::test]
+async fn an_agent_edit_merges_with_unsaved_text_and_its_undo_asks() {
+    let (root, go, mut a) = gated("flow-agent-merge");
+    asks_and_types(&mut a, &go, "add a requirement").await;
+    assert!(
+        disk(&root).contains(AGENT_LINE) && !disk(&root).contains("unsaved"),
+        "the mock agent wrote its line into the file without the unsaved text: {}",
+        disk(&root)
+    );
+    until(&mut a, "the edit of the agent reaches the editor", |a| {
+        text(a).contains(AGENT_LINE)
+    })
+    .await;
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write, "write mode");
+    assert!(
+        text(&a).ends_with("The paragraph. unsaved"),
+        "the unsaved text stays: {}",
+        text(&a)
+    );
+    let screen = draw(&mut a, 160, 40).join("\n");
+    assert!(!screen.contains("two versions"), "no question: {screen}");
+    a.save();
+    let saved = disk(&root);
+    assert!(
+        saved.contains(AGENT_LINE) && saved.trim_end().ends_with("The paragraph. unsaved"),
+        "the save keeps both: {saved}"
+    );
+    // The save of the user is the last operation; its undo comes first, then the change of the
+    // agent, which asks.
+    ctrl(&mut a, 'z');
+    assert!(!text(&a).contains("unsaved"), "{}", text(&a));
+    assert!(!query::docs(&a).writer().asks_external());
+    ctrl(&mut a, 'z');
+    assert!(
+        query::docs(&a).writer().asks_external(),
+        "the undo of the change of the agent asks"
+    );
+    assert!(text(&a).contains(AGENT_LINE), "nothing changes before");
+    key(&mut a, KeyCode::Char('y'));
+    assert!(!text(&a).contains(AGENT_LINE), "{}", text(&a));
+    assert!(!disk(&root).contains(AGENT_LINE), "the file follows");
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// The names of the files of the notes folder, with their texts.
+fn notes(root: &Path) -> Vec<(String, String)> {
+    let mut all: Vec<(String, String)> = fs::read_dir(root.join("docs/notes"))
+        .unwrap()
+        .flatten()
+        .map(|e| {
+            let text = fs::read_to_string(e.path()).unwrap_or_default();
+            (e.file_name().to_string_lossy().into_owned(), text)
+        })
+        .collect();
+    all.sort();
+    all
+}
+
+// FAIL-1, UNDO-13: the agent deletes the note open in write mode with unsaved text; the editor
+// keeps the text, and the end of write mode writes it, so that no text of the user is lost.
+#[tokio::test]
+async fn an_agent_delete_keeps_the_unsaved_text() {
+    let (root, go, mut a) = gated("flow-agent-delete");
+    asks_and_types(&mut a, &go, "delete the note").await;
+    assert!(!root.join(NOTE).exists(), "the mock agent deleted the note");
+    a.tick();
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write, "write mode");
+    assert_eq!(text(&a), "# Flow\n\n- first\n\nThe paragraph. unsaved");
+    key(&mut a, KeyCode::Esc);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Read);
+    assert_eq!(
+        notes(&root),
+        [(
+            "2026-12-23-flow.md".to_string(),
+            "# Flow\n\n- first\n\nThe paragraph. unsaved\n".to_string()
+        )],
+        "the text of the user is in the file"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// FAIL-1, FAIL-3, TOOLS-5, TOOLS-16: the agent renames the note open in write mode with unsaved
+// text; the save writes the text into the renamed file and makes no second file, and the open
+// document stays the one that the note pane shows.
+#[tokio::test]
+#[ignore = "open question: when the agent renames or deletes the note open in write mode with unsaved text, which document is open? Today the library takes the renamed file, or the newest other note, as the open document (tab row, `open document` tool, the file of a question), while write mode goes on with the old path, and the save makes the old file again beside the renamed one"]
+async fn an_agent_rename_keeps_one_document() {
+    let (root, go, mut a) = gated("flow-agent-rename");
+    asks_and_types(&mut a, &go, "rename the note").await;
+    let renamed = root.join("docs/notes/2026-12-23-flow-renamed.md");
+    assert!(renamed.exists(), "the mock agent renamed the note");
+    a.tick();
+    assert_eq!(text(&a), "# Flow\n\n- first\n\nThe paragraph. unsaved");
+    assert_eq!(
+        query::docs(&a).library_view().current,
+        query::docs(&a).edit_path(),
+        "the open document is the one of write mode"
+    );
+    a.save();
+    assert_eq!(
+        notes(&root),
+        [(
+            "2026-12-23-flow-renamed.md".to_string(),
+            "# Flow\n\n- first\n\nThe paragraph. unsaved\n".to_string()
+        )],
+        "one file, with the text of the user"
+    );
+    let _ = fs::remove_dir_all(&root);
+}

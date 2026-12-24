@@ -3,6 +3,7 @@
 #[path = "../common/mod.rs"]
 mod common;
 
+mod agent_edits;
 mod annotations;
 mod decoration;
 mod delta_pane;

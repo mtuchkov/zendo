@@ -1,5 +1,6 @@
 //! One turn of the mock agent: the scripted tasks, a blocked shell command, or an answer that
 //! proposes one line for the note.
+use super::files;
 use super::tasks::scripted;
 use super::{
     ContentBlock, Cx, Diff, Duration, NEXT, Ordering, PathBuf, PermissionOption,
@@ -9,10 +10,9 @@ use super::{
     setting_of, stream,
 };
 use agent_client_protocol::v1::schema::SessionId;
-use std::os::unix::process as unix_process;
 use std::path::Path;
 use std::process::Stdio;
-use std::{env, fs, path, process as std_process, time as std_time};
+use std::{env, fs, process as std_process, time as std_time};
 use tokio::time as tokio_time;
 
 pub(super) async fn turn(cx: Cx, p: PromptRequest) -> Result<StopReason> {
@@ -28,22 +28,8 @@ pub(super) async fn turn(cx: Cx, p: PromptRequest) -> Result<StopReason> {
         .unwrap_or("")
         .trim()
         .to_string();
-    if text.starts_with('/') {
-        stream(&cx, &sid, &format!("ran the command: {text}")).await?;
-        return Ok(StopReason::EndTurn);
-    }
-    if text.starts_with("Name this image") {
-        let image = p.prompt.iter().any(|b| matches!(b, ContentBlock::Image(_)));
-        stream(&cx, &sid, if image { "Red Button" } else { "no image" }).await?;
-        return Ok(StopReason::EndTurn);
-    }
-    if question == "which settings" {
-        let (model, effort) = (
-            model_of(&sid.0).unwrap_or_else(|| "default".into()),
-            setting_of(&sid.0, "reasoning_effort").unwrap_or_else(|| "medium".into()),
-        );
-        stream(&cx, &sid, &format!("model {model}, effort {effort}")).await?;
-        return Ok(StopReason::EndTurn);
+    if let Some(stop) = quick(&cx, &sid, &p, &text, &question).await? {
+        return Ok(stop);
     }
     if let Some(stop) = scripted(&cx, &sid, &text).await? {
         return Ok(stop);
@@ -78,12 +64,43 @@ pub(super) async fn turn(cx: Cx, p: PromptRequest) -> Result<StopReason> {
     if question.contains("slow") {
         return slow(&cx, &sid, n).await;
     }
+    if let Some(stop) = files::change(&cx, &sid, file.as_deref(), &question, n).await? {
+        return Ok(stop);
+    }
     answer(&cx, &sid, &p, &question).await?;
     let Some(path) = file else {
         stream(&cx, &sid, "No note file was in the prompt.").await?;
         return Ok(StopReason::EndTurn);
     };
     propose_edit(&cx, &sid, &path, n).await
+}
+
+/// The answers of one line: a slash command, the name of an image, the settings of the session.
+async fn quick(
+    cx: &Cx,
+    sid: &SessionId,
+    p: &PromptRequest,
+    text: &str,
+    question: &str,
+) -> Result<Option<StopReason>> {
+    if text.starts_with('/') {
+        stream(cx, sid, &format!("ran the command: {text}")).await?;
+        return Ok(Some(StopReason::EndTurn));
+    }
+    if text.starts_with("Name this image") {
+        let image = p.prompt.iter().any(|b| matches!(b, ContentBlock::Image(_)));
+        stream(cx, sid, if image { "Red Button" } else { "no image" }).await?;
+        return Ok(Some(StopReason::EndTurn));
+    }
+    if question == "which settings" {
+        let (model, effort) = (
+            model_of(&sid.0).unwrap_or_else(|| "default".into()),
+            setting_of(&sid.0, "reasoning_effort").unwrap_or_else(|| "medium".into()),
+        );
+        stream(cx, sid, &format!("model {model}, effort {effort}")).await?;
+        return Ok(Some(StopReason::EndTurn));
+    }
+    Ok(None)
 }
 
 /// A slow question: one message, a tool call, and seconds of work before the end of the turn.
@@ -103,16 +120,10 @@ async fn slow(cx: &Cx, sid: &SessionId, n: u64) -> Result<StopReason> {
 }
 
 /// The work of a slow turn: 8 s; with `ZENDO_MOCK_SLOW_UNTIL`, until that file is there, so that a
-/// test ends the turn when it lets it. The wait also ends when the folder of the file is gone or
-/// the process that started the agent ended, so that a failed test leaves no agent behind.
+/// test ends the turn when it lets it.
 async fn work() {
-    let Some(go) = env::var_os("ZENDO_MOCK_SLOW_UNTIL") else {
-        return tokio_time::sleep(Duration::from_secs(8)).await;
-    };
-    let (go, parent) = (path::PathBuf::from(go), unix_process::parent_id());
-    let folder = go.parent().map(Path::to_path_buf).unwrap_or_default();
-    while !go.exists() && folder.is_dir() && unix_process::parent_id() == parent {
-        tokio_time::sleep(Duration::from_millis(20)).await;
+    if !files::until_file("ZENDO_MOCK_SLOW_UNTIL").await {
+        tokio_time::sleep(Duration::from_secs(8)).await;
     }
 }
 
@@ -232,6 +243,7 @@ async fn answer(cx: &Cx, sid: &SessionId, p: &PromptRequest, question: &str) -> 
 
 /// Propose one line as an edit, and write it only when zendo allows it.
 async fn propose_edit(cx: &Cx, sid: &SessionId, path: &Path, n: u64) -> Result<StopReason> {
+    files::gate().await;
     let old = fs::read_to_string(path).unwrap_or_default();
     let new = propose(&old);
     if env::var("ZENDO_MOCK_REPLY").is_err() {

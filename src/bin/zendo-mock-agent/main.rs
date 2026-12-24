@@ -2,8 +2,10 @@
 //!
 //! It reads the note named in the prompt, streams a short answer and
 //! proposes one edit to that note through a permission request.
-//! Say "shell" in the prompt to make it ask for a shell command instead.
+//! Say "shell" in the prompt to make it ask for a shell command instead, and "delete the note" or
+//! "rename the note" to make it change the note with no question.
 
+mod files;
 mod forks;
 mod tasks;
 mod turn;
