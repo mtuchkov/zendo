@@ -3,9 +3,6 @@
 use crate::common;
 use crate::common::session_key;
 use common::{app, draw, key, repo, typ};
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::agent::Msg as AgentMsg;
@@ -13,6 +10,7 @@ use zendo::core::app::jumps::landing as last_jump;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, ViewMsg, note_tabs};
 use zendo::core::shared::agent;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
 use zendo::core::docs::editor;
 use zendo::core::docs::editor::Msg as EditorMsg;

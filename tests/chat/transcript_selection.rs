@@ -3,9 +3,6 @@
 use crate::common;
 use common::{app, draw, follow_out, key, repo, status_bar, typ, until};
 use ratatui::backend::TestBackend;
-use ratatui::crossterm::event::{
-    Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use ratatui::layout::Rect;
 use std::fs;
 use std::path::PathBuf;
@@ -14,6 +11,7 @@ use zendo::core::agent::transcript;
 use zendo::core::app::query;
 use zendo::core::app::{At, Focus, Item, ViewMsg, info};
 use zendo::core::{agent, app as core_app};
+use zendo::keys::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::{Driver as App, clock};
 use zendo::text::select::Region;
 
@@ -368,7 +366,8 @@ fn the_wheel_reaches_the_top_of_a_long_message_while_the_transcript_has_the_keys
             row: b.y + 5,
             modifiers: KeyModifiers::NONE,
         };
-        a.input(Event::Mouse(wheel), tick(i).instant);
+        a.input_at(tick(i).instant);
+        a.on_mouse(wheel);
         tops.push(first(&mut a, tick(i)));
     }
     assert!(

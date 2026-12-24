@@ -9,7 +9,6 @@ use common::lsp::{
 };
 use common::waits::{over, wait_for_async, within_three_runs_async};
 use common::{draw, key, typ, until};
-use ratatui::crossterm::event::KeyCode;
 use serde_json::json;
 use std::fs;
 use std::time::{Duration, Instant};
@@ -19,6 +18,7 @@ use zendo::core::app::{CHAT_KEY, Focus, jumps, lsp as app_lsp, note_tabs, overla
 use zendo::core::codenav::lsp as core_lsp;
 use zendo::core::codenav::lsp::State;
 use zendo::core::{app, codenav};
+use zendo::keys::KeyCode;
 use zendo::procs;
 use zendo::runtime::codenav::lsp_servers::Servers;
 use zendo::runtime::platform::sink::Sink;

@@ -16,8 +16,8 @@ use crate::core::shared::agent as crate_agent;
 use crate::core::times;
 use crate::core::ui::chat_plan::transcript_holds;
 use crate::core::{agent as core_agent, ui};
+use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 use crate::text::decor::Decor;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::Duration;
 use zendo_test_support::testing::screen::{TestTerminal, test_terminal};
 

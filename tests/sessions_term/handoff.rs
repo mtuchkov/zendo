@@ -4,7 +4,6 @@ use crate::common;
 use crate::common::session_key;
 use common::waits::{tick_until, wait_until};
 use common::{ctrl, draw, key, repo, typ, until};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -14,6 +13,7 @@ use zendo::core::app::Msg;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Item};
 use zendo::core::shared::session::Command;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver as App;
 use zendo::runtime::platform::clock;
 

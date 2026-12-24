@@ -8,8 +8,6 @@ use common::lsp::{
     tab_row,
 };
 use common::{draw, key, typ, until};
-use ratatui::crossterm::event;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
@@ -21,6 +19,8 @@ use zendo::core::codenav::lsp::State;
 use zendo::core::docs::find::FindMode;
 use zendo::core::shared::lsp::client;
 use zendo::core::shared::lsp::shows::Shows;
+use zendo::keys;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseEvent};
 use zendo::runtime::platform::Driver as App;
 
 fn press(a: &mut App, code: KeyCode, modifiers: KeyModifiers) {
@@ -606,7 +606,7 @@ fn selected(a: &App) -> usize {
 }
 
 /// A turn of the wheel or a click at the cell `(x, y)`.
-fn mouse(a: &mut App, kind: event::MouseEventKind, (x, y): (u16, u16)) {
+fn mouse(a: &mut App, kind: keys::MouseEventKind, (x, y): (u16, u16)) {
     a.on_mouse(MouseEvent {
         kind,
         column: x,
@@ -633,7 +633,7 @@ fn cell_of(a: &mut App, text: &str) -> (u16, u16) {
 // list, `end` and `home` to the last and the first place, and a turn of the wheel by several places.
 #[tokio::test]
 async fn the_symbols_tab_moves_by_pages_and_the_wheel() {
-    use ratatui::crossterm::event::MouseEventKind;
+    use zendo::keys::MouseEventKind;
     let (_p, mut a) = listed("pages", 60).await;
     assert_eq!(selected(&a), 0);
     key(&mut a, KeyCode::PageDown);
@@ -661,7 +661,7 @@ async fn the_symbols_tab_moves_by_pages_and_the_wheel() {
 // it.
 #[tokio::test]
 async fn a_click_on_a_row_opens_its_place_and_a_click_off_the_panel_closes_it() {
-    use ratatui::crossterm::event::{MouseButton, MouseEventKind};
+    use zendo::keys::{MouseButton, MouseEventKind};
     let (p, mut a) = listed("click-list", 3).await;
     let off = (0, 29);
     mouse(&mut a, MouseEventKind::Down(MouseButton::Left), off);

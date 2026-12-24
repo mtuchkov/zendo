@@ -1,11 +1,11 @@
 //! A drag of the edge between two panes changes the width of the pane (PANES-10).
 use crate::common;
 use common::{app, draw, repo};
-use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::fs;
 use zendo::core::agent;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, ViewMsg};
+use zendo::keys::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver;
 
 fn mouse(a: &mut Driver, kind: MouseEventKind, x: u16) {

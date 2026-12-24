@@ -5,9 +5,6 @@ use common::repo;
 use common::waits::tick_until_told;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -16,6 +13,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Msg, watch_limit as app_watch_limit};
 use zendo::core::machine::watch_limit::{self as core_watch_limit, GRACE};
 use zendo::core::{agent, app};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
 use zendo::text::terminal::shell;
 

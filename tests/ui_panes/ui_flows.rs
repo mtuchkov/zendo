@@ -1,7 +1,6 @@
 //! Flows of the file tree, the chat and the note pane, through keys and a test terminal.
 use crate::common;
 use common::{app, ctrl, draw, key, repo, typ, until};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::Path;
 use zendo::core::app::query;
@@ -11,6 +10,7 @@ use zendo::core::docs::library::prompt::FilePrompt;
 use zendo::core::docs::{editor, tree};
 use zendo::core::shared::agent::Event;
 use zendo::core::shared::state::Recap;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver;
 
 const NOTE: &str = "docs/notes/2026-11-12-idea.md";

@@ -5,7 +5,6 @@ use crate::common;
 use common::rekey::{click, find, frame, screen};
 use common::waits::{tick_until_told, wait_for};
 use common::{app, key, typ};
-use ratatui::crossterm::event::KeyCode;
 use std::path::{Path, PathBuf};
 use std::{env, fs, process};
 use zendo::core::app::query;
@@ -15,6 +14,7 @@ use zendo::core::docs::base_pick::BasePick;
 use zendo::core::docs::tree as core_tree;
 use zendo::core::docs::work::Base;
 use zendo::core::docs::{PlainMsg, WorkPlain};
+use zendo::keys::KeyCode;
 
 use zendo::core::shared::tree::View;
 use zendo::runtime::platform::Driver as App;

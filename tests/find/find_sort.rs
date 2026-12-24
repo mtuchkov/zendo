@@ -2,9 +2,6 @@
 //! and its limits. The search in the text runs on a worker: `settle_find` waits for it.
 use crate::common;
 use common::{app, draw, key, repo, typ, until};
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::{env, fs};
@@ -12,6 +9,7 @@ use zendo::core::app as core_app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, overlays};
 use zendo::core::docs::find::FindMode;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
 use zendo::setup::config::NotesRepo;
 use zendo_test_support::test_folder;

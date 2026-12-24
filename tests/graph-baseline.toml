@@ -15,7 +15,7 @@
 # seam and of the queries, but a model that a query gives) does not count (CORE-3), nor a call
 # into `core::app::query` while each of its functions is a query of `&App` and the module has no
 # constant and no static: the door through which the runtime reads the model.
-graph_cross_edges = 1093
+graph_cross_edges = 1203
 
 # The same between two different components of src/core, without `shared` (COMP-2). An edge by which
 # a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model of the

@@ -2,11 +2,11 @@
 
 use crate::common;
 use common::{app, draw, key, repo, typ, until};
-use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::path::PathBuf;
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Item};
+use zendo::keys::KeyCode;
 use zendo::runtime::platform::Driver as App;
 
 fn users(a: &App) -> usize {

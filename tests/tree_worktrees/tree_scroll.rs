@@ -2,11 +2,11 @@
 
 use crate::common;
 use common::{app, draw, key, repo, typ};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
 use std::fs;
 use std::path::PathBuf;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Target};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
 
 const W: u16 = 140;

@@ -11,10 +11,10 @@ use crate::core::docs::large::{self, Scan, Stamp};
 use crate::core::docs::{editor, library};
 use crate::core::times;
 use crate::core::{docs, shared, ui};
+use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 use crate::text::decor::Decor;
 use crate::text::windows;
 use crate::text::windows::LineIndex;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::PathBuf;
 use zendo_test_support::testing::screen::test_terminal;
 

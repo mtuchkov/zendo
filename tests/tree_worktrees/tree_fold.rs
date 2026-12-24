@@ -3,11 +3,11 @@
 
 use crate::common;
 use common::{app, draw, key, repo};
-use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::fs;
 use std::path::Path;
 use zendo::core::app::Focus;
 use zendo::core::app::query;
+use zendo::keys::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
 
 fn files() -> Vec<(&'static str, &'static str)> {

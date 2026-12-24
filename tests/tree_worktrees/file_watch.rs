@@ -5,13 +5,13 @@
 use crate::common;
 
 use common::{app, draw, key, repo, typ};
-use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::path::Path;
 use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Msg};
 use zendo::core::docs;
 use zendo::core::docs::{editor, library};
+use zendo::keys::KeyCode;
 use zendo::runtime::platform::{Driver as App, clock, perform};
 
 const A: &str = "docs/notes/2026-11-20-a.md";

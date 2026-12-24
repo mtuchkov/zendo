@@ -16,9 +16,9 @@ use crate::core::app::{App, BaseHash, Cmd, Commands, Focus, Msg, cli, conflict, 
 use crate::core::docs;
 use crate::core::docs::large::{self, Failure, Saved, Scan, Sized, Stamp, Step, Waiting, Written};
 use crate::core::docs::library;
+use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 use crate::text::windows::LineIndex;
 use proptest::test_runner::{RngSeed, TestRunner};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::cell;
 use zendo_test_support::testing;
 

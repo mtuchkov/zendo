@@ -12,8 +12,6 @@ use zendo::core::shared::disk::Seen;
 
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
-use ratatui::crossterm::event;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -27,6 +25,7 @@ use zendo::core::shared::state;
 use zendo::core::shared::tree::View as TreeView;
 use zendo::core::{app as core_app, ui};
 use zendo::keys::Pane;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime;
 use zendo::runtime::platform::{Driver as App, clock, disk_look};
 use zendo::setup::state::load as load_state;
@@ -190,7 +189,7 @@ pub fn status_bar(rows: &[String]) -> String {
 /// The user selects the chat tool `open document` of the chat on the screen with a click: a
 /// question goes without the open document until then (TOOLS-3, TOOLS-4).
 pub fn select_open_document(app: &mut App) {
-    use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+    use zendo::keys::{MouseButton, MouseEvent, MouseEventKind};
     draw(app, 160, 40);
     let r = app
         .screen()
@@ -306,7 +305,8 @@ fn ask_slow_when(app: &mut App, asked: Option<Instant>) {
     // The send key of the keymap of the test.
     let send = key_of(app, Pane::Chat, "send");
     let asked = asked.unwrap_or_else(|| app.now().instant);
-    app.input(event::Event::Key(send), asked);
+    app.input_at(asked);
+    app.on_key(send);
     let key = session_key(query::state(app).session);
     assert!(
         query::agent(app)

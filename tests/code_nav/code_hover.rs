@@ -4,7 +4,6 @@
 use crate::common;
 use common::lsp::{MAIN, Mock, click_on, mock, read_cursor, ready, rust};
 use common::{draw, key, until, until_mut};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 use std::{fs, process};
@@ -15,6 +14,7 @@ use zendo::core::app::{Cmd, Focus, Mode, Msg, wake};
 use zendo::core::codenav;
 use zendo::core::codenav::lsp::{LspCmd, News, Run, State};
 use zendo::core::shared::lsp::client::{self, Answer, Event};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
 use zendo::text::select::Region;
 
@@ -302,7 +302,7 @@ async fn a_pause_while_the_server_reads_the_code_shows_nothing() {
 // selects its text, and the release copies it, as each mouse selection.
 #[tokio::test]
 async fn the_pointer_moves_into_the_hover_and_selects_its_text() {
-    use ratatui::crossterm::event::MouseButton;
+    use zendo::keys::MouseButton;
     let p = hover_mock("select", HOVER, json!({}));
     let mut a = frozen(&p).await;
     let (x, y) = cell_of(&mut a, "Store::new", 2);

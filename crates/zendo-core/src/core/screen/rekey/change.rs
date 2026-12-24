@@ -5,7 +5,7 @@ use super::{Choice, Cmd, KeyFloat, KeyTarget, KeysNow, Out, Rekey, hints};
 use crate::core::shared::profile::Names;
 use crate::keys;
 use crate::keys::{Clash, Key, KeySeq, Keymap};
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use crate::keys::{KeyCode, KeyEvent};
 
 impl<A: Copy + PartialEq> Rekey<A> {
     /// A key while the float is open: `esc` closes it, any other key is the new key (REKEY-2,

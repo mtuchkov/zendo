@@ -4,8 +4,6 @@
 
 use crate::common;
 use common::{ahead, draw, key, measured_app, repo, typ};
-use ratatui::crossterm::event;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::{env, fs, process};
@@ -15,6 +13,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, info};
 use zendo::core::shared::agent;
 use zendo::keys::Pane;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::{Driver as App, clock};
 use zendo::telemetry::Telemetry;
 use zendo_test_support::test_folder;
@@ -256,8 +255,8 @@ async fn the_time_starts_at_the_read_of_the_event() {
     let read = ahead(&a);
     a.drawn_at(read);
     // The loop takes the key 400 ms after the input thread read it.
-    let key = event::Event::Key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
-    a.input(key, read);
+    a.input_at(read);
+    a.on_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
     draw(&mut a, 140, 30);
     a.drawn_at(read + Duration::from_millis(410));
     assert_eq!(

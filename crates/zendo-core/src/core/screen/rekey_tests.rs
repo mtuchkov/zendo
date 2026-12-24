@@ -6,7 +6,7 @@ use super::{
 };
 use crate::keys;
 use crate::keys::ACTIONS;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 use ratatui::style::Color;
 use zendo_test_support::testing;

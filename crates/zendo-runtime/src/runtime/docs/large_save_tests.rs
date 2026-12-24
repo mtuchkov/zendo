@@ -17,12 +17,12 @@ use crate::core::docs::large::Scan;
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::docs::{conflicts, library};
 use crate::core::shared::FileRequest;
+use crate::keys;
+use crate::keys::KeyEvent;
 use crate::runtime::docs::range_scan::scan;
 use crate::runtime::platform::clock;
 use crate::runtime::platform::perform::{Context, perform};
 use crate::runtime::platform::test_app;
-use ratatui::crossterm::event;
-use ratatui::crossterm::event::KeyEvent;
 use std::collections::VecDeque;
 use zendo_test_support::test_folder;
 
@@ -321,7 +321,7 @@ fn drive(app: &mut App, context: &Context, cmds: Vec<Cmd>) {
     }
 }
 
-fn press(app: &mut App, context: &Context, code: event::KeyCode, modifiers: event::KeyModifiers) {
+fn press(app: &mut App, context: &Context, code: keys::KeyCode, modifiers: keys::KeyModifiers) {
     let cmds = step::update(app, Msg::Key(KeyEvent::new(code, modifiers)), clock::now());
     drive(app, context, cmds);
 }
@@ -332,7 +332,7 @@ fn press(app: &mut App, context: &Context, code: event::KeyCode, modifiers: even
 // back, and the next save writes the file as it was.
 #[test]
 fn a_large_document_saves_its_edits_from_the_file() {
-    use ratatui::crossterm::event::{KeyCode, KeyModifiers};
+    use crate::keys::{KeyCode, KeyModifiers};
     let text: String = (0..50_000).map(|n| format!("line {n}\r\n")).collect();
     let (_, locks, path) = big_file("write-mode", &text);
     let mut context = Context::new(path.parent().unwrap().to_path_buf());

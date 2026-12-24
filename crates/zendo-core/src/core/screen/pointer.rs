@@ -3,8 +3,8 @@
 //! does for it, it tells its parent (COMP-3), and what the parent knows of a release comes with
 //! the message (`Context`).
 use crate::core::shared::Focus;
+use crate::keys::KeyModifiers;
 use crate::text::select::{Region, Selection};
-use ratatui::crossterm::event::KeyModifiers;
 use std::time::{Duration, Instant};
 
 mod msg;

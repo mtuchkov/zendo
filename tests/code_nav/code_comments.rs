@@ -6,8 +6,6 @@ use common::lsp::{Mock, location, read_cursor, ready, shows};
 use common::{key, rekey, typ, until};
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::style::Modifier;
 use serde_json::json;
 use std::fs;
@@ -18,7 +16,9 @@ use zendo::core::app::{CHAT_KEY, Cmd, Focus, Msg};
 use zendo::core::docs::editor;
 use zendo::core::docs::editor::read;
 use zendo::core::screen::copies;
+use zendo::keys;
 use zendo::keys::Pane;
+use zendo::keys::{KeyCode, KeyEvent};
 use zendo::runtime::platform::{Driver as App, clock};
 use zendo::text::select::Region;
 
@@ -154,7 +154,7 @@ async fn with_the_server_off_comments_stay_as_they_are() {
 
 /// The text that `y` copies in read mode.
 fn copied(a: &mut App) -> Option<String> {
-    let y = Msg::Key(KeyEvent::new(KeyCode::Char('y'), event::KeyModifiers::NONE));
+    let y = Msg::Key(KeyEvent::new(KeyCode::Char('y'), keys::KeyModifiers::NONE));
     a.commands_of(y, clock::now()).into_iter().find_map(|c| {
         if let Cmd::Copies(copies::Cmd::Copy(text)) = c {
             Some(text)
@@ -294,7 +294,7 @@ async fn a_markdown_link_to_a_name_opens_its_definition() {
 // comment line whole and the code up to the char under the pointer, which the selection holds.
 #[tokio::test]
 async fn a_mouse_selection_copies_the_source_to_the_char_under_the_pointer() {
-    use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+    use zendo::keys::{MouseButton, MouseEvent, MouseEventKind};
     let p = store_mock("comments-mouse");
     let mut a = rendered(&p).await;
     let (rows, _) = frame(&mut a);
@@ -303,7 +303,7 @@ async fn a_mouse_selection_copies_the_source_to_the_char_under_the_pointer() {
         kind,
         column: x,
         row: y,
-        modifiers: event::KeyModifiers::NONE,
+        modifiers: keys::KeyModifiers::NONE,
     };
     a.on_mouse(mouse(
         MouseEventKind::Down(MouseButton::Left),
@@ -331,7 +331,7 @@ async fn a_mouse_selection_copies_the_source_to_the_char_under_the_pointer() {
 // hover shows, with no mark of a comment.
 #[tokio::test]
 async fn a_selection_in_the_hover_copies_what_it_shows() {
-    use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+    use zendo::keys::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
     let p = store_mock("comments-hover");
     let path = p.dir.join("script.json");
     let mut script: serde_json::Value =

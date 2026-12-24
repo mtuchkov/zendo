@@ -1,5 +1,5 @@
 //! The mouse of the runtime alone: places of a frame, and events on them.
-use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use crate::keys::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
 
 use super::Mouse;

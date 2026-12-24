@@ -2,14 +2,12 @@
 //! and answers whether it took them, and the root does not read whether it is open (COMP-3, SIDE-1).
 use crate::common;
 use common::{app, draw, key, repo};
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use std::fs;
 use std::path::PathBuf;
 use zendo::core::app::Focus;
 use zendo::core::app::query;
 use zendo::keys::Pane;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
 
 fn click(a: &mut App, x: u16, y: u16) {

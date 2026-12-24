@@ -6,7 +6,6 @@ use crate::common;
 use crate::common::session_key;
 use common::waits::{looked_again, tick_until_told};
 use common::{ctrl, draw, key, repo, typ};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::agent::transcript;
@@ -14,6 +13,7 @@ use zendo::core::app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Item};
 use zendo::core::shared::session::Command;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver as App;
 
 fn mock() -> Command {

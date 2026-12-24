@@ -4,10 +4,10 @@
 //! asks the runtime with its `Cmd`, and the root gives it the answers in its `Msg` (COMP-5,
 //! COMP-6).
 use crate::core::shared::Latest;
+use crate::keys::{KeyCode, KeyEvent};
 use crate::keys::{ListAct, QuestionAct};
 use crate::text::field::Typed;
 use crate::text::git_ref;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 

@@ -8,7 +8,6 @@ use common::{app, draw, key, repo, typ};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::style::Color;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -28,6 +27,7 @@ use zendo::core::shared::settings::Settings;
 use zendo::core::shared::state;
 use zendo::core::shared::tree as docs_tree;
 use zendo::core::{agent as core_agent, app as core_app, docs};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime;
 use zendo::runtime::platform::clock;
 use zendo::runtime::platform::sources::Ptys;
@@ -1381,11 +1381,14 @@ fn a_scan_places_its_new_group_in_a_thread() {
 // MSG-1: each event of the terminal becomes a message, a value that says what occurred.
 #[test]
 fn each_event_of_the_terminal_becomes_a_message() {
-    use ratatui::crossterm::event::{Event, MouseButton, MouseEvent, MouseEventKind};
+    use ratatui::crossterm::event as term;
+    use ratatui::crossterm::event::Event;
+    use zendo::keys::{MouseButton, MouseEventKind};
     let mut mouse = Mouse::default();
     let mut message = |event| terminal::message(event, &mut mouse);
-    let key = KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE);
-    assert!(matches!(message(Event::Key(key)), Msg::Key(k) if k == key));
+    let key = term::KeyEvent::new(term::KeyCode::Char('x'), term::KeyModifiers::NONE);
+    let zendo_key = KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE);
+    assert!(matches!(message(Event::Key(key)), Msg::Key(k) if k == zendo_key));
     assert!(matches!(message(Event::Paste("text".into())), Msg::Paste(text) if text == "text"));
     assert!(matches!(message(Event::FocusGained), Msg::Focus(true)));
     assert!(matches!(message(Event::FocusLost), Msg::Focus(false)));
@@ -1396,13 +1399,14 @@ fn each_event_of_the_terminal_becomes_a_message() {
             height: 40
         }
     ));
-    let click = MouseEvent {
-        kind: MouseEventKind::Down(MouseButton::Left),
+    let click = term::MouseEvent {
+        kind: term::MouseEventKind::Down(term::MouseButton::Left),
         column: 3,
         row: 4,
-        modifiers: KeyModifiers::NONE,
+        modifiers: term::KeyModifiers::NONE,
     };
-    assert!(matches!(message(Event::Mouse(click)), Msg::Pointer(p) if p.kind == click.kind));
+    let down = MouseEventKind::Down(MouseButton::Left);
+    assert!(matches!(message(Event::Mouse(click)), Msg::Pointer(p) if p.kind == down));
 }
 
 // COMMAND-7 (C7-1, S72-6): a question whose note was not written did not go to the agent: its

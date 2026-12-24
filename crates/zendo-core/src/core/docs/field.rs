@@ -3,7 +3,7 @@
 //! group gives each to the child that types in it.
 
 use crate::core::docs::{find, library};
-use ratatui::crossterm::event::KeyEvent;
+use crate::keys::KeyEvent;
 
 /// The one-line fields of the docs group.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

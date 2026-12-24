@@ -12,14 +12,12 @@ use crate::core::docs::library;
 use crate::core::docs::writes;
 use crate::core::screen::pointer as core_pointer;
 use crate::core::screen::{status, tips};
+use crate::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use crate::setup::config;
 use crate::setup::state;
 use crate::text::terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer;
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use std::collections::BTreeMap;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};

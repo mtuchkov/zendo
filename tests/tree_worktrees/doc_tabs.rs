@@ -5,9 +5,6 @@ use crate::common::file_act;
 use common::waits::tick_until;
 use common::{after_a_pause, app, config, draw, key, make_repo, saved, typ};
 use ratatui::backend::TestBackend;
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use ratatui::style::Color;
 #[cfg(unix)]
 use std::fs::Permissions;
@@ -23,6 +20,7 @@ use zendo::core::docs::tabs::saved as tabs_saved;
 use zendo::core::docs::tabs::whose::Whose;
 use zendo::core::docs::{editor, library, tree};
 use zendo::core::shared::state::LastDoc;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
 use zendo::setup::state::load as load_state;
 use zendo_test_support::test_folder;

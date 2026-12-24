@@ -9,9 +9,9 @@ use crate::text::worktree;
 use crate::core::app::{cmd, files, fit, info, library, note_tabs};
 use crate::core::shared;
 pub use crate::core::shared::Other;
+use crate::keys::KeyEventKind;
 use crate::keys::ReadAct;
 use crate::text::paths::lexical;
-use ratatui::crossterm::event::KeyEventKind;
 
 /// The path of a file of the repo without its worktree: `.worktrees/1/docs/a.md` → `docs/a.md`.
 /// None outside the repo, also for a path that goes out of it through `..`.

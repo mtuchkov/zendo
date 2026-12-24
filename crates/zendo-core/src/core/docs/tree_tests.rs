@@ -6,10 +6,9 @@ use crate::core::shared::structure::Structure;
 use crate::core::shared::tree::View;
 use crate::core::shared::tree::{self, Made, Scanned, Want};
 use crate::keys;
+use crate::keys::{KeyEvent, KeyModifiers};
 use crate::keys::{ListAct, PaneAct, TreeAct};
 use crate::text::field::Typed;
-use ratatui::crossterm::event;
-use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
 use std::path::Path;
 use std::time::Duration;
 use zendo_test_support::testing;
@@ -331,7 +330,7 @@ fn the_view_gives_what_the_screen_draws() {
 }
 
 /// The key of `code`, with no modifier.
-fn key(code: event::KeyCode) -> KeyEvent {
+fn key(code: keys::KeyCode) -> KeyEvent {
     KeyEvent::new(code, KeyModifiers::NONE)
 }
 
@@ -354,7 +353,7 @@ fn open(root: &Path, rel: &str) -> Open {
 // not. The name filter takes its text, and enter opens its match.
 #[test]
 fn the_tree_moves_and_filters_alone() {
-    use ratatui::crossterm::event::KeyCode;
+    use crate::keys::KeyCode;
     let (root, mut f) = repo("moves");
     f.reveal(Path::new("docs/a.md"));
     let at = f.tree.sel;

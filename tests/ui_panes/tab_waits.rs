@@ -3,9 +3,6 @@
 //! tab change waits for, the search of a link and its limit, and the commands that they ask for.
 use crate::common;
 use common::{after_a_pause, app, draw, key, repo, typ};
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -16,6 +13,7 @@ use zendo::core::docs::link_open::{Cmd as LinkCmd, News, NoLink, Opening};
 use zendo::core::docs::{editor, writes};
 use zendo::core::shared::disk::Source;
 use zendo::core::{app as core_app, docs};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
 use zendo::runtime::platform::clock;
 

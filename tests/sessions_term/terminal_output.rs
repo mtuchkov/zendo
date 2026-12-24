@@ -4,13 +4,13 @@ use crate::common;
 use crate::common::session_key;
 use common::waits::tick_until_told;
 use common::{key, repo};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::{fs, process};
 use zendo::core::agent::terms_io;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Item, ViewMsg};
 use zendo::core::{agent, app};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver as App;
 use zendo::text::terminal::shell;
 

@@ -4,9 +4,9 @@
 use super::{Cmd, News, Note, Open};
 use crate::core::shared::disk::StructureNow;
 use crate::core::shared::tree::View;
+use crate::keys::KeyEvent;
 use crate::keys::{ListAct, TreeAct};
 use crate::text::field::Typed;
-use ratatui::crossterm::event::KeyEvent;
 use std::path::PathBuf;
 
 /// A message of the file tree.

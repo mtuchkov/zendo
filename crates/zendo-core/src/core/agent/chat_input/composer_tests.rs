@@ -5,7 +5,7 @@ use crate::core::shared::agent::Command;
 use crate::core::shared::history::{SavedChip, Sent};
 use crate::keys;
 use crate::keys::{ChatAct, GlobalAct};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo_test_support::testing;
 
 fn key(code: KeyCode) -> KeyEvent {

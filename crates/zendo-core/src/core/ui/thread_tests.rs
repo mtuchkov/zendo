@@ -19,12 +19,12 @@ use crate::core::shared::items::CHANGES;
 use crate::core::shared::{ink, theme as ui_theme};
 use crate::core::ui::questions;
 use crate::core::{agent as core_agent, app};
+use crate::keys;
+use crate::keys::{KeyEvent, KeyModifiers};
 use crate::text::decor::Decor;
 use crate::text::{decor, markdown};
 use proptest::option;
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
-use ratatui::crossterm::event;
-use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
 use ratatui::style::Modifier;
 use ratatui::style::Style;
 use ratatui::text::Span;
@@ -297,7 +297,7 @@ fn a_new_thread_of_a_key_shows_its_own_rows() {
 // rows: the cursor, the selection and the shell block under the cursor stay for the draw after it.
 #[test]
 fn an_event_of_the_agent_leaves_the_rows_of_a_transcript_with_the_keys() {
-    use ratatui::crossterm::event::KeyCode;
+    use crate::keys::KeyCode;
     let (mut app, at) = long_app(12);
     let k = key(&app);
     transcript::update(
@@ -480,9 +480,9 @@ fn update_lays_the_window_before_the_draw() {
     (0..300).for_each(|i| th.push(Item::Agent(agent_text(i)), at.instant));
     let mut term = test_terminal(160, 48);
     for code in [
-        event::KeyCode::Char('x'),
-        event::KeyCode::PageUp,
-        event::KeyCode::PageUp,
+        keys::KeyCode::Char('x'),
+        keys::KeyCode::PageUp,
+        keys::KeyCode::PageUp,
     ] {
         press(&mut app, code, at);
         let laid = query::agent(&app).threads()[&k].laid();
@@ -506,7 +506,7 @@ fn update_lays_the_window_before_the_draw() {
     }
 }
 
-pub(super) fn press(app: &mut App, code: event::KeyCode, at: At) {
+pub(super) fn press(app: &mut App, code: keys::KeyCode, at: At) {
     let key = KeyEvent::new(code, KeyModifiers::NONE);
     step::update(app, app::Msg::Key(key), at);
 }

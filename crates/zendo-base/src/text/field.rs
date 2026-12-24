@@ -1,7 +1,7 @@
 //! A one-line text field with a cursor and a selection: find, search, the tree filter, a file
 //! name. Every field has the same keys, from `[textbox]` of the keymap (TEXT-1, TEXT-2, TEXT-11).
 use super::editor::{Editor, char_width};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 use std::ops::Deref;
 
 /// A one-line text: the editor with one line.

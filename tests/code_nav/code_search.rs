@@ -7,9 +7,6 @@ use common::lsp::{Mock, click_on, location, mock, read_cursor, ready, rust, uri}
 use common::{draw, key, typ, until, until_mut};
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use ratatui::style::Color;
 use serde_json::{Value, json};
 use std::fs;
@@ -27,6 +24,7 @@ use zendo::core::shared::lsp::shows::Shows;
 use zendo::core::shared::theme::Theme;
 use zendo::core::{app, codenav, ui};
 use zendo::docs::delta;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
 
 /// The selection color of the theme `t`, or its dim form, as the theme mixes it.

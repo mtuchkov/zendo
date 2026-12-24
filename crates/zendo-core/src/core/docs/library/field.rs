@@ -1,7 +1,7 @@
 //! The name or the folder of a question about a file, a one-line field that the library types in
 //! (TEXT-1, TEXT-3).
 use super::{Library, Out};
-use ratatui::crossterm::event::KeyEvent;
+use crate::keys::KeyEvent;
 
 impl Library {
     /// The field of the question takes a key, with its action of `[textbox]` or none for typing;

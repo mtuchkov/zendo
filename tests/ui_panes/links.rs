@@ -4,9 +4,6 @@
 use crate::common;
 use crate::common::session_key;
 use common::{app, draw, follow_out, key, repo, status_bar};
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -18,6 +15,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, ViewMsg, note_tabs, wake};
 use zendo::core::docs::editor;
 use zendo::core::shared::agent::Event;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
 use zendo::runtime::platform::Driver as App;
 

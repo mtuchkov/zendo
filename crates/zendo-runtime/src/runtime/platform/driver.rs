@@ -6,7 +6,7 @@ use std::collections::{HashMap, VecDeque};
 use std::ops::Deref;
 use std::path::PathBuf;
 
-use ratatui::crossterm::event::{KeyEvent, MouseEvent};
+use crate::keys::{KeyEvent, MouseEvent};
 
 use super::clock;
 use super::perform::{Context, perform};

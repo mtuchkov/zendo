@@ -2,7 +2,7 @@
 use super::{INNER, ROWS, body};
 use crate::core::docs::base_pick::{Answer, BasePick, Cmd, Label, Msg, Out};
 use crate::keys::ListAct;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 use std::slice;
 use unicode_width::UnicodeWidthStr;
 

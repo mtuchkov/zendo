@@ -22,8 +22,8 @@ use crate::core::shared::nav::{Here, Name, Shown, Spot};
 use crate::core::shared::row_span::cursor_span;
 use crate::core::ui;
 use crate::core::ui::code_hover;
+use crate::keys::KeyEventKind;
 use crate::text::{editor, select};
-use ratatui::crossterm::event::KeyEventKind;
 #[path = "code_hover_lay.rs"]
 mod lay;
 

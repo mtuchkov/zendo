@@ -4,7 +4,7 @@ use super::Input;
 use crate::keys::act::Act;
 use crate::keys::act::GlobalAct;
 use crate::keys::act::WriteAct;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 
 fn key(code: KeyCode, mods: KeyModifiers) -> KeyEvent {
     KeyEvent::new(code, mods)

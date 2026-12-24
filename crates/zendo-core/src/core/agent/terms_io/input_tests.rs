@@ -3,8 +3,8 @@
 use crate::core::agent::terms_io::{Msg, News, Out, Said, TermCmd, Terminals, update};
 use crate::core::shared::session::output::Output;
 use crate::core::shared::session::{Fact, News as Facts, Snap, State};
+use crate::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 use crate::text::terminal::shell;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 use zendo_test_support::testing;
 
 /// The terminals with the shell of terminal 0 in the chat pane, whose screen got `printed`.

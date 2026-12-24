@@ -2,11 +2,11 @@
 //! elsewhere. The question comes from the mock agent (`ask me`), the way of the program.
 use crate::common;
 use common::{app, draw, key, repo, session_key, typ, until};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, overlays};
 use zendo::core::docs::editor;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver as App;
 
 const NOTE: &str = "docs/notes/2026-12-23-asks.md";

@@ -4,14 +4,12 @@
 //! Symbols tab has its tests in `tests/code_nav/code_navigation.rs`.
 use crate::common;
 use common::{app, draw, key, repo, typ};
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::overlays::Overlay;
 use zendo::core::app::query;
 use zendo::core::docs::find::FindMode;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
 
 /// The screen of the tests: the list stands beside the preview.

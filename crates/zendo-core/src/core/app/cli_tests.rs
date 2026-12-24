@@ -8,8 +8,8 @@ use crate::core::app::{Commands, Msg, ViewMsg, events, float, query, step};
 use crate::core::shared::session;
 use crate::core::shared::session::Message;
 use crate::core::{agent as core_agent, docs};
+use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 use crate::text::terminal;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// An app with the Claude session `id` kept for agent session 0, and its thread with a question.
 fn kept(id: &str) -> App {

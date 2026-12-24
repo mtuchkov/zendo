@@ -3,12 +3,10 @@
 use super::{PathBuf, Terminal, TestBackend, repo};
 use crate::common::waits::wait_until;
 pub use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use std::fs;
 use zendo::core::app;
 use zendo::keys;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 pub use zendo::runtime::platform::Driver as App;
 
 /// An app with its config in the repository, a keymap file with a comment, and the music question

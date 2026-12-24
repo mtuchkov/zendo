@@ -3,7 +3,6 @@
 use crate::common;
 
 use common::{app, app_with_keys, draw, key, open_step, read_view_is, repo, saved, typ};
-use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use std::fs;
 use std::rc::Rc;
@@ -13,6 +12,7 @@ use zendo::core::docs::editor;
 use zendo::core::docs::editor::read;
 use zendo::core::shared::state::Recap;
 use zendo::core::ui::{Base, Body, layout, read_plan};
+use zendo::keys::KeyCode;
 use zendo::runtime::platform::Driver;
 
 const A: &str = "docs/notes/2026-11-20-a.md";
@@ -195,8 +195,8 @@ async fn no_scroll_is_corrected_before_the_size_is_known() {
 // message holds no place of the screen.
 #[tokio::test]
 async fn the_core_handles_a_click_without_a_frame() {
-    use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEventKind};
     use zendo::core::app::{Pointed, Target, Under};
+    use zendo::keys::{KeyModifiers, MouseButton, MouseEventKind};
     use zendo::text::select::Region;
     let body: String = (0..30)
         .map(|n| format!("line {n} of the note\n\n"))
@@ -246,7 +246,7 @@ async fn the_core_handles_a_click_without_a_frame() {
 // new note, the editor does. After the float closes, the reader behind it is as correct.
 #[tokio::test]
 async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
-    use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
+    use zendo::keys::{KeyEvent, KeyModifiers};
     let body: String = (0..120).map(|n| format!("line {n}\n\n")).collect();
     let root = repo("layout-overlay-resize", &[(A, &format!("# A\n\n{body}"))]);
     let mut a = app(&root);

@@ -3,9 +3,6 @@
 use crate::common;
 use crate::common::session_key;
 use common::{app, ask_slow, draw, key, repo};
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use std::fs;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -17,6 +14,7 @@ use zendo::core::docs::{EditorPlain, LibraryPlain, PlainMsg, WorkPlain};
 use zendo::core::screen::pointer as core_pointer;
 use zendo::core::shared::FileRequest;
 use zendo::core::shared::agent::{Event, ToolInfo, ToolState};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
 use zendo::core::agent::transcript;
 use zendo::core::docs::editor;

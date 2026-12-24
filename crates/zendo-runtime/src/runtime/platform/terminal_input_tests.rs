@@ -1,7 +1,7 @@
 use super::{code, key, modifiers, mouse};
-use crate::keys::event::{KeyCode, KeyEvent, KeyEventKind};
-use crate::keys::modifiers::KeyModifiers;
-use crate::keys::mouse::{MouseButton, MouseEvent, MouseEventKind};
+use crate::keys::{
+    KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 use ratatui::crossterm::event as term;
 
 // ADR 0049, step K1: a key of the terminal becomes the key of zendo with the same code, the same

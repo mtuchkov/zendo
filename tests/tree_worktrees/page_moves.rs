@@ -4,7 +4,6 @@
 
 use crate::common;
 use common::{app, draw, key, open_step, read_view_is, repo, typ};
-use ratatui::crossterm::event::KeyCode;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::{fs, iter};
@@ -13,6 +12,7 @@ use zendo::core::app::{Focus, Mode, Msg, info};
 use zendo::core::docs::editor;
 use zendo::core::docs::editor::{DocumentChange, Msg as EditorMsg, read};
 use zendo::core::ui;
+use zendo::keys::KeyCode;
 use zendo::runtime::platform::Driver;
 use zendo::text::markdown;
 

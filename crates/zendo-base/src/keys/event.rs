@@ -3,7 +3,7 @@
 //! keymap, the core and their tests know only these types. They keep the names and the values of
 //! the key events of crossterm, so that a key means the same before and after the conversion, but
 //! not the state of the keypad and of the lock keys, which nothing in zendo reads.
-use super::modifiers::KeyModifiers;
+use super::KeyModifiers;
 use std::hash::{Hash, Hasher};
 
 /// A key of the keyboard.

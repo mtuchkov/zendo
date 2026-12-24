@@ -7,8 +7,6 @@ use crate::common::file_act;
 use common::{app, draw, key, repo, status_bar, typ};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
-use ratatui::crossterm::event;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::fs as std_fs;
 use std::fs::Permissions;
 use std::os::unix::fs as unix_fs;
@@ -19,6 +17,8 @@ use zendo::core::app::wake::SAVING_AFTER;
 use zendo::core::app::{FileOp, Focus, Mode};
 use zendo::core::docs::{editor, writes};
 use zendo::core::{app as core_app, docs};
+use zendo::keys;
+use zendo::keys::{KeyCode, KeyEvent};
 use zendo::runtime::platform::Driver as App;
 use zendo::runtime::platform::clock;
 
@@ -464,7 +464,7 @@ async fn the_core_asks_for_no_move_while_a_backup_waits() {
 // text of zendo into the file.
 #[tokio::test]
 async fn the_answers_take_a_click() {
-    use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+    use zendo::keys::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
     let root = repo("conflict-click", &[(A, "# A\n\nfirst\n")]);
     let mut a = conflict(&root);
     draw(&mut a, 120, 40);
@@ -996,7 +996,7 @@ async fn the_list_of_the_changes_moves_by_pages_and_counts_the_rest() {
         shown.len(),
         "a page is the rows that showed: {page:?}"
     );
-    use ratatui::crossterm::event::{KeyModifiers, MouseEvent, MouseEventKind};
+    use zendo::keys::{KeyModifiers, MouseEvent, MouseEventKind};
     a.on_mouse(MouseEvent {
         kind: MouseEventKind::ScrollDown,
         column: 40,
@@ -1309,7 +1309,7 @@ async fn a_deleted_file_whose_write_fails_again_is_not_written_again() {
 async fn a_write_that_runs_shows_in_the_status_bar() {
     let root = repo("write-shows", &[(A, "# A\n\nfirst\n")]);
     let mut a = writes_first_line(&root);
-    let save = KeyEvent::new(KeyCode::Esc, event::KeyModifiers::NONE);
+    let save = KeyEvent::new(KeyCode::Esc, keys::KeyModifiers::NONE);
     let commands = a.commands_of(core_app::Msg::Key(save), a.now());
     assert!(
         commands.iter().any(|c| matches!(

@@ -2,7 +2,7 @@
 //! of the elements of the last frame: the user clicks on what the user sees. A mouse event
 //! becomes a message with the elements under the pointer and the position inside each one; the
 //! core gets no coordinate of the screen (MOUSE-1, MOUSE-4, MOUSE-7).
-use ratatui::crossterm::event::{MouseEvent, MouseEventKind};
+use crate::keys::{MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
 
 use crate::core::app::{Msg, Pointed, Target, Under};

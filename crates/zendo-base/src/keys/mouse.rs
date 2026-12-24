@@ -1,6 +1,6 @@
 //! The events of the mouse, as plain values of zendo (ADR 0049, step K1): the runtime converts
 //! each mouse event of the terminal where it reads the terminal.
-use super::modifiers::KeyModifiers;
+use super::KeyModifiers;
 
 /// A mouse event: what the mouse did, at which cell of the screen, with which modifiers.
 #[derive(Debug, PartialOrd, PartialEq, Eq, Clone, Copy, Hash)]

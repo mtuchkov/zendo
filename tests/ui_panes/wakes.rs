@@ -4,7 +4,6 @@
 //! and its test fails.
 use crate::common;
 use common::{app, ask_slow, repo};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use std::{env, fs};
@@ -14,6 +13,7 @@ use zendo::core::app::{App as Core, At, Cmd, Focus, Msg, Own, info, new, step};
 use zendo::core::docs::{library, tree};
 use zendo::core::shared::settings::Settings;
 use zendo::core::{app as core_app, docs};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime;
 use zendo::runtime::platform::{Driver, clock};
 use zendo::setup::state::load as load_state;

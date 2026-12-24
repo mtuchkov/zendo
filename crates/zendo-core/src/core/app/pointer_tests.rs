@@ -6,11 +6,11 @@ use crate::core::app::new::tests;
 use crate::core::app::{selection, step, wake};
 use crate::core::screen::pointer::Context as PointerContext;
 use crate::core::screen::{copies, pointer};
+use crate::keys::KeyCode;
+use crate::keys::KeyEvent;
+use crate::keys::KeyModifiers;
 use crate::text::select::Region;
 use crate::text::select::Selection;
-use ratatui::crossterm::event::KeyCode;
-use ratatui::crossterm::event::KeyEvent;
-use ratatui::crossterm::event::KeyModifiers;
 use ratatui::layout::Rect;
 use std::time::Instant;
 

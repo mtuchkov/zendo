@@ -11,9 +11,9 @@ use crate::core::shared::agent::Attachment;
 use crate::core::shared::question::Question;
 use crate::core::shared::state::InputDraft;
 use crate::keys::ChatAct;
+use crate::keys::KeyEvent;
 use crate::text::edit;
 use crate::text::editor::DateKey;
-use ratatui::crossterm::event::KeyEvent;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 

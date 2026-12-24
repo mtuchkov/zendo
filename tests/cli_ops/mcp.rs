@@ -144,7 +144,7 @@ fn the_chat_gets_the_server_of_its_session() {
 // the mock agent writes the MCP servers that it got to `.zendo/mock-mcp.json`.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_chat_opens_its_session_with_the_server() {
-    use ratatui::crossterm::event::KeyCode;
+    use zendo::keys::KeyCode;
     let root = repo("mcp-chat", &[("README.txt", "no notes\n")]);
     let mut a = app(&root);
     a.switch_session(1);

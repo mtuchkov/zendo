@@ -8,9 +8,6 @@ use common::{ask_slow, config, ctrl, key, on_branch, repo, typ};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use ratatui::style::{Color, Modifier};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -22,6 +19,7 @@ use zendo::core::media::attention as core_attention;
 use zendo::core::shared::agent::Event;
 use zendo::core::shared::session::{Command, State};
 use zendo::core::{agent, app};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::{Driver as App, clock};
 use zendo::text::session_ids as ids;
 use zendo::text::terminal::shell;

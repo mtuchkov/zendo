@@ -3,15 +3,13 @@
 use crate::common;
 use common::waits::{tick_until_told, wait_for};
 use common::{ctrl, draw, repo};
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
 use zendo::core::app;
 use zendo::core::app::Focus;
 use zendo::core::app::query;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
 use zendo::text::terminal::shell;
 

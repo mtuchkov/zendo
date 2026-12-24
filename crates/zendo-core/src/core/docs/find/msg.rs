@@ -8,9 +8,9 @@ use crate::core::shared::find_grep;
 use crate::core::shared::find_rules::FindRules;
 use crate::core::shared::lsp::client::Symbol;
 use crate::core::shared::note::Note;
+use crate::keys::KeyEvent;
 use crate::text::field::Typed;
 use crate::text::markdown;
-use ratatui::crossterm::event::KeyEvent;
 use std::path::PathBuf;
 
 /// What code found, for the Symbols tab: the title and the places, or with no title the symbols of

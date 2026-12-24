@@ -327,7 +327,7 @@ fn chat_state(app: &App) -> String {
 // was: the laid rows, the cursor, the selection and the rows that the cursor reads.
 #[test]
 fn a_draw_leaves_the_model_of_the_chat_as_it_was() {
-    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
     let (mut app, at) = long_app(200);
     let k = info::key(&app);
     let mut term = test_terminal(160, 48);

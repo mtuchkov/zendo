@@ -14,12 +14,12 @@
 
 mod act;
 mod actions;
-pub mod event;
+mod event;
 mod free;
 mod key;
 mod legacy;
-pub mod modifiers;
-pub mod mouse;
+mod modifiers;
+mod mouse;
 mod pane;
 mod seq;
 
@@ -29,12 +29,14 @@ pub use act::{
     TranscriptAct, TreeAct, WriteAct, may_type, plain, typed, types_text,
 };
 pub use actions::ACTIONS;
+pub use event::{KeyCode, KeyEvent, KeyEventKind, MediaKeyCode, ModifierKeyCode};
 pub use free::{Clash, begins, checked, clash, frequent, suggest};
 pub use key::Key;
+pub use modifiers::KeyModifiers;
+pub use mouse::{MouseButton, MouseEvent, MouseEventKind};
 pub use pane::{Action, Group, Pane};
 pub use seq::{KEYS_APART, KeySeq, SEQUENCE_PANES, sequence_in};
 
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::OnceLock;

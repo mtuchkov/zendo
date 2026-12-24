@@ -2,7 +2,6 @@
 //! PANES-29): with other keys in the config, no hint shows a default key.
 use crate::common;
 use common::{ask_slow, draw, key, repo, typ};
-use ratatui::crossterm::event;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -14,6 +13,7 @@ use zendo::core::docs::find::FindMode;
 use zendo::core::docs::tree as core_tree;
 use zendo::core::media::music;
 use zendo::core::{agent, app};
+use zendo::keys;
 
 use zendo::core::shared::tree::View;
 use zendo::keys::{ACTIONS, DEFAULT_KEYMAP, KeyConfig, Keymap, LINUX_KEYMAP, MAC_KEYMAP, Pane};
@@ -74,9 +74,9 @@ fn screen(a: &mut App) -> String {
 fn the_review_names_its_key() {
     let (root, mut a) = with_notes("hints-review");
     // The review key of the keymap, `ctrl-y`.
-    a.on_key(event::KeyEvent::new(
-        event::KeyCode::Char('y'),
-        event::KeyModifiers::CONTROL,
+    a.on_key(keys::KeyEvent::new(
+        keys::KeyCode::Char('y'),
+        keys::KeyModifiers::CONTROL,
     ));
     let f = flash(&a);
     assert!(f.starts_with("^y again"), "{f}");
@@ -132,7 +132,7 @@ fn the_screen_without_notes_names_its_keys() {
     );
     assert!(!s.contains("alt-?"), "{s}");
     // `o`: the Notes view of the tree.
-    key(&mut a, event::KeyCode::Char('o'));
+    key(&mut a, keys::KeyCode::Char('o'));
     let s = screen(&mut a);
     assert!(
         s.contains("No notes yet. Press N."),
@@ -269,7 +269,7 @@ fn the_linux_keymap_gives_alt_brackets_to_the_sessions() {
 // keyboard protocol sends `]` with alt and shift, and that must not be alt-], the next session.
 #[test]
 fn the_mac_keymap_gives_alt_brace_to_the_previous_session() {
-    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
     let keys = keymap_of(MAC_KEYMAP);
     let kitty = KeyEvent::new(KeyCode::Char(']'), KeyModifiers::ALT | KeyModifiers::SHIFT);
     assert_eq!(keys.local(Pane::Global, &alt(']')), Some("next_session"));
@@ -311,8 +311,8 @@ fn keymap_of(text: &str) -> Keymap {
     keys
 }
 
-fn alt(c: char) -> event::KeyEvent {
-    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+fn alt(c: char) -> keys::KeyEvent {
+    use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
     KeyEvent::new(KeyCode::Char(c), KeyModifiers::ALT)
 }
 
@@ -333,7 +333,7 @@ open = ["f8"]
 // default key.
 #[tokio::test]
 async fn the_questions_and_the_lists_name_the_keys_of_the_keymap() {
-    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
     let root = repo(
         "hints-screen-keys",
         &[("docs/notes/2026-11-13-a.md", "# A\n\nText.\n")],

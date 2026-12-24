@@ -4,7 +4,6 @@
 use crate::common;
 use common::lsp::{Mock, click_on, ctrl_click, current, location, mock, read_cursor, rust, shows};
 use common::{after_a_pause, config, draw, key, repo, typ, until};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::json;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -14,6 +13,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, note_tabs};
 use zendo::core::codenav::lsp::State;
 use zendo::core::docs::tree;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver as App;
 
 const NOTE: &str = "# A\n\nfirst words\n\nsee docs/b.md here\n";

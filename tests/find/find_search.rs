@@ -4,9 +4,6 @@
 use crate::common;
 use common::waits::{over, within_three_runs};
 use common::{app, draw, key, repo, typ};
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use std::fs;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -16,6 +13,7 @@ use zendo::core::docs;
 use zendo::core::docs::find;
 use zendo::core::docs::find::{FindMode, WorkerCmd as FindCmd};
 use zendo::core::shared::find_grep::{Hit, Out};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
 
 fn alt(a: &mut App, c: char) {

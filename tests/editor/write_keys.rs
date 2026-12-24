@@ -2,7 +2,6 @@
 
 use crate::common;
 use common::{app, draw, key, repo, typ};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::time::Duration;
 use zendo::core::app::query;
@@ -10,6 +9,7 @@ use zendo::core::app::{ComposerMsg, Focus, Mode};
 use zendo::core::docs::editor;
 use zendo::core::docs::editor::read;
 use zendo::keys::Pane;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver;
 
 const NOTE: &str = "docs/notes/2026-11-12-idea.md";

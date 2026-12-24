@@ -3,9 +3,9 @@
 //! PANES-48).
 use crate::common;
 use common::{file_act, repo};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::core::app::query;
 use zendo::core::app::{Mode, overlays};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver as App;
 
 const KEYS: &str = r#"

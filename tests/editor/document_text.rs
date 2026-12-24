@@ -4,8 +4,6 @@ use crate::common;
 use common::{app, ctrl, draw, key, open_step, read_view_is, repo, saved, typ, until};
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -18,6 +16,8 @@ use zendo::core::screen::status;
 use zendo::core::shared::state::Recap;
 use zendo::core::shared::theme;
 use zendo::core::{app as core_app, docs, ui};
+use zendo::keys;
+use zendo::keys::{KeyCode, KeyEvent};
 use zendo::runtime::platform::{Driver, clock, perform};
 use zendo::text::counts;
 use zendo::text::markdown;
@@ -295,7 +295,7 @@ async fn two_floats_opened_at_one_time_show_their_own_text() {
     a.open_file(root.join(A));
     a.focus_on(Focus::Note);
     let float = |a: &mut Driver, typed: &str| {
-        a.on_key(KeyEvent::new(KeyCode::Char('n'), event::KeyModifiers::ALT));
+        a.on_key(KeyEvent::new(KeyCode::Char('n'), keys::KeyModifiers::ALT));
         let opened = query::docs(a).writer().float().map(|f| f.opened);
         typ(a, typed);
         let screen = draw(a, 80, 30).join("\n");
@@ -346,7 +346,7 @@ async fn a_late_paste_changes_no_text_of_read_mode() {
 
 /// A click at `x`, `y` of the screen.
 fn click(a: &mut Driver, x: u16, y: u16) {
-    use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+    use zendo::keys::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
     for kind in [
         MouseEventKind::Down(MouseButton::Left),
         MouseEventKind::Up(MouseButton::Left),
@@ -1792,7 +1792,7 @@ async fn an_open_fence_parses_only_the_visible_part() {
     typ(&mut a, "``");
     let at = query::now(&a);
     let cmds = a.commands_of(
-        Msg::Key(KeyEvent::new(KeyCode::Char('`'), event::KeyModifiers::NONE)),
+        Msg::Key(KeyEvent::new(KeyCode::Char('`'), keys::KeyModifiers::NONE)),
         at,
     );
     let row = query::docs(&a).writer().editor().row;
@@ -1816,7 +1816,7 @@ async fn an_open_fence_parses_only_the_visible_part() {
         let before = query::docs(&a).writer().renders();
         let at = query::now(&a);
         let cmds = a.commands_of(
-            Msg::Key(KeyEvent::new(KeyCode::PageDown, event::KeyModifiers::NONE)),
+            Msg::Key(KeyEvent::new(KeyCode::PageDown, keys::KeyModifiers::NONE)),
             at,
         );
         assert!(cmds.is_empty(), "page {page}: no command: {cmds:?}");
@@ -2158,7 +2158,7 @@ async fn a_draw_in_write_mode_renders_nothing() {
             "the note shows: {screen:#?}"
         );
     }
-    a.on_key(KeyEvent::new(KeyCode::Char('n'), event::KeyModifiers::ALT));
+    a.on_key(KeyEvent::new(KeyCode::Char('n'), keys::KeyModifiers::ALT));
     assert!(
         query::docs(&a).writer().float().is_some(),
         "the float is open"

@@ -2,12 +2,12 @@
 //! (UNDO-1 to UNDO-15).
 use crate::common;
 use common::{app, ctrl, draw, key, repo, typ};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, overlays};
 use zendo::core::docs::editor;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::keys::{Keymap, Pane};
 use zendo::runtime::platform::Driver as App;
 

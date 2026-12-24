@@ -6,7 +6,6 @@ use crate::common;
 use common::{app, key, repo, until};
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::path::PathBuf;
 use zendo::core::agent;
@@ -15,6 +14,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Msg};
 use zendo::core::docs::editor;
 use zendo::core::docs::editor::read;
+use zendo::keys::KeyCode;
 use zendo::runtime::platform::Driver;
 
 const NOTE: &str = "docs/notes/2026-11-20-a.md";

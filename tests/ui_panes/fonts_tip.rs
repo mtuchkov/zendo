@@ -2,12 +2,12 @@
 //! the recipe of the terminal, and the tip without a recipe.
 use crate::common;
 use common::{draw, key, repo};
-use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app;
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Item, Mode};
+use zendo::keys::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime;
 use zendo::runtime::platform::Driver as App;
 

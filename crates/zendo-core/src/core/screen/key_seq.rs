@@ -4,7 +4,7 @@
 //! and whether the layer `code` stands over it and takes the key (NAV-18, NAV-27); the keymap
 //! names the sequences.
 use crate::keys::{Key, Keymap, Pane};
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use crate::keys::{KeyCode, KeyEvent};
 
 /// The first key of a sequence that waits, the pane where it came, and whether the layer `code`
 /// took that key (NAV-18, NAV-19, NAV-27).

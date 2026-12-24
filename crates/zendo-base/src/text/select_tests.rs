@@ -1,5 +1,5 @@
 use super::{Buffer, Color, Rect, Region, Selection, char_at, col_at};
-use ratatui::crossterm::event::KeyModifiers;
+use crate::keys::KeyModifiers;
 use ratatui::text::Line;
 use ratatui::widgets::{Paragraph, Widget};
 use std::iter;

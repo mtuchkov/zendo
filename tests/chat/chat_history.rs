@@ -4,7 +4,6 @@
 use crate::common;
 use crate::common::session_key;
 use common::{app, ctrl, key, repo, typ, until};
-use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::path::Path;
 use zendo::core::agent::terms_io;
@@ -13,6 +12,7 @@ use zendo::core::app::query;
 use zendo::core::app::{ComposerMsg, Focus, Item, info};
 use zendo::core::shared::session;
 use zendo::core::{agent, app as core_app};
+use zendo::keys::KeyCode;
 use zendo::runtime::platform::Driver as App;
 
 const A: &str = "docs/notes/2026-11-18-a.md";

@@ -1,6 +1,6 @@
 // TERM-43: the mouse events of a session go to the program as a terminal sends them (xterm).
 use super::mouse_bytes;
-use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use crate::keys::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use vt100::{MouseProtocolEncoding as Encoding, MouseProtocolMode as Mode};
 
 fn at(kind: MouseEventKind, column: u16, row: u16) -> MouseEvent {

@@ -3,8 +3,8 @@
 use super::{FilePrompt, Library, Out};
 use crate::core::shared::{FileOp, rank};
 use crate::keys::QuestionAct;
+use crate::keys::{KeyCode, KeyEvent};
 use crate::text::note_names;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::collections::HashMap;
 use std::iter;
 use std::path::{Path, PathBuf};

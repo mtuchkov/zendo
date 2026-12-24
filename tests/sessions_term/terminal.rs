@@ -4,7 +4,6 @@ use crate::common;
 use crate::common::session_key;
 use common::waits::tick_until_told;
 use common::{ctrl, draw, key, repo, status_bar, typ};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use std::{fs, process};
@@ -12,6 +11,7 @@ use zendo::core::agent::transcript;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Item, Mode, SESSIONS, ViewMsg, overlays};
 use zendo::core::{agent, app};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::procs;
 use zendo::runtime::platform::Driver as App;
 use zendo::text::terminal::shell;
@@ -592,7 +592,7 @@ async fn alt_bracket_keeps_the_full_screen() {
 
 /// A left click at column `x`, row `y`.
 fn click(a: &mut App, x: u16, y: u16) {
-    use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+    use zendo::keys::{MouseButton, MouseEvent, MouseEventKind};
     a.on_mouse(MouseEvent {
         kind: MouseEventKind::Down(MouseButton::Left),
         column: x,

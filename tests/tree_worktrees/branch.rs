@@ -3,11 +3,11 @@
 
 use crate::common;
 use common::{app, draw, key, saved};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::{env, fs, process};
 use zendo::core::app::Focus;
 use zendo::core::app::query;
+use zendo::keys::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use zendo::text::counts;
 
 use zendo::core::app as core_app;

@@ -6,9 +6,6 @@ use common::{app, draw, rekey, repo};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use ratatui::layout::Rect;
 use std::fs;
 use std::path::PathBuf;
@@ -18,6 +15,7 @@ use zendo::core::app::query;
 use zendo::core::app::{At, Focus, Item, Msg, ViewMsg, info};
 use zendo::core::shared::agent::Event;
 use zendo::keys::Pane;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::{Driver as App, clock};
 use zendo::text::select::Region;
 

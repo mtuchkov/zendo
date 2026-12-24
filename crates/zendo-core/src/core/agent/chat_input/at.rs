@@ -3,7 +3,7 @@
 use super::Composer;
 use crate::core::shared::rank::rank;
 use crate::keys;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use crate::keys::{KeyCode, KeyEvent};
 use std::mem;
 use std::path::PathBuf;
 

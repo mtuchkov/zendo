@@ -10,7 +10,7 @@ mod effects;
 #[path = "terminal_frame.rs"]
 mod frame;
 #[path = "terminal_input.rs"]
-pub mod input;
+mod input;
 #[path = "terminal_modes.rs"]
 mod modes;
 #[path = "terminal_panic.rs"]
@@ -251,13 +251,14 @@ fn on_input(app: &mut App, executor: &Executor, input: Input) {
 }
 
 /// The message of an event of the terminal (MSG-1). A mouse event names the elements that the
-/// last frame shows under the pointer (MOUSE-1).
+/// last frame shows under the pointer (MOUSE-1). The seam of the keys: a key and a mouse event
+/// become the types of zendo here, and nowhere else (ADR 0049, step K1).
 pub fn message(event: Event, mouse: &mut Mouse) -> Msg {
     match event {
         // A key that goes up ends `m` or `u` held in read mode (FILES-45, FILES-47).
-        Event::Key(k) => Msg::Key(k),
+        Event::Key(k) => Msg::Key(input::key(k)),
         Event::Paste(s) => Msg::Paste(s),
-        Event::Mouse(m) => mouse.message(m),
+        Event::Mouse(m) => mouse.message(input::mouse(m)),
         Event::FocusGained => Msg::Focus(true),
         Event::FocusLost => Msg::Focus(false),
         Event::Resize(width, height) => Msg::Resize { width, height },

@@ -2,13 +2,13 @@
 //! read mode and the mouse.
 use crate::common;
 use common::{app, draw, key, repo};
-use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::fs;
 use std::time::Duration;
 use zendo::core::app::Focus;
 use zendo::core::app::query;
 use zendo::core::docs::editor;
 use zendo::core::docs::editor::read;
+use zendo::keys::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver;
 
 const NOTE: &str = "docs/notes/2026-11-13-table.md";

@@ -3,8 +3,6 @@
 use crate::common;
 use common::{app, draw, key, repo, select_open_document, typ, until};
 use ratatui::backend::TestBackend;
-use ratatui::crossterm::event;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use std::{fs, thread};
@@ -16,6 +14,7 @@ use zendo::core::app::{
 use zendo::core::docs::editor;
 use zendo::core::docs::editor::read;
 use zendo::core::{agent, app as core_app};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver as App;
 use zendo::setup::state::load as load_state;
 use zendo::text::terminal;
@@ -871,10 +870,8 @@ fn tab_chat(name: &str) -> (PathBuf, App) {
 
 /// A tab with the time `at`, and the place where it goes.
 fn tab_at(a: &mut App, at: Instant) -> &'static str {
-    a.input(
-        event::Event::Key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE)),
-        at,
-    );
+    a.input_at(at);
+    a.on_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
     place(a)
 }
 

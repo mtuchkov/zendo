@@ -11,9 +11,6 @@ use common::{config, key, repo, saved};
 use evidence::snapshot::Frame;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 use std::{env, fs, process};
@@ -25,6 +22,7 @@ use zendo::core::shared::lsp::client::{self, Answer, Event, Place, Progress, Sym
 use zendo::core::shared::lsp::position::Encoding;
 use zendo::core::shared::state;
 use zendo::core::{agent as core_agent, app, codenav};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
 use zendo::text::editor::DateFormat;
 use zendo::text::fnv;

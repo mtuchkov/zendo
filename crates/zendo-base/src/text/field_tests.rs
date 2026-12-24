@@ -1,5 +1,5 @@
 use super::{Field, Typed};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 
 fn key(f: &mut Field, act: Option<&str>, code: KeyCode) -> Typed {
     f.key(act, &KeyEvent::new(code, KeyModifiers::NONE))

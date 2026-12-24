@@ -2,13 +2,13 @@
 //! the selected text in the query, each line break as `⏎`, and the query finds the text across lines.
 use crate::common;
 use common::{app, draw, key, repo};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, overlays};
 use zendo::core::docs::editor;
 use zendo::core::docs::editor::read;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver as App;
 
 const A: &str = "docs/a.md";

@@ -4,8 +4,6 @@ use crate::common;
 use crate::common::file_act;
 use crate::common::session_key;
 use common::{app, ctrl, draw, key, repo, select_open_document, typ, until};
-use ratatui::crossterm::event::KeyEvent;
-use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::{Path, PathBuf};
 use std::{fs, slice};
 use zendo::core::agent::terms_io;
@@ -15,6 +13,8 @@ use zendo::core::app::{ComposerMsg, Focus, Item, Mode, version};
 use zendo::core::docs::editor;
 use zendo::core::shared::session;
 use zendo::core::{agent, app as core_app};
+use zendo::keys::KeyEvent;
+use zendo::keys::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
 
 const NOTE: &str = "docs/notes/2026-11-17-tea.md";

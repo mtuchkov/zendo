@@ -1,9 +1,6 @@
 //! The active panel and its mode (docs/zendo/internals/active-panel-and-overlays.md).
 use crate::common;
 use common::{app, draw, file_act, key, repo, typ};
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use std::fs;
 use std::path::Path;
 use std::time::Duration;
@@ -15,6 +12,7 @@ use zendo::core::screen::tips;
 use zendo::core::shared::agent as zendo_agent;
 use zendo::core::shared::input_view::Picks;
 use zendo::core::{agent as core_agent, app as core_app, docs};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::{Driver, clock};
 
 const A: &str = "docs/notes/2026-11-30-a.md";

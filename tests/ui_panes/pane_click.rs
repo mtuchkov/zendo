@@ -2,9 +2,6 @@
 //! panel that stands over the screen closes it, as `esc` does (PANES-47).
 use crate::common;
 use common::{app, draw, key, repo};
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use ratatui::layout::Rect;
 use std::fs;
 use std::path::PathBuf;
@@ -12,6 +9,7 @@ use zendo::core::agent;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, ViewMsg, input, overlays};
 use zendo::keys::Pane;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
 use zendo::text::select::Region;
 

@@ -2,12 +2,12 @@
 //! them with "say it here", and the answer of the mock agent comes back into the note.
 use crate::common;
 use common::{draw, key, key_of, repo, select_open_document, typ, until};
-use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::path::Path;
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Mode};
 use zendo::core::docs::editor;
+use zendo::keys::KeyCode;
 use zendo::keys::Pane;
 
 const NOTE: &str = "docs/notes/2026-12-23-say.md";

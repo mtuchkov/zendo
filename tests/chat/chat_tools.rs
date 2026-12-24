@@ -5,14 +5,12 @@ use common::{app, file_act, key, repo, select_open_document, typ, until};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use std::fs;
 use std::path::Path;
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Item, info};
 use zendo::core::docs::editor;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
 use zendo::runtime::platform::Driver as App;
 

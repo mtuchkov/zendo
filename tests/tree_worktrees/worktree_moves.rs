@@ -5,7 +5,6 @@ use crate::common;
 use common::waits::tick_until;
 use common::{app, draw};
 use ratatui::backend::TestBackend;
-use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::style::Modifier;
 use std::path::{Path, PathBuf};
 use std::{env, fs, process};
@@ -15,6 +14,7 @@ use zendo::core::app::{FileOp, Focus, Refusal, Target};
 use zendo::core::docs::tree::Change;
 use zendo::core::docs::{tree as core_tree, writes};
 use zendo::core::shared::tree::View;
+use zendo::keys::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
 use zendo_test_support::test_folder;
 

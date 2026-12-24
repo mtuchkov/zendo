@@ -129,7 +129,7 @@ pub fn tab_row(a: &mut App, at: app::At) -> String {
 /// A click with `modifiers` on the char `at` of the first row of a frame of 120 by 30 that shows
 /// `text`.
 pub fn click_on(a: &mut App, text: &str, at: usize, modifiers: KeyModifiers) {
-    use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+    use zendo::keys::{MouseButton, MouseEvent, MouseEventKind};
     let rows = draw(a, 120, 30);
     let y = rows
         .iter()

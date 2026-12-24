@@ -5,9 +5,6 @@ use crate::common;
 use common::{app, draw, key, repo, saved};
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use ratatui::layout::Rect;
 use ratatui::{Terminal, buffer};
 use std::fs;
@@ -17,6 +14,7 @@ use zendo::core::app::{Cmd, Focus, Msg, fit};
 use zendo::core::docs::Cmd::Work as WorkAsk;
 use zendo::core::docs::work::{Cmd as WorkCmd, Diffed, News};
 use zendo::core::docs::{PlainMsg, WorkPlain};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
 use zendo::core::docs::editor;
 use zendo::core::shared::state;

@@ -4,7 +4,7 @@ use super::{
     writes_code,
 };
 use crate::core::app::new::tests;
-use ratatui::crossterm::event::KeyModifiers;
+use crate::keys::KeyModifiers;
 
 fn ev(code: KeyCode, modifiers: KeyModifiers) -> KeyEvent {
     KeyEvent::new(code, modifiers)

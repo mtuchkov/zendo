@@ -4,13 +4,13 @@ use crate::common;
 use common::claude::{mock_claude, mock_claude_thinking};
 use common::rekey::{App, app_with, open_float, press, take_until};
 use common::waits::WITHIN;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::time::Instant;
 use zendo::core::agent::link;
 use zendo::core::app::query;
 use zendo::core::app::{Cmd, Msg};
 use zendo::core::screen::rekey;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::keys::{KeySeq, Pane};
 
 /// The light model of the key hints at the mock: `haiku` with low effort (REKEY-6).

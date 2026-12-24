@@ -1,6 +1,6 @@
 // SESSIONS-9: the keys and paste of the session view go to Claude Code as a terminal sends them.
 use super::{key_bytes, paste};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 
 fn k(code: KeyCode, m: KeyModifiers) -> Vec<u8> {
     key_bytes(&KeyEvent::new(code, m), false)

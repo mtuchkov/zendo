@@ -3,12 +3,12 @@
 //! comes from the mock agent, the way of the program.
 use crate::common;
 use common::{draw, key, repo, typ, until};
-use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode};
 use zendo::core::docs::editor;
+use zendo::keys::KeyCode;
 use zendo::runtime::platform::Driver as App;
 
 const DOC: &str = "docs/design.md";

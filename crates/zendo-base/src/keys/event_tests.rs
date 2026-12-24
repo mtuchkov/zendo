@@ -1,9 +1,9 @@
-use super::super::modifiers::KeyModifiers;
+use super::super::{Key, KeyModifiers};
 use super::{KeyCode, KeyEvent, KeyEventKind};
 use std::collections::HashSet;
 
-// ADR 0049, step K1; KEYMAP-1: a key of zendo is the same key with and without Shift where its
-// character says it: `J` and shift-j are one key, as they are one key in the keymap.
+// ADR 0049, step K1: a key event of zendo is the same event with and without Shift where its
+// character says it: `J` and shift-j are one event, as they are for crossterm.
 #[test]
 fn an_upper_case_letter_and_shift_are_one_key() {
     let (none, shift) = (KeyModifiers::NONE, KeyModifiers::SHIFT);
@@ -45,5 +45,45 @@ fn the_modifiers_are_a_set() {
     assert_eq!(
         KeyModifiers::from_bits_truncate(0b1111_1111).bits(),
         0b0011_1111
+    );
+}
+
+// ADR 0049, step K1; KEYMAP-5: the keymap file names the keys as before: each name of the config
+// gives a key that writes the same name back.
+#[test]
+fn the_names_of_the_keymap_file_stay() {
+    let names = [
+        "enter",
+        "esc",
+        "tab",
+        "space",
+        "backspace",
+        "delete",
+        "up",
+        "down",
+        "left",
+        "right",
+        "home",
+        "end",
+        "pageup",
+        "pagedown",
+        "f1",
+        "f12",
+        "ctrl-b",
+        "alt-}",
+        "ctrl-shift-b",
+        "J",
+        "shift-down",
+        "+",
+    ];
+    for name in names {
+        let key = Key::parse(name).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(key.spec(), name, "the name of {key:?}");
+    }
+    let insert = Key::from_event(&KeyEvent::from(KeyCode::Insert));
+    assert_eq!(
+        insert.spec(),
+        "insert",
+        "a key with no name of its own writes its Debug name"
     );
 }

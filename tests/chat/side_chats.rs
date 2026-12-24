@@ -5,9 +5,6 @@ use crate::common::session_key;
 
 use common::waits::WITHIN;
 use common::{config, ctrl, draw, key, repo, select_open_document, typ};
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -19,6 +16,7 @@ use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, ComposerMsg, Focus, Item, Target, info, input};
 use zendo::core::shared::agent::{Cmd, Event};
 use zendo::keys::Pane;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
 
 /// A folder of its own for each test, with `.zendo` for the records of the mock agent.

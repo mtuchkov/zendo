@@ -2,9 +2,9 @@
 use super::{FileTree, FilterKey, Picked};
 use crate::core::shared::tree;
 use crate::core::shared::tree::{ChangeKind, Kind};
+use crate::keys::{KeyCode, KeyEvent};
 use crate::keys::{ListAct, TreeAct as TreeKey};
 use crate::text::field::{Field, Typed};
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::path::PathBuf;
 
 impl FileTree {

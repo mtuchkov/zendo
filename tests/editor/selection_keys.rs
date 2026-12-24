@@ -3,13 +3,13 @@
 
 use crate::common;
 use common::{app, draw, key, repo, typ};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::PathBuf;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode};
 use zendo::core::docs::editor;
 use zendo::core::docs::editor::read;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::keys::{KeyConfig, Keymap, Pane};
 use zendo::runtime::platform::Driver;
 

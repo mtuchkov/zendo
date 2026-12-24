@@ -7,9 +7,9 @@ use crate::core::screen::rekey::{Cmd as RekeyCmd, KeyTarget};
 use crate::core::shared::agent::api::Api;
 use crate::core::times;
 use crate::keys;
+use crate::keys::KeyCode;
+use crate::keys::KeyModifiers;
 use crate::keys::Pane;
-use ratatui::crossterm::event::KeyCode;
-use ratatui::crossterm::event::KeyModifiers;
 
 fn key(code: KeyCode, mods: KeyModifiers) -> Msg {
     Msg::Key(KeyEvent::new(code, mods))

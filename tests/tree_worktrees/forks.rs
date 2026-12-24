@@ -5,7 +5,6 @@ use crate::common::session_key;
 
 use common::waits::{looked_again, tick_until};
 use common::{app, config, ctrl, key, repo, saved, typ, until};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -20,6 +19,7 @@ use zendo::core::shared::board::SessionInfo;
 use zendo::core::shared::session;
 use zendo::core::shared::session::TERMINALS;
 use zendo::core::{agent as core_agent, app as core_app};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver as App;
 use zendo::setup::codex_trust;
 use zendo::text::session_ids as ids;

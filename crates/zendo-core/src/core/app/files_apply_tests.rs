@@ -1422,7 +1422,7 @@ fn a_question_whose_operation_waits_stays_open_with_its_name() {
     // FILES-16, S76-36 (B4B-245): while the rename of `f` to `g` from the tree waits, the question
     // of a new file with the name `f/n` typed and `enter`: no file command goes, the screen says
     // why, and the question stays open with the typed name.
-    use ratatui::crossterm::event::{KeyCode, KeyEvent};
+    use crate::keys::{KeyCode, KeyEvent};
     let at = |name: &str| PathBuf::from("/r/docs/notes").join(name);
     let (mut app, _) = one_note(&at("f/a.md"));
     app.cfg.root = PathBuf::from("/r");
@@ -1500,7 +1500,7 @@ fn a_question_whose_operation_waits_stays_open_with_its_name() {
 /// The question of a new file `docs/notes/f/n`, with `enter`, while the rename of `f` to `g` from
 /// the tree waits: the model, and the rename.
 fn a_new_file_that_waits_for_a_rename() -> (App, FileOp) {
-    use ratatui::crossterm::event::{KeyCode, KeyEvent};
+    use crate::keys::{KeyCode, KeyEvent};
     let at = |name: &str| PathBuf::from("/r/docs/notes").join(name);
     let (mut app, _) = one_note(&at("f/a.md"));
     app.cfg.root = PathBuf::from("/r");
@@ -1539,7 +1539,7 @@ fn a_question_that_waits_follows_the_rename_that_it_waits_for() {
     // FILES-16, FILES-13 (B4B-281): the question of a new file `f/n` waits for the rename of `f` to
     // `g`; at the answer of the rename the words end, the typed name follows the folder, and
     // `enter` makes the file in `g`.
-    use ratatui::crossterm::event::{KeyCode, KeyEvent};
+    use crate::keys::{KeyCode, KeyEvent};
     let at = |name: &str| PathBuf::from("/r/docs/notes").join(name);
     let (mut app, rename) = a_new_file_that_waits_for_a_rename();
     drop(step::update(
@@ -1824,7 +1824,7 @@ fn question_then_move(
     (typed, left): (Option<&str>, usize),
     (old, new): (&str, &str),
 ) -> App {
-    use ratatui::crossterm::event::{KeyCode, KeyEvent};
+    use crate::keys::{KeyCode, KeyEvent};
     let (mut app, mut cmds) = one_note(&PathBuf::from("/r/docs/notes/f/a.md"));
     app.cfg.root = PathBuf::from("/r");
     let at = String::new();
@@ -1926,7 +1926,7 @@ fn a_new_name_typed_as_the_moved_path_stays() {
 fn the_cursor_keeps_its_place_in_the_typed_path() {
     // TEXT-1, FILES-16 (B4B-311): the cursor after `docs/notes/f`, in `docs/notes/f/n`, stays
     // after the folder when the tree renames it to `gg`; a key then goes there.
-    use ratatui::crossterm::event::{KeyCode, KeyEvent};
+    use crate::keys::{KeyCode, KeyEvent};
     let mut app = question_then_move(
         library::TreeAct::New { folder: false },
         (Some("docs/notes/f/n"), 2),
@@ -1952,7 +1952,7 @@ fn the_cursor_keeps_its_place_in_the_typed_path() {
 fn the_follow_of_a_typed_path_is_one_undo_step() {
     // UNDO-1, FILES-16 (B4B-322): the follow of a typed path is one change of the field: `undo`
     // takes it back first, then the typing.
-    use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
+    use crate::keys::{KeyEvent, KeyModifiers};
     let mut app = question_then_move(
         library::TreeAct::New { folder: false },
         (Some("docs/notes/f/n"), 0),
@@ -2164,7 +2164,7 @@ fn the_tree_follows_the_moves_and_the_folders_of_the_library() {
 #[test]
 fn an_edit_changes_the_text_and_its_version() {
     use crate::core::app::query;
-    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
     let mut app = tests::app();
     let at = times::now();
     let mut cmds = Commands::default();

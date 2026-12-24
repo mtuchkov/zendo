@@ -3,9 +3,6 @@
 //! log.
 use crate::common;
 use common::{draw, key, measured_app, repo, typ};
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use std::{env, fs, process};
@@ -14,6 +11,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, ViewMsg, input};
 use zendo::core::shared::telemetry::Trigger;
 use zendo::keys::Pane;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
 use zendo::telemetry;
 use zendo::telemetry::Telemetry;

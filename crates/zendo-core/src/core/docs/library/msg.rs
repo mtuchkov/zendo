@@ -4,10 +4,10 @@
 use crate::core::shared::disk::{Look, Seen, StructureNow};
 use crate::core::shared::note::Note;
 use crate::core::shared::{FileOp, FileRequest, Other, Place, Refusal, Ticket, Visible, Wrap};
+use crate::keys::KeyEvent;
 use crate::keys::QuestionAct;
 use crate::text::markdown;
 use crate::text::shared::Shared;
-use ratatui::crossterm::event::KeyEvent;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 

@@ -2,7 +2,7 @@
 //! of a printable key (KEYMAP-1, KEYMAP-2, KEYMAP-4).
 use super::super::{Keymap, Pane};
 use super::{Act, PaneAct};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 
 /// What a key is for the active panel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

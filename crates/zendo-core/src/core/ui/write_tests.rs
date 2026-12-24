@@ -6,8 +6,8 @@ use crate::core::docs::{self, EditorPlain, PlainMsg};
 use crate::core::times;
 use crate::core::ui;
 use crate::core::ui::read_plan::tests as plan_tests;
+use crate::keys::KeyCode;
 use crate::text::decor::Decor;
-use ratatui::crossterm::event::KeyCode;
 use zendo_test_support::testing::screen::test_terminal;
 
 /// The text of the rows of the text column of write mode below its head, as the view draws them

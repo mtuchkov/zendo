@@ -2,9 +2,6 @@
 //! (docs/zendo/panes/side-panels.md).
 use crate::common;
 use common::{app, draw, repo, saved};
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use ratatui::layout::Rect;
 use std::fs;
 use std::path::PathBuf;
@@ -13,6 +10,7 @@ use zendo::core::app::{Focus, Msg};
 use zendo::core::docs::editor;
 use zendo::core::docs::{PlainMsg, WorkPlain};
 use zendo::core::ui::{Base, Body, layout};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
 use zendo::runtime::platform::Driver as App;
 

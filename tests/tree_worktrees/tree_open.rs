@@ -2,7 +2,6 @@
 
 use crate::common;
 use common::{app, draw, key, repo, select_open_document, typ, until};
-use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -10,6 +9,7 @@ use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Item, Mode};
 use zendo::core::docs::editor::read;
 use zendo::core::docs::{editor, tree};
+use zendo::keys::KeyCode;
 use zendo::runtime::platform::Driver as App;
 
 const DESIGN: &str = "docs/design.md";

@@ -3,7 +3,7 @@ use super::{Cmd, Commands};
 use crate::core::app::new::tests;
 use crate::core::app::{App, Msg, Own, held, pointer, step};
 use crate::core::screen::copies;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 
 fn write(text: &str) -> Cmd {
     Cmd::Write {

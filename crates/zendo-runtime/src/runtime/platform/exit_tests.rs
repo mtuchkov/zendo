@@ -74,7 +74,7 @@ fn reload_msg() -> Msg {
 
 /// The float opens for a new note, as `alt-n` opens it (FLOAT-1).
 fn float_msg() -> Msg {
-    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
     Msg::Key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT))
 }
 
@@ -475,7 +475,7 @@ async fn a_later_exit_stops_again_for_a_new_failure() {
 async fn a_failed_write_of_the_float_at_the_exit_keeps_its_text() {
     // WRITE-7, WRITE-3 (S76-1): the quit from the float saves its note; when the write fails at the
     // exit, the float still holds the text, not saved.
-    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let executor = Executor::start_with(disk, Context::default(), results);
     let mut app = test_app::app_of(Config {
@@ -726,7 +726,7 @@ async fn exit_settled(
 async fn the_exit_with_no_write_ends_through_the_message_of_the_exit() {
     // WRITE-7, CORE-3: with no write and no terminal, the steps of the quit, which the loop asks
     // for with the message of the exit, end zendo, and the exit gives up nothing.
-    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
     let mut app = test_app::app();
@@ -781,7 +781,7 @@ async fn what_the_exit_gave_up_shows_on_its_last_screen() {
 async fn the_quit_saves_once_before_the_wait() {
     // WRITE-7 (S76-9): the quit saves the text before the exit waits for the writes; the steps of
     // the quit save nothing again.
-    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
     let mut app = test_app::app_of(Config {
@@ -817,7 +817,7 @@ async fn the_quit_from_the_find_panel_saves_first() {
     // WRITE-7, FAIL-1 (S76-9): a quit key with no modifier, which the find panel hears, quits as
     // the other quit keys do; the save of the note of write mode (at the open of the panel, and at
     // the quit) fails, and zendo stays open.
-    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
     let mut app = test_app::app_of(Config {
@@ -943,7 +943,7 @@ async fn the_quit_key_with_no_modifier_in_the_theme_picker_saves_first() {
     // WRITE-7, FAIL-1 (S76-9): a quit key with no modifier, which the theme picker hears, saves
     // the note that is not saved; a write that fails keeps zendo open. The user writes the note,
     // leaves write mode while its write fails, and opens the picker with `t` in read mode.
-    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
     let mut app = test_app::app_of(Config {
@@ -997,7 +997,7 @@ async fn a_write_that_failed_in_read_mode_is_written_again_at_the_quit() {
     // WRITE-7, WRITE-3 (S76-12): the user writes a note and leaves write mode; its write fails.
     // The quit writes the text again; when that write fails too, zendo stays open, and the second
     // quit leaves.
-    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
     let mut app = test_app::app_of(Config {
@@ -1419,7 +1419,7 @@ fn a_way_out_with_no_exit_writes_the_text_that_waits() {
 
 /// The app with the float open and `text` typed into it, with the executor of the fake disk.
 fn typed(text: &str) -> (App, Executor, UnboundedReceiver<Msg>) {
-    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
     let (results, answers) = unbounded_channel();
     let executor = Executor::start_with(disk, Context::default(), results);
     let mut app = test_app::app();

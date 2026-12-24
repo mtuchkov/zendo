@@ -4,13 +4,13 @@
 //! no file in place of the agent.
 use crate::common;
 use common::{ctrl, draw, key, repo, select_open_document, typ, until};
-use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Item, Mode, note_tabs};
 use zendo::core::docs::editor;
+use zendo::keys::KeyCode;
 use zendo::runtime::platform::Driver as App;
 use zendo::setup::state::load as load_state;
 

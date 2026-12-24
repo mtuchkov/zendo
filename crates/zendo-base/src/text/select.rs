@@ -1,8 +1,8 @@
 //! Mouse selection that stays inside one panel; a copy goes to the terminal in `osc52.rs`, and to
 //! the system in `runtime::platform::clipboard`.
 
+use crate::keys::KeyModifiers;
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::KeyModifiers;
 use ratatui::layout::{Position, Rect};
 use ratatui::style::Color;
 use unicode_width::UnicodeWidthStr;

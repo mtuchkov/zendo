@@ -1,9 +1,7 @@
 //! The bytes that a key, the mouse and a paste send to the program of a terminal (xterm), and the
 //! slot of a shell. The slots themselves are domain values: `core::shared::session`.
 use crate::core::shared::SESSIONS;
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
+use crate::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use vt100::{MouseProtocolEncoding as Encoding, MouseProtocolMode as Mode};
 
 /// The slot of terminal `i`: 0 is `F5`, 1 to 4 are `[>]`. It stays here, and not with the slots in

@@ -5,7 +5,6 @@ use crate::common;
 use common::until;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use std::{env, fs, process};
@@ -13,6 +12,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Config, Mode, work};
 use zendo::core::docs::work::ENGAGED;
 use zendo::core::docs::{PlainMsg, WorkPlain};
+use zendo::keys;
 
 use zendo::core::agent;
 use zendo::core::agent::reviews::Reviews;
@@ -71,9 +71,9 @@ async fn brief_open_does_not_count_but_work_does() {
         "a brief open must not count"
     );
 
-    a.on_key(event::KeyEvent::new(
-        event::KeyCode::Esc,
-        event::KeyModifiers::NONE,
+    a.on_key(keys::KeyEvent::new(
+        keys::KeyCode::Esc,
+        keys::KeyModifiers::NONE,
     ));
     interact(&mut a, ENGAGED);
     a.open_find();
@@ -130,7 +130,7 @@ async fn recaps_on_request_and_when_idle() {
 
     // On request.
     // `r`: recap now.
-    a.on_key(event::KeyEvent::from(event::KeyCode::Char('r')));
+    a.on_key(keys::KeyEvent::from(keys::KeyCode::Char('r')));
     until(&mut a, "the recap of the note", |a| {
         query::state(a)
             .files
@@ -245,7 +245,7 @@ async fn auto_recap_off_keeps_the_recap_on_request() {
     );
 
     // `r`: recap now.
-    a.on_key(event::KeyEvent::from(event::KeyCode::Char('r')));
+    a.on_key(keys::KeyEvent::from(keys::KeyCode::Char('r')));
     until(&mut a, "the recap on request", |a| {
         query::state(a)
             .files
@@ -264,7 +264,7 @@ async fn auto_recap_off_keeps_the_recap_on_request() {
 // marked until another file opens; zendo does not keep it.
 #[tokio::test]
 async fn ctrl_r_twice_marks_the_confusing_lines() {
-    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
     let root = repo("review");
     fs::write(
         root.join(REL),

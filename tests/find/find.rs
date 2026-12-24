@@ -3,12 +3,12 @@
 //! The search in the text runs on a worker: `settle_find` waits for it.
 use crate::common;
 use common::{app, draw, draw_at, file_act, key, repo, typ};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 use std::{env, fs};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, overlays};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 
 use zendo::core::docs::{editor, find, library};
 use zendo::core::shared::note::Note;

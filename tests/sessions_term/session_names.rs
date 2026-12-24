@@ -8,7 +8,6 @@ use common::waits::{looked_again, over, tick_until, within_three_runs_async};
 use common::{app, ctrl, draw, key, repo, typ, until};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::style::Color;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -17,6 +16,7 @@ use zendo::core::app::query;
 #[cfg(unix)]
 use zendo::core::app::work::names;
 use zendo::core::app::{Cmd, Focus, Item, PasteInto, info};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 
 use zendo::core::agent::link;
 use zendo::core::agent::names::STEP_TIME;

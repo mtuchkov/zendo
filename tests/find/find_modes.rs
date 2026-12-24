@@ -4,13 +4,13 @@ use crate::common;
 use common::{app, draw, file_act, key, repo, typ};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::Path;
 use zendo::core::agent;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, ViewMsg, info, overlays};
 use zendo::core::docs::find::FindMode;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver as App;
 
 const FILES: [(&str, &str); 4] = [

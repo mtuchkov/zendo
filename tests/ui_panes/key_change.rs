@@ -3,9 +3,9 @@
 //! key goes to the keymap file.
 use crate::common;
 use common::rekey::{app_with, click, find, frame, mods, open_float, press, screen, status_row};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::time::Duration;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 
 use zendo::core::app::query;
 use zendo::keys::{KeySeq, Pane};

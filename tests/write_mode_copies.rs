@@ -6,7 +6,6 @@
 mod common;
 use common::{app, draw, key, repo};
 use ratatui::backend::TestBackend;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -14,6 +13,7 @@ use std::{array, fs};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, Msg, fit};
 use zendo::core::docs::{EditorPlain, PlainMsg};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 
 use zendo::runtime::platform::Driver as App;
 use zendo::text::decor::Decor;

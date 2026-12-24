@@ -4,13 +4,13 @@ use crate::common;
 use common::{app, draw, key, repo};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
-use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, info};
 use zendo::core::docs::tree as core_tree;
 use zendo::core::shared::tree::View;
+use zendo::keys::KeyCode;
 
 // FILES-20, FILES-21: `v` comes to the text view: it lists code files; a code file opens in the note pane in the colors
 // of its language.
@@ -163,7 +163,7 @@ fn the_extensions_have_the_colors_of_the_theme() {
 // FILES-22, PANES-22: alt-= and alt-- change the code column on a code file, and keep the text column.
 #[test]
 fn the_width_keys_change_the_code_column_on_a_code_file() {
-    use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
+    use zendo::keys::{KeyEvent, KeyModifiers};
     let root = repo(
         "code-width",
         &[

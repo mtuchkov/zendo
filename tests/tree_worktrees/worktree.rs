@@ -7,8 +7,8 @@ use crate::common::session_key;
 use common::waits::tick_until;
 use common::{app, ask_slow_in, draw, key, select_open_document, until};
 use ratatui::backend::TestBackend;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::core::shared::disk::Source;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -715,7 +715,7 @@ async fn choosing_a_terminal_keeps_the_document() {
 // FILES-45, FILES-46, FILES-47, FILES-48
 #[tokio::test]
 async fn holding_m_and_u_shows_main_and_the_disk_until_the_key_goes_up() {
-    use ratatui::crossterm::event::{KeyEvent, KeyEventKind, KeyModifiers};
+    use zendo::keys::{KeyEvent, KeyEventKind, KeyModifiers};
     let root = two_worktrees("peek");
     write(root.join("a.md"), "# a\n\nbody on disk\n");
     write(root.join(".worktrees/1/new.md"), "# new\n\nonly in one\n");
@@ -778,8 +778,8 @@ async fn holding_m_and_u_shows_main_and_the_disk_until_the_key_goes_up() {
 // key came down: the screen does not take it.
 #[tokio::test]
 async fn a_late_answer_for_a_held_key_is_dropped() {
-    use ratatui::crossterm::event::{KeyEvent, KeyEventKind, KeyModifiers};
     use zendo::core::app::{Cmd, Msg};
+    use zendo::keys::{KeyEvent, KeyEventKind, KeyModifiers};
     let root = two_worktrees("peek-late");
     let mut a = app(&root);
     a.switch_session(1);

@@ -6,7 +6,6 @@ use common::claude::{MockClaude, mock_claude};
 use common::{app, config, ctrl, draw, key, on_branch, open_step, repo, saved, typ, until};
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 use ratatui::style::Color;
 use std::fs;
@@ -20,6 +19,7 @@ use zendo::core::media::music;
 use zendo::core::shared::tree;
 use zendo::core::{agent, app as core_app};
 use zendo::keys::Pane;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver as App;
 use zendo::setup::config::AgentEnv;
 use zendo::text::decor::Decor;
@@ -862,8 +862,8 @@ async fn closing_the_float_titles_the_note_through_the_api() {
 // button.
 #[tokio::test]
 async fn a_click_on_a_key_of_the_help_in_the_float_makes_a_button() {
-    use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
     use zendo::core::app::Target;
+    use zendo::keys::{MouseButton, MouseEvent, MouseEventKind};
     let root = repo("float-help-key", &files());
     let mut a = app(&root);
     a.send(core_app::Msg::Resize {
@@ -915,7 +915,7 @@ async fn a_click_on_a_key_of_the_help_in_the_float_makes_a_button() {
 // the float, and its buttons take the mouse.
 #[tokio::test]
 async fn the_key_float_shows_over_the_float() {
-    use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+    use zendo::keys::{MouseButton, MouseEvent, MouseEventKind};
     let root = repo("float-key-float", &files());
     let mut a = app(&root);
     a.send(core_app::Msg::Resize {
@@ -984,7 +984,7 @@ fn float_right_of_a_wide_tree(name: &str) -> (PathBuf, App) {
 
 /// Click the element `want` of the last frame; its place.
 fn click_on(a: &mut App, want: &core_app::Target) -> Rect {
-    use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+    use zendo::keys::{MouseButton, MouseEvent, MouseEventKind};
     draw(a, 200, 40);
     let at = a
         .place_of(want)
@@ -1356,7 +1356,7 @@ async fn a_second_float_shows_its_own_text() {
 // float, both editors and the selection are after the draw what they were before it.
 #[tokio::test]
 async fn a_draw_with_a_float_open_leaves_the_model_equal() {
-    use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+    use zendo::keys::{MouseButton, MouseEvent, MouseEventKind};
     let root = repo("float-draw-equal", &files());
     let mut a = app(&root);
     a.open_file(root.join(DESIGN));

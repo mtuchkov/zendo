@@ -11,7 +11,7 @@ mod input;
 mod terminals;
 use crate::core::shared::session;
 use crate::core::shared::session::{Command, Message, Snap};
-use ratatui::crossterm::event::{KeyEvent, KeyModifiers, MouseEventKind};
+use crate::keys::{KeyEvent, KeyModifiers, MouseEventKind};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Instant;

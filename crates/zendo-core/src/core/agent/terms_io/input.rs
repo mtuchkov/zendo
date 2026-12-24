@@ -4,8 +4,8 @@
 //! of a command as text for the input of a chat (docs/zendo/terminal/terminal-output.md).
 use super::{Said, TermCmd, Terminals};
 use crate::core::shared::session::output::Output;
+use crate::keys::{KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
 use crate::text::terminal;
-use ratatui::crossterm::event::{KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
 
 /// The mouse over a terminal, as `Msg::Mouse` tells it.
 pub(super) struct Mouse {

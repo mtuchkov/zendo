@@ -4,13 +4,13 @@ use crate::common;
 use crate::common::file_act;
 
 use common::{app, key, repo, typ};
-use ratatui::crossterm::event::KeyCode;
 use std::collections::VecDeque;
 use std::fs;
 use std::path::Path;
 use std::time::Instant;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, SafeCmd};
+use zendo::keys::KeyCode;
 
 use zendo::core::docs::writes;
 use zendo::core::{app as core_app, docs};
@@ -106,9 +106,9 @@ async fn the_visit_of_a_renamed_document_goes_with_it() {
 // to the new name: one file, under the new name.
 #[tokio::test]
 async fn an_autosave_between_the_move_and_its_answer_goes_to_the_new_name() {
-    use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
     use std::time::Duration;
     use zendo::core::app::{Cmd, Msg};
+    use zendo::keys::{KeyEvent, KeyModifiers};
     use zendo::runtime::platform::{
         clock,
         perform::{Context, perform},
@@ -254,9 +254,9 @@ fn performed(
 // file keeps its text.
 #[tokio::test]
 async fn an_autosave_before_a_refused_rename_keeps_the_text() {
-    use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
     use std::time::Duration;
     use zendo::core::app::{Cmd, Msg};
+    use zendo::keys::{KeyEvent, KeyModifiers};
     use zendo::runtime::platform::{
         clock,
         perform::{Context, perform},

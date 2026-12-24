@@ -104,6 +104,7 @@ digraph app_top {
   "core/agent_log" -> "core/shared" [label="2"];
   "core/background" -> "core/shared" [label="6"];
   "core/base_pick" -> "core/shared" [label="3"];
+  "core/base_pick" -> "keys" [label="4"];
   "core/base_pick" -> "text" [label="4"];
   "core/board_link" -> "core/shared" [label="12"];
   "core/chat_input" -> "core/composer" [label="17"];
@@ -116,6 +117,7 @@ digraph app_top {
   "core/codenav" -> "core/shared" [label="19"];
   "core/codenav" -> "text" [label="1"];
   "core/composer" -> "core/shared" [label="34"];
+  "core/composer" -> "keys" [label="3"];
   "core/composer" -> "text" [label="4"];
   "core/conflicts" -> "core/shared" [label="8"];
   "core/docs" -> "core/conflicts" [label="12"];
@@ -130,10 +132,12 @@ digraph app_top {
   "core/docs" -> "core/tree" [label="12"];
   "core/docs" -> "core/work" [label="8"];
   "core/docs" -> "core/writes" [label="18"];
+  "core/docs" -> "keys" [label="1"];
   "core/docs" -> "text" [label="12"];
   "core/editor" -> "core/shared" [label="33"];
   "core/editor" -> "text" [label="63"];
   "core/find" -> "core/shared" [label="34"];
+  "core/find" -> "keys" [label="1"];
   "core/find" -> "text" [label="11"];
   "core/help" -> "keys" [label="2"];
   "core/hover" -> "core/shared" [label="14"];
@@ -142,11 +146,12 @@ digraph app_top {
   "core/jobs" -> "core/recaps" [label="6"];
   "core/jobs" -> "core/reviews" [label="4"];
   "core/jobs" -> "core/shared" [label="4"];
-  "core/key_seq" -> "keys" [label="10"];
+  "core/key_seq" -> "keys" [label="13"];
   "core/large" -> "core/shared" [label="26"];
   "core/large" -> "text" [label="22"];
   "core/library" -> "core/peek" [label="2"];
   "core/library" -> "core/shared" [label="51"];
+  "core/library" -> "keys" [label="3"];
   "core/library" -> "text" [label="11"];
   "core/link" -> "core/shared" [label="12"];
   "core/link_open" -> "core/shared" [label="5"];
@@ -165,10 +170,11 @@ digraph app_top {
   "core/occ" -> "core/shared" [label="8"];
   "core/peek" -> "core/shared" [label="7"];
   "core/pointer" -> "core/shared" [label="4"];
+  "core/pointer" -> "keys" [label="3"];
   "core/pointer" -> "text" [label="6"];
   "core/recaps" -> "core/shared" [label="3"];
   "core/rekey" -> "core/shared" [label="4"];
-  "core/rekey" -> "keys" [label="22"];
+  "core/rekey" -> "keys" [label="25"];
   "core/reviews" -> "core/shared" [label="1"];
   "core/root" -> "core/agent" [label="145"];
   "core/root" -> "core/agent_log" [label="5"];
@@ -215,7 +221,7 @@ digraph app_top {
   "core/root" -> "core/whose" [label="4"];
   "core/root" -> "core/work" [label="7"];
   "core/root" -> "core/writes" [label="9"];
-  "core/root" -> "keys" [label="106"];
+  "core/root" -> "keys" [label="170"];
   "core/root" -> "responsiveness" [label="5"];
   "core/root" -> "text" [label="129"];
   "core/shared" -> "keys" [label="3"];
@@ -225,11 +231,13 @@ digraph app_top {
   "core/tabs" -> "core/shared" [label="13"];
   "core/tabs" -> "core/whose" [label="6"];
   "core/terms_io" -> "core/shared" [label="19"];
+  "core/terms_io" -> "keys" [label="8"];
   "core/terms_io" -> "text" [label="1"];
   "core/titles" -> "core/shared" [label="3"];
   "core/transcript" -> "core/shared" [label="48"];
   "core/transcript" -> "text" [label="38"];
   "core/tree" -> "core/shared" [label="15"];
+  "core/tree" -> "keys" [label="3"];
   "core/tree" -> "text" [label="4"];
   "core/whose" -> "core/shared" [label="3"];
   "core/work" -> "core/shared" [label="11"];
@@ -309,7 +317,7 @@ digraph app_top {
   "runtime" -> "core/work" [label="4"];
   "runtime" -> "core/writes" [label="11"];
   "runtime" -> "docs" [label="22"];
-  "runtime" -> "keys" [label="10"];
+  "runtime" -> "keys" [label="14"];
   "runtime" -> "lsp" [label="4"];
   "runtime" -> "procs" [label="2"];
   "runtime" -> "repo" [label="3"];
@@ -334,4 +342,5 @@ digraph app_top {
   "telemetry" -> "core/shared" [label="3"];
   "telemetry" -> "setup" [label="1"];
   "text" -> "core/shared" [label="15"];
+  "text" -> "keys" [label="10"];
 }

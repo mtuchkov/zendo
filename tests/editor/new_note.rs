@@ -4,13 +4,13 @@ use crate::common;
 use crate::common::file_act;
 
 use common::{app, draw, key, repo, typ};
-use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::fs::Permissions;
 use std::path::Path;
 use zendo::atomic;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, sub};
+use zendo::keys::KeyCode;
 
 use zendo::core::docs::{editor, library};
 use zendo::core::{app as core_app, docs};

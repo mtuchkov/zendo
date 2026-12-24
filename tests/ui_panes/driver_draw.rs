@@ -9,7 +9,6 @@ use common::{app, rekey, repo};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
@@ -18,6 +17,7 @@ use zendo::core::agent::transcript;
 use zendo::core::app::{At, Item, Msg, ViewMsg, info};
 use zendo::core::shared::agent::{Event, ToolState};
 use zendo::keys::Pane;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::{Driver as App, clock};
 
 fn rows(buf: &Buffer, w: u16, h: u16) -> Vec<String> {

@@ -4,8 +4,8 @@ use super::{App, Cache, Frame, Rect, Span, Style, Theme, UnicodeWidthStr};
 use crate::core::app::info;
 use crate::core::app::query;
 use crate::core::screen::rekey::{KeyTarget, Look};
+use crate::keys::KeyCode;
 use crate::keys::{KEYS_APART, KeySeq, Pane};
-use ratatui::crossterm::event::KeyCode;
 
 /// A target for a key of an action, but not for `esc` (REKEY-28).
 fn target(

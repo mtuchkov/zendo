@@ -5,7 +5,7 @@
 use super::Composer;
 use crate::core::shared::agent::Command;
 use crate::keys;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use crate::keys::{KeyCode, KeyEvent};
 
 /// The commands of the agent, and the open suggestions.
 #[derive(Clone, Debug, Default)]

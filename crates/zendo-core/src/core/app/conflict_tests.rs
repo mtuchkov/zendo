@@ -12,8 +12,8 @@ use crate::core::shared::agent::api::Api;
 use crate::core::times;
 use crate::core::{agent, docs, ui};
 use crate::keys;
+use crate::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 use crate::text::decor::Decor;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 use ratatui::layout::{Position, Rect};
 use zendo_test_support::testing::screen::test_terminal;
 

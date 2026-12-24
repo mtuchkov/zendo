@@ -141,7 +141,7 @@ async fn a_failed_step_shows_its_error() {
 // choice, and `enter` sends it to the agent.
 #[tokio::test]
 async fn a_question_waits_and_the_answer_goes_to_the_agent() {
-    use ratatui::crossterm::event::KeyCode;
+    use zendo::keys::KeyCode;
     let root = repo("act-question", &[]);
     let mut a = app(&root);
     a.open_panel();
@@ -183,7 +183,7 @@ async fn a_question_waits_and_the_answer_goes_to_the_agent() {
 // ACT-4: an own answer goes to the field of the own answer.
 #[tokio::test]
 async fn an_own_answer_goes_to_the_agent() {
-    use ratatui::crossterm::event::KeyCode;
+    use zendo::keys::KeyCode;
     let root = repo("act-own-answer", &[]);
     let mut a = app(&root);
     a.open_panel();
@@ -214,7 +214,7 @@ async fn an_own_answer_goes_to_the_agent() {
 // answer, and the text that the user sends then is a new question, not an answer to it.
 #[tokio::test]
 async fn a_question_whose_turn_ended_takes_no_answer() {
-    use ratatui::crossterm::event::KeyCode;
+    use zendo::keys::KeyCode;
     let root = repo("act-question-ended", &[]);
     let mut a = app(&root);
     a.open_panel();

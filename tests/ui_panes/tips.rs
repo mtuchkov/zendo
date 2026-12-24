@@ -3,9 +3,6 @@
 use crate::common;
 use common::rekey::{find, frame, screen};
 use common::{draw, key, repo};
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -16,6 +13,7 @@ use zendo::core::docs::tree;
 use zendo::core::media::music;
 use zendo::core::media::music::Output;
 use zendo::core::screen::{status, tips};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
 use zendo::runtime::platform::Driver as App;
 use zendo::setup::config::UserConfig;

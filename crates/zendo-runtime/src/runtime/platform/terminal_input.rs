@@ -1,9 +1,10 @@
 //! The seam of the keys (ADR 0049, step K1): the one place where a key or a mouse event of
 //! crossterm becomes a key or a mouse event of zendo, as the runtime reads the terminal. The core,
 //! the keymap and base know only the types of zendo.
-use crate::keys::event::{KeyCode, KeyEvent, KeyEventKind, MediaKeyCode, ModifierKeyCode};
-use crate::keys::modifiers::KeyModifiers;
-use crate::keys::mouse::{MouseButton, MouseEvent, MouseEventKind};
+use crate::keys::{
+    KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MediaKeyCode, ModifierKeyCode, MouseButton,
+    MouseEvent, MouseEventKind,
+};
 use ratatui::crossterm::event as term;
 
 /// The key of zendo of the key event `k` of the terminal. The state of the keypad and of the lock

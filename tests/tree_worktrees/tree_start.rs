@@ -3,10 +3,10 @@
 
 use crate::common;
 use common::{app, key, repo};
-use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use zendo::core::app::query;
 use zendo::core::shared::tree::View;
+use zendo::keys::KeyCode;
 
 const STRUCTURE: &str = "[[entry]]\npath = \"docs\"\nlabel = \"Docs\"\nmain = true\n";
 

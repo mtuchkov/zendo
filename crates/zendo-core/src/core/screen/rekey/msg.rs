@@ -1,8 +1,8 @@
 //! The messages, the commands and the out-messages of the change of a key (COMP-3, COMP-6).
 use super::{FloatButton, KeyTarget};
 use crate::core::shared::agent::api::Api;
+use crate::keys::KeyEvent;
 use crate::keys::{KeySeq, Keymap};
-use ratatui::crossterm::event::KeyEvent;
 use std::path::PathBuf;
 
 /// A message of the change of a key. `A` is the active panel of the parent: the component only

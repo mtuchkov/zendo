@@ -61,6 +61,15 @@ impl KeyModifiers {
     pub fn remove(&mut self, other: KeyModifiers) {
         self.0 &= !other.0;
     }
+
+    /// Inserts `other` when `on`, else removes it.
+    pub fn set(&mut self, other: KeyModifiers, on: bool) {
+        if on {
+            self.insert(other);
+        } else {
+            self.remove(other);
+        }
+    }
 }
 
 impl BitOr for KeyModifiers {

@@ -4,7 +4,6 @@
 
 use crate::common;
 use common::{app, ctrl, draw, key, repo};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 use std::fs;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -16,6 +15,7 @@ use zendo::core::docs::editor::{
 };
 use zendo::core::screen::copies;
 use zendo::core::shared::Ticket;
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 use zendo::runtime::platform::{Driver, clock};
 use zendo::text::ink::{Ink, Row};
 use zendo::text::select::Region;

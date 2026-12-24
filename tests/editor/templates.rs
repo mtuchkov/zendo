@@ -3,12 +3,12 @@
 
 use crate::common;
 use common::{app, ctrl, draw, key, repo, typ};
-use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use zendo::core::app::Focus;
 use zendo::core::app::query;
 use zendo::core::docs::editor::Mode;
 use zendo::core::docs::tree;
+use zendo::keys::KeyCode;
 
 const STRUCTURE: &str = "[project]\nname = \"t\"\n[[entry]]\npath = \"docs/specs\"\nmain = true\ntemplate = \"docs/templates/spec.md\"\n";
 const TEMPLATE: &str =

@@ -2,13 +2,13 @@
 //! lists and code blocks; every one-line field has the keys of a text box (TEXT-1 to TEXT-11).
 use crate::common;
 use common::{app, ctrl, draw, key, repo, typ};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::PathBuf;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, overlays};
 use zendo::core::docs::editor::read;
 use zendo::core::docs::{editor, library};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::keys::{Keymap, Pane};
 use zendo::runtime;
 use zendo::runtime::platform::Driver as App;
@@ -276,7 +276,7 @@ fn the_text_box_keys_are_in_the_keymap_and_the_help() {
 const TASKS: &str = "docs/notes/2026-11-17-tasks.md";
 
 fn click(a: &mut App, x: u16, y: u16) {
-    use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+    use zendo::keys::{MouseButton, MouseEvent, MouseEventKind};
     for kind in [
         MouseEventKind::Down(MouseButton::Left),
         MouseEventKind::Up(MouseButton::Left),

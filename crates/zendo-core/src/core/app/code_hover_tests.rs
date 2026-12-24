@@ -10,11 +10,11 @@ use crate::core::app::overlays::Overlay;
 use crate::core::app::target::Under;
 use crate::core::app::{mouse, overlays};
 use crate::core::codenav::Msg;
+use crate::keys::KeyEventKind;
+use crate::keys::KeyModifiers;
+use crate::keys::MouseButton;
+use crate::keys::MouseEventKind;
 use crate::text::select::Selection;
-use ratatui::crossterm::event::KeyEventKind;
-use ratatui::crossterm::event::KeyModifiers;
-use ratatui::crossterm::event::MouseButton;
-use ratatui::crossterm::event::MouseEventKind;
 use ratatui::layout::Rect;
 
 fn ev(code: KeyCode) -> KeyEvent {
