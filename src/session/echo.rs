@@ -26,11 +26,11 @@ enum Row<'a> {
 /// only looks like a line of the command stays.
 pub fn echo_len((command, sent): (&str, &str), lines: &[String], out: &[u8]) -> usize {
     let block: Vec<&str> = command.trim().lines().map(str::trim).collect();
-    // A command line that the user typed holds the prompt.
+    // The recorder takes the prompt off a command line that the user typed (TERM-33).
     let (block, joined) = match block[..] {
         [] | [_] => {
-            let short = command.rsplit("$ ").next().unwrap_or(command).trim();
-            (vec![short], short)
+            let one = command.trim();
+            (vec![one], one)
         }
         // A pasted block has no joined form: the empty form matches no line.
         _ if sent.contains('\n') => (block, ""),

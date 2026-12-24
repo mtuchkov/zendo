@@ -40,6 +40,14 @@ pub struct Recorder {
     out: Vec<u8>,
     /// The start of a mark that the next bytes complete.
     carry: Vec<u8>,
+    /// The prompt of the shell: the cursor line left of the cursor at the first key after the
+    /// last command, also while the free terminal is not quiet yet (TERM-33).
+    prompt: Option<String>,
+    /// The prompt of the last command that the user typed.
+    last_prompt: String,
+    /// A key went to the program of the command, or ahead of the next prompt: the cursor line can
+    /// show it after the prompt, so the next key does not tell the prompt.
+    ahead: bool,
     /// The command line at the last `enter`, and its time.
     entered: Option<(String, Instant)>,
     /// The moment that the terminal became free while a command waits (TERM-27).
@@ -72,10 +80,32 @@ impl Recorder {
         self.carry = rest[rest.len() - keep..].to_vec();
     }
 
+    /// The user pressed a key in the shell; `left` is the cursor line left of the cursor. The first
+    /// key after the last command tells the prompt, also while the free terminal is not quiet yet;
+    /// a key while a program of the command runs goes to it, or ahead of the next prompt.
+    pub fn key(&mut self, left: &str) {
+        if self.prompt.is_some() || self.ahead {
+            return;
+        }
+        if self.waits() && self.free_since.is_none() {
+            self.ahead = true;
+            return;
+        }
+        self.prompt = Some(left.trim().to_string());
+    }
+
     /// The user pressed `enter` in the shell; `line` is the command line on the screen, with the
-    /// prompt. Without marks, the command starts here (TERM-27); with marks, the command is the
-    /// text after the B mark.
+    /// prompt, which goes (TERM-33). Without marks, the command starts here (TERM-27); with marks,
+    /// the command is the text after the B mark.
     pub fn enter(&mut self, line: &str) {
+        // After a key that went ahead, the prompt of the last command, when the line starts with it.
+        let prompt = self
+            .prompt
+            .take()
+            .unwrap_or_else(|| self.last_prompt.clone());
+        let line = line.trim();
+        let line = line.strip_prefix(prompt.as_str()).unwrap_or(line);
+        (self.last_prompt, self.ahead) = (prompt, false);
         let typed = plain(&self.command).trim().to_string();
         self.start(
             line,
@@ -90,6 +120,7 @@ impl Recorder {
 
     /// zendo puts `command` into the shell as `sent` and presses `enter` (TERM-1).
     pub fn run(&mut self, command: &str, sent: &str) {
+        (self.prompt, self.ahead) = (None, false);
         self.start(command, command.trim().to_string(), sent);
     }
 
@@ -110,7 +141,8 @@ impl Recorder {
         if !self.waits() {
             return;
         }
-        let empty = plain(&self.command).trim().ends_with(['$', '#', '>', '%']);
+        let command = plain(&self.command);
+        let empty = command.trim().is_empty() || command.trim().ends_with(['$', '#', '>', '%']);
         if empty && plain(&self.out).lines().count() <= 2 {
             (self.phase, self.out) = (Phase::Idle, Vec::new());
             return;

@@ -57,6 +57,7 @@ fn a_command_that_runs_gives_what_it_printed() {
 fn without_marks_enter_to_free() {
     let mut r = Recorder::default();
     r.feed(b"$ ");
+    r.key("$");
     r.enter("$ echo plain");
     r.feed(b"echo plain\r\nplain\r\n$ ");
     assert!(r.waits());
@@ -64,7 +65,123 @@ fn without_marks_enter_to_free() {
     let o = r.result().unwrap();
     assert_eq!(
         (o.command.as_str(), o.exit, o.text.as_str(), o.done),
-        ("$ echo plain", None, "plain", true)
+        ("echo plain", None, "plain", true)
+    );
+}
+
+// TERM-27, TERM-33: without marks, the prompt of a theme (oh-my-zsh) that does not end with `$ `
+// is not a part of the command; only the first key after the prompt tells the prompt (issue #96).
+#[test]
+fn without_marks_the_command_has_no_prompt() {
+    let mut r = Recorder::default();
+    r.feed("➜  at-repo git:(x) ✗ ".as_bytes());
+    r.key("➜  at-repo git:(x) ✗");
+    r.key("➜  at-repo git:(x) ✗ e");
+    r.enter("➜  at-repo git:(x) ✗ echo zendo-out; false");
+    r.feed("echo zendo-out; false\r\nzendo-out\r\n➜  at-repo git:(x) ✗ ".as_bytes());
+    r.free();
+    let o = r.result().unwrap();
+    assert_eq!(
+        (o.command.as_str(), o.text.as_str()),
+        ("echo zendo-out; false", "zendo-out")
+    );
+    // The next command: a new prompt, and an empty command line keeps the result.
+    r.key("➜  at-repo git:(x) ✗");
+    r.enter("➜  at-repo git:(x) ✗");
+    r.feed("\r\n➜  at-repo git:(x) ✗ ".as_bytes());
+    r.free();
+    assert_eq!(r.result().unwrap().command, "echo zendo-out; false");
+}
+
+// TERM-27: a key while the command runs goes to the program, and does not tell the prompt.
+#[test]
+fn a_key_while_the_command_runs_is_not_the_prompt() {
+    let mut r = Recorder::default();
+    r.key("$");
+    r.enter("$ cat");
+    r.key("abc");
+    r.feed(b"cat\r\n$ ");
+    r.free();
+    r.key("$ ");
+    r.enter("$ ls");
+    assert_eq!(r.result().unwrap().command, "ls");
+}
+
+// TERM-27, TERM-33: the first key of the next command comes while the free terminal is not quiet
+// yet: the cursor line left of it is the new prompt, which can differ from the last one.
+#[test]
+fn a_key_in_the_quiet_time_after_the_prompt_tells_the_prompt() {
+    let mut r = Recorder::default();
+    r.key("➜ x ✗");
+    r.enter("➜ x ✗ ls");
+    r.feed("ls\r\nout\r\n➜ y ✗ ".as_bytes());
+    let printed = Instant::now() + Duration::from_secs(1);
+    r.poll_free(false, printed, printed);
+    assert!(r.waits(), "free, and not quiet yet");
+    r.key("➜ y ✗");
+    r.poll_free(false, printed, printed + Duration::from_secs(1));
+    assert!(!r.waits(), "free and quiet");
+    r.key("➜ y ✗ g");
+    r.enter("➜ y ✗ git status");
+    assert_eq!(r.result().unwrap().command, "git status");
+}
+
+// TERM-27, TERM-33: up and enter before the free terminal is known: the key went ahead of the
+// prompt, so the prompt of the last command goes, and the recalled command gives its result.
+#[test]
+fn up_and_enter_before_the_free_terminal_keep_the_recalled_command() {
+    let mut r = Recorder::default();
+    r.key("$");
+    r.enter("$ ls");
+    r.feed(b"ls\r\nout\r\n$ ");
+    r.key("$");
+    r.free();
+    r.key("$ ls");
+    r.enter("$ ls");
+    r.feed(b"ls\r\nnew\r\n$ ");
+    r.free();
+    let o = r.result().unwrap();
+    assert_eq!((o.command.as_str(), o.text.as_str()), ("ls", "new"));
+}
+
+// TERM-27, TERM-33: keys typed ahead while a command runs show after the next prompt: they are not
+// a part of the prompt.
+#[test]
+fn keys_typed_ahead_are_not_the_prompt() {
+    let mut r = Recorder::default();
+    r.key("$");
+    r.enter("$ sleep 1");
+    r.key("");
+    r.key("g");
+    r.feed(b"gi\r\n$ gi");
+    r.free();
+    r.key("$ gi");
+    r.enter("$ git status");
+    assert_eq!(r.result().unwrap().command, "git status");
+}
+
+// TERM-33: a prompt that starts with spaces, as the second line of a prompt of two lines.
+#[test]
+fn a_prompt_with_leading_spaces_goes() {
+    let mut r = Recorder::default();
+    r.key("  >");
+    r.enter("  > ls");
+    assert_eq!(r.result().unwrap().command, "ls");
+}
+
+// TERM-78, TERM-33: a typed command that holds `$ ` is the whole command for the echo check: a
+// first output line that ends like the text after its `$ ` stays.
+#[test]
+fn a_typed_command_with_a_dollar_keeps_its_output() {
+    let mut r = Recorder::default();
+    r.key("$");
+    r.enter(r#"$ echo "a b'" # $ b'"#);
+    r.feed(b"a b'\r\n$ ");
+    r.free();
+    let o = r.result().unwrap();
+    assert_eq!(
+        (o.command.as_str(), o.text.as_str()),
+        (r#"echo "a b'" # $ b'"#, "a b'")
     );
 }
 
