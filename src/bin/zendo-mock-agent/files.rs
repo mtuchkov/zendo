@@ -1,6 +1,7 @@
 //! The changes of the mock agent to the note of the prompt that ask the user nothing: a delete or
-//! a rename, as the agent does them with a command; and the gate of each change, which waits until
-//! the test lets it go, so that the test changes the open document first.
+//! a rename, as the agent does them with a command, and a quiet change, a line that no tool call
+//! tells; and the gate of each change, which waits until the test lets it go, so that the test
+//! changes the open document first.
 use super::{
     Cx, Result, SessionNotification, SessionUpdate, StopReason, ToolCall, ToolCallStatus, ToolKind,
     stream,
@@ -34,7 +35,9 @@ pub(super) async fn gate() {
 }
 
 /// `delete the note` and `rename the note`: the mock deletes the note of the prompt, or renames
-/// it to `<name>-renamed.md`, with no question, and says so as a tool call that ended.
+/// it to `<name>-renamed.md`, with no question, and says so as a tool call that ended. `change the
+/// note quietly`: the mock puts its line into the note and tells no tool call, as a command of the
+/// agent that changes a file in the background.
 pub(super) async fn change(
     cx: &Cx,
     sid: &SessionId,
@@ -45,6 +48,14 @@ pub(super) async fn change(
     let Some(path) = file else {
         return Ok(None);
     };
+    if question == "change the note quietly" {
+        gate().await;
+        fs::read_to_string(path)
+            .and_then(|old| fs::write(path, super::propose(&old)))
+            .map_err(agent_client_protocol::Error::into_internal_error)?;
+        stream(cx, sid, "Done.").await?;
+        return Ok(Some(StopReason::EndTurn));
+    }
     let to = match question {
         "delete the note" => None,
         "rename the note" => {

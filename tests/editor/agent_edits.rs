@@ -6,9 +6,10 @@ use crate::common;
 use common::{ctrl, draw, key, repo, select_open_document, typ, until};
 use ratatui::crossterm::event::KeyCode;
 use std::fs;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use zendo::core::app::query;
-use zendo::core::app::{CHAT_KEY, Focus, Mode, note_tabs};
+use zendo::core::app::{CHAT_KEY, Focus, Item, Mode, note_tabs};
 use zendo::core::docs::editor;
 use zendo::runtime::platform::Driver as App;
 use zendo::setup::state::load as load_state;
@@ -356,5 +357,273 @@ async fn an_agent_rename_takes_the_undo_history_along() {
         logs.contains(RENAMED) && !logs.contains(&format!("\"{NOTE}\"")),
         "the loglet has the new name only: {logs}"
     );
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// The mock agent got the question `question` about the open note and waits at its gate: the
+/// tool call that reads the note is in the chat. Then the note is in write mode, with ` unsaved`
+/// typed at the end of its last paragraph and not saved.
+async fn at_the_gate(a: &mut App, question: &str) {
+    a.focus_on(Focus::Claude);
+    typ(a, question);
+    key(a, KeyCode::Enter);
+    // The question of the user is an item at once; the tool call that reads the note comes when
+    // the mock agent has the question, and its reload is done before the change.
+    until(a, "the mock agent reads the note", |a| {
+        query::agent(a)
+            .threads()
+            .get(CHAT_KEY)
+            .is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Tools { .. })))
+    })
+    .await;
+    a.focus_on(Focus::Note);
+    draw(a, 160, 40);
+    key(a, KeyCode::Char('i'));
+    assert_eq!(query::docs(a).writer().mode(), Mode::Write);
+    a.editor(editor::Msg::Cursor { row: 4, col: 14 });
+    typ(a, " unsaved");
+}
+
+/// The test lets the change of the mock agent go and waits on the disk, not on the app, until
+/// `done` holds: the core has heard nothing of the change yet.
+async fn released(go: &Path, what: &str, done: impl Fn() -> bool) {
+    fs::write(go, "").unwrap();
+    common::waits::wait_for_async(what, || if done() { Ok(()) } else { Err(String::new()) }).await;
+}
+
+// SUB-3, UNDO-13, WRITE-12: a change that no tool call of the agent reports, such as a shell
+// command of the agent or another program, reaches write mode by the watch of the disk: the look
+// sees the notes changed, the documents load again, and the editor merges the change with the
+// unsaved text with no question.
+#[tokio::test]
+async fn the_watch_brings_a_change_from_outside_into_unsaved_text() {
+    let (root, _go, mut a) = gated("flow-agent-watch");
+    a.focus_on(Focus::Note);
+    draw(&mut a, 160, 40);
+    key(&mut a, KeyCode::Char('i'));
+    a.editor(editor::Msg::Cursor { row: 4, col: 14 });
+    typ(&mut a, " unsaved");
+    fs::write(
+        root.join(NOTE),
+        "# Flow\n\n- first\n- theirs\n\nThe paragraph.\n",
+    )
+    .unwrap();
+    a.look();
+    until(&mut a, "the change in the editor", |a| {
+        text(a).contains("- theirs")
+    })
+    .await;
+    assert_eq!(
+        text(&a),
+        "# Flow\n\n- first\n- theirs\n\nThe paragraph. unsaved"
+    );
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write, "write mode");
+    let screen = draw(&mut a, 160, 40).join("\n");
+    assert!(!screen.contains("two versions"), "no question: {screen}");
+    let _ = fs::remove_dir_all(&root);
+}
+
+// UNDO-15, TOOLS-5, UNDO-13: back in the terminal, write mode looks at the file at once: a rename
+// of the agent reaches write mode before the core hears of the tool call that did it, the editor
+// keeps the unsaved text, and the tool `open document` follows the new name.
+#[tokio::test]
+async fn the_focus_brings_an_agent_rename_before_its_tool_call() {
+    let (root, go, mut a) = gated("flow-agent-focus");
+    fs::write(root.join(OTHER), "# Other\n").unwrap();
+    at_the_gate(&mut a, "rename the note").await;
+    let renamed = root.join(RENAMED);
+    released(&go, "the mock agent renamed the note", || renamed.exists()).await;
+    a.on_focus(false);
+    a.on_focus(true);
+    assert_eq!(
+        query::docs(&a).edit_path(),
+        Some(&renamed),
+        "write mode follows the rename"
+    );
+    assert_eq!(text(&a), "# Flow\n\n- first\n\nThe paragraph. unsaved");
+    assert!(
+        draw(&mut a, 160, 40)
+            .iter()
+            .any(|r| r.contains("[x] open document")),
+        "the tool stays selected"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// WRITE-18, WRITE-19: an edit of the agent that meets the unsaved text, a line beside the line
+// that the user changes, merges nothing: the file keeps the version of the agent, the text of
+// zendo goes into `name~~`, and the question of the two versions shows.
+#[tokio::test]
+async fn an_agent_edit_that_meets_unsaved_text_keeps_both_and_asks() {
+    let (root, go, mut a) = gated("flow-agent-meets");
+    a.focus_on(Focus::Claude);
+    typ(&mut a, "add a requirement");
+    key(&mut a, KeyCode::Enter);
+    a.focus_on(Focus::Note);
+    draw(&mut a, 160, 40);
+    key(&mut a, KeyCode::Char('i'));
+    a.editor(editor::Msg::Cursor { row: 2, col: 7 });
+    typ(&mut a, " mine");
+    assert_eq!(text(&a), "# Flow\n\n- first mine\n\nThe paragraph.");
+    fs::write(&go, "").unwrap();
+    let note = root.join(NOTE);
+    until(&mut a, "the question of the two versions", |a| {
+        query::docs(a).backup_holds(&note)
+    })
+    .await;
+    assert!(disk(&root).contains(AGENT_LINE), "the file keeps the agent");
+    let backup = fs::read_to_string(root.join(format!("{NOTE}~~"))).unwrap_or_default();
+    assert!(
+        backup.contains("- first mine") && !backup.contains(AGENT_LINE),
+        "the backup has the text of zendo: {backup}"
+    );
+    let screen = draw(&mut a, 160, 40).join("\n");
+    assert!(screen.contains("two versions"), "{screen}");
+    let _ = fs::remove_dir_all(&root);
+}
+
+// TICKET-1, WRITE-10, FAIL-1, FILES-54: the agent deletes the note open in write mode with
+// unsaved text, and the user switches to the agent session that shows another document before the
+// core hears of the tool call: the switch saves the text of the user and ends write mode; the tool
+// call and the end of the turn come late, and their loads change nothing that the user wrote.
+// Back in the first session, the note shows the text of the user, which is in its file.
+#[tokio::test]
+async fn a_late_tool_call_after_a_switch_of_the_session_loses_no_text() {
+    let (root, go, mut a) = gated("flow-agent-late");
+    fs::write(root.join(OTHER), "# Other\n").unwrap();
+    a.switch_session(1);
+    a.open_file(root.join(OTHER));
+    a.switch_session(0);
+    a.open_file(root.join(NOTE));
+    at_the_gate(&mut a, "delete the note").await;
+    let note = root.join(NOTE);
+    released(&go, "the mock agent deleted the note", || !note.exists()).await;
+    a.switch_session(1);
+    assert_eq!(
+        query::docs(&a).writer().mode(),
+        Mode::Read,
+        "write mode ends"
+    );
+    until(&mut a, "the end of the turn of the agent", |a| {
+        query::agent(a)
+            .threads()
+            .get(CHAT_KEY)
+            .is_some_and(|t| t.busy.is_none())
+    })
+    .await;
+    a.switch_session(0);
+    a.look();
+    let mine = "# Flow\n\n- first\n\nThe paragraph. unsaved\n";
+    assert_eq!(
+        fs::read_to_string(&note).unwrap_or_default(),
+        mine,
+        "the text of the user is in the file"
+    );
+    let shown = draw(&mut a, 160, 40).join("\n");
+    assert!(
+        shown.contains("The paragraph. unsaved") && !shown.contains("two versions"),
+        "{shown}"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// A markdown file longer than the windows of a large document hold (DOC-27).
+const LARGE: &str = "docs/large.md";
+
+// SUB-3, DOC-27: a change of a large document that shows, by the agent or another program, comes
+// by the watch of the disk alone: the look sees the open document changed, and its view scans the
+// file again and counts the new line.
+#[tokio::test]
+async fn a_large_document_scans_again_when_the_watch_sees_a_change() {
+    let root = repo("flow-agent-large", &files());
+    let line = "- a line of a long document, long enough for its bytes to count fast\n";
+    let lines = (10 << 20) / line.len() + 100;
+    fs::write(root.join(LARGE), line.repeat(lines)).unwrap();
+    let mut a = App::new(common::config(&root)).unwrap();
+    a.freeze();
+    a.open_file(root.join(LARGE));
+    draw(&mut a, 160, 40);
+    until(
+        &mut a,
+        "the view counts the lines of the large document",
+        |a| query::docs(a).large_lines().is_some(),
+    )
+    .await;
+    let before = query::docs(&a).large_lines();
+    let mut file = fs::OpenOptions::new()
+        .append(true)
+        .open(root.join(LARGE))
+        .unwrap();
+    file.write_all(b"- the line of the agent\n").unwrap();
+    drop(file);
+    a.look();
+    until(&mut a, "the view counts the new line", |a| {
+        query::docs(a).large_lines() == before.map(|n| n + 1)
+    })
+    .await;
+    let _ = fs::remove_dir_all(&root);
+}
+
+// WRITE-11, UNDO-13: a change of the agent that no tool call reports, such as a command that
+// changes a file in the background, reaches write mode at the end of the turn: no look of the disk
+// and no focus brings it in this test, so the reload at the end of the turn alone does.
+#[tokio::test]
+async fn the_end_of_the_turn_brings_a_change_that_no_tool_call_reported() {
+    let (root, go, mut a) = gated("flow-agent-quiet");
+    at_the_gate(&mut a, "change the note quietly").await;
+    released(&go, "the mock agent changed the note", || {
+        disk(&root).contains(AGENT_LINE)
+    })
+    .await;
+    until(&mut a, "the end of the turn of the agent", |a| {
+        query::agent(a)
+            .threads()
+            .get(CHAT_KEY)
+            .is_some_and(|t| t.busy.is_none())
+    })
+    .await;
+    assert!(text(&a).contains(AGENT_LINE), "the change: {}", text(&a));
+    assert!(text(&a).ends_with("The paragraph. unsaved"), "{}", text(&a));
+    let _ = fs::remove_dir_all(&root);
+}
+
+// TICKET-1, TICKET-6: a load that the runtime holds back gives way to the load that the tool call
+// of the agent asks for: when the held load answers late, with a newer file, its answer changes
+// nothing; the next look brings the file.
+#[tokio::test]
+async fn a_held_load_that_answers_after_the_load_of_the_agent_changes_nothing() {
+    use zendo::core::app::{Cmd, Msg};
+    use zendo::core::docs::{self, library};
+    let (root, go, mut a) = gated("flow-agent-held");
+    fs::write(root.join(OTHER), "# Other\n").unwrap();
+    at_the_gate(&mut a, "rename the note").await;
+    let renamed = root.join(RENAMED);
+    released(&go, "the mock agent renamed the note", || renamed.exists()).await;
+    let at = a.now();
+    let held = a.commands_of(Msg::Focus(true), at);
+    assert!(
+        held.iter().any(|c| matches!(
+            c,
+            Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+        )),
+        "the focus asks for a load in write mode: {held:?}"
+    );
+    until(&mut a, "the tool call of the agent", |a| {
+        query::docs(a).edit_path() == Some(&renamed)
+    })
+    .await;
+    fs::write(&renamed, "# Flow\n\n- first\n- late\n\nThe paragraph.\n").unwrap();
+    a.perform_now(held);
+    assert!(
+        !text(&a).contains("- late"),
+        "the held load is old: {}",
+        text(&a)
+    );
+    assert!(text(&a).ends_with("The paragraph. unsaved"), "{}", text(&a));
+    a.look();
+    until(&mut a, "the next look brings the file", |a| {
+        text(a).contains("- late")
+    })
+    .await;
     let _ = fs::remove_dir_all(&root);
 }
