@@ -1,9 +1,9 @@
 use super::{Choice, Entry, Language, Path, choice, config_lines, set_choice};
 use crate::core::shared::lsp::entry::languages;
-use crate::test_folder;
 use std::collections::BTreeMap;
 use std::fs as std_fs;
 use std::os::unix::fs as unix_fs;
+use zendo_test_support::test_folder;
 
 fn rust(on: &[&str]) -> Language {
     let entry = Entry {

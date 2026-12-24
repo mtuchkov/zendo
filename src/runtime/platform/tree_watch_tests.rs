@@ -10,9 +10,6 @@ use crate::runtime::platform::sink::Sink;
 use crate::runtime::platform::tree_watch_hooks::{Gate, HOLDS};
 use crate::runtime::platform::tree_watcher::{Heard, Refused, Watcher};
 use crate::runtime::platform::tree_watching::{Told, Watching, Woke};
-use crate::test_folder;
-use crate::testing::waits::{WITHIN, wait_until};
-use crate::testing::within_three_runs_now;
 use std::fs::Permissions;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, mpsc as std_sync_mpsc};
@@ -20,6 +17,9 @@ use std::time::SystemTime;
 use std::{env, fs, thread, time};
 use tokio::sync::mpsc as tokio_sync_mpsc;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
+use zendo_test_support::test_folder;
+use zendo_test_support::testing::waits::{WITHIN, wait_until};
+use zendo_test_support::testing::within_three_runs_now;
 
 /// A folder of its own for a test, with its files; what an interrupted run left goes first.
 fn repo(name: &str, files: &[&str]) -> PathBuf {

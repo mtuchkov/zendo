@@ -21,9 +21,9 @@ use zendo::core::shared::board::{self as shared_board, FUSE, How};
 use zendo::core::shared::session;
 use zendo::core::{agent, app};
 use zendo::runtime::platform::{Driver as App, clock};
-use zendo::test_folder;
 use zendo::text::session_ids as ids;
 use zendo::{board as zendo_board, runtime};
+use zendo_test_support::test_folder;
 
 /// The folder of the board of a test: an interrupted earlier run leaves nothing behind.
 fn board_dir(name: &str) -> PathBuf {

@@ -3,9 +3,6 @@ use super::{
     CAP, Ended, FolderWatch, GAP, Heard, Path, PathBuf, QUIET, Told, changes, channel, refuse,
     told_of, wake,
 };
-use crate::test_folder;
-use crate::testing::waits::{WITHIN, wait_until};
-use crate::testing::{over, within_three_runs_now};
 use std::collections::VecDeque;
 use std::fs::{OpenOptions, Permissions};
 use std::os::unix::fs::symlink;
@@ -13,6 +10,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 use std::{fs, slice, thread};
+use zendo_test_support::test_folder;
+use zendo_test_support::testing::waits::{WITHIN, wait_until};
+use zendo_test_support::testing::{over, within_three_runs_now};
 
 fn folder(name: &str) -> PathBuf {
     let dir = test_folder::temp(&format!("zendo-folder-watch-{name}"));

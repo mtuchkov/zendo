@@ -241,6 +241,11 @@ path = "src/runtime/media"
 about = "The handler of the Media pillar in the runtime."
 
 [[entry]]
+path = "crates"
+about = "The member crates of the cargo workspace, one folder for each crate (ADR 0049). The root package stays the one that ships."
+claude = "A member crate has the version 0.0.0 and publish = false; only the root package has the version of zendo (ADR 0049)."
+
+[[entry]]
 path = "resources"
 label = "Resources"
 about = "Texts built into the binary: the project-structure.toml format and the instructions for Claude to repair it, to move notes and to consolidate them."

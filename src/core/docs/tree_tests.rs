@@ -4,14 +4,15 @@ use crate::core::shared::disk::StructureNow;
 use crate::core::shared::structure::Structure;
 use crate::core::shared::tree::View;
 use crate::core::shared::tree::{self, Made, Scanned, Want};
+use crate::keys;
 use crate::keys::{ListAct, PaneAct, TreeAct};
 use crate::text::field::Typed;
-use crate::{keys, test_folder};
 use ratatui::crossterm::event;
 use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
 use std::path::Path;
 use std::time::{Duration, Instant};
 use std::{env, fs};
+use zendo_test_support::test_folder;
 
 /// The files and the folders under `dir`, relative to `root`, without the hidden ones, as the walk
 /// of the runtime lists them for a repository with no ignore file. `runtime::platform::tree_tests`

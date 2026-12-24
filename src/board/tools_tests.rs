@@ -1,9 +1,9 @@
 use super::super::tests::{fresh, other};
 use super::{Ctx, Event, Out, Value, call};
 use crate::core::shared::board::How;
-use crate::testing::waits;
 use serde_json::json;
 use std::{fs, thread};
+use zendo_test_support::testing::waits;
 
 fn run(c: &Ctx, tool: &str, a: Value) -> Out {
     call(c, tool, &a).expect("a board tool")

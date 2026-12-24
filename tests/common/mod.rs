@@ -30,9 +30,9 @@ use zendo::keys::Pane;
 use zendo::runtime;
 use zendo::runtime::platform::{Driver as App, clock, disk_look};
 use zendo::setup::state::load as load_state;
-use zendo::test_folder;
 use zendo::text::session_ids as ids;
 use zendo::text::zendo_dir;
+use zendo_test_support::test_folder;
 
 /// The key of the chat thread of agent session `n`, from 0, as the agent, the board and the saved
 /// state name it: `(chat)`, then `(chat 2)` and on.

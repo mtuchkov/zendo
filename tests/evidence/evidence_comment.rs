@@ -8,7 +8,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::{env, fs};
-use zendo::test_folder;
+use zendo_test_support::test_folder;
 
 const SCRIPT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/.githooks/evidence-comment.sh");
 const WORKFLOW: &str = concat!(

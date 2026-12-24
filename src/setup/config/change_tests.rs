@@ -1,12 +1,12 @@
 use super::{change_file, left_backups, left_of};
 use crate::atomic;
-use crate::test_folder;
 use std::cell::RefCell;
 use std::fs;
 use std::fs::Permissions;
 use std::io::{Error, ErrorKind};
 use std::os::unix::fs::symlink;
 use std::path::PathBuf;
+use zendo_test_support::test_folder;
 
 /// A clean folder of the test `name` with a config file `text`, and its lock folder.
 fn config_with(name: &str, text: &str) -> (PathBuf, PathBuf) {

@@ -1,10 +1,10 @@
 use super::{Config, Loader, Mutex, Path, PathBuf, SyntaxDefinition, Syntaxes, build, build_from};
 use crate::runtime::machine::syntax_watch;
-use crate::test_folder;
-use crate::testing::waits;
 use crate::text::highlight::{Kind, generation, pieces};
 use std::sync::{TryLockError, mpsc};
 use std::{env, fs, thread};
+use zendo_test_support::test_folder;
+use zendo_test_support::testing::waits;
 
 // NOTE-21: a plugin file turns its language on, and the config turns on other languages by name.
 #[test]

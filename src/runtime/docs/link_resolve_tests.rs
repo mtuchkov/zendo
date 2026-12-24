@@ -1,9 +1,9 @@
 use super::{Bases, Opening, Path, PathBuf, find_file, resolve};
-use crate::test_folder;
 use crate::text::link_ref::links_at;
 use std::fs as std_fs;
 #[cfg(unix)]
 use std::os::unix::fs as unix_fs;
+use zendo_test_support::test_folder;
 
 /// A folder of this test, without what an earlier run left.
 fn scratch(name: &str) -> PathBuf {

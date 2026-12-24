@@ -1,13 +1,13 @@
 use super::{Ask, CodeKinds, Hit, Path, PathBuf, TextFiles, Worker, pages, read, search, walk};
 use crate::core::shared::find_grep::{DirAsk, Out};
 use crate::core::shared::find_rules::FindRules;
-use crate::test_folder;
-use crate::testing::waits;
 use crate::text::find_member::{DEFAULT_ID, shown_of};
 use std::panic::AssertUnwindSafe;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, mpsc};
 use std::{env, fs, iter, panic, slice, thread};
+use zendo_test_support::test_folder;
+use zendo_test_support::testing::waits;
 
 /// A folder of its own for each test, with the given files.
 fn dir(name: &str, files: &[(&str, &str)]) -> PathBuf {

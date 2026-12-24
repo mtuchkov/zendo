@@ -1,8 +1,8 @@
 //! The lane alone, with commands that the test holds.
 use super::{Arc, Cmd, Duration, Instant, Lane};
 use crate::core::app::Own;
-use crate::testing::waits::{Signal, WITHIN};
-use crate::testing::{over, within_three_runs_now};
+use zendo_test_support::testing::waits::{Signal, WITHIN};
+use zendo_test_support::testing::{over, within_three_runs_now};
 
 /// The commands of a lane that a test holds: each tells that it began, and waits until the test
 /// opens `go`, at most twice `WITHIN`.

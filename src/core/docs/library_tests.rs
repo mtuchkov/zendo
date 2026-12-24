@@ -6,12 +6,13 @@ use crate::core::shared;
 use crate::core::shared::disk::{Look, Seen, StructureNow};
 use crate::core::shared::{Changed, FileOp};
 use crate::core::times;
+use crate::keys;
 use crate::keys::{PaneAct, QuestionAct};
 use crate::text::note_hash;
-use crate::{keys, test_folder};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::{Duration, Instant, SystemTime};
 use std::{env, fs, path, slice};
+use zendo_test_support::test_folder;
 
 /// The action of a key in `pane` of the default keymap.
 fn action_of<A: PaneAct>(k: KeyEvent) -> Option<A> {

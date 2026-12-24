@@ -15,7 +15,7 @@ use zendo::core::shared::note::Note;
 use zendo::core::{app as core_app, docs, ui};
 use zendo::runtime::platform::{Driver as App, clock, perform};
 use zendo::setup::config::NotesRepo;
-use zendo::test_folder;
+use zendo_test_support::test_folder;
 
 const A: &str = "docs/a.md";
 const B: &str = "docs/b.md";

@@ -1,10 +1,10 @@
 use super::{Ctx, PROTOCOL, config_json, instructions, serve, serve_with};
 use crate::board::Journal;
-use crate::test_folder;
 use serde_json::{Value, json};
 use std::path::Path;
 use std::time::Duration;
 use std::{env, fs};
+use zendo_test_support::test_folder;
 
 /// The answers of the server to `lines`, as JSON.
 fn talk(session: usize, lines: &[Value]) -> Vec<Value> {

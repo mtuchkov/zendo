@@ -1,7 +1,7 @@
 use super::{cursor_span, spans, spans_at};
-use crate::testing;
 use std::slice;
 use std::time::{Duration, Instant};
+use zendo_test_support::testing;
 
 fn lines(s: &str) -> Vec<String> {
     s.lines().map(String::from).collect()

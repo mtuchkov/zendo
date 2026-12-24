@@ -7,7 +7,7 @@ use std::io::Read;
 use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 use std::fs::OpenOptions;
 use std::{env, fs, thread};
-use zendo::test_folder;
+use zendo_test_support::test_folder;
 
 /// What the terminal gets when a program leaves the alternate screen and lets the mouse go.
 const LEAVE_SCREEN: &str = "\x1b[?1049l";

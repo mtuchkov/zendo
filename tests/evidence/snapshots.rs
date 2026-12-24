@@ -26,10 +26,10 @@ use zendo::core::shared::lsp::position::Encoding;
 use zendo::core::shared::state;
 use zendo::core::{agent as core_agent, app, codenav};
 use zendo::runtime::platform::Driver as App;
-use zendo::test_folder;
 use zendo::text::editor::DateFormat;
 use zendo::text::fnv;
 use zendo::text::session_ids as ids;
+use zendo_test_support::test_folder;
 
 const NOTE: &str = "docs/notes/2026-11-20-a.md";
 const TEXT: &str = "# A note\n\nThe first paragraph of the note, with a [link](b.md) and some **bold** text.\n\nПо-русски: съешь же ещё этих мягких французских булок, да выпей *чаю*.\n\n- one item\n- another item\n\n```rust\nfn main() {}\n```\n";

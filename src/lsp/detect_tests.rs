@@ -1,9 +1,9 @@
 use super::{Bound, Language, Path, detected, detected_within};
 use crate::core::shared::lsp::entry::languages;
-use crate::test_folder;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
+use zendo_test_support::test_folder;
 
 /// A repository of its own for the test `name`, with the files `files` (path, text).
 fn repo(name: &str, files: &[(&str, &str)]) -> PathBuf {

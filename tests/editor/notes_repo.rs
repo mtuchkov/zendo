@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::{env, fs};
-use zendo::test_folder;
+use zendo_test_support::test_folder;
 
 fn git(dir: &Path, args: &[&str]) -> String {
     let out = Command::new("git")

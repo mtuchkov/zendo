@@ -3,11 +3,11 @@
 //! each run: a fixed seed, no clock, no file of the user. The shape of the transcript takes only
 //! numbers of that session (the counts and the sizes), no text of it.
 use crate::core::shared::agent::{Event, ToolInfo, ToolState};
-use crate::test_folder;
 use std::fs;
 use std::iter;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+use zendo_test_support::test_folder;
 
 /// A generator of numbers with a fixed seed (xorshift64).
 pub(super) struct Seeded(u64);

@@ -12,13 +12,13 @@ use crate::keys::Pane;
 use crate::runtime::agent::board_worker::JournalWorker;
 use crate::runtime::agent::perform_board;
 use crate::telemetry;
-use crate::test_folder;
-use crate::testing::waits;
 use crate::text::terminal;
 use std::sync::mpsc as std_sync_mpsc;
 use std::time::Instant;
 use std::{env, fs, iter, thread};
 use tokio::sync::mpsc as tokio_sync_mpsc;
+use zendo_test_support::test_folder;
+use zendo_test_support::testing::waits;
 
 /// A command of the worker of the find panel, as the docs group sends it.
 fn worker(ask: WorkerCmd) -> Cmd {

@@ -13,11 +13,12 @@ use crate::core::docs;
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::docs::{conflicts, library, writes};
 use crate::core::shared::FileRequest;
+use crate::runtime;
 use crate::runtime::platform::sink::Sink;
 use crate::runtime::platform::{clock, perform};
-use crate::testing::waits;
-use crate::{runtime, test_folder};
 use std::{fs, iter, thread};
+use zendo_test_support::test_folder;
+use zendo_test_support::testing::waits;
 
 /// The longest time that a test waits for a write.
 const LONG: Duration = waits::WITHIN;

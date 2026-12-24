@@ -16,7 +16,7 @@ use std::fs::Permissions;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::{env, fs, mem, thread};
 use zendo::telemetry;
-use zendo::test_folder;
+use zendo_test_support::test_folder;
 
 const NOTE: &str = "docs/notes/2026-11-20-a.md";
 

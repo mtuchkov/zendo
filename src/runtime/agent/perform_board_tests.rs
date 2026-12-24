@@ -4,10 +4,10 @@ use std::path::{Path, PathBuf};
 use super::{Ask, BoardAsk, Cursor, Journal, Link};
 use crate::board;
 use crate::core::shared::board::{self as shared_board, Event, How, Kind, Line};
-use crate::test_folder;
 use std::fs;
 use std::fs::OpenOptions;
 use std::io::Write;
+use zendo_test_support::test_folder;
 
 /// A clean folder for the journal of the test `name`.
 fn folder(name: &str) -> PathBuf {

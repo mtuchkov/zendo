@@ -5,11 +5,11 @@
 //! holder only for people to read: `zendo doctor` shows it.
 use super::{Duration, Instant, Path, PathBuf};
 use crate::setup::config;
-#[cfg(test)]
-use crate::testing::waits;
 use std::fs::{File, TryLockError};
 use std::io::Write;
 use std::{fs, process, thread};
+#[cfg(test)]
+use zendo_test_support::testing::waits;
 
 /// After this time without a change, a `.git/index.lock` is not git at work.
 const STALE_INDEX_LOCK: Duration = Duration::from_secs(60);

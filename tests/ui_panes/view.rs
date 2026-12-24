@@ -21,8 +21,8 @@ use zendo::core::shared::settings::Settings;
 use zendo::core::{app as core_app, docs, ui};
 use zendo::runtime;
 use zendo::runtime::platform::{Driver, clock};
-use zendo::test_folder;
 use zendo::text::decor::Decor;
+use zendo_test_support::test_folder;
 
 const A: &str = "docs/notes/2026-11-20-a.md";
 

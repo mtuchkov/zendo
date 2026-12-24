@@ -9,8 +9,8 @@ use crate::core::docs::tabs::{SessionMsg, whose};
 use crate::core::shared::settings::Settings;
 use crate::core::times;
 use crate::core::{app, docs};
-use crate::testing;
 use std::path::Path;
+use zendo_test_support::testing;
 
 // TABS-6, TABS-21, TABS-22: the key of a tab names its file with no `.` and no `name/..`: a path
 // that goes out of the repository through `..` is outside, one that stays in it is a path of it.

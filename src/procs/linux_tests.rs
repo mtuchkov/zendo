@@ -1,7 +1,7 @@
 use super::{leader_runs, start, tree, zombie};
-use crate::test_folder;
 use std::path::{Path, PathBuf};
 use std::{env, fs};
+use zendo_test_support::test_folder;
 
 /// A fake `/proc` in a folder of its own for `name`, with the leftovers of an earlier run removed.
 fn fake_proc(name: &str) -> PathBuf {

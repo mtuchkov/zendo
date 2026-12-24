@@ -19,7 +19,7 @@ use zendo::core::docs::editor;
 use zendo::core::docs::find::FindMode;
 use zendo::runtime::platform::Driver as App;
 use zendo::setup::config::NotesRepo;
-use zendo::test_folder;
+use zendo_test_support::test_folder;
 
 fn alt(a: &mut App, c: char) {
     a.on_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::ALT));

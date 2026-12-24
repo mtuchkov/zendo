@@ -3,14 +3,14 @@
 
 use super::{Journal, post_json};
 use crate::core::shared::board::{How, Kind, Msg, State};
-#[cfg(test)]
-use crate::testing::waits;
 use crate::text::session_ids as ids;
 use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::io::Write;
 use std::time::{Duration, Instant};
 use std::{io, thread};
+#[cfg(test)]
+use zendo_test_support::testing::waits;
 
 pub struct Watch {
     pub journal: Journal,

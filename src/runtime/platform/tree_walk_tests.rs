@@ -1,9 +1,9 @@
 use super::{BTreeMap, BTreeSet, Path, PathBuf, Scan, SystemTime, Walk, Walked, Want};
-use crate::test_folder;
 use proptest::prelude::{ProptestConfig, Strategy, prop, prop_assert_eq, prop_oneof, proptest};
 use proptest::test_runner::RngSeed;
 use std::fs::Permissions;
 use std::{env, fs};
+use zendo_test_support::test_folder;
 
 /// A folder of its own for a test, empty: what an interrupted run left goes first.
 fn folder(name: &str) -> PathBuf {

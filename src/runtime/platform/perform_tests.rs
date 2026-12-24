@@ -25,13 +25,13 @@ use crate::runtime::machine::perform_settings::keys_now;
 use crate::runtime::platform::clipboard;
 use crate::runtime::screen::perform_fonts;
 use crate::setup::config::layers;
-use crate::test_folder;
 use crate::text::loglet::Loglet;
 use crate::text::ot;
 use std::collections::BTreeMap;
 use std::fs::Permissions;
 use std::sync::mpsc;
 use std::{fs, io, process, thread};
+use zendo_test_support::test_folder;
 
 /// A clean folder for the files of the test `name`, in the folder of the test.
 fn folder(name: &str) -> PathBuf {

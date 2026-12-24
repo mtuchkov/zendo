@@ -14,7 +14,4 @@ pub mod session;
 pub mod setup;
 pub mod tea_demo;
 pub mod telemetry;
-pub mod test_folder;
-#[cfg(test)]
-pub(crate) mod testing;
 pub mod text;

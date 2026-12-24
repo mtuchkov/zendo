@@ -3,7 +3,6 @@ use super::{
     Arc, Backend, Buffer, Condvar, Duration, Frame, Given, Hold, Instant, Mutex, Position, Slot,
     Terminal, Write, Writer,
 };
-use crate::testing::waits::{WITHIN, wait_until};
 use ratatui::backend::{ClearType, TestBackend, WindowSize};
 use ratatui::buffer::Cell;
 use ratatui::layout::{Rect, Size};
@@ -12,6 +11,7 @@ use std::panic::AssertUnwindSafe;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::{io, mem, panic, thread};
+use zendo_test_support::testing::waits::{WITHIN, wait_until};
 
 fn frame(number: u64, shows: u64) -> Frame {
     Frame {

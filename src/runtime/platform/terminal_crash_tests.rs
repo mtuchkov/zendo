@@ -1,9 +1,9 @@
 //! The texts of the end by a panic, with no hook and no process (FAIL-10, FAIL-11, FAIL-12).
 use super::Crash;
 use crate::setup::state;
-use crate::test_folder;
 use std::path::Path;
 use std::{fs, io};
+use zendo_test_support::test_folder;
 
 fn crash() -> Crash {
     Crash {

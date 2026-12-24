@@ -1,10 +1,10 @@
 use super::{Op, bytes_scanned};
-use crate::testing;
 use proptest::prelude;
 use proptest::prelude::ProptestConfig;
 use proptest::test_runner::RngSeed;
 use std::env;
 use std::time::{Duration, Instant};
+use zendo_test_support::testing;
 
 fn ins(at: usize, s: &str, len: usize) -> Op {
     Op::diff(

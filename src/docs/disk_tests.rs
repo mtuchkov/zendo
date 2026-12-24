@@ -4,9 +4,9 @@ use super::{
 };
 use crate::atomic;
 use crate::docs::notes;
-use crate::test_folder;
-use crate::testing::waits;
 use std::{env, fs, io, process};
+use zendo_test_support::test_folder;
+use zendo_test_support::testing::waits;
 
 /// A repository of its own for a test, without what an earlier run left.
 fn repo(name: &str) -> PathBuf {

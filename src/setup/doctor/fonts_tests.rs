@@ -4,10 +4,10 @@ use super::{
 };
 use crate::setup::answers;
 use crate::setup::answers::Answers;
-use crate::test_folder;
 use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt;
 use std::{env, fs};
+use zendo_test_support::test_folder;
 
 fn folder(name: &str) -> PathBuf {
     let d = test_folder::own(

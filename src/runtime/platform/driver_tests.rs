@@ -1,6 +1,7 @@
 //! The start of the driver of the tests, and its quit with a terminal.
 use super::Driver;
 use super::steps::Terminal;
+use crate::atomic;
 use crate::core::app;
 use crate::core::app::SafeCmd;
 use crate::core::app::query;
@@ -14,10 +15,7 @@ use crate::core::screen::{status, tips};
 use crate::core::shared::FileRequest;
 use crate::setup::config;
 use crate::setup::state;
-use crate::test_folder::make_repo;
-use crate::testing::waits;
 use crate::text::terminal;
-use crate::{atomic, test_folder};
 use ratatui::backend::TestBackend;
 use ratatui::buffer;
 use ratatui::crossterm::event::{
@@ -28,6 +26,9 @@ use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::{fs, mem, thread};
+use zendo_test_support::test_folder;
+use zendo_test_support::test_folder::make_repo;
+use zendo_test_support::testing::waits;
 
 // WRITE-17, A3R-82, A3R-92: the driver of the tests reads the config and the keymap file at its start under
 // the folder of the locks of its context, in the folder of the test. While a second zendo holds a

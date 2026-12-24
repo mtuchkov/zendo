@@ -3,12 +3,12 @@ use crate::atomic;
 use crate::core::shared::setting::Setting;
 use crate::keys::Pane;
 use crate::setup::config::paths::json_config_to_toml;
-use crate::test_folder;
 #[cfg(unix)]
 use std::os::unix::fs as unix_fs;
 use std::path::PathBuf;
 use std::sync::mpsc;
 use std::{env, fs as std_fs, thread};
+use zendo_test_support::test_folder;
 
 // CODEXCLI-4: each profile names its agent and its command-line tool, and the names fill the
 // marks `{agent}` and `{cli}` of a text of the UI.

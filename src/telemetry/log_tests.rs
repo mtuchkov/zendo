@@ -1,6 +1,6 @@
 use super::{FILES, MAX_FILE, Path, PathBuf, Roll, append};
-use crate::test_folder;
 use std::{env, fs, io};
+use zendo_test_support::test_folder;
 
 fn dir(name: &str) -> PathBuf {
     let d = test_folder::own(

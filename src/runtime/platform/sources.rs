@@ -23,11 +23,11 @@ use crate::core::machine::syntax_ask;
 use crate::core::screen::status;
 use crate::core::shared::tree::{Scan, Scanned};
 use crate::runtime::machine::syntax_watch;
-#[cfg(test)]
-use crate::testing::waits::{self, Signal};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::thread;
+#[cfg(test)]
+use zendo_test_support::testing::waits::{self, Signal};
 
 /// What a source watches now; none: the subscription is gone, and the thread of the source ends.
 pub(in crate::runtime) type Watched<T> = Arc<Mutex<Option<T>>>;

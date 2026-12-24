@@ -10,8 +10,8 @@ use crate::core::shared::session;
 use crate::core::shared::settings::Settings;
 use crate::core::times;
 use crate::core::{agent, app as core_app};
-use crate::testing;
 use crate::text::answers;
+use zendo_test_support::testing;
 
 /// An app whose Codex config is not trusted, with a thread in agent sessions 0 to 2.
 fn app() -> App {

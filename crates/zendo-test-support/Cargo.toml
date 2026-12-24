@@ -1,0 +1,22 @@
+[package]
+name = "zendo-test-support"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.89"
+license = "Apache-2.0"
+publish = false
+
+# The support of the tests (ADR 0049): a dev-dependency of each crate of zendo, never a normal one.
+[dependencies]
+chrono = "0.4.45"
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+# The fifo of a test (`testing::waits::fifo`).
+rustix = { version = "1.1.6", features = ["fs"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# rustix makes no fifo on macOS: `mkfifo` of libc does.
+libc = "0.2"
+
+[lints]
+workspace = true

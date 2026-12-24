@@ -1,9 +1,9 @@
 use super::{Moved, Path, move_profiles, profile_file};
 use crate::atomic;
 use crate::setup::config::layers::load;
-use crate::test_folder;
 use std::fs;
 use std::path::PathBuf;
+use zendo_test_support::test_folder;
 
 /// A clean folder of the test `name` with a config file `config` and profile files `profiles`.
 fn files(name: &str, config: &str, profiles: &[(&str, &str)]) -> PathBuf {

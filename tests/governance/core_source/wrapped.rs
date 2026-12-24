@@ -91,15 +91,15 @@ fn a_wrapped_signature_of_a_draw_function_takes_mut_app() {
 #[test]
 fn a_wrapped_use_names_waits_with_a_new_name() {
     // CORE-4: rustfmt puts each name of a long `use` group on a line of its own.
-    let wrapped = "use crate::testing::{\n    other,\n    waits as w,\n};\n";
+    let wrapped = "use zendo_test_support::testing::{\n    other,\n    waits as w,\n};\n";
     assert_eq!(waits_renamed(wrapped), 1);
     assert_eq!(
-        waits_renamed("use crate::testing::{\n    waits\n        as w,\n};\n"),
+        waits_renamed("use zendo_test_support::testing::{\n    waits\n        as w,\n};\n"),
         1
     );
     assert_eq!(
         waits_renamed(
-            "use crate::testing::{other, waits as w};\nuse crate::testing::waits as v;\n"
+            "use zendo_test_support::testing::{other, waits as w};\nuse zendo_test_support::testing::waits as v;\n"
         ),
         2
     );

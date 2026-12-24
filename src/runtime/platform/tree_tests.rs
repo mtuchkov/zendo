@@ -3,10 +3,10 @@ use crate::core::shared::structure::Structure;
 use crate::core::shared::tree::{Kind, Made, Scan, Tree, View, Want};
 use crate::docs::structure::load;
 use crate::docs::tree::worktree as worktree_disk;
-use crate::test_folder;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 use std::{env, fs};
+use zendo_test_support::test_folder;
 
 /// A tree with the setting of `set`: the other fields are private.
 fn tree(set: impl FnOnce(&mut Tree)) -> Tree {

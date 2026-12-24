@@ -1,7 +1,7 @@
 //! The changes of a worktree as git tells them (FILES-83, FILES-87).
 use super::{Change, ChangeKind, Link, Path, changes, diff, parse, with_new};
-use crate::test_folder;
 use std::{env, fs, process};
+use zendo_test_support::test_folder;
 
 fn kinds(changes: &[Change]) -> Vec<(String, ChangeKind)> {
     changes

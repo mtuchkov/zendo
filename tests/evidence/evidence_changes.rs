@@ -10,7 +10,7 @@ use ratatui::layout::Rect;
 use ratatui::style::Style;
 use std::path::{Path, PathBuf};
 use std::{env, fs, process};
-use zendo::test_folder;
+use zendo_test_support::test_folder;
 
 /// A folder of the test, empty: an interrupted run left nothing in it.
 fn folder(name: &str) -> PathBuf {

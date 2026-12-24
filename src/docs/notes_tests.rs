@@ -1,6 +1,6 @@
 use super::{load_all, path_for};
-use crate::test_folder;
 use std::{env, fs};
+use zendo_test_support::test_folder;
 
 #[test]
 fn a_missing_notes_folder_is_not_created_on_load() {

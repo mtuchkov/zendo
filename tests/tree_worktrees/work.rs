@@ -20,7 +20,7 @@ use zendo::core::agent::{jobs, recaps};
 use zendo::core::docs::editor;
 use zendo::docs::delta;
 use zendo::runtime::platform::Driver as App;
-use zendo::test_folder;
+use zendo_test_support::test_folder;
 
 fn repo(name: &str) -> PathBuf {
     let d =

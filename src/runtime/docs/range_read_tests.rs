@@ -14,9 +14,6 @@ use crate::core::shared::FileRequest;
 use crate::core::times;
 use crate::core::{docs, ui};
 use crate::runtime::platform::{abort, executor, perform};
-use crate::test_folder;
-use crate::testing::waits;
-use crate::testing::waits::Signal;
 use crate::text::decor::Decor;
 use crate::text::windows;
 use crate::text::windows::{Kind, Read};
@@ -31,6 +28,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use std::{fs, iter, path, thread};
 use tokio::sync::mpsc;
+use zendo_test_support::test_folder;
+use zendo_test_support::testing::waits;
+use zendo_test_support::testing::waits::Signal;
 
 /// A folder of the test with the file `doc.md` that holds `text`.
 fn file_with(name: &str, text: &str) -> PathBuf {

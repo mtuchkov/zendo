@@ -625,8 +625,8 @@ fn the_writes_of_the_tests_into_the_model_are_the_baseline() {
 #[test]
 fn the_core_does_not_name_the_runtime() {
     // CORE-8, MSG-3: the clock of the runtime is one way back to a read of the time. The unit
-    // tests of the core count too: they take their time and their folders from `crate::testing`
-    // and `crate::test_folder`, and a test of the seam with the runtime lives in the runtime.
+    // tests of the core count too: they take their time and their folders from the crate
+    // `zendo_test_support`, and a test of the seam with the runtime lives in the runtime.
     let mut paths = Vec::new();
     CORE.iter()
         .for_each(|folder| files(Path::new(folder), true, &mut paths));

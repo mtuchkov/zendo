@@ -1,10 +1,10 @@
 use super::{
     Answers, CODEX_TRUST, FONT_RECIPE, PathBuf, fingerprint, mark_upgrade, take_upgrade_mark,
 };
-use crate::test_folder;
-use crate::testing::waits;
 use std::io::ErrorKind;
 use std::{env, fs, thread};
+use zendo_test_support::test_folder;
+use zendo_test_support::testing::waits;
 
 fn dir(name: &str) -> PathBuf {
     let d = test_folder::own(

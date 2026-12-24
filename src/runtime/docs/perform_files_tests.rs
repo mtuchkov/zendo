@@ -7,7 +7,6 @@ use crate::core::shared::disk::Source;
 use crate::runtime::platform::Driver;
 use crate::runtime::platform::clock;
 use crate::runtime::platform::machine;
-use crate::test_folder;
 use crate::text::decor::Highlight;
 use crate::text::select::Region;
 use ratatui::backend::TestBackend;
@@ -17,6 +16,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use std::{fs, io};
+use zendo_test_support::test_folder;
 
 /// The screen of `a`, 100 by 30, as one string.
 fn screen(a: &Driver) -> String {

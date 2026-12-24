@@ -4,8 +4,8 @@ use super::{
 };
 use crate::atomic;
 use crate::docs::structure;
-use crate::test_folder;
 use std::{env, fs, slice};
+use zendo_test_support::test_folder;
 
 fn repo(name: &str, dirs: &[&str], files: &[&str]) -> PathBuf {
     let d = test_folder::own(env::temp_dir().join(format!(

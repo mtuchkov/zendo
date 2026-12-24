@@ -18,9 +18,6 @@ use crate::core::{agent as core_agent, app, docs};
 use crate::keys;
 use crate::runtime::platform::digest;
 use crate::telemetry;
-use crate::test_folder;
-use crate::testing::waits::{Signal, WITHIN, wait_until};
-use crate::testing::{over, within_three_runs_now};
 use crate::text::markdown;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -28,6 +25,9 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::{env, fs, iter, thread};
 use tokio::time;
+use zendo_test_support::test_folder;
+use zendo_test_support::testing::waits::{Signal, WITHIN, wait_until};
+use zendo_test_support::testing::{over, within_three_runs_now};
 
 /// A write that answers with its text; a write whose text is `held:<key>`, and a read of the state
 /// of the root `<key>`, wait while the test holds `<key>` (`hold`). A read of the state answers

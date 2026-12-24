@@ -3,7 +3,6 @@
 use super::{Path, PathBuf, Permissions, Step, backup_of, disk, fs, in_place, io, is_backup};
 use crate::atomic;
 use crate::atomic::lock;
-use crate::test_folder;
 use rustix::process;
 use rustix::process::Gid;
 use std::os::unix::fs as unix_fs;
@@ -11,6 +10,7 @@ use std::os::unix::fs::MetadataExt;
 use std::os::unix::fs::PermissionsExt;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use zendo_test_support::test_folder;
 
 /// The folder of the files of the test `name`, and the folder of its lock files; an earlier run
 /// of the test leaves nothing.

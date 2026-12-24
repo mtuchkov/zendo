@@ -4,13 +4,13 @@
 use super::{Disk, Locked, Step, disk, fs, io};
 use crate::atomic;
 use crate::atomic::{lock, try_lock};
-use crate::test_folder;
 use std::os::unix::fs as unix_fs;
 use std::os::unix::fs::PermissionsExt;
 use std::panic;
 use std::panic::AssertUnwindSafe;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use zendo_test_support::test_folder;
 
 /// The folder of the files of the test `name`, and the folder of its lock files; an earlier run
 /// of the test leaves nothing.

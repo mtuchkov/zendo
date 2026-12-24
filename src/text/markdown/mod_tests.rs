@@ -3,13 +3,13 @@ use super::{
 };
 use crate::core::shared::theme;
 use crate::core::shared::theme::{THEMES, Theme};
-use crate::testing;
 use crate::text::code;
 use ratatui::style;
 use ratatui::style::Modifier;
 use ratatui::text::Line;
 use std::time::{Duration, Instant};
 use unicode_width::UnicodeWidthStr;
+use zendo_test_support::testing;
 
 fn text(l: &Line) -> String {
     l.spans.iter().map(|s| s.content.as_ref()).collect()

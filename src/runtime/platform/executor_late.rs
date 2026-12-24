@@ -6,8 +6,6 @@ use super::{Executor, send, unless_stopped};
 use crate::core::app;
 use crate::core::app::Cmd;
 use crate::runtime::platform::writer;
-#[cfg(test)]
-use crate::testing::waits;
 use std::path::PathBuf;
 use std::sync::{Arc, mpsc};
 #[cfg(test)]
@@ -18,6 +16,8 @@ use std::{iter, thread};
 use tokio::sync::mpsc::UnboundedReceiver;
 #[cfg(test)]
 use tokio::time;
+#[cfg(test)]
+use zendo_test_support::testing::waits;
 
 impl Executor {
     /// The documents of the writes that the lane held to the end of the exit, behind a command

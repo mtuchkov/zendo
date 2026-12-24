@@ -56,7 +56,7 @@
 "src/bin/" = { reason = "the mock programs of the tests", by_design = "2026-11-18" }
 "src/tea_demo/runtime/safe_file.rs" = { reason = "the files of the tea demo, in place with a backup (WRITE-8); the demo uses no zendo code (TEA-1)", by_design = "2026-12-13" }
 "src/tea_demo/runtime/telemetry.rs" = { reason = "the telemetry lines of the tea demo", by_design = "2026-12-13" }
-"src/test_folder.rs" = { reason = "the lock file of the folder of a test, in the folder of the locks of the checkout, which a second run of the test waits for", by_design = "2026-12-13" }
+"crates/zendo-test-support/src/test_folder.rs" = { reason = "the lock file of the folder of a test, in the folder of the locks of the checkout, which a second run of the test waits for", by_design = "2026-12-13" }
 "src/setup/sync/pull.rs" = { reason = "the mark of a pull of the notes sync in `.git/zendo/pulling`: each note that it wrote, appended after the write (B4B-100)", by_design = "2026-12-13" }
 "src/setup/sync/lock.rs" = { reason = "the lock file of the notes sync, `~/.zendo/notes-sync.lock`, with the pid and the folder of its holder (NOTESREP-15)", by_design = "2026-12-13" }
 "src/setup/sync/mirror.rs" = { reason = "the stage of the sync of the notes in `.git/zendo/stage`: copies of the notes that only git reads, so that no git reads a note that a write changes in place (B4B-1)", by_design = "2026-12-13" }
@@ -77,7 +77,7 @@
 "src/session/stops.rs" = { calls = ["rustix::process::Pid", "rustix::process::Signal", "rustix::process::getsid", "rustix::process::kill_process", "rustix::process::kill_process_group", "rustix::termios::tcgetpgrp"], reason = "the signals to the processes of a session and the group of its terminal", by_design = "2026-12-13" }
 "src/session/teller.rs" = { calls = ["rustix::termios::tcgetpgrp"], reason = "the foreground group of the terminal of a session", by_design = "2026-12-13" }
 "src/setup/config/change.rs" = { calls = ["rustix::fs::Access", "rustix::fs::AtFlags", "rustix::fs::CWD", "rustix::fs::accessat", "rustix::io::Errno"], reason = "the check of the access of the user to a folder (A3R-14)", by_design = "2026-12-13" }
-"src/testing/waits.rs" = { calls = ["libc::mkfifo", "rustix::fs::CWD", "rustix::fs::Mode", "rustix::fs::mkfifoat"], reason = "a fifo of a unit test in the folder of the test, where another thread or process waits", by_design = "2026-12-13" }
+"crates/zendo-test-support/src/testing/waits.rs" = { calls = ["libc::mkfifo", "rustix::fs::CWD", "rustix::fs::Mode", "rustix::fs::mkfifoat"], reason = "a fifo of a unit test in the folder of the test, where another thread or process waits", by_design = "2026-12-13" }
 
 # The files of src that write a file by a temporary file and a rename (tests/governance/
 # user_data_writes.rs, ADR 0029, approved by the user on 2026-11-29: user data is written in

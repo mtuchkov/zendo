@@ -5,12 +5,12 @@
 //! such as the end of a write, adds only its `update`. The write of the frame is a measurement of
 //! its own (FRAME-5).
 #[cfg(test)]
-use crate::testing;
-#[cfg(test)]
 use std::cell;
 use std::collections::BTreeMap;
 use std::mem;
 use std::time::{Duration, Instant};
+#[cfg(test)]
+use zendo_test_support::testing;
 
 /// The budget of one cycle (BUDGET-1).
 pub const BUDGET: Duration = Duration::from_millis(8);

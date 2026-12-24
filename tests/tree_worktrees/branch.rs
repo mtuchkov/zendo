@@ -15,7 +15,7 @@ use zendo::core::docs::editor::read;
 use zendo::core::shared::state::Recap;
 use zendo::core::shared::tree::View;
 use zendo::runtime::platform::{Driver as App, clock};
-use zendo::test_folder;
+use zendo_test_support::test_folder;
 
 /// Run git in `dir`, as a test user.
 fn git(dir: &Path, args: &[&str]) {

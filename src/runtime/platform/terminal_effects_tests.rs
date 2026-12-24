@@ -8,12 +8,12 @@ use crate::core::screen::look::fonts;
 use crate::core::screen::{copies, look, pointer};
 use crate::runtime::platform::Executor;
 use crate::runtime::platform::perform::Context;
-use crate::testing::waits;
 use crate::text::select::{Region, Selection};
 use ratatui::layout::Rect;
 use std::fs;
 use std::path::{Path, PathBuf};
 use tokio::time;
+use zendo_test_support::testing::waits;
 
 /// Answers with the command that came to a thread of the executor.
 fn names(command: Cmd, _: &Context) -> Vec<Msg> {

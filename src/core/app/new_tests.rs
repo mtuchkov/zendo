@@ -10,9 +10,9 @@ use crate::core::shared::settings::Settings;
 use crate::core::shared::state::State;
 use crate::core::times;
 use crate::core::{agent as core_agent, docs};
-use crate::testing;
 use crate::text::session_ids as ids;
 use std::path::Path;
+use zendo_test_support::testing;
 
 /// The model of a unit test: the start of a run with the default config, now.
 pub(crate) fn app() -> App {

@@ -35,7 +35,7 @@ use crate::runtime::platform::{Executor, clock};
 use crate::runtime::platform::{budget, syntax_load};
 use crate::setup::config;
 use crate::setup::config::layers;
-use crate::{runtime, telemetry, test_folder, testing};
+use crate::{runtime, telemetry};
 use ratatui::backend::TestBackend;
 use reference::{Bound, Verdict, bound, change, listed};
 use serde_json::Value;
@@ -49,6 +49,8 @@ use std::{env, fs, io, panic, process, thread};
 use tokio::sync::mpsc;
 use tokio::{task, time};
 use user::{Frames, HEIGHT, Step, User, WIDTH, Watched};
+use zendo_test_support::test_folder;
+use zendo_test_support::testing;
 
 #[path = "terminal_perf_data_tests.rs"]
 mod data;

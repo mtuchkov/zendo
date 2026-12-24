@@ -21,7 +21,7 @@ use crate::runtime::platform::frames::Hold;
 use crate::runtime::platform::perform::Context;
 use crate::runtime::platform::syntax_load;
 use crate::setup::config::{self, layers};
-use crate::{atomic, runtime, telemetry, test_folder};
+use crate::{atomic, runtime, telemetry};
 use ratatui::backend::{Backend, ClearType, TestBackend, WindowSize};
 use ratatui::buffer::Cell;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -31,6 +31,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::{env, fs, io, process, thread};
 use tokio::{task, time};
+use zendo_test_support::test_folder;
 
 const WIDTH: u16 = 120;
 const HEIGHT: u16 = 40;

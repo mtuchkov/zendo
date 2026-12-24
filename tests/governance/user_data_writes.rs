@@ -275,11 +275,20 @@ fn may_write(text: &str) -> bool {
     writes(text, &WRITES, &WRITE_IMPORTS)
 }
 
-/// The files of `src`, by their path from the root of the crate, with their text.
+/// The files of `src` and of `src` of each crate of `crates/` (ADR 0049), by their path from the
+/// root of the repository, with their text.
 fn source_texts() -> Vec<(String, String)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut files = Vec::new();
     sources(&root.join("src"), &mut files);
+    let crates = fs::read_dir(root.join("crates"))
+        .into_iter()
+        .flatten()
+        .flatten();
+    crates
+        .map(|krate| krate.path().join("src"))
+        .filter(|src| src.is_dir())
+        .for_each(|src| sources(&src, &mut files));
     let mut out: Vec<(String, String)> = files
         .iter()
         .map(|p| {

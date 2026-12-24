@@ -1,8 +1,8 @@
 use super::{BTreeMap, Fix, Out, PathBuf, ask, codex_hooks};
 use crate::setup::answers::{Answers, CODEX_TRUST};
 use crate::setup::codex_trust;
-use crate::test_folder;
 use std::{env, fs};
+use zendo_test_support::test_folder;
 
 /// A Codex home of its own for a test, with a folder of locks; an earlier run leaves nothing.
 fn home(name: &str) -> (PathBuf, BTreeMap<String, String>) {

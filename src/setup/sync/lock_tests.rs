@@ -1,9 +1,9 @@
 use super::{Duration, Instant, PathBuf, SyncLock, holder, stale_index_lock};
-use crate::test_folder;
-use crate::testing;
-use crate::testing::waits;
 use std::time::SystemTime;
 use std::{env, fs, process};
+use zendo_test_support::test_folder;
+use zendo_test_support::testing;
+use zendo_test_support::testing::waits;
 
 fn fresh(name: &str) -> PathBuf {
     let base =

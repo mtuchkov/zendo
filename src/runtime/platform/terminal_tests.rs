@@ -27,7 +27,6 @@ use crate::runtime::platform::sink::Sink;
 use crate::setup::sync;
 use crate::setup::sync::Syncer;
 use crate::telemetry;
-use crate::test_folder;
 use ratatui::backend::{Backend, ClearType, TestBackend, WindowSize};
 use ratatui::buffer::{Buffer, Cell};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -40,6 +39,7 @@ use std::sync::{Arc, Mutex, mpsc as sync_mpsc};
 use std::{fs, io, mem, panic, process, thread};
 use tokio::sync::oneshot;
 use tokio::{task, time};
+use zendo_test_support::test_folder;
 
 /// A service or a disk of a test that never answers in the time of a test: it answers only after
 /// twice the deadline of a loop that ends, so that a loop that waited for it ends late and fails
@@ -120,8 +120,8 @@ pub(super) fn quit_key() -> Input {
 }
 
 /// The waits of the tests, shared with the other tests of the crate.
-pub(super) use crate::testing::waits::{WITHIN, wait_until, wait_until_telling};
-pub(super) use crate::testing::within_three_runs;
+pub(super) use zendo_test_support::testing::waits::{WITHIN, wait_until, wait_until_telling};
+pub(super) use zendo_test_support::testing::within_three_runs;
 
 /// The longest time of a run of the loop with a write that never ends: one limit of the exit, and
 /// the work of the loop.

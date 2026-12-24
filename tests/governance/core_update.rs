@@ -15,7 +15,7 @@ use std::{env, fs, iter};
 use syn::ext::IdentExt;
 use syn::visit;
 use syn::visit::Visit;
-use zendo::test_folder;
+use zendo_test_support::test_folder;
 
 #[path = "core_update/cells.rs"]
 pub(crate) mod cells;

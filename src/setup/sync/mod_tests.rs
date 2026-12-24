@@ -3,12 +3,12 @@ use super::{
     Syncer, Worker, clean_name, commit_in, git, location_dir, locations, normalize_origin, prepare,
     pull_push_in,
 };
-use crate::test_folder;
-use crate::testing;
-use crate::testing::waits;
 #[cfg(unix)]
 use std::os::unix::fs as unix_fs;
 use std::{env, fs as std_fs, process};
+use zendo_test_support::test_folder;
+use zendo_test_support::testing;
+use zendo_test_support::testing::waits;
 
 #[test]
 fn origins_from_every_url_form_match() {

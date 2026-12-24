@@ -4,11 +4,11 @@ use super::user::User;
 use crate::atomic;
 use crate::core::app::Msg;
 use crate::core::shared::agent::Event;
-use crate::testing::waits;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 use std::fs;
 use std::path::Path;
 use std::time::Instant;
+use zendo_test_support::testing::waits;
 
 /// The pages of a run of page down, and then of page up.
 const PAGES: usize = 200;

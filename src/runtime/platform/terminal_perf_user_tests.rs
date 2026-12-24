@@ -4,7 +4,6 @@
 //! of the test, which keeps the text of its last frames.
 use super::super::Input;
 use crate::core::app::Msg;
-use crate::testing::waits::WITHIN;
 use chrono::{DateTime, Utc};
 use ratatui::backend::{Backend, ClearType, TestBackend, WindowSize};
 use ratatui::buffer::Cell;
@@ -17,6 +16,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use std::{hint, thread};
 use tokio::sync::mpsc::UnboundedSender;
+use zendo_test_support::testing::waits::WITHIN;
 
 /// The size of the terminal of the test.
 pub(super) const WIDTH: u16 = 120;

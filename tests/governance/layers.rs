@@ -5,10 +5,10 @@
 //! its future crate, and a path may point only down. Base (`core::shared`, `text` with the cache of
 //! the view, `keys`) uses nothing above it; the core (`core`, `responsiveness`) uses base; the
 //! runtime (the IO and the libraries) uses the core and base; the root (`main`, `lib.rs`, the
-//! mocks, `setup::doctor`) uses all. The helpers of the tests (`test_folder`, `testing`) use
-//! nothing of zendo, and every layer may use them; the demo is a world of its own. The paths are
-//! read as `tea_demo_source` reads them: from the syntax, in a `use`, in the code and in a macro,
-//! also in a test, which moves up to the layer that it uses.
+//! mocks, `setup::doctor`) uses all. The helpers of the tests are the crate `zendo-test-support`,
+//! which every layer may use; the demo is a world of its own. The paths are read as
+//! `tea_demo_source` reads them: from the syntax, in a `use`, in the code and in a macro, also in a
+//! test, which moves up to the layer that it uses.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -21,8 +21,6 @@ use crate::tea_demo_source::{Named, crates, named_in_text};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Layer {
-    /// The helpers of the tests, the future `zendo-test-support`.
-    Support,
     Base,
     Core,
     Runtime,
@@ -32,9 +30,7 @@ enum Layer {
 }
 
 /// The layer of each module, by its path from the crate; the longest prefix wins.
-const LAYERS: [(&str, Layer); 22] = [
-    ("crate::test_folder", Layer::Support),
-    ("crate::testing", Layer::Support),
+const LAYERS: [(&str, Layer); 20] = [
     ("crate::text", Layer::Base),
     ("crate::keys", Layer::Base),
     ("crate::core::shared", Layer::Base),
@@ -78,7 +74,7 @@ fn may_use(from: Layer, to: Layer) -> bool {
     match (from, to) {
         (Layer::Root, _) => true,
         (Layer::Demo, _) | (_, Layer::Demo) => from == to,
-        _ => to <= from || to == Layer::Support,
+        _ => to <= from,
     }
 }
 

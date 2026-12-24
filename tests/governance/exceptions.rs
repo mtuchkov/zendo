@@ -11,7 +11,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::{env, fs};
-use zendo::test_folder;
+use zendo_test_support::test_folder;
 
 /// The baseline of the named lists that hold no number.
 pub const LISTS: &str = "tests/lists-baseline.toml";

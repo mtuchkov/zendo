@@ -1,7 +1,7 @@
 //! The lines that an annotation follows through a change (DOC-19).
 use super::{Mark, follow_all, increasing};
-use crate::testing;
 use std::time::{Duration, Instant};
+use zendo_test_support::testing;
 
 fn lines(texts: &[&str]) -> Vec<(String, Mark)> {
     texts.iter().map(|t| (t.to_string(), Mark::None)).collect()

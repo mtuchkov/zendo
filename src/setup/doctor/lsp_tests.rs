@@ -1,10 +1,11 @@
 use super::{Asker, Out, Path, PathBuf, Place, check_lsp, fix_lsp, found, init_lsp};
+use crate::lsp;
 use crate::lsp::Server;
 use crate::setup::config::{UserConfig, layers, repo_file};
 use crate::setup::doctor::lsp_ask::ask;
-use crate::{lsp, test_folder};
 use std::cell::RefCell;
 use std::fs;
+use zendo_test_support::test_folder;
 
 /// The programs of a test: what the check of the server finds, the install ends well or not, and
 /// the commands that ran.

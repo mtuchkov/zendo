@@ -2,11 +2,11 @@ use super::{
     AgentEnv, Command, Owner, Path, PathBuf, Terminal, Trust, UserConfig, run_env, untrusted,
 };
 use crate::atomic;
-use crate::test_folder;
 #[cfg(not(target_os = "macos"))]
 use std::ffi::OsStr;
 use std::os::unix::fs as unix_fs;
 use std::{env, fs as std_fs};
+use zendo_test_support::test_folder;
 
 /// A clean folder of the test `name`: what an interrupted run left goes first.
 fn fresh(name: &str) -> PathBuf {

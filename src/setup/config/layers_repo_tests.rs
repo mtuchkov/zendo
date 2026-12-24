@@ -4,8 +4,8 @@ use super::super::repo_file::hash;
 use super::super::trust::{Command, Owner, run_env};
 use super::super::{AgentEnv, UserConfig};
 use super::{Layered, Origin, Path, PathBuf, Use, load_in};
-use crate::test_folder;
 use std::{env, fs};
+use zendo_test_support::test_folder;
 
 /// A clean folder of the test `name`, with the folder of zendo in the home folder `home`: what an
 /// interrupted run left goes first. It is outside every repository.

@@ -300,8 +300,9 @@ WHERE a decision needs the state of several components, the agent shall use a pa
     the state that holds the thing back, such as a held lock or a thread that waits at a known
     point, or count the steps.
   - IF a test polls a condition with a short sleep between tries, THEN its deadline shall be far
-    above the normal time of the condition (30 s, `WITHIN` of `src/testing/waits.rs` and
-    `tests/common/waits.rs`), and its failure shall name what it waited for.
+    above the normal time of the condition (30 s, `WITHIN` of
+    `crates/zendo-test-support/src/testing/waits.rs` and `tests/common/waits.rs`), and its failure
+    shall name what it waited for.
   - WHERE a test checks a bound on the time of a run, the test shall run the timed work at most
     three times, one after the other, and shall pass at the first run within the bound.
 - The agent shall verify each change with `cargo clippy --all-targets -- -D warnings && cargo nextest run && cargo test --doc`.

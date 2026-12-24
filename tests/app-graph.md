@@ -355,7 +355,6 @@ The 20 types with the largest fan-out.
 | `keys` | 1.00 | 52 | 52 |  |
 | `repo` | 1.00 | 1 | 1 |  |
 | `tea_demo` | 1.00 | 338 | 338 |  |
-| `test_folder` | 1.00 | 1 | 1 |  |
 
 ## Cohesion of the components of `src/core`
 
@@ -1189,7 +1188,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `tea_demo::core::status_bar` | 1.00 | 5 | 5 |  |
 | `tea_demo::core::ui` | 1.00 | 1 | 1 |  |
 | `telemetry::log` | 1.00 | 2 | 2 |  |
-| `test_folder` | 1.00 | 1 | 1 |  |
 | `text::align` | 1.00 | 2 | 2 |  |
 | `text::boxtable` | 1.00 | 3 | 3 |  |
 | `text::editor::date` | 1.00 | 3 | 3 |  |
@@ -4615,6 +4613,7 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `external_programs.src/setup/fonts/remote.rs` (by design 2026-11-20)
 - `external_programs.src/setup/sync/git.rs` (by design 2026-11-20)
 - `external_programs.src/setup/sync/mod.rs` (by design 2026-11-20)
+- `own_writes.crates/zendo-test-support/src/test_folder.rs` (by design 2026-12-13)
 - `own_writes.src/agent/acp.rs` (by design 2026-11-18)
 - `own_writes.src/atomic.rs` (by design 2026-11-18)
 - `own_writes.src/atomic/in_place.rs` (by design 2026-12-13)
@@ -4636,7 +4635,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `own_writes.src/tea_demo/runtime/telemetry.rs` (by design 2026-12-13)
 - `own_writes.src/tea_demo/runtime/test_folder.rs` (by design 2026-12-13)
 - `own_writes.src/telemetry/log.rs` (by design 2026-12-13)
-- `own_writes.src/test_folder.rs` (by design 2026-12-13)
 - `rename_writes.src/atomic.rs` (by design 2026-11-29)
 - `rename_writes.src/atomic/backup.rs` (by design 2026-11-29)
 - `rename_writes.src/board/beats.rs` (by design 2026-11-29)
@@ -4647,6 +4645,7 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `rename_writes.src/setup/doctor/fix.rs` (by design 2026-11-29)
 - `rename_writes.src/setup/fonts/install.rs` (by design 2026-11-29)
 - `rename_writes.src/setup/sync/` (by design 2026-12-13)
+- `system_calls.crates/zendo-test-support/src/testing/waits.rs` (by design 2026-12-13)
 - `system_calls.src/bin/zendo-mock-panic/main.rs` (by design 2026-12-13)
 - `system_calls.src/board/mod.rs` (by design 2026-12-13)
 - `system_calls.src/procs/macos.rs` (by design 2026-12-13)
@@ -4657,4 +4656,3 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `system_calls.src/session/stops.rs` (by design 2026-12-13)
 - `system_calls.src/session/teller.rs` (by design 2026-12-13)
 - `system_calls.src/setup/config/change.rs` (by design 2026-12-13)
-- `system_calls.src/testing/waits.rs` (by design 2026-12-13)

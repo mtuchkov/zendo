@@ -114,10 +114,9 @@ const BASELINE: &str = "tests/graph-baseline.toml";
 
 /// The modules of `src/` that do IO (CORE-1), each a top module or a module in one: they read or
 /// write files, start processes, talk to the network or play sound. `atomic` writes the files of
-/// the user, `repo` reads the files of git, `test_folder` makes and locks the folders of the tests,
-/// and `mcp` serves the tools of the agent on its streams. `text` does no IO (`core_source.rs`
+/// the user, `repo` reads the files of git, and `mcp` serves the tools of the agent on its streams. `text` does no IO (`core_source.rs`
 /// checks it): the programs of the clipboard run in `runtime::platform::clipboard`.
-const IO: [&str; 13] = [
+const IO: [&str; 12] = [
     "runtime",
     "docs",
     "lsp",
@@ -129,7 +128,6 @@ const IO: [&str; 13] = [
     "telemetry",
     "atomic",
     "repo",
-    "test_folder",
     "mcp",
 ];
 

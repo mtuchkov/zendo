@@ -3,10 +3,11 @@ use super::{AtKey, Attachment, Composer, PathBuf};
 use crate::core::app::DELTA_QUESTION;
 use crate::core::shared::agent::Command;
 use crate::core::shared::history::{SavedChip, Sent};
+use crate::keys;
 use crate::keys::{ChatAct, GlobalAct};
-use crate::{keys, test_folder};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::{env, fs};
+use zendo_test_support::test_folder;
 
 fn key(code: KeyCode) -> KeyEvent {
     KeyEvent::new(code, KeyModifiers::NONE)

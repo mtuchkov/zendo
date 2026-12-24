@@ -3,10 +3,10 @@ use super::{Copier, Copying};
 use crate::core::app::Msg;
 use crate::core::screen::copies;
 use crate::runtime::platform::sink::Sink;
-use crate::testing::waits;
 use std::sync::mpsc;
 use tokio::sync::mpsc::unbounded_channel;
 use tokio::time;
+use zendo_test_support::testing::waits;
 
 // PANES-69, COMMAND-8: the worker takes the copies in their order: a copy that comes while the one
 // before it runs waits for it, so the tool gets the last copy last; each answer goes to the sink.

@@ -2,12 +2,13 @@
 //! each file gives its text as it ends, and a read that hangs costs one thread, not one per answer.
 
 use super::{Arc, Disk, Duration, Path, PathBuf};
-use crate::testing::waits::{Signal, WITHIN};
-use crate::{test_folder, testing};
 use std::fs;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 use tokio::time;
+use zendo_test_support::test_folder;
+use zendo_test_support::testing;
+use zendo_test_support::testing::waits::{Signal, WITHIN};
 
 /// The read of `slow.rs` of a test reader hangs until the test opens `gate`, as on a mount that does
 /// not answer; every other file is `éx` at once. A test that never opens it ends: the read waits at

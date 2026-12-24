@@ -1,7 +1,7 @@
 use super::settings;
-use crate::test_folder;
 use std::process::Stdio;
 use std::{env, fs, process};
+use zendo_test_support::test_folder;
 
 /// The command of the message hook of `event` in the settings.
 fn message_hook(event: &str) -> Option<String> {

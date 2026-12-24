@@ -23,9 +23,9 @@ use zendo::core::shared::agent::Event;
 use zendo::core::shared::session::Command;
 use zendo::runtime::platform::{Driver as App, clock};
 use zendo::setup::config::{self, AgentEnv, UserConfig};
-use zendo::test_folder;
 use zendo::text::terminal;
 use zendo::text::zendo_dir;
+use zendo_test_support::test_folder;
 
 /// A clean folder of the test `name`: what an interrupted run left goes first.
 fn fresh(name: &str) -> PathBuf {

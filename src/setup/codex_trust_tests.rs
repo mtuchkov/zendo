@@ -1,8 +1,8 @@
 use super::{is_trusted, record, state, state_with, trusts, with_trust};
-use crate::test_folder;
 use crate::text::codex_hooks;
 use std::path::PathBuf;
 use std::{env, fs};
+use zendo_test_support::test_folder;
 
 /// A folder of its own for a test, with a folder of locks; an earlier run leaves nothing.
 fn dir(name: &str) -> PathBuf {

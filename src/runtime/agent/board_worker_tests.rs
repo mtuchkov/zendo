@@ -10,10 +10,10 @@ use crate::core::agent::board_link::{BoardAsk, Cmd as Ask, Msg as Link};
 use crate::core::app::Msg;
 use crate::core::shared::board::{self as shared_board, Event, Kind, Line};
 use crate::runtime::platform::sink::Sink;
-use crate::test_folder;
-use crate::testing::waits::WITHIN;
 use std::time::Instant;
 use std::{fs, mem, process};
+use zendo_test_support::test_folder;
+use zendo_test_support::testing::waits::WITHIN;
 
 /// A clean folder for the journal of the test `name`.
 fn folder(name: &str) -> PathBuf {

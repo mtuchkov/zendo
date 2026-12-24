@@ -48,8 +48,8 @@ graph_core_cross_edges = 631
 graph_split_structs = 55
 
 # Distinct pairs (A, B) of any kind from src/core into the modules that do IO: runtime, docs,
-# lsp, agent, setup, session, board, procs, telemetry, atomic, repo, test_folder,
-# text::clipboard and mcp (CORE-1). Phase 3 of the structural refactor drove it to 0.
+# lsp, agent, setup, session, board, procs, telemetry, atomic, repo and mcp (CORE-1). Phase 3 of
+# the structural refactor drove it to 0.
 # A key leaves a baseline at 0 (.githooks/baseline-check.sh): the line goes after the merge.
 graph_core_to_io = 0
 

@@ -1,6 +1,6 @@
 use super::{Build, PathBuf, build, live};
-use crate::test_folder;
 use std::{env, fs};
+use zendo_test_support::test_folder;
 
 /// A folder of its own for a test; an earlier run of the test leaves nothing.
 fn dir(name: &str) -> PathBuf {

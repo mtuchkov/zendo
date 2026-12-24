@@ -1,7 +1,7 @@
 use super::{io, meet_halfway, update};
-use crate::test_folder;
 use std::fs;
 use std::path::PathBuf;
+use zendo_test_support::test_folder;
 
 /// A clean folder of the test `name`, with its lock folder: what an interrupted run left goes first.
 fn fresh(name: &str) -> (PathBuf, PathBuf) {

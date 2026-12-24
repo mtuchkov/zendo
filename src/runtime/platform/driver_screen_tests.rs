@@ -6,11 +6,11 @@ use crate::core::app::new::tests;
 use crate::core::docs::{PlainMsg, WorkPlain};
 use crate::core::shared::state::Recap;
 use crate::runtime::platform::clock;
-use crate::test_folder;
 use crate::text::markdown;
 use ratatui::backend::TestBackend;
 use ratatui::buffer;
 use std::fs;
+use zendo_test_support::test_folder;
 
 // VIEW-4, ASYNC-4 (S81-72, S81-83): the view calls no renderer: a draw of a large markdown note,
 // of a code file and of the delta pane of the note shows the rows that `update` and its commands

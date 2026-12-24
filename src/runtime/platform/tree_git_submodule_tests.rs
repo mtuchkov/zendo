@@ -2,8 +2,8 @@
 use super::super::tree_git::{changes, diff};
 use super::{Change, GITLINK, Path, PathBuf, changes_at, holder};
 use crate::core::shared::tree::ChangeKind;
-use crate::test_folder;
 use std::{env, fs, process};
+use zendo_test_support::test_folder;
 
 fn git(dir: &Path, args: &[&str]) {
     let out = process::Command::new("git")

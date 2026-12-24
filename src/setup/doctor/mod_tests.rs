@@ -10,11 +10,11 @@ use crate::setup::doctor::upgrade::same_commit;
 use crate::setup::doctor::version::help_version_for;
 use crate::setup::doctor::version::version_line_in;
 use crate::setup::{config as setup_config, sync};
-use crate::test_folder;
 use std::fs::Permissions;
 use std::process::Stdio;
 use std::{env, fs, path, process};
 use tokio::runtime::Builder;
+use zendo_test_support::test_folder;
 
 #[test]
 fn npm_errors_keep_the_reason_and_the_log() {

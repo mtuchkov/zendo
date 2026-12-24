@@ -2,8 +2,6 @@
 use super::{Change, Cli, Sessions, stops};
 use crate::core::shared::session::News;
 use crate::procs;
-use crate::test_folder;
-use crate::testing::waits;
 use crate::text::terminal::shell;
 use rustix::process as rustix_process;
 use rustix::process::{Pid, Signal};
@@ -15,6 +13,8 @@ use std::time::Duration;
 use std::{env, fs, io, process as std_process, thread, time as std_time};
 use tokio::sync::Notify;
 use tokio::time as tokio_time;
+use zendo_test_support::test_folder;
+use zendo_test_support::testing::waits;
 
 /// A clean folder of the test `name`.
 fn folder(name: &str) -> PathBuf {

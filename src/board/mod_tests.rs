@@ -1,10 +1,10 @@
 use super::{Beat, Journal, PathBuf, dir_of, journal, proc_alive, proc_start, repo_of, tools};
 use crate::core::shared::board::How;
-use crate::test_folder;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
 use std::time::Duration;
 use std::{env, fs, process, thread};
+use zendo_test_support::test_folder;
 
 /// A journal and a context of session `s` in a folder of the test; repository `/r`.
 pub(crate) fn ctx(name: &str, s: usize) -> tools::Ctx {

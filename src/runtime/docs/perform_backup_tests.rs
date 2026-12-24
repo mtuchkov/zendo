@@ -8,8 +8,8 @@ use crate::core::docs::conflicts::{Cmd as BackupCmd, Found, Side, Version, Versi
 use crate::core::docs::{conflicts, writes};
 use crate::runtime::docs::perform_files::write_note;
 use crate::runtime::platform::perform::{Context, perform};
-use crate::test_folder;
 use std::fs;
+use zendo_test_support::test_folder;
 
 /// The file `a.md` with "outside\n" in a clean folder of the test `name`, and the context of its
 /// commands, with its lock files beside the folder.

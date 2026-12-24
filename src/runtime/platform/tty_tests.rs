@@ -1,7 +1,5 @@
 //! The terminal of the writer of the frames on a pipe that nobody reads.
 use super::{Arc, Duration, File, Given, Instant, Tty};
-use crate::testing;
-use crate::testing::waits;
 use rustix::fs;
 use rustix::fs::OFlags;
 use std::io::Read;
@@ -9,6 +7,8 @@ use std::io::{PipeReader, Write};
 use std::os::fd::OwnedFd;
 use std::sync::mpsc;
 use std::{io, iter, thread};
+use zendo_test_support::testing;
+use zendo_test_support::testing::waits;
 
 /// A pipe whose ends do not block, as the terminal of a `Tty` that holds `given`, and its other
 /// end.

@@ -1,7 +1,5 @@
 use super::{Failure, File, LineIndex, Path, Scan, SeekFrom, Sum, scan, scan_open, stamp};
 use crate::runtime::platform::abort;
-use crate::test_folder;
-use crate::testing::waits;
 use crate::text::windows::BLOCK;
 use std::fs::OpenOptions;
 use std::io::Seek;
@@ -9,6 +7,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::{fs, slice};
+use zendo_test_support::test_folder;
+use zendo_test_support::testing::waits;
 
 /// A folder of the test with the file `doc.md` that holds `text`.
 fn file_with(name: &str, text: &[u8]) -> PathBuf {

@@ -9,9 +9,6 @@ use crate::core::screen::status;
 use crate::core::{agent, docs};
 use crate::runtime::platform::tree_watch;
 use crate::runtime::platform::tree_watcher::Backend;
-use crate::test_folder;
-use crate::testing::waits::{WITHIN, wait_until};
-use crate::testing::within_three_runs_now;
 use std::fs::Permissions;
 use std::os::unix::fs as unix_fs;
 use std::path::{Path, PathBuf};
@@ -20,6 +17,9 @@ use std::time::Instant;
 use std::{env, fs as std_fs, iter, thread};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedReceiver;
+use zendo_test_support::test_folder;
+use zendo_test_support::testing::waits::{WITHIN, wait_until};
+use zendo_test_support::testing::within_three_runs_now;
 
 fn look(root: &Path) -> Look {
     Look {

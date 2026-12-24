@@ -3667,6 +3667,16 @@ dependencies = [
  "unicode-segmentation",
  "unicode-width",
  "vt100",
+ "zendo-test-support",
+]
+
+[[package]]
+name = "zendo-test-support"
+version = "0.0.0"
+dependencies = [
+ "chrono",
+ "libc",
+ "rustix",
 ]
 
 [[package]]

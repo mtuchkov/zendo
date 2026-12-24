@@ -1,7 +1,7 @@
 use super::{Problem, headers, read_raw, read_text};
 use crate::setup::config::trust::Trust;
-use crate::testing;
 use std::time::{Duration, Instant};
+use zendo_test_support::testing;
 
 fn lines_of(problems: &[Problem]) -> Vec<usize> {
     problems.iter().filter_map(|p| p.line).collect()

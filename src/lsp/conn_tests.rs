@@ -7,12 +7,12 @@ use crate::core::shared::lsp::client::Place;
 use crate::lsp::disk::MAX_TEXT;
 use crate::lsp::queue::Queue;
 use crate::lsp::wire::Frames;
-use crate::test_folder;
-use crate::testing::waits;
 use std::time::Duration;
 use std::{fs, iter};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use tokio::time;
+use zendo_test_support::test_folder;
+use zendo_test_support::testing::waits;
 
 /// A connection in UTF-8, its queue of frames and its events. The paths of the tests are never on
 /// disk.

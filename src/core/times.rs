@@ -2,8 +2,8 @@
 //! day. The core reads no clock, also for a test: the clock is `testing::clock`, and the core only
 //! builds the time from what it gives (CORE-1, CORE-8).
 use crate::core::shared::At;
-use crate::testing;
 use std::time::Instant;
+use zendo_test_support::testing;
 
 /// The time now, for a message of a test.
 pub(crate) fn now() -> At {

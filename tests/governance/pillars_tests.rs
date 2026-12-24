@@ -5,7 +5,7 @@ use super::{
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::{env, fs};
-use zendo::test_folder;
+use zendo_test_support::test_folder;
 
 // COMP-1: the checks name a child of a pillar by its module alone, so no two components of the
 // core have one name: no child of a pillar is named as a module of `src/core` or as a child of

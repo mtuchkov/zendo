@@ -1,5 +1,4 @@
 use super::{Path, io, write, write_when, write_with};
-use crate::test_folder;
 #[cfg(unix)]
 use std::fs::Permissions;
 use std::io::Write;
@@ -7,6 +6,7 @@ use std::io::Write;
 use std::os::unix::fs as unix_fs;
 use std::path::PathBuf;
 use std::{env, fs as std_fs};
+use zendo_test_support::test_folder;
 
 /// A folder of its own for a test; an earlier run of the test leaves nothing.
 fn dir(name: &str) -> PathBuf {

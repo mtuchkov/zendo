@@ -1,10 +1,10 @@
 use super::{Inbox, Stamp};
 use crate::core::shared::session::Message;
-use crate::test_folder;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::{env, fs};
+use zendo_test_support::test_folder;
 
 fn inbox(name: &str) -> (PathBuf, Inbox) {
     let path = test_folder::own(env::temp_dir().join(format!(

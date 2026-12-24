@@ -2,9 +2,6 @@ use super::{Api, Image, Value, args, ask, result};
 #[cfg(unix)]
 use crate::agent::api as agent_api;
 use crate::agent::api::ask::LightAsk;
-use crate::test_folder as runtime_test_folder;
-#[cfg(unix)]
-use crate::test_folder as crate_test_folder;
 #[cfg(unix)]
 use std::io::ErrorKind;
 use std::os::unix::fs::PermissionsExt;
@@ -17,6 +14,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(unix)]
 use std::thread;
 use std::{env, fs, process};
+use zendo_test_support::test_folder as runtime_test_folder;
+#[cfg(unix)]
+use zendo_test_support::test_folder as crate_test_folder;
 
 /// A mock `claude` in a folder of its own: `auth status` prints `status`; `-p` with the flags of
 /// `args` writes its arguments to `claude.args` and prints the stream-json lines of an answer

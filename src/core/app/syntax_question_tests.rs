@@ -10,9 +10,10 @@ use crate::core::screen::rekey::KeyTarget;
 use crate::core::shared::settings::Settings;
 use crate::core::times;
 use crate::core::{agent, app as core_app};
+use crate::keys;
 use crate::keys::Pane;
-use crate::{keys, testing};
 use ratatui::crossterm::event::KeyModifiers;
+use zendo_test_support::testing;
 
 /// An app as a start makes it.
 fn app() -> App {

@@ -1,10 +1,10 @@
 //! The hooks of the tests in the source of the tree: the rounds that a source began, and the holds
 //! of a test on the scans of a root, where the scans wait until the test opens them.
 use crate::core::shared::tree::Scan;
-use crate::testing::waits;
-use crate::testing::waits::Signal;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use zendo_test_support::testing::waits;
+use zendo_test_support::testing::waits::Signal;
 
 /// The rounds of the sources of the tree so far, by their roots: a test counts the steps of its
 /// source.

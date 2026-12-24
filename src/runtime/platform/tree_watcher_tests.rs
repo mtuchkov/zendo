@@ -1,10 +1,10 @@
 use super::{Heard, drops, heard_of};
 use crate::runtime::platform::given_paths::Given;
-use crate::test_folder;
 use notify::event::{CreateKind, MetadataKind, ModifyKind, RemoveKind, RenameMode};
 use notify::{Event, EventKind};
 use std::fs;
 use std::os::unix::fs::symlink;
+use zendo_test_support::test_folder;
 
 // FILES-101: an event of a path that went or moved away drops the watches of the path; a move to
 // the path, the two ends of a move, and a change of the rights or the times do not.

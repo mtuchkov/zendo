@@ -9,7 +9,7 @@ use std::time::Duration;
 use std::{env, fs, process};
 use zendo::telemetry;
 use zendo::telemetry::Telemetry;
-use zendo::test_folder;
+use zendo_test_support::test_folder;
 
 const NOTE: &str = "docs/notes/2026-11-19-a.md";
 

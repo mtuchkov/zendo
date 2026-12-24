@@ -20,7 +20,6 @@ use crate::runtime::platform::frames::Hold;
 use crate::runtime::platform::perform::Context;
 use crate::runtime::platform::sources::HeldLooks;
 use crate::runtime::platform::tree_watch;
-use crate::test_folder;
 use crate::text::decor::Decor;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
@@ -33,6 +32,7 @@ use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, MutexGuard, mpsc as sync_mpsc};
 use std::{fs, io, mem, panic, thread};
 use tokio::{task, time};
+use zendo_test_support::test_folder;
 
 /// What the loop did while a test records.
 pub(super) enum Did {

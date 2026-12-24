@@ -3,9 +3,6 @@ use super::{
 };
 use crate::core::shared::session::{Message, State};
 use crate::runtime::platform::budget as runtime_budget;
-use crate::test_folder;
-use crate::testing;
-use crate::testing::waits;
 use rustix::process;
 use rustix::process::{Pid, Signal};
 use std::cell::RefCell;
@@ -16,6 +13,9 @@ use std::sync::{Weak, mpsc};
 use std::time::Duration;
 use std::{fs, thread};
 use tokio::sync::Notify;
+use zendo_test_support::test_folder;
+use zendo_test_support::testing;
+use zendo_test_support::testing::waits;
 
 // TERM-76: the terminal of zendo is not a VTE terminal: the shell does not get `VTE_VERSION`, so
 // `/etc/profile.d/vte.sh` adds no marks of its own to the shell.

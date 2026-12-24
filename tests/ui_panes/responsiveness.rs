@@ -17,7 +17,7 @@ use zendo::core::shared::agent;
 use zendo::keys::Pane;
 use zendo::runtime::platform::{Driver as App, clock};
 use zendo::telemetry::Telemetry;
-use zendo::test_folder;
+use zendo_test_support::test_folder;
 
 const NOTE: &str = "docs/notes/2026-11-19-a.md";
 

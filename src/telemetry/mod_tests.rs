@@ -2,11 +2,11 @@ use super::{
     Duration, EVERY, Event, Instant, Path, PathBuf, Telemetry, Trigger, Utc, line, log, read,
 };
 use crate::keys::Pane;
-use crate::test_folder;
-use crate::testing;
-use crate::testing::waits;
 use std::sync::{Arc, Mutex, mpsc};
 use std::{env, fs, io};
+use zendo_test_support::test_folder;
+use zendo_test_support::testing;
+use zendo_test_support::testing::waits;
 
 /// A data folder of one test, empty: what an interrupted earlier run left is removed.
 fn data(name: &str) -> PathBuf {

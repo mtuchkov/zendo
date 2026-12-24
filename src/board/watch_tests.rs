@@ -2,9 +2,9 @@ use super::super::tests::{beat, fresh, other, stopped};
 use super::super::tools::{Ctx, call};
 use super::{Duration, How, Value, Watch, parse};
 use crate::core::shared::board::Event;
-use crate::testing::waits::{Stepped, WITHIN, stepped};
 use serde_json::json;
 use std::{fs, process};
+use zendo_test_support::testing::waits::{Stepped, WITHIN, stepped};
 
 /// A watch that the end of zendo ends; its timeout only ends a watch that the test does not end.
 fn watch(c: &Ctx, for_id: Option<String>) -> Watch {

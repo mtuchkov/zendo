@@ -1,8 +1,8 @@
 //! The look at the disk, with real files.
 use super::{Look, Path, PathBuf, look};
-use crate::test_folder;
 use std::os::unix::fs as unix_fs;
 use std::{env, fs as std_fs, process};
+use zendo_test_support::test_folder;
 
 /// A repository of its own for a test, without what an earlier run left.
 fn repo(name: &str) -> PathBuf {

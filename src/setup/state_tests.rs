@@ -1,6 +1,6 @@
 use super::load;
-use crate::test_folder;
 use std::{env, fs};
+use zendo_test_support::test_folder;
 
 // The state file keeps its format: a file of an earlier version, `state.json`, and a `db.json`
 // with fields that this version does not know, read as they did; a file that does not read gives

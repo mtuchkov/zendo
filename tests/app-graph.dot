@@ -3992,11 +3992,6 @@ digraph app {
     "telemetry::log::Roll" [label="Roll"];
     "telemetry::log::Writer" [label="Writer"];
   }
-  subgraph "cluster_test_folder" {
-    label="test_folder";
-    "test_folder::fn" [label="fn", shape=note];
-    "test_folder::Owned" [label="Owned"];
-  }
   subgraph "cluster_text::align" {
     label="text::align";
     "text::align::fn" [label="fn", shape=note];
@@ -14540,7 +14535,6 @@ digraph app {
   "telemetry::Telemetry" -> "telemetry::log::Writer" [label="has"];
   "telemetry::Telemetry" -> "telemetry::log::Writer" [label="uses"];
   "telemetry::Telemetry" -> "telemetry::fn" [label="uses"];
-  "test_folder::Owned" -> "test_folder::fn" [label="uses"];
   "text::align::fn" -> "text::align::Far" [label="uses"];
   "text::align::Far" -> "text::align::fn" [label="uses"];
   "text::boxtable::fn" -> "text::boxtable::Table" [label="reads"];

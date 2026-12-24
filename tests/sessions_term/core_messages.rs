@@ -34,9 +34,9 @@ use zendo::runtime::platform::sources::Ptys;
 use zendo::runtime::platform::{Driver as App, disk_look, sources, terminal};
 use zendo::runtime::screen::pointer::Mouse;
 use zendo::setup::state::load as load_state;
-use zendo::test_folder;
 use zendo::text::decor::Decor;
 use zendo::text::terminal as text_terminal;
+use zendo_test_support::test_folder;
 
 fn screen(app: &mut App, at: core_app::At) -> Buffer {
     let mut term = Terminal::new(TestBackend::new(140, 40)).unwrap();

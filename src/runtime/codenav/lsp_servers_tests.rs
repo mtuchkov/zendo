@@ -5,9 +5,9 @@ use crate::core::shared::lsp;
 use crate::core::shared::lsp::Language;
 use crate::core::shared::lsp::client;
 use crate::runtime::platform::sink::Sink;
-use crate::test_folder;
 use std::fs as std_fs;
 use std::os::unix::fs as unix_fs;
+use zendo_test_support::test_folder;
 
 fn rust(on: &[&Path], off: &[&Path]) -> Language {
     let list = |l: &[&Path]| l.iter().map(|p| p.display().to_string()).collect();

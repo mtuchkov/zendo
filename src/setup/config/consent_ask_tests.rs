@@ -4,10 +4,10 @@ use super::super::repo_file::hash;
 use super::super::trust::{Command, Owner, Terminal, run_env};
 use super::super::{AgentEnv, UserConfig};
 use crate::atomic;
-use crate::test_folder;
 use std::os::unix::fs as unix_fs;
 use std::path::{Path, PathBuf};
 use std::{env, fs as std_fs};
+use zendo_test_support::test_folder;
 
 /// A clean folder of the test `name` with a repository at `main`, outside every other repository:
 /// what an interrupted run left goes first.

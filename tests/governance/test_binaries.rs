@@ -7,7 +7,7 @@ use crate::exceptions::LISTS;
 use std::collections::BTreeSet;
 use std::path::{Component, Path, PathBuf};
 use std::{env, fs};
-use zendo::test_folder;
+use zendo_test_support::test_folder;
 
 /// The folders of `tests/` that are a test program, with a `main.rs`. The list only grows: a new
 /// program goes into it, and a folder with no `main.rs` (`common`, `snapshots`) is no program.

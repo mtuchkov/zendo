@@ -3,8 +3,8 @@ use super::{
     Budget, Duration, Edge, Instant, TRIES, end, measured, next, stall_free, start, without,
     without_stalls,
 };
-use crate::testing::{stalled, wait_of};
 use std::{cell, fs, thread};
+use zendo_test_support::testing::{stalled, wait_of};
 
 fn ms(n: u64) -> Duration {
     Duration::from_millis(n)

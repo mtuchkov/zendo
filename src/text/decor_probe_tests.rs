@@ -5,7 +5,6 @@
 //! `begin` on the loop takes more than a bound with slack for a loaded machine; it prints the
 //! times. Run it in a release build: `cargo test --release --lib decor_probe -- --ignored --nocapture`.
 use super::{Ask, Decor, Highlight, fill, run};
-use crate::testing;
 use crate::text::decor::asks;
 use crate::text::decor::tests::rust;
 use crate::text::markdown::Kept;
@@ -13,6 +12,7 @@ use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use std::{hint, thread};
+use zendo_test_support::testing;
 
 /// The longest `begin` on the loop that the probe allows: about twenty times the time that it
 /// takes on 99,840 lines, far below the time of a livelock (D26-12).

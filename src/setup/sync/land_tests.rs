@@ -1,15 +1,13 @@
 //! The pull lands in the notes through zendo, each test with its repos and its lock files in a
 //! folder of its own.
 use super::{Duration, Landed, OsStr, OsString, Path, batch, changes, diff, land};
+use crate::atomic;
 use crate::setup::sync::git::State;
 use crate::setup::sync::git::pull_push_in;
 use crate::setup::sync::stage::commit_in;
 use crate::setup::sync::syncer::Syncer;
 use crate::setup::sync::syncer::Worker;
 use crate::setup::sync::{git, mirror};
-use crate::test_folder;
-use crate::testing::waits;
-use crate::{atomic, testing};
 use std::cell::RefCell;
 use std::collections::HashSet;
 #[cfg(not(target_os = "macos"))]
@@ -20,6 +18,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::{fs as std_fs, process};
+use zendo_test_support::test_folder;
+use zendo_test_support::testing;
+use zendo_test_support::testing::waits;
 
 /// The limit of a git of a test that ends: far above its time, also on a loaded machine.
 const T: Duration = waits::WITHIN;

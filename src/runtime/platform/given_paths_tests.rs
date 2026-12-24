@@ -1,8 +1,8 @@
 use super::Given;
-use crate::test_folder;
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
+use zendo_test_support::test_folder;
 
 /// A folder with a real folder `real/notes` and a link `link` to `real`.
 fn linked(name: &str) -> (PathBuf, PathBuf) {

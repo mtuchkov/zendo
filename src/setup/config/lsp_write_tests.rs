@@ -1,7 +1,7 @@
 use super::super::layers::Sources;
 use super::{Entry, Path, PathBuf, UserConfig, with_choice, write_choice};
-use crate::test_folder;
 use std::fs;
+use zendo_test_support::test_folder;
 
 /// A clean folder of the test `name` with a config file `config` (none: no file) and the profile
 /// files `profiles`.

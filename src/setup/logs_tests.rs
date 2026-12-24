@@ -1,5 +1,4 @@
 use super::{FILE, Loglets, fs, load};
-use crate::test_folder;
 use crate::text::loglet::Loglet;
 use crate::text::loglets::{DocLog, SharedLog};
 use crate::text::ot::Op;
@@ -7,6 +6,7 @@ use chrono::Local;
 use std::collections::BTreeMap;
 use std::env;
 use std::path::PathBuf;
+use zendo_test_support::test_folder;
 
 fn dir(name: &str) -> PathBuf {
     let d =

@@ -1,7 +1,7 @@
 use super::headers;
 use crate::setup::config::read::read_text;
-use crate::testing;
 use std::time::{Duration, Instant};
+use zendo_test_support::testing;
 
 fn heads(text: &str) -> Vec<usize> {
     let lines: Vec<&str> = text.split('\n').collect();

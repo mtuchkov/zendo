@@ -1,11 +1,9 @@
 //! The commit of the sync beside the writes of zendo, each test with its notes repo and its lock
 //! files in a folder of its own.
 use super::{Command, Duration, OsStr, Path, Stdio, git, run, with_env};
+use crate::atomic;
 use crate::atomic::{Step, disk};
 use crate::setup::sync::stage::commit_in;
-use crate::test_folder;
-use crate::testing::waits;
-use crate::{atomic, testing};
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::os::unix::fs as unix_fs;
@@ -18,6 +16,9 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
 use std::thread::JoinHandle;
 use std::{fs as std_fs, iter, str, thread};
+use zendo_test_support::test_folder;
+use zendo_test_support::testing;
+use zendo_test_support::testing::waits;
 
 /// A notes repo with a folder `a/~` and the folder of the lock files of the test `name`; an
 /// earlier run of the test leaves nothing. The config of the repo names the author and signs

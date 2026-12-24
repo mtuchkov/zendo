@@ -3,13 +3,13 @@ use crate::core::app::Msg;
 use crate::core::machine::syntax_ask;
 use crate::runtime::platform::sink::Sink;
 use crate::runtime::platform::syntax_load::Loader;
-use crate::test_folder;
-use crate::testing::waits;
 use crate::text::syntaxes::Syntaxes;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use std::{env, fs, thread};
 use tokio::sync::mpsc;
+use zendo_test_support::test_folder;
+use zendo_test_support::testing::waits;
 
 // SYNTAX-5: the stamp of the plugin folder changes when a syntax comes, and when it changes.
 #[test]

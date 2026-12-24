@@ -3,10 +3,10 @@ use crate::core::docs::tabs;
 use crate::core::docs::tabs::whose;
 use crate::core::{app, docs};
 use crate::runtime::platform::perform as runtime_perform;
-use crate::test_folder;
 use std::fs as std_fs;
 #[cfg(unix)]
 use std::os::unix::fs as unix_fs;
+use zendo_test_support::test_folder;
 
 /// The facts of a file of the checkout that the disk tells nothing more of.
 const PLAIN: Facts = Facts {

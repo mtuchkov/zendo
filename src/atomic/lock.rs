@@ -14,11 +14,11 @@ use super::in_place::{Locked, backup_of};
 use super::target;
 use crate::setup::config;
 #[cfg(test)]
-use crate::testing::waits;
-#[cfg(test)]
 use std::cell;
 #[cfg(test)]
 use std::cell::RefCell;
+#[cfg(test)]
+use zendo_test_support::testing::waits;
 
 /// The lock of a file waits this many times this long for a second zendo (WRITE-17).
 const LOCK_TRIES: u32 = 50;

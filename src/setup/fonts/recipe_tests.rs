@@ -1,8 +1,8 @@
 use super::{PathBuf, Recipe, Recipes, Run, remember, terminal, write_line};
 use crate::atomic;
-use crate::test_folder;
 use std::cell::RefCell;
 use std::{env, fs};
+use zendo_test_support::test_folder;
 
 fn folder(name: &str) -> PathBuf {
     let d = test_folder::own(

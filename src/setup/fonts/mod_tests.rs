@@ -1,6 +1,6 @@
 use super::{FONTS, Origin, PathBuf, note, tip};
-use crate::test_folder;
 use std::{env, fs};
+use zendo_test_support::test_folder;
 
 fn folder(name: &str) -> PathBuf {
     let d = test_folder::own(

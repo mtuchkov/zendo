@@ -3,8 +3,8 @@ use super::{
     profile_of, select_profile,
 };
 use crate::repo;
-use crate::test_folder;
 use std::{env, fs, process};
+use zendo_test_support::test_folder;
 
 /// A clean folder of the test `name`: what an interrupted run left goes first.
 fn fresh(name: &str) -> PathBuf {

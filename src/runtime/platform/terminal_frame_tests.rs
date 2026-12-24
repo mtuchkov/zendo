@@ -12,12 +12,12 @@ use crate::core::app::{ViewMsg, count, info, step};
 use crate::core::shared::agent;
 use crate::runtime::platform::{frames, perform};
 use crate::telemetry;
-use crate::test_folder;
 use ratatui::buffer::Buffer;
 use ratatui::{backend, buffer};
 use std::{env, fs, io};
 use tokio::sync::mpsc;
 use tokio::time;
+use zendo_test_support::test_folder;
 
 // RESP-1, FRAME-7, VIEW-10 (S81-2): a write tells the core the newest frame after messages that it
 // shows, once; a write of a frame of an animation that shows nothing newer calls no `update`.

@@ -1,8 +1,8 @@
 use super::{KeySeq, KeySpec, Pane, Path, PathBuf, UserConfig, write_keys};
 use crate::atomic;
 use crate::keys::KeyConfig;
-use crate::test_folder;
 use std::{env, fs};
+use zendo_test_support::test_folder;
 
 /// A clean folder of the test: what an interrupted run left goes first.
 fn dir(name: &str) -> PathBuf {

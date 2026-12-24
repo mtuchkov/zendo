@@ -20,10 +20,10 @@ use crate::core::docs::{conflicts, library};
 use crate::core::shared::FileRequest;
 use crate::runtime::docs::range_scan::scan;
 use crate::runtime::platform::perform::{Context, perform};
-use crate::test_folder;
 use ratatui::crossterm::event;
 use ratatui::crossterm::event::KeyEvent;
 use std::collections::VecDeque;
+use zendo_test_support::test_folder;
 
 /// The folder of the files of the test `name`, and the folder of its lock files; an earlier run of
 /// the test leaves nothing.

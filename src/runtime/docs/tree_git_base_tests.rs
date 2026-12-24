@@ -7,13 +7,13 @@ use crate::core::shared::tree::base::{AtBase, BaseSaid, Rev};
 use crate::core::shared::tree::worktree;
 use crate::runtime::platform::perform;
 use crate::runtime::platform::tree_git;
-use crate::test_folder;
 use std::ffi::OsStr;
 #[cfg(unix)]
 use std::os::unix::fs as unix_fs;
 use std::path::PathBuf;
 use std::process::Stdio;
 use std::{env, fs as std_fs, process};
+use zendo_test_support::test_folder;
 
 fn git(dir: &Path, args: &[&str]) {
     out(dir, args);

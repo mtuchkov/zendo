@@ -6,6 +6,12 @@ rust-version = "1.89"
 license = "Apache-2.0"
 repository = "https://github.com/mtuchkov/zendo"
 
+# The crates of zendo (ADR 0049): the root package is the one that ships; the members live in
+# crates/. `cargo test` in the root runs the tests of each default member.
+[workspace]
+members = [".", "crates/zendo-test-support"]
+default-members = [".", "crates/zendo-test-support"]
+
 [dependencies]
 smart-default = "0.7"
 agent-client-protocol = { version = "5.2.0", features = ["process", "stdio", "unstable_session_fork"] }
@@ -49,6 +55,8 @@ cpal = "0.18.2"
 libc = "0.2"
 
 [dev-dependencies]
+# The folders and the helpers of the tests (ADR 0049): a dev-dependency only.
+zendo-test-support = { path = "crates/zendo-test-support" }
 # Property tests: generated files against a strict reader (docs/zendo/cli/config-errors.md).
 proptest = { version = "1", default-features = false, features = ["std"] }
 serial_test = "3"
@@ -60,8 +68,12 @@ dejavu = "2.37"
 ab_glyph = "0.2"
 png = "0.18"
 
-# AGENTS.md, Code: short functions with few branches. clippy.toml has the limits.
-[lints.clippy]
+[lints]
+workspace = true
+
+# AGENTS.md, Code: short functions with few branches. clippy.toml has the limits. Each crate of the
+# workspace takes these lints.
+[workspace.lints.clippy]
 too_many_lines = "deny"
 cognitive_complexity = "deny"
 # Issue #304: each `use` names what it brings; a glob hides the edges of the graph of the app.

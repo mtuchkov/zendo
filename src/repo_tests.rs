@@ -1,10 +1,10 @@
 use super::{Limits, Path, PathBuf, git_dir, is_repo, root_within};
-use crate::test_folder;
-use crate::test_folder::make_repo;
 use std::ffi::OsStr;
 #[cfg(unix)]
 use std::os::unix::fs as unix_fs;
 use std::{env, fs as std_fs};
+use zendo_test_support::test_folder;
+use zendo_test_support::test_folder::make_repo;
 
 /// A folder of the test `name`, empty: what an interrupted earlier run left is removed.
 fn scratch(name: &str) -> PathBuf {

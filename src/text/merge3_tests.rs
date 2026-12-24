@@ -1,13 +1,13 @@
 //! The three-way merge by lines, alone.
 use super::{meet, merge3, merge3_edits};
-use crate::test_folder;
-use crate::testing;
 use crate::text::ot;
 use std::path::Path;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 use std::{fs, process, thread};
+use zendo_test_support::test_folder;
+use zendo_test_support::testing;
 
 const BASE: &str = "l0\nl1\nl2\nl3\nl4\n";
 

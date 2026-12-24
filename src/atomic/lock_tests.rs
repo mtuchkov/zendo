@@ -5,13 +5,13 @@ use super::{
     pauses, read, read_with, read_within, try_lock, up_to,
 };
 use crate::atomic::in_place;
-use crate::test_folder;
-use crate::testing::waits as testing_waits;
-use crate::testing::waits::Stepped;
 use rustix::{fs as rustix_fs, io as rustix_io};
 use std::os::unix::fs as unix_fs;
 use std::thread;
 use std::time::Instant;
+use zendo_test_support::test_folder;
+use zendo_test_support::testing::waits as testing_waits;
+use zendo_test_support::testing::waits::Stepped;
 
 /// The folder of the files of the test `name`, and the folder of its lock files; an earlier run
 /// of the test leaves nothing.

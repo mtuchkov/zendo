@@ -12,9 +12,6 @@ use crate::core::{app, docs};
 use crate::keys::KeyConfig;
 use crate::runtime::platform::perform::Context;
 use crate::runtime::platform::{clock, perform};
-use crate::test_folder;
-use crate::testing::waits::{WITHIN, never_answers, wait_until};
-use crate::testing::{over, within_three_runs, within_three_runs_now};
 use crate::{keys, runtime};
 use ratatui::backend::TestBackend;
 use std::path::{Path, PathBuf};
@@ -23,6 +20,9 @@ use std::time::Instant;
 use std::{fs, thread};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use tokio::time;
+use zendo_test_support::test_folder;
+use zendo_test_support::testing::waits::{WITHIN, never_answers, wait_until};
+use zendo_test_support::testing::{over, within_three_runs, within_three_runs_now};
 
 /// The commands of `msgs`, each a message of a test at the time of now, one after the other: the
 /// tests drive the core with messages (CORE-3).

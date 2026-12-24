@@ -4,7 +4,6 @@ use super::{
     profile_file, profile_is_there, save_into, settings_file,
 };
 use crate::atomic;
-use crate::test_folder;
 use proptest::prelude::{
     Just, ProptestConfig, Strategy, prop, prop_assert_eq, prop_oneof, proptest,
 };
@@ -12,6 +11,7 @@ use proptest::test_runner::RngSeed;
 use std::path::PathBuf;
 use std::sync::mpsc;
 use std::{env, fs, path, thread};
+use zendo_test_support::test_folder;
 
 /// A setting in a file: there with a value, there with some keys of its table, not there, with a
 /// value of a wrong type, or with a line that does not read.

@@ -1,12 +1,12 @@
 //! The tools of the clipboard of the system, with the program of the test as the tool, and the
 //! files of a paste.
 use super::{dropped_files, ended_within, spawn, took_within};
-use crate::test_folder;
-use crate::testing::waits;
 use std::io::{self, IsTerminal, Read};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 use std::{env, fs, thread};
+use zendo_test_support::test_folder;
+use zendo_test_support::testing::waits;
 
 /// The test that `a_tool_that_does_not_end_fails_after_its_bound` runs as its tool.
 const READS_ITS_INPUT: &str =

@@ -77,7 +77,6 @@ digraph app_top {
   "setup" [label="setup"];
   "tea_demo" [label="tea_demo"];
   "telemetry" [label="telemetry"];
-  "test_folder" [label="test_folder"];
   "text" [label="text"];
   "agent" -> "core/shared" [label="28"];
   "agent" -> "mcp" [label="2"];
