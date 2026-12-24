@@ -336,13 +336,6 @@ pub(crate) enum Named {
     Local,
 }
 
-/// The names of the crates that the code of the root package can name: the keys of the dependency
-/// tables of its `Cargo.toml`, and the crates of the language. A crate that only `Cargo.lock`
-/// holds has no name in the code.
-pub(crate) fn crates() -> Vec<String> {
-    crates_of(Path::new("Cargo.toml"))
-}
-
 /// The names of the crates that the code of the package of the manifest `manifest` can name.
 fn crates_of(manifest: &Path) -> Vec<String> {
     let manifest = fs::read_to_string(zendo_checks::at(manifest)).unwrap();

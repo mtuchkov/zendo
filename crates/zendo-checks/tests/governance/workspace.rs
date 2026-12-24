@@ -1,10 +1,10 @@
 //! ADR 0049: the crates of the workspace and their dependencies, as `cargo metadata` gives them.
 //! The checks and the support of the tests depend on no crate of zendo, so that a change of a
 //! document or a rule runs the checks without a build of the app; the tea demo depends on none
-//! either (TEA-1), nor does base, the layer below the core; the core depends only on base; the
-//! support of the tests is a dev-dependency only, so that no user gets it. Base and the core
-//! depend on no crate of IO of zendo (the runtime, the processes, the terminals, the sound, the
-//! agent).
+//! either (TEA-1), nor does base, the layer below the core; the core depends only on base, and the
+//! runtime only on the core and base; the support of the tests is a dev-dependency only, so that no
+//! user gets it. Base and the core depend on no crate of IO of zendo (the runtime, the processes,
+//! the terminals, the sound, the agent).
 
 use serde_json::Value;
 use std::process::Command;
@@ -19,15 +19,18 @@ const DEMO: &str = "zendo-tea-demo";
 const BASE: &str = "zendo-base";
 /// The crate of the core.
 const CORE: &str = "zendo-core";
+/// The crate of the runtime.
+const RUNTIME: &str = "zendo-runtime";
 
 /// The crates of the workspace that a crate may depend on (ADR 0049, Layers), but the support of
 /// the tests as a dev-dependency; a crate that is not here, the root, may depend on each.
-const MAY_USE: [(&str, &[&str]); 5] = [
+const MAY_USE: [(&str, &[&str]); 6] = [
     (CHECKS, &[]),
     (SUPPORT, &[]),
     (DEMO, &[]),
     (BASE, &[]),
     (CORE, &[BASE]),
+    (RUNTIME, &[CORE, BASE]),
 ];
 
 /// A dependency of a crate of the workspace: the crate that depends, the crate that it needs, and
@@ -187,13 +190,14 @@ fn sample(crates: &[Crate]) -> String {
 }
 
 // ADR 0049, TEA-1: the checks, the support of the tests, the demo and base depend on no crate of
-// zendo, and the core only on base; the support of the tests is a dev-dependency only.
+// zendo, the core only on base, and the runtime only on the core and base; the support of the
+// tests is a dev-dependency only.
 #[test]
 fn the_checks_and_the_test_support_depend_on_no_crate_of_zendo() {
     let metadata = metadata();
     let members = members(&metadata);
     assert!(
-        [CHECKS, SUPPORT, DEMO, BASE, CORE, "zendo"]
+        [CHECKS, SUPPORT, DEMO, BASE, CORE, RUNTIME, "zendo"]
             .iter()
             .all(|name| members.contains(&name.to_string())),
         "the crates of the workspace: {members:?}"
@@ -201,15 +205,16 @@ fn the_checks_and_the_test_support_depend_on_no_crate_of_zendo() {
     let wrong = wrong(&metadata);
     assert!(
         wrong.is_empty(),
-        "dependencies that ADR 0049 does not allow: the checks, the support of the tests, the demo and base depend on no crate of zendo, the core only on base, and the support of the tests is a dev-dependency only:\n{wrong:#?}"
+        "dependencies that ADR 0049 does not allow: the checks, the support of the tests, the demo and base depend on no crate of zendo, the core only on base, the runtime only on the core and base, and the support of the tests is a dev-dependency only:\n{wrong:#?}"
     );
 }
 
 // ADR 0049, TEA-1: a planted dependency of the checks, of the support of the tests, of the demo or
-// of base on zendo, of base on the core, of the core on zendo or the demo, or a normal dependency
-// on the support of the tests, is found; the dev-dependencies of the plan, the demo, base and the
-// core as dependencies of zendo, base as a dependency of the core, and the dependencies on crates
-// outside the workspace are not.
+// of base on zendo, of base on the core, of the core on zendo, the demo or the runtime, of the
+// runtime on zendo, or a normal dependency on the support of the tests, is found; the
+// dev-dependencies of the plan, the demo, base, the core and the runtime as dependencies of zendo,
+// base as a dependency of the core, the core and base as dependencies of the runtime, and the
+// dependencies on crates outside the workspace are not.
 #[test]
 fn a_dependency_up_from_the_checks_is_found() {
     let plan: &[Crate] = &[
@@ -221,12 +226,22 @@ fn a_dependency_up_from_the_checks_is_found() {
                 (BASE, None),
                 (BASE, Some("dev")),
                 (CORE, None),
+                (RUNTIME, None),
                 ("tokio", None),
             ],
         ),
         (
             CORE,
             &[(SUPPORT, Some("dev")), (BASE, None), (BASE, Some("dev"))],
+        ),
+        (
+            RUNTIME,
+            &[
+                (SUPPORT, Some("dev")),
+                (CORE, None),
+                (BASE, None),
+                ("tokio", None),
+            ],
         ),
         (CHECKS, &[(SUPPORT, Some("dev")), ("syn", Some("dev"))]),
         (SUPPORT, &[("chrono", None)]),
@@ -240,7 +255,8 @@ fn a_dependency_up_from_the_checks_is_found() {
         (SUPPORT, &[("zendo", None)]),
         (DEMO, &[("zendo", None)]),
         (BASE, &[("zendo", None), (CORE, None)]),
-        (CORE, &[("zendo", None), (DEMO, None)]),
+        (CORE, &[("zendo", None), (DEMO, None), (RUNTIME, None)]),
+        (RUNTIME, &[("zendo", None)]),
     ];
     let found: Vec<(String, String)> = wrong(&sample(planted))
         .into_iter()
@@ -255,6 +271,8 @@ fn a_dependency_up_from_the_checks_is_found() {
         (BASE, CORE),
         (CORE, "zendo"),
         (CORE, DEMO),
+        (CORE, RUNTIME),
+        (RUNTIME, "zendo"),
     ];
     assert_eq!(found, want.map(|(a, b)| (a.to_owned(), b.to_owned())));
 }

@@ -19,7 +19,6 @@ mod graph_changes;
 mod handoffs;
 mod hook_awk;
 mod ink_source;
-mod layers;
 mod message_time;
 mod old_name;
 mod one_arm;
