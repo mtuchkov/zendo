@@ -23,7 +23,6 @@ use crate::text::decor::Decor;
 use crate::text::{decor, markdown};
 use proptest::option;
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
-use ratatui::backend::TestBackend;
 use ratatui::crossterm::event;
 use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
 use ratatui::style::Modifier;
@@ -31,6 +30,7 @@ use ratatui::style::Style;
 use ratatui::text::Span;
 use std::sync::Mutex;
 use std::time::Duration;
+use zendo_test_support::testing::screen::test_terminal;
 
 /// The rows of a thread as a full render of each item makes them: each item rendered,
 /// with the places in it moved to its first row.
@@ -478,7 +478,7 @@ fn update_lays_the_window_before_the_draw() {
     let k = key(&app);
     let th = agent_in(&mut app).threads_mut().entry_in_test(&k);
     (0..300).for_each(|i| th.push(Item::Agent(agent_text(i)), at.instant));
-    let mut term = ratatui::Terminal::new(TestBackend::new(160, 48)).expect("a terminal");
+    let mut term = test_terminal(160, 48);
     for code in [
         event::KeyCode::Char('x'),
         event::KeyCode::PageUp,

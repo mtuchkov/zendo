@@ -1,5 +1,6 @@
 use super::{Instant, Item, Outgoing, Thread};
 use std::time::Duration;
+use zendo_test_support::testing;
 
 fn tools(started: Instant) -> Item {
     Item::Tools {
@@ -20,7 +21,7 @@ fn took(it: &Item) -> Option<Duration> {
 // not at the end of the turn.
 #[test]
 fn the_time_of_a_tool_run_stops_when_the_next_item_comes() {
-    let (mut t, now) = (Thread::default(), Instant::now());
+    let (mut t, now) = (Thread::default(), testing::now());
     t.push(
         tools(now - Duration::from_secs(5)),
         now - Duration::from_secs(5),
@@ -36,10 +37,10 @@ fn a_stopped_time_does_not_change() {
     let mut t = Thread::default();
     t.items.push(Item::Tools {
         uses: Vec::new(),
-        started: Instant::now(),
+        started: testing::now(),
         took: Some(Duration::from_secs(2)),
     });
-    t.push(Item::Agent("next".into()), Instant::now());
+    t.push(Item::Agent("next".into()), testing::now());
     assert_eq!(took(&t.items[0]), Some(Duration::from_secs(2)));
 }
 
@@ -47,8 +48,8 @@ fn a_stopped_time_does_not_change() {
 #[test]
 fn the_last_tool_run_still_runs() {
     let mut t = Thread::default();
-    t.push(Item::Agent("a".into()), Instant::now());
-    t.push(tools(Instant::now()), Instant::now());
+    t.push(Item::Agent("a".into()), testing::now());
+    t.push(tools(testing::now()), testing::now());
     assert_eq!(took(&t.items[1]), None);
 }
 
@@ -71,7 +72,7 @@ fn out(q: &str, n: usize) -> Outgoing {
 fn each_question_without_an_answer_has_its_own_number() {
     let mut t = Thread::default();
     assert_eq!(t.waiting().collect::<Vec<_>>(), Vec::<usize>::new());
-    (t.busy, t.turn) = (Some(Instant::now()), Some(1));
+    (t.busy, t.turn) = (Some(testing::now()), Some(1));
     t.queue = vec![out("b", 2), out("c", 3)];
     assert_eq!(t.waiting().collect::<Vec<_>>(), [1, 2, 3]);
     // The turn ends; the next question goes to the agent.

@@ -8,6 +8,7 @@ use crate::core::times;
 use crate::text::ink::{Ink, Row, piece};
 use std::iter;
 use std::time::{Duration, Instant};
+use zendo_test_support::testing;
 
 const H: usize = 20;
 
@@ -73,7 +74,7 @@ fn ms(n: u64) -> Duration {
 // PANES-60: many rows at once do not move the view in one frame; the view then drives to the end.
 #[test]
 fn a_long_output_scrolls_to_the_end_over_time() {
-    let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), Instant::now());
+    let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), testing::now());
     fit_at(&mut t, &mut th, 100, t0);
     let first = end(&t, &th);
     assert_eq!(start(&t, &th), first, "the end");
@@ -100,7 +101,7 @@ fn a_long_output_scrolls_to_the_end_over_time() {
 // a stream shows it; two rows wait for the scroll.
 #[test]
 fn one_new_row_comes_in_at_the_next_timer() {
-    let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), Instant::now());
+    let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), testing::now());
     fit_at(&mut t, &mut th, 100, t0);
     let first = end(&t, &th);
     fit_at(&mut t, &mut th, 101, t0 + ms(10));
@@ -132,7 +133,7 @@ fn one_new_row_comes_in_at_the_next_timer() {
 // PANES-61: a scroll of the user stops the scroll to the end; the end action goes there at once.
 #[test]
 fn a_scroll_of_the_user_stops_the_scroll_to_the_end() {
-    let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), Instant::now());
+    let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), testing::now());
     fit_at(&mut t, &mut th, 100, t0);
     let first = end(&t, &th);
     fit_at(&mut t, &mut th, 160, t0);
@@ -162,7 +163,7 @@ fn a_scroll_of_the_user_stops_the_scroll_to_the_end() {
 // PANES-65: the scroll asks for a timer at the time of its next row, and none at the end.
 #[test]
 fn the_scroll_to_the_end_asks_for_a_timer() {
-    let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), Instant::now());
+    let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), testing::now());
     fit_at(&mut t, &mut th, 100, t0);
     assert!(
         t.follow_at(&t.rows(&th), t0).is_none(),
@@ -230,7 +231,7 @@ fn per_window(moved: &[usize]) -> Vec<usize> {
 // the speed that closes a long gap in about 1 s.
 #[test]
 fn the_scroll_to_the_end_starts_slow_and_speeds_up() {
-    let t0 = Instant::now();
+    let t0 = testing::now();
     let mut f = Follow::new();
     f.at = Some(t0);
     let moved = run(&mut f, 100_000, t0, 3);
@@ -247,7 +248,7 @@ fn the_scroll_to_the_end_starts_slow_and_speeds_up() {
 // each 200 ms.
 #[test]
 fn the_scroll_to_the_end_brakes_on_the_last_screen() {
-    let t0 = Instant::now();
+    let t0 = testing::now();
     let mut f = Follow::new();
     (f.at, f.speed, f.moved) = (Some(t0), H as f64, true);
     let moved = run(&mut f, H, t0, 4);
@@ -293,7 +294,7 @@ fn event(t: &mut ChatView, th: &mut Threads, n: usize) {
 // times of the fits, and the view never moves back.
 #[test]
 fn single_rows_between_fits_keep_the_view() {
-    let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), Instant::now());
+    let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), testing::now());
     fit_at(&mut t, &mut th, 100, t0);
     let first = end(&t, &th);
     for n in 101..=110 {
@@ -323,7 +324,7 @@ fn a_replay_or_the_end_action_shows_the_end_at_once() {
         (1, Msg::Replayed("a".into())),
         (0, Msg::Away),
     ] {
-        let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), Instant::now());
+        let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), testing::now());
         fit_at(&mut t, &mut th, 100, t0);
         for (k, rows) in [160, 220, 280].into_iter().enumerate() {
             if k == 0 || n == 1 {
@@ -352,7 +353,7 @@ fn a_replay_or_the_end_action_shows_the_end_at_once() {
 // PANES-66 (review M-2): a replay of another thread does not move the view of this one.
 #[test]
 fn a_replay_of_another_thread_leaves_the_scroll() {
-    let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), Instant::now());
+    let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), testing::now());
     fit_at(&mut t, &mut th, 100, t0);
     let first = end(&t, &th);
     send(&mut t, Msg::Replayed("b".into()), &mut th);
@@ -380,7 +381,7 @@ fn a_replay_of_another_thread_leaves_the_scroll() {
 // PANES-67 (review N-4, M-3): another thread or width ends the scroll to the end of the old one.
 #[test]
 fn another_thread_ends_the_scroll_to_the_end() {
-    let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), Instant::now());
+    let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), testing::now());
     fit_at(&mut t, &mut th, 100, t0);
     fit_at(&mut t, &mut th, 160, t0);
     tick_at(&mut t, &mut th, 160, t0);
@@ -405,7 +406,7 @@ fn another_thread_ends_the_scroll_to_the_end() {
 // PANES-67 (review N-4): another thread ends the scroll to the end of the old one.
 #[test]
 fn another_thread_ends_the_scroll_to_the_end_of_the_old() {
-    let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), Instant::now());
+    let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), testing::now());
     fit_at(&mut t, &mut th, 100, t0);
     fit_at(&mut t, &mut th, 160, t0);
     tick_at(&mut t, &mut th, 160, t0);
@@ -453,7 +454,7 @@ fn a_click_or_a_closed_pane_stops_the_scroll_to_the_end() {
         Msg::EdgeScroll(-1),
         Msg::Hide,
     ] {
-        let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), Instant::now());
+        let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), testing::now());
         fit_at(&mut t, &mut th, 100, t0);
         fit_at(&mut t, &mut th, 160, t0);
         tick_at(&mut t, &mut th, 160, t0);
@@ -473,7 +474,7 @@ fn a_click_or_a_closed_pane_stops_the_scroll_to_the_end() {
 #[test]
 fn a_pane_away_during_the_scroll_shows_the_end_after() {
     for jump in [Msg::Away, Msg::Replayed("a".into())] {
-        let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), Instant::now());
+        let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), testing::now());
         fit_at(&mut t, &mut th, 100, t0);
         fit_at(&mut t, &mut th, 160, t0);
         tick_at(&mut t, &mut th, 160, t0);
@@ -489,7 +490,7 @@ fn a_pane_away_during_the_scroll_shows_the_end_after() {
 // PANES-67 (review P-3): a pane of no rows ends the scroll; its timer stops.
 #[test]
 fn a_pane_of_no_rows_ends_the_scroll() {
-    let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), Instant::now());
+    let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), testing::now());
     fit_at(&mut t, &mut th, 100, t0);
     fit_at(&mut t, &mut th, 160, t0);
     send(&mut t, Msg::Follow { height: 0, now: t0 }, &mut th);
@@ -577,7 +578,7 @@ fn fitted_copy(counted: bool, t0: Instant) -> (ChatView, Threads, impl Fn(&mut T
 // and from guesses by the texts alone.
 #[test]
 fn the_scroll_does_not_depend_on_the_counts_of_the_fits() {
-    let t0 = Instant::now();
+    let t0 = testing::now();
     let copy = |counted: bool| fitted_copy(counted, t0);
     let ((mut a, mut ta, ca), (mut b, mut tb, cb)) = (copy(true), copy(false));
     // Ticks of 10 ms, then late ticks of 300 ms: a step then passes more rows than the region of

@@ -3,6 +3,7 @@
 use super::{Duration, Instant, Place, Thread, fill, queue, session, status};
 use crate::core::shared::Outgoing;
 use crate::core::shared::session as crate_session;
+use zendo_test_support::testing;
 
 fn at(t0: Instant, ms: u64) -> Option<Instant> {
     Some(t0 + Duration::from_millis(ms))
@@ -16,7 +17,7 @@ fn no_key(_: &str) -> Option<String> {
 // the phase, the seconds and the minutes with no news from its own time.
 #[test]
 fn a_place_shows_its_phase_at_the_time_of_the_draw() {
-    let t0 = Instant::now();
+    let t0 = testing::now();
     let spin = |ms| fill(Place::Spin(t0), at(t0, ms), no_key);
     assert_eq!(
         [
@@ -73,7 +74,7 @@ fn a_place_of_a_key_shows_the_key_of_the_keymap() {
 // count does not change with the time; the queue wraps at the width.
 #[test]
 fn the_rows_of_a_turn_keep_their_count_at_each_time() {
-    let t0 = Instant::now();
+    let t0 = testing::now();
     let mut th = Thread::default();
     th.busy = Some(t0);
     let question = "a question that is longer than the width of the pane".to_string();

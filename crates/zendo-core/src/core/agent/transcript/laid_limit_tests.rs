@@ -9,7 +9,7 @@ use crate::core::shared::{Item, Items};
 use proptest::collection;
 use proptest::prelude::{Just, ProptestConfig, Strategy, prop_assert_eq, prop_oneof, proptest};
 use proptest::test_runner::RngSeed;
-use std::env;
+use zendo_test_support::testing;
 
 #[derive(Clone, Debug)]
 enum Op {
@@ -93,7 +93,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 96,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(testing::proptest_seed()),
         ..ProptestConfig::default()
     })]
 

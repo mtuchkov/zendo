@@ -16,17 +16,17 @@ use crate::core::times;
 use crate::core::{docs, ui};
 use crate::text::decor::Decor;
 use crate::text::markdown;
-use ratatui::Terminal;
-use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::path::PathBuf;
+use zendo_test_support::testing;
+use zendo_test_support::testing::screen::test_terminal;
 
 fn note(body: &str) -> Note {
     Note::new(
         "/r/docs/notes/2026-11-20-a.md".into(),
         "A".into(),
         None,
-        chrono::Local::now(),
+        testing::clock().1,
         body.to_string(),
     )
 }
@@ -43,7 +43,7 @@ fn each_change_of_the_text_or_the_head_gives_another_key() {
         text: text.into(),
         of_hash: String::new(),
         of_text: String::new(),
-        at: chrono::Local::now(),
+        at: testing::clock().1,
         auto: true,
     };
     state_in(&mut app).show_recap = true;
@@ -98,7 +98,7 @@ pub(in crate::core) fn opened(path: &str, body: &str, (width, height): (u16, u16
             let around = (visible.height, visible.lead, visible.margin);
             let size = (wrap.code(), wrap.width(&body));
             let kept = markdown::Kept::opened(&path, &body, size, visible.line, around);
-            let read = Note::of(&path, body, chrono::Local::now());
+            let read = Note::of(&path, body, testing::clock().1);
             let news = library::News::Opened {
                 ticket,
                 path,
@@ -128,7 +128,7 @@ pub(in crate::core) fn fit_now(app: &mut App) {
 /// draws it (MSG-8).
 pub(in crate::core) fn screen(app: &mut App, (width, height): (u16, u16)) -> Vec<String> {
     drop(step::update(app, Msg::Frame, times::now()));
-    let mut term = Terminal::new(TestBackend::new(width, height)).expect("a test terminal");
+    let mut term = test_terminal(width, height);
     term.draw(|f| drop(fit::draw(app, f, times::now(), Decor::none())))
         .expect("a draw");
     let buf = term.backend().buffer();

@@ -7,6 +7,7 @@ use crate::core::times;
 use crate::core::{app, shared};
 use std::hint;
 use std::time::Duration;
+use zendo_test_support::testing;
 
 fn tool(id: &str, title: &str, state: ToolState) -> ToolUse {
     ToolUse {
@@ -376,7 +377,7 @@ fn the_question_of_the_agent_takes_the_choices_of_the_user() {
     let mut th = Threads::default();
     th.entry("k").push(
         Item::Question(Box::new(app::Ask::new(7, vec![q(true), q(false)]))),
-        Instant::now(),
+        testing::now(),
     );
     let choose = |th: &mut Threads, choice| {
         update(
@@ -415,7 +416,7 @@ fn the_question_of_the_agent_takes_the_choices_of_the_user() {
     );
     th.entry("k").push(
         Item::Question(Box::new(app::Ask::new(8, vec![q(false)]))),
-        Instant::now(),
+        testing::now(),
     );
     assert!(matches!(
         &choose(&mut th, Choice::Cancel)[..],
@@ -1296,7 +1297,7 @@ fn the_file_of_a_step_goes_to_the_parent() {
 // of the agent that waits for an answer stays in the thread only, and the thread does not change.
 #[test]
 fn a_fork_starts_with_the_copy_of_its_thread() {
-    let (mut th, now) = (Threads::default(), Instant::now());
+    let (mut th, now) = (Threads::default(), testing::now());
     let waits = Item::Question(Box::new(app::Ask::new(3, Vec::new())));
     let thread = [
         Item::User("first".into()),
@@ -1327,7 +1328,7 @@ fn a_fork_starts_with_the_copy_of_its_thread() {
 // the copy. A new copy takes the place of the old one: the thread of the parent as it is now, once.
 #[test]
 fn a_new_copy_takes_the_place_of_the_old_one() {
-    let (mut th, now) = (Threads::default(), Instant::now());
+    let (mut th, now) = (Threads::default(), testing::now());
     let at = times::now();
     [Item::User("go".into()), Item::Agent("one".into())]
         .into_iter()

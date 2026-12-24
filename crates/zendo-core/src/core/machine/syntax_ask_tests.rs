@@ -1,6 +1,7 @@
 use super::{
     Cmd, Duration, Instant, Msg, Out, Path, PathBuf, QUIET, Shown, SyntaxAsk, instructions,
 };
+use zendo_test_support::testing;
 
 /// The message of a start that asks for the search; the config of the user is `config`.
 fn start(config: &str) -> Msg {
@@ -35,7 +36,7 @@ fn asking(exts: &[&str], config: &str, file: &str, now: Instant) -> SyntaxAsk {
 #[test]
 fn the_start_asks_for_the_search() {
     let mut ask = SyntaxAsk::default();
-    let out = ask.update(start("/home/u/.zendo/config.toml"), Instant::now());
+    let out = ask.update(start("/home/u/.zendo/config.toml"), testing::now());
     assert_eq!(
         out,
         [Out::Do(Cmd::FindUncovered {
@@ -51,7 +52,7 @@ fn the_start_asks_for_the_search() {
 // it: a late or second list asks nothing.
 #[test]
 fn only_the_list_that_the_start_asked_for_counts() {
-    let (mut ask, now) = (SyntaxAsk::default(), Instant::now());
+    let (mut ask, now) = (SyntaxAsk::default(), testing::now());
     ask.update(found(&["proto"], ""), now);
     ask.update(Msg::Settle { free: true }, now);
     assert!(!ask.asking(), "no start asked");
@@ -69,7 +70,7 @@ fn only_the_list_that_the_start_asked_for_counts() {
 // SYNTAX-2, TICKET-1: an empty list asks nothing, and the start waits for no second list.
 #[test]
 fn an_empty_list_asks_nothing() {
-    let (mut ask, now) = (SyntaxAsk::default(), Instant::now());
+    let (mut ask, now) = (SyntaxAsk::default(), testing::now());
     ask.update(start(""), now);
     ask.update(found(&[], ""), now);
     ask.update(found(&["proto"], ""), now);
@@ -81,7 +82,7 @@ fn an_empty_list_asks_nothing() {
 // no wake; it shows at the first step with no other popup after the pause.
 #[test]
 fn behind_another_popup_the_list_waits_with_no_wake() {
-    let (mut ask, now) = (SyntaxAsk::default(), Instant::now());
+    let (mut ask, now) = (SyntaxAsk::default(), testing::now());
     ask.update(start(""), now);
     ask.update(found(&["proto"], ""), now);
     ask.update(Msg::Settle { free: true }, now);
@@ -104,7 +105,7 @@ fn behind_another_popup_the_list_waits_with_no_wake() {
 // SYNTAX-13: a key, a paste or a click starts the pause again.
 #[test]
 fn an_input_starts_the_pause_again() {
-    let (mut ask, now) = (SyntaxAsk::default(), Instant::now());
+    let (mut ask, now) = (SyntaxAsk::default(), testing::now());
     ask.update(start(""), now);
     ask.update(found(&["proto"], ""), now);
     let typed = now + QUIET;
@@ -119,7 +120,7 @@ fn an_input_starts_the_pause_again() {
 // SYNTAX-3, SYNTAX-15: yes asks the agent; esc closes the popup with no answer.
 #[test]
 fn yes_asks_the_agent_and_esc_gives_no_answer() {
-    let now = Instant::now();
+    let now = testing::now();
     let mut ask = asking(&["proto"], "/home/u/.zendo/config.toml", "", now);
     let out = ask.update(Msg::Answer(Some(true)), now);
     assert!(
@@ -142,7 +143,7 @@ fn yes_asks_the_agent_and_esc_gives_no_answer() {
 // named none.
 #[test]
 fn a_yes_gives_the_instructions_with_the_file_of_the_search() {
-    let now = Instant::now();
+    let now = testing::now();
     let config = "/home/u/.zendo/config.toml";
     for (file, named) in [
         (
@@ -168,7 +169,7 @@ fn a_yes_gives_the_instructions_with_the_file_of_the_search() {
 // the number of the others; no question while none shows.
 #[test]
 fn the_view_names_the_extensions_of_the_question() {
-    let now = Instant::now();
+    let now = testing::now();
     assert_eq!(SyntaxAsk::default().view(), Shown { question: None });
     let ask = asking(&["proto", "tf"], "", "", now);
     assert_eq!(
@@ -226,7 +227,7 @@ fn the_syntax_instructions_name_each_step() {
 // end of the load changes nothing in the model.
 #[test]
 fn a_change_of_the_plugin_folder_asks_for_a_load() {
-    let (mut ask, now) = (SyntaxAsk::default(), Instant::now());
+    let (mut ask, now) = (SyntaxAsk::default(), testing::now());
     let dir = PathBuf::from("/home/u/.zendo/syntaxes");
     assert_eq!(
         ask.update(Msg::Changed { dir: dir.clone() }, now),

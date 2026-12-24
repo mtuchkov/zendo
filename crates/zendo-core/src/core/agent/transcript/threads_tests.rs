@@ -1,13 +1,13 @@
 //! The threads without an app (ADR 0008).
 use super::Threads;
-use std::time::Instant;
+use zendo_test_support::testing;
 
 // ADR 0008: a thread comes with its first use, and keeps its items under a new key.
 #[test]
 fn a_thread_comes_with_its_first_use_and_moves_to_a_new_key() {
     let mut t = Threads::default();
     assert!(t.get("a").is_none() && !t.busy("a"));
-    t.entry("a").busy = Some(Instant::now());
+    t.entry("a").busy = Some(testing::now());
     assert!(t.busy("a") && t["a"].busy.is_some());
     t.rename("a", "b".into());
     assert!(t.get("a").is_none() && t.busy("b"));
@@ -38,7 +38,7 @@ fn the_threads_tell_whether_any_answers() {
     let mut t = Threads::default();
     assert!(!t.any_busy(), "no thread");
     t.entry("a");
-    t.entry("b").busy = Some(Instant::now());
+    t.entry("b").busy = Some(testing::now());
     assert!(t.any_busy());
     t.values_mut().for_each(|th| th.busy = None);
     assert!(!t.any_busy());

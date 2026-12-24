@@ -1,12 +1,11 @@
 //! The terminals and their programs as a component, without a process (COMP-4).
-use super::{
-    Command, Instant, Message, Msg, News, Out, Said, Snap, TermCmd, Terminals, session, update,
-};
+use super::{Command, Message, Msg, News, Out, Said, Snap, TermCmd, Terminals, session, update};
 use crate::core::shared::session::QUIT_AGAIN;
 use crate::text::terminal::shell;
 use std::num::NonZero;
 use std::path::PathBuf;
 use std::time::Duration;
+use zendo_test_support::testing;
 
 fn command() -> Command {
     Command {
@@ -22,7 +21,7 @@ fn command() -> Command {
 // the time that `update` gets.
 #[test]
 fn the_terminals_change_by_their_messages() {
-    let now = Instant::now();
+    let now = testing::now();
     let mut t = Terminals::default();
     let mut outs = update(
         &mut t,
@@ -75,7 +74,7 @@ fn the_terminals_change_by_their_messages() {
 // tick.
 #[test]
 fn the_news_of_the_runtime_tells_the_messages_and_the_ends() {
-    let now = Instant::now();
+    let now = testing::now();
     let mut t = Terminals::default();
     let open = Msg::Open {
         n: 0,
@@ -105,7 +104,7 @@ fn the_news_of_the_runtime_tells_the_messages_and_the_ends() {
 // COMP-4, COMP-6, SUB-3: the screens that the runtime told show in their slots.
 #[test]
 fn the_screens_of_the_runtime_show_in_their_slots() {
-    let now = Instant::now();
+    let now = testing::now();
     let mut t = Terminals::default();
     let open = Msg::OpenShell {
         i: 0,
@@ -128,7 +127,7 @@ fn the_screens_of_the_runtime_show_in_their_slots() {
 // goes up for the status bar.
 #[test]
 fn a_program_that_did_not_start_goes_up_with_its_error() {
-    let now = Instant::now();
+    let now = testing::now();
     let mut t = Terminals::default();
     let open = Msg::OpenShell {
         i: 0,
@@ -190,7 +189,7 @@ fn busy_shell_told(ticket: u64) -> Msg {
 // programs that run at its answer, and waits for no answer after it decided or was called off.
 #[test]
 fn only_the_answer_to_the_ask_lets_the_quit_decide() {
-    let now = Instant::now();
+    let now = testing::now();
     let mut t = Terminals::default();
     let open = Msg::OpenShell {
         i: 0,
@@ -266,7 +265,7 @@ fn only_the_answer_to_the_ask_lets_the_quit_decide() {
 #[test]
 fn a_quit_within_five_seconds_of_the_question_stops_the_sessions() {
     let mut t = Terminals::default();
-    let now = Instant::now();
+    let now = testing::now();
     let open = Msg::Open {
         n: 0,
         command: command(),

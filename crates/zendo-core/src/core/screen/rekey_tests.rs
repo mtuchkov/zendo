@@ -6,11 +6,11 @@ use super::{
 };
 use crate::keys;
 use crate::keys::ACTIONS;
-use ratatui::Terminal;
-use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 use ratatui::style::Color;
+use zendo_test_support::testing;
+use zendo_test_support::testing::screen::test_terminal;
 
 /// The active panel of a test: the component only compares it.
 type Panel = u8;
@@ -47,7 +47,7 @@ fn api() -> Api {
 /// A model with its config, and the time of its steps.
 fn rekey() -> (Rekey<Panel>, Instant) {
     let mut r = Rekey::default();
-    let at = Instant::now();
+    let at = testing::now();
     r.update(
         Msg::Config("/tmp/config".into()),
         at,
@@ -375,7 +375,7 @@ fn the_float_draws_its_rows_and_buttons() {
         lines.len(),
         "the view gives the rows that the float draws"
     );
-    let mut terminal = Terminal::new(TestBackend::new(80, 20)).expect("a terminal");
+    let mut terminal = test_terminal(80, 20);
     let area = Rect {
         x: 0,
         y: 0,

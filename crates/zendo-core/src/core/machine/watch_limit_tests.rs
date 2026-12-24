@@ -1,11 +1,12 @@
 use super::{Answer, Ask, GRACE, Instant, Msg, Out, Shown, WatchLimit, new_limit};
 use std::sync::OnceLock;
+use zendo_test_support::testing;
 
 /// The time of the messages of a test: the question opened at `T0`, and the answers come after
 /// its grace.
 fn t0() -> Instant {
     static T0: OnceLock<Instant> = OnceLock::new();
-    *T0.get_or_init(Instant::now)
+    *T0.get_or_init(testing::now)
 }
 
 /// The question hears at `T0` that the limit stopped the watch.

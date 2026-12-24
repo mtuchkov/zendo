@@ -19,9 +19,9 @@ use proptest::prelude::{
 };
 use proptest::test_runner::RngSeed;
 use ratatui::text::Line;
-use std::env;
 use std::ops::Range;
 use std::rc::Rc;
+use zendo_test_support::testing as support;
 
 /// The lines that a note is made of: each kind that markdown reads in its own way.
 fn line() -> impl Strategy<Value = String> {
@@ -433,7 +433,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 256,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(support::proptest_seed()),
         ..ProptestConfig::default()
     })]
 
@@ -455,7 +455,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 128,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(support::proptest_seed()),
         ..ProptestConfig::default()
     })]
 

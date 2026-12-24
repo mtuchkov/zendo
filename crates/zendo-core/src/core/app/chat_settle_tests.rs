@@ -5,7 +5,7 @@ use super::super::{ChatView, Msg, Out, Threads};
 use crate::core::agent::transcript;
 use crate::core::app;
 use crate::core::times;
-use std::time::Instant;
+use zendo_test_support::testing;
 
 /// The message to the view, with each round of rows that it asks for laid in `threads` and
 /// answered with `Settled`, in the order of the agent group: what else the view tells.
@@ -37,7 +37,7 @@ pub(in crate::core::app::chat_view) fn send(
 // parent with `Settle`, and goes on with `Settled` until no row moves.
 #[test]
 fn the_view_asks_its_parent_to_lay_its_rows() {
-    let (mut t, mut th, now) = (ChatView::default(), Threads::default(), Instant::now());
+    let (mut t, mut th, now) = (ChatView::default(), Threads::default(), testing::now());
     let text = "words that wrap over the rows of a narrow pane again and again, ".repeat(20);
     (0..30).for_each(|_| {
         th.entry_in_test("a")
@@ -111,7 +111,7 @@ fn the_view_asks_its_parent_to_lay_its_rows() {
 // `Settled` does not take up a fit of the past.
 #[test]
 fn a_round_with_no_answer_goes_with_the_next_message() {
-    let (mut t, mut th, now) = (ChatView::default(), Threads::default(), Instant::now());
+    let (mut t, mut th, now) = (ChatView::default(), Threads::default(), testing::now());
     let text = "words that wrap over the rows of a narrow pane again and again, ".repeat(20);
     (0..30).for_each(|_| {
         th.entry_in_test("a")

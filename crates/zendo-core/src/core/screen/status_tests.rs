@@ -1,5 +1,6 @@
 //! The status bar alone (COMP-4).
-use super::{Duration, FLASH, Instant, Msg, Shown, Status};
+use super::{Duration, FLASH, Msg, Shown, Status};
+use zendo_test_support::testing;
 
 /// The message that shows.
 fn said(s: &Status) -> Option<String> {
@@ -9,7 +10,7 @@ fn said(s: &Status) -> Option<String> {
 // COMP-4, ENV-7: messages that come together show one after another, each for its time.
 #[test]
 fn the_status_runs_alone() {
-    let (mut s, at) = (Status::default(), Instant::now());
+    let (mut s, at) = (Status::default(), testing::now());
     s.update(Msg::SayEach(vec!["one".into(), "two".into()]), at);
     assert_eq!(said(&s).as_deref(), Some("one"));
     s.update(Msg::Tick, at + FLASH / 2);
@@ -26,7 +27,7 @@ fn the_status_runs_alone() {
 // message that waits shows in their place.
 #[test]
 fn words_that_are_no_longer_true_go() {
-    let (mut s, at) = (Status::default(), Instant::now());
+    let (mut s, at) = (Status::default(), testing::now());
     s.update(Msg::SayEach(vec!["one".into(), "two".into()]), at);
     s.update(Msg::Unsay("two".into()), at);
     assert_eq!(said(&s).as_deref(), Some("one"), "another message shows");
@@ -40,7 +41,7 @@ fn words_that_are_no_longer_true_go() {
 // of a message of the status bar counts from there.
 #[test]
 fn the_time_comes_from_the_parent() {
-    let (mut s, at) = (Status::default(), Instant::now());
+    let (mut s, at) = (Status::default(), testing::now());
     let later = at + Duration::from_secs(10);
     s.update(Msg::Say("one".into()), later);
     assert_eq!(s.ends_at(), Some(later + FLASH));
@@ -56,7 +57,7 @@ fn the_time_comes_from_the_parent() {
 // and that the changes still show: the look of each second goes on.
 #[test]
 fn a_watch_that_did_not_start_shows_its_failure() {
-    let (mut s, at) = (Status::default(), Instant::now());
+    let (mut s, at) = (Status::default(), testing::now());
     s.update(Msg::WatchFailed("docs".into()), at);
     let shown = "the watch of docs did not start: changes show within a second";
     assert_eq!(s.flash, Some((shown.to_string(), at)));
@@ -66,7 +67,7 @@ fn a_watch_that_did_not_start_shows_its_failure() {
 // that the changes still show: the tree walks at its interval.
 #[test]
 fn a_watch_of_the_tree_that_did_not_start_shows_its_failure() {
-    let (mut s, at) = (Status::default(), Instant::now());
+    let (mut s, at) = (Status::default(), testing::now());
     s.update(Msg::TreeWatchFailed("no room".into()), at);
     let shown = "the watch of the folders of the tree did not start (no room): changes show within 5 seconds";
     assert_eq!(s.flash, Some((shown.to_string(), at)));
@@ -76,7 +77,7 @@ fn a_watch_of_the_tree_that_did_not_start_shows_its_failure() {
 // show for a time of their own; with no message, they show alone after the mark.
 #[test]
 fn words_after_the_message_keep_it() {
-    let (mut s, at) = (Status::default(), Instant::now());
+    let (mut s, at) = (Status::default(), testing::now());
     s.update(Msg::Append("zendo stays open".into()), at);
     assert_eq!(said(&s).as_deref(), Some(" · zendo stays open"));
     s.update(Msg::Say("the write failed".into()), at);
@@ -89,7 +90,7 @@ fn words_after_the_message_keep_it() {
 // VIEW-1, COMP-4: the view gives the message that shows and changes nothing.
 #[test]
 fn the_view_gives_the_message_that_shows() {
-    let (mut s, at) = (Status::default(), Instant::now());
+    let (mut s, at) = (Status::default(), testing::now());
     assert_eq!(s.view(), Shown::default());
     s.update(Msg::Say("one".into()), at);
     let before = s.clone();

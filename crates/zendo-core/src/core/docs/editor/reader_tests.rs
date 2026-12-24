@@ -1,7 +1,7 @@
 //! The reader without an app (ADR 0008).
 use super::Reader;
 use crate::text::boxtable;
-use std::time::Instant;
+use zendo_test_support::testing;
 
 fn text() -> Vec<String> {
     [
@@ -200,7 +200,7 @@ fn a_far_cursor_moves_by_one_row_out_of_the_table() {
             &t,
             if by < 0 { "select_up" } else { "select_down" },
             before,
-            Instant::now(),
+            testing::now(),
         );
         assert_eq!(
             r.cursor().0,

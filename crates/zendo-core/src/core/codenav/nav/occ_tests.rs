@@ -2,6 +2,7 @@ use super::{Duration, Instant, Msg, Occ, Occurrence, Out, PathBuf, REST, Seen};
 use crate::core::shared::lsp::client::Access;
 use crate::core::shared::nav::{At, Mark};
 use std::path::Path;
+use zendo_test_support::testing;
 
 fn at(line: usize, from: usize) -> At {
     At {
@@ -49,7 +50,7 @@ fn cursor(o: &mut Occ, on: Option<At>, now: Instant, ready: bool) -> Out {
 // shows each other occurrence, not the one under the cursor.
 #[test]
 fn a_rest_of_300_ms_asks_once_and_shows_the_other_occurrences() {
-    let (mut o, t0) = (Occ::default(), Instant::now());
+    let (mut o, t0) = (Occ::default(), testing::now());
     assert_eq!(cursor(&mut o, Some(at(0, 4)), t0, true), Out::Done);
     assert_eq!(o.due_at(), Some(t0 + REST));
     assert_eq!(
@@ -88,7 +89,7 @@ fn a_rest_of_300_ms_asks_once_and_shows_the_other_occurrences() {
 // the request that went; a name with no other occurrence shows nothing.
 #[test]
 fn a_move_or_an_edit_takes_the_occurrences_away() {
-    let (mut o, t0) = (Occ::default(), Instant::now());
+    let (mut o, t0) = (Occ::default(), testing::now());
     cursor(&mut o, Some(at(0, 4)), t0, true);
     cursor(&mut o, Some(at(0, 4)), t0 + REST, true);
     o.update(Msg::Answer(vec![occ(0, 11, Access::Read)]));
@@ -131,7 +132,7 @@ fn a_move_or_an_edit_takes_the_occurrences_away() {
 // answer for a request that is not wanted shows nothing.
 #[test]
 fn nothing_shows_while_the_server_reads_the_code() {
-    let (mut o, t0) = (Occ::default(), Instant::now());
+    let (mut o, t0) = (Occ::default(), testing::now());
     cursor(&mut o, Some(at(0, 4)), t0, false);
     assert_eq!(
         cursor(&mut o, Some(at(0, 4)), t0 + REST, false),
@@ -165,7 +166,7 @@ fn nothing_shows_while_the_server_reads_the_code() {
 // again; a cursor seen anew asks the parent to look for the name under it.
 #[test]
 fn the_name_of_a_cursor_seen_the_same_is_known() {
-    let (mut o, t0) = (Occ::default(), Instant::now());
+    let (mut o, t0) = (Occ::default(), testing::now());
     let seen: Seen = (PathBuf::from("/r/src/main.rs"), 1, false, (3, 4));
     let look = |o: &mut Occ, seen: &Seen, now| {
         o.update(Msg::Seen {
@@ -215,7 +216,7 @@ fn the_name_of_a_cursor_seen_the_same_is_known() {
 // another document, or no document shows none.
 #[test]
 fn the_marks_show_only_in_the_text_that_they_came_for() {
-    let (mut o, t0) = (Occ::default(), Instant::now());
+    let (mut o, t0) = (Occ::default(), testing::now());
     cursor(&mut o, Some(at(0, 4)), t0, true);
     cursor(&mut o, Some(at(0, 4)), t0 + REST, true);
     o.update(Msg::Answer(vec![occ(0, 11, Access::Read)]));

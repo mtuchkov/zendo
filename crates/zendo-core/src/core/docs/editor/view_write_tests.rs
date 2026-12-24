@@ -5,12 +5,11 @@ use crate::core::shared::paint::{cursor_line, selection_bg};
 use crate::core::shared::theme::THEMES;
 use crate::core::times;
 use crate::text::decor::Decor;
-use ratatui::Terminal;
-use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Position, Rect};
 use ratatui::style::Modifier;
 use ratatui::text::Line;
+use zendo_test_support::testing::screen::test_terminal;
 
 const W: u16 = 40;
 const H: u16 = 6;
@@ -44,7 +43,7 @@ fn written(w: &mut Writer) {
 
 /// The buffer and the cursor of a draw of write mode of `w` under the rows `head`.
 fn drawn(w: &Writer, head: &[&str], cursor_shows: bool) -> (Buffer, Position) {
-    let mut term = Terminal::new(TestBackend::new(W, H)).unwrap();
+    let mut term = test_terminal(W, H);
     term.set_cursor_position(AWAY).unwrap();
     let head: Vec<Line<'static>> = head.iter().map(|h| Line::raw(h.to_string())).collect();
     let area = Rect::new(0, 0, W, H);

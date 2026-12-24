@@ -19,10 +19,11 @@ use crate::keys::Pane;
 use crate::text::decor::Decor;
 use crate::text::editor::SPARE_FROM;
 use crate::text::shared as text_shared;
-use ratatui::backend::TestBackend;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 use std::{mem, path};
+use zendo_test_support::testing;
+use zendo_test_support::testing::screen::test_terminal;
 
 /// The runtime tells the writes `news`: the root gives it to the docs group, as `step` does.
 fn told(app: &mut App, cmds: &mut Commands, news: writes::News) {
@@ -1602,7 +1603,7 @@ fn a_question_that_waits_says_nothing_of_a_refused_rename() {
 fn last_row(app: &mut App, width: u16) -> String {
     let at = times::now();
     step::update(app, Msg::Resize { width, height: 30 }, at);
-    let mut terminal = ratatui::Terminal::new(TestBackend::new(width, 30)).expect("a terminal");
+    let mut terminal = test_terminal(width, 30);
     terminal
         .draw(|f| drop(ui::draw(f, app, at, editor::Pass::Screen, Decor::none())))
         .expect("a draw");
@@ -1650,7 +1651,7 @@ fn an_open_under_a_renamed_folder_goes_on_under_the_new_name() {
 /// The start of the opens of `open_then_move`.
 fn app_start() -> Instant {
     static START: OnceLock<Instant> = OnceLock::new();
-    *START.get_or_init(|| Instant::now() - Duration::from_secs(60))
+    *START.get_or_init(|| testing::now() - Duration::from_secs(60))
 }
 
 /// The user opens `open` at line 7, in write mode, from `app_start`, unless it opens already;
@@ -2191,7 +2192,7 @@ fn an_edit_changes_the_text_and_its_version() {
         text.contains('x') && version > before,
         "{text:?} {before} {version}"
     );
-    let mut term = ratatui::Terminal::new(TestBackend::new(100, 30)).unwrap();
+    let mut term = test_terminal(100, 30);
     for _ in 0..2 {
         term.draw(|f| drop(ui::draw(f, &app, at, editor::Pass::Screen, Decor::none())))
             .unwrap();

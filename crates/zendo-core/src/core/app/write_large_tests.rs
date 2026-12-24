@@ -13,11 +13,11 @@ use crate::core::times;
 use crate::core::{docs, ui};
 use crate::text::decor::Decor;
 use crate::text::windows::LineIndex;
-use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::style::Color;
 use std::path::PathBuf;
 use std::time::Duration;
+use zendo_test_support::testing::screen::test_terminal;
 
 /// The budget of the windows in these tests: a head and a tail of 8 KiB, a ring of 48 KiB.
 const BUDGET: u64 = 64 << 10;
@@ -176,7 +176,7 @@ fn writing(text: &str) -> App {
 /// The rows of the screen.
 fn screen(app: &mut App) -> Vec<String> {
     let at = times::now();
-    let mut terminal = ratatui::Terminal::new(TestBackend::new(100, 30)).expect("a terminal");
+    let mut terminal = test_terminal(100, 30);
     terminal
         .draw(|f| drop(ui::draw(f, app, at, editor::Pass::Screen, Decor::none())))
         .expect("a draw");
@@ -192,7 +192,7 @@ fn screen(app: &mut App) -> Vec<String> {
 
 /// The color of the status bar, the last row, where `words` start in it at `at`.
 fn status_color(app: &mut App, at: At, words: &str) -> Option<Color> {
-    let mut terminal = ratatui::Terminal::new(TestBackend::new(100, 30)).expect("a terminal");
+    let mut terminal = test_terminal(100, 30);
     terminal
         .draw(|f| drop(ui::draw(f, app, at, editor::Pass::Screen, Decor::none())))
         .expect("a draw");

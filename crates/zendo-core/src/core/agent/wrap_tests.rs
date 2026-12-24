@@ -10,6 +10,7 @@ use crate::core::agent::{Cmd, Msg};
 use crate::core::agent::{
     board_link, chat_input, images, jobs, link, recaps, side_chats, terms_io,
 };
+use zendo_test_support::testing;
 
 // COMP-5, COMP-6: the message of the board, the answer of the side chats, the news of the chat
 // inputs, the news of the terminals, the news of the link and the message of the jobs become the
@@ -115,7 +116,7 @@ fn the_group_names_the_open_question_for_a_title() {
     use crate::core::agent::Agent;
     use crate::core::shared::agent::api::Api;
 
-    let (mut g, now, opened) = (Agent::default(), times::now(), chrono::Local::now());
+    let (mut g, now, opened) = (Agent::default(), times::now(), testing::clock().1);
     let api = || Api {
         path: "claude".into(),
         model: "haiku".into(),
@@ -192,7 +193,7 @@ fn the_requests_of_the_group_wrap_the_messages_of_the_link_to_the_agent() {
 // for the title of a float by their facts; the group builds the question of the link.
 #[test]
 fn the_group_builds_the_questions_for_a_name_and_a_title() {
-    let opened = chrono::Local::now();
+    let opened = testing::clock().1;
     let name = Msg::ask_name(2, "c".into(), "name it".into());
     assert!(matches!(
         name,

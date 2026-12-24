@@ -1,10 +1,10 @@
 //! The background processes alone (COMP-4).
 use super::{Background, Bg, Cmd, Duration, FORCE_AFTER, Instant, Msg, Out, Proc};
 use crate::core::shared::LogFailure;
-use ratatui::Terminal;
-use ratatui::backend::TestBackend;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
+use zendo_test_support::testing;
+use zendo_test_support::testing::screen::test_terminal;
 
 fn bg(pgid: u32, key: &str, at: Instant) -> Bg {
     Bg {
@@ -52,7 +52,7 @@ fn scan(b: &mut Background, procs: Vec<Proc>, exist: Vec<u32>, at: Instant) -> V
 // stop, and asks at the first quit; `esc` after the question leaves the processes running.
 #[test]
 fn the_background_runs_alone() {
-    let (mut b, at) = (Background::default(), Instant::now());
+    let (mut b, at) = (Background::default(), testing::now());
     b.update(Msg::Found(vec![bg(7, "s0", at), bg(8, "s0", at)]), at, &[]);
     b.update(Msg::Found(vec![bg(7, "s0", at)]), at, &[]);
     assert_eq!(b.list.len(), 2, "a group comes once");
@@ -105,7 +105,7 @@ fn the_background_runs_alone() {
 // the user; the list takes them only with `Found`.
 #[test]
 fn a_scan_asks_the_parent_to_place_the_new_groups() {
-    let (mut b, at) = (Background::default(), Instant::now());
+    let (mut b, at) = (Background::default(), testing::now());
     b.update(Msg::Found(vec![bg(7, "s0", at)]), at, &[]);
     let agent = [
         proc(10, 1, 9, "agent"),
@@ -141,7 +141,7 @@ fn a_scan_asks_the_parent_to_place_the_new_groups() {
 // with no scan before it adds nothing.
 #[test]
 fn the_threads_of_the_parent_place_the_new_groups() {
-    let (mut b, at) = (Background::default(), Instant::now());
+    let (mut b, at) = (Background::default(), testing::now());
     let procs = vec![
         proc(10, 1, 0, "agent"),
         proc(20, 10, 0, "sh -c sleep 9"),
@@ -167,7 +167,7 @@ fn the_threads_of_the_parent_place_the_new_groups() {
 // a command of the component; a group that the runtime did not signal leaves the list.
 #[test]
 fn a_stop_that_does_not_end_goes_by_force() {
-    let (mut b, at) = (Background::default(), Instant::now());
+    let (mut b, at) = (Background::default(), testing::now());
     b.update(Msg::Found(vec![bg(7, "s0", at), bg(8, "s0", at)]), at, &[]);
     assert_eq!(b.update(Msg::Stop(7), at, &[]), [stop(7, false)]);
     assert!(
@@ -196,7 +196,7 @@ fn a_stop_that_does_not_end_goes_by_force() {
 // keep no state for it, and the stop itself went on.
 #[test]
 fn a_log_of_the_stops_that_fails_goes_up() {
-    let (mut b, at) = (Background::default(), Instant::now());
+    let (mut b, at) = (Background::default(), testing::now());
     let failure = LogFailure {
         file: "/repo/.zendo/agent.log".into(),
         error: "Not a directory".into(),
@@ -217,7 +217,7 @@ type Places = (Option<Rect>, Vec<(Rect, u32, bool)>);
 /// The rows that `b` draws for the thread `key` in an area of 40 × 3 at `at`, and the places
 /// that it gives for the mouse.
 fn drawn(b: &Background, key: &str, at: Instant) -> (Vec<String>, Places) {
-    let mut term = Terminal::new(TestBackend::new(40, 3)).unwrap();
+    let mut term = test_terminal(40, 3);
     let mut places = (None, Vec::new());
     let area = Rect::new(0, 0, 40, 3);
     term.draw(|f| places = b.draw(f, area, Style::new(), key, at))
@@ -238,7 +238,7 @@ fn drawn(b: &Background, key: &str, at: Instant) -> (Vec<String>, Places) {
 // line, so the mark stays in its place; a click on a name tells its whole command in its chat.
 #[test]
 fn the_view_draws_the_line_of_a_thread() {
-    let (mut b, at) = (Background::default(), Instant::now());
+    let (mut b, at) = (Background::default(), testing::now());
     b.update(Msg::Found(vec![bg(7, "s0", at), bg(8, "s1", at)]), at, &[]);
     assert_eq!(b.height("s0"), 1);
     let (rows, (toggle, buttons)) = drawn(&b, "s0", at);

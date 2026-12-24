@@ -7,9 +7,8 @@ use crate::core::times;
 use crate::core::ui;
 use crate::core::ui::read_plan::tests as plan_tests;
 use crate::text::decor::Decor;
-use ratatui::Terminal;
-use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::KeyCode;
+use zendo_test_support::testing::screen::test_terminal;
 
 /// The text of the rows of the text column of write mode below its head, as the view draws them
 /// now, with no fit before the draw.
@@ -18,7 +17,7 @@ fn body_rows(app: &App) -> Vec<String> {
         .editor_area()
         .expect("write mode shows");
     let plan = ui::write_plan(app, Pass::Front, area);
-    let mut term = Terminal::new(TestBackend::new(80, 50)).expect("a test terminal");
+    let mut term = test_terminal(80, 50);
     term.draw(|f| drop(fit::draw(app, f, times::now(), Decor::none())))
         .expect("a draw");
     let buf = term.backend().buffer();

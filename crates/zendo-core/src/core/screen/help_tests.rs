@@ -1,14 +1,13 @@
 //! The help of the keys without an app (ADR 0008).
 use super::{KeyHelp, Msg, Pane};
-use ratatui::Terminal;
-use ratatui::backend::TestBackend;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
+use zendo_test_support::testing::screen::test_terminal;
 
 /// The rows that `h` draws in its footer with the version `version`, 72 wide: the width of a
 /// column of the help.
 fn footer(h: &KeyHelp, version: &str) -> Vec<String> {
-    let mut term = Terminal::new(TestBackend::new(72, KeyHelp::FOOTER_ROWS)).unwrap();
+    let mut term = test_terminal(72, KeyHelp::FOOTER_ROWS);
     let area = Rect::new(0, 0, 72, KeyHelp::FOOTER_ROWS);
     term.draw(|f| h.draw(f, area, version, Style::new()))
         .unwrap();

@@ -12,7 +12,8 @@ use proptest::prelude::{
 };
 use proptest::test_runner::RngSeed;
 use std::ops::Range;
-use std::{cell, env, iter, mem};
+use std::{cell, iter, mem};
+use zendo_test_support::testing;
 
 /// The lines that a document is made of: each kind that markdown reads in its own way.
 fn line() -> BoxedStrategy<String> {
@@ -315,7 +316,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 300,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(testing::proptest_seed()),
         ..ProptestConfig::default()
     })]
 

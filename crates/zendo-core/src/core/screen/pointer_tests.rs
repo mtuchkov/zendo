@@ -1,9 +1,8 @@
 //! The pointer without an app (ADR 0008, COMP-4): each test gives the model and a message and
 //! checks the model and the out-messages.
-use super::{
-    Cmd, Context, Duration, Focus, Instant, KeyModifiers, Msg, Out, Pointer, Region, Selection,
-};
+use super::{Cmd, Context, Duration, Focus, KeyModifiers, Msg, Out, Pointer, Region, Selection};
 use ratatui::layout::Rect;
+use zendo_test_support::testing;
 
 /// The context of a release with no selection in the transcript, outside the text of the note.
 const NO_TEXT: Context = Context {
@@ -104,7 +103,7 @@ fn alt_sends_the_selection_to_the_chat() {
 // ADR 0008: a fast run of scroll events is a trackpad: one line for each event.
 #[test]
 fn a_fast_run_of_scroll_events_moves_by_one_line() {
-    let (mut p, t) = (Pointer::default(), Instant::now());
+    let (mut p, t) = (Pointer::default(), testing::now());
     assert_eq!(
         p.update(Msg::Scrolled(t)),
         vec![Out::Lines(3)],

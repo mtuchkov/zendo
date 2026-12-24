@@ -9,6 +9,8 @@ publish = false
 # The support of the tests (ADR 0049): a dev-dependency of each crate of zendo, never a normal one.
 [dependencies]
 chrono = "0.4.45"
+# The terminal of a test of a view (`testing::screen`), on the test backend of ratatui.
+ratatui = "0.30.2"
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 # The fifo of a test (`testing::waits::fifo`).

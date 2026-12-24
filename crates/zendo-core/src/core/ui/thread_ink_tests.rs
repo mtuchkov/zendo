@@ -17,9 +17,9 @@ use proptest::test_runner::RngSeed;
 use ratatui::style::Modifier;
 use ratatui::style::Style;
 use ratatui::text::Span;
-use std::env;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use unicode_width::UnicodeWidthStr;
+use zendo_test_support::testing as support;
 
 const LINES: [&str; 24] = [
     "",
@@ -132,7 +132,7 @@ fn ask() -> impl Strategy<Value = Ask> {
 /// An item of each kind, and the time of a run of tools.
 fn item() -> impl Strategy<Value = (Item, Duration)> {
     let took = (0u64..90_000).prop_map(Duration::from_millis);
-    let now = Instant::now();
+    let now = support::now();
     let it = prop_oneof![
         2 => text().prop_map(Item::User),
         3 => text().prop_map(Item::Agent),
@@ -176,7 +176,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 300,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(support::proptest_seed()),
         ..ProptestConfig::default()
     })]
 

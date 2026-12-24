@@ -3,9 +3,9 @@ use super::{AgentLink, Api, Cmd, Find, Msg, Need, News, Out, Question, View};
 use crate::core::shared::agent;
 use crate::core::shared::agent::Attachment;
 use crate::core::shared::profile::Kind;
-use chrono::Local;
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use zendo_test_support::testing;
 
 /// The commands for the runtime among the outs of the link.
 fn asks(outs: Vec<Out>) -> Vec<Cmd> {
@@ -41,10 +41,10 @@ fn with_api() -> AgentLink {
         names: Some(api("haiku")),
         hints: None,
     };
-    l.update(Msg::News(found), Instant::now());
+    l.update(Msg::News(found), testing::now());
     l.update(
         Msg::News(News::ApiChecked(Some(api("haiku")))),
-        Instant::now(),
+        testing::now(),
     );
     l
 }
@@ -54,7 +54,7 @@ fn with_api() -> AgentLink {
 // time of the start from `update`, while the agent has not told its name.
 #[test]
 fn a_link_without_an_agent_sends_nothing() {
-    let (mut l, asked) = (AgentLink::default(), Instant::now());
+    let (mut l, asked) = (AgentLink::default(), testing::now());
     let cancel = || Msg::Send(agent::Cmd::Cancel { key: "k".into() });
     assert!(!l.running() && !l.ready());
     assert!(asks(l.update(cancel(), asked)).is_empty());
@@ -79,7 +79,7 @@ fn a_link_without_an_agent_sends_nothing() {
 // tells its name and whether it takes images; when it goes down, the reason stays.
 #[test]
 fn the_agent_is_ready_with_its_name_and_leaves_a_reason_when_it_goes() {
-    let (mut l, now) = (AgentLink::default(), Instant::now());
+    let (mut l, now) = (AgentLink::default(), testing::now());
     l.update(start(), now);
     let ready = Msg::Ready {
         name: "claude".into(),
@@ -106,7 +106,7 @@ fn the_agent_is_ready_with_its_name_and_leaves_a_reason_when_it_goes() {
 // name told, and when it goes down; a message that changes neither tells nothing.
 #[test]
 fn the_link_tells_when_the_agent_comes_up_and_goes_down() {
-    let (mut l, now) = (AgentLink::default(), Instant::now());
+    let (mut l, now) = (AgentLink::default(), testing::now());
     let ups = |outs: Vec<Out>| -> Vec<bool> {
         outs.into_iter()
             .filter_map(|o| if let Out::Up(up) = o { Some(up) } else { None })
@@ -136,7 +136,7 @@ fn the_search_for_the_light_models_names_the_name_model() {
         hints: Some("hint".into()),
         env,
     };
-    let out = l.update(find, Instant::now());
+    let out = l.update(find, testing::now());
     assert!(
         matches!(&out[..], [Out::Find(Find { names: Some(n), hints: Some(h), env, .. })] if n == "light" && h == "hint" && env.len() == 1),
         "{out:?}"
@@ -149,7 +149,7 @@ fn the_search_for_the_light_models_names_the_name_model() {
 // for a name goes up.
 #[test]
 fn the_api_counts_after_its_check_and_keeps_the_open_questions() {
-    let (mut l, now) = (AgentLink::default(), Instant::now());
+    let (mut l, now) = (AgentLink::default(), testing::now());
     let name = || Question::Name {
         n: 1,
         id: "s".into(),
@@ -196,8 +196,8 @@ fn the_api_counts_after_its_check_and_keeps_the_open_questions() {
 // still goes up, empty.
 #[test]
 fn an_error_of_the_api_shows_once_and_the_answer_goes_up_empty() {
-    let (mut l, now) = (with_api(), Instant::now());
-    let opened = Local::now();
+    let (mut l, now) = (with_api(), testing::now());
+    let opened = testing::clock().1;
     let failed = |l: &mut AgentLink, question| {
         let answer = News::Answer {
             question,
@@ -227,7 +227,7 @@ fn with_the_naming_off_no_light_model_names() {
         names: Some(api("haiku")),
         hints: Some(api("hint")),
     };
-    let out = l.update(Msg::News(found), Instant::now());
+    let out = l.update(Msg::News(found), testing::now());
     assert!(
         matches!(
             &out[..],
@@ -248,7 +248,7 @@ fn with_the_naming_off_no_light_model_names() {
 // the image, and its answer goes up.
 #[test]
 fn the_light_model_answers_for_a_pasted_image() {
-    let (mut l, now, path) = (with_api(), Instant::now(), PathBuf::from("/tmp/a.png"));
+    let (mut l, now, path) = (with_api(), testing::now(), PathBuf::from("/tmp/a.png"));
     let ask = Msg::AskApi {
         question: Question::Image(path.clone()),
         prompt: "name it".into(),
@@ -276,7 +276,7 @@ fn the_light_model_answers_for_a_pasted_image() {
 fn a_throwaway_question_sets_the_name_model_first() {
     let (mut l, now) = (
         AgentLink::with_name_model(Some("light".into()), false),
-        Instant::now(),
+        testing::now(),
     );
     let ask = || Msg::Throwaway {
         key: "(image) a".into(),
@@ -309,7 +309,7 @@ fn a_throwaway_question_sets_the_name_model_first() {
 // first start, and sends no second process.
 #[test]
 fn a_start_while_the_agent_runs_does_nothing() {
-    let (mut l, first) = (AgentLink::default(), Instant::now());
+    let (mut l, first) = (AgentLink::default(), testing::now());
     assert_eq!(asks(l.update(start(), first)).len(), 1);
     let again = asks(l.update(start(), first + Duration::from_secs(5)));
     assert!(again.is_empty(), "{again:?}");
@@ -320,7 +320,7 @@ fn a_start_while_the_agent_runs_does_nothing() {
 // a title does not start it while the login is checked, or after the agent went down.
 #[test]
 fn the_link_starts_the_agent_for_a_job_that_needs_it() {
-    let now = Instant::now();
+    let now = testing::now();
     let start_for = |when| Msg::StartFor {
         when,
         command: "agent".into(),
@@ -364,7 +364,7 @@ fn the_link_starts_the_agent_for_a_job_that_needs_it() {
 // model of the names: zendo checks its login, then the model that the check gave, or none.
 #[test]
 fn the_link_tells_each_change_of_the_light_model() {
-    let (mut l, now) = (AgentLink::default(), Instant::now());
+    let (mut l, now) = (AgentLink::default(), testing::now());
     let lights = |outs: Vec<Out>| -> Vec<(Option<Api>, bool)> {
         outs.into_iter()
             .filter_map(|o| match o {

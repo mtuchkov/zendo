@@ -2,6 +2,7 @@
 use super::{ChatAct, Composer, DateFormat, EditMsg, EditOut, Sent, update};
 use crate::core::shared::At;
 use crate::core::times;
+use zendo_test_support::testing;
 
 /// The time of an update at noon of `day` of December 2026.
 fn noon(day: u32) -> At {
@@ -32,7 +33,7 @@ fn the_chat_input_runs_alone() {
     assert_eq!(c.input().text(), "h");
     let before = Sent {
         text: "old".into(),
-        at: chrono::Local::now(),
+        at: testing::clock().1,
         chips: Vec::new(),
         merged: None,
     };

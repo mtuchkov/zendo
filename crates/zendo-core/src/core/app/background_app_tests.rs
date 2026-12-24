@@ -1,7 +1,8 @@
-use super::{Duration, Instant, Item, SCAN_AFTER, Thread, exec_step, scan_wanted};
+use super::{Duration, Item, SCAN_AFTER, Thread, exec_step, scan_wanted};
 use crate::core::agent::background::ran;
 use crate::core::shared::ToolUse;
 use crate::core::shared::agent::ToolState;
+use zendo_test_support::testing;
 
 // BG-1, BG-7: the time of a process, as a line says it.
 #[test]
@@ -13,7 +14,7 @@ fn the_time_of_a_process_reads_short() {
 // BG-1: a command that a step runs now is not in the background; after the step it is.
 #[test]
 fn a_running_step_holds_its_command() {
-    let now = Instant::now();
+    let now = testing::now();
     let mut t = Thread::default();
     let u = ToolUse {
         id: "b".into(),
@@ -51,7 +52,7 @@ fn a_running_step_holds_its_command() {
 // after the start of the last command step, or while a background process is in the line.
 #[test]
 fn the_tree_is_read_only_around_commands() {
-    let now = Instant::now();
+    let now = testing::now();
     let idle = Thread::default();
     assert!(
         !scan_wanted([&idle], true, now),

@@ -1,6 +1,7 @@
-use super::{Attention, Instant, Msg, Out, PathBuf, SafeCmd};
+use super::{Attention, Msg, Out, PathBuf, SafeCmd};
 use crate::text::session_ids as ids;
 use std::time::Duration;
+use zendo_test_support::testing;
 
 /// The slots of a run in these tests: five sessions and five terminals.
 const SLOTS: usize = 10;
@@ -28,9 +29,9 @@ fn the_config_sets_the_sound() {
 #[test]
 fn a_blink_keeps_its_start() {
     let mut at = attention();
-    let then = Instant::now() - Duration::from_secs(1);
+    let then = testing::now() - Duration::from_secs(1);
     at.start(3, then);
-    at.start(3, Instant::now());
+    at.start(3, testing::now());
     assert_eq!(
         at.since(3),
         Some(then),
@@ -45,7 +46,7 @@ fn a_blink_keeps_its_start() {
 // blinks and calls; one that the user sees does nothing; the sound button saves the setting.
 #[test]
 fn the_attention_runs_alone() {
-    let (mut at, now) = (attention(), Instant::now());
+    let (mut at, now) = (attention(), testing::now());
     assert_eq!(
         at.update(Msg::Ended {
             slot: 2,
@@ -97,7 +98,7 @@ fn a_call_rings_the_bell_by_a_command() {
 // gives the count of these slots.
 #[test]
 fn each_slot_blinks_on_its_own() {
-    let (mut at, now) = (attention(), Instant::now());
+    let (mut at, now) = (attention(), testing::now());
     at.update(Msg::Blink {
         slot: SLOTS - 1,
         at: now,
@@ -113,7 +114,7 @@ fn each_slot_blinks_on_its_own() {
 // its end still calls the user (a fork has no slot button; its tab shows it).
 #[test]
 fn a_slot_past_the_count_calls_and_does_not_blink() {
-    let (mut at, now) = (attention(), Instant::now());
+    let (mut at, now) = (attention(), testing::now());
     let fork = SLOTS + 2;
     assert_eq!(
         at.update(Msg::Ended {
@@ -136,7 +137,7 @@ fn a_slot_past_the_count_calls_and_does_not_blink() {
 // closed. A parent past the slots gets no blink.
 #[test]
 fn a_fork_blinks_through_the_slot_of_its_parent() {
-    let (mut at, now) = (attention(), Instant::now());
+    let (mut at, now) = (attention(), testing::now());
     let fork = ids::fork(0, 0);
     let later = now + Duration::from_secs(1);
     assert_eq!(

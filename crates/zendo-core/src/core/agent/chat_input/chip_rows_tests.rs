@@ -3,8 +3,9 @@ use super::{ChipMove, ChipView, ascii_row_end, marks_row_end, mixed_row_end, sim
 use proptest::prelude::ProptestConfig;
 use proptest::test_runner::RngSeed;
 use ratatui::buffer::CellWidth;
-use std::{env, iter};
+use std::iter;
 use unicode_width::UnicodeWidthStr;
+use zendo_test_support::testing;
 
 fn view(lines: &[&str]) -> ChipView {
     ChipView::new(
@@ -229,7 +230,7 @@ proptest::proptest! {
     #![proptest_config(ProptestConfig {
         cases: 512,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(testing::proptest_seed()),
         ..ProptestConfig::default()
     })]
 
@@ -273,7 +274,7 @@ proptest::proptest! {
     #![proptest_config(ProptestConfig {
         cases: 512,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(testing::proptest_seed()),
         ..ProptestConfig::default()
     })]
 

@@ -18,7 +18,8 @@ use proptest::prelude::{
 };
 use proptest::test_runner::RngSeed;
 use ratatui::style::Style;
-use std::{env, iter};
+use std::iter;
+use zendo_test_support::testing as support;
 
 /// Read mode of a whole note at a width: its rows, the oracle of the window.
 #[derive(Default)]
@@ -323,7 +324,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 256,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(support::proptest_seed()),
         ..ProptestConfig::default()
     })]
 

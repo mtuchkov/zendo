@@ -4,7 +4,7 @@ use crate::core::agent::transcript::{Msg, update};
 use crate::core::app::{ChatView, Item, Threads, ViewMsg};
 use crate::core::times;
 use crate::text::ink::{Ink, Row, piece};
-use std::time::Instant;
+use zendo_test_support::testing;
 
 fn lines(texts: &[&str]) -> Vec<Row> {
     texts
@@ -62,7 +62,7 @@ fn select(t: &mut ChatView, threads: &mut Threads, (row, col): (usize, usize)) {
         ViewMsg::Key {
             act: "select",
             page: 1,
-            now: Instant::now(),
+            now: testing::now(),
         },
         threads,
     );

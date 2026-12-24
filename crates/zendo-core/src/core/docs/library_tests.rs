@@ -1,5 +1,6 @@
 //! The files without an app (ADR 0008).
 use super::{FilePrompt, Library, Note, Out, Path, PathBuf, Ticket};
+use crate::core::docs::fake_disk;
 use crate::core::docs::library;
 use crate::core::docs::library::TreeAct;
 use crate::core::shared;
@@ -11,25 +12,24 @@ use crate::keys::{PaneAct, QuestionAct};
 use crate::text::note_hash;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::{Duration, Instant, SystemTime};
-use std::{env, fs, path, slice};
-use zendo_test_support::test_folder;
+use std::{env, path, slice};
+use zendo_test_support::testing;
+use zendo_test_support::testing::files;
 
 /// The action of a key in `pane` of the default keymap.
 fn action_of<A: PaneAct>(k: KeyEvent) -> Option<A> {
     keys::Keymap::defaults().get(&k)
 }
 
-/// A repository with two notes in `docs/`; an earlier run of the test leaves nothing.
+/// A repository with two notes in `docs/` of the disk in memory; an earlier test on the thread
+/// leaves nothing.
 fn repo(name: &str) -> (PathBuf, Library) {
-    let root = test_folder::own(
-        env::temp_dir().join(format!("zendo-files-{name}-{}", test_folder::tag())),
-    );
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(root.join("docs")).unwrap();
-    test_folder::make_repo(&root);
-    fs::write(root.join("docs/a.md"), "# A\n\nfirst\n").unwrap();
-    fs::write(root.join("docs/b.md"), "# B\n\nsecond\n").unwrap();
-    fs::write(root.join("code.rs"), "fn main() {}\n").unwrap();
+    let root = PathBuf::from(format!("/zendo-files-{name}"));
+    fake_disk::remove_dir_all(&root);
+    fake_disk::create_dir_all(root.join("docs")).unwrap();
+    fake_disk::write(root.join("docs/a.md"), "# A\n\nfirst\n").unwrap();
+    fake_disk::write(root.join("docs/b.md"), "# B\n\nsecond\n").unwrap();
+    fake_disk::write(root.join("code.rs"), "fn main() {}\n").unwrap();
     // The files as after the start: blank, then the first documents come from the runtime.
     let mut files = Library::blank(root.clone(), root.join("docs"), times::now());
     let ask = files.reload();
@@ -41,15 +41,15 @@ fn repo(name: &str) -> (PathBuf, Library) {
 fn at_instant(instant: Instant) -> shared::At {
     shared::At {
         instant,
-        local: chrono::Local::now(),
+        local: testing::clock().1,
     }
 }
 
 /// The note of the file `path` as `docs::notes::load` of the runtime reads it, with the same note
 /// (`Note::of`): its text, changed last when the file was.
 fn read_note(path: &Path) -> Option<Note> {
-    let body = fs::read_to_string(path).ok()?;
-    let modified = fs::metadata(path).and_then(|m| m.modified()).ok()?;
+    let body = fake_disk::read_to_string(path).ok()?;
+    let modified = fake_disk::modified(path).ok()?;
     Some(Note::of(path, body, modified.into()))
 }
 
@@ -57,9 +57,8 @@ fn read_note(path: &Path) -> Option<Note> {
 /// order (`Note::newest_first`): each `.md` file. The runtime reads them under the locks of a write and
 /// with no limit of a large file, which a test needs neither of.
 fn read_notes(dir: &Path) -> Vec<Note> {
-    let files = fs::read_dir(dir).into_iter().flatten().flatten();
+    let files = fake_disk::read_dir(dir).into_iter().flatten();
     let mut notes: Vec<Note> = files
-        .map(|entry| entry.path())
         .filter(|path| path.extension().is_some_and(|e| e == "md"))
         .filter_map(|path| read_note(&path))
         .collect();
@@ -78,7 +77,10 @@ fn load(f: &mut Library, ask: Out) {
     };
     let mut notes = read_notes(&dir);
     notes.extend(extra.iter().filter_map(|p| read_note(p)));
-    let gone: Vec<PathBuf> = extra.into_iter().filter(|p| !p.exists()).collect();
+    let gone: Vec<PathBuf> = extra
+        .into_iter()
+        .filter(|p| !fake_disk::exists(p))
+        .collect();
     assert!(f.loaded(ticket, notes, (&gone, None), |_| false).is_some());
 }
 
@@ -112,7 +114,7 @@ fn a_file_outside_the_notes_is_read_when_it_opens() {
     assert_eq!(f.notes().len(), 2);
     assert!(f.current().is_some() && f.note().is_some());
     let first = f.current().cloned();
-    let Some(Out::Open { ticket, path, text }) = f.open(root.join("code.rs"), Instant::now())
+    let Some(Out::Open { ticket, path, text }) = f.open(root.join("code.rs"), testing::now())
     else {
         panic!("an open of the file")
     };
@@ -127,14 +129,14 @@ fn a_file_outside_the_notes_is_read_when_it_opens() {
     assert_eq!(f.current(), Some(&root.join("code.rs")));
     assert_eq!(f.notes().len(), 3);
     assert_eq!(f.note().map(|n| n.body()), Some("fn main() {}\n"));
-    fs::remove_file(root.join("code.rs")).unwrap();
+    fake_disk::remove_file(root.join("code.rs")).unwrap();
     open_now(&mut f, root.join("docs/a.md"));
     let ask = f.reload();
     load(&mut f, ask);
     assert_eq!(f.notes().len(), 2);
     f.show_note(1);
     assert_eq!(f.note_index(), Some(1));
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // TICKET-1, TICKET-5: the answer to an older load does not show; the latest one does.
@@ -149,7 +151,7 @@ fn a_late_answer_of_an_old_request_does_not_show() {
         vec![Note::of(
             &root.join("docs/a.md"),
             text.to_string(),
-            chrono::Local::now(),
+            testing::clock().1,
         )]
     };
     assert!(
@@ -166,7 +168,7 @@ fn a_late_answer_of_an_old_request_does_not_show() {
         f.notes().iter().map(|n| n.body()).collect::<Vec<_>>(),
         ["latest answer"]
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // WRITE-13: a load that comes while a write of a document waits does not put the old file in the
@@ -175,17 +177,17 @@ fn a_late_answer_of_an_old_request_does_not_show() {
 fn a_load_keeps_the_text_of_a_write_that_waits() {
     let (root, mut f) = repo("load-waits");
     let (a, new) = (root.join("docs/a.md"), root.join("docs/new.md"));
-    f.saved(a.clone(), &"# A\n\nmine\n".into(), chrono::Local::now());
-    f.saved(new.clone(), &"# New\n".into(), chrono::Local::now());
+    f.saved(a.clone(), &"# A\n\nmine\n".into(), testing::clock().1);
+    f.saved(new.clone(), &"# New\n".into(), testing::clock().1);
     let Out::Load { ticket, .. } = f.reload() else {
         panic!("a load")
     };
     let disk = vec![
-        Note::of(&a, "# A\n\nfirst\n".to_string(), chrono::Local::now()),
+        Note::of(&a, "# A\n\nfirst\n".to_string(), testing::clock().1),
         Note::of(
             &root.join("docs/b.md"),
             "# B\n".to_string(),
-            chrono::Local::now(),
+            testing::clock().1,
         ),
     ];
     let waits = |p: &Path| p == a || p == new;
@@ -195,7 +197,7 @@ fn a_load_keeps_the_text_of_a_write_that_waits() {
         (f.notes().len(), f.text_of(&new).as_deref()),
         (3, Some("# New"))
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 /// A load of the files of `docs/` now, each as it is on the disk, for the library `f`.
@@ -214,10 +216,10 @@ fn a_held_document_stays_open_while_its_file_is_gone() {
     let (root, mut f) = repo("held-gone");
     let a = root.join("docs/a.md");
     open_now(&mut f, a.clone());
-    fs::remove_file(&a).unwrap();
+    fake_disk::remove_file(&a).unwrap();
     assert_eq!(load_held(&mut f, &root, &a), Some(None), "no move");
     assert_eq!(f.current(), Some(&a));
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // TOOLS-16: the file of the document that write mode holds has a new name from outside: a load
@@ -228,8 +230,8 @@ fn a_held_document_follows_a_rename_from_outside() {
     let (root, mut f) = repo("held-renamed");
     let (a, c) = (root.join("docs/a.md"), root.join("docs/c.md"));
     open_now(&mut f, a.clone());
-    fs::write(&c, fs::read_to_string(&a).unwrap()).unwrap();
-    fs::remove_file(&a).unwrap();
+    fake_disk::write(&c, fake_disk::read_to_string(&a).unwrap()).unwrap();
+    fake_disk::remove_file(&a).unwrap();
     assert_eq!(
         load_held(&mut f, &root, &a),
         Some(Some(Out::MovedOutside {
@@ -239,7 +241,7 @@ fn a_held_document_follows_a_rename_from_outside() {
     );
     assert_eq!(f.current(), Some(&c));
     assert!(f.notes().iter().all(|n| n.path != a));
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // TOOLS-16: two new notes with the text of the held document are no rename: the document stays
@@ -249,13 +251,13 @@ fn two_copies_of_a_held_document_are_no_rename() {
     let (root, mut f) = repo("held-two-copies");
     let a = root.join("docs/a.md");
     open_now(&mut f, a.clone());
-    let text = fs::read_to_string(&a).unwrap();
-    fs::write(root.join("docs/c.md"), &text).unwrap();
-    fs::write(root.join("docs/d.md"), &text).unwrap();
-    fs::remove_file(&a).unwrap();
+    let text = fake_disk::read_to_string(&a).unwrap();
+    fake_disk::write(root.join("docs/c.md"), &text).unwrap();
+    fake_disk::write(root.join("docs/d.md"), &text).unwrap();
+    fake_disk::remove_file(&a).unwrap();
     assert_eq!(load_held(&mut f, &root, &a), Some(None), "no move");
     assert_eq!(f.current(), Some(&a));
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // TOOLS-16: a new note with another text than the held document is no rename, also when the old
@@ -265,12 +267,12 @@ fn a_rename_with_an_edit_is_no_rename() {
     let (root, mut f) = repo("held-renamed-edited");
     let a = root.join("docs/a.md");
     open_now(&mut f, a.clone());
-    let text = fs::read_to_string(&a).unwrap();
-    fs::write(root.join("docs/c.md"), format!("{text}more\n")).unwrap();
-    fs::remove_file(&a).unwrap();
+    let text = fake_disk::read_to_string(&a).unwrap();
+    fake_disk::write(root.join("docs/c.md"), format!("{text}more\n")).unwrap();
+    fake_disk::remove_file(&a).unwrap();
     assert_eq!(load_held(&mut f, &root, &a), Some(None), "no move");
     assert_eq!(f.current(), Some(&a));
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // TOOLS-16: a held document with no text has no rename: each new empty file would match it.
@@ -278,15 +280,15 @@ fn a_rename_with_an_edit_is_no_rename() {
 fn an_empty_held_document_has_no_rename() {
     let (root, mut f) = repo("held-empty");
     let a = root.join("docs/a.md");
-    fs::write(&a, "").unwrap();
+    fake_disk::write(&a, "").unwrap();
     let ask = f.reload();
     load(&mut f, ask);
     open_now(&mut f, a.clone());
-    fs::write(root.join("docs/c.md"), "").unwrap();
-    fs::remove_file(&a).unwrap();
+    fake_disk::write(root.join("docs/c.md"), "").unwrap();
+    fake_disk::remove_file(&a).unwrap();
     assert_eq!(load_held(&mut f, &root, &a), Some(None), "no move");
     assert_eq!(f.current(), Some(&a));
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // COMP-3, FILES-13: a rename asks the runtime for the move and changes nothing on disk. When the
@@ -318,7 +320,7 @@ fn a_rename_asks_for_the_move_and_the_lists_follow() {
         }))
     );
     assert!(
-        old.exists() && f.prompt().is_none(),
+        fake_disk::exists(&old) && f.prompt().is_none(),
         "the files change nothing on disk"
     );
     f.moved(&old, &target);
@@ -336,7 +338,7 @@ fn a_rename_asks_for_the_move_and_the_lists_follow() {
         ),
         Out::flash("give a folder inside the repository")
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // COMP-3: `y` asks the runtime for the delete; another key drops the question. When the answer
@@ -365,14 +367,14 @@ fn a_delete_asks_the_runtime_and_gives_the_key() {
         ),
         Some(Out::File(FileOp::Delete { path: path.clone() }))
     );
-    assert!(path.exists(), "the files change nothing on disk");
+    assert!(fake_disk::exists(&path), "the files change nothing on disk");
     assert_eq!(f.deleted(&path), "docs/a.md");
     assert_eq!(
         (f.notes().len(), f.current()),
         (1, None),
         "no document is open"
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // COMP-3: a new file asks for a note with the title of its name; a new folder shows in the
@@ -395,7 +397,7 @@ fn a_new_file_and_a_new_folder_ask_the_runtime() {
             template: None
         }))
     );
-    f.made(&path, "# Audit log\n\n", chrono::Local::now());
+    f.made(&path, "# Audit log\n\n", testing::clock().1);
     assert_eq!(
         (
             f.notes().len(),
@@ -425,7 +427,7 @@ fn a_new_file_and_a_new_folder_ask_the_runtime() {
             path: root.join("docs/de")
         }))
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // FILES-18: the model asks once for the folders that the typed path can go on with, and `tab`
@@ -471,7 +473,7 @@ fn tab_completes_a_folder_from_the_answer_of_the_runtime() {
         None,
         "a new question reads the folders again"
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // ADR 0008, FILES-37: in a worktree view, while the agent works, a popup asks before the action.
@@ -512,7 +514,7 @@ fn a_file_action_waits_for_the_popup_while_the_agent_works() {
     f.tree_act(act(), true, String::new());
     f.key_confirm(true, String::new());
     assert_eq!(f.prompt(), Some(&FilePrompt::Delete("docs/a.md".into())));
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // SUB-3, CORE-4: the files tell from the looks of the disk source what changed. The first look
@@ -538,7 +540,7 @@ fn a_change_on_disk_shows_after_the_first_look() {
     );
     assert!(f.seen(seen((3, at(20))), 0).notes, "a new note");
     assert!(f.in_repo());
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // FILES-38, FILES-65: the worktrees and the branches are what the last look found; the worktree
@@ -582,7 +584,7 @@ fn the_checkouts_are_what_the_look_found() {
         "the worktree of a different session is no change of this one"
     );
     assert!(f.seen(Seen::default(), 2).worktree, "it went");
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // COMP-4, TICKET-1, WRITE-23: an older look after a newer one gives no backups; a look that the
@@ -604,7 +606,7 @@ fn an_older_look_gives_no_backups() {
     assert_eq!(backups(2), 1, "a look that the library takes");
     assert_eq!(backups(1), 0, "an older look");
     assert_eq!(backups(2), 1, "a look of the same number");
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // CORE-1, CLAUDE-46: whether a path that the screen names is there is a fact of the last look; a
@@ -636,7 +638,7 @@ fn a_named_path_is_there_until_a_look_says_no() {
         0,
     );
     assert!(f.is_there(&a) && f.has_structure_file(), "the file is back");
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // FAIL-1, FAIL-6: a structure that does not parse leaves zendo working and names the fix; its
@@ -678,7 +680,7 @@ fn a_structure_that_does_not_parse_leaves_its_reason() {
         .structure,
         "the same file is no change"
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // FILES-69, TICKET-1: the library marks the files that changed, as the newest answer told, and
@@ -697,7 +699,7 @@ fn the_library_gives_the_marks_and_the_notes_view() {
         rev + 1,
         "the Notes view lists them again, for the day of today"
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // COMP-1, COMP-4: the library runs alone: with two files, the messages of the delete of one file
@@ -729,12 +731,12 @@ fn a_component_runs_alone() {
         f.prompt().is_none() && f.notes().iter().any(|n| n.path == path),
         "the delete runs: the runtime does it"
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 /// The open of `path` with its answer, as the runtime gives it (DOC-9).
 fn open_now(f: &mut Library, path: PathBuf) {
-    if let Some(Out::Open { ticket, path, text }) = f.open(path, Instant::now()) {
+    if let Some(Out::Open { ticket, path, text }) = f.open(path, testing::now()) {
         let read = text.is_none().then(|| read_note(&path)).flatten();
         if let Some(ask) = f.opened(ticket, path.clone(), read) {
             load(f, ask);
@@ -757,7 +759,7 @@ fn answer(f: &mut Library, ask: Option<Out>) -> Option<Out> {
 #[test]
 fn a_step_to_a_note_drops_the_open_that_waits() {
     let (root, mut f) = repo("open-step");
-    let ask = f.open(root.join("code.rs"), Instant::now());
+    let ask = f.open(root.join("code.rs"), testing::now());
     f.show_note(1);
     let note = f.current().cloned();
     let _ = answer(&mut f, ask);
@@ -766,7 +768,7 @@ fn a_step_to_a_note_drops_the_open_that_waits() {
         (note.as_ref(), None),
         "the note of the step stays"
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // DOC-12, TICKET-1: a load asked before the answer of an open does not drop the file that opened.
@@ -779,7 +781,7 @@ fn a_load_of_before_the_open_keeps_the_opened_file() {
     else {
         panic!("a load")
     };
-    let ask = f.open(root.join("code.rs"), Instant::now());
+    let ask = f.open(root.join("code.rs"), testing::now());
     let late = answer(&mut f, ask);
     let notes = read_notes(&dir);
     let _ = f.loaded(early, notes, (&[], None), |_| false);
@@ -791,7 +793,7 @@ fn a_load_of_before_the_open_keeps_the_opened_file() {
         Some(root.join("code.rs")),
         "the opened file stays in the library"
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // DOC-12, FILES-58: a file in a folder of the notes folder, which the load of the notes does not
@@ -799,8 +801,8 @@ fn a_load_of_before_the_open_keeps_the_opened_file() {
 #[test]
 fn a_file_in_a_folder_of_the_notes_stays_after_a_load() {
     let (root, mut f) = repo("open-sub");
-    fs::create_dir_all(root.join("docs/sub")).unwrap();
-    fs::write(root.join("docs/sub/c.md"), "# C\n\nthird\n").unwrap();
+    fake_disk::create_dir_all(root.join("docs/sub")).unwrap();
+    fake_disk::write(root.join("docs/sub/c.md"), "# C\n\nthird\n").unwrap();
     open_now(&mut f, root.join("docs/sub/c.md"));
     let ask = f.reload();
     load(&mut f, ask);
@@ -808,35 +810,35 @@ fn a_file_in_a_folder_of_the_notes_stays_after_a_load() {
         f.note().map(|n| n.path.clone()),
         Some(root.join("docs/sub/c.md"))
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // DOC-12, INTER-9: the place of an open that another open replaced does not go to the next file.
 #[test]
 fn the_place_of_an_open_does_not_go_to_the_next_open() {
     let (root, mut f) = repo("open-place");
-    fs::write(root.join("other.rs"), "fn other() {}\n").unwrap();
-    let _ = f.open(root.join("code.rs"), Instant::now());
+    fake_disk::write(root.join("other.rs"), "fn other() {}\n").unwrap();
+    let _ = f.open(root.join("code.rs"), testing::now());
     let _ = f.update(
         library::Msg::WhenOpen(shared::Place::Line(80)),
         times::now(),
     );
-    let _ = f.open(root.join("other.rs"), Instant::now());
+    let _ = f.open(root.join("other.rs"), testing::now());
     assert!(f.place.is_none(), "no place for the new open");
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // DOC-9, BUDGET-1: a second open of the file that opens asks for no second read.
 #[test]
 fn a_second_open_of_the_file_that_opens_asks_nothing() {
     let (root, mut f) = repo("open-twice");
-    assert!(f.open(root.join("code.rs"), Instant::now()).is_some());
+    assert!(f.open(root.join("code.rs"), testing::now()).is_some());
     assert!(
-        f.open(root.join("code.rs"), Instant::now()).is_none(),
+        f.open(root.join("code.rs"), testing::now()).is_none(),
         "the open waits for its answer"
     );
     assert_eq!(f.opening(), Some(&root.join("code.rs")));
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // TICKET-1, DOC-12: the answer of an open that a later open replaced changes nothing, also for
@@ -844,11 +846,11 @@ fn a_second_open_of_the_file_that_opens_asks_nothing() {
 #[test]
 fn the_answer_of_a_replaced_open_changes_nothing() {
     let (root, mut f) = repo("open-stale");
-    fs::write(root.join("other.rs"), "fn other() {}\n").unwrap();
+    fake_disk::write(root.join("other.rs"), "fn other() {}\n").unwrap();
     let first = f.current().cloned();
-    let old = f.open(root.join("code.rs"), Instant::now());
-    let _ = f.open(root.join("other.rs"), Instant::now());
-    let now = f.open(root.join("code.rs"), Instant::now());
+    let old = f.open(root.join("code.rs"), testing::now());
+    let _ = f.open(root.join("other.rs"), testing::now());
+    let now = f.open(root.join("code.rs"), testing::now());
     let _ = answer(&mut f, old);
     assert_eq!(
         (f.current(), f.opening()),
@@ -857,7 +859,7 @@ fn the_answer_of_a_replaced_open_changes_nothing() {
     );
     let _ = answer(&mut f, now);
     assert_eq!(f.current(), Some(&root.join("code.rs")));
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // DOC-12: the open of the document that shows, while another one opens, drops that open.
@@ -865,14 +867,14 @@ fn the_answer_of_a_replaced_open_changes_nothing() {
 fn the_open_of_the_shown_document_drops_the_open_that_waits() {
     let (root, mut f) = repo("open-shown");
     let first = f.current().cloned().expect("a note");
-    let ask = f.open(root.join("code.rs"), Instant::now());
+    let ask = f.open(root.join("code.rs"), testing::now());
     assert!(
-        f.open(first.clone(), Instant::now()).is_none(),
+        f.open(first.clone(), testing::now()).is_none(),
         "the shown document asks nothing"
     );
     let _ = answer(&mut f, ask);
     assert_eq!((f.current(), f.opening()), (Some(&first), None));
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // FILES-40, FILES-44: a file that is not there opens as a document with no text, and the loads look
@@ -881,7 +883,7 @@ fn the_open_of_the_shown_document_drops_the_open_that_waits() {
 fn a_missing_file_opens_with_no_text() {
     let (root, mut f) = repo("open-missing");
     let missing = root.join("gone.md");
-    let ask = f.open(missing.clone(), Instant::now());
+    let ask = f.open(missing.clone(), testing::now());
     if let Some(load) = answer(&mut f, ask) {
         assert!(
             matches!(&load, Out::Load { extra, .. } if extra.contains(&missing)),
@@ -893,24 +895,24 @@ fn a_missing_file_opens_with_no_text() {
         (Some(&missing), true),
         "the open document has no text"
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // DOC-9: a file that opens keeps the time of its file: the head and the order of the notes have it.
 #[test]
 fn an_opened_file_keeps_the_time_of_its_file() {
     let (root, mut f) = repo("open-time");
-    let Some(Out::Open { ticket, path, .. }) = f.open(root.join("code.rs"), Instant::now()) else {
+    let Some(Out::Open { ticket, path, .. }) = f.open(root.join("code.rs"), testing::now()) else {
         panic!("an open")
     };
-    let then = chrono::Local::now() - chrono::Duration::days(30);
+    let then = testing::clock().1 - chrono::Duration::days(30);
     let _ = f.opened(
         ticket,
         path.clone(),
         Some(Note::of(&path, "fn main() {}\n".to_string(), then)),
     );
     assert_eq!(f.note().map(|n| n.modified), Some(then));
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // DOC-12, INTER-9: the place of an open that ends without its answer goes to no document: not to
@@ -919,21 +921,21 @@ fn an_opened_file_keeps_the_time_of_its_file() {
 fn the_place_of_a_dropped_open_goes_nowhere() {
     let (root, mut f) = repo("open-place-drop");
     let shown = f.current().cloned().expect("a note");
-    let _ = f.open(root.join("code.rs"), Instant::now());
+    let _ = f.open(root.join("code.rs"), testing::now());
     let _ = f.update(
         library::Msg::WhenOpen(shared::Place::Line(80)),
         times::now(),
     );
-    let _ = f.open(shown, Instant::now());
+    let _ = f.open(shown, testing::now());
     assert!(f.place.is_none(), "the shown document opened again");
-    let _ = f.open(root.join("code.rs"), Instant::now());
+    let _ = f.open(root.join("code.rs"), testing::now());
     let _ = f.update(
         library::Msg::WhenOpen(shared::Place::Line(80)),
         times::now(),
     );
     f.show_note(1);
     assert!(f.place.is_none(), "a step to a note");
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // DOC-12: the delete or the move of the file that opens drops its open; the first load does not
@@ -941,23 +943,23 @@ fn the_place_of_a_dropped_open_goes_nowhere() {
 #[test]
 fn a_delete_or_a_move_of_the_file_that_opens_drops_the_open() {
     let (root, mut f) = repo("open-gone");
-    let _ = f.open(root.join("code.rs"), Instant::now());
+    let _ = f.open(root.join("code.rs"), testing::now());
     let _ = f.deleted(&root.join("code.rs"));
     assert_eq!(f.opening(), None, "deleted");
-    fs::write(root.join("code.rs"), "fn main() {}\n").unwrap();
-    let _ = f.open(root.join("code.rs"), Instant::now());
+    fake_disk::write(root.join("code.rs"), "fn main() {}\n").unwrap();
+    let _ = f.open(root.join("code.rs"), testing::now());
     f.moved(&root.join("code.rs"), &root.join("moved.rs"));
     assert_eq!(f.opening(), None, "moved");
     let mut fresh = Library::blank(root.clone(), root.join("docs"), times::now());
     let ask = fresh.reload();
-    let _ = fresh.open(root.join("code.rs"), Instant::now());
+    let _ = fresh.open(root.join("code.rs"), testing::now());
     load(&mut fresh, ask);
     assert_eq!(
         (fresh.current(), fresh.opening()),
         (None, Some(&root.join("code.rs"))),
         "the open gives the first document"
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 /// The command of the open `ticket` asked for the wrap of a column of 80.
@@ -990,7 +992,7 @@ fn asked_to_write_at_a_place(f: &mut Library, ticket: u64) {
 fn a_run_of_widths_while_a_document_loads_asks_once() {
     use crate::core::shared::Wrap;
     let (root, mut f) = repo("open-rewrap");
-    let t0 = Instant::now();
+    let t0 = testing::now();
     let ms = Duration::from_millis;
     let Some(Out::Open { ticket, .. }) = f.open(root.join("code.rs"), t0) else {
         panic!("an open")
@@ -1053,7 +1055,7 @@ fn a_run_of_widths_while_a_document_loads_asks_once() {
         (Some(t0), true, true),
         "the open keeps its start, write mode and place"
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // DOC-14: an answer that is dropped for its wrap is no ask any more: when the width comes back to
@@ -1062,7 +1064,7 @@ fn a_run_of_widths_while_a_document_loads_asks_once() {
 fn a_width_that_comes_back_after_a_dropped_answer_asks_again() {
     use crate::core::shared::Wrap;
     let (root, mut f) = repo("open-rewrap-back");
-    let (t0, ms) = (Instant::now(), Duration::from_millis);
+    let (t0, ms) = (testing::now(), Duration::from_millis);
     let Some(Out::Open { ticket, .. }) = f.open(root.join("code.rs"), t0) else {
         panic!("an open")
     };
@@ -1089,7 +1091,7 @@ fn a_width_that_comes_back_after_a_dropped_answer_asks_again() {
         (None, Some(&root.join("code.rs"))),
         "the open ends"
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 /// A new load of the library, whose answer has the notes that it has; `waiting` and `busy` as the
@@ -1176,7 +1178,7 @@ fn a_backup_is_no_change_of_the_notes() {
         !notes_changed(&mut f, &[]),
         "the old load is not taken: a is no busy file"
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // WRITE-16 (S75-1): a look that asks for the notes while a load waits asks for no second load: the
@@ -1210,7 +1212,7 @@ fn a_load_that_waits_takes_the_next_one() {
         f.update(library::Msg::ReloadSoon, times::now()).is_empty(),
         "the load after the answer waits now"
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // BUDGET-1 (A6R-42): the library takes the text of a save with no hash of it, and asks the runtime
@@ -1276,7 +1278,7 @@ fn the_hash_of_a_saved_text_comes_from_the_runtime() {
         times::now(),
     );
     assert_eq!(note(&f), Some(Some(hash)));
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // FILES-58: the library tells the tree where the open document is in the repository when it is a
@@ -1286,11 +1288,11 @@ fn the_hash_of_a_saved_text_comes_from_the_runtime() {
 fn a_file_of_a_worktree_has_its_place_in_the_repository() {
     let (root, mut f) = repo("place");
     assert_eq!(f.open_in_repo(), None, "{:?}", f.current());
-    fs::create_dir_all(root.join(".worktrees/1/docs")).unwrap();
-    fs::write(root.join(".worktrees/1/docs/a.md"), "# A\n").unwrap();
+    fake_disk::create_dir_all(root.join(".worktrees/1/docs")).unwrap();
+    fake_disk::write(root.join(".worktrees/1/docs/a.md"), "# A\n").unwrap();
     open_now(&mut f, root.join(".worktrees/1/docs/a.md"));
     assert_eq!(f.open_in_repo(), Some(PathBuf::from("docs/a.md")));
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // DOC-9, DOC-12, FILES-19, TICKET-1, S71-21: the answer of the open of now shows the document and
@@ -1301,7 +1303,7 @@ fn the_answer_of_the_open_of_now_tells_that_it_shows() {
     use crate::core::docs::library::{Answer, Msg};
     let (root, mut f) = repo("open-shown-tells");
     let path = root.join("code.rs");
-    let Some(Out::Open { ticket, .. }) = f.open(path.clone(), Instant::now()) else {
+    let Some(Out::Open { ticket, .. }) = f.open(path.clone(), testing::now()) else {
         panic!("an open")
     };
     f.update(Msg::WriteWhenOpen, times::now());
@@ -1366,7 +1368,7 @@ fn the_answer_of_the_open_of_now_tells_that_it_shows() {
         .is_empty(),
         "the open is done"
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // A6W-140: a move of the view by hand takes the place of the open of the document that shows, and
@@ -1376,7 +1378,7 @@ fn a_move_by_hand_takes_only_the_place_of_the_document_that_shows() {
     use crate::core::docs::library::Msg;
     use crate::core::shared::Place;
     let (root, mut f) = repo("by-hand");
-    let _ = f.open(root.join("code.rs"), Instant::now());
+    let _ = f.open(root.join("code.rs"), testing::now());
     f.update(Msg::WhenOpen(Place::Line(8)), times::now());
     assert!(f.update(Msg::ByHand, times::now()).is_empty());
     assert_eq!(
@@ -1391,7 +1393,7 @@ fn a_move_by_hand_takes_only_the_place_of_the_document_that_shows() {
         "nobody waits for the place"
     );
     assert_eq!(f.place(), None, "the user moved the view");
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // VIEW-1: the view gives what the root and the screen read of the library: the open document and
@@ -1401,7 +1403,7 @@ fn the_view_gives_what_the_root_reads() {
     use crate::core::docs::library::Msg;
     let (root, mut f) = repo("view");
     let shown = f.current().cloned();
-    let _ = f.open(root.join("code.rs"), Instant::now());
+    let _ = f.open(root.join("code.rs"), testing::now());
     let view = f.view();
     assert_eq!(
         (view.current, view.opening),
@@ -1414,7 +1416,7 @@ fn the_view_gives_what_the_root_reads() {
     assert!(
         view.prompt.is_none() && !view.confirm && view.peek.is_none() && view.peek_ends.is_none()
     );
-    let at = Instant::now();
+    let at = testing::now();
     f.update(
         Msg::PeekHold {
             other: shared::Other::Main,
@@ -1427,7 +1429,7 @@ fn the_view_gives_what_the_root_reads() {
         f.view().peek_ends.is_some_and(|end| end > at),
         "the key counts as up later"
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // FILES-29, FILES-100: zendo looks whether the recap of the worktree is out of date at most every
@@ -1437,7 +1439,7 @@ fn the_view_gives_what_the_root_reads() {
 fn the_recap_of_the_worktree_is_checked_at_most_every_ten_minutes() {
     use crate::core::docs::library::{Cmd, Msg, RECAP_EVERY};
     let (root, mut f) = repo("recap-check");
-    let at = Instant::now();
+    let at = testing::now();
     let recap = || Msg::Recap {
         wt: ".worktrees/1".into(),
         base: None,
@@ -1467,7 +1469,7 @@ fn the_recap_of_the_worktree_is_checked_at_most_every_ten_minutes() {
     f.update(Msg::RecapAgain, times::now());
     assert_eq!(f.recap_next(), None, "the base changed");
     assert_eq!(f.update(recap(), at_instant(at + RECAP_EVERY)), [diff]);
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // STRUCT-1, STRUCT-13, LENGTH-1, FIND-34: the library answers what `project-structure.toml` says, with plain
@@ -1504,7 +1506,7 @@ fn the_library_answers_what_the_structure_says() {
     );
     assert_eq!(f.tag_patterns(), ["[A-Z]+-\\d+"]);
     assert_eq!(f.titles().len(), 2, "the notes with their titles");
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // The actions `read.next_note` and `read.prev_note`, which no requirement of docs/zendo covers:
@@ -1534,7 +1536,7 @@ fn a_step_to_a_note_stays_within_the_notes() {
         empty.update(Msg::StepNote(1), times::now()).is_empty(),
         "no notes"
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // COMP-6, SUB-3, TICKET-1: the library asks the runtime with its own commands: a look goes with
@@ -1599,7 +1601,7 @@ fn the_library_asks_with_its_commands() {
         ),
         "the old ask goes: {again:?}"
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // FILES-38, SESSIONS-23: what a look found counts for the active agent session that the root told
@@ -1629,7 +1631,7 @@ fn a_look_counts_for_the_session_that_the_root_told() {
         changed(f.update(Msg::Seen(look(2, &[])), times::now())),
         "the worktree of session 1 went"
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // DOC-9, DOC-27, COMP-4: the open of a file longer than the budget shows, and then tells that it
@@ -1642,7 +1644,7 @@ fn a_large_file_that_opens_tells_its_budget() {
     use crate::core::shared::{Visible, Wrap};
     let (root, mut f) = repo("large");
     let path = root.join("code.rs");
-    let Some(Out::Open { ticket, .. }) = f.open(path.clone(), Instant::now()) else {
+    let Some(Out::Open { ticket, .. }) = f.open(path.clone(), testing::now()) else {
         panic!("an open")
     };
     let (wrap, visible) = (
@@ -1702,7 +1704,7 @@ fn a_large_file_that_opens_tells_its_budget() {
         Some("the file is larger than 1 KB: zendo shows it from the disk"),
         "the actions that need the whole text say why"
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // DOC-9, COMP-4: a large file of a budget of 1 MB or more names its budget in MB in the words that
@@ -1712,7 +1714,7 @@ fn a_large_file_of_megabytes_names_its_budget_in_mb() {
     use crate::core::docs::library::{Answer, Msg};
     let (root, mut f) = repo("large-mb");
     let path = root.join("big.log");
-    let Some(Out::Open { ticket, .. }) = f.open(path.clone(), Instant::now()) else {
+    let Some(Out::Open { ticket, .. }) = f.open(path.clone(), testing::now()) else {
         panic!("an open")
     };
     let budget = 3 << 20;
@@ -1737,7 +1739,7 @@ fn a_large_file_of_megabytes_names_its_budget_in_mb() {
         f.refused(),
         Some("the file is larger than 3 MB: zendo shows it from the disk")
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // TICKET-6, ADR 0009, DOC-9: a command of the library tells the ticket that a cancel names, whether
@@ -1819,7 +1821,7 @@ fn the_library_decides_what_follows_an_open() {
         "nothing opens: write now"
     );
     let code = root.join("code.rs");
-    let Some(Out::Open { ticket, .. }) = f.open(code.clone(), Instant::now()) else {
+    let Some(Out::Open { ticket, .. }) = f.open(code.clone(), testing::now()) else {
         panic!("an open")
     };
     assert!(
@@ -1860,7 +1862,7 @@ fn the_library_decides_what_follows_an_open() {
         f.update(Msg::MayWrite, times::now()),
         [Out::Unwritable(why)]
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // MSG-3 (#302): the library takes the time of the message of the root as a parameter of its update,
@@ -1904,7 +1906,7 @@ fn the_library_takes_the_time_of_its_update() {
     );
     f.update(Msg::Today, later);
     assert_eq!(f.today(), later.today(), "the day of the update");
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // FILES-45, FILES-46: the library tells when the hold of the key of another version ends, so that
@@ -1950,7 +1952,7 @@ fn the_end_of_a_hold_tells_it() {
         now(),
     );
     assert!(!none.contains(&Out::PeekEnded), "no key is held: {none:?}");
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // DOC-9, DOC-12: the place of an open waits while a document opens; it goes to the reader when no
@@ -1961,7 +1963,7 @@ fn the_place_waits_while_a_document_opens() {
     use crate::core::shared::Place;
     let (root, mut f) = repo("place-waits");
     let now = times::now;
-    let _ = f.open(root.join("code.rs"), Instant::now());
+    let _ = f.open(root.join("code.rs"), testing::now());
     f.update(Msg::WhenOpen(Place::Line(4)), now());
     assert!(
         f.update(Msg::TakePlace, now()).is_empty(),
@@ -1974,7 +1976,7 @@ fn the_place_waits_while_a_document_opens() {
         f.update(Msg::TakePlace, now()),
         [Out::Place(Place::Line(5))]
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // CORE-3, COMP-3 (decision D3 of #188): the runtime asks to open a file, to open it in its tab and
@@ -2014,7 +2016,7 @@ fn an_answer_that_refused_the_file_asks_for_no_load() {
     use crate::core::docs::library::{Answer, Msg};
     let load_after = |name: &str, answer: Answer| {
         let (root, mut f) = repo(name);
-        let Some(Out::Open { ticket, path, .. }) = f.open(root.join("unknown.md"), Instant::now())
+        let Some(Out::Open { ticket, path, .. }) = f.open(root.join("unknown.md"), testing::now())
         else {
             panic!("an open")
         };
@@ -2027,7 +2029,7 @@ fn an_answer_that_refused_the_file_asks_for_no_load() {
             },
             times::now(),
         );
-        let _ = fs::remove_dir_all(&root);
+        fake_disk::remove_dir_all(&root);
         said.iter().any(|out| matches!(out, Out::Load { .. }))
     };
     assert!(
@@ -2056,7 +2058,7 @@ fn an_answer_that_refused_the_file_asks_for_no_load() {
 /// `crates/zendo-checks/tests/governance`, which this crate cannot call.
 fn group_files() -> Vec<String> {
     let docs = path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/core/docs");
-    let file = syn::parse_file(&fs::read_to_string(docs.join("mod.rs")).unwrap()).unwrap();
+    let file = syn::parse_file(&files::read_to_string(docs.join("mod.rs")).unwrap()).unwrap();
     let children: Vec<String> = file
         .items
         .iter()
@@ -2071,7 +2073,7 @@ fn group_files() -> Vec<String> {
             _ => None,
         })
         .collect();
-    fs::read_dir(&docs)
+    files::read_dir(&docs)
         .unwrap()
         .flatten()
         .map(|e| e.path())
@@ -2088,8 +2090,8 @@ fn group_files() -> Vec<String> {
 /// The `pub` functions that read the files under `src/core` of `names`, with the text of each.
 fn getters_of(names: &[&str]) -> Vec<(String, String)> {
     fn walk(p: &path::Path, out: &mut Vec<path::PathBuf>) {
-        if p.is_dir() {
-            for e in fs::read_dir(p).unwrap().flatten() {
+        if files::is_dir(p) {
+            for e in files::read_dir(p).unwrap().flatten() {
                 walk(&e.path(), out);
             }
         } else if p.extension().is_some_and(|e| e == "rs") {
@@ -2102,7 +2104,7 @@ fn getters_of(names: &[&str]) -> Vec<(String, String)> {
     files
         .iter()
         .filter(|f| !f.to_string_lossy().ends_with("_tests.rs"))
-        .map(|f| (f.display().to_string(), fs::read_to_string(f).unwrap()))
+        .map(|f| (f.display().to_string(), files::read_to_string(f).unwrap()))
         .collect()
 }
 
@@ -2150,5 +2152,5 @@ fn the_facts_of_the_open_note_are_its_path_text_and_lines() {
     assert_eq!(facts.title, "A");
     f.current = None;
     assert!(f.note_facts().is_none(), "no note, no facts");
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }

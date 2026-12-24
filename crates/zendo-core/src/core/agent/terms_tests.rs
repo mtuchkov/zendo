@@ -9,7 +9,8 @@ use crate::text::terminal::shell;
 use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEventKind};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::time::Instant;
+use zendo_test_support::testing;
+use zendo_test_support::testing::screen::test_terminal;
 
 fn terms(g: &mut Agent, msg: terms_io::Msg) -> Vec<Out> {
     g.update(Msg::Terms(msg), times::now())
@@ -52,7 +53,7 @@ fn news(n: usize) -> News {
 // the zendo session of a slot and the start of zendo.
 #[test]
 fn the_group_tells_the_facts_of_its_terminals() {
-    let at = Instant::now();
+    let at = testing::now();
     let start = Start {
         name_model: None,
         naming_off: false,
@@ -184,8 +185,6 @@ fn the_group_lifts_the_answers_to_the_mouse() {
 // a slot without a program gives no cursor.
 #[test]
 fn the_view_of_the_group_draws_the_screen_of_a_slot() {
-    use ratatui::Terminal;
-    use ratatui::backend::TestBackend;
     use ratatui::layout::Rect;
     let mut g = Agent::default();
     terms(
@@ -199,7 +198,7 @@ fn the_view_of_the_group_draws_the_screen_of_a_slot() {
     parser.process(b"$ ls");
     let snaps = vec![(shell(0), Snap::of(parser.screen()))];
     terms(&mut g, terms_io::Msg::News(terms_io::News::Screens(snaps)));
-    let mut term = Terminal::new(TestBackend::new(10, 3)).unwrap();
+    let mut term = test_terminal(10, 3);
     let (area, mut cursor) = (Rect::new(2, 1, 8, 2), None);
     term.draw(|f| cursor = g.draw(f, shell(0), area)).unwrap();
     let row: String = (2..10)

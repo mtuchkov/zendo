@@ -2,6 +2,7 @@ use super::{Duration, Here, Hover, Instant, Laid, Msg, Name, Out, PAUSE, Row};
 use crate::core::shared::Focus;
 use crate::core::shared::nav::Spot;
 use std::path::PathBuf;
+use zendo_test_support::testing;
 
 fn here(doc: &str) -> Here {
     let spot = Spot {
@@ -67,7 +68,7 @@ fn shown(h: &mut Hover, n: &Name, t0: Instant) {
 // a shorter pause asks nothing.
 #[test]
 fn a_pause_on_a_name_asks_its_hover_once() {
-    let (mut h, t0) = (Hover::default(), Instant::now());
+    let (mut h, t0) = (Hover::default(), testing::now());
     let store = name(4, 12, 17);
     moved(&mut h, Some(store.clone()), t0);
     assert_eq!(h.due_at(), Some(t0 + PAUSE));
@@ -104,7 +105,7 @@ fn a_pause_on_a_name_asks_its_hover_once() {
 // nothing. A move to another name starts a new pause.
 #[test]
 fn an_answer_after_the_pointer_left_shows_nothing() {
-    let (mut h, t0) = (Hover::default(), Instant::now());
+    let (mut h, t0) = (Hover::default(), testing::now());
     let store = name(4, 12, 17);
     moved(&mut h, Some(store.clone()), t0);
     h.update(Msg::Due(t0 + PAUSE));
@@ -129,7 +130,7 @@ fn an_answer_after_the_pointer_left_shows_nothing() {
 // NAV-14: the pointer keeps the hover on its name and on the hover; off both, the hover goes.
 #[test]
 fn the_hover_stays_while_the_pointer_is_on_the_name_or_on_the_hover() {
-    let (mut h, t0) = (Hover::default(), Instant::now());
+    let (mut h, t0) = (Hover::default(), testing::now());
     let store = name(4, 12, 17);
     shown(&mut h, &store, t0);
     assert_eq!(
@@ -160,7 +161,7 @@ fn the_hover_stays_while_the_pointer_is_on_the_name_or_on_the_hover() {
 // waits, and spends the pause: the pointer must move to ask again.
 #[test]
 fn a_key_closes_the_hover_and_spends_the_pause() {
-    let (mut h, t0) = (Hover::default(), Instant::now());
+    let (mut h, t0) = (Hover::default(), testing::now());
     let store = name(4, 12, 17);
     shown(&mut h, &store, t0);
     assert_eq!(
@@ -208,7 +209,7 @@ fn the_hover_of_the_cursor_goes_with_its_place() {
         at: here("a.rs"),
     });
     h.update(Msg::Answer(laid(10), here("a.rs")));
-    moved(&mut h, None, Instant::now());
+    moved(&mut h, None, testing::now());
     assert!(
         h.shown().is_some(),
         "a move of the pointer keeps the hover of the cursor"
@@ -260,7 +261,7 @@ fn the_wheel_scrolls_the_hover_within_its_rows() {
         Out::Done,
         "no hover takes the wheel"
     );
-    shown(&mut h, &name(4, 12, 17), Instant::now());
+    shown(&mut h, &name(4, 12, 17), testing::now());
     assert_eq!(
         h.update(Msg::Scroll(-1, 5)),
         Out::Scrolled,
@@ -281,7 +282,7 @@ fn the_wheel_scrolls_the_hover_within_its_rows() {
 // NAV-14: a key before the end of a pause spends it: no timer waits, and the pause asks nothing.
 #[test]
 fn a_key_during_a_pause_spends_it() {
-    let (mut h, t0) = (Hover::default(), Instant::now());
+    let (mut h, t0) = (Hover::default(), testing::now());
     moved(&mut h, Some(name(4, 12, 17)), t0);
     assert_eq!(h.due_at(), Some(t0 + PAUSE));
     assert_eq!(h.update(Msg::Close), Out::Done);
@@ -294,7 +295,7 @@ fn a_key_during_a_pause_spends_it() {
 // model, as a move off its name ends it.
 #[test]
 fn a_spent_pause_is_not_idle_until_the_pointer_leaves_its_name() {
-    let (mut h, t0) = (Hover::default(), Instant::now());
+    let (mut h, t0) = (Hover::default(), testing::now());
     assert!(h.idle());
     moved(&mut h, Some(name(4, 12, 17)), t0);
     h.update(Msg::Close);
@@ -307,7 +308,7 @@ fn a_spent_pause_is_not_idle_until_the_pointer_leaves_its_name() {
 // counts a pause; with nothing to follow a step costs nothing.
 #[test]
 fn a_step_asks_where_the_user_is_only_while_the_hover_is_busy() {
-    let (mut h, t0) = (Hover::default(), Instant::now());
+    let (mut h, t0) = (Hover::default(), testing::now());
     let store = name(4, 12, 17);
     assert_eq!(h.update(Msg::Step), Out::Done, "idle");
     moved(&mut h, Some(store.clone()), t0);
@@ -334,7 +335,7 @@ fn a_step_asks_where_the_user_is_only_while_the_hover_is_busy() {
 // hover, or with something to follow, the hover asks where the user is.
 #[test]
 fn a_move_off_the_text_with_nothing_to_follow_costs_nothing() {
-    let (mut h, t0) = (Hover::default(), Instant::now());
+    let (mut h, t0) = (Hover::default(), testing::now());
     assert_eq!(
         h.update(Msg::Moving {
             text: false,
@@ -386,7 +387,7 @@ fn a_move_off_the_text_with_nothing_to_follow_costs_nothing() {
 // another place, a close.
 #[test]
 fn each_path_that_drops_a_hover_tells_it() {
-    let (mut h, t0) = (Hover::default(), Instant::now());
+    let (mut h, t0) = (Hover::default(), testing::now());
     let store = name(4, 12, 17);
     shown(&mut h, &store, t0);
     assert_eq!(

@@ -5,11 +5,11 @@ use crate::core::shared::session::output::Output;
 use crate::core::shared::session::{Fact, News as Facts, Snap, State};
 use crate::text::terminal::shell;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
-use std::time::Instant;
+use zendo_test_support::testing;
 
 /// The terminals with the shell of terminal 0 in the chat pane, whose screen got `printed`.
 fn shell_in_pane(printed: &[u8]) -> Terminals {
-    let (now, n) = (Instant::now(), shell(0));
+    let (now, n) = (testing::now(), shell(0));
     let mut t = Terminals::default();
     let open = Msg::OpenShell {
         i: 0,
@@ -27,7 +27,7 @@ fn shell_in_pane(printed: &[u8]) -> Terminals {
 /// The bytes that the terminals wrote for `msg`.
 fn written(t: &mut Terminals, msg: Msg) -> (Vec<Said>, Vec<Vec<u8>>) {
     let (mut said, mut bytes) = (Vec::new(), Vec::new());
-    for o in update(t, msg, Instant::now()) {
+    for o in update(t, msg, testing::now()) {
         match o {
             Out::Said(s) => said.push(s),
             Out::Cmd(TermCmd::Write { bytes: b, .. }) => bytes.push(b),
@@ -147,7 +147,7 @@ fn the_wheel_over_the_alternate_screen_is_arrow_keys() {
         },
     );
     assert_eq!(arrows.1, [b"\x1bOB\x1bOB\x1bOB".to_vec()]);
-    update(&mut t, Msg::Pane(None), Instant::now());
+    update(&mut t, Msg::Pane(None), testing::now());
     assert_eq!(
         written(&mut t, mouse(MouseEventKind::ScrollDown, over)),
         (vec![], vec![])
@@ -159,7 +159,7 @@ fn the_wheel_over_the_alternate_screen_is_arrow_keys() {
 // session give none.
 #[test]
 fn the_result_of_a_command_is_text_for_the_input() {
-    let (now, n) = (Instant::now(), shell(0));
+    let (now, n) = (testing::now(), shell(0));
     let mut t = shell_in_pane(b"$ ");
     let result = |done: bool, exit: Option<i32>, dropped: usize| Output {
         command: "make".into(),

@@ -17,7 +17,8 @@ use proptest::prelude::{
 use proptest::test_runner::RngSeed;
 use ratatui::style::Style;
 use ratatui::text::Line;
-use std::{env, slice};
+use std::slice;
+use zendo_test_support::testing;
 
 /// The lines of a note: each kind of block, inline styles, links, tags and wide chars.
 fn line() -> impl Strategy<Value = String> {
@@ -359,7 +360,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 96,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(testing::proptest_seed()),
         ..ProptestConfig::default()
     })]
 

@@ -6,6 +6,7 @@ use crate::core::docs;
 use crate::core::docs::library;
 use crate::core::shared::disk::Seen;
 use crate::core::shared::note::Note;
+use zendo_test_support::testing;
 
 /// The ticket of the open that `cmds` ask for.
 fn open_in(cmds: &Commands) -> u64 {
@@ -54,7 +55,7 @@ fn a_switch_while_a_file_opens_follows_the_chosen_file() {
             read: Some(Box::new(Note::of(
                 &a,
                 "# a\n".to_string(),
-                chrono::Local::now(),
+                testing::clock().1,
             ))),
             kept: None,
             refused: None,
@@ -92,7 +93,7 @@ fn a_switch_to_the_document_of_the_session_drops_the_open() {
             read: Some(Box::new(Note::of(
                 &a,
                 "# a\n".to_string(),
-                chrono::Local::now(),
+                testing::clock().1,
             ))),
             kept: None,
             refused: None,

@@ -26,7 +26,7 @@ fn not_repeated(root: &str, crate_file: &str) -> Vec<String> {
 }
 
 // ADR 0049 (The standard library): each `clippy.toml` of a crate of `crates/` repeats the keys of
-// the root file; the tea demo and base have their own files.
+// the root file; the tea demo, base and the core have their own files.
 #[test]
 fn the_clippy_file_of_a_crate_repeats_the_root_keys() {
     let root = fs::read_to_string(zendo_checks::at("clippy.toml")).unwrap();
@@ -37,10 +37,14 @@ fn the_clippy_file_of_a_crate_repeats_the_root_keys() {
         .filter(|file| zendo_checks::at(file).is_file())
         .collect();
     assert!(
-        ["crates/zendo-tea-demo", "crates/zendo-base"]
-            .iter()
-            .all(|krate| files.iter().any(|file| file.starts_with(krate))),
-        "the tea demo and base have their own clippy.toml (ADR 0049, steps C2b and C3): {files:?}"
+        [
+            "crates/zendo-tea-demo",
+            "crates/zendo-base",
+            "crates/zendo-core"
+        ]
+        .iter()
+        .all(|krate| files.iter().any(|file| file.starts_with(krate))),
+        "the tea demo, base and the core have their own clippy.toml (ADR 0049, steps C2b, C3 and C5): {files:?}"
     );
     let found: Vec<String> = files
         .iter()
@@ -75,10 +79,10 @@ fn a_root_key_that_a_crate_file_drops_is_found() {
     assert_eq!(not_repeated(root, "= 1").len(), 1);
 }
 
-/// The methods that base shall not call, also in its tests (ADR 0049, The standard library): a
-/// sample of each kind of IO, the files, a process, a thread, the clock, the environment, the
-/// network and the terminal, also through crossterm and ratatui.
-const BASE_BANS: [&str; 16] = [
+/// The methods that base and the core shall not call, also in their tests (ADR 0049, The standard
+/// library): a sample of each kind of IO, the files, a process, a thread, the clock, the
+/// environment, the network and the terminal, also through crossterm and ratatui.
+const IO_BANS: [&str; 25] = [
     "crossterm::terminal::enable_raw_mode",
     "crossterm::terminal::size",
     "crossterm::event::poll",
@@ -95,6 +99,15 @@ const BASE_BANS: [&str; 16] = [
     "std::env::var",
     "std::net::TcpStream::connect",
     "std::io::stdout",
+    "std::env::temp_dir",
+    "std::env::args",
+    "std::env::set_var",
+    "std::fs::remove_dir_all",
+    "std::fs::create_dir",
+    "std::fs::canonicalize",
+    "std::thread::scope",
+    "std::thread::Builder::spawn",
+    "std::process::exit",
 ];
 
 /// The paths of `bans` that the `disallowed-methods` of the clippy file `text` do not name.
@@ -117,15 +130,25 @@ fn not_banned(text: &str, bans: &[&str]) -> Vec<String> {
         .collect()
 }
 
-// ADR 0049 (The standard library): the clippy file of base forbids each kind of IO, so that clippy
-// fails a call of base or of its tests that does IO.
+// ADR 0049 (The standard library): the clippy files of base and of the core forbid each kind of
+// IO, so that clippy fails a call of base, of the core or of their tests that does IO.
 #[test]
-fn the_clippy_file_of_base_forbids_the_io() {
-    let text = fs::read_to_string(zendo_checks::at("crates/zendo-base/clippy.toml")).unwrap();
-    let missing = not_banned(&text, &BASE_BANS);
+fn the_clippy_files_of_base_and_the_core_forbid_the_io() {
+    let missing: Vec<String> = [
+        "crates/zendo-base/clippy.toml",
+        "crates/zendo-core/clippy.toml",
+    ]
+    .iter()
+    .flat_map(|file| {
+        let text = fs::read_to_string(zendo_checks::at(file)).unwrap();
+        not_banned(&text, &IO_BANS)
+            .into_iter()
+            .map(move |ban| format!("{file}: {ban}"))
+    })
+    .collect();
     assert!(
         missing.is_empty(),
-        "crates/zendo-base/clippy.toml does not forbid these methods (ADR 0049): {missing:?}"
+        "a clippy file of base or of the core does not forbid these methods (ADR 0049): {missing:?}"
     );
 }
 

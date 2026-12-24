@@ -1,4 +1,4 @@
-use super::{App, Cmd, Commands, Instant, KeyCode, KeyEvent, Setting, at_start, shown_question};
+use super::{App, Cmd, Commands, KeyCode, KeyEvent, Setting, at_start, shown_question};
 use crate::core::agent::transcript::session_key;
 use crate::core::app::app_config::Config;
 use crate::core::app::msg::Msg;
@@ -38,7 +38,7 @@ fn start(app: &mut App) -> Vec<Cmd> {
         declined: Vec::new(),
         key: "highlight",
     };
-    step::update(app, Msg::Syntax(msg), times::at(Instant::now() - QUIET))
+    step::update(app, Msg::Syntax(msg), times::at(testing::now() - QUIET))
 }
 
 /// The search that the start asked for found `exts`; the commands of its step.

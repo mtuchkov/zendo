@@ -1,11 +1,12 @@
 use super::{
-    BOUNDARY, CONFIRM, Cmd, FORK_ASK, ForkEdit, Instant, MOST, Msg, Out, Outgoing, Permission,
-    SESSIONS, Side, SideChats, Told, fork_id, is_side, is_tab, strip_fork, strip_side,
+    BOUNDARY, CONFIRM, Cmd, FORK_ASK, ForkEdit, MOST, Msg, Out, Outgoing, Permission, SESSIONS,
+    Side, SideChats, Told, fork_id, is_side, is_tab, strip_fork, strip_side,
 };
 use crate::core::shared::agent;
 use crate::text::session_ids as ids;
 use std::path::PathBuf;
 use std::time::Duration;
+use zendo_test_support::testing;
 
 /// Open a side chat of session `s`: its key.
 fn open(sides: &mut SideChats, s: usize) -> Option<String> {
@@ -195,7 +196,7 @@ fn the_boundary_goes_once() {
 #[test]
 fn a_second_press_confirms_once() {
     let mut s = SideChats::default();
-    let at = Instant::now();
+    let at = testing::now();
     let press = |s: &mut SideChats, what: &str, at| {
         s.update(Msg::Press {
             what: what.into(),

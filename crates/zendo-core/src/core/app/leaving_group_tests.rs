@@ -5,6 +5,7 @@ use crate::core::agent::{agent_log, background};
 use crate::core::shared::LogFailure;
 use crate::core::shared::procs::Proc;
 use std::time::Instant;
+use zendo_test_support::testing;
 
 /// The failure of a line of the log file of the tests.
 fn failure() -> LogFailure {
@@ -38,7 +39,7 @@ fn running(pgid: u32, key: &str, at: Instant) -> Leaving {
 #[test]
 fn the_group_gives_the_failure_of_a_stop_to_the_log() {
     let mut leaving = Leaving::default();
-    let at = Instant::now();
+    let at = testing::now();
     assert_eq!(
         leaving.update(stop_log_failed(), at, &[]),
         [Out::Tell(failure().words())],
@@ -56,7 +57,7 @@ fn the_group_gives_the_failure_of_a_stop_to_the_log() {
 #[test]
 fn a_failure_of_the_start_hides_the_failure_of_a_stop() {
     let mut leaving = Leaving::default();
-    let at = Instant::now();
+    let at = testing::now();
     let start: Msg = agent_log::Msg::Failed(failure()).into();
     assert_eq!(
         leaving.update(start, at, &[]),
@@ -69,7 +70,7 @@ fn a_failure_of_the_start_hides_the_failure_of_a_stop() {
 // runtime as the commands of the group.
 #[test]
 fn the_stop_and_the_lines_of_the_start_ask_the_runtime() {
-    let at = Instant::now();
+    let at = testing::now();
     let mut leaving = running(7, "s0", at);
     let stop = background::Cmd::Stop {
         pgid: 7,
@@ -92,7 +93,7 @@ fn the_stop_and_the_lines_of_the_start_ask_the_runtime() {
 #[test]
 fn the_ending_asks_for_the_steps_of_the_quit_and_keeps_their_end() {
     let mut leaving = Leaving::default();
-    let at = Instant::now();
+    let at = testing::now();
     assert_eq!(leaving.update(Msg::settle(), at, &[]), [Out::Settle]);
     assert!(!leaving.ends(), "no end before the steps decide");
     assert_eq!(leaving.update(Msg::settled(true), at, &[]), []);
@@ -106,7 +107,7 @@ fn the_ending_asks_for_the_steps_of_the_quit_and_keeps_their_end() {
 #[test]
 fn the_quits_of_the_ending_go_to_the_parent() {
     let mut leaving = Leaving::default();
-    let at = Instant::now();
+    let at = testing::now();
     let mut outs = |msg| leaving.update(msg, at, &[]);
     assert_eq!(outs(Msg::way_out()), [Out::Quit { again: false }]);
     assert_eq!(outs(Msg::quit()), [Out::Quit { again: true }]);
@@ -117,7 +118,7 @@ fn the_quits_of_the_ending_go_to_the_parent() {
 // after the question quits; with no process, the quit goes on.
 #[test]
 fn the_quit_asks_while_a_background_process_runs() {
-    let at = Instant::now();
+    let at = testing::now();
     let mut idle = Leaving::default();
     assert_eq!(
         idle.update(Msg::quit_processes(None), at, &[]),
@@ -137,7 +138,7 @@ fn the_quit_asks_while_a_background_process_runs() {
 // groups, the count of a thread, and the line, which the list opens under.
 #[test]
 fn a_scan_asks_to_place_and_the_queries_give_the_processes() {
-    let at = Instant::now();
+    let at = testing::now();
     let mut leaving = Leaving::default();
     let proc = |pid, ppid, args: &str| Proc {
         pid,

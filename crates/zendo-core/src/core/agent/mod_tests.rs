@@ -18,7 +18,8 @@ use crate::core::shared::session::TERMINALS;
 use crate::core::times;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use zendo_test_support::testing;
 
 // COMP-7, CLAUDE-37, CLAUDE-38, CLAUDE-47: the name of a pasted image goes from the link to the chip
 // of the chat input of the session where the user pasted it, with no message to the root; the input
@@ -52,7 +53,7 @@ fn the_name_of_an_image_reaches_its_chip_in_the_group() {
 // then says so.
 #[test]
 fn the_waiting_view_and_the_transcript_talk_in_the_group() {
-    let (mut g, t0) = (Agent::default(), Instant::now());
+    let (mut g, t0) = (Agent::default(), testing::now());
     let (key, at0) = (app::session_key(0), times::at(t0));
     hold::update(&mut g.hold, hold::Msg::Start { n: 0, at: t0 });
     let out = g.update(
@@ -197,7 +198,7 @@ fn an_answer_goes_to_the_board_or_to_the_agent() {
 // is set before the prompt that names an image.
 #[test]
 fn the_group_asks_the_agent_in_order() {
-    let (mut g, t0) = (running(), Instant::now());
+    let (mut g, t0) = (running(), testing::now());
     hold::update(&mut g.hold, hold::Msg::Start { n: 0, at: t0 });
     let sent = agent_commands(g.update(Msg::Hold(hold::Msg::Again(t0)), times::at(t0)));
     assert!(matches!(&sent[..], [agent::Cmd::Cancel { key }] if *key == app::session_key(0)));
@@ -235,7 +236,7 @@ fn api() -> Api {
 // answers for a name and a title.
 #[test]
 fn the_link_tells_the_root_in_the_outs_of_the_group() {
-    let (mut g, t0) = (Agent::default(), Instant::now());
+    let (mut g, t0) = (Agent::default(), testing::now());
     let find = link::Msg::FindApi {
         kind: Kind::Claude,
         hints: None,
@@ -269,7 +270,7 @@ fn the_link_tells_the_root_in_the_outs_of_the_group() {
         Msg::from(link::News::ApiChecked(Some(api()))),
         times::at(t0),
     );
-    let opened = chrono::Local::now();
+    let opened = testing::clock().1;
     let named = link::News::Answer {
         question: link::Question::Name {
             n: 0,
@@ -300,7 +301,7 @@ fn the_link_tells_the_root_in_the_outs_of_the_group() {
 // image goes at the agent, and its name reaches the chip of the image in the group.
 #[test]
 fn a_throwaway_session_names_a_pasted_image_in_the_group() {
-    let (mut g, t0, path) = (running(), Instant::now(), PathBuf::from("/tmp/a.png"));
+    let (mut g, t0, path) = (running(), testing::now(), PathBuf::from("/tmp/a.png"));
     g.chat.update(
         ChatMsg::Input {
             session: 0,
@@ -378,7 +379,7 @@ fn a_job_that_ended_forgets_its_session() {
 // the input goes up as the command of the jobs, which the root wraps.
 #[test]
 fn the_input_of_a_recap_starts_it_only_while_the_agent_is_up() {
-    let (mut g, now) = (running(), Instant::now());
+    let (mut g, now) = (running(), testing::now());
     let next = || Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Next));
     let ask = recaps::Msg::Ask {
         rel: "a.md".into(),
@@ -427,7 +428,7 @@ fn the_input_of_a_recap_starts_it_only_while_the_agent_is_up() {
 // tells the root nothing of it.
 #[test]
 fn the_group_lays_the_rows_that_the_view_asks_for() {
-    let (mut g, now) = (Agent::default(), Instant::now());
+    let (mut g, now) = (Agent::default(), testing::now());
     // Wide chars: the count has fewer rows than the guess by bytes, so a round that lays the
     // window lets in items above it that the round did not lay.
     let text = "字".repeat(300);
@@ -521,7 +522,7 @@ fn an_open_outside_goes_up_as_a_line_of_the_chip_window() {
     use crate::core::agent::chat_input::composer::window;
     use crate::core::agent::chat_input::{Cmd as ChatCmd, News};
     use crate::core::shared::disk::Opened;
-    let (mut g, at) = (Agent::default(), Instant::now());
+    let (mut g, at) = (Agent::default(), testing::now());
     let click = || {
         Msg::window(
             0,
@@ -798,7 +799,7 @@ fn the_group_builds_its_terminals_from_the_plain_data_of_its_start() {
         name_model: None,
         naming_off: false,
         root: PathBuf::from("/repo"),
-        at: Instant::now(),
+        at: testing::now(),
         env: BTreeMap::new(),
         shell_env: BTreeMap::from([("HOME_ENV".to_string(), "kept".to_string())]),
         programs: Programs {
@@ -887,7 +888,7 @@ fn the_group_lifts_the_outs_of_the_chat_input() {
 // and when an automatic recap can start: only while the agent is idle.
 #[test]
 fn the_group_tells_when_the_agent_can_take_a_job() {
-    let (mut g, now) = (running(), Instant::now());
+    let (mut g, now) = (running(), testing::now());
     assert!(!g.takes_job() && !g.idle(), "no name told yet");
     let ready = link::Msg::Ready {
         name: "claude".into(),
@@ -929,7 +930,7 @@ fn the_group_tells_when_the_agent_can_take_a_job() {
 // name that it told stays after the agent went down.
 #[test]
 fn the_group_tells_whether_the_agent_takes_the_recap_of_a_worktree() {
-    let (mut g, now) = (running(), Instant::now());
+    let (mut g, now) = (running(), testing::now());
     assert!(!g.takes_worktree_recap(), "no name told yet");
     let ready = link::Msg::Ready {
         name: "claude".into(),
@@ -964,7 +965,7 @@ fn the_group_tells_whether_the_agent_takes_the_recap_of_a_worktree() {
 // down, the reason and the told name stay.
 #[test]
 fn the_group_tells_the_facts_of_the_agent_process() {
-    let (mut g, now) = (Agent::default(), Instant::now());
+    let (mut g, now) = (Agent::default(), testing::now());
     assert!(!g.agent_running() && !g.agent_ready() && !g.agent_starts());
     assert_eq!((g.agent_name(), g.agent_down()), (None, None));
     assert!(!g.takes_images() && !g.cannot_fork() && g.agent_waits_since().is_none());
@@ -997,7 +998,7 @@ fn the_group_tells_the_facts_of_the_agent_process() {
 // and whether a question for a title waits for its answer; the model itself goes up as an out.
 #[test]
 fn the_group_tells_the_facts_of_the_light_model() {
-    let (mut g, now) = (Agent::default(), Instant::now());
+    let (mut g, now) = (Agent::default(), testing::now());
     assert!(!g.light_ready() && !g.light_pending());
     assert!(!g.naming_off() && !g.asks_light_model());
     let found = link::News::ApiFound {
@@ -1015,7 +1016,7 @@ fn the_group_tells_the_facts_of_the_light_model() {
         matches!(&checked[..], [Out::Light { api: Some(a), checking: false }] if *a == api()),
         "the root hears the light model: {checked:?}"
     );
-    let opened = chrono::Local::now();
+    let opened = testing::clock().1;
     let question = link::Question::Title { opened, old: None };
     let ask = link::Msg::AskApi {
         question: question.clone(),

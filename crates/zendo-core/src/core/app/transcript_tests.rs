@@ -1,6 +1,7 @@
-use super::{Instant, Shown, Transcript};
+use super::{Shown, Transcript};
 use crate::text::ink::{Ink, Row, piece};
 use std::time::Duration;
+use zendo_test_support::testing;
 
 /// The rows of a transcript with no items: the lines `rows`.
 fn lines(rows: &[&str]) -> Vec<Row> {
@@ -88,7 +89,7 @@ fn the_keys_of_the_transcript_stop_at_the_edge_of_a_cell() {
     let mut x = Transcript::default();
     (x.row, x.col) = (1, 2);
     x.anchor = Some((1, 2));
-    let t0 = Instant::now();
+    let t0 = testing::now();
     for i in 0..8 {
         let before = (x.row, x.col);
         x.move_col(1, &r);
@@ -117,7 +118,7 @@ fn the_transcript_takes_its_own_keys_and_leaves_the_rest() {
         x.on() && x.cursor() == (1, 0),
         "the keys come with the cursor at the end"
     );
-    let now = Instant::now();
+    let now = testing::now();
     assert!(x.key("up", 5, now, &r) && x.cursor() == (0, 0));
     assert!(x.key("select_right", 5, now, &r) && x.selection() == Some(((0, 0), (0, 1))));
     assert!(

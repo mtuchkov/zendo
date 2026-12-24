@@ -8,7 +8,8 @@ use crate::core::shared::state::InputDraft;
 use crate::core::times;
 use crate::text::editor::DateFormat;
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use zendo_test_support::testing;
 
 /// The update of the pane at the time now, for the tests that do not look at the time.
 trait UpNow {
@@ -62,7 +63,7 @@ fn drafts_go_to_the_state_and_come_back() {
 #[test]
 fn the_drafts_are_due_two_seconds_after_the_last_change() {
     let mut p = ChatPane::default();
-    let t0 = Instant::now();
+    let t0 = testing::now();
     assert!(!p.due(t0), "nothing changed");
     p.composer_mut(0).update(ComposerMsg::TypeStr("a".into()));
     assert!(!p.due(t0));
@@ -81,7 +82,7 @@ fn the_drafts_are_due_two_seconds_after_the_last_change() {
 #[test]
 fn save_gives_the_drafts_for_the_state() {
     let mut p = ChatPane::default();
-    let t0 = Instant::now();
+    let t0 = testing::now();
     p.composer_mut(1).update(ComposerMsg::TypeStr("a".into()));
     assert!(!p.due(t0), "the change starts the pause");
     assert!(p.due_at().is_some());
@@ -132,7 +133,7 @@ fn the_pane_asks_the_runtime_for_what_an_input_needs() {
         matches!(&at[..], [Out::Do(Cmd::ListFiles { session: 2 })]),
         "{at:?}"
     );
-    let at = Instant::now();
+    let at = testing::now();
     let click = |content: &str| Msg::Window {
         session: 3,
         msg: window::Msg::ClickMessage {
@@ -185,7 +186,7 @@ fn image_click() -> Msg {
 #[test]
 fn the_answers_of_the_runtime_go_to_the_input_or_up() {
     let mut p = ChatPane::default();
-    let at = Instant::now();
+    let at = testing::now();
     p.update(image_click(), times::at(at));
     let asked = p.update(image_click(), times::at(at));
     let [Out::Do(Cmd::OpenChip { ticket, label, .. })] = &asked[..] else {

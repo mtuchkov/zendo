@@ -1,12 +1,13 @@
 //! The held key of the other version without an app.
-use super::{Duration, FIRST_REPEAT, Instant, Msg, NEXT_REPEAT, Other, Peek};
+use super::{Duration, FIRST_REPEAT, Msg, NEXT_REPEAT, Other, Peek};
+use zendo_test_support::testing;
 
 // TICKET-6, TICKET-7 (B4A-2): the read of the other version that a new hold replaces is cancelled,
 // and so is the read that waits when the key goes up.
 #[test]
 fn the_read_that_a_hold_or_its_end_makes_old_is_cancelled() {
     let mut peek = Peek::default();
-    let at = Instant::now();
+    let at = testing::now();
     let (Some(main), None) = peek.update(
         Msg::Hold {
             other: Other::Main,
@@ -39,7 +40,7 @@ fn the_read_that_a_hold_or_its_end_makes_old_is_cancelled() {
 #[test]
 fn a_tick_ends_the_hold_once_no_repeat_came_for_a_while() {
     let mut peek = Peek::default();
-    let at = Instant::now();
+    let at = testing::now();
     assert_eq!(peek.ends(), None, "no key is held");
     peek.update(
         Msg::Hold {
@@ -79,7 +80,7 @@ fn a_tick_ends_the_hold_once_no_repeat_came_for_a_while() {
 #[test]
 fn a_release_or_another_key_ends_the_hold() {
     let mut peek = Peek::default();
-    let at = Instant::now();
+    let at = testing::now();
     peek.update(
         Msg::Hold {
             other: Other::Disk,
@@ -125,7 +126,7 @@ fn a_release_or_another_key_ends_the_hold() {
 #[test]
 fn the_held_key_takes_the_time_of_its_update() {
     let mut peek = Peek::default();
-    let at = Instant::now();
+    let at = testing::now();
     peek.update(
         Msg::Hold {
             other: Other::Disk,

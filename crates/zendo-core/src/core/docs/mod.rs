@@ -331,5 +331,8 @@ pub use plain_editor::EditorPlain;
 pub use plain_library::LibraryPlain;
 
 #[cfg(test)]
+#[path = "fake_disk_tests.rs"]
+mod fake_disk;
+#[cfg(test)]
 #[path = "mod_tests.rs"]
 mod tests;

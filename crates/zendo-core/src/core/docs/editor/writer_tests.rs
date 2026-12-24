@@ -1,11 +1,12 @@
 //! The writer without an app (ADR 0008).
-use super::{Duration, Float, Instant, NEW_NOTE, Path, PathBuf, Say, Writer};
+use super::{Duration, Float, NEW_NOTE, Path, PathBuf, Say, Writer};
 use crate::core::docs::editor;
 use crate::core::times;
 use crate::text::ink::Ink;
 use crate::text::{ink, markdown};
 use std::iter;
 use std::ops::Range;
+use zendo_test_support::testing;
 
 // ADR 0008, FLOAT-17: a new note starts with an empty title line, the cursor on the first line of
 // the body, and has no file; the save gives it one.
@@ -20,7 +21,7 @@ fn a_new_note_has_no_file_until_the_save() {
     );
     w.editor_mut().type_str("Plan");
     assert!(w.editor().dirty && w.saved_at().is_none());
-    w.saved("/r/docs/plan.md".into(), chrono::Local::now());
+    w.saved("/r/docs/plan.md".into(), testing::clock().1);
     assert!(!w.editor().dirty && w.saved_at().is_some());
     assert_eq!(w.file(), Some(Path::new("/r/docs/plan.md")));
     w.not_saved();
@@ -42,7 +43,7 @@ fn write_mode_on_a_file_takes_its_text() {
 #[test]
 fn the_time_since_the_last_edit_counts_from_the_touch() {
     let mut w = Writer::default();
-    let now = Instant::now();
+    let now = testing::now();
     w.touch(now - Duration::from_secs(5));
     assert!(w.idle(now) >= Duration::from_secs(5));
     w.touch(now);
@@ -56,7 +57,7 @@ fn the_float_is_the_active_editor_while_it_is_open() {
     let mut w = Writer::default();
     w.start_on("behind", "/r/a.md".into());
     w.reader_mut().place(0, 3);
-    w.open_float(Float::new(chrono::Local::now(), None));
+    w.open_float(Float::new(testing::clock().1, None));
     assert_eq!(
         (w.editor().text().as_str(), w.path(), w.reader().cursor()),
         (NEW_NOTE, None, (0, 0))

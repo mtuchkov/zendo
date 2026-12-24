@@ -4,7 +4,7 @@ use super::{ChatView, Msg, Out, Threads};
 use crate::core::app;
 use crate::core::times;
 use crate::text::ink::{Ink, Row, piece};
-use std::time::Instant;
+use zendo_test_support::testing;
 
 /// The fit of the rows `rows` of a thread with no items, in a view of `h` rows.
 fn fit_rows(t: &mut ChatView, threads: &mut Threads, rows: Vec<String>, h: usize) {
@@ -155,7 +155,7 @@ fn a_selection_made_with_the_keys_grows_with_the_wheel() {
         20,
     );
     send(&mut t, Msg::Click { y: 19, h: 20, x: 2 }, &mut th);
-    let now = Instant::now();
+    let now = testing::now();
     send(
         &mut t,
         Msg::Key {
@@ -252,7 +252,7 @@ fn the_view_changes_by_its_messages() {
     );
     send(&mut t, Msg::Focus(false), &mut th);
     assert!(!t.transcript().on());
-    let now = Instant::now();
+    let now = testing::now();
     assert_eq!(
         send(
             &mut t,
@@ -309,7 +309,7 @@ fn a_free_drag_in_a_table_selects_chars() {
 fn a_new_width_keeps_the_number_of_the_first_row() {
     use crate::core::agent::transcript::{Msg as T, update};
     let mut th = Threads::default();
-    let now = Instant::now();
+    let now = testing::now();
     // Fifty items of four rows at the width 10, of eight at the width 6.
     (0..50).for_each(|i| {
         th.entry_in_test("a").push(

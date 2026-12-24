@@ -1,12 +1,13 @@
 use super::{ChipMove, ChipView, Composer, context_lines};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use zendo_test_support::testing;
 
 // CLAUDE-48: two clicks on one chip within DOUBLE_CLICK are a double-click; a click on another
 // chip, or a late one, starts again.
 #[test]
 fn two_clicks_on_one_chip_are_a_double_click() {
     let mut c = Composer::default();
-    let t0 = Instant::now();
+    let t0 = testing::now();
     assert!(!c.double_click("⟦a⟧", t0));
     assert!(c.double_click("⟦a⟧", t0 + Duration::from_millis(200)));
     assert!(

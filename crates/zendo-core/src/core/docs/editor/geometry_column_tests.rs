@@ -1,7 +1,8 @@
 use super::Column;
 use proptest::prelude::{ProptestConfig, Strategy, prop, prop_assert_eq, proptest};
 use proptest::test_runner::RngSeed;
-use std::{cell, env};
+use std::cell;
+use zendo_test_support::testing;
 
 thread_local! {
     /// The rows that the splits of chunks on this thread moved: a test counts the work of a split.
@@ -33,7 +34,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 128,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(testing::proptest_seed()),
         ..ProptestConfig::default()
     })]
 

@@ -11,11 +11,11 @@ use crate::keys;
 use crate::keys::Pane;
 use crate::text::decor::Decor;
 use crossterm_event::{KeyCode, KeyEvent, KeyModifiers};
-use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event as crossterm_event;
 use ratatui::layout::Rect;
 use std::time::Duration;
+use zendo_test_support::testing::screen::test_terminal;
 
 #[test]
 fn the_stack_keeps_the_order_of_opening() {
@@ -88,7 +88,7 @@ fn press(app: &mut App, code: KeyCode, at: At) {
 
 /// The cells of the screen of `app`.
 fn cells(app: &App, at: At) -> Buffer {
-    let mut terminal = ratatui::Terminal::new(TestBackend::new(120, 30)).expect("a terminal");
+    let mut terminal = test_terminal(120, 30);
     terminal
         .draw(|f| drop(ui::draw(f, app, at, editor::Pass::Screen, Decor::none())))
         .expect("a draw");

@@ -6,11 +6,10 @@ use crate::core::shared::theme::THEMES;
 use crate::core::times::now;
 use crate::text::decor::Decor;
 use crate::text::markdown;
-use ratatui::Terminal;
-use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use std::path::Path;
+use zendo_test_support::testing::screen::{TestTerminal, test_terminal};
 
 fn edit(d: &mut Docs, msg: editor::Msg) {
     d.update(Msg::Editor(msg), now());
@@ -43,9 +42,9 @@ fn read_on(lines: &[&str]) -> Docs {
 fn the_group_draws_read_mode_of_its_editor() {
     let mut d = read_on(&["one two", "", "three"]);
     d.update(Msg::Reader(read::Msg::Place { row: 2, col: 3 }), now());
-    let mut term = Terminal::new(TestBackend::new(20, 4)).unwrap();
+    let mut term = test_terminal(20, 4);
     let col = Rect::new(0, 0, 20, 4);
-    let draw = |term: &mut Terminal<TestBackend>, d: &Docs, key: u64| {
+    let draw = |term: &mut TestTerminal, d: &Docs, key: u64| {
         let buf = term
             .draw(|f| {
                 let style = (&THEMES[0], Decor::none());
@@ -130,7 +129,7 @@ fn the_group_draws_write_mode_and_tells_its_rows() {
         2,
         "the words of prose"
     );
-    let mut term = Terminal::new(TestBackend::new(20, 4)).unwrap();
+    let mut term = test_terminal(20, 4);
     let head = [ratatui::text::Line::raw("Title")];
     let buf = term
         .draw(|f| {

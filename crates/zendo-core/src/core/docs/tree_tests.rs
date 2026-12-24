@@ -1,5 +1,6 @@
 //! The file tree alone, with no other component (COMP-4).
 use super::{Cmd, FileTree, FilterKey, Msg, News, Note, Open, Out, PathBuf, Picked};
+use crate::core::docs::fake_disk;
 use crate::core::shared::disk::StructureNow;
 use crate::core::shared::structure::Structure;
 use crate::core::shared::tree::View;
@@ -10,20 +11,15 @@ use crate::text::field::Typed;
 use ratatui::crossterm::event;
 use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
 use std::path::Path;
-use std::time::{Duration, Instant};
-use std::{env, fs};
-use zendo_test_support::test_folder;
+use std::time::Duration;
+use zendo_test_support::testing;
 
 /// The files and the folders under `dir`, relative to `root`, without the hidden ones, as the walk
 /// of the runtime lists them for a repository with no ignore file. `runtime::platform::tree_tests`
 /// scans the same fixtures with the walk of the runtime and checks the same lists, so the two stay
 /// equal.
 fn walked(root: &Path, dir: &Path, found: &mut (Vec<PathBuf>, Vec<PathBuf>)) {
-    let mut entries: Vec<_> = fs::read_dir(dir)
-        .unwrap()
-        .flatten()
-        .map(|e| e.path())
-        .collect();
+    let mut entries = fake_disk::read_dir(dir).unwrap();
     entries.sort();
     for path in entries {
         let rel = path.strip_prefix(root).unwrap().to_path_buf();
@@ -33,7 +29,7 @@ fn walked(root: &Path, dir: &Path, found: &mut (Vec<PathBuf>, Vec<PathBuf>)) {
         {
             continue;
         }
-        if path.is_dir() {
+        if fake_disk::is_dir(&path) {
             found.1.push(rel);
             walked(root, &path, found);
         } else {
@@ -70,12 +66,12 @@ fn scan_wait(f: &mut FileTree, root: &Path) {
         made,
         against: None,
     };
-    f.tree.scanned(answer, Instant::now());
+    f.tree.scanned(answer, testing::now());
 }
 
 /// A message of the tree, at the time of now.
 fn up(f: &mut FileTree, msg: Msg) -> Vec<Out> {
-    f.update(msg, Instant::now())
+    f.update(msg, testing::now())
 }
 
 // COMP-4, FILES-73: a view that the user picks, or the next one, is the name that the
@@ -144,17 +140,14 @@ fn a_new_base_asks_for_its_scan_at_once() {
     assert_eq!(f.tree.shown_base(), Some("topic"));
 }
 
-/// A repository with two notes in `docs/`, scanned in the text view; an earlier run of the test
-/// leaves nothing.
+/// A repository with two notes in `docs/` of the disk in memory, scanned in the text view; an
+/// earlier test on the thread leaves nothing.
 fn repo(name: &str) -> (PathBuf, FileTree) {
-    let root = test_folder::own(
-        env::temp_dir().join(format!("zendo-tree-msg-{name}-{}", test_folder::tag())),
-    );
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(root.join("docs")).unwrap();
-    test_folder::make_repo(&root);
-    fs::write(root.join("docs/a.md"), "# A\n").unwrap();
-    fs::write(root.join("docs/b.md"), "# B\n").unwrap();
+    let root = PathBuf::from(format!("/zendo-tree-msg-{name}"));
+    fake_disk::remove_dir_all(&root);
+    fake_disk::create_dir_all(root.join("docs")).unwrap();
+    fake_disk::write(root.join("docs/a.md"), "# A\n").unwrap();
+    fake_disk::write(root.join("docs/b.md"), "# B\n").unwrap();
     let mut f = FileTree::default();
     f.set_view(View::Text);
     scan_wait(&mut f, &root);
@@ -196,7 +189,7 @@ fn a_key_on_the_selected_file_tells_the_file() {
         ),
         "no file selected"
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // COMP-4, FILES-86: the button of a move selects the place that it leads to and opens its file;
@@ -217,7 +210,7 @@ fn the_button_of_a_move_selects_its_place_and_opens_it() {
         Some(Path::new("docs/a.md")),
         "its row is selected"
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // COMP-4, FILES-29, FILES-93, FILES-100: the recap reads the changes of the worktree that a
@@ -292,7 +285,7 @@ fn the_tree_tells_its_moves_and_whether_it_is_stale() {
     assert!(matches!(&up(&mut f, Msg::Stale)[..], [Out::Stale]));
     let (root, mut f) = repo("stale");
     assert!(up(&mut f, Msg::Stale).is_empty(), "a filled tree");
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // VIEW-1, COMP-2, FILES-11, FILES-74, FILES-82: the view gives what the screen draws as data: the rows, the
@@ -328,13 +321,13 @@ fn the_view_gives_what_the_screen_draws() {
         "the main checkout has no worktree view (FILES-82)"
     );
     // MSG-3: the hint of the strip shows 2.5 s from the time that came with the message.
-    let now = Instant::now() + Duration::from_secs(60);
+    let now = testing::now() + Duration::from_secs(60);
     f.update(Msg::NextView, now);
     up(&mut f, Msg::Key(TreeAct::Search));
     let view = f.view();
     assert!(view.filter.is_some_and(|q| q.is_empty()));
     assert_eq!(view.hint_until, Some(now + Duration::from_millis(2500)));
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 /// The key of `code`, with no modifier.
@@ -399,7 +392,7 @@ fn the_tree_moves_and_filters_alone() {
     );
     f.reveal(Path::new("docs/b.md"));
     assert_eq!(f.activate(), Picked::File("docs/b.md".into()));
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // ADR 0008, FILES-89, FILES-90: the tree scans and fits by its messages: the wheel scrolls the
@@ -443,7 +436,7 @@ fn the_tree_scans_and_fits_alone() {
         (0, 0),
         "the next view starts from its first row"
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // FILES-58: while the tree shows, it opens the folders above the open document and selects it:
@@ -492,7 +485,7 @@ fn the_tree_follows_the_open_document() {
         Some(PathBuf::from("docs/a.md")),
         "its row is the row of the open document"
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 /// `project-structure.toml` of `root` as `docs::disk::load_structure` of the runtime reads it, with
@@ -500,11 +493,11 @@ fn the_tree_follows_the_open_document() {
 /// counts there.
 fn structure_now(root: &Path) -> StructureNow {
     let file = root.join(Structure::FILE);
-    let text = fs::read_to_string(&file).ok();
+    let text = fake_disk::read_to_string(&file).ok();
     StructureNow {
         structure: text.map(|text| Structure::parse(&text)),
         issues: 0,
-        seen: fs::metadata(&file).and_then(|m| m.modified()).ok(),
+        seen: fake_disk::modified(&file).ok(),
     }
 }
 
@@ -534,13 +527,13 @@ fn the_first_view_is_the_structure_when_there_are_main_materials() {
         );
         said
     };
-    fs::write(&file, "[[entry]]\npath = \"docs\"\nlabel = \"Docs\"\n").unwrap();
+    fake_disk::write(&file, "[[entry]]\npath = \"docs\"\nlabel = \"Docs\"\n").unwrap();
     assert!(
         matches!(&load(&mut f, "")[..], [Out::Structure(read), Out::Structured] if matches!(read.structure, Some(Ok(_)))),
         "the library keeps it too"
     );
     assert!(f.tree.view == View::Docs, "no main materials: docs first");
-    fs::write(
+    fake_disk::write(
         &file,
         "[[entry]]\npath = \"docs\"\nlabel = \"Docs\"\nmain = true\n",
     )
@@ -555,7 +548,7 @@ fn the_first_view_is_the_structure_when_there_are_main_materials() {
         Some(("PROJECT", 1)),
         "the head names the project"
     );
-    fs::write(
+    fake_disk::write(
         &file,
         "[[entry]]\npath = \"docs\"\nlabel = \"Docs\"\nmain = true\n[[entry\n",
     )
@@ -565,13 +558,13 @@ fn the_first_view_is_the_structure_when_there_are_main_materials() {
         f.tree.structure.is_some() && f.tree.view == View::Structure,
         "a structure that does not parse leaves the one that the tree has"
     );
-    fs::remove_file(&file).unwrap();
+    fake_disk::remove_file(&file).unwrap();
     load(&mut f, "structure");
     assert!(
         f.tree.view == View::Docs,
         "a saved structure view without main materials gives docs"
     );
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // COMP-6, ADR 0009: the tree asks the runtime with its commands: a scan, and the read of
@@ -670,7 +663,7 @@ fn the_view_gives_the_folder_of_the_selection() {
     assert_eq!(f.view().rows[0].rel, Path::new("docs"));
     assert_eq!(f.view().folder, "docs/", "a folder is its own folder");
     assert_eq!(FileTree::default().view().folder, "", "no row: the root");
-    let _ = fs::remove_dir_all(&root);
+    fake_disk::remove_dir_all(&root);
 }
 
 // CORE-3, COMP-3 (decision D3 of #188): the runtime asks to fill the tree and to open or close

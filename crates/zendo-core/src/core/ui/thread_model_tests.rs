@@ -26,12 +26,12 @@ use crate::text::decor::{Decor, Highlight};
 use proptest::collection;
 use proptest::prelude::{ProptestConfig, proptest};
 use proptest::test_runner::RngSeed;
-use ratatui::backend::TestBackend;
 use ratatui::style::Modifier;
-use std::env;
 use std::ops::Range;
 use std::sync::Mutex;
 use std::time::Duration;
+use zendo_test_support::testing;
+use zendo_test_support::testing::screen::{TestTerminal, test_terminal};
 
 /// The rows `rows` of the items of `th` from its model, in the colors of `t`, with the places
 /// that start in them, in rows of the thread.
@@ -134,7 +134,7 @@ proptest! {
     #![proptest_config(ProptestConfig {
         cases: 48,
         failure_persistence: None,
-        rng_seed: RngSeed::Fixed(env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        rng_seed: RngSeed::Fixed(testing::proptest_seed()),
         ..ProptestConfig::default()
     })]
 
@@ -330,7 +330,7 @@ fn a_draw_leaves_the_model_of_the_chat_as_it_was() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     let (mut app, at) = long_app(200);
     let k = info::key(&app);
-    let mut term = ratatui::Terminal::new(TestBackend::new(160, 48)).expect("a terminal");
+    let mut term = test_terminal(160, 48);
     let key = |app: &mut App, code, mods| {
         drop(step::update(
             app,
@@ -383,7 +383,7 @@ fn a_draw_leaves_the_model_of_the_chat_as_it_was() {
 }
 
 /// The text of the screen of `term`.
-fn screen_text(term: &ratatui::Terminal<TestBackend>) -> String {
+fn screen_text(term: &TestTerminal) -> String {
     let buf = term.backend().buffer();
     (0..buf.area.height)
         .map(|y| {
@@ -411,7 +411,7 @@ fn a_draw_lays_no_item() {
         }),
         at,
     );
-    let mut term = ratatui::Terminal::new(TestBackend::new(160, 48)).expect("a terminal");
+    let mut term = test_terminal(160, 48);
     let before = chat_state(&app);
     super::probe::draw(&mut term, &app, at);
     assert!(
@@ -425,7 +425,7 @@ fn a_draw_lays_no_item() {
 }
 
 /// The cells of `rect` on the screen of `term`, as text.
-fn cells(term: &ratatui::Terminal<TestBackend>, rect: Rect) -> String {
+fn cells(term: &TestTerminal, rect: Rect) -> String {
     let buf = term.backend().buffer();
     (rect.y..rect.y + rect.height)
         .flat_map(|y| (rect.x..rect.x + rect.width).map(move |x| (x, y)))
@@ -454,7 +454,7 @@ fn the_screen_shows_the_clock_of_a_running_step_at_the_draw() {
         info: Default::default(),
     };
     event_and_frame(&mut app, tool, at);
-    let mut term = ratatui::Terminal::new(TestBackend::new(160, 48)).expect("a terminal");
+    let mut term = test_terminal(160, 48);
     for secs in [0, 4] {
         super::probe::draw(
             &mut term,
@@ -487,7 +487,7 @@ fn the_chips_of_a_question_are_where_the_screen_shows_them() {
         },
         at,
     );
-    let mut term = ratatui::Terminal::new(TestBackend::new(160, 48)).expect("a terminal");
+    let mut term = test_terminal(160, 48);
     let mut hits = Vec::new();
     term.draw(|f| hits = fit::draw(&app, f, at, Decor::none()))
         .expect("a draw");
@@ -536,7 +536,7 @@ fn the_session_view_that_waits_shows_the_rows_of_its_items() {
             at,
         )
     });
-    let mut term = ratatui::Terminal::new(TestBackend::new(160, 48)).expect("a terminal");
+    let mut term = test_terminal(160, 48);
     super::probe::draw(&mut term, &app, at);
     let screen = screen_text(&term);
     assert!(
@@ -566,7 +566,7 @@ fn the_session_view_that_waits_shows_the_status_of_the_turn() {
         events::agent_msg(a, c, core_agent::Msg::Hold(start))
     });
     step::update(&mut app, app::Msg::Tick, at);
-    let mut term = ratatui::Terminal::new(TestBackend::new(160, 48)).expect("a terminal");
+    let mut term = test_terminal(160, 48);
     super::probe::draw(&mut term, &app, at);
     assert!(
         screen_text(&term).contains(" thinking · "),
@@ -606,7 +606,7 @@ fn a_view_away_from_the_end_keeps_its_text_when_an_item_comes_before_the_first()
     let scroll = core_agent::Msg::View(ViewMsg::Scroll { up: true, n: 300 });
     step::run(&mut app, |a, c| events::agent_msg(a, c, scroll));
     step::update(&mut app, app::Msg::Tick, at);
-    let mut term = ratatui::Terminal::new(TestBackend::new(160, 48)).expect("a terminal");
+    let mut term = test_terminal(160, 48);
     super::probe::draw(&mut term, &app, at);
     let before = screen_text(&term);
     event_and_frame(
@@ -698,7 +698,7 @@ fn a_draw_changes_nothing_with_a_running_turn() {
         )
     };
     let before = state(&app);
-    let mut term = ratatui::Terminal::new(TestBackend::new(160, 48)).expect("a terminal");
+    let mut term = test_terminal(160, 48);
     let mut screens = Vec::new();
     for secs in [0, 1, 125, 3600] {
         super::probe::draw(
@@ -862,7 +862,7 @@ fn the_session_view_that_waits_colors_its_code() {
     );
     step::update(&mut app, app::Msg::Frame, at);
     let decor = answered(&mut app, at);
-    let mut term = ratatui::Terminal::new(TestBackend::new(160, 48)).expect("a terminal");
+    let mut term = test_terminal(160, 48);
     term.draw(|f| drop(ui::draw(f, &app, at, editor::Pass::Screen, &decor)))
         .expect("a draw");
     assert!(

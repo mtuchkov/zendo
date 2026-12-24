@@ -1,5 +1,6 @@
 //! The title of a new note (docs/zendo/float-title.md) without an app (COMP-4).
 use super::{DateTime, Local, Msg, Out, TitleJob, Titles, body_of, ripe, title_of, with_title};
+use zendo_test_support::testing;
 
 // FLOAT-19, FLOAT-21: the title of the agent goes in where the note has none, replaces only the
 // title of the agent, and leaves the title of the user.
@@ -72,7 +73,10 @@ fn closed(t: &mut Titles, opened: DateTime<Local>, path: &str, text: &str) -> Ve
 #[test]
 fn a_note_that_went_to_spec_keeps_its_name() {
     let mut t = Titles::default();
-    let (first, second) = (Local::now(), Local::now() + chrono::Duration::seconds(1));
+    let (first, second) = (
+        testing::clock().1,
+        testing::clock().1 + chrono::Duration::seconds(1),
+    );
     closed(&mut t, first, "/r/docs/notes/a.md", "a");
     closed(&mut t, second, "/r/docs/notes/b.md", "b");
     assert!(!t.keeps_name(first) && !t.keeps_name(second));
@@ -92,7 +96,7 @@ fn a_note_that_went_to_spec_keeps_its_name() {
 // stays; the answer goes into the file, and a note that went to spec is not renamed.
 #[test]
 fn a_closed_float_waits_for_its_title() {
-    let (mut t, opened) = (Titles::default(), Local::now());
+    let (mut t, opened) = (Titles::default(), testing::clock().1);
     assert_eq!(
         closed(&mut t, opened, "/r/a.md", "# Mine\n\nGreen tea."),
         []
@@ -160,7 +164,7 @@ fn a_closed_float_waits_for_its_title() {
 // and no title; its title of the agent goes again at the close when the text changed since.
 #[test]
 fn the_open_float_asks_once_and_the_close_asks_again() {
-    let (mut t, opened) = (Titles::default(), Local::now());
+    let (mut t, opened) = (Titles::default(), testing::clock().1);
     let typed = |text: &str| Msg::Typed {
         opened,
         text: text.into(),

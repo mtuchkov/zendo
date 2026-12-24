@@ -6,9 +6,9 @@ use crate::core::shared::disk::{Seen, Stamp};
 use crate::core::shared::note::Note;
 use crate::core::times;
 use crate::text::markdown::Kept;
-use chrono::Local;
 use std::path::PathBuf;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, SystemTime};
+use zendo_test_support::testing;
 
 /// Two blank libraries that wait for the same load, and its ticket.
 fn twins() -> (Library, Library, Ticket) {
@@ -35,7 +35,7 @@ fn told(library: &mut Library, news: News, waiting: Vec<PathBuf>) -> Vec<Out> {
 
 /// The documents of the load `ticket`: each path with its text.
 fn load(ticket: Ticket, notes: &[(&PathBuf, &str)], busy: Vec<PathBuf>) -> News {
-    let note = |(path, body): &(&PathBuf, &str)| Note::of(path, *body, Local::now());
+    let note = |(path, body): &(&PathBuf, &str)| Note::of(path, *body, testing::clock().1);
     News::Loaded {
         ticket,
         notes: notes.iter().map(note).collect(),
@@ -107,10 +107,10 @@ fn the_library_takes_a_load_with_the_paths_that_wait() {
 fn the_library_takes_an_open_and_gives_back_its_blocks() {
     let (mut news, mut msg, _) = twins();
     let path = PathBuf::from("/r/docs/a.md");
-    let Some(Out::Open { ticket, .. }) = news.open(path.clone(), Instant::now()) else {
+    let Some(Out::Open { ticket, .. }) = news.open(path.clone(), testing::now()) else {
         panic!("an open")
     };
-    let _ = msg.open(path.clone(), Instant::now());
+    let _ = msg.open(path.clone(), testing::now());
     let mut opened = News::Opened {
         ticket,
         path: path.clone(),
@@ -146,10 +146,10 @@ fn the_library_takes_an_open_and_gives_back_its_blocks() {
 fn the_library_keeps_the_note_that_an_open_read() {
     let (mut library, _, _) = twins();
     let path = PathBuf::from("/r/docs/n.md");
-    let Some(Out::Open { ticket, .. }) = library.open(path.clone(), Instant::now()) else {
+    let Some(Out::Open { ticket, .. }) = library.open(path.clone(), testing::now()) else {
         panic!("an open")
     };
-    let read = Note::of(&path, "# N\nread\n", Local::now());
+    let read = Note::of(&path, "# N\nread\n", testing::clock().1);
     let opened = News::Opened {
         ticket,
         path: path.clone(),
@@ -167,7 +167,7 @@ fn the_library_keeps_the_note_that_an_open_read() {
 fn the_library_takes_the_open_of_a_large_document() {
     let (mut library, _, _) = twins();
     let path = PathBuf::from("/r/docs/big.md");
-    let Some(Out::Open { ticket, .. }) = library.open(path.clone(), Instant::now()) else {
+    let Some(Out::Open { ticket, .. }) = library.open(path.clone(), testing::now()) else {
         panic!("an open")
     };
     let (budget, height) = (1_000, 40);

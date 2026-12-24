@@ -10,6 +10,7 @@ use crate::text::decor;
 use crate::text::decor::Decor;
 use std::sync::Mutex;
 use std::time::Instant;
+use zendo_test_support::testing as support;
 
 /// A message of the agent, as the view shows it after the answer of the highlight of its code: for
 /// a test.
@@ -93,7 +94,7 @@ fn tool(kind: &str, state: ToolState, open: bool, info: ToolInfo) -> ToolUse {
 }
 
 fn items() -> Vec<(&'static str, Item)> {
-    let now = Instant::now();
+    let now = support::now();
     let shell = ToolInfo {
         input: Some("ls".into()),
         output: vec!["a".into(), "b".into()],
@@ -226,7 +227,7 @@ fn the_look_of_the_items_is_written_out() {
 /// The rows after the items of a turn of each kind, at the width 40.
 fn after_rows() -> Vec<(&'static str, Vec<Row>)> {
     use crate::core::shared::session::State;
-    let now = Instant::now();
+    let now = support::now();
     let queued = |question: &str| Outgoing {
         question: question.into(),
         text: String::new(),

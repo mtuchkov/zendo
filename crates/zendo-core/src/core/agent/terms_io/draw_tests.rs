@@ -2,15 +2,14 @@
 use crate::core::agent::terms_io::{Msg, News, Terminals, update};
 use crate::core::shared::session::Snap;
 use crate::text::terminal::shell;
-use ratatui::Terminal;
-use ratatui::backend::TestBackend;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier};
-use std::time::Instant;
+use zendo_test_support::testing;
+use zendo_test_support::testing::screen::test_terminal;
 
 /// The terminals whose shell of terminal 0 got `printed` on a screen of 3 rows and 10 columns.
 fn printed(printed: &[u8]) -> Terminals {
-    let now = Instant::now();
+    let now = testing::now();
     let mut t = Terminals::default();
     update(
         &mut t,
@@ -33,7 +32,7 @@ fn printed(printed: &[u8]) -> Terminals {
 #[test]
 fn the_view_draws_the_screen_of_a_program() {
     let t = printed(b"ok \x1b[1;31mred\x1b[0m\r\nnext");
-    let mut term = Terminal::new(TestBackend::new(12, 4)).unwrap();
+    let mut term = test_terminal(12, 4);
     let mut cursor = None;
     let area = Rect::new(1, 1, 10, 3);
     term.draw(|f| cursor = t.draw(f, shell(0), area)).unwrap();

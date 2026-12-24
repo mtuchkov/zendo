@@ -1,10 +1,11 @@
-use super::{Duration, Instant, Responsiveness, Stamp, Trigger, Utc, Work};
+use super::{Duration, Instant, Responsiveness, Stamp, Trigger, Work};
+use zendo_test_support::testing;
 
 /// The time `instant` with the wall clock of now.
 fn stamp(instant: Instant) -> Stamp {
     Stamp {
         instant,
-        wall: Utc::now(),
+        wall: testing::clock().1.to_utc(),
     }
 }
 use crate::keys::Pane;
@@ -52,7 +53,7 @@ impl Drew for Responsiveness {
 /// background.
 fn run(r: &mut Responsiveness, pane: Pane, name: &str, t0: Instant, n: u64) {
     r.input(t0, &idle());
-    r.ran(pane, name, Trigger::Key, stamp(Instant::now()));
+    r.ran(pane, name, Trigger::Key, stamp(testing::now()));
     r.drew(stamp(t0 + ms(n)), &idle());
 }
 
@@ -60,7 +61,7 @@ fn run(r: &mut Responsiveness, pane: Pane, name: &str, t0: Instant, n: u64) {
 #[test]
 fn a_run_gets_the_time_from_its_input_to_its_draw() {
     let mut r = Responsiveness::on();
-    let t0 = Instant::now();
+    let t0 = testing::now();
     run(&mut r, Pane::Read, "add_to_chat", t0, 10);
     run(&mut r, Pane::Global, "toggle_tree", t0, 300);
     assert_eq!(
@@ -78,19 +79,19 @@ fn a_run_gets_the_time_from_its_input_to_its_draw() {
 #[test]
 fn a_count_has_the_pane_the_action_and_the_trigger() {
     let mut r = Responsiveness::on();
-    let t0 = Instant::now();
+    let t0 = testing::now();
     r.input(t0, &idle());
     r.ran(
         Pane::Read,
         "add_to_chat",
         Trigger::Mouse,
-        stamp(Instant::now()),
+        stamp(testing::now()),
     );
     r.ran(
         Pane::Write,
         "add_to_chat",
         Trigger::Key,
-        stamp(Instant::now()),
+        stamp(testing::now()),
     );
     r.drew(stamp(t0 + ms(4)), &idle());
     let e: Vec<(Pane, Trigger)> = r.take().into_iter().map(|e| (e.pane, e.trigger)).collect();
@@ -105,10 +106,10 @@ fn a_count_has_the_pane_the_action_and_the_trigger() {
 #[test]
 fn only_actions_of_the_keymap_count() {
     let mut r = Responsiveness::on();
-    let t0 = Instant::now();
+    let t0 = testing::now();
     run(&mut r, Pane::Read, "no_such_action", t0, 5);
     assert!(ready(&mut r).is_empty(), "not an action of the keymap");
-    r.ran(Pane::Read, "copy", Trigger::Key, stamp(Instant::now()));
+    r.ran(Pane::Read, "copy", Trigger::Key, stamp(testing::now()));
     assert_eq!(
         ready(&mut r),
         [(Pane::Read, "copy", None)],
@@ -121,11 +122,11 @@ fn only_actions_of_the_keymap_count() {
 #[test]
 fn an_action_waits_for_the_end_of_its_work() {
     let mut r = Responsiveness::on();
-    let t0 = Instant::now();
+    let t0 = testing::now();
     let search = works([Work::Search(1)]);
     r.drew(stamp(t0), &idle());
     r.input(t0, &idle());
-    r.ran(Pane::Global, "find", Trigger::Key, stamp(Instant::now()));
+    r.ran(Pane::Global, "find", Trigger::Key, stamp(testing::now()));
     r.drew(stamp(t0 + ms(5)), &search);
     r.drew(stamp(t0 + ms(300)), &search);
     assert!(ready(&mut r).is_empty(), "the search still runs");
@@ -137,7 +138,7 @@ fn an_action_waits_for_the_end_of_its_work() {
 #[test]
 fn work_that_ran_before_the_key_does_not_hold_it() {
     let mut r = Responsiveness::on();
-    let t0 = Instant::now();
+    let t0 = testing::now();
     let turn = works([answer(1)]);
     r.drew(stamp(t0), &turn);
     r.input(t0 + ms(10), &turn);
@@ -145,7 +146,7 @@ fn work_that_ran_before_the_key_does_not_hold_it() {
         Pane::Global,
         "toggle_tree",
         Trigger::Key,
-        stamp(Instant::now()),
+        stamp(testing::now()),
     );
     r.drew(stamp(t0 + ms(12)), &turn);
     assert_eq!(
@@ -160,13 +161,13 @@ fn work_that_ran_before_the_key_does_not_hold_it() {
 #[test]
 fn a_queued_question_waits_for_its_own_answer() {
     let mut r = Responsiveness::on();
-    let t0 = Instant::now();
+    let t0 = testing::now();
     r.drew(stamp(t0), &idle());
     r.input(t0, &idle());
-    r.ran(Pane::Chat, "send", Trigger::Key, stamp(Instant::now()));
+    r.ran(Pane::Chat, "send", Trigger::Key, stamp(testing::now()));
     r.drew(stamp(t0 + ms(5)), &works([answer(1)]));
     r.input(t0 + ms(100), &works([answer(1)]));
-    r.ran(Pane::Chat, "send", Trigger::Key, stamp(Instant::now()));
+    r.ran(Pane::Chat, "send", Trigger::Key, stamp(testing::now()));
     r.drew(stamp(t0 + ms(105)), &works([answer(1), answer(2)]));
     // The first turn ends and the queued question goes to the agent in the same event.
     r.drew(stamp(t0 + ms(1000)), &works([answer(2)]));
@@ -188,17 +189,17 @@ fn a_queued_question_waits_for_its_own_answer() {
 #[test]
 fn each_input_of_one_frame_waits_for_its_own_work() {
     let mut r = Responsiveness::on();
-    let t0 = Instant::now();
+    let t0 = testing::now();
     r.drew(stamp(t0), &idle());
     r.input(t0, &idle());
     r.ran(
         Pane::Global,
         "toggle_tree",
         Trigger::Key,
-        stamp(Instant::now()),
+        stamp(testing::now()),
     );
     r.input(t0 + ms(1), &idle());
-    r.ran(Pane::Chat, "send", Trigger::Key, stamp(Instant::now()));
+    r.ran(Pane::Chat, "send", Trigger::Key, stamp(testing::now()));
     r.drew(stamp(t0 + ms(3)), &works([answer(1)]));
     assert_eq!(
         ready(&mut r),
@@ -212,10 +213,10 @@ fn each_input_of_one_frame_waits_for_its_own_work() {
 #[test]
 fn a_new_search_ends_the_wait_for_the_old_one() {
     let mut r = Responsiveness::on();
-    let t0 = Instant::now();
+    let t0 = testing::now();
     r.drew(stamp(t0), &idle());
     r.input(t0, &idle());
-    r.ran(Pane::Global, "find", Trigger::Key, stamp(Instant::now()));
+    r.ran(Pane::Global, "find", Trigger::Key, stamp(testing::now()));
     r.drew(stamp(t0 + ms(5)), &works([Work::Search(1)]));
     // The user types: no action of the keymap, and a new search replaces the old one.
     r.input(t0 + ms(40), &works([Work::Search(1)]));
@@ -227,11 +228,11 @@ fn a_new_search_ends_the_wait_for_the_old_one() {
 #[test]
 fn a_result_that_does_not_come_has_no_time() {
     let mut r = Responsiveness::on();
-    let t0 = Instant::now();
+    let t0 = testing::now();
     let turn = works([answer(1)]);
     r.drew(stamp(t0), &idle());
     r.input(t0, &idle());
-    r.ran(Pane::Chat, "send", Trigger::Key, stamp(Instant::now()));
+    r.ran(Pane::Chat, "send", Trigger::Key, stamp(testing::now()));
     r.drew(stamp(t0 + ms(5)), &turn);
     r.drew(stamp(t0 + Duration::from_secs(600)), &turn);
     assert_eq!(ready(&mut r), [(Pane::Chat, "send", None)]);
@@ -244,14 +245,14 @@ fn a_result_that_does_not_come_has_no_time() {
 #[test]
 fn an_action_without_its_result_at_the_exit_has_no_time() {
     let mut r = Responsiveness::on();
-    let t0 = Instant::now();
+    let t0 = testing::now();
     r.drew(stamp(t0), &idle());
     r.input(t0, &idle());
-    r.ran(Pane::Chat, "send", Trigger::Key, stamp(Instant::now()));
+    r.ran(Pane::Chat, "send", Trigger::Key, stamp(testing::now()));
     r.drew(stamp(t0 + ms(5)), &works([answer(1)]));
     r.input(t0 + ms(9), &works([answer(1)]));
-    r.ran(Pane::Read, "copy", Trigger::Key, stamp(Instant::now()));
-    r.end(stamp(Instant::now()));
+    r.ran(Pane::Read, "copy", Trigger::Key, stamp(testing::now()));
+    r.end(stamp(testing::now()));
     assert_eq!(
         ready(&mut r),
         [(Pane::Chat, "send", None), (Pane::Read, "copy", None)]
@@ -262,9 +263,9 @@ fn an_action_without_its_result_at_the_exit_has_no_time() {
 #[test]
 fn off_measures_nothing() {
     let mut r = Responsiveness::default();
-    run(&mut r, Pane::Read, "copy", Instant::now(), 2);
-    r.ran(Pane::Read, "copy", Trigger::Key, stamp(Instant::now()));
-    r.end(stamp(Instant::now()));
+    run(&mut r, Pane::Read, "copy", testing::now(), 2);
+    r.ran(Pane::Read, "copy", Trigger::Key, stamp(testing::now()));
+    r.end(stamp(testing::now()));
     assert!(ready(&mut r).is_empty());
 }
 
@@ -273,7 +274,7 @@ fn off_measures_nothing() {
 #[test]
 fn an_older_frame_does_not_end_a_newer_input() {
     let mut r = Responsiveness::on();
-    let t0 = Instant::now();
+    let t0 = testing::now();
     r.input(t0, &idle());
     r.ran(Pane::Global, "toggle_tree", Trigger::Key, stamp(t0));
     r.framed(&idle());
@@ -297,7 +298,7 @@ fn an_older_frame_does_not_end_a_newer_input() {
 #[test]
 fn a_frame_from_before_the_end_of_the_work_does_not_end_the_wait() {
     let mut r = Responsiveness::on();
-    let t0 = Instant::now();
+    let t0 = testing::now();
     r.input(t0, &idle());
     r.ran(Pane::Global, "find", Trigger::Key, stamp(t0));
     r.framed(&works([Work::Search(1)]));

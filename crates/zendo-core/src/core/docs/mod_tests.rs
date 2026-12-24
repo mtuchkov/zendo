@@ -20,12 +20,13 @@ use crate::text::ink::Ink;
 use crate::text::loglet::Loglet;
 use crate::text::windows::LineIndex;
 use crate::text::{ink, markdown, ot, shared as text_shared, windows};
-use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, SystemTime};
+use zendo_test_support::testing;
+use zendo_test_support::testing::files;
 
 fn note(path: &str, body: &str) -> Note {
-    Note::of(Path::new(path), body.to_string(), chrono::Local::now())
+    Note::of(Path::new(path), body.to_string(), testing::clock().1)
 }
 
 /// The ticket of the load that the library asked for.
@@ -597,7 +598,7 @@ fn each_write_is_built_in_one_place() {
         .map(|file| {
             (
                 *file,
-                fs::read_to_string(core.join(file))
+                files::read_to_string(core.join(file))
                     .unwrap()
                     .matches("Out::Write(")
                     .count(),
@@ -618,7 +619,7 @@ fn each_write_is_built_in_one_place() {
         .map(|file| {
             (
                 *file,
-                fs::read_to_string(core.join(file))
+                files::read_to_string(core.join(file))
                     .unwrap()
                     .matches("Cmd::LoadNotes {")
                     .count(),
@@ -1162,7 +1163,7 @@ fn a_write_over_a_backup_that_waits_goes_to_the_backups_through_the_group() {
     let (mut d, path, at) = (
         Docs::default(),
         PathBuf::from("/r/docs/a.md"),
-        chrono::Local::now(),
+        testing::clock().1,
     );
     let outs = d.update(
         Msg::News(writes::News::Waits { path: path.clone() }.into()),
@@ -1182,7 +1183,7 @@ fn a_write_over_a_backup_that_waits_goes_to_the_backups_through_the_group() {
 // group tells the root: the root keeps the names of the new notes.
 #[test]
 fn a_placed_note_goes_up_through_the_group() {
-    let (mut d, at) = (Docs::default(), chrono::Local::now());
+    let (mut d, at) = (Docs::default(), testing::clock().1);
     let (asked, placed) = (
         PathBuf::from("/r/docs/a.md"),
         PathBuf::from("/r/docs/a-2.md"),
@@ -1214,7 +1215,7 @@ fn the_backups_ask_and_hear_through_the_group() {
     let (mut d, path, at) = (
         Docs::default(),
         PathBuf::from("/r/docs/a.md"),
-        chrono::Local::now(),
+        testing::clock().1,
     );
     let stamp = Stamp {
         file: None,
@@ -1330,7 +1331,7 @@ fn the_tabs_ask_through_the_group() {
 #[test]
 fn the_news_of_the_writes_go_to_the_writes() {
     use crate::core::docs::writes::News as Told;
-    let (mut d, at) = (Docs::default(), chrono::Local::now());
+    let (mut d, at) = (Docs::default(), testing::clock().1);
     let path = PathBuf::from("/r/docs/notes/a.md");
     editor::update(
         &mut d.writer,
@@ -1421,7 +1422,7 @@ fn merge_and_failure_go_to_the_writes(
 #[test]
 fn the_news_of_the_work_go_to_the_work() {
     use work::{Diffed, News, Out as WorkOut};
-    let (mut d, at) = (Docs::default(), chrono::Local::now());
+    let (mut d, at) = (Docs::default(), testing::clock().1);
     let told = d.update(
         Msg::News(super::News::Work(News::Told {
             label: "vs git HEAD".into(),
@@ -1458,7 +1459,7 @@ fn the_news_of_the_work_go_to_the_work() {
 #[test]
 fn the_commands_and_the_news_of_the_editor_go_through_the_group() {
     use crate::core::docs::editor::{Cmd as EditorCmd, Msg as EditorMsg, News as EditorNews};
-    let (mut d, at) = (Docs::default(), chrono::Local::now());
+    let (mut d, at) = (Docs::default(), testing::clock().1);
     let text = "a line of the note\n".repeat(SPARE_FROM / 19 + 1);
     let asked = d.update(
         Msg::Editor(EditorMsg::StartOn {
@@ -1549,7 +1550,7 @@ fn the_commands_and_the_news_of_the_find_panel_go_through_the_group() {
     use crate::core::docs::find::{
         Cmd as FindCmd, Msg as FindMsg, News as FindNews, Out as FindOut, WorkerCmd,
     };
-    let (mut d, at) = (Docs::default(), chrono::Local::now());
+    let (mut d, at) = (Docs::default(), testing::clock().1);
     let open = FindMsg::Open {
         seed: String::new(),
         patterns: Vec::new(),
@@ -1695,7 +1696,7 @@ fn the_structure_of_the_tree_goes_to_the_library() {
 fn the_group_gives_the_tree_the_open_document_and_the_notes() {
     let mut d = group();
     let ticket = load(&mut d);
-    let now = chrono::Local::now();
+    let now = testing::clock().1;
     let at = |path: &str, days| {
         Note::of(
             Path::new(path),
@@ -1740,7 +1741,7 @@ fn the_group_gives_the_tree_the_open_document_and_the_notes() {
 /// The time `at` of a message of the root.
 fn news_at(local: chrono::DateTime<chrono::Local>) -> core_shared::At {
     core_shared::At {
-        instant: Instant::now(),
+        instant: testing::now(),
         local,
     }
 }
@@ -1753,8 +1754,8 @@ fn news_at(local: chrono::DateTime<chrono::Local>) -> core_shared::At {
 fn each_child_takes_the_time_that_the_group_got() {
     let mut d = group();
     let at = core_shared::At {
-        instant: Instant::now() + Duration::from_secs(60),
-        local: chrono::Local::now() - chrono::Days::new(2),
+        instant: testing::now() + Duration::from_secs(60),
+        local: testing::clock().1 - chrono::Days::new(2),
     };
     let path = PathBuf::from("/r/docs/notes/a.md");
     d.update(

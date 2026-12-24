@@ -1,12 +1,13 @@
 //! The chip window alone (COMP-4).
-use super::{Composer, Instant, Msg, Opened, Out, chips};
+use super::{Composer, Msg, Opened, Out, chips};
+use zendo_test_support::testing;
 
 // COMP-4, CLAUDE-49, CLAUDE-51, CLAUDE-65: a double-click on a chip of a message that brought a
 // text opens the window with it; one with only a label says that zendo does not know; `esc`
 // closes it.
 #[test]
 fn the_chip_window_runs_alone() {
-    let (mut c, at) = (Composer::default(), Instant::now());
+    let (mut c, at) = (Composer::default(), testing::now());
     let content = format!("{}text{}", chips::OPEN, chips::CLOSE);
     c.window(
         Msg::ClickMessage {
@@ -25,7 +26,7 @@ fn the_chip_window_runs_alone() {
 // from the chat; the answer of a chip file that was asked before does not replace it.
 #[test]
 fn the_window_shows_a_text_that_is_no_chip() {
-    let (mut c, at) = (Composer::default(), Instant::now());
+    let (mut c, at) = (Composer::default(), testing::now());
     let content = "@/repo/a.md".to_string();
     c.window(
         Msg::ClickMessage {
@@ -63,7 +64,7 @@ fn the_window_shows_a_text_that_is_no_chip() {
 // waits; so does the close of the window.
 #[test]
 fn the_window_cancels_the_open_of_a_chip_file_that_waits() {
-    let (mut c, at) = (Composer::default(), Instant::now());
+    let (mut c, at) = (Composer::default(), testing::now());
     let content = "@/repo/a.md".to_string();
     c.window(
         Msg::ClickMessage {

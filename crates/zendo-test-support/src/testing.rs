@@ -3,9 +3,11 @@
 //! rule of three runs for a bound on the time of a run, which times a pure function too, and the
 //! wait of a thread for a CPU, the clock of a test, and the seed of the property tests. The time of
 //! a message of a test is built in `core::times` from this clock. The threads that a test of base
-//! starts are in `host`. The waits of a test for another thread or process are in `waits`,
-//! which no test of the core names (`crates/zendo-checks/tests/governance/core_source.rs`). The
-//! folders of the tests are in `crate::test_folder`.
+//! starts are in `host`, the reads of the sources by a test of the core in `files`, and the
+//! terminal of a test of a view of base or of the core in `screen`. The waits of a test for another
+//! thread or process are in `waits`, which no test of the core names
+//! (`crates/zendo-checks/tests/governance/core_source.rs`). The folders of the tests are in
+//! `crate::test_folder`.
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 use std::{env, fs};
@@ -89,5 +91,7 @@ pub fn wait_of(text: &str) -> Duration {
     )
 }
 
+pub mod files;
 pub mod host;
+pub mod screen;
 pub mod waits;

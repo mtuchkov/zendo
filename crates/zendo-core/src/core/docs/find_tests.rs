@@ -9,6 +9,7 @@ use crate::text::markdown;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path;
 use std::path::Path;
+use zendo_test_support::testing;
 
 fn opened(seed: &str) -> (Find, Vec<Out>) {
     let mut f = Find::default();
@@ -1194,7 +1195,7 @@ fn the_panel_lists_the_library_that_it_is_given() {
         width: 80,
         height: 20,
     });
-    let at = chrono::Local::now();
+    let at = testing::clock().1;
     let recent = vec![
         ("/r/b.md".into(), at, true),
         ("/r/gone.md".into(), at, false),
@@ -1457,7 +1458,7 @@ fn the_view_gives_what_the_screen_draws() {
     let note = Note::of(
         Path::new("/r/a.md"),
         "# A\n".to_string(),
-        chrono::Local::now(),
+        testing::clock().1,
     );
     let kept = Box::new(markdown::Kept::new(true));
     f.update(Msg::News(News::Preview {

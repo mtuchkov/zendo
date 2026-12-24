@@ -13,9 +13,9 @@ use crate::core::times;
 use crate::core::{agent, docs, ui};
 use crate::keys;
 use crate::text::decor::Decor;
-use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 use ratatui::layout::{Position, Rect};
+use zendo_test_support::testing::screen::test_terminal;
 
 const FILE: &str = "# A theirs\n\nfirst\n";
 const BACKUP: &str = "# A mine\n\nfirst\n";
@@ -79,7 +79,7 @@ fn asking_at(
 /// the last one on top.
 fn draw(app: &App, at: At) -> (Vec<String>, Vec<(Rect, Target)>) {
     let (w, h) = (app.screen.width, app.screen.height);
-    let mut terminal = ratatui::Terminal::new(TestBackend::new(w, h)).expect("a terminal");
+    let mut terminal = test_terminal(w, h);
     let mut hits = Vec::new();
     terminal
         .draw(|f| hits = ui::draw(f, app, at, editor::Pass::Screen, Decor::none()).hits())

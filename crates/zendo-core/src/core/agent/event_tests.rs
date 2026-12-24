@@ -9,7 +9,7 @@ use crate::core::shared::{Item, RECAP_PREFIX};
 use crate::core::times;
 use crate::text::session_ids as ids;
 use std::path::PathBuf;
-use std::time::Instant;
+use zendo_test_support::testing;
 
 /// A group whose agent runs.
 fn running() -> Agent {
@@ -60,7 +60,7 @@ fn permission(key: &str) -> Event {
 // None of them goes to the root.
 #[test]
 fn the_group_gives_an_event_of_a_thread_to_its_child() {
-    let (mut g, now, key) = (running(), Instant::now(), session_key(0));
+    let (mut g, now, key) = (running(), testing::now(), session_key(0));
     let text = Event::Text {
         key: key.clone(),
         text: "hello".into(),
@@ -86,7 +86,7 @@ fn the_group_gives_an_event_of_a_thread_to_its_child() {
 // to the job, a request gets no, and its end forgets the session and gives the job to the root.
 #[test]
 fn the_events_of_a_job_go_to_the_jobs() {
-    let (mut g, now) = (running(), Instant::now());
+    let (mut g, now) = (running(), testing::now());
     let key = format!("{RECAP_PREFIX}a.md");
     let job = RecapJob {
         rel: "a.md".into(),
@@ -135,7 +135,7 @@ fn the_events_of_a_job_go_to_the_jobs() {
 // of that turn makes the thread take messages again; a late request of a closed side chat gets no.
 #[test]
 fn a_late_event_of_a_dropped_turn_or_a_closed_side_chat_gets_no() {
-    let (mut g, now, key) = (running(), Instant::now(), session_key(0));
+    let (mut g, now, key) = (running(), testing::now(), session_key(0));
     let late = transcript::Msg::Late { key: key.clone() };
     g.update(Msg::Transcript(late), times::at(now));
     assert!(g.threads.get(&key).is_some_and(|t| t.dropped));
@@ -172,7 +172,7 @@ fn a_late_event_of_a_dropped_turn_or_a_closed_side_chat_gets_no() {
 // a turn, the exit of the agent and a question that did not go.
 #[test]
 fn the_root_hears_the_events_that_need_it() {
-    let (mut g, now, key) = (running(), Instant::now(), session_key(0));
+    let (mut g, now, key) = (running(), testing::now(), session_key(0));
     let end = Event::TurnEnd {
         key: key.clone(),
         stop: "end".into(),
@@ -205,7 +205,7 @@ fn the_root_hears_the_events_that_need_it() {
 // its error; the group knows the root from the start of the run.
 #[test]
 fn a_tool_call_shows_its_file_from_the_root() {
-    let (now, key) = (Instant::now(), session_key(0));
+    let (now, key) = (testing::now(), session_key(0));
     let mut g = Agent {
         root: PathBuf::from("/r"),
         ..running()
@@ -236,7 +236,7 @@ fn a_tool_call_shows_its_file_from_the_root() {
 // of the fork: the question names the files and the worktree from the root of the repository.
 #[test]
 fn a_fork_asks_whether_its_edit_stays_in_its_worktree() {
-    let now = Instant::now();
+    let now = testing::now();
     let mut g = Agent {
         root: PathBuf::from("/r"),
         ..running()

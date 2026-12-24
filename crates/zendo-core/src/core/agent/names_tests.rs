@@ -4,7 +4,8 @@ use super::{
 };
 use crate::core::app::ToolUse;
 use crate::core::shared::items;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use zendo_test_support::testing;
 
 fn taken(names: &[&str]) -> Vec<String> {
     names.iter().map(|s| s.to_string()).collect()
@@ -46,7 +47,7 @@ fn tools(titles: &[&str]) -> Item {
         .collect();
     Item::Tools {
         uses,
-        started: Instant::now(),
+        started: testing::now(),
         took: None,
     }
 }
@@ -88,7 +89,7 @@ fn told_needs_a_question_and_a_complete_agent_message() {
 // 30 s more of a running turn with something new.
 #[test]
 fn due_after_200_characters_or_30_seconds() {
-    let t0 = Instant::now();
+    let t0 = testing::now();
     let s = |n| Duration::from_secs(n);
     assert!(due(10, None, None, t0), "first question");
     let last = Asked { size: 100, at: t0 };
@@ -133,7 +134,7 @@ fn the_conversation_has_the_first_and_the_last_messages() {
 // with no complete agent message yet, and keeps nothing of it.
 #[test]
 fn the_names_ask_only_for_a_told_conversation() {
-    let (t0, mut names) = (Instant::now(), Names::default());
+    let (t0, mut names) = (testing::now(), Names::default());
     let check = |asked, complete| Msg::Check {
         n: 1,
         id: "s".into(),
@@ -154,7 +155,7 @@ fn the_names_ask_only_for_a_told_conversation() {
 // due; the time of the next question follows the last one.
 #[test]
 fn the_names_ask_when_a_question_is_due() {
-    let (t0, mut names) = (Instant::now(), Names::default());
+    let (t0, mut names) = (testing::now(), Names::default());
     let check = |size, now| Msg::Check {
         n: 1,
         id: "s".into(),

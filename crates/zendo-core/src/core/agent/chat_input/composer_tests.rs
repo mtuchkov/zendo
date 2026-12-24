@@ -6,8 +6,7 @@ use crate::core::shared::history::{SavedChip, Sent};
 use crate::keys;
 use crate::keys::{ChatAct, GlobalAct};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use std::{env, fs};
-use zendo_test_support::test_folder;
+use zendo_test_support::testing;
 
 fn key(code: KeyCode) -> KeyEvent {
     KeyEvent::new(code, KeyModifiers::NONE)
@@ -36,14 +35,10 @@ fn a_chip_has_a_free_label_and_is_one_unit() {
 // file; a chip that the user deleted from the text gives nothing.
 #[test]
 fn the_question_takes_the_context_and_the_files_of_its_chips() {
-    // A file that is there: the file of a red chip does not go (CLAUDE-57).
-    let dir = test_folder::own(
-        env::temp_dir().join(format!("zendo-composer-question-{}", test_folder::tag())),
-    );
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    // A file that is there, as no path of the absent files names it: the file of a red chip does
+    // not go (CLAUDE-57).
+    let dir = PathBuf::from("/zendo-composer-question");
     let png = dir.join("a.png");
-    fs::write(&png, b"png").unwrap();
     let mut c = Composer::default();
     c.add_chip("sel".into(), Some("selected text".into()), None, false);
     c.add_chip("img".into(), None, Some(Attachment::Image(png)), false);
@@ -68,7 +63,6 @@ fn the_question_takes_the_context_and_the_files_of_its_chips() {
         "the text of a chip is in the question"
     );
     assert!(c.input().is_empty() && c.chips().is_empty() && !c.has_context());
-    let _ = fs::remove_dir_all(&dir);
 }
 
 // ADR 0008: with a context and no words of the user, the default question goes.
@@ -264,7 +258,7 @@ fn a_second_pick_puts_the_input_back_and_takes_the_next_terminal() {
 fn sent(text: &str, chips: Vec<SavedChip>) -> Sent {
     Sent {
         text: text.into(),
-        at: chrono::Local::now(),
+        at: testing::clock().1,
         chips,
         merged: None,
     }

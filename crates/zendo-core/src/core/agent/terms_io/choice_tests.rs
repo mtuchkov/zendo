@@ -1,10 +1,10 @@
 //! The choice of a terminal alone (COMP-4).
 use super::{ring_step, shell};
 use crate::core::agent::terms_io::{Msg, Out, Terminals as Terms, update};
-use std::time::Instant;
+use zendo_test_support::testing;
 
 fn choose(terms: &mut Terms, msg: Msg) -> Vec<Out> {
-    update(terms, msg, Instant::now())
+    update(terms, msg, testing::now())
 }
 
 // COMP-4, TERM-11, TERM-21, TERM-54: with no terminal open, `F5` shows the `F5` terminal, a new

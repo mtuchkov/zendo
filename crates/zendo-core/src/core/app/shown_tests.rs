@@ -9,7 +9,8 @@ use crate::text::ink::Ink;
 use crate::text::{decor, ink};
 use ratatui::style::Modifier;
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use zendo_test_support::testing;
 
 impl Shown<'_> {
     /// The rows that the items of these rows hold in the model, for a test.
@@ -111,7 +112,7 @@ fn the_places_of_a_window_are_in_rows_of_the_transcript() {
     };
     let tools = Item::Tools {
         uses: vec![step],
-        started: Instant::now(),
+        started: testing::now(),
         took: Some(Duration::from_secs(2)),
     };
     let items = vec![
@@ -214,7 +215,7 @@ fn the_view_shows_an_item_with_no_rows_empty() {
 // time that it took, or the time since it started; the model holds no time.
 #[test]
 fn the_clock_of_a_run_shows_at_the_read() {
-    let started = Instant::now();
+    let started = testing::now();
     let run = |took| Item::Tools {
         uses: vec![ToolUse {
             id: "t".into(),

@@ -20,7 +20,8 @@ use crate::core::docs::library;
 use crate::text::windows::LineIndex;
 use proptest::test_runner::{RngSeed, TestRunner};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use std::{cell, env};
+use std::cell;
+use zendo_test_support::testing;
 
 /// The budget of the windows: the files are larger.
 const BUDGET: u64 = 64 << 10;
@@ -123,7 +124,7 @@ impl World {
         let app = tests::app();
         let mut world = Self {
             app,
-            clock: Instant::now(),
+            clock: testing::now(),
             disk,
             pending: Vec::new(),
             said: Vec::new(),
@@ -496,10 +497,7 @@ impl World {
 // and a share of them reaches a warning of a quit: the cases test what they mean to.
 #[test]
 fn no_key_is_lost_without_a_word_and_the_exit_never_hangs() {
-    let seed = env::var("PROPTEST_SEED")
-        .ok()
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(0x5eed);
+    let seed = testing::proptest_seed();
     let config = ProptestConfig {
         cases: 400,
         failure_persistence: None,

@@ -1,7 +1,6 @@
 //! The recaps without an app (COMP-4).
-use super::{
-    AUTO_PER_HOUR, AUTO_REST, Cmd, Duration, IDLE, Instant, Msg, News, Out, RecapInput, Recaps,
-};
+use super::{AUTO_PER_HOUR, AUTO_REST, Cmd, Duration, IDLE, Msg, News, Out, RecapInput, Recaps};
+use zendo_test_support::testing;
 
 /// The input of a recap that the runtime read, or none.
 fn news(auto: bool, input: Option<RecapInput>) -> News {
@@ -24,7 +23,7 @@ fn input(rel: &str) -> RecapInput {
 // queue.
 #[test]
 fn a_recap_on_request_waits_once_and_goes_first() {
-    let (mut r, t0) = (Recaps::default(), Instant::now());
+    let (mut r, t0) = (Recaps::default(), testing::now());
     let ask = |rel: &str| Msg::Ask {
         rel: rel.into(),
         offline: false,
@@ -84,7 +83,7 @@ fn a_recap_on_request_waits_once_and_goes_first() {
 // "no file", and starts at most `AUTO_PER_HOUR` times an hour.
 #[test]
 fn automatic_recaps_wait_for_an_idle_user_and_the_hour() {
-    let (mut r, t0) = (Recaps::default(), Instant::now());
+    let (mut r, t0) = (Recaps::default(), testing::now());
     r.update(Msg::Input, t0, None);
     assert_eq!(r.update(Msg::Next, t0, None), [], "the user is active");
     assert_eq!(r.auto_at(t0), Some(t0 + IDLE));
@@ -139,7 +138,7 @@ fn automatic_recaps_wait_for_an_idle_user_and_the_hour() {
 // COMP-4, WORK-2, WORK-9: the answer is the recap; an empty one tells the error of the turn.
 #[test]
 fn the_answer_is_the_recap() {
-    let (mut r, t0) = (Recaps::default(), Instant::now());
+    let (mut r, t0) = (Recaps::default(), testing::now());
     let done = |answer: &str, failed: Option<&str>| Msg::Done {
         rel: "a.md".into(),
         answer: answer.into(),
@@ -169,7 +168,7 @@ fn the_answer_is_the_recap() {
 // for one, and a recap on request still starts.
 #[test]
 fn auto_recaps_off_keep_the_recap_on_request() {
-    let (mut r, t0) = (Recaps::default(), Instant::now());
+    let (mut r, t0) = (Recaps::default(), testing::now());
     assert_eq!(r.update(Msg::AutoOff, t0, None), []);
     assert_eq!(r.update(Msg::Next, t0 + IDLE, None), [], "idle, but off");
     assert_eq!(r.auto_at(t0), None);

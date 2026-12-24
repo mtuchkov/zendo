@@ -3,7 +3,7 @@
 use super::{Cmd, Msg, Out, SafeCmd, Shown, Sound};
 use crate::core::media::{attention, music};
 use std::path::PathBuf;
-use std::time::Instant;
+use zendo_test_support::testing;
 
 /// The config file of the tests.
 fn config() -> PathBuf {
@@ -24,7 +24,7 @@ fn playing() -> Sound {
 
 /// The end of the turn of slot `slot`, which the user does not see.
 fn ended(slot: usize) -> Msg {
-    Msg::ended(slot, false, Instant::now())
+    Msg::ended(slot, false, testing::now())
 }
 
 /// The commands that the group gives the player of the runtime.
@@ -183,7 +183,7 @@ fn the_view_lights_the_buttons() {
 #[test]
 fn the_group_tells_the_blinks_of_its_attention() {
     let mut sound = Sound::new(Some(false), None, config(), 3);
-    let at = Instant::now();
+    let at = testing::now();
     sound.update(Msg::ended(1, false, at));
     sound.update(Msg::fork(9, 2, at));
     assert_eq!((sound.blinks(), sound.forks()), (vec![1], vec![9]));

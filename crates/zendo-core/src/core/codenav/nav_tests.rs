@@ -6,6 +6,7 @@ use crate::testing::call_item;
 use crate::text::ink;
 use std::path::Path;
 use std::time::Instant;
+use zendo_test_support::testing as support;
 
 fn here(doc: &str) -> Spot {
     Spot {
@@ -270,7 +271,7 @@ fn show_an_occurrence(nav: &mut Nav, t0: Instant) {
 // of the occurrences in the text of the note pane, none in another text.
 #[test]
 fn the_view_gives_the_hover_and_the_marks_of_the_text_that_shows() {
-    let (mut nav, t0) = (Nav::default(), Instant::now());
+    let (mut nav, t0) = (Nav::default(), support::now());
     let text = Some((Path::new("/r/src/a.rs"), 1));
     let view = nav.view(text);
     assert!(

@@ -8,12 +8,11 @@ use crate::core::shared::theme::THEMES;
 use crate::core::times;
 use crate::text::decor::Decor;
 use crate::text::markdown;
-use ratatui::Terminal;
-use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Position, Rect};
 use ratatui::style::Color;
 use ratatui::text::Line;
+use zendo_test_support::testing::screen::test_terminal;
 
 const W: u16 = 40;
 const H: u16 = 5;
@@ -44,7 +43,7 @@ impl Default for Lent<'_> {
 
 /// The buffer and the cursor of a draw of read mode of `w`, rows of the key 1.
 fn drawn(w: &Writer, lent: Lent) -> (Buffer, Position) {
-    let mut term = Terminal::new(TestBackend::new(W, H)).unwrap();
+    let mut term = test_terminal(W, H);
     term.set_cursor_position(AWAY).unwrap();
     let gut = Rect::new(0, 0, lent.gutter, H);
     let col = Rect::new(lent.gutter, 0, W - lent.gutter, H);
@@ -228,7 +227,7 @@ fn with_head(lines: &[&str], head: &[&str]) -> Writer {
 
 /// The buffer of a draw of `w` under the head rows `head`, rows of the key `key`.
 fn drawn_with(w: &Writer, key: u64, head: &[&str]) -> (Buffer, Position) {
-    let mut term = Terminal::new(TestBackend::new(W, H)).unwrap();
+    let mut term = test_terminal(W, H);
     term.set_cursor_position(AWAY).unwrap();
     let head: Vec<Line<'static>> = head.iter().map(|h| Line::raw(h.to_string())).collect();
     let col = Rect::new(0, 0, W, H);

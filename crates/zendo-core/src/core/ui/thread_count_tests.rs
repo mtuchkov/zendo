@@ -17,12 +17,12 @@ use crate::core::times;
 use crate::core::ui::chat_plan::transcript_holds;
 use crate::core::{agent as core_agent, ui};
 use crate::text::decor::Decor;
-use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::Duration;
+use zendo_test_support::testing::screen::{TestTerminal, test_terminal};
 
-fn term() -> ratatui::Terminal<TestBackend> {
-    ratatui::Terminal::new(TestBackend::new(160, 48)).expect("a terminal")
+fn term() -> TestTerminal {
+    test_terminal(160, 48)
 }
 
 /// The width and the rows of the transcript in the chat pane.
@@ -173,10 +173,7 @@ const CYCLE: usize = 90;
 fn the_first_draw_and_a_new_width_cost_a_bounded_part_of_the_thread() {
     for n in [600, 3000] {
         let (mut app, at) = long_app(n);
-        let (mut wide, mut other) = (
-            term(),
-            ratatui::Terminal::new(TestBackend::new(220, 48)).expect("a terminal"),
-        );
+        let (mut wide, mut other) = (term(), test_terminal(220, 48));
         let mut cycle = |app: &mut App, what: &str, msg: Msg, wide_now: bool| {
             let items = work(app, |app| {
                 step::update(app, msg, at);

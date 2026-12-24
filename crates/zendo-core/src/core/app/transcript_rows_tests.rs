@@ -4,7 +4,8 @@ use super::{Shown, Transcript};
 use crate::core::agent::transcript::{Frozen, FrozenMsg};
 use crate::core::app::Item;
 use crate::core::app::shown::tests::{W, block, laid, numbered};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use zendo_test_support::testing;
 
 fn shown(f: &Frozen) -> Shown<'_> {
     Shown::new(f.laid(), f.items(), &[], None).laying()
@@ -85,7 +86,7 @@ fn a_selection_in_a_table_of_an_item_keeps_to_the_column() {
 // row; also from an item with a table, through the table and into the next item.
 #[test]
 fn the_selection_keys_cross_the_items() {
-    let now = Instant::now();
+    let now = testing::now();
     let f = numbered(10, 3);
     let r = shown(&f);
     let mut x = Transcript::default();

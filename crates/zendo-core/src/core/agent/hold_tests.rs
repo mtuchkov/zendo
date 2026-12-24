@@ -1,11 +1,12 @@
 //! The waiting view alone (COMP-4).
-use super::{Duration, HOLD_AGAIN, Instant, Msg, Out, update};
+use super::{Duration, HOLD_AGAIN, Msg, Out, update};
+use zendo_test_support::testing;
 
 // COMP-4, HANDOFF-3 to HANDOFF-6: a second `ctrl-o` within 5 s stops the turn; its end starts
 // Claude Code with the prompt to continue; a turn that does not stop in time starts it anyway.
 #[test]
 fn the_waiting_view_runs_alone() {
-    let (mut hold, at) = (None, Instant::now());
+    let (mut hold, at) = (None, testing::now());
     update(&mut hold, Msg::Start { n: 2, at });
     assert_eq!(
         update(&mut hold, Msg::Again(at + Duration::from_secs(1))),
