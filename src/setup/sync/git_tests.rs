@@ -17,7 +17,7 @@ use std::process::Child;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
 use std::thread::JoinHandle;
-use std::{fs as std_fs, iter, thread};
+use std::{fs as std_fs, iter, str, thread};
 
 /// A notes repo with a folder `a/~` and the folder of the lock files of the test `name`; an
 /// earlier run of the test leaves nothing. The config of the repo names the author and signs
@@ -300,31 +300,44 @@ fn blob(repo: &Path, id: &str, path: &str) -> Vec<u8> {
         .stdout
 }
 
+/// The text of the note of 1 MB that the write `n` writes: its number on the first line, so no two
+/// writes write the same text.
+fn big_text(n: usize) -> Vec<u8> {
+    let fill: &[u8] = if n.is_multiple_of(2) { b"a" } else { b"bc\n" };
+    let mut text = format!("{n:08}\n").into_bytes();
+    text.extend(fill.repeat((1 << 20) / fill.len()));
+    text
+}
+
+/// Whether `blob` is one whole text that a write of `big_text` wrote.
+fn whole_big_text(blob: &[u8]) -> bool {
+    let n = str::from_utf8(&blob[..blob.len().min(8)])
+        .ok()
+        .and_then(|s| s.parse().ok());
+    n.is_some_and(|n| big_text(n) == blob)
+}
+
 // NOTESREP-2, NOTESREP-16, WRITE-17, FAIL-1 (B4B-1): a write in place rewrites a note of 1 MB
 // again and again, 10 ms after the last write, while the sync commits in a loop until it made 25
 // commits, about the rounds of the five seconds that the loop ran before. No git dies by a signal
 // or meets the write halfway, each commit holds one whole text of the note, and no
-// `.git/index.lock` stays.
+// `.git/index.lock` stays. Each write writes a text of its own, so while each write works and
+// holds its lock shorter than the tries of the sync (about 1 s), at most two runs in a row commit
+// nothing, however many writes come between two runs: 100 runs give at least 34 commits.
 #[test]
 fn the_sync_never_meets_a_write_in_place_of_a_large_note() {
     let (base, repo, locks) = notes_repo("in-place-loop");
     let (dir, note) = (repo.join("a"), repo.join("a/~/big.md"));
-    let texts = [b"a".repeat(1 << 20), b"bc\n".repeat(300_000)];
-    std_fs::write(&note, &texts[0]).unwrap();
+    std_fs::write(&note, big_text(0)).unwrap();
     assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
     let stop = Arc::new(AtomicBool::new(false));
     let written = Arc::new(AtomicUsize::new(0));
     let writer = {
-        let (locks, note, texts, stop, written) = (
-            locks.clone(),
-            note.clone(),
-            texts.clone(),
-            stop.clone(),
-            written.clone(),
-        );
+        let (locks, note, stop, written) =
+            (locks.clone(), note.clone(), stop.clone(), written.clone());
         let write = move |n: usize| {
             thread::sleep(Duration::from_millis(10));
-            let done = atomic::in_place(&locks, &note, &texts[(n + 1) % 2]);
+            let done = atomic::in_place(&locks, &note, big_text(n + 1));
             written.fetch_add(1, Ordering::Relaxed);
             done
         };
@@ -336,8 +349,11 @@ fn the_sync_never_meets_a_write_in_place_of_a_large_note() {
                 .count()
         })
     };
-    // Each run starts after a new write of the note, so a run commits nothing only when the note
-    // came back to the text of the last commit; at most 100 runs.
+    // Each run starts on a count above the count that the last run started on. The count of a
+    // write comes after its text, so a run can commit a text whose count comes only later: the
+    // next run can start on the count of an older write, the run after it on that late count, and
+    // both commit nothing. The run after them waits for the count of a newer write, a text that no
+    // commit holds. At most 100 runs.
     let mut runs: Vec<Result<bool, String>> = Vec::new();
     let mut seen = written.load(Ordering::Relaxed);
     while runs.iter().filter(|run| **run == Ok(true)).count() < 25 {
@@ -374,7 +390,7 @@ fn the_sync_never_meets_a_write_in_place_of_a_large_note() {
     );
     let whole = ids
         .iter()
-        .filter(|id| texts.iter().any(|t| *t == blob(&repo, id, "a/~/big.md")))
+        .filter(|id| whole_big_text(&blob(&repo, id, "a/~/big.md")))
         .count();
     assert_eq!(whole, ids.len(), "each commit holds a whole text");
     let _ = std_fs::remove_dir_all(&base);
