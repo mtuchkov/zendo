@@ -260,6 +260,43 @@ async fn auto_recap_off_keeps_the_recap_on_request() {
     );
 }
 
+// WORK-13, WORK-4, seam 3 (steps 4 and 5 of the review): in write mode with typed text, the
+// second ctrl-r saves the text first, and the review of the agent is of the saved text.
+#[tokio::test]
+async fn a_review_in_write_mode_saves_the_typed_text_first() {
+    use zendo::core::app::Focus;
+    use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
+    let root = repo("review-write");
+    fs::write(root.join(REL), "# Event log\n\n- a\n").unwrap();
+    let mut a = app(&root);
+    a.reload();
+    a.open_file(root.join(REL));
+    common::start_agent(&mut a);
+    until(&mut a, "the agent is ready", |a| {
+        query::agent(a).agent_ready()
+    })
+    .await;
+    a.focus_on(Focus::Note);
+    a.on_key(KeyEvent::new(KeyCode::Char('i'), KeyModifiers::NONE));
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    a.editor(editor::Msg::Cursor { row: 2, col: 3 });
+    "- The log goes away soon.".chars().for_each(|c| {
+        a.on_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
+    });
+    a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+    let before = fs::read_to_string(root.join(REL)).unwrap();
+    assert!(!before.contains("goes away"), "not saved yet: {before}");
+    let ctrl_r = KeyEvent::new(KeyCode::Char('r'), KeyModifiers::CONTROL);
+    a.on_key(ctrl_r);
+    a.on_key(ctrl_r);
+    let saved = fs::read_to_string(root.join(REL)).unwrap();
+    assert!(saved.contains("The log goes away soon."), "{saved}");
+    until(&mut a, "the review", |a| reviews(a).shown().is_some()).await;
+    let r = reviews(&a).shown().clone().unwrap();
+    assert_eq!(r.rel, REL);
+    let _ = fs::remove_dir_all(&root);
+}
+
 // WORK-13: ctrl-r twice asks for a review; the summary shows at the top and the confusing line is
 // marked until another file opens; zendo does not keep it.
 #[tokio::test]
