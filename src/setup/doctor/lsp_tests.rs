@@ -56,7 +56,7 @@ fn place(name: &str, files: &[&str], config: Option<&str>) -> (Place, PathBuf) {
     let _ = fs::remove_dir_all(&dir);
     let root = dir.join("repo");
     fs::create_dir_all(&root).unwrap();
-    test_folder::tests::make_repo(&root);
+    test_folder::make_repo(&root);
     files
         .iter()
         .for_each(|f| fs::write(root.join(f), "").unwrap());

@@ -14,7 +14,7 @@ use crate::core::screen::{status, tips};
 use crate::core::shared::FileRequest;
 use crate::setup::config;
 use crate::setup::state;
-use crate::test_folder::tests::make_repo;
+use crate::test_folder::make_repo;
 use crate::testing::waits;
 use crate::text::terminal;
 use crate::{atomic, test_folder};

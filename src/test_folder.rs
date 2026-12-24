@@ -159,6 +159,15 @@ pub fn temp(name: &str) -> PathBuf {
     own(env::temp_dir().join(format!("{name}-{:016x}", tag())))
 }
 
+/// Make `dir` a git repository as git sees one, with no program: a `.git` folder with `HEAD`,
+/// `objects` and `refs` (ZENDO-8). The tests of each layer make their repositories so.
+pub fn make_repo(dir: &Path) {
+    let git = dir.join(".git");
+    fs::create_dir_all(git.join("objects")).unwrap();
+    fs::create_dir_all(git.join("refs")).unwrap();
+    fs::write(git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+}
+
 #[cfg(test)]
 #[path = "test_folder_tests.rs"]
-pub(crate) mod tests;
+mod tests;

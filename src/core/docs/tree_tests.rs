@@ -151,7 +151,7 @@ fn repo(name: &str) -> (PathBuf, FileTree) {
     );
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(root.join("docs")).unwrap();
-    test_folder::tests::make_repo(&root);
+    test_folder::make_repo(&root);
     fs::write(root.join("docs/a.md"), "# A\n").unwrap();
     fs::write(root.join("docs/b.md"), "# B\n").unwrap();
     let mut f = FileTree::default();

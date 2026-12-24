@@ -3,18 +3,8 @@
 use super::{PathBuf, TAKEN, lock_of, locks, own, real_parent, tag, temp, waits_for};
 use crate::testing::waits;
 use std::os::unix::fs as unix_fs;
-use std::path::Path;
 use std::thread::Builder;
 use std::{env, fs as std_fs};
-
-/// Make `dir` a git repository as git sees one, with no program: a `.git` folder with `HEAD`,
-/// `objects` and `refs` (ZENDO-8). The tests of each layer make their repositories so.
-pub(crate) fn make_repo(dir: &Path) {
-    let git = dir.join(".git");
-    std_fs::create_dir_all(git.join("objects")).unwrap();
-    std_fs::create_dir_all(git.join("refs")).unwrap();
-    std_fs::write(git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
-}
 
 // The name of a folder is the same in each run, so the start of a test finds what an earlier
 // run left; the end of the test, here the end of its thread, removes the folder, also after a

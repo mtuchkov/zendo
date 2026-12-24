@@ -445,7 +445,7 @@ fn a_run_without_an_agent_has_the_profile_of_the_main_checkout() {
 fn init_knows_the_trust_of_the_location() {
     let t = fresh("init-trust");
     let repo = t.join("repo");
-    test_folder::tests::make_repo(&repo);
+    test_folder::make_repo(&repo);
     let trusted = config(&format!(
         "trusted_dirs = [{{ dir = \"{}\", user = \"u\" }}]\n",
         t.display()

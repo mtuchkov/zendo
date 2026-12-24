@@ -22,7 +22,7 @@ fn fresh(name: &str) -> PathBuf {
 /// checkout: the files of git, without the program.
 fn repository(t: &Path) -> (PathBuf, PathBuf) {
     let (main, wt) = (t.join("main"), t.join("wt"));
-    test_folder::tests::make_repo(&main);
+    test_folder::make_repo(&main);
     std_fs::create_dir_all(main.join(".git/worktrees/wt")).unwrap();
     std_fs::create_dir_all(&wt).unwrap();
     std_fs::write(main.join(".git/worktrees/wt/HEAD"), "ref: refs/heads/wt\n").unwrap();

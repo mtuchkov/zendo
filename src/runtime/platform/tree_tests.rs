@@ -482,7 +482,7 @@ fn session_0_has_no_worktree() {
         env::temp_dir().join(format!("zendo-tree-session-1-{}", test_folder::tag())),
     );
     let _ = fs::remove_dir_all(&root);
-    test_folder::tests::make_repo(&root);
+    test_folder::make_repo(&root);
     for (n, git_dir) in [(1, "../../.git"), (2, "../../.git"), (3, "nowhere")] {
         fs::create_dir_all(root.join(format!(".worktrees/{n}"))).unwrap();
         fs::write(

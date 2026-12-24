@@ -12,7 +12,7 @@ fn repo(name: &str, files: &[(&str, &str)]) -> PathBuf {
         test_folder::tag()
     )));
     let _ = fs::remove_dir_all(&dir);
-    test_folder::tests::make_repo(&dir);
+    test_folder::make_repo(&dir);
     for (f, text) in files {
         let path = dir.join(f);
         fs::create_dir_all(path.parent().unwrap()).unwrap();

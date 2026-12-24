@@ -13,13 +13,13 @@ use std::future::Future;
 
 /// The clock now, for the time of a message of a test: its instant and its calendar time. The core
 /// reads no clock, also in a test (CORE-1): `core::times` builds the time from these values.
-pub(crate) fn clock() -> (Instant, chrono::DateTime<chrono::Local>) {
+pub fn clock() -> (Instant, chrono::DateTime<chrono::Local>) {
     (Instant::now(), chrono::Local::now())
 }
 
 /// A new identity of an app of a test, for `app::new::init`: no two apps of the process get the
 /// same one, also beside the identities of the runtime, which count up from 1 (VIEW-6).
-pub(crate) fn identity() -> u64 {
+pub fn identity() -> u64 {
     static NEXT: AtomicU64 = AtomicU64::new(1 << 62);
     NEXT.fetch_add(1, Ordering::Relaxed)
 }
@@ -27,9 +27,7 @@ pub(crate) fn identity() -> u64 {
 /// WHERE a test checks a bound on the time of a run, it runs the timed work at most three times
 /// (AGENTS.md, Tests): `run` runs one after the other, and the first run within its bounds counts.
 /// Each run checks what does not hang on time itself, and returns what it found over a bound.
-pub(crate) async fn within_three_runs<F: Future<Output = Result<(), String>>>(
-    mut run: impl FnMut() -> F,
-) {
+pub async fn within_three_runs<F: Future<Output = Result<(), String>>>(mut run: impl FnMut() -> F) {
     let mut over = Vec::new();
     for _ in 0..3 {
         match run().await {
@@ -41,13 +39,13 @@ pub(crate) async fn within_three_runs<F: Future<Output = Result<(), String>>>(
 }
 
 /// `within_three_runs` for a run with no `await`.
-pub(crate) fn within_three_runs_now(mut run: impl FnMut() -> Result<(), String>) {
+pub fn within_three_runs_now(mut run: impl FnMut() -> Result<(), String>) {
     let over: Vec<String> = (0..3).map_while(|_| run().err()).collect();
     assert!(over.len() < 3, "no run within its bounds: {over:#?}");
 }
 
 /// The error of a run over the bound `bound`, named `what`: none within it.
-pub(crate) fn over(what: &str, took: Duration, bound: Duration) -> Result<(), String> {
+pub fn over(what: &str, took: Duration, bound: Duration) -> Result<(), String> {
     (took < bound)
         .then_some(())
         .ok_or_else(|| format!("{what}: {took:?}, the bound {bound:?}"))
@@ -55,13 +53,13 @@ pub(crate) fn over(what: &str, took: Duration, bound: Duration) -> Result<(), St
 
 /// The time that this thread waited for a CPU since it started, as Linux counts it; none where
 /// the system does not tell it. A test that times work on the CPU leaves this wait out.
-pub(crate) fn stalled() -> Duration {
+pub fn stalled() -> Duration {
     wait_of(&fs::read_to_string("/proc/thread-self/schedstat").unwrap_or_default())
 }
 
 /// The wait for a CPU in the schedule statistics of a thread: the second number, in
 /// nanoseconds, after the time on the CPU.
-pub(crate) fn wait_of(text: &str) -> Duration {
+pub fn wait_of(text: &str) -> Duration {
     Duration::from_nanos(
         text.split_whitespace()
             .nth(1)
@@ -70,5 +68,4 @@ pub(crate) fn wait_of(text: &str) -> Duration {
     )
 }
 
-#[cfg(test)]
-pub(crate) mod waits;
+pub mod waits;
