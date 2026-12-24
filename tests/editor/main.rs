@@ -4,6 +4,7 @@
 mod common;
 
 mod agent_edits;
+mod agent_work;
 mod annotations;
 mod decoration;
 mod delta_pane;

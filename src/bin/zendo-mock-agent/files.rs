@@ -27,7 +27,8 @@ pub(super) async fn until_file(var: &str) -> bool {
     true
 }
 
-/// With `ZENDO_MOCK_EDIT_UNTIL`, a change of the note waits until that file is there.
+/// With `ZENDO_MOCK_EDIT_UNTIL`, a change of the note and a scripted answer, such as a title,
+/// wait until that file is there.
 pub(super) async fn gate() {
     until_file("ZENDO_MOCK_EDIT_UNTIL").await;
 }

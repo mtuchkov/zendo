@@ -147,6 +147,7 @@ pub(super) async fn scripted(cx: &Cx, sid: &SessionId, text: &str) -> Result<Opt
         Some(Script::FixStructure) => fix_structure(cx, sid, text).await.map(Some),
         Some(Script::MoveNotes) => move_notes(cx, sid, text).await.map(Some),
         Some(Script::Say(out)) => {
+            super::files::gate().await;
             stream(cx, sid, &out).await?;
             Ok(Some(StopReason::EndTurn))
         }
