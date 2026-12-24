@@ -2,7 +2,6 @@
 use super::{before_look, look_now};
 use crate::core::agent::{hold, jobs, recaps};
 use crate::core::app::chip_keys::tools;
-use crate::core::app::read::large;
 use crate::core::app::{
     App, Commands, Overlay, PathBuf, attention, branch, events, files_apply, find, info,
     library as app_library, new, tips as app_tips, tree, undo, version, wake, work, worktree,
@@ -128,9 +127,8 @@ pub(in crate::core) fn seen_changed(
     if changed.structure {
         tree::load_structure(app, cmds);
     }
+    // The docs group loads the documents again and scans the large document that shows.
     if changed.notes {
-        large::touched(app, cmds);
-        app_library::reload_soon(app, cmds);
         work::mark_tree(app, cmds);
     }
 }

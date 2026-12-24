@@ -6,9 +6,9 @@ use crate::core::agent::Agent;
 use crate::core::agent::terms_io;
 use crate::core::app::side_info::id_of_key;
 use crate::core::app::sound::sound_msg;
-use crate::core::app::{events, files, side_info, terminal};
+use crate::core::app::{events, files_apply, side_info, terminal};
 use crate::core::media::Msg as SoundMsg;
-use crate::core::{agent, ui};
+use crate::core::{agent, docs, ui};
 use std::time::Instant;
 
 /// The user sees session slot `n`: it is on the screen, or the chat of its agent session is, and
@@ -159,15 +159,13 @@ pub(in crate::core) fn attention_tick(app: &mut App, cmds: &mut Commands) {
 }
 
 /// The terminal got or lost the focus: the sound group gives it to the attention (ATTN-11) and to
-/// the music, which pauses without it (LOFI-15). Back in write mode, zendo looks at the file at
-/// once: a change outside zendo goes into the loglet (UNDO-15).
+/// the music, which pauses without it (LOFI-15); the docs group looks at the file of write mode
+/// (UNDO-15).
 pub(in crate::core) fn on_focus(app: &mut App, cmds: &mut Commands, focused: bool) {
     for msg in SoundMsg::focus(focused) {
         sound_msg(app, cmds, msg);
     }
-    if focused && app.docs.writing() {
-        files::reload(app, cmds);
-    }
+    files_apply::docs_msg(app, cmds, docs::Msg::Focused(focused));
 }
 
 #[cfg(test)]

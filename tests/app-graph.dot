@@ -5957,13 +5957,13 @@ digraph app {
   "core::app::attention::fn" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::app::attention::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::attention::fn" -> "core::app::events::fn" [label="uses"];
-  "core::app::attention::fn" -> "core::app::files::fn" [label="uses"];
+  "core::app::attention::fn" -> "core::app::files_apply::fn" [label="uses"];
   "core::app::attention::fn" -> "core::app::App" [label="reads"];
   "core::app::attention::fn" -> "core::app::App" [label="uses"];
   "core::app::attention::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::app::attention::fn" -> "core::app::sound::fn" [label="uses"];
   "core::app::attention::fn" -> "core::app::terminal::fn" [label="uses"];
-  "core::app::attention::fn" -> "core::docs::Docs" [label="reads"];
+  "core::app::attention::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::attention::fn" -> "core::media::Sound" [label="reads"];
   "core::app::attention::fn" -> "core::media::Msg" [label="uses"];
   "core::app::attention::fn" -> "core::screen::look::Look" [label="reads"];
@@ -6978,7 +6978,6 @@ digraph app {
   "core::app::files::news::fn" -> "core::app::new::loaded::fn" [label="uses"];
   "core::app::files::news::fn" -> "core::app::overlays::Overlay" [label="uses"];
   "core::app::files::news::fn" -> "core::app::overlays::Overlays" [label="reads"];
-  "core::app::files::news::fn" -> "core::app::read::large::fn" [label="uses"];
   "core::app::files::news::fn" -> "core::app::tips::fn" [label="uses"];
   "core::app::files::news::fn" -> "core::app::chip_keys::tools::fn" [label="uses"];
   "core::app::files::news::fn" -> "core::app::tree::fn" [label="uses"];
@@ -9595,12 +9594,14 @@ digraph app {
   "core::docs::editor::reader::select::fn" -> "text::boxtable::fn" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::edits::fn" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::float::Float" [label="uses"];
+  "core::docs::editor::step::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::read::fn" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::writer::Writer" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::Msg" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::News" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::Cmd" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::Out" [label="uses"];
+  "core::docs::editor::step::fn" -> "core::shared::AfterWrite" [label="uses"];
   "core::docs::editor::step::fn" -> "core::shared::At" [label="reads"];
   "core::docs::editor::step::fn" -> "core::shared::At" [label="uses"];
   "core::docs::editor::step::fn" -> "text::edit::fn" [label="uses"];
@@ -9757,6 +9758,7 @@ digraph app {
   "core::docs::editor::Msg" -> "core::docs::editor::kinds::Say" [label="has"];
   "core::docs::editor::Msg" -> "core::docs::editor::read::plain::PlainMsg" [label="has"];
   "core::docs::editor::Msg" -> "core::docs::editor::News" [label="has"];
+  "core::docs::editor::Msg" -> "core::shared::AfterWrite" [label="has"];
   "core::docs::editor::Msg" -> "text::editor::date::DateFormat" [label="has"];
   "core::docs::editor::Msg" -> "text::editor::date::DateKey" [label="has"];
   "core::docs::editor::Msg" -> "text::loglet::Loglet" [label="has"];
@@ -10324,6 +10326,8 @@ digraph app {
   "core::docs::Docs" -> "core::docs::writes::Writes" [label="has"];
   "core::docs::Docs" -> "core::docs::writes::Writes" [label="reads"];
   "core::docs::Docs" -> "core::docs::writes::Writes" [label="uses"];
+  "core::docs::Docs" -> "core::shared::changed::Changed" [label="reads"];
+  "core::docs::Docs" -> "core::shared::changed::Changed" [label="uses"];
   "core::docs::Docs" -> "core::shared::doc_facts::Save" [label="reads"];
   "core::docs::Docs" -> "core::shared::doc_facts::Save" [label="uses"];
   "core::docs::Docs" -> "core::shared::doc_facts::CodeRun" [label="uses"];

@@ -125,13 +125,13 @@ digraph app_top {
   "core/docs" -> "core/library" [label="19"];
   "core/docs" -> "core/logs" [label="5"];
   "core/docs" -> "core/root" [label="5"];
-  "core/docs" -> "core/shared" [label="29"];
+  "core/docs" -> "core/shared" [label="30"];
   "core/docs" -> "core/tabs" [label="11"];
   "core/docs" -> "core/tree" [label="12"];
   "core/docs" -> "core/work" [label="8"];
   "core/docs" -> "core/writes" [label="18"];
   "core/docs" -> "text" [label="12"];
-  "core/editor" -> "core/shared" [label="31"];
+  "core/editor" -> "core/shared" [label="33"];
   "core/editor" -> "text" [label="63"];
   "core/find" -> "core/shared" [label="34"];
   "core/find" -> "text" [label="11"];

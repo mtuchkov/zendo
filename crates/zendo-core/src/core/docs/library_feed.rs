@@ -53,9 +53,23 @@ impl Docs {
                     };
                     self.update(super::Msg::Large(view), at)
                 }
+                LibraryOut::Seen(changed) => self.seen(changed, at),
                 out => super::moves::library_said(self, out, at),
             })
             .collect()
+    }
+
+    /// What a look changed goes to the root. After a change of the notes or of the open document,
+    /// the large document that shows scans again, at most once for each look (A6W-31, A6W-51), and
+    /// the documents load again after the load that waits (SUB-3, S75-1).
+    fn seen(&mut self, changed: shared::Changed, at: At) -> Vec<Out> {
+        let notes = changed.notes;
+        let mut said = super::moves::library_said(self, LibraryOut::Seen(changed), at);
+        if notes {
+            said.extend(self.update(super::Msg::Large(large::Msg::Touched), at));
+            said.extend(self.library_update(Msg::ReloadSoon, at));
+        }
+        said
     }
 
     /// What the library told on the documents of a load. A document whose write waits has no

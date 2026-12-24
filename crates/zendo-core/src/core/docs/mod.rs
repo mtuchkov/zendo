@@ -223,12 +223,23 @@ impl Docs {
         }
     }
 
-    /// A message of the large documents: a fit while the view is gone hides it.
+    /// The terminal got the focus back: write mode looks at its file at once, so that a change
+    /// outside zendo goes into the loglet (UNDO-15).
+    fn focused(&mut self, focused: bool, at: core_shared::At) -> Vec<Out> {
+        if focused && self.writing() {
+            return library_feed::update(self, library::Msg::Reload, at);
+        }
+        Vec::new()
+    }
+
+    /// A message of the large documents: a fit while the view is gone hides it; a change on the
+    /// disk scans again only the large document that shows (A6W-31).
     fn large_msg(&mut self, msg: large::Msg, at: core_shared::At) -> Vec<Out> {
         match msg {
             large::Msg::Fit { .. } if self.view_left() => {
                 self.update(Msg::Large(large::Msg::Hide), at)
             }
+            large::Msg::Touched if !self.large_shows() => Vec::new(),
             msg => {
                 let outs = self.large.update(msg);
                 outs.into_iter()
@@ -263,6 +274,7 @@ impl Docs {
             Msg::Conflicts(msg) => backups::conflicts_msg(self, msg, at),
             Msg::Moved { old, new, follow } => self.moved_to(old, new, follow, at),
             Msg::Large(msg) => self.large_msg(msg, at),
+            Msg::Focused(focused) => self.focused(focused, at),
             Msg::News(news) => self.news(news, at),
             Msg::MoveRefused(words) => {
                 self.moving.2.push(words);

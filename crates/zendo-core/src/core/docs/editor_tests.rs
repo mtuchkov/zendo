@@ -6,6 +6,7 @@ use crate::core::ui;
 use crate::text::counts;
 use crate::text::editor::SPARE_FROM;
 use crate::text::shared;
+use std::path::PathBuf;
 use std::time::Duration;
 
 fn writer(text: &str) -> Writer {
@@ -497,4 +498,43 @@ fn the_editor_asks_for_the_history_of_its_document() {
         }]
     );
     assert_eq!(w.editor().text(), "note");
+}
+
+// UNDO-12, UNDO-16: a step that waited for the save before it: the undo of a change from outside
+// opens the question and changes nothing; an undo with no change from outside next asks nothing.
+#[test]
+fn an_undo_after_a_write_asks_before_a_change_from_outside() {
+    use crate::core::shared::AfterWrite;
+    let mut w = writer("one");
+    let at = times::now();
+    let path = PathBuf::from("/r/a.md");
+    let start = Msg::StartOn {
+        text: "one".into(),
+        path: path.clone(),
+    };
+    update(&mut w, start, at);
+    update(&mut w, Msg::Mode(Mode::Write), at);
+    assert!(!w.undoes_external());
+    update(&mut w, Msg::AfterWrite(AfterWrite::Undo), at);
+    assert!(!w.asks_external(), "no change from outside: no question");
+    let theirs = Msg::External {
+        path,
+        text: "one\ntheirs".into(),
+    };
+    update(&mut w, theirs, at);
+    assert!(w.undoes_external());
+    assert!(update(&mut w, Msg::AfterWrite(AfterWrite::Undo), at).is_empty());
+    assert!(w.asks_external(), "the question opens");
+    assert_eq!(w.edit_text(), "one\ntheirs", "nothing changes before");
+}
+
+// DOC-12: a file that opens ends write mode: the editor in front that writes asks for its save
+// first; in read mode it asks for nothing.
+#[test]
+fn a_file_that_opens_ends_write_mode_after_a_save() {
+    let mut w = writer("one");
+    let at = times::now();
+    assert!(update(&mut w, Msg::Leave, at).is_empty(), "read mode");
+    update(&mut w, Msg::Mode(Mode::Write), at);
+    assert_eq!(update(&mut w, Msg::Leave, at), [Out::Leave]);
 }

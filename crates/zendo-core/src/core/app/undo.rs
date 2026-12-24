@@ -64,16 +64,9 @@ pub(super) fn write_undo(app: &mut App, cmds: &mut Commands) -> Option<bool> {
     None
 }
 
+/// The save before `step` is on disk: the editor decides whether the step asks first (UNDO-12).
 pub(in crate::core) fn after_write(app: &mut App, cmds: &mut Commands, step: AfterWrite) {
-    match step {
-        AfterWrite::Undo if app.docs.undoes_external() => files_apply::docs_msg(
-            app,
-            cmds,
-            docs::Msg::Editor(editor::Msg::AsksExternal(true)),
-        ),
-        AfterWrite::Undo => undone(app, cmds, "undo"),
-        AfterWrite::Redo => undone(app, cmds, "redo"),
-    }
+    undone(app, cmds, editor::Msg::AfterWrite(step));
 }
 
 /// `redo` in write mode: the save comes first, so a new change trims the tail (UNDO-3).
@@ -138,10 +131,10 @@ fn when_written(app: &mut App, cmds: &mut Commands, step: AfterWrite) {
     }
 }
 
-/// Undo or redo the document, and write the text after it to the file at once: the file is
-/// the head of the loglet again.
-fn undone(app: &mut App, cmds: &mut Commands, step: &'static str) {
-    let outs = docs_calls::docs_update(app, cmds, docs::Msg::Editor(editor::Msg::Rich(step)));
+/// Undo or redo the document with `step`, and write the text after it to the file at once: the
+/// file is the head of the loglet again.
+fn undone(app: &mut App, cmds: &mut Commands, step: editor::Msg) {
+    let outs = docs_calls::docs_update(app, cmds, docs::Msg::Editor(step));
     if outs
         .iter()
         .any(|o| matches!(o, docs::Out::Editor(editor::Out::Edited)))
@@ -157,7 +150,7 @@ fn answer_external(app: &mut App, cmds: &mut Commands, undo_it: Option<bool>) {
         docs::Msg::Editor(editor::Msg::AsksExternal(false)),
     );
     match undo_it {
-        Some(true) => undone(app, cmds, "undo"),
+        Some(true) => undone(app, cmds, editor::Msg::Rich("undo")),
         Some(false) => {
             files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::KeepExternal));
             write_undo(app, cmds);

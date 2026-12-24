@@ -2,7 +2,6 @@
 //! save of a text in memory, in blocks of 1 KiB, each block with the sum of its bytes.
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
-use crate::core::app::read::large as read_large;
 use crate::core::app::{
     App, At, BaseHash, Cmd, Commands, Focus, Mode, Msg, Task, cli, conflict, files, files_apply,
     info, step as app_step, wake, write_large,
@@ -452,10 +451,10 @@ fn a_new_scan_with_unsaved_edits_is_a_conflict() {
     let text = text(20_000);
     let mut app = writing(&text);
     typed(&mut app, "mine ");
-    let scan = asks(&run(&mut app, read_large::touched));
+    let scan = asks(&run(&mut app, tests::touched));
     answer_all(&mut app, &text.replacen("000001", "999999", 1), scan);
     assert!(app.docs.large().writing().unwrap().conflict());
-    let scan = asks(&run(&mut app, read_large::touched));
+    let scan = asks(&run(&mut app, tests::touched));
     answer_all(&mut app, &text, scan);
     assert!(!app.docs.large().writing().unwrap().conflict() && shows(&mut app, "mine line 000000"));
 }
@@ -938,7 +937,7 @@ fn a_warning_of_a_quit_ends_when_the_edits_are_safe_again() {
     fail_scans(&mut app, doc, &Failure::Failed("no file".into()), scan);
     run(&mut app, conflict::quit);
     assert!(!app.quit, "the first quit stays");
-    let scan = asks(&run(&mut app, read_large::touched));
+    let scan = asks(&run(&mut app, tests::touched));
     answer_all(&mut app, &saved, scan);
     typed(&mut app, "c");
     let (again, _) = save_of(&run(&mut app, conflict::quit), &saved);

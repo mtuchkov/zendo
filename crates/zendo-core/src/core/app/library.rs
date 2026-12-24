@@ -32,11 +32,6 @@ pub(in crate::core) fn reload(app: &mut App, cmds: &mut Commands) {
     send(app, cmds, Msg::Reload);
 }
 
-/// Read the documents again after the load that waits, or now when none waits (S75-1).
-pub(in crate::core) fn reload_soon(app: &mut App, cmds: &mut Commands) {
-    send(app, cmds, Msg::ReloadSoon);
-}
-
 /// Open the file `path` (DOC-9).
 pub(in crate::core) fn open(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     send(app, cmds, Msg::Open { path });

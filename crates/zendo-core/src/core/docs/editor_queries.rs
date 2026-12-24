@@ -196,11 +196,6 @@ impl Docs {
     pub fn edit_dirty(&self) -> bool {
         self.save_in(Pass::Front).dirty
     }
-
-    /// The next undo of the editor in front takes back a change of another writer (UNDO-12).
-    pub fn undoes_external(&self) -> bool {
-        self.writer.undoes_external()
-    }
 }
 
 #[cfg(test)]

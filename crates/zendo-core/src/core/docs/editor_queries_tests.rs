@@ -125,13 +125,12 @@ fn the_group_gives_each_answer_of_the_editor() {
     let version = d.edit_version();
     assert_eq!(d.held_version(), Some((path, version)));
     assert_eq!(d.held_text().as_deref(), Some("one\ntwo three"));
-    assert!(d.asks_external() && !d.undoes_external() && !d.edit_dirty());
+    assert!(d.asks_external() && !d.edit_dirty());
     let outside = editor::Msg::External {
         path: path.into(),
         text: "one\ntwo four".into(),
     };
     edit(&mut d, outside);
-    assert!(d.undoes_external(), "the next undo takes the change back");
     assert_ne!(d.edit_version(), version);
     let at = now();
     d.update(Msg::Editor(editor::Msg::Touch), at);

@@ -162,15 +162,6 @@ pub(in crate::core) fn to(app: &mut App, cmds: &mut Commands, top: Option<usize>
     );
 }
 
-/// A look at the disk saw a change of the notes or of the open document: the large document that
-/// shows is scanned again (A6W-31). The look comes at most about once a second, so the watch
-/// asks at most one scan for each interval (A6W-51).
-pub(in crate::core) fn touched(app: &mut App, cmds: &mut Commands) {
-    if app.docs.large_shows() {
-        send(app, cmds, large::Msg::Touched);
-    }
-}
-
 #[cfg(test)]
 #[path = "read_large_tests.rs"]
 mod tests;

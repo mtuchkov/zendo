@@ -2,8 +2,8 @@
 //! shared edits of the rich editors, and the life of the editors: the mode, the document, the float
 //! and the saves.
 use super::edits::{retitle, rich};
-use super::{Cmd, Float, Msg, News, Out, Writer, read};
-use crate::core::shared::At;
+use super::{Cmd, Float, Msg, News, Out, Pass, Writer, read};
+use crate::core::shared::{AfterWrite, At};
 use crate::text::edit;
 use crate::text::editor::Editor;
 use std::iter;
@@ -15,6 +15,14 @@ pub fn update(writer: &mut Writer, msg: Msg, at: At) -> Vec<Out> {
         Msg::Screen(msg) => return writer.on_screen(|writer| update(writer, *msg, at)),
         Msg::StartOn { .. } | Msg::StartHeld => return start(writer, msg, at),
         Msg::Read(msg) => return read::update(writer, (*msg).into(), at.instant),
+        Msg::AfterWrite(step) => return after_write(writer, step, at),
+        Msg::Leave => {
+            return writer
+                .writes_in(Pass::Front)
+                .then_some(Out::Leave)
+                .into_iter()
+                .collect();
+        }
         msg => msg,
     };
     let msg = match shared(writer.editor_mut(), msg) {
@@ -29,6 +37,19 @@ pub fn update(writer: &mut Writer, msg: Msg, at: At) -> Vec<Out> {
         }
     };
     edited.then_some(Out::Edited).into_iter().collect()
+}
+
+/// A step that waited for the save before it: the undo of a change from outside opens the question
+/// first, and nothing changes yet (UNDO-12); another undo or a redo goes on (UNDO-16).
+fn after_write(writer: &mut Writer, step: AfterWrite, at: At) -> Vec<Out> {
+    let act = match step {
+        AfterWrite::Undo if writer.undoes_external() => {
+            return update(writer, Msg::AsksExternal(true), at);
+        }
+        AfterWrite::Undo => "undo",
+        AfterWrite::Redo => "redo",
+    };
+    update(writer, Msg::Rich(act), at)
 }
 
 /// The edits of the text and the moves of the cursor: whether the text changed; another message

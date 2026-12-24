@@ -266,13 +266,17 @@ fn before_look(app: &mut App, cmds: &mut Commands) {
     app_library::session(app, cmds, app.state.session);
 }
 
+/// A file opens: the text of write mode is saved, and write mode ends (DOC-12).
+pub(in crate::core) fn leave_write(app: &mut App, cmds: &mut Commands) {
+    save(app, cmds);
+    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Mode(Mode::Read)));
+}
+
 /// Open any file of the repo, in the version of the active agent session (FILES-42).
 pub fn open_file(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     steps::drop_step_read(app, cmds);
-    if app.docs.writing() {
-        save(app, cmds);
-        files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Mode(Mode::Read)));
-    }
+    // The editor in front ends its write mode, after a save (`leave_write`).
+    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Leave));
     // A file that opens closes the theme picker; the theme that shows stays, not saved. It closes
     // first: the open asks for the wrap of the screen without it (DOC-14).
     modes::look_msg(app, cmds, look::Msg::close());

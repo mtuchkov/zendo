@@ -157,6 +157,7 @@ fn edit(app: &mut App, cmds: &mut Commands, msg: editor::Msg) -> Option<bool> {
                 | Out::ResumeLog { .. }
                 | Out::SaveText(_)
                 | Out::Save
+                | Out::Leave
                 | Out::WriteNew
                 | Out::Steps(_)
                 | Out::OnAnnotation { .. },

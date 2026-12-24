@@ -12,7 +12,6 @@ use std::time::{Duration, Instant};
 use proptest::prelude::{Just, ProptestConfig, Strategy, prop, prop_oneof};
 
 use crate::core::app::new::tests;
-use crate::core::app::read::large as read_large;
 use crate::core::app::{App, BaseHash, Cmd, Commands, Focus, Msg, cli, conflict, files, step};
 use crate::core::docs;
 use crate::core::docs::large::{self, Failure, Saved, Scan, Sized, Stamp, Step, Waiting, Written};
@@ -240,7 +239,7 @@ impl World {
                 self.msg(Msg::Tick);
             }
             Event::Answer(at, how) => self.answer(*at, *how),
-            Event::Touch => self.run(read_large::touched),
+            Event::Touch => self.run(tests::touched),
             Event::Outside(n) => {
                 let text = self.disk.get_mut(&paths()[*n]).expect("the file");
                 *text = if text.contains("line 000007") {

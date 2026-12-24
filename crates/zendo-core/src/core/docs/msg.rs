@@ -25,6 +25,9 @@ pub enum Msg {
     MoveRefused(String),
     /// A message of the large documents (A6b draft).
     Large(large::Msg),
+    /// The terminal got (`true`) or lost the focus: back in the terminal, write mode looks at its
+    /// file at once (UNDO-15).
+    Focused(bool),
     /// What the runtime tells the group, which the root gives on (COMP-6).
     News(News),
     /// The tree asked for the move of `old` to `target` with `asked`, else its answer came

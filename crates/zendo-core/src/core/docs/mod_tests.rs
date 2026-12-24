@@ -2279,3 +2279,88 @@ fn a_fit_closes_the_view_of_a_document_that_the_note_pane_left() {
         "the fit closed the view of the document that was left"
     );
 }
+
+// A6W-31, DOC-27: a change on the disk scans again only the large document that the note pane
+// shows; the view of a document that the note pane left scans nothing, also when its scan ended.
+#[test]
+fn a_change_on_the_disk_scans_no_large_document_that_the_note_pane_left() {
+    use crate::core::docs::large;
+    let (mut d, at) = (Docs::default(), times::now());
+    let view = large::Msg::View {
+        path: "/r/big.md".into(),
+        budget: 1024,
+        height: 10,
+    };
+    let opened = d.update(Msg::Large(view), at);
+    let scan = opened.iter().find_map(|out| match out {
+        Out::Do(super::Cmd::Large(scan @ large::Cmd::Index { .. })) => Some(scan.clone()),
+        _ => None,
+    });
+    d.update(large_scanned(&scan.expect("the scan of the view"), 7), at);
+    assert!(
+        d.large_open() && !d.large_shows(),
+        "the library shows no such document"
+    );
+    let touched = d.update(Msg::Large(large::Msg::Touched), at);
+    assert!(touched.is_empty(), "no scan: {touched:?}");
+}
+
+// UNDO-15: back in the terminal, write mode looks at its file at once; read mode and a lost focus
+// load nothing.
+#[test]
+fn the_focus_loads_the_documents_only_in_write_mode() {
+    let loads = |outs: &[Out]| {
+        outs.iter().any(|o| {
+            matches!(
+                o,
+                Out::Do(super::Cmd::Library(library::Cmd::LoadNotes { .. }))
+            )
+        })
+    };
+    let mut d = Docs::default();
+    assert!(
+        !loads(&d.update(Msg::Focused(true), times::now())),
+        "read mode"
+    );
+    d.update(Msg::Editor(editor::Msg::Mode(Mode::Write)), times::now());
+    assert!(
+        !loads(&d.update(Msg::Focused(false), times::now())),
+        "no focus"
+    );
+    assert!(
+        loads(&d.update(Msg::Focused(true), times::now())),
+        "write mode"
+    );
+}
+
+// SUB-3, S75-1: a look that saw the notes change tells the root what changed, and then the
+// documents load again; the first look only takes their state.
+#[test]
+fn a_look_that_saw_the_notes_change_loads_them_again() {
+    let mut d = Docs::default();
+    let look = |d: &mut Docs, number: u64, notes: usize| {
+        let seen = Seen {
+            number,
+            notes: (notes, Some(SystemTime::UNIX_EPOCH)),
+            ..Default::default()
+        };
+        d.update(Msg::Library(FilesMsg::Seen(Box::new(seen))), times::now())
+    };
+    let load_at = |outs: &[Out]| {
+        outs.iter().position(|o| {
+            matches!(
+                o,
+                Out::Do(super::Cmd::Library(library::Cmd::LoadNotes { .. }))
+            )
+        })
+    };
+    assert_eq!(load_at(&look(&mut d, 1, 1)), None, "the first look");
+    let outs = look(&mut d, 2, 2);
+    let seen_at = outs
+        .iter()
+        .position(|o| matches!(o, Out::Library(Effect::Seen(changed)) if changed.notes));
+    assert!(
+        seen_at.is_some() && load_at(&outs) > seen_at,
+        "the root hears of the look first, then the load goes: {outs:?}"
+    );
+}

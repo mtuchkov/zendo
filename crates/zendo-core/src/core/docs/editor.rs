@@ -4,6 +4,7 @@
 //! The parent maps the keys, moves by the rows of the view, pastes, undoes with the history of
 //! the document, and copies to the clipboard (COMP-7).
 mod edits;
+use crate::core::shared::AfterWrite;
 use crate::text::loglet::Loglet;
 use crate::text::{markdown, shared as text_shared};
 use ratatui::layout::Rect;
@@ -149,6 +150,11 @@ pub enum Msg {
     },
     /// The question before the undo of an external change opens or closes (UNDO-12).
     AsksExternal(bool),
+    /// A step that waited for the save before it (UNDO-12, UNDO-16): the undo of a change from
+    /// outside asks first; another undo or a redo goes on.
+    AfterWrite(AfterWrite),
+    /// A file opens in the note pane: the editor in front ends write mode after a save (DOC-12).
+    Leave,
     /// The external change stays (UNDO-12).
     KeepExternal,
     /// The float opens at the time of the update, or closes (FLOAT-1, FLOAT-3).
@@ -272,6 +278,8 @@ pub enum Out {
     SaveText((text_shared::Shared, bool)),
     /// Save the editor (WRITE-2); write a new note.
     Save,
+    /// Save the editor in front, and end its write mode: a file opens (DOC-12).
+    Leave,
     WriteNew,
     /// A command for the runtime: the room of a first save.
     Do(Cmd),

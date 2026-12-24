@@ -547,7 +547,7 @@ fn reopen(app: &mut App, open: impl FnOnce(&mut App, &mut Commands, PathBuf)) ->
 /// The scans and the reads that a look at the disk asks for the large document of `app`.
 fn look(app: &mut App) -> Vec<large::Cmd> {
     let mut cmds = Commands::default();
-    read_large::touched(app, &mut cmds);
+    tests::touched(app, &mut cmds);
     asks(&app_step::finish(app, cmds))
 }
 
