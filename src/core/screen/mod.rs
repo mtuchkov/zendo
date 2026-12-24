@@ -4,7 +4,7 @@
 pub mod copies;
 pub(in crate::core) mod help;
 pub(in crate::core) mod key_seq;
-pub(crate) mod look;
+pub mod look;
 pub mod pointer;
 pub mod rekey;
 pub(in crate::core) mod side;

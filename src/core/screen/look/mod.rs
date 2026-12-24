@@ -4,7 +4,7 @@
 //! one parent below the root, which decides these messages; the root gets only what goes out of
 //! the group: the theme to save, the line of the flash line, the commands for the runtime, and
 //! the key or the click that the group leaves to it (COMP-3).
-pub(crate) mod fonts;
+pub mod fonts;
 pub(in crate::core::screen::look) mod picker;
 
 use crate::keys::ThemeAct;
