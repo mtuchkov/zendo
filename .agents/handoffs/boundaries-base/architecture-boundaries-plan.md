@@ -187,12 +187,13 @@ Each step is one pull request, stacked on the one before, that leaves zendo work
   *Done when* the full CI, the install script and the performance check pass.
   *Follow-up from C5:* the unit tests of the runtime that start `git` or `sh` move to the root
   `tests/`, as ADR 0049 (Tests) says; C5 left them beside their code.
-- **K1. Own key types in base** (after C5; it may run with C6). Base defines plain key, modifier
-  and mouse types of zendo, with no dependency. The conversion from the events of crossterm moves
-  into the runtime: one seam function where the terminal is read. The keymap and the input of the
-  core use the own types. crossterm, and any type of ratatui that pulls it in, leaves the
-  dependencies of base. The dependency guard of base checks the transitive crates too: no rustix,
-  libc, mio or signal-hook. *Done when* base builds with no crossterm in its dependency tree.
+- **K1. Own key types in base** (after C5; it may run with C6). *Done (2026-12-24).* Base defines
+  plain key, modifier and mouse types of zendo, with no dependency. The conversion from the events
+  of crossterm moves into the runtime: one seam function where the terminal is read. The keymap and
+  the input of the core use the own types. crossterm, and any type of ratatui that pulls it in,
+  leaves the dependencies of base. The dependency guard of base checks the transitive crates too:
+  no rustix, mio or signal-hook; `libc`, which `sha2` brings on aarch64, is no terminal. *Done
+  when* base builds with no crossterm in its dependency tree.
 - **C6. Remove the checks of the layers.** For each source check: write the mistake that it catches,
   see whether the build or clippy fails without the check, and only then delete it. Crates replace
   only the checks between layers: a part of `core_source` and of `tea_demo_source`, about 1,500 to

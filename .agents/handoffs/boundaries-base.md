@@ -137,8 +137,11 @@ K1 and R1 make the target principles of the plan hold with no exception.
 - **Release builds run in parallel again:** the earlier serialization was dropped.
 - **Decisions of C3:** the counters are always on; the `testing` feature; no enum variant only for
   tests; the test helpers of base live in test-support.
-- **Base keeps crossterm through a dependency** (its key types); the follow-up of the C4 seam gives
-  base keys of zendo's own.
+- **The K1 gate** (`.githooks/baseline-check.sh --base e9939b58`): `graph_cross_edges` 1084 → 1203,
+  auto-approved for the final review of the user. The rise is honest: the key and mouse types of
+  crossterm were outside the repository and no edge; the same uses now count as edges into base
+  `keys`. Base has no crossterm, rustix, mio or signal-hook in its tree on any target, and
+  `graph_decisions_outside_owner` stays at 258.
 - **C4 defect fix `37f2d9e6`**, proposed requirement: "When the core asks for a look at the disk
   under a number, the system shall ask under that number the same branches as the source of the
   disk, so that each number has one answer for them."
