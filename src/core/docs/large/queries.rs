@@ -2,8 +2,8 @@
 //! (pattern 4 of the TEA guide, COMP-2), so that the parent reads no part of their model.
 use std::path::Path;
 
-use super::steps::settled;
-use super::{LargeDocs, Writing};
+use super::steps::{in_no_file_words, settled};
+use super::{Large, LargeDocs, Writing};
 
 impl LargeDocs {
     /// A read view is open.
@@ -31,6 +31,15 @@ impl LargeDocs {
     /// (WRITE-7). A draft whose scan after its save failed waits for nothing (A6W-180).
     pub fn saving(&self) -> bool {
         self.owners.values().any(|owner| !settled(owner))
+    }
+
+    /// The warning of the edits of the document of the view that kept the quit once: it holds
+    /// while they are in no file (WRITE-34, FAIL-4).
+    pub fn warning(&self) -> Option<String> {
+        let warned = self.writing().is_some_and(Writing::warned);
+        let why = self.shown_owner().and_then(Large::in_no_file);
+        why.filter(|_| warned)
+            .map(|why| in_no_file_words(&self.shown_name(), why))
     }
 
     /// The times that edits of a document that closed were dropped, each with its words.

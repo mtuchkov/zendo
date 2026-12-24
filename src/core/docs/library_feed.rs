@@ -136,6 +136,11 @@ impl Docs {
         self.library.view()
     }
 
+    /// The warning of a structure file that does not parse, while it does not (FAIL-4).
+    pub fn structure_warning(&self) -> Option<String> {
+        self.library.structure_warning()
+    }
+
     /// The facts of the document on the screen: the version that a held key shows, else the open
     /// one.
     pub fn note_facts(&self) -> Option<Facts<'_>> {

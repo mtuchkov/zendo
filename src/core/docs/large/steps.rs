@@ -118,10 +118,7 @@ impl LargeDocs {
             return self.write(Step::Save, 0);
         }
         let mut outs = self.write(Step::Warn, 0);
-        outs.push(Out::Flash(format!(
-            "{}: the edits are in no file: {why}; quit again to leave without them",
-            self.shown_name()
-        )));
+        outs.push(Out::Flash(in_no_file_words(&self.shown_name(), why)));
         outs.push(Out::Stays);
         outs
     }
@@ -135,6 +132,12 @@ impl LargeDocs {
             .to_string_lossy()
             .into_owned()
     }
+}
+
+/// The words of the edits of the file `name` in no file, for the reason `why`, after the first
+/// quit: the second quit leaves without them (WRITE-34, FAIL-4).
+pub(super) fn in_no_file_words(name: &str, why: &str) -> String {
+    format!("{name}: the edits are in no file: {why}; quit again to leave without them")
 }
 
 /// Whether `owner` waits for nothing before it closes: no save of it runs, or its draft waits for

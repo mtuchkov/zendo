@@ -40,6 +40,12 @@ impl Docs {
         self.large.saving()
     }
 
+    /// The warning of the edits of a large document that kept the quit once, while they are in no
+    /// file (WRITE-34, FAIL-4).
+    pub fn large_warning(&self) -> Option<String> {
+        self.large.warning()
+    }
+
     /// Edits of the large document of the read view wait for their autosave (WRITE-9).
     pub fn large_autosave_waits(&self) -> bool {
         self.large.autosave_waits()

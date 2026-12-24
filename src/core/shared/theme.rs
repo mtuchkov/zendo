@@ -25,7 +25,7 @@ pub struct Theme {
     pub add: Color,
     pub del: Color,
     /// A tab of a file outside the checkout and the notes, also of another checkout (TABS-6, TABS-7,
-    /// TABS-21).
+    /// TABS-21), and a warning in the status bar (FAIL-4).
     pub danger: Color,
     /// A tab of a file that the checkout holds but does not own: git ignores it, or a submodule
     /// holds it (TABS-22, TABS-23).

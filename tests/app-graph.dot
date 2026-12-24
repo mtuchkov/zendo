@@ -6935,6 +6935,7 @@ digraph app {
   "core::app::info::fn" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::app::info::fn" -> "core::app::cmd::fn" [label="uses"];
   "core::app::info::fn" -> "core::app::commands::Commands" [label="uses"];
+  "core::app::info::fn" -> "core::app::conflict::fn" [label="uses"];
   "core::app::info::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::info::fn" -> "core::app::fit::fn" [label="uses"];
   "core::app::info::fn" -> "core::app::handoff::fn" [label="uses"];

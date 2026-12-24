@@ -5,18 +5,22 @@ use crate::common;
 use crate::common::file_act;
 
 use common::{app, draw, key, repo, status_bar, typ};
+use ratatui::Terminal;
+use ratatui::backend::TestBackend;
 use ratatui::crossterm::event;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::fs as std_fs;
 use std::fs::Permissions;
 use std::os::unix::fs as unix_fs;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 use zendo::core::app::query;
 use zendo::core::app::wake::SAVING_AFTER;
 use zendo::core::app::{FileOp, Focus, Mode};
 use zendo::core::docs::{editor, writes};
 use zendo::core::{app as core_app, docs};
 use zendo::runtime::platform::Driver as App;
+use zendo::runtime::platform::clock;
 
 const A: &str = "docs/notes/2026-11-20-a.md";
 
@@ -750,7 +754,7 @@ async fn the_question_shows_every_lost_change() {
     let _ = std_fs::remove_dir_all(&root);
 }
 
-// WRITE-34, WRITE-7, WRITE-18 (S74-20, S74-6): a quit while a text of zendo is in no file (it
+// WRITE-34, WRITE-7, WRITE-18, FAIL-4 (S74-20, S74-6): a quit while a text of zendo is in no file (it
 // waits for the choice of a version) keeps zendo open once and names the file and the question;
 // the second quit leaves. A conflict whose text of zendo is all in `name~~` does not stop the
 // quit.
@@ -769,6 +773,40 @@ async fn a_quit_while_a_text_is_in_no_file_stays_once() {
             && said.contains("waits for the choice of a version")
             && said.contains("quit again"),
         "{said}"
+    );
+    a.quit();
+    assert!(query::quit(&a), "the second quit leaves");
+    let _ = std_fs::remove_dir_all(&root);
+
+    // FAIL-4: the warning stays after the time of a message, in the color of a warning, while the
+    // text waits for the choice; the second quit still leaves.
+    let root = repo("conflict-quit-warning", &[(A, "# A\n\nfirst\n")]);
+    let mut a = writes_first_line(&root);
+    std_fs::write(backup(&root.join(A)), "# A older\n\nfirst\n").unwrap();
+    outside_changes_first_line(&mut a, &root);
+    key(&mut a, KeyCode::Esc);
+    a.quit();
+    let said = flash(&a);
+    let mut at = clock::now();
+    at.instant += Duration::from_secs(60);
+    a.send_at(core_app::Msg::Tick, at);
+    let mut term = Terminal::new(TestBackend::new(220, 40)).unwrap();
+    term.draw(|f| a.draw_at(f, at)).unwrap();
+    let buf = term.backend().buffer().clone();
+    let bar = (0..buf.area.width)
+        .map(|x| buf[(x, 39)].symbol().to_string())
+        .collect::<String>();
+    let start = bar
+        .find("2026-11-20-a.md")
+        .map(|i| bar[..i].chars().count() as u16);
+    assert!(
+        bar.contains(&said),
+        "a minute after the quit, the warning stays: {bar}"
+    );
+    assert_eq!(
+        start.map(|x| buf[(x, 39)].fg),
+        Some(core_app::info::theme(&a).danger),
+        "the color of a warning"
     );
     a.quit();
     assert!(query::quit(&a), "the second quit leaves");

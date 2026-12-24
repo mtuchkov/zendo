@@ -12,6 +12,19 @@ use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime};
 
 impl Library {
+    /// The words of a structure file that does not parse, with its fix (FAIL-4, FAIL-6).
+    fn does_not_parse() -> String {
+        format!("{} does not parse · zendo doctor --fix", Structure::FILE)
+    }
+
+    /// The warning of a structure file that does not parse: it holds until the file parses again
+    /// (FAIL-4).
+    pub fn structure_warning(&self) -> Option<String> {
+        self.structure_error
+            .as_ref()
+            .map(|_| Self::does_not_parse())
+    }
+
     /// `project-structure.toml` as the runtime read it; the reason stays when it does not parse.
     pub(super) fn structure_loaded(&mut self, now: StructureNow) -> Option<Out> {
         let mut said = None;
@@ -29,10 +42,7 @@ impl Library {
             }
             Some(Err(e)) => {
                 self.structure_error = Some(e.lines().next().unwrap_or("").to_string());
-                said = Out::flash(format!(
-                    "{} does not parse · zendo doctor --fix",
-                    Structure::FILE
-                ));
+                said = Out::flash(Self::does_not_parse());
             }
             None => {
                 self.structure = None;

@@ -207,27 +207,35 @@ pub(crate) fn quit(app: &mut App, cmds: &mut Commands) {
         .filter(|path| !app.docs.writes().stopped_for(path))
         .collect();
     if !lost.is_empty() {
-        let names: Vec<String> = lost
-            .iter()
-            .map(|path| {
-                path.file_name()
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .into_owned()
-            })
-            .collect();
         lost.into_iter().for_each(|path| {
             files_apply::docs_msg(app, cmds, docs::Msg::Writes(writes::Msg::ExitStopped(path)))
         });
-        return info::flash(
-            app,
-            format!(
-                "{}: the text of zendo is in no file: it waits for the choice of a version; choose it, or quit again to leave without it",
-                names.join(", ")
-            ),
-        );
+        return info::flash(app, warning(app).unwrap_or_default());
     }
     app.quit = true;
+}
+
+/// The warning of the texts of zendo in no file that kept the quit once: it holds while they wait
+/// for the choice of a version (WRITE-34, FAIL-4).
+pub(crate) fn warning(app: &App) -> Option<String> {
+    let names: Vec<String> = app
+        .docs
+        .texts_in_no_file()
+        .iter()
+        .filter(|path| app.docs.writes().stopped_for(path))
+        .map(|path| {
+            path.file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    (!names.is_empty()).then(|| {
+        format!(
+            "{}: the text of zendo is in no file: it waits for the choice of a version; choose it, or quit again to leave without it",
+            names.join(", ")
+        )
+    })
 }
 
 #[cfg(test)]

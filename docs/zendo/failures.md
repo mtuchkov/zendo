@@ -1,18 +1,13 @@
 ---
 status: "draft"
-revision: "2"
-date: "2026-11-21"
+revision: "3"
+date: "2026-12-23"
 parent: "zendo.md"
 level: "what zendo does when a dependency fails, for every feature"
-note: "FAIL-9 to FAIL-13 are new, from ADR 0044 (User, 2026-12-15); their sentences are not reviewed by the user. Draft of the failure default that AGENTS.md asks for, from the defects that reached main from 2026-11-12 to 2026-11-17 and the behavior of zendo 0.113. Updated with the atomic write of zendo 0.113.6. Revision 1 was approved by the user on 2026-11-18. Revision 2, draft from the decision of the user of 2026-11-21 that the zendo book takes priority: a write of user data is in place, with a backup (ADR 0029); FAIL-2 changed, FAIL-7 is new, the section Design follows the book. Revision 2 is not reviewed by the user. The code of zendo 0.126 implements revision 1: a temporary file and a rename. On 2026-12-07 the user chose the backup name `name~~` in place of `name~`, so that the backups of Emacs and vim do not block a save; the texts of the section Design (FAIL-2) changed with it."
+note: "FAIL-9 to FAIL-13 are new, from ADR 0044 (User, 2026-12-15); their sentences are not reviewed by the user. Draft of the failure default that AGENTS.md asks for, from the defects that reached main from 2026-11-12 to 2026-11-17 and the behavior of zendo 0.113. Updated with the atomic write of zendo 0.113.6. Revision 1 was approved by the user on 2026-11-18. Revision 2, draft from the decision of the user of 2026-11-21 that the zendo book takes priority: a write of user data is in place, with a backup (ADR 0029); FAIL-2 changed, FAIL-7 is new, the section Design follows the book. Revision 2 is not reviewed by the user. The code of zendo 0.126 implements revision 1: a temporary file and a rename. On 2026-12-07 the user chose the backup name `name~~` in place of `name~`, so that the backups of Emacs and vim do not block a save; the texts of the section Design (FAIL-2) changed with it. Revision 3, a draft for issue #75 (2026-12-23): a failure that holds stays in the status bar as a warning, in a color of its own (FAIL-4 changed, the term warning is new); to keep the document within two pages, its sources moved into this note: the rules 'Failure requirements' in `AGENTS.md` (2026-11-18); the fixes `8e36ffd` (a config with a typo was read as the defaults, and the next save wrote the defaults over it), `03cf764` (a new note went to another checkout) and `402bfe2` (the 'offline' status stayed after the network came back); the code of zendo 0.113."
 ---
 
 # Failure default
-
-Sources: the rules "Failure requirements" in `AGENTS.md` (2026-11-18); the fixes `8e36ffd` (a config
-with a typo was read as the defaults, and the next save wrote the defaults over it), `03cf764` (a
-new note went to another checkout) and `402bfe2` (the "offline" status stayed after the network came
-back); the code of zendo 0.113.
 
 Parent: [zendo](zendo.md).
 
@@ -23,14 +18,16 @@ Parent: [zendo](zendo.md).
 - A dependency **fails** when it is missing, is not valid, changes during use, or gives no answer.
 - **User data** is a file that the user can edit: a note, the config, the keymap, a file of the
   repository.
+- A **warning** is the message of a failure that holds.
 
 ## The default
 
 zendo stays up when a dependency fails. It shows the failure once, says what fixes it, and does not
-change user data because of the failure. When the dependency works again, the failure goes from the
-screen. A write of user data that fails leaves the file with the content that it had: zendo restores
-the file from the backup of the write. If zendo itself stops during a write, the backup stays beside
-the file and keeps that content; zendo uses it for the reconcile at the recovery (WRITE-23).
+change user data because of the failure. Until the dependency works again, the failure stays in the
+status bar as a warning, in a color of its own; then it goes. A write of user data that fails
+leaves the file with the content that it had: zendo restores the file from the backup of the write.
+If zendo itself stops during a write, the backup stays beside the file and keeps that content; zendo
+uses it for the reconcile at the recovery (WRITE-23).
 
 A panic is a defect of zendo, no failure of a dependency (FAIL-1): zendo stops
 ([ADR 0044](../architecture/decisions/0044-a-panic-stops-zendo-at-once.md)).
@@ -87,7 +84,7 @@ its own setting (CMD-17).
 
 | ID     | Pattern    | Requirement | Source |
 | ------ | ---------- | ----------- | ------ |
-| FAIL-4 | Event      | When a dependency that failed works again, the system shall remove its failure from the screen. | Design |
+| FAIL-4 | Event      | When a dependency that failed works again, the system shall remove its failure from the screen; until then, the system shall show the failure as a warning in the status bar, in the color of a warning, while no newer message shows. | Design; User, issue #75 |
 | FAIL-5 | Unwanted   | If a dependency that holds user data is not valid, then the system shall not write values that it did not read from the dependency in place of its content. | Design |
 | FAIL-6 | Ubiquitous | The message of a failure shall name the dependency and, where one exists, the command or the key that fixes it. | Design |
 | FAIL-7 | Unwanted   | If zendo stops during a write of user data, then the backup of the write shall stay beside the file, with the content that the file had before the write. | User, 2026-11-21 |
@@ -97,7 +94,8 @@ its own setting (CMD-17).
 | FAIL-12 | Unwanted | If the write of the report fails, then zendo shall still print the message with the text of the panic. | User, 2026-12-15 |
 | FAIL-13 | Event | When zendo ends by a panic, the exit status of the process shall be non-zero. | User, 2026-12-15 |
 
-Tests that verify detailed requirements: `offline_clears_when_the_network_comes_back` (FAIL-4),
+Tests that verify detailed requirements: `offline_clears_when_the_network_comes_back` and
+`a_warning_stays_while_its_cause_holds` (FAIL-4),
 `a_saved_setting_changes_one_line` (FAIL-5); `a_link_stays_a_link`,
 `the_file_keeps_its_permissions` and `a_saved_setting_keeps_a_linked_config_a_link` (FAIL-2,
 FAIL-3).

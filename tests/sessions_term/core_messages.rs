@@ -9,8 +9,9 @@ use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::style::Color;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 use std::{env, fs, slice};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedReceiver;
@@ -412,6 +413,16 @@ fn the_agent_does_not_answer_after_its_time_limit(core: &mut core_app::App, at: 
     assert!(
         frame_text(core, late).contains("does not answer"),
         "after the time limit, the status bar says that the agent does not answer"
+    );
+    // FAIL-4: the failure of the agent is a warning, in the color of a warning.
+    let mut term = Terminal::new(TestBackend::new(140, 30)).unwrap();
+    term.draw(|f| drop(fit::draw(core, f, late, Decor::none())))
+        .unwrap();
+    let (_, color) = status_text(term.backend().buffer(), "this agent does not answer");
+    assert_eq!(
+        color,
+        Some(info::theme(core).danger),
+        "the color of a warning"
     );
 }
 
@@ -1785,4 +1796,77 @@ fn a_message_before_the_last_one_is_refused() {
     app.send_at(Msg::Tick, clock::at(now.instant + Duration::from_secs(10)));
     let _ = fs::remove_dir_all(&root);
     app.send_at(Msg::Tick, now);
+}
+
+/// The status bar of `buf`: its text, and the color of the cell where `text` starts.
+fn status_text(buf: &Buffer, text: &str) -> (String, Option<Color>) {
+    let row = |y: u16| {
+        (0..buf.area.width)
+            .map(|x| buf[(x, y)].symbol().to_string())
+            .collect::<String>()
+    };
+    let y = (0..buf.area.height)
+        .rev()
+        .find(|y| row(*y).starts_with("────"))
+        .expect("the rule")
+        + 1;
+    let bar = row(y);
+    let color = bar
+        .find(text)
+        .map(|i| buf[(bar[..i].chars().count() as u16, y)].fg);
+    (bar, color)
+}
+
+/// `project-structure.toml` of `root` gets `text`, with a time of change of its own.
+fn structure_gets(root: &Path, text: &str, secs: u64) {
+    let path = root.join("project-structure.toml");
+    fs::write(&path, text).unwrap();
+    let file = fs::File::options().write(true).open(&path).unwrap();
+    file.set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(secs))
+        .unwrap();
+}
+
+// FAIL-4, FAIL-1, FAIL-6: a failure that holds is a warning. It stays in the status bar after the
+// time of a message, in the color of a warning, and it goes when the dependency works again.
+#[test]
+fn a_warning_stays_while_its_cause_holds() {
+    let root = repo(
+        "messages-warning",
+        &[
+            ("docs/notes/2026-11-18-a.md", "# A\n\ntext\n"),
+            ("project-structure.toml", ""),
+        ],
+    );
+    let mut app = app(&root);
+    structure_gets(&root, "[[[\n", 1_000);
+    app.look();
+    let said = "project-structure.toml does not parse · zendo doctor --fix";
+    assert_eq!(
+        query::status(&app).view().said.as_deref(),
+        Some(said),
+        "the failure shows"
+    );
+    let mut at = clock::now();
+    at.instant += Duration::from_secs(60);
+    app.send_at(Msg::Tick, at);
+    let (bar, color) = status_text(&screen(&mut app, at), said);
+    assert!(
+        bar.contains(said),
+        "a minute after the failure, the warning stays: {bar}"
+    );
+    assert_eq!(
+        color,
+        Some(info::theme(&app).danger),
+        "the color of a warning"
+    );
+    structure_gets(&root, "", 2_000);
+    app.look();
+    at.instant += Duration::from_secs(60);
+    app.send_at(Msg::Tick, at);
+    let (bar, _) = status_text(&screen(&mut app, at), said);
+    assert!(
+        !bar.contains("does not parse"),
+        "the file parses again: the warning goes: {bar}"
+    );
+    let _ = fs::remove_dir_all(root);
 }

@@ -172,6 +172,18 @@ pub fn split_document(app: &mut App, cmds: &mut Commands) {
     }
 }
 
+/// The warning of a failure that holds now, the first by its weight: a text in no file, the parse
+/// of `project-structure.toml`, the agent that does not answer. The view takes it from the model,
+/// so it stays while its cause holds and goes with it (FAIL-4, WRITE-34).
+pub fn warning(app: &App) -> Option<String> {
+    let late =
+        || agent_late(app).then(|| format!("{} does not answer · zendo doctor", agent_label(app)));
+    super::conflict::warning(app)
+        .or_else(|| app.docs.large_warning())
+        .or_else(|| app.docs.structure_warning())
+        .or_else(late)
+}
+
 /// What the notes sync wants the user to know, if anything.
 pub fn sync_label(app: &App) -> Option<String> {
     app.docs.library_view().sync_label.map(str::to_string)

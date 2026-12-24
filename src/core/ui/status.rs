@@ -45,16 +45,15 @@ fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) 
         ),
         Span::raw("  "),
     ];
-    // The message of the status line (VIEW-1).
-    let message = query::status(app).view().said;
+    // The message of the status line (VIEW-1), else the warning of a failure that holds: it
+    // stays while its cause holds (FAIL-4).
+    let warning = info::warning(app);
+    let message = query::status(app).view().said.or_else(|| warning.clone());
     // The name of a document that loads for a while shimmers, before a message or a failure
     // (DOC-13, ZENDO-2).
     let loading = loading(app, fr.now());
-    let after = message
-        .clone()
-        .or_else(|| info::agent_late(app).then(|| status_right(app, fr, claude(app))));
     let right = match &loading {
-        Some((name, _)) => after
+        Some((name, _)) => message
             .as_ref()
             .map_or_else(|| name.clone(), |m| format!("{name} · {m}")),
         None => message
@@ -102,18 +101,26 @@ fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) 
         pad -= tip.width();
     }
     spans.push(Span::raw(" ".repeat(pad)));
-    // An error that turned a feature off shows in red (PROFILE-19).
-    let reds = query::red(app);
-    let red = message.as_ref().is_some_and(|m| reds.contains(m));
-    let style = Style::new().fg(if red { t.del } else { t.dim });
+    let style = said_style(app, message.as_deref(), warning.as_deref(), t);
     match loading {
         Some((name, long)) => {
             spans.extend(shimmer(&name, long, t));
-            spans.extend(after.map(|m| Span::styled(format!(" · {m}"), style)));
+            spans.extend(message.map(|m| Span::styled(format!(" · {m}"), style)));
         }
         None => spans.push(Span::styled(right, style)),
     }
     f.render_widget(Paragraph::new(Line::from(spans)), area);
+}
+
+/// The style of the message `said` of the status bar: an error that turned a feature off shows in
+/// red (PROFILE-19), the `warning` of a failure that holds in the color of a warning (FAIL-4).
+fn said_style(app: &App, said: Option<&str>, warning: Option<&str>, t: &Theme) -> Style {
+    let fg = match said {
+        Some(m) if query::red(app).contains(m) => t.del,
+        Some(_) if said == warning => t.danger,
+        _ => t.dim,
+    };
+    Style::new().fg(fg)
 }
 
 /// The name of the document that loads for `SHIMMER_AFTER` or longer at `now`, and how long.
@@ -177,14 +184,11 @@ fn keys_of(app: &App, fr: &Cache) -> KeysOf {
     }
 }
 
-/// The right side without a message: a late agent, the sync, a missing project structure, the
-/// agent, the found files, the words of the writer, the theme, or the words of the note.
+/// The right side without a message or a warning: the sync, a missing project structure, the
+/// agent, the found files, the words of the writer, the theme, or the words of the note. A late
+/// agent is a warning (ZENDO-2, FAIL-4).
 fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
     let (pass, themes) = (fr.pass, query::look(app).view());
-    // ZENDO-2: the screen is open with no wait for the agent; its failure shows here.
-    if info::agent_late(app) {
-        return format!("{} does not answer · zendo doctor", info::agent_label(app));
-    }
     if let Some(s) = info::sync_label(app) {
         return s;
     }

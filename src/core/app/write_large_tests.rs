@@ -4,8 +4,8 @@ use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::read::large as read_large;
 use crate::core::app::{
-    App, BaseHash, Cmd, Commands, Focus, Mode, Msg, Task, cli, conflict, files, files_apply,
-    step as app_step, wake, write_large,
+    App, At, BaseHash, Cmd, Commands, Focus, Mode, Msg, Task, cli, conflict, files, files_apply,
+    info, step as app_step, wake, write_large,
 };
 use crate::core::docs::large::{self, Failure, Saved, Scan, Stamp, Step};
 use crate::core::docs::{editor, library};
@@ -15,6 +15,7 @@ use crate::text::decor::Decor;
 use crate::text::windows::LineIndex;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::style::Color;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -187,6 +188,18 @@ fn screen(app: &mut App) -> Vec<String> {
                 .collect::<String>()
         })
         .collect()
+}
+
+/// The color of the status bar, the last row, where `words` start in it at `at`.
+fn status_color(app: &mut App, at: At, words: &str) -> Option<Color> {
+    let mut terminal = ratatui::Terminal::new(TestBackend::new(100, 30)).expect("a terminal");
+    terminal
+        .draw(|f| drop(ui::draw(f, app, at, editor::Pass::Screen, Decor::none())))
+        .expect("a draw");
+    let buffer = terminal.backend().buffer().clone();
+    let bar: String = (0..100).map(|x| buffer[(x, 29)].symbol()).collect();
+    let x = bar.find(words).map(|i| bar[..i].chars().count() as u16)?;
+    Some(buffer[(x, 29)].fg)
 }
 
 fn shows(app: &mut App, words: &str) -> bool {
@@ -820,9 +833,9 @@ fn a_document_left_after_its_scan_failed_closes() {
     assert!(flash(&app).contains("dropped"), "{}", flash(&app));
 }
 
-// A6W-180, WRITE-7, WRITE-34: the scan after a save fails while the document shows, and the user
-// quits: the exit does not wait for that scan. Keys typed during the save are in no file: the
-// first quit stays and names the file, the second quit leaves.
+// A6W-180, WRITE-7, WRITE-34, FAIL-4: the scan after a save fails while the document shows, and
+// the user quits: the exit does not wait for that scan. Keys typed during the save are in no file:
+// the first quit stays and names the file, the second quit leaves.
 #[test]
 fn a_quit_after_the_scan_of_a_save_failed_names_the_edits_and_does_not_wait() {
     let text = text(20_000);
@@ -845,6 +858,16 @@ fn a_quit_after_the_scan_of_a_save_failed_names_the_edits_and_does_not_wait() {
         !app.quit && flash(&app).contains("big.log") && flash(&app).contains("quit again"),
         "{}",
         flash(&app)
+    );
+    // FAIL-4: the message is the warning, which stays while the edits are in no file: a minute
+    // later the status bar still shows it, in the color of a warning.
+    assert_eq!(info::warning(&app), Some(flash(&app)));
+    let later = testing::at(testing::now().instant + Duration::from_secs(60));
+    app_step::update(&mut app, Msg::Tick, later);
+    assert_eq!(
+        status_color(&mut app, later, "big.log"),
+        Some(info::theme(&app).danger),
+        "the warning stays, in the color of a warning"
     );
     run(&mut app, conflict::quit);
     assert!(app.quit, "the second quit leaves");
