@@ -91,34 +91,50 @@ with `mem::take`).
 - **C4** — done, `d04f017d`..`b9e3d85f`: the interface of the core is 16 items (about 2 %); each
   `pub(crate)` of `src/core` is `pub(in crate::core)`, so the compiler is the guard; the runtime
   tests build the app through the public `init`. Defect fix `37f2d9e6`: one look number had two
-  answers.
+  answers. Review fix `e07be9f3`: the guard counts each `pub(in …)` that leaves the core.
+- **C5** — done, `8f8db2af`..`c4c603e3`: `crates/zendo-core` with its own clippy file (80 test
+  files take the clock, the seed and the test terminal from test-support), then
+  `crates/zendo-runtime`; only the root reads the version and the build values (`46ac31fd`); the
+  temporary guard of the layers went, five planted paths up fail the build (E0433), and `MAY_USE`
+  of `workspace.rs` checks the layers in `cargo metadata`. Gates: none; the keys of
+  `tests/lists-baseline.toml` follow their moved files and folders (Auto approve, `c3746942`).
+  Timings of C5 in ADR 0049 and [c0-details.md](boundaries-base/c0-details.md).
 
 - **S3–S4** — done, `8118335a`..`da420c96`: the pilot of seam 2. Each decision of the flow moved
   to the documents, so seam 2 has no seam module; `graph_decisions_outside_owner` 262 → 258;
-  `seams.md` revision 2. Critic reports: `/data0/tmp-s4/critic-s3c-r1.md` to `-r3.md`.
+  `seams.md` revision 2. Gates: none. Critic reports: `/data0/tmp-s4/critic-s3c-r1.md` to
+  `-r3.md`.
+- **K1** — done, `48c4e50a`..`b6600d3b`: base has its own key, modifier and mouse types; one
+  function of the runtime converts the events of crossterm; base has no crossterm, rustix, mio or
+  signal-hook in its tree on any target, guarded by `workspace.rs`; ADR 0049 records it. Gate:
+  `graph_cross_edges` 1084 → 1203 (see "For the review of the user");
+  `graph_decisions_outside_owner` stays at 258.
 - **C6–C7** — done, `e5b8d078`..`efca196a`: the source checks of the interface of the core, of
   CORE-8 and of CORE-1 went, each with a planted mistake as proof; the clippy files of base and the
   core gained the bans that only those checks held, their `lib.rs` forbid the ban lints, and
   `workspace` and `doc_tests` keep both crates lib-only with no doc tests; ADR 0049 has the timings
-  of C7. Critic reports: `/data0/tmp-s4/critic-c6-r1.md` to `-r6.md`.
+  of C7. Integrated onto the tip after K1 as `e5b8d078`..`260d815f`, with `556a97fc` (the
+  Limitations of ADR 0049 after the integration review). Gates: none, no baseline changes.
+  Result: round 6 accepted with the residuals of Follow-ups (a)–(c); the integration critic
+  accepted each commit. Critic reports: `/data0/tmp-s4/critic-c6-r1.md` to `-r6.md` and
+  `/data0/tmp-s4/critic-c6-int.md`.
 
 ## Next
 
-1. C5 (crates `zendo-core` and `zendo-runtime`) — in work in a copy.
-2. C6–C7 — done (see Part 2).
-3. K1 after C5, with C6 (the user's word of 2026-12-24): key, modifier and mouse types of zendo
-   in base, the conversion from crossterm in the runtime; base builds with no crossterm in its
-   dependency tree.
-4. S3–S4 done (see Part 2); then S5–S6.
-5. P1 after S6, with S8 (the user's word of 2026-12-24): the platform crate
+C0–C7, K1 and S3–S4 are done (see Part 2).
+
+1. S5 (the other seams, one pull request each, in the order 1, 4, 3, 5, 7, 6) — in work.
+2. S6: close the three pillars.
+3. P1 after S6, with S8 (the user's word of 2026-12-24): the platform crate
    `zendo-platform` with no dependency on a pillar; it restores the goal of 0 for
    `graph_platform_to_pillar`.
-6. R1 after P1 (the user's word of 2026-12-24): `graph_decisions_outside_owner`,
-   `tea_components_without_shape` and `parent_doors` to 0 by real changes, then strict.
-7. Part 4: the acceptance of the user.
-8. S7–S8.
+4. R1 after P1 (the user's word of 2026-12-24): `graph_decisions_outside_owner`,
+   `tea_components_without_shape` and `parent_doors` to 0 by real changes, then strict; with it,
+   the Follow-ups below.
+5. Part 4: the acceptance of the user.
+6. S7–S8.
 
-K1 and R1 make the target principles of the plan hold with no exception.
+K1 (done) and R1 make the target principles of the plan hold with no exception.
 
 ## From the chain
 
@@ -135,15 +151,18 @@ Planned for step R1 of the plan:
 
 - (a) The check of the doc tests misses four forms that rustdoc runs (L, M, N2 and P of
   `/data0/tmp-s4/critic-c6-r6.md`): a doc block split by an attribute line, a fence inside a
-  blockquote, an open fence in a list item, and a doc attribute passed through a `meta` macro
-  argument. ADR 0049 Limitations names them; the plants are in
+  blockquote, an open fence in a list item, and a doc that any macro metavariable in an attribute
+  position writes (the exception for `$doc` covers each). ADR 0049 Limitations names them; the
+  plants are in
   [c0-details.md](boundaries-base/c0-details.md) (C6).
 - (b) A regression of C6: `code_only` (`clippy_files/code_only.rs`) no longer reads `br"…"` and
   `cr"…"` as raw strings after an identifier, since its guard stops at the `r`. With
   `#![cfg_attr(any(), x(br"\"))]` in the head of base `lib.rs`, the forbid removed and placed in a
   later string, `the_core_uses_no_io` passes falsely. The plant is
   `/data0/tmp-s4/critic-c6-r6/lib_brplant.rs`. Fix: let `b` or `c` stand right before the `r`, and
-  test `br"\"` and `cr"\"`.
+  test `br"\"` and `cr"\"`. ADR 0049 Limitations names it.
+- (c) Not tested: `#[path = "../outside.rs"]` or `include!` of a file outside `src` would also
+  carry unread doc comments (the same "reads the source" limit; round 6 of C6).
 
 ## For the review of the user
 
