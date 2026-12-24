@@ -300,12 +300,15 @@ subsystems out. The root collects the facts and sends the messages.
   Then the three keys leave the baselines, and their checks are strict. *Done when* the three keys
   are 0 and strict.
 - **P1. The platform crate** (after S6 and R1, with S8). Count the pairs of `graph_platform_to_pillar` that
-  are left after the seams. Move each dispatcher that still names a pillar (`perform`, `services`,
-  `sink`, `sources`, `exit`, `terminal`, `writer`, `tree_watch`) out of `src/runtime/platform` into
-  the runtime part of its pillar or into the root. Where a pair remains, the platform owns a trait
-  or a plain type that the pillar implements or fills. Then move the platform into its own crate
-  `zendo-platform`, below the runtime pillars, so that the compiler holds the rule. *Done when* the
-  platform crate builds with no dependency on a pillar. P1 restores the goal of 0 for
+  are left after the seams. The modules that name a pillar today (`perform`, `services`, `sink`,
+  `sources`, `exit`, `terminal`, `writer`, `tree_watch`) stay in the platform as generic
+  mechanisms: the naming moves to the pillar, and the platform keeps only a trait or a plain type
+  that the pillar implements or fills. For example, `perform` dispatches a command through a trait
+  that the runtime of each pillar implements, and names no pillar. The modules that know the
+  domain move to their pillar or to the root (★ in the target layout below). Then move the platform
+  into its own crate `zendo-platform`, below the runtime pillars, so that the compiler holds the
+  rule. *Done when* the platform crate builds with no dependency on a pillar. P1 restores the goal
+  of 0 for
   `graph_platform_to_pillar` that D1 dropped (the user's word of 2026-12-24).
   - **The writer.** The writer becomes a service of the platform: one queue for each path, one
     write at a time, the last request wins (WRITE-1, WRITE-2). The wait of a read for the last write
@@ -313,6 +316,56 @@ subsystems out. The root collects the facts and sends the messages.
     executor no longer asks the writer synchronously. What a write of a document or a backup is
     stays with the documents pillar. *Done when* the writer names no pillar and the executor asks
     the writer nothing synchronously (the user's word of 2026-12-24).
+  - **Target layout of the platform** (the user's word of 2026-12-24). Each name is a module of
+    `src/runtime/platform` today (C5 may move them under `crates/zendo-runtime`); where the target
+    name differs, the current name is in parentheses.
+
+    ```text
+    platform/
+      loop/                 the loop: input, frames, exit
+        terminal            the terminal loop (run)
+        terminal_start      start: the input thread, the first state
+        terminal_modes      modes: paste, mouse, focus, kitty
+        terminal_caret      the cursor shape that the core chose
+        terminal_effects    commands that the loop performs itself (they write to the terminal)
+        terminal_frame      one frame: cells and elements
+        frames              the recording of frames
+        tty                 the terminal that frames and the shell exit share
+        clock               the only place that reads the time for the core
+        budget, digest      the time budget of update, the time to write frames
+        exit/
+          exit, exit_words  exit: waits for the writes, tells what is left
+          late              late commands of the exit         (from executor_late)
+          stop              stop on a panic                   (from executor_stop)
+          panic, crash      end by a panic, and its message   (terminal_panic, terminal_crash)
+      inbound/              all that comes into the queue of the loop
+        sink                typed input, by owner
+        news                news from the services            (from executor_news)
+        subscriptions       event streams from the list of the model  (sources)
+        polled              subscriptions polled by the clock (sources_polled)
+        due                 timed work of the services        (executor_due)
+        services            workers: search, agent, board log
+        writer              the write service: one queue for each path
+      outbound/             all that leaves the core
+        executor            command → off the loop → result as a message
+        lane                commands in order on one thread
+        abort               cancellation of tasks by ticket (TICKET-8)
+        perform             a thin dispatcher of a command to its owner
+      files/                shared mechanisms of files
+        folder_watch, given_paths              folder watching, paths of events
+        walk, watcher, watching, watch_hooks   walk and watch (tree_walk, tree_watcher,
+                                               tree_watching, tree_watch_hooks)
+        git, git_submodule                     git off the loop (tree_git, tree_git_submodule)
+      testing/              the test driver
+        driver, driver_msgs, driver_screen, driver_sources, driver_steps, test_app
+
+    ★ to the pillars (they know the domain):
+      disk_look, placed, write_locked, line_scan, block_sum   → documents
+      syntax_load                                              → highlighting (screen / code)
+      terminal_sound                                           → media
+      clipboard (IO)                                           → root or screen
+      the document knowledge in writer, exit, tree_watch       → documents (the mechanism stays)
+    ```
 - **S7. Prove it on a real feature.** Build one feature that the user wants and that crosses the
   agent and a document. Record the files and crates that it touched. Compare with one feature of
   the same kind from the history of `main`.
