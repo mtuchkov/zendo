@@ -42,7 +42,7 @@ pub(super) fn cli_message(
 }
 
 /// The chat sent `shown` to the Claude Code session of the thread `key`, as `sent`; `info`: the
-/// line in which the thread says that the command-line tool queues it (SESSIONS-4, BOARD-8).
+/// line in which the thread says that the command-line tool queues it (SESSIONS-4, BOARD-2).
 pub(super) fn to_cli(
     threads: &mut Threads,
     key: &str,

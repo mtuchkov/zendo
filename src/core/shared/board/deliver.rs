@@ -1,4 +1,4 @@
-//! The text of a message for the agent and for the chat (BOARD-1, BOARD-8, BOARD-11).
+//! The text of a message for the agent and for the chat (BOARD-1, BOARD-11).
 
 use super::Msg;
 use crate::text::session_ids;

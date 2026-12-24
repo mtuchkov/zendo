@@ -92,7 +92,7 @@ pub enum Msg {
     Watch(Vec<PathBuf>),
     /// What a look found, for the active agent session that the root told last (`Session`).
     Seen(Box<Seen>),
-    /// The active agent session is `0` now (SESSIONS-23).
+    /// The active agent session is `n` now: a look follows its checkout (FILES-38, FILES-42).
     Session(usize),
     /// The paths whose branch the screen names: those whose branch the library neither knows nor
     /// waits for count as asked.

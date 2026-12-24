@@ -150,7 +150,8 @@ impl Msg {
         Msg::Board(board_link::Msg::TurnEnded(n))
     }
 
-    /// zendo quits: no heartbeat stays behind (BOARD-22).
+    /// zendo quits: no heartbeat stays behind, so each watch of the board of the repository ends
+    /// and prints the reason (ADR 0021, BOARD-22).
     pub fn board_quit() -> Msg {
         Msg::Board(board_link::Msg::Quit)
     }

@@ -361,7 +361,7 @@ async fn screen(a: &mut App, text: &str) {
     }
 }
 
-// BOARD-8: while Claude Code runs for session 0, the message goes to Claude Code.
+// BOARD-2, SESSIONS-4: while Claude Code runs for session 0, the message goes to Claude Code.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_message_reaches_claude_code() {
     let root = repo("board-cli", &[("README.txt", "x\n")]);

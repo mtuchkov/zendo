@@ -76,7 +76,7 @@ pub enum Msg {
     /// A message of the Claude Code session of the thread (CLIMSG-1, CLIMSG-8, CLIMSG-9).
     Cli { key: String, message: Message },
     /// The chat sent `shown` to the Claude Code session of the thread, as `sent`; `info`: the
-    /// thread says that Claude Code queues it (SESSIONS-4, BOARD-8).
+    /// thread says that Claude Code queues it (SESSIONS-4, BOARD-2).
     ToCli {
         key: String,
         sent: String,

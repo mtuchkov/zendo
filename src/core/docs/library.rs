@@ -54,7 +54,8 @@ pub struct Library {
     structure_seen: Option<SystemTime>,
     /// The root is a git repository, as the last look at the disk found it.
     repo: bool,
-    /// The active agent session, as the root told it last: a look follows its checkout (SESSIONS-23).
+    /// The active agent session, as the root told it last: a look follows its checkout (FILES-38,
+    /// FILES-42).
     session: usize,
     /// The agent sessions whose worktree is there (SESSIONS-23).
     worktrees: BTreeSet<usize>,

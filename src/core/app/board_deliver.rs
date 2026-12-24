@@ -15,7 +15,7 @@ use crate::core::shared::session;
 use crate::text::session_ids as ids;
 
 /// Send `msgs` to session `r` as one question: to Claude Code while it runs, else to the
-/// current thread of the chat, which opens if no agent runs (BOARD-2, BOARD-8, BOARD-9).
+/// current thread of the chat, which opens if no agent runs (BOARD-2, BOARD-9, SESSIONS-4).
 pub(crate) fn board_send(app: &mut App, cmds: &mut Commands, r: usize, msgs: &[Msg]) {
     let shown = msgs
         .iter()
@@ -24,7 +24,8 @@ pub(crate) fn board_send(app: &mut App, cmds: &mut Commands, r: usize, msgs: &[M
         .join("\n");
     let tags = msgs.iter().map(tagged).collect::<Vec<_>>().join("\n\n");
     let key = Agent::key_of_id(r);
-    // A session or a fork that runs in its terminal gets the messages there (BOARD-8).
+    // A session or a fork that runs in its terminal gets the messages there (BOARD-2, FORK-18,
+    // SESSIONS-4).
     if let Some(n) = app.agent.board_slot(r) {
         return board_send_cli(app, cmds, (n, &key), &shown, &tags);
     }
@@ -128,7 +129,7 @@ pub(super) fn board_ask(app: &mut App, cmds: &mut Commands, request: u64, m: &Ms
     app_attention::calls(app, cmds, &Agent::key_of_id(m.from));
 }
 
-/// The messages go to Claude Code, which queues them while it works (BOARD-8).
+/// The messages go to Claude Code, which queues them while it works (BOARD-2, SESSIONS-4).
 fn board_send_cli(
     app: &mut App,
     cmds: &mut Commands,

@@ -187,7 +187,8 @@ pub(crate) fn follow_at_look(app: &mut App, cmds: &mut Commands) {
     send(app, cmds, Msg::FollowAtLook);
 }
 
-/// The active agent session is `n`, for what a look found (SESSIONS-23).
+/// The active agent session is `n`, for what a look found: the look follows its checkout
+/// (FILES-38, FILES-42).
 pub(crate) fn session(app: &mut App, cmds: &mut Commands, n: usize) {
     send(app, cmds, Msg::Session(n));
 }

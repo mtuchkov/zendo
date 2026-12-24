@@ -1201,7 +1201,7 @@ async fn a_clear_for_claude_code_closes_the_forks() {
     remove(&[&root, &dir]);
 }
 
-// FORK-18, FORK-20, BOARD-8: a fork that runs in its terminal gets the messages of the board there,
+// FORK-18, FORK-20, BOARD-2: a fork that runs in its terminal gets the messages of the board there,
 // not in its chat through the agent.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_fork_in_its_terminal_gets_the_board_there() {

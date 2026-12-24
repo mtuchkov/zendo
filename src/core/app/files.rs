@@ -260,7 +260,7 @@ pub(crate) fn look_for_new_paths(app: &mut App, cmds: &mut Commands) {
 }
 
 /// What the root does with a look before the library takes it: the library gets the active agent
-/// session (SESSIONS-23).
+/// session, whose checkout the look follows (FILES-38, FILES-42).
 fn before_look(app: &mut App, cmds: &mut Commands) {
     app_library::session(app, cmds, app.state.session);
 }
