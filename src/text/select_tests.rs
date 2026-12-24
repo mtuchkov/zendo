@@ -1,4 +1,4 @@
-use super::{Buffer, Color, Rect, Region, Selection, base64, char_at, col_at, dropped_files};
+use super::{Buffer, Color, Rect, Region, Selection, char_at, col_at, dropped_files};
 use crate::test_folder;
 use ratatui::crossterm::event::KeyModifiers;
 use ratatui::text::Line;
@@ -68,14 +68,6 @@ fn a_dropped_macos_screenshot_is_one_file() {
         "with the space a terminal adds"
     );
     let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn base64_matches_known_values() {
-    assert_eq!(base64(b"Man"), "TWFu");
-    assert_eq!(base64(b"Ma"), "TWE=");
-    assert_eq!(base64(b"M"), "TQ==");
-    assert_eq!(base64("кэш".as_bytes()), "0LrRjdGI");
 }
 
 #[test]

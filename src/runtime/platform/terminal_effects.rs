@@ -10,7 +10,7 @@ use crate::core::screen::look::fonts;
 use crate::core::screen::{copies, look};
 use crate::runtime::platform::{Executor, frames};
 use crate::runtime::screen::pointer;
-use crate::text::select;
+use crate::text::osc52;
 use std::io;
 use std::sync::Mutex;
 
@@ -45,7 +45,7 @@ fn run_to(executor: &Executor, commands: Vec<Cmd>, out: &mut impl Write, played:
             // The clipboard of the terminal takes the text here; the tool of the system runs
             // away from the loop.
             Cmd::Copies(copies::Cmd::Copy(text)) => {
-                write(select::osc52(&text).as_bytes());
+                write(osc52::osc52(&text).as_bytes());
                 executor.run(Cmd::Copies(copies::Cmd::Copy(text)));
             }
             // The text of a mouse selection is in the cells of the last frame (MOUSE-2); the

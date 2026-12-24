@@ -25,6 +25,7 @@ pub mod memo;
 pub mod merge3;
 pub mod note_hash;
 pub mod note_names;
+pub mod osc52;
 pub mod ot;
 pub mod paths;
 pub mod select;

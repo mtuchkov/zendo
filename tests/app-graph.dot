@@ -4391,6 +4391,10 @@ digraph app {
     label="text::note_names";
     "text::note_names::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_text::osc52" {
+    label="text::osc52";
+    "text::osc52::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_text::ot" {
     label="text::ot";
     "text::ot::Part" [label="Part"];
@@ -4564,7 +4568,7 @@ digraph app {
   "agent::fn" -> "core::shared::agent::attach::fn" [label="uses"];
   "agent::fn" -> "core::shared::agent::Cmd" [label="uses"];
   "agent::fn" -> "core::shared::agent::Event" [label="uses"];
-  "agent::fn" -> "text::clipboard::fn" [label="uses"];
+  "agent::fn" -> "text::osc52::fn" [label="uses"];
   "agent::AgentHandle" -> "core::shared::agent::Cmd" [label="has"];
   "agent::AgentHandle" -> "core::shared::agent::Cmd" [label="uses"];
   "agent::questions::fn" -> "agent::acp::Shared" [label="reads"];
@@ -13040,7 +13044,7 @@ digraph app {
   "runtime::platform::terminal::effects::fn" -> "runtime::platform::frames::Bytes" [label="uses"];
   "runtime::platform::terminal::effects::fn" -> "runtime::platform::terminal::sound::fn" [label="uses"];
   "runtime::platform::terminal::effects::fn" -> "runtime::screen::pointer::fn" [label="uses"];
-  "runtime::platform::terminal::effects::fn" -> "text::clipboard::fn" [label="uses"];
+  "runtime::platform::terminal::effects::fn" -> "text::osc52::fn" [label="uses"];
   "runtime::platform::terminal::frame::Screen" -> "core::app::App" [label="uses"];
   "runtime::platform::terminal::frame::Screen" -> "runtime::platform::executor::Executor" [label="uses"];
   "runtime::platform::terminal::frame::Screen" -> "runtime::platform::frames::Written" [label="has"];

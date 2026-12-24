@@ -20,7 +20,7 @@ use sessions::{close_session, model_session, open_session};
 use crate::core::shared::agent::{
     Attachment, Choice, Cmd, Command, DiffView, Event, ToolInfo, ToolState, image_mime,
 };
-use crate::text::select;
+use crate::text::osc52;
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::ConnectionTo;
 use agent_client_protocol::v1::schema::{
@@ -55,7 +55,7 @@ fn blocks(text: String, attach: &[Attachment], can_image: bool) -> Vec<ContentBl
             && let Ok(bytes) = fs::read(p)
         {
             out.push(ContentBlock::Image(ImageContent::new(
-                select::base64(&bytes),
+                osc52::base64(&bytes),
                 mime,
             )));
             continue;
