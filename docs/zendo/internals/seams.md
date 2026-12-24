@@ -42,7 +42,7 @@ Each decision has one owner (Design):
 
 | ID | Text now | Proposed text |
 | -- | -------- | ------------- |
-| NOTE-27 | When the answer ends, or the user presses `esc` in the chat or in the note, the system shall remove the arrow. | When the turn of the question of the arrow ends, fails or stops, or the user presses `esc` in the chat or in the note, the system shall remove the arrow; the end of another turn shall not remove it. |
+| NOTE-27 | When the answer ends, or the user presses `esc` in the chat or in the note, the system shall remove the arrow. | When the turn of the first question that the user sends from the chat input after the action ends, or the user presses `esc` in the chat or in the note, or the agent exits, the system shall remove the arrow; if that question goes back into the chat input, the system shall wait for the next question that the user sends. |
 | COMMAND-7 | When one action of the user saves a note and sends a question to the agent, the runtime shall send the question only after the write of the note ended. | When one action of the user saves a note and sends a question to the agent, or a message of the board goes to the agent, the runtime shall send it only after each write of a note that waits has ended. |
 
 ## Proposed requirements
@@ -55,7 +55,7 @@ No ID until the review of the user (Design).
 | 2 | Event | When the file of the document in write mode is renamed outside zendo, the system shall keep the document open under the new name. | 2 |
 | 3 | Unwanted | If the text of a document changed after the agent started its review, then the system shall show no mark of the review on a changed line. | 3 |
 | 4 | Unwanted | If the agent exits while a review or a front matter job waits, then the system shall ask the job again when the agent runs again. | 3 |
-| 5 | Event | When a turn of the agent ends, the system shall close each open question of that turn and send no later answer to it. | 5 |
+| 5 | Event | When a turn of the agent ends or the user stops it, the system shall close each open question and permission request of that turn, answer each as cancelled to the agent, and send no later answer of the user to it. | 5 |
 | 6 | Event | When the agent changes a file that is open, the system shall show the change in the document before the turn ends. | 2 |
 | 7 | Unwanted | If the system cannot deliver a message of the board, then the system shall keep the message in the inbox and tell the user. | 6 |
 | 8 | Ubiquitous | The system shall stop no process at the quit until the user has answered each question of the quit. | 7 |
@@ -66,11 +66,8 @@ No ID until the review of the user (Design).
 
 ## Known defects
 
-- The code cites BOARD-8 for BOARD-2, and BOARD-22 and SESSIONS-23 for rules that no table holds;
-  the moves outside of write mode in `docs/library.rs` cite TOOLS-16 for proposed requirements 1
+- The moves outside of write mode in `docs/library.rs` cite TOOLS-16 for proposed requirements 1
   and 2.
-- A say while the thread is busy loses its mark at the end of the earlier turn (NOTE-27).
-- An answer to a question after its turn ended still reaches the agent (proposed requirement 5).
 
 ## Open points
 

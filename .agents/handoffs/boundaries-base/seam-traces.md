@@ -31,17 +31,17 @@ and the `WriteAct::Say` arm of `app/write.rs` call `app/say.rs::start_say`.
 | 8 | Send in the thread or in a fork | `app/events_said.rs::threads_said`, `app/chat_asks.rs::dispatch`, `send_now`, `agent/lift.rs` (`Cmd::Prompt`) | root | agent | none |
 | 9 | Hold the prompt until the write of the note ends; send it over ACP | `rt/platform/executor.rs`, `rt/agent/agent_gate.rs`, `src/agent/mod.rs::apply` | runtime | runtime | COMMAND-7, WRITE-11 |
 | 10 | The agent writes the file itself; the end of the tool call reloads the documents | seam 2, steps 1 to 8 | see seam 2 | see seam 2 | UNDO-13 |
-| 11 | End the mark at the end of the turn, or on esc | `app/events.rs::turn_end` (`if docs.say_key() == key`), `app/chat_keys.rs::back` | root | seam | NOTE-27 |
+| 11 | End the mark at the end of the turn of its own question, on esc, or when the agent exits | `app/chat_asks.rs::ask_checked` (`SaySent`), `agent/transcript.rs` (`Out::Numbered`, `Out::Answered`, `Out::Withdrawn`), `docs/editor/writer_say.rs`; `app/chat_keys.rs::back`, `app/events.rs::on_exited` | docs | seam | NOTE-27 |
 
 ### Failures and late answers
 
-- **A say while an earlier answer runs.** The question waits in the queue (step 7), but the mark
-  holds the key of the thread, not of the question. The end of the earlier turn removes the mark
-  before the turn of the say starts, also while the user still writes the question (step 11).
-  Defect, confirmed by the critic of round 1 from the code; no test.
+- **A say while an earlier answer runs.** The mark takes the first question that the user sends
+  in its thread, and only the end of the turn of that question ends it (step 11); a question that
+  goes back into the input from the queue is taken again when the user sends it.
+  `say_keeps_the_mark_while_an_earlier_turn_ends`.
 - **The agent fails or exits.** A failed turn ends the mark: `src/agent/conn.rs::end_turn` sends
   `Error` and then `TurnEnd { stop: "error" }`. When the agent exits, `app/events.rs::on_exited`
-  sends no `EndSay`, and the mark stays until esc. No requirement.
+  ends the mark (`say_ends_the_mark_when_the_agent_exits`). No requirement.
 - **The save fails.** `app/events.rs::question_not_sent` puts the question back into the input.
 - **The file changes after the send.** The prompt holds the text of the send; a question in the
   queue carries old lines. No requirement.
@@ -91,7 +91,7 @@ ways (the triggers):
 | 1 | `AgentOut::Reload` becomes a reload of the documents | `app/events_said.rs::agent_said`, `app/files.rs::reload` | root | seam | WORK-7, WRITE-11; none for "before the turn ends" |
 | 2 | Start a load with a new ticket; cancel the load that it replaces | `docs/library.rs::reload`, `docs/loads.rs::said` | docs | docs | TICKET-1, TICKET-6 |
 | 3 | Load the notes and the open file | `docs::Cmd::Library(LoadNotes)`, `rt/docs/perform_files.rs::load_notes`, back `News::Loaded` | runtime | runtime | WRITE-13, WRITE-31 |
-| 4 | Tell the library the session of the look | `app/files_news.rs::library_news`, `app/files.rs::before_look` | root | docs, with the session of the screen as a fact | none; the code cites SESSIONS-23 (known defect) |
+| 4 | Tell the library the session of the look | `app/files_news.rs::library_news`, `app/files.rs::before_look` | root | docs, with the session of the screen as a fact | FILES-38, FILES-42 |
 | 5 | Take the load: keep the text of a write that waits; choose `current` | `docs/library_feed.rs::library_news`, `docs/library.rs::loaded` | docs | docs | TICKET-1 |
 | 6 | Each editor: a clash keeps both; else an outside change | `docs/backups.rs::loaded_into_editors` (`merge3::meet`, `keep_both`) | docs | docs | WRITE-12, WRITE-18 |
 | 7 | Merge the change with the unsaved text | `docs/editor/writer_active.rs::external`, `src/text/editor/history.rs::external` | docs | docs | UNDO-6, UNDO-13 |
@@ -310,12 +310,11 @@ The help, the tips and the other overlays.
 
 - **esc in the chat.** `app/chat_keys.rs::stop_answer` cancels the question and the turn (CLAUDE-34).
   esc in write mode or in the help does not reach the question.
-- **An answer after the turn ended.** `agent/transcript.rs::turn_end` does not close an open
-  question, so a later answer still gives `Out::Reply`. The closure of the reply stays in
-  `shared.replies` (`src/agent/questions.rs::ask`) and nothing removes it at the end of the turn, so
-  `Cmd::Reply` in `src/agent/mod.rs::apply` finds it and the answer reaches ACP. The map also keeps
-  an entry for each question that never gets an answer (a leak). Defect, confirmed by the critic of
-  round 1. No requirement, no test (proposed requirement 5).
+- **An answer after the turn ended.** `agent/transcript.rs::turn_end` closes the open question of
+  the turn (`Ask::in_turn`: a question of the agent, or the edit of a fork outside its worktree), so
+  a later pick gives no answer. `src/agent/questions.rs::drop_waiting`, at the end of a turn and at
+  its cancel, answers each question and permission request of the thread as cancelled and removes
+  it. No requirement (proposed requirement 5); `a_question_whose_turn_ended_takes_no_answer`.
 - **A late question of a closed side chat** gets no (`closed_side_event`).
 - **Two overlays in one step.** The fixed order of the array of `open_now` decides which is on top,
   against OVERLAY-5. No test.
@@ -335,7 +334,7 @@ The help, the tips and the other overlays.
 - Flow test with the mock agent (part 1, step 6): `tests/ui_panes/agent_asks.rs`
   `a_question_of_the_agent_leaves_the_keys_where_the_user_types` (steps 1, 2, 8 to 12, 14; not the
   bell).
-- No test: an answer after the turn ended; a conflict or fork question while the user types; two
+- No test: a conflict or fork question while the user types; two
   overlays that open in one step.
 
 ### Owners
@@ -363,7 +362,7 @@ user chooses another session.
 | - | ---- | ---- | ------------- | ----- | ------------ |
 | 1 | Choose the messages to deliver; claim them | `agent/board.rs::tick`, `agent/board_link.rs::deliver`; `rt/agent/perform_board.rs::ask`, back `Msg::Done` | agent | agent | BOARD-1, BOARD-3, BOARD-37 |
 | 2 | A won claim goes out | `agent/board_link.rs::done` (`Out::Won`), `app/board.rs::board_said` | agent; root passes | agent | BOARD-2 |
-| 3 | Choose the target: terminal, fork or chat; add the prompt text of the documents; blink when not seen | `app/board_deliver.rs::board_send` | root | seam | BOARD-2, ATTN-13, FORK-1; the code cites BOARD-8 (known defect) |
+| 3 | Choose the target: terminal, fork or chat; add the prompt text of the documents; blink when not seen | `app/board_deliver.rs::board_send` | root | seam | BOARD-2, ATTN-13, FORK-1, FORK-18, SESSIONS-4 |
 | 4 | The turn edits a note with unsaved text | seam 2, steps 1 to 8 | docs | docs | UNDO-6, UNDO-13, WRITE-12; none for a save before the turn |
 | 5 | The turn ends; the answer lands on the board | `app/events_said.rs::turn_ended`, `agent/board_link.rs::update` (`BoardAsk::Land`) | agent | agent | BOARD-9 |
 | 6 | A fork edits: inside or outside its worktree | `agent/event.rs::fork_event`, `agent/side_chats/forks.rs::edit_of`; `rt/agent/perform_forks.rs::perform`, back `Told::Edit` | agent | agent | FORK-10 |
@@ -430,7 +429,7 @@ user chooses another session.
 | 3 | Ask the terminals what runs | `app/cli.rs::settle_quit`, `running_at_answer`; `terms_io::Msg::CheckQuit`, `rt/platform/services.rs::tell_terms`, back `QuitReady` | root | seam | TERM-18, TICKET-1 |
 | 4 | Background processes: the first press asks, the second stops them | `agent/background.rs::quit` (`MayQuit`, `signal`) | agent | agent | BG-4 |
 | 5 | Claude Code sessions and commands in terminals: a second press in 5 s stops them | `agent/terms_io/terminals_shells.rs::quit_again` (`stop_all`); else the root shows a flash | agent; root builds the text | agent | SESSIONS-6, SESSIONS-19, TERM-18 |
-| 6 | Quit: end the visit, keep the drafts, end the actions, leave the board | `app/cli.rs::quit_now` (`end_visit`, `save_drafts`, `end_actions`, `board_quit`) | root | seam | FILES-54, RESP-9; `agent/wrap.rs::board_quit` cites BOARD-22 (known defect) |
+| 6 | Quit: end the visit, keep the drafts, end the actions, leave the board | `app/cli.rs::quit_now` (`end_visit`, `save_drafts`, `end_actions`, `board_quit`) | root | seam | FILES-54, RESP-9; `agent/wrap.rs::board_quit`: BOARD-22, through the heartbeat (ADR 0021) |
 | 7 | A turn of the agent that runs | no step: the core neither asks nor stops it; `rt/platform/services.rs::finish` stops terminals, language servers, telemetry and the journal, not the agent | none | agent | none |
 
 **The order of the questions** is: a text in no file, then the background processes, then the
@@ -482,9 +481,6 @@ The code cites these identifiers for a rule that they do not state. This patch c
 
 | Place | Cites | States | Meant |
 | ----- | ----- | ------ | ----- |
-| `app/board_deliver.rs` (lines 27 and 131) | BOARD-8 | the recipients of a `reply_to` channel | BOARD-2 |
-| `agent/wrap.rs::board_quit` | BOARD-22 | the watch prints the reason of its end | none; the leave of the board at the quit |
-| `app/files.rs::before_look`, `app/library.rs` (line 190) | SESSIONS-23 | session 0 has the main checkout | none; the session of a look |
 | The change of the flows (`docs/library.rs`, `docs/library_feed.rs`) | TOOLS-16 | the tool `open document` and the float | proposed requirements 1 and 2 of `seams.md` |
 
 Comments of the code also name S71, S72, S74, S75, S76, A5R, A6W and B4B identifiers, which no
