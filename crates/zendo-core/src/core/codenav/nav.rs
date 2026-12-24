@@ -9,9 +9,9 @@ use crate::core::shared::nav::{Mark, Shown, Spot};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-pub mod comments;
-pub mod hover;
-pub mod occ;
+pub(in crate::core::codenav) mod comments;
+pub(in crate::core::codenav) mod hover;
+pub(in crate::core::codenav) mod occ;
 
 /// The request that waits, the place where a call opened, the hover (NAV-11) and the occurrences
 /// (NAV-28).

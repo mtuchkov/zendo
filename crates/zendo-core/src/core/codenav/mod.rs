@@ -7,7 +7,7 @@
 //! words of the flash line, the places to open, the symbols of the Symbols tab, the comments for
 //! the document, and the facts of the screen that the group asks for (`Out::Locate`, `Out::Look`,
 //! `Out::Hovered`, `Out::Tokens`), which only the root measures (COMP-3).
-pub mod lsp;
+pub(in crate::core::codenav) mod lsp;
 pub(in crate::core::codenav) mod nav;
 
 use crate::core::shared::lsp::Language;
@@ -17,8 +17,8 @@ use lsp::{Lsp, Want};
 use nav::{Nav, comments, hover, occ};
 use std::time::Instant;
 
-mod msgs;
-mod outs;
+pub(in crate::core::codenav) mod msgs;
+pub(in crate::core::codenav) mod outs;
 pub use msgs::Msg;
 pub use outs::{Cmd, Out, Sub};
 // What the commands, the news, the subscriptions and the facts of the servers carry (PILLAR-4),
@@ -305,7 +305,7 @@ struct Route<'a> {
     outs: &'a mut Vec<Out>,
 }
 
-mod queries;
+pub(in crate::core::codenav) mod queries;
 
 #[cfg(test)]
 #[path = "mod_tests.rs"]

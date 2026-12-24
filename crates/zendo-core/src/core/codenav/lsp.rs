@@ -303,6 +303,7 @@ impl Lsp {
     }
 
     /// A request of the kind `want` waits for its answer.
+    #[cfg(test)]
     pub fn waiting(&self, want: Want) -> bool {
         self.tickets[want.index()].is_waiting()
     }
@@ -320,7 +321,7 @@ mod life;
 mod msgs;
 pub use msgs::{Held, Looked, LspCmd, Msg, News, Other, Out, Seen};
 mod shows;
-pub use shows::{View, server_name};
+pub use shows::server_name;
 mod sync;
 
 #[cfg(test)]
