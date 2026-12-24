@@ -26,64 +26,93 @@ folder holds every critic report and the two waiting patches.
 
 ## Part 1, step by step
 
-1. **Freeze** — done. Part C of #363 stopped with no commit; comment on #363 posted.
-2. **Remove the promises that D1 drops** — diffs ready, **decided: apply** (see above): [step2-project-structure.diff](boundaries-base/step2-project-structure.diff)
-   (six entries lose "Its charter is the AGENTS.md of the folder.") and
-   [step2-pillars.diff](boundaries-base/step2-pillars.diff) (PILLAR-5, -8, -9, -10, -14, -15, -16
-   to a "Not used" line; `each_pillar_has_a_true_charter` and the term "One page" go;
-   `the_graph_keeps_the_pillars` checks PILLAR-6 and PILLAR-7). Apply with `git apply` from the
-   repository root; then run the governance and `project_structure` tests.
-3. **Full CI** — draft PR #436 (`ci/chain-tip` → `main`, "for CI only — do not merge"; branch
-   `ci/chain-tip` = the tip, push the new tip there with `git push origin <rev>:refs/heads/ci/chain-tip`).
-   First run (run 51450570912): `baselines` failed (expected: the gates of the chain against `main`),
-   `test (2/4)` failed — **read its log** (`gh run view --job 158990689637 --log`, available when
-   the run ends) and fix on `boundaries/base`; macOS was still running.
-4. **`component_neighbors` 8 → 0** — in work, not committed. The eight items and the plan:
-   [step4-neighbors-notes.md](boundaries-base/step4-neighbors-notes.md); fix 1 (`tools` becomes a
-   module of `composer`, 8 → 6) is in [step4-neighbors-wip.patch](boundaries-base/step4-neighbors-wip.patch),
-   built but not checked; fix 2 (the docs group holds the tabs of each session, `tabs/sessions.rs`
-   goes, a private part `docs/tabs_feed.rs`) is not started. No other key may rise on this branch.
-5. **Speed** — not done: `PERF_TEST_FROM=origin/test/perf-acceptance .githooks/perf-compare.sh origin/main <tip>`
-   on a quiet machine, after a board post `cpu:perf-measurement` (release it after).
-6. **Tests of the seven flows** — surveyed: [flows-missing-tests.md](boundaries-base/flows-missing-tests.md)
-   (the harness, the mock agent, and the missing tests, highest risk first). None written yet.
-7. **Mark the base** — not done: a branch name that does not move, after steps 2–6.
-8. **The 17 PRs outside the tip** — surveyed: [prs-outside-tip.md](boundaries-base/prs-outside-tip.md)
-   (TAKE / CLOSE / LEAVE for each); the decisions are below.
-   **Task from fork 4-10 (task `m1a2a5012a1d1e9c211`, corrected by `m1a2a5029e451e9c212`,
-   2026-12-23): take the user-facing bug fixes into the base now**, before the crates move the
-   files.
-   - **Agreed by the user, take now:** #127 (issue 87), #131 (77), #132 (83), #133 (92), #134 (93),
-     #135 (96), #141 (107). Order and porting notes: [prs-outside-tip.md](boundaries-base/prs-outside-tip.md).
-   - **Decided by session 4 on the user's word "for the rest — you decide" (2026-12-23), each
-     auto-approved for the final review of the user:** take #130 (FAIL-4), #136 (TERM-7), #137
-     (CLAUDE-28) with the requirement texts as the PRs word them, listed in the PR body for the
-     user's review; take #126 if its tests still fail under dash; take #199 before C2; take #200
-     before C5 (one lock for the ACP state; compare with ADR 0044); take #366 before C2 (rewrite
-     its fix on the current `baseline-check.sh`); leave #308 open, untouched (a question of the
-     user's subscription and secret, outside the plan). #138 and #140 are closed (2026-12-23, with
-     their reasons). Nothing else of the 17 is closed.
+Tip `db79919b`. Commits since `4fba69f6` are listed with their step.
 
-   For each fix taken: do not merge or cherry-pick blindly. (1) Port its test to the current code
-   and run it on `boundaries/base`; (2) if it fails, the bug is still there: fix it in the current
-   code, one commit for each bug, naming the issue and the old PR; (3) if it passes, check that the
-   ported test really exercises the bug, then report it as already fixed. Tell the user which were
-   real on the tip, and report to session 4-10 on the board (status `done` or `failed` on task
-   `m1a2a5012a1d1e9c211`). Later plan changes come from 4-10 on the board; its copy of the plan is
-   now only a pointer to the one in this folder.
+1. **Freeze** — done. Part C of #363 stopped with no commit; comment on #363 posted.
+2. **Remove the promises that D1 drops** — done, `6f08be75`: PILLAR-5, -8, -9, -10, -14, -15, -16
+   retired to a "Not used" line; the key `graph_platform_to_pillar` is a ratchet. #363 stays open
+   while exceptions name it.
+3. **Full CI** — draft PR #436 (`ci/chain-tip` → `main`, "for CI only — do not merge"). The
+   branch `ci/chain-tip` carries one extra commit on top of the tip that drops the handoffs (the
+   test `main_has_no_handoff` fails while they exist). That commit is a merge: its first parent is
+   the tip, its second parent the previous `ci/chain-tip` (now `1ecc0aca` on `db79919b`), so no
+   force-push is needed. `baselines` fails on the gates below (expected).
+4. **`component_neighbors` 8 → 0** — done, `fead6e2b`. The notes and the WIP patch of this step in
+   the folder are history only.
+5. **Speed** — next: `PERF_TEST_FROM=origin/test/perf-acceptance .githooks/perf-compare.sh origin/main <tip>`
+   on a quiet machine, after a board post `cpu:perf-measurement` (release it after).
+6. **Tests of the seven flows** — in work in a `git archive` copy at `/data0/tmp-s4/flows/`, after
+   critic round 1; survey: [flows-missing-tests.md](boundaries-base/flows-missing-tests.md). It
+   includes a fix of a TOOLS-16 defect: after a rename outside zendo, the current document of the
+   library and the path of write mode disagree. Default decision: write mode follows the rename.
+7. **Mark the base** — not done: a branch name that does not move, after steps 2–6.
+8. **The 17 PRs outside the tip** — done for the decided ones; survey:
+   [prs-outside-tip.md](boundaries-base/prs-outside-tip.md). Each bug was real on the tip; one
+   commit per bug, each names the issue and the old PR:
+   #131 `a0d34f97`, #134 `45ed66b8`, #141 `17dcf292` (+ `6c8e34ec`, a clock stop in the chip
+   test), #136 `c23d7f49`, #137 `9ea8d2e6`, #130 `32468ac7`, #127 `54808b7c`, #132 `76d6f9a2`,
+   #133 `01b06e51`, #135 `db5fbd9f`. Also: #126 `426025e9` (process tests under dash), #199
+   `b645b1bb` + `962919ae` (a sync test that passed by chance), #366 `db79919b`. #200 is left
+   (see below); #308 stays open, untouched; #138 and #140 are closed. Task `m1a2a5012a1d1e9c211`
+   reported `done` to session 4-10.
+
+Outside the plan: `247c7da9` fixes a race of the panic limit (the end limit started before the
+report was written; FAIL-11 test failed on a busy machine).
 
 **Done when** the CI of the base is green and each of the seven flows has a test. Then C0.
 
+## Next
+
+1. Land step 6: finish the critic rounds in the copy, apply it to `boundaries/base`, full check,
+   commit.
+2. Step 5 (perf on a quiet machine, board post).
+3. Step 7 (mark the base).
+4. Part 2. C0 needs the user's approval of ADR 0049.
+
 ## From the chain
 
-- The two patches of the chain (decided above: apply, rises as gates):
-  `fix-graph-parent-reads/363-door-parents.patch` (`parent_doors` 3 → 66) and
-  `fix-graph-parent-reads/363-reexported-module.patch` (`graph_cross_edges` 1054 → 1093,
-  `graph_core_cross_edges` 639 → 644, `graph_top_cycle_cut` 32 → 33). The permission system
-  refused both rises once: if it refuses again, stop and ask the user.
+- The two patches of the chain are applied: `255bee01` + `ab049502`, and the door check fix
+  `a278fc41` (it removed false positives of a struct with the same name in a sibling). No exception
+  is written; the rises are gates.
 - Still the user's at the merge review: the gates of the chain (`Exception approved:` lines) and
   the drafts (ADR 0047, ADR 0048, the pillars spec and its open points, the COMP rows after ADR
   0048), listed in the PR bodies #405–#435 and in `fix-graph-parent-reads.md`.
+
+## For the review of the user
+
+- **Gates** (`.githooks/baseline-check.sh --base 99866ad5`): `parent_doors` 3 → 26,
+  `graph_cross_edges` 1054 → 1093, `graph_top_cycle_cut` 32 → 33.
+- **Requirement texts taken as the old PRs word them:** TERM-7 in
+  `docs/zendo/terminal/shell-blocks.md`, CLAUDE-28 in `docs/zendo/chat.md`, FAIL-4 in
+  `docs/zendo/failures.md`. FAIL-4 mixes an Event clause and a State clause.
+- **#366 rule:** a changed date of approval must be strictly after the date that it replaces, so a
+  re-approval on the same day needs the next day. It changed one AGENTS.md sentence: the window of
+  a date of approval is now "the window that the header of `.githooks/baseline-check.sh` states"
+  in place of "a date before the date of the base or more than one day after the day of the head
+  commit, in UTC".
+- **#200 / issue 193 left:** it conflicts with ADR 0044 (recovery of a poisoned lock). The user
+  decides the issue.
+- **ADR 0044 is approved**, so this sentence (from `247c7da9`) waits for the user: "the time limit
+  of the end is 5 seconds from the report; the trace and the report have their own limit of 30
+  seconds; an end at either limit prints no message".
+- **TOOLS-16:** the default decision "write mode follows the rename" (step 6).
+- **UX question:** the order of the three quits with a background process and a busy terminal.
+
+## For the plan (no new tickets)
+
+- The chip column layout chooses by the shape of the text (rows with different leading empty
+  cells, code with one tab inside a line). A cleaner rule needs a mark on the chip of where it
+  came from.
+- One point of the drop of `tea_components_without_shape` comes from the layout: `composer` has no
+  folder.
+- After a key typed ahead, a prompt that changed since the last command stays in the typed
+  command.
+- Typing ahead faster than the shell echoes can lose the last characters of a command.
+
+## Reports to the user
+
+Every 5 minutes, in the form of
+[status-report-template.md](boundaries-base/status-report-template.md).
 
 ## How the work was done (keep it)
 
