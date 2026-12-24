@@ -9,6 +9,7 @@ mod book_review;
 mod boyscout;
 mod clippy_files;
 mod code_size;
+mod core_interface;
 mod core_source;
 mod core_update;
 mod doc_limits;
