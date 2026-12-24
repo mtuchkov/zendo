@@ -1081,6 +1081,38 @@ async fn a_paste_goes_into_the_float_on_top() {
     let _ = fs::remove_dir_all(&root);
 }
 
+// CLAUDE-26, FLOAT-3, FLOAT-10, seam 1 (step 3): the chat opens beside write mode, which stays,
+// and takes the keys; over the float it opens behind it, and the float keeps the keys.
+#[tokio::test]
+async fn the_chat_opens_beside_write_mode_and_behind_the_float() {
+    let root = repo("float-chat-opens", &files());
+    let mut a = app(&root);
+    a.open_file(root.join(NOTE));
+    draw(&mut a, 140, 40);
+    key(&mut a, KeyCode::Char('i'));
+    a.open_panel();
+    assert_eq!(
+        query::docs(&a).writer().mode(),
+        Mode::Write,
+        "write mode stays"
+    );
+    assert_eq!(query::focus(&a), Focus::Claude, "the chat takes the keys");
+    a.focus_on(Focus::Note);
+    alt(&mut a, 'n');
+    a.open_panel();
+    assert!(
+        query::docs(&a).writer().float().is_some(),
+        "the float stays"
+    );
+    assert_eq!(
+        query::focus(&a),
+        Focus::Note,
+        "the focus behind the float stays"
+    );
+    a.stop_all();
+    let _ = fs::remove_dir_all(&root);
+}
+
 // FLOAT-3, FLOAT-10: `say` in the float moves no focus of the screen behind: after `esc` the
 // screen is as it was.
 #[tokio::test]
