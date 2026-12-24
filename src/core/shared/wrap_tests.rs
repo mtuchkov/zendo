@@ -1,27 +1,24 @@
 //! The width of the text of a wrap.
 use super::Wrap;
-use crate::core::ui;
-use ratatui::layout::Rect;
 
-// DOC-8, DOC-9: the width of the code of an open is the width of the code column that the read
-// view draws: the column of the pane with the gutter of the number of the lines, without it.
+// DOC-8, DOC-9: the text of prose wraps at its column; the text of code at the code column of the
+// pane, as wide as the code and its gutter, at most the pane but 4 and at least 10, without the
+// gutter of the number of the lines, which takes at most a quarter of the column.
 #[test]
-fn the_width_of_code_is_the_one_of_the_code_column() {
-    for (columns, width, lines) in [
-        (120, 100, 9),
-        (80, 100, 1234),
-        (30, 100, 99),
-        (6, 100, 5),
-        (200, 80, 0),
+fn a_wrap_gives_the_width_of_its_text() {
+    assert_eq!(Wrap::Prose(72).width("any"), 72);
+    for (columns, width, lines, wanted) in [
+        (120, 100, 9, 100),
+        (80, 100, 1234, 71),
+        (30, 100, 99, 23),
+        (6, 100, 5, 8),
+        (200, 80, 0, 80),
     ] {
-        let pane = Rect::new(0, 0, columns, 1);
-        let drawn = ui::code_column(pane, width, lines).1.width;
         let text = "x\n".repeat(lines);
         assert_eq!(
             Wrap::Code { columns, width }.width(&text),
-            usize::from(drawn),
+            wanted,
             "{columns} {width} {lines}"
         );
     }
-    assert_eq!(Wrap::Prose(72).width("any"), 72);
 }

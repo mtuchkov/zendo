@@ -1,6 +1,5 @@
 use super::{Asker, Out, Path, PathBuf, Place, check_lsp, fix_lsp, found, init_lsp};
 use crate::lsp::Server;
-use crate::repo::tests;
 use crate::setup::config::{UserConfig, layers, repo_file};
 use crate::setup::doctor::lsp_ask::ask;
 use crate::{lsp, test_folder};
@@ -57,7 +56,7 @@ fn place(name: &str, files: &[&str], config: Option<&str>) -> (Place, PathBuf) {
     let _ = fs::remove_dir_all(&dir);
     let root = dir.join("repo");
     fs::create_dir_all(&root).unwrap();
-    tests::make_repo(&root);
+    test_folder::tests::make_repo(&root);
     files
         .iter()
         .for_each(|f| fs::write(root.join(f), "").unwrap());

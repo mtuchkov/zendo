@@ -4,7 +4,6 @@ use super::super::repo_file::hash;
 use super::super::trust::{Command, Owner, Terminal, run_env};
 use super::super::{AgentEnv, UserConfig};
 use crate::atomic;
-use crate::repo::tests;
 use crate::test_folder;
 use std::os::unix::fs as unix_fs;
 use std::path::{Path, PathBuf};
@@ -19,7 +18,7 @@ fn fresh(name: &str) -> (PathBuf, PathBuf) {
     let _ = std_fs::remove_dir_all(&dir);
     std_fs::create_dir_all(dir.join("home/.zendo")).unwrap();
     let dir = std_fs::canonicalize(&dir).unwrap();
-    tests::make_repo(&dir.join("main"));
+    test_folder::tests::make_repo(&dir.join("main"));
     (dir.clone(), dir.join("main"))
 }
 
@@ -246,7 +245,7 @@ fn a_new_consent_goes_into_a_list_of_tables() {
 fn the_question_names_only_settings_that_zendo_uses() {
     let (t, _) = fresh("question-text");
     let main = t.join("ma\u{1b}[8min");
-    tests::make_repo(&main);
+    test_folder::tests::make_repo(&main);
     std_fs::write(config(&t), trust(&t)).unwrap();
     std_fs::write(main.join("zendo.toml"), "\"\\u001b]52;c;aGk=\\u0007\" = 1\n\"x\\rY\" = 2\nnotes = false\nagent = \"a\"\n[env]\nA = \"1\"\n").unwrap();
     let (_, _, asked) = start(&t, &main, ZENDO, Some("n\n"));
@@ -355,7 +354,7 @@ fn a_consent_replaces_the_record_of_a_linked_folder() {
 fn a_new_list_keeps_the_comment_of_the_first_table() {
     let (t, _) = fresh("first-table");
     let main = t.join("o'ne\"two");
-    tests::make_repo(&main);
+    test_folder::tests::make_repo(&main);
     std_fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
     let before = format!(
         "# my head\n\n# the trust\n[[trusted_dirs]]\ndir = \"{}\"\nuser = \"u\"\n",

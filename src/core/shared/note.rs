@@ -4,6 +4,7 @@
 use crate::text::note_names::{name_of, strip_date, tags_in};
 use crate::text::shared;
 use chrono::{DateTime, Local, NaiveDate};
+use std::cmp::Reverse;
 use std::path::{Path, PathBuf};
 use sums::TextHash;
 pub use sums::{Facts, TextKey};
@@ -28,6 +29,11 @@ pub struct Note {
 }
 
 impl Note {
+    /// The notes `notes` in the order of the library: the one changed last first.
+    pub fn newest_first(notes: &mut [Note]) {
+        notes.sort_by_key(|note| Reverse(note.modified));
+    }
+
     /// The note `path` with the title `title` and the text `body`, with no read of the file.
     pub fn new(
         path: PathBuf,

@@ -1,5 +1,6 @@
 use super::{Limits, Path, PathBuf, git_dir, is_repo, root_within};
 use crate::test_folder;
+use crate::test_folder::tests::make_repo;
 use std::ffi::OsStr;
 #[cfg(unix)]
 use std::os::unix::fs as unix_fs;
@@ -12,15 +13,6 @@ fn scratch(name: &str) -> PathBuf {
     let _ = std_fs::remove_dir_all(&d);
     std_fs::create_dir_all(&d).unwrap();
     d.canonicalize().unwrap()
-}
-
-/// Make `dir` a git repository as git sees one, with no program: a `.git` folder with `HEAD`,
-/// `objects` and `refs` (ZENDO-8).
-pub(crate) fn make_repo(dir: &Path) {
-    let git = dir.join(".git");
-    std_fs::create_dir_all(git.join("objects")).unwrap();
-    std_fs::create_dir_all(git.join("refs")).unwrap();
-    std_fs::write(git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
 }
 
 /// The limits of a test: no folder above `ceiling` is read, so the folders that other programs

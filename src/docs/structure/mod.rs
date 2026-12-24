@@ -16,7 +16,7 @@ pub fn path(root: &Path) -> PathBuf {
 /// `None` when the repo has no structure file; `Err` with the reason when it does not parse.
 pub fn load(root: &Path) -> Option<Result<Structure, String>> {
     let text = fs::read_to_string(root.join(Structure::FILE)).ok()?;
-    Some(toml::from_str(&text).map_err(|e| e.to_string()))
+    Some(Structure::parse(&text))
 }
 
 #[cfg(test)]

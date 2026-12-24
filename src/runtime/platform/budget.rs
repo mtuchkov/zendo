@@ -4,11 +4,13 @@
 //! of the frame, with the work of the loop between them (S81-17). A message that draws nothing,
 //! such as the end of a write, adds only its `update`. The write of the frame is a measurement of
 //! its own (FRAME-5).
+#[cfg(test)]
+use crate::testing;
+#[cfg(test)]
+use std::cell;
 use std::collections::BTreeMap;
 use std::mem;
 use std::time::{Duration, Instant};
-#[cfg(test)]
-use std::{cell, fs};
 
 /// The budget of one cycle (BUDGET-1).
 pub const BUDGET: Duration = Duration::from_millis(8);
@@ -78,7 +80,7 @@ fn stall_free(_: Edge) -> Option<Instant> {
 fn stall_free(edge: Edge) -> Option<Instant> {
     WITHOUT_STALLS
         .with(|on| on.get())
-        .then(|| LAST.with(|last| next(edge, last, &mut Instant::now, &mut stalled)))
+        .then(|| LAST.with(|last| next(edge, last, &mut Instant::now, &mut testing::stalled)))
 }
 
 #[cfg(test)]
@@ -147,25 +149,6 @@ fn next(
 #[cfg(test)]
 fn without(now: Instant, stalled: Duration) -> Instant {
     now.checked_sub(stalled).unwrap_or(now)
-}
-
-/// The time that this thread waited for a CPU since it started, as Linux counts it; none where
-/// the system does not tell it.
-#[cfg(test)]
-pub(crate) fn stalled() -> Duration {
-    wait_of(&fs::read_to_string("/proc/thread-self/schedstat").unwrap_or_default())
-}
-
-/// The wait for a CPU in the schedule statistics of a thread: the second number, in
-/// nanoseconds, after the time on the CPU.
-#[cfg(test)]
-fn wait_of(text: &str) -> Duration {
-    Duration::from_nanos(
-        text.split_whitespace()
-            .nth(1)
-            .and_then(|wait| wait.parse().ok())
-            .unwrap_or(0),
-    )
 }
 
 /// A time in microseconds, for a record.

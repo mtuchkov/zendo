@@ -3,7 +3,6 @@ use super::{
     profile_of, select_profile,
 };
 use crate::repo;
-use crate::repo::tests;
 use crate::test_folder;
 use std::{env, fs, process};
 
@@ -446,7 +445,7 @@ fn a_run_without_an_agent_has_the_profile_of_the_main_checkout() {
 fn init_knows_the_trust_of_the_location() {
     let t = fresh("init-trust");
     let repo = t.join("repo");
-    tests::make_repo(&repo);
+    test_folder::tests::make_repo(&repo);
     let trusted = config(&format!(
         "trusted_dirs = [{{ dir = \"{}\", user = \"u\" }}]\n",
         t.display()

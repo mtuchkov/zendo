@@ -1,6 +1,5 @@
 use super::{Bound, Language, Path, detected, detected_within};
 use crate::core::shared::lsp::entry::languages;
-use crate::repo::tests;
 use crate::test_folder;
 use std::collections::BTreeMap;
 use std::fs;
@@ -13,7 +12,7 @@ fn repo(name: &str, files: &[(&str, &str)]) -> PathBuf {
         test_folder::tag()
     )));
     let _ = fs::remove_dir_all(&dir);
-    tests::make_repo(&dir);
+    test_folder::tests::make_repo(&dir);
     for (f, text) in files {
         let path = dir.join(f);
         fs::create_dir_all(path.parent().unwrap()).unwrap();

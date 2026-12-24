@@ -16,3 +16,7 @@ pub(crate) fn code_column(area: Rect, width: u16, n: usize) -> (Rect, Rect) {
         },
     )
 }
+
+#[cfg(test)]
+#[path = "code_pane_tests.rs"]
+mod tests;

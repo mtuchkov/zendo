@@ -3,7 +3,6 @@ use super::{AtKey, Attachment, Composer, PathBuf};
 use crate::core::app::DELTA_QUESTION;
 use crate::core::shared::agent::Command;
 use crate::core::shared::history::{SavedChip, Sent};
-use crate::docs::disk;
 use crate::keys::{ChatAct, GlobalAct};
 use crate::{keys, test_folder};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -178,12 +177,14 @@ fn slash_at_the_start_keeps_the_text_after_it() {
 // ADR 0008: `@` and a part of a name suggest files; enter takes one and removes `@word`.
 #[test]
 fn at_suggests_files_and_enter_takes_one() {
-    let root =
-        test_folder::own(env::temp_dir().join(format!("zendo-composer-at-{}", test_folder::tag())));
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(root.join("docs")).unwrap();
-    fs::write(root.join("docs/plan.md"), "# plan\n").unwrap();
-    fs::write(root.join("docs/other.md"), "# other\n").unwrap();
+    // The files of the repository, as `docs::disk::repo_files` of the runtime lists them; the
+    // composer takes the list, and the walk of the folder has its tests in `docs/disk_tests.rs`.
+    let files = || {
+        vec![
+            PathBuf::from("docs/plan.md"),
+            PathBuf::from("docs/other.md"),
+        ]
+    };
     let mut c = Composer::default();
     c.input_mut().type_str("see @pla");
     assert!(
@@ -197,7 +198,7 @@ fn at_suggests_files_and_enter_takes_one() {
     );
     c.input_mut().type_str("n");
     assert!(!c.update_at(&[]), "asked once");
-    c.files_listed(disk::repo_files(&root), &[]);
+    c.files_listed(files(), &[]);
     assert_eq!(
         c.at().map(|p| p.hits.clone()),
         Some(vec![PathBuf::from("docs/plan.md")])
@@ -220,14 +221,13 @@ fn at_suggests_files_and_enter_takes_one() {
         c.update_at(&["docs/other.md".into()]),
         "the suggestions opened again: the files are read again"
     );
-    c.files_listed(disk::repo_files(&root), &["docs/other.md".into()]);
+    c.files_listed(files(), &["docs/other.md".into()]);
     assert_eq!(
         c.at().map(|p| (p.templates, p.hits.clone())),
         Some((true, vec![PathBuf::from("docs/other.md")]))
     );
     c.close_picks();
     assert!(c.at().is_none());
-    let _ = fs::remove_dir_all(&root);
 }
 
 // ADR 0008: `\` before the cursor makes `enter` a new line.

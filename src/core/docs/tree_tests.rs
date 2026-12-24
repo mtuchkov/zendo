@@ -1,11 +1,10 @@
 //! The file tree alone, with no other component (COMP-4).
 use super::{Cmd, FileTree, FilterKey, Msg, News, Note, Open, Out, PathBuf, Picked};
+use crate::core::shared::disk::StructureNow;
 use crate::core::shared::structure::Structure;
 use crate::core::shared::tree::View;
 use crate::core::shared::tree::{self, Made, Scanned, Want};
-use crate::docs::disk;
 use crate::keys::{ListAct, PaneAct, TreeAct};
-use crate::repo::tests;
 use crate::text::field::Typed;
 use crate::{keys, test_folder};
 use ratatui::crossterm::event;
@@ -152,7 +151,7 @@ fn repo(name: &str) -> (PathBuf, FileTree) {
     );
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(root.join("docs")).unwrap();
-    tests::make_repo(&root);
+    test_folder::tests::make_repo(&root);
     fs::write(root.join("docs/a.md"), "# A\n").unwrap();
     fs::write(root.join("docs/b.md"), "# B\n").unwrap();
     let mut f = FileTree::default();
@@ -495,6 +494,19 @@ fn the_tree_follows_the_open_document() {
     let _ = fs::remove_dir_all(&root);
 }
 
+/// `project-structure.toml` of `root` as `docs::disk::load_structure` of the runtime reads it, with
+/// the same parse (`Structure::parse`); the tree does not read the issues, which `zendo doctor`
+/// counts there.
+fn structure_now(root: &Path) -> StructureNow {
+    let file = root.join(Structure::FILE);
+    let text = fs::read_to_string(&file).ok();
+    StructureNow {
+        structure: text.map(|text| Structure::parse(&text)),
+        issues: 0,
+        seen: fs::metadata(&file).and_then(|m| m.modified()).ok(),
+    }
+}
+
 /// A message of the tree with the open document `open`.
 fn up_open(f: &mut FileTree, msg: Msg, open: Open) -> Vec<Out> {
     up(f, Msg::Open(Some(open)));
@@ -510,7 +522,7 @@ fn the_first_view_is_the_structure_when_there_are_main_materials() {
     let (root, mut f) = repo("first-view");
     let file = root.join(Structure::FILE);
     let load = |f: &mut FileTree, saved: &str| {
-        let news = News::Structure(Box::new(disk::load_structure(&root)));
+        let news = News::Structure(Box::new(structure_now(&root)));
         let said = up(f, Msg::News(news));
         up(
             f,

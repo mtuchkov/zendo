@@ -124,6 +124,11 @@ impl Structure {
     /// The name of the file at the root of the repository.
     pub const FILE: &str = "project-structure.toml";
 
+    /// The structure of the text `text` of the file, or the first line of why it does not parse.
+    pub fn parse(text: &str) -> Result<Structure, String> {
+        toml::from_str(text).map_err(|e| e.to_string())
+    }
+
     /// A warning for `zendo doctor` when there are so many tag patterns that `#` gets slow (FIND-48).
     pub fn tag_patterns_warning(&self) -> Option<String> {
         let n = self.project.tag_patterns.as_ref().map_or(0, Vec::len);

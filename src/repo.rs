@@ -139,4 +139,4 @@ fn device(path: &Path) -> Option<u64> {
 
 #[cfg(test)]
 #[path = "repo_tests.rs"]
-pub(crate) mod tests;
+mod tests;

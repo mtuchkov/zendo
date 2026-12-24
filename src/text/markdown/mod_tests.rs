@@ -3,7 +3,6 @@ use super::{
 };
 use crate::core::shared::theme;
 use crate::core::shared::theme::{THEMES, Theme};
-use crate::runtime::platform::budget;
 use crate::testing;
 use crate::text::code;
 use ratatui::style;
@@ -533,11 +532,11 @@ fn a_long_code_block_renders_its_starts_near_the_read_time() {
 /// other programs of a loaded machine do not count (as `runtime::platform::budget::without_stalls`
 /// does).
 fn on_cpu(f: impl FnOnce()) -> Duration {
-    let (stalled, started) = (budget::stalled(), Instant::now());
+    let (stalled, started) = (testing::stalled(), Instant::now());
     f();
     started
         .elapsed()
-        .saturating_sub(budget::stalled().saturating_sub(stalled))
+        .saturating_sub(testing::stalled().saturating_sub(stalled))
 }
 
 /// BUDGET-1: the render of write mode (live) of `src` takes at most four times the render of read

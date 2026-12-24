@@ -161,4 +161,4 @@ pub fn temp(name: &str) -> PathBuf {
 
 #[cfg(test)]
 #[path = "test_folder_tests.rs"]
-mod tests;
+pub(crate) mod tests;

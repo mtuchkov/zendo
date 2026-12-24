@@ -1,8 +1,9 @@
 //! The budget of the core with the times that a test gives.
 use super::{
-    Budget, Duration, Edge, Instant, TRIES, end, measured, next, stall_free, stalled, start,
-    wait_of, without, without_stalls,
+    Budget, Duration, Edge, Instant, TRIES, end, measured, next, stall_free, start, without,
+    without_stalls,
 };
+use crate::testing::{stalled, wait_of};
 use std::{cell, fs, thread};
 
 fn ms(n: u64) -> Duration {

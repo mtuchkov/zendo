@@ -5,9 +5,7 @@ use crate::core::docs::library::TreeAct;
 use crate::core::shared;
 use crate::core::shared::disk::{Look, Seen, StructureNow};
 use crate::core::shared::{Changed, FileOp};
-use crate::docs::notes;
 use crate::keys::{PaneAct, QuestionAct};
-use crate::repo::tests;
 use crate::text::note_hash;
 use crate::{keys, test_folder, testing};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -26,7 +24,7 @@ fn repo(name: &str) -> (PathBuf, Library) {
     );
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(root.join("docs")).unwrap();
-    tests::make_repo(&root);
+    test_folder::tests::make_repo(&root);
     fs::write(root.join("docs/a.md"), "# A\n\nfirst\n").unwrap();
     fs::write(root.join("docs/b.md"), "# B\n\nsecond\n").unwrap();
     fs::write(root.join("code.rs"), "fn main() {}\n").unwrap();
@@ -45,6 +43,28 @@ fn at_instant(instant: Instant) -> shared::At {
     }
 }
 
+/// The note of the file `path` as `docs::notes::load` of the runtime reads it, with the same note
+/// (`Note::of`): its text, changed last when the file was.
+fn read_note(path: &Path) -> Option<Note> {
+    let body = fs::read_to_string(path).ok()?;
+    let modified = fs::metadata(path).and_then(|m| m.modified()).ok()?;
+    Some(Note::of(path, body, modified.into()))
+}
+
+/// The notes of the folder `dir` as `docs::notes::load_all` of the runtime reads them, in the same
+/// order (`Note::newest_first`): each `.md` file. The runtime reads them under the locks of a write and
+/// with no limit of a large file, which a test needs neither of.
+fn read_notes(dir: &Path) -> Vec<Note> {
+    let files = fs::read_dir(dir).into_iter().flatten().flatten();
+    let mut notes: Vec<Note> = files
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|e| e == "md"))
+        .filter_map(|path| read_note(&path))
+        .collect();
+    Note::newest_first(&mut notes);
+    notes
+}
+
 /// Answers the load `ask` that the files asked for, as the runtime does: the notes of the folder
 /// and the files from outside it that are there.
 fn load(f: &mut Library, ask: Out) {
@@ -54,8 +74,8 @@ fn load(f: &mut Library, ask: Out) {
     else {
         panic!("no load asked")
     };
-    let mut notes = notes::load_all(&dir, &dir.join(".locks")).unwrap();
-    notes.extend(extra.iter().filter_map(|p| notes::load(p).ok()));
+    let mut notes = read_notes(&dir);
+    notes.extend(extra.iter().filter_map(|p| read_note(p)));
     let gone: Vec<PathBuf> = extra.into_iter().filter(|p| !p.exists()).collect();
     assert!(f.loaded(ticket, notes, (&gone, None), |_| false).is_some());
 }
@@ -99,7 +119,7 @@ fn a_file_outside_the_notes_is_read_when_it_opens() {
         (first, None),
         "the current document stays until the answer; the library has no text of the file"
     );
-    if let Some(ask) = f.opened(ticket, path, notes::load(&root.join("code.rs")).ok()) {
+    if let Some(ask) = f.opened(ticket, path, read_note(&root.join("code.rs"))) {
         load(&mut f, ask);
     }
     assert_eq!(f.current(), Some(&root.join("code.rs")));
@@ -181,7 +201,7 @@ fn load_held(f: &mut Library, root: &Path, held: &Path) -> Option<Option<Out>> {
     let Out::Load { ticket, .. } = f.reload() else {
         panic!("a load")
     };
-    let notes = notes::load_all(&root.join("docs"), &root.join("docs/.locks")).unwrap();
+    let notes = read_notes(&root.join("docs"));
     f.loaded(ticket, notes, (&[], Some(held)), |_| false)
 }
 
@@ -716,7 +736,7 @@ fn a_component_runs_alone() {
 /// The open of `path` with its answer, as the runtime gives it (DOC-9).
 fn open_now(f: &mut Library, path: PathBuf) {
     if let Some(Out::Open { ticket, path, text }) = f.open(path, Instant::now()) {
-        let read = text.is_none().then(|| notes::load(&path).ok()).flatten();
+        let read = text.is_none().then(|| read_note(&path)).flatten();
         if let Some(ask) = f.opened(ticket, path.clone(), read) {
             load(f, ask);
         }
@@ -729,7 +749,7 @@ fn answer(f: &mut Library, ask: Option<Out>) -> Option<Out> {
     let Some(Out::Open { ticket, path, text }) = ask else {
         panic!("an open")
     };
-    let read = text.is_none().then(|| notes::load(&path).ok()).flatten();
+    let read = text.is_none().then(|| read_note(&path)).flatten();
     f.opened(ticket, path, read)
 }
 
@@ -762,7 +782,7 @@ fn a_load_of_before_the_open_keeps_the_opened_file() {
     };
     let ask = f.open(root.join("code.rs"), Instant::now());
     let late = answer(&mut f, ask);
-    let notes = notes::load_all(&dir, &dir.join(".locks")).unwrap();
+    let notes = read_notes(&dir);
     let _ = f.loaded(early, notes, (&[], None), |_| false);
     if let Some(ask) = late {
         load(&mut f, ask);

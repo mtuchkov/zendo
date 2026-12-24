@@ -6,7 +6,6 @@ use crate::repo;
 use crate::text::note_names::slug;
 use anyhow::{Context, Result};
 use chrono::{DateTime, Local, NaiveDate};
-use std::cmp::Reverse;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -38,7 +37,7 @@ pub fn load_all_busy(dir: &Path, locks: &Path, large: u64) -> Result<(Vec<Note>,
             }
         }
     }
-    notes.sort_by_key(|b| Reverse(b.modified));
+    Note::newest_first(&mut notes);
     Ok((notes, busy))
 }
 

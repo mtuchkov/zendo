@@ -3,6 +3,7 @@
 //! the rule of three runs for a bound on the time of a run, which times a pure function too. The
 //! waits of a test for another thread or process are in `waits`, which no test of the core names
 //! (`tests/governance/core_source.rs`). The folders of the tests are in `crate::test_folder`.
+use std::fs;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
@@ -68,6 +69,23 @@ pub(crate) fn over(what: &str, took: Duration, bound: Duration) -> Result<(), St
     (took < bound)
         .then_some(())
         .ok_or_else(|| format!("{what}: {took:?}, the bound {bound:?}"))
+}
+
+/// The time that this thread waited for a CPU since it started, as Linux counts it; none where
+/// the system does not tell it. A test that times work on the CPU leaves this wait out.
+pub(crate) fn stalled() -> Duration {
+    wait_of(&fs::read_to_string("/proc/thread-self/schedstat").unwrap_or_default())
+}
+
+/// The wait for a CPU in the schedule statistics of a thread: the second number, in
+/// nanoseconds, after the time on the CPU.
+pub(crate) fn wait_of(text: &str) -> Duration {
+    Duration::from_nanos(
+        text.split_whitespace()
+            .nth(1)
+            .and_then(|wait| wait.parse().ok())
+            .unwrap_or(0),
+    )
 }
 
 #[cfg(test)]

@@ -4,7 +4,6 @@ use super::super::repo_file::hash;
 use super::super::trust::{Command, Owner, run_env};
 use super::super::{AgentEnv, UserConfig};
 use super::{Layered, Origin, Path, PathBuf, Use, load_in};
-use crate::repo::tests;
 use crate::test_folder;
 use std::{env, fs};
 
@@ -29,7 +28,7 @@ fn own(t: &Path, rel: &str) -> PathBuf {
 /// files of git, without the program.
 fn repository(t: &Path) -> (PathBuf, PathBuf) {
     let (main, wt) = (t.join("main"), t.join("wt"));
-    tests::make_repo(&main);
+    test_folder::tests::make_repo(&main);
     fs::create_dir_all(main.join(".git/worktrees/wt")).unwrap();
     fs::create_dir_all(&wt).unwrap();
     fs::write(main.join(".git/worktrees/wt/HEAD"), "ref: refs/heads/wt\n").unwrap();
