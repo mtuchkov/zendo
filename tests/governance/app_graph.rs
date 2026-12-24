@@ -115,9 +115,9 @@ const BASELINE: &str = "tests/graph-baseline.toml";
 /// The modules of `src/` that do IO (CORE-1), each a top module or a module in one: they read or
 /// write files, start processes, talk to the network or play sound. `atomic` writes the files of
 /// the user, `repo` reads the files of git, `test_folder` makes and locks the folders of the tests,
-/// `text::clipboard` runs the programs of the clipboard, and `mcp` serves the tools of the agent on
-/// its streams. The rest of `text` does no IO (`core_source.rs` checks it).
-const IO: [&str; 14] = [
+/// and `mcp` serves the tools of the agent on its streams. `text` does no IO (`core_source.rs`
+/// checks it): the programs of the clipboard run in `runtime::platform::clipboard`.
+const IO: [&str; 13] = [
     "runtime",
     "docs",
     "lsp",
@@ -130,7 +130,6 @@ const IO: [&str; 14] = [
     "atomic",
     "repo",
     "test_folder",
-    "text::clipboard",
     "mcp",
 ];
 
@@ -876,16 +875,16 @@ fn a_call_of_a_free_function_is_an_edge_uses() {
     assert_eq!(count(&graph, "graph_core_to_io"), 2);
 }
 
-// CORE-1: `text::clipboard` runs the programs of the clipboard, and `mcp` serves the tools of the
-// agent on its streams: the core that calls them does IO; the rest of `text` does none (issue
+// CORE-1: `runtime::platform::clipboard` runs the programs of the clipboard, and `mcp` serves the
+// tools of the agent on its streams: the core that calls them does IO; `text` does none (issue
 // #229, a correction of the measure).
 #[test]
 fn the_clipboard_and_mcp_are_modules_that_do_io() {
-    let a = "pub fn run() { crate::text::clipboard::copy(); crate::mcp::serve(); \
+    let a = "pub fn run() { crate::runtime::platform::clipboard::copy(); crate::mcp::serve(); \
              crate::text::ink::lay(); }\n";
     let graph = fixture(&[
         ("core::a", a),
-        ("text::clipboard", "pub fn copy() {}\n"),
+        ("runtime::platform::clipboard", "pub fn copy() {}\n"),
         ("text::ink", "pub fn lay() {}\n"),
         ("mcp", "pub fn serve() {}\n"),
     ]);
@@ -897,7 +896,10 @@ fn the_clipboard_and_mcp_are_modules_that_do_io() {
     found.sort();
     assert_eq!(
         found,
-        ["core::a::fn → mcp::fn", "core::a::fn → text::clipboard::fn"]
+        [
+            "core::a::fn → mcp::fn",
+            "core::a::fn → runtime::platform::clipboard::fn"
+        ]
     );
 }
 

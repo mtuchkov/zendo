@@ -9,9 +9,10 @@ use crate::core::docs::{
 };
 use crate::docs::tree as docs_tree;
 use crate::docs::{disk as docs_disk, notes};
+use crate::runtime::platform::clipboard;
 use crate::runtime::platform::perform::Context;
 use crate::runtime::platform::{disk_look, tree_git};
-use crate::text::{fnv, note_hash, select, shared};
+use crate::text::{fnv, note_hash, shared};
 use std::path::{Path, PathBuf};
 
 /// A command of a child of the docs group, for the one function of its owner, whose type holds
@@ -202,7 +203,7 @@ pub(in crate::runtime) fn chat_input(
             opened: disk::open_chip(&path, image, context.opener),
         },
         Ask::DroppedFiles { text } => News::Dropped {
-            files: select::dropped_files(&text),
+            files: clipboard::dropped_files(&text),
             text,
         },
     }

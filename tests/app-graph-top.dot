@@ -315,9 +315,9 @@ digraph app_top {
   "runtime" -> "procs" [label="2"];
   "runtime" -> "repo" [label="3"];
   "runtime" -> "session" [label="2"];
-  "runtime" -> "setup" [label="31"];
+  "runtime" -> "setup" [label="32"];
   "runtime" -> "telemetry" [label="4"];
-  "runtime" -> "text" [label="56"];
+  "runtime" -> "text" [label="53"];
   "session" -> "core/shared" [label="21"];
   "session" -> "mcp" [label="1"];
   "session" -> "setup" [label="1"];
@@ -336,5 +336,4 @@ digraph app_top {
   "telemetry" -> "core/shared" [label="3"];
   "telemetry" -> "setup" [label="1"];
   "text" -> "core/shared" [label="15"];
-  "text" -> "setup" [label="1"];
 }

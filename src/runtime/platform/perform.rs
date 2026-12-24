@@ -4,6 +4,7 @@
 //! command answers with the message of its owner only, and `perform` wraps it once; a command of
 //! the root answers with the data of the message of the root, which only `perform` builds (COMP-6,
 //! ADR 0043).
+use super::clipboard;
 use crate::core::agent::{agent_log, background as core_background};
 use crate::core::app::leaving_group;
 use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, SafeCmd};
@@ -24,8 +25,8 @@ use crate::runtime::machine::perform_settings::{link, rekey, set_config, syntax,
 use crate::runtime::screen::perform_fonts;
 use crate::setup::{logs, state};
 use crate::text::decor::Decor;
+use crate::text::windows;
 use crate::text::zendo_dir;
-use crate::text::{clipboard, select, windows};
 use std::fs::OpenOptions;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -243,13 +244,13 @@ type Pasted = (Option<PathBuf>, Option<String>, Option<Vec<PathBuf>>);
 /// text, and the files that the text of a paste into the chat names.
 fn read_clipboard(into: PasteInto) -> Pasted {
     let image = (into == PasteInto::Chat)
-        .then(select::paste_image)
+        .then(clipboard::paste_image)
         .flatten();
-    let text = image.is_none().then(select::paste).flatten();
+    let text = image.is_none().then(clipboard::paste).flatten();
     let files = text
         .as_deref()
         .filter(|_| into == PasteInto::Chat)
-        .and_then(select::dropped_files);
+        .and_then(clipboard::dropped_files);
     (image, text, files)
 }
 

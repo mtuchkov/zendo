@@ -1,5 +1,5 @@
 //! The OSC 52 sequence that puts a text on the clipboard of the terminal, and the base64 that it
-//! holds. The copy with the tools of the system is `text::clipboard`.
+//! holds. The copy with the tools of the system is `runtime::platform::clipboard`.
 
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 

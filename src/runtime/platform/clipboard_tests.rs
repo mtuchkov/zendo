@@ -1,17 +1,20 @@
-//! The tools of the clipboard of the system, with the program of the test as the tool.
-use super::{ended_within, spawn, took_within};
+//! The tools of the clipboard of the system, with the program of the test as the tool, and the
+//! files of a paste.
+use super::{dropped_files, ended_within, spawn, took_within};
+use crate::test_folder;
 use crate::testing::waits;
 use std::io::{self, IsTerminal, Read};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
-use std::{env, thread};
+use std::{env, fs, thread};
 
 /// The test that `a_tool_that_does_not_end_fails_after_its_bound` runs as its tool.
-const READS_ITS_INPUT: &str = "text::clipboard::tests::a_tool_reads_its_input_to_its_end";
+const READS_ITS_INPUT: &str =
+    "runtime::platform::clipboard::tests::a_tool_reads_its_input_to_its_end";
 
 /// The test that `a_large_text_to_a_tool_that_reads_no_more_fails_after_its_bound` runs as its
 /// tool.
-const READS_ONE_BYTE: &str = "text::clipboard::tests::a_tool_reads_one_byte_and_waits";
+const READS_ONE_BYTE: &str = "runtime::platform::clipboard::tests::a_tool_reads_one_byte_and_waits";
 
 // FAIL-1, COMMAND-8: a tool of the clipboard that does not end counts as failed after its bound,
 // and is stopped, so the next tool and the next copy do not wait for it. The tool is the program
@@ -94,4 +97,69 @@ fn a_tool_reads_one_byte_and_waits() {
 /// nothing there.
 fn started_as_the_tool(name: &str) -> bool {
     env::args().any(|arg| arg == name)
+}
+
+#[test]
+fn dropped_files_are_paths_and_nothing_else() {
+    let dir = test_folder::own(env::temp_dir().join(format!("zendo-drop-{}", test_folder::tag())));
+    fs::create_dir_all(&dir).unwrap();
+    let (a, b) = (dir.join("shot 1.png"), dir.join("notes.md"));
+    fs::write(&a, b"png").unwrap();
+    fs::write(&b, b"# n").unwrap();
+    let (sa, sb) = (a.display().to_string(), b.display().to_string());
+    assert_eq!(
+        dropped_files(&sa),
+        Some(vec![a.clone()]),
+        "one path with a space"
+    );
+    assert_eq!(
+        dropped_files(&format!("{} {sb}", sa.replace(' ', "\\ "))),
+        Some(vec![a.clone(), b.clone()]),
+        "escaped space, two files"
+    );
+    assert_eq!(
+        dropped_files(&format!("'{sa}' '{sb}' ")),
+        Some(vec![a.clone(), b.clone()]),
+        "quoted"
+    );
+    assert_eq!(
+        dropped_files(&format!("file://{}", sa.replace(' ', "%20"))),
+        Some(vec![a.clone()])
+    );
+    assert_eq!(
+        dropped_files("look at notes.md please"),
+        None,
+        "text stays text"
+    );
+    assert_eq!(
+        dropped_files(&format!("{sb} and more")),
+        None,
+        "a path and words is text"
+    );
+    assert_eq!(dropped_files("/no/such/file.png"), None);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// CLAUDE-16: macOS names a screenshot `Screenshot … at 9.12.18\u{202f}PM.png`. A terminal escapes
+// the spaces of a dropped path but not the narrow no-break space, so it is part of the name.
+#[test]
+fn a_dropped_macos_screenshot_is_one_file() {
+    let dir =
+        test_folder::own(env::temp_dir().join(format!("zendo-drop-nbsp-{}", test_folder::tag())));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let shot = dir.join("Screenshot 2026-11-14 at 9.12.18\u{202f}PM.png");
+    fs::write(&shot, b"png").unwrap();
+    let escaped = shot.display().to_string().replace(' ', "\\ ");
+    assert_eq!(
+        dropped_files(&escaped),
+        Some(vec![shot.clone()]),
+        "escaped spaces, a narrow no-break space"
+    );
+    assert_eq!(
+        dropped_files(&format!("{escaped} ")),
+        Some(vec![shot.clone()]),
+        "with the space a terminal adds"
+    );
+    let _ = fs::remove_dir_all(&dir);
 }

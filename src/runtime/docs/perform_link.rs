@@ -8,8 +8,8 @@ use std::env;
 use std::path::{Path, PathBuf};
 
 /// A command of the search of a link: the opener of the context gives a web address to the program
-/// of the system (`text::clipboard::open_outside`, or the opener of a test), and its cache of the
-/// view has the highlight of the code that the screen shows (LINK-5). The answer is the news of the
+/// of the system (`clipboard::open_outside`, or the opener of a test), and its cache of the view
+/// has the highlight of the code that the screen shows (LINK-5). The answer is the news of the
 /// search of the link only, which the dispatch of `perform` wraps (ADR 0043, COMP-6).
 pub(in crate::runtime) fn link_open(ask: LinkOpenCmd, context: &perform::Context) -> News {
     match ask {

@@ -71,7 +71,7 @@ const IO: [&str; 48] = [
     "read_dir",
     "git_branch",
     "select::copy",
-    "select::paste",
+    "clipboard::paste",
     "paste_image(",
     "procs::list",
     "procs::stop",
@@ -378,12 +378,12 @@ fn the_core_uses_no_io() {
     none("does IO", &IO);
 }
 
-// CORE-1 (issue #229): `text` does no IO outside `text::clipboard`, which the app graph counts as
-// a module that does IO (`IO` of tests/governance/app_graph.rs): the rest of `text`, which the
-// core names, reads no file, no process, no environment and no clock. (Its caches hold a `Mutex`:
-// `text` is no model, so the handles of MODEL-2 are not checked here.)
+// CORE-1 (issue #229, ADR 0049): `text`, which the core names, reads no file, no process, no
+// environment and no clock; the programs of the clipboard run in `runtime::platform::clipboard`,
+// which the app graph counts as a module that does IO (`IO` of tests/governance/app_graph.rs).
+// (Its caches hold a `Mutex`: `text` is no model, so the handles of MODEL-2 are not checked here.)
 #[test]
-fn text_does_no_io_outside_the_clipboard() {
+fn text_does_no_io() {
     // A mark that starts with a letter starts a word: `syntax_refs::` is no `fs::`.
     let word = |line: &str, mark: &str| {
         line.match_indices(mark).any(|(at, _)| {
@@ -396,9 +396,7 @@ fn text_does_no_io_outside_the_clipboard() {
             .filter(|line| IO.iter().chain(&CLOCK).any(|mark| word(line, mark)))
             .count()
     };
-    let files = with_uses(code(&["src/text"]))
-        .into_iter()
-        .filter(|(path, _)| !path.ends_with("src/text/clipboard.rs"));
+    let files = with_uses(code(&["src/text"])).into_iter();
     let found: Vec<(String, usize)> = files
         .map(|(path, text)| (path.display().to_string(), marked(&text)))
         .filter(|(_, n)| *n > 0)

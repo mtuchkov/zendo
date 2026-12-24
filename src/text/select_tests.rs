@@ -1,74 +1,8 @@
-use super::{Buffer, Color, Rect, Region, Selection, char_at, col_at, dropped_files};
-use crate::test_folder;
+use super::{Buffer, Color, Rect, Region, Selection, char_at, col_at};
 use ratatui::crossterm::event::KeyModifiers;
 use ratatui::text::Line;
 use ratatui::widgets::{Paragraph, Widget};
-use std::{env, fs, iter};
-
-#[test]
-fn dropped_files_are_paths_and_nothing_else() {
-    let dir = test_folder::own(env::temp_dir().join(format!("zendo-drop-{}", test_folder::tag())));
-    fs::create_dir_all(&dir).unwrap();
-    let (a, b) = (dir.join("shot 1.png"), dir.join("notes.md"));
-    fs::write(&a, b"png").unwrap();
-    fs::write(&b, b"# n").unwrap();
-    let (sa, sb) = (a.display().to_string(), b.display().to_string());
-    assert_eq!(
-        dropped_files(&sa),
-        Some(vec![a.clone()]),
-        "one path with a space"
-    );
-    assert_eq!(
-        dropped_files(&format!("{} {sb}", sa.replace(' ', "\\ "))),
-        Some(vec![a.clone(), b.clone()]),
-        "escaped space, two files"
-    );
-    assert_eq!(
-        dropped_files(&format!("'{sa}' '{sb}' ")),
-        Some(vec![a.clone(), b.clone()]),
-        "quoted"
-    );
-    assert_eq!(
-        dropped_files(&format!("file://{}", sa.replace(' ', "%20"))),
-        Some(vec![a.clone()])
-    );
-    assert_eq!(
-        dropped_files("look at notes.md please"),
-        None,
-        "text stays text"
-    );
-    assert_eq!(
-        dropped_files(&format!("{sb} and more")),
-        None,
-        "a path and words is text"
-    );
-    assert_eq!(dropped_files("/no/such/file.png"), None);
-    let _ = fs::remove_dir_all(&dir);
-}
-
-// CLAUDE-16: macOS names a screenshot `Screenshot … at 9.12.18\u{202f}PM.png`. A terminal escapes
-// the spaces of a dropped path but not the narrow no-break space, so it is part of the name.
-#[test]
-fn a_dropped_macos_screenshot_is_one_file() {
-    let dir =
-        test_folder::own(env::temp_dir().join(format!("zendo-drop-nbsp-{}", test_folder::tag())));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    let shot = dir.join("Screenshot 2026-11-14 at 9.12.18\u{202f}PM.png");
-    fs::write(&shot, b"png").unwrap();
-    let escaped = shot.display().to_string().replace(' ', "\\ ");
-    assert_eq!(
-        dropped_files(&escaped),
-        Some(vec![shot.clone()]),
-        "escaped spaces, a narrow no-break space"
-    );
-    assert_eq!(
-        dropped_files(&format!("{escaped} ")),
-        Some(vec![shot.clone()]),
-        "with the space a terminal adds"
-    );
-    let _ = fs::remove_dir_all(&dir);
-}
+use std::iter;
 
 #[test]
 fn selection_stays_inside_its_panel() {

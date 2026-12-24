@@ -1,8 +1,8 @@
-//! Text: markdown rendering, code highlighting, the editor, and selection with the clipboard.
+//! Text: markdown rendering, code highlighting, the editor, selection, and the OSC 52 sequence of a
+//! copy.
 pub mod align;
 pub mod answers;
 pub mod boxtable;
-pub mod clipboard;
 pub mod code;
 pub mod code_kinds;
 pub mod codex_hooks;

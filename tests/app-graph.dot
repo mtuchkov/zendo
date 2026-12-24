@@ -3083,6 +3083,10 @@ digraph app {
     "runtime::platform::budget::Budget" [label="Budget"];
     "runtime::platform::budget::Edge" [label="Edge"];
   }
+  subgraph "cluster_runtime::platform::clipboard" {
+    label="runtime::platform::clipboard";
+    "runtime::platform::clipboard::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_runtime::platform::clock" {
     label="runtime::platform::clock";
     "runtime::platform::clock::fn" [label="fn", shape=note];
@@ -4008,10 +4012,6 @@ digraph app {
     "text::boxtable::fn" [label="fn", shape=note];
     "text::boxtable::Table" [label="Table"];
     "text::boxtable::Range" [label="Range"];
-  }
-  subgraph "cluster_text::clipboard" {
-    label="text::clipboard";
-    "text::clipboard::fn" [label="fn", shape=note];
   }
   subgraph "cluster_text::code" {
     label="text::code";
@@ -12237,11 +12237,11 @@ digraph app {
   "runtime::docs::perform_docs::fn" -> "runtime::docs::perform_view::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "runtime::docs::range_read::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "runtime::docs::tab_whose::fn" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "runtime::platform::clipboard::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "runtime::platform::disk_look::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "runtime::platform::perform::Context" [label="reads"];
   "runtime::docs::perform_docs::fn" -> "runtime::platform::perform::Context" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "runtime::platform::tree_git::fn" [label="uses"];
-  "runtime::docs::perform_docs::fn" -> "text::clipboard::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "text::fnv::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "text::note_hash::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "text::shared::fn" [label="uses"];
@@ -12558,6 +12558,7 @@ digraph app {
   "runtime::platform::budget::fn" -> "runtime::platform::budget::Edge" [label="uses"];
   "runtime::platform::budget::Budget" -> "runtime::platform::budget::fn" [label="uses"];
   "runtime::platform::budget::Budget" -> "runtime::platform::budget::Calls" [label="has"];
+  "runtime::platform::clipboard::fn" -> "setup::config::paths::fn" [label="uses"];
   "runtime::platform::clock::fn" -> "core::shared::At" [label="uses"];
   "runtime::platform::digest::Digest" -> "runtime::platform::digest::fn" [label="uses"];
   "runtime::platform::digest::Minutes" -> "runtime::platform::digest::Digest" [label="has"];
@@ -12822,9 +12823,9 @@ digraph app {
   "runtime::platform::line_scan::fn" -> "text::windows::index::LineIndex" [label="uses"];
   "runtime::platform::fn" -> "core::app::new::Machine" [label="uses"];
   "runtime::platform::fn" -> "text::editor::date::DateFormat" [label="uses"];
+  "runtime::platform::perform::Context" -> "runtime::platform::clipboard::fn" [label="uses"];
   "runtime::platform::perform::Context" -> "runtime::platform::perform::fn" [label="uses"];
   "runtime::platform::perform::Context" -> "runtime::platform::placed::Placed" [label="has"];
-  "runtime::platform::perform::Context" -> "text::clipboard::fn" [label="uses"];
   "runtime::platform::perform::Context" -> "text::decor::Decor" [label="has"];
   "runtime::platform::perform::Context" -> "text::windows::fn" [label="uses"];
   "runtime::platform::perform::fn" -> "core::agent::agent_log::Msg" [label="uses"];
@@ -12863,12 +12864,12 @@ digraph app {
   "runtime::platform::perform::fn" -> "runtime::docs::perform_view::fn" [label="uses"];
   "runtime::platform::perform::fn" -> "runtime::docs::tree_git_base::fn" [label="uses"];
   "runtime::platform::perform::fn" -> "runtime::machine::perform_settings::fn" [label="uses"];
+  "runtime::platform::perform::fn" -> "runtime::platform::clipboard::fn" [label="uses"];
   "runtime::platform::perform::fn" -> "runtime::platform::perform::Context" [label="reads"];
   "runtime::platform::perform::fn" -> "runtime::platform::perform::Context" [label="uses"];
   "runtime::platform::perform::fn" -> "runtime::screen::perform_fonts::fn" [label="uses"];
   "runtime::platform::perform::fn" -> "setup::logs::fn" [label="uses"];
   "runtime::platform::perform::fn" -> "setup::state::fn" [label="uses"];
-  "runtime::platform::perform::fn" -> "text::clipboard::fn" [label="uses"];
   "runtime::platform::perform::fn" -> "text::zendo_dir::fn" [label="uses"];
   "runtime::platform::services::Services" -> "agent::fn" [label="uses"];
   "runtime::platform::services::Services" -> "agent::AgentHandle" [label="has"];
@@ -14546,7 +14547,6 @@ digraph app {
   "text::boxtable::fn" -> "text::boxtable::Table" [label="uses"];
   "text::boxtable::fn" -> "text::boxtable::Range" [label="uses"];
   "text::boxtable::Range" -> "text::boxtable::fn" [label="uses"];
-  "text::clipboard::fn" -> "setup::config::paths::fn" [label="uses"];
   "text::code::themed::fn" -> "core::shared::theme::Theme" [label="uses"];
   "text::code::themed::fn" -> "text::code::fn" [label="uses"];
   "text::code::themed::fn" -> "text::markdown::Rendered" [label="reads"];

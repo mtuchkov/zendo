@@ -3,6 +3,7 @@
 pub(super) mod abort;
 pub mod block_sum;
 pub mod budget;
+pub(crate) mod clipboard;
 pub mod clock;
 pub mod digest;
 pub mod disk_look;

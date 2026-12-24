@@ -1,4 +1,5 @@
-//! Mouse selection that stays inside one panel; the clipboard is in `clipboard.rs`.
+//! Mouse selection that stays inside one panel; a copy goes to the terminal in `osc52.rs`, and to
+//! the system in `runtime::platform::clipboard`.
 
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::KeyModifiers;
@@ -7,7 +8,6 @@ use ratatui::style::Color;
 use unicode_width::UnicodeWidthStr;
 
 use super::boxtable;
-pub use super::clipboard::{dropped_files, open_outside, paste, paste_image};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Region {
