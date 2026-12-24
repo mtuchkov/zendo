@@ -2,8 +2,8 @@
 //! queue; and the first question of a tab that leaves its thread.
 use super::{Item, Msg, Out, Outgoing, Thread, Threads, ask};
 use crate::core::shared::Items;
-use std::iter;
 use std::time::Instant;
+use std::{iter, mem};
 
 /// The life of a thread at the time `now`: it goes, starts again, opens, ends a late turn; its
 /// queue.
@@ -29,7 +29,7 @@ pub(super) fn life(threads: &mut Threads, msg: Msg, now: Instant) -> Vec<Out> {
         Msg::TakeQueue(key) => {
             let queue: Vec<_> = threads
                 .get_mut(&key)
-                .map(|t| t.queue.drain(..).collect())
+                .map(|t| mem::take(&mut t.queue))
                 .unwrap_or_default();
             if queue.is_empty() {
                 return Vec::new();
