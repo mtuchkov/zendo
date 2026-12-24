@@ -307,3 +307,22 @@ fn a_question_of_a_seen_fork_does_not_blink() {
         "the user sees the fork"
     );
 }
+
+// ATTN-4, ATTN-13, seam 5 (steps 3, 5): a tick ends no blink that the user does not see: a slot
+// away from the screen and a hidden fork keep their blinks and their starts.
+#[test]
+fn a_tick_keeps_the_blinks_that_the_user_does_not_see() {
+    let (mut app, fork) = with_fork(1);
+    assert!(
+        !sees(&app, 2) && !sees_fork(&app, fork),
+        "the user sees neither"
+    );
+    step(&mut app, |app, cmds| turn_ended(app, cmds, 2));
+    fork_answer_ends(&mut app, fork);
+    let attention = app.sound.attention();
+    let since = (attention.since(2), attention.fork_since(fork));
+    assert!(since.0.is_some() && since.1.is_some(), "both blink");
+    step(&mut app, attention_tick);
+    let attention = app.sound.attention();
+    assert_eq!((attention.since(2), attention.fork_since(fork)), since);
+}

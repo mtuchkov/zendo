@@ -210,6 +210,31 @@ async fn an_own_answer_goes_to_the_agent() {
     let _ = fs::remove_dir_all(&root);
 }
 
+// ACT-4, seam 5 (step 10): the arrows pick a choice only from an empty input; with typed text they
+// stay in the input, and the choice does not move.
+#[tokio::test]
+async fn the_arrows_in_a_typed_input_leave_the_choice() {
+    use zendo::keys::KeyCode;
+    let root = repo("act-arrows-typed", &[]);
+    let mut a = app(&root);
+    a.open_panel();
+    a.focus_on(Focus::Claude);
+    typ(&mut a, "ask me");
+    key(&mut a, KeyCode::Enter);
+    until(&mut a, "a question of the agent", |a| {
+        query::agent(a)
+            .threads()
+            .get(&session_key(0))
+            .is_some_and(|t| t.asking().is_some())
+    })
+    .await;
+    typ(&mut a, "maybe");
+    key(&mut a, KeyCode::Down);
+    let s = screen(&mut a);
+    assert!(s.contains("● Yes") && s.contains("○ No"), "{s}");
+    let _ = fs::remove_dir_all(&root);
+}
+
 // ACT-4, ACT-5: a question of the agent whose turn ended waits no more: the chat shows it with no
 // answer, and the text that the user sends then is a new question, not an answer to it.
 #[tokio::test]
