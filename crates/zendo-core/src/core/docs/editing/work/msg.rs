@@ -63,8 +63,8 @@ pub enum Msg {
     /// left, and starts one for the note on screen (WORK-1). A step of a test with no key
     /// (decision D3 of #188).
     SyncVisit,
-    /// The visit follows the note on screen, `here`: the same note keeps its visit; another one ends
-    /// it, which tells what counted, and starts a new one (WORK-1).
+    /// The visit follows the note on screen, `here`: the same note keeps its visit; another one
+    /// ends it, which tells what counted, and starts a new one (WORK-1).
     Follow(Option<PathBuf>),
     VisitMoved {
         old: PathBuf,
@@ -89,8 +89,8 @@ fn rev(commit: Base, chosen: Option<String>) -> Option<Rev> {
 }
 
 impl Msg {
-    /// Ask for the diff of the delta pane: the input `key` of `path` at `width`, with the base `old`
-    /// named `label` and the text of the note `new` (ASYNC-4).
+    /// Ask for the diff of the delta pane: the input `key` of `path` at `width`, with the base
+    /// `old` named `label` and the text of the note `new` (ASYNC-4).
     pub(in crate::core::docs) fn ask_diff(
         (key, path, width): (u64, PathBuf, usize),
         label: String,

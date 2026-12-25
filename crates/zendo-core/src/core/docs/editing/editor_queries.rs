@@ -1,7 +1,8 @@
-//! What the root asks of the docs group, which asks the editing group, about the editor in front, to decide: plain answers, so that
-//! the root reads no type of the editor and no reader of it (COMP-2, VIEW-1, #290). The editor
-//! answers each from its own model; the decisions are messages of the editor. Each answer that has a
-//! form for one pass is that form for the pass in front (`editor_pass_queries.rs`).
+//! What the root asks of the docs group, which asks the editing group, about the editor in front,
+//! to decide: plain answers, so that the root reads no type of the editor and no reader of it
+//! (COMP-2, VIEW-1, #290). The editor answers each from its own model; the decisions are messages
+//! of the editor. Each answer that has a form for one pass is that form for the pass in front
+//! (`editor_pass_queries.rs`).
 use super::Editing;
 use super::editor::Pass;
 use crate::core::shared::state::LastDoc;

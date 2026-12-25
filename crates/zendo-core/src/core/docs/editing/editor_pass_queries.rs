@@ -1,7 +1,7 @@
-//! What the root asks of the docs group, which asks the editing group, about the editor that one pass of the frame looks at
-//! (COMP-2, FLOAT-8, #290): while a float is open, the screen pass looks at the note pane behind it
-//! and the front at the float. Plain answers, so that the root reads no type of the editor; the
-//! editor answers each from its own model.
+//! What the root asks of the docs group, which asks the editing group, about the editor that one
+//! pass of the frame looks at (COMP-2, FLOAT-8, #290): while a float is open, the screen pass looks
+//! at the note pane behind it and the front at the float. Plain answers, so that the root reads no
+//! type of the editor; the editor answers each from its own model.
 use super::Editing;
 use super::editor::Pass;
 use crate::core::shared::doc_facts::{CodeRun, Save};
@@ -86,8 +86,8 @@ impl Editing {
         self.writer.last_edit_in(pass)
     }
 
-    /// The state of the save of the editor of the pass: a change that no save wrote, the time of the
-    /// last save of this run, and whether the text has a file.
+    /// The state of the save of the editor of the pass: a change that no save wrote, the time of
+    /// the last save of this run, and whether the text has a file.
     pub(in crate::core::docs) fn save_in(&self, pass: Pass) -> Save {
         self.writer.save_in(pass)
     }

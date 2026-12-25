@@ -32,7 +32,8 @@ pub struct Tabs {
     whose: whose::Classes,
 }
 
-/// A message of the tabs of the agent sessions, which the editing group routes (`editing::tabs_feed`).
+/// A message of the tabs of the agent sessions, which the editing group routes
+/// (`editing::tabs_feed`).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Msg {
     /// A message of the tabs of agent session `session`; a session with no tabs gets them.

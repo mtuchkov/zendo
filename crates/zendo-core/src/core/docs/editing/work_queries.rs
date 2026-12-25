@@ -1,7 +1,8 @@
-//! What the root asks of the docs group, which asks the editing group, about the work, so that the root reads the work only
-//! through the group and names no field of its view (COMP-2, VIEW-1). Most are plain answers;
-//! the rows of a recap are no fact, but what the head of a note draws (VIEW-4), and the count of
-//! the laid recaps is for the tests (BUDGET-1). The decisions are messages of the work.
+//! What the root asks of the docs group, which asks the editing group, about the work, so that the
+//! root reads the work only through the group and names no field of its view (COMP-2, VIEW-1). Most
+//! are plain answers; the rows of a recap are no fact, but what the head of a note draws (VIEW-4),
+//! and the count of the laid recaps is for the tests (BUDGET-1). The decisions are messages of the
+//! work.
 use super::Editing;
 use crate::core::shared::theme::Theme;
 #[cfg(test)]

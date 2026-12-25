@@ -146,7 +146,8 @@ impl Msg {
         Msg::Navigation(navigation::Msg::tree_own_moves(path))
     }
 
-    /// The user chose the base `name` of the worktree changed view of the checkout `dir` (FILES-93).
+    /// The user chose the base `name` of the worktree changed view of the checkout `dir`
+    /// (FILES-93).
     pub fn tree_set_base(dir: PathBuf, name: String) -> Msg {
         Msg::Navigation(navigation::Msg::tree_set_base(dir, name))
     }

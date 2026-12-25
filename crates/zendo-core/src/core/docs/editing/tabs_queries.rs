@@ -1,6 +1,7 @@
-//! What the root reads of the tabs of the agent sessions through the docs group and the editing group, as plain values, and the probe of a
-//! change of the tabs (TABS-3, TABS-8, TABS-13, HIST-1, TABS-21, TABS-22): the group holds the
-//! tabs and decides on them; the root names no model of the tabs (PILLAR-4, step S6).
+//! What the root reads of the tabs of the agent sessions through the docs group and the editing
+//! group, as plain values, and the probe of a change of the tabs (TABS-3, TABS-8, TABS-13, HIST-1,
+//! TABS-21, TABS-22): the group holds the tabs and decides on them; the root names no model of the
+//! tabs (PILLAR-4, step S6).
 use super::{Editing, Msg, tabs};
 use crate::core::shared::Ticket;
 use crate::core::shared::saved_tabs::Saved;

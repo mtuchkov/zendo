@@ -1,6 +1,7 @@
-//! What the root asks of the docs group, which asks the editing group, about the map between the rows of read mode and the source
-//! lines (COMP-2, NOTE-28, #290): plain answers, so that the root reads no rows of the editor. The
-//! rows are the ones of the key that the root makes; the editor answers each from its own model.
+//! What the root asks of the docs group, which asks the editing group, about the map between the
+//! rows of read mode and the source lines (COMP-2, NOTE-28, #290): plain answers, so that the root
+//! reads no rows of the editor. The rows are the ones of the key that the root makes; the editor
+//! answers each from its own model.
 use super::Editing;
 use super::editor::Pass;
 use std::path::Path;
