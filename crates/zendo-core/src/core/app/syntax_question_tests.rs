@@ -220,7 +220,7 @@ fn yes_opens_a_chat_with_the_syntax_instructions() {
     found(&mut app, &["proto"]);
     let mut cmds = press(&mut app, "yes");
     assert!(!app.syntaxes.asking());
-    assert!(app.agent.view().shown(), "the chat shows");
+    assert!(app.agent.chat_shown(), "the chat shows");
     let ticket = cmds.iter().find_map(|c| {
         if let Cmd::Agent(agent::Cmd::Forks(ForkCmd::Dirty { ticket, .. })) = c {
             Some(*ticket)

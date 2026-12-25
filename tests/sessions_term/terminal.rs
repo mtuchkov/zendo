@@ -43,14 +43,15 @@ fn answer(a: &mut App, command: &str) {
     draw(a, 120, 40);
     key(a, KeyCode::End);
     draw(a, 120, 40);
-    let row = query::agent(a)
-        .view()
-        .rows(query::agent(a).threads())
-        .blocks_in(0..usize::MAX)
-        .last()
-        .expect("a shell block")
-        .0
-        + 1;
+    // The last row of the transcript that is in a shell block: the last block is under it.
+    let rows = query::agent(a).transcript_rows();
+    let row = (0..rows)
+        .rev()
+        .find(|&row| {
+            a.agent_msg(agent::Msg::view_place(row, 0));
+            query::agent(a).transcript_block().is_some()
+        })
+        .expect("a shell block");
     a.agent_msg(agent::Msg::view_place(row, 0));
 }
 

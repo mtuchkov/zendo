@@ -293,10 +293,9 @@ async fn enter_in_the_transcript_opens_the_link() {
     a.tick();
     draw(&mut a, 160, 40);
     a.focus_on(Focus::Claude);
-    let rows = query::agent(&a)
-        .view()
-        .rows(query::agent(&a).threads())
-        .texts();
+    let rows = (0..query::agent(&a).transcript_rows())
+        .map(|r| query::agent(&a).transcript_row(r))
+        .collect::<Vec<_>>();
     let row = |t: &str| rows.iter().position(|r| r.contains(t)).expect("the row");
     let (plain, link) = (row("first words"), row("src/a.rs:30"));
     let col = rows[link].find("src/a.rs").unwrap() + 2;
@@ -309,10 +308,7 @@ async fn enter_in_the_transcript_opens_the_link() {
     a.agent_msg(AgentMsg::view_focus(true));
     a.agent_msg(AgentMsg::view_place(plain, 1));
     key(&mut a, KeyCode::Enter);
-    assert!(
-        !query::agent(&a).view().transcript().on(),
-        "back to the input"
-    );
+    assert!(!query::agent(&a).transcript_on(), "back to the input");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -869,8 +865,7 @@ async fn a_ctrl_release_after_the_wheel_in_a_drag_copies_and_opens_nothing() {
         bar.contains("MOUSE SELECTION"),
         "a drag that the wheel scrolled selects: {bar}"
     );
-    let t = query::agent(&a).view().transcript();
-    let shows = t.text(&query::agent(&a).view().rows(query::agent(&a).threads()));
+    let shows = query::agent(&a).transcript_text();
     assert!(
         shows.contains("link 54"),
         "the rows that the wheel showed are selected: {shows:?}"
@@ -933,7 +928,7 @@ async fn the_wheel_ends_a_ctrl_click_and_the_release_opens_nothing() {
         flash(&a)
     );
     assert_eq!(
-        (a.clip(), query::agent(&a).view().transcript().selection()),
+        (a.clip(), query::agent(&a).transcript_selection()),
         (None, None),
         "nothing is copied or stays selected"
     );

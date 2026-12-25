@@ -500,7 +500,7 @@ async fn pane_keys_do_nothing_in_the_float() {
     );
     assert_eq!(
         (
-            query::agent(&a).view().shown(),
+            query::agent(&a).chat_shown(),
             query::state(&a).tree,
             query::docs(&a).work_view().open,
             query::agent(&a).pane_slot()

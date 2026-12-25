@@ -43,6 +43,21 @@ impl Agent {
         self.view.text(&self.threads)
     }
 
+    /// The number of the rows of the transcript in the last fit (VIEW-4).
+    pub fn transcript_rows(&self) -> usize {
+        self.view.rows(&self.threads).len()
+    }
+
+    /// The text of the row `row` of the transcript in the last fit (PANES-50).
+    pub fn transcript_row(&self, row: usize) -> String {
+        self.view.row_text(&self.threads, row)
+    }
+
+    /// The ends of the selection of the transcript, each a row and a char (PANES-50).
+    pub fn transcript_selection(&self) -> Option<((usize, usize), (usize, usize))> {
+        self.view.selection()
+    }
+
     /// The shell block under the cursor of the transcript, in the rows of the last fit (TERM-11).
     pub fn transcript_block(&self) -> Option<String> {
         self.view.block(&self.threads)

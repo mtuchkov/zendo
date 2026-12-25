@@ -153,7 +153,7 @@ fn click_rounds(a: &mut App, w: u16) -> Vec<String> {
             .iter()
             .position(|r| r.contains("paragraph"))
             .expect("a row with text");
-        let guesses_before = query::agent(a).view().rows(query::agent(a).threads()).len();
+        let guesses_before = query::agent(a).transcript_rows();
         // The loop draws again with no message (VIEW-10): a frame of an animation.
         let _ = loop_draw(a, clock::now(), w, 40);
         mouse_at(
@@ -227,23 +227,16 @@ fn mouse_at(a: &mut App, kind: MouseEventKind, column: u16, row: u16) {
 
 /// The text of the row `below` rows under the cursor of the transcript.
 fn cursor_row(a: &App, below: usize) -> String {
-    let t = query::agent(a).view().transcript();
-    t.row_text(
-        t.cursor().0 + below,
-        &query::agent(a).view().rows(query::agent(a).threads()),
-    )
+    let agent = query::agent(a);
+    agent.transcript_row(agent.transcript_cursor().0 + below)
 }
 
 /// The text of each row of the selection of the transcript, without its trailing blanks.
 fn selected_rows(a: &App) -> Option<Vec<String>> {
-    let t = query::agent(a).view().transcript();
-    t.selection().map(|((r1, _), (r2, _))| {
+    let agent = query::agent(a);
+    agent.transcript_selection().map(|((r1, _), (r2, _))| {
         (r1..=r2)
-            .map(|r| {
-                t.row_text(r, &query::agent(a).view().rows(query::agent(a).threads()))
-                    .trim_end()
-                    .to_string()
-            })
+            .map(|r| agent.transcript_row(r).trim_end().to_string())
             .collect()
     })
 }
@@ -271,15 +264,9 @@ fn a_frame_leaves_the_rows_of_the_transcript_of_the_model() {
         )
     });
     a.send_at(Msg::Tick, at);
-    let before = query::agent(&a)
-        .view()
-        .rows(query::agent(&a).threads())
-        .len();
+    let before = query::agent(&a).transcript_rows();
     let _ = loop_draw(&mut a, at, 140, 40);
-    let after_one = query::agent(&a)
-        .view()
-        .rows(query::agent(&a).threads())
-        .len();
+    let after_one = query::agent(&a).transcript_rows();
     let _ = fs::remove_dir_all(&root);
     assert_eq!(
         before, after_one,
@@ -386,12 +373,9 @@ async fn the_cursor_keeps_its_text_after_the_key_of_the_tree() {
     (0..3).for_each(|_| act(&mut a, Pane::Transcript, "up"));
     let cursor = |a: &App| format!("{}|{}", cursor_row(a, 0), cursor_row(a, 1));
     let before = cursor(&a);
-    let len = query::agent(&a)
-        .view()
-        .rows(query::agent(&a).threads())
-        .len();
+    let len = query::agent(&a).transcript_rows();
     act(&mut a, Pane::Global, "toggle_tree");
-    assert!(query::agent(&a).view().transcript().on() && query::focus(&a) == Focus::Tree);
+    assert!(query::agent(&a).transcript_on() && query::focus(&a) == Focus::Tree);
     let mut moved = Vec::new();
     for cycle in 0..60 {
         a.send(Msg::Tick);
@@ -406,10 +390,7 @@ async fn the_cursor_keeps_its_text_after_the_key_of_the_tree() {
             moved.push(format!("cycle {cycle}: {:?}", cursor(&a)));
         }
     }
-    let now = query::agent(&a)
-        .view()
-        .rows(query::agent(&a).threads())
-        .len();
+    let now = query::agent(&a).transcript_rows();
     let _ = fs::remove_dir_all(&root);
     assert!(len != now, "the counts arrived: {len} rows, then {now}");
     assert!(

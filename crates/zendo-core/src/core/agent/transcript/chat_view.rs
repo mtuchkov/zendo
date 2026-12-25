@@ -69,10 +69,6 @@ impl ChatView {
         self.shown
     }
 
-    pub fn transcript(&self) -> &Transcript {
-        &self.transcript
-    }
-
     /// The transcript, for the tests of the view and of its rows.
     #[cfg(test)]
     fn transcript_mut(&mut self) -> &mut Transcript {
@@ -81,11 +77,6 @@ impl ChatView {
 
     pub fn pinned(&self) -> Option<&str> {
         self.pinned.as_deref()
-    }
-
-    /// The rows after the items of the thread of the chat pane at the last fit.
-    pub fn after(&self) -> &[Row] {
-        &self.live.after
     }
 
     /// The rows of the transcript at the last fit, which the cursor reads: frozen, or the rows of

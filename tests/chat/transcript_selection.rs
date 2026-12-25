@@ -258,10 +258,7 @@ async fn new_output_waits_below_a_selection() {
         selected.starts_with("row 35") && selected.ends_with("row"),
         "{selected}"
     );
-    let frozen = query::agent(&a)
-        .view()
-        .rows(query::agent(&a).threads())
-        .len();
+    let frozen = query::agent(&a).transcript_rows();
     let k = info::key(&a);
     until(&mut a, "the end of the turn with an answer", |a| {
         query::agent(a).threads().get(&k).is_some_and(|t| {
@@ -290,10 +287,7 @@ async fn new_output_waits_below_a_selection() {
 
 /// The text of the selection of the transcript.
 fn selection_text(a: &App) -> String {
-    query::agent(a)
-        .view()
-        .transcript()
-        .text(&query::agent(a).view().rows(query::agent(a).threads()))
+    query::agent(a).transcript_text()
 }
 
 /// `End` takes in the new rows below the `frozen` rows: the cursor goes to the last row with text,
@@ -301,23 +295,22 @@ fn selection_text(a: &App) -> String {
 fn end_takes_in_the_new_rows(a: &mut App, frozen: usize) {
     key(a, KeyCode::End);
     draw(a, 140, 30);
-    let (tr, rows) = (
-        query::agent(a).view().transcript(),
-        query::agent(a).view().rows(query::agent(a).threads()),
-    );
+    let agent = query::agent(a);
+    let rows: Vec<String> = (0..agent.transcript_rows())
+        .map(|r| agent.transcript_row(r))
+        .collect();
     let end = rows
-        .texts()
         .iter()
         .rposition(|r| !r.trim().is_empty())
         .expect("rows with text");
     assert!(rows.len() > frozen, "the new rows are in the transcript");
     assert_eq!(
-        tr.cursor(),
+        agent.transcript_cursor(),
         (end, 0),
         "the cursor is on the last row with text"
     );
     assert!(
-        tr.text(&rows).starts_with("row 35"),
+        agent.transcript_text().starts_with("row 35"),
         "the selection keeps its start"
     );
 }
@@ -346,7 +339,7 @@ fn the_wheel_reaches_the_top_of_a_long_message_while_the_transcript_has_the_keys
     mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x + 2, y);
     mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 2, y);
     assert!(
-        query::agent(&a).view().transcript().on(),
+        query::agent(&a).transcript_on(),
         "the click gives the transcript the keys"
     );
     // The turns of the wheel are a fast run, 1 ms apart on the clock of the model, also on a
@@ -425,10 +418,7 @@ fn the_wheel_during_a_drag_keeps_the_selection_that_shows() {
     mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x + 3, y46);
     mouse(&mut a, MouseEventKind::ScrollUp, x + 3, y46);
     draw(&mut a, 140, 30);
-    let shows = query::agent(&a)
-        .view()
-        .transcript()
-        .text(&query::agent(&a).view().rows(query::agent(&a).threads()));
+    let shows = query::agent(&a).transcript_text();
     assert!(
         shows.contains("row 45") && shows.ends_with("row 48"),
         "the selection grows to the rows under the pointer: {shows:?}"
@@ -444,10 +434,11 @@ fn the_wheel_during_a_drag_keeps_the_selection_that_shows() {
 
 /// The selection of the transcript: its text, or none when its ends are one char (PANES-50).
 fn selected(a: &App) -> Option<String> {
-    let t = query::agent(a).view().transcript();
-    t.selection()
+    let agent = query::agent(a);
+    agent
+        .transcript_selection()
         .filter(|(from, to)| from != to)
-        .map(|_| t.text(&query::agent(a).view().rows(query::agent(a).threads())))
+        .map(|_| agent.transcript_text())
 }
 
 /// The status bar shows the mouse selection (PANES-45).
@@ -555,7 +546,7 @@ fn a_drag_back_to_the_char_of_the_press_leaves_no_selection() {
     mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 5, y);
     assert_eq!(a.clip(), None, "the release copies nothing");
     assert_eq!(
-        query::agent(&a).view().transcript().selection(),
+        query::agent(&a).transcript_selection(),
         None,
         "nothing stays selected"
     );
@@ -576,13 +567,13 @@ fn the_wheel_after_a_drag_back_to_the_char_of_the_press_selects_nothing() {
     mouse(&mut a, MouseEventKind::ScrollUp, x + 5, y);
     draw(&mut a, 140, 30);
     assert_eq!(
-        query::agent(&a).view().transcript().selection(),
+        query::agent(&a).transcript_selection(),
         None,
         "no selection grows with the wheel"
     );
     mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 5, y);
     assert_eq!(
-        (a.clip(), query::agent(&a).view().transcript().selection()),
+        (a.clip(), query::agent(&a).transcript_selection()),
         (None, None),
         "the release copies and selects nothing"
     );

@@ -7,7 +7,6 @@ use crate::core::agent::board_link::BoardLink;
 use crate::core::agent::jobs::Jobs;
 use crate::core::agent::side_chats::SideChats;
 use crate::core::agent::titles::Titles;
-use crate::core::agent::transcript::ChatView;
 use crate::core::agent::{meta, names};
 use std::time::Instant;
 
@@ -138,11 +137,6 @@ impl Agent {
     /// The chat threads: their items, turns and queues.
     pub fn threads(&self) -> &Threads {
         &self.threads
-    }
-
-    /// The view of the chat pane.
-    pub fn view(&self) -> &ChatView {
-        &self.view
     }
 
     /// The message board between the sessions.

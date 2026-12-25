@@ -298,7 +298,7 @@ async fn tab_goes_to_the_transcript_to_select_copy_and_add() {
     draw(&mut a, 160, 30);
     key(&mut a, KeyCode::Tab);
     assert!(
-        query::agent(&a).view().transcript().on() && query::focus(&a) == Focus::Claude,
+        query::agent(&a).transcript_on() && query::focus(&a) == Focus::Claude,
         "tab: the transcript"
     );
     let bar = draw(&mut a, 160, 30)
@@ -315,7 +315,7 @@ async fn tab_goes_to_the_transcript_to_select_copy_and_add() {
     a.take_clip();
     let alt_shift = KeyModifiers::ALT | KeyModifiers::SHIFT;
     let row = cursor_row(&a);
-    let at = query::agent(&a).view().transcript().cursor().0;
+    let at = query::agent(&a).transcript_cursor().0;
     a.agent_msg(agent::Msg::view_place(
         at,
         row[..row.find("what").unwrap()].chars().count(),
@@ -336,19 +336,13 @@ async fn tab_goes_to_the_transcript_to_select_copy_and_add() {
     );
     the_chip_of_the_chat_has_its_own_color(&mut a);
     key(&mut a, KeyCode::Esc);
-    assert!(
-        !query::agent(&a).view().transcript().on(),
-        "esc: back to the input"
-    );
+    assert!(!query::agent(&a).transcript_on(), "esc: back to the input");
     let _ = fs::remove_dir_all(&root);
 }
 
 /// The text of the row of the cursor of the transcript.
 fn cursor_row(a: &App) -> String {
-    query::agent(a).view().transcript().row_text(
-        query::agent(a).view().transcript().cursor().0,
-        &query::agent(a).view().rows(query::agent(a).threads()),
-    )
+    query::agent(a).transcript_row(query::agent(a).transcript_cursor().0)
 }
 
 /// A chip of the chat on the screen has its own color (CLAUDE-41).
@@ -433,7 +427,7 @@ async fn five_agent_sessions_with_f6_to_f10_and_alt_bracket() {
         (2, "(chat 3)".to_string())
     );
     assert!(
-        query::agent(&a).view().shown()
+        query::agent(&a).chat_shown()
             && query::agent(&a)
                 .threads()
                 .get("(chat 3)")
@@ -526,10 +520,10 @@ async fn edit_is_applied_without_a_question() {
         "the edit is in the file: {text}"
     );
     draw(&mut a, 160, 50);
-    let chat = query::agent(&a)
-        .view()
-        .rows(query::agent(&a).threads())
-        .texts()
+    let agent = query::agent(&a);
+    let chat = (0..agent.transcript_rows())
+        .map(|r| agent.transcript_row(r))
+        .collect::<Vec<_>>()
         .join("\n");
     assert!(
         !chat.contains("WHEN the mock agent") && !chat.contains("discard"),
@@ -541,7 +535,7 @@ async fn edit_is_applied_without_a_question() {
 /// Where the keys go: the chat input, its transcript, or another pane.
 fn place(a: &App) -> &'static str {
     match query::focus(a) {
-        Focus::Claude if query::agent(a).view().transcript().on() => "transcript",
+        Focus::Claude if query::agent(a).transcript_on() => "transcript",
         Focus::Claude => "chat",
         Focus::Note => "note",
         Focus::Delta => "delta",

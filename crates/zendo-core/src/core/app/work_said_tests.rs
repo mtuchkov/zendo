@@ -216,9 +216,9 @@ fn the_changes_of_the_note_reach_the_chat_through_the_docs_group() {
         app.status.view().said.as_deref(),
         Some("no changes to ask about")
     );
-    assert!(!app.agent.view().shown(), "no chat for no change");
+    assert!(!app.agent.chat_shown(), "no chat for no change");
     step::update(&mut app, told("-a\n+b\n"), at);
-    assert!(app.agent.view().shown(), "the chat opens with the changes");
+    assert!(app.agent.chat_shown(), "the chat opens with the changes");
 }
 
 // COMP-3, WORK-14: the Back key of the read pane closes the delta pane that is open; with the pane

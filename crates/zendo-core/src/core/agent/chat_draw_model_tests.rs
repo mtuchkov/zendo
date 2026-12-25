@@ -328,16 +328,16 @@ fn the_frame_after_an_event_lays_the_window_of_the_thread() {
 fn chat_state(app: &App) -> String {
     const H: usize = 48;
     let k = info::key(app);
-    let (view, th) = (query::agent(app).view(), &query::agent(app).threads()[&k]);
+    let (view, th) = (&query::agent(app).view, &query::agent(app).threads()[&k]);
     let rows = view.rows(query::agent(app).threads()).drawn();
-    let start = view.start_rows(&rows, H, view.transcript().on());
+    let start = view.start_rows(&rows, H, query::agent(app).transcript_on());
     let texts: Vec<Option<String>> = around(start, H).map(|r| rows.text(r)).collect();
     format!(
         "{:?} {:?} {:?} {texts:?} {} {}",
         th.laid(),
-        view.transcript().cursor(),
-        view.transcript().selection(),
-        view.transcript().on(),
+        query::agent(app).transcript_cursor(),
+        query::agent(app).transcript_selection(),
+        query::agent(app).transcript_on(),
         rows.len()
     )
 }
@@ -387,7 +387,7 @@ fn a_draw_leaves_the_model_of_the_chat_as_it_was() {
         );
     }
     assert!(
-        query::agent(&app).view().transcript().selection().is_some(),
+        query::agent(&app).transcript_selection().is_some(),
         "a selection"
     );
     (0..2).for_each(|_| key(&mut app, KeyCode::Esc, KeyModifiers::NONE));
@@ -696,12 +696,14 @@ fn running_turn_app() -> (App, At, String) {
 fn a_draw_changes_nothing_with_a_running_turn() {
     let (app, at, k) = running_turn_app();
     let state = |app: &App| {
-        let view = query::agent(app).view();
+        let view = &query::agent(app).view;
+        let rows = view.rows(query::agent(app).threads());
+        let t = theme::THEMES[0];
         format!(
             "{:?} {:?} {:?}",
-            view.after(),
+            rows.window(0..rows.len(), |row| row.line(&t)).lines,
             query::agent(app).threads()[&k].laid(),
-            view.rows(query::agent(app).threads()).texts()
+            rows.texts()
         )
     };
     let before = state(&app);
@@ -789,7 +791,7 @@ fn a_copy_of_the_agent_line_has_the_name_of_its_key() {
     let view = |app: &mut App, msg| drop(agent_in(app).update(msg, at));
     view(&mut app, core_agent::Msg::view_focus(true));
     let texts = query::agent(&app)
-        .view()
+        .view
         .rows(query::agent(&app).threads())
         .texts();
     let row = texts
@@ -806,12 +808,8 @@ fn a_copy_of_the_agent_line_has_the_name_of_its_key() {
         selection::transcript_text(&mut app).contains(&line),
         "the copy"
     );
-    let tr = query::agent(&app).view().transcript();
     assert_eq!(
-        tr.row_text(
-            row,
-            &query::agent(&app).view().rows(query::agent(&app).threads())
-        ),
+        query::agent(&app).transcript_row(row),
         line,
         "the row that the cursor reads"
     );

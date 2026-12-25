@@ -78,8 +78,8 @@ fn laid_after(
 }
 
 fn pane_rows(g: &mut Agent, facts: AfterFacts, at: Instant) -> Vec<Row> {
-    g.update(Msg::lay_after(KEY.into(), 90, facts), times::at(at));
-    g.view.after().to_vec()
+    let known = g.known(facts.slot);
+    after_rows(g.threads.get(KEY), &facts, (90, at, true), known).0
 }
 
 /// The row of the Claude Code session after the items.

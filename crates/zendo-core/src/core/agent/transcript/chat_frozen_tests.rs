@@ -57,7 +57,7 @@ fn select(t: &mut ChatView, threads: &mut Threads, (row, col): (usize, usize)) {
 }
 
 fn text(t: &ChatView, threads: &Threads) -> String {
-    t.transcript().text(&t.rows(threads))
+    t.transcript.text(&t.rows(threads))
 }
 
 // PANES-51: while the transcript has the keys, its rows stay, and new output waits below them.
@@ -171,7 +171,7 @@ fn bottom_takes_the_new_rows_and_keeps_the_selection() {
         (6, 0),
         "the new rows are in the transcript"
     );
-    assert_eq!(t.transcript().cursor(), (4, 0), "the last row with text");
+    assert_eq!(t.transcript.cursor(), (4, 0), "the last row with text");
     assert_eq!(
         text(&t, &th),
         "two\nthree\nfour\nf",
@@ -203,8 +203,8 @@ fn a_shorter_thread_starts_the_transcript_over() {
         &["one", "two", "three", "", "five", ""],
     );
     assert_eq!((shown.len(), new), (6, 0), "the rows of the other thread");
-    assert_eq!(t.transcript().cursor(), (4, 0), "the last row with text");
-    assert!(!t.transcript().selecting(), "no text is selected");
+    assert_eq!(t.transcript.cursor(), (4, 0), "the last row with text");
+    assert!(!t.transcript.selecting(), "no text is selected");
     assert_eq!(t.fit(6, 20, true), 0);
 }
 
@@ -224,8 +224,8 @@ fn a_new_width_or_a_step_freezes_the_new_rows() {
         &["one", "two", "thr", "ee", ""],
     );
     assert_eq!(shown.len(), 5, "the rows of the new width");
-    assert_eq!(t.transcript().cursor(), (3, 0));
-    assert!(!t.transcript().selecting());
+    assert_eq!(t.transcript.cursor(), (3, 0));
+    assert!(!t.transcript.selecting());
     select(&mut t, &mut th, (1, 1));
     send(&mut t, ViewMsg::Refreeze(super::Refreeze::Step), &mut th);
     let (shown, _) = view(
@@ -237,11 +237,11 @@ fn a_new_width_or_a_step_freezes_the_new_rows() {
     );
     assert_eq!(shown.len(), 6, "the step is open");
     assert_eq!(
-        t.transcript().cursor(),
+        t.transcript.cursor(),
         (1, 1),
         "the cursor stays on the step"
     );
-    assert!(!t.transcript().selecting());
+    assert!(!t.transcript.selecting());
 }
 
 // PANES-51, PANES-57, VIEW-6, BUDGET-1: a freeze shares the rows of the items with the model: it
@@ -299,7 +299,7 @@ fn a_freeze_lays_no_rows() {
         "the frozen rows of the last message"
     );
     assert_eq!(
-        t.transcript().row_text(9998, &t.rows(&th)),
+        t.transcript.row_text(9998, &t.rows(&th)),
         "message 4999",
         "the cursor reads the frozen rows"
     );

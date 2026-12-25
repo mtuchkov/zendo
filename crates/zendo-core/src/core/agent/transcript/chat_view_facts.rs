@@ -89,6 +89,16 @@ impl ChatView {
         self.transcript.text(&self.rows(threads))
     }
 
+    /// The text of the row `row` in the rows of the last fit (PANES-50).
+    pub fn row_text(&self, threads: &Threads, row: usize) -> String {
+        self.transcript.row_text(row, &self.rows(threads))
+    }
+
+    /// The ends of the selection of the transcript, each a row and a char (PANES-50).
+    pub fn selection(&self) -> Option<((usize, usize), (usize, usize))> {
+        self.transcript.selection()
+    }
+
     /// The shell block under the cursor of the transcript (TERM-11).
     pub fn block(&self, threads: &Threads) -> Option<String> {
         self.transcript.block(&self.rows(threads))

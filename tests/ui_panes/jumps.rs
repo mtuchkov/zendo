@@ -327,10 +327,9 @@ async fn a_link_to_the_open_document_from_the_transcript_focuses_the_note() {
     a.tick();
     draw(&mut a, 120, 30);
     a.focus_on(Focus::Claude);
-    let rows = query::agent(&a)
-        .view()
-        .rows(query::agent(&a).threads())
-        .texts();
+    let rows = (0..query::agent(&a).transcript_rows())
+        .map(|r| query::agent(&a).transcript_row(r))
+        .collect::<Vec<_>>();
     let row = rows
         .iter()
         .position(|r| r.contains("docs/a.md please"))

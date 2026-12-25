@@ -607,12 +607,12 @@ async fn the_ask_about_the_changes_diffs_in_a_command() {
         "the key asks for the text of the changes: {cmds:?}"
     );
     assert!(
-        !query::agent(&a).view().shown(),
+        !query::agent(&a).chat_shown(),
         "the chat waits for the answer"
     );
     a.perform_now(cmds);
     assert!(
-        query::agent(&a).view().shown(),
+        query::agent(&a).chat_shown(),
         "the chat opens with the changes"
     );
     let _ = fs::remove_dir_all(&root);

@@ -49,10 +49,9 @@ fn screen(a: &mut App) -> String {
 /// Put the transcript cursor on the row that holds `text`.
 fn cursor_on(a: &mut App, text: &str) -> usize {
     screen(a);
-    let row = query::agent(a)
-        .view()
-        .rows(query::agent(a).threads())
-        .texts()
+    let row = (0..query::agent(a).transcript_rows())
+        .map(|r| query::agent(a).transcript_row(r))
+        .collect::<Vec<_>>()
         .iter()
         .position(|r| r.contains(text))
         .expect("the row is on screen");
@@ -701,7 +700,7 @@ fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of
         core_key(core, KeyCode::Char('x'));
         core_key(core, KeyCode::Esc);
         assert!(
-            query::agent(core).view().shown() && query::focus(core) == Focus::Note,
+            query::agent(core).chat_shown() && query::focus(core) == Focus::Note,
             "the chat shows, the note pane has the keys"
         );
         core_key(core, KeyCode::Esc)
@@ -731,7 +730,7 @@ fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of
             "{name}: the read of the click is cancelled: {left:?}"
         );
         assert!(
-            !query::agent(&core).view().shown() || ["switch", "write", "float"].contains(&name),
+            !query::agent(&core).chat_shown() || ["switch", "write", "float"].contains(&name),
             "{name}: the chat is closed"
         );
         let (before, mode) = (shown_doc(&core), query::docs(&core).writer().mode());

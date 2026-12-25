@@ -5573,7 +5573,6 @@ digraph app {
   "core::agent::Agent" -> "core::agent::titles::Msg" [label="uses"];
   "core::agent::Agent" -> "core::agent::transcript::chat_view::ChatView" [label="has"];
   "core::agent::Agent" -> "core::agent::transcript::chat_view::ChatView" [label="reads"];
-  "core::agent::Agent" -> "core::agent::transcript::chat_view::ChatView" [label="uses"];
   "core::agent::Agent" -> "core::agent::transcript::rounds::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::transcript::shown::Shown" [label="reads"];
   "core::agent::Agent" -> "core::agent::transcript::shown::Shown" [label="uses"];
@@ -5895,7 +5894,6 @@ digraph app {
   "core::agent::transcript::chat_view::settle::Round" -> "core::agent::transcript::chat_view::msg::Out" [label="has"];
   "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::transcript::Transcript" [label="has"];
   "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::transcript::Transcript" [label="reads"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::transcript::Transcript" [label="uses"];
   "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::transcript::places::Places" [label="has"];
   "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::follow::fn" [label="uses"];
   "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::follow::Follow" [label="has"];
@@ -5935,7 +5933,6 @@ digraph app {
   "core::agent::transcript::chat_view::ChatView" -> "core::shared::theme::fn" [label="uses"];
   "core::agent::transcript::chat_view::ChatView" -> "core::shared::At" [label="uses"];
   "core::agent::transcript::chat_view::ChatView" -> "text::ink::Row" [label="has"];
-  "core::agent::transcript::chat_view::ChatView" -> "text::ink::Row" [label="uses"];
   "core::agent::transcript::chat_view::ChatView" -> "text::select::fn" [label="uses"];
   "core::agent::transcript::chat_view::fn" -> "core::agent::transcript::chat_view::frozen::Live" [label="reads"];
   "core::agent::transcript::chat_view::fn" -> "core::agent::transcript::chat_view::frozen::Live" [label="uses"];

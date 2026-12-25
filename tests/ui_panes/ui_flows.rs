@@ -638,7 +638,7 @@ async fn ctrl_shift_c_opens_the_chat_in_write_mode() {
     draw(&mut a, 140, 30);
     ctrl_shift(&mut a, 'c');
     let screen = draw(&mut a, 140, 30);
-    assert!(query::agent(&a).view().shown(), "the chat is open");
+    assert!(query::agent(&a).chat_shown(), "the chat is open");
     assert_eq!(query::focus(&a), Focus::Claude);
     assert!(
         screen.iter().any(|r| r.contains("The first paragraph")),
@@ -656,12 +656,12 @@ async fn ctrl_shift_c_opens_the_chat_in_write_mode() {
         "still writing"
     );
     assert!(
-        !query::agent(&a).view().shown(),
+        !query::agent(&a).chat_shown(),
         "esc with an empty input closes the chat"
     );
     ctrl(&mut a, 'g');
     assert!(
-        query::agent(&a).view().shown() && query::focus(&a) == Focus::Claude,
+        query::agent(&a).chat_shown() && query::focus(&a) == Focus::Claude,
         "ctrl-g opens it in any terminal"
     );
     let _ = fs::remove_dir_all(&root);

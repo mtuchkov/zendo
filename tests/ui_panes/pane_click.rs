@@ -188,7 +188,7 @@ fn behind(a: &App) -> String {
         query::docs(a).tree_view().sel,
         query::docs(a).library_view().current.cloned(),
         query::docs(a).writer().float().is_some(),
-        query::agent(a).view().shown(),
+        query::agent(a).chat_shown(),
         query::state(a).widths,
         query::agent(a).pane_slot()
     )

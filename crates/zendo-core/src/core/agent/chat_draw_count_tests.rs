@@ -5,6 +5,7 @@ use super::probe::{agent_text, chat_app, draw, long_app, user_text};
 use super::tests::{press, reference};
 use super::{App, Focus, Item, panel_tail, thread_after, transcript_after};
 use crate::core::agent::TranscriptMsg;
+use crate::core::agent::transcript::ViewMsg;
 use crate::core::agent::transcript::laid::COUNT_BYTES;
 use crate::core::agent::transcript::update as transcript_update;
 use crate::core::app::new::tests as app_tests;
@@ -46,10 +47,10 @@ fn drawn(app: &App, at: At) -> (Vec<String>, usize, usize) {
     let hold = transcript_holds(app);
     let (rows, new) =
         query::agent(app)
-            .view()
+            .view
             .drawn((&key, w), hold, query::agent(app).threads(), at);
     let start = query::agent(app)
-        .view()
+        .view
         .start_rows(&rows, h, hold)
         .min(rows.len());
     (
@@ -87,15 +88,25 @@ fn whole(app: &App, at: At) -> Vec<String> {
 /// The items whose count of rows is a guess in the rows of the transcript of the last fit.
 fn guesses(app: &App) -> usize {
     query::agent(app)
-        .view()
+        .view
         .rows(query::agent(app).threads())
         .guesses()
 }
 
 /// The rows of the transcript of the last fit.
+/// No step is under the cursor of the transcript: the view tells no step to open of the thread of
+/// the chat (INTER-2).
+fn off_step(app: &mut App) -> bool {
+    let key = info::key(app);
+    let g = agent_in(app);
+    g.view
+        .update(ViewMsg::ToggleStep(key), &g.threads)
+        .is_empty()
+}
+
 fn rows_len(app: &App) -> usize {
     query::agent(app)
-        .view()
+        .view
         .rows(query::agent(app).threads())
         .len()
 }
@@ -291,7 +302,7 @@ fn the_rows_are_those_of_the_whole_render_once_they_are_counted() {
     }
     let (want, rows, t) = (
         whole(&app, at),
-        query::agent(&app).view().rows(query::agent(&app).threads()),
+        query::agent(&app).view.rows(query::agent(&app).threads()),
         info::theme(&app),
     );
     let got: Vec<String> = rows
@@ -399,11 +410,8 @@ fn a_scrolled_view_keeps_its_rows_while_the_counts_arrive() {
 /// rows of the cursor and of the selection.
 fn page_up_selects(app: &mut App, at: At, text: impl Fn(&App) -> String) {
     for page in 0..10 {
-        let (tr, rows) = (
-            query::agent(app).view().transcript(),
-            query::agent(app).view().rows(query::agent(app).threads()),
-        );
-        let above = tr.row_text(tr.cursor().0 - 20, &rows);
+        let agent = query::agent(app);
+        let above = agent.transcript_row(agent.transcript_cursor().0 - 20);
         let before = selection::transcript_text(app);
         act(app, "page_up", at);
         assert_eq!(
@@ -431,16 +439,11 @@ fn the_cursor_and_a_selection_keep_their_text_while_the_counts_arrive() {
     press(&mut app, KeyCode::Char('x'), at);
     press(&mut app, KeyCode::Tab, at);
     assert!(
-        query::agent(&app).view().transcript().on()
-            && query::agent(&app).view().transcript().cursor().0 > 1000,
+        query::agent(&app).transcript_on() && query::agent(&app).transcript_cursor().0 > 1000,
         "the transcript has the keys, the cursor at its end"
     );
-    let text = |app: &App| {
-        query::agent(app).view().transcript().row_text(
-            query::agent(app).view().transcript().cursor().0,
-            &query::agent(app).view().rows(query::agent(app).threads()),
-        )
-    };
+    let text =
+        |app: &App| query::agent(app).transcript_row(query::agent(app).transcript_cursor().0);
     act(&mut app, "select", at);
     page_up_selects(&mut app, at, text);
     let (cursor, selected, shown) = (
@@ -496,29 +499,22 @@ fn a_jump_to_the_first_row_shows_the_rows_of_the_whole_render() {
     budget(&mut app, 0);
     press(&mut app, KeyCode::Char('x'), at);
     press(&mut app, KeyCode::Tab, at);
-    let text = |app: &App| {
-        query::agent(app).view().transcript().row_text(
-            query::agent(app).view().transcript().cursor().0,
-            &query::agent(app).view().rows(query::agent(app).threads()),
-        )
-    };
+    let text =
+        |app: &App| query::agent(app).transcript_row(query::agent(app).transcript_cursor().0);
     assert!(
-        query::agent(&app).view().transcript().cursor().0 > 1000,
+        query::agent(&app).transcript_cursor().0 > 1000,
         "the cursor at the end"
     );
     act(&mut app, "top", at);
     let want = whole(&app, at);
     assert_eq!(
-        (
-            query::agent(&app).view().transcript().cursor().0,
-            text(&app)
-        ),
+        (query::agent(&app).transcript_cursor().0, text(&app)),
         (0, want[0].clone()),
         "the first row of the thread"
     );
     for page in 0..6 {
         act(&mut app, "page_down", at);
-        let row = query::agent(&app).view().transcript().cursor().0;
+        let row = query::agent(&app).transcript_cursor().0;
         assert_eq!(
             (row, text(&app)),
             ((page + 1) * 20, want[row].clone()),
@@ -645,7 +641,7 @@ fn a_draw_with_no_message_leaves_the_sums_of_the_model() {
     press(&mut app, KeyCode::Char('x'), at);
     press(&mut app, KeyCode::PageUp, at);
     let sums = |app: &App| {
-        let rows = query::agent(app).view().rows(query::agent(app).threads());
+        let rows = query::agent(app).view.rows(query::agent(app).threads());
         let places: Vec<usize> = (0..rows.len())
             .step_by(97)
             .map(|r| rows.row_of(rows.place_of(r)))
@@ -800,25 +796,14 @@ fn on_a_run(counted: bool) -> (App, At) {
     assert_eq!(guesses(&app) > 300, !counted);
     press(&mut app, KeyCode::Tab, at);
     (0..6).for_each(|_| act(&mut app, "page_up", at));
-    while query::agent(&app)
-        .view()
-        .transcript()
-        .step_at(
-            query::agent(&app).view().transcript().cursor().0,
-            &query::agent(&app).view().rows(query::agent(&app).threads()),
-        )
-        .is_none()
-    {
+    while off_step(&mut app) {
         act(&mut app, "up", at);
     }
     (app, at)
 }
 
 fn cursor_text(app: &App) -> String {
-    query::agent(app).view().transcript().row_text(
-        query::agent(app).view().transcript().cursor().0,
-        &query::agent(app).view().rows(query::agent(app).threads()),
-    )
+    query::agent(app).transcript_row(query::agent(app).transcript_cursor().0)
 }
 
 // PANES-56 (review W45-3): `o` opens the step under the cursor and the cursor stays on its line,
@@ -856,12 +841,10 @@ fn bottom_keeps_the_start_of_the_selection_while_the_counts_arrive() {
     act(&mut app, "select", at);
     (0..2).for_each(|_| act(&mut app, "up", at));
     let anchor = |app: &App| {
-        let (tr, rows) = (
-            query::agent(app).view().transcript(),
-            query::agent(app).view().rows(query::agent(app).threads()),
-        );
-        tr.selection()
-            .map(|(a, b)| tr.row_text(a.0.max(b.0), &rows))
+        let agent = query::agent(app);
+        agent
+            .transcript_selection()
+            .map(|(a, b)| agent.transcript_row(a.0.max(b.0)))
     };
     let (start, selected) = (anchor(&app), selection::transcript_text(&mut app));
     (0..40).for_each(|_| tick(&mut app, at));
@@ -876,11 +859,10 @@ fn bottom_keeps_the_start_of_the_selection_while_the_counts_arrive() {
     let msg = core_agent::Msg::view_bottom();
     step::run(&mut app, |a, c| events::agent_msg(a, c, msg));
     tick(&mut app, at);
-    let (tr, rows) = (
-        query::agent(&app).view().transcript(),
-        query::agent(&app).view().rows(query::agent(&app).threads()),
-    );
-    let now = tr.selection().map(|(a, _)| tr.row_text(a.0, &rows));
+    let agent = query::agent(&app);
+    let now = agent
+        .transcript_selection()
+        .map(|(a, _)| agent.transcript_row(a.0));
     assert_eq!(now, start, "the row of the start of the selection");
     let text = selection::transcript_text(&mut app);
     assert!(
@@ -1073,7 +1055,7 @@ fn a_draw_settles_no_rows_that_the_model_holds() {
         };
         step::run(&mut app, |a, c| events::agent_msg(a, c, far));
         let sums = |app: &App| {
-            let rows = query::agent(app).view().rows(query::agent(app).threads());
+            let rows = query::agent(app).view.rows(query::agent(app).threads());
             (
                 rows.len(),
                 (0..rows.len())
@@ -1125,7 +1107,7 @@ fn a_stream_shows_while_the_transcript_has_the_keys() {
     tick(&mut app, at);
     let at = follow_out(&mut app, at);
     assert!(
-        query::agent(&app).view().transcript().on()
+        query::agent(&app).transcript_on()
             && screen(&app, at)
                 .0
                 .iter()
@@ -1182,7 +1164,7 @@ fn the_cursor_keeps_its_text_while_the_focus_is_away() {
         }
     }
     assert!(
-        query::agent(&app).view().transcript().on() && guesses(&app) < 300,
+        query::agent(&app).transcript_on() && guesses(&app) < 300,
         "counts arrived meanwhile: {} guesses",
         guesses(&app)
     );
@@ -1255,14 +1237,13 @@ fn the_frozen_rows_keep_the_limit_of_memory() {
         act(&mut app, "page_up", at);
         most = most.max(
             query::agent(&app)
-                .view()
+                .view
                 .rows(query::agent(&app).threads())
                 .held(),
         );
     }
     assert!(
-        rows_len(&app) > 0
-            && query::agent(&app).view().transcript().cursor().0 < rows_len(&app) - 2500,
+        rows_len(&app) > 0 && query::agent(&app).transcript_cursor().0 < rows_len(&app) - 2500,
         "the cursor read 3,000 rows"
     );
     assert!(

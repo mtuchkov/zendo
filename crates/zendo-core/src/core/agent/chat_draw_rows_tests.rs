@@ -140,7 +140,7 @@ pub(super) fn model_rows(app: &mut App, t: &Theme, w: usize, now: At) -> Rows {
     let facts = after::facts(app, editor::Pass::Front);
     agent_in(app).update(core_agent::Msg::lay_tail(k.clone(), w, facts), now);
     let rows = query::agent(app)
-        .view()
+        .view
         .tail(&k, query::agent(app).threads(), now);
     let decor = decor_of(&rows);
     let rows = rows.lit(&decor);
@@ -315,11 +315,11 @@ fn an_event_of_the_agent_leaves_the_rows_of_a_transcript_with_the_keys() {
     );
     press(&mut app, KeyCode::Tab, at);
     assert!(
-        query::agent(&app).view().transcript().on(),
+        query::agent(&app).transcript_on(),
         "the transcript has the keys"
     );
     let row = query::agent(&app)
-        .view()
+        .view
         .rows(query::agent(&app).threads())
         .texts()
         .iter()
@@ -329,16 +329,13 @@ fn an_event_of_the_agent_leaves_the_rows_of_a_transcript_with_the_keys() {
     step::run(&mut app, |a, c| events::agent_msg(a, c, place));
     press(&mut app, KeyCode::Char('v'), at);
     let state = |app: &App| {
-        let (tr, rows) = (
-            query::agent(app).view().transcript(),
-            query::agent(app).view().rows(query::agent(app).threads()),
-        );
+        let agent = query::agent(app);
         (
-            rows.len(),
-            tr.cursor(),
-            tr.selection(),
-            tr.block(&rows),
-            tr.row_text(row, &rows),
+            agent.transcript_rows(),
+            agent.transcript_cursor(),
+            agent.transcript_selection(),
+            agent.transcript_block(),
+            agent.transcript_row(row),
         )
     };
     let before = state(&app);
@@ -493,9 +490,9 @@ fn update_lays_the_window_before_the_draw() {
         let laid = query::agent(&app).threads()[&k].laid();
         let (h, rows) = (
             48,
-            query::agent(&app).view().rows(query::agent(&app).threads()),
+            query::agent(&app).view.rows(query::agent(&app).threads()),
         );
-        let start = query::agent(&app).view().start_rows(&rows, h, false);
+        let start = query::agent(&app).view.start_rows(&rows, h, false);
         assert!(
             laid.items_in(start..start + h)
                 .all(|i| laid.rows_of(i).is_some() && laid.sure(i)),

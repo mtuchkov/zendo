@@ -69,8 +69,8 @@ fn a_click_puts_the_cursor_of_the_transcript_under_the_pointer() {
     t.scroll_by(true, 30);
     assert_eq!(t.fit(100, 20, false), 50);
     send(&mut t, Msg::Click { y: 3, h: 20, x: 2 }, &mut th);
-    assert!(t.transcript().on(), "the transcript has the keys");
-    assert_eq!(t.transcript().cursor(), (53, 2));
+    assert!(t.transcript.on(), "the transcript has the keys");
+    assert_eq!(t.transcript.cursor(), (53, 2));
     assert_eq!(t.fit(100, 20, true), 50, "the view stays");
     send(
         &mut t,
@@ -82,14 +82,14 @@ fn a_click_puts_the_cursor_of_the_transcript_under_the_pointer() {
         &mut th,
     );
     assert_eq!(
-        t.transcript().cursor(),
+        t.transcript.cursor(),
         (69, 5),
         "the cursor stays in the row"
     );
     fit_rows(&mut t, &mut th, vec!["one".into(), "two".into()], 20);
     send(&mut t, Msg::Click { y: 10, h: 20, x: 0 }, &mut th);
     assert_eq!(
-        t.transcript().cursor(),
+        t.transcript.cursor(),
         (1, 0),
         "a click below a short thread goes to its last row"
     );
@@ -108,25 +108,22 @@ fn the_wheel_moves_the_view_and_the_cursor_of_the_transcript() {
         20,
     );
     send(&mut t, Msg::Click { y: 19, h: 20, x: 2 }, &mut th);
-    assert_eq!(
-        (t.transcript().cursor(), t.fit(100, 20, true)),
-        ((99, 2), 80)
-    );
+    assert_eq!((t.transcript.cursor(), t.fit(100, 20, true)), ((99, 2), 80));
     send(&mut t, Msg::Wheel { up: true, n: 3 }, &mut th);
     assert_eq!(
-        (t.transcript().cursor(), t.fit(100, 20, true)),
+        (t.transcript.cursor(), t.fit(100, 20, true)),
         ((96, 2), 77),
         "the cursor keeps its row on the screen"
     );
     (0..40).for_each(|_| drop(send(&mut t, Msg::Wheel { up: true, n: 3 }, &mut th)));
     assert_eq!(
-        (t.transcript().cursor().0, t.fit(100, 20, true)),
+        (t.transcript.cursor().0, t.fit(100, 20, true)),
         (0, 0),
         "the first row of the thread"
     );
     (0..40).for_each(|_| drop(send(&mut t, Msg::Wheel { up: false, n: 3 }, &mut th)));
     assert_eq!(
-        (t.transcript().cursor().0, t.fit(100, 20, true)),
+        (t.transcript.cursor().0, t.fit(100, 20, true)),
         (99, 80),
         "the end of the thread"
     );
@@ -155,19 +152,19 @@ fn a_selection_made_with_the_keys_grows_with_the_wheel() {
         &mut th,
     );
     assert_eq!(
-        t.transcript().selection(),
+        t.transcript.selection(),
         Some(((99, 1), (99, 2))),
         "the keys start a selection"
     );
     send(&mut t, Msg::Wheel { up: true, n: 3 }, &mut th);
     assert_eq!(
-        t.transcript().selection(),
+        t.transcript.selection(),
         Some(((96, 1), (99, 2))),
         "the selection grows with the cursor"
     );
     send(&mut t, Msg::Wheel { up: false, n: 3 }, &mut th);
     assert_eq!(
-        t.transcript().selection(),
+        t.transcript.selection(),
         Some(((99, 1), (99, 2))),
         "and shrinks back with it"
     );
@@ -223,7 +220,7 @@ fn the_view_changes_by_its_messages() {
         10,
     );
     send(&mut t, Msg::Click { y: 2, h: 10, x: 1 }, &mut th);
-    assert!(t.transcript().on() && t.transcript().cursor() == (2, 1));
+    assert!(t.transcript.on() && t.transcript.cursor() == (2, 1));
     send(
         &mut t,
         Msg::Drag {
@@ -235,12 +232,12 @@ fn the_view_changes_by_its_messages() {
         &mut th,
     );
     assert_eq!(
-        t.transcript().cursor(),
+        t.transcript.cursor(),
         (4, 3),
         "a free drag goes to the char under the pointer"
     );
     send(&mut t, Msg::Focus(false), &mut th);
-    assert!(!t.transcript().on());
+    assert!(!t.transcript.on());
     let now = testing::now();
     assert_eq!(
         send(
@@ -255,7 +252,7 @@ fn the_view_changes_by_its_messages() {
         [Out::Unused]
     );
     send(&mut t, Msg::Place { row: 4, col: 0 }, &mut th);
-    assert_eq!(t.transcript().cursor(), (4, 0));
+    assert_eq!(t.transcript.cursor(), (4, 0));
 }
 
 // PANES-34, PANES-50: a drag in a table with box borders selects its cells; a free drag selects
@@ -284,7 +281,7 @@ fn a_free_drag_in_a_table_selects_chars() {
             &mut th,
         );
         assert_eq!(
-            t.transcript().table(&t.rows(&th)).is_some(),
+            t.transcript.table(&t.rows(&th)).is_some(),
             !free,
             "free: {free}"
         );

@@ -510,7 +510,7 @@ async fn a_blinking_session_shows_in_the_top_line_while_the_chat_is_closed() {
     assert_eq!(chip.1, sound.1);
     click(&mut a, (chip.0 + 1, chip.1));
     assert!(
-        query::agent(&a).view().shown() && query::state(&a).session == 1,
+        query::agent(&a).chat_shown() && query::state(&a).session == 1,
         "the click opens the chat of session 2"
     );
     a.tick();

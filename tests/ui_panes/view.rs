@@ -104,7 +104,6 @@ type InTranscript = (usize, (usize, usize));
 /// What the keys and the mouse changed in the model, and a draw must not change.
 fn places(app: &App) -> (usize, usize, usize, usize, usize, Focus, InTranscript) {
     // The rows of the transcript that the model holds, and its cursor: the view reads them.
-    let transcript = query::agent(app).view().transcript();
     (
         query::docs(app).writer().reader().scroll(),
         query::docs(app).writer().reader().row(),
@@ -113,11 +112,8 @@ fn places(app: &App) -> (usize, usize, usize, usize, usize, Focus, InTranscript)
         query::docs(app).tree_view().scroll,
         query::focus(app),
         (
-            query::agent(app)
-                .view()
-                .rows(query::agent(app).threads())
-                .len(),
-            transcript.cursor(),
+            query::agent(app).transcript_rows(),
+            query::agent(app).transcript_cursor(),
         ),
     )
 }
