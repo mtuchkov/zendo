@@ -114,3 +114,61 @@ fn a_moved_folder_takes_the_choice_with_it() {
     });
     assert!(t.doc_selected("docs/g/x.md"));
 }
+
+// TOOLS-4, TOOLS-6 to TOOLS-9, TOOLS-11, COMP-3 (step S6): the tools decide their keys, a click
+// elsewhere, the way in from the input and the sync with the open document, with the count of the
+// tools and the document that the root tells; the root decides nothing.
+#[test]
+fn the_tools_decide_their_keys_with_the_facts_of_the_root() {
+    use crate::keys::ToolsAct;
+    let mut t = Tools::default();
+    t.update(Msg::Enters { count: 0 });
+    assert_eq!(t.cursor(), None, "no tool shows");
+    t.update(Msg::Enters { count: 1 });
+    assert_eq!(t.cursor(), Some(0));
+    let key = |act| Msg::Key {
+        act: Some(act),
+        count: 1,
+        doc: Some(doc("a")),
+    };
+    t.update(key(ToolsAct::Down));
+    t.update(key(ToolsAct::Left));
+    assert_eq!(t.cursor(), Some(0), "one tool, and no tool beside it");
+    t.update(key(ToolsAct::Toggle));
+    assert!(t.doc_selected("a"));
+    t.update(key(ToolsAct::Confirm));
+    assert!(!t.doc_selected("a"), "the checkbox needs no confirmation");
+    let none = Msg::Key {
+        act: Some(ToolsAct::Toggle),
+        count: 0,
+        doc: None,
+    };
+    t.update(none);
+    assert!(!t.doc_selected("a"), "no document shows");
+    t.update(key(ToolsAct::Up));
+    assert_eq!(
+        t.cursor(),
+        None,
+        "up above the top tool goes back into the input"
+    );
+    t.update(Msg::Enters { count: 1 });
+    t.update(key(ToolsAct::Back));
+    assert_eq!(t.cursor(), None);
+    t.update(Msg::Enters { count: 1 });
+    t.update(Msg::Clicked { on_tool: true });
+    assert_eq!(t.cursor(), Some(0), "a click on the tool keeps the cursor");
+    t.update(Msg::Clicked { on_tool: false });
+    assert_eq!(t.cursor(), None, "a click elsewhere");
+    t.update(key(ToolsAct::Toggle));
+    t.update(Msg::Enters { count: 1 });
+    t.update(Msg::Synced {
+        id: Some(doc("a")),
+        count: 1,
+    });
+    assert!(t.doc_selected("a") && t.cursor() == Some(0));
+    t.update(Msg::Synced { id: None, count: 0 });
+    assert!(
+        !t.doc_selected("a") && t.cursor().is_none(),
+        "no document: the choice goes, and the cursor leaves the tools that do not show"
+    );
+}

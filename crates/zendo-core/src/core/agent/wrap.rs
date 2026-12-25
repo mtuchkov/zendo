@@ -4,7 +4,7 @@
 //! the app sees an `impl` as an item, not one that a macro writes.
 use super::{Cmd, Msg};
 use crate::core::agent::chat_input::Msg as ChatMsg;
-use crate::core::agent::chat_input::composer::window;
+use crate::core::agent::chat_input::composer::{tools, window};
 use crate::core::agent::chat_input::{ComposerMsg, EditMsg};
 use crate::core::agent::jobs::RecapJob;
 use crate::core::agent::terms_io::TermCmd;
@@ -14,6 +14,7 @@ use crate::core::agent::{
 use crate::core::shared::agent;
 use crate::core::shared::profile::Kind;
 use crate::core::shared::state::InputDraft;
+use crate::keys::{ChipAct, ToolsAct};
 use chrono::{DateTime, Local};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -35,6 +36,79 @@ impl Msg {
     /// A message of the chip window of the chat input of agent session `session`.
     pub fn window(session: usize, msg: window::Msg) -> Msg {
         Msg::Chat(ChatMsg::Window { session, msg })
+    }
+
+    /// The key `act` of the chip window of the input of agent session `session`, with a page of
+    /// `page` rows of `width` cells (CLAUDE-50).
+    pub fn chip_key(session: usize, act: Option<ChipAct>, page: usize, width: usize) -> Msg {
+        Msg::window(session, window::Msg::Key { act, page, width })
+    }
+
+    /// The wheel moves the scroll of the chip window by `rows` rows of `width` cells (CLAUDE-50).
+    pub fn chip_scroll(session: usize, rows: isize, width: usize) -> Msg {
+        Msg::window(session, window::Msg::ScrollRows { rows, width })
+    }
+
+    /// `esc` closes the chip window (CLAUDE-51).
+    pub fn chip_close(session: usize) -> Msg {
+        Msg::window(session, window::Msg::Close)
+    }
+
+    /// A click on the chip `label` of the input; the second one of a double-click opens it.
+    pub fn chip_click(session: usize, label: String) -> Msg {
+        Msg::window(session, window::Msg::ClickChip { label })
+    }
+
+    /// A click on a chip of a message; the second one of a double-click opens it (CLAUDE-63).
+    pub fn chip_click_message(session: usize, content: String) -> Msg {
+        Msg::window(session, window::Msg::ClickMessage { content })
+    }
+
+    /// Show the text `lines` that is no chip in the chip window, under `label` (INTER-15).
+    pub fn chip_show(session: usize, label: String, lines: Vec<String>) -> Msg {
+        Msg::window(session, window::Msg::Show { label, lines })
+    }
+
+    /// `down` on the last row of the input: the cursor goes to the first of the `count` chat tools
+    /// (TOOLS-6).
+    pub fn tools_enter(session: usize, count: usize) -> Msg {
+        Msg::tools(session, tools::Msg::Enters { count })
+    }
+
+    /// The key `act` on the `count` chat tools; `doc`: the open document of the tool (TOOLS-4,
+    /// TOOLS-7 to TOOLS-9).
+    pub fn tools_key(
+        session: usize,
+        act: Option<ToolsAct>,
+        count: usize,
+        doc: Option<String>,
+    ) -> Msg {
+        Msg::tools(session, tools::Msg::Key { act, count, doc })
+    }
+
+    /// A click, on the tool or elsewhere (TOOLS-4, PANES-46).
+    pub fn tools_click(session: usize, on_tool: bool) -> Msg {
+        Msg::tools(session, tools::Msg::Clicked { on_tool })
+    }
+
+    /// The open document is `id`, and `count` chat tools show (TOOLS-2, TOOLS-11).
+    pub fn tools_sync(session: usize, id: Option<String>, count: usize) -> Msg {
+        Msg::tools(session, tools::Msg::Synced { id, count })
+    }
+
+    /// A click on the tool `open document` of the document `id` (TOOLS-4).
+    pub fn tools_toggle(session: usize, id: String) -> Msg {
+        Msg::tools(session, tools::Msg::ToggleDoc { id })
+    }
+
+    /// The file or folder `old` has the name `new` now: the choice of a document follows (TOOLS-5).
+    pub fn tools_moved(session: usize, old: String, new: String) -> Msg {
+        Msg::tools(session, tools::Msg::Moved { old, new })
+    }
+
+    /// A message of the chat tools of the input of agent session `session`.
+    fn tools(session: usize, msg: tools::Msg) -> Msg {
+        Msg::window(session, window::Msg::Tools(msg))
     }
 
     /// The drafts of the chat inputs that the state file kept, by agent session (ADR 0011).

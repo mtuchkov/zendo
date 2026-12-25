@@ -4,7 +4,7 @@ use crate::core::agent::ChatCmd;
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{
-    App, chip_keys, files_apply, find as app_find, library as app_library, work as app_work,
+    App, events, files_apply, find as app_find, library as app_library, work as app_work,
 };
 use crate::core::docs::{find as core_find, library as core_library, tabs, work as core_work};
 use crate::core::media::{self, attention};
@@ -120,16 +120,9 @@ fn chip_window_cancels(app: &mut App) {
     use crate::core::app::Commands;
     let mut cmds = Commands::default();
     let content = "@/repo/a.md".to_string();
-    use crate::core::agent::WindowMsg as Window;
-    chip_keys::chip_msg(
-        app,
-        &mut cmds,
-        0,
-        Window::ClickMessage {
-            content: content.clone(),
-        },
-    );
-    chip_keys::chip_msg(app, &mut cmds, 0, Window::ClickMessage { content });
+    let click = |content| agent::Msg::chip_click_message(0, content);
+    events::agent_msg(app, &mut cmds, click(content.clone()));
+    events::agent_msg(app, &mut cmds, click(content));
     let opened = cmds
         .into_vec()
         .into_iter()
@@ -142,7 +135,7 @@ fn chip_window_cancels(app: &mut App) {
         })
         .expect("the chip file is asked");
     let mut cmds = Commands::default();
-    chip_keys::chip_msg(app, &mut cmds, 0, Window::Close);
+    events::agent_msg(app, &mut cmds, agent::Msg::chip_close(0));
     assert_eq!(cancels(cmds), [(Task::Chip(0), opened)]);
 }
 

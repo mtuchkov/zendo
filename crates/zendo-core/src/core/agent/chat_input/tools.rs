@@ -1,6 +1,7 @@
 //! The chat tools under the chat input (docs/zendo/chat-tools.md): the cursor on them and the
 //! choice of the open document. The composer holds them, and its window gives them their messages;
-//! the parent tells how many tools show and which document is open.
+//! the parent tells how many tools show and which document is open, and they decide their keys.
+use crate::keys::ToolsAct;
 
 /// The cursor on the chat tools and the open document that the user selected.
 #[derive(Clone, Debug, Default)]
@@ -29,6 +30,24 @@ pub enum Msg {
     /// The file or folder `old` has the name `new` now: the choice of a document in it follows it
     /// (TOOLS-5).
     Moved { old: String, new: String },
+    /// `down` on the last row of the input: the cursor goes to the first of the `count` tools that
+    /// show, when one shows (TOOLS-6).
+    Enters { count: usize },
+    /// The key `act` while the cursor is on the `count` tools; `doc`: the open document of the tool
+    /// `open document`, none while it does not show. Each tool is on a line of its own, so `left`
+    /// and `right` have no tool to go to; the only tool is a checkbox, which needs no confirmation
+    /// (TOOLS-4, TOOLS-7 to TOOLS-9).
+    Key {
+        act: Option<ToolsAct>,
+        count: usize,
+        doc: Option<String>,
+    },
+    /// A click: on the tool, the cursor stays where it is; elsewhere, it leaves the tools, so that
+    /// the keys go where the click put the focus (TOOLS-4, PANES-46).
+    Clicked { on_tool: bool },
+    /// After each message: the open document is `id`, none while none is open, and `count` tools
+    /// show; the cursor leaves tools that do not show (TOOLS-2, TOOLS-11).
+    Synced { id: Option<String>, count: usize },
 }
 
 impl Tools {
@@ -53,7 +72,37 @@ impl Tools {
             Msg::SyncDoc { id } if self.doc != id => self.doc = None,
             Msg::SyncDoc { .. } => {}
             Msg::Moved { old, new } => self.doc = self.doc.take().map(|d| renamed(&d, &old, &new)),
+            Msg::Enters { count } if count > 0 => self.cursor = Some(0),
+            Msg::Enters { .. } => {}
+            Msg::Key { act, count, doc } => key(act, count, doc)
+                .into_iter()
+                .for_each(|msg| self.update(msg)),
+            Msg::Clicked { on_tool } if !on_tool => self.cursor = None,
+            Msg::Clicked { .. } => {}
+            Msg::Synced { id, count } => {
+                self.update(Msg::SyncDoc { id });
+                self.cursor = self.cursor.filter(|_| count > 0);
+            }
         }
+    }
+}
+
+/// What the key `act` does on the `count` tools, with the open document `doc` of the tool.
+fn key(act: Option<ToolsAct>, count: usize, doc: Option<String>) -> Option<Msg> {
+    match act? {
+        ToolsAct::Up => Some(Msg::Step {
+            by: -1,
+            count,
+            out: true,
+        }),
+        ToolsAct::Down => Some(Msg::Step {
+            by: 1,
+            count,
+            out: false,
+        }),
+        ToolsAct::Back => Some(Msg::Leave),
+        ToolsAct::Toggle | ToolsAct::Confirm => doc.map(|id| Msg::ToggleDoc { id }),
+        ToolsAct::Left | ToolsAct::Right => None,
     }
 }
 

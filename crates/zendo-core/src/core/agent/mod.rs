@@ -75,12 +75,8 @@ pub use names::STEP_TIME as NAME_STEP_TIME;
 // The tabs of the second row: the most of each kind, and the time of the confirm of a close
 // (ASIDE-8, FORK-18).
 pub use side_chats::{CONFIRM as TAB_CONFIRM, MOST as MOST_TABS};
-// The chat inputs: the messages of the chip window and of the chat tools, which the keys of the
-// root build, the `@` suggestions and the move of a chip (CLAUDE-16, CLAUDE-49).
-pub use chat_input::composer::chip_view::ChipMove;
+// The chat inputs: the label of a chip as it shows, and the `@` suggestions (CLAUDE-16, CLAUDE-49).
 pub use chat_input::composer::shown_chip;
-pub use chat_input::composer::tools::Msg as ToolsMsg;
-pub use chat_input::composer::window::Msg as WindowMsg;
 pub use chat_input::{AT_ROWS, AtKey};
 // The model of the threads and of their rows, which the chat view of the root reads and lays
 // until it moves into the group (step S6, item 5).

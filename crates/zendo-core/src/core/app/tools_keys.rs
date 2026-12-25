@@ -6,9 +6,8 @@
 //! (TOOLS-16). Its id is its path in the repository without the worktree, so a checkout of its own
 //! for the session does not change it (TOOLS-5).
 use super::{ALL_KEY, App, Commands, NEW_KEY, Pass, Path, PathBuf, SESSIONS};
-use crate::core::agent::ToolsMsg as Msg;
-use crate::core::agent::WindowMsg;
-use crate::core::app::{info, side_info, version};
+use crate::core::agent;
+use crate::core::app::{events, info, side_info, version};
 use crate::keys;
 use std::iter;
 
@@ -31,23 +30,18 @@ pub fn doc_line(app: &App) -> Option<bool> {
     Some(app.agent.doc_selected(side_info::input_slot(app), &id))
 }
 
-fn tools_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
-    super::chip_msg(app, cmds, side_info::input_slot(app), WindowMsg::Tools(msg));
-}
-
-/// The tool `open document` after a click or a key on it (`toggle`), or after each message: another
-/// document, or no document, ends the choice, and the cursor leaves tools that do not show
-/// (TOOLS-2, TOOLS-4, TOOLS-11).
+/// The tool `open document` after a click on it (`toggle`), or after each message: the tools get
+/// the open document and the count of the tools that show, and decide (TOOLS-2, TOOLS-4,
+/// TOOLS-11).
 pub(in crate::core) fn doc_msg(app: &mut App, cmds: &mut Commands, toggle: bool) {
+    let slot = side_info::input_slot(app);
     if toggle {
         return doc_id(app)
             .into_iter()
-            .for_each(|id| tools_msg(app, cmds, Msg::ToggleDoc { id }));
+            .for_each(|id| events::agent_msg(app, cmds, agent::Msg::tools_toggle(slot, id)));
     }
-    tools_msg(app, cmds, Msg::SyncDoc { id: opened(app) });
-    if count(app) == 0 && app.agent.tools_cursor(side_info::input_slot(app)).is_some() {
-        tools_msg(app, cmds, Msg::Leave);
-    }
+    let msg = agent::Msg::tools_sync(slot, opened(app), count(app));
+    events::agent_msg(app, cmds, msg);
 }
 
 /// The user selected the open document in the input that shows: the question goes with it, also
@@ -56,44 +50,25 @@ pub(in crate::core) fn chosen(app: &App) -> bool {
     open_doc(app).is_some_and(|id| app.agent.doc_selected(side_info::input_slot(app), &id))
 }
 
-/// A click: on the tool, the cursor stays where it is; elsewhere, the cursor leaves the tools, so
-/// that the keys go where the click put the focus (TOOLS-4, PANES-46).
+/// A click, on the tool or elsewhere: the tools decide where the cursor goes (TOOLS-4, PANES-46).
 pub(in crate::core) fn click(app: &mut App, cmds: &mut Commands, on_tool: bool) {
-    if !on_tool && app.agent.tools_cursor(side_info::input_slot(app)).is_some() {
-        tools_msg(app, cmds, Msg::Leave);
-    }
+    let msg = agent::Msg::tools_click(side_info::input_slot(app), on_tool);
+    events::agent_msg(app, cmds, msg);
 }
 
-/// `down` on the last row of the chat input: the cursor goes to the first tool, when one shows
+/// `down` on the last row of the chat input: the tools get the count of the tools that show
 /// (TOOLS-6).
 pub(in crate::core) fn enter(app: &mut App, cmds: &mut Commands) {
-    if count(app) > 0 {
-        tools_msg(app, cmds, Msg::Enter);
-    }
+    let msg = agent::Msg::tools_enter(side_info::input_slot(app), count(app));
+    events::agent_msg(app, cmds, msg);
 }
 
-/// A key while the cursor is on the tools. Each tool is on a line of its own, so `left` and
-/// `right` have no tool to go to; the only tool is a checkbox, which needs no confirmation
-/// (TOOLS-4, TOOLS-7 to TOOLS-9).
+/// A key while the cursor is on the tools: the tools decide it with the count of the tools and the
+/// open document of the tool (TOOLS-4, TOOLS-7 to TOOLS-9).
 pub(in crate::core) fn key_tools(app: &mut App, cmds: &mut Commands, act: Option<keys::ToolsAct>) {
-    use crate::keys::ToolsAct;
-    let count = count(app);
-    let msg = match act {
-        Some(ToolsAct::Up) => Msg::Step {
-            by: -1,
-            count,
-            out: true,
-        },
-        Some(ToolsAct::Down) => Msg::Step {
-            by: 1,
-            count,
-            out: false,
-        },
-        Some(ToolsAct::Back) => Msg::Leave,
-        Some(ToolsAct::Toggle | ToolsAct::Confirm) => return doc_msg(app, cmds, true),
-        Some(ToolsAct::Left | ToolsAct::Right) | None => return,
-    };
-    tools_msg(app, cmds, msg);
+    let slot = side_info::input_slot(app);
+    let msg = agent::Msg::tools_key(slot, act, count(app), doc_id(app));
+    events::agent_msg(app, cmds, msg);
 }
 
 /// The file or folder `old` has the name `new` now: the choice of the inputs of each session whose
@@ -110,7 +85,7 @@ pub(in crate::core) fn moved(app: &mut App, cmds: &mut Commands, old: &Path, new
             (at.display().to_string(), to.display().to_string()),
         )])
     {
-        super::chip_msg(app, cmds, slot, WindowMsg::Tools(Msg::Moved { old, new }));
+        events::agent_msg(app, cmds, agent::Msg::tools_moved(slot, old, new));
     }
 }
 
@@ -122,15 +97,8 @@ pub(in crate::core) fn first_save(app: &mut App, cmds: &mut Commands, new: bool,
         .into_iter()
         .filter(|_| new)
     {
-        super::chip_msg(
-            app,
-            cmds,
-            slot,
-            WindowMsg::Tools(Msg::Moved {
-                old: NEW_KEY.to_string(),
-                new: key.clone(),
-            }),
-        );
+        let msg = agent::Msg::tools_moved(slot, NEW_KEY.to_string(), key.clone());
+        events::agent_msg(app, cmds, msg);
     }
 }
 

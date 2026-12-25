@@ -1,54 +1,29 @@
-//! The chip window of the chat input at the root: its messages with the commands of the runtime,
-//! and its keys (CLAUDE-48 to CLAUDE-65). The chat tools under the input are in `tools`.
+//! The chip window of the chat input at the root: the keys and the wheel go to it with the cells of
+//! the window on the screen, and the window decides (CLAUDE-48 to CLAUDE-65). The chat tools under
+//! the input are in `tools`.
 use super::{ALL_KEY, App, Commands, KeyCode, KeyEvent, NEW_KEY, Pass, Path, PathBuf, SESSIONS};
-use crate::core::agent::WindowMsg;
 use crate::core::app::{events, info, side_info};
-use crate::core::{agent, app, ui};
+use crate::core::{agent, ui};
 
-/// A message of the chip window of the chat input of session `session`: the agent group lifts
-/// the open of the file of a chip as its command, and the root cancels an old open and shows a
-/// line in the status bar (`events::agent_update`, `events::agent_said`; COMP-3, COMP-6).
-pub(in crate::core) fn chip_msg(
-    app: &mut App,
-    cmds: &mut Commands,
-    session: usize,
-    msg: WindowMsg,
-) {
-    events::agent_msg(app, cmds, agent::Msg::window(session, msg));
-}
-
-/// The keys while the chip window is open: the scroll keys and `esc`; the others do nothing. A
-/// page is the rows of the window (CLAUDE-50, CLAUDE-51).
+/// The keys while the chip window is open: `esc` closes it, and the window decides the scroll keys,
+/// with a page of the rows of the window and its width (CLAUDE-50, CLAUDE-51).
 pub(in crate::core) fn key_chip_view(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
-    use crate::core::agent::WindowMsg as Msg;
-    use crate::core::app::ChipMove;
     use crate::keys::ChipAct;
-    let page = chip_view_cells(app).1.max(1) as isize;
-    let by = match app.keys.get::<ChipAct>(&k) {
-        _ if k.code == KeyCode::Esc => {
-            return chip_msg(app, cmds, side_info::input_slot(app), Msg::Close);
-        }
-        Some(ChipAct::Up) => ChipMove::Rows(-1),
-        Some(ChipAct::Down) => ChipMove::Rows(1),
-        Some(ChipAct::PageUp) => ChipMove::Rows(-page),
-        Some(ChipAct::PageDown) => ChipMove::Rows(page),
-        Some(ChipAct::Top) => ChipMove::Top,
-        Some(ChipAct::Bottom) => ChipMove::Bottom,
-        _ => return,
-    };
-    scroll_chip_view(app, cmds, by);
+    let slot = side_info::input_slot(app);
+    if k.code == KeyCode::Esc {
+        return events::agent_msg(app, cmds, agent::Msg::chip_close(slot));
+    }
+    let (width, page) = chip_view_cells(app);
+    let act = app.keys.get::<ChipAct>(&k);
+    events::agent_msg(app, cmds, agent::Msg::chip_key(slot, act, page, width));
 }
 
-/// Move the scroll of the chip window, in rows of the width that it has on the screen
-/// (CLAUDE-50).
-pub(in crate::core) fn scroll_chip_view(app: &mut App, cmds: &mut Commands, by: app::ChipMove) {
+/// The wheel moves the scroll of the chip window by `rows` rows of the width that it has on the
+/// screen (CLAUDE-50).
+pub(in crate::core) fn scroll_chip_view(app: &mut App, cmds: &mut Commands, rows: isize) {
     let width = chip_view_cells(app).0;
-    chip_msg(
-        app,
-        cmds,
-        side_info::input_slot(app),
-        WindowMsg::Scroll { by, width },
-    );
+    let slot = side_info::input_slot(app);
+    events::agent_msg(app, cmds, agent::Msg::chip_scroll(slot, rows, width));
 }
 
 /// The cells of the text of the chip window on the screen: its width and its height; the width of

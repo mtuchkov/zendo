@@ -1,12 +1,12 @@
 use super::{input, take_attach, take_message, take_text};
 use crate::core::agent;
 use crate::core::agent::ChatCmd;
+use crate::core::agent::TranscriptMsg;
 use crate::core::agent::transcript_update;
-use crate::core::agent::{TranscriptMsg, WindowMsg};
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{
-    App, Cmd, Commands, ComposerMsg, Outgoing, Task, chat_keys, chip_keys, session_key, side_info,
+    App, Cmd, Commands, ComposerMsg, Outgoing, Task, chat_keys, events, session_key, side_info,
 };
 use crate::core::shared::agent::Attachment;
 use std::path::PathBuf;
@@ -95,10 +95,8 @@ fn background_changes_go_to_the_input_of_their_session() {
 
 /// A click on the chip `content` of a message in the chat of agent session 0.
 fn click(app: &mut App, cmds: &mut Commands, content: &str) {
-    let msg = WindowMsg::ClickMessage {
-        content: content.into(),
-    };
-    chip_keys::chip_msg(app, cmds, 0, msg);
+    let msg = agent::Msg::chip_click_message(0, content.into());
+    events::agent_msg(app, cmds, msg);
 }
 
 // TICKET-6, CLAUDE-49: the agent group lifts the open of the file of a chip as its command, and

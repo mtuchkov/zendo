@@ -4,14 +4,28 @@
 //! parent gives the session, the document and the time, and opens the file of a chip with the
 //! runtime (COMP-7).
 use super::Composer;
-use super::chip_view::{ChipView, context_lines};
+use super::chip_view::{ChipMove, ChipView, context_lines};
 use super::chips;
 use super::tools;
 use crate::core::shared::agent::Attachment;
 use crate::core::shared::disk::Opened;
 use crate::core::shared::{At, CHAT_MARK, Ticket};
+use crate::keys::ChipAct;
 use std::path::PathBuf;
 use std::time::Instant;
+
+/// The move of the scroll of the window at the key `act`, with a page of `page` rows.
+fn chip_move(act: Option<ChipAct>, page: usize) -> Option<ChipMove> {
+    let page = page.max(1) as isize;
+    match act? {
+        ChipAct::Up => Some(ChipMove::Rows(-1)),
+        ChipAct::Down => Some(ChipMove::Rows(1)),
+        ChipAct::PageUp => Some(ChipMove::Rows(-page)),
+        ChipAct::PageDown => Some(ChipMove::Rows(page)),
+        ChipAct::Top => Some(ChipMove::Top),
+        ChipAct::Bottom => Some(ChipMove::Bottom),
+    }
+}
 
 /// A message of the chip window.
 #[derive(Clone, Debug)]
@@ -35,6 +49,15 @@ pub enum Msg {
         by: super::chip_view::ChipMove,
         width: usize,
     },
+    /// The key `act` of the window: a row, a page of `page` rows, the top or the bottom, in rows of
+    /// `width` cells; another key does nothing (CLAUDE-50).
+    Key {
+        act: Option<ChipAct>,
+        page: usize,
+        width: usize,
+    },
+    /// The wheel moves the scroll by `rows` rows of `width` cells (CLAUDE-50).
+    ScrollRows { rows: isize, width: usize },
     /// `esc` closes the window (CLAUDE-51).
     Close,
     /// A message of the chat tools under the input (TOOLS-1 to TOOLS-12).
@@ -111,6 +134,12 @@ impl Composer {
                 return replaced.map(Out::Cancel).into_iter().collect();
             }
             Msg::Scroll { by, width } => self.scroll_view(by, width),
+            Msg::Key { act, page, width } => {
+                if let Some(by) = chip_move(act, page) {
+                    self.scroll_view(by, width);
+                }
+            }
+            Msg::ScrollRows { rows, width } => self.scroll_view(ChipMove::Rows(rows), width),
             Msg::Close => return self.close_view().map(Out::Cancel).into_iter().collect(),
             Msg::Tools(msg) => self.tools.update(msg),
         }

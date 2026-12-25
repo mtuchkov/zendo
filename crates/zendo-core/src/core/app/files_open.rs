@@ -1,11 +1,9 @@
 //! The open of a document (DOC-9, DOC-12): one command reads it, parses and wraps it; the current
 //! document stays on the screen until its answer comes.
 use super::{App, CHAT_MARK, Cmd, Commands, Pass, Path, PathBuf, Place, StepOutput};
-use crate::core::agent::WindowMsg;
 use crate::core::app::read::large;
 use crate::core::app::{
-    ViewMsg, Visible, chip_keys, delta, events, files, files_apply, fit, info, library, side_info,
-    tree,
+    ViewMsg, Visible, delta, events, files, files_apply, fit, info, library, side_info, tree,
 };
 use crate::core::docs::editor::{TextPlace, read};
 use crate::core::shared::JUMP_LEAD;
@@ -183,15 +181,9 @@ pub(in crate::core) fn place_when_open(app: &mut App, cmds: &mut Commands) {
             let past = !to_line(app, cmds, line, GONE);
             if let Some(out) = output.filter(|_| past) {
                 let label = step_label(&out);
-                chip_keys::chip_msg(
-                    app,
-                    cmds,
-                    side_info::input_slot(app),
-                    WindowMsg::Show {
-                        label,
-                        lines: out.lines,
-                    },
-                );
+                let slot = side_info::input_slot(app);
+                let show = agent::Msg::chip_show(slot, label, out.lines);
+                events::agent_msg(app, cmds, show);
             }
         }
         Some(Place::At {

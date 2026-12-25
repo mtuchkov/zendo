@@ -107,3 +107,41 @@ fn the_window_cancels_the_open_of_a_chip_file_that_waits() {
         "the close cancels the open"
     );
 }
+
+// CLAUDE-50, COMP-3 (step S6): the chip window decides its scroll keys with the rows of its page
+// and its width, which the root tells: a row, a page, the top and the bottom; another key does
+// nothing.
+#[test]
+fn the_chip_window_decides_its_scroll_keys() {
+    use crate::keys::ChipAct;
+    let (mut c, at) = (Composer::default(), testing::now());
+    let lines = (0..50).map(|i| format!("line {i}")).collect();
+    c.window(
+        Msg::Show {
+            label: "out".into(),
+            lines,
+        },
+        at,
+    );
+    let mut key = |act| {
+        let key = Msg::Key {
+            act,
+            page: 10,
+            width: 40,
+        };
+        c.window(key, at);
+        c.view().map(|v| v.scroll)
+    };
+    assert_eq!(key(Some(ChipAct::Down)), Some(1));
+    assert_eq!(key(Some(ChipAct::PageDown)), Some(11));
+    assert_eq!(key(Some(ChipAct::PageUp)), Some(1));
+    assert_eq!(key(Some(ChipAct::Up)), Some(0));
+    assert_eq!(key(Some(ChipAct::Bottom)), Some(49));
+    assert_eq!(key(None), Some(49), "another key");
+    assert_eq!(key(Some(ChipAct::Top)), Some(0));
+    let mut scroll = |rows| {
+        c.window(Msg::ScrollRows { rows, width: 40 }, at);
+        c.view().map(|v| v.scroll)
+    };
+    assert_eq!(scroll(3), Some(3), "the wheel");
+}

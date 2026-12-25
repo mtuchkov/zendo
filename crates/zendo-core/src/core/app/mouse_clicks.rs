@@ -2,12 +2,12 @@
 //! chips, the buttons and the tree; a click elsewhere is a press in a region.
 use super::buttons::{click_button, click_panel_button};
 use super::{press, wheel_rows};
-use crate::core::agent::WindowMsg;
+use crate::core::agent;
 use crate::core::app::chip_keys::tools;
 use crate::core::app::cli::codex_keys;
 use crate::core::app::{
-    App, ChipMove, Commands, Focus, MouseButton, MouseEventKind, Overlay, Pointed, PointerMsg,
-    Target, base_pick, chip_keys, conflict, count, find, float, input, modes, note_tabs, overlays,
+    App, Commands, Focus, MouseButton, MouseEventKind, Overlay, Pointed, PointerMsg, Target,
+    base_pick, chip_keys, conflict, count, events, find, float, input, modes, note_tabs, overlays,
     pointer, rekey, side_info, sound, tips, tree, undo, watch_limit,
 };
 use crate::core::screen::look;
@@ -31,7 +31,7 @@ pub(super) fn overlay_mouse(app: &mut App, cmds: &mut Commands, p: &Pointed) -> 
         // The chip window takes the mouse: the wheel scrolls it, clicks do nothing (CLAUDE-50).
         Overlay::ChipView => wheel_rows(p)
             .into_iter()
-            .for_each(|by| chip_keys::scroll_chip_view(app, cmds, ChipMove::Rows(by))),
+            .for_each(|by| chip_keys::scroll_chip_view(app, cmds, by)),
         // The wheel moves the list of the changes of the question of a backup (S77-3).
         Overlay::Conflict if !down => wheel_rows(p)
             .into_iter()
@@ -142,12 +142,8 @@ pub(super) fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
         }
     }) {
         app.focus = Focus::Claude;
-        return chip_keys::chip_msg(
-            app,
-            cmds,
-            side_info::input_slot(app),
-            WindowMsg::ClickChip { label },
-        );
+        let click = agent::Msg::chip_click(side_info::input_slot(app), label);
+        return events::agent_msg(app, cmds, click);
     }
     if let Some(content) = p.find(|t| {
         if let Target::MessageChip(content) = t {
@@ -156,12 +152,8 @@ pub(super) fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
             None
         }
     }) {
-        return chip_keys::chip_msg(
-            app,
-            cmds,
-            side_info::input_slot(app),
-            WindowMsg::ClickMessage { content },
-        );
+        let click = agent::Msg::chip_click_message(side_info::input_slot(app), content);
+        return events::agent_msg(app, cmds, click);
     }
     if p.on(&Target::DocLine) {
         return tools::doc_msg(app, cmds, true);
