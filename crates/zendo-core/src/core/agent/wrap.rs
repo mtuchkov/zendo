@@ -16,19 +16,9 @@ use chrono::{DateTime, Local};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-/// The messages of the chat input of agent session `session`, which the conversation builds from
-/// the data of each kind (COMP-5).
+/// The messages of the chip window, of the chat tools and of all chat inputs, which the
+/// conversation builds from the data of each kind (COMP-5).
 impl Msg {
-    /// A message of the chat input of agent session `session`: its changes.
-    pub fn input(session: usize, msg: conversation::ComposerMsg) -> Msg {
-        Msg::Conversation(conversation::Msg::input(session, msg))
-    }
-
-    /// A message of the edits of the chat input of agent session `session`.
-    pub fn edit(session: usize, msg: conversation::EditMsg) -> Msg {
-        Msg::Conversation(conversation::Msg::edit(session, msg))
-    }
-
     /// The key `act` of the chip window of the input of agent session `session`, with a page of
     /// `page` rows of `width` cells (CLAUDE-50).
     pub fn chip_key(session: usize, act: Option<ChipAct>, page: usize, width: usize) -> Msg {

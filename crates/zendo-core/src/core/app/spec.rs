@@ -4,9 +4,7 @@
 //! with `/new` (SPEC-1, SPEC-9, SPEC-10). In the float, the button closes the float first (SPEC-6).
 use super::{App, Commands, Pass, Path, PathBuf, SESSIONS, session_key};
 use crate::core::agent;
-use crate::core::app::{
-    ComposerMsg, chat, cli, events, files, float, info, library, side_info, version,
-};
+use crate::core::app::{chat, cli, events, files, float, info, library, side_info, version};
 use crate::keys::Pane;
 
 pub const SPEC_PROMPT: &str = include_str!(concat!(
@@ -87,10 +85,7 @@ fn send_to_spec(app: &mut App, cmds: &mut Commands, path: &Path) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::input(
-            side_info::input_slot(app),
-            ComposerMsg::Context(spec_task(&rel)),
-        ),
+        agent::Msg::input_context(side_info::input_slot(app), spec_task(&rel)),
     );
     let scope = info::scope(app, Pass::Front);
     chat::ask_about(app, cmds, spec_question(&rel), scope, path.to_path_buf());
@@ -98,7 +93,7 @@ fn send_to_spec(app: &mut App, cmds: &mut Commands, path: &Path) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::input(side_info::input_slot(app), ComposerMsg::DropContext),
+        agent::Msg::input_drop_context(side_info::input_slot(app)),
     );
 }
 
@@ -145,13 +140,11 @@ fn spec_into_input(app: &mut App, cmds: &mut Commands, path: &Path, rel: &str) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::input(
+        agent::Msg::input_put_first(
             side_info::input_slot(app),
-            ComposerMsg::PutFirst {
-                text: format!("/new {question}"),
-                label: SPEC_CHIP.to_string(),
-                context: spec_task(rel),
-            },
+            format!("/new {question}"),
+            SPEC_CHIP.to_string(),
+            spec_task(rel),
         ),
     );
     let starts = app.keys.key(Pane::Chat, "send").map_or(

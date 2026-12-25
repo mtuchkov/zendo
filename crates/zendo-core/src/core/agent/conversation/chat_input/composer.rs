@@ -17,6 +17,8 @@ use std::mem;
 use std::path::PathBuf;
 use std::time::Instant;
 
+use crate::core::shared::chip_text::shown_chip;
+
 pub struct Composer {
     input: Editor,
     /// Selections added to the chat: the label in the input, and the text that goes as context.
@@ -326,20 +328,6 @@ impl Composer {
             text,
             ..Question::default()
         }
-    }
-}
-
-/// A chip as the transcript keeps it: its label, then its text, or `@` and its file (CLAUDE-62).
-pub fn shown_chip(c: &Chip) -> String {
-    use chips::{CLOSE, LABEL_END, OPEN};
-    let label = c.label.trim_matches([OPEN, CLOSE]);
-    match (&c.context, &c.attach) {
-        (Some(ctx), _) => format!("{OPEN}{label}{LABEL_END}{ctx}{CLOSE}"),
-        (None, Some(a)) => format!(
-            "{OPEN}{label}{LABEL_END}@{}{CLOSE}",
-            chips::escape(&a.path().display().to_string())
-        ),
-        (None, None) => c.label.clone(),
     }
 }
 

@@ -5,7 +5,7 @@
 use super::pending::{WaitMsg, WaitOut, Waiting};
 use super::{App, Commands, Path, PathBuf, Question};
 use crate::core::agent::{Msg as AgentMsg, Out as AgentOut};
-use crate::core::app::{ComposerMsg, chat, chat_keys, cli, forks, info, side_chat, side_info};
+use crate::core::app::{chat, chat_keys, cli, forks, info, side_chat, side_info};
 use crate::core::shared::agent::TAB_CONFIRM as CONFIRM;
 use crate::core::shared::agent::fork_id;
 use crate::text::session_ids as ids;
@@ -144,7 +144,9 @@ pub(in crate::core) fn dirty_told(
         .filter(|(s, k)| side_info::side_session(app) != *s || info::key(app) != *k)
     {
         if let Then::Ask { q, .. } = &then {
-            side_chat::input_of_key(app, cmds, key, ComposerMsg::PutBack(q.shown.clone()));
+            side_chat::input_of_key(app, cmds, key, |n| {
+                AgentMsg::input_put_back(n, q.shown.clone())
+            });
         }
         return info::flash(
             app,

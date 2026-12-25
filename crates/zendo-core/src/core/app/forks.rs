@@ -6,7 +6,7 @@ use super::{App, Ask, Commands, Item, Path, PathBuf, Question, SESSIONS, agent, 
 use crate::core::agent::{Msg as AgentMsg, Out as AgentOut};
 use crate::core::app::side_chat::{keep_typed, say_in, sides_msg};
 use crate::core::app::side_info::side_session;
-use crate::core::app::{ComposerMsg, chat, cli, cmd, events, info, questions, side_chat};
+use crate::core::app::{chat, cli, cmd, events, info, questions, side_chat};
 use crate::core::shared::agent::{fork_id, strip_fork};
 use crate::text::session_ids as ids;
 use io::Then;
@@ -71,7 +71,7 @@ fn number_told(
 ) {
     // The user went to another session meanwhile: no fork, and no number used.
     if side_session(app) != parent {
-        chat::input_of(app, cmds, parent, ComposerMsg::PutBack(q.shown));
+        chat::input_of(app, cmds, AgentMsg::input_put_back(parent, q.shown));
         return info::flash(
             app,
             format!(
@@ -99,7 +99,7 @@ fn number_told(
         cmds,
         AgentMsg::side_open_fork(parent, ids::fork(parent, n), true),
     );
-    chat::input(app, cmds, ComposerMsg::GiveAttach(attach));
+    chat::input(app, cmds, |n| AgentMsg::input_give_attach(n, attach));
     if !opened
         .iter()
         .any(|o| matches!(o, AgentOut::SideOpened { .. }))
@@ -285,13 +285,14 @@ pub(in crate::core) fn outside_asked(
 /// and the text that the user typed for it goes back into the input of its thread (FAIL-1,
 /// TICKET-1).
 pub(in crate::core) fn question_failed(app: &mut App, cmds: &mut Commands, ticket: u64) {
-    use crate::core::app::ComposerMsg::PutBack;
     match app.fork_waits.update(WaitMsg::Answered(ticket)) {
-        Some(WaitOut::Answered(Waiting::Number { parent, q, .. })) => {
-            drop(chat::input_of(app, cmds, parent, PutBack(q.shown)))
-        }
+        Some(WaitOut::Answered(Waiting::Number { parent, q, .. })) => drop(chat::input_of(
+            app,
+            cmds,
+            AgentMsg::input_put_back(parent, q.shown),
+        )),
         Some(WaitOut::Answered(Waiting::Dirty(Then::Ask { key, q, .. }))) => {
-            side_chat::input_of_key(app, cmds, &key, PutBack(q.shown))
+            side_chat::input_of_key(app, cmds, &key, |n| AgentMsg::input_put_back(n, q.shown))
         }
         // A new thread by its key and the close of a fork hold no typed text, and `/clear` for
         // Claude Code stays in its input while zendo looks.

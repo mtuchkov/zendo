@@ -2,6 +2,7 @@
 use super::Driver;
 use super::steps::Terminal;
 use crate::atomic;
+use crate::core::agent;
 use crate::core::app;
 use crate::core::app::SafeCmd;
 use crate::core::app::query;
@@ -254,7 +255,7 @@ fn the_messages_of_the_driver_go_through_update() {
     };
     let mut d = Driver::new(config).unwrap();
     d.sent = false;
-    let () = d.composer(app::ComposerMsg::TypeStr("a question".into()));
+    let () = d.composer(|n| agent::Msg::input_type(n, "a question".into()));
     assert!(
         d.sent,
         "the text came as a message: the next draw sends `Frame` first"
@@ -264,7 +265,7 @@ fn the_messages_of_the_driver_go_through_update() {
         "a question",
         "the input has the text"
     );
-    d.composer(app::ComposerMsg::TakeText);
+    d.composer(agent::Msg::input_take_text);
     assert!(
         query::agent(&d).input_blank(app::side_info::input_slot(&d)),
         "the text left the input"
@@ -332,7 +333,7 @@ fn a_step_of_the_driver_goes_at_the_time_of_the_last_message() {
     d.send_at(app::Msg::Tick, start);
     // The clock of the driver moves on with no message.
     d.passed += Duration::from_secs(1);
-    d.composer(app::ComposerMsg::TypeStr("a question".into()));
+    d.composer(|n| agent::Msg::input_type(n, "a question".into()));
     let mut later = start;
     later.instant += Duration::from_millis(100);
     d.send_at(app::Msg::Tick, later);

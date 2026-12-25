@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 use zendo::core::app::query;
-use zendo::core::app::{ComposerMsg, Focus, hold as app_hold};
+use zendo::core::app::{Focus, hold as app_hold};
 use zendo::core::docs::find::FindMode;
 use zendo::core::docs::tree as core_tree;
 use zendo::core::media::music;
@@ -104,7 +104,7 @@ async fn the_question_about_a_selection_names_the_send_key() {
     let (root, mut a) = with_notes("hints-ask");
     a.open_panel();
     a.focus_on(Focus::Claude);
-    a.composer(ComposerMsg::Context("Text.".into()));
+    a.composer(|n| agent::Msg::input_context(n, "Text.".into()));
     let s = screen(&mut a);
     assert!(s.contains("or press ^s"), "{s}");
     assert!(!s.contains("press enter"), "{s}");

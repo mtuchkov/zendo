@@ -3,7 +3,7 @@
 //! saved state (S12 step 3). A test changes the model only through these and the steps.
 use super::Driver;
 use crate::core::app::query;
-use crate::core::app::{ComposerMsg, fit, side_info};
+use crate::core::app::{fit, side_info};
 use crate::core::docs::editor::read;
 use crate::core::docs::{EditorPlain, LibraryPlain, PlainMsg, TreePlain};
 use crate::core::docs::{editor, library, tree};
@@ -53,12 +53,12 @@ impl Driver {
         self.docs_msg(PlainMsg::Library(plain));
     }
 
-    /// A message of the chat input of the active agent session, which the root gives to the
-    /// agent group (COMP-5); the input of the slot that the query names takes it. A test reads
-    /// what the input has through the model.
-    pub fn composer(&mut self, msg: ComposerMsg) {
+    /// A message of the chat input of the active slot, which the root gives to the agent group
+    /// (COMP-5): `msg` builds it with a constructor of the group for the slot that the query
+    /// names. A test reads what the input has through the model.
+    pub fn composer(&mut self, msg: impl FnOnce(usize) -> agent::Msg) {
         let session = side_info::input_slot(self);
-        self.agent_msg(agent::Msg::input(session, msg));
+        self.agent_msg(msg(session));
     }
 
     /// A message of the agent group, which the root gives to the group as the runtime tells it

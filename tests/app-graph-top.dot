@@ -96,7 +96,7 @@ digraph app_top {
   "core/agent" -> "core/connection" [label="12"];
   "core/agent" -> "core/conversation" [label="10"];
   "core/agent" -> "core/sessions" [label="5"];
-  "core/agent" -> "core/shared" [label="97"];
+  "core/agent" -> "core/shared" [label="99"];
   "core/agent" -> "core/transcript" [label="2"];
   "core/agent" -> "keys" [label="1"];
   "core/agent_log" -> "core/shared" [label="2"];
@@ -109,8 +109,8 @@ digraph app_top {
   "core/base_pick" -> "keys" [label="4"];
   "core/base_pick" -> "text" [label="4"];
   "core/board_link" -> "core/shared" [label="14"];
-  "core/chat_input" -> "core/composer" [label="17"];
-  "core/chat_input" -> "core/shared" [label="19"];
+  "core/chat_input" -> "core/composer" [label="15"];
+  "core/chat_input" -> "core/shared" [label="21"];
   "core/codenav" -> "core/comments" [label="4"];
   "core/codenav" -> "core/hover" [label="4"];
   "core/codenav" -> "core/lsp" [label="16"];
@@ -194,7 +194,7 @@ digraph app_top {
   "core/root" -> "core/base_pick" [label="11"];
   "core/root" -> "core/codenav" [label="21"];
   "core/root" -> "core/codex_trust" [label="12"];
-  "core/root" -> "core/composer" [label="21"];
+  "core/root" -> "core/composer" [label="2"];
   "core/root" -> "core/conflicts" [label="9"];
   "core/root" -> "core/copies" [label="5"];
   "core/root" -> "core/docs" [label="163"];
@@ -211,7 +211,7 @@ digraph app_top {
   "core/root" -> "core/media" [label="17"];
   "core/root" -> "core/pointer" [label="21"];
   "core/root" -> "core/rekey" [label="21"];
-  "core/root" -> "core/shared" [label="557"];
+  "core/root" -> "core/shared" [label="558"];
   "core/root" -> "core/side" [label="9"];
   "core/root" -> "core/status" [label="12"];
   "core/root" -> "core/syntax_ask" [label="8"];
@@ -285,7 +285,6 @@ digraph app_top {
   "runtime" -> "core/base_pick" [label="5"];
   "runtime" -> "core/codenav" [label="3"];
   "runtime" -> "core/codex_trust" [label="4"];
-  "runtime" -> "core/composer" [label="1"];
   "runtime" -> "core/conflicts" [label="10"];
   "runtime" -> "core/copies" [label="6"];
   "runtime" -> "core/docs" [label="16"];

@@ -3,8 +3,9 @@ use crate::common;
 use common::{app, ctrl, draw, key, repo, typ, until};
 use std::fs;
 use std::path::Path;
+use zendo::core::agent;
 use zendo::core::app::query;
-use zendo::core::app::{ComposerMsg, Focus, Mode, fit, info};
+use zendo::core::app::{Focus, Mode, fit, info};
 use zendo::core::docs::editor::read;
 use zendo::core::docs::library::prompt::FilePrompt;
 use zendo::core::docs::{editor, tree};
@@ -550,8 +551,8 @@ async fn say_and_add_to_chat_work_in_write_mode() {
         "the arrow in write mode: {row}"
     );
     a.editor(editor::Msg::EndSay);
-    a.composer(ComposerMsg::TakeText);
-    a.composer(ComposerMsg::ClearChips);
+    a.composer(agent::Msg::input_take_text);
+    a.composer(agent::Msg::input_clear_chips);
     ctrl_shift(&mut a, 'a');
     let label = common::input::chips(&a).pop().expect("the line as a chip");
     assert!(label.contains("The first parag"), "{label}");

@@ -7,7 +7,7 @@ use common::{app, ctrl, key, repo, typ, until};
 use std::fs;
 use std::path::Path;
 use zendo::core::app::query;
-use zendo::core::app::{ComposerMsg, Focus, Item, info};
+use zendo::core::app::{Focus, Item, info};
 use zendo::core::shared::session;
 use zendo::core::{agent, app as core_app};
 use zendo::keys::KeyCode;
@@ -196,7 +196,7 @@ async fn new_starts_a_thread_and_sends_its_text() {
     a.open_panel();
     send(&mut a, "first question").await;
     let old = session_id(&a).expect("a session after the first question");
-    a.composer(ComposerMsg::Context("CONTEXT OF THE TASK".into()));
+    a.composer(|n| agent::Msg::input_context(n, "CONTEXT OF THE TASK".into()));
     send(&mut a, "/new second question").await;
     let new = session_id(&a).expect("a session for the new thread");
     assert_ne!(old, new, "a new thread");

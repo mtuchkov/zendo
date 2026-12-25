@@ -1,7 +1,7 @@
 //! The steps of a turn in the transcript: open a step, open its file, add its result to the
 //! question (docs/zendo/interactivity.md: INTER-2, INTER-9, INTER-10, INTER-15).
 use super::{App, CHAT_MARK, Cmd, Commands, Focus, Place, StepOutput, Ticket, Why, chips};
-use crate::core::app::{ComposerMsg, Task, events, files, info, overlays};
+use crate::core::app::{Task, events, files, info, overlays};
 use crate::core::screen::side;
 use crate::core::shared::disk::Source;
 use crate::core::{agent, app};
@@ -118,16 +118,9 @@ pub(in crate::core) fn step_to_chat(app: &mut App, cmds: &mut Commands) -> bool 
         return false;
     };
     let base = format!("{CHAT_MARK} {}", chips::text_label(&title));
-    let label = super::chat::label_of(super::chat::input(
-        app,
-        cmds,
-        ComposerMsg::AddChip {
-            base,
-            context: Some(ctx),
-            attach: None,
-            at_end: true,
-        },
-    ));
+    let label = super::chat::label_of(super::chat::input(app, cmds, |n| {
+        agent::Msg::input_chip(n, base, Some(ctx), None, true)
+    }));
     info::flash(
         app,
         format!(

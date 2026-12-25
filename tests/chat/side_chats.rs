@@ -12,8 +12,9 @@ use std::{env, fs, process};
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::time;
 use zendo::agent::{self, AgentHandle};
+use zendo::core::agent::Msg as AgentMsg;
 use zendo::core::app::query;
-use zendo::core::app::{CHAT_KEY, ComposerMsg, Focus, Item, Target, info, input};
+use zendo::core::app::{CHAT_KEY, Focus, Item, Target, info, input};
 use zendo::core::shared::agent::{Cmd, Event};
 use zendo::keys::Pane;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
@@ -794,7 +795,7 @@ async fn a_side_chat_has_its_own_input_and_its_limits() {
     while info::key(&a) != CHAT_KEY {
         alt(&mut a, 'h');
     }
-    a.composer(ComposerMsg::Clear);
+    a.composer(AgentMsg::input_clear);
     send(&mut a, "/side one more");
     assert_eq!(query::agent(&a).side_tabs(0).len(), 5);
     assert_eq!(

@@ -15,6 +15,7 @@ pub(in crate::core::agent) mod connection;
 pub(in crate::core::agent) mod conversation;
 mod event;
 mod input;
+pub(in crate::core::agent) mod input_msgs;
 mod lift;
 mod out;
 mod processes;
@@ -46,11 +47,9 @@ pub use conversation::CONTINUE;
 pub use out::Out;
 pub use settle::Settle;
 pub use start::Start;
-// The messages of the children, which the root still builds: the constructors of `Msg` replace
-// them one by one (COMP-5, step S6).
+// The messages of the chat input that carry a type of `text`, which the root still builds: the
+// key of the date selector and the typed char (`input_msgs.rs`, COMP-5, step S6).
 pub use conversation::{ComposerMsg, EditMsg};
-// The chat inputs: the label of a chip as it shows, and the `@` suggestions (CLAUDE-16, CLAUDE-49).
-pub use conversation::{AT_ROWS, shown_chip};
 // The threads, which the root reads (step S6).
 pub use conversation::{Thread, Threads};
 

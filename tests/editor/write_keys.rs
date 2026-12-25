@@ -4,8 +4,9 @@ use crate::common;
 use common::{app, draw, key, repo, typ};
 use std::fs;
 use std::time::Duration;
+use zendo::core::agent;
 use zendo::core::app::query;
-use zendo::core::app::{ComposerMsg, Focus, Mode};
+use zendo::core::app::{Focus, Mode};
 use zendo::core::docs::editor;
 use zendo::core::docs::editor::read;
 use zendo::keys::Pane;
@@ -139,8 +140,8 @@ async fn alt_a_s_b_work_in_read_and_write_mode() {
                 .is_some_and(|label| label.contains("The first")),
             "alt-a, write {write}"
         );
-        a.composer(ComposerMsg::ClearChips);
-        a.composer(ComposerMsg::TakeText);
+        a.composer(agent::Msg::input_clear_chips);
+        a.composer(agent::Msg::input_take_text);
         a.focus_on(Focus::Note);
         alt(&mut a, 's');
         assert!(
@@ -149,7 +150,7 @@ async fn alt_a_s_b_work_in_read_and_write_mode() {
             "alt-s, write {write}"
         );
         a.editor(editor::Msg::EndSay);
-        a.composer(ComposerMsg::TakeText);
+        a.composer(agent::Msg::input_take_text);
         a.focus_on(Focus::Note);
         let tree = query::state(&a).tree;
         alt(&mut a, 'b');

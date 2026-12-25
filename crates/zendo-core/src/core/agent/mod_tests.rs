@@ -5,13 +5,14 @@ use crate::core::agent::background_work::jobs::{self, RecapJob};
 use crate::core::agent::background_work::{self as work, recaps};
 use crate::core::agent::connection::link;
 use crate::core::agent::conversation;
+use crate::core::agent::conversation::ComposerMsg;
 use crate::core::agent::conversation::chat_input::Msg as ChatMsg;
 use crate::core::agent::{
     LightModel as AgentNews, RecapRead, connection, conversation::hold, conversation::images,
     conversation::transcript,
 };
 use crate::core::app;
-use crate::core::app::{ComposerMsg, Outgoing};
+use crate::core::app::Outgoing;
 use crate::core::shared::Programs;
 use crate::core::shared::RecapInput;
 use crate::core::shared::agent;

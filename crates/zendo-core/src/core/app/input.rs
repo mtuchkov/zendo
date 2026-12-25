@@ -5,9 +5,9 @@ use super::{
 use crate::core::agent;
 use crate::core::app::chip_keys::tools;
 use crate::core::app::{
-    ComposerMsg, at_keys, chat, chat_keys, cli, code_nav, conflict, count, date_keys, delta,
-    events, find, float, info, modes, mouse, note_tabs, pointer, read, selection, side_info,
-    sound as app_sound, tab, terminal, transcript_keys, tree, version, write, write_large,
+    at_keys, chat, chat_keys, cli, code_nav, conflict, count, date_keys, delta, events, find,
+    float, info, modes, mouse, note_tabs, pointer, read, selection, side_info, sound as app_sound,
+    tab, terminal, transcript_keys, tree, version, write, write_large,
 };
 use crate::core::media;
 use crate::core::screen::help;
@@ -103,7 +103,7 @@ fn key_comes(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
         events::agent_msg(
             app,
             cmds,
-            agent::Msg::input(side_info::input_slot(app), ComposerMsg::DropPick),
+            agent::Msg::input_drop_pick(side_info::input_slot(app)),
         );
     }
     // Any key ends a mouse selection; the text is already copied.
