@@ -8,9 +8,11 @@ use crate::core::shared as core_shared;
 use conflicts::Conflicts;
 use editor::{Writer, read};
 use find::Find;
+use library::Library;
 use logs::Logs;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use tree::FileTree;
 
 pub(in crate::core::docs) mod base_pick;
 pub(in crate::core::docs) mod conflicts;
@@ -78,15 +80,15 @@ pub use editor::{
 pub use find::{Cmd as FindCmd, FindMode, FromCode, News as FindNews, Out as FindOut, WorkerCmd};
 pub use large::{Large, LargeDocs, Msg as LargeMsg, Out as LargeOut, View as LargeView};
 pub use library::{
-    Cmd as LibraryCmd, Library, Msg as LibraryMsg, News as LibraryNews, Out as LibraryOut, TreeAct,
+    Cmd as LibraryCmd, Msg as LibraryMsg, News as LibraryNews, Out as LibraryOut, TreeAct,
 };
 pub use link_open::{Cmd as LinkCmd, LinkAsk, News as LinkNews, Opening};
 pub use logs::Msg as LogsMsg;
 pub use tabs::whose::Msg as WhoseMsg;
 pub use tabs::{Cmd as TabsCmd, News as TabsNews, Out as TabsOut, SessionMsg, Tabs};
 pub use tree::{
-    Change as TreeChange, Cmd as TreeCmd, FileTree, Msg as TreeMsg, News as TreeNews,
-    Out as TreeOut, View as TreeView,
+    Change as TreeChange, Cmd as TreeCmd, Msg as TreeMsg, News as TreeNews, Out as TreeOut,
+    View as TreeView,
 };
 pub use work::{
     Base as WorkBase, Cmd as WorkCmd, Diffed, ENGAGED, Msg as WorkMsg, News as WorkNews,

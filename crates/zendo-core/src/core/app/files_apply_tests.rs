@@ -98,7 +98,7 @@ fn a_load_from_before_a_move_does_not_bring_the_old_name_back() {
         &[],
         Vec::new(),
     );
-    let paths: Vec<&PathBuf> = app.docs.files().notes().iter().map(|n| &n.path).collect();
+    let paths: Vec<&PathBuf> = app.docs.library_notes().iter().map(|n| &n.path).collect();
     assert_eq!(
         paths,
         vec![&new],
@@ -237,7 +237,7 @@ fn a_refused_move_goes_back() {
     files::write_doc(&mut app, &mut cmds, old.clone(), "# A\n\nmine\n".into());
     super::move_file(&mut app, &mut cmds, &old, &new);
     assert!(
-        app.docs.files().notes().iter().any(|n| n.path == new),
+        app.docs.library_notes().iter().any(|n| n.path == new),
         "the model has the new name at once"
     );
     super::file_done(
@@ -251,8 +251,8 @@ fn a_refused_move_goes_back() {
         Err(Refusal::Failed("disk full".into())),
     );
     assert!(
-        app.docs.files().notes().iter().any(|n| n.path == old)
-            && !app.docs.files().notes().iter().any(|n| n.path == new)
+        app.docs.library_notes().iter().any(|n| n.path == old)
+            && !app.docs.library_notes().iter().any(|n| n.path == new)
     );
     assert_eq!(
         app.docs.work().visit_path(),
@@ -650,7 +650,7 @@ fn a_save_while_a_move_waits_has_the_base_of_the_moved_note() {
         Some(BaseHash::of("# A\n")),
         "the base is the note that moved"
     );
-    let paths: Vec<&PathBuf> = app.docs.files().notes().iter().map(|n| &n.path).collect();
+    let paths: Vec<&PathBuf> = app.docs.library_notes().iter().map(|n| &n.path).collect();
     assert_eq!(
         paths,
         vec![&new],
@@ -1305,8 +1305,7 @@ fn a_title_move_asked_before_the_answer_of_a_folder_rename_follows_the_folder() 
     );
     let paths: Vec<PathBuf> = app
         .docs
-        .files()
-        .notes()
+        .library_notes()
         .iter()
         .map(|n| n.path.clone())
         .collect();
@@ -1624,7 +1623,7 @@ fn an_open_under_a_renamed_folder_goes_on_under_the_new_name() {
             "the place of the open"
         );
         assert!(
-            app.docs.files().writes_when_open(),
+            app.docs.writes_when_open(),
             "write mode starts when it shows"
         );
         assert_eq!(

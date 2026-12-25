@@ -1688,7 +1688,7 @@ fn the_structure_of_the_tree_goes_to_the_library() {
         matches!(&said[..], [Out::Library(Effect::Flash(text)), Out::Tree(core_tree::Out::Structured)] if text.contains("does not parse")),
         "{said:?}"
     );
-    assert_eq!(d.files().structure_error(), Some("expected `]]`"));
+    assert_eq!(d.library.structure_error(), Some("expected `]]`"));
 }
 
 // FILES-58, FILES-69: the tree has the open document and the notes of the library: the Notes view
@@ -1768,7 +1768,7 @@ fn each_child_takes_the_time_that_the_group_got() {
         at,
     );
     assert_eq!(
-        d.files()
+        d.library
             .notes()
             .iter()
             .find(|n| n.path == path)

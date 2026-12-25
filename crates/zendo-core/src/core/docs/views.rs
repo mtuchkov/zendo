@@ -4,18 +4,24 @@ use super::Docs;
 use crate::core::docs::editor::Writer;
 #[cfg(any(test, feature = "testing"))]
 use crate::core::docs::large;
-#[cfg(any(test, feature = "testing"))]
-use crate::core::docs::library::Library;
 use crate::core::docs::tabs::Tabs;
 use crate::core::docs::{conflicts, find, work};
+use crate::core::shared::note::Note;
 use crate::text::shared as text_shared;
 use std::path::{Path, PathBuf};
 
 impl Docs {
-    /// The documents and the open one, the questions about a file: the unit tests read the model.
-    #[cfg(any(test, feature = "testing"))]
-    pub(in crate::core) fn files(&self) -> &Library {
-        &self.library
+    /// The notes of the library: the documents of the notes folder and of the repository (ADR
+    /// 0008).
+    pub fn library_notes(&self) -> &[Note] {
+        self.library.notes()
+    }
+
+    /// Write mode starts on the document that opens: true once its answer comes. The unit tests
+    /// of the root read it.
+    #[cfg(test)]
+    pub(in crate::core) fn writes_when_open(&self) -> bool {
+        self.library.writes_when_open()
     }
 
     /// What the screen draws of the find panel (FIND-1): the view of the panel.

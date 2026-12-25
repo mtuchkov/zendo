@@ -9,7 +9,8 @@ use std::path::{Path, PathBuf};
 
 impl Library {
     /// The project structure, as the last read of `project-structure.toml` gave it: the chat, the
-    /// templates, find and the new files read it.
+    /// templates, find and the new files read it; the unit tests read it here.
+    #[cfg(test)]
     pub fn structure(&self) -> Option<&Structure> {
         self.structure.as_ref()
     }

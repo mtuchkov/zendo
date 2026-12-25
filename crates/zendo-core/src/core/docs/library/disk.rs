@@ -6,7 +6,9 @@ use crate::core::shared::disk::{Look, Seen, Stamp, StructureNow};
 use crate::core::shared::state::DEFAULT_PROMPT;
 use crate::core::shared::structure::Structure;
 use crate::text::worktree;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
+#[cfg(test)]
+use std::collections::BTreeSet;
 use std::mem;
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime};
@@ -149,7 +151,9 @@ impl Library {
         &self.rule_stamps
     }
 
-    /// The paths that the screen names and that the last look did not find.
+    /// The paths that the screen names and that the last look did not find: the unit tests read
+    /// them.
+    #[cfg(test)]
     pub fn absent(&self) -> &BTreeSet<PathBuf> {
         &self.absent
     }

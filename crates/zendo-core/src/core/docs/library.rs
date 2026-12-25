@@ -109,10 +109,6 @@ impl Library {
         }
     }
 
-    pub fn store(&self) -> &Store {
-        &self.store
-    }
-
     pub fn notes(&self) -> &[Note] {
         self.notes.value()
     }
@@ -122,10 +118,14 @@ impl Library {
         self.current.as_ref()
     }
 
+    /// The path of the open document: the unit tests read it.
+    #[cfg(test)]
     pub fn current_path(&self) -> Option<&Path> {
         self.current.as_deref()
     }
 
+    /// The question about a file: the unit tests read it.
+    #[cfg(test)]
     pub fn prompt(&self) -> Option<&FilePrompt> {
         self.prompt.as_ref()
     }
@@ -136,7 +136,8 @@ impl Library {
         self.prompt = Some(prompt);
     }
 
-    /// Where the reader goes when the text of the open document comes.
+    /// Where the reader goes when the text of the open document comes: the unit tests read it.
+    #[cfg(test)]
     pub fn place(&self) -> Option<&Place> {
         self.place.as_ref()
     }
@@ -146,19 +147,8 @@ impl Library {
         self.today
     }
 
-    pub fn worktree(&self) -> &WorktreeUi {
-        &self.worktree
-    }
-
-    pub fn peek(&self) -> &Peek {
-        &self.peek
-    }
-
-    /// What the notes sync wants the user to know, if anything.
-    pub fn sync_label(&self) -> Option<String> {
-        self.sync.clone()
-    }
-
+    /// The error of the last read of `project-structure.toml`: the unit tests read it.
+    #[cfg(test)]
     pub fn structure_error(&self) -> Option<&str> {
         self.structure_error.as_deref()
     }

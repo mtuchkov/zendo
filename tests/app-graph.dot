@@ -10160,14 +10160,12 @@ digraph app {
   "core::docs::library::Library" -> "core::docs::library::out::Out" [label="uses"];
   "core::docs::library::Library" -> "core::docs::library::peek::Peek" [label="has"];
   "core::docs::library::Library" -> "core::docs::library::peek::Peek" [label="reads"];
-  "core::docs::library::Library" -> "core::docs::library::peek::Peek" [label="uses"];
   "core::docs::library::Library" -> "core::docs::library::peek::Msg" [label="uses"];
   "core::docs::library::Library" -> "core::docs::library::prompt::fn" [label="uses"];
   "core::docs::library::Library" -> "core::docs::library::view::View" [label="uses"];
   "core::docs::library::Library" -> "core::docs::library::worktree::fn" [label="uses"];
   "core::docs::library::Library" -> "core::docs::library::worktree::WorktreeUi" [label="has"];
   "core::docs::library::Library" -> "core::docs::library::worktree::WorktreeUi" [label="reads"];
-  "core::docs::library::Library" -> "core::docs::library::worktree::WorktreeUi" [label="uses"];
   "core::docs::library::Library" -> "core::docs::library::worktree::TreeAct" [label="uses"];
   "core::docs::library::Library" -> "core::shared::changed::Changed" [label="reads"];
   "core::docs::library::Library" -> "core::shared::changed::Changed" [label="uses"];
@@ -10193,7 +10191,6 @@ digraph app {
   "core::docs::library::Library" -> "core::shared::note::Store" [label="uses"];
   "core::docs::library::Library" -> "core::shared::other::Other" [label="uses"];
   "core::docs::library::Library" -> "core::shared::place::Place" [label="has"];
-  "core::docs::library::Library" -> "core::shared::place::Place" [label="uses"];
   "core::docs::library::Library" -> "core::shared::state::fn" [label="uses"];
   "core::docs::library::Library" -> "core::shared::structure::Structure" [label="has"];
   "core::docs::library::Library" -> "core::shared::structure::Structure" [label="uses"];
@@ -10397,6 +10394,7 @@ digraph app {
   "core::docs::Docs" -> "core::shared::large_draw::Draw" [label="uses"];
   "core::docs::Docs" -> "core::shared::latest::Ticket" [label="uses"];
   "core::docs::Docs" -> "core::shared::note::sums::Facts" [label="uses"];
+  "core::docs::Docs" -> "core::shared::note::Note" [label="uses"];
   "core::docs::Docs" -> "core::shared::own_text::OwnText" [label="uses"];
   "core::docs::Docs" -> "core::shared::read_place::Pass" [label="uses"];
   "core::docs::Docs" -> "core::shared::row_span::WrittenRows" [label="uses"];

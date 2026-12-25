@@ -34,7 +34,7 @@ pub fn large_view(docs: &Docs) -> Option<&View> {
 
 /// The notes of the library of `app`, which a test reads after the disk changed.
 pub fn notes(app: &App) -> &[Note] {
-    app.docs.files().notes()
+    app.docs.library_notes()
 }
 
 /// Write mode of the editor as the screen of `app` has it now: its rows for the keys and the mouse.
