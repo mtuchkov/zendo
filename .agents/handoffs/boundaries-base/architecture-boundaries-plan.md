@@ -42,11 +42,11 @@ The user approved these principles on 2026-12-24. Each step of the plan moves th
    other pillar.
 8. **The owner of the data decides; pillars meet through messages.** A pillar decides on its own
    data, with facts of the ground and the messages of the other pillars. When its action needs a
-   change in another pillar, it returns an out-message, and the root passes it on. A module of
-   `seams/` exists only where one decision needs the data of two pillars: after the pilot of seam 2
-   (S4, 2026-12-24) that is seam 1 (`say`, the prompt) and seam 7 (`quit`, the order of the
-   questions). Each decision of the seven flows has one owner. A pillar gives out messages, events,
-   facts and a view function.
+   change in another pillar, it returns an out-message, and the root passes it on. The core has no
+   module of `seams/`. Where one decision needs the data of two pillars, the nearest common parent
+   decides it: the root (COMP-3), and the graph counts it (S5, 2026-12-24, auto-approved for the
+   final review of the user). Each decision of the seven flows has one owner. A pillar gives out
+   messages, events, facts and a view function.
 9. **The runtime of a pillar translates, the platform executes.** The platform reads and writes
    files, starts processes, and runs the terminal and the event loop. The runtime of a pillar knows
    what a command of the core means and translates it into calls of the platform. The platform
@@ -225,8 +225,8 @@ A pillar is a subsystem that a person can change without knowing the inside of a
 zendo-core
   docs/  agent/  codenav/    the pillars: state, decisions, own view
   screen/                    focus, layout, overlays, keys: the ground that all stand on
-  seams/                     the seven flows between pillars
-  app/                       a thin root: passes messages on, puts the frame together
+  app/                       a thin root: passes messages on, decides a choice of two pillars,
+                             puts the frame together
 zendo-runtime
   docs/  agent/  codenav/    the IO of each pillar
   platform/                  the engine
@@ -239,20 +239,21 @@ draws its part of the screen. The model, the inner components and their types st
 **Three rules**
 
 1. A pillar does not know another pillar. Documents do not know that an agent exists.
-2. A decision lives with its data (ADR 0048). When it needs the data of two pillars, a seam decides.
-3. The root decides nothing. It passes on.
+2. A decision lives with its data (ADR 0048). When it needs the data of two pillars, the nearest
+   common parent, the root, decides (COMP-3).
+3. The root decides nothing else. It passes on.
 
 **Three, not six (D7).** Documents, agent and code navigation have a state, a logic and IO of their
 own. Screen is the ground under all of them, so rule 1 cannot hold for it. Machine setup and Media
 are small features: they stay in their folders as ordinary modules, with no rules of a pillar.
 
 **What is new against #363.** The pillar itself is nearly the same as in ADR 0045. New are the
-seams, which #363 leaves in the root, the number of pillars, and that Rust guards the interface
+cards of the seams and their owners, the number of pillars, and that Rust guards the interface
 instead of one more check of the source text.
 
 **How to tell that it works:** a feature inside the agent needs no file of `docs/` or `codenav/`; a
-pillar has tests that run without the app; "who decides this?" has one answer, a file of a pillar or
-of a seam.
+pillar has tests that run without the app; "who decides this?" has one answer, a file of a pillar
+or, for a choice of two pillars, the root.
 
 ### The seven seams
 
@@ -275,13 +276,11 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
 - A pillar decides on its own data, with facts of the ground and the messages of the other
   pillars. When its action needs a change in another pillar, it returns an out-message, and the
   root passes it on (ADR 0048, rule 2).
-- A module of `src/core/seams/` exists only where one decision needs the data of two pillars:
-  today seam 1 (`say`, the prompt) and seam 7 (`quit`, the order of the questions). It holds a pure
-  function: plain facts in, messages for the pillars out. The root gives it the facts.
-- A seam module does not take `&mut App`, so a test needs no app: a table of facts and answers.
-- A seam module has no state. If it must remember something between two events, one pillar owns it.
-- The other five seams are flows with a card in `seams.md` and no module: each decision has its
-  owner pillar.
+- Decided in S5 (2026-12-24, auto-approved for the final review of the user): the core has no
+  module of `seams/`, also not for `say` and `quit`. Where one decision needs the data of two
+  pillars, the nearest common parent, the root, decides it (COMP-3), and the graph counts it. A
+  module of `seams/` would be one more component of the app graph with no TEA shape.
+- Each seam is a flow with a card in `seams.md`: each decision has its owner, a pillar or the root.
 
 ### Steps
 
@@ -289,11 +288,11 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
   happens on a failure or a late answer, requirement IDs, existing tests. Read the code; do not
   trust the table above. *Done when* a reader finds each step of the code from the card.
 - **S2. Choose the owners** with the user: for each decision, one side or the seam. Update
-  `pillars.md` and ADR 0045 for D7 and for the new place `seams/`. Record the
+  `pillars.md` and ADR 0045 for D7 and for the seams. Record the
   cards as one child document of `docs/zendo/internals/`, at most two pages. A step that no
   requirement covers gets a proposed requirement for the user's review.
 - **S3. Pilot: seam 2.** *Done (2026-12-24).* Test first: one test for each row of its card,
-  through the real app, before any move. Then move the decisions into the seam module. Cases that
+  through the real app, before any move. Then move the decisions to their owner. Cases that
   must be in the card: unsaved text, a deleted or renamed file, a large file, two sessions, an
   answer that comes late.
 - **S4. Judge the pilot** with the user. Compare before and after: files that a reader must open to
@@ -301,16 +300,50 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
   the seam modules here and keep the cards; ask the user whether S6 still makes sense.* *Done
   (2026-12-24): option 1, the owners decide, seams are rare. Seam 2 has no seam module: each
   decision moved to the documents. `graph_decisions_outside_owner` 262 → 258.*
-- **S5. The other seams**, one pull request each, with the rule of S4 (the owner decides; a seam
-  module only for seams 1 and 7), in the order 1, 4, 3, 5, 7, 6. Seams 5 and 7
-  touch every subsystem, so they come after the simple ones have settled the shape.
-- **S6. Close the three pillars**, one pull request each. Every inner module becomes
-  `pub(in crate::core::<pillar>)`; the `mod.rs` of the pillar gives out only the interface above. The
-  build then fails on a look inside from the outside. A use that is left gets a fact, an event or a
-  place in a seam, never a wider visibility. *Done when* the three `mod.rs` files read as the list of
-  what a pillar offers. Then the large removal: `app_graph`, `core_update`, the rest of
-  `core_source`, `pillars` and `wrappers` are the candidates, with `graph_changes` about 20,000 lines
-  together with C6. Delete each with the proof of C6, or by a decision that its number helps nobody. If a pillar needs more than about 30 names, its seams are not finished.
+- **S5. The other seams**, one pull request each, with the rule of S4 (the owner decides), in the
+  order 1, 4, 3, 5, 7, 6. Seams 5 and 7 touch every subsystem, so they come after the simple ones
+  have settled the shape. *Done (2026-12-24), in the order 7, 5, 6, 3, 1, 4: no module of `seams/`
+  (see "The shape of a seam in code"). `graph_decisions_outside_owner` 258 → 238,
+  `tea_edges_through_the_root` 60 → 59, `graph_core_cross_edges` 631 → 629.* What stayed in the
+  root, and why:
+  - Seam 1: the prompt (`prompt_text`) and the ordered choice of `chat_keys::back`, each a choice
+    of two pillars; `read_action`, `saved_for_question`, `question_not_sent` and `send_input`.
+    The place and the chip of say it here moved to the documents.
+  - Seam 3: the meta, title, recap and names jobs, `visit_ended` and `drop_old_review`; the real
+    fix moves `meta::needs` and `with_title` into the documents.
+  - Seam 4: `ask_link`, `open_link_at_transcript`, the asks of `code_nav`, `jumps`, and
+    `files_open::to_line` and `to_name`. A move of `open_link_at_editor` raised
+    `tea_edges_through_the_root` and `graph_core_cross_edges`: `link_open` must move under the
+    documents first (D-S6-1).
+  - Seam 5: `question_key`, for the scroll keep of the view.
+  - Seam 6: `board_send`, whose choice needs the agent, the documents and the transcript; of
+    `version`, `follow_session` (it needs the last document of a session and its place, data of the
+    root), `track_session_doc` and `rename_session_docs` (they change `session_docs`, data of the
+    root, so the owner already decides).
+  - Seam 7: none. The order of the questions is the order in which the root passes the quit on,
+    the documents then the agent.
+- **S6. Close the three pillars**, one pull request each, in the order code navigation, agent,
+  documents. Every inner module becomes `pub(in crate::core::<pillar>)`; a module that is private
+  today stays private (narrower than the pillar). The `mod.rs` of the pillar gives out only the
+  interface above. The build then fails on a look inside from the outside. A use that is left gets
+  a fact, an event or a decision of its owner, never a wider visibility. If a pillar needs more
+  than about 30 names, its seams are not finished. *Code navigation done (2026-12-24): 13 names.*
+  Decisions of S6, each auto-approved for the final review of the user:
+  - D-S6-1: the models that the root keeps move into their pillar: `base_pick` and `link_open` to
+    the documents, `background` and `agent_log` to the agent (ADR 0048); `pillars.md` follows.
+  - D-S6-2: the documents close with the seam work that they still need: constructors, so that the
+    root builds no child messages (COMP-5); value types in base; views in the pillar. If the
+    interface still has more than about 30 names, record the count and its cause for the final
+    review, and go on.
+  - D-S6-3: the large removal moves after R1, since `baseline-check.sh` fails a counted key that
+    leaves while it is above 0, and P1 and R1 need those numbers.
+  - D-S6-4: the line of `core-and-runtime.md` that names `core_source.rs` names the test that
+    replaces it; the acceptance test names stay, as metadata tests in `workspace.rs`.
+
+  *Done when* the three `mod.rs` files read as the list of what a pillar offers, and the parts that
+  the compiler now holds are gone, each with a planted proof: the CORE-8 runtime path check and the
+  CORE-1 IO and clock checks of `core_source` (about 450 lines), and the `graph_core_to_io` part of
+  `app_graph` (D-S6-3).
 - **P1. The platform crate** (after S6, with S8). Count the pairs of `graph_platform_to_pillar` that
   are left after the seams. The modules that name a pillar today (`perform`, `services`, `sink`,
   `sources`, `exit`, `terminal`, `writer`, `tree_watch`) stay in the platform as generic
@@ -384,11 +417,16 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
   Then the three keys leave the baselines, and their checks are strict. *Done when* the three keys
   are 0 and strict.
   *Follow-ups from C6* (the handoff): the check of the doc tests reads the four forms that it
-  misses, and `code_only` reads `br"…"` and `cr"…"` after an identifier again.
+  misses; `code_only` reads every `br"…"` and `cr"…"` as a raw string again; a test covers a
+  `#[path]` or `include!` of a file outside `src`. *From S6:* judge whether the fact
+  `CodeNav::state`, which only tests call, earns its place.
+  *Then the large removal* (D-S6-3): after each key is 0, `app_graph`, `core_update`, the rest of
+  `core_source`, `pillars` and `graph_changes` go, about 19,000 lines, each with the proof of C6 or
+  by a decision that its number helps nobody. `wrappers` stays.
 - **S7. Prove it on a real feature.** Build one feature that the user wants and that crosses the
   agent and a document. Record the files and crates that it touched. Compare with one feature of
   the same kind from the history of `main`.
-- **S8. Decide on pillar crates.** With the seams in modules of their own, count the remaining
+- **S8. Decide on pillar crates.** With the pillars closed, count the remaining
   direct links between documents, agent and code navigation, and decide from that number.
 
 ## Part 4. Test by hand
