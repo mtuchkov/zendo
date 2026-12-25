@@ -1,7 +1,7 @@
 //! The reads of the agent group: the root, the view and the tests read its children; only a
 //! message changes them (COMP-11).
 use super::Agent;
-use super::conversation::transcript::Threads;
+use super::conversation::Threads;
 use crate::core::agent::background_work::jobs::Jobs;
 use crate::core::agent::names;
 use crate::core::shared::agent::Held;

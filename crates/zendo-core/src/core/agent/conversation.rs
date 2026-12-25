@@ -24,12 +24,23 @@ pub use out::Out;
 pub use chat_input::composer::shown_chip;
 pub use chat_input::{AT_ROWS, ComposerMsg, EditMsg};
 pub use hold::CONTINUE;
+// The threads and the rows of the chat view, which the agent group reads and gives on: the root
+// reads the threads, and the view draws the rows (VIEW-1, MODEL-7, step S6).
+pub(in crate::core::agent) use transcript::lay::Known;
+pub use transcript::{Drawn, Shown, Thread, Threads};
+
+/// The rows of a thread for the view of the root, which the agent group gives on: the rows after
+/// its items, the time of a step and the chips of a message (VIEW-1, MODEL-7).
+pub(in crate::core::agent) mod lay {
+    pub(in crate::core) use super::transcript::lay::after::{quiet_at, room_ends_at, spin};
+    pub(in crate::core) use super::transcript::lay::chips::chip_inks;
+}
 
 use crate::core::shared::At;
 use chat_input::{ChatPane, Msg as ChatMsg};
 use hold::Hold;
 use images::ImageNames;
-use transcript::{ChatView, Threads, ViewMsg};
+use transcript::{ChatView, ViewMsg};
 
 /// The models of the conversation.
 #[derive(Default)]
