@@ -53,7 +53,7 @@ Option C. D is decided again after the seams.
 | `zendo-checks` | `tests/governance` | none |
 | `zendo-test-support` | the test folder and the shared test helpers; never shipped | none |
 
-The crates shall live in `crates/<name>/`, with the normal zendo dependencies of their row; any
+The crates shall live in `crates/<name>/`, with only the normal zendo dependencies of their row; any
 crate may take `zendo-test-support` as a dev-dependency. `zendo-base` and `zendo-core` shall have no
 direct normal dependency on an IO crate (U6 of #191). Base shall have no crate of the terminal
 (crossterm, rustix, mio, signal-hook) in its tree on any target (K1): its keys and mouse events are
@@ -112,8 +112,8 @@ turns one off; a test may print. Each file shall repeat the root keys.
   paths to bytes and back. The check of the doc tests misses docs that a macro of another crate
   writes, a doc block split by an attribute line, a fence inside a blockquote, an open fence in a
   list item and a doc that any macro metavariable in an attribute position writes, as the exception
-  for `$doc` covers each (C0 details). Since C6, `code_only` reads no `br"…"` or `cr"…"` after an
-  identifier as a raw string, which gives a false pass of the forbid check.
+  for `$doc` covers each (C0 details). Since C6, `code_only` reads no `br"…"` or `cr"…"` as a
+  raw string, which gives a false pass of the forbid and doc-test checks.
 
 ## Verification
 
