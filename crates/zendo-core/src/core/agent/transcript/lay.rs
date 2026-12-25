@@ -194,14 +194,14 @@ pub(in crate::core) fn count_rows(it: &Item, w: usize) -> Option<usize> {
 }
 
 #[path = "lay_after.rs"]
-pub mod after;
+pub(in crate::core::agent) mod after;
 #[path = "lay_chips.rs"]
-pub(in crate::core) mod chips;
+pub(in crate::core::agent) mod chips;
 #[path = "lay_questions.rs"]
-pub(in crate::core) mod questions;
+pub(in crate::core::agent) mod questions;
 #[path = "lay_steps.rs"]
-pub(in crate::core) mod steps;
+pub(in crate::core::agent) mod steps;
 
 #[cfg(test)]
 #[path = "lay_look_tests.rs"]
-pub(in crate::core) mod look_tests;
+pub(in crate::core::agent) mod look_tests;

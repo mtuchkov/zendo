@@ -17,7 +17,7 @@ use zendo_core::core::agent::{ForkCmd as Ask, Told};
 /// compile:
 ///
 /// ```compile_fail,E0308
-/// use zendo_core::core::agent::{self, side_chats};
+/// use zendo_core::core::agent::{self, Told};
 ///
 /// fn perform(ticket: u64) -> Told {
 ///     agent::Msg::from(Told::Failed { ticket })
@@ -28,7 +28,7 @@ use zendo_core::core::agent::{ForkCmd as Ask, Told};
 /// answer of the side chats:
 ///
 /// ```
-/// use zendo_core::core::agent::{self, side_chats};
+/// use zendo_core::core::agent::{self, Told};
 ///
 /// fn agent_group(ticket: u64) -> agent::Msg {
 ///     agent::Msg::from(Told::Failed { ticket })

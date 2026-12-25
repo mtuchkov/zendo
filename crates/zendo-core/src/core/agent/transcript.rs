@@ -8,8 +8,8 @@ use crate::core::shared::{At, Item, Outgoing, ToolUse};
 use std::ops::Range;
 use std::path::PathBuf;
 mod frozen;
-pub mod laid;
-pub(in crate::core) mod lay;
+pub(in crate::core::agent) mod laid;
+pub(in crate::core::agent) mod lay;
 pub use frozen::{Frozen, Msg as FrozenMsg};
 mod thread;
 mod threads;
@@ -182,6 +182,7 @@ pub enum Out {
     },
     /// The news came for the thread `key`, whose late turn the chat ended (HANDOFF-6). The group
     /// knows the thread from its event; only the tests read the key.
+    #[cfg_attr(not(test), expect(dead_code, reason = "only the tests read the key"))]
     Late(String),
     /// Open the file `place` of a step at its `line` (INTER-9).
     OpenStepFile { place: String, line: Option<u32> },

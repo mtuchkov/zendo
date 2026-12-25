@@ -7,7 +7,7 @@
 //! model and its messages: its edits (`composer_edit.rs`), its messages (`composer_msg.rs`), its
 //! window (`window.rs`) and the chat tools that its model holds (`tools.rs`) are its files.
 mod cmd;
-pub mod composer;
+pub(in crate::core::agent) mod composer;
 mod facts;
 mod pane;
 mod shown;
