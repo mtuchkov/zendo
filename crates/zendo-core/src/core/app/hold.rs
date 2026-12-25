@@ -2,7 +2,6 @@
 //! with the agent, marks a turn that did not stop, and starts Claude Code (COMP-3, COMP-7).
 use super::{App, Commands, KeyEvent, count};
 use crate::core::agent;
-use crate::core::agent::HoldMsg;
 use crate::core::app::{cli, events, info, undo};
 use crate::keys::{ChatAct, GlobalAct, Pane, SessionAct};
 
@@ -34,15 +33,15 @@ pub fn hold_line(app: &App) -> String {
 pub(in crate::core) fn key_hold(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     if app.keys.get::<ChatAct>(&k) == Some(ChatAct::Handoff) {
         count::did(app, cmds, Pane::Chat, "handoff");
-        return events::agent_msg(app, cmds, agent::Msg::Hold(HoldMsg::Again(app.now.instant)));
+        return events::agent_msg(app, cmds, agent::Msg::hold_again(app.now.instant));
     }
     if app.keys.get::<SessionAct>(&k) == Some(SessionAct::Leave) {
         count::did(app, cmds, Pane::Session, "leave");
-        return events::agent_msg(app, cmds, agent::Msg::Hold(HoldMsg::Leave));
+        return events::agent_msg(app, cmds, agent::Msg::hold_leave());
     }
     let global = app.keys.get::<GlobalAct>(&k);
     if global.is_some_and(|a| a != GlobalAct::TerminalRun && count::session_action(a)) {
-        events::agent_msg(app, cmds, agent::Msg::Hold(HoldMsg::Leave));
+        events::agent_msg(app, cmds, agent::Msg::hold_leave());
         undo::on_key(app, cmds, k);
     }
 }

@@ -5,6 +5,7 @@
 //! other out-messages, so they have one parent below the root. The background processes and the
 //! log of the agent live in the pillar too, but their parent is the leaving group of the root.
 pub(in crate::core::agent) mod agent_log;
+mod ask_msgs;
 mod asks;
 pub(in crate::core::agent) mod background;
 mod board;
@@ -61,16 +62,10 @@ pub use titles::Out as TitlesOut;
 // them one by one (COMP-5, step S6).
 pub use board_link::Msg as BoardMsg;
 pub use chat_input::{ComposerMsg, EditMsg, Msg as ChatMsg};
-pub use hold::Msg as HoldMsg;
 pub use jobs::Msg as JobsMsg;
 pub use link::Msg as LinkMsg;
-pub use meta::Msg as MetaMsg;
-pub use names::Msg as NamesMsg;
-pub use recaps::Msg as RecapsMsg;
-pub use reviews::Msg as ReviewMsg;
 pub use side_chats::Msg as SidesMsg;
 pub use terms_io::Msg as TermMsg;
-pub use titles::Msg as TitlesMsg;
 pub use transcript::Msg as TranscriptMsg;
 pub use transcript::{Choice, FrozenMsg};
 // The background processes and the log of the agent, which the leaving group of the root holds

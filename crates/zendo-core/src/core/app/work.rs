@@ -30,7 +30,6 @@ pub(in crate::core) use review::{review_hint, review_now, review_text, start_rev
 pub(in crate::core) use title::{title_answered, title_on_close, titles_said};
 
 use crate::core::agent::RecapJob;
-use crate::core::agent::{JobsMsg, RecapsMsg};
 use crate::core::app::{
     App, Commands, ComposerMsg, DELTA_QUESTION, Focus, Task, chat, cmd, events, files_apply, fit,
     info, library, side_info, tree,
@@ -354,11 +353,7 @@ fn visit_ended(
     });
     cmd::save_state(app, cmds);
     mark_tree(app, cmds);
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Jobs(JobsMsg::Recaps(RecapsMsg::Stir)),
-    );
+    events::agent_msg(app, cmds, agent::Msg::recap_stir());
 }
 
 #[cfg(test)]

@@ -3,7 +3,7 @@ use super::{
     App, Commands, Focus, MouseButton, MouseEventKind, Pass, Pointed, PointerMsg, Rect, Region,
     SESSIONS, Selection, TabMsg, Target,
 };
-use crate::core::agent::{JobsMsg, RecapsMsg, TermMsg};
+use crate::core::agent::TermMsg;
 use crate::core::app::{
     cmd, delta, events, files_apply, fit, jumps, pointer, read as app_read, selection, steps,
     tasks, terminal_mouse, transcript_mouse, work, write_rows,
@@ -17,11 +17,7 @@ use crate::text::select;
 /// the sequence of keys that waits drops (NAV-19).
 fn input_of_mouse(app: &mut App, cmds: &mut Commands) {
     app.key_seq.update(key_seq::Msg::Drop, &app.keys);
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Jobs(JobsMsg::Recaps(RecapsMsg::Input)),
-    );
+    events::agent_msg(app, cmds, agent::Msg::recap_input());
     app.tab_run.update(TabMsg::End);
 }
 

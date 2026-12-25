@@ -3,7 +3,7 @@ use super::{
     App, Commands, Focus, KeyEvent, KeyModifiers, Overlay, Pass, PointerMsg, TabMsg, overlays,
 };
 use crate::core::agent;
-use crate::core::agent::{JobsMsg, RecapsMsg, TermMsg};
+use crate::core::agent::TermMsg;
 use crate::core::app::chip_keys::tools;
 use crate::core::app::{
     ComposerMsg, at_keys, chat, chat_keys, cli, code_nav, conflict, count, date_keys, delta,
@@ -101,11 +101,7 @@ fn key_comes(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
         return true;
     }
     find::track_recent(app, cmds);
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Jobs(JobsMsg::Recaps(RecapsMsg::Input)),
-    );
+    events::agent_msg(app, cmds, agent::Msg::recap_input());
     app.tab_run.update(TabMsg::Key);
     // Only `alt-o` right after `alt-o` takes the next terminal (TERM-28).
     if app.keys.get::<ChatAct>(k) != Some(ChatAct::InsertOutput) {

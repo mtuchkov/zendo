@@ -2,8 +2,8 @@
 //! (`titles`) asks the agent or its API, and writes the title into the float or
 //! the file (COMP-7, docs/zendo/float-title.md).
 use super::{App, Local};
+use crate::core::agent::TitlesOut;
 use crate::core::agent::with_title;
-use crate::core::agent::{TitlesMsg, TitlesOut};
 use crate::core::agent::{meta_prompt, parse_meta};
 use crate::core::app::{Commands, chat, events, files, files_apply, info, version};
 use crate::core::docs::editor;
@@ -51,12 +51,7 @@ pub(in crate::core) fn title_on_close(app: &mut App, cmds: &mut Commands, path: 
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Titles(TitlesMsg::Closed {
-            opened,
-            path,
-            text: app.docs.edit_text(),
-            quiet,
-        }),
+        agent::Msg::title_closed(opened, path, app.docs.edit_text(), quiet),
     );
 }
 
@@ -88,12 +83,7 @@ pub(super) fn titled(
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Titles(TitlesMsg::Answer {
-            job,
-            title: parse_meta(answer).0,
-            failed,
-            float,
-        }),
+        agent::Msg::title_answer(job, parse_meta(answer).0, failed, float),
     );
 }
 
@@ -184,10 +174,7 @@ fn title_into_file(
         events::agent_msg(
             app,
             cmds,
-            agent::Msg::Titles(TitlesMsg::Moved {
-                old: path.to_path_buf(),
-                new: t.clone(),
-            }),
+            agent::Msg::title_moved(path.to_path_buf(), t.clone()),
         );
     }
     info::flash(

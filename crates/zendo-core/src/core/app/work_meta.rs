@@ -4,7 +4,6 @@
 use super::{App, Cmd, RECAP_PREFIX, RecapJob};
 use crate::core::agent;
 use crate::core::agent::JobsMsg;
-use crate::core::agent::MetaMsg;
 use crate::core::agent::{Meta, meta_needs as needs, meta_prompt as prompt};
 use crate::core::app::{Commands, events, files, info};
 use crate::text::fnv;
@@ -48,11 +47,7 @@ pub(in crate::core) fn ask_for_meta(app: &mut App, cmds: &mut Commands) {
         return;
     }
     let rel = info::rel(app, &path);
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Jobs(JobsMsg::Meta(MetaMsg::Ask(rel))),
-    );
+    events::agent_msg(app, cmds, agent::Msg::meta_ask(rel));
 }
 
 /// Ask the agent for what the file `rel` lacks, when it still lacks something.
@@ -132,12 +127,6 @@ pub(in crate::core) fn meta_done(
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(JobsMsg::Meta(MetaMsg::Done {
-            rel,
-            meta,
-            now,
-            answer,
-            failed,
-        })),
+        agent::Msg::meta_done(rel, meta, now, answer, failed),
     );
 }

@@ -1,7 +1,7 @@
 //! The moves and the deletes of files: what follows the new path of a file, what goes with a
 //! deleted one, and a move that the model takes back.
 use super::docs_msg;
-use crate::core::agent::{TitlesMsg, TranscriptMsg};
+use crate::core::agent::TranscriptMsg;
 use crate::core::app::chip_keys::tools;
 use crate::core::app::{
     App, Cmd, Commands, FileOp, Path, PathBuf, SafeCmd, cmd, conflict, events, find, info, library,
@@ -27,10 +27,7 @@ pub(in crate::core) fn note_placed(app: &mut App, cmds: &mut Commands, asked: &P
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Titles(TitlesMsg::Moved {
-            old: asked.to_path_buf(),
-            new: at.to_path_buf(),
-        }),
+        agent::Msg::title_moved(asked.to_path_buf(), at.to_path_buf()),
     );
     cmds.push(Cmd::Safe(SafeCmd::NoteFollowed {
         asked: asked.to_path_buf(),
@@ -120,10 +117,7 @@ pub(in crate::core) fn file_moved(
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Titles(TitlesMsg::Moved {
-            old: old.to_path_buf(),
-            new: target.to_path_buf(),
-        }),
+        agent::Msg::title_moved(old.to_path_buf(), target.to_path_buf()),
     );
     cmds.push(Cmd::Safe(SafeCmd::NoteFollowed {
         asked: old.to_path_buf(),
@@ -234,10 +228,7 @@ fn take_back(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Titles(TitlesMsg::Moved {
-            old: target.to_path_buf(),
-            new: old.to_path_buf(),
-        }),
+        agent::Msg::title_moved(target.to_path_buf(), old.to_path_buf()),
     );
 }
 

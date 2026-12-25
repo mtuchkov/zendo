@@ -4,7 +4,7 @@
 //! with `/new` (SPEC-1, SPEC-9, SPEC-10). In the float, the button closes the float first (SPEC-6).
 use super::{App, Commands, Pass, Path, PathBuf, SESSIONS, session_key};
 use crate::core::agent;
-use crate::core::agent::{TermMsg, TitlesMsg};
+use crate::core::agent::TermMsg;
 use crate::core::app::{
     ComposerMsg, chat, cli, events, files, float, info, library, side_info, version,
 };
@@ -84,11 +84,7 @@ fn send_to_spec(app: &mut App, cmds: &mut Commands, path: &Path) {
         return;
     }
     // The task names this file: a title that comes later does not rename it (SPEC-7).
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Titles(TitlesMsg::KeepName(path.to_path_buf())),
-    );
+    events::agent_msg(app, cmds, agent::Msg::title_keeps_name(path.to_path_buf()));
     events::agent_msg(
         app,
         cmds,
@@ -135,11 +131,7 @@ fn spec_into_input(app: &mut App, cmds: &mut Commands, path: &Path, rel: &str) {
         return;
     }
     // The task in the input names this file: a title does not rename it (SPEC-7).
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Titles(TitlesMsg::KeepName(path.to_path_buf())),
-    );
+    events::agent_msg(app, cmds, agent::Msg::title_keeps_name(path.to_path_buf()));
     let (question, n) = (spec_question(rel), side_info::input_slot(app));
     let text = app.agent.input_text(n);
     // The task is in the input already, with `/new` or without it, and with its instructions.

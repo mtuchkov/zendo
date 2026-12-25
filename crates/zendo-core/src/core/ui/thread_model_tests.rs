@@ -5,9 +5,9 @@
 use super::probe::{chat_app, long_app};
 use super::tests::{Op, assert_same, message, op, reference, reference_from};
 use super::{App, Focus, Item, Rect, Theme, thread_after};
+use crate::core::agent::TermNews;
 use crate::core::agent::TranscriptMsg as Msg;
 use crate::core::agent::transcript_update as update;
-use crate::core::agent::{HoldMsg, TermNews};
 use crate::core::agent::{around, settles};
 use crate::core::app::new::tests::{agent_in, state_in};
 use crate::core::app::query;
@@ -534,13 +534,8 @@ fn the_session_view_that_waits_shows_the_rows_of_its_items() {
     let th = agent_in(&mut app).threads_mut().entry_in_test(&k);
     (0..40).for_each(|i| th.push(Item::User(format!("message {i}")), at.instant));
     step::update(&mut app, app::Msg::Tick, at);
-    let start = HoldMsg::Start {
-        n: query::state(&app).session,
-        at: at.instant,
-    };
-    step::run(&mut app, |a, c| {
-        events::agent_msg(a, c, core_agent::Msg::Hold(start))
-    });
+    let start = core_agent::Msg::hold_start(query::state(&app).session, at.instant);
+    step::run(&mut app, |a, c| events::agent_msg(a, c, start));
     assert!(
         ui::layout(&app, editor::Pass::Front).base == ui::Base::Hold,
         "the session view waits"
@@ -578,13 +573,8 @@ fn the_session_view_that_waits_shows_the_status_of_the_turn() {
     (0..5).for_each(|i| th.push(Item::User(format!("message {i}")), at.instant));
     th.busy = Some(at.instant);
     step::update(&mut app, app::Msg::Tick, at);
-    let start = HoldMsg::Start {
-        n: query::state(&app).session,
-        at: at.instant,
-    };
-    step::run(&mut app, |a, c| {
-        events::agent_msg(a, c, core_agent::Msg::Hold(start))
-    });
+    let start = core_agent::Msg::hold_start(query::state(&app).session, at.instant);
+    step::run(&mut app, |a, c| events::agent_msg(a, c, start));
     step::update(&mut app, app::Msg::Tick, at);
     let mut term = test_terminal(160, 48);
     super::probe::draw(&mut term, &app, at);
@@ -863,13 +853,8 @@ fn the_session_view_that_waits_colors_its_code() {
         at.instant,
     );
     step::update(&mut app, app::Msg::Tick, at);
-    let start = HoldMsg::Start {
-        n: query::state(&app).session,
-        at: at.instant,
-    };
-    step::run(&mut app, |a, c| {
-        events::agent_msg(a, c, core_agent::Msg::Hold(start))
-    });
+    let start = core_agent::Msg::hold_start(query::state(&app).session, at.instant);
+    step::run(&mut app, |a, c| events::agent_msg(a, c, start));
     assert!(
         ui::layout(&app, editor::Pass::Front).base == ui::Base::Hold,
         "the session view waits"

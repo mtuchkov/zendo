@@ -1,6 +1,5 @@
 //! The news of the disk and of the writes: files that changed, writes that ended or failed.
 use super::{before_look, look_now};
-use crate::core::agent::{HoldMsg, JobsMsg, RecapsMsg};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::{
     App, Commands, Overlay, PathBuf, attention, branch, events, files_apply, find, info,
@@ -34,11 +33,7 @@ pub(in crate::core) fn writes_news(app: &mut App, cmds: &mut Commands, news: doc
 
 /// The runtime wrote a document: the steps that waited for its writes go on.
 fn written(app: &mut App, cmds: &mut Commands, steps: Vec<AfterWrite>) {
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Jobs(JobsMsg::Recaps(RecapsMsg::Stir)),
-    );
+    events::agent_msg(app, cmds, agent::Msg::recap_stir());
     steps
         .into_iter()
         .for_each(|step| undo::after_write(app, cmds, step));
@@ -101,11 +96,7 @@ pub(in crate::core) fn seen_changed(
     // The file of the delta pane in git HEAD can be different now.
     if changed.git || changed.notes {
         work::head_again(app, cmds);
-        events::agent_msg(
-            app,
-            cmds,
-            agent::Msg::Jobs(JobsMsg::Recaps(RecapsMsg::Stir)),
-        );
+        events::agent_msg(app, cmds, agent::Msg::recap_stir());
     }
     if changed.worktree || changed.follow {
         // The checkout of the active agent session came or went, or the session is a
@@ -149,7 +140,7 @@ pub(in crate::core) fn settle(app: &mut App, cmds: &mut Commands) {
     find::track_recent(app, cmds);
     worktree::worktree_recap_tick(app, cmds);
     work::agent_settle(app, cmds);
-    events::agent_msg(app, cmds, agent::Msg::Hold(HoldMsg::Tick(app.now.instant)));
+    events::agent_msg(app, cmds, agent::Msg::hold_tick(app.now.instant));
     attention::attention_tick(app, cmds);
     tools::doc_msg(app, cmds, false);
     wake::settle_times(app, cmds);

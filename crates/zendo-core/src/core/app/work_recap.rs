@@ -2,7 +2,6 @@
 use super::{App, Cmd, Instant, Local, RECAP_PREFIX, Recap, RecapInput, RecapJob, names, title};
 use crate::core::agent;
 use crate::core::agent::JobsMsg;
-use crate::core::agent::RecapsMsg;
 use crate::core::app::{Commands, chat, cmd, events, info, work};
 use crate::core::shared::TitleJob;
 use crate::text::fnv;
@@ -22,14 +21,7 @@ pub fn recap_now(app: &mut App, cmds: &mut Commands) {
         return;
     };
     let rel = info::rel(app, &path);
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Jobs(JobsMsg::Recaps(RecapsMsg::Ask {
-            rel,
-            offline: app.cfg.offline,
-        })),
-    );
+    events::agent_msg(app, cmds, agent::Msg::recap_ask(rel, app.cfg.offline));
 }
 
 /// The recap of the file waits: the agent has to run, and the recap shows when it comes.
@@ -48,11 +40,7 @@ pub(in crate::core) fn recap_auto(app: &mut App, cmds: &mut Commands) {
 /// an automatic recap (WORK-10).
 pub(in crate::core) fn recap_auto_of(app: &mut App, cmds: &mut Commands, counted: Option<PathBuf>) {
     let candidates = auto_candidates(app, counted.as_deref());
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Jobs(JobsMsg::Recaps(RecapsMsg::Auto(candidates))),
-    );
+    events::agent_msg(app, cmds, agent::Msg::recap_auto(candidates));
 }
 
 /// The files for an automatic recap, the last one worked on first: worked on in the last

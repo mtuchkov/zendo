@@ -1,9 +1,9 @@
 //! The messages and the out-messages of the agent group in the root, and what the group heard from
 //! the agent that the root does.
 use super::{App, Cmd, Commands, Event, Item, SafeCmd, agent};
+use crate::core::agent::JobsMsg;
 use crate::core::agent::TranscriptMsg as TMsg;
 use crate::core::agent::{Heard, Out as AgentOut};
-use crate::core::agent::{HoldMsg, JobsMsg};
 use crate::core::app::{
     ComposerMsg, Task, chat_keys, cmd, files_apply, forks, hold as app_hold, info, questions,
     side_chat, side_info,
@@ -190,7 +190,7 @@ fn on_exited(app: &mut App, cmds: &mut Commands, text: String) {
         return agent_msg(
             app,
             cmds,
-            core_agent::Msg::Hold(HoldMsg::TurnEnded(session_of(&key))),
+            core_agent::Msg::hold_turn_ended(session_of(&key)),
         );
     }
     chat_keys::queue_to_input(app, cmds, &key);

@@ -6,7 +6,7 @@ use super::{
 };
 use crate::core::agent as core_agent;
 use crate::core::agent::shown_chip;
-use crate::core::agent::{HoldMsg, TermMsg, TranscriptMsg};
+use crate::core::agent::{TermMsg, TranscriptMsg};
 use crate::core::app::leaving_group;
 use crate::core::app::{ViewMsg, chat, events, find, info, leaving, side_info, work};
 use crate::core::shared::agent::{fork_id, is_side};
@@ -49,14 +49,7 @@ pub(in crate::core) fn open_cli(app: &mut App, cmds: &mut Commands) {
         .get(&key)
         .is_some_and(|t| t.busy.is_some())
     {
-        return events::agent_msg(
-            app,
-            cmds,
-            core_agent::Msg::Hold(HoldMsg::Start {
-                n,
-                at: app.now.instant,
-            }),
-        );
+        return events::agent_msg(app, cmds, core_agent::Msg::hold_start(n, app.now.instant));
     }
     start_cli(app, cmds, n, None);
 }

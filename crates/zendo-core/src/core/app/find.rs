@@ -6,7 +6,7 @@ use super::{
     ALL_KEY, App, Cmd, Commands, Focus, KeyCode, KeyEvent, Mode, Overlay, Pass, Path, PathBuf,
     Place, SafeCmd, overlays,
 };
-use crate::core::agent::{HoldMsg, TermMsg};
+use crate::core::agent::TermMsg;
 use crate::core::app::code_nav::search;
 use crate::core::app::{
     Task, ViewMsg, chat, cmd, events, field_keys, files, files_apply, info, jumps, modes,
@@ -45,7 +45,7 @@ pub(in crate::core) fn open_find_with(app: &mut App, cmds: &mut Commands, code: 
     if app.docs.writing() {
         files::save(app, cmds);
     }
-    events::agent_msg(app, cmds, agent::Msg::Hold(HoldMsg::Leave));
+    events::agent_msg(app, cmds, agent::Msg::hold_leave());
     let view = app.agent.full_screen();
     events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::View(None)));
     let roots: Vec<PathBuf> = iter::once(app.cfg.root.clone())

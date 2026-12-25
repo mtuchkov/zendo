@@ -3,9 +3,9 @@
 //! repository (COMP-7, NAMES-3).
 use super::{App, Instant};
 use crate::core::agent;
+use crate::core::agent::NamesOut;
 use crate::core::agent::TranscriptMsg;
 use crate::core::agent::{NAME_PROMPT, conversation};
-use crate::core::agent::{NamesMsg, NamesOut};
 use crate::core::app::{Commands, SESSIONS, cmd, events, session_key};
 
 /// The name of agent session `n`, if its Claude session has one (NAMES-3).
@@ -117,11 +117,6 @@ pub(in crate::core) fn named(
     answer: &str,
 ) {
     let open = claude_session(app, n).as_ref() == Some(&id) && !app.state.names.contains_key(&id);
-    let msg = NamesMsg::Answer {
-        id,
-        open,
-        taken: taken_names(app, n),
-        answer: answer.to_string(),
-    };
-    events::agent_msg(app, cmds, agent::Msg::Names(msg));
+    let msg = agent::Msg::name_answer(id, open, taken_names(app, n), answer.to_string());
+    events::agent_msg(app, cmds, msg);
 }

@@ -2,7 +2,6 @@
 //! prompt of the reviews component (COMP-3, COMP-7).
 use super::App;
 use crate::core::agent::JobsMsg;
-use crate::core::agent::ReviewMsg;
 pub use crate::core::agent::{REVIEW_CHORD, REVIEW_LINES, parse_review};
 pub use crate::core::agent::{Review, Reviews};
 use crate::core::app::{Commands, events, files_apply, info};
@@ -14,11 +13,7 @@ use std::path::PathBuf;
 /// `ctrl-r`, or the review key of the keymap: the first press waits for the second; the
 /// second asks for the review.
 pub fn review_key(app: &mut App, cmds: &mut Commands) {
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Jobs(JobsMsg::Reviews(ReviewMsg::Key)),
-    );
+    events::agent_msg(app, cmds, agent::Msg::review_key());
 }
 
 /// Ask Claude to review the open file now.
@@ -38,11 +33,7 @@ pub(in crate::core) fn review_now(app: &mut App, cmds: &mut Commands) {
     // The editor in front saves its typed text first.
     files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::SaveDirty));
     let rel = info::rel(app, &path);
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Jobs(JobsMsg::Reviews(ReviewMsg::Ask(rel))),
-    );
+    events::agent_msg(app, cmds, agent::Msg::review_ask(rel));
     info::flash(
         app,
         format!(
@@ -70,11 +61,7 @@ pub fn drop_old_review(app: &mut App, cmds: &mut Commands) {
         .current
         .map(PathBuf::as_path)
         .map(|p| info::rel(app, p));
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Jobs(JobsMsg::Reviews(ReviewMsg::Here(here))),
-    );
+    events::agent_msg(app, cmds, agent::Msg::review_here(here));
 }
 
 /// The first press of the review key: say that a second one asks.

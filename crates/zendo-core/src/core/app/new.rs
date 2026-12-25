@@ -2,7 +2,6 @@
 //! saved state, the documents and the facts of the disk come as messages (CORE-7).
 use super::{App, At, Cmd, Commands, Config, KeyHelp, PathBuf, State, THEMES, rekey};
 use crate::core::agent::Agent;
-use crate::core::agent::{JobsMsg, RecapsMsg};
 use crate::core::app::cli::codex_hooks;
 use crate::core::app::leaving_group;
 use crate::core::app::{
@@ -353,12 +352,9 @@ fn light_off(cfg: &Config, key: &str) -> bool {
 /// The recaps wait for an idle user from the start; `auto_recap = false`, or an error of it in a
 /// file of the run, turns the automatic ones off (WORK-18, WORK-19, PROFILE-14).
 fn start_recaps(app: &mut App, cmds: &mut Commands, user: &Settings) {
-    let send = |app: &mut App, cmds: &mut Commands, msg| {
-        events::agent_msg(app, cmds, agent::Msg::Jobs(JobsMsg::Recaps(msg)))
-    };
-    send(app, cmds, RecapsMsg::Input);
+    events::agent_msg(app, cmds, agent::Msg::recap_input());
     if user.auto_recap == Some(false) || app.cfg.agent_env.off.contains_key("auto_recap") {
-        send(app, cmds, RecapsMsg::AutoOff);
+        events::agent_msg(app, cmds, agent::Msg::recap_auto_off());
     }
 }
 

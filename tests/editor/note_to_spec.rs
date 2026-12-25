@@ -6,7 +6,7 @@ use crate::common::session_key;
 use common::{app, ctrl, draw, key, repo, select_open_document, typ, until};
 use std::path::{Path, PathBuf};
 use std::{fs, slice};
-use zendo::core::agent::{TermMsg, TitlesMsg, TranscriptMsg};
+use zendo::core::agent::{TermMsg, TranscriptMsg};
 use zendo::core::app::query;
 use zendo::core::app::{ComposerMsg, Focus, Item, Mode, version};
 use zendo::core::docs::editor;
@@ -212,12 +212,12 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
     a.open_panel();
     typ(&mut a, "draft");
     let float = chrono::Local::now();
-    a.agent_msg(agent::Msg::Titles(TitlesMsg::Closed {
-        opened: float,
-        path: root.join(NOTE),
-        text: String::new(),
-        quiet: true,
-    }));
+    a.agent_msg(agent::Msg::title_closed(
+        float,
+        root.join(NOTE),
+        String::new(),
+        true,
+    ));
     s_on_note(&mut a);
     assert!(
         query::agent(&a).titles().keeps_name(float),
@@ -332,12 +332,12 @@ async fn no_task_goes_into_the_input_of_a_claude_code_session() {
     a.agent_msg(agent::Msg::Terms(TermMsg::View(None)));
     a.open_file(root.join(NOTE));
     let float = chrono::Local::now();
-    a.agent_msg(agent::Msg::Titles(TitlesMsg::Closed {
-        opened: float,
-        path: root.join(NOTE),
-        text: String::new(),
-        quiet: true,
-    }));
+    a.agent_msg(agent::Msg::title_closed(
+        float,
+        root.join(NOTE),
+        String::new(),
+        true,
+    ));
     s_on_note(&mut a);
     assert!(
         !query::agent(&a).titles().keeps_name(float),
