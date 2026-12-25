@@ -39,7 +39,7 @@ pub(super) fn writes_told(docs: &mut Docs, news: WritesNews, at: core_shared::At
     let outs = docs.writes_update(WritesMsg::News(news));
     let said = |docs: &mut Docs, out| match out {
         WritesOut::BackupWaits(path) => docs.conflicts_msg(ConflictsMsg::Look(path), at),
-        out => vec![Out::Writes(out)],
+        out => super::out::writes_said(out).into_iter().collect(),
     };
     outs.into_iter().flat_map(|out| said(docs, out)).collect()
 }

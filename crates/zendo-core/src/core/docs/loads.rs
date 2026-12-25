@@ -3,7 +3,7 @@
 //! asked later reads after the write in the ordered lane (S75-4); each write keeps its own load
 //! (S75-9), until no write of its path waits (S75-12).
 use super::Docs;
-use crate::core::docs::writes::{Msg as WritesMsg, News, Out as WritesOut};
+use crate::core::docs::writes::{Msg as WritesMsg, News, Out as Said};
 use crate::core::docs::{conflicts, editor, library};
 use crate::core::shared::Ticket;
 use crate::core::shared::note::Note;
@@ -210,10 +210,10 @@ pub(super) fn said(docs: &Docs, out: library::Out) -> Vec<super::Out> {
 pub(super) fn ended(docs: &mut Docs, path: PathBuf, done: u64) -> Vec<super::Out> {
     let outs = docs.writes_update(WritesMsg::News(News::Ended { path, done }));
     let write = |docs: &mut Docs, out| match out {
-        WritesOut::Resend { path, body, base } => write(docs, path, body, (base, false, false)),
-        out => super::Out::Writes(out),
+        Said::Resend { path, body, base } => Some(write(docs, path, body, (base, false, false))),
+        out => super::out::writes_said(out),
     };
-    outs.into_iter().map(|out| write(docs, out)).collect()
+    outs.into_iter().filter_map(|o| write(docs, o)).collect()
 }
 
 /// The save of `body` to `path` starts in the writes and in the library; `new` for the first save
@@ -263,16 +263,10 @@ pub(super) fn save(
         text: body.clone(),
         known,
     });
-    let held = outs.contains(&WritesOut::Held);
+    let held = outs.contains(&Said::Held);
     let base = outs
         .into_iter()
-        .find_map(|o| {
-            if let WritesOut::Base(b) = o {
-                Some(b)
-            } else {
-                None
-            }
-        })
+        .find_map(|o| if let Said::Base(b) = o { Some(b) } else { None })
         .expect("a write gives its base");
     let has = library::Msg::HasText {
         path: named,
@@ -326,7 +320,7 @@ pub(super) fn write(
         new,
     });
     let asked = outs.into_iter().find_map(|out| {
-        if let WritesOut::Do(write) = out {
+        if let Said::Do(write) = out {
             Some(write)
         } else {
             None

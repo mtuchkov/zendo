@@ -79,7 +79,6 @@ pub use tabs::whose::Msg as WhoseMsg;
 pub use tabs::{Out as TabsOut, SessionMsg, Tabs};
 pub use tree::{Out as TreeOut, View as TreeView};
 pub use work::Out as WorkOut;
-pub use writes::Out as WritesOut;
 
 mod cmd;
 pub use cmd::Cmd;
@@ -229,7 +228,7 @@ impl Docs {
             Msg::Writes(msg) => self
                 .writes_update(msg)
                 .into_iter()
-                .map(Out::Writes)
+                .filter_map(out::writes_said)
                 .collect(),
             Msg::Logs(msg) => self
                 .logs

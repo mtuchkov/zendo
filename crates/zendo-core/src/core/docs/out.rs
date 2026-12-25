@@ -1,6 +1,7 @@
 //! What the docs group tells the root, and the outs of its children that become its own.
 use super::Cmd;
 use crate::core::docs::{editor, find, library, link_open, tabs, tree, work, writes};
+use crate::core::shared::AfterWrite;
 use crate::core::shared::own_text::OwnText;
 use crate::core::{app, shared as core_shared};
 use crate::text::field::Typed;
@@ -19,7 +20,23 @@ pub enum Out {
     /// What the file tree tells (COMP-3).
     Tree(tree::Out),
     Work(work::Out),
-    Writes(writes::Out),
+    /// The runtime wrote a file: the steps that waited for its writes go on (WRITE-3, UNDO-12).
+    WritesGo(Vec<AfterWrite>),
+    /// The write of `path` failed with `error`: its text waits for one more try (WRITE-3).
+    /// `stopped`: an exit stopped once for this text already, so another one does not (S76-3).
+    WriteFailed {
+        path: PathBuf,
+        error: String,
+        stopped: bool,
+    },
+    /// The runtime gave a new note the file `at` in place of `asked`: the document follows the
+    /// file (NOTE-35).
+    NotePlaced {
+        asked: PathBuf,
+        at: PathBuf,
+    },
+    /// The step waits for the writes of its document (UNDO-12).
+    WritesWait,
     Tabs(tabs::Out),
     /// The undo history changed: the history file is written again, with this text.
     Logs(OwnText),
@@ -113,5 +130,25 @@ pub(super) fn find_said(out: find::Out) -> Out {
         find::Out::Do(ask) => Out::Do(Cmd::Find(ask)),
         find::Out::Typed(typed) => Out::Typed(typed),
         out => Out::Find(out),
+    }
+}
+
+/// What the writes tell the root: the steps that go on, a failed write, the file of a new note, a
+/// step that waits; the root takes no other out of the writes.
+pub(super) fn writes_said(out: writes::Out) -> Option<Out> {
+    match out {
+        writes::Out::Go(steps) => Some(Out::WritesGo(steps)),
+        writes::Out::Failed {
+            path,
+            error,
+            stopped,
+        } => Some(Out::WriteFailed {
+            path,
+            error,
+            stopped,
+        }),
+        writes::Out::Placed { asked, at } => Some(Out::NotePlaced { asked, at }),
+        writes::Out::Waits => Some(Out::WritesWait),
+        _ => None,
     }
 }

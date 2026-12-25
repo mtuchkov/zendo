@@ -1201,7 +1201,7 @@ fn a_placed_note_goes_up_through_the_group() {
         news_at(at),
     );
     assert!(
-        matches!(&outs[..], [Out::Writes(writes::Out::Placed { asked: a, at: p })] if *a == asked && *p == placed),
+        matches!(&outs[..], [Out::NotePlaced { asked: a, at: p }] if *a == asked && *p == placed),
         "{outs:?}"
     );
 }

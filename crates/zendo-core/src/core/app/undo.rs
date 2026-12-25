@@ -123,7 +123,7 @@ fn when_written(app: &mut App, cmds: &mut Commands, step: AfterWrite) {
     let waits = app.docs.edit_path().cloned().is_some_and(|path| {
         super::docs_calls::docs_update(app, cmds, then(path))
             .iter()
-            .any(|o| matches!(o, docs::Out::Writes(docs::WritesOut::Waits)))
+            .any(|o| matches!(o, docs::Out::WritesWait))
     });
     if !waits {
         after_write(app, cmds, step);

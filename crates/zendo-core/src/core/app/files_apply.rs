@@ -50,7 +50,11 @@ pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::
         // The answers of the runtime to the writes go to `files::writes_news`, which reads what
         // the writes tell; a step that waits for a write reads it in `undo::when_written`; the
         // callers of the fields read what a key did (`field_key`).
-        docs::Out::Writes(_) | docs::Out::Typed(_) => {}
+        docs::Out::WritesGo(_)
+        | docs::Out::WriteFailed { .. }
+        | docs::Out::NotePlaced { .. }
+        | docs::Out::WritesWait
+        | docs::Out::Typed(_) => {}
         // The sender of a message of the tabs that opens, closes or shows a tab reads what they
         // tell (`note_tabs::tabs_msg`); a question of the colors that is not new and an answer
         // of the colors change no tab, and the tabs tell `Same` (`colors::whose_said`).

@@ -168,7 +168,10 @@ fn edit(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -> Option<bool> {
             | docs::Out::Find(_)
             | docs::Out::Tree(_)
             | docs::Out::Work(_)
-            | docs::Out::Writes(_)
+            | docs::Out::WritesGo(_)
+            | docs::Out::WriteFailed { .. }
+            | docs::Out::NotePlaced { .. }
+            | docs::Out::WritesWait
             | docs::Out::Tabs(_)
             | docs::Out::Logs(_)
             | docs::Out::Typed(_)

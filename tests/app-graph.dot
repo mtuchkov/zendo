@@ -7119,7 +7119,6 @@ digraph app {
   "core::app::files::news::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::files::news::fn" -> "core::docs::msg::News" [label="uses"];
   "core::app::files::news::fn" -> "core::docs::out::Out" [label="uses"];
-  "core::app::files::news::fn" -> "core::docs::writes::msg::Out" [label="uses"];
   "core::app::files::news::fn" -> "core::screen::tips::Msg" [label="uses"];
   "core::app::files::news::fn" -> "core::shared::changed::Changed" [label="reads"];
   "core::app::files::news::fn" -> "core::shared::changed::Changed" [label="uses"];
@@ -8900,7 +8899,6 @@ digraph app {
   "core::app::undo::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::undo::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::undo::fn" -> "core::docs::out::Out" [label="uses"];
-  "core::app::undo::fn" -> "core::docs::writes::msg::Out" [label="uses"];
   "core::app::undo::fn" -> "core::shared::AfterWrite" [label="uses"];
   "core::app::undo::fn" -> "keys::event::KeyCode" [label="uses"];
   "core::app::undo::fn" -> "keys::event::KeyEvent" [label="reads"];
@@ -9465,6 +9463,7 @@ digraph app {
   "core::docs::backups::fn" -> "core::docs::large::Out" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::Docs" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::out::Out" [label="uses"];
+  "core::docs::backups::fn" -> "core::docs::out::fn" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::writes::msg::Msg" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::writes::msg::Out" [label="uses"];
   "core::docs::backups::fn" -> "core::shared::backup::Version" [label="uses"];
@@ -10254,6 +10253,7 @@ digraph app {
   "core::docs::loads::fn" -> "core::docs::moves::Moves" [label="reads"];
   "core::docs::loads::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::docs::loads::fn" -> "core::docs::out::Out" [label="uses"];
+  "core::docs::loads::fn" -> "core::docs::out::fn" [label="uses"];
   "core::docs::loads::fn" -> "core::docs::writes::msg::Msg" [label="uses"];
   "core::docs::loads::fn" -> "core::docs::writes::msg::Out" [label="uses"];
   "core::docs::loads::fn" -> "core::docs::writes::Writes" [label="reads"];
@@ -10512,17 +10512,18 @@ digraph app {
   "core::docs::out::Out" -> "core::docs::tabs::Out" [label="has"];
   "core::docs::out::Out" -> "core::docs::tree::msg::Out" [label="has"];
   "core::docs::out::Out" -> "core::docs::work::msg::Out" [label="has"];
-  "core::docs::out::Out" -> "core::docs::writes::msg::Out" [label="has"];
   "core::docs::out::Out" -> "core::shared::large_doc::Part" [label="uses"];
   "core::docs::out::Out" -> "core::shared::latest::Ticket" [label="has"];
   "core::docs::out::Out" -> "core::shared::latest::Ticket" [label="uses"];
   "core::docs::out::Out" -> "core::shared::link_ask::NoLink" [label="has"];
   "core::docs::out::Out" -> "core::shared::own_text::OwnText" [label="has"];
+  "core::docs::out::Out" -> "core::shared::AfterWrite" [label="has"];
   "core::docs::out::Out" -> "text::field::Typed" [label="has"];
   "core::docs::out::fn" -> "core::docs::cmd::Cmd" [label="uses"];
   "core::docs::out::fn" -> "core::docs::editor::Out" [label="uses"];
   "core::docs::out::fn" -> "core::docs::find::msg::Out" [label="uses"];
   "core::docs::out::fn" -> "core::docs::out::Out" [label="uses"];
+  "core::docs::out::fn" -> "core::docs::writes::msg::Out" [label="uses"];
   "core::docs::plain::PlainMsg" -> "core::docs::editor::read::plain::PlainMsg" [label="uses"];
   "core::docs::plain::PlainMsg" -> "core::docs::msg::Msg" [label="uses"];
   "core::docs::plain::PlainMsg" -> "core::docs::plain::TreePlain" [label="has"];

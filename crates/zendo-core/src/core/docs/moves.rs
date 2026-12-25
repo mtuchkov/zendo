@@ -390,7 +390,7 @@ impl Docs {
         said.extend(
             self.writes_update(writes::Msg::Renamed { old, new })
                 .into_iter()
-                .map(Out::Writes),
+                .filter_map(super::out::writes_said),
         );
         debug_assert!(said.is_empty(), "a move tells nothing: {said:?}");
     }

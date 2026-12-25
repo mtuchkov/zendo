@@ -17,15 +17,13 @@ use std::mem;
 pub(in crate::core) fn writes_news(app: &mut App, cmds: &mut Commands, news: docs::News) {
     for out in app.docs.update(docs::Msg::News(news), app.now) {
         match out {
-            docs::Out::Writes(docs::WritesOut::Go(steps)) => written(app, cmds, steps),
-            docs::Out::Writes(docs::WritesOut::Failed {
+            docs::Out::WritesGo(steps) => written(app, cmds, steps),
+            docs::Out::WriteFailed {
                 path,
                 error,
                 stopped,
-            }) => not_written(app, cmds, path, error, stopped),
-            docs::Out::Writes(docs::WritesOut::Placed { asked, at }) => {
-                files_apply::note_placed(app, cmds, &asked, &at)
-            }
+            } => not_written(app, cmds, path, error, stopped),
+            docs::Out::NotePlaced { asked, at } => files_apply::note_placed(app, cmds, &asked, &at),
             out => files_apply::docs_said(app, cmds, out),
         }
     }
