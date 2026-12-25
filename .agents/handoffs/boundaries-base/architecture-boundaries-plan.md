@@ -411,9 +411,12 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
   (`workspace.rs`). Plants on `36bcd19a` confirm that the guards hold: `zendo_runtime::` and
   `crate::docs::` in the core fail with E0433; `std::fs::read_to_string`, `Instant::now`,
   `thread::spawn`, `Command::new` and `env::var` fail clippy (`disallowed_methods`,
-  `disallowed_types`). A channel passes clippy; MODEL-2 and CORE-4 checks of `core_source` still
-  find it. `graph_core_to_io` went: 26 planted paths from the core and 2 from base into the 12
-  modules of IO fail the build (E0433, E0432); its line at 0 left the baseline. Kept:
+  `disallowed_types`). A channel passed clippy, and the checks of `core_source` see it only in
+  `core/`. Since `69b268ef`, both clippy files ban the channels; the file of the core bans the
+  terminal queries of crossterm and the file of base the disk reads of syntect, each with its
+  plant (critic of the removal). `graph_core_to_io` went: 26 planted paths from the core and 2
+  from base into the 12 modules of IO fail the build (E0433, E0432); its line at 0 left the
+  baseline. Kept:
   `the_models_outside_the_core_are_pure` and its tests of the marks of IO (the runtime has no
   clippy file of IO), and `does_io` for the weight and the top cycles of ADR 0047.
 - **P1. The platform crate** (after S6, with S8). Count the pairs of `graph_platform_to_pillar` that
