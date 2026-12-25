@@ -34,7 +34,7 @@ fn the_root_does_what_the_docs_group_tells() {
     use crate::core::app::{Cmd, Focus};
     let mut app = tests::app();
     let mut cmds = Commands::default();
-    files_apply::docs_msg(&mut app, &mut cmds, docs::Msg::Work(work::Msg::Toggle));
+    files_apply::docs_msg(&mut app, &mut cmds, docs::Msg::work_toggle());
     assert_eq!(app.focus, Focus::Delta);
     ask_head_of(&mut app, &mut cmds, "a.md".into());
     let asked = step::finish(&mut app, mem::take(&mut cmds));
@@ -148,13 +148,11 @@ fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
 #[test]
 fn the_delta_reads_main_for_the_main_base() {
     use crate::core::app::Cmd;
-    use crate::core::docs::work::{Cmd as WorkCmd, Msg as WorkMsg};
+    use crate::core::docs::work::Cmd as WorkCmd;
     use crate::core::shared::tree::base::Rev;
     let mut app = tests::app();
     let mut cmds = Commands::default();
-    let work = |app: &mut App, cmds: &mut Commands, msg| {
-        files_apply::docs_msg(app, cmds, docs::Msg::Work(msg))
-    };
+    let work = |app: &mut App, cmds: &mut Commands, msg| files_apply::docs_msg(app, cmds, msg);
     app_tree::tree(
         &mut app,
         &mut cmds,
@@ -163,7 +161,7 @@ fn the_delta_reads_main_for_the_main_base() {
             name: "topic".into(),
         },
     );
-    work(&mut app, &mut cmds, WorkMsg::Toggle);
+    work(&mut app, &mut cmds, docs::Msg::work_toggle());
     let asks = |app: &mut App, cmds: &mut Commands| {
         let mut sources = Vec::new();
         for rel in ["a.md", ".worktrees/1/b.md"] {
@@ -189,7 +187,7 @@ fn the_delta_reads_main_for_the_main_base() {
         ]
     );
     for _ in 0..3 {
-        work(&mut app, &mut cmds, WorkMsg::SwitchBase);
+        work(&mut app, &mut cmds, docs::Msg::work_switch_base());
     }
     let main = || Rev::Branch("main".into());
     assert_eq!(
@@ -235,7 +233,7 @@ fn back_with_the_delta_closed_changes_nothing() {
     assert_eq!(app.focus, focus, "the focus stays");
     assert!(cmds.into_vec().is_empty(), "no command");
     let mut cmds = Commands::default();
-    files_apply::docs_msg(&mut app, &mut cmds, docs::Msg::Work(work::Msg::Toggle));
+    files_apply::docs_msg(&mut app, &mut cmds, docs::Msg::work_toggle());
     assert_eq!(app.focus, Focus::Delta);
     read::key_read(&mut app, &mut cmds, Some(ReadAct::Back));
     assert!(!app.docs.delta_open(), "the pane that is open closes");

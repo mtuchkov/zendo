@@ -120,7 +120,7 @@ pub(in crate::core) fn keep_log(app: &mut App, cmds: &mut Commands, path: &Path)
 /// `step` goes on when the save before it is on disk: the save can meet a change of another
 /// writer, and the step must see it (UNDO-12).
 fn when_written(app: &mut App, cmds: &mut Commands, step: AfterWrite) {
-    let then = |path| docs::Msg::Writes(writes::Msg::Then { path, step });
+    let then = |path| docs::Msg::writes_then(path, step);
     let waits = app.docs.edit_path().cloned().is_some_and(|path| {
         super::docs_calls::docs_update(app, cmds, then(path))
             .iter()

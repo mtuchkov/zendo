@@ -6,8 +6,8 @@ use crate::core::app::new::tests::state_in;
 use crate::core::app::query;
 use crate::core::app::{Cmd, Focus, Msg, fit, info, step};
 use crate::core::docs::editor::Msg as EditorMsg;
+use crate::core::docs::library;
 use crate::core::docs::{LibraryPlain, PlainMsg};
-use crate::core::docs::{library, work};
 use crate::core::screen::pointer;
 use crate::core::shared::FileRequest;
 use crate::core::shared::edit_mode;
@@ -53,10 +53,7 @@ fn each_change_of_the_text_or_the_head_gives_another_key() {
     // The model lays the rows of each recap before a fit takes the head (S81-121).
     let lay = |app: &mut App, text: &str| {
         let now = query::now(app);
-        drop(tests::docs_in(app).update(
-            docs::Msg::Work(work::Msg::LayRecaps(vec![(text.into(), 60)])),
-            now,
-        ))
+        drop(tests::docs_in(app).update(docs::Msg::work_lay_recaps(vec![(text.into(), 60)]), now))
     };
     state_in(&mut app).file(&rel).recap = Some(recap("- Decides: the hall."));
     lay(&mut app, "- Decides: the hall.");

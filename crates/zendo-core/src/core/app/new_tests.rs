@@ -297,6 +297,6 @@ fn a_failure_of_the_log_of_the_start_waits_for_the_words_that_show() {
 /// large document that shows (A6W-31), as after a look with `notes` changed.
 pub fn touched(app: &mut App, cmds: &mut Commands) {
     use crate::core::app::files_apply;
-    use crate::core::docs::large;
-    files_apply::docs_msg(app, cmds, docs::Msg::Large(large::Msg::Touched));
+
+    files_apply::docs_msg(app, cmds, docs::Msg::large_touched());
 }

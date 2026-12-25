@@ -56,18 +56,18 @@ pub fn note_text(app: &App, pass: app::Pass) -> Option<String> {
 /// Count scrolls and clicks on the note on screen.
 pub fn interact(app: &mut App, cmds: &mut Commands, n: u32) {
     sync_visit(app, cmds);
-    work_msg(app, cmds, work::Msg::Interact(n));
+    work_msg(app, cmds, docs::Msg::work_interact(n));
 }
 
 pub fn mark_edited(app: &mut App, cmds: &mut Commands) {
     sync_visit(app, cmds);
-    work_msg(app, cmds, work::Msg::Edited);
+    work_msg(app, cmds, docs::Msg::work_edited());
 }
 
 /// Ask the work which document its visit that counts is of: it answers with `Out::CountedVisit`
 /// (WORK-1).
 pub fn ask_counted_visit(app: &mut App, cmds: &mut Commands) {
-    work_msg(app, cmds, work::Msg::CountedVisit);
+    work_msg(app, cmds, docs::Msg::work_counted_visit());
 }
 
 pub fn visit_counts(app: &App) -> bool {
@@ -84,12 +84,12 @@ pub fn sync_visit(app: &mut App, cmds: &mut Commands) {
     let here = info::active_doc(app, app::Pass::Front)
         .cloned()
         .filter(|_| !hidden);
-    work_msg(app, cmds, work::Msg::Follow(here));
+    work_msg(app, cmds, docs::Msg::work_follow(here));
 }
 
 /// A visit that counted moves the delta base to the text you just worked on.
 pub fn end_visit(app: &mut App, cmds: &mut Commands) {
-    work_msg(app, cmds, work::Msg::EndVisit);
+    work_msg(app, cmds, docs::Msg::work_end_visit());
 }
 
 /// Δ marks for the tree: files whose text differs from the last visit that counted.
@@ -181,16 +181,12 @@ pub(in crate::core) fn ask_head_of(app: &mut App, cmds: &mut Commands, rel: Stri
     work_msg(
         app,
         cmds,
-        work::Msg::AskHead {
-            rel,
-            root: app.cfg.root.clone(),
-            chosen,
-        },
+        docs::Msg::work_ask_head(rel, app.cfg.root.clone(), chosen),
     );
 }
 
 pub fn toggle_delta(app: &mut App, cmds: &mut Commands) {
-    work_msg(app, cmds, work::Msg::Toggle);
+    work_msg(app, cmds, docs::Msg::work_toggle());
 }
 
 /// Open the chat with the delta attached to the next question.
@@ -212,7 +208,7 @@ pub fn ask_about_delta(app: &mut App, cmds: &mut Commands) {
         old,
         new,
     });
-    work_msg(app, cmds, work::Msg::AskChanges(ask));
+    work_msg(app, cmds, docs::Msg::Work(work::Msg::AskChanges(ask)));
 }
 
 /// The text `d` of the changes of the note, against `label`, came: the chat opens with them and
@@ -243,12 +239,12 @@ fn delta_told(app: &mut App, cmds: &mut Commands, label: &str, d: &str) {
 /// A look at the disk may have changed the file of the delta in git: the next step asks for its
 /// base again.
 pub(in crate::core) fn head_again(app: &mut App, cmds: &mut Commands) {
-    work_msg(app, cmds, work::Msg::HeadAgain);
+    work_msg(app, cmds, docs::Msg::work_head_again());
 }
 
 /// The user chose another base of a worktree: the delta reads its base again (WORK-16).
 pub(in crate::core) fn base_moved(app: &mut App, cmds: &mut Commands) {
-    work_msg(app, cmds, work::Msg::BaseMoved);
+    work_msg(app, cmds, docs::Msg::work_base_moved());
 }
 
 /// The model lays the rows of each recap that a head of a note shows, before the fit lays the
@@ -289,13 +285,13 @@ pub(in crate::core) fn lay_recaps(app: &mut App, cmds: &mut Commands) {
         .collect();
     // The work lays the rows of each that it has not laid (COMP-3).
     if !recaps.is_empty() {
-        work_msg(app, cmds, work::Msg::LayRecaps(recaps));
+        work_msg(app, cmds, docs::Msg::work_lay_recaps(recaps));
     }
 }
 
 /// A message of the work, through the docs group.
-pub(in crate::core) fn work_msg(app: &mut App, cmds: &mut Commands, msg: work::Msg) {
-    files_apply::docs_msg(app, cmds, docs::Msg::Work(msg));
+pub(in crate::core) fn work_msg(app: &mut App, cmds: &mut Commands, msg: docs::Msg) {
+    files_apply::docs_msg(app, cmds, msg);
 }
 
 /// What the delta and the visit tell the root: the focus follows the pane, a command of the work

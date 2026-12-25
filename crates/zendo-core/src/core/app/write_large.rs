@@ -11,7 +11,6 @@ use super::{App, Commands, Duration, Focus, Instant, KeyEvent};
 use crate::core::app::read::large as read_large;
 use crate::core::app::{chat, files_apply, info, modes, work};
 use crate::core::docs;
-use crate::core::docs::large;
 use crate::core::screen::status;
 use crate::core::shared::large_doc::{Edit, Move, Step};
 use crate::keys;
@@ -19,11 +18,7 @@ use crate::keys::WriteAct;
 
 fn send(app: &mut App, cmds: &mut Commands, step: Step) {
     let height = read_large::height(app);
-    files_apply::docs_msg(
-        app,
-        cmds,
-        docs::Msg::Large(large::Msg::Write { step, height }),
-    );
+    files_apply::docs_msg(app, cmds, docs::Msg::large_write(step, height));
 }
 
 /// Write mode is on in the large document of the note pane.
@@ -125,14 +120,7 @@ fn refuse(app: &mut App, act: WriteAct) -> bool {
 fn moved(app: &mut App, cmds: &mut Commands, by: isize) -> bool {
     read_large::by_hand(app, cmds);
     let height = read_large::height(app);
-    files_apply::docs_msg(
-        app,
-        cmds,
-        docs::Msg::Large(large::Msg::Move {
-            by: Move::Lines(by),
-            height,
-        }),
-    );
+    files_apply::docs_msg(app, cmds, docs::Msg::large_move(Move::Lines(by), height));
     work::interact(app, cmds, 1);
     true
 }
@@ -141,7 +129,7 @@ fn moved(app: &mut App, cmds: &mut Commands, by: isize) -> bool {
 /// False when zendo stays open: edits in no file keep it open once, and the status line names
 /// the file and why; the second quit leaves without them (WRITE-34, A6W-180, A6W-191).
 pub(in crate::core) fn quit(app: &mut App, cmds: &mut Commands) -> bool {
-    !docs_stays(app, cmds, docs::Msg::Large(large::Msg::Quit))
+    !docs_stays(app, cmds, docs::Msg::large_quit())
 }
 
 /// A message of the docs group; true when it tells `Out::Stays`: the quit stays open once.

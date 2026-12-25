@@ -13,7 +13,7 @@ use std::path::PathBuf;
 
 /// The next base of the delta (WORK-6).
 pub fn switch_base(app: &mut App, cmds: &mut Commands) {
-    app_work::work_msg(app, cmds, core_work::Msg::SwitchBase);
+    app_work::work_msg(app, cmds, docs::Msg::work_switch_base());
 }
 
 /// A key of the delta pane (WORK-6, WORK-8, WORK-9).
@@ -33,33 +33,31 @@ pub(in crate::core) fn key(app: &mut App, cmds: &mut Commands, act: Option<Delta
         Some(DeltaAct::PageDown) => scroll(app, cmds, false, page),
         Some(DeltaAct::PageUp) => scroll(app, cmds, true, page),
         Some(DeltaAct::Top) => top(app, cmds),
-        Some(DeltaAct::Bottom) => app_work::work_msg(app, cmds, core_work::Msg::Bottom),
+        Some(DeltaAct::Bottom) => app_work::work_msg(app, cmds, docs::Msg::work_bottom()),
         _ => {}
     }
 }
 
 /// Scroll the delta by `n` rows: a scroll counts as work on the note (WORK-1).
 pub(in crate::core) fn scroll(app: &mut App, cmds: &mut Commands, up: bool, n: usize) {
-    app_work::work_msg(app, cmds, core_work::Msg::Scroll { up, n });
+    app_work::work_msg(app, cmds, docs::Msg::work_scroll(up, n));
     app_work::interact(app, cmds, 1);
 }
 
 /// The delta pane closes.
 pub(in crate::core) fn close(app: &mut App, cmds: &mut Commands) {
-    app_work::work_msg(app, cmds, core_work::Msg::Close);
+    app_work::work_msg(app, cmds, docs::Msg::work_close());
 }
 
 /// The delta goes to its top, as for a document that opens.
 pub(in crate::core) fn top(app: &mut App, cmds: &mut Commands) {
-    app_work::work_msg(app, cmds, core_work::Msg::Top);
+    app_work::work_msg(app, cmds, docs::Msg::work_top());
 }
 
 /// The screen shows the delta pane with `max` as the last first row of its text: the scroll stays
 /// in the text (LAYOUT-3).
 pub(in crate::core) fn fit(app: &mut App, max: usize) {
-    let said = app
-        .docs
-        .update(docs::Msg::Work(core_work::Msg::Fit(max)), app.now);
+    let said = app.docs.update(docs::Msg::work_fit(max), app.now);
     debug_assert!(said.is_empty(), "a fit tells nothing: {said:?}");
 }
 
@@ -88,7 +86,7 @@ pub(in crate::core) fn ask_diff(app: &mut App, cmds: &mut Commands) {
     let width = usize::from(ui::delta_plan(app, area).inner.width);
     let key = diff_key(app, pass, width);
     let path = app.docs.library_view().current.cloned().unwrap_or_default();
-    app_work::work_msg(app, cmds, core_work::Msg::WantDiff { path, key, width });
+    app_work::work_msg(app, cmds, docs::Msg::work_want_diff(path, key, width));
 }
 
 /// The work wants the diff of the input `key` of `path` at `width`: the ask takes the base and the
@@ -111,5 +109,5 @@ pub(in crate::core) fn diff_wanted(
         new,
         width,
     });
-    app_work::work_msg(app, cmds, core_work::Msg::AskDiff(ask));
+    app_work::work_msg(app, cmds, docs::Msg::Work(core_work::Msg::AskDiff(ask)));
 }

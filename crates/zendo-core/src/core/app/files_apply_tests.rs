@@ -8,7 +8,7 @@ use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::{BaseHash, files, files_apply, info, library_said, step, version, worktree};
 use crate::core::docs::find::WorkerCmd;
-use crate::core::docs::{conflicts, editor, find, library, work, writes};
+use crate::core::docs::{editor, find, library, work, writes};
 use crate::core::shared::Ticket;
 use crate::core::shared::edit_mode;
 use crate::core::shared::note::Note;
@@ -233,7 +233,7 @@ fn a_refused_move_goes_back() {
     super::docs_msg(
         &mut app,
         &mut cmds,
-        docs::Msg::Work(work::Msg::StartVisit(Some(old.clone()))),
+        docs::Msg::work_start_visit(Some(old.clone())),
     );
     files::write_doc(&mut app, &mut cmds, old.clone(), "# A\n\nmine\n".into());
     super::move_file(&mut app, &mut cmds, &old, &new);
@@ -323,13 +323,9 @@ fn a_file_whose_backup_waits_takes_no_move_and_no_delete() {
     let mut app = tests::app();
     let mut cmds = app::Commands::default();
     let path = PathBuf::from("/r/docs/notes/2026-11-20-a.md");
-    let keep = conflicts::Msg::Keep {
-        path: path.clone(),
-        text: "# A\n".into(),
-        chosen: false,
-    };
+    let keep = docs::Msg::backup_keep(path.clone(), "# A\n".into(), false);
     app.now.local = app_time();
-    docs_msg(&mut app, &mut cmds, docs::Msg::Conflicts(keep));
+    docs_msg(&mut app, &mut cmds, keep);
     drop(step::finish(&mut app, mem::take(&mut cmds)));
     super::move_file(
         &mut app,

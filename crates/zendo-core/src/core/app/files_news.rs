@@ -46,7 +46,7 @@ fn not_written(app: &mut App, cmds: &mut Commands, path: PathBuf, error: String,
     // (S76-3).
     let stop = app.quit && !stopped;
     if stop {
-        files_apply::docs_msg(app, cmds, docs::Msg::Writes(writes::Msg::ExitStopped(path)));
+        files_apply::docs_msg(app, cmds, docs::Msg::writes_exit_stopped(path));
     }
     info::flash(app, format!("not saved: {error}"));
     if stop {

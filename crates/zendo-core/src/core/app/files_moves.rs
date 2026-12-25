@@ -7,7 +7,6 @@ use crate::core::app::{
     App, Cmd, Commands, FileOp, Path, PathBuf, SafeCmd, cmd, conflict, events, find, info, library,
     tree, version,
 };
-use crate::core::docs::{logs, writes};
 use crate::core::{agent, docs};
 
 /// The runtime gave a new note the file `at`: a file with the name `asked` was there, of a
@@ -89,11 +88,11 @@ pub(in crate::core) fn move_file(app: &mut App, cmds: &mut Commands, old: &Path,
 pub(in crate::core) fn file_deleted(app: &mut App, cmds: &mut Commands, key: String) {
     // A text whose write failed goes with its document (S76-16).
     let path = app.cfg.root.join(&key);
-    docs_msg(app, cmds, docs::Msg::Writes(writes::Msg::Deleted(path)));
+    docs_msg(app, cmds, docs::Msg::writes_deleted(path));
     app.state.forget_note(&key);
     app.state.files.remove(&key);
     app.state.recent.retain(|opened| opened.path != key);
-    docs_msg(app, cmds, docs::Msg::Logs(logs::Msg::Remove(key.clone())));
+    docs_msg(app, cmds, docs::Msg::logs_remove(key.clone()));
     cmd::save_state(app, cmds);
     events::agent_msg(
         app,
@@ -174,11 +173,7 @@ fn undo_moved(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
         app.state.files.insert(nk.clone(), facts);
         cmd::save_state(app, cmds);
     }
-    docs_msg(
-        app,
-        cmds,
-        docs::Msg::Logs(logs::Msg::Rename { old: ok, new: nk }),
-    );
+    docs_msg(app, cmds, docs::Msg::logs_rename(ok, nk));
 }
 
 pub(super) fn undo_move(app: &mut App, cmds: &mut Commands, op: &FileOp, text: String) {

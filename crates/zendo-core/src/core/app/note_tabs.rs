@@ -52,17 +52,13 @@ pub(super) fn session_msg(
     session: usize,
     msg: TabsMsg,
 ) -> Vec<docs::Out> {
-    docs_calls::docs_update(
-        app,
-        cmds,
-        docs::Msg::Tabs(core_tabs::Msg::Of { session, msg }),
-    )
+    docs_calls::docs_update(app, cmds, docs::Msg::tabs_of(session, msg))
 }
 
 /// The tabs of the saved state replace the tabs of each session (TABS-13).
 pub(super) fn load_tabs(app: &mut App) {
     app.docs.update(
-        docs::Msg::Tabs(core_tabs::Msg::Loaded(app.state.session_tabs.clone())),
+        docs::Msg::tabs_loaded(app.state.session_tabs.clone()),
         app.now,
     );
 }
@@ -70,10 +66,8 @@ pub(super) fn load_tabs(app: &mut App) {
 /// A rename or a move in zendo: the tabs of the sessions `sessions`, whose checkout holds the
 /// file, follow it, and the state keeps them (TABS-14).
 pub(super) fn rename_tabs(app: &mut App, old: String, new: String, sessions: Vec<usize>) {
-    app.docs.update(
-        docs::Msg::Tabs(core_tabs::Msg::Renamed { old, new, sessions }),
-        app.now,
-    );
+    app.docs
+        .update(docs::Msg::tabs_renamed(old, new, sessions), app.now);
     keep_tabs(app);
 }
 

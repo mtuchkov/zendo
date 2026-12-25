@@ -142,12 +142,9 @@ fn chip_window_cancels(app: &mut App) {
 /// The head of the delta: the pane opens, asks, and closes.
 fn head_cancels(app: &mut App) {
     use crate::core::app::Commands;
-    use crate::core::docs::work::Msg as WorkMsg;
     let mut cmds = Commands::default();
-    let work = |app: &mut App, cmds: &mut Commands, msg| {
-        files_apply::docs_msg(app, cmds, docs::Msg::Work(msg))
-    };
-    work(app, &mut cmds, WorkMsg::Toggle);
+    let work = |app: &mut App, cmds: &mut Commands, msg| files_apply::docs_msg(app, cmds, msg);
+    work(app, &mut cmds, docs::Msg::work_toggle());
     app_work::ask_head_of(app, &mut cmds, "a.md".into());
     let asked = cmds
         .into_vec()
@@ -161,7 +158,7 @@ fn head_cancels(app: &mut App) {
         })
         .expect("the head is asked");
     let mut cmds = Commands::default();
-    work(app, &mut cmds, WorkMsg::Toggle);
+    work(app, &mut cmds, docs::Msg::work_toggle());
     assert_eq!(cancels(cmds), [(Task::Head, asked)]);
 }
 

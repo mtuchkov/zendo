@@ -57,7 +57,7 @@ fn replaced_tabs_cancel_their_question() {
     let mut app = tests::app();
     app.cfg.root = PathBuf::from("/r");
     let mut cmds = Commands::default();
-    let tabs = |msg| docs::Msg::Tabs(tabs::Msg::Of { session: 0, msg });
+    let tabs = |msg| docs::Msg::tabs_of(0, msg);
     drop(docs_calls::docs_update(
         &mut app,
         &mut cmds,
@@ -112,10 +112,7 @@ fn a_new_question_of_the_colors_cancels_the_old_one_first() {
     new::start_has_disk(&mut app, &mut Commands::default());
     let session = app.state.session;
     let open = |app: &mut App, path: &str| {
-        let msg = docs::Msg::Tabs(tabs::Msg::Of {
-            session,
-            msg: SessionMsg::Open(path.into()),
-        });
+        let msg = docs::Msg::tabs_of(session, SessionMsg::Open(path.into()));
         drop(docs_calls::docs_update(app, &mut Commands::default(), msg));
     };
     let asked = |cmds: &[Cmd]| {
