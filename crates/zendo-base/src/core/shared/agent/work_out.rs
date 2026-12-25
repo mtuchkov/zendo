@@ -115,8 +115,8 @@ pub enum TitlesOut {
 #[derive(Debug)]
 pub enum ProcessesOut {
     /// Find the thread of each new background group of a scan, from the process that it runs
-    /// under and its start, and give the threads back with the message `processes_placed` of the agent group (COMP-3,
-    /// COMP-9).
+    /// under and its start, and give the threads back with the message `processes_placed` of the
+    /// agent group (COMP-3, COMP-9).
     Place(Vec<(u32, Instant)>),
     /// A line of the background processes for the status bar.
     Flash(String),

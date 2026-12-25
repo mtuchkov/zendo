@@ -56,3 +56,20 @@ fn the_automatic_recaps_are_on_until_they_are_turned_off() {
     g.update(Msg::recap_auto_off(), times::now());
     assert!(!g.auto_recaps());
 }
+
+// WORK-13, WORK-9: the agent reads a file for its review only in a review: a recap of the same
+// file runs, and the head of the file tells no review.
+#[test]
+fn a_recap_of_the_file_is_no_read_for_its_review() {
+    let mut g = up();
+    let recap = Msg::recap_job(
+        "(recap) a.md".into(),
+        "a.md".into(),
+        "h".into(),
+        "# A\n".into(),
+        false,
+    );
+    g.update(recap, times::now());
+    assert!(g.writes_recap_of("a.md"), "the recap of the file runs");
+    assert!(!g.reads_for_review("a.md"));
+}

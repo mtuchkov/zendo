@@ -5,6 +5,7 @@ use crate::core::shared;
 use crate::core::shared::Chip;
 use crate::core::shared::DELTA_QUESTION;
 use crate::core::shared::agent::Attachment;
+use crate::core::shared::chip_text::shown_chip;
 use crate::core::shared::history::Sent;
 use crate::core::shared::question::Question;
 use crate::text::editor::Editor;
@@ -16,8 +17,6 @@ use std::collections::BTreeSet;
 use std::mem;
 use std::path::PathBuf;
 use std::time::Instant;
-
-use crate::core::shared::chip_text::shown_chip;
 
 pub struct Composer {
     input: Editor,

@@ -6,6 +6,7 @@ use crate::core::agent::support;
 use crate::core::agent::{LightModel as AgentNews, conversation::transcript, sessions};
 use crate::core::shared::Item;
 use crate::core::shared::Programs;
+use crate::core::shared::TitleJob;
 use crate::core::shared::agent;
 use crate::core::shared::agent::api::{Api, Light};
 use crate::core::shared::agent::session_key;
@@ -34,6 +35,15 @@ fn api() -> Api {
         effort: None,
         env: Default::default(),
     }
+}
+
+/// The outs of the end of the turn of the throwaway session `key`.
+fn end_turn(g: &mut Agent, key: &str) -> Vec<Out> {
+    let end = agent::Event::TurnEnd {
+        key: key.into(),
+        stop: "end".into(),
+    };
+    g.update(Msg::from(end), times::now())
 }
 
 /// The prompt of the only out, a command for the agent: its throwaway session and its text.
@@ -104,6 +114,13 @@ fn a_title_that_no_light_model_takes_goes_to_a_throwaway_session() {
     );
     assert!(g.asks_title(opened), "the question for the title runs");
     assert!(!g.asks_title(opened + chrono::Duration::seconds(1)));
+    let outs = end_turn(&mut g, "(recap) title");
+    let old = Some("Old".to_string());
+    let titled = outs.iter().any(|o| {
+        matches!(o, Out::Jobs(jobs::Out::TitleAnswered { job, .. })
+            if *job == TitleJob { opened, old: old.clone() })
+    });
+    assert!(titled, "the answer keeps the old title: {outs:?}");
 }
 
 // NAMES-15, COMP-7 (#314): while a light model answers, the question goes to it and waits for its
