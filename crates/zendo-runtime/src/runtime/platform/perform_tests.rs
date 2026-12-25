@@ -32,6 +32,7 @@ use std::fs::Permissions;
 use std::sync::mpsc;
 use std::{fs, io, process, thread};
 use zendo_test_support::test_folder;
+use zendo_test_support::testing::waits;
 
 /// A clean folder for the files of the test `name`, in the folder of the test.
 fn folder(name: &str) -> PathBuf {
@@ -457,6 +458,52 @@ fn a_stop_by_force_writes_the_kill_signal() {
     let log = fs::read_to_string(dir.join(".zendo/agent.log")).unwrap_or_default();
     assert!(
         log.contains("refused SIGKILL to the group 1 (npm run dev)"),
+        "{log}"
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+/// A process in a group of its own that ignores TERM; killed when the test ends, also when it fails.
+struct Deaf(process::Child);
+
+impl Drop for Deaf {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+#[test]
+fn a_stop_by_force_kills_a_group_that_ignores_the_end() {
+    // BG-9, BG-3: a stop with `force` sends the kill signal itself: a group of the test that
+    // ignores TERM ends by the kill, and the line of the log says so.
+    use std::io::{BufRead, BufReader};
+    use std::os::unix::process::{CommandExt, ExitStatusExt};
+    use std::process::{Command, Stdio};
+    let dir = folder("stop-kill");
+    let child = Command::new("sh")
+        .args(["-c", "trap '' TERM; echo ready; exec sleep 60"])
+        .stdout(Stdio::piped())
+        .process_group(0)
+        .spawn()
+        .expect("sh starts");
+    let mut deaf = Deaf(child);
+    let pgid = deaf.0.id();
+    let mut ready = String::new();
+    let out = deaf.0.stdout.take().expect("the output of sh");
+    BufReader::new(out).read_line(&mut ready).unwrap();
+    assert_eq!(ready.trim(), "ready", "sh ignores TERM before the stop");
+    let answers = processes::stop(&dir, pgid, true, "deaf");
+    assert_eq!(answers, []);
+    let mut status = None;
+    waits::wait_until("the group that ignores TERM ends", || {
+        status = deaf.0.try_wait().unwrap();
+        status.is_some()
+    });
+    assert_eq!(status.and_then(|s| s.signal()), Some(9), "the kill signal");
+    let log = fs::read_to_string(dir.join(".zendo/agent.log")).unwrap_or_default();
+    assert!(
+        log.contains(&format!("sent SIGKILL to the group {pgid} (deaf)")),
         "{log}"
     );
     fs::remove_dir_all(dir).unwrap();
