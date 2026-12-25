@@ -7,6 +7,7 @@
 mod msg;
 use crate::core::shared::SESSIONS;
 use crate::core::shared::board;
+use crate::core::shared::board::BOARD_REQUEST;
 pub use crate::core::shared::board::BoardOut as Out;
 pub use crate::core::shared::board::{BoardAsk, BoardWatch, Cmd};
 use crate::core::shared::board::{BoardNews, Event, FUSE, How, SessionInfo, State};
@@ -14,9 +15,6 @@ pub use msg::{Msg, Session};
 use std::collections::{HashMap, HashSet};
 use std::mem;
 use std::path::PathBuf;
-
-/// The request ids of the questions of the board in a chat: above those of the agent.
-pub const BOARD_REQUEST: u64 = 1 << 62;
 
 #[derive(Default)]
 pub struct BoardLink {
@@ -35,18 +33,18 @@ pub struct BoardLink {
     waiting: HashSet<u64>,
     /// The turns in a row that the board started without a question of the user (BOARD-37).
     turns: usize,
-    pub(in crate::core::agent::board_link) held_shown: bool,
+    pub(in crate::core::agent::sessions::board_link) held_shown: bool,
     /// The sessions whose deliveries the fuse holds now (BOARD-37).
     held: Vec<usize>,
     /// The tasks without a target whose question is in a chat, by request id (BOARD-10).
-    pub(in crate::core::agent::board_link) choices: HashMap<u64, String>,
-    pub(in crate::core::agent::board_link) asked: HashSet<String>,
+    pub(in crate::core::agent::sessions::board_link) choices: HashMap<u64, String>,
+    pub(in crate::core::agent::sessions::board_link) asked: HashSet<String>,
     /// The watched messages that the chat shows already (BOARD-21).
-    pub(in crate::core::agent::board_link) shown: HashSet<String>,
+    pub(in crate::core::agent::sessions::board_link) shown: HashSet<String>,
     /// The agent session of the thread of each session, to see a new thread (BOARD-7, BOARD-15).
     threads: Vec<Option<String>>,
     /// For each session, the posts that it saw, and whether it saw them expired (BOARD-17).
-    pub(in crate::core::agent::board_link) seen: HashMap<usize, HashMap<String, bool>>,
+    pub(in crate::core::agent::sessions::board_link) seen: HashMap<usize, HashMap<String, bool>>,
 }
 
 impl BoardLink {

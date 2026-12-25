@@ -6,14 +6,13 @@ use crate::core::shared::board::BoardNews;
 use crate::core::times;
 use std::path::{Path, PathBuf};
 
-use crate::core::agent::board_link::BoardAsk;
 use crate::core::agent::connection::link;
 use crate::core::agent::conversation::chat_input::{Msg as ChatMsg, News};
-use crate::core::agent::terms_io::TermCmd;
+use crate::core::agent::sessions::board_link::BoardAsk;
+use crate::core::agent::sessions::terms_io::TermCmd;
+use crate::core::agent::sessions::{self, board_link, side_chats, terms_io};
 use crate::core::agent::{Cmd, FilesListed, LightModel as AgentNews, Msg, RecapRead, connection};
-use crate::core::agent::{
-    board_link, conversation::chat_input, conversation::images, side_chats, terms_io,
-};
+use crate::core::agent::{conversation::chat_input, conversation::images};
 use zendo_test_support::testing;
 
 // COMP-5, COMP-6: the message of the board, the answer of the side chats, the news of the chat
@@ -23,13 +22,13 @@ use zendo_test_support::testing;
 fn the_answers_of_each_child_become_the_message_of_the_group() {
     assert!(matches!(
         Msg::from(BoardNews::Stirred(vec!["a".to_string()])),
-        Msg::Board(board_link::Msg::News(BoardNews::Stirred(alive))) if alive == ["a"]
+        Msg::Sessions(sessions::Msg::Board(board_link::Msg::News(BoardNews::Stirred(alive)))) if alive == ["a"]
     ));
     assert!(matches!(
         Msg::from(side_chats::Told::Failed { ticket: 2 }),
-        Msg::Sides(side_chats::Msg::Told(side_chats::Told::Failed {
-            ticket: 2
-        }))
+        Msg::Sessions(sessions::Msg::Sides(side_chats::Msg::Told(
+            side_chats::Told::Failed { ticket: 2 }
+        )))
     ));
     let listed = FilesListed::listed(1, vec![PathBuf::from("a.md")]);
     let Msg::FilesListed(listed) = Msg::from(listed) else {
@@ -48,7 +47,7 @@ fn the_answers_of_each_child_become_the_message_of_the_group() {
     };
     assert!(matches!(
         Msg::from(failed),
-        Msg::Terms(terms_io::Msg::News(terms_io::News::Failed { n: 2, error })) if error == "no shell"
+        Msg::Sessions(sessions::Msg::Terms(terms_io::Msg::News(terms_io::News::Failed { n: 2, error }))) if error == "no shell"
     ));
     assert!(matches!(
         Msg::from(AgentNews::checked(None)),
@@ -201,23 +200,26 @@ fn the_group_builds_the_questions_for_a_name_and_a_title() {
 fn the_requests_of_the_group_wrap_the_messages_of_the_board() {
     let open = Msg::board_open(PathBuf::from("/b"), "zendo".into());
     assert!(
-        matches!(open, Msg::Board(board_link::Msg::Open { dir, repo }) if dir.as_path() == Path::new("/b") && repo == "zendo")
+        matches!(open, Msg::Sessions(sessions::Msg::Board(board_link::Msg::Open { dir, repo })) if dir.as_path() == Path::new("/b") && repo == "zendo")
     );
     assert!(matches!(
         Msg::user_asked(),
-        Msg::Board(board_link::Msg::UserAsked)
+        Msg::Sessions(sessions::Msg::Board(board_link::Msg::UserAsked))
     ));
     assert!(matches!(
         Msg::turn_ended(3),
-        Msg::Board(board_link::Msg::TurnEnded(3))
+        Msg::Sessions(sessions::Msg::Board(board_link::Msg::TurnEnded(3)))
     ));
     assert!(matches!(
         Msg::board_quit(),
-        Msg::Board(board_link::Msg::Quit)
+        Msg::Sessions(sessions::Msg::Board(board_link::Msg::Quit))
     ));
     assert!(matches!(
         Msg::board_context(2, 7),
-        Msg::Board(board_link::Msg::Context { n: 2, now: 7 })
+        Msg::Sessions(sessions::Msg::Board(board_link::Msg::Context {
+            n: 2,
+            now: 7
+        }))
     ));
 }
 

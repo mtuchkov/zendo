@@ -7,8 +7,8 @@
 //! the group: only `event` is open to it, and none is open past it (COMP-11).
 use super::{Agent, Msg, Out};
 use crate::core::agent::conversation::{self, Msg as Talk};
-use crate::core::agent::{background_work, connection, side_chats};
-use crate::core::shared::agent::{Choice, Cmd, Event, ForkPermission, fork_id};
+use crate::core::agent::{background_work, connection, sessions};
+use crate::core::shared::agent::{Choice, Cmd, Event, ForkPermission, SideOut, fork_id};
 use crate::core::shared::{Ask, At, IMAGE_PREFIX, Item, RECAP_PREFIX, ToolUse};
 use std::path::Path;
 
@@ -53,7 +53,7 @@ impl Agent {
             // Jobs run in throwaway sessions and never reach the chat.
             Some(k) if k.starts_with(RECAP_PREFIX) => self.job_event(e, at, out),
             Some(_) if late => self.dropped_event(e, at, out),
-            Some(k) if self.closed_side(k.clone()) => self.closed_side_event(e, at, out),
+            Some(k) if self.closed_side(k.clone(), at) => self.closed_side_event(e, at, out),
             Some(k) if k.starts_with(IMAGE_PREFIX) => self.image_event(e, at, out),
             Some(k) => match fork_id(&k) {
                 Some(id) => self.fork_event(id, e, at, out),
@@ -73,9 +73,9 @@ impl Agent {
 
     /// The side chats tell whether the thread `key` is of a side chat that the user closed: its
     /// late messages do not show, and it may not edit (ASIDE-2, ASIDE-4).
-    fn closed_side(&mut self, key: String) -> bool {
-        let told = self.sides.update(side_chats::Msg::Late(key.clone()));
-        matches!(&told[..], [side_chats::Out::Late(k)] if *k == key)
+    fn closed_side(&mut self, key: String, at: At) -> bool {
+        let told = self.sessions_update(sessions::Msg::side_late(key.clone()), at);
+        matches!(&told[..], [sessions::Out::Sides(SideOut::Late(k))] if *k == key)
     }
 
     /// A command for the agent, which the link sends while the agent runs.
@@ -170,8 +170,8 @@ impl Agent {
             choices,
             root: self.root.clone(),
         };
-        let msg = side_chats::Msg::Permission(Box::new(permission));
-        self.route(Msg::Sides(msg), at, out);
+        let msg = sessions::Msg::fork_permission(permission);
+        self.route(Msg::Sessions(msg), at, out);
     }
 
     /// The agent told its name, and whether it takes images in a prompt and forks sessions.

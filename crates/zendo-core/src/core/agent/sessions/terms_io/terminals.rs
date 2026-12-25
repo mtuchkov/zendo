@@ -31,13 +31,13 @@ pub(super) enum QuitAsk {
 
 pub struct Terminals {
     /// The session on the full screen, if the session view is open.
-    pub(in crate::core::agent::terms_io) view: Option<usize>,
+    pub(in crate::core::agent::sessions::terms_io) view: Option<usize>,
     /// The terminal in the chat pane, in place of the transcript (TERM-37).
-    pub(in crate::core::agent::terms_io) pane: Option<usize>,
+    pub(in crate::core::agent::sessions::terms_io) pane: Option<usize>,
     /// The session whose program got the press of a mouse button: it gets the release too.
-    pub(in crate::core::agent::terms_io) pressed: Option<(usize, (u16, u16, u16, u16))>,
+    pub(in crate::core::agent::sessions::terms_io) pressed: Option<(usize, (u16, u16, u16, u16))>,
     /// When zendo asked whether to stop the sessions on quit.
-    pub(in crate::core::agent::terms_io) quit_asked: Option<Instant>,
+    pub(in crate::core::agent::sessions::terms_io) quit_asked: Option<Instant>,
     /// The shell of the terminals; `None`: `$SHELL`, else `/bin/sh`.
     shell: Option<String>,
     /// The home directory of the shells; `None`: the one of the user.
@@ -151,7 +151,7 @@ impl Terminals {
     }
 
     /// Run `f` with the screen of session `n`, as the last snapshot has it.
-    pub(in crate::core::agent::terms_io) fn with_screen<T>(
+    pub(in crate::core::agent::sessions::terms_io) fn with_screen<T>(
         &self,
         n: usize,
         f: impl FnOnce(&vt100::Screen) -> T,
@@ -160,7 +160,7 @@ impl Terminals {
     }
 
     /// The program of session `n` is on the alternate screen (TERM-44).
-    pub(in crate::core::agent::terms_io) fn alternate(&self, n: usize) -> bool {
+    pub(in crate::core::agent::sessions::terms_io) fn alternate(&self, n: usize) -> bool {
         self.slot(n)
             .and_then(|slot| slot.screen.as_ref())
             .is_some_and(|snap| snap.alternate)
@@ -183,7 +183,7 @@ impl Terminals {
 
     /// Start the Claude Code session of agent session `n` with the session ID `id` and the
     /// first prompt `prompt`, if it does not run (HANDOFF-5).
-    pub(in crate::core::agent::terms_io) fn open(
+    pub(in crate::core::agent::sessions::terms_io) fn open(
         &mut self,
         n: usize,
         command: &Command,
@@ -209,7 +209,7 @@ impl Terminals {
     }
 
     /// Start terminal `i` in `root`, if its shell does not run (TERM-12).
-    pub(in crate::core::agent::terms_io) fn open_shell(
+    pub(in crate::core::agent::sessions::terms_io) fn open_shell(
         &mut self,
         i: usize,
         root: &Path,
@@ -230,13 +230,13 @@ impl Terminals {
     }
 
     /// The program of slot `n` did not start.
-    pub(in crate::core::agent::terms_io) fn failed(&mut self, n: usize) {
+    pub(in crate::core::agent::sessions::terms_io) fn failed(&mut self, n: usize) {
         self.slots[n] = None;
         self.close_ended();
     }
 
     /// Input for session `n`: keys, paste.
-    pub(in crate::core::agent::terms_io) fn write(
+    pub(in crate::core::agent::sessions::terms_io) fn write(
         &mut self,
         n: usize,
         bytes: &[u8],
@@ -253,7 +253,7 @@ impl Terminals {
     /// Paste `text` into the program of session `n`. The service brackets the paste where the
     /// program asks for it at that moment. `soft`: else a new line goes as alt-enter and does
     /// not send the text. `submit`: press enter after it.
-    pub(in crate::core::agent::terms_io) fn paste(
+    pub(in crate::core::agent::sessions::terms_io) fn paste(
         &mut self,
         n: usize,
         text: &str,
@@ -281,7 +281,7 @@ impl Terminals {
     }
 
     /// Scroll the screen of session `n` back (`up`) or forward through the lines that left it.
-    pub(in crate::core::agent::terms_io) fn scroll(
+    pub(in crate::core::agent::sessions::terms_io) fn scroll(
         &mut self,
         n: usize,
         up: bool,
@@ -298,7 +298,7 @@ impl Terminals {
     }
 
     /// The size of the screen of each session that is not in the chat pane (SESSIONS-16, TERM-40).
-    pub(in crate::core::agent::terms_io) fn resize(
+    pub(in crate::core::agent::sessions::terms_io) fn resize(
         &mut self,
         rows: u16,
         cols: u16,
@@ -312,7 +312,7 @@ impl Terminals {
     }
 
     /// The size of a terminal in the chat pane (TERM-40).
-    pub(in crate::core::agent::terms_io) fn resize_pane(
+    pub(in crate::core::agent::sessions::terms_io) fn resize_pane(
         &mut self,
         rows: u16,
         cols: u16,
@@ -346,7 +346,7 @@ impl Terminals {
     }
 
     /// Stop each session.
-    pub(in crate::core::agent::terms_io) fn stop_all(&mut self, asks: &mut Vec<TermCmd>) {
+    pub(in crate::core::agent::sessions::terms_io) fn stop_all(&mut self, asks: &mut Vec<TermCmd>) {
         self.slots.iter_mut().for_each(|slot| *slot = None);
         self.view = None;
         self.pane = None;

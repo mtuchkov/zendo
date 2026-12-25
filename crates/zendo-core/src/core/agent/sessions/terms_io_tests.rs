@@ -1,5 +1,5 @@
 //! The terminals and their programs as a component, without a process (COMP-4).
-use super::{Command, Msg, News, Out, Said, TermCmd, Terminals, update};
+use super::{Command, Msg, News, Out, Said, TermCmd, Terminals};
 use crate::core::shared::session::Message;
 use crate::core::shared::session::QUIT_AGAIN;
 use crate::core::shared::session::{self, Snap};
@@ -25,16 +25,14 @@ fn command() -> Command {
 fn the_terminals_change_by_their_messages() {
     let now = testing::now();
     let mut t = Terminals::default();
-    let mut outs = update(
-        &mut t,
+    let mut outs = t.update(
         Msg::Write {
             n: 0,
             bytes: b"x".to_vec(),
         },
         now,
     );
-    outs.extend(update(
-        &mut t,
+    outs.extend(t.update(
         Msg::Open {
             n: 0,
             command: command(),
@@ -44,17 +42,16 @@ fn the_terminals_change_by_their_messages() {
         },
         now,
     ));
-    outs.extend(update(
-        &mut t,
+    outs.extend(t.update(
         Msg::Write {
             n: 0,
             bytes: b"y".to_vec(),
         },
         now,
     ));
-    outs.extend(update(&mut t, Msg::QuitAgain, now));
+    outs.extend(t.update(Msg::QuitAgain, now));
     assert!(t.running(0) && t.quit_asked == Some(now));
-    outs.extend(update(&mut t, Msg::StopAll, now));
+    outs.extend(t.update(Msg::StopAll, now));
     assert!(!t.running(0));
     let asked: Vec<TermCmd> = outs
         .into_iter()
@@ -65,10 +62,7 @@ fn the_terminals_change_by_their_messages() {
         "{asked:?}"
     );
     let quiet = News::Terms(Box::default());
-    assert!(
-        update(&mut t, Msg::News(quiet), now).is_empty()
-            && update(&mut t, Msg::Finished, now).is_empty()
-    );
+    assert!(t.update(Msg::News(quiet), now).is_empty() && t.update(Msg::Finished, now).is_empty());
 }
 
 // COMP-4, COMP-6, CLIMSG-1, SESSIONS-12: the news of the runtime changes the terminals, and the
@@ -85,14 +79,14 @@ fn the_news_of_the_runtime_tells_the_messages_and_the_ends() {
         prompt: None,
         root: "/repo".into(),
     };
-    update(&mut t, open, now);
+    t.update(open, now);
     let news = session::News {
         facts: Vec::new(),
         ended: vec![0],
         finished: Vec::new(),
         messages: vec![(0, Message::Text("the parser".into()))],
     };
-    let outs = update(&mut t, Msg::News(News::Terms(Box::new(news))), now);
+    let outs = t.update(Msg::News(News::Terms(Box::new(news))), now);
     assert_eq!(
         outs,
         [
@@ -100,7 +94,10 @@ fn the_news_of_the_runtime_tells_the_messages_and_the_ends() {
             Out::Said(Said::Ended(0))
         ]
     );
-    assert!(update(&mut t, Msg::News(News::Terms(Box::default())), now).is_empty());
+    assert!(
+        t.update(Msg::News(News::Terms(Box::default())), now)
+            .is_empty()
+    );
 }
 
 // COMP-4, COMP-6, SUB-3: the screens that the runtime told show in their slots.
@@ -112,7 +109,7 @@ fn the_screens_of_the_runtime_show_in_their_slots() {
         i: 0,
         root: "/repo".into(),
     };
-    update(&mut t, open, now);
+    t.update(open, now);
     let n = shell(0);
     let (rows, cols) = (
         NonZero::new(5).expect("rows"),
@@ -121,7 +118,7 @@ fn the_screens_of_the_runtime_show_in_their_slots() {
     let mut printed = vt100::Parser::new(rows, cols, 0);
     printed.process(b"one output");
     let snaps = vec![(n, Snap::of(printed.screen()))];
-    assert!(update(&mut t, Msg::News(News::Screens(snaps)), now).is_empty());
+    assert!(t.update(Msg::News(News::Screens(snaps)), now).is_empty());
     assert_eq!(t.text(n), "one output");
 }
 
@@ -135,14 +132,14 @@ fn a_program_that_did_not_start_goes_up_with_its_error() {
         i: 0,
         root: "/repo".into(),
     };
-    update(&mut t, open, now);
+    t.update(open, now);
     let n = shell(0);
     assert!(t.running(n), "the model waits for the shell");
     let failed = News::Failed {
         n,
         error: "No such file or directory".into(),
     };
-    let outs = update(&mut t, Msg::News(failed), now);
+    let outs = t.update(Msg::News(failed), now);
     assert!(!t.running(n), "no terminal in the slot");
     let error = "No such file or directory".to_string();
     assert_eq!(outs, [Out::Said(Said::Failed { n, error })]);
@@ -197,9 +194,9 @@ fn only_the_answer_to_the_ask_lets_the_quit_decide() {
         i: 0,
         root: "/repo".into(),
     };
-    update(&mut t, open, now);
+    t.update(open, now);
     assert!(!t.quit_waits(), "no quit waits before the first one");
-    let check = |t: &mut Terminals| update(t, Msg::CheckQuit, now);
+    let check = |t: &mut Terminals| t.update(Msg::CheckQuit, now);
     assert_eq!(
         check(&mut t),
         [
@@ -209,7 +206,7 @@ fn only_the_answer_to_the_ask_lets_the_quit_decide() {
         "the quit asks once"
     );
     assert!(t.quit_waits(), "the quit waits for its answer");
-    update(&mut t, Msg::News(News::Terms(Box::default())), now);
+    t.update(Msg::News(News::Terms(Box::default())), now);
     assert_eq!(
         check(&mut t),
         [Out::Said(Said::QuitReady(None))],
@@ -221,13 +218,13 @@ fn only_the_answer_to_the_ask_lets_the_quit_decide() {
             news: Box::default(),
         })
     };
-    update(&mut t, told(1), now);
+    t.update(told(1), now);
     assert_eq!(
         check(&mut t),
         [Out::Said(Said::QuitReady(Some(0)))],
         "the answer came: the shell runs no command"
     );
-    update(&mut t, Msg::QuitOver, now);
+    t.update(Msg::QuitOver, now);
     assert!(!t.quit_waits(), "a quit that decided waits for no answer");
     assert_eq!(
         check(&mut t),
@@ -239,21 +236,21 @@ fn only_the_answer_to_the_ask_lets_the_quit_decide() {
     );
     // A step calls that quit off before its answer comes, and the root tells the terminals after
     // the step (`cli::quit_off`); the answer comes during the quit after it.
-    update(&mut t, Msg::QuitOff, now);
+    t.update(Msg::QuitOff, now);
     assert!(
         !t.quit_waits(),
         "a quit that is called off waits for no answer"
     );
     check(&mut t);
-    update(&mut t, busy_shell_told(2), now);
+    t.update(busy_shell_told(2), now);
     assert!(t.busy(0), "the facts of the older answer apply");
     assert_eq!(
         check(&mut t),
         [Out::Said(Said::QuitReady(None))],
         "the answer to an older ask is no answer"
     );
-    update(&mut t, busy_shell_told(3), now);
-    update(&mut t, Msg::News(News::Terms(Box::new(idle_shell()))), now);
+    t.update(busy_shell_told(3), now);
+    t.update(Msg::News(News::Terms(Box::new(idle_shell()))), now);
     assert_eq!(
         check(&mut t),
         [Out::Said(Said::QuitReady(Some(1)))],
@@ -275,15 +272,15 @@ fn a_quit_within_five_seconds_of_the_question_stops_the_sessions() {
         prompt: None,
         root: PathBuf::from("/repo"),
     };
-    update(&mut t, open, now);
+    t.update(open, now);
     assert_eq!(
-        update(&mut t, Msg::QuitAgain, now),
+        t.update(Msg::QuitAgain, now),
         [Out::Said(Said::QuitStops(false))],
         "the first quit asks"
     );
     assert!(t.running(0), "the sessions run after the question");
     let soon = now + QUIT_AGAIN - Duration::from_millis(1);
-    let out = update(&mut t, Msg::QuitAgain, soon);
+    let out = t.update(Msg::QuitAgain, soon);
     assert_eq!(
         out,
         [Out::Said(Said::QuitStops(true)), Out::Cmd(TermCmd::StopAll)],
@@ -292,7 +289,7 @@ fn a_quit_within_five_seconds_of_the_question_stops_the_sessions() {
     assert!(!t.running(0), "the stop took the sessions away");
     let late = now + QUIT_AGAIN;
     assert_eq!(
-        update(&mut t, Msg::QuitAgain, late),
+        t.update(Msg::QuitAgain, late),
         [Out::Said(Said::QuitStops(false))],
         "after 5 s the quit asks again"
     );

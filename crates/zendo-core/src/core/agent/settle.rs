@@ -5,7 +5,7 @@
 //! WORK-9, NAMES-1, FLOAT-18, BOARD-1). The root gives only what it knows (COMP-3, COMP-7).
 use super::{Agent, Msg, Out, board};
 use crate::core::agent::background_work as work;
-use crate::core::agent::names;
+use crate::core::agent::sessions;
 use crate::core::shared::At;
 use crate::core::shared::agent::{NamesOut, session_key};
 use chrono::{DateTime, Local};
@@ -57,18 +57,19 @@ impl Agent {
     fn name_tick(&mut self, s: &Settle, at: At, out: &mut Vec<Out>) -> bool {
         let check = |(n, id): &(usize, String)| {
             let t = self.threads().get(&session_key(*n))?;
-            Some(names::Msg::Check {
-                n: *n,
-                id: id.clone(),
-                told: t.items.told(t.busy.is_some()),
-                busy: t.busy,
-                now: at.instant,
-            })
+            let told = t.items.told(t.busy.is_some());
+            Some(sessions::Msg::name_check(
+                *n,
+                id.clone(),
+                told,
+                t.busy,
+                at.instant,
+            ))
         };
-        let checks: Vec<names::Msg> = s.unnamed.iter().filter_map(check).collect();
+        let checks: Vec<sessions::Msg> = s.unnamed.iter().filter_map(check).collect();
         checks
             .into_iter()
-            .any(|msg| self.step(Msg::Names(msg), at, out, name_asked))
+            .any(|msg| self.step(Msg::Sessions(msg), at, out, name_asked))
     }
 
     /// While the agent can take a job: when it is idle, a review or the metadata of a file first;

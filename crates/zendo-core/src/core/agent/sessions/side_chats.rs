@@ -9,26 +9,16 @@ use crate::core::shared::{Outgoing, SESSIONS};
 use crate::text::session_ids as ids;
 use std::mem;
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
-
-/// The most side chats, and the most forks, of one agent session (ASIDE-22).
-pub const MOST: usize = 5;
+use std::time::Instant;
 
 /// The first words of a side chat on its tab (ASIDE-9).
 const NAME_WORDS: usize = 4;
-
-/// The time in which the second press of an action confirms it while a checkout has changes that
-/// are not committed (FORK-19, HISTORY-12).
-pub const CONFIRM: Duration = Duration::from_secs(5);
-
-/// The requests of the questions that ask the user for an edit of a fork outside its worktree: the
-/// request of the permission of the agent, from here up (FORK-10).
-pub const FORK_ASK: u64 = 1 << 61;
 
 mod forks;
 mod names;
 mod tabs;
 pub use crate::core::shared::agent::SideOut as Out;
+use crate::core::shared::agent::{FORK_ASK, MOST_TABS as MOST, TAB_CONFIRM as CONFIRM};
 #[cfg(test)]
 pub use forks::ForkEdit;
 pub use forks::{Cmd, Permission, Told};

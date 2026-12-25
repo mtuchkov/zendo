@@ -138,17 +138,17 @@ async fn a_named_session_keeps_its_name() {
         .session
         .clone()
         .unwrap();
-    let first = query::agent(&a).names().asked(&id).map(|c| c.size);
+    let first = query::agent(&a).name_asked(&id);
     ask(&mut a, 0, &"more about the topic ".repeat(15)).await;
     ask(&mut a, 0, &"a new topic ".repeat(30)).await;
     // The questions for a name are due at a tick: after more characters, or after more time of
     // a turn.
     a.tick();
     let now = a.now().instant;
-    let due = query::agent(&a).names().next_at(&id, now);
+    let due = query::agent(&a).name_next_at(&id, now);
     a.pass(due.expect("the name was asked") - now);
     assert_eq!(
-        query::agent(&a).names().asked(&id).map(|c| c.size),
+        query::agent(&a).name_asked(&id),
         first,
         "no more questions for a name"
     );

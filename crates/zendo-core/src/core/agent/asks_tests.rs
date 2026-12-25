@@ -3,7 +3,7 @@
 use super::super::{Agent, Cmd, Msg, Out, Start};
 use crate::core::agent::background_work::{self as work, jobs, titles};
 use crate::core::agent::support;
-use crate::core::agent::{LightModel as AgentNews, conversation::transcript, names};
+use crate::core::agent::{LightModel as AgentNews, conversation::transcript, sessions};
 use crate::core::shared::Item;
 use crate::core::shared::Programs;
 use crate::core::shared::TitleJob;
@@ -244,17 +244,18 @@ fn of_run(naming_off: bool) -> Agent {
 
 /// The check of agent session 0, whose Claude session `c` has no name: a question is due.
 fn check() -> Msg {
-    Msg::Names(names::Msg::Check {
-        n: 0,
-        id: "c".into(),
-        told: Told {
-            asked: true,
-            complete: true,
-            size: 100,
-        },
-        busy: None,
-        now: times::now().instant,
-    })
+    let told = Told {
+        asked: true,
+        complete: true,
+        size: 100,
+    };
+    Msg::Sessions(sessions::Msg::name_check(
+        0,
+        "c".into(),
+        told,
+        None,
+        times::now().instant,
+    ))
 }
 
 /// The float that opened at `opened` has three lines and no title: its question is due.

@@ -28,7 +28,7 @@ impl Terminals {
     /// The slot of the terminal of the fork `zid`: its slot, else a slot that never had a fork,
     /// else one whose terminal ended, never the slot that waits for the end of a turn (`held`);
     /// none when all are taken (FORK-20).
-    pub(in crate::core::agent::terms_io) fn fork_slot(
+    pub(in crate::core::agent::sessions::terms_io) fn fork_slot(
         &mut self,
         zid: usize,
         held: Option<usize>,
@@ -62,7 +62,7 @@ impl Terminals {
 
     /// Put `command` into the shell of terminal `i` when its prompt is ready; `run`: and press
     /// `enter` (TERM-1, TERM-21).
-    pub(in crate::core::agent::terms_io) fn put(
+    pub(in crate::core::agent::sessions::terms_io) fn put(
         &mut self,
         i: usize,
         command: &str,
@@ -80,13 +80,13 @@ impl Terminals {
     }
 
     /// The user views terminal slot `n` (TERM-24).
-    pub(in crate::core::agent::terms_io) fn touch(&mut self, n: usize) {
+    pub(in crate::core::agent::sessions::terms_io) fn touch(&mut self, n: usize) {
         self.viewed.retain(|m| *m != n);
         self.viewed.insert(0, n);
     }
 
     /// The result of the last command of slot `n` (TERM-23).
-    pub(in crate::core::agent::terms_io) fn result(&self, n: usize) -> Option<Output> {
+    pub(in crate::core::agent::sessions::terms_io) fn result(&self, n: usize) -> Option<Output> {
         self.slot(n).filter(|_| !agent(n))?.fact.result.clone()
     }
 
@@ -110,7 +110,7 @@ impl Terminals {
     /// answer to an earlier ask (TICKET-1). The count of the programs that run: zero when no slot
     /// runs (the slots hold the agent sessions and the terminals), else the count at the answer,
     /// also when news of an older look came after it; none while the answer has not come.
-    pub(in crate::core::agent::terms_io) fn fresh_for_quit(
+    pub(in crate::core::agent::sessions::terms_io) fn fresh_for_quit(
         &mut self,
         asks: &mut Vec<TermCmd>,
     ) -> Option<usize> {
@@ -130,7 +130,7 @@ impl Terminals {
 
     /// The service answered the ask of the quit with the ticket `ticket` (`TermCmd::Tell`), and
     /// its facts apply: the answer to the last ask keeps the count of the programs that run.
-    pub(in crate::core::agent::terms_io) fn answered(&mut self, ticket: u64) {
+    pub(in crate::core::agent::sessions::terms_io) fn answered(&mut self, ticket: u64) {
         if ticket == self.asked && self.quit_ask != QuitAsk::Idle {
             self.quit_ask = QuitAsk::Told(self.count());
         }
@@ -138,7 +138,7 @@ impl Terminals {
 
     /// The quit decided with sessions that run (SESSIONS-6, SESSIONS-19): a quit within 5 s of the
     /// question stops each session, and says so; the first one asks, at `now`.
-    pub(in crate::core::agent::terms_io) fn quit_again(
+    pub(in crate::core::agent::sessions::terms_io) fn quit_again(
         &mut self,
         now: Instant,
         asks: &mut Vec<TermCmd>,
@@ -160,7 +160,7 @@ impl Terminals {
     }
 
     /// The quit decided, or a step called it off: the next one asks for the facts again.
-    pub(in crate::core::agent::terms_io) fn forget_ask(&mut self) {
+    pub(in crate::core::agent::sessions::terms_io) fn forget_ask(&mut self) {
         self.quit_ask = QuitAsk::Idle;
     }
 }

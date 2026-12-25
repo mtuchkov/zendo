@@ -5,7 +5,8 @@
 use super::{Agent, Msg, Out};
 use crate::core::agent::background_work as work;
 use crate::core::agent::connection::{self, Connection};
-use crate::core::agent::{conversation, names};
+use crate::core::agent::conversation;
+use crate::core::agent::sessions::names;
 use crate::core::shared::TitleJob;
 use crate::core::shared::agent::api::Asked;
 use crate::core::shared::agent::session_key;
@@ -39,12 +40,6 @@ pub(super) fn unasked(g: &mut Agent, question: Asked, prompt: String, at: At, ou
             }
         }
     }
-}
-
-/// The check of a name waits, as the link knows: while the naming is off, or while zendo checks the
-/// login of the light model, no question for a name is due (PROFILE-14, NAMES-21).
-pub(super) fn name_waits(link: &Connection, msg: &names::Msg) -> bool {
-    (link.naming_off() || link.api_pending()) && matches!(msg, names::Msg::Check { .. })
 }
 
 /// Nothing names a session, a note or an image in this run, as the link knows (PROFILE-14).
