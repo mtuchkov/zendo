@@ -15,10 +15,10 @@ warn-on-all-wildcard-imports = true
 absolute-paths-max-segments = 2
 
 # ADR 0049 (The standard library): the core does no IO, also in its tests: no file, process,
-# thread, network, clock, environment or terminal, also through crossterm and ratatui, whose value
-# types (keys, styles, text) the core uses. A test of the core reaches them only through the crate
-# zendo-test-support (`testing::now`, `testing::proptest_seed`, `testing::host`). The locks stay:
-# the list of the find panel holds a `Mutex` or a `OnceLock`.
+# thread, channel, network, clock, environment or terminal, also through crossterm and ratatui,
+# whose value types (keys, styles, text) the core uses. A test of the core reaches them only through
+# the crate zendo-test-support (`testing::now`, `testing::proptest_seed`, `testing::host`). The
+# locks stay: the list of the find panel holds a `Mutex` or a `OnceLock`.
 disallowed-methods = [
     { path = "crossterm::terminal::enable_raw_mode", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "crossterm::terminal::disable_raw_mode", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
@@ -125,6 +125,12 @@ disallowed-methods = [
     { path = "std::os::unix::net::UnixDatagram::pair", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "std::net::ToSocketAddrs::to_socket_addrs", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
     { path = "std::os::unix::process::parent_id", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::sync::mpsc::channel", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::sync::mpsc::sync_channel", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::sync::mpsc::Receiver::recv", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "std::sync::mpsc::Receiver::recv_timeout", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "crossterm::terminal::supports_keyboard_enhancement", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
+    { path = "crossterm::tty::IsTty::is_tty", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },
 ]
 disallowed-types = [
     { path = "ratatui::Terminal", reason = "the core does no IO (ADR 0049): a test reaches it through zendo-test-support" },

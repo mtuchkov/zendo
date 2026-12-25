@@ -87,9 +87,10 @@ fn a_root_key_that_a_crate_file_drops_is_found() {
 /// The methods that base and the core shall not call, also in their tests (CORE-1, ADR 0049, The
 /// standard library): a sample of each kind of IO, the files, a process, a thread, the clock, the
 /// environment and the network; each method whose call only the source check of CORE-1 found
-/// before step C6; and the links, the owners, the sockets of unix, the lookup of a name and the
-/// parent process, which it did not find.
-const IO_BANS: [&str; 49] = [
+/// before step C6; the links, the owners, the sockets of unix, the lookup of a name and the
+/// parent process, which it did not find; and the channels between threads, which no check of the
+/// source finds outside `core/` (S6).
+const IO_BANS: [&str; 53] = [
     "std::fs::read",
     "std::fs::write",
     "std::fs::File::open",
@@ -139,17 +140,32 @@ const IO_BANS: [&str; 49] = [
     "std::os::unix::net::UnixDatagram::pair",
     "std::net::ToSocketAddrs::to_socket_addrs",
     "std::os::unix::process::parent_id",
+    "std::sync::mpsc::channel",
+    "std::sync::mpsc::sync_channel",
+    "std::sync::mpsc::Receiver::recv",
+    "std::sync::mpsc::Receiver::recv_timeout",
 ];
 
 /// The methods of the terminal that the core shall not call, also in its tests: the core takes
 /// crossterm through ratatui. Base has no crate of the terminal at all (ADR 0049, step K1), so its
 /// file names none.
-const TERMINAL_BANS: [&str; 5] = [
+const TERMINAL_BANS: [&str; 7] = [
     "crossterm::terminal::enable_raw_mode",
     "crossterm::terminal::size",
     "crossterm::event::read",
     "crossterm::event::poll",
     "ratatui::init",
+    "crossterm::terminal::supports_keyboard_enhancement",
+    "crossterm::tty::IsTty::is_tty",
+];
+
+/// The methods of syntect that read the disk, which base shall not call, also in its tests: the
+/// runtime reads the files of the syntaxes, and base builds them from their text (S6).
+const SYNTECT_BANS: [&str; 4] = [
+    "syntect::parsing::SyntaxSet::load_from_folder",
+    "syntect::parsing::SyntaxSetBuilder::add_from_folder",
+    "syntect::dumps::from_dump_file",
+    "syntect::dumps::from_uncompressed_dump_file",
 ];
 
 /// The types of the terminal that the core shall not name, also in its tests (step K1): the event
@@ -229,7 +245,7 @@ fn not_banned(text: &str, key: &str, bans: &[&str]) -> Vec<String> {
 // kind of IO, and their `lib.rs` forbid those lints and the macros of the standard streams, so
 // that clippy fails a call of base, of the core or of their tests that does IO, and no `allow`
 // turns it off; the file of the core forbids the methods and the types of the terminal too, which
-// only the core can reach (step K1). Neither crate depends on tokio or on the runtime
+// only the core can reach (step K1), and the file of base the reads of the disk by syntect. Neither crate depends on tokio or on the runtime
 // (`workspace`), so the build fails each path to them.
 #[test]
 fn the_core_uses_no_io() {
@@ -240,6 +256,7 @@ fn the_core_uses_no_io() {
     );
     let mut missing: Vec<String> = [
         (base, "disallowed-methods", IO_BANS.as_slice()),
+        (base, "disallowed-methods", SYNTECT_BANS.as_slice()),
         (core, "disallowed-methods", terminal.as_slice()),
         (core, "disallowed-types", TERMINAL_TYPE_BANS.as_slice()),
     ]
