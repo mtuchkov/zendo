@@ -49,7 +49,7 @@ fn the_answers_of_each_child_become_the_message_of_the_group() {
     ));
     assert!(matches!(
         Msg::from(RecapRead::read(true, None)),
-        Msg::RecapRead(_)
+        Msg::RecapRead(read) if read == RecapRead::read(true, None)
     ));
 }
 
