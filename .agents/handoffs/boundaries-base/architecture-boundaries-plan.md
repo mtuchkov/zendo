@@ -371,9 +371,11 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
   *Documents closed (2026-12-25, passes 1–7, one squashed commit on the agent passes 1–11):
   `docs/mod.rs` gives out 17 names (16 `pub use`, plus `Docs`; 20 after pass 6), none under
   `cfg(test)`. Three of three groups landed: navigation, editing and storage, each a component that
-  the docs group routes. The non-test code of the docs group names nothing below the groups, but
-  `docs/mod.rs` still re-exports three names from inside them: `TreeView`, `conflicts_window` and
-  `LogsMsg`. `base_pick` and `link_open` moved from the root into navigation (D-S6-1). The commands,
+  the docs group routes. The record of the squash said that the non-test code of the docs group
+  names nothing below the groups but `TreeView`, `conflicts_window` and `LogsMsg`; that held for
+  editing only (critic of pass 7, I2; critic of the squash, F1): the docs group also named
+  `navigation::find::FromCode`, the `plain` modules of two groups, `navigation::{find, library}`
+  and `storage::logs`. `base_pick` and `link_open` moved from the root into navigation (D-S6-1). The commands,
   the news and the outs of the children, and the plain values of their views, are base types.
   Baselines against `d9685477` (both pillars together): `graph_cross_edges` 1195 -> 1189,
   `graph_core_cross_edges` 453 -> 293, `graph_split_structs` 53 -> 52,
@@ -384,7 +386,36 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
   storage groups (+2 `graph_cross_edges`); `Geometry`, whose column counts the rows that a split
   moves for the tests of the editor (in base a model cell, or a cross edge to the counts); the
   `cfg(test)` accessors of `Editing` (`writer`, `work`, `large`, `large_shown`), which moved down
-  one level from `Docs`. No critic report of pass 7 was in the clone at the squash.*
+  one level from `Docs`. The critic of pass 7 accepted it
+  ([critic-s6-docs7.md](critics/critic-s6-docs7.md)), and so did the critic of the squash
+  ([critic-s6-docs-squash.md](critics/critic-s6-docs-squash.md)).*
+  *Documents pass 8 (2026-12-25, clone `docs8`, branch `s6-docs8` on `36bcd19a`): the findings of
+  both critics. The tests read the editing group through its facts, not its models: the four
+  `cfg(test)` accessors of `Editing` and the four of `Docs` are gone (L1); a test types `//` and a
+  list item in a new note before its save, and kills the mutation of the prose rule of the root
+  (L3); the doc comments are wrapped to 100 columns (I1, I3); `pillars.md` says again that retired
+  identifiers are never reused (F2). The `graph_cross_edges` net of pass 7 includes `wrap::prose`,
+  a one-line alias of `!code::is_code` that the root and the say read: it removed two edges and
+  decouples nothing (L2). The view of the file tree is base data (`tree_view::TreeView`), the
+  window of a backup list is counted in base (`backup::window`), and each group gives its plain
+  messages as its own faces; `FromCode` comes from base (F1). `docs/mod.rs` gives out 15 names
+  (14 `pub use`, plus `Docs`). The `testing` feature builds 20 places of the pillar (25 at the
+  squash, 8 before pass 1): the flow tests read write mode, the float and the selection through
+  the facts of the program (`writing`, `writes_in`, `float_rect_in`, `edit_selection`,
+  `edit_path`). Baselines against `36bcd19a`: `graph_core_cross_edges` 293 -> 281,
+  `graph_root_fan_out` 28 -> 26; no number rose. Left: `LogsMsg`, whose constructor would name
+  `Loglets` in the messages of the docs and storage groups (+2 `graph_cross_edges`, -2
+  `graph_core_cross_edges`, -1 `graph_root_fan_out`, measured in pass 7: a trade for the user);
+  `Geometry`, whose move puts the thread-local split counter of its tests in base (a model cell)
+  or adds an edge to the counts; the docs group still names `storage::logs` (for `LogsMsg`) and
+  `navigation::{find, library}` (the types of `library_view` and `find_view`, views that borrow
+  the models of the library and the find panel and hold core types such as `FilePrompt` and
+  `FindMode`); 22 facts of the editor in front (the render and geometry counts of MODEL-7 and
+  DOC-7, the anchors, the blocks and rows of the document, the float number, the read place of a
+  pass), `recaps_laid` and `with_large_margin` stay under `testing`, because the flow tests of the
+  root and of the runtime read them and no message, out or fact of the program gives them; before
+  pass 1 the same tests read them through the plain `pub` accessor `Docs::writer`, and a plain
+  `pub` fact raises `graph_cross_edges` (measured in pass 7).*
   Decisions of the user (the user's word of 2026-12-25):
   - Outside code names only pillar-level types, not the types of a child of the pillar.
   - The pillars are grouped by functional domain.
