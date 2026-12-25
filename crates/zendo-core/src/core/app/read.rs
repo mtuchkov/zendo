@@ -6,7 +6,6 @@ use crate::core::app::{
     input, jumps, library, link_open, modes, note_tabs, pointer, say, selection, spec, steps,
     upgrade, work,
 };
-use crate::core::docs::editor;
 use crate::core::docs::link_open::NoLink;
 use crate::core::machine::version as core_version;
 use crate::core::screen::look;
@@ -67,7 +66,7 @@ pub(in crate::core) fn move_word(app: &mut App, cmds: &mut Commands, right: bool
     let steps = outs
         .iter()
         .map(|out| {
-            if let docs::Out::Editor(editor::Out::Steps(n)) = out {
+            if let docs::Out::Editor(docs::EditorOut::Steps(n)) = out {
                 *n
             } else {
                 0
@@ -152,7 +151,7 @@ pub(in crate::core) fn click_annotation(app: &mut App, cmds: &mut Commands, row:
     }
     let click = docs::Msg::read_click(row - app.docs.read_head_rows(key));
     let outs = docs_calls::docs_update(app, cmds, click);
-    let on = |o: &docs::Out| matches!(o, docs::Out::Editor(editor::Out::OnAnnotation { .. }));
+    let on = |o: &docs::Out| matches!(o, docs::Out::Editor(docs::EditorOut::OnAnnotation { .. }));
     let (on, said): (Vec<_>, Vec<_>) = outs.into_iter().partition(on);
     said.into_iter()
         .for_each(|out| files_apply::docs_said(app, cmds, out));

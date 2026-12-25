@@ -4,8 +4,7 @@ use crate::core::app::SafeCmd;
 use crate::core::app::app_config::Config;
 use crate::core::app::new::tests;
 use crate::core::app::{Task, docs_calls, new, note_tabs, version};
-use crate::core::docs::tabs;
-use crate::core::docs::tabs::{SessionMsg, whose};
+use crate::core::docs::SessionMsg;
 use crate::core::shared::settings::Settings;
 use crate::core::times;
 use crate::core::{app, docs};
@@ -63,7 +62,7 @@ fn replaced_tabs_cancel_their_question() {
         &mut cmds,
         tabs(SessionMsg::Open("a.md".into())),
     ));
-    let files = whose::Files {
+    let files = docs::WhoseFiles {
         checkout: PathBuf::from("/r"),
         tabs: vec![("a.md".into(), PathBuf::from("/r/a.md"))],
         ..Default::default()
@@ -71,13 +70,13 @@ fn replaced_tabs_cancel_their_question() {
     let outs = docs_calls::docs_update(
         &mut app,
         &mut cmds,
-        tabs(SessionMsg::Whose(whose::Msg::Follow(files))),
+        tabs(SessionMsg::Whose(docs::WhoseMsg::Follow(files))),
     );
     let ticket = outs
         .into_iter()
         .find_map(|o| {
             if let docs::Out::Do(docs::Cmd::Tabs {
-                ask: tabs::Cmd::Whose { ticket, .. },
+                ask: docs::TabsCmd::Whose { ticket, .. },
                 ..
             }) = o
             {
@@ -118,7 +117,7 @@ fn a_new_question_of_the_colors_cancels_the_old_one_first() {
     let asked = |cmds: &[Cmd]| {
         cmds.iter().find_map(|c| {
             if let Cmd::Docs(docs::Cmd::Tabs {
-                ask: tabs::Cmd::Whose { ticket, .. },
+                ask: docs::TabsCmd::Whose { ticket, .. },
                 ..
             }) = c
             {

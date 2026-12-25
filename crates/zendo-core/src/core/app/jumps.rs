@@ -5,7 +5,7 @@
 use super::note_tabs::{tabs, tabs_msg};
 use super::{App, Commands, Focus, Pass, Path, PathBuf, Place, Pointed, Target};
 use crate::core::app::{cmd, files, fit, info, note_tabs, version};
-use crate::core::docs::tabs::{Out as TabsOut, SessionMsg as TabsMsg};
+use crate::core::docs::{SessionMsg as TabsMsg, TabsOut};
 use crate::core::shared::state::LastDoc;
 use std::collections::BTreeSet;
 

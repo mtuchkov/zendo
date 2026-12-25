@@ -7,7 +7,7 @@ use crate::core::app::{
     modes, work, worktree,
 };
 use crate::core::docs::FieldAt;
-use crate::core::docs::tree::{Msg as TreeMsg, Out as TreeOut};
+use crate::core::docs::{TreeMsg, TreeOut};
 use crate::core::shared::tree as docs_tree;
 use crate::core::{app, docs};
 use crate::keys::{ListAct, Pane, TreeAct as TreeKey};

@@ -12,7 +12,7 @@ use std::time::Duration;
 use std::{env, fs, process};
 use zendo::core::app::query;
 use zendo::core::app::{Config, Mode, work};
-use zendo::core::docs::work::ENGAGED;
+use zendo::core::docs::ENGAGED;
 use zendo::core::docs::{PlainMsg, WorkPlain};
 use zendo::keys;
 

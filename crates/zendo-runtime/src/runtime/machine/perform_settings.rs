@@ -4,7 +4,7 @@
 //! 0043); `perform` wraps it.
 use crate::agent::api;
 use crate::core::app::Setting;
-use crate::core::docs::conflicts;
+use crate::core::docs;
 use crate::core::machine::syntax_ask;
 use crate::core::screen::rekey::KeysNow;
 use crate::core::screen::{rekey as core_rekey, tips as core_tips};
@@ -213,7 +213,7 @@ pub(in crate::runtime) fn rekey<A>(
 
 /// The answer of the light model `api` to the question of a backup with `ticket` about its lost
 /// changes, or its error: the news of the backups (WRITE-20, COMP-6).
-pub(in crate::runtime) fn explained(api: &Api, ticket: u64, prompt: &str) -> conflicts::News {
+pub(in crate::runtime) fn explained(api: &Api, ticket: u64, prompt: &str) -> docs::ConflictsNews {
     let answer = api::ask(api, &api::LightAsk::Lost(ticket), prompt, None);
-    conflicts::News::Explained { ticket, answer }
+    docs::ConflictsNews::Explained { ticket, answer }
 }

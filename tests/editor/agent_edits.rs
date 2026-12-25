@@ -589,7 +589,7 @@ async fn the_end_of_the_turn_brings_a_change_that_no_tool_call_reported() {
 #[tokio::test]
 async fn a_held_load_that_answers_after_the_load_of_the_agent_changes_nothing() {
     use zendo::core::app::{Cmd, Msg};
-    use zendo::core::docs::{self, library};
+    use zendo::core::docs::{self};
     let (root, go, mut a) = gated("flow-agent-held");
     fs::write(root.join(OTHER), "# Other\n").unwrap();
     at_the_gate(&mut a, "rename the note").await;
@@ -600,7 +600,7 @@ async fn a_held_load_that_answers_after_the_load_of_the_agent_changes_nothing() 
     assert!(
         held.iter().any(|c| matches!(
             c,
-            Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+            Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
         )),
         "the focus asks for a load in write mode: {held:?}"
     );

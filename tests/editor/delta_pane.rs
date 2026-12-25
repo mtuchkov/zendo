@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Msg, fit};
 use zendo::core::docs::Cmd::Work as WorkAsk;
-use zendo::core::docs::work::{Cmd as WorkCmd, Diffed, News};
+use zendo::core::docs::{Diffed, WorkCmd, WorkNews as News};
 use zendo::core::docs::{PlainMsg, WorkPlain};
 use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};

@@ -8,7 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::overlays::Overlay;
 use zendo::core::app::query;
-use zendo::core::docs::find::FindMode;
+use zendo::core::docs::FindMode;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
 

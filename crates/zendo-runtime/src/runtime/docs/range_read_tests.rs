@@ -5,12 +5,12 @@ use crate::core::app::query;
 use crate::core::app::testing;
 use crate::core::app::{App, Cmd, Focus, Latest, Msg, PointerMsg, step};
 use crate::core::app::{SafeCmd, Task};
+use crate::core::docs::LargeDocs;
 use crate::core::docs::News as Docs;
-use crate::core::docs::large::{self, LargeDocs};
-use crate::core::docs::library;
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::shared::FileRequest;
 use crate::core::shared::large_doc::Part;
+use crate::core::shared::large_read;
 use crate::core::shared::large_read::Scan;
 use crate::core::shared::read_place;
 use crate::core::{docs, ui};
@@ -294,7 +294,7 @@ fn a_command_answers_through_the_runtime() {
     let path = file_with("zendo-range-read-command", "one\ntwo\n");
     let ticket = Latest::<()>::default().start().0;
     let context = perform::Context::default();
-    let index = Cmd::docs(large::Cmd::Index {
+    let index = Cmd::docs(large_read::Cmd::Index {
         doc: 7,
         ticket,
         path: path.clone(),
@@ -319,7 +319,7 @@ fn a_command_answers_through_the_runtime() {
         bytes: 0..8,
     };
     let check = Box::new(check_of(scan, &read.bytes));
-    let command = Cmd::docs(large::Cmd::Read {
+    let command = Cmd::docs(large_read::Cmd::Read {
         doc: 7,
         part: Part::Head,
         ticket,
@@ -364,7 +364,7 @@ async fn a_cancel_stops_a_read_that_runs() {
         kind: Kind::Place,
         bytes: 0..8,
     };
-    let command = large::Cmd::Read {
+    let command = large_read::Cmd::Read {
         doc: 1,
         part: Part::Place,
         ticket,
@@ -408,14 +408,14 @@ const LOG: windows::Shape = windows::Shape {
 
 /// Opens the file `path` in the read view of `docs`, 10 lines high, as the note pane does: its
 /// document and what the large documents ask first.
-fn open(docs: &mut LargeDocs, path: &Path) -> (u64, Vec<large::Out>) {
-    let outs = docs.update(large::Msg::View {
+fn open(docs: &mut LargeDocs, path: &Path) -> (u64, Vec<docs::LargeOut>) {
+    let outs = docs.update(docs::LargeMsg::View {
         path: path.to_path_buf(),
         budget: LOG.budget,
         height: 10,
     });
     let doc = outs.iter().find_map(|out| match out {
-        large::Out::Do(large::Cmd::Index { doc, .. }) => Some(*doc),
+        docs::LargeOut::Do(large_read::Cmd::Index { doc, .. }) => Some(*doc),
         _ => None,
     });
     (doc.expect("the scan of the open"), outs)
@@ -426,23 +426,23 @@ fn open(docs: &mut LargeDocs, path: &Path) -> (u64, Vec<large::Out>) {
 /// commands run, `limit` at most.
 fn drive(
     docs: &mut LargeDocs,
-    outs: Vec<large::Out>,
+    outs: Vec<docs::LargeOut>,
     limit: usize,
     mut before: impl FnMut(),
 ) -> usize {
-    let mut queue: VecDeque<large::Out> = outs.into();
+    let mut queue: VecDeque<docs::LargeOut> = outs.into();
     let mut run = 0;
     while let Some(out) = queue.pop_front().filter(|_| run < limit) {
         match out {
-            large::Out::Do(ask) => {
-                if matches!(ask, large::Cmd::Read { .. }) {
+            docs::LargeOut::Do(ask) => {
+                if matches!(ask, large_read::Cmd::Read { .. }) {
                     before();
                 }
                 run += 1;
-                queue.extend(docs.update(large::Msg::News(perform(ask, path::Path::new("/nonexistent-locks")))));
+                queue.extend(docs.update(docs::LargeMsg::News(perform(ask, path::Path::new("/nonexistent-locks")))));
             }
-            large::Out::Cancel { doc, part, ticket } => queue.retain(|out| !matches!(out, large::Out::Do(ask) if docs::Cmd::Large(ask.clone()).task() == Some((Task::Large(doc, part), ticket)))),
-            large::Out::Flash(_) | large::Out::Backup(_) | large::Out::Reached(_) | large::Out::Stays => {}
+            docs::LargeOut::Cancel { doc, part, ticket } => queue.retain(|out| !matches!(out, docs::LargeOut::Do(ask) if docs::Cmd::Large(ask.clone()).task() == Some((Task::Large(doc, part), ticket)))),
+            docs::LargeOut::Flash(_) | docs::LargeOut::Backup(_) | docs::LargeOut::Reached(_) | docs::LargeOut::Stays => {}
         }
     }
     run
@@ -506,7 +506,7 @@ fn rewrite_while_growing(name: &str, (lines, at): (usize, u64), view: Range<usiz
         append_line(&path, lines);
         lines += 1;
     };
-    let show = docs.update(large::Msg::Show {
+    let show = docs.update(docs::LargeMsg::Show {
         doc,
         view: view.clone(),
     });
@@ -559,7 +559,7 @@ fn a_rewrite_between_the_windows_is_found_by_the_next_scan() {
     let mut docs = testing::large_docs(LOG.margin);
     let (doc, cmds) = open(&mut docs, &path);
     assert!(drive(&mut docs, cmds, 50, || {}) < 50);
-    let show = docs.update(large::Msg::Show {
+    let show = docs.update(docs::LargeMsg::Show {
         doc,
         view: 1290..1300,
     });
@@ -567,9 +567,9 @@ fn a_rewrite_between_the_windows_is_found_by_the_next_scan() {
     write_at(&path, 600_100, b"\n\n\n\n");
     for line in 1300..1303 {
         append_line(&path, line);
-        let touched = docs.update(large::Msg::Touched);
+        let touched = docs.update(docs::LargeMsg::Touched);
         assert!(drive(&mut docs, touched, 50, || {}) < 50);
-        let show = docs.update(large::Msg::Show {
+        let show = docs.update(docs::LargeMsg::Show {
             doc,
             view: 1290..1300,
         });
@@ -583,9 +583,9 @@ fn a_rewrite_between_the_windows_is_found_by_the_next_scan() {
 fn grow_and_touch(docs: &mut LargeDocs, doc: u64, path: &Path, lines: Range<usize>) {
     for line in lines {
         append_line(path, line);
-        let touched = docs.update(large::Msg::Touched);
+        let touched = docs.update(docs::LargeMsg::Touched);
         assert!(drive(docs, touched, 50, || {}) < 50);
-        let show = docs.update(large::Msg::Show {
+        let show = docs.update(docs::LargeMsg::Show {
             doc,
             view: line - 10..line,
         });
@@ -641,7 +641,7 @@ fn perform_all(app: &mut App, context: &perform::Context, mut cmds: Vec<Cmd>) {
     while let Some(cmd) = cmds.pop() {
         if matches!(
             cmd,
-            Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { .. }))
+            Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument { .. }))
                 | Cmd::Docs(docs::Cmd::Large(_))
         ) {
             for msg in perform::perform(cmd, context) {

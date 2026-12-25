@@ -10,8 +10,7 @@ use std::time::{Duration, Instant};
 use zendo::core::app::query;
 use zendo::core::app::{Cmd, Msg};
 use zendo::core::docs;
-use zendo::core::docs::find;
-use zendo::core::docs::find::{FindMode, WorkerCmd as FindCmd};
+use zendo::core::docs::{FindMode, WorkerCmd as FindCmd};
 use zendo::core::shared::find_grep::{Hit, Out};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
@@ -276,7 +275,10 @@ async fn a_late_result_of_an_old_query_does_not_show() {
     let old = asked
         .iter()
         .find_map(|c| {
-            if let Cmd::Docs(docs::Cmd::Find(find::Cmd::Worker(FindCmd::Search { seq, .. }))) = c {
+            if let Cmd::Docs(docs::Cmd::Find(docs::FindCmd::Worker(FindCmd::Search {
+                seq, ..
+            }))) = c
+            {
                 Some(*seq)
             } else {
                 None
@@ -292,7 +294,7 @@ async fn a_late_result_of_an_old_query_does_not_show() {
         exact: false,
         snippets: Vec::new(),
     };
-    a.send(Msg::docs(find::News::Found(Out::Hits {
+    a.send(Msg::docs(docs::FindNews::Found(Out::Hits {
         seq: old,
         hits: vec![hit],
     })));

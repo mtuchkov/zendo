@@ -6,7 +6,7 @@ use super::frame::Screen;
 use super::send;
 use crate::core::app;
 use crate::core::app::{App, Msg, query};
-use crate::core::docs::library;
+use crate::core::docs;
 use crate::core::machine::version;
 use crate::core::media::music as core_music;
 use crate::core::screen::tips as core_tips;
@@ -175,10 +175,10 @@ where
 
 /// What the notes sync wants the user to know comes to the library by itself when it changes
 /// (NOTESREP-17, ASYNC-1, ADR 0043).
-pub(super) fn tell_the_sync(start: &Start, sink: Sink<library::News>) {
+pub(super) fn tell_the_sync(start: &Start, sink: Sink<docs::LibraryNews>) {
     if let Some(syncer) = &start.syncer {
         syncer.tell(Box::new(move |label| {
-            sink.send(library::News::Sync(label));
+            sink.send(docs::LibraryNews::Sync(label));
         }));
     }
 }

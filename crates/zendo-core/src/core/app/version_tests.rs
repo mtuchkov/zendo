@@ -3,7 +3,6 @@ use super::{Cmd, Commands, LastDoc, Path, PathBuf, follow_session, holds, rename
 use crate::core::app::files;
 use crate::core::app::new::tests;
 use crate::core::docs;
-use crate::core::docs::library;
 use crate::core::shared::disk::Seen;
 use crate::core::shared::note::Note;
 use zendo_test_support::testing;
@@ -13,7 +12,10 @@ fn open_in(cmds: &Commands) -> u64 {
     cmds.files
         .iter()
         .find_map(|c| {
-            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, .. })) = c {
+            if let Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument {
+                ticket, ..
+            })) = c
+            {
                 Some(*ticket)
             } else {
                 None
@@ -47,7 +49,7 @@ fn a_switch_while_a_file_opens_follows_the_chosen_file() {
     files::library_news(
         &mut app,
         &mut cmds,
-        library::News::Opened {
+        docs::LibraryNews::Opened {
             ticket,
             path: a.clone(),
             read: Some(Box::new(Note::of(
@@ -85,7 +87,7 @@ fn a_switch_to_the_document_of_the_session_drops_the_open() {
     files::library_news(
         &mut app,
         &mut cmds,
-        library::News::Opened {
+        docs::LibraryNews::Opened {
             ticket,
             path: a.clone(),
             read: Some(Box::new(Note::of(

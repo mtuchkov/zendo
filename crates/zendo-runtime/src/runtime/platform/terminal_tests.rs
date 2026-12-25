@@ -9,7 +9,6 @@ use crate::core::app::query;
 use crate::core::app::testing;
 use crate::core::app::{At, Cmd, Config, info, step};
 use crate::core::docs::{LibraryPlain, PlainMsg};
-use crate::core::docs::{library, writes};
 use crate::core::machine::version;
 use crate::core::media::music as core_music;
 use crate::core::shared::FileRequest;
@@ -52,7 +51,7 @@ fn never_answers_in_the_loop() {
 fn never(command: Cmd, _: &Context) -> Vec<Msg> {
     if matches!(
         command,
-        Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { .. }))
+        Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { .. }))
     ) {
         never_answers_in_the_loop();
     }
@@ -867,14 +866,14 @@ pub(super) fn two_notes(name: &str) -> App {
     let ticket = cmds
         .iter()
         .find_map(|cmd| {
-            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) = cmd {
+            if let Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { ticket, .. })) = cmd {
                 Some(*ticket)
             } else {
                 None
             }
         })
         .expect("a load");
-    let loaded = library::News::Loaded {
+    let loaded = docs::LibraryNews::Loaded {
         ticket,
         notes: vec![note(&b, B_TEXT), note(&a, A_TEXT)],
         gone: Vec::new(),
@@ -1217,5 +1216,5 @@ fn the_way_back_takes_the_terminal_of_the_writer() {
 
 // ADR 0043, COMP-6: the sync of the notes tells the library, and the check for a newer zendo the
 // check of the version, each through the sink of its owner.
-const _: fn(&Start, Sink<library::News>) = super::start::tell_the_sync;
+const _: fn(&Start, Sink<docs::LibraryNews>) = super::start::tell_the_sync;
 const _: fn(oneshot::Receiver<Option<String>>, Sink<version::Msg>) = super::start::tell_the_update;

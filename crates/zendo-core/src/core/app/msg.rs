@@ -4,7 +4,8 @@
 use super::{FileOp, KeyEvent, Own, PasteInto, PathBuf, Pointed, Refusal, Saved, Setting, Why};
 use crate::core::app::leaving_group;
 use crate::core::app::rekey::Active;
-use crate::core::docs::{base_pick, link_open};
+use crate::core::docs::base_pick;
+use crate::core::docs::link_open;
 use crate::core::machine::{codex_trust, syntax_ask, version, watch_limit};
 use crate::core::media;
 use crate::core::screen::{copies, look, pointer, rekey, status, tips};

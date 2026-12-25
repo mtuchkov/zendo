@@ -18,7 +18,7 @@ use std::{env, fs, process};
 use zendo::core::app as core_app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, info, wake};
-use zendo::core::docs::library::prompt::FilePrompt;
+use zendo::core::docs::FilePrompt;
 use zendo::core::shared::tree::View;
 use zendo::docs::disk;
 use zendo::runtime::platform::{Driver as App, clock};

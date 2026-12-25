@@ -54,7 +54,7 @@ fn a_write_of_the_keys_is_in_order_and_a_question_is_not() {
 #[test]
 fn a_command_of_a_backup_is_in_order_and_its_question_to_the_light_model_is_not() {
     use crate::core::docs;
-    use crate::core::docs::conflicts::Cmd as BackupCmd;
+    use crate::core::docs::ConflictsCmd as BackupCmd;
     let look = docs::Cmd::Conflicts(BackupCmd::Look {
         path: "/r/a.md".into(),
     });

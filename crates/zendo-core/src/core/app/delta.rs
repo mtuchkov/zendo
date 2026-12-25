@@ -5,7 +5,6 @@
 //! input is made of versions and identities, not of the texts (BUDGET-1).
 use crate::core::app::work::recap;
 use crate::core::app::{App, Commands, Focus, files, fit as app_fit, info, work as app_work};
-use crate::core::docs::work as core_work;
 use crate::core::{app, docs, ui};
 use crate::keys::DeltaAct;
 use crate::text::decor::DiffAsk;
@@ -109,5 +108,5 @@ pub(in crate::core) fn diff_wanted(
         new,
         width,
     });
-    app_work::work_msg(app, cmds, docs::Msg::Work(core_work::Msg::AskDiff(ask)));
+    app_work::work_msg(app, cmds, docs::Msg::Work(docs::WorkMsg::AskDiff(ask)));
 }

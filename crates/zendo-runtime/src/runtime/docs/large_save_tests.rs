@@ -12,9 +12,8 @@ use super::{BaseHash, Draft, Path, Saved, Step, io, save, save_with};
 use crate::atomic::{backup_of, disk};
 use crate::core::app::{App, Cmd, Focus, Msg, PointerMsg, step};
 use crate::core::docs;
-use crate::core::docs::conflicts::Cmd as BackupCmd;
+use crate::core::docs::ConflictsCmd as BackupCmd;
 use crate::core::docs::{LibraryPlain, PlainMsg};
-use crate::core::docs::{conflicts, library};
 use crate::core::shared::FileRequest;
 use crate::core::shared::backup::{Found, Side};
 use crate::core::shared::large_read::Scan;
@@ -256,7 +255,7 @@ fn a_backup_that_waits_stops_the_save_without_its_text() {
         backup: Some(kept.hash),
     };
     match super::super::perform_backup::reconcile(&context, choose) {
-        conflicts::News::Found {
+        docs::ConflictsNews::Found {
             found: Found::Chosen(Side::Backup),
             ..
         } => {}
@@ -312,7 +311,7 @@ fn drive(app: &mut App, context: &Context, cmds: Vec<Cmd>) {
                 !matches!(cmd, Cmd::Docs(docs::Cmd::Large(_))) || cmd.task() != Some((task, ticket))
             }),
             cmd @ (Cmd::Docs(docs::Cmd::Large(_))
-            | Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { .. }))) => {
+            | Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument { .. }))) => {
                 for msg in perform(cmd, context) {
                     queue.extend(step::update(app, msg, clock::now()));
                 }

@@ -10,7 +10,7 @@ use super::{
 use crate::core::app;
 use crate::core::app::query;
 use crate::core::app::{info, overlays};
-use crate::core::docs::find::Row;
+use crate::core::docs::FindRow as Row;
 use crate::core::shared::read_rows::{RowsOf, rows_in};
 use crate::keys::Pane;
 use crate::text::decor::Decor;

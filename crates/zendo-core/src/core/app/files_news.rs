@@ -5,7 +5,6 @@ use crate::core::app::{
     App, Commands, Overlay, PathBuf, attention, branch, events, files_apply, find, info,
     library as app_library, new, tips as app_tips, tree, undo, version, wake, work, worktree,
 };
-use crate::core::docs::{library as core_library, writes};
 use crate::core::screen::tips as core_tips;
 use crate::core::shared::AfterWrite;
 use crate::core::{agent, docs, shared};
@@ -17,13 +16,13 @@ use std::mem;
 pub(in crate::core) fn writes_news(app: &mut App, cmds: &mut Commands, news: docs::News) {
     for out in app.docs.update(docs::Msg::News(news), app.now) {
         match out {
-            docs::Out::Writes(writes::Out::Go(steps)) => written(app, cmds, steps),
-            docs::Out::Writes(writes::Out::Failed {
+            docs::Out::Writes(docs::WritesOut::Go(steps)) => written(app, cmds, steps),
+            docs::Out::Writes(docs::WritesOut::Failed {
                 path,
                 error,
                 stopped,
             }) => not_written(app, cmds, path, error, stopped),
-            docs::Out::Writes(writes::Out::Placed { asked, at }) => {
+            docs::Out::Writes(docs::WritesOut::Placed { asked, at }) => {
                 files_apply::note_placed(app, cmds, &asked, &at)
             }
             out => files_apply::docs_said(app, cmds, out),
@@ -64,8 +63,8 @@ fn not_written(app: &mut App, cmds: &mut Commands, path: PathBuf, error: String,
 /// what the root does first: the library gets the active agent session; then the library tells what
 /// changed (`seen_changed`), and the docs group gives the backups of a look that the library took to
 /// their question (WRITE-23, TICKET-1).
-pub(in crate::core) fn library_news(app: &mut App, cmds: &mut Commands, news: core_library::News) {
-    if let core_library::News::Seen(_) = &news {
+pub(in crate::core) fn library_news(app: &mut App, cmds: &mut Commands, news: docs::LibraryNews) {
+    if let docs::LibraryNews::Seen(_) = &news {
         before_look(app, cmds);
     }
     files_apply::docs_msg(app, cmds, docs::Msg::News(docs::News::Library(news)));

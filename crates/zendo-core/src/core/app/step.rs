@@ -13,7 +13,7 @@ use crate::core::app::{
     note_tabs, pointer, rekey, selection, sound, steps, syntax_question, tips, tree, undo, upgrade,
     version, wake, watch_limit, work, write_large,
 };
-use crate::core::docs::link_open as core_link_open;
+use crate::core::docs::link_open;
 use crate::core::screen::side;
 use crate::core::{agent, docs, ui};
 use ratatui::layout::Size;
@@ -154,7 +154,7 @@ fn on_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
         Msg::WatchLimit(msg) => watch_limit::watch_limit_msg(app, cmds, msg),
         Msg::WasRead { why, text } => was_read(app, cmds, why, text),
         Msg::LinkOpen(news) => {
-            app_link_open::link_open_msg(app, cmds, core_link_open::Msg::News(news));
+            app_link_open::link_open_msg(app, cmds, link_open::Msg::News(news));
         }
         Msg::Syntax(msg) => syntax_question::syntax_msg(app, cmds, msg),
         Msg::Base(msg) => base_pick::base_msg(app, cmds, msg),

@@ -6,7 +6,6 @@ use std::path::Path;
 use std::time::Duration;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, info, overlays};
-use zendo::core::docs::library;
 use zendo::core::media::music;
 use zendo::core::screen::tips;
 use zendo::core::shared::agent as zendo_agent;
@@ -461,7 +460,7 @@ async fn an_open_with_the_theme_picker_asks_for_one_wrap() {
     assert!(
         !asked.iter().any(|c| matches!(
             c,
-            core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { .. }))
+            core_app::Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument { .. }))
         )),
         "one wrap: {asked:?}"
     );

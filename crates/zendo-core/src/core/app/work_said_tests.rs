@@ -4,7 +4,6 @@ use crate::core::agent::NamesOut;
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{Commands, Mode, Own, Task, files_apply, step, tree as app_tree};
-use crate::core::docs::{library, work};
 use crate::core::times;
 use crate::core::{app, docs};
 use std::mem;
@@ -41,7 +40,7 @@ fn the_root_does_what_the_docs_group_tells() {
     assert!(
         asked
             .iter()
-            .any(|c| matches!(c, Cmd::Docs(docs::Cmd::Work(work::Cmd::Read { .. })))),
+            .any(|c| matches!(c, Cmd::Docs(docs::Cmd::Work(docs::WorkCmd::Read { .. })))),
         "the text in git HEAD is asked"
     );
     files_apply::docs_msg(
@@ -86,7 +85,7 @@ fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
     let tickets: Vec<_> = asked
         .iter()
         .filter_map(|c| {
-            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::HashFiles { ticket, .. })) = c {
+            if let Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::HashFiles { ticket, .. })) = c {
                 Some(*ticket)
             } else {
                 None
@@ -106,7 +105,7 @@ fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
     let at = times::now();
     step::update(
         &mut app,
-        Msg::docs(library::News::Marked {
+        Msg::docs(docs::LibraryNews::Marked {
             ticket: newer,
             marks: [PathBuf::from("new.md")].into(),
         }),
@@ -114,7 +113,7 @@ fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
     );
     step::update(
         &mut app,
-        Msg::docs(library::News::Marked {
+        Msg::docs(docs::LibraryNews::Marked {
             ticket: older,
             marks: [PathBuf::from("old.md")].into(),
         }),
@@ -133,7 +132,7 @@ fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
 #[test]
 fn the_delta_reads_main_for_the_main_base() {
     use crate::core::app::Cmd;
-    use crate::core::docs::work::Cmd as WorkCmd;
+    use crate::core::docs::WorkCmd;
     use crate::core::shared::tree::base::Rev;
     let mut app = tests::app();
     let mut cmds = Commands::default();
@@ -182,7 +181,7 @@ fn the_delta_reads_main_for_the_main_base() {
 // there is nothing to ask about, and changes open the chat with them.
 #[test]
 fn the_changes_of_the_note_reach_the_chat_through_the_docs_group() {
-    use crate::core::docs::work::News;
+    use crate::core::docs::WorkNews as News;
     let mut app = tests::app();
     let told = |diff: &str| {
         app::Msg::docs(News::Told {

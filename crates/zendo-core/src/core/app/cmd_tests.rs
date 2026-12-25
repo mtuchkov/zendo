@@ -2,7 +2,6 @@
 use crate::core::agent::TermCmd;
 use crate::core::agent::{ChatCmd, ForkCmd};
 use crate::core::app::Cmd;
-use crate::core::docs::{editor, find};
 use crate::core::{agent, docs};
 
 // COMP-5: the root wraps the command of a child of the docs group, or the command of the group,
@@ -10,13 +9,13 @@ use crate::core::{agent, docs};
 #[test]
 fn the_command_of_the_docs_group_is_a_command_of_the_root() {
     assert!(matches!(
-        Cmd::docs(editor::Cmd::Spare { bytes: 4 }),
-        Cmd::Docs(docs::Cmd::Editor(editor::Cmd::Spare { bytes: 4 }))
+        Cmd::docs(docs::EditorCmd::Spare { bytes: 4 }),
+        Cmd::Docs(docs::Cmd::Editor(docs::EditorCmd::Spare { bytes: 4 }))
     ));
-    let titles = docs::Cmd::Find(find::Cmd::Titles { paths: Vec::new() });
+    let titles = docs::Cmd::Find(docs::FindCmd::Titles { paths: Vec::new() });
     assert!(matches!(
         Cmd::docs(titles),
-        Cmd::Docs(docs::Cmd::Find(find::Cmd::Titles { .. }))
+        Cmd::Docs(docs::Cmd::Find(docs::FindCmd::Titles { .. }))
     ));
 }
 

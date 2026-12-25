@@ -12,8 +12,7 @@ use zendo::core::app as core_app;
 use zendo::core::app::query;
 use zendo::core::app::{FileOp, Focus, Refusal, Target};
 use zendo::core::docs;
-use zendo::core::docs::tree::Change;
-use zendo::core::docs::writes;
+use zendo::core::docs::TreeChange as Change;
 use zendo::core::shared::tree::View;
 use zendo::keys::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
@@ -285,7 +284,7 @@ async fn a_placed_note_and_a_refused_move_are_no_moves() {
     let root = repo("no-moves");
     let wt = root.join(".worktrees/1");
     let mut a = changed_view(&root);
-    a.send(core_app::Msg::docs(writes::News::Placed {
+    a.send(core_app::Msg::docs(docs::WritesNews::Placed {
         asked: wt.join("b.md"),
         at: wt.join("b-2.md"),
     }));

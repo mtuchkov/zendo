@@ -10,7 +10,6 @@ use std::time::{Duration, Instant};
 use std::{array, fs, iter};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, Msg, fit, info, wake};
-use zendo::core::docs::{editor, library};
 use zendo::core::screen::status;
 use zendo::core::shared::read_place;
 use zendo::core::shared::state::Recap;
@@ -1159,7 +1158,7 @@ async fn a_document_of_each_size_opens_through_one_command() {
             .waiting()
             .iter()
             .filter_map(|c| match c {
-                core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
+                core_app::Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument {
                     path,
                     text,
                     ..
@@ -1347,7 +1346,7 @@ async fn the_model_takes_the_blocks_of_the_open() {
         .waiting()
         .iter()
         .find_map(|c| match c {
-            core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
+            core_app::Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument {
                 ticket,
                 wrap,
                 ..
@@ -1360,7 +1359,7 @@ async fn the_model_takes_the_blocks_of_the_open() {
     kept.update(&markdown::plain(&body), width / 2, None);
     kept.update(&markdown::plain(&body), width, None);
     let made = kept.renders();
-    a.send(Msg::docs(library::News::Opened {
+    a.send(Msg::docs(docs::LibraryNews::Opened {
         ticket,
         path: root.join(B),
         read: None,
@@ -1501,7 +1500,7 @@ async fn a_new_width_while_a_document_loads_asks_for_a_new_wrap() {
     a.open_waiting(root.join(LOADS));
     let open = |cmds: &[core_app::Cmd]| {
         cmds.iter().find_map(|c| {
-            if let core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
+            if let core_app::Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument {
                 ticket,
                 wrap,
                 ..
@@ -1678,7 +1677,7 @@ async fn a_wide_code_pane_asks_for_no_new_wrap() {
     assert!(
         !asked.iter().any(|c| matches!(
             c,
-            core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { .. }))
+            core_app::Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument { .. }))
         )),
         "the same code column asks nothing"
     );
@@ -1715,7 +1714,7 @@ fn long_note_in_write_mode(name: &str) -> (PathBuf, Driver) {
 
 /// The rows of the document that the model keeps: the geometry of read mode, the rows of the blocks
 /// of write mode, which has no geometry.
-fn kept(a: &Driver) -> Rc<editor::Geometry> {
+fn kept(a: &Driver) -> Rc<docs::Geometry> {
     let docs = query::docs(a);
     if docs.mode() != Mode::Write {
         return docs.document_rows().expect("the model keeps the rows");
@@ -1726,7 +1725,7 @@ fn kept(a: &Driver) -> Rc<editor::Geometry> {
     let text = lines.iter().cloned().chain(d.text()).collect();
     let rows = d.rows().iter().map(|r| r + head).collect();
     let code = iter::repeat_n(false, head).chain(d.code_rows()).collect();
-    Rc::new(editor::Geometry {
+    Rc::new(docs::Geometry {
         text,
         rows,
         code,
@@ -2647,13 +2646,13 @@ async fn an_open_renders_only_the_visible_part() {
     a.tick();
     a.open_waiting(root.join(B));
     let open = a.waiting().iter().find_map(|c| match c {
-        core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
+        core_app::Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument {
             ticket,
             path,
             text,
             wrap,
             visible,
-        })) => Some(core_app::Cmd::docs(library::Cmd::OpenDocument {
+        })) => Some(core_app::Cmd::docs(docs::LibraryCmd::OpenDocument {
             ticket: *ticket,
             path: path.clone(),
             text: text.clone(),
@@ -2667,7 +2666,7 @@ async fn an_open_renders_only_the_visible_part() {
         &perform::Context::new(root.clone()),
     );
     let made = answer.iter().find_map(|m| {
-        if let Msg::Docs(docs::News::Library(library::News::Opened { kept: Some(k), .. })) = m {
+        if let Msg::Docs(docs::News::Library(docs::LibraryNews::Opened { kept: Some(k), .. })) = m {
             Some(k.renders())
         } else {
             None

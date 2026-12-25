@@ -9,7 +9,7 @@ use std::time::Instant;
 use zendo::core::app::query;
 use zendo::core::app::{ComposerMsg, Focus, hold as app_hold};
 use zendo::core::docs;
-use zendo::core::docs::find::FindMode;
+use zendo::core::docs::FindMode;
 use zendo::core::media::music;
 use zendo::core::{agent, app};
 use zendo::keys;

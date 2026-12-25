@@ -3,8 +3,8 @@
 //! Only the tests build them; from step C5 they are behind the feature `testing` of the core crate,
 //! which only a dev-dependency turns on.
 use super::{App, At, Cmd, Commands, Pass, files_apply, fit, library, step};
-use crate::core::docs::large::{Large, LargeDocs, View};
 use crate::core::docs::{self, Docs};
+use crate::core::docs::{Large, LargeDocs, LargeView as View};
 use crate::core::shared::FileOp;
 use crate::core::shared::note::Note;
 use crate::core::ui::WritePlan;

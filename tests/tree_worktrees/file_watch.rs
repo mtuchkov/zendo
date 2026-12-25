@@ -10,7 +10,6 @@ use std::path::Path;
 use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Msg};
 use zendo::core::docs;
-use zendo::core::docs::library;
 use zendo::keys::KeyCode;
 use zendo::runtime::platform::{Driver as App, clock, perform};
 
@@ -86,7 +85,7 @@ async fn a_load_from_before_a_write_is_old() {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
     let asked = a.commands_of(Msg::Focus(true), clock::now());
-    let Some(Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes {
+    let Some(Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes {
         ticket,
         dir,
         extra,
@@ -94,14 +93,14 @@ async fn a_load_from_before_a_write_is_old() {
     }))) = asked.into_iter().find(|c| {
         matches!(
             c,
-            Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+            Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
         )
     })
     else {
         panic!("the focus reads the notes")
     };
     let old = perform::perform(
-        Cmd::docs(library::Cmd::LoadNotes {
+        Cmd::docs(docs::LibraryCmd::LoadNotes {
             ticket,
             dir,
             extra,

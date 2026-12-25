@@ -15,7 +15,6 @@ use std::time::Duration;
 use zendo::core::app::query;
 use zendo::core::app::wake::SAVING_AFTER;
 use zendo::core::app::{FileOp, Focus, Mode};
-use zendo::core::docs::writes;
 use zendo::core::{app as core_app, docs};
 use zendo::keys;
 use zendo::keys::{KeyCode, KeyEvent};
@@ -1299,7 +1298,7 @@ async fn a_write_that_runs_shows_in_the_status_bar() {
     assert!(
         commands.iter().any(|c| matches!(
             c,
-            core_app::Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { .. }))
+            core_app::Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { .. }))
         )),
         "the save asks for the write: {commands:?}"
     );

@@ -5,7 +5,7 @@ use super::{App, Cmd, Commands, Focus, Pass, Path, PathBuf, Place, Pointed, Targ
 use crate::core::app::{cmd, docs_calls, files, files_apply, find, info, jumps, version};
 use crate::core::docs;
 use crate::core::docs::tabs as core_tabs;
-use crate::core::docs::tabs::{Out as TabsOut, SessionMsg as TabsMsg, Tabs};
+use crate::core::docs::{SessionMsg as TabsMsg, Tabs, TabsOut};
 use crate::core::shared::disk::Source;
 use crate::core::shared::state;
 use crate::core::shared::state::LastDoc;

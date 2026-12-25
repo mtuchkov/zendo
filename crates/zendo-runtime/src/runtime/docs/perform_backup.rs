@@ -1,14 +1,14 @@
 //! The commands of a backup `name~~` that waits (WRITE-19, WRITE-23, WRITE-26 to WRITE-29): the
 //! runtime reads and changes the file and its backup under the lock of the file; the core
 //! decides (ADR 0028).
+use crate::core::docs;
 use std::path::Path;
 
 use crate::atomic;
 use crate::atomic::Locked;
 use crate::core::app;
 use crate::core::app::BaseHash;
-use crate::core::docs::conflicts::{Cmd, News};
-use crate::core::docs::writes;
+use crate::core::docs::{ConflictsCmd as Cmd, ConflictsNews as News};
 use crate::core::shared::backup::{Found, Side, Version, Versions};
 use crate::runtime::machine::perform_settings;
 use crate::runtime::platform::perform::Context;
@@ -24,7 +24,7 @@ use std::io;
 /// use zendo_core::core::docs::{self, conflicts, writes};
 ///
 /// fn reconcile(path: PathBuf) -> conflicts::News {
-///     docs::News::from(writes::News::Waits { path })
+///     docs::News::from(docs::WritesNews::Waits { path })
 /// }
 /// ```
 ///
@@ -36,7 +36,7 @@ use std::io;
 /// use zendo_core::core::docs::{self, conflicts, writes};
 ///
 /// fn docs_group(path: PathBuf) -> docs::News {
-///     docs::News::from(writes::News::Waits { path })
+///     docs::News::from(docs::WritesNews::Waits { path })
 /// }
 ///
 /// fn reconcile(path: PathBuf) -> conflicts::News {
@@ -174,11 +174,11 @@ pub(in crate::runtime) fn file_op_waits(real: &app::FileOp) -> Option<app::Refus
 
 /// The answer to a write of `path` over a backup that waits, which the writes get: the backups
 /// look at the two files themselves (WRITE-26, COMP-6).
-pub(in crate::runtime) fn waits(path: &Path, locked: &Locked) -> Option<writes::News> {
+pub(in crate::runtime) fn waits(path: &Path, locked: &Locked) -> Option<docs::WritesNews> {
     let path = path.to_path_buf();
     locked
         .backup_there()
-        .then_some(writes::News::Waits { path })
+        .then_some(docs::WritesNews::Waits { path })
 }
 
 #[cfg(test)]

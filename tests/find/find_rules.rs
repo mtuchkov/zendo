@@ -15,7 +15,7 @@ use zendo::core::app as core_app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, SPEC_BUTTON};
 use zendo::core::docs;
-use zendo::core::docs::find::FindMode;
+use zendo::core::docs::FindMode;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver as App;
 use zendo::setup::config::NotesRepo;

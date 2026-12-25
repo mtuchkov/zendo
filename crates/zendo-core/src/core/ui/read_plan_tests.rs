@@ -5,7 +5,6 @@ use crate::core::app::new::tests;
 use crate::core::app::new::tests::state_in;
 use crate::core::app::query;
 use crate::core::app::{Cmd, Focus, Msg, fit, info, step};
-use crate::core::docs::library;
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::screen::pointer;
 use crate::core::shared::FileRequest;
@@ -83,7 +82,7 @@ pub(in crate::core) fn opened(path: &str, body: &str, (width, height): (u16, u16
         .flat_map(|msg| step::update(&mut app, msg, times::now()))
         .collect();
     while let Some(cmd) = cmds.pop() {
-        if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
+        if let Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument {
             ticket,
             path,
             text,
@@ -97,7 +96,7 @@ pub(in crate::core) fn opened(path: &str, body: &str, (width, height): (u16, u16
             let size = (wrap.code(), wrap.width(&body));
             let kept = markdown::Kept::opened(&path, &body, size, visible.line, around);
             let read = Note::of(&path, body, testing::clock().1);
-            let news = library::News::Opened {
+            let news = docs::LibraryNews::Opened {
                 ticket,
                 path,
                 read: Some(Box::new(read)),

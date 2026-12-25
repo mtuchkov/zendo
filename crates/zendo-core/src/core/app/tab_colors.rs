@@ -5,8 +5,8 @@
 use super::{App, Cmd, Commands, Pass, PathBuf};
 use crate::core::app::{SafeCmd, Task, docs_calls, files_apply, lsp, new, note_tabs, version};
 use crate::core::docs;
-use crate::core::docs::tabs::SessionMsg;
-use crate::core::docs::tabs::whose::{Files, Msg as WhoseMsg, Whose};
+use crate::core::docs::SessionMsg;
+use crate::core::docs::{Whose, WhoseFiles as Files, WhoseMsg};
 
 /// Whose file the tab `path` of the active session shows (TABS-6, TABS-21, TABS-22). A tab whose
 /// answer has not come has the plain colors.

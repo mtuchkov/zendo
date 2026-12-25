@@ -11,7 +11,6 @@ use super::{App, Begin, Duration, Event, Executor, Input, Instant, Msg, Start, m
 use crate::core::app::query;
 use crate::core::app::{Cmd, Config, FileOp, Focus, PointerMsg, ViewMsg, fit, info};
 use crate::core::docs::PlainMsg;
-use crate::core::docs::library;
 use crate::core::shared::agent;
 use crate::core::shared::disk::{Look, Seen};
 use crate::core::shared::state::State;
@@ -218,8 +217,8 @@ fn updates(did: &[Did]) -> Vec<(&'static str, &str)> {
 fn answers(command: Cmd, _: &Context) -> Vec<Msg> {
     lock(&CALLS).push(format!("{command:?}"));
     let answers = match command {
-        Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) => {
-            vec![Msg::docs(library::News::Loaded {
+        Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { ticket, .. })) => {
+            vec![Msg::docs(docs::LibraryNews::Loaded {
                 ticket,
                 notes: Vec::new(),
                 gone: Vec::new(),

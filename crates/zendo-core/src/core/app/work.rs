@@ -31,7 +31,6 @@ use crate::core::app::{
     App, Commands, ComposerMsg, DELTA_QUESTION, Focus, Task, chat, cmd, events, files_apply, fit,
     info, library, side_info, tree,
 };
-use crate::core::docs::work;
 use crate::core::shared::agent::Cmd;
 use crate::core::shared::state::{Recap, Snapshot};
 use crate::core::shared::{RECAP_PREFIX, RecapInput};
@@ -208,7 +207,7 @@ pub fn ask_about_delta(app: &mut App, cmds: &mut Commands) {
         old,
         new,
     });
-    work_msg(app, cmds, docs::Msg::Work(work::Msg::AskChanges(ask)));
+    work_msg(app, cmds, docs::Msg::Work(docs::WorkMsg::AskChanges(ask)));
 }
 
 /// The text `d` of the changes of the note, against `label`, came: the chat opens with them and
@@ -297,8 +296,8 @@ pub(in crate::core) fn work_msg(app: &mut App, cmds: &mut Commands, msg: docs::M
 /// What the delta and the visit tell the root: the focus follows the pane, a command of the work
 /// goes to the runtime in the order of the step, a visit that counted is kept, and the changes of
 /// the note go to the chat (COMP-3).
-pub(in crate::core) fn work_said(app: &mut App, cmds: &mut Commands, out: work::Out) {
-    use crate::core::docs::work::Out;
+pub(in crate::core) fn work_said(app: &mut App, cmds: &mut Commands, out: docs::WorkOut) {
+    use crate::core::docs::WorkOut as Out;
     match out {
         Out::Open(open) => app.focus = if open { Focus::Delta } else { Focus::Note },
         Out::Do(ask) => cmds.push(app::Cmd::docs(ask)),

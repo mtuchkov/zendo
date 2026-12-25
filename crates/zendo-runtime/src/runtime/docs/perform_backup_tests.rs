@@ -1,11 +1,11 @@
 //! The commands of a backup that waits, on real files, each test in a folder of its own.
+use crate::core::docs;
 use std::path::{Path, PathBuf};
 
 use crate::atomic;
 use crate::core::app;
 use crate::core::app::{BaseHash, Cmd, Msg};
-use crate::core::docs::conflicts::Cmd as BackupCmd;
-use crate::core::docs::{conflicts, writes};
+use crate::core::docs::ConflictsCmd as BackupCmd;
 use crate::core::shared::backup::{Found, Side, Version, Versions};
 use crate::runtime::docs::perform_files::write_note;
 use crate::runtime::platform::perform::{Context, perform};
@@ -35,7 +35,7 @@ fn found(context: &Context, r: BackupCmd) -> Found {
         .cloned()
         .expect("a command of a backup names its file");
     match super::reconcile(context, r) {
-        conflicts::News::Found { path: told, found } if told == path => found,
+        docs::ConflictsNews::Found { path: told, found } if told == path => found,
         other => panic!("not the answer of a backup: {other:?}"),
     }
 }
@@ -153,7 +153,7 @@ fn a_write_over_a_backup_that_waits_tells_the_writes() {
     fs::write(backup(&path), "zendo\n").unwrap();
     let answers = write_new(&context, &path);
     assert!(
-        matches!(&answers[..], [writes::News::Waits { path: p }] if *p == path),
+        matches!(&answers[..], [docs::WritesNews::Waits { path: p }] if *p == path),
         "{answers:?}"
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), "outside\n");
@@ -171,7 +171,7 @@ fn a_write_over_an_unreadable_backup_that_waits_waits_too() {
     let answers = write_new(&context, &path);
     fs::set_permissions(backup(&path), fs::Permissions::from_mode(0o644)).unwrap();
     assert!(
-        matches!(&answers[..], [writes::News::Waits { path: p }] if *p == path),
+        matches!(&answers[..], [docs::WritesNews::Waits { path: p }] if *p == path),
         "{answers:?}"
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), "outside\n");
@@ -179,8 +179,8 @@ fn a_write_over_an_unreadable_backup_that_waits_waits_too() {
 }
 
 /// The answers of the writes to a write of "new\n" over `path` with the base "outside\n".
-fn write_new(context: &Context, path: &Path) -> Vec<writes::News> {
-    let write = writes::Cmd::Write {
+fn write_new(context: &Context, path: &Path) -> Vec<docs::WritesNews> {
+    let write = docs::WritesCmd::Write {
         path: path.to_path_buf(),
         body: "new\n".into(),
         base: Some(BaseHash::of("outside\n")),
@@ -398,4 +398,4 @@ fn a_small_file_reaches_the_core_with_its_text() {
 }
 
 // ADR 0043, COMP-6: the commands of the backups answer with the news of the backups only.
-const _: fn(&Context, conflicts::Cmd) -> conflicts::News = super::reconcile;
+const _: fn(&Context, docs::ConflictsCmd) -> docs::ConflictsNews = super::reconcile;

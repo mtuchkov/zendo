@@ -4,8 +4,7 @@ use crate::core::agent;
 use crate::core::app::Msg;
 use crate::core::app::leaving_group;
 use crate::core::codenav;
-use crate::core::docs::library;
-use crate::core::docs::{tree, writes};
+use crate::core::docs;
 use crate::core::machine::{syntax_ask, version, watch_limit};
 use crate::core::media;
 use crate::core::media::music;
@@ -51,7 +50,7 @@ fn a_sink_without_a_loop_is_closed() {
 // its owner; the parent groups (`docs`, `agent`) get the answers of their children.
 #[test]
 fn each_answer_goes_to_the_variant_of_its_owner() {
-    let ended = || writes::News::Ended {
+    let ended = || docs::WritesNews::Ended {
         path: PathBuf::from("a.md"),
         done: 1,
     };
@@ -106,8 +105,8 @@ fn each_answer_goes_to_the_variant_of_its_owner() {
 
 /// The pins of the route of each answer: a sink is built from the queue only (ADR 0043).
 type Queue<'a> = &'a UnboundedSender<Msg>;
-const _: fn(Queue) -> Sink<library::News> = Sink::new;
-const _: fn(Queue) -> Sink<tree::News> = Sink::new;
+const _: fn(Queue) -> Sink<docs::LibraryNews> = Sink::new;
+const _: fn(Queue) -> Sink<docs::TreeNews> = Sink::new;
 const _: fn(Queue) -> Sink<BoardMsg> = Sink::new;
 const _: fn(Queue) -> Sink<codenav::News> = Sink::new;
 const _: fn(Queue) -> Sink<Event> = Sink::new;

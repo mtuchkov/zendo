@@ -9,7 +9,6 @@ use crate::core::app::{
     ComposerMsg, chat, docs_calls, files, files_apply, info, input, leaving, mouse,
 };
 use crate::core::docs;
-use crate::core::docs::{editor, writes};
 use crate::core::shared::AfterWrite;
 use crate::keys;
 use crate::keys::Pane;
@@ -124,7 +123,7 @@ fn when_written(app: &mut App, cmds: &mut Commands, step: AfterWrite) {
     let waits = app.docs.edit_path().cloned().is_some_and(|path| {
         super::docs_calls::docs_update(app, cmds, then(path))
             .iter()
-            .any(|o| matches!(o, docs::Out::Writes(writes::Out::Waits)))
+            .any(|o| matches!(o, docs::Out::Writes(docs::WritesOut::Waits)))
     });
     if !waits {
         after_write(app, cmds, step);
@@ -137,7 +136,7 @@ fn undone(app: &mut App, cmds: &mut Commands, step: docs::Msg) {
     let outs = docs_calls::docs_update(app, cmds, step);
     if outs
         .iter()
-        .any(|o| matches!(o, docs::Out::Editor(editor::Out::Edited)))
+        .any(|o| matches!(o, docs::Out::Editor(docs::EditorOut::Edited)))
     {
         files::write_note(app, cmds);
     }

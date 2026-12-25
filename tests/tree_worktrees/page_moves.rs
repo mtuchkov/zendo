@@ -10,7 +10,7 @@ use std::{fs, iter};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, Msg, info};
 use zendo::core::docs;
-use zendo::core::docs::editor::DocumentChange;
+use zendo::core::docs::DocumentChange;
 use zendo::core::shared::read_place;
 use zendo::core::ui;
 use zendo::keys::KeyCode;

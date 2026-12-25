@@ -112,8 +112,8 @@ pub use crate::core::shared::BaseHash;
 pub mod version;
 pub(in crate::core) mod write_large;
 pub use crate::core::agent::{AT_ROWS, AtKey};
+pub use crate::core::docs::Float;
 pub use crate::core::docs::SAY_HERE;
-pub use crate::core::docs::editor::Float;
 pub use crate::core::machine::version::Update;
 pub use crate::core::screen::help::KeyHelp;
 pub use crate::core::screen::pointer::{

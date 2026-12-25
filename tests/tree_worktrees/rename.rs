@@ -12,7 +12,6 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, SafeCmd};
 use zendo::keys::KeyCode;
 
-use zendo::core::docs::writes;
 use zendo::core::{app as core_app, docs};
 use zendo::runtime::platform::{Driver as App, perform as runtime_perform};
 
@@ -148,7 +147,12 @@ async fn an_autosave_between_the_move_and_its_answer_goes_to_the_new_name() {
     let saves: Vec<Cmd> = a
         .commands_of(Msg::Tick, at(3000))
         .into_iter()
-        .filter(|c| matches!(c, Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { .. }))))
+        .filter(|c| {
+            matches!(
+                c,
+                Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { .. }))
+            )
+        })
         .collect();
     assert!(!saves.is_empty(), "the autosave");
     let written: Vec<Msg> = saves

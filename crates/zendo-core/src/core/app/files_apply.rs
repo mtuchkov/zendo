@@ -6,7 +6,6 @@ use crate::core::app::{
 };
 use crate::core::docs;
 use crate::core::docs::FieldAt;
-use crate::core::docs::editor;
 use crate::keys::QuestionAct;
 
 /// A message of the docs group: the root does what the group cannot do alone (COMP-3).
@@ -20,25 +19,27 @@ pub fn docs_msg(app: &mut App, cmds: &mut Commands, msg: docs::Msg) {
 pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
     match out {
         docs::Out::Library(out) => library_said::library_said(app, cmds, out),
-        docs::Out::Editor(editor::Out::Copy(text)) => cmds.copy(text),
-        docs::Out::Editor(editor::Out::Save) => files::save(app, cmds),
-        docs::Out::Editor(editor::Out::Leave) => files::leave_write(app, cmds),
-        docs::Out::Editor(editor::Out::Finish) => files::finish_write(app, cmds),
+        docs::Out::Editor(docs::EditorOut::Copy(text)) => cmds.copy(text),
+        docs::Out::Editor(docs::EditorOut::Save) => files::save(app, cmds),
+        docs::Out::Editor(docs::EditorOut::Leave) => files::leave_write(app, cmds),
+        docs::Out::Editor(docs::EditorOut::Finish) => files::finish_write(app, cmds),
         // The sender of `docs::Msg::editor_behind()` reads it (`chat::open_panel`).
-        docs::Out::Editor(editor::Out::KeepsKeys) => {}
-        docs::Out::Editor(editor::Out::WriteNew) => files::start_write(app, cmds, true),
+        docs::Out::Editor(docs::EditorOut::KeepsKeys) => {}
+        docs::Out::Editor(docs::EditorOut::WriteNew) => files::start_write(app, cmds, true),
         // The keys of write mode see the edits themselves, and do an action that no shared edit
         // took (`write.rs`, `undo.rs`, `date_keys.rs`).
-        docs::Out::Editor(editor::Out::Edited | editor::Out::Unused) => {}
+        docs::Out::Editor(docs::EditorOut::Edited | docs::EditorOut::Unused) => {}
         // The docs group keeps the history itself (`Docs::keep_log`), and the save reads its text
         // where it asks for it (`files::save`).
         docs::Out::Editor(
-            editor::Out::History { .. } | editor::Out::ResumeLog { .. } | editor::Out::SaveText(_),
+            docs::EditorOut::History { .. }
+            | docs::EditorOut::ResumeLog { .. }
+            | docs::EditorOut::SaveText(_),
         ) => {}
         // A move by words counts as work where the read keys move (`read::move_word`), and a click
         // keeps the cursor out of an annotation where the click is (`read::click_annotation`). The
         // message of the annotation has no taker yet: no source of annotations runs (DOC-23, #319).
-        docs::Out::Editor(editor::Out::Steps(_) | editor::Out::OnAnnotation { .. }) => {}
+        docs::Out::Editor(docs::EditorOut::Steps(_) | docs::EditorOut::OnAnnotation { .. }) => {}
         docs::Out::Find(out) => super::find::find_said(app, cmds, out),
         docs::Out::Tree(out) => super::tree::told(app, cmds, out),
         docs::Out::Work(out) => work::work_said(app, cmds, out),
@@ -76,7 +77,7 @@ pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::
         // The commands of the editor go with the commands of the root, in the order of the step,
         // as the root sent them before the docs group (BUDGET-1, DOC-23); the group lifts each
         // (`docs::editor_said`), and one that comes unlifted goes the same way.
-        docs::Out::Do(docs::Cmd::Editor(cmd)) | docs::Out::Editor(editor::Out::Do(cmd)) => {
+        docs::Out::Do(docs::Cmd::Editor(cmd)) | docs::Out::Editor(docs::EditorOut::Do(cmd)) => {
             cmds.push(Cmd::docs(cmd))
         }
         // The commands of the find panel go with the commands of the root, in the order of the

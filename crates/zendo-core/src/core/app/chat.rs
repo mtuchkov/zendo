@@ -9,7 +9,6 @@ use crate::core::app::{
     ViewMsg, cli, docs_calls, events, field_keys, files, files_apply, find, float, info, library,
     modes, side_info, steps, terminal,
 };
-use crate::core::docs::editor;
 use crate::core::screen::look;
 use crate::core::{agent, docs};
 use crate::keys::Pane;
@@ -61,7 +60,7 @@ pub fn open_panel(app: &mut App, cmds: &mut Commands) {
     let outs = docs_calls::docs_update(app, cmds, docs::Msg::editor_behind());
     let keeps = outs
         .iter()
-        .any(|o| matches!(o, docs::Out::Editor(editor::Out::KeepsKeys)));
+        .any(|o| matches!(o, docs::Out::Editor(docs::EditorOut::KeepsKeys)));
     outs.into_iter()
         .for_each(|o| files_apply::docs_said(app, cmds, o));
     if !keeps {

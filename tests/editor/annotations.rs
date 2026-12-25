@@ -11,7 +11,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Msg, Pointed, Target, Under};
 use zendo::core::docs;
 use zendo::core::docs::Cmd as DocsCmd;
-use zendo::core::docs::editor::{Annotated, Annotation, Geometry, News as EditorNews};
+use zendo::core::docs::{Annotated, Annotation, EditorNews, Geometry};
 use zendo::core::screen::copies;
 use zendo::core::shared::Ticket;
 use zendo::core::shared::read_place::Pass;

@@ -2,7 +2,8 @@
 //! world is a command, a value that `update` returns (COMMAND-1, COMMAND-3, COMMAND-4).
 use super::{App, Commands, FileOp, PathBuf, StepOutput, Task, Ticket, version};
 use crate::core::app::leaving_group;
-use crate::core::docs::{base_pick, link_open};
+use crate::core::docs::base_pick;
+use crate::core::docs::link_open;
 use crate::core::machine::{codex_trust, syntax_ask};
 use crate::core::media;
 use crate::core::screen::{copies, look, pointer, rekey, tips};

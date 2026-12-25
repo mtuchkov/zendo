@@ -9,7 +9,6 @@ use std::time::{Duration, Instant};
 use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Mode, Msg, SafeCmd, Task, Ticket, note_tabs};
 use zendo::core::docs::link_open::{Cmd as LinkCmd, News, NoLink, Opening};
-use zendo::core::docs::writes;
 use zendo::core::shared::disk::Source;
 use zendo::core::shared::read_place;
 use zendo::core::{app as core_app, docs};
@@ -147,7 +146,7 @@ async fn a_key_after_the_tab_key_goes_into_the_document_of_the_new_tab() {
     let saved = cmds
         .iter()
         .find_map(|c| {
-            if let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, body, .. })) = c {
+            if let Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { path, body, .. })) = c {
                 Some((path.clone(), body.clone()))
             } else {
                 None
@@ -327,7 +326,12 @@ async fn ctrl_enter_writes_the_document_before_the_search() {
     );
     let write = cmds
         .iter()
-        .position(|c| matches!(c, Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { .. }))))
+        .position(|c| {
+            matches!(
+                c,
+                Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { .. }))
+            )
+        })
         .expect("the write of the document");
     let find = cmds
         .iter()
@@ -441,7 +445,7 @@ async fn a_failed_write_of_the_document_left_is_said() {
     key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "zz");
     a.commands_of(alt_key(','), clock::now());
-    a.send(Msg::docs(writes::News::Written {
+    a.send(Msg::docs(docs::WritesNews::Written {
         path: root.join("docs/b.md"),
         result: Err("disk full".into()),
     }));

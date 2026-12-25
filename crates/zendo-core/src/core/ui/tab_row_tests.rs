@@ -66,7 +66,7 @@ fn the_server_takes_at_most_half_of_the_tab_row() {
 // while the tab is active, the ink on the page while it is not.
 #[test]
 fn the_color_of_a_tab_tells_whose_file_it_holds() {
-    use crate::core::docs::tabs::whose::Whose;
+    use crate::core::docs::Whose;
     let t = theme::THEMES[0];
     let colors = |active, whose| {
         let s = tab_style(&t, active, whose);

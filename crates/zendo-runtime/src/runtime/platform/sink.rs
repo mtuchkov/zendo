@@ -36,12 +36,11 @@
 use tokio::sync::mpsc::UnboundedSender;
 use zendo_core::core::agent::BgMsg;
 use zendo_core::core::agent::{BoardMsg, TermNews};
+use zendo_core::core::docs;
 
 use crate::core::agent;
 use crate::core::app::Msg;
 use crate::core::codenav;
-use crate::core::docs::library;
-use crate::core::docs::{tree, writes};
 use crate::core::machine::{syntax_ask, version, watch_limit};
 use crate::core::media::music;
 use crate::core::screen::{copies, pointer, status};
@@ -80,9 +79,9 @@ owned! {
     version::Msg => Msg::Version,
     codenav::News => Msg::code,
     pointer::Msg => Msg::Mouse,
-    library::News => Msg::docs,
-    tree::News => Msg::docs,
-    writes::News => Msg::docs,
+    docs::LibraryNews => Msg::docs,
+    docs::TreeNews => Msg::docs,
+    docs::WritesNews => Msg::docs,
     agent::Msg => Msg::agent,
     BoardMsg => Msg::agent,
     TermNews => Msg::agent,

@@ -22,7 +22,6 @@ use std::time::{Duration, Instant};
 use std::{env, fs};
 use zendo::core::app::query;
 use zendo::core::app::{Config, Focus, sub, wake};
-use zendo::core::docs::{editor, library};
 use zendo::core::shared::state;
 use zendo::core::shared::tree::View as TreeView;
 use zendo::core::{app as core_app, ui};
@@ -146,10 +145,12 @@ pub fn on_branch(app: &mut App, branch: &str) {
         })
         .expect("the look of the disk");
     let branches = vec![(query::cfg(app).root.clone(), Some(branch.to_string()))];
-    app.send(core_app::Msg::docs(library::News::Seen(Box::new(Seen {
-        branches,
-        ..disk_look::look(&look)
-    }))));
+    app.send(core_app::Msg::docs(docs::LibraryNews::Seen(Box::new(
+        Seen {
+            branches,
+            ..disk_look::look(&look)
+        },
+    ))));
 }
 
 pub fn draw(app: &mut App, w: u16, h: u16) -> Vec<String> {
@@ -447,7 +448,7 @@ pub fn follow_out(a: &mut App) {
 /// The rows of the read view of the open document as the screen has it now: the rows of the key
 /// that the root makes for the note pane, or for the main area while the note pane does not show;
 /// before the model has them, none. The tests read the rows whole.
-pub fn shown(a: &core_app::App, pass: read_place::Pass) -> Rc<editor::Geometry> {
+pub fn shown(a: &core_app::App, pass: read_place::Pass) -> Rc<docs::Geometry> {
     query::docs(a).read_rows(core_app::fit::shown_key(a, pass))
 }
 

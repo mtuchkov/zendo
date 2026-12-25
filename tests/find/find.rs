@@ -11,7 +11,6 @@ use zendo::core::app::{Focus, Mode, overlays};
 use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 
-use zendo::core::docs::{find, library};
 use zendo::core::shared::note::Note;
 use zendo::core::{app as core_app, docs, ui};
 use zendo::runtime::platform::{Driver as App, clock, perform};
@@ -60,7 +59,7 @@ fn find_app(name: &str) -> (PathBuf, App) {
 
 /// The file of the preview `ticket` came, as the runtime tells it.
 fn preview(ticket: core_app::Ticket, note: Option<Box<Note>>) -> core_app::Msg {
-    core_app::Msg::docs(find::News::Preview {
+    core_app::Msg::docs(docs::FindNews::Preview {
         ticket,
         note,
         kept: None,
@@ -89,7 +88,7 @@ async fn the_preview_takes_the_answer_for_the_selected_row() {
     let down = Msg::Key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
     let asked = |commands: Vec<Cmd>| {
         commands.into_iter().find_map(|c| {
-            if let Cmd::Docs(docs::Cmd::Find(find::Cmd::Preview { ticket, path, .. })) = c {
+            if let Cmd::Docs(docs::Cmd::Find(docs::FindCmd::Preview { ticket, path, .. })) = c {
                 Some((ticket, path))
             } else {
                 None
@@ -690,13 +689,13 @@ async fn an_open_under_a_full_screen_terminal_renders_a_window() {
     let mut a = under_a_terminal(&root);
     a.open_waiting(root.join("src/large.rs"));
     let asked = a.waiting().iter().find_map(|c| match c {
-        Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
+        Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument {
             ticket,
             path,
             text,
             wrap,
             visible,
-        })) => Some(Cmd::docs(library::Cmd::OpenDocument {
+        })) => Some(Cmd::docs(docs::LibraryCmd::OpenDocument {
             ticket: *ticket,
             path: path.clone(),
             text: text.clone(),
@@ -714,7 +713,7 @@ async fn an_open_under_a_full_screen_terminal_renders_a_window() {
         .find(|m| {
             matches!(
                 m,
-                Msg::Docs(docs::News::Library(library::News::Opened { .. }))
+                Msg::Docs(docs::News::Library(docs::LibraryNews::Opened { .. }))
             )
         })
         .expect("the answer of the open");

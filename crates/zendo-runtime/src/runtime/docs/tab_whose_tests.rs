@@ -1,6 +1,4 @@
 use super::{Facts, Nested, Path, PathBuf, facts, perform, rules};
-use crate::core::docs::tabs;
-use crate::core::docs::tabs::whose;
 use crate::core::{app, docs};
 use crate::runtime::platform::perform as runtime_perform;
 use std::fs as std_fs;
@@ -194,7 +192,7 @@ fn a_file_that_is_not_there_tells_nothing() {
 fn the_answer_returns_the_question() {
     let d = checkout("answer");
     let ticket = app::Latest::<()>::default().start().0;
-    let files = whose::Files {
+    let files = docs::WhoseFiles {
         checkout: d.clone(),
         tabs: vec![
             ("src/main.rs".into(), d.join("src/main.rs")),
@@ -205,7 +203,7 @@ fn the_answer_returns_the_question() {
         ],
         ..Default::default()
     };
-    let tabs::News::Whose {
+    let docs::TabsNews::Whose {
         session,
         ticket: told,
         files: named,
@@ -345,12 +343,12 @@ fn the_exclude_file_of_a_worktree_is_the_one_of_its_repository() {
 #[test]
 fn an_answer_without_the_global_gitignore_does_not_list_it() {
     let d = checkout("no-global");
-    let files = whose::Files {
+    let files = docs::WhoseFiles {
         checkout: d.clone(),
         tabs: vec![("src/main.rs".into(), d.join("src/main.rs"))],
         ..Default::default()
     };
-    let tabs::News::Whose { rules, .. } = perform(
+    let docs::TabsNews::Whose { rules, .. } = perform(
         0,
         app::Latest::<()>::default().start().0,
         files.clone(),
@@ -375,14 +373,14 @@ fn an_answer_without_the_global_gitignore_does_not_list_it() {
 fn perform_gives_the_question_of_the_tabs_to_the_look() {
     let d = checkout("perform");
     let ticket = app::Latest::<()>::default().start().0;
-    let files = whose::Files {
+    let files = docs::WhoseFiles {
         checkout: d.clone(),
         tabs: vec![("src/main.rs".into(), d.join("src/main.rs"))],
         ..Default::default()
     };
     let ask = app::Cmd::docs(docs::Cmd::Tabs {
         session: 1,
-        ask: tabs::Cmd::Whose {
+        ask: docs::TabsCmd::Whose {
             ticket,
             files: files.clone(),
         },
@@ -392,7 +390,7 @@ fn perform_gives_the_question_of_the_tabs_to_the_look() {
         ..Default::default()
     };
     let answers = runtime_perform::perform(ask, &context);
-    let whose = tabs::News::Whose {
+    let whose = docs::TabsNews::Whose {
         session: 1,
         ticket,
         files,
@@ -407,4 +405,4 @@ fn perform_gives_the_question_of_the_tabs_to_the_look() {
 }
 
 // ADR 0043, COMP-6: the question of the tabs answers with the news of the tabs only.
-const _: fn(usize, app::Ticket, whose::Files, bool) -> tabs::News = perform;
+const _: fn(usize, app::Ticket, docs::WhoseFiles, bool) -> docs::TabsNews = perform;

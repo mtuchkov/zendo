@@ -11,7 +11,7 @@ use crate::core::app::codenav::code_msg;
 use crate::core::app::read::large;
 use crate::core::app::{files_apply, fit, info};
 use crate::core::codenav::Msg;
-use crate::core::docs::editor::Comments;
+use crate::core::docs::Comments;
 use crate::core::{docs, ui};
 use crate::text::{code, link_ref, select};
 use std::ops::Range;

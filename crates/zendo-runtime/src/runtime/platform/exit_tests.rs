@@ -4,7 +4,6 @@ use crate::core::app::leaving_group;
 use crate::core::app::testing;
 use crate::core::app::{App, Cmd, Config, Mode, Msg, fit, overlays, query, step};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg};
-use crate::core::docs::{conflicts, library, writes};
 use crate::core::screen::status;
 use crate::core::shared::backup;
 use crate::core::shared::note::Note;
@@ -90,7 +89,7 @@ fn load_notes(app: &mut App, notes: Vec<Note>) {
     let ticket = cmds
         .iter()
         .find_map(|cmd| {
-            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) = cmd {
+            if let Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { ticket, .. })) = cmd {
                 Some(*ticket)
             } else {
                 None
@@ -99,7 +98,7 @@ fn load_notes(app: &mut App, notes: Vec<Note>) {
         .expect("a load");
     drop(sent(
         app,
-        [Msg::docs(library::News::Loaded {
+        [Msg::docs(docs::LibraryNews::Loaded {
             ticket,
             notes,
             gone: Vec::new(),
@@ -180,7 +179,7 @@ fn looked(path: PathBuf) -> Vec<Msg> {
     } else {
         Found::None
     };
-    vec![Msg::docs(conflicts::News::Found { path, found })]
+    vec![Msg::docs(docs::ConflictsNews::Found { path, found })]
 }
 
 /// The writes of documents whose path has `name` that the fake disk got.
@@ -213,10 +212,10 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
         }
         return Vec::new();
     }
-    if let Cmd::Docs(docs::Cmd::Conflicts(conflicts::Cmd::Look { path })) = command {
+    if let Cmd::Docs(docs::Cmd::Conflicts(docs::ConflictsCmd::Look { path })) = command {
         return looked(path);
     }
-    let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, body, .. })) = command else {
+    let Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { path, body, .. })) = command else {
         return Vec::new();
     };
     WRITES.lock().unwrap().push(path.clone());
@@ -229,11 +228,11 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
                 path.file_stem().unwrap_or_default().to_string_lossy()
             ));
             return vec![
-                Msg::docs(writes::News::Placed {
+                Msg::docs(docs::WritesNews::Placed {
                     asked: path,
                     at: at.clone(),
                 }),
-                Msg::docs(writes::News::Written {
+                Msg::docs(docs::WritesNews::Written {
                     path: at,
                     result: Ok(body),
                 }),
@@ -242,7 +241,7 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
         // A backup that waits for the choice of the user stops the write (WRITE-26).
         stopped if stopped.contains("backup") => {
             STOPPED.lock().unwrap().push(path.clone());
-            return vec![Msg::docs(writes::News::Waits { path })];
+            return vec![Msg::docs(docs::WritesNews::Waits { path })];
         }
         held if held.starts_with("held:") => held_at(held.trim_start_matches("held:").trim_end()),
         _ => {}
@@ -252,7 +251,7 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
     } else {
         Ok(body)
     };
-    vec![Msg::docs(writes::News::Written { path, result })]
+    vec![Msg::docs(docs::WritesNews::Written { path, result })]
 }
 
 /// The app with a write of `body` that the executor runs, and the quit asked.
@@ -1222,13 +1221,13 @@ fn failing_disk(command: Cmd, _: &Context) -> Vec<Msg> {
         }
         return Vec::new();
     }
-    let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, body, .. })) = command else {
+    let Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { path, body, .. })) = command else {
         return Vec::new();
     };
     if let Some(gate) = body.strip_prefix("held:") {
         held_at(gate.trim_end());
     }
-    vec![Msg::docs(writes::News::Written {
+    vec![Msg::docs(docs::WritesNews::Written {
         path,
         result: Err("no room".into()),
     })]
@@ -1288,7 +1287,7 @@ async fn the_exit_waits_for_a_held_move() {
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -1326,7 +1325,7 @@ fn quitting_with_moves(moves: &[(&str, &str)]) -> (App, Executor, UnboundedRecei
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -1488,7 +1487,7 @@ fn a_way_out_does_a_held_move_that_its_drain_releases() {
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -1575,7 +1574,7 @@ fn moved_and_saved(
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -1646,7 +1645,7 @@ fn a_way_out_names_no_move_that_ended() {
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -1741,7 +1740,7 @@ fn on_disk_with(
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -1959,7 +1958,7 @@ fn a_way_out_names_a_sent_move_that_did_not_end() {
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -2173,7 +2172,7 @@ async fn a_failed_keep_of_each_stopped_text_keeps_the_words_of_the_quit() {
     let found = backup::Found::Failed("no room".into());
     drop(step::update(
         &mut app,
-        Msg::docs(conflicts::News::Found {
+        Msg::docs(docs::ConflictsNews::Found {
             path: PathBuf::from("/exit/p15-bk-2.md"),
             found,
         }),
@@ -2258,9 +2257,9 @@ async fn held_moves_answered(
 /// name with "never", does not end in the time of a test.
 fn real_but_never(command: Cmd, context: &Context) -> Vec<Msg> {
     let never = |path: &Path| path.to_string_lossy().contains("never");
-    let slow = matches!(&command, Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { body, .. })) if body.contains("slow"));
+    let slow = matches!(&command, Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { body, .. })) if body.contains("slow"));
     if slow
-        || matches!(&command, Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, .. })) | Cmd::File(app::FileOp::Move { target: path, .. }) if never(path))
+        || matches!(&command, Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { path, .. })) | Cmd::File(app::FileOp::Move { target: path, .. }) if never(path))
     {
         never_answers();
         return Vec::new();
@@ -2341,7 +2340,7 @@ async fn a_way_out_names_a_save_that_a_late_refusal_sends_back() {
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -2406,7 +2405,7 @@ fn moves_now(app: &mut App, executor: &Executor, root: &Path, moves: &[(&str, &s
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));

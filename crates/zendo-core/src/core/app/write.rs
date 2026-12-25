@@ -6,7 +6,6 @@ use crate::core::app::{
     write_large, write_rows,
 };
 use crate::core::docs;
-use crate::core::docs::editor;
 use crate::keys;
 use crate::keys::WriteAct;
 use crate::text::code;
@@ -127,7 +126,7 @@ fn write_key(app: &mut App, cmds: &mut Commands, k: KeyEvent) -> bool {
     edit(
         app,
         cmds,
-        docs::Msg::Editor(editor::Msg::Type {
+        docs::Msg::Editor(docs::EditorMsg::Type {
             c,
             prose,
             width,
@@ -140,7 +139,7 @@ fn write_key(app: &mut App, cmds: &mut Commands, k: KeyEvent) -> bool {
 /// A message of the editor: the parent copies what it copies. `Some(edited)`; none when the
 /// action is no edit of the editor.
 fn edit(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -> Option<bool> {
-    use crate::core::docs::editor::Out;
+    use crate::core::docs::EditorOut as Out;
     let mut edited = false;
     for out in docs_calls::docs_update(app, cmds, msg) {
         match out {

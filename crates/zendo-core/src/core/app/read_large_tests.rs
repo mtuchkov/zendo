@@ -7,8 +7,6 @@ use crate::core::app::{
     App, Cmd, Commands, Focus, Msg, files, info, note_tabs, read as app_read, step as app_step,
     write_large,
 };
-use crate::core::docs::large;
-use crate::core::docs::library;
 use crate::core::shared::large_doc;
 use crate::core::shared::large_read;
 use crate::core::shared::large_read::{Scan, Stamp};
@@ -146,7 +144,7 @@ fn opened_by(
     let (ticket, height) = out
         .iter()
         .find_map(|cmd| {
-            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
+            if let Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument {
                 ticket,
                 visible,
                 ..
@@ -161,7 +159,7 @@ fn opened_by(
     app.focus = Focus::Note;
     step(
         app,
-        Msg::docs(library::News::LargeOpened {
+        Msg::docs(docs::LibraryNews::LargeOpened {
             ticket,
             path,
             budget,
@@ -542,8 +540,10 @@ fn reopen(
     let out = app_step::finish(app, cmds);
     let mut asks_now = asks(&out);
     if let Some((ticket, height)) = out.iter().find_map(|cmd| {
-        if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
-            ticket, visible, ..
+        if let Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument {
+            ticket,
+            visible,
+            ..
         })) = cmd
         {
             Some((*ticket, visible.height))
@@ -553,7 +553,7 @@ fn reopen(
     }) {
         asks_now.extend(asks(&step(
             app,
-            Msg::docs(library::News::LargeOpened {
+            Msg::docs(docs::LibraryNews::LargeOpened {
                 ticket,
                 path,
                 budget: BUDGET,
@@ -701,7 +701,7 @@ fn an_answer_goes_through_the_step_to_its_owner() {
         margin: windows::MARGIN,
     };
     let open = tests::docs_in(&mut app).update(
-        docs::Msg::Large(large::Msg::Open {
+        docs::Msg::Large(docs::LargeMsg::Open {
             path: "/docs/big.md".into(),
             shape,
         }),

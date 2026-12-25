@@ -17,8 +17,6 @@ use proptest::prelude::{Just, ProptestConfig, Strategy, prop, prop_oneof};
 use crate::core::app::new::tests;
 use crate::core::app::{App, BaseHash, Cmd, Commands, Focus, Msg, cli, conflict, files, step};
 use crate::core::docs;
-use crate::core::docs::large;
-use crate::core::docs::library;
 use crate::core::shared::large_doc::{Sized, Step, Waiting};
 use crate::core::shared::large_draft::{Saved, Written};
 use crate::core::shared::large_read::{Failure, Scan, Stamp};
@@ -170,12 +168,12 @@ impl World {
                     .pending
                     .retain(|ask| Cmd::docs(ask.clone()).task() != Some((task, ticket))),
                 Cmd::Docs(docs::Cmd::Large(ask)) => self.pending.push(ask),
-                Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
+                Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument {
                     ticket,
                     path,
                     visible,
                     ..
-                })) => self.msg(Msg::docs(library::News::LargeOpened {
+                })) => self.msg(Msg::docs(docs::LibraryNews::LargeOpened {
                     ticket,
                     path,
                     budget: BUDGET,
@@ -199,7 +197,7 @@ impl World {
         let path = path.to_path_buf();
         self.run(|app, cmds| files::open_file(app, cmds, path));
         self.app.focus = Focus::Note;
-        let Some(doc) = self.app.docs.large_view().map(large::View::doc) else {
+        let Some(doc) = self.app.docs.large_view().map(docs::LargeView::doc) else {
             return;
         };
         let mut answers = 0;

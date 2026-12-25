@@ -13,7 +13,6 @@ use std::path::{Path, PathBuf};
 use std::{env, fs, time};
 use zendo::core::app::query;
 use zendo::core::app::{App, Focus, Msg, fit, info, new, step};
-use zendo::core::docs::library;
 use zendo::core::media::attention;
 use zendo::core::shared::agent;
 use zendo::core::shared::note::Note;
@@ -270,8 +269,9 @@ fn first_model(root: &Path, at: core_app::At) -> (App, core_app::Ticket) {
     let ticket = first
         .into_iter()
         .find_map(|c| {
-            if let core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes {
-                ticket, ..
+            if let core_app::Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes {
+                ticket,
+                ..
             })) = c
             {
                 Some(ticket)
@@ -311,7 +311,7 @@ fn visit(
             after(1),
         ),
         (
-            Msg::docs(library::News::Loaded {
+            Msg::docs(docs::LibraryNews::Loaded {
                 ticket,
                 notes: vec![note],
                 gone: Vec::new(),

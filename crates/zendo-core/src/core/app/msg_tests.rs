@@ -2,7 +2,6 @@
 use crate::core::agent::ChatNews as News;
 use crate::core::agent::{SidesMsg, TermMsg, TermNews, Told};
 use crate::core::app::{App, At, Cmd, Msg, step};
-use crate::core::docs::{editor, work};
 use crate::core::{agent, docs};
 use std::fmt::Debug;
 
@@ -11,13 +10,13 @@ use std::fmt::Debug;
 #[test]
 fn the_news_of_the_docs_group_is_a_message_of_the_root() {
     assert!(matches!(
-        Msg::docs(work::News::DiffFailed(3)),
-        Msg::Docs(docs::News::Work(work::News::DiffFailed(3)))
+        Msg::docs(docs::WorkNews::DiffFailed(3)),
+        Msg::Docs(docs::News::Work(docs::WorkNews::DiffFailed(3)))
     ));
-    let news = docs::News::Editor(editor::News::Spare("room".to_string()));
+    let news = docs::News::Editor(docs::EditorNews::Spare("room".to_string()));
     assert!(matches!(
         Msg::docs(news),
-        Msg::Docs(docs::News::Editor(editor::News::Spare(_)))
+        Msg::Docs(docs::News::Editor(docs::EditorNews::Spare(_)))
     ));
 }
 

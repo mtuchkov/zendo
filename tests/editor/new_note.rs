@@ -12,7 +12,6 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, sub};
 use zendo::keys::KeyCode;
 
-use zendo::core::docs::library;
 use zendo::core::{app as core_app, docs};
 use zendo::runtime::platform::{Driver, clock, disk_look};
 
@@ -457,13 +456,13 @@ async fn a_busy_open_file_outside_the_notes_is_read_again_after_the_write() {
         })
         .unwrap();
     let asked = a.commands_of(
-        core_app::Msg::docs(library::News::Seen(Box::new(disk_look::look(&look)))),
+        core_app::Msg::docs(docs::LibraryNews::Seen(Box::new(disk_look::look(&look)))),
         clock::now(),
     );
     assert!(
         !asked.iter().any(|c| matches!(
             c,
-            core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+            core_app::Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
         )),
         "{asked:?}"
     );

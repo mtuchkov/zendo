@@ -5,6 +5,7 @@
 //! pushes its events into the queue of the loop; nothing asks it for news (SUB-3, SUB-7,
 //! SUB-10). The runtime keeps the sources (SUB-8). Each source sends the answers of their owner
 //! through a sink of that owner (ADR 0043).
+use crate::core::docs;
 use crate::core::shared::disk::{Look, Seen};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -18,7 +19,6 @@ pub use super::sources_polled::{BoardEye, scan};
 use super::sources_polled::{watch_board, watch_procs};
 use crate::core::agent;
 use crate::core::app::{Msg, Sub};
-use crate::core::docs::{library, tree};
 use crate::core::machine::syntax_ask;
 use crate::core::screen::status;
 use crate::core::shared::tree::{Scan, Scanned};
@@ -78,7 +78,7 @@ pub(in crate::runtime) type ToldTree = Arc<Mutex<Option<Scanned>>>;
 /// The sinks of the sources, each typed by the owner of the answers of its source (ADR 0043).
 #[derive(Clone)]
 struct Sinks {
-    seen: Sink<library::News>,
+    seen: Sink<docs::LibraryNews>,
     /// The status bar, for a watch of the disk that fails.
     status: Sink<status::Msg>,
     tree: super::tree_watch::Sinks,
@@ -280,7 +280,7 @@ pub(in crate::runtime) fn watched<T: Clone>(watched: &Watched<T>) -> Option<T> {
 /// pull, another editor.
 fn watch_disk(
     look: Watched<Look>,
-    (sink, status): (Sink<library::News>, Sink<status::Msg>),
+    (sink, status): (Sink<docs::LibraryNews>, Sink<status::Msg>),
     (told, does): (&Told, fn(&Look) -> Seen),
     every: Duration,
 ) {
@@ -317,7 +317,7 @@ fn watch_disk(
 /// A second fact would only wake the loop.
 fn tell_disk(
     told: &Told,
-    sink: &Sink<library::News>,
+    sink: &Sink<docs::LibraryNews>,
     (look, does): (&Look, fn(&Look) -> Seen),
 ) -> bool {
     let mut last = told.lock().unwrap();
@@ -327,7 +327,7 @@ fn tell_disk(
         .is_none_or(|last| seen != *last && seen.number >= last.number);
     if tells {
         *last = Some(seen.clone());
-        sink.send(library::News::Seen(Box::new(seen)));
+        sink.send(docs::LibraryNews::Seen(Box::new(seen)));
     }
     tells
 }
@@ -369,7 +369,7 @@ impl HeldLooks {
 pub const TREE_EVERY: Duration = Duration::from_secs(5);
 
 /// One scan: its fact goes to the core when `always`, else when it is new.
-fn tell_tree(told: &ToldTree, sink: &Sink<tree::News>, scan: Scan, always: bool) {
+fn tell_tree(told: &ToldTree, sink: &Sink<docs::TreeNews>, scan: Scan, always: bool) {
     #[cfg(test)]
     super::tree_watch::held(&scan);
     tell_found(told, sink, always, || (super::tree_git::answer(scan), ()));
@@ -381,7 +381,7 @@ fn tell_tree(told: &ToldTree, sink: &Sink<tree::News>, scan: Scan, always: bool)
 /// of it, and makes that only for a fact that goes.
 pub(in crate::runtime) fn tell_found<T>(
     told: &ToldTree,
-    sink: &Sink<tree::News>,
+    sink: &Sink<docs::TreeNews>,
     always: bool,
     find: impl FnOnce() -> (Scanned, T),
 ) -> T {
@@ -389,7 +389,7 @@ pub(in crate::runtime) fn tell_found<T>(
     let (found, more) = find();
     if always || last.as_ref() != Some(&found) {
         *last = Some(found.clone());
-        sink.send(tree::News::Scanned(Box::new(found.with_made())));
+        sink.send(docs::TreeNews::Scanned(Box::new(found.with_made())));
     }
     more
 }

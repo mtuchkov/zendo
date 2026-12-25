@@ -11549,7 +11549,6 @@ digraph app {
   "core::ui::conflict::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::conflict::fn" -> "core::docs::conflicts::text::Row" [label="uses"];
   "core::ui::conflict::fn" -> "core::docs::conflicts::view::View" [label="reads"];
-  "core::ui::conflict::fn" -> "core::docs::conflicts::view::Window" [label="reads"];
   "core::ui::conflict::fn" -> "core::docs::conflicts::view::fn" [label="uses"];
   "core::ui::conflict::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::conflict::fn" -> "core::shared::theme::Theme" [label="reads"];

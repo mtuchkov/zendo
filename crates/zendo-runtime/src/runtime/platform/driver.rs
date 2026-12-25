@@ -12,7 +12,6 @@ use crate::keys::{KeyEvent, MouseEvent};
 use super::clock;
 use super::perform::{Context, perform};
 use crate::core::app::{App, At, Cmd, Config, Msg, SafeCmd, fit, lsp, new, step, sub};
-use crate::core::docs::{conflicts, find};
 use crate::core::screen::{pointer, rekey};
 use crate::core::shared::agent::Event;
 use crate::core::{agent, app, docs};
@@ -216,7 +215,7 @@ impl Driver {
                 )) | Cmd::Rekey {
                     ask: rekey::Cmd::Ask { .. },
                     ..
-                } | Cmd::Docs(docs::Cmd::Conflicts(conflicts::Cmd::Explain { .. }))
+                } | Cmd::Docs(docs::Cmd::Conflicts(docs::ConflictsCmd::Explain { .. }))
             ) {
                 let (sink, context) = (self.sink.clone(), self.context.clone());
                 thread::spawn(move || {
@@ -226,7 +225,7 @@ impl Driver {
                 });
                 continue;
             }
-            if let Cmd::Docs(docs::Cmd::Find(find::Cmd::Titles { paths })) = &command {
+            if let Cmd::Docs(docs::Cmd::Find(docs::FindCmd::Titles { paths })) = &command {
                 self.titles.extend(paths.iter().cloned());
             }
             let ended = self.ended_of(&command);

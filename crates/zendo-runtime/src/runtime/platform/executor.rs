@@ -13,7 +13,6 @@ use super::writer::{Does, Writer};
 #[cfg(test)]
 use crate::agent::AgentHandle;
 use crate::core::app::{Cmd, Msg, SafeCmd};
-use crate::core::docs::{library, tree, writes};
 use crate::core::shared::agent::Event;
 #[cfg(test)]
 use crate::core::shared::disk::{Look, Seen};
@@ -144,10 +143,10 @@ impl Executor {
         // A look of the core is in the sequence of the facts of the source of the disk (SUB-3).
         // So is a scan of the tree in the sequence of the source of the tree.
         let command = match command {
-            Cmd::Docs(docs::Cmd::Library(library::Cmd::LookAtDisk(look))) => {
+            Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LookAtDisk(look))) => {
                 return self.sources.borrow().look_now(look);
             }
-            Cmd::Docs(docs::Cmd::Tree(tree::Cmd::ScanTree(scan))) => {
+            Cmd::Docs(docs::Cmd::Tree(docs::TreeCmd::ScanTree(scan))) => {
                 return self.sources.borrow().scan_now(scan);
             }
             other => other,
@@ -189,7 +188,7 @@ impl Executor {
     fn gated(&self, command: Cmd) -> Option<Cmd> {
         self.release();
         match &command {
-            Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, .. })) => {
+            Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { path, .. })) => {
                 self.writer.expect(path);
             }
             Cmd::Agent(core_agent::Cmd::Link(LinkCmd::Agent(_))) => {

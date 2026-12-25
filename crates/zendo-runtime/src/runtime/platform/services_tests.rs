@@ -1,7 +1,6 @@
 //! The services of the runtime, with the real find worker.
 use super::{Cmd, Duration, Msg, Services, TermCmd, WorkerCmd};
 use crate::core::app::SafeCmd;
-use crate::core::docs::{find, tree};
 use crate::core::shared::find_grep::{Ask, Out};
 use crate::core::shared::session;
 use crate::core::shared::telemetry::{self as shared_telemetry, Trigger};
@@ -23,13 +22,13 @@ use zendo_test_support::testing::waits;
 
 /// A command of the worker of the find panel, as the docs group sends it.
 fn worker(ask: WorkerCmd) -> Cmd {
-    Cmd::docs(find::Cmd::Worker(ask))
+    Cmd::docs(docs::FindCmd::Worker(ask))
 }
 
 /// What the worker sent, in the news of the find panel.
-fn found(news: find::News) -> Option<Out> {
+fn found(news: docs::FindNews) -> Option<Out> {
     match news {
-        find::News::Found(out) => Some(out),
+        docs::FindNews::Found(out) => Some(out),
         _ => None,
     }
 }
@@ -47,10 +46,12 @@ fn a_find_command_goes_to_the_find_service() {
     let mut services = Services::new(sink, root.join("locks"));
     let (finds, terms) = services.poll();
     assert!(finds.is_empty() && terms.is_none(), "no service runs yet");
-    let other = Cmd::docs(tree::Cmd::LoadStructure { root: root.clone() });
+    let other = Cmd::docs(docs::TreeCmd::LoadStructure { root: root.clone() });
     assert!(matches!(
         services.take(other),
-        Some(Cmd::Docs(docs::Cmd::Tree(tree::Cmd::LoadStructure { .. })))
+        Some(Cmd::Docs(docs::Cmd::Tree(
+            docs::TreeCmd::LoadStructure { .. }
+        )))
     ));
     assert!(
         services
@@ -288,5 +289,5 @@ async fn a_copy_goes_to_the_worker_of_the_copies() {
 const _: fn(&mut Services, u64) -> TermNews = Services::tell_terms;
 const _: fn(&mut Services) -> Option<TermNews> = Services::screens;
 const _: fn(&mut Services) -> Option<TermNews> = Services::term_news;
-const _: fn(&mut Services) -> (Vec<find::News>, Option<TermNews>) = Services::poll;
-const _: fn(&mut Services, Duration) -> Option<find::News> = Services::wait;
+const _: fn(&mut Services) -> (Vec<docs::FindNews>, Option<TermNews>) = Services::poll;
+const _: fn(&mut Services, Duration) -> Option<docs::FindNews> = Services::wait;

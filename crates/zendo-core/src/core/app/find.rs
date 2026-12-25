@@ -13,7 +13,7 @@ use crate::core::app::{
     note_tabs, pointer, selection, version,
 };
 use crate::core::docs::FieldAt;
-use crate::core::docs::find::{FromCode, Out as FindOut};
+use crate::core::docs::{FindOut, FromCode};
 use crate::core::screen::look;
 use crate::core::shared::find_rules::FindRules;
 use crate::core::shared::lsp::client::Symbol;
