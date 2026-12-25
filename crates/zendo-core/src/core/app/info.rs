@@ -150,7 +150,7 @@ pub fn split_document(app: &mut App, cmds: &mut Commands) {
         .replace("{{WORDS}}", &words.to_string())
         .replace("{{LIMIT}}", &limit.to_string());
     chat::open_panel(app, cmds);
-    if !app.agent.view().shown() {
+    if !app.agent.chat_shown() {
         return;
     }
     events::agent_msg(
@@ -223,8 +223,7 @@ pub fn key(app: &App) -> String {
 pub fn scope(app: &App, pass: Pass) -> String {
     if let Some(p) = app
         .agent
-        .view()
-        .pinned()
+        .chat_pinned()
         .filter(|_| !app.docs.float_in(pass))
     {
         return p.to_string();

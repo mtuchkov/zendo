@@ -21,17 +21,11 @@ pub(in crate::core) fn slots() -> usize {
 /// terminal that does not run a command; without a block, the `F5` terminal shows (TERM-1,
 /// TERM-4, TERM-11, TERM-21).
 pub(in crate::core) fn terminal_key(app: &mut App, cmds: &mut Commands, run: bool) {
-    let on_block = app.agent.view().shown()
+    let on_block = app.agent.chat_shown()
         && app.focus == Focus::Claude
         && app.agent.pane_slot().is_none()
-        && app.agent.view().transcript().on();
-    match app
-        .agent
-        .view()
-        .transcript()
-        .block(&app.agent.view().rows(app.agent.threads()))
-        .filter(|_| on_block)
-    {
+        && app.agent.transcript_on();
+    match app.agent.transcript_block().filter(|_| on_block) {
         Some(command) => {
             events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::Put { command, run }))
         }
@@ -91,7 +85,7 @@ pub(in crate::core) fn insert_output(app: &mut App, cmds: &mut Commands) {
 
 /// The terminal in the chat pane has the keys: the chat pane is on the screen and has the focus.
 pub(in crate::core) fn pane_terminal(app: &App, pass: Pass) -> Option<usize> {
-    let shown = app.agent.view().shown()
+    let shown = app.agent.chat_shown()
         && app.focus == Focus::Claude
         && !app.docs.float_in(pass)
         && !app.look.open();

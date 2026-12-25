@@ -14,7 +14,7 @@ use std::time::Instant;
 /// The screen shows session slot `n`: it is on the screen, or the chat of its agent session is; a
 /// fact of the agent and of the screen (ATTN-11).
 pub(in crate::core) fn shown(app: &App, n: usize) -> bool {
-    let chat = app.agent.view().shown() && !app.look.open();
+    let chat = app.agent.chat_shown() && !app.look.open();
     match app.agent.full_screen() {
         Some(v) => v == n,
         None => {
@@ -29,7 +29,7 @@ pub(in crate::core) fn shown(app: &App, n: usize) -> bool {
 /// The agent session whose chat is on the screen, with the second row of its tabs: the chat shows,
 /// and no session view covers it (ASIDE-5).
 fn chat_shown(app: &App) -> Option<usize> {
-    let chat = app.agent.view().shown() && app.agent.full_screen().is_none();
+    let chat = app.agent.chat_shown() && app.agent.full_screen().is_none();
     chat.then(|| side_info::side_session(app))
 }
 
@@ -53,7 +53,7 @@ pub(in crate::core) fn shown_fork(app: &App, fork: usize) -> bool {
         return false;
     };
     let terminal = |v: usize| fork_of_slot(app, v) == Some(fork);
-    let chat = app.agent.view().shown() && !app.look.open();
+    let chat = app.agent.chat_shown() && !app.look.open();
     let tab = || chat_shown(app) == Some(parent) && app.agent.sides().shown(parent) == Some(&key);
     match (app.agent.full_screen(), app.agent.pane_slot()) {
         (Some(v), _) => terminal(v),

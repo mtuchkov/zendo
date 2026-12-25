@@ -157,7 +157,7 @@ pub(in crate::core) fn sides_now(app: &App) -> [(side::Side, bool); 4] {
     use crate::core::screen::side::Side;
     [
         (Side::Tree, app.state.tree),
-        (Side::Chat, app.agent.view().shown()),
+        (Side::Chat, app.agent.chat_shown()),
         (Side::Delta, app.docs.delta_open()),
         (Side::Theme, app.look.open()),
     ]

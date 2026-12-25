@@ -49,7 +49,7 @@ pub(in crate::core) fn toggle_step(app: &mut App, cmds: &mut Commands) -> bool {
 /// A click in the transcript: on the file of a step, the file opens at its line (INTER-9); on
 /// another part of a step, the step opens or closes (INTER-2).
 pub(in crate::core) fn click_step(app: &mut App, cmds: &mut Commands) {
-    let (row, col) = app.agent.view().transcript().cursor();
+    let (row, col) = app.agent.transcript_cursor();
     let Some((place, line, output)) = step_file_at(app, row, col) else {
         toggle_step(app, cmds);
         return;
@@ -136,7 +136,7 @@ const CHIP_LINES: usize = 200;
 /// `a` on a step without a selection: its title, its input and the end of its output go to the
 /// question as a chip (INTER-10). True when the cursor is on a step.
 pub(in crate::core) fn step_to_chat(app: &mut App, cmds: &mut Commands) -> bool {
-    if app.agent.view().transcript().selecting() {
+    if app.agent.transcript_selecting() {
         return false;
     }
     let Some((item, Some(j))) = step_at_cursor(app) else {

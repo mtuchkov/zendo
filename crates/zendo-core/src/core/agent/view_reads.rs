@@ -1,0 +1,64 @@
+//! The facts of the view of the chat pane, which the root and the view read from the group: whether
+//! the pane shows, the pinned thread, and the cursor of the transcript (PANES-15, PANES-46). Only a
+//! message changes the view (COMP-11).
+use super::Agent;
+use std::time::Instant;
+
+impl Agent {
+    /// The chat pane is open (PANES-15).
+    pub fn chat_shown(&self) -> bool {
+        self.view.shown()
+    }
+
+    /// The thread shown regardless of the note, until the unpin.
+    pub fn chat_pinned(&self) -> Option<&str> {
+        self.view.pinned()
+    }
+
+    /// The transcript has the keys (PANES-46).
+    pub fn transcript_on(&self) -> bool {
+        self.view.on()
+    }
+
+    /// The row and the char of the cursor of the transcript (PANES-46).
+    pub fn transcript_cursor(&self) -> (usize, usize) {
+        self.view.cursor_at()
+    }
+
+    /// A drag or a shift key selects in the transcript now (PANES-50).
+    pub fn transcript_selecting(&self) -> bool {
+        self.view.selecting()
+    }
+
+    /// The selection of the transcript holds text: its ends differ (PANES-50).
+    pub fn transcript_selects(&self) -> bool {
+        self.view.selects()
+    }
+
+    /// The selected text of the transcript, or the message under its cursor, in the rows of the
+    /// last fit: the root sends `settle_selection` first, so that its rows have their counts
+    /// (PANES-50).
+    pub fn transcript_text(&self) -> String {
+        self.view.text(&self.threads)
+    }
+
+    /// The shell block under the cursor of the transcript, in the rows of the last fit (TERM-11).
+    pub fn transcript_block(&self) -> Option<String> {
+        self.view.block(&self.threads)
+    }
+
+    /// A shell block is under the cursor of the transcript in the rows that the view draws: the
+    /// status bar names its key (TERM-11, VIEW-1).
+    pub fn shows_block(&self) -> bool {
+        self.view.shows_block(&self.threads)
+    }
+
+    /// The time of the next row of the scroll of the transcript to the end at `now` (PANES-65).
+    pub fn follow_at(&self, now: Instant) -> Option<Instant> {
+        self.view.follow_time(&self.threads, now)
+    }
+}
+
+#[cfg(test)]
+#[path = "view_reads_tests.rs"]
+mod tests;

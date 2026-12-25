@@ -90,11 +90,11 @@ fn side_width(app: &App, side: Side, total: u16) -> u16 {
 pub fn shown_sides(app: &App, width: u16) -> Vec<Side> {
     let shows = |side: Side| match side {
         Side::Tree => query::state(app).tree,
-        Side::Chat => query::agent(app).view().shown(),
+        Side::Chat => query::agent(app).chat_shown(),
         Side::Delta => {
             query::docs(app).work_view().open
                 && query::docs(app).library_view().current.is_some()
-                && query::agent(app).view().pinned().is_none()
+                && query::agent(app).chat_pinned().is_none()
         }
         Side::Theme => query::look(app).view().list.is_some(),
     };
@@ -210,7 +210,7 @@ fn top_path(app: &App, fr: &Cache) -> String {
                 format!("new note → {}", info::rel(app, &p))
             }
         },
-        _ => match query::agent(app).view().pinned() {
+        _ => match query::agent(app).chat_pinned() {
             Some(ALL_KEY) => format!("{} · all notes", info::rel(app, &query::cfg(app).notes_dir)),
             // FILES-45, FILES-47: a held key names the version that it shows.
             _ if query::docs(app).library_view().peek.is_some() => {

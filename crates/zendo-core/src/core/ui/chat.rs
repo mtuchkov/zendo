@@ -60,7 +60,7 @@ pub(in crate::core) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &
     draw_head(f, app, t, pass, head, w);
     draw_thread(f, app, fr, t, body, w);
     super::background::draw(f, app, fr, t, bg);
-    let focused = query::focus(app) == Focus::Claude && !query::agent(app).view().transcript().on();
+    let focused = query::focus(app) == Focus::Claude && !query::agent(app).transcript_on();
     let hint = query::agent(app)
         .input_empty(side_info::input_slot(app))
         .then(|| input_hint(app, pass, &info::key(app)));

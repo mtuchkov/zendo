@@ -80,7 +80,7 @@ fn send_to_spec(app: &mut App, cmds: &mut Commands, path: &Path) {
     if app.docs.library_view().current.map(PathBuf::as_path) != Some(path) {
         files::open_file(app, cmds, path.to_path_buf());
     }
-    if !app.agent.view().shown() || app.cfg.offline {
+    if !app.agent.chat_shown() || app.cfg.offline {
         return;
     }
     // The task names this file: a title that comes later does not rename it (SPEC-7).
@@ -127,7 +127,7 @@ fn free_session(app: &App) -> Option<usize> {
 /// it (SPEC-10, SPEC-12, SESSIONS-4).
 fn spec_into_input(app: &mut App, cmds: &mut Commands, path: &Path, rel: &str) {
     chat::open_panel(app, cmds);
-    if !app.agent.view().shown() || cli::cli_blocks(app, cmds) {
+    if !app.agent.chat_shown() || cli::cli_blocks(app, cmds) {
         return;
     }
     // The task in the input names this file: a title does not rename it (SPEC-7).

@@ -99,7 +99,7 @@ fn read_action(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize) {
         ReadAct::Back if app.docs.read_selects() => {
             files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Unselect))
         }
-        ReadAct::Back if app.agent.view().shown() => {
+        ReadAct::Back if app.agent.chat_shown() => {
             steps::drop_step_read(app, cmds);
             events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Hide));
         }

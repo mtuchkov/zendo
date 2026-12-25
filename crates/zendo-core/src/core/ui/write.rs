@@ -39,7 +39,7 @@ pub(in crate::core) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &
     let occurrences = occurrences::write_list(app);
     // The float has the keys, also while the focus of the screen behind is on the chat.
     let cursor_shows = query::docs(app).float_in(pass)
-        || !(query::agent(app).view().shown() && query::focus(app) == Focus::Claude);
+        || !(query::agent(app).chat_shown() && query::focus(app) == Focus::Claude);
     query::docs(app).draw_write(
         f,
         pass,

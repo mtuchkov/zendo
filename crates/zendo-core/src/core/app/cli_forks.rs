@@ -70,7 +70,7 @@ pub(in crate::core) fn cli_ended(app: &mut App, cmds: &mut Commands, n: usize) {
         cmds,
         core_agent::Msg::Transcript(TranscriptMsg::Remove(key.clone())),
     );
-    let shown = app.agent.view().shown() && info::key(app) == key;
+    let shown = app.agent.chat_shown() && info::key(app) == key;
     match n < SESSIONS {
         true if shown => chat::open_session(app, cmds),
         false if shown => forks::open_fork_session(app, cmds),

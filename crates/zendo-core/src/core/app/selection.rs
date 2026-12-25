@@ -63,8 +63,7 @@ fn selection_context(app: &App) -> Option<String> {
 /// What the root knows of a release that the pointer does not see: whether the transcript
 /// selects text, and whether a click on the note opens a link (PANES-50, LINK-1, NAV-1).
 pub(in crate::core) fn pointer_context(app: &App) -> PointerContext {
-    let selection = app.agent.view().transcript().selection();
-    let transcript = selection.is_some_and(|(from, to)| from != to);
+    let transcript = app.agent.transcript_selects();
     let note = info::reads(app, Pass::Front) || code_nav::writes_code(app);
     PointerContext { transcript, note }
 }
@@ -86,10 +85,7 @@ pub(in crate::core) fn drag_selection(app: &mut App, cmds: &mut Commands, p: &Po
 pub(in crate::core) fn transcript_text(app: &mut App) -> String {
     app.agent
         .update(agent::Msg::View(ViewMsg::SettleSelection), app.now);
-    app.agent
-        .view()
-        .transcript()
-        .text(&app.agent.view().rows(app.agent.threads()))
+    app.agent.transcript_text()
 }
 
 /// The button is up: a pane edge stays, a click with ctrl opens its link, and a selection is
@@ -181,7 +177,7 @@ fn mouse_to_chat(app: &mut App, cmds: &mut Commands, text: String, s: Selection)
     };
     let label = chat::add_text_chip(app, cmds, chips::text_label(&text), ctx);
     chat::open_panel(app, cmds);
-    if app.agent.view().shown() && !app.docs.float_open() {
+    if app.agent.chat_shown() && !app.docs.float_open() {
         app.focus = Focus::Claude;
         events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Focus(false)));
     }
@@ -231,7 +227,7 @@ pub fn add_to_chat(app: &mut App, cmds: &mut Commands) {
     files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Unselect));
     let back = app.focus;
     chat::open_panel(app, cmds);
-    if app.agent.view().shown() {
+    if app.agent.chat_shown() {
         app.focus = back;
         info::flash(app, format!("{label} is in the chat"));
     }
@@ -275,7 +271,7 @@ pub(in crate::core) fn add_line_to_chat(app: &mut App, cmds: &mut Commands) {
     let label = chat::add_text_chip(app, cmds, chips::text_label(&text), ctx);
     let back = app.focus;
     chat::open_panel(app, cmds);
-    if app.agent.view().shown() {
+    if app.agent.chat_shown() {
         app.focus = back;
         info::flash(
             app,

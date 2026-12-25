@@ -82,7 +82,7 @@ pub(in crate::core) fn after_step(app: &mut App, cmds: &mut Commands, input: boo
 /// extensions, and the agent gets `text`, the instructions (SYNTAX-3).
 fn ask_agent(app: &mut App, cmds: &mut Commands, shown: String, text: String) {
     chat::open_panel(app, cmds);
-    if !app.agent.view().shown() || app.cfg.offline {
+    if !app.agent.chat_shown() || app.cfg.offline {
         return info::flash(
             app,
             "syntax colors: the chat of the agent does not open now; the question comes again at the next start",

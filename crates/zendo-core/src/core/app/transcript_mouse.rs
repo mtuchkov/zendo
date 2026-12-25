@@ -39,12 +39,12 @@ pub(in crate::core) fn wheel_drag(app: &mut App, cmds: &mut Commands, up: bool, 
     if !pointer::wheel_drags(app, cmds) {
         return false;
     }
-    let before = app.agent.view().transcript().cursor();
+    let before = app.agent.transcript_cursor();
     events::agent_msg(app, cmds, agent::Msg::View(app::ViewMsg::Scroll { up, n }));
     pointer::pointer_msg(app, cmds, PointerMsg::ViewScrolled);
     // The text under the pointer moved: a ctrl at the end of the drag selects, it opens no link.
     // A view that cannot scroll moves no text: a drag of one char stays a click (LINK-9).
-    if app.agent.view().transcript().cursor() != before {
+    if app.agent.transcript_cursor() != before {
         pointer::pointer_msg(app, cmds, PointerMsg::Shifted);
     }
     true

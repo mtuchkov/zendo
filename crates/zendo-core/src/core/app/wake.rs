@@ -127,8 +127,7 @@ fn room_at(app: &App) -> Option<Instant> {
 /// The time of the next row of the scroll of the chat transcript to the end, while the chat pane
 /// shows it: a pane that does not show gets no fit, and so no timer (PANES-65).
 fn follow_at(app: &App) -> Option<Instant> {
-    let view = app.agent.view();
-    let at = view.follow_at(&view.rows(app.agent.threads()), app.now.instant)?;
+    let at = app.agent.follow_at(app.now.instant)?;
     fit::pane_height(app).map(|_| at)
 }
 

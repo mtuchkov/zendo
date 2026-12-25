@@ -34,9 +34,9 @@ pub(in crate::core) fn ask(app: &App, cmds: &mut Commands) {
             .view()
             .tail(&info::key(app), app.agent.threads(), app.now);
         out.extend(tail.asks(tail.len().saturating_sub(2 * h)..tail.len()));
-    } else if app.agent.view().shown() {
+    } else if app.agent.chat_shown() {
         let rows = app.agent.view().rows(app.agent.threads()).drawn();
-        let on = app.agent.view().transcript().on() && app.focus == Focus::Claude;
+        let on = app.agent.transcript_on() && app.focus == Focus::Claude;
         out.extend(rows.asks(near(app.agent.view().start_rows(&rows, h, on), h)));
     }
     // The asks of a frame name each run that a window wants, also none: a parse of a run that no

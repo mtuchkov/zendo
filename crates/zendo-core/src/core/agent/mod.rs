@@ -34,6 +34,7 @@ pub(in crate::core::agent) mod terms_io;
 pub(in crate::core::agent) mod titles;
 pub(in crate::core::agent) mod transcript;
 mod view;
+mod view_reads;
 mod wrap;
 pub use board::Sub;
 pub use cmd::Cmd;

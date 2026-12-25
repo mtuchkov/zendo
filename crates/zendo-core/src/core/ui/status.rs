@@ -18,7 +18,7 @@ use std::time::Duration;
 
 /// The chat pane has the keys.
 fn claude(app: &App) -> bool {
-    query::agent(app).view().shown()
+    query::agent(app).chat_shown()
         && query::focus(app) == Focus::Claude
         && query::look(app).view().list.is_none()
         && !query::overlays(app).has(overlays::Overlay::Find)
@@ -167,12 +167,7 @@ fn keys_of(app: &App, fr: &Cache) -> KeysOf {
         false => NoteKeys::Read,
     };
     let shell = claude && terminal::pane_terminal(app, pass).is_some_and(|n| n >= SESSIONS);
-    let view = query::agent(app).view();
-    let block = || {
-        view.transcript()
-            .block(&view.rows(query::agent(app).threads()).drawn())
-            .is_some()
-    };
+    let block = || query::agent(app).shows_block();
     KeysOf {
         // A drag selects: the label shows while the selection holds text. A press that did not
         // move, and a press with ctrl that moved one char, is a click (PANES-45, LINK-1, LINK-9).
@@ -184,7 +179,7 @@ fn keys_of(app: &App, fr: &Cache) -> KeysOf {
         tree: query::state(app).tree && query::focus(app) == Focus::Tree && none_open,
         claude,
         shell,
-        transcript: (claude && !shell && view.transcript().on()).then(block),
+        transcript: (claude && !shell && query::agent(app).transcript_on()).then(block),
         themes: !none_open,
         note,
     }

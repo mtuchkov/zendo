@@ -268,6 +268,8 @@ impl ChatView {
     }
 }
 
+#[path = "chat_view_facts.rs"]
+mod facts;
 #[path = "chat_follow.rs"]
 pub(in crate::core) mod follow;
 #[path = "frozen.rs"]

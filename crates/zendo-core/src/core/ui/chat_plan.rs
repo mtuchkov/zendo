@@ -114,5 +114,5 @@ fn chat_rows(app: &App, inner: Rect) -> ChatRows {
 
 /// The transcript has the keys: its rows stay, and new output waits below (PANES-51).
 pub fn transcript_holds(app: &App) -> bool {
-    query::agent(app).view().transcript().on() && query::focus(app) == Focus::Claude
+    query::agent(app).transcript_on() && query::focus(app) == Focus::Claude
 }

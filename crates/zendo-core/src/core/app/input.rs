@@ -73,15 +73,15 @@ pub fn key_pane(app: &App) -> keys::Pane {
     // The float is an editor in write mode over the panes (ACTIVE-2).
     if app.docs.float_open() {
         Pane::Write
-    } else if app.agent.view().shown()
+    } else if app.agent.chat_shown()
         && app.focus == Focus::Claude
-        && app.agent.view().transcript().on()
+        && app.agent.transcript_on()
     {
         Pane::Transcript
-    } else if app.agent.view().shown() && app.focus == Focus::Claude && tools::cursor(app).is_some()
+    } else if app.agent.chat_shown() && app.focus == Focus::Claude && tools::cursor(app).is_some()
     {
         Pane::Tools
-    } else if app.agent.view().shown() && app.focus == Focus::Claude {
+    } else if app.agent.chat_shown() && app.focus == Focus::Claude {
         Pane::Chat
     } else if app.docs.delta_open() && app.focus == Focus::Delta {
         Pane::Delta

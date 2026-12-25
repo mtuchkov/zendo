@@ -131,7 +131,7 @@ pub(super) fn paste_in(app: &mut App, cmds: &mut Commands, s: String) {
         .filter(|_| !float)
     {
         cli::paste_cli(app, cmds, n, &s);
-    } else if !float && app.agent.view().shown() && app.focus == Focus::Claude {
+    } else if !float && app.agent.chat_shown() && app.focus == Focus::Claude {
         paste_into_chat(app, cmds, s);
     } else if app.docs.writing() {
         files_apply::docs_msg(
@@ -145,7 +145,7 @@ pub(super) fn paste_in(app: &mut App, cmds: &mut Commands, s: String) {
 
 /// `c` and `[ chat ]`: open the chat, or close it when it is open.
 pub fn toggle_chat(app: &mut App, cmds: &mut Commands) {
-    if app.agent.view().shown() {
+    if app.agent.chat_shown() {
         steps::drop_step_read(app, cmds);
         events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Hide));
         events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Unpin));
@@ -219,7 +219,7 @@ pub(in crate::core) fn attach_tree_file(app: &mut App, cmds: &mut Commands, rel:
     attach(app, cmds, Attachment::of(app.cfg.root.join(rel)));
     let back = app.focus;
     open_panel(app, cmds);
-    if app.agent.view().shown() {
+    if app.agent.chat_shown() {
         app.focus = back;
     }
 }

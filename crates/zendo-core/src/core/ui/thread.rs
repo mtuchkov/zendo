@@ -109,7 +109,7 @@ pub(super) fn draw_transcript(
     (w, start): (usize, usize),
 ) {
     let h = body.height as usize;
-    let on = query::agent(app).view().transcript().on() && query::focus(app) == Focus::Claude;
+    let on = query::agent(app).transcript_on() && query::focus(app) == Focus::Claude;
     let tr = query::agent(app).view().transcript();
     let (row, col) = tr.cursor();
     let sel = blend(t.bg, t.acc2, 0.42);

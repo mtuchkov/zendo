@@ -5556,6 +5556,7 @@ digraph app {
   "core::agent::Agent" -> "core::agent::transcript::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::view::fn" [label="uses"];
   "core::agent::Agent" -> "core::app::chat_view::ChatView" [label="has"];
+  "core::agent::Agent" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::agent::Agent" -> "core::app::chat_view::ChatView" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::attach::Attachment" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::keys::fn" [label="uses"];
@@ -6036,7 +6037,6 @@ digraph app {
   "core::app::attention::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::attention::fn" -> "core::agent::side_chats::SideChats" [label="reads"];
   "core::app::attention::fn" -> "core::agent::terms_io::Msg" [label="uses"];
-  "core::app::attention::fn" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::app::attention::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::attention::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::attention::fn" -> "core::app::files_apply::fn" [label="uses"];
@@ -6172,7 +6172,6 @@ digraph app {
   "core::app::chat::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::chat::fn" -> "core::app::chat::asks::fn" [label="uses"];
   "core::app::chat::fn" -> "core::app::chat::inputs::fn" [label="uses"];
-  "core::app::chat::fn" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::app::chat::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::app::chat::fn" -> "core::app::cli::fn" [label="uses"];
   "core::app::chat::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -6434,7 +6433,6 @@ digraph app {
   "core::app::cli::forks::fn" -> "core::agent::transcript::Msg" [label="uses"];
   "core::app::cli::forks::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::cli::forks::fn" -> "core::app::chat::asks::fn" [label="uses"];
-  "core::app::cli::forks::fn" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::app::cli::forks::fn" -> "core::app::cli::fn" [label="uses"];
   "core::app::cli::forks::fn" -> "core::app::cmd::fn" [label="uses"];
   "core::app::cli::forks::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -6806,7 +6804,6 @@ digraph app {
   "core::app::decor_ask::fn" -> "core::app::App" [label="reads"];
   "core::app::decor_ask::fn" -> "core::app::App" [label="uses"];
   "core::app::decor_ask::fn" -> "core::app::shown::Shown" [label="reads"];
-  "core::app::decor_ask::fn" -> "core::app::chat_view::transcript::Transcript" [label="reads"];
   "core::app::decor_ask::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::decor_ask::fn" -> "core::docs::find::view::View" [label="reads"];
   "core::app::decor_ask::fn" -> "core::docs::Docs" [label="reads"];
@@ -7461,7 +7458,6 @@ digraph app {
   "core::app::info::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::info::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::info::fn" -> "core::app::chat::asks::fn" [label="uses"];
-  "core::app::info::fn" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::app::info::fn" -> "core::app::cmd::fn" [label="uses"];
   "core::app::info::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::info::fn" -> "core::app::events::fn" [label="uses"];
@@ -7511,7 +7507,6 @@ digraph app {
   "core::app::input::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::input::fn" -> "core::app::chat::inputs::fn" [label="uses"];
   "core::app::input::fn" -> "core::app::chat_keys::fn" [label="uses"];
-  "core::app::input::fn" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::app::input::fn" -> "core::app::cli::fn" [label="uses"];
   "core::app::input::fn" -> "core::app::code_nav::hover::fn" [label="uses"];
   "core::app::input::fn" -> "core::app::code_nav::fn" [label="uses"];
@@ -7546,7 +7541,6 @@ digraph app {
   "core::app::input::fn" -> "core::app::tab::model::Msg" [label="uses"];
   "core::app::input::fn" -> "core::app::terminal::fn" [label="uses"];
   "core::app::input::fn" -> "core::app::chip_keys::tools::fn" [label="uses"];
-  "core::app::input::fn" -> "core::app::chat_view::transcript::Transcript" [label="reads"];
   "core::app::input::fn" -> "core::app::transcript_keys::fn" [label="uses"];
   "core::app::input::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::input::fn" -> "core::app::version::fn" [label="uses"];
@@ -8081,7 +8075,6 @@ digraph app {
   "core::app::overlays::Panel" -> "core::app::overlays::Overlay" [label="has"];
   "core::app::overlays::Panel" -> "core::shared::Focus" [label="has"];
   "core::app::overlays::fn" -> "core::agent::Agent" [label="reads"];
-  "core::app::overlays::fn" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::app::overlays::fn" -> "core::app::App" [label="reads"];
   "core::app::overlays::fn" -> "core::app::App" [label="uses"];
   "core::app::overlays::fn" -> "core::app::new::Facts" [label="reads"];
@@ -8171,7 +8164,6 @@ digraph app {
   "core::app::read::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::read::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::read::fn" -> "core::app::chat::fn" [label="uses"];
-  "core::app::read::fn" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::app::read::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::app::read::fn" -> "core::app::cmd::fn" [label="uses"];
   "core::app::read::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -8280,7 +8272,6 @@ digraph app {
   "core::app::selection::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::selection::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::selection::fn" -> "core::app::chat::inputs::fn" [label="uses"];
-  "core::app::selection::fn" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::app::selection::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::app::selection::fn" -> "core::app::code_nav::comments::fn" [label="uses"];
   "core::app::selection::fn" -> "core::app::code_nav::comments::ScreenCells" [label="uses"];
@@ -8297,7 +8288,6 @@ digraph app {
   "core::app::selection::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::app::selection::fn" -> "core::app::target::Pointed" [label="reads"];
   "core::app::selection::fn" -> "core::app::target::Pointed" [label="uses"];
-  "core::app::selection::fn" -> "core::app::chat_view::transcript::Transcript" [label="reads"];
   "core::app::selection::fn" -> "core::app::work::fn" [label="uses"];
   "core::app::selection::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::selection::fn" -> "core::docs::editor::read::Msg" [label="uses"];
@@ -8457,7 +8447,6 @@ digraph app {
   "core::app::spec::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::spec::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::spec::fn" -> "core::app::chat::asks::fn" [label="uses"];
-  "core::app::spec::fn" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::app::spec::fn" -> "core::app::cli::fn" [label="uses"];
   "core::app::spec::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::spec::fn" -> "core::app::events::fn" [label="uses"];
@@ -8608,7 +8597,6 @@ digraph app {
   "core::app::syntax_question::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::syntax_question::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::syntax_question::fn" -> "core::app::chat::asks::fn" [label="uses"];
-  "core::app::syntax_question::fn" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::app::syntax_question::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::syntax_question::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::syntax_question::fn" -> "core::app::info::fn" [label="uses"];
@@ -8713,7 +8701,6 @@ digraph app {
   "core::app::terminal::fn" -> "core::agent::terms_io::Msg" [label="uses"];
   "core::app::terminal::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::terminal::fn" -> "core::app::chat::inputs::fn" [label="uses"];
-  "core::app::terminal::fn" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::app::terminal::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::app::terminal::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::terminal::fn" -> "core::app::count::fn" [label="uses"];
@@ -8725,7 +8712,6 @@ digraph app {
   "core::app::terminal::fn" -> "core::app::App" [label="uses"];
   "core::app::terminal::fn" -> "core::app::modes::fn" [label="uses"];
   "core::app::terminal::fn" -> "core::app::side_info::fn" [label="uses"];
-  "core::app::terminal::fn" -> "core::app::chat_view::transcript::Transcript" [label="reads"];
   "core::app::terminal::fn" -> "core::docs::editor::kinds::Mode" [label="uses"];
   "core::app::terminal::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::terminal::fn" -> "core::docs::editor::Msg" [label="uses"];
@@ -8829,14 +8815,12 @@ digraph app {
   "core::app::transcript_keys::fn" -> "core::shared::At" [label="reads"];
   "core::app::transcript_mouse::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::transcript_mouse::fn" -> "core::agent::Msg" [label="uses"];
-  "core::app::transcript_mouse::fn" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::app::transcript_mouse::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::app::transcript_mouse::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::transcript_mouse::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::transcript_mouse::fn" -> "core::app::App" [label="reads"];
   "core::app::transcript_mouse::fn" -> "core::app::App" [label="uses"];
   "core::app::transcript_mouse::fn" -> "core::app::pointer::fn" [label="uses"];
-  "core::app::transcript_mouse::fn" -> "core::app::chat_view::transcript::Transcript" [label="reads"];
   "core::app::transcript_mouse::fn" -> "core::screen::pointer::msg::Msg" [label="uses"];
   "core::app::transcript_mouse::fn" -> "core::ui::chat_plan::fn" [label="uses"];
   "core::app::chat_view::transcript::places::Places" -> "core::agent::transcript::laid::RowPlace" [label="has"];
@@ -8942,7 +8926,6 @@ digraph app {
   "core::app::wake::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::wake::fn" -> "core::agent::transcript::lay::after::fn" [label="uses"];
   "core::app::wake::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
-  "core::app::wake::fn" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::app::wake::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::app::wake::fn" -> "core::app::cli::fn" [label="uses"];
   "core::app::wake::fn" -> "core::app::code_nav::hover::fn" [label="uses"];
@@ -11391,7 +11374,6 @@ digraph app {
   "core::ui::chat::fn" -> "core::app::fn" [label="uses"];
   "core::ui::chat::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::chat::fn" -> "core::app::side_info::fn" [label="uses"];
-  "core::ui::chat::fn" -> "core::app::chat_view::transcript::Transcript" [label="reads"];
   "core::ui::chat::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::ui::chat::fn" -> "core::shared::profile::Names" [label="reads"];
   "core::ui::chat::fn" -> "core::shared::session::fn" [label="uses"];
@@ -11443,11 +11425,9 @@ digraph app {
   "core::ui::chat_input::fn" -> "core::ui::thread_chips::themed::fn" [label="uses"];
   "core::ui::chat_plan::ChatPlaces" -> "core::ui::chat_plan::ChatRows" [label="has"];
   "core::ui::chat_plan::fn" -> "core::agent::Agent" [label="reads"];
-  "core::ui::chat_plan::fn" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::ui::chat_plan::fn" -> "core::app::App" [label="uses"];
   "core::ui::chat_plan::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::chat_plan::fn" -> "core::app::side_info::fn" [label="uses"];
-  "core::ui::chat_plan::fn" -> "core::app::chat_view::transcript::Transcript" [label="reads"];
   "core::ui::chat_plan::fn" -> "core::shared::Focus" [label="uses"];
   "core::ui::chat_plan::fn" -> "core::ui::background::fn" [label="uses"];
   "core::ui::chat_plan::fn" -> "core::ui::chat_buttons::fn" [label="uses"];
@@ -11690,7 +11670,6 @@ digraph app {
   "core::ui::layout::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::ui::layout::fn" -> "core::app::attention::fn" [label="uses"];
   "core::ui::layout::fn" -> "core::app::branch::fn" [label="uses"];
-  "core::ui::layout::fn" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::ui::layout::fn" -> "core::app::info::fn" [label="uses"];
   "core::ui::layout::fn" -> "core::app::App" [label="uses"];
   "core::ui::layout::fn" -> "core::app::mouse::fn" [label="uses"];
@@ -11978,7 +11957,6 @@ digraph app {
   "core::ui::side_tabs::fn" -> "core::ui::frame::Frame" [label="reads"];
   "core::ui::side_tabs::fn" -> "core::ui::frame::Frame" [label="uses"];
   "core::ui::status::fn" -> "core::agent::Agent" [label="reads"];
-  "core::ui::status::fn" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::ui::status::fn" -> "core::app::files_apply::fn" [label="uses"];
   "core::ui::status::fn" -> "core::app::info::fn" [label="uses"];
   "core::ui::status::fn" -> "core::app::App" [label="uses"];
@@ -11986,9 +11964,7 @@ digraph app {
   "core::ui::status::fn" -> "core::app::overlays::Overlays" [label="reads"];
   "core::ui::status::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::status::fn" -> "core::app::selection::fn" [label="uses"];
-  "core::ui::status::fn" -> "core::app::shown::Shown" [label="reads"];
   "core::ui::status::fn" -> "core::app::terminal::fn" [label="uses"];
-  "core::ui::status::fn" -> "core::app::chat_view::transcript::Transcript" [label="reads"];
   "core::ui::status::fn" -> "core::app::wake::fn" [label="uses"];
   "core::ui::status::fn" -> "core::app::write_large::fn" [label="uses"];
   "core::ui::status::fn" -> "core::docs::find::view::View" [label="reads"];
@@ -12172,7 +12148,6 @@ digraph app {
   "core::ui::watch_limit::fn" -> "keys::pane::Pane" [label="uses"];
   "core::ui::watch_limit::fn" -> "text::markdown::themed::fn" [label="uses"];
   "core::ui::write::fn" -> "core::agent::Agent" [label="reads"];
-  "core::ui::write::fn" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::ui::write::fn" -> "core::app::code_nav::occurrences::fn" [label="uses"];
   "core::ui::write::fn" -> "core::app::info::fn" [label="uses"];
   "core::ui::write::fn" -> "core::app::App" [label="uses"];
