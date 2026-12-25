@@ -7,6 +7,7 @@ use crate::core::agent::jobs::{self, RecapJob};
 use crate::core::agent::link::AgentLink;
 use crate::core::agent::{images, link, names, titles};
 use crate::core::shared::TitleJob;
+use crate::core::shared::agent::session_key;
 use crate::core::shared::{At, RECAP_PREFIX};
 
 /// The name of the throwaway session that writes titles.
@@ -81,6 +82,26 @@ impl Agent {
             attach: Vec::new(),
         };
         self.route(Msg::Link(ask), at, out);
+    }
+
+    /// The question for the name of agent session `n`, whose Claude session is `id`: its prompt
+    /// names the messages of the thread of the session and the names that the other sessions
+    /// took, `taken`; with no thread, nothing is asked (NAMES-2, NAMES-15, NAMES-16).
+    pub(super) fn name_question(
+        &mut self,
+        (n, id): (usize, String),
+        taken: &[String],
+        at: At,
+    ) -> Vec<Out> {
+        let Some(t) = self.threads.get(&session_key(n)) else {
+            return Vec::new();
+        };
+        let prompt = names::NAME_PROMPT
+            .replace("{{TAKEN}}", &taken.join(", "))
+            .replace("{{MESSAGES}}", &names::conversation(&t.items));
+        let mut out = Vec::new();
+        self.route(Msg::ask_name(n, id, prompt), at, &mut out);
+        out
     }
 }
 

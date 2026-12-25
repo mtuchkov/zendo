@@ -5510,6 +5510,7 @@ digraph app {
   "core::agent::Agent" -> "core::agent::link::AgentLink" [label="uses"];
   "core::agent::Agent" -> "core::agent::link::Msg" [label="uses"];
   "core::agent::Agent" -> "core::agent::Msg" [label="uses"];
+  "core::agent::Agent" -> "core::agent::names::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::names::Names" [label="has"];
   "core::agent::Agent" -> "core::agent::names::Names" [label="uses"];
   "core::agent::Agent" -> "core::agent::names::Msg" [label="uses"];
@@ -9057,7 +9058,6 @@ digraph app {
   "core::app::work::meta::fn" -> "text::fnv::fn" [label="uses"];
   "core::app::work::names::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::work::names::fn" -> "core::agent::Msg" [label="uses"];
-  "core::app::work::names::fn" -> "core::agent::names::fn" [label="uses"];
   "core::app::work::names::fn" -> "core::agent::names::Names" [label="reads"];
   "core::app::work::names::fn" -> "core::agent::names::Out" [label="uses"];
   "core::app::work::names::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];

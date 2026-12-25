@@ -87,6 +87,12 @@ impl Msg {
 
 /// The name of an agent session (NAMES-2, NAMES-10, NAMES-17).
 impl Msg {
+    /// Ask for the name of agent session `n`, whose Claude session is `id`, with the names that
+    /// the other sessions took, `taken`: the group asks with the messages of its thread.
+    pub fn name_question(n: usize, id: String, taken: Vec<String>) -> Msg {
+        Msg::NameQuestion { n, id, taken }
+    }
+
     /// The answer of the name model for the Claude session `id`: `open` while the session still
     /// has no name, with the names that other sessions took.
     pub fn name_answer(id: String, open: bool, taken: Vec<String>, answer: String) -> Msg {

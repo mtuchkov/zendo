@@ -5,7 +5,6 @@ use super::{App, Instant};
 use crate::core::agent;
 use crate::core::agent::NamesOut;
 use crate::core::agent::TranscriptMsg;
-use crate::core::agent::{NAME_PROMPT, conversation};
 use crate::core::app::{Commands, SESSIONS, cmd, events, session_key};
 
 /// The name of agent session `n`, if its Claude session has one (NAMES-3).
@@ -96,14 +95,8 @@ pub(in crate::core) fn unnamed(app: &App) -> Vec<(usize, String)> {
 /// Ask for the name of agent session `n` now: the link asks the light model while one answers,
 /// else the agent group asks in a throwaway session (NAMES-15, NAMES-16).
 fn ask_name(app: &mut App, cmds: &mut Commands, n: usize, id: String) {
-    let Some(t) = app.agent.threads().get(&session_key(n)) else {
-        return;
-    };
-    let messages = conversation(&t.items);
-    let prompt = NAME_PROMPT
-        .replace("{{TAKEN}}", &taken_names(app, n).join(", "))
-        .replace("{{MESSAGES}}", &messages);
-    events::agent_msg(app, cmds, agent::Msg::ask_name(n, id, prompt));
+    let taken = taken_names(app, n);
+    events::agent_msg(app, cmds, agent::Msg::name_question(n, id, taken));
 }
 
 /// The answer for the name of agent session `n`, of the light model or of a throwaway session: its

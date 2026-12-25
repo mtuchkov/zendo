@@ -1,11 +1,13 @@
 //! The questions for a name or a title that no light model takes, in the agent group alone
 //! (COMP-4): the group asks them in a throwaway session of the agent, with no out to the root.
 use super::super::{Agent, Cmd, Msg, Out, Start};
-use crate::core::agent::{jobs, link, names, titles};
+use crate::core::agent::{jobs, link, names, titles, transcript};
+use crate::core::shared::Item;
 use crate::core::shared::Programs;
 use crate::core::shared::TitleJob;
 use crate::core::shared::agent;
 use crate::core::shared::agent::api::Api;
+use crate::core::shared::agent::session_key;
 use crate::core::shared::items::Told;
 use crate::core::times;
 use std::path::PathBuf;
@@ -59,6 +61,30 @@ fn a_name_that_no_light_model_takes_goes_to_a_throwaway_session() {
         g.jobs()
             .job()
             .is_some_and(|j| j.name == Some((0, "c".into())) && !j.is_recap())
+    );
+}
+
+// NAMES-2, NAMES-17, COMP-7: the group asks for the name of a session with the messages of its
+// thread and the names that the other sessions took; a session with no thread is not asked.
+#[test]
+fn the_question_for_a_name_comes_from_the_thread_of_the_session() {
+    let mut g = running();
+    let none = g.update(Msg::name_question(1, "d".into(), Vec::new()), times::now());
+    assert!(prompt_of(&none).is_none(), "{none:?}");
+    let item = Item::User("brew green tea".into());
+    let key = session_key(0);
+    g.update(
+        Msg::Transcript(transcript::Msg::Item { key, item }),
+        times::now(),
+    );
+    let outs = g.update(
+        Msg::name_question(0, "c".into(), vec!["oolong".into()]),
+        times::now(),
+    );
+    let (_, text) = prompt_of(&outs).unwrap_or_default();
+    assert!(
+        text.contains("brew green tea") && text.contains("oolong"),
+        "{outs:?}"
     );
 }
 

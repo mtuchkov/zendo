@@ -75,7 +75,7 @@ pub use background::{Background, Bg, Cmd as BgCmd, Msg as BgMsg, Out as BgOut};
 // What the jobs of the root ask the agent and read of its answers: the prompts, the parsers and
 // the times of the names, the titles, the metadata and the reviews (NAMES, FLOAT-18, WORK).
 pub use meta::{Meta, needs as meta_needs, prompt as meta_prompt};
-pub use names::{NAME_PROMPT, STEP_TIME as NAME_STEP_TIME, conversation};
+pub use names::STEP_TIME as NAME_STEP_TIME;
 // The tabs of the second row: the most of each kind, and the time of the confirm of a close
 // (ASIDE-8, FORK-18).
 pub use side_chats::{CONFIRM as TAB_CONFIRM, MOST as MOST_TABS};
@@ -194,6 +194,13 @@ pub enum Msg {
     Settle(Settle),
     /// The question of the thread `key` did not go to the agent: the write of a note that it
     /// reads failed, for the reason `why`, which names the note (COMMAND-7).
+    /// Ask for the name of agent session `n`, whose Claude session is `id`, with the names that
+    /// the other sessions took, `taken` (NAMES-2, NAMES-17).
+    NameQuestion {
+        n: usize,
+        id: String,
+        taken: Vec<String>,
+    },
     QuestionNotSent {
         key: String,
         why: String,
@@ -290,6 +297,9 @@ impl Agent {
                     .map(out::term_io_said),
             ),
             Msg::Event(e) => event::event(self, e, at, out),
+            Msg::NameQuestion { n, id, taken } => {
+                out.extend(self.name_question((n, id), &taken, at))
+            }
             // The root says so in the thread and ends its turn between the reads of the thread: it
             // writes the error with the name of the profile, and the end of a turn moves the forks
             // and the editor (COMMAND-7).
