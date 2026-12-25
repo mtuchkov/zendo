@@ -1,10 +1,13 @@
 //! The plain data of the commands of the editor and of the news that the runtime answers
 //! (BUDGET-1, DOC-19 to DOC-24, COMP-6): the room for the text of a save, and the answer of a
-//! source of annotations, and the asks for the highlight of the code that an editor shows. The
-//! runtime does the work; the editor decides. No model lives here.
+//! source of annotations, and the asks for the highlight of the code that an editor shows, and
+//! what the editor tells its parent. The runtime does the work; the editor decides. No model lives
+//! here.
 use crate::core::shared::Ticket;
 use crate::text::decor::Ask;
+use crate::text::loglet::Loglet;
 use crate::text::markdown::{Annotation, Mark};
+use crate::text::shared as text_shared;
 use std::ops::{Deref, Range};
 use std::path::PathBuf;
 use std::vec;
@@ -98,4 +101,44 @@ impl IntoIterator for CodeAsks {
     fn into_iter(self) -> Self::IntoIter {
         self.0.into_iter()
     }
+}
+
+/// What the editor tells its parent: its parent gives it on to the root, which does the copy,
+/// the save and the end of write mode (COMP-3).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Out {
+    /// The text changed.
+    Edited,
+    /// Copy the text to the clipboard (TEXT-4).
+    Copy(String),
+    /// The action is no shared edit: the parent may do it.
+    Unused,
+    /// The history of the document and the text that it ends with.
+    History {
+        log: Loglet,
+        text: text_shared::Shared,
+    },
+    /// The editor asks for the stored history of the document `rel`.
+    ResumeLog { rel: String },
+    /// The text of a save and whether it is whole, as `Editor::saved_text` makes it.
+    SaveText((text_shared::Shared, bool)),
+    /// Save the editor (WRITE-2); write a new note.
+    Save,
+    /// Save the editor in front, and end its write mode: a file opens (DOC-12).
+    Leave,
+    /// The float in front keeps the keys and the focus of the screen behind it (FLOAT-3,
+    /// FLOAT-10).
+    KeepsKeys,
+    /// End write mode as `done` ends it: the save, the front matter, the read cursor (TABS-16).
+    Finish,
+    /// Start write mode with a new note.
+    WriteNew,
+    /// A command for the runtime: the room of a first save.
+    Do(Cmd),
+    /// The read cursor moved over this many words or chars: they count as work.
+    Steps(u32),
+    /// A click of the read view was on an annotation: the cursor does not go into it (DOC-22).
+    /// `click`: the message of the annotation; none for a place whose content did not come yet
+    /// (DOC-23).
+    OnAnnotation { click: Option<u64> },
 }

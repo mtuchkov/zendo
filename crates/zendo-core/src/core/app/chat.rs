@@ -10,6 +10,7 @@ use crate::core::app::{
     modes, side_info, steps, terminal,
 };
 use crate::core::screen::look;
+use crate::core::shared::editor_io;
 use crate::core::{agent, docs};
 use crate::keys::Pane;
 use crate::text::zendo_dir;
@@ -60,7 +61,7 @@ pub fn open_panel(app: &mut App, cmds: &mut Commands) {
     let outs = docs_calls::docs_update(app, cmds, docs::Msg::editor_behind());
     let keeps = outs
         .iter()
-        .any(|o| matches!(o, docs::Out::Editor(docs::EditorOut::KeepsKeys)));
+        .any(|o| matches!(o, docs::Out::Editor(editor_io::Out::KeepsKeys)));
     outs.into_iter()
         .for_each(|o| files_apply::docs_said(app, cmds, o));
     if !keeps {

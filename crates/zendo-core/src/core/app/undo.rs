@@ -10,6 +10,7 @@ use crate::core::app::{
 };
 use crate::core::docs;
 use crate::core::shared::AfterWrite;
+use crate::core::shared::editor_io;
 use crate::keys;
 use crate::keys::Pane;
 
@@ -136,7 +137,7 @@ fn undone(app: &mut App, cmds: &mut Commands, step: docs::Msg) {
     let outs = docs_calls::docs_update(app, cmds, step);
     if outs
         .iter()
-        .any(|o| matches!(o, docs::Out::Editor(docs::EditorOut::Edited)))
+        .any(|o| matches!(o, docs::Out::Editor(editor_io::Out::Edited)))
     {
         files::write_note(app, cmds);
     }

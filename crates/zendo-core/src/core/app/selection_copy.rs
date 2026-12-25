@@ -4,6 +4,7 @@ use crate::core::app::{
 };
 use crate::core::docs;
 use crate::core::screen::copies;
+use crate::core::shared::editor_io;
 use crate::keys;
 
 /// The text that a step put on the clipboard goes to the copies, and the status bar says so.
@@ -47,7 +48,7 @@ pub(in crate::core) fn selection_key(
         Pane::Write => {
             let outs = docs_calls::docs_update(app, cmds, docs::Msg::editor_selected(cut));
             outs.into_iter().find_map(|o| {
-                if let docs::Out::Editor(docs::EditorOut::Copy(t)) = o {
+                if let docs::Out::Editor(editor_io::Out::Copy(t)) = o {
                     Some(t)
                 } else {
                     None

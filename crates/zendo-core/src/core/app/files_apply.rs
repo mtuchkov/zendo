@@ -8,6 +8,7 @@ use crate::core::app::{
     Task, cmd, field_keys, files, files_open, info, library, library_said, new, work,
 };
 use crate::core::docs;
+use crate::core::shared::editor_io;
 use crate::core::shared::field_msg::FieldAt;
 use crate::keys::QuestionAct;
 
@@ -113,31 +114,31 @@ pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::
 }
 
 /// What the editor and its read view tell the root (COMP-3).
-fn editor_said(app: &mut App, cmds: &mut Commands, out: docs::EditorOut) {
+fn editor_said(app: &mut App, cmds: &mut Commands, out: editor_io::Out) {
     match out {
-        docs::EditorOut::Copy(text) => cmds.copy(text),
-        docs::EditorOut::Save => files::save(app, cmds),
-        docs::EditorOut::Leave => files::leave_write(app, cmds),
-        docs::EditorOut::Finish => files::finish_write(app, cmds),
+        editor_io::Out::Copy(text) => cmds.copy(text),
+        editor_io::Out::Save => files::save(app, cmds),
+        editor_io::Out::Leave => files::leave_write(app, cmds),
+        editor_io::Out::Finish => files::finish_write(app, cmds),
         // The sender of `docs::Msg::editor_behind()` reads it (`chat::open_panel`).
-        docs::EditorOut::KeepsKeys => {}
-        docs::EditorOut::WriteNew => files::start_write(app, cmds, true),
+        editor_io::Out::KeepsKeys => {}
+        editor_io::Out::WriteNew => files::start_write(app, cmds, true),
         // The keys of write mode see the edits themselves, and do an action that no shared edit
         // took (`write.rs`, `undo.rs`, `date_keys.rs`).
-        docs::EditorOut::Edited | docs::EditorOut::Unused => {}
+        editor_io::Out::Edited | editor_io::Out::Unused => {}
         // The docs group keeps the history itself (`Docs::keep_log`), and the save reads its text
         // where it asks for it (`files::save`).
-        docs::EditorOut::History { .. }
-        | docs::EditorOut::ResumeLog { .. }
-        | docs::EditorOut::SaveText(_) => {}
+        editor_io::Out::History { .. }
+        | editor_io::Out::ResumeLog { .. }
+        | editor_io::Out::SaveText(_) => {}
         // A move by words counts as work where the read keys move (`read::move_word`), and a click
         // keeps the cursor out of an annotation where the click is (`read::click_annotation`). The
         // message of the annotation has no taker yet: no source of annotations runs (DOC-23, #319).
-        docs::EditorOut::Steps(_) | docs::EditorOut::OnAnnotation { .. } => {}
+        editor_io::Out::Steps(_) | editor_io::Out::OnAnnotation { .. } => {}
         // The commands of the editor go with the commands of the root, in the order of the step,
         // as the root sent them before the docs group (BUDGET-1, DOC-23); the group lifts each
         // (`docs::editor_said`), and one that comes unlifted goes the same way.
-        docs::EditorOut::Do(cmd) => cmds.push(Cmd::docs(cmd)),
+        editor_io::Out::Do(cmd) => cmds.push(Cmd::docs(cmd)),
     }
 }
 

@@ -25,7 +25,7 @@ mod view_write_rows;
 mod view_write_window;
 mod writer;
 pub use crate::core::shared::edit_mode::{Mode, Say};
-pub use crate::core::shared::editor_io::{Cmd, News};
+pub use crate::core::shared::editor_io::{Cmd, News, Out};
 use crate::text::editor::{DateFormat, DateKey};
 pub use float::Float;
 pub use reader::{Pos, Reader, TextPlace};
@@ -247,48 +247,6 @@ pub enum Msg {
     },
     /// A key while the date selector is on (TEXT-16, TEXT-17).
     Date(DateKey),
-}
-
-/// What the editor tells its parent.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Out {
-    /// The text changed.
-    Edited,
-    /// Copy the text to the clipboard (TEXT-4).
-    Copy(String),
-    /// The action is no shared edit: the parent may do it.
-    Unused,
-    /// The history of the document and the text that it ends with.
-    History {
-        log: Loglet,
-        text: text_shared::Shared,
-    },
-    /// The editor asks for the stored history of the document `rel`.
-    ResumeLog {
-        rel: String,
-    },
-    /// The text of a save and whether it is whole, as `Editor::saved_text` makes it.
-    SaveText((text_shared::Shared, bool)),
-    /// Save the editor (WRITE-2); write a new note.
-    Save,
-    /// Save the editor in front, and end its write mode: a file opens (DOC-12).
-    Leave,
-    /// The float in front keeps the keys and the focus of the screen behind it (FLOAT-3,
-    /// FLOAT-10).
-    KeepsKeys,
-    /// End write mode as `done` ends it: the save, the front matter, the read cursor (TABS-16).
-    Finish,
-    WriteNew,
-    /// A command for the runtime: the room of a first save.
-    Do(Cmd),
-    /// The read cursor moved over this many words or chars: they count as work.
-    Steps(u32),
-    /// A click of the read view was on an annotation: the cursor does not go into it (DOC-22).
-    /// `click`: the message of the annotation; none for a place whose content did not come yet
-    /// (DOC-23).
-    OnAnnotation {
-        click: Option<u64>,
-    },
 }
 
 mod step;

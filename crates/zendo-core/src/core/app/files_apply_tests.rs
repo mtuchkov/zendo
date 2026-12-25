@@ -2082,7 +2082,7 @@ fn a_command_in_the_out_of_the_editor_is_not_dropped() {
     super::docs_said(
         &mut app,
         &mut cmds,
-        docs::Out::Editor(docs::EditorOut::Do(spare.clone())),
+        docs::Out::Editor(editor_io::Out::Do(spare.clone())),
     );
     assert!(
         matches!(&cmds.root[..], [Cmd::Docs(docs::Cmd::Editor(c))] if *c == spare),

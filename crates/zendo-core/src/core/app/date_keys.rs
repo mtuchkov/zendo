@@ -3,6 +3,7 @@
 use super::{App, Commands, KeyCode, KeyEvent};
 use crate::core::app::{docs_calls, files_apply};
 use crate::core::docs;
+use crate::core::shared::editor_io;
 use crate::keys;
 use crate::text::editor::DateKey;
 
@@ -29,7 +30,7 @@ pub(in crate::core) fn date_key(
             let outs =
                 docs_calls::docs_update(app, cmds, docs::Msg::Editor(docs::EditorMsg::Date(key)));
             outs.iter()
-                .any(|o| matches!(o, docs::Out::Editor(docs::EditorOut::Edited)))
+                .any(|o| matches!(o, docs::Out::Editor(editor_io::Out::Edited)))
         }
         Pane::Chat => super::chat::date_key(app, cmds, key),
         _ => false,

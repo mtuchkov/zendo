@@ -10,6 +10,7 @@ use crate::core::screen::look;
 #[cfg(test)]
 use crate::core::shared::Ticket;
 use crate::core::shared::disk::Look;
+use crate::core::shared::editor_io;
 #[cfg(test)]
 use crate::core::shared::note::Note;
 use crate::core::shared::note_title::body_of as title_body;
@@ -107,7 +108,7 @@ pub(in crate::core) fn write_note(app: &mut App, cmds: &mut Commands) {
     // The text is made once, and each part that keeps it shares it (BUDGET-1).
     let outs = app.docs.update(docs::Msg::editor_save_text(), app.now);
     let Some((body, whole)) = outs.into_iter().find_map(|out| {
-        if let docs::Out::Editor(docs::EditorOut::SaveText(saved)) = out {
+        if let docs::Out::Editor(editor_io::Out::SaveText(saved)) = out {
             Some(saved)
         } else {
             None
