@@ -15,10 +15,9 @@ pub(in crate::runtime) fn given_up(
 ) -> Option<String> {
     // A write that waits for the answer of a move, or that the end of a way out did not send,
     // never went to the runtime: no backup holds its text, which is not saved (B4B-91, B4B-120).
-    let held = query::docs(app).writes_held_by_moves();
+    let held = query::writes_held_by_moves(app);
     let not_sent = |p: &PathBuf| held.iter().any(|(path, _)| path == p) || unsent.contains(p);
-    let mut names: Vec<String> = query::docs(app)
-        .writes_running()
+    let mut names: Vec<String> = query::writes_running(app)
         .iter()
         .filter(|p| !not_sent(p))
         .map(|p| p.display().to_string())
@@ -88,8 +87,7 @@ fn ended_before(
 /// The moves that the exit gives up, with their two names: when the commands in order all ended,
 /// only a held move (S76-38).
 pub(in crate::runtime) fn moves_of(app: &App, change: Option<&'static str>) -> Vec<String> {
-    query::docs(app)
-        .moves_waiting(change.is_some())
+    query::moves_waiting(app, change.is_some())
         .into_iter()
         .map(|(old, new)| format!("the move of {} to {}", old.display(), new.display()))
         .collect()
@@ -111,9 +109,9 @@ pub(in crate::runtime) fn way_out_words(
         names.sort();
         (!names.is_empty()).then(|| names.join(", "))
     };
-    let failed = names(query::docs(app).writes_failed());
+    let failed = names(query::writes_failed(app));
     // Each text that a backup stopped waits for the choice of a version (WRITE-26, B4B-81).
-    let stopped = names(query::docs(app).texts_in_no_file());
+    let stopped = names(query::texts_in_no_file(app));
     let not_saved: Vec<String> = [
         failed.map(|f| format!("the write of {f} failed: its text is not saved")),
         stopped

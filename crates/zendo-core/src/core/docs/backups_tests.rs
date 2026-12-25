@@ -3,7 +3,7 @@ use super::{Docs, Out};
 use crate::core::docs;
 use crate::core::docs::Msg;
 use crate::core::docs::held_texts::in_no_file;
-use crate::core::docs::library;
+use crate::core::docs::navigation::library;
 use crate::core::docs::storage::{self, writes};
 use crate::core::times;
 use std::path::PathBuf;

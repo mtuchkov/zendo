@@ -1,10 +1,11 @@
 //! The files without an app (ADR 0008).
 use super::{FilePrompt, Library, Note, Out, Path, PathBuf, Ticket};
-use crate::core::docs::library;
-use crate::core::docs::library::TreeAct;
+use crate::core::docs::navigation::library;
+use crate::core::docs::navigation::library::TreeAct;
 use crate::core::docs::{cmd, fake_disk};
 use crate::core::shared;
 use crate::core::shared::disk::{Look, Seen, StructureNow};
+use crate::core::shared::library_io::Asked as LibraryAsked;
 use crate::core::shared::{Changed, FileOp};
 use crate::core::times;
 use crate::keys;
@@ -297,7 +298,10 @@ fn an_empty_held_document_has_no_rename() {
 fn a_rename_asks_for_the_move_and_the_lists_follow() {
     let (root, mut f) = repo("rename");
     open_now(&mut f, root.join("docs/a.md"));
-    assert_eq!(f.ask_file(None, 'r'), Out::flash("select a file first"));
+    assert_eq!(
+        f.ask_file(None, 'r'),
+        super::out::flash("select a file first")
+    );
     assert_eq!(f.ask_file(Some("docs/a.md".into()), 'r'), None);
     assert_eq!(
         f.prompt(),
@@ -336,7 +340,7 @@ fn a_rename_asks_for_the_move_and_the_lists_follow() {
             action_of::<QuestionAct>(key(KeyCode::Enter)),
             &root
         ),
-        Out::flash("give a folder inside the repository")
+        super::out::flash("give a folder inside the repository")
     );
     fake_disk::remove_dir_all(&root);
 }
@@ -414,7 +418,7 @@ fn a_new_file_and_a_new_folder_ask_the_runtime() {
             action_of::<QuestionAct>(key(KeyCode::Enter)),
             &root
         ),
-        Out::flash("give a path inside the repository")
+        super::out::flash("give a path inside the repository")
     );
     f.ask(FilePrompt::NewFolder("docs/de".into()));
     assert_eq!(
@@ -1220,7 +1224,7 @@ fn a_load_that_waits_takes_the_next_one() {
 // changes nothing. The step hashes no byte of the note.
 #[test]
 fn the_hash_of_a_saved_text_comes_from_the_runtime() {
-    use crate::core::docs::library::Msg;
+    use crate::core::docs::navigation::library::Msg;
     use crate::text::shared::Shared;
     let (root, mut f) = repo("hash-of-a-save");
     let path = root.join("docs/a.md");
@@ -1300,7 +1304,7 @@ fn a_file_of_a_worktree_has_its_place_in_the_repository() {
 // answer of another path, or of no ask of the open, tells nothing and the open still waits.
 #[test]
 fn the_answer_of_the_open_of_now_tells_that_it_shows() {
-    use crate::core::docs::library::{Answer, Msg};
+    use crate::core::docs::navigation::library::{Answer, Msg};
     let (root, mut f) = repo("open-shown-tells");
     let path = root.join("code.rs");
     let Some(Out::Open { ticket, .. }) = f.open(path.clone(), testing::now()) else {
@@ -1375,7 +1379,7 @@ fn the_answer_of_the_open_of_now_tells_that_it_shows() {
 // keeps the place of an open of another document for that document.
 #[test]
 fn a_move_by_hand_takes_only_the_place_of_the_document_that_shows() {
-    use crate::core::docs::library::Msg;
+    use crate::core::docs::navigation::library::Msg;
     use crate::core::shared::Place;
     let (root, mut f) = repo("by-hand");
     let _ = f.open(root.join("code.rs"), testing::now());
@@ -1400,7 +1404,7 @@ fn a_move_by_hand_takes_only_the_place_of_the_document_that_shows() {
 // the one that opens, the notes, the question and the held key.
 #[test]
 fn the_view_gives_what_the_root_reads() {
-    use crate::core::docs::library::Msg;
+    use crate::core::docs::navigation::library::Msg;
     let (root, mut f) = repo("view");
     let shown = f.current().cloned();
     let _ = f.open(root.join("code.rs"), testing::now());
@@ -1436,7 +1440,7 @@ fn the_view_gives_what_the_root_reads() {
 // look go now.
 #[test]
 fn the_recap_of_the_worktree_is_checked_at_most_every_ten_minutes() {
-    use crate::core::docs::library::{Cmd, Msg, RECAP_EVERY};
+    use crate::core::docs::navigation::library::{Cmd, Msg, RECAP_EVERY};
     let (root, mut f) = repo("recap-check");
     let at = testing::now();
     let recap = || Msg::Recap {
@@ -1513,7 +1517,7 @@ fn the_library_answers_what_the_structure_says() {
 // that a note shows; with no notes nothing steps.
 #[test]
 fn a_step_to_a_note_stays_within_the_notes() {
-    use crate::core::docs::library::Msg;
+    use crate::core::docs::navigation::library::Msg;
     let (root, mut f) = repo("step-note");
     let first = f.notes()[0].path.clone();
     let last = f.notes()[1].path.clone();
@@ -1543,7 +1547,7 @@ fn a_step_to_a_note_stays_within_the_notes() {
 // the marks of the tree and the changes of a worktree go up as commands of the library.
 #[test]
 fn the_library_asks_with_its_commands() {
-    use crate::core::docs::library::{Cmd, Msg};
+    use crate::core::docs::navigation::library::{Cmd, Msg};
     let (root, mut f) = repo("commands");
     let open = f.current().cloned();
     let look = Look {
@@ -1594,7 +1598,7 @@ fn the_library_asks_with_its_commands() {
         matches!(
             &again[..],
             [
-                Out::Cancel(library::Asked::Marks, _),
+                Out::Cancel(LibraryAsked::Marks, _),
                 Out::Do(Cmd::HashFiles { .. })
             ]
         ),
@@ -1608,7 +1612,7 @@ fn the_library_asks_with_its_commands() {
 // is one.
 #[test]
 fn a_look_counts_for_the_session_that_the_root_told() {
-    use crate::core::docs::library::Msg;
+    use crate::core::docs::navigation::library::Msg;
     let (root, mut f) = repo("session");
     let look = |number: u64, worktrees: &[usize]| {
         Box::new(Seen {
@@ -1639,7 +1643,7 @@ fn a_look_counts_for_the_session_that_the_root_told() {
 // states these words). The command of an open has the wrap that the parent gave.
 #[test]
 fn a_large_file_that_opens_tells_its_budget() {
-    use crate::core::docs::library::{Answer, Cmd, Msg};
+    use crate::core::docs::navigation::library::{Answer, Cmd, Msg};
     use crate::core::shared::{Visible, Wrap};
     let (root, mut f) = repo("large");
     let path = root.join("code.rs");
@@ -1710,7 +1714,7 @@ fn a_large_file_that_opens_tells_its_budget() {
 // refuse the actions that need the whole text (no requirement states these words).
 #[test]
 fn a_large_file_of_megabytes_names_its_budget_in_mb() {
-    use crate::core::docs::library::{Answer, Msg};
+    use crate::core::docs::navigation::library::{Answer, Msg};
     let (root, mut f) = repo("large-mb");
     let path = root.join("big.log");
     let Some(Out::Open { ticket, .. }) = f.open(path.clone(), testing::now()) else {
@@ -1747,7 +1751,8 @@ fn a_large_file_of_megabytes_names_its_budget_in_mb() {
 #[test]
 fn a_command_of_the_library_tells_its_ticket_and_its_lane() {
     use crate::core::docs::Cmd as DocsCmd;
-    use crate::core::docs::library::{Asked, Cmd};
+    use crate::core::docs::navigation::library::Cmd;
+    use crate::core::shared::library_io::Asked;
     use crate::core::shared::{Visible, Wrap};
     let ticket = shared::Latest::<()>::default().start().0;
     // The order and the lane of a command of the library, as the docs group tells them.
@@ -1805,7 +1810,7 @@ fn a_command_of_the_library_tells_its_ticket_and_its_lane() {
 // open answers on one that opens; a document whose file could not be read takes no write mode.
 #[test]
 fn the_library_decides_what_follows_an_open() {
-    use crate::core::docs::library::{Answer, Msg};
+    use crate::core::docs::navigation::library::{Answer, Msg};
     let (root, mut f) = repo("after-open");
     let shown = f.current().cloned().expect("a note");
     assert_eq!(
@@ -1873,7 +1878,7 @@ fn the_library_decides_what_follows_an_open() {
 // time, and the day of the Notes view is the day of the update.
 #[test]
 fn the_library_takes_the_time_of_its_update() {
-    use crate::core::docs::library::Msg;
+    use crate::core::docs::navigation::library::Msg;
     let (root, mut f) = repo("time");
     let at = times::now();
     let later = shared::At {
@@ -1917,7 +1922,7 @@ fn the_library_takes_the_time_of_its_update() {
 // tells nothing.
 #[test]
 fn the_end_of_a_hold_tells_it() {
-    use crate::core::docs::library::Msg;
+    use crate::core::docs::navigation::library::Msg;
     use crate::core::shared::Other;
     let (root, mut f) = repo("peek-ended");
     let now = times::now;
@@ -1956,7 +1961,7 @@ fn the_end_of_a_hold_tells_it() {
 // document opens.
 #[test]
 fn the_place_waits_while_a_document_opens() {
-    use crate::core::docs::library::Msg;
+    use crate::core::docs::navigation::library::Msg;
     use crate::core::shared::Place;
     let (root, mut f) = repo("place-waits");
     let now = times::now;
@@ -2010,7 +2015,7 @@ fn the_requests_of_the_runtime_go_to_the_parent() {
 // open that read it, or found no file, asks for it, so that the loads look at the file.
 #[test]
 fn an_answer_that_refused_the_file_asks_for_no_load() {
-    use crate::core::docs::library::{Answer, Msg};
+    use crate::core::docs::navigation::library::{Answer, Msg};
     let load_after = |name: &str, answer: Answer| {
         let (root, mut f) = repo(name);
         let Some(Out::Open { ticket, path, .. }) = f.open(root.join("unknown.md"), testing::now())
@@ -2111,7 +2116,11 @@ fn getters_of(names: &[&str]) -> Vec<(String, String)> {
 #[test]
 fn no_getter_hands_the_root_a_note() {
     let group = group_files();
-    let mut names = vec!["docs/library.rs", "docs/library", "app/info.rs"];
+    let mut names = vec![
+        "docs/navigation/library.rs",
+        "docs/navigation/library",
+        "app/info.rs",
+    ];
     names.extend(group.iter().map(String::as_str));
     let found: Vec<String> = getters_of(&names)
         .into_iter()
@@ -2157,7 +2166,7 @@ fn the_facts_of_the_open_note_are_its_path_text_and_lines() {
 // The text that comes while the key is held shows; with no open document nothing is asked.
 #[test]
 fn a_held_key_asks_for_the_other_version_of_the_open_document() {
-    use crate::core::docs::library::Msg;
+    use crate::core::docs::navigation::library::Msg;
     use crate::core::shared::Other;
     use crate::core::shared::disk::Source;
     let (root, mut f) = repo("peek-asks");
@@ -2192,7 +2201,7 @@ fn a_held_key_asks_for_the_other_version_of_the_open_document() {
 // as its lexical path names it.
 #[test]
 fn a_held_key_asks_for_the_other_version_of_a_path_with_dots() {
-    use crate::core::docs::library::Msg;
+    use crate::core::docs::navigation::library::Msg;
     use crate::core::shared::Other;
     use crate::core::shared::disk::Source;
     let (root, mut f) = repo("peek-dots");

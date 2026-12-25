@@ -13,7 +13,7 @@ impl Library {
     /// Ask about a file: `d` delete, `r` rename, `m` move.
     pub(super) fn ask_file(&mut self, rel: Option<PathBuf>, what: char) -> Option<Out> {
         let Some(rel) = rel else {
-            return Out::flash("select a file first");
+            return super::out::flash("select a file first");
         };
         let name = rel
             .file_name()
@@ -99,7 +99,7 @@ impl Library {
         let old = root.join(rel);
         match rename_target(&old, name) {
             Ok(target) => self.relocate(&old, &target, "renamed"),
-            Err(e) => Out::flash(e),
+            Err(e) => super::out::flash(e),
         }
     }
 
@@ -108,7 +108,7 @@ impl Library {
         let old = root.join(rel);
         let folder = folder.trim().trim_matches('/');
         if folder.split('/').any(|p| p == "..") {
-            return Out::flash("give a folder inside the repository");
+            return super::out::flash("give a folder inside the repository");
         }
         let target = root.join(folder).join(old.file_name().unwrap_or_default());
         self.relocate(&old, &target, "moved")

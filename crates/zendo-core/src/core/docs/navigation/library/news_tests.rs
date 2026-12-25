@@ -1,6 +1,6 @@
 //! The library alone takes the news of the runtime (COMP-4, COMP-6): a model and a news, and its
 //! outs, with no other component.
-use crate::core::docs::library::{Answer, Library, Msg, News, Out};
+use crate::core::docs::navigation::library::{Answer, Library, Msg, News, Out};
 use crate::core::shared::Ticket;
 use crate::core::shared::disk::{Seen, Stamp};
 use crate::core::shared::note::Note;

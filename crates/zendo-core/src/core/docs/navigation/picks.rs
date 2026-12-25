@@ -1,18 +1,16 @@
-//! The base window of the worktree changed view and the search of a link, whose models the docs
-//! group holds (D-S6-1, ADR 0048: a decision lives with its data). A base that the user takes in
-//! the window goes to the tree, the work and the library of the group; what the root does with the
-//! rest goes up as out-messages (COMP-3).
-use super::{Cmd, Docs, Msg, Out};
-use crate::core::docs::base_pick;
-use crate::core::docs::{library, link_open, tree, work};
+//! The base window of the worktree changed view and the search of a link, whose models the
+//! navigation group holds (D-S6-1, ADR 0048: a decision lives with its data). A base that the user
+//! takes in the window goes to the tree and the library of the group, and to the work through the
+//! docs group; what the root does with the rest goes up as out-messages (COMP-3).
+use super::{Cmd, Navigation, Out};
+use super::{base_pick, library, link_open, tree};
 use crate::core::shared as core_shared;
-use crate::core::shared::base_window::BaseView;
 use crate::text::git_ref;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-impl Docs {
+impl Navigation {
     /// A message of the base window: a base that the user takes goes to the tree, the work and
-    /// the library of the group (FILES-93, FILES-100, WORK-16); the rest goes up.
+    /// the library (FILES-93, FILES-100, WORK-16); the rest goes up.
     pub(super) fn base_pick_msg(&mut self, msg: base_pick::Msg, at: core_shared::At) -> Vec<Out> {
         let outs = self.base_pick.update(msg);
         outs.into_iter()
@@ -35,7 +33,7 @@ impl Docs {
             git_ref::short(&name)
         ))];
         let mut worktree = None;
-        for out in self.update(Msg::Tree(tree::Msg::SetBase { dir, name }), at) {
+        for out in self.tree_update(tree::Msg::SetBase { dir, name }, at) {
             match out {
                 Out::Tree(tree::Out::BaseSet { worktree: w }) => worktree = Some(w),
                 out => outs.push(out),
@@ -44,9 +42,9 @@ impl Docs {
         let Some(worktree) = worktree else {
             return outs;
         };
-        outs.extend(self.update(Msg::Work(work::Msg::BaseMoved), at));
+        outs.push(Out::BaseMoved);
         if worktree {
-            outs.extend(self.update(Msg::Library(library::Msg::RecapAgain), at));
+            outs.extend(self.library_update(library::Msg::RecapAgain, at));
         }
         outs
     }
@@ -66,23 +64,4 @@ impl Docs {
             })
             .collect()
     }
-
-    /// The checkout of the name of the worktree changed view that is a button now (FILES-91).
-    pub fn base_armed(&self) -> Option<&Path> {
-        self.base_pick.armed_dir()
-    }
-
-    /// The base window is open (FILES-92).
-    pub fn base_open(&self) -> bool {
-        self.base_pick.is_open()
-    }
-
-    /// What the base window shows, while it is open (FILES-92).
-    pub fn base_view(&self) -> Option<BaseView> {
-        self.base_pick.view()
-    }
 }
-
-#[cfg(test)]
-#[path = "picks_tests.rs"]
-mod tests;

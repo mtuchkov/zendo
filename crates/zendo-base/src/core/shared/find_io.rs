@@ -1,12 +1,14 @@
-//! The plain data of the commands of the find panel and of the news that the runtime answers
-//! (ADR 0017, FIND-3, FIND-36, COMP-6): the commands of its worker, the titles of files, the file
-//! of its preview. The runtime and the worker do the work; the panel decides. No model lives here.
+//! The plain data of the commands of the find panel, of the news that the runtime answers (ADR
+//! 0017, FIND-3, FIND-36, COMP-6): the commands of its worker, the titles of files, the file of its
+//! preview; and of what the panel tells, which the docs group gives on to the root (COMP-3). The
+//! runtime and the worker do the work; the panel decides. No model lives here.
 use crate::core::shared::Ticket;
 use crate::core::shared::agent_env::Sources;
 use crate::core::shared::find_grep;
 use crate::core::shared::find_grep::DirAsk;
 use crate::core::shared::lsp::client::Symbol;
 use crate::core::shared::note::Note;
+use crate::text::field::Typed;
 use crate::text::markdown;
 use std::path::PathBuf;
 
@@ -88,4 +90,42 @@ pub enum News {
         note: Option<Box<Note>>,
         kept: Option<Box<markdown::Kept>>,
     },
+}
+
+/// What the find panel tells its parent.
+#[derive(Clone, Debug)]
+pub enum Out {
+    /// A command for the runtime: for the worker, a read of the titles of files, or the read of
+    /// the file of the preview with the rows of a screen around the line of the match.
+    Do(Cmd),
+    /// Make the list of the mode again.
+    List,
+    /// The screen under the panel comes back (FIND-12).
+    Back,
+    /// The read of the preview with this ticket is old: a newer one replaced it, or the panel
+    /// closed (TICKET-6, TICKET-7).
+    Cancel(Ticket),
+    /// `path` is the most recent file (FIND-4).
+    Recent(PathBuf),
+    /// What a key did in the query.
+    Typed(Typed),
+    /// Ask the server of `from` for the symbols of the project for `query`, with the dependencies
+    /// where `deps`; an empty query asks nothing (NAV-29, NAV-37).
+    Symbols {
+        query: String,
+        deps: bool,
+        from: PathBuf,
+    },
+    /// Ask the agent the question `0` about all notes (FIND-41).
+    Ask(String),
+    /// Open the file `path` in the note pane, at the line of its match (FIND-11).
+    Open { path: PathBuf, line: Option<usize> },
+    /// Open the place of the symbol (NAV-29, NAV-36).
+    OpenSymbol(Symbol),
+    /// The query line took the key: it names what code found and takes no text (NAV-29).
+    Took,
+    /// Code opened the panel in another agent session than the active one (NAV-7).
+    Left,
+    /// Open the panel, as `alt-/` opens it (FIND-1).
+    Show,
 }

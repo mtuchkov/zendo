@@ -2,9 +2,9 @@
 //! and the library come as messages, and the test checks the message `Listed` that the panel makes
 //! of them, with no other component, no file, no thread and no wait.
 use super::{DateTime, Find, Library, Local, Msg, PathBuf, listed};
-use crate::core::docs::find;
-use crate::core::docs::find::WorkerCmd;
-use crate::core::docs::find::msg::News;
+use crate::core::docs::navigation::find;
+use crate::core::docs::navigation::find::WorkerCmd;
+use crate::core::docs::navigation::find::msg::News;
 use crate::core::shared::find_grep::{Hit, Out, Snippet};
 use crate::core::shared::find_rules::FindRules;
 use crate::core::times;

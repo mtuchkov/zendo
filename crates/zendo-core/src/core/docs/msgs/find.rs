@@ -1,9 +1,10 @@
-//! The messages of the find that the root and the runtime send, built here so that they
-//! name no message of a child of the group (COMP-5, step S6). Each one is written by hand: the
-//! graph of the app sees a function as an item, not one that a macro writes.
+//! The messages of the find panel that the root and the runtime send, built here so that they name no
+//! message of a child of the group (COMP-5, step S6): each one calls the constructor of the
+//! navigation group, which builds the message of its child (COMP-2). Each one is written by
+//! hand: the graph of the app sees a function as an item, not one that a macro writes.
 use crate::core::docs::Msg;
-use crate::core::docs::find;
-use crate::core::docs::find::FromCode;
+use crate::core::docs::navigation;
+use crate::core::docs::navigation::find::FromCode;
 use crate::core::shared::agent_env::Sources;
 use crate::core::shared::find_rules::FindRules;
 use crate::core::shared::lsp::client::Symbol;
@@ -24,103 +25,98 @@ impl Msg {
         settings: (PathBuf, Sources),
         code: Option<Box<FromCode>>,
     ) -> Msg {
-        Msg::Find(find::Msg::Open {
-            seed,
-            patterns,
-            roots,
-            plugins,
-            settings,
-            code,
-        })
+        Msg::Navigation(navigation::Msg::find_open(
+            seed, patterns, roots, plugins, settings, code,
+        ))
     }
 
     /// `esc`: the panel closes.
     pub fn find_close() -> Msg {
-        Msg::Find(find::Msg::Close)
+        Msg::Navigation(navigation::Msg::find_close())
     }
 
     /// The next or the previous mode; the query stays (FIND-21, FIND-24).
     pub fn find_mode(back: bool) -> Msg {
-        Msg::Find(find::Msg::Mode { back })
+        Msg::Navigation(navigation::Msg::find_mode(back))
     }
 
     /// The next or the previous row.
     pub fn find_move(down: bool) -> Msg {
-        Msg::Find(find::Msg::Move { down })
+        Msg::Navigation(navigation::Msg::find_move(down))
     }
 
     /// The selection moves by this many rows, within the list: the wheel, a click.
     pub fn find_step(by: isize) -> Msg {
-        Msg::Find(find::Msg::Step(by))
+        Msg::Navigation(navigation::Msg::find_step(by))
     }
 
     /// `PageUp` or `PageDown`: the selection moves by a page of the `rows` that the list shows
     /// (FIND-80).
     pub fn find_page(down: bool, rows: usize) -> Msg {
-        Msg::Find(find::Msg::Page { down, rows })
+        Msg::Navigation(navigation::Msg::find_page(down, rows))
     }
 
     /// The symbols of the project that the server gave for the latest query (NAV-29).
     pub fn find_symbols(symbol: Vec<Symbol>) -> Msg {
-        Msg::Find(find::Msg::Symbols(symbol))
+        Msg::Navigation(navigation::Msg::find_symbols(symbol))
     }
 
     /// `[deps]`: the symbols of the dependencies on or off (NAV-37).
     pub fn find_deps() -> Msg {
-        Msg::Find(find::Msg::Deps)
+        Msg::Navigation(navigation::Msg::find_deps())
     }
 
     /// `[.*]`: the regular expression on or off (FIND-44).
     pub fn find_regex() -> Msg {
-        Msg::Find(find::Msg::Regex)
+        Msg::Navigation(navigation::Msg::find_regex())
     }
 
     /// The order button or `list.sort`: the other order (FIND-59).
     pub fn find_sort() -> Msg {
-        Msg::Find(find::Msg::Sort)
+        Msg::Navigation(navigation::Msg::find_sort())
     }
 
     /// `list.open`: the selected row opens: a file, a place of code, the row that searches more,
     /// or after `?` in Notes the question to the agent (FIND-11, FIND-41, FIND-64, NAV-29).
     pub fn find_enter() -> Msg {
-        Msg::Find(find::Msg::Enter)
+        Msg::Navigation(navigation::Msg::find_enter())
     }
 
     /// A click on the row `0`: it is selected and opens, as with `list.open` (FIND-78).
     pub fn find_pick(n: usize) -> Msg {
-        Msg::Find(find::Msg::Pick(n))
+        Msg::Navigation(navigation::Msg::find_pick(n))
     }
 
     /// A key in the query line, with the edge of the line that its action of `[textbox]` goes to,
     /// if any: the line of the places that code found takes no text, and its edges go to the first
     /// and the last row (NAV-29).
     pub fn find_line_key(edge: Option<bool>) -> Msg {
-        Msg::Find(find::Msg::LineKey { edge })
+        Msg::Navigation(navigation::Msg::find_line_key(edge))
     }
 
     /// The active agent session is `0` now: a Symbols tab of another session leaves (NAV-7).
     pub fn find_session(n: usize) -> Msg {
-        Msg::Find(find::Msg::Session(n))
+        Msg::Navigation(navigation::Msg::find_session(n))
     }
 
     /// The query changed: the search runs again (FIND-37).
     pub fn find_run() -> Msg {
-        Msg::Find(find::Msg::Run)
+        Msg::Navigation(navigation::Msg::find_run())
     }
 
     /// The note pane shows `path` now (FIND-6); at the start, the open document counts as seen.
     pub fn find_seen(path: PathBuf) -> Msg {
-        Msg::Find(find::Msg::Seen(path))
+        Msg::Navigation(navigation::Msg::find_seen(path))
     }
 
     /// The message `Started` of the find.
     pub fn find_started(path: Option<PathBuf>) -> Msg {
-        Msg::Find(find::Msg::Started(path))
+        Msg::Navigation(navigation::Msg::find_started(path))
     }
 
     /// The rules of `[find]` of the start, until a walk reads them again (FIND-52, FIND-57).
     pub fn find_rules(find_rules: Box<FindRules>) -> Msg {
-        Msg::Find(find::Msg::Rules(find_rules))
+        Msg::Navigation(navigation::Msg::find_rules(find_rules))
     }
 
     /// Make the lists of the query again, from the recent files, each with when the user opened it
@@ -133,17 +129,12 @@ impl Msg {
         open: Option<PathBuf>,
         places: usize,
     ) -> Msg {
-        Msg::Find(find::Msg::List {
-            recent,
-            notes,
-            open,
-            places,
-        })
+        Msg::Navigation(navigation::Msg::find_list(recent, notes, open, places))
     }
 
     /// The preview has this width and height on the screen: a preview of another width, or of
     /// a lower screen, is asked for again.
     pub fn find_fit(width: usize, height: usize) -> Msg {
-        Msg::Find(find::Msg::Fit { width, height })
+        Msg::Navigation(navigation::Msg::find_fit(width, height))
     }
 }

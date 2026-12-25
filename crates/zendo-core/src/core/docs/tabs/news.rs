@@ -1,6 +1,8 @@
 //! What the runtime tells the tabs of the agent sessions, as the message of the tabs of one
-//! session: the docs group routes it and names no child of the tabs (COMP-2, ADR 0048).
-use super::{News, SessionMsg, whose};
+//! session, and the question whose files the tabs of a session show: the docs group routes them
+//! and names no child of the tabs (COMP-2, ADR 0048).
+use super::{Msg, News, SessionMsg, whose};
+use crate::core::shared::tab_row::Files;
 
 /// The agent session that the news is for, and the message that it gives the tabs of that
 /// session (TABS-21, TABS-22).
@@ -19,4 +21,13 @@ pub fn for_session(news: News) -> (usize, SessionMsg) {
         rules,
     };
     (session, SessionMsg::Whose(found))
+}
+
+impl Msg {
+    /// The tabs of agent session `session` show the files `files` now: a question whose files
+    /// they are, unless the latest one named them (TABS-21, TABS-22).
+    pub(in crate::core::docs) fn follow(session: usize, files: Files) -> Msg {
+        let msg = SessionMsg::Whose(whose::Msg::Follow(files));
+        Msg::Of { session, msg }
+    }
 }

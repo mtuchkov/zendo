@@ -123,6 +123,44 @@ fn rev(commit: Base, chosen: Option<String>) -> Option<Rev> {
     }
 }
 
+impl Msg {
+    /// Ask for the diff of the delta pane: the input `key` of `path` at `width`, with the base `old`
+    /// named `label` and the text of the note `new` (ASYNC-4).
+    pub(in crate::core::docs) fn ask_diff(
+        (key, path, width): (u64, PathBuf, usize),
+        label: String,
+        old: String,
+        new: String,
+    ) -> Msg {
+        let ask = DiffAsk {
+            key,
+            path,
+            label,
+            old,
+            new,
+            width,
+        };
+        Msg::AskDiff(Box::new(ask))
+    }
+
+    /// Ask for the text of the changes of the note `rel` from `old`, named `label`, to `new`
+    /// (WORK-8).
+    pub(in crate::core::docs) fn ask_changes(
+        label: String,
+        rel: String,
+        old: String,
+        new: String,
+    ) -> Msg {
+        let ask = DeltaText {
+            label,
+            rel,
+            old,
+            new,
+        };
+        Msg::AskChanges(Box::new(ask))
+    }
+}
+
 impl Work {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         let out = match msg {

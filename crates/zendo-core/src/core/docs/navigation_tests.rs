@@ -1,0 +1,122 @@
+//! The navigation group alone (COMP-4): its model, its messages with the facts of the editors and
+//! the storage group, and what it asks of them.
+use super::{Msg, Navigation, Out, library};
+use crate::core::shared::Ticket;
+use crate::core::shared::library_io::News;
+use crate::core::shared::note::Note;
+use crate::core::times;
+use std::path::{Path, PathBuf};
+use zendo_test_support::testing;
+
+/// A note of the tests with `body`.
+fn note(path: &str, body: &str) -> Note {
+    Note::of(Path::new(path), body.to_string(), testing::clock().1)
+}
+
+/// The ticket of the load that a reload of the group asks for.
+fn load(n: &mut Navigation) -> Ticket {
+    let outs = n.update(Msg::library_reload(), times::now());
+    outs.into_iter()
+        .find_map(|out| match out {
+            Out::Load { ticket, .. } => Some(ticket),
+            _ => None,
+        })
+        .expect("a load")
+}
+
+// WRITE-31, COMP-3: the documents of a load are news, which the library takes with the files
+// whose write waits: the group gives them to the docs group, which knows them.
+#[test]
+fn a_load_goes_up_as_news_for_the_facts_of_the_writes() {
+    let mut n = Navigation::default();
+    let ticket = load(&mut n);
+    let outs = n.update(
+        Msg::Library(library::Msg::Loaded {
+            ticket,
+            notes: vec![note("/r/docs/notes/a.md", "disk")],
+            gone: vec![],
+            waiting: vec![],
+            busy: vec![],
+            held: None,
+        }),
+        times::now(),
+    );
+    assert!(
+        matches!(
+            &outs[..],
+            [Out::LoadNews(News::Loaded { ticket: t, notes, .. })] if *t == ticket && notes.len() == 1
+        ),
+        "{outs:?}"
+    );
+}
+
+// WRITE-12, WRITE-13, COMP-7: the newest load keeps the text of a document whose write waits, and
+// asks the docs group to give the changes of the others to the editors before the root takes it.
+#[test]
+fn the_newest_load_keeps_a_waiting_text_and_asks_for_the_editors() {
+    let mut n = Navigation::default();
+    let a = PathBuf::from("/r/docs/notes/a.md");
+    let first = load(&mut n);
+    let news = |ticket, body: &str, waiting: Vec<PathBuf>| Msg::LibraryNews {
+        news: News::Loaded {
+            ticket,
+            notes: vec![note("/r/docs/notes/a.md", body)],
+            gone: vec![],
+            busy: vec![],
+        },
+        waiting,
+        held: None,
+    };
+    n.update(news(first, "mine", vec![]), times::now());
+    let second = load(&mut n);
+    let outs = n.update(news(second, "disk", vec![a.clone()]), times::now());
+    assert!(
+        matches!(
+            &outs[..],
+            [Out::Loaded, Out::Library(library::Out::Loaded), ..]
+        ),
+        "{outs:?}"
+    );
+    assert_eq!(n.body_of(&a), Some("mine"), "the write of the model waits");
+}
+
+// S76-22, A6W-91, TICKET-6: a load names the open note, and the next load replaces it; the docs
+// group adds the files of the failed writes.
+#[test]
+fn a_load_names_the_load_that_it_replaces() {
+    let mut n = Navigation::default();
+    let first = load(&mut n);
+    let outs = n.update(Msg::library_reload(), times::now());
+    assert!(
+        matches!(
+            &outs[..],
+            [Out::Load { replaces: Some(old), open: None, .. }] if *old == first
+        ),
+        "{outs:?}"
+    );
+}
+
+// WRITE-23, COMP-3: a reload that the storage group asks for goes up as it is: the load, with no
+// move to follow.
+#[test]
+fn a_reload_of_the_storage_group_goes_up_as_the_load() {
+    let mut n = Navigation::default();
+    let outs = n.update(Msg::LoadAgain, times::now());
+    assert!(matches!(&outs[..], [Out::Load { .. }]), "{outs:?}");
+}
+
+// WRITE-13, FILES-13: the text that the storage group gives and a move that the docs group
+// follows go to the library, which tells nothing for them.
+#[test]
+fn a_text_and_a_move_go_to_the_library_quietly() {
+    let mut n = Navigation::default();
+    let a = PathBuf::from("/r/docs/notes/a.md");
+    let b = PathBuf::from("/r/docs/notes/b.md");
+    let text = Msg::HasText {
+        path: a.clone(),
+        body: "text".into(),
+    };
+    assert!(n.update(text, times::now()).is_empty());
+    let moved = Msg::Moved { old: a, new: b };
+    assert!(n.update(moved, times::now()).is_empty());
+}

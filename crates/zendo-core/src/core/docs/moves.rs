@@ -2,17 +2,11 @@
 //! moves that wait for their answers and the writes that follow a moved file; the library, the
 //! editors and the visit follow it here. A move from a name that a waiting move goes to waits for
 //! that answer (S76-34, S76-35).
-use super::{Docs, Out, editor, library, loads, storage, work};
+use super::{Docs, Out, editor, navigation, storage, work};
 use crate::core::app;
 use crate::core::shared::At;
 use crate::core::shared::file_op::{FileOp, Follow};
 use std::path::{Path, PathBuf};
-
-/// What the library said goes on, in the docs group (S76-35). The parent calls these functions
-/// of its own module; no code outside it reaches the children this way (COMP-11).
-pub(super) fn library_said(docs: &mut Docs, effect: library::Out, at: At) -> Vec<Out> {
-    docs.library_said(effect, at)
-}
 
 impl Docs {
     /// A move of the file `old` to `new`: the library, the editors and the writes follow it.
@@ -29,13 +23,11 @@ impl Docs {
             follow,
         };
         let back = self.storage_update(moved, at);
-        self.library.update(
-            library::Msg::Moved {
-                old: old.clone(),
-                new: new.clone(),
-            },
-            at,
-        );
+        let library = navigation::Msg::Moved {
+            old: old.clone(),
+            new: new.clone(),
+        };
+        drop(self.navigation_update(library, at));
         self.follow(old, new, follow == Follow::Now, at);
         back
     }
@@ -102,52 +94,41 @@ impl Docs {
         }
     }
 
-    /// What the library said goes on: the storage group follows a move, and a move that is done
-    /// sends the moves and the writes that waited for it (S76-35, B4B-82, B4B-93); the editors and
-    /// the visit follow it.
-    fn library_said(&mut self, effect: library::Out, at: At) -> Vec<Out> {
-        let followed = match &effect {
-            // The visit followed at the ask; the editors and the writes follow now (S76-26). The
-            // waiting moves have the names of this move since its ask (B4B-220).
-            library::Out::Followed { old, target } => {
-                let (old, target) = (old.clone(), target.clone());
-                let msg = storage::Msg::Followed {
-                    old: old.clone(),
-                    target: target.clone(),
-                };
-                let outs = self.storage_update(msg, at);
-                self.editors_follow(old, target, at);
-                outs
-            }
-            // The waiting moves asked before the answer take the file or the folder where it is
-            // now (B4B-190).
-            library::Out::Moved { old, target, .. } => {
-                let (old, target) = (old.clone(), target.clone());
-                let msg = storage::Msg::Rebased {
-                    old: old.clone(),
-                    target: target.clone(),
-                };
-                let outs = self.storage_update(msg, at);
-                self.follow(old, target, true, at);
-                outs
-            }
-            // A rename from outside: the editors, the writes and the visit follow (TOOLS-16).
-            library::Out::MovedOutside { old, target } => {
-                let (old, new) = (old.clone(), target.clone());
-                let msg = storage::Msg::Renamed {
-                    old: old.clone(),
-                    new: new.clone(),
-                };
-                let outs = self.storage_update(msg, at);
-                self.follow(old, new, true, at);
-                outs
-            }
-            _ => Vec::new(),
+    /// The move of `old` to `target` that the library followed at its ask is done: the visit
+    /// followed at the ask; the editors and the writes follow now (S76-26). The waiting moves have
+    /// the names of this move since its ask (B4B-220).
+    pub(super) fn followed(&mut self, old: PathBuf, target: PathBuf, at: At) -> Vec<Out> {
+        let msg = storage::Msg::Followed {
+            old: old.clone(),
+            target: target.clone(),
         };
-        loads::said(self, effect)
-            .into_iter()
-            .chain(followed)
-            .collect()
+        let outs = self.storage_update(msg, at);
+        self.editors_follow(old, target, at);
+        outs
+    }
+
+    /// A move of `old` that the core asked for is done to `target`: the waiting moves asked before
+    /// the answer take the file or the folder where it is now (B4B-190), and the editors, the
+    /// writes and the visit follow it.
+    pub(super) fn rebased(&mut self, old: PathBuf, target: PathBuf, at: At) -> Vec<Out> {
+        let msg = storage::Msg::Rebased {
+            old: old.clone(),
+            target: target.clone(),
+        };
+        let outs = self.storage_update(msg, at);
+        self.follow(old, target, true, at);
+        outs
+    }
+
+    /// A rename from outside: the editors, the writes and the visit follow (TOOLS-16).
+    pub(super) fn renamed(&mut self, old: PathBuf, new: PathBuf, at: At) -> Vec<Out> {
+        let msg = storage::Msg::Renamed {
+            old: old.clone(),
+            new: new.clone(),
+        };
+        let outs = self.storage_update(msg, at);
+        self.follow(old, new, true, at);
+        outs
     }
 
     /// The visit follows a moved file; with `editors`, the editors too. These children tell nothing

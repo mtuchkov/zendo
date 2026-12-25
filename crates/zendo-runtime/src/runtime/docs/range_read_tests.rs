@@ -421,7 +421,7 @@ fn send(docs: &mut docs::Docs, msg: docs::Msg) -> Vec<docs::Out> {
 fn open(docs: &mut docs::Docs, path: &Path) -> (u64, Vec<docs::Out>) {
     let asked = send(docs, docs::Msg::library_open(path.to_path_buf()));
     let ticket = asked.iter().find_map(|out| match out {
-        docs::Out::Library(docs::LibraryOut::Open { ticket, .. }) => Some(*ticket),
+        docs::Out::Library(library_io::Out::Open { ticket, .. }) => Some(*ticket),
         _ => None,
     });
     let opened = library_io::News::LargeOpened {

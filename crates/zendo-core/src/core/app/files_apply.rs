@@ -8,7 +8,7 @@ use crate::core::app::{
     Task, cmd, field_keys, files, files_open, info, library, library_said, new, work,
 };
 use crate::core::docs;
-use crate::core::docs::FieldAt;
+use crate::core::shared::field_msg::FieldAt;
 use crate::keys::QuestionAct;
 
 /// A message of the docs group: the root does what the group cannot do alone (COMP-3).

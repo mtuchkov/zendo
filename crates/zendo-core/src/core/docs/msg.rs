@@ -1,23 +1,22 @@
 //! The messages of the docs group: what goes to its children, and the news of the runtime.
-use super::{FieldAt, FieldMsg, PlainMsg};
+use super::PlainMsg;
 use crate::core::docs::editor::read;
 use crate::core::docs::storage::{self, logs};
-use crate::core::docs::{base_pick, editor, find, large, library, link_open, tabs, tree, work};
+use crate::core::docs::{editor, large, navigation, tabs, work};
+use crate::core::shared::field_msg::{FieldAt, FieldMsg};
 use crate::core::shared::file_op::Follow;
-use crate::core::shared::{backup_io, writes_io};
+use crate::core::shared::{backup_io, base_git, find_io, library_io, link_io, tree_io, writes_io};
 use crate::text::shared as text_shared;
 use std::path::PathBuf;
 
 /// A message of the docs group: the message of one child (COMP-5).
 #[derive(Debug)]
 pub enum Msg {
-    /// A message of the library of documents.
-    Library(library::Msg),
+    /// A message of the navigation group: the library of documents, the file tree, the find
+    /// panel, the base window and the search of a link.
+    Navigation(navigation::Msg),
     Editor(editor::Msg),
     Reader(read::Msg),
-    Find(find::Msg),
-    /// A message of the file tree.
-    Tree(tree::Msg),
     Work(work::Msg),
     /// A message of the storage group: the writes, the undo history, the backups (WRITE-13,
     /// UNDO-4, WRITE-23).
@@ -74,15 +73,6 @@ pub enum Msg {
     KeepLog {
         rel: String,
     },
-    /// A message of the base window of the worktree changed view, whose model the group holds
-    /// (FILES-91 to FILES-95, D-S6-1).
-    BasePick(base_pick::Msg),
-    /// A message of the search of a link, which the group holds (LINK-8, D-S6-1), while the user
-    /// is `here`: in an agent session, with a document on the screen or none.
-    LinkOpen {
-        msg: link_open::Msg,
-        here: (usize, Option<PathBuf>),
-    },
     /// The model takes the file `old` as `new` now: the library and the visit follow it, and the
     /// editors that hold it and its writes that wait as `follow` says (FILES-13, NOTE-35).
     Moved {
@@ -113,14 +103,14 @@ pub enum News {
     Work(work::News),
     /// What the runtime tells the find panel: the answers of its worker, the titles of files, the
     /// file of its preview (FIND-36).
-    Find(find::News),
+    Find(find_io::News),
     /// What the runtime tells the file tree: the answer of a scan, `project-structure.toml`
     /// (ADR 0009).
-    Tree(tree::News),
+    Tree(tree_io::News),
     /// What the runtime tells the library: the documents of a load, the answer of an open, what a
     /// look found, the hashes and the marks, the folders of a question, the changes of a worktree,
     /// the label of the sync (ADR 0008).
-    Library(library::News),
+    Library(library_io::News),
     /// The one news that is a request of a test, not a fact of the runtime: a step of a test with
     /// no key, which the test driver sends as a key sends it (decision D3 of #188). It carries the
     /// message of one child, narrowed to the requests that a test sends (`PlainMsg`), in plain
@@ -128,9 +118,9 @@ pub enum News {
     /// pass its requests up.
     Plain(Box<PlainMsg>),
     /// What git told the base window (FILES-91 to FILES-95).
-    Base(base_pick::Answer),
+    Base(base_git::Answer),
     /// An answer to the search of a link: what the link at a cursor opens (LINK-3, TICKET-1), and
     /// whether the program of the system took a web address (LINK-4, LINK-12). The root gives it
     /// with the place of the user (`Msg::news_here`).
-    Link(link_open::News),
+    Link(link_io::News),
 }

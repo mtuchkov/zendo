@@ -38,6 +38,7 @@ pub mod disk;
 pub mod doc_facts;
 pub mod edit_mode;
 pub mod editor_io;
+pub mod field_msg;
 pub mod history;
 pub mod ink;
 pub mod input_view;

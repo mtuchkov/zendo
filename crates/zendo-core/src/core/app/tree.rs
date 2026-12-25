@@ -6,9 +6,9 @@ use crate::core::app::{
     base_pick, chat, cmd, count, field_keys, files, files_apply, float, info, jumps, library,
     modes, work, worktree,
 };
-use crate::core::docs::TreeOut;
-use crate::core::docs::{FieldAt, FieldMsg};
+use crate::core::shared::field_msg::{FieldAt, FieldMsg};
 use crate::core::shared::tree as docs_tree;
+use crate::core::shared::tree_io::Out as TreeOut;
 use crate::core::{app, docs};
 use crate::keys::{ListAct, Pane, TreeAct as TreeKey};
 

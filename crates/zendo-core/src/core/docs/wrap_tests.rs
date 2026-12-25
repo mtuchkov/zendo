@@ -1,9 +1,10 @@
 //! The news and the commands of the children of the docs group, wrapped by the group (COMP-5).
 use std::path::PathBuf;
 
+use crate::core::docs::navigation::{find, library, tree};
 use crate::core::docs::storage::{conflicts, writes};
 use crate::core::docs::{Cmd, News, large};
-use crate::core::docs::{editor, find, library, tabs, tree, work};
+use crate::core::docs::{editor, tabs, work};
 use crate::core::shared::writes_io;
 use crate::core::shared::{Latest, Ticket};
 use crate::text::shared::Shared;

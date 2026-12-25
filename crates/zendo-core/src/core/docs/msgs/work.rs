@@ -3,7 +3,6 @@
 //! graph of the app sees a function as an item, not one that a macro writes.
 use crate::core::docs::Msg;
 use crate::core::docs::work;
-use crate::text::decor::{DeltaText, DiffAsk};
 use std::path::PathBuf;
 
 impl Msg {
@@ -113,26 +112,12 @@ impl Msg {
         old: String,
         new: String,
     ) -> Msg {
-        let ask = DiffAsk {
-            key,
-            path,
-            label,
-            old,
-            new,
-            width,
-        };
-        Msg::Work(work::Msg::AskDiff(Box::new(ask)))
+        Msg::Work(work::Msg::ask_diff((key, path, width), label, old, new))
     }
 
     /// The text of the changes of the note, for the chat (WORK-8).
     /// The changes of the note `rel` from `old`, named `label`, to `new`.
     pub fn work_ask_changes(label: String, rel: String, old: String, new: String) -> Msg {
-        let ask = DeltaText {
-            label,
-            rel,
-            old,
-            new,
-        };
-        Msg::Work(work::Msg::AskChanges(Box::new(ask)))
+        Msg::Work(work::Msg::ask_changes(label, rel, old, new))
     }
 }

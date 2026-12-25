@@ -6,8 +6,9 @@ use super::{
 };
 use crate::core::app::{files_apply, input, rekey as app_rekey};
 use crate::core::docs;
-use crate::core::docs::{FieldMsg, Msg};
+use crate::core::docs::Msg;
 use crate::core::screen::rekey as core_rekey;
+use crate::core::shared::field_msg::FieldMsg;
 use crate::keys::{FieldAct, ListAct, QuestionAct};
 
 /// The name of the worktree changed view in the head of the tree, while the view shows: the

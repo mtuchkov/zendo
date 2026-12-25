@@ -292,7 +292,7 @@ impl Library {
         }
         let news = !mem::replace(&mut self.load_failed, true);
         let said = news
-            .then(|| Out::flash(format!("the notes stay as they were: {error}")))
+            .then(|| out::flash(format!("the notes stay as they were: {error}")))
             .flatten();
         [
             Some(Out::Loaded),
@@ -324,7 +324,7 @@ impl Library {
 pub(in crate::core::docs) mod disk;
 pub(in crate::core::docs) mod field;
 mod msg;
-pub use msg::{Answer, Asked, Cmd, Msg, News};
+pub use msg::{Answer, Cmd, Msg, News};
 pub(in crate::core::docs) mod new;
 mod news;
 mod opening;

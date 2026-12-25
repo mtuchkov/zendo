@@ -19,10 +19,10 @@ impl Library {
     pub(super) fn make_file(&mut self, root: &Path, text: &str) -> Option<Out> {
         let path = match inside(root, text) {
             Ok(p) if text.ends_with('/') => {
-                return Out::flash(format!("give a file name after {}", p.display()));
+                return super::out::flash(format!("give a file name after {}", p.display()));
             }
             Ok(p) => p,
-            Err(e) => return Out::flash(e),
+            Err(e) => return super::out::flash(e),
         };
         let path = if path.extension().is_none() {
             path.with_extension("md")
@@ -57,7 +57,7 @@ impl Library {
     pub(super) fn make_folder(&mut self, root: &Path, text: &str) -> Option<Out> {
         let path = match inside(root, text) {
             Ok(p) => p,
-            Err(e) => return Out::flash(e),
+            Err(e) => return super::out::flash(e),
         };
         Some(Out::File(FileOp::MakeFolder { path }))
     }

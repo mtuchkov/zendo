@@ -1,11 +1,10 @@
-//! What the docs group gives the file tree and takes from it (COMP-7, COMP-9): the open document
-//! and the notes of the library before each message of the tree, the keys of its name filter, and
-//! what it tells, which goes to the root, but the structure, which the library keeps too, and its
-//! commands.
-use super::{Cmd, Docs, FieldMsg, Out};
-use crate::core::docs::{library, tree};
+//! What the navigation group gives the file tree and takes from it (COMP-7, COMP-9): the open
+//! document and the notes of the library before each message of the tree, the keys of its name
+//! filter, and what it tells, which goes to the docs group, but the structure, which the library
+//! keeps too, and its commands.
+use super::{Cmd, Navigation, Out, library, tree};
 use crate::core::shared;
-use std::path::Path;
+use crate::core::shared::field_msg::FieldMsg;
 use std::time::Instant;
 
 /// A key or a paste in the name filter of the tree, as its message.
@@ -16,24 +15,7 @@ pub(super) fn field_of_tree(msg: FieldMsg) -> tree::Msg {
     }
 }
 
-/// A message of the file tree at the time `at` of the message of the root, with what it tells: the
-/// tree takes the instant (MSG-3).
-pub(super) fn tree_update(docs: &mut Docs, msg: tree::Msg, at: shared::At) -> Vec<Out> {
-    docs.tree_update(msg, at)
-}
-
-impl Docs {
-    /// What the screen draws of the file tree (VIEW-1): the view of the tree.
-    pub fn tree_view(&self) -> tree::View<'_> {
-        self.tree.view()
-    }
-
-    /// The name of the base of the checkout `dir`: the chosen one, else the one that git counted
-    /// from last for it (FILES-96, FILES-97).
-    pub fn base_name(&self, dir: &Path) -> Option<String> {
-        self.tree.base_name(dir)
-    }
-
+impl Navigation {
     /// The open document, as the tree takes it: its path, its path from the root of the
     /// repository, and its place in the repository when it is a file of a worktree.
     fn open(&self) -> Option<tree::Open> {
@@ -46,9 +28,9 @@ impl Docs {
     }
 
     /// A message of the file tree at the time `now`, after the open document and the notes of the
-    /// library; what it tells goes to the root, but the structure, which the library keeps too,
-    /// and its commands (COMP-7).
-    fn tree_update(&mut self, msg: tree::Msg, at: shared::At) -> Vec<Out> {
+    /// library; what it tells goes to the docs group, but the structure, which the library keeps
+    /// too, and its commands (COMP-7).
+    pub(super) fn tree_update(&mut self, msg: tree::Msg, at: shared::At) -> Vec<Out> {
         self.give_tree(at.instant);
         let outs = self.tree.update(msg, at.instant);
         outs.into_iter()
@@ -56,16 +38,13 @@ impl Docs {
             .collect()
     }
 
-    /// What the tree tells: a command goes on as a command of the group, what a key did in its
-    /// filter as the words of a field, the structure to the library, and the rest to the root.
+    /// What the tree tells: a command goes on as a command of the group, the structure to the
+    /// library, and the rest to the docs group.
     fn tree_said(&mut self, out: tree::Out, at: shared::At) -> Vec<Out> {
-        use crate::core::docs::tree::Out as TreeOut;
+        use crate::core::docs::navigation::tree::Out as TreeOut;
         match out {
             TreeOut::Do(ask) => vec![Out::Do(Cmd::Tree(ask))],
-            TreeOut::Typed(typed) => vec![Out::Typed(typed)],
-            TreeOut::Structure(read) => {
-                super::library_feed::update(self, library::Msg::Structure(read), at)
-            }
+            TreeOut::Structure(read) => self.library_update(library::Msg::Structure(read), at),
             out @ (TreeOut::Changed
             | TreeOut::BaseSet { .. }
             | TreeOut::View(_)
@@ -83,7 +62,8 @@ impl Docs {
             | TreeOut::Structured
             | TreeOut::Fill
             | TreeOut::Toggle
-            | TreeOut::Shown) => vec![Out::Tree(out)],
+            | TreeOut::Shown
+            | TreeOut::Typed(_)) => vec![Out::Tree(out)],
         }
     }
 

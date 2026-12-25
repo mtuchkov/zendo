@@ -13,8 +13,8 @@ use crate::core::app::{
     Task, ViewMsg, chat, cmd, events, field_keys, files, files_apply, info, jumps, modes,
     note_tabs, pointer, selection, version,
 };
-use crate::core::docs::FieldAt;
 use crate::core::screen::look;
+use crate::core::shared::field_msg::FieldAt;
 use crate::core::shared::find_io::FromCode;
 use crate::core::shared::find_rules::FindRules;
 use crate::core::shared::lsp::client::Symbol;

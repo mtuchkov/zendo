@@ -19,7 +19,7 @@ impl Docs {
 
     /// The note pane shows a large document: the read view is of the current document.
     pub fn large_shows(&self) -> bool {
-        self.library
+        self.navigation
             .current()
             .is_some_and(|path| self.large.shows(path))
     }

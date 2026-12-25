@@ -1,14 +1,16 @@
 //! The docs group without the root (COMP-4, COMP-7).
-use super::{Docs, FieldAt, FieldMsg, Msg, News, Out};
+use super::{Docs, Msg, News, Out};
 use crate::core::app::Mode;
 use crate::core::docs::editor::{Annotated, DocumentChange, read};
-use crate::core::docs::find::FindItem;
 use crate::core::docs::large::Cmd as LargeCmd;
-use crate::core::docs::library::{Msg as FilesMsg, Out as Effect};
+use crate::core::docs::navigation::find::FindItem;
+use crate::core::docs::navigation::library::{Msg as FilesMsg, Out as Effect};
+use crate::core::docs::navigation::{find, library, tree as core_tree};
 use crate::core::docs::storage::{self, conflicts, logs, writes};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, TreePlain, WorkPlain};
-use crate::core::docs::{editor, find, library, tree as core_tree, work};
+use crate::core::docs::{editor, navigation, work};
 use crate::core::shared::disk::{Seen, Stamp, StructureNow};
+use crate::core::shared::field_msg::{FieldAt, FieldMsg};
 use crate::core::shared::file_op::Follow;
 use crate::core::shared::find_grep;
 use crate::core::shared::note::Note;
@@ -29,13 +31,28 @@ use std::time::{Duration, SystemTime};
 use zendo_test_support::testing;
 use zendo_test_support::testing::files;
 
+/// The message of the library, through the navigation group.
+fn to_library(msg: FilesMsg) -> Msg {
+    Msg::Navigation(navigation::Msg::Library(msg))
+}
+
+/// The message of the file tree, through the navigation group.
+fn to_tree(msg: core_tree::Msg) -> Msg {
+    Msg::Navigation(navigation::Msg::Tree(msg))
+}
+
+/// The message of the find panel, through the navigation group.
+fn to_find(msg: find::Msg) -> Msg {
+    Msg::Navigation(navigation::Msg::Find(msg))
+}
+
 fn note(path: &str, body: &str) -> Note {
     Note::of(Path::new(path), body.to_string(), testing::clock().1)
 }
 
 /// The ticket of the load that the library asked for.
 fn load(d: &mut Docs) -> app::Ticket {
-    let outs = d.update(Msg::Library(FilesMsg::Reload), times::now());
+    let outs = d.update(to_library(FilesMsg::Reload), times::now());
     outs.into_iter()
         .find_map(|o| {
             if let Out::Do(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) = o {
@@ -55,7 +72,7 @@ fn a_load_keeps_the_text_that_waits_for_its_write() {
     let path = PathBuf::from("/r/docs/notes/a.md");
     let first = load(&mut d);
     let out = d.update(
-        Msg::Library(FilesMsg::Loaded {
+        to_library(FilesMsg::Loaded {
             ticket: first,
             notes: vec![note("/r/docs/notes/a.md", "mine")],
             gone: vec![],
@@ -76,7 +93,7 @@ fn a_load_keeps_the_text_that_waits_for_its_write() {
     );
     let second = load(&mut d);
     let old = d.update(
-        Msg::Library(FilesMsg::Loaded {
+        to_library(FilesMsg::Loaded {
             ticket: first,
             notes: vec![],
             gone: vec![],
@@ -88,7 +105,7 @@ fn a_load_keeps_the_text_that_waits_for_its_write() {
     );
     assert!(old.is_empty(), "an older load");
     d.update(
-        Msg::Library(FilesMsg::Loaded {
+        to_library(FilesMsg::Loaded {
             ticket: second,
             notes: vec![note("/r/docs/notes/a.md", "disk")],
             gone: vec![],
@@ -99,7 +116,7 @@ fn a_load_keeps_the_text_that_waits_for_its_write() {
         times::now(),
     );
     assert_eq!(
-        d.library.notes()[0].body(),
+        d.navigation.notes()[0].body(),
         "mine",
         "the write of the model waits"
     );
@@ -149,7 +166,7 @@ fn a_change_outside_reaches_the_editor() {
     editor::update(&mut d.writer, editor::Msg::Mode(Mode::Write), times::now());
     let ticket = load(&mut d);
     d.update(
-        Msg::Library(FilesMsg::Loaded {
+        to_library(FilesMsg::Loaded {
             ticket,
             notes: vec![note("/r/docs/notes/a.md", "one\n")],
             gone: vec![],
@@ -187,8 +204,8 @@ fn a_change_outside_reaches_the_editor() {
 fn the_date_of_today_reaches_the_library() {
     let mut d = Docs::default();
     let day = chrono::NaiveDate::from_ymd_opt(2030, 1, 2).expect("a date");
-    d.update(Msg::Library(FilesMsg::Today), times::noon(day));
-    assert_eq!(d.library.today(), day);
+    d.update(to_library(FilesMsg::Today), times::noon(day));
+    assert_eq!(d.navigation.today(), day);
 }
 
 // WRITE-13, WRITE-2 (S71-8, S71-13): the base of a write is the text of the file with its new
@@ -199,7 +216,7 @@ fn a_write_holds_the_whole_text_of_its_file() {
     let path = PathBuf::from("/r/docs/notes/a.md");
     let ticket = load(&mut d);
     d.update(
-        Msg::Library(FilesMsg::Loaded {
+        to_library(FilesMsg::Loaded {
             ticket,
             notes: vec![note("/r/docs/notes/a.md", "a\n\n")],
             gone: vec![],
@@ -252,7 +269,7 @@ fn the_merge_of_a_change_from_outside_keeps_its_base() {
     editor::update(&mut d.writer, editor::Msg::Mode(Mode::Write), times::now());
     let ticket = load(&mut d);
     d.update(
-        Msg::Library(FilesMsg::Loaded {
+        to_library(FilesMsg::Loaded {
             ticket,
             notes: vec![note("/r/docs/notes/a.md", "one\n")],
             gone: vec![],
@@ -317,7 +334,7 @@ fn an_older_look_gives_the_conflicts_no_backups() {
             backups: [(path.clone(), stamp(bytes))].into(),
             ..Default::default()
         };
-        let outs = d.update(Msg::Library(FilesMsg::Seen(Box::new(seen))), times::now());
+        let outs = d.update(to_library(FilesMsg::Seen(Box::new(seen))), times::now());
         outs.iter().any(|o| matches!(o, Out::Do(super::Cmd::Conflicts(conflicts::Cmd::Look { path: p })) if *p == path))
     };
     assert!(
@@ -347,7 +364,7 @@ fn an_own_write_is_no_busy_read() {
                 .collect(),
             ..Default::default()
         };
-        let outs = d.update(Msg::Library(FilesMsg::Seen(Box::new(seen))), times::now());
+        let outs = d.update(to_library(FilesMsg::Seen(Box::new(seen))), times::now());
         outs.iter()
             .any(|o| matches!(o, Out::Library(Effect::Seen(c)) if c.notes))
     };
@@ -362,7 +379,7 @@ fn an_own_write_is_no_busy_read() {
     );
     let ticket = load(&mut d);
     d.update(
-        Msg::Library(FilesMsg::Loaded {
+        to_library(FilesMsg::Loaded {
             ticket,
             notes: vec![note("/r/docs/notes/a.md", "disk")],
             gone: vec![],
@@ -445,7 +462,7 @@ fn the_loads_of_the_writes_go_with_the_writes() {
 fn load_with(d: &mut Docs, gone: Vec<PathBuf>, busy: Vec<PathBuf>) -> Vec<Out> {
     let ticket = load(d);
     d.update(
-        Msg::Library(FilesMsg::Loaded {
+        to_library(FilesMsg::Loaded {
             ticket,
             notes: vec![],
             gone,
@@ -541,7 +558,7 @@ fn a_new_note_of_a_failed_write_is_not_gone() {
     );
     let ticket = load(&mut d);
     d.update(
-        Msg::Library(FilesMsg::Loaded {
+        to_library(FilesMsg::Loaded {
             ticket,
             notes: vec![],
             gone: vec![],
@@ -622,7 +639,7 @@ fn each_write_is_built_in_one_place() {
     let files = [
         "docs/mod.rs",
         "docs/backups.rs",
-        "docs/loads.rs",
+        "docs/navigation_feed.rs",
         "docs/storage/saves.rs",
     ];
     let built: Vec<(&str, usize)> = files
@@ -642,7 +659,7 @@ fn each_write_is_built_in_one_place() {
         [
             ("docs/mod.rs", 0),
             ("docs/backups.rs", 0),
-            ("docs/loads.rs", 0),
+            ("docs/navigation_feed.rs", 0),
             ("docs/storage/saves.rs", 1)
         ]
     );
@@ -664,7 +681,7 @@ fn each_write_is_built_in_one_place() {
         [
             ("docs/mod.rs", 0),
             ("docs/backups.rs", 0),
-            ("docs/loads.rs", 1),
+            ("docs/navigation_feed.rs", 1),
             ("docs/storage/saves.rs", 0)
         ]
     );
@@ -702,7 +719,7 @@ fn a_load_looks_at_the_files_of_failed_writes() {
         ))),
         times::now(),
     );
-    let outs = d.update(Msg::Library(FilesMsg::Reload), times::now());
+    let outs = d.update(to_library(FilesMsg::Reload), times::now());
     let extra = outs
         .into_iter()
         .find_map(|o| {
@@ -765,7 +782,7 @@ fn a_load_that_cannot_look_keeps_the_mark_of_a_failed_write() {
     load_with(&mut d, vec![path.clone()], vec![]);
     let ticket = load(&mut d);
     d.update(
-        Msg::Library(FilesMsg::Loaded {
+        to_library(FilesMsg::Loaded {
             ticket,
             notes: vec![note("/r/docs/other/c.md", "theirs\n")],
             gone: vec![],
@@ -818,7 +835,7 @@ fn a_written_text_ends_the_writes_asked_before_it() {
 
 /// The documents of the load `ticket` with no write that waits and no busy read.
 fn loaded_msg(ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf>) -> Msg {
-    Msg::Library(FilesMsg::Loaded {
+    to_library(FilesMsg::Loaded {
         ticket,
         notes,
         gone,
@@ -883,7 +900,7 @@ fn only_the_newest_load_marks_the_file_of_a_failed_write() {
 fn a_new_load_cancels_the_load_that_waits() {
     let mut d = Docs::default();
     let first = load(&mut d);
-    let outs = d.update(Msg::Library(FilesMsg::Reload), times::now());
+    let outs = d.update(to_library(FilesMsg::Reload), times::now());
     let cancelled: Vec<_> = outs
         .iter()
         .filter_map(|o| {
@@ -1592,7 +1609,9 @@ fn annotations_go_through_the_group(d: &mut Docs, at: chrono::DateTime<chrono::L
 // panel, and what it did goes up as the words of a field.
 #[test]
 fn the_commands_and_the_news_of_the_find_panel_go_through_the_group() {
-    use crate::core::docs::find::{Cmd as FindCmd, Msg as FindMsg, News as FindNews, WorkerCmd};
+    use crate::core::docs::navigation::find::{
+        Cmd as FindCmd, Msg as FindMsg, News as FindNews, WorkerCmd,
+    };
     let (mut d, at) = (Docs::default(), testing::clock().1);
     let open = FindMsg::Open {
         seed: String::new(),
@@ -1602,7 +1621,7 @@ fn the_commands_and_the_news_of_the_find_panel_go_through_the_group() {
         settings: ("/r/zendo-config.toml".into(), Default::default()),
         code: None,
     };
-    let opened = d.update(Msg::Find(open), times::now());
+    let opened = d.update(to_find(open), times::now());
     assert!(
         matches!(
             &opened[..],
@@ -1644,7 +1663,7 @@ fn the_commands_and_the_news_of_the_find_panel_go_through_the_group() {
 
 /// The list of the find panel asks for the titles and the preview through the group.
 fn listed_files_go_through_the_group(d: &mut Docs) {
-    use crate::core::docs::find::{Cmd as FindCmd, Msg as FindMsg};
+    use crate::core::docs::navigation::find::{Cmd as FindCmd, Msg as FindMsg};
     let item = FindItem {
         path: "/r/a.md".into(),
         title: "A".into(),
@@ -1653,14 +1672,14 @@ fn listed_files_go_through_the_group(d: &mut Docs) {
         path_hits: vec![],
     };
     d.update(
-        Msg::Find(FindMsg::Fit {
+        to_find(FindMsg::Fit {
             width: 80,
             height: 20,
         }),
         times::now(),
     );
     let listed = d.update(
-        Msg::Find(FindMsg::Listed {
+        to_find(FindMsg::Listed {
             counts: [0, 1, 0, 1],
             cut: [false; 4],
             items: vec![item],
@@ -1692,7 +1711,7 @@ fn group() -> Docs {
 fn a_command_of_the_tree_goes_up_as_a_command_of_the_group() {
     let mut d = group();
     let scan = d.update(
-        Msg::Tree(core_tree::Msg::Scan {
+        to_tree(core_tree::Msg::Scan {
             root: "/r".into(),
             notes: None,
             worktree: None,
@@ -1705,7 +1724,7 @@ fn a_command_of_the_tree_goes_up_as_a_command_of_the_group() {
         "{scan:?}"
     );
     let read = d.update(
-        Msg::Tree(core_tree::Msg::LoadStructure("/r".into())),
+        to_tree(core_tree::Msg::LoadStructure("/r".into())),
         times::now(),
     );
     assert!(
@@ -1730,7 +1749,7 @@ fn the_structure_of_the_tree_goes_to_the_library() {
         matches!(&said[..], [Out::Library(Effect::Flash(text)), Out::Tree(core_tree::Out::Structured)] if text.contains("does not parse")),
         "{said:?}"
     );
-    assert_eq!(d.library.structure_error(), Some("expected `]]`"));
+    assert_eq!(d.navigation.structure_error(), Some("expected `]]`"));
 }
 
 // FILES-58, FILES-69: the tree has the open document and the notes of the library: the Notes view
@@ -1749,7 +1768,7 @@ fn the_group_gives_the_tree_the_open_document_and_the_notes() {
     };
     let notes = vec![at("/r/docs/notes/a.md", 3), at("/r/docs/notes/b.md", 0)];
     d.update(
-        Msg::Library(FilesMsg::Loaded {
+        to_library(FilesMsg::Loaded {
             ticket,
             notes,
             gone: vec![],
@@ -1760,7 +1779,7 @@ fn the_group_gives_the_tree_the_open_document_and_the_notes() {
         times::now(),
     );
     d.update(
-        Msg::Tree(core_tree::Msg::ShowView(docs_tree::View::Notes)),
+        to_tree(core_tree::Msg::ShowView(docs_tree::View::Notes)),
         times::now(),
     );
     let view = d.tree_view();
@@ -1810,7 +1829,7 @@ fn each_child_takes_the_time_that_the_group_got() {
         at,
     );
     assert_eq!(
-        d.library
+        d.navigation
             .notes()
             .iter()
             .find(|n| n.path == path)
@@ -1818,7 +1837,7 @@ fn each_child_takes_the_time_that_the_group_got() {
         Some(at.local),
         "the write is of the local time"
     );
-    d.update(Msg::Tree(core_tree::Msg::NextView), at);
+    d.update(to_tree(core_tree::Msg::NextView), at);
     assert_eq!(
         d.tree_view().hint_until,
         Some(at.instant + Duration::from_millis(2500)),
@@ -1913,7 +1932,7 @@ fn the_news_of_the_library_goes_to_it_and_the_blocks_to_the_editor() {
     let mut d = group();
     let path = PathBuf::from("/r/code.rs");
     let asked = d.update(
-        Msg::Library(FilesMsg::Open { path: path.clone() }),
+        to_library(FilesMsg::Open { path: path.clone() }),
         times::now(),
     );
     let [Out::Library(Effect::Open { ticket, .. })] = &asked[..] else {
@@ -1922,7 +1941,7 @@ fn the_news_of_the_library_goes_to_it_and_the_blocks_to_the_editor() {
     let ticket = *ticket;
     let (wrap, visible) = (core_shared::Wrap::Prose(80), Visible::default());
     let ask = d.update(
-        Msg::Library(FilesMsg::Ask {
+        to_library(FilesMsg::Ask {
             ticket,
             path: path.clone(),
             text: None,
@@ -1961,7 +1980,7 @@ fn the_news_of_the_library_goes_to_it_and_the_blocks_to_the_editor() {
 #[test]
 fn a_command_of_the_library_names_the_task_of_its_ticket() {
     use crate::core::app::Task;
-    use crate::core::docs::library::Cmd as LibraryCmd;
+    use crate::core::docs::navigation::library::Cmd as LibraryCmd;
     let ticket = core_shared::Latest::<()>::default().start().0;
     let load = super::Cmd::Library(LibraryCmd::LoadNotes {
         ticket,
@@ -2169,7 +2188,7 @@ fn a_save_that_did_not_write_is_told_as_words_and_a_stay_by_the_group() {
 fn large_shown() -> (Docs, LargeCmd) {
     use crate::core::docs::large;
     let (mut d, path, at) = (group(), PathBuf::from("/r/big.md"), times::now());
-    let asked = d.update(Msg::Library(FilesMsg::Open { path: path.clone() }), at);
+    let asked = d.update(to_library(FilesMsg::Open { path: path.clone() }), at);
     let [Out::Library(Effect::Open { ticket, .. })] = &asked[..] else {
         panic!("an open: {asked:?}")
     };
@@ -2204,7 +2223,7 @@ fn large_shown() -> (Docs, LargeCmd) {
 fn a_large_file_that_opens_shows_in_the_view_of_the_group() {
     use crate::core::docs::large;
     let (mut d, path, at) = (group(), PathBuf::from("/r/big.md"), times::now());
-    let asked = d.update(Msg::Library(FilesMsg::Open { path: path.clone() }), at);
+    let asked = d.update(to_library(FilesMsg::Open { path: path.clone() }), at);
     let [Out::Library(Effect::Open { ticket, .. })] = &asked[..] else {
         panic!("an open: {asked:?}")
     };
@@ -2387,7 +2406,7 @@ fn a_look_that_saw_the_notes_change_loads_them_again() {
             notes: (notes, Some(SystemTime::UNIX_EPOCH)),
             ..Default::default()
         };
-        d.update(Msg::Library(FilesMsg::Seen(Box::new(seen))), times::now())
+        d.update(to_library(FilesMsg::Seen(Box::new(seen))), times::now())
     };
     let load_at = |outs: &[Out]| {
         outs.iter().position(|o| {
@@ -2437,7 +2456,7 @@ fn with_code_open() -> (Docs, PathBuf) {
     let mut d = group();
     let path = PathBuf::from("/r/code.rs");
     let asked = d.update(
-        Msg::Library(FilesMsg::Open { path: path.clone() }),
+        to_library(FilesMsg::Open { path: path.clone() }),
         times::now(),
     );
     let [Out::Library(Effect::Open { ticket, .. })] = &asked[..] else {
@@ -2451,7 +2470,7 @@ fn with_code_open() -> (Docs, PathBuf) {
         wrap: core_shared::Wrap::Prose(80),
         visible: Visible::default(),
     };
-    d.update(Msg::Library(ask), times::now());
+    d.update(to_library(ask), times::now());
     let opened = library::News::Opened {
         ticket,
         path: path.clone(),

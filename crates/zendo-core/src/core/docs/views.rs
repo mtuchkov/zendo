@@ -4,7 +4,7 @@ use super::Docs;
 use crate::core::docs::editor::Writer;
 #[cfg(any(test, feature = "testing"))]
 use crate::core::docs::large;
-use crate::core::docs::{find, work};
+use crate::core::docs::work;
 use crate::core::shared::backup::QuestionView;
 use std::path::{Path, PathBuf};
 
@@ -13,12 +13,7 @@ impl Docs {
     /// of the root read it.
     #[cfg(test)]
     pub(in crate::core) fn writes_when_open(&self) -> bool {
-        self.library.writes_when_open()
-    }
-
-    /// What the screen draws of the find panel (FIND-1): the view of the panel.
-    pub fn find_view(&self) -> find::View<'_> {
-        self.find.view()
+        self.navigation.writes_when_open()
     }
 
     /// The note pane and the float: the unit tests of the pillar read the model.
@@ -101,6 +96,6 @@ impl Docs {
     pub(in crate::core) fn large_view(&self) -> Option<&large::View> {
         self.large
             .shown()
-            .filter(|view| self.library.current().map(PathBuf::as_path) == Some(view.path()))
+            .filter(|view| self.navigation.current().map(PathBuf::as_path) == Some(view.path()))
     }
 }

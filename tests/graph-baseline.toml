@@ -15,7 +15,7 @@
 # seam and of the queries, but a model that a query gives) does not count (CORE-3), nor a call
 # into `core::app::query` while each of its functions is a query of `&App` and the module has no
 # constant and no static: the door through which the runtime reads the model.
-graph_cross_edges = 1199
+graph_cross_edges = 1198
 
 # The same between two different components of src/core, without `shared` (COMP-2). An edge by which
 # a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model of the
@@ -91,7 +91,7 @@ graph_decisions_outside_owner = 233
 # `Stamp`) and a path inside a macro of the program (#251: the `owned!` routes of `sink`). A ratchet
 # with no goal of 0 (decision D1 of the plan of real boundaries, 2026-12-23): the number only goes
 # down, when the platform depends on traits or plain types that it owns.
-graph_platform_to_pillar = 118
+graph_platform_to_pillar = 117
 
 # The models (a type with an `update`) and the decisions (graph_decisions_outside_owner: a function
 # that gives or builds a message) of src/core/shared (PILLAR-6). Strict at 0.

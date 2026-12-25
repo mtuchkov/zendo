@@ -1,14 +1,12 @@
 //! The messages of the find panel and its `update` (COMP-1, COMP-5): the keys and the answers of
 //! the runtime change the panel, and what it asks goes to its parent as an `Out` (COMP-3).
 use super::symbols::Msg as SymbolsMsg;
-use super::{Cmd, Find, FindItem, FindMode};
-use crate::core::shared::Ticket;
+use super::{Find, FindItem, FindMode};
 use crate::core::shared::agent_env::Sources;
-pub use crate::core::shared::find_io::News;
+pub use crate::core::shared::find_io::{News, Out};
 use crate::core::shared::find_rules::FindRules;
 use crate::core::shared::lsp::client::Symbol;
 use crate::keys::KeyEvent;
-use crate::text::field::Typed;
 use std::path::PathBuf;
 
 pub use crate::core::shared::find_io::FromCode;
@@ -114,44 +112,6 @@ pub enum Msg {
     },
     /// A paste into the query (TEXT-3).
     Paste(String),
-}
-
-/// What the find panel tells its parent.
-#[derive(Clone, Debug)]
-pub enum Out {
-    /// A command for the runtime: for the worker, a read of the titles of files, or the read of
-    /// the file of the preview with the rows of a screen around the line of the match.
-    Do(Cmd),
-    /// Make the list of the mode again.
-    List,
-    /// The screen under the panel comes back (FIND-12).
-    Back,
-    /// The read of the preview with this ticket is old: a newer one replaced it, or the panel
-    /// closed (TICKET-6, TICKET-7).
-    Cancel(Ticket),
-    /// `path` is the most recent file (FIND-4).
-    Recent(PathBuf),
-    /// What a key did in the query.
-    Typed(Typed),
-    /// Ask the server of `from` for the symbols of the project for `query`, with the dependencies
-    /// where `deps`; an empty query asks nothing (NAV-29, NAV-37).
-    Symbols {
-        query: String,
-        deps: bool,
-        from: PathBuf,
-    },
-    /// Ask the agent the question `0` about all notes (FIND-41).
-    Ask(String),
-    /// Open the file `path` in the note pane, at the line of its match (FIND-11).
-    Open { path: PathBuf, line: Option<usize> },
-    /// Open the place of the symbol (NAV-29, NAV-36).
-    OpenSymbol(Symbol),
-    /// The query line took the key: it names what code found and takes no text (NAV-29).
-    Took,
-    /// Code opened the panel in another agent session than the active one (NAV-7).
-    Left,
-    /// Open the panel, as `alt-/` opens it (FIND-1).
-    Show,
 }
 
 impl Find {

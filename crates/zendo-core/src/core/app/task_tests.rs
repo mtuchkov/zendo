@@ -168,13 +168,14 @@ fn head_cancels(app: &mut App) {
 fn peek_cancels(app: &mut App) {
     use crate::core::app::Commands;
     use crate::core::shared::Other;
+    use crate::core::shared::library_io::Out as LibraryOut;
     with_a_note(app);
     let mut cmds = Commands::default();
     let held = app_library::ask(app, &mut cmds, docs::Msg::library_peek_hold(Other::Main));
     let read = held
         .into_iter()
         .find_map(|e| {
-            if let docs::LibraryOut::Peek { ticket, .. } = e {
+            if let LibraryOut::Peek { ticket, .. } = e {
                 Some(ticket)
             } else {
                 None

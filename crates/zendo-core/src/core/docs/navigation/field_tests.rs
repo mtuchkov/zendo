@@ -1,7 +1,7 @@
-//! The keys and the pastes of the one-line fields of the docs group (TEXT-1, TEXT-3), alone
+//! The keys and the pastes of the one-line fields of the navigation group (TEXT-1, TEXT-3), alone
 //! (COMP-4).
-use super::{FieldAt, FieldMsg};
-use crate::core::docs::Msg;
+use crate::core::docs::navigation::Msg;
+use crate::core::shared::field_msg::{FieldAt, FieldMsg};
 use std::path::PathBuf;
 
 /// The debug text of a message: `Msg` has no equality.

@@ -5,7 +5,6 @@ use crate::core::docs::Msg;
 use crate::core::docs::tabs;
 use crate::core::docs::tabs::SessionMsg;
 use crate::core::docs::tabs::saved;
-use crate::core::docs::tabs::whose;
 use crate::core::shared::state::LastDoc;
 use crate::core::shared::tab_row::Files;
 use std::collections::{BTreeMap, BTreeSet};
@@ -81,7 +80,7 @@ impl Msg {
     /// The tabs of agent session `session` show the files `files` now: a question whose files
     /// they are, unless the latest one named them (TABS-21, TABS-22).
     pub fn tabs_follow(session: usize, files: Files) -> Msg {
-        of(session, SessionMsg::Whose(whose::Msg::Follow(files)))
+        Msg::Tabs(tabs::Msg::follow(session, files))
     }
 
     /// The note pane shows the document `path` of agent session `session`; `own_tab` while the

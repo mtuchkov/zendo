@@ -1,10 +1,11 @@
 //! What the docs group gives the storage group and takes from it (COMP-3, COMP-7): its messages,
 //! with what the library and the editors know as facts, and what it asks of them, which the group
 //! gives to them; the rest goes to the root as the outs of the group.
-use super::{Cmd, Docs, Msg, Out, editor, library, loads, storage};
+use super::{Cmd, Docs, Msg, Out, editor, loads, navigation, storage};
 use crate::core::app;
 use crate::core::shared::At;
 use crate::core::shared::file_op::FileOp;
+use crate::core::shared::library_io::Out as LibraryOut;
 use std::path::PathBuf;
 
 impl Docs {
@@ -22,9 +23,7 @@ impl Docs {
         use storage::Out as Said;
         match out {
             Said::HasText { path, body } => {
-                self.library
-                    .update(library::Msg::HasText { path, body }, at);
-                Vec::new()
+                self.navigation_update(navigation::Msg::HasText { path, body }, at)
             }
             Said::Rebase { path, text } => self.give_editor(editor::Msg::Rebase { path, text }, at),
             Said::External { path, text } => {
@@ -36,12 +35,7 @@ impl Docs {
                 let (log, text) = (kept.log, kept.text);
                 self.update(Msg::Editor(editor::Msg::Resume { log, text }), at)
             }
-            Said::Reload => self
-                .library
-                .update(library::Msg::Reload, at)
-                .into_iter()
-                .flat_map(|effect| loads::said(self, effect))
-                .collect(),
+            Said::Reload => self.navigation_update(navigation::Msg::LoadAgain, at),
             Said::KeepBoth { path, own, chosen } => self.keep_both(path, own, chosen, at),
             Said::Chose {
                 path,
@@ -57,17 +51,28 @@ impl Docs {
                 };
                 self.storage_update(chosen, at)
             }
-            Said::Retry { path, body } => loads::save(self, (path, body, false), at),
+            Said::Retry { path, body } => {
+                let new = false;
+                self.storage_update(storage::Msg::Save { path, body, new }, at)
+            }
             Said::Base {
                 path,
                 body,
                 new,
                 names,
-            } => loads::save_on(self, (path, body, new), &names, at),
+            } => {
+                let base = navigation::Msg::SaveBase {
+                    path,
+                    body,
+                    new,
+                    names,
+                };
+                self.navigation_update(base, at)
+            }
             // A load that may have read the file before the write: the documents load again first,
             // after the write in the ordered lane (WRITE-31, S75-4).
             Said::Old(news) => {
-                let loads = self.update(Msg::Library(library::Msg::Reload), at);
+                let loads = self.navigation_update(navigation::Msg::library_reload(), at);
                 let told = loads::writes_news(self, news, at);
                 loads.into_iter().chain(told).collect()
             }
@@ -90,9 +95,7 @@ impl Docs {
         };
         self.give_editor(take, at);
         let body = text.into();
-        self.library
-            .update(library::Msg::HasText { path, body }, at);
-        Vec::new()
+        self.navigation_update(navigation::Msg::HasText { path, body }, at)
     }
 
     /// The text of zendo `own` meets the file `path`: the storage group keeps it beside the file,
@@ -105,7 +108,7 @@ impl Docs {
         chosen: bool,
         at: At,
     ) -> Vec<Out> {
-        let disk = self.library.body_of(&path).map(str::to_string);
+        let disk = self.navigation.body_of(&path).map(str::to_string);
         let keep = storage::Msg::Keep {
             path,
             own,
@@ -141,7 +144,7 @@ fn to_root(out: storage::Out) -> Vec<Out> {
             done: None,
         }))],
         Said::Ask(ask) => vec![Out::Do(Cmd::Conflicts(ask))],
-        Said::Flash(words) => vec![Out::Library(library::Out::Flash(words))],
+        Said::Flash(words) => vec![Out::Library(LibraryOut::Flash(words))],
         Said::BackupFailed(path) => vec![Out::BackupFailed(path)],
         Said::Stays(words) => vec![Out::Flash(words), Out::Stays],
         Said::Logs(text) => vec![Out::Logs(text)],

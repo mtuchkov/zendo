@@ -55,9 +55,9 @@ impl Docs {
     fn loaded_into_editors(&mut self, at: core_shared::At) -> Vec<Out> {
         let docs = self.writer.written_docs().into_iter();
         let docs = docs.filter_map(|path| {
-            let text = self.library.text_of(&path)?;
+            let text = self.navigation.text_of(&path)?;
             let unsaved = self.writer.unsaved_of(&path);
-            let disk = self.library.body_of(&path).map(str::to_string);
+            let disk = self.navigation.body_of(&path).map(str::to_string);
             Some(storage::Loaded {
                 path,
                 text,

@@ -303,7 +303,7 @@ fn a_child_in_the_flat_layout_with_models_is_a_group() {
     assert!(want(&["comments", "hover", "occ"]).is_subset(&kids("nav")));
     assert!(want(&["peek"]).is_subset(&kids("library")));
     assert!(want(&["whose"]).is_subset(&kids("tabs")));
-    assert_eq!(module_of("peek"), ["docs", "library", "peek"]);
+    assert_eq!(module_of("peek"), ["docs", "navigation", "library", "peek"]);
 }
 
 // COMP-1 (#363): in either layout, a visible module of a group that defines a model is a child

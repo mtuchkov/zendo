@@ -14,6 +14,7 @@ use crate::core::shared::file_op;
 use crate::core::shared::find_io;
 use crate::core::shared::find_io::WorkerCmd;
 use crate::core::shared::library_io;
+use crate::core::shared::library_io::Out as LibraryOut;
 use crate::core::shared::note::Note;
 use crate::core::shared::read_place;
 use crate::core::shared::state;
@@ -364,7 +365,7 @@ fn a_file_whose_backup_waits_takes_no_move_and_no_delete() {
     library_said::library_said(
         &mut app,
         &mut cmds,
-        docs::LibraryOut::File(FileOp::Delete { path: path.clone() }),
+        LibraryOut::File(FileOp::Delete { path: path.clone() }),
     );
     let commands = step::finish(&mut app, mem::take(&mut cmds));
     assert!(
@@ -1051,7 +1052,7 @@ fn a_delete_of_a_note_whose_move_waits_waits_for_it() {
         library_said::library_said(
             app,
             &mut cmds,
-            docs::LibraryOut::File(FileOp::Delete { path: c.clone() }),
+            LibraryOut::File(FileOp::Delete { path: c.clone() }),
         );
         step::finish(app, cmds)
             .iter()
@@ -1091,7 +1092,7 @@ fn moving_twice(a: &Path, b: &Path, c: &Path) -> App {
 /// The tree asks for `op`: whether it goes to the runtime.
 fn goes(app: &mut App, op: FileOp) -> bool {
     let mut cmds = app::Commands::default();
-    library_said::library_said(app, &mut cmds, docs::LibraryOut::File(op));
+    library_said::library_said(app, &mut cmds, LibraryOut::File(op));
     step::finish(app, cmds)
         .iter()
         .any(|cmd| matches!(cmd, Cmd::File(_)))

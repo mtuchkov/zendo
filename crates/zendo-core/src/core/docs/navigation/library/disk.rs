@@ -35,7 +35,7 @@ impl Library {
                 self.structure = Some(s);
                 self.structure_error = None;
                 if now.issues > 0 {
-                    said = Out::flash(format!(
+                    said = super::out::flash(format!(
                         "{}: {} thing(s) zendo does not understand · zendo doctor --fix",
                         Structure::FILE,
                         now.issues
@@ -44,7 +44,7 @@ impl Library {
             }
             Some(Err(e)) => {
                 self.structure_error = Some(e.lines().next().unwrap_or("").to_string());
-                said = Out::flash(Self::does_not_parse());
+                said = super::out::flash(Self::does_not_parse());
             }
             None => {
                 self.structure = None;

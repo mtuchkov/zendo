@@ -1,11 +1,15 @@
 //! What the docs group tells the root, and the outs of its children that become its own.
 use super::Cmd;
-use crate::core::docs::{editor, find, library, link_open, tree, work};
+use crate::core::docs::{editor, work};
 use crate::core::shared::AfterWrite;
+use crate::core::shared::find_io::Out as FindOut;
+use crate::core::shared::library_io::Out as LibraryOut;
+use crate::core::shared::link_ask::NoLink;
 use crate::core::shared::lsp::client::Symbol;
 use crate::core::shared::own_text::OwnText;
 use crate::core::shared::saved_tabs::Visit;
 use crate::core::shared::state::LastDoc;
+use crate::core::shared::tree_io::Out as TreeOut;
 use crate::core::{app, shared as core_shared};
 use crate::text::field::Typed;
 use std::path::PathBuf;
@@ -15,7 +19,7 @@ use std::path::PathBuf;
 pub enum Out {
     /// What the library tells: a flash, a file op, a file that went or moved, the open that
     /// shows (COMP-3).
-    Library(library::Out),
+    Library(LibraryOut),
     /// What the editor and its read view tell (COMP-3).
     Editor(editor::Out),
     /// Make the list of the mode of the find panel again.
@@ -47,7 +51,7 @@ pub enum Out {
     /// Open the find panel, as `alt-/` opens it (FIND-1).
     FindShow,
     /// What the file tree tells (COMP-3).
-    Tree(tree::Out),
+    Tree(TreeOut),
     /// The delta pane is open, or closed.
     DeltaOpen(bool),
     /// A command of the delta: it goes with the commands of the root, in the order of the step.
@@ -158,7 +162,7 @@ pub enum Out {
     /// The file of a link opens at its line (LINK-2).
     LinkFile(PathBuf, Option<u32>),
     /// No target of the link is there: the key does what it did before (LINK-8).
-    NoLink(link_open::NoLink),
+    NoLink(NoLink),
 }
 
 impl Out {
@@ -210,20 +214,20 @@ pub(super) fn work_said(out: work::Out) -> Out {
 
 /// What the find panel tells: a command goes on as a command of the group, and what a key did in
 /// its query as the words of a field.
-pub(super) fn find_said(out: find::Out) -> Out {
+pub(super) fn find_said(out: FindOut) -> Out {
     match out {
-        find::Out::Do(ask) => Out::Do(Cmd::Find(ask)),
-        find::Out::Typed(typed) => Out::Typed(typed),
-        find::Out::List => Out::FindList,
-        find::Out::Back => Out::FindBack,
-        find::Out::Cancel(ticket) => Out::FindCancel(ticket),
-        find::Out::Recent(path) => Out::Recent(path),
-        find::Out::Symbols { query, deps, from } => Out::Symbols { query, deps, from },
-        find::Out::Ask(question) => Out::AskAll(question),
-        find::Out::Open { path, line } => Out::OpenFound { path, line },
-        find::Out::OpenSymbol(symbol) => Out::OpenSymbol(symbol),
-        find::Out::Took => Out::FindTook,
-        find::Out::Left => Out::FindLeft,
-        find::Out::Show => Out::FindShow,
+        FindOut::Do(ask) => Out::Do(Cmd::Find(ask)),
+        FindOut::Typed(typed) => Out::Typed(typed),
+        FindOut::List => Out::FindList,
+        FindOut::Back => Out::FindBack,
+        FindOut::Cancel(ticket) => Out::FindCancel(ticket),
+        FindOut::Recent(path) => Out::Recent(path),
+        FindOut::Symbols { query, deps, from } => Out::Symbols { query, deps, from },
+        FindOut::Ask(question) => Out::AskAll(question),
+        FindOut::Open { path, line } => Out::OpenFound { path, line },
+        FindOut::OpenSymbol(symbol) => Out::OpenSymbol(symbol),
+        FindOut::Took => Out::FindTook,
+        FindOut::Left => Out::FindLeft,
+        FindOut::Show => Out::FindShow,
     }
 }

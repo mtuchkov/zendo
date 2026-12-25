@@ -1,10 +1,11 @@
 //! The base window and the search of a link in the docs group, without the root (D-S6-1, COMP-4).
-use super::super::{Cmd, Docs, FieldMsg, Msg, Out};
+use super::{Cmd, Docs, Msg, Out};
 use crate::core::app::Task;
-use crate::core::docs::base_pick::{Answer, Cmd as BaseCmd, Found};
-use crate::core::docs::link_open::{Cmd as LinkCmd, News as LinkNews, Opening};
+use crate::core::docs::navigation::base_pick::{Answer, Cmd as BaseCmd, Found};
+use crate::core::docs::navigation::link_open::{Cmd as LinkCmd, News as LinkNews, Opening};
 use crate::core::shared::Ticket;
 use crate::core::shared::base_window::Stage;
+use crate::core::shared::field_msg::FieldMsg;
 use crate::core::shared::link_ask::NoLink;
 use crate::core::times;
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers, ListAct};
@@ -163,6 +164,35 @@ fn work_moves(d: &Docs) -> u64 {
     d.work().base_moves()
 }
 
+/// The user takes the branch `branch` as the base of the checkout `dir` in the base window: two
+/// clicks on the name of the view, the branches of git, `enter` on the branch, and the answer of
+/// git, which names its commit.
+fn take_base(d: &mut Docs, dir: &str, branch: &str) {
+    let label = || Some((PathBuf::from("/r"), PathBuf::from(dir)));
+    d.update(Msg::base_click(label()), times::now());
+    let outs = d.update(Msg::base_click(label()), times::now());
+    let ticket = outs
+        .iter()
+        .find_map(|o| match o {
+            Out::Do(Cmd::Base(BaseCmd::Branches { ticket, .. })) => Some(*ticket),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("the window asks git for the branches: {outs:?}"));
+    branches(d, ticket, &[branch]);
+    let key = KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE);
+    let enter = Msg::base_key(FieldMsg::Key { act: None, key }, Some(ListAct::Open), None);
+    let outs = d.update(enter, times::now());
+    let Some(BaseCmd::Check { dir, name, .. }) = outs.iter().find_map(|o| match o {
+        Out::Do(Cmd::Base(ask)) => Some(ask.clone()),
+        _ => None,
+    }) else {
+        panic!("the window asks git for the branch: {outs:?}")
+    };
+    let found = Found::Commit(format!("refs/heads/{branch}"));
+    let checked = Answer::Checked { dir, name, found };
+    d.update(Msg::News(checked.into()), times::now());
+}
+
 fn recap_check(d: &Docs) -> Option<Instant> {
     d.recap_next()
 }
@@ -183,29 +213,17 @@ fn a_new_base_refreshes_the_recap_and_the_delta_once() {
     );
     assert!(recap_check(&d).is_some());
     let moves = work_moves(&d);
-    d.set_base(
-        ".worktrees/1".into(),
-        "refs/heads/topic".into(),
-        times::now(),
-    );
+    take_base(&mut d, ".worktrees/1", "topic");
     assert_eq!(recap_check(&d), None, "the recap is made again");
     assert_eq!(work_moves(&d), moves + 1);
     d.update(
         Msg::library_recap(".worktrees/1".into(), None, "main".into()),
         times::now(),
     );
-    d.set_base(
-        ".worktrees/1".into(),
-        "refs/heads/topic".into(),
-        times::now(),
-    );
+    take_base(&mut d, ".worktrees/1", "topic");
     assert_eq!(work_moves(&d), moves + 1, "the same base: no new read");
     assert!(recap_check(&d).is_some(), "the same base: no new recap");
-    d.set_base(
-        ".worktrees/2".into(),
-        "refs/heads/topic".into(),
-        times::now(),
-    );
+    take_base(&mut d, ".worktrees/2", "topic");
     assert_eq!(
         work_moves(&d),
         moves + 2,
