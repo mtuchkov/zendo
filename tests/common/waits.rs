@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use std::{fs, thread};
 use tokio::time;
 use zendo::core::app::query;
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 /// The deadline of a wait of a test for another thread or process: far above its time, also on a
 /// loaded machine.

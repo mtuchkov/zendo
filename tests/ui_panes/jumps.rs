@@ -14,7 +14,7 @@ use zendo::core::shared::agent;
 use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 /// A repository of this test in a folder of its own, without what an earlier run left.
 fn scratch(name: &str) -> PathBuf {

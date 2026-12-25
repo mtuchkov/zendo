@@ -11,8 +11,8 @@ use std::path::PathBuf;
 
 use crate::keys::{KeyEvent, MouseEvent};
 
-use super::clock;
-use super::perform::{Context, perform};
+use super::platform::clock;
+use super::platform::perform::{Context, perform};
 use crate::core::app::{App, At, Cmd, Config, Msg, SafeCmd, fit, lsp, new, step, sub};
 use crate::core::screen::{pointer, rekey};
 use crate::core::shared::agent::Event;
@@ -29,7 +29,7 @@ use zendo_core::core::shared::session::TermCmd;
 pub struct Driver {
     app: App,
     pub(in crate::runtime) context: Context,
-    services: super::services::Services,
+    services: super::platform::services::Services,
     /// The messages of the services and of the commands that take long: the events of the
     /// agent, the answers of the light model.
     inbox: UnboundedReceiver<Msg>,
@@ -41,11 +41,11 @@ pub struct Driver {
     /// The time at which the input thread read the next input event, when a test gives it.
     read: Option<Instant>,
     /// The source of the board, which the driver steps at a tick.
-    board: super::sources::BoardEye,
+    board: super::platform::sources::BoardEye,
     /// The place in the journal of the board: the driver does each ask at once, as a batch.
     journal: perform_board::Cursor,
     /// The sources of the screens of the terminals that show.
-    ptys: super::sources::PtySubs,
+    ptys: super::platform::sources::PtySubs,
     /// What the terminal of the test has: its last frame, and its clipboard.
     pub(in crate::runtime) terminal: steps::Terminal,
     /// The commands of the messages of a test that the executor still works on (`send_waiting`).
@@ -78,7 +78,7 @@ impl Driver {
     /// `init` gives the first model, and each first command is done before this returns. No
     /// agent starts: a test starts it with its first question.
     pub fn new(config: Config) -> anyhow::Result<Self> {
-        Self::on_machine(config, super::machine())
+        Self::on_machine(config, super::platform::machine())
     }
 
     /// `new` on the machine `machine` of the test: its fonts and its message board, as a start
@@ -105,12 +105,12 @@ impl Driver {
             &config::settings_of(&user, &context.locks),
             machine,
             at,
-            super::app_identity(),
+            super::platform::app_identity(),
             false,
         );
         let (sink, inbox) = mpsc::unbounded_channel();
         let mut driver = Self {
-            services: super::services::Services::new(sink.clone(), context.locks.clone()),
+            services: super::platform::services::Services::new(sink.clone(), context.locks.clone()),
             app,
             context,
             inbox,

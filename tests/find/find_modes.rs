@@ -11,7 +11,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, info, overlays};
 use zendo::core::shared::find_mode::FindMode;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 const FILES: [(&str, &str); 4] = [
     ("docs/find.md", "# Find\n\nThe find panel.\n"),

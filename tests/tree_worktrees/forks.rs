@@ -19,7 +19,7 @@ use zendo::core::shared::session;
 use zendo::core::shared::session::TERMINALS;
 use zendo::core::{agent as core_agent, app as core_app};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 use zendo::setup::codex_trust;
 use zendo::text::session_ids as ids;
 use zendo::{board, mcp, runtime};

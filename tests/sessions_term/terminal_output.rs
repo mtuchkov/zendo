@@ -10,7 +10,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Item};
 use zendo::core::{agent, app};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 use zendo::text::terminal::shell;
 
 /// An app with `program` for the terminals, a home directory with `bashrc`, and the chat open.

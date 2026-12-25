@@ -10,7 +10,7 @@ use zendo::core::app::overlays::Overlay;
 use zendo::core::app::query;
 use zendo::core::shared::find_mode::FindMode;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 /// The screen of the tests: the list stands beside the preview.
 const SCREEN: (u16, u16) = (160, 40);

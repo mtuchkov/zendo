@@ -9,7 +9,7 @@ use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Item, Mode};
 use zendo::keys::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime;
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 /// A font folder with the Regular style of the fonts `with`.
 fn fonts(root: &Path, with: &[&str]) -> Vec<PathBuf> {

@@ -9,7 +9,7 @@ use zendo::core::app::query;
 use zendo::core::machine::version::{self, RELEASE_BUILD};
 use zendo::keys::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime;
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 fn with_newer(name: &str) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-17-a.md", "# A\n\nText.\n")]);

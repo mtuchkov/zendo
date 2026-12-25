@@ -19,7 +19,7 @@ use zendo::core::app::{FileOp, Focus, Mode};
 use zendo::core::{app as core_app, docs};
 use zendo::keys;
 use zendo::keys::{KeyCode, KeyEvent};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 use zendo::runtime::platform::clock;
 
 const A: &str = "docs/notes/2026-11-20-a.md";

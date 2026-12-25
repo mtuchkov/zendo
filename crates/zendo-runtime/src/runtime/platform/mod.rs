@@ -1,5 +1,5 @@
-//! The platform of the runtime, which belongs to no pillar (ADR 0045): the engine, the terminal,
-//! the test driver and the file layer. The handler of each pillar does its commands over it.
+//! The platform of the runtime, which belongs to no pillar (ADR 0045): the engine, the terminal
+//! and the file layer. The handler of each pillar does its commands over it.
 pub(super) mod abort;
 pub mod block_sum;
 pub mod budget;
@@ -7,9 +7,6 @@ pub(crate) mod clipboard;
 pub mod clock;
 pub mod digest;
 pub mod disk_look;
-pub(super) mod driver;
-pub(super) mod driver_msgs;
-pub(super) mod driver_screen;
 pub(super) mod executor;
 pub mod exit;
 pub(super) mod exit_words;
@@ -46,7 +43,6 @@ pub(crate) mod test_app;
 pub mod tty;
 pub(super) mod writer;
 
-pub use driver::Driver;
 pub use executor::{EXIT_LIMIT, Executor};
 
 /// A new identity of an app of this process, for `app::new::init`: no two apps get the same one.

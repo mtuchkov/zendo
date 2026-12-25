@@ -11,7 +11,7 @@ use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::keys::{Keymap, Pane};
 use zendo::runtime;
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 const NOTE: &str = "docs/notes/2026-11-17-text.md";
 

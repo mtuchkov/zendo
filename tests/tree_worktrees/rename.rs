@@ -14,7 +14,8 @@ use zendo::core::app::{Focus, Mode, SafeCmd};
 use zendo::keys::KeyCode;
 
 use zendo::core::{app as core_app, docs};
-use zendo::runtime::platform::{Driver as App, perform as runtime_perform};
+use zendo::runtime::Driver as App;
+use zendo::runtime::platform::perform as runtime_perform;
 
 const A: &str = "docs/notes/2026-11-20-a.md";
 const Z: &str = "docs/notes/2026-11-20-z.md";

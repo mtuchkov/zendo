@@ -14,7 +14,7 @@ use zendo::core::docs;
 use zendo::core::shared::read_place;
 use zendo::core::{agent, app as core_app};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 use zendo::setup::state::load as load_state;
 use zendo::text::terminal;
 

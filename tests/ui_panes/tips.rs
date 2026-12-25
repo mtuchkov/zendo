@@ -15,7 +15,7 @@ use zendo::core::media::music::Output;
 use zendo::core::screen::{status, tips};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 use zendo::setup::config::UserConfig;
 
 const TIP: &str = "If a key does not work for you, double-click it to change it.";

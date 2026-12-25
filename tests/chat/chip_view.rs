@@ -15,7 +15,7 @@ use zendo::core::shared::agent::Attachment;
 use zendo::core::ui::CHIP_DIM;
 use zendo::docs::delta;
 use zendo::keys::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 const A: &str = "docs/notes/a.md";
 const B: &str = "docs/notes/b.md";

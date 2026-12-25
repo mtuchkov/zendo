@@ -19,7 +19,7 @@ use zendo::core::app::{Cmd, Focus, Item, PasteInto, info};
 use zendo::core::shared::session::Command;
 use zendo::core::{agent, app as core_app};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 /// Ask in the chat of agent session `n` and wait until the turn ends.
 async fn ask(a: &mut App, n: usize, q: &str) {

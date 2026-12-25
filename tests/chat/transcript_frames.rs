@@ -15,7 +15,8 @@ use zendo::core::app::{At, Focus, Item, Msg, info};
 use zendo::core::shared::agent::Event;
 use zendo::keys::Pane;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use zendo::runtime::platform::{Driver as App, clock};
+use zendo::runtime::Driver as App;
+use zendo::runtime::platform::clock;
 use zendo::text::select::Region;
 
 fn rows(buf: &Buffer, w: u16, h: u16) -> Vec<String> {

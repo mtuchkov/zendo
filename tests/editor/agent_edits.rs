@@ -12,7 +12,7 @@ use zendo::core::app::{CHAT_KEY, Focus, Item, Mode, note_tabs};
 use zendo::core::docs;
 use zendo::core::shared::library_io;
 use zendo::keys::KeyCode;
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 use zendo::setup::state::load as load_state;
 
 const NOTE: &str = "docs/notes/2026-12-23-flow.md";

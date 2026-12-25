@@ -14,7 +14,7 @@ Written by `crates/zendo-checks/tests/governance/app_graph.rs` with `ZENDO_UPDAT
 | `graph_core_to_io` | 0 |
 | `graph_public_model_fields` | 130 |
 | `graph_decisions_outside_owner` | 217 |
-| `graph_platform_to_pillar` | 93 |
+| `graph_platform_to_pillar` | 67 |
 | `graph_shared_models_and_decisions` | 0 |
 | `graph_root_fan_out` | 28 |
 | `graph_pillar_loose_parts_agent` | 0 |
@@ -331,7 +331,7 @@ The 20 types with the largest fan-out.
 
 | Type | Fan-out | Fan-in | Instability |
 | --- | ---: | ---: | ---: |
-| `runtime::platform::driver::Driver` | 68 | 0 | 1.00 |
+| `runtime::driver::Driver` | 68 | 0 | 1.00 |
 | `core::agent::Agent` | 63 | 69 | 0.48 |
 | `core::docs::Docs` | 52 | 87 | 0.37 |
 | `core::docs::editing::editor::writer::Writer` | 48 | 4 | 0.92 |
@@ -774,6 +774,9 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `runtime::docs::range_read` | 0.00 | 0 | 11 | core/root: Msg; core/shared: Check, Check.block, Check.first, Check.stamp, Check.sums, Cmd, Failure, News, Stamp, Stamp.file, Stamp.len; runtime: Sum, runtime::docs::large_save::fn, runtime::docs::range_scan::fn, runtime::platform::abort::fn; text: Read.bytes |
 | `runtime::docs::tab_whose` | 0.00 | 0 | 6 | core/shared: Facts, Files, Files.checkout, Files.tabs, Nested, News, Ticket; text: text::paths::fn |
 | `runtime::docs::tree_git_base` | 0.00 | 0 | 6 | core/shared: Answer, Cmd, Found, Unfetched; setup: setup::sync::git::fn; text: text::git_ref::fn |
+| `runtime::driver` | 0.00 | 0 | 68 | core/agent: Cmd, Cmd.light, Msg, Sub; core/attention: Msg; core/composer: Msg; core/docs: Cmd, Msg, PlainMsg; core/editing: EditorPlain, WorkPlain; core/music: Msg; core/navigation: FindPlain, LibraryPlain; core/pointer: Msg; core/rekey: Cmd; core/root: App, Cmd, Config, Config.agent_env, Config.root, Config.user_config, Machine, Msg, SafeCmd, Sub, Target, core::app::fit::fn, core::app::lsp::fn, core::app::new::fn, core::app::query::fn, core::app::side_info::fn, core::app::step::fn, core::app::sub::fn; core/shared: AgentEnv.sources, At, At.instant, At.local, Cmd, Event, FileRequest, Focus, Light, News, TermCmd; core/status: Msg; core/tips: Msg; keys: KeyEvent, MouseEvent; runtime: BoardEye, BoardEye.look, Context, Context.clone, Context.decor, Context.locks, Context.opener, Cursor, Cursor.batch, Mouse.message, Mouse.place_of, Mouse.show, PtySubs, PtySubs.sync, Screen, Services, Services.poll, Services.screens, Services.servers, Services.stop_agent, Services.take, Services.telemetry, Services.tell_terms, Services.term_news, Services.terminal_printed, Services.terminal_text, Services.wait, Terminal, Terminal.copied, Terminal.frame, Terminal.mouse, Terminal.take, runtime::platform::clock::fn, runtime::platform::disk_look::fn, runtime::platform::fn, runtime::platform::perform::fn, runtime::platform::sources_polled::fn, runtime::platform::syntax_load::fn, runtime::platform::terminal::fn, runtime::platform::writer::fn; setup: Layered.cfg, UserConfig.highlight, setup::config::fn, setup::config::layers::fn; telemetry: Telemetry, Telemetry.finish; text: Decor |
+| `runtime::driver::steps` | 0.00 | 0 | 6 | core/copies: Cmd; core/pointer: Msg; core/root: Cmd, SafeCmd; runtime: Mouse, runtime::screen::pointer::fn |
+| `runtime::driver_screen` | 0.00 | 0 | 7 | core/rekey: FloatButton, KeyTarget; core/root: Target; core/shared: Focus, View; runtime: Mouse, Mouse.place_of, Mouse.places; text: Region |
 | `runtime::machine::perform_settings` | 0.00 | 0 | 29 | agent: LightAsk, agent::api::ask::fn, agent::api::fn; core/agent: LightModel; core/rekey: Cmd, KeyTarget.action, KeyTarget.pane, KeysNow, Msg; core/shared: Api, Api.clone, Asked, Asked.clone, Find, Find.env, Find.hints, Find.kind, Find.names, Light, News, Setting, Sources, Sources.profile; core/syntax_ask: Cmd, Msg; core/tips: Cmd, Msg; keys: Pane.name; runtime: Context, Context.locks, runtime::machine::uncovered::fn, runtime::platform::syntax_load::fn; setup: Layered.cfg, UserConfig, UserConfig.keymap, UserConfig.keymap_in, UserConfig.tips, setup::config::file_choice::fn, setup::config::fn, setup::config::keys_write::fn, setup::config::layers::fn |
 | `runtime::machine::syntax_watch` | 0.00 | 0 | 4 | core/syntax_ask: Msg; runtime: Sink, runtime::platform::sources::fn, runtime::platform::syntax_load::fn |
 | `runtime::media::music::output` | 0.00 | 0 | 3 | runtime: Control, Synth, runtime::media::music::fn |
@@ -782,9 +785,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `runtime::platform::clipboard` | 0.00 | 0 | 1 | setup: setup::config::paths::fn |
 | `runtime::platform::clock` | 0.00 | 0 | 1 | core/shared: At |
 | `runtime::platform::disk_look` | 0.00 | 0 | 10 | atomic: atomic::in_place::fn, atomic::lock::fn; core/shared: Look, Look.branches, Look.exist, Look.notes, Look.number, Look.open, Look.root, Look.sessions, Look.stamp, Seen, Stamp; docs: docs::notes::fn, docs::structure::fn, docs::tree::worktree::fn; repo: repo::fn; text: text::zendo_dir::fn |
-| `runtime::platform::driver` | 0.00 | 0 | 68 | core/agent: Cmd, Cmd.light, Msg, Sub; core/attention: Msg; core/composer: Msg; core/docs: Cmd, Msg, PlainMsg; core/editing: EditorPlain, WorkPlain; core/music: Msg; core/navigation: FindPlain, LibraryPlain; core/pointer: Msg; core/rekey: Cmd; core/root: App, Cmd, Config, Config.agent_env, Config.root, Config.user_config, Machine, Msg, SafeCmd, Sub, Target, core::app::fit::fn, core::app::lsp::fn, core::app::new::fn, core::app::query::fn, core::app::side_info::fn, core::app::step::fn, core::app::sub::fn; core/shared: AgentEnv.sources, At, At.instant, At.local, Cmd, Event, FileRequest, Focus, Light, News, TermCmd; core/status: Msg; core/tips: Msg; keys: KeyEvent, MouseEvent; runtime: BoardEye, BoardEye.look, Context, Context.clone, Context.decor, Context.locks, Context.opener, Cursor, Cursor.batch, Mouse.message, Mouse.place_of, Mouse.show, PtySubs, PtySubs.sync, Screen, Services, Services.poll, Services.screens, Services.servers, Services.stop_agent, Services.take, Services.telemetry, Services.tell_terms, Services.term_news, Services.terminal_printed, Services.terminal_text, Services.wait, Terminal, Terminal.copied, Terminal.frame, Terminal.mouse, Terminal.take, runtime::platform::clock::fn, runtime::platform::disk_look::fn, runtime::platform::fn, runtime::platform::perform::fn, runtime::platform::sources_polled::fn, runtime::platform::syntax_load::fn, runtime::platform::terminal::fn, runtime::platform::writer::fn; setup: Layered.cfg, UserConfig.highlight, setup::config::fn, setup::config::layers::fn; telemetry: Telemetry, Telemetry.finish; text: Decor |
-| `runtime::platform::driver::steps` | 0.00 | 0 | 6 | core/copies: Cmd; core/pointer: Msg; core/root: Cmd, SafeCmd; runtime: Mouse, runtime::screen::pointer::fn |
-| `runtime::platform::driver_screen` | 0.00 | 0 | 7 | core/rekey: FloatButton, KeyTarget; core/root: Target; core/shared: Focus, View; runtime: Mouse, Mouse.place_of, Mouse.places; text: Region |
 | `runtime::platform::executor::stop` | 0.00 | 0 | 3 | core/root: Cmd, Msg; runtime: Context |
 | `runtime::platform::exit_words` | 0.00 | 0 | 2 | core/root: App, core::app::query::fn |
 | `runtime::platform::line_scan` | 0.00 | 0 | 1 | text: LineIndex |
@@ -1488,12 +1488,12 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `runtime::docs::range_read::fn → text::windows::Read` (reads), weight 12
 - `runtime::docs::range_scan::fn → text::windows::index::LineIndex` (reads, uses), weight 12
 - `runtime::docs::range_scan::Going → text::windows::index::LineIndex` (has, reads), weight 12
+- `runtime::driver::Driver → setup::config::layers::Layered` (reads), weight 12
+- `runtime::driver::Driver → setup::config::UserConfig` (reads), weight 12
+- `runtime::driver::Driver → telemetry::Telemetry` (reads, uses), weight 12
 - `runtime::machine::perform_settings::fn → keys::pane::Pane` (reads), weight 12
 - `runtime::machine::perform_settings::fn → setup::config::layers::Layered` (reads), weight 12
 - `runtime::machine::perform_settings::fn → setup::config::UserConfig` (reads, uses), weight 12
-- `runtime::platform::driver::Driver → setup::config::layers::Layered` (reads), weight 12
-- `runtime::platform::driver::Driver → setup::config::UserConfig` (reads), weight 12
-- `runtime::platform::driver::Driver → telemetry::Telemetry` (reads, uses), weight 12
 - `runtime::platform::services::Services → session::Sessions` (has, reads, uses), weight 12
 - `runtime::platform::services::Services → telemetry::Telemetry` (has, reads), weight 12
 - `runtime::platform::syntax_load::fn → text::syntaxes::Engine` (reads, uses), weight 12
@@ -2264,6 +2264,18 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `runtime::docs::tree_git_read::fn → setup::sync::git::fn` (uses), weight 8
 - `runtime::docs::tree_git_read::fn → text::git_ref::fn` (uses), weight 8
 - `runtime::docs::tree_git_read::fn → text::worktree::fn` (uses), weight 8
+- `runtime::driver::Driver → core::app::fit::fn` (uses), weight 8
+- `runtime::driver::Driver → core::app::lsp::fn` (uses), weight 8
+- `runtime::driver::Driver → core::app::new::fn` (uses), weight 8
+- `runtime::driver::Driver → core::app::side_info::fn` (uses), weight 8
+- `runtime::driver::Driver → core::app::step::fn` (uses), weight 8
+- `runtime::driver::Driver → core::app::sub::fn` (uses), weight 8
+- `runtime::driver::Driver → keys::event::KeyEvent` (uses), weight 8
+- `runtime::driver::Driver → keys::mouse::MouseEvent` (uses), weight 8
+- `runtime::driver::Driver → setup::config::layers::fn` (uses), weight 8
+- `runtime::driver::Driver → setup::config::fn` (uses), weight 8
+- `runtime::driver::Driver → text::decor::Decor` (uses), weight 8
+- `runtime::driver_screen::Screen → text::select::Region` (uses), weight 8
 - `runtime::machine::perform_settings::fn → agent::api::ask::LightAsk` (uses), weight 8
 - `runtime::machine::perform_settings::fn → agent::api::ask::fn` (uses), weight 8
 - `runtime::machine::perform_settings::fn → agent::api::fn` (uses), weight 8
@@ -2283,18 +2295,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `runtime::platform::disk_look::fn → docs::tree::worktree::fn` (uses), weight 8
 - `runtime::platform::disk_look::fn → repo::fn` (uses), weight 8
 - `runtime::platform::disk_look::fn → text::zendo_dir::fn` (uses), weight 8
-- `runtime::platform::driver::Driver → core::app::fit::fn` (uses), weight 8
-- `runtime::platform::driver::Driver → core::app::lsp::fn` (uses), weight 8
-- `runtime::platform::driver::Driver → core::app::new::fn` (uses), weight 8
-- `runtime::platform::driver::Driver → core::app::side_info::fn` (uses), weight 8
-- `runtime::platform::driver::Driver → core::app::step::fn` (uses), weight 8
-- `runtime::platform::driver::Driver → core::app::sub::fn` (uses), weight 8
-- `runtime::platform::driver::Driver → keys::event::KeyEvent` (uses), weight 8
-- `runtime::platform::driver::Driver → keys::mouse::MouseEvent` (uses), weight 8
-- `runtime::platform::driver::Driver → setup::config::layers::fn` (uses), weight 8
-- `runtime::platform::driver::Driver → setup::config::fn` (uses), weight 8
-- `runtime::platform::driver::Driver → text::decor::Decor` (uses), weight 8
-- `runtime::platform::driver_screen::Screen → text::select::Region` (uses), weight 8
 - `runtime::platform::executor::Executor → atomic::stop::fn` (uses), weight 8
 - `runtime::platform::executor::Executor → telemetry::Telemetry` (uses), weight 8
 - `runtime::platform::executor::Executor → text::decor::Decor` (uses), weight 8
@@ -3066,6 +3066,13 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `runtime::docs::tab_whose::fn → core::shared::tab_row::Files` (reads), weight 12
 - `runtime::docs::tree_git_read::fn → core::shared::tree::base::BaseSaid` (reads), weight 12
 - `runtime::docs::tree_git_read::fn → core::shared::tree::base::AtBase` (reads), weight 12
+- `runtime::driver::Driver → core::agent::cmd::Cmd` (reads), weight 12
+- `runtime::driver::Driver → core::app::app_config::Config` (reads), weight 12
+- `runtime::driver::Driver → core::shared::agent_env::AgentEnv` (reads), weight 12
+- `runtime::driver::Driver → core::shared::At` (reads), weight 12
+- `runtime::driver::Driver → setup::config::layers::Layered` (reads), weight 12
+- `runtime::driver::Driver → setup::config::UserConfig` (reads), weight 12
+- `runtime::driver::Driver → telemetry::Telemetry` (reads), weight 12
 - `runtime::machine::perform_settings::fn → core::screen::rekey::KeyTarget` (reads), weight 12
 - `runtime::machine::perform_settings::fn → core::shared::agent::api::Api` (reads), weight 12
 - `runtime::machine::perform_settings::fn → core::shared::agent::api::Find` (reads), weight 12
@@ -3075,13 +3082,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `runtime::machine::perform_settings::fn → setup::config::layers::Layered` (reads), weight 12
 - `runtime::machine::perform_settings::fn → setup::config::UserConfig` (reads), weight 12
 - `runtime::platform::disk_look::fn → core::shared::disk::Look` (reads), weight 12
-- `runtime::platform::driver::Driver → core::agent::cmd::Cmd` (reads), weight 12
-- `runtime::platform::driver::Driver → core::app::app_config::Config` (reads), weight 12
-- `runtime::platform::driver::Driver → core::shared::agent_env::AgentEnv` (reads), weight 12
-- `runtime::platform::driver::Driver → core::shared::At` (reads), weight 12
-- `runtime::platform::driver::Driver → setup::config::layers::Layered` (reads), weight 12
-- `runtime::platform::driver::Driver → setup::config::UserConfig` (reads), weight 12
-- `runtime::platform::driver::Driver → telemetry::Telemetry` (reads), weight 12
 - `runtime::platform::executor::Executor → core::agent::cmd::Cmd` (reads), weight 12
 - `runtime::platform::perform::fn → core::shared::own_text::OwnText` (reads), weight 12
 - `runtime::platform::services::Services → core::agent::cmd::Cmd` (reads), weight 12
@@ -3692,29 +3692,8 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 
 ### `graph_platform_to_pillar`
 
-- `runtime::platform::driver::Driver → core::agent::cmd::Cmd` (reads, uses), weight 12
 - `runtime::platform::executor::Executor → core::agent::cmd::Cmd` (reads), weight 12
 - `runtime::platform::services::Services → core::agent::cmd::Cmd` (reads, uses), weight 12
-- `runtime::platform::driver::Driver → core::agent::board::Sub` (uses), weight 8
-- `runtime::platform::driver::Driver → core::agent::conversation::chat_input::composer::composer_msg::Msg` (uses), weight 8
-- `runtime::platform::driver::Driver → core::agent::Msg` (uses), weight 8
-- `runtime::platform::driver::Driver → core::docs::cmd::Cmd` (uses), weight 8
-- `runtime::platform::driver::Driver → core::docs::editing::plain::WorkPlain` (uses), weight 8
-- `runtime::platform::driver::Driver → core::docs::editing::plain_editor::EditorPlain` (uses), weight 8
-- `runtime::platform::driver::Driver → core::docs::msg::Msg` (uses), weight 8
-- `runtime::platform::driver::Driver → core::docs::navigation::plain::FindPlain` (uses), weight 8
-- `runtime::platform::driver::Driver → core::docs::navigation::plain_library::LibraryPlain` (uses), weight 8
-- `runtime::platform::driver::Driver → core::docs::plain::PlainMsg` (uses), weight 8
-- `runtime::platform::driver::Driver → core::media::attention::Msg` (uses), weight 8
-- `runtime::platform::driver::Driver → core::media::music::Msg` (uses), weight 8
-- `runtime::platform::driver::Driver → core::screen::pointer::msg::Msg` (uses), weight 8
-- `runtime::platform::driver::Driver → core::screen::rekey::msg::Cmd` (uses), weight 8
-- `runtime::platform::driver::Driver → core::screen::status::Msg` (uses), weight 8
-- `runtime::platform::driver::Driver → core::screen::tips::Msg` (uses), weight 8
-- `runtime::platform::driver_screen::Screen → core::screen::rekey::KeyTarget` (uses), weight 8
-- `runtime::platform::driver_screen::Screen → core::screen::rekey::FloatButton` (uses), weight 8
-- `runtime::platform::driver::steps::Terminal → core::screen::copies::Cmd` (uses), weight 8
-- `runtime::platform::driver::steps::Terminal → core::screen::pointer::msg::Msg` (uses), weight 8
 - `runtime::platform::executor::Executor → core::agent::answers::NotSent` (uses), weight 8
 - `runtime::platform::executor::Executor → core::docs::cmd::Cmd` (uses), weight 8
 - `runtime::platform::exit::fn → core::docs::cmd::Cmd` (uses), weight 8
@@ -3756,11 +3735,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `runtime::platform::tree_watching::Watching → core::screen::status::Msg` (uses), weight 8
 - `runtime::platform::writer::fn → core::docs::cmd::Cmd` (uses), weight 8
 - `runtime::platform::writer::fn → core::docs::msg::News` (uses), weight 8
-- `runtime::platform::driver::Driver → runtime::agent::perform_board::Cursor` (has, reads), weight 0
-- `runtime::platform::driver::Driver → runtime::screen::pointer::Mouse` (reads), weight 0
-- `runtime::platform::driver_screen::Screen → runtime::screen::pointer::Mouse` (has, reads), weight 0
-- `runtime::platform::driver::steps::Terminal → runtime::screen::pointer::Mouse` (has), weight 0
-- `runtime::platform::driver::steps::Terminal → runtime::screen::pointer::fn` (uses), weight 0
 - `runtime::platform::executor::Executor → runtime::agent::agent_gate::Release` (uses), weight 0
 - `runtime::platform::executor::Executor → runtime::agent::agent_gate::AgentGate` (has), weight 0
 - `runtime::platform::perform::fn → runtime::agent::perform_agent::fn` (uses), weight 0

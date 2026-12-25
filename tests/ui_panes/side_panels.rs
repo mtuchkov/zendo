@@ -12,7 +12,7 @@ use zendo::core::shared::read_place;
 use zendo::core::ui::{Base, Body, layout};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 const A: &str = "docs/notes/2026-11-30-a.md";
 

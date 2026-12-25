@@ -19,7 +19,7 @@ use zendo::keys;
 use zendo::core::agent;
 use zendo::core::agent::Reviews;
 use zendo::docs::delta;
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 use zendo_test_support::test_folder;
 
 fn repo(name: &str) -> PathBuf {

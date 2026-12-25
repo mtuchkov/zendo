@@ -1,11 +1,17 @@
 //! The runtime: what does the IO for the core (chapter 1 of the zendo book). It gives each event
 //! to `update` as a message with its time, and does the commands that `update` returns. Each
 //! pillar has its handler in a folder of its own, over the platform, which belongs to no pillar
-//! (ADR 0045).
+//! (ADR 0045). The modules beside this file assemble the app over the pillars and the platform:
+//! the test driver (PILLAR-12).
 mod agent;
 pub mod codenav;
 pub mod docs;
+mod driver;
+mod driver_msgs;
+mod driver_screen;
 mod machine;
 pub mod media;
 pub mod platform;
 pub mod screen;
+
+pub use driver::Driver;

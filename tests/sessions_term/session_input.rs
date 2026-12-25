@@ -8,7 +8,7 @@ use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use std::fs;
 use zendo::core::app::{Focus, info};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 const A: &str = "docs/notes/a.md";
 const B: &str = "docs/notes/b.md";

@@ -11,7 +11,7 @@ use zendo::core::app::{ComposerMsg, Focus, Item, info};
 use zendo::core::shared::session;
 use zendo::core::{agent, app as core_app};
 use zendo::keys::KeyCode;
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 const A: &str = "docs/notes/2026-11-18-a.md";
 

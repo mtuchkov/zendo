@@ -22,7 +22,7 @@ use zendo::core::shared::lsp::position::Encoding;
 use zendo::core::shared::state;
 use zendo::core::{agent as core_agent, app, codenav};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 use zendo::text::editor::DateFormat;
 use zendo::text::fnv;
 use zendo::text::session_ids as ids;

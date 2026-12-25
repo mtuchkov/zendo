@@ -20,9 +20,10 @@ use zendo::core::shared::lsp::client::LIMITS;
 use zendo::core::{app, codenav};
 use zendo::keys::KeyCode;
 use zendo::procs;
+use zendo::runtime::Driver as App;
 use zendo::runtime::codenav::lsp_servers::Servers;
+use zendo::runtime::platform::clock;
 use zendo::runtime::platform::sink::Sink;
-use zendo::runtime::platform::{Driver as App, clock};
 
 /// True while the process `pid` runs and is no zombie, from `/proc` on Linux and libproc on macOS.
 fn runs(pid: u32) -> bool {
