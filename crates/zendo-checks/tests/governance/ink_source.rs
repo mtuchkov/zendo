@@ -34,8 +34,8 @@ const LAYOUT_FILES: [&str; 4] = [
     "src/core/ui/thread_chips.rs",
 ];
 
-/// The files of the layout of the transcript in `src/core/agent/conversation/transcript` start with this name;
-/// the other files there hold the model of the threads.
+/// The files of the layout of the transcript in `src/core/agent/conversation/transcript` start
+/// with this name; the other files there hold the model of the threads.
 const TRANSCRIPT_LAYOUT: &str = "lay";
 
 /// The styled form of markdown: the wrappers that give the rows of the layout a theme.
