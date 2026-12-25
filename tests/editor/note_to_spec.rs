@@ -220,7 +220,7 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
     ));
     s_on_note(&mut a);
     assert!(
-        query::agent(&a).titles().keeps_name(float),
+        query::agent(&a).title_keeps_name(float),
         "the task in the input names the file: it keeps its name"
     );
     assert_eq!(query::state(&a).session, 0, "the active session");
@@ -340,7 +340,7 @@ async fn no_task_goes_into_the_input_of_a_claude_code_session() {
     ));
     s_on_note(&mut a);
     assert!(
-        !query::agent(&a).titles().keeps_name(float),
+        !query::agent(&a).title_keeps_name(float),
         "no task names the file: a title can still rename it"
     );
     assert_eq!(

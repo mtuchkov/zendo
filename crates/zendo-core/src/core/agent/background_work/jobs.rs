@@ -2,9 +2,9 @@
 //! a time in a throwaway session (a recap, a review, a title and front matter, a name, a title of
 //! a float), and the components that decide which job comes: the recaps, the reviews and the
 //! metadata. The parent asks the agent and does what an answer brings (COMP-7).
-use crate::core::agent::meta::{self, Metadata};
-use crate::core::agent::recaps::{self, Recaps};
-use crate::core::agent::reviews::{self, Reviews};
+use crate::core::agent::background_work::meta::{self, Metadata};
+use crate::core::agent::background_work::recaps::{self, Recaps};
+use crate::core::agent::background_work::reviews::{self, Reviews};
 use crate::core::shared::TitleJob;
 use crate::core::shared::{At, RECAP_PREFIX, RecapInput};
 use chrono::{DateTime, Local};
@@ -13,6 +13,7 @@ use std::iter;
 use std::time::Instant;
 
 mod job;
+mod msgs;
 mod said;
 use said::{meta_said, recap_said, review_said};
 
@@ -86,11 +87,15 @@ impl Msg {
     }
 }
 
-/// A command of a child of the jobs for the runtime (COMP-6).
+/// A command of a child of the jobs for the runtime, as plain data (COMP-6).
 #[derive(Debug)]
 pub enum Cmd {
-    /// The read of the input of a recap (WORK-12).
-    Recaps(recaps::Cmd),
+    /// Read the input of the recap of the first file of `candidates` that needs one (WORK-12):
+    /// the command of the recaps.
+    ReadRecap {
+        candidates: Vec<(String, Option<String>)>,
+        auto: bool,
+    },
 }
 
 /// What the jobs tell their parent.
@@ -351,6 +356,23 @@ impl Jobs {
     /// The reviews: the ones that wait, and the one on the screen.
     pub fn reviews(&self) -> &Reviews {
         &self.reviews
+    }
+
+    /// Whether the markdown text `text` lacks a title, or front matter but in a note (`note`)
+    /// (NOTE-22, NOTE-23).
+    pub fn lacks_meta(text: &str, note: bool) -> bool {
+        meta::needs(text, note).is_some()
+    }
+
+    /// The prompt of the question for the title of the note `rel` with the text `text` on the day
+    /// `today` (FLOAT-18).
+    pub fn title_prompt(today: &str, rel: &str, text: &str) -> String {
+        meta::prompt("TITLE: <the title>\n", today, rel, text)
+    }
+
+    /// The title in the answer `answer` of the agent, if it has one (FLOAT-18).
+    pub fn title_in(answer: &str) -> Option<String> {
+        meta::parse_meta(answer).0
     }
 }
 

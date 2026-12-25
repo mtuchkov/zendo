@@ -1,9 +1,10 @@
 //! The events of the agent in the agent group, without the root (COMP-4, COMP-7): the group gives
 //! each event to the child that owns it, and tells the root only what needs the root.
 use super::super::{Agent, Cmd, Heard, Msg, Out};
+use crate::core::agent::background_work as work;
+use crate::core::agent::background_work::jobs::{self, RecapJob};
 use crate::core::agent::connection::link;
-use crate::core::agent::jobs::RecapJob;
-use crate::core::agent::{connection, jobs, side_chats, transcript};
+use crate::core::agent::{connection, side_chats, transcript};
 use crate::core::app::session_key;
 use crate::core::shared::agent::{
     Choice, Cmd as AgentCmd, DiffView, Event, ToolInfo, ToolState, fork_key, side_key,
@@ -96,10 +97,10 @@ fn the_events_of_a_job_go_to_the_jobs() {
         ..Default::default()
     };
     g.update(
-        Msg::Jobs(jobs::Msg::Start {
+        Msg::Work(work::Msg::Jobs(jobs::Msg::Start {
             key: key.clone(),
             job: Box::new(job),
-        }),
+        })),
         times::at(now),
     );
     let text = Event::Text {

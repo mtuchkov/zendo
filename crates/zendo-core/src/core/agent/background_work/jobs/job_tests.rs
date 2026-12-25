@@ -1,6 +1,6 @@
 //! The kinds of the jobs of the agent (ADR 0008).
 use super::RecapJob;
-use crate::core::agent::meta::Meta;
+use crate::core::agent::background_work::meta::Meta;
 use crate::core::shared::TitleJob;
 use crate::core::times;
 

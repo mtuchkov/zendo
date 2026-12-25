@@ -1,28 +1,9 @@
-//! What the connection, the hold and the jobs tell, routed in the group (COMP-3, COMP-7): an
+//! What the connection and the hold tell, routed in the group (COMP-3, COMP-7): an
 //! out-message for a sibling goes back into the group as its message, the rest goes up to the
 //! root. `Agent::image_said` stays in `mod.rs`: here its use of `images::IMAGE_PROMPT` would add
 //! the pair `said::fn → images::fn` to `graph_core_cross_edges`, with no new dependency.
-use super::{Agent, Cmd, Msg, Out, ProcessesOut, asks, connection, hold, images, jobs};
+use super::{Agent, Cmd, Msg, Out, ProcessesOut, asks, background_work, connection, hold, images};
 use crate::core::shared::{At, agent};
-
-/// The throwaway session of a job that the jobs gave back goes at the agent; the root routes
-/// its answer.
-pub(super) fn job_said(group: &mut Agent, o: jobs::Out, at: At, out: &mut Vec<Out>) {
-    if let jobs::Out::Prompt { key, text } = o {
-        let prompt = agent::Cmd::Prompt {
-            key,
-            known: None,
-            text,
-            attach: vec![],
-            reads: vec![],
-        };
-        return group.route(Msg::send(prompt), at, out);
-    }
-    if let jobs::Out::Ended { key } = &o {
-        group.route(Msg::send(agent::Cmd::Forget { key: key.clone() }), at, out);
-    }
-    out.push(Out::Jobs(o));
-}
 
 /// What the connection tells: a command goes up as a command of the group, the search for the
 /// light models and the lines of the log with the commands of the root (COMP-6); the answer for
@@ -55,7 +36,7 @@ pub(super) fn connection_said(group: &mut Agent, o: connection::Out, at: At, out
             group.route(Msg::Images(images::Msg::Answer { path, answer }), at, out)
         }
         // The jobs start a recap only while the agent is up (WORK-9).
-        C::Up(up) => group.route(Msg::Jobs(jobs::Msg::AgentUp(up)), at, out),
+        C::Up(up) => group.route(Msg::Work(background_work::Msg::agent_up(up)), at, out),
         C::Tell(text) => out.push(Out::Processes(ProcessesOut::Tell(text))),
     }
 }

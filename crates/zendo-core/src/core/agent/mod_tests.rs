@@ -2,13 +2,13 @@
 //! gives another stay in the group.
 use super::ChatMsg;
 use super::{Agent, Cmd, InputOut, Msg, Out, Start};
+use crate::core::agent::background_work::jobs::{self, RecapJob};
+use crate::core::agent::background_work::{self as work, recaps};
 use crate::core::agent::board_link::BOARD_REQUEST;
 use crate::core::agent::connection::link;
-use crate::core::agent::jobs::RecapJob;
 use crate::core::agent::terms_io::TermCmd;
 use crate::core::agent::{
-    LightModel as AgentNews, connection, hold, images, jobs, recaps, side_chats, terms_io,
-    transcript,
+    LightModel as AgentNews, RecapRead, connection, hold, images, side_chats, terms_io, transcript,
 };
 use crate::core::app;
 use crate::core::app::{ComposerMsg, Outgoing};
@@ -354,10 +354,10 @@ fn a_job_that_ended_forgets_its_session() {
         ..Default::default()
     };
     g.update(
-        Msg::Jobs(jobs::Msg::Start {
+        Msg::Work(work::Msg::Jobs(jobs::Msg::Start {
             key: "(recap) a.md".into(),
             job: Box::new(job),
-        }),
+        })),
         times::now(),
     );
     let end = agent::Event::TurnEnd {
@@ -381,20 +381,18 @@ fn a_job_that_ended_forgets_its_session() {
 #[test]
 fn the_input_of_a_recap_starts_it_only_while_the_agent_is_up() {
     let (mut g, now) = (running(), testing::now());
-    let next = || Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Next));
+    let next = || Msg::Work(work::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Next)));
     let ask = recaps::Msg::Ask {
         rel: "a.md".into(),
         offline: false,
     };
-    g.update(Msg::Jobs(jobs::Msg::Recaps(ask)), times::at(now));
+    g.update(
+        Msg::Work(work::Msg::Jobs(jobs::Msg::Recaps(ask))),
+        times::at(now),
+    );
     let read = g.update(next(), times::at(now));
     assert!(
-        matches!(
-            &read[..],
-            [Out::Jobs(jobs::Out::Do(jobs::Cmd::Recaps(
-                recaps::Cmd::Input { auto: false, .. }
-            )))]
-        ),
+        matches!(&read[..], [Out::Ask(Cmd::ReadRecap { auto: false, .. })]),
         "{read:?}"
     );
     let came = || {
@@ -402,10 +400,7 @@ fn the_input_of_a_recap_starts_it_only_while_the_agent_is_up() {
             rel: "a.md".into(),
             ..Default::default()
         };
-        Msg::from(jobs::Msg::Read(recaps::News::Input {
-            auto: false,
-            input: Some(Box::new(input)),
-        }))
+        Msg::from(RecapRead::read(false, Some(input)))
     };
     assert!(
         g.update(came(), times::at(now)).is_empty(),
@@ -767,10 +762,10 @@ fn the_group_forgets_the_session_only_of_a_job_that_ended() {
         ..Default::default()
     };
     let start = |key: &str, job| {
-        Msg::Jobs(jobs::Msg::Start {
+        Msg::Work(work::Msg::Jobs(jobs::Msg::Start {
             key: key.into(),
             job: Box::new(job),
-        })
+        }))
     };
     g.update(start("(recap) review a.md", review), times::now());
     let job = RecapJob {
@@ -910,14 +905,14 @@ fn the_group_tells_when_the_agent_can_take_a_job() {
         key: "(recap) a.md".into(),
         job: Box::new(job),
     };
-    g.update(Msg::Jobs(start), times::at(now));
+    g.update(Msg::Work(work::Msg::Jobs(start)), times::at(now));
     assert!(!g.takes_job() && !g.idle(), "a job runs");
     assert!(g.writes_recap_of("a.md") && !g.writes_recap_of("b.md"));
     assert_eq!(g.recap_at(now), None, "the agent is not idle");
-    g.update(Msg::Jobs(jobs::Msg::Drop), times::at(now));
+    g.update(Msg::Work(work::Msg::Jobs(jobs::Msg::Drop)), times::at(now));
     assert_eq!(g.recap_at(now), Some(now));
     g.update(
-        Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::AutoOff)),
+        Msg::Work(work::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::AutoOff))),
         times::at(now),
     );
     assert_eq!(g.recap_at(now), None, "the automatic recaps are off");
@@ -949,9 +944,9 @@ fn the_group_tells_whether_the_agent_takes_the_recap_of_a_worktree() {
         key: "(recap) a.md".into(),
         job: Box::new(job),
     };
-    g.update(Msg::Jobs(start), times::at(now));
+    g.update(Msg::Work(work::Msg::Jobs(start)), times::at(now));
     assert!(!g.takes_worktree_recap(), "a job runs");
-    g.update(Msg::Jobs(jobs::Msg::Drop), times::at(now));
+    g.update(Msg::Work(work::Msg::Jobs(jobs::Msg::Drop)), times::at(now));
     assert!(g.takes_worktree_recap());
     g.update(
         Msg::Connection(connection::Msg::Link(link::Msg::Down("gone".into()))),

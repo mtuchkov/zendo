@@ -26,7 +26,6 @@ pub use review::{Review, Reviews, drop_old_review, review_key, review_of};
 pub(in crate::core) use review::{review_hint, review_now, review_text, start_review};
 pub(in crate::core) use title::{title_answered, title_on_close, titles_said};
 
-use crate::core::agent::RecapJob;
 use crate::core::app::{
     App, Commands, ComposerMsg, DELTA_QUESTION, Focus, Task, chat, cmd, events, files_apply, fit,
     info, library, side_info, tree,

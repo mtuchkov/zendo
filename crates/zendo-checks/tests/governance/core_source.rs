@@ -963,20 +963,21 @@ fn the_children_of_a_group_in_a_pillar_are_checked() {
     );
 }
 
-// COMP-2 (#363): a parent that is a child of a pillar (`jobs` in `agent`) stays a parent, as
-// before its move: no component, and a path into it from its child names the parent.
+// COMP-2 (#363): a parent that is a child of a group of a pillar (`jobs` in `background_work` of
+// `agent`) stays a parent, as before its move: no component, and a path into it from its child
+// names the parent.
 #[test]
 fn a_parent_in_a_pillar_is_no_component() {
     let (files, components) = component_files();
     assert!(
-        pillars::is_child("agent", "jobs"),
-        "the jobs are a child of the agent pillar"
+        pillars::is_child("background_work", "jobs"),
+        "the jobs are a child of the background work of the agent pillar"
     );
     assert!(
         !components.iter().any(|c| c == "jobs"),
         "the jobs are a parent: {components:?}"
     );
-    let jobs = Path::new("src/core/agent/jobs");
+    let jobs = Path::new("src/core/agent/background_work/jobs");
     assert!(
         !files
             .iter()
@@ -984,7 +985,7 @@ fn a_parent_in_a_pillar_is_no_component() {
         "no file of the jobs is checked as a component"
     );
     assert!(components.iter().any(|c| c == "recaps"), "{components:?}");
-    let path = "crate::core::agent::jobs::Msg"
+    let path = "crate::core::agent::background_work::jobs::Msg"
         .split("::")
         .map(str::to_string);
     assert!(

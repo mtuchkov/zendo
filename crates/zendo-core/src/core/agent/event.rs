@@ -9,7 +9,7 @@ use super::{Agent, Msg, Out, view};
 use crate::core::agent::chat_input::Msg as ChatMsg;
 use crate::core::agent::images::{self, IMAGE_PREFIX};
 use crate::core::agent::transcript::Msg as TMsg;
-use crate::core::agent::{connection, jobs, side_chats, transcript};
+use crate::core::agent::{background_work, connection, side_chats, transcript};
 use crate::core::shared::agent::{Choice, Cmd, Event, fork_id};
 use crate::core::shared::{Ask, At, Item, RECAP_PREFIX, ToolUse};
 use std::path::Path;
@@ -207,7 +207,9 @@ impl Agent {
     /// gets *no*, and its end gives the job back.
     fn job_event(&mut self, e: Event, at: At, out: &mut Vec<Out>) {
         match e {
-            Event::Text { text, .. } => self.route(Msg::Jobs(jobs::Msg::Text(text)), at, out),
+            Event::Text { text, .. } => {
+                self.route(Msg::Work(background_work::Msg::job_text(text)), at, out)
+            }
             Event::Permission { request, .. } => self.send_agent(
                 Cmd::Answer {
                     request,
@@ -216,8 +218,12 @@ impl Agent {
                 at,
                 out,
             ),
-            Event::Error { text, .. } => self.route(Msg::Jobs(jobs::Msg::Failed(text)), at, out),
-            Event::TurnEnd { key, .. } => self.route(Msg::Jobs(jobs::Msg::Ended(key)), at, out),
+            Event::Error { text, .. } => {
+                self.route(Msg::Work(background_work::Msg::job_failed(text)), at, out)
+            }
+            Event::TurnEnd { key, .. } => {
+                self.route(Msg::Work(background_work::Msg::job_ended(key)), at, out)
+            }
             _ => {}
         }
     }

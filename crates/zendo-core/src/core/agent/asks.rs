@@ -3,9 +3,9 @@
 //! turn ends; the root only asks the group (NAMES-15, NAMES-16, FLOAT-18, FLOAT-19, CLAUDE-39,
 //! COMP-3, COMP-7).
 use super::{Agent, Msg, Out};
+use crate::core::agent::background_work as work;
 use crate::core::agent::connection::{self, Connection};
-use crate::core::agent::jobs::{self, RecapJob};
-use crate::core::agent::{images, names, titles};
+use crate::core::agent::{images, names};
 use crate::core::shared::TitleJob;
 use crate::core::shared::agent::api::Asked;
 use crate::core::shared::agent::session_key;
@@ -20,19 +20,13 @@ const TITLE_KEY: &str = "title";
 pub(super) fn unasked(g: &mut Agent, question: Asked, prompt: String, at: At, out: &mut Vec<Out>) {
     match question {
         Asked::Name { n, id } => {
-            let job = RecapJob {
-                name: Some((n, id)),
-                ..RecapJob::default()
-            };
             let key = format!("{RECAP_PREFIX}name {}", n + 1);
+            let job = work::Msg::name_job(key.clone(), n, id);
             g.ask_throwaway(key, job, prompt, at, out);
         }
         Asked::Title { opened, old } => {
-            let job = RecapJob {
-                title: Some(TitleJob { opened, old }),
-                ..RecapJob::default()
-            };
             let key = format!("{RECAP_PREFIX}{TITLE_KEY}");
+            let job = work::Msg::title_job(key.clone(), TitleJob { opened, old });
             g.ask_throwaway(key, job, prompt, at, out);
         }
         Asked::Image(path) => {
@@ -49,28 +43,23 @@ pub(super) fn name_waits(link: &Connection, msg: &names::Msg) -> bool {
     (link.naming_off() || link.api_pending()) && matches!(msg, names::Msg::Check { .. })
 }
 
-/// The question for a title waits, as the link knows: while the naming is off, none is due
-/// (PROFILE-14).
-pub(super) fn title_waits(link: &Connection, msg: &titles::Msg) -> bool {
-    link.naming_off() && matches!(msg, titles::Msg::Typed { .. } | titles::Msg::Next)
+/// Nothing names a session, a note or an image in this run, as the link knows (PROFILE-14).
+pub(super) fn naming_off(link: &Connection) -> bool {
+    link.naming_off()
 }
 
 impl Agent {
-    /// The jobs hold `job` of the throwaway session `key`, and the agent gets `prompt` there,
-    /// with the name model of the link (NAMES-12).
+    /// The jobs hold the job that `start` starts in the throwaway session `key`, and the agent gets
+    /// `prompt` there, with the name model of the link (NAMES-12).
     fn ask_throwaway(
         &mut self,
         key: String,
-        job: RecapJob,
+        start: work::Msg,
         prompt: String,
         at: At,
         out: &mut Vec<Out>,
     ) {
-        let start = jobs::Msg::Start {
-            key: key.clone(),
-            job: Box::new(job),
-        };
-        self.route(Msg::Jobs(start), at, out);
+        self.route(Msg::Work(start), at, out);
         let ask = connection::Msg::throwaway(key, prompt, Vec::new());
         self.route(Msg::Connection(ask), at, out);
     }

@@ -1,7 +1,7 @@
 //! What the children of the jobs tell goes up as outs of the jobs (COMP-7), and a command of the
 //! recaps as a command of the jobs (COMP-6).
 use super::{Cmd, Out};
-use crate::core::agent::{meta, recaps, reviews};
+use crate::core::agent::background_work::{meta, recaps, reviews};
 
 /// What the reviews tell goes up as an out of the jobs.
 pub(super) fn review_said(o: reviews::Out) -> Out {
@@ -30,7 +30,9 @@ pub(super) fn recap_said(o: recaps::Out) -> Out {
     match o {
         recaps::Out::Asked => Out::RecapAsked,
         recaps::Out::Auto => Out::RecapAuto,
-        recaps::Out::Do(cmd) => Out::Do(Cmd::Recaps(cmd)),
+        recaps::Out::Do(recaps::Cmd::Input { candidates, auto }) => {
+            Out::Do(Cmd::ReadRecap { candidates, auto })
+        }
         recaps::Out::Start { input, auto } => Out::RecapStart { input, auto },
         recaps::Out::Keep {
             rel,

@@ -33,11 +33,11 @@ pub(in crate::core) fn titles_said(app: &mut App, cmds: &mut Commands, out: Titl
 
 /// The float waits for a title, or a closed float does: the agent has to run.
 pub(super) fn wants_title(app: &App) -> bool {
-    app.agent.titles().waits()
+    app.agent.titles_wait()
         || app
             .docs
             .float_opened()
-            .is_some_and(|opened| app.agent.titles().live(opened, &app.docs.edit_text()))
+            .is_some_and(|opened| app.agent.title_live(opened, &app.docs.edit_text()))
 }
 
 /// The float closes with its note in `path`: the titles decide whether a title is asked

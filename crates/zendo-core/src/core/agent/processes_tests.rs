@@ -2,7 +2,7 @@
 //! model, its commands and its out-messages (COMP-4), with no other component.
 use super::{Agent, Cmd, Msg, Out, Said};
 use crate::core::agent::LogLines;
-use crate::core::agent::background::{Bg, Msg as BgMsg};
+use crate::core::agent::background_work::background::{Bg, Msg as BgMsg};
 use crate::core::shared::procs::Proc;
 use crate::core::shared::{At, Item, LogFailure};
 use crate::core::times;
@@ -18,7 +18,7 @@ fn failure() -> LogFailure {
 
 /// The background processes did not write the line of a stop into the log.
 fn stop_log_failed() -> Msg {
-    BgMsg::LogFailed(failure()).into()
+    Msg::Work(BgMsg::LogFailed(failure()).into())
 }
 
 /// The group with the background process `pgid` in the thread `key`.
@@ -31,7 +31,7 @@ fn running(pgid: u32, key: &str, at: At) -> Agent {
         key: key.into(),
         stopping: None,
     };
-    let outs = g.update(BgMsg::Found(vec![found]).into(), at);
+    let outs = g.update(Msg::Work(BgMsg::Found(vec![found]).into()), at);
     assert!(outs.is_empty(), "{outs:?}");
     g
 }
@@ -133,7 +133,7 @@ fn a_scan_asks_to_place_and_the_facts_give_the_processes() {
         procs: vec![proc(10, 1, "agent"), proc(20, 10, "sh -c sleep 9")],
         exist: Vec::new(),
     };
-    let outs = g.update(scan.into(), at);
+    let outs = g.update(Msg::Work(scan.into()), at);
     assert!(
         matches!(&outs[..], [Out::Processes(Said::Place(groups))] if *groups == [(10, at.instant)]),
         "the parent finds the thread by the process 10: {outs:?}"

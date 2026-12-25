@@ -177,24 +177,89 @@ digraph app {
     "core::agent::answers::Process" [label="Process"];
     "core::agent::answers::LogLines" [label="LogLines"];
     "core::agent::answers::NotSent" [label="NotSent"];
+    "core::agent::answers::RecapRead" [label="RecapRead"];
   }
   subgraph "cluster_core::agent::asks" {
     label="core::agent::asks";
     "core::agent::asks::fn" [label="fn", shape=note];
   }
-  subgraph "cluster_core::agent::background" {
-    label="core::agent::background";
-    "core::agent::background::Bg" [label="Bg"];
-    "core::agent::background::Background" [label="Background"];
-    "core::agent::background::Msg" [label="Msg"];
-    "core::agent::background::Cmd" [label="Cmd"];
-    "core::agent::background::Out" [label="Out"];
-    "core::agent::background::Group" [label="Group"];
-    "core::agent::background::fn" [label="fn", shape=note];
+  subgraph "cluster_core::agent::background_work" {
+    label="core::agent::background_work";
+    "core::agent::background_work::BackgroundWork" [label="BackgroundWork"];
+    "core::agent::background_work::Msg" [label="Msg"];
+    "core::agent::background_work::Out" [label="Out"];
   }
-  subgraph "cluster_core::agent::background::view" {
-    label="core::agent::background::view";
-    "core::agent::background::view::fn" [label="fn", shape=note];
+  subgraph "cluster_core::agent::background_work::background" {
+    label="core::agent::background_work::background";
+    "core::agent::background_work::background::Bg" [label="Bg"];
+    "core::agent::background_work::background::Background" [label="Background"];
+    "core::agent::background_work::background::Msg" [label="Msg"];
+    "core::agent::background_work::background::Cmd" [label="Cmd"];
+    "core::agent::background_work::background::Out" [label="Out"];
+    "core::agent::background_work::background::Group" [label="Group"];
+    "core::agent::background_work::background::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::agent::background_work::background::view" {
+    label="core::agent::background_work::background::view";
+    "core::agent::background_work::background::view::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::agent::background_work::jobs" {
+    label="core::agent::background_work::jobs";
+    "core::agent::background_work::jobs::Jobs" [label="Jobs"];
+    "core::agent::background_work::jobs::Msg" [label="Msg"];
+    "core::agent::background_work::jobs::Cmd" [label="Cmd"];
+    "core::agent::background_work::jobs::Out" [label="Out"];
+  }
+  subgraph "cluster_core::agent::background_work::jobs::job" {
+    label="core::agent::background_work::jobs::job";
+    "core::agent::background_work::jobs::job::RecapJob" [label="RecapJob"];
+  }
+  subgraph "cluster_core::agent::background_work::jobs::said" {
+    label="core::agent::background_work::jobs::said";
+    "core::agent::background_work::jobs::said::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::agent::background_work::meta" {
+    label="core::agent::background_work::meta";
+    "core::agent::background_work::meta::fn" [label="fn", shape=note];
+    "core::agent::background_work::meta::Metadata" [label="Metadata"];
+    "core::agent::background_work::meta::Answered" [label="Answered"];
+    "core::agent::background_work::meta::Msg" [label="Msg"];
+    "core::agent::background_work::meta::Out" [label="Out"];
+    "core::agent::background_work::meta::Meta" [label="Meta"];
+  }
+  subgraph "cluster_core::agent::background_work::msgs" {
+    label="core::agent::background_work::msgs";
+    "core::agent::background_work::msgs::Processes" [label="Processes"];
+  }
+  subgraph "cluster_core::agent::background_work::recaps" {
+    label="core::agent::background_work::recaps";
+    "core::agent::background_work::recaps::fn" [label="fn", shape=note];
+    "core::agent::background_work::recaps::Recaps" [label="Recaps"];
+    "core::agent::background_work::recaps::Msg" [label="Msg"];
+    "core::agent::background_work::recaps::Out" [label="Out"];
+    "core::agent::background_work::recaps::Cmd" [label="Cmd"];
+    "core::agent::background_work::recaps::News" [label="News"];
+  }
+  subgraph "cluster_core::agent::background_work::reviews" {
+    label="core::agent::background_work::reviews";
+    "core::agent::background_work::reviews::Review" [label="Review"];
+    "core::agent::background_work::reviews::fn" [label="fn", shape=note];
+    "core::agent::background_work::reviews::Reviews" [label="Reviews"];
+    "core::agent::background_work::reviews::Msg" [label="Msg"];
+    "core::agent::background_work::reviews::Out" [label="Out"];
+  }
+  subgraph "cluster_core::agent::background_work::said" {
+    label="core::agent::background_work::said";
+    "core::agent::background_work::said::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::agent::background_work::titles" {
+    label="core::agent::background_work::titles";
+    "core::agent::background_work::titles::fn" [label="fn", shape=note];
+    "core::agent::background_work::titles::Titling" [label="Titling"];
+    "core::agent::background_work::titles::Closed" [label="Closed"];
+    "core::agent::background_work::titles::Titles" [label="Titles"];
+    "core::agent::background_work::titles::Msg" [label="Msg"];
+    "core::agent::background_work::titles::Out" [label="Out"];
   }
   subgraph "cluster_core::agent::board" {
     label="core::agent::board";
@@ -362,33 +427,9 @@ digraph app {
     "core::agent::images::Msg" [label="Msg"];
     "core::agent::images::Out" [label="Out"];
   }
-  subgraph "cluster_core::agent::jobs" {
-    label="core::agent::jobs";
-    "core::agent::jobs::Jobs" [label="Jobs"];
-    "core::agent::jobs::Msg" [label="Msg"];
-    "core::agent::jobs::Cmd" [label="Cmd"];
-    "core::agent::jobs::Out" [label="Out"];
-  }
-  subgraph "cluster_core::agent::jobs::job" {
-    label="core::agent::jobs::job";
-    "core::agent::jobs::job::RecapJob" [label="RecapJob"];
-  }
-  subgraph "cluster_core::agent::jobs::said" {
-    label="core::agent::jobs::said";
-    "core::agent::jobs::said::fn" [label="fn", shape=note];
-  }
   subgraph "cluster_core::agent::lift" {
     label="core::agent::lift";
     "core::agent::lift::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_core::agent::meta" {
-    label="core::agent::meta";
-    "core::agent::meta::fn" [label="fn", shape=note];
-    "core::agent::meta::Metadata" [label="Metadata"];
-    "core::agent::meta::Answered" [label="Answered"];
-    "core::agent::meta::Msg" [label="Msg"];
-    "core::agent::meta::Out" [label="Out"];
-    "core::agent::meta::Meta" [label="Meta"];
   }
   subgraph "cluster_core::agent::names" {
     label="core::agent::names";
@@ -407,23 +448,6 @@ digraph app {
   subgraph "cluster_core::agent::processes" {
     label="core::agent::processes";
     "core::agent::processes::Said" [label="Said"];
-  }
-  subgraph "cluster_core::agent::recaps" {
-    label="core::agent::recaps";
-    "core::agent::recaps::fn" [label="fn", shape=note];
-    "core::agent::recaps::Recaps" [label="Recaps"];
-    "core::agent::recaps::Msg" [label="Msg"];
-    "core::agent::recaps::Out" [label="Out"];
-    "core::agent::recaps::Cmd" [label="Cmd"];
-    "core::agent::recaps::News" [label="News"];
-  }
-  subgraph "cluster_core::agent::reviews" {
-    label="core::agent::reviews";
-    "core::agent::reviews::Review" [label="Review"];
-    "core::agent::reviews::fn" [label="fn", shape=note];
-    "core::agent::reviews::Reviews" [label="Reviews"];
-    "core::agent::reviews::Msg" [label="Msg"];
-    "core::agent::reviews::Out" [label="Out"];
   }
   subgraph "cluster_core::agent::said" {
     label="core::agent::said";
@@ -485,15 +509,6 @@ digraph app {
     "core::agent::terms_io::terminals::Slot" [label="Slot"];
     "core::agent::terms_io::terminals::QuitAsk" [label="QuitAsk"];
     "core::agent::terms_io::terminals::Terminals" [label="Terminals"];
-  }
-  subgraph "cluster_core::agent::titles" {
-    label="core::agent::titles";
-    "core::agent::titles::fn" [label="fn", shape=note];
-    "core::agent::titles::Titling" [label="Titling"];
-    "core::agent::titles::Closed" [label="Closed"];
-    "core::agent::titles::Titles" [label="Titles"];
-    "core::agent::titles::Msg" [label="Msg"];
-    "core::agent::titles::Out" [label="Out"];
   }
   subgraph "cluster_core::agent::transcript" {
     label="core::agent::transcript";
@@ -5180,50 +5195,178 @@ digraph app {
   "core::agent::answers::LightModel" -> "core::agent::Msg" [label="uses"];
   "core::agent::answers::LightModel" -> "core::shared::agent::api::Api" [label="uses"];
   "core::agent::answers::LightModel" -> "core::shared::agent::api::Asked" [label="uses"];
-  "core::agent::answers::Process" -> "core::agent::background::Msg" [label="has"];
-  "core::agent::answers::Process" -> "core::agent::background::Msg" [label="uses"];
+  "core::agent::answers::Process" -> "core::agent::background_work::msgs::Processes" [label="has"];
+  "core::agent::answers::Process" -> "core::agent::background_work::msgs::Processes" [label="uses"];
+  "core::agent::answers::Process" -> "core::agent::background_work::Msg" [label="uses"];
+  "core::agent::answers::Process" -> "core::agent::Msg" [label="uses"];
   "core::agent::answers::Process" -> "core::shared::procs::Proc" [label="uses"];
   "core::agent::answers::Process" -> "core::shared::LogFailure" [label="uses"];
   "core::agent::answers::LogLines" -> "core::agent::connection::Msg" [label="uses"];
   "core::agent::answers::LogLines" -> "core::agent::Msg" [label="uses"];
   "core::agent::answers::LogLines" -> "core::shared::LogFailure" [label="has"];
   "core::agent::answers::LogLines" -> "core::shared::LogFailure" [label="uses"];
+  "core::agent::answers::RecapRead" -> "core::agent::background_work::Msg" [label="uses"];
+  "core::agent::answers::RecapRead" -> "core::agent::Msg" [label="uses"];
+  "core::agent::answers::RecapRead" -> "core::shared::recap_input::RecapInput" [label="has"];
+  "core::agent::answers::RecapRead" -> "core::shared::recap_input::RecapInput" [label="uses"];
+  "core::agent::asks::fn" -> "core::agent::background_work::Msg" [label="uses"];
   "core::agent::asks::fn" -> "core::agent::connection::Connection" [label="reads"];
   "core::agent::asks::fn" -> "core::agent::connection::Connection" [label="uses"];
   "core::agent::asks::fn" -> "core::agent::images::Msg" [label="uses"];
-  "core::agent::asks::fn" -> "core::agent::jobs::job::RecapJob" [label="uses"];
   "core::agent::asks::fn" -> "core::agent::Agent" [label="reads"];
   "core::agent::asks::fn" -> "core::agent::Agent" [label="uses"];
   "core::agent::asks::fn" -> "core::agent::Msg" [label="uses"];
   "core::agent::asks::fn" -> "core::agent::names::Msg" [label="uses"];
   "core::agent::asks::fn" -> "core::agent::out::Out" [label="uses"];
-  "core::agent::asks::fn" -> "core::agent::titles::Msg" [label="uses"];
   "core::agent::asks::fn" -> "core::shared::agent::api::Asked" [label="uses"];
   "core::agent::asks::fn" -> "core::shared::title_job::TitleJob" [label="uses"];
   "core::agent::asks::fn" -> "core::shared::fn" [label="uses"];
   "core::agent::asks::fn" -> "core::shared::At" [label="uses"];
-  "core::agent::background::Background" -> "core::agent::background::view::fn" [label="uses"];
-  "core::agent::background::Background" -> "core::agent::background::Bg" [label="has"];
-  "core::agent::background::Background" -> "core::agent::background::Bg" [label="reads"];
-  "core::agent::background::Background" -> "core::agent::background::Bg" [label="uses"];
-  "core::agent::background::Background" -> "core::agent::background::Msg" [label="uses"];
-  "core::agent::background::Background" -> "core::agent::background::Out" [label="uses"];
-  "core::agent::background::Background" -> "core::agent::background::Group" [label="has"];
-  "core::agent::background::Background" -> "core::agent::background::Group" [label="uses"];
-  "core::agent::background::Background" -> "core::agent::background::fn" [label="uses"];
-  "core::agent::background::Background" -> "core::shared::procs::Proc" [label="uses"];
-  "core::agent::background::Background" -> "core::shared::procs::fn" [label="uses"];
-  "core::agent::background::Background" -> "core::shared::session::fn" [label="uses"];
-  "core::agent::background::Msg" -> "core::agent::background::Bg" [label="has"];
-  "core::agent::background::Msg" -> "core::shared::procs::Proc" [label="has"];
-  "core::agent::background::Msg" -> "core::shared::LogFailure" [label="has"];
-  "core::agent::background::Out" -> "core::agent::background::Cmd" [label="has"];
-  "core::agent::background::Out" -> "core::shared::LogFailure" [label="has"];
-  "core::agent::background::Group" -> "core::agent::background::Bg" [label="uses"];
-  "core::agent::background::fn" -> "core::agent::background::Bg" [label="reads"];
-  "core::agent::background::fn" -> "core::agent::background::Bg" [label="uses"];
-  "core::agent::background::fn" -> "core::agent::background::Cmd" [label="uses"];
-  "core::agent::background::fn" -> "core::agent::background::Out" [label="uses"];
+  "core::agent::background_work::background::Background" -> "core::agent::background_work::background::view::fn" [label="uses"];
+  "core::agent::background_work::background::Background" -> "core::agent::background_work::background::Bg" [label="has"];
+  "core::agent::background_work::background::Background" -> "core::agent::background_work::background::Bg" [label="reads"];
+  "core::agent::background_work::background::Background" -> "core::agent::background_work::background::Bg" [label="uses"];
+  "core::agent::background_work::background::Background" -> "core::agent::background_work::background::Msg" [label="uses"];
+  "core::agent::background_work::background::Background" -> "core::agent::background_work::background::Out" [label="uses"];
+  "core::agent::background_work::background::Background" -> "core::agent::background_work::background::Group" [label="has"];
+  "core::agent::background_work::background::Background" -> "core::agent::background_work::background::Group" [label="uses"];
+  "core::agent::background_work::background::Background" -> "core::agent::background_work::background::fn" [label="uses"];
+  "core::agent::background_work::background::Background" -> "core::shared::procs::Proc" [label="uses"];
+  "core::agent::background_work::background::Background" -> "core::shared::procs::fn" [label="uses"];
+  "core::agent::background_work::background::Background" -> "core::shared::session::fn" [label="uses"];
+  "core::agent::background_work::background::Msg" -> "core::agent::background_work::background::Bg" [label="has"];
+  "core::agent::background_work::background::Msg" -> "core::shared::procs::Proc" [label="has"];
+  "core::agent::background_work::background::Msg" -> "core::shared::LogFailure" [label="has"];
+  "core::agent::background_work::background::Out" -> "core::agent::background_work::background::Cmd" [label="has"];
+  "core::agent::background_work::background::Out" -> "core::shared::LogFailure" [label="has"];
+  "core::agent::background_work::background::Group" -> "core::agent::background_work::background::Bg" [label="uses"];
+  "core::agent::background_work::background::fn" -> "core::agent::background_work::background::Bg" [label="reads"];
+  "core::agent::background_work::background::fn" -> "core::agent::background_work::background::Bg" [label="uses"];
+  "core::agent::background_work::background::fn" -> "core::agent::background_work::background::Cmd" [label="uses"];
+  "core::agent::background_work::background::fn" -> "core::agent::background_work::background::Out" [label="uses"];
+  "core::agent::background_work::jobs::job::RecapJob" -> "core::agent::background_work::meta::Meta" [label="has"];
+  "core::agent::background_work::jobs::job::RecapJob" -> "core::agent::background_work::meta::Meta" [label="uses"];
+  "core::agent::background_work::jobs::job::RecapJob" -> "core::shared::title_job::TitleJob" [label="has"];
+  "core::agent::background_work::jobs::job::RecapJob" -> "text::fnv::fn" [label="uses"];
+  "core::agent::background_work::jobs::said::fn" -> "core::agent::background_work::jobs::Cmd" [label="uses"];
+  "core::agent::background_work::jobs::said::fn" -> "core::agent::background_work::jobs::Out" [label="uses"];
+  "core::agent::background_work::jobs::said::fn" -> "core::agent::background_work::meta::Out" [label="uses"];
+  "core::agent::background_work::jobs::said::fn" -> "core::agent::background_work::recaps::Out" [label="uses"];
+  "core::agent::background_work::jobs::said::fn" -> "core::agent::background_work::recaps::Cmd" [label="uses"];
+  "core::agent::background_work::jobs::said::fn" -> "core::agent::background_work::reviews::Out" [label="uses"];
+  "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::jobs::job::RecapJob" [label="has"];
+  "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::jobs::job::RecapJob" [label="reads"];
+  "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::jobs::job::RecapJob" [label="uses"];
+  "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::jobs::said::fn" [label="uses"];
+  "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::jobs::Msg" [label="uses"];
+  "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::jobs::Out" [label="uses"];
+  "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::meta::fn" [label="uses"];
+  "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::meta::Metadata" [label="has"];
+  "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::meta::Msg" [label="uses"];
+  "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::recaps::Recaps" [label="has"];
+  "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::recaps::Recaps" [label="reads"];
+  "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::recaps::Msg" [label="uses"];
+  "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::reviews::fn" [label="uses"];
+  "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::reviews::Reviews" [label="has"];
+  "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::reviews::Reviews" [label="uses"];
+  "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::reviews::Msg" [label="uses"];
+  "core::agent::background_work::jobs::Jobs" -> "core::shared::fn" [label="uses"];
+  "core::agent::background_work::jobs::Jobs" -> "core::shared::At" [label="reads"];
+  "core::agent::background_work::jobs::Jobs" -> "core::shared::At" [label="uses"];
+  "core::agent::background_work::jobs::Msg" -> "core::agent::background_work::jobs::job::RecapJob" [label="has"];
+  "core::agent::background_work::jobs::Msg" -> "core::agent::background_work::meta::Msg" [label="has"];
+  "core::agent::background_work::jobs::Msg" -> "core::agent::background_work::meta::Msg" [label="uses"];
+  "core::agent::background_work::jobs::Msg" -> "core::agent::background_work::recaps::Msg" [label="has"];
+  "core::agent::background_work::jobs::Msg" -> "core::agent::background_work::recaps::Msg" [label="uses"];
+  "core::agent::background_work::jobs::Msg" -> "core::agent::background_work::recaps::News" [label="has"];
+  "core::agent::background_work::jobs::Msg" -> "core::agent::background_work::recaps::News" [label="uses"];
+  "core::agent::background_work::jobs::Msg" -> "core::agent::background_work::reviews::Msg" [label="has"];
+  "core::agent::background_work::jobs::Msg" -> "core::agent::background_work::reviews::Msg" [label="uses"];
+  "core::agent::background_work::jobs::Msg" -> "core::shared::recap_input::RecapInput" [label="uses"];
+  "core::agent::background_work::jobs::Out" -> "core::agent::background_work::jobs::Cmd" [label="has"];
+  "core::agent::background_work::jobs::Out" -> "core::shared::recap_input::RecapInput" [label="has"];
+  "core::agent::background_work::jobs::Out" -> "core::shared::title_job::TitleJob" [label="has"];
+  "core::agent::background_work::meta::fn" -> "core::agent::background_work::meta::Out" [label="uses"];
+  "core::agent::background_work::meta::fn" -> "core::agent::background_work::meta::Meta" [label="reads"];
+  "core::agent::background_work::meta::fn" -> "core::agent::background_work::meta::Meta" [label="uses"];
+  "core::agent::background_work::meta::Metadata" -> "core::agent::background_work::meta::fn" [label="uses"];
+  "core::agent::background_work::meta::Metadata" -> "core::agent::background_work::meta::Answered" [label="has"];
+  "core::agent::background_work::meta::Metadata" -> "core::agent::background_work::meta::Answered" [label="uses"];
+  "core::agent::background_work::meta::Metadata" -> "core::agent::background_work::meta::Msg" [label="uses"];
+  "core::agent::background_work::meta::Metadata" -> "core::agent::background_work::meta::Out" [label="uses"];
+  "core::agent::background_work::meta::Answered" -> "core::agent::background_work::meta::Meta" [label="has"];
+  "core::agent::background_work::meta::Msg" -> "core::agent::background_work::meta::Meta" [label="has"];
+  "core::agent::background_work::msgs::Processes" -> "core::agent::background_work::background::Msg" [label="has"];
+  "core::agent::background_work::msgs::Processes" -> "core::agent::background_work::background::Msg" [label="uses"];
+  "core::agent::background_work::msgs::Processes" -> "core::shared::procs::Proc" [label="uses"];
+  "core::agent::background_work::msgs::Processes" -> "core::shared::LogFailure" [label="uses"];
+  "core::agent::background_work::recaps::fn" -> "core::agent::background_work::recaps::Out" [label="uses"];
+  "core::agent::background_work::recaps::Recaps" -> "core::agent::background_work::recaps::fn" [label="uses"];
+  "core::agent::background_work::recaps::Recaps" -> "core::agent::background_work::recaps::Msg" [label="uses"];
+  "core::agent::background_work::recaps::Recaps" -> "core::agent::background_work::recaps::Out" [label="uses"];
+  "core::agent::background_work::recaps::Recaps" -> "core::agent::background_work::recaps::Cmd" [label="uses"];
+  "core::agent::background_work::recaps::Recaps" -> "core::agent::background_work::recaps::News" [label="uses"];
+  "core::agent::background_work::recaps::Recaps" -> "core::shared::recap_input::RecapInput" [label="uses"];
+  "core::agent::background_work::recaps::Msg" -> "core::agent::background_work::recaps::News" [label="has"];
+  "core::agent::background_work::recaps::Out" -> "core::agent::background_work::recaps::Cmd" [label="has"];
+  "core::agent::background_work::recaps::Out" -> "core::shared::recap_input::RecapInput" [label="has"];
+  "core::agent::background_work::recaps::News" -> "core::shared::recap_input::RecapInput" [label="has"];
+  "core::agent::background_work::reviews::Reviews" -> "core::agent::background_work::reviews::Review" [label="has"];
+  "core::agent::background_work::reviews::Reviews" -> "core::agent::background_work::reviews::Review" [label="uses"];
+  "core::agent::background_work::reviews::Reviews" -> "core::agent::background_work::reviews::fn" [label="uses"];
+  "core::agent::background_work::reviews::Reviews" -> "core::agent::background_work::reviews::Msg" [label="uses"];
+  "core::agent::background_work::reviews::Reviews" -> "core::agent::background_work::reviews::Out" [label="uses"];
+  "core::agent::background_work::reviews::Reviews" -> "core::shared::At" [label="reads"];
+  "core::agent::background_work::reviews::Reviews" -> "core::shared::At" [label="uses"];
+  "core::agent::background_work::said::fn" -> "core::agent::background_work::background::Cmd" [label="uses"];
+  "core::agent::background_work::said::fn" -> "core::agent::background_work::background::Out" [label="uses"];
+  "core::agent::background_work::said::fn" -> "core::agent::background_work::jobs::Cmd" [label="uses"];
+  "core::agent::background_work::said::fn" -> "core::agent::background_work::jobs::Out" [label="uses"];
+  "core::agent::background_work::said::fn" -> "core::agent::background_work::titles::Out" [label="uses"];
+  "core::agent::background_work::said::fn" -> "core::agent::background_work::Out" [label="uses"];
+  "core::agent::background_work::titles::fn" -> "core::shared::note_title::fn" [label="uses"];
+  "core::agent::background_work::titles::Titles" -> "core::agent::background_work::titles::fn" [label="uses"];
+  "core::agent::background_work::titles::Titles" -> "core::agent::background_work::titles::Titling" [label="has"];
+  "core::agent::background_work::titles::Titles" -> "core::agent::background_work::titles::Titling" [label="uses"];
+  "core::agent::background_work::titles::Titles" -> "core::agent::background_work::titles::Closed" [label="has"];
+  "core::agent::background_work::titles::Titles" -> "core::agent::background_work::titles::Closed" [label="uses"];
+  "core::agent::background_work::titles::Titles" -> "core::agent::background_work::titles::Msg" [label="uses"];
+  "core::agent::background_work::titles::Titles" -> "core::agent::background_work::titles::Out" [label="uses"];
+  "core::agent::background_work::titles::Titles" -> "core::shared::note_title::fn" [label="uses"];
+  "core::agent::background_work::titles::Titles" -> "core::shared::title_job::TitleJob" [label="has"];
+  "core::agent::background_work::titles::Titles" -> "core::shared::title_job::TitleJob" [label="reads"];
+  "core::agent::background_work::titles::Titles" -> "core::shared::title_job::TitleJob" [label="uses"];
+  "core::agent::background_work::titles::Msg" -> "core::shared::title_job::TitleJob" [label="has"];
+  "core::agent::background_work::titles::Out" -> "core::shared::title_job::TitleJob" [label="has"];
+  "core::agent::background_work::BackgroundWork" -> "core::agent::background_work::background::Background" [label="has"];
+  "core::agent::background_work::BackgroundWork" -> "core::agent::background_work::background::Background" [label="reads"];
+  "core::agent::background_work::BackgroundWork" -> "core::agent::background_work::jobs::Jobs" [label="has"];
+  "core::agent::background_work::BackgroundWork" -> "core::agent::background_work::jobs::Jobs" [label="reads"];
+  "core::agent::background_work::BackgroundWork" -> "core::agent::background_work::jobs::Jobs" [label="uses"];
+  "core::agent::background_work::BackgroundWork" -> "core::agent::background_work::jobs::Msg" [label="uses"];
+  "core::agent::background_work::BackgroundWork" -> "core::agent::background_work::msgs::Processes" [label="reads"];
+  "core::agent::background_work::BackgroundWork" -> "core::agent::background_work::said::fn" [label="uses"];
+  "core::agent::background_work::BackgroundWork" -> "core::agent::background_work::titles::Titles" [label="has"];
+  "core::agent::background_work::BackgroundWork" -> "core::agent::background_work::titles::Titles" [label="reads"];
+  "core::agent::background_work::BackgroundWork" -> "core::agent::background_work::titles::Msg" [label="uses"];
+  "core::agent::background_work::BackgroundWork" -> "core::agent::background_work::Msg" [label="uses"];
+  "core::agent::background_work::BackgroundWork" -> "core::agent::background_work::Out" [label="uses"];
+  "core::agent::background_work::BackgroundWork" -> "core::shared::At" [label="reads"];
+  "core::agent::background_work::BackgroundWork" -> "core::shared::At" [label="uses"];
+  "core::agent::background_work::Msg" -> "core::agent::background_work::background::Msg" [label="uses"];
+  "core::agent::background_work::Msg" -> "core::agent::background_work::jobs::job::RecapJob" [label="uses"];
+  "core::agent::background_work::Msg" -> "core::agent::background_work::jobs::Jobs" [label="uses"];
+  "core::agent::background_work::Msg" -> "core::agent::background_work::jobs::Msg" [label="has"];
+  "core::agent::background_work::Msg" -> "core::agent::background_work::jobs::Msg" [label="uses"];
+  "core::agent::background_work::Msg" -> "core::agent::background_work::msgs::Processes" [label="has"];
+  "core::agent::background_work::Msg" -> "core::agent::background_work::msgs::Processes" [label="uses"];
+  "core::agent::background_work::Msg" -> "core::agent::background_work::titles::Msg" [label="has"];
+  "core::agent::background_work::Msg" -> "core::agent::background_work::titles::Msg" [label="uses"];
+  "core::agent::background_work::Msg" -> "core::shared::recap_input::RecapInput" [label="uses"];
+  "core::agent::background_work::Msg" -> "core::shared::title_job::TitleJob" [label="uses"];
+  "core::agent::background_work::Out" -> "core::agent::background_work::jobs::Out" [label="has"];
+  "core::agent::background_work::Out" -> "core::agent::background_work::titles::Out" [label="has"];
+  "core::agent::background_work::Out" -> "core::shared::LogFailure" [label="has"];
   "core::agent::board::Sub" -> "core::agent::board_link::BoardWatch" [label="has"];
   "core::agent::board::fn" -> "core::agent::board_link::msg::Msg" [label="uses"];
   "core::agent::board::fn" -> "core::agent::Agent" [label="uses"];
@@ -5406,8 +5549,6 @@ digraph app {
   "core::agent::cmd::Cmd" -> "core::agent::board_link::cmd::Cmd" [label="uses"];
   "core::agent::cmd::Cmd" -> "core::agent::chat_input::cmd::Cmd" [label="has"];
   "core::agent::cmd::Cmd" -> "core::agent::chat_input::cmd::Cmd" [label="uses"];
-  "core::agent::cmd::Cmd" -> "core::agent::jobs::Cmd" [label="has"];
-  "core::agent::cmd::Cmd" -> "core::agent::jobs::Cmd" [label="uses"];
   "core::agent::cmd::Cmd" -> "core::agent::side_chats::forks::Cmd" [label="has"];
   "core::agent::cmd::Cmd" -> "core::agent::side_chats::forks::Cmd" [label="uses"];
   "core::agent::cmd::Cmd" -> "core::agent::terms_io::TermCmd" [label="has"];
@@ -5517,46 +5658,6 @@ digraph app {
   "core::agent::images::ImageNames" -> "core::agent::images::fn" [label="uses"];
   "core::agent::images::ImageNames" -> "core::agent::images::Msg" [label="uses"];
   "core::agent::images::ImageNames" -> "core::agent::images::Out" [label="uses"];
-  "core::agent::jobs::job::RecapJob" -> "core::agent::meta::Meta" [label="has"];
-  "core::agent::jobs::job::RecapJob" -> "core::agent::meta::Meta" [label="uses"];
-  "core::agent::jobs::job::RecapJob" -> "core::shared::title_job::TitleJob" [label="has"];
-  "core::agent::jobs::job::RecapJob" -> "text::fnv::fn" [label="uses"];
-  "core::agent::jobs::said::fn" -> "core::agent::jobs::Cmd" [label="uses"];
-  "core::agent::jobs::said::fn" -> "core::agent::jobs::Out" [label="uses"];
-  "core::agent::jobs::said::fn" -> "core::agent::meta::Out" [label="uses"];
-  "core::agent::jobs::said::fn" -> "core::agent::recaps::Out" [label="uses"];
-  "core::agent::jobs::said::fn" -> "core::agent::reviews::Out" [label="uses"];
-  "core::agent::jobs::Jobs" -> "core::agent::jobs::job::RecapJob" [label="has"];
-  "core::agent::jobs::Jobs" -> "core::agent::jobs::job::RecapJob" [label="reads"];
-  "core::agent::jobs::Jobs" -> "core::agent::jobs::job::RecapJob" [label="uses"];
-  "core::agent::jobs::Jobs" -> "core::agent::jobs::said::fn" [label="uses"];
-  "core::agent::jobs::Jobs" -> "core::agent::jobs::Msg" [label="uses"];
-  "core::agent::jobs::Jobs" -> "core::agent::jobs::Out" [label="uses"];
-  "core::agent::jobs::Jobs" -> "core::agent::meta::fn" [label="uses"];
-  "core::agent::jobs::Jobs" -> "core::agent::meta::Metadata" [label="has"];
-  "core::agent::jobs::Jobs" -> "core::agent::meta::Msg" [label="uses"];
-  "core::agent::jobs::Jobs" -> "core::agent::recaps::Recaps" [label="has"];
-  "core::agent::jobs::Jobs" -> "core::agent::recaps::Recaps" [label="reads"];
-  "core::agent::jobs::Jobs" -> "core::agent::recaps::Msg" [label="uses"];
-  "core::agent::jobs::Jobs" -> "core::agent::reviews::fn" [label="uses"];
-  "core::agent::jobs::Jobs" -> "core::agent::reviews::Reviews" [label="has"];
-  "core::agent::jobs::Jobs" -> "core::agent::reviews::Reviews" [label="uses"];
-  "core::agent::jobs::Jobs" -> "core::agent::reviews::Msg" [label="uses"];
-  "core::agent::jobs::Jobs" -> "core::shared::fn" [label="uses"];
-  "core::agent::jobs::Jobs" -> "core::shared::At" [label="reads"];
-  "core::agent::jobs::Jobs" -> "core::shared::At" [label="uses"];
-  "core::agent::jobs::Msg" -> "core::agent::jobs::job::RecapJob" [label="has"];
-  "core::agent::jobs::Msg" -> "core::agent::meta::Msg" [label="has"];
-  "core::agent::jobs::Msg" -> "core::agent::meta::Msg" [label="uses"];
-  "core::agent::jobs::Msg" -> "core::agent::recaps::Msg" [label="has"];
-  "core::agent::jobs::Msg" -> "core::agent::recaps::Msg" [label="uses"];
-  "core::agent::jobs::Msg" -> "core::agent::recaps::News" [label="has"];
-  "core::agent::jobs::Msg" -> "core::agent::reviews::Msg" [label="has"];
-  "core::agent::jobs::Msg" -> "core::agent::reviews::Msg" [label="uses"];
-  "core::agent::jobs::Cmd" -> "core::agent::recaps::Cmd" [label="has"];
-  "core::agent::jobs::Out" -> "core::agent::jobs::Cmd" [label="has"];
-  "core::agent::jobs::Out" -> "core::shared::recap_input::RecapInput" [label="has"];
-  "core::agent::jobs::Out" -> "core::shared::title_job::TitleJob" [label="has"];
   "core::agent::lift::fn" -> "core::agent::board_link::msg::Out" [label="uses"];
   "core::agent::lift::fn" -> "core::agent::chat_input::composer::composer_edit::EditOut" [label="uses"];
   "core::agent::lift::fn" -> "core::agent::chat_input::composer::composer_msg::Out" [label="uses"];
@@ -5570,26 +5671,17 @@ digraph app {
   "core::agent::lift::fn" -> "core::agent::side_chats::Msg" [label="uses"];
   "core::agent::lift::fn" -> "core::agent::transcript::Out" [label="uses"];
   "core::agent::lift::fn" -> "core::shared::At" [label="uses"];
-  "core::agent::meta::fn" -> "core::agent::meta::Out" [label="uses"];
-  "core::agent::meta::fn" -> "core::agent::meta::Meta" [label="reads"];
-  "core::agent::meta::fn" -> "core::agent::meta::Meta" [label="uses"];
-  "core::agent::meta::Metadata" -> "core::agent::meta::fn" [label="uses"];
-  "core::agent::meta::Metadata" -> "core::agent::meta::Answered" [label="has"];
-  "core::agent::meta::Metadata" -> "core::agent::meta::Answered" [label="uses"];
-  "core::agent::meta::Metadata" -> "core::agent::meta::Msg" [label="uses"];
-  "core::agent::meta::Metadata" -> "core::agent::meta::Out" [label="uses"];
-  "core::agent::meta::Answered" -> "core::agent::meta::Meta" [label="has"];
-  "core::agent::meta::Msg" -> "core::agent::meta::Meta" [label="has"];
   "core::agent::Agent" -> "core::agent::answers::LightModel" [label="reads"];
   "core::agent::Agent" -> "core::agent::answers::Process" [label="reads"];
   "core::agent::Agent" -> "core::agent::answers::LogLines" [label="reads"];
   "core::agent::Agent" -> "core::agent::answers::NotSent" [label="reads"];
+  "core::agent::Agent" -> "core::agent::answers::RecapRead" [label="reads"];
   "core::agent::Agent" -> "core::agent::asks::fn" [label="uses"];
-  "core::agent::Agent" -> "core::agent::background::Background" [label="has"];
-  "core::agent::Agent" -> "core::agent::background::Background" [label="reads"];
-  "core::agent::Agent" -> "core::agent::background::Msg" [label="uses"];
-  "core::agent::Agent" -> "core::agent::background::Cmd" [label="uses"];
-  "core::agent::Agent" -> "core::agent::background::Out" [label="uses"];
+  "core::agent::Agent" -> "core::agent::background_work::jobs::Jobs" [label="uses"];
+  "core::agent::Agent" -> "core::agent::background_work::BackgroundWork" [label="has"];
+  "core::agent::Agent" -> "core::agent::background_work::BackgroundWork" [label="reads"];
+  "core::agent::Agent" -> "core::agent::background_work::BackgroundWork" [label="uses"];
+  "core::agent::Agent" -> "core::agent::background_work::Msg" [label="uses"];
   "core::agent::Agent" -> "core::agent::board::Sub" [label="uses"];
   "core::agent::Agent" -> "core::agent::board_link::msg::Msg" [label="uses"];
   "core::agent::Agent" -> "core::agent::board_link::msg::Session" [label="uses"];
@@ -5619,13 +5711,7 @@ digraph app {
   "core::agent::Agent" -> "core::agent::images::ImageNames" [label="has"];
   "core::agent::Agent" -> "core::agent::images::Msg" [label="uses"];
   "core::agent::Agent" -> "core::agent::images::Out" [label="uses"];
-  "core::agent::Agent" -> "core::agent::jobs::job::RecapJob" [label="uses"];
-  "core::agent::Agent" -> "core::agent::jobs::Jobs" [label="has"];
-  "core::agent::Agent" -> "core::agent::jobs::Jobs" [label="reads"];
-  "core::agent::Agent" -> "core::agent::jobs::Jobs" [label="uses"];
-  "core::agent::Agent" -> "core::agent::jobs::Msg" [label="uses"];
   "core::agent::Agent" -> "core::agent::lift::fn" [label="uses"];
-  "core::agent::Agent" -> "core::agent::meta::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::Msg" [label="uses"];
   "core::agent::Agent" -> "core::agent::names::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::names::Names" [label="has"];
@@ -5651,9 +5737,6 @@ digraph app {
   "core::agent::Agent" -> "core::agent::terms_io::terminals::Terminals" [label="reads"];
   "core::agent::Agent" -> "core::agent::terms_io::terminals::Terminals" [label="uses"];
   "core::agent::Agent" -> "core::agent::terms_io::fn" [label="uses"];
-  "core::agent::Agent" -> "core::agent::titles::Titles" [label="has"];
-  "core::agent::Agent" -> "core::agent::titles::Titles" [label="uses"];
-  "core::agent::Agent" -> "core::agent::titles::Msg" [label="uses"];
   "core::agent::Agent" -> "core::agent::transcript::chat_view::ChatView" [label="has"];
   "core::agent::Agent" -> "core::agent::transcript::chat_view::ChatView" [label="reads"];
   "core::agent::Agent" -> "core::agent::transcript::rounds::fn" [label="uses"];
@@ -5699,8 +5782,11 @@ digraph app {
   "core::agent::Msg" -> "core::agent::answers::LogLines" [label="uses"];
   "core::agent::Msg" -> "core::agent::answers::NotSent" [label="has"];
   "core::agent::Msg" -> "core::agent::answers::NotSent" [label="uses"];
-  "core::agent::Msg" -> "core::agent::background::Msg" [label="has"];
-  "core::agent::Msg" -> "core::agent::background::Msg" [label="uses"];
+  "core::agent::Msg" -> "core::agent::answers::RecapRead" [label="has"];
+  "core::agent::Msg" -> "core::agent::answers::RecapRead" [label="uses"];
+  "core::agent::Msg" -> "core::agent::background_work::BackgroundWork" [label="uses"];
+  "core::agent::Msg" -> "core::agent::background_work::Msg" [label="has"];
+  "core::agent::Msg" -> "core::agent::background_work::Msg" [label="uses"];
   "core::agent::Msg" -> "core::agent::board_link::msg::Msg" [label="has"];
   "core::agent::Msg" -> "core::agent::board_link::msg::Msg" [label="uses"];
   "core::agent::Msg" -> "core::agent::chat_input::cmd::News" [label="uses"];
@@ -5716,16 +5802,8 @@ digraph app {
   "core::agent::Msg" -> "core::agent::hold::Msg" [label="uses"];
   "core::agent::Msg" -> "core::agent::images::Msg" [label="has"];
   "core::agent::Msg" -> "core::agent::images::Msg" [label="uses"];
-  "core::agent::Msg" -> "core::agent::jobs::job::RecapJob" [label="uses"];
-  "core::agent::Msg" -> "core::agent::jobs::Msg" [label="has"];
-  "core::agent::Msg" -> "core::agent::jobs::Msg" [label="uses"];
-  "core::agent::Msg" -> "core::agent::meta::fn" [label="uses"];
-  "core::agent::Msg" -> "core::agent::meta::Msg" [label="uses"];
   "core::agent::Msg" -> "core::agent::names::Msg" [label="has"];
   "core::agent::Msg" -> "core::agent::names::Msg" [label="uses"];
-  "core::agent::Msg" -> "core::agent::recaps::Msg" [label="uses"];
-  "core::agent::Msg" -> "core::agent::recaps::News" [label="uses"];
-  "core::agent::Msg" -> "core::agent::reviews::Msg" [label="uses"];
   "core::agent::Msg" -> "core::agent::settle::Settle" [label="has"];
   "core::agent::Msg" -> "core::agent::side_chats::forks::Told" [label="uses"];
   "core::agent::Msg" -> "core::agent::side_chats::Msg" [label="has"];
@@ -5733,8 +5811,6 @@ digraph app {
   "core::agent::Msg" -> "core::agent::terms_io::Msg" [label="has"];
   "core::agent::Msg" -> "core::agent::terms_io::Msg" [label="uses"];
   "core::agent::Msg" -> "core::agent::terms_io::News" [label="uses"];
-  "core::agent::Msg" -> "core::agent::titles::Msg" [label="has"];
-  "core::agent::Msg" -> "core::agent::titles::Msg" [label="uses"];
   "core::agent::Msg" -> "core::agent::transcript::chat_view::msg::Msg" [label="has"];
   "core::agent::Msg" -> "core::agent::transcript::chat_view::msg::Msg" [label="uses"];
   "core::agent::Msg" -> "core::agent::transcript::Msg" [label="has"];
@@ -5767,13 +5843,13 @@ digraph app {
   "core::agent::out::InputOut" -> "core::shared::agent::attach::Attachment" [label="has"];
   "core::agent::out::InputOut" -> "core::shared::question::Question" [label="has"];
   "core::agent::out::InputOut" -> "core::shared::Chip" [label="has"];
+  "core::agent::out::Out" -> "core::agent::background_work::jobs::Out" [label="has"];
+  "core::agent::out::Out" -> "core::agent::background_work::titles::Out" [label="has"];
   "core::agent::out::Out" -> "core::agent::cmd::Cmd" [label="has"];
   "core::agent::out::Out" -> "core::agent::event::Heard" [label="has"];
-  "core::agent::out::Out" -> "core::agent::jobs::Out" [label="has"];
   "core::agent::out::Out" -> "core::agent::names::Out" [label="has"];
   "core::agent::out::Out" -> "core::agent::out::InputOut" [label="has"];
   "core::agent::out::Out" -> "core::agent::processes::Said" [label="has"];
-  "core::agent::out::Out" -> "core::agent::titles::Out" [label="has"];
   "core::agent::out::Out" -> "core::shared::agent::api::Api" [label="has"];
   "core::agent::out::Out" -> "core::shared::board::events::Msg" [label="has"];
   "core::agent::out::Out" -> "core::shared::latest::Ticket" [label="has"];
@@ -5787,31 +5863,12 @@ digraph app {
   "core::agent::out::fn" -> "core::agent::terms_io::Out" [label="uses"];
   "core::agent::out::fn" -> "core::agent::terms_io::Said" [label="uses"];
   "core::agent::out::fn" -> "core::agent::transcript::chat_view::msg::Out" [label="uses"];
-  "core::agent::recaps::fn" -> "core::agent::recaps::Out" [label="uses"];
-  "core::agent::recaps::Recaps" -> "core::agent::recaps::fn" [label="uses"];
-  "core::agent::recaps::Recaps" -> "core::agent::recaps::Msg" [label="uses"];
-  "core::agent::recaps::Recaps" -> "core::agent::recaps::Out" [label="uses"];
-  "core::agent::recaps::Recaps" -> "core::agent::recaps::Cmd" [label="uses"];
-  "core::agent::recaps::Recaps" -> "core::agent::recaps::News" [label="uses"];
-  "core::agent::recaps::Recaps" -> "core::shared::recap_input::RecapInput" [label="uses"];
-  "core::agent::recaps::Msg" -> "core::agent::recaps::News" [label="has"];
-  "core::agent::recaps::Out" -> "core::agent::recaps::Cmd" [label="has"];
-  "core::agent::recaps::Out" -> "core::shared::recap_input::RecapInput" [label="has"];
-  "core::agent::recaps::News" -> "core::shared::recap_input::RecapInput" [label="has"];
-  "core::agent::reviews::Reviews" -> "core::agent::reviews::Review" [label="has"];
-  "core::agent::reviews::Reviews" -> "core::agent::reviews::Review" [label="uses"];
-  "core::agent::reviews::Reviews" -> "core::agent::reviews::fn" [label="uses"];
-  "core::agent::reviews::Reviews" -> "core::agent::reviews::Msg" [label="uses"];
-  "core::agent::reviews::Reviews" -> "core::agent::reviews::Out" [label="uses"];
-  "core::agent::reviews::Reviews" -> "core::shared::At" [label="reads"];
-  "core::agent::reviews::Reviews" -> "core::shared::At" [label="uses"];
   "core::agent::said::fn" -> "core::agent::asks::fn" [label="uses"];
+  "core::agent::said::fn" -> "core::agent::background_work::Msg" [label="uses"];
   "core::agent::said::fn" -> "core::agent::cmd::Cmd" [label="uses"];
   "core::agent::said::fn" -> "core::agent::connection::Out" [label="uses"];
   "core::agent::said::fn" -> "core::agent::hold::Out" [label="uses"];
   "core::agent::said::fn" -> "core::agent::images::Msg" [label="uses"];
-  "core::agent::said::fn" -> "core::agent::jobs::Msg" [label="uses"];
-  "core::agent::said::fn" -> "core::agent::jobs::Out" [label="uses"];
   "core::agent::said::fn" -> "core::agent::Agent" [label="uses"];
   "core::agent::said::fn" -> "core::agent::Msg" [label="uses"];
   "core::agent::said::fn" -> "core::agent::out::Out" [label="uses"];
@@ -5821,14 +5878,12 @@ digraph app {
   "core::agent::said::fn" -> "core::shared::At" [label="uses"];
   "core::agent::settle::fn" -> "core::agent::board::fn" [label="uses"];
   "core::agent::settle::fn" -> "core::agent::connection::Connection" [label="reads"];
-  "core::agent::settle::fn" -> "core::agent::jobs::Out" [label="uses"];
   "core::agent::settle::fn" -> "core::agent::Agent" [label="reads"];
   "core::agent::settle::fn" -> "core::agent::Agent" [label="uses"];
   "core::agent::settle::fn" -> "core::agent::names::Out" [label="uses"];
   "core::agent::settle::fn" -> "core::agent::out::Out" [label="uses"];
   "core::agent::settle::fn" -> "core::agent::settle::Settle" [label="reads"];
   "core::agent::settle::fn" -> "core::agent::settle::Settle" [label="uses"];
-  "core::agent::settle::fn" -> "core::agent::titles::Out" [label="uses"];
   "core::agent::settle::fn" -> "core::shared::At" [label="uses"];
   "core::agent::side_chats::forks::Cmd" -> "core::agent::side_chats::forks::ForkEdit" [label="has"];
   "core::agent::side_chats::forks::Told" -> "core::agent::side_chats::forks::ForkEdit" [label="has"];
@@ -5924,20 +5979,6 @@ digraph app {
   "core::agent::terms_io::fn" -> "core::agent::terms_io::News" [label="uses"];
   "core::agent::terms_io::fn" -> "core::agent::terms_io::Out" [label="uses"];
   "core::agent::terms_io::fn" -> "core::agent::terms_io::Said" [label="uses"];
-  "core::agent::titles::fn" -> "core::shared::note_title::fn" [label="uses"];
-  "core::agent::titles::Titles" -> "core::agent::titles::fn" [label="uses"];
-  "core::agent::titles::Titles" -> "core::agent::titles::Titling" [label="has"];
-  "core::agent::titles::Titles" -> "core::agent::titles::Titling" [label="uses"];
-  "core::agent::titles::Titles" -> "core::agent::titles::Closed" [label="has"];
-  "core::agent::titles::Titles" -> "core::agent::titles::Closed" [label="uses"];
-  "core::agent::titles::Titles" -> "core::agent::titles::Msg" [label="uses"];
-  "core::agent::titles::Titles" -> "core::agent::titles::Out" [label="uses"];
-  "core::agent::titles::Titles" -> "core::shared::note_title::fn" [label="uses"];
-  "core::agent::titles::Titles" -> "core::shared::title_job::TitleJob" [label="has"];
-  "core::agent::titles::Titles" -> "core::shared::title_job::TitleJob" [label="reads"];
-  "core::agent::titles::Titles" -> "core::shared::title_job::TitleJob" [label="uses"];
-  "core::agent::titles::Msg" -> "core::shared::title_job::TitleJob" [label="has"];
-  "core::agent::titles::Out" -> "core::shared::title_job::TitleJob" [label="has"];
   "core::agent::transcript::ask::fn" -> "core::agent::transcript::ask::Choice" [label="uses"];
   "core::agent::transcript::ask::fn" -> "core::agent::transcript::thread::Thread" [label="reads"];
   "core::agent::transcript::ask::fn" -> "core::agent::transcript::thread::Thread" [label="uses"];
@@ -7083,8 +7124,8 @@ digraph app {
   "core::app::events::fn" -> "core::shared::agent::Event" [label="uses"];
   "core::app::events::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::events::fn" -> "core::shared::Item" [label="uses"];
+  "core::app::events::said::fn" -> "core::agent::background_work::jobs::Out" [label="uses"];
   "core::app::events::said::fn" -> "core::agent::hold::fn" [label="uses"];
-  "core::app::events::said::fn" -> "core::agent::jobs::Out" [label="uses"];
   "core::app::events::said::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::events::said::fn" -> "core::agent::out::Out" [label="uses"];
   "core::app::events::said::fn" -> "core::app::app_config::Config" [label="reads"];
@@ -9140,7 +9181,6 @@ digraph app {
   "core::app::work::names::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::work::names::fn" -> "core::shared::fn" [label="uses"];
   "core::app::work::names::fn" -> "core::shared::At" [label="reads"];
-  "core::app::work::recap::fn" -> "core::agent::jobs::job::RecapJob" [label="uses"];
   "core::app::work::recap::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::work::recap::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::work::recap::fn" -> "core::agent::settle::Settle" [label="uses"];
@@ -9167,11 +9207,11 @@ digraph app {
   "core::app::work::recap::fn" -> "core::shared::fn" [label="uses"];
   "core::app::work::recap::fn" -> "core::shared::At" [label="reads"];
   "core::app::work::recap::fn" -> "text::fnv::fn" [label="uses"];
-  "core::app::work::review::fn" -> "core::agent::jobs::Jobs" [label="reads"];
+  "core::app::work::review::fn" -> "core::agent::background_work::jobs::Jobs" [label="reads"];
+  "core::app::work::review::fn" -> "core::agent::background_work::reviews::Review" [label="uses"];
+  "core::app::work::review::fn" -> "core::agent::background_work::reviews::Reviews" [label="reads"];
   "core::app::work::review::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::work::review::fn" -> "core::agent::Msg" [label="uses"];
-  "core::app::work::review::fn" -> "core::agent::reviews::Review" [label="uses"];
-  "core::app::work::review::fn" -> "core::agent::reviews::Reviews" [label="reads"];
   "core::app::work::review::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::work::review::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::work::review::fn" -> "core::app::events::fn" [label="uses"];
@@ -9187,10 +9227,9 @@ digraph app {
   "core::app::work::review::fn" -> "core::shared::profile::Names" [label="reads"];
   "core::app::work::review::fn" -> "keys::Keymap" [label="reads"];
   "core::app::work::review::fn" -> "keys::pane::Pane" [label="uses"];
+  "core::app::work::title::fn" -> "core::agent::background_work::titles::Out" [label="uses"];
   "core::app::work::title::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::work::title::fn" -> "core::agent::Msg" [label="uses"];
-  "core::app::work::title::fn" -> "core::agent::titles::Titles" [label="reads"];
-  "core::app::work::title::fn" -> "core::agent::titles::Out" [label="uses"];
   "core::app::work::title::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::work::title::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::work::title::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -9210,7 +9249,6 @@ digraph app {
   "core::app::work::title::fn" -> "core::shared::title_job::TitleJob" [label="uses"];
   "core::app::work::title::fn" -> "core::shared::At" [label="reads"];
   "core::app::work::title::fn" -> "text::note_names::fn" [label="uses"];
-  "core::app::worktree::fn" -> "core::agent::jobs::job::RecapJob" [label="uses"];
   "core::app::worktree::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::worktree::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::worktree::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
@@ -11986,9 +12024,9 @@ digraph app {
   "core::ui::rekey::fn" -> "keys::pane::Pane" [label="uses"];
   "core::ui::rekey::fn" -> "keys::seq::fn" [label="uses"];
   "core::ui::rekey::fn" -> "keys::seq::KeySeq" [label="uses"];
-  "core::ui::review::fn" -> "core::agent::jobs::Jobs" [label="reads"];
+  "core::ui::review::fn" -> "core::agent::background_work::jobs::Jobs" [label="reads"];
+  "core::ui::review::fn" -> "core::agent::background_work::reviews::Reviews" [label="reads"];
   "core::ui::review::fn" -> "core::agent::Agent" [label="reads"];
-  "core::ui::review::fn" -> "core::agent::reviews::Reviews" [label="reads"];
   "core::ui::review::fn" -> "core::app::info::fn" [label="uses"];
   "core::ui::review::fn" -> "core::app::App" [label="uses"];
   "core::ui::review::fn" -> "core::app::query::fn" [label="uses"];
@@ -12642,10 +12680,10 @@ digraph app {
   "runtime::agent::board_worker::fn" -> "core::agent::board_link::cmd::Cmd" [label="uses"];
   "runtime::agent::perform_agent::fn" -> "core::agent::answers::Process" [label="uses"];
   "runtime::agent::perform_agent::fn" -> "core::agent::answers::LogLines" [label="uses"];
+  "runtime::agent::perform_agent::fn" -> "core::agent::answers::RecapRead" [label="reads"];
   "runtime::agent::perform_agent::fn" -> "core::agent::chat_input::cmd::News" [label="reads"];
   "runtime::agent::perform_agent::fn" -> "core::agent::cmd::Cmd" [label="uses"];
   "runtime::agent::perform_agent::fn" -> "core::agent::Msg" [label="uses"];
-  "runtime::agent::perform_agent::fn" -> "core::agent::recaps::News" [label="reads"];
   "runtime::agent::perform_agent::fn" -> "core::agent::side_chats::forks::Told" [label="reads"];
   "runtime::agent::perform_agent::fn" -> "procs::fn" [label="uses"];
   "runtime::agent::perform_agent::fn" -> "runtime::agent::perform_forks::fn" [label="uses"];
@@ -12850,10 +12888,9 @@ digraph app {
   "runtime::docs::perform_backup::fn" -> "runtime::machine::perform_settings::fn" [label="uses"];
   "runtime::docs::perform_backup::fn" -> "runtime::platform::perform::Context" [label="reads"];
   "runtime::docs::perform_backup::fn" -> "runtime::platform::perform::Context" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "core::agent::answers::RecapRead" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "core::agent::chat_input::cmd::Cmd" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "core::agent::chat_input::cmd::News" [label="uses"];
-  "runtime::docs::perform_docs::fn" -> "core::agent::jobs::Cmd" [label="uses"];
-  "runtime::docs::perform_docs::fn" -> "core::agent::recaps::News" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "core::docs::cmd::Cmd" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "core::docs::conflicts::News" [label="reads"];
   "runtime::docs::perform_docs::fn" -> "core::docs::editor::News" [label="reads"];

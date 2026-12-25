@@ -1,10 +1,9 @@
 //! The settle of the agent group after a message, without the root (COMP-4): the light model, the
 //! order of the jobs of the agent, and what waits while the agent is busy or down.
 use super::super::{Agent, Msg, Out, Settle};
+use crate::core::agent::background_work::{self as work, jobs, meta, recaps, reviews, titles};
 use crate::core::agent::connection::link;
-use crate::core::agent::{
-    LightModel as AgentNews, connection, jobs, meta, names, recaps, reviews, titles, transcript,
-};
+use crate::core::agent::{Cmd, LightModel as AgentNews, connection, names, transcript};
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::agent::session_key;
 use crate::core::shared::{At, Item, Outgoing};
@@ -99,7 +98,7 @@ fn starts_review(outs: &[Out]) -> bool {
 
 fn reads_recap(outs: &[Out]) -> bool {
     outs.iter()
-        .any(|o| matches!(o, Out::Jobs(jobs::Out::Do(_))))
+        .any(|o| matches!(o, Out::Ask(Cmd::ReadRecap { .. })))
 }
 
 /// The user asked for the recap and the review of `a.md`: both wait for the agent.
@@ -108,9 +107,9 @@ fn asked_jobs(g: &mut Agent) {
         rel: "a.md".into(),
         offline: false,
     };
-    g.update(Msg::Jobs(jobs::Msg::Recaps(recap)), at());
+    g.update(Msg::Work(work::Msg::Jobs(jobs::Msg::Recaps(recap))), at());
     let review = reviews::Msg::Ask("a.md".into());
-    g.update(Msg::Jobs(jobs::Msg::Reviews(review)), at());
+    g.update(Msg::Work(work::Msg::Jobs(jobs::Msg::Reviews(review))), at());
 }
 
 // ADR 0010, NAMES-15, NAMES-1, COMP-3 (#314): a question through the light model waits neither for
@@ -147,7 +146,7 @@ fn a_title_goes_before_a_name_and_a_name_before_a_recap() {
         rel: "a.md".into(),
         offline: false,
     };
-    g.update(Msg::Jobs(jobs::Msg::Recaps(recap)), at());
+    g.update(Msg::Work(work::Msg::Jobs(jobs::Msg::Recaps(recap))), at());
     let first = g.update(settle(true), at());
     assert!(asks_title(&first) && !asks_name(&first) && !reads_recap(&first));
     let second = g.update(settle(false), at());
@@ -188,7 +187,7 @@ fn a_down_agent_takes_no_job() {
 fn a_file_that_waits_for_its_metadata_goes_before_a_title() {
     let mut g = up();
     let ask = meta::Msg::Ask("a.md".into());
-    g.update(Msg::Jobs(jobs::Msg::Meta(ask)), at());
+    g.update(Msg::Work(work::Msg::Jobs(jobs::Msg::Meta(ask))), at());
     let asks_meta = |outs: &[Out]| {
         outs.iter()
             .any(|o| matches!(o, Out::Jobs(jobs::Out::MetaAsk(rel)) if rel == "a.md"))
@@ -199,13 +198,12 @@ fn a_file_that_waits_for_its_metadata_goes_before_a_title() {
     assert!(!asks_meta(&second) && asks_title(&second), "{second:?}");
 }
 
-// NAMES-10, FLOAT-18, FLOAT-23, NOTE-22, WORK-9 (#314): a question for a name or a title that goes,
-// a question of a float that is gone, a review that starts and a file that takes its question for
-// its metadata count as asked, so a settle asks one at a time; a name that comes, a question that
-// only waits, a hint or a flash does not.
+// NAMES-10 (#314): a question for a name that goes counts as asked, so a settle asks one at a time;
+// a name that comes does not. The titles and the jobs count theirs in the background work
+// (`background_work::tests::only_a_title_or_a_job_that_goes_counts_as_asked`).
 #[test]
 fn only_a_question_that_goes_counts_as_asked() {
-    use super::{job_started, name_asked, title_asked};
+    use super::name_asked;
     let ask = Out::Names(names::Out::Ask {
         n: 0,
         id: "s".into(),
@@ -215,15 +213,6 @@ fn only_a_question_that_goes_counts_as_asked() {
         name: "parser".into(),
     });
     assert!(name_asked(&ask) && !name_asked(&named));
-    assert!(title_asked(&Out::Titles(titles::Out::Gone)));
-    assert!(!title_asked(&Out::Titles(titles::Out::Waits)));
-    assert!(!title_asked(&Out::Titles(titles::Out::Flash("x".into()))));
-    assert!(job_started(&Out::Jobs(jobs::Out::ReviewStart(
-        "a.md".into()
-    ))));
-    assert!(job_started(&Out::Jobs(jobs::Out::MetaAsk("a.md".into()))));
-    assert!(!job_started(&Out::Jobs(jobs::Out::ReviewHint)));
-    assert!(!job_started(&Out::Jobs(jobs::Out::Flash("x".into()))));
 }
 
 // WORK-2, WORK-9, COMP-3 (#314): while the agent answers in a chat thread and no title or name is
@@ -236,7 +225,7 @@ fn a_recap_waits_while_the_agent_answers() {
             rel: "a.md".into(),
             offline: false,
         };
-        g.update(Msg::Jobs(jobs::Msg::Recaps(recap)), at());
+        g.update(Msg::Work(work::Msg::Jobs(jobs::Msg::Recaps(recap))), at());
         g
     };
     let nothing_due = || Msg::Settle(Settle::default());
