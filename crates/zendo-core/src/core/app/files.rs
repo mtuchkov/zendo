@@ -1,6 +1,5 @@
 //! Files: open, reload, write mode, save, and changes on disk.
 use super::{App, Commands, Focus, Mode, PathBuf, Place, SESSIONS};
-use crate::core::agent::title_body;
 use crate::core::app::chip_keys::tools;
 use crate::core::app::note_tabs::colors;
 use crate::core::app::{
@@ -17,6 +16,7 @@ use crate::core::shared::Ticket;
 use crate::core::shared::disk::Look;
 #[cfg(test)]
 use crate::core::shared::note::Note;
+use crate::core::shared::note_title::body_of as title_body;
 use crate::core::{agent, docs, ui};
 use crate::text::note_names;
 

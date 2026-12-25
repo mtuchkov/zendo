@@ -74,10 +74,8 @@ pub use agent_log::{AgentLog, Cmd as LogCmd, Msg as LogMsg, Out as LogOut};
 pub use background::{Background, Bg, Cmd as BgCmd, Msg as BgMsg, Out as BgOut};
 // What the jobs of the root ask the agent and read of its answers: the prompts, the parsers and
 // the times of the names, the titles, the metadata and the reviews (NAMES, FLOAT-18, WORK).
-pub use meta::{Meta, needs as meta_needs, parse_meta, prompt as meta_prompt};
+pub use meta::{Meta, needs as meta_needs, prompt as meta_prompt};
 pub use names::{NAME_PROMPT, STEP_TIME as NAME_STEP_TIME, conversation};
-pub use reviews::{REVIEW_CHORD, REVIEW_LINES, parse_review};
-pub use titles::{body_of as title_body, with_title};
 // The tabs of the second row: the most of each kind, and the time of the confirm of a close
 // (ASIDE-8, FORK-18).
 pub use side_chats::{CONFIRM as TAB_CONFIRM, MOST as MOST_TABS};

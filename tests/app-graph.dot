@@ -2237,6 +2237,10 @@ digraph app {
     "core::shared::note::sums::TextKey" [label="TextKey"];
     "core::shared::note::sums::Facts" [label="Facts"];
   }
+  subgraph "cluster_core::shared::note_title" {
+    label="core::shared::note_title";
+    "core::shared::note_title::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_core::shared::notes_repo" {
     label="core::shared::notes_repo";
     "core::shared::notes_repo::NotesRepo" [label="NotesRepo"];
@@ -5577,6 +5581,7 @@ digraph app {
   "core::agent::Msg" -> "core::agent::link::Msg" [label="has"];
   "core::agent::Msg" -> "core::agent::link::Msg" [label="uses"];
   "core::agent::Msg" -> "core::agent::link::Need" [label="uses"];
+  "core::agent::Msg" -> "core::agent::meta::fn" [label="uses"];
   "core::agent::Msg" -> "core::agent::meta::Msg" [label="uses"];
   "core::agent::Msg" -> "core::agent::meta::Meta" [label="uses"];
   "core::agent::Msg" -> "core::agent::names::Msg" [label="has"];
@@ -5598,6 +5603,7 @@ digraph app {
   "core::agent::Msg" -> "core::shared::agent::Event" [label="has"];
   "core::agent::Msg" -> "core::shared::agent::Event" [label="uses"];
   "core::agent::Msg" -> "core::shared::profile::Kind" [label="uses"];
+  "core::agent::Msg" -> "core::shared::title_job::TitleJob" [label="reads"];
   "core::agent::Msg" -> "core::shared::title_job::TitleJob" [label="uses"];
   "core::agent::names::fn" -> "core::agent::names::Asked" [label="uses"];
   "core::agent::names::fn" -> "core::shared::items::Items" [label="uses"];
@@ -5769,6 +5775,7 @@ digraph app {
   "core::agent::terms_io::fn" -> "core::agent::terms_io::News" [label="uses"];
   "core::agent::terms_io::fn" -> "core::agent::terms_io::Out" [label="uses"];
   "core::agent::terms_io::fn" -> "core::agent::terms_io::Said" [label="uses"];
+  "core::agent::titles::fn" -> "core::shared::note_title::fn" [label="uses"];
   "core::agent::titles::Titles" -> "core::agent::titles::fn" [label="uses"];
   "core::agent::titles::Titles" -> "core::agent::titles::Titling" [label="has"];
   "core::agent::titles::Titles" -> "core::agent::titles::Titling" [label="uses"];
@@ -5776,6 +5783,7 @@ digraph app {
   "core::agent::titles::Titles" -> "core::agent::titles::Closed" [label="uses"];
   "core::agent::titles::Titles" -> "core::agent::titles::Msg" [label="uses"];
   "core::agent::titles::Titles" -> "core::agent::titles::Out" [label="uses"];
+  "core::agent::titles::Titles" -> "core::shared::note_title::fn" [label="uses"];
   "core::agent::titles::Titles" -> "core::shared::title_job::TitleJob" [label="has"];
   "core::agent::titles::Titles" -> "core::shared::title_job::TitleJob" [label="reads"];
   "core::agent::titles::Titles" -> "core::shared::title_job::TitleJob" [label="uses"];
@@ -9113,10 +9121,8 @@ digraph app {
   "core::app::work::review::fn" -> "core::shared::profile::Names" [label="reads"];
   "core::app::work::review::fn" -> "keys::Keymap" [label="reads"];
   "core::app::work::review::fn" -> "keys::pane::Pane" [label="uses"];
-  "core::app::work::title::fn" -> "core::agent::meta::fn" [label="uses"];
   "core::app::work::title::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::work::title::fn" -> "core::agent::Msg" [label="uses"];
-  "core::app::work::title::fn" -> "core::agent::titles::fn" [label="uses"];
   "core::app::work::title::fn" -> "core::agent::titles::Titles" [label="reads"];
   "core::app::work::title::fn" -> "core::agent::titles::Out" [label="uses"];
   "core::app::work::title::fn" -> "core::app::app_config::Config" [label="reads"];
@@ -9133,6 +9139,7 @@ digraph app {
   "core::app::work::title::fn" -> "core::docs::editor::Msg" [label="uses"];
   "core::app::work::title::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::work::title::fn" -> "core::docs::msg::Msg" [label="uses"];
+  "core::app::work::title::fn" -> "core::shared::note_title::fn" [label="uses"];
   "core::app::work::title::fn" -> "core::shared::title_job::TitleJob" [label="reads"];
   "core::app::work::title::fn" -> "core::shared::title_job::TitleJob" [label="uses"];
   "core::app::work::title::fn" -> "core::shared::At" [label="reads"];

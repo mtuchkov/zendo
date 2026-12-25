@@ -50,17 +50,25 @@ impl Msg {
         })
     }
 
-    /// The answer for `job`: the title in it, or the error of the turn; `float`: the text of the
-    /// float of the job, while it is open (FLOAT-18).
+    /// The question for the title of `job`, of the note `rel` with the text `text` on the day
+    /// `today`: the link asks the light model while one answers, else the group asks in a throwaway
+    /// session of the name model (FLOAT-18, NAMES-15, NAMES-16).
+    pub fn title_question(job: TitleJob, today: &str, rel: &str, text: &str) -> Msg {
+        let prompt = meta::prompt("TITLE: <the title>\n", today, rel, text);
+        Msg::ask_title(job.opened, job.old, prompt)
+    }
+
+    /// The answer `answer` for `job`: the title in it, or the error of the turn; `float`: the
+    /// text of the float of the job, while it is open (FLOAT-18).
     pub fn title_answer(
         job: TitleJob,
-        title: Option<String>,
+        answer: &str,
         failed: Option<String>,
         float: Option<String>,
     ) -> Msg {
         Msg::Titles(titles::Msg::Answer {
             job,
-            title,
+            title: meta::parse_meta(answer).0,
             failed,
             float,
         })

@@ -2,7 +2,6 @@
 //! prompt of the reviews component (COMP-3, COMP-7).
 use super::App;
 use crate::core::agent::JobsMsg;
-pub use crate::core::agent::{REVIEW_CHORD, REVIEW_LINES, parse_review};
 pub use crate::core::agent::{Review, Reviews};
 use crate::core::app::{Commands, events, files_apply, info};
 use crate::core::docs::editor;

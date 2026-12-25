@@ -3,11 +3,10 @@
 //! the file (COMP-7, docs/zendo/float-title.md).
 use super::{App, Local};
 use crate::core::agent::TitlesOut;
-use crate::core::agent::with_title;
-use crate::core::agent::{meta_prompt, parse_meta};
 use crate::core::app::{Commands, chat, events, files, files_apply, info, version};
 use crate::core::docs::editor;
 use crate::core::shared::TitleJob;
+use crate::core::shared::note_title::with_title;
 use crate::core::{agent, docs};
 use crate::text::note_names;
 use chrono::DateTime;
@@ -83,7 +82,7 @@ pub(super) fn titled(
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::title_answer(job, parse_meta(answer).0, failed, float),
+        agent::Msg::title_answer(job, answer, failed, float),
     );
 }
 
@@ -109,16 +108,11 @@ fn ask_for_file(app: &mut App, cmds: &mut Commands, job: TitleJob, path: &Path) 
 /// The question for a title: the link asks the light model while one answers, else the agent group
 /// asks in a throwaway session of the name model (FLOAT-18, NAMES-15, NAMES-16).
 fn send_title(app: &mut App, cmds: &mut Commands, job: TitleJob, rel: &str, text: &str) {
-    let prompt = meta_prompt(
-        "TITLE: <the title>\n",
-        &app.now.local.format("%Y-%m-%d").to_string(),
-        rel,
-        text,
-    );
+    let today = app.now.local.format("%Y-%m-%d").to_string();
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::ask_title(job.opened, job.old, prompt),
+        agent::Msg::title_question(job, &today, rel, text),
     );
 }
 

@@ -22,10 +22,7 @@ pub(in crate::core) use names::{name_at, named, names_said};
 pub(in crate::core) use recap::{
     agent_settle, keep_recap, recap_asked, recap_at, recap_auto, start_recap, title_job_answered,
 };
-pub use review::{
-    REVIEW_CHORD, REVIEW_LINES, Review, Reviews, drop_old_review, parse_review, review_key,
-    review_of,
-};
+pub use review::{Review, Reviews, drop_old_review, review_key, review_of};
 pub(in crate::core) use review::{review_hint, review_now, review_text, start_review};
 pub(in crate::core) use title::{title_answered, title_on_close, titles_said};
 
