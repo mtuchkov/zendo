@@ -22,6 +22,7 @@ use std::io;
 /// ```compile_fail,E0308
 /// use std::path::PathBuf;
 /// use zendo_core::core::docs;
+/// use zendo_core::core::shared::{backup_io, writes_io};
 ///
 /// fn reconcile(path: PathBuf) -> backup_io::News {
 ///     docs::News::from(writes_io::News::Waits { path })
@@ -35,6 +36,7 @@ use std::io;
 /// use std::path::PathBuf;
 /// use zendo_core::core::docs;
 /// use zendo_core::core::shared::backup::Found;
+/// use zendo_core::core::shared::{backup_io, writes_io};
 ///
 /// fn docs_group(path: PathBuf) -> docs::News {
 ///     docs::News::from(writes_io::News::Waits { path })
