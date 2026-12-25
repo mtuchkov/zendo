@@ -149,7 +149,18 @@ fn to_root(out: storage::Out) -> Vec<Out> {
         Said::BackupFailed(path) => vec![Out::BackupFailed(path)],
         Said::Stays(words) => vec![Out::Flash(words), Out::Stays],
         Said::Logs(text) => vec![Out::Logs(text)],
-        // `Docs::storage_said` gives the others to the library and the editors.
-        _ => Vec::new(),
+        // `Docs::storage_said` gives these to the library and the editors.
+        Said::HasText { .. }
+        | Said::Rebase { .. }
+        | Said::External { .. }
+        | Said::NotWritten(_)
+        | Said::Take { .. }
+        | Said::Resume(_)
+        | Said::Reload
+        | Said::KeepBoth { .. }
+        | Said::Chose { .. }
+        | Said::Retry { .. }
+        | Said::Base { .. }
+        | Said::Old(_) => Vec::new(),
     }
 }

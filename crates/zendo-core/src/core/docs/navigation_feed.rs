@@ -179,7 +179,18 @@ fn to_root(out: navigation::Out) -> Vec<Out> {
         Said::LinkAsked => vec![Out::LinkAsked],
         Said::LinkFile(path, line) => vec![Out::LinkFile(path, line)],
         Said::NoLink(or) => vec![Out::NoLink(or)],
-        // `Docs::navigation_said` gives the others to the editors and the storage group.
-        _ => Vec::new(),
+        // `Docs::navigation_said` gives these to the editors and the storage group.
+        Said::Load { .. }
+        | Said::LoadNews(_)
+        | Said::Backups(_)
+        | Said::Large { .. }
+        | Said::Touched
+        | Said::Loaded
+        | Said::Blocks
+        | Said::Followed { .. }
+        | Said::Rebased { .. }
+        | Said::Renamed { .. }
+        | Said::BaseMoved
+        | Said::SaveOn { .. } => Vec::new(),
     }
 }
