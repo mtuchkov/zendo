@@ -2,7 +2,7 @@
 use super::{
     App, Cmd, Commands, Focus, KeyEvent, Pass, PasteInto, Question, SESSIONS, agent, fresh, held,
 };
-use crate::core::agent::{chat_input, side_chats, transcript};
+use crate::core::agent::{chat_input, transcript};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::forks::io;
 use crate::core::app::{
@@ -10,6 +10,7 @@ use crate::core::app::{
     questions, side_chat, side_info, steps, terminal,
 };
 use crate::core::docs::editor;
+use crate::core::shared::agent::{fork_id, is_side, strip_fork, strip_side};
 use crate::core::{agent as core_agent, docs};
 use crate::keys;
 use crate::keys::ChatAct;
@@ -171,10 +172,7 @@ fn send_to_claude_code(app: &mut App, cmds: &mut Commands) {
         .input_text(side_info::input_slot(app))
         .trim_start()
         .to_string();
-    if side_chats::strip_side(&typed)
-        .or(side_chats::strip_fork(&typed))
-        .is_some()
-    {
+    if strip_side(&typed).or(strip_fork(&typed)).is_some() {
         remember_input(app, cmds);
         return chat::send_input(app, cmds);
     }
@@ -183,7 +181,7 @@ fn send_to_claude_code(app: &mut App, cmds: &mut Commands) {
         return;
     }
     // A fork has no forks: its `/clear` goes to its terminal as any input (FORK-20).
-    if is_clear(&typed) && side_chats::fork_id(&info::key(app)).is_none() {
+    if is_clear(&typed) && fork_id(&info::key(app)).is_none() {
         return clear_in_cli(app, cmds);
     }
     remember_input(app, cmds);
@@ -277,8 +275,7 @@ fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: chat_input::EditMsg) 
             // Claude Code takes the input while it runs in the session (SESSIONS-4).
             // A side chat asks its fork in zendo, also then (ASIDE-16).
             InputOut::Send
-                if app.agent.slot_runs(cli::active(app))
-                    && !side_chats::is_side(&info::key(app)) =>
+                if app.agent.slot_runs(cli::active(app)) && !is_side(&info::key(app)) =>
             {
                 send_to_claude_code(app, cmds)
             }

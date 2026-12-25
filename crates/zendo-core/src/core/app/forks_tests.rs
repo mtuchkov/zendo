@@ -6,7 +6,7 @@ use crate::core::app::cmd::Cmd;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::{ALL_KEY, ComposerMsg, chat, step};
-use crate::core::shared::agent::Event;
+use crate::core::shared::agent::{Event, fork_key};
 use crate::core::times;
 
 /// The ticket of the question for the number of a fork of agent session 0 among `cmds`.
@@ -58,7 +58,7 @@ fn a_fork_opens_only_at_the_answer_that_waits() {
         .collect();
     assert_eq!(
         forks,
-        [side_chats::fork_key(ids::fork(0, 3))],
+        [fork_key(ids::fork(0, 3))],
         "the fork that waited opens with its number"
     );
     step::update(&mut app, number_told(4, ticket), at);
@@ -79,7 +79,7 @@ fn fork_tab(app: &mut App) -> String {
             },
         )
     });
-    side_chats::fork_key(id)
+    fork_key(id)
 }
 
 /// The ticket of the look at the checkouts among `cmds`.

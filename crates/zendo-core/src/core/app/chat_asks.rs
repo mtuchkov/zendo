@@ -2,11 +2,12 @@
 use super::prompt::prompt_text;
 use super::{ensure_agent, saved_for_question, take_attach, without_session};
 use crate::core::agent;
-use crate::core::agent::{side_chats, transcript};
+use crate::core::agent::transcript;
 use crate::core::app::{
     App, Attachment, Commands, Outgoing, PathBuf, Question, ViewMsg, cli, events, forks, fresh,
     info, side_chat, side_info,
 };
+use crate::core::shared::agent::{is_tab, strip_fork, strip_side};
 
 /// Open the session of the chat before the first question: the last session shows its
 /// messages, and the agent sends its slash commands.
@@ -66,10 +67,7 @@ pub(in crate::core) fn ask_question(
 ) {
     let (shown, question) = (q.shown.trim().to_string(), q.text.trim().to_string());
     // `/side`, `/btw` and `/fork` are commands of zendo: a tab of the second row (ASIDE-7, FORK-6).
-    if side_chats::strip_side(&question)
-        .or(side_chats::strip_fork(&question))
-        .is_some()
-    {
+    if strip_side(&question).or(strip_fork(&question)).is_some() {
         return forks::open_tab(
             app,
             cmds,
@@ -183,7 +181,7 @@ pub(in crate::core) fn dispatch(app: &mut App, cmds: &mut Commands, key: String,
     // The session that the repository kept before this question (CLAUDE-5, CLAUDE-40).
     let known = app.state.session(&app.cfg.threads_key(), &key);
     // The first question of a tab forks the session of its thread first (ASIDE-1, FORK-1).
-    if side_chats::is_tab(&key) && known.is_none() && without_session(app, &key) {
+    if is_tab(&key) && known.is_none() && without_session(app, &key) {
         return side_chat::fork_side(app, cmds, key, out);
     }
     let out = Outgoing {

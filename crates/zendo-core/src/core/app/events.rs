@@ -3,12 +3,13 @@
 use super::{App, Cmd, Commands, Event, Item, SafeCmd, agent};
 use crate::core::agent::transcript::Msg as TMsg;
 use crate::core::agent::{Heard, Out as AgentOut};
-use crate::core::agent::{hold as core_hold, jobs, side_chats};
+use crate::core::agent::{hold as core_hold, jobs};
 use crate::core::app::{
     ComposerMsg, Task, chat_keys, cmd, files_apply, forks, hold as app_hold, info, questions,
     side_chat, side_info,
 };
 use crate::core::docs::editor;
+use crate::core::shared::agent::{is_side, is_tab, session_of};
 use crate::core::{agent as core_agent, docs};
 
 /// A message of the agent group: the root does what the group cannot do alone (COMP-3).
@@ -55,7 +56,7 @@ fn put_back(app: &mut App, cmds: &mut Commands, key: &str, text: String) {
 /// Keep the session ID of the thread `key` in the repository (CLAUDE-5).
 fn keep_session(app: &mut App, cmds: &mut Commands, key: &str) {
     // A side chat is not kept (ASIDE-13).
-    if side_chats::is_side(key) {
+    if is_side(key) {
         return;
     }
     let Some(id) = app.agent.threads().get(key).and_then(|t| t.session.clone()) else {
@@ -96,7 +97,7 @@ fn turn_end(app: &mut App, cmds: &mut Commands, key: String, stop: String) {
 /// An error of the agent, in its thread or in the thread of the session. Only an error of a tab
 /// itself fails its fork (ASIDE-18).
 fn on_error(app: &mut App, cmds: &mut Commands, key: Option<String>, text: String) {
-    let tab = key.clone().filter(|k| side_chats::is_tab(k));
+    let tab = key.clone().filter(|k| is_tab(k));
     let key = key.unwrap_or_else(|| side_info::thread_key(app));
     let item = Item::Error(error_text(app, text));
     agent_msg(
@@ -164,8 +165,6 @@ fn question_not_sent(app: &mut App, cmds: &mut Commands, key: String, why: &str)
         );
     }
 }
-
-use crate::core::agent::session_of;
 
 /// The error of the agent, with what the user can do about a missing login.
 fn error_text(app: &App, text: String) -> String {

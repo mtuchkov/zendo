@@ -1,7 +1,8 @@
 //! The tabs of the side chats: a new one, its show, the step between the tabs and the close
 //! (ASIDE-8, ASIDE-11, ASIDE-19, ASIDE-22, FORK-1, FORK-5, FORK-8).
-use super::{MOST, Out, Side, SideChats, fork_key, side_key};
+use super::{MOST, Out, Side, SideChats};
 use crate::core::shared::SESSIONS;
+use crate::core::shared::agent::{fork_key, side_key};
 use crate::text::session_ids as ids;
 use std::iter;
 

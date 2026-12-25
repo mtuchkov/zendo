@@ -42,8 +42,8 @@ pub use settle::Settle;
 pub use start::Start;
 
 use crate::core::app::{ChatView, Hold, Threads, ViewMsg};
+use crate::core::shared::At;
 use crate::core::shared::agent;
-use crate::core::shared::{At, SESSIONS};
 use board_link::BoardLink;
 use chat_input::ChatPane;
 use chat_input::Msg as ChatMsg;
@@ -54,7 +54,6 @@ use side_chats::SideChats;
 use std::path::PathBuf;
 use terms_io::Terminals;
 use titles::Titles;
-use transcript::session_key;
 
 /// The models of the agent group.
 #[derive(Default)]
@@ -278,24 +277,8 @@ impl Agent {
 
     /// The key of the thread of slot `n` of the terminals: an agent session or a fork (FORK-20).
     fn key_of_slot(&self, n: usize) -> String {
-        Agent::key_of_id(self.cli.zendo_id(n))
+        agent::key_of_id(self.cli.zendo_id(n))
     }
-
-    /// The key of the thread of zendo session `id`: an agent session or a fork (FORK-1).
-    pub fn key_of_id(id: usize) -> String {
-        if id < SESSIONS {
-            session_key(id)
-        } else {
-            side_chats::fork_key(id)
-        }
-    }
-}
-
-/// The number of the agent session of the thread `key`; `SESSIONS` for another thread.
-pub fn session_of(key: &str) -> usize {
-    (0..SESSIONS)
-        .find(|n| session_key(*n) == key)
-        .unwrap_or(SESSIONS)
 }
 
 #[cfg(test)]

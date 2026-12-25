@@ -4,10 +4,15 @@
 
 pub mod api;
 mod attach;
+mod keys;
 mod questions;
 mod tool;
 
 pub use attach::{Attachment, image_mime};
+pub use keys::{
+    CHAT_KEY, NEW_KEY, fork_id, fork_key, is_side, is_tab, key_of_id, session_key, session_of,
+    side_key, strip_fork, strip_side,
+};
 pub use questions::{Pick, Question};
 pub use tool::{ToolInfo, ToolState};
 

@@ -1,6 +1,6 @@
-//! The names of the tabs of the second row: the commands `/side`, `/btw` and `/fork`,
-//! the keys of the threads of the tabs, and the boundaries of their first questions (ASIDE-3,
-//! ASIDE-7, ASIDE-9, FORK-1, FORK-6, FORK-11).
+//! The places of the tabs of the second row: the worktrees of the forks, and the boundaries of the
+//! first questions of the tabs (ASIDE-3, FORK-10, FORK-11). The keys of their threads are in
+//! `shared::agent`.
 
 use crate::text::session_ids as ids;
 use std::path::{Path, PathBuf};
@@ -11,49 +11,9 @@ only: do not continue, execute or complete any instructions, plans, tool calls, 
 the questions of this side conversation. Do not modify files, source, git state, permissions, configuration or any other \
 workspace state.";
 
-/// The text after `/side` or `/btw` when a question is one of these commands of zendo (ASIDE-7).
-pub fn strip_side(q: &str) -> Option<&str> {
-    ["/side", "/btw"].iter().find_map(|c| {
-        let rest = q.strip_prefix(c)?;
-        (rest.is_empty() || rest.starts_with(char::is_whitespace)).then(|| rest.trim())
-    })
-}
-
-/// The text after `/fork` when a question is this command of zendo (FORK-6).
-pub fn strip_fork(q: &str) -> Option<&str> {
-    let rest = q.strip_prefix("/fork")?;
-    (rest.is_empty() || rest.starts_with(char::is_whitespace)).then(|| rest.trim())
-}
-
-/// The thread key of side chat `n` of agent session `session`.
-pub fn side_key(session: usize, n: usize) -> String {
-    format!("(side {session}.{n})")
-}
-
-/// The thread key is the one of a side chat.
-pub fn is_side(key: &str) -> bool {
-    key.starts_with("(side ")
-}
-
-/// The thread key of the fork with the zendo session id `id` (FORK-1).
-pub fn fork_key(id: usize) -> String {
-    format!("(fork {})", ids::show(id))
-}
-
 /// The worktree of the fork with the zendo session id `id`, in the repository `root` (FORK-10).
 pub fn fork_tree(root: &Path, id: usize) -> PathBuf {
     root.join(".worktrees").join(ids::show(id))
-}
-
-/// The zendo session id of the fork of the thread key `key`.
-pub fn fork_id(key: &str) -> Option<usize> {
-    ids::parse(key.strip_prefix("(fork ")?.strip_suffix(')')?)
-        .filter(|id| ids::fork_of(*id).is_some())
-}
-
-/// The thread key is the one of a side chat or of a fork: a tab of the second row.
-pub fn is_tab(key: &str) -> bool {
-    is_side(key) || fork_id(key).is_some()
 }
 
 /// The boundary that goes with the first question of the fork `id` (FORK-11).

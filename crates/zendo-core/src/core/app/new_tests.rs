@@ -6,6 +6,7 @@ use crate::core::app::msg::Msg;
 use crate::core::app::{chat, modes, side_chat, step};
 use crate::core::screen::look;
 use crate::core::screen::look::fonts as core_fonts;
+use crate::core::shared::agent::fork_key;
 use crate::core::shared::settings::Settings;
 use crate::core::shared::state::State;
 use crate::core::times;
@@ -39,7 +40,7 @@ pub(in crate::core) fn with_fork(shown: usize) -> (App, usize) {
 
 /// A question of the agent waits in the chat of `fork`: its tab shows `!` (ASIDE-20).
 pub(in crate::core) fn fork_waits(app: &App, fork: usize) -> bool {
-    let key = side_chats::fork_key(fork);
+    let key = fork_key(fork);
     let thread = app.agent.threads().get(&key);
     thread.and_then(|t| t.asking()).is_some()
 }

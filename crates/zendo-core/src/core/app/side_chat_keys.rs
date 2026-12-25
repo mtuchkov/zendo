@@ -6,9 +6,9 @@ use super::{
     sides_msg,
 };
 use crate::core::agent::Msg as AgentMsg;
-use crate::core::agent::side_chats::fork_id;
 use crate::core::app::forks::io;
 use crate::core::app::{ViewMsg, cli, events, forks, info};
+use crate::core::shared::agent::fork_id;
 
 /// `/new` and `/clear` start a new thread: not in a side chat or a fork, and only after a second
 /// press while the checkout or a fork has changes; the side chats and the forks of the old thread

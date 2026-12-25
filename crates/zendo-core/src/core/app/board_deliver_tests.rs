@@ -1,6 +1,5 @@
 use super::{board_ask, board_held, board_send};
 use crate::core::agent as core_agent;
-use crate::core::agent::transcript::session_key;
 use crate::core::agent::{side_chats, transcript};
 use crate::core::app::cmd::Cmd;
 use crate::core::app::new::tests;
@@ -8,6 +7,7 @@ use crate::core::app::new::tests::{fork_waits, with_fork};
 use crate::core::app::side_chat::sides_msg;
 use crate::core::app::{ALL_KEY, chat, events, step};
 use crate::core::shared::agent;
+use crate::core::shared::agent::{fork_key, session_key};
 use crate::core::shared::board;
 use crate::text::session_ids as ids;
 
@@ -33,7 +33,7 @@ fn to_agent(cmds: &[Cmd]) -> Vec<String> {
 fn a_board_message_waits_behind_the_first_question_of_a_fork() {
     let mut app = tests::app();
     let fork = ids::fork(0, 0);
-    let key = side_chats::fork_key(fork);
+    let key = fork_key(fork);
     let (_, mut sent) = step::run(&mut app, |app, cmds| {
         let session = transcript::Msg::Session {
             key: session_key(0),
@@ -197,7 +197,7 @@ fn a_board_message_or_a_held_delivery_to_a_seen_fork_does_not_blink() {
     step::run(&mut app, |app, cmds| {
         let show = side_chats::Msg::Show {
             session: 0,
-            key: Some(side_chats::fork_key(fork)),
+            key: Some(fork_key(fork)),
         };
         sides_msg(app, cmds, show);
         board_send(app, cmds, fork, &[task(1, Some(fork))]);

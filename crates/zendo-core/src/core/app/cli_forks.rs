@@ -3,9 +3,10 @@
 //! slots of the terminals, with the MCP server `zendo` of the fork.
 use super::{App, Commands, SESSIONS, agent, session_key, thread_of};
 use crate::core::agent as core_agent;
-use crate::core::agent::{side_chats, terms_io, transcript};
+use crate::core::agent::{terms_io, transcript};
 use crate::core::app::work::names;
 use crate::core::app::{chat, cmd, events, forks, info, side_chat};
+use crate::core::shared::agent::{fork_id, fork_key};
 use crate::core::shared::session;
 use crate::core::shared::session::Message;
 use crate::core::shared::session::agent as agent_slot;
@@ -16,7 +17,7 @@ pub(in crate::core) fn key_of_slot(app: &App, n: usize) -> String {
     if n < SESSIONS {
         session_key(n)
     } else {
-        side_chats::fork_key(app.agent.zendo_id(n))
+        fork_key(app.agent.zendo_id(n))
     }
 }
 
@@ -122,7 +123,7 @@ pub(in crate::core) fn term_failed(app: &mut App, n: usize, error: &str) {
 /// The slot of the terminal of the thread that the chat shows: of the fork that shows, else of the
 /// agent session (FORK-20). A fork without a terminal has no slot that runs.
 pub(in crate::core) fn active(app: &App) -> usize {
-    match side_chats::fork_id(&info::key(app)) {
+    match fork_id(&info::key(app)) {
         Some(zid) => fork_slot_running(app, zid).unwrap_or(usize::MAX),
         None => app.state.session.min(SESSIONS - 1),
     }

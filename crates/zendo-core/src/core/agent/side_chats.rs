@@ -4,6 +4,7 @@
 //! stays. The parent asks the agent for the forks, and keeps the threads and the chat inputs: a tab
 //! names the slot of its own chat input (ASIDE-12). The side chats ask the runtime about the
 //! checkouts of the forks, and decide what the answer about an edit of a fork does (`forks`).
+use crate::core::shared::agent::{fork_id, is_side};
 use crate::core::shared::{Outgoing, SESSIONS};
 use crate::text::session_ids as ids;
 use std::mem;
@@ -28,10 +29,7 @@ mod forks;
 mod names;
 mod tabs;
 pub use forks::{Cmd, ForkEdit, Permission, Told};
-pub use names::{
-    BOUNDARY, fork_boundary, fork_id, fork_key, fork_tree, is_side, is_tab, side_key, strip_fork,
-    strip_side,
-};
+pub use names::{BOUNDARY, fork_boundary, fork_tree};
 
 /// One tab of the second row: a side chat or a fork.
 #[derive(Clone, Debug, Default)]

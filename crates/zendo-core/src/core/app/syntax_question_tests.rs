@@ -1,5 +1,4 @@
 use super::{App, Cmd, Commands, KeyCode, KeyEvent, Setting, at_start, shown_question};
-use crate::core::agent::transcript::session_key;
 use crate::core::app::app_config::Config;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
@@ -7,6 +6,7 @@ use crate::core::app::{fit, new, overlays, step, sub, wake};
 use crate::core::machine::syntax_ask::{Cmd as SyntaxCmd, Msg as SyntaxMsg, QUIET};
 use crate::core::screen::rekey;
 use crate::core::screen::rekey::KeyTarget;
+use crate::core::shared::agent::session_key;
 use crate::core::shared::settings::Settings;
 use crate::core::times;
 use crate::core::{agent, app as core_app};

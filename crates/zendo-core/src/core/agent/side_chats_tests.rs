@@ -1,8 +1,9 @@
 use super::{
     BOUNDARY, CONFIRM, Cmd, FORK_ASK, ForkEdit, MOST, Msg, Out, Outgoing, Permission, SESSIONS,
-    Side, SideChats, Told, fork_id, is_side, is_tab, strip_fork, strip_side,
+    Side, SideChats, Told,
 };
 use crate::core::shared::agent;
+use crate::core::shared::agent::{fork_id, is_side, is_tab};
 use crate::text::session_ids as ids;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -41,19 +42,6 @@ fn question(text: &str) -> Box<Outgoing> {
         n: 0,
         fresh: false,
     })
-}
-
-// ASIDE-7: `/side` and `/btw` are commands of zendo with an optional question.
-#[test]
-fn side_and_btw_are_commands_of_zendo() {
-    assert_eq!(
-        strip_side("/side what does it do?"),
-        Some("what does it do?")
-    );
-    assert_eq!(strip_side("/btw why"), Some("why"));
-    assert_eq!(strip_side("/side"), Some(""));
-    assert_eq!(strip_side("/sidebar"), None);
-    assert_eq!(strip_side("a /side b"), None);
 }
 
 // ASIDE-8, ASIDE-22: an agent session has at most 5 side chats; a new one shows.
@@ -167,14 +155,6 @@ fn forks_are_tabs_by_their_ids() {
     let numbers: Vec<usize> = (0..MOST).map(|n| ids::fork(0, n)).collect();
     assert_eq!(s.fork_ids(), numbers, "the zendo sessions of the forks");
     assert!(is_tab(&keys[0]) && is_tab(&side) && !is_tab("(chat)"));
-}
-
-// FORK-6: `/fork` is a command of zendo with an optional question.
-#[test]
-fn fork_is_a_command_of_zendo() {
-    assert_eq!(strip_fork("/fork try it"), Some("try it"));
-    assert_eq!(strip_fork("/fork"), Some(""));
-    assert_eq!(strip_fork("/forked"), None);
 }
 
 // ASIDE-3, FORK-11: only the first question of a tab takes its boundary.

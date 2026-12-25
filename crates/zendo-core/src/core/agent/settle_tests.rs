@@ -1,9 +1,9 @@
 //! The settle of the agent group after a message, without the root (COMP-4): the light model, the
 //! order of the jobs of the agent, and what waits while the agent is busy or down.
 use super::super::{Agent, Msg, Out, Settle};
-use crate::core::agent::transcript::session_key;
 use crate::core::agent::{jobs, link, meta, names, recaps, reviews, titles, transcript};
 use crate::core::shared::agent::api::Api;
+use crate::core::shared::agent::session_key;
 use crate::core::shared::{At, Item, Outgoing};
 use crate::core::times;
 

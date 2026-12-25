@@ -5,9 +5,10 @@ use super::{
     session_key,
 };
 use crate::core::agent as core_agent;
-use crate::core::agent::{hold, side_chats, terms_io, transcript};
+use crate::core::agent::{hold, terms_io, transcript};
 use crate::core::app::leaving_group;
 use crate::core::app::{ViewMsg, chat, composer, events, find, info, leaving, side_info, work};
+use crate::core::shared::agent::{fork_id, is_side};
 use crate::core::shared::session;
 use crate::keys as crate_keys;
 use crate::keys::{Pane, SessionAct};
@@ -30,7 +31,7 @@ pub(in crate::core) fn open_cli(app: &mut App, cmds: &mut Commands) {
     }
     let key = info::key(app);
     // A fork goes on in a terminal of its own (FORK-20).
-    let n = match side_chats::fork_id(&key) {
+    let n = match fork_id(&key) {
         Some(zid) => match fork_slot(app, cmds, zid) {
             Some(n) => n,
             None => return info::flash(app, "too many forks run in terminals: end one first"),
@@ -212,7 +213,7 @@ pub(in crate::core) fn send_to_cli(app: &mut App, cmds: &mut Commands) {
 /// split or a question about the delta, do not go (SESSIONS-4). True when it says so.
 pub(in crate::core) fn cli_blocks(app: &mut App, cmds: &mut Commands) -> bool {
     // A side chat asks its fork through the agent, also while the thread runs in a terminal (ASIDE-16).
-    if !app.agent.slot_runs(active(app)) || side_chats::is_side(&info::key(app)) {
+    if !app.agent.slot_runs(active(app)) || is_side(&info::key(app)) {
         return false;
     }
     let shows = app

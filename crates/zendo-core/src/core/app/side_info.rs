@@ -2,8 +2,8 @@
 //! tab, the slot of the chat input that shows, and the zendo sessions with their forks (ASIDE-12,
 //! FORK-3, FORK-18, FORK-20).
 use super::{App, SESSIONS, session_key};
-use crate::core::agent::side_chats;
 use crate::core::app::work::names;
+use crate::core::shared::agent::fork_id;
 
 /// The thread of the active agent session, also while one of its tabs shows.
 pub fn thread_key(app: &App) -> String {
@@ -40,7 +40,7 @@ pub fn slot_of_key(app: &App, key: &str) -> usize {
 pub fn id_of_key(key: &str) -> Option<usize> {
     (0..SESSIONS)
         .find(|n| session_key(*n) == key)
-        .or_else(|| side_chats::fork_id(key))
+        .or_else(|| fork_id(key))
 }
 
 /// The name of zendo session `id`: of its agent session, or the first words of a fork.

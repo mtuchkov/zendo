@@ -3,9 +3,8 @@
 //! subscription of the board. The tests give the group messages only.
 use super::super::{Agent, Cmd, Msg, Out, Settle, Sub};
 use crate::core::agent::board_link::{self, BoardAsk, Cmd as BoardCmd};
-use crate::core::agent::transcript::session_key;
 use crate::core::agent::{side_chats, terms_io, transcript};
-use crate::core::shared::agent::Question;
+use crate::core::shared::agent::{Question, session_key};
 use crate::core::shared::board::{self, Event, SessionInfo};
 use crate::core::shared::session::{Fact, News, SLOTS, State};
 use crate::core::shared::{Ask, At, Item, Outgoing, SESSIONS};

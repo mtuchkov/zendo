@@ -5,6 +5,7 @@ use super::{Agent, Msg, Out};
 use crate::core::agent::board_link::{self, BoardWatch, Session};
 use crate::core::shared::At;
 use crate::core::shared::SESSIONS;
+use crate::core::shared::agent;
 use crate::core::shared::board::SessionInfo;
 
 /// A source of events that the agent group listens to (SUB-1, SUB-4).
@@ -45,7 +46,7 @@ impl Agent {
     /// waits for an answer of the user, it is idle with an agent session, or it has no thread; the
     /// heartbeat of this zendo carries it (ADR 0021).
     pub fn session_state(&self, id: usize) -> &'static str {
-        let t = self.threads.get(&Agent::key_of_id(id));
+        let t = self.threads.get(&agent::key_of_id(id));
         match () {
             _ if self.board_slot(id).is_some() => "claude code",
             _ if t.is_some_and(|t| t.busy.is_some()) => "works",
@@ -67,7 +68,7 @@ impl Agent {
     /// it (BOARD-3).
     fn board_sessions(&self) -> Vec<Session> {
         let session = |id: usize| {
-            let t = self.threads.get(&Agent::key_of_id(id));
+            let t = self.threads.get(&agent::key_of_id(id));
             let busy = t.is_some_and(|t| t.busy.is_some() || t.asking().is_some());
             let slot = self.board_slot(id).is_some();
             let thread = t.and_then(|t| t.session.clone());

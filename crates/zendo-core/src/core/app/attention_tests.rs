@@ -4,7 +4,6 @@ use super::{
     App, Commands, attention_tick, blinks, button_since, shown, shown_fork, tab_since, turn_ended,
 };
 use crate::core::agent as core_agent;
-use crate::core::agent::side_chats;
 use crate::core::agent::side_chats::Msg as SidesMsg;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
@@ -12,6 +11,7 @@ use crate::core::app::new::tests::{fork_waits, with_fork};
 use crate::core::app::{Cmd, SafeCmd, chat, cli, events, side_chat, step as app_step, wake};
 use crate::core::media;
 use crate::core::shared::agent;
+use crate::core::shared::agent::fork_key;
 use std::time::Duration;
 
 // COMP-5, COMP-6, ATTN-1, LOFI-13: an end that the user does not see calls the user; the music
@@ -37,7 +37,7 @@ fn the_root_gives_the_bell_of_the_attention_to_the_runtime() {
 
 /// The answer of the agent of `fork` ends in its chat.
 fn fork_answer_ends(app: &mut App, fork: usize) {
-    let key = side_chats::fork_key(fork);
+    let key = fork_key(fork);
     let ended = agent::Event::TurnEnd {
         key,
         stop: "end_turn".into(),
@@ -105,7 +105,7 @@ fn a_terminal_turn_of_an_open_fork_rings_and_does_not_blink() {
     let (mut app, fork) = with_fork(0);
     let show = SidesMsg::Show {
         session: 0,
-        key: Some(side_chats::fork_key(fork)),
+        key: Some(fork_key(fork)),
     };
     step(&mut app, |app, cmds| {
         side_chat::sides_msg(app, cmds, show);
@@ -137,7 +137,7 @@ fn a_terminal_turn_of_an_open_fork_rings_and_does_not_blink() {
 fn a_shown_parent_blinks_the_tab_of_the_fork() {
     let (mut app, fork) = with_fork(0);
     fork_answer_ends(&mut app, fork);
-    let key = side_chats::fork_key(fork);
+    let key = fork_key(fork);
     assert_eq!(
         button_since(&app, 0),
         None,
@@ -192,7 +192,7 @@ fn a_closed_fork_ends_its_blink() {
         Some(Duration::from_millis(100)),
         "the button of the parent blinks"
     );
-    let key = side_chats::fork_key(fork);
+    let key = fork_key(fork);
     step(&mut app, |app, cmds| {
         side_chat::sides_msg(app, cmds, SidesMsg::Close(key));
         attention_tick(app, cmds);
@@ -220,7 +220,7 @@ fn fork_asks(app: &mut App, fork: usize) {
         other: None,
     };
     let asked = agent::Event::Question {
-        key: side_chats::fork_key(fork),
+        key: fork_key(fork),
         request: 7,
         questions: vec![q],
     };
@@ -256,7 +256,7 @@ fn a_question_of_a_hidden_fork_blinks_its_parent_and_then_its_tab() {
         "the top line has the parent, not the fork"
     );
     step(&mut app, |app, cmds| chat::switch_session(app, cmds, 0));
-    let key = side_chats::fork_key(fork);
+    let key = fork_key(fork);
     assert_eq!(button_since(&app, 0), None, "the chat of the parent shows");
     assert_eq!(tab_since(&app, &key), since, "the tab of the fork blinks");
     assert!(fork_waits(&app, fork), "the tab keeps its `!`");
@@ -290,7 +290,7 @@ fn a_question_of_a_seen_fork_does_not_blink() {
     let (mut app, fork) = with_fork(0);
     let show = SidesMsg::Show {
         session: 0,
-        key: Some(side_chats::fork_key(fork)),
+        key: Some(fork_key(fork)),
     };
     step(&mut app, |app, cmds| {
         side_chat::sides_msg(app, cmds, show);

@@ -3,12 +3,13 @@
 //! runtime what the disk and git say of their worktrees; the root goes on with the action that
 //! waits for each answer (`pending`, `io`).
 use super::{App, Ask, Commands, Item, Path, PathBuf, Question, SESSIONS, agent, session_key};
-use crate::core::agent::side_chats::{Msg as SidesMsg, fork_id};
+use crate::core::agent::side_chats::Msg as SidesMsg;
+use crate::core::agent::transcript;
 use crate::core::agent::{Msg as AgentMsg, Out as AgentOut};
-use crate::core::agent::{side_chats, transcript};
 use crate::core::app::side_chat::{keep_typed, say_in, sides_msg};
 use crate::core::app::side_info::side_session;
 use crate::core::app::{ComposerMsg, chat, cli, cmd, events, info, questions, side_chat};
+use crate::core::shared::agent::{fork_id, strip_fork};
 use crate::text::session_ids as ids;
 use io::Then;
 use pending::{WaitMsg, WaitOut, Waiting};
@@ -117,7 +118,7 @@ fn number_told(
         return info::flash(app, "this agent session has 5 forks: close one first");
     }
     side_chat::show_tab(app, cmds);
-    let strip = |t: &str| side_chats::strip_fork(t).unwrap_or_default().to_string();
+    let strip = |t: &str| strip_fork(t).unwrap_or_default().to_string();
     let (shown, text) = (strip(&q.shown), strip(&q.text));
     if !text.is_empty() {
         chat::ask_question(app, cmds, Question { shown, text, ..q }, scope);
@@ -126,7 +127,7 @@ fn number_told(
 
 /// `/side <q>`, `/btw <q>` or `/fork <q>`: a side chat or a fork (ASIDE-7, FORK-6).
 pub(in crate::core) fn open_tab(app: &mut App, cmds: &mut Commands, q: Question, scope: String) {
-    if side_chats::strip_fork(&q.text).is_some() {
+    if strip_fork(&q.text).is_some() {
         open_fork(app, cmds, q, scope)
     } else {
         side_chat::open_side(app, cmds, q, scope)

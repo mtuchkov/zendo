@@ -14,7 +14,7 @@ pub use frozen::{Frozen, Msg as FrozenMsg};
 mod thread;
 mod threads;
 use std::time::Instant;
-pub use thread::{ATTACH_EVERY, CHAT_KEY, NEW_KEY, SESSIONS, Thread, session_key};
+pub use thread::{ATTACH_EVERY, SESSIONS, Thread};
 pub use threads::Threads;
 
 /// A message of the transcript: an event of the agent for the thread `key`. The time of an event

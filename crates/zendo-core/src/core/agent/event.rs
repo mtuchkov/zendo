@@ -10,7 +10,7 @@ use crate::core::agent::chat_input::Msg as ChatMsg;
 use crate::core::agent::images::{self, IMAGE_PREFIX};
 use crate::core::agent::transcript::Msg as TMsg;
 use crate::core::agent::{jobs, link, side_chats, transcript};
-use crate::core::shared::agent::{Choice, Cmd, Event};
+use crate::core::shared::agent::{Choice, Cmd, Event, fork_id};
 use crate::core::shared::{Ask, At, Item, RECAP_PREFIX, ToolUse};
 use std::path::Path;
 
@@ -57,7 +57,7 @@ impl Agent {
             Some(_) if late => self.dropped_event(e, at, out),
             Some(k) if self.closed_side(k.clone()) => self.closed_side_event(e, at, out),
             Some(k) if k.starts_with(IMAGE_PREFIX) => self.image_event(e, at, out),
-            Some(k) => match side_chats::fork_id(&k) {
+            Some(k) => match fork_id(&k) {
                 Some(id) => self.fork_event(id, e, at, out),
                 None => self.thread_event(e, at, out),
             },

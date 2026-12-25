@@ -2,12 +2,12 @@
 //! user sees a slot (COMP-3, COMP-7); its group, the sound, makes its call a chime in the music or
 //! the bell (COMP-8).
 use super::{App, Commands, SESSIONS};
-use crate::core::agent::Agent;
 use crate::core::agent::terms_io;
 use crate::core::app::side_info::id_of_key;
 use crate::core::app::sound::sound_msg;
 use crate::core::app::{events, files_apply, side_info, terminal};
 use crate::core::media::Msg as SoundMsg;
+use crate::core::shared::agent::key_of_id;
 use crate::core::{agent, docs, ui};
 use std::time::Instant;
 
@@ -48,7 +48,7 @@ fn fork_of_key(key: &str) -> Option<usize> {
 /// fork open, or the terminal of the fork is on the screen; a fact of the agent and of the screen
 /// (ATTN-11, ATTN-13).
 pub(in crate::core) fn shown_fork(app: &App, fork: usize) -> bool {
-    let key = Agent::key_of_id(fork);
+    let key = key_of_id(fork);
     let Some(parent) = app.agent.sides().session_of(&key) else {
         return false;
     };
@@ -113,7 +113,7 @@ fn fork_turn_ended(app: &mut App, cmds: &mut Commands, fork: usize) {
 /// The agent session of the parent of the fork `fork`, and whether the screen shows the fork: facts
 /// of the agent and of the screen (ATTN-11, ATTN-13).
 fn fork_place(app: &App, fork: usize) -> Option<(usize, bool)> {
-    let parent = app.agent.sides().session_of(&Agent::key_of_id(fork))?;
+    let parent = app.agent.sides().session_of(&key_of_id(fork))?;
     Some((parent, shown_fork(app, fork)))
 }
 

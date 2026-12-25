@@ -4,9 +4,9 @@
 //! and the board ticks with the sessions as the group knows them (ADR 0008, ADR 0010, WORK-2,
 //! WORK-9, NAMES-1, FLOAT-18, BOARD-1). The root gives only what it knows (COMP-3, COMP-7).
 use super::{Agent, Msg, Out, board};
-use crate::core::agent::transcript::session_key;
 use crate::core::agent::{jobs, names, titles};
 use crate::core::shared::At;
+use crate::core::shared::agent::session_key;
 use chrono::{DateTime, Local};
 
 /// What the root knows that the group needs after a message.

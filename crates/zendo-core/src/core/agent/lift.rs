@@ -1,13 +1,13 @@
 //! What the side chats and the transcript tell, lifted into the outs of the group (COMP-3,
 //! COMP-7): the group keeps what is its own and tells the root only what the root does.
-use super::{Agent, ChatMsg, Cmd, InputOut, Msg, Out, session_of};
+use super::{Agent, ChatMsg, Cmd, InputOut, Msg, Out};
 use crate::core::agent::board_link::{self, BOARD_REQUEST};
 use crate::core::agent::chat_input::ComposerMsg;
 use crate::core::agent::chat_input::{ComposerOut, EditOut, Out as ChatOut};
 use crate::core::agent::side_chats::{self, FORK_ASK};
 use crate::core::agent::{hold, link, transcript};
 use crate::core::app;
-use crate::core::shared::agent::Pick;
+use crate::core::shared::agent::{Pick, fork_id, session_of};
 use crate::core::shared::{At, agent};
 
 /// What the chat pane tells: a command goes on to the root as a command of the group.
@@ -83,7 +83,7 @@ impl Agent {
     /// it has the most forks (FORK-9, ASIDE-22).
     fn no_fork_why(&self, s: usize) -> Option<&'static str> {
         match () {
-            _ if self.sides.shown(s).and_then(side_chats::fork_id).is_some() => {
+            _ if self.sides.shown(s).and_then(fork_id).is_some() => {
                 Some("a fork has no forks of its own")
             }
             _ if self.cli.running(s) => {
@@ -217,7 +217,7 @@ impl Agent {
             T::Held(key) => {
                 out.push(Out::Reload);
                 // The slot of a fork is the one that its terminal has (FORK-20).
-                let n = side_chats::fork_id(&key)
+                let n = fork_id(&key)
                     .and_then(|zid| self.cli.slot_of_fork(zid))
                     .unwrap_or_else(|| session_of(&key));
                 self.route(Msg::Hold(hold::Msg::TurnEnded(n)), at, out);

@@ -4,11 +4,11 @@
 use super::{
     App, Commands, Focus, Item, Outgoing, Question, SESSIONS, agent, chips, composer, session_key,
 };
-use crate::core::agent::side_chats::{self, Msg as SidesMsg, fork_id, is_side};
-use crate::core::agent::transcript::Msg as TMsg;
-use crate::core::agent::{Msg as AgentMsg, Out as AgentOut};
+use crate::core::agent::side_chats::{self, Msg as SidesMsg};
+use crate::core::agent::{Msg as AgentMsg, Out as AgentOut, transcript::Msg as TMsg};
 use crate::core::app::side_info::{side_session, slot_of_key, thread_key};
 use crate::core::app::{ComposerMsg, chat, events, forks, info};
+use crate::core::shared::agent::{fork_id, is_side, strip_side};
 
 /// A message of the side chats; their outs come back to the caller.
 pub(super) fn sides_msg(app: &mut App, cmds: &mut Commands, msg: SidesMsg) -> Vec<AgentOut> {
@@ -76,7 +76,7 @@ pub(super) fn open_side(app: &mut App, cmds: &mut Commands, q: Question, scope: 
         );
     }
     show_tab(app, cmds);
-    let strip = |s: &str| side_chats::strip_side(s).unwrap_or_default().to_string();
+    let strip = |s: &str| strip_side(s).unwrap_or_default().to_string();
     let (shown, text) = (strip(&q.shown), strip(&q.text));
     if !text.is_empty() {
         chat::ask_question(app, cmds, Question { shown, text, ..q }, scope);

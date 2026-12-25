@@ -4,7 +4,9 @@ use super::super::{Agent, Cmd, Heard, Msg, Out};
 use crate::core::agent::jobs::RecapJob;
 use crate::core::agent::{jobs, link, side_chats, transcript};
 use crate::core::app::session_key;
-use crate::core::shared::agent::{Choice, Cmd as AgentCmd, DiffView, Event, ToolInfo, ToolState};
+use crate::core::shared::agent::{
+    Choice, Cmd as AgentCmd, DiffView, Event, ToolInfo, ToolState, fork_key, side_key,
+};
 use crate::core::shared::{Item, RECAP_PREFIX};
 use crate::core::times;
 use crate::text::session_ids as ids;
@@ -151,7 +153,7 @@ fn a_late_event_of_a_dropped_turn_or_a_closed_side_chat_gets_no() {
     assert!(g.update(Msg::from(end), times::at(now)).is_empty());
     assert!(g.threads.get(&key).is_some_and(|t| !t.dropped));
     let side = Event::Question {
-        key: side_chats::side_key(0, 1),
+        key: side_key(0, 1),
         request: 9,
         questions: Vec::new(),
     };
@@ -243,7 +245,7 @@ fn a_fork_asks_whether_its_edit_stays_in_its_worktree() {
     };
     let id = ids::fork(1, 2);
     let edit = Event::Permission {
-        key: side_chats::fork_key(id),
+        key: fork_key(id),
         request: 4,
         title: "edit".into(),
         kind: "edit".into(),

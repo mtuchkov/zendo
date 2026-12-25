@@ -8,6 +8,7 @@ use crate::core::agent::Out as AgentOut;
 use crate::core::agent::side_chats;
 use crate::core::agent::side_chats::CONFIRM;
 use crate::core::app::{ComposerMsg, chat, chat_keys, cli, forks, info, side_chat, side_info};
+use crate::core::shared::agent::fork_id;
 use crate::text::session_ids as ids;
 use std::iter;
 
@@ -58,7 +59,7 @@ impl Then {
     /// whose thread ends and of each of its forks, which close with it (HISTORY-12, FORK-21).
     fn dirs(&self, app: &App) -> Vec<PathBuf> {
         match self {
-            Then::CloseFork(key) => side_chats::fork_id(key)
+            Then::CloseFork(key) => fork_id(key)
                 .map(|id| checkout_of(app, id))
                 .into_iter()
                 .collect(),

@@ -13,6 +13,7 @@ use crate::core::app::{At, Msg, Refreeze, ViewMsg, events, info, modes, selectio
 use crate::core::docs::editor;
 use crate::core::screen::look;
 use crate::core::shared::agent as crate_agent;
+use crate::core::shared::agent::session_key;
 use crate::core::times;
 use crate::core::ui::chat_plan::transcript_holds;
 use crate::core::{agent as core_agent, ui};
@@ -1286,7 +1287,7 @@ fn the_frozen_rows_keep_the_limit_of_memory() {
 #[test]
 fn the_threads_shown_in_turn_keep_one_limit_of_memory() {
     let (mut app, at) = long_app(300);
-    let keys = [0, 1].map(transcript::session_key);
+    let keys = [0, 1].map(session_key);
     let th = agent_in(&mut app).threads_mut().entry_in_test(&keys[1]);
     (0..300).for_each(|i| th.push(super::probe::item(i, at.instant), at.instant));
     let spare = 1000;

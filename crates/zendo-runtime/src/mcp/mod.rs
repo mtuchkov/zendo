@@ -7,7 +7,6 @@
 use crate::board as crate_board;
 use crate::board::tools::Ctx;
 use crate::board::{Journal, schema, tools as board_tools};
-use crate::core::agent::side_chats;
 use crate::core::app::{SESSIONS, session_key};
 use crate::setup::exe;
 use crate::text::session_ids as ids;
@@ -17,6 +16,7 @@ use std::io::{BufRead, Write};
 use std::path::Path;
 use std::time::Duration;
 use std::{env, io};
+use zendo_core::core::shared::agent::fork_id;
 
 /// The protocol version when the client names none, or one that the server does not know.
 const PROTOCOL: &str = "2025-06-18";
@@ -86,7 +86,7 @@ pub fn config_json(exe: &Path, session: usize) -> String {
 pub fn acp_servers(key: &str) -> Vec<McpServer> {
     let session = (0..SESSIONS)
         .find(|n| session_key(*n) == key)
-        .or_else(|| side_chats::fork_id(key));
+        .or_else(|| fork_id(key));
     let (Some(n), Some(exe)) = (session, exe::exe()) else {
         return Vec::new();
     };

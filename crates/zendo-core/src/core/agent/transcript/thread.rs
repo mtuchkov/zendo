@@ -4,20 +4,7 @@ use crate::core::shared::{Ask, Item, Items, Outgoing};
 use std::ops::Range;
 use std::time::Instant;
 
-/// The key of the first chat thread.
-pub const CHAT_KEY: &str = "(chat)";
 pub use crate::core::shared::SESSIONS;
-
-/// The key of the chat thread of session `n`, from 0.
-pub fn session_key(n: usize) -> String {
-    if n == 0 {
-        CHAT_KEY.into()
-    } else {
-        format!("(chat {})", n + 1)
-    }
-}
-/// The scope of a question about the note that is not saved yet.
-pub const NEW_KEY: &str = "(new note)";
 /// A file goes with a question when it did not go with one of the last this many questions.
 pub const ATTACH_EVERY: usize = 20;
 
