@@ -98,7 +98,7 @@ pillars.
 | PILLAR-17 | Ubiquitous | The interface of a pillar of the runtime shall hold only the handler that the engine calls. | Design |
 
 Retired in revision 2: PILLAR-2 (PILLAR-1 checks the folder), PILLAR-3 (CORE-1
-covers it).
+covers it). Retired identifiers are never reused.
 
 Retired in revision 3 (decision D1, 2026-12-23): PILLAR-5 (the platform names no pillar type;
 `graph_platform_to_pillar` stays a ratchet), and PILLAR-8 to PILLAR-10 and PILLAR-14 to
@@ -111,5 +111,5 @@ PILLAR-16 (the charters of the pillars and their skill).
 | Are the terms marked Design right? Default: yes. | PILLAR-4, PILLAR-6 | User |
 | Does guard 1 also cover the runtime part? Default: yes (PILLAR-17). | PILLAR-17 | User |
 | The folder names and the place of each module: see [the milestone](../../milestones/pillars-move.md). | PILLAR-1, PILLAR-13 | User |
-| The root holds models that no group of their pillar holds (ADR 0048 rule 3): Machine setup, and Screen and input but `look`'s `fonts` and `picker`. Default: the root keeps them, PILLAR-4 and the term mean each model of the pillar, and PILLAR-7 gates the loose parts of a pillar, not LCOM4, which counts these models; reword after the user's review. | PILLAR-4, PILLAR-7 | User |
+| The root holds models that no group of their pillar holds (ADR 0048 rule 3): Machine setup, and Screen and input but `look`'s `fonts` and `picker`. Default: the root keeps them, PILLAR-4 and the term mean each model of the pillar, and PILLAR-7 gates the loose parts of a pillar, not LCOM4, which counts these models. | PILLAR-4, PILLAR-7 | User |
 | The guards still count `screen`, `machine` and `media` as pillars and do not read `seams` (revision 4). Default: step S6 changes them. | PILLAR-1 | User |
