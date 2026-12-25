@@ -9,6 +9,7 @@ use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::screen::pointer;
 use crate::core::shared::FileRequest;
 use crate::core::shared::edit_mode;
+use crate::core::shared::library_io;
 use crate::core::shared::note::Note;
 use crate::core::shared::read_place;
 use crate::core::shared::state::Recap;
@@ -82,7 +83,7 @@ pub(in crate::core) fn opened(path: &str, body: &str, (width, height): (u16, u16
         .flat_map(|msg| step::update(&mut app, msg, times::now()))
         .collect();
     while let Some(cmd) = cmds.pop() {
-        if let Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument {
+        if let Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument {
             ticket,
             path,
             text,
@@ -96,7 +97,7 @@ pub(in crate::core) fn opened(path: &str, body: &str, (width, height): (u16, u16
             let size = (wrap.code(), wrap.width(&body));
             let kept = markdown::Kept::opened(&path, &body, size, visible.line, around);
             let read = Note::of(&path, body, testing::clock().1);
-            let news = docs::LibraryNews::Opened {
+            let news = library_io::News::Opened {
                 ticket,
                 path,
                 read: Some(Box::new(read)),

@@ -9,8 +9,7 @@ use crate::core::docs;
 use crate::core::shared::disk::{Look, Seen};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use zendo_core::core::agent::BgMsg;
-use zendo_core::core::agent::BoardMsg;
+use zendo_core::core::agent::{BgMsg, BoardMsg, BoardWatch};
 
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -21,12 +20,12 @@ use crate::core::agent;
 use crate::core::app::{Msg, Sub};
 use crate::core::machine::syntax_ask;
 use crate::core::screen::status;
+use crate::core::shared::library_io;
 use crate::core::shared::tree::{Scan, Scanned};
 use crate::runtime::machine::syntax_watch;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::thread;
-use zendo_core::core::agent::BoardWatch;
 #[cfg(test)]
 use zendo_test_support::testing::waits::{self, Signal};
 
@@ -78,7 +77,7 @@ pub(in crate::runtime) type ToldTree = Arc<Mutex<Option<Scanned>>>;
 /// The sinks of the sources, each typed by the owner of the answers of its source (ADR 0043).
 #[derive(Clone)]
 struct Sinks {
-    seen: Sink<docs::LibraryNews>,
+    seen: Sink<library_io::News>,
     /// The status bar, for a watch of the disk that fails.
     status: Sink<status::Msg>,
     tree: super::tree_watch::Sinks,
@@ -280,7 +279,7 @@ pub(in crate::runtime) fn watched<T: Clone>(watched: &Watched<T>) -> Option<T> {
 /// pull, another editor.
 fn watch_disk(
     look: Watched<Look>,
-    (sink, status): (Sink<docs::LibraryNews>, Sink<status::Msg>),
+    (sink, status): (Sink<library_io::News>, Sink<status::Msg>),
     (told, does): (&Told, fn(&Look) -> Seen),
     every: Duration,
 ) {
@@ -317,7 +316,7 @@ fn watch_disk(
 /// A second fact would only wake the loop.
 fn tell_disk(
     told: &Told,
-    sink: &Sink<docs::LibraryNews>,
+    sink: &Sink<library_io::News>,
     (look, does): (&Look, fn(&Look) -> Seen),
 ) -> bool {
     let mut last = told.lock().unwrap();
@@ -327,7 +326,7 @@ fn tell_disk(
         .is_none_or(|last| seen != *last && seen.number >= last.number);
     if tells {
         *last = Some(seen.clone());
-        sink.send(docs::LibraryNews::Seen(Box::new(seen)));
+        sink.send(library_io::News::Seen(Box::new(seen)));
     }
     tells
 }

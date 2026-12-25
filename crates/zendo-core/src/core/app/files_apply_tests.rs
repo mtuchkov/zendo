@@ -10,6 +10,7 @@ use crate::core::app::{BaseHash, files, files_apply, info, library_said, step, v
 use crate::core::docs::WorkerCmd;
 use crate::core::shared::Ticket;
 use crate::core::shared::edit_mode;
+use crate::core::shared::library_io;
 use crate::core::shared::note::Note;
 use crate::core::shared::read_place;
 use crate::core::shared::state;
@@ -45,7 +46,7 @@ fn note_written(
 /// The ticket of the load of the notes among `commands`.
 fn load_in(commands: &[Cmd]) -> Option<Ticket> {
     commands.iter().find_map(|command| match command {
-        Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { ticket, .. })) => Some(*ticket),
+        Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { ticket, .. })) => Some(*ticket),
         _ => None,
     })
 }
@@ -85,7 +86,7 @@ fn a_load_from_before_a_move_does_not_bring_the_old_name_back() {
         .position(|command| {
             matches!(
                 command,
-                Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
             )
         })
         .expect("a load after the move");
@@ -1615,7 +1616,7 @@ fn an_open_under_a_renamed_folder_goes_on_under_the_new_name() {
             Some(&at(now)),
             "the open follows the move of {old}"
         );
-        assert!(said.iter().any(|cmd| matches!(cmd, Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument { path, .. })) if *path == at(now))), "{said:?}");
+        assert!(said.iter().any(|cmd| matches!(cmd, Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument { path, .. })) if *path == at(now))), "{said:?}");
         // B4B-283, B4B-285: the open keeps its place, its write mode and its start.
         assert_eq!(
             app.docs.library_view().place,
@@ -1687,9 +1688,7 @@ fn a_late_refusal_of_an_earlier_open_says_nothing() {
     let first = step::finish(&mut app, mem::take(&mut cmds))
         .iter()
         .find_map(|cmd| {
-            if let Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument {
-                ticket, ..
-            })) = cmd
+            if let Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument { ticket, .. })) = cmd
             {
                 Some(*ticket)
             } else {
@@ -1712,7 +1711,7 @@ fn a_late_refusal_of_an_earlier_open_says_nothing() {
     files::library_news(
         &mut app,
         &mut cmds,
-        docs::LibraryNews::Opened {
+        library_io::News::Opened {
             ticket: first,
             path: at("f/b.md"),
             read: None,

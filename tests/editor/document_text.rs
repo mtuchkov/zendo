@@ -11,6 +11,7 @@ use std::{array, fs, iter};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, Msg, fit, info, wake};
 use zendo::core::screen::status;
+use zendo::core::shared::library_io;
 use zendo::core::shared::read_place;
 use zendo::core::shared::state::Recap;
 use zendo::core::shared::theme;
@@ -1158,7 +1159,7 @@ async fn a_document_of_each_size_opens_through_one_command() {
             .waiting()
             .iter()
             .filter_map(|c| match c {
-                core_app::Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument {
+                core_app::Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument {
                     path,
                     text,
                     ..
@@ -1346,7 +1347,7 @@ async fn the_model_takes_the_blocks_of_the_open() {
         .waiting()
         .iter()
         .find_map(|c| match c {
-            core_app::Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument {
+            core_app::Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument {
                 ticket,
                 wrap,
                 ..
@@ -1359,7 +1360,7 @@ async fn the_model_takes_the_blocks_of_the_open() {
     kept.update(&markdown::plain(&body), width / 2, None);
     kept.update(&markdown::plain(&body), width, None);
     let made = kept.renders();
-    a.send(Msg::docs(docs::LibraryNews::Opened {
+    a.send(Msg::docs(library_io::News::Opened {
         ticket,
         path: root.join(B),
         read: None,
@@ -1500,7 +1501,7 @@ async fn a_new_width_while_a_document_loads_asks_for_a_new_wrap() {
     a.open_waiting(root.join(LOADS));
     let open = |cmds: &[core_app::Cmd]| {
         cmds.iter().find_map(|c| {
-            if let core_app::Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument {
+            if let core_app::Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument {
                 ticket,
                 wrap,
                 ..
@@ -1677,7 +1678,7 @@ async fn a_wide_code_pane_asks_for_no_new_wrap() {
     assert!(
         !asked.iter().any(|c| matches!(
             c,
-            core_app::Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument { .. }))
+            core_app::Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument { .. }))
         )),
         "the same code column asks nothing"
     );
@@ -2646,13 +2647,13 @@ async fn an_open_renders_only_the_visible_part() {
     a.tick();
     a.open_waiting(root.join(B));
     let open = a.waiting().iter().find_map(|c| match c {
-        core_app::Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument {
+        core_app::Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument {
             ticket,
             path,
             text,
             wrap,
             visible,
-        })) => Some(core_app::Cmd::docs(docs::LibraryCmd::OpenDocument {
+        })) => Some(core_app::Cmd::docs(library_io::Cmd::OpenDocument {
             ticket: *ticket,
             path: path.clone(),
             text: text.clone(),
@@ -2666,7 +2667,7 @@ async fn an_open_renders_only_the_visible_part() {
         &perform::Context::new(root.clone()),
     );
     let made = answer.iter().find_map(|m| {
-        if let Msg::Docs(docs::News::Library(docs::LibraryNews::Opened { kept: Some(k), .. })) = m {
+        if let Msg::Docs(docs::News::Library(library_io::News::Opened { kept: Some(k), .. })) = m {
             Some(k.renders())
         } else {
             None

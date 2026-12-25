@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Item, Mode, note_tabs};
 use zendo::core::docs;
+use zendo::core::shared::library_io;
 use zendo::keys::KeyCode;
 use zendo::runtime::platform::Driver as App;
 use zendo::setup::state::load as load_state;
@@ -600,7 +601,7 @@ async fn a_held_load_that_answers_after_the_load_of_the_agent_changes_nothing() 
     assert!(
         held.iter().any(|c| matches!(
             c,
-            Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
+            Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
         )),
         "the focus asks for a load in write mode: {held:?}"
     );

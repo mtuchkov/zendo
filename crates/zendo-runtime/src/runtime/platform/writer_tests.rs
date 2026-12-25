@@ -1,5 +1,6 @@
 //! The queues of the writer with a fake disk that holds a write as long as the test says.
 use crate::core::app::testing;
+use crate::core::shared::library_io;
 use crate::core::shared::note::Note;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
@@ -444,7 +445,7 @@ fn one_note(old: &Path) -> (App, Vec<Cmd>) {
     let ticket = loads
         .iter()
         .find_map(|command| {
-            if let Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { ticket, .. })) =
+            if let Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { ticket, .. })) =
                 command
             {
                 Some(*ticket)
@@ -454,7 +455,7 @@ fn one_note(old: &Path) -> (App, Vec<Cmd>) {
         })
         .expect("a load");
     let note = Note::of(old, "# A\n".to_string(), chrono::Local::now());
-    let loaded = docs::LibraryNews::Loaded {
+    let loaded = library_io::News::Loaded {
         ticket,
         notes: vec![note],
         gone: Vec::new(),
@@ -479,7 +480,7 @@ async fn pump(
             .filter(|command| {
                 !matches!(
                     command,
-                    Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
+                    Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
                 )
             })
             .for_each(|command| executor.run(command))

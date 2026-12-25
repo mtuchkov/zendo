@@ -79,9 +79,7 @@ pub use editor::{
 };
 pub use find::{Cmd as FindCmd, FindMode, FromCode, News as FindNews, Out as FindOut, WorkerCmd};
 pub use large::{Large, LargeDocs, Msg as LargeMsg, Out as LargeOut, View as LargeView};
-pub use library::{
-    Cmd as LibraryCmd, Msg as LibraryMsg, News as LibraryNews, Out as LibraryOut, TreeAct,
-};
+pub use library::{Msg as LibraryMsg, Out as LibraryOut, TreeAct};
 pub use link_open::{Cmd as LinkCmd, LinkAsk, News as LinkNews, Opening};
 pub use logs::Msg as LogsMsg;
 pub use tabs::whose::Msg as WhoseMsg;

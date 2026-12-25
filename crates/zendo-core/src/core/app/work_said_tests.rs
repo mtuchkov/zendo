@@ -4,6 +4,7 @@ use crate::core::agent::NamesOut;
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{Commands, Mode, Own, Task, files_apply, step, tree as app_tree};
+use crate::core::shared::library_io;
 use crate::core::times;
 use crate::core::{app, docs};
 use std::mem;
@@ -85,7 +86,7 @@ fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
     let tickets: Vec<_> = asked
         .iter()
         .filter_map(|c| {
-            if let Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::HashFiles { ticket, .. })) = c {
+            if let Cmd::Docs(docs::Cmd::Library(library_io::Cmd::HashFiles { ticket, .. })) = c {
                 Some(*ticket)
             } else {
                 None
@@ -105,7 +106,7 @@ fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
     let at = times::now();
     step::update(
         &mut app,
-        Msg::docs(docs::LibraryNews::Marked {
+        Msg::docs(library_io::News::Marked {
             ticket: newer,
             marks: [PathBuf::from("new.md")].into(),
         }),
@@ -113,7 +114,7 @@ fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
     );
     step::update(
         &mut app,
-        Msg::docs(docs::LibraryNews::Marked {
+        Msg::docs(library_io::News::Marked {
             ticket: older,
             marks: [PathBuf::from("old.md")].into(),
         }),

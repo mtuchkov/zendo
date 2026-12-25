@@ -10,6 +10,7 @@ use crate::core::media;
 use crate::core::media::music;
 use crate::core::screen::{copies, pointer, status};
 use crate::core::shared::agent::Event;
+use crate::core::shared::library_io;
 use std::path::PathBuf;
 use tokio::sync::mpsc::{self, UnboundedSender};
 use zendo_core::core::agent::BgMsg;
@@ -105,7 +106,7 @@ fn each_answer_goes_to_the_variant_of_its_owner() {
 
 /// The pins of the route of each answer: a sink is built from the queue only (ADR 0043).
 type Queue<'a> = &'a UnboundedSender<Msg>;
-const _: fn(Queue) -> Sink<docs::LibraryNews> = Sink::new;
+const _: fn(Queue) -> Sink<library_io::News> = Sink::new;
 const _: fn(Queue) -> Sink<docs::TreeNews> = Sink::new;
 const _: fn(Queue) -> Sink<BoardMsg> = Sink::new;
 const _: fn(Queue) -> Sink<codenav::News> = Sink::new;

@@ -11,6 +11,7 @@ use waits::WITHIN;
 use zendo::core::agent::TranscriptMsg;
 use zendo::core::docs;
 use zendo::core::shared::disk::Seen;
+use zendo::core::shared::library_io;
 use zendo::core::shared::read_place;
 
 use ratatui::Terminal;
@@ -145,7 +146,7 @@ pub fn on_branch(app: &mut App, branch: &str) {
         })
         .expect("the look of the disk");
     let branches = vec![(query::cfg(app).root.clone(), Some(branch.to_string()))];
-    app.send(core_app::Msg::docs(docs::LibraryNews::Seen(Box::new(
+    app.send(core_app::Msg::docs(library_io::News::Seen(Box::new(
         Seen {
             branches,
             ..disk_look::look(&look)

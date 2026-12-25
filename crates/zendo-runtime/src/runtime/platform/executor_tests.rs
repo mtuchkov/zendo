@@ -1,5 +1,6 @@
 //! The executor alone, with commands that the test holds until it lets them go.
 use crate::core::shared::disk::{Look, Seen, Source};
+use crate::core::shared::library_io;
 use std::time::{Duration, Instant};
 use zendo_core::core::agent::{LinkCmd, LinkNews};
 
@@ -208,7 +209,7 @@ async fn next_look(answers: &mut UnboundedReceiver<Msg>) -> Option<Seen> {
     let end = time::Instant::now() + WITHIN;
     loop {
         match time::timeout_at(end, answers.recv()).await {
-            Ok(Some(Msg::Docs(docs::News::Library(docs::LibraryNews::Seen(seen))))) => {
+            Ok(Some(Msg::Docs(docs::News::Library(library_io::News::Seen(seen))))) => {
                 return Some(*seen);
             }
             Ok(Some(_)) => {}
@@ -242,7 +243,7 @@ async fn a_look_of_the_core_and_the_source_of_the_disk_tell_one_sequence() {
         .expect("the first look of the source");
     assert_eq!(first.notes.0, 1);
     fs::write(root.join("docs/b.md"), "# B\n").unwrap();
-    executor.run(Cmd::docs(docs::LibraryCmd::LookAtDisk(look)));
+    executor.run(Cmd::docs(library_io::Cmd::LookAtDisk(look)));
     let by_core = next_look(&mut answers).await.expect("the look of the core");
     assert_eq!(by_core.notes.0, 2);
     fs::remove_file(root.join("docs/b.md")).unwrap();
@@ -1084,7 +1085,7 @@ fn slow_preview(command: Cmd, context: &Context) -> Vec<Msg> {
                 kept: None,
             })]
         }
-        Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { dir, .. })) => {
+        Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { dir, .. })) => {
             PREVIEWS.lock().unwrap().push(dir.to_string_lossy().len());
             Vec::new()
         }
@@ -1143,7 +1144,7 @@ fn a_cancelled_request_that_waits_does_not_start() {
     executor.run(held_write("before-load"));
     // A folder whose name has 7,003 chars names this load in the list of the fake service.
     let dir = PathBuf::from("/".repeat(7003));
-    executor.run(Cmd::docs(docs::LibraryCmd::LoadNotes {
+    executor.run(Cmd::docs(library_io::Cmd::LoadNotes {
         ticket,
         dir,
         extra: Vec::new(),

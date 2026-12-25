@@ -12,6 +12,7 @@ use crate::core::shared::large_draft;
 use crate::core::shared::large_draft::Saved;
 use crate::core::shared::large_read;
 use crate::core::shared::large_read::{Failure, Scan, Stamp};
+use crate::core::shared::library_io;
 use crate::core::shared::read_place;
 use crate::core::times;
 use crate::core::{docs, ui};
@@ -149,7 +150,7 @@ fn writing(text: &str) -> App {
     let (ticket, height) = out
         .iter()
         .find_map(|cmd| {
-            if let Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument {
+            if let Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument {
                 ticket,
                 visible,
                 ..
@@ -164,7 +165,7 @@ fn writing(text: &str) -> App {
     app.focus = Focus::Note;
     let scan = asks(&step(
         &mut app,
-        Msg::docs(docs::LibraryNews::LargeOpened {
+        Msg::docs(library_io::News::LargeOpened {
             ticket,
             path: PathBuf::from("/r/big.log"),
             budget: BUDGET,
@@ -341,7 +342,7 @@ fn a_new_file_that_opens_large_writes_over_its_windows_once_its_lines_show() {
     let (ticket, height) = out
         .iter()
         .find_map(|cmd| match cmd {
-            Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument {
+            Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument {
                 ticket,
                 visible,
                 ..
@@ -351,7 +352,7 @@ fn a_new_file_that_opens_large_writes_over_its_windows_once_its_lines_show() {
         .expect("the open");
     let scan = asks(&step(
         &mut app,
-        Msg::docs(docs::LibraryNews::LargeOpened {
+        Msg::docs(library_io::News::LargeOpened {
             ticket,
             path,
             budget: BUDGET,
@@ -634,7 +635,7 @@ fn open_other(app: &mut App) -> Vec<Cmd> {
     let (ticket, height) = cmds
         .iter()
         .find_map(|cmd| {
-            if let Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument {
+            if let Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument {
                 ticket,
                 visible,
                 ..
@@ -648,7 +649,7 @@ fn open_other(app: &mut App) -> Vec<Cmd> {
         .expect("the open");
     cmds.extend(step(
         app,
-        Msg::docs(docs::LibraryNews::LargeOpened {
+        Msg::docs(library_io::News::LargeOpened {
             ticket,
             path: PathBuf::from("/r/other.log"),
             budget: BUDGET,
@@ -1080,7 +1081,7 @@ fn the_root_turns_what_the_large_documents_tell_into_its_commands() {
     let (ticket, height) = out
         .iter()
         .find_map(|cmd| {
-            if let Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument {
+            if let Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument {
                 ticket,
                 visible,
                 ..
@@ -1095,7 +1096,7 @@ fn the_root_turns_what_the_large_documents_tell_into_its_commands() {
     app.focus = Focus::Note;
     let scan = asks(&step(
         &mut app,
-        Msg::docs(docs::LibraryNews::LargeOpened {
+        Msg::docs(library_io::News::LargeOpened {
             ticket,
             path: PathBuf::from("/r/big.log"),
             budget: BUDGET,

@@ -1,8 +1,8 @@
 //! The files without an app (ADR 0008).
 use super::{FilePrompt, Library, Note, Out, Path, PathBuf, Ticket};
-use crate::core::docs::fake_disk;
 use crate::core::docs::library;
 use crate::core::docs::library::TreeAct;
+use crate::core::docs::{cmd, fake_disk};
 use crate::core::shared;
 use crate::core::shared::disk::{Look, Seen, StructureNow};
 use crate::core::shared::{Changed, FileOp};
@@ -1785,12 +1785,12 @@ fn a_command_of_the_library_tells_its_ticket_and_its_lane() {
         height: 30,
         margin: 7,
     };
-    open.see_from(path::Path::new("/r/b.md"), now);
+    cmd::see_from(&mut open, path::Path::new("/r/b.md"), now);
     assert!(
         matches!(&open, Cmd::OpenDocument { visible, .. } if *visible == Visible::default()),
         "another open"
     );
-    open.see_from(path::Path::new("/r/a.md"), now);
+    cmd::see_from(&mut open, path::Path::new("/r/a.md"), now);
     assert!(matches!(&open, Cmd::OpenDocument { visible, .. } if *visible == now));
     let look = Cmd::LookAtDisk(Look::default());
     assert!(look.with_root() && !look.in_order() && look.ticket().is_none());

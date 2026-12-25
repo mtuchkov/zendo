@@ -10,6 +10,7 @@ use crate::core::app::{
 use crate::core::shared::large_doc;
 use crate::core::shared::large_read;
 use crate::core::shared::large_read::{Scan, Stamp};
+use crate::core::shared::library_io;
 use crate::core::shared::read_place;
 use crate::core::times;
 use crate::core::{docs, shared, ui};
@@ -144,7 +145,7 @@ fn opened_by(
     let (ticket, height) = out
         .iter()
         .find_map(|cmd| {
-            if let Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument {
+            if let Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument {
                 ticket,
                 visible,
                 ..
@@ -159,7 +160,7 @@ fn opened_by(
     app.focus = Focus::Note;
     step(
         app,
-        Msg::docs(docs::LibraryNews::LargeOpened {
+        Msg::docs(library_io::News::LargeOpened {
             ticket,
             path,
             budget,
@@ -540,7 +541,7 @@ fn reopen(
     let out = app_step::finish(app, cmds);
     let mut asks_now = asks(&out);
     if let Some((ticket, height)) = out.iter().find_map(|cmd| {
-        if let Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument {
+        if let Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument {
             ticket,
             visible,
             ..
@@ -553,7 +554,7 @@ fn reopen(
     }) {
         asks_now.extend(asks(&step(
             app,
-            Msg::docs(docs::LibraryNews::LargeOpened {
+            Msg::docs(library_io::News::LargeOpened {
                 ticket,
                 path,
                 budget: BUDGET,

@@ -10,6 +10,7 @@ use zendo::core::media::music;
 use zendo::core::screen::tips;
 use zendo::core::shared::agent as zendo_agent;
 use zendo::core::shared::input_view::Picks;
+use zendo::core::shared::library_io;
 use zendo::core::{agent as core_agent, app as core_app, docs};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::{Driver, clock};
@@ -460,7 +461,7 @@ async fn an_open_with_the_theme_picker_asks_for_one_wrap() {
     assert!(
         !asked.iter().any(|c| matches!(
             c,
-            core_app::Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument { .. }))
+            core_app::Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument { .. }))
         )),
         "one wrap: {asked:?}"
     );

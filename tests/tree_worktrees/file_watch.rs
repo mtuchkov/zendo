@@ -3,6 +3,7 @@
 //! in a repository of its own. The look of the test is the event of the fake disk.
 
 use crate::common;
+use zendo::core::shared::library_io;
 
 use common::{app, draw, key, repo, typ};
 use std::fs;
@@ -85,7 +86,7 @@ async fn a_load_from_before_a_write_is_old() {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
     let asked = a.commands_of(Msg::Focus(true), clock::now());
-    let Some(Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes {
+    let Some(Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes {
         ticket,
         dir,
         extra,
@@ -93,14 +94,14 @@ async fn a_load_from_before_a_write_is_old() {
     }))) = asked.into_iter().find(|c| {
         matches!(
             c,
-            Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
+            Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
         )
     })
     else {
         panic!("the focus reads the notes")
     };
     let old = perform::perform(
-        Cmd::docs(docs::LibraryCmd::LoadNotes {
+        Cmd::docs(library_io::Cmd::LoadNotes {
             ticket,
             dir,
             extra,

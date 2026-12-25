@@ -3,6 +3,7 @@
 use crate::core::app::SafeCmd;
 use crate::core::app::query;
 use crate::core::app::testing;
+use crate::core::shared::library_io;
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
@@ -311,7 +312,7 @@ fn drive(app: &mut App, context: &Context, cmds: Vec<Cmd>) {
                 !matches!(cmd, Cmd::Docs(docs::Cmd::Large(_))) || cmd.task() != Some((task, ticket))
             }),
             cmd @ (Cmd::Docs(docs::Cmd::Large(_))
-            | Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument { .. }))) => {
+            | Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument { .. }))) => {
                 for msg in perform(cmd, context) {
                     queue.extend(step::update(app, msg, clock::now()));
                 }

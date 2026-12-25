@@ -5,19 +5,7 @@
 use super::{Answer, Msg, News};
 use crate::core::shared::Ticket;
 use crate::core::shared::note::Note;
-use crate::text::markdown;
 use std::path::PathBuf;
-
-impl News {
-    /// The blocks of the body of an open, with its path, for the editor (DOC-9); none for another
-    /// news, or once taken.
-    pub fn take_blocks(&mut self) -> Option<(PathBuf, Box<markdown::Kept>)> {
-        match self {
-            News::Opened { path, kept, .. } => kept.take().map(|kept| (path.clone(), kept)),
-            _ => None,
-        }
-    }
-}
 
 /// The message that the news `news` of the runtime is; `waiting`: the paths whose write waits,
 /// which a load leaves out of its documents with the reads that a second zendo held. The blocks of

@@ -2,6 +2,7 @@
 //! notes that it loaded, so the runtime gives a new note a free file name.
 use crate::common;
 use crate::common::file_act;
+use zendo::core::shared::library_io;
 
 use common::{app, draw, key, repo, typ};
 use std::fs;
@@ -456,13 +457,13 @@ async fn a_busy_open_file_outside_the_notes_is_read_again_after_the_write() {
         })
         .unwrap();
     let asked = a.commands_of(
-        core_app::Msg::docs(docs::LibraryNews::Seen(Box::new(disk_look::look(&look)))),
+        core_app::Msg::docs(library_io::News::Seen(Box::new(disk_look::look(&look)))),
         clock::now(),
     );
     assert!(
         !asked.iter().any(|c| matches!(
             c,
-            core_app::Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
+            core_app::Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
         )),
         "{asked:?}"
     );

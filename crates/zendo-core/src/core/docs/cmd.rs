@@ -127,7 +127,17 @@ impl Cmd {
     /// The open of `opening` shows the part `visible` of the screen (DOC-9).
     pub fn see_from(&mut self, opening: &Path, visible: Visible) {
         if let Cmd::Library(cmd) = self {
-            cmd.see_from(opening, visible);
+            see_from(cmd, opening, visible);
         }
+    }
+}
+
+/// The open of `path` shows the part `visible` of the screen: the place of the open came after its
+/// command (DOC-9).
+pub(in crate::core::docs) fn see_from(cmd: &mut library::Cmd, opening: &Path, now: Visible) {
+    if let library::Cmd::OpenDocument { path, visible, .. } = cmd
+        && path == opening
+    {
+        *visible = now;
     }
 }

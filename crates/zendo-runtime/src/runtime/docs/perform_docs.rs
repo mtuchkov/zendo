@@ -3,6 +3,7 @@
 //! function answers with the message of its owner only (COMP-6, ADR 0043); `perform` wraps it.
 use super::perform_files as files;
 use crate::core::docs;
+use crate::core::shared::library_io;
 use crate::docs::tree as docs_tree;
 use crate::docs::{disk as docs_disk, notes};
 use crate::runtime::platform::clipboard;
@@ -48,8 +49,8 @@ pub(in crate::runtime) fn docs_group(command: docs::Cmd, context: &Context) -> V
 /// A command of the library of documents: a load, an open, the folders of a question, a look at the
 /// disk, the hashes of files and of a note, the changes of a worktree. The program gives a look to
 /// its source (`Executor::run`); the driver of the tests, which has no source thread, does it here.
-fn library(ask: docs::LibraryCmd, context: &Context) -> docs::LibraryNews {
-    use crate::core::docs::{LibraryCmd as Ask, LibraryNews as News};
+fn library(ask: library_io::Cmd, context: &Context) -> library_io::News {
+    use crate::core::shared::library_io::{Cmd as Ask, News};
     use crate::docs::disk;
     match ask {
         Ask::LoadNotes {

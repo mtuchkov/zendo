@@ -8,6 +8,7 @@ use crate::core::app::{
 };
 use crate::core::media::{self, attention};
 use crate::core::shared::disk::Source;
+use crate::core::shared::library_io;
 use crate::core::{agent, app, docs};
 
 // TICKET-6, TICKET-8: a cancel names the field and the ticket: the tickets of two fields can be
@@ -80,7 +81,7 @@ fn with_a_note(app: &mut App) {
     let ticket = step::update(app, reload, times::now())
         .into_iter()
         .find_map(|cmd| match cmd {
-            Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { ticket, .. })) => {
+            Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { ticket, .. })) => {
                 Some(ticket)
             }
             _ => None,
@@ -88,7 +89,7 @@ fn with_a_note(app: &mut App) {
         .expect("a load of the notes");
     let root = app.cfg.root.clone();
     let note = Note::of(&root.join("a.md"), "# A\n".to_string(), times::now().local);
-    let loaded = docs::LibraryNews::Loaded {
+    let loaded = library_io::News::Loaded {
         ticket,
         notes: vec![note],
         gone: Vec::new(),

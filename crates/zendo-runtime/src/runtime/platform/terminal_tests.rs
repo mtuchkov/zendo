@@ -13,6 +13,7 @@ use crate::core::machine::version;
 use crate::core::media::music as core_music;
 use crate::core::shared::FileRequest;
 use crate::core::shared::disk::{Look, Seen};
+use crate::core::shared::library_io;
 use crate::core::shared::note::Note;
 use crate::core::{agent, docs};
 use crate::runtime::platform::budget;
@@ -866,14 +867,14 @@ pub(super) fn two_notes(name: &str) -> App {
     let ticket = cmds
         .iter()
         .find_map(|cmd| {
-            if let Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { ticket, .. })) = cmd {
+            if let Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { ticket, .. })) = cmd {
                 Some(*ticket)
             } else {
                 None
             }
         })
         .expect("a load");
-    let loaded = docs::LibraryNews::Loaded {
+    let loaded = library_io::News::Loaded {
         ticket,
         notes: vec![note(&b, B_TEXT), note(&a, A_TEXT)],
         gone: Vec::new(),
@@ -1216,5 +1217,5 @@ fn the_way_back_takes_the_terminal_of_the_writer() {
 
 // ADR 0043, COMP-6: the sync of the notes tells the library, and the check for a newer zendo the
 // check of the version, each through the sink of its owner.
-const _: fn(&Start, Sink<docs::LibraryNews>) = super::start::tell_the_sync;
+const _: fn(&Start, Sink<library_io::News>) = super::start::tell_the_sync;
 const _: fn(oneshot::Receiver<Option<String>>, Sink<version::Msg>) = super::start::tell_the_update;

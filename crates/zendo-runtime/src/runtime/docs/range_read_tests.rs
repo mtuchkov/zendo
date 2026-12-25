@@ -12,6 +12,7 @@ use crate::core::shared::FileRequest;
 use crate::core::shared::large_doc::Part;
 use crate::core::shared::large_read;
 use crate::core::shared::large_read::Scan;
+use crate::core::shared::library_io;
 use crate::core::shared::read_place;
 use crate::core::{docs, ui};
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
@@ -641,7 +642,7 @@ fn perform_all(app: &mut App, context: &perform::Context, mut cmds: Vec<Cmd>) {
     while let Some(cmd) = cmds.pop() {
         if matches!(
             cmd,
-            Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument { .. }))
+            Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument { .. }))
                 | Cmd::Docs(docs::Cmd::Large(_))
         ) {
             for msg in perform::perform(cmd, context) {

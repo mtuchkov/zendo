@@ -6,6 +6,7 @@ use crate::core::app::{App, Cmd, Config, Mode, Msg, fit, overlays, query, step};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg};
 use crate::core::screen::status;
 use crate::core::shared::backup;
+use crate::core::shared::library_io;
 use crate::core::shared::note::Note;
 use crate::core::{app, docs};
 use crate::keys::KeyConfig;
@@ -89,7 +90,7 @@ fn load_notes(app: &mut App, notes: Vec<Note>) {
     let ticket = cmds
         .iter()
         .find_map(|cmd| {
-            if let Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { ticket, .. })) = cmd {
+            if let Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { ticket, .. })) = cmd {
                 Some(*ticket)
             } else {
                 None
@@ -98,7 +99,7 @@ fn load_notes(app: &mut App, notes: Vec<Note>) {
         .expect("a load");
     drop(sent(
         app,
-        [Msg::docs(docs::LibraryNews::Loaded {
+        [Msg::docs(library_io::News::Loaded {
             ticket,
             notes,
             gone: Vec::new(),
@@ -1287,7 +1288,7 @@ async fn the_exit_waits_for_a_held_move() {
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -1325,7 +1326,7 @@ fn quitting_with_moves(moves: &[(&str, &str)]) -> (App, Executor, UnboundedRecei
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -1487,7 +1488,7 @@ fn a_way_out_does_a_held_move_that_its_drain_releases() {
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -1574,7 +1575,7 @@ fn moved_and_saved(
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -1645,7 +1646,7 @@ fn a_way_out_names_no_move_that_ended() {
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -1740,7 +1741,7 @@ fn on_disk_with(
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -1958,7 +1959,7 @@ fn a_way_out_names_a_sent_move_that_did_not_end() {
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -2340,7 +2341,7 @@ async fn a_way_out_names_a_save_that_a_late_refusal_sends_back() {
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -2405,7 +2406,7 @@ fn moves_now(app: &mut App, executor: &Executor, root: &Path, moves: &[(&str, &s
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));

@@ -2,6 +2,7 @@
 use crate::core::app::SafeCmd;
 use crate::core::app::query;
 use crate::core::shared::backup;
+use crate::core::shared::library_io;
 use std::path::{Path, PathBuf};
 use zendo_core::core::agent::BgCmd;
 use zendo_core::core::agent::BgMsg;
@@ -352,7 +353,7 @@ fn a_notes_folder_that_cannot_be_read_gives_its_reason() {
     let load = |notes: PathBuf| {
         one(
             &dir,
-            Cmd::docs(docs::LibraryCmd::LoadNotes {
+            Cmd::docs(library_io::Cmd::LoadNotes {
                 ticket,
                 dir: notes,
                 extra: Vec::new(),
@@ -361,17 +362,17 @@ fn a_notes_folder_that_cannot_be_read_gives_its_reason() {
         )
     };
     assert!(
-        matches!(load(dir.join("none")), Msg::Docs(docs::News::Library(docs::LibraryNews::Loaded { notes, .. })) if notes.is_empty()),
+        matches!(load(dir.join("none")), Msg::Docs(docs::News::Library(library_io::News::Loaded { notes, .. })) if notes.is_empty()),
         "no folder: no notes"
     );
     fs::write(dir.join("a.md"), "# A\n").unwrap();
     assert!(
-        matches!(load(dir.clone()), Msg::Docs(docs::News::Library(docs::LibraryNews::Loaded { notes, .. })) if notes.len() == 1)
+        matches!(load(dir.clone()), Msg::Docs(docs::News::Library(library_io::News::Loaded { notes, .. })) if notes.len() == 1)
     );
     // A file in the place of the folder cannot be read as a folder.
     let answer = load(dir.join("a.md"));
     assert!(
-        matches!(&answer, Msg::Docs(docs::News::Library(docs::LibraryNews::LoadFailed { error, .. })) if error.contains("cannot read") && error.contains("a.md")),
+        matches!(&answer, Msg::Docs(docs::News::Library(library_io::News::LoadFailed { error, .. })) if error.contains("cannot read") && error.contains("a.md")),
         "{answer:?}"
     );
     fs::remove_dir_all(dir).unwrap();
@@ -393,7 +394,7 @@ fn a_file_that_cannot_be_looked_at_is_not_gone() {
     let ticket = shared::Latest::new(()).start().0;
     let answer = one(
         &dir,
-        Cmd::docs(docs::LibraryCmd::LoadNotes {
+        Cmd::docs(library_io::Cmd::LoadNotes {
             ticket,
             dir: dir.join("notes"),
             extra: vec![shut.join("c.md"), deleted.clone()],
@@ -402,7 +403,7 @@ fn a_file_that_cannot_be_looked_at_is_not_gone() {
     );
     fs::set_permissions(&shut, Permissions::from_mode(0o755)).unwrap();
     assert!(
-        matches!(&answer, Msg::Docs(docs::News::Library(docs::LibraryNews::Loaded { gone, .. })) if *gone == [deleted]),
+        matches!(&answer, Msg::Docs(docs::News::Library(library_io::News::Loaded { gone, .. })) if *gone == [deleted]),
         "{answer:?}"
     );
     fs::remove_dir_all(dir).unwrap();
@@ -636,7 +637,7 @@ fn open(dir: &Path, path: &Path) -> Msg {
     };
     one(
         dir,
-        Cmd::docs(docs::LibraryCmd::OpenDocument {
+        Cmd::docs(library_io::Cmd::OpenDocument {
             ticket: 1,
             path: path.to_path_buf(),
             text: None,
@@ -662,7 +663,7 @@ fn an_open_of_a_large_file_brings_the_height_of_its_screen() {
         height: 17,
         margin: 2,
     };
-    let open = Cmd::docs(docs::LibraryCmd::OpenDocument {
+    let open = Cmd::docs(library_io::Cmd::OpenDocument {
         ticket: 3,
         path: path.clone(),
         text: None,
@@ -671,7 +672,7 @@ fn an_open_of_a_large_file_brings_the_height_of_its_screen() {
     });
     let answers = perform(open, &context);
     assert!(
-        matches!(&answers[..], [Msg::Docs(docs::News::Library(docs::LibraryNews::LargeOpened { ticket: 3, path: p, budget: 64, height: 17 }))] if *p == path),
+        matches!(&answers[..], [Msg::Docs(docs::News::Library(library_io::News::LargeOpened { ticket: 3, path: p, budget: 64, height: 17 }))] if *p == path),
         "{answers:?}"
     );
 }
@@ -685,14 +686,14 @@ fn an_open_of_a_file_that_is_not_utf8_gives_its_reason() {
     fs::write(&path, b"caf\xE9 latin1\n").unwrap();
     let answer = open(&dir, &path);
     assert!(
-        matches!(&answer, Msg::Docs(docs::News::Library(docs::LibraryNews::Opened { read: None, kept: None, refused: Some(why), .. })) if why.contains("not UTF-8")),
+        matches!(&answer, Msg::Docs(docs::News::Library(library_io::News::Opened { read: None, kept: None, refused: Some(why), .. })) if why.contains("not UTF-8")),
         "{answer:?}"
     );
     let answer = open(&dir, &dir.join("new.md"));
     assert!(
         matches!(
             &answer,
-            Msg::Docs(docs::News::Library(docs::LibraryNews::Opened {
+            Msg::Docs(docs::News::Library(library_io::News::Opened {
                 refused: None,
                 ..
             }))
@@ -726,7 +727,7 @@ fn an_open_waits_for_a_write_of_zendo() {
     drop(free);
     let answer = opener.join().unwrap();
     assert!(
-        matches!(&answer, Msg::Docs(docs::News::Library(docs::LibraryNews::Opened { read: Some(note), .. })) if note.body() == "the whole text\n"),
+        matches!(&answer, Msg::Docs(docs::News::Library(library_io::News::Opened { read: Some(note), .. })) if note.body() == "the whole text\n"),
         "{answer:?}"
     );
 }
@@ -1047,7 +1048,7 @@ fn the_recap_diff_keeps_the_name_of_its_base() {
     let dir = folder("recap-base");
     let answer = one(
         &dir,
-        Cmd::docs(docs::LibraryCmd::WorktreeDiff {
+        Cmd::docs(library_io::Cmd::WorktreeDiff {
             root: dir.clone(),
             wt: "none".into(),
             base: Some("refs/heads/topic".into()),
@@ -1055,7 +1056,7 @@ fn the_recap_diff_keeps_the_name_of_its_base() {
         }),
     );
     assert!(
-        matches!(&answer, Msg::Docs(docs::News::Library(docs::LibraryNews::WorktreeDiff { name, .. })) if name == "topic"),
+        matches!(&answer, Msg::Docs(docs::News::Library(library_io::News::WorktreeDiff { name, .. })) if name == "topic"),
         "{answer:?}"
     );
     let _ = fs::remove_dir_all(dir.parent().unwrap());

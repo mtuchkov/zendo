@@ -4,6 +4,7 @@ use crate::common::session_key;
 use zendo::core::agent::{BgMsg, TermMsg};
 use zendo::core::agent::{LinkCmd, TermNews};
 use zendo::core::app::query;
+use zendo::core::shared::library_io;
 
 use common::waits::wait_for;
 use common::{app, draw, key, repo, typ};
@@ -337,7 +338,7 @@ fn the_first_frame_does_not_wait() {
     let ticket = load_ticket(&first);
     step::update(
         &mut core,
-        Msg::docs(docs::LibraryNews::Loaded {
+        Msg::docs(library_io::News::Loaded {
             ticket: ticket.expect("a load of the documents"),
             notes: Vec::new(),
             gone: Vec::new(),
@@ -364,7 +365,7 @@ fn the_first_commands_bring_the_state_the_documents_and_the_agent(first: &[core_
     assert!(
         asks(|c| matches!(
             c,
-            Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
+            Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
         )),
         "the documents: {first:?}"
     );
@@ -423,7 +424,7 @@ fn the_agent_does_not_answer_after_its_time_limit(core: &mut core_app::App, at: 
 /// The ticket of the load of the documents that `commands` ask for.
 fn load_ticket(commands: &[core_app::Cmd]) -> Option<core_app::Ticket> {
     commands.iter().find_map(|c| {
-        if let core_app::Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes {
+        if let core_app::Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes {
             ticket, ..
         })) = c
         {
@@ -474,7 +475,7 @@ fn a_late_answer_of_an_old_request_does_not_show() {
     let (mut core, at, root) = bare("late");
     let ticket = |commands: Vec<Cmd>| {
         commands.into_iter().find_map(|c| {
-            if let Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { ticket, .. })) = c {
+            if let Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { ticket, .. })) = c {
                 Some(ticket)
             } else {
                 None
@@ -485,7 +486,7 @@ fn a_late_answer_of_an_old_request_does_not_show() {
     let new = ticket(reload(&mut core)).expect("the second load");
     step::update(
         &mut core,
-        Msg::docs(docs::LibraryNews::Loaded {
+        Msg::docs(library_io::News::Loaded {
             ticket: new,
             notes: vec![note(&root, "2026-11-20-new.md", "# New\n", at)],
             gone: Vec::new(),
@@ -495,7 +496,7 @@ fn a_late_answer_of_an_old_request_does_not_show() {
     );
     step::update(
         &mut core,
-        Msg::docs(docs::LibraryNews::Loaded {
+        Msg::docs(library_io::News::Loaded {
             ticket: old,
             notes: vec![note(&root, "2026-11-19-old.md", "# Old\n", at)],
             gone: Vec::new(),
@@ -524,7 +525,7 @@ fn scenario(root: &Path, start: core_app::At, notes: core_app::Ticket) -> Vec<(M
     };
     let key = |code| Msg::Key(KeyEvent::new(code, KeyModifiers::NONE));
     let mut log = vec![(
-        Msg::docs(docs::LibraryNews::Loaded {
+        Msg::docs(library_io::News::Loaded {
             ticket: notes,
             notes: vec![note(root, "2026-11-20-a.md", "# A\n\nfirst line\n", start)],
             gone: Vec::new(),
@@ -571,7 +572,7 @@ fn a_replayed_log_gives_the_same_state() {
         let ticket = reload(&mut core)
             .into_iter()
             .find_map(|c| {
-                if let Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes {
+                if let Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes {
                     ticket, ..
                 })) = c
                 {
@@ -640,7 +641,7 @@ fn nothing_runs_while_nothing_changes() {
     let ticket = load_ticket(&reload(&mut core)).expect("a load");
     step::update(
         &mut core,
-        Msg::docs(docs::LibraryNews::Loaded {
+        Msg::docs(library_io::News::Loaded {
             ticket,
             notes: vec![note(&root, "2026-11-20-a.md", "# A\n\nfirst line\n", at)],
             gone: Vec::new(),
@@ -1018,7 +1019,7 @@ fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
     let look = commands
         .iter()
         .find_map(|c| {
-            if let Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LookAtDisk(look))) = c {
+            if let Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LookAtDisk(look))) = c {
                 Some(look.clone())
             } else {
                 None
@@ -1043,14 +1044,14 @@ fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
     assert_eq!(seen.notes.0, 2);
     let commands = step::update(
         &mut core,
-        Msg::docs(docs::LibraryNews::Seen(Box::new(seen))),
+        Msg::docs(library_io::News::Seen(Box::new(seen))),
         clock::now(),
     );
     let commands = loads_after(&mut core, commands);
     assert!(
         commands.iter().any(|c| matches!(
             c,
-            Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
+            Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
         )),
         "the core saw the new note: {commands:?}"
     );
@@ -1095,18 +1096,18 @@ fn the_core_loads_again_when_the_note_goes(
         inbox,
         "a look of the source",
     ) {
-        Msg::Docs(docs::News::Library(docs::LibraryNews::Seen(seen))) if seen.notes.0 == 1 => {
+        Msg::Docs(docs::News::Library(library_io::News::Seen(seen))) if seen.notes.0 == 1 => {
             Ok(seen)
         }
         _ => Err("another message".into()),
     });
     let _ = fs::remove_dir_all(root);
-    let commands = step::update(core, Msg::docs(docs::LibraryNews::Seen(told)), clock::now());
+    let commands = step::update(core, Msg::docs(library_io::News::Seen(told)), clock::now());
     let commands = loads_after(core, commands);
     assert!(
         commands.iter().any(|c| matches!(
             c,
-            core_app::Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
+            core_app::Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
         )),
         "the core loads the notes again: {commands:?}"
     );
@@ -1118,13 +1119,13 @@ fn loads_after(core: &mut core_app::App, commands: Vec<core_app::Cmd>) -> Vec<co
     let asked = commands.iter().any(|c| {
         matches!(
             c,
-            core_app::Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes { .. }))
+            core_app::Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
         )
     });
     match query::docs(core).waiting_load().filter(|_| !asked) {
         Some(ticket) => step::update(
             core,
-            Msg::docs(docs::LibraryNews::Loaded {
+            Msg::docs(library_io::News::Loaded {
                 ticket,
                 notes: Vec::new(),
                 gone: Vec::new(),
@@ -1172,7 +1173,7 @@ fn a_notes_folder_that_cannot_be_read_keeps_the_notes() {
     let ticket = reload(&mut core);
     step::update(
         &mut core,
-        Msg::docs(docs::LibraryNews::Loaded {
+        Msg::docs(library_io::News::Loaded {
             ticket,
             notes: vec![note(&root, "2026-11-20-a.md", "# A\n", at)],
             gone: Vec::new(),
@@ -1183,7 +1184,7 @@ fn a_notes_folder_that_cannot_be_read_keeps_the_notes() {
     let ticket = reload(&mut core);
     step::update(
         &mut core,
-        Msg::docs(docs::LibraryNews::LoadFailed {
+        Msg::docs(library_io::News::LoadFailed {
             ticket,
             error: "cannot read docs/notes: Permission denied".into(),
         }),
@@ -1199,7 +1200,7 @@ fn a_notes_folder_that_cannot_be_read_keeps_the_notes() {
     let ticket = reload(&mut core);
     step::update(
         &mut core,
-        Msg::docs(docs::LibraryNews::LoadFailed {
+        Msg::docs(library_io::News::LoadFailed {
             ticket,
             error: "cannot read docs/notes: Permission denied".into(),
         }),
@@ -1213,7 +1214,7 @@ fn a_notes_folder_that_cannot_be_read_keeps_the_notes() {
     let ticket = reload(&mut core);
     step::update(
         &mut core,
-        Msg::docs(docs::LibraryNews::Loaded {
+        Msg::docs(library_io::News::Loaded {
             ticket,
             notes: vec![note(&root, "2026-11-20-a.md", "# A\n", at)],
             gone: Vec::new(),
@@ -1224,7 +1225,7 @@ fn a_notes_folder_that_cannot_be_read_keeps_the_notes() {
     let ticket = reload(&mut core);
     step::update(
         &mut core,
-        Msg::docs(docs::LibraryNews::LoadFailed {
+        Msg::docs(library_io::News::LoadFailed {
             ticket,
             error: "gone".into(),
         }),

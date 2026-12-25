@@ -7,6 +7,7 @@ use crate::core::app::SafeCmd;
 use crate::core::shared::large_draft;
 use crate::core::shared::large_draw;
 use crate::core::shared::large_read;
+use crate::core::shared::library_io;
 use crate::core::times;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -168,12 +169,12 @@ impl World {
                     .pending
                     .retain(|ask| Cmd::docs(ask.clone()).task() != Some((task, ticket))),
                 Cmd::Docs(docs::Cmd::Large(ask)) => self.pending.push(ask),
-                Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument {
+                Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument {
                     ticket,
                     path,
                     visible,
                     ..
-                })) => self.msg(Msg::docs(docs::LibraryNews::LargeOpened {
+                })) => self.msg(Msg::docs(library_io::News::LargeOpened {
                     ticket,
                     path,
                     budget: BUDGET,

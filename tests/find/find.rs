@@ -8,6 +8,7 @@ use std::time::Instant;
 use std::{env, fs};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, overlays};
+use zendo::core::shared::library_io;
 use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -689,13 +690,13 @@ async fn an_open_under_a_full_screen_terminal_renders_a_window() {
     let mut a = under_a_terminal(&root);
     a.open_waiting(root.join("src/large.rs"));
     let asked = a.waiting().iter().find_map(|c| match c {
-        Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::OpenDocument {
+        Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument {
             ticket,
             path,
             text,
             wrap,
             visible,
-        })) => Some(Cmd::docs(docs::LibraryCmd::OpenDocument {
+        })) => Some(Cmd::docs(library_io::Cmd::OpenDocument {
             ticket: *ticket,
             path: path.clone(),
             text: text.clone(),
@@ -713,7 +714,7 @@ async fn an_open_under_a_full_screen_terminal_renders_a_window() {
         .find(|m| {
             matches!(
                 m,
-                Msg::Docs(docs::News::Library(docs::LibraryNews::Opened { .. }))
+                Msg::Docs(docs::News::Library(library_io::News::Opened { .. }))
             )
         })
         .expect("the answer of the open");

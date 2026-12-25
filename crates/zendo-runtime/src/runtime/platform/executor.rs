@@ -1,5 +1,6 @@
 //! The executor of the UI loop (chapter 11 of the zendo book): each command runs away from the
 //! loop, and its result comes back as a message (ASYNC-1, ASYNC-5).
+use crate::core::shared::library_io;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use zendo_core::core::agent::LinkCmd;
@@ -143,7 +144,7 @@ impl Executor {
         // A look of the core is in the sequence of the facts of the source of the disk (SUB-3).
         // So is a scan of the tree in the sequence of the source of the tree.
         let command = match command {
-            Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LookAtDisk(look))) => {
+            Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LookAtDisk(look))) => {
                 return self.sources.borrow().look_now(look);
             }
             Cmd::Docs(docs::Cmd::Tree(docs::TreeCmd::ScanTree(scan))) => {

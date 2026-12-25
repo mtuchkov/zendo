@@ -1,6 +1,7 @@
 //! The screen is a function of the model (chapter 5 of the zendo book): the view reads the model,
 //! changes nothing, and builds the whole frame each time.
 use crate::common;
+use zendo::core::shared::library_io;
 use zendo::core::shared::read_place;
 
 use common::{app, key, repo};
@@ -269,7 +270,7 @@ fn first_model(root: &Path, at: core_app::At) -> (App, core_app::Ticket) {
     let ticket = first
         .into_iter()
         .find_map(|c| {
-            if let core_app::Cmd::Docs(docs::Cmd::Library(docs::LibraryCmd::LoadNotes {
+            if let core_app::Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes {
                 ticket,
                 ..
             })) = c
@@ -311,7 +312,7 @@ fn visit(
             after(1),
         ),
         (
-            Msg::docs(docs::LibraryNews::Loaded {
+            Msg::docs(library_io::News::Loaded {
                 ticket,
                 notes: vec![note],
                 gone: Vec::new(),

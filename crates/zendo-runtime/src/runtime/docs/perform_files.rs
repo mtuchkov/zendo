@@ -1,5 +1,5 @@
 //! The commands that write, move and delete the documents of the user.
-use crate::core::docs::{FindNews, LibraryNews, WritesCmd, WritesNews};
+use crate::core::docs::{FindNews, WritesCmd, WritesNews};
 use crate::core::shared::disk::Source;
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use crate::atomic;
 use crate::atomic::Locked;
 use crate::core::app::{BaseHash, FileOp, Refusal};
-use crate::core::shared::Visible;
 use crate::core::shared::note::Note;
+use crate::core::shared::{Visible, library_io::News as LibraryNews};
 use crate::core::{app, shared};
 use crate::docs::{disk, notes};
 use crate::runtime::platform::perform::Context;
