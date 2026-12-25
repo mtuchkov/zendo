@@ -69,9 +69,9 @@ pub struct Find {
     bad_regex: bool,
     /// The search in the text of the query runs (FIND-43).
     running: bool,
-    /// The number of rows of each mode, in the order of `FindMode::ALL`.
+    /// The number of rows of each mode, in the order of `mode::TEXT`.
     counts: [usize; 4],
-    /// A limit of rank left out matches of each mode, in the order of `FindMode::ALL` (FIND-63).
+    /// A limit of rank left out matches of each mode, in the order of `mode::TEXT` (FIND-63).
     cut: [bool; 4],
     /// The order of the list: of the settings at each open, until the user switches it (FIND-60).
     order: find_rules::Order,

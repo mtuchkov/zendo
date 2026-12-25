@@ -2,7 +2,7 @@
 //! code-search.md): the tabs of its modes with their counts, the query line, the rows with their
 //! matches, the selection, the preview, and the Symbols tab, as plain data. The root draws only
 //! from it and decides nothing from it: each decision is a message of the panel (COMP-3).
-use super::{Find, FindMode, symbols};
+use super::{Find, FindMode, mode, symbols};
 pub use crate::core::shared::find_row::{Match, Row};
 use crate::core::shared::find_rules;
 use crate::core::shared::lsp::client::Symbol;
@@ -138,7 +138,7 @@ impl Find {
         match (
             m,
             self.symbols.as_ref(),
-            FindMode::ALL.iter().position(|a| *a == m),
+            mode::TEXT.iter().position(|a| *a == m),
         ) {
             (FindMode::Symbols, Some(tab), _) if tab.waits() => " …".into(),
             (FindMode::Symbols, Some(tab), _) => format!(" {}", tab.rows().len()),

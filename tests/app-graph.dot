@@ -9879,6 +9879,7 @@ digraph app {
   "core::docs::find::list::fn" -> "core::docs::find::list::Of" [label="uses"];
   "core::docs::find::list::fn" -> "core::docs::find::list::Row" [label="reads"];
   "core::docs::find::list::fn" -> "core::docs::find::list::Row" [label="uses"];
+  "core::docs::find::list::fn" -> "core::docs::find::mode::fn" [label="uses"];
   "core::docs::find::list::fn" -> "core::docs::find::msg::Msg" [label="uses"];
   "core::docs::find::list::fn" -> "core::docs::find::FindItem" [label="uses"];
   "core::docs::find::list::fn" -> "core::docs::find::Find" [label="reads"];
@@ -9907,6 +9908,7 @@ digraph app {
   "core::docs::find::symbols::Symbols" -> "core::shared::lsp::values::Symbol" [label="has"];
   "core::docs::find::symbols::Symbols" -> "core::shared::lsp::values::Symbol" [label="uses"];
   "core::docs::find::symbols::Msg" -> "core::shared::lsp::values::Symbol" [label="has"];
+  "core::docs::find::symbols::fn" -> "core::docs::find::mode::fn" [label="uses"];
   "core::docs::find::symbols::fn" -> "core::shared::find_mode::FindMode" [label="uses"];
   "core::docs::find::view::View" -> "core::docs::find::view::Preview" [label="has"];
   "core::docs::find::view::View" -> "core::docs::find::view::Tab" [label="has"];

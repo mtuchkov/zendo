@@ -382,7 +382,7 @@ proptest::proptest! {
         for (m, list) in &lists {
             let got: BTreeSet<String> = list.iter().cloned().collect();
             proptest::prop_assert_eq!(got.len(), list.len(), "{:?} lists each file one time: {:?}", m, lists);
-            let want = if *m == FindMode::All { union.clone() } else { set(FindMode::ALL.iter().position(|x| x == m).unwrap()) };
+            let want = if *m == FindMode::All { union.clone() } else { set([FindMode::Notes, FindMode::Docs, FindMode::Code].iter().position(|x| x == m).unwrap()) };
             proptest::prop_assert_eq!(got, want, "{:?} {:?} {:?}", m, rules, q);
         }
     }

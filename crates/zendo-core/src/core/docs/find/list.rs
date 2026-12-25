@@ -2,7 +2,7 @@
 //! and All as the merge of the other three (FIND-2, FIND-9, FIND-28 to FIND-31, FIND-42). The
 //! panel makes them from its matches and from the library that the root gives it with
 //! `Msg::List`.
-use super::{Find, FindItem, FindMode, Msg, Out, Path, PathBuf};
+use super::{Find, FindItem, FindMode, Msg, Out, Path, PathBuf, mode};
 use crate::core::shared::find_grep;
 use crate::core::shared::find_rules::Order;
 use crate::text::find_member::{self, is_md};
@@ -55,7 +55,7 @@ struct Row {
 /// matches (FIND-63).
 type Rows = (Vec<(Vec<FindMode>, Row)>, [bool; 3]);
 
-/// Rows by the index of their modes in `FindMode::ALL`, with the modes that a limit cut.
+/// Rows by the index of their modes in `mode::TEXT`, with the modes that a limit cut.
 type ModeRows = (Vec<(Vec<usize>, Row)>, [bool; 3]);
 
 /// The message of the lists of the query: the counts of every mode, the modes that a limit cut, the
@@ -70,7 +70,7 @@ pub(super) fn listed(find: &Find, lib: &Library) -> Msg {
     } else {
         dir::dir_rows(of, &wanted)
     };
-    let counts = FindMode::ALL.map(|m| rows.iter().filter(|(ms, _)| ms.contains(&m)).count());
+    let counts = mode::TEXT.map(|m| rows.iter().filter(|(ms, _)| ms.contains(&m)).count());
     let cut = [cut[0], cut[1], cut[2], cut.contains(&true)];
     let mode = find.mode();
     let mut mine: Vec<Row> = rows
@@ -150,7 +150,7 @@ fn find_rows(of: Of, w: &Wanted) -> Rows {
 fn in_modes(modes: &[usize]) -> Vec<FindMode> {
     modes
         .iter()
-        .map(|&m| FindMode::ALL[m])
+        .map(|&m| mode::TEXT[m])
         .chain([FindMode::All])
         .collect()
 }
@@ -179,7 +179,7 @@ fn recent_rows(of: Of) -> Vec<(Vec<FindMode>, Row)> {
             let modes = modes_of(of, &p);
             let shown: Vec<FindMode> = (1..3)
                 .filter(|&m| modes[m].is_some())
-                .map(|m| FindMode::ALL[m])
+                .map(|m| mode::TEXT[m])
                 .collect();
             modes.iter().any(Option::is_some).then(|| {
                 (

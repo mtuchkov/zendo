@@ -2,7 +2,7 @@
 //! the worker for the next page and selects its first row (FIND-63 to FIND-66, FIND-74 to FIND-76).
 use super::Find;
 use super::msg::Out;
-use super::{Cmd, FindMode, WorkerCmd};
+use super::{Cmd, WorkerCmd, mode};
 use crate::core::shared::find_grep::{self, DirAsk};
 use crate::core::shared::find_rules::Order;
 use std::path::{Path, PathBuf};
@@ -19,7 +19,7 @@ impl Find {
 
     /// The list ends with the row that searches more (FIND-63, FIND-65).
     pub fn more(&self) -> bool {
-        FindMode::ALL
+        mode::TEXT
             .iter()
             .position(|m| *m == self.mode)
             .is_some_and(|i| self.cut()[i])
@@ -35,12 +35,9 @@ impl Find {
         &self.dir_paths
     }
 
-    /// The index of the mode in view in `FindMode::ALL`.
+    /// The index of the mode in view in `mode::TEXT`.
     fn in_view(&self) -> usize {
-        FindMode::ALL
-            .iter()
-            .position(|m| *m == self.mode)
-            .unwrap_or(0)
+        mode::TEXT.iter().position(|m| *m == self.mode).unwrap_or(0)
     }
 
     /// The first page of a new query in dir: the mode in view and the size of a page; the worker

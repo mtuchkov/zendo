@@ -14,14 +14,6 @@ pub enum FindMode {
 }
 
 impl FindMode {
-    /// The `tab` order of the modes that search the text, left to right in the mode row.
-    pub const ALL: [FindMode; 4] = [
-        FindMode::Notes,
-        FindMode::Docs,
-        FindMode::Code,
-        FindMode::All,
-    ];
-
     pub fn name(self) -> &'static str {
         match self {
             FindMode::Notes => "Notes",

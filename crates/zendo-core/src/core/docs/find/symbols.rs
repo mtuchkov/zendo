@@ -2,7 +2,7 @@
 //! places of a search of code, which only code opens. The tab stands between Code and All while the
 //! panel that code opened is open; its rows are the symbols that the server gave, and for the
 //! symbols of the project its query line takes the query and the button `[deps]`.
-use super::{Find, FindItem, FindMode};
+use super::{Find, FindItem, FindMode, mode};
 use crate::core::shared::find_grep;
 use crate::core::shared::lsp::client::Symbol;
 use std::path::{Path, PathBuf};
@@ -140,7 +140,7 @@ pub(in crate::core::docs) fn mode_order(symbols: bool) -> &'static [FindMode] {
         FindMode::Symbols,
         FindMode::All,
     ];
-    if symbols { &WITH } else { &FindMode::ALL }
+    if symbols { &WITH } else { &mode::TEXT }
 }
 
 impl Find {

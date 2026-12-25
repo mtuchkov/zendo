@@ -1,6 +1,14 @@
 //! The modes of the find panel: what it looks for (find-modes.md, FIND-21). The modes are plain
-//! values of base; the find panel chooses the next one.
+//! values of base; the find panel orders them and chooses the next one.
 pub use crate::core::shared::find_mode::FindMode;
+
+/// The `tab` order of the modes that search the text, left to right in the mode row.
+pub(in crate::core::docs) const TEXT: [FindMode; 4] = [
+    FindMode::Notes,
+    FindMode::Docs,
+    FindMode::Code,
+    FindMode::All,
+];
 
 /// The next mode of `order` after `mode`, round from the last back to the first; or the previous
 /// one.
