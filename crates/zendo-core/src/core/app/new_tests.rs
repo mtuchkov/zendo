@@ -276,9 +276,10 @@ fn a_failure_of_the_log_of_the_start_waits_for_the_words_that_show() {
         file: "/repo/.zendo/agent.log".into(),
         error: "Not a directory".into(),
     };
-    let cmds = step::update(&mut app, Msg::leaving(LogMsg::Failed(failure.clone())), at);
+    let cmds = step::update(&mut app, Msg::agent(LogMsg::Failed(failure.clone())), at);
     assert!(
-        cmds.iter().all(|c| !matches!(c, Cmd::Leaving(_))),
+        cmds.iter()
+            .all(|c| !matches!(c, Cmd::Agent(core_agent::Cmd::Log(_)))),
         "{cmds:?}"
     );
     let said = |app: &App| app.status.view().said.unwrap_or_default();

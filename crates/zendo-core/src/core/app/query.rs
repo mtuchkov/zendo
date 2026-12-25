@@ -6,7 +6,6 @@
 use super::{App, Config, Facts, Focus, KeyHelp, TabRun, Update};
 use super::{At, Pointer, cli, conflict, count, find, overlays, rekey, status, tips};
 use crate::core::agent::Agent;
-use crate::core::app::leaving_group::Leaving;
 use crate::core::codenav::CodeNav;
 use crate::core::docs::Docs;
 use crate::core::media::Sound;
@@ -104,10 +103,9 @@ pub fn sound(app: &App) -> &Sound {
     &app.sound
 }
 
-/// The leaving group: what the steps of the quit decided (WRITE-7), the background processes
-/// (BG-1), and the log of the agent (TRUST-10).
-pub fn leaving(app: &App) -> &Leaving {
-    &app.leaving
+/// The process groups of the background processes, which the scans look for (BG-1, BG-13).
+pub fn process_groups(app: &App) -> Vec<u32> {
+    app.agent.process_groups()
 }
 
 /// The code group: the language servers and code navigation (ADR 0037).

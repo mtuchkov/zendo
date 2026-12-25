@@ -221,13 +221,7 @@ fn only_the_follow_of_a_note_keeps_its_order_among_the_safe_commands() {
 // signals of a quit do.
 #[test]
 fn a_copy_is_out_of_the_lane_and_the_log_of_the_start_is_in_it() {
-    use crate::core::app::leaving_group;
     use crate::core::screen::copies;
     assert!(!Cmd::Copies(copies::Cmd::Copy("word".into())).in_order());
-    assert!(
-        Cmd::Leaving(leaving_group::Cmd::Log(LogCmd::Append(vec![
-            "zendo: trusted".into()
-        ])))
-        .in_order()
-    );
+    assert!(Cmd::agent(LogCmd::Append(vec!["zendo: trusted".into()])).in_order());
 }

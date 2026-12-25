@@ -202,9 +202,7 @@ pub struct App {
     /// The quit asked the terminals what runs, and has not decided: a step that calls the quit off
     /// tells them (TERM-18, TICKET-1).
     quit_asked: bool,
-    /// The leaving group: what the steps of the quit decided (WRITE-7), the background
-    /// processes of the agent and of the Claude Code sessions (BG-1 to BG-13), and the log of the
-    /// agent, whose lines the start writes (TRUST-10, COMMAND-8).
+    /// The leaving group: what the steps of the quit decided (WRITE-7).
     leaving: Leaving,
     /// What the screen showed at the last look that the sound group got: none, when the group asked
     /// to look again (ATTN-4, ATTN-11).

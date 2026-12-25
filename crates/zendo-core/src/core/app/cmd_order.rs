@@ -54,8 +54,9 @@ impl Cmd {
             // The copies go to the worker of the copies, in their order (PANES-69): no write
             // waits behind a tool of the clipboard, and its failure comes back (COMMAND-8).
             Cmd::Copies(_) => false,
-            // The signals of a quit go out before the program ends.
-            Cmd::Leaving(_) => true,
+            // The signals of a quit and the lines of the start go out in their order, before the
+            // program ends: both write into the log of the agent.
+            Cmd::Agent(agent::Cmd::Background(_) | agent::Cmd::Log(_)) => true,
             // A web address goes to the program of the system beside the writes.
             Cmd::LinkOpen(link_open::Cmd::Open(_)) => false,
             // The comments of a line come from the cache of the highlight: no write changes them.

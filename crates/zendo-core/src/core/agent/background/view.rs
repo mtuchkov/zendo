@@ -38,7 +38,7 @@ const LIST_ROWS: usize = 8;
 const MIN_NAME: usize = 8;
 
 impl Background {
-    pub fn list(&self) -> &Vec<Bg> {
+    pub fn list(&self) -> &[Bg] {
         &self.list
     }
 

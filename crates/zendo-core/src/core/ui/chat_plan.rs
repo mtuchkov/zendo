@@ -94,7 +94,7 @@ fn chat_rows(app: &App, inner: Rect) -> ChatRows {
         Constraint::Length(1),
         Constraint::Length(1),
         Constraint::Min(1),
-        Constraint::Length(super::background::height(app)),
+        Constraint::Length(query::agent(app).processes_height(&side_info::thread_key(app))),
         Constraint::Length(in_h + 2),
         Constraint::Length(at_h),
         Constraint::Length(1),

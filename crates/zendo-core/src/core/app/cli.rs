@@ -7,8 +7,7 @@ use super::{
 use crate::core::agent as core_agent;
 use crate::core::agent::shown_chip;
 use crate::core::agent::{TermMsg, TranscriptMsg};
-use crate::core::app::leaving_group;
-use crate::core::app::{chat, events, find, info, leaving, side_info, work};
+use crate::core::app::{background, chat, events, find, info, side_info, work};
 use crate::core::shared::agent::{fork_id, is_side};
 use crate::core::shared::session;
 use crate::keys as crate_keys;
@@ -240,11 +239,8 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
     };
     events::agent_msg(app, cmds, core_agent::Msg::Terms(TermMsg::QuitOver));
     app.quit_asked = false;
-    if !leaving::leaving_msg(
-        app,
-        cmds,
-        leaving_group::Msg::quit_processes(app.keys.key(Pane::Question, "ok")),
-    ) {
+    let ok = app.keys.key(Pane::Question, "ok");
+    if !background::quit_msg(app, cmds, core_agent::Msg::quit_processes(ok)) {
         return false;
     }
     if n == 0 {

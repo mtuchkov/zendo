@@ -384,6 +384,10 @@ digraph app {
     "core::agent::out::Out" [label="Out"];
     "core::agent::out::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_core::agent::processes" {
+    label="core::agent::processes";
+    "core::agent::processes::Said" [label="Said"];
+  }
   subgraph "cluster_core::agent::recaps" {
     label="core::agent::recaps";
     "core::agent::recaps::fn" [label="fn", shape=note];
@@ -891,7 +895,6 @@ digraph app {
     label="core::app::leaving_group";
     "core::app::leaving_group::Leaving" [label="Leaving"];
     "core::app::leaving_group::Msg" [label="Msg"];
-    "core::app::leaving_group::Cmd" [label="Cmd"];
     "core::app::leaving_group::Out" [label="Out"];
   }
   subgraph "cluster_core::app::library" {
@@ -2451,10 +2454,6 @@ digraph app {
   subgraph "cluster_core::ui::back_button" {
     label="core::ui::back_button";
     "core::ui::back_button::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_core::ui::background" {
-    label="core::ui::background";
-    "core::ui::background::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::ui::base_pick" {
     label="core::ui::base_pick";
@@ -5364,6 +5363,10 @@ digraph app {
   "core::agent::chat_input::composer::window::Msg" -> "core::shared::disk::Opened" [label="has"];
   "core::agent::chat_input::composer::window::Msg" -> "core::shared::latest::Ticket" [label="has"];
   "core::agent::chat_input::composer::window::Out" -> "core::shared::latest::Ticket" [label="has"];
+  "core::agent::cmd::Cmd" -> "core::agent::agent_log::Cmd" [label="has"];
+  "core::agent::cmd::Cmd" -> "core::agent::agent_log::Cmd" [label="uses"];
+  "core::agent::cmd::Cmd" -> "core::agent::background::Cmd" [label="has"];
+  "core::agent::cmd::Cmd" -> "core::agent::background::Cmd" [label="uses"];
   "core::agent::cmd::Cmd" -> "core::agent::board_link::cmd::Cmd" [label="has"];
   "core::agent::cmd::Cmd" -> "core::agent::board_link::cmd::Cmd" [label="uses"];
   "core::agent::cmd::Cmd" -> "core::agent::chat_input::cmd::Cmd" [label="has"];
@@ -5488,7 +5491,17 @@ digraph app {
   "core::agent::meta::Metadata" -> "core::agent::meta::Out" [label="uses"];
   "core::agent::meta::Answered" -> "core::agent::meta::Meta" [label="has"];
   "core::agent::meta::Msg" -> "core::agent::meta::Meta" [label="has"];
+  "core::agent::Agent" -> "core::agent::agent_log::AgentLog" [label="has"];
+  "core::agent::Agent" -> "core::agent::agent_log::AgentLog" [label="reads"];
+  "core::agent::Agent" -> "core::agent::agent_log::Msg" [label="uses"];
+  "core::agent::Agent" -> "core::agent::agent_log::Out" [label="uses"];
+  "core::agent::Agent" -> "core::agent::agent_log::Shown" [label="reads"];
   "core::agent::Agent" -> "core::agent::asks::fn" [label="uses"];
+  "core::agent::Agent" -> "core::agent::background::Bg" [label="uses"];
+  "core::agent::Agent" -> "core::agent::background::Background" [label="has"];
+  "core::agent::Agent" -> "core::agent::background::Background" [label="reads"];
+  "core::agent::Agent" -> "core::agent::background::Msg" [label="uses"];
+  "core::agent::Agent" -> "core::agent::background::Out" [label="uses"];
   "core::agent::Agent" -> "core::agent::board::Sub" [label="uses"];
   "core::agent::Agent" -> "core::agent::board_link::msg::Msg" [label="uses"];
   "core::agent::Agent" -> "core::agent::board_link::msg::Session" [label="uses"];
@@ -5533,6 +5546,7 @@ digraph app {
   "core::agent::Agent" -> "core::agent::names::Msg" [label="uses"];
   "core::agent::Agent" -> "core::agent::out::Out" [label="uses"];
   "core::agent::Agent" -> "core::agent::out::fn" [label="uses"];
+  "core::agent::Agent" -> "core::agent::processes::Said" [label="uses"];
   "core::agent::Agent" -> "core::agent::said::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::settle::Settle" [label="reads"];
   "core::agent::Agent" -> "core::agent::settle::Settle" [label="uses"];
@@ -5584,12 +5598,18 @@ digraph app {
   "core::agent::Agent" -> "core::shared::paint::ChatLook" [label="uses"];
   "core::agent::Agent" -> "core::shared::place::StepOutput" [label="uses"];
   "core::agent::Agent" -> "core::shared::session::State" [label="uses"];
+  "core::agent::Agent" -> "core::shared::session::fn" [label="uses"];
   "core::agent::Agent" -> "core::shared::theme::Theme" [label="uses"];
   "core::agent::Agent" -> "core::shared::fn" [label="uses"];
   "core::agent::Agent" -> "core::shared::At" [label="reads"];
   "core::agent::Agent" -> "core::shared::At" [label="uses"];
   "core::agent::Agent" -> "core::shared::ToolUse" [label="uses"];
+  "core::agent::Agent" -> "core::shared::Item" [label="uses"];
   "core::agent::Agent" -> "core::shared::Ask" [label="uses"];
+  "core::agent::Msg" -> "core::agent::agent_log::Msg" [label="has"];
+  "core::agent::Msg" -> "core::agent::agent_log::Msg" [label="uses"];
+  "core::agent::Msg" -> "core::agent::background::Msg" [label="has"];
+  "core::agent::Msg" -> "core::agent::background::Msg" [label="uses"];
   "core::agent::Msg" -> "core::agent::board_link::msg::Msg" [label="has"];
   "core::agent::Msg" -> "core::agent::board_link::msg::Msg" [label="uses"];
   "core::agent::Msg" -> "core::agent::chat_input::cmd::News" [label="uses"];
@@ -5662,6 +5682,7 @@ digraph app {
   "core::agent::out::Out" -> "core::agent::jobs::Out" [label="has"];
   "core::agent::out::Out" -> "core::agent::names::Out" [label="has"];
   "core::agent::out::Out" -> "core::agent::out::InputOut" [label="has"];
+  "core::agent::out::Out" -> "core::agent::processes::Said" [label="has"];
   "core::agent::out::Out" -> "core::agent::titles::Out" [label="has"];
   "core::agent::out::Out" -> "core::shared::agent::api::Api" [label="has"];
   "core::agent::out::Out" -> "core::shared::board::events::Msg" [label="has"];
@@ -5672,6 +5693,7 @@ digraph app {
   "core::agent::out::Out" -> "core::shared::Outgoing" [label="has"];
   "core::agent::out::fn" -> "core::agent::cmd::Cmd" [label="uses"];
   "core::agent::out::fn" -> "core::agent::out::Out" [label="uses"];
+  "core::agent::out::fn" -> "core::agent::processes::Said" [label="uses"];
   "core::agent::out::fn" -> "core::agent::terms_io::Out" [label="uses"];
   "core::agent::out::fn" -> "core::agent::terms_io::Said" [label="uses"];
   "core::agent::out::fn" -> "core::agent::transcript::chat_view::msg::Out" [label="uses"];
@@ -6201,25 +6223,23 @@ digraph app {
   "core::app::attention::fn" -> "core::ui::cli::fn" [label="uses"];
   "core::app::background::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::background::fn" -> "core::agent::Msg" [label="uses"];
+  "core::app::background::fn" -> "core::agent::out::Out" [label="uses"];
+  "core::app::background::fn" -> "core::agent::processes::Said" [label="uses"];
   "core::app::background::fn" -> "core::agent::transcript::thread::Thread" [label="reads"];
   "core::app::background::fn" -> "core::agent::transcript::thread::Thread" [label="uses"];
   "core::app::background::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
-  "core::app::background::fn" -> "core::agent::transcript::Msg" [label="uses"];
   "core::app::background::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::background::fn" -> "core::app::events::fn" [label="uses"];
-  "core::app::background::fn" -> "core::app::leaving::fn" [label="uses"];
-  "core::app::background::fn" -> "core::app::leaving_group::Leaving" [label="reads"];
-  "core::app::background::fn" -> "core::app::leaving_group::Msg" [label="uses"];
+  "core::app::background::fn" -> "core::app::events::said::fn" [label="uses"];
+  "core::app::background::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::background::fn" -> "core::app::App" [label="reads"];
   "core::app::background::fn" -> "core::app::App" [label="uses"];
   "core::app::background::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::app::background::fn" -> "core::app::sub::Sub" [label="uses"];
   "core::app::background::fn" -> "core::shared::agent::keys::fn" [label="uses"];
   "core::app::background::fn" -> "core::shared::items::Items" [label="reads"];
-  "core::app::background::fn" -> "core::shared::session::fn" [label="uses"];
   "core::app::background::fn" -> "core::shared::fn" [label="uses"];
   "core::app::background::fn" -> "core::shared::At" [label="reads"];
-  "core::app::background::fn" -> "core::shared::Item" [label="uses"];
   "core::app::base_pick::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::base_pick::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::base_pick::fn" -> "core::app::cmd::PasteInto" [label="uses"];
@@ -6490,6 +6510,7 @@ digraph app {
   "core::app::cli::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
   "core::app::cli::fn" -> "core::agent::transcript::Msg" [label="uses"];
   "core::app::cli::fn" -> "core::app::app_config::Config" [label="reads"];
+  "core::app::cli::fn" -> "core::app::background::fn" [label="uses"];
   "core::app::cli::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::cli::fn" -> "core::app::chat::inputs::fn" [label="uses"];
   "core::app::cli::fn" -> "core::app::cli::forks::fn" [label="uses"];
@@ -6499,8 +6520,6 @@ digraph app {
   "core::app::cli::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::cli::fn" -> "core::app::find::fn" [label="uses"];
   "core::app::cli::fn" -> "core::app::info::fn" [label="uses"];
-  "core::app::cli::fn" -> "core::app::leaving::fn" [label="uses"];
-  "core::app::cli::fn" -> "core::app::leaving_group::Msg" [label="uses"];
   "core::app::cli::fn" -> "core::app::App" [label="reads"];
   "core::app::cli::fn" -> "core::app::App" [label="uses"];
   "core::app::cli::fn" -> "core::app::side_info::fn" [label="uses"];
@@ -6554,7 +6573,6 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::app::cmd::Why" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::cmd::Why" [label="uses"];
   "core::app::cmd::Cmd" -> "core::app::cmd::Own" [label="has"];
-  "core::app::cmd::Cmd" -> "core::app::leaving_group::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::task::Task" [label="uses"];
   "core::app::cmd::Cmd" -> "core::codenav::outs::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::docs::base_pick::git::Cmd" [label="has"];
@@ -6978,6 +6996,7 @@ digraph app {
   "core::app::events::said::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::events::said::fn" -> "core::app::at_keys::fn" [label="uses"];
   "core::app::events::said::fn" -> "core::app::attention::fn" [label="uses"];
+  "core::app::events::said::fn" -> "core::app::background::fn" [label="uses"];
   "core::app::events::said::fn" -> "core::app::board::fn" [label="uses"];
   "core::app::events::said::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::events::said::fn" -> "core::app::chat::asks::fn" [label="uses"];
@@ -7662,44 +7681,23 @@ digraph app {
   "core::app::jumps::fn" -> "core::shared::place::Place" [label="uses"];
   "core::app::jumps::fn" -> "core::shared::state::LastDoc" [label="uses"];
   "core::app::jumps::fn" -> "core::shared::Focus" [label="uses"];
-  "core::app::leaving::fn" -> "core::app::background::fn" [label="uses"];
   "core::app::leaving::fn" -> "core::app::cli::fn" [label="uses"];
-  "core::app::leaving::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::leaving::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::leaving::fn" -> "core::app::count::fn" [label="uses"];
-  "core::app::leaving::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::leaving::fn" -> "core::app::input::fn" [label="uses"];
   "core::app::leaving::fn" -> "core::app::leaving_group::Msg" [label="uses"];
   "core::app::leaving::fn" -> "core::app::leaving_group::Out" [label="uses"];
   "core::app::leaving::fn" -> "core::app::App" [label="reads"];
   "core::app::leaving::fn" -> "core::app::App" [label="uses"];
-  "core::app::leaving::fn" -> "core::shared::At" [label="reads"];
-  "core::app::leaving_group::Leaving" -> "core::agent::agent_log::AgentLog" [label="has"];
-  "core::app::leaving_group::Leaving" -> "core::agent::agent_log::Msg" [label="uses"];
-  "core::app::leaving_group::Leaving" -> "core::agent::agent_log::Out" [label="uses"];
-  "core::app::leaving_group::Leaving" -> "core::agent::background::Background" [label="has"];
-  "core::app::leaving_group::Leaving" -> "core::agent::background::Background" [label="reads"];
-  "core::app::leaving_group::Leaving" -> "core::agent::background::Background" [label="uses"];
-  "core::app::leaving_group::Leaving" -> "core::agent::background::Msg" [label="uses"];
-  "core::app::leaving_group::Leaving" -> "core::agent::background::Out" [label="uses"];
   "core::app::leaving_group::Leaving" -> "core::app::ending::Ending" [label="has"];
   "core::app::leaving_group::Leaving" -> "core::app::ending::Ending" [label="reads"];
   "core::app::leaving_group::Leaving" -> "core::app::ending::Shown" [label="reads"];
-  "core::app::leaving_group::Leaving" -> "core::app::ending::Msg" [label="uses"];
   "core::app::leaving_group::Leaving" -> "core::app::ending::Out" [label="uses"];
   "core::app::leaving_group::Leaving" -> "core::app::leaving_group::Msg" [label="uses"];
-  "core::app::leaving_group::Leaving" -> "core::app::leaving_group::Cmd" [label="uses"];
   "core::app::leaving_group::Leaving" -> "core::app::leaving_group::Out" [label="uses"];
-  "core::app::leaving_group::Msg" -> "core::agent::agent_log::Msg" [label="has"];
-  "core::app::leaving_group::Msg" -> "core::agent::agent_log::Msg" [label="uses"];
-  "core::app::leaving_group::Msg" -> "core::agent::background::Msg" [label="has"];
-  "core::app::leaving_group::Msg" -> "core::agent::background::Msg" [label="uses"];
   "core::app::leaving_group::Msg" -> "core::app::ending::Msg" [label="has"];
   "core::app::leaving_group::Msg" -> "core::app::ending::Msg" [label="uses"];
   "core::app::leaving_group::Msg" -> "core::app::ending::Decided" [label="uses"];
-  "core::app::leaving_group::Cmd" -> "core::agent::agent_log::Cmd" [label="has"];
-  "core::app::leaving_group::Cmd" -> "core::agent::background::Cmd" [label="has"];
-  "core::app::leaving_group::Out" -> "core::app::leaving_group::Cmd" [label="has"];
   "core::app::library::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::library::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::library::fn" -> "core::app::docs_calls::fn" [label="uses"];
@@ -7904,8 +7902,6 @@ digraph app {
   "core::app::mouse::buttons::fn" -> "core::app::count::fn" [label="uses"];
   "core::app::mouse::buttons::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::mouse::buttons::fn" -> "core::app::find::fn" [label="uses"];
-  "core::app::mouse::buttons::fn" -> "core::app::leaving::fn" [label="uses"];
-  "core::app::mouse::buttons::fn" -> "core::app::leaving_group::Msg" [label="uses"];
   "core::app::mouse::buttons::fn" -> "core::app::App" [label="uses"];
   "core::app::mouse::buttons::fn" -> "core::app::side_chat::keys::fn" [label="uses"];
   "core::app::mouse::buttons::fn" -> "core::app::sound::fn" [label="uses"];
@@ -8005,8 +8001,6 @@ digraph app {
   "core::app::new::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::files::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::find::fn" [label="uses"];
-  "core::app::new::fn" -> "core::app::leaving::fn" [label="uses"];
-  "core::app::new::fn" -> "core::app::leaving_group::Msg" [label="uses"];
   "core::app::new::fn" -> "core::app::lsp::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::App" [label="reads"];
   "core::app::new::fn" -> "core::app::App" [label="uses"];
@@ -8174,6 +8168,7 @@ digraph app {
   "core::app::pointer::fn" -> "core::screen::pointer::msg::Msg" [label="uses"];
   "core::app::pointer::fn" -> "core::screen::pointer::msg::Out" [label="uses"];
   "core::app::pointer::fn" -> "core::shared::At" [label="reads"];
+  "core::app::query::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::query::fn" -> "core::agent::Agent" [label="uses"];
   "core::app::query::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::query::fn" -> "core::app::app_config::Config" [label="uses"];
@@ -8182,7 +8177,6 @@ digraph app {
   "core::app::query::fn" -> "core::app::count::fn" [label="uses"];
   "core::app::query::fn" -> "core::app::find::fn" [label="uses"];
   "core::app::query::fn" -> "core::app::leaving_group::Leaving" [label="reads"];
-  "core::app::query::fn" -> "core::app::leaving_group::Leaving" [label="uses"];
   "core::app::query::fn" -> "core::app::App" [label="reads"];
   "core::app::query::fn" -> "core::app::App" [label="uses"];
   "core::app::query::fn" -> "core::app::new::Facts" [label="uses"];
@@ -8860,6 +8854,8 @@ digraph app {
   "core::app::tree::fn" -> "keys::Keymap" [label="reads"];
   "core::app::tree::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::undo::fn" -> "core::agent::chat_input::composer::composer_msg::Msg" [label="uses"];
+  "core::app::undo::fn" -> "core::agent::Msg" [label="uses"];
+  "core::app::undo::fn" -> "core::app::background::fn" [label="uses"];
   "core::app::undo::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::undo::fn" -> "core::app::chat::inputs::fn" [label="uses"];
   "core::app::undo::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -8868,8 +8864,6 @@ digraph app {
   "core::app::undo::fn" -> "core::app::files_apply::fn" [label="uses"];
   "core::app::undo::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::undo::fn" -> "core::app::input::fn" [label="uses"];
-  "core::app::undo::fn" -> "core::app::leaving::fn" [label="uses"];
-  "core::app::undo::fn" -> "core::app::leaving_group::Msg" [label="uses"];
   "core::app::undo::fn" -> "core::app::App" [label="reads"];
   "core::app::undo::fn" -> "core::app::App" [label="uses"];
   "core::app::undo::fn" -> "core::app::mouse::fn" [label="uses"];
@@ -8939,7 +8933,6 @@ digraph app {
   "core::app::wake::fn" -> "core::app::held::model::Ask" [label="uses"];
   "core::app::wake::fn" -> "core::app::held::model::Told" [label="uses"];
   "core::app::wake::fn" -> "core::app::info::fn" [label="uses"];
-  "core::app::wake::fn" -> "core::app::leaving_group::Leaving" [label="reads"];
   "core::app::wake::fn" -> "core::app::lsp::fn" [label="uses"];
   "core::app::wake::fn" -> "core::app::App" [label="reads"];
   "core::app::wake::fn" -> "core::app::App" [label="uses"];
@@ -11335,16 +11328,6 @@ digraph app {
   "core::ui::back_button::fn" -> "core::ui::frame::Frame" [label="uses"];
   "core::ui::back_button::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::ui::back_button::fn" -> "text::select::Region" [label="uses"];
-  "core::ui::background::fn" -> "core::agent::background::Background" [label="reads"];
-  "core::ui::background::fn" -> "core::app::leaving_group::Leaving" [label="reads"];
-  "core::ui::background::fn" -> "core::app::App" [label="uses"];
-  "core::ui::background::fn" -> "core::app::query::fn" [label="uses"];
-  "core::ui::background::fn" -> "core::app::side_info::fn" [label="uses"];
-  "core::ui::background::fn" -> "core::shared::theme::Theme" [label="reads"];
-  "core::ui::background::fn" -> "core::shared::theme::Theme" [label="uses"];
-  "core::ui::background::fn" -> "core::shared::At" [label="reads"];
-  "core::ui::background::fn" -> "core::ui::frame::Frame" [label="reads"];
-  "core::ui::background::fn" -> "core::ui::frame::Frame" [label="uses"];
   "core::ui::base_pick::fn" -> "core::app::info::fn" [label="uses"];
   "core::ui::base_pick::fn" -> "core::app::App" [label="uses"];
   "core::ui::base_pick::fn" -> "core::docs::base_pick::window::Stage" [label="uses"];
@@ -11384,7 +11367,7 @@ digraph app {
   "core::ui::chat::fn" -> "core::shared::theme::Theme" [label="uses"];
   "core::ui::chat::fn" -> "core::shared::fn" [label="uses"];
   "core::ui::chat::fn" -> "core::shared::Focus" [label="uses"];
-  "core::ui::chat::fn" -> "core::ui::background::fn" [label="uses"];
+  "core::ui::chat::fn" -> "core::shared::At" [label="reads"];
   "core::ui::chat::fn" -> "core::ui::chat_buttons::fn" [label="uses"];
   "core::ui::chat::fn" -> "core::ui::chat_input::fn" [label="uses"];
   "core::ui::chat::fn" -> "core::ui::chat_plan::ChatPlaces" [label="reads"];
@@ -11430,7 +11413,6 @@ digraph app {
   "core::ui::chat_plan::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::chat_plan::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::ui::chat_plan::fn" -> "core::shared::Focus" [label="uses"];
-  "core::ui::chat_plan::fn" -> "core::ui::background::fn" [label="uses"];
   "core::ui::chat_plan::fn" -> "core::ui::chat_buttons::fn" [label="uses"];
   "core::ui::chat_plan::fn" -> "core::ui::chat_plan::ChatPlaces" [label="uses"];
   "core::ui::chat_plan::fn" -> "core::ui::chat_plan::ChatRows" [label="uses"];
@@ -11459,7 +11441,6 @@ digraph app {
   "core::ui::cli::fn" -> "core::app::attention::fn" [label="uses"];
   "core::ui::cli::fn" -> "core::app::hold::fn" [label="uses"];
   "core::ui::cli::fn" -> "core::app::info::fn" [label="uses"];
-  "core::ui::cli::fn" -> "core::app::leaving_group::Leaving" [label="reads"];
   "core::ui::cli::fn" -> "core::app::App" [label="reads"];
   "core::ui::cli::fn" -> "core::app::App" [label="uses"];
   "core::ui::cli::fn" -> "core::app::query::fn" [label="uses"];
@@ -13140,7 +13121,6 @@ digraph app {
   "runtime::platform::driver::Driver" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::platform::driver::Driver" -> "core::app::cmd::SafeCmd" [label="uses"];
   "runtime::platform::driver::Driver" -> "core::app::fit::fn" [label="uses"];
-  "runtime::platform::driver::Driver" -> "core::app::leaving_group::Leaving" [label="reads"];
   "runtime::platform::driver::Driver" -> "core::app::leaving_group::Msg" [label="uses"];
   "runtime::platform::driver::Driver" -> "core::app::lsp::fn" [label="uses"];
   "runtime::platform::driver::Driver" -> "core::app::App" [label="has"];
@@ -13390,8 +13370,6 @@ digraph app {
   "runtime::platform::perform::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "runtime::platform::perform::fn" -> "core::app::cmd::PasteInto" [label="uses"];
   "runtime::platform::perform::fn" -> "core::app::cmd::Own" [label="uses"];
-  "runtime::platform::perform::fn" -> "core::app::leaving_group::Msg" [label="uses"];
-  "runtime::platform::perform::fn" -> "core::app::leaving_group::Cmd" [label="uses"];
   "runtime::platform::perform::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::platform::perform::fn" -> "core::app::new::Saved" [label="uses"];
   "runtime::platform::perform::fn" -> "core::codenav::outs::Cmd" [label="uses"];

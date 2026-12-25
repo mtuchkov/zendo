@@ -112,10 +112,10 @@ impl Driver {
         self.send(app::Msg::sound(msg));
     }
 
-    /// A message of the background processes, which the root gives to them as the runtime tells
-    /// it (COMP-5): the driver names no function of the core for it.
+    /// A message of the background processes, which the root gives to the agent group as the
+    /// runtime tells it (COMP-5): the driver names no function of the core for it.
     pub fn bg_msg(&mut self, msg: BgMsg) {
-        self.send(app::Msg::leaving(msg));
+        self.send(app::Msg::agent(msg));
     }
 
     /// A message of the attention, which the root gives to the sound group as the parts of the

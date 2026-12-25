@@ -5,7 +5,6 @@
 //! the root answers with the data of the message of the root, which only `perform` builds (COMP-6,
 //! ADR 0043).
 use super::clipboard;
-use crate::core::app::leaving_group;
 use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, SafeCmd};
 use crate::core::codenav;
 use crate::core::machine::codex_trust as core_codex_trust;
@@ -159,7 +158,6 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
                 files,
             }]
         }
-        Cmd::Leaving(ask) => wrap(leaving_group(ask, &context.root), Msg::leaving),
         Cmd::Agent(ask) => wrap(agent_group(ask, context), Msg::agent),
         Cmd::Look(ask) => vec![Msg::look(fonts(ask, &context.locks))],
         Cmd::Code(ask) => match ask {
@@ -176,23 +174,6 @@ fn failure(result: io::Result<()>) -> Option<String> {
 /// The answers of the function of an owner, each wrapped once into the message of the root.
 fn wrap<T>(answers: impl IntoIterator<Item = T>, into: fn(T) -> Msg) -> Vec<Msg> {
     answers.into_iter().map(into).collect()
-}
-
-/// A command of a child of the leaving group, for the one function of its owner, whose type holds
-/// only the answers of that child (COMP-6, ADR 0043): the stop of a background group, or the lines
-/// of the log of the start. Each answer is wrapped once, with `From`, into the message of the
-/// group.
-fn leaving_group(ask: leaving_group::Cmd, root: &Path) -> Vec<leaving_group::Msg> {
-    match ask {
-        leaving_group::Cmd::Stop(ask) => background(root, ask)
-            .into_iter()
-            .map(leaving_group::Msg::from)
-            .collect(),
-        leaving_group::Cmd::Log(ask) => logged(root, ask)
-            .into_iter()
-            .map(leaving_group::Msg::from)
-            .collect(),
-    }
 }
 
 /// A command of the look: the look at the fonts and the set of a font are both commands of the
@@ -259,8 +240,8 @@ fn read_clipboard(into: PasteInto) -> Pasted {
 
 /// A command of a child of the agent group, for the one function of its owner, whose type holds
 /// only the answers of that child (COMP-6, ADR 0043): a question about the forks, a command of the
-/// chat inputs, of the link or of the jobs. Each answer is wrapped once, with `From`, into the
-/// message of the group.
+/// chat inputs, of the link or of the jobs, the stop of a background group, or the lines of the
+/// log of the start. Each answer is wrapped once, with `From`, into the message of the group.
 fn agent_group(ask: agent::Cmd, context: &Context) -> Vec<agent::Msg> {
     match ask {
         // The journal worker of the services takes each command of the board (ADR 0021).
@@ -273,7 +254,14 @@ fn agent_group(ask: agent::Cmd, context: &Context) -> Vec<agent::Msg> {
         agent::Cmd::ChatInput(ask) => vec![chat_input(ask, context).into()],
         agent::Cmd::Link(ask) => link(ask).map(agent::Msg::from).into_iter().collect(),
         agent::Cmd::Jobs(ask) => vec![jobs(ask, context).into()],
+        agent::Cmd::Background(ask) => wrap_agent(background(&context.root, ask)),
+        agent::Cmd::Log(ask) => wrap_agent(logged(&context.root, ask)),
     }
+}
+
+/// The answers of a child of the agent group, each wrapped once into the message of the group.
+fn wrap_agent<T: Into<agent::Msg>>(answers: impl IntoIterator<Item = T>) -> Vec<agent::Msg> {
+    answers.into_iter().map(Into::into).collect()
 }
 
 /// A file of zendo in `.zendo`: to a file beside it first, so that a stop leaves the old one whole.

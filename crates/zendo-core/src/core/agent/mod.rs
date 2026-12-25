@@ -1,9 +1,9 @@
 //! The Agent pillar (docs/zendo/internals/pillars.md) and its group, the parent of the components
 //! that talk with the agent (COMP-1, COMP-8, COMP-10): the link to the agent process, the chat
 //! threads, the terminals of Claude Code, the chat inputs, the message board, the waiting view,
-//! and the names, titles and names of pasted images that the name model writes. They send each
-//! other out-messages, so they have one parent below the root. The background processes and the
-//! log of the agent live in the pillar too, but their parent is the leaving group of the root.
+//! and the names, titles and names of pasted images that the name model writes, the background
+//! processes and the log of the agent. They send each other out-messages, so they have one parent
+//! below the root.
 pub(in crate::core::agent) mod agent_log;
 mod ask_msgs;
 mod asks;
@@ -23,6 +23,7 @@ pub(in crate::core::agent) mod link;
 pub(in crate::core::agent) mod meta;
 pub(in crate::core::agent) mod names;
 mod out;
+mod processes;
 mod reads;
 pub(in crate::core::agent) mod recaps;
 pub(in crate::core::agent) mod reviews;
@@ -72,10 +73,11 @@ pub use side_chats::Msg as SidesMsg;
 pub use terms_io::Msg as TermMsg;
 pub use transcript::Choice;
 pub use transcript::Msg as TranscriptMsg;
-// The background processes and the log of the agent, which the leaving group of the root holds
-// until they move into the group (decision D-S6-1).
-pub use agent_log::{AgentLog, Cmd as LogCmd, Msg as LogMsg, Out as LogOut};
-pub use background::{Background, Bg, Cmd as BgCmd, Msg as BgMsg, Out as BgOut};
+// The commands of the background processes and of the log of the agent, the news that answers
+// them, and a background process, which a step of a test with no scan finds (BG-1, TRUST-10).
+pub use agent_log::{Cmd as LogCmd, Msg as LogMsg};
+pub use background::{Bg, Cmd as BgCmd, Msg as BgMsg};
+pub use processes::Said as ProcessesOut;
 // The time between the steps of the name of an agent session (NAMES).
 pub use names::STEP_TIME as NAME_STEP_TIME;
 // The tabs of the second row: the most of each kind, and the time of the confirm of a close
@@ -96,6 +98,8 @@ pub mod lay {
 
 use crate::core::shared::At;
 use crate::core::shared::agent;
+use agent_log::AgentLog;
+use background::Background;
 use board_link::BoardLink;
 use chat_input::ChatPane;
 use chat_input::Msg as ChatMsg;
@@ -136,6 +140,11 @@ pub struct Agent {
     jobs: Jobs,
     /// The side chats and the forks of the agent sessions, the second row of tabs (ASIDE, FORK).
     sides: SideChats,
+    /// The background processes, their line, and the question at the quit (BG-1 to BG-13).
+    background: Background,
+    /// The log of the agent: the lines of the start, and whether a line did not go into it
+    /// (TRUST-10, COMMAND-8).
+    log: AgentLog,
     /// The root of the repository: the files that the agent names are from it (ACT-6), and the
     /// worktrees of the forks are in it (FORK-10).
     root: PathBuf,
@@ -156,6 +165,8 @@ pub enum Msg {
     View(ViewMsg),
     Jobs(jobs::Msg),
     Sides(side_chats::Msg),
+    Background(background::Msg),
+    Log(agent_log::Msg),
     /// A message of the chat inputs: the drafts, and the changes, the edits and the chip window of
     /// the input of an agent session.
     Chat(ChatMsg),
@@ -278,6 +289,8 @@ impl Agent {
                 .into_iter()
                 .for_each(|o| said::job_said(self, o, at, out)),
             Msg::Sides(msg) => lift::sides_msg(self, msg, at, out),
+            Msg::Background(msg) => self.background_msg(msg, at, out),
+            Msg::Log(msg) => self.log_msg(msg, out),
             // The root takes the messages of Claude Code and the ends in their order: a new Claude
             // session needs the sessions that the repository keeps (NAMES-4, SESSIONS-13).
             // The root opens a terminal before its command goes in: the order stays with the root.

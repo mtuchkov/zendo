@@ -3,10 +3,7 @@
 use super::{App, At, Cmd, Commands, Config, KeyHelp, PathBuf, State, THEMES, rekey};
 use crate::core::agent::Agent;
 use crate::core::app::cli::codex_hooks;
-use crate::core::app::leaving_group;
-use crate::core::app::{
-    chat, events, files, find, leaving, lsp, modes, step, syntax_question, terminal,
-};
+use crate::core::app::{chat, events, files, find, lsp, modes, step, syntax_question, terminal};
 use crate::core::machine::codex_trust::CodexTrust;
 use crate::core::machine::version::Update;
 use crate::core::media::Sound;
@@ -122,7 +119,7 @@ fn log_trust(app: &mut App, cmds: &mut Commands) {
             .iter()
             .map(|line| format!("zendo: {line}"))
             .collect();
-        leaving::leaving_msg(app, cmds, leaving_group::Msg::append(lines));
+        events::agent_msg(app, cmds, agent::Msg::log_lines(lines));
     }
 }
 

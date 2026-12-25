@@ -93,12 +93,10 @@ pub enum Msg {
     /// with it whether the config file wants the tips (TIPS-7).
     Tips(tips::Msg),
     /// A message of the leaving group, which the root passes on to the group (COMP-5): the
-    /// runtime tells with it a scan of the process tree, a group that got no stop signal, a line
-    /// of a stop or of the start that did not go into the log of the agent (COMMAND-8), that the
-    /// loop leaves at an error of its draw, and that the writes of the exit ended, so that the
-    /// steps of the quit run (WRITE-7, CORE-3); a test asks with it for a quit and for the end of
-    /// the actions (decision D3 of #188). What the steps of the quit decided is the answer of the
-    /// root to the group, which the runtime cannot build.
+    /// runtime tells with it that the loop leaves at an error of its draw, and that the writes of
+    /// the exit ended, so that the steps of the quit run (WRITE-7, CORE-3); a test asks with it
+    /// for a quit and for the end of the actions (decision D3 of #188). What the steps of the quit
+    /// decided is the answer of the root to the group, which the runtime cannot build.
     Leaving(leaving_group::Msg),
     /// A message of the copies, which the root passes on to them (COMP-5): the runtime tells with
     /// it a copy that no tool of the clipboard of the system took (COMMAND-8).
@@ -169,9 +167,8 @@ impl Msg {
         Msg::Look(msg.into())
     }
 
-    /// The message of the root for the leaving group: the message of the ending, of the
-    /// background processes or of the log of the agent (COMP-5). The root names only its child,
-    /// the group (COMP-2).
+    /// The message of the root for the leaving group: the message of the ending (COMP-5). The root
+    /// names only its child, the group (COMP-2).
     pub fn leaving(msg: impl Into<leaving_group::Msg>) -> Self {
         Msg::Leaving(msg.into())
     }

@@ -9,7 +9,6 @@ use zendo_core::core::agent::LogMsg;
 
 use super::{Context, perform};
 use crate::atomic;
-use crate::core::app::leaving_group;
 use crate::core::app::{
     BaseHash, Cmd, FileOp, Msg, Own, PasteInto, Refusal, Setting, Visible, step,
 };
@@ -416,15 +415,15 @@ fn a_group_that_zendo_may_not_stop_gets_no_signal() {
     let context = Context::new(dir.clone());
     use zendo_core::core::agent::{BgCmd, BgMsg};
     let answers = perform(
-        Cmd::Leaving(leaving_group::Cmd::Stop(BgCmd::Stop {
+        Cmd::agent(BgCmd::Stop {
             pgid: 1,
             force: false,
             label: "npm run dev".into(),
-        })),
+        }),
         &context,
     );
     assert!(
-        matches!(&answers[..], [Msg::Leaving(leaving_group::Msg::Background(BgMsg::Refused { pgid: 1, label }))] if label == "npm run dev"),
+        matches!(&answers[..], [Msg::Agent(agent::Msg::Background(BgMsg::Refused { pgid: 1, label }))] if label == "npm run dev"),
         "{answers:?}"
     );
     let log = fs::read_to_string(dir.join(".zendo/agent.log")).unwrap_or_default();
@@ -1555,9 +1554,9 @@ fn a_command_whose_success_tells_nothing_answers_only_its_failure() {
     // gives one failure that names the log file; in one whose `.zendo` is a folder, it gives no
     // message.
     let append = |lines: &[&str]| {
-        Cmd::Leaving(leaving_group::Cmd::Log(LogCmd::Append(
+        Cmd::agent(LogCmd::Append(
             lines.iter().map(|line| line.to_string()).collect(),
-        )))
+        ))
     };
     let broken = folder("log-broken");
     fs::write(broken.join(".zendo"), "a file in the place of the folder").unwrap();
@@ -1565,7 +1564,7 @@ fn a_command_whose_success_tells_nothing_answers_only_its_failure() {
     let answers = perform(append(&lines), &Context::new(broken.clone()));
     let log = broken.join(".zendo").join("agent.log");
     assert!(
-        matches!(&answers[..], [Msg::Leaving(leaving_group::Msg::Log(LogMsg::Failed(failure)))] if failure.file == log && !failure.error.is_empty()),
+        matches!(&answers[..], [Msg::Agent(agent::Msg::Log(LogMsg::Failed(failure)))] if failure.file == log && !failure.error.is_empty()),
         "one failure that names the log file: {answers:?}"
     );
     // ADR 0043: the function of the log answers with the message of the log, with no wrap.

@@ -3,9 +3,8 @@
 use super::{App, Commands, Pointed, SESSIONS, Target};
 use crate::core::agent;
 use crate::core::agent::TermMsg;
-use crate::core::app::leaving_group;
 use crate::core::app::{
-    chat, count, events, find, leaving, side_chat, sound as app_sound, spec, terminal, upgrade,
+    chat, count, events, find, side_chat, sound as app_sound, spec, terminal, upgrade,
 };
 use crate::core::machine::version;
 use crate::core::media;
@@ -68,7 +67,7 @@ pub(super) fn click_panel_button(app: &mut App, cmds: &mut Commands, p: &Pointed
     } else if p.on(&Target::NewTerminal) {
         events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::New));
     } else if p.on(&Target::BgToggle) {
-        leaving::leaving_msg(app, cmds, leaving_group::Msg::toggle_list());
+        events::agent_msg(app, cmds, agent::Msg::toggle_processes());
     } else if let Some((pgid, stop)) = p.find(|t| {
         if let Target::Bg(pgid, stop) = t {
             Some((*pgid, *stop))
@@ -77,11 +76,11 @@ pub(super) fn click_panel_button(app: &mut App, cmds: &mut Commands, p: &Pointed
         }
     }) {
         let msg = if stop {
-            leaving_group::Msg::stop(pgid)
+            agent::Msg::stop_process(pgid)
         } else {
-            leaving_group::Msg::show(pgid)
+            agent::Msg::show_process(pgid)
         };
-        leaving::leaving_msg(app, cmds, msg);
+        events::agent_msg(app, cmds, msg);
     } else if let Some(cmd) = p.find(|t| {
         if let Target::Play(cmd) = t {
             Some(cmd.clone())

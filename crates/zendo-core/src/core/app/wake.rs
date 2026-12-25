@@ -229,7 +229,7 @@ pub fn frame_wait(app: &App) -> Option<Duration> {
     let moves = works
         || app.agent.agent_starts()
         || app.agent.hold().is_some()
-        || app.leaving.runs()
+        || app.agent.processes_run()
         || app.overlays.has(overlays::Overlay::KeyFloat)
         || app.agent.answers()
         || lsp::animates(app);

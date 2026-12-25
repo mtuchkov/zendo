@@ -1328,7 +1328,7 @@ fn a_refused_stop_shows_in_the_status_bar() {
     let (mut core, at, _) = bare("stop-refused");
     step::update(
         &mut core,
-        Msg::leaving(BgMsg::Refused {
+        Msg::agent(BgMsg::Refused {
             pgid: 1,
             label: "npm run dev".into(),
         }),
@@ -1360,10 +1360,9 @@ fn a_scan_places_its_new_group_in_a_thread() {
         procs,
         exist: Vec::new(),
     };
-    step::update(&mut core, Msg::leaving(scan), at);
-    let found: Vec<_> = query::leaving(&core)
-        .background()
-        .list()
+    step::update(&mut core, Msg::agent(scan), at);
+    let found: Vec<_> = query::agent(&core)
+        .processes()
         .iter()
         .map(|b| (b.pgid, b.label.clone(), b.key.clone()))
         .collect();

@@ -1,5 +1,6 @@
-use super::{Duration, Item, SCAN_AFTER, Thread, exec_step, scan_wanted};
+use super::{Duration, SCAN_AFTER, Thread, exec_step, scan_wanted};
 use crate::core::agent::LogMsg;
+use crate::core::shared::Item;
 use crate::core::shared::ToolUse;
 use crate::core::shared::agent::ToolState;
 use zendo_test_support::testing;
@@ -99,7 +100,7 @@ fn the_tree_is_read_only_around_commands() {
 fn a_refused_stop_whose_log_fails_shows_both() {
     use super::{App, Commands};
     use crate::core::agent::BgMsg;
-    use crate::core::app::leaving::leaving_msg;
+    use crate::core::app::events::agent_msg;
     use crate::core::app::new::tests;
     use crate::core::screen::status::{self, FLASH};
     use crate::core::shared::LogFailure;
@@ -113,8 +114,8 @@ fn a_refused_stop_whose_log_fails_shows_both() {
         file: "/repo/.zendo/agent.log".into(),
         error: "Not a directory".into(),
     };
-    leaving_msg(&mut app, &mut cmds, refused.into());
-    leaving_msg(
+    agent_msg(&mut app, &mut cmds, refused.into());
+    agent_msg(
         &mut app,
         &mut cmds,
         BgMsg::LogFailed(failure.clone()).into(),
@@ -138,7 +139,7 @@ fn a_refused_stop_whose_log_fails_shows_both() {
 fn a_broken_log_shows_once_for_the_start_and_the_stops() {
     use super::{App, Commands};
     use crate::core::agent::BgMsg;
-    use crate::core::app::leaving::leaving_msg;
+    use crate::core::app::events::agent_msg;
     use crate::core::app::new::tests;
     use crate::core::screen::status::{self, FLASH};
     use crate::core::shared::LogFailure;
@@ -148,7 +149,7 @@ fn a_broken_log_shows_once_for_the_start_and_the_stops() {
         file: "/repo/.zendo/agent.log".into(),
         error: "Not a directory".into(),
     };
-    leaving_msg(&mut app, &mut cmds, LogMsg::Failed(failure.clone()).into());
+    agent_msg(&mut app, &mut cmds, LogMsg::Failed(failure.clone()).into());
     let said = |app: &App| app.status.view().said.unwrap_or_default();
     assert_eq!(
         said(&app),
@@ -157,7 +158,7 @@ fn a_broken_log_shows_once_for_the_start_and_the_stops() {
     );
     app.status
         .update(status::Msg::Say("one".into()), app.now.instant);
-    leaving_msg(
+    agent_msg(
         &mut app,
         &mut cmds,
         BgMsg::LogFailed(failure.clone()).into(),

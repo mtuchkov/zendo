@@ -2,7 +2,6 @@
 use super::{Owned, Sink};
 use crate::core::agent;
 use crate::core::app::Msg;
-use crate::core::app::leaving_group;
 use crate::core::codenav;
 use crate::core::docs::library;
 use crate::core::docs::{tree, writes};
@@ -84,7 +83,7 @@ fn each_answer_goes_to_the_variant_of_its_owner() {
         matches!(
             &wrapped,
             [
-                Msg::Leaving(leaving_group::Msg::Background(BgMsg::Procs { me: 1, .. })),
+                Msg::Agent(agent::Msg::Background(BgMsg::Procs { me: 1, .. })),
                 Msg::WatchLimit(watch_limit::Msg::Heard {
                     folders: 1,
                     limit: None

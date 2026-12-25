@@ -1,0 +1,176 @@
+//! The background processes and the log of the agent in the group: a model and a message, and its
+//! model, its commands and its out-messages (COMP-4), with no other component.
+use super::{Agent, Cmd, Msg, Out, Said};
+use crate::core::agent::agent_log::{Cmd as LogCmd, Msg as LogMsg};
+use crate::core::agent::background::{Bg, Cmd as BgCmd, Msg as BgMsg};
+use crate::core::shared::procs::Proc;
+use crate::core::shared::{At, Item, LogFailure};
+use crate::core::times;
+use zendo_test_support::testing;
+
+/// The failure of a line of the log file of the tests.
+fn failure() -> LogFailure {
+    LogFailure {
+        file: "/repo/.zendo/agent.log".into(),
+        error: "Not a directory".into(),
+    }
+}
+
+/// The background processes did not write the line of a stop into the log.
+fn stop_log_failed() -> Msg {
+    BgMsg::LogFailed(failure()).into()
+}
+
+/// The group with the background process `pgid` in the thread `key`.
+fn running(pgid: u32, key: &str, at: At) -> Agent {
+    let mut g = Agent::default();
+    let found = Bg {
+        pgid,
+        label: format!("job {pgid}"),
+        started: at.instant,
+        key: key.into(),
+        stopping: None,
+    };
+    let outs = g.update(BgMsg::Found(vec![found]).into(), at);
+    assert!(outs.is_empty(), "{outs:?}");
+    g
+}
+
+/// The words for the status bar among `outs`.
+fn told(outs: &[Out]) -> Vec<&str> {
+    fn words(o: &Out) -> Option<&str> {
+        match o {
+            Out::Processes(Said::Tell(text)) => Some(text.as_str()),
+            _ => None,
+        }
+    }
+    outs.iter().filter_map(words).collect()
+}
+
+// COMP-8, BG-3, COMMAND-8, FAIL-1, #354: the failure of the log of a stop goes to the log of the
+// agent inside the group, which shows it once in a run: a second failure shows nothing new.
+#[test]
+fn the_group_gives_the_failure_of_a_stop_to_the_log() {
+    let (mut g, at) = (Agent::default(), times::now());
+    assert!(!g.log_failed());
+    let first = g.update(stop_log_failed(), at);
+    assert!(g.log_failed(), "the log keeps the failure of the run");
+    assert_eq!(told(&first), [failure().words()], "{first:?}");
+    assert_eq!(first.len(), 1, "{first:?}");
+    let second = g.update(stop_log_failed(), at);
+    assert!(second.is_empty(), "the second failure shows nothing new");
+}
+
+// COMP-8, TRUST-10, COMMAND-8, FAIL-1, #354: one broken log file shows once in a run: after the
+// failure of the log of the start, the failure of the log of a stop shows nothing new.
+#[test]
+fn a_failure_of_the_start_hides_the_failure_of_a_stop() {
+    let (mut g, at) = (Agent::default(), times::now());
+    let start = g.update(LogMsg::Failed(failure()).into(), at);
+    assert_eq!(told(&start), [failure().words()]);
+    assert!(g.update(stop_log_failed(), at).is_empty());
+}
+
+// COMP-4, COMP-6, BG-3, TRUST-10: the signal of a stop and the lines of the start go to the
+// runtime as the commands of the group.
+#[test]
+fn the_stop_and_the_lines_of_the_start_ask_the_runtime() {
+    let at = times::now();
+    let mut g = running(7, "s0", at);
+    let stop = BgCmd::Stop {
+        pgid: 7,
+        force: false,
+        label: "job 7".into(),
+    };
+    let outs = g.update(Msg::stop_process(7), at);
+    assert!(
+        matches!(&outs[..], [Out::Ask(Cmd::Background(s))] if *s == stop),
+        "{outs:?}"
+    );
+    let lines = vec!["zendo: trusted".to_string()];
+    let outs = g.update(Msg::log_lines(lines.clone()), at);
+    assert!(
+        matches!(&outs[..], [Out::Ask(Cmd::Log(LogCmd::Append(l)))] if *l == lines),
+        "{outs:?}"
+    );
+}
+
+// COMP-4, BG-4, KEYMAP-11: while a background process runs, the first quit asks, and `ok` right
+// after the question quits; with no process, the quit goes on.
+#[test]
+fn the_quit_asks_while_a_background_process_runs() {
+    let at = times::now();
+    let mut idle = Agent::default();
+    let outs = idle.update(Msg::quit_processes(None), at);
+    assert!(
+        matches!(&outs[..], [Out::Processes(Said::MayQuit(true))]),
+        "{outs:?}"
+    );
+    let mut g = running(7, "s0", at);
+    let outs = g.update(Msg::quit_processes(Some("enter".into())), at);
+    let text = "1 background process runs: quit again or enter stops it, esc leaves it running";
+    assert!(
+        matches!(&outs[..], [Out::Processes(Said::Flash(t)), Out::Processes(Said::MayQuit(false))] if t == text),
+        "{outs:?}"
+    );
+    let outs = g.update(Msg::quit_answer(true, false), at);
+    assert!(
+        matches!(&outs[..], [Out::Processes(Said::Answered)]),
+        "{outs:?}"
+    );
+}
+
+// COMP-4, BG-1, BG-6, BG-11: a scan asks the parent to place its new group; the facts give the
+// groups, the count of a thread, and the line, which the list opens under.
+#[test]
+fn a_scan_asks_to_place_and_the_facts_give_the_processes() {
+    let at = times::now();
+    let mut g = Agent::default();
+    let proc = |pid, ppid, args: &str| Proc {
+        pid,
+        ppid,
+        pgid: pid,
+        secs: 0,
+        args: args.into(),
+    };
+    let scan = BgMsg::Procs {
+        me: 1,
+        procs: vec![proc(10, 1, "agent"), proc(20, 10, "sh -c sleep 9")],
+        exist: Vec::new(),
+    };
+    let outs = g.update(scan.into(), at);
+    assert!(
+        matches!(&outs[..], [Out::Processes(Said::Place(groups))] if *groups == [(10, at.instant)]),
+        "the parent finds the thread by the process 10: {outs:?}"
+    );
+    assert!(!g.processes_run(), "a group runs only once it is placed");
+    let outs = g.update(Msg::processes_placed(vec![Some("s0".into())]), at);
+    assert!(outs.is_empty(), "{outs:?}");
+    assert_eq!(g.process_groups(), [20]);
+    assert_eq!((g.process_count("s0"), g.process_count("s1")), (1, 0));
+    assert!(g.processes_run());
+    assert_eq!(g.processes_height("s0"), 1);
+    assert!(!g.processes_open());
+    g.update(Msg::toggle_processes(), at);
+    assert!(g.processes_open());
+    assert_eq!(g.processes_height("s0"), 2, "the open list adds a row");
+}
+
+// COMP-7, BG-8: a click on the name of a process puts its whole command in the chat of its thread
+// inside the group: no line goes to the root.
+#[test]
+fn the_line_of_a_process_goes_to_its_thread_in_the_group() {
+    let at = times::now();
+    let mut g = running(7, "s0", at);
+    let outs = g.update(Msg::show_process(7), times::at(testing::now()));
+    assert!(
+        outs.iter().all(|o| !matches!(o, Out::Processes(_))),
+        "{outs:?}"
+    );
+    let thread = g.threads.get("s0").expect("the thread of the process");
+    let line = thread.items.last();
+    assert!(
+        matches!(line, Some(Item::Info(text)) if text.contains("job 7")),
+        "{line:?}"
+    );
+}

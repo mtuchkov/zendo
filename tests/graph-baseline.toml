@@ -15,7 +15,7 @@
 # seam and of the queries, but a model that a query gives) does not count (CORE-3), nor a call
 # into `core::app::query` while each of its functions is a query of `&App` and the module has no
 # constant and no static: the door through which the runtime reads the model.
-graph_cross_edges = 1200
+graph_cross_edges = 1199
 
 # The same between two different components of src/core, without `shared` (COMP-2). An edge by which
 # a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model of the
@@ -99,7 +99,7 @@ graph_shared_models_and_decisions = 0
 
 # The components of src/core, but the root and `shared`, that the root (`core::app`, `core::ui` and
 # `core` itself) names by an edge of any kind (PILLAR-7). It only goes down.
-graph_root_fan_out = 42
+graph_root_fan_out = 40
 
 # The loose parts of the core part of each pillar, one key for each folder (PILLAR-7). The parts
 # are the nodes of the pillar, linked by each edge inside one component and by each delegation of a
@@ -189,7 +189,7 @@ tea_tests_past_update = 0
 # the `Msg` of the root does, and a call of `step::update` or of a function of `core::app::step`
 # that takes that `Msg` and that `step::update` reaches (the update of the root entered again),
 # count for no route of the code around them. The pull requests of the groups of #301 lower it.
-tea_edges_through_the_root = 59
+tea_edges_through_the_root = 58
 
 # The number of the exceptions of the checks of crates/zendo-checks/tests/governance/ (issue #229):
 # the items of the tables of each baseline tests/*-baseline.toml, the items of [numbers] too. It is

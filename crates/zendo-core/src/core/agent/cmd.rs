@@ -1,7 +1,7 @@
 //! The commands of the children of the agent group (COMP-5, COMP-6).
 
 use crate::core::agent::terms_io::TermCmd;
-use crate::core::agent::{board_link, chat_input, jobs, link, side_chats};
+use crate::core::agent::{agent_log, background, board_link, chat_input, jobs, link, side_chats};
 #[cfg(test)]
 use crate::core::shared::agent;
 
@@ -27,6 +27,12 @@ pub enum Cmd {
     /// A command of the jobs of the agent: the read of the input of a recap, which the jobs hear
     /// back in their `News` (WORK-12).
     Jobs(jobs::Cmd),
+    /// The stop or the kill signal to a process group, written into the log of the agent (BG-3,
+    /// BG-9). It and `Log` both write into `.zendo/agent.log`, so they keep their order.
+    Background(background::Cmd),
+    /// Add the lines of the start to the log of the agent; only a failure answers (TRUST-10,
+    /// COMMAND-8).
+    Log(agent_log::Cmd),
 }
 
 /// The command for the agent process that a command of the group carries, for the tests of the

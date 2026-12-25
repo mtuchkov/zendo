@@ -1,6 +1,6 @@
 //! The quit flow through the root: the ending, the background processes and the log of the agent,
 //! as the runtime and the keys give them, with the commands and the facts that the root gives.
-use crate::core::agent::{Bg, BgCmd, BgMsg, LogCmd};
+use crate::core::agent::{self, Bg, BgCmd, BgMsg, LogCmd};
 use crate::core::app::cmd::Cmd;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::{self, tests};
@@ -22,7 +22,7 @@ fn running(app: &mut App, pgid: u32) {
         stopping: None,
     };
     let at = app.now;
-    step::update(app, Msg::leaving(BgMsg::Found(vec![found])), at);
+    step::update(app, Msg::agent(BgMsg::Found(vec![found])), at);
 }
 
 /// The writes of the exit ended: the steps of the quit run (WRITE-7).
@@ -40,7 +40,7 @@ fn key(app: &mut App, code: KeyCode) -> Vec<Cmd> {
 /// The process groups that `cmds` stop, with their force.
 fn stops(cmds: &[Cmd]) -> Vec<(u32, bool)> {
     let stop = |c: &Cmd| match c {
-        Cmd::Leaving(leaving_group::Cmd::Stop(BgCmd::Stop { pgid, force, .. })) => {
+        Cmd::Agent(agent::Cmd::Background(BgCmd::Stop { pgid, force, .. })) => {
             Some((*pgid, *force))
         }
         _ => None,
@@ -88,7 +88,7 @@ fn esc_after_the_question_leaves_the_process_running() {
     assert_eq!(stops(&settle(&mut app)), []);
     assert!(query::quits(&app));
     assert!(
-        query::leaving(&app).pgids().is_empty(),
+        query::agent(&app).process_groups().is_empty(),
         "zendo forgets them"
     );
 }
@@ -114,12 +114,15 @@ fn a_scan_places_a_new_group_and_tells_its_end() {
     };
     let at = app.now;
     let found = scan(vec![proc(10, 1, "agent"), proc(20, 10, "sh -c sleep 9")]);
-    step::update(&mut app, Msg::leaving(found), at);
-    assert_eq!(query::leaving(&app).pgids(), [20]);
-    assert_eq!(query::leaving(&app).count(&key), 1);
-    assert!(query::leaving(&app).runs());
-    step::update(&mut app, Msg::leaving(scan(Vec::new())), at);
-    assert!(query::leaving(&app).pgids().is_empty(), "the group ended");
+    step::update(&mut app, Msg::agent(found), at);
+    assert_eq!(query::agent(&app).process_groups(), [20]);
+    assert_eq!(query::agent(&app).process_count(&key), 1);
+    assert!(query::agent(&app).processes_run());
+    step::update(&mut app, Msg::agent(scan(Vec::new())), at);
+    assert!(
+        query::agent(&app).process_groups().is_empty(),
+        "the group ended"
+    );
     let thread = app
         .agent
         .threads()
@@ -139,19 +142,15 @@ fn a_stop_signals_the_group_once_and_the_list_opens() {
     let mut app = tests::app();
     running(&mut app, 7);
     let at = app.now;
-    let first = step::update(&mut app, Msg::leaving(leaving_group::Msg::stop(7)), at);
+    let first = step::update(&mut app, Msg::agent(agent::Msg::stop_process(7)), at);
     assert_eq!(stops(&first), [(7, false)]);
-    let again = step::update(&mut app, Msg::leaving(leaving_group::Msg::stop(7)), at);
+    let again = step::update(&mut app, Msg::agent(agent::Msg::stop_process(7)), at);
     assert_eq!(stops(&again), [], "the group stops already");
     let key = session_key(0);
-    assert_eq!(query::leaving(&app).height(&key), 1);
-    step::update(
-        &mut app,
-        Msg::leaving(leaving_group::Msg::toggle_list()),
-        at,
-    );
+    assert_eq!(query::agent(&app).processes_height(&key), 1);
+    step::update(&mut app, Msg::agent(agent::Msg::toggle_processes()), at);
     assert_eq!(
-        query::leaving(&app).height(&key),
+        query::agent(&app).processes_height(&key),
         2,
         "the open list adds a row"
     );
@@ -174,7 +173,7 @@ fn the_start_logs_the_records_of_the_trust() {
     let logged: Vec<&Vec<String>> = cmds
         .iter()
         .filter_map(|c| match c {
-            Cmd::Leaving(leaving_group::Cmd::Log(LogCmd::Append(lines))) => Some(lines),
+            Cmd::Agent(agent::Cmd::Log(LogCmd::Append(lines))) => Some(lines),
             _ => None,
         })
         .collect();

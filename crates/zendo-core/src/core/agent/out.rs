@@ -1,5 +1,6 @@
 //! What the agent group and its chat input tell: the out-messages of the group to the root, and
 //! the outs of the chat input to the caller of its message (COMP-3).
+use super::processes::Said;
 use super::{Cmd, Heard};
 use crate::core::agent::chat_input::AtKey;
 use crate::core::agent::transcript::ViewOut;
@@ -271,6 +272,8 @@ pub enum Out {
     TermsAsk(Cmd),
     /// A command of a child of the group for the runtime, which the root wraps (COMP-6).
     Ask(Cmd),
+    /// What the background processes and the log of the agent tell the root.
+    Processes(Said),
     /// What the group heard from the agent that the root does with the data of the root (COMP-3).
     Heard(Heard),
 }

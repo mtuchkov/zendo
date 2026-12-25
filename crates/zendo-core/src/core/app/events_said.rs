@@ -6,8 +6,8 @@ use crate::core::agent as core_agent;
 use crate::core::agent::JobsOut;
 use crate::core::agent::Out as AgentOut;
 use crate::core::app::{
-    App, Cmd, Commands, Outgoing, SESSIONS, SafeCmd, Task, agent, at_keys, attention, board, chat,
-    cli, cmd, conflict, files, forks, info, new, side_info, steps, terminal, work,
+    App, Cmd, Commands, Outgoing, SESSIONS, SafeCmd, Task, agent, at_keys, attention, background,
+    board, chat, cli, cmd, conflict, files, forks, info, new, side_info, steps, terminal, work,
 };
 
 /// The root does the out-messages of the agent group.
@@ -82,6 +82,8 @@ pub(in crate::core) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<
                 at_keys::files_listed(app, cmds, session, files)
             }
             AgentOut::Dropped { text, files } => chat::dropped(app, cmds, &text, files),
+            // The background processes and the log of the agent.
+            AgentOut::Processes(said) => background::said(app, cmds, said),
             // The commands of the group for the runtime.
             out @ (AgentOut::LinkAsk(_)
             | AgentOut::TermsAsk(_)

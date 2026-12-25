@@ -173,7 +173,7 @@ pub(in crate::core) fn agent_label(app: &App, n: usize, name_part: &str) -> Stri
     }
     .to_string();
     let key_n = app::session_key(n);
-    let bg = query::leaving(app).count(&key_n);
+    let bg = query::agent(app).process_count(&key_n);
     if bg > 0 && key_n != side_info::thread_key(app) {
         mark.push_str(&format!(" ⏵{bg}"));
     }

@@ -173,9 +173,7 @@ fn on_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
         // message names no commit and no key; the top line has the button), the scanner of the
         // processes, the language servers.
         Msg::Version(msg) => upgrade::version_msg(app, cmds, msg),
-        Msg::Leaving(msg) => {
-            leaving::leaving_msg(app, cmds, msg);
-        }
+        Msg::Leaving(msg) => leaving::leaving_msg(app, cmds, msg),
         Msg::Copies(msg) => selection::copies_msg(app, cmds, msg),
         Msg::Code(msg) => {
             codenav::code_msg(app, cmds, msg);

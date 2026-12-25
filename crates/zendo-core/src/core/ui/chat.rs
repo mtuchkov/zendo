@@ -60,12 +60,25 @@ pub(in crate::core) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &
     draw_picks(f, app, t, picks);
     draw_head(f, app, t, pass, head, w);
     draw_thread(f, app, fr, t, body, w);
-    super::background::draw(f, app, fr, t, bg);
+    draw_processes(f, app, fr, t, bg);
     let focused = query::focus(app) == Focus::Claude && !query::agent(app).transcript_on();
     let hint = query::agent(app)
         .input_empty(side_info::input_slot(app))
         .then(|| input_hint(app, pass, &info::key(app)));
     draw_input(f, app, fr, t, (input, focused, hint), (in_h, in_w));
+}
+
+/// The background line above the chat input of the thread that the chat shows, and the open list
+/// above it: the places of the mark, of the names and of the `×` go into the cache for the mouse
+/// (VIEW-1, BG-1, BG-3, BG-8, BG-11, BG-12).
+fn draw_processes(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
+    let key = side_info::thread_key(app);
+    let look = (area, Style::new().fg(t.dim));
+    let (toggle, buttons) = query::agent(app).draw_processes(f, look, &key, fr.now().instant);
+    if toggle.is_some() {
+        fr.bg_toggle = toggle;
+    }
+    fr.bg_buttons.extend(buttons);
 }
 
 /// The head of the thread: the name of the agent, and `ALL NOTES` on the right when the chat
