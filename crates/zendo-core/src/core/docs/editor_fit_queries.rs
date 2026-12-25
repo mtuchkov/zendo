@@ -2,8 +2,8 @@
 //! D22-1, D22-2, #290): plain answers about the documents of the editor, and the messages of the
 //! read view that the editor decides. The root makes the keys of the rows and sends the messages;
 //! the editor answers each from its own model.
-use super::Docs;
-use crate::core::docs::editor::{Pass, read};
+use super::{Docs, Msg};
+use crate::core::docs::editor::Pass;
 use std::path::Path;
 
 /// A row of the rows of a document and its place in the text (DOC-25).
@@ -56,14 +56,15 @@ impl Docs {
 
     /// After a render of write mode of the pass, the correction of the view that keeps the text of
     /// the row `top` on the screen (D22-1).
-    pub fn written_moved_in(&self, pass: Pass, top: Option<RowPlace>) -> Option<read::Msg> {
-        self.writer.written_moved_in(pass, top)
+    pub fn written_moved_in(&self, pass: Pass, top: Option<RowPlace>) -> Option<Msg> {
+        self.writer.written_moved_in(pass, top).map(Msg::Reader)
     }
 
     /// The messages of the read view of the pass that put the cursor and the selection back on
     /// their places in the text of the document `doc`, with the source lines `src` (DOC-4).
-    pub fn text_place_in(&self, pass: Pass, doc: &Path, src: &[String]) -> Vec<read::Msg> {
-        self.writer.text_place_in(pass, doc, src)
+    pub fn text_place_in(&self, pass: Pass, doc: &Path, src: &[String]) -> Vec<Msg> {
+        let msgs = self.writer.text_place_in(pass, doc, src);
+        msgs.into_iter().map(Msg::Reader).collect()
     }
 
     /// The places of the read cursor of the pass and of the other end of the selection on rows of
@@ -74,13 +75,9 @@ impl Docs {
 
     /// After a render of other blocks, the messages of the read view of the pass that move the
     /// cursor and the other end to the new rows of their places (DOC-4, D22-2).
-    pub fn read_places_moved_in(
-        &self,
-        pass: Pass,
-        places: ReadPlaces,
-        head: usize,
-    ) -> Vec<read::Msg> {
-        self.writer.read_places_moved_in(pass, places, head)
+    pub fn read_places_moved_in(&self, pass: Pass, places: ReadPlaces, head: usize) -> Vec<Msg> {
+        let msgs = self.writer.read_places_moved_in(pass, places, head);
+        msgs.into_iter().map(Msg::Reader).collect()
     }
 }
 

@@ -12,7 +12,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, sub};
 use zendo::keys::KeyCode;
 
-use zendo::core::docs::{editor, library};
+use zendo::core::docs::library;
 use zendo::core::{app as core_app, docs};
 use zendo::runtime::platform::{Driver, clock, disk_look};
 
@@ -29,7 +29,7 @@ async fn a_new_note_does_not_go_into_a_file_that_is_there() {
     let root = repo("new-note-name", &[(A, "# A\n\nfirst\n")]);
     let mut a = app(&root);
     let theirs = root.join(format!("docs/notes/{}-plan.md", today()));
-    a.editor(editor::Msg::WriteNew);
+    a.editor(docs::Msg::editor_write_new());
     assert_eq!(query::docs(&a).mode(), Mode::Write);
     a.focus_on(Focus::Note);
     typ(&mut a, "# Plan");
@@ -87,7 +87,7 @@ async fn a_new_note_in_a_worktree_does_not_go_into_a_note_of_the_worktree() {
         query::docs(&a).worktree_of(1).is_some(),
         "session 1 has its worktree"
     );
-    a.editor(editor::Msg::WriteNew);
+    a.editor(docs::Msg::editor_write_new());
     a.focus_on(Focus::Note);
     typ(&mut a, "Plan");
     key(&mut a, KeyCode::Enter);
@@ -103,7 +103,7 @@ async fn a_new_note_in_a_worktree_does_not_go_into_a_note_of_the_worktree() {
 }
 
 fn new_note(a: &mut Driver, title: &str, text: &str) {
-    a.editor(editor::Msg::WriteNew);
+    a.editor(docs::Msg::editor_write_new());
     a.focus_on(Focus::Note);
     typ(a, title);
     key(a, KeyCode::Enter);
@@ -276,7 +276,7 @@ async fn a_load_during_a_write_of_another_zendo_keeps_the_open_note() {
     let mut a = busy_a(&root, |a| {
         a.focus_on(Focus::Note);
         key(a, KeyCode::Char('i'));
-        a.editor(editor::Msg::Cursor { row: 0, col: 0 });
+        a.editor(docs::Msg::editor_cursor(0, 0));
         typ(a, "XYZ");
         a.reload();
     });
@@ -492,7 +492,7 @@ async fn a_busy_file_outside_the_notes_keeps_its_text() {
     a.tick();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(editor::Msg::Cursor { row: 0, col: 0 });
+    a.editor(docs::Msg::editor_cursor(0, 0));
     typ(&mut a, "XYZ");
     let held = atomic::lock(&root.join(".zendo/locks"), &plan).unwrap();
     fs::write(root.join("docs/plan.md~~"), "# Plan\n\nfirst\n").unwrap();
@@ -530,7 +530,7 @@ async fn a_new_note_written_again_takes_a_free_name() {
     let root = repo("new-note-again", &[(A, "# A\n\nfirst\n")]);
     let notes = root.join("docs/notes");
     let mut a = app(&root);
-    a.editor(editor::Msg::WriteNew);
+    a.editor(docs::Msg::editor_write_new());
     a.focus_on(Focus::Note);
     typ(&mut a, "# Fresh");
     key(&mut a, KeyCode::Enter);

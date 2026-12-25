@@ -3,7 +3,7 @@
 //! With a selection, the agent writes the selection again.
 use super::{App, Commands, Focus, Pass, Say};
 use crate::core::app::{ComposerMsg, chat, docs_calls, events, files_apply, fit, info, side_info};
-use crate::core::docs::{SayStart, editor};
+use crate::core::docs::SayStart;
 use crate::core::{agent, docs, ui};
 
 /// `ctrl-shift-s` in read mode or write mode: the docs group takes the place, the context and the
@@ -38,7 +38,7 @@ fn started(app: &mut App, cmds: &mut Commands, start: SayStart) {
         key: info::key(app),
         ..start.say
     };
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::StartSay(say)));
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_start_say(say));
     let default = ComposerMsg::Default {
         question: start.question,
         about: start.about,

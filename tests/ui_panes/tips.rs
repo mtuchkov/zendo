@@ -9,7 +9,7 @@ use std::time::Duration;
 use zendo::core::app;
 use zendo::core::app::Focus;
 use zendo::core::app::query;
-use zendo::core::docs::tree;
+use zendo::core::docs;
 use zendo::core::media::music;
 use zendo::core::media::music::Output;
 use zendo::core::screen::{status, tips};
@@ -173,14 +173,14 @@ fn the_status_bar_is_one_line_in_every_pane() {
         );
     }
     a.focus_on(Focus::Tree);
-    a.tree(tree::Msg::ExpandAll);
+    a.tree(docs::Msg::tree_expand_all());
     let row = query::docs(&a)
         .tree_view()
         .rows
         .iter()
         .position(|r| r.rel.ends_with("2026-11-18-a.md"))
         .expect("the note in the tree");
-    a.tree(tree::Msg::SelectRow(row));
+    a.tree(docs::Msg::tree_select_row(row));
     key(&mut a, KeyCode::Char('m'));
     let rows = draw(&mut a, 100, 30);
     assert_eq!(

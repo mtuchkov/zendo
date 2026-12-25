@@ -28,14 +28,12 @@ fn open_in(cmds: &Commands) -> u64 {
 fn a_switch_while_a_file_opens_follows_the_chosen_file() {
     let mut app = tests::app();
     app.cfg.root = PathBuf::from("/r");
-    let _ = app
-        .docs
-        .update(docs::Msg::Library(library::Msg::Session(1)), app.now);
+    let _ = app.docs.update(docs::Msg::library_session(1), app.now);
     let _ = app.docs.update(
-        docs::Msg::Library(library::Msg::Seen(Box::new(Seen {
+        docs::Msg::library_seen(Box::new(Seen {
             worktrees: [1, 2].into(),
             ..Default::default()
-        }))),
+        })),
         app.now,
     );
     app.state.session = 1;

@@ -8,8 +8,6 @@
 //! (`editor::Msg::Cursor`, `read::Msg::Place`).
 use super::{App, Commands, Pass};
 use crate::core::app::{files_apply, fit, info};
-use crate::core::docs::editor;
-use crate::core::docs::editor::read;
 use crate::core::{docs, ui};
 
 /// The source line and char, from 0, of the read cursor of the document that shows, in its text
@@ -28,11 +26,7 @@ pub(in crate::core) fn cursor_to_editor(app: &mut App, cmds: &mut Commands) {
     let (line, col) = app
         .docs
         .read_to_source(key, app.docs.edit_lines(), app.docs.read_cursor());
-    files_apply::docs_msg(
-        app,
-        cmds,
-        docs::Msg::Editor(editor::Msg::Cursor { row: line, col }),
-    );
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_cursor(line, col));
 }
 
 /// Write → read: the read cursor on the char of the editor cursor, in the text as it is now: the
@@ -44,5 +38,5 @@ pub(in crate::core) fn cursor_to_read(app: &mut App, cmds: &mut Commands) {
     };
     let src = ui::doc_lines(app, &note);
     let (row, col) = app.docs.read_to_shown(key, &src, app.docs.edit_cursor());
-    files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Place { row, col }));
+    files_apply::docs_msg(app, cmds, docs::Msg::read_place(row, col));
 }

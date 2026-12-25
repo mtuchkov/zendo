@@ -21,7 +21,6 @@ use crate::core::app::{
 };
 use crate::core::codenav::Msg;
 use crate::core::docs;
-use crate::core::docs::editor;
 use crate::core::shared::nav::Spot;
 use crate::keys;
 use crate::text::select;
@@ -306,14 +305,7 @@ pub(in crate::core) fn click_write(app: &mut App, cmds: &mut Commands, x: u16, y
     let Some((line, column)) = at else {
         return false;
     };
-    files_apply::docs_msg(
-        app,
-        cmds,
-        docs::Msg::Editor(editor::Msg::Cursor {
-            row: line,
-            col: column,
-        }),
-    );
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_cursor(line, column));
     let (text, path) = (
         app.docs.edit_line(line).unwrap_or_default().to_string(),
         app.docs.edit_path().cloned(),

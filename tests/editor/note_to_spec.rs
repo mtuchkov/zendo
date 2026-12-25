@@ -9,7 +9,7 @@ use std::{fs, slice};
 use zendo::core::agent::{TermMsg, TranscriptMsg};
 use zendo::core::app::query;
 use zendo::core::app::{ComposerMsg, Focus, Item, Mode, version};
-use zendo::core::docs::editor;
+use zendo::core::docs;
 use zendo::core::shared::session;
 use zendo::core::{agent, app as core_app};
 use zendo::keys::KeyEvent;
@@ -67,7 +67,7 @@ fn click(a: &mut App, x: u16, y: u16) {
 
 /// `s` on the open note in read mode.
 fn s_on_note(a: &mut App) {
-    a.editor(editor::Msg::Mode(Mode::Read));
+    a.editor(docs::Msg::editor_mode(Mode::Read));
     a.focus_on(Focus::Note);
     key(a, KeyCode::Char('s'));
 }

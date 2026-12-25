@@ -4,7 +4,6 @@ use super::{App, Pass, Row, thread_after, transcript_after};
 use crate::core::agent::TermNews;
 use crate::core::app::new::tests;
 use crate::core::app::{At, Msg, events, files_apply, step};
-use crate::core::docs::editor;
 use crate::core::shared::session;
 use crate::core::shared::session::{Fact, State};
 use crate::core::{agent, docs};
@@ -73,7 +72,7 @@ fn the_spinner_of_the_start_of_the_agent_turns_since_the_last_edit() {
         ..app.now
     };
     step::update(&mut app, Msg::Tick, at);
-    let touch = docs::Msg::Editor(editor::Msg::Touch);
+    let touch = docs::Msg::editor_touch();
     step::run(&mut app, |a, c| files_apply::docs_msg(a, c, touch));
     let rows = transcript_after(&app, Pass::Front, 90);
     let row = rows.last().expect("a row after the items");

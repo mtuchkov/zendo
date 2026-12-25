@@ -13,7 +13,7 @@ use zendo::core::app;
 use zendo::core::app::code_nav::hover;
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Cmd, Focus, Msg};
-use zendo::core::docs::editor::read;
+use zendo::core::docs;
 use zendo::core::screen::copies;
 use zendo::core::shared::read_place;
 use zendo::keys;
@@ -166,7 +166,7 @@ fn copied(a: &mut App) -> Option<String> {
 /// The read cursor on the char `col` of the first row of the source line `line`.
 fn place(a: &mut App, line: usize, col: usize) {
     let row = common::shown(a, read_place::Pass::Front).rows[line];
-    a.reader(read::Msg::Place { row, col });
+    a.reader(docs::Msg::read_place(row, col));
 }
 
 // FILES-123: a selection in a rendered comment copies the source: a line of a comment whole with
@@ -220,7 +220,7 @@ async fn a_link_to_a_name_opens_its_definition() {
         .find("Note")
         .map(|b| text[..b].chars().count())
         .unwrap_or_else(|| panic!("{text}"));
-    a.reader(read::Msg::Place { row, col });
+    a.reader(docs::Msg::read_place(row, col));
     act(&mut a, Pane::Read, "open_link");
     let name = STORE.lines().nth(2).unwrap().find("Note`]").unwrap() as u64;
     let asked = p
@@ -245,7 +245,7 @@ async fn the_cursor_keeps_its_line_across_modes() {
     let p = store_mock("comments-modes");
     let mut a = rendered(&p).await;
     let row = common::shown(&a, read_place::Pass::Front).rows[5];
-    a.reader(read::Msg::Place { row, col: 4 });
+    a.reader(docs::Msg::read_place(row, 4));
     act(&mut a, Pane::Read, "write");
     assert_eq!(
         query::docs(&a).edit_cursor().0,
@@ -271,7 +271,7 @@ async fn a_markdown_link_to_a_name_opens_its_definition() {
         .find("the note")
         .map(|b| text[..b].chars().count() + 1)
         .unwrap_or_else(|| panic!("{text}"));
-    a.reader(read::Msg::Place { row, col });
+    a.reader(docs::Msg::read_place(row, col));
     act(&mut a, Pane::Read, "open_link");
     let name = STORE.lines().nth(2).unwrap().find("crate::Note").unwrap() as u64;
     let asked = p

@@ -6,8 +6,6 @@ use crate::core::agent::TermMsg;
 use crate::core::app::read::large;
 use crate::core::app::work::review;
 use crate::core::app::{delta, events, files_open, find, input, tree, work};
-use crate::core::docs::editor;
-use crate::core::docs::editor::read;
 use crate::core::screen::{rekey as core_rekey, side};
 use crate::core::ui::{ScreenLayout, WritePlan};
 use crate::core::{agent, docs, ui};
@@ -46,8 +44,7 @@ pub fn fit(app: &mut App, cmds: &mut Commands) {
     if app.docs.float_open() {
         // The float stands over the note pane of the screen behind it (FLOAT-8).
         let rect = ui::float_rect(app, &ui::layout(app, Pass::Screen));
-        app.docs
-            .update(docs::Msg::Editor(editor::Msg::FloatRect(rect)), app.now);
+        app.docs.update(docs::Msg::editor_float_rect(rect), app.now);
         fit_write(app, cmds, Pass::Front, &ui::layout(app, Pass::Front));
     }
     // The button of a key follows the focus and the mode of the screen in front, also with a
@@ -137,7 +134,7 @@ pub(in crate::core) fn reach(app: &mut App, cmds: &mut Commands, by: isize) {
     let (check, rows) = rows(reached(app, by, h), h);
     if model::read_rows_current(app, cmds, Pass::Front, area, check, rows) {
         keep_text_place(app, cmds, Pass::Front);
-        reader(app, Pass::Front, read::Msg::Fit { height: h });
+        reader(app, Pass::Front, docs::Msg::read_fit(h));
     }
 }
 
@@ -262,7 +259,7 @@ fn fit_screen(app: &mut App, cmds: &mut Commands, pass: Pass) {
             keep_text_place(app, cmds, pass);
             // The view fits to the rows of the document: the root holds none of them, so the next
             // rows take the ones that stay with no copy.
-            reader(app, pass, read::Msg::Fit { height });
+            reader(app, pass, docs::Msg::read_fit(height));
             if !model::fit_read_window(app, cmds, pass, area) {
                 break;
             }
@@ -313,18 +310,8 @@ fn fit_panes(app: &mut App, pass: Pass, lay: &ScreenLayout) {
 }
 
 /// A correction of the read view of the pass: it tells nothing.
-pub(super) fn reader(app: &mut App, pass: Pass, msg: read::Msg) {
-    app.docs
-        .update(docs::Msg::Reader(of_pass(pass, msg)), app.now);
-}
-
-/// The message for the view of the pass: the one of the screen goes to the note pane, also while
-/// a float is open (FLOAT-8).
-pub(super) fn of_pass(pass: Pass, msg: read::Msg) -> read::Msg {
-    match pass {
-        Pass::Screen => read::Msg::Screen(Box::new(msg)),
-        Pass::Front => msg,
-    }
+pub(super) fn reader(app: &mut App, pass: Pass, msg: docs::Msg) {
+    app.docs.update(msg.in_pass(pass), app.now);
 }
 
 /// The view of write mode follows the cursor of the editor.
@@ -336,10 +323,6 @@ fn fit_editor(app: &mut App, pass: Pass, lay: &ScreenLayout) {
     reader(
         app,
         pass,
-        read::Msg::Follow {
-            vrow: plan.vrow,
-            height: usize::from(plan.col.height),
-            total: plan.rows.total,
-        },
+        docs::Msg::read_follow(plan.vrow, usize::from(plan.col.height), plan.rows.total),
     );
 }

@@ -7,7 +7,7 @@ use std::fs;
 use std::path::PathBuf;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode};
-use zendo::core::docs::editor::read;
+use zendo::core::docs;
 use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::keys::{KeyConfig, Keymap, Pane};
@@ -38,7 +38,7 @@ fn writing(name: &str) -> (PathBuf, Driver) {
         .position(|r| r.starts_with("The first"))
         .unwrap();
     let col = 0;
-    a.reader(read::Msg::Place { row, col });
+    a.reader(docs::Msg::read_place(row, col));
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     assert_eq!(query::docs(&a).mode(), Mode::Write);

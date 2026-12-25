@@ -13,7 +13,7 @@ use zendo::core::agent::TranscriptMsg;
 use zendo::core::app as core_app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, ViewMsg, note_tabs, wake};
-use zendo::core::docs::editor;
+use zendo::core::docs;
 use zendo::core::shared::agent::Event;
 use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
@@ -994,7 +994,7 @@ async fn a_link_of_the_agent_opens_from_write_mode_and_keeps_the_text() {
     a.focus_on(Focus::Note);
     draw(&mut a, 160, 40);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(editor::Msg::Cursor { row: 2, col: 9 });
+    a.editor(docs::Msg::editor_cursor(2, 9));
     common::typ(&mut a, " Mine.");
     common::until(&mut a, "the end of the answer", |a| {
         query::agent(a)

@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode};
-use zendo::core::docs::editor;
+use zendo::core::docs;
 use zendo::keys::KeyCode;
 use zendo::runtime::platform::Driver as App;
 
@@ -43,10 +43,7 @@ fn gated(name: &str) -> (PathBuf, PathBuf, App) {
 fn write_at_end(a: &mut App) {
     key(a, KeyCode::Char('i'));
     assert_eq!(query::docs(a).mode(), Mode::Write);
-    a.editor(editor::Msg::Cursor {
-        row: usize::MAX,
-        col: usize::MAX,
-    });
+    a.editor(docs::Msg::editor_cursor(usize::MAX, usize::MAX));
 }
 
 // NOTE-22, NOTE-23, UNDO-13: the user leaves write mode in a document with no title and no front

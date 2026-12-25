@@ -14,7 +14,7 @@ use tokio::runtime::Builder;
 use zendo::core::app as core_app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, SPEC_BUTTON};
-use zendo::core::docs::editor;
+use zendo::core::docs;
 use zendo::core::docs::find::FindMode;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver as App;
@@ -305,7 +305,7 @@ async fn an_included_file_is_not_a_note() {
             .is_some_and(|n| n.path == root.join("ideas/i.md"))
     })
     .await;
-    a.editor(editor::Msg::Mode(Mode::Read));
+    a.editor(docs::Msg::editor_mode(Mode::Read));
     let screen = draw(&mut a, 120, 40);
     assert!(
         !screen.iter().any(|l| l.contains(SPEC_BUTTON)),

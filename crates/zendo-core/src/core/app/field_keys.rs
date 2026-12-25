@@ -3,7 +3,6 @@
 use super::{App, Cmd, Commands, KeyEvent, Overlay, PasteInto, PathBuf, held};
 use crate::core::app::{chat, count, docs_calls, files_apply, find, info, input, pointer, undo};
 use crate::core::docs;
-use crate::core::docs::editor;
 use crate::core::docs::{FieldAt, FieldMsg};
 use crate::keys::{FieldAct, Pane};
 use crate::text::field::Typed;
@@ -109,12 +108,8 @@ pub(in crate::core) fn clipboard(
         // After write mode ended, a paste has no text to go into (DOC-1).
         (PasteInto::Editor, _, Some(_)) if !app.docs.writing() && !app.docs.float_open() => {}
         (PasteInto::Editor, _, Some(text)) => {
-            files_apply::docs_msg(
-                app,
-                cmds,
-                docs::Msg::Editor(editor::Msg::TypeStr(text.to_string())),
-            );
-            files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Touch));
+            files_apply::docs_msg(app, cmds, docs::Msg::editor_type_str(text.to_string()));
+            files_apply::docs_msg(app, cmds, docs::Msg::editor_touch());
         }
         (PasteInto::Field, _, Some(text)) => drop(paste_into_field(app, cmds, &text)),
         (_, _, None) => info::flash(app, "the clipboard is empty, or zendo cannot read it here"),

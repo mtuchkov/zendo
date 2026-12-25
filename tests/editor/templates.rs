@@ -6,7 +6,7 @@ use common::{app, ctrl, draw, key, repo, typ};
 use std::fs;
 use zendo::core::app::Focus;
 use zendo::core::app::query;
-use zendo::core::docs::tree;
+use zendo::core::docs;
 use zendo::core::shared::edit_mode::Mode;
 use zendo::keys::KeyCode;
 
@@ -38,7 +38,7 @@ fn a_new_file_starts_from_the_template_of_its_folder() {
         .iter()
         .position(|r| r.rel.ends_with("docs/specs"))
         .expect("the specs row");
-    a.tree(tree::Msg::SelectRow(row));
+    a.tree(docs::Msg::tree_select_row(row));
     key(&mut a, KeyCode::F(3));
     typ(&mut a, "audit-log");
     key(&mut a, KeyCode::Enter);
@@ -94,7 +94,7 @@ fn a_new_file_of_the_tree_opens_to_write_itself() {
         .iter()
         .position(|r| r.rel.ends_with("docs/specs"))
         .expect("the specs row");
-    a.tree(tree::Msg::SelectRow(row));
+    a.tree(docs::Msg::tree_select_row(row));
     key(&mut a, KeyCode::F(3));
     typ(&mut a, "audit-log");
     key(&mut a, KeyCode::Enter);

@@ -1,7 +1,7 @@
 //! The messages of the tabs that the root and the runtime send, built here so that they
 //! name no message of a child of the group (COMP-5, step S6). Each one is written by hand: the
 //! graph of the app sees a function as an item, not one that a macro writes.
-use super::Msg;
+use crate::core::docs::Msg;
 use crate::core::docs::tabs;
 use crate::core::docs::tabs::SessionMsg;
 use crate::core::docs::tabs::saved;

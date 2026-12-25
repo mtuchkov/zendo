@@ -9,11 +9,11 @@ use zendo::core::agent::Msg as AgentMsg;
 use zendo::core::app::jumps::landing as last_jump;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, ViewMsg, note_tabs};
+use zendo::core::docs;
 use zendo::core::shared::agent;
 use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
-use zendo::core::docs::editor::Msg as EditorMsg;
 use zendo::runtime::platform::Driver as App;
 
 /// A repository of this test in a folder of its own, without what an earlier run left.
@@ -231,10 +231,10 @@ async fn a_jump_from_write_mode_finds_the_heading_of_the_new_text() {
     let root = scratch("write");
     let mut a = on(&root, "docs/a.md");
     key(&mut a, KeyCode::Char('i'));
-    a.editor(EditorMsg::Cursor { row: 1, col: 0 });
+    a.editor(docs::Msg::editor_cursor(1, 0));
     write_lines(&mut a, &["new", "", "more", ""]);
     // The link is on line 9 now: `see [the assignment](#assignment) here`.
-    a.editor(EditorMsg::Cursor { row: 8, col: 8 });
+    a.editor(docs::Msg::editor_cursor(8, 8));
     a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
     a.tick();
     assert_eq!(cursor_row(&mut a), "Assignment");
@@ -267,7 +267,7 @@ async fn the_float_has_no_jumps() {
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
     write_lines(&mut a, &["# F", "", "## Part", "", "see [part](#part)"]);
     let row = query::docs(&a).edit_cursor().0;
-    a.editor(EditorMsg::Cursor { row, col: 6 });
+    a.editor(docs::Msg::editor_cursor(row, 6));
     a.save();
     a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
     assert!(query::docs(&a).float_open(), "the float stays");
@@ -305,7 +305,7 @@ async fn a_link_to_the_open_document_keeps_write_mode() {
     fs::write(root.join("docs/c.md"), "# C\n\nsee docs/c.md here\n").unwrap();
     let mut a = on(&root, "docs/c.md");
     key(&mut a, KeyCode::Char('i'));
-    a.editor(EditorMsg::Cursor { row: 2, col: 6 });
+    a.editor(docs::Msg::editor_cursor(2, 6));
     a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
     assert_eq!(query::docs(&a).mode(), Mode::Write);
     let _ = fs::remove_dir_all(&root);

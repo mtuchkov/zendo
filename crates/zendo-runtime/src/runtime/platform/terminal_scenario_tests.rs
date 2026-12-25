@@ -10,8 +10,8 @@ use super::tests::{
 use super::{App, Begin, Duration, Event, Executor, Input, Instant, Msg, Start, mpsc, run_on};
 use crate::core::app::query;
 use crate::core::app::{Cmd, Config, FileOp, Focus, PointerMsg, ViewMsg, fit, info};
-use crate::core::docs::{PlainMsg, TreePlain};
-use crate::core::docs::{library, tree};
+use crate::core::docs::PlainMsg;
+use crate::core::docs::library;
 use crate::core::shared::agent;
 use crate::core::shared::disk::{Look, Seen};
 use crate::core::shared::state::State;
@@ -1026,8 +1026,8 @@ async fn a_key_is_handled_while_a_command_runs() {
         ..State::unread()
     };
     test_app::loaded(&mut app, tree);
-    let fill = TreePlain::try_from(tree::Msg::Fill).expect("a request of a test");
-    let first = sent(&mut app, [Msg::docs(PlainMsg::Tree(fill))]);
+    let fill = PlainMsg::try_from(docs::Msg::tree_fill()).expect("a request of a test");
+    let first = sent(&mut app, [Msg::docs(fill)]);
     let _ = sent(&mut app, [music_answered()]);
     let _ = sent(&mut app, [Msg::Mouse(PointerMsg::Focus(Focus::Tree))]);
     let mut start = Start {

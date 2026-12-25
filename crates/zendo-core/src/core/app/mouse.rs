@@ -8,7 +8,6 @@ use crate::core::app::{
     cmd, delta, events, files_apply, fit, jumps, pointer, read as app_read, selection, steps,
     tasks, terminal_mouse, transcript_mouse, work, write_rows,
 };
-use crate::core::docs::editor::read as editor_read;
 use crate::core::screen::key_seq;
 use crate::core::{agent, docs, ui};
 use crate::text::select;
@@ -204,12 +203,9 @@ fn place_reader(app: &mut App, cmds: &mut Commands, dy: usize, dx: usize) {
     files_apply::docs_msg(
         app,
         cmds,
-        docs::Msg::Reader(editor_read::Msg::Place {
-            row: at,
-            col: select::col_at(&row, dx),
-        }),
+        docs::Msg::read_place(at, select::col_at(&row, dx)),
     );
-    files_apply::docs_msg(app, cmds, docs::Msg::Reader(editor_read::Msg::Unselect));
+    files_apply::docs_msg(app, cmds, docs::Msg::read_unselect());
 }
 
 /// The wheel scrolls the pane under the pointer; a drag in the transcript keeps its selection.

@@ -6,8 +6,7 @@ use std::fs;
 use std::time::Duration;
 use zendo::core::app::query;
 use zendo::core::app::{ComposerMsg, Focus, Mode};
-use zendo::core::docs::editor;
-use zendo::core::docs::editor::read;
+use zendo::core::docs;
 use zendo::core::shared::read_place;
 use zendo::keys::Pane;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
@@ -37,7 +36,7 @@ async fn writing_saves_after_a_pause() {
         .iter()
         .position(|r| r.starts_with("The first"))
         .unwrap();
-    a.reader(read::Msg::Place { row: at, col: 0 });
+    a.reader(docs::Msg::read_place(at, 0));
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     typ(&mut a, "New ");
@@ -81,13 +80,10 @@ async fn the_save_keeps_the_empty_lines_at_the_end() {
         .iter()
         .position(|r| r.starts_with("The first"))
         .unwrap();
-    a.reader(read::Msg::Place { row: at, col: 0 });
+    a.reader(docs::Msg::read_place(at, 0));
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
-    a.editor(editor::Msg::Cursor {
-        row: usize::MAX,
-        col: usize::MAX,
-    });
+    a.editor(docs::Msg::editor_cursor(usize::MAX, usize::MAX));
     typ(&mut a, " New");
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Enter);
@@ -127,7 +123,7 @@ async fn alt_a_s_b_work_in_read_and_write_mode() {
             .iter()
             .position(|r| r.starts_with("The first"))
             .unwrap();
-        a.reader(read::Msg::Place { row: at, col: 0 });
+        a.reader(docs::Msg::read_place(at, 0));
         if write {
             key(&mut a, KeyCode::Char('i'));
             draw(&mut a, 120, 30);
@@ -149,7 +145,7 @@ async fn alt_a_s_b_work_in_read_and_write_mode() {
                 && common::input::text(&a).starts_with("⟦write here :"),
             "alt-s, write {write}"
         );
-        a.editor(editor::Msg::EndSay);
+        a.editor(docs::Msg::editor_end_say());
         a.composer(ComposerMsg::TakeText);
         a.focus_on(Focus::Note);
         let tree = query::state(&a).tree;
@@ -177,7 +173,7 @@ async fn the_cursor_row_keeps_its_words() {
         .iter()
         .position(|r| r.contains("architecture"))
         .unwrap();
-    a.reader(read::Msg::Place { row: at, col: 0 });
+    a.reader(docs::Msg::read_place(at, 0));
     key(&mut a, KeyCode::Char('i'));
     let write = draw(&mut a, 100, 30);
     let body = |s: &Vec<String>| {
@@ -231,7 +227,7 @@ async fn select_up_starts_where_the_cursor_was() {
         .iter()
         .position(|r| r.starts_with("The second"))
         .unwrap();
-    a.reader(read::Msg::Place { row: at, col: 0 });
+    a.reader(docs::Msg::read_place(at, 0));
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     (0..10).for_each(|_| key(&mut a, KeyCode::Right));
@@ -274,7 +270,7 @@ async fn the_cursor_keeps_its_column_through_a_short_row() {
         .iter()
         .position(|r| r.starts_with("The first"))
         .unwrap();
-    a.reader(read::Msg::Place { row: at, col: 0 });
+    a.reader(docs::Msg::read_place(at, 0));
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     (0..10).for_each(|_| key(&mut a, KeyCode::Right));

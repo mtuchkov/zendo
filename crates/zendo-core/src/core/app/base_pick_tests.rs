@@ -2,7 +2,7 @@
 use super::{App, Cmd, Commands, Label, Msg, PathBuf, base_msg, set_base};
 use crate::core::app::new::tests;
 use crate::core::app::{files_apply, step};
-use crate::core::docs::{base_pick, library, tree};
+use crate::core::docs::base_pick;
 use crate::core::{app, docs};
 use std::time::Instant;
 
@@ -24,21 +24,12 @@ fn a_new_base_refreshes_the_recap_and_the_delta_once() {
     super::super::tree::tree(
         &mut app,
         &mut cmds,
-        tree::Msg::Scan {
-            root,
-            notes: None,
-            worktree: Some(".worktrees/1".into()),
-            main: false,
-        },
+        docs::Msg::tree_scan(root, None, Some(".worktrees/1".into()), false),
     );
     files_apply::docs_msg(
         &mut app,
         &mut cmds,
-        docs::Msg::Library(library::Msg::Recap {
-            wt: ".worktrees/1".into(),
-            base: None,
-            name: "main".into(),
-        }),
+        docs::Msg::library_recap(".worktrees/1".into(), None, "main".into()),
     );
     assert!(recap_check(&app).is_some());
     let moves = work_moves(&app);
@@ -53,11 +44,7 @@ fn a_new_base_refreshes_the_recap_and_the_delta_once() {
     files_apply::docs_msg(
         &mut app,
         &mut cmds,
-        docs::Msg::Library(library::Msg::Recap {
-            wt: ".worktrees/1".into(),
-            base: None,
-            name: "main".into(),
-        }),
+        docs::Msg::library_recap(".worktrees/1".into(), None, "main".into()),
     );
     set_base(
         &mut app,

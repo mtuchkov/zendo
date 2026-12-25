@@ -9,10 +9,9 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Msg, Pointed, Target, Under};
+use zendo::core::docs;
 use zendo::core::docs::Cmd as DocsCmd;
-use zendo::core::docs::editor::{
-    Annotated, Annotation, Geometry, Msg as EditorMsg, News as EditorNews, read,
-};
+use zendo::core::docs::editor::{Annotated, Annotation, Geometry, News as EditorNews};
 use zendo::core::screen::copies;
 use zendo::core::shared::Ticket;
 use zendo::core::shared::read_place::Pass;
@@ -48,7 +47,7 @@ fn shown(a: &Driver) -> Rc<Geometry> {
 /// The core asks the source of annotations, with the places that the structure knows reserved:
 /// a source line and its rows (DOC-20).
 fn ask(a: &mut Driver, reserve: &[(usize, usize)]) {
-    a.editor(EditorMsg::AskAnnotations(reserve.to_vec()));
+    a.editor(docs::Msg::editor_ask_annotations(reserve.to_vec()));
 }
 
 /// The ticket and the version of the last ask of the source of annotations (DOC-24).
@@ -188,11 +187,7 @@ fn long_code(n: usize) -> String {
 async fn an_annotation_above_the_screen_moves_nothing() {
     let (root, mut a) = opened("annotations-scroll", &long_code(400));
     let head = shown(&a).head;
-    a.reader(read::Msg::SetPlace {
-        scroll: head + 200,
-        row: head + 210,
-        col: 0,
-    });
+    a.reader(docs::Msg::read_set_place(head + 200, head + 210, 0));
     a.tick();
     let top = |a: &Driver| shown(a).text[query::docs(a).read_scroll()].clone();
     let (first, before) = (top(&a), shown(&a));
@@ -509,7 +504,7 @@ fn written_at(name: &str, row: usize, col: usize) -> (PathBuf, Driver) {
     ask(&mut a, &[]);
     answer(&mut a, &AUTHORS);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(EditorMsg::Cursor { row, col });
+    a.editor(docs::Msg::editor_cursor(row, col));
     (root, a)
 }
 
@@ -555,11 +550,8 @@ async fn enter_at_the_start_of_an_annotated_line_moves_its_annotation() {
 #[tokio::test]
 async fn a_delete_of_annotated_lines_in_write_mode_takes_the_annotation_away() {
     let (root, mut a) = written_at("annotations-write-delete", METHODS[1], 0);
-    a.editor(EditorMsg::Anchor((METHODS[1], 0)));
-    a.editor(EditorMsg::Cursor {
-        row: METHODS[2],
-        col: 0,
-    });
+    a.editor(docs::Msg::editor_anchor((METHODS[1], 0)));
+    a.editor(docs::Msg::editor_cursor(METHODS[2], 0));
     key(&mut a, KeyCode::Backspace);
     key(&mut a, KeyCode::Esc);
     assert_eq!(
@@ -581,7 +573,7 @@ async fn undo_and_redo_of_edits_in_two_places_keep_the_annotations_on_their_line
         .chars()
         .for_each(|c| key(&mut a, KeyCode::Char(c)));
     key(&mut a, KeyCode::Enter);
-    a.editor(EditorMsg::Cursor { row: 11, col: 0 });
+    a.editor(docs::Msg::editor_cursor(11, 0));
     "// tail"
         .chars()
         .for_each(|c| key(&mut a, KeyCode::Char(c)));
@@ -665,7 +657,7 @@ async fn the_cursor_at_a_line_end_keeps_its_line_across_modes() {
     answer(&mut a, &AUTHORS);
     for (line, col) in [(0, 8), (3, 5), (6, 5), (3, 4)] {
         key(&mut a, KeyCode::Char('i'));
-        a.editor(EditorMsg::Cursor { row: line, col });
+        a.editor(docs::Msg::editor_cursor(line, col));
         key(&mut a, KeyCode::Esc);
         let row = shown(&a).rows[line];
         assert_eq!(
@@ -700,10 +692,8 @@ async fn a_selection_takes_no_annotation_text() {
     ask(&mut a, &[]);
     answer(&mut a, &AUTHORS);
     let g = shown(&a);
-    let end_of = |row: usize| read::Msg::Place {
-        row,
-        col: g.text[row].trim_end().chars().count() - 1,
-    };
+    let end_of =
+        |row: usize| docs::Msg::read_place(row, g.text[row].trim_end().chars().count() - 1);
     cursor_to(&mut a, g.rows[METHODS[1] - 1]);
     key(&mut a, KeyCode::Char('v'));
     a.reader(end_of(g.rows[METHODS[1]]));
@@ -757,10 +747,7 @@ async fn new_annotation_rows_keep_the_column_of_the_cursor() {
     let (root, mut a) = opened("annotations-column", THREE);
     let g = shown(&a);
     cursor_to(&mut a, g.rows[7]);
-    a.reader(read::Msg::Place {
-        row: g.rows[7],
-        col: 15,
-    });
+    a.reader(docs::Msg::read_place(g.rows[7], 15));
     key(&mut a, KeyCode::Char('j'));
     ask(&mut a, &[]);
     answer(&mut a, &AUTHORS[..1]);
@@ -783,11 +770,7 @@ async fn the_fit_moves_the_cursor_off_an_annotation() {
     let g = shown(&a);
     let author = g.rows[METHODS[1]] - 1;
     cursor_to(&mut a, g.rows[METHODS[1] - 1]);
-    a.reader(read::Msg::RowsMoved {
-        scroll: 0,
-        row: author,
-        anchor: None,
-    });
+    a.reader(docs::Msg::read_rows_moved(0, author, None));
     a.tick();
     assert!(
         !shown(&a).note[query::docs(&a).read_cursor().0],

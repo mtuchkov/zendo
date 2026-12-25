@@ -4,7 +4,6 @@
 use super::{App, Commands, FileOp, KeyCode, KeyEvent, PathBuf, Pointed, Target};
 use crate::core::app::{files_apply, info, write_large};
 use crate::core::docs::conflicts::Light;
-use crate::core::docs::editor;
 use crate::core::screen::status;
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::backup::Side;
@@ -184,7 +183,7 @@ pub(in crate::core) fn quit(app: &mut App, cmds: &mut Commands) {
     if !write_large::quit(app, cmds) {
         return;
     }
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::SaveWriting));
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_save_writing());
     if !write_large::docs_stays(app, cmds, docs::Msg::Quit) {
         app.quit = true;
     }

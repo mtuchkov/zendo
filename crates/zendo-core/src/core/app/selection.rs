@@ -8,7 +8,6 @@ use crate::core::app::code_nav::comments::ScreenCells;
 use crate::core::app::{
     ComposerMsg, chat, code_nav, count, events, files_apply, fit, info, pointer, side_info, work,
 };
-use crate::core::docs::editor::read;
 use crate::core::{agent, docs, ui};
 use crate::text::find_member::NEW_LINE;
 use std::path::PathBuf;
@@ -216,7 +215,7 @@ pub fn ask_about_selection(app: &mut App, cmds: &mut Commands) {
             },
         ),
     );
-    files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Unselect));
+    files_apply::docs_msg(app, cmds, docs::Msg::read_unselect());
     chat::open_panel(app, cmds);
 }
 
@@ -228,7 +227,7 @@ pub fn add_to_chat(app: &mut App, cmds: &mut Commands) {
     };
     let base = chips::text_label(&selection_text(app));
     let label = chat::add_text_chip(app, cmds, base, ctx);
-    files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Unselect));
+    files_apply::docs_msg(app, cmds, docs::Msg::read_unselect());
     let back = app.focus;
     chat::open_panel(app, cmds);
     if app.agent.view().shown() {
@@ -246,7 +245,7 @@ pub fn copy_selection(app: &mut App, cmds: &mut Commands) {
     let text = source.unwrap_or_else(|| selection_text(app));
     if !text.is_empty() {
         cmds.copy(text);
-        files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Unselect));
+        files_apply::docs_msg(app, cmds, docs::Msg::read_unselect());
     }
 }
 

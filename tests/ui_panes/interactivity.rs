@@ -9,7 +9,7 @@ use std::time::Instant;
 use zendo::core::agent::{TermMsg, TranscriptMsg};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Task, ToolUse, ViewMsg, new, overlays, step};
-use zendo::core::docs::tree as core_tree;
+use zendo::core::docs;
 use zendo::core::docs::{EditorPlain, LibraryPlain, PlainMsg, WorkPlain};
 use zendo::core::screen::pointer as core_pointer;
 use zendo::core::shared::FileRequest;
@@ -858,7 +858,7 @@ async fn a_change_of_the_view_after_a_click_on_the_file_of_a_step_keeps_the_scre
         ("focus", |_| {}, |a| a.focus_on(Focus::Note)),
         // The tree is open at the click, and the focus stays in the chat (A5R-50).
         ("tree view", open_tree_in_chat, |a| {
-            a.tree(core_tree::Msg::ShowView(docs_tree::View::Text))
+            a.tree(docs::Msg::tree_show_view(docs_tree::View::Text))
         }),
         // Only the tree flag of the side panels changes: the focus stays in the chat (A5R-60).
         ("tree close", open_tree_in_chat, |a| a.toggle_tree()),

@@ -319,7 +319,6 @@ impl Docs {
     }
 }
 
-mod backup_msgs;
 mod backups;
 mod choice;
 mod editor_doc_queries;
@@ -328,13 +327,11 @@ mod editor_map_queries;
 mod editor_pass_queries;
 mod editor_queries;
 mod editor_view;
-mod find_msgs;
-mod large_msgs;
 mod large_queries;
 mod library_feed;
 mod loads;
-mod logs_msgs;
 mod move_names;
+mod msgs;
 mod moves;
 mod say;
 mod say_text;
@@ -342,13 +339,10 @@ pub use say::SayStart;
 pub use say_text::SAY_HERE;
 mod quit;
 mod tabs_feed;
-mod tabs_msgs;
 mod tree_feed;
 mod views;
-mod work_msgs;
 mod work_queries;
 mod wrap;
-mod writes_msgs;
 pub use moves::Follow;
 mod plain;
 mod plain_editor;

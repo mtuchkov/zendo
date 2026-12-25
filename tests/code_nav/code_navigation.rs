@@ -16,7 +16,7 @@ use zendo::core::app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, code_nav, jumps, lsp, note_tabs, overlays, wake};
 use zendo::core::codenav::State;
-use zendo::core::docs::editor;
+use zendo::core::docs;
 use zendo::core::docs::find::FindMode;
 use zendo::core::shared::lsp::client;
 use zendo::core::shared::lsp::shows::Shows;
@@ -323,7 +323,7 @@ async fn a_definition_from_write_mode_saves_the_typed_text() {
     key(&mut a, KeyCode::Char('i'));
     a.tick();
     // A space at the end of the first line: the places of the names stay.
-    a.editor(editor::Msg::Cursor { row: 0, col: 99 });
+    a.editor(docs::Msg::editor_cursor(0, 99));
     typ(&mut a, " ");
     ctrl_click(&mut a, "Store::new", 2);
     shows(&mut a, &p.root, "src/store.rs").await;

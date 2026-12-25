@@ -10,7 +10,7 @@ use std::path::Path;
 use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Msg};
 use zendo::core::docs;
-use zendo::core::docs::{editor, library};
+use zendo::core::docs::library;
 use zendo::keys::KeyCode;
 use zendo::runtime::platform::{Driver as App, clock, perform};
 
@@ -44,7 +44,7 @@ async fn a_change_from_outside_reloads_a_saved_document() {
     );
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(editor::Msg::Cursor { row: 0, col: 3 });
+    a.editor(docs::Msg::editor_cursor(0, 3));
     typ(&mut a, " mine");
     a.save();
     assert_eq!(
@@ -63,7 +63,7 @@ async fn a_change_from_outside_merges_with_no_question() {
     let mut a = open(&root);
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(editor::Msg::Cursor { row: 4, col: 4 });
+    a.editor(docs::Msg::editor_cursor(4, 4));
     typ(&mut a, " word");
     fs::write(root.join(A), "# A\n\nfirst changed\n\nlast\n").unwrap();
     a.look();
@@ -109,7 +109,7 @@ async fn a_load_from_before_a_write_is_old() {
         }),
         &perform::Context::new(root.clone()),
     );
-    a.editor(editor::Msg::Cursor { row: 2, col: 5 });
+    a.editor(docs::Msg::editor_cursor(2, 5));
     typ(&mut a, " mine");
     a.save();
     assert_eq!(read(&root.join(A)), "# A\n\nfirst mine\n");

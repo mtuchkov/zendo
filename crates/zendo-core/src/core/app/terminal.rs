@@ -4,7 +4,6 @@
 use super::{App, Commands, Focus, KeyEvent, Mode, Pass, SESSIONS, count};
 use crate::core::agent::TermMsg;
 use crate::core::app::{ComposerMsg, ViewMsg, events, files_apply, info, input, modes, side_info};
-use crate::core::docs::editor;
 use crate::core::screen::look;
 use crate::core::shared::session::TERMINALS;
 use crate::core::ui::cli;
@@ -56,7 +55,7 @@ pub(in crate::core) fn open_terminal(app: &mut App, cmds: &mut Commands, i: usiz
         return;
     }
     if !app.docs.writing() {
-        files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Mode(Mode::Read)));
+        files_apply::docs_msg(app, cmds, docs::Msg::editor_mode(Mode::Read));
     }
     // The chat takes the screen: the theme picker closes, its theme stays (PANES-15); behind
     // a float the screen stays as it is.

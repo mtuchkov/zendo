@@ -45,7 +45,7 @@ pub(in crate::core) fn key_write(
         None => write_key(app, cmds, k),
     };
     if edited {
-        files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Touch));
+        files_apply::docs_msg(app, cmds, docs::Msg::editor_touch());
     }
 }
 
@@ -73,7 +73,6 @@ fn write_action(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool>
 
 /// The actions that change the text, then the moves.
 fn write_edit(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
-    use crate::core::docs::editor::Msg as Edit;
     let page = fit::view_height(app) as isize - 2;
     let rows = [
         (WriteAct::Up, -1),
@@ -82,18 +81,18 @@ fn write_edit(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
         (WriteAct::PageDown, page),
     ];
     if let Some((_, delta)) = rows.iter().find(|(act, _)| *act == a) {
-        edit(app, cmds, Edit::Unselect);
+        edit(app, cmds, docs::Msg::editor_unselect());
         write_rows::move_rows(app, cmds, *delta);
         return Some(false);
     }
     let prose = !app.docs.edit_path().is_some_and(|p| code::is_code(p));
     let msg = match a {
         // Prose goes on with the list and closes a fence; code keeps the indent of the line.
-        WriteAct::Newline => Edit::Newline { prose },
-        WriteAct::Backspace => Edit::Backspace,
-        WriteAct::Delete => Edit::Delete,
-        WriteAct::Left => Edit::Left,
-        WriteAct::Right => Edit::Right,
+        WriteAct::Newline => docs::Msg::editor_newline(prose),
+        WriteAct::Backspace => docs::Msg::editor_backspace(),
+        WriteAct::Delete => docs::Msg::editor_delete(),
+        WriteAct::Left => docs::Msg::editor_left(),
+        WriteAct::Right => docs::Msg::editor_right(),
         WriteAct::Paste => {
             // The text goes into the editor when the runtime has read the clipboard.
             app.held.update(held::Ask::Hold(app.now.instant));
@@ -102,17 +101,17 @@ fn write_edit(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
             });
             return None;
         }
-        WriteAct::Indent => Edit::Indent,
+        WriteAct::Indent => docs::Msg::editor_indent(),
         WriteAct::Undo => return undo::write_undo(app, cmds),
         WriteAct::Redo => return undo::write_redo(app, cmds),
         WriteAct::SelectUp | WriteAct::SelectDown => {
             let anchor = app.docs.edit_anchor();
             let by = if a == WriteAct::SelectUp { -1 } else { 1 };
             write_rows::move_rows(app, cmds, by);
-            edit(app, cmds, Edit::Anchor(anchor));
+            edit(app, cmds, docs::Msg::editor_anchor(anchor));
             return Some(false);
         }
-        _ => Edit::Rich(a.name()),
+        _ => docs::Msg::editor_rich(a.name()),
     };
     edit(app, cmds, msg)
 }
@@ -128,22 +127,22 @@ fn write_key(app: &mut App, cmds: &mut Commands, k: KeyEvent) -> bool {
     edit(
         app,
         cmds,
-        editor::Msg::Type {
+        docs::Msg::Editor(editor::Msg::Type {
             c,
             prose,
             width,
             dates,
-        },
+        }),
     );
     true
 }
 
 /// A message of the editor: the parent copies what it copies. `Some(edited)`; none when the
 /// action is no edit of the editor.
-fn edit(app: &mut App, cmds: &mut Commands, msg: editor::Msg) -> Option<bool> {
+fn edit(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -> Option<bool> {
     use crate::core::docs::editor::Out;
     let mut edited = false;
-    for out in docs_calls::docs_update(app, cmds, docs::Msg::Editor(msg)) {
+    for out in docs_calls::docs_update(app, cmds, msg) {
         match out {
             docs::Out::Editor(Out::Edited) => edited = true,
             docs::Out::Editor(Out::Copy(text)) => cmds.copy(text),

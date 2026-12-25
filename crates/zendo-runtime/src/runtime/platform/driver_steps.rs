@@ -3,8 +3,9 @@
 use super::{App, At, Cmd, Driver, Msg, PathBuf, clock};
 use crate::core::app::leaving_group;
 use crate::core::app::{Focus, ViewMsg, query, step};
+use crate::core::docs;
+use crate::core::docs::writes;
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg, WorkPlain};
-use crate::core::docs::{tree, writes};
 use crate::core::screen::{copies, pointer as core_pointer};
 use crate::core::shared::FileRequest as Request;
 use crate::core::{agent, app};
@@ -276,7 +277,7 @@ impl Driver {
     }
 
     pub fn toggle_tree(&mut self) {
-        self.tree(tree::Msg::Toggle);
+        self.tree(docs::Msg::tree_toggle());
     }
 
     pub fn open_find(&mut self) {
@@ -304,13 +305,13 @@ impl Driver {
     }
 
     pub fn scan_tree(&mut self) {
-        self.tree(tree::Msg::Fill);
+        self.tree(docs::Msg::tree_fill());
     }
 
     /// Ask for `project-structure.toml` of the repository again.
     pub fn load_structure(&mut self) {
         let root = query::root(self).to_path_buf();
-        self.tree(tree::Msg::LoadStructure(root));
+        self.tree(docs::Msg::tree_load_structure(root));
     }
 }
 

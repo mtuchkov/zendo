@@ -7,7 +7,7 @@ use std::time::Duration;
 use zendo::core::app::Focus;
 use zendo::core::app::fit;
 use zendo::core::app::query;
-use zendo::core::docs::editor::read;
+use zendo::core::docs;
 use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver;
@@ -48,7 +48,7 @@ fn the_keys_of_read_mode_select_in_a_column() {
         .chars()
         .position(|c| c == 'k')
         .unwrap();
-    a.reader(read::Msg::Place { row, col });
+    a.reader(docs::Msg::read_place(row, col));
     key(&mut a, KeyCode::Char('v'));
     key(&mut a, KeyCode::Char('j'));
     key(&mut a, KeyCode::Char('j'));
@@ -128,7 +128,7 @@ fn the_keys_stop_at_the_edge_of_a_cell_and_two_quick_presses_go_on() {
         .chars()
         .position(|c| c == 'N')
         .unwrap();
-    a.reader(read::Msg::Place { row, col });
+    a.reader(docs::Msg::read_place(row, col));
     key(&mut a, KeyCode::Char('v'));
     // The presses of a held key come at one time on the clock of the driver: each one stops again.
     let held = a.now().instant;

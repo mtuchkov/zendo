@@ -66,7 +66,7 @@ pub(super) fn write_undo(app: &mut App, cmds: &mut Commands) -> Option<bool> {
 
 /// The save before `step` is on disk: the editor decides whether the step asks first (UNDO-12).
 pub(in crate::core) fn after_write(app: &mut App, cmds: &mut Commands, step: AfterWrite) {
-    undone(app, cmds, editor::Msg::AfterWrite(step));
+    undone(app, cmds, docs::Msg::editor_after_write(step));
 }
 
 /// `redo` in write mode: the save comes first, so a new change trims the tail (UNDO-3).
@@ -108,7 +108,7 @@ pub(in crate::core) fn resume_log(app: &mut App, cmds: &mut Commands) {
         return;
     };
     let rel = info::rel(app, &path);
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::ResumeLog { rel }));
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_resume_log(rel));
 }
 
 /// The document is on disk in `path`: its loglet goes to `.zendo/db.log.json` (UNDO-4).
@@ -133,8 +133,8 @@ fn when_written(app: &mut App, cmds: &mut Commands, step: AfterWrite) {
 
 /// Undo or redo the document with `step`, and write the text after it to the file at once: the
 /// file is the head of the loglet again.
-fn undone(app: &mut App, cmds: &mut Commands, step: editor::Msg) {
-    let outs = docs_calls::docs_update(app, cmds, docs::Msg::Editor(step));
+fn undone(app: &mut App, cmds: &mut Commands, step: docs::Msg) {
+    let outs = docs_calls::docs_update(app, cmds, step);
     if outs
         .iter()
         .any(|o| matches!(o, docs::Out::Editor(editor::Out::Edited)))
@@ -144,15 +144,11 @@ fn undone(app: &mut App, cmds: &mut Commands, step: editor::Msg) {
 }
 
 fn answer_external(app: &mut App, cmds: &mut Commands, undo_it: Option<bool>) {
-    files_apply::docs_msg(
-        app,
-        cmds,
-        docs::Msg::Editor(editor::Msg::AsksExternal(false)),
-    );
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_asks_external(false));
     match undo_it {
-        Some(true) => undone(app, cmds, editor::Msg::Rich("undo")),
+        Some(true) => undone(app, cmds, docs::Msg::editor_rich("undo")),
         Some(false) => {
-            files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::KeepExternal));
+            files_apply::docs_msg(app, cmds, docs::Msg::editor_keep_external());
             write_undo(app, cmds);
         }
         None => {}

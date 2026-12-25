@@ -46,11 +46,7 @@ pub(in crate::core) fn selection_key(
     let cut = act == SelectedAct::Cut;
     let text = match pane {
         Pane::Write => {
-            let outs = docs_calls::docs_update(
-                app,
-                cmds,
-                docs::Msg::Editor(editor::Msg::Selected { cut }),
-            );
+            let outs = docs_calls::docs_update(app, cmds, docs::Msg::editor_selected(cut));
             outs.into_iter().find_map(|o| {
                 if let docs::Out::Editor(editor::Out::Copy(t)) = o {
                     Some(t)
@@ -65,7 +61,7 @@ pub(in crate::core) fn selection_key(
     let Some(text) = text else { return false };
     cmds.copy(text);
     if pane == Pane::Write && cut {
-        files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Touch));
+        files_apply::docs_msg(app, cmds, docs::Msg::editor_touch());
     }
     count::did(app, cmds, Pane::Selected, act.name());
     true

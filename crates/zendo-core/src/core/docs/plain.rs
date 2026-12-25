@@ -4,6 +4,7 @@
 //! narrows the message of each child to the requests of a test: the news of the runtime, as a scan,
 //! a diff or what the worker of the find panel found, has no plain form.
 use super::{EditorPlain, LibraryPlain, Msg};
+use crate::core::docs::editor::read;
 use crate::core::docs::{find, tree, work};
 
 /// A request of a test to the docs group, not a fact of the runtime: the plain message of one
@@ -27,6 +28,37 @@ pub enum PlainMsg {
     Find(FindPlain),
     Tree(TreePlain),
     Work(WorkPlain),
+}
+
+impl TryFrom<Msg> for PlainMsg {
+    /// A message that a test does not send comes back.
+    type Error = Msg;
+
+    /// The plain form of a message of the group that a constructor of the group built: a test
+    /// builds its requests as the root does, and the driver sends them in plain data.
+    fn try_from(msg: Msg) -> Result<Self, Msg> {
+        match msg {
+            Msg::Library(msg) => LibraryPlain::try_from(msg)
+                .map(PlainMsg::Library)
+                .map_err(Msg::Library),
+            Msg::Editor(msg) => EditorPlain::try_from(msg)
+                .map(PlainMsg::Editor)
+                .map_err(Msg::Editor),
+            Msg::Reader(msg) => read::PlainMsg::try_from(msg)
+                .map(|msg| PlainMsg::Editor(EditorPlain::Read(msg)))
+                .map_err(Msg::Reader),
+            Msg::Find(msg) => FindPlain::try_from(msg)
+                .map(PlainMsg::Find)
+                .map_err(Msg::Find),
+            Msg::Tree(msg) => TreePlain::try_from(msg)
+                .map(PlainMsg::Tree)
+                .map_err(Msg::Tree),
+            Msg::Work(msg) => WorkPlain::try_from(msg)
+                .map(PlainMsg::Work)
+                .map_err(Msg::Work),
+            other => Err(other),
+        }
+    }
 }
 
 impl From<PlainMsg> for Msg {

@@ -282,10 +282,7 @@ fn a_refused_move_leaves_the_writes_of_the_target() {
     super::docs_msg(
         &mut app,
         &mut cmds,
-        docs::Msg::Editor(editor::Msg::StartOn {
-            text: "a".into(),
-            path: old.clone(),
-        }),
+        docs::Msg::editor_start_on("a".into(), old.clone()),
     );
     files::write_doc(&mut app, &mut cmds, new.clone(), "# B\n".into());
     files::write_doc(&mut app, &mut cmds, old.clone(), "# A\n".into());
@@ -396,19 +393,11 @@ fn a_load_that_starts_after_a_look_takes_its_change() {
     let mut cmds = app::Commands::default();
     files::reload(&mut app, &mut cmds);
     let first = load_in(&step::finish(&mut app, mem::take(&mut cmds))).expect("L1");
-    let files = |msg| docs::Msg::Library(msg);
-    files_apply::docs_msg(&mut app, &mut cmds, files(library::Msg::ReloadSoon));
+    files_apply::docs_msg(&mut app, &mut cmds, docs::Msg::library_reload_soon());
     files::reload(&mut app, &mut cmds);
     let second = load_in(&step::finish(&mut app, mem::take(&mut cmds))).expect("L2");
     let loaded = |ticket| {
-        files(library::Msg::Loaded {
-            ticket,
-            notes: Vec::new(),
-            gone: Vec::new(),
-            waiting: Vec::new(),
-            busy: Vec::new(),
-            held: None,
-        })
+        docs::Msg::library_loaded(ticket, Vec::new(), Vec::new(), Vec::new(), Vec::new(), None)
     };
     files_apply::docs_msg(&mut app, &mut cmds, loaded(first));
     files_apply::docs_msg(&mut app, &mut cmds, loaded(second));
@@ -424,8 +413,7 @@ fn a_failed_load_takes_the_next_one_that_a_look_asked() {
     let mut cmds = app::Commands::default();
     files::reload(&mut app, &mut cmds);
     let first = load_in(&step::finish(&mut app, mem::take(&mut cmds))).expect("L1");
-    let files = |msg| docs::Msg::Library(msg);
-    files_apply::docs_msg(&mut app, &mut cmds, files(library::Msg::ReloadSoon));
+    files_apply::docs_msg(&mut app, &mut cmds, docs::Msg::library_reload_soon());
     assert!(
         load_in(&step::finish(&mut app, mem::take(&mut cmds))).is_none(),
         "the look waits for the load"
@@ -433,10 +421,7 @@ fn a_failed_load_takes_the_next_one_that_a_look_asked() {
     files_apply::docs_msg(
         &mut app,
         &mut cmds,
-        files(library::Msg::LoadFailed {
-            ticket: first,
-            error: "no disk".into(),
-        }),
+        docs::Msg::library_load_failed(first, "no disk".into()),
     );
     assert!(
         load_in(&step::finish(&mut app, mem::take(&mut cmds))).is_some(),
@@ -1666,9 +1651,7 @@ fn app_start() -> Instant {
 fn open_then_move(app: &mut App, (open, old, target): (&Path, &Path, &Path)) -> Vec<Cmd> {
     let mut cmds = app::Commands::default();
     if app.docs.library_view().opening.is_none() {
-        let open = docs::Msg::Library(library::Msg::Open {
-            path: open.to_path_buf(),
-        });
+        let open = docs::Msg::library_open(open.to_path_buf());
         let at = core_shared::At {
             instant: app_start(),
             ..app.now
@@ -1680,13 +1663,9 @@ fn open_then_move(app: &mut App, (open, old, target): (&Path, &Path, &Path)) -> 
         super::docs_msg(
             app,
             &mut cmds,
-            docs::Msg::Library(library::Msg::WhenOpen(core_shared::Place::Line(7))),
+            docs::Msg::library_when_open(core_shared::Place::Line(7)),
         );
-        super::docs_msg(
-            app,
-            &mut cmds,
-            docs::Msg::Library(library::Msg::WriteWhenOpen),
-        );
+        super::docs_msg(app, &mut cmds, docs::Msg::library_write_when_open());
         drop(step::finish(app, cmds));
     }
     assert!(app.docs.library_view().opening.is_some(), "the open waits");
@@ -1768,7 +1747,7 @@ fn the_note_of_a_spec_task_follows_a_renamed_folder() {
     super::docs_msg(
         &mut app,
         &mut cmds,
-        docs::Msg::Library(library::Msg::KeepAsIs(at("f/a.md"))),
+        docs::Msg::library_keep_as_is(at("f/a.md")),
     );
     let done = Msg::FileDone {
         op: FileOp::Move {
@@ -1797,7 +1776,7 @@ fn the_note_of_a_spec_task_that_opens_follows_its_rename() {
     super::docs_msg(
         &mut app,
         &mut cmds,
-        docs::Msg::Library(library::Msg::KeepAsIs(at("f/b.md"))),
+        docs::Msg::library_keep_as_is(at("f/b.md")),
     );
     files::open_file(&mut app, &mut cmds, at("f/b.md"));
     drop(step::finish(&mut app, mem::take(&mut cmds)));
@@ -1836,19 +1815,10 @@ fn question_then_move(
     app.cfg.root = PathBuf::from("/r");
     let at = String::new();
     let msg = match act {
-        library::TreeAct::New { folder } => library::Msg::NewFile {
-            folder,
-            works: false,
-            at,
-        },
-        library::TreeAct::File(rel, what) => library::Msg::FileAct {
-            rel,
-            what,
-            works: false,
-            at,
-        },
+        library::TreeAct::New { folder } => docs::Msg::library_new_file(folder, false, at),
+        library::TreeAct::File(rel, what) => docs::Msg::library_file_act(rel, what, false, at),
     };
-    super::docs_msg(&mut app, &mut cmds, docs::Msg::Library(msg));
+    super::docs_msg(&mut app, &mut cmds, msg);
     if let Some(typed) = typed {
         let now = app
             .docs
@@ -1869,10 +1839,7 @@ fn question_then_move(
     super::docs_msg(
         &mut app,
         &mut cmds,
-        docs::Msg::Library(library::Msg::PromptMoved {
-            old: old.into(),
-            new: new.into(),
-        }),
+        docs::Msg::library_prompt_moved(old.into(), new.into()),
     );
     drop(step::finish(&mut app, cmds));
     app
@@ -2060,13 +2027,9 @@ fn a_command_of_the_editor_goes_in_the_order_of_the_root() {
     let mut app = tests::app();
     let mut cmds = app::Commands::default();
     let text = "a line of the note\n".repeat(SPARE_FROM / 19 + 1);
-    let outs = app.docs.update(
-        docs::Msg::Editor(editor::Msg::StartOn {
-            text,
-            path: "/r/a.md".into(),
-        }),
-        app.now,
-    );
+    let outs = app
+        .docs
+        .update(docs::Msg::editor_start_on(text, "/r/a.md".into()), app.now);
     let read = docs::Cmd::Work(work::Cmd::Read {
         rel: "a.md".into(),
         ticket: app::Latest::<()>::default().start().0,
@@ -2175,15 +2138,12 @@ fn an_edit_changes_the_text_and_its_version() {
     let mut app = tests::app();
     let at = times::now();
     let mut cmds = Commands::default();
-    let note = docs::Msg::Editor(editor::Msg::StartOn {
-        text: "# A\n\nText.".into(),
-        path: "/r/a.md".into(),
-    });
+    let note = docs::Msg::editor_start_on("# A\n\nText.".into(), "/r/a.md".into());
     files_apply::docs_msg(&mut app, &mut cmds, note);
     files_apply::docs_msg(
         &mut app,
         &mut cmds,
-        docs::Msg::Editor(editor::Msg::Mode(edit_mode::Mode::Write)),
+        docs::Msg::editor_mode(edit_mode::Mode::Write),
     );
     let before = query::docs(&app).edit_version();
     step::update(

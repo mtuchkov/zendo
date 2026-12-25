@@ -5,9 +5,8 @@ use std::fs;
 use std::path::Path;
 use zendo::core::app::query;
 use zendo::core::app::{ComposerMsg, Focus, Mode, fit, info};
-use zendo::core::docs::editor::read;
+use zendo::core::docs;
 use zendo::core::docs::library::prompt::FilePrompt;
-use zendo::core::docs::{editor, tree};
 use zendo::core::shared::agent::Event;
 use zendo::core::shared::read_place;
 use zendo::core::shared::state::Recap;
@@ -34,14 +33,14 @@ fn in_tree(root: &Path, rel: &str) -> Driver {
     a.toggle_tree();
     draw(&mut a, 140, 30);
     a.focus_on(Focus::Tree);
-    a.tree(tree::Msg::ExpandAll);
+    a.tree(docs::Msg::tree_expand_all());
     let at = query::docs(&a)
         .tree_view()
         .rows
         .iter()
         .position(|r| r.rel.ends_with(rel))
         .unwrap_or_else(|| panic!("{rel} in the tree"));
-    a.tree(tree::Msg::SelectRow(at));
+    a.tree(docs::Msg::tree_select_row(at));
     a
 }
 
@@ -250,7 +249,7 @@ async fn say_marks_the_place_until_the_answer_ends() {
         .iter()
         .position(|r| r.starts_with("The first"))
         .unwrap();
-    a.reader(read::Msg::Place { row: at, col: 0 });
+    a.reader(docs::Msg::read_place(at, 0));
     ctrl_shift(&mut a, 's');
     assert_eq!(
         common::input::text(&a),
@@ -294,7 +293,7 @@ fn say_at_the_first_paragraph(a: &mut Driver) {
         .iter()
         .position(|r| r.starts_with("The first"))
         .unwrap();
-    a.reader(read::Msg::Place { row: at, col: 0 });
+    a.reader(docs::Msg::read_place(at, 0));
     ctrl_shift(a, 's');
     assert!(query::docs(a).say_mark().is_some(), "the mark is on");
 }
@@ -363,7 +362,7 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
         .position(|r| r.starts_with("The second bold"))
         .unwrap();
     let col = "The second ".len();
-    a.reader(read::Msg::Place { row, col });
+    a.reader(docs::Msg::read_place(row, col));
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(query::docs(&a).mode(), Mode::Write);
     let line = &query::docs(&a).edit_lines()[query::docs(&a).edit_cursor().0];
@@ -391,7 +390,7 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
             .unwrap(),
         query::docs(&a).edit_cursor().1,
     );
-    a.editor(editor::Msg::Cursor { row, col });
+    a.editor(docs::Msg::editor_cursor(row, col));
     let screen = draw(&mut a, 120, 30);
     assert!(
         screen.iter().any(|r| r.contains("| one | two |"))
@@ -403,10 +402,7 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
         .iter()
         .position(|l| l.starts_with("The second"))
         .unwrap();
-    a.editor(editor::Msg::Cursor {
-        row,
-        col: "The second **".len(),
-    });
+    a.editor(docs::Msg::editor_cursor(row, "The second **".len()));
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 120, 30);
     assert_eq!(
@@ -428,13 +424,13 @@ fn typing_past_the_column_breaks_the_line() {
         .iter()
         .position(|r| r.starts_with("The first"))
         .unwrap();
-    a.reader(read::Msg::Place { row: at, col: 0 });
+    a.reader(docs::Msg::read_place(at, 0));
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
-    a.editor(editor::Msg::Cursor {
-        row: query::docs(&a).edit_cursor().0,
-        col: usize::MAX,
-    });
+    a.editor(docs::Msg::editor_cursor(
+        query::docs(&a).edit_cursor().0,
+        usize::MAX,
+    ));
     typ(
         &mut a,
         " And it goes on with more words, so many that the line is longer than the text column.",
@@ -473,7 +469,7 @@ fn write_mode_wraps_as_read_mode_and_keeps_the_head() {
         .iter()
         .position(|r| r.starts_with("A zendo is"))
         .unwrap();
-    a.reader(read::Msg::Place { row, col: 0 });
+    a.reader(docs::Msg::read_place(row, 0));
     key(&mut a, KeyCode::Char('i'));
     let write = draw(&mut a, 100, 30);
     let trim = |s: &Vec<String>| {
@@ -527,7 +523,7 @@ async fn say_and_add_to_chat_work_in_write_mode() {
         .iter()
         .position(|r| r.starts_with("The first"))
         .unwrap();
-    a.reader(read::Msg::Place { row: at, col: 0 });
+    a.reader(docs::Msg::read_place(at, 0));
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     ctrl_shift(&mut a, 's');
@@ -546,7 +542,7 @@ async fn say_and_add_to_chat_work_in_write_mode() {
         row.find('→').unwrap() < row.find("The first").unwrap(),
         "the arrow in write mode: {row}"
     );
-    a.editor(editor::Msg::EndSay);
+    a.editor(docs::Msg::editor_end_say());
     a.composer(ComposerMsg::TakeText);
     a.composer(ComposerMsg::ClearChips);
     ctrl_shift(&mut a, 'a');
@@ -602,7 +598,7 @@ async fn alt_shift_selects_words_in_read_mode_and_the_chat() {
         .position(|r| r.starts_with("The first"))
         .unwrap();
     let col = 0;
-    a.reader(read::Msg::Place { row, col });
+    a.reader(docs::Msg::read_place(row, col));
     let alt_shift = KeyModifiers::ALT | KeyModifiers::SHIFT;
     a.on_key(KeyEvent::new(KeyCode::Char('L'), alt_shift));
     a.on_key(KeyEvent::new(KeyCode::Char('L'), alt_shift));

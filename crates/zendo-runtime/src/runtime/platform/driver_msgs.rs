@@ -4,9 +4,8 @@
 use super::Driver;
 use crate::core::app::query;
 use crate::core::app::{ComposerMsg, fit, side_info};
-use crate::core::docs::editor::read;
-use crate::core::docs::{EditorPlain, LibraryPlain, PlainMsg, TreePlain};
-use crate::core::docs::{editor, library, tree};
+use crate::core::docs;
+use crate::core::docs::PlainMsg;
 use crate::core::media::{attention, music};
 use crate::core::screen::{status, tips};
 use crate::core::{agent, app};
@@ -25,34 +24,34 @@ impl Driver {
         self.send_step(app::Msg::docs(msg));
     }
 
+    /// A message that a constructor of the docs group built, as a key or a click sends it, in its
+    /// plain form: a message that only the core composes is no request of a test.
+    fn request(&mut self, msg: docs::Msg) {
+        let plain = PlainMsg::try_from(msg)
+            .unwrap_or_else(|msg| panic!("a test sends no {msg:?} to the docs group"));
+        self.docs_msg(plain);
+    }
+
     /// A message of the read view of the note pane, as a key or a click sends it: the corrections
     /// of the view, as a fit, come from the core alone, and a test does not send them.
-    pub fn reader(&mut self, msg: read::Msg) {
-        let plain = read::PlainMsg::try_from(msg)
-            .unwrap_or_else(|msg| panic!("a test sends no {msg:?} to the read view"));
-        self.editor(editor::Msg::Read(Box::new(plain)));
+    pub fn reader(&mut self, msg: docs::Msg) {
+        self.request(msg);
     }
 
     /// A message of the editor of the note pane and the float, which a test sends as a key or a
-    /// click sends it: a message that only the core composes is no request of a test.
-    pub fn editor(&mut self, msg: editor::Msg) {
-        let plain = EditorPlain::try_from(msg)
-            .unwrap_or_else(|msg| panic!("a test sends no {msg:?} to the editor"));
-        self.docs_msg(PlainMsg::Editor(plain));
+    /// click sends it.
+    pub fn editor(&mut self, msg: docs::Msg) {
+        self.request(msg);
     }
 
     /// A message of the tree, which a test sends as a key or a click sends it.
-    pub fn tree(&mut self, msg: tree::Msg) {
-        let plain = TreePlain::try_from(msg)
-            .unwrap_or_else(|msg| panic!("a test sends no {msg:?} to the tree"));
-        self.docs_msg(PlainMsg::Tree(plain));
+    pub fn tree(&mut self, msg: docs::Msg) {
+        self.request(msg);
     }
 
     /// A message of the library, which a test sends as a key or a click sends it.
-    pub fn files(&mut self, msg: library::Msg) {
-        let plain = LibraryPlain::try_from(msg)
-            .unwrap_or_else(|msg| panic!("a test sends no {msg:?} to the library"));
-        self.docs_msg(PlainMsg::Library(plain));
+    pub fn files(&mut self, msg: docs::Msg) {
+        self.request(msg);
     }
 
     /// A message of the chat input of the active agent session, which the root gives to the

@@ -58,7 +58,7 @@ pub fn open_panel(app: &mut App, cmds: &mut Commands) {
     ensure_agent(app, cmds);
     // The docs group keeps read mode, and tells whether the float keeps the keys, and the screen
     // behind its focus (FLOAT-3, FLOAT-10).
-    let outs = docs_calls::docs_update(app, cmds, docs::Msg::Editor(editor::Msg::Behind));
+    let outs = docs_calls::docs_update(app, cmds, docs::Msg::editor_behind());
     let keeps = outs
         .iter()
         .any(|o| matches!(o, docs::Out::Editor(editor::Out::KeepsKeys)));
@@ -134,12 +134,8 @@ pub(super) fn paste_in(app: &mut App, cmds: &mut Commands, s: String) {
     } else if !float && app.agent.view().shown() && app.focus == Focus::Claude {
         paste_into_chat(app, cmds, s);
     } else if app.docs.writing() {
-        files_apply::docs_msg(
-            app,
-            cmds,
-            docs::Msg::Editor(editor::Msg::TypeStr(s.to_string())),
-        );
-        files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Touch));
+        files_apply::docs_msg(app, cmds, docs::Msg::editor_type_str(s.to_string()));
+        files_apply::docs_msg(app, cmds, docs::Msg::editor_touch());
     }
 }
 

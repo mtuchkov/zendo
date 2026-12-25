@@ -124,13 +124,13 @@ digraph app_top {
   "core/composer" -> "text" [label="4"];
   "core/conflicts" -> "core/shared" [label="20"];
   "core/docs" -> "core/conflicts" [label="11"];
-  "core/docs" -> "core/editor" [label="18"];
+  "core/docs" -> "core/editor" [label="21"];
   "core/docs" -> "core/find" [label="10"];
   "core/docs" -> "core/large" [label="4"];
   "core/docs" -> "core/library" [label="19"];
   "core/docs" -> "core/logs" [label="5"];
   "core/docs" -> "core/root" [label="5"];
-  "core/docs" -> "core/shared" [label="47"];
+  "core/docs" -> "core/shared" [label="62"];
   "core/docs" -> "core/tabs" [label="12"];
   "core/docs" -> "core/tree" [label="12"];
   "core/docs" -> "core/work" [label="8"];
@@ -191,7 +191,7 @@ digraph app_top {
   "core/root" -> "core/conflicts" [label="7"];
   "core/root" -> "core/copies" [label="5"];
   "core/root" -> "core/docs" [label="163"];
-  "core/root" -> "core/editor" [label="45"];
+  "core/root" -> "core/editor" [label="14"];
   "core/root" -> "core/find" [label="11"];
   "core/root" -> "core/help" [label="6"];
   "core/root" -> "core/hold" [label="1"];
@@ -286,11 +286,11 @@ digraph app_top {
   "runtime" -> "core/conflicts" [label="6"];
   "runtime" -> "core/copies" [label="6"];
   "runtime" -> "core/docs" [label="16"];
-  "runtime" -> "core/editor" [label="5"];
+  "runtime" -> "core/editor" [label="2"];
   "runtime" -> "core/find" [label="7"];
   "runtime" -> "core/fonts" [label="5"];
   "runtime" -> "core/jobs" [label="1"];
-  "runtime" -> "core/library" [label="10"];
+  "runtime" -> "core/library" [label="9"];
   "runtime" -> "core/link" [label="8"];
   "runtime" -> "core/link_open" [label="6"];
   "runtime" -> "core/look" [label="2"];
@@ -309,7 +309,7 @@ digraph app_top {
   "runtime" -> "core/terms_io" [label="4"];
   "runtime" -> "core/tips" [label="4"];
   "runtime" -> "core/transcript" [label="1"];
-  "runtime" -> "core/tree" [label="9"];
+  "runtime" -> "core/tree" [label="8"];
   "runtime" -> "core/version" [label="1"];
   "runtime" -> "core/watch_limit" [label="3"];
   "runtime" -> "core/whose" [label="3"];

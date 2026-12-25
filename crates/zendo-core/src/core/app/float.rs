@@ -6,7 +6,6 @@ use crate::core::app::{
     count, date_keys, files, files_apply, files_open, find, input, selection, steps, work, write,
 };
 use crate::core::docs;
-use crate::core::docs::editor;
 use crate::keys;
 use crate::keys::Pane;
 
@@ -24,9 +23,7 @@ pub fn open_float(app: &mut App, cmds: &mut Commands) {
     files_apply::docs_msg(
         app,
         cmds,
-        docs::Msg::Editor(editor::Msg::OpenFloat {
-            error: app.cfg.notes_off.clone(),
-        }),
+        docs::Msg::editor_open_float(app.cfg.notes_off.clone()),
     );
 }
 
@@ -35,7 +32,7 @@ pub fn open_float(app: &mut App, cmds: &mut Commands) {
 pub fn close_float(app: &mut App, cmds: &mut Commands) {
     // PROFILE-16: with the notes off, the float saves no note.
     if notes_off(app) {
-        files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::CloseFloat));
+        files_apply::docs_msg(app, cmds, docs::Msg::editor_close_float());
         return files_open::place_when_open(app, cmds);
     }
     files::save(app, cmds);
@@ -46,7 +43,7 @@ pub fn close_float(app: &mut App, cmds: &mut Commands) {
     if !app.docs.float_open() {
         return;
     }
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::CloseFloat));
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_close_float());
     // A place to open that came while the float had the view (FLOAT-3).
     files_open::place_when_open(app, cmds);
     // The new note is a recent file (FIND-6).

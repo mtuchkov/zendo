@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, info, wake};
-use zendo::core::docs::tree as core_tree;
+use zendo::core::docs;
 use zendo::core::shared::tree::View;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
@@ -384,7 +384,7 @@ fn pane_text(a: &mut App, pane: Focus) -> Vec<String> {
 async fn the_tree_draws_only_chars_of_every_font() {
     let (root, mut a) = tree_app("tree-glyphs");
     a.open_file(root.join("docs/design/a.md"));
-    a.tree(core_tree::Msg::RevealCurrent);
+    a.tree(docs::Msg::tree_reveal_current());
     for keys in ["", "v"] {
         for c in keys.chars() {
             key(&mut a, KeyCode::Char(c));
@@ -490,9 +490,9 @@ async fn the_hint_dims_the_tree() {
 #[tokio::test]
 async fn a_picked_view_is_kept_in_the_state() {
     let (root, mut a) = tree_app("tree-view-kept");
-    a.tree(core_tree::Msg::ShowView(View::Notes));
+    a.tree(docs::Msg::tree_show_view(View::Notes));
     assert_eq!(query::state(&a).tree_view, View::Notes.name());
-    a.tree(core_tree::Msg::ShowView(View::Docs));
+    a.tree(docs::Msg::tree_show_view(View::Docs));
 
     assert_eq!(query::state(&a).tree_view, View::Docs.name());
     a.settle();

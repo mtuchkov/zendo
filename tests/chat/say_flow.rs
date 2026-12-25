@@ -6,7 +6,7 @@ use std::fs;
 use std::path::Path;
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Mode};
-use zendo::core::docs::editor;
+use zendo::core::docs;
 use zendo::keys::KeyCode;
 use zendo::keys::Pane;
 
@@ -53,7 +53,7 @@ async fn say_with_a_selection_sends_the_text_around_and_takes_the_edit() {
     draw(&mut a, 160, 40);
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(query::docs(&a).mode(), Mode::Write);
-    a.editor(editor::Msg::Cursor { row: 2, col: 4 });
+    a.editor(docs::Msg::editor_cursor(2, 4));
     let right = key_of(&a, Pane::Write, "select_right");
     (0..5).for_each(|_| a.on_key(right));
     let say = key_of(&a, Pane::Write, "say");

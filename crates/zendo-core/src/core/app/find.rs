@@ -13,7 +13,6 @@ use crate::core::app::{
     note_tabs, pointer, selection, version,
 };
 use crate::core::docs::FieldAt;
-use crate::core::docs::editor;
 use crate::core::docs::find::{FromCode, Out as FindOut};
 use crate::core::screen::look;
 use crate::core::shared::find_rules::FindRules;
@@ -331,7 +330,7 @@ fn make_find_list(app: &mut App, cmds: &mut Commands) {
 /// After `?` in Notes mode: the panel closes, and the agent is asked about all notes (FIND-41).
 fn ask_all(app: &mut App, cmds: &mut Commands, q: String) {
     close_find(app, cmds);
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Mode(Mode::Read)));
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_mode(Mode::Read));
     modes::look_msg(app, cmds, look::Msg::close());
     events::agent_msg(
         app,
@@ -349,7 +348,7 @@ fn open_found(app: &mut App, cmds: &mut Commands, path: PathBuf, line: Option<us
     events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::View(None)));
     let from = jumps::here(app);
     files::open_file(app, cmds, path.clone());
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Mode(Mode::Read)));
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_mode(Mode::Read));
     app.focus = Focus::Note;
     if let Some(line) = line {
         files::when_open(app, cmds, Place::Line(line));

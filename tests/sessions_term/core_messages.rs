@@ -17,8 +17,8 @@ use std::{env, fs, slice};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedReceiver;
 use zendo::core::app::{Msg, Refusal, fit, info, new, step, sub, wake};
-use zendo::core::docs::{LibraryPlain, PlainMsg, TreePlain};
-use zendo::core::docs::{editor, library, tree as core_tree, writes};
+use zendo::core::docs::{LibraryPlain, PlainMsg};
+use zendo::core::docs::{library, tree as core_tree, writes};
 use zendo::core::screen::status;
 use zendo::core::shared::agent as zendo_agent;
 use zendo::core::shared::note::Note;
@@ -145,7 +145,7 @@ async fn the_clipboard_comes_as_a_message() {
         text: Some(text.to_string()),
         files: None,
     };
-    app.editor(editor::Msg::WriteNew);
+    app.editor(docs::Msg::editor_write_new());
     let commands = app.commands_of(
         Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)),
         at,
@@ -327,8 +327,8 @@ fn the_first_frame_does_not_wait() {
         first_frame.contains("Reading the notes") && !first_frame.contains("No notes yet"),
         "{first_frame}"
     );
-    tree_msg(&mut core, core_tree::Msg::Toggle);
-    tree_msg(&mut core, core_tree::Msg::ShowView(docs_tree::View::Notes));
+    tree_msg(&mut core, docs::Msg::tree_toggle());
+    tree_msg(&mut core, docs::Msg::tree_show_view(docs_tree::View::Notes));
     let with_tree = frame_text(&mut core, at);
     assert_eq!(
         with_tree.matches("Reading the notes").count(),
@@ -723,7 +723,7 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
         !closed.iter().any(|sub| matches!(sub, Sub::Tree(_))),
         "the tree is closed: no source"
     );
-    let mut asked = scans_of(&tree_msg(&mut core, core_tree::Msg::Toggle));
+    let mut asked = scans_of(&tree_msg(&mut core, docs::Msg::tree_toggle()));
     asked.extend(scans_of(&step::update(&mut core, Msg::Tick, later(at, 10))));
     let [scan] = &asked[..] else {
         panic!("one scan when the tree opens: {asked:?}")
@@ -769,7 +769,7 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
         2,
         "the answer of the source shows"
     );
-    tree_msg(&mut core, core_tree::Msg::Toggle);
+    tree_msg(&mut core, docs::Msg::tree_toggle());
     assert!(
         !sub::subscriptions(&core)
             .iter()
@@ -1138,10 +1138,10 @@ fn agent(core: &mut core_app::App, msg: core_agent::Msg) {
 
 /// A message of the tree to a bare core, at the time of the model, as a key or a click sends it:
 /// the commands of the step.
-fn tree_msg(core: &mut core_app::App, msg: core_tree::Msg) -> Vec<core_app::Cmd> {
+fn tree_msg(core: &mut core_app::App, msg: docs::Msg) -> Vec<core_app::Cmd> {
     let at = query::now(core);
-    let plain = TreePlain::try_from(msg).expect("a request of a test");
-    step::update(core, Msg::docs(PlainMsg::Tree(plain)), at)
+    let plain = PlainMsg::try_from(msg).expect("a request of a test");
+    step::update(core, Msg::docs(plain), at)
 }
 
 /// The documents are read again, at the time of the model: the commands of the step.
@@ -1628,7 +1628,7 @@ fn tree_on(name: &str, rel: &str) -> (PathBuf, App) {
 }
 
 fn select(a: &mut App, rel: &str) {
-    a.tree(core_tree::Msg::Reveal(PathBuf::from(rel)));
+    a.tree(docs::Msg::tree_reveal(PathBuf::from(rel)));
 }
 
 /// The notes of the library hold the note `rel`, and the status bar says no delete of it.

@@ -9,7 +9,6 @@ use crate::core::app::{
     Task, code_nav, events, files, files_apply, fit, info, input, jumps, note_tabs, steps,
     transcript_keys, version,
 };
-use crate::core::docs::editor::read;
 use crate::core::docs::link_open::{
     CodeLine, Here, Msg as LinkOpenMsg, NoLink, Out as LinkOpenOut,
 };
@@ -170,7 +169,7 @@ pub(in crate::core) fn clicked(
     rows: bool,
 ) {
     events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Unselect));
-    files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Unselect));
+    files_apply::docs_msg(app, cmds, docs::Msg::read_unselect());
     if rows {
         events::agent_msg(
             app,

@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use zendo::core::agent;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Msg};
-use zendo::core::docs::editor::read;
+use zendo::core::docs;
 use zendo::core::shared::read_place;
 use zendo::keys::KeyCode;
 use zendo::runtime::platform::Driver;
@@ -61,7 +61,7 @@ fn place_on(a: &mut Driver, text: &str) {
     let col = shown.text[row]
         .find(text)
         .map_or(0, |b| shown.text[row][..b].chars().count());
-    a.reader(read::Msg::Place { row, col });
+    a.reader(docs::Msg::read_place(row, col));
 }
 
 // FILES-22, DOC-10 (D19-1): a code file scrolled far down numbers each line on its first row with

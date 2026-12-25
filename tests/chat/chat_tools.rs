@@ -9,7 +9,7 @@ use std::fs;
 use std::path::Path;
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Item, info};
-use zendo::core::docs::editor;
+use zendo::core::docs;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
 use zendo::runtime::platform::Driver as App;
@@ -363,7 +363,7 @@ async fn a_new_note_keeps_its_choice_after_its_first_save() {
     let root = repo("tools-new-note", &files());
     let mut a = chat(&root);
     a.focus_on(Focus::Note);
-    a.editor(editor::Msg::WriteNew);
+    a.editor(docs::Msg::editor_write_new());
     typ(&mut a, "A new idea");
     select_open_document(&mut a);
     a.save();

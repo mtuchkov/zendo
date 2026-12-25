@@ -4,7 +4,7 @@ use crate::core::agent::NamesOut;
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{Commands, Mode, Own, Task, files_apply, step, tree as app_tree};
-use crate::core::docs::{editor, library, tree as core_tree, work};
+use crate::core::docs::{library, work};
 use crate::core::times;
 use crate::core::{app, docs};
 use std::mem;
@@ -65,26 +65,11 @@ fn the_root_does_what_the_docs_group_tells() {
     files_apply::docs_msg(
         &mut app,
         &mut cmds,
-        docs::Msg::Editor(editor::Msg::StartOn {
-            text: "x".into(),
-            path: path.clone(),
-        }),
+        docs::Msg::editor_start_on("x".into(), path.clone()),
     );
-    files_apply::docs_msg(
-        &mut app,
-        &mut cmds,
-        docs::Msg::Editor(editor::Msg::Mode(Mode::Write)),
-    );
-    files_apply::docs_msg(
-        &mut app,
-        &mut cmds,
-        docs::Msg::Editor(editor::Msg::Saved { path: path.clone() }),
-    );
-    files_apply::docs_msg(
-        &mut app,
-        &mut cmds,
-        docs::Msg::Editor(editor::Msg::NotWritten(path)),
-    );
+    files_apply::docs_msg(&mut app, &mut cmds, docs::Msg::editor_mode(Mode::Write));
+    files_apply::docs_msg(&mut app, &mut cmds, docs::Msg::editor_saved(path.clone()));
+    files_apply::docs_msg(&mut app, &mut cmds, docs::Msg::editor_not_written(path));
     assert!(app.docs.edit_dirty(), "the text is not saved");
 }
 
@@ -156,10 +141,7 @@ fn the_delta_reads_main_for_the_main_base() {
     app_tree::tree(
         &mut app,
         &mut cmds,
-        core_tree::Msg::SetBase {
-            dir: ".worktrees/1".into(),
-            name: "topic".into(),
-        },
+        docs::Msg::tree_set_base(".worktrees/1".into(), "topic".into()),
     );
     work(&mut app, &mut cmds, docs::Msg::work_toggle());
     let asks = |app: &mut App, cmds: &mut Commands| {

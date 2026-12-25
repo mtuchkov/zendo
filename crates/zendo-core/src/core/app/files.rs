@@ -7,9 +7,6 @@ use crate::core::app::{
     library as app_library, modes, note_tabs, steps, undo, version, work, write_large,
 };
 use crate::core::docs::editor;
-use crate::core::docs::editor::read;
-#[cfg(test)]
-use crate::core::docs::library as core_library;
 use crate::core::screen::look;
 #[cfg(test)]
 use crate::core::shared::Ticket;
@@ -44,14 +41,7 @@ pub(in crate::core) fn notes_loaded(
     files_apply::docs_msg(
         app,
         cmds,
-        docs::Msg::Library(core_library::Msg::Loaded {
-            ticket,
-            notes,
-            gone: gone.to_vec(),
-            waiting: busy.clone(),
-            busy,
-            held: None,
-        }),
+        docs::Msg::library_loaded(ticket, notes, gone.to_vec(), busy.clone(), busy, None),
     );
 }
 
@@ -75,7 +65,7 @@ pub fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
     steps::drop_step_read(app, cmds);
     events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Unpin));
     if new {
-        files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::StartNew));
+        files_apply::docs_msg(app, cmds, docs::Msg::editor_start_new());
     } else if let Some(n) = info::note_facts(app) {
         // Write mode goes on from the text that read mode shows (DOC-1): the text that the note
         // pane holds stays in its editor, with no copy (BUDGET-1).
@@ -87,22 +77,19 @@ pub fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
                 .to_string()
         };
         let start = if held {
-            editor::Msg::StartHeld
+            docs::Msg::editor_start_held()
         } else {
-            editor::Msg::StartOn {
-                text: text(),
-                path: n.path.to_path_buf(),
-            }
+            docs::Msg::editor_start_on(text(), n.path.to_path_buf())
         };
-        files_apply::docs_msg(app, cmds, docs::Msg::Editor(start));
+        files_apply::docs_msg(app, cmds, start);
         undo::resume_log(app, cmds);
         cursor_map::cursor_to_editor(app, cmds);
-        files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::KeepScreenRow));
+        files_apply::docs_msg(app, cmds, docs::Msg::read_keep_screen_row());
     } else {
         return start_write(app, cmds, true);
     }
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::NotSaved));
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Mode(Mode::Write)));
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_not_saved());
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_mode(Mode::Write));
     app.focus = Focus::Note;
 }
 
@@ -119,9 +106,7 @@ pub(in crate::core) fn write_note(app: &mut App, cmds: &mut Commands) {
         return;
     }
     // The text is made once, and each part that keeps it shares it (BUDGET-1).
-    let outs = app
-        .docs
-        .update(docs::Msg::Editor(editor::Msg::SaveText), app.now);
+    let outs = app.docs.update(docs::Msg::editor_save_text(), app.now);
     let Some((body, whole)) = outs.into_iter().find_map(|out| {
         if let docs::Out::Editor(editor::Out::SaveText(saved)) = out {
             Some(saved)
@@ -150,17 +135,9 @@ pub(in crate::core) fn write_note(app: &mut App, cmds: &mut Commands) {
     };
     // The model takes the text as saved now: the loglet of the document has it as the text
     // on disk (UNDO-16), and a write that fails comes back as a message.
-    files_apply::docs_msg(
-        app,
-        cmds,
-        docs::Msg::Editor(editor::Msg::Flush { text, whole }),
-    );
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_flush(text, whole));
     undo::keep_log(app, cmds, &path);
-    files_apply::docs_msg(
-        app,
-        cmds,
-        docs::Msg::Editor(editor::Msg::Saved { path: path.clone() }),
-    );
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_saved(path.clone()));
     // A new note does not take a file that is there (NOTE-35).
     files_apply::docs_msg(
         app,
@@ -199,10 +176,7 @@ pub(in crate::core) fn change_doc(app: &mut App, cmds: &mut Commands, path: Path
     files_apply::docs_msg(
         app,
         cmds,
-        docs::Msg::Editor(editor::Msg::External {
-            path: path.clone(),
-            text: body.trim_end_matches('\n').to_string(),
-        }),
+        docs::Msg::editor_external(path.clone(), body.trim_end_matches('\n').to_string()),
     );
     write_doc(app, cmds, path, body);
 }
@@ -210,16 +184,16 @@ pub(in crate::core) fn change_doc(app: &mut App, cmds: &mut Commands, path: Path
 /// A place opens, or the tab changes: the editor in front ends its write mode as `done` ends it
 /// (`finish_write`, NAV-2, TABS-16).
 pub(in crate::core) fn finish_writing(app: &mut App, cmds: &mut Commands) {
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Finish));
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_finish());
 }
 
 pub fn finish_write(app: &mut App, cmds: &mut Commands) {
     save(app, cmds);
     work::ask_for_meta(app, cmds);
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Mode(Mode::Read)));
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_mode(Mode::Read));
     // The read cursor on the char of the write cursor, at the same height on the screen.
     cursor_map::cursor_to_read(app, cmds);
-    files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::KeepScreenRow));
+    files_apply::docs_msg(app, cmds, docs::Msg::read_keep_screen_row());
 }
 
 /// Ask for a look at the disk now: an event of the user needs the facts of this moment. The
@@ -275,14 +249,14 @@ fn before_look(app: &mut App, cmds: &mut Commands) {
 /// A file opens: the text of write mode is saved, and write mode ends (DOC-12).
 pub(in crate::core) fn leave_write(app: &mut App, cmds: &mut Commands) {
     save(app, cmds);
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Mode(Mode::Read)));
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_mode(Mode::Read));
 }
 
 /// Open any file of the repo, in the version of the active agent session (FILES-42).
 pub fn open_file(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     steps::drop_step_read(app, cmds);
     // The editor in front ends its write mode, after a save (`leave_write`).
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Leave));
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_leave());
     // A file that opens closes the theme picker; the theme that shows stays, not saved. It closes
     // first: the open asks for the wrap of the screen without it (DOC-14).
     modes::look_msg(app, cmds, look::Msg::close());

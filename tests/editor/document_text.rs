@@ -10,7 +10,6 @@ use std::time::{Duration, Instant};
 use std::{array, fs, iter};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, Msg, fit, info, wake};
-use zendo::core::docs::editor::{Msg as EditorMsg, read};
 use zendo::core::docs::{editor, library};
 use zendo::core::screen::status;
 use zendo::core::shared::read_place;
@@ -297,7 +296,7 @@ async fn two_floats_opened_at_one_time_show_their_own_text() {
         let opened = query::docs(a).float_opened();
         typ(a, typed);
         let screen = draw(a, 80, 30).join("\n");
-        a.editor(EditorMsg::CloseFloat);
+        a.editor(docs::Msg::editor_close_float());
         (screen, opened)
     };
     let (screen, first) = float(&mut a, "AAAA");
@@ -452,7 +451,7 @@ async fn the_cursor_stays_on_its_symbol_after_a_resize() {
         .expect("the paragraph");
     let row = first + 2;
     let col = shown[row].find("w").expect("a word in the third row") + 1;
-    a.reader(read::Msg::Place { row, col });
+    a.reader(docs::Msg::read_place(row, col));
     let symbol = |a: &Driver| {
         let (row, col) = (
             query::docs(a).read_cursor().0,
@@ -504,7 +503,7 @@ async fn esc_after_an_edit_keeps_the_place_of_write_mode() {
         .iter()
         .position(|row| row.starts_with("first"))
         .unwrap();
-    a.reader(read::Msg::Place { row: first, col: 2 });
+    a.reader(docs::Msg::read_place(first, 2));
     key(&mut a, KeyCode::Char('i'));
     (0..4).for_each(|_| key(&mut a, KeyCode::Down));
     key(&mut a, KeyCode::Home);
@@ -539,12 +538,9 @@ async fn the_selection_and_the_head_keep_their_places_after_a_resize() {
         .iter()
         .position(|row| row.starts_with("w0 "))
         .unwrap();
-    a.reader(read::Msg::Place { row: first, col: 4 });
-    a.reader(read::Msg::Select);
-    a.reader(read::Msg::Place {
-        row: first + 2,
-        col: 6,
-    });
+    a.reader(docs::Msg::read_place(first, 4));
+    a.reader(docs::Msg::read_select());
+    a.reader(docs::Msg::read_place(first + 2, 6));
     let words = |a: &Driver| {
         query::docs(a)
             .read_selection_in(&rows(a))
@@ -558,8 +554,8 @@ async fn the_selection_and_the_head_keep_their_places_after_a_resize() {
         height: 40,
     });
     assert_eq!(words(&a), selected, "the same text is selected");
-    a.reader(read::Msg::Unselect);
-    a.reader(read::Msg::Place { row: 0, col: 0 });
+    a.reader(docs::Msg::read_unselect());
+    a.reader(docs::Msg::read_place(0, 0));
     a.send(Msg::Resize {
         width: 100,
         height: 40,
@@ -569,11 +565,8 @@ async fn the_selection_and_the_head_keep_their_places_after_a_resize() {
         0,
         "the cursor on the title stays on it"
     );
-    a.reader(read::Msg::Select);
-    a.reader(read::Msg::Place {
-        row: first + 1,
-        col: 2,
-    });
+    a.reader(docs::Msg::read_select());
+    a.reader(docs::Msg::read_place(first + 1, 2));
     a.send(Msg::Resize {
         width: 60,
         height: 40,
@@ -606,9 +599,9 @@ async fn a_placement_on_the_old_position_is_a_move() {
         .iter()
         .position(|row| row.starts_with("short"))
         .unwrap();
-    a.reader(read::Msg::Place { row: short, col: 2 });
+    a.reader(docs::Msg::read_place(short, 2));
     key(&mut a, KeyCode::Char('i'));
-    a.editor(EditorMsg::Cursor { row: 2, col: 3 });
+    a.editor(docs::Msg::editor_cursor(2, 3));
     key(&mut a, KeyCode::Enter);
     typ(&mut a, "ccc");
     let line = query::docs(&a)
@@ -616,7 +609,7 @@ async fn a_placement_on_the_old_position_is_a_move() {
         .iter()
         .position(|line| line == "short")
         .unwrap();
-    a.editor(EditorMsg::Cursor { row: line, col: 2 });
+    a.editor(docs::Msg::editor_cursor(line, 2));
     key(&mut a, KeyCode::Esc);
     let row = query::docs(&a).read_cursor().0;
     assert!(
@@ -652,7 +645,7 @@ async fn the_cursor_keeps_its_word_when_the_chat_opens() {
         .collect::<String>()
         .find("w42 ")
         .unwrap();
-    a.reader(read::Msg::Place { row, col });
+    a.reader(docs::Msg::read_place(row, col));
     let word = |a: &Driver| {
         rows(a)[query::docs(a).read_cursor().0]
             .chars()
@@ -691,10 +684,10 @@ async fn an_ended_selection_stays_ended_when_the_chat_opens() {
         (row, rows(a)[row].find(&format!("{word} ")).unwrap())
     };
     let (row, col) = at(&a, "w30");
-    a.reader(read::Msg::Place { row, col });
-    a.reader(read::Msg::Select);
+    a.reader(docs::Msg::read_place(row, col));
+    a.reader(docs::Msg::read_select());
     let (row, col) = at(&a, "w42");
-    a.reader(read::Msg::Place { row, col });
+    a.reader(docs::Msg::read_place(row, col));
     key(&mut a, KeyCode::Char('+'));
     assert_eq!(query::docs(&a).read_anchor(), None, "the selection ended");
     let word = rows(&a)[query::docs(&a).read_cursor().0]
@@ -735,7 +728,7 @@ async fn the_left_place_is_a_place_in_the_text() {
             .position(|row| row.contains("w42 "))
             .unwrap();
         let col = rows(&a)[row].find("w42 ").unwrap();
-        a.reader(read::Msg::Place { row, col });
+        a.reader(docs::Msg::read_place(row, col));
         a.tick();
         a.tick();
         assert_eq!(word(&a), "w42");
@@ -779,7 +772,7 @@ async fn the_left_place_keeps_the_screen_row_the_head_and_its_document() {
         ("w300".to_string(), left),
         "the word on the same row of the screen"
     );
-    a.reader(read::Msg::Place { row: 0, col: 0 });
+    a.reader(docs::Msg::read_place(0, 0));
     (0..2).for_each(|_| a.tick());
     a.quit();
     assert!(a.settle_quit());
@@ -793,7 +786,7 @@ async fn the_left_place_keeps_the_screen_row_the_head_and_its_document() {
         .iter()
         .position(|row| row.contains("w300 "))
         .unwrap();
-    a.reader(read::Msg::Place { row, col: 0 });
+    a.reader(docs::Msg::read_place(row, 0));
     (0..2).for_each(|_| a.tick());
     a.open_file(root.join(B));
     a.quit();
@@ -831,8 +824,8 @@ fn quit_on_w300_near_the_top(root: &Path) -> usize {
         .position(|row| row.contains("w300 "))
         .unwrap();
     let col = rows(&a)[row].find("w300 ").unwrap();
-    a.reader(read::Msg::Jump(row));
-    a.reader(read::Msg::Place { row, col });
+    a.reader(docs::Msg::read_jump(row));
+    a.reader(docs::Msg::read_place(row, col));
     (0..2).for_each(|_| a.tick());
     assert!(
         screen_row(&a) < 10,
@@ -860,7 +853,7 @@ async fn a_new_text_keeps_the_cursor_on_its_line() {
     a.open_file(root.join(A));
     a.focus_on(Focus::Note);
     let row = rows(&a).iter().position(|row| row == "gamma").unwrap();
-    a.reader(read::Msg::Place { row, col: 2 });
+    a.reader(docs::Msg::read_place(row, 2));
     a.send(Msg::Tick);
     changed_on_disk(
         &mut a,
@@ -898,7 +891,7 @@ async fn a_cursor_on_a_bullet_keeps_it_after_a_resize() {
         .iter()
         .position(|row| row.contains("second"))
         .unwrap();
-    a.reader(read::Msg::Place { row, col: 0 });
+    a.reader(docs::Msg::read_place(row, 0));
     a.send(Msg::Tick);
     a.send(Msg::Resize {
         width: 60,
@@ -927,10 +920,7 @@ async fn a_cursor_on_the_indent_of_a_wrapped_item_keeps_its_word() {
     a.open_file(root.join(A));
     a.focus_on(Focus::Note);
     let first = rows(&a).iter().position(|row| row.contains("i0 ")).unwrap();
-    a.reader(read::Msg::Place {
-        row: first + 1,
-        col: 0,
-    });
+    a.reader(docs::Msg::read_place(first + 1, 0));
     a.send(Msg::Tick);
     let next = |a: &Driver| {
         rows(a)[query::docs(a).read_cursor().0]
@@ -970,13 +960,13 @@ async fn the_other_end_on_a_bullet_goes_with_its_item() {
         .iter()
         .position(|row| row.contains("second"))
         .unwrap();
-    a.reader(read::Msg::Place { row: item, col: 0 });
-    a.reader(read::Msg::Select);
+    a.reader(docs::Msg::read_place(item, 0));
+    a.reader(docs::Msg::read_select());
     let after = rows(&a)
         .iter()
         .position(|row| row.starts_with("after"))
         .unwrap();
-    a.reader(read::Msg::Place { row: after, col: 4 });
+    a.reader(docs::Msg::read_place(after, 4));
     a.send(Msg::Tick);
     changed_on_disk(
         &mut a,
@@ -1030,7 +1020,7 @@ async fn the_cursor_on_a_bar_of_code_keeps_it_in_write_mode() {
         )
     });
     let col = rows(&a)[row].chars().position(|c| c == '│').unwrap();
-    a.reader(read::Msg::Place { row, col });
+    a.reader(docs::Msg::read_place(row, col));
     key(&mut a, KeyCode::Char('i'));
     let ((row, col), lines) = (query::docs(&a).edit_cursor(), query::docs(&a).edit_lines());
     assert_eq!(
@@ -2275,7 +2265,7 @@ fn write_mode_on(name: &str, body: &str, row: usize) -> (PathBuf, Driver) {
     a.tick();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(EditorMsg::Cursor { row, col: 0 });
+    a.editor(docs::Msg::editor_cursor(row, 0));
     draw(&mut a, 80, 50);
     (root, a)
 }
@@ -2394,7 +2384,7 @@ async fn a_jump_after_a_fence_at_the_top_shows_the_rows_of_the_whole() {
     typ(&mut a, "```");
     draw(&mut a, 80, 50);
     let last = query::docs(&a).edit_lines().len() - 1;
-    a.editor(EditorMsg::Cursor { row: last, col: 0 });
+    a.editor(docs::Msg::editor_cursor(last, 0));
     write_screen_is_whole(&mut a, "after the jump");
     let _ = fs::remove_dir_all(&root);
 }
@@ -2425,7 +2415,7 @@ async fn esc_after_an_edit_of_a_long_code_file_renders_the_window() {
     draw(&mut a, 80, 50);
     for typed in ["x", "{"] {
         key(&mut a, KeyCode::Char('i'));
-        a.editor(EditorMsg::Cursor { row: 2, col: 0 });
+        a.editor(docs::Msg::editor_cursor(2, 0));
         typ(&mut a, typed);
         draw(&mut a, 80, 50);
         let renders = query::docs(&a).renders();
@@ -2778,7 +2768,7 @@ async fn an_edit_far_below_a_fence_renders_only_its_window() {
     typ(&mut a, "```");
     draw(&mut a, 80, 50);
     let before = query::docs(&a).renders();
-    a.editor(EditorMsg::Cursor { row: 8000, col: 0 });
+    a.editor(docs::Msg::editor_cursor(8000, 0));
     draw(&mut a, 80, 50);
     typ(&mut a, "y");
     let made = query::docs(&a).renders() - before;

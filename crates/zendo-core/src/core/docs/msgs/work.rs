@@ -1,7 +1,7 @@
 //! The messages of the work that the root and the runtime send, built here so that they
 //! name no message of a child of the group (COMP-5, step S6). Each one is written by hand: the
 //! graph of the app sees a function as an item, not one that a macro writes.
-use super::Msg;
+use crate::core::docs::Msg;
 use crate::core::docs::work;
 use std::path::PathBuf;
 
@@ -99,7 +99,7 @@ impl Msg {
 
     /// The heads of the notes show these recaps, each a text at a width: the model lays the rows of
     /// each that it has not laid (S81-121).
-    pub fn work_lay_recaps(n: Vec<(String, usize)>) -> Msg {
-        Msg::Work(work::Msg::LayRecaps(n))
+    pub fn work_lay_recaps(wanted: Vec<(String, usize)>) -> Msg {
+        Msg::Work(work::Msg::LayRecaps(wanted))
     }
 }

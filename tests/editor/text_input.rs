@@ -6,8 +6,7 @@ use std::fs;
 use std::path::PathBuf;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, overlays};
-use zendo::core::docs::editor::read;
-use zendo::core::docs::{editor, library};
+use zendo::core::docs;
 use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::keys::{Keymap, Pane};
@@ -39,10 +38,7 @@ fn writing(name: &str) -> (PathBuf, App) {
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     assert_eq!(query::docs(&a).mode(), Mode::Write);
-    a.editor(editor::Msg::Cursor {
-        row: usize::MAX,
-        col: usize::MAX,
-    });
+    a.editor(docs::Msg::editor_cursor(usize::MAX, usize::MAX));
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Enter);
     (root, a)
@@ -213,11 +209,7 @@ async fn the_find_field_is_a_text_box() {
 fn a_file_name_takes_a_paste_in_one_line() {
     let root = repo("text-prompt", &files());
     let mut a = app(&root);
-    a.files(library::Msg::NewFile {
-        folder: false,
-        works: false,
-        at: String::new(),
-    });
+    a.files(docs::Msg::library_new_file(false, false, String::new()));
     typ(&mut a, "docs/");
     a.on_paste("idea\nnotes".into());
     press(&mut a, KeyCode::Left, KeyModifiers::ALT);
@@ -346,7 +338,7 @@ fn a_click_on_a_task_box_in_write_mode() {
         .iter()
         .position(|r| r.starts_with("intro"))
         .unwrap();
-    a.reader(read::Msg::Place { row: at, col: 0 });
+    a.reader(docs::Msg::read_place(at, 0));
     key(&mut a, KeyCode::Char('i'));
     let screen = draw(&mut a, 120, 30);
     let (x, y) = find_on(&screen, '☐');
@@ -389,7 +381,7 @@ fn a_click_on_a_later_row_of_a_long_task_is_no_click_on_its_box() {
         .iter()
         .position(|r| r.starts_with("end"))
         .unwrap();
-    a.reader(read::Msg::Place { row: at, col: 0 });
+    a.reader(docs::Msg::read_place(at, 0));
     key(&mut a, KeyCode::Char('i'));
     let screen = draw(&mut a, 120, 30);
     let y = screen

@@ -36,7 +36,7 @@ pub(in crate::core) fn date_key(
         _ => false,
     };
     if took && pane == Pane::Write {
-        files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Touch));
+        files_apply::docs_msg(app, cmds, docs::Msg::editor_touch());
     }
     took
 }

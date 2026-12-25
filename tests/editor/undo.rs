@@ -6,7 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, overlays};
-use zendo::core::docs::editor;
+use zendo::core::docs;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::keys::{Keymap, Pane};
 use zendo::runtime::platform::Driver as App;
@@ -27,10 +27,7 @@ fn writing(root: &Path) -> App {
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     assert_eq!(query::docs(&a).mode(), Mode::Write);
-    a.editor(editor::Msg::Cursor {
-        row: usize::MAX,
-        col: usize::MAX,
-    });
+    a.editor(docs::Msg::editor_cursor(usize::MAX, usize::MAX));
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Enter);
     a

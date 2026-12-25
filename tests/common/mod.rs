@@ -9,6 +9,7 @@ pub mod waits;
 
 use waits::WITHIN;
 use zendo::core::agent::TranscriptMsg;
+use zendo::core::docs;
 use zendo::core::shared::disk::Seen;
 use zendo::core::shared::read_place;
 
@@ -21,7 +22,7 @@ use std::time::{Duration, Instant};
 use std::{env, fs};
 use zendo::core::app::query;
 use zendo::core::app::{Config, Focus, sub, wake};
-use zendo::core::docs::{editor, library, tree};
+use zendo::core::docs::{editor, library};
 use zendo::core::shared::state;
 use zendo::core::shared::tree::View as TreeView;
 use zendo::core::{app as core_app, ui};
@@ -274,8 +275,8 @@ pub fn file_act(app: &mut App, rel: impl Into<PathBuf>, what: char) {
         } else {
             TreeView::Text
         };
-        app.tree(tree::Msg::ShowView(view));
-        app.tree(tree::Msg::ScanAgain);
+        app.tree(docs::Msg::tree_show_view(view));
+        app.tree(docs::Msg::tree_scan_again());
         app.settle();
         assert!(selects(app, &rel), "the tree selects {}", rel.display());
     }
@@ -286,7 +287,7 @@ pub fn file_act(app: &mut App, rel: impl Into<PathBuf>, what: char) {
 /// Whether the tree, with the focus, selects the file `rel` that it reveals.
 fn selects(app: &mut App, rel: &Path) -> bool {
     app.focus_on(Focus::Tree);
-    app.tree(tree::Msg::Reveal(rel.to_path_buf()));
+    app.tree(docs::Msg::tree_reveal(rel.to_path_buf()));
     query::docs(app).tree_view().file.as_deref() == Some(rel)
 }
 

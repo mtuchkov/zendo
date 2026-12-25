@@ -15,10 +15,9 @@ use zendo::core::app as core_app;
 use zendo::core::app::note_tabs::colors;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, info, note_tabs, overlays};
-use zendo::core::docs::editor::read;
+use zendo::core::docs;
 use zendo::core::docs::tabs::saved as tabs_saved;
 use zendo::core::docs::tabs::whose::Whose;
-use zendo::core::docs::{editor, library, tree};
 use zendo::core::shared::read_place;
 use zendo::core::shared::state::LastDoc;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
@@ -400,7 +399,7 @@ async fn an_empty_new_note_does_not_hold_the_tab() {
     let root = d.join("repo");
     let mut a = on_a(&root);
     ctrl_click(&mut a, "docs/b.md", 2);
-    a.editor(editor::Msg::WriteNew);
+    a.editor(docs::Msg::editor_write_new());
     typ(&mut a, "x");
     key(&mut a, KeyCode::Backspace);
     alt(&mut a, ',');
@@ -775,14 +774,14 @@ async fn find_keeps_its_line_in_the_tab_that_holds_the_document() {
     alt(&mut a, ',');
     // As find opens a result: the file, then the row of its line.
     a.open_file(root.join("docs/b.md"));
-    a.reader(read::Msg::Jump(60));
+    a.reader(docs::Msg::read_jump(60));
     a.tick();
     assert_eq!(tabs(&a).1, 1);
     assert_eq!(query::docs(&a).read_cursor().0, 60, "the line of find");
     // A result on the first line.
     alt(&mut a, ',');
     a.open_file(root.join("docs/b.md"));
-    a.reader(read::Msg::Jump(0));
+    a.reader(docs::Msg::read_jump(0));
     a.tick();
     assert_eq!(
         (tabs(&a).1, query::docs(&a).read_cursor().0),
@@ -1302,7 +1301,7 @@ async fn a_note_shown_as_it_is_from_another_checkout_has_the_danger_color() {
     let mut a = on_a(&root);
     let theme = *info::theme(&a);
     let note = root.join(".worktrees/1/docs/notes/spec.md");
-    a.files(library::Msg::KeepAsIs(note.clone()));
+    a.files(docs::Msg::library_keep_as_is(note.clone()));
     a.open_file(note);
     a.tick();
     assert!(
@@ -1396,7 +1395,7 @@ async fn a_rule_of_git_that_goes_takes_the_foreign_color_away() {
     a.tick();
     fs::write(root.join(".gitignore"), "*.gen.md\n").unwrap();
     let walks = query::docs(&a).tree_view().walks;
-    a.tree(tree::Msg::ScanAgain);
+    a.tree(docs::Msg::tree_scan_again());
     a.tick();
     assert!(query::docs(&a).tree_view().walks > walks, "the walk came");
     assert_eq!(

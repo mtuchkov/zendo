@@ -12,7 +12,7 @@ use zendo::core::app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, note_tabs};
 use zendo::core::codenav::State;
-use zendo::core::docs::tree;
+use zendo::core::docs;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver as App;
 
@@ -230,7 +230,7 @@ async fn an_open_from_the_tree_or_find_is_a_move() {
     a.toggle_tree();
     a.focus_on(Focus::Tree);
     draw(&mut a, 120, 30);
-    a.tree(tree::Msg::Reveal(PathBuf::from("docs/b.md")));
+    a.tree(docs::Msg::tree_reveal(PathBuf::from("docs/b.md")));
     key(&mut a, KeyCode::Enter);
     shows(&mut a, &root, "docs/b.md").await;
     for _ in 0..3 {
@@ -368,7 +368,7 @@ async fn an_open_from_the_notes_list_is_a_move() {
     let left = read_cursor(&mut a);
     key(&mut a, KeyCode::Char('o'));
     draw(&mut a, 120, 30);
-    a.tree(tree::Msg::Reveal(PathBuf::from("notes/a.md")));
+    a.tree(docs::Msg::tree_reveal(PathBuf::from("notes/a.md")));
     key(&mut a, KeyCode::Enter);
     shows(&mut a, &root, "notes/a.md").await;
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);

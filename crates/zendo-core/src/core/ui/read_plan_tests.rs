@@ -5,7 +5,6 @@ use crate::core::app::new::tests;
 use crate::core::app::new::tests::state_in;
 use crate::core::app::query;
 use crate::core::app::{Cmd, Focus, Msg, fit, info, step};
-use crate::core::docs::editor::Msg as EditorMsg;
 use crate::core::docs::library;
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::screen::pointer;
@@ -155,12 +154,9 @@ fn the_head_has_the_tags_of_a_new_text_before_the_model_takes_it() {
     let shown = screen(&mut app, (80, 30)).join("\n");
     assert!(shown.contains("#alpha"), "{shown}");
     // The head as the fit of the model asks for it, after the new text and before the model.
-    let hold = EditorMsg::Hold {
-        path: PathBuf::from(A),
-        text: "# Idea\n\nBBBB #bravo".into(),
-    };
+    let hold = docs::Msg::editor_hold(PathBuf::from(A), "# Idea\n\nBBBB #bravo".into());
     let now = query::now(&app);
-    drop(tests::docs_in(&mut app).update(docs::Msg::Editor(hold), now));
+    drop(tests::docs_in(&mut app).update(hold, now));
     let head = head_now(&app);
     assert!(
         head.contains("#bravo") && !head.contains("#alpha"),
@@ -183,12 +179,9 @@ fn two_apps_have_the_tags_of_their_own_text_before_the_model_takes_it() {
         );
         screen(&mut app, (80, 30));
         // The head as the fit of the model asks for it, after the edit and before the model.
-        let edit = EditorMsg::Line {
-            row: 2,
-            text: line.to_string(),
-        };
+        let edit = docs::Msg::editor_line(2, line.to_string());
         let now = query::now(&app);
-        drop(tests::docs_in(&mut app).update(docs::Msg::Editor(edit), now));
+        drop(tests::docs_in(&mut app).update(edit, now));
         let head = head_now(&app);
         (app, head)
     };

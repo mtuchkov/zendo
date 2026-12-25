@@ -9,7 +9,7 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Item, Mode, note_tabs};
-use zendo::core::docs::editor;
+use zendo::core::docs;
 use zendo::keys::KeyCode;
 use zendo::runtime::platform::Driver as App;
 use zendo::setup::state::load as load_state;
@@ -63,7 +63,7 @@ async fn asks_and_types(a: &mut App, go: &Path, question: &str) {
     draw(a, 160, 40);
     key(a, KeyCode::Char('i'));
     assert_eq!(query::docs(a).mode(), Mode::Write);
-    a.editor(editor::Msg::Cursor { row: 4, col: 14 });
+    a.editor(docs::Msg::editor_cursor(4, 14));
     typ(a, " unsaved");
     assert_eq!(text(a), "# Flow\n\n- first\n\nThe paragraph. unsaved");
     fs::write(go, "").unwrap();
@@ -137,7 +137,7 @@ async fn an_edit_of_another_session_merges_with_unsaved_text() {
     a.focus_on(Focus::Note);
     draw(&mut a, 160, 40);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(editor::Msg::Cursor { row: 4, col: 14 });
+    a.editor(docs::Msg::editor_cursor(4, 14));
     typ(&mut a, " unsaved");
     fs::write(&go, "").unwrap();
     until(
@@ -203,7 +203,7 @@ async fn the_edit_reaches_write_mode_before_the_turn_ends() {
     a.focus_on(Focus::Note);
     draw(&mut a, 160, 40);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(editor::Msg::Cursor { row: 4, col: 14 });
+    a.editor(docs::Msg::editor_cursor(4, 14));
     typ(&mut a, " unsaved");
     fs::write(&go, "").unwrap();
     until(&mut a, "the edit of the agent in write mode", |a| {
@@ -334,7 +334,7 @@ async fn an_agent_rename_takes_the_undo_history_along() {
     a.focus_on(Focus::Note);
     draw(&mut a, 160, 40);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(editor::Msg::Cursor { row: 4, col: 14 });
+    a.editor(docs::Msg::editor_cursor(4, 14));
     typ(&mut a, " X");
     a.save();
     a.focus_on(Focus::Claude);
@@ -380,7 +380,7 @@ async fn at_the_gate(a: &mut App, question: &str) {
     draw(a, 160, 40);
     key(a, KeyCode::Char('i'));
     assert_eq!(query::docs(a).mode(), Mode::Write);
-    a.editor(editor::Msg::Cursor { row: 4, col: 14 });
+    a.editor(docs::Msg::editor_cursor(4, 14));
     typ(a, " unsaved");
 }
 
@@ -401,7 +401,7 @@ async fn the_watch_brings_a_change_from_outside_into_unsaved_text() {
     a.focus_on(Focus::Note);
     draw(&mut a, 160, 40);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(editor::Msg::Cursor { row: 4, col: 14 });
+    a.editor(docs::Msg::editor_cursor(4, 14));
     typ(&mut a, " unsaved");
     fs::write(
         root.join(NOTE),
@@ -462,7 +462,7 @@ async fn an_agent_edit_that_meets_unsaved_text_keeps_both_and_asks() {
     a.focus_on(Focus::Note);
     draw(&mut a, 160, 40);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(editor::Msg::Cursor { row: 2, col: 7 });
+    a.editor(docs::Msg::editor_cursor(2, 7));
     typ(&mut a, " mine");
     assert_eq!(text(&a), "# Flow\n\n- first mine\n\nThe paragraph.");
     fs::write(&go, "").unwrap();

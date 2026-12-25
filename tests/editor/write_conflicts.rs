@@ -15,7 +15,7 @@ use std::time::Duration;
 use zendo::core::app::query;
 use zendo::core::app::wake::SAVING_AFTER;
 use zendo::core::app::{FileOp, Focus, Mode};
-use zendo::core::docs::{editor, writes};
+use zendo::core::docs::writes;
 use zendo::core::{app as core_app, docs};
 use zendo::keys;
 use zendo::keys::{KeyCode, KeyEvent};
@@ -45,7 +45,7 @@ fn writes_first_line(root: &Path) -> App {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(query::docs(&a).mode(), Mode::Write);
-    a.editor(editor::Msg::Cursor { row: 0, col: 3 });
+    a.editor(docs::Msg::editor_cursor(0, 3));
     typ(&mut a, " mine");
     a
 }
@@ -113,7 +113,7 @@ async fn no_write_while_a_backup_waits() {
         !screen(&mut a).contains("two versions"),
         "esc decides later"
     );
-    a.editor(editor::Msg::Cursor { row: 2, col: 5 });
+    a.editor(docs::Msg::editor_cursor(2, 5));
     typ(&mut a, " word");
     a.save();
     assert_eq!(
@@ -339,7 +339,7 @@ async fn keep_the_file_keeps_it_and_the_edits_since_the_question() {
     let mut a = conflict(&root);
     let path = root.join(A);
     key(&mut a, KeyCode::Esc);
-    a.editor(editor::Msg::Cursor { row: 2, col: 5 });
+    a.editor(docs::Msg::editor_cursor(2, 5));
     typ(&mut a, " word");
     a.save();
     std_fs::remove_file(backup(&path)).unwrap();
@@ -370,7 +370,7 @@ async fn equal_files_keep_the_edits_since_the_question() {
     let mut a = conflict(&root);
     let path = root.join(A);
     key(&mut a, KeyCode::Esc);
-    a.editor(editor::Msg::Cursor { row: 2, col: 5 });
+    a.editor(docs::Msg::editor_cursor(2, 5));
     typ(&mut a, " word");
     a.save();
     std_fs::copy(backup(&path), &path).unwrap();
@@ -402,7 +402,7 @@ async fn keep_the_file_of_a_stopped_write_writes_its_edits() {
     key(&mut a, KeyCode::Esc);
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(editor::Msg::Cursor { row: 2, col: 3 });
+    a.editor(docs::Msg::editor_cursor(2, 3));
     typ(&mut a, "st");
     a.save();
     key(&mut a, KeyCode::Char('n'));
@@ -494,7 +494,7 @@ async fn the_question_fits_a_small_screen() {
     a.tick();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(editor::Msg::Cursor { row: 0, col: 3 });
+    a.editor(docs::Msg::editor_cursor(0, 3));
     typ(&mut a, " mine");
     std_fs::write(root.join(A), "# A theirs\n").unwrap();
     a.reload();
@@ -596,7 +596,7 @@ async fn words_not_saved_yet_stay_at_a_choice() {
     let mut a = conflict(&root);
     let path = root.join(A);
     key(&mut a, KeyCode::Esc);
-    a.editor(editor::Msg::Cursor { row: 2, col: 5 });
+    a.editor(docs::Msg::editor_cursor(2, 5));
     typ(&mut a, " word");
     std_fs::copy(backup(&path), &path).unwrap();
     a.look();
@@ -610,7 +610,7 @@ async fn words_not_saved_yet_stay_at_a_choice() {
     let mut a = conflict(&root);
     let path = root.join(A);
     key(&mut a, KeyCode::Esc);
-    a.editor(editor::Msg::Cursor { row: 2, col: 5 });
+    a.editor(docs::Msg::editor_cursor(2, 5));
     typ(&mut a, " word");
     a.perform_now(vec![core_app::Cmd::File(FileOp::Delete {
         path: path.clone(),
@@ -628,7 +628,7 @@ async fn edits_that_meet_the_version_that_stays_are_kept() {
     let mut a = conflict(&root);
     let path = root.join(A);
     key(&mut a, KeyCode::Esc);
-    a.editor(editor::Msg::Cursor { row: 0, col: 8 });
+    a.editor(docs::Msg::editor_cursor(0, 8));
     typ(&mut a, " too");
     a.save();
     key(&mut a, KeyCode::Char('n'));
@@ -660,7 +660,7 @@ async fn a_version_with_no_text_keeps_the_text_of_zendo_in_the_editor() {
     let mut a = conflict(&root);
     let path = root.join(A);
     key(&mut a, KeyCode::Esc);
-    a.editor(editor::Msg::Cursor { row: 2, col: 5 });
+    a.editor(docs::Msg::editor_cursor(2, 5));
     typ(&mut a, " word");
     a.save();
     std_fs::remove_file(&path).unwrap();
@@ -714,10 +714,7 @@ async fn the_question_shows_every_lost_change() {
     // The user writes the end of each paragraph again: `base` becomes `mine`.
     for n in 0..12 {
         let col = paragraph(n, "base").len();
-        a.editor(editor::Msg::Cursor {
-            row: 2 + 2 * n,
-            col,
-        });
+        a.editor(docs::Msg::editor_cursor(2 + 2 * n, col));
         (0..4).for_each(|_| key(&mut a, KeyCode::Backspace));
         typ(&mut a, "mine");
     }
@@ -819,7 +816,7 @@ async fn a_quit_while_a_text_is_in_no_file_stays_once() {
     let root = repo("conflict-quit-typed", &[(A, "# A\n\nfirst\n")]);
     let mut a = conflict(&root);
     key(&mut a, KeyCode::Esc);
-    a.editor(editor::Msg::Cursor { row: 2, col: 5 });
+    a.editor(docs::Msg::editor_cursor(2, 5));
     typ(&mut a, " word");
     a.quit();
     assert!(
@@ -862,7 +859,7 @@ async fn words_typed_on_a_recovered_file_stay_at_a_choice() {
     key(&mut a, KeyCode::Esc);
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(editor::Msg::Cursor { row: 0, col: 3 });
+    a.editor(docs::Msg::editor_cursor(0, 3));
     typ(&mut a, " typed");
     a.perform_now(vec![core_app::Cmd::File(FileOp::Delete {
         path: root.join(A),
@@ -1074,7 +1071,7 @@ async fn edits_that_make_the_version_that_stays_say_nothing() {
     let path = root.join(A);
     key(&mut a, KeyCode::Esc);
     // The user writes `theirs` over `mine` in the first line: the text is the version that stays.
-    a.editor(editor::Msg::Cursor { row: 0, col: 8 });
+    a.editor(docs::Msg::editor_cursor(0, 8));
     (0..4).for_each(|_| key(&mut a, KeyCode::Backspace));
     typ(&mut a, "theirs");
     assert_eq!(

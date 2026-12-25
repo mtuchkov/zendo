@@ -169,11 +169,7 @@ fn peek_cancels(app: &mut App) {
     use crate::core::shared::Other;
     with_a_note(app);
     let mut cmds = Commands::default();
-    let held = app_library::ask(
-        app,
-        &mut cmds,
-        core_library::Msg::PeekHold { other: Other::Main },
-    );
+    let held = app_library::ask(app, &mut cmds, docs::Msg::library_peek_hold(Other::Main));
     let read = held
         .into_iter()
         .find_map(|e| {
@@ -185,13 +181,6 @@ fn peek_cancels(app: &mut App) {
         })
         .expect("a read");
     let mut cmds = Commands::default();
-    app_library::ask(
-        app,
-        &mut cmds,
-        core_library::Msg::PeekKey {
-            up: true,
-            held: true,
-        },
-    );
+    app_library::ask(app, &mut cmds, docs::Msg::library_peek_key(true, true));
     assert_eq!(cancels(cmds), [(Task::Peek, read)]);
 }

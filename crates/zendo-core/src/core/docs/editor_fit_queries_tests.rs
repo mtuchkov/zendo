@@ -112,7 +112,7 @@ fn the_group_tells_the_document_of_write_mode() {
     assert_eq!(top, Some((4, (4, 0))), "the top row of the screen");
     assert!(matches!(
         d.written_moved_in(front, top),
-        Some(read::Msg::RowsMoved { scroll: 4, .. })
+        Some(Msg::Reader(read::Msg::RowsMoved { scroll: 4, .. }))
     ));
     assert!(d.written_moved_in(front, None).is_none());
 }
@@ -128,14 +128,17 @@ fn the_group_gives_the_messages_that_keep_the_place_of_the_cursor() {
     d.update(Msg::Reader(read::Msg::Place { row: 2, col: 6 }), now());
     let msgs = d.text_place_in(Pass::Front, doc, &src);
     assert!(
-        matches!(&msgs[..], [read::Msg::Remember(at)] if *at == TextPlace::at(doc.into(), 1, (2, 6))),
+        matches!(&msgs[..], [Msg::Reader(read::Msg::Remember(at))] if *at == TextPlace::at(doc.into(), 1, (2, 6))),
         "{msgs:?}"
     );
     let places = d.read_places_in(Pass::Front, 0).expect("current rows");
     assert_eq!((places.0, places.2), (2, None));
     let msgs = d.read_places_moved_in(Pass::Front, places, 1);
     assert!(
-        matches!(&msgs[..], [read::Msg::RowsMoved { row: 3, .. }]),
+        matches!(
+            &msgs[..],
+            [Msg::Reader(read::Msg::RowsMoved { row: 3, .. })]
+        ),
         "one row of a head more: {msgs:?}"
     );
     let none = Docs::default();

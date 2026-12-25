@@ -1,6 +1,7 @@
 //! The geometry of the screen is a pure function of the model: `update` and the view take it
 //! from the same function (chapter 6 of the zendo book).
 use crate::common;
+use zendo::core::docs;
 use zendo::core::shared::read_place;
 
 use common::{app, app_with_keys, draw, key, open_step, read_view_is, repo, saved, typ};
@@ -9,7 +10,6 @@ use std::fs;
 use std::rc::Rc;
 use zendo::core::app::query;
 use zendo::core::app::{App, Focus, Msg, overlays};
-use zendo::core::docs::editor::read;
 use zendo::core::shared::state::Recap;
 use zendo::core::ui::{Base, Body, layout, read_plan};
 use zendo::keys::KeyCode;
@@ -357,7 +357,7 @@ async fn update_moves_the_cursor_by_screen_rows() {
         rows[first + 1].starts_with("word") && rows[first + 2].starts_with("word"),
         "it wraps to three rows: {rows:#?}"
     );
-    a.reader(read::Msg::Place { row: first, col: 0 });
+    a.reader(docs::Msg::read_place(first, 0));
     a.focus_on(Focus::Note);
     let work = |a: &Driver| (query::docs(a).renders(), query::docs(a).geometries());
     let before = work(&a);

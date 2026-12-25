@@ -9,9 +9,9 @@ use std::path::{Path, PathBuf};
 use std::{env, fs, process};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, info, work};
+use zendo::core::docs;
 use zendo::core::docs::base_pick;
 use zendo::core::docs::base_pick::BasePick;
-use zendo::core::docs::tree as core_tree;
 use zendo::core::docs::work::Base;
 use zendo::core::docs::{PlainMsg, WorkPlain};
 use zendo::keys::KeyCode;
@@ -80,7 +80,7 @@ fn changed_view(root: &Path) -> App {
     common::saved(root, |s| s.session = 1);
     let mut a = app(root);
     a.toggle_tree();
-    a.tree(core_tree::Msg::ShowView(View::WorktreeChanged));
+    a.tree(docs::Msg::tree_show_view(View::WorktreeChanged));
     settle(&mut a, |a| !query::docs(a).tree_view().files.is_empty());
     a
 }

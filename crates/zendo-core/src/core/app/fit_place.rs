@@ -3,7 +3,6 @@
 //! read view from its rows and the source lines that the root gives (#290).
 use super::{App, Commands, Pass};
 use crate::core::app::{files_apply, info};
-use crate::core::docs::editor::read;
 use crate::core::{docs, ui};
 
 /// The read cursor is a place in the text (DOC-4): new rows of the same document, of another
@@ -47,8 +46,8 @@ pub(super) fn keep_read_places(
 }
 
 /// The messages `msgs` for the read view of the pass.
-fn send(app: &mut App, cmds: &mut Commands, pass: Pass, msgs: Vec<read::Msg>) {
+fn send(app: &mut App, cmds: &mut Commands, pass: Pass, msgs: Vec<docs::Msg>) {
     for msg in msgs {
-        files_apply::docs_msg(app, cmds, docs::Msg::Reader(super::of_pass(pass, msg)));
+        files_apply::docs_msg(app, cmds, msg.in_pass(pass));
     }
 }

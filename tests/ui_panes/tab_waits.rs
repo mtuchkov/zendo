@@ -8,7 +8,6 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Mode, Msg, SafeCmd, Task, Ticket, note_tabs};
-use zendo::core::docs::editor::read;
 use zendo::core::docs::link_open::{Cmd as LinkCmd, News, NoLink, Opening};
 use zendo::core::docs::writes;
 use zendo::core::shared::disk::Source;
@@ -289,7 +288,7 @@ async fn the_way_back_survives_a_new_width() {
     let mut a = on_a(&root);
     let line = text.lines().position(|l| l.starts_with("see [")).unwrap();
     let row = common::shown(&a, read_place::Pass::Front).rows[line];
-    a.reader(read::Msg::Jump(row));
+    a.reader(docs::Msg::read_jump(row));
     click(&mut a, "the assignment", 3, KeyModifiers::CONTROL);
     let at = |a: &mut App, w: u16| {
         draw(a, w, 30);

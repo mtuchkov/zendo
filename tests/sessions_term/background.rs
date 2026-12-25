@@ -16,7 +16,7 @@ use zendo::core::agent::{Bg, BgMsg};
 use zendo::core::agent::{TermMsg, TranscriptMsg};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, info};
-use zendo::core::docs::editor;
+use zendo::core::docs;
 use zendo::core::shared::session::Command;
 use zendo::core::{agent, app as core_app};
 use zendo::keys::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
@@ -450,7 +450,7 @@ async fn busy_everywhere(name: &str, secs: &str) -> (PathBuf, PathBuf, App) {
     a.focus_on(Focus::Note);
     draw(&mut a, 160, 40);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(editor::Msg::Cursor { row: 4, col: 14 });
+    a.editor(docs::Msg::editor_cursor(4, 14));
     typ(&mut a, " unsaved");
     assert!(
         query::agent(&a)

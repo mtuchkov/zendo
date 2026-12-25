@@ -9,7 +9,8 @@ use std::path::PathBuf;
 use std::{fs, iter};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, Msg, info};
-use zendo::core::docs::editor::{DocumentChange, Msg as EditorMsg, read};
+use zendo::core::docs;
+use zendo::core::docs::editor::DocumentChange;
 use zendo::core::shared::read_place;
 use zendo::core::ui;
 use zendo::keys::KeyCode;
@@ -154,7 +155,7 @@ fn round_trip(name: &str, body: &str, fence: bool, row: usize) -> (usize, Vec<us
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
     if fence {
-        a.editor(EditorMsg::Cursor { row: 3, col: 0 });
+        a.editor(docs::Msg::editor_cursor(3, 0));
         typ(&mut a, "```");
     } else {
         // The whole render: page downs to the end render every block.
@@ -165,7 +166,7 @@ fn round_trip(name: &str, body: &str, fence: bool, row: usize) -> (usize, Vec<us
             "every block is current"
         );
     }
-    a.editor(EditorMsg::Cursor { row, col: 0 });
+    a.editor(docs::Msg::editor_cursor(row, 0));
     draw(&mut a, 120, 30);
     let mut lines = Vec::new();
     for code in [KeyCode::PageDown; 8]
@@ -213,7 +214,7 @@ fn read_pages(name: &str, whole: bool, down: usize) -> (Vec<(usize, usize)>, boo
             None,
             "every block is current"
         );
-        a.reader(read::Msg::ToTop);
+        a.reader(docs::Msg::read_to_top());
     }
     draw(&mut a, 100, 40);
     (0..down).for_each(|_| key(&mut a, KeyCode::Char('j')));
@@ -272,7 +273,7 @@ async fn a_render_below_keeps_the_place_of_the_cursor() {
         .expect("rows past the margin are not current");
     let places = (0..30).flat_map(|row| [0, 4, 8].map(|col| (row, col)));
     for (k, (row, col)) in places.enumerate() {
-        a.reader(read::Msg::Place { row, col });
+        a.reader(docs::Msg::read_place(row, col));
         draw(&mut a, 100, 40);
         let before = query::docs(&a).read_cursor();
         // A render of rows below the screen with the same key, as a page down makes it.
@@ -284,7 +285,7 @@ async fn a_render_below_keeps_the_place_of_the_cursor() {
         let (key, head) = ui::read_key(&a, &note, width);
         let src = markdown::plain(&ui::doc_lines(&a, &note).join("\n"));
         let rows = stale + 3 * k..stale + 3 * (k + 1);
-        a.editor(EditorMsg::Document(Box::new(DocumentChange {
+        a.editor(docs::Msg::editor_document(Box::new(DocumentChange {
             key,
             path: note.path.to_path_buf(),
             src,
@@ -314,7 +315,7 @@ fn render_rows(a: &mut Driver, rows: Range<usize>) {
     let width = usize::from(ui::read_area(a, area).1.width);
     let (key, head) = ui::read_key(a, &note, width);
     let src = markdown::plain(&ui::doc_lines(a, &note).join("\n"));
-    a.editor(EditorMsg::Document(Box::new(DocumentChange {
+    a.editor(docs::Msg::editor_document(Box::new(DocumentChange {
         key,
         path: note.path.to_path_buf(),
         src,
@@ -345,7 +346,7 @@ async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
     a.tick();
     a.focus_on(Focus::Note);
     render_all(&mut a, (60, 40));
-    a.reader(read::Msg::ToTop);
+    a.reader(docs::Msg::read_to_top());
     draw(&mut a, 60, 40);
     // Wide: the blocks of the top window and of a large window in the middle wrap wide, and their
     // narrow blocks go to the spare store.
@@ -354,7 +355,7 @@ async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
         height: 40,
     });
     draw(&mut a, 120, 40);
-    a.reader(read::Msg::Place { row: 600, col: 0 });
+    a.reader(docs::Msg::read_place(600, 0));
     draw(&mut a, 120, 40);
     let scroll = query::docs(&a).read_scroll();
     render_rows(&mut a, scroll.saturating_sub(40)..scroll + 160);
@@ -546,7 +547,7 @@ async fn up_in_read_mode_after_a_jump_keeps_the_text() {
 fn write_pages_up(name: &str, whole: bool) -> Vec<(usize, Vec<String>)> {
     let (root, mut a) = at_the_end(name, false);
     if whole {
-        a.reader(read::Msg::ToTop);
+        a.reader(docs::Msg::read_to_top());
         render_all(&mut a, (120, 30));
         key(&mut a, KeyCode::Char('G'));
     }
@@ -654,7 +655,7 @@ fn documents_pages_up(
             None,
             "every block is current"
         );
-        a.reader(read::Msg::ToTop);
+        a.reader(docs::Msg::read_to_top());
         draw(&mut a, 120, 30);
     }
     match start {
