@@ -1,8 +1,8 @@
 //! The background processes of the agent and of the Claude Code sessions (docs/zendo/background.md,
 //! ADR 0016): zendo finds them in its own process tree, shows them, stops one, and asks at quit.
-use super::{App, Commands, Duration, Instant, Item, SESSIONS, Sub, Thread, session_key};
+use super::{App, Commands, Duration, Instant, Item, SESSIONS, Sub, session_key};
 use crate::core::agent;
-use crate::core::agent::transcript;
+use crate::core::agent::transcript::{self, Thread};
 use crate::core::app::leaving_group;
 use crate::core::app::{events, leaving, side_info};
 use crate::core::shared::session::TERMINALS;

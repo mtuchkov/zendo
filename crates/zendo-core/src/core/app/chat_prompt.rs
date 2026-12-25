@@ -1,6 +1,6 @@
 //! The text of a question with its context: the rules of the file, its path, the line of the
 //! cursor, the context of the chat input and the posts of the board.
-use super::{ALL_KEY, App, Commands, NEW_KEY, Pass, Path, PathBuf, Thread};
+use super::{ALL_KEY, App, Commands, NEW_KEY, Pass, Path, PathBuf};
 use crate::core::app::{board, info, side_info, version};
 
 /// The text of a question with its context, and the file to attach: the file on screen when
@@ -23,7 +23,7 @@ pub(super) fn prompt_text(
             .agent
             .threads()
             .get(key)
-            .is_some_and(Thread::primed_for_next)
+            .is_some_and(|t| t.primed_for_next())
     {
         text.push_str(app.docs.library_view().prompt_text);
         text.push_str("\n\n");

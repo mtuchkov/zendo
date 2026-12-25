@@ -112,9 +112,6 @@ pub use crate::core::agent::chat_input::{ComposerMsg, Msg as ChatMsg};
 pub use crate::core::shared::BaseHash;
 pub mod version;
 pub(in crate::core) mod write_large;
-pub use crate::core::agent::hold::{CONTINUE, HOLD_AGAIN, Hold};
-pub use crate::core::agent::transcript::Threads;
-pub use crate::core::agent::transcript::{ATTACH_EVERY, SESSIONS, Thread};
 pub use crate::core::docs::SAY_HERE;
 pub use crate::core::docs::editor::Float;
 pub use crate::core::docs::editor::Mode;
@@ -127,6 +124,7 @@ pub use crate::core::screen::pointer::{
 };
 pub use crate::core::shared::Ask;
 pub use crate::core::shared::Focus;
+pub use crate::core::shared::SESSIONS;
 pub use crate::core::shared::agent::{CHAT_KEY, NEW_KEY, session_key};
 pub use crate::core::shared::question::Question;
 pub use crate::core::shared::{At, Programs};

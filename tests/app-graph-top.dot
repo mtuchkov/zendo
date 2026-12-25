@@ -191,7 +191,7 @@ digraph app_top {
   "core/root" -> "core/editor" [label="100"];
   "core/root" -> "core/find" [label="12"];
   "core/root" -> "core/help" [label="6"];
-  "core/root" -> "core/hold" [label="7"];
+  "core/root" -> "core/hold" [label="6"];
   "core/root" -> "core/jobs" [label="16"];
   "core/root" -> "core/key_seq" [label="6"];
   "core/root" -> "core/large" [label="2"];
@@ -215,7 +215,7 @@ digraph app_top {
   "core/root" -> "core/terms_io" [label="15"];
   "core/root" -> "core/tips" [label="12"];
   "core/root" -> "core/titles" [label="7"];
-  "core/root" -> "core/transcript" [label="59"];
+  "core/root" -> "core/transcript" [label="57"];
   "core/root" -> "core/tree" [label="11"];
   "core/root" -> "core/version" [label="11"];
   "core/root" -> "core/watch_limit" [label="11"];

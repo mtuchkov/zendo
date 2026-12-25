@@ -1,7 +1,7 @@
 //! The chat: the agent, threads, questions, answers to proposals, attachments.
 use super::{
     ALL_KEY, App, Attachment, Commands, Focus, NEW_KEY, Pass, Path, PathBuf, Question, SESSIONS,
-    TabMsg, Thread,
+    TabMsg,
 };
 use crate::core::agent::terms_io;
 use crate::core::app::chip_keys::tools;

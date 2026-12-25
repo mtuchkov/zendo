@@ -6,9 +6,8 @@ use crate::core::agent as core_agent;
 use crate::core::agent::Out as AgentOut;
 use crate::core::agent::jobs;
 use crate::core::app::{
-    App, CONTINUE, Cmd, Commands, Outgoing, SESSIONS, SafeCmd, Task, ViewOut, agent, at_keys,
-    attention, board, chat, cli, cmd, conflict, files, forks, info, new, side_info, steps,
-    terminal, work,
+    App, Cmd, Commands, Outgoing, SESSIONS, SafeCmd, Task, ViewOut, agent, at_keys, attention,
+    board, chat, cli, cmd, conflict, files, forks, info, new, side_info, steps, terminal, work,
 };
 
 /// The root does the out-messages of the agent group.
@@ -151,7 +150,7 @@ fn threads_said(app: &mut App, cmds: &mut Commands, out: AgentOut) {
 fn terms_said(app: &mut App, cmds: &mut Commands, out: AgentOut) {
     match out {
         AgentOut::StartCli { n, stopped } => {
-            cli::start_cli(app, cmds, n, stopped.then_some(CONTINUE))
+            cli::start_cli(app, cmds, n, stopped.then_some(core_agent::CONTINUE))
         }
         AgentOut::CliAnswered(key) => agent_msg(
             app,

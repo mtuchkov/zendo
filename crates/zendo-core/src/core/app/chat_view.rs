@@ -2,7 +2,8 @@
 //! scroll and the frozen rows (ADR 0008, PANES-46, PANES-50 to PANES-58). The view does not see
 //! the app: it reads the laid rows of the thread in the model of the threads (MODEL-7), and asks
 //! them to lay the items of its window.
-use super::{RowPlace, Shown, Threads};
+use super::{RowPlace, Shown};
+use crate::core::agent::transcript::Threads;
 use crate::core::app;
 use crate::text::ink::Row;
 use crate::text::select;

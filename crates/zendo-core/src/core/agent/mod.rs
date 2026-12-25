@@ -37,16 +37,19 @@ mod wrap;
 pub use board::Sub;
 pub use cmd::Cmd;
 pub use event::Heard;
+// The prompt with which Claude Code goes on after a stop (`Out::StartCli`, HANDOFF-5).
+pub use hold::CONTINUE;
 pub use out::{InputOut, Out};
 pub use settle::Settle;
 pub use start::Start;
 
-use crate::core::app::{ChatView, Hold, Threads, ViewMsg};
+use crate::core::app::{ChatView, ViewMsg};
 use crate::core::shared::At;
 use crate::core::shared::agent;
 use board_link::BoardLink;
 use chat_input::ChatPane;
 use chat_input::Msg as ChatMsg;
+use hold::Hold;
 use images::ImageNames;
 use jobs::Jobs;
 use link::AgentLink;
@@ -54,6 +57,7 @@ use side_chats::SideChats;
 use std::path::PathBuf;
 use terms_io::Terminals;
 use titles::Titles;
+use transcript::Threads;
 
 /// The models of the agent group.
 #[derive(Default)]

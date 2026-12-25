@@ -6285,7 +6285,6 @@ digraph app {
   "core::app::chat_keys::fn" -> "keys::Keymap" [label="reads"];
   "core::app::chat_keys::fn" -> "keys::act::resolve::fn" [label="uses"];
   "core::app::chat::prompt::fn" -> "core::agent::Agent" [label="reads"];
-  "core::app::chat::prompt::fn" -> "core::agent::transcript::thread::Thread" [label="uses"];
   "core::app::chat::prompt::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
   "core::app::chat::prompt::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::chat::prompt::fn" -> "core::app::board::fn" [label="uses"];
@@ -8147,7 +8146,6 @@ digraph app {
   "core::app::questions::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::questions::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::questions::fn" -> "core::agent::transcript::ask::Choice" [label="uses"];
-  "core::app::questions::fn" -> "core::agent::transcript::thread::Thread" [label="uses"];
   "core::app::questions::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
   "core::app::questions::fn" -> "core::agent::transcript::Msg" [label="uses"];
   "core::app::questions::fn" -> "core::app::attention::fn" [label="uses"];
@@ -8935,7 +8933,6 @@ digraph app {
   "core::app::version::fn" -> "text::paths::fn" [label="uses"];
   "core::app::version::fn" -> "text::worktree::fn" [label="uses"];
   "core::app::wake::fn" -> "core::agent::chat_input::pane::Msg" [label="uses"];
-  "core::app::wake::fn" -> "core::agent::hold::fn" [label="uses"];
   "core::app::wake::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::wake::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::wake::fn" -> "core::agent::transcript::lay::after::fn" [label="uses"];

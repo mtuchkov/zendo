@@ -1,6 +1,7 @@
 //! The messages of the view of the chat pane (COMP-1, COMP-4; PANES-46, PANES-50 to PANES-58).
 use super::ChatView;
-use crate::core::app::{At, Refreeze, Threads};
+use crate::core::agent::transcript::Threads;
+use crate::core::app::{At, Refreeze};
 use crate::text::ink::Row;
 use std::ops::Range;
 use std::time::Instant;

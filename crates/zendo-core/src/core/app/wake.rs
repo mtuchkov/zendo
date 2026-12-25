@@ -6,8 +6,8 @@ use crate::core::agent;
 use crate::core::agent::transcript::lay::after as lay_after;
 use crate::core::app::code_nav::{hover, occurrences};
 use crate::core::app::{
-    HOLD_AGAIN, cli, events, files, fit, info, lsp, overlays, pointer, syntax_question, tree,
-    version, work, worktree, write_large,
+    cli, events, files, fit, info, lsp, overlays, pointer, syntax_question, tree, version, work,
+    worktree, write_large,
 };
 use crate::core::screen::status;
 use crate::core::shared::session;
@@ -157,11 +157,7 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 23] {
                 .map_or(now, |at| at + AUTOSAVE + MOMENT)
         })
         .or_else(|| write_large::autosave_at(app, AUTOSAVE + MOMENT));
-    let hold = app
-        .agent
-        .hold()
-        .and_then(|h| h.stopped())
-        .map(|at| at + HOLD_AGAIN + MOMENT);
+    let hold = app.agent.hold_again_at().map(|at| at + MOMENT);
     // The hint of the tree goes by the time alone: its end is a wake (FILES-74).
     let hint = app
         .docs

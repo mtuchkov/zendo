@@ -1,12 +1,14 @@
 //! The reads of the agent group: the root, the view and the tests read its children; only a
 //! message changes them (COMP-11).
 use super::Agent;
+use super::hold::{HOLD_AGAIN, Hold};
+use super::transcript::Threads;
 use crate::core::agent::board_link::BoardLink;
 use crate::core::agent::jobs::Jobs;
 use crate::core::agent::names;
 use crate::core::agent::side_chats::SideChats;
 use crate::core::agent::titles::Titles;
-use crate::core::app::{ChatView, Hold, Threads};
+use crate::core::app::ChatView;
 use std::time::Instant;
 
 impl Agent {
@@ -145,6 +147,13 @@ impl Agent {
     /// The session view that waits for the end of a turn (HANDOFF-1).
     pub fn hold(&self) -> Option<&Hold> {
         self.hold.as_ref()
+    }
+
+    /// The time from which a second `ctrl-o` holds again after a stop: the screen wakes then
+    /// (HANDOFF-1, VIEW-9).
+    pub fn hold_again_at(&self) -> Option<Instant> {
+        let stopped = self.hold.as_ref().and_then(Hold::stopped)?;
+        Some(stopped + HOLD_AGAIN)
     }
 
     /// The questions for the names of the agent sessions (NAMES-10).

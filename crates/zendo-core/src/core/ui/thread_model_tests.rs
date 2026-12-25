@@ -10,7 +10,7 @@ use crate::core::agent::{hold, terms_io};
 use crate::core::app::new::tests::{agent_in, state_in};
 use crate::core::app::query;
 use crate::core::app::{
-    At, Outgoing, Rows, Shown, Thread, ToolUse, ViewMsg, events, fit, info, mouse, selection, step,
+    At, Outgoing, Rows, Shown, ToolUse, ViewMsg, events, fit, info, mouse, selection, step,
 };
 use crate::core::docs::editor;
 use crate::core::shared::agent as crate_agent;
@@ -33,10 +33,9 @@ use std::time::Duration;
 use zendo_test_support::testing;
 use zendo_test_support::testing::screen::{TestTerminal, test_terminal};
 
-/// The rows `rows` of the items of `th` from its model, in the colors of `t`, with the places
-/// that start in them, in rows of the thread.
-fn model_window(th: &Thread, rows: Range<usize>, t: &Theme, now: At) -> Rows {
-    let shown = Shown::new(th.laid(), &th.items, &[], Some(now));
+/// The rows `rows` of the items `shown` of a thread from its model, in the colors of `t`, with the
+/// places that start in them, in rows of the thread.
+fn model_window(shown: Shown, rows: Range<usize>, t: &Theme) -> Rows {
     let decor = super::tests::decor_of(&shown);
     shown.lit(&decor).window(rows, |row| row.line(t))
 }
@@ -113,7 +112,10 @@ fn compare(app: &mut App, key: &str, (w, t): (usize, &Theme), now: At, whole: bo
         "a count with no layout is the count of the layout, {what}"
     );
     assert_same(
-        &from_row(model_window(th, tail(n), t, now), tail(n).start),
+        &from_row(
+            model_window(Shown::new(th.laid(), &th.items, &[], Some(now)), tail(n), t),
+            tail(n).start,
+        ),
         &from_row(part(&want, tail(items)), tail(items).start),
         &format!("the end, {what}"),
     );
@@ -122,7 +124,11 @@ fn compare(app: &mut App, key: &str, (w, t): (usize, &Theme), now: At, whole: bo
         let th = &query::agent(app).threads()[key];
         assert_eq!(th.laid().rows(), items, "the count of the rows, {what}");
         assert_same(
-            &model_window(th, 0..items, t, now),
+            &model_window(
+                Shown::new(th.laid(), &th.items, &[], Some(now)),
+                0..items,
+                t,
+            ),
             &part(&want, 0..items),
             what,
         );
@@ -208,7 +214,14 @@ fn update_lays_the_window_of_the_chat_in_the_model() {
         let want = reference_from(&app, &t, w, at, window.start);
         let end = want.lines.len() - thread_after(&app, editor::Pass::Front, &t, w, at).len();
         assert_same(
-            &from_row(model_window(th, n - h..n, &t, at), n - h),
+            &from_row(
+                model_window(
+                    Shown::new(th.laid(), &th.items, &[], Some(at)),
+                    n - h..n,
+                    &t,
+                ),
+                n - h,
+            ),
             &from_row(part(&want, end - h..end), end - h),
             "the screen",
         );
@@ -296,7 +309,12 @@ fn the_frame_after_an_event_lays_the_window_of_the_thread() {
         let whole = reference(&app, &t, w, at);
         let items = whole.lines.len() - thread_after(&app, editor::Pass::Front, &t, w, at).len();
         assert_eq!(
-            model_window(th, n_rows - h..n_rows, &t, at).lines,
+            model_window(
+                Shown::new(th.laid(), &th.items, &[], Some(at)),
+                n_rows - h..n_rows,
+                &t
+            )
+            .lines,
             whole.lines[items - h..items],
             "the rows of the window after event {n}"
         );
