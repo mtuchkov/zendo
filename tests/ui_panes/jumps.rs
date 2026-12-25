@@ -110,7 +110,7 @@ async fn a_link_inside_the_document_jumps_and_the_button_leads_back() {
             .ends_with("docs/a.md")
     );
     assert_eq!(
-        note_tabs::tabs(&a).map(|t| t.docs().len()),
+        note_tabs::tabs_view(&a).map(|t| t.paths.len()),
         Some(1),
         "no new tab"
     );

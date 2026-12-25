@@ -4,7 +4,6 @@
 use super::version::Other;
 use super::{App, Focus, Pass, Path, PathBuf, SESSIONS};
 use crate::core::app::side_info;
-use crate::core::shared::state::LastDoc;
 use crate::text::worktree;
 use std::{iter, path};
 
@@ -50,28 +49,17 @@ pub(in crate::core) fn named_paths(app: &App) -> Vec<PathBuf> {
             .join(&last.path)
     });
     // The documents of the tabs, in the checkout of their session (TABS-19).
-    let tab = |n: usize, d: &LastDoc| {
+    let tab = |n: usize, d: &str| {
         root.join(app.docs.worktree_of(n).unwrap_or_default())
-            .join(&d.path)
+            .join(d)
     };
-    let tabs = app
-        .docs
-        .all_tabs()
-        .flat_map(|(n, tabs)| tabs.docs().iter().map(move |d| tab(n, d)));
-    // The documents of the navigation history: a look tells which are gone (HIST-7).
-    let places = app.docs.all_tabs().flat_map(|(n, tabs)| {
-        tabs.history()
-            .places()
-            .0
-            .iter()
-            .map(move |v| tab(n, &v.place))
-    });
+    // And the documents of the navigation history: a look tells which are gone (HIST-7).
+    let tabs = app.docs.tab_files().into_iter().map(|(n, d)| tab(n, d));
     let mut paths: Vec<PathBuf> = chips
         .into_iter()
         .chain(recent)
         .chain(docs)
         .chain(tabs)
-        .chain(places)
         .collect();
     paths.sort();
     paths.dedup();

@@ -173,6 +173,7 @@ fn edit(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -> Option<bool> {
             | docs::Out::NotePlaced { .. }
             | docs::Out::WritesWait
             | docs::Out::Tabs(_)
+            | docs::Out::TabAt(_)
             | docs::Out::Logs(_)
             | docs::Out::Typed(_)
             | docs::Out::Write(_)

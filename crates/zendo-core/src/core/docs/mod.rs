@@ -75,8 +75,7 @@ pub use find::{FindMode, Out as FindOut};
 pub use large::{Large, LargeDocs, Msg as LargeMsg, Out as LargeOut, View as LargeView};
 pub use library::Out as LibraryOut;
 pub use logs::Msg as LogsMsg;
-pub use tabs::whose::Msg as WhoseMsg;
-pub use tabs::{Out as TabsOut, SessionMsg, Tabs};
+pub use tabs::Out as TabsOut;
 pub use tree::{Out as TreeOut, View as TreeView};
 pub use work::Out as WorkOut;
 
@@ -273,6 +272,7 @@ pub use say::SayStart;
 pub use say_text::SAY_HERE;
 mod quit;
 mod tabs_feed;
+mod tabs_queries;
 mod tree_feed;
 mod views;
 mod work_queries;

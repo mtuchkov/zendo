@@ -4,7 +4,6 @@ use super::Docs;
 use crate::core::docs::editor::Writer;
 #[cfg(any(test, feature = "testing"))]
 use crate::core::docs::large;
-use crate::core::docs::tabs::Tabs;
 use crate::core::docs::{conflicts, find, work};
 use crate::text::shared as text_shared;
 use std::path::{Path, PathBuf};
@@ -92,16 +91,6 @@ impl Docs {
     /// What the screen shows of the delta pane: the view of the work.
     pub fn work_view(&self) -> work::View {
         self.work.view()
-    }
-
-    /// The tabs of the note pane of agent session `session`, when it has some.
-    pub fn tabs(&self, session: usize) -> Option<&Tabs> {
-        self.tabs.get(&session)
-    }
-
-    /// The tabs of each agent session.
-    pub fn all_tabs(&self) -> impl Iterator<Item = (usize, &Tabs)> {
-        self.tabs.iter().map(|(session, tabs)| (*session, tabs))
     }
 
     /// The large documents, and the read view of the one that the note pane shows (A6b draft): the

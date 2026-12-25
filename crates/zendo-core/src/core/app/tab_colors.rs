@@ -5,8 +5,6 @@
 use super::{App, Cmd, Commands, Pass, PathBuf};
 use crate::core::app::{SafeCmd, Task, docs_calls, files_apply, lsp, new, note_tabs, version};
 use crate::core::docs;
-use crate::core::docs::SessionMsg;
-use crate::core::docs::WhoseMsg;
 use crate::core::shared::tab_row::{Files, Whose};
 
 /// Whose file the tab `path` of the active session shows (TABS-6, TABS-21, TABS-22). A tab whose
@@ -18,9 +16,11 @@ pub fn whose(app: &App, path: &str) -> Whose {
     if !in_repo(app, path) {
         return Whose::Ours;
     }
-    let tabs = note_tabs::tabs(app);
-    tabs.and_then(|t| t.whose().of(&checkout(app), path, &tab_file(app, path)))
-        .unwrap_or_default()
+    let (checkout, file) = (checkout(app), tab_file(app, path));
+    let whose = app
+        .docs
+        .tab_whose(app.state.session, &checkout, path, &file);
+    whose.unwrap_or_default()
 }
 
 /// The tab `path` names a file of the repository; the others are decided with no look.
@@ -87,9 +87,7 @@ fn question(app: &App) -> Files {
 /// The files of the rules of git that the colors of the tabs of the active session depend on, as
 /// the last answer listed them: the look stamps them (TABS-22).
 pub(in crate::core) fn rule_files(app: &App) -> Vec<PathBuf> {
-    note_tabs::tabs(app)
-        .map(|t| t.whose().rules().to_vec())
-        .unwrap_or_default()
+    app.docs.tab_rules(app.state.session)
 }
 
 /// The end of each step: when the tabs of the active session show other files than their latest
@@ -98,11 +96,12 @@ pub(in crate::core) fn rule_files(app: &App) -> Vec<PathBuf> {
 /// TABS-22, TICKET-6).
 pub(in crate::core) fn follow_whose(app: &mut App, cmds: &mut Commands) {
     // Before the first look the start does not know the worktree of the session.
-    if !new::knows_session(app) || note_tabs::tabs(app).is_none() {
+    // A session with no tabs asks nothing: the docs group gives the question only to tabs.
+    if !new::knows_session(app) {
         return;
     }
-    let (session, files) = (app.state.session, question(app));
-    let outs = whose_msg(app, cmds, session, WhoseMsg::Follow(files));
+    let msg = docs::Msg::tabs_follow(app.state.session, question(app));
+    let outs = docs_calls::docs_update(app, cmds, msg);
     whose_said(app, cmds, outs);
 }
 
@@ -127,22 +126,10 @@ fn whose_said(app: &mut App, cmds: &mut Commands, outs: Vec<docs::Out>) {
 /// The tabs of each session go, as the tabs of the saved state replace them: their questions that
 /// wait end (TICKET-7).
 pub(in crate::core) fn tabs_go(app: &App, cmds: &mut Commands) {
-    let waiting = app
-        .docs
-        .all_tabs()
-        .filter_map(|(session, tabs)| tabs.whose().waiting().map(|ticket| (session, ticket)));
+    let waiting = app.docs.tabs_waiting().into_iter();
     waiting.for_each(|(session, ticket)| {
         cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::TabsWhose(session), ticket)))
     });
-}
-
-/// A message of whose files the tabs of agent session `session` show, while it has tabs; the
-/// state keeps nothing of it.
-fn whose_msg(app: &mut App, cmds: &mut Commands, session: usize, msg: WhoseMsg) -> Vec<docs::Out> {
-    if app.docs.tabs(session).is_none() {
-        return Vec::new();
-    }
-    note_tabs::session_msg(app, cmds, session, SessionMsg::Whose(msg))
 }
 
 #[cfg(test)]

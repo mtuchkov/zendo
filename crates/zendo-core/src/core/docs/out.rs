@@ -3,6 +3,7 @@ use super::Cmd;
 use crate::core::docs::{editor, find, library, link_open, tabs, tree, work, writes};
 use crate::core::shared::AfterWrite;
 use crate::core::shared::own_text::OwnText;
+use crate::core::shared::state::LastDoc;
 use crate::core::{app, shared as core_shared};
 use crate::text::field::Typed;
 use std::path::PathBuf;
@@ -38,6 +39,9 @@ pub enum Out {
     /// The step waits for the writes of its document (UNDO-12).
     WritesWait,
     Tabs(tabs::Out),
+    /// The tab that holds the document that opens became active: the note pane goes to its place
+    /// (TABS-4, TABS-16).
+    TabAt(LastDoc),
     /// The undo history changed: the history file is written again, with this text.
     Logs(OwnText),
     /// What a key did in a field.

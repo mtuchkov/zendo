@@ -1293,11 +1293,12 @@ fn explained_through_the_group(d: &mut Docs, at: chrono::DateTime<chrono::Local>
 }
 
 // TABS-21, TABS-22, TICKET-6, COMP-6: a question of the tabs of a session goes up as a command of
-// the group, after the cancel of the question that it makes old.
+// the group, after the cancel of the question that it makes old. Only a session with tabs asks.
 #[test]
 fn the_tabs_ask_through_the_group() {
     use crate::core::docs::tabs::{Cmd as TabsCmd, Msg as TabsMsg, SessionMsg, whose};
     let mut d = Docs::default();
+    d.update(Msg::tab_open(2, "a.md".into()), times::now());
     let files = |name: &str| whose::Files {
         checkout: PathBuf::from("/r"),
         tabs: vec![(name.into(), Path::new("/r").join(name))],

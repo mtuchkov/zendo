@@ -121,12 +121,7 @@ async fn a_ctrl_click_opens_the_file_at_its_line() {
     click(&mut a, at, KeyModifiers::CONTROL);
     assert!(current(&a).ends_with("src/a.rs"));
     assert_eq!(line(&a), 30, "the transcript link has the line too");
-    let tabs: Vec<String> = note_tabs::tabs(&a)
-        .unwrap()
-        .docs()
-        .iter()
-        .map(|d| d.path.clone())
-        .collect();
+    let tabs: Vec<String> = note_tabs::tabs_view(&a).unwrap().paths;
     assert_eq!(tabs, ["docs/notes/n.md", "src/a.rs"], "one tab of the file");
     let _ = fs::remove_dir_all(&root);
 }
@@ -1014,12 +1009,7 @@ async fn a_link_of_the_agent_opens_from_write_mode_and_keeps_the_text() {
     click(&mut a, at, KeyModifiers::CONTROL);
     assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
     assert_eq!(line(&a), 30, "the line of the link");
-    let tabs: Vec<String> = note_tabs::tabs(&a)
-        .unwrap()
-        .docs()
-        .iter()
-        .map(|d| d.path.clone())
-        .collect();
+    let tabs: Vec<String> = note_tabs::tabs_view(&a).unwrap().paths;
     assert_eq!(tabs, ["docs/notes/n.md", "src/a.rs"], "a tab of the file");
     assert_eq!(
         fs::read_to_string(root.join("docs/notes/n.md")).unwrap(),

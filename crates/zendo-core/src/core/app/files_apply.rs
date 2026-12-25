@@ -58,7 +58,9 @@ pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::
         // The sender of a message of the tabs that opens, closes or shows a tab reads what they
         // tell (`note_tabs::tabs_msg`); a question of the colors that is not new and an answer
         // of the colors change no tab, and the tabs tell `Same` (`colors::whose_said`).
-        docs::Out::Tabs(_) => {}
+        // The sender of `docs::Msg::tab_of_open` reads the place of the tab
+        // (`note_tabs::show_tab_of_open`).
+        docs::Out::Tabs(_) | docs::Out::TabAt(_) => {}
         docs::Out::BackupFailed(_) => super::conflict::backup_failed(app),
         docs::Out::TabsCancel { session, ticket } => {
             cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::TabsWhose(session), ticket)))

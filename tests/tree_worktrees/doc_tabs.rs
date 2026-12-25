@@ -91,8 +91,8 @@ fn alt(a: &mut App, c: char) {
 }
 
 fn tabs(a: &App) -> (Vec<String>, usize) {
-    let t = note_tabs::tabs(a).cloned().unwrap_or_default();
-    (t.docs().iter().map(|d| d.path.clone()).collect(), t.index())
+    let t = note_tabs::tabs_view(a).unwrap_or_default();
+    (t.paths, t.active)
 }
 
 /// The paths of the tabs of agent session 0 that the next start reads, after `a` ends. The driver

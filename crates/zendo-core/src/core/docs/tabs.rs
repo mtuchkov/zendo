@@ -49,6 +49,18 @@ pub enum Msg {
     },
     /// What the runtime tells the tabs (COMP-6).
     News(News),
+    /// The note pane shows the document `path` of agent session `session`: it goes into the active
+    /// tab, with its place in read mode; `own_tab` while the document of the active tab is
+    /// missing only in the checkout of the session, so the shown one goes into a tab of its own
+    /// (TABS-4, FILES-51, TABS-19). The docs group decides it.
+    Shown {
+        session: usize,
+        path: String,
+        own_tab: bool,
+    },
+    /// The document `path` opens in agent session `session`: where another tab holds it, that
+    /// tab becomes active, at its place (TABS-4, TABS-16). The docs group decides it.
+    OfOpen { session: usize, path: String },
 }
 
 /// A message of the tabs of one session.

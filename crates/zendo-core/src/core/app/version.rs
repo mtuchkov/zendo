@@ -154,7 +154,7 @@ pub(in crate::core) fn rename_session_docs(app: &mut App, old: &Path, new: &Path
         .session_docs
         .keys()
         .copied()
-        .chain(app.docs.all_tabs().map(|(session, _)| session));
+        .chain(app.docs.tab_sessions());
     let sessions: Vec<usize> = known
         .filter(|session| holds(app, *session, &moved))
         .collect();
@@ -231,7 +231,7 @@ pub(in crate::core) fn peek_tick(app: &mut App, cmds: &mut Commands) {
 /// The last document of the active session in its checkout, while it exists there (FILES-51).
 fn session_doc(app: &App) -> Option<(PathBuf, LastDoc)> {
     // The active tab holds what the note pane showed last (TABS-3, TABS-4).
-    let tab = note_tabs::tabs(app).and_then(|t| t.active());
+    let tab = note_tabs::active_tab(app);
     let last = tab.or_else(|| app.state.session_docs.get(&app.state.session))?;
     let p = session_path(app, &app.cfg.root.join(&last.path));
     app.docs.is_there(&p).then(|| (p, last.clone()))

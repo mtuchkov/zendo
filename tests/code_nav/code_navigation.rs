@@ -36,9 +36,7 @@ fn symbols_tab(a: &App) -> bool {
 }
 
 fn active_tab(a: &App) -> Option<String> {
-    note_tabs::tabs(a)
-        .and_then(|t| t.active())
-        .map(|d| d.path.clone())
+    note_tabs::active_tab(a).map(|d| d.path.clone())
 }
 
 // NAV-1, NAV-3: a ctrl-click on a name opens its definition in a tab, with the cursor on the name
@@ -357,7 +355,7 @@ async fn no_place_is_said_in_the_flash_line() {
     .await;
     assert_eq!(current(&a, &p.root), "src/main.rs");
     assert_eq!(
-        note_tabs::tabs(&a).map(|t| t.docs().len()),
+        note_tabs::tabs_view(&a).map(|t| t.paths.len()),
         Some(1),
         "no new tab"
     );
@@ -504,9 +502,7 @@ async fn dropped(p: &Mock, a: &mut App) {
     press(a, KeyCode::F(11), KeyModifiers::NONE);
     shows(a, &p.root, "src/store.rs").await;
     assert_eq!(read_cursor(a), (8, 5), "the later request opened its place");
-    let tabs: Vec<String> = note_tabs::tabs(a)
-        .map(|t| t.docs().iter().map(|d| d.path.clone()).collect())
-        .unwrap_or_default();
+    let tabs: Vec<String> = note_tabs::tabs_view(a).map(|t| t.paths).unwrap_or_default();
     assert!(
         !tabs.iter().any(|t| t.ends_with("other.rs")),
         "the late answer opened nothing: {tabs:?}"

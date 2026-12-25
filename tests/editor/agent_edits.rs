@@ -297,9 +297,7 @@ async fn an_agent_rename_keeps_one_document() {
             .any(|r| r.contains("[x] open document")),
         "the tool stays selected"
     );
-    let tabs: Vec<String> = note_tabs::tabs(&a).map_or(Vec::new(), |t| {
-        t.docs().iter().map(|d| d.path.clone()).collect()
-    });
+    let tabs: Vec<String> = note_tabs::tabs_view(&a).map_or(Vec::new(), |t| t.paths);
     assert!(
         !tabs.is_empty() && !tabs.iter().any(|t| t == NOTE),
         "no tab of the old name: {tabs:?}"

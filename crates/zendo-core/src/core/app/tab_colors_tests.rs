@@ -4,7 +4,6 @@ use crate::core::app::SafeCmd;
 use crate::core::app::app_config::Config;
 use crate::core::app::new::tests;
 use crate::core::app::{Task, docs_calls, new, note_tabs, version};
-use crate::core::docs::SessionMsg;
 use crate::core::shared::settings::Settings;
 use crate::core::shared::tab_row;
 use crate::core::shared::tabs_io;
@@ -58,22 +57,17 @@ fn replaced_tabs_cancel_their_question() {
     let mut app = tests::app();
     app.cfg.root = PathBuf::from("/r");
     let mut cmds = Commands::default();
-    let tabs = |msg| docs::Msg::tabs_of(0, msg);
     drop(docs_calls::docs_update(
         &mut app,
         &mut cmds,
-        tabs(SessionMsg::Open("a.md".into())),
+        docs::Msg::tab_open(0, "a.md".into()),
     ));
     let files = tab_row::Files {
         checkout: PathBuf::from("/r"),
         tabs: vec![("a.md".into(), PathBuf::from("/r/a.md"))],
         ..Default::default()
     };
-    let outs = docs_calls::docs_update(
-        &mut app,
-        &mut cmds,
-        tabs(SessionMsg::Whose(docs::WhoseMsg::Follow(files))),
-    );
+    let outs = docs_calls::docs_update(&mut app, &mut cmds, docs::Msg::tabs_follow(0, files));
     let ticket = outs
         .into_iter()
         .find_map(|o| {
@@ -113,7 +107,7 @@ fn a_new_question_of_the_colors_cancels_the_old_one_first() {
     new::start_has_disk(&mut app, &mut Commands::default());
     let session = app.state.session;
     let open = |app: &mut App, path: &str| {
-        let msg = docs::Msg::tabs_of(session, SessionMsg::Open(path.into()));
+        let msg = docs::Msg::tab_open(session, path.into());
         drop(docs_calls::docs_update(app, &mut Commands::default(), msg));
     };
     let asked = |cmds: &[Cmd]| {

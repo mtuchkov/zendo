@@ -132,9 +132,10 @@ digraph app_top {
   "core/docs" -> "core/link_open" [label="4"];
   "core/docs" -> "core/logs" [label="5"];
   "core/docs" -> "core/root" [label="5"];
-  "core/docs" -> "core/shared" [label="102"];
-  "core/docs" -> "core/tabs" [label="10"];
+  "core/docs" -> "core/shared" [label="108"];
+  "core/docs" -> "core/tabs" [label="14"];
   "core/docs" -> "core/tree" [label="10"];
+  "core/docs" -> "core/whose" [label="1"];
   "core/docs" -> "core/work" [label="6"];
   "core/docs" -> "core/writes" [label="13"];
   "core/docs" -> "keys" [label="1"];
@@ -191,7 +192,7 @@ digraph app_top {
   "core/root" -> "core/composer" [label="23"];
   "core/root" -> "core/conflicts" [label="4"];
   "core/root" -> "core/copies" [label="5"];
-  "core/root" -> "core/docs" [label="170"];
+  "core/root" -> "core/docs" [label="171"];
   "core/root" -> "core/editor" [label="11"];
   "core/root" -> "core/find" [label="10"];
   "core/root" -> "core/help" [label="6"];
@@ -211,7 +212,7 @@ digraph app_top {
   "core/root" -> "core/side_chats" [label="14"];
   "core/root" -> "core/status" [label="12"];
   "core/root" -> "core/syntax_ask" [label="8"];
-  "core/root" -> "core/tabs" [label="7"];
+  "core/root" -> "core/tabs" [label="3"];
   "core/root" -> "core/terms_io" [label="15"];
   "core/root" -> "core/tips" [label="12"];
   "core/root" -> "core/titles" [label="2"];
@@ -219,7 +220,6 @@ digraph app_top {
   "core/root" -> "core/tree" [label="10"];
   "core/root" -> "core/version" [label="11"];
   "core/root" -> "core/watch_limit" [label="11"];
-  "core/root" -> "core/whose" [label="1"];
   "core/root" -> "core/work" [label="4"];
   "core/root" -> "keys" [label="170"];
   "core/root" -> "responsiveness" [label="5"];

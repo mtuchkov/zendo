@@ -9,8 +9,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use zendo::core::app;
+use zendo::core::app::Focus;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, note_tabs};
 use zendo::core::codenav::State;
 use zendo::core::docs;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
@@ -254,8 +254,11 @@ async fn an_open_from_the_tree_or_find_is_a_move() {
         ("docs/b.md".to_string(), b),
         "forward, where the user left it"
     );
-    let (places, at) = note_tabs::tabs(&a)
-        .map(|t| (t.history().places().0.len(), t.history().places().1))
+    let session = query::state(&a).session;
+    let (places, at) = query::docs(&a)
+        .tabs_saved()
+        .get(&session)
+        .map(|t| (t.history.places.len(), t.history.at))
         .unwrap();
     assert_eq!(
         (places, at),

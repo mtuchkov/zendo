@@ -902,13 +902,9 @@ async fn a_rename_of_a_folder_changes_the_paths_of_its_tabs() {
         &[("docs/f/x.md", "# X\n"), ("docs/f/y.md", "# Y\n")],
     );
     let tabs = |d: &Driver| {
-        app::note_tabs::tabs(d)
-            .map(|t| {
-                t.docs()
-                    .iter()
-                    .map(|doc| doc.path.clone())
-                    .collect::<Vec<_>>()
-            })
+        query::docs(d)
+            .tabs_view(query::state(d).session)
+            .map(|t| t.paths)
             .unwrap_or_default()
     };
     for name in ["docs/f/x.md", "docs/f/y.md"] {

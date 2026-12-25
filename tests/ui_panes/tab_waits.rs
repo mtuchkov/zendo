@@ -70,8 +70,8 @@ fn alt(a: &mut App, c: char) {
 }
 
 fn tabs(a: &App) -> (Vec<String>, usize) {
-    let t = note_tabs::tabs(a).cloned().unwrap_or_default();
-    (t.docs().iter().map(|d| d.path.clone()).collect(), t.index())
+    let t = note_tabs::tabs_view(a).unwrap_or_default();
+    (t.paths, t.active)
 }
 
 fn current(a: &App) -> String {
@@ -563,7 +563,9 @@ async fn the_last_document_waits_for_the_screen_to_follow_the_session() {
         "session 2 has no last document yet"
     );
     assert!(
-        query::docs(&a).tabs(2).is_none_or(|t| t.docs().is_empty()),
+        query::docs(&a)
+            .tabs_view(2)
+            .is_none_or(|t| t.paths.is_empty()),
         "and no tab"
     );
     // FAIL-1: the look of the key got no answer; the next look of the disk source, which looks
