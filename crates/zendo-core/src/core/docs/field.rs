@@ -43,3 +43,7 @@ pub(super) fn field_of_find(msg: FieldMsg) -> find::Msg {
         FieldMsg::Paste(text) => find::Msg::Paste(text),
     }
 }
+
+#[cfg(test)]
+#[path = "field_tests.rs"]
+mod tests;
