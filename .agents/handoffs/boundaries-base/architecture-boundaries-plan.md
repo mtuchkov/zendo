@@ -328,6 +328,10 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
   interface above. The build then fails on a look inside from the outside. A use that is left gets
   a fact, an event or a decision of its owner, never a wider visibility. If a pillar needs more
   than about 30 names, its seams are not finished. *Code navigation done (2026-12-24): 13 names.*
+  *Agent closed (2026-12-24, passes 1–2): `agent/mod.rs` gives out 78 names, plus 12 under
+  `cfg(test)`. Left: the decisions of the chat view, which the root still reads and decides in
+  about 60 places; `ui/thread*`; the `cfg(test)` re-exports of the root tests; Background and
+  AgentLog in the leaving group of the root (D-S6-1). Pass 3 is in work.*
   Decisions of S6, each auto-approved for the final review of the user:
   - D-S6-1: the models that the root keeps move into their pillar: `base_pick` and `link_open` to
     the documents, `background` and `agent_log` to the agent (ADR 0048); `pillars.md` follows.
