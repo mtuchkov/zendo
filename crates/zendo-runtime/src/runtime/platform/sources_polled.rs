@@ -7,7 +7,7 @@ use crate::procs;
 use std::time::{Duration, Instant};
 use std::{process, thread};
 use zendo_core::core::agent;
-use zendo_core::core::agent::BoardMsg;
+use zendo_core::core::shared::board::BoardNews;
 use zendo_core::core::shared::board::BoardWatch;
 
 /// The process tree: a scan each second (ADR 0009, ADR 0016, ADR 0023). A process that started
@@ -24,7 +24,7 @@ pub(in crate::runtime) fn watch_procs(groups: Watched<Vec<u32>>, sink: Sink<agen
 }
 
 /// The board: a look at the journal and at the processes of the posts four times a second.
-pub(in crate::runtime) fn watch_board(watch: Watched<BoardWatch>, sink: Sink<BoardMsg>) {
+pub(in crate::runtime) fn watch_board(watch: Watched<BoardWatch>, sink: Sink<BoardNews>) {
     let mut eye = BoardEye::default();
     loop {
         thread::sleep(Duration::from_millis(250));
@@ -49,7 +49,7 @@ impl BoardEye {
     /// One look: the heartbeat of this zendo each second (BOARD-22), and a message of the board
     /// link when the journal or the processes of the posts are different from the last look
     /// (BOARD-30).
-    pub fn look(&mut self, watch: &BoardWatch) -> Option<BoardMsg> {
+    pub fn look(&mut self, watch: &BoardWatch) -> Option<BoardNews> {
         use crate::board::{Beat, Journal, now_ms, proc_alive};
         let journal = Journal::at(&watch.dir);
         if self.beat.is_none_or(|at| at.elapsed() >= EVERY) {
@@ -70,7 +70,7 @@ impl BoardEye {
         let now = (journal.stamp(), alive.clone());
         (self.seen.as_ref() != Some(&now)).then(|| {
             self.seen = Some(now);
-            BoardMsg::Stirred(alive)
+            BoardNews::Stirred(alive)
         })
     }
 }

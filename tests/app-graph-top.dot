@@ -97,7 +97,7 @@ digraph app_top {
   "core/agent" -> "core/conversation" [label="10"];
   "core/agent" -> "core/jobs" [label="2"];
   "core/agent" -> "core/names" [label="5"];
-  "core/agent" -> "core/shared" [label="85"];
+  "core/agent" -> "core/shared" [label="86"];
   "core/agent" -> "core/side_chats" [label="6"];
   "core/agent" -> "core/terms_io" [label="5"];
   "core/agent" -> "core/titles" [label="1"];
@@ -112,7 +112,7 @@ digraph app_top {
   "core/base_pick" -> "core/shared" [label="3"];
   "core/base_pick" -> "keys" [label="4"];
   "core/base_pick" -> "text" [label="4"];
-  "core/board_link" -> "core/shared" [label="14"];
+  "core/board_link" -> "core/shared" [label="15"];
   "core/chat_input" -> "core/composer" [label="17"];
   "core/chat_input" -> "core/shared" [label="19"];
   "core/codenav" -> "core/comments" [label="4"];
@@ -287,7 +287,6 @@ digraph app_top {
   "runtime" -> "core/agent" [label="24"];
   "runtime" -> "core/attention" [label="2"];
   "runtime" -> "core/base_pick" [label="5"];
-  "runtime" -> "core/board_link" [label="6"];
   "runtime" -> "core/codenav" [label="3"];
   "runtime" -> "core/codex_trust" [label="4"];
   "runtime" -> "core/composer" [label="1"];
@@ -307,7 +306,7 @@ digraph app_top {
   "runtime" -> "core/pointer" [label="4"];
   "runtime" -> "core/rekey" [label="8"];
   "runtime" -> "core/root" [label="107"];
-  "runtime" -> "core/shared" [label="124"];
+  "runtime" -> "core/shared" [label="130"];
   "runtime" -> "core/status" [label="7"];
   "runtime" -> "core/syntax_ask" [label="4"];
   "runtime" -> "core/tabs" [label="3"];

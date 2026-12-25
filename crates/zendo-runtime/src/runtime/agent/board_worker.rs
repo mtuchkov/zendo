@@ -10,7 +10,7 @@ use super::perform_board::Cursor;
 use crate::runtime::platform::sink::Sink;
 use std::iter;
 use std::thread::Builder;
-use zendo_core::core::agent::BoardMsg as Link;
+use zendo_core::core::shared::board::BoardNews;
 use zendo_core::core::shared::board::Cmd as Ask;
 
 pub(in crate::runtime) struct JournalWorker {
@@ -22,7 +22,7 @@ pub(in crate::runtime) struct JournalWorker {
 
 impl JournalWorker {
     /// The worker on the journal, which tells the messages of the board link into `sink`.
-    pub(in crate::runtime) fn start(sink: Sink<Link>) -> Self {
+    pub(in crate::runtime) fn start(sink: Sink<BoardNews>) -> Self {
         let tell = move |link| {
             sink.send(link);
         };
@@ -32,7 +32,7 @@ impl JournalWorker {
     /// The worker with the `cursor` of a test, which tells the messages of the board link with
     /// `tell`.
     pub(in crate::runtime) fn start_with(
-        tell: impl Fn(Link) + Send + 'static,
+        tell: impl Fn(BoardNews) + Send + 'static,
         mut cursor: Cursor,
     ) -> Self {
         let (asks, waiting) = mpsc::channel();

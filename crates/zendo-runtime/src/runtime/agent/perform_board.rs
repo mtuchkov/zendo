@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use crate::board::{Journal, Place};
 use crate::core::shared::board::How;
 use std::process;
-use zendo_core::core::agent::BoardMsg as Link;
 use zendo_core::core::shared::board::BoardAsk;
+use zendo_core::core::shared::board::BoardNews;
 use zendo_core::core::shared::board::Cmd as Ask;
 
 /// The claims of one ask that this zendo won, for each session.
@@ -39,11 +39,11 @@ impl Cursor {
     /// The asks of one batch in their order, then one read of the journal: the messages of the
     /// board link, the new lines first, then the answer of each ask, which the sink of the board
     /// wraps (ADR 0043, COMP-6).
-    pub(in crate::runtime) fn batch(&mut self, asks: Vec<Ask>) -> Vec<Link> {
+    pub(in crate::runtime) fn batch(&mut self, asks: Vec<Ask>) -> Vec<BoardNews> {
         let dir = asks.last().map(|a| a.dir.clone()).unwrap_or_default();
-        let done: Vec<Link> = asks
+        let done: Vec<BoardNews> = asks
             .into_iter()
-            .map(|a| Link::Done {
+            .map(|a| BoardNews::Done {
                 ticket: a.ticket,
                 won: (self.does)(&a.dir, a.ask),
             })
@@ -55,7 +55,7 @@ impl Cursor {
 /// The lines of the journal in `dir` after the place `at`, from one open file: all its lines
 /// when it is a new file, a shorter one or another folder, which starts the journal again
 /// (ADR 0021); none when nothing is new. The place moves after the lines.
-fn read(at: &mut Option<At>, dir: PathBuf) -> Option<Link> {
+fn read(at: &mut Option<At>, dir: PathBuf) -> Option<BoardNews> {
     let since = at
         .take()
         .filter(|(at, _)| *at == dir)
@@ -63,9 +63,9 @@ fn read(at: &mut Option<At>, dir: PathBuf) -> Option<Link> {
     let (place, restart, lines) = Journal::at(&dir).read_since(since);
     *at = Some((dir, place));
     match () {
-        () if restart => Some(Link::Restart(lines)),
+        () if restart => Some(BoardNews::Restart(lines)),
         () if lines.is_empty() => None,
-        () => Some(Link::Events(lines)),
+        () => Some(BoardNews::Events(lines)),
     }
 }
 

@@ -8,7 +8,7 @@ mod msg;
 use crate::core::shared::SESSIONS;
 use crate::core::shared::board;
 pub use crate::core::shared::board::{BoardAsk, BoardWatch, Cmd};
-use crate::core::shared::board::{Event, FUSE, How, SessionInfo, State};
+use crate::core::shared::board::{BoardNews, Event, FUSE, How, SessionInfo, State};
 pub use msg::{Msg, Out, Session};
 use std::collections::{HashMap, HashSet};
 use std::mem;
@@ -159,6 +159,19 @@ impl BoardLink {
 }
 
 impl BoardLink {
+    /// What the runtime tells: a stir of the source, the lines of the journal in their order
+    /// (after a compaction, the state folds the new file from its start, ADR 0021), and the
+    /// answer of an ask.
+    fn news(&mut self, news: BoardNews) -> Vec<Out> {
+        match news {
+            BoardNews::Stirred(alive) => (self.stirred, self.alive) = (true, alive),
+            BoardNews::Events(lines) => lines.into_iter().for_each(|line| self.state.apply(line)),
+            BoardNews::Restart(lines) => self.state = State::fold(lines),
+            BoardNews::Done { ticket, won } => return self.done(ticket, won),
+        }
+        Vec::new()
+    }
+
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
             // The tickets go on over a new board: an answer for the board before is old.
@@ -168,12 +181,7 @@ impl BoardLink {
                     ..BoardLink::open(dir, repo)
                 }
             }
-            Msg::Stirred(alive) => (self.stirred, self.alive) = (true, alive),
-            // The lines of the journal fold in their order; after a compaction, the state folds
-            // the new file from its start (ADR 0021).
-            Msg::Events(lines) => lines.into_iter().for_each(|line| self.state.apply(line)),
-            Msg::Restart(lines) => self.state = State::fold(lines),
-            Msg::Done { ticket, won } => return self.done(ticket, won),
+            Msg::News(news) => return self.news(news),
             Msg::Tick { .. } if self.dir.is_none() || !self.waiting.is_empty() => {}
             Msg::Tick { .. } if mem::take(&mut self.stirred) => {
                 return self.ask(BoardAsk::Poll).into_iter().collect();

@@ -1,7 +1,7 @@
 //! The cursor of the journal of the board on a journal in a folder of each test (ADR 0021).
 use std::path::{Path, PathBuf};
 
-use super::{Ask, BoardAsk, Cursor, Journal, Link};
+use super::{Ask, BoardAsk, BoardNews, Cursor, Journal};
 use crate::board;
 use crate::core::shared::board::{self as shared_board, Event, How, Kind, Line};
 use std::fs;
@@ -34,7 +34,7 @@ fn message(id: &str, kind: Kind) -> Event {
 
 /// The messages of one poll of the journal in `dir` with the ticket `ticket`: the messages of
 /// the board link, with no wrap (ADR 0043).
-fn poll(cursor: &mut Cursor, dir: &Path, ticket: u64) -> Vec<Link> {
+fn poll(cursor: &mut Cursor, dir: &Path, ticket: u64) -> Vec<BoardNews> {
     cursor.batch(vec![Ask {
         dir: dir.to_path_buf(),
         ticket,
@@ -79,7 +79,7 @@ fn a_compaction_during_a_read_loses_no_line_and_gives_none_twice() {
     journal.append(&[message("a", Kind::Question)]).unwrap();
     let mut cursor = Cursor::default();
     assert!(
-        matches!(&poll(&mut cursor, &dir, 1)[..], [Link::Restart(lines), Link::Done { .. }] if ids(lines) == ["x", "a"])
+        matches!(&poll(&mut cursor, &dir, 1)[..], [BoardNews::Restart(lines), BoardNews::Done { .. }] if ids(lines) == ["x", "a"])
     );
     journal
         .append(&[message("b", Kind::Question), message("c", Kind::Question)])
@@ -88,18 +88,18 @@ fn a_compaction_during_a_read_loses_no_line_and_gives_none_twice() {
     Journal::on_read(move || Journal::at(&peer).compact(board::now_ms()).unwrap());
     let news = poll(&mut cursor, &dir, 2);
     assert!(
-        matches!(&news[..], [Link::Events(lines), Link::Done { ticket: 2, .. }] if ids(lines) == ["b", "c"]),
+        matches!(&news[..], [BoardNews::Events(lines), BoardNews::Done { ticket: 2, .. }] if ids(lines) == ["b", "c"]),
         "the lines after the place: {news:?}"
     );
     let news = poll(&mut cursor, &dir, 3);
     assert!(
-        matches!(&news[..], [Link::Restart(lines), Link::Done { ticket: 3, .. }] if ids(lines) == ["a", "b", "c"]),
+        matches!(&news[..], [BoardNews::Restart(lines), BoardNews::Done { ticket: 3, .. }] if ids(lines) == ["a", "b", "c"]),
         "the new file from its start: {news:?}"
     );
     assert!(
         matches!(
             &poll(&mut cursor, &dir, 4)[..],
-            [Link::Done { ticket: 4, .. }]
+            [BoardNews::Done { ticket: 4, .. }]
         ),
         "nothing comes twice"
     );
@@ -115,7 +115,7 @@ fn a_new_file_with_the_id_of_the_old_one_starts_again() {
     journal.append(&[message("a", Kind::Question)]).unwrap();
     let mut cursor = Cursor::default();
     assert!(
-        matches!(&poll(&mut cursor, &dir, 1)[..], [Link::Restart(lines), Link::Done { .. }] if ids(lines) == ["a"])
+        matches!(&poll(&mut cursor, &dir, 1)[..], [BoardNews::Restart(lines), BoardNews::Done { .. }] if ids(lines) == ["a"])
     );
     // The same file, written again in place: a line of the same length before the old place.
     let at = journal.read()[0].at;
@@ -139,11 +139,11 @@ fn a_new_file_with_the_id_of_the_old_one_starts_again() {
     assert_eq!(journal.stamp().0, before.0, "the file keeps its id");
     let news = poll(&mut cursor, &dir, 2);
     assert!(
-        matches!(&news[..], [Link::Restart(lines), Link::Done { ticket: 2, .. }] if ids(lines) == ["y", "a", "b"]),
+        matches!(&news[..], [BoardNews::Restart(lines), BoardNews::Done { ticket: 2, .. }] if ids(lines) == ["y", "a", "b"]),
         "the journal starts again: {news:?}"
     );
 }
 
 // ADR 0043, COMP-6: a batch of the board answers with the messages of the board link only; the
 // sink of the board link wraps them.
-const _: fn(&mut Cursor, Vec<Ask>) -> Vec<Link> = Cursor::batch;
+const _: fn(&mut Cursor, Vec<Ask>) -> Vec<BoardNews> = Cursor::batch;

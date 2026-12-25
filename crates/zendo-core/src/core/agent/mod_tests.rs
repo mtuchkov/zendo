@@ -19,7 +19,7 @@ use crate::core::shared::RecapInput;
 use crate::core::shared::agent;
 use crate::core::shared::agent::Attachment;
 use crate::core::shared::agent::api::{Api, Light};
-use crate::core::shared::board;
+use crate::core::shared::board::{self, BoardNews};
 use crate::core::shared::input_out::InputOut;
 use crate::core::shared::profile::Kind;
 use crate::core::shared::session::TERMINALS;
@@ -1274,7 +1274,7 @@ fn the_answer_to_a_task_of_the_board_gives_only_its_command() {
         at: 1,
         ev: board::Event::Msg(board_msg("a task")),
     };
-    g.update(Msg::from(board_link::Msg::Events(vec![line])), times::now());
+    g.update(Msg::from(BoardNews::Events(vec![line])), times::now());
     let tick = g.update(Msg::Settle(super::Settle::default()), times::now());
     let request = tick.iter().find_map(|o| match o {
         Out::BoardAsk { request, .. } => Some(*request),

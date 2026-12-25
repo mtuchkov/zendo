@@ -57,7 +57,6 @@ pub use background_work::reviews::{Review, Reviews};
 pub use background_work::titles::Out as TitlesOut;
 // The messages of the children, which the root still builds: the constructors of `Msg` replace
 // them one by one (COMP-5, step S6).
-pub use board_link::Msg as BoardMsg;
 pub use conversation::{ComposerMsg, EditMsg};
 // What the background processes and the log of the agent tell the root (BG-1, BG-4, COMMAND-8).
 pub use processes::Said as ProcessesOut;

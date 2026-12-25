@@ -9,6 +9,7 @@ use crate::core::agent::{board_link, side_chats, terms_io};
 use crate::core::shared::agent;
 use crate::core::shared::agent::api::Asked;
 use crate::core::shared::agent::{ForkTold, Launch};
+use crate::core::shared::board::BoardNews;
 use crate::core::shared::profile::Kind;
 use crate::core::shared::session::TermNews;
 use crate::core::shared::state::InputDraft;
@@ -297,9 +298,9 @@ impl From<agent::Event> for Msg {
     }
 }
 
-impl From<board_link::Msg> for Msg {
-    fn from(msg: board_link::Msg) -> Self {
-        Msg::Board(msg)
+impl From<BoardNews> for Msg {
+    fn from(news: BoardNews) -> Self {
+        Msg::Board(board_link::Msg::News(news))
     }
 }
 

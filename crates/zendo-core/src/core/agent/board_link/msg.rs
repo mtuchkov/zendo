@@ -9,20 +9,8 @@ pub enum Msg {
     /// The board is in the folder `dir`, for the repository with the name `repo` on the board:
     /// the start tells it (ADR 0021).
     Open { dir: PathBuf, repo: String },
-    /// The source told that the journal changed, or that a process of a post came or went:
-    /// `alive` are the posts whose process runs.
-    Stirred(Vec<String>),
-    /// The new lines of the journal, after the lines that came before them (ADR 0021).
-    Events(Vec<board::Line>),
-    /// The journal starts again: a new file after a compaction, or a shorter one. The lines are
-    /// all its lines, and the state folds them from the start (ADR 0021).
-    Restart(Vec<board::Line>),
-    /// The ask `ticket` is done: the messages that this zendo won for each session, after the
-    /// lines that the ask read (TICKET-1).
-    Done {
-        ticket: u64,
-        won: Vec<(usize, Vec<String>)>,
-    },
+    /// What the runtime tells of the journal and of its source (COMP-6).
+    News(board::BoardNews),
     /// After a message: each session as it is now.
     Tick {
         sessions: Vec<Session>,
