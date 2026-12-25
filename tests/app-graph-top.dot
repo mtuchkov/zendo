@@ -137,7 +137,7 @@ digraph app_top {
   "core/docs" -> "core/tabs" [label="14"];
   "core/docs" -> "core/tree" [label="1"];
   "core/docs" -> "core/work" [label="5"];
-  "core/docs" -> "text" [label="6"];
+  "core/docs" -> "text" [label="5"];
   "core/editor" -> "core/shared" [label="65"];
   "core/editor" -> "text" [label="59"];
   "core/find" -> "core/shared" [label="39"];
@@ -213,7 +213,7 @@ digraph app_top {
   "core/root" -> "core/pointer" [label="21"];
   "core/root" -> "core/rekey" [label="21"];
   "core/root" -> "core/reviews" [label="3"];
-  "core/root" -> "core/shared" [label="659"];
+  "core/root" -> "core/shared" [label="658"];
   "core/root" -> "core/side" [label="9"];
   "core/root" -> "core/side_chats" [label="14"];
   "core/root" -> "core/status" [label="12"];
@@ -249,7 +249,7 @@ digraph app_top {
   "core/tree" -> "keys" [label="3"];
   "core/tree" -> "text" [label="3"];
   "core/whose" -> "core/shared" [label="10"];
-  "core/work" -> "core/shared" [label="18"];
+  "core/work" -> "core/shared" [label="20"];
   "core/work" -> "text" [label="6"];
   "core/writes" -> "core/shared" [label="9"];
   "core/writes" -> "text" [label="6"];

@@ -10017,7 +10017,6 @@ digraph app {
   "core::docs::Docs" -> "text::code::fn" [label="uses"];
   "core::docs::Docs" -> "text::decor::Ask" [label="uses"];
   "core::docs::Docs" -> "text::decor::Decor" [label="uses"];
-  "core::docs::Docs" -> "text::ink::Row" [label="uses"];
   "core::docs::msg::Msg" -> "core::docs::editor::read::Msg" [label="has"];
   "core::docs::msg::Msg" -> "core::docs::editor::read::Msg" [label="uses"];
   "core::docs::msg::Msg" -> "core::docs::editor::Msg" [label="has"];
@@ -10868,9 +10867,11 @@ digraph app {
   "core::docs::work::Work" -> "core::shared::delta_base::Base" [label="has"];
   "core::docs::work::Work" -> "core::shared::delta_base::Base" [label="uses"];
   "core::docs::work::Work" -> "core::shared::delta_base::DeltaView" [label="uses"];
+  "core::docs::work::Work" -> "core::shared::ink::fn" [label="uses"];
   "core::docs::work::Work" -> "core::shared::latest::Ticket" [label="uses"];
   "core::docs::work::Work" -> "core::shared::latest::Latest" [label="has"];
   "core::docs::work::Work" -> "core::shared::latest::Latest" [label="reads"];
+  "core::docs::work::Work" -> "core::shared::theme::Theme" [label="uses"];
   "core::docs::work::Work" -> "core::shared::tree::base::BaseSaid" [label="uses"];
   "core::docs::work::Work" -> "core::shared::tree::base::AtBase" [label="has"];
   "core::docs::work::Work" -> "core::shared::tree::base::AtBase" [label="uses"];
@@ -12109,7 +12110,6 @@ digraph app {
   "core::ui::read::fn" -> "core::app::version::fn" [label="uses"];
   "core::ui::read::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::read::fn" -> "core::docs::navigation::library::view::View" [label="reads"];
-  "core::ui::read::fn" -> "core::shared::ink::fn" [label="uses"];
   "core::ui::read::fn" -> "core::shared::note::sums::Facts" [label="reads"];
   "core::ui::read::fn" -> "core::shared::note::sums::Facts" [label="uses"];
   "core::ui::read::fn" -> "core::shared::paint::fn" [label="uses"];

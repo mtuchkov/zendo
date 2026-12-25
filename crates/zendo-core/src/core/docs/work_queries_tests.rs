@@ -2,6 +2,8 @@
 use super::Docs;
 use crate::core::docs::Msg;
 use crate::core::docs::work::{self, ENGAGED};
+use crate::core::shared::ink;
+use crate::core::shared::theme::THEMES;
 use crate::core::times::now;
 use std::path::Path;
 
@@ -83,4 +85,24 @@ fn the_group_gives_the_rows_of_a_recap_that_the_work_laid() {
             .is_some_and(|rows| !rows.is_empty())
     );
     assert!(d.recap_rows("- one", 30).is_none(), "another width");
+}
+
+// VIEW-4 (S81-121), VIEW-1: the group draws the rows of a recap that the work laid as lines in the
+// colors of the theme, for the head of a note; no lines before the work lays them, and none at
+// another width.
+#[test]
+fn the_group_draws_the_rows_of_a_recap_that_the_work_laid() {
+    let mut d = Docs::default();
+    let t = THEMES[0];
+    assert!(d.recap_lines("- one", 40, &t).is_empty(), "not laid yet");
+    work(&mut d, work::Msg::LayRecaps(vec![("- one".into(), 40)]));
+    let lines = d.recap_lines("- one", 40, &t);
+    let laid = d.recap_rows("- one", 40).expect("the rows are laid");
+    assert_eq!(
+        lines,
+        ink::lines(laid, &t),
+        "the rows in the colors of the theme"
+    );
+    assert!(!lines.is_empty());
+    assert!(d.recap_lines("- one", 30, &t).is_empty(), "another width");
 }

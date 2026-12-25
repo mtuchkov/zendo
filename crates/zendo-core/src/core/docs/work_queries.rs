@@ -3,7 +3,10 @@
 //! the rows of a recap are no fact, but what the head of a note draws (VIEW-4), and the count of
 //! the laid recaps is for the tests (BUDGET-1). The decisions are messages of the work.
 use super::Docs;
+use crate::core::shared::theme::Theme;
+#[cfg(test)]
 use crate::text::ink;
+use ratatui::text::Line;
 use std::path::Path;
 
 impl Docs {
@@ -42,9 +45,16 @@ impl Docs {
     }
 
     /// The rows of the recap `text` at `width`, when the work laid them, for the head of a note
-    /// (VIEW-4, S81-121). The rows are no fact: the root reads the work through this method.
+    /// (VIEW-4, S81-121): the unit tests read them.
+    #[cfg(test)]
     pub fn recap_rows(&self, text: &str, width: usize) -> Option<&[ink::Row]> {
         self.work.recap_rows(text, width)
+    }
+
+    /// What the screen draws of the recap `text` at `width` in the head of a note: the rows that
+    /// the work laid, in the colors of the theme `t`; no lines before (VIEW-1, VIEW-4).
+    pub fn recap_lines(&self, text: &str, width: usize, t: &Theme) -> Vec<Line<'static>> {
+        self.work.recap_lines(text, width, t)
     }
 
     /// The recaps that the work laid so far: a test sees that a key lays none (BUDGET-1).

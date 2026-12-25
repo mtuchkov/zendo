@@ -1,6 +1,9 @@
 //! What the screen shows of the work (VIEW-1): whether the delta pane is open, its base and its
 //! scroll (WORK-6, WORK-15), as the plain view of base; the choice of the next base stays here.
 use super::{Base, View, Work};
+use crate::core::shared::ink;
+use crate::core::shared::theme::Theme;
+use ratatui::text::Line;
 
 /// The base that the action `delta.base` switches to (WORK-6).
 pub(in crate::core::docs) fn next_base(base: Base) -> Base {
@@ -33,5 +36,11 @@ impl Work {
             counts: self.visit_counts(),
             next: next_base(self.delta_base),
         }
+    }
+
+    /// The rows of the recap `text` at `width` in the colors of the theme `t`, for the head of a
+    /// note (VIEW-4, S81-121); no lines while the model has not laid them.
+    pub fn recap_lines(&self, text: &str, width: usize, t: &Theme) -> Vec<Line<'static>> {
+        ink::lines(self.recap_rows(text, width).unwrap_or_default(), t)
     }
 }
