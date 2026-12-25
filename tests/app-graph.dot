@@ -434,6 +434,10 @@ digraph app {
     label="core::agent::start";
     "core::agent::start::Start" [label="Start"];
   }
+  subgraph "cluster_core::agent::steps_at" {
+    label="core::agent::steps_at";
+    "core::agent::steps_at::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_core::agent::terms_io" {
     label="core::agent::terms_io";
     "core::agent::terms_io::TermCmd" [label="TermCmd"];
@@ -616,6 +620,10 @@ digraph app {
     label="core::app::chat_view";
     "core::app::chat_view::ChatView" [label="ChatView"];
     "core::app::chat_view::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::app::chat_view::facts" {
+    label="core::app::chat_view::facts";
+    "core::app::chat_view::facts::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::app::chat_view::follow" {
     label="core::app::chat_view::follow";
@@ -5541,6 +5549,7 @@ digraph app {
   "core::agent::Agent" -> "core::agent::side_chats::Out" [label="uses"];
   "core::agent::Agent" -> "core::agent::start::Start" [label="reads"];
   "core::agent::Agent" -> "core::agent::start::Start" [label="uses"];
+  "core::agent::Agent" -> "core::agent::steps_at::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::terms_io::terminals::Terminals" [label="has"];
   "core::agent::Agent" -> "core::agent::terms_io::terminals::Terminals" [label="reads"];
   "core::agent::Agent" -> "core::agent::terms_io::terminals::Terminals" [label="uses"];
@@ -5571,11 +5580,13 @@ digraph app {
   "core::agent::Agent" -> "core::shared::input_view::InputView" [label="uses"];
   "core::agent::Agent" -> "core::shared::input_view::Picks" [label="uses"];
   "core::agent::Agent" -> "core::shared::input_view::ChipHead" [label="uses"];
+  "core::agent::Agent" -> "core::shared::place::StepOutput" [label="uses"];
   "core::agent::Agent" -> "core::shared::session::State" [label="uses"];
   "core::agent::Agent" -> "core::shared::fn" [label="uses"];
   "core::agent::Agent" -> "core::shared::At" [label="reads"];
   "core::agent::Agent" -> "core::shared::At" [label="uses"];
   "core::agent::Agent" -> "core::shared::ToolUse" [label="uses"];
+  "core::agent::Agent" -> "core::shared::Item" [label="uses"];
   "core::agent::Agent" -> "core::shared::Ask" [label="uses"];
   "core::agent::Msg" -> "core::agent::board_link::msg::Msg" [label="has"];
   "core::agent::Msg" -> "core::agent::board_link::msg::Msg" [label="uses"];
@@ -6348,6 +6359,7 @@ digraph app {
   "core::app::chat_view::ChatView" -> "core::app::chat_view::settle::Then" [label="uses"];
   "core::app::chat_view::ChatView" -> "core::app::chat_view::settle::Round" [label="uses"];
   "core::app::chat_view::ChatView" -> "core::app::chat_view::fn" [label="uses"];
+  "core::app::chat_view::ChatView" -> "core::app::chat_view::facts::fn" [label="uses"];
   "core::app::chat_view::ChatView" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::app::chat_view::ChatView" -> "core::app::chat_view::msg::Out" [label="uses"];
   "core::app::chat_view::ChatView" -> "core::app::chat_view::frozen::Refreeze" [label="uses"];
@@ -6362,6 +6374,7 @@ digraph app {
   "core::app::chat_view::ChatView" -> "core::app::chat_view::transcript::Transcript" [label="reads"];
   "core::app::chat_view::ChatView" -> "core::app::chat_view::transcript::Transcript" [label="uses"];
   "core::app::chat_view::ChatView" -> "core::app::chat_view::transcript::places::Places" [label="has"];
+  "core::app::chat_view::ChatView" -> "core::shared::place::StepOutput" [label="uses"];
   "core::app::chat_view::ChatView" -> "core::shared::At" [label="uses"];
   "core::app::chat_view::ChatView" -> "text::ink::Row" [label="has"];
   "core::app::chat_view::ChatView" -> "text::ink::Row" [label="uses"];
@@ -6373,6 +6386,10 @@ digraph app {
   "core::app::chat_view::fn" -> "core::app::chat_view::frozen::Freeze" [label="reads"];
   "core::app::chat_view::fn" -> "core::app::chat_view::frozen::Freeze" [label="uses"];
   "core::app::chat_view::fn" -> "core::app::shown::Shown" [label="uses"];
+  "core::app::chat_view::facts::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
+  "core::app::chat_view::facts::fn" -> "core::agent::transcript::threads::Threads" [label="uses"];
+  "core::app::chat_view::facts::fn" -> "core::shared::ToolUse" [label="uses"];
+  "core::app::chat_view::facts::fn" -> "core::shared::Item" [label="uses"];
   "core::app::chat_view::msg::Msg" -> "core::app::chat_view::frozen::Refreeze" [label="has"];
   "core::app::chat_view::msg::Msg" -> "core::app::chat_view::frozen::Refreeze" [label="uses"];
   "core::app::chat_view::msg::Msg" -> "core::shared::At" [label="has"];
@@ -8520,29 +8537,22 @@ digraph app {
   "core::app::steps::fn" -> "core::agent::chat_input::composer::composer_msg::Msg" [label="uses"];
   "core::app::steps::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::steps::fn" -> "core::agent::Msg" [label="uses"];
-  "core::app::steps::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
-  "core::app::steps::fn" -> "core::agent::transcript::Msg" [label="uses"];
   "core::app::steps::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::steps::fn" -> "core::app::chat::inputs::fn" [label="uses"];
-  "core::app::steps::fn" -> "core::app::chat_view::ChatView" [label="reads"];
-  "core::app::steps::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::app::steps::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::steps::fn" -> "core::app::cmd::Why" [label="uses"];
   "core::app::steps::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::steps::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::steps::fn" -> "core::app::files::fn" [label="uses"];
-  "core::app::steps::fn" -> "core::app::chat_view::frozen::Refreeze" [label="uses"];
   "core::app::steps::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::steps::fn" -> "core::app::App" [label="reads"];
   "core::app::steps::fn" -> "core::app::App" [label="uses"];
   "core::app::steps::fn" -> "core::app::overlays::fn" [label="uses"];
   "core::app::steps::fn" -> "core::app::overlays::Overlays" [label="reads"];
-  "core::app::steps::fn" -> "core::app::shown::Shown" [label="reads"];
   "core::app::steps::fn" -> "core::app::steps::View" [label="uses"];
   "core::app::steps::fn" -> "core::app::steps::model::StepMsg" [label="uses"];
   "core::app::steps::fn" -> "core::app::steps::model::StepOut" [label="uses"];
   "core::app::steps::fn" -> "core::app::task::Task" [label="uses"];
-  "core::app::steps::fn" -> "core::app::chat_view::transcript::Transcript" [label="reads"];
   "core::app::steps::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::steps::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::steps::fn" -> "core::shared::chip_text::fn" [label="uses"];
@@ -8552,8 +8562,6 @@ digraph app {
   "core::app::steps::fn" -> "core::shared::place::StepOutput" [label="uses"];
   "core::app::steps::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::steps::fn" -> "core::shared::fn" [label="uses"];
-  "core::app::steps::fn" -> "core::shared::ToolUse" [label="uses"];
-  "core::app::steps::fn" -> "core::shared::Item" [label="uses"];
   "core::app::steps::View" -> "core::app::overlays::Overlay" [label="has"];
   "core::app::steps::View" -> "core::screen::side::Side" [label="has"];
   "core::app::steps::View" -> "core::shared::Focus" [label="has"];

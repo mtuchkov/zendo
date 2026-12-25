@@ -41,7 +41,7 @@ graph_cross_edges = 1202
 # a type that a model of the child holds, of a plain value that another method gives, or by any
 # other component counts (#254). A known limit: the graph does not expand a macro of the program
 # (#251), so a type that a macro declares with the name of a fact of std passes as that fact.
-graph_core_cross_edges = 550
+graph_core_cross_edges = 548
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
@@ -77,7 +77,7 @@ graph_public_model_fields = 137
 # whose whole result is the message or the sink, not a result enum), is no read. The key counts a
 # message and a read in one function also where the message does not depend on the read, such as a
 # message sent on each call before the read. It only goes down.
-graph_decisions_outside_owner = 234
+graph_decisions_outside_owner = 233
 
 # The keys of the pillars (ADR 0045, "Guards against rot"; docs/zendo/internals/pillars.md;
 # crates/zendo-checks/tests/governance/app_graph/pillar_keys.rs). The folder of a module is its

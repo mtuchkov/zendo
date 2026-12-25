@@ -47,9 +47,7 @@ pub(in crate::core) fn key_transcript(
         TranscriptAct::Copy => copy_transcript(app, cmds),
         TranscriptAct::AddToChat if steps::step_to_chat(app, cmds) => {}
         TranscriptAct::AddToChat => transcript_to_chat(app, cmds),
-        TranscriptAct::OpenStep => {
-            steps::toggle_step(app, cmds);
-        }
+        TranscriptAct::OpenStep => steps::toggle_step(app, cmds),
         _ => {}
     }
 }

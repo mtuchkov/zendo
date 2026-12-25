@@ -30,6 +30,7 @@ mod settle;
 mod settle_rows;
 pub(in crate::core::agent) mod side_chats;
 mod start;
+mod steps_at;
 mod terms;
 pub(in crate::core::agent) mod terms_io;
 pub(in crate::core::agent) mod titles;
@@ -211,6 +212,8 @@ pub enum Msg {
         key: String,
         h: usize,
     },
+    /// The step under the cursor of the transcript in the thread `key` opens or closes (INTER-2).
+    ToggleStep(String),
 }
 
 impl Agent {
@@ -312,6 +315,7 @@ impl Agent {
             Msg::QuestionNotSent { key, why } => out.push(Out::Heard(Heard::NotSent { key, why })),
             Msg::SettleWindow { key, w, h } => out.extend(self.settle_window((key, w, h), at)),
             Msg::SettleTail { key, h } => out.extend(self.settle_tail((key, h), at)),
+            Msg::ToggleStep(key) => self.toggle_step(key, at, out),
         }
     }
 

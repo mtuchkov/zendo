@@ -102,6 +102,11 @@ impl Msg {
         Msg::View(ViewMsg::bottom())
     }
 
+    /// A step opened or closed: the rows below it, which move, freeze again (PANES-56).
+    pub(super) fn view_step_moved() -> Msg {
+        Msg::View(ViewMsg::step_moved())
+    }
+
     /// A timer message at `now`: the scroll to the end moves, in a view of `height` rows (PANES-60,
     /// PANES-65).
     pub fn view_follow(height: usize, now: Instant) -> Msg {

@@ -127,6 +127,11 @@ impl Msg {
     pub(in crate::core) fn bottom() -> Msg {
         Msg::Refreeze(Refreeze::End)
     }
+
+    /// `o`: a step opens or closes; the cursor stays, and the selection goes (PANES-56).
+    pub(in crate::core) fn step_moved() -> Msg {
+        Msg::Refreeze(Refreeze::Step)
+    }
 }
 
 impl ChatView {
