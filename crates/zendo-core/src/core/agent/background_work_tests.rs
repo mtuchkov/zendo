@@ -159,6 +159,20 @@ fn a_job_turn_starts_a_review_that_waits() {
     assert!(turn.iter().any(starts), "{turn:?}");
 }
 
+// WORK-2, NOTE-22, COMP-7: with a review and a file without metadata that wait, the turn of the jobs
+// starts the review first; the question for the metadata waits for a later turn.
+#[test]
+fn a_job_turn_starts_the_review_before_the_metadata() {
+    let mut w = up();
+    w.update(Msg::meta_ask("b.md".into(), true), at(), (&[], false));
+    w.update(Msg::review_ask("a.md".into()), at(), (&[], false));
+    let turn = w.update(Msg::JobTurn, at(), (&[], false));
+    let review = |o: &Out| matches!(o, Out::Jobs(jobs::Out::ReviewStart(rel)) if rel == "a.md");
+    let meta = |o: &Out| matches!(o, Out::Jobs(jobs::Out::MetaAsk(_)));
+    assert!(turn.iter().any(review), "{turn:?}");
+    assert!(!turn.iter().any(meta), "the metadata waits: {turn:?}");
+}
+
 // NAMES-10, FLOAT-18, FLOAT-23, NOTE-22, WORK-9 (#314): a question for a title that goes, a question
 // of a float that is gone, a review that starts and a file that takes its question for its metadata
 // count as asked, so a settle asks one at a time; a question that only waits, a hint or a flash
