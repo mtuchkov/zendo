@@ -6,7 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, overlays};
-use zendo::core::docs::find::FindMode;
+use zendo::core::shared::find_mode::FindMode;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver as App;
 

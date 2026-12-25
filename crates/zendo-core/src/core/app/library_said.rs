@@ -2,8 +2,8 @@
 //! out-messages.
 use super::{App, Cmd, Commands, SafeCmd};
 use crate::core::app::{files, files_open, info, library, note_tabs, worktree};
-use crate::core::docs::library::Out;
 use crate::core::shared::FileRequest as Request;
+use crate::core::shared::library_io::Out;
 
 /// What the library tells the root: a flash, a file op, and what a file that went, moved or came
 /// changes in the chat, the sessions, the tree and the focus; the open that shows, what a look
@@ -71,9 +71,9 @@ pub(in crate::core) fn library_said(app: &mut App, cmds: &mut Commands, out: Out
         | Out::Stepped
         | Out::Unwritable(_) => {}
         // The docs group gives a load, a cancel and a command as commands, what a key did in
-        // the field of a question as the words of a field (`docs::loads::said`), the backups
-        // of a look to the question of the backups, and a large document that shows to the view
-        // of the large documents (`docs::library_feed`).
+        // the field of a question as the words of a field, the backups of a look to the question
+        // of the backups, and a large document that shows to the view of the large documents
+        // (`docs::navigation`).
         Out::Load { .. }
         | Out::Cancel(..)
         | Out::Do(_)

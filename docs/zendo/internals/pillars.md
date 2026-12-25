@@ -1,12 +1,12 @@
 ---
 status: "draft"
-revision: "4"
-date: "2026-12-23"
+revision: "6"
+date: "2026-12-25"
 parent: "internals.md"
 prev: "document/document.md"
 next: "seams.md"
 level: "the grouping of the core and the runtime into pillars over a shared platform, and the guards that keep the groups"
-note: "From ADR 0045, which the user approved on 2026-12-16 (#363, step 1). Auto-approved for the final review of the user (2026-12-22): the requirement IDs, the terms marked Design, and the defaults of the open points wait for that review. The plan of the moves, with the place of each module of today, is the milestone docs/milestones/pillars-move.md. Revision 2 (2026-12-22): the place of each module moved to that milestone, PILLAR-2 and PILLAR-3 are retired, and the terms are measured. 2026-12-23: an open point on the models that the root holds, which also names the loose parts that PILLAR-7 gates (auto-approved for the final review of the user). Revision 3 (2026-12-23, decision D1 of the plan of real boundaries, auto-approved for the final review of the user): #363 stops after the written guards; PILLAR-5 and the charters are retired. Revision 4 (User, 2026-12-23 (D7), decision D7 of the plan of real boundaries, auto-approved for the final review of the user): three pillars; Screen and input is the ground under them; Machine setup and Media are plain modules; PILLAR-1, PILLAR-4, PILLAR-11 and PILLAR-12 name the place `seams`, the facts and the events; the rule of `seams` is proposed in seams.md."
+note: "From ADR 0045, which the user approved on 2026-12-16 (#363, step 1). Auto-approved for the final review of the user (2026-12-22): the requirement IDs, the terms marked Design, and the defaults of the open points wait for that review. The plan of the moves, with the place of each module of today, is the milestone docs/milestones/pillars-move.md. Revision 2 (2026-12-22): the place of each module moved to that milestone, PILLAR-2 and PILLAR-3 are retired, and the terms are measured. 2026-12-23: an open point on the models that the root holds, which also names the loose parts that PILLAR-7 gates (auto-approved for the final review of the user). Revision 3 (2026-12-23, decision D1 of the plan of real boundaries, auto-approved for the final review of the user): #363 stops after the written guards; PILLAR-5 and the charters are retired. Revision 4 (User, 2026-12-23 (D7), decision D7 of the plan of real boundaries, auto-approved for the final review of the user): three pillars; Screen and input is the ground under them; Machine setup and Media are plain modules; PILLAR-1, PILLAR-4, PILLAR-11 and PILLAR-12 name the place `seams`, the facts and the events; the rule of `seams` is proposed in seams.md. Revision 5 (User, 2026-12-25): the three groups of the documents, with the routing of the docs group between them. Revision 6 (2026-12-25, step S6, auto-approved for the final review of the user): each group is a component that takes the facts of the others in its messages; the text is shorter, with each design statement kept, and one paragraph names the groups of both pillars."
 ---
 
 # Pillars over a shared platform
@@ -26,11 +26,18 @@ feature the user sees; its core part keeps CORE-1. There are three pillars (User
 | Agent | Chat, sessions, terminals, board | `agent` |
 | Code navigation | Jumps, hover, occurrences | `codenav` |
 
+**Groups** (User, 2026-12-25): components in their own folders, naming no sibling, which the
+group of their pillar holds and routes (COMP-2, COMP-7). Documents: navigation (library, tree,
+find, link search, base window), editing (editors, tabs, large documents, delta), storage
+(writes, moves, undo history, backups); each takes the facts of the others in its messages and
+asks for the rest in its outs. Agent: `connection` (link, log), `conversation` (threads, chat
+view, inputs, waiting view, images), `sessions` (terminals, tabs, names, board),
+`background_work` (jobs, titles, processes); `Agent` also holds the repository root.
+
 **The ground** is Screen and input (`screen`): panes, keys, mouse, status bar, theme, the stack
-of overlays. Each pillar stands on it, so it has no rules of a pillar. **Plain modules** are Machine
-setup (`machine`) and Media (`media`): small features with no rules of a pillar. **Seams**
-(`seams`, Design) hold the decisions that need the data of two pillars:
-[Seams between the pillars](seams.md).
+of overlays. **Plain modules** are Machine setup (`machine`) and Media (`media`), small features.
+Neither has rules of a pillar. **Seams** (`seams`, Design) hold the decisions that need the data
+of two pillars: [Seams between the pillars](seams.md).
 
 **The core** is the pillars, the ground, the plain modules, the seams, the root (their common
 parent: `crates/zendo-core/src/core/app`, `crates/zendo-core/src/core/ui`; COMP-3, COMP-7) and `shared` (plain types).
@@ -40,11 +47,6 @@ pillar): engine, terminal, test driver, file layer.
 
 **The folder is the place**: no list names the pillar of a module; only the user adds
 pillars.
-
-**The groups of Agent** (User, 2026-12-25): `connection` (link, log), `conversation` (threads,
-chat view, inputs, waiting view, images), `sessions` (terminals, tabs, names, board) and
-`background_work` (jobs, titles, processes), each a component in its own folder, naming no
-sibling; `Agent` holds them and the repository root, and routes between them (COMP-7).
 
 ## Terms
 
@@ -96,11 +98,11 @@ sibling; `Agent` holds them and the repository root, and routes between them (CO
 | PILLAR-17 | Ubiquitous | The interface of a pillar of the runtime shall hold only the handler that the engine calls. | Design |
 
 Retired in revision 2: PILLAR-2 (PILLAR-1 checks the folder), PILLAR-3 (CORE-1
-covers it). Retired identifiers are never reused.
+covers it).
 
-Retired in revision 3: PILLAR-5, PILLAR-8 to PILLAR-10, PILLAR-14 to PILLAR-16 (decision D1 of
-the plan of real boundaries, 2026-12-23): PILLAR-5 (the platform names no pillar type; the key
-`graph_platform_to_pillar` stays a ratchet), and the charters of the pillars and their skill.
+Retired in revision 3 (decision D1, 2026-12-23): PILLAR-5 (the platform names no pillar type;
+`graph_platform_to_pillar` stays a ratchet), and PILLAR-8 to PILLAR-10 and PILLAR-14 to
+PILLAR-16 (the charters of the pillars and their skill).
 
 ## Open points
 
@@ -109,5 +111,5 @@ the plan of real boundaries, 2026-12-23): PILLAR-5 (the platform names no pillar
 | Are the terms marked Design right? Default: yes. | PILLAR-4, PILLAR-6 | User |
 | Does guard 1 also cover the runtime part? Default: yes (PILLAR-17). | PILLAR-17 | User |
 | The folder names and the place of each module: see [the milestone](../../milestones/pillars-move.md). | PILLAR-1, PILLAR-13 | User |
-| The root holds models that no group of their pillar holds (ADR 0048 rule 3): `base_pick`, `link_open`, Machine setup, and Screen and input but `look`'s `fonts` and `picker`. Default: the root keeps them, PILLAR-4 and the term mean each model of the pillar, and PILLAR-7 gates the loose parts of a pillar (no model held outside it), not LCOM4 (information), which counts these models; reword after the user's review. | PILLAR-4, PILLAR-7 | User |
-| The guards still count `screen`, `machine` and `media` as pillars and do not read `seams` (revision 4). Default: step S6 of the plan of real boundaries changes them. | PILLAR-1 | User |
+| The root holds models that no group of their pillar holds (ADR 0048 rule 3): Machine setup, and Screen and input but `look`'s `fonts` and `picker`. Default: the root keeps them, PILLAR-4 and the term mean each model of the pillar, and PILLAR-7 gates the loose parts of a pillar, not LCOM4, which counts these models; reword after the user's review. | PILLAR-4, PILLAR-7 | User |
+| The guards still count `screen`, `machine` and `media` as pillars and do not read `seams` (revision 4). Default: step S6 changes them. | PILLAR-1 | User |

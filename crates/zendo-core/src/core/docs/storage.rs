@@ -1,0 +1,162 @@
+//! The storage group of the documents (docs/zendo/internals/pillars.md, the groups of the
+//! documents): the writes that the runtime has not confirmed (WRITE-13), the loads that waited for
+//! them (WRITE-31), the moves that wait for their answers (S76-26), the undo history of the
+//! documents (UNDO-4) and the backups that wait for the choice of the user (WRITE-23). Its parent,
+//! the docs group, gives it what the library and the editors know as facts in its messages, and
+//! does what it asks of them, which it tells as out-messages (COMP-3, COMP-7).
+use crate::core::shared::At;
+use crate::core::shared::backup::QuestionView;
+use crate::core::shared::own_text::OwnText;
+use std::path::PathBuf;
+
+pub(in crate::core::docs) mod conflicts;
+pub(in crate::core::docs) mod logs;
+pub(in crate::core::docs) mod writes;
+
+mod backups;
+mod choice;
+mod facts;
+mod follows;
+mod loads;
+mod move_names;
+mod moves;
+mod msg;
+mod saves;
+pub(in crate::core::docs) use msg::{Loaded, Msg, Out};
+
+/// The models of the storage group.
+#[derive(Default)]
+pub struct Storage {
+    /// The writes of documents that the runtime has not confirmed (WRITE-13).
+    writes: writes::Writes,
+    /// For each write that the runtime has not answered, the load that waited when the model
+    /// asked for it (WRITE-31, S75-4, S75-9).
+    load_before: loads::Loads,
+    /// The moves that the core asked for and the runtime has not answered: the library has the
+    /// text under the new name, the editors and the writes under the old one (S76-26, S76-27).
+    moving: moves::Moves,
+    /// The loglets of the documents, in `.zendo/db.log.json` (UNDO-4).
+    logs: logs::Logs,
+    /// The backups `name~~` that wait for the choice of the user (WRITE-23).
+    conflicts: conflicts::Conflicts,
+}
+
+impl Storage {
+    /// The message goes to its child, or is a step of the group; what they tell goes to the docs
+    /// group (COMP-3). `at`: the time of the message of the root, whose local time the undo
+    /// history keeps (MSG-3).
+    pub(in crate::core::docs) fn update(&mut self, msg: Msg, at: At) -> Vec<Out> {
+        match msg {
+            Msg::Writes(msg) => self.writes_msg(msg),
+            Msg::News { news, waiting } => saves::news(self, news, waiting),
+            Msg::Logs(msg) => self.logs_msg(msg, at),
+            Msg::Conflicts(msg) => backups::conflicts_msg(self, msg),
+            Msg::Saw { there, gone } => {
+                saves::saw(self, &there, &gone);
+                Vec::new()
+            }
+            Msg::Save { path, body, new } => {
+                let names = self.save_names(&path, new);
+                vec![Out::Base {
+                    path,
+                    body,
+                    new,
+                    names,
+                }]
+            }
+            Msg::SaveOn {
+                path,
+                body,
+                new,
+                known,
+                waiting,
+            } => self.save(path, body, new, (known, waiting)),
+            Msg::Loaded(docs) => backups::loaded(self, docs),
+            Msg::Keep {
+                path,
+                own,
+                chosen,
+                disk,
+            } => backups::keep(self, path, own, chosen, disk),
+            Msg::Chosen {
+                path,
+                chosen,
+                zendo,
+                typed,
+            } => choice::chosen(self, path, chosen, zendo, typed),
+            Msg::Retry => saves::retry(self),
+            Msg::Quit => saves::quit(self),
+            Msg::Moved { old, new, follow } => follows::moved(self, old, new, follow),
+            Msg::Followed { old, target } => follows::followed(self, old, target),
+            Msg::Rebased { old, target } => {
+                self.moving.rebase(&old, &target);
+                self.renamed(old, target);
+                Vec::new()
+            }
+            Msg::Renamed { old, new } => {
+                self.renamed(old, new);
+                Vec::new()
+            }
+            Msg::MoveRefused(words) => {
+                self.moving.2.push(words);
+                Vec::new()
+            }
+            Msg::TreeMove { old, target, asked } => {
+                self.moving.tree_move(old, target, asked);
+                Vec::new()
+            }
+        }
+    }
+
+    /// What the question of a backup that waits for the choice of the user shows (WRITE-18 to
+    /// WRITE-20).
+    pub(in crate::core::docs) fn view(&self) -> QuestionView {
+        self.conflicts.view()
+    }
+
+    /// A message of the undo history; what it tells goes on: the text of the history file when the
+    /// history changed, which stays the last out of an update that changes it, so that the root
+    /// writes the newest text last, and the history that the editor asked for (UNDO-4).
+    fn logs_msg(&mut self, msg: logs::Msg, at: At) -> Vec<Out> {
+        let outs = self.logs.update(msg, at.local);
+        let said = |out| match out {
+            logs::Out::Changed => Out::Logs(OwnText::Logs(Box::new(self.logs.view()))),
+            logs::Out::Resume(kept) => Out::Resume(kept),
+        };
+        outs.into_iter().map(said).collect()
+    }
+
+    /// A message of the writes: the writes of a path of which no write runs any more have their
+    /// loads no more (WRITE-31, S75-12).
+    fn writes_update(&mut self, msg: writes::Msg) -> Vec<writes::Out> {
+        let path = self.load_before.answered(&msg).cloned();
+        let outs = self.writes.update(msg);
+        path.filter(|path| !self.writes.runs(path))
+            .into_iter()
+            .for_each(|path| self.load_before.forget(&path));
+        outs
+    }
+
+    /// A message of the writes: the end of the requests of a path settles it (S76-21); the rest
+    /// tells the docs group what the writes tell the root.
+    fn writes_msg(&mut self, msg: writes::Msg) -> Vec<Out> {
+        match msg {
+            writes::Msg::News(writes::News::Ended { path, done }) => saves::ended(self, path, done),
+            msg => self
+                .writes_update(msg)
+                .into_iter()
+                .filter_map(msg::writes_said)
+                .collect(),
+        }
+    }
+
+    /// The file `old` is `new` now: its writes follow it. They tell nothing for a move.
+    fn renamed(&mut self, old: PathBuf, new: PathBuf) {
+        let said = self.writes_msg(writes::Msg::Renamed { old, new });
+        debug_assert!(said.is_empty(), "a move tells nothing: {said:?}");
+    }
+}
+
+#[cfg(test)]
+#[path = "storage_tests.rs"]
+mod tests;

@@ -7,7 +7,9 @@ use crate::common::session_key;
 use common::waits::tick_until;
 use common::{app, ask_slow_in, draw, key, select_open_document, until};
 use ratatui::backend::TestBackend;
+use zendo::core::docs;
 use zendo::core::shared::disk::Source;
+use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 
 use std::path::{Path, PathBuf};
@@ -16,8 +18,7 @@ use std::{env, fs, process};
 use zendo::core::app as core_app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, info, wake};
-use zendo::core::docs::library::prompt::FilePrompt;
-use zendo::core::docs::{editor, tree as core_tree};
+use zendo::core::shared::file_prompt::FilePrompt;
 use zendo::core::shared::tree::View;
 use zendo::docs::disk;
 use zendo::runtime::platform::{Driver as App, clock};
@@ -82,7 +83,7 @@ fn tree_with_keys(root: &Path, view: View, keys: &str) -> App {
     };
     a.toggle_tree();
     // As a click on its letter: `v` would show the hint over the tree (FILES-73, FILES-74).
-    a.tree(core_tree::Msg::ShowView(view));
+    a.tree(docs::Msg::tree_show_view(view));
     // FILES-79: the text views walk the files on a thread.
     a.settle();
     a
@@ -165,7 +166,7 @@ fn the_changed_view_lists_what_differs_from_main() {
 
     // A deleted file does not open.
     a.focus_on(Focus::Tree);
-    a.tree(core_tree::Msg::Reveal(PathBuf::from(Path::new(
+    a.tree(docs::Msg::tree_reveal(PathBuf::from(Path::new(
         ".worktrees/1/b.md",
     ))));
     key(&mut a, KeyCode::Enter);
@@ -180,7 +181,7 @@ fn the_changed_view_lists_what_differs_from_main() {
 
     // A new change shows without a restart.
     write(wt.join("c.md"), "# c\n\nchanged too\n");
-    a.tree(core_tree::Msg::ScanAgain);
+    a.tree(docs::Msg::tree_scan_again());
     a.tick();
     settle(&mut a);
     assert!(
@@ -322,7 +323,7 @@ async fn the_worktree_views_follow_the_agent_session() {
         screen.contains("has no") && screen.contains("worktree yet"),
         "{screen}"
     );
-    a.tree(core_tree::Msg::ShowView(View::Text));
+    a.tree(docs::Msg::tree_show_view(View::Text));
     key(&mut a, KeyCode::Char('v'));
     a.settle();
     assert!(
@@ -344,7 +345,7 @@ fn a_file_of_the_worktree_opens_with_the_worktree_in_its_head() {
     let root = repo("open");
     let mut a = tree_in(&root, View::Worktree);
     a.focus_on(Focus::Tree);
-    a.tree(core_tree::Msg::Reveal(PathBuf::from(Path::new(
+    a.tree(docs::Msg::tree_reveal(PathBuf::from(Path::new(
         ".worktrees/1/a.md",
     ))));
     key(&mut a, KeyCode::Enter);
@@ -384,7 +385,7 @@ async fn file_actions_in_a_worktree_ask_first_while_the_agent_works() {
     // KEYMAP-11 (review R2B-9): the popup names the first key of `yes` of the keymap.
     let mut a = tree_with_keys(&root, View::Worktree, "[question]\nyes = [\"f9\", \"y\"]\n");
     a.focus_on(Focus::Tree);
-    a.tree(core_tree::Msg::Reveal(PathBuf::from(Path::new(
+    a.tree(docs::Msg::tree_reveal(PathBuf::from(Path::new(
         ".worktrees/1/a.md",
     ))));
 
@@ -397,7 +398,7 @@ async fn file_actions_in_a_worktree_ask_first_while_the_agent_works() {
     // The agent of the session answers: a popup asks first; a key other than y cancels.
     ask_slow_in(&mut a, 1);
     a.focus_on(Focus::Tree);
-    a.tree(core_tree::Msg::Reveal(PathBuf::from(Path::new(
+    a.tree(docs::Msg::tree_reveal(PathBuf::from(Path::new(
         ".worktrees/1/a.md",
     ))));
     key(&mut a, KeyCode::Delete);
@@ -826,7 +827,7 @@ async fn a_new_note_is_saved_in_the_checkout_of_the_session() {
     let mut a = app(&root);
     a.switch_session(1);
     a.settle();
-    a.editor(editor::Msg::WriteNew);
+    a.editor(docs::Msg::editor_write_new());
     for c in "idea\n\nwritten in one".chars() {
         key(
             &mut a,
@@ -848,11 +849,11 @@ async fn a_new_note_is_saved_in_the_checkout_of_the_session() {
         !root.join("docs/notes").exists(),
         "nothing in the main checkout"
     );
-    a.editor(editor::Msg::Mode(Mode::Read));
+    a.editor(docs::Msg::editor_mode(Mode::Read));
     assert!(screen(&mut a).contains("written in one"));
     a.switch_session(3);
     a.settle();
-    a.editor(editor::Msg::WriteNew);
+    a.editor(docs::Msg::editor_write_new());
     for c in "other".chars() {
         key(&mut a, KeyCode::Char(c));
     }
@@ -894,7 +895,7 @@ async fn a_new_note_of_a_notes_repo_stays_in_the_notes_repo() {
     .unwrap();
     a.switch_session(1);
     a.settle();
-    a.editor(editor::Msg::WriteNew);
+    a.editor(docs::Msg::editor_write_new());
     for c in "kept".chars() {
         key(&mut a, KeyCode::Char(c));
     }
@@ -1031,10 +1032,7 @@ fn long_doc(root: &Path) {
 
 /// The place of the read cursor and the view: (scroll, row).
 fn place(a: &App) -> (usize, usize) {
-    (
-        query::docs(a).writer().reader().scroll(),
-        query::docs(a).writer().reader().row(),
-    )
+    (query::docs(a).read_scroll(), query::docs(a).read_cursor().0)
 }
 
 /// The place of the read cursor as the user sees it: its row on the screen and the text of its
@@ -1044,7 +1042,7 @@ fn seen(a: &App) -> (usize, String) {
     let (scroll, row) = place(a);
     (
         row - scroll,
-        common::shown(a, editor::Pass::Front).text[row].clone(),
+        common::shown(a, read_place::Pass::Front).text[row].clone(),
     )
 }
 
@@ -1110,7 +1108,7 @@ async fn a_session_document_opens_again_with_only_its_place_rendered() {
     a.settle();
     let shown = screen(&mut a);
     assert_eq!(seen(&a), left, "back where the user left it: {shown}");
-    let made = query::docs(&a).writer().renders();
+    let made = query::docs(&a).renders();
     assert!(
         made <= 36,
         "the blocks of the screen at the place and its margin: {made}"
@@ -1159,7 +1157,7 @@ fn session_0_shows_the_changes_against_origin_main() {
     common::saved(&root, |s| s.session = 0);
     let mut a = app(&root);
     a.toggle_tree();
-    a.tree(core_tree::Msg::ShowView(View::WorktreeChanged));
+    a.tree(docs::Msg::tree_show_view(View::WorktreeChanged));
     settle(&mut a);
     let rows: Vec<String> = query::docs(&a)
         .tree_view()
@@ -1192,7 +1190,7 @@ fn session_0_cannot_choose_the_worktree_view() {
             .any(|(_, v)| *v == View::Worktree),
         "W takes no click"
     );
-    a.tree(core_tree::Msg::ShowView(View::Text));
+    a.tree(docs::Msg::tree_show_view(View::Text));
     a.focus_on(Focus::Tree);
     key(&mut a, KeyCode::Char('v'));
     assert_eq!(

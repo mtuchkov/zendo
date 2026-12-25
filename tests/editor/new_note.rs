@@ -2,6 +2,7 @@
 //! notes that it loaded, so the runtime gives a new note a free file name.
 use crate::common;
 use crate::common::file_act;
+use zendo::core::shared::library_io;
 
 use common::{app, draw, key, repo, typ};
 use std::fs;
@@ -12,7 +13,6 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, sub};
 use zendo::keys::KeyCode;
 
-use zendo::core::docs::{editor, library};
 use zendo::core::{app as core_app, docs};
 use zendo::runtime::platform::{Driver, clock, disk_look};
 
@@ -29,8 +29,8 @@ async fn a_new_note_does_not_go_into_a_file_that_is_there() {
     let root = repo("new-note-name", &[(A, "# A\n\nfirst\n")]);
     let mut a = app(&root);
     let theirs = root.join(format!("docs/notes/{}-plan.md", today()));
-    a.editor(editor::Msg::WriteNew);
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    a.editor(docs::Msg::editor_write_new());
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     a.focus_on(Focus::Note);
     typ(&mut a, "# Plan");
     key(&mut a, KeyCode::Enter);
@@ -50,7 +50,7 @@ async fn a_new_note_does_not_go_into_a_file_that_is_there() {
     );
     assert_eq!(
         (
-            query::docs(&a).writer().path(),
+            query::docs(&a).edit_path(),
             query::docs(&a).library_view().current
         ),
         (Some(&mine), Some(&mine)),
@@ -87,7 +87,7 @@ async fn a_new_note_in_a_worktree_does_not_go_into_a_note_of_the_worktree() {
         query::docs(&a).worktree_of(1).is_some(),
         "session 1 has its worktree"
     );
-    a.editor(editor::Msg::WriteNew);
+    a.editor(docs::Msg::editor_write_new());
     a.focus_on(Focus::Note);
     typ(&mut a, "Plan");
     key(&mut a, KeyCode::Enter);
@@ -103,7 +103,7 @@ async fn a_new_note_in_a_worktree_does_not_go_into_a_note_of_the_worktree() {
 }
 
 fn new_note(a: &mut Driver, title: &str, text: &str) {
-    a.editor(editor::Msg::WriteNew);
+    a.editor(docs::Msg::editor_write_new());
     a.focus_on(Focus::Note);
     typ(a, title);
     key(a, KeyCode::Enter);
@@ -166,7 +166,7 @@ async fn the_note_that_is_there_keeps_its_undo_history_and_its_recent_place() {
         before,
         "the note of this morning is as it was"
     );
-    assert_eq!(query::docs(&a).writer().path(), Some(&root.join(&second)));
+    assert_eq!(query::docs(&a).edit_path(), Some(&root.join(&second)));
     assert!(
         query::docs(&a).has_log(&plan),
         "the note of this morning keeps its undo history"
@@ -229,7 +229,7 @@ async fn a_file_that_is_not_utf8_says_why_and_takes_no_new_note() {
     assert_eq!(query::docs(&a).library_view().current, Some(&latin));
     key(&mut a, KeyCode::Char('i'));
     assert_ne!(
-        query::docs(&a).writer().mode(),
+        query::docs(&a).mode(),
         Mode::Write,
         "no new note over the file"
     );
@@ -276,7 +276,7 @@ async fn a_load_during_a_write_of_another_zendo_keeps_the_open_note() {
     let mut a = busy_a(&root, |a| {
         a.focus_on(Focus::Note);
         key(a, KeyCode::Char('i'));
-        a.editor(editor::Msg::Cursor { row: 0, col: 0 });
+        a.editor(docs::Msg::editor_cursor(0, 0));
         typ(a, "XYZ");
         a.reload();
     });
@@ -326,7 +326,7 @@ async fn a_refused_open_ends_when_the_file_reads() {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(
-        query::docs(&a).writer().mode(),
+        query::docs(&a).mode(),
         Mode::Write,
         "a load with the text of the file ends the reason: {}",
         said(&a)
@@ -351,7 +351,7 @@ async fn an_open_of_a_fixed_file_has_no_old_reason() {
     a.tick();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write, "{}", said(&a));
+    assert_eq!(query::docs(&a).mode(), Mode::Write, "{}", said(&a));
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -457,13 +457,13 @@ async fn a_busy_open_file_outside_the_notes_is_read_again_after_the_write() {
         })
         .unwrap();
     let asked = a.commands_of(
-        core_app::Msg::docs(library::News::Seen(Box::new(disk_look::look(&look)))),
+        core_app::Msg::docs(library_io::News::Seen(Box::new(disk_look::look(&look)))),
         clock::now(),
     );
     assert!(
         !asked.iter().any(|c| matches!(
             c,
-            core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+            core_app::Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
         )),
         "{asked:?}"
     );
@@ -492,7 +492,7 @@ async fn a_busy_file_outside_the_notes_keeps_its_text() {
     a.tick();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(editor::Msg::Cursor { row: 0, col: 0 });
+    a.editor(docs::Msg::editor_cursor(0, 0));
     typ(&mut a, "XYZ");
     let held = atomic::lock(&root.join(".zendo/locks"), &plan).unwrap();
     fs::write(root.join("docs/plan.md~~"), "# Plan\n\nfirst\n").unwrap();
@@ -530,7 +530,7 @@ async fn a_new_note_written_again_takes_a_free_name() {
     let root = repo("new-note-again", &[(A, "# A\n\nfirst\n")]);
     let notes = root.join("docs/notes");
     let mut a = app(&root);
-    a.editor(editor::Msg::WriteNew);
+    a.editor(docs::Msg::editor_write_new());
     a.focus_on(Focus::Note);
     typ(&mut a, "# Fresh");
     key(&mut a, KeyCode::Enter);

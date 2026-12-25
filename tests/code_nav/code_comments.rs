@@ -13,9 +13,9 @@ use zendo::core::app;
 use zendo::core::app::code_nav::hover;
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Cmd, Focus, Msg};
-use zendo::core::docs::editor;
-use zendo::core::docs::editor::read;
+use zendo::core::docs;
 use zendo::core::screen::copies;
+use zendo::core::shared::read_place;
 use zendo::keys;
 use zendo::keys::Pane;
 use zendo::keys::{KeyCode, KeyEvent};
@@ -84,9 +84,8 @@ async fn rendered(p: &Mock) -> App {
     shows(&mut a, &p.root, "src/store.rs").await;
     until(&mut a, "the comments of the code document", |a| {
         query::docs(a)
-            .writer()
-            .document()
-            .is_some_and(|d| !d.kept().comments().0.is_empty())
+            .document_kept()
+            .is_some_and(|k| !k.comments().0.is_empty())
     })
     .await;
     a.focus_on(Focus::Note);
@@ -166,8 +165,8 @@ fn copied(a: &mut App) -> Option<String> {
 
 /// The read cursor on the char `col` of the first row of the source line `line`.
 fn place(a: &mut App, line: usize, col: usize) {
-    let row = common::shown(a, editor::Pass::Front).rows[line];
-    a.reader(read::Msg::Place { row, col });
+    let row = common::shown(a, read_place::Pass::Front).rows[line];
+    a.reader(docs::Msg::read_place(row, col));
 }
 
 // FILES-123: a selection in a rendered comment copies the source: a line of a comment whole with
@@ -214,14 +213,14 @@ async fn a_copy_in_a_rendered_comment_gives_the_source() {
 async fn a_link_to_a_name_opens_its_definition() {
     let p = store_mock("comments-link");
     let mut a = rendered(&p).await;
-    let shown = common::shown(&a, editor::Pass::Front);
+    let shown = common::shown(&a, read_place::Pass::Front);
     let row = shown.rows[2];
     let text = shown.text.get(row).cloned().unwrap_or_default();
     let col = text
         .find("Note")
         .map(|b| text[..b].chars().count())
         .unwrap_or_else(|| panic!("{text}"));
-    a.reader(read::Msg::Place { row, col });
+    a.reader(docs::Msg::read_place(row, col));
     act(&mut a, Pane::Read, "open_link");
     let name = STORE.lines().nth(2).unwrap().find("Note`]").unwrap() as u64;
     let asked = p
@@ -245,11 +244,11 @@ async fn a_link_to_a_name_opens_its_definition() {
 async fn the_cursor_keeps_its_line_across_modes() {
     let p = store_mock("comments-modes");
     let mut a = rendered(&p).await;
-    let row = common::shown(&a, editor::Pass::Front).rows[5];
-    a.reader(read::Msg::Place { row, col: 4 });
+    let row = common::shown(&a, read_place::Pass::Front).rows[5];
+    a.reader(docs::Msg::read_place(row, 4));
     act(&mut a, Pane::Read, "write");
     assert_eq!(
-        query::docs(&a).writer().editor().row,
+        query::docs(&a).edit_cursor().0,
         5,
         "write mode on the line of the example"
     );
@@ -265,14 +264,14 @@ async fn the_cursor_keeps_its_line_across_modes() {
 async fn a_markdown_link_to_a_name_opens_its_definition() {
     let p = store_mock("comments-link-path");
     let mut a = rendered(&p).await;
-    let shown = common::shown(&a, editor::Pass::Front);
+    let shown = common::shown(&a, read_place::Pass::Front);
     let row = shown.rows[2];
     let text = shown.text.get(row).cloned().unwrap_or_default();
     let col = text
         .find("the note")
         .map(|b| text[..b].chars().count() + 1)
         .unwrap_or_else(|| panic!("{text}"));
-    a.reader(read::Msg::Place { row, col });
+    a.reader(docs::Msg::read_place(row, col));
     act(&mut a, Pane::Read, "open_link");
     let name = STORE.lines().nth(2).unwrap().find("crate::Note").unwrap() as u64;
     let asked = p
@@ -432,9 +431,8 @@ async fn a_table_renders_in_the_transcript_and_in_a_comment() {
     shows(&mut a, &p.root, "src/a.rs").await;
     until(&mut a, "the comments of src/a.rs", |a| {
         query::docs(a)
-            .writer()
-            .document()
-            .is_some_and(|d| !d.kept().comments().0.is_empty())
+            .document_kept()
+            .is_some_and(|k| !k.comments().0.is_empty())
     })
     .await;
     let (rows, _) = frame(&mut a);

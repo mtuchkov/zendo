@@ -12,8 +12,9 @@ use zendo::core::agent::Msg as AgentMsg;
 use zendo::core::app as core_app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, note_tabs, wake};
-use zendo::core::docs::editor;
+use zendo::core::docs;
 use zendo::core::shared::agent::Event;
+use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
 use zendo::runtime::platform::Driver as App;
@@ -80,11 +81,11 @@ fn flash(a: &App) -> String {
 
 /// The source line of the read cursor, from 1.
 fn line(a: &App) -> usize {
-    let shown = common::shown(a, editor::Pass::Front);
+    let shown = common::shown(a, read_place::Pass::Front);
     shown
         .rows
         .iter()
-        .rposition(|r| *r <= query::docs(a).writer().reader().row())
+        .rposition(|r| *r <= query::docs(a).read_cursor().0)
         .map_or(0, |l| l + 1)
 }
 
@@ -119,12 +120,7 @@ async fn a_ctrl_click_opens_the_file_at_its_line() {
     click(&mut a, at, KeyModifiers::CONTROL);
     assert!(current(&a).ends_with("src/a.rs"));
     assert_eq!(line(&a), 30, "the transcript link has the line too");
-    let tabs: Vec<String> = note_tabs::tabs(&a)
-        .unwrap()
-        .docs()
-        .iter()
-        .map(|d| d.path.clone())
-        .collect();
+    let tabs: Vec<String> = note_tabs::tabs_view(&a).unwrap().paths;
     assert_eq!(tabs, ["docs/notes/n.md", "src/a.rs"], "one tab of the file");
     let _ = fs::remove_dir_all(&root);
 }
@@ -137,7 +133,7 @@ async fn a_plain_click_places_the_cursor() {
     let at = spot(&mut a, "src/a.rs:30", 3);
     click(&mut a, at, KeyModifiers::NONE);
     assert!(current(&a).ends_with("docs/notes/n.md"));
-    assert_eq!(query::docs(&a).writer().reader().col(), "see src".len());
+    assert_eq!(query::docs(&a).read_cursor().1, "see src".len());
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -150,29 +146,22 @@ async fn enter_opens_the_link_under_the_cursor() {
     let at = spot(&mut a, "plain words", 1);
     click(&mut a, at, KeyModifiers::NONE);
     key(&mut a, KeyCode::Enter);
-    assert_eq!(
-        query::docs(&a).writer().mode(),
-        Mode::Write,
-        "no link: enter writes"
-    );
+    assert_eq!(query::docs(&a).mode(), Mode::Write, "no link: enter writes");
     key(&mut a, KeyCode::Esc);
     let at = spot(&mut a, "src/a.rs:30", 3);
     click(&mut a, at, KeyModifiers::NONE);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
-    let e = query::docs(&a).writer().editor();
+    let cursor = query::docs(&a).edit_cursor();
     assert!(
         current(&a).ends_with("src/a.rs"),
         "ctrl-enter in write mode: {} {:?} {:?}",
         current(&a),
-        (e.row, e.col),
-        query::docs(&a).writer().mode()
+        cursor,
+        query::docs(&a).mode()
     );
-    assert_eq!(
-        (query::docs(&a).writer().mode(), line(&a)),
-        (Mode::Read, 30)
-    );
+    assert_eq!((query::docs(&a).mode(), line(&a)), (Mode::Read, 30));
     a.open_file(root.join("docs/notes/n.md"));
     draw(&mut a, 160, 40);
     let at = spot(&mut a, "src/a.rs:30", 3);
@@ -338,12 +327,7 @@ async fn a_toml_table_is_no_note_link() {
     let at = spot(&mut a, "[[bin]]", 3);
     click(&mut a, at, KeyModifiers::NONE);
     key(&mut a, KeyCode::Enter);
-    assert_eq!(
-        query::docs(&a).writer().mode(),
-        Mode::Write,
-        "{}",
-        flash(&a)
-    );
+    assert_eq!(query::docs(&a).mode(), Mode::Write, "{}", flash(&a));
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -1004,7 +988,7 @@ async fn a_link_of_the_agent_opens_from_write_mode_and_keeps_the_text() {
     a.focus_on(Focus::Note);
     draw(&mut a, 160, 40);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(editor::Msg::Cursor { row: 2, col: 9 });
+    a.editor(docs::Msg::editor_cursor(2, 9));
     common::typ(&mut a, " Mine.");
     common::until(&mut a, "the end of the answer", |a| {
         query::agent(a)
@@ -1014,7 +998,7 @@ async fn a_link_of_the_agent_opens_from_write_mode_and_keeps_the_text() {
     })
     .await;
     follow_out(&mut a);
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write, "write mode");
+    assert_eq!(query::docs(&a).mode(), Mode::Write, "write mode");
     assert_eq!(
         fs::read_to_string(root.join("docs/notes/n.md")).unwrap(),
         "# N\n\nThe text.\n",
@@ -1024,12 +1008,7 @@ async fn a_link_of_the_agent_opens_from_write_mode_and_keeps_the_text() {
     click(&mut a, at, KeyModifiers::CONTROL);
     assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
     assert_eq!(line(&a), 30, "the line of the link");
-    let tabs: Vec<String> = note_tabs::tabs(&a)
-        .unwrap()
-        .docs()
-        .iter()
-        .map(|d| d.path.clone())
-        .collect();
+    let tabs: Vec<String> = note_tabs::tabs_view(&a).unwrap().paths;
     assert_eq!(tabs, ["docs/notes/n.md", "src/a.rs"], "a tab of the file");
     assert_eq!(
         fs::read_to_string(root.join("docs/notes/n.md")).unwrap(),

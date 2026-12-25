@@ -5,7 +5,7 @@ use crate::core::agent::support;
 use crate::core::app::new::tests::agent_in;
 use crate::core::app::{App, At, Cmd, Commands, Item, Msg, Pointed, Target, Under, decor_ask};
 use crate::core::app::{info, step};
-use crate::core::docs::editor;
+use crate::core::shared::read_place;
 use crate::core::ui;
 use crate::keys::{KeyModifiers, MouseButton, MouseEventKind};
 use crate::text::decor::{Decor, Highlight};
@@ -28,7 +28,7 @@ fn hits(app: &App, at: At) -> Vec<(Rect, Target)> {
     let mut terminal = test_terminal(160, 48);
     let mut hits = Vec::new();
     terminal
-        .draw(|f| hits = ui::draw(f, app, at, editor::Pass::Screen, Decor::none()).hits())
+        .draw(|f| hits = ui::draw(f, app, at, read_place::Pass::Screen, Decor::none()).hits())
         .expect("a draw");
     hits
 }

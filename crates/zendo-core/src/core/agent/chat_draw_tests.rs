@@ -10,10 +10,10 @@ use crate::core::agent::conversation::transcript::lay::{
 use crate::core::app;
 use crate::core::app::after;
 use crate::core::app::{App, Focus, Item, info, query};
-use crate::core::docs::editor::Pass;
 use crate::core::shared::agent::AfterFacts;
 use crate::core::shared::ink as themed;
 use crate::core::shared::paint::ChatLook;
+use crate::core::shared::read_place::Pass;
 use crate::core::shared::theme::Theme;
 use crate::text::decor::Decor;
 use ratatui::layout::Rect;

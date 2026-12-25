@@ -1,12 +1,15 @@
 //! The app side of the file actions: what an out-message of the library changes in the chat, the
 //! sessions, the tree and the focus (ADR 0008).
 use super::{App, Cmd, Commands, FileOp, Focus, KeyEvent, Own, PathBuf, Refusal, SafeCmd};
+use crate::core::app::docs_told::{Find, Work};
+use crate::core::app::find::find_said;
+use crate::core::app::work::work_said;
 use crate::core::app::{
     Task, cmd, field_keys, files, files_open, info, library, library_said, new, work,
 };
 use crate::core::docs;
-use crate::core::docs::FieldAt;
-use crate::core::docs::editor;
+use crate::core::shared::editor_io;
+use crate::core::shared::field_msg::FieldAt;
 use crate::keys::QuestionAct;
 
 /// A message of the docs group: the root does what the group cannot do alone (COMP-3).
@@ -20,28 +23,36 @@ pub fn docs_msg(app: &mut App, cmds: &mut Commands, msg: docs::Msg) {
 pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
     match out {
         docs::Out::Library(out) => library_said::library_said(app, cmds, out),
-        docs::Out::Editor(editor::Out::Copy(text)) => cmds.copy(text),
-        docs::Out::Editor(editor::Out::Save) => files::save(app, cmds),
-        docs::Out::Editor(editor::Out::Leave) => files::leave_write(app, cmds),
-        docs::Out::Editor(editor::Out::Finish) => files::finish_write(app, cmds),
-        // The sender of `editor::Msg::Behind` reads it (`chat::open_panel`).
-        docs::Out::Editor(editor::Out::KeepsKeys) => {}
-        docs::Out::Editor(editor::Out::WriteNew) => files::start_write(app, cmds, true),
-        // The keys of write mode see the edits themselves, and do an action that no shared edit
-        // took (`write.rs`, `undo.rs`, `date_keys.rs`).
-        docs::Out::Editor(editor::Out::Edited | editor::Out::Unused) => {}
-        // The docs group keeps the history itself (`Docs::keep_log`), and the save reads its text
-        // where it asks for it (`files::save`).
-        docs::Out::Editor(
-            editor::Out::History { .. } | editor::Out::ResumeLog { .. } | editor::Out::SaveText(_),
-        ) => {}
-        // A move by words counts as work where the read keys move (`read::move_word`), and a click
-        // keeps the cursor out of an annotation where the click is (`read::click_annotation`). The
-        // message of the annotation has no taker yet: no source of annotations runs (DOC-23, #319).
-        docs::Out::Editor(editor::Out::Steps(_) | editor::Out::OnAnnotation { .. }) => {}
-        docs::Out::Find(out) => super::find::find_said(app, cmds, out),
+        docs::Out::Editor(out) => editor_said(app, cmds, out),
+        docs::Out::FindList => find_said(app, cmds, Find::List),
+        docs::Out::FindBack => find_said(app, cmds, Find::Back),
+        docs::Out::FindCancel(ticket) => find_said(app, cmds, Find::Cancel(ticket)),
+        docs::Out::Recent(path) => find_said(app, cmds, Find::Recent(path)),
+        docs::Out::Symbols { query, deps, from } => {
+            find_said(app, cmds, Find::Symbols { query, deps, from })
+        }
+        docs::Out::AskAll(question) => find_said(app, cmds, Find::AskAll(question)),
+        docs::Out::OpenFound { path, line } => find_said(app, cmds, Find::Open { path, line }),
+        docs::Out::OpenSymbol(symbol) => find_said(app, cmds, Find::OpenSymbol(symbol)),
+        docs::Out::FindTook => find_said(app, cmds, Find::Took),
+        docs::Out::FindLeft => find_said(app, cmds, Find::Left),
+        docs::Out::FindShow => find_said(app, cmds, Find::Show),
         docs::Out::Tree(out) => super::tree::told(app, cmds, out),
-        docs::Out::Work(out) => work::work_said(app, cmds, out),
+        docs::Out::DeltaOpen(open) => work_said(app, cmds, Work::Open(open)),
+        docs::Out::DeltaCancel(ticket) => work_said(app, cmds, Work::Cancel(ticket)),
+        docs::Out::VisitEnded {
+            path,
+            interactions,
+            edited,
+        } => work_said(app, cmds, Work::Ended(path, interactions, edited)),
+        docs::Out::DeltaChanges { label, diff } => work_said(app, cmds, Work::Changes(label, diff)),
+        docs::Out::NoDeltaChanges => work_said(app, cmds, Work::NoChanges),
+        docs::Out::SyncVisit => work_said(app, cmds, Work::Sync),
+        docs::Out::DiffWanted { path, key, width } => {
+            work_said(app, cmds, Work::DiffWanted(path, key, width))
+        }
+        docs::Out::CountedVisit(counted) => work_said(app, cmds, Work::Counted(counted)),
+        docs::Out::DeltaDo(ask) => work_said(app, cmds, Work::Do(ask)),
         docs::Out::Logs(text) => cmds.push(Cmd::Write {
             file: Own::Logs,
             text,
@@ -49,11 +60,17 @@ pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::
         // The answers of the runtime to the writes go to `files::writes_news`, which reads what
         // the writes tell; a step that waits for a write reads it in `undo::when_written`; the
         // callers of the fields read what a key did (`field_key`).
-        docs::Out::Writes(_) | docs::Out::Typed(_) => {}
+        docs::Out::WritesGo(_)
+        | docs::Out::WriteFailed { .. }
+        | docs::Out::NotePlaced { .. }
+        | docs::Out::WritesWait
+        | docs::Out::Typed(_) => {}
         // The sender of a message of the tabs that opens, closes or shows a tab reads what they
         // tell (`note_tabs::tabs_msg`); a question of the colors that is not new and an answer
-        // of the colors change no tab, and the tabs tell `Same` (`colors::whose_said`).
-        docs::Out::Tabs(_) => {}
+        // of the colors change no tab, and the tabs tell nothing (`colors::whose_said`).
+        // The sender of `docs::Msg::tab_of_open` reads the place of the tab
+        // (`note_tabs::show_tab_of_open`).
+        docs::Out::TabsChanged | docs::Out::Went { .. } | docs::Out::TabAt(_) => {}
         docs::Out::BackupFailed(_) => super::conflict::backup_failed(app),
         docs::Out::TabsCancel { session, ticket } => {
             cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::TabsWhose(session), ticket)))
@@ -68,6 +85,14 @@ pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::
         // (A6W-120); `Stays` is read by the sender of the message (`write_large::quit`, `answer`).
         docs::Out::Flash(words) => info::flash(app, words),
         docs::Out::Reached(line) => files_open::unsay_no_line(app, line),
+        // What the base window and the search of a link tell, which the group holds (D-S6-1).
+        out @ (docs::Out::BaseCopy(_) | docs::Out::BasePaste) => {
+            super::base_pick::base_said(app, cmds, out)
+        }
+        out @ (docs::Out::LinkCancel(_)
+        | docs::Out::LinkAsked
+        | docs::Out::LinkFile(..)
+        | docs::Out::NoLink(_)) => super::link_open::link_said(app, cmds, out),
         docs::Out::Stays => {}
         // The sender of `docs::Msg::Say` reads it (`say::start_say`).
         docs::Out::Say(_) => {}
@@ -76,9 +101,7 @@ pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::
         // The commands of the editor go with the commands of the root, in the order of the step,
         // as the root sent them before the docs group (BUDGET-1, DOC-23); the group lifts each
         // (`docs::editor_said`), and one that comes unlifted goes the same way.
-        docs::Out::Do(docs::Cmd::Editor(cmd)) | docs::Out::Editor(editor::Out::Do(cmd)) => {
-            cmds.push(Cmd::docs(cmd))
-        }
+        docs::Out::Do(docs::Cmd::Editor(cmd)) => cmds.push(Cmd::docs(cmd)),
         // The commands of the find panel go with the commands of the root, in the order of the
         // step, as the root sent them before the docs group (ADR 0017, FIND-3).
         docs::Out::Do(cmd @ docs::Cmd::Find(_)) => cmds.push(Cmd::Docs(cmd)),
@@ -87,6 +110,35 @@ pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::
         // open and a hash of a note go after them (ADR 0008, ADR 0009).
         docs::Out::Do(cmd) if cmd.with_root() => cmds.push(Cmd::Docs(cmd)),
         docs::Out::Do(cmd) => cmds.files.push(Cmd::Docs(cmd)),
+    }
+}
+
+/// What the editor and its read view tell the root (COMP-3).
+fn editor_said(app: &mut App, cmds: &mut Commands, out: editor_io::Out) {
+    match out {
+        editor_io::Out::Copy(text) => cmds.copy(text),
+        editor_io::Out::Save => files::save(app, cmds),
+        editor_io::Out::Leave => files::leave_write(app, cmds),
+        editor_io::Out::Finish => files::finish_write(app, cmds),
+        // The sender of `docs::Msg::editor_behind()` reads it (`chat::open_panel`).
+        editor_io::Out::KeepsKeys => {}
+        editor_io::Out::WriteNew => files::start_write(app, cmds, true),
+        // The keys of write mode see the edits themselves, and do an action that no shared edit
+        // took (`write.rs`, `undo.rs`, `date_keys.rs`).
+        editor_io::Out::Edited | editor_io::Out::Unused => {}
+        // The docs group keeps the history itself (`Docs::keep_log`), and the save reads its text
+        // where it asks for it (`files::save`).
+        editor_io::Out::History { .. }
+        | editor_io::Out::ResumeLog { .. }
+        | editor_io::Out::SaveText(_) => {}
+        // A move by words counts as work where the read keys move (`read::move_word`), and a click
+        // keeps the cursor out of an annotation where the click is (`read::click_annotation`). The
+        // message of the annotation has no taker yet: no source of annotations runs (DOC-23, #319).
+        editor_io::Out::Steps(_) | editor_io::Out::OnAnnotation { .. } => {}
+        // The commands of the editor go with the commands of the root, in the order of the step,
+        // as the root sent them before the docs group (BUDGET-1, DOC-23); the group lifts each
+        // (`docs::editor_said`), and one that comes unlifted goes the same way.
+        editor_io::Out::Do(cmd) => cmds.push(Cmd::docs(cmd)),
     }
 }
 
@@ -136,7 +188,7 @@ pub(in crate::core) fn file_done(
     // FILES-87: the state keeps the moves of zendo for the next run.
     if moved {
         let text = |p: &PathBuf| p.display().to_string();
-        app.state.moves = super::tree::moves(app, cmds)
+        app.state.moves = super::tree::moves(app)
             .iter()
             .map(|(old, new)| (text(old), text(new)))
             .collect();

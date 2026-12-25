@@ -1,6 +1,12 @@
 //! The commands on real files, each test in a folder of its own.
 use crate::core::app::SafeCmd;
 use crate::core::app::query;
+use crate::core::shared::backup;
+use crate::core::shared::backup_io;
+use crate::core::shared::library_io;
+use crate::core::shared::link_io;
+use crate::core::shared::work_io;
+use crate::core::shared::writes_io;
 use std::path::{Path, PathBuf};
 
 use super::{Context, perform};
@@ -8,7 +14,6 @@ use crate::atomic;
 use crate::core::app::{
     BaseHash, Cmd, FileOp, Msg, Own, PasteInto, Refusal, Setting, Visible, step,
 };
-use crate::core::docs::{conflicts, library, link_open, work, writes};
 use crate::core::machine::syntax_ask;
 use crate::core::media::attention as core_attention;
 use crate::core::screen::look::fonts;
@@ -58,12 +63,12 @@ fn one(dir: &Path, command: Cmd) -> Msg {
 
 /// The answers of the writes to `write`, as the function of the writes gives them: with no wrap
 /// into the docs group (ADR 0043, COMP-6).
-fn writes_to(write: writes::Cmd, context: &Context) -> Vec<writes::News> {
+fn writes_to(write: writes_io::Cmd, context: &Context) -> Vec<writes_io::News> {
     super::files::write_note(context, write)
 }
 
 /// The one answer of the writes to `write` in the folder `dir`.
-fn written(dir: &Path, write: writes::Cmd) -> writes::News {
+fn written(dir: &Path, write: writes_io::Cmd) -> writes_io::News {
     let mut answers = writes_to(write, &context(dir));
     assert_eq!(answers.len(), 1, "one answer for one command (COMMAND-2)");
     answers.remove(0)
@@ -85,7 +90,7 @@ fn a_new_note_gets_a_free_name_when_a_file_is_there() {
     let context = context(&dir);
     let write = |body: &str, base: Option<&str>, new| {
         writes_to(
-            writes::Cmd::Write {
+            writes_io::Cmd::Write {
                 path: asked.clone(),
                 body: body.into(),
                 base: base.map(BaseHash::of),
@@ -96,13 +101,13 @@ fn a_new_note_gets_a_free_name_when_a_file_is_there() {
         )
     };
     assert!(
-        matches!(&write("mine\n", None, true)[..], [writes::News::Written { path, result: Ok(_) }] if *path == asked),
+        matches!(&write("mine\n", None, true)[..], [writes_io::News::Written { path, result: Ok(_) }] if *path == asked),
         "no file is there: the name of the core"
     );
     fs::write(&asked, "theirs\n").unwrap();
     let answers = write("mine\n", None, true);
     assert!(
-        matches!(&answers[..], [writes::News::Placed { asked: a, at }, writes::News::Written { path, result: Ok(_) }] if *a == asked && *at == free && *path == free),
+        matches!(&answers[..], [writes_io::News::Placed { asked: a, at }, writes_io::News::Written { path, result: Ok(_) }] if *a == asked && *at == free && *path == free),
         "{answers:?}"
     );
     assert_eq!(
@@ -115,7 +120,7 @@ fn a_new_note_gets_a_free_name_when_a_file_is_there() {
     // A write that waited in the queue with the first name goes to the file of the note.
     let answers = write("mine two\n", Some("mine\n"), false);
     assert!(
-        matches!(&answers[..], [writes::News::Written { path, result: Ok(_) }] if *path == free),
+        matches!(&answers[..], [writes_io::News::Written { path, result: Ok(_) }] if *path == free),
         "{answers:?}"
     );
     assert_eq!(fs::read_to_string(&asked).unwrap(), "theirs\n");
@@ -131,7 +136,7 @@ fn a_new_note_gets_a_free_name_when_a_file_is_there() {
     );
     let answers = write("theirs two\n", Some("theirs\n"), false);
     assert!(
-        matches!(&answers[..], [writes::News::Written { path, result: Ok(_) }] if *path == asked),
+        matches!(&answers[..], [writes_io::News::Written { path, result: Ok(_) }] if *path == asked),
         "{answers:?}"
     );
     assert_eq!(fs::read_to_string(&free).unwrap(), "mine two\n");
@@ -148,7 +153,7 @@ fn a_write_over_a_changed_file_does_not_happen() {
     let write = |body: &str, base: Option<&str>| {
         written(
             &dir,
-            writes::Cmd::Write {
+            writes_io::Cmd::Write {
                 path: path.clone(),
                 body: body.into(),
                 base: base.map(BaseHash::of),
@@ -158,18 +163,18 @@ fn a_write_over_a_changed_file_does_not_happen() {
         )
     };
     assert!(
-        matches!(write("one\n", None), writes::News::Written { result: Ok(text), .. } if text == "one\n"),
+        matches!(write("one\n", None), writes_io::News::Written { result: Ok(text), .. } if text == "one\n"),
         "a new file"
     );
     assert!(
-        matches!(write("two\n", Some("one\n")), writes::News::Written { result: Ok(text), .. } if text == "two\n")
+        matches!(write("two\n", Some("one\n")), writes_io::News::Written { result: Ok(text), .. } if text == "two\n")
     );
     fs::write(&path, "outside\n").unwrap();
     assert!(
-        matches!(write("three\n", Some("two\n")), writes::News::Outside { disk, .. } if disk == "outside\n")
+        matches!(write("three\n", Some("two\n")), writes_io::News::Outside { disk, .. } if disk == "outside\n")
     );
     assert!(
-        matches!(write("mine\n", None), writes::News::Outside { disk, .. } if disk == "outside\n"),
+        matches!(write("mine\n", None), writes_io::News::Outside { disk, .. } if disk == "outside\n"),
         "a file that the core does not know"
     );
     assert_eq!(
@@ -181,7 +186,7 @@ fn a_write_over_a_changed_file_does_not_happen() {
     assert!(
         matches!(
             write("back\n", Some("outside")),
-            writes::News::Written { result: Ok(_), .. }
+            writes_io::News::Written { result: Ok(_), .. }
         ),
         "a file that is gone takes the write"
     );
@@ -201,7 +206,7 @@ fn a_failed_write_of_a_document_keeps_the_file() {
     fs::set_permissions(&dir, Permissions::from_mode(0o555)).unwrap();
     let answer = written(
         &dir,
-        writes::Cmd::Write {
+        writes_io::Cmd::Write {
             path: path.clone(),
             body: "two\n".into(),
             base: Some(BaseHash::of("one\n")),
@@ -211,7 +216,7 @@ fn a_failed_write_of_a_document_keeps_the_file() {
     );
     fs::set_permissions(&dir, Permissions::from_mode(0o755)).unwrap();
     assert!(
-        matches!(&answer, writes::News::Written { result: Err(error), .. } if error.starts_with("a.md: ")),
+        matches!(&answer, writes_io::News::Written { result: Err(error), .. } if error.starts_with("a.md: ")),
         "{answer:?}"
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), "one\n");
@@ -350,7 +355,7 @@ fn a_notes_folder_that_cannot_be_read_gives_its_reason() {
     let load = |notes: PathBuf| {
         one(
             &dir,
-            Cmd::docs(library::Cmd::LoadNotes {
+            Cmd::docs(library_io::Cmd::LoadNotes {
                 ticket,
                 dir: notes,
                 extra: Vec::new(),
@@ -359,17 +364,17 @@ fn a_notes_folder_that_cannot_be_read_gives_its_reason() {
         )
     };
     assert!(
-        matches!(load(dir.join("none")), Msg::Docs(docs::News::Library(library::News::Loaded { notes, .. })) if notes.is_empty()),
+        matches!(load(dir.join("none")), Msg::Docs(docs::News::Library(library_io::News::Loaded { notes, .. })) if notes.is_empty()),
         "no folder: no notes"
     );
     fs::write(dir.join("a.md"), "# A\n").unwrap();
     assert!(
-        matches!(load(dir.clone()), Msg::Docs(docs::News::Library(library::News::Loaded { notes, .. })) if notes.len() == 1)
+        matches!(load(dir.clone()), Msg::Docs(docs::News::Library(library_io::News::Loaded { notes, .. })) if notes.len() == 1)
     );
     // A file in the place of the folder cannot be read as a folder.
     let answer = load(dir.join("a.md"));
     assert!(
-        matches!(&answer, Msg::Docs(docs::News::Library(library::News::LoadFailed { error, .. })) if error.contains("cannot read") && error.contains("a.md")),
+        matches!(&answer, Msg::Docs(docs::News::Library(library_io::News::LoadFailed { error, .. })) if error.contains("cannot read") && error.contains("a.md")),
         "{answer:?}"
     );
     fs::remove_dir_all(dir).unwrap();
@@ -391,7 +396,7 @@ fn a_file_that_cannot_be_looked_at_is_not_gone() {
     let ticket = shared::Latest::new(()).start().0;
     let answer = one(
         &dir,
-        Cmd::docs(library::Cmd::LoadNotes {
+        Cmd::docs(library_io::Cmd::LoadNotes {
             ticket,
             dir: dir.join("notes"),
             extra: vec![shut.join("c.md"), deleted.clone()],
@@ -400,7 +405,7 @@ fn a_file_that_cannot_be_looked_at_is_not_gone() {
     );
     fs::set_permissions(&shut, Permissions::from_mode(0o755)).unwrap();
     assert!(
-        matches!(&answer, Msg::Docs(docs::News::Library(library::News::Loaded { gone, .. })) if *gone == [deleted]),
+        matches!(&answer, Msg::Docs(docs::News::Library(library_io::News::Loaded { gone, .. })) if *gone == [deleted]),
         "{answer:?}"
     );
     fs::remove_dir_all(dir).unwrap();
@@ -602,10 +607,10 @@ fn a_write_of_the_loglets_goes_to_their_file_that_git_does_not_see() {
 }
 
 /// A write of `body` over `path` with the base of the text `base`.
-fn write_over(path: &Path, body: &str, base: Option<&str>) -> writes::News {
+fn write_over(path: &Path, body: &str, base: Option<&str>) -> writes_io::News {
     written(
         path.parent().unwrap(),
-        writes::Cmd::Write {
+        writes_io::Cmd::Write {
             path: path.to_path_buf(),
             body: body.into(),
             base: base.map(BaseHash::of),
@@ -624,7 +629,7 @@ fn file_that_is_not_utf8_is_not_written_over() {
     fs::write(&path, b"caf\xE9 latin1\n").unwrap();
     let first = write_over(&path, "typed\n", None);
     assert!(
-        matches!(&first, writes::News::Written { result: Err(error), .. } if error.contains("UTF-8")),
+        matches!(&first, writes_io::News::Written { result: Err(error), .. } if error.contains("UTF-8")),
         "{first:?}"
     );
     let second = write_over(
@@ -633,7 +638,7 @@ fn file_that_is_not_utf8_is_not_written_over() {
         Some("caf\u{FFFD} latin1\n"),
     );
     assert!(
-        matches!(&second, writes::News::Written { result: Err(_), .. }),
+        matches!(&second, writes_io::News::Written { result: Err(_), .. }),
         "{second:?}"
     );
     assert_eq!(fs::read(&path).unwrap(), b"caf\xE9 latin1\n");
@@ -653,17 +658,17 @@ fn write_after_a_failed_restore_is_refused() {
     assert!(
         matches!(
             &answer,
-            writes::News::Waits { path: p } if *p == path
+            writes_io::News::Waits { path: p } if *p == path
         ),
         "{answer:?}"
     );
-    let look = conflicts::Cmd::Look { path: path.clone() };
+    let look = backup_io::Cmd::Look { path: path.clone() };
     let looked = reconcile(&context(&dir), look);
     assert!(
         matches!(
             &looked,
-            conflicts::News::Found {
-                found: conflicts::Found::Both(_),
+            backup_io::News::Found {
+                found: backup::Found::Both(_),
                 ..
             }
         ),
@@ -681,7 +686,7 @@ fn change_of_the_new_lines_at_the_end_is_a_change() {
     fs::write(&path, "a").unwrap();
     let answer = write_over(&path, "a b\n", Some("a\n\n\n"));
     assert!(
-        matches!(&answer, writes::News::Outside { disk, .. } if disk == "a"),
+        matches!(&answer, writes_io::News::Outside { disk, .. } if disk == "a"),
         "{answer:?}"
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), "a");
@@ -695,7 +700,7 @@ fn file_that_holds_the_body_takes_the_write() {
     fs::write(&path, "same\n").unwrap();
     let answer = write_over(&path, "same\n", Some("other\n"));
     assert!(
-        matches!(&answer, writes::News::Written { result: Ok(_), .. }),
+        matches!(&answer, writes_io::News::Written { result: Ok(_), .. }),
         "{answer:?}"
     );
 }
@@ -710,7 +715,7 @@ fn open(dir: &Path, path: &Path) -> Msg {
     };
     one(
         dir,
-        Cmd::docs(library::Cmd::OpenDocument {
+        Cmd::docs(library_io::Cmd::OpenDocument {
             ticket: 1,
             path: path.to_path_buf(),
             text: None,
@@ -736,7 +741,7 @@ fn an_open_of_a_large_file_brings_the_height_of_its_screen() {
         height: 17,
         margin: 2,
     };
-    let open = Cmd::docs(library::Cmd::OpenDocument {
+    let open = Cmd::docs(library_io::Cmd::OpenDocument {
         ticket: 3,
         path: path.clone(),
         text: None,
@@ -745,7 +750,7 @@ fn an_open_of_a_large_file_brings_the_height_of_its_screen() {
     });
     let answers = perform(open, &context);
     assert!(
-        matches!(&answers[..], [Msg::Docs(docs::News::Library(library::News::LargeOpened { ticket: 3, path: p, budget: 64, height: 17 }))] if *p == path),
+        matches!(&answers[..], [Msg::Docs(docs::News::Library(library_io::News::LargeOpened { ticket: 3, path: p, budget: 64, height: 17 }))] if *p == path),
         "{answers:?}"
     );
 }
@@ -759,14 +764,14 @@ fn an_open_of_a_file_that_is_not_utf8_gives_its_reason() {
     fs::write(&path, b"caf\xE9 latin1\n").unwrap();
     let answer = open(&dir, &path);
     assert!(
-        matches!(&answer, Msg::Docs(docs::News::Library(library::News::Opened { read: None, kept: None, refused: Some(why), .. })) if why.contains("not UTF-8")),
+        matches!(&answer, Msg::Docs(docs::News::Library(library_io::News::Opened { read: None, kept: None, refused: Some(why), .. })) if why.contains("not UTF-8")),
         "{answer:?}"
     );
     let answer = open(&dir, &dir.join("new.md"));
     assert!(
         matches!(
             &answer,
-            Msg::Docs(docs::News::Library(library::News::Opened {
+            Msg::Docs(docs::News::Library(library_io::News::Opened {
                 refused: None,
                 ..
             }))
@@ -800,7 +805,7 @@ fn an_open_waits_for_a_write_of_zendo() {
     drop(free);
     let answer = opener.join().unwrap();
     assert!(
-        matches!(&answer, Msg::Docs(docs::News::Library(library::News::Opened { read: Some(note), .. })) if note.body() == "the whole text\n"),
+        matches!(&answer, Msg::Docs(docs::News::Library(library_io::News::Opened { read: Some(note), .. })) if note.body() == "the whole text\n"),
         "{answer:?}"
     );
 }
@@ -813,7 +818,7 @@ fn a_new_note_over_a_file_that_is_not_utf8_goes_beside_it() {
     let (asked, free) = (dir.join("a.md"), dir.join("a-2.md"));
     fs::write(&asked, b"caf\xE9\n").unwrap();
     let answers = writes_to(
-        writes::Cmd::Write {
+        writes_io::Cmd::Write {
             path: asked.clone(),
             body: "mine\n".into(),
             base: None,
@@ -823,7 +828,7 @@ fn a_new_note_over_a_file_that_is_not_utf8_goes_beside_it() {
         &context(&dir),
     );
     assert!(
-        matches!(&answers[..], [writes::News::Placed { at, .. }, writes::News::Written { path, result: Ok(_) }] if *at == free && *path == free),
+        matches!(&answers[..], [writes_io::News::Placed { at, .. }, writes_io::News::Written { path, result: Ok(_) }] if *at == free && *path == free),
         "{answers:?}"
     );
     assert_eq!(fs::read(&asked).unwrap(), b"caf\xE9\n");
@@ -937,7 +942,7 @@ fn a_save_of_another_file_does_not_follow_an_older_move() {
     drop(moved(&note, &title, None));
     drop(moved(&c, &note, Some("renamed")));
     let saved = writes_to(
-        writes::Cmd::Write {
+        writes_io::Cmd::Write {
             path: c.clone(),
             body: "# C mine\n".into(),
             base: Some(BaseHash::of("# C\n")),
@@ -947,7 +952,7 @@ fn a_save_of_another_file_does_not_follow_an_older_move() {
         &context,
     );
     assert!(
-        matches!(&saved[..], [writes::News::Written { result: Ok(_), .. }]),
+        matches!(&saved[..], [writes_io::News::Written { result: Ok(_), .. }]),
         "{saved:?}"
     );
     assert_eq!(
@@ -1118,7 +1123,7 @@ fn the_recap_diff_keeps_the_name_of_its_base() {
     let dir = folder("recap-base");
     let answer = one(
         &dir,
-        Cmd::docs(library::Cmd::WorktreeDiff {
+        Cmd::docs(library_io::Cmd::WorktreeDiff {
             root: dir.clone(),
             wt: "none".into(),
             base: Some("refs/heads/topic".into()),
@@ -1126,7 +1131,7 @@ fn the_recap_diff_keeps_the_name_of_its_base() {
         }),
     );
     assert!(
-        matches!(&answer, Msg::Docs(docs::News::Library(library::News::WorktreeDiff { name, .. })) if name == "topic"),
+        matches!(&answer, Msg::Docs(docs::News::Library(library_io::News::WorktreeDiff { name, .. })) if name == "topic"),
         "{answer:?}"
     );
     let _ = fs::remove_dir_all(dir.parent().unwrap());
@@ -1156,14 +1161,14 @@ fn the_head_of_the_delta_is_read_as_a_base() {
     git(&["commit", "-q", "-m", "a"]);
     let read = |rel: &str| {
         let ticket = app::Latest::<()>::default().start().0;
-        let ask = work::Cmd::Read {
+        let ask = work_io::Cmd::Read {
             rel: rel.into(),
             ticket,
             root: dir.clone(),
             rev: None,
         };
         match super::view::work(&context(&dir), ask) {
-            work::News::Read { read, .. } => *read,
+            work_io::News::Read { read, .. } => *read,
             other => panic!("not the text of a base: {other:?}"),
         }
     };
@@ -1612,7 +1617,7 @@ fn the_room_for_a_save_answers_through_the_docs_group() {
     // BUDGET-1, COMP-6: the room for the text of the next save comes back in the news of the docs
     // group for the editor, which the group gives to it; the runtime does not know where the
     // editor is.
-    use crate::core::docs::editor::{Cmd as EditorCmd, News};
+    use crate::core::shared::editor_io::{Cmd as EditorCmd, News};
     let answer = perform(
         Cmd::docs(EditorCmd::Spare { bytes: 64 }),
         &Context::default(),
@@ -1716,7 +1721,7 @@ fn a_copy_that_a_tool_takes_tells_nothing() {
 // link, with no wrap of the root; the opener of the test takes the address.
 #[test]
 fn an_open_of_a_link_answers_the_search_of_the_link() {
-    use crate::core::docs::link_open::{Cmd as LinkOpenCmd, News};
+    use crate::core::shared::link_io::{Cmd as LinkOpenCmd, News};
     let context = Context {
         opener: |_| Ok(()),
         ..Context::default()
@@ -1767,7 +1772,7 @@ fn a_new_note_over_a_file_answers_its_place_before_its_write() {
     let dir = folder("dispatch-placed");
     let (asked, free) = (dir.join("a.md"), dir.join("a-2.md"));
     fs::write(&asked, "theirs\n").unwrap();
-    let write = writes::Cmd::Write {
+    let write = writes_io::Cmd::Write {
         path: asked.clone(),
         body: "mine\n".into(),
         base: None,
@@ -1776,7 +1781,7 @@ fn a_new_note_over_a_file_answers_its_place_before_its_write() {
     };
     let answers = perform(Cmd::docs(write), &context(&dir));
     assert!(
-        matches!(&answers[..], [Msg::Docs(docs::News::Writes(writes::News::Placed { asked: a, at })), Msg::Docs(docs::News::Writes(writes::News::Written { path, result: Ok(_) }))] if *a == asked && *at == free && *path == free),
+        matches!(&answers[..], [Msg::Docs(docs::News::Writes(writes_io::News::Placed { asked: a, at })), Msg::Docs(docs::News::Writes(writes_io::News::Written { path, result: Ok(_) }))] if *a == asked && *at == free && *path == free),
         "{answers:?}"
     );
     fs::remove_dir_all(dir.parent().unwrap()).unwrap();
@@ -1785,12 +1790,12 @@ fn a_new_note_over_a_file_answers_its_place_before_its_write() {
 // ADR 0043, COMP-6: the type of each function that performs the commands of an owner holds only the
 // answers of that owner; a function that answers with a message of the root again does not build.
 const _: fn(docs::Cmd, &Context) -> Vec<docs::News> = super::docs_group;
-const _: fn(&Context, writes::Cmd) -> Vec<writes::News> = super::files::write_note;
-const _: fn(&Context, work::Cmd) -> work::News = super::view::work;
+const _: fn(&Context, writes_io::Cmd) -> Vec<writes_io::News> = super::files::write_note;
+const _: fn(&Context, work_io::Cmd) -> work_io::News = super::view::work;
 const _: fn(agent::Cmd, &Context) -> Vec<agent::Msg> = processes::perform;
 const _: fn(&Path, u32, bool, &str) -> Vec<agent::Stop> = processes::stop;
 const _: fn(&Path, &[String]) -> Option<agent::LogLines> = processes::logged;
-const _: fn(link_open::Cmd, &Context) -> link_open::News = link_open;
+const _: fn(link_io::Cmd, &Context) -> link_io::News = link_open;
 
 // FONT-34, ADR 0043, COMP-6: a look at the fonts answers the font list with no wrap, and the
 // dispatch of `perform` wraps the answer once into the message of the root. The look runs where

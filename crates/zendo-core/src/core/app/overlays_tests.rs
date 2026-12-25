@@ -2,9 +2,9 @@
 use super::{App, Overlay, Overlays};
 use crate::core::app::new::tests;
 use crate::core::app::{At, Commands, Msg, find, fit, float, input, step, wake};
-use crate::core::docs::editor;
 use crate::core::screen::rekey::KeyTarget;
 use crate::core::screen::{rekey, tips};
+use crate::core::shared::read_place;
 use crate::core::times;
 use crate::core::ui;
 use crate::keys;
@@ -88,7 +88,15 @@ fn press(app: &mut App, code: KeyCode, at: At) {
 fn cells(app: &App, at: At) -> Buffer {
     let mut terminal = test_terminal(120, 30);
     terminal
-        .draw(|f| drop(ui::draw(f, app, at, editor::Pass::Screen, Decor::none())))
+        .draw(|f| {
+            drop(ui::draw(
+                f,
+                app,
+                at,
+                read_place::Pass::Screen,
+                Decor::none(),
+            ))
+        })
         .expect("a draw");
     terminal.backend().buffer().clone()
 }
@@ -104,7 +112,7 @@ fn screen(app: &App, at: At) -> String {
 
 /// The area of the layer of `overlay` on the screen of `app`.
 fn area_of(app: &App, overlay: Overlay) -> Rect {
-    ui::layout(app, editor::Pass::Screen)
+    ui::layout(app, read_place::Pass::Screen)
         .layers
         .iter()
         .find(|layer| layer.overlay == overlay)
@@ -198,7 +206,7 @@ fn the_float_is_an_overlay_of_the_stack() {
         at,
     );
     assert!(
-        app.docs.writer().editor().text().contains('x'),
+        app.docs.edit_text().contains('x'),
         "the float on top took the key"
     );
     input::open_help(&mut app, Pane::Write);

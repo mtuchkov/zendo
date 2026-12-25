@@ -17,7 +17,7 @@ use zendo::core::app::overlays::Overlay;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, info, jumps, lsp as app_lsp, wake};
 use zendo::core::codenav::LspCmd;
-use zendo::core::docs::find::FindMode;
+use zendo::core::shared::find_mode::FindMode;
 use zendo::core::shared::lsp::client;
 use zendo::core::shared::lsp::shows::Shows;
 use zendo::core::shared::theme::Theme;
@@ -624,7 +624,7 @@ async fn the_occurrences_show_in_write_mode_and_go_with_an_edit() {
     a.freeze();
     click_on(&mut a, "let x", 4, KeyModifiers::NONE);
     press(&mut a, KeyCode::Char('i'), KeyModifiers::NONE);
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     a.pass(Duration::from_millis(300));
     until(&mut a, "the occurrences", |a| {
         code_nav_occurrences::shows(a)

@@ -254,7 +254,6 @@ fn model(
         looked: None,
         leaving: Default::default(),
         rekey: Default::default(),
-        base_pick: Default::default(),
         tips: Tips::default()
             .with_config(config_file)
             .picked(at.local.timestamp_subsec_nanos()),
@@ -263,7 +262,6 @@ fn model(
         pointer: Default::default(),
         wakes: Default::default(),
         held: Default::default(),
-        link_open: Default::default(),
         step_read: Default::default(),
         write_failed: Vec::new(),
         codenav: lsp::of_config(user),

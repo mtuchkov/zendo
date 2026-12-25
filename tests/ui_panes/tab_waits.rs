@@ -8,10 +8,11 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Mode, Msg, SafeCmd, Task, Ticket, note_tabs};
-use zendo::core::docs::editor::read;
-use zendo::core::docs::link_open::{Cmd as LinkCmd, News, NoLink, Opening};
-use zendo::core::docs::{editor, writes};
 use zendo::core::shared::disk::Source;
+use zendo::core::shared::link_ask::NoLink;
+use zendo::core::shared::link_io::{Cmd as LinkCmd, News, Opening};
+use zendo::core::shared::read_place;
+use zendo::core::shared::writes_io;
 use zendo::core::{app as core_app, docs};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
@@ -69,8 +70,8 @@ fn alt(a: &mut App, c: char) {
 }
 
 fn tabs(a: &App) -> (Vec<String>, usize) {
-    let t = note_tabs::tabs(a).cloned().unwrap_or_default();
-    (t.docs().iter().map(|d| d.path.clone()).collect(), t.index())
+    let t = note_tabs::tabs_view(a).unwrap_or_default();
+    (t.paths, t.active)
 }
 
 fn current(a: &App) -> String {
@@ -133,21 +134,21 @@ async fn a_key_after_the_tab_key_goes_into_the_document_of_the_new_tab() {
     let mut a = on_a(&root);
     click(&mut a, "docs/b.md", 2, KeyModifiers::CONTROL);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     typ(&mut a, "zz");
     let cmds = a.commands_of(
         Msg::Key(KeyEvent::new(KeyCode::Char(','), KeyModifiers::ALT)),
         clock::now(),
     );
     assert_eq!(
-        (query::docs(&a).writer().mode(), tabs(&a).1),
+        (query::docs(&a).mode(), tabs(&a).1),
         (Mode::Read, 0),
         "the tab changed in the step of the key"
     );
     let saved = cmds
         .iter()
         .find_map(|c| {
-            if let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, body, .. })) = c {
+            if let Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, body, .. })) = c {
                 Some((path.clone(), body.clone()))
             } else {
                 None
@@ -170,7 +171,7 @@ async fn a_key_after_the_tab_key_goes_into_the_document_of_the_new_tab() {
     a.tick();
     assert!(current(&a).ends_with("docs/a.md"), "{}", current(&a));
     assert!(
-        query::docs(&a).writer().editor().text().contains('q'),
+        query::docs(&a).edit_text().contains('q'),
         "the key is in the text of the new tab"
     );
     let b = fs::read_to_string(root.join("docs/b.md")).unwrap();
@@ -189,7 +190,7 @@ fn enter_asks(a: &mut App, at: Instant) -> (Ticket, NoLink) {
     );
     cmds.iter()
         .find_map(|c| {
-            if let Cmd::LinkOpen(LinkCmd::Find { ticket, or, .. }) = c {
+            if let Cmd::Docs(docs::Cmd::Link(LinkCmd::Find { ticket, or, .. })) = c {
                 Some((*ticket, *or))
             } else {
                 None
@@ -211,7 +212,7 @@ async fn a_late_answer_of_a_link_opens_nothing() {
     a.open_file(root.join("docs/c.md"));
     a.tick();
     assert!(current(&a).ends_with("docs/c.md"));
-    a.send(Msg::LinkOpen(News::Found {
+    a.send(Msg::docs(News::Found {
         ticket,
         or,
         opening: Some(Opening::File(root.join("src/a.rs"), Some(30))),
@@ -238,13 +239,13 @@ async fn a_late_answer_of_no_link_starts_no_write_mode() {
     a.tick();
     a.open_file(root.join("docs/c.md"));
     a.tick();
-    a.send(Msg::LinkOpen(News::Found {
+    a.send(Msg::docs(News::Found {
         ticket,
         or,
         opening: None,
     }));
     assert_eq!(
-        query::docs(&a).writer().mode(),
+        query::docs(&a).mode(),
         Mode::Read,
         "the late answer started write mode on {}",
         current(&a)
@@ -287,12 +288,12 @@ async fn the_way_back_survives_a_new_width() {
     let root = repo("tab-waits-back-width", &[("docs/a.md", text.as_str())]);
     let mut a = on_a(&root);
     let line = text.lines().position(|l| l.starts_with("see [")).unwrap();
-    let row = common::shown(&a, editor::Pass::Front).rows[line];
-    a.reader(read::Msg::Jump(row));
+    let row = common::shown(&a, read_place::Pass::Front).rows[line];
+    a.reader(docs::Msg::read_jump(row));
     click(&mut a, "the assignment", 3, KeyModifiers::CONTROL);
     let at = |a: &mut App, w: u16| {
         draw(a, w, 30);
-        common::shown(a, editor::Pass::Front).text[query::docs(a).writer().reader().row()]
+        common::shown(a, read_place::Pass::Front).text[query::docs(a).read_cursor().0]
             .trim()
             .to_string()
     };
@@ -327,11 +328,16 @@ async fn ctrl_enter_writes_the_document_before_the_search() {
     );
     let write = cmds
         .iter()
-        .position(|c| matches!(c, Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { .. }))))
+        .position(|c| {
+            matches!(
+                c,
+                Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { .. }))
+            )
+        })
         .expect("the write of the document");
     let find = cmds
         .iter()
-        .position(|c| matches!(c, Cmd::LinkOpen(LinkCmd::Find { .. })))
+        .position(|c| matches!(c, Cmd::Docs(docs::Cmd::Link(LinkCmd::Find { .. }))))
         .expect("the search of the link");
     assert!(write < find, "the write comes first: {cmds:?}");
     assert!(
@@ -356,7 +362,7 @@ async fn ctrl_enter_asks_for_the_link_of_the_line_of_the_cursor() {
     let ask = cmds
         .iter()
         .find_map(|c| match c {
-            Cmd::LinkOpen(LinkCmd::Find { ask, .. }) => Some(ask.clone()),
+            Cmd::Docs(docs::Cmd::Link(LinkCmd::Find { ask, .. })) => Some(ask.clone()),
             _ => None,
         })
         .expect("the search of the link");
@@ -382,10 +388,10 @@ async fn enter_on_plain_words_asks_for_nothing() {
     assert!(
         !cmds
             .iter()
-            .any(|c| matches!(c, Cmd::LinkOpen(LinkCmd::Find { .. }))),
+            .any(|c| matches!(c, Cmd::Docs(docs::Cmd::Link(LinkCmd::Find { .. })))),
         "{cmds:?}"
     );
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -401,7 +407,7 @@ async fn a_web_address_is_a_command_and_its_failure_is_said() {
     click(&mut a, "https://example.com/x", 9, KeyModifiers::NONE);
     let (ticket, or) = enter_asks(&mut a, Instant::now());
     let cmds = a.commands_of(
-        Msg::LinkOpen(News::Found {
+        Msg::docs(News::Found {
             ticket,
             or,
             opening: Some(Opening::Url("https://example.com/x".into())),
@@ -410,16 +416,16 @@ async fn a_web_address_is_a_command_and_its_failure_is_said() {
     );
     assert!(
         cmds.iter().any(
-            |c| matches!(c, Cmd::LinkOpen(LinkCmd::Open(url)) if url == "https://example.com/x")
+            |c| matches!(c, Cmd::Docs(docs::Cmd::Link(LinkCmd::Open(url))) if url == "https://example.com/x")
         ),
         "{cmds:?}"
     );
     assert_eq!(
-        query::docs(&a).writer().mode(),
+        query::docs(&a).mode(),
         Mode::Read,
         "a web address starts no write mode"
     );
-    a.send(Msg::LinkOpen(News::Opened {
+    a.send(Msg::docs(News::Opened {
         target: "https://example.com/x".into(),
         failure: Some("no program".into()),
     }));
@@ -441,7 +447,7 @@ async fn a_failed_write_of_the_document_left_is_said() {
     key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "zz");
     a.commands_of(alt_key(','), clock::now());
-    a.send(Msg::docs(writes::News::Written {
+    a.send(Msg::docs(writes_io::News::Written {
         path: root.join("docs/b.md"),
         result: Err("disk full".into()),
     }));
@@ -459,7 +465,7 @@ async fn the_answer_of_an_older_search_opens_nothing() {
     click(&mut a, "src/a.rs:30", 3, KeyModifiers::NONE);
     let (old, or) = enter_asks(&mut a, Instant::now());
     let (new, _) = enter_asks(&mut a, Instant::now());
-    a.send(Msg::LinkOpen(News::Found {
+    a.send(Msg::docs(News::Found {
         ticket: old,
         or,
         opening: Some(Opening::File(root.join("docs/c.md"), None)),
@@ -469,7 +475,7 @@ async fn the_answer_of_an_older_search_opens_nothing() {
         "the older answer opened {}",
         current(&a)
     );
-    a.send(Msg::LinkOpen(News::Found {
+    a.send(Msg::docs(News::Found {
         ticket: new,
         or,
         opening: Some(Opening::File(root.join("src/a.rs"), Some(30))),
@@ -488,7 +494,7 @@ async fn an_answer_in_another_session_opens_nothing() {
     let (ticket, or) = enter_asks(&mut a, Instant::now());
     key(&mut a, KeyCode::F(8));
     a.tick();
-    a.send(Msg::LinkOpen(News::Found {
+    a.send(Msg::docs(News::Found {
         ticket,
         or,
         opening: Some(Opening::File(root.join("src/a.rs"), Some(30))),
@@ -557,7 +563,9 @@ async fn the_last_document_waits_for_the_screen_to_follow_the_session() {
         "session 2 has no last document yet"
     );
     assert!(
-        query::docs(&a).tabs(2).is_none_or(|t| t.docs().is_empty()),
+        query::docs(&a)
+            .tabs_view(2)
+            .is_none_or(|t| t.paths.is_empty()),
         "and no tab"
     );
     // FAIL-1: the look of the key got no answer; the next look of the disk source, which looks

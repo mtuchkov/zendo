@@ -2,6 +2,7 @@
 
 use crate::common;
 use crate::common::file_act;
+use zendo::core::shared::writes_io;
 
 use common::{app, key, repo, typ};
 use std::collections::VecDeque;
@@ -12,7 +13,6 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, SafeCmd};
 use zendo::keys::KeyCode;
 
-use zendo::core::docs::writes;
 use zendo::core::{app as core_app, docs};
 use zendo::runtime::platform::{Driver as App, perform as runtime_perform};
 
@@ -50,7 +50,7 @@ async fn a_rename_while_the_editor_holds_the_document() {
     key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "one ");
     a.save();
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     rename(&mut a, A, "2026-11-20-z.md");
     a.focus_on(Focus::Note);
     typ(&mut a, "two ");
@@ -148,7 +148,12 @@ async fn an_autosave_between_the_move_and_its_answer_goes_to_the_new_name() {
     let saves: Vec<Cmd> = a
         .commands_of(Msg::Tick, at(3000))
         .into_iter()
-        .filter(|c| matches!(c, Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { .. }))))
+        .filter(|c| {
+            matches!(
+                c,
+                Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { .. }))
+            )
+        })
         .collect();
     assert!(!saves.is_empty(), "the autosave");
     let written: Vec<Msg> = saves
@@ -191,7 +196,7 @@ async fn a_refused_rename_leaves_the_editor_on_the_old_name() {
     rename(&mut a, A, "2026-11-20-z.md");
     assert_eq!(
         (
-            query::docs(&a).writer().path(),
+            query::docs(&a).edit_path(),
             query::docs(&a).library_view().current
         ),
         (Some(&root.join(A)), Some(&root.join(A))),

@@ -5,14 +5,14 @@ use common::{app, draw, key, repo, session_key, typ, until};
 use std::fs;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, overlays};
-use zendo::core::docs::editor;
+use zendo::core::docs;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver as App;
 
 const NOTE: &str = "docs/notes/2026-12-23-asks.md";
 
 fn text(a: &App) -> String {
-    query::docs(a).writer().editor().text()
+    query::docs(a).edit_text()
 }
 
 fn asking(a: &App) -> bool {
@@ -38,10 +38,7 @@ async fn a_question_of_the_agent_leaves_the_keys_where_the_user_types() {
     a.focus_on(Focus::Note);
     draw(&mut a, 160, 40);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(editor::Msg::Cursor {
-        row: usize::MAX,
-        col: usize::MAX,
-    });
+    a.editor(docs::Msg::editor_cursor(usize::MAX, usize::MAX));
     typ(&mut a, " One");
     until(&mut a, "the question of the agent", asking).await;
     typ(&mut a, " two");
@@ -63,7 +60,7 @@ async fn a_question_of_the_agent_leaves_the_keys_where_the_user_types() {
     key(&mut a, KeyCode::Esc);
     assert!(!query::overlays(&a).has(overlays::Overlay::Help));
     assert_eq!(
-        (query::focus(&a), query::docs(&a).writer().mode()),
+        (query::focus(&a), query::docs(&a).mode()),
         (Focus::Note, Mode::Write),
         "the esc closes the help only"
     );

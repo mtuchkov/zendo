@@ -2,10 +2,10 @@
 //! document (docs/zendo/panes/jumps.md): a link, a jump, a place of code navigation and an open
 //! from the file tree, find or the notes list are moves of the history; back and forward walk it,
 //! and a back button at the line where the last move landed leads back.
-use super::note_tabs::{tabs, tabs_msg};
+use super::note_tabs::{active_tab, tabs_msg};
 use super::{App, Commands, Focus, Pass, Path, PathBuf, Place, Pointed, Target};
 use crate::core::app::{cmd, files, fit, info, note_tabs, version};
-use crate::core::docs::tabs::{Out as TabsOut, SessionMsg as TabsMsg};
+use crate::core::docs;
 use crate::core::shared::state::LastDoc;
 use std::collections::BTreeSet;
 
@@ -48,7 +48,8 @@ fn moved(
     to: LastDoc,
     landed: Option<u32>,
 ) {
-    tabs_msg(app, cmds, TabsMsg::Move { from, to, landed });
+    let msg = docs::Msg::tab_move(app.state.session, from, to, landed);
+    tabs_msg(app, cmds, msg);
     cmd::save_state(app, cmds);
 }
 
@@ -111,10 +112,7 @@ pub(in crate::core) fn open_link(
     let (from, doc) = (here(app), version::doc_key(app, &path));
     note_tabs::open_in_tab(app, cmds, path, line);
     // Without a line the tab shows the document at its place: the place of its tab.
-    let tab = tabs(app)
-        .and_then(|t| t.active())
-        .filter(|d| d.path == doc)
-        .cloned();
+    let tab = active_tab(app).filter(|d| d.path == doc).cloned();
     let to = line
         .map(|l| place_at(doc.clone(), l.saturating_sub(1) as usize, 0))
         .or(tab)
@@ -153,26 +151,21 @@ pub(in crate::core) fn opened(
 /// The line where the last move into the open document landed, while that place is the current
 /// one of the history: its back button shows (JUMP-1).
 pub fn landing(app: &App) -> Option<u32> {
-    tabs(app)?.history().landing(&open_key(app)?)
+    app.docs.tab_landing(app.state.session, &open_key(app)?)
 }
 
 /// The documents of the history that the last look did not find, in the checkout of the session
 /// (HIST-7).
 fn gone(app: &App) -> BTreeSet<String> {
-    let Some(t) = tabs(app) else {
-        return Default::default();
-    };
-    let missing = |p: &&String| {
+    let missing = |p: &&str| {
         !app.docs
-            .is_there(&version::session_path(app, &app.cfg.root.join(p.as_str())))
+            .is_there(&version::session_path(app, &app.cfg.root.join(p)))
     };
-    t.history()
-        .places()
-        .0
-        .iter()
-        .map(|v| &v.place.path)
+    let paths = app.docs.tab_history_paths(app.state.session);
+    paths
+        .into_iter()
         .filter(missing)
-        .cloned()
+        .map(str::to_string)
         .collect()
 }
 
@@ -182,28 +175,21 @@ fn gone(app: &App) -> BTreeSet<String> {
 /// so (HIST-7). False when there is no such place.
 pub(in crate::core) fn go(app: &mut App, cmds: &mut Commands, forward: bool) -> bool {
     let (here, gone) = (here(app), gone(app));
-    let TabsOut::Went(went) = tabs_msg(
-        app,
-        cmds,
-        TabsMsg::Go {
-            forward,
-            here,
-            gone,
-        },
-    ) else {
+    let msg = docs::Msg::tab_go(app.state.session, forward, here, gone);
+    let Some(docs::Out::Went { to, gone: went }) = tabs_msg(app, cmds, msg) else {
         return false;
     };
-    if !went.gone.is_empty() {
+    if !went.is_empty() {
         info::flash(
             app,
             format!(
                 "{} is gone: {} skips it",
-                went.gone.join(", "),
+                went.join(", "),
                 if forward { "forward" } else { "back" }
             ),
         );
     }
-    let Some(to) = went.to.map(|v| v.place) else {
+    let Some(to) = to.map(|v| v.place) else {
         return false;
     };
     let path = version::session_path(app, &app.cfg.root.join(&to.path));

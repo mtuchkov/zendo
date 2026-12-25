@@ -1,6 +1,8 @@
 //! The geometry of the screen is a pure function of the model: `update` and the view take it
 //! from the same function (chapter 6 of the zendo book).
 use crate::common;
+use zendo::core::docs;
+use zendo::core::shared::read_place;
 
 use common::{app, app_with_keys, draw, key, open_step, read_view_is, repo, saved, typ};
 use ratatui::layout::Rect;
@@ -8,8 +10,6 @@ use std::fs;
 use std::rc::Rc;
 use zendo::core::app::query;
 use zendo::core::app::{App, Focus, Msg, overlays};
-use zendo::core::docs::editor;
-use zendo::core::docs::editor::read;
 use zendo::core::shared::state::Recap;
 use zendo::core::ui::{Base, Body, layout, read_plan};
 use zendo::keys::KeyCode;
@@ -19,7 +19,7 @@ const A: &str = "docs/notes/2026-11-20-a.md";
 
 /// The panes of the layout of `app`, left to right.
 fn panes(app: &App) -> Vec<(Focus, Rect)> {
-    match layout(app, editor::Pass::Front).base {
+    match layout(app, read_place::Pass::Front).base {
         Base::Rows(rows) => {
             let Body::Panes(panes) = rows.body;
             panes
@@ -39,10 +39,10 @@ async fn update_and_view_have_the_same_sizes() {
     a.open_panel();
     for (width, height) in [(80, 24), (200, 50)] {
         a.send(Msg::Resize { width, height });
-        let first = layout(&a, editor::Pass::Front);
+        let first = layout(&a, read_place::Pass::Front);
         assert_eq!(
             first,
-            layout(&a, editor::Pass::Front),
+            layout(&a, read_place::Pass::Front),
             "the same model gives the same layout"
         );
         assert_eq!((first.area.width, first.area.height), (width, height));
@@ -96,7 +96,7 @@ async fn the_cursor_is_visible_after_update() {
     });
     a.focus_on(Focus::Note);
     let height = |a: &App| {
-        let area = layout(a, editor::Pass::Front)
+        let area = layout(a, read_place::Pass::Front)
             .note_area()
             .expect("the note pane shows");
         usize::from(read_plan(a, area).col.height)
@@ -106,8 +106,8 @@ async fn the_cursor_is_visible_after_update() {
     for step in 0..60 {
         key(&mut a, KeyCode::Down);
         let (row, scroll, h) = (
-            query::docs(&a).writer().reader().row(),
-            query::docs(&a).writer().reader().scroll(),
+            query::docs(&a).read_cursor().0,
+            query::docs(&a).read_scroll(),
             height(&a),
         );
         assert!(
@@ -116,11 +116,10 @@ async fn the_cursor_is_visible_after_update() {
         );
     }
     assert!(
-        query::docs(&a).writer().reader().scroll() > 0
-            && query::docs(&a).writer().reader().row() > first,
+        query::docs(&a).read_scroll() > 0 && query::docs(&a).read_cursor().0 > first,
         "the view followed the cursor: row {}, scroll {}",
-        query::docs(&a).writer().reader().row(),
-        query::docs(&a).writer().reader().scroll()
+        query::docs(&a).read_cursor().0,
+        query::docs(&a).read_scroll()
     );
     // A smaller terminal: the same holds after the message of the new size.
     a.send(Msg::Resize {
@@ -128,8 +127,8 @@ async fn the_cursor_is_visible_after_update() {
         height: 10,
     });
     let (row, scroll, h) = (
-        query::docs(&a).writer().reader().row(),
-        query::docs(&a).writer().reader().scroll(),
+        query::docs(&a).read_cursor().0,
+        query::docs(&a).read_scroll(),
         height(&a),
     );
     assert!(
@@ -159,8 +158,8 @@ async fn no_scroll_is_corrected_before_the_size_is_known() {
         a.quit();
         assert!(a.settle_quit());
         (
-            query::docs(&a).writer().reader().scroll(),
-            query::docs(&a).writer().reader().row(),
+            query::docs(&a).read_scroll(),
+            query::docs(&a).read_cursor().0,
         )
     };
     assert!(left.1 >= 50, "{left:?}");
@@ -169,8 +168,8 @@ async fn no_scroll_is_corrected_before_the_size_is_known() {
     a.tick();
     assert_eq!(
         (
-            query::docs(&a).writer().reader().scroll(),
-            query::docs(&a).writer().reader().row()
+            query::docs(&a).read_scroll(),
+            query::docs(&a).read_cursor().0
         ),
         left,
         "the place of the last run, with no size yet"
@@ -181,8 +180,8 @@ async fn no_scroll_is_corrected_before_the_size_is_known() {
     });
     assert_eq!(
         (
-            query::docs(&a).writer().reader().scroll(),
-            query::docs(&a).writer().reader().row()
+            query::docs(&a).read_scroll(),
+            query::docs(&a).read_cursor().0
         ),
         left,
         "the same terminal: the same place"
@@ -207,7 +206,7 @@ async fn the_core_handles_a_click_without_a_frame() {
         width: 100,
         height: 30,
     });
-    let rows = common::shown(&a, editor::Pass::Front).text.clone();
+    let rows = common::shown(&a, read_place::Pass::Front).text.clone();
     let row = rows
         .iter()
         .position(|text| text.starts_with("line 3 "))
@@ -231,8 +230,8 @@ async fn the_core_handles_a_click_without_a_frame() {
     a.send(Msg::Pointer(click));
     assert_eq!(
         (
-            query::docs(&a).writer().reader().row(),
-            query::docs(&a).writer().reader().col()
+            query::docs(&a).read_cursor().0,
+            query::docs(&a).read_cursor().1
         ),
         (row, 5),
         "the cursor is on the cell of the click"
@@ -257,7 +256,7 @@ async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
     a.focus_on(Focus::Note);
     (0..70).for_each(|_| key(&mut a, KeyCode::Down));
     reader_shows(&a, "before the help");
-    let at = query::docs(&a).writer().reader().row();
+    let at = query::docs(&a).read_cursor().0;
     // The help over the panes.
     key(&mut a, KeyCode::F(1));
     assert!(query::overlays(&a).has(overlays::Overlay::Help));
@@ -266,7 +265,7 @@ async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
         height: 12,
     });
     assert_eq!(
-        query::docs(&a).writer().reader().row(),
+        query::docs(&a).read_cursor().0,
         at,
         "the resize moves no cursor"
     );
@@ -278,10 +277,7 @@ async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
         height: 40,
     });
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
-    assert!(
-        query::docs(&a).writer().float().is_some(),
-        "the float is open"
-    );
+    assert!(query::docs(&a).float_open(), "the float is open");
     for n in 0..40 {
         typ(&mut a, &format!("row {n}"));
         key(&mut a, KeyCode::Enter);
@@ -294,7 +290,7 @@ async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
     editor_shows(&a, "in the float, after the resize");
     key(&mut a, KeyCode::Esc);
     assert!(
-        query::docs(&a).writer().float().is_none() && query::docs(&a).writer().reader().row() == at,
+        !query::docs(&a).float_open() && query::docs(&a).read_cursor().0 == at,
         "the reader behind the float kept its cursor"
     );
     reader_shows(&a, "behind the float, after the resize");
@@ -303,12 +299,12 @@ async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
 
 /// The reader keeps the row of its cursor inside the height that `layout` gives to the note pane.
 fn reader_shows(a: &App, when: &str) {
-    let area = layout(a, editor::Pass::Front)
+    let area = layout(a, read_place::Pass::Front)
         .note_area()
         .expect("the note pane shows");
     let (row, scroll, h) = (
-        query::docs(a).writer().reader().row(),
-        query::docs(a).writer().reader().scroll(),
+        query::docs(a).read_cursor().0,
+        query::docs(a).read_scroll(),
         usize::from(read_plan(a, area).col.height),
     );
     assert!(
@@ -320,13 +316,13 @@ fn reader_shows(a: &App, when: &str) {
 /// The editor of the float keeps the row of its cursor inside the height of its text area.
 fn editor_shows(a: &App, when: &str) {
     use zendo::core::ui::write_plan;
-    let area = layout(a, editor::Pass::Front)
+    let area = layout(a, read_place::Pass::Front)
         .editor_area()
         .expect("the float has its text area");
-    let plan = write_plan(a, editor::Pass::Front, area);
+    let plan = write_plan(a, read_place::Pass::Front, area);
     let (row, scroll, h) = (
         plan.vrow,
-        query::docs(a).writer().reader().scroll(),
+        query::docs(a).read_scroll(),
         usize::from(plan.col.height),
     );
     assert!(
@@ -352,7 +348,7 @@ async fn update_moves_the_cursor_by_screen_rows() {
         height: 30,
     });
     a.open_file(root.join(A));
-    let rows = common::shown(&a, editor::Pass::Front).text.to_vec();
+    let rows = common::shown(&a, read_place::Pass::Front).text.to_vec();
     let first = rows
         .iter()
         .position(|text| text.starts_with("word"))
@@ -361,14 +357,9 @@ async fn update_moves_the_cursor_by_screen_rows() {
         rows[first + 1].starts_with("word") && rows[first + 2].starts_with("word"),
         "it wraps to three rows: {rows:#?}"
     );
-    a.reader(read::Msg::Place { row: first, col: 0 });
+    a.reader(docs::Msg::read_place(first, 0));
     a.focus_on(Focus::Note);
-    let work = |a: &Driver| {
-        (
-            query::docs(a).writer().renders(),
-            query::docs(a).writer().geometries(),
-        )
-    };
+    let work = |a: &Driver| (query::docs(a).renders(), query::docs(a).geometries());
     let before = work(&a);
     key(&mut a, KeyCode::Char('j'));
     assert_eq!(
@@ -377,7 +368,7 @@ async fn update_moves_the_cursor_by_screen_rows() {
         "`update` takes the rows from the model: no render, no geometry"
     );
     assert_eq!(
-        query::docs(&a).writer().reader().row(),
+        query::docs(&a).read_cursor().0,
         first + 1,
         "the second row of the paragraph"
     );
@@ -413,14 +404,14 @@ async fn a_match_opens_at_its_row_in_a_narrow_pane() {
     typ(&mut a, "target");
     a.settle_find();
     key(&mut a, KeyCode::Enter);
-    let shown = common::shown(&a, editor::Pass::Front);
+    let shown = common::shown(&a, read_place::Pass::Front);
     let row = shown
         .text
         .iter()
         .position(|text| text.starts_with("the target"))
         .expect("the row of the match");
     assert_eq!(
-        query::docs(&a).writer().reader().row(),
+        query::docs(&a).read_cursor().0,
         row,
         "the cursor is on the match"
     );
@@ -452,7 +443,7 @@ async fn the_rows_of_the_model_follow_the_head_the_text_and_the_width() {
     });
     a.open_file(root.join(rel));
     a.focus_on(Focus::Note);
-    let model = |a: &Driver| common::shown(a, editor::Pass::Front);
+    let model = |a: &Driver| common::shown(a, read_place::Pass::Front);
     let same_as_view = |a: &mut Driver, when: &str| {
         let kept = model(a);
         read_view_is(
@@ -520,12 +511,7 @@ async fn the_rows_of_a_code_file_are_in_the_model() {
     });
     a.open_file(root.join("src/main.rs"));
     a.focus_on(Focus::Note);
-    let work = |a: &Driver| {
-        (
-            query::docs(a).writer().renders(),
-            query::docs(a).writer().geometries(),
-        )
-    };
+    let work = |a: &Driver| (query::docs(a).renders(), query::docs(a).geometries());
     let before = work(&a);
     (0..5).for_each(|_| key(&mut a, KeyCode::Char('j')));
     assert_eq!(
@@ -533,7 +519,7 @@ async fn the_rows_of_a_code_file_are_in_the_model() {
         before,
         "`update` takes the rows of the code from the model: no render, no geometry"
     );
-    let model = common::shown(&a, editor::Pass::Front).text.to_vec();
+    let model = common::shown(&a, read_place::Pass::Front).text.to_vec();
     read_view_is(
         &mut a,
         &model,
@@ -561,14 +547,14 @@ async fn the_file_of_a_step_opens_at_the_row_of_its_line() {
         height: 30,
     });
     open_step(&mut a, A, Some(15));
-    let shown = common::shown(&a, editor::Pass::Front);
+    let shown = common::shown(&a, read_place::Pass::Front);
     let row = shown
         .text
         .iter()
         .position(|text| text.starts_with("the line of the step"))
         .expect("the row of line 15");
     assert_eq!(
-        query::docs(&a).writer().reader().row(),
+        query::docs(&a).read_cursor().0,
         row,
         "the cursor is on line 15"
     );
@@ -592,12 +578,12 @@ async fn a_step_past_the_end_opens_at_the_last_row() {
     });
     // The file has five lines: line 6 is the first one past its end.
     open_step(&mut a, A, Some(6));
-    let last = *common::shown(&a, editor::Pass::Front)
+    let last = *common::shown(&a, read_place::Pass::Front)
         .rows
         .last()
         .expect("rows");
     assert_eq!(
-        query::docs(&a).writer().reader().row(),
+        query::docs(&a).read_cursor().0,
         last,
         "the row of the last line"
     );

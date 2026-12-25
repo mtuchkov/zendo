@@ -10,7 +10,7 @@ use super::link_open::{ask_link, reader_at};
 use super::{
     App, Commands, Focus, Instant, KeyCode, KeyEvent, Overlay, Pass, Place, Pointed, Region, Target,
 };
-use crate::core::docs::link_open::NoLink;
+use crate::core::shared::link_ask::NoLink;
 use crate::core::shared::lsp::client::{Kind, Place as Found};
 use crate::keys::{CodeAct, Pane};
 
@@ -21,7 +21,6 @@ use crate::core::app::{
 };
 use crate::core::codenav::Msg;
 use crate::core::docs;
-use crate::core::docs::editor;
 use crate::core::shared::nav::Spot;
 use crate::keys;
 use crate::text::select;
@@ -306,14 +305,7 @@ pub(in crate::core) fn click_write(app: &mut App, cmds: &mut Commands, x: u16, y
     let Some((line, column)) = at else {
         return false;
     };
-    files_apply::docs_msg(
-        app,
-        cmds,
-        docs::Msg::Editor(editor::Msg::Cursor {
-            row: line,
-            col: column,
-        }),
-    );
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_cursor(line, column));
     let (text, path) = (
         app.docs.edit_line(line).unwrap_or_default().to_string(),
         app.docs.edit_path().cloned(),

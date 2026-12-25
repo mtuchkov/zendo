@@ -368,6 +368,23 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
   a post), `transcript_rows`, `transcript_row`, `transcript_selection` and the `view_in_test`
   reads, the child messages `ComposerMsg` and `EditMsg`, the reads of the agent group into the
   other groups, and the visibility of the constructor modules (critic N4 of pass 10).*
+  *Documents closed (2026-12-25, passes 1–7, one squashed commit on the agent passes 1–11):
+  `docs/mod.rs` gives out 17 names (16 `pub use`, plus `Docs`; 20 after pass 6), none under
+  `cfg(test)`. Three of three groups landed: navigation, editing and storage, each a component that
+  the docs group routes. The non-test code of the docs group names nothing below the groups, but
+  `docs/mod.rs` still re-exports three names from inside them: `TreeView`, `conflicts_window` and
+  `LogsMsg`. `base_pick` and `link_open` moved from the root into navigation (D-S6-1). The commands,
+  the news and the outs of the children, and the plain values of their views, are base types.
+  Baselines against `d9685477` (both pillars together): `graph_cross_edges` 1195 -> 1189,
+  `graph_core_cross_edges` 453 -> 293, `graph_split_structs` 53 -> 52,
+  `graph_public_model_fields` 137 -> 130, `graph_decisions_outside_owner` 219 -> 217,
+  `graph_platform_to_pillar` 127 -> 93, `graph_root_fan_out` 36 -> 28,
+  `tea_components_without_shape` 23 -> 22, `tea_edges_through_the_root` 58 -> 48; no number
+  rose. Left: `LogsMsg`, whose constructor would name `Loglets` in the messages of the docs and the
+  storage groups (+2 `graph_cross_edges`); `Geometry`, whose column counts the rows that a split
+  moves for the tests of the editor (in base a model cell, or a cross edge to the counts); the
+  `cfg(test)` accessors of `Editing` (`writer`, `work`, `large`, `large_shown`), which moved down
+  one level from `Docs`. No critic report of pass 7 was in the clone at the squash.*
   Decisions of the user (the user's word of 2026-12-25):
   - Outside code names only pillar-level types, not the types of a child of the pillar.
   - The pillars are grouped by functional domain.

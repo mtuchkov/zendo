@@ -7,11 +7,11 @@ use std::path::{Path, PathBuf};
 use std::{env, fs, process};
 use zendo::core::app::Focus;
 use zendo::core::app::query;
+use zendo::core::docs;
 use zendo::keys::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use zendo::text::counts;
 
 use zendo::core::app as core_app;
-use zendo::core::docs::editor::read;
 use zendo::core::shared::state::Recap;
 use zendo::core::shared::tree::View;
 use zendo::runtime::platform::{Driver as App, clock};
@@ -317,13 +317,13 @@ async fn a_move_key_that_ends_a_peek_moves_in_the_session_text() {
     });
     a.open_file(root.join("a.md"));
     a.focus_on(Focus::Note);
-    a.reader(read::Msg::Place { row: 10, col: 0 });
+    a.reader(docs::Msg::read_place(10, 0));
     a.tick();
     key(&mut a, KeyCode::Char('m'));
-    let peeked = query::docs(&a).writer().reader().row();
+    let peeked = query::docs(&a).read_cursor().0;
     key(&mut a, KeyCode::Down);
     assert_eq!(
-        query::docs(&a).writer().reader().row(),
+        query::docs(&a).read_cursor().0,
         peeked + 1,
         "the key moved the cursor"
     );
@@ -353,13 +353,9 @@ async fn no_rows_while_the_document_has_no_version() {
     a.tick();
     a.switch_session(1);
     a.focus_on(Focus::Note);
-    a.reader(read::Msg::ToTop);
+    a.reader(docs::Msg::read_to_top());
     (0..15).for_each(|_| key(&mut a, KeyCode::Down));
-    assert_eq!(
-        query::docs(&a).writer().reader().row(),
-        0,
-        "no rows to move in"
-    );
+    assert_eq!(query::docs(&a).read_cursor().0, 0, "no rows to move in");
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }
@@ -380,14 +376,14 @@ async fn a_peek_at_the_same_text_renders_no_block_again() {
     a.open_file(root.join("a.md"));
     a.focus_on(Focus::Note);
     a.tick();
-    let before = query::docs(&a).writer().renders();
+    let before = query::docs(&a).renders();
     assert!(before > 0, "the document rendered its blocks");
     // The key asks for the version of `main`; its answer has not come yet.
     let m = core_app::Msg::Key(KeyEvent::new(KeyCode::Char('m'), KeyModifiers::NONE));
     let asked = a.commands_of(m, clock::now());
     assert!(!asked.is_empty(), "the peek asks for the other version");
     assert_eq!(
-        query::docs(&a).writer().renders(),
+        query::docs(&a).renders(),
         before,
         "the model keeps its blocks while the peek waits"
     );

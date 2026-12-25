@@ -3,8 +3,9 @@ use super::{App, ask_head_of, mark_tree, names_said};
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{Commands, Mode, Own, Task, files_apply, step, tree as app_tree};
-use crate::core::docs::{editor, library, tree as core_tree, work};
 use crate::core::shared::agent::NamesOut;
+use crate::core::shared::library_io;
+use crate::core::shared::work_io;
 use crate::core::times;
 use crate::core::{app, docs};
 use std::mem;
@@ -34,14 +35,14 @@ fn the_root_does_what_the_docs_group_tells() {
     use crate::core::app::{Cmd, Focus};
     let mut app = tests::app();
     let mut cmds = Commands::default();
-    files_apply::docs_msg(&mut app, &mut cmds, docs::Msg::Work(work::Msg::Toggle));
+    files_apply::docs_msg(&mut app, &mut cmds, docs::Msg::work_toggle());
     assert_eq!(app.focus, Focus::Delta);
     ask_head_of(&mut app, &mut cmds, "a.md".into());
     let asked = step::finish(&mut app, mem::take(&mut cmds));
     assert!(
         asked
             .iter()
-            .any(|c| matches!(c, Cmd::Docs(docs::Cmd::Work(work::Cmd::Read { .. })))),
+            .any(|c| matches!(c, Cmd::Docs(docs::Cmd::Work(work_io::Cmd::Read { .. })))),
         "the text in git HEAD is asked"
     );
     files_apply::docs_msg(
@@ -65,27 +66,12 @@ fn the_root_does_what_the_docs_group_tells() {
     files_apply::docs_msg(
         &mut app,
         &mut cmds,
-        docs::Msg::Editor(editor::Msg::StartOn {
-            text: "x".into(),
-            path: path.clone(),
-        }),
+        docs::Msg::editor_start_on("x".into(), path.clone()),
     );
-    files_apply::docs_msg(
-        &mut app,
-        &mut cmds,
-        docs::Msg::Editor(editor::Msg::Mode(Mode::Write)),
-    );
-    files_apply::docs_msg(
-        &mut app,
-        &mut cmds,
-        docs::Msg::Editor(editor::Msg::Saved { path: path.clone() }),
-    );
-    files_apply::docs_msg(
-        &mut app,
-        &mut cmds,
-        docs::Msg::Editor(editor::Msg::NotWritten(path)),
-    );
-    assert!(app.docs.writer().editor().dirty, "the text is not saved");
+    files_apply::docs_msg(&mut app, &mut cmds, docs::Msg::editor_mode(Mode::Write));
+    files_apply::docs_msg(&mut app, &mut cmds, docs::Msg::editor_saved(path.clone()));
+    files_apply::docs_msg(&mut app, &mut cmds, docs::Msg::editor_not_written(path));
+    assert!(app.docs.edit_dirty(), "the text is not saved");
 }
 
 // TICKET-1, TICKET-2 (S81-103): two asks for the marks of the tree run on threads of their own
@@ -101,7 +87,7 @@ fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
     let tickets: Vec<_> = asked
         .iter()
         .filter_map(|c| {
-            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::HashFiles { ticket, .. })) = c {
+            if let Cmd::Docs(docs::Cmd::Library(library_io::Cmd::HashFiles { ticket, .. })) = c {
                 Some(*ticket)
             } else {
                 None
@@ -121,7 +107,7 @@ fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
     let at = times::now();
     step::update(
         &mut app,
-        Msg::docs(library::News::Marked {
+        Msg::docs(library_io::News::Marked {
             ticket: newer,
             marks: [PathBuf::from("new.md")].into(),
         }),
@@ -129,7 +115,7 @@ fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
     );
     step::update(
         &mut app,
-        Msg::docs(library::News::Marked {
+        Msg::docs(library_io::News::Marked {
             ticket: older,
             marks: [PathBuf::from("old.md")].into(),
         }),
@@ -148,22 +134,17 @@ fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
 #[test]
 fn the_delta_reads_main_for_the_main_base() {
     use crate::core::app::Cmd;
-    use crate::core::docs::work::{Cmd as WorkCmd, Msg as WorkMsg};
     use crate::core::shared::tree::base::Rev;
+    use crate::core::shared::work_io::Cmd as WorkCmd;
     let mut app = tests::app();
     let mut cmds = Commands::default();
-    let work = |app: &mut App, cmds: &mut Commands, msg| {
-        files_apply::docs_msg(app, cmds, docs::Msg::Work(msg))
-    };
+    let work = |app: &mut App, cmds: &mut Commands, msg| files_apply::docs_msg(app, cmds, msg);
     app_tree::tree(
         &mut app,
         &mut cmds,
-        core_tree::Msg::SetBase {
-            dir: ".worktrees/1".into(),
-            name: "topic".into(),
-        },
+        docs::Msg::tree_set_base(".worktrees/1".into(), "topic".into()),
     );
-    work(&mut app, &mut cmds, WorkMsg::Toggle);
+    work(&mut app, &mut cmds, docs::Msg::work_toggle());
     let asks = |app: &mut App, cmds: &mut Commands| {
         let mut sources = Vec::new();
         for rel in ["a.md", ".worktrees/1/b.md"] {
@@ -189,7 +170,7 @@ fn the_delta_reads_main_for_the_main_base() {
         ]
     );
     for _ in 0..3 {
-        work(&mut app, &mut cmds, WorkMsg::SwitchBase);
+        work(&mut app, &mut cmds, docs::Msg::work_switch_base());
     }
     let main = || Rev::Branch("main".into());
     assert_eq!(
@@ -202,7 +183,7 @@ fn the_delta_reads_main_for_the_main_base() {
 // there is nothing to ask about, and changes open the chat with them.
 #[test]
 fn the_changes_of_the_note_reach_the_chat_through_the_docs_group() {
-    use crate::core::docs::work::News;
+    use crate::core::shared::work_io::News;
     let mut app = tests::app();
     let told = |diff: &str| {
         app::Msg::docs(News::Told {
@@ -235,7 +216,7 @@ fn back_with_the_delta_closed_changes_nothing() {
     assert_eq!(app.focus, focus, "the focus stays");
     assert!(cmds.into_vec().is_empty(), "no command");
     let mut cmds = Commands::default();
-    files_apply::docs_msg(&mut app, &mut cmds, docs::Msg::Work(work::Msg::Toggle));
+    files_apply::docs_msg(&mut app, &mut cmds, docs::Msg::work_toggle());
     assert_eq!(app.focus, Focus::Delta);
     read::key_read(&mut app, &mut cmds, Some(ReadAct::Back));
     assert!(!app.docs.delta_open(), "the pane that is open closes");

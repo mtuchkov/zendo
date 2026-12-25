@@ -3,18 +3,21 @@
 //! the rows of a recap are no fact, but what the head of a note draws (VIEW-4), and the count of
 //! the laid recaps is for the tests (BUDGET-1). The decisions are messages of the work.
 use super::Docs;
+use crate::core::shared::theme::Theme;
+#[cfg(test)]
 use crate::text::ink;
+use ratatui::text::Line;
 use std::path::Path;
 
 impl Docs {
     /// The delta pane is open.
     pub fn delta_open(&self) -> bool {
-        self.work.view().open
+        self.editing.delta_open()
     }
 
     /// The visit that runs counts as work (WORK-1).
     pub fn visit_counts(&self) -> bool {
-        self.work.view().counts
+        self.editing.visit_counts()
     }
 
     /// What the delta of `rel` compares with: a label, and the identity of the text, which is no
@@ -27,7 +30,7 @@ impl Docs {
         visit: Option<(String, u64, &str)>,
         worktree: Option<String>,
     ) -> (String, u64) {
-        self.work.base_label(rel, visit, worktree)
+        self.editing.delta_base_label(rel, visit, worktree)
     }
 
     /// What the delta of `rel` compares with, as `delta_base_label` names it, and its text; no
@@ -38,24 +41,32 @@ impl Docs {
         visit: Option<(String, u64, &str)>,
         worktree: Option<String>,
     ) -> (String, Option<String>) {
-        self.work.base_with_text(rel, visit, worktree)
+        self.editing.delta_base_text(rel, visit, worktree)
     }
 
     /// The rows of the recap `text` at `width`, when the work laid them, for the head of a note
-    /// (VIEW-4, S81-121). The rows are no fact: the root reads the work through this method.
+    /// (VIEW-4, S81-121): the unit tests read them.
+    #[cfg(test)]
     pub fn recap_rows(&self, text: &str, width: usize) -> Option<&[ink::Row]> {
-        self.work.recap_rows(text, width)
+        self.editing.recap_rows(text, width)
+    }
+
+    /// What the screen draws of the recap `text` at `width` in the head of a note: the rows that
+    /// the work laid, in the colors of the theme `t`; no lines before (VIEW-1, VIEW-4).
+    pub fn recap_lines(&self, text: &str, width: usize, t: &Theme) -> Vec<Line<'static>> {
+        self.editing.recap_lines(text, width, t)
     }
 
     /// The recaps that the work laid so far: a test sees that a key lays none (BUDGET-1).
+    #[cfg(any(test, feature = "testing"))]
     pub fn recaps_laid(&self) -> usize {
-        self.work.recaps_laid()
+        self.editing.recaps_laid()
     }
 
     /// The key of the input and the rows of the last diff of the document `path` that came, which
     /// the delta pane shows; no rows: no change (VIEW-7).
     pub fn delta_diff(&self, path: &Path) -> Option<(u64, Option<usize>)> {
-        self.work.diff_of(path)
+        self.editing.delta_diff(path)
     }
 }
 

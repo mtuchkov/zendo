@@ -3,6 +3,8 @@
 //! the user would see when each command ended.
 use crate::core::app::query;
 use crate::core::shared::agent::api::Light;
+use crate::core::shared::backup_io;
+use crate::core::shared::find_io;
 use std::collections::{HashMap, VecDeque};
 use std::ops::Deref;
 use std::path::PathBuf;
@@ -12,7 +14,6 @@ use crate::keys::{KeyEvent, MouseEvent};
 use super::clock;
 use super::perform::{Context, perform};
 use crate::core::app::{App, At, Cmd, Config, Msg, SafeCmd, fit, lsp, new, step, sub};
-use crate::core::docs::{conflicts, find};
 use crate::core::screen::{pointer, rekey};
 use crate::core::shared::agent::Event;
 use crate::core::{agent, app, docs};
@@ -217,7 +218,7 @@ impl Driver {
                     Cmd::Rekey {
                         ask: rekey::Cmd::Ask { .. },
                         ..
-                    } | Cmd::Docs(docs::Cmd::Conflicts(conflicts::Cmd::Explain { .. }))
+                    } | Cmd::Docs(docs::Cmd::Conflicts(backup_io::Cmd::Explain { .. }))
                 )
             {
                 let (sink, context) = (self.sink.clone(), self.context.clone());
@@ -228,7 +229,7 @@ impl Driver {
                 });
                 continue;
             }
-            if let Cmd::Docs(docs::Cmd::Find(find::Cmd::Titles { paths })) = &command {
+            if let Cmd::Docs(docs::Cmd::Find(find_io::Cmd::Titles { paths })) = &command {
                 self.titles.extend(paths.iter().cloned());
             }
             let ended = self.ended_of(&command);

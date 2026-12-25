@@ -53,3 +53,33 @@ pub enum FileRequest {
     /// TABS-2, LINK-2).
     OpenInTab { path: PathBuf, line: Option<u32> },
 }
+
+/// A file action from the tree: `d`, `r` or `m` on a file, or a new file or folder.
+#[derive(Clone, Debug)]
+pub enum TreeAct {
+    File(Option<PathBuf>, char),
+    New { folder: bool },
+}
+
+impl TreeAct {
+    pub fn name(&self) -> &'static str {
+        match self {
+            TreeAct::File(_, 'd') => "delete",
+            TreeAct::File(_, 'r') => "rename",
+            TreeAct::File(..) => "move",
+            TreeAct::New { folder: true } => "new folder",
+            TreeAct::New { folder: false } => "new file",
+        }
+    }
+}
+
+/// How the docs group follows a move of a file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Follow {
+    /// The file moved: the editors and the writes follow now.
+    Now,
+    /// The core asked for the move: the editors and the writes follow at its answer.
+    Asked,
+    /// The runtime refused a move that the core asked for, and the model takes it back.
+    Back,
+}

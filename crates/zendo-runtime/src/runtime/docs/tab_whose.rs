@@ -22,8 +22,8 @@
 //! `.gitmodules` and the global gitignore. The look of the core stamps them, and an edit of one
 //! asks again, also while the tree does not show (TABS-22).
 use crate::core::app::Ticket;
-use crate::core::docs::tabs;
-use crate::core::docs::tabs::whose::{Facts, Files, Nested};
+use crate::core::shared::tab_row::{Facts, Files, Nested};
+use crate::core::shared::tabs_io;
 use crate::text::paths::lexical;
 use ignore::gitignore;
 use std::collections::BTreeSet;
@@ -38,7 +38,7 @@ pub(in crate::runtime) fn perform(
     ticket: Ticket,
     files: Files,
     global: bool,
-) -> tabs::News {
+) -> tabs_io::News {
     let facts = files
         .tabs
         .iter()
@@ -49,7 +49,7 @@ pub(in crate::runtime) fn perform(
         files.tabs.iter().map(|(_, file)| file),
         global,
     );
-    tabs::News::Whose {
+    tabs_io::News::Whose {
         session,
         ticket,
         files,

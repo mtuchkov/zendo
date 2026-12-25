@@ -6,8 +6,8 @@ use std::fs;
 use std::time::Duration;
 use zendo::core::app::query;
 use zendo::core::app::{ComposerMsg, Focus, Mode};
-use zendo::core::docs::editor;
-use zendo::core::docs::editor::read;
+use zendo::core::docs;
+use zendo::core::shared::read_place;
 use zendo::keys::Pane;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver;
@@ -31,12 +31,12 @@ async fn writing_saves_after_a_pause() {
     let root = repo("flow-autosave", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = common::shown(&a, editor::Pass::Front)
+    let at = common::shown(&a, read_place::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The first"))
         .unwrap();
-    a.reader(read::Msg::Place { row: at, col: 0 });
+    a.reader(docs::Msg::read_place(at, 0));
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     typ(&mut a, "New ");
@@ -75,25 +75,22 @@ async fn the_save_keeps_the_empty_lines_at_the_end() {
     // The first look at the disk: the next look sees what changed since.
     a.look();
     draw(&mut a, 120, 30);
-    let at = common::shown(&a, editor::Pass::Front)
+    let at = common::shown(&a, read_place::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The first"))
         .unwrap();
-    a.reader(read::Msg::Place { row: at, col: 0 });
+    a.reader(docs::Msg::read_place(at, 0));
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
-    a.editor(editor::Msg::Cursor {
-        row: usize::MAX,
-        col: usize::MAX,
-    });
+    a.editor(docs::Msg::editor_cursor(usize::MAX, usize::MAX));
     typ(&mut a, " New");
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Enter);
     let before = (
-        query::docs(&a).writer().editor().text(),
-        query::docs(&a).writer().editor().row,
-        query::docs(&a).writer().editor().col,
+        query::docs(&a).edit_text(),
+        query::docs(&a).edit_cursor().0,
+        query::docs(&a).edit_cursor().1,
     );
     // The pause of the autosave starts at the last typed key.
     a.pass(Duration::from_secs(2));
@@ -105,9 +102,9 @@ async fn the_save_keeps_the_empty_lines_at_the_end() {
     );
     a.look();
     let after = (
-        query::docs(&a).writer().editor().text(),
-        query::docs(&a).writer().editor().row,
-        query::docs(&a).writer().editor().col,
+        query::docs(&a).edit_text(),
+        query::docs(&a).edit_cursor().0,
+        query::docs(&a).edit_cursor().1,
     );
     assert_eq!(after, before);
     let _ = fs::remove_dir_all(&root);
@@ -121,17 +118,17 @@ async fn alt_a_s_b_work_in_read_and_write_mode() {
     for write in [false, true] {
         let mut a = app(&root);
         draw(&mut a, 120, 30);
-        let at = common::shown(&a, editor::Pass::Front)
+        let at = common::shown(&a, read_place::Pass::Front)
             .text
             .iter()
             .position(|r| r.starts_with("The first"))
             .unwrap();
-        a.reader(read::Msg::Place { row: at, col: 0 });
+        a.reader(docs::Msg::read_place(at, 0));
         if write {
             key(&mut a, KeyCode::Char('i'));
             draw(&mut a, 120, 30);
         }
-        let mode = query::docs(&a).writer().mode();
+        let mode = query::docs(&a).mode();
         alt(&mut a, 'a');
         assert!(
             common::input::chips(&a)
@@ -144,18 +141,18 @@ async fn alt_a_s_b_work_in_read_and_write_mode() {
         a.focus_on(Focus::Note);
         alt(&mut a, 's');
         assert!(
-            query::docs(&a).writer().say().is_some()
+            query::docs(&a).say_mark().is_some()
                 && common::input::text(&a).starts_with("⟦write here :"),
             "alt-s, write {write}"
         );
-        a.editor(editor::Msg::EndSay);
+        a.editor(docs::Msg::editor_end_say());
         a.composer(ComposerMsg::TakeText);
         a.focus_on(Focus::Note);
         let tree = query::state(&a).tree;
         alt(&mut a, 'b');
         assert_ne!(query::state(&a).tree, tree, "alt-b, write {write}");
         assert_eq!(
-            query::docs(&a).writer().mode(),
+            query::docs(&a).mode(),
             if write { Mode::Write } else { mode }
         );
     }
@@ -171,12 +168,12 @@ async fn the_cursor_row_keeps_its_words() {
     let root = repo("flow-cursor-row", &[(rel, long)]);
     let mut a = app(&root);
     let read = draw(&mut a, 100, 30);
-    let at = common::shown(&a, editor::Pass::Front)
+    let at = common::shown(&a, read_place::Pass::Front)
         .text
         .iter()
         .position(|r| r.contains("architecture"))
         .unwrap();
-    a.reader(read::Msg::Place { row: at, col: 0 });
+    a.reader(docs::Msg::read_place(at, 0));
     key(&mut a, KeyCode::Char('i'));
     let write = draw(&mut a, 100, 30);
     let body = |s: &Vec<String>| {
@@ -199,17 +196,17 @@ async fn the_cursor_row_keeps_its_words() {
         read[row].trim(),
         "the same words on the row"
     );
-    let y = query::docs(&a).writer().reader().cursor_y();
+    let y = query::docs(&a).read_cursor_y();
     key(&mut a, KeyCode::Down);
     draw(&mut a, 100, 30);
     assert_eq!(
-        query::docs(&a).writer().reader().cursor_y(),
+        query::docs(&a).read_cursor_y(),
         y + 1,
         "down goes to the next row of the paragraph"
     );
     key(&mut a, KeyCode::Up);
     draw(&mut a, 100, 30);
-    assert_eq!(query::docs(&a).writer().reader().cursor_y(), y);
+    assert_eq!(query::docs(&a).read_cursor_y(), y);
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -225,30 +222,30 @@ async fn select_up_starts_where_the_cursor_was() {
     );
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = common::shown(&a, editor::Pass::Front)
+    let at = common::shown(&a, read_place::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The second"))
         .unwrap();
-    a.reader(read::Msg::Place { row: at, col: 0 });
+    a.reader(docs::Msg::read_place(at, 0));
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     (0..10).for_each(|_| key(&mut a, KeyCode::Right));
     let start = (
-        query::docs(&a).writer().editor().row,
-        query::docs(&a).writer().editor().col,
+        query::docs(&a).edit_cursor().0,
+        query::docs(&a).edit_cursor().1,
     );
     draw(&mut a, 120, 30);
     a.on_key(KeyEvent::new(KeyCode::Up, KeyModifiers::SHIFT));
     assert_eq!(
-        query::docs(&a).writer().editor().anchor,
+        query::docs(&a).edit_anchor_at(),
         Some(start),
         "the selection starts where the cursor was"
     );
     assert_ne!(
         (
-            query::docs(&a).writer().editor().row,
-            query::docs(&a).writer().editor().col
+            query::docs(&a).edit_cursor().0,
+            query::docs(&a).edit_cursor().1
         ),
         start,
         "the cursor moved up"
@@ -268,18 +265,18 @@ async fn the_cursor_keeps_its_column_through_a_short_row() {
     );
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = common::shown(&a, editor::Pass::Front)
+    let at = common::shown(&a, read_place::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The first"))
         .unwrap();
-    a.reader(read::Msg::Place { row: at, col: 0 });
+    a.reader(docs::Msg::read_place(at, 0));
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     (0..10).for_each(|_| key(&mut a, KeyCode::Right));
     let (row, col) = (
-        query::docs(&a).writer().editor().row,
-        query::docs(&a).writer().editor().col,
+        query::docs(&a).edit_cursor().0,
+        query::docs(&a).edit_cursor().1,
     );
     for _ in 0..4 {
         draw(&mut a, 120, 30);
@@ -287,12 +284,12 @@ async fn the_cursor_keeps_its_column_through_a_short_row() {
     }
     assert_eq!(
         (
-            query::docs(&a).writer().editor().row,
-            query::docs(&a).writer().editor().col
+            query::docs(&a).edit_cursor().0,
+            query::docs(&a).edit_cursor().1
         ),
         (row + 4, col),
         "{:?}",
-        query::docs(&a).writer().editor().lines
+        query::docs(&a).edit_lines()
     );
     let _ = fs::remove_dir_all(&root);
 }

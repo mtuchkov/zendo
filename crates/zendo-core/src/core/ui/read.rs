@@ -10,7 +10,7 @@ use super::{
 use crate::core::app::code_nav::occurrences;
 use crate::core::app::query;
 use crate::core::app::{info, spec, version};
-use crate::core::shared::ink;
+use crate::core::shared::paint::Styles;
 use crate::text::memo;
 use crate::text::note_names;
 use crate::text::select::Region;
@@ -71,12 +71,7 @@ pub(in crate::core) fn note_head(
     lines.extend(markdown::wrap(meta, width, "", ""));
     lines.push(Line::raw(""));
     let rel = info::rel(app, note.path);
-    let recap_rows = |text: &str| {
-        ink::lines(
-            query::docs(app).recap_rows(text, width).unwrap_or_default(),
-            t,
-        )
-    };
+    let recap_rows = |text: &str| query::docs(app).recap_lines(text, width, t);
     lines.extend(recap_lines(app, (&rel, note.hash), t, recap_rows));
     lines.extend(review_lines(app, note, width, t));
     lines
@@ -125,7 +120,11 @@ pub(in crate::core) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &T
         pass,
         (gut, col, code),
         (key, &head),
-        (t, fr.decor()),
+        Styles {
+            theme: t,
+            ink: t,
+            decor: fr.decor(),
+        },
         (active, &review, &occurrences),
     );
     if let Some(row) = query::docs(app).say_row_in(pass, note.path) {

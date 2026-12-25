@@ -2,18 +2,19 @@
 //! the place of the mark in read mode or in write mode, the selected text, the context of the chip
 //! and its question, from the data of the documents and the lines that the screen shows. The root
 //! opens the chat, sets the mark with the key of the thread, and gives the chip to the agent.
-use super::editor::Pass;
 use super::say_text::{cursor_place, default_question, say_context, say_label, with_the_idea};
-use super::{Docs, Out, editor, read};
+use super::{Docs, Out, editing};
 use crate::core::shared as core_shared;
-use crate::text::code;
+use crate::core::shared::edit_mode::Say;
+use crate::core::shared::read_place::Pass;
+use crate::core::shared::wrap;
 use std::path::PathBuf;
 
 /// What "say it here" starts: the mark (its key comes from the root), the chip of the input, the
 /// question of a chip that goes alone, and whether a float keeps the keys (FLOAT-3, FLOAT-10).
 #[derive(Clone, Debug)]
 pub struct SayStart {
-    pub say: editor::Say,
+    pub say: Say,
     /// The label of the chip, as `write here :386`.
     pub label: String,
     /// The context of the chip: the place, the text around it, the task, and the idea.
@@ -54,7 +55,7 @@ impl Docs {
             self.say_in_read(shown, lines)
         };
         let start = self.say_start(path, (mark, range, picked, lines));
-        let mut outs = self.update(super::Msg::Reader(read::Msg::Unselect), at);
+        let mut outs = self.editing_update(editing::Msg::read_unselect(), at);
         outs.push(Out::Say(Box::new(start)));
         outs
     }
@@ -68,7 +69,7 @@ impl Docs {
             .unwrap_or(&path)
             .display()
             .to_string();
-        let code = code::is_code(&path);
+        let code = !wrap::prose(&path);
         let ctx = format!(
             "{}\n{}",
             cursor_place(&rel, mark),
@@ -76,7 +77,7 @@ impl Docs {
         );
         let rewrite = picked.is_some();
         SayStart {
-            say: editor::Say {
+            say: Say {
                 path,
                 line: mark.0,
                 col: mark.1,

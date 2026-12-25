@@ -7,14 +7,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode};
-use zendo::core::docs::editor;
+use zendo::core::docs;
 use zendo::keys::KeyCode;
 use zendo::runtime::platform::Driver as App;
 
 const DOC: &str = "docs/design.md";
 
 fn text(a: &App) -> String {
-    query::docs(a).writer().editor().text()
+    query::docs(a).edit_text()
 }
 
 fn disk(root: &Path) -> String {
@@ -42,11 +42,8 @@ fn gated(name: &str) -> (PathBuf, PathBuf, App) {
 /// Write mode at the end of the text.
 fn write_at_end(a: &mut App) {
     key(a, KeyCode::Char('i'));
-    assert_eq!(query::docs(a).writer().mode(), Mode::Write);
-    a.editor(editor::Msg::Cursor {
-        row: usize::MAX,
-        col: usize::MAX,
-    });
+    assert_eq!(query::docs(a).mode(), Mode::Write);
+    a.editor(docs::Msg::editor_cursor(usize::MAX, usize::MAX));
 }
 
 // NOTE-22, NOTE-23, UNDO-13: the user leaves write mode in a document with no title and no front
@@ -70,7 +67,7 @@ async fn the_title_of_the_agent_comes_while_the_user_writes_again() {
         text(a).contains("# Mock title of")
     })
     .await;
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write, "write mode");
+    assert_eq!(query::docs(&a).mode(), Mode::Write, "write mode");
     let shown = text(&a);
     assert!(
         shown.starts_with("---\nstatus: draft\n") && shown.contains("\n# Mock title of 1 lines\n"),

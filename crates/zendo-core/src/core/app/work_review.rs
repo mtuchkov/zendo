@@ -3,7 +3,6 @@
 use super::App;
 pub use crate::core::agent::{Review, Reviews};
 use crate::core::app::{Commands, events, files_apply, info};
-use crate::core::docs::editor;
 use crate::core::{agent, app, docs};
 use crate::keys::Pane;
 use std::path::PathBuf;
@@ -29,7 +28,7 @@ pub(in crate::core) fn review_now(app: &mut App, cmds: &mut Commands) {
         );
     }
     // The editor in front saves its typed text first.
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::SaveDirty));
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_save_dirty());
     let rel = info::rel(app, &path);
     events::agent_msg(app, cmds, agent::Msg::review_ask(rel));
     info::flash(

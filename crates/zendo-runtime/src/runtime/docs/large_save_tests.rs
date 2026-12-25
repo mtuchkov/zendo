@@ -2,7 +2,8 @@
 //! files in a folder of their own beside it.
 use crate::core::app::SafeCmd;
 use crate::core::app::query;
-use crate::core::app::testing;
+use crate::core::shared::backup_io;
+use crate::core::shared::library_io;
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
@@ -12,11 +13,11 @@ use super::{BaseHash, Draft, Path, Saved, Step, io, save, save_with};
 use crate::atomic::{backup_of, disk};
 use crate::core::app::{App, Cmd, Focus, Msg, PointerMsg, step};
 use crate::core::docs;
-use crate::core::docs::conflicts::{Cmd as BackupCmd, Found, Side};
-use crate::core::docs::large::Scan;
 use crate::core::docs::{LibraryPlain, PlainMsg};
-use crate::core::docs::{conflicts, library};
 use crate::core::shared::FileRequest;
+use crate::core::shared::backup::{Found, Side};
+use crate::core::shared::backup_io::Cmd as BackupCmd;
+use crate::core::shared::large_read::Scan;
 use crate::keys;
 use crate::keys::KeyEvent;
 use crate::runtime::docs::range_scan::scan;
@@ -255,7 +256,7 @@ fn a_backup_that_waits_stops_the_save_without_its_text() {
         backup: Some(kept.hash),
     };
     match super::super::perform_backup::reconcile(&context, choose) {
-        conflicts::News::Found {
+        backup_io::News::Found {
             found: Found::Chosen(Side::Backup),
             ..
         } => {}
@@ -311,7 +312,7 @@ fn drive(app: &mut App, context: &Context, cmds: Vec<Cmd>) {
                 !matches!(cmd, Cmd::Docs(docs::Cmd::Large(_))) || cmd.task() != Some((task, ticket))
             }),
             cmd @ (Cmd::Docs(docs::Cmd::Large(_))
-            | Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { .. }))) => {
+            | Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument { .. }))) => {
                 for msg in perform(cmd, context) {
                     queue.extend(step::update(app, msg, clock::now()));
                 }
@@ -324,6 +325,21 @@ fn drive(app: &mut App, context: &Context, cmds: Vec<Cmd>) {
 fn press(app: &mut App, context: &Context, code: keys::KeyCode, modifiers: keys::KeyModifiers) {
     let cmds = step::update(app, Msg::Key(KeyEvent::new(code, modifiers)), clock::now());
     drive(app, context, cmds);
+}
+
+/// The number of the line of the cursor, as the screen draws the line `line <n>` of the view.
+fn cursor_line(app: &App) -> usize {
+    use crate::core::shared::large_draw::Row;
+    let draw = query::docs(app).large_draw(30, 100).expect("the view");
+    let row = draw.cursor.and_then(|at| draw.rows.get(at).cloned());
+    let Some(Row::Text(text) | Row::Cut(text)) = row else {
+        panic!("no line of the cursor: {draw:?}");
+    };
+    let number = text
+        .trim()
+        .strip_prefix("line ")
+        .and_then(|n| n.parse().ok());
+    number.expect("the line of the cursor names its number")
 }
 
 // DOC-31, DOC-32: a file larger than the budget of its windows, with `\r\n` line ends, opens in
@@ -356,7 +372,7 @@ fn a_large_document_saves_its_edits_from_the_file() {
     );
     drive(&mut app, &context, cmds);
     (0..900).for_each(|_| press(&mut app, &context, KeyCode::PageDown, KeyModifiers::NONE));
-    let row = testing::large_view(query::docs(&app)).unwrap().row();
+    let row = cursor_line(&app);
     assert!(
         (20_000..30_000).contains(&row),
         "the middle of the file: {row}"
@@ -377,11 +393,9 @@ fn a_large_document_saves_its_edits_from_the_file() {
         "the edited line, each other byte as it was"
     );
     assert!(
-        !testing::large_docs_of(query::docs(&app)).saving()
-            && !testing::large_docs_of(query::docs(&app))
-                .writing()
-                .unwrap()
-                .unsaved()
+        !query::docs(&app).large_saving()
+            && !query::docs(&app).large_autosave_waits()
+            && query::docs(&app).large_warning().is_none()
     );
     press(&mut app, &context, KeyCode::Char('i'), KeyModifiers::NONE);
     press(

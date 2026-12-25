@@ -3,6 +3,7 @@
 //! test in a repository of its own.
 use crate::common;
 use crate::common::file_act;
+use zendo::core::shared::writes_io;
 
 use common::{app, draw, key, repo, status_bar, typ};
 use ratatui::Terminal;
@@ -15,7 +16,6 @@ use std::time::Duration;
 use zendo::core::app::query;
 use zendo::core::app::wake::SAVING_AFTER;
 use zendo::core::app::{FileOp, Focus, Mode};
-use zendo::core::docs::{editor, writes};
 use zendo::core::{app as core_app, docs};
 use zendo::keys;
 use zendo::keys::{KeyCode, KeyEvent};
@@ -44,8 +44,8 @@ fn writes_first_line(root: &Path) -> App {
     a.tick();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
-    a.editor(editor::Msg::Cursor { row: 0, col: 3 });
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    a.editor(docs::Msg::editor_cursor(0, 3));
     typ(&mut a, " mine");
     a
 }
@@ -113,7 +113,7 @@ async fn no_write_while_a_backup_waits() {
         !screen(&mut a).contains("two versions"),
         "esc decides later"
     );
-    a.editor(editor::Msg::Cursor { row: 2, col: 5 });
+    a.editor(docs::Msg::editor_cursor(2, 5));
     typ(&mut a, " word");
     a.save();
     assert_eq!(
@@ -151,7 +151,7 @@ async fn the_choice_of_the_file_keeps_the_version_from_outside() {
     let path = root.join(A);
     key(&mut a, KeyCode::Char('n'));
     assert!(
-        !query::docs(&a).writer().editor().dirty,
+        !query::docs(&a).edit_dirty(),
         "the version that stays is saved"
     );
     assert!(
@@ -162,10 +162,7 @@ async fn the_choice_of_the_file_keeps_the_version_from_outside() {
     a.save();
     assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"));
     assert!(!backup(&path).exists());
-    assert_eq!(
-        query::docs(&a).writer().editor().text(),
-        "# A theirs\n\nfirst"
-    );
+    assert_eq!(query::docs(&a).edit_text(), "# A theirs\n\nfirst");
     let _ = std_fs::remove_dir_all(&root);
 }
 
@@ -298,7 +295,7 @@ async fn a_failed_keep_is_told_and_the_next_save_keeps_both() {
     std_fs::set_permissions(&notes, Permissions::from_mode(0o755)).unwrap();
     assert!(said.contains("only in the editor"), "{said}");
     assert!(
-        query::docs(&a).writer().editor().dirty,
+        query::docs(&a).edit_dirty(),
         "the text of zendo is not saved"
     );
     a.save();
@@ -342,7 +339,7 @@ async fn keep_the_file_keeps_it_and_the_edits_since_the_question() {
     let mut a = conflict(&root);
     let path = root.join(A);
     key(&mut a, KeyCode::Esc);
-    a.editor(editor::Msg::Cursor { row: 2, col: 5 });
+    a.editor(docs::Msg::editor_cursor(2, 5));
     typ(&mut a, " word");
     a.save();
     std_fs::remove_file(backup(&path)).unwrap();
@@ -353,16 +350,13 @@ async fn keep_the_file_keeps_it_and_the_edits_since_the_question() {
         "{}",
         flash(&a)
     );
-    assert_eq!(
-        query::docs(&a).writer().editor().text(),
-        "# A theirs\n\nfirst word"
-    );
+    assert_eq!(query::docs(&a).edit_text(), "# A theirs\n\nfirst word");
     // S74-18 (m17): the merged text was the write that ended: a change from outside reaches the
     // editor again.
     std_fs::write(&path, "# A theirs\n\nfirst word\n\nmore\n").unwrap();
     a.look();
     assert_eq!(
-        query::docs(&a).writer().editor().text(),
+        query::docs(&a).edit_text(),
         "# A theirs\n\nfirst word\n\nmore"
     );
     let _ = std_fs::remove_dir_all(&root);
@@ -376,7 +370,7 @@ async fn equal_files_keep_the_edits_since_the_question() {
     let mut a = conflict(&root);
     let path = root.join(A);
     key(&mut a, KeyCode::Esc);
-    a.editor(editor::Msg::Cursor { row: 2, col: 5 });
+    a.editor(docs::Msg::editor_cursor(2, 5));
     typ(&mut a, " word");
     a.save();
     std_fs::copy(backup(&path), &path).unwrap();
@@ -408,7 +402,7 @@ async fn keep_the_file_of_a_stopped_write_writes_its_edits() {
     key(&mut a, KeyCode::Esc);
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(editor::Msg::Cursor { row: 2, col: 3 });
+    a.editor(docs::Msg::editor_cursor(2, 3));
     typ(&mut a, "st");
     a.save();
     key(&mut a, KeyCode::Char('n'));
@@ -500,7 +494,7 @@ async fn the_question_fits_a_small_screen() {
     a.tick();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(editor::Msg::Cursor { row: 0, col: 3 });
+    a.editor(docs::Msg::editor_cursor(0, 3));
     typ(&mut a, " mine");
     std_fs::write(root.join(A), "# A theirs\n").unwrap();
     a.reload();
@@ -562,7 +556,7 @@ async fn a_backup_that_was_there_is_not_the_text_of_zendo() {
         "{asked}"
     );
     assert!(
-        query::docs(&a).writer().editor().dirty,
+        query::docs(&a).edit_dirty(),
         "S74-23 (n2): the text of zendo is in no file: not saved"
     );
     key(&mut a, KeyCode::Char('y'));
@@ -602,7 +596,7 @@ async fn words_not_saved_yet_stay_at_a_choice() {
     let mut a = conflict(&root);
     let path = root.join(A);
     key(&mut a, KeyCode::Esc);
-    a.editor(editor::Msg::Cursor { row: 2, col: 5 });
+    a.editor(docs::Msg::editor_cursor(2, 5));
     typ(&mut a, " word");
     std_fs::copy(backup(&path), &path).unwrap();
     a.look();
@@ -616,7 +610,7 @@ async fn words_not_saved_yet_stay_at_a_choice() {
     let mut a = conflict(&root);
     let path = root.join(A);
     key(&mut a, KeyCode::Esc);
-    a.editor(editor::Msg::Cursor { row: 2, col: 5 });
+    a.editor(docs::Msg::editor_cursor(2, 5));
     typ(&mut a, " word");
     a.perform_now(vec![core_app::Cmd::File(FileOp::Delete {
         path: path.clone(),
@@ -634,7 +628,7 @@ async fn edits_that_meet_the_version_that_stays_are_kept() {
     let mut a = conflict(&root);
     let path = root.join(A);
     key(&mut a, KeyCode::Esc);
-    a.editor(editor::Msg::Cursor { row: 0, col: 8 });
+    a.editor(docs::Msg::editor_cursor(0, 8));
     typ(&mut a, " too");
     a.save();
     key(&mut a, KeyCode::Char('n'));
@@ -666,14 +660,14 @@ async fn a_version_with_no_text_keeps_the_text_of_zendo_in_the_editor() {
     let mut a = conflict(&root);
     let path = root.join(A);
     key(&mut a, KeyCode::Esc);
-    a.editor(editor::Msg::Cursor { row: 2, col: 5 });
+    a.editor(docs::Msg::editor_cursor(2, 5));
     typ(&mut a, " word");
     a.save();
     std_fs::remove_file(&path).unwrap();
     a.look();
     key(&mut a, KeyCode::Char('n'));
     assert!(flash(&a).contains("only in the editor"), "{}", flash(&a));
-    assert!(query::docs(&a).writer().editor().dirty);
+    assert!(query::docs(&a).edit_dirty());
     let _ = std_fs::remove_dir_all(&root);
 }
 
@@ -720,10 +714,7 @@ async fn the_question_shows_every_lost_change() {
     // The user writes the end of each paragraph again: `base` becomes `mine`.
     for n in 0..12 {
         let col = paragraph(n, "base").len();
-        a.editor(editor::Msg::Cursor {
-            row: 2 + 2 * n,
-            col,
-        });
+        a.editor(docs::Msg::editor_cursor(2 + 2 * n, col));
         (0..4).for_each(|_| key(&mut a, KeyCode::Backspace));
         typ(&mut a, "mine");
     }
@@ -825,7 +816,7 @@ async fn a_quit_while_a_text_is_in_no_file_stays_once() {
     let root = repo("conflict-quit-typed", &[(A, "# A\n\nfirst\n")]);
     let mut a = conflict(&root);
     key(&mut a, KeyCode::Esc);
-    a.editor(editor::Msg::Cursor { row: 2, col: 5 });
+    a.editor(docs::Msg::editor_cursor(2, 5));
     typ(&mut a, " word");
     a.quit();
     assert!(
@@ -868,7 +859,7 @@ async fn words_typed_on_a_recovered_file_stay_at_a_choice() {
     key(&mut a, KeyCode::Esc);
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(editor::Msg::Cursor { row: 0, col: 3 });
+    a.editor(docs::Msg::editor_cursor(0, 3));
     typ(&mut a, " typed");
     a.perform_now(vec![core_app::Cmd::File(FileOp::Delete {
         path: root.join(A),
@@ -900,7 +891,7 @@ async fn a_save_that_meets_a_foreign_backup_marks_the_text_not_saved() {
     a.save();
     assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"));
     assert!(
-        query::docs(&a).writer().editor().dirty,
+        query::docs(&a).edit_dirty(),
         "the text of zendo is not saved"
     );
     let _ = std_fs::remove_dir_all(&root);
@@ -1080,11 +1071,11 @@ async fn edits_that_make_the_version_that_stays_say_nothing() {
     let path = root.join(A);
     key(&mut a, KeyCode::Esc);
     // The user writes `theirs` over `mine` in the first line: the text is the version that stays.
-    a.editor(editor::Msg::Cursor { row: 0, col: 8 });
+    a.editor(docs::Msg::editor_cursor(0, 8));
     (0..4).for_each(|_| key(&mut a, KeyCode::Backspace));
     typ(&mut a, "theirs");
     assert_eq!(
-        query::docs(&a).writer().editor().text().trim_end(),
+        query::docs(&a).edit_text().trim_end(),
         "# A theirs\n\nfirst"
     );
     a.save();
@@ -1128,14 +1119,11 @@ async fn a_failed_write_keeps_the_text_as_not_saved() {
     let root = repo("failed-not-saved", &[(A, "# A\n\nfirst\n")]);
     let a = failed_save(&root, false);
     assert_eq!(
-        query::docs(&a).writer().editor().text(),
+        query::docs(&a).edit_text(),
         "# A mine\n\nfirst",
         "the editor has the word"
     );
-    assert!(
-        query::docs(&a).writer().editor().dirty,
-        "the word is not saved"
-    );
+    assert!(query::docs(&a).edit_dirty(), "the word is not saved");
     let _ = std_fs::remove_dir_all(&root);
 }
 
@@ -1157,10 +1145,7 @@ async fn the_save_after_a_failed_save_writes_the_text() {
     let mut a = failed_save(&root, false);
     a.save();
     assert_eq!(read(&root.join(A)).as_deref(), Some("# A mine\n\nfirst\n"));
-    assert_eq!(
-        query::docs(&a).writer().editor().text(),
-        "# A mine\n\nfirst"
-    );
+    assert_eq!(query::docs(&a).edit_text(), "# A mine\n\nfirst");
     let _ = std_fs::remove_dir_all(&root);
 }
 
@@ -1314,7 +1299,7 @@ async fn a_write_that_runs_shows_in_the_status_bar() {
     assert!(
         commands.iter().any(|c| matches!(
             c,
-            core_app::Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { .. }))
+            core_app::Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { .. }))
         )),
         "the save asks for the write: {commands:?}"
     );

@@ -3,6 +3,7 @@
 //! in a repository of its own. The look of the test is the event of the fake disk.
 
 use crate::common;
+use zendo::core::shared::library_io;
 
 use common::{app, draw, key, repo, typ};
 use std::fs;
@@ -10,7 +11,6 @@ use std::path::Path;
 use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Msg};
 use zendo::core::docs;
-use zendo::core::docs::{editor, library};
 use zendo::keys::KeyCode;
 use zendo::runtime::platform::{Driver as App, clock, perform};
 
@@ -44,7 +44,7 @@ async fn a_change_from_outside_reloads_a_saved_document() {
     );
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(editor::Msg::Cursor { row: 0, col: 3 });
+    a.editor(docs::Msg::editor_cursor(0, 3));
     typ(&mut a, " mine");
     a.save();
     assert_eq!(
@@ -63,12 +63,12 @@ async fn a_change_from_outside_merges_with_no_question() {
     let mut a = open(&root);
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(editor::Msg::Cursor { row: 4, col: 4 });
+    a.editor(docs::Msg::editor_cursor(4, 4));
     typ(&mut a, " word");
     fs::write(root.join(A), "# A\n\nfirst changed\n\nlast\n").unwrap();
     a.look();
     assert_eq!(
-        query::docs(&a).writer().editor().text(),
+        query::docs(&a).edit_text(),
         "# A\n\nfirst changed\n\nlast word"
     );
     let shown = draw(&mut a, 120, 30).join("\n");
@@ -86,7 +86,7 @@ async fn a_load_from_before_a_write_is_old() {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
     let asked = a.commands_of(Msg::Focus(true), clock::now());
-    let Some(Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes {
+    let Some(Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes {
         ticket,
         dir,
         extra,
@@ -94,14 +94,14 @@ async fn a_load_from_before_a_write_is_old() {
     }))) = asked.into_iter().find(|c| {
         matches!(
             c,
-            Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+            Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
         )
     })
     else {
         panic!("the focus reads the notes")
     };
     let old = perform::perform(
-        Cmd::docs(library::Cmd::LoadNotes {
+        Cmd::docs(library_io::Cmd::LoadNotes {
             ticket,
             dir,
             extra,
@@ -109,7 +109,7 @@ async fn a_load_from_before_a_write_is_old() {
         }),
         &perform::Context::new(root.clone()),
     );
-    a.editor(editor::Msg::Cursor { row: 2, col: 5 });
+    a.editor(docs::Msg::editor_cursor(2, 5));
     typ(&mut a, " mine");
     a.save();
     assert_eq!(read(&root.join(A)), "# A\n\nfirst mine\n");
@@ -119,9 +119,6 @@ async fn a_load_from_before_a_write_is_old() {
         Some("# A\n\nfirst mine\n"),
         "the old load is old"
     );
-    assert_eq!(
-        query::docs(&a).writer().editor().text(),
-        "# A\n\nfirst mine"
-    );
+    assert_eq!(query::docs(&a).edit_text(), "# A\n\nfirst mine");
     let _ = fs::remove_dir_all(&root);
 }

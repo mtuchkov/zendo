@@ -6,8 +6,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, overlays};
-use zendo::core::docs::editor;
-use zendo::core::docs::editor::read;
+use zendo::core::docs;
+use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver as App;
 
@@ -29,7 +29,7 @@ fn open(name: &str) -> (PathBuf, App) {
 
 /// The row of read mode that starts with `text`.
 fn row(a: &App, text: &str) -> usize {
-    common::shown(a, editor::Pass::Front)
+    common::shown(a, read_place::Pass::Front)
         .text
         .iter()
         .position(|l| l.trim_start().starts_with(text))
@@ -38,14 +38,14 @@ fn row(a: &App, text: &str) -> usize {
 
 /// Select in read mode from the start of row `from` to the end of row `to`, and press `/`.
 fn select_and_find(a: &mut App, from: usize, to: usize) {
-    a.reader(read::Msg::Place { row: from, col: 0 });
-    a.reader(read::Msg::Select);
-    let end = common::shown(a, editor::Pass::Front).text[to]
+    a.reader(docs::Msg::read_place(from, 0));
+    a.reader(docs::Msg::read_select());
+    let end = common::shown(a, read_place::Pass::Front).text[to]
         .trim_end()
         .chars()
         .count()
         - 1;
-    a.reader(read::Msg::Place { row: to, col: end });
+    a.reader(docs::Msg::read_place(to, end));
     key(a, KeyCode::Char('/'));
     // The search in the text runs on the worker (ADR 0017).
     a.settle_find();
@@ -81,10 +81,7 @@ async fn slash_on_a_selection_keeps_its_line_breaks() {
     );
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        (
-            query::docs(&a).writer().mode(),
-            query::docs(&a).writer().reader().row()
-        ),
+        (query::docs(&a).mode(), query::docs(&a).read_cursor().0),
         (Mode::Read, one),
         "enter opens the file at the match"
     );
@@ -117,10 +114,10 @@ async fn alt_slash_in_write_mode_takes_the_selection() {
     let (root, mut a) = open("find-sel-write");
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 80, 40);
-    assert_eq!(query::docs(&a).writer().editor().lines[5], "- item one");
-    let end = query::docs(&a).writer().editor().lines[6].chars().count();
-    a.editor(editor::Msg::Anchor((5, 0)));
-    a.editor(editor::Msg::Cursor { row: 6, col: end });
+    assert_eq!(query::docs(&a).edit_lines()[5], "- item one");
+    let end = query::docs(&a).edit_lines()[6].chars().count();
+    a.editor(docs::Msg::editor_anchor((5, 0)));
+    a.editor(docs::Msg::editor_cursor(6, end));
     a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
     assert_eq!(
         (
@@ -153,8 +150,8 @@ async fn a_heading_in_the_selection_is_no_tag() {
     let (root, mut a) = open("find-sel-heading");
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 80, 40);
-    a.editor(editor::Msg::Anchor((0, 0)));
-    a.editor(editor::Msg::Cursor { row: 2, col: 10 });
+    a.editor(docs::Msg::editor_anchor((0, 0)));
+    a.editor(docs::Msg::editor_cursor(2, 10));
     a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
     a.settle_find();
     assert_eq!(

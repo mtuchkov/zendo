@@ -14,7 +14,7 @@ use zendo::board::Journal;
 use zendo::board::tools::{Ctx, call};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Item, new};
-use zendo::core::docs::editor;
+use zendo::core::docs;
 use zendo::core::shared::board::BoardNews;
 use zendo::core::shared::board::Cmd as BoardCmd;
 use zendo::core::shared::board::{self as shared_board, FUSE, How};
@@ -896,7 +896,7 @@ async fn a_task_of_the_board_edits_a_note_with_unsaved_text() {
     a.focus_on(Focus::Note);
     common::draw(&mut a, 160, 40);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(editor::Msg::Cursor { row: 4, col: 14 });
+    a.editor(docs::Msg::editor_cursor(4, 14));
     typ(&mut a, " unsaved");
     let task = format!(
         "Note file: {}\nadd a requirement",
@@ -912,7 +912,7 @@ async fn a_task_of_the_board_edits_a_note_with_unsaved_text() {
     })
     .await;
     fs::write(&go, "").unwrap();
-    let text = |a: &App| query::docs(a).writer().editor().text();
+    let text = |a: &App| query::docs(a).edit_text();
     drive(&mut [&mut a], "the edit of the agent in the editor", |x| {
         text(x[0]).contains("- WHEN the mock agent")
     })

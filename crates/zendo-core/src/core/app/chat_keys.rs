@@ -9,7 +9,6 @@ use crate::core::app::{
     ComposerMsg, at_keys, chat, cli, cmd, events, files_apply, fit, forks, info, questions,
     side_chat, side_info, steps, terminal,
 };
-use crate::core::docs::editor;
 use crate::core::shared::agent::{fork_id, is_side, strip_fork, strip_side};
 use crate::core::{agent as core_agent, docs};
 use crate::keys;
@@ -93,7 +92,7 @@ fn back(app: &mut App, cmds: &mut Commands, key: String) {
         return stop_answer(app, cmds, key);
     }
     if app.docs.say_key().is_some() {
-        files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::EndSay));
+        files_apply::docs_msg(app, cmds, docs::Msg::editor_end_say());
         super::chat::input(app, cmds, ComposerMsg::TakeText);
         events::agent_msg(
             app,

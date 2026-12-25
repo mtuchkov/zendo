@@ -3,9 +3,9 @@
 //! runtime keeps them, and the model holds no place of a frame (MOUSE-2).
 use crate::core::app;
 use crate::core::app::{Focus, overlays};
-use crate::core::docs::editor;
 use crate::core::machine::{codex_trust, watch_limit};
 use crate::core::screen::rekey::{FloatButton, KeyTarget};
+use crate::core::shared::read_place;
 use crate::core::shared::tree;
 use crate::text::decor::Decor;
 use crate::text::select::Region;
@@ -23,7 +23,7 @@ pub struct Frame<'d> {
     now: Option<app::At>,
     /// The pass that draws into the frame: the screen, with the note pane as its editor, then
     /// what is in front, the float (FLOAT-8). The view reads the editor of its pass.
-    pub(super) pass: editor::Pass,
+    pub(super) pass: read_place::Pass,
     pub(super) visible: Vec<Focus>,
     pub(super) pane_rects: Vec<(Focus, Rect)>,
     pub(super) regions: Vec<(Region, Rect)>,

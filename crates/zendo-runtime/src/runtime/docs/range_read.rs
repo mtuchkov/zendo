@@ -5,6 +5,7 @@
 //! as the range has; and the sum of each whole block that the scan summed (A6W-22). Else it
 //! answers `Failure::Changed`, and the core scans the file again. A range past the end of the
 //! scan is a defect of the plan: `Failure::Past`, with no IO (A6W-23).
+use crate::core::shared::large_read;
 use std::fs::{File, Metadata};
 use std::io::{ErrorKind, Read as _, Seek, SeekFrom};
 use std::ops::Range;
@@ -12,7 +13,7 @@ use std::path::Path;
 
 use super::range_scan::scan;
 use crate::core::app;
-use crate::core::docs::large::{self, Check, Failure, News, Stamp};
+use crate::core::shared::large_read::{Check, Failure, News, Stamp};
 use crate::runtime::platform::abort;
 use crate::runtime::platform::block_sum::Sum;
 use std::{fs, io};
@@ -21,9 +22,9 @@ use std::{fs, io};
 pub const MAX_READ: u64 = 256 << 20;
 
 /// Does one command of a large document; a save takes the lock of the file in `locks` (DOC-31).
-pub fn perform(command: large::Cmd, locks: &Path) -> News {
+pub fn perform(command: large_read::Cmd, locks: &Path) -> News {
     match command {
-        large::Cmd::Save {
+        large_read::Cmd::Save {
             doc,
             ticket,
             path,
@@ -35,7 +36,7 @@ pub fn perform(command: large::Cmd, locks: &Path) -> News {
                 .map_err(|error| error.to_string()),
             path,
         },
-        large::Cmd::Index {
+        large_read::Cmd::Index {
             doc,
             ticket,
             path,
@@ -57,7 +58,7 @@ pub fn perform(command: large::Cmd, locks: &Path) -> News {
                 more: false,
             },
         },
-        large::Cmd::Read {
+        large_read::Cmd::Read {
             doc,
             part,
             ticket,

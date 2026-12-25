@@ -26,16 +26,15 @@ pub use review::{Review, Reviews, drop_old_review, review_key, review_of};
 pub(in crate::core) use review::{review_hint, review_now, review_text, start_review};
 pub(in crate::core) use title::{title_answered, title_on_close, titles_said};
 
+use crate::core::app::docs_told::Work;
 use crate::core::app::{
     App, Commands, ComposerMsg, DELTA_QUESTION, Focus, Task, chat, cmd, events, files_apply, fit,
     info, library, side_info, tree,
 };
-use crate::core::docs::work;
 use crate::core::shared::agent::Cmd;
 use crate::core::shared::state::{Recap, Snapshot};
 use crate::core::shared::{RECAP_PREFIX, RecapInput};
 use crate::core::{agent, app, docs, ui};
-use crate::text::decor::DeltaText;
 use crate::text::fnv;
 use crate::text::worktree;
 use chrono::Local;
@@ -55,18 +54,18 @@ pub fn note_text(app: &App, pass: app::Pass) -> Option<String> {
 /// Count scrolls and clicks on the note on screen.
 pub fn interact(app: &mut App, cmds: &mut Commands, n: u32) {
     sync_visit(app, cmds);
-    work_msg(app, cmds, work::Msg::Interact(n));
+    work_msg(app, cmds, docs::Msg::work_interact(n));
 }
 
 pub fn mark_edited(app: &mut App, cmds: &mut Commands) {
     sync_visit(app, cmds);
-    work_msg(app, cmds, work::Msg::Edited);
+    work_msg(app, cmds, docs::Msg::work_edited());
 }
 
 /// Ask the work which document its visit that counts is of: it answers with `Out::CountedVisit`
 /// (WORK-1).
 pub fn ask_counted_visit(app: &mut App, cmds: &mut Commands) {
-    work_msg(app, cmds, work::Msg::CountedVisit);
+    work_msg(app, cmds, docs::Msg::work_counted_visit());
 }
 
 pub fn visit_counts(app: &App) -> bool {
@@ -83,12 +82,12 @@ pub fn sync_visit(app: &mut App, cmds: &mut Commands) {
     let here = info::active_doc(app, app::Pass::Front)
         .cloned()
         .filter(|_| !hidden);
-    work_msg(app, cmds, work::Msg::Follow(here));
+    work_msg(app, cmds, docs::Msg::work_follow(here));
 }
 
 /// A visit that counted moves the delta base to the text you just worked on.
 pub fn end_visit(app: &mut App, cmds: &mut Commands) {
-    work_msg(app, cmds, work::Msg::EndVisit);
+    work_msg(app, cmds, docs::Msg::work_end_visit());
 }
 
 /// Δ marks for the tree: files whose text differs from the last visit that counted.
@@ -176,20 +175,16 @@ pub(in crate::core) fn ask_delta_head(app: &mut App, cmds: &mut Commands) {
 /// repository of zendo with the base of the worktree that the user chose for the checkout of the
 /// file (WORK-14).
 pub(in crate::core) fn ask_head_of(app: &mut App, cmds: &mut Commands, rel: String) {
-    let chosen = tree::base_of(app, cmds, checkout_of(&rel));
+    let chosen = tree::base_of(app, &checkout_of(&rel));
     work_msg(
         app,
         cmds,
-        work::Msg::AskHead {
-            rel,
-            root: app.cfg.root.clone(),
-            chosen,
-        },
+        docs::Msg::work_ask_head(rel, app.cfg.root.clone(), chosen),
     );
 }
 
 pub fn toggle_delta(app: &mut App, cmds: &mut Commands) {
-    work_msg(app, cmds, work::Msg::Toggle);
+    work_msg(app, cmds, docs::Msg::work_toggle());
 }
 
 /// Open the chat with the delta attached to the next question.
@@ -205,13 +200,7 @@ pub fn ask_about_delta(app: &mut App, cmds: &mut Commands) {
         .map(|p| info::rel(app, p))
         .unwrap_or_default();
     // The diff is a command (ASYNC-4): the chat gets the changes with its answer.
-    let ask = Box::new(DeltaText {
-        label,
-        rel,
-        old,
-        new,
-    });
-    work_msg(app, cmds, work::Msg::AskChanges(ask));
+    work_msg(app, cmds, docs::Msg::work_ask_changes(label, rel, old, new));
 }
 
 /// The text `d` of the changes of the note, against `label`, came: the chat opens with them and
@@ -242,19 +231,14 @@ fn delta_told(app: &mut App, cmds: &mut Commands, label: &str, d: &str) {
 /// A look at the disk may have changed the file of the delta in git: the next step asks for its
 /// base again.
 pub(in crate::core) fn head_again(app: &mut App, cmds: &mut Commands) {
-    work_msg(app, cmds, work::Msg::HeadAgain);
-}
-
-/// The user chose another base of a worktree: the delta reads its base again (WORK-16).
-pub(in crate::core) fn base_moved(app: &mut App, cmds: &mut Commands) {
-    work_msg(app, cmds, work::Msg::BaseMoved);
+    work_msg(app, cmds, docs::Msg::work_head_again());
 }
 
 /// The model lays the rows of each recap that a head of a note shows, before the fit lays the
 /// heads: the note on the screen, in read mode and in write mode, and the note of the preview of
 /// find, each at its width. The view takes the rows and renders none (VIEW-4, S81-121).
 pub(in crate::core) fn lay_recaps(app: &mut App, cmds: &mut Commands) {
-    use crate::core::docs::editor::Pass;
+    use crate::core::shared::read_place::Pass;
     if !app.state.show_recap {
         return;
     }
@@ -288,36 +272,31 @@ pub(in crate::core) fn lay_recaps(app: &mut App, cmds: &mut Commands) {
         .collect();
     // The work lays the rows of each that it has not laid (COMP-3).
     if !recaps.is_empty() {
-        work_msg(app, cmds, work::Msg::LayRecaps(recaps));
+        work_msg(app, cmds, docs::Msg::work_lay_recaps(recaps));
     }
 }
 
 /// A message of the work, through the docs group.
-pub(in crate::core) fn work_msg(app: &mut App, cmds: &mut Commands, msg: work::Msg) {
-    files_apply::docs_msg(app, cmds, docs::Msg::Work(msg));
+pub(in crate::core) fn work_msg(app: &mut App, cmds: &mut Commands, msg: docs::Msg) {
+    files_apply::docs_msg(app, cmds, msg);
 }
 
 /// What the delta and the visit tell the root: the focus follows the pane, a command of the work
 /// goes to the runtime in the order of the step, a visit that counted is kept, and the changes of
 /// the note go to the chat (COMP-3).
-pub(in crate::core) fn work_said(app: &mut App, cmds: &mut Commands, out: work::Out) {
-    use crate::core::docs::work::Out;
+pub(in crate::core) fn work_said(app: &mut App, cmds: &mut Commands, out: Work) {
     match out {
-        Out::Open(open) => app.focus = if open { Focus::Delta } else { Focus::Note },
-        Out::Do(ask) => cmds.push(app::Cmd::docs(ask)),
-        Out::Ended {
-            path,
-            interactions,
-            edited,
-        } => visit_ended(app, cmds, &path, (interactions, edited)),
-        Out::Cancel(ticket) => cmds.push(app::Cmd::Safe(app::SafeCmd::Cancel(Task::Head, ticket))),
-        Out::Changes { label, diff } => delta_told(app, cmds, &label, &diff),
-        Out::NoChanges => info::flash(app, "no changes to ask about"),
-        Out::SyncVisit => sync_visit(app, cmds),
-        Out::DiffWanted { path, key, width } => {
-            app::delta::diff_wanted(app, cmds, path, key, width)
+        Work::Open(open) => app.focus = if open { Focus::Delta } else { Focus::Note },
+        Work::Do(ask) => cmds.push(app::Cmd::docs(ask)),
+        Work::Ended(path, interactions, edited) => {
+            visit_ended(app, cmds, &path, (interactions, edited))
         }
-        Out::CountedVisit(counted) => recap::recap_auto_of(app, cmds, counted),
+        Work::Cancel(ticket) => cmds.push(app::Cmd::Safe(app::SafeCmd::Cancel(Task::Head, ticket))),
+        Work::Changes(label, diff) => delta_told(app, cmds, &label, &diff),
+        Work::NoChanges => info::flash(app, "no changes to ask about"),
+        Work::Sync => sync_visit(app, cmds),
+        Work::DiffWanted(path, key, width) => app::delta::diff_wanted(app, cmds, path, key, width),
+        Work::Counted(counted) => recap::recap_auto_of(app, cmds, counted),
     }
 }
 

@@ -1,14 +1,13 @@
 //! The commands that write, move and delete the documents of the user.
-use crate::core::shared::disk::Source;
+use crate::core::shared::find_io::News as FindNews;
+use crate::core::shared::writes_io::{Cmd as WritesCmd, News as WritesNews};
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 use crate::atomic;
 use crate::atomic::Locked;
 use crate::core::app::{BaseHash, FileOp, Refusal};
-use crate::core::docs::{find, library, writes};
-use crate::core::shared::Visible;
-use crate::core::shared::note::Note;
+use crate::core::shared::{Visible, disk::Source, library_io::News as LibraryNews, note::Note};
 use crate::core::{app, shared};
 use crate::docs::{disk, notes};
 use crate::runtime::platform::perform::Context;
@@ -24,8 +23,8 @@ use std::{fs, io};
 /// nothing is written, and the core gets the file (WRITE-10). A new note, for which the core
 /// knows no file, does not take a file that is there: it gets the next free name beside it, and
 /// the core hears of it (NOTE-35).
-pub(in crate::runtime) fn write_note(context: &Context, write: writes::Cmd) -> Vec<writes::News> {
-    let writes::Cmd::Write {
+pub(in crate::runtime) fn write_note(context: &Context, write: WritesCmd) -> Vec<WritesNews> {
+    let WritesCmd::Write {
         path,
         body,
         base,
@@ -40,7 +39,7 @@ pub(in crate::runtime) fn write_note(context: &Context, write: writes::Cmd) -> V
             Err(error) => Err(error.to_string()),
         };
         let result = result.map_err(|error| format!("{}: {error}", name(&path)));
-        writes::News::Written { path, result }
+        WritesNews::Written { path, result }
     };
     match over(&context.locks, &path, &body, base, new) {
         Ok(Some(Over::Disk(_))) if new => {
@@ -53,14 +52,14 @@ pub(in crate::runtime) fn write_note(context: &Context, write: writes::Cmd) -> V
             let done = over(&context.locks, &free, &body, None, false)
                 .map(|over| over.map(|_| String::new()));
             vec![
-                writes::News::Placed {
+                WritesNews::Placed {
                     asked: path,
                     at: free.clone(),
                 },
                 written(free.clone(), done),
             ]
         }
-        Ok(Some(Over::Disk(disk))) => vec![writes::News::Outside { path, disk }],
+        Ok(Some(Over::Disk(disk))) => vec![WritesNews::Outside { path, disk }],
         Ok(Some(Over::Waits(told))) => vec![told],
         done => vec![written(path, done.map(|over| over.map(|_| String::new())))],
     }
@@ -75,7 +74,7 @@ fn over(
     body: &str,
     base: Option<BaseHash>,
     new: bool,
-) -> io::Result<Option<Over<String, writes::News>>> {
+) -> io::Result<Option<Over<String, WritesNews>>> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }
@@ -205,13 +204,13 @@ pub(in crate::runtime) fn open_document(
     path: PathBuf,
     text: Option<String>,
     (wrap, visible): (shared::Wrap, Visible),
-) -> library::News {
+) -> LibraryNews {
     // A file that is there and that zendo cannot read opens with its reason, not as an empty
     // note (FAIL-6, S71-21); a file that is not there is a new note.
     // A file longer than the windows of a large document hold opens from them, with the height of
     // the screen that the open asked with (DOC-27).
     if text.is_none() && notes::larger_than(&path, context.large) {
-        return library::News::LargeOpened {
+        return LibraryNews::LargeOpened {
             ticket,
             path,
             budget: context.large,
@@ -238,7 +237,7 @@ pub(in crate::runtime) fn open_document(
             around,
         ))
     });
-    library::News::Opened {
+    LibraryNews::Opened {
         ticket,
         path,
         read: read.map(Box::new),
@@ -276,7 +275,7 @@ pub(in crate::runtime) fn find_preview(
     path: &Path,
     line: usize,
     (width, height): (usize, usize),
-) -> find::News {
+) -> FindNews {
     use crate::text::markdown::Kept;
     // A large document has no preview: it is not read whole (A6b draft).
     let note = (!notes::larger_than(path, context.large))
@@ -292,7 +291,7 @@ pub(in crate::runtime) fn find_preview(
         kept.open(&markdown::plain(note.body()), width, line, (height, height));
         Box::new(kept)
     });
-    find::News::Preview {
+    FindNews::Preview {
         ticket,
         note: note.map(Box::new),
         kept,
@@ -346,7 +345,6 @@ pub(in crate::runtime) type Loaded = (Vec<Note>, Vec<PathBuf>, Vec<PathBuf>);
 /// The text of a read, for the message of the root (`WasRead`); none when there is no such file or
 /// commit.
 pub(in crate::runtime) fn read_text(context: &Context, source: Source) -> Option<String> {
-    use crate::core::shared::disk::Source;
     match source {
         Source::At { root, rel, rev } => super::tree_git_read::at_base(&root, &rel, &rev).text,
         source => disk::read(&context.locks, &source),

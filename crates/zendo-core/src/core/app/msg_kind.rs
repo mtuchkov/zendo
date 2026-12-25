@@ -1,5 +1,6 @@
 //! The type of each message by its name, for the records of the time budget (BUDGET-3).
 use super::Msg;
+use crate::core::docs;
 
 impl Msg {
     /// The type of the message, for the records of the time budget (BUDGET-3).
@@ -26,7 +27,6 @@ impl Msg {
             Msg::Status(_) => "Status",
             Msg::WatchLimit(_) => "WatchLimit",
             Msg::WasRead { .. } => "WasRead",
-            Msg::LinkOpen(_) => "LinkOpen",
             Msg::StateLoaded(_) => "StateLoaded",
             Msg::Agent(_) => "Agent",
             Msg::Look(_) => "Look",
@@ -37,12 +37,15 @@ impl Msg {
             Msg::Copies(_) => "Copies",
             Msg::Syntax(_) => "Syntax",
             Msg::Codex(_) => "Codex",
-            Msg::Base(_) => "Base",
             Msg::Clipboard { .. } => "Clipboard",
             Msg::Mouse(_) => "Mouse",
             Msg::FileDone { .. } => "FileDone",
             Msg::ConfigSet { .. } => "ConfigSet",
             Msg::Rekey(_) => "Rekey",
+            // The answers of the base window and of the search of a link keep the names that they
+            // had before the docs group held them (D-S6-1).
+            Msg::Docs(docs::News::Link(_)) => "LinkOpen",
+            Msg::Docs(docs::News::Base(_)) => "Base",
             Msg::Docs(_) => "Docs",
             Msg::Code(_) => "Code",
             // The messages that `kind` names itself.

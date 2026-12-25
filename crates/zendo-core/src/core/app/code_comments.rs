@@ -11,8 +11,7 @@ use crate::core::app::codenav::code_msg;
 use crate::core::app::read::large;
 use crate::core::app::{files_apply, fit, info};
 use crate::core::codenav::Msg;
-use crate::core::docs::editor;
-use crate::core::docs::editor::Comments;
+use crate::core::shared::editor_io::Comments;
 use crate::core::{docs, ui};
 use crate::text::{code, link_ref, select};
 use std::ops::Range;
@@ -79,8 +78,8 @@ pub(in crate::core) fn give(
         lines,
         rows: window(app),
     };
-    let msg = editor::Msg::Comments(Box::new(comments));
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(msg));
+    let msg = docs::Msg::editor_comments(Box::new(comments));
+    files_apply::docs_msg(app, cmds, msg);
 }
 
 /// The char of the name of a link to a name under the char `col` of the line `line`, `text`, in a

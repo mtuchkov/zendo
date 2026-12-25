@@ -35,13 +35,14 @@
 //! ```
 use tokio::sync::mpsc::UnboundedSender;
 use zendo_core::core::shared::board::BoardNews;
+use zendo_core::core::shared::library_io;
 use zendo_core::core::shared::session::TermNews;
+use zendo_core::core::shared::tree_io;
+use zendo_core::core::shared::writes_io;
 
 use crate::core::agent;
 use crate::core::app::Msg;
 use crate::core::codenav;
-use crate::core::docs::library;
-use crate::core::docs::{tree, writes};
 use crate::core::machine::{syntax_ask, version, watch_limit};
 use crate::core::media::music;
 use crate::core::screen::{copies, pointer, status};
@@ -79,9 +80,9 @@ owned! {
     version::Msg => Msg::Version,
     codenav::News => Msg::code,
     pointer::Msg => Msg::Mouse,
-    library::News => Msg::docs,
-    tree::News => Msg::docs,
-    writes::News => Msg::docs,
+    library_io::News => Msg::docs,
+    tree_io::News => Msg::docs,
+    writes_io::News => Msg::docs,
     agent::Scan => Msg::agent,
     agent::NotSent => Msg::agent,
     BoardNews => Msg::agent,

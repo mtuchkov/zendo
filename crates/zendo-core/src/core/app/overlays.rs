@@ -140,7 +140,7 @@ pub(in crate::core) fn open_now(app: &App) -> [(Overlay, bool); 12] {
             Overlay::FilePrompt,
             app.docs.library_view().prompt.is_some(),
         ),
-        (Overlay::BasePick, app.base_pick.window().is_some()),
+        (Overlay::BasePick, app.docs.base_open()),
         (Overlay::Float, app.docs.float_open()),
         (Overlay::WatchLimit, app.watch_limit.asking().is_some()),
         (Overlay::Tips, app.tips.open()),

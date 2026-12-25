@@ -5,8 +5,8 @@ use crate::core::app::read::large;
 use crate::core::app::{
     Visible, delta, events, files, files_apply, fit, info, library, side_info, tree,
 };
-use crate::core::docs::editor::{TextPlace, read};
 use crate::core::shared::JUMP_LEAD;
+use crate::core::shared::read_place::TextPlace;
 use crate::core::{agent, app, docs, shared, ui};
 
 /// Ask for the open `ticket` of `path`, at the width of the read view of the note pane, with the
@@ -102,7 +102,7 @@ pub(in crate::core) fn shown(app: &mut App, cmds: &mut Commands, write: bool) {
     // The rows of the model come from the blocks before the place of the open needs them, at the
     // top of the view and with no render of a window: the screen at the place of the open is the
     // one that the open rendered, and the loop of the UI renders no block (DOC-9).
-    files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::ToTop));
+    files_apply::docs_msg(app, cmds, docs::Msg::read_to_top());
     if !app.docs.writing() {
         fit::hold_document(app, cmds);
     }
@@ -118,7 +118,7 @@ pub(in crate::core) fn shown(app: &mut App, cmds: &mut Commands, write: bool) {
 pub(in crate::core) fn after_open(app: &mut App, cmds: &mut Commands) {
     // FILES-58: the tree shows the file, also when it was open before.
     tree::follow_open_file(app, cmds);
-    files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::ToTop));
+    files_apply::docs_msg(app, cmds, docs::Msg::read_to_top());
     delta::top(app, cmds);
     events::agent_msg(app, cmds, agent::Msg::view_unpin());
     place_when_open(app, cmds);
@@ -164,9 +164,7 @@ pub(in crate::core) fn place_when_open(app: &mut App, cmds: &mut Commands) {
         }
         Some(Place::Name { line, .. }) if large.is_some() => large::to(app, cmds, None, line),
         Some(Place::Name { line, column }) => to_name(app, cmds, line, column),
-        Some(Place::Row(row)) => {
-            files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Jump(row)))
-        }
+        Some(Place::Row(row)) => files_apply::docs_msg(app, cmds, docs::Msg::read_jump(row)),
         // A line past the end of the file opens at the last line, and says so (INTER-15); a link
         // names a line that the file never had (LINK-10).
         Some(Place::Line(line)) => {
@@ -192,19 +190,15 @@ pub(in crate::core) fn place_when_open(app: &mut App, cmds: &mut Commands) {
             col,
             text,
         }) => {
-            files_apply::docs_msg(
-                app,
-                cmds,
-                docs::Msg::Reader(read::Msg::SetPlace { scroll, row, col }),
-            );
+            files_apply::docs_msg(app, cmds, docs::Msg::read_set_place(scroll, row, col));
             // The key of the rows is a hash, almost never 0: the first rows of a known width put the
             // cursor on its place in the text.
             let place = text
                 .zip(info::note_facts(app))
                 .map(|(cursor, note)| TextPlace::at(note.path.to_path_buf(), 0, cursor));
-            place.into_iter().for_each(|at| {
-                files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Remember(at)))
-            });
+            place
+                .into_iter()
+                .for_each(|at| files_apply::docs_msg(app, cmds, docs::Msg::read_remember(at)));
         }
     }
 }
@@ -230,7 +224,7 @@ fn to_name(app: &mut App, cmds: &mut Commands, line: usize, column: usize) {
     let src = ui::doc_lines(app, &note);
     let key = fit::shown_key(app, Pass::Front);
     let (row, col) = app.docs.read_to_shown(key, &src, (line, column));
-    files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Place { row, col }));
+    files_apply::docs_msg(app, cmds, docs::Msg::read_place(row, col));
 }
 
 /// The reader goes to the row of the source line `line`, or to the last row with a message that
@@ -253,7 +247,7 @@ fn to_line(app: &mut App, cmds: &mut Commands, line: usize, said: &str) -> bool 
         .read_row_of_line(key, line)
         .or_else(|| last.and_then(|l| app.docs.read_row_of_line(key, l)))
         .unwrap_or(0);
-    files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Jump(row)));
+    files_apply::docs_msg(app, cmds, docs::Msg::read_jump(row));
     there
 }
 

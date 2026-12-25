@@ -4,10 +4,10 @@ use common::{app, config, draw, key, repo, status_bar};
 use std::fs;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Machine, Mode, overlays};
+use zendo::core::docs;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 
 use zendo::core::agent;
-use zendo::core::docs::editor;
 use zendo::keys::Pane;
 use zendo::runtime::platform::{self, Driver};
 use zendo::setup::doctor;
@@ -28,7 +28,7 @@ async fn f1_shows_the_keys_of_the_pane_from_everywhere() {
         (3, Pane::Tree),
         (4, Pane::Global),
     ] {
-        a.editor(editor::Msg::Mode(Mode::Read));
+        a.editor(docs::Msg::editor_mode(Mode::Read));
         a.agent_msg(agent::Msg::view_hide());
         a.focus_on(Focus::Note);
         match setup {
@@ -58,7 +58,7 @@ async fn f1_shows_the_keys_of_the_pane_from_everywhere() {
             !query::overlays(&a).has(overlays::Overlay::Help),
             "any key closes the help"
         );
-        if query::docs(&a).writer().mode() == Mode::Write {
+        if query::docs(&a).mode() == Mode::Write {
             key(&mut a, KeyCode::Esc);
         }
     }

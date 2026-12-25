@@ -1,6 +1,10 @@
 //! The executor alone, with commands that the test holds until it lets them go.
 use crate::core::shared::agent::api::Light;
 use crate::core::shared::disk::{Look, Seen, Source};
+use crate::core::shared::find_io;
+use crate::core::shared::library_io;
+use crate::core::shared::tree_io;
+use crate::core::shared::writes_io;
 use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
@@ -8,7 +12,6 @@ use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use super::{Context, Executor};
 use crate::agent::AgentHandle;
 use crate::core::app::{Cmd, Msg, Own, Task};
-use crate::core::docs::{find, library, tree, writes};
 use crate::core::media::{self, music};
 use crate::core::screen::tips;
 use crate::core::shared::agent;
@@ -209,7 +212,7 @@ async fn next_look(answers: &mut UnboundedReceiver<Msg>) -> Option<Seen> {
     let end = time::Instant::now() + WITHIN;
     loop {
         match time::timeout_at(end, answers.recv()).await {
-            Ok(Some(Msg::Docs(docs::News::Library(library::News::Seen(seen))))) => {
+            Ok(Some(Msg::Docs(docs::News::Library(library_io::News::Seen(seen))))) => {
                 return Some(*seen);
             }
             Ok(Some(_)) => {}
@@ -243,7 +246,7 @@ async fn a_look_of_the_core_and_the_source_of_the_disk_tell_one_sequence() {
         .expect("the first look of the source");
     assert_eq!(first.notes.0, 1);
     fs::write(root.join("docs/b.md"), "# B\n").unwrap();
-    executor.run(Cmd::docs(library::Cmd::LookAtDisk(look)));
+    executor.run(Cmd::docs(library_io::Cmd::LookAtDisk(look)));
     let by_core = next_look(&mut answers).await.expect("the look of the core");
     assert_eq!(by_core.notes.0, 2);
     fs::remove_file(root.join("docs/b.md")).unwrap();
@@ -422,11 +425,11 @@ async fn a_scan_of_the_tree_goes_to_the_source_of_the_tree() {
     };
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(hangs, Context::new(root.clone()), results);
-    executor.run(Cmd::docs(tree::Cmd::ScanTree(scan)));
+    executor.run(Cmd::docs(tree_io::Cmd::ScanTree(scan)));
     let answer = time::timeout(WITHIN, answers.recv()).await;
     executor.finish(LIMIT);
     let _ = fs::remove_dir_all(&root);
-    let Ok(Some(Msg::Docs(docs::News::Tree(tree::News::Scanned(found))))) = answer else {
+    let Ok(Some(Msg::Docs(docs::News::Tree(tree_io::News::Scanned(found))))) = answer else {
         panic!("not the answer of the sources: {answer:?}")
     };
     assert_eq!(found.files, vec![PathBuf::from("docs/a.md")]);
@@ -490,18 +493,18 @@ async fn the_highlight_of_a_window_starts_a_parse_only_when_the_cache_needs_one(
 /// A write of a document that answers with its body, and waits while the test holds its path;
 /// each other command as `slow`.
 fn slow_notes(command: Cmd, context: &Context) -> Vec<Msg> {
-    let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, body, .. })) = command else {
+    let Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, body, .. })) = command else {
         return slow(command, context);
     };
     held_here(&path.to_string_lossy());
-    vec![Msg::docs(writes::News::Written {
+    vec![Msg::docs(writes_io::News::Written {
         path,
         result: Ok(body),
     })]
 }
 
 fn write_note(name: &str, body: &str) -> Cmd {
-    Cmd::docs(writes::Cmd::Write {
+    Cmd::docs(writes_io::Cmd::Write {
         path: PathBuf::from(format!("/notes/{name}.md")),
         body: body.into(),
         base: None,
@@ -522,11 +525,11 @@ fn answers_now(answers: &mut UnboundedReceiver<Msg>) -> Vec<String> {
         .filter(|msg| {
             !matches!(
                 msg,
-                Msg::Docs(docs::News::Writes(writes::News::Ended { .. }))
+                Msg::Docs(docs::News::Writes(writes_io::News::Ended { .. }))
             )
         })
         .map(|msg| match msg {
-            Msg::Docs(docs::News::Writes(writes::News::Written {
+            Msg::Docs(docs::News::Writes(writes_io::News::Written {
                 path,
                 result: Ok(body),
             })) => format!(
@@ -660,12 +663,12 @@ fn was_started(key: &str) -> bool {
 
 /// A write of a document that waits while its path is held, and fails when its body is "fails".
 fn held_notes(command: Cmd, context: &Context) -> Vec<Msg> {
-    let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, body, .. })) = command else {
+    let Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, body, .. })) = command else {
         return slow(command, context);
     };
     held_here(&path.to_string_lossy());
     if body == "outside" {
-        return vec![Msg::docs(writes::News::Outside {
+        return vec![Msg::docs(writes_io::News::Outside {
             path,
             disk: "theirs".into(),
         })];
@@ -678,7 +681,7 @@ fn held_notes(command: Cmd, context: &Context) -> Vec<Msg> {
     } else {
         Ok(body)
     };
-    vec![Msg::docs(writes::News::Written { path, result })]
+    vec![Msg::docs(writes_io::News::Written { path, result })]
 }
 
 fn note_path(name: &str) -> PathBuf {
@@ -688,7 +691,7 @@ fn note_path(name: &str) -> PathBuf {
 /// A write of the note `name` that waits until the test lets it go.
 fn held_note(name: &str, body: &str) -> Cmd {
     hold(&note_path(name).to_string_lossy());
-    Cmd::docs(writes::Cmd::Write {
+    Cmd::docs(writes_io::Cmd::Write {
         path: note_path(name),
         body: body.into(),
         base: None,
@@ -1074,16 +1077,16 @@ static PREVIEWS: Mutex<Vec<usize>> = Mutex::new(Vec::new());
 /// fake slow service.
 fn slow_preview(command: Cmd, context: &Context) -> Vec<Msg> {
     match command {
-        Cmd::Docs(docs::Cmd::Find(find::Cmd::Preview { ticket, line, .. })) => {
+        Cmd::Docs(docs::Cmd::Find(find_io::Cmd::Preview { ticket, line, .. })) => {
             PREVIEWS.lock().unwrap().push(line);
             held_here(&format!("preview-{line}"));
-            vec![Msg::docs(find::News::Preview {
+            vec![Msg::docs(find_io::News::Preview {
                 ticket,
                 note: None,
                 kept: None,
             })]
         }
-        Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { dir, .. })) => {
+        Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { dir, .. })) => {
             PREVIEWS.lock().unwrap().push(dir.to_string_lossy().len());
             Vec::new()
         }
@@ -1092,7 +1095,7 @@ fn slow_preview(command: Cmd, context: &Context) -> Vec<Msg> {
 }
 
 fn preview(ticket: app::Ticket, line: usize) -> Cmd {
-    Cmd::docs(find::Cmd::Preview {
+    Cmd::docs(find_io::Cmd::Preview {
         ticket,
         path: "a.md".into(),
         line,
@@ -1119,7 +1122,7 @@ async fn a_cancelled_request_gives_no_answer() {
     executor
         .drain(&mut answers, |msg| {
             answered.extend(
-                if let Msg::Docs(docs::News::Find(find::News::Preview { ticket, .. })) = msg {
+                if let Msg::Docs(docs::News::Find(find_io::News::Preview { ticket, .. })) = msg {
                     Some(ticket)
                 } else {
                     None
@@ -1142,7 +1145,7 @@ fn a_cancelled_request_that_waits_does_not_start() {
     executor.run(held_write("before-load"));
     // A folder whose name has 7,003 chars names this load in the list of the fake service.
     let dir = PathBuf::from("/".repeat(7003));
-    executor.run(Cmd::docs(library::Cmd::LoadNotes {
+    executor.run(Cmd::docs(library_io::Cmd::LoadNotes {
         ticket,
         dir,
         extra: Vec::new(),

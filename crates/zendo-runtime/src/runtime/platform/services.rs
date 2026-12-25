@@ -17,10 +17,9 @@ use crate::agent::AgentHandle;
 use crate::core::app::{Cmd, Msg, SafeCmd};
 use crate::core::codenav;
 use crate::core::codenav::LspCmd;
-use crate::core::docs::find;
-use crate::core::docs::find::WorkerCmd;
 use crate::core::media::{self, music as core_music};
 use crate::core::shared::agent::Event;
+use crate::core::shared::find_io::{self, WorkerCmd};
 use crate::core::{agent as core_agent, app, docs};
 use crate::runtime::agent::board_worker::JournalWorker;
 use crate::runtime::codenav::lsp_servers::Servers;
@@ -309,7 +308,7 @@ impl Services {
             }
             other => other,
         };
-        let Cmd::Docs(docs::Cmd::Find(find::Cmd::Worker(find))) = command else {
+        let Cmd::Docs(docs::Cmd::Find(find_io::Cmd::Worker(find))) = command else {
             return Some(command);
         };
         let (wake, walk) = (self.wake.clone(), self.walk);
@@ -357,14 +356,15 @@ impl Services {
 
     /// What the services have now, without a wait: the news of the find panel, which its worker
     /// sent, and the news of the terminals (COMP-6).
-    pub fn poll(&mut self) -> (Vec<find::News>, Option<TermNews>) {
+    pub fn poll(&mut self) -> (Vec<find_io::News>, Option<TermNews>) {
         let found = self.finder.iter().flat_map(Worker::poll);
-        (found.map(find::News::Found).collect(), self.term_news())
+        (found.map(find_io::News::Found).collect(), self.term_news())
     }
 
     /// The next news of the find panel, after a wait of at most `timeout`: for a test.
-    pub fn wait(&mut self, timeout: Duration) -> Option<find::News> {
-        self.finder.as_ref()?.wait(timeout).map(find::News::Found)
+    pub fn wait(&mut self, timeout: Duration) -> Option<find_io::News> {
+        let finder = self.finder.as_ref()?;
+        finder.wait(timeout).map(find_io::News::Found)
     }
 }
 

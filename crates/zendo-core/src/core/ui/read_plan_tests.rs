@@ -5,12 +5,13 @@ use crate::core::app::new::tests;
 use crate::core::app::new::tests::state_in;
 use crate::core::app::query;
 use crate::core::app::{Cmd, Focus, Msg, fit, info, step};
-use crate::core::docs::editor::Msg as EditorMsg;
 use crate::core::docs::{LibraryPlain, PlainMsg};
-use crate::core::docs::{editor, library, work};
 use crate::core::screen::pointer;
 use crate::core::shared::FileRequest;
+use crate::core::shared::edit_mode;
+use crate::core::shared::library_io;
 use crate::core::shared::note::Note;
+use crate::core::shared::read_place;
 use crate::core::shared::state::Recap;
 use crate::core::times;
 use crate::core::{docs, ui};
@@ -51,10 +52,7 @@ fn each_change_of_the_text_or_the_head_gives_another_key() {
     // The model lays the rows of each recap before a fit takes the head (S81-121).
     let lay = |app: &mut App, text: &str| {
         let now = query::now(app);
-        drop(tests::docs_in(app).update(
-            docs::Msg::Work(work::Msg::LayRecaps(vec![(text.into(), 60)])),
-            now,
-        ))
+        drop(tests::docs_in(app).update(docs::Msg::work_lay_recaps(vec![(text.into(), 60)]), now))
     };
     state_in(&mut app).file(&rel).recap = Some(recap("- Decides: the hall."));
     lay(&mut app, "- Decides: the hall.");
@@ -85,7 +83,7 @@ pub(in crate::core) fn opened(path: &str, body: &str, (width, height): (u16, u16
         .flat_map(|msg| step::update(&mut app, msg, times::now()))
         .collect();
     while let Some(cmd) = cmds.pop() {
-        if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
+        if let Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument {
             ticket,
             path,
             text,
@@ -99,7 +97,7 @@ pub(in crate::core) fn opened(path: &str, body: &str, (width, height): (u16, u16
             let size = (wrap.code(), wrap.width(&body));
             let kept = markdown::Kept::opened(&path, &body, size, visible.line, around);
             let read = Note::of(&path, body, testing::clock().1);
-            let news = library::News::Opened {
+            let news = library_io::News::Opened {
                 ticket,
                 path,
                 read: Some(Box::new(read)),
@@ -140,7 +138,7 @@ pub(in crate::core) fn screen(app: &mut App, (width, height): (u16, u16)) -> Vec
 /// The head of the read view of the note that shows, as the fit of the model asks for it.
 fn head_now(app: &App) -> String {
     let note = info::note_facts(app).expect("the note");
-    let area = ui::layout(app, editor::Pass::Front)
+    let area = ui::layout(app, read_place::Pass::Front)
         .note_area()
         .expect("the note pane");
     let width = usize::from(read_area(app, area).1.width);
@@ -156,12 +154,9 @@ fn the_head_has_the_tags_of_a_new_text_before_the_model_takes_it() {
     let shown = screen(&mut app, (80, 30)).join("\n");
     assert!(shown.contains("#alpha"), "{shown}");
     // The head as the fit of the model asks for it, after the new text and before the model.
-    let hold = EditorMsg::Hold {
-        path: PathBuf::from(A),
-        text: "# Idea\n\nBBBB #bravo".into(),
-    };
+    let hold = docs::Msg::editor_hold(PathBuf::from(A), "# Idea\n\nBBBB #bravo".into());
     let now = query::now(&app);
-    drop(tests::docs_in(&mut app).update(docs::Msg::Editor(hold), now));
+    drop(tests::docs_in(&mut app).update(hold, now));
     let head = head_now(&app);
     assert!(
         head.contains("#bravo") && !head.contains("#alpha"),
@@ -178,18 +173,15 @@ fn two_apps_have_the_tags_of_their_own_text_before_the_model_takes_it() {
         let mut app = opened(A, "# Idea\n\nthe body\n", (80, 30));
         key(&mut app, KeyCode::Char('i'));
         assert_eq!(
-            query::docs(&app).writer().mode(),
-            editor::Mode::Write,
+            query::docs(&app).mode(),
+            edit_mode::Mode::Write,
             "write mode"
         );
         screen(&mut app, (80, 30));
         // The head as the fit of the model asks for it, after the edit and before the model.
-        let edit = EditorMsg::Line {
-            row: 2,
-            text: line.to_string(),
-        };
+        let edit = docs::Msg::editor_line(2, line.to_string());
         let now = query::now(&app);
-        drop(tests::docs_in(&mut app).update(docs::Msg::Editor(edit), now));
+        drop(tests::docs_in(&mut app).update(edit, now));
         let head = head_now(&app);
         (app, head)
     };
@@ -197,8 +189,8 @@ fn two_apps_have_the_tags_of_their_own_text_before_the_model_takes_it() {
     assert!(head.contains("#alpha"), "{head}");
     let (second, head) = write("BBBB #bravo");
     assert_eq!(
-        query::docs(&second).writer().editor().version(),
-        query::docs(&first).writer().editor().version(),
+        query::docs(&second).edit_version(),
+        query::docs(&first).edit_version(),
         "the same version"
     );
     assert!(

@@ -3,7 +3,7 @@
 //! width of the window.
 use super::{App, Block, Cache, Clear, Frame, Line, Paragraph, Rect, Span, Style, Theme, markdown};
 use crate::core::app::info;
-use crate::core::docs::base_pick::{Stage, Window};
+use crate::core::shared::base_window::{BaseView, Stage};
 
 /// The rows of branches that the window shows at most.
 const ROWS: usize = 12;
@@ -24,20 +24,19 @@ fn wrapped(text: &str) -> Vec<BodyLine> {
 
 /// The lines under the field: why the branches did not come, in every stage; then the branches
 /// around the selection, so that it shows, or the line of the stage, wrapped (FILES-92, FILES-95).
-pub(super) fn body(w: &Window) -> Vec<BodyLine> {
-    let note = w.note().map(wrapped).unwrap_or_default();
-    let rows = w.rows();
-    let empty = rows.is_empty() && w.field().is_empty();
-    let rest = match w.stage() {
-        Stage::Pick if w.loading() => wrapped("reading the branches…"),
+pub(super) fn body(w: &BaseView) -> Vec<BodyLine> {
+    let note = w.note.as_deref().map(wrapped).unwrap_or_default();
+    let rows = &w.rows;
+    let empty = rows.is_empty() && w.text.is_empty();
+    let rest = match &w.stage {
+        Stage::Pick if w.loading => wrapped("reading the branches…"),
         Stage::Pick if empty && note.is_empty() => wrapped("no local branches"),
         Stage::Pick if empty => Vec::new(),
-        Stage::Pick if rows.is_empty() => wrapped(&format!(
-            "enter: {} (not a local branch)",
-            w.field().text().trim()
-        )),
+        Stage::Pick if rows.is_empty() => {
+            wrapped(&format!("enter: {} (not a local branch)", w.text.trim()))
+        }
         Stage::Pick => {
-            let top = w.selected().saturating_sub(ROWS - 1);
+            let top = w.selected.saturating_sub(ROWS - 1);
             rows.iter()
                 .enumerate()
                 .skip(top)
@@ -64,22 +63,20 @@ pub(super) fn body(w: &Window) -> Vec<BodyLine> {
 
 /// The area of the window at the center of `area`: the field, a line, and its wrapped body.
 pub(super) fn base_pick_rect(app: &App, area: Rect) -> Rect {
-    let rows = info::base_pick(app)
-        .window()
-        .map_or(1, |w| body(w).len().max(1));
+    let rows = info::base_view(app).map_or(1, |w| body(&w).len().max(1));
     super::layers::centered(area, WIDTH, rows as u16 + 4)
 }
 
 /// The window in its area `r`; the rows of branches take a click (FILES-92).
 pub(super) fn draw_base_pick(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, r: Rect) {
-    let Some(w) = info::base_pick(app).window() else {
+    let Some(w) = info::base_view(app) else {
         return;
     };
     f.render_widget(Clear, r);
-    let place = if w.dir().as_os_str().is_empty() {
+    let place = if w.dir.as_os_str().is_empty() {
         "main checkout".to_string()
     } else {
-        w.dir().display().to_string()
+        w.dir.display().to_string()
     };
     let block = Block::bordered()
         .title(format!(" base of worktree Δ · {place} "))
@@ -88,8 +85,9 @@ pub(super) fn draw_base_pick(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme
     let inner = block.inner(r);
     f.render_widget(block, r);
     let field = Rect { height: 1, ..inner };
-    let text = super::field::spans(
-        w.field(),
+    let text = super::field::text_spans(
+        &w.text,
+        w.selection,
         Style::new().fg(t.fg),
         Style::new().fg(t.fg).bg(t.sel),
     );
@@ -100,8 +98,8 @@ pub(super) fn draw_base_pick(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme
             .collect::<Vec<_>>(),
     );
     f.render_widget(Paragraph::new(line), field);
-    if w.stage() == &Stage::Pick {
-        f.set_cursor_position((field.x + 2 + w.field().cursor_width() as u16, field.y));
+    if w.stage == Stage::Pick {
+        f.set_cursor_position((field.x + 2 + w.cursor_width as u16, field.y));
     }
     f.render_widget(
         Paragraph::new(Line::styled(
@@ -114,14 +112,14 @@ pub(super) fn draw_base_pick(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme
             ..inner
         },
     );
-    for (n, (text, row)) in body(w).into_iter().enumerate() {
+    for (n, (text, row)) in body(&w).into_iter().enumerate() {
         let at = Rect {
             y: inner.y + 2 + n as u16,
             height: 1,
             ..inner
         }
         .intersection(inner);
-        let style = if row == Some(w.selected()) {
+        let style = if row == Some(w.selected) {
             Style::new().fg(t.bg).bg(t.acc)
         } else {
             Style::new().fg(t.fg)

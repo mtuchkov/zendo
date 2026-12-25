@@ -1,8 +1,9 @@
 //! The constructors of the commands of the docs group and of the agent group (COMP-5).
 use crate::core::app::Cmd;
-use crate::core::docs::{editor, find};
 use crate::core::shared::agent::ChatAsk as ChatCmd;
 use crate::core::shared::agent::ForkCmd;
+use crate::core::shared::editor_io;
+use crate::core::shared::find_io;
 use crate::core::shared::session::TermCmd;
 use crate::core::{agent, docs};
 
@@ -11,13 +12,13 @@ use crate::core::{agent, docs};
 #[test]
 fn the_command_of_the_docs_group_is_a_command_of_the_root() {
     assert!(matches!(
-        Cmd::docs(editor::Cmd::Spare { bytes: 4 }),
-        Cmd::Docs(docs::Cmd::Editor(editor::Cmd::Spare { bytes: 4 }))
+        Cmd::docs(editor_io::Cmd::Spare { bytes: 4 }),
+        Cmd::Docs(docs::Cmd::Editor(editor_io::Cmd::Spare { bytes: 4 }))
     ));
-    let titles = docs::Cmd::Find(find::Cmd::Titles { paths: Vec::new() });
+    let titles = docs::Cmd::Find(find_io::Cmd::Titles { paths: Vec::new() });
     assert!(matches!(
         Cmd::docs(titles),
-        Cmd::Docs(docs::Cmd::Find(find::Cmd::Titles { .. }))
+        Cmd::Docs(docs::Cmd::Find(find_io::Cmd::Titles { .. }))
     ));
 }
 

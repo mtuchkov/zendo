@@ -8,12 +8,12 @@ use std::path::PathBuf;
 use std::time::Instant;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Task, ToolUse, new, overlays, step};
-use zendo::core::docs::editor;
-use zendo::core::docs::tree as core_tree;
+use zendo::core::docs;
 use zendo::core::docs::{EditorPlain, LibraryPlain, PlainMsg, WorkPlain};
 use zendo::core::screen::pointer as core_pointer;
 use zendo::core::shared::FileRequest;
 use zendo::core::shared::agent::{Event, ToolInfo, ToolState};
+use zendo::core::shared::read_place;
 use zendo::core::shared::settings::Settings;
 use zendo::core::shared::tree as docs_tree;
 use zendo::core::{agent, app as core_app};
@@ -167,8 +167,8 @@ async fn a_click_on_the_file_of_a_step_opens_it() {
         "the file opened"
     );
     assert_eq!(
-        query::docs(&a).writer().reader().row(),
-        common::shown(&a, editor::Pass::Front).rows[4],
+        query::docs(&a).read_cursor().0,
+        common::shown(&a, read_place::Pass::Front).rows[4],
         "at the row of its line 5"
     );
     let _ = fs::remove_dir_all(&root);
@@ -273,12 +273,12 @@ fn window_lines(a: &App) -> Option<Vec<String>> {
 #[tokio::test]
 async fn a_step_past_the_end_shows_its_output_in_the_chip_window() {
     let (root, mut a) = click_a_step_at("inter-past-end", 40, &["kept one", "kept two"]);
-    let last = *common::shown(&a, editor::Pass::Front)
+    let last = *common::shown(&a, read_place::Pass::Front)
         .rows
         .last()
         .expect("rows");
     assert_eq!(
-        query::docs(&a).writer().reader().row(),
+        query::docs(&a).read_cursor().0,
         last,
         "at the row of the last line"
     );
@@ -451,8 +451,8 @@ async fn the_wheel_and_the_keys_move_by_the_rows_on_the_screen() {
 async fn a_step_at_a_line_of_its_file_opens_no_window() {
     let (root, a) = click_a_step_at("inter-at-line", 5, &["kept one"]);
     assert_eq!(
-        query::docs(&a).writer().reader().row(),
-        common::shown(&a, editor::Pass::Front).rows[4],
+        query::docs(&a).read_cursor().0,
+        common::shown(&a, read_place::Pass::Front).rows[4],
         "at the row of its line 5"
     );
     assert_eq!(window_lines(&a), None);
@@ -725,10 +725,10 @@ fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of
             !query::agent(&core).chat_shown() || ["switch", "write", "float"].contains(&name),
             "{name}: the chat is closed"
         );
-        let (before, mode) = (shown_doc(&core), query::docs(&core).writer().mode());
+        let (before, mode) = (shown_doc(&core), query::docs(&core).mode());
         step_answer(&mut core, why);
         assert_eq!(
-            (shown_doc(&core), query::docs(&core).writer().mode()),
+            (shown_doc(&core), query::docs(&core).mode()),
             (before, mode),
             "{name}: the late answer opens nothing"
         );
@@ -847,7 +847,7 @@ async fn a_change_of_the_view_after_a_click_on_the_file_of_a_step_keeps_the_scre
         ("focus", |_| {}, |a| a.focus_on(Focus::Note)),
         // The tree is open at the click, and the focus stays in the chat (A5R-50).
         ("tree view", open_tree_in_chat, |a| {
-            a.tree(core_tree::Msg::ShowView(docs_tree::View::Text))
+            a.tree(docs::Msg::tree_show_view(docs_tree::View::Text))
         }),
         // Only the tree flag of the side panels changes: the focus stays in the chat (A5R-60).
         ("tree close", open_tree_in_chat, |a| a.toggle_tree()),

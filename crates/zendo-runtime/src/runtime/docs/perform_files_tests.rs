@@ -4,8 +4,9 @@ use crate::core::app;
 use crate::core::app::query;
 use crate::core::app::{Focus, Mode, fit, info, testing};
 use crate::core::shared::disk::Source;
-use crate::keys::MouseEventKind;
+use crate::core::shared::tree;
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
+use crate::keys::{MouseButton, MouseEventKind};
 use crate::runtime::platform::Driver;
 use crate::runtime::platform::clock;
 use crate::runtime::platform::machine;
@@ -13,7 +14,7 @@ use crate::text::decor::Highlight;
 use crate::text::select::Region;
 use ratatui::backend::TestBackend;
 use ratatui::buffer;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::{fs, io};
 use zendo_test_support::test_folder;
@@ -53,6 +54,32 @@ fn wheel_down(a: &mut Driver, at: Instant) {
     a.send_at(app::Msg::Pointer(pointed), clock::at(at));
 }
 
+/// The notes that the Notes view of the tree lists, after a click on its name in the strip of the
+/// tree, as the screen draws them (FILES-69, FILES-73).
+fn notes_listed(a: &mut Driver, root: &Path) -> Vec<PathBuf> {
+    if !a.screen().visible().contains(&Focus::Tree) {
+        a.toggle_tree();
+    }
+    let under = vec![app::Under {
+        target: app::Target::TreeView(tree::View::Notes),
+        x: 1,
+        y: 0,
+        width: 7,
+        height: 1,
+    }];
+    let pointed = app::Pointed {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        mods: KeyModifiers::NONE,
+        under,
+        moved: (0, 0),
+    };
+    a.send(app::Msg::Pointer(pointed));
+    let view = query::docs(a).tree_view();
+    assert_eq!(view.view, tree::View::Notes, "the Notes view shows");
+    let files = view.rows.iter().filter(|row| row.kind == tree::Kind::File);
+    files.map(|row| root.join(&row.rel)).collect()
+}
+
 /// A driver of 100 by 30 on the note `grow.md` with the text `text`, in a folder of its own named
 /// after `tag`, with the focus on the note; the budget of plain rows is lowered to 64 KiB.
 fn on_note(tag: &str, text: &str) -> (Driver, PathBuf, PathBuf) {
@@ -90,8 +117,7 @@ fn on_note(tag: &str, text: &str) -> (Driver, PathBuf, PathBuf) {
 
 /// The row and the column of the cursor of write mode.
 fn cursor(a: &Driver) -> (usize, usize) {
-    let e = query::docs(a).writer().editor();
-    (e.row, e.col)
+    query::docs(a).edit_cursor()
 }
 
 // A6b draft (stage 3a): a file longer than the budget of its windows (lowered to 1 MiB) opens
@@ -149,10 +175,7 @@ fn a_large_file_opens_from_its_windows() {
         fs::read_to_string(&path).unwrap() == format!("x{text}"),
         "the save writes the edit"
     );
-    assert!(
-        screen(&a).contains("xlog line 000000")
-            && !testing::large_docs_of(query::docs(&a)).saving()
-    );
+    assert!(screen(&a).contains("xlog line 000000") && !query::docs(&a).large_saving());
 }
 
 // A6b, A6W-91, FAIL-1: a note that grows past the budget of the windows (lowered to 64 KiB) while
@@ -188,7 +211,7 @@ fn a_note_that_grows_past_the_budget_stays_open() {
     a.open_file(grow.clone());
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     let grown: String = "# Grow\n\nfirst\n".to_string()
         + &(0..10_000)
             .map(|n| format!("log line {n:06}\n"))
@@ -201,10 +224,11 @@ fn a_note_that_grows_past_the_budget_stays_open() {
         "the screen stays on the note"
     );
     assert!(
-        testing::notes(&a).iter().any(|note| note.path == grow),
+        notes_listed(&mut a, &root).contains(&grow),
         "the note stays in the notes"
     );
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    a.focus_on(Focus::Note);
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     key(&mut a, KeyCode::Char('Z'));
     a.save();
     let text = fs::read_to_string(&grow).unwrap();
@@ -272,11 +296,11 @@ fn an_open_note_past_the_budget_shows_plain_rows() {
         "the screen stays on the note"
     );
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     // Write mode shows plain rows too (DOC-35, A6W-220): the line under the heading, which the
     // cursor is not on, keeps its marks.
     assert_eq!(
-        query::docs(&a).writer().editor().row,
+        query::docs(&a).edit_cursor().0,
         0,
         "the cursor is on the heading"
     );

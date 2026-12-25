@@ -3,6 +3,7 @@
 //! (WRITE-2). A command of a backup that waits (WRITE-23) has its place in the queue of its path,
 //! and no request takes it. The writes of two paths do not wait for each other. Each request of a path has a
 //! number, so that a question can wait for the last write of the notes that it reads (COMMAND-7).
+use crate::core::shared::writes_io;
 use std::collections::{HashMap, VecDeque};
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
@@ -14,7 +15,6 @@ use tokio::sync::mpsc::UnboundedSender;
 use super::sink::Sink;
 use crate::core::app::{Cmd, Msg};
 use crate::core::docs;
-use crate::core::docs::writes;
 use std::thread::Builder;
 
 /// Does one write and gives its answers.
@@ -50,7 +50,7 @@ struct Shared {
     results: UnboundedSender<Msg>,
     /// The news of the writes that the writer tells itself: the end of the requests of a path
     /// (ADR 0043).
-    told: Sink<writes::News>,
+    told: Sink<writes_io::News>,
 }
 
 #[derive(Clone)]
@@ -61,7 +61,7 @@ pub(in crate::runtime) struct Writer {
 impl Writer {
     /// The writer whose requests `does` does; their answers and the end of the requests of a
     /// path go into the one queue of `told`, in this order (WRITE-2).
-    pub fn start(does: Does, told: Sink<writes::News>) -> Self {
+    pub fn start(does: Does, told: Sink<writes_io::News>) -> Self {
         Self {
             shared: Arc::new(Shared {
                 paths: Mutex::default(),
@@ -230,7 +230,7 @@ impl Shared {
         // The core counts the requests that the runtime ended, also the ones that a later request
         // took the place of (WRITE-2, S76-21); before a wait for the writes ends.
         if write {
-            self.told.send(writes::News::Ended {
+            self.told.send(writes_io::News::Ended {
                 path: path.to_path_buf(),
                 done: queue.done,
             });
@@ -254,7 +254,7 @@ fn path_of(command: &Cmd) -> Option<&PathBuf> {
 /// The path of the write of a document that `command` is; none for any other command.
 pub(in crate::runtime) fn write_path(command: &Cmd) -> Option<&PathBuf> {
     match command {
-        Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, .. })) => Some(path),
+        Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, .. })) => Some(path),
         _ => None,
     }
 }
@@ -263,7 +263,7 @@ pub(in crate::runtime) fn write_path(command: &Cmd) -> Option<&PathBuf> {
 fn failure(path: &Path, answers: &[Msg]) -> Option<String> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     match answers.iter().find_map(|msg| {
-        if let Msg::Docs(docs::News::Writes(writes::News::Written { result, .. })) = msg {
+        if let Msg::Docs(docs::News::Writes(writes_io::News::Written { result, .. })) = msg {
             Some(result)
         } else {
             None
@@ -274,7 +274,7 @@ fn failure(path: &Path, answers: &[Msg]) -> Option<String> {
         None if answers.iter().any(|msg| {
             matches!(
                 msg,
-                Msg::Docs(docs::News::Writes(writes::News::Waits { .. }))
+                Msg::Docs(docs::News::Writes(writes_io::News::Waits { .. }))
             )
         }) =>
         {
@@ -290,7 +290,7 @@ fn failure(path: &Path, answers: &[Msg]) -> Option<String> {
 /// an answer told, a change from outside with `old` merged in, and its own base names that file
 /// (WRITE-10). The core says which, as no hash can tell it (S71-13).
 fn replace(old: Cmd, new: Cmd) -> Cmd {
-    use crate::core::docs::writes::Cmd::Write;
+    use writes_io::Cmd::Write;
     let (
         Cmd::Docs(docs::Cmd::Writes(Write {
             base: under,

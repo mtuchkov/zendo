@@ -942,15 +942,15 @@ fn each_answer_of_a_command_goes_into_a_latest() {
     // `pending` and `watched` (TICKET-1).
     let named = [
         (
-            "src/core/docs/editor/geometry_notes.rs: Annotated.ticket",
+            "src/core/shared/editor_io.rs: Annotated.ticket",
             "an answer of the annotations carries the ticket of its ask; the `Latest` of the writer checks it",
         ),
         (
-            "src/core/docs/editor/writer_notes.rs: Asks.asked",
+            "src/core/docs/editing/editor/writer_notes.rs: Asks.asked",
             "the ask that waits beside its `Latest<()>`, with the version of the text it is for",
         ),
         (
-            "src/core/docs/loads.rs: Loads._",
+            "src/core/docs/storage/loads.rs: Loads._",
             "the load that waited when each write was asked: no answer goes into it, it names the load whose answer a write makes old",
         ),
     ];
@@ -1327,7 +1327,9 @@ fn a_path_of_the_core_names_the_type_of_its_own_module() {
         "the music has no message with a ticket"
     );
     assert_eq!(
-        parts(syn::parse_quote!(crate::core::docs::tabs::whose::Msg)),
+        parts(syn::parse_quote!(
+            crate::core::docs::editing::tabs::whose::Msg
+        )),
         1,
         "the message of the colors of the tabs, a module of `tabs`, holds a ticket"
     );
@@ -1485,14 +1487,10 @@ const WHY_INPUT: &str = "an input of the terminal or of the loop, not the answer
 /// why no older answer can take the place of a newer one, or as an exception to TICKET-2 that
 /// waits for the user (`each_answer_of_the_runtime_has_a_ticket_or_a_reason`). The list stays in
 /// alphabetical order.
-const NAMED: [(&str, &str); 33] = [
+const NAMED: [(&str, &str); 31] = [
     (
         "Agent",
         "the news of the message board: its source tells each change of the journal and of the posts in order, from one thread, and the journal worker sends the lines of the journal in their order and the answer of each ask with its ticket, which the board link takes only while it waits for it (TICKET-1); the answer about the checkouts of the forks to one action of the user: the root keeps the action by the ticket of its question, and it goes on or stops once (TICKET-1); and the answers to the chat inputs: the files of the repository for the suggestions, matched by the slot that they name, the file of a chip with the ticket of its open, which the chip window takes only while it waits for it (TICKET-1), and the files of a paste, asked once by the paste, which the held input waits for; and the news of the terminals: what is new in them and the screens that changed, the news of a service and not the answer of a request, and a program that did not start, the end of a change that the core asked for, applied once; and the news of the link: the light models on the machine and the check of the login of the light model, each asked once, at the start, and the answer of the light model to one question, matched by the question that it names, which the link keeps open until its answer comes; and the news of the jobs: the input of a recap, matched by the key that it names: an answer for another key does not fill the field; and the events of the agent, the news of a service and not the answer of a request, and a question that did not go to the agent, the end of a change that the core asked for, applied once; and the news of the source of the processes and the end of a stop: one thread scans after another, each scan is the whole state, and a refused stop is applied once; a line of the start or of a stop that did not go into the log of the agent: the log shows the first failure of a run, and no request waits for it (COMMAND-8); new background processes with their threads, a step of a test with no scan; and the open of the chat panel and the chat of an agent session that shows, steps of a test with no key, which no request waits for",
-    ),
-    (
-        "Base",
-        "the answer of git for the base window: matched by the checkout and the name that it names, a list of branches by the ticket of the open of the window, and a fetch by the last choice of the user (TICKET-1)",
     ),
     ("Clipboard", WHY_ONCE),
     (
@@ -1510,7 +1508,7 @@ const NAMED: [(&str, &str); 33] = [
     ),
     (
         "Docs",
-        "the answers that the docs group takes: room for the text of the next save, which the editor takes while it keeps less; the answer of a source of annotations, with the ticket of its ask and the version of the text, which the editor takes only while it waits for it (TICKET-1, DOC-24); the answers of the large documents, each with the ticket of its request, which the owner of the document takes only while it waits for it (TICKET-1); the end of a command of a backup, the end of a change that the core asked for, applied once; the answer of the light model to the question of a backup about its lost changes, with the ticket of the question, which the backups take only while it waits for it (TICKET-1); and the facts of the files of a question of the tabs, with the ticket of the question, which the tabs take only while they wait for it (TICKET-1); the answers of the writes of a document: the end of a write and the end of the requests of a path, each applied once, and the file of a write that did not run, matched by the path that it names; the answers of the work: a diff of the delta pane or its failure, matched by the key of the input that it names, the text of the changes of the note, the answer of one press of the key, which adds its own text to the question once, and the text of a base, with the ticket of its read, which the work takes only while it waits for it (TICKET-1); the answers of the find panel: the file of its preview, with the ticket of its read, which the panel takes only while it waits for it (TICKET-1); the titles of files, which add to a cache with the path as its key, where the panel asks for a path once while it is open (`asked`): only an answer asked before a close and a new open can come after a newer one, with the title of the same file read a moment earlier; and what its worker found, an exception to TICKET-2 that waits for the user (S81-74): the panel takes the matches by the `seq` of its search and the files by the number of its open (TICKET-1), in fields that are not a `Latest`; the answers of the file tree: `project-structure.toml`, a whole state that the next one replaces, in the order of the lane, and the answer of a scan, an exception to TICKET-2 that waits for the user (S81-74): the tree takes a scan by its own `pending` and `watched` (TICKET-1), in fields that are not a `Latest`; the answers of the library: the documents of a load, the end of a load that failed, an open and the marks of the tree, each with the ticket of its request, which the library takes only while it waits for it (TICKET-1); what a look found, a whole state that the next one replaces, in the order of the lane, with the number of its look; the hash of a text, matched by the text that it names: a note of another text does not take the hash; the folders of a question and the changes of a worktree, matched by the folder and the worktree that they name; and the label of the sync of the notes, the news of a service; and the one news that is a request of a test, not a fact of the runtime, a step of a test with no key: the message of a child of the group that the test driver sends, narrowed for each child to the requests that a test sends, with no text or line that a child saves, no path of a file that a delete, a rename or a move changes, and no news of the runtime, which no request waits for; the render of rows of the read view, the ask of annotations and the keep of a document as it is, which the core composes and which write nothing, keep a plain form",
+        "the answers that the docs group takes: room for the text of the next save, which the editor takes while it keeps less; the answer of a source of annotations, with the ticket of its ask and the version of the text, which the editor takes only while it waits for it (TICKET-1, DOC-24); the answers of the large documents, each with the ticket of its request, which the owner of the document takes only while it waits for it (TICKET-1); the end of a command of a backup, the end of a change that the core asked for, applied once; the answer of the light model to the question of a backup about its lost changes, with the ticket of the question, which the backups take only while it waits for it (TICKET-1); and the facts of the files of a question of the tabs, with the ticket of the question, which the tabs take only while they wait for it (TICKET-1); the answers of the writes of a document: the end of a write and the end of the requests of a path, each applied once, and the file of a write that did not run, matched by the path that it names; the answers of the work: a diff of the delta pane or its failure, matched by the key of the input that it names, the text of the changes of the note, the answer of one press of the key, which adds its own text to the question once, and the text of a base, with the ticket of its read, which the work takes only while it waits for it (TICKET-1); the answers of the find panel: the file of its preview, with the ticket of its read, which the panel takes only while it waits for it (TICKET-1); the titles of files, which add to a cache with the path as its key, where the panel asks for a path once while it is open (`asked`): only an answer asked before a close and a new open can come after a newer one, with the title of the same file read a moment earlier; and what its worker found, an exception to TICKET-2 that waits for the user (S81-74): the panel takes the matches by the `seq` of its search and the files by the number of its open (TICKET-1), in fields that are not a `Latest`; the answers of the file tree: `project-structure.toml`, a whole state that the next one replaces, in the order of the lane, and the answer of a scan, an exception to TICKET-2 that waits for the user (S81-74): the tree takes a scan by its own `pending` and `watched` (TICKET-1), in fields that are not a `Latest`; the answers of the library: the documents of a load, the end of a load that failed, an open and the marks of the tree, each with the ticket of its request, which the library takes only while it waits for it (TICKET-1); what a look found, a whole state that the next one replaces, in the order of the lane, with the number of its look; the hash of a text, matched by the text that it names: a note of another text does not take the hash; the folders of a question and the changes of a worktree, matched by the folder and the worktree that they name; and the label of the sync of the notes, the news of a service; the answer of git for the base window: matched by the checkout and the name that it names, a list of branches by the ticket of the open of the window, and a fetch by the last choice of the user (TICKET-1); the open of a web address by the search of a link, the end of a change that the core asked for, applied once; and the one news that is a request of a test, not a fact of the runtime, a step of a test with no key: the message of a child of the group that the test driver sends, narrowed for each child to the requests that a test sends, with no text or line that a child saves, no path of a file that a delete, a rename or a move changes, and no news of the runtime, which no request waits for; the render of rows of the read view, the ask of annotations and the keep of a document as it is, which the core composes and which write nothing, keep a plain form",
     ),
     ("Drawn", WHY_INPUT),
     ("FileDone", WHY_CHANGE),
@@ -1523,7 +1521,6 @@ const NAMED: [(&str, &str); 33] = [
         "Leaving",
         "an input of the loop, not the answer of a request: the way out at an error of its draw and the end of the writes of the exit; the quit and the end of the actions, steps of a test with no key, which no request waits for; what the steps of the quit decided is the answer of the root to the group, which only the root sends and the runtime cannot build",
     ),
-    ("LinkOpen(News::Opened)", WHY_CHANGE),
     (
         "Look",
         "the answer of a look at the fonts, which one open of the theme picker asks for: a late older look read the same machine; and the end of a set of a font by the recipe, applied once",

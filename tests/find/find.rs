@@ -8,9 +8,11 @@ use std::time::Instant;
 use std::{env, fs};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, overlays};
+use zendo::core::shared::find_io;
+use zendo::core::shared::library_io;
+use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 
-use zendo::core::docs::{editor, find, library};
 use zendo::core::shared::note::Note;
 use zendo::core::{app as core_app, docs, ui};
 use zendo::runtime::platform::{Driver as App, clock, perform};
@@ -59,7 +61,7 @@ fn find_app(name: &str) -> (PathBuf, App) {
 
 /// The file of the preview `ticket` came, as the runtime tells it.
 fn preview(ticket: core_app::Ticket, note: Option<Box<Note>>) -> core_app::Msg {
-    core_app::Msg::docs(find::News::Preview {
+    core_app::Msg::docs(find_io::News::Preview {
         ticket,
         note,
         kept: None,
@@ -88,7 +90,7 @@ async fn the_preview_takes_the_answer_for_the_selected_row() {
     let down = Msg::Key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
     let asked = |commands: Vec<Cmd>| {
         commands.into_iter().find_map(|c| {
-            if let Cmd::Docs(docs::Cmd::Find(find::Cmd::Preview { ticket, path, .. })) = c {
+            if let Cmd::Docs(docs::Cmd::Find(find_io::Cmd::Preview { ticket, path, .. })) = c {
                 Some((ticket, path))
             } else {
                 None
@@ -190,7 +192,7 @@ async fn an_empty_query_lists_the_recent_files() {
     key(&mut a, KeyCode::Enter);
     assert_eq!(
         (
-            query::docs(&a).writer().mode(),
+            query::docs(&a).mode(),
             query::docs(&a).library_view().current.cloned()
         ),
         (Mode::Read, Some(root.join(B))),
@@ -402,17 +404,17 @@ async fn the_preview_shows_the_match_and_enter_opens_at_it() {
     key(&mut a, KeyCode::Enter);
     assert_eq!(
         (
-            query::docs(&a).writer().mode(),
+            query::docs(&a).mode(),
             query::docs(&a).library_view().current.cloned()
         ),
         (Mode::Read, Some(root.join("docs/design.md")))
     );
     draw(&mut a, 140, 40);
     assert!(
-        common::shown(&a, editor::Pass::Front).text[query::docs(&a).writer().reader().row()]
+        common::shown(&a, read_place::Pass::Front).text[query::docs(&a).read_cursor().0]
             .contains("coffee"),
         "the cursor on the match: {}",
-        common::shown(&a, editor::Pass::Front).text[query::docs(&a).writer().reader().row()]
+        common::shown(&a, read_place::Pass::Front).text[query::docs(&a).read_cursor().0]
     );
     let _ = fs::remove_dir_all(&root);
 }
@@ -427,20 +429,20 @@ async fn esc_changes_nothing() {
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 140, 40);
     let cursor = (
-        query::docs(&a).writer().editor().row,
-        query::docs(&a).writer().editor().col,
+        query::docs(&a).edit_cursor().0,
+        query::docs(&a).edit_cursor().1,
     );
     alt(&mut a, '/');
     key(&mut a, KeyCode::Down);
     key(&mut a, KeyCode::Esc);
     assert_eq!(
         (
-            query::docs(&a).writer().mode(),
+            query::docs(&a).mode(),
             query::focus(&a),
             query::docs(&a).library_view().current.cloned(),
             (
-                query::docs(&a).writer().editor().row,
-                query::docs(&a).writer().editor().col
+                query::docs(&a).edit_cursor().0,
+                query::docs(&a).edit_cursor().1
             )
         ),
         (Mode::Write, Focus::Note, Some(root.join(B)), cursor)
@@ -670,7 +672,9 @@ fn under_a_terminal(root: &Path) -> App {
     a.on_key(KeyEvent::new(KeyCode::Char('o'), KeyModifiers::CONTROL));
     draw(&mut a, 160, 40);
     assert!(
-        ui::layout(&a, editor::Pass::Front).note_area().is_none(),
+        ui::layout(&a, read_place::Pass::Front)
+            .note_area()
+            .is_none(),
         "the note pane does not show"
     );
     a
@@ -687,13 +691,13 @@ async fn an_open_under_a_full_screen_terminal_renders_a_window() {
     let mut a = under_a_terminal(&root);
     a.open_waiting(root.join("src/large.rs"));
     let asked = a.waiting().iter().find_map(|c| match c {
-        Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
+        Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument {
             ticket,
             path,
             text,
             wrap,
             visible,
-        })) => Some(Cmd::docs(library::Cmd::OpenDocument {
+        })) => Some(Cmd::docs(library_io::Cmd::OpenDocument {
             ticket: *ticket,
             path: path.clone(),
             text: text.clone(),
@@ -711,18 +715,20 @@ async fn an_open_under_a_full_screen_terminal_renders_a_window() {
         .find(|m| {
             matches!(
                 m,
-                Msg::Docs(docs::News::Library(library::News::Opened { .. }))
+                Msg::Docs(docs::News::Library(library_io::News::Opened { .. }))
             )
         })
         .expect("the answer of the open");
     a.commands_of(answer, clock::now());
-    let in_update = query::docs(&a).writer().renders();
+    let in_update = query::docs(&a).renders();
     draw(&mut a, 160, 40);
     // The find panel takes the terminal from the full screen: the note pane shows under it.
     alt(&mut a, '/');
     draw(&mut a, 160, 40);
-    let shows = ui::layout(&a, editor::Pass::Front).note_area().is_some();
-    let rendered = query::docs(&a).writer().renders();
+    let shows = ui::layout(&a, read_place::Pass::Front)
+        .note_area()
+        .is_some();
+    let rendered = query::docs(&a).renders();
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
     assert!(shows, "the note pane shows after the open");
@@ -747,13 +753,13 @@ async fn a_new_width_under_a_full_screen_terminal_renders_a_window() {
     all[0] = (A, Box::leak(format!("# Alpha\n\n{note}").into_boxed_str()));
     let root = repo("find-resize-hidden", &all);
     let mut a = under_a_terminal(&root);
-    let wide = common::shown(&a, editor::Pass::Front).text.to_vec();
+    let wide = common::shown(&a, read_place::Pass::Front).text.to_vec();
     a.send(Msg::Resize {
         width: 44,
         height: 30,
     });
-    let narrow = common::shown(&a, editor::Pass::Front).text.to_vec();
-    let rendered = query::docs(&a).writer().renders();
+    let narrow = common::shown(&a, read_place::Pass::Front).text.to_vec();
+    let rendered = query::docs(&a).renders();
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
     assert!(

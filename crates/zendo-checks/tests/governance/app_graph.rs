@@ -622,9 +622,9 @@ fn the_parents_are_the_models_that_hold_a_child() {
         ("core::app::own", "pub struct Own;\n"),
         (
             "core::docs",
-            &model("Docs", "t: crate::core::docs::tree::Tree"),
+            &model("Docs", "t: crate::core::docs::storage::Storage"),
         ),
-        ("core::docs::tree", &model("Tree", "n: Note")),
+        ("core::docs::storage", &model("Storage", "n: Note")),
     ]);
     let found = parent_models(&graph);
     let want = [("docs", "Docs"), ("root", "App")].map(|(c, n)| (c.to_string(), n.to_string()));

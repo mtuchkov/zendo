@@ -6,7 +6,6 @@ use crate::core::app::{
     ComposerMsg, Task, chat_keys, cmd, files_apply, forks, hold as app_hold, info, questions,
     side_chat, side_info,
 };
-use crate::core::docs::editor;
 use crate::core::shared::agent::{is_side, is_tab, session_of};
 use crate::core::{agent as core_agent, docs};
 
@@ -171,7 +170,7 @@ fn on_exited(app: &mut App, cmds: &mut Commands, text: String) {
     agent_msg(app, cmds, core_agent::Msg::jobs_drop());
     agent_msg(app, cmds, core_agent::Msg::threads_exited());
     // No answer ends the mark of "say it here" now: it goes with the agent (NOTE-27).
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::EndSay));
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_end_say());
     agent_msg(app, cmds, core_agent::Msg::agent_down(text));
     // The forks went with the agent: a side chat must not come back as a session that edits.
     side_chat::reopen_sides(app, cmds);
@@ -189,27 +188,27 @@ fn on_exited(app: &mut App, cmds: &mut Commands, text: String) {
 /// The user sends a question from the chat input of the thread `key`: the mark of "say it here"
 /// that waits for its question there takes it (NOTE-27).
 pub(in crate::core) fn say_sent(app: &mut App, cmds: &mut Commands, key: String) {
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::SaySent(key)));
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_say_sent(key));
 }
 
 /// The question that came to the thread `key` has the number `n` (RESP-1, NOTE-27).
 fn say_numbered(app: &mut App, cmds: &mut Commands, key: String, n: usize) {
-    let numbered = editor::Msg::SayNumbered { key, n };
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(numbered));
+    let numbered = docs::Msg::editor_say_numbered(key, n);
+    files_apply::docs_msg(app, cmds, numbered);
 }
 
 /// The turn of the question `n` of the thread `key` ended: the mark of "say it here" ends with
 /// the turn of its own question (NOTE-27).
 fn say_answered(app: &mut App, cmds: &mut Commands, key: String, n: Option<usize>) {
-    let ended = editor::Msg::SayTurnEnded { key, n };
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(ended));
+    let ended = docs::Msg::editor_say_turn_ended(key, n);
+    files_apply::docs_msg(app, cmds, ended);
 }
 
 /// The questions `ns` of the thread `key` went back into the chat input: the mark of "say it
 /// here" whose question is one of them takes its question again when the user sends it (NOTE-27).
 fn say_withdrawn(app: &mut App, cmds: &mut Commands, key: String, ns: Vec<usize>) {
-    let withdrawn = editor::Msg::SayWithdrawn { key, ns };
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(withdrawn));
+    let withdrawn = docs::Msg::editor_say_withdrawn(key, ns);
+    files_apply::docs_msg(app, cmds, withdrawn);
 }
 
 #[path = "events_said.rs"]
