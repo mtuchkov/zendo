@@ -42,6 +42,7 @@ use std::collections::HashSet;
 pub(in crate::core) mod chip_keys;
 mod date_keys;
 pub(in crate::core) mod decor_ask;
+mod docs_told;
 pub mod ending;
 pub mod events;
 pub(in crate::core) use events::agent_said;

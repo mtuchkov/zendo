@@ -8,6 +8,7 @@ use super::{
 };
 use crate::core::agent::TermMsg;
 use crate::core::app::code_nav::search;
+use crate::core::app::docs_told::Find;
 use crate::core::app::{
     Task, ViewMsg, chat, cmd, events, field_keys, files, files_apply, info, jumps, modes,
     note_tabs, pointer, selection, version,
@@ -231,12 +232,11 @@ pub(in crate::core) fn follow_session(app: &mut App, cmds: &mut Commands) {
 
 /// What the find panel tells the root: make its lists, cancel the read of an old preview, the
 /// screen under it, the most recent file, a search of the symbols of the project.
-pub(in crate::core) fn find_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
-    use crate::core::docs::Out as FindOut;
+pub(in crate::core) fn find_said(app: &mut App, cmds: &mut Commands, out: Find) {
     match out {
-        FindOut::FindList => make_find_list(app, cmds),
-        FindOut::FindCancel(ticket) => cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::Preview, ticket))),
-        FindOut::FindBack => {
+        Find::List => make_find_list(app, cmds),
+        Find::Cancel(ticket) => cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::Preview, ticket))),
+        Find::Back => {
             // The symbols of the project that the Symbols tab waits for are not wanted any more.
             search::cancel(app, cmds);
             let (focus, view) = app.find_back.take().unwrap_or((app.focus, None));
@@ -244,21 +244,19 @@ pub(in crate::core) fn find_said(app: &mut App, cmds: &mut Commands, out: docs::
             events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::View(view)));
             app.overlays.update(overlays::Msg::Close(Overlay::Find));
         }
-        FindOut::Recent(path) => add_recent(app, cmds, &path),
-        FindOut::Symbols { query, deps, from } => search::ask(app, cmds, (query, deps, from)),
-        FindOut::AskAll(q) => ask_all(app, cmds, q),
-        FindOut::OpenFound { path, line } => open_found(app, cmds, path, line),
-        FindOut::OpenSymbol(row) => search::open_symbol(app, cmds, row),
-        FindOut::FindShow => open_find(app, cmds),
+        Find::Recent(path) => add_recent(app, cmds, &path),
+        Find::Symbols { query, deps, from } => search::ask(app, cmds, (query, deps, from)),
+        Find::AskAll(q) => ask_all(app, cmds, q),
+        Find::Open { path, line } => open_found(app, cmds, path, line),
+        Find::OpenSymbol(row) => search::open_symbol(app, cmds, row),
+        Find::Show => open_find(app, cmds),
         // The sender of a key of the query line reads it (`line_took`).
-        FindOut::FindTook => {}
-        FindOut::FindLeft => {
+        Find::Took => {}
+        Find::Left => {
             // The focus and the full screen of the session before do not come back in this one.
             app.find_back = Some((app.focus, app.agent.full_screen()));
             close_find(app, cmds);
         }
-        // The router of the group gives only the outs of the find panel here.
-        out => files_apply::docs_said(app, cmds, out),
     }
 }
 

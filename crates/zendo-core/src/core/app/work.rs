@@ -27,6 +27,7 @@ pub(in crate::core) use review::{review_hint, review_now, review_text, start_rev
 pub(in crate::core) use title::{title_answered, title_on_close, titles_said};
 
 use crate::core::agent::RecapJob;
+use crate::core::app::docs_told::Work;
 use crate::core::app::{
     App, Commands, ComposerMsg, DELTA_QUESTION, Focus, Task, chat, cmd, events, files_apply, fit,
     info, library, side_info, tree,
@@ -284,28 +285,19 @@ pub(in crate::core) fn work_msg(app: &mut App, cmds: &mut Commands, msg: docs::M
 /// What the delta and the visit tell the root: the focus follows the pane, a command of the work
 /// goes to the runtime in the order of the step, a visit that counted is kept, and the changes of
 /// the note go to the chat (COMP-3).
-pub(in crate::core) fn work_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
-    use crate::core::docs::Out;
+pub(in crate::core) fn work_said(app: &mut App, cmds: &mut Commands, out: Work) {
     match out {
-        Out::DeltaOpen(open) => app.focus = if open { Focus::Delta } else { Focus::Note },
-        Out::DeltaDo(ask) => cmds.push(app::Cmd::docs(ask)),
-        Out::VisitEnded {
-            path,
-            interactions,
-            edited,
-        } => visit_ended(app, cmds, &path, (interactions, edited)),
-        Out::DeltaCancel(ticket) => {
-            cmds.push(app::Cmd::Safe(app::SafeCmd::Cancel(Task::Head, ticket)))
+        Work::Open(open) => app.focus = if open { Focus::Delta } else { Focus::Note },
+        Work::Do(ask) => cmds.push(app::Cmd::docs(ask)),
+        Work::Ended(path, interactions, edited) => {
+            visit_ended(app, cmds, &path, (interactions, edited))
         }
-        Out::DeltaChanges { label, diff } => delta_told(app, cmds, &label, &diff),
-        Out::NoDeltaChanges => info::flash(app, "no changes to ask about"),
-        Out::SyncVisit => sync_visit(app, cmds),
-        Out::DiffWanted { path, key, width } => {
-            app::delta::diff_wanted(app, cmds, path, key, width)
-        }
-        Out::CountedVisit(counted) => recap::recap_auto_of(app, cmds, counted),
-        // The router of the group gives only the outs of the work here.
-        out => files_apply::docs_said(app, cmds, out),
+        Work::Cancel(ticket) => cmds.push(app::Cmd::Safe(app::SafeCmd::Cancel(Task::Head, ticket))),
+        Work::Changes(label, diff) => delta_told(app, cmds, &label, &diff),
+        Work::NoChanges => info::flash(app, "no changes to ask about"),
+        Work::Sync => sync_visit(app, cmds),
+        Work::DiffWanted(path, key, width) => app::delta::diff_wanted(app, cmds, path, key, width),
+        Work::Counted(counted) => recap::recap_auto_of(app, cmds, counted),
     }
 }
 

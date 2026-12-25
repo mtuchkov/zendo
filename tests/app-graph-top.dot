@@ -193,7 +193,7 @@ digraph app_top {
   "core/root" -> "core/composer" [label="23"];
   "core/root" -> "core/conflicts" [label="1"];
   "core/root" -> "core/copies" [label="5"];
-  "core/root" -> "core/docs" [label="172"];
+  "core/root" -> "core/docs" [label="171"];
   "core/root" -> "core/editor" [label="11"];
   "core/root" -> "core/find" [label="9"];
   "core/root" -> "core/help" [label="6"];
@@ -208,7 +208,7 @@ digraph app_top {
   "core/root" -> "core/pointer" [label="21"];
   "core/root" -> "core/rekey" [label="21"];
   "core/root" -> "core/reviews" [label="3"];
-  "core/root" -> "core/shared" [label="640"];
+  "core/root" -> "core/shared" [label="644"];
   "core/root" -> "core/side" [label="9"];
   "core/root" -> "core/side_chats" [label="14"];
   "core/root" -> "core/status" [label="12"];

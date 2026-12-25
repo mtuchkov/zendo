@@ -3,9 +3,7 @@ use super::{Cmd, Task, Ticket, Why};
 use crate::core::agent::ChatCmd;
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
-use crate::core::app::{
-    App, events, files_apply, find as app_find, library as app_library, work as app_work,
-};
+use crate::core::app::{App, events, files_apply, library as app_library, work as app_work};
 use crate::core::media::{self, attention};
 use crate::core::shared::disk::Source;
 use crate::core::shared::find_io;
@@ -111,7 +109,7 @@ fn the_root_gives_each_cancel_with_its_field() {
     let ticket = app::Latest::<()>::default().start().0;
     // The preview of find.
     let mut cmds = Commands::default();
-    app_find::find_said(&mut app, &mut cmds, docs::Out::FindCancel(ticket));
+    files_apply::docs_said(&mut app, &mut cmds, docs::Out::FindCancel(ticket));
     assert_eq!(cancels(cmds), [(Task::Preview, ticket)]);
     chip_window_cancels(&mut app);
     head_cancels(&mut app);

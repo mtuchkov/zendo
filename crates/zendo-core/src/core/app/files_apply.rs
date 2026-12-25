@@ -1,6 +1,9 @@
 //! The app side of the file actions: what an out-message of the library changes in the chat, the
 //! sessions, the tree and the focus (ADR 0008).
 use super::{App, Cmd, Commands, FileOp, Focus, KeyEvent, Own, PathBuf, Refusal, SafeCmd};
+use crate::core::app::docs_told::{Find, Work};
+use crate::core::app::find::find_said;
+use crate::core::app::work::work_said;
 use crate::core::app::{
     Task, cmd, field_keys, files, files_open, info, library, library_said, new, work,
 };
@@ -20,27 +23,35 @@ pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::
     match out {
         docs::Out::Library(out) => library_said::library_said(app, cmds, out),
         docs::Out::Editor(out) => editor_said(app, cmds, out),
-        out @ (docs::Out::FindList
-        | docs::Out::FindBack
-        | docs::Out::FindCancel(_)
-        | docs::Out::Recent(_)
-        | docs::Out::Symbols { .. }
-        | docs::Out::AskAll(_)
-        | docs::Out::OpenFound { .. }
-        | docs::Out::OpenSymbol(_)
-        | docs::Out::FindTook
-        | docs::Out::FindLeft
-        | docs::Out::FindShow) => super::find::find_said(app, cmds, out),
+        docs::Out::FindList => find_said(app, cmds, Find::List),
+        docs::Out::FindBack => find_said(app, cmds, Find::Back),
+        docs::Out::FindCancel(ticket) => find_said(app, cmds, Find::Cancel(ticket)),
+        docs::Out::Recent(path) => find_said(app, cmds, Find::Recent(path)),
+        docs::Out::Symbols { query, deps, from } => {
+            find_said(app, cmds, Find::Symbols { query, deps, from })
+        }
+        docs::Out::AskAll(question) => find_said(app, cmds, Find::AskAll(question)),
+        docs::Out::OpenFound { path, line } => find_said(app, cmds, Find::Open { path, line }),
+        docs::Out::OpenSymbol(symbol) => find_said(app, cmds, Find::OpenSymbol(symbol)),
+        docs::Out::FindTook => find_said(app, cmds, Find::Took),
+        docs::Out::FindLeft => find_said(app, cmds, Find::Left),
+        docs::Out::FindShow => find_said(app, cmds, Find::Show),
         docs::Out::Tree(out) => super::tree::told(app, cmds, out),
-        out @ (docs::Out::DeltaOpen(_)
-        | docs::Out::DeltaCancel(_)
-        | docs::Out::VisitEnded { .. }
-        | docs::Out::DeltaChanges { .. }
-        | docs::Out::NoDeltaChanges
-        | docs::Out::SyncVisit
-        | docs::Out::DiffWanted { .. }
-        | docs::Out::CountedVisit(_)
-        | docs::Out::DeltaDo(_)) => work::work_said(app, cmds, out),
+        docs::Out::DeltaOpen(open) => work_said(app, cmds, Work::Open(open)),
+        docs::Out::DeltaCancel(ticket) => work_said(app, cmds, Work::Cancel(ticket)),
+        docs::Out::VisitEnded {
+            path,
+            interactions,
+            edited,
+        } => work_said(app, cmds, Work::Ended(path, interactions, edited)),
+        docs::Out::DeltaChanges { label, diff } => work_said(app, cmds, Work::Changes(label, diff)),
+        docs::Out::NoDeltaChanges => work_said(app, cmds, Work::NoChanges),
+        docs::Out::SyncVisit => work_said(app, cmds, Work::Sync),
+        docs::Out::DiffWanted { path, key, width } => {
+            work_said(app, cmds, Work::DiffWanted(path, key, width))
+        }
+        docs::Out::CountedVisit(counted) => work_said(app, cmds, Work::Counted(counted)),
+        docs::Out::DeltaDo(ask) => work_said(app, cmds, Work::Do(ask)),
         docs::Out::Logs(text) => cmds.push(Cmd::Write {
             file: Own::Logs,
             text,

@@ -749,6 +749,11 @@ digraph app {
     label="core::app::docs_calls";
     "core::app::docs_calls::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_core::app::docs_told" {
+    label="core::app::docs_told";
+    "core::app::docs_told::Find" [label="Find"];
+    "core::app::docs_told::Work" [label="Work"];
+  }
   subgraph "cluster_core::app::ending" {
     label="core::app::ending";
     "core::app::ending::Ending" [label="Ending"];
@@ -6923,6 +6928,10 @@ digraph app {
   "core::app::docs_calls::fn" -> "core::docs::cmd::Cmd" [label="uses"];
   "core::app::docs_calls::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::docs_calls::fn" -> "core::docs::out::Out" [label="uses"];
+  "core::app::docs_told::Find" -> "core::shared::latest::Ticket" [label="has"];
+  "core::app::docs_told::Find" -> "core::shared::lsp::values::Symbol" [label="has"];
+  "core::app::docs_told::Work" -> "core::shared::latest::Ticket" [label="has"];
+  "core::app::docs_told::Work" -> "core::shared::work_io::Cmd" [label="has"];
   "core::app::ending::Ending" -> "core::app::ending::Shown" [label="uses"];
   "core::app::ending::Ending" -> "core::app::ending::Msg" [label="uses"];
   "core::app::ending::Ending" -> "core::app::ending::Decided" [label="reads"];
@@ -7082,6 +7091,8 @@ digraph app {
   "core::app::files_apply::fn" -> "core::app::commands::Commands" [label="reads"];
   "core::app::files_apply::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::conflict::fn" [label="uses"];
+  "core::app::files_apply::fn" -> "core::app::docs_told::Find" [label="uses"];
+  "core::app::files_apply::fn" -> "core::app::docs_told::Work" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::field_keys::fn" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::files::fn" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::files_apply::moves::fn" [label="uses"];
@@ -7216,6 +7227,7 @@ digraph app {
   "core::app::find::fn" -> "core::app::cmd::fn" [label="uses"];
   "core::app::find::fn" -> "core::app::code_nav::search::fn" [label="uses"];
   "core::app::find::fn" -> "core::app::commands::Commands" [label="uses"];
+  "core::app::find::fn" -> "core::app::docs_told::Find" [label="uses"];
   "core::app::find::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::find::fn" -> "core::app::field_keys::fn" [label="uses"];
   "core::app::find::fn" -> "core::app::files::fn" [label="uses"];
@@ -9049,6 +9061,7 @@ digraph app {
   "core::app::work::fn" -> "core::app::cmd::fn" [label="uses"];
   "core::app::work::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::work::fn" -> "core::app::delta::fn" [label="uses"];
+  "core::app::work::fn" -> "core::app::docs_told::Work" [label="uses"];
   "core::app::work::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::work::fn" -> "core::app::files_apply::fn" [label="uses"];
   "core::app::work::fn" -> "core::app::fit::fn" [label="uses"];
@@ -9066,7 +9079,6 @@ digraph app {
   "core::app::work::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::work::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::work::fn" -> "core::docs::msg::Msg" [label="uses"];
-  "core::app::work::fn" -> "core::docs::out::Out" [label="uses"];
   "core::app::work::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::work::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::work::fn" -> "core::shared::state::FileState" [label="reads"];
