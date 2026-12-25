@@ -22,6 +22,7 @@ use crate::keys::Pane;
 use crate::text::decor::Decor;
 use crate::text::editor::SPARE_FROM;
 use crate::text::shared as text_shared;
+use std::collections::BTreeSet;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 use std::{mem, path};
@@ -41,6 +42,37 @@ fn note_written(
     result: Result<text_shared::Shared, String>,
 ) {
     told(app, cmds, docs::WritesNews::Written { path, result });
+}
+
+/// The notes that the Notes view of the tree shows, as the screen draws them (FILES-69): the notes
+/// that the library holds.
+fn listed(app: &mut App) -> Vec<PathBuf> {
+    let mut cmds = app::Commands::default();
+    super::super::tree::show_tree_view(app, &mut cmds, tree::View::Notes);
+    drop(step::finish(app, cmds));
+    let view = app.docs.tree_view();
+    let files = view.rows.iter().filter(|row| row.kind == tree::Kind::File);
+    files.map(|row| app.cfg.root.join(&row.rel)).collect()
+}
+
+/// The files whose write runs, in no order.
+fn running(app: &App) -> BTreeSet<PathBuf> {
+    app.docs.writes_running().into_iter().collect()
+}
+
+/// The texts whose write failed, as a quit writes them once more (WRITE-7, S76-12).
+fn again_at_quit(app: &mut App) -> Vec<(PathBuf, String)> {
+    let mut cmds = app::Commands::default();
+    docs_msg(app, &mut cmds, docs::Msg::Quit);
+    let writes = step::finish(app, cmds)
+        .into_iter()
+        .filter_map(|command| match command {
+            Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { path, body, .. })) => {
+                Some((path, body.to_string()))
+            }
+            _ => None,
+        });
+    writes.collect()
 }
 
 /// The ticket of the load of the notes among `commands`.
@@ -99,10 +131,9 @@ fn a_load_from_before_a_move_does_not_bring_the_old_name_back() {
         &[],
         Vec::new(),
     );
-    let paths: Vec<&PathBuf> = app.docs.library_notes().iter().map(|n| &n.path).collect();
     assert_eq!(
-        paths,
-        vec![&new],
+        listed(&mut app),
+        [new],
         "the answer from before the move changes nothing"
     );
 }
@@ -238,7 +269,7 @@ fn a_refused_move_goes_back() {
     files::write_doc(&mut app, &mut cmds, old.clone(), "# A\n\nmine\n".into());
     super::move_file(&mut app, &mut cmds, &old, &new);
     assert!(
-        app.docs.library_notes().iter().any(|n| n.path == new),
+        listed(&mut app).contains(&new),
         "the model has the new name at once"
     );
     super::file_done(
@@ -251,17 +282,15 @@ fn a_refused_move_goes_back() {
         },
         Err(Refusal::Failed("disk full".into())),
     );
-    assert!(
-        app.docs.library_notes().iter().any(|n| n.path == old)
-            && !app.docs.library_notes().iter().any(|n| n.path == new)
-    );
+    let listed = listed(&mut app);
+    assert!(listed.contains(&old) && !listed.contains(&new));
     assert_eq!(
         app.docs.work().visit_path(),
         Some(old.as_path()),
         "the visit has the old name"
     );
     assert!(
-        app.docs.writes_waits(&old) && !app.docs.writes_waits(&new),
+        running(&app) == [old.clone()].into(),
         "the write that waits keeps the old name"
     );
     let flash = app.status.view().said.unwrap_or_default();
@@ -293,7 +322,7 @@ fn a_refused_move_leaves_the_writes_of_the_target() {
         "the editor waits for the answer of the move"
     );
     assert!(
-        app.docs.writes_waits(&old),
+        running(&app) == [old.clone(), new.clone()].into(),
         "the write of the old name waits under it"
     );
     super::file_done(
@@ -306,10 +335,7 @@ fn a_refused_move_leaves_the_writes_of_the_target() {
         },
         Err(Refusal::Exists),
     );
-    assert!(
-        app.docs.writes_waits(&new) && app.docs.writes_waits(&old),
-        "each write keeps its file"
-    );
+    assert!(running(&app).len() == 2, "each write keeps its file");
     assert_eq!(app.docs.edit_path(), Some(&old));
 }
 
@@ -602,9 +628,8 @@ fn a_move_that_the_core_asks_for_takes_its_failed_write() {
     answers
         .into_iter()
         .for_each(|msg| drop(step::update(&mut app, msg, at)));
-    let unsaved: Vec<(PathBuf, String)> = app.docs.writes_unsaved();
     assert_eq!(
-        unsaved,
+        again_at_quit(&mut app),
         [(new, "# Title\n".to_string())],
         "the text that waits is under the new name"
     );
@@ -651,10 +676,9 @@ fn a_save_while_a_move_waits_has_the_base_of_the_moved_note() {
         Some(BaseHash::of("# A\n")),
         "the base is the note that moved"
     );
-    let paths: Vec<&PathBuf> = app.docs.library_notes().iter().map(|n| &n.path).collect();
     assert_eq!(
-        paths,
-        vec![&new],
+        listed(&mut app),
+        [new],
         "the library has the note under its new name only"
     );
 }
@@ -1304,14 +1328,8 @@ fn a_title_move_asked_before_the_answer_of_a_folder_rename_follows_the_folder() 
         Some(&at("g/a.md")),
         "the editor follows the folder"
     );
-    let paths: Vec<PathBuf> = app
-        .docs
-        .library_notes()
-        .iter()
-        .map(|n| n.path.clone())
-        .collect();
     assert_eq!(
-        paths,
+        listed(&mut app),
         [at("g/b.md")],
         "the library has the note in the new folder"
     );

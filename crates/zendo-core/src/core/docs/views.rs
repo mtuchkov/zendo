@@ -6,17 +6,10 @@ use crate::core::docs::editor::Writer;
 use crate::core::docs::large;
 use crate::core::docs::tabs::Tabs;
 use crate::core::docs::{conflicts, find, work};
-use crate::core::shared::note::Note;
 use crate::text::shared as text_shared;
 use std::path::{Path, PathBuf};
 
 impl Docs {
-    /// The notes of the library: the documents of the notes folder and of the repository (ADR
-    /// 0008).
-    pub fn library_notes(&self) -> &[Note] {
-        self.library.notes()
-    }
-
     /// Write mode starts on the document that opens: true once its answer comes. The unit tests
     /// of the root read it.
     #[cfg(test)]

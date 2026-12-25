@@ -4,8 +4,9 @@ use crate::core::app;
 use crate::core::app::query;
 use crate::core::app::{Focus, Mode, fit, info, testing};
 use crate::core::shared::disk::Source;
-use crate::keys::MouseEventKind;
+use crate::core::shared::tree;
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
+use crate::keys::{MouseButton, MouseEventKind};
 use crate::runtime::platform::Driver;
 use crate::runtime::platform::clock;
 use crate::runtime::platform::machine;
@@ -13,7 +14,7 @@ use crate::text::decor::Highlight;
 use crate::text::select::Region;
 use ratatui::backend::TestBackend;
 use ratatui::buffer;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::{fs, io};
 use zendo_test_support::test_folder;
@@ -51,6 +52,32 @@ fn wheel_down(a: &mut Driver, at: Instant) {
         moved: (0, 0),
     };
     a.send_at(app::Msg::Pointer(pointed), clock::at(at));
+}
+
+/// The notes that the Notes view of the tree lists, after a click on its name in the strip of the
+/// tree, as the screen draws them (FILES-69, FILES-73).
+fn notes_listed(a: &mut Driver, root: &Path) -> Vec<PathBuf> {
+    if !a.screen().visible().contains(&Focus::Tree) {
+        a.toggle_tree();
+    }
+    let under = vec![app::Under {
+        target: app::Target::TreeView(tree::View::Notes),
+        x: 1,
+        y: 0,
+        width: 7,
+        height: 1,
+    }];
+    let pointed = app::Pointed {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        mods: KeyModifiers::NONE,
+        under,
+        moved: (0, 0),
+    };
+    a.send(app::Msg::Pointer(pointed));
+    let view = query::docs(a).tree_view();
+    assert_eq!(view.view, tree::View::Notes, "the Notes view shows");
+    let files = view.rows.iter().filter(|row| row.kind == tree::Kind::File);
+    files.map(|row| root.join(&row.rel)).collect()
 }
 
 /// A driver of 100 by 30 on the note `grow.md` with the text `text`, in a folder of its own named
@@ -200,9 +227,10 @@ fn a_note_that_grows_past_the_budget_stays_open() {
         "the screen stays on the note"
     );
     assert!(
-        testing::notes(&a).iter().any(|note| note.path == grow),
+        notes_listed(&mut a, &root).contains(&grow),
         "the note stays in the notes"
     );
+    a.focus_on(Focus::Note);
     assert_eq!(query::docs(&a).mode(), Mode::Write);
     key(&mut a, KeyCode::Char('Z'));
     a.save();

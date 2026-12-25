@@ -966,7 +966,7 @@ async fn the_quit_key_with_no_modifier_in_the_theme_picker_saves_first() {
         .chars()
         .for_each(|c| key(&mut app, &executor, KeyCode::Char(c)));
     key(&mut app, &executor, KeyCode::Esc);
-    while query::docs(&app).writes_unsaved().is_empty() {
+    while query::docs(&app).writes_failed().is_empty() {
         let Ok(Some(msg)) = time::timeout(WITHIN, answers.recv()).await else {
             panic!("the answers of the write")
         };
@@ -1024,7 +1024,7 @@ async fn a_write_that_failed_in_read_mode_is_written_again_at_the_quit() {
         Msg::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)),
     );
     // The failure, and the end of the requests of the path, which makes the path failed.
-    while query::docs(&app).writes_unsaved().is_empty() {
+    while query::docs(&app).writes_failed().is_empty() {
         let Ok(Some(msg)) = time::timeout(WITHIN, answers.recv()).await else {
             panic!("the answers of the write")
         };
@@ -1184,7 +1184,7 @@ async fn a_failed_write_is_no_write_that_runs() {
         "the second failure stops nothing"
     );
     assert!(
-        query::quit(&app) && !query::docs(&app).writes_unsaved().is_empty(),
+        query::quit(&app) && !query::docs(&app).writes_failed().is_empty(),
         "the quit is asked, with a failed write"
     );
     drop(step::update(
@@ -1255,12 +1255,16 @@ async fn writes_that_replace_each_other_and_fail_wait_for_the_quit() {
             .into_iter()
             .for_each(|c| executor.run(c));
     }
-    let unsaved: Vec<String> = query::docs(&app)
-        .writes_unsaved()
+    let again: Vec<String> = step::update(&mut app, quit_msg(), clock::now())
         .into_iter()
-        .map(|(_, text)| text)
+        .filter_map(|command| match command {
+            Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { body, .. })) => {
+                Some(body.to_string())
+            }
+            _ => None,
+        })
         .collect();
-    assert_eq!(unsaved, ["three\n"], "the last text waits for one more try");
+    assert_eq!(again, ["three\n"], "the last text waits for one more try");
 }
 
 #[tokio::test]

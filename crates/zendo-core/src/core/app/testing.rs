@@ -6,7 +6,6 @@ use super::{App, At, Cmd, Commands, Pass, files_apply, fit, library, step};
 use crate::core::docs::{self, Docs};
 use crate::core::docs::{Large, LargeDocs, LargeView as View};
 use crate::core::shared::FileOp;
-use crate::core::shared::note::Note;
 use crate::core::ui::WritePlan;
 use std::path::{Path, PathBuf};
 
@@ -30,11 +29,6 @@ pub fn large_docs_of(docs: &Docs) -> &LargeDocs {
 /// current document.
 pub fn large_view(docs: &Docs) -> Option<&View> {
     docs.large_view()
-}
-
-/// The notes of the library of `app`, which a test reads after the disk changed.
-pub fn notes(app: &App) -> &[Note] {
-    app.docs.library_notes()
 }
 
 /// Write mode of the editor as the screen of `app` has it now: its rows for the keys and the mouse.

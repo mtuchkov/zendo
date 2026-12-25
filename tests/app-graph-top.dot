@@ -132,7 +132,7 @@ digraph app_top {
   "core/docs" -> "core/link_open" [label="6"];
   "core/docs" -> "core/logs" [label="5"];
   "core/docs" -> "core/root" [label="5"];
-  "core/docs" -> "core/shared" [label="75"];
+  "core/docs" -> "core/shared" [label="74"];
   "core/docs" -> "core/tabs" [label="12"];
   "core/docs" -> "core/tree" [label="12"];
   "core/docs" -> "core/work" [label="8"];
