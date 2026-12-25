@@ -6,7 +6,7 @@ use common::lsp::{click_on, location, mock, read_cursor, ready, shows};
 use common::{app, draw, key, repo, status_bar};
 use std::fs;
 use std::path::PathBuf;
-use zendo::core::app::{Focus, note_tabs};
+use zendo::core::app::{Focus, note_tabs, query};
 use zendo::keys::{KeyCode, KeyModifiers};
 use zendo::runtime::platform::Driver;
 
@@ -44,9 +44,7 @@ async fn g_d_opens_the_definition_only_where_the_server_is_on() {
     }
     key(&mut a, KeyCode::Char('d'));
     shows(&mut a, &p.root, "src/store.rs").await;
-    let tab = note_tabs::tabs(&a)
-        .and_then(|t| t.active())
-        .map(|d| d.path.clone());
+    let tab = note_tabs::active_tab(&a).map(|d| d.path.clone());
     assert_eq!(
         (tab.as_deref(), read_cursor(&mut a)),
         (Some("src/store.rs"), (6, 11)),
@@ -91,16 +89,9 @@ fn on_a_link(name: &str) -> (PathBuf, Driver) {
 /// The documents of the history of the tabs, the first first: each move adds the document where it
 /// lands (HIST-2).
 fn visited(a: &Driver) -> Vec<String> {
-    let tabs = note_tabs::tabs(a);
-    tabs.map(|t| {
-        t.history()
-            .places()
-            .0
-            .iter()
-            .map(|v| v.place.path.clone())
-            .collect()
-    })
-    .unwrap_or_default()
+    let session = query::state(a).session;
+    let paths = query::docs(a).tab_history_paths(session);
+    paths.into_iter().map(String::from).collect()
 }
 
 // NAV-19: a key that the pane does not take, as the help `F1`, and a press of the mouse drop the

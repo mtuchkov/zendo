@@ -111,7 +111,7 @@ async fn a_repository_with_the_choice_off_starts_no_server() {
     assert_eq!(p.starts(), 0, "the mock did not start");
     assert_eq!(current(&a, &p.root), "src/main.rs", "nothing opened");
     assert_eq!(
-        note_tabs::tabs(&a).map(|t| t.docs().len()),
+        note_tabs::tabs_view(&a).map(|t| t.paths.len()),
         Some(1),
         "no new tab"
     );

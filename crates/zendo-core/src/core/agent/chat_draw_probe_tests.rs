@@ -7,9 +7,9 @@ use crate::core::agent::support;
 use crate::core::app::new::tests;
 use crate::core::app::new::tests::agent_in;
 use crate::core::app::{App, At, Focus, Item, Msg, Outgoing, ToolUse, chat, info, query, step};
-use crate::core::docs::editor;
 use crate::core::shared::agent;
 use crate::core::shared::items;
+use crate::core::shared::read_place;
 use crate::core::times;
 use crate::core::{app, ui};
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
@@ -175,8 +175,16 @@ pub(super) fn frame_draw(term: &mut TestTerminal, app: &mut App, at: At) {
 }
 
 pub(super) fn draw(term: &mut TestTerminal, app: &App, at: At) {
-    term.draw(|f| drop(ui::draw(f, app, at, editor::Pass::Screen, Decor::none())))
-        .expect("a draw");
+    term.draw(|f| {
+        drop(ui::draw(
+            f,
+            app,
+            at,
+            read_place::Pass::Screen,
+            Decor::none(),
+        ))
+    })
+    .expect("a draw");
 }
 
 fn key(app: &mut App, code: KeyCode, at: At) {

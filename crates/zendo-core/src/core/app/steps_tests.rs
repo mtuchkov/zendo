@@ -2,7 +2,7 @@
 use super::{App, Commands, view_of};
 use crate::core::app::events;
 use crate::core::app::new::tests;
-use crate::core::docs::{editor, library};
+use crate::core::shared::edit_mode;
 use crate::core::{agent, docs};
 
 /// A change of one part of the model.
@@ -17,20 +17,10 @@ fn each_part_of_the_view_of_a_click_counts() {
     let parts: [(&str, Part); 5] = [
         ("session", |app, _| app.state.session = 1),
         ("document", |app, cmds| {
-            docs_msg(
-                app,
-                cmds,
-                docs::Msg::Library(library::Msg::Open {
-                    path: "/elsewhere/b.md".into(),
-                }),
-            )
+            docs_msg(app, cmds, docs::Msg::library_open("/elsewhere/b.md".into()))
         }),
         ("mode", |app, cmds| {
-            docs_msg(
-                app,
-                cmds,
-                docs::Msg::Editor(editor::Msg::Mode(editor::Mode::Write)),
-            )
+            docs_msg(app, cmds, docs::Msg::editor_mode(edit_mode::Mode::Write))
         }),
         ("tree view", |app, _| app.state.tree_view = "text".into()),
         ("session view", |app, cmds| {

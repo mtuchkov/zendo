@@ -14,12 +14,12 @@ use crate::core::agent::support;
 use crate::core::app::new::tests::agent_in;
 use crate::core::app::query;
 use crate::core::app::{At, Outgoing, ToolUse, after, events, info, step};
-use crate::core::docs::editor;
 use crate::core::shared::agent as crate_agent;
 use crate::core::shared::agent::ToolState;
 use crate::core::shared::ink::Rows;
 use crate::core::shared::items;
 use crate::core::shared::items::CHANGES;
+use crate::core::shared::read_place;
 use crate::core::shared::{ink, theme as ui_theme};
 use crate::core::{agent as core_agent, app};
 use crate::keys;
@@ -99,7 +99,7 @@ pub(super) fn reference_from(app: &App, t: &Theme, w: usize, now: At, from: usiz
         out.lines.push(Line::raw(""));
     }
     out.lines
-        .extend(thread_after(app, editor::Pass::Front, t, w, now));
+        .extend(thread_after(app, read_place::Pass::Front, t, w, now));
     out
 }
 
@@ -137,7 +137,7 @@ pub(super) fn model_rows(app: &mut App, t: &Theme, w: usize, now: At) -> Rows {
         },
         now,
     );
-    let facts = after::facts(app, editor::Pass::Front);
+    let facts = after::facts(app, read_place::Pass::Front);
     agent_in(app).update(core_agent::Msg::lay_tail(k.clone(), w, facts), now);
     let rows = query::agent(app).chat_tail(&k, now);
     let decor = decor_of(&rows);
@@ -383,7 +383,7 @@ fn the_tail_is_the_end_of_the_rows() {
     let t = theme();
     let all = model_rows(&mut app, &t, 70, at).lines;
     assert_eq!(all, reference(&app, &t, 70, at).lines);
-    let facts = after::facts(&app, editor::Pass::Front);
+    let facts = after::facts(&app, read_place::Pass::Front);
     agent_in(&mut app).update(core_agent::Msg::lay_tail(k.clone(), 70, facts), at);
     let th = &query::agent(&app).threads()[&k];
     let decor = decor_of(&Shown::new(th.laid(), &th.items, &[], None));
@@ -550,7 +550,7 @@ fn the_status_line_of_a_long_turn_walks_no_items() {
     support::items(agent_in(&mut app), &k, items, at);
     let t = theme();
     let walked = items::items_walked();
-    let rows = thread_after(&app, editor::Pass::Front, &t, 100, at);
+    let rows = thread_after(&app, read_place::Pass::Front, &t, 100, at);
     assert!(
         items::items_walked() - walked <= 2,
         "a read walked {} items",
@@ -610,7 +610,7 @@ fn the_status_line_names_the_last_step_that_runs() {
         at,
     );
     let status = |app: &App| {
-        thread_after(app, editor::Pass::Front, &theme(), 100, at)
+        thread_after(app, read_place::Pass::Front, &theme(), 100, at)
             .iter()
             .map(|l| l.to_string())
             .rfind(|l| l.contains("reading"))

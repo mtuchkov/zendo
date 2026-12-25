@@ -257,7 +257,7 @@ async fn k_shows_the_hover_of_the_cursor_and_the_wheel_scrolls_it() {
     );
     key(&mut a, KeyCode::Esc);
     assert!(hover::shown(&a).is_none());
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Read);
+    assert_eq!(query::docs(&a).mode(), Mode::Read);
 }
 
 // NAV-15: while the server reads the code, a pause of the pointer asks nothing, and nothing shows.

@@ -2,9 +2,10 @@
 use crate::core::agent::FilesDropped;
 use crate::core::app::{App, At, Cmd, Msg, step};
 use crate::core::docs;
-use crate::core::docs::{editor, work};
 use crate::core::shared::agent::ForkTold as Told;
+use crate::core::shared::editor_io;
 use crate::core::shared::session::TermNews;
+use crate::core::shared::work_io;
 use std::fmt::Debug;
 
 // COMP-5: the root wraps the news of a child of the docs group, or the news of the group, into
@@ -12,13 +13,13 @@ use std::fmt::Debug;
 #[test]
 fn the_news_of_the_docs_group_is_a_message_of_the_root() {
     assert!(matches!(
-        Msg::docs(work::News::DiffFailed(3)),
-        Msg::Docs(docs::News::Work(work::News::DiffFailed(3)))
+        Msg::docs(work_io::News::DiffFailed(3)),
+        Msg::Docs(docs::News::Work(work_io::News::DiffFailed(3)))
     ));
-    let news = docs::News::Editor(editor::News::Spare("room".to_string()));
+    let news = docs::News::Editor(editor_io::News::Spare("room".to_string()));
     assert!(matches!(
         Msg::docs(news),
-        Msg::Docs(docs::News::Editor(editor::News::Spare(_)))
+        Msg::Docs(docs::News::Editor(editor_io::News::Spare(_)))
     ));
 }
 

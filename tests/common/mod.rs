@@ -8,7 +8,10 @@ pub mod rekey;
 pub mod waits;
 
 use waits::WITHIN;
+use zendo::core::docs;
 use zendo::core::shared::disk::Seen;
+use zendo::core::shared::library_io;
+use zendo::core::shared::read_place;
 
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -19,7 +22,6 @@ use std::time::{Duration, Instant};
 use std::{env, fs};
 use zendo::core::app::query;
 use zendo::core::app::{Config, Focus, sub, wake};
-use zendo::core::docs::{editor, library, tree};
 use zendo::core::shared::state;
 use zendo::core::shared::tree::View as TreeView;
 use zendo::core::{agent as core_agent, app as core_app, ui};
@@ -143,10 +145,12 @@ pub fn on_branch(app: &mut App, branch: &str) {
         })
         .expect("the look of the disk");
     let branches = vec![(query::cfg(app).root.clone(), Some(branch.to_string()))];
-    app.send(core_app::Msg::docs(library::News::Seen(Box::new(Seen {
-        branches,
-        ..disk_look::look(&look)
-    }))));
+    app.send(core_app::Msg::docs(library_io::News::Seen(Box::new(
+        Seen {
+            branches,
+            ..disk_look::look(&look)
+        },
+    ))));
 }
 
 pub fn draw(app: &mut App, w: u16, h: u16) -> Vec<String> {
@@ -272,8 +276,8 @@ pub fn file_act(app: &mut App, rel: impl Into<PathBuf>, what: char) {
         } else {
             TreeView::Text
         };
-        app.tree(tree::Msg::ShowView(view));
-        app.tree(tree::Msg::ScanAgain);
+        app.tree(docs::Msg::tree_show_view(view));
+        app.tree(docs::Msg::tree_scan_again());
         app.settle();
         assert!(selects(app, &rel), "the tree selects {}", rel.display());
     }
@@ -284,7 +288,7 @@ pub fn file_act(app: &mut App, rel: impl Into<PathBuf>, what: char) {
 /// Whether the tree, with the focus, selects the file `rel` that it reveals.
 fn selects(app: &mut App, rel: &Path) -> bool {
     app.focus_on(Focus::Tree);
-    app.tree(tree::Msg::Reveal(rel.to_path_buf()));
+    app.tree(docs::Msg::tree_reveal(rel.to_path_buf()));
     query::docs(app).tree_view().file.as_deref() == Some(rel)
 }
 
@@ -355,12 +359,12 @@ pub async fn until_mut(app: &mut App, what: &str, mut done: impl FnMut(&mut App)
 /// `model` from the scroll in the text column, below the head, and no row past the end of the
 /// text.
 pub fn read_view_is(app: &mut App, model: &[String], when: &str) {
-    let area = ui::layout(app, editor::Pass::Front)
+    let area = ui::layout(app, read_place::Pass::Front)
         .note_area()
         .expect("the note pane shows");
     let key = ui::read_key_in(app, area);
     assert!(key.is_some(), "{when}: the read view shows the note");
-    let rows = query::docs(app).writer().read_rows(key);
+    let rows = query::docs(app).read_rows(key);
     assert_eq!(
         rows.text.len(),
         model.len(),
@@ -444,10 +448,8 @@ pub fn follow_out(a: &mut App) {
 /// The rows of the read view of the open document as the screen has it now: the rows of the key
 /// that the root makes for the note pane, or for the main area while the note pane does not show;
 /// before the model has them, none. The tests read the rows whole.
-pub fn shown(a: &core_app::App, pass: editor::Pass) -> Rc<editor::Geometry> {
-    query::docs(a)
-        .writer()
-        .read_rows(core_app::fit::shown_key(a, pass))
+pub fn shown(a: &core_app::App, pass: read_place::Pass) -> Rc<docs::Geometry> {
+    query::docs(a).read_rows(core_app::fit::shown_key(a, pass))
 }
 
 /// The rows of the text in the rect `at` of the screen of `app` drawn at `w` by `h`, each with its
@@ -474,10 +476,10 @@ pub fn drawn_rows(app: &mut App, (w, h): (u16, u16), at: Rect) -> Vec<String> {
 
 /// The text column of write mode and the margin on its right that the row of the cursor can take.
 pub fn write_columns(app: &App) -> Rect {
-    let area = ui::layout(app, editor::Pass::Front)
+    let area = ui::layout(app, read_place::Pass::Front)
         .editor_area()
         .expect("write mode shows");
-    let col = ui::write_plan(app, editor::Pass::Front, area).col;
+    let col = ui::write_plan(app, read_place::Pass::Front, area).col;
     Rect {
         width: area.right().saturating_sub(col.x).min(col.width + 12),
         ..col

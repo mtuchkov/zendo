@@ -17,7 +17,7 @@ use crate::runtime::agent::{perform_agent, perform_forks};
 use crate::runtime::codenav::lsp_servers;
 use crate::runtime::docs::perform_docs::docs_group;
 use crate::runtime::docs::perform_view as view;
-use crate::runtime::docs::{perform_backup, perform_files as files, perform_link, tree_git_base};
+use crate::runtime::docs::{perform_backup, perform_files as files};
 use crate::runtime::machine::perform_settings::{rekey, set_config, syntax, tips};
 use crate::runtime::screen::perform_fonts;
 use crate::setup::{logs, state};
@@ -129,12 +129,10 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
             .collect(),
         Cmd::Tips { ask, layers } => vec![Msg::Tips(tips(ask, &layers, context))],
         Cmd::Syntax { ask, layers } => vec![Msg::Syntax(syntax(ask, &layers, context))],
-        Cmd::Base(cmd) => vec![Msg::Base(tree_git_base::perform(cmd))],
         Cmd::Codex(ask) => wrap(
             perform_forks::codex(ask, &context.locks).map(core_codex_trust::Msg::Told),
             Msg::Codex,
         ),
-        Cmd::LinkOpen(ask) => vec![Msg::LinkOpen(perform_link::link_open(ask, context))],
         // The commands for the system around zendo: the clipboard, the bell, the light model, the
         // signals. The commands of the services have no answer here: the services of the runtime
         // take them before.

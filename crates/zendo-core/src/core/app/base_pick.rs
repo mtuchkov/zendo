@@ -4,18 +4,17 @@
 use super::{
     App, Cmd, Commands, Focus, KeyEvent, Overlay, PasteInto, PathBuf, Pointed, Target, held,
 };
-use crate::core::app::{info, input, library, rekey as app_rekey, work};
-use crate::core::docs::base_pick::{Label, Msg, Out};
+use crate::core::app::{files_apply, input, rekey as app_rekey};
+use crate::core::docs;
+use crate::core::docs::Msg;
 use crate::core::screen::rekey as core_rekey;
+use crate::core::shared::field_msg::FieldMsg;
 use crate::keys::{FieldAct, ListAct, QuestionAct};
-use crate::text::git_ref;
 
-/// The name of the worktree changed view in the head of the tree, while the view shows.
-fn label(app: &App) -> Option<Label> {
-    super::tree::changes_shown(app).map(|dir| Label {
-        root: app.cfg.root.clone(),
-        dir,
-    })
+/// The name of the worktree changed view in the head of the tree, while the view shows: the
+/// repository and the checkout whose changes the view shows.
+fn label(app: &App) -> Option<(PathBuf, PathBuf)> {
+    super::tree::changes_shown(app).map(|dir| (app.cfg.root.clone(), dir))
 }
 
 /// A click: on the name of the view, the first makes it a button and the second opens the window;
@@ -23,7 +22,7 @@ fn label(app: &App) -> Option<Label> {
 /// back the key button too (REKEY-1), and the tree has the focus.
 pub(super) fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
     let on = p.on(&Target::TreeBase);
-    base_msg(app, cmds, Msg::Click(label(app).filter(|_| on)));
+    base_msg(app, cmds, Msg::base_click(label(app).filter(|_| on)));
     if on {
         app_rekey::rekey_msg(app, cmds, core_rekey::Msg::NoButton);
         input::focus_on(app, cmds, Focus::Tree);
@@ -33,7 +32,8 @@ pub(super) fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
 
 /// A key, or a change of the view: the name of the view is no button any more (FILES-91).
 pub(super) fn disarm(app: &mut App) {
-    app.base_pick.update(Msg::Disarm);
+    let outs = app.docs.update(Msg::base_disarm(), app.now);
+    debug_assert!(outs.is_empty(), "a disarm tells nothing: {outs:?}");
 }
 
 /// A click while the window is open: a row takes its branch; a click off the window closes it.
@@ -45,8 +45,8 @@ pub(super) fn click_window(app: &mut App, cmds: &mut Commands, p: &Pointed) {
             None
         }
     }) {
-        Some(i) => base_msg(app, cmds, Msg::Row(i)),
-        None if !p.on(&Target::Layer(Overlay::BasePick)) => base_msg(app, cmds, Msg::Close),
+        Some(i) => base_msg(app, cmds, Msg::base_row(i)),
+        None if !p.on(&Target::Layer(Overlay::BasePick)) => base_msg(app, cmds, Msg::base_close()),
         None => {}
     }
 }
@@ -55,16 +55,8 @@ pub(super) fn click_window(app: &mut App, cmds: &mut Commands, p: &Pointed) {
 pub(super) fn key(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     let field = app.keys.get::<FieldAct>(&k).map(|a| a.name());
     let (list, answer) = (app.keys.get::<ListAct>(&k), app.keys.get::<QuestionAct>(&k));
-    base_msg(
-        app,
-        cmds,
-        Msg::Key {
-            key: k,
-            field,
-            list,
-            answer,
-        },
-    );
+    let key = FieldMsg::Key { act: field, key: k };
+    base_msg(app, cmds, Msg::base_key(key, list, answer));
 }
 
 /// A paste goes into the field of the window, while it is open. True when it took it.
@@ -72,43 +64,29 @@ pub(in crate::core) fn paste(app: &mut App, cmds: &mut Commands, text: &str) -> 
     if app.overlays.top() != Some(Overlay::BasePick) {
         return false;
     }
-    base_msg(app, cmds, Msg::Paste(text.to_string()));
+    let paste = FieldMsg::Paste(text.to_string());
+    base_msg(app, cmds, Msg::base_key(paste, None, None));
     true
 }
 
-/// A message of the window: the root gives it to the model and does what its out-messages tell
-/// (COMP-5, COMP-7).
+/// A message of the window: the root gives it to the docs group, which holds the window and
+/// decides on the base that the user takes (COMP-5, COMP-7, D-S6-1).
 pub(in crate::core) fn base_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
-    for out in app.base_pick.update(msg) {
-        match out {
-            Out::Ask(ask) => cmds.push(Cmd::Base(ask)),
-            Out::Copy(text) => cmds.copy(text),
-            Out::Paste => {
-                // The text goes into the field when the runtime has read the clipboard.
-                app.held.update(held::Ask::Hold(app.now.instant));
-                cmds.push(Cmd::ReadClipboard {
-                    into: PasteInto::Field,
-                });
-            }
-            Out::SetBase { dir, name } => {
-                info::flash(app, format!("worktree Δ vs {}", git_ref::short(&name)));
-                set_base(app, cmds, dir, name);
-            }
-            Out::Flash(text) => info::flash(app, text),
-        }
-    }
+    files_apply::docs_msg(app, cmds, msg);
 }
 
-/// The base of the checkout `dir` is `name`: the tree lists its changes again; when the base
-/// changed, the delta reads its base again (WORK-16), and the recap of the worktree of the session
-/// is made again at the next check (FILES-100).
-fn set_base(app: &mut App, cmds: &mut Commands, dir: PathBuf, name: String) {
-    let Some(worktree) = super::tree::set_base(app, cmds, dir, name) else {
-        return;
-    };
-    work::base_moved(app, cmds);
-    if worktree {
-        library::recap_again(app, cmds);
+/// What the window tells the root: a copy, or the read of the clipboard into its field.
+pub(in crate::core) fn base_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
+    match out {
+        docs::Out::BaseCopy(text) => cmds.copy(text),
+        docs::Out::BasePaste => {
+            // The text goes into the field when the runtime has read the clipboard.
+            app.held.update(held::Ask::Hold(app.now.instant));
+            cmds.push(Cmd::ReadClipboard {
+                into: PasteInto::Field,
+            });
+        }
+        out => files_apply::docs_said(app, cmds, out),
     }
 }
 

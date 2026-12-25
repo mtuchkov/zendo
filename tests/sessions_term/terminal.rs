@@ -441,10 +441,7 @@ async fn alt_n_opens_the_float_over_a_full_screen_session() {
     ctrl(&mut a, 'o');
     assert_eq!(query::agent(&a).full_screen(), Some(shell(0)));
     alt(&mut a, 'n');
-    assert!(
-        query::docs(&a).writer().float().is_some(),
-        "the float is open"
-    );
+    assert!(query::docs(&a).float_open(), "the float is open");
     let screen = draw(&mut a, 120, 40).join("\n");
     assert!(
         screen.contains("new note"),
@@ -452,14 +449,14 @@ async fn alt_n_opens_the_float_over_a_full_screen_session() {
     );
     typ(&mut a, "x");
     assert_eq!(
-        query::docs(&a).writer().editor().text(),
+        query::docs(&a).edit_text(),
         "# \n\nx",
         "the keys go to the float"
     );
     key(&mut a, KeyCode::Esc);
     assert_eq!(
         (
-            query::docs(&a).writer().float().is_none(),
+            !query::docs(&a).float_open(),
             query::agent(&a).full_screen()
         ),
         (true, Some(shell(0))),
@@ -488,10 +485,7 @@ async fn alt_slash_opens_find_over_a_full_screen_session() {
     );
     key(&mut a, KeyCode::Esc);
     assert_eq!(
-        (
-            query::docs(&a).writer().mode(),
-            query::agent(&a).full_screen()
-        ),
+        (query::docs(&a).mode(), query::agent(&a).full_screen()),
         (Mode::Read, Some(shell(0))),
         "back on the full screen"
     );
@@ -708,7 +702,7 @@ async fn a_paste_in_the_float_over_a_full_screen_terminal_goes_into_the_float() 
     assert_eq!(query::agent(&a).full_screen(), Some(shell(0)));
     alt(&mut a, 'n');
     a.on_paste("PASTED".to_string());
-    let text = query::docs(&a).writer().editor().text();
+    let text = query::docs(&a).edit_text();
     done(&root, &mut a);
     assert!(
         text.contains("PASTED"),

@@ -1,16 +1,18 @@
 use super::{
-    Check, Failure, MAX_READ, News, Path, Range, SeekFrom, Stamp, large, perform, read_range, scan,
-    stamp,
+    Check, Failure, MAX_READ, News, Path, Range, SeekFrom, Stamp, perform, read_range, scan, stamp,
 };
+use crate::core::app::SafeCmd;
 use crate::core::app::query;
 use crate::core::app::testing;
 use crate::core::app::{App, Cmd, Focus, Latest, Msg, PointerMsg, step};
-use crate::core::app::{SafeCmd, Task};
 use crate::core::docs::News as Docs;
-use crate::core::docs::large::{LargeDocs, Part, Scan};
 use crate::core::docs::{LibraryPlain, PlainMsg};
-use crate::core::docs::{editor, library};
 use crate::core::shared::FileRequest;
+use crate::core::shared::large_doc::{Move, Part};
+use crate::core::shared::large_read;
+use crate::core::shared::large_read::Scan;
+use crate::core::shared::library_io;
+use crate::core::shared::read_place;
 use crate::core::{docs, ui};
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 use crate::runtime::platform::clock;
@@ -292,7 +294,7 @@ fn a_command_answers_through_the_runtime() {
     let path = file_with("zendo-range-read-command", "one\ntwo\n");
     let ticket = Latest::<()>::default().start().0;
     let context = perform::Context::default();
-    let index = Cmd::docs(large::Cmd::Index {
+    let index = Cmd::docs(large_read::Cmd::Index {
         doc: 7,
         ticket,
         path: path.clone(),
@@ -317,7 +319,7 @@ fn a_command_answers_through_the_runtime() {
         bytes: 0..8,
     };
     let check = Box::new(check_of(scan, &read.bytes));
-    let command = Cmd::docs(large::Cmd::Read {
+    let command = Cmd::docs(large_read::Cmd::Read {
         doc: 7,
         part: Part::Head,
         ticket,
@@ -362,7 +364,7 @@ async fn a_cancel_stops_a_read_that_runs() {
         kind: Kind::Place,
         bytes: 0..8,
     };
-    let command = large::Cmd::Read {
+    let command = large_read::Cmd::Read {
         doc: 1,
         part: Part::Place,
         ticket,
@@ -404,43 +406,76 @@ const LOG: windows::Shape = windows::Shape {
     margin: 4,
 };
 
-/// Opens the file `path` in the read view of `docs`, 10 lines high, as the note pane does: its
-/// document and what the large documents ask first.
-fn open(docs: &mut LargeDocs, path: &Path) -> (u64, Vec<large::Out>) {
-    let outs = docs.update(large::Msg::View {
+/// The docs group of the A6W-40 tests: its large documents open windows of the margin of `LOG`.
+fn group() -> docs::Docs {
+    testing::docs_with_large_margin(LOG.margin)
+}
+
+fn send(docs: &mut docs::Docs, msg: docs::Msg) -> Vec<docs::Out> {
+    docs.update(msg, clock::now())
+}
+
+/// Opens the file `path` in the read view of `docs`, 10 lines high, as the note pane does: the
+/// library opens it as a large document, which becomes the current one, and what the large
+/// documents ask first.
+fn open(docs: &mut docs::Docs, path: &Path) -> (u64, Vec<docs::Out>) {
+    let asked = send(docs, docs::Msg::library_open(path.to_path_buf()));
+    let ticket = asked.iter().find_map(|out| match out {
+        docs::Out::Library(library_io::Out::Open { ticket, .. }) => Some(*ticket),
+        _ => None,
+    });
+    let opened = library_io::News::LargeOpened {
+        ticket: ticket.expect("the open of the file"),
         path: path.to_path_buf(),
         budget: LOG.budget,
         height: 10,
-    });
+    };
+    let outs = send(docs, docs::Msg::News(Docs::Library(opened)));
     let doc = outs.iter().find_map(|out| match out {
-        large::Out::Do(large::Cmd::Index { doc, .. }) => Some(*doc),
+        docs::Out::Do(docs::Cmd::Large(large_read::Cmd::Index { doc, .. })) => Some(*doc),
         _ => None,
     });
     (doc.expect("the scan of the open"), outs)
 }
 
-/// Runs the commands of `cmds` and the commands of their answers through the runtime, as the
-/// executor does, with `before` before each read; a cancel drops the command that waits. Gives the
-/// commands run, `limit` at most.
+/// The view of the read view shows the lines `view`, as a move of the note pane does.
+fn show(docs: &mut docs::Docs, view: Range<usize>) -> Vec<docs::Out> {
+    // The cursor in the middle of the view: the view keeps its margin round the cursor.
+    let to = Move::To {
+        top: Some(view.start),
+        row: view.start + view.len() / 2,
+    };
+    send(docs, docs::Msg::large_move(to, view.len()))
+}
+
+/// The watch of the disk tells that the file of the view changed.
+fn touch(docs: &mut docs::Docs) -> Vec<docs::Out> {
+    send(docs, docs::Msg::large_touched())
+}
+
+/// Runs the commands of the large documents among `outs` and the commands of their answers
+/// through the runtime, as the executor does, with `before` before each read; a cancel drops the
+/// command that waits. Gives the commands run, `limit` at most.
 fn drive(
-    docs: &mut LargeDocs,
-    outs: Vec<large::Out>,
+    docs: &mut docs::Docs,
+    outs: Vec<docs::Out>,
     limit: usize,
     mut before: impl FnMut(),
 ) -> usize {
-    let mut queue: VecDeque<large::Out> = outs.into();
+    let mut queue: VecDeque<docs::Out> = outs.into();
     let mut run = 0;
     while let Some(out) = queue.pop_front().filter(|_| run < limit) {
         match out {
-            large::Out::Do(ask) => {
-                if matches!(ask, large::Cmd::Read { .. }) {
+            docs::Out::Do(docs::Cmd::Large(ask)) => {
+                if matches!(ask, large_read::Cmd::Read { .. }) {
                     before();
                 }
                 run += 1;
-                queue.extend(docs.update(large::Msg::News(perform(ask, path::Path::new("/nonexistent-locks")))));
+                let news = perform(ask, path::Path::new("/nonexistent-locks"));
+                queue.extend(send(docs, docs::Msg::News(Docs::Large(news))));
             }
-            large::Out::Cancel { doc, part, ticket } => queue.retain(|out| !matches!(out, large::Out::Do(ask) if docs::Cmd::Large(ask.clone()).task() == Some((Task::Large(doc, part), ticket)))),
-            large::Out::Flash(_) | large::Out::Backup(_) | large::Out::Reached(_) | large::Out::Stays => {}
+            docs::Out::Cancel { task, ticket } => queue.retain(|out| !matches!(out, docs::Out::Do(cmd @ docs::Cmd::Large(_)) if cmd.task() == Some((task, ticket)))),
+            _ => {}
         }
     }
     run
@@ -457,19 +492,18 @@ fn lines_of(path: &Path, lines: Range<usize>) -> Vec<String> {
         .collect()
 }
 
-/// The rows of `lines` of the document `doc` as words.
-fn rows_of(docs: &LargeDocs, doc: u64, lines: Range<usize>) -> Vec<String> {
-    use crate::core::docs::large::Row;
+/// The rows of the view of `docs`, `height` lines from its top, as the screen draws them, and the
+/// words of the last failure of its document.
+fn drawn(docs: &docs::Docs, height: usize) -> (Vec<String>, String) {
+    use crate::core::shared::large_draw::Row;
     let word = |row: Row| match row {
         Row::Text(text) | Row::Cut(text) => text,
         other => format!("{other:?}"),
     };
-    testing::large(docs, doc)
-        .unwrap()
-        .rows(lines)
-        .into_iter()
-        .map(word)
-        .collect()
+    let draw = docs
+        .large_draw(height, 1000)
+        .expect("the view of the current document");
+    (draw.rows.into_iter().map(word).collect(), draw.failed)
 }
 
 fn append_line(path: &Path, n: usize) {
@@ -495,8 +529,8 @@ fn write_at(path: &Path, at: u64, text: &[u8]) {
 /// lines, fewer than `limit`.
 fn rewrite_while_growing(name: &str, (lines, at): (usize, u64), view: Range<usize>, limit: usize) {
     let path = file_with(name, &log_lines(lines));
-    let mut docs = testing::large_docs(LOG.margin);
-    let (doc, cmds) = open(&mut docs, &path);
+    let mut docs = group();
+    let (_, cmds) = open(&mut docs, &path);
     assert!(drive(&mut docs, cmds, 50, || {}) < 50);
     write_at(&path, at, b"\n\n\n\n");
     let mut lines = lines;
@@ -504,18 +538,16 @@ fn rewrite_while_growing(name: &str, (lines, at): (usize, u64), view: Range<usiz
         append_line(&path, lines);
         lines += 1;
     };
-    let show = docs.update(large::Msg::Show {
-        doc,
-        view: view.clone(),
-    });
-    let run = drive(&mut docs, show, 200, &mut grow);
+    let shown = show(&mut docs, view.clone());
+    let run = drive(&mut docs, shown, 200, &mut grow);
     assert!(
         run < limit,
         "scans and reads without an end: {run} commands"
     );
-    assert_eq!(testing::large(&docs, doc).unwrap().failed(), None);
+    let (rows, failed) = drawn(&docs, view.len());
+    assert_eq!(failed, "");
     assert_eq!(
-        rows_of(&docs, doc, view.clone()),
+        rows,
         lines_of(&path, view),
         "the numbers of the lines after the rewrite"
     );
@@ -554,40 +586,31 @@ fn a_rewritten_late_block_in_a_growing_file_ends() {
 #[test]
 fn a_rewrite_between_the_windows_is_found_by_the_next_scan() {
     let path = file_with("zendo-range-read-rewrite-between", &log_lines(1300));
-    let mut docs = testing::large_docs(LOG.margin);
-    let (doc, cmds) = open(&mut docs, &path);
+    let mut docs = group();
+    let (_, cmds) = open(&mut docs, &path);
     assert!(drive(&mut docs, cmds, 50, || {}) < 50);
-    let show = docs.update(large::Msg::Show {
-        doc,
-        view: 1290..1300,
-    });
-    assert!(drive(&mut docs, show, 50, || {}) < 50);
+    let shown = show(&mut docs, 1290..1300);
+    assert!(drive(&mut docs, shown, 50, || {}) < 50);
     write_at(&path, 600_100, b"\n\n\n\n");
     for line in 1300..1303 {
         append_line(&path, line);
-        let touched = docs.update(large::Msg::Touched);
+        let touched = touch(&mut docs);
         assert!(drive(&mut docs, touched, 50, || {}) < 50);
-        let show = docs.update(large::Msg::Show {
-            doc,
-            view: 1290..1300,
-        });
-        assert!(drive(&mut docs, show, 50, || {}) < 50);
+        let shown = show(&mut docs, 1290..1300);
+        assert!(drive(&mut docs, shown, 50, || {}) < 50);
     }
-    assert_eq!(testing::large(&docs, doc).unwrap().lines(), Some(1307));
-    assert_eq!(rows_of(&docs, doc, 1290..1300), lines_of(&path, 1290..1300));
+    assert_eq!(docs.large_lines(), Some(1307));
+    assert_eq!(drawn(&docs, 10).0, lines_of(&path, 1290..1300));
 }
 
 /// For each line of `lines`: its append, a touch of the watch, and a view at the tail.
-fn grow_and_touch(docs: &mut LargeDocs, doc: u64, path: &Path, lines: Range<usize>) {
+fn grow_and_touch(docs: &mut docs::Docs, path: &Path, lines: Range<usize>) {
     for line in lines {
         append_line(path, line);
-        let touched = docs.update(large::Msg::Touched);
+        let touched = touch(docs);
         assert!(drive(docs, touched, 50, || {}) < 50);
-        let show = docs.update(large::Msg::Show {
-            doc,
-            view: line - 10..line,
-        });
-        assert!(drive(docs, show, 50, || {}) < 50);
+        let shown = show(docs, line - 10..line);
+        assert!(drive(docs, shown, 50, || {}) < 50);
     }
 }
 
@@ -597,14 +620,14 @@ fn grow_and_touch(docs: &mut LargeDocs, doc: u64, path: &Path, lines: Range<usiz
 #[test]
 fn a_rewrite_after_the_spot_passed_the_end_is_found() {
     let path = file_with("zendo-range-read-spot-round", &log_lines(1300));
-    let mut docs = testing::large_docs(LOG.margin);
-    let (doc, cmds) = open(&mut docs, &path);
+    let mut docs = group();
+    let (_, cmds) = open(&mut docs, &path);
     assert!(drive(&mut docs, cmds, 50, || {}) < 50);
-    grow_and_touch(&mut docs, doc, &path, 1300..1304);
+    grow_and_touch(&mut docs, &path, 1300..1304);
     write_at(&path, 600_100, b"\n\n\n\n");
-    grow_and_touch(&mut docs, doc, &path, 1304..1307);
+    grow_and_touch(&mut docs, &path, 1304..1307);
     let file = fs::read_to_string(&path).unwrap().lines().count();
-    assert_eq!(testing::large(&docs, doc).unwrap().lines(), Some(file));
+    assert_eq!(docs.large_lines(), Some(file));
 }
 
 /// The app with the file `name` of `text` in the folder of `context` open in read mode on a
@@ -639,7 +662,7 @@ fn perform_all(app: &mut App, context: &perform::Context, mut cmds: Vec<Cmd>) {
     while let Some(cmd) = cmds.pop() {
         if matches!(
             cmd,
-            Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { .. }))
+            Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument { .. }))
                 | Cmd::Docs(docs::Cmd::Large(_))
         ) {
             for msg in perform::perform(cmd, context) {
@@ -658,7 +681,7 @@ fn screen(app: &mut App) -> Vec<String> {
                 f,
                 app,
                 clock::now(),
-                editor::Pass::Screen,
+                read_place::Pass::Screen,
                 Decor::none(),
             ))
         })
@@ -677,7 +700,8 @@ fn screen(app: &mut App) -> Vec<String> {
 /// test have no digit, so a number on the screen is a line number.
 fn text_with_no_number(app: &mut App) -> bool {
     let rows = screen(app);
-    rows.iter().any(|row| row.contains("fn alpha()"))
+    rows.iter()
+        .any(|row| row.contains("fn alpha()") || row.contains("fn gamma()"))
         && !rows
             .iter()
             .any(|row| row.contains("loading…") || row.chars().any(|c| c.is_ascii_digit()))
@@ -691,11 +715,15 @@ fn a_large_document_shows_no_line_numbers() {
     let folder = test_folder::temp("zendo-large-no-line-numbers");
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(&folder).unwrap();
-    let text: String = iter::repeat_n("fn alpha() { beta(); }\n", 8_000).collect();
+    // The lines after the first 401 differ, with no digit either: the screen shows how far the
+    // view went.
+    let text: String = iter::repeat_n("fn alpha() { beta(); }\n", 401)
+        .chain(iter::repeat_n("fn gamma() { delta(); }\n", 8_000 - 401))
+        .collect();
     let mut context = perform::Context::new(folder.clone());
     let mut whole = opened_from_disk(&context, "whole.rs", &text);
     assert!(
-        testing::large_view(query::docs(&whole)).is_none()
+        !query::docs(&whole).large_shows()
             && screen(&mut whole)
                 .iter()
                 .any(|row| row.contains(" 1 fn alpha()")),
@@ -705,7 +733,7 @@ fn a_large_document_shows_no_line_numbers() {
     context.large = 64 << 10;
     let mut large = opened_from_disk(&context, "large.rs", &text);
     assert!(
-        testing::large_view(query::docs(&large)).is_some(),
+        query::docs(&large).large_shows(),
         "the file opens from its windows"
     );
     for _ in 0..20 {
@@ -714,9 +742,11 @@ fn a_large_document_shows_no_line_numbers() {
         let cmds = step::update(&mut large, Msg::Key(key), clock::now());
         perform_all(&mut large, &context, cmds);
     }
+    let rows = screen(&mut large);
     assert!(
         text_with_no_number(&mut large)
-            && testing::large_view(query::docs(&large)).is_some_and(|view| view.top() > 400),
+            && rows.iter().any(|row| row.contains("fn gamma()"))
+            && !rows.iter().any(|row| row.contains("fn alpha()")),
         "past the head window: {:?}",
         screen(&mut large)
     );

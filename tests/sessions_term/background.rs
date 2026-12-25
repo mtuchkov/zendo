@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, info};
-use zendo::core::docs::editor;
+use zendo::core::docs;
 use zendo::core::shared::procs::Proc;
 use zendo::core::shared::session::Command;
 use zendo::core::{agent, app as core_app};
@@ -479,7 +479,7 @@ async fn busy_everywhere(name: &str, secs: &str) -> (PathBuf, PathBuf, App) {
     a.focus_on(Focus::Note);
     draw(&mut a, 160, 40);
     key(&mut a, KeyCode::Char('i'));
-    a.editor(editor::Msg::Cursor { row: 4, col: 14 });
+    a.editor(docs::Msg::editor_cursor(4, 14));
     typ(&mut a, " unsaved");
     assert!(
         query::agent(&a)
@@ -509,11 +509,7 @@ async fn the_quit_with_unsaved_text_a_process_and_a_turn_keeps_every_text() {
     said.extend(query::status(&a).view().said);
     fs::write(&go, "").unwrap();
     until(&mut a, "the edit of the agent in the editor", |a| {
-        query::docs(a)
-            .writer()
-            .editor()
-            .text()
-            .contains("- WHEN the mock agent")
+        query::docs(a).edit_text().contains("- WHEN the mock agent")
     })
     .await;
     let quits = (0..3).take_while(|_| {

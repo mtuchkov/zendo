@@ -3,9 +3,11 @@
 //! function answers with the message of its owner only (COMP-6, ADR 0043); `perform` wraps it.
 use super::perform_files as files;
 use crate::core::docs;
-use crate::core::docs::{
-    editor as core_editor, find as core_find, library as core_library, tabs, tree as core_tree,
-};
+use crate::core::shared::editor_io;
+use crate::core::shared::find_io;
+use crate::core::shared::library_io;
+use crate::core::shared::tabs_io;
+use crate::core::shared::tree_io;
 use crate::docs::tree as docs_tree;
 use crate::docs::{disk as docs_disk, notes};
 use crate::runtime::platform::clipboard;
@@ -27,7 +29,7 @@ pub(in crate::runtime) fn docs_group(command: docs::Cmd, context: &Context) -> V
         docs::Cmd::Conflicts(r) => vec![super::perform_backup::reconcile(context, r).into()],
         docs::Cmd::Tabs {
             session,
-            ask: tabs::Cmd::Whose { ticket, files },
+            ask: tabs_io::Cmd::Whose { ticket, files },
         } => vec![super::tab_whose::perform(session, ticket, files, context.global_ignore).into()],
         docs::Cmd::Writes(write) => files::write_note(context, write)
             .into_iter()
@@ -44,14 +46,16 @@ pub(in crate::runtime) fn docs_group(command: docs::Cmd, context: &Context) -> V
         docs::Cmd::Large(command) => {
             vec![super::range_read::perform(command, &context.locks).into()]
         }
+        docs::Cmd::Base(command) => vec![super::tree_git_base::perform(command).into()],
+        docs::Cmd::Link(ask) => vec![super::perform_link::link_open(ask, context).into()],
     }
 }
 
 /// A command of the library of documents: a load, an open, the folders of a question, a look at the
 /// disk, the hashes of files and of a note, the changes of a worktree. The program gives a look to
 /// its source (`Executor::run`); the driver of the tests, which has no source thread, does it here.
-fn library(ask: core_library::Cmd, context: &Context) -> core_library::News {
-    use crate::core::docs::library::{Cmd as Ask, News};
+fn library(ask: library_io::Cmd, context: &Context) -> library_io::News {
+    use crate::core::shared::library_io::{Cmd as Ask, News};
     use crate::docs::disk;
     match ask {
         Ask::LoadNotes {
@@ -117,30 +121,28 @@ fn library(ask: core_library::Cmd, context: &Context) -> core_library::News {
 /// A command of the file tree: the read of `project-structure.toml`, or a scan. The program gives a
 /// scan to the source of the tree (`Executor::run`); the driver of the tests, which has no source
 /// thread, does it here.
-fn tree(ask: core_tree::Cmd) -> core_tree::News {
+fn tree(ask: tree_io::Cmd) -> tree_io::News {
     match ask {
-        core_tree::Cmd::LoadStructure { root } => {
-            core_tree::News::Structure(Box::new(docs_disk::load_structure(&root)))
+        tree_io::Cmd::LoadStructure { root } => {
+            tree_io::News::Structure(Box::new(docs_disk::load_structure(&root)))
         }
-        core_tree::Cmd::ScanTree(scan) => {
-            core_tree::News::Scanned(Box::new(tree_git::perform(scan)))
-        }
+        tree_io::Cmd::ScanTree(scan) => tree_io::News::Scanned(Box::new(tree_git::perform(scan))),
     }
 }
 
 /// A command of the find panel: the titles of files and the file of its preview, in the news of the
 /// find panel (COMP-6); the service of the worker took each command of the worker before
 /// (`Services::take`, ADR 0017).
-fn find(ask: core_find::Cmd, context: &Context) -> Option<core_find::News> {
+fn find(ask: find_io::Cmd, context: &Context) -> Option<find_io::News> {
     match ask {
-        core_find::Cmd::Worker(_) => None,
-        core_find::Cmd::Titles { paths } => Some(core_find::News::Titles(
+        find_io::Cmd::Worker(_) => None,
+        find_io::Cmd::Titles { paths } => Some(find_io::News::Titles(
             paths
                 .into_iter()
                 .map(|path| file_meta(&context.locks, path))
                 .collect(),
         )),
-        core_find::Cmd::Preview {
+        find_io::Cmd::Preview {
             ticket,
             path,
             line,
@@ -158,9 +160,9 @@ fn find(ask: core_find::Cmd, context: &Context) -> Option<core_find::News> {
 
 /// A command of the editor: the room for the text of a save, made off the loop, in the news of the
 /// editor (BUDGET-1).
-fn editor(ask: core_editor::Cmd) -> core_editor::News {
-    let core_editor::Cmd::Spare { bytes } = ask;
-    core_editor::News::Spare(shared::spare(bytes))
+fn editor(ask: editor_io::Cmd) -> editor_io::News {
+    let editor_io::Cmd::Spare { bytes } = ask;
+    editor_io::News::Spare(shared::spare(bytes))
 }
 
 /// The read of the input of a recap of the first file of `candidates` that needs one, from the

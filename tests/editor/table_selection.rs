@@ -5,9 +5,10 @@ use common::{app, draw, key, repo};
 use std::fs;
 use std::time::Duration;
 use zendo::core::app::Focus;
+use zendo::core::app::fit;
 use zendo::core::app::query;
-use zendo::core::docs::editor;
-use zendo::core::docs::editor::read;
+use zendo::core::docs;
+use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver;
 
@@ -38,16 +39,16 @@ fn the_keys_of_read_mode_select_in_a_column() {
     let root = repo("table-keys", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let row = common::shown(&a, editor::Pass::Front)
+    let row = common::shown(&a, read_place::Pass::Front)
         .text
         .iter()
         .position(|r| r.contains("keep it"))
         .expect("the table row");
-    let col = common::shown(&a, editor::Pass::Front).text[row]
+    let col = common::shown(&a, read_place::Pass::Front).text[row]
         .chars()
         .position(|c| c == 'k')
         .unwrap();
-    a.reader(read::Msg::Place { row, col });
+    a.reader(docs::Msg::read_place(row, col));
     key(&mut a, KeyCode::Char('v'));
     key(&mut a, KeyCode::Char('j'));
     key(&mut a, KeyCode::Char('j'));
@@ -118,16 +119,16 @@ fn the_keys_stop_at_the_edge_of_a_cell_and_two_quick_presses_go_on() {
     let root = repo("table-soft", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let row = common::shown(&a, editor::Pass::Front)
+    let row = common::shown(&a, read_place::Pass::Front)
         .text
         .iter()
         .position(|r| r.contains("keep it"))
         .expect("the table row");
-    let col = common::shown(&a, editor::Pass::Front).text[row]
+    let col = common::shown(&a, read_place::Pass::Front).text[row]
         .chars()
         .position(|c| c == 'N')
         .unwrap();
-    a.reader(read::Msg::Place { row, col });
+    a.reader(docs::Msg::read_place(row, col));
     key(&mut a, KeyCode::Char('v'));
     // The presses of a held key come at one time on the clock of the driver: each one stops again.
     let held = a.now().instant;
@@ -136,15 +137,12 @@ fn the_keys_stop_at_the_edge_of_a_cell_and_two_quick_presses_go_on() {
         key(&mut a, KeyCode::Char('l'));
     }
     let one = query::docs(&a)
-        .writer()
-        .reader()
-        .table(&common::shown(&a, editor::Pass::Front).text)
-        .expect("a selection in the table")
-        .cols;
-    let row = common::shown(&a, editor::Pass::Front).text[query::docs(&a).writer().reader().row()]
-        .clone();
+        .read_table_cols(fit::shown_key(&a, read_place::Pass::Front))
+        .expect("a selection in the table");
+    let row =
+        common::shown(&a, read_place::Pass::Front).text[query::docs(&a).read_cursor().0].clone();
     assert_eq!(
-        row.chars().nth(query::docs(&a).writer().reader().col() + 1),
+        row.chars().nth(query::docs(&a).read_cursor().1 + 1),
         Some('│'),
         "the cursor stops before the line: {row}"
     );
@@ -153,11 +151,8 @@ fn the_keys_stop_at_the_edge_of_a_cell_and_two_quick_presses_go_on() {
     a.input_at(held + Duration::from_millis(150));
     key(&mut a, KeyCode::Char('l'));
     let two = query::docs(&a)
-        .writer()
-        .reader()
-        .table(&common::shown(&a, editor::Pass::Front).text)
-        .expect("a selection in the table")
-        .cols;
+        .read_table_cols(fit::shown_key(&a, read_place::Pass::Front))
+        .expect("a selection in the table");
     assert!(
         two.unwrap().1 > one.unwrap().1,
         "the next column: {one:?} {two:?}"

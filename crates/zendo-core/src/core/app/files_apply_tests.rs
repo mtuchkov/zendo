@@ -6,12 +6,20 @@ use crate::core::app::SafeCmd;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::{BaseHash, files, files_apply, info, library_said, step, version, worktree};
-use crate::core::docs::find::WorkerCmd;
-use crate::core::docs::{conflicts, editor, find, library, work, writes};
 use crate::core::shared::Ticket;
+use crate::core::shared::edit_mode;
+use crate::core::shared::editor_io;
+use crate::core::shared::file_op;
+use crate::core::shared::find_io;
+use crate::core::shared::find_io::WorkerCmd;
+use crate::core::shared::library_io;
+use crate::core::shared::library_io::Out as LibraryOut;
 use crate::core::shared::note::Note;
+use crate::core::shared::read_place;
 use crate::core::shared::state;
 use crate::core::shared::tree;
+use crate::core::shared::work_io;
+use crate::core::shared::writes_io;
 use crate::core::times;
 use crate::core::{app, docs, shared as core_shared, ui};
 use crate::keys;
@@ -19,6 +27,7 @@ use crate::keys::Pane;
 use crate::text::decor::Decor;
 use crate::text::editor::SPARE_FROM;
 use crate::text::shared as text_shared;
+use std::collections::BTreeSet;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 use std::{mem, path};
@@ -26,7 +35,7 @@ use zendo_test_support::testing;
 use zendo_test_support::testing::screen::test_terminal;
 
 /// The runtime tells the writes `news`: the root gives it to the docs group, as `step` does.
-fn told(app: &mut App, cmds: &mut Commands, news: writes::News) {
+fn told(app: &mut App, cmds: &mut Commands, news: writes_io::News) {
     files::writes_news(app, cmds, docs::News::Writes(news));
 }
 
@@ -37,13 +46,44 @@ fn note_written(
     path: PathBuf,
     result: Result<text_shared::Shared, String>,
 ) {
-    told(app, cmds, writes::News::Written { path, result });
+    told(app, cmds, writes_io::News::Written { path, result });
+}
+
+/// The notes that the Notes view of the tree shows, as the screen draws them (FILES-69): the notes
+/// that the library holds.
+fn listed(app: &mut App) -> Vec<PathBuf> {
+    let mut cmds = app::Commands::default();
+    super::super::tree::show_tree_view(app, &mut cmds, tree::View::Notes);
+    drop(step::finish(app, cmds));
+    let view = app.docs.tree_view();
+    let files = view.rows.iter().filter(|row| row.kind == tree::Kind::File);
+    files.map(|row| app.cfg.root.join(&row.rel)).collect()
+}
+
+/// The files whose write runs, in no order.
+fn running(app: &App) -> BTreeSet<PathBuf> {
+    app.docs.writes_running().into_iter().collect()
+}
+
+/// The texts whose write failed, as a quit writes them once more (WRITE-7, S76-12).
+fn again_at_quit(app: &mut App) -> Vec<(PathBuf, String)> {
+    let mut cmds = app::Commands::default();
+    docs_msg(app, &mut cmds, docs::Msg::Quit);
+    let writes = step::finish(app, cmds)
+        .into_iter()
+        .filter_map(|command| match command {
+            Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, body, .. })) => {
+                Some((path, body.to_string()))
+            }
+            _ => None,
+        });
+    writes.collect()
 }
 
 /// The ticket of the load of the notes among `commands`.
 fn load_in(commands: &[Cmd]) -> Option<Ticket> {
     commands.iter().find_map(|command| match command {
-        Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) => Some(*ticket),
+        Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { ticket, .. })) => Some(*ticket),
         _ => None,
     })
 }
@@ -83,7 +123,7 @@ fn a_load_from_before_a_move_does_not_bring_the_old_name_back() {
         .position(|command| {
             matches!(
                 command,
-                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
             )
         })
         .expect("a load after the move");
@@ -96,10 +136,9 @@ fn a_load_from_before_a_move_does_not_bring_the_old_name_back() {
         &[],
         Vec::new(),
     );
-    let paths: Vec<&PathBuf> = app.docs.files().notes().iter().map(|n| &n.path).collect();
     assert_eq!(
-        paths,
-        vec![&new],
+        listed(&mut app),
+        [new],
         "the answer from before the move changes nothing"
     );
 }
@@ -166,7 +205,7 @@ fn a_placed_note_is_news_of_the_writes_that_the_root_follows() {
         PathBuf::from("/r/docs/notes/2026-11-20-a.md"),
         PathBuf::from("/r/docs/notes/2026-11-20-a-2.md"),
     );
-    let placed = writes::News::Placed {
+    let placed = writes_io::News::Placed {
         asked: asked.clone(),
         at,
     };
@@ -226,12 +265,12 @@ fn a_refused_move_goes_back() {
     super::docs_msg(
         &mut app,
         &mut cmds,
-        docs::Msg::Work(work::Msg::StartVisit(Some(old.clone()))),
+        docs::Msg::work_start_visit(Some(old.clone())),
     );
     files::write_doc(&mut app, &mut cmds, old.clone(), "# A\n\nmine\n".into());
     super::move_file(&mut app, &mut cmds, &old, &new);
     assert!(
-        app.docs.files().notes().iter().any(|n| n.path == new),
+        listed(&mut app).contains(&new),
         "the model has the new name at once"
     );
     super::file_done(
@@ -244,17 +283,15 @@ fn a_refused_move_goes_back() {
         },
         Err(Refusal::Failed("disk full".into())),
     );
-    assert!(
-        app.docs.files().notes().iter().any(|n| n.path == old)
-            && !app.docs.files().notes().iter().any(|n| n.path == new)
-    );
+    let listed = listed(&mut app);
+    assert!(listed.contains(&old) && !listed.contains(&new));
     assert_eq!(
         app.docs.work().visit_path(),
         Some(old.as_path()),
         "the visit has the old name"
     );
     assert!(
-        app.docs.writes().waits(&old) && !app.docs.writes().waits(&new),
+        running(&app) == [old.clone()].into(),
         "the write that waits keeps the old name"
     );
     let flash = app.status.view().said.unwrap_or_default();
@@ -275,21 +312,18 @@ fn a_refused_move_leaves_the_writes_of_the_target() {
     super::docs_msg(
         &mut app,
         &mut cmds,
-        docs::Msg::Editor(editor::Msg::StartOn {
-            text: "a".into(),
-            path: old.clone(),
-        }),
+        docs::Msg::editor_start_on("a".into(), old.clone()),
     );
     files::write_doc(&mut app, &mut cmds, new.clone(), "# B\n".into());
     files::write_doc(&mut app, &mut cmds, old.clone(), "# A\n".into());
     super::move_file(&mut app, &mut cmds, &old, &new);
     assert_eq!(
-        app.docs.writer().path(),
+        app.docs.edit_path(),
         Some(&old),
         "the editor waits for the answer of the move"
     );
     assert!(
-        app.docs.writes().waits(&old),
+        running(&app) == [old.clone(), new.clone()].into(),
         "the write of the old name waits under it"
     );
     super::file_done(
@@ -302,11 +336,8 @@ fn a_refused_move_leaves_the_writes_of_the_target() {
         },
         Err(Refusal::Exists),
     );
-    assert!(
-        app.docs.writes().waits(&new) && app.docs.writes().waits(&old),
-        "each write keeps its file"
-    );
-    assert_eq!(app.docs.writer().path(), Some(&old));
+    assert!(running(&app).len() == 2, "each write keeps its file");
+    assert_eq!(app.docs.edit_path(), Some(&old));
 }
 
 #[test]
@@ -316,13 +347,9 @@ fn a_file_whose_backup_waits_takes_no_move_and_no_delete() {
     let mut app = tests::app();
     let mut cmds = app::Commands::default();
     let path = PathBuf::from("/r/docs/notes/2026-11-20-a.md");
-    let keep = conflicts::Msg::Keep {
-        path: path.clone(),
-        text: "# A\n".into(),
-        chosen: false,
-    };
+    let keep = docs::Msg::backup_keep(path.clone(), "# A\n".into(), false);
     app.now.local = app_time();
-    docs_msg(&mut app, &mut cmds, docs::Msg::Conflicts(keep));
+    docs_msg(&mut app, &mut cmds, keep);
     drop(step::finish(&mut app, mem::take(&mut cmds)));
     super::move_file(
         &mut app,
@@ -333,7 +360,7 @@ fn a_file_whose_backup_waits_takes_no_move_and_no_delete() {
     library_said::library_said(
         &mut app,
         &mut cmds,
-        library::Out::File(FileOp::Delete { path: path.clone() }),
+        LibraryOut::File(FileOp::Delete { path: path.clone() }),
     );
     let commands = step::finish(&mut app, mem::take(&mut cmds));
     assert!(
@@ -393,19 +420,11 @@ fn a_load_that_starts_after_a_look_takes_its_change() {
     let mut cmds = app::Commands::default();
     files::reload(&mut app, &mut cmds);
     let first = load_in(&step::finish(&mut app, mem::take(&mut cmds))).expect("L1");
-    let files = |msg| docs::Msg::Library(msg);
-    files_apply::docs_msg(&mut app, &mut cmds, files(library::Msg::ReloadSoon));
+    files_apply::docs_msg(&mut app, &mut cmds, docs::Msg::library_reload_soon());
     files::reload(&mut app, &mut cmds);
     let second = load_in(&step::finish(&mut app, mem::take(&mut cmds))).expect("L2");
     let loaded = |ticket| {
-        files(library::Msg::Loaded {
-            ticket,
-            notes: Vec::new(),
-            gone: Vec::new(),
-            waiting: Vec::new(),
-            busy: Vec::new(),
-            held: None,
-        })
+        docs::Msg::library_loaded(ticket, Vec::new(), Vec::new(), Vec::new(), Vec::new(), None)
     };
     files_apply::docs_msg(&mut app, &mut cmds, loaded(first));
     files_apply::docs_msg(&mut app, &mut cmds, loaded(second));
@@ -421,8 +440,7 @@ fn a_failed_load_takes_the_next_one_that_a_look_asked() {
     let mut cmds = app::Commands::default();
     files::reload(&mut app, &mut cmds);
     let first = load_in(&step::finish(&mut app, mem::take(&mut cmds))).expect("L1");
-    let files = |msg| docs::Msg::Library(msg);
-    files_apply::docs_msg(&mut app, &mut cmds, files(library::Msg::ReloadSoon));
+    files_apply::docs_msg(&mut app, &mut cmds, docs::Msg::library_reload_soon());
     assert!(
         load_in(&step::finish(&mut app, mem::take(&mut cmds))).is_none(),
         "the look waits for the load"
@@ -430,10 +448,7 @@ fn a_failed_load_takes_the_next_one_that_a_look_asked() {
     files_apply::docs_msg(
         &mut app,
         &mut cmds,
-        files(library::Msg::LoadFailed {
-            ticket: first,
-            error: "no disk".into(),
-        }),
+        docs::Msg::library_load_failed(first, "no disk".into()),
     );
     assert!(
         load_in(&step::finish(&mut app, mem::take(&mut cmds))).is_some(),
@@ -531,13 +546,13 @@ fn the_write_of_a_merge_keeps_its_load() {
     told(
         &mut app,
         &mut cmds,
-        writes::News::Outside {
+        writes_io::News::Outside {
             path: path.clone(),
             disk: "a\nb\nc theirs\n".into(),
         },
     );
     let merged = step::finish(&mut app, mem::take(&mut cmds));
-    assert!(merged.iter().any(|c| matches!(c, Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { body, .. })) if body == "a mine\nb\nc theirs\n")), "{merged:?}");
+    assert!(merged.iter().any(|c| matches!(c, Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { body, .. })) if body == "a mine\nb\nc theirs\n")), "{merged:?}");
     note_written(
         &mut app,
         &mut cmds,
@@ -594,11 +609,11 @@ fn a_move_that_the_core_asks_for_takes_its_failed_write() {
     drop(step::finish(&mut app, mem::take(&mut cmds)));
     let at = times::now();
     let answers = [
-        Msg::docs(writes::News::Written {
+        Msg::docs(writes_io::News::Written {
             path: old.clone(),
             result: Err("2026-11-20-a.md: no room".into()),
         }),
-        Msg::docs(writes::News::Ended {
+        Msg::docs(writes_io::News::Ended {
             path: old.clone(),
             done: 1,
         }),
@@ -614,14 +629,8 @@ fn a_move_that_the_core_asks_for_takes_its_failed_write() {
     answers
         .into_iter()
         .for_each(|msg| drop(step::update(&mut app, msg, at)));
-    let unsaved: Vec<(PathBuf, String)> = app
-        .docs
-        .writes()
-        .unsaved()
-        .map(|(path, text, _)| (path.clone(), text.to_string()))
-        .collect();
     assert_eq!(
-        unsaved,
+        again_at_quit(&mut app),
         [(new, "# Title\n".to_string())],
         "the text that waits is under the new name"
     );
@@ -656,7 +665,7 @@ fn a_save_while_a_move_waits_has_the_base_of_the_moved_note() {
     let base = commands
         .iter()
         .find_map(|command| {
-            if let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { base, .. })) = command {
+            if let Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { base, .. })) = command {
                 Some(base.clone())
             } else {
                 None
@@ -668,10 +677,9 @@ fn a_save_while_a_move_waits_has_the_base_of_the_moved_note() {
         Some(BaseHash::of("# A\n")),
         "the base is the note that moved"
     );
-    let paths: Vec<&PathBuf> = app.docs.files().notes().iter().map(|n| &n.path).collect();
     assert_eq!(
-        paths,
-        vec![&new],
+        listed(&mut app),
+        [new],
         "the library has the note under its new name only"
     );
 }
@@ -716,7 +724,7 @@ fn a_save_after_a_refused_move_has_the_base_of_the_note() {
     let base = commands
         .iter()
         .find_map(|command| {
-            if let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { base, .. })) = command {
+            if let Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { base, .. })) = command {
                 Some(base.clone())
             } else {
                 None
@@ -751,7 +759,7 @@ fn the_editor_follows_a_move_that_the_core_asks_for() {
     super::move_file(&mut app, &mut cmds, &old, &new);
     drop(step::finish(&mut app, mem::take(&mut cmds)));
     assert_eq!(
-        app.docs.writer().path(),
+        app.docs.edit_path(),
         Some(&old),
         "the editor holds the old name while the move waits"
     );
@@ -765,7 +773,7 @@ fn the_editor_follows_a_move_that_the_core_asks_for() {
     };
     drop(step::update(&mut app, done, times::now()));
     assert_eq!(
-        app.docs.writer().path(),
+        app.docs.edit_path(),
         Some(&new),
         "the editor holds the new name"
     );
@@ -775,7 +783,7 @@ fn the_editor_follows_a_move_that_the_core_asks_for() {
     let base = commands
         .iter()
         .find_map(|command| {
-            if let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { base, .. })) = command {
+            if let Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { base, .. })) = command {
                 Some(base.clone())
             } else {
                 None
@@ -809,7 +817,7 @@ fn base_of_save(app: &mut App, cmds: &mut app::Commands, path: &Path) -> Option<
     commands
         .iter()
         .find_map(|command| {
-            if let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { base, .. })) = command {
+            if let Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { base, .. })) = command {
                 Some(base.clone())
             } else {
                 None
@@ -836,7 +844,7 @@ fn a_second_move_while_the_first_waits_keeps_the_base() {
     assert!(
         !asked.iter().any(|command| matches!(
             command,
-            Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { .. }))
+            Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { .. }))
         )),
         "the save waits for the held move"
     );
@@ -853,7 +861,8 @@ fn a_second_move_while_the_first_waits_keeps_the_base() {
     let base = went
         .iter()
         .find_map(|command| {
-            if let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, base, .. })) = command {
+            if let Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, base, .. })) = command
+            {
                 Some((path.clone(), base.clone()))
             } else {
                 None
@@ -1038,7 +1047,7 @@ fn a_delete_of_a_note_whose_move_waits_waits_for_it() {
         library_said::library_said(
             app,
             &mut cmds,
-            library::Out::File(FileOp::Delete { path: c.clone() }),
+            LibraryOut::File(FileOp::Delete { path: c.clone() }),
         );
         step::finish(app, cmds)
             .iter()
@@ -1078,7 +1087,7 @@ fn moving_twice(a: &Path, b: &Path, c: &Path) -> App {
 /// The tree asks for `op`: whether it goes to the runtime.
 fn goes(app: &mut App, op: FileOp) -> bool {
     let mut cmds = app::Commands::default();
-    library_said::library_said(app, &mut cmds, library::Out::File(op));
+    library_said::library_said(app, &mut cmds, LibraryOut::File(op));
     step::finish(app, cmds)
         .iter()
         .any(|cmd| matches!(cmd, Cmd::File(_)))
@@ -1316,25 +1325,18 @@ fn a_title_move_asked_before_the_answer_of_a_folder_rename_follows_the_folder() 
         times::now(),
     ));
     assert_eq!(
-        app.docs.writer().path(),
+        app.docs.edit_path(),
         Some(&at("g/a.md")),
         "the editor follows the folder"
     );
-    let paths: Vec<PathBuf> = app
-        .docs
-        .files()
-        .notes()
-        .iter()
-        .map(|n| n.path.clone())
-        .collect();
     assert_eq!(
-        paths,
+        listed(&mut app),
         [at("g/b.md")],
         "the library has the note in the new folder"
     );
     let said = step::update(&mut app, done("f/a.md", "f/b.md", None), times::now());
     assert_eq!(
-        app.docs.writer().path(),
+        app.docs.edit_path(),
         Some(&at("g/b.md")),
         "the editor follows the title move"
     );
@@ -1367,7 +1369,7 @@ fn the_open_document_follows_a_renamed_folder() {
     };
     drop(step::update(&mut app, done, times::now()));
     assert_eq!(
-        app.docs.writer().path(),
+        app.docs.edit_path(),
         Some(&at("g/a.md")),
         "the editor follows the folder"
     );
@@ -1601,7 +1603,15 @@ fn last_row(app: &mut App, width: u16) -> String {
     step::update(app, Msg::Resize { width, height: 30 }, at);
     let mut terminal = test_terminal(width, 30);
     terminal
-        .draw(|f| drop(ui::draw(f, app, at, editor::Pass::Screen, Decor::none())))
+        .draw(|f| {
+            drop(ui::draw(
+                f,
+                app,
+                at,
+                read_place::Pass::Screen,
+                Decor::none(),
+            ))
+        })
         .expect("a draw");
     let buffer = terminal.backend().buffer().clone();
     (0..width)
@@ -1625,7 +1635,7 @@ fn an_open_under_a_renamed_folder_goes_on_under_the_new_name() {
             Some(&at(now)),
             "the open follows the move of {old}"
         );
-        assert!(said.iter().any(|cmd| matches!(cmd, Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { path, .. })) if *path == at(now))), "{said:?}");
+        assert!(said.iter().any(|cmd| matches!(cmd, Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument { path, .. })) if *path == at(now))), "{said:?}");
         // B4B-283, B4B-285: the open keeps its place, its write mode and its start.
         assert_eq!(
             app.docs.library_view().place,
@@ -1633,7 +1643,7 @@ fn an_open_under_a_renamed_folder_goes_on_under_the_new_name() {
             "the place of the open"
         );
         assert!(
-            app.docs.files().writes_when_open(),
+            app.docs.writes_when_open(),
             "write mode starts when it shows"
         );
         assert_eq!(
@@ -1655,9 +1665,7 @@ fn app_start() -> Instant {
 fn open_then_move(app: &mut App, (open, old, target): (&Path, &Path, &Path)) -> Vec<Cmd> {
     let mut cmds = app::Commands::default();
     if app.docs.library_view().opening.is_none() {
-        let open = docs::Msg::Library(library::Msg::Open {
-            path: open.to_path_buf(),
-        });
+        let open = docs::Msg::library_open(open.to_path_buf());
         let at = core_shared::At {
             instant: app_start(),
             ..app.now
@@ -1669,13 +1677,9 @@ fn open_then_move(app: &mut App, (open, old, target): (&Path, &Path, &Path)) -> 
         super::docs_msg(
             app,
             &mut cmds,
-            docs::Msg::Library(library::Msg::WhenOpen(core_shared::Place::Line(7))),
+            docs::Msg::library_when_open(core_shared::Place::Line(7)),
         );
-        super::docs_msg(
-            app,
-            &mut cmds,
-            docs::Msg::Library(library::Msg::WriteWhenOpen),
-        );
+        super::docs_msg(app, &mut cmds, docs::Msg::library_write_when_open());
         drop(step::finish(app, cmds));
     }
     assert!(app.docs.library_view().opening.is_some(), "the open waits");
@@ -1703,7 +1707,8 @@ fn a_late_refusal_of_an_earlier_open_says_nothing() {
     let first = step::finish(&mut app, mem::take(&mut cmds))
         .iter()
         .find_map(|cmd| {
-            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, .. })) = cmd {
+            if let Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument { ticket, .. })) = cmd
+            {
                 Some(*ticket)
             } else {
                 None
@@ -1725,7 +1730,7 @@ fn a_late_refusal_of_an_earlier_open_says_nothing() {
     files::library_news(
         &mut app,
         &mut cmds,
-        library::News::Opened {
+        library_io::News::Opened {
             ticket: first,
             path: at("f/b.md"),
             read: None,
@@ -1757,7 +1762,7 @@ fn the_note_of_a_spec_task_follows_a_renamed_folder() {
     super::docs_msg(
         &mut app,
         &mut cmds,
-        docs::Msg::Library(library::Msg::KeepAsIs(at("f/a.md"))),
+        docs::Msg::library_keep_as_is(at("f/a.md")),
     );
     let done = Msg::FileDone {
         op: FileOp::Move {
@@ -1786,7 +1791,7 @@ fn the_note_of_a_spec_task_that_opens_follows_its_rename() {
     super::docs_msg(
         &mut app,
         &mut cmds,
-        docs::Msg::Library(library::Msg::KeepAsIs(at("f/b.md"))),
+        docs::Msg::library_keep_as_is(at("f/b.md")),
     );
     files::open_file(&mut app, &mut cmds, at("f/b.md"));
     drop(step::finish(&mut app, mem::take(&mut cmds)));
@@ -1816,7 +1821,7 @@ fn the_note_of_a_spec_task_that_opens_follows_its_rename() {
 /// The question that the tree act `act` opens, with the field set to `typed` and the cursor
 /// `left` chars before its end; then the tree moves `old` to `new`, from the root `/r`.
 fn question_then_move(
-    act: library::TreeAct,
+    act: file_op::TreeAct,
     (typed, left): (Option<&str>, usize),
     (old, new): (&str, &str),
 ) -> App {
@@ -1825,19 +1830,10 @@ fn question_then_move(
     app.cfg.root = PathBuf::from("/r");
     let at = String::new();
     let msg = match act {
-        library::TreeAct::New { folder } => library::Msg::NewFile {
-            folder,
-            works: false,
-            at,
-        },
-        library::TreeAct::File(rel, what) => library::Msg::FileAct {
-            rel,
-            what,
-            works: false,
-            at,
-        },
+        file_op::TreeAct::New { folder } => docs::Msg::library_new_file(folder, false, at),
+        file_op::TreeAct::File(rel, what) => docs::Msg::library_file_act(rel, what, false, at),
     };
-    super::docs_msg(&mut app, &mut cmds, docs::Msg::Library(msg));
+    super::docs_msg(&mut app, &mut cmds, msg);
     if let Some(typed) = typed {
         let now = app
             .docs
@@ -1858,10 +1854,7 @@ fn question_then_move(
     super::docs_msg(
         &mut app,
         &mut cmds,
-        docs::Msg::Library(library::Msg::PromptMoved {
-            old: old.into(),
-            new: new.into(),
-        }),
+        docs::Msg::library_prompt_moved(old.into(), new.into()),
     );
     drop(step::finish(&mut app, cmds));
     app
@@ -1881,7 +1874,7 @@ fn a_new_name_typed_as_the_moved_path_stays() {
     // FILES-13, FILES-16 (B4B-310): a new folder or file typed as the very path that the tree
     // moves names the place that the move frees: it stays; a path under a moved folder follows it,
     // with its end `/` (B4B-313).
-    use crate::core::docs::library::TreeAct;
+    use crate::core::shared::file_op::TreeAct;
     let cases = [
         (
             TreeAct::New { folder: true },
@@ -1924,7 +1917,7 @@ fn the_cursor_keeps_its_place_in_the_typed_path() {
     // after the folder when the tree renames it to `gg`; a key then goes there.
     use crate::keys::{KeyCode, KeyEvent};
     let mut app = question_then_move(
-        library::TreeAct::New { folder: false },
+        file_op::TreeAct::New { folder: false },
         (Some("docs/notes/f/n"), 2),
         ("docs/notes/f", "docs/notes/gg"),
     );
@@ -1937,7 +1930,7 @@ fn the_cursor_keeps_its_place_in_the_typed_path() {
     );
     // B4B-323: a cursor inside the moved part stays at its column, at most the end of the new part.
     let app = question_then_move(
-        library::TreeAct::New { folder: false },
+        file_op::TreeAct::New { folder: false },
         (Some("docs/notes/folder/n"), 4),
         ("docs/notes/folder", "docs/notes/f"),
     );
@@ -1950,7 +1943,7 @@ fn the_follow_of_a_typed_path_is_one_undo_step() {
     // takes it back first, then the typing.
     use crate::keys::{KeyEvent, KeyModifiers};
     let mut app = question_then_move(
-        library::TreeAct::New { folder: false },
+        file_op::TreeAct::New { folder: false },
         (Some("docs/notes/f/n"), 0),
         ("docs/notes/f", "docs/notes/g"),
     );
@@ -1980,7 +1973,8 @@ fn the_file_of_a_question_follows_a_move() {
     // FILES-13, FILES-16 (B4B-310, B4B-313): the rename question of `f/a.md` with its name not
     // changed follows the rename of the file, name and all, so `enter` moves nothing; the move
     // question of `f/a.md` to the folder `f` follows the rename of `docs/notes`.
-    use crate::core::docs::library::{TreeAct, prompt::FilePrompt};
+    use crate::core::shared::file_op::TreeAct;
+    use crate::core::shared::file_prompt::FilePrompt;
     let rename = question_then_move(
         TreeAct::File(Some("docs/notes/f/a.md".into()), 'r'),
         (None, 0),
@@ -2049,14 +2043,10 @@ fn a_command_of_the_editor_goes_in_the_order_of_the_root() {
     let mut app = tests::app();
     let mut cmds = app::Commands::default();
     let text = "a line of the note\n".repeat(SPARE_FROM / 19 + 1);
-    let outs = app.docs.update(
-        docs::Msg::Editor(editor::Msg::StartOn {
-            text,
-            path: "/r/a.md".into(),
-        }),
-        app.now,
-    );
-    let read = docs::Cmd::Work(work::Cmd::Read {
+    let outs = app
+        .docs
+        .update(docs::Msg::editor_start_on(text, "/r/a.md".into()), app.now);
+    let read = docs::Cmd::Work(work_io::Cmd::Read {
         rel: "a.md".into(),
         ticket: app::Latest::<()>::default().start().0,
         root: "/r".into(),
@@ -2071,7 +2061,7 @@ fn a_command_of_the_editor_goes_in_the_order_of_the_root() {
         cmds.root
     );
     assert!(
-        matches!(&cmds.files[..], [Cmd::Docs(docs::Cmd::Work(work::Cmd::Read { rel, .. }))] if rel == "a.md"),
+        matches!(&cmds.files[..], [Cmd::Docs(docs::Cmd::Work(work_io::Cmd::Read { rel, .. }))] if rel == "a.md"),
         "{:?}",
         cmds.files
     );
@@ -2083,11 +2073,11 @@ fn a_command_of_the_editor_goes_in_the_order_of_the_root() {
 fn a_command_in_the_out_of_the_editor_is_not_dropped() {
     let mut app = tests::app();
     let mut cmds = app::Commands::default();
-    let spare = editor::Cmd::Spare { bytes: 64 };
+    let spare = editor_io::Cmd::Spare { bytes: 64 };
     super::docs_said(
         &mut app,
         &mut cmds,
-        docs::Out::Editor(editor::Out::Do(spare.clone())),
+        docs::Out::Editor(editor_io::Out::Do(spare.clone())),
     );
     assert!(
         matches!(&cmds.root[..], [Cmd::Docs(docs::Cmd::Editor(c))] if *c == spare),
@@ -2103,7 +2093,7 @@ fn a_command_in_the_out_of_the_editor_is_not_dropped() {
 fn a_command_of_the_find_panel_goes_in_the_order_of_the_root() {
     let mut app = tests::app();
     let mut cmds = app::Commands::default();
-    let stop = find::Cmd::Worker(WorkerCmd::Stop { seq: 1 });
+    let stop = find_io::Cmd::Worker(WorkerCmd::Stop { seq: 1 });
     super::docs_said(&mut app, &mut cmds, docs::Out::Do(docs::Cmd::Find(stop)));
     assert!(
         matches!(&cmds.root[..], [Cmd::Docs(docs::Cmd::Find(_))]) && cmds.files.is_empty(),
@@ -2164,25 +2154,22 @@ fn an_edit_changes_the_text_and_its_version() {
     let mut app = tests::app();
     let at = times::now();
     let mut cmds = Commands::default();
-    let note = docs::Msg::Editor(editor::Msg::StartOn {
-        text: "# A\n\nText.".into(),
-        path: "/r/a.md".into(),
-    });
+    let note = docs::Msg::editor_start_on("# A\n\nText.".into(), "/r/a.md".into());
     files_apply::docs_msg(&mut app, &mut cmds, note);
     files_apply::docs_msg(
         &mut app,
         &mut cmds,
-        docs::Msg::Editor(editor::Msg::Mode(editor::Mode::Write)),
+        docs::Msg::editor_mode(edit_mode::Mode::Write),
     );
-    let before = query::docs(&app).writer().editor().version();
+    let before = query::docs(&app).edit_version();
     step::update(
         &mut app,
         Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)),
         at,
     );
     let (text, version) = (
-        query::docs(&app).writer().editor().text(),
-        query::docs(&app).writer().editor().version(),
+        query::docs(&app).edit_text(),
+        query::docs(&app).edit_version(),
     );
     assert!(
         text.contains('x') && version > before,
@@ -2190,13 +2177,21 @@ fn an_edit_changes_the_text_and_its_version() {
     );
     let mut term = test_terminal(100, 30);
     for _ in 0..2 {
-        term.draw(|f| drop(ui::draw(f, &app, at, editor::Pass::Screen, Decor::none())))
-            .unwrap();
+        term.draw(|f| {
+            drop(ui::draw(
+                f,
+                &app,
+                at,
+                read_place::Pass::Screen,
+                Decor::none(),
+            ))
+        })
+        .unwrap();
     }
     assert_eq!(
         (
-            query::docs(&app).writer().editor().text(),
-            query::docs(&app).writer().editor().version()
+            query::docs(&app).edit_text(),
+            query::docs(&app).edit_version()
         ),
         (text, version),
         "the draws change nothing"

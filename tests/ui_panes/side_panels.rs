@@ -7,8 +7,8 @@ use std::fs;
 use std::path::PathBuf;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Msg};
-use zendo::core::docs::editor;
 use zendo::core::docs::{PlainMsg, WorkPlain};
+use zendo::core::shared::read_place;
 use zendo::core::ui::{Base, Body, layout};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
@@ -18,7 +18,7 @@ const A: &str = "docs/notes/2026-11-30-a.md";
 
 /// The panes of the screen left to right, and the area of the theme picker.
 fn screen(a: &mut App) -> (Vec<Focus>, Option<Rect>) {
-    let Base::Rows(rows) = layout(a, editor::Pass::Front).base else {
+    let Base::Rows(rows) = layout(a, read_place::Pass::Front).base else {
         panic!("not the rows")
     };
     let Body::Panes(panes) = rows.body;
@@ -92,7 +92,7 @@ async fn the_theme_picker_is_a_side_panel() {
     let (panes, themes) = screen(&mut a);
     assert_eq!(panes, [Focus::Note], "the chat gives its place");
     let (note, themes) = (
-        layout(&a, editor::Pass::Front)
+        layout(&a, read_place::Pass::Front)
             .note_area()
             .expect("the note"),
         themes.expect("the picker"),
@@ -232,7 +232,7 @@ async fn side_panels_with_no_width_of_the_user_all_show() {
 
 /// The panes of the screen with their widths, left to right.
 fn widths(a: &mut App) -> Vec<(Focus, u16)> {
-    let Base::Rows(rows) = layout(a, editor::Pass::Front).base else {
+    let Base::Rows(rows) = layout(a, read_place::Pass::Front).base else {
         panic!("not the rows")
     };
     let Body::Panes(panes) = rows.body;

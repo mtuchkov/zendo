@@ -8,7 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, info};
-use zendo::core::docs::tree as core_tree;
+use zendo::core::docs;
 use zendo::core::shared::tree::View;
 use zendo::keys::KeyCode;
 
@@ -26,11 +26,11 @@ fn the_text_view_opens_a_code_file_with_its_colors() {
     let mut a = app(&root);
     a.toggle_tree();
     a.focus_on(Focus::Tree);
-    a.tree(core_tree::Msg::ShowView(View::Text));
+    a.tree(docs::Msg::tree_show_view(View::Text));
 
     a.settle();
     draw(&mut a, 140, 30);
-    a.tree(core_tree::Msg::Reveal(PathBuf::from(Path::new(
+    a.tree(docs::Msg::tree_reveal(PathBuf::from(Path::new(
         "src/main.rs",
     ))));
     key(&mut a, KeyCode::Enter);
@@ -129,10 +129,10 @@ fn the_extensions_have_the_colors_of_the_theme() {
     a.toggle_tree();
     a.focus_on(Focus::Tree);
     // As a click on its letter: `v` would dim the tree under its hint (FILES-74).
-    a.tree(core_tree::Msg::ShowView(View::Text));
+    a.tree(docs::Msg::tree_show_view(View::Text));
 
     a.settle();
-    a.tree(core_tree::Msg::Reveal(PathBuf::from(Path::new(
+    a.tree(docs::Msg::tree_reveal(PathBuf::from(Path::new(
         "src/main.rs",
     ))));
     let mut term = Terminal::new(TestBackend::new(140, 30)).unwrap();

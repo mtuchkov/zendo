@@ -3,38 +3,15 @@
 //! Only the tests build them; from step C5 they are behind the feature `testing` of the core crate,
 //! which only a dev-dependency turns on.
 use super::{App, At, Cmd, Commands, Pass, files_apply, fit, library, step};
-use crate::core::docs::large::{Large, LargeDocs, View};
 use crate::core::docs::{self, Docs};
 use crate::core::shared::FileOp;
-use crate::core::shared::note::Note;
 use crate::core::ui::WritePlan;
 use std::path::{Path, PathBuf};
 
-/// The large documents whose views open with windows of the margin `margin`: the tests keep their
-/// windows small.
-pub fn large_docs(margin: usize) -> LargeDocs {
-    LargeDocs::with_margin(margin)
-}
-
-/// The owner of the document `doc` of `docs`.
-pub fn large(docs: &LargeDocs, doc: u64) -> Option<&Large> {
-    docs.get(doc)
-}
-
-/// The large documents of `docs`, which a test reads after a read or a save.
-pub fn large_docs_of(docs: &Docs) -> &LargeDocs {
-    docs.large()
-}
-
-/// The read view of the large document that the note pane of `docs` shows, while it is the
-/// current document.
-pub fn large_view(docs: &Docs) -> Option<&View> {
-    docs.large_view()
-}
-
-/// The notes of the library of `app`, which a test reads after the disk changed.
-pub fn notes(app: &App) -> &[Note] {
-    app.docs.files().notes()
+/// The docs group whose large documents open their views with windows of the margin `margin`:
+/// the tests keep their windows small.
+pub fn docs_with_large_margin(margin: usize) -> Docs {
+    Docs::with_large_margin(margin)
 }
 
 /// Write mode of the editor as the screen of `app` has it now: its rows for the keys and the mouse.

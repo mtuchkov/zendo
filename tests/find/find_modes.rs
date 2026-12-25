@@ -9,7 +9,7 @@ use std::path::Path;
 use zendo::core::agent;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, info, overlays};
-use zendo::core::docs::find::FindMode;
+use zendo::core::shared::find_mode::FindMode;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver as App;
 
@@ -167,7 +167,7 @@ async fn notes_mode_keeps_questions() {
     a.on_key(KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT));
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        query::docs(&a).writer().mode(),
+        query::docs(&a).mode(),
         Mode::Read,
         "Notes mode asks the agent"
     );

@@ -2,7 +2,6 @@
 use crate::core::app::new::tests;
 use crate::core::app::{Cmd, files, float, step};
 use crate::core::docs;
-use crate::core::docs::editor;
 
 /// The writes that `cmds` ask for.
 fn writes(cmds: &[Cmd]) -> usize {
@@ -19,10 +18,10 @@ fn the_float_with_the_notes_off_writes_no_text() {
     let mut app = tests::app();
     app.cfg.notes_off = Some("notes: missing field `machine`: notes are off".into());
     step::run(&mut app, float::open_float);
-    let typed = editor::Msg::TypeStr("Typed text.".into());
-    drop(app.docs.update(docs::Msg::Editor(typed), app.now));
+    let typed = docs::Msg::editor_type_str("Typed text.".into());
+    drop(app.docs.update(typed, app.now));
     assert!(
-        app.docs.writer().editor().text().contains("Typed text."),
+        app.docs.edit_text().contains("Typed text."),
         "the text is in the float"
     );
     assert_eq!(
@@ -35,5 +34,5 @@ fn the_float_with_the_notes_off_writes_no_text() {
         0,
         "the close writes no note"
     );
-    assert!(app.docs.writer().float().is_none(), "the float closed");
+    assert!(!app.docs.float_open(), "the float closed");
 }

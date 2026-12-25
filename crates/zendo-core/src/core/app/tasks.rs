@@ -2,7 +2,6 @@
 //! (TEXT-14).
 use super::{App, Commands, Pass};
 use crate::core::app::{files, files_apply, fit, info};
-use crate::core::docs::editor;
 use crate::core::{docs, ui};
 use crate::text::markdown::{TASK_DONE, TASK_OPEN, task_box, toggle_task};
 use crate::text::select;
@@ -78,11 +77,7 @@ fn click_task_in_write(app: &mut App, cmds: &mut Commands, at: usize, dx: usize)
         return false;
     }
     let text = toggle_task(app.docs.edit_line(line).unwrap_or_default()).unwrap_or_default();
-    files_apply::docs_msg(
-        app,
-        cmds,
-        docs::Msg::Editor(editor::Msg::Line { row: line, text }),
-    );
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Touch));
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_line(line, text));
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_touch());
     true
 }

@@ -3,8 +3,8 @@ use crate::core::app::{
     App, Cmd, Commands, KeyEvent, PointerMsg, chat, count, docs_calls, files_apply, info, pointer,
 };
 use crate::core::docs;
-use crate::core::docs::editor;
 use crate::core::screen::copies;
+use crate::core::shared::editor_io;
 use crate::keys;
 
 /// The text that a step put on the clipboard goes to the copies, and the status bar says so.
@@ -46,13 +46,9 @@ pub(in crate::core) fn selection_key(
     let cut = act == SelectedAct::Cut;
     let text = match pane {
         Pane::Write => {
-            let outs = docs_calls::docs_update(
-                app,
-                cmds,
-                docs::Msg::Editor(editor::Msg::Selected { cut }),
-            );
+            let outs = docs_calls::docs_update(app, cmds, docs::Msg::editor_selected(cut));
             outs.into_iter().find_map(|o| {
-                if let docs::Out::Editor(editor::Out::Copy(t)) = o {
+                if let docs::Out::Editor(editor_io::Out::Copy(t)) = o {
                     Some(t)
                 } else {
                     None
@@ -65,7 +61,7 @@ pub(in crate::core) fn selection_key(
     let Some(text) = text else { return false };
     cmds.copy(text);
     if pane == Pane::Write && cut {
-        files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Touch));
+        files_apply::docs_msg(app, cmds, docs::Msg::editor_touch());
     }
     count::did(app, cmds, Pane::Selected, act.name());
     true

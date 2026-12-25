@@ -4,7 +4,6 @@
 use super::{App, Local};
 use crate::core::agent::TitlesOut;
 use crate::core::app::{Commands, chat, events, files, files_apply, info, version};
-use crate::core::docs::editor;
 use crate::core::shared::TitleJob;
 use crate::core::shared::note_title::with_title;
 use crate::core::{agent, docs};
@@ -120,11 +119,7 @@ fn send_title(app: &mut App, cmds: &mut Commands, job: TitleJob, rel: &str, text
 /// (FLOAT-18, FLOAT-20).
 fn title_into_float(app: &mut App, cmds: &mut Commands, title: &str, new: &str) {
     // The loglet stays: the title goes into the file with the next save (UNDO-16).
-    files_apply::docs_msg(
-        app,
-        cmds,
-        docs::Msg::Editor(editor::Msg::Retitle(new.to_string())),
-    );
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_retitle(new.to_string()));
     files::save(app, cmds);
     if let Some(target) = app
         .docs
@@ -132,11 +127,7 @@ fn title_into_float(app: &mut App, cmds: &mut Commands, title: &str, new: &str) 
         .cloned()
         .and_then(|p| name_by_title(app, cmds, &p, title))
     {
-        files_apply::docs_msg(
-            app,
-            cmds,
-            docs::Msg::Editor(editor::Msg::Saved { path: target }),
-        );
+        files_apply::docs_msg(app, cmds, docs::Msg::editor_saved(target));
     }
 }
 

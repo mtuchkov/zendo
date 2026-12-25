@@ -153,7 +153,7 @@ fn draw_delta_base(
     let base_btn = format!(
         "{} vs {}",
         app.keys.first(Pane::Delta, "base"),
-        query::docs(app).work_view().base.next().name()
+        query::docs(app).work_view().next.name()
     );
     let room = w.saturating_sub(base_btn.width() + 1);
     if sub_text.width() > room {

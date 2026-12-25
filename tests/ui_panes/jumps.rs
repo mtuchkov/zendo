@@ -9,11 +9,11 @@ use zendo::core::agent::Msg as AgentMsg;
 use zendo::core::app::jumps::landing as last_jump;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, note_tabs};
+use zendo::core::docs;
 use zendo::core::shared::agent;
+use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
-use zendo::core::docs::editor;
-use zendo::core::docs::editor::Msg as EditorMsg;
 use zendo::runtime::platform::Driver as App;
 
 /// A repository of this test in a folder of its own, without what an earlier run left.
@@ -69,7 +69,7 @@ fn ctrl_click(a: &mut App, text: &str, at: usize) {
 /// The text of the row of the read cursor.
 fn cursor_row(a: &mut App) -> String {
     draw(a, 120, 30);
-    common::shown(a, editor::Pass::Front).text[query::docs(a).writer().reader().row()]
+    common::shown(a, read_place::Pass::Front).text[query::docs(a).read_cursor().0]
         .trim()
         .to_string()
 }
@@ -110,7 +110,7 @@ async fn a_link_inside_the_document_jumps_and_the_button_leads_back() {
             .ends_with("docs/a.md")
     );
     assert_eq!(
-        note_tabs::tabs(&a).map(|t| t.docs().len()),
+        note_tabs::tabs_view(&a).map(|t| t.paths.len()),
         Some(1),
         "no new tab"
     );
@@ -231,10 +231,10 @@ async fn a_jump_from_write_mode_finds_the_heading_of_the_new_text() {
     let root = scratch("write");
     let mut a = on(&root, "docs/a.md");
     key(&mut a, KeyCode::Char('i'));
-    a.editor(EditorMsg::Cursor { row: 1, col: 0 });
+    a.editor(docs::Msg::editor_cursor(1, 0));
     write_lines(&mut a, &["new", "", "more", ""]);
     // The link is on line 9 now: `see [the assignment](#assignment) here`.
-    a.editor(EditorMsg::Cursor { row: 8, col: 8 });
+    a.editor(docs::Msg::editor_cursor(8, 8));
     a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
     a.tick();
     assert_eq!(cursor_row(&mut a), "Assignment");
@@ -266,14 +266,11 @@ async fn the_float_has_no_jumps() {
     // `alt-n`: a new note in a float.
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
     write_lines(&mut a, &["# F", "", "## Part", "", "see [part](#part)"]);
-    let row = query::docs(&a).writer().editor().row;
-    a.editor(EditorMsg::Cursor { row, col: 6 });
+    let row = query::docs(&a).edit_cursor().0;
+    a.editor(docs::Msg::editor_cursor(row, 6));
     a.save();
     a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
-    assert!(
-        query::docs(&a).writer().float().is_some(),
-        "the float stays"
-    );
+    assert!(query::docs(&a).float_open(), "the float stays");
     assert!(last_jump(&a).is_none());
     assert!(
         query::status(&a)
@@ -308,9 +305,9 @@ async fn a_link_to_the_open_document_keeps_write_mode() {
     fs::write(root.join("docs/c.md"), "# C\n\nsee docs/c.md here\n").unwrap();
     let mut a = on(&root, "docs/c.md");
     key(&mut a, KeyCode::Char('i'));
-    a.editor(EditorMsg::Cursor { row: 2, col: 6 });
+    a.editor(docs::Msg::editor_cursor(2, 6));
     a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     let _ = fs::remove_dir_all(&root);
 }
 

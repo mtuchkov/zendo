@@ -4,9 +4,12 @@ use crate::core::app::leaving_group;
 use crate::core::app::testing;
 use crate::core::app::{App, Cmd, Config, Mode, Msg, fit, overlays, query, step};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg};
-use crate::core::docs::{conflicts, library, writes};
 use crate::core::screen::status;
+use crate::core::shared::backup;
+use crate::core::shared::backup_io;
+use crate::core::shared::library_io;
 use crate::core::shared::note::Note;
+use crate::core::shared::writes_io;
 use crate::core::{app, docs};
 use crate::keys::KeyConfig;
 use crate::runtime::platform::perform::Context;
@@ -89,7 +92,7 @@ fn load_notes(app: &mut App, notes: Vec<Note>) {
     let ticket = cmds
         .iter()
         .find_map(|cmd| {
-            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) = cmd {
+            if let Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { ticket, .. })) = cmd {
                 Some(*ticket)
             } else {
                 None
@@ -98,7 +101,7 @@ fn load_notes(app: &mut App, notes: Vec<Note>) {
         .expect("a load");
     drop(sent(
         app,
-        [Msg::docs(library::News::Loaded {
+        [Msg::docs(library_io::News::Loaded {
             ticket,
             notes,
             gone: Vec::new(),
@@ -168,7 +171,7 @@ static STOPPED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
 /// The answer of the fake disk to a look of the backups at `path` (WRITE-23, WRITE-26).
 fn looked(path: PathBuf) -> Vec<Msg> {
-    use crate::core::docs::conflicts::{Found, Version, Versions};
+    use crate::core::shared::backup::{Found, Version, Versions};
     let stopped = STOPPED.lock().unwrap().contains(&path);
     let versions = Versions {
         file: Version::Text("outside\n".into()),
@@ -179,7 +182,7 @@ fn looked(path: PathBuf) -> Vec<Msg> {
     } else {
         Found::None
     };
-    vec![Msg::docs(conflicts::News::Found { path, found })]
+    vec![Msg::docs(backup_io::News::Found { path, found })]
 }
 
 /// The writes of documents whose path has `name` that the fake disk got.
@@ -212,10 +215,10 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
         }
         return Vec::new();
     }
-    if let Cmd::Docs(docs::Cmd::Conflicts(conflicts::Cmd::Look { path })) = command {
+    if let Cmd::Docs(docs::Cmd::Conflicts(backup_io::Cmd::Look { path })) = command {
         return looked(path);
     }
-    let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, body, .. })) = command else {
+    let Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, body, .. })) = command else {
         return Vec::new();
     };
     WRITES.lock().unwrap().push(path.clone());
@@ -228,11 +231,11 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
                 path.file_stem().unwrap_or_default().to_string_lossy()
             ));
             return vec![
-                Msg::docs(writes::News::Placed {
+                Msg::docs(writes_io::News::Placed {
                     asked: path,
                     at: at.clone(),
                 }),
-                Msg::docs(writes::News::Written {
+                Msg::docs(writes_io::News::Written {
                     path: at,
                     result: Ok(body),
                 }),
@@ -241,7 +244,7 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
         // A backup that waits for the choice of the user stops the write (WRITE-26).
         stopped if stopped.contains("backup") => {
             STOPPED.lock().unwrap().push(path.clone());
-            return vec![Msg::docs(writes::News::Waits { path })];
+            return vec![Msg::docs(writes_io::News::Waits { path })];
         }
         held if held.starts_with("held:") => held_at(held.trim_start_matches("held:").trim_end()),
         _ => {}
@@ -251,7 +254,7 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
     } else {
         Ok(body)
     };
-    vec![Msg::docs(writes::News::Written { path, result })]
+    vec![Msg::docs(writes_io::News::Written { path, result })]
 }
 
 /// The app with a write of `body` that the executor runs, and the quit asked.
@@ -503,15 +506,11 @@ async fn a_failed_write_of_the_float_at_the_exit_keeps_its_text() {
     assert!(query::quit(&app), "the quit key of the float quits");
     let (left, _, _) = leave_now(&mut app, &executor, &mut answers, WITHIN).await;
     assert_eq!(left, Left::Stays);
+    assert!(query::docs(&app).float_open(), "the float stays open");
     assert!(
-        query::docs(&app).writer().float().is_some(),
-        "the float stays open"
-    );
-    assert!(
-        query::docs(&app).writer().editor().text().contains("fails")
-            && query::docs(&app).writer().editor().dirty,
+        query::docs(&app).edit_text().contains("fails") && query::docs(&app).edit_dirty(),
         "{:?}",
-        query::docs(&app).writer().editor().text()
+        query::docs(&app).edit_text()
     );
 }
 
@@ -969,13 +968,13 @@ async fn the_quit_key_with_no_modifier_in_the_theme_picker_saves_first() {
         .chars()
         .for_each(|c| key(&mut app, &executor, KeyCode::Char(c)));
     key(&mut app, &executor, KeyCode::Esc);
-    while query::docs(&app).writes().unsaved().next().is_none() {
+    while query::docs(&app).writes_failed().is_empty() {
         let Ok(Some(msg)) = time::timeout(WITHIN, answers.recv()).await else {
             panic!("the answers of the write")
         };
         step(&mut app, &executor, msg);
     }
-    assert_ne!(query::docs(&app).writer().mode(), Mode::Write, "read mode");
+    assert_ne!(query::docs(&app).mode(), Mode::Write, "read mode");
     assert_eq!(writes_of("fails-in-picker"), 1, "the write of `esc` failed");
     key(&mut app, &executor, KeyCode::Char('t'));
     assert!(query::look(&app).open(), "the theme picker is open");
@@ -1027,14 +1026,14 @@ async fn a_write_that_failed_in_read_mode_is_written_again_at_the_quit() {
         Msg::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)),
     );
     // The failure, and the end of the requests of the path, which makes the path failed.
-    while query::docs(&app).writes().unsaved().next().is_none() {
+    while query::docs(&app).writes_failed().is_empty() {
         let Ok(Some(msg)) = time::timeout(WITHIN, answers.recv()).await else {
             panic!("the answers of the write")
         };
         step(&mut app, &executor, msg);
     }
     assert_eq!(writes_of("fails-in-read"), 1);
-    assert_ne!(query::docs(&app).writer().mode(), Mode::Write, "read mode");
+    assert_ne!(query::docs(&app).mode(), Mode::Write, "read mode");
     step(
         &mut app,
         &executor,
@@ -1187,7 +1186,7 @@ async fn a_failed_write_is_no_write_that_runs() {
         "the second failure stops nothing"
     );
     assert!(
-        query::quit(&app) && query::docs(&app).writes().unsaved().next().is_some(),
+        query::quit(&app) && !query::docs(&app).writes_failed().is_empty(),
         "the quit is asked, with a failed write"
     );
     drop(step::update(
@@ -1225,13 +1224,13 @@ fn failing_disk(command: Cmd, _: &Context) -> Vec<Msg> {
         }
         return Vec::new();
     }
-    let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, body, .. })) = command else {
+    let Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, body, .. })) = command else {
         return Vec::new();
     };
     if let Some(gate) = body.strip_prefix("held:") {
         held_at(gate.trim_end());
     }
-    vec![Msg::docs(writes::News::Written {
+    vec![Msg::docs(writes_io::News::Written {
         path,
         result: Err("no room".into()),
     })]
@@ -1250,7 +1249,7 @@ async fn writes_that_replace_each_other_and_fail_wait_for_the_quit() {
     write_of(&mut app, &executor, "replaced.md", "two\n");
     write_of(&mut app, &executor, "replaced.md", "three\n");
     open_gate("replaced");
-    while !query::docs(&app).writes().none_runs() {
+    while !query::docs(&app).writes_none_run() {
         let Ok(Some(msg)) = time::timeout(WITHIN, answers.recv()).await else {
             panic!("not within {WITHIN:?}: no write runs after the answers")
         };
@@ -1258,12 +1257,16 @@ async fn writes_that_replace_each_other_and_fail_wait_for_the_quit() {
             .into_iter()
             .for_each(|c| executor.run(c));
     }
-    let unsaved: Vec<String> = query::docs(&app)
-        .writes()
-        .unsaved()
-        .map(|(_, text, _)| text.to_string())
+    let again: Vec<String> = step::update(&mut app, quit_msg(), clock::now())
+        .into_iter()
+        .filter_map(|command| match command {
+            Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { body, .. })) => {
+                Some(body.to_string())
+            }
+            _ => None,
+        })
         .collect();
-    assert_eq!(unsaved, ["three\n"], "the last text waits for one more try");
+    assert_eq!(again, ["three\n"], "the last text waits for one more try");
 }
 
 #[tokio::test]
@@ -1291,7 +1294,7 @@ async fn the_exit_waits_for_a_held_move() {
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -1329,7 +1332,7 @@ fn quitting_with_moves(moves: &[(&str, &str)]) -> (App, Executor, UnboundedRecei
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -1491,7 +1494,7 @@ fn a_way_out_does_a_held_move_that_its_drain_releases() {
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -1578,7 +1581,7 @@ fn moved_and_saved(
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -1649,7 +1652,7 @@ fn a_way_out_names_no_move_that_ended() {
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -1744,7 +1747,7 @@ fn on_disk_with(
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -1962,7 +1965,7 @@ fn a_way_out_names_a_sent_move_that_did_not_end() {
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -2173,10 +2176,10 @@ async fn a_failed_keep_of_each_stopped_text_keeps_the_words_of_the_quit() {
         .await;
     quit(&mut app, &executor);
     assert!(!query::quit(&app));
-    let found = conflicts::Found::Failed("no room".into());
+    let found = backup::Found::Failed("no room".into());
     drop(step::update(
         &mut app,
-        Msg::docs(conflicts::News::Found {
+        Msg::docs(backup_io::News::Found {
             path: PathBuf::from("/exit/p15-bk-2.md"),
             found,
         }),
@@ -2261,9 +2264,9 @@ async fn held_moves_answered(
 /// name with "never", does not end in the time of a test.
 fn real_but_never(command: Cmd, context: &Context) -> Vec<Msg> {
     let never = |path: &Path| path.to_string_lossy().contains("never");
-    let slow = matches!(&command, Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { body, .. })) if body.contains("slow"));
+    let slow = matches!(&command, Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { body, .. })) if body.contains("slow"));
     if slow
-        || matches!(&command, Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, .. })) | Cmd::File(app::FileOp::Move { target: path, .. }) if never(path))
+        || matches!(&command, Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, .. })) | Cmd::File(app::FileOp::Move { target: path, .. }) if never(path))
     {
         never_answers();
         return Vec::new();
@@ -2344,7 +2347,7 @@ async fn a_way_out_names_a_save_that_a_late_refusal_sends_back() {
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -2409,7 +2412,7 @@ fn moves_now(app: &mut App, executor: &Executor, root: &Path, moves: &[(&str, &s
         .filter(|cmd| {
             !matches!(
                 cmd,
-                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+                Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
             )
         })
         .for_each(|cmd| executor.run(cmd));
@@ -2687,7 +2690,7 @@ async fn all_answers(app: &mut App, executor: &Executor, answers: &mut Unbounded
     let settled = |app: &App| {
         let tree = query::docs(app).tree_moves_under(Path::new("/")).is_some();
         query::docs(app).moves_waiting(true).len() == query::docs(app).moves_waiting(false).len()
-            && query::docs(app).writes().none_runs()
+            && query::docs(app).writes_none_run()
             && !tree
     };
     answers_until(app, executor, answers, settled).await;
@@ -3069,11 +3072,11 @@ async fn a_new_file_in_a_renamed_folder(
     tree_now(&mut app, &executor, make("g/n.md"));
     // The answer of the new file opens it in the editor.
     answers_until(&mut app, &executor, &mut answers, |app| {
-        query::docs(app).writer().path() == Some(&notes.join("g/n.md"))
+        query::docs(app).edit_path() == Some(&notes.join("g/n.md"))
     })
     .await;
     all_answers(&mut app, &executor, &mut answers).await;
-    let open = query::docs(&app).writer().path().cloned();
+    let open = query::docs(&app).edit_path().cloned();
     saves_now(&mut app, &executor, &root, &[], true);
     let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
     drop(executor);

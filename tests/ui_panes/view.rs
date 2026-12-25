@@ -1,6 +1,8 @@
 //! The screen is a function of the model (chapter 5 of the zendo book): the view reads the model,
 //! changes nothing, and builds the whole frame each time.
 use crate::common;
+use zendo::core::shared::library_io;
+use zendo::core::shared::read_place;
 
 use common::{app, key, repo};
 use ratatui::Terminal;
@@ -12,7 +14,6 @@ use std::path::{Path, PathBuf};
 use std::{env, fs, time};
 use zendo::core::app::query;
 use zendo::core::app::{App, Focus, Msg, fit, info, new, step};
-use zendo::core::docs::{editor, library};
 use zendo::core::media::attention;
 use zendo::core::shared::agent;
 use zendo::core::shared::note::Note;
@@ -84,7 +85,7 @@ fn frame(terminal: &mut Terminal<TestBackend>, app: &App) -> Vec<String> {
                 f,
                 app,
                 query::now(app),
-                editor::Pass::Screen,
+                read_place::Pass::Screen,
                 Decor::none(),
             ))
         })
@@ -105,9 +106,9 @@ type InTranscript = (usize, (usize, usize));
 fn places(app: &App) -> (usize, usize, usize, usize, usize, Focus, InTranscript) {
     // The rows of the transcript that the model holds, and its cursor: the view reads them.
     (
-        query::docs(app).writer().reader().scroll(),
-        query::docs(app).writer().reader().row(),
-        query::docs(app).writer().reader().col(),
+        query::docs(app).read_scroll(),
+        query::docs(app).read_cursor().0,
+        query::docs(app).read_cursor().1,
         query::docs(app).tree_view().sel,
         query::docs(app).tree_view().scroll,
         query::focus(app),
@@ -265,8 +266,9 @@ fn first_model(root: &Path, at: core_app::At) -> (App, core_app::Ticket) {
     let ticket = first
         .into_iter()
         .find_map(|c| {
-            if let core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes {
-                ticket, ..
+            if let core_app::Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes {
+                ticket,
+                ..
             })) = c
             {
                 Some(ticket)
@@ -306,7 +308,7 @@ fn visit(
             after(1),
         ),
         (
-            Msg::docs(library::News::Loaded {
+            Msg::docs(library_io::News::Loaded {
                 ticket,
                 notes: vec![note],
                 gone: Vec::new(),

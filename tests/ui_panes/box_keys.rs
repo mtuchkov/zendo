@@ -107,7 +107,7 @@ fn the_search_box_takes_its_keys_from_the_keymap() {
         "enter is not the key any more"
     );
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Read);
+    assert_eq!(query::docs(&a).mode(), Mode::Read);
 }
 
 /// PANES-48: in the question of a file, the key of the keymap completes the folder.

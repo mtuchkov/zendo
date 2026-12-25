@@ -1,7 +1,16 @@
 //! What the docs group tells the root, and the outs of its children that become its own.
 use super::Cmd;
-use crate::core::docs::{editor, find, library, tabs, tree, work, writes};
+use crate::core::shared::AfterWrite;
+use crate::core::shared::editor_io::Out as EditorOut;
+use crate::core::shared::find_io::Out as FindOut;
+use crate::core::shared::library_io::Out as LibraryOut;
+use crate::core::shared::link_ask::NoLink;
+use crate::core::shared::lsp::client::Symbol;
 use crate::core::shared::own_text::OwnText;
+use crate::core::shared::saved_tabs::Visit;
+use crate::core::shared::state::LastDoc;
+use crate::core::shared::tree_io::Out as TreeOut;
+use crate::core::shared::work_io::{Cmd as WorkCmd, Out as WorkOut};
 use crate::core::{app, shared as core_shared};
 use crate::text::field::Typed;
 use std::path::PathBuf;
@@ -11,16 +20,93 @@ use std::path::PathBuf;
 pub enum Out {
     /// What the library tells: a flash, a file op, a file that went or moved, the open that
     /// shows (COMP-3).
-    Library(library::Out),
+    Library(LibraryOut),
     /// What the editor and its read view tell (COMP-3).
-    Editor(editor::Out),
-    /// What the find panel tells (COMP-3).
-    Find(find::Out),
+    Editor(EditorOut),
+    /// Make the list of the mode of the find panel again.
+    FindList,
+    /// The screen under the find panel comes back (FIND-12).
+    FindBack,
+    /// The read of the preview of find with this ticket is old: a newer one replaced it, or the
+    /// panel closed (TICKET-6, TICKET-7).
+    FindCancel(core_shared::Ticket),
+    /// `path` is the most recent file (FIND-4).
+    Recent(PathBuf),
+    /// Ask the server of `from` for the symbols of the project for `query`, with the dependencies
+    /// where `deps`; an empty query asks nothing (NAV-29, NAV-37).
+    Symbols {
+        query: String,
+        deps: bool,
+        from: PathBuf,
+    },
+    /// Ask the agent the question `0` about all notes (FIND-41).
+    AskAll(String),
+    /// Open the file `path` that find found in the note pane, at the line of its match (FIND-11).
+    OpenFound { path: PathBuf, line: Option<usize> },
+    /// Open the place of the symbol (NAV-29, NAV-36).
+    OpenSymbol(Symbol),
+    /// The query line of find took the key: it names what code found and takes no text (NAV-29).
+    FindTook,
+    /// Code opened the find panel in another agent session than the active one (NAV-7).
+    FindLeft,
+    /// Open the find panel, as `alt-/` opens it (FIND-1).
+    FindShow,
     /// What the file tree tells (COMP-3).
-    Tree(tree::Out),
-    Work(work::Out),
-    Writes(writes::Out),
-    Tabs(tabs::Out),
+    Tree(TreeOut),
+    /// The delta pane is open, or closed.
+    DeltaOpen(bool),
+    /// A command of the delta: it goes with the commands of the root, in the order of the step.
+    DeltaDo(WorkCmd),
+    /// The read of the text at the base with this ticket is old: a new one replaced it, or the
+    /// pane closed (TICKET-6, TICKET-7).
+    DeltaCancel(core_shared::Ticket),
+    /// A visit of `path` that counted as work ended, with its scrolls and clicks and whether it
+    /// edited the document (WORK-1, WORK-4).
+    VisitEnded {
+        path: PathBuf,
+        interactions: u32,
+        edited: bool,
+    },
+    /// The changes of the note against `label` came: the chat asks about them (WORK-8).
+    DeltaChanges { label: String, diff: String },
+    /// The note has no changes to ask about.
+    NoDeltaChanges,
+    /// Let the visit follow the note on screen (WORK-1).
+    SyncVisit,
+    /// The diff of the input `key` of `path`, at `width`, needs an ask: the cache has none, and no
+    /// ask runs (ASYNC-4, VIEW-4).
+    DiffWanted {
+        path: PathBuf,
+        key: u64,
+        width: usize,
+    },
+    /// The document of the visit that counts as work, if any (WORK-1).
+    CountedVisit(Option<PathBuf>),
+    /// The runtime wrote a file: the steps that waited for its writes go on (WRITE-3, UNDO-12).
+    WritesGo(Vec<AfterWrite>),
+    /// The write of `path` failed with `error`: its text waits for one more try (WRITE-3).
+    /// `stopped`: an exit stopped once for this text already, so another one does not (S76-3).
+    WriteFailed {
+        path: PathBuf,
+        error: String,
+        stopped: bool,
+    },
+    /// The runtime gave a new note the file `at` in place of `asked`: the document follows the
+    /// file (NOTE-35).
+    NotePlaced { asked: PathBuf, at: PathBuf },
+    /// The step waits for the writes of its document (UNDO-12).
+    WritesWait,
+    /// A tab of a session opened, closed or became active (TABS-1, TABS-8, TABS-9).
+    TabsChanged,
+    /// Back or forward of the history of a session goes to the place `to`, if any, past the
+    /// documents of `gone` (HIST-3, HIST-7).
+    Went {
+        to: Option<Visit>,
+        gone: Vec<String>,
+    },
+    /// The tab that holds the document that opens became active: the note pane goes to its place
+    /// (TABS-4, TABS-16).
+    TabAt(LastDoc),
     /// The undo history changed: the history file is written again, with this text.
     Logs(OwnText),
     /// What a key did in a field.
@@ -64,10 +150,20 @@ pub enum Out {
     Say(Box<super::SayStart>),
     /// The review of the document `rel` starts with its text `text` as the model has it: the
     /// root passes it to the jobs of the agent (WORK-13, seam 3).
-    Review {
-        rel: String,
-        text: String,
-    },
+    Review { rel: String, text: String },
+    /// The field of the base window copies its text (TEXT-4).
+    BaseCopy(String),
+    /// The field of the base window takes the text of the clipboard, which the runtime reads.
+    BasePaste,
+    /// A new search of a link replaces the search with this ticket, whose task is cancelled
+    /// (TICKET-6).
+    LinkCancel(core_shared::Ticket),
+    /// A search of a link goes: the link is the latest wish of the user (A5R-11).
+    LinkAsked,
+    /// The file of a link opens at its line (LINK-2).
+    LinkFile(PathBuf, Option<u32>),
+    /// No target of the link is there: the key does what it did before (LINK-8).
+    NoLink(NoLink),
 }
 
 impl Out {
@@ -86,19 +182,53 @@ impl Out {
 }
 
 /// What the editor or its read view tells: a command goes on as a command of the group.
-pub(super) fn editor_said(out: editor::Out) -> Out {
+pub(super) fn editor_said(out: EditorOut) -> Out {
     match out {
-        editor::Out::Do(ask) => Out::Do(Cmd::Editor(ask)),
+        EditorOut::Do(ask) => Out::Do(Cmd::Editor(ask)),
         out => Out::Editor(out),
+    }
+}
+
+/// What the delta and the visit tell, as the outs of the group: a command goes on as a command of
+/// the group.
+pub(super) fn work_said(out: WorkOut) -> Out {
+    match out {
+        WorkOut::Open(open) => Out::DeltaOpen(open),
+        WorkOut::Do(ask) => Out::DeltaDo(ask),
+        WorkOut::Cancel(ticket) => Out::DeltaCancel(ticket),
+        WorkOut::Ended {
+            path,
+            interactions,
+            edited,
+        } => Out::VisitEnded {
+            path,
+            interactions,
+            edited,
+        },
+        WorkOut::Changes { label, diff } => Out::DeltaChanges { label, diff },
+        WorkOut::NoChanges => Out::NoDeltaChanges,
+        WorkOut::SyncVisit => Out::SyncVisit,
+        WorkOut::DiffWanted { path, key, width } => Out::DiffWanted { path, key, width },
+        WorkOut::CountedVisit(counted) => Out::CountedVisit(counted),
     }
 }
 
 /// What the find panel tells: a command goes on as a command of the group, and what a key did in
 /// its query as the words of a field.
-pub(super) fn find_said(out: find::Out) -> Out {
+pub(super) fn find_said(out: FindOut) -> Out {
     match out {
-        find::Out::Do(ask) => Out::Do(Cmd::Find(ask)),
-        find::Out::Typed(typed) => Out::Typed(typed),
-        out => Out::Find(out),
+        FindOut::Do(ask) => Out::Do(Cmd::Find(ask)),
+        FindOut::Typed(typed) => Out::Typed(typed),
+        FindOut::List => Out::FindList,
+        FindOut::Back => Out::FindBack,
+        FindOut::Cancel(ticket) => Out::FindCancel(ticket),
+        FindOut::Recent(path) => Out::Recent(path),
+        FindOut::Symbols { query, deps, from } => Out::Symbols { query, deps, from },
+        FindOut::Ask(question) => Out::AskAll(question),
+        FindOut::Open { path, line } => Out::OpenFound { path, line },
+        FindOut::OpenSymbol(symbol) => Out::OpenSymbol(symbol),
+        FindOut::Took => Out::FindTook,
+        FindOut::Left => Out::FindLeft,
+        FindOut::Show => Out::FindShow,
     }
 }

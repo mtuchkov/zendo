@@ -1,13 +1,14 @@
 //! The plain answers of the docs group about the editor of one pass, with no root (COMP-4).
 use super::Docs;
 use crate::core::docs::Msg;
-use crate::core::docs::editor::{self, DocumentChange, Pass};
+use crate::core::docs::editing;
+use crate::core::docs::editing::editor::{self, DocumentChange, Pass};
 use crate::core::times::now;
 use crate::text::markdown;
 use std::path::{Path, PathBuf};
 
 fn edit(d: &mut Docs, msg: editor::Msg) {
-    d.update(Msg::Editor(msg), now());
+    d.update(Msg::Editing(editing::Msg::Editor(msg)), now());
 }
 
 // COMP-2, COMP-4, FLOAT-8, PROFILE-16: while a float is open, the group answers for the note pane

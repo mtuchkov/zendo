@@ -10,8 +10,8 @@ use zendo::core::app::query;
 use zendo::core::app::{
     CHAT_KEY, Cmd, ComposerMsg, Focus, Item, PasteInto, SAY_HERE, TAB_PAUSE, info,
 };
-use zendo::core::docs::editor;
-use zendo::core::docs::editor::read;
+use zendo::core::docs;
+use zendo::core::shared::read_place;
 use zendo::core::{agent, app as core_app};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver as App;
@@ -369,12 +369,12 @@ async fn say_here_is_a_chip_with_the_line_and_sends_a_default_question() {
     let mut a = app(&root);
     a.open_file(root.join(A));
     draw(&mut a, 140, 30);
-    let at = common::shown(&a, editor::Pass::Front)
+    let at = common::shown(&a, read_place::Pass::Front)
         .text
         .iter()
         .position(|r| r.contains("one"))
         .unwrap();
-    a.reader(read::Msg::Place { row: at, col: 0 });
+    a.reader(docs::Msg::read_place(at, 0));
     a.on_key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::ALT));
     assert_eq!(common::input::text(&a), "⟦write here :3⟧ ");
     key(&mut a, KeyCode::Enter);
@@ -776,12 +776,12 @@ async fn marks_in_a_pasted_or_added_text_are_escaped() {
     );
     a.focus_on(Focus::Note);
     draw(&mut a, 120, 30);
-    let at = common::shown(&a, editor::Pass::Front)
+    let at = common::shown(&a, read_place::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The "))
         .unwrap();
-    a.reader(read::Msg::Place { row: at, col: 0 });
+    a.reader(docs::Msg::read_place(at, 0));
     a.on_key(KeyEvent::new(KeyCode::Char('a'), KeyModifiers::ALT));
     let label = common::input::chips(&a).pop().expect("a chip of the line");
     let context = common::input::chip_text(&a, &label);

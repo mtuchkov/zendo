@@ -14,7 +14,7 @@ use crate::core::screen::rekey::Rekey;
 use crate::core::shared::state::State;
 use ratatui::layout::Size;
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The steps of the quit ended zendo: the loop ends (WRITE-7).
 pub fn quits(app: &App) -> bool {
@@ -168,6 +168,34 @@ pub fn finding(app: &App) -> bool {
 /// (S76-36).
 pub fn writes_done(app: &App) -> bool {
     cli::writes_done(app)
+}
+
+/// The files whose write runs: the exit names them when it gives them up (B4B-120).
+pub fn writes_running(app: &App) -> Vec<PathBuf> {
+    app.docs.writes_running()
+}
+
+/// The files whose last write failed: their text is not saved (WRITE-7).
+pub fn writes_failed(app: &App) -> Vec<PathBuf> {
+    app.docs.writes_failed()
+}
+
+/// The writes that wait for the answer of a move, each with the move, as its old and new names:
+/// the exit names them when it gives them up (B4B-91).
+pub fn writes_held_by_moves(app: &App) -> Vec<(PathBuf, (PathBuf, PathBuf))> {
+    app.docs.writes_held_by_moves()
+}
+
+/// The moves that wait for their answers, as their old and new names, in the order of their asks;
+/// with `sent` false only the held ones (S76-38).
+pub fn moves_waiting(app: &App, sent: bool) -> Vec<(PathBuf, PathBuf)> {
+    app.docs.moves_waiting(sent)
+}
+
+/// Each document whose write waits for the choice of a version and whose text no file holds
+/// (B4B-81).
+pub fn texts_in_no_file(app: &App) -> Vec<PathBuf> {
+    app.docs.texts_in_no_file()
 }
 
 #[cfg(test)]

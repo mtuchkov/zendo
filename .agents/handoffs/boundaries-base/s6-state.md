@@ -82,8 +82,10 @@ Baselines after pass 11, against `dae773e9`; no number rose:
 
 ## Documents pillar
 
-Nothing of it is on `boundaries/base`. The chain starts at `280f6ab7`, an older base. Each pass is
-stacked on the one before it.
+Passes 1–7 are on `boundaries/base` as one squashed commit on `d9685477` (the user's decision of
+2026-12-25): one three-way merge of the chain (base `280f6ab7`, head `35847d5d`, 54 commits) onto
+the agent passes 1–11, checked only at its tip. The original commits stay in the clones and in
+the `wip/` branches. Each pass is stacked on the one before it.
 
 | Pass | Clone branch | Clone | Range (commits) | Head | Saved as | Critic report |
 |---|---|---|---|---|---|---|
@@ -93,15 +95,35 @@ stacked on the one before it.
 | 4 | `s6-docs4` | `docs4` | `1fef107a..d4e8cac6` (7) | `d4e8cac6` | `wip/s6-docs4` | [critic-s6-docs4.md](critics/critic-s6-docs4.md), accepted |
 | 5 | `s6-docs5` | `docs5` | `d4e8cac6..14b11806` (6) | `14b11806` | `wip/s6-docs5` | [critic-s6-docs5.md](critics/critic-s6-docs5.md), accepted |
 | 6 | `s6-docs6` | `docs6` | `14b11806..18eb7cb4` (7) | `18eb7cb4` | `wip/s6-docs6` | [critic-s6-docs6.md](critics/critic-s6-docs6.md), accepted |
-| 7 | `s6-docs7` | `docs7` | `18eb7cb4..586c4ce4` (6 so far) | `586c4ce4` | `wip/s6-docs7` | none, implementer running at the handoff |
+| 7 | `s6-docs7` | `docs7` | `18eb7cb4..35847d5d` (12) | `35847d5d` | `wip/s6-docs7` | none in the clone at the squash |
 
-State after pass 6:
+State after pass 7:
 
-- 20 names.
-- Storage and navigation are groups. Editing is not: the editor queries name `Kept`, `Decor`,
-  `Ask`, `ink::Row`, `Geometry` and `work::View` twice.
-- The goals of pass 7: move that plain data to base, then form the editing group, then handle
-  `EditorOut`, `EditorMsg` and `LogsMsg`.
+- 17 names in `docs/mod.rs`: 16 `pub use`, plus `Docs`; none under `cfg(test)`.
+- Three of three groups are landed: navigation, editing and storage. The non-test code of the
+  docs group names nothing below the groups, but `docs/mod.rs` still re-exports `TreeView`,
+  `conflicts_window` and `LogsMsg` from inside them.
+- Left:
+  - `LogsMsg`: a constructor would name `Loglets` in the messages of the docs and the storage
+    groups (+2 `graph_cross_edges`);
+  - `Geometry`: its column counts the rows that a split moves for the tests of the editor; in
+    base that count is a model cell or a cross edge to the counts;
+  - the `cfg(test)` accessors of `Editing` (`writer`, `work`, `large`, `large_shown`), which
+    moved down one level from `Docs`.
+
+Baselines of the squash, against `d9685477`; no number rose:
+
+| Number | `d9685477` | Squash |
+|---|---|---|
+| `graph_cross_edges` | 1195 | 1189 |
+| `graph_core_cross_edges` | 453 | 293 |
+| `graph_split_structs` | 53 | 52 |
+| `graph_public_model_fields` | 137 | 130 |
+| `graph_decisions_outside_owner` | 219 | 217 |
+| `graph_platform_to_pillar` | 127 | 93 |
+| `graph_root_fan_out` | 36 | 28 |
+| `tea_components_without_shape` | 23 | 22 |
+| `tea_edges_through_the_root` | 58 | 48 |
 
 ## The saved branches
 
@@ -122,8 +144,8 @@ pass 11 into the S6 line of the plan. The critic of the integration,
 [critic-s6-integrate-agent.md](critics/critic-s6-integrate-agent.md), also reviewed the doc
 commits `cc3397a5` and `dae773e9`; its findings are fixed in the same integration. Still to do:
 
-- Reword the bodies of `9bbaa479` (docs F3) and `a8175117` (docs pass 2 L2), so that each claims
-  only what its commit does.
-- Fold `1fef107a` into `3ceb6216` and `63d8ae97`, so that each commit passes the doc tests.
-- The S6 line of the plan: the state of the documents pillar (closed, its count of names, what is
-  left), and the agent pillar after pass 12.
+- The S6 line of the plan: the agent pillar after pass 12.
+
+The squash of the documents passes closes the other items: its body claims neither the debug text
+test of `9bbaa479` nor the unchanged graph of `a8175117`, and `1fef107a` is inside it. The S6
+line of the plan holds the state of the documents pillar.

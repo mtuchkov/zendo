@@ -1,16 +1,23 @@
 //! The docs group without the root (COMP-4, COMP-7).
-use super::{Docs, FieldAt, FieldMsg, Follow, Msg, News, Out};
+use super::{Docs, Msg, News, Out};
 use crate::core::app::Mode;
-use crate::core::docs::editor::{Annotated, Annotation, DocumentChange, read};
-use crate::core::docs::find::FindItem;
-use crate::core::docs::large::Cmd as LargeCmd;
-use crate::core::docs::library::{Msg as FilesMsg, Out as Effect};
+use crate::core::docs::editing;
+use crate::core::docs::editing::editor::{Annotated, DocumentChange, read};
+use crate::core::docs::editing::large::Cmd as LargeCmd;
+use crate::core::docs::editing::{editor, work};
+use crate::core::docs::navigation;
+use crate::core::docs::navigation::find::FindItem;
+use crate::core::docs::navigation::library::{Msg as FilesMsg, Out as Effect};
+use crate::core::docs::navigation::{find, library, tree as core_tree};
+use crate::core::docs::storage::{self, conflicts, logs, writes};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, TreePlain, WorkPlain};
-use crate::core::docs::{conflicts, editor, find, library, logs, tree as core_tree, work, writes};
 use crate::core::shared::disk::{Seen, Stamp, StructureNow};
+use crate::core::shared::field_msg::{FieldAt, FieldMsg};
+use crate::core::shared::file_op::Follow;
 use crate::core::shared::find_grep;
 use crate::core::shared::note::Note;
 use crate::core::shared::tree as docs_tree;
+use crate::core::shared::writes_io;
 use crate::core::shared::{BaseHash, Ticket, Visible};
 use crate::core::times;
 use crate::core::{app, docs, shared as core_shared};
@@ -18,6 +25,7 @@ use crate::text::editor::SPARE_FROM;
 use crate::text::field::Typed;
 use crate::text::ink::Ink;
 use crate::text::loglet::Loglet;
+use crate::text::markdown::Annotation;
 use crate::text::windows::LineIndex;
 use crate::text::{ink, markdown, ot, shared as text_shared, windows};
 use std::path::{Path, PathBuf};
@@ -25,13 +33,28 @@ use std::time::{Duration, SystemTime};
 use zendo_test_support::testing;
 use zendo_test_support::testing::files;
 
+/// The message of the library, through the navigation group.
+fn to_library(msg: FilesMsg) -> Msg {
+    Msg::Navigation(navigation::Msg::Library(msg))
+}
+
+/// The message of the file tree, through the navigation group.
+fn to_tree(msg: core_tree::Msg) -> Msg {
+    Msg::Navigation(navigation::Msg::Tree(msg))
+}
+
+/// The message of the find panel, through the navigation group.
+fn to_find(msg: find::Msg) -> Msg {
+    Msg::Navigation(navigation::Msg::Find(msg))
+}
+
 fn note(path: &str, body: &str) -> Note {
     Note::of(Path::new(path), body.to_string(), testing::clock().1)
 }
 
 /// The ticket of the load that the library asked for.
 fn load(d: &mut Docs) -> app::Ticket {
-    let outs = d.update(Msg::Library(FilesMsg::Reload), times::now());
+    let outs = d.update(to_library(FilesMsg::Reload), times::now());
     outs.into_iter()
         .find_map(|o| {
             if let Out::Do(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) = o {
@@ -51,7 +74,7 @@ fn a_load_keeps_the_text_that_waits_for_its_write() {
     let path = PathBuf::from("/r/docs/notes/a.md");
     let first = load(&mut d);
     let out = d.update(
-        Msg::Library(FilesMsg::Loaded {
+        to_library(FilesMsg::Loaded {
             ticket: first,
             notes: vec![note("/r/docs/notes/a.md", "mine")],
             gone: vec![],
@@ -62,14 +85,17 @@ fn a_load_keeps_the_text_that_waits_for_its_write() {
         times::now(),
     );
     assert!(matches!(&out[..], [Out::Library(Effect::Loaded)]));
-    d.writes.update(writes::Msg::Ask {
-        path: path.clone(),
-        text: "mine".into(),
-        known: None,
-    });
+    d.storage.update(
+        storage::Msg::Writes(writes::Msg::Ask {
+            path: path.clone(),
+            text: "mine".into(),
+            known: None,
+        }),
+        times::now(),
+    );
     let second = load(&mut d);
     let old = d.update(
-        Msg::Library(FilesMsg::Loaded {
+        to_library(FilesMsg::Loaded {
             ticket: first,
             notes: vec![],
             gone: vec![],
@@ -81,7 +107,7 @@ fn a_load_keeps_the_text_that_waits_for_its_write() {
     );
     assert!(old.is_empty(), "an older load");
     d.update(
-        Msg::Library(FilesMsg::Loaded {
+        to_library(FilesMsg::Loaded {
             ticket: second,
             notes: vec![note("/r/docs/notes/a.md", "disk")],
             gone: vec![],
@@ -92,7 +118,7 @@ fn a_load_keeps_the_text_that_waits_for_its_write() {
         times::now(),
     );
     assert_eq!(
-        d.library.notes()[0].body(),
+        d.navigation.notes()[0].body(),
         "mine",
         "the write of the model waits"
     );
@@ -122,7 +148,7 @@ fn a_moved_file_takes_its_waiting_writes() {
         },
         times::now(),
     );
-    assert!(d.writes.waits(&new) && !d.writes.waits(&old));
+    assert!(d.storage.write_waits(&new) && !d.storage.write_waits(&old));
 }
 
 // COMP-7, UNDO-13, WRITE-12: a change outside while a write waits merges, and the editor that
@@ -131,18 +157,20 @@ fn a_moved_file_takes_its_waiting_writes() {
 fn a_change_outside_reaches_the_editor() {
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/notes/a.md");
-    editor::update(
-        &mut d.writer,
-        editor::Msg::StartOn {
+    d.update(
+        Msg::Editing(editing::Msg::Editor(editor::Msg::StartOn {
             text: "one\nmine".into(),
             path: path.clone(),
-        },
+        })),
         times::now(),
     );
-    editor::update(&mut d.writer, editor::Msg::Mode(Mode::Write), times::now());
+    d.update(
+        Msg::Editing(editing::Msg::Editor(editor::Msg::Mode(Mode::Write))),
+        times::now(),
+    );
     let ticket = load(&mut d);
     d.update(
-        Msg::Library(FilesMsg::Loaded {
+        to_library(FilesMsg::Loaded {
             ticket,
             notes: vec![note("/r/docs/notes/a.md", "one\n")],
             gone: vec![],
@@ -169,9 +197,9 @@ fn a_change_outside_reaches_the_editor() {
     );
     assert!(matches!(&out[..], [Out::Write(_)]), "{out:?}");
     assert!(
-        d.writer.editor().text().contains("theirs"),
+        d.writer().editor().text().contains("theirs"),
         "{}",
-        d.writer.editor().text()
+        d.writer().editor().text()
     );
 }
 
@@ -180,8 +208,8 @@ fn a_change_outside_reaches_the_editor() {
 fn the_date_of_today_reaches_the_library() {
     let mut d = Docs::default();
     let day = chrono::NaiveDate::from_ymd_opt(2030, 1, 2).expect("a date");
-    d.update(Msg::Library(FilesMsg::Today), times::noon(day));
-    assert_eq!(d.library.today(), day);
+    d.update(to_library(FilesMsg::Today), times::noon(day));
+    assert_eq!(d.navigation.today(), day);
 }
 
 // WRITE-13, WRITE-2 (S71-8, S71-13): the base of a write is the text of the file with its new
@@ -192,7 +220,7 @@ fn a_write_holds_the_whole_text_of_its_file() {
     let path = PathBuf::from("/r/docs/notes/a.md");
     let ticket = load(&mut d);
     d.update(
-        Msg::Library(FilesMsg::Loaded {
+        to_library(FilesMsg::Loaded {
             ticket,
             notes: vec![note("/r/docs/notes/a.md", "a\n\n")],
             gone: vec![],
@@ -211,7 +239,7 @@ fn a_write_holds_the_whole_text_of_its_file() {
         times::now(),
     );
     assert!(
-        matches!(&first[..], [Out::Write(super::Cmd::Writes(writes::Cmd::Write { base: Some(base), queued: false, .. }))] if *base == BaseHash::of("a\n\n")),
+        matches!(&first[..], [Out::Write(super::Cmd::Writes(writes_io::Cmd::Write { base: Some(base), queued: false, .. }))] if *base == BaseHash::of("a\n\n")),
         "{first:?}"
     );
     let second = d.update(
@@ -223,7 +251,7 @@ fn a_write_holds_the_whole_text_of_its_file() {
         times::now(),
     );
     assert!(
-        matches!(&second[..], [Out::Write(super::Cmd::Writes(writes::Cmd::Write { base: Some(base), queued: true, .. }))] if *base == BaseHash::of("a b\n")),
+        matches!(&second[..], [Out::Write(super::Cmd::Writes(writes_io::Cmd::Write { base: Some(base), queued: true, .. }))] if *base == BaseHash::of("a b\n")),
         "{second:?}"
     );
 }
@@ -234,18 +262,20 @@ fn a_write_holds_the_whole_text_of_its_file() {
 fn the_merge_of_a_change_from_outside_keeps_its_base() {
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/notes/a.md");
-    editor::update(
-        &mut d.writer,
-        editor::Msg::StartOn {
+    d.update(
+        Msg::Editing(editing::Msg::Editor(editor::Msg::StartOn {
             text: "one\nmine".into(),
             path: path.clone(),
-        },
+        })),
         times::now(),
     );
-    editor::update(&mut d.writer, editor::Msg::Mode(Mode::Write), times::now());
+    d.update(
+        Msg::Editing(editing::Msg::Editor(editor::Msg::Mode(Mode::Write))),
+        times::now(),
+    );
     let ticket = load(&mut d);
     d.update(
-        Msg::Library(FilesMsg::Loaded {
+        to_library(FilesMsg::Loaded {
             ticket,
             notes: vec![note("/r/docs/notes/a.md", "one\n")],
             gone: vec![],
@@ -274,7 +304,7 @@ fn the_merge_of_a_change_from_outside_keeps_its_base() {
     assert!(
         matches!(
             &waits[..],
-            [Out::Write(super::Cmd::Writes(writes::Cmd::Write {
+            [Out::Write(super::Cmd::Writes(writes_io::Cmd::Write {
                 queued: true,
                 ..
             }))]
@@ -289,9 +319,68 @@ fn the_merge_of_a_change_from_outside_keeps_its_base() {
         times::now(),
     );
     assert!(
-        matches!(&out[..], [Out::Write(super::Cmd::Writes(writes::Cmd::Write { base: Some(base), queued: false, .. }))] if *base == BaseHash::of("theirs\n\none\n")),
+        matches!(&out[..], [Out::Write(super::Cmd::Writes(writes_io::Cmd::Write { base: Some(base), queued: false, .. }))] if *base == BaseHash::of("theirs\n\none\n")),
         "{out:?}"
     );
+}
+
+// WRITE-12, COMP-7: a change from outside that merges into the text that waits gives the library
+// the merged text, the text that the write sends: the library knows the file as it will be.
+#[test]
+fn the_merge_of_a_change_from_outside_reaches_the_library() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    d.update(
+        Msg::Editing(editing::Msg::Editor(editor::Msg::StartOn {
+            text: "one\nmine".into(),
+            path: path.clone(),
+        })),
+        times::now(),
+    );
+    d.update(
+        Msg::Editing(editing::Msg::Editor(editor::Msg::Mode(Mode::Write))),
+        times::now(),
+    );
+    let ticket = load(&mut d);
+    d.update(
+        to_library(FilesMsg::Loaded {
+            ticket,
+            notes: vec![note("/r/docs/notes/a.md", "one\n")],
+            gone: vec![],
+            waiting: vec![],
+            busy: vec![],
+            held: None,
+        }),
+        times::now(),
+    );
+    for body in ["one\nmine\n", "one\nmine two\n"] {
+        let write = Msg::Write {
+            path: path.clone(),
+            body: body.into(),
+            new: false,
+        };
+        d.update(write, times::now());
+    }
+    let out = d.update(
+        Msg::News(News::Writes(writes::News::Outside {
+            path: path.clone(),
+            disk: "theirs\n\none\n".into(),
+        })),
+        times::now(),
+    );
+    let Some(merged) = out.iter().find_map(|o| match o {
+        Out::Write(super::Cmd::Writes(writes_io::Cmd::Write { body, .. })) => {
+            Some(body.to_string())
+        }
+        _ => None,
+    }) else {
+        panic!("the merge writes: {out:?}")
+    };
+    assert_ne!(
+        merged, "one\nmine two\n",
+        "the change from outside is in the text"
+    );
+    assert_eq!(d.body_of(&path), Some(merged.as_str()));
 }
 
 // TICKET-1, COMP-3, WRITE-23: the backups of a look reach the conflicts only from a look that the
@@ -310,7 +399,7 @@ fn an_older_look_gives_the_conflicts_no_backups() {
             backups: [(path.clone(), stamp(bytes))].into(),
             ..Default::default()
         };
-        let outs = d.update(Msg::Library(FilesMsg::Seen(Box::new(seen))), times::now());
+        let outs = d.update(to_library(FilesMsg::Seen(Box::new(seen))), times::now());
         outs.iter().any(|o| matches!(o, Out::Do(super::Cmd::Conflicts(conflicts::Cmd::Look { path: p })) if *p == path))
     };
     assert!(
@@ -340,7 +429,7 @@ fn an_own_write_is_no_busy_read() {
                 .collect(),
             ..Default::default()
         };
-        let outs = d.update(Msg::Library(FilesMsg::Seen(Box::new(seen))), times::now());
+        let outs = d.update(to_library(FilesMsg::Seen(Box::new(seen))), times::now());
         outs.iter()
             .any(|o| matches!(o, Out::Library(Effect::Seen(c)) if c.notes))
     };
@@ -355,7 +444,7 @@ fn an_own_write_is_no_busy_read() {
     );
     let ticket = load(&mut d);
     d.update(
-        Msg::Library(FilesMsg::Loaded {
+        to_library(FilesMsg::Loaded {
             ticket,
             notes: vec![note("/r/docs/notes/a.md", "disk")],
             gone: vec![],
@@ -398,39 +487,47 @@ fn the_loads_of_the_writes_go_with_the_writes() {
         times::now(),
     );
     d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Written {
-            path: a.clone(),
-            result: Ok("one\n".into()),
-        })),
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Written {
+                path: a.clone(),
+                result: Ok("one\n".into()),
+            },
+        ))),
         times::now(),
     );
-    assert!(!d.load_before.is_empty(), "a write of a.md still waits");
+    assert!(!d.storage.loads_empty(), "a write of a.md still waits");
     d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Written {
-            path: a,
-            result: Ok("two\n".into()),
-        })),
-        times::now(),
-    );
-    d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Written {
-            path: b.clone(),
-            result: Err("no room".into()),
-        })),
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Written {
+                path: a,
+                result: Ok("two\n".into()),
+            },
+        ))),
         times::now(),
     );
     d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Ended { path: b, done: 1 })),
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Written {
+                path: b.clone(),
+                result: Err("no room".into()),
+            },
+        ))),
         times::now(),
     );
-    assert!(d.load_before.is_empty());
+    d.update(
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Ended { path: b, done: 1 },
+        ))),
+        times::now(),
+    );
+    assert!(d.storage.loads_empty());
 }
 
 /// A load of no note, with the files `gone` and `busy`, as the newest load.
 fn load_with(d: &mut Docs, gone: Vec<PathBuf>, busy: Vec<PathBuf>) -> Vec<Out> {
     let ticket = load(d);
     d.update(
-        Msg::Library(FilesMsg::Loaded {
+        to_library(FilesMsg::Loaded {
             ticket,
             notes: vec![],
             gone,
@@ -444,7 +541,7 @@ fn load_with(d: &mut Docs, gone: Vec<PathBuf>, busy: Vec<PathBuf>) -> Vec<Out> {
 
 /// Whether each text of a failed write is marked as of a file that is gone.
 fn gone_marks(d: &Docs) -> Vec<bool> {
-    d.writes.unsaved().map(|(_, _, gone)| gone).collect()
+    d.storage.unsaved_marks()
 }
 
 // WRITE-7 (S76-22): only a load that names the file of a failed write as gone finds it gone: a
@@ -453,23 +550,30 @@ fn gone_marks(d: &Docs) -> Vec<bool> {
 fn a_busy_file_of_a_failed_write_is_not_gone() {
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/notes/a.md");
-    d.writes.update(writes::Msg::Ask {
-        path: path.clone(),
-        text: "mine\n".into(),
-        known: Some("old\n".into()),
-    });
-    d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Written {
+    d.storage.update(
+        storage::Msg::Writes(writes::Msg::Ask {
             path: path.clone(),
-            result: Err("no room".into()),
-        })),
+            text: "mine\n".into(),
+            known: Some("old\n".into()),
+        }),
         times::now(),
     );
     d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Ended {
-            path: path.clone(),
-            done: 1,
-        })),
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Written {
+                path: path.clone(),
+                result: Err("no room".into()),
+            },
+        ))),
+        times::now(),
+    );
+    d.update(
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Ended {
+                path: path.clone(),
+                done: 1,
+            },
+        ))),
         times::now(),
     );
     load_with(&mut d, vec![], vec![path.clone()]);
@@ -494,25 +598,32 @@ fn a_busy_file_of_a_failed_write_is_not_gone() {
 fn a_new_note_of_a_failed_write_is_not_gone() {
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/notes/fresh.md");
-    d.writes.update(writes::Msg::Ask {
-        path: path.clone(),
-        text: "# Fresh\n".into(),
-        known: None,
-    });
-    d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Written {
+    d.storage.update(
+        storage::Msg::Writes(writes::Msg::Ask {
             path: path.clone(),
-            result: Err("no room".into()),
-        })),
+            text: "# Fresh\n".into(),
+            known: None,
+        }),
         times::now(),
     );
     d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Ended { path, done: 1 })),
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Written {
+                path: path.clone(),
+                result: Err("no room".into()),
+            },
+        ))),
+        times::now(),
+    );
+    d.update(
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Ended { path, done: 1 },
+        ))),
         times::now(),
     );
     let ticket = load(&mut d);
     d.update(
-        Msg::Library(FilesMsg::Loaded {
+        to_library(FilesMsg::Loaded {
             ticket,
             notes: vec![],
             gone: vec![],
@@ -522,13 +633,7 @@ fn a_new_note_of_a_failed_write_is_not_gone() {
         }),
         times::now(),
     );
-    assert_eq!(
-        d.writes
-            .unsaved()
-            .map(|(_, _, gone)| gone)
-            .collect::<Vec<_>>(),
-        [false]
-    );
+    assert_eq!(d.storage.unsaved_marks(), [false]);
 }
 
 /// The writes that the outs ask the runtime for.
@@ -555,17 +660,21 @@ fn each_write_that_starts_is_counted() {
         times::now(),
     ));
     d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Written {
-            path: path.clone(),
-            result: Ok("a\nb\nc\n".into()),
-        })),
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Written {
+                path: path.clone(),
+                result: Ok("a\nb\nc\n".into()),
+            },
+        ))),
         times::now(),
     );
     d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Ended {
-            path: path.clone(),
-            done: 1,
-        })),
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Ended {
+                path: path.clone(),
+                done: 1,
+            },
+        ))),
         times::now(),
     );
     asked += writes_in(&d.update(
@@ -584,55 +693,119 @@ fn each_write_that_starts_is_counted() {
         times::now(),
     ));
     assert_eq!(asked, 3, "a save, a save, and the merge");
-    assert_eq!(d.writes.sent_of(&path), 3, "each write is counted once");
+    assert_eq!(d.storage.sent_of(&path), 3, "each write is counted once");
 }
 
-// WRITE-2 (S76-25): the docs group builds each write for the runtime in one place, which counts it:
-// no other code of the core builds one.
+/// The places in the code of the core, but its unit tests, that build the variant `kind` of the
+/// type `ty`, each file with its count: a tuple variant (`Out::Write(..)`) with `call`, else a
+/// variant with fields (`Cmd::LoadNotes { .. }`). A match on the variant builds nothing; the places
+/// in `vec!` count too.
+fn built(ty: &str, kind: &str, call: bool) -> Vec<(String, usize)> {
+    use syn::punctuated::Punctuated;
+    use syn::visit::{self, Visit};
+    struct Builds<'a>(&'a str, &'a str, bool, usize);
+    impl Builds<'_> {
+        fn names(&self, path: &syn::Path) -> bool {
+            let names: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
+            match names.as_slice() {
+                [.., ty, kind] => ty.ends_with(self.0) && kind == self.1,
+                _ => false,
+            }
+        }
+    }
+    impl<'ast> Visit<'ast> for Builds<'_> {
+        fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
+            if let syn::Expr::Path(p) = &*call.func {
+                self.3 += usize::from(self.2 && self.names(&p.path));
+            }
+            visit::visit_expr_call(self, call);
+        }
+        fn visit_expr_struct(&mut self, made: &'ast syn::ExprStruct) {
+            // `S { .. }` with no base is a pattern, as in `matches!`.
+            let pattern = made.dot2_token.is_some() && made.rest.is_none();
+            self.3 += usize::from(!self.2 && !pattern && self.names(&made.path));
+            visit::visit_expr_struct(self, made);
+        }
+        fn visit_macro(&mut self, mac: &'ast syn::Macro) {
+            let parse = Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated;
+            let vec = mac.path.is_ident("vec");
+            if let Some(exprs) = vec.then(|| mac.parse_body_with(parse).ok()).flatten() {
+                exprs.iter().for_each(|expr| self.visit_expr(expr));
+            }
+        }
+    }
+    let core = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/core");
+    let mut found = Vec::new();
+    let mut dirs = vec![core.clone()];
+    while let Some(dir) = dirs.pop() {
+        for entry in files::read_dir(&dir).unwrap().flatten() {
+            let path = entry.path();
+            let name = path.to_string_lossy().into_owned();
+            if files::is_dir(&path) {
+                dirs.push(path);
+            } else if name.ends_with(".rs") && !name.ends_with("_tests.rs") {
+                let file = syn::parse_file(&files::read_to_string(&path).unwrap()).unwrap();
+                let mut builds = Builds(ty, kind, call, 0);
+                builds.visit_file(&file);
+                let rel = path.strip_prefix(&core).unwrap().display().to_string();
+                found.extend((builds.3 > 0).then_some((rel, builds.3)));
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+// WRITE-2 (S76-25): the storage group of the docs group builds each write for the runtime in one
+// place, which counts it, and the docs group gives it to the root as its out; no other code of
+// the core builds one. Each file of the core is read, so that a new place cannot hide.
 #[test]
 fn each_write_is_built_in_one_place() {
-    let core = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/core");
-    let files = ["docs/mod.rs", "docs/backups.rs", "docs/loads.rs"];
-    let built: Vec<(&str, usize)> = files
-        .iter()
-        .map(|file| {
-            (
-                *file,
-                files::read_to_string(core.join(file))
-                    .unwrap()
-                    .matches("Out::Write(")
-                    .count(),
-            )
-        })
-        .collect();
+    let place = |file: &str, n| (file.to_string(), n);
     assert_eq!(
-        built,
+        built("Out", "Write", true),
         [
-            ("docs/mod.rs", 0),
-            ("docs/backups.rs", 0),
-            ("docs/loads.rs", 1)
+            place("docs/storage/saves.rs", 1),
+            place("docs/storage_feed.rs", 1)
         ]
     );
     // S76-22: each load too, so that each looks at the files of failed writes.
-    let loads: Vec<(&str, usize)> = files
-        .iter()
-        .map(|file| {
-            (
-                *file,
-                files::read_to_string(core.join(file))
-                    .unwrap()
-                    .matches("Cmd::LoadNotes {")
-                    .count(),
-            )
-        })
-        .collect();
     assert_eq!(
-        loads,
-        [
-            ("docs/mod.rs", 0),
-            ("docs/backups.rs", 0),
-            ("docs/loads.rs", 1)
-        ]
+        built("Cmd", "LoadNotes", false),
+        [place("docs/navigation_feed.rs", 1)]
+    );
+}
+
+// WRITE-31, S75-4: a write that ends while the load from before it waits makes the documents load
+// again once, and then the writes take the news at once: the write runs no more. Without the load,
+// the test fails here and does not loop.
+#[test]
+fn a_write_done_before_a_waiting_load_loads_again_once_and_ends() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    load(&mut d);
+    let write = Msg::Write {
+        path: path.clone(),
+        body: "mine\n".into(),
+        new: false,
+    };
+    d.update(write, times::now());
+    let done = News::Writes(writes::News::Written {
+        path: path.clone(),
+        result: Ok("mine\n".into()),
+    });
+    let outs = d.update(Msg::News(done), times::now());
+    let loads = outs.iter().filter(|o| {
+        matches!(
+            o,
+            Out::Do(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+        )
+    });
+    assert_eq!(loads.count(), 1, "the documents load again: {outs:?}");
+    assert!(
+        d.storage.writes_running().is_empty(),
+        "the writes took the news: {:?}",
+        d.storage.writes_running()
     );
 }
 
@@ -642,26 +815,33 @@ fn each_write_is_built_in_one_place() {
 fn a_load_looks_at_the_files_of_failed_writes() {
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/notes/a.md");
-    d.writes.update(writes::Msg::Ask {
-        path: path.clone(),
-        text: "mine\n".into(),
-        known: Some("old\n".into()),
-    });
-    d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Written {
+    d.storage.update(
+        storage::Msg::Writes(writes::Msg::Ask {
             path: path.clone(),
-            result: Err("no room".into()),
-        })),
+            text: "mine\n".into(),
+            known: Some("old\n".into()),
+        }),
         times::now(),
     );
     d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Ended {
-            path: path.clone(),
-            done: 0,
-        })),
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Written {
+                path: path.clone(),
+                result: Err("no room".into()),
+            },
+        ))),
         times::now(),
     );
-    let outs = d.update(Msg::Library(FilesMsg::Reload), times::now());
+    d.update(
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Ended {
+                path: path.clone(),
+                done: 0,
+            },
+        ))),
+        times::now(),
+    );
+    let outs = d.update(to_library(FilesMsg::Reload), times::now());
     let extra = outs
         .into_iter()
         .find_map(|o| {
@@ -681,23 +861,30 @@ fn a_load_looks_at_the_files_of_failed_writes() {
 fn a_load_that_cannot_look_keeps_the_mark_of_a_failed_write() {
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/other/c.md");
-    d.writes.update(writes::Msg::Ask {
-        path: path.clone(),
-        text: "mine\n".into(),
-        known: Some("old\n".into()),
-    });
-    d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Written {
+    d.storage.update(
+        storage::Msg::Writes(writes::Msg::Ask {
             path: path.clone(),
-            result: Err("no room".into()),
-        })),
+            text: "mine\n".into(),
+            known: Some("old\n".into()),
+        }),
         times::now(),
     );
     d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Ended {
-            path: path.clone(),
-            done: 1,
-        })),
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Written {
+                path: path.clone(),
+                result: Err("no room".into()),
+            },
+        ))),
+        times::now(),
+    );
+    d.update(
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Ended {
+                path: path.clone(),
+                done: 1,
+            },
+        ))),
         times::now(),
     );
     load_with(&mut d, vec![path.clone()], vec![]);
@@ -717,7 +904,7 @@ fn a_load_that_cannot_look_keeps_the_mark_of_a_failed_write() {
     load_with(&mut d, vec![path.clone()], vec![]);
     let ticket = load(&mut d);
     d.update(
-        Msg::Library(FilesMsg::Loaded {
+        to_library(FilesMsg::Loaded {
             ticket,
             notes: vec![note("/r/docs/other/c.md", "theirs\n")],
             gone: vec![],
@@ -753,14 +940,16 @@ fn a_written_text_ends_the_writes_asked_before_it() {
         );
     }
     d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Written {
-            path: a.clone(),
-            result: Ok(text(498).into()),
-        })),
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Written {
+                path: a.clone(),
+                result: Ok(text(498).into()),
+            },
+        ))),
         times::now(),
     );
     assert_eq!(
-        d.load_before.len(&a),
+        d.storage.loads_of(&a),
         2,
         "the written text and the one after it stay"
     );
@@ -768,7 +957,7 @@ fn a_written_text_ends_the_writes_asked_before_it() {
 
 /// The documents of the load `ticket` with no write that waits and no busy read.
 fn loaded_msg(ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf>) -> Msg {
-    Msg::Library(FilesMsg::Loaded {
+    to_library(FilesMsg::Loaded {
         ticket,
         notes,
         gone,
@@ -785,35 +974,35 @@ fn loaded_msg(ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf>) -> Msg {
 fn only_the_newest_load_marks_the_file_of_a_failed_write() {
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/notes/a.md");
-    d.writes.update(writes::Msg::Ask {
-        path: path.clone(),
-        text: "mine\n".into(),
-        known: Some("old\n".into()),
-    });
-    d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Written {
+    d.storage.update(
+        storage::Msg::Writes(writes::Msg::Ask {
             path: path.clone(),
-            result: Err("no room".into()),
-        })),
+            text: "mine\n".into(),
+            known: Some("old\n".into()),
+        }),
         times::now(),
     );
     d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Ended {
-            path: path.clone(),
-            done: 1,
-        })),
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Written {
+                path: path.clone(),
+                result: Err("no room".into()),
+            },
+        ))),
+        times::now(),
+    );
+    d.update(
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Ended {
+                path: path.clone(),
+                done: 1,
+            },
+        ))),
         times::now(),
     );
     let ticket = load(&mut d);
     d.update(loaded_msg(ticket, vec![], vec![path.clone()]), times::now());
-    assert_eq!(
-        d.writes
-            .unsaved()
-            .map(|(_, _, gone)| gone)
-            .collect::<Vec<_>>(),
-        [true],
-        "the file is gone"
-    );
+    assert_eq!(d.storage.unsaved_marks(), [true], "the file is gone");
     let (older, newer) = (load(&mut d), load(&mut d));
     d.update(
         loaded_msg(older, vec![note("/r/docs/notes/a.md", "disk\n")], vec![]),
@@ -821,10 +1010,7 @@ fn only_the_newest_load_marks_the_file_of_a_failed_write() {
     );
     d.update(loaded_msg(newer, vec![], vec![]), times::now());
     assert_eq!(
-        d.writes
-            .unsaved()
-            .map(|(_, _, gone)| gone)
-            .collect::<Vec<_>>(),
+        d.storage.unsaved_marks(),
         [true],
         "the mark of the newest load stays"
     );
@@ -836,7 +1022,7 @@ fn only_the_newest_load_marks_the_file_of_a_failed_write() {
 fn a_new_load_cancels_the_load_that_waits() {
     let mut d = Docs::default();
     let first = load(&mut d);
-    let outs = d.update(Msg::Library(FilesMsg::Reload), times::now());
+    let outs = d.update(to_library(FilesMsg::Reload), times::now());
     let cancelled: Vec<_> = outs
         .iter()
         .filter_map(|o| {
@@ -866,17 +1052,17 @@ fn a_new_load_cancels_the_load_that_waits() {
 // turns it into its commands.
 #[test]
 fn the_group_passes_up_what_the_large_documents_tell() {
-    use crate::core::docs::large;
+    use crate::core::docs::editing::large;
     let shape = windows::Shape {
         budget: 1024,
         margin: 4,
     };
     let mut d = Docs::default();
     let open = d.update(
-        Msg::Large(large::Msg::Open {
+        Msg::Editing(editing::Msg::Large(large::Msg::Open {
             path: "/r/big.md".into(),
             shape,
-        }),
+        })),
         times::now(),
     );
     let [Out::Do(super::Cmd::Large(large::Cmd::Index { doc, ticket, .. }))] = &open[..] else {
@@ -901,7 +1087,10 @@ fn the_group_passes_up_what_the_large_documents_tell() {
             .any(|out| matches!(out, Out::Do(super::Cmd::Large(large::Cmd::Read { .. })))),
         "the news reaches the owner of the document: {reads:?}"
     );
-    let closed = d.update(Msg::Large(large::Msg::Close(*doc)), times::now());
+    let closed = d.update(
+        Msg::Editing(editing::Msg::Large(large::Msg::Close(*doc))),
+        times::now(),
+    );
     assert!(
         closed.iter().all(
             |out| matches!(out, Out::Cancel { task: app::Task::Large(at, _), .. } if at == doc)
@@ -912,20 +1101,14 @@ fn the_group_passes_up_what_the_large_documents_tell() {
 
 /// A group with a large document that a save runs for: the document, its save and its path.
 fn saving_large(at: core_shared::At) -> (Docs, u64, core_shared::Ticket, PathBuf) {
-    use crate::core::docs::large;
-    let (mut d, path) = (
-        Docs {
-            large: large::LargeDocs::with_margin(4),
-            ..Docs::default()
-        },
-        PathBuf::from("/r/big.md"),
-    );
+    use crate::core::docs::editing::large;
+    let (mut d, path) = (Docs::with_large_margin(4), PathBuf::from("/r/big.md"));
     let view = d.update(
-        Msg::Large(large::Msg::View {
+        Msg::Editing(editing::Msg::Large(large::Msg::View {
             path: path.clone(),
             budget: 1024,
             height: 10,
-        }),
+        })),
         at,
     );
     let [Out::Do(super::Cmd::Large(large::Cmd::Index { doc, ticket, .. }))] = &view[..] else {
@@ -971,8 +1154,12 @@ fn saving_large(at: core_shared::At) -> (Docs, u64, core_shared::Ticket, PathBuf
             );
         }
     }
-    let write =
-        |d: &mut Docs, step| d.update(Msg::Large(large::Msg::Write { step, height: 10 }), at);
+    let write = |d: &mut Docs, step| {
+        d.update(
+            Msg::Editing(editing::Msg::Large(large::Msg::Write { step, height: 10 })),
+            at,
+        )
+    };
     write(&mut d, large::Step::Start);
     write(&mut d, large::Step::Edit(large::Edit::Type('x')));
     let saving = write(&mut d, large::Step::Save);
@@ -984,7 +1171,9 @@ fn saving_large(at: core_shared::At) -> (Docs, u64, core_shared::Ticket, PathBuf
 
 /// The answer of the save `ticket` of `doc` that met a backup that waits.
 fn backup_waits_answer(doc: u64, ticket: core_shared::Ticket, path: &Path) -> Msg {
-    use crate::core::docs::large::{self, Saved, Sized, Waiting};
+    use crate::core::docs::editing::large::{self, Saved};
+    use crate::core::shared::large_doc::Sized;
+    use crate::core::shared::large_doc::Waiting;
     let sized = |len| {
         Some(Sized {
             len,
@@ -1025,10 +1214,13 @@ fn a_backup_that_a_large_document_found_goes_to_the_backups_through_the_group() 
 // show too (the same as when the root gave the backup).
 #[test]
 fn a_backup_of_a_save_that_answers_after_its_document_closed_still_goes_to_the_backups() {
-    use crate::core::docs::large;
+    use crate::core::docs::editing::large;
     let at = times::now();
     let (mut d, doc, ticket, path) = saving_large(at);
-    d.update(Msg::Large(large::Msg::Close(doc)), at);
+    d.update(
+        Msg::Editing(editing::Msg::Large(large::Msg::Close(doc))),
+        at,
+    );
     d.update(backup_waits_answer(doc, ticket, &path), at);
     assert!(
         d.backup_holds(&path),
@@ -1113,10 +1305,10 @@ fn the_group_resumes_the_stored_history_in_its_editor() {
     let mut d = Docs::default();
     let (path, at) = (PathBuf::from("/r/docs/a.md"), times::now());
     d.update(
-        Msg::Editor(editor::Msg::StartOn {
+        Msg::Editing(editing::Msg::Editor(editor::Msg::StartOn {
             text: "theirs note mine".into(),
             path,
-        }),
+        })),
         at,
     );
     let mut log = Loglet::default();
@@ -1133,9 +1325,9 @@ fn the_group_resumes_the_stored_history_in_its_editor() {
     );
     assert!(
         d.update(
-            Msg::Editor(editor::Msg::ResumeLog {
+            Msg::Editing(editing::Msg::Editor(editor::Msg::ResumeLog {
                 rel: "docs/b.md".into()
-            }),
+            })),
             at
         )
         .is_empty()
@@ -1145,9 +1337,9 @@ fn the_group_resumes_the_stored_history_in_its_editor() {
         "no history for this name: the editor stays"
     );
     d.update(
-        Msg::Editor(editor::Msg::ResumeLog {
+        Msg::Editing(editing::Msg::Editor(editor::Msg::ResumeLog {
             rel: "docs/a.md".into(),
-        }),
+        })),
         at,
     );
     assert!(
@@ -1199,7 +1391,7 @@ fn a_placed_note_goes_up_through_the_group() {
         news_at(at),
     );
     assert!(
-        matches!(&outs[..], [Out::Writes(writes::Out::Placed { asked: a, at: p })] if *a == asked && *p == placed),
+        matches!(&outs[..], [Out::NotePlaced { asked: a, at: p }] if *a == asked && *p == placed),
         "{outs:?}"
     );
 }
@@ -1209,7 +1401,7 @@ fn a_placed_note_goes_up_through_the_group() {
 // light model that the root gives them, and its answer.
 #[test]
 fn the_backups_ask_and_hear_through_the_group() {
-    use crate::core::docs::conflicts::{
+    use crate::core::docs::storage::conflicts::{
         Found, Msg as BackupMsg, News as BackupNews, Version, Versions,
     };
     let (mut d, path, at) = (
@@ -1222,7 +1414,9 @@ fn the_backups_ask_and_hear_through_the_group() {
         backup: Some((SystemTime::UNIX_EPOCH, 4)),
     };
     let asked = d.update(
-        Msg::Conflicts(BackupMsg::Seen([(path.clone(), stamp)].into())),
+        Msg::Storage(storage::Msg::Conflicts(BackupMsg::Seen(
+            [(path.clone(), stamp)].into(),
+        ))),
         news_at(at),
     );
     assert!(
@@ -1252,7 +1446,7 @@ fn the_backups_ask_and_hear_through_the_group() {
 
 /// The light model explains the backup that shows, through the group.
 fn explained_through_the_group(d: &mut Docs, at: chrono::DateTime<chrono::Local>) {
-    use crate::core::docs::conflicts::{Light, Msg as BackupMsg, News as BackupNews};
+    use crate::core::docs::storage::conflicts::{Light, Msg as BackupMsg, News as BackupNews};
     use crate::core::shared::agent::api::Api;
     let api = Api {
         path: "claude".into(),
@@ -1261,13 +1455,13 @@ fn explained_through_the_group(d: &mut Docs, at: chrono::DateTime<chrono::Local>
         env: Default::default(),
     };
     d.update(
-        Msg::Conflicts(BackupMsg::Light(Light::Ready(api))),
+        Msg::Storage(storage::Msg::Conflicts(BackupMsg::Light(Light::Ready(api)))),
         news_at(at),
     );
     let explain = d.update(
-        Msg::Conflicts(BackupMsg::Explain {
+        Msg::Storage(storage::Msg::Conflicts(BackupMsg::Explain {
             agent: "claude".into(),
-        }),
+        })),
         news_at(at),
     );
     assert!(
@@ -1291,21 +1485,22 @@ fn explained_through_the_group(d: &mut Docs, at: chrono::DateTime<chrono::Local>
 }
 
 // TABS-21, TABS-22, TICKET-6, COMP-6: a question of the tabs of a session goes up as a command of
-// the group, after the cancel of the question that it makes old.
+// the group, after the cancel of the question that it makes old. Only a session with tabs asks.
 #[test]
 fn the_tabs_ask_through_the_group() {
-    use crate::core::docs::tabs::{Cmd as TabsCmd, Msg as TabsMsg, SessionMsg, whose};
+    use crate::core::docs::editing::tabs::{Cmd as TabsCmd, Msg as TabsMsg, SessionMsg, whose};
     let mut d = Docs::default();
+    d.update(Msg::tab_open(2, "a.md".into()), times::now());
     let files = |name: &str| whose::Files {
         checkout: PathBuf::from("/r"),
         tabs: vec![(name.into(), Path::new("/r").join(name))],
         ..Default::default()
     };
     let follow = |name| {
-        Msg::Tabs(TabsMsg::Of {
+        Msg::Editing(editing::Msg::Tabs(TabsMsg::Of {
             session: 2,
             msg: SessionMsg::Whose(whose::Msg::Follow(files(name))),
-        })
+        }))
     };
     let first = match &d.update(follow("a.md"), times::now())[..] {
         [
@@ -1330,18 +1525,20 @@ fn the_tabs_ask_through_the_group() {
 // change from outside merges into the text that waits and is written.
 #[test]
 fn the_news_of_the_writes_go_to_the_writes() {
-    use crate::core::docs::writes::News as Told;
+    use crate::core::docs::storage::writes::News as Told;
     let (mut d, at) = (Docs::default(), testing::clock().1);
     let path = PathBuf::from("/r/docs/notes/a.md");
-    editor::update(
-        &mut d.writer,
-        editor::Msg::StartOn {
+    d.update(
+        Msg::Editing(editing::Msg::Editor(editor::Msg::StartOn {
             text: "a".into(),
             path: path.clone(),
-        },
+        })),
         times::now(),
     );
-    editor::update(&mut d.writer, editor::Msg::Mode(Mode::Write), times::now());
+    d.update(
+        Msg::Editing(editing::Msg::Editor(editor::Msg::Mode(Mode::Write))),
+        times::now(),
+    );
     d.update(
         Msg::Write {
             path: path.clone(),
@@ -1364,7 +1561,7 @@ fn the_news_of_the_writes_go_to_the_writes() {
         })),
         news_at(at),
     );
-    assert!(!d.writes.waits(&path), "the write ended");
+    assert!(!d.storage.write_waits(&path), "the write ended");
     merge_and_failure_go_to_the_writes(&mut d, path, at);
 }
 
@@ -1374,7 +1571,7 @@ fn merge_and_failure_go_to_the_writes(
     path: PathBuf,
     at: chrono::DateTime<chrono::Local>,
 ) {
-    use crate::core::docs::writes::News as Told;
+    use crate::core::docs::storage::writes::News as Told;
     d.update(
         Msg::Write {
             path: path.clone(),
@@ -1391,7 +1588,7 @@ fn merge_and_failure_go_to_the_writes(
         news_at(at),
     );
     assert_eq!(writes_in(&merged), 1, "the merge is written: {merged:?}");
-    assert!(!d.writer.editor().dirty, "the editor took the merge");
+    assert!(!d.writer().editor().dirty, "the editor took the merge");
     d.update(
         Msg::News(News::Writes(Told::Written {
             path: path.clone(),
@@ -1400,20 +1597,14 @@ fn merge_and_failure_go_to_the_writes(
         news_at(at),
     );
     assert!(
-        d.writer.editor().dirty,
+        d.writer().editor().dirty,
         "the editor keeps the text that failed as not saved"
     );
     d.update(
         Msg::News(News::Writes(Told::Ended { path, done: 3 })),
         news_at(at),
     );
-    assert_eq!(
-        d.writes
-            .unsaved()
-            .map(|(_, text, _)| text.to_string())
-            .collect::<Vec<_>>(),
-        ["theirs\na\nb\n"]
-    );
+    assert_eq!(d.storage.unsaved_texts(), ["theirs\na\nb\n"]);
 }
 
 // COMP-6, WORK-8, ASYNC-4: what the runtime tells the work comes to the docs group as its news, and
@@ -1421,7 +1612,8 @@ fn merge_and_failure_go_to_the_writes(
 // is the one that the delta pane shows.
 #[test]
 fn the_news_of_the_work_go_to_the_work() {
-    use work::{Diffed, News, Out as WorkOut};
+    use crate::core::shared::work_io::News;
+    use work::Diffed;
     let (mut d, at) = (Docs::default(), testing::clock().1);
     let told = d.update(
         Msg::News(super::News::Work(News::Told {
@@ -1431,7 +1623,7 @@ fn the_news_of_the_work_go_to_the_work() {
         news_at(at),
     );
     assert!(
-        matches!(&told[..], [Out::Work(WorkOut::Changes { label, .. })] if label == "vs git HEAD"),
+        matches!(&told[..], [Out::DeltaChanges { label, .. }] if label == "vs git HEAD"),
         "{told:?}"
     );
     let diffed = Diffed {
@@ -1458,14 +1650,16 @@ fn the_news_of_the_work_go_to_the_work() {
 // which the group gives to the editor; the message of a click on an annotation goes up to the root.
 #[test]
 fn the_commands_and_the_news_of_the_editor_go_through_the_group() {
-    use crate::core::docs::editor::{Cmd as EditorCmd, Msg as EditorMsg, News as EditorNews};
+    use crate::core::docs::editing::editor::{
+        Cmd as EditorCmd, Msg as EditorMsg, News as EditorNews,
+    };
     let (mut d, at) = (Docs::default(), testing::clock().1);
     let text = "a line of the note\n".repeat(SPARE_FROM / 19 + 1);
     let asked = d.update(
-        Msg::Editor(EditorMsg::StartOn {
+        Msg::Editing(editing::Msg::Editor(EditorMsg::StartOn {
             text,
             path: "/r/a.md".into(),
-        }),
+        })),
         times::now(),
     );
     let Some(bytes) = asked.iter().find_map(|o| {
@@ -1494,7 +1688,7 @@ fn the_commands_and_the_news_of_the_editor_go_through_the_group() {
 
 /// The ask of the annotations of a code file goes up, their answer comes down, and a click on one goes up.
 fn annotations_go_through_the_group(d: &mut Docs, at: chrono::DateTime<chrono::Local>) {
-    use crate::core::docs::editor::{Msg as EditorMsg, News as EditorNews};
+    use crate::core::docs::editing::editor::{Msg as EditorMsg, News as EditorNews};
     let src = ["fn one() {}", "fn two() {}"]
         .iter()
         .map(|l| (l.to_string(), markdown::Mark::None))
@@ -1510,11 +1704,11 @@ fn annotations_go_through_the_group(d: &mut Docs, at: chrono::DateTime<chrono::L
         live: None,
     };
     d.update(
-        Msg::Editor(EditorMsg::Document(Box::new(change))),
+        Msg::Editing(editing::Msg::Editor(EditorMsg::Document(Box::new(change)))),
         times::now(),
     );
     d.update(
-        Msg::Editor(EditorMsg::AskAnnotations(Vec::new())),
+        Msg::Editing(editing::Msg::Editor(EditorMsg::AskAnnotations(Vec::new()))),
         times::now(),
     );
     let (ticket, version) = d.writer().annotations_asked().expect("the ask");
@@ -1533,7 +1727,10 @@ fn annotations_go_through_the_group(d: &mut Docs, at: chrono::DateTime<chrono::L
         .is_empty()
     );
     let author = d.writer().document().expect("a document").geometry().rows[1] - 1;
-    let clicked = d.update(Msg::Reader(read::Msg::Click(author)), times::now());
+    let clicked = d.update(
+        Msg::Editing(editing::Msg::Reader(read::Msg::Click(author))),
+        times::now(),
+    );
     let on = editor::Out::OnAnnotation { click: Some(7) };
     assert!(
         matches!(&clicked[..], [Out::Editor(out)] if *out == on),
@@ -1547,8 +1744,8 @@ fn annotations_go_through_the_group(d: &mut Docs, at: chrono::DateTime<chrono::L
 // panel, and what it did goes up as the words of a field.
 #[test]
 fn the_commands_and_the_news_of_the_find_panel_go_through_the_group() {
-    use crate::core::docs::find::{
-        Cmd as FindCmd, Msg as FindMsg, News as FindNews, Out as FindOut, WorkerCmd,
+    use crate::core::docs::navigation::find::{
+        Cmd as FindCmd, Msg as FindMsg, News as FindNews, WorkerCmd,
     };
     let (mut d, at) = (Docs::default(), testing::clock().1);
     let open = FindMsg::Open {
@@ -1559,14 +1756,14 @@ fn the_commands_and_the_news_of_the_find_panel_go_through_the_group() {
         settings: ("/r/zendo-config.toml".into(), Default::default()),
         code: None,
     };
-    let opened = d.update(Msg::Find(open), times::now());
+    let opened = d.update(to_find(open), times::now());
     assert!(
         matches!(
             &opened[..],
             [
                 Out::Do(super::Cmd::Find(FindCmd::Worker(WorkerCmd::Walk { .. }))),
                 Out::Do(super::Cmd::Find(FindCmd::Worker(WorkerCmd::Stop { .. }))),
-                Out::Find(FindOut::List)
+                Out::FindList
             ]
         ),
         "{opened:?}"
@@ -1578,7 +1775,7 @@ fn the_commands_and_the_news_of_the_find_panel_go_through_the_group() {
     };
     assert!(matches!(
         &d.update(Msg::News(News::Find(FindNews::Found(files))), news_at(at))[..],
-        [Out::Find(FindOut::List)]
+        [Out::FindList]
     ));
     assert!(
         !d.find_view().walking,
@@ -1601,7 +1798,7 @@ fn the_commands_and_the_news_of_the_find_panel_go_through_the_group() {
 
 /// The list of the find panel asks for the titles and the preview through the group.
 fn listed_files_go_through_the_group(d: &mut Docs) {
-    use crate::core::docs::find::{Cmd as FindCmd, Msg as FindMsg};
+    use crate::core::docs::navigation::find::{Cmd as FindCmd, Msg as FindMsg};
     let item = FindItem {
         path: "/r/a.md".into(),
         title: "A".into(),
@@ -1610,14 +1807,14 @@ fn listed_files_go_through_the_group(d: &mut Docs) {
         path_hits: vec![],
     };
     d.update(
-        Msg::Find(FindMsg::Fit {
+        to_find(FindMsg::Fit {
             width: 80,
             height: 20,
         }),
         times::now(),
     );
     let listed = d.update(
-        Msg::Find(FindMsg::Listed {
+        to_find(FindMsg::Listed {
             counts: [0, 1, 0, 1],
             cut: [false; 4],
             items: vec![item],
@@ -1649,7 +1846,7 @@ fn group() -> Docs {
 fn a_command_of_the_tree_goes_up_as_a_command_of_the_group() {
     let mut d = group();
     let scan = d.update(
-        Msg::Tree(core_tree::Msg::Scan {
+        to_tree(core_tree::Msg::Scan {
             root: "/r".into(),
             notes: None,
             worktree: None,
@@ -1662,7 +1859,7 @@ fn a_command_of_the_tree_goes_up_as_a_command_of_the_group() {
         "{scan:?}"
     );
     let read = d.update(
-        Msg::Tree(core_tree::Msg::LoadStructure("/r".into())),
+        to_tree(core_tree::Msg::LoadStructure("/r".into())),
         times::now(),
     );
     assert!(
@@ -1687,7 +1884,7 @@ fn the_structure_of_the_tree_goes_to_the_library() {
         matches!(&said[..], [Out::Library(Effect::Flash(text)), Out::Tree(core_tree::Out::Structured)] if text.contains("does not parse")),
         "{said:?}"
     );
-    assert_eq!(d.files().structure_error(), Some("expected `]]`"));
+    assert_eq!(d.navigation.structure_error(), Some("expected `]]`"));
 }
 
 // FILES-58, FILES-69: the tree has the open document and the notes of the library: the Notes view
@@ -1706,7 +1903,7 @@ fn the_group_gives_the_tree_the_open_document_and_the_notes() {
     };
     let notes = vec![at("/r/docs/notes/a.md", 3), at("/r/docs/notes/b.md", 0)];
     d.update(
-        Msg::Library(FilesMsg::Loaded {
+        to_library(FilesMsg::Loaded {
             ticket,
             notes,
             gone: vec![],
@@ -1717,7 +1914,7 @@ fn the_group_gives_the_tree_the_open_document_and_the_notes() {
         times::now(),
     );
     d.update(
-        Msg::Tree(core_tree::Msg::ShowView(docs_tree::View::Notes)),
+        to_tree(core_tree::Msg::ShowView(docs_tree::View::Notes)),
         times::now(),
     );
     let view = d.tree_view();
@@ -1767,7 +1964,7 @@ fn each_child_takes_the_time_that_the_group_got() {
         at,
     );
     assert_eq!(
-        d.files()
+        d.navigation
             .notes()
             .iter()
             .find(|n| n.path == path)
@@ -1775,13 +1972,13 @@ fn each_child_takes_the_time_that_the_group_got() {
         Some(at.local),
         "the write is of the local time"
     );
-    d.update(Msg::Tree(core_tree::Msg::NextView), at);
+    d.update(to_tree(core_tree::Msg::NextView), at);
     assert_eq!(
         d.tree_view().hint_until,
         Some(at.instant + Duration::from_millis(2500)),
         "the hint is of the instant"
     );
-    d.update(Msg::Editor(editor::Msg::Touch), at);
+    d.update(Msg::Editing(editing::Msg::Editor(editor::Msg::Touch)), at);
     assert_eq!(
         d.writer().last_edit(),
         Some(at.instant),
@@ -1800,7 +1997,7 @@ fn each_child_takes_the_time_that_the_group_got() {
         at,
     );
     assert_eq!(
-        d.logs().get("docs/a.md").map(|doc| doc.at),
+        d.storage.log_at("docs/a.md"),
         Some(at.local),
         "the save is of the local time"
     );
@@ -1841,21 +2038,29 @@ fn table_presses(d: &mut Docs, first: core_shared::At, second: core_shared::At) 
         limit: None,
         live: None,
     };
-    d.update(Msg::Editor(editor::Msg::Document(Box::new(change))), first);
+    d.update(
+        Msg::Editing(editing::Msg::Editor(editor::Msg::Document(Box::new(
+            change,
+        )))),
+        first,
+    );
     for msg in [
         read::Msg::Place { row: 4, col: 4 },
         read::Msg::Select,
         read::Msg::Place { row: 4, col: 8 },
     ] {
-        d.update(Msg::Reader(msg), first);
+        d.update(Msg::Editing(editing::Msg::Reader(msg)), first);
     }
     for at in [first, second] {
-        d.update(Msg::Reader(read::Msg::MoveCol { right: true }), at);
         d.update(
-            Msg::Reader(read::Msg::SoftStop {
+            Msg::Editing(editing::Msg::Reader(read::Msg::MoveCol { right: true })),
+            at,
+        );
+        d.update(
+            Msg::Editing(editing::Msg::Reader(read::Msg::SoftStop {
                 act: "select_right",
                 before: (4, 8),
-            }),
+            })),
             at,
         );
     }
@@ -1870,7 +2075,7 @@ fn the_news_of_the_library_goes_to_it_and_the_blocks_to_the_editor() {
     let mut d = group();
     let path = PathBuf::from("/r/code.rs");
     let asked = d.update(
-        Msg::Library(FilesMsg::Open { path: path.clone() }),
+        to_library(FilesMsg::Open { path: path.clone() }),
         times::now(),
     );
     let [Out::Library(Effect::Open { ticket, .. })] = &asked[..] else {
@@ -1879,7 +2084,7 @@ fn the_news_of_the_library_goes_to_it_and_the_blocks_to_the_editor() {
     let ticket = *ticket;
     let (wrap, visible) = (core_shared::Wrap::Prose(80), Visible::default());
     let ask = d.update(
-        Msg::Library(FilesMsg::Ask {
+        to_library(FilesMsg::Ask {
             ticket,
             path: path.clone(),
             text: None,
@@ -1918,7 +2123,7 @@ fn the_news_of_the_library_goes_to_it_and_the_blocks_to_the_editor() {
 #[test]
 fn a_command_of_the_library_names_the_task_of_its_ticket() {
     use crate::core::app::Task;
-    use crate::core::docs::library::Cmd as LibraryCmd;
+    use crate::core::docs::navigation::library::Cmd as LibraryCmd;
     let ticket = core_shared::Latest::<()>::default().start().0;
     let load = super::Cmd::Library(LibraryCmd::LoadNotes {
         ticket,
@@ -1960,7 +2165,7 @@ fn the_group_takes_a_plain_message_as_the_message_of_its_child() {
         "{outs:?}"
     );
     let place = docs::PlainMsg::Editor(EditorPlain::Read(read::PlainMsg::Place { row: 3, col: 1 }));
-    let Msg::Editor(editor::Msg::Read(plain)) = Msg::from(place) else {
+    let Msg::Editing(editing::Msg::Editor(editor::Msg::Read(plain))) = Msg::from(place) else {
         panic!("a message of the read view")
     };
     assert_eq!(*plain, read::PlainMsg::Place { row: 3, col: 1 });
@@ -2102,7 +2307,7 @@ fn facts_of_the_library_and_the_others_have_no_plain_form(path: PathBuf, text: S
 // its own out-messages: the words for the status line, and that zendo stays open once.
 #[test]
 fn a_save_that_did_not_write_is_told_as_words_and_a_stay_by_the_group() {
-    use crate::core::docs::large;
+    use crate::core::docs::editing::large;
     let at = times::now();
     let (mut d, doc, ticket, path) = saving_large(at);
     let failed = large::News::Saved {
@@ -2124,9 +2329,9 @@ fn a_save_that_did_not_write_is_told_as_words_and_a_stay_by_the_group() {
 /// The group with the large document `/r/big.md` open in the note pane and in its read view, 10
 /// lines high, and the scan of its view.
 fn large_shown() -> (Docs, LargeCmd) {
-    use crate::core::docs::large;
+    use crate::core::docs::editing::large;
     let (mut d, path, at) = (group(), PathBuf::from("/r/big.md"), times::now());
-    let asked = d.update(Msg::Library(FilesMsg::Open { path: path.clone() }), at);
+    let asked = d.update(to_library(FilesMsg::Open { path: path.clone() }), at);
     let [Out::Library(Effect::Open { ticket, .. })] = &asked[..] else {
         panic!("an open: {asked:?}")
     };
@@ -2159,9 +2364,9 @@ fn large_shown() -> (Docs, LargeCmd) {
 // whole text, and the root gets only that the document shows, not the large document to open.
 #[test]
 fn a_large_file_that_opens_shows_in_the_view_of_the_group() {
-    use crate::core::docs::large;
+    use crate::core::docs::editing::large;
     let (mut d, path, at) = (group(), PathBuf::from("/r/big.md"), times::now());
-    let asked = d.update(Msg::Library(FilesMsg::Open { path: path.clone() }), at);
+    let asked = d.update(to_library(FilesMsg::Open { path: path.clone() }), at);
     let [Out::Library(Effect::Open { ticket, .. })] = &asked[..] else {
         panic!("an open: {asked:?}")
     };
@@ -2189,12 +2394,12 @@ fn a_large_file_that_opens_shows_in_the_view_of_the_group() {
     assert_eq!(scans, 1, "one scan of the file: {outs:?}");
     assert!(d.large_shows(), "the note pane shows the large document");
     assert_eq!(
-        d.large.shown().map(large::View::lines),
+        d.large().shown().map(|view| view.lines()),
         Some(0..10),
         "the view has the height of the answer"
     );
     assert_eq!(
-        d.large.rows(10),
+        d.large().rows(10),
         Some((vec![large::Row::Loading; 10], None)),
         "the view shows loading rows until its scan and reads end"
     );
@@ -2206,7 +2411,7 @@ fn a_large_file_that_opens_shows_in_the_view_of_the_group() {
 
 /// The answer of the scan `ask` of a file of `lines` lines.
 fn large_scanned(ask: &LargeCmd, lines: usize) -> Msg {
-    use crate::core::docs::large;
+    use crate::core::docs::editing::large;
     let large::Cmd::Index { doc, ticket, .. } = ask.clone() else {
         panic!("not a scan: {ask:?}")
     };
@@ -2230,25 +2435,28 @@ fn large_scanned(ask: &LargeCmd, lines: usize) -> Msg {
 // that the file has no such line.
 #[test]
 fn a_place_that_a_later_scan_counted_is_told_by_the_group() {
-    use crate::core::docs::large;
+    use crate::core::docs::editing::large;
     use crate::core::shared::large_doc::Move;
     let (mut d, scan) = large_shown();
     let at = times::now();
     d.update(large_scanned(&scan, 7), at);
     d.update(
-        Msg::Large(large::Msg::Move {
+        Msg::Editing(editing::Msg::Large(large::Msg::Move {
             by: Move::To { top: None, row: 50 },
             height: 10,
-        }),
+        })),
         at,
     );
-    let touched = d.update(Msg::Large(large::Msg::Touched), at);
+    let touched = d.update(Msg::Editing(editing::Msg::Large(large::Msg::Touched)), at);
     let again = touched.iter().find_map(|out| match out {
         Out::Do(super::Cmd::Large(ask @ large::Cmd::Index { .. })) => Some(ask),
         _ => None,
     });
     d.update(large_scanned(again.expect("a scan"), 100), at);
-    let fit = d.update(Msg::Large(large::Msg::Fit { height: 10 }), at);
+    let fit = d.update(
+        Msg::Editing(editing::Msg::Large(large::Msg::Fit { height: 10 })),
+        at,
+    );
     assert!(
         fit.iter().any(|out| matches!(out, Out::Reached(50))),
         "{fit:?}"
@@ -2259,21 +2467,24 @@ fn a_place_that_a_later_scan_counted_is_told_by_the_group() {
 // document) closes with its owner at the next fit, by the group, not by the root.
 #[test]
 fn a_fit_closes_the_view_of_a_document_that_the_note_pane_left() {
-    use crate::core::docs::large;
+    use crate::core::docs::editing::large;
     let mut d = Docs::default();
     d.update(
-        Msg::Large(large::Msg::View {
+        Msg::Editing(editing::Msg::Large(large::Msg::View {
             path: "/r/big.md".into(),
             budget: 1024,
             height: 10,
-        }),
+        })),
         times::now(),
     );
     assert!(
         d.large_open() && !d.large_shows(),
         "the library shows no such document"
     );
-    d.update(Msg::Large(large::Msg::Fit { height: 10 }), times::now());
+    d.update(
+        Msg::Editing(editing::Msg::Large(large::Msg::Fit { height: 10 })),
+        times::now(),
+    );
     assert!(
         !d.large_open(),
         "the fit closed the view of the document that was left"
@@ -2284,14 +2495,14 @@ fn a_fit_closes_the_view_of_a_document_that_the_note_pane_left() {
 // shows; the view of a document that the note pane left scans nothing, also when its scan ended.
 #[test]
 fn a_change_on_the_disk_scans_no_large_document_that_the_note_pane_left() {
-    use crate::core::docs::large;
+    use crate::core::docs::editing::large;
     let (mut d, at) = (Docs::default(), times::now());
     let view = large::Msg::View {
         path: "/r/big.md".into(),
         budget: 1024,
         height: 10,
     };
-    let opened = d.update(Msg::Large(view), at);
+    let opened = d.update(Msg::Editing(editing::Msg::Large(view)), at);
     let scan = opened.iter().find_map(|out| match out {
         Out::Do(super::Cmd::Large(scan @ large::Cmd::Index { .. })) => Some(scan.clone()),
         _ => None,
@@ -2301,7 +2512,7 @@ fn a_change_on_the_disk_scans_no_large_document_that_the_note_pane_left() {
         d.large_open() && !d.large_shows(),
         "the library shows no such document"
     );
-    let touched = d.update(Msg::Large(large::Msg::Touched), at);
+    let touched = d.update(Msg::Editing(editing::Msg::Large(large::Msg::Touched)), at);
     assert!(touched.is_empty(), "no scan: {touched:?}");
 }
 
@@ -2322,7 +2533,10 @@ fn the_focus_loads_the_documents_only_in_write_mode() {
         !loads(&d.update(Msg::Focused(true), times::now())),
         "read mode"
     );
-    d.update(Msg::Editor(editor::Msg::Mode(Mode::Write)), times::now());
+    d.update(
+        Msg::Editing(editing::Msg::Editor(editor::Msg::Mode(Mode::Write))),
+        times::now(),
+    );
     assert!(
         !loads(&d.update(Msg::Focused(false), times::now())),
         "no focus"
@@ -2344,7 +2558,7 @@ fn a_look_that_saw_the_notes_change_loads_them_again() {
             notes: (notes, Some(SystemTime::UNIX_EPOCH)),
             ..Default::default()
         };
-        d.update(Msg::Library(FilesMsg::Seen(Box::new(seen))), times::now())
+        d.update(to_library(FilesMsg::Seen(Box::new(seen))), times::now())
     };
     let load_at = |outs: &[Out]| {
         outs.iter().position(|o| {
@@ -2394,7 +2608,7 @@ fn with_code_open() -> (Docs, PathBuf) {
     let mut d = group();
     let path = PathBuf::from("/r/code.rs");
     let asked = d.update(
-        Msg::Library(FilesMsg::Open { path: path.clone() }),
+        to_library(FilesMsg::Open { path: path.clone() }),
         times::now(),
     );
     let [Out::Library(Effect::Open { ticket, .. })] = &asked[..] else {
@@ -2408,7 +2622,7 @@ fn with_code_open() -> (Docs, PathBuf) {
         wrap: core_shared::Wrap::Prose(80),
         visible: Visible::default(),
     };
-    d.update(Msg::Library(ask), times::now());
+    d.update(to_library(ask), times::now());
     let opened = library::News::Opened {
         ticket,
         path: path.clone(),
@@ -2466,7 +2680,7 @@ fn say_it_here_with_a_selection_rewrites_it_and_ends_it() {
         read::Msg::Select,
         read::Msg::Place { row: 0, col: 2 },
     ] {
-        d.update(Msg::Reader(msg), times::now());
+        d.update(Msg::Editing(editing::Msg::Reader(msg)), times::now());
     }
     assert!(d.read_selection().is_some(), "a selection");
     let say = Msg::Say {

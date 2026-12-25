@@ -4,12 +4,12 @@
 //! 0043); `perform` wraps it.
 use crate::agent::api;
 use crate::core::app::Setting;
-use crate::core::docs::conflicts;
 use crate::core::machine::syntax_ask;
 use crate::core::screen::rekey::KeysNow;
 use crate::core::screen::{rekey as core_rekey, tips as core_tips};
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::agent::api::{Asked, Find, Light};
+use crate::core::shared::backup_io;
 use crate::runtime::platform::perform::Context;
 use crate::runtime::platform::syntax_load;
 use crate::setup::config::{self, UserConfig};
@@ -203,7 +203,7 @@ pub(in crate::runtime) fn rekey<A>(
 
 /// The answer of the light model `api` to the question of a backup with `ticket` about its lost
 /// changes, or its error: the news of the backups (WRITE-20, COMP-6).
-pub(in crate::runtime) fn explained(api: &Api, ticket: u64, prompt: &str) -> conflicts::News {
+pub(in crate::runtime) fn explained(api: &Api, ticket: u64, prompt: &str) -> backup_io::News {
     let answer = api::ask(api, &api::LightAsk::Lost(ticket), prompt, None);
-    conflicts::News::Explained { ticket, answer }
+    backup_io::News::Explained { ticket, answer }
 }

@@ -2,8 +2,13 @@
 //! so that the root names only its child: `Msg::docs(library::News::..)` (issue #304). Each
 //! `impl` is written by hand: the graph of the app sees an `impl` as an item, not one that a
 //! macro writes.
-use super::{Cmd, News, PlainMsg, large};
-use crate::core::docs::{conflicts, editor, find, library, tabs, tree, work, writes};
+use super::{Cmd, News, PlainMsg};
+use crate::core::shared::{backup_io, editor_io as editor, large_read as large, writes_io};
+use crate::core::shared::{
+    base_git as base_pick, find_io as find, library_io as library, link_io as link_open,
+    tree_io as tree,
+};
+use crate::core::shared::{tabs_io as tabs, work_io as work};
 
 impl From<editor::News> for News {
     fn from(news: editor::News) -> Self {
@@ -23,8 +28,8 @@ impl From<tabs::News> for News {
     }
 }
 
-impl From<writes::News> for News {
-    fn from(news: writes::News) -> Self {
+impl From<writes_io::News> for News {
+    fn from(news: writes_io::News) -> Self {
         News::Writes(news)
     }
 }
@@ -53,20 +58,44 @@ impl From<library::News> for News {
     }
 }
 
-impl From<conflicts::News> for News {
-    fn from(news: conflicts::News) -> Self {
+impl From<backup_io::News> for News {
+    fn from(news: backup_io::News) -> Self {
         News::Conflicts(news)
     }
 }
 
-impl From<conflicts::Cmd> for Cmd {
-    fn from(cmd: conflicts::Cmd) -> Self {
+impl From<base_pick::Answer> for News {
+    fn from(answer: base_pick::Answer) -> Self {
+        News::Base(answer)
+    }
+}
+
+impl From<link_open::News> for News {
+    fn from(news: link_open::News) -> Self {
+        News::Link(news)
+    }
+}
+
+impl From<base_pick::Cmd> for Cmd {
+    fn from(cmd: base_pick::Cmd) -> Self {
+        Cmd::Base(cmd)
+    }
+}
+
+impl From<link_open::Cmd> for Cmd {
+    fn from(cmd: link_open::Cmd) -> Self {
+        Cmd::Link(cmd)
+    }
+}
+
+impl From<backup_io::Cmd> for Cmd {
+    fn from(cmd: backup_io::Cmd) -> Self {
         Cmd::Conflicts(cmd)
     }
 }
 
-impl From<writes::Cmd> for Cmd {
-    fn from(cmd: writes::Cmd) -> Self {
+impl From<writes_io::Cmd> for Cmd {
+    fn from(cmd: writes_io::Cmd) -> Self {
         Cmd::Writes(cmd)
     }
 }

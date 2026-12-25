@@ -29,8 +29,6 @@ use crate::core::agent::Agent;
 use crate::core::app::leaving_group::Leaving;
 use crate::core::codenav::CodeNav;
 use crate::core::docs;
-use crate::core::docs::base_pick::BasePick;
-use crate::core::docs::link_open::LinkOpen;
 use crate::core::machine::syntax_ask::SyntaxAsk;
 use crate::core::machine::watch_limit::WatchLimit;
 use crate::core::media::Sound;
@@ -44,6 +42,7 @@ use std::collections::HashSet;
 pub(in crate::core) mod chip_keys;
 mod date_keys;
 pub(in crate::core) mod decor_ask;
+mod docs_told;
 pub mod ending;
 pub mod events;
 pub(in crate::core) use events::agent_said;
@@ -111,10 +110,6 @@ pub mod version;
 pub(in crate::core) mod write_large;
 pub use crate::core::agent::AT_ROWS;
 pub use crate::core::docs::SAY_HERE;
-pub use crate::core::docs::editor::Float;
-pub use crate::core::docs::editor::Mode;
-pub use crate::core::docs::editor::Say;
-pub use crate::core::docs::editor::{Draft, Pass, Pos, Reader, Writer};
 pub use crate::core::machine::version::Update;
 pub use crate::core::screen::help::KeyHelp;
 pub use crate::core::screen::pointer::{
@@ -126,8 +121,11 @@ pub use crate::core::shared::Focus;
 pub use crate::core::shared::SESSIONS;
 pub use crate::core::shared::agent::{CHAT_KEY, NEW_KEY, session_key};
 pub use crate::core::shared::chip_text as chips;
+pub use crate::core::shared::edit_mode::Mode;
+pub use crate::core::shared::edit_mode::Say;
 pub use crate::core::shared::input_out::AtKey;
 pub use crate::core::shared::question::Question;
+pub use crate::core::shared::read_place::{Pass, Pos};
 pub use crate::core::shared::{At, Programs};
 pub use crate::core::shared::{Chip, Item, Outgoing, ToolUse};
 pub use crate::core::shared::{FileOp, Place, Refusal, StepOutput, Visible, Wrap};
@@ -221,8 +219,6 @@ pub struct App {
     syntaxes: SyntaxAsk,
     /// The key button and the key float: the change of a key in place (REKEY-1).
     rekey: Rekey<rekey::Active>,
-    /// The name of the worktree changed view as a button, and the base window (FILES-91).
-    base_pick: BasePick,
     /// The tip menu at start and the tip of the status bar (TIPS-1, TIPS-6).
     tips: tips::Tips,
     /// The open overlays in the order of opening; the top one is the active panel (OVERLAY-1).
@@ -239,8 +235,6 @@ pub struct App {
     wakes: wake::Wakes,
     /// The input that waits for an answer of the runtime.
     held: held::Held,
-    /// The search of a link that waits for its answer (LINK-8, TICKET-1).
-    link_open: LinkOpen,
     /// The read of the file of the latest click on a step, and its view (INTER-9, TICKET-1, S81-74, A5R-40).
     step_read: steps::StepWait,
     /// The files of zendo whose last write failed, and the user saw it (FAIL-1).

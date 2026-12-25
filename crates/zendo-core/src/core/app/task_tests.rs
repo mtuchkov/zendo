@@ -2,13 +2,14 @@
 use super::{Cmd, Task, Ticket, Why};
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
-use crate::core::app::{
-    App, events, files_apply, find as app_find, library as app_library, work as app_work,
-};
-use crate::core::docs::{find as core_find, library as core_library, tabs, work as core_work};
+use crate::core::app::{App, events, files_apply, library as app_library, work as app_work};
 use crate::core::media::{self, attention};
 use crate::core::shared::agent::ChatAsk as ChatCmd;
 use crate::core::shared::disk::Source;
+use crate::core::shared::find_io;
+use crate::core::shared::library_io;
+use crate::core::shared::tabs_io;
+use crate::core::shared::work_io;
 use crate::core::{agent, app, docs};
 
 // TICKET-6, TICKET-8: a cancel names the field and the ticket: the tickets of two fields can be
@@ -16,7 +17,7 @@ use crate::core::{agent, app, docs};
 #[test]
 fn a_cancel_names_the_field_and_the_ticket() {
     let ticket = app::Latest::<()>::default().start().0;
-    let preview = Cmd::docs(core_find::Cmd::Preview {
+    let preview = Cmd::docs(find_io::Cmd::Preview {
         ticket,
         path: "a.md".into(),
         line: 0,
@@ -41,7 +42,7 @@ fn a_cancel_names_the_field_and_the_ticket() {
     // The question of the tabs of session 2, which goes through the docs group (TABS-21).
     let tabs = Cmd::docs(docs::Cmd::Tabs {
         session: 2,
-        ask: tabs::Cmd::Whose {
+        ask: tabs_io::Cmd::Whose {
             ticket,
             files: Default::default(),
         },
@@ -81,7 +82,7 @@ fn with_a_note(app: &mut App) {
     let ticket = step::update(app, reload, times::now())
         .into_iter()
         .find_map(|cmd| match cmd {
-            Cmd::Docs(docs::Cmd::Library(core_library::Cmd::LoadNotes { ticket, .. })) => {
+            Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { ticket, .. })) => {
                 Some(ticket)
             }
             _ => None,
@@ -89,7 +90,7 @@ fn with_a_note(app: &mut App) {
         .expect("a load of the notes");
     let root = app.cfg.root.clone();
     let note = Note::of(&root.join("a.md"), "# A\n".to_string(), times::now().local);
-    let loaded = core_library::News::Loaded {
+    let loaded = library_io::News::Loaded {
         ticket,
         notes: vec![note],
         gone: Vec::new(),
@@ -108,7 +109,7 @@ fn the_root_gives_each_cancel_with_its_field() {
     let ticket = app::Latest::<()>::default().start().0;
     // The preview of find.
     let mut cmds = Commands::default();
-    app_find::find_said(&mut app, &mut cmds, core_find::Out::Cancel(ticket));
+    files_apply::docs_said(&mut app, &mut cmds, docs::Out::FindCancel(ticket));
     assert_eq!(cancels(cmds), [(Task::Preview, ticket)]);
     chip_window_cancels(&mut app);
     head_cancels(&mut app);
@@ -142,18 +143,15 @@ fn chip_window_cancels(app: &mut App) {
 /// The head of the delta: the pane opens, asks, and closes.
 fn head_cancels(app: &mut App) {
     use crate::core::app::Commands;
-    use crate::core::docs::work::Msg as WorkMsg;
     let mut cmds = Commands::default();
-    let work = |app: &mut App, cmds: &mut Commands, msg| {
-        files_apply::docs_msg(app, cmds, docs::Msg::Work(msg))
-    };
-    work(app, &mut cmds, WorkMsg::Toggle);
+    let work = |app: &mut App, cmds: &mut Commands, msg| files_apply::docs_msg(app, cmds, msg);
+    work(app, &mut cmds, docs::Msg::work_toggle());
     app_work::ask_head_of(app, &mut cmds, "a.md".into());
     let asked = cmds
         .into_vec()
         .into_iter()
         .find_map(|c| {
-            if let Cmd::Docs(docs::Cmd::Work(core_work::Cmd::Read { ticket, .. })) = c {
+            if let Cmd::Docs(docs::Cmd::Work(work_io::Cmd::Read { ticket, .. })) = c {
                 Some(ticket)
             } else {
                 None
@@ -161,7 +159,7 @@ fn head_cancels(app: &mut App) {
         })
         .expect("the head is asked");
     let mut cmds = Commands::default();
-    work(app, &mut cmds, WorkMsg::Toggle);
+    work(app, &mut cmds, docs::Msg::work_toggle());
     assert_eq!(cancels(cmds), [(Task::Head, asked)]);
 }
 
@@ -170,17 +168,14 @@ fn head_cancels(app: &mut App) {
 fn peek_cancels(app: &mut App) {
     use crate::core::app::Commands;
     use crate::core::shared::Other;
+    use crate::core::shared::library_io::Out as LibraryOut;
     with_a_note(app);
     let mut cmds = Commands::default();
-    let held = app_library::ask(
-        app,
-        &mut cmds,
-        core_library::Msg::PeekHold { other: Other::Main },
-    );
+    let held = app_library::ask(app, &mut cmds, docs::Msg::library_peek_hold(Other::Main));
     let read = held
         .into_iter()
         .find_map(|e| {
-            if let core_library::Out::Peek { ticket, .. } = e {
+            if let LibraryOut::Peek { ticket, .. } = e {
                 Some(ticket)
             } else {
                 None
@@ -188,13 +183,6 @@ fn peek_cancels(app: &mut App) {
         })
         .expect("a read");
     let mut cmds = Commands::default();
-    app_library::ask(
-        app,
-        &mut cmds,
-        core_library::Msg::PeekKey {
-            up: true,
-            held: true,
-        },
-    );
+    app_library::ask(app, &mut cmds, docs::Msg::library_peek_key(true, true));
     assert_eq!(cancels(cmds), [(Task::Peek, read)]);
 }

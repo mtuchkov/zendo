@@ -6,7 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, overlays};
-use zendo::core::docs::editor;
+use zendo::core::docs;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::keys::{Keymap, Pane};
 use zendo::runtime::platform::Driver as App;
@@ -26,18 +26,15 @@ fn writing(root: &Path) -> App {
     draw(&mut a, 120, 30);
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
-    a.editor(editor::Msg::Cursor {
-        row: usize::MAX,
-        col: usize::MAX,
-    });
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    a.editor(docs::Msg::editor_cursor(usize::MAX, usize::MAX));
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Enter);
     a
 }
 
 fn text(a: &App) -> String {
-    query::docs(a).writer().editor().text()
+    query::docs(a).edit_text()
 }
 
 fn log_file(root: &Path) -> PathBuf {
@@ -155,7 +152,7 @@ fn agent_wrote(name: &str) -> (PathBuf, App) {
 async fn the_undo_of_an_external_change_asks_first() {
     let (root, mut a) = agent_wrote("undo-agent-yes");
     ctrl(&mut a, 'z');
-    assert!(query::docs(&a).writer().asks_external());
+    assert!(query::docs(&a).asks_external());
     let screen = draw(&mut a, 120, 30).join("\n");
     assert!(
         screen.contains("undo it · y") && screen.contains("keep it · n"),
@@ -166,7 +163,7 @@ async fn the_undo_of_an_external_change_asks_first() {
         "nothing changes before the answer"
     );
     key(&mut a, KeyCode::Char('y'));
-    assert!(!query::docs(&a).writer().asks_external());
+    assert!(!query::docs(&a).asks_external());
     assert!(
         !text(&a).contains("theirs") && text(&a).ends_with("mine"),
         "{}",
@@ -184,7 +181,7 @@ async fn undo_keeps_the_change_of_the_agent() {
     ctrl(&mut a, 'z');
     key(&mut a, KeyCode::Esc);
     assert!(
-        !query::docs(&a).writer().asks_external() && text(&a).ends_with("mine"),
+        !query::docs(&a).asks_external() && text(&a).ends_with("mine"),
         "esc does nothing"
     );
     ctrl(&mut a, 'z');
@@ -196,7 +193,7 @@ async fn undo_keeps_the_change_of_the_agent() {
     );
     ctrl(&mut a, 'z');
     assert!(
-        !query::docs(&a).writer().asks_external(),
+        !query::docs(&a).asks_external(),
         "the change of the agent is no question any more"
     );
     let _ = fs::remove_dir_all(&root);
@@ -231,9 +228,9 @@ async fn a_change_while_the_note_was_closed() {
     fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();
     a.reload();
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     ctrl(&mut a, 'z');
-    assert!(query::docs(&a).writer().asks_external());
+    assert!(query::docs(&a).asks_external());
     key(&mut a, KeyCode::Char('y'));
     assert!(
         !text(&a).contains("theirs") && text(&a).contains("mine"),
@@ -253,8 +250,8 @@ async fn undo_moves_the_cursor_to_the_change() {
     typ(&mut a, " beta");
     key(&mut a, KeyCode::Home);
     ctrl(&mut a, 'z');
-    let e = query::docs(&a).writer().editor();
-    assert_eq!((e.col, e.lines[e.row].as_str()), (5, "alpha"));
+    let ((row, col), lines) = (query::docs(&a).edit_cursor(), query::docs(&a).edit_lines());
+    assert_eq!((col, lines[row].as_str()), (5, "alpha"));
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -290,7 +287,7 @@ async fn the_focus_brings_the_external_change() {
     a.on_focus(false);
     a.on_focus(true);
     assert!(
-        text(&a).starts_with("theirs") && query::docs(&a).writer().editor().external_next(),
+        text(&a).starts_with("theirs") && query::docs(&a).edit_external_next(),
         "{}",
         text(&a)
     );

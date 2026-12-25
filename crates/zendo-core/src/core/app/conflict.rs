@@ -3,14 +3,14 @@
 //! while it shows.
 use super::{App, Commands, FileOp, KeyCode, KeyEvent, PathBuf, Pointed, Target};
 use crate::core::app::{files_apply, info, write_large};
-use crate::core::docs::conflicts::{Light, Msg as ConflictsMsg, Side};
-use crate::core::docs::editor;
 use crate::core::screen::status;
 use crate::core::shared::agent::api::Api;
+use crate::core::shared::backup::Side;
+use crate::core::shared::backup_io::Light;
 use crate::core::{docs, ui};
 
-fn conflicts_msg(app: &mut App, cmds: &mut Commands, msg: ConflictsMsg) {
-    files_apply::docs_msg(app, cmds, docs::Msg::Conflicts(msg));
+fn conflicts_msg(app: &mut App, cmds: &mut Commands, msg: docs::Msg) {
+    files_apply::docs_msg(app, cmds, msg);
 }
 
 /// A command of a backup failed for a text that kept a quit once, and no quit waits: the message
@@ -49,28 +49,28 @@ pub(in crate::core) fn key_conflict(app: &mut App, cmds: &mut Commands, k: KeyEv
         _ if k.code == KeyCode::Esc => None,
         _ => return,
     };
-    conflicts_msg(app, cmds, ConflictsMsg::Answer(answer));
+    conflicts_msg(app, cmds, docs::Msg::backup_answer(answer));
 }
 
 /// The list of the changes of the question moves by `by` rows, within the rows that it has on
 /// the screen (WRITE-20, S77-1).
 pub(in crate::core) fn scroll_conflict(app: &mut App, cmds: &mut Commands, by: isize) {
     let room = ui::conflict_list_room(app);
-    conflicts_msg(app, cmds, ConflictsMsg::Scroll { by, room });
+    conflicts_msg(app, cmds, docs::Msg::backup_scroll(by, room));
 }
 
 /// The list of the changes of the question moves by a page, `up` or down, within the rows that it
 /// has on the screen (S77-3, S77-9).
 fn page_conflict(app: &mut App, cmds: &mut Commands, up: bool) {
     let room = ui::conflict_list_room(app);
-    conflicts_msg(app, cmds, ConflictsMsg::Page { up, room });
+    conflicts_msg(app, cmds, docs::Msg::backup_page(up, room));
 }
 
 /// The words for the terminal after the exit: the files that another program deleted after their
 /// write failed, which the one more try wrote again (S76-17, S76-22, S76-24). The screen is gone
 /// when the exit ends. The runtime and the tests read it through `query::exit_words` (CORE-3).
 pub(in crate::core) fn exit_words(app: &App) -> Option<String> {
-    let again = app.docs.writes().view().again;
+    let again = app.docs.writes_again();
     let names: Vec<String> = again
         .iter()
         .map(|path| {
@@ -105,7 +105,7 @@ pub(in crate::core) fn click_conflict(app: &mut App, cmds: &mut Commands, p: &Po
         conflicts_msg(
             app,
             cmds,
-            ConflictsMsg::Answer(Some(if keep { Side::Backup } else { Side::File })),
+            docs::Msg::backup_answer(Some(if keep { Side::Backup } else { Side::File })),
         );
     }
 }
@@ -116,7 +116,7 @@ pub(in crate::core) fn click_conflict(app: &mut App, cmds: &mut Commands, p: &Po
 /// zendo checks its login, the question says so.
 fn explain(app: &mut App, cmds: &mut Commands) {
     let agent = info::names(app).agent;
-    conflicts_msg(app, cmds, ConflictsMsg::Explain { agent });
+    conflicts_msg(app, cmds, docs::Msg::backup_explain(agent));
 }
 
 /// The light model of the names changed, as the link told it: the backups keep it for the next
@@ -127,7 +127,7 @@ pub(in crate::core) fn light(app: &mut App, cmds: &mut Commands, api: Option<Api
         (None, true) => Light::Checking,
         (None, false) => Light::Missing,
     };
-    conflicts_msg(app, cmds, ConflictsMsg::Light(light));
+    conflicts_msg(app, cmds, docs::Msg::backup_light(light));
 }
 
 /// The answer that keeps the backup, and the words of the question that shows.
@@ -144,13 +144,13 @@ pub fn explanation(app: &App) -> Option<String> {
 /// The question of the backup of `path` comes again, if it was put off: an open of the file or a
 /// refused change of it (S73-8).
 pub(in crate::core) fn show(app: &mut App, cmds: &mut Commands, path: PathBuf) {
-    conflicts_msg(app, cmds, ConflictsMsg::Show(path));
+    conflicts_msg(app, cmds, docs::Msg::backup_show(path));
 }
 
 /// A file operation met the backup of `path` that waits: the backups look at the two files, and
 /// the writes of the file wait (WRITE-26, WRITE-23, S73-1).
 pub(in crate::core) fn look(app: &mut App, cmds: &mut Commands, path: PathBuf) {
-    conflicts_msg(app, cmds, ConflictsMsg::Look(path));
+    conflicts_msg(app, cmds, docs::Msg::backup_look(path));
 }
 
 /// A move, a rename or a delete of a file whose backup waits does not go: the status bar says
@@ -171,7 +171,7 @@ pub fn holds_op(app: &mut App, cmds: &mut Commands, op: &FileOp) -> bool {
         app,
         format!("{name}: {name}~~ waits for the choice of the version that stays: choose it first"),
     );
-    conflicts_msg(app, cmds, ConflictsMsg::Show(path.clone()));
+    conflicts_msg(app, cmds, docs::Msg::backup_show(path.clone()));
     true
 }
 
@@ -183,7 +183,7 @@ pub(in crate::core) fn quit(app: &mut App, cmds: &mut Commands) {
     if !write_large::quit(app, cmds) {
         return;
     }
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::SaveWriting));
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_save_writing());
     if !write_large::docs_stays(app, cmds, docs::Msg::Quit) {
         app.quit = true;
     }

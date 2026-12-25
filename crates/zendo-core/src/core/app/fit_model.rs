@@ -4,8 +4,7 @@ use super::{
     App, Commands, FITS, Pass, Rect, keep_read_places, margin, read_places, written_column,
 };
 use crate::core::app::{files_apply, fit, info};
-use crate::core::docs::editor;
-use crate::core::docs::editor::{DocumentBody, DocumentChange};
+use crate::core::shared::editor_io::{Body as DocumentBody, Change as DocumentChange};
 use crate::core::{docs, ui};
 use crate::text::{markdown, windows};
 use std::ops::Range;
@@ -23,7 +22,7 @@ pub(super) fn fit_document(
     let Some(note) = info::note_facts(app) else {
         // A peek that waits for its version keeps the blocks: a key that ends it fits first.
         if app.docs.read_document_key().is_some() && app.docs.library_view().peek.is_none() {
-            files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::NoDocument));
+            files_apply::docs_msg(app, cmds, docs::Msg::editor_no_document());
         }
         return None;
     };
@@ -133,11 +132,7 @@ fn send_read(
         limit: Some(rows),
         live: None,
     };
-    files_apply::docs_msg(
-        app,
-        cmds,
-        docs::Msg::Editor(editor::Msg::Document(Box::new(change))),
-    );
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_document(Box::new(change)));
 }
 
 /// Write mode of the note pane and of the float: the model keeps the rows of the text of the
@@ -154,7 +149,7 @@ pub(super) fn fit_written(app: &mut App, cmds: &mut Commands, pass: Pass) {
     let at = ui::live_at(app, pass);
     match app.docs.written_live_in(pass, key) {
         Some(live) if live == Some(at) => {}
-        Some(_) => editor_msg(app, cmds, pass, editor::Msg::Live(at)),
+        Some(_) => editor_msg(app, cmds, pass, docs::Msg::editor_live(at)),
         None => {
             let rows = window_of(app, pass, usize::from(col.height));
             send(app, cmds, pass, (key, col), rows);
@@ -250,18 +245,13 @@ fn send(
         limit: Some(rows),
         live,
     };
-    editor_msg(app, cmds, pass, editor::Msg::Written(Box::new(change)));
+    editor_msg(app, cmds, pass, docs::Msg::editor_written(Box::new(change)));
 }
 
 /// The message `msg` for the editor of the pass: of the note pane behind a float (FLOAT-8), else
 /// the one in front, the float while one is open.
-fn editor_msg(app: &mut App, cmds: &mut Commands, pass: Pass, msg: editor::Msg) {
-    let msg = if pass == Pass::Screen {
-        editor::Msg::Screen(Box::new(msg))
-    } else {
-        msg
-    };
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(msg));
+fn editor_msg(app: &mut App, cmds: &mut Commands, pass: Pass, msg: docs::Msg) {
+    files_apply::docs_msg(app, cmds, msg.in_pass(pass));
 }
 
 /// The rows of the view that must be current for a screen of `height` rows: the screen, the margin
@@ -289,11 +279,7 @@ pub(in crate::core) fn hold_document(app: &mut App, cmds: &mut Commands) {
         return;
     };
     let text = text.trim_end_matches('\n').to_string();
-    files_apply::docs_msg(
-        app,
-        cmds,
-        docs::Msg::Editor(editor::Msg::Hold { path, text }),
-    );
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_hold(path, text));
 }
 
 /// Whether a note of `len` bytes shows as plain rows: past the budget of the windows of a document,

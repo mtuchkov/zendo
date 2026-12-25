@@ -5,8 +5,8 @@ use crate::core::app::new::tests;
 use crate::core::app::new::tests::state_in;
 use crate::core::app::overlays::Overlay;
 use crate::core::app::{Commands, Msg, find, input, step};
-use crate::core::docs::editor;
 use crate::core::screen::tips;
+use crate::core::shared::read_place;
 use crate::core::times;
 use crate::keys::Pane;
 
@@ -35,7 +35,7 @@ fn overlays(lay: &ScreenLayout) -> Vec<Overlay> {
 fn the_layout_gives_a_layer_for_each_overlay_in_the_order_of_the_stack() {
     let mut app = app();
     assert!(
-        layout(&app, editor::Pass::Front).layers.is_empty(),
+        layout(&app, read_place::Pass::Front).layers.is_empty(),
         "no overlay, no layer"
     );
     step::update(&mut app, Msg::Tips(tips::Msg::Loaded(true)), times::now());
@@ -46,7 +46,7 @@ fn the_layout_gives_a_layer_for_each_overlay_in_the_order_of_the_stack() {
     );
     step::update(&mut app, Msg::Tick, times::now());
     input::open_help(&mut app, Pane::Read);
-    let lay = layout(&app, editor::Pass::Front);
+    let lay = layout(&app, read_place::Pass::Front);
     assert_eq!(overlays(&lay), [Overlay::Tips, Overlay::Help]);
     for layer in &lay.layers {
         assert!(
@@ -67,10 +67,10 @@ fn the_layout_gives_a_layer_for_each_overlay_in_the_order_of_the_stack() {
 fn an_overlay_does_not_change_the_geometry_under_it() {
     let mut app = app();
     let mut cmds = Commands::default();
-    let panes = layout(&app, editor::Pass::Front).panes().to_vec();
+    let panes = layout(&app, read_place::Pass::Front).panes().to_vec();
     assert!(panes.len() >= 2, "the tree and the note: {panes:?}");
     find::open_find(&mut app, &mut cmds);
-    let lay = layout(&app, editor::Pass::Front);
+    let lay = layout(&app, read_place::Pass::Front);
     assert_eq!(overlays(&lay), [Overlay::Find]);
     assert_eq!(
         lay.panes(),
@@ -79,7 +79,7 @@ fn an_overlay_does_not_change_the_geometry_under_it() {
     );
     input::open_help(&mut app, Pane::Global);
     assert_eq!(
-        layout(&app, editor::Pass::Front).panes(),
+        layout(&app, read_place::Pass::Front).panes(),
         &panes[..],
         "nor does the help over it"
     );

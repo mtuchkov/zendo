@@ -6,7 +6,7 @@ use crate::core::app::{
     App, Cmd, Commands, FileOp, Path, PathBuf, SafeCmd, cmd, conflict, events, find, info, library,
     tree, version,
 };
-use crate::core::docs::{logs, writes};
+use crate::core::shared::file_op::Follow;
 use crate::core::{agent, docs};
 
 /// The runtime gave a new note the file `at`: a file with the name `asked` was there, of a
@@ -19,7 +19,7 @@ pub(in crate::core) fn note_placed(app: &mut App, cmds: &mut Commands, asked: &P
         docs::Msg::Moved {
             old: asked.to_path_buf(),
             new: at.to_path_buf(),
-            follow: docs::Follow::Now,
+            follow: Follow::Now,
         },
     );
     keys_moved(app, cmds, asked, at);
@@ -67,7 +67,7 @@ pub(in crate::core) fn move_file(app: &mut App, cmds: &mut Commands, old: &Path,
         docs::Msg::Moved {
             old: old.to_path_buf(),
             new: target.to_path_buf(),
-            follow: docs::Follow::Asked,
+            follow: Follow::Asked,
         },
     );
     keys_moved(app, cmds, old, target);
@@ -88,11 +88,11 @@ pub(in crate::core) fn move_file(app: &mut App, cmds: &mut Commands, old: &Path,
 pub(in crate::core) fn file_deleted(app: &mut App, cmds: &mut Commands, key: String) {
     // A text whose write failed goes with its document (S76-16).
     let path = app.cfg.root.join(&key);
-    docs_msg(app, cmds, docs::Msg::Writes(writes::Msg::Deleted(path)));
+    docs_msg(app, cmds, docs::Msg::writes_deleted(path));
     app.state.forget_note(&key);
     app.state.files.remove(&key);
     app.state.recent.retain(|opened| opened.path != key);
-    docs_msg(app, cmds, docs::Msg::Logs(logs::Msg::Remove(key.clone())));
+    docs_msg(app, cmds, docs::Msg::logs_remove(key.clone()));
     cmd::save_state(app, cmds);
     events::agent_msg(app, cmds, agent::Msg::thread_remove(key.clone()));
     info::scan_tree(app, cmds);
@@ -165,11 +165,7 @@ fn undo_moved(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
         app.state.files.insert(nk.clone(), facts);
         cmd::save_state(app, cmds);
     }
-    docs_msg(
-        app,
-        cmds,
-        docs::Msg::Logs(logs::Msg::Rename { old: ok, new: nk }),
-    );
+    docs_msg(app, cmds, docs::Msg::logs_rename(ok, nk));
 }
 
 pub(super) fn undo_move(app: &mut App, cmds: &mut Commands, op: &FileOp, text: String) {
@@ -212,7 +208,7 @@ fn take_back(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
         docs::Msg::Moved {
             old: target.to_path_buf(),
             new: old.to_path_buf(),
-            follow: docs::Follow::Back,
+            follow: Follow::Back,
         },
     );
     keys_moved(app, cmds, target, old);

@@ -1,9 +1,13 @@
 //! The news and the commands of the children of the docs group, wrapped by the group (COMP-5).
 use std::path::PathBuf;
 
-use crate::core::docs::{Cmd, News, large};
-use crate::core::docs::{conflicts, editor, find, library, tabs, tree, work, writes};
+use crate::core::docs::navigation::{find, library, tree};
+use crate::core::docs::storage::{conflicts, writes};
+use crate::core::docs::{Cmd, News};
+use crate::core::shared::writes_io;
 use crate::core::shared::{Latest, Ticket};
+use crate::core::shared::{editor_io as editor, large_read as large};
+use crate::core::shared::{tabs_io as tabs, work_io as work};
 use crate::text::shared::Shared;
 
 fn ticket() -> Ticket {
@@ -98,7 +102,7 @@ fn the_command_of_each_child_becomes_the_command_of_the_group() {
         Cmd::from(conflicts::Cmd::Look { path: path() }),
         Cmd::Conflicts(conflicts::Cmd::Look { .. })
     ));
-    let write = writes::Cmd::Write {
+    let write = writes_io::Cmd::Write {
         path: path(),
         body: Shared::new("text".to_string()),
         base: None,
@@ -107,7 +111,7 @@ fn the_command_of_each_child_becomes_the_command_of_the_group() {
     };
     assert!(matches!(
         Cmd::from(write),
-        Cmd::Writes(writes::Cmd::Write { new: true, .. })
+        Cmd::Writes(writes_io::Cmd::Write { new: true, .. })
     ));
     assert!(matches!(Cmd::from(read), Cmd::Work(work::Cmd::Read { .. })));
     assert!(matches!(

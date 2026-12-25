@@ -5,7 +5,7 @@
 //! runtime no work.
 use super::{App, Cmd, Commands, Focus};
 use crate::core::app::info;
-use crate::core::docs::editor::Pass;
+use crate::core::shared::read_place::Pass;
 use crate::core::ui;
 use crate::text::decor::{Highlight, asks, near};
 

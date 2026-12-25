@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Item, Mode};
-use zendo::core::docs::editor::read;
-use zendo::core::docs::{editor, tree};
+use zendo::core::docs;
+use zendo::core::shared::read_place;
 use zendo::keys::KeyCode;
 use zendo::runtime::platform::Driver as App;
 
@@ -28,7 +28,7 @@ async fn file_from_the_tree_works_like_a_note() {
     a.toggle_tree();
     a.focus_on(Focus::Tree);
     draw(&mut a, 120, 30);
-    a.tree(tree::Msg::Reveal(PathBuf::from(Path::new(DESIGN))));
+    a.tree(docs::Msg::tree_reveal(PathBuf::from(Path::new(DESIGN))));
     assert_eq!(
         query::docs(&a).tree_view().file.as_deref(),
         Some(Path::new(DESIGN)),
@@ -49,15 +49,15 @@ async fn file_from_the_tree_works_like_a_note() {
 /// Write mode works on the open file `DESIGN` of `root`: the typed text goes to the disk.
 fn the_user_writes_in_the_file(a: &mut App, root: &Path) {
     draw(a, 120, 30);
-    let row = common::shown(a, editor::Pass::Front)
+    let row = common::shown(a, read_place::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The first"))
         .expect("read mode shows the file");
-    a.reader(read::Msg::Place { row, col: 0 });
+    a.reader(docs::Msg::read_place(row, 0));
     key(a, KeyCode::Char('i'));
     assert_eq!(
-        query::docs(a).writer().mode(),
+        query::docs(a).mode(),
         Mode::Write,
         "write mode works on the file"
     );

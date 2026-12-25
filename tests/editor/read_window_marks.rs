@@ -11,8 +11,8 @@ use std::path::PathBuf;
 use zendo::core::agent;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Msg};
-use zendo::core::docs::editor;
-use zendo::core::docs::editor::read;
+use zendo::core::docs;
+use zendo::core::shared::read_place;
 use zendo::keys::KeyCode;
 use zendo::runtime::platform::Driver;
 
@@ -52,7 +52,7 @@ fn x_of(row: &str, text: &str) -> u16 {
 
 /// Put the read cursor on the row of the model that holds `text`, at its first char.
 fn place_on(a: &mut Driver, text: &str) {
-    let shown = common::shown(a, editor::Pass::Front);
+    let shown = common::shown(a, read_place::Pass::Front);
     let row = shown
         .text
         .iter()
@@ -61,7 +61,7 @@ fn place_on(a: &mut Driver, text: &str) {
     let col = shown.text[row]
         .find(text)
         .map_or(0, |b| shown.text[row][..b].chars().count());
-    a.reader(read::Msg::Place { row, col });
+    a.reader(docs::Msg::read_place(row, col));
 }
 
 // FILES-22, DOC-10 (D19-1): a code file scrolled far down numbers each line on its first row with
@@ -72,9 +72,8 @@ async fn the_line_numbers_of_a_code_file_far_down() {
     let (root, mut a) = open("marks-gutter", &[("src/x.rs", &code)], "src/x.rs");
     until(&mut a, "the blocks of the document", |a| {
         query::docs(a)
-            .writer()
-            .document()
-            .is_some_and(|d| d.kept().block_count() > 1)
+            .document_kept()
+            .is_some_and(|k| k.block_count() > 1)
     })
     .await;
     for _ in 0..10 {

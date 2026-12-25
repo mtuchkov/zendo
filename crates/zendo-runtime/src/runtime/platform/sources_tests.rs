@@ -3,8 +3,9 @@ use super::{
     Arc, BoardEye, BoardWatch, Duration, Look, Msg, Mutex, PtySubs, Ptys, Scan, Seen, Sink, Sinks,
     Sources, Sub, Told, ToldTree, Watched,
 };
-use crate::core::docs::{library, tree};
 use crate::core::screen::status;
+use crate::core::shared::library_io;
+use crate::core::shared::tree_io;
 use crate::core::{agent, docs};
 use crate::runtime::platform::tree_watch;
 use crate::runtime::platform::tree_watcher::Backend;
@@ -88,14 +89,15 @@ fn the_disk_source_tells_a_change_and_is_quiet_without_one() {
     assert!(
         matches!(
             next(&mut inbox, WITHIN),
-            Some(Msg::Docs(docs::News::Library(library::News::Seen(_))))
+            Some(Msg::Docs(docs::News::Library(library_io::News::Seen(_))))
         ),
         "the first look tells what is there"
     );
     one_more_look::<0>();
     assert!(inbox.try_recv().is_err(), "nothing changed: no message");
     std_fs::write(root.join("docs/a.md"), "# A\n").unwrap();
-    let Some(Msg::Docs(docs::News::Library(library::News::Seen(seen)))) = next(&mut inbox, WITHIN)
+    let Some(Msg::Docs(docs::News::Library(library_io::News::Seen(seen)))) =
+        next(&mut inbox, WITHIN)
     else {
         panic!("a new note is a change")
     };
@@ -132,12 +134,13 @@ fn the_watch_of_the_folder_tells_a_change_at_once() {
     assert!(
         matches!(
             next(&mut inbox, WITHIN),
-            Some(Msg::Docs(docs::News::Library(library::News::Seen(_))))
+            Some(Msg::Docs(docs::News::Library(library_io::News::Seen(_))))
         ),
         "the first look tells what is there"
     );
     std_fs::write(root.join("docs/a.md"), "# A\n").unwrap();
-    let Some(Msg::Docs(docs::News::Library(library::News::Seen(seen)))) = next(&mut inbox, WITHIN)
+    let Some(Msg::Docs(docs::News::Library(library_io::News::Seen(seen)))) =
+        next(&mut inbox, WITHIN)
     else {
         panic!("the watch tells the new note")
     };
@@ -179,7 +182,7 @@ fn the_tree_source_tells_a_change_and_is_quiet_without_one() {
             Backend::system(),
         )
     });
-    let Some(Msg::Docs(docs::News::Tree(tree::News::Scanned(first)))) = next(&mut inbox, WITHIN)
+    let Some(Msg::Docs(docs::News::Tree(tree_io::News::Scanned(first)))) = next(&mut inbox, WITHIN)
     else {
         panic!("the first scan tells what is there")
     };
@@ -191,7 +194,8 @@ fn the_tree_source_tells_a_change_and_is_quiet_without_one() {
     });
     assert!(inbox.try_recv().is_err(), "nothing changed: no message");
     std_fs::write(root.join("docs/b.md"), "# B\n").unwrap();
-    let Some(Msg::Docs(docs::News::Tree(tree::News::Scanned(second)))) = next(&mut inbox, WITHIN)
+    let Some(Msg::Docs(docs::News::Tree(tree_io::News::Scanned(second)))) =
+        next(&mut inbox, WITHIN)
     else {
         panic!("a new file is a change")
     };
@@ -231,7 +235,7 @@ fn a_scan_of_the_core_and_the_source_of_the_tree_tell_one_sequence() {
         named: Vec::new(),
     };
     let files = |msg: Option<Msg>| {
-        if let Some(Msg::Docs(docs::News::Tree(tree::News::Scanned(found)))) = msg {
+        if let Some(Msg::Docs(docs::News::Tree(tree_io::News::Scanned(found)))) = msg {
             Some(found.files.len())
         } else {
             None
@@ -306,7 +310,7 @@ fn numbered(look: &Look) -> Seen {
 /// The number of the fact of the disk in `msg`.
 fn number_of(msg: Option<Msg>) -> Option<u64> {
     match msg {
-        Some(Msg::Docs(docs::News::Library(library::News::Seen(seen)))) => Some(seen.number),
+        Some(Msg::Docs(docs::News::Library(library_io::News::Seen(seen)))) => Some(seen.number),
         _ => None,
     }
 }
@@ -402,7 +406,7 @@ fn a_busy_folder_gives_few_looks() {
         sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
         assert!(matches!(
             next(&mut inbox, WITHIN),
-            Some(Msg::Docs(docs::News::Library(library::News::Seen(_))))
+            Some(Msg::Docs(docs::News::Library(library_io::News::Seen(_))))
         ));
         let dir = root.join("docs");
         // The writes pace a busy folder: a write each 20 ms for 2 s, longer on a busy machine.
@@ -422,13 +426,13 @@ fn a_busy_folder_gives_few_looks() {
         wait_until("the look of the last write", || {
             seen.extend(all(&mut inbox));
             seen.iter()
-                .any(|m| matches!(m, Msg::Docs(docs::News::Library(library::News::Seen(seen))) if seen.notes.0 == 100))
+                .any(|m| matches!(m, Msg::Docs(docs::News::Library(library_io::News::Seen(seen))) if seen.notes.0 == 100))
         });
         sources.sync(&[], &mut Record::default());
         let _ = std_fs::remove_dir_all(&root);
         let looks = seen
             .iter()
-            .filter(|m| matches!(m, Msg::Docs(docs::News::Library(library::News::Seen(_)))))
+            .filter(|m| matches!(m, Msg::Docs(docs::News::Library(library_io::News::Seen(_)))))
             .count();
         (1..=bound)
             .contains(&looks)
@@ -466,13 +470,13 @@ fn the_folder_of_the_open_document_is_watched() {
         // The source watches the folders before its first look.
         assert!(matches!(
             next(&mut inbox, WITHIN),
-            Some(Msg::Docs(docs::News::Library(library::News::Seen(_))))
+            Some(Msg::Docs(docs::News::Library(library_io::News::Seen(_))))
         ));
         std_fs::write(root.join(changed), "# Changed and longer\n").unwrap();
         assert!(
             matches!(
                 next(&mut inbox, WITHIN),
-                Some(Msg::Docs(docs::News::Library(library::News::Seen(_))))
+                Some(Msg::Docs(docs::News::Library(library_io::News::Seen(_))))
             ),
             "{open}: the change comes long before the interval of a minute"
         );
@@ -578,10 +582,10 @@ fn the_board_source_tells_the_board_link_through_the_agent_group() {
 // the disk the library and the status bar, the tree its facts, the process tree the background
 // processes, the board its link.
 type Looks = fn(&Look) -> Seen;
-type DiskSinks = (Sink<library::News>, Sink<status::Msg>);
-const _: fn(&Told, &Sink<library::News>, (&Look, Looks)) -> bool = super::tell_disk;
+type DiskSinks = (Sink<library_io::News>, Sink<status::Msg>);
+const _: fn(&Told, &Sink<library_io::News>, (&Look, Looks)) -> bool = super::tell_disk;
 const _: fn(Watched<Look>, DiskSinks, (&Told, Looks), Duration) = super::watch_disk;
-const _: fn(&ToldTree, &Sink<tree::News>, Scan, bool) = super::tell_tree;
+const _: fn(&ToldTree, &Sink<tree_io::News>, Scan, bool) = super::tell_tree;
 const _: fn(Watched<Vec<u32>>, Sink<agent::Scan>) = super::watch_procs;
 const _: fn(Watched<BoardWatch>, Sink<BoardNews>) = super::watch_board;
 const _: fn(&mut BoardEye, &BoardWatch) -> Option<BoardNews> = BoardEye::look;

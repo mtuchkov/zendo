@@ -5,7 +5,7 @@
 use super::Driver;
 use crate::core::app::query;
 use crate::core::app::{Msg, sub};
-use crate::core::docs::library;
+use crate::core::shared::library_io;
 use crate::core::{agent, app};
 use crate::runtime::platform::{disk_look, sources};
 use std::time::{Duration, Instant};
@@ -76,9 +76,9 @@ impl Driver {
             }
         });
         if let Some(look) = look {
-            self.send(Msg::docs(library::News::Seen(Box::new(disk_look::look(
-                &look,
-            )))));
+            self.send(Msg::docs(library_io::News::Seen(Box::new(
+                disk_look::look(&look),
+            ))));
         }
     }
 

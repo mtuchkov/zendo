@@ -124,23 +124,19 @@ async fn a_click_off_the_float_closes_it() {
     let (root, mut a) = three_panes("pane-click-float");
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
     draw(&mut a, 160, 30);
-    let r = query::docs(&a)
-        .writer()
-        .float()
-        .expect("the float is open")
-        .rect;
+    let r = query::docs(&a).float_rect().expect("the float is open");
     click(&mut a, r.x + 5, r.y + 3);
     assert!(
-        query::docs(&a).writer().float().is_some(),
+        query::docs(&a).float_open(),
         "a click in the float keeps it"
     );
     click(&mut a, r.x - 1, r.y + 3);
     assert!(
-        query::docs(&a).writer().float().is_none(),
+        !query::docs(&a).float_open(),
         "a click off the float closes it"
     );
     assert_eq!(
-        (query::docs(&a).writer().mode(), query::focus(&a)),
+        (query::docs(&a).mode(), query::focus(&a)),
         (Mode::Read, Focus::Note),
         "the screen as it was before the float"
     );
@@ -156,7 +152,7 @@ fn a_click_off_the_help_closes_it() {
     draw(&mut a, 160, 30);
     // The status bar is under the help.
     click(&mut a, 0, 29);
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Read);
+    assert_eq!(query::docs(&a).mode(), Mode::Read);
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -173,7 +169,7 @@ fn a_click_off_the_find_panel_closes_it() {
     );
     click(&mut a, 0, 10);
     assert_eq!(
-        (query::docs(&a).writer().mode(), query::focus(&a)),
+        (query::docs(&a).mode(), query::focus(&a)),
         (Mode::Read, Focus::Note)
     );
     let _ = fs::remove_dir_all(&root);
@@ -184,10 +180,10 @@ fn behind(a: &App) -> String {
     format!(
         "focus {:?} mode {:?} sel {} current {:?} float {} session {:?} widths {:?} pane {:?}",
         query::focus(a),
-        query::docs(a).writer().mode(),
+        query::docs(a).mode(),
         query::docs(a).tree_view().sel,
         query::docs(a).library_view().current.cloned(),
-        query::docs(a).writer().float().is_some(),
+        query::docs(a).float_open(),
         query::agent(a).chat_shown(),
         query::state(a).widths,
         query::agent(a).pane_slot()
@@ -229,11 +225,7 @@ async fn a_click_in_the_float_does_not_reach_the_screen_behind() {
     let (root, mut a) = covered_screen("click-float", 100);
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
     draw(&mut a, 100, 30);
-    let area = query::docs(&a)
-        .writer()
-        .float()
-        .expect("the float is open")
-        .rect;
+    let area = query::docs(&a).float_rect().expect("the float is open");
     let before = behind(&a);
     for (x, y) in cells(Rect {
         y: area.y + 4,

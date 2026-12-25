@@ -9,11 +9,10 @@ use std::path::{Path, PathBuf};
 use std::{env, fs, process};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, info, work};
-use zendo::core::docs::base_pick;
-use zendo::core::docs::base_pick::BasePick;
-use zendo::core::docs::tree as core_tree;
-use zendo::core::docs::work::Base;
+use zendo::core::docs;
 use zendo::core::docs::{PlainMsg, WorkPlain};
+use zendo::core::shared::base_window::{BaseView, Stage};
+use zendo::core::shared::delta_base::Base;
 use zendo::keys::KeyCode;
 
 use zendo::core::shared::tree::View;
@@ -80,25 +79,19 @@ fn changed_view(root: &Path) -> App {
     common::saved(root, |s| s.session = 1);
     let mut a = app(root);
     a.toggle_tree();
-    a.tree(core_tree::Msg::ShowView(View::WorktreeChanged));
+    a.tree(docs::Msg::tree_show_view(View::WorktreeChanged));
     settle(&mut a, |a| !query::docs(a).tree_view().files.is_empty());
     a
 }
 
-/// The name of the view as a button, and the base window.
-fn pick(a: &App) -> &BasePick {
-    info::base_pick(a)
+/// The base window, while it is open.
+fn window(a: &App) -> Option<BaseView> {
+    query::docs(a).base_view()
 }
 
 /// Tick until `done` holds and the tree scans no more, at most `WITHIN`.
 fn settle(a: &mut App, done: impl Fn(&App) -> bool) {
-    let tell = |a: &App| {
-        format!(
-            "{:?} {:?}",
-            pick(a).window().map(|w| w.stage().clone()),
-            files(a)
-        )
-    };
+    let tell = |a: &App| format!("{:?} {:?}", window(a).map(|w| w.stage), files(a));
     tick_until_told(
         a,
         "the tree view with the answer of git",
@@ -127,12 +120,10 @@ fn open_window(a: &mut App) {
         info::base_armed(a),
         "the first click makes the name a button"
     );
-    assert!(pick(a).window().is_none());
+    assert!(window(a).is_none());
     frame(a);
     click(a, at);
-    settle(a, |a| {
-        pick(a).window().is_some_and(|w| !w.rows().is_empty())
-    });
+    settle(a, |a| window(a).is_some_and(|w| !w.rows.is_empty()));
 }
 
 /// The text inside the base window, row by row.
@@ -149,9 +140,7 @@ fn enter(a: &mut App, name: &str) {
     typ(a, name);
     key(a, KeyCode::Enter);
     settle(a, |a| {
-        !pick(a)
-            .window()
-            .is_some_and(|w| matches!(w.stage(), base_pick::Stage::Wait { .. }))
+        !window(a).is_some_and(|w| matches!(w.stage, Stage::Wait { .. }))
     });
 }
 
@@ -175,20 +164,14 @@ fn a_chosen_branch_becomes_the_base_of_the_changed_view() {
     key(&mut a, KeyCode::Down);
     assert!(!info::base_armed(&a), "a key takes the button back");
     open_window(&mut a);
-    let rows: Vec<String> = pick(&a)
-        .window()
-        .unwrap()
-        .rows()
-        .iter()
-        .map(|r| r.to_string())
-        .collect();
+    let rows: Vec<String> = window(&a).unwrap().rows;
     assert_eq!(rows, ["agent", "main", "topic"]);
     assert!(screen(&frame(&mut a)).contains("base of worktree Δ"));
     // `tab` puts the matching branch into the field; enter takes it.
     typ(&mut a, "top");
     key(&mut a, KeyCode::Tab);
     enter(&mut a, "");
-    assert!(pick(&a).window().is_none(), "the window closes");
+    assert!(window(&a).is_none(), "the window closes");
     settle(&mut a, |a| files(a) == [".worktrees/1/b.md"]);
     assert_eq!(query::docs(&a).tree_view().base, Some("topic"));
     assert!(screen(&frame(&mut a)).contains("worktree Δ vs topic"));
@@ -206,12 +189,10 @@ fn a_branch_of_origin_is_fetched_and_a_failed_fetch_keeps_the_base() {
     assert!(screen(&frame(&mut a)).contains("Fetch it from origin? y / n"));
     key(&mut a, KeyCode::Char('y'));
     settle(&mut a, |a| {
-        pick(a)
-            .window()
-            .is_some_and(|w| matches!(w.stage(), base_pick::Stage::Failed(_)))
+        window(a).is_some_and(|w| matches!(w.stage, Stage::Failed(_)))
     });
     // FILES-95: the whole error of git shows, wrapped in the window.
-    let Some(base_pick::Stage::Failed(error)) = pick(&a).window().map(|w| w.stage().clone()) else {
+    let Some(Stage::Failed(error)) = window(&a).map(|w| w.stage) else {
         panic!("failed")
     };
     assert!(
@@ -225,7 +206,7 @@ fn a_branch_of_origin_is_fetched_and_a_failed_fetch_keeps_the_base() {
     let error: String = error.chars().filter(|c| !c.is_whitespace()).collect();
     assert!(shown.contains(&error), "the whole error: {error}");
     key(&mut a, KeyCode::Esc);
-    assert!(pick(&a).window().is_none());
+    assert!(window(&a).is_none());
     assert_eq!(
         query::docs(&a).tree_view().base,
         Some("main"),
@@ -235,7 +216,7 @@ fn a_branch_of_origin_is_fetched_and_a_failed_fetch_keeps_the_base() {
     open_window(&mut a);
     enter(&mut a, "far");
     key(&mut a, KeyCode::Char('y'));
-    settle(&mut a, |a| pick(a).window().is_none());
+    settle(&mut a, |a| window(a).is_none());
     assert!(
         git(&root, &["branch", "--list", "far"]).contains("far"),
         "a local branch now"

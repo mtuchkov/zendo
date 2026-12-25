@@ -4,11 +4,11 @@ use crate::core::app::new::tests;
 use crate::core::app::sub::{self, Sub};
 use crate::core::app::{App, Cmd, Commands, Config, Msg, files, step};
 use crate::core::docs;
-use crate::core::docs::library;
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::media::music;
 use crate::core::shared::FileRequest;
 use crate::core::shared::disk::Look;
+use crate::core::shared::library_io;
 use crate::core::shared::note::Note;
 use crate::core::times;
 use std::path::{Path, PathBuf};
@@ -31,7 +31,7 @@ fn the_command_of_an_open_carries_its_margin() {
     let visible = step::finish(&mut app, cmds)
         .into_iter()
         .find_map(|cmd| match cmd {
-            Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { visible, .. })) => {
+            Cmd::Docs(docs::Cmd::Library(library_io::Cmd::OpenDocument { visible, .. })) => {
                 Some(visible)
             }
             _ => None,
@@ -56,7 +56,9 @@ fn with_notes(notes: &[&str]) -> App {
     let ticket = step::update(&mut app, reload, times::now())
         .into_iter()
         .find_map(|cmd| match cmd {
-            Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) => Some(ticket),
+            Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { ticket, .. })) => {
+                Some(ticket)
+            }
             _ => None,
         })
         .expect("a load of the notes");
@@ -64,7 +66,7 @@ fn with_notes(notes: &[&str]) -> App {
         .iter()
         .map(|path| Note::of(Path::new(path), "# A\n".to_string(), times::now().local))
         .collect();
-    let loaded = library::News::Loaded {
+    let loaded = library_io::News::Loaded {
         ticket,
         notes,
         gone: Vec::new(),
@@ -84,7 +86,7 @@ fn open(path: &str) -> Msg {
 fn looks(cmds: Vec<Cmd>) -> Vec<Look> {
     cmds.into_iter()
         .filter_map(|cmd| match cmd {
-            Cmd::Docs(docs::Cmd::Library(library::Cmd::LookAtDisk(look))) => Some(look),
+            Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LookAtDisk(look))) => Some(look),
             _ => None,
         })
         .collect()

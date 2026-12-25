@@ -3,7 +3,10 @@ use crate::common;
 use crate::common::session_key;
 use zendo::core::agent;
 use zendo::core::app::query;
+use zendo::core::shared::library_io;
 use zendo::core::shared::session::TermNews;
+use zendo::core::shared::tree_io;
+use zendo::core::shared::writes_io;
 
 use common::waits::wait_for;
 use common::{app, draw, key, repo, typ};
@@ -17,8 +20,7 @@ use std::{env, fs, slice};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedReceiver;
 use zendo::core::app::{Msg, Refusal, fit, info, new, step, sub, wake};
-use zendo::core::docs::{LibraryPlain, PlainMsg, TreePlain};
-use zendo::core::docs::{editor, library, tree as core_tree, writes};
+use zendo::core::docs::{LibraryPlain, PlainMsg};
 use zendo::core::screen::status;
 use zendo::core::shared::agent as zendo_agent;
 use zendo::core::shared::note::Note;
@@ -145,7 +147,7 @@ async fn the_clipboard_comes_as_a_message() {
         text: Some(text.to_string()),
         files: None,
     };
-    app.editor(editor::Msg::WriteNew);
+    app.editor(docs::Msg::editor_write_new());
     let commands = app.commands_of(
         Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)),
         at,
@@ -160,13 +162,7 @@ async fn the_clipboard_comes_as_a_message() {
         "{commands:?}"
     );
     app.send_at(pasted(PasteInto::Editor, "from the clipboard"), at);
-    assert!(
-        query::docs(&app)
-            .writer()
-            .editor()
-            .text()
-            .contains("from the clipboard")
-    );
+    assert!(query::docs(&app).edit_text().contains("from the clipboard"));
     app.open_find();
     app.send_at(pasted(PasteInto::Field, "two\nlines"), at);
     assert_eq!(
@@ -242,7 +238,7 @@ async fn a_paste_whose_answer_comes_after_esc_is_in_the_file() {
     );
     key(&mut app, KeyCode::Esc);
     assert_eq!(
-        query::docs(&app).writer().mode(),
+        query::docs(&app).mode(),
         Mode::Write,
         "esc waits for the paste"
     );
@@ -255,7 +251,7 @@ async fn a_paste_whose_answer_comes_after_esc_is_in_the_file() {
         },
         app.now(),
     );
-    assert_eq!(query::docs(&app).writer().mode(), Mode::Read);
+    assert_eq!(query::docs(&app).mode(), Mode::Read);
     app.tick();
     assert!(
         fs::read_to_string(root.join(A)).unwrap().contains("PASTED"),
@@ -333,8 +329,8 @@ fn the_first_frame_does_not_wait() {
         first_frame.contains("Reading the notes") && !first_frame.contains("No notes yet"),
         "{first_frame}"
     );
-    tree_msg(&mut core, core_tree::Msg::Toggle);
-    tree_msg(&mut core, core_tree::Msg::ShowView(docs_tree::View::Notes));
+    tree_msg(&mut core, docs::Msg::tree_toggle());
+    tree_msg(&mut core, docs::Msg::tree_show_view(docs_tree::View::Notes));
     let with_tree = frame_text(&mut core, at);
     assert_eq!(
         with_tree.matches("Reading the notes").count(),
@@ -344,7 +340,7 @@ fn the_first_frame_does_not_wait() {
     let ticket = load_ticket(&first);
     step::update(
         &mut core,
-        Msg::docs(library::News::Loaded {
+        Msg::docs(library_io::News::Loaded {
             ticket: ticket.expect("a load of the documents"),
             notes: Vec::new(),
             gone: Vec::new(),
@@ -371,7 +367,7 @@ fn the_first_commands_bring_the_state_the_documents_and_the_agent(first: &[core_
     assert!(
         asks(|c| matches!(
             c,
-            Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+            Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
         )),
         "the documents: {first:?}"
     );
@@ -430,7 +426,10 @@ fn the_agent_does_not_answer_after_its_time_limit(core: &mut core_app::App, at: 
 /// The ticket of the load of the documents that `commands` ask for.
 fn load_ticket(commands: &[core_app::Cmd]) -> Option<core_app::Ticket> {
     commands.iter().find_map(|c| {
-        if let core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) = c {
+        if let core_app::Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes {
+            ticket, ..
+        })) = c
+        {
             Some(*ticket)
         } else {
             None
@@ -478,7 +477,7 @@ fn a_late_answer_of_an_old_request_does_not_show() {
     let (mut core, at, root) = bare("late");
     let ticket = |commands: Vec<Cmd>| {
         commands.into_iter().find_map(|c| {
-            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) = c {
+            if let Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { ticket, .. })) = c {
                 Some(ticket)
             } else {
                 None
@@ -489,7 +488,7 @@ fn a_late_answer_of_an_old_request_does_not_show() {
     let new = ticket(reload(&mut core)).expect("the second load");
     step::update(
         &mut core,
-        Msg::docs(library::News::Loaded {
+        Msg::docs(library_io::News::Loaded {
             ticket: new,
             notes: vec![note(&root, "2026-11-20-new.md", "# New\n", at)],
             gone: Vec::new(),
@@ -499,7 +498,7 @@ fn a_late_answer_of_an_old_request_does_not_show() {
     );
     step::update(
         &mut core,
-        Msg::docs(library::News::Loaded {
+        Msg::docs(library_io::News::Loaded {
             ticket: old,
             notes: vec![note(&root, "2026-11-19-old.md", "# Old\n", at)],
             gone: Vec::new(),
@@ -528,7 +527,7 @@ fn scenario(root: &Path, start: core_app::At, notes: core_app::Ticket) -> Vec<(M
     };
     let key = |code| Msg::Key(KeyEvent::new(code, KeyModifiers::NONE));
     let mut log = vec![(
-        Msg::docs(library::News::Loaded {
+        Msg::docs(library_io::News::Loaded {
             ticket: notes,
             notes: vec![note(root, "2026-11-20-a.md", "# A\n\nfirst line\n", start)],
             gone: Vec::new(),
@@ -575,7 +574,10 @@ fn a_replayed_log_gives_the_same_state() {
         let ticket = reload(&mut core)
             .into_iter()
             .find_map(|c| {
-                if let Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) = c {
+                if let Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes {
+                    ticket, ..
+                })) = c
+                {
                     Some(ticket)
                 } else {
                     None
@@ -641,7 +643,7 @@ fn nothing_runs_while_nothing_changes() {
     let ticket = load_ticket(&reload(&mut core)).expect("a load");
     step::update(
         &mut core,
-        Msg::docs(library::News::Loaded {
+        Msg::docs(library_io::News::Loaded {
             ticket,
             notes: vec![note(&root, "2026-11-20-a.md", "# A\n\nfirst line\n", at)],
             gone: Vec::new(),
@@ -712,7 +714,7 @@ fn a_change_in_write_mode_is_saved_after_a_pause(core: &mut core_app::App, rest:
     assert!(
         commands.iter().any(|c| matches!(
             c,
-            core_app::Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { .. }))
+            core_app::Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { .. }))
         )),
         "the timer message saves: {commands:?}"
     );
@@ -729,7 +731,7 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
         !closed.iter().any(|sub| matches!(sub, Sub::Tree(_))),
         "the tree is closed: no source"
     );
-    let mut asked = scans_of(&tree_msg(&mut core, core_tree::Msg::Toggle));
+    let mut asked = scans_of(&tree_msg(&mut core, docs::Msg::tree_toggle()));
     asked.extend(scans_of(&step::update(&mut core, Msg::Tick, later(at, 10))));
     let [scan] = &asked[..] else {
         panic!("one scan when the tree opens: {asked:?}")
@@ -737,7 +739,7 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
     let found = |files: &[&str]| scanned(scan, files);
     step::update(
         &mut core,
-        Msg::docs(core_tree::News::Scanned(Box::new(found(&[
+        Msg::docs(tree_io::News::Scanned(Box::new(found(&[
             "docs/notes/a.md",
         ])))),
         later(at, 20),
@@ -764,7 +766,7 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
     // The source found one more file.
     step::update(
         &mut core,
-        Msg::docs(core_tree::News::Scanned(Box::new(found(&[
+        Msg::docs(tree_io::News::Scanned(Box::new(found(&[
             "docs/notes/a.md",
             "docs/notes/b.md",
         ])))),
@@ -775,7 +777,7 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
         2,
         "the answer of the source shows"
     );
-    tree_msg(&mut core, core_tree::Msg::Toggle);
+    tree_msg(&mut core, docs::Msg::tree_toggle());
     assert!(
         !sub::subscriptions(&core)
             .iter()
@@ -789,7 +791,7 @@ fn scans_of(commands: &[core_app::Cmd]) -> Vec<docs_tree::Scan> {
     commands
         .iter()
         .filter_map(|c| {
-            if let core_app::Cmd::Docs(docs::Cmd::Tree(core_tree::Cmd::ScanTree(scan))) = c {
+            if let core_app::Cmd::Docs(docs::Cmd::Tree(tree_io::Cmd::ScanTree(scan))) = c {
                 Some(scan.clone())
             } else {
                 None
@@ -998,7 +1000,7 @@ fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
     let look = commands
         .iter()
         .find_map(|c| {
-            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::LookAtDisk(look))) = c {
+            if let Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LookAtDisk(look))) = c {
                 Some(look.clone())
             } else {
                 None
@@ -1023,14 +1025,14 @@ fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
     assert_eq!(seen.notes.0, 2);
     let commands = step::update(
         &mut core,
-        Msg::docs(library::News::Seen(Box::new(seen))),
+        Msg::docs(library_io::News::Seen(Box::new(seen))),
         clock::now(),
     );
     let commands = loads_after(&mut core, commands);
     assert!(
         commands.iter().any(|c| matches!(
             c,
-            Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+            Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
         )),
         "the core saw the new note: {commands:?}"
     );
@@ -1075,16 +1077,18 @@ fn the_core_loads_again_when_the_note_goes(
         inbox,
         "a look of the source",
     ) {
-        Msg::Docs(docs::News::Library(library::News::Seen(seen))) if seen.notes.0 == 1 => Ok(seen),
+        Msg::Docs(docs::News::Library(library_io::News::Seen(seen))) if seen.notes.0 == 1 => {
+            Ok(seen)
+        }
         _ => Err("another message".into()),
     });
     let _ = fs::remove_dir_all(root);
-    let commands = step::update(core, Msg::docs(library::News::Seen(told)), clock::now());
+    let commands = step::update(core, Msg::docs(library_io::News::Seen(told)), clock::now());
     let commands = loads_after(core, commands);
     assert!(
         commands.iter().any(|c| matches!(
             c,
-            core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+            core_app::Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
         )),
         "the core loads the notes again: {commands:?}"
     );
@@ -1096,13 +1100,13 @@ fn loads_after(core: &mut core_app::App, commands: Vec<core_app::Cmd>) -> Vec<co
     let asked = commands.iter().any(|c| {
         matches!(
             c,
-            core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+            core_app::Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
         )
     });
     match query::docs(core).waiting_load().filter(|_| !asked) {
         Some(ticket) => step::update(
             core,
-            Msg::docs(library::News::Loaded {
+            Msg::docs(library_io::News::Loaded {
                 ticket,
                 notes: Vec::new(),
                 gone: Vec::new(),
@@ -1123,10 +1127,10 @@ fn agent(core: &mut core_app::App, msg: core_agent::Msg) {
 
 /// A message of the tree to a bare core, at the time of the model, as a key or a click sends it:
 /// the commands of the step.
-fn tree_msg(core: &mut core_app::App, msg: core_tree::Msg) -> Vec<core_app::Cmd> {
+fn tree_msg(core: &mut core_app::App, msg: docs::Msg) -> Vec<core_app::Cmd> {
     let at = query::now(core);
-    let plain = TreePlain::try_from(msg).expect("a request of a test");
-    step::update(core, Msg::docs(PlainMsg::Tree(plain)), at)
+    let plain = PlainMsg::try_from(msg).expect("a request of a test");
+    step::update(core, Msg::docs(plain), at)
 }
 
 /// The documents are read again, at the time of the model: the commands of the step.
@@ -1150,7 +1154,7 @@ fn a_notes_folder_that_cannot_be_read_keeps_the_notes() {
     let ticket = reload(&mut core);
     step::update(
         &mut core,
-        Msg::docs(library::News::Loaded {
+        Msg::docs(library_io::News::Loaded {
             ticket,
             notes: vec![note(&root, "2026-11-20-a.md", "# A\n", at)],
             gone: Vec::new(),
@@ -1161,7 +1165,7 @@ fn a_notes_folder_that_cannot_be_read_keeps_the_notes() {
     let ticket = reload(&mut core);
     step::update(
         &mut core,
-        Msg::docs(library::News::LoadFailed {
+        Msg::docs(library_io::News::LoadFailed {
             ticket,
             error: "cannot read docs/notes: Permission denied".into(),
         }),
@@ -1177,7 +1181,7 @@ fn a_notes_folder_that_cannot_be_read_keeps_the_notes() {
     let ticket = reload(&mut core);
     step::update(
         &mut core,
-        Msg::docs(library::News::LoadFailed {
+        Msg::docs(library_io::News::LoadFailed {
             ticket,
             error: "cannot read docs/notes: Permission denied".into(),
         }),
@@ -1191,7 +1195,7 @@ fn a_notes_folder_that_cannot_be_read_keeps_the_notes() {
     let ticket = reload(&mut core);
     step::update(
         &mut core,
-        Msg::docs(library::News::Loaded {
+        Msg::docs(library_io::News::Loaded {
             ticket,
             notes: vec![note(&root, "2026-11-20-a.md", "# A\n", at)],
             gone: Vec::new(),
@@ -1202,7 +1206,7 @@ fn a_notes_folder_that_cannot_be_read_keeps_the_notes() {
     let ticket = reload(&mut core);
     step::update(
         &mut core,
-        Msg::docs(library::News::LoadFailed {
+        Msg::docs(library_io::News::LoadFailed {
             ticket,
             error: "gone".into(),
         }),
@@ -1447,7 +1451,7 @@ async fn a_follow_up_question_names_the_note_that_it_reads() {
         assert!(
             cmds.iter().any(|c| matches!(
                 c,
-                core_app::Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { .. }))
+                core_app::Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { .. }))
             )),
             "the question saves the note"
         );
@@ -1564,7 +1568,7 @@ async fn a_slash_command_names_the_note_that_it_saves() {
     assert!(
         cmds.iter().any(|c| matches!(
             c,
-            core_app::Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { .. }))
+            core_app::Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { .. }))
         )),
         "the command saves the note"
     );
@@ -1594,7 +1598,7 @@ fn tree_on(name: &str, rel: &str) -> (PathBuf, App) {
 }
 
 fn select(a: &mut App, rel: &str) {
-    a.tree(core_tree::Msg::Reveal(PathBuf::from(rel)));
+    a.tree(docs::Msg::tree_reveal(PathBuf::from(rel)));
 }
 
 /// The notes of the library hold the note `rel`, and the status bar says no delete of it.

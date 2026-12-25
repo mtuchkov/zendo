@@ -4,7 +4,6 @@
 use super::{App, Pass, facts};
 use crate::core::app::new::tests;
 use crate::core::app::{At, Msg, events, files_apply, step};
-use crate::core::docs::editor;
 use crate::core::{agent, docs};
 use crate::keys;
 use crate::keys::{KeyConfig, Pane};
@@ -38,7 +37,7 @@ fn the_facts_hold_the_last_edit_and_the_name_of_the_agent() {
         ..app.now
     };
     step::update(&mut app, Msg::Tick, at);
-    let touch = docs::Msg::Editor(editor::Msg::Touch);
+    let touch = docs::Msg::editor_touch();
     step::run(&mut app, |a, c| files_apply::docs_msg(a, c, touch));
     app.cfg.agent = "npx @zed-industries/claude-code-acp@1.2".into();
     let f = facts(&app, Pass::Front);

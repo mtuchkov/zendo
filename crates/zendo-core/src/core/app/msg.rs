@@ -4,7 +4,6 @@
 use super::{FileOp, KeyEvent, Own, PasteInto, PathBuf, Pointed, Refusal, Saved, Setting, Why};
 use crate::core::app::leaving_group;
 use crate::core::app::rekey::Active;
-use crate::core::docs::{base_pick, link_open};
 use crate::core::machine::{codex_trust, syntax_ask, version, watch_limit};
 use crate::core::media;
 use crate::core::screen::{copies, look, pointer, rekey, status, tips};
@@ -56,10 +55,6 @@ pub enum Msg {
     /// question (COMP-5): the source of the tree tells with it that the limit of the watches of
     /// the user stopped the watch of the folders of the tree (FILES-104).
     WatchLimit(watch_limit::Msg),
-    /// An answer of the runtime to the search of a link, which the root passes on to it (COMP-5,
-    /// COMP-6): what the link at a cursor opens (LINK-3, TICKET-1), and whether the program of the
-    /// system took a web address (LINK-4, LINK-12).
-    LinkOpen(link_open::News),
     /// A text that the core asked for; none when there is no such file or commit.
     WasRead {
         why: Why,
@@ -111,9 +106,6 @@ pub enum Msg {
     /// A message of the questions of the machine: the trust of the hooks of zendo in the Codex
     /// config (CODEXCLI-6) and the font recipe (CMD-31).
     Codex(codex_trust::Msg),
-    /// A message of the base window of the worktree changed view: what git told (FILES-91 to
-    /// FILES-95).
-    Base(base_pick::Msg),
     /// The clipboard of the system, for the paste key: an image as a file, or text; for the
     /// chat also the files that the text names (`chat_input::News::Dropped`).
     Clipboard {

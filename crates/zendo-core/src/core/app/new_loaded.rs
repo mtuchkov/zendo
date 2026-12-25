@@ -6,7 +6,6 @@ use crate::core::app::{
     App, Commands, Focus, PathBuf, events, files, find, forks, info, library, modes, note_tabs,
     theme, tree,
 };
-use crate::core::docs::logs;
 use crate::core::screen::look;
 use crate::core::{agent, docs};
 
@@ -25,7 +24,7 @@ pub(in crate::core) fn state_loaded(app: &mut App, cmds: &mut Commands, saved: S
     colors::tabs_go(app, cmds);
     note_tabs::load_tabs(app);
     app.docs
-        .update(docs::Msg::Logs(logs::Msg::Loaded(logs)), app.now);
+        .update(docs::Msg::Logs(docs::LogsMsg::Loaded(logs)), app.now);
     let drafts = app.state.drafts.clone();
     events::agent_msg(app, cmds, agent::Msg::chat_load(drafts));
     library::follow_at_look(app, cmds);

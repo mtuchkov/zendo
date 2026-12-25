@@ -7,11 +7,10 @@ use crate::core::app::SafeCmd;
 use crate::core::app::query;
 use crate::core::app::testing;
 use crate::core::app::{Task, fit};
-use crate::core::docs::editor::{self, read};
-use crate::core::docs::library;
-use crate::core::docs::writes;
+use crate::core::docs;
 use crate::core::screen::pointer as core_pointer;
 use crate::core::screen::{status, tips};
+use crate::core::shared::writes_io;
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use crate::setup::config;
 use crate::setup::state;
@@ -476,7 +475,7 @@ fn requests(note: &Path) -> Vec<Request<'_>> {
         ("open_find", Box::new(Driver::open_find)),
         ("open_panel", Box::new(Driver::open_panel)),
         ("switch_session", Box::new(|d| d.switch_session(1))),
-        ("reader", Box::new(|d| d.reader(read::Msg::ToTop))),
+        ("reader", Box::new(|d| d.reader(docs::Msg::read_to_top()))),
         ("end_telemetry", Box::new(Driver::end_telemetry)),
         (
             "settle_quit",
@@ -656,20 +655,11 @@ fn a_forged_write_cannot_be_sent() {
     );
     let forged = |text: &str| {
         [
-            editor::Msg::StartOn {
-                text: text.to_string(),
-                path: path.clone(),
-            },
-            editor::Msg::Hold {
-                path: path.clone(),
-                text: text.to_string(),
-            },
-            editor::Msg::Retitle(text.to_string()),
-            editor::Msg::Line {
-                row: 2,
-                text: "FORGED LINE".into(),
-            },
-            editor::Msg::TypeStr(text.to_string()),
+            docs::Msg::editor_start_on(text.to_string(), path.clone()),
+            docs::Msg::editor_hold(path.clone(), text.to_string()),
+            docs::Msg::editor_retitle(text.to_string()),
+            docs::Msg::editor_line(2, "FORGED LINE".into()),
+            docs::Msg::editor_type_str(text.to_string()),
         ]
     };
     let refused = |d: &mut Driver, text: &str| {
@@ -682,7 +672,7 @@ fn a_forged_write_cannot_be_sent() {
     refused(&mut d, &text);
     assert!(!path.exists(), "no forged file");
     d.open_file(note.clone());
-    d.editor(editor::Msg::Cursor { row: 2, col: 0 });
+    d.editor(docs::Msg::editor_cursor(2, 0));
     refused(&mut d, "FORGED ");
     assert_eq!(
         fs::read_to_string(&note).unwrap(),
@@ -710,12 +700,7 @@ fn forged_file_acts(d: &mut Driver, root: &Path) {
     fs::write(&outside, "outside\n").unwrap();
     let keys: [(char, &str); 2] = [('d', "y"), ('m', "docs/notes\n")];
     for (what, typed) in keys {
-        let act = library::Msg::FileAct {
-            rel: Some(outside.clone()),
-            what,
-            works: false,
-            at: String::new(),
-        };
+        let act = docs::Msg::library_file_act(Some(outside.clone()), what, false, String::new());
         let sent = panic::catch_unwind(AssertUnwindSafe(|| d.files(act)));
         assert!(
             sent.is_err(),
@@ -799,7 +784,7 @@ fn a_new_note_at_the_name_of_a_waiting_move_loses_nothing() {
         &[(&name, "# Plan\n\nthe first plan\n")],
     );
     let moved = root.join(format!("docs/notes/{today}-the-first-plan.md"));
-    d.editor(editor::Msg::WriteNew);
+    d.editor(docs::Msg::editor_write_new());
     d.focus_on(app::Focus::Note);
     type_keys(&mut d, "# Plan");
     d.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
@@ -917,13 +902,9 @@ async fn a_rename_of_a_folder_changes_the_paths_of_its_tabs() {
         &[("docs/f/x.md", "# X\n"), ("docs/f/y.md", "# Y\n")],
     );
     let tabs = |d: &Driver| {
-        app::note_tabs::tabs(d)
-            .map(|t| {
-                t.docs()
-                    .iter()
-                    .map(|doc| doc.path.clone())
-                    .collect::<Vec<_>>()
-            })
+        query::docs(d)
+            .tabs_view(query::state(d).session)
+            .map(|t| t.paths)
             .unwrap_or_default()
     };
     for name in ["docs/f/x.md", "docs/f/y.md"] {
@@ -1085,4 +1066,4 @@ async fn a_file_refused_as_busy_at_its_open_is_read_after_the_write() {
 // driver wraps each once.
 type Taken = Result<Option<core_pointer::Msg>, Box<app::Cmd>>;
 const _: fn(&mut Terminal, app::Cmd) -> Taken = Terminal::take;
-const _: fn(&mut Driver, &app::Cmd) -> Option<writes::News> = Driver::ended_of;
+const _: fn(&mut Driver, &app::Cmd) -> Option<writes_io::News> = Driver::ended_of;

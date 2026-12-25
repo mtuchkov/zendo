@@ -1,6 +1,9 @@
 //! The queues of the writer with a fake disk that holds a write as long as the test says.
 use crate::core::app::testing;
+use crate::core::shared::backup_io;
+use crate::core::shared::library_io;
 use crate::core::shared::note::Note;
+use crate::core::shared::writes_io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
 use std::time::{Duration, Instant};
@@ -11,7 +14,6 @@ use super::{Does, Writer};
 use crate::core::app::{App, BaseHash, Cmd, Msg, step};
 use crate::core::docs;
 use crate::core::docs::{LibraryPlain, PlainMsg};
-use crate::core::docs::{conflicts, library, writes};
 use crate::runtime;
 use crate::runtime::platform::sink::Sink;
 use crate::runtime::platform::test_app;
@@ -44,7 +46,7 @@ struct Disk {
 impl Disk {
     fn write(&self, command: Cmd) -> Vec<Msg> {
         let (path, body, base, new) = match command {
-            Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write {
+            Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write {
                 path,
                 body,
                 base,
@@ -85,7 +87,7 @@ impl Disk {
         } else {
             Ok(body.into())
         };
-        vec![Msg::docs(writes::News::Written { path, result })]
+        vec![Msg::docs(writes_io::News::Written { path, result })]
     }
 
     fn let_go(&self) {
@@ -120,7 +122,7 @@ fn writer() -> (Arc<Disk>, Writer, UnboundedReceiver<Msg>) {
 
 /// A write that the core built on the file with the text `base`.
 fn write(path: &Path, body: &str, base: Option<&str>) -> Cmd {
-    Cmd::docs(writes::Cmd::Write {
+    Cmd::docs(writes_io::Cmd::Write {
         path: path.to_path_buf(),
         body: body.into(),
         base: base.map(BaseHash::of),
@@ -131,7 +133,7 @@ fn write(path: &Path, body: &str, base: Option<&str>) -> Cmd {
 
 /// A write that the core built on the body `before` of the write before it, which waits or runs.
 fn after(path: &Path, body: &str, before: &str) -> Cmd {
-    Cmd::docs(writes::Cmd::Write {
+    Cmd::docs(writes_io::Cmd::Write {
         path: path.to_path_buf(),
         body: body.into(),
         base: Some(BaseHash::of(before)),
@@ -146,11 +148,11 @@ fn answered(answers: &mut UnboundedReceiver<Msg>) -> Vec<String> {
         .filter(|msg| {
             !matches!(
                 msg,
-                Msg::Docs(docs::News::Writes(writes::News::Ended { .. }))
+                Msg::Docs(docs::News::Writes(writes_io::News::Ended { .. }))
             )
         })
         .map(|msg| match msg {
-            Msg::Docs(docs::News::Writes(writes::News::Written {
+            Msg::Docs(docs::News::Writes(writes_io::News::Written {
                 result: Ok(body), ..
             })) => body.to_string(),
             other => panic!("not the answer of a write: {other:?}"),
@@ -291,7 +293,7 @@ fn a_new_note_stays_new_when_its_write_is_replaced() {
     let note = Path::new("/notes/a.md");
     writer.push(write(note, "held A", None));
     disk.started(1);
-    writer.push(Cmd::docs(writes::Cmd::Write {
+    writer.push(Cmd::docs(writes_io::Cmd::Write {
         path: note.to_path_buf(),
         body: "B".into(),
         base: None,
@@ -358,7 +360,7 @@ fn a_command_of_a_backup_waits_in_the_queue_of_its_path() {
     let path = Path::new("/r/a.md");
     writer.push(write(path, "held one", None));
     disk.started(1);
-    writer.push(Cmd::docs(conflicts::Cmd::Look { path: path.into() }));
+    writer.push(Cmd::docs(backup_io::Cmd::Look { path: path.into() }));
     writer.push(write(path, "two", Some("held one")));
     writer.push(write(path, "three", Some("two")));
     assert_eq!(
@@ -391,7 +393,7 @@ fn a_command_of_a_backup_goes_behind_a_write_that_waits() {
     writer.push(write(path, "held one", None));
     disk.started(1);
     writer.push(write(path, "two", Some("held one")));
-    writer.push(Cmd::docs(conflicts::Cmd::Look { path: path.into() }));
+    writer.push(Cmd::docs(backup_io::Cmd::Look { path: path.into() }));
     writer.push(write(path, "three", Some("two")));
     disk.let_go();
     assert!(writer.settle(Some(Instant::now() + LONG)));
@@ -417,7 +419,7 @@ fn the_writer_counts_the_requests_that_ended() {
     assert!(writer.settle(Some(Instant::now() + LONG)));
     let ends: Vec<u64> = iter::from_fn(|| answers.try_recv().ok())
         .filter_map(|msg| {
-            if let Msg::Docs(docs::News::Writes(writes::News::Ended { done, .. })) = msg {
+            if let Msg::Docs(docs::News::Writes(writes_io::News::Ended { done, .. })) = msg {
                 Some(done)
             } else {
                 None
@@ -445,7 +447,9 @@ fn one_note(old: &Path) -> (App, Vec<Cmd>) {
     let ticket = loads
         .iter()
         .find_map(|command| {
-            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) = command {
+            if let Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { ticket, .. })) =
+                command
+            {
                 Some(*ticket)
             } else {
                 None
@@ -453,7 +457,7 @@ fn one_note(old: &Path) -> (App, Vec<Cmd>) {
         })
         .expect("a load");
     let note = Note::of(old, "# A\n".to_string(), chrono::Local::now());
-    let loaded = library::News::Loaded {
+    let loaded = library_io::News::Loaded {
         ticket,
         notes: vec![note],
         gone: Vec::new(),
@@ -478,7 +482,7 @@ async fn pump(
             .filter(|command| {
                 !matches!(
                     command,
-                    Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+                    Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
                 )
             })
             .for_each(|command| executor.run(command))
@@ -547,4 +551,4 @@ async fn a_new_note_at_the_old_name_does_not_write_over_the_moved_note() {
 // ADR 0043, COMP-6: the writer tells the end of the requests of a path through the sink of the
 // writes; the answers of `does`, which the dispatch of `perform` made, go into the queue of
 // that sink, so that they keep their order (WRITE-2).
-const _: fn(Does, Sink<writes::News>) -> Writer = Writer::start;
+const _: fn(Does, Sink<writes_io::News>) -> Writer = Writer::start;

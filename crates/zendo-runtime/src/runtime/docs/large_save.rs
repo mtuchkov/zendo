@@ -14,6 +14,7 @@
 //! A backup that waits is told with the two paths, the bytes of each file and the hash of its
 //! bytes, which a choice of the user names (WRITE-29): a hash read as a stream, and never the text
 //! of either file, which the core would hold and compare on the loop (DOC-27, BUDGET-1, A6W-100).
+use crate::core::shared::large_draft;
 use std::borrow::Cow;
 use std::fs::File;
 use std::path::Path;
@@ -23,9 +24,9 @@ use super::perform_files::not_utf8;
 use crate::atomic;
 use crate::atomic::Step;
 use crate::core::app::BaseHash;
-use crate::core::docs::large;
-use crate::core::docs::large::{Base, Draft};
-pub use crate::core::docs::large::{Saved, Sized, Waiting};
+pub use crate::core::shared::large_doc::{Sized, Waiting};
+pub use crate::core::shared::large_draft::Saved;
+use crate::core::shared::large_draft::{Base, Draft};
 use crate::runtime::platform::block_sum::Sum;
 use crate::runtime::platform::write_locked::{Over, under_lock};
 
@@ -74,9 +75,9 @@ pub(in crate::runtime) fn save_with(
 }
 
 /// The bytes `text` that a save writes, as a scan with blocks of `block` bytes sees them (A6W-132).
-fn written(text: &[u8], block: u64) -> large::Written {
+fn written(text: &[u8], block: u64) -> large_draft::Written {
     let size = usize::try_from(block.max(1)).unwrap_or(usize::MAX);
-    large::Written {
+    large_draft::Written {
         len: text.len() as u64,
         block,
         sums: text.chunks(size).map(Sum::of).collect(),

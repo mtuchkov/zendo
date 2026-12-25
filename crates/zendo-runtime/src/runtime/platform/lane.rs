@@ -4,8 +4,9 @@
 //! it. A command that changes something and still runs at the limit is given up: its name comes
 //! back for the message of the exit, and a file written in place keeps its backup (FAIL-7).
 use crate::core::app::{Cmd, Own, SafeCmd};
-use crate::core::docs::{library, tree};
 use crate::core::screen::rekey;
+use crate::core::shared::library_io;
+use crate::core::shared::tree_io;
 use crate::core::{agent, docs};
 use crate::runtime::platform::writer;
 use std::collections::VecDeque;
@@ -26,9 +27,9 @@ const LOOK: Duration = Duration::from_millis(50);
 /// only gives an answer, and at the exit nobody reads the answer.
 pub(in crate::runtime) fn change_of(command: &Cmd) -> Option<&'static str> {
     Some(match command {
-        Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+        Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
         | Cmd::LoadState { .. }
-        | Cmd::Docs(docs::Cmd::Tree(tree::Cmd::LoadStructure { .. }))
+        | Cmd::Docs(docs::Cmd::Tree(tree_io::Cmd::LoadStructure { .. }))
         | Cmd::ReadClipboard { .. }
         | Cmd::Agent(agent::Cmd::ChatInput(ChatCmd::DroppedFiles { .. })) => {
             return None;

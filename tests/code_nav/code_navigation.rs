@@ -16,8 +16,8 @@ use zendo::core::app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, code_nav, jumps, lsp, note_tabs, overlays, wake};
 use zendo::core::codenav::State;
-use zendo::core::docs::editor;
-use zendo::core::docs::find::FindMode;
+use zendo::core::docs;
+use zendo::core::shared::find_mode::FindMode;
 use zendo::core::shared::lsp::client;
 use zendo::core::shared::lsp::shows::Shows;
 use zendo::keys;
@@ -36,9 +36,7 @@ fn symbols_tab(a: &App) -> bool {
 }
 
 fn active_tab(a: &App) -> Option<String> {
-    note_tabs::tabs(a)
-        .and_then(|t| t.active())
-        .map(|d| d.path.clone())
+    note_tabs::active_tab(a).map(|d| d.path.clone())
 }
 
 // NAV-1, NAV-3: a ctrl-click on a name opens its definition in a tab, with the cursor on the name
@@ -281,7 +279,7 @@ async fn a_ctrl_click_in_write_mode_opens_the_definition() {
         .expect("the row of the name");
     key(&mut a, KeyCode::Char('i'));
     a.tick();
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     let rows = draw(&mut a, 120, 30);
     let row = rows
         .iter()
@@ -323,11 +321,11 @@ async fn a_definition_from_write_mode_saves_the_typed_text() {
     key(&mut a, KeyCode::Char('i'));
     a.tick();
     // A space at the end of the first line: the places of the names stay.
-    a.editor(editor::Msg::Cursor { row: 0, col: 99 });
+    a.editor(docs::Msg::editor_cursor(0, 99));
     typ(&mut a, " ");
     ctrl_click(&mut a, "Store::new", 2);
     shows(&mut a, &p.root, "src/store.rs").await;
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Read);
+    assert_eq!(query::docs(&a).mode(), Mode::Read);
     let main = fs::read_to_string(p.root.join("src/main.rs")).unwrap();
     assert!(
         main.lines().next().is_some_and(|l| l.ends_with(' ')),
@@ -357,7 +355,7 @@ async fn no_place_is_said_in_the_flash_line() {
     .await;
     assert_eq!(current(&a, &p.root), "src/main.rs");
     assert_eq!(
-        note_tabs::tabs(&a).map(|t| t.docs().len()),
+        note_tabs::tabs_view(&a).map(|t| t.paths.len()),
         Some(1),
         "no new tab"
     );
@@ -504,9 +502,7 @@ async fn dropped(p: &Mock, a: &mut App) {
     press(a, KeyCode::F(11), KeyModifiers::NONE);
     shows(a, &p.root, "src/store.rs").await;
     assert_eq!(read_cursor(a), (8, 5), "the later request opened its place");
-    let tabs: Vec<String> = note_tabs::tabs(a)
-        .map(|t| t.docs().iter().map(|d| d.path.clone()).collect())
-        .unwrap_or_default();
+    let tabs: Vec<String> = note_tabs::tabs_view(a).map(|t| t.paths).unwrap_or_default();
     assert!(
         !tabs.iter().any(|t| t.ends_with("other.rs")),
         "the late answer opened nothing: {tabs:?}"
@@ -522,32 +518,23 @@ async fn writing_the_float_or_the_chat_cancels_the_request_that_waits() {
     typ(&mut a, "zz");
     cancelled(&p, &mut a).await;
     assert_eq!(
-        (query::docs(&a).writer().mode(), current(&a, &p.root)),
+        (query::docs(&a).mode(), current(&a, &p.root)),
         (Mode::Write, "src/main.rs".to_string())
     );
     assert!(
-        query::docs(&a).writer().editor().text().contains("zz"),
+        query::docs(&a).edit_text().contains("zz"),
         "the text that the user typed stays in write mode"
     );
     dropped(&p, &mut a).await;
     let (p, mut a) = waiting("leave-float").await;
     press(&mut a, KeyCode::Char('n'), KeyModifiers::ALT);
-    assert!(
-        query::docs(&a).writer().float().is_some(),
-        "the float opened"
-    );
+    assert!(query::docs(&a).float_open(), "the float opened");
     typ(&mut a, "a note");
     cancelled(&p, &mut a).await;
-    assert!(
-        query::docs(&a).writer().float().is_some(),
-        "the float stays"
-    );
+    assert!(query::docs(&a).float_open(), "the float stays");
     key(&mut a, KeyCode::Esc);
     a.tick();
-    assert!(
-        query::docs(&a).writer().float().is_none(),
-        "esc closed the float"
-    );
+    assert!(!query::docs(&a).float_open(), "esc closed the float");
     dropped(&p, &mut a).await;
     let (p, mut a) = waiting("leave-chat").await;
     a.open_panel();
@@ -577,11 +564,7 @@ async fn an_edit_cancels_the_request_of_write_mode() {
     .await;
     typ(&mut a, "zz");
     cancelled(&p, &mut a).await;
-    assert_eq!(
-        query::docs(&a).writer().mode(),
-        Mode::Write,
-        "write mode stays"
-    );
+    assert_eq!(query::docs(&a).mode(), Mode::Write, "write mode stays");
     dropped(&p, &mut a).await;
 }
 
@@ -598,11 +581,7 @@ async fn esc_in_write_mode_cancels_the_request_that_waits() {
     .await;
     key(&mut a, KeyCode::Esc);
     cancelled(&p, &mut a).await;
-    assert_eq!(
-        query::docs(&a).writer().mode(),
-        Mode::Write,
-        "esc only cancelled"
-    );
+    assert_eq!(query::docs(&a).mode(), Mode::Write, "esc only cancelled");
     assert_eq!(current(&a, &p.root), "src/main.rs");
     dropped(&p, &mut a).await;
 }

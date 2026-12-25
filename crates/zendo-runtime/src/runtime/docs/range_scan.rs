@@ -12,7 +12,7 @@ use std::ops::Range;
 use std::path::Path;
 
 use super::range_read::{failed, grew, stamp};
-use crate::core::docs::large::{Failure, Scan, Stamp};
+use crate::core::shared::large_read::{Failure, Scan, Stamp};
 use crate::runtime::platform::abort;
 use crate::runtime::platform::block_sum::Sum;
 use crate::text::windows::LineIndex;

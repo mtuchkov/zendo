@@ -3,8 +3,10 @@
 //! `Rc` (CORE-3, issue #188). The group takes it as the message that it names (COMP-5). The group
 //! narrows the message of each child to the requests of a test: the news of the runtime, as a scan,
 //! a diff or what the worker of the find panel found, has no plain form.
-use super::{EditorPlain, LibraryPlain, Msg};
-use crate::core::docs::{find, tree, work};
+use super::{EditorPlain, LibraryPlain, Msg, WorkPlain};
+use crate::core::docs::editing::plain::Plain as EditingPlain;
+use crate::core::docs::navigation::plain::{FindPlain, Plain, TreePlain};
+use crate::core::docs::{editing, navigation};
 
 /// A request of a test to the docs group, not a fact of the runtime: the plain message of one
 /// child, as a key, a click or a part of the core sends it, narrowed to the requests that a test
@@ -29,115 +31,45 @@ pub enum PlainMsg {
     Work(WorkPlain),
 }
 
+impl TryFrom<Msg> for PlainMsg {
+    /// A message that a test does not send comes back.
+    type Error = Msg;
+
+    /// The plain form of a message of the group that a constructor of the group built: a test
+    /// builds its requests as the root does, and the driver sends them in plain data.
+    fn try_from(msg: Msg) -> Result<Self, Msg> {
+        match msg {
+            Msg::Navigation(msg) => navigation::Msg::into_plain(msg)
+                .map(|plain| match plain {
+                    Plain::Library(msg) => PlainMsg::Library(msg),
+                    Plain::Find(msg) => PlainMsg::Find(msg),
+                    Plain::Tree(msg) => PlainMsg::Tree(msg),
+                })
+                .map_err(|msg| Msg::Navigation(*msg)),
+            Msg::Editing(msg) => editing::Msg::into_plain(msg)
+                .map(|plain| match plain {
+                    EditingPlain::Editor(msg) => PlainMsg::Editor(msg),
+                    EditingPlain::Work(msg) => PlainMsg::Work(msg),
+                })
+                .map_err(|msg| Msg::Editing(*msg)),
+            other => Err(other),
+        }
+    }
+}
+
 impl From<PlainMsg> for Msg {
     fn from(msg: PlainMsg) -> Self {
         match msg {
-            PlainMsg::Library(msg) => Msg::Library(msg.into_msg()),
-            PlainMsg::Editor(msg) => Msg::Editor(msg.into_msg()),
-            PlainMsg::Find(msg) => Msg::Find(msg.into_msg()),
-            PlainMsg::Tree(msg) => Msg::Tree(msg.into_msg()),
-            PlainMsg::Work(msg) => Msg::Work(msg.into_msg()),
+            PlainMsg::Library(msg) => navigation_plain(Plain::Library(msg)),
+            PlainMsg::Editor(msg) => Msg::Editing(EditingPlain::Editor(msg).into_msg()),
+            PlainMsg::Find(msg) => navigation_plain(Plain::Find(msg)),
+            PlainMsg::Tree(msg) => navigation_plain(Plain::Tree(msg)),
+            PlainMsg::Work(msg) => Msg::Editing(EditingPlain::Work(msg).into_msg()),
         }
     }
 }
 
-/// A message of the tree that a test sends, as a key, a click or a part of the core sends it. It
-/// keeps the message itself, which only `TryFrom` builds: a copy of `ShowView` would name the view
-/// of `docs` a second time (`graph_cross_edges`).
-#[derive(Debug)]
-pub struct TreePlain(tree::Msg);
-
-impl TryFrom<tree::Msg> for TreePlain {
-    /// A message that a test does not send comes back.
-    type Error = tree::Msg;
-
-    fn try_from(msg: tree::Msg) -> Result<Self, tree::Msg> {
-        match msg {
-            tree::Msg::ExpandAll
-            | tree::Msg::Fill
-            | tree::Msg::LoadStructure(_)
-            | tree::Msg::Reveal(_)
-            | tree::Msg::RevealCurrent
-            | tree::Msg::ScanAgain
-            | tree::Msg::SelectRow(_)
-            | tree::Msg::ShowView(_)
-            | tree::Msg::Toggle => Ok(TreePlain(msg)),
-            other => Err(other),
-        }
-    }
-}
-
-impl TreePlain {
-    /// The message of the child that it names.
-    pub(super) fn into_msg(self) -> tree::Msg {
-        self.0
-    }
-}
-
-/// A message of the work that a test sends, as a key or a part of the core sends it: each variant
-/// is the one of `work::Msg` with its name.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WorkPlain {
-    Toggle,
-    SwitchBase,
-    Interact(u32),
-    SyncVisit,
-    EndVisit,
-}
-
-impl TryFrom<work::Msg> for WorkPlain {
-    /// A message that a test does not send comes back.
-    type Error = work::Msg;
-
-    fn try_from(msg: work::Msg) -> Result<Self, work::Msg> {
-        Ok(match msg {
-            work::Msg::Toggle => WorkPlain::Toggle,
-            work::Msg::SwitchBase => WorkPlain::SwitchBase,
-            work::Msg::Interact(n) => WorkPlain::Interact(n),
-            work::Msg::SyncVisit => WorkPlain::SyncVisit,
-            work::Msg::EndVisit => WorkPlain::EndVisit,
-            other => return Err(other),
-        })
-    }
-}
-
-impl WorkPlain {
-    /// The message of the child that it names.
-    pub(super) fn into_msg(self) -> work::Msg {
-        match self {
-            WorkPlain::Toggle => work::Msg::Toggle,
-            WorkPlain::SwitchBase => work::Msg::SwitchBase,
-            WorkPlain::Interact(n) => work::Msg::Interact(n),
-            WorkPlain::SyncVisit => work::Msg::SyncVisit,
-            WorkPlain::EndVisit => work::Msg::EndVisit,
-        }
-    }
-}
-
-/// A message of the find panel that a test sends, as a key sends it: each variant is the one of
-/// `find::Msg` with its name.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FindPlain {
-    Show,
-}
-
-impl TryFrom<find::Msg> for FindPlain {
-    /// A message that a test does not send comes back.
-    type Error = find::Msg;
-
-    fn try_from(msg: find::Msg) -> Result<Self, find::Msg> {
-        match msg {
-            find::Msg::Show => Ok(FindPlain::Show),
-            other => Err(other),
-        }
-    }
-}
-
-impl FindPlain {
-    /// The message of the child that it names.
-    pub(super) fn into_msg(self) -> find::Msg {
-        match self {
-            FindPlain::Show => find::Msg::Show,
-        }
-    }
+/// The step of a test for the navigation group, as its message.
+fn navigation_plain(plain: Plain) -> Msg {
+    Msg::Navigation(navigation::Msg::Plain(plain))
 }

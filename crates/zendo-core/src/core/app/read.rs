@@ -6,11 +6,10 @@ use crate::core::app::{
     jumps, library, link_open, modes, note_tabs, pointer, say, selection, spec, steps, upgrade,
     work,
 };
-use crate::core::docs::editor;
-use crate::core::docs::editor::read;
-use crate::core::docs::link_open::NoLink;
 use crate::core::machine::version as core_version;
 use crate::core::screen::look;
+use crate::core::shared::editor_io;
+use crate::core::shared::link_ask::NoLink;
 use crate::core::{agent, docs};
 use crate::keys::{Pane, ReadAct};
 
@@ -20,25 +19,21 @@ pub(in crate::core) mod large;
 /// Move the read cursor by rows; the view follows it, the column stays where it can.
 fn move_cursor(app: &mut App, cmds: &mut Commands, by: isize) {
     fit::reach(app, cmds, by);
-    files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::MoveRows { by }));
+    files_apply::docs_msg(app, cmds, docs::Msg::read_move_rows(by));
     work::interact(app, cmds, 1);
 }
 
 /// A turn of the wheel over the read view of the note pane.
 pub(in crate::core) fn wheel(app: &mut App, cmds: &mut Commands, up: bool, n: usize) {
     if !large::wheel(app, cmds, up, n) {
-        files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Wheel { up, n }));
+        files_apply::docs_msg(app, cmds, docs::Msg::read_wheel(up, n));
         work::interact(app, cmds, 1);
     }
 }
 
 /// Move the read cursor by chars, across rows.
 pub(in crate::core) fn move_col(app: &mut App, cmds: &mut Commands, by: isize) {
-    files_apply::docs_msg(
-        app,
-        cmds,
-        docs::Msg::Reader(read::Msg::MoveCol { right: by > 0 }),
-    );
+    files_apply::docs_msg(app, cmds, docs::Msg::read_move_col(by > 0));
     work::interact(app, cmds, 1);
 }
 
@@ -49,25 +44,18 @@ pub(in crate::core) fn key_read(app: &mut App, cmds: &mut Commands, act: Option<
         return;
     }
     if act.name().starts_with("select_") {
-        files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Select));
+        files_apply::docs_msg(app, cmds, docs::Msg::read_select());
     }
     let before = app.docs.read_cursor();
     read_action(app, cmds, act, page);
-    files_apply::docs_msg(
-        app,
-        cmds,
-        docs::Msg::Reader(read::Msg::SoftStop {
-            act: act.name(),
-            before,
-        }),
-    );
+    files_apply::docs_msg(app, cmds, docs::Msg::read_soft_stop(act.name(), before));
 }
 
 fn step_note(app: &mut App, cmds: &mut Commands, d: isize) {
     if !library::step_note(app, cmds, d) {
         return;
     }
-    files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::ToStart));
+    files_apply::docs_msg(app, cmds, docs::Msg::read_to_start());
     // A note that another tab holds shows in that tab, at its place (TABS-4, TABS-16).
     note_tabs::show_tab_of_open(app, cmds);
     events::agent_msg(app, cmds, agent::Msg::view_unpin());
@@ -75,11 +63,11 @@ fn step_note(app: &mut App, cmds: &mut Commands, d: isize) {
 
 /// The cursor to the start of the next word, or of this or the previous word.
 pub(in crate::core) fn move_word(app: &mut App, cmds: &mut Commands, right: bool) {
-    let outs = docs_calls::docs_update(app, cmds, docs::Msg::Reader(read::Msg::MoveWord { right }));
+    let outs = docs_calls::docs_update(app, cmds, docs::Msg::read_move_word(right));
     let steps = outs
         .iter()
         .map(|out| {
-            if let docs::Out::Editor(editor::Out::Steps(n)) = out {
+            if let docs::Out::Editor(editor_io::Out::Steps(n)) = out {
                 *n
             } else {
                 0
@@ -94,10 +82,10 @@ pub(in crate::core) fn move_word(app: &mut App, cmds: &mut Commands, right: bool
 fn read_action(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize) {
     match act {
         ReadAct::Back if app.docs.say_key().is_some() => {
-            files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::EndSay))
+            files_apply::docs_msg(app, cmds, docs::Msg::editor_end_say())
         }
         ReadAct::Back if app.docs.read_selects() => {
-            files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Unselect))
+            files_apply::docs_msg(app, cmds, docs::Msg::read_unselect())
         }
         ReadAct::Back if app.agent.chat_shown() => {
             steps::drop_step_read(app, cmds);
@@ -142,9 +130,7 @@ fn read_action(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize) {
         ReadAct::PageUp => move_cursor(app, cmds, -page),
         ReadAct::Top => move_cursor(app, cmds, -(isize::MAX / 4)),
         ReadAct::Bottom => move_cursor(app, cmds, isize::MAX / 4),
-        ReadAct::Select => {
-            files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::ToggleSelect))
-        }
+        ReadAct::Select => files_apply::docs_msg(app, cmds, docs::Msg::read_toggle_select()),
         ReadAct::Ask => selection::ask_about_selection(app, cmds),
         ReadAct::AddToChat => selection::add_to_chat(app, cmds),
         ReadAct::Say => say::start_say(app, cmds),
@@ -164,9 +150,9 @@ pub(in crate::core) fn click_annotation(app: &mut App, cmds: &mut Commands, row:
     if !app.docs.read_row_is_note(key, row) {
         return false;
     }
-    let click = docs::Msg::Reader(read::Msg::Click(row - app.docs.read_head_rows(key)));
+    let click = docs::Msg::read_click(row - app.docs.read_head_rows(key));
     let outs = docs_calls::docs_update(app, cmds, click);
-    let on = |o: &docs::Out| matches!(o, docs::Out::Editor(editor::Out::OnAnnotation { .. }));
+    let on = |o: &docs::Out| matches!(o, docs::Out::Editor(editor_io::Out::OnAnnotation { .. }));
     let (on, said): (Vec<_>, Vec<_>) = outs.into_iter().partition(on);
     said.into_iter()
         .for_each(|out| files_apply::docs_said(app, cmds, out));

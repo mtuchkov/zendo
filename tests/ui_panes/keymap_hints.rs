@@ -8,9 +8,9 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 use zendo::core::app::query;
 use zendo::core::app::{ComposerMsg, Focus, hold as app_hold};
-use zendo::core::docs::find::FindMode;
-use zendo::core::docs::tree as core_tree;
+use zendo::core::docs;
 use zendo::core::media::music;
+use zendo::core::shared::find_mode::FindMode;
 use zendo::core::{agent, app};
 use zendo::keys;
 
@@ -147,7 +147,7 @@ fn the_empty_docs_view_names_the_view_key() {
     if !query::state(&a).tree {
         a.toggle_tree();
     }
-    a.tree(core_tree::Msg::ShowView(View::Docs));
+    a.tree(docs::Msg::tree_show_view(View::Docs));
     a.focus_on(Focus::Tree);
     let s = screen(&mut a);
     assert!(s.contains("Press V to show all."), "{s}");

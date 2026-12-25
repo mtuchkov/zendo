@@ -7,8 +7,8 @@ use std::fs;
 use std::path::PathBuf;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode};
-use zendo::core::docs::editor;
-use zendo::core::docs::editor::read;
+use zendo::core::docs;
+use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::keys::{KeyConfig, Keymap, Pane};
 use zendo::runtime::platform::Driver;
@@ -32,16 +32,16 @@ fn writing(name: &str) -> (PathBuf, Driver) {
     let root = repo(name, &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let row = common::shown(&a, editor::Pass::Front)
+    let row = common::shown(&a, read_place::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The first"))
         .unwrap();
     let col = 0;
-    a.reader(read::Msg::Place { row, col });
+    a.reader(docs::Msg::read_place(row, col));
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     (root, a)
 }
 
@@ -49,27 +49,24 @@ fn writing(name: &str) -> (PathBuf, Driver) {
 #[test]
 fn c_copies_and_x_cuts_the_selection_in_write_mode() {
     let (root, mut a) = writing("sel-write");
-    let line = query::docs(&a).writer().editor().row;
+    let line = query::docs(&a).edit_cursor().0;
     shift_right(&mut a, 3);
     key(&mut a, KeyCode::Char('c'));
     assert_eq!(a.clip(), Some("The"));
     assert_eq!(
-        query::docs(&a).writer().editor().lines[line],
+        query::docs(&a).edit_lines()[line],
         "The first paragraph.",
         "copy keeps the text"
     );
     assert!(
-        query::docs(&a).writer().editor().selection().is_none(),
+        query::docs(&a).edit_selection_at().is_none(),
         "copy ends the selection"
     );
     key(&mut a, KeyCode::Right);
     shift_right(&mut a, 6);
     key(&mut a, KeyCode::Char('x'));
     assert_eq!(a.clip(), Some("first "));
-    assert_eq!(
-        query::docs(&a).writer().editor().lines[line],
-        "The paragraph."
-    );
+    assert_eq!(query::docs(&a).edit_lines()[line], "The paragraph.");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -77,12 +74,9 @@ fn c_copies_and_x_cuts_the_selection_in_write_mode() {
 #[test]
 fn without_a_selection_c_and_x_are_text() {
     let (root, mut a) = writing("sel-text");
-    let line = query::docs(&a).writer().editor().row;
+    let line = query::docs(&a).edit_cursor().0;
     typ(&mut a, "cx");
-    assert_eq!(
-        query::docs(&a).writer().editor().lines[line],
-        "cxThe first paragraph."
-    );
+    assert_eq!(query::docs(&a).edit_lines()[line], "cxThe first paragraph.");
     let _ = fs::remove_dir_all(&root);
 }
 

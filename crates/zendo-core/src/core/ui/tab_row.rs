@@ -6,8 +6,8 @@ use super::{
 use crate::core::agent::lay;
 use crate::core::app::note_tabs::colors;
 use crate::core::app::{lsp as app_lsp, note_tabs};
-use crate::core::docs::tabs::whose::Whose;
 use crate::core::shared::lsp::shows::Shows;
+use crate::core::shared::tab_row::Whose;
 use std::time::Instant;
 
 /// The close button of a tab, after its name (TABS-20).

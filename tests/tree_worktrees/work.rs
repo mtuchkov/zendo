@@ -1,6 +1,8 @@
 //! Visits, delta and recaps through the app, with the mock agent and no terminal.
 
 use crate::common;
+use zendo::core::docs;
+use zendo::core::shared::read_place;
 
 use common::until;
 use ratatui::backend::TestBackend;
@@ -10,13 +12,12 @@ use std::time::Duration;
 use std::{env, fs, process};
 use zendo::core::app::query;
 use zendo::core::app::{Config, Mode, work};
-use zendo::core::docs::work::ENGAGED;
 use zendo::core::docs::{PlainMsg, WorkPlain};
+use zendo::core::shared::work_io::ENGAGED;
 use zendo::keys;
 
 use zendo::core::agent;
 use zendo::core::agent::Reviews;
-use zendo::core::docs::editor;
 use zendo::docs::delta;
 use zendo::runtime::platform::Driver as App;
 use zendo_test_support::test_folder;
@@ -90,12 +91,16 @@ async fn brief_open_does_not_count_but_work_does() {
     // A change after the visit shows in the delta since the last visit.
     fs::write(root.join(REL), "# Event log\n\n- a\n- b\n").unwrap();
     a.reload();
-    a.editor(editor::Msg::Mode(Mode::Read));
+    a.editor(docs::Msg::editor_mode(Mode::Read));
     // WORK-6: the last visit is the base after the base of the worktree.
     a.docs_msg(PlainMsg::Work(WorkPlain::SwitchBase));
-    let (label, old) = work::delta_base(&a, editor::Pass::Front);
+    let (label, old) = work::delta_base(&a, read_place::Pass::Front);
     assert!(label.starts_with("since your last visit"), "{label}");
-    let d = delta::compute(&old, &work::note_text(&a, editor::Pass::Front).unwrap(), 2);
+    let d = delta::compute(
+        &old,
+        &work::note_text(&a, read_place::Pass::Front).unwrap(),
+        2,
+    );
     assert_eq!((d.added, d.removed), (1, 0));
 }
 
@@ -277,8 +282,8 @@ async fn a_review_in_write_mode_saves_the_typed_text_first() {
     .await;
     a.focus_on(Focus::Note);
     a.on_key(KeyEvent::new(KeyCode::Char('i'), KeyModifiers::NONE));
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
-    a.editor(editor::Msg::Cursor { row: 2, col: 3 });
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    a.editor(docs::Msg::editor_cursor(2, 3));
     "- The log goes away soon.".chars().for_each(|c| {
         a.on_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
     });

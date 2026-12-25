@@ -11,9 +11,10 @@ use std::{env, fs, process};
 use zendo::core::app as core_app;
 use zendo::core::app::query;
 use zendo::core::app::{FileOp, Focus, Refusal, Target};
-use zendo::core::docs::tree::Change;
-use zendo::core::docs::{tree as core_tree, writes};
+use zendo::core::docs;
 use zendo::core::shared::tree::View;
+use zendo::core::shared::tree_io::Change;
+use zendo::core::shared::writes_io;
 use zendo::keys::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
 use zendo_test_support::test_folder;
@@ -78,7 +79,7 @@ fn changed_view_with(root: &Path, before: impl FnOnce(&mut App)) -> App {
     if !query::state(&a).tree {
         a.toggle_tree();
     }
-    a.tree(core_tree::Msg::ShowView(View::WorktreeChanged));
+    a.tree(docs::Msg::tree_show_view(View::WorktreeChanged));
     tick_until(
         &mut a,
         "the answer of git in the worktree changed view",
@@ -182,7 +183,7 @@ async fn a_move_leads_to_its_new_place_and_back() {
     click(&mut a, &Target::TreeMove(old.clone()), "[←]");
     assert_eq!(selected(&a), old, "the way back selects the old place");
     // The other views show no letters.
-    a.tree(core_tree::Msg::ShowView(View::Worktree));
+    a.tree(docs::Msg::tree_show_view(View::Worktree));
 
     a.settle();
     let screen = draw(&mut a, 120, 30).join("\n");
@@ -237,7 +238,7 @@ async fn a_move_of_zendo_pairs_its_places_and_enter_follows_it() {
         Some(&change('A', None, None))
     );
     a.focus_on(Focus::Tree);
-    a.tree(core_tree::Msg::Reveal(old.clone()));
+    a.tree(docs::Msg::tree_reveal(old.clone()));
     common::key(&mut a, KeyCode::Enter);
     assert_eq!(
         query::docs(&a).library_view().current.map(PathBuf::as_path),
@@ -284,7 +285,7 @@ async fn a_placed_note_and_a_refused_move_are_no_moves() {
     let root = repo("no-moves");
     let wt = root.join(".worktrees/1");
     let mut a = changed_view(&root);
-    a.send(core_app::Msg::docs(writes::News::Placed {
+    a.send(core_app::Msg::docs(writes_io::News::Placed {
         asked: wt.join("b.md"),
         at: wt.join("b-2.md"),
     }));

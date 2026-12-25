@@ -4,11 +4,12 @@ use super::{App, PathBuf, Pointed, Side, Target};
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::{Cmd, Under, conflict, step};
-use crate::core::docs::conflicts::Found;
-use crate::core::docs::conflicts::{Version, Versions};
-use crate::core::docs::{conflicts, editor};
 use crate::core::shared::At;
 use crate::core::shared::agent::api::Api;
+use crate::core::shared::backup::Found;
+use crate::core::shared::backup::{Version, Versions};
+use crate::core::shared::backup_io;
+use crate::core::shared::read_place;
 use crate::core::times;
 use crate::core::{agent, docs, ui};
 use crate::keys;
@@ -65,7 +66,7 @@ fn asking_at(
     };
     step::update(
         &mut app,
-        Msg::docs(conflicts::News::Found {
+        Msg::docs(backup_io::News::Found {
             path: path.clone(),
             found: Found::Both(versions),
         }),
@@ -82,7 +83,7 @@ fn draw(app: &App, at: At) -> (Vec<String>, Vec<(Rect, Target)>) {
     let mut terminal = test_terminal(w, h);
     let mut hits = Vec::new();
     terminal
-        .draw(|f| hits = ui::draw(f, app, at, editor::Pass::Screen, Decor::none()).hits())
+        .draw(|f| hits = ui::draw(f, app, at, read_place::Pass::Screen, Decor::none()).hits())
         .expect("a draw");
     let buf = terminal.backend().buffer().clone();
     (
@@ -164,7 +165,7 @@ fn click(app: &mut App, at: At, target: &Target) -> Vec<Cmd> {
 fn asked(cmds: &[Cmd]) -> Vec<(u64, String)> {
     cmds.iter()
         .filter_map(|c| {
-            if let Cmd::Docs(docs::Cmd::Conflicts(conflicts::Cmd::Explain {
+            if let Cmd::Docs(docs::Cmd::Conflicts(backup_io::Cmd::Explain {
                 ticket, prompt, ..
             })) = c
             {
@@ -213,7 +214,7 @@ fn the_answer_of_claude_shows_in_the_question() {
     let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
     step::update(
         &mut app,
-        Msg::docs(conflicts::News::Explained {
+        Msg::docs(backup_io::News::Explained {
             ticket,
             answer: Ok("The heading loses the word mine.".into()),
         }),
@@ -243,7 +244,7 @@ fn a_late_answer_after_the_choice_is_dropped() {
     );
     step::update(
         &mut app,
-        Msg::docs(conflicts::News::Explained {
+        Msg::docs(backup_io::News::Explained {
             ticket,
             answer: Ok("old words".into()),
         }),
@@ -251,7 +252,7 @@ fn a_late_answer_after_the_choice_is_dropped() {
     );
     step::update(
         &mut app,
-        Msg::docs(conflicts::News::Found {
+        Msg::docs(backup_io::News::Found {
             path: path.clone(),
             found: Found::Chosen(Side::File),
         }),
@@ -263,7 +264,7 @@ fn a_late_answer_after_the_choice_is_dropped() {
     };
     step::update(
         &mut app,
-        Msg::docs(conflicts::News::Found {
+        Msg::docs(backup_io::News::Found {
             path,
             found: Found::Both(versions),
         }),
@@ -295,7 +296,7 @@ fn an_answer_about_older_versions_is_dropped() {
     };
     step::update(
         &mut app,
-        Msg::docs(conflicts::News::Found {
+        Msg::docs(backup_io::News::Found {
             path,
             found: Found::Both(versions),
         }),
@@ -303,7 +304,7 @@ fn an_answer_about_older_versions_is_dropped() {
     );
     step::update(
         &mut app,
-        Msg::docs(conflicts::News::Explained {
+        Msg::docs(backup_io::News::Explained {
             ticket,
             answer: Ok("old words".into()),
         }),
@@ -332,7 +333,7 @@ fn with_no_light_model_the_question_says_so() {
     let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
     step::update(
         &mut app,
-        Msg::docs(conflicts::News::Explained {
+        Msg::docs(backup_io::News::Explained {
             ticket,
             answer: Err("claude: no answer in 60 s".into()),
         }),
@@ -363,7 +364,7 @@ fn the_question_with_its_button_and_answer_fits_80_by_24() {
     let answer = "The note loses three long paragraphs. ".repeat(30);
     step::update(
         &mut app,
-        Msg::docs(conflicts::News::Explained {
+        Msg::docs(backup_io::News::Explained {
             ticket,
             answer: Ok(answer),
         }),
@@ -391,7 +392,7 @@ fn a_question_back_after_a_failed_choice_can_ask_again() {
     );
     step::update(
         &mut app,
-        Msg::docs(conflicts::News::Explained {
+        Msg::docs(backup_io::News::Explained {
             ticket,
             answer: Ok("old words".into()),
         }),
@@ -399,7 +400,7 @@ fn a_question_back_after_a_failed_choice_can_ask_again() {
     );
     step::update(
         &mut app,
-        Msg::docs(conflicts::News::Found {
+        Msg::docs(backup_io::News::Found {
             path,
             found: Found::Failed("the disk is full".into()),
         }),
@@ -423,7 +424,7 @@ fn a_question_back_after_a_failed_choice_can_ask_again() {
 fn answer(app: &mut App, at: At, ticket: u64, result: Result<String, String>) {
     step::update(
         app,
-        Msg::docs(conflicts::News::Explained {
+        Msg::docs(backup_io::News::Explained {
             ticket,
             answer: result,
         }),
@@ -449,7 +450,7 @@ fn the_answer_of_an_old_ticket_is_dropped() {
     };
     step::update(
         &mut app,
-        Msg::docs(conflicts::News::Found {
+        Msg::docs(backup_io::News::Found {
             path,
             found: Found::Both(versions),
         }),
@@ -1004,7 +1005,7 @@ fn a_refusal_for_a_backup_that_waits_asks_for_its_look() {
     assert!(
         commands.iter().any(|c| matches!(
             c,
-            Cmd::Docs(docs::Cmd::Conflicts(conflicts::Cmd::Look { path: p })) if *p == path
+            Cmd::Docs(docs::Cmd::Conflicts(backup_io::Cmd::Look { path: p })) if *p == path
         )),
         "{commands:?}"
     );
