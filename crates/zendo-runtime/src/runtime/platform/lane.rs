@@ -4,7 +4,7 @@
 //! it. A command that changes something and still runs at the limit is given up: its name comes
 //! back for the message of the exit, and a file written in place keeps its backup (FAIL-7).
 use crate::core::app::Cmd;
-use crate::runtime::platform::writer;
+use crate::runtime::perform::keys;
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, mpsc};
@@ -120,7 +120,7 @@ impl Lane {
             .lock()
             .queue
             .iter()
-            .filter_map(|command| writer::write_path(command).cloned())
+            .filter_map(|command| keys::write_of(command).cloned())
             .collect()
     }
 

@@ -10,12 +10,13 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
-use super::{Does, Writer};
+use super::{Does, Keys, Writer};
 use crate::core::app::{App, BaseHash, Cmd, Msg, step};
 use crate::core::docs;
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::runtime;
 use crate::runtime::perform;
+use crate::runtime::perform::keys::WRITES;
 use crate::runtime::platform::clock;
 use crate::runtime::platform::sink::Sink;
 use crate::runtime::platform::test_app;
@@ -118,7 +119,11 @@ fn writer() -> (Arc<Disk>, Writer, UnboundedReceiver<Msg>) {
         let disk = Arc::clone(&disk);
         Arc::new(move |command| disk.write(command))
     };
-    (disk, Writer::start(does, Sink::new(&results)), answers)
+    (
+        disk,
+        Writer::start(does, Sink::new(&results), WRITES),
+        answers,
+    )
 }
 
 /// A write that the core built on the file with the text `base`.
@@ -552,4 +557,4 @@ async fn a_new_note_at_the_old_name_does_not_write_over_the_moved_note() {
 // ADR 0043, COMP-6: the writer tells the end of the requests of a path through the sink of the
 // writes; the answers of `does`, which the dispatch of `perform` made, go into the queue of
 // that sink, so that they keep their order (WRITE-2).
-const _: fn(Does, Sink<writes_io::News>) -> Writer = Writer::start;
+const _: fn(Does, Sink<writes_io::News>, Keys) -> Writer = Writer::start;

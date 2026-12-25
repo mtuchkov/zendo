@@ -14,11 +14,26 @@ use tokio::sync::mpsc::UnboundedSender;
 
 use super::sink::Sink;
 use crate::core::app::{Cmd, Msg};
-use crate::core::docs;
 use std::thread::Builder;
 
 /// Does one write and gives its answers.
 pub(in crate::runtime) type Does = Arc<dyn Fn(Cmd) -> Vec<Msg> + Send + Sync>;
+
+/// What the router knows of the commands of the writer (WRITE-1, WRITE-2), so that the writer
+/// matches no command of a pillar (PILLAR-18).
+#[derive(Clone, Copy)]
+pub(in crate::runtime) struct Keys {
+    /// The command goes to the writer: a write of a document, or a command of its backup.
+    pub goes: fn(&Cmd) -> bool,
+    /// The path of the queue of a command; none: the writer does it at once.
+    pub queue: fn(&Cmd) -> Option<&PathBuf>,
+    /// The path of the write of a document that a command is: a request with a number.
+    pub write: fn(&Cmd) -> Option<&PathBuf>,
+    /// Why a write of the path did not write the file, by its answers; none when it did.
+    pub failure: fn(&Path, &[Msg]) -> Option<String>,
+    /// The request `new` takes the place of the request `old`, which never runs (WRITE-2).
+    pub replace: fn(Cmd, Cmd) -> Cmd,
+}
 
 /// The queue of one path.
 #[derive(Default)]
@@ -51,6 +66,8 @@ struct Shared {
     /// The news of the writes that the writer tells itself: the end of the requests of a path
     /// (ADR 0043).
     told: Sink<writes_io::News>,
+    /// What the router knows of the commands.
+    keys: Keys,
 }
 
 #[derive(Clone)]
@@ -60,8 +77,8 @@ pub(in crate::runtime) struct Writer {
 
 impl Writer {
     /// The writer whose requests `does` does; their answers and the end of the requests of a
-    /// path go into the one queue of `told`, in this order (WRITE-2).
-    pub fn start(does: Does, told: Sink<writes_io::News>) -> Self {
+    /// path go into the one queue of `told`, in this order (WRITE-2). `keys` come from the router.
+    pub fn start(does: Does, told: Sink<writes_io::News>, keys: Keys) -> Self {
         Self {
             shared: Arc::new(Shared {
                 paths: Mutex::default(),
@@ -70,6 +87,7 @@ impl Writer {
                 does,
                 results: told.queue().clone(),
                 told,
+                keys,
             }),
         }
     }
@@ -111,17 +129,18 @@ impl Writer {
     /// A write of a document; returns at once. While a write of its path runs, it waits, in the
     /// place of the request that waited.
     pub fn push(&self, command: Cmd) {
-        let Some(path) = path_of(&command) else {
+        let keys = self.shared.keys;
+        let Some(path) = (keys.queue)(&command) else {
             return self.shared.answer((self.shared.does)(command));
         };
         let mut paths = self.shared.lock();
         let queue = paths.entry(path.clone()).or_default();
         if queue.busy {
-            let stands = u64::from(write_path(&command).is_some());
+            let stands = u64::from((keys.write)(&command).is_some());
             match queue.waiting.pop_back() {
-                Some((old, before)) if stands == 1 && write_path(&old).is_some() => {
-                    queue.waiting.push_back((replace(old, command), before + 1))
-                }
+                Some((old, before)) if stands == 1 && (keys.write)(&old).is_some() => queue
+                    .waiting
+                    .push_back(((keys.replace)(old, command), before + 1)),
                 last => queue
                     .waiting
                     .extend(last.into_iter().chain([(command, stands)])),
@@ -195,15 +214,15 @@ impl Shared {
     /// The writes of one path, one after the other, until none waits. The answers of a write go
     /// before the write counts as ended, so that a caller of `settle` or `wait_for` finds them.
     fn run(&self, first: Cmd) {
-        let Some(path) = path_of(&first).cloned() else {
+        let Some(path) = (self.keys.queue)(&first).cloned() else {
             return;
         };
-        let stands = u64::from(write_path(&first).is_some());
+        let stands = u64::from((self.keys.write)(&first).is_some());
         let mut next = Some((first, stands));
         while let Some((command, stands)) = next {
-            let write = write_path(&command).is_some();
+            let write = (self.keys.write)(&command).is_some();
             let answers = (self.does)(command);
-            let failed = failure(&path, &answers).filter(|_| write);
+            let failed = (self.keys.failure)(&path, &answers).filter(|_| write);
             self.answer(answers);
             next = self.next(&path, (stands, write), failed);
         }
@@ -240,92 +259,6 @@ impl Shared {
         self.ended.notify_all();
         next
     }
-}
-
-/// The path of a command that goes into the queue of a path: a write of a document, or a command
-/// of its backup.
-fn path_of(command: &Cmd) -> Option<&PathBuf> {
-    match command {
-        Cmd::Docs(docs::Cmd::Conflicts(r)) => r.path(),
-        command => write_path(command),
-    }
-}
-
-/// The path of the write of a document that `command` is; none for any other command.
-pub(in crate::runtime) fn write_path(command: &Cmd) -> Option<&PathBuf> {
-    match command {
-        Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, .. })) => Some(path),
-        _ => None,
-    }
-}
-
-/// Why the write of `path` with the answers `answers` did not write the file; none when it did.
-fn failure(path: &Path, answers: &[Msg]) -> Option<String> {
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    match answers.iter().find_map(|msg| {
-        if let Msg::Docs(docs::News::Writes(writes_io::News::Written { result, .. })) = msg {
-            Some(result)
-        } else {
-            None
-        }
-    }) {
-        Some(Ok(_)) => None,
-        Some(Err(why)) => Some(why.clone()),
-        None if answers.iter().any(|msg| {
-            matches!(
-                msg,
-                Msg::Docs(docs::News::Writes(writes_io::News::Waits { .. }))
-            )
-        }) =>
-        {
-            Some(format!("{name}: {name}~~ waits for a choice"))
-        }
-        None => Some(format!("{name}: the file changed outside zendo")),
-    }
-}
-
-/// The request `new` takes the place of `old`, which never runs (WRITE-2). When the core built
-/// `new` on the body of `old` (`queued`), the file holds the base of `old` when `new` runs, so
-/// `new` takes that base, and what `old` was built on. Else the core built `new` on the file that
-/// an answer told, a change from outside with `old` merged in, and its own base names that file
-/// (WRITE-10). The core says which, as no hash can tell it (S71-13).
-fn replace(old: Cmd, new: Cmd) -> Cmd {
-    use writes_io::Cmd::Write;
-    let (
-        Cmd::Docs(docs::Cmd::Writes(Write {
-            base: under,
-            queued: was_queued,
-            new: fresh,
-            ..
-        })),
-        Cmd::Docs(docs::Cmd::Writes(Write {
-            path,
-            body,
-            base,
-            queued,
-            new,
-        })),
-    ) = (old, new)
-    else {
-        unreachable!("the queue of a path holds writes of documents")
-    };
-    let write = match queued {
-        true => Write {
-            path,
-            body,
-            base: under,
-            queued: was_queued,
-            new: fresh || new,
-        },
-        false => Write {
-            path,
-            body,
-            base,
-            queued,
-            new,
-        },
-    };
-    Cmd::docs(write)
 }
 
 #[cfg(test)]

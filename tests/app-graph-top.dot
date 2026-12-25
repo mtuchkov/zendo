@@ -301,7 +301,7 @@ digraph app_top {
   "runtime" -> "core/codex_trust" [label="4"];
   "runtime" -> "core/composer" [label="1"];
   "runtime" -> "core/copies" [label="6"];
-  "runtime" -> "core/docs" [label="11"];
+  "runtime" -> "core/docs" [label="10"];
   "runtime" -> "core/editing" [label="2"];
   "runtime" -> "core/fonts" [label="5"];
   "runtime" -> "core/look" [label="2"];
@@ -311,8 +311,8 @@ digraph app_top {
   "runtime" -> "core/navigation" [label="2"];
   "runtime" -> "core/pointer" [label="4"];
   "runtime" -> "core/rekey" [label="8"];
-  "runtime" -> "core/root" [label="107"];
-  "runtime" -> "core/shared" [label="215"];
+  "runtime" -> "core/root" [label="108"];
+  "runtime" -> "core/shared" [label="214"];
   "runtime" -> "core/status" [label="7"];
   "runtime" -> "core/syntax_ask" [label="4"];
   "runtime" -> "core/tips" [label="4"];
