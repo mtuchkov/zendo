@@ -144,12 +144,29 @@ with `mem::take`).
   `model_changers` 1 → 0, `test_arrange` 1 → 0. Gates: none. The two fixup commits are folded into
   the commits that they fix, so each commit passes fmt and the doc tests. What is left goes to
   pass 3 (plan, S6). Critic reports: `/data0/tmp-s4/critic-s6-agent.md` and `-2.md`.
+- **S6, agent, passes 3–5** — done, `2cfb6d40`..`817700f9`, a fast-forward (pass 6 is stacked
+  on it): pass 3 `2cfb6d40`..`85c20671`, pass 4 `f2c8a96d`..`f90072cd`, pass 5
+  `104ae9a6`..`817700f9`; each pass fixes the findings of the review of the one before. The chat
+  view, its cursor, its frozen rows and `Shown` move from the root into the transcript of the
+  pillar, and `ui/thread*`, `ui/questions.rs` and `ui/background.rs` go; the root reads facts and
+  builds messages with constructors, and the transcript and the view decide the refit, the rounds
+  and the click of a step; the background processes and the log of the agent move from the
+  leaving group into the pillar (D-S6-1), and the runtime gets their stop and log as plain data;
+  the map of shown rows moves into `shared`, so the agent names no docs; the test doors and the
+  facts that only tests read go. `agent/mod.rs` gives out 49 names, none under `cfg(test)`.
+  Baselines: `graph_cross_edges` 1202 → 1196, `graph_core_cross_edges` 563 → 527,
+  `graph_decisions_outside_owner` 235 → 226, `graph_platform_to_pillar` 151 → 146,
+  `graph_root_fan_out` 42 → 40, `graph_component_cycle_cut` 11 → 5,
+  `tea_components_without_shape` 24 → 23, `tea_edges_through_the_root` 59 → 58. Gates: none.
+  Out of the plan: `9a29dc1b` bounds the scroll of a links test that could hang the suite. What
+  is left goes to pass 6 (plan, S6). Critic reports: `/data0/tmp-s4/critic-s6-agent3.md`,
+  `-agent4.md` and `-agent5.md`; the findings of pass 5 are fixed in pass 6.
 
 ## Next
 
-C0–C7, K1, S3–S5, the codenav part of S6 and passes 1–2 of its agent part are done (see Part 2).
+C0–C7, K1, S3–S5, the codenav part of S6 and passes 1–5 of its agent part are done (see Part 2).
 
-1. S6: pass 3 of the agent pillar (in work), then the documents pillar, then the removal of the
+1. S6: pass 6 of the agent pillar (in work), then the documents pillar, then the removal of the
    parts that the compiler holds (D-S6-3).
 2. P1 after S6, with S8 (the user's word of 2026-12-24): the platform crate
    `zendo-platform` with no dependency on a pillar; it restores the goal of 0 for
