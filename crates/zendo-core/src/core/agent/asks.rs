@@ -3,10 +3,11 @@
 //! turn ends; the root only asks the group (NAMES-15, NAMES-16, FLOAT-18, FLOAT-19, CLAUDE-39,
 //! COMP-3, COMP-7).
 use super::{Agent, Msg, Out};
+use crate::core::agent::connection::{self, Connection};
 use crate::core::agent::jobs::{self, RecapJob};
-use crate::core::agent::link::AgentLink;
-use crate::core::agent::{images, link, names, titles};
+use crate::core::agent::{images, names, titles};
 use crate::core::shared::TitleJob;
+use crate::core::shared::agent::api::Asked;
 use crate::core::shared::agent::session_key;
 use crate::core::shared::{At, RECAP_PREFIX};
 
@@ -16,15 +17,9 @@ const TITLE_KEY: &str = "title";
 /// The link did not ask `question`, whose words are `prompt`, since no light model answers: a
 /// name or a title goes to its throwaway session; an image goes to one only where the agent runs
 /// and takes images, else it gets no name, as with no way to ask (CLAUDE-37, CLAUDE-39).
-pub(super) fn unasked(
-    g: &mut Agent,
-    question: link::Question,
-    prompt: String,
-    at: At,
-    out: &mut Vec<Out>,
-) {
+pub(super) fn unasked(g: &mut Agent, question: Asked, prompt: String, at: At, out: &mut Vec<Out>) {
     match question {
-        link::Question::Name { n, id } => {
+        Asked::Name { n, id } => {
             let job = RecapJob {
                 name: Some((n, id)),
                 ..RecapJob::default()
@@ -32,7 +27,7 @@ pub(super) fn unasked(
             let key = format!("{RECAP_PREFIX}name {}", n + 1);
             g.ask_throwaway(key, job, prompt, at, out);
         }
-        link::Question::Title { opened, old } => {
+        Asked::Title { opened, old } => {
             let job = RecapJob {
                 title: Some(TitleJob { opened, old }),
                 ..RecapJob::default()
@@ -40,8 +35,8 @@ pub(super) fn unasked(
             let key = format!("{RECAP_PREFIX}{TITLE_KEY}");
             g.ask_throwaway(key, job, prompt, at, out);
         }
-        link::Question::Image(path) => {
-            if g.link.running() && g.link.takes_images() {
+        Asked::Image(path) => {
+            if g.connection.running() && g.connection.takes_images() {
                 g.route(Msg::Images(images::Msg::Unasked(path)), at, out);
             }
         }
@@ -50,13 +45,13 @@ pub(super) fn unasked(
 
 /// The check of a name waits, as the link knows: while the naming is off, or while zendo checks the
 /// login of the light model, no question for a name is due (PROFILE-14, NAMES-21).
-pub(super) fn name_waits(link: &AgentLink, msg: &names::Msg) -> bool {
+pub(super) fn name_waits(link: &Connection, msg: &names::Msg) -> bool {
     (link.naming_off() || link.api_pending()) && matches!(msg, names::Msg::Check { .. })
 }
 
 /// The question for a title waits, as the link knows: while the naming is off, none is due
 /// (PROFILE-14).
-pub(super) fn title_waits(link: &AgentLink, msg: &titles::Msg) -> bool {
+pub(super) fn title_waits(link: &Connection, msg: &titles::Msg) -> bool {
     link.naming_off() && matches!(msg, titles::Msg::Typed { .. } | titles::Msg::Next)
 }
 
@@ -76,12 +71,8 @@ impl Agent {
             job: Box::new(job),
         };
         self.route(Msg::Jobs(start), at, out);
-        let ask = link::Msg::Throwaway {
-            key,
-            text: prompt,
-            attach: Vec::new(),
-        };
-        self.route(Msg::Link(ask), at, out);
+        let ask = connection::Msg::throwaway(key, prompt, Vec::new());
+        self.route(Msg::Connection(ask), at, out);
     }
 
     /// The question for the name of agent session `n`, whose Claude session is `id`: its prompt

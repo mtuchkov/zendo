@@ -13,7 +13,7 @@ use std::time::Instant;
 impl Agent {
     /// The agent process runs, as far as the link knows (ADR 0008).
     pub fn agent_running(&self) -> bool {
-        self.link.running()
+        self.connection.running()
     }
 
     /// The fuse of the board holds the deliveries to zendo session `n` (BOARD-37).
@@ -28,68 +28,68 @@ impl Agent {
 
     /// The agent told its name; the name stays after the agent goes down (ADR 0008).
     pub fn agent_ready(&self) -> bool {
-        self.link.ready()
+        self.connection.ready()
     }
 
     /// The agent process runs and has not told its name yet: it starts (ZENDO-2).
     pub fn agent_starts(&self) -> bool {
-        self.link.view().starting
+        self.connection.view().starting
     }
 
     /// The name that the agent told.
     pub fn agent_name(&self) -> Option<String> {
-        self.link.view().name
+        self.connection.view().name
     }
 
     /// Why the agent went down.
     pub fn agent_down(&self) -> Option<String> {
-        self.link.view().down
+        self.connection.view().down
     }
 
     /// When zendo asked for the agent process, while it runs and has not told its name (ZENDO-2).
     pub fn agent_waits_since(&self) -> Option<Instant> {
-        self.link.view().waits_since
+        self.connection.view().waits_since
     }
 
     /// The agent takes images in a prompt (CLAUDE-37).
     pub fn takes_images(&self) -> bool {
-        self.link.takes_images()
+        self.connection.takes_images()
     }
 
     /// The agent told that it copies no session, so it has no side chats and no forks (ASIDE-6).
     pub fn cannot_fork(&self) -> bool {
-        self.link.cannot_fork()
+        self.connection.cannot_fork()
     }
 
     /// A light model of the names answers (NAMES-15, NAMES-21). Only the tests read it: the group
     /// decides with it when it settles.
     #[cfg(test)]
     pub fn light_ready(&self) -> bool {
-        self.link.api_ready()
+        self.connection.api_ready()
     }
 
     /// zendo checks the login of the light model, so it does not know yet whether there is one
     /// (NAMES-21). Only the tests read it: the group decides with it (`asks::name_waits`).
     #[cfg(test)]
     pub fn light_pending(&self) -> bool {
-        self.link.api_pending()
+        self.connection.api_pending()
     }
 
     /// A question to the light model has no answer yet. The tests of the program wait for it
     /// (`tests/`), so it is no `cfg(test)` read.
     pub fn asks_light_model(&self) -> bool {
-        self.link.asks()
+        self.connection.asks()
     }
 
     /// Nothing names a session, a note or an image in this run (PROFILE-14).
     pub fn naming_off(&self) -> bool {
-        self.link.naming_off()
+        self.connection.naming_off()
     }
 
     /// A question for the title of the float that opened at `opened` runs: to the light model, or
     /// in the throwaway session of a job (FLOAT-19).
     pub fn asks_title(&self, opened: chrono::DateTime<chrono::Local>) -> bool {
-        self.link.asks_title(opened) || self.jobs.asks_title(opened)
+        self.connection.asks_title(opened) || self.jobs.asks_title(opened)
     }
 
     /// The agent can take a job in the background: it runs, told its name, has no job, and no
@@ -102,7 +102,7 @@ impl Agent {
     /// The agent can take the recap of a worktree: it told its name, as the link knows, and has no
     /// job in the background, and no input of a recap is read. It need not be idle (FILES-29).
     pub fn takes_worktree_recap(&self) -> bool {
-        self.jobs.has_no_job() && self.link.ready()
+        self.jobs.has_no_job() && self.connection.ready()
     }
 
     /// The agent answers in a chat thread.

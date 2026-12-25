@@ -5,7 +5,7 @@ use crate::core::agent::board_link::{self, BOARD_REQUEST};
 use crate::core::agent::chat_input::ComposerMsg;
 use crate::core::agent::chat_input::{ComposerOut, EditOut, Out as ChatOut};
 use crate::core::agent::side_chats::{self, FORK_ASK};
-use crate::core::agent::{hold, link, transcript};
+use crate::core::agent::{hold, transcript};
 use crate::core::app;
 use crate::core::shared::agent::{Pick, fork_id, session_of};
 use crate::core::shared::{At, agent};
@@ -59,7 +59,7 @@ fn edit_said(out: EditOut) -> Out {
 /// chat: the group opens none, and the root says why (ASIDE-6). A fork that cannot open gets no
 /// number: the group tells the root why (FORK-9, ASIDE-22).
 pub(super) fn sides_msg(g: &mut Agent, msg: side_chats::Msg, at: At, out: &mut Vec<Out>) {
-    if g.link.cannot_fork() && matches!(msg, side_chats::Msg::Open { .. }) {
+    if g.connection.cannot_fork() && matches!(msg, side_chats::Msg::Open { .. }) {
         return out.push(Out::SideRefused(
             "this agent cannot copy a session, so it has no side chats",
         ));
@@ -89,7 +89,7 @@ impl Agent {
             _ if self.cli.running(s) => {
                 Some("this thread runs in its terminal: make the fork when it is back in zendo")
             }
-            _ if self.link.cannot_fork() => {
+            _ if self.connection.cannot_fork() => {
                 Some("this agent cannot copy a session, so it has no forks")
             }
             _ if self.sides.forks_of(s) >= side_chats::MOST => {
@@ -113,11 +113,9 @@ impl Agent {
         }
         for o in outs {
             match o {
-                SidesOut::Allow { request, option } => self.route(
-                    Msg::Link(link::Msg::Send(agent::Cmd::Answer { request, option })),
-                    at,
-                    out,
-                ),
+                SidesOut::Allow { request, option } => {
+                    self.route(Msg::send(agent::Cmd::Answer { request, option }), at, out)
+                }
                 SidesOut::Ask(ask) => out.push(Out::Ask(Cmd::Forks(ask))),
                 SidesOut::Opened { key, input } => out.push(Out::SideOpened { key, input }),
                 SidesOut::Tells(tells) => out.push(Out::SideTells(tells)),
@@ -162,7 +160,7 @@ impl Agent {
                 request: request - FORK_ASK,
                 option,
             };
-            return self.route(Msg::Link(link::Msg::Send(answer)), at, out);
+            return self.route(Msg::send(answer), at, out);
         }
         let to = picks
             .as_deref()
@@ -175,7 +173,7 @@ impl Agent {
         out.extend(board.into_iter().filter_map(board_said));
         if !replied {
             let reply = agent::Cmd::Reply { request, picks };
-            self.route(Msg::Link(link::Msg::Send(reply)), at, out);
+            self.route(Msg::send(reply), at, out);
         }
     }
 
@@ -189,17 +187,14 @@ impl Agent {
                 attach,
                 reads,
             } => {
-                self.route(
-                    Msg::Link(link::Msg::Send(agent::Cmd::Prompt {
-                        key,
-                        known,
-                        text,
-                        attach,
-                        reads,
-                    })),
-                    at,
-                    out,
-                );
+                let prompt = agent::Cmd::Prompt {
+                    key,
+                    known,
+                    text,
+                    attach,
+                    reads,
+                };
+                self.route(Msg::send(prompt), at, out);
             }
             T::Reply { request, picks } => self.replied(request, picks, at, out),
             // The questions of the queue go back into the input of the session of the thread,

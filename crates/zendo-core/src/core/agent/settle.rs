@@ -24,7 +24,7 @@ pub struct Settle {
 /// board. A question through the light model waits neither for the agent nor for the recaps
 /// (ADR 0010).
 pub(super) fn settle(g: &mut Agent, s: Settle, at: At, out: &mut Vec<Out>) {
-    if g.link.api_ready() && !g.title_tick(&s, at, out) {
+    if g.connection.api_ready() && !g.title_tick(&s, at, out) {
         g.name_tick(&s, at, out);
     }
     g.job_tick(&s, at, out);

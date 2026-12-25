@@ -1,8 +1,9 @@
 //! The events of the agent in the agent group, without the root (COMP-4, COMP-7): the group gives
 //! each event to the child that owns it, and tells the root only what needs the root.
 use super::super::{Agent, Cmd, Heard, Msg, Out};
+use crate::core::agent::connection::link;
 use crate::core::agent::jobs::RecapJob;
-use crate::core::agent::{jobs, link, side_chats, transcript};
+use crate::core::agent::{connection, jobs, side_chats, transcript};
 use crate::core::app::session_key;
 use crate::core::shared::agent::{
     Choice, Cmd as AgentCmd, DiffView, Event, ToolInfo, ToolState, fork_key, side_key,
@@ -22,7 +23,7 @@ fn running() -> Agent {
         root: "/r".into(),
         log: "/r/log".into(),
     };
-    g.update(Msg::Link(start), times::now());
+    g.update(Msg::Connection(connection::Msg::Link(start)), times::now());
     g
 }
 
@@ -34,7 +35,7 @@ fn agent_commands(outs: &[Out]) -> Vec<&AgentCmd> {
 /// The command for the agent that the out carries, if any.
 fn command(o: &Out) -> Option<&AgentCmd> {
     match o {
-        Out::LinkAsk(Cmd::Link(link::Cmd::Agent(c))) => Some(c),
+        Out::LinkAsk(Cmd::Send(c)) => Some(c),
         _ => None,
     }
 }

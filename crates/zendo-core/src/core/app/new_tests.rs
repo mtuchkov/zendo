@@ -282,7 +282,7 @@ fn a_failure_of_the_log_of_the_start_waits_for_the_words_that_show() {
     );
     assert!(
         cmds.iter()
-            .all(|c| !matches!(c, Cmd::Agent(core_agent::Cmd::Log(_)))),
+            .all(|c| !matches!(c, Cmd::Agent(ask) if ask.log_lines().is_some())),
         "{cmds:?}"
     );
     let said = |app: &App| app.status.view().said.unwrap_or_default();

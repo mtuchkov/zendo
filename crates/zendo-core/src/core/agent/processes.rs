@@ -5,8 +5,8 @@
 //! user, a child of the group (BG-2). The root gets the rest: the groups to place in a thread, the
 //! lines for the status bar, the answers of the quit and the commands for the runtime.
 use super::{Agent, Cmd, Msg, Out};
-use crate::core::agent::agent_log::{self, Out as LogOut};
 use crate::core::agent::background::{self, Bg, Out as BgOut};
+use crate::core::agent::connection;
 use crate::core::agent::transcript;
 use crate::core::shared::procs::Proc;
 use crate::core::shared::session::TERMINALS;
@@ -71,7 +71,7 @@ impl Msg {
 
     /// The lines of the start for the log of the agent (TRUST-10).
     pub fn log_lines(lines: Vec<String>) -> Msg {
-        Msg::Log(agent_log::Msg::Append(lines))
+        Msg::Connection(connection::Msg::log_lines(lines))
     }
 
     /// A scan of the runtime: the process of zendo `me`, the processes of its tree, and the groups
@@ -93,7 +93,7 @@ impl Msg {
 
     /// A line of the start did not go into the log of the agent (COMMAND-8, FAIL-6).
     pub fn start_log_failed(failure: LogFailure) -> Msg {
-        Msg::Log(agent_log::Msg::Failed(failure))
+        Msg::Connection(connection::Msg::log_failed(failure))
     }
 
     /// The background process `pgid`, which runs `label` since `started`, in the thread `key`: a
@@ -126,7 +126,7 @@ impl Cmd {
     /// The lines of the start that the command adds to the log of the agent (TRUST-10).
     pub fn log_lines(&self) -> Option<&[String]> {
         match self {
-            Cmd::Log(agent_log::Cmd::Append(lines)) => Some(lines),
+            Cmd::Log(lines) => Some(lines),
             _ => None,
         }
     }
@@ -139,20 +139,16 @@ impl From<background::Msg> for Msg {
     }
 }
 
-/// The failure of the lines of the start, as the runtime gives it (COMMAND-8, ADR 0043).
-impl From<agent_log::Msg> for Msg {
-    fn from(msg: agent_log::Msg) -> Self {
-        Msg::Log(msg)
-    }
-}
-
 impl Agent {
     /// A message of the background processes at the time of the step (MSG-3).
     pub(super) fn background_msg(&mut self, msg: background::Msg, at: At, out: &mut Vec<Out>) {
         let terminals = self.terminal_pids();
         for said in self.background.update(msg, at.instant, &terminals) {
             match said {
-                BgOut::LogFailed(failure) => self.log_msg(agent_log::Msg::Failed(failure), out),
+                BgOut::LogFailed(failure) => {
+                    let failed = connection::Msg::log_failed(failure);
+                    self.route(Msg::Connection(failed), at, out);
+                }
                 BgOut::Info { key, text } => {
                     let item = transcript::Msg::Item {
                         key,
@@ -167,15 +163,6 @@ impl Agent {
                 BgOut::Quit => out.push(Out::Processes(Said::Answered)),
             }
         }
-    }
-
-    /// A message of the log of the agent: it shows one failure in a run, after the line that
-    /// shows, so a refusal of the same stop stays in sight (BG-3, FAIL-1, COMMAND-8).
-    pub(super) fn log_msg(&mut self, msg: agent_log::Msg, out: &mut Vec<Out>) {
-        out.extend(self.log.update(msg).into_iter().map(|said| match said {
-            LogOut::Do(ask) => Out::Ask(Cmd::Log(ask)),
-            LogOut::Tell(text) => Out::Processes(Said::Tell(text)),
-        }));
     }
 
     /// The processes of the terminals of the user: their subtrees hold no background process.
@@ -207,7 +194,7 @@ impl Agent {
     /// A line did not go into the log of the agent in this run (COMMAND-8). Nothing reads it yet:
     /// the user decided on 2026-12-15 that this state gets a journal view later (#355).
     pub fn log_failed(&self) -> bool {
-        self.log.view().failed
+        self.connection.view().log_failed
     }
 
     /// The list of the background processes is open under `⏷` (BG-11).

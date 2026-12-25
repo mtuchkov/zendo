@@ -63,7 +63,7 @@ impl Cmd {
             Cmd::LinkOpen(link_open::Cmd::Comments { .. }) => false,
             // The link: the start of the agent, the commands for it, which the gate of the agent
             // holds in their order (COMMAND-7), and the questions of the light model.
-            Cmd::Agent(agent::Cmd::Link(_))
+            Cmd::Agent(agent::Cmd::Launch(_) | agent::Cmd::Send(_) | agent::Cmd::Light(_))
             | Cmd::Rekey {
                 ask: rekey::Cmd::Ask { .. },
                 ..

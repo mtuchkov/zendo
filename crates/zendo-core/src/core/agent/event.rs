@@ -9,7 +9,7 @@ use super::{Agent, Msg, Out, view};
 use crate::core::agent::chat_input::Msg as ChatMsg;
 use crate::core::agent::images::{self, IMAGE_PREFIX};
 use crate::core::agent::transcript::Msg as TMsg;
-use crate::core::agent::{jobs, link, side_chats, transcript};
+use crate::core::agent::{connection, jobs, side_chats, transcript};
 use crate::core::shared::agent::{Choice, Cmd, Event, fork_id};
 use crate::core::shared::{Ask, At, Item, RECAP_PREFIX, ToolUse};
 use std::path::Path;
@@ -84,7 +84,7 @@ impl Agent {
 
     /// A command for the agent, which the link sends while the agent runs.
     fn send_agent(&mut self, cmd: Cmd, at: At, out: &mut Vec<Out>) {
-        self.route(Msg::Link(link::Msg::Send(cmd)), at, out);
+        self.route(Msg::send(cmd), at, out);
     }
 
     /// An event of a thread of the chat, or of none: the transcript takes it, or the link, or the
@@ -177,8 +177,8 @@ impl Agent {
 
     /// The agent told its name, and whether it takes images in a prompt and forks sessions.
     fn ready(&mut self, name: String, images: bool, fork: bool, at: At, out: &mut Vec<Out>) {
-        let ready = link::Msg::Ready { name, images, fork };
-        self.route(Msg::Link(ready), at, out);
+        let ready = connection::Msg::ready(name, images, fork);
+        self.route(Msg::Connection(ready), at, out);
     }
 
     /// The thread `key` got its Claude session `id`; the root sends the first question of a side

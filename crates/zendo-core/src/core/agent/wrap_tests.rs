@@ -1,16 +1,15 @@
 //! The messages and the commands of the children of the agent group, wrapped by the group
 //! (COMP-5).
-use crate::core::shared::agent::Launch;
+use crate::core::shared::agent::{Cmd as AgentCmd, Launch};
 use crate::core::times;
 use std::path::{Path, PathBuf};
 
 use crate::core::agent::board_link::BoardAsk;
 use crate::core::agent::chat_input::{Msg as ChatMsg, News};
+use crate::core::agent::connection::link;
 use crate::core::agent::terms_io::TermCmd;
-use crate::core::agent::{Cmd, Msg};
-use crate::core::agent::{
-    board_link, chat_input, images, jobs, link, recaps, side_chats, terms_io,
-};
+use crate::core::agent::{Cmd, Msg, News as AgentNews, connection};
+use crate::core::agent::{board_link, chat_input, images, jobs, recaps, side_chats, terms_io};
 use zendo_test_support::testing;
 
 // COMP-5, COMP-6: the message of the board, the answer of the side chats, the news of the chat
@@ -45,8 +44,8 @@ fn the_answers_of_each_child_become_the_message_of_the_group() {
         Msg::Terms(terms_io::Msg::News(terms_io::News::Failed { n: 2, error })) if error == "no shell"
     ));
     assert!(matches!(
-        Msg::from(link::News::ApiChecked(None)),
-        Msg::Link(link::Msg::News(link::News::ApiChecked(None)))
+        Msg::from(AgentNews::light_checked(None)),
+        Msg::News(_)
     ));
     let none = recaps::News::Input {
         auto: true,
@@ -90,16 +89,8 @@ fn the_command_of_each_child_becomes_the_command_of_the_group() {
         Cmd::from(TermCmd::Tell { ticket: 1 }),
         Cmd::Term(TermCmd::Tell { ticket: 1 })
     ));
-    let started = link::Cmd::StartAgent(Launch {
-        command: "agent".into(),
-        env: Default::default(),
-        root: PathBuf::from("/r"),
-        log: PathBuf::from("/r/log"),
-    });
-    assert!(matches!(
-        Cmd::from(started),
-        Cmd::Link(link::Cmd::StartAgent { .. })
-    ));
+    let forget = AgentCmd::Forget { key: "k".into() };
+    assert!(matches!(Cmd::from(forget), Cmd::Send(_)));
     let read = jobs::Cmd::Recaps(recaps::Cmd::Input {
         candidates: Vec::new(),
         auto: false,
@@ -124,30 +115,24 @@ fn the_group_names_the_open_question_for_a_title() {
         effort: None,
         env: Default::default(),
     };
-    g.update(
-        Msg::from(link::News::ApiFound {
-            names: Some(api()),
-            hints: None,
-        }),
-        now,
-    );
-    g.update(Msg::from(link::News::ApiChecked(Some(api()))), now);
+    g.update(Msg::from(AgentNews::light_found(Some(api()), None)), now);
+    g.update(Msg::from(AgentNews::light_checked(Some(api()))), now);
     assert!(!g.asks_title(opened));
     g.update(
-        Msg::Link(link::Msg::AskApi {
+        Msg::Connection(connection::Msg::Link(link::Msg::AskApi {
             question: link::Question::Title { opened, old: None },
             prompt: "which title".into(),
             image: None,
-        }),
+        })),
         now,
     );
     assert!(g.asks_title(opened));
     assert!(!g.asks_title(opened + chrono::Duration::seconds(1)));
     g.update(
-        Msg::from(link::News::Answer {
-            question: link::Question::Title { opened, old: None },
-            result: Ok("T".into()),
-        }),
+        Msg::from(AgentNews::light_answer(
+            link::Question::Title { opened, old: None },
+            Ok("T".into()),
+        )),
         now,
     );
     assert!(!g.asks_title(opened));
@@ -164,7 +149,7 @@ fn the_requests_of_the_group_wrap_the_messages_of_the_link_and_of_the_images() {
     );
     let start = Msg::start_agent_for_titles("agent".into(), env, root, log);
     assert!(
-        matches!(start, Msg::Link(link::Msg::StartFor { when: link::Need::Titles, command, .. }) if command == "agent")
+        matches!(start, Msg::Connection(connection::Msg::Link(link::Msg::StartFor { when: link::Need::Titles, command, .. })) if command == "agent")
     );
     assert!(matches!(
         Msg::image_pasted(path.clone()),
@@ -179,14 +164,16 @@ fn the_requests_of_the_group_wrap_the_messages_of_the_link_to_the_agent() {
     use crate::core::shared::agent::Cmd as AgentCmd;
     use crate::core::shared::profile::Kind;
     let forget = Msg::send(AgentCmd::Forget { key: "k".into() });
-    assert!(matches!(forget, Msg::Link(link::Msg::Send(AgentCmd::Forget { key })) if key == "k"));
     assert!(
-        matches!(Msg::agent_down("gone".into()), Msg::Link(link::Msg::Down(why)) if why == "gone")
+        matches!(forget, Msg::Connection(connection::Msg::Link(link::Msg::Send(AgentCmd::Forget { key }))) if key == "k")
+    );
+    assert!(
+        matches!(Msg::agent_down("gone".into()), Msg::Connection(connection::Msg::Link(link::Msg::Down(why))) if why == "gone")
     );
     let find = Msg::find_api(Kind::Codex, Some("mini".into()), Default::default());
     assert!(matches!(
         find,
-        Msg::Link(link::Msg::FindApi { kind: Kind::Codex, hints: Some(h), env }) if h == "mini" && env.is_empty()
+        Msg::Connection(connection::Msg::Link(link::Msg::FindApi { kind: Kind::Codex, hints: Some(h), env })) if h == "mini" && env.is_empty()
     ));
 }
 
@@ -198,20 +185,20 @@ fn the_group_builds_the_questions_for_a_name_and_a_title() {
     let name = Msg::ask_name(2, "c".into(), "name it".into());
     assert!(matches!(
         name,
-        Msg::Link(link::Msg::AskApi {
+        Msg::Connection(connection::Msg::Link(link::Msg::AskApi {
             question: link::Question::Name { n: 2, id },
             prompt,
             image: None,
-        }) if id == "c" && prompt == "name it"
+        })) if id == "c" && prompt == "name it"
     ));
     let title = Msg::ask_title(opened, Some("Old".into()), "title it".into());
     assert!(matches!(
         title,
-        Msg::Link(link::Msg::AskApi {
+        Msg::Connection(connection::Msg::Link(link::Msg::AskApi {
             question: link::Question::Title { opened: at, old: Some(old) },
             prompt,
             image: None,
-        }) if at == opened && old == "Old" && prompt == "title it"
+        })) if at == opened && old == "Old" && prompt == "title it"
     ));
 }
 
@@ -258,7 +245,9 @@ fn the_news_of_the_light_model_reach_the_link() {
     };
     let found = g.update(Msg::from(News::light_found(Some(api.clone()), None)), now);
     assert!(
-        found.iter().any(|o| matches!(o, Out::Light { checking: true, .. })),
+        found
+            .iter()
+            .any(|o| matches!(o, Out::Light { checking: true, .. })),
         "{found:?}"
     );
     let checked = g.update(Msg::from(News::light_checked(Some(api))), now);
@@ -290,7 +279,7 @@ fn the_runtime_reads_the_plain_data_of_a_command_of_the_link() {
         root: PathBuf::from("/r"),
         log: PathBuf::from("/r/log"),
     };
-    let start = Cmd::from(link::Cmd::StartAgent(launch.clone()));
+    let start = Cmd::Launch(launch.clone());
     assert_eq!(start.launch(), Some(&launch));
     assert!(start.to_agent().is_none() && start.light().is_none());
     let forget = Cmd::from(agent::Cmd::Forget { key: "k".into() });

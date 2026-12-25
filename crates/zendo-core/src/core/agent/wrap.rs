@@ -2,16 +2,16 @@
 //! command of the group (COMP-5), so that the root names only its child:
 //! `Msg::agent(chat_input::News::..)` (issue #187). Each `impl` is written by hand: the graph of
 //! the app sees an `impl` as an item, not one that a macro writes.
-use super::{Cmd, Msg};
+use super::{Cmd, Msg, connection};
 use crate::core::agent::chat_input::Msg as ChatMsg;
 use crate::core::agent::chat_input::composer::{tools, window};
 use crate::core::agent::chat_input::{ComposerMsg, EditMsg};
 use crate::core::agent::jobs::RecapJob;
 use crate::core::agent::terms_io::TermCmd;
-use crate::core::agent::{
-    board_link, chat_input, images, jobs, link, recaps, side_chats, terms_io,
-};
+use crate::core::agent::{board_link, chat_input, images, jobs, recaps, side_chats, terms_io};
 use crate::core::shared::agent;
+use crate::core::shared::agent::Launch;
+use crate::core::shared::agent::api::Asked;
 use crate::core::shared::profile::Kind;
 use crate::core::shared::state::InputDraft;
 use crate::keys::{ChipAct, ToolsAct};
@@ -164,12 +164,13 @@ impl Msg {
         root: PathBuf,
         log: PathBuf,
     ) -> Msg {
-        Msg::Link(link::Msg::Start {
+        let start = Launch {
             command,
             env,
             root,
             log,
-        })
+        };
+        Msg::Connection(connection::Msg::start(start))
     }
 
     /// Start the agent where no light model answers, or where its check is not over (NAMES-16).
@@ -179,13 +180,13 @@ impl Msg {
         root: PathBuf,
         log: PathBuf,
     ) -> Msg {
-        Msg::Link(link::Msg::StartFor {
-            when: link::Need::NoApi,
+        let start = Launch {
             command,
             env,
             root,
             log,
-        })
+        };
+        Msg::Connection(connection::Msg::start_without_api(start, false))
     }
 
     /// Start the agent for a title: where no light model answers, none is checked, and the agent is
@@ -196,63 +197,59 @@ impl Msg {
         root: PathBuf,
         log: PathBuf,
     ) -> Msg {
-        Msg::Link(link::Msg::StartFor {
-            when: link::Need::Titles,
+        let start = Launch {
             command,
             env,
             root,
             log,
-        })
+        };
+        Msg::Connection(connection::Msg::start_without_api(start, true))
     }
 
     /// Send the command `cmd` to the agent: the link sends it while the agent runs (ADR 0008).
     pub fn send(cmd: agent::Cmd) -> Msg {
-        Msg::Link(link::Msg::Send(cmd))
+        Msg::Connection(connection::Msg::send(cmd))
     }
 
     /// Ask the light model for the name of agent session `n`, whose Claude session is `id`, with
     /// `prompt`; where none answers, the group asks the agent in a throwaway session (NAMES-15,
     /// NAMES-16).
     pub fn ask_name(n: usize, id: String, prompt: String) -> Msg {
-        Msg::ask_light(link::Question::Name { n, id }, prompt)
+        Msg::ask_light(Asked::Name { n, id }, prompt)
     }
 
     /// Ask the light model for the title of the float that opened at `opened`, whose title of the
     /// agent is `old`, with `prompt`; where none answers, the group asks the agent in a throwaway
     /// session (FLOAT-18, FLOAT-19, NAMES-15, NAMES-16).
     pub fn ask_title(opened: DateTime<Local>, old: Option<String>, prompt: String) -> Msg {
-        Msg::ask_light(link::Question::Title { opened, old }, prompt)
+        Msg::ask_light(Asked::Title { opened, old }, prompt)
     }
 
-    fn ask_light(question: link::Question, prompt: String) -> Msg {
-        Msg::Link(link::Msg::AskApi {
-            question,
-            prompt,
-            image: None,
-        })
+    fn ask_light(question: Asked, prompt: String) -> Msg {
+        Msg::Connection(connection::Msg::ask_light(question, prompt, None))
     }
 
     /// The agent process went down, for the reason `why`.
     pub fn agent_down(why: String) -> Msg {
-        Msg::Link(link::Msg::Down(why))
+        Msg::Connection(connection::Msg::down(why))
     }
 
     /// The agent process told its name `name`, whether it takes images and whether it forks a
     /// session (CLAUDE-37, FORK-1).
     pub fn agent_ready(name: String, images: bool, fork: bool) -> Msg {
-        Msg::Link(link::Msg::Ready { name, images, fork })
+        Msg::Connection(connection::Msg::ready(name, images, fork))
     }
 
     /// The model that names the agent sessions; none: the default model of the agent (NAMES-12).
     pub fn name_model(model: Option<String>) -> Msg {
-        Msg::Link(link::Msg::NameModel(model))
+        Msg::Connection(connection::Msg::name_model(model))
     }
 
     /// Find the light models on the machine at the start: the one that names, and the one of the
     /// key hints `hints`, for the agent `kind`, with the variables of the agents `env` (NAMES-15,
     /// REKEY-6, ENV-1).
     pub fn find_api(kind: Kind, hints: Option<String>, env: BTreeMap<String, String>) -> Msg {
-        Msg::Link(link::Msg::FindApi { kind, hints, env })
+        Msg::Connection(connection::Msg::find_api(kind, hints, env))
     }
 
     /// The user pasted the image at `path`: the group chooses how its name is asked (CLAUDE-37,
@@ -300,12 +297,12 @@ impl Msg {
     /// The runtime found the light model `names` that names, and `hints` of the key hints
     /// (NAMES-15, REKEY-6).
     pub fn light_found(names: Option<agent::api::Api>, hints: Option<agent::api::Api>) -> Msg {
-        Msg::from(link::News::ApiFound { names, hints })
+        Msg::from(super::News::light_found(names, hints))
     }
 
     /// The runtime checked the login of the light model: `api` answers, or none (NAMES-21).
     pub fn light_checked(api: Option<agent::api::Api>) -> Msg {
-        Msg::from(link::News::ApiChecked(api))
+        Msg::from(super::News::light_checked(api))
     }
 }
 
@@ -336,12 +333,6 @@ impl From<chat_input::News> for Msg {
 impl From<terms_io::News> for Msg {
     fn from(news: terms_io::News) -> Self {
         Msg::Terms(terms_io::Msg::News(news))
-    }
-}
-
-impl From<link::News> for Msg {
-    fn from(news: link::News) -> Self {
-        Msg::Link(link::Msg::News(news))
     }
 }
 
@@ -378,12 +369,6 @@ impl From<chat_input::Cmd> for Cmd {
 impl From<TermCmd> for Cmd {
     fn from(cmd: TermCmd) -> Self {
         Cmd::Term(cmd)
-    }
-}
-
-impl From<link::Cmd> for Cmd {
-    fn from(cmd: link::Cmd) -> Self {
-        Cmd::Link(cmd)
     }
 }
 
