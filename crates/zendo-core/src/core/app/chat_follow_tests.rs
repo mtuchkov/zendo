@@ -2,7 +2,8 @@
 use super::super::settle::parent::send;
 use super::super::{ChatView, Msg, Threads};
 use super::Follow;
-use crate::core::agent::transcript;
+use crate::core::agent::TranscriptMsg;
+use crate::core::agent::transcript_update;
 use crate::core::app;
 use crate::core::times;
 use crate::text::ink::{Ink, Row, piece};
@@ -19,9 +20,9 @@ fn fit_at(t: &mut ChatView, th: &mut Threads, n: usize, at: Instant) {
         th.entry_in_test("a")
             .push(app::Item::Info("first".into()), at);
     }
-    transcript::update(
+    transcript_update(
         th,
-        transcript::Msg::Fit {
+        TranscriptMsg::Fit {
             key: "a".into(),
             width: 80,
         },
@@ -412,9 +413,9 @@ fn another_thread_ends_the_scroll_to_the_end_of_the_old() {
     tick_at(&mut t, &mut th, 160, t0);
     th.entry_in_test("b")
         .push(app::Item::Info("other".into()), t0);
-    transcript::update(
+    transcript_update(
         &mut th,
-        transcript::Msg::Fit {
+        TranscriptMsg::Fit {
             key: "b".into(),
             width: 80,
         },
@@ -508,7 +509,8 @@ fn paragraph(i: usize) -> String {
 /// A view and its threads with 41 items, fitted, and the cycle of the counts of each step: with
 /// `counted` the rows are counted, else the fit guesses them.
 fn fitted_copy(counted: bool, t0: Instant) -> (ChatView, Threads, impl Fn(&mut Threads)) {
-    use crate::core::agent::transcript::{Msg as T, update};
+    use crate::core::agent::TranscriptMsg as T;
+    use crate::core::agent::transcript_update as update;
     let (mut t, mut th) = (ChatView::default(), Threads::default());
     th.entry_in_test("a")
         .push(app::Item::Info("first".into()), t0);

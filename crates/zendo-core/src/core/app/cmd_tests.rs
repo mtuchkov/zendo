@@ -1,6 +1,6 @@
 //! The constructors of the commands of the docs group and of the agent group (COMP-5).
-use crate::core::agent::terms_io::TermCmd;
-use crate::core::agent::{chat_input, side_chats};
+use crate::core::agent::TermCmd;
+use crate::core::agent::{ChatCmd, ForkCmd};
 use crate::core::app::Cmd;
 use crate::core::docs::{editor, find};
 use crate::core::{agent, docs};
@@ -26,16 +26,16 @@ fn the_command_of_the_docs_group_is_a_command_of_the_root() {
 fn the_command_of_the_agent_group_is_a_command_of_the_root() {
     let text = "a.md".to_string();
     assert!(matches!(
-        Cmd::agent(chat_input::Cmd::DroppedFiles { text }),
-        Cmd::Agent(agent::Cmd::ChatInput(chat_input::Cmd::DroppedFiles { .. }))
+        Cmd::agent(ChatCmd::DroppedFiles { text }),
+        Cmd::Agent(agent::Cmd::ChatInput(ChatCmd::DroppedFiles { .. }))
     ));
-    let dirty = side_chats::Cmd::Dirty {
+    let dirty = ForkCmd::Dirty {
         dirs: Vec::new(),
         ticket: 5,
     };
     assert!(matches!(
         Cmd::agent(agent::Cmd::Forks(dirty)),
-        Cmd::Agent(agent::Cmd::Forks(side_chats::Cmd::Dirty { ticket: 5, .. }))
+        Cmd::Agent(agent::Cmd::Forks(ForkCmd::Dirty { ticket: 5, .. }))
     ));
     assert!(matches!(
         Cmd::agent(TermCmd::StopAll),

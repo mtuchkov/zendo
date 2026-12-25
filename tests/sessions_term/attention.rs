@@ -12,7 +12,7 @@ use ratatui::style::{Color, Modifier};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::core::agent::{side_chats, transcript};
+use zendo::core::agent::{SidesMsg, TranscriptMsg};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, ViewMsg, attention as app_attention, info};
 use zendo::core::media::attention as core_attention;
@@ -48,7 +48,7 @@ fn app_here(name: &str) -> (PathBuf, App) {
         ..config(&root)
     })
     .unwrap();
-    a.transcript(transcript::Msg::Session {
+    a.transcript(TranscriptMsg::Session {
         key: session_key(0),
         id: "s1".into(),
         resumed: false,
@@ -376,7 +376,7 @@ async fn the_end_of_a_fork_blinks_its_parent_and_then_its_tab() {
     let fork = ids::fork(0, 0);
     let key = fork_key(fork);
     let sides = |msg| agent::Msg::Sides(msg);
-    a.agent_msg(sides(side_chats::Msg::OpenFork {
+    a.agent_msg(sides(SidesMsg::OpenFork {
         session: 0,
         id: fork,
         show: false,
@@ -413,7 +413,7 @@ async fn the_end_of_a_fork_blinks_its_parent_and_then_its_tab() {
         t.acc2,
         "the tab of the fork blinks"
     );
-    a.agent_msg(sides(side_chats::Msg::Show {
+    a.agent_msg(sides(SidesMsg::Show {
         session: 0,
         key: Some(key),
     }));

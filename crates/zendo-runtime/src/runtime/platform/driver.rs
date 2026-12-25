@@ -5,13 +5,12 @@ use crate::core::app::query;
 use std::collections::{HashMap, VecDeque};
 use std::ops::Deref;
 use std::path::PathBuf;
+use zendo_core::core::agent::LinkCmd;
 
 use crate::keys::{KeyEvent, MouseEvent};
 
 use super::clock;
 use super::perform::{Context, perform};
-use crate::core::agent::link;
-use crate::core::agent::terms_io::TermCmd;
 use crate::core::app::{App, At, Cmd, Config, Msg, SafeCmd, fit, lsp, new, step, sub};
 use crate::core::docs::{conflicts, find};
 use crate::core::screen::{pointer, rekey};
@@ -24,6 +23,7 @@ use std::time::{Duration, Instant};
 use std::{mem, thread};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
+use zendo_core::core::agent::TermCmd;
 
 pub struct Driver {
     app: App,
@@ -212,7 +212,7 @@ impl Driver {
             if matches!(
                 command,
                 Cmd::Agent(agent::Cmd::Link(
-                    link::Cmd::AskApi { .. } | link::Cmd::CheckApi(_)
+                    LinkCmd::AskApi { .. } | LinkCmd::CheckApi(_)
                 )) | Cmd::Rekey {
                     ask: rekey::Cmd::Ask { .. },
                     ..

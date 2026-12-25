@@ -1,5 +1,5 @@
 use super::{Line, THEMES, cursor_line, tint_keep, user_lines};
-use crate::core::agent::transcript::lay;
+use crate::core::agent::agent_inked;
 use crate::core::shared::ink;
 use crate::core::ui::status_keys::group_label;
 
@@ -15,7 +15,7 @@ fn user_and_agent_messages_look_different() {
         "{user:?}"
     );
     // The rows of the agent as the program lays and colors them (review W51X-4).
-    let agent = ink::lines(&lay::agent_inked("see `README.md` now", 30).0, &t);
+    let agent = ink::lines(&agent_inked("see `README.md` now", 30).0, &t);
     assert!(agent.iter().all(|l| l.style.bg != Some(t.sel)));
     let code = agent
         .iter()

@@ -12,7 +12,7 @@ use crate::core::app::{Shown, info};
 use crate::core::docs::editor::Pass;
 
 #[cfg(test)]
-pub(in crate::core) use crate::core::agent::transcript::lay::{Blocks, MessageChips, PLAY};
+pub(in crate::core) use crate::core::agent::{Blocks, MessageChips, PLAY};
 use crate::core::app;
 #[cfg(test)]
 use crate::core::app::after;

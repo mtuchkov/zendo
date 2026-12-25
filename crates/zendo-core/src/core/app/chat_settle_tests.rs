@@ -2,7 +2,8 @@
 //! view asks for, as the agent group does (COMP-3, COMP-7), so that a test of the view gives it a
 //! message and checks its state.
 use super::super::{ChatView, Msg, Out, Threads};
-use crate::core::agent::transcript;
+use crate::core::agent::TranscriptMsg;
+use crate::core::agent::transcript_update;
 use crate::core::app;
 use crate::core::times;
 use zendo_test_support::testing;
@@ -19,11 +20,7 @@ pub(in crate::core::app::chat_view) fn send(
         for o in view.update(msg, threads) {
             match o {
                 Out::Settle { key, rows } => {
-                    transcript::update(
-                        threads,
-                        transcript::Msg::Settle { key, rows },
-                        times::now(),
-                    );
+                    transcript_update(threads, TranscriptMsg::Settle { key, rows }, times::now());
                     next = Some(Msg::Settled);
                 }
                 o => said.push(o),
@@ -43,9 +40,9 @@ fn the_view_asks_its_parent_to_lay_its_rows() {
         th.entry_in_test("a")
             .push(app::Item::Agent(text.clone()), now)
     });
-    transcript::update(
+    transcript_update(
         &mut th,
-        transcript::Msg::Fit {
+        TranscriptMsg::Fit {
             key: "a".into(),
             width: 40,
         },
@@ -67,9 +64,9 @@ fn the_view_asks_its_parent_to_lay_its_rows() {
     );
     while let [Out::Settle { key, rows }] = &outs[..] {
         assert_eq!(key, "a");
-        transcript::update(
+        transcript_update(
             &mut th,
-            transcript::Msg::Settle {
+            TranscriptMsg::Settle {
                 key: key.clone(),
                 rows: rows.clone(),
             },
@@ -86,9 +83,9 @@ fn the_view_asks_its_parent_to_lay_its_rows() {
         tu.entry_in_test("a")
             .push(app::Item::Agent(text.clone()), now)
     });
-    transcript::update(
+    transcript_update(
         &mut tu,
-        transcript::Msg::Fit {
+        TranscriptMsg::Fit {
             key: "a".into(),
             width: 40,
         },
@@ -117,17 +114,17 @@ fn a_round_with_no_answer_goes_with_the_next_message() {
         th.entry_in_test("a")
             .push(app::Item::Agent(text.clone()), now)
     });
-    transcript::update(
+    transcript_update(
         &mut th,
-        transcript::Msg::Budget {
+        TranscriptMsg::Budget {
             key: "a".into(),
             bytes: 0,
         },
         times::now(),
     );
-    transcript::update(
+    transcript_update(
         &mut th,
-        transcript::Msg::Fit {
+        TranscriptMsg::Fit {
             key: "a".into(),
             width: 40,
         },
@@ -145,9 +142,9 @@ fn a_round_with_no_answer_goes_with_the_next_message() {
         "the fit asks for its rows"
     );
     t.update(Msg::Scroll { up: true, n: 30 }, &th);
-    transcript::update(
+    transcript_update(
         &mut th,
-        transcript::Msg::Settle {
+        TranscriptMsg::Settle {
             key: "a".into(),
             rows: 0..usize::MAX,
         },

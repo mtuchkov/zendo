@@ -1,8 +1,6 @@
 //! The sink of the answers of one component into the queue of the loop (ADR 0043).
 use super::{Owned, Sink};
 use crate::core::agent;
-use crate::core::agent::terms_io;
-use crate::core::agent::{background, board_link};
 use crate::core::app::Msg;
 use crate::core::app::leaving_group;
 use crate::core::codenav;
@@ -15,6 +13,8 @@ use crate::core::screen::{copies, pointer, status};
 use crate::core::shared::agent::Event;
 use std::path::PathBuf;
 use tokio::sync::mpsc::{self, UnboundedSender};
+use zendo_core::core::agent::BgMsg;
+use zendo_core::core::agent::{BoardMsg, TermNews};
 
 // ADR 0043, COMP-6: a sink takes the answer of its owner only and wraps it once into the message
 // of the root; its clones send into the same queue, in the order of the sends.
@@ -60,7 +60,7 @@ fn each_answer_goes_to_the_variant_of_its_owner() {
         chat: false,
     };
     let wrapped = [
-        background::Msg::Procs {
+        BgMsg::Procs {
             me: 1,
             procs: Vec::new(),
             exist: Vec::new(),
@@ -84,10 +84,7 @@ fn each_answer_goes_to_the_variant_of_its_owner() {
         matches!(
             &wrapped,
             [
-                Msg::Leaving(leaving_group::Msg::Background(background::Msg::Procs {
-                    me: 1,
-                    ..
-                })),
+                Msg::Leaving(leaving_group::Msg::Background(BgMsg::Procs { me: 1, .. })),
                 Msg::WatchLimit(watch_limit::Msg::Heard {
                     folders: 1,
                     limit: None
@@ -111,8 +108,8 @@ fn each_answer_goes_to_the_variant_of_its_owner() {
 type Queue<'a> = &'a UnboundedSender<Msg>;
 const _: fn(Queue) -> Sink<library::News> = Sink::new;
 const _: fn(Queue) -> Sink<tree::News> = Sink::new;
-const _: fn(Queue) -> Sink<board_link::Msg> = Sink::new;
+const _: fn(Queue) -> Sink<BoardMsg> = Sink::new;
 const _: fn(Queue) -> Sink<codenav::News> = Sink::new;
 const _: fn(Queue) -> Sink<Event> = Sink::new;
-const _: fn(Queue) -> Sink<terms_io::News> = Sink::new;
+const _: fn(Queue) -> Sink<TermNews> = Sink::new;
 const _: fn(Queue) -> Sink<agent::Msg> = Sink::new;

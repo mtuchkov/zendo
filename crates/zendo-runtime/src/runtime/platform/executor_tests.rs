@@ -1,12 +1,12 @@
 //! The executor alone, with commands that the test holds until it lets them go.
 use crate::core::shared::disk::{Look, Seen, Source};
 use std::time::{Duration, Instant};
+use zendo_core::core::agent::{LinkCmd, LinkMsg, LinkNews};
 
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 use super::{Context, Executor};
 use crate::agent::AgentHandle;
-use crate::core::agent::link;
 use crate::core::app::{Cmd, Msg, Own, Task};
 use crate::core::docs::{find, library, tree, writes};
 use crate::core::media::{self, music};
@@ -133,8 +133,8 @@ fn blocking_read(command: Cmd, _: &Context) -> Vec<Msg> {
                 failure: Some("read".into()),
             }]
         }
-        Cmd::Agent(core_agent::Cmd::Link(link::Cmd::CheckApi(_))) => {
-            vec![Msg::agent(link::News::ApiChecked(None))]
+        Cmd::Agent(core_agent::Cmd::Link(LinkCmd::CheckApi(_))) => {
+            vec![Msg::agent(LinkNews::ApiChecked(None))]
         }
         other => panic!("not a command of the test: {other:?}"),
     }
@@ -157,13 +157,13 @@ async fn a_blocking_call_does_not_hold_the_executor() {
         effort: None,
         env: Default::default(),
     };
-    executor.run(Cmd::agent(link::Cmd::CheckApi(api)));
+    executor.run(Cmd::agent(LinkCmd::CheckApi(api)));
     let first = time::timeout(WITHIN, answers.recv()).await;
     assert!(
         matches!(
             first,
-            Ok(Some(Msg::Agent(core_agent::Msg::Link(link::Msg::News(
-                link::News::ApiChecked(None)
+            Ok(Some(Msg::Agent(core_agent::Msg::Link(LinkMsg::News(
+                LinkNews::ApiChecked(None)
             )))))
         ),
         "the answer of the agent comes first: {first:?}"
@@ -715,7 +715,7 @@ fn note_started(name: &str) {
 /// A question of the thread `key` that reads the notes `reads`, which the core names.
 fn prompt(key: &str, reads: &[&str]) -> Cmd {
     let reads = reads.iter().map(|name| note_path(name)).collect();
-    Cmd::agent(link::Cmd::Agent(agent::Cmd::Prompt {
+    Cmd::agent(LinkCmd::Agent(agent::Cmd::Prompt {
         key: key.into(),
         known: None,
         text: "a question".into(),
@@ -725,7 +725,7 @@ fn prompt(key: &str, reads: &[&str]) -> Cmd {
 }
 
 fn cancel(key: &str) -> Cmd {
-    Cmd::agent(link::Cmd::Agent(agent::Cmd::Cancel { key: key.into() }))
+    Cmd::agent(LinkCmd::Agent(agent::Cmd::Cancel { key: key.into() }))
 }
 
 /// The executor with the fake disk and a fake agent, whose commands come to the second value.
@@ -776,12 +776,12 @@ async fn a_question_goes_after_the_write_of_its_note() {
     executor.run(held_note("asks", "saved"));
     note_started("asks");
     executor.run(prompt("k", &["asks"]));
-    executor.run(Cmd::agent(link::Cmd::Agent(agent::Cmd::Model {
+    executor.run(Cmd::agent(LinkCmd::Agent(agent::Cmd::Model {
         key: "k".into(),
         model: "m".into(),
     })));
     executor.run(cancel("other"));
-    executor.run(Cmd::agent(link::Cmd::Agent(agent::Cmd::Answer {
+    executor.run(Cmd::agent(LinkCmd::Agent(agent::Cmd::Answer {
         request: 1,
         option: None,
     })));
@@ -817,10 +817,10 @@ async fn a_question_whose_note_was_not_saved_does_not_go() {
     let (mut executor, mut asked, mut answers) = with_agent();
     executor.run(held_note("fails", "fails"));
     executor.run(prompt("k", &["fails"]));
-    executor.run(Cmd::agent(link::Cmd::Agent(agent::Cmd::Forget {
+    executor.run(Cmd::agent(LinkCmd::Agent(agent::Cmd::Forget {
         key: "k".into(),
     })));
-    executor.run(Cmd::agent(link::Cmd::Agent(agent::Cmd::Open {
+    executor.run(Cmd::agent(LinkCmd::Agent(agent::Cmd::Open {
         key: "k".into(),
         known: None,
     })));
@@ -887,7 +887,7 @@ async fn an_open_of_the_thread_waits_behind_its_question() {
     executor.run(held_note("open", "saved"));
     note_started("open");
     executor.run(prompt("k", &["open"]));
-    executor.run(Cmd::agent(link::Cmd::Agent(agent::Cmd::Open {
+    executor.run(Cmd::agent(LinkCmd::Agent(agent::Cmd::Open {
         key: "k".into(),
         known: None,
     })));

@@ -3,7 +3,7 @@
 //! (docs/zendo/activity.md: ACT-4, ACT-5, ACT-11).
 use super::{App, Ask, Commands, Item, KeyEvent};
 use crate::core::agent;
-use crate::core::agent::transcript;
+use crate::core::agent::{Choice, TranscriptMsg};
 use crate::core::app::{attention, events, info, side_info};
 use crate::keys;
 use crate::keys::QuestionAct;
@@ -15,7 +15,7 @@ pub(in crate::core) fn on_question(app: &mut App, cmds: &mut Commands, key: Stri
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Transcript(transcript::Msg::Item {
+        agent::Msg::Transcript(TranscriptMsg::Item {
             key: key.clone(),
             item: Item::Question(ask),
         }),
@@ -30,7 +30,6 @@ pub(in crate::core) fn question_key(
     k: &KeyEvent,
     act: Option<keys::ChatAct>,
 ) -> bool {
-    use crate::core::agent::transcript::Choice;
     use crate::keys::ChatAct;
     let key = info::key(app);
     let empty = app.agent.input_empty(side_info::input_slot(app));
@@ -51,7 +50,7 @@ pub(in crate::core) fn question_key(
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Transcript(transcript::Msg::Choose { key, choice }),
+        agent::Msg::Transcript(TranscriptMsg::Choose { key, choice }),
     );
     true
 }
@@ -61,9 +60,9 @@ pub(in crate::core) fn cancel_question(app: &mut App, cmds: &mut Commands, key: 
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Transcript(transcript::Msg::Choose {
+        agent::Msg::Transcript(TranscriptMsg::Choose {
             key: key.to_string(),
-            choice: transcript::Choice::Cancel,
+            choice: Choice::Cancel,
         }),
     );
 }

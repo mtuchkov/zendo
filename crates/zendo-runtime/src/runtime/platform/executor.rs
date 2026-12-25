@@ -2,6 +2,7 @@
 //! loop, and its result comes back as a message (ASYNC-1, ASYNC-5).
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use zendo_core::core::agent::LinkCmd;
 
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -11,7 +12,6 @@ use super::services::Services;
 use super::writer::{Does, Writer};
 #[cfg(test)]
 use crate::agent::AgentHandle;
-use crate::core::agent::link;
 use crate::core::app::{Cmd, Msg, SafeCmd};
 use crate::core::docs::{library, tree, writes};
 use crate::core::shared::agent::Event;
@@ -192,7 +192,7 @@ impl Executor {
             Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, .. })) => {
                 self.writer.expect(path);
             }
-            Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(_))) => {
+            Cmd::Agent(core_agent::Cmd::Link(LinkCmd::Agent(_))) => {
                 let releases = self
                     .gate
                     .borrow_mut()

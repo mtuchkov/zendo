@@ -1,7 +1,8 @@
 //! The task of note to spec (docs/zendo/note-to-spec.md).
 use super::{Pass, free_session, session_key, spec_question, spec_task};
 use crate::core::agent as core_agent;
-use crate::core::agent::transcript;
+use crate::core::agent::TranscriptMsg;
+use crate::core::agent::transcript_update;
 use crate::core::app::cmd::Cmd;
 use crate::core::app::new::tests;
 use crate::core::app::{chat, events, info, step};
@@ -46,26 +47,26 @@ fn a_session_with_a_question_is_not_free() {
     let mut app = tests::app();
     let now = app.now;
     assert_eq!(free_session(&app), Some(0));
-    transcript::update(
+    transcript_update(
         app.agent.threads_mut(),
-        transcript::Msg::Item {
+        TranscriptMsg::Item {
             key: session_key(0),
             item: Item::Info("a line".into()),
         },
         now,
     );
     assert_eq!(free_session(&app), Some(0), "no question yet");
-    transcript::update(
+    transcript_update(
         app.agent.threads_mut(),
-        transcript::Msg::Item {
+        TranscriptMsg::Item {
             key: session_key(0),
             item: Item::User("a question".into()),
         },
         now,
     );
-    transcript::update(
+    transcript_update(
         app.agent.threads_mut(),
-        transcript::Msg::Item {
+        TranscriptMsg::Item {
             key: session_key(0),
             item: Item::Agent("an answer".into()),
         },

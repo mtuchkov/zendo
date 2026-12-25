@@ -4,7 +4,8 @@
 //! freezes its rows while it has the keys. The session view that waits for a turn shows the end of
 //! the same thread at its own width (HANDOFF-1).
 use super::{App, Focus, Pass, ViewMsg};
-use crate::core::agent::transcript::{Msg as TranscriptMsg, laid};
+use crate::core::agent::TranscriptMsg;
+use crate::core::agent::{around, settles};
 use crate::core::app::{after, info};
 use crate::core::ui::{ScreenLayout, cli};
 use crate::core::{agent, ui};
@@ -123,7 +124,7 @@ fn fit_view(app: &mut App, pass: Pass, key: &str, (w, h): (usize, usize), hold: 
 
 /// The items of the last `h` rows of the thread `key` are laid, until no row moves.
 fn settle_tail(app: &mut App, key: &str, h: usize) {
-    for _ in 0..laid::settles(h) {
+    for _ in 0..settles(h) {
         let Some(laid) = app.agent.threads().get(key).map(|t| t.laid()) else {
             return;
         };
@@ -151,7 +152,7 @@ fn settle_tail(app: &mut App, key: &str, h: usize) {
 /// that the draw shows, of the same rows (LAYOUT-3). The view keeps its state: the next fit
 /// corrects it (PANES-58, PANES-60).
 fn settle_window(app: &mut App, key: &str, (w, h): (usize, usize)) {
-    for _ in 0..laid::settles(h) {
+    for _ in 0..settles(h) {
         let Some(laid) = app.agent.threads().get(key).map(|t| t.laid()) else {
             return;
         };
@@ -168,7 +169,7 @@ fn settle_window(app: &mut App, key: &str, (w, h): (usize, usize)) {
             app,
             TranscriptMsg::Settle {
                 key: key.to_string(),
-                rows: laid::around(start, h),
+                rows: around(start, h),
             },
         );
         if app

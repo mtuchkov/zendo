@@ -34,22 +34,22 @@ impl Agent {
 
     /// The agent process runs and has not told its name yet: it starts (ZENDO-2).
     pub fn agent_starts(&self) -> bool {
-        self.link.starting()
+        self.link.view().starting
     }
 
     /// The name that the agent told.
     pub fn agent_name(&self) -> Option<String> {
-        self.link.name()
+        self.link.view().name
     }
 
     /// Why the agent went down.
     pub fn agent_down(&self) -> Option<String> {
-        self.link.down()
+        self.link.view().down
     }
 
     /// When zendo asked for the agent process, while it runs and has not told its name (ZENDO-2).
     pub fn agent_waits_since(&self) -> Option<Instant> {
-        self.link.waits_since()
+        self.link.view().waits_since
     }
 
     /// The agent takes images in a prompt (CLAUDE-37).

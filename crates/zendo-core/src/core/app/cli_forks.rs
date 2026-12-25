@@ -3,7 +3,7 @@
 //! slots of the terminals, with the MCP server `zendo` of the fork.
 use super::{App, Commands, SESSIONS, agent, session_key, thread_of};
 use crate::core::agent as core_agent;
-use crate::core::agent::{terms_io, transcript};
+use crate::core::agent::{TermMsg, TranscriptMsg};
 use crate::core::app::work::names;
 use crate::core::app::{chat, cmd, events, forks, info, side_chat};
 use crate::core::shared::agent::{fork_id, fork_key};
@@ -28,7 +28,7 @@ pub(in crate::core) fn fork_slot(app: &mut App, cmds: &mut Commands, zid: usize)
     let outs = events::agent_update(
         app,
         cmds,
-        core_agent::Msg::Terms(terms_io::Msg::ForkSlot { zid, held }),
+        core_agent::Msg::Terms(TermMsg::ForkSlot { zid, held }),
     );
     outs.into_iter().find_map(|o| {
         if let core_agent::Out::ForkSlot(n) = o {
@@ -48,7 +48,7 @@ pub(in crate::core) fn fork_cli_started(app: &mut App, cmds: &mut Commands, n: u
     events::agent_msg(
         app,
         cmds,
-        core_agent::Msg::Transcript(transcript::Msg::Started {
+        core_agent::Msg::Transcript(TranscriptMsg::Started {
             key,
             id,
             clear: false,
@@ -68,7 +68,7 @@ pub(in crate::core) fn cli_ended(app: &mut App, cmds: &mut Commands, n: usize) {
     events::agent_msg(
         app,
         cmds,
-        core_agent::Msg::Transcript(transcript::Msg::Remove(key.clone())),
+        core_agent::Msg::Transcript(TranscriptMsg::Remove(key.clone())),
     );
     let shown = app.agent.view().shown() && info::key(app) == key;
     match n < SESSIONS {
@@ -94,7 +94,7 @@ pub(in crate::core) fn open_now(
     events::agent_msg(
         app,
         cmds,
-        core_agent::Msg::Terms(terms_io::Msg::Open {
+        core_agent::Msg::Terms(TermMsg::Open {
             n,
             command: cmd,
             id,
@@ -102,11 +102,7 @@ pub(in crate::core) fn open_now(
             root: app.cfg.root.clone(),
         }),
     );
-    events::agent_msg(
-        app,
-        cmds,
-        core_agent::Msg::Terms(terms_io::Msg::View(Some(n))),
-    );
+    events::agent_msg(app, cmds, core_agent::Msg::Terms(TermMsg::View(Some(n))));
 }
 
 /// The program of slot `n` did not start: the terminals show none in its slot, and the status bar
@@ -149,7 +145,7 @@ pub(in crate::core) fn cli_message(app: &mut App, cmds: &mut Commands, n: usize,
         }
         Message::Session { id, .. } => fork_cli_started(app, cmds, n, id),
         message => {
-            let msg = transcript::Msg::Cli {
+            let msg = TranscriptMsg::Cli {
                 key: key_of_slot(app, n),
                 message,
             };

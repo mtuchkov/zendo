@@ -6,8 +6,8 @@
 //! (TOOLS-16). Its id is its path in the repository without the worktree, so a checkout of its own
 //! for the session does not change it (TOOLS-5).
 use super::{ALL_KEY, App, Commands, NEW_KEY, Pass, Path, PathBuf, SESSIONS};
-use crate::core::agent::chat_input::composer::tools::Msg;
-use crate::core::agent::chat_input::composer::window;
+use crate::core::agent::ToolsMsg as Msg;
+use crate::core::agent::WindowMsg;
 use crate::core::app::{info, side_info, version};
 use crate::keys;
 use std::iter;
@@ -32,12 +32,7 @@ pub fn doc_line(app: &App) -> Option<bool> {
 }
 
 fn tools_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
-    super::chip_msg(
-        app,
-        cmds,
-        side_info::input_slot(app),
-        window::Msg::Tools(msg),
-    );
+    super::chip_msg(app, cmds, side_info::input_slot(app), WindowMsg::Tools(msg));
 }
 
 /// The tool `open document` after a click or a key on it (`toggle`), or after each message: another
@@ -115,7 +110,7 @@ pub(in crate::core) fn moved(app: &mut App, cmds: &mut Commands, old: &Path, new
             (at.display().to_string(), to.display().to_string()),
         )])
     {
-        super::chip_msg(app, cmds, slot, window::Msg::Tools(Msg::Moved { old, new }));
+        super::chip_msg(app, cmds, slot, WindowMsg::Tools(Msg::Moved { old, new }));
     }
 }
 
@@ -131,7 +126,7 @@ pub(in crate::core) fn first_save(app: &mut App, cmds: &mut Commands, new: bool,
             app,
             cmds,
             slot,
-            window::Msg::Tools(Msg::Moved {
+            WindowMsg::Tools(Msg::Moved {
                 old: NEW_KEY.to_string(),
                 new: key.clone(),
             }),

@@ -1,6 +1,6 @@
 use super::{App, Cmd, Commands, PathBuf, ask_at_start, trust_msg, waits};
-use crate::core::agent::side_chats;
-use crate::core::agent::terms_io::TermCmd;
+use crate::core::agent::SidesMsg;
+use crate::core::agent::TermCmd;
 use crate::core::app::app_config::Config;
 use crate::core::app::new::tests;
 use crate::core::app::{ComposerMsg, chat, chat_keys, cli, events, new, side_chat};
@@ -108,7 +108,7 @@ fn in_claude_code(typed: &str) -> (App, Commands) {
 /// `/clear` for Claude Code, then `typed` in the input in its place while zendo checks the
 /// checkouts, then the answer of the check: what goes to the terminals.
 fn clear_then(typed: Option<&str>) -> Vec<Cmd> {
-    use crate::core::agent::side_chats::{Cmd as ForkCmd, Told as Checked};
+    use crate::core::agent::{ForkCmd, Told as Checked};
     let (mut app, mut cmds) = in_claude_code("/clear");
     chat_keys::clear_in_cli(&mut app, &mut cmds);
     let ticket = cmds
@@ -128,7 +128,7 @@ fn clear_then(typed: Option<&str>) -> Vec<Cmd> {
         side_chat::keep_typed(&mut app, &mut cmds, typed);
     }
     let mut cmds = Commands::default();
-    let told = side_chats::Msg::Told(Checked::Dirty {
+    let told = SidesMsg::Told(Checked::Dirty {
         dirty: None,
         ticket,
     });

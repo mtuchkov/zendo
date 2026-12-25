@@ -1,5 +1,6 @@
 use super::{Duration, Item, SCAN_AFTER, Thread, exec_step, scan_wanted};
-use crate::core::agent::background::ran;
+use crate::core::agent::LogMsg;
+use crate::core::agent::ran;
 use crate::core::shared::ToolUse;
 use crate::core::shared::agent::ToolState;
 use zendo_test_support::testing;
@@ -105,7 +106,7 @@ fn the_tree_is_read_only_around_commands() {
 #[test]
 fn a_refused_stop_whose_log_fails_shows_both() {
     use super::{App, Commands};
-    use crate::core::agent::background::Msg as BgMsg;
+    use crate::core::agent::BgMsg;
     use crate::core::app::leaving::leaving_msg;
     use crate::core::app::new::tests;
     use crate::core::screen::status::{self, FLASH};
@@ -144,8 +145,7 @@ fn a_refused_stop_whose_log_fails_shows_both() {
 #[test]
 fn a_broken_log_shows_once_for_the_start_and_the_stops() {
     use super::{App, Commands};
-    use crate::core::agent::agent_log;
-    use crate::core::agent::background::Msg as BgMsg;
+    use crate::core::agent::BgMsg;
     use crate::core::app::leaving::leaving_msg;
     use crate::core::app::new::tests;
     use crate::core::screen::status::{self, FLASH};
@@ -156,11 +156,7 @@ fn a_broken_log_shows_once_for_the_start_and_the_stops() {
         file: "/repo/.zendo/agent.log".into(),
         error: "Not a directory".into(),
     };
-    leaving_msg(
-        &mut app,
-        &mut cmds,
-        agent_log::Msg::Failed(failure.clone()).into(),
-    );
+    leaving_msg(&mut app, &mut cmds, LogMsg::Failed(failure.clone()).into());
     let said = |app: &App| app.status.view().said.unwrap_or_default();
     assert_eq!(
         said(&app),

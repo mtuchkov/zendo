@@ -8,11 +8,10 @@
 //! The rows after the items keep places for what changes with the time or the keymap, which a read
 //! fills at its time and, when it has one, from the keymap (VIEW-8, KEYMAP-11).
 use super::Rows;
-use crate::core::agent::transcript::laid::Laid;
-pub use crate::core::agent::transcript::laid::RowPlace;
-use crate::core::agent::transcript::lay::{
-    ItemInks, after::fill, chat_doc, item_inked, steps::shown_time,
-};
+use crate::core::agent::Laid;
+pub use crate::core::agent::RowPlace;
+use crate::core::agent::lay::{fill, shown_time};
+use crate::core::agent::{ItemInks, chat_doc, item_inked};
 use crate::core::shared::{At, Item, Items};
 use crate::keys;
 use crate::keys::Pane;

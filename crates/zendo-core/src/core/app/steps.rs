@@ -4,7 +4,7 @@ use super::{
     App, CHAT_MARK, Cmd, Commands, Focus, Item, Place, Refreeze, StepOutput, Ticket, ToolUse, Why,
     chips,
 };
-use crate::core::agent::transcript;
+use crate::core::agent::TranscriptMsg;
 use crate::core::app::{ComposerMsg, Task, ViewMsg, events, files, info, overlays};
 use crate::core::screen::side;
 use crate::core::shared::disk::Source;
@@ -35,7 +35,7 @@ pub(in crate::core) fn toggle_step(app: &mut App, cmds: &mut Commands) -> bool {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Transcript(transcript::Msg::Step { key, item, step }),
+        agent::Msg::Transcript(TranscriptMsg::Step { key, item, step }),
     );
     // The rows below the step move: the transcript freezes the new ones (PANES-56).
     events::agent_msg(

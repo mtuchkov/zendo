@@ -307,7 +307,8 @@ fn a_free_drag_in_a_table_selects_chars() {
 // counts of the rows came in parts.
 #[test]
 fn a_new_width_keeps_the_number_of_the_first_row() {
-    use crate::core::agent::transcript::{Msg as T, update};
+    use crate::core::agent::TranscriptMsg as T;
+    use crate::core::agent::transcript_update as update;
     let mut th = Threads::default();
     let now = testing::now();
     // Fifty items of four rows at the width 10, of eight at the width 6.

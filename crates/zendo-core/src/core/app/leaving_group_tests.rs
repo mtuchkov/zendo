@@ -1,7 +1,11 @@
 //! The leaving group alone: a model and a message, and its model, its commands and its
 //! out-messages (COMP-4), with no other component.
 use super::{Cmd, Leaving, Msg, Out};
-use crate::core::agent::{agent_log, background};
+use crate::core::agent::Bg;
+use crate::core::agent::BgCmd;
+use crate::core::agent::BgMsg;
+use crate::core::agent::LogCmd;
+use crate::core::agent::LogMsg;
 use crate::core::shared::LogFailure;
 use crate::core::shared::procs::Proc;
 use std::time::Instant;
@@ -17,20 +21,20 @@ fn failure() -> LogFailure {
 
 /// The background processes did not write the line of a stop into the log.
 fn stop_log_failed() -> Msg {
-    background::Msg::LogFailed(failure()).into()
+    BgMsg::LogFailed(failure()).into()
 }
 
 /// The group with the background process `pgid` in the thread `key`.
 fn running(pgid: u32, key: &str, at: Instant) -> Leaving {
     let mut leaving = Leaving::default();
-    let found = background::Bg {
+    let found = Bg {
         pgid,
         label: format!("job {pgid}"),
         started: at,
         key: key.into(),
         stopping: None,
     };
-    leaving.update(background::Msg::Found(vec![found]).into(), at, &[]);
+    leaving.update(BgMsg::Found(vec![found]).into(), at, &[]);
     leaving
 }
 
@@ -58,7 +62,7 @@ fn the_group_gives_the_failure_of_a_stop_to_the_log() {
 fn a_failure_of_the_start_hides_the_failure_of_a_stop() {
     let mut leaving = Leaving::default();
     let at = testing::now();
-    let start: Msg = agent_log::Msg::Failed(failure()).into();
+    let start: Msg = LogMsg::Failed(failure()).into();
     assert_eq!(
         leaving.update(start, at, &[]),
         [Out::Tell(failure().words())]
@@ -72,7 +76,7 @@ fn a_failure_of_the_start_hides_the_failure_of_a_stop() {
 fn the_stop_and_the_lines_of_the_start_ask_the_runtime() {
     let at = testing::now();
     let mut leaving = running(7, "s0", at);
-    let stop = background::Cmd::Stop {
+    let stop = BgCmd::Stop {
         pgid: 7,
         force: false,
         label: "job 7".into(),
@@ -84,7 +88,7 @@ fn the_stop_and_the_lines_of_the_start_ask_the_runtime() {
     let lines = vec!["zendo: trusted".to_string()];
     assert_eq!(
         leaving.update(Msg::append(lines.clone()), at, &[]),
-        [Out::Ask(Cmd::Log(agent_log::Cmd::Append(lines)))]
+        [Out::Ask(Cmd::Log(LogCmd::Append(lines)))]
     );
 }
 
@@ -147,7 +151,7 @@ fn a_scan_asks_to_place_and_the_queries_give_the_processes() {
         secs: 0,
         args: args.into(),
     };
-    let scan = background::Msg::Procs {
+    let scan = BgMsg::Procs {
         me: 1,
         procs: vec![proc(10, 1, "agent"), proc(20, 10, "sh -c sleep 9")],
         exist: Vec::new(),

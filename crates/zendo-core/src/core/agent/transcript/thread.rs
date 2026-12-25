@@ -4,7 +4,6 @@ use crate::core::shared::{Ask, Item, Items, Outgoing};
 use std::ops::Range;
 use std::time::Instant;
 
-pub use crate::core::shared::SESSIONS;
 /// A file goes with a question when it did not go with one of the last this many questions.
 pub const ATTACH_EVERY: usize = 20;
 

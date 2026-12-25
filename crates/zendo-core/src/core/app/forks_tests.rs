@@ -1,7 +1,7 @@
 use super::{App, Question, Then, close_fork, ids, io, open_tab, session_key, sides_msg};
 use crate::core::agent;
-use crate::core::agent::side_chats;
-use crate::core::agent::side_chats::{Cmd as ForkCmd, Msg as SidesMsg, Told};
+use crate::core::agent::FORK_ASK;
+use crate::core::agent::{ForkCmd, SidesMsg, Told};
 use crate::core::app::cmd::Cmd;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
@@ -208,7 +208,7 @@ fn the_end_of_its_turn_closes_the_outside_question_of_a_fork() {
     let key = fork_tab(&mut app);
     let choices = vec![("allow".to_string(), "Allow".to_string())];
     step::run(&mut app, |app, cmds| {
-        let (title, request) = ("Edit /elsewhere/a.md".to_string(), side_chats::FORK_ASK + 1);
+        let (title, request) = ("Edit /elsewhere/a.md".to_string(), FORK_ASK + 1);
         super::outside_asked(app, cmds, key.clone(), request, title, choices)
     });
     let asking = |app: &App| {

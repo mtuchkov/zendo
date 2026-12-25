@@ -5,8 +5,10 @@
 use super::probe::{chat_app, long_app};
 use super::tests::{Op, assert_same, message, op, reference, reference_from};
 use super::{App, Focus, Item, Rect, Theme, thread_after};
-use crate::core::agent::transcript::{Msg, laid, update};
-use crate::core::agent::{hold, terms_io};
+use crate::core::agent::TranscriptMsg as Msg;
+use crate::core::agent::transcript_update as update;
+use crate::core::agent::{HoldMsg, TermNews};
+use crate::core::agent::{around, settles};
 use crate::core::app::new::tests::{agent_in, state_in};
 use crate::core::app::query;
 use crate::core::app::{
@@ -69,7 +71,7 @@ fn from_row(mut rows: Rows, start: usize) -> Rows {
 
 /// The model settles the rows that `rows` gives for its count of rows, until none moves.
 fn settle_model(app: &mut App, key: &str, h: usize, rows: impl Fn(usize) -> Range<usize>) {
-    for _ in 0..laid::settles(h) {
+    for _ in 0..settles(h) {
         let laid = query::agent(app).threads()[key].laid();
         let (moves, range) = (laid.moves(), rows(laid.rows()));
         update(
@@ -329,7 +331,7 @@ fn chat_state(app: &App) -> String {
     let (view, th) = (query::agent(app).view(), &query::agent(app).threads()[&k]);
     let rows = view.rows(query::agent(app).threads()).drawn();
     let start = view.start_rows(&rows, H, view.transcript().on());
-    let texts: Vec<Option<String>> = laid::around(start, H).map(|r| rows.text(r)).collect();
+    let texts: Vec<Option<String>> = around(start, H).map(|r| rows.text(r)).collect();
     format!(
         "{:?} {:?} {:?} {texts:?} {} {}",
         th.laid(),
@@ -532,7 +534,7 @@ fn the_session_view_that_waits_shows_the_rows_of_its_items() {
     let th = agent_in(&mut app).threads_mut().entry_in_test(&k);
     (0..40).for_each(|i| th.push(Item::User(format!("message {i}")), at.instant));
     step::update(&mut app, app::Msg::Tick, at);
-    let start = hold::Msg::Start {
+    let start = HoldMsg::Start {
         n: query::state(&app).session,
         at: at.instant,
     };
@@ -576,7 +578,7 @@ fn the_session_view_that_waits_shows_the_status_of_the_turn() {
     (0..5).for_each(|i| th.push(Item::User(format!("message {i}")), at.instant));
     th.busy = Some(at.instant);
     step::update(&mut app, app::Msg::Tick, at);
-    let start = hold::Msg::Start {
+    let start = HoldMsg::Start {
         n: query::state(&app).session,
         at: at.instant,
     };
@@ -690,10 +692,7 @@ fn running_turn_app() -> (App, At, String) {
         facts: vec![Some(fact)],
         ..Default::default()
     };
-    agent_in(&mut app).update(
-        core_agent::Msg::from(terms_io::News::Terms(Box::new(news))),
-        at,
-    );
+    agent_in(&mut app).update(core_agent::Msg::from(TermNews::Terms(Box::new(news))), at);
     step::update(&mut app, app::Msg::Tick, at);
     (app, at, k)
 }
@@ -795,10 +794,7 @@ fn a_copy_of_the_agent_line_has_the_name_of_its_key() {
         facts: vec![Some(fact)],
         ..Default::default()
     };
-    agent_in(&mut app).update(
-        core_agent::Msg::from(terms_io::News::Terms(Box::new(news))),
-        at,
-    );
+    agent_in(&mut app).update(core_agent::Msg::from(TermNews::Terms(Box::new(news))), at);
     step::update(&mut app, app::Msg::Tick, at);
     let view = |app: &mut App, msg| drop(agent_in(app).update(core_agent::Msg::View(msg), at));
     view(&mut app, ViewMsg::Focus(true));
@@ -867,7 +863,7 @@ fn the_session_view_that_waits_colors_its_code() {
         at.instant,
     );
     step::update(&mut app, app::Msg::Tick, at);
-    let start = hold::Msg::Start {
+    let start = HoldMsg::Start {
         n: query::state(&app).session,
         at: at.instant,
     };

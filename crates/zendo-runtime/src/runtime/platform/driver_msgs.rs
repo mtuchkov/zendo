@@ -2,7 +2,6 @@
 //! send them; and the world of a test: what a real run takes from the config, the machine or the
 //! saved state (S12 step 3). A test changes the model only through these and the steps.
 use super::Driver;
-use crate::core::agent::{background, transcript};
 use crate::core::app::query;
 use crate::core::app::{ComposerMsg, fit, side_info};
 use crate::core::docs::editor::read;
@@ -15,6 +14,8 @@ use crate::text::decor::Decor;
 use ratatui::layout::Rect;
 use std::path::PathBuf;
 use std::sync::Mutex;
+use zendo_core::core::agent::BgMsg;
+use zendo_core::core::agent::TranscriptMsg;
 
 impl Driver {
     /// A step of a test with no key for the docs group: the message of one of its children,
@@ -113,7 +114,7 @@ impl Driver {
 
     /// A message of the background processes, which the root gives to them as the runtime tells
     /// it (COMP-5): the driver names no function of the core for it.
-    pub fn bg_msg(&mut self, msg: background::Msg) {
+    pub fn bg_msg(&mut self, msg: BgMsg) {
         self.send(app::Msg::leaving(msg));
     }
 
@@ -124,7 +125,7 @@ impl Driver {
     }
 
     /// A message of the transcripts.
-    pub fn transcript(&mut self, msg: transcript::Msg) {
+    pub fn transcript(&mut self, msg: TranscriptMsg) {
         self.agent_msg(agent::Msg::Transcript(msg));
     }
 

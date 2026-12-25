@@ -2,7 +2,8 @@
 //! ADR 0016): zendo finds them in its own process tree, shows them, stops one, and asks at quit.
 use super::{App, Commands, Duration, Instant, Item, SESSIONS, Sub, session_key};
 use crate::core::agent;
-use crate::core::agent::transcript::{self, Thread};
+use crate::core::agent::Thread;
+use crate::core::agent::TranscriptMsg;
 use crate::core::app::leaving_group;
 use crate::core::app::{events, leaving, side_info};
 use crate::core::shared::session::TERMINALS;
@@ -74,7 +75,7 @@ pub(super) fn place(app: &mut App, cmds: &mut Commands, groups: Vec<(u32, Instan
 
 /// A line of the background processes in the chat of the thread `key` (BG-7, BG-8).
 pub(super) fn info(app: &mut App, cmds: &mut Commands, key: String, text: String) {
-    let item = transcript::Msg::Item {
+    let item = TranscriptMsg::Item {
         key,
         item: Item::Info(text),
     };

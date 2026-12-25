@@ -1,7 +1,7 @@
 //! The chip window of the chat input at the root: its messages with the commands of the runtime,
 //! and its keys (CLAUDE-48 to CLAUDE-65). The chat tools under the input are in `tools`.
 use super::{ALL_KEY, App, Commands, KeyCode, KeyEvent, NEW_KEY, Pass, Path, PathBuf, SESSIONS};
-use crate::core::agent::chat_input::composer::window;
+use crate::core::agent::WindowMsg;
 use crate::core::app::{events, info, side_info};
 use crate::core::{agent, app, ui};
 
@@ -12,7 +12,7 @@ pub(in crate::core) fn chip_msg(
     app: &mut App,
     cmds: &mut Commands,
     session: usize,
-    msg: window::Msg,
+    msg: WindowMsg,
 ) {
     events::agent_msg(app, cmds, agent::Msg::window(session, msg));
 }
@@ -20,7 +20,7 @@ pub(in crate::core) fn chip_msg(
 /// The keys while the chip window is open: the scroll keys and `esc`; the others do nothing. A
 /// page is the rows of the window (CLAUDE-50, CLAUDE-51).
 pub(in crate::core) fn key_chip_view(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
-    use crate::core::agent::chat_input::composer::window::Msg;
+    use crate::core::agent::WindowMsg as Msg;
     use crate::core::app::ChipMove;
     use crate::keys::ChipAct;
     let page = chip_view_cells(app).1.max(1) as isize;
@@ -47,7 +47,7 @@ pub(in crate::core) fn scroll_chip_view(app: &mut App, cmds: &mut Commands, by: 
         app,
         cmds,
         side_info::input_slot(app),
-        window::Msg::Scroll { by, width },
+        WindowMsg::Scroll { by, width },
     );
 }
 

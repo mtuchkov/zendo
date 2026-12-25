@@ -3,7 +3,7 @@
 //! terminal (COMP-3, COMP-5, FILES-106, FILES-107).
 use super::{App, Commands, KeyCode, KeyEvent, Pointed, Target};
 use crate::core::agent;
-use crate::core::agent::terms_io;
+use crate::core::agent::TermMsg;
 use crate::core::app::{events, info};
 use crate::core::machine::watch_limit::{Answer, Msg as LimitMsg, Out as LimitOut};
 
@@ -23,7 +23,7 @@ pub(in crate::core) fn watch_limit_msg(app: &mut App, cmds: &mut Commands, msg: 
                 format!("all terminals run a command; to raise the limit, run: {command}"),
             ),
             LimitOut::Type(command) => {
-                let put = terms_io::Msg::Put {
+                let put = TermMsg::Put {
                     command,
                     run: false,
                 };

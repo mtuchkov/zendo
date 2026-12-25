@@ -3,7 +3,7 @@ use super::{
     ALL_KEY, App, Attachment, Commands, Focus, NEW_KEY, Pass, Path, PathBuf, Question, SESSIONS,
     TabMsg,
 };
-use crate::core::agent::terms_io;
+use crate::core::agent::TermMsg;
 use crate::core::app::chip_keys::tools;
 use crate::core::app::{
     ViewMsg, cli, docs_calls, events, field_keys, files, files_apply, find, float, info, library,
@@ -81,7 +81,7 @@ pub fn open_panel(app: &mut App, cmds: &mut Commands) {
 pub fn switch_session(app: &mut App, cmds: &mut Commands, n: usize) {
     // The place in the document of the session that the user leaves (FILES-54).
     find::track_recent(app, cmds);
-    events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Pane(None)));
+    events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::Pane(None)));
     app.state.session = n % SESSIONS;
     steps::drop_step_read(app, cmds);
     // The checkout of the session and its last document can be new or gone: the look tells,

@@ -3,7 +3,7 @@
 //! and the model of the chat view holds them; the view colors them and fills their places at the
 //! draw (VIEW-1, VIEW-8, KEYMAP-11).
 use super::{ALL_KEY, App, Pass, SESSIONS, info};
-use crate::core::agent::transcript::lay::after;
+use crate::core::agent::lay;
 use crate::keys::Pane;
 use crate::text::ink;
 use crate::text::ink::Row;
@@ -19,11 +19,11 @@ pub(in crate::core) fn thread_after(app: &App, pass: Pass, w: usize) -> Vec<Row>
         .get(&key)
         .filter(|th| !th.items.is_empty() || th.busy.is_some())
     {
-        Some(th) => after::status(th, w, app.now.instant)
+        Some(th) => lay::status(th, w, app.now.instant)
             .into_iter()
-            .chain(after::queue(th, w))
+            .chain(lay::queue(th, w))
             .collect(),
-        None => after::said(&empty_thread(app, &info::scope(app, pass)), w),
+        None => lay::said(&empty_thread(app, &info::scope(app, pass)), w),
     };
     out.extend(session_row(app));
     out
@@ -34,9 +34,9 @@ pub(in crate::core) fn thread_after(app: &App, pass: Pass, w: usize) -> Vec<Row>
 pub(in crate::core) fn transcript_after(app: &App, pass: Pass, w: usize) -> Vec<Row> {
     let mut rows = thread_after(app, pass, w);
     if let Some(down) = app.agent.agent_down() {
-        rows.extend(after::down(&down, w));
+        rows.extend(lay::down(&down, w));
     } else if app.agent.agent_starts() {
-        rows.push(after::starting(
+        rows.push(lay::starting(
             &short_agent(&app.cfg.agent),
             app.docs.last_edit_in(pass),
         ));
@@ -64,7 +64,7 @@ pub(in crate::core) fn key_names(app: &App, rows: &[Row]) -> Vec<(&'static str, 
 fn session_row(app: &App) -> Option<Row> {
     let state = app.agent.slot_state(app.state.session.min(SESSIONS - 1))?;
     let key = app.keys.key(Pane::Chat, "handoff").map(|_| "handoff");
-    Some(after::session(
+    Some(lay::session(
         &info::names(app).cli,
         state,
         app.agent.born(),

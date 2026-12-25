@@ -1,6 +1,7 @@
 //! Visits, delta and recaps through the app, with the mock agent and no terminal.
 
 use crate::common;
+use zendo::core::agent::{JobsMsg, RecapsMsg};
 
 use common::until;
 use ratatui::backend::TestBackend;
@@ -15,8 +16,7 @@ use zendo::core::docs::{PlainMsg, WorkPlain};
 use zendo::keys;
 
 use zendo::core::agent;
-use zendo::core::agent::reviews::Reviews;
-use zendo::core::agent::{jobs, recaps};
+use zendo::core::agent::Reviews;
 use zendo::core::docs::editor;
 use zendo::docs::delta;
 use zendo::runtime::platform::Driver as App;
@@ -164,7 +164,7 @@ async fn recaps_on_request_and_when_idle() {
     )
     .unwrap();
     a.reload();
-    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input)));
+    a.agent_msg(agent::Msg::Jobs(JobsMsg::Recaps(RecapsMsg::Input)));
     a.pass(Duration::from_secs(120));
     until(&mut a, "the automatic recap", |a| {
         query::state(a).files[REL]
@@ -196,7 +196,7 @@ async fn no_auto_recap_while_the_user_is_active() {
     })
     .await;
     interact(&mut a, ENGAGED);
-    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input)));
+    a.agent_msg(agent::Msg::Jobs(JobsMsg::Recaps(RecapsMsg::Input)));
     // A recap starts in the step of a tick: the test counts the steps.
     for _ in 0..10 {
         a.tick();
@@ -227,7 +227,7 @@ async fn auto_recap_off_keeps_the_recap_on_request() {
     )
     .unwrap();
     a.reload();
-    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input)));
+    a.agent_msg(agent::Msg::Jobs(JobsMsg::Recaps(RecapsMsg::Input)));
     a.pass(Duration::from_secs(120));
     // A recap starts in the step of a tick, and the commands of each step are done at once: the
     // test counts the steps.

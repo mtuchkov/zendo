@@ -1,6 +1,6 @@
 //! Which commands keep their order among the commands of their kind.
 use super::{Cmd, SafeCmd};
-use crate::core::agent::chat_input;
+use crate::core::agent::ChatCmd;
 use crate::core::docs::link_open;
 use crate::core::screen::{look, rekey};
 use crate::core::{agent, docs};
@@ -29,12 +29,12 @@ impl Cmd {
             Cmd::Docs(docs::Cmd::Editor(_))
             | Cmd::Read { .. }
             | Cmd::Agent(agent::Cmd::Jobs(_))
-            | Cmd::Agent(agent::Cmd::ChatInput(chat_input::Cmd::OpenChip { .. }))
+            | Cmd::Agent(agent::Cmd::ChatInput(ChatCmd::OpenChip { .. }))
             | Cmd::Docs(docs::Cmd::Tabs { .. }) => false,
             Cmd::Docs(docs::Cmd::Find(_))
             | Cmd::Highlight(_)
             | Cmd::Docs(docs::Cmd::Work(_))
-            | Cmd::Agent(agent::Cmd::ChatInput(chat_input::Cmd::ListFiles { .. }))
+            | Cmd::Agent(agent::Cmd::ChatInput(ChatCmd::ListFiles { .. }))
             | Cmd::Syntax { .. }
             | Cmd::Agent(agent::Cmd::Forks(_))
             | Cmd::Base(_) => false,
@@ -69,7 +69,7 @@ impl Cmd {
             } => false,
             // The text of a paste comes before the keys after it are done with.
             Cmd::ReadClipboard { .. }
-            | Cmd::Agent(agent::Cmd::ChatInput(chat_input::Cmd::DroppedFiles { .. })) => true,
+            | Cmd::Agent(agent::Cmd::ChatInput(ChatCmd::DroppedFiles { .. })) => true,
             // The read of `project-structure.toml` comes in its order; a walk of a large repository or
             // git must not hold a write (ADR 0009).
             Cmd::Docs(cmd @ docs::Cmd::Tree(_)) => cmd.structure_read(),

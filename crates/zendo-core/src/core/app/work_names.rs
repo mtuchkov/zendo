@@ -1,10 +1,11 @@
 //! The names of the agent sessions, joined with the app: the parent of the names component
-//! (`crate::core::agent::names`) asks the agent or its API, and keeps the names in the state of the
+//! (`names`) asks the agent or its API, and keeps the names in the state of the
 //! repository (COMP-7, NAMES-3).
 use super::{App, Instant};
 use crate::core::agent;
-use crate::core::agent::names::{Msg as NamesMsg, NAME_PROMPT, Out as NamesOut, conversation};
-use crate::core::agent::transcript;
+use crate::core::agent::TranscriptMsg;
+use crate::core::agent::{NAME_PROMPT, conversation};
+use crate::core::agent::{NamesMsg, NamesOut};
 use crate::core::app::{Commands, SESSIONS, cmd, events, session_key};
 
 /// The name of agent session `n`, if its Claude session has one (NAMES-3).
@@ -39,7 +40,7 @@ pub(in crate::core) fn claude_session_started(
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Transcript(transcript::Msg::Started { key, id, clear }),
+        agent::Msg::Transcript(TranscriptMsg::Started { key, id, clear }),
     );
 }
 

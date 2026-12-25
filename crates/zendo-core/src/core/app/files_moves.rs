@@ -1,7 +1,7 @@
 //! The moves and the deletes of files: what follows the new path of a file, what goes with a
 //! deleted one, and a move that the model takes back.
 use super::docs_msg;
-use crate::core::agent::{titles, transcript};
+use crate::core::agent::{TitlesMsg, TranscriptMsg};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::{
     App, Cmd, Commands, FileOp, Path, PathBuf, SafeCmd, cmd, conflict, events, find, info, library,
@@ -27,7 +27,7 @@ pub(in crate::core) fn note_placed(app: &mut App, cmds: &mut Commands, asked: &P
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Titles(titles::Msg::Moved {
+        agent::Msg::Titles(TitlesMsg::Moved {
             old: asked.to_path_buf(),
             new: at.to_path_buf(),
         }),
@@ -101,7 +101,7 @@ pub(in crate::core) fn file_deleted(app: &mut App, cmds: &mut Commands, key: Str
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Transcript(transcript::Msg::Remove(key.clone())),
+        agent::Msg::Transcript(TranscriptMsg::Remove(key.clone())),
     );
     info::scan_tree(app, cmds);
     info::flash(app, format!("deleted {key}"));
@@ -120,7 +120,7 @@ pub(in crate::core) fn file_moved(
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Titles(titles::Msg::Moved {
+        agent::Msg::Titles(TitlesMsg::Moved {
             old: old.to_path_buf(),
             new: target.to_path_buf(),
         }),
@@ -156,7 +156,7 @@ fn keys_moved(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Transcript(transcript::Msg::Rename { old: ok, new: nk }),
+        agent::Msg::Transcript(TranscriptMsg::Rename { old: ok, new: nk }),
     );
 }
 
@@ -234,7 +234,7 @@ fn take_back(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Titles(titles::Msg::Moved {
+        agent::Msg::Titles(TitlesMsg::Moved {
             old: target.to_path_buf(),
             new: old.to_path_buf(),
         }),

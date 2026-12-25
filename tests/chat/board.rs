@@ -12,7 +12,9 @@ use std::{env, fs, process, thread};
 use tokio::time;
 use zendo::board::Journal;
 use zendo::board::tools::{Ctx, call};
-use zendo::core::agent::{board_link, side_chats, transcript};
+use zendo::core::agent::BoardCmd;
+use zendo::core::agent::BoardMsg;
+use zendo::core::agent::{SidesMsg, TranscriptMsg};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Item, new};
 use zendo::core::docs::editor;
@@ -238,7 +240,7 @@ async fn all_skips_sessions_without_an_agent() {
     let root = repo("board-all", &[("README.txt", "x\n")]);
     let dir = board_dir("all");
     let mut a = app_on(&root, &dir);
-    a.transcript(transcript::Msg::Session {
+    a.transcript(TranscriptMsg::Session {
         key: session_key(2),
         id: "s2".into(),
         resumed: false,
@@ -380,7 +382,7 @@ async fn a_message_reaches_claude_code() {
             ..Default::default()
         },
     );
-    a.transcript(transcript::Msg::Session {
+    a.transcript(TranscriptMsg::Session {
         key: session_key(0),
         id: "s1".into(),
         resumed: false,
@@ -542,7 +544,7 @@ async fn the_fuse_holds_a_chain_until_the_user_asks() {
     let mut a = app_without_names(&root, &dir);
     a.open_panel();
     let fork = ids::fork(0, 0);
-    a.agent_msg(agent::Msg::Sides(side_chats::Msg::OpenFork {
+    a.agent_msg(agent::Msg::Sides(SidesMsg::OpenFork {
         session: 0,
         id: fork,
         show: false,
@@ -684,7 +686,7 @@ async fn delivery_goes_on_after_a_compaction() {
     let root = repo("board-compact", &[("README.txt", "x\n")]);
     let dir = board_dir("compact");
     let mut a = app_on(&root, &dir);
-    a.transcript(transcript::Msg::Session {
+    a.transcript(TranscriptMsg::Session {
         key: session_key(2),
         id: "s2".into(),
         resumed: false,
@@ -737,7 +739,7 @@ async fn a_post_survives_a_restart() {
             query::agent(x[0]).board().state().live_posts().count() == 2 && has_beat(&dir)
         })
         .await;
-        a.agent_msg(agent::Msg::Board(board_link::Msg::Quit));
+        a.agent_msg(agent::Msg::Board(BoardMsg::Quit));
         assert!(
             !has_beat(&dir),
             "the quit removes the heartbeat of this process"
@@ -814,7 +816,7 @@ fn has_beat(dir: &Path) -> bool {
 }
 
 /// The commands of the board among the commands of a step of the root.
-fn board_commands(cmds: &[app::Cmd]) -> Vec<&board_link::Cmd> {
+fn board_commands(cmds: &[app::Cmd]) -> Vec<&BoardCmd> {
     cmds.iter()
         .filter_map(|cmd| {
             if let app::Cmd::Agent(agent::Cmd::Board(board)) = cmd {
@@ -828,7 +830,7 @@ fn board_commands(cmds: &[app::Cmd]) -> Vec<&board_link::Cmd> {
 
 /// One step of the root with the message `msg` of the board link, and the step of the timer after
 /// it, which runs the steps that follow the state.
-fn board_step(core: &mut app::App, msg: board_link::Msg) -> Vec<app::Cmd> {
+fn board_step(core: &mut app::App, msg: BoardMsg) -> Vec<app::Cmd> {
     use zendo::core::app::{Msg, step::update};
     let mut cmds = update(core, Msg::agent(msg), clock::now());
     cmds.extend(update(core, Msg::Tick, clock::now()));
@@ -841,8 +843,8 @@ fn board_step(core: &mut app::App, msg: board_link::Msg) -> Vec<app::Cmd> {
 // link is in the tree, and the model keeps no place in the journal: the journal worker does.
 #[test]
 fn the_board_hears_and_asks_through_the_agent_group() {
-    use zendo::core::agent::board_link::BoardAsk;
-    use zendo::core::agent::board_link::Msg as Link;
+    use zendo::core::agent::BoardAsk;
+    use zendo::core::agent::BoardMsg as Link;
     use zendo::core::app::Machine;
     let machine = Machine {
         board: Some((PathBuf::from("/board"), "repo".into())),

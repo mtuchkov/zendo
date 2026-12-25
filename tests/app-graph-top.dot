@@ -93,7 +93,7 @@ digraph app_top {
   "core/agent" -> "core/hold" [label="5"];
   "core/agent" -> "core/images" [label="7"];
   "core/agent" -> "core/jobs" [label="10"];
-  "core/agent" -> "core/link" [label="15"];
+  "core/agent" -> "core/link" [label="16"];
   "core/agent" -> "core/names" [label="6"];
   "core/agent" -> "core/root" [label="6"];
   "core/agent" -> "core/shared" [label="43"];
@@ -116,7 +116,7 @@ digraph app_top {
   "core/codenav" -> "core/occ" [label="3"];
   "core/codenav" -> "core/shared" [label="19"];
   "core/codenav" -> "text" [label="1"];
-  "core/composer" -> "core/shared" [label="34"];
+  "core/composer" -> "core/shared" [label="32"];
   "core/composer" -> "keys" [label="3"];
   "core/composer" -> "text" [label="4"];
   "core/conflicts" -> "core/shared" [label="8"];
@@ -206,7 +206,7 @@ digraph app_top {
   "core/root" -> "core/recaps" [label="6"];
   "core/root" -> "core/rekey" [label="21"];
   "core/root" -> "core/reviews" [label="4"];
-  "core/root" -> "core/shared" [label="560"];
+  "core/root" -> "core/shared" [label="561"];
   "core/root" -> "core/side" [label="9"];
   "core/root" -> "core/side_chats" [label="14"];
   "core/root" -> "core/status" [label="12"];
@@ -214,7 +214,7 @@ digraph app_top {
   "core/root" -> "core/tabs" [label="9"];
   "core/root" -> "core/terms_io" [label="15"];
   "core/root" -> "core/tips" [label="12"];
-  "core/root" -> "core/titles" [label="7"];
+  "core/root" -> "core/titles" [label="6"];
   "core/root" -> "core/transcript" [label="57"];
   "core/root" -> "core/tree" [label="11"];
   "core/root" -> "core/version" [label="11"];

@@ -4,11 +4,11 @@
 //! not wait (S72-4).
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, OnceLock};
+use zendo_core::core::agent::LinkCmd;
 
 use tokio::sync::Notify;
 
 use crate::core::agent as core_agent;
-use crate::core::agent::link;
 use crate::core::app::Cmd;
 use crate::core::shared::agent::Cmd as AgentCmd;
 use crate::runtime::platform::writer::Writer;
@@ -106,7 +106,7 @@ impl AgentGate {
 /// The command for the agent that `command` of the link holds (ADR 0010).
 fn for_agent(command: &Cmd) -> Option<&AgentCmd> {
     match command {
-        Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(cmd))) => Some(cmd),
+        Cmd::Agent(core_agent::Cmd::Link(LinkCmd::Agent(cmd))) => Some(cmd),
         _ => None,
     }
 }

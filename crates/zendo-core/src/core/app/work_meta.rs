@@ -1,10 +1,11 @@
 //! The title and front matter that the agent adds when a file has none, joined with the app: the
-//! parent of the metadata component (`crate::core::agent::meta`) reads the file, asks the agent and
+//! parent of the metadata component (`meta`) reads the file, asks the agent and
 //! writes the text (COMP-7).
 use super::{App, Cmd, RECAP_PREFIX, RecapJob};
 use crate::core::agent;
-use crate::core::agent::jobs;
-use crate::core::agent::meta::{Meta, Msg as MetaMsg, needs, prompt};
+use crate::core::agent::JobsMsg;
+use crate::core::agent::MetaMsg;
+use crate::core::agent::{Meta, meta_needs as needs, meta_prompt as prompt};
 use crate::core::app::{Commands, events, files, info};
 use crate::text::fnv;
 use std::path::Path;
@@ -50,7 +51,7 @@ pub(in crate::core) fn ask_for_meta(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Meta(MetaMsg::Ask(rel))),
+        agent::Msg::Jobs(JobsMsg::Meta(MetaMsg::Ask(rel))),
     );
 }
 
@@ -82,7 +83,7 @@ pub(in crate::core) fn ask_meta(app: &mut App, cmds: &mut Commands, rel: String)
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Start {
+        agent::Msg::Jobs(JobsMsg::Start {
             key: key.clone(),
             job: Box::new(RecapJob {
                 rel,
@@ -131,7 +132,7 @@ pub(in crate::core) fn meta_done(
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Meta(MetaMsg::Done {
+        agent::Msg::Jobs(JobsMsg::Meta(MetaMsg::Done {
             rel,
             meta,
             now,

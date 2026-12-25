@@ -1,4 +1,5 @@
 use super::{Cmd, SafeCmd};
+use crate::core::agent::LogCmd;
 use crate::core::docs::large::Cmd as LargeCmd;
 use crate::core::screen::rekey::{Cmd as RekeyCmd, KeyTarget};
 use crate::core::shared::agent::api::Api;
@@ -220,12 +221,11 @@ fn only_the_follow_of_a_note_keeps_its_order_among_the_safe_commands() {
 // signals of a quit do.
 #[test]
 fn a_copy_is_out_of_the_lane_and_the_log_of_the_start_is_in_it() {
-    use crate::core::agent::agent_log;
     use crate::core::app::leaving_group;
     use crate::core::screen::copies;
     assert!(!Cmd::Copies(copies::Cmd::Copy("word".into())).in_order());
     assert!(
-        Cmd::Leaving(leaving_group::Cmd::Log(agent_log::Cmd::Append(vec![
+        Cmd::Leaving(leaving_group::Cmd::Log(LogCmd::Append(vec![
             "zendo: trusted".into()
         ])))
         .in_order()

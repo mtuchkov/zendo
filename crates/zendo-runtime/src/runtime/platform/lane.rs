@@ -3,19 +3,18 @@
 //! the exit, and when one of them holds the thread, a thread of its own does the commands behind
 //! it. A command that changes something and still runs at the limit is given up: its name comes
 //! back for the message of the exit, and a file written in place keeps its backup (FAIL-7).
-use std::collections::VecDeque;
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, mpsc};
-use std::thread::{Builder, JoinHandle};
-use std::time::{Duration, Instant};
-
-use crate::core::agent::chat_input;
 use crate::core::app::{Cmd, Own, SafeCmd};
 use crate::core::docs::{library, tree};
 use crate::core::screen::rekey;
 use crate::core::{agent, docs};
 use crate::runtime::platform::writer;
+use std::collections::VecDeque;
 use std::path::PathBuf;
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, mpsc};
 use std::thread;
+use std::thread::{Builder, JoinHandle};
+use std::time::{Duration, Instant};
+use zendo_core::core::agent::ChatCmd;
 
 /// Does one command and sends its answer.
 type Work = Arc<dyn Fn(Cmd) + Send + Sync>;
@@ -31,7 +30,7 @@ pub(in crate::runtime) fn change_of(command: &Cmd) -> Option<&'static str> {
         | Cmd::LoadState { .. }
         | Cmd::Docs(docs::Cmd::Tree(tree::Cmd::LoadStructure { .. }))
         | Cmd::ReadClipboard { .. }
-        | Cmd::Agent(agent::Cmd::ChatInput(chat_input::Cmd::DroppedFiles { .. })) => {
+        | Cmd::Agent(agent::Cmd::ChatInput(ChatCmd::DroppedFiles { .. })) => {
             return None;
         }
         Cmd::Write {

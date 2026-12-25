@@ -3,7 +3,7 @@ use super::{
     App, Commands, Focus, MouseButton, MouseEventKind, Pass, Pointed, PointerMsg, Rect, Region,
     SESSIONS, Selection, TabMsg, Target,
 };
-use crate::core::agent::{jobs, recaps, terms_io};
+use crate::core::agent::{JobsMsg, RecapsMsg, TermMsg};
 use crate::core::app::{
     cmd, delta, events, files_apply, fit, jumps, pointer, read as app_read, selection, steps,
     tasks, terminal_mouse, transcript_mouse, work, write_rows,
@@ -20,7 +20,7 @@ fn input_of_mouse(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input)),
+        agent::Msg::Jobs(JobsMsg::Recaps(RecapsMsg::Input)),
     );
     app.tab_run.update(TabMsg::End);
 }
@@ -236,11 +236,7 @@ fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
         // The wheel over a terminal in the chat pane scrolls through the lines that left it.
         Some(Region::Panel) if app.agent.pane_slot().is_some() => {
             let n = app.agent.pane_slot().unwrap_or_default();
-            events::agent_msg(
-                app,
-                cmds,
-                agent::Msg::Terms(terms_io::Msg::Scroll { n, up }),
-            );
+            events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::Scroll { n, up }));
         }
         Some(Region::Panel) => transcript_mouse::wheel_rows(app, cmds, up, n),
         Some(Region::Delta) => {

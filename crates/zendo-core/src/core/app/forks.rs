@@ -3,8 +3,8 @@
 //! runtime what the disk and git say of their worktrees; the root goes on with the action that
 //! waits for each answer (`pending`, `io`).
 use super::{App, Ask, Commands, Item, Path, PathBuf, Question, SESSIONS, agent, session_key};
-use crate::core::agent::side_chats::Msg as SidesMsg;
-use crate::core::agent::transcript;
+use crate::core::agent::SidesMsg;
+use crate::core::agent::TranscriptMsg;
 use crate::core::agent::{Msg as AgentMsg, Out as AgentOut};
 use crate::core::app::side_chat::{keep_typed, say_in, sides_msg};
 use crate::core::app::side_info::side_session;
@@ -163,7 +163,7 @@ pub(in crate::core) fn restore_forks(app: &mut App, cmds: &mut Commands) {
 pub(in crate::core) fn open_fork_session(app: &mut App, cmds: &mut Commands) {
     let key = info::key(app);
     if fork_id(&key).is_some() && app.state.session(&app.cfg.threads_key(), &key).is_some() {
-        events::agent_msg(app, cmds, AgentMsg::Transcript(transcript::Msg::Open(key)));
+        events::agent_msg(app, cmds, AgentMsg::Transcript(TranscriptMsg::Open(key)));
     }
 }
 

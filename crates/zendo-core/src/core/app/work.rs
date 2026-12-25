@@ -29,8 +29,8 @@ pub use review::{
 pub(in crate::core) use review::{review_hint, review_now, review_text, start_review};
 pub(in crate::core) use title::{title_answered, title_on_close, titles_said};
 
-use crate::core::agent::jobs::RecapJob;
-use crate::core::agent::{jobs, recaps};
+use crate::core::agent::RecapJob;
+use crate::core::agent::{JobsMsg, RecapsMsg};
 use crate::core::app::{
     App, Commands, ComposerMsg, DELTA_QUESTION, Focus, Task, chat, cmd, events, files_apply, fit,
     info, library, side_info, tree,
@@ -357,7 +357,7 @@ fn visit_ended(
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Stir)),
+        agent::Msg::Jobs(JobsMsg::Recaps(RecapsMsg::Stir)),
     );
 }
 

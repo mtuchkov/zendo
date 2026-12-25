@@ -284,8 +284,11 @@ impl Laid {
 mod follow;
 #[path = "laid_memory.rs"]
 mod memory;
-pub use follow::{COUNT_BYTES, around, settles};
-pub use memory::{DROP_ROWS, SPARE_ROWS};
+#[cfg(test)]
+pub use follow::COUNT_BYTES;
+pub use follow::{around, settles};
+#[cfg(test)]
+pub use memory::DROP_ROWS;
 
 #[cfg(test)]
 #[path = "laid_tests.rs"]

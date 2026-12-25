@@ -12,9 +12,8 @@ use serial_test::serial;
 use std::fs;
 use std::path::PathBuf;
 use std::time::Instant;
-use zendo::core::agent::background::Bg;
-use zendo::core::agent::terms_io;
-use zendo::core::agent::{background, transcript};
+use zendo::core::agent::{Bg, BgMsg};
+use zendo::core::agent::{TermMsg, TranscriptMsg};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, info};
 use zendo::core::docs::editor;
@@ -147,7 +146,7 @@ async fn a_claude_code_session_shows_its_background_process() {
         ..common::config(&root)
     })
     .unwrap();
-    a.transcript(transcript::Msg::Session {
+    a.transcript(TranscriptMsg::Session {
         key: session_key(0),
         id: "s1".into(),
         resumed: false,
@@ -159,7 +158,7 @@ async fn a_claude_code_session_shows_its_background_process() {
     for c in "background 6201\r".chars() {
         a.term_write(0, c.to_string().as_bytes());
     }
-    a.agent_msg(agent::Msg::Terms(terms_io::Msg::View(None)));
+    a.agent_msg(agent::Msg::Terms(TermMsg::View(None)));
     scan_until(&mut a, "the process of the session", |a| {
         query::leaving(a).count(&session_key(0)) == 1
     });
@@ -338,7 +337,7 @@ async fn a_process_without_room_shows_as_more() {
         key: key.clone(),
         stopping: None,
     });
-    a.bg_msg(background::Msg::Found(found.into()));
+    a.bg_msg(BgMsg::Found(found.into()));
     let s = draw(&mut a, 200, 30).join("\n");
     let line = s
         .lines()
@@ -370,7 +369,7 @@ async fn the_mark_stays_under_the_pointer() {
         key: key.clone(),
         stopping: None,
     }];
-    a.bg_msg(background::Msg::Found(found.into()));
+    a.bg_msg(BgMsg::Found(found.into()));
     let items = |a: &App| {
         query::agent(a)
             .threads()

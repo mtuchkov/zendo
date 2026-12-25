@@ -3,7 +3,6 @@
 //! changes of a backup. Each function answers with the message of its owner only (COMP-6, ADR
 //! 0043); `perform` wraps it.
 use crate::agent::api;
-use crate::core::agent::link as core_link;
 use crate::core::app::Setting;
 use crate::core::docs::conflicts;
 use crate::core::machine::syntax_ask;
@@ -14,6 +13,7 @@ use crate::runtime::platform::perform::Context;
 use crate::runtime::platform::syntax_load;
 use crate::setup::config::{self, UserConfig};
 use std::path::{Path, PathBuf};
+use zendo_core::core::agent::{LinkCmd, LinkNews};
 
 /// A setting that a button changed, into the file of the config over the `layers` of the run.
 /// The answer is the failure of the message of the root (`ConfigSet`).
@@ -43,8 +43,10 @@ pub(in crate::runtime) fn set_config(
 /// light model answers in the news of the link (COMP-6): the light models on the machine with the
 /// variables of the agents (NAMES-15, REKEY-6, ENV-1), the check of the `claude` login
 /// (NAMES-21), and the answer to one question.
-pub(in crate::runtime) fn link(ask: core_link::Cmd) -> Option<core_link::News> {
-    use crate::core::agent::link::{Cmd as Ask, Find, News, Question};
+pub(in crate::runtime) fn link(ask: LinkCmd) -> Option<LinkNews> {
+    use zendo_core::core::agent::{
+        Find, LinkCmd as Ask, LinkNews as News, LinkQuestion as Question,
+    };
     let news = match ask {
         Ask::StartAgent { .. } | Ask::Agent(_) => return None,
         Ask::FindApi(Find {

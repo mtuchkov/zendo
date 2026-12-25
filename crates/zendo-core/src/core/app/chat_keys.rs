@@ -2,7 +2,8 @@
 use super::{
     App, Cmd, Commands, Focus, KeyEvent, Pass, PasteInto, Question, SESSIONS, agent, fresh, held,
 };
-use crate::core::agent::{chat_input, transcript};
+use crate::core::agent::EditMsg;
+use crate::core::agent::TranscriptMsg;
 use crate::core::app::chip_keys::tools;
 use crate::core::app::forks::io;
 use crate::core::app::{
@@ -130,7 +131,7 @@ fn plain_key(app: &mut App, cmds: &mut Commands, k: &KeyEvent) {
         Some(a @ (ChatAct::Up | ChatAct::Down)) => chat_input_msg(
             app,
             cmds,
-            chat_input::EditMsg::Move {
+            EditMsg::Move {
                 up: a == ChatAct::Up,
                 width: fit::input_width(app).max(10),
             },
@@ -143,7 +144,7 @@ fn plain_key(app: &mut App, cmds: &mut Commands, k: &KeyEvent) {
                 chat_input_msg(
                     app,
                     cmds,
-                    chat_input::EditMsg::Type {
+                    EditMsg::Type {
                         c,
                         dates: app.machine.dates,
                     },
@@ -158,7 +159,7 @@ pub(in crate::core) fn queue_to_input(app: &mut App, cmds: &mut Commands, key: &
     events::agent_msg(
         app,
         cmds,
-        core_agent::Msg::Transcript(transcript::Msg::TakeQueue(key.to_string())),
+        core_agent::Msg::Transcript(TranscriptMsg::TakeQueue(key.to_string())),
     );
 }
 
@@ -250,7 +251,7 @@ pub(in crate::core) fn new_thread(app: &mut App, cmds: &mut Commands, key: Strin
 
 /// A message of the chat input: the parent gives it the width and the history, and does
 /// the clipboard, the copy, the templates and the send (COMP-3, COMP-7).
-fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: chat_input::EditMsg) {
+fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: EditMsg) {
     use core_agent::{InputOut, Out};
     let session = side_info::input_slot(app);
     let outs = events::agent_update(app, cmds, core_agent::Msg::edit(session, msg));
@@ -300,14 +301,14 @@ fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: chat_input::EditMsg) 
 }
 
 /// An action of `[chat]` on the input, with its width and the history of the session.
-fn input_act(app: &App, act: ChatAct) -> chat_input::EditMsg {
+fn input_act(app: &App, act: ChatAct) -> EditMsg {
     // Only up and down on the edge read the history (HISTORY-5).
     let history = if matches!(act, ChatAct::Up | ChatAct::Down) {
         app.state.history.list(app.state.session.min(SESSIONS - 1))
     } else {
         Vec::new()
     };
-    chat_input::EditMsg::Act {
+    EditMsg::Act {
         act,
         width: fit::input_width(app).max(10),
         history,

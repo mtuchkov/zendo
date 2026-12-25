@@ -3,7 +3,7 @@
 //! the core has no interval and does not poll.
 use super::{App, ChatMsg, Commands, Duration, Instant, PointerMsg, ViewMsg, held};
 use crate::core::agent;
-use crate::core::agent::transcript::lay::after as lay_after;
+use crate::core::agent::lay;
 use crate::core::app::code_nav::{hover, occurrences};
 use crate::core::app::{
     cli, events, files, fit, info, lsp, overlays, pointer, syntax_question, tree, version, work,
@@ -112,7 +112,7 @@ pub(in crate::core) fn after(app: &mut App, cmds: &mut Commands, timer: bool) {
 /// line is laid again then (ACT-2, S81-62).
 fn quiet_at(app: &App) -> Option<Instant> {
     let th = app.agent.threads().get(&info::key(app))?;
-    lay_after::quiet_at(th)
+    lay::quiet_at(th)
         .filter(|at| *at > app.now.instant)
         .map(|at| at + MOMENT)
 }
@@ -121,7 +121,7 @@ fn quiet_at(app: &App) -> Option<Instant> {
 /// room: the line is laid again then (ACT-2, S81-102).
 fn room_at(app: &App) -> Option<Instant> {
     let th = app.agent.threads().get(&info::key(app))?;
-    lay_after::room_ends_at(th, app.now.instant)
+    lay::room_ends_at(th, app.now.instant)
 }
 
 /// The time of the next row of the scroll of the chat transcript to the end, while the chat pane

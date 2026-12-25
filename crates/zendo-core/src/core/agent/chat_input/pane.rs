@@ -90,13 +90,11 @@ pub enum Msg {
 /// What the chat pane tells its parent.
 #[derive(Debug)]
 pub enum Out {
-    /// What the input of slot `session` tells.
+    /// What an input tells, and what an edit of an input tells.
     Input {
-        session: usize,
         out: ComposerOut,
     },
     Edit {
-        session: usize,
         out: EditOut,
     },
     /// A line of the chip window for the status bar.
@@ -142,7 +140,7 @@ fn input_said(session: usize, out: ComposerOut) -> Out {
         | ComposerOut::Context(_)
         | ComposerOut::Attach(_)
         | ComposerOut::Copied(_)
-        | ComposerOut::Took) => Out::Input { session, out },
+        | ComposerOut::Took) => Out::Input { out },
     }
 }
 
@@ -177,10 +175,7 @@ impl ChatPane {
             }
             Msg::Edit { session, msg } => {
                 let outs = chat_input::update(self.composer_mut(session), msg, at);
-                return outs
-                    .into_iter()
-                    .map(|out| Out::Edit { session, out })
-                    .collect();
+                return outs.into_iter().map(|out| Out::Edit { out }).collect();
             }
             Msg::Window { session, msg } => return self.window(session, msg, at),
             Msg::LabelImage { path, name } => self.label_image(&path, &name),

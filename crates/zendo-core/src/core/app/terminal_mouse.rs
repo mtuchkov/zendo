@@ -5,7 +5,7 @@ use super::{
     Selection, Under,
 };
 use crate::core::agent;
-use crate::core::agent::terms_io;
+use crate::core::agent::TermMsg;
 use crate::core::app::{events, pointer, selection};
 
 /// Give the event to the program of the session under the pointer: the terminals decide whether
@@ -17,7 +17,7 @@ pub(in crate::core) fn mouse_to_program(app: &mut App, cmds: &mut Commands, p: &
         .region()
         .filter(|(region, _)| *region == Region::Panel)
         .map(|(_, at)| (at.x, at.y, at.width, at.height));
-    let mouse = terms_io::Msg::Mouse {
+    let mouse = TermMsg::Mouse {
         kind: p.kind,
         mods: p.mods,
         moved: p.moved,
@@ -40,7 +40,7 @@ pub(in crate::core) fn mouse_to_program(app: &mut App, cmds: &mut Commands, p: &
             events::agent_msg(
                 app,
                 cmds,
-                agent::Msg::Terms(terms_io::Msg::Arrows { n, up, lines }),
+                agent::Msg::Terms(TermMsg::Arrows { n, up, lines }),
             );
             true
         }
@@ -57,7 +57,7 @@ pub(in crate::core) fn mouse_cli(app: &mut App, cmds: &mut Commands, n: usize, p
             events::agent_msg(
                 app,
                 cmds,
-                agent::Msg::Terms(terms_io::Msg::Scroll {
+                agent::Msg::Terms(TermMsg::Scroll {
                     n,
                     up: p.kind == MouseEventKind::ScrollUp,
                 }),

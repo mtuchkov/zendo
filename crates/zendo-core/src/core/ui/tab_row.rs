@@ -3,7 +3,7 @@
 use super::{
     App, Cache, Focus, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr,
 };
-use crate::core::agent::transcript::lay::after;
+use crate::core::agent::lay;
 use crate::core::app::note_tabs::colors;
 use crate::core::app::{lsp as app_lsp, note_tabs};
 use crate::core::docs::tabs::whose::Whose;
@@ -173,7 +173,7 @@ fn draw_server(f: &mut Frame, app: &App, now: Instant, t: &Theme, area: Rect) ->
 pub(in crate::core) fn server_text(shows: &Shows, now: Instant, width: u16) -> Option<String> {
     let (whole, short) = match shows {
         Shows::Reading { since, .. } => {
-            let spin = after::spin(now.saturating_duration_since(*since));
+            let spin = lay::spin(now.saturating_duration_since(*since));
             (
                 format!("{spin} {}", shows.text(now)),
                 format!("{spin} {}", shows.short(now))

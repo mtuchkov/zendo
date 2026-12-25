@@ -4,7 +4,7 @@
 //! The kind of the field and the ticket name the task: the tickets of two fields can be equal.
 use super::{Cmd, SafeCmd, Ticket, Why};
 use crate::core::agent;
-use crate::core::agent::chat_input;
+use crate::core::agent::ChatCmd;
 use crate::core::docs::link_open;
 use crate::core::shared::large_doc::Part;
 
@@ -50,10 +50,8 @@ impl Cmd {
             Cmd::LinkOpen(
                 link_open::Cmd::Find { ticket, .. } | link_open::Cmd::Comments { ticket, .. },
             ) => Some((Task::Link, *ticket)),
-            Cmd::Agent(agent::Cmd::ChatInput(chat_input::Cmd::OpenChip {
-                session,
-                ticket,
-                ..
+            Cmd::Agent(agent::Cmd::ChatInput(ChatCmd::OpenChip {
+                session, ticket, ..
             })) => Some((Task::Chip(*session), *ticket)),
             _ => None,
         }

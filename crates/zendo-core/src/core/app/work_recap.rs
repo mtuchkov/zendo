@@ -1,8 +1,8 @@
 //! Recaps: when they run, and what they keep.
 use super::{App, Cmd, Instant, Local, RECAP_PREFIX, Recap, RecapInput, RecapJob, names, title};
 use crate::core::agent;
-use crate::core::agent::jobs;
-use crate::core::agent::recaps::Msg as RecapsMsg;
+use crate::core::agent::JobsMsg;
+use crate::core::agent::RecapsMsg;
 use crate::core::app::{Commands, chat, cmd, events, info, work};
 use crate::core::shared::TitleJob;
 use crate::text::fnv;
@@ -25,7 +25,7 @@ pub fn recap_now(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Recaps(RecapsMsg::Ask {
+        agent::Msg::Jobs(JobsMsg::Recaps(RecapsMsg::Ask {
             rel,
             offline: app.cfg.offline,
         })),
@@ -51,7 +51,7 @@ pub(in crate::core) fn recap_auto_of(app: &mut App, cmds: &mut Commands, counted
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Recaps(RecapsMsg::Auto(candidates))),
+        agent::Msg::Jobs(JobsMsg::Recaps(RecapsMsg::Auto(candidates))),
     );
 }
 
@@ -131,7 +131,7 @@ pub(in crate::core) fn start_recap(
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Start {
+        agent::Msg::Jobs(JobsMsg::Start {
             key: key.clone(),
             job: Box::new(RecapJob {
                 rel: input.rel,

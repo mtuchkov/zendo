@@ -1,6 +1,6 @@
 //! The tasks of the requests with a ticket.
 use super::{Cmd, Task, Ticket, Why};
-use crate::core::agent::chat_input::Cmd as ChatCmd;
+use crate::core::agent::ChatCmd;
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{
@@ -120,7 +120,7 @@ fn chip_window_cancels(app: &mut App) {
     use crate::core::app::Commands;
     let mut cmds = Commands::default();
     let content = "@/repo/a.md".to_string();
-    use crate::core::agent::chat_input::composer::window::Msg as Window;
+    use crate::core::agent::WindowMsg as Window;
     chip_keys::chip_msg(
         app,
         &mut cmds,

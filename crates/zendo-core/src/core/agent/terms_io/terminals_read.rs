@@ -1,7 +1,6 @@
 //! What the terminals give to read: which terminal shows, and the variables of the agents.
 use super::Terminals;
 use crate::core::shared;
-use std::collections::BTreeMap;
 
 impl Terminals {
     /// The terminals with the programs of the run, when it has its own (a test).
@@ -21,13 +20,5 @@ impl Terminals {
     /// The terminal in the chat pane, in place of the transcript.
     pub fn pane_slot(&self) -> Option<usize> {
         self.pane
-    }
-
-    pub fn env(&self) -> &BTreeMap<String, String> {
-        &self.env
-    }
-
-    pub fn shell_env(&self) -> &BTreeMap<String, String> {
-        &self.shell_env
     }
 }

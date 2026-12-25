@@ -7,7 +7,7 @@ use common::{ctrl, draw, key, repo, typ, until};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use zendo::core::agent::hold::HOLD_AGAIN;
+use zendo::core::agent::HOLD_AGAIN;
 use zendo::core::app;
 use zendo::core::app::Msg;
 use zendo::core::app::query;

@@ -2,10 +2,13 @@
 use crate::core::app::SafeCmd;
 use crate::core::app::query;
 use std::path::{Path, PathBuf};
+use zendo_core::core::agent::BgCmd;
+use zendo_core::core::agent::BgMsg;
+use zendo_core::core::agent::LogCmd;
+use zendo_core::core::agent::LogMsg;
 
 use super::{Context, perform};
 use crate::atomic;
-use crate::core::agent::{agent_log, background};
 use crate::core::app::leaving_group;
 use crate::core::app::{
     BaseHash, Cmd, FileOp, Msg, Own, PasteInto, Refusal, Setting, Visible, step,
@@ -411,7 +414,7 @@ fn a_group_that_zendo_may_not_stop_gets_no_signal() {
     // background processes hear the refusal, and the log of the agent has it.
     let dir = folder("stop-refused");
     let context = Context::new(dir.clone());
-    use crate::core::agent::background::{Cmd as BgCmd, Msg as BgMsg};
+    use zendo_core::core::agent::{BgCmd, BgMsg};
     let answers = perform(
         Cmd::Leaving(leaving_group::Cmd::Stop(BgCmd::Stop {
             pgid: 1,
@@ -1551,9 +1554,8 @@ fn a_command_whose_success_tells_nothing_answers_only_its_failure() {
     // COMMAND-8, FAIL-1, FAIL-6, #354: in a repository whose `.zendo` is a file, a line of the log
     // gives one failure that names the log file; in one whose `.zendo` is a folder, it gives no
     // message.
-    use crate::core::agent::agent_log;
     let append = |lines: &[&str]| {
-        Cmd::Leaving(leaving_group::Cmd::Log(agent_log::Cmd::Append(
+        Cmd::Leaving(leaving_group::Cmd::Log(LogCmd::Append(
             lines.iter().map(|line| line.to_string()).collect(),
         )))
     };
@@ -1563,21 +1565,18 @@ fn a_command_whose_success_tells_nothing_answers_only_its_failure() {
     let answers = perform(append(&lines), &Context::new(broken.clone()));
     let log = broken.join(".zendo").join("agent.log");
     assert!(
-        matches!(&answers[..], [Msg::Leaving(leaving_group::Msg::Log(agent_log::Msg::Failed(failure)))] if failure.file == log && !failure.error.is_empty()),
+        matches!(&answers[..], [Msg::Leaving(leaving_group::Msg::Log(LogMsg::Failed(failure)))] if failure.file == log && !failure.error.is_empty()),
         "one failure that names the log file: {answers:?}"
     );
     // ADR 0043: the function of the log answers with the message of the log, with no wrap.
-    let failed = super::logged(&broken, agent_log::Cmd::Append(vec!["zendo: three".into()]));
+    let failed = super::logged(&broken, LogCmd::Append(vec!["zendo: three".into()]));
     assert!(
-        matches!(&failed, Some(agent_log::Msg::Failed(failure)) if failure.file == log),
+        matches!(&failed, Some(LogMsg::Failed(failure)) if failure.file == log),
         "{failed:?}"
     );
     let fine = folder("log-fine");
     fs::create_dir(fine.join(".zendo")).unwrap();
-    let answers = super::logged(
-        &fine,
-        agent_log::Cmd::Append(lines.map(String::from).to_vec()),
-    );
+    let answers = super::logged(&fine, LogCmd::Append(lines.map(String::from).to_vec()));
     assert!(
         answers.is_none(),
         "a line that zendo appends gives no message: {answers:?}"
@@ -1592,7 +1591,7 @@ fn a_command_whose_success_tells_nothing_answers_only_its_failure() {
 fn a_stop_whose_line_of_the_log_fails_tells_the_background_processes() {
     // COMMAND-8, FAIL-1, #354: the log of a stop is a message of the background processes when
     // zendo cannot append it; the group 1 gets no signal (BG-3).
-    use crate::core::agent::background::{Cmd as BgCmd, Msg as BgMsg};
+    use zendo_core::core::agent::{BgCmd, BgMsg};
     let dir = folder("stop-log-broken");
     fs::write(dir.join(".zendo"), "a file in the place of the folder").unwrap();
     let stop = BgCmd::Stop {
@@ -1660,7 +1659,7 @@ fn an_open_of_a_link_answers_the_search_of_the_link() {
 #[test]
 fn a_command_of_the_agent_group_answers_its_child() {
     use crate::core::agent;
-    use crate::core::agent::chat_input::{Cmd as ChatCmd, Msg as ChatMsg, News};
+    use zendo_core::core::agent::{ChatCmd, ChatMsg, ChatNews as News};
     let ask = || ChatCmd::DroppedFiles {
         text: "no file".into(),
     };
@@ -1684,8 +1683,8 @@ fn a_command_of_the_agent_group_answers_its_child() {
 // file that needs a recap there is no input.
 #[test]
 fn the_input_of_a_recap_answers_the_jobs() {
-    use crate::core::agent::jobs::{Cmd as JobsCmd, Msg as JobsMsg};
-    use crate::core::agent::recaps::{Cmd as RecapsCmd, News};
+    use zendo_core::core::agent::{JobsCmd, JobsMsg};
+    use zendo_core::core::agent::{RecapsCmd, RecapsNews as News};
     let dir = folder("recap-input");
     let ask = JobsCmd::Recaps(RecapsCmd::Input {
         candidates: Vec::new(),
@@ -1734,8 +1733,8 @@ const _: fn(docs::Cmd, &Context) -> Vec<docs::News> = super::docs_group;
 const _: fn(&Context, writes::Cmd) -> Vec<writes::News> = super::files::write_note;
 const _: fn(&Context, work::Cmd) -> work::News = super::view::work;
 const _: fn(agent::Cmd, &Context) -> Vec<agent::Msg> = super::agent_group;
-const _: fn(&Path, background::Cmd) -> Vec<background::Msg> = super::background;
-const _: fn(&Path, agent_log::Cmd) -> Option<agent_log::Msg> = super::logged;
+const _: fn(&Path, BgCmd) -> Vec<BgMsg> = super::background;
+const _: fn(&Path, LogCmd) -> Option<LogMsg> = super::logged;
 const _: fn(link_open::Cmd, &Context) -> link_open::News = link_open;
 
 // FONT-34, ADR 0043, COMP-6: a look at the fonts answers the font list with no wrap, and the

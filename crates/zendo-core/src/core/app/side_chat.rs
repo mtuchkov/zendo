@@ -1,11 +1,11 @@
 //! The side chats of the app: open one, fork its thread at its first question, show and close it
 //! (ASIDE-1 to ASIDE-24, ADR 0032). The side chats component keeps the tabs; the root asks the
 //! agent for the forks and moves the questions between the inputs and the threads.
-use super::{
-    App, Commands, Focus, Item, Outgoing, Question, SESSIONS, agent, chips, composer, session_key,
-};
-use crate::core::agent::side_chats::{self, Msg as SidesMsg};
-use crate::core::agent::{Msg as AgentMsg, Out as AgentOut, transcript::Msg as TMsg};
+use super::{App, Commands, Focus, Item, Outgoing, Question, SESSIONS, agent, chips, session_key};
+use crate::core::agent::MOST_TABS;
+use crate::core::agent::SidesMsg;
+use crate::core::agent::shown_chip;
+use crate::core::agent::{Msg as AgentMsg, Out as AgentOut, TranscriptMsg as TMsg};
 use crate::core::app::side_info::{side_session, slot_of_key, thread_key};
 use crate::core::app::{ComposerMsg, chat, events, forks, info};
 use crate::core::shared::agent::{fork_id, is_side, strip_side};
@@ -71,7 +71,7 @@ pub(super) fn open_side(app: &mut App, cmds: &mut Commands, q: Question, scope: 
             app,
             format!(
                 "this agent session has {} side chats: close one first",
-                side_chats::MOST
+                MOST_TABS
             ),
         );
     }
@@ -295,7 +295,7 @@ pub(super) fn side_refused(app: &mut App, cmds: &mut Commands, key: &str, text: 
         .unwrap_or_default();
     // The draft keeps its chips: their contexts and files go with their labels.
     let draft = chat::take_message(app, cmds, slot_of_key(app, key))
-        .map(|(q, chips)| chips::inline(&q, &chips, composer::shown_chip));
+        .map(|(q, chips)| chips::inline(&q, &chips, shown_chip));
     let text_back: Vec<String> = sent
         .into_iter()
         .chain(waiting)

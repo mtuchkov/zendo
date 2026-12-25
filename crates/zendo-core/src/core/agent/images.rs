@@ -83,6 +83,7 @@ impl ImageNames {
     }
 
     /// No image waits for a name in a throwaway session.
+    #[cfg(test)]
     pub fn idle(&self) -> bool {
         self.naming.is_empty()
     }

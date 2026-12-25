@@ -1,6 +1,6 @@
 //! Files: open, reload, write mode, save, and changes on disk.
 use super::{App, Commands, Focus, Mode, PathBuf, Place, SESSIONS};
-use crate::core::agent::titles;
+use crate::core::agent::title_body;
 use crate::core::app::chip_keys::tools;
 use crate::core::app::note_tabs::colors;
 use crate::core::app::{
@@ -139,7 +139,7 @@ pub(in crate::core) fn write_note(app: &mut App, cmds: &mut Commands) {
         None if empty => return,
         None => {
             // Without a title: the first line of the body (FLOAT-17).
-            let first = titles::body_of(&text)
+            let first = title_body(&text)
                 .lines()
                 .next()
                 .unwrap_or("note")

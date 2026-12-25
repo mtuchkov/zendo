@@ -2,7 +2,7 @@
 use super::prompt::prompt_text;
 use super::{ensure_agent, saved_for_question, take_attach, without_session};
 use crate::core::agent;
-use crate::core::agent::transcript;
+use crate::core::agent::TranscriptMsg;
 use crate::core::app::{
     App, Attachment, Commands, Outgoing, PathBuf, Question, ViewMsg, cli, events, forks, fresh,
     info, side_chat, side_info,
@@ -14,11 +14,7 @@ use crate::core::shared::agent::{is_tab, strip_fork, strip_side};
 pub(in crate::core) fn open_session(app: &mut App, cmds: &mut Commands) {
     // A side chat gets its session from a fork at its first question (ASIDE-1).
     let key = side_info::thread_key(app);
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Transcript(transcript::Msg::Open(key)),
-    );
+    events::agent_msg(app, cmds, agent::Msg::Transcript(TranscriptMsg::Open(key)));
 }
 
 /// Ask in the one chat thread. `scope` is what the question is about: a file key, the new
@@ -153,7 +149,7 @@ fn ask_checked(app: &mut App, cmds: &mut Commands, q: Question, scope: &str, fre
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Transcript(transcript::Msg::Ask { key, out }),
+        agent::Msg::Transcript(TranscriptMsg::Ask { key, out }),
     );
 }
 
@@ -203,6 +199,6 @@ pub(in crate::core) fn send_now(
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Transcript(transcript::Msg::Send { key, out, known }),
+        agent::Msg::Transcript(TranscriptMsg::Send { key, out, known }),
     );
 }

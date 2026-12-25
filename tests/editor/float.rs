@@ -10,7 +10,7 @@ use ratatui::layout::Rect;
 use ratatui::style::Color;
 use std::fs;
 use std::path::{Path, PathBuf};
-use zendo::core::agent::link;
+use zendo::core::agent::{LinkMsg, LinkNews};
 use zendo::core::app::query;
 use zendo::core::app::{At, Focus, Mode, NEW_KEY, fit, info, input, overlays};
 use zendo::core::docs::editor;
@@ -779,7 +779,7 @@ async fn closing_the_float_starts_the_agent_for_its_title() {
     let mut a = app(&root);
     alt(&mut a, 'n');
     typ(&mut a, "Only one line.");
-    a.agent_msg(agent::Msg::Link(link::Msg::Down("gone".into())));
+    a.agent_msg(agent::Msg::Link(LinkMsg::Down("gone".into())));
     key(&mut a, KeyCode::Esc);
     assert!(
         query::agent(&a).agent_running(),
@@ -802,7 +802,7 @@ async fn the_api_titles_the_note_after_three_lines() {
     let root = repo("float-title-api", &files());
     let mut a = app(&root);
     let cli = title_api(&root, "Kinds of tea");
-    a.agent_msg(agent::Msg::from(link::News::ApiChecked(Some(
+    a.agent_msg(agent::Msg::from(LinkNews::ApiChecked(Some(
         cli.api("haiku"),
     ))));
     alt(&mut a, 'n');
@@ -835,7 +835,7 @@ async fn closing_the_float_titles_the_note_through_the_api() {
     let root = repo("float-title-close-api", &files());
     let mut a = app(&root);
     let cli = title_api(&root, "Single sentence");
-    a.agent_msg(agent::Msg::from(link::News::ApiChecked(Some(
+    a.agent_msg(agent::Msg::from(LinkNews::ApiChecked(Some(
         cli.api("haiku"),
     ))));
     alt(&mut a, 'n');
@@ -1313,7 +1313,7 @@ async fn a_broken_strict_setting_names_no_note() {
         let root = repo(&format!("float-title-off-{off}"), &files());
         let mut a = app_with_off(&root, off);
         let cli = title_api(&root, "Leaked");
-        a.agent_msg(agent::Msg::from(link::News::ApiChecked(Some(
+        a.agent_msg(agent::Msg::from(LinkNews::ApiChecked(Some(
             cli.api("haiku"),
         ))));
         alt(&mut a, 'n');

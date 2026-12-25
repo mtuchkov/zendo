@@ -6,14 +6,14 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use zendo_core::core::agent::LinkCmd;
+use zendo_core::core::agent::TermNews;
 
 use tokio::sync::Notify;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 use super::sink::Sink;
 use crate::agent::AgentHandle;
-use crate::core::agent::terms_io::TermCmd;
-use crate::core::agent::{link, terms_io};
 use crate::core::app::{Cmd, Msg, SafeCmd};
 use crate::core::codenav;
 use crate::core::codenav::LspCmd;
@@ -35,6 +35,7 @@ use crate::session::{Resume, Sessions};
 use crate::text::terminal::shell as shell_slot;
 use crate::{agent as crate_agent, telemetry};
 use std::{fs, io};
+use zendo_core::core::agent::TermCmd;
 
 pub struct Services {
     /// The queue of the loop: a service sends into it through the sink of the owner of its
@@ -114,7 +115,7 @@ impl Services {
     /// The start of the agent and the commands for it, which the link asks for (ADR 0010).
     fn agent(&mut self, command: Cmd) -> Option<Cmd> {
         match command {
-            Cmd::Agent(core_agent::Cmd::Link(link::Cmd::StartAgent {
+            Cmd::Agent(core_agent::Cmd::Link(LinkCmd::StartAgent {
                 command,
                 env,
                 root,
@@ -125,7 +126,7 @@ impl Services {
                 let (handle, events) = crate_agent::spawn(command, env, root, Some(log));
                 self.adopt_agent(handle, events);
             }
-            Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(command))) => {
+            Cmd::Agent(core_agent::Cmd::Link(LinkCmd::Agent(command))) => {
                 if let Some(agent) = &self.agent {
                     agent.send(command);
                 }
@@ -138,9 +139,9 @@ impl Services {
     /// A command for the terminals. A program that does not start says so with the news of the
     /// terminals.
     fn term(&mut self, command: TermCmd) {
-        let told: Sink<terms_io::News> = Sink::new(&self.queue);
+        let told: Sink<TermNews> = Sink::new(&self.queue);
         let failed = |n: usize, error: io::Error| {
-            told.send(terms_io::News::Failed {
+            told.send(TermNews::Failed {
                 n,
                 error: error.to_string(),
             });
@@ -241,17 +242,17 @@ impl Services {
 
     /// The screens of the terminals that changed, as the news of the terminals; none: no screen
     /// changed.
-    pub fn screens(&mut self) -> Option<terms_io::News> {
+    pub fn screens(&mut self) -> Option<TermNews> {
         Some(self.terms.screens())
             .filter(|snaps| !snaps.is_empty())
-            .map(terms_io::News::Screens)
+            .map(TermNews::Screens)
     }
 
     /// The facts of the terminals as they are now, as the answer to `TermCmd::Tell` with its
     /// `ticket`.
-    pub fn tell_terms(&mut self, ticket: u64) -> terms_io::News {
+    pub fn tell_terms(&mut self, ticket: u64) -> TermNews {
         let news = Box::new(self.terms.tell());
-        terms_io::News::Told { ticket, news }
+        TermNews::Told { ticket, news }
     }
 
     /// The gate of the looks at the terminal of slot `n`: while a test holds it, no look runs.
@@ -262,10 +263,10 @@ impl Services {
 
     /// What is new in the terminals since the last call, as the news of the terminals: the
     /// terminals tell it with the wake of the services, and the driver of the tests asks for it.
-    pub fn term_news(&mut self) -> Option<terms_io::News> {
+    pub fn term_news(&mut self) -> Option<TermNews> {
         self.terms
             .news()
-            .map(|news| terms_io::News::Terms(Box::new(news)))
+            .map(|news| TermNews::Terms(Box::new(news)))
     }
 
     /// Wakes the loop when a service has messages.
@@ -352,7 +353,7 @@ impl Services {
 
     /// What the services have now, without a wait: the news of the find panel, which its worker
     /// sent, and the news of the terminals (COMP-6).
-    pub fn poll(&mut self) -> (Vec<find::News>, Option<terms_io::News>) {
+    pub fn poll(&mut self) -> (Vec<find::News>, Option<TermNews>) {
         let found = self.finder.iter().flat_map(Worker::poll);
         (found.map(find::News::Found).collect(), self.term_news())
     }

@@ -39,16 +39,102 @@ pub use cmd::Cmd;
 pub use event::Heard;
 // The prompt with which Claude Code goes on after a stop (`Out::StartCli`, HANDOFF-5).
 pub use hold::CONTINUE;
+// The time after a stop in which a second `ctrl-o` does not hold again (HANDOFF-1).
+pub use hold::HOLD_AGAIN;
 pub use out::{InputOut, Out};
 pub use settle::Settle;
 pub use start::Start;
+// The commands of the children, the news that answers them, and the types that they carry
+// (COMP-6, PILLAR-4).
+pub use board_link::{BoardAsk, BoardWatch, Cmd as BoardCmd};
+pub use chat_input::{Cmd as ChatCmd, News as ChatNews};
+pub use jobs::{Cmd as JobsCmd, Out as JobsOut, RecapJob};
+pub use link::{Cmd as LinkCmd, Find, News as LinkNews, Question as LinkQuestion};
+pub use recaps::{Cmd as RecapsCmd, News as RecapsNews};
+pub use side_chats::{Cmd as ForkCmd, Told};
+pub use terms_io::{News as TermNews, TermCmd};
+// What the names, the titles and the reviews tell the root (`Out::Names`, `Out::Titles`).
+pub use names::Out as NamesOut;
+pub use reviews::{Review, Reviews};
+pub use titles::Out as TitlesOut;
+// The messages of the children, which the root still builds: the constructors of `Msg` replace
+// them one by one (COMP-5, step S6).
+pub use board_link::Msg as BoardMsg;
+pub use chat_input::{ComposerMsg, EditMsg, Msg as ChatMsg};
+pub use hold::Msg as HoldMsg;
+pub use jobs::Msg as JobsMsg;
+pub use link::Msg as LinkMsg;
+pub use meta::Msg as MetaMsg;
+pub use names::Msg as NamesMsg;
+pub use recaps::Msg as RecapsMsg;
+pub use reviews::Msg as ReviewMsg;
+pub use side_chats::Msg as SidesMsg;
+pub use terms_io::Msg as TermMsg;
+pub use titles::Msg as TitlesMsg;
+pub use transcript::Msg as TranscriptMsg;
+pub use transcript::{Choice, FrozenMsg};
+// The background processes and the log of the agent, which the leaving group of the root holds
+// until they move into the group (decision D-S6-1).
+pub use agent_log::{AgentLog, Cmd as LogCmd, Msg as LogMsg, Out as LogOut};
+pub use background::{Background, Bg, Cmd as BgCmd, Msg as BgMsg, Out as BgOut};
+// What the jobs of the root ask the agent and read of its answers: the prompts, the parsers and
+// the times of the names, the titles, the metadata and the reviews (NAMES, FLOAT-18, WORK).
+pub use meta::{Meta, needs as meta_needs, parse_meta, prompt as meta_prompt};
+pub use names::{NAME_PROMPT, STEP_TIME as NAME_STEP_TIME, conversation};
+pub use reviews::{REVIEW_CHORD, REVIEW_LINES, parse_review};
+pub use titles::{body_of as title_body, with_title};
+// The tabs of the second row: the most of each kind, and the time of the confirm of a close
+// (ASIDE-8, FORK-18).
+pub use side_chats::{CONFIRM as TAB_CONFIRM, MOST as MOST_TABS};
+// The chat inputs: the messages of the chip window and of the chat tools, which the keys of the
+// root build, the `@` suggestions and the move of a chip (CLAUDE-16, CLAUDE-49).
+pub use chat_input::composer::chip_view::ChipMove;
+pub use chat_input::composer::shown_chip;
+pub use chat_input::composer::tools::Msg as ToolsMsg;
+pub use chat_input::composer::window::Msg as WindowMsg;
+pub use chat_input::{AT_ROWS, AtKey};
+// The model of the threads and of their rows, which the chat view of the root reads and lays
+// until it moves into the group (step S6, item 5).
+pub use transcript::laid::{Laid, RowPlace, around, settles};
+pub(in crate::core) use transcript::lay::item_inked;
+pub use transcript::lay::{ItemInks, chat_doc};
+pub use transcript::{Frozen, Thread, Threads};
+
+// What the unit tests of the root build and read of the model of the threads and of the
+// background, until they move into the group (step S6, items 5 and 8).
+#[cfg(test)]
+pub(in crate::core) use background::ran;
+#[cfg(test)]
+pub(in crate::core) use side_chats::FORK_ASK;
+#[cfg(test)]
+pub(in crate::core) use transcript::laid::{COUNT_BYTES, Work};
+#[cfg(test)]
+pub(in crate::core) use transcript::lay::{
+    Blocks, MessageChips, PLAY, agent_inked, question_of, user_inked,
+};
+#[cfg(test)]
+pub(in crate::core) use transcript::update as transcript_update;
+
+/// The rows of a thread for the view of the root: the rows after its items, the time of a step,
+/// the chips of a message and the rows of a question (VIEW-1, MODEL-7).
+pub mod lay {
+    pub use super::transcript::lay::after::fill;
+    pub(in crate::core) use super::transcript::lay::after::{
+        down, queue, quiet_at, room_ends_at, said, session, spin, starting, status,
+    };
+    pub(in crate::core) use super::transcript::lay::chips::chip_inks;
+    #[cfg(test)]
+    pub(in crate::core) use super::transcript::lay::questions::rows as question_rows;
+    pub(in crate::core) use super::transcript::lay::steps::shown_time;
+    #[cfg(test)]
+    pub(in crate::core) use super::transcript::lay::steps::tool_rows;
+}
 
 use crate::core::app::{ChatView, ViewMsg};
 use crate::core::shared::At;
 use crate::core::shared::agent;
 use board_link::BoardLink;
 use chat_input::ChatPane;
-use chat_input::Msg as ChatMsg;
 use hold::Hold;
 use images::ImageNames;
 use jobs::Jobs;
@@ -57,7 +143,6 @@ use side_chats::SideChats;
 use std::path::PathBuf;
 use terms_io::Terminals;
 use titles::Titles;
-use transcript::Threads;
 
 /// The models of the agent group.
 #[derive(Default)]

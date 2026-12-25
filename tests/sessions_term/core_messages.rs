@@ -1,6 +1,8 @@
 //! The messages of the core (docs/zendo/internals/messages.md).
 use crate::common;
 use crate::common::session_key;
+use zendo::core::agent::{BgMsg, TermMsg};
+use zendo::core::agent::{LinkCmd, TermNews};
 use zendo::core::app::query;
 
 use common::waits::wait_for;
@@ -14,7 +16,6 @@ use std::time::{Duration, SystemTime};
 use std::{env, fs, slice};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedReceiver;
-use zendo::core::agent::{background, link, terms_io};
 use zendo::core::app::{Msg, Refusal, fit, info, new, step, sub, wake};
 use zendo::core::docs::{LibraryPlain, PlainMsg, TreePlain};
 use zendo::core::docs::{editor, library, tree as core_tree, writes};
@@ -377,7 +378,7 @@ fn the_first_commands_bring_the_state_the_documents_and_the_agent(first: &[core_
     assert!(
         asks(|c| matches!(
             c,
-            Cmd::Agent(core_agent::Cmd::Link(link::Cmd::StartAgent { .. }))
+            Cmd::Agent(core_agent::Cmd::Link(LinkCmd::StartAgent { .. }))
         )),
         "the agent: {first:?}"
     );
@@ -881,7 +882,7 @@ fn the_model_decides_which_sources_run() {
     step_screens(&mut core, &mut service);
     agent(
         &mut core,
-        core_agent::Msg::Terms(terms_io::Msg::Open {
+        core_agent::Msg::Terms(TermMsg::Open {
             n: 1,
             command: claude(),
             id: "id-1".into(),
@@ -889,26 +890,23 @@ fn the_model_decides_which_sources_run() {
             root: root.clone(),
         }),
     );
-    agent(
-        &mut core,
-        core_agent::Msg::Terms(terms_io::Msg::View(Some(1))),
-    );
+    agent(&mut core, core_agent::Msg::Terms(TermMsg::View(Some(1))));
     step_screens(&mut core, &mut service);
     agent(
         &mut core,
-        core_agent::Msg::Terms(terms_io::Msg::OpenShell {
+        core_agent::Msg::Terms(TermMsg::OpenShell {
             i: 0,
             root: root.clone(),
         }),
     );
     agent(
         &mut core,
-        core_agent::Msg::Terms(terms_io::Msg::Pane(Some(terminal))),
+        core_agent::Msg::Terms(TermMsg::Pane(Some(terminal))),
     );
     step_screens(&mut core, &mut service);
-    agent(&mut core, core_agent::Msg::Terms(terms_io::Msg::View(None)));
+    agent(&mut core, core_agent::Msg::Terms(TermMsg::View(None)));
     step_screens(&mut core, &mut service);
-    agent(&mut core, core_agent::Msg::Terms(terms_io::Msg::Pane(None)));
+    agent(&mut core, core_agent::Msg::Terms(TermMsg::Pane(None)));
     step_screens(&mut core, &mut service);
     assert_eq!(
         service.0,
@@ -931,7 +929,7 @@ fn a_source_pushes_its_events() {
     let (mut subs, mut service) = (PtySubs::default(), Screens::default());
     agent(
         &mut core,
-        core_agent::Msg::Terms(terms_io::Msg::Open {
+        core_agent::Msg::Terms(TermMsg::Open {
             n: 1,
             command: claude(),
             id: "id-1".into(),
@@ -939,10 +937,7 @@ fn a_source_pushes_its_events() {
             root: root.clone(),
         }),
     );
-    agent(
-        &mut core,
-        core_agent::Msg::Terms(terms_io::Msg::View(Some(1))),
-    );
+    agent(&mut core, core_agent::Msg::Terms(TermMsg::View(Some(1))));
     subs.sync(&sub::subscriptions(&core), &mut service);
     for ms in [300, 600, 900] {
         step::update(&mut core, Msg::Tick, later(at, ms));
@@ -967,10 +962,7 @@ fn a_source_pushes_its_events() {
     printed.process(b"one output");
     step::update(
         &mut core,
-        Msg::agent(terms_io::News::Screens(vec![(
-            1,
-            Snap::of(printed.screen()),
-        )])),
+        Msg::agent(TermNews::Screens(vec![(1, Snap::of(printed.screen()))])),
         later(at, 1000),
     );
     assert_eq!(query::agent(&core).screen_text(1), "one output");
@@ -1297,7 +1289,7 @@ fn a_failed_write_of_a_file_of_zendo_shows_once() {
 // why.
 #[test]
 fn a_program_that_did_not_start_leaves_no_terminal() {
-    use zendo::core::agent::terms_io::Msg as Io;
+    use zendo::core::agent::TermMsg as Io;
     let (mut core, at, root) = bare("term-failed");
     let slot = text_terminal::shell(0);
     agent(
@@ -1313,7 +1305,7 @@ fn a_program_that_did_not_start_leaves_no_terminal() {
     );
     step::update(
         &mut core,
-        Msg::agent(terms_io::News::Failed {
+        Msg::agent(TermNews::Failed {
             n: slot,
             error: "No such file or directory".into(),
         }),
@@ -1336,7 +1328,7 @@ fn a_refused_stop_shows_in_the_status_bar() {
     let (mut core, at, _) = bare("stop-refused");
     step::update(
         &mut core,
-        Msg::leaving(background::Msg::Refused {
+        Msg::leaving(BgMsg::Refused {
             pgid: 1,
             label: "npm run dev".into(),
         }),
@@ -1363,7 +1355,7 @@ fn a_scan_places_its_new_group_in_a_thread() {
         args: args.into(),
     };
     let procs = vec![proc(10, 1, "agent"), proc(20, 10, "sh -c sleep 9")];
-    let scan = background::Msg::Procs {
+    let scan = BgMsg::Procs {
         me: 1,
         procs,
         exist: Vec::new(),
@@ -1456,7 +1448,7 @@ async fn a_question_that_did_not_go_ends_its_turn_with_the_reason() {
 fn reads_of(cmds: &[core_app::Cmd]) -> Vec<PathBuf> {
     cmds.iter()
         .find_map(|c| {
-            if let core_app::Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(
+            if let core_app::Cmd::Agent(core_agent::Cmd::Link(LinkCmd::Agent(
                 zendo_agent::Cmd::Prompt { reads, .. },
             ))) = c
             {
@@ -1540,7 +1532,7 @@ async fn the_queue_after_a_question_that_did_not_go_waits_in_the_input() {
     assert!(
         !cmds.iter().any(|c| matches!(
             c,
-            core_app::Cmd::Agent(core_agent::Cmd::Link(link::Cmd::Agent(
+            core_app::Cmd::Agent(core_agent::Cmd::Link(LinkCmd::Agent(
                 zendo_agent::Cmd::Prompt { .. }
             )))
         )),

@@ -1,8 +1,9 @@
 //! A probe of the work of the chat pane with a long transcript: 5,000 items, about 5 MB (BUDGET-1,
 //! VIEW-4, VIEW-6). The timing test is ignored; run it in release:
 //! `cargo test --release --lib thread_probe -- --ignored --nocapture`.
-use crate::core::agent::transcript;
-use crate::core::agent::transcript::laid;
+use crate::core::agent::TranscriptMsg;
+use crate::core::agent::Work as LaidWork;
+use crate::core::agent::transcript_update;
 use crate::core::app::new::tests;
 use crate::core::app::new::tests::agent_in;
 use crate::core::app::{App, At, Focus, Item, Msg, Outgoing, ToolUse, chat, info, query, step};
@@ -139,7 +140,7 @@ pub(super) struct Work {
 }
 
 /// The work of the model of the thread of the chat of `app` so far.
-fn laid_work(app: &App) -> laid::Work {
+fn laid_work(app: &App) -> LaidWork {
     query::agent(app)
         .threads()
         .get(&info::key(app))
@@ -516,9 +517,9 @@ fn thread_probe_of_a_long_turn() {
         n: 0,
         fresh: false,
     };
-    transcript::update(
+    transcript_update(
         agent_in(&mut app).threads_mut(),
-        transcript::Msg::Send {
+        TranscriptMsg::Send {
             key: k.clone(),
             out,
             known: None,

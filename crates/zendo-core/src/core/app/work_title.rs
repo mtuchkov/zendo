@@ -1,9 +1,10 @@
 //! The title of a new note in the float, joined with the app: the parent of the titles component
-//! (`crate::core::agent::titles`) asks the agent or its API, and writes the title into the float or
+//! (`titles`) asks the agent or its API, and writes the title into the float or
 //! the file (COMP-7, docs/zendo/float-title.md).
 use super::{App, Local};
-use crate::core::agent::meta;
-use crate::core::agent::titles::{Msg as TitlesMsg, Out as TitlesOut, with_title};
+use crate::core::agent::with_title;
+use crate::core::agent::{TitlesMsg, TitlesOut};
+use crate::core::agent::{meta_prompt, parse_meta};
 use crate::core::app::{Commands, chat, events, files, files_apply, info, version};
 use crate::core::docs::editor;
 use crate::core::shared::TitleJob;
@@ -89,7 +90,7 @@ pub(super) fn titled(
         cmds,
         agent::Msg::Titles(TitlesMsg::Answer {
             job,
-            title: meta::parse_meta(answer).0,
+            title: parse_meta(answer).0,
             failed,
             float,
         }),
@@ -118,7 +119,7 @@ fn ask_for_file(app: &mut App, cmds: &mut Commands, job: TitleJob, path: &Path) 
 /// The question for a title: the link asks the light model while one answers, else the agent group
 /// asks in a throwaway session of the name model (FLOAT-18, NAMES-15, NAMES-16).
 fn send_title(app: &mut App, cmds: &mut Commands, job: TitleJob, rel: &str, text: &str) {
-    let prompt = meta::prompt(
+    let prompt = meta_prompt(
         "TITLE: <the title>\n",
         &app.now.local.format("%Y-%m-%d").to_string(),
         rel,

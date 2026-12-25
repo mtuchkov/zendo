@@ -5,8 +5,8 @@
 use super::pending::{WaitMsg, WaitOut, Waiting};
 use super::{App, Commands, Path, PathBuf, Question};
 use crate::core::agent::Out as AgentOut;
-use crate::core::agent::side_chats;
-use crate::core::agent::side_chats::CONFIRM;
+use crate::core::agent::SidesMsg;
+use crate::core::agent::TAB_CONFIRM as CONFIRM;
 use crate::core::app::{ComposerMsg, chat, chat_keys, cli, forks, info, side_chat, side_info};
 use crate::core::shared::agent::fork_id;
 use crate::text::session_ids as ids;
@@ -116,7 +116,7 @@ pub(in crate::core) fn confirm_dirty(app: &mut App, cmds: &mut Commands, then: T
         );
         return false;
     }
-    let press = side_chats::Msg::Press {
+    let press = SidesMsg::Press {
         what: then.what(),
         at: app.now.instant,
     };
@@ -129,7 +129,7 @@ pub(in crate::core) fn confirm_dirty(app: &mut App, cmds: &mut Commands, then: T
     let dirs = then.dirs(app);
     if let Some(WaitOut::Asked(ticket)) = app.fork_waits.update(WaitMsg::Wait(Waiting::Dirty(then)))
     {
-        side_chat::sides_msg(app, cmds, side_chats::Msg::AskDirty { dirs, ticket });
+        side_chat::sides_msg(app, cmds, SidesMsg::AskDirty { dirs, ticket });
     }
     false
 }
@@ -159,7 +159,7 @@ pub(in crate::core) fn dirty_told(
             ),
         );
     }
-    let pressed = side_chats::Msg::Pressed {
+    let pressed = SidesMsg::Pressed {
         what: then.what(),
         at: app.now.instant,
     };

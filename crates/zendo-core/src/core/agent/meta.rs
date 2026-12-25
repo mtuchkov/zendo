@@ -70,6 +70,7 @@ impl Metadata {
     }
 
     /// The file `rel` waits for its question.
+    #[cfg(test)]
     pub fn waits(&self, rel: &str) -> bool {
         self.waiting.iter().any(|r| r == rel)
     }

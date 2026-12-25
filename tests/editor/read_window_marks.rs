@@ -9,7 +9,7 @@ use ratatui::buffer::Buffer;
 use std::fs;
 use std::path::PathBuf;
 use zendo::core::agent;
-use zendo::core::agent::{jobs, reviews};
+use zendo::core::agent::{JobsMsg, ReviewMsg};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Msg};
 use zendo::core::docs::editor;
@@ -119,12 +119,12 @@ async fn a_confusing_line_far_down_is_marked_on_its_row() {
     );
     // The line 405 (from 1) is `paragraph 201`.
     let buf = "SUMMARY: one line.\nLINE 405: unclear.\n".to_string();
-    let done = reviews::Msg::Done {
+    let done = ReviewMsg::Done {
         rel: NOTE.to_string(),
         buf,
         failed: None,
     };
-    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Reviews(done)));
+    a.agent_msg(agent::Msg::Jobs(JobsMsg::Reviews(done)));
 
     place_on(&mut a, "paragraph 210");
     let (rows, buf) = frame(&mut a, 100, 40);

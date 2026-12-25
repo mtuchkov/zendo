@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
-use zendo::core::agent::{hold as core_hold, jobs, reviews};
+use zendo::core::agent::{HoldMsg, JobsMsg, ReviewMsg};
 use zendo::core::app::query;
 use zendo::core::app::{ComposerMsg, Focus, hold as app_hold};
 use zendo::core::docs::find::FindMode;
@@ -198,7 +198,7 @@ fn an_action_without_a_key_has_no_hint() {
         "the status bar shows no hint without a key: {status}"
     );
     // No key asks for the review: its message, as a key of it would send it.
-    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Reviews(reviews::Msg::Key)));
+    a.agent_msg(agent::Msg::Jobs(JobsMsg::Reviews(ReviewMsg::Key)));
     assert!(!flash(&a).contains(" again"), "{}", flash(&a));
 
     let _ = fs::remove_dir_all(&root);
@@ -211,7 +211,7 @@ fn the_handoff_hints_name_its_key() {
     let (root, a) = with_notes("hints-handoff");
     drop(a);
     let mut a = common::app_with_keys(&root, "[chat]\nhandoff = [\"ctrl-k\"]\n");
-    a.agent_msg(agent::Msg::Hold(core_hold::Msg::Start {
+    a.agent_msg(agent::Msg::Hold(HoldMsg::Start {
         n: 0,
         at: Instant::now(),
     }));

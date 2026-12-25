@@ -4,8 +4,7 @@
 //! with `/new` (SPEC-1, SPEC-9, SPEC-10). In the float, the button closes the float first (SPEC-6).
 use super::{App, Commands, Pass, Path, PathBuf, SESSIONS, session_key};
 use crate::core::agent;
-use crate::core::agent::terms_io;
-use crate::core::agent::titles;
+use crate::core::agent::{TermMsg, TitlesMsg};
 use crate::core::app::{
     ComposerMsg, chat, cli, events, files, float, info, library, side_info, version,
 };
@@ -64,7 +63,7 @@ fn send_to_spec(app: &mut App, cmds: &mut Commands, path: &Path) {
     }
     let rel = info::rel(app, path);
     // The chat with the task shows, not a terminal in its place (TERM-37).
-    events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Pane(None)));
+    events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::Pane(None)));
     let Some(n) = free_session(app) else {
         return spec_into_input(app, cmds, path, &rel);
     };
@@ -88,7 +87,7 @@ fn send_to_spec(app: &mut App, cmds: &mut Commands, path: &Path) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Titles(titles::Msg::KeepName(path.to_path_buf())),
+        agent::Msg::Titles(TitlesMsg::KeepName(path.to_path_buf())),
     );
     events::agent_msg(
         app,
@@ -139,7 +138,7 @@ fn spec_into_input(app: &mut App, cmds: &mut Commands, path: &Path, rel: &str) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Titles(titles::Msg::KeepName(path.to_path_buf())),
+        agent::Msg::Titles(TitlesMsg::KeepName(path.to_path_buf())),
     );
     let (question, n) = (spec_question(rel), side_info::input_slot(app));
     let text = app.agent.input_text(n);
@@ -184,7 +183,7 @@ fn float_to_spec(app: &mut App, cmds: &mut Commands) {
     };
     float::close_float(app, cmds);
     // A float over a session on the full screen: the note and the chat show (FLOAT-14).
-    events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::View(None)));
+    events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::View(None)));
     files::open_file(app, cmds, path.clone());
     send_to_spec(app, cmds, &path);
 }

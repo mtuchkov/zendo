@@ -7,7 +7,7 @@ use common::{ctrl, draw, key, repo, status_bar, typ};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use std::{fs, process};
-use zendo::core::agent::transcript;
+use zendo::core::agent::TranscriptMsg;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Item, Mode, SESSIONS, ViewMsg, overlays};
 use zendo::core::{agent, app};
@@ -34,7 +34,7 @@ fn app_with_shell(name: &str) -> (PathBuf, App) {
 /// An answer of the agent with one ` ```sh ` block, and the cursor of the transcript in that block.
 /// `End` takes the answer into a transcript that already has the keys (PANES-51, PANES-54).
 fn answer(a: &mut App, command: &str) {
-    a.transcript(transcript::Msg::Item {
+    a.transcript(TranscriptMsg::Item {
         key: session_key(0),
         item: Item::Agent(format!("Run this:\n\n```sh\n{command}\n```\n")),
     });

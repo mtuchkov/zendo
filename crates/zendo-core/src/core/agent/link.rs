@@ -8,6 +8,7 @@ mod cmd;
 mod need;
 mod reads;
 pub use cmd::{Cmd, Find, News, Question};
+#[cfg(test)]
 pub use reads::View;
 
 use crate::core::shared::agent;

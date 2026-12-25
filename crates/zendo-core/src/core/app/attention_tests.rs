@@ -4,7 +4,7 @@ use super::{
     App, Commands, attention_tick, blinks, button_since, shown, shown_fork, tab_since, turn_ended,
 };
 use crate::core::agent as core_agent;
-use crate::core::agent::side_chats::Msg as SidesMsg;
+use crate::core::agent::SidesMsg;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::new::tests::{fork_waits, with_fork};

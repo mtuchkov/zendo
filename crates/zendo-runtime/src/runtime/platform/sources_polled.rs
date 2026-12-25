@@ -3,16 +3,17 @@
 //! sends the answers of its owner through a sink of that owner (ADR 0043).
 use super::sink::Sink;
 use super::sources::{EVERY, Watched, watched};
-use crate::core::agent::board_link::BoardWatch;
-use crate::core::agent::{background, board_link};
 use crate::procs;
 use std::time::{Duration, Instant};
 use std::{process, thread};
+use zendo_core::core::agent::BgMsg;
+use zendo_core::core::agent::BoardMsg;
+use zendo_core::core::agent::BoardWatch;
 
 /// The process tree: a scan each second (ADR 0009, ADR 0016, ADR 0023). A process that started
 /// a moment ago has no child yet: the first scan comes after the wait, so that the label of a
 /// new shell is the command that it runs (BG-1).
-pub(in crate::runtime) fn watch_procs(groups: Watched<Vec<u32>>, sink: Sink<background::Msg>) {
+pub(in crate::runtime) fn watch_procs(groups: Watched<Vec<u32>>, sink: Sink<BgMsg>) {
     loop {
         thread::sleep(EVERY);
         let Some(groups) = watched(&groups).filter(|_| !sink.is_closed()) else {
@@ -23,7 +24,7 @@ pub(in crate::runtime) fn watch_procs(groups: Watched<Vec<u32>>, sink: Sink<back
 }
 
 /// The board: a look at the journal and at the processes of the posts four times a second.
-pub(in crate::runtime) fn watch_board(watch: Watched<BoardWatch>, sink: Sink<board_link::Msg>) {
+pub(in crate::runtime) fn watch_board(watch: Watched<BoardWatch>, sink: Sink<BoardMsg>) {
     let mut eye = BoardEye::default();
     loop {
         thread::sleep(Duration::from_millis(250));
@@ -48,7 +49,7 @@ impl BoardEye {
     /// One look: the heartbeat of this zendo each second (BOARD-22), and a message of the board
     /// link when the journal or the processes of the posts are different from the last look
     /// (BOARD-30).
-    pub fn look(&mut self, watch: &BoardWatch) -> Option<board_link::Msg> {
+    pub fn look(&mut self, watch: &BoardWatch) -> Option<BoardMsg> {
         use crate::board::{Beat, Journal, now_ms, proc_alive};
         let journal = Journal::at(&watch.dir);
         if self.beat.is_none_or(|at| at.elapsed() >= EVERY) {
@@ -69,20 +70,20 @@ impl BoardEye {
         let now = (journal.stamp(), alive.clone());
         (self.seen.as_ref() != Some(&now)).then(|| {
             self.seen = Some(now);
-            board_link::Msg::Stirred(alive)
+            BoardMsg::Stirred(alive)
         })
     }
 }
 
 /// One scan of the process tree, with the groups of `groups` that are still there, as the
 /// message of the background processes.
-pub fn scan(groups: &[u32]) -> background::Msg {
+pub fn scan(groups: &[u32]) -> BgMsg {
     let exist = groups
         .iter()
         .copied()
         .filter(|pgid| procs::group_exists(*pgid))
         .collect();
-    background::Msg::Procs {
+    BgMsg::Procs {
         me: process::id(),
         procs: procs::list(),
         exist,

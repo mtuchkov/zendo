@@ -1,6 +1,7 @@
 //! The start: the first model from the config.
 use super::{Api, App, Cmd, Commands, Config, Machine, PathBuf, init};
-use crate::core::agent::side_chats;
+use crate::core::agent::LogMsg;
+use crate::core::agent::SidesMsg;
 use crate::core::app::Focus;
 use crate::core::app::msg::Msg;
 use crate::core::app::{chat, modes, side_chat, step};
@@ -27,7 +28,7 @@ pub(in crate::core) fn with_fork(shown: usize) -> (App, usize) {
     let fork = ids::fork(0, 0);
     step::run(&mut app, |app, cmds| {
         chat::open_panel(app, cmds);
-        let open = side_chats::Msg::OpenFork {
+        let open = SidesMsg::OpenFork {
             session: 0,
             id: fork,
             show: false,
@@ -262,7 +263,6 @@ fn auto_recap_false_or_an_error_turns_the_idle_recaps_off() {
 // shows after the words that show, and hides none; the words of the start come first.
 #[test]
 fn a_failure_of_the_log_of_the_start_waits_for_the_words_that_show() {
-    use crate::core::agent::agent_log;
     use crate::core::screen::status::{self, FLASH};
     use crate::core::shared::LogFailure;
     use std::time::Duration;
@@ -276,11 +276,7 @@ fn a_failure_of_the_log_of_the_start_waits_for_the_words_that_show() {
         file: "/repo/.zendo/agent.log".into(),
         error: "Not a directory".into(),
     };
-    let cmds = step::update(
-        &mut app,
-        Msg::leaving(agent_log::Msg::Failed(failure.clone())),
-        at,
-    );
+    let cmds = step::update(&mut app, Msg::leaving(LogMsg::Failed(failure.clone())), at);
     assert!(
         cmds.iter().all(|c| !matches!(c, Cmd::Leaving(_))),
         "{cmds:?}"

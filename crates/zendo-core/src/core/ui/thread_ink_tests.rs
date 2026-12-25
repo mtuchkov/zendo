@@ -1,7 +1,8 @@
 //! The layout of the items of the chat reads no theme (MODEL-7): the rows of an item with no
 //! theme, in the colors of each theme, are its render in that theme.
 use super::{Item, Line, MessageChips, PLAY, Theme, agent_inked, user_inked};
-use crate::core::agent::transcript::lay::{item_inked, steps};
+use crate::core::agent::item_inked;
+use crate::core::agent::lay::shown_time;
 use crate::core::app::{Ask, ToolUse, chips};
 use crate::core::shared::agent;
 use crate::core::shared::agent::{ToolInfo, ToolState};
@@ -189,7 +190,7 @@ proptest! {
         for w in [widths.0, widths.1] {
             let inked = item_inked(&it, w);
             prop_assert_eq!(inked.rows.iter().filter(|r| r.clock.is_some()).count(), usize::from(matches!(it, Item::Tools { .. })));
-            let rows: Vec<_> = inked.rows.iter().cloned().map(|r| r.with_clock(&steps::shown_time(took))).collect();
+            let rows: Vec<_> = inked.rows.iter().cloned().map(|r| r.with_clock(&shown_time(took))).collect();
             for t in &THEMES {
                 assert_cells(&rows, &ink::lines(&rows, t), t, "an item");
             }

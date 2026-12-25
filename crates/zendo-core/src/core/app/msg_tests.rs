@@ -1,6 +1,6 @@
 //! The constructors of the messages of the docs group and of the agent group (COMP-5).
-use crate::core::agent::chat_input::{Msg as ChatMsg, News};
-use crate::core::agent::{side_chats, terms_io};
+use crate::core::agent::{ChatMsg, ChatNews as News};
+use crate::core::agent::{SidesMsg, TermMsg, TermNews, Told};
 use crate::core::app::{App, At, Cmd, Msg, step};
 use crate::core::docs::{editor, work};
 use crate::core::{agent, docs};
@@ -37,14 +37,12 @@ fn the_answers_of_the_agent_group_are_a_message_of_the_root() {
         })))
     ));
     assert!(matches!(
-        Msg::agent(side_chats::Told::Failed { ticket: 1 }),
-        Msg::Agent(agent::Msg::Sides(side_chats::Msg::Told(_)))
+        Msg::agent(Told::Failed { ticket: 1 }),
+        Msg::Agent(agent::Msg::Sides(SidesMsg::Told(_)))
     ));
     assert!(matches!(
-        Msg::agent(terms_io::News::Screens(Vec::new())),
-        Msg::Agent(agent::Msg::Terms(terms_io::Msg::News(
-            terms_io::News::Screens(_)
-        )))
+        Msg::agent(TermNews::Screens(Vec::new())),
+        Msg::Agent(agent::Msg::Terms(TermMsg::News(TermNews::Screens(_))))
     ));
 }
 

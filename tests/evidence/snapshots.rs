@@ -5,6 +5,7 @@
 use crate::common;
 use crate::common::fork_key;
 use crate::evidence;
+use zendo::core::agent::SidesMsg;
 
 use common::waits::WITHIN;
 use common::{config, key, repo, saved};
@@ -14,7 +15,6 @@ use ratatui::backend::TestBackend;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 use std::{env, fs, process};
-use zendo::core::agent::side_chats;
 use zendo::core::app::{Cmd, Focus, Msg, info, lsp};
 use zendo::core::codenav::{LspCmd, News, Run};
 use zendo::core::shared::agent as zendo_agent;
@@ -229,7 +229,7 @@ async fn fork_scene(name: &str, event: impl FnOnce(String) -> zendo_agent::Event
     a.focus_on(Focus::Claude);
     agent_started(&mut a).await;
     let fork = ids::fork(0, 0);
-    a.agent_msg(core_agent::Msg::Sides(side_chats::Msg::OpenFork {
+    a.agent_msg(core_agent::Msg::Sides(SidesMsg::OpenFork {
         session: 0,
         id: fork,
         show: false,

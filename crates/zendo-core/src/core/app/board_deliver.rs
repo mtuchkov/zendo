@@ -3,7 +3,7 @@
 //! (BOARD-1 to BOARD-3, BOARD-6, BOARD-10, BOARD-11, BOARD-37).
 use super::{App, Ask, Commands, Item, Outgoing, SESSIONS};
 use crate::core::agent;
-use crate::core::agent::{terms_io, transcript};
+use crate::core::agent::{TermMsg, TranscriptMsg};
 use crate::core::app::side_info::zendo_name;
 use crate::core::app::work::names;
 use crate::core::app::{attention as app_attention, board, chat, events, sound as app_sound};
@@ -50,7 +50,7 @@ pub(in crate::core) fn board_send(app: &mut App, cmds: &mut Commands, r: usize, 
     // question waits for the copy, or a turn runs, the message waits in its queue. A fork that
     // the user does not see blinks, with no bell, as a session does below (ATTN-13).
     if is_tab(&key) {
-        let ask = transcript::Msg::Ask {
+        let ask = TranscriptMsg::Ask {
             key: key.clone(),
             out,
         };
@@ -74,7 +74,7 @@ pub(super) fn board_held(app: &mut App, cmds: &mut Commands, r: usize) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Transcript(transcript::Msg::Item {
+        agent::Msg::Transcript(TranscriptMsg::Item {
             key: key_of_id(r),
             item: Item::Info(format!(
                 "the board started {FUSE} turns in a row: messages from other sessions wait until you ask a question"
@@ -93,7 +93,7 @@ pub(super) fn board_show_watched(app: &mut App, cmds: &mut Commands, r: usize, m
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Transcript(transcript::Msg::Item {
+        agent::Msg::Transcript(TranscriptMsg::Item {
             key: key_of_id(r),
             item: Item::User(shown),
         }),
@@ -120,7 +120,7 @@ pub(super) fn board_ask(app: &mut App, cmds: &mut Commands, request: u64, m: &Ms
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Transcript(transcript::Msg::Item {
+        agent::Msg::Transcript(TranscriptMsg::Item {
             key: key_of_id(m.from),
             item: Item::Question(Box::new(Ask::new(request, vec![q]))),
         }),
@@ -141,7 +141,7 @@ fn board_send_cli(
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Terms(terms_io::Msg::Paste {
+        agent::Msg::Terms(TermMsg::Paste {
             n,
             text: text.to_string(),
             soft: true,
@@ -152,7 +152,7 @@ fn board_send_cli(
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Transcript(transcript::Msg::ToCli {
+        agent::Msg::Transcript(TranscriptMsg::ToCli {
             key: key.to_string(),
             sent,
             shown,

@@ -34,10 +34,10 @@
 //! assert!(matches!(loop_end.try_recv(), Ok(Msg::Sound(media::Msg::Music(music::Msg::Output(true))))));
 //! ```
 use tokio::sync::mpsc::UnboundedSender;
+use zendo_core::core::agent::BgMsg;
+use zendo_core::core::agent::{BoardMsg, TermNews};
 
 use crate::core::agent;
-use crate::core::agent::terms_io;
-use crate::core::agent::{background, board_link};
 use crate::core::app::Msg;
 use crate::core::codenav;
 use crate::core::docs::library;
@@ -74,7 +74,7 @@ owned! {
     music::Msg => Msg::sound,
     status::Msg => Msg::Status,
     watch_limit::Msg => Msg::WatchLimit,
-    background::Msg => Msg::leaving,
+    BgMsg => Msg::leaving,
     syntax_ask::Msg => Msg::Syntax,
     copies::Msg => Msg::Copies,
     version::Msg => Msg::Version,
@@ -84,8 +84,8 @@ owned! {
     tree::News => Msg::docs,
     writes::News => Msg::docs,
     agent::Msg => Msg::agent,
-    board_link::Msg => Msg::agent,
-    terms_io::News => Msg::agent,
+    BoardMsg => Msg::agent,
+    TermNews => Msg::agent,
     Event => Msg::agent,
 }
 

@@ -1,7 +1,7 @@
 //! The messages of Claude Code and the ends of its sessions, in the order of one tick, and the
 //! quit with a terminal.
 use super::{App, Cmd, Item, agent, session_key, settle_quit};
-use crate::core::agent::{terms_io, transcript};
+use crate::core::agent::{TermCmd, TermMsg, TermNews, TranscriptMsg};
 use crate::core::app::leaving_group;
 use crate::core::app::new::tests;
 use crate::core::app::{Commands, Msg, ViewMsg, events, float, query, step};
@@ -21,7 +21,7 @@ fn kept(id: &str) -> App {
     events::agent_msg(
         &mut app,
         &mut cmds,
-        core_agent::Msg::Transcript(transcript::Msg::Item {
+        core_agent::Msg::Transcript(TranscriptMsg::Item {
             key,
             item: Item::User("q".into()),
         }),
@@ -41,7 +41,7 @@ fn told(app: &mut App, cmds: &mut Commands, messages: Vec<(usize, Message)>, end
     events::agent_msg(
         app,
         cmds,
-        core_agent::Msg::from(terms_io::News::Terms(Box::new(news))),
+        core_agent::Msg::from(TermNews::Terms(Box::new(news))),
     );
 }
 
@@ -134,7 +134,7 @@ fn an_ended_session_goes_at_the_agent() {
 /// The ticket of the ask of the quit for the facts of the terminals in `cmds`, if one went.
 fn told_ticket(cmds: &[Cmd]) -> Option<u64> {
     cmds.iter().find_map(|cmd| match cmd {
-        Cmd::Agent(core_agent::Cmd::Term(terms_io::TermCmd::Tell { ticket })) => Some(*ticket),
+        Cmd::Agent(core_agent::Cmd::Term(TermCmd::Tell { ticket })) => Some(*ticket),
         _ => None,
     })
 }
@@ -146,7 +146,7 @@ fn told_ticket(cmds: &[Cmd]) -> Option<u64> {
 #[test]
 fn a_quit_that_is_called_off_leaves_its_answer_to_no_quit() {
     let mut app = tests::app();
-    let open = terms_io::Msg::OpenShell {
+    let open = TermMsg::OpenShell {
         i: 0,
         root: "/repo".into(),
     };
@@ -158,7 +158,7 @@ fn a_quit_that_is_called_off_leaves_its_answer_to_no_quit() {
     let first = told_ticket(&cmds).expect("the quit asks the terminals");
     assert!(!quits, "the quit waits for the answer");
     step::run(&mut app, |app, _| app.quit = false);
-    let answer = terms_io::News::Told {
+    let answer = TermNews::Told {
         ticket: first,
         news: Box::default(),
     };
@@ -202,7 +202,7 @@ fn shell_facts(busy: bool) -> Box<session::News> {
 #[test]
 fn the_quit_decides_with_the_facts_of_its_answer() {
     let mut app = tests::app();
-    let open = terms_io::Msg::OpenShell {
+    let open = TermMsg::OpenShell {
         i: 0,
         root: "/repo".into(),
     };
@@ -213,14 +213,14 @@ fn the_quit_decides_with_the_facts_of_its_answer() {
     let (_, cmds) = step::run(&mut app, settle_quit);
     let ticket = told_ticket(&cmds).expect("the quit asks the terminals");
     let at = app.now;
-    let answer = terms_io::News::Told {
+    let answer = TermNews::Told {
         ticket,
         news: shell_facts(true),
     };
     step::update(&mut app, Msg::agent(answer), at);
     step::update(
         &mut app,
-        Msg::agent(terms_io::News::Terms(shell_facts(false))),
+        Msg::agent(TermNews::Terms(shell_facts(false))),
         at,
     );
     let (quits, _) = step::run(&mut app, settle_quit);
@@ -247,7 +247,7 @@ fn the_exit_settles_the_quit_and_the_query_tells_the_end() {
 #[test]
 fn the_exit_with_a_terminal_waits_for_its_answer() {
     let mut app = tests::app();
-    let open = terms_io::Msg::OpenShell {
+    let open = TermMsg::OpenShell {
         i: 0,
         root: "/repo".into(),
     };
@@ -302,7 +302,7 @@ fn a_way_out_after_the_quit_asks_for_no_second_save() {
 #[test]
 fn only_a_quit_that_asked_the_terminals_is_called_off_to_them() {
     let mut app = tests::app();
-    let open = terms_io::Msg::OpenShell {
+    let open = TermMsg::OpenShell {
         i: 0,
         root: "/repo".into(),
     };
@@ -311,14 +311,14 @@ fn only_a_quit_that_asked_the_terminals_is_called_off_to_them() {
     });
     // The terminals hold an ask that no quit of the root made: a step tells them nothing.
     step::run(&mut app, |app, cmds| {
-        let check = core_agent::Msg::Terms(terms_io::Msg::CheckQuit);
+        let check = core_agent::Msg::Terms(TermMsg::CheckQuit);
         events::agent_msg(app, cmds, check)
     });
     step::run(&mut app, |_, _| {});
     assert!(!app.quit_asked, "no quit asked: nothing to call off");
     assert!(app.agent.quit_waits(), "no step told the terminals");
     step::run(&mut app, |app, cmds| {
-        let over = core_agent::Msg::Terms(terms_io::Msg::QuitOver);
+        let over = core_agent::Msg::Terms(TermMsg::QuitOver);
         events::agent_msg(app, cmds, over)
     });
     app.quit = true;

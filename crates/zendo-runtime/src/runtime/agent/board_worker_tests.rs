@@ -6,12 +6,12 @@ use super::{Cursor, JournalWorker};
 use crate::board;
 use crate::board::Journal;
 use crate::core::agent;
-use crate::core::agent::board_link::{BoardAsk, Cmd as Ask, Msg as Link};
 use crate::core::app::Msg;
 use crate::core::shared::board::{self as shared_board, Event, Kind, Line};
 use crate::runtime::platform::sink::Sink;
 use std::time::Instant;
 use std::{fs, mem, process};
+use zendo_core::core::agent::{BoardAsk, BoardCmd as Ask, BoardMsg as Link};
 use zendo_test_support::test_folder;
 use zendo_test_support::testing::waits::WITHIN;
 

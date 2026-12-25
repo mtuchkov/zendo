@@ -2,7 +2,7 @@
 //! and of the chat panel.
 use super::{App, Commands, Pointed, SESSIONS, Target};
 use crate::core::agent;
-use crate::core::agent::terms_io;
+use crate::core::agent::TermMsg;
 use crate::core::app::leaving_group;
 use crate::core::app::{
     chat, count, events, find, leaving, side_chat, sound as app_sound, spec, terminal, upgrade,
@@ -66,7 +66,7 @@ pub(super) fn click_panel_button(app: &mut App, cmds: &mut Commands, p: &Pointed
     }) {
         side_chat::click_side_tab(app, cmds, key, close);
     } else if p.on(&Target::NewTerminal) {
-        events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::New));
+        events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::New));
     } else if p.on(&Target::BgToggle) {
         leaving::leaving_msg(app, cmds, leaving_group::Msg::toggle_list());
     } else if let Some((pgid, stop)) = p.find(|t| {
@@ -93,7 +93,7 @@ pub(super) fn click_panel_button(app: &mut App, cmds: &mut Commands, p: &Pointed
         events::agent_msg(
             app,
             cmds,
-            agent::Msg::Terms(terms_io::Msg::Put {
+            agent::Msg::Terms(TermMsg::Put {
                 command: cmd,
                 run: false,
             }),

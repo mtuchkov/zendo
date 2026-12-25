@@ -215,7 +215,7 @@ fn esc_closes_the_question_without_an_answer() {
 // at the checkout finds no changes that are not committed.
 #[test]
 fn yes_opens_a_chat_with_the_syntax_instructions() {
-    use crate::core::agent::side_chats::{Cmd as ForkCmd, Told};
+    use crate::core::agent::{ForkCmd, Told};
     let mut app = app();
     found(&mut app, &["proto"]);
     let mut cmds = press(&mut app, "yes");

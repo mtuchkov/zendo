@@ -4,8 +4,9 @@
 use super::probe::{agent_text, chat_app, draw, long_app, user_text};
 use super::tests::{press, reference};
 use super::{App, Focus, Item, panel_tail, thread_after, transcript_after};
-use crate::core::agent::transcript;
-use crate::core::agent::transcript::laid::COUNT_BYTES;
+use crate::core::agent::COUNT_BYTES;
+use crate::core::agent::TranscriptMsg;
+use crate::core::agent::transcript_update;
 use crate::core::app::new::tests as app_tests;
 use crate::core::app::new::tests::{agent_in, state_in};
 use crate::core::app::query;
@@ -156,9 +157,9 @@ fn work(app: &mut App, f: impl FnOnce(&mut App)) -> usize {
 /// The bytes of the items that a cycle of the thread of the chat counts.
 fn budget(app: &mut App, bytes: usize) {
     let key = info::key(app);
-    transcript::update(
+    transcript_update(
         agent_in(app).threads_mut(),
-        transcript::Msg::Budget { key, bytes },
+        TranscriptMsg::Budget { key, bytes },
         times::now(),
     );
 }
@@ -930,9 +931,9 @@ fn a_scrolled_view_keeps_its_rows_through_a_new_theme() {
 fn budget_work(app: &mut App, w: usize) -> usize {
     let key = info::key(app);
     work(app, |app| {
-        drop(transcript::update(
+        drop(transcript_update(
             agent_in(app).threads_mut(),
-            transcript::Msg::Fit { key, width: w },
+            TranscriptMsg::Fit { key, width: w },
             times::now(),
         ))
     })
@@ -959,9 +960,9 @@ fn a_cycle_counts_its_budget_also_after_many_new_items_and_a_stream() {
         (2..=CYCLE).contains(&budget_work(&mut app, 90)),
         "a cycle with 65 new items counts a part of them"
     );
-    transcript::update(
+    transcript_update(
         agent_in(&mut app).threads_mut(),
-        transcript::Msg::Text {
+        TranscriptMsg::Text {
             key,
             text: " more".into(),
         },
@@ -984,17 +985,17 @@ fn the_walk_to_the_next_guess_is_bounded_for_each_cycle() {
     (0..1000).for_each(|i| th.push(Item::Info(format!("line {i}")), at.instant));
     budget(&mut app, 0);
     let (fit, settle) = (
-        transcript::Msg::Fit {
+        TranscriptMsg::Fit {
             key: key.clone(),
             width: 90,
         },
-        transcript::Msg::Settle {
+        TranscriptMsg::Settle {
             key: key.clone(),
             rows: 2..usize::MAX,
         },
     );
-    transcript::update(agent_in(&mut app).threads_mut(), fit.clone(), at);
-    transcript::update(agent_in(&mut app).threads_mut(), settle, at);
+    transcript_update(agent_in(&mut app).threads_mut(), fit.clone(), at);
+    transcript_update(agent_in(&mut app).threads_mut(), settle, at);
     let guesses = |app: &App| {
         (0..1000)
             .filter(|&i| !query::agent(app).threads()[&key].laid().sure(i))
@@ -1002,14 +1003,14 @@ fn the_walk_to_the_next_guess_is_bounded_for_each_cycle() {
     };
     assert_eq!(guesses(&app), 1, "the first item is the guess");
     budget(&mut app, COUNT_BYTES);
-    transcript::update(agent_in(&mut app).threads_mut(), fit.clone(), at);
+    transcript_update(agent_in(&mut app).threads_mut(), fit.clone(), at);
     assert_eq!(
         guesses(&app),
         1,
         "one cycle walks a part of the counted items"
     );
     let cycles = (1..20).find(|_| {
-        transcript::update(agent_in(&mut app).threads_mut(), fit.clone(), at);
+        transcript_update(agent_in(&mut app).threads_mut(), fit.clone(), at);
         guesses(&app) == 0
     });
     assert!(
@@ -1024,11 +1025,11 @@ fn the_walk_to_the_next_guess_is_bounded_for_each_cycle() {
 fn the_counts_arrive_after_an_item_went_in_front() {
     let (mut app, at) = long_app(200);
     let key = info::key(&app);
-    let fit = transcript::Msg::Fit {
+    let fit = TranscriptMsg::Fit {
         key: key.clone(),
         width: 90,
     };
-    transcript::update(agent_in(&mut app).threads_mut(), fit.clone(), at);
+    transcript_update(agent_in(&mut app).threads_mut(), fit.clone(), at);
     let guesses = |app: &App| {
         (0..query::agent(app).threads()[&key].items.len())
             .filter(|&i| !query::agent(app).threads()[&key].laid().sure(i))
@@ -1036,19 +1037,19 @@ fn the_counts_arrive_after_an_item_went_in_front() {
     };
     assert!(guesses(&app) > 150);
     for i in 0..3 {
-        transcript::update(
+        transcript_update(
             agent_in(&mut app).threads_mut(),
-            transcript::Msg::Session {
+            TranscriptMsg::Session {
                 key: key.clone(),
                 id: format!("earlier-{i}"),
                 resumed: true,
             },
             at,
         );
-        transcript::update(agent_in(&mut app).threads_mut(), fit.clone(), at);
+        transcript_update(agent_in(&mut app).threads_mut(), fit.clone(), at);
     }
     let cycles = (0..400).find(|_| {
-        transcript::update(agent_in(&mut app).threads_mut(), fit.clone(), at);
+        transcript_update(agent_in(&mut app).threads_mut(), fit.clone(), at);
         guesses(&app) == 0
     });
     assert!(
@@ -1220,13 +1221,13 @@ fn the_cursor_keeps_its_text_through_events_that_move_its_rows() {
     let (cursor, selected) = (cursor_text(&app), selection::transcript_text(&mut app));
     app_tests::focus_in(&mut app, Focus::Note);
     tick(&mut app, at);
-    let step = transcript::Msg::Step {
+    let step = TranscriptMsg::Step {
         key: key.clone(),
         item: 1,
         step: None,
     };
     let events = [
-        core_agent::Msg::Transcript(transcript::Msg::Session {
+        core_agent::Msg::Transcript(TranscriptMsg::Session {
             key: key.clone(),
             id: "earlier".into(),
             resumed: true,
@@ -1252,9 +1253,9 @@ fn the_frozen_rows_keep_the_limit_of_memory() {
     let (mut app, at) = long_app(2000);
     let key = info::key(&app);
     let spare = 400;
-    transcript::update(
+    transcript_update(
         agent_in(&mut app).threads_mut(),
-        transcript::Msg::Spare { key, rows: spare },
+        TranscriptMsg::Spare { key, rows: spare },
         at,
     );
     press(&mut app, KeyCode::Char('x'), at);
@@ -1292,9 +1293,9 @@ fn the_threads_shown_in_turn_keep_one_limit_of_memory() {
     (0..300).for_each(|i| th.push(super::probe::item(i, at.instant), at.instant));
     let spare = 1000;
     keys.iter().for_each(|key| {
-        drop(transcript::update(
+        drop(transcript_update(
             agent_in(&mut app).threads_mut(),
-            transcript::Msg::Spare {
+            TranscriptMsg::Spare {
                 key: key.clone(),
                 rows: spare,
             },

@@ -14,7 +14,7 @@ pub use frozen::{Frozen, Msg as FrozenMsg};
 mod thread;
 mod threads;
 use std::time::Instant;
-pub use thread::{ATTACH_EVERY, SESSIONS, Thread};
+pub use thread::Thread;
 pub use threads::Threads;
 
 /// A message of the transcript: an event of the agent for the thread `key`. The time of an event
@@ -180,7 +180,8 @@ pub enum Out {
         request: u64,
         picks: Option<Vec<Pick>>,
     },
-    /// The news came for the thread `key`, whose late turn the chat ended (HANDOFF-6).
+    /// The news came for the thread `key`, whose late turn the chat ended (HANDOFF-6). The group
+    /// knows the thread from its event; only the tests read the key.
     Late(String),
     /// Open the file `place` of a step at its `line` (INTER-9).
     OpenStepFile { place: String, line: Option<u32> },

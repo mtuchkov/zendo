@@ -1,9 +1,10 @@
 //! The review on request in the app: the parent saves the file, starts the agent and sends the
 //! prompt of the reviews component (COMP-3, COMP-7).
 use super::App;
-use crate::core::agent::jobs;
-use crate::core::agent::reviews::Msg as ReviewMsg;
-pub use crate::core::agent::reviews::{REVIEW_CHORD, REVIEW_LINES, Review, Reviews, parse_review};
+use crate::core::agent::JobsMsg;
+use crate::core::agent::ReviewMsg;
+pub use crate::core::agent::{REVIEW_CHORD, REVIEW_LINES, parse_review};
+pub use crate::core::agent::{Review, Reviews};
 use crate::core::app::{Commands, events, files_apply, info};
 use crate::core::docs::editor;
 use crate::core::{agent, app, docs};
@@ -16,7 +17,7 @@ pub fn review_key(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Reviews(ReviewMsg::Key)),
+        agent::Msg::Jobs(JobsMsg::Reviews(ReviewMsg::Key)),
     );
 }
 
@@ -40,7 +41,7 @@ pub(in crate::core) fn review_now(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Reviews(ReviewMsg::Ask(rel))),
+        agent::Msg::Jobs(JobsMsg::Reviews(ReviewMsg::Ask(rel))),
     );
     info::flash(
         app,
@@ -72,7 +73,7 @@ pub fn drop_old_review(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Reviews(ReviewMsg::Here(here))),
+        agent::Msg::Jobs(JobsMsg::Reviews(ReviewMsg::Here(here))),
     );
 }
 
@@ -104,5 +105,5 @@ pub(in crate::core) fn start_review(app: &mut App, cmds: &mut Commands, rel: Str
 /// The docs group started the review of `rel` with its text: the jobs build the review and its
 /// prompt (WORK-13).
 pub(in crate::core) fn review_text(app: &mut App, cmds: &mut Commands, rel: String, text: String) {
-    events::agent_msg(app, cmds, agent::Msg::Jobs(jobs::Msg::Review { rel, text }));
+    events::agent_msg(app, cmds, agent::Msg::Jobs(JobsMsg::Review { rel, text }));
 }

@@ -7,7 +7,7 @@ use common::{ahead, draw, key, measured_app, repo, typ};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::{env, fs, process};
-use zendo::core::agent::transcript;
+use zendo::core::agent::TranscriptMsg;
 use zendo::core::app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, info};
@@ -117,7 +117,7 @@ async fn an_action_waits_for_the_work_that_it_started() {
     );
     // The note moves while the agent answers: the thread moves to the new key, the answer is the same.
     let moved = format!("{key}-moved");
-    a.transcript(transcript::Msg::Rename {
+    a.transcript(TranscriptMsg::Rename {
         old: key,
         new: moved.clone(),
     });

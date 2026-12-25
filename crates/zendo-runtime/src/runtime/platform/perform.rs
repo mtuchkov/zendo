@@ -5,7 +5,6 @@
 //! the root answers with the data of the message of the root, which only `perform` builds (COMP-6,
 //! ADR 0043).
 use super::clipboard;
-use crate::core::agent::{agent_log, background as core_background};
 use crate::core::app::leaving_group;
 use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, SafeCmd};
 use crate::core::codenav;
@@ -31,6 +30,10 @@ use std::fs::OpenOptions;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::{fs, io, process};
+use zendo_core::core::agent::BgCmd;
+use zendo_core::core::agent::BgMsg;
+use zendo_core::core::agent::LogCmd;
+use zendo_core::core::agent::LogMsg;
 
 /// What the runtime knows from the start of zendo, and no command has to repeat.
 #[derive(Clone, Debug)]
@@ -290,8 +293,8 @@ fn write_own(root: &Path, file: Own, text: &str) -> io::Result<()> {
 /// A command of the background processes. A stop sends the signal to the group `pgid` and writes
 /// it into `.zendo/agent.log`; a group that `procs::may_stop` refuses gets no signal, and the
 /// background processes hear it (BG-3, BG-9): the answer is their messages only (ADR 0043).
-fn background(root: &Path, ask: core_background::Cmd) -> Vec<core_background::Msg> {
-    let core_background::Cmd::Stop { pgid, force, label } = ask;
+fn background(root: &Path, ask: BgCmd) -> Vec<BgMsg> {
+    let BgCmd::Stop { pgid, force, label } = ask;
     let sent = procs::stop(pgid, force);
     let (sig, what) = (
         if force { "KILL" } else { "TERM" },
@@ -304,10 +307,10 @@ fn background(root: &Path, ask: core_background::Cmd) -> Vec<core_background::Ms
             process::id()
         ),
     );
-    let refused = (!sent).then_some(core_background::Msg::Refused { pgid, label });
+    let refused = (!sent).then_some(BgMsg::Refused { pgid, label });
     let failed = logged
         .err()
-        .map(|error| core_background::Msg::LogFailed(log_failure(root, &error)));
+        .map(|error| BgMsg::LogFailed(log_failure(root, &error)));
     refused.into_iter().chain(failed).collect()
 }
 
@@ -330,10 +333,10 @@ fn agent_log(root: &Path) -> PathBuf {
 
 /// The lines of the log of the start in the log of `root`: only a failure answers, in the message
 /// of the log (COMMAND-8, ADR 0043).
-fn logged(root: &Path, ask: agent_log::Cmd) -> Option<agent_log::Msg> {
-    let agent_log::Cmd::Append(lines) = ask;
+fn logged(root: &Path, ask: LogCmd) -> Option<LogMsg> {
+    let LogCmd::Append(lines) = ask;
     let failed = lines.iter().try_for_each(|line| log_line(root, line)).err();
-    failed.map(|error| agent_log::Msg::Failed(log_failure(root, &error)))
+    failed.map(|error| LogMsg::Failed(log_failure(root, &error)))
 }
 
 /// The tools of the clipboard of the system that a copy tries (PANES-13).

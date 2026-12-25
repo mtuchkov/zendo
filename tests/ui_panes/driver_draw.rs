@@ -13,7 +13,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 use zendo::core::agent;
-use zendo::core::agent::transcript;
+use zendo::core::agent::TranscriptMsg;
 use zendo::core::app::{At, Item, Msg, ViewMsg, info};
 use zendo::core::shared::agent::{Event, ToolState};
 use zendo::keys::Pane;
@@ -71,7 +71,7 @@ fn chat(name: &str, n: usize) -> (PathBuf, App) {
     a.agent_msg(agent::Msg::View(ViewMsg::Show));
     let k = info::key(&a);
     (0..n).for_each(|i| {
-        a.transcript(transcript::Msg::Item {
+        a.transcript(TranscriptMsg::Item {
             key: k.clone(),
             item: if i % 2 == 0 {
                 Item::User(format!("question {i}"))

@@ -2,8 +2,8 @@
 //! session answers (FILES-37), and the recap of the worktree diff (FILES-28, FILES-29, FILES-36).
 use super::{App, Commands, Instant, KeyEvent, PathBuf, RECAP_PREFIX, agent, session_key};
 use crate::core::agent as core_agent;
-use crate::core::agent::jobs;
-use crate::core::agent::jobs::RecapJob;
+use crate::core::agent::JobsMsg;
+use crate::core::agent::RecapJob;
 use crate::core::app::{events, library};
 use crate::core::shared::session;
 use crate::keys::{Pane, QuestionAct};
@@ -128,7 +128,7 @@ pub(in crate::core) fn worktree_diff(
     events::agent_msg(
         app,
         cmds,
-        core_agent::Msg::Jobs(jobs::Msg::Start {
+        core_agent::Msg::Jobs(JobsMsg::Start {
             key: key.clone(),
             job: Box::new(RecapJob {
                 rel,

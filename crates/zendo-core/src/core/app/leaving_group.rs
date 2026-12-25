@@ -7,8 +7,8 @@
 //! groups to place in a thread, the lines for the chats and the status bar, and the commands for
 //! the runtime. The steps of the quit wait for the answer of the terminals, a child of the agent,
 //! so the root runs them and gives the group the quit of the background processes (TERM-18).
-use crate::core::agent::agent_log::{self, AgentLog};
-use crate::core::agent::background::{self, Background};
+use crate::core::agent::{AgentLog, LogCmd, LogMsg, LogOut};
+use crate::core::agent::{Background, BgCmd, BgMsg, BgOut};
 use crate::core::app::ending::{self, Ending};
 use std::time::Instant;
 
@@ -29,8 +29,8 @@ pub struct Leaving {
 #[derive(Clone, Debug)]
 pub enum Msg {
     Ending(ending::Msg),
-    Background(background::Msg),
-    Log(agent_log::Msg),
+    Background(BgMsg),
+    Log(LogMsg),
 }
 
 impl Msg {
@@ -65,39 +65,39 @@ impl Msg {
     /// second one stops them (BG-4). `ok`: the key of `ok` in the keymap, which the question
     /// names (KEYMAP-11).
     pub fn quit_processes(ok: Option<String>) -> Self {
-        Msg::Background(background::Msg::Quit { ok })
+        Msg::Background(BgMsg::Quit { ok })
     }
 
     /// A key right after the question of the quit: `ok` stops the processes, `esc` leaves them
     /// running (BG-4).
     pub fn answer(ok: bool, esc: bool) -> Self {
-        Msg::Background(background::Msg::Answer { ok, esc })
+        Msg::Background(BgMsg::Answer { ok, esc })
     }
 
     /// `×`: stop the group `pgid` and the processes that it started (BG-3).
     pub fn stop(pgid: u32) -> Self {
-        Msg::Background(background::Msg::Stop(pgid))
+        Msg::Background(BgMsg::Stop(pgid))
     }
 
     /// A click on a name: the whole command of the group `pgid` in its chat (BG-8).
     pub fn show(pgid: u32) -> Self {
-        Msg::Background(background::Msg::Show(pgid))
+        Msg::Background(BgMsg::Show(pgid))
     }
 
     /// `⏵` and `⏷`: the list of the background processes opens and closes (BG-11).
     pub fn toggle_list() -> Self {
-        Msg::Background(background::Msg::ToggleList)
+        Msg::Background(BgMsg::ToggleList)
     }
 
     /// The thread of each new group of the last scan, in the order of `Out::Place`; none where a
     /// step of the thread runs its command now (BG-1).
     pub fn placed(threads: Vec<Option<String>>) -> Self {
-        Msg::Background(background::Msg::Placed(threads))
+        Msg::Background(BgMsg::Placed(threads))
     }
 
     /// The lines of the start for the log of the agent (TRUST-10).
     pub fn append(lines: Vec<String>) -> Self {
-        Msg::Log(agent_log::Msg::Append(lines))
+        Msg::Log(LogMsg::Append(lines))
     }
 }
 
@@ -107,14 +107,14 @@ impl From<ending::Msg> for Msg {
     }
 }
 
-impl From<background::Msg> for Msg {
-    fn from(msg: background::Msg) -> Self {
+impl From<BgMsg> for Msg {
+    fn from(msg: BgMsg) -> Self {
         Msg::Background(msg)
     }
 }
 
-impl From<agent_log::Msg> for Msg {
-    fn from(msg: agent_log::Msg) -> Self {
+impl From<LogMsg> for Msg {
+    fn from(msg: LogMsg) -> Self {
         Msg::Log(msg)
     }
 }
@@ -124,9 +124,9 @@ impl From<agent_log::Msg> for Msg {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Cmd {
     /// The stop or the kill signal to a process group, written into the log (BG-3, BG-9).
-    Stop(background::Cmd),
+    Stop(BgCmd),
     /// Add the lines of the start to the log; only a failure answers (TRUST-10, COMMAND-8).
-    Log(agent_log::Cmd),
+    Log(LogCmd),
 }
 
 /// What the leaving group tells its parent: what its children tell, but the messages between
@@ -212,25 +212,25 @@ impl Leaving {
     /// A message of the background processes: the failure of the log of a stop goes to the log of
     /// the agent, which shows one failure in a run, after the line that shows, so a refusal of the
     /// same stop stays in sight (BG-3, FAIL-1, COMMAND-8, COMP-7).
-    fn background_msg(&mut self, msg: background::Msg, at: Instant, terms: &[u32]) -> Vec<Out> {
+    fn background_msg(&mut self, msg: BgMsg, at: Instant, terms: &[u32]) -> Vec<Out> {
         let outs = self.background.update(msg, at, terms).into_iter();
         outs.flat_map(|out| match out {
-            background::Out::LogFailed(failure) => self.log_msg(agent_log::Msg::Failed(failure)),
-            background::Out::Do(ask) => vec![Out::Ask(Cmd::Stop(ask))],
-            background::Out::Place(groups) => vec![Out::Place(groups)],
-            background::Out::Info { key, text } => vec![Out::Info { key, text }],
-            background::Out::Flash(text) => vec![Out::Flash(text)],
-            background::Out::MayQuit(may) => vec![Out::MayQuit(may)],
-            background::Out::Quit => vec![Out::Answered],
+            BgOut::LogFailed(failure) => self.log_msg(LogMsg::Failed(failure)),
+            BgOut::Do(ask) => vec![Out::Ask(Cmd::Stop(ask))],
+            BgOut::Place(groups) => vec![Out::Place(groups)],
+            BgOut::Info { key, text } => vec![Out::Info { key, text }],
+            BgOut::Flash(text) => vec![Out::Flash(text)],
+            BgOut::MayQuit(may) => vec![Out::MayQuit(may)],
+            BgOut::Quit => vec![Out::Answered],
         })
         .collect()
     }
 
-    fn log_msg(&mut self, msg: agent_log::Msg) -> Vec<Out> {
+    fn log_msg(&mut self, msg: LogMsg) -> Vec<Out> {
         let outs = self.log.update(msg).into_iter();
         outs.map(|out| match out {
-            agent_log::Out::Do(ask) => Out::Ask(Cmd::Log(ask)),
-            agent_log::Out::Tell(text) => Out::Tell(text),
+            LogOut::Do(ask) => Out::Ask(Cmd::Log(ask)),
+            LogOut::Tell(text) => Out::Tell(text),
         })
         .collect()
     }

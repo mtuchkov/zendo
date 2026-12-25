@@ -3,7 +3,6 @@ use super::{
     Arc, BoardEye, BoardWatch, Duration, Look, Msg, Mutex, PtySubs, Ptys, Scan, Seen, Sink, Sinks,
     Sources, Sub, Told, ToldTree, Watched,
 };
-use crate::core::agent::{background, board_link};
 use crate::core::docs::{library, tree};
 use crate::core::screen::status;
 use crate::core::{agent, docs};
@@ -17,6 +16,8 @@ use std::time::Instant;
 use std::{env, fs as std_fs, iter, thread};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedReceiver;
+use zendo_core::core::agent::BgMsg;
+use zendo_core::core::agent::BoardMsg;
 use zendo_test_support::test_folder;
 use zendo_test_support::testing::waits::{WITHIN, wait_until};
 use zendo_test_support::testing::within_three_runs_now;
@@ -564,13 +565,13 @@ fn the_board_source_tells_the_board_link_through_the_agent_group() {
     let mut eye = BoardEye::default();
     let told = eye.look(&watch).expect("the first look tells the journal");
     assert!(
-        matches!(&told, board_link::Msg::Stirred(alive) if alive.is_empty()),
+        matches!(&told, BoardMsg::Stirred(alive) if alive.is_empty()),
         "the first look tells the journal: {told:?}"
     );
     assert!(eye.look(&watch).is_none(), "nothing changed: no message");
     let (queue, mut inbox) = mpsc::unbounded_channel();
     Sinks::new(queue).board.send(told);
-    let link = |msg: &agent::Msg| matches!(msg, agent::Msg::Board(board_link::Msg::Stirred(_)));
+    let link = |msg: &agent::Msg| matches!(msg, agent::Msg::Board(BoardMsg::Stirred(_)));
     let wrapped = inbox.try_recv();
     assert!(
         matches!(&wrapped, Ok(Msg::Agent(msg)) if link(msg)),
@@ -586,7 +587,7 @@ type DiskSinks = (Sink<library::News>, Sink<status::Msg>);
 const _: fn(&Told, &Sink<library::News>, (&Look, Looks)) -> bool = super::tell_disk;
 const _: fn(Watched<Look>, DiskSinks, (&Told, Looks), Duration) = super::watch_disk;
 const _: fn(&ToldTree, &Sink<tree::News>, Scan, bool) = super::tell_tree;
-const _: fn(Watched<Vec<u32>>, Sink<background::Msg>) = super::watch_procs;
-const _: fn(Watched<BoardWatch>, Sink<board_link::Msg>) = super::watch_board;
-const _: fn(&mut BoardEye, &BoardWatch) -> Option<board_link::Msg> = BoardEye::look;
-const _: fn(&[u32]) -> background::Msg = super::scan;
+const _: fn(Watched<Vec<u32>>, Sink<BgMsg>) = super::watch_procs;
+const _: fn(Watched<BoardWatch>, Sink<BoardMsg>) = super::watch_board;
+const _: fn(&mut BoardEye, &BoardWatch) -> Option<BoardMsg> = BoardEye::look;
+const _: fn(&[u32]) -> BgMsg = super::scan;

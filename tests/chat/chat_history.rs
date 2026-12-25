@@ -6,8 +6,7 @@ use crate::common::session_key;
 use common::{app, ctrl, key, repo, typ, until};
 use std::fs;
 use std::path::Path;
-use zendo::core::agent::terms_io;
-use zendo::core::agent::transcript;
+use zendo::core::agent::{TermMsg, TranscriptMsg};
 use zendo::core::app::query;
 use zendo::core::app::{ComposerMsg, Focus, Item, info};
 use zendo::core::shared::session;
@@ -354,7 +353,7 @@ async fn new_does_not_go_to_claude_code() {
         ..common::config(&root)
     })
     .unwrap();
-    a.transcript(transcript::Msg::Session {
+    a.transcript(TranscriptMsg::Session {
         key: session_key(0),
         id: "s1".into(),
         resumed: false,
@@ -363,7 +362,7 @@ async fn new_does_not_go_to_claude_code() {
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
     until(&mut a, "Claude Code runs", |a| query::agent(a).slot_runs(0)).await;
-    a.agent_msg(agent::Msg::Terms(terms_io::Msg::View(None)));
+    a.agent_msg(agent::Msg::Terms(TermMsg::View(None)));
     a.focus_on(Focus::Claude);
     typ(&mut a, "/new a task");
     key(&mut a, KeyCode::Enter);

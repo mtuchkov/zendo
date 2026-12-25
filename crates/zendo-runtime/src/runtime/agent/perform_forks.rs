@@ -2,7 +2,6 @@
 //! (FORK-7, FORK-10, FORK-19, HISTORY-12): the runtime looks, the core decides.
 use std::path::{Component, Path, PathBuf};
 
-use crate::core::agent::side_chats::{Cmd as Ask, Told};
 use crate::core::machine::codex_trust as core_codex_trust;
 use crate::setup::answers::{Answers, CODEX_TRUST, FONT_RECIPE, fingerprint};
 use crate::setup::fonts::recipe;
@@ -10,6 +9,7 @@ use crate::setup::{answers, codex_trust as setup_codex_trust};
 use crate::text::session_ids as ids;
 use std::process::Stdio;
 use std::{fs, process};
+use zendo_core::core::agent::{ForkCmd as Ask, Told};
 
 /// The answer to `ask` in the repository `root`: the answer of the side chats only, which the
 /// dispatch of `perform` gives to the agent group (ADR 0043, COMP-6). The type is the check: a
@@ -19,8 +19,8 @@ use std::{fs, process};
 /// ```compile_fail,E0308
 /// use zendo_core::core::agent::{self, side_chats};
 ///
-/// fn perform(ticket: u64) -> side_chats::Told {
-///     agent::Msg::from(side_chats::Told::Failed { ticket })
+/// fn perform(ticket: u64) -> Told {
+///     agent::Msg::from(Told::Failed { ticket })
 /// }
 /// ```
 ///
@@ -31,11 +31,11 @@ use std::{fs, process};
 /// use zendo_core::core::agent::{self, side_chats};
 ///
 /// fn agent_group(ticket: u64) -> agent::Msg {
-///     agent::Msg::from(side_chats::Told::Failed { ticket })
+///     agent::Msg::from(Told::Failed { ticket })
 /// }
 ///
-/// fn perform(ticket: u64) -> side_chats::Told {
-///     side_chats::Told::Failed { ticket }
+/// fn perform(ticket: u64) -> Told {
+///     Told::Failed { ticket }
 /// }
 /// # let _ = (agent_group(1), perform(1));
 /// ```

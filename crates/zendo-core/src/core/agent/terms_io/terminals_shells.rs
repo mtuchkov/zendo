@@ -79,11 +79,6 @@ impl Terminals {
         }
     }
 
-    /// The text that waits for terminal `i`.
-    pub fn pending(&self, i: usize) -> Option<&str> {
-        self.slot(shell(i))?.fact.pending.as_deref()
-    }
-
     /// The user views terminal slot `n` (TERM-24).
     pub(in crate::core::agent::terms_io) fn touch(&mut self, n: usize) {
         self.viewed.retain(|m| *m != n);

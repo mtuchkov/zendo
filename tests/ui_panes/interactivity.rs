@@ -6,21 +6,19 @@ use common::{app, ask_slow, draw, key, repo};
 use std::fs;
 use std::path::PathBuf;
 use std::time::Instant;
-use zendo::core::agent::terms_io;
+use zendo::core::agent::{TermMsg, TranscriptMsg};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Task, ToolUse, ViewMsg, new, overlays, step};
+use zendo::core::docs::editor;
 use zendo::core::docs::tree as core_tree;
 use zendo::core::docs::{EditorPlain, LibraryPlain, PlainMsg, WorkPlain};
 use zendo::core::screen::pointer as core_pointer;
 use zendo::core::shared::FileRequest;
 use zendo::core::shared::agent::{Event, ToolInfo, ToolState};
-use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-
-use zendo::core::agent::transcript;
-use zendo::core::docs::editor;
 use zendo::core::shared::settings::Settings;
 use zendo::core::shared::tree as docs_tree;
 use zendo::core::{agent, app as core_app};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime;
 use zendo::runtime::platform::{Driver as App, clock};
 
@@ -246,7 +244,7 @@ fn click_a_titled_step_at(
         took: None,
     };
     match title {
-        "" => a.transcript(transcript::Msg::Item {
+        "" => a.transcript(TranscriptMsg::Item {
             key: session_key(0),
             item,
         }),
@@ -549,7 +547,7 @@ fn step_core(name: &str) -> (PathBuf, core_app::App) {
 
 /// A click on the file `place` of a step: the commands of the click.
 fn click_step_file(core: &mut core_app::App, place: &str) -> Vec<core_app::Cmd> {
-    let click = transcript::Msg::OpenStepFile {
+    let click = TranscriptMsg::OpenStepFile {
         place: place.into(),
         line: Some(1),
     };
@@ -689,7 +687,7 @@ fn core_key(core: &mut core_app::App, code: KeyCode) -> Vec<core_app::Cmd> {
 // its late answer opens nothing.
 #[test]
 fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of_a_step() {
-    let switch: Leave = |core| agent_step(core, agent::Msg::Terms(terms_io::Msg::Session(1)));
+    let switch: Leave = |core| agent_step(core, agent::Msg::Terms(TermMsg::Session(1)));
     // `c` in the note pane closes the chat.
     let close: Leave = |core| {
         let at = query::now(core);
@@ -767,7 +765,7 @@ fn click_waits_after(name: &str, before: Change) -> (PathBuf, App, Option<PathBu
         .cloned();
     let place = "docs/a.md".into();
     a.send_waiting(core_app::Msg::agent(agent::Msg::Transcript(
-        transcript::Msg::OpenStepFile {
+        TranscriptMsg::OpenStepFile {
             place,
             line: Some(1),
         },
@@ -867,7 +865,7 @@ async fn a_change_of_the_view_after_a_click_on_the_file_of_a_step_keeps_the_scre
         (
             "session view",
             |_| {},
-            |a| a.agent_msg(agent::Msg::Terms(terms_io::Msg::View(Some(0)))),
+            |a| a.agent_msg(agent::Msg::Terms(TermMsg::View(Some(0)))),
         ),
     ];
     let opened: Vec<&str> = changes

@@ -1,7 +1,7 @@
 //! The rows after the items of the thread of the chat with no theme: the places of the spinners
 //! and of the key that the draw fills (VIEW-8, KEYMAP-11, SESSIONS-20).
 use super::{App, Pass, Row, thread_after, transcript_after};
-use crate::core::agent::terms_io;
+use crate::core::agent::TermNews;
 use crate::core::app::new::tests;
 use crate::core::app::{At, Msg, events, files_apply, step};
 use crate::core::docs::editor;
@@ -27,10 +27,8 @@ fn with_session(state: State) -> App {
         facts: vec![Some(fact)],
         ..Default::default()
     };
-    app.agent.update(
-        agent::Msg::from(terms_io::News::Terms(Box::new(news))),
-        app.now,
-    );
+    app.agent
+        .update(agent::Msg::from(TermNews::Terms(Box::new(news))), app.now);
     app
 }
 

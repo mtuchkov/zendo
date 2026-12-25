@@ -28,7 +28,9 @@ pub const FORK_ASK: u64 = 1 << 61;
 mod forks;
 mod names;
 mod tabs;
-pub use forks::{Cmd, ForkEdit, Permission, Told};
+#[cfg(test)]
+pub use forks::ForkEdit;
+pub use forks::{Cmd, Permission, Told};
 pub use names::{BOUNDARY, fork_boundary, fork_tree};
 
 /// One tab of the second row: a side chat or a fork.

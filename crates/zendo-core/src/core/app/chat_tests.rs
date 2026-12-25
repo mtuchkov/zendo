@@ -1,8 +1,8 @@
 use super::{input, take_attach, take_message, take_text};
 use crate::core::agent;
-use crate::core::agent::chat_input::Cmd as ChatCmd;
-use crate::core::agent::chat_input::composer::window;
-use crate::core::agent::transcript;
+use crate::core::agent::ChatCmd;
+use crate::core::agent::transcript_update;
+use crate::core::agent::{TranscriptMsg, WindowMsg};
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{
@@ -47,9 +47,9 @@ fn background_changes_go_to_the_input_of_their_session() {
     let mut a = tests::app();
     let mut cmds = Commands::default();
     // A turn runs, so the next question waits in the queue.
-    transcript::update(
+    transcript_update(
         a.agent.threads_mut(),
-        transcript::Msg::Send {
+        TranscriptMsg::Send {
             key: session_key(0),
             out: Outgoing {
                 question: "first".into(),
@@ -65,9 +65,9 @@ fn background_changes_go_to_the_input_of_their_session() {
         },
         a.now,
     );
-    transcript::update(
+    transcript_update(
         a.agent.threads_mut(),
-        transcript::Msg::Ask {
+        TranscriptMsg::Ask {
             key: session_key(0),
             out: Outgoing {
                 question: "queued".into(),
@@ -95,7 +95,7 @@ fn background_changes_go_to_the_input_of_their_session() {
 
 /// A click on the chip `content` of a message in the chat of agent session 0.
 fn click(app: &mut App, cmds: &mut Commands, content: &str) {
-    let msg = window::Msg::ClickMessage {
+    let msg = WindowMsg::ClickMessage {
         content: content.into(),
     };
     chip_keys::chip_msg(app, cmds, 0, msg);

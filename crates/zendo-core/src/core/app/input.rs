@@ -3,8 +3,7 @@ use super::{
     App, Commands, Focus, KeyEvent, KeyModifiers, Overlay, Pass, PointerMsg, TabMsg, overlays,
 };
 use crate::core::agent;
-use crate::core::agent::terms_io;
-use crate::core::agent::{jobs, recaps};
+use crate::core::agent::{JobsMsg, RecapsMsg, TermMsg};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::{
     ComposerMsg, at_keys, chat, chat_keys, cli, code_nav, conflict, count, date_keys, delta,
@@ -105,7 +104,7 @@ fn key_comes(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input)),
+        agent::Msg::Jobs(JobsMsg::Recaps(RecapsMsg::Input)),
     );
     app.tab_run.update(TabMsg::Key);
     // Only `alt-o` right after `alt-o` takes the next terminal (TERM-28).
@@ -296,7 +295,7 @@ fn run_global(app: &mut App, cmds: &mut Commands, act: GlobalAct, pane: keys::Pa
         GlobalAct::NextSession | GlobalAct::PrevSession => events::agent_msg(
             app,
             cmds,
-            agent::Msg::Terms(terms_io::Msg::StepInChat {
+            agent::Msg::Terms(TermMsg::StepInChat {
                 forward: act == GlobalAct::NextSession,
                 session: app.state.session,
             }),

@@ -1,6 +1,6 @@
 //! The news of the disk and of the writes: files that changed, writes that ended or failed.
 use super::{before_look, look_now};
-use crate::core::agent::{hold, jobs, recaps};
+use crate::core::agent::{HoldMsg, JobsMsg, RecapsMsg};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::{
     App, Commands, Overlay, PathBuf, attention, branch, events, files_apply, find, info,
@@ -37,7 +37,7 @@ fn written(app: &mut App, cmds: &mut Commands, steps: Vec<AfterWrite>) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Stir)),
+        agent::Msg::Jobs(JobsMsg::Recaps(RecapsMsg::Stir)),
     );
     steps
         .into_iter()
@@ -104,7 +104,7 @@ pub(in crate::core) fn seen_changed(
         events::agent_msg(
             app,
             cmds,
-            agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Stir)),
+            agent::Msg::Jobs(JobsMsg::Recaps(RecapsMsg::Stir)),
         );
     }
     if changed.worktree || changed.follow {
@@ -149,11 +149,7 @@ pub(in crate::core) fn settle(app: &mut App, cmds: &mut Commands) {
     find::track_recent(app, cmds);
     worktree::worktree_recap_tick(app, cmds);
     work::agent_settle(app, cmds);
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Hold(hold::Msg::Tick(app.now.instant)),
-    );
+    events::agent_msg(app, cmds, agent::Msg::Hold(HoldMsg::Tick(app.now.instant)));
     attention::attention_tick(app, cmds);
     tools::doc_msg(app, cmds, false);
     wake::settle_times(app, cmds);

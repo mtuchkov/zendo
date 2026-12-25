@@ -1,7 +1,5 @@
 //! The services of the runtime, with the real find worker.
 use super::{Cmd, Duration, Msg, Services, TermCmd, WorkerCmd};
-use crate::core::agent::board_link::BoardAsk;
-use crate::core::agent::{board_link, terms_io};
 use crate::core::app::SafeCmd;
 use crate::core::docs::{find, tree};
 use crate::core::shared::find_grep::{Ask, Out};
@@ -17,6 +15,9 @@ use std::sync::mpsc as std_sync_mpsc;
 use std::time::Instant;
 use std::{env, fs, iter, thread};
 use tokio::sync::mpsc as tokio_sync_mpsc;
+use zendo_core::core::agent::BoardAsk;
+use zendo_core::core::agent::TermMsg;
+use zendo_core::core::agent::{BoardCmd, TermNews};
 use zendo_test_support::test_folder;
 use zendo_test_support::testing::waits;
 
@@ -200,10 +201,10 @@ async fn a_program_that_does_not_start_says_so() {
 /// The slot and the error of a program that did not start, as the news of the terminals in the
 /// message of the agent group (COMP-6).
 fn failed(msg: &Option<Msg>) -> Option<(usize, &str)> {
-    let Some(Msg::Agent(agent::Msg::Terms(terms_io::Msg::News(news)))) = msg else {
+    let Some(Msg::Agent(agent::Msg::Terms(TermMsg::News(news)))) = msg else {
         return None;
     };
-    let terms_io::News::Failed { n, error } = news else {
+    let TermNews::Failed { n, error } = news else {
         return None;
     };
     Some((*n, error.as_str()))
@@ -238,7 +239,7 @@ fn an_ask_of_the_board_that_waits_does_not_hold_the_last_write_of_the_telemetry(
         perform_board::Cursor::with(does),
     ));
     let board = data.join("board");
-    services.journal.as_ref().unwrap().ask(board_link::Cmd {
+    services.journal.as_ref().unwrap().ask(BoardCmd {
         dir: board,
         ticket: 1,
         ask: BoardAsk::Poll,
@@ -284,8 +285,8 @@ async fn a_copy_goes_to_the_worker_of_the_copies() {
 
 // ADR 0043, COMP-6: the services answer with the news of the owner, the terminals and the find
 // panel; the executor and the driver wrap it once as it enters the loop.
-const _: fn(&mut Services, u64) -> terms_io::News = Services::tell_terms;
-const _: fn(&mut Services) -> Option<terms_io::News> = Services::screens;
-const _: fn(&mut Services) -> Option<terms_io::News> = Services::term_news;
-const _: fn(&mut Services) -> (Vec<find::News>, Option<terms_io::News>) = Services::poll;
+const _: fn(&mut Services, u64) -> TermNews = Services::tell_terms;
+const _: fn(&mut Services) -> Option<TermNews> = Services::screens;
+const _: fn(&mut Services) -> Option<TermNews> = Services::term_news;
+const _: fn(&mut Services) -> (Vec<find::News>, Option<TermNews>) = Services::poll;
 const _: fn(&mut Services, Duration) -> Option<find::News> = Services::wait;

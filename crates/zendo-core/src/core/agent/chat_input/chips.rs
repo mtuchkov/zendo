@@ -4,81 +4,16 @@ use super::Composer;
 use crate::core::shared::Chip;
 use crate::core::shared::agent::Attachment;
 pub use crate::core::shared::chip_text::{
-    CLOSE, LABEL_END, OPEN, chip_ranges, file_label, label_of, text_label, unescape,
+    CLOSE, LABEL_END, OPEN, body_of, chip_ranges, escape, inline, label_of, text_label, unescape,
+    unknown,
 };
+#[cfg(test)]
+use crate::core::shared::chip_text::{PASTE_CHIP_CHARS, file_label, paste_is_chip};
 use crate::core::shared::history::SavedChip;
 use crate::keys;
-use std::iter;
 #[cfg(test)]
 use std::path::Path;
 use std::path::PathBuf;
-
-/// A paste longer than this, in chars, is a chip even on one line (CLAUDE-42).
-pub const PASTE_CHIP_CHARS: usize = 200;
-
-/// A paste of more than one line, or of a long line, goes into the chat input as a chip (CLAUDE-42).
-pub fn paste_is_chip(text: &str) -> bool {
-    let t = text.trim();
-    t.lines().count() > 1 || t.chars().count() > PASTE_CHIP_CHARS
-}
-
-/// Escape the marks of a text that goes into a chip: a mark gets a `\\`, and a run of `\\` right
-/// before a mark or at the end doubles (CLAUDE-61).
-pub fn escape(text: &str) -> String {
-    escape_with(text, true)
-}
-
-/// The same for a text that goes into the chat input: a run at the end stays.
-pub fn escape_marks(text: &str) -> String {
-    escape_with(text, false)
-}
-
-fn escape_with(text: &str, end: bool) -> String {
-    let (mut out, run) = text.chars().fold((String::new(), 0), |(mut out, run), c| {
-        if c == '\\' {
-            return (out, run + 1);
-        }
-        let n = if c == OPEN || c == CLOSE {
-            2 * run + 1
-        } else {
-            run
-        };
-        out.extend(iter::repeat_n('\\', n));
-        out.push(c);
-        (out, 0)
-    });
-    out.extend(iter::repeat_n('\\', if end { 2 * run } else { run }));
-    out
-}
-
-/// The text of a chip without the label that the transcript keeps before it.
-pub fn body_of(content: &str) -> &str {
-    content.split_once(LABEL_END).map_or(content, |(_, b)| b)
-}
-
-/// A chip whose text is only a short label: zendo does not know what it brought (CLAUDE-65).
-pub fn unknown(content: &str) -> bool {
-    !content.contains(LABEL_END)
-        && !content.contains('\n')
-        && !content.starts_with('@')
-        && content.chars().count() <= 15
-}
-
-/// The text with each chip as `chip` makes it; the chip of a range is the one with its label.
-pub fn inline(text: &str, chips: &[Chip], chip: impl Fn(&Chip) -> String) -> String {
-    let chars: Vec<char> = text.chars().collect();
-    let (mut out, at) =
-        chip_ranges(text)
-            .into_iter()
-            .fold((String::new(), 0), |(mut out, at), (a, b)| {
-                let label: String = chars[a..b].iter().collect();
-                out.extend(&chars[at..a]);
-                out.push_str(&chips.iter().find(|c| c.label == label).map_or(label, &chip));
-                (out, b)
-            });
-    out.extend(&chars[at..]);
-    out
-}
 
 /// The text without the char ranges, in the order of `chip_ranges`.
 fn cut(q: &str, ranges: Vec<(usize, usize)>) -> String {

@@ -1,5 +1,6 @@
 //! What the names and the titles tell the root, without a runtime.
 use super::{App, ask_head_of, mark_tree, names_said};
+use crate::core::agent::NamesOut;
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{Commands, Mode, Own, Task, files_apply, step, tree as app_tree};
@@ -12,13 +13,12 @@ use std::path::PathBuf;
 // NAMES-3, COMP-3: a name that comes is kept in the state of the repository.
 #[test]
 fn a_name_that_comes_is_kept() {
-    use crate::core::agent::names;
     let mut app = tests::app();
     let mut cmds = Commands::default();
     names_said(
         &mut app,
         &mut cmds,
-        names::Out::Named {
+        NamesOut::Named {
             id: "s".into(),
             name: "parser".into(),
         },

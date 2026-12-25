@@ -2,7 +2,6 @@
 //! the commands of the docs group, and the jobs and the chat inputs of the agent group. Each
 //! function answers with the message of its owner only (COMP-6, ADR 0043); `perform` wraps it.
 use super::perform_files as files;
-use crate::core::agent::{chat_input as core_chat_input, jobs as core_jobs};
 use crate::core::docs;
 use crate::core::docs::{
     editor as core_editor, find as core_find, library as core_library, tabs, tree as core_tree,
@@ -14,6 +13,8 @@ use crate::runtime::platform::perform::Context;
 use crate::runtime::platform::{disk_look, tree_git};
 use crate::text::{fnv, note_hash, shared};
 use std::path::{Path, PathBuf};
+use zendo_core::core::agent::{ChatCmd, ChatNews};
+use zendo_core::core::agent::{JobsCmd, JobsMsg};
 
 /// A command of a child of the docs group, for the one function of its owner, whose type holds
 /// only the answers of that child (COMP-6, ADR 0043): a command of a backup that waits, the
@@ -163,28 +164,25 @@ fn editor(ask: core_editor::Cmd) -> core_editor::News {
 
 /// A command of the jobs: the input of a recap, read from the root of the repository (WORK-12).
 /// The answer is the news of the recaps in the message of the jobs (COMP-6).
-pub(in crate::runtime) fn jobs(ask: core_jobs::Cmd, context: &Context) -> core_jobs::Msg {
-    use crate::core::agent::recaps::{Cmd as Ask, News};
+pub(in crate::runtime) fn jobs(ask: JobsCmd, context: &Context) -> JobsMsg {
+    use zendo_core::core::agent::{RecapsCmd as Ask, RecapsNews as News};
     let news = match ask {
-        core_jobs::Cmd::Recaps(Ask::Input { candidates, auto }) => {
+        JobsCmd::Recaps(Ask::Input { candidates, auto }) => {
             let read =
                 docs_disk::recap_input(&context.root, &context.locks, &candidates, auto, fnv::hash);
             let input = read.map(Box::new);
             News::Input { auto, input }
         }
     };
-    core_jobs::Msg::Read(news)
+    JobsMsg::Read(news)
 }
 
 /// A command of the chat inputs: the files of the repository for the `@` suggestions, the file
 /// of a chip for its window or the program of the system (CLAUDE-49, CLAUDE-52), and the files
 /// that a paste names (CLAUDE-16). The answer is the news of the chat inputs (COMP-6).
-pub(in crate::runtime) fn chat_input(
-    ask: core_chat_input::Cmd,
-    context: &Context,
-) -> core_chat_input::News {
-    use crate::core::agent::chat_input::{Cmd as Ask, News};
+pub(in crate::runtime) fn chat_input(ask: ChatCmd, context: &Context) -> ChatNews {
     use crate::docs::disk;
+    use zendo_core::core::agent::{ChatCmd as Ask, ChatNews as News};
     match ask {
         Ask::ListFiles { session } => News::FilesListed {
             session,

@@ -3,7 +3,7 @@
 //! the app: it reads the laid rows of the thread in the model of the threads (MODEL-7), and asks
 //! them to lay the items of its window.
 use super::{RowPlace, Shown};
-use crate::core::agent::transcript::Threads;
+use crate::core::agent::Threads;
 use crate::core::app;
 use crate::text::ink::Row;
 use crate::text::select;

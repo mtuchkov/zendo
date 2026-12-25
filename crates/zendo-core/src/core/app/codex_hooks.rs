@@ -6,7 +6,7 @@
 //! `codex_trust` decides; the root gives it its messages and does what it tells (COMP-3, COMP-5).
 use super::{App, Cmd, Commands, PathBuf};
 use crate::core::agent;
-use crate::core::agent::terms_io;
+use crate::core::agent::TermMsg;
 use crate::core::app::{events, info};
 use crate::core::machine::codex_trust::{Msg as TrustMsg, Out as TrustOut};
 use crate::text::codex_hooks;
@@ -76,7 +76,7 @@ fn quote(s: &str) -> String {
 
 /// Run `command` in the `F5` terminal.
 fn put(app: &mut App, cmds: &mut Commands, command: String) {
-    let put = terms_io::Msg::Put { command, run: true };
+    let put = TermMsg::Put { command, run: true };
     events::agent_msg(app, cmds, agent::Msg::Terms(put));
 }
 

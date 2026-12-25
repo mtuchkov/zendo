@@ -2,7 +2,7 @@
 //! chips, the buttons and the tree; a click elsewhere is a press in a region.
 use super::buttons::{click_button, click_panel_button};
 use super::{press, wheel_rows};
-use crate::core::agent::chat_input::composer::window;
+use crate::core::agent::WindowMsg;
 use crate::core::app::chip_keys::tools;
 use crate::core::app::cli::codex_keys;
 use crate::core::app::{
@@ -146,7 +146,7 @@ pub(super) fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
             app,
             cmds,
             side_info::input_slot(app),
-            window::Msg::ClickChip { label },
+            WindowMsg::ClickChip { label },
         );
     }
     if let Some(content) = p.find(|t| {
@@ -160,7 +160,7 @@ pub(super) fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
             app,
             cmds,
             side_info::input_slot(app),
-            window::Msg::ClickMessage { content },
+            WindowMsg::ClickMessage { content },
         );
     }
     if p.on(&Target::DocLine) {

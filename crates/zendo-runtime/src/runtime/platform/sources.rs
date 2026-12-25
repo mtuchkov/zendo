@@ -8,6 +8,8 @@
 use crate::core::shared::disk::{Look, Seen};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use zendo_core::core::agent::BgMsg;
+use zendo_core::core::agent::BoardMsg;
 
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -15,8 +17,6 @@ use super::sink::Sink;
 pub use super::sources_polled::{BoardEye, scan};
 use super::sources_polled::{watch_board, watch_procs};
 use crate::core::agent;
-use crate::core::agent::board_link::BoardWatch;
-use crate::core::agent::{background, board_link};
 use crate::core::app::{Msg, Sub};
 use crate::core::docs::{library, tree};
 use crate::core::machine::syntax_ask;
@@ -26,6 +26,7 @@ use crate::runtime::machine::syntax_watch;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::thread;
+use zendo_core::core::agent::BoardWatch;
 #[cfg(test)]
 use zendo_test_support::testing::waits::{self, Signal};
 
@@ -81,8 +82,8 @@ struct Sinks {
     /// The status bar, for a watch of the disk that fails.
     status: Sink<status::Msg>,
     tree: super::tree_watch::Sinks,
-    procs: Sink<background::Msg>,
-    board: Sink<board_link::Msg>,
+    procs: Sink<BgMsg>,
+    board: Sink<BoardMsg>,
     syntaxes: Sink<syntax_ask::Msg>,
 }
 
