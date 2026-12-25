@@ -52,3 +52,7 @@ pub(in crate::core) fn leaving_msg(
     }
     goes
 }
+
+#[cfg(test)]
+#[path = "leaving_tests.rs"]
+mod tests;
