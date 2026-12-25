@@ -87,6 +87,26 @@ fn a_base_taken_in_the_window_is_the_base_of_the_tree() {
     assert!(d.base_view().is_none(), "the window closes");
 }
 
+// FILES-92, TEXT-1: the view of the open base window gives the selection of its field: after a
+// paste, `select_home` selects the whole name.
+#[test]
+fn the_view_of_the_base_window_gives_the_selection_of_its_field() {
+    let mut d = Docs::default();
+    open(&mut d);
+    d.update(
+        Msg::base_key(FieldMsg::Paste("main".into()), None, None),
+        times::now(),
+    );
+    let key = KeyEvent::new(KeyCode::Home, KeyModifiers::SHIFT);
+    let select = FieldMsg::Key {
+        act: Some("select_home"),
+        key,
+    };
+    d.update(Msg::base_key(select, None, None), times::now());
+    let view = d.base_view().expect("the window is open");
+    assert_eq!((view.text.as_str(), view.selection), ("main", Some((0, 4))));
+}
+
 /// The ask of the link `src/b.rs` in agent session `session`: the ticket of the search.
 fn ask_link(d: &mut Docs, session: usize) -> Ticket {
     let texts = vec![("src/b.rs".to_string(), 2)];
