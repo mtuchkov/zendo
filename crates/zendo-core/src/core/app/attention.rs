@@ -2,7 +2,6 @@
 //! user sees a slot (COMP-3, COMP-7); its group, the sound, makes its call a chime in the music or
 //! the bell (COMP-8).
 use super::{App, Commands, SESSIONS};
-use crate::core::agent::TermMsg;
 use crate::core::app::side_info::id_of_key;
 use crate::core::app::sound::sound_msg;
 use crate::core::app::{events, files_apply, side_info, terminal};
@@ -150,7 +149,7 @@ pub(in crate::core) fn calls(app: &mut App, cmds: &mut Commands, key: &str) {
 /// look again (a blink started, the focus came back), the sound group gets it, and ends the blink of each session and each fork that the
 /// user sees, and of each fork that closed (ATTN-4, ATTN-13).
 pub(in crate::core) fn attention_tick(app: &mut App, cmds: &mut Commands) {
-    events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::Finished));
+    events::agent_msg(app, cmds, agent::Msg::term_finished());
     let now = looked(app);
     if app.looked.as_ref() == Some(&now) {
         return;

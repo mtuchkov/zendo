@@ -3,7 +3,6 @@ use super::{
     App, Commands, Focus, MouseButton, MouseEventKind, Pass, Pointed, PointerMsg, Rect, Region,
     SESSIONS, Selection, TabMsg, Target,
 };
-use crate::core::agent::TermMsg;
 use crate::core::app::{
     cmd, delta, events, files_apply, fit, jumps, pointer, read as app_read, selection, steps,
     tasks, terminal_mouse, transcript_mouse, work, write_rows,
@@ -232,7 +231,7 @@ fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
         // The wheel over a terminal in the chat pane scrolls through the lines that left it.
         Some(Region::Panel) if app.agent.pane_slot().is_some() => {
             let n = app.agent.pane_slot().unwrap_or_default();
-            events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::Scroll { n, up }));
+            events::agent_msg(app, cmds, agent::Msg::term_scroll(n, up));
         }
         Some(Region::Panel) => transcript_mouse::wheel_rows(app, cmds, up, n),
         Some(Region::Delta) => {

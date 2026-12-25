@@ -10,8 +10,8 @@ mod draw;
 mod input;
 mod terminals;
 use crate::core::shared::session;
-use crate::core::shared::session::{Command, Message, Snap};
-use crate::keys::{KeyEvent, KeyModifiers, MouseEventKind};
+use crate::core::shared::session::{Command, Message, Mouse, Snap};
+use crate::keys::KeyEvent;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -116,17 +116,10 @@ pub enum Msg {
         n: usize,
         key: KeyEvent,
     },
-    /// The mouse over the slot on the full screen, else over the terminal in the chat pane: what
-    /// it did, the keys held with it, how far it moved since the press of its button, and the cell
-    /// under it in the screen of the program with the size of that screen (column, row, width,
-    /// height), if it is over that screen. The terminals tell whether the program takes it
-    /// (`Said::MouseTaken`, `Said::Wheel`; TERM-43, TERM-44, TERM-47).
-    Mouse {
-        kind: MouseEventKind,
-        mods: KeyModifiers,
-        moved: (i32, i32),
-        over: Option<(u16, u16, u16, u16)>,
-    },
+    /// The mouse over the slot on the full screen, else over the terminal in the chat pane. The
+    /// terminals tell whether the program takes it (`Said::MouseTaken`, `Said::Wheel`; TERM-43,
+    /// TERM-44, TERM-47).
+    Mouse(Mouse),
     /// `lines` turns of the wheel over the program of slot `n` on the alternate screen, as arrow
     /// keys (TERM-44).
     Arrows {
@@ -307,18 +300,7 @@ fn said(t: &mut Terminals, msg: Msg, now: Instant, asks: &mut Vec<TermCmd>) -> V
         Msg::Touch(n) => t.touch(n),
         Msg::Write { n, bytes } => t.write(n, &bytes, asks),
         Msg::Key { n, key } => t.key(n, &key, asks),
-        Msg::Mouse {
-            kind,
-            mods,
-            moved,
-            over,
-        } => {
-            let mouse = input::Mouse {
-                kind,
-                mods,
-                moved,
-                over,
-            };
+        Msg::Mouse(mouse) => {
             return t.mouse(&mouse, asks).into_iter().map(Out::Said).collect();
         }
         Msg::Arrows { n, up, lines } => t.arrows(n, up, lines, asks),

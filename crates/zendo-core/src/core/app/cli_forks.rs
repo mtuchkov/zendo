@@ -3,7 +3,6 @@
 //! slots of the terminals, with the MCP server `zendo` of the fork.
 use super::{App, Commands, SESSIONS, agent, session_key, thread_of};
 use crate::core::agent as core_agent;
-use crate::core::agent::TermMsg;
 use crate::core::app::work::names;
 use crate::core::app::{chat, cmd, events, forks, info, side_chat};
 use crate::core::shared::agent::{fork_id, fork_key};
@@ -25,11 +24,7 @@ pub(in crate::core) fn key_of_slot(app: &App, n: usize) -> String {
 /// waits for the end of a turn. None when all are taken.
 pub(in crate::core) fn fork_slot(app: &mut App, cmds: &mut Commands, zid: usize) -> Option<usize> {
     let held = app.agent.hold().map(|h| h.n);
-    let outs = events::agent_update(
-        app,
-        cmds,
-        core_agent::Msg::Terms(TermMsg::ForkSlot { zid, held }),
-    );
+    let outs = events::agent_update(app, cmds, core_agent::Msg::term_fork_slot(zid, held));
     outs.into_iter().find_map(|o| {
         if let core_agent::Out::ForkSlot(n) = o {
             n
@@ -82,15 +77,9 @@ pub(in crate::core) fn open_now(
     events::agent_msg(
         app,
         cmds,
-        core_agent::Msg::Terms(TermMsg::Open {
-            n,
-            command: cmd,
-            id,
-            prompt: prompt.map(str::to_string),
-            root: app.cfg.root.clone(),
-        }),
+        core_agent::Msg::term_open(n, cmd, id, prompt.map(str::to_string), app.cfg.root.clone()),
     );
-    events::agent_msg(app, cmds, core_agent::Msg::Terms(TermMsg::View(Some(n))));
+    events::agent_msg(app, cmds, core_agent::Msg::term_view(Some(n)));
 }
 
 /// The program of slot `n` did not start: the terminals show none in its slot, and the status bar

@@ -1,9 +1,9 @@
 //! The constructors of the messages of the docs group and of the agent group (COMP-5).
 use crate::core::agent::FilesDropped;
-use crate::core::agent::{SidesMsg, TermMsg, TermNews, Told};
+use crate::core::agent::{TermNews, Told};
 use crate::core::app::{App, At, Cmd, Msg, step};
+use crate::core::docs;
 use crate::core::docs::{editor, work};
-use crate::core::{agent, docs};
 use std::fmt::Debug;
 
 // COMP-5: the root wraps the news of a child of the docs group, or the news of the group, into
@@ -30,14 +30,14 @@ fn the_answers_of_the_agent_group_are_a_message_of_the_root() {
         format!("{:?}", Msg::agent(dropped)),
         r#"Agent(FilesDropped(FilesDropped(Dropped { text: "a.md", files: None })))"#
     );
-    assert!(matches!(
-        Msg::agent(Told::Failed { ticket: 1 }),
-        Msg::Agent(agent::Msg::Sides(SidesMsg::Told(_)))
-    ));
-    assert!(matches!(
-        Msg::agent(TermNews::Screens(Vec::new())),
-        Msg::Agent(agent::Msg::Terms(TermMsg::News(TermNews::Screens(_))))
-    ));
+    assert_eq!(
+        format!("{:?}", Msg::agent(Told::Failed { ticket: 1 })),
+        "Agent(Sides(Told(Failed { ticket: 1 })))"
+    );
+    assert_eq!(
+        format!("{:?}", Msg::agent(TermNews::Screens(Vec::new()))),
+        "Agent(Terms(News(Screens([]))))"
+    );
 }
 
 // MSG-6, COMMAND-4: a message and a command hold data only: their enums name no function, no

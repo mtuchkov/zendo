@@ -12,7 +12,6 @@ use serial_test::serial;
 use std::fs;
 use std::path::PathBuf;
 use std::time::Instant;
-use zendo::core::agent::TermMsg;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, info};
 use zendo::core::docs::editor;
@@ -169,7 +168,7 @@ async fn a_claude_code_session_shows_its_background_process() {
     for c in "background 6201\r".chars() {
         a.term_write(0, c.to_string().as_bytes());
     }
-    a.agent_msg(agent::Msg::Terms(TermMsg::View(None)));
+    a.agent_msg(agent::Msg::term_view(None));
     scan_until(&mut a, "the process of the session", |a| {
         query::agent(a).process_count(&session_key(0)) == 1
     });

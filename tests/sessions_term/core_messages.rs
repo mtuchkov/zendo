@@ -1,8 +1,8 @@
 //! The messages of the core (docs/zendo/internals/messages.md).
 use crate::common;
 use crate::common::session_key;
+use zendo::core::agent;
 use zendo::core::agent::TermNews;
-use zendo::core::agent::{self, TermMsg};
 use zendo::core::app::query;
 
 use common::waits::wait_for;
@@ -882,31 +882,16 @@ fn the_model_decides_which_sources_run() {
     step_screens(&mut core, &mut service);
     agent(
         &mut core,
-        core_agent::Msg::Terms(TermMsg::Open {
-            n: 1,
-            command: claude(),
-            id: "id-1".into(),
-            prompt: None,
-            root: root.clone(),
-        }),
+        core_agent::Msg::term_open(1, claude(), "id-1".into(), None, root.clone()),
     );
-    agent(&mut core, core_agent::Msg::Terms(TermMsg::View(Some(1))));
+    agent(&mut core, core_agent::Msg::term_view(Some(1)));
     step_screens(&mut core, &mut service);
-    agent(
-        &mut core,
-        core_agent::Msg::Terms(TermMsg::OpenShell {
-            i: 0,
-            root: root.clone(),
-        }),
-    );
-    agent(
-        &mut core,
-        core_agent::Msg::Terms(TermMsg::Pane(Some(terminal))),
-    );
+    agent(&mut core, core_agent::Msg::term_open_shell(0, root.clone()));
+    agent(&mut core, core_agent::Msg::term_pane(Some(terminal)));
     step_screens(&mut core, &mut service);
-    agent(&mut core, core_agent::Msg::Terms(TermMsg::View(None)));
+    agent(&mut core, core_agent::Msg::term_view(None));
     step_screens(&mut core, &mut service);
-    agent(&mut core, core_agent::Msg::Terms(TermMsg::Pane(None)));
+    agent(&mut core, core_agent::Msg::term_pane(None));
     step_screens(&mut core, &mut service);
     assert_eq!(
         service.0,
@@ -929,15 +914,9 @@ fn a_source_pushes_its_events() {
     let (mut subs, mut service) = (PtySubs::default(), Screens::default());
     agent(
         &mut core,
-        core_agent::Msg::Terms(TermMsg::Open {
-            n: 1,
-            command: claude(),
-            id: "id-1".into(),
-            prompt: None,
-            root: root.clone(),
-        }),
+        core_agent::Msg::term_open(1, claude(), "id-1".into(), None, root.clone()),
     );
-    agent(&mut core, core_agent::Msg::Terms(TermMsg::View(Some(1))));
+    agent(&mut core, core_agent::Msg::term_view(Some(1)));
     subs.sync(&sub::subscriptions(&core), &mut service);
     for ms in [300, 600, 900] {
         step::update(&mut core, Msg::Tick, later(at, ms));
@@ -1289,16 +1268,9 @@ fn a_failed_write_of_a_file_of_zendo_shows_once() {
 // why.
 #[test]
 fn a_program_that_did_not_start_leaves_no_terminal() {
-    use zendo::core::agent::TermMsg as Io;
     let (mut core, at, root) = bare("term-failed");
     let slot = text_terminal::shell(0);
-    agent(
-        &mut core,
-        core_agent::Msg::Terms(Io::OpenShell {
-            i: 0,
-            root: root.clone(),
-        }),
-    );
+    agent(&mut core, core_agent::Msg::term_open_shell(0, root.clone()));
     assert!(
         query::agent(&core).slot_runs(slot),
         "the model waits for the shell"

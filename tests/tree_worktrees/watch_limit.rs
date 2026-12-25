@@ -8,7 +8,6 @@ use ratatui::backend::TestBackend;
 use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
-use zendo::core::agent::TermMsg;
 use zendo::core::app::query;
 use zendo::core::app::{Msg, watch_limit as app_watch_limit};
 use zendo::core::machine::watch_limit::{self as core_watch_limit, GRACE};
@@ -203,10 +202,7 @@ async fn busy_terminals_show_the_command() {
     let (root, mut a) = asked("watch-limit-busy");
     for i in 0..5 {
         // A command that runs until its input ends: the stop at the end of the test.
-        a.agent_msg(agent::Msg::Terms(TermMsg::Put {
-            command: "cat >/dev/null".into(),
-            run: true,
-        }));
+        a.agent_msg(agent::Msg::term_put("cat >/dev/null".into(), true));
         wait(&mut a, "the terminal runs its command", |a| {
             query::agent(a).terminal_busy(i)
         });

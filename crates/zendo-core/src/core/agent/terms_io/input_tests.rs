@@ -2,7 +2,7 @@
 //! (COMP-4).
 use crate::core::agent::terms_io::{Msg, News, Out, Said, TermCmd, Terminals, update};
 use crate::core::shared::session::output::Output;
-use crate::core::shared::session::{Fact, News as Facts, Snap, State};
+use crate::core::shared::session::{Fact, Mouse, News as Facts, Snap, State};
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 use crate::text::terminal::shell;
 use zendo_test_support::testing;
@@ -38,12 +38,12 @@ fn written(t: &mut Terminals, msg: Msg) -> (Vec<Said>, Vec<Vec<u8>>) {
 }
 
 fn mouse(kind: MouseEventKind, over: Option<(u16, u16, u16, u16)>) -> Msg {
-    Msg::Mouse {
+    Msg::Mouse(Mouse {
         kind,
         mods: KeyModifiers::NONE,
         moved: (0, 0),
         over,
-    }
+    })
 }
 
 // SESSIONS-9, TERM-13, COMP-4: a key goes to the program in the mode of the cursor keys that its
@@ -88,12 +88,12 @@ fn a_program_that_reports_the_mouse_gets_it() {
             vec![b"\x1b[<0;3;4M".to_vec()]
         )
     );
-    let drag = Msg::Mouse {
+    let drag = Msg::Mouse(Mouse {
         kind: MouseEventKind::Drag(MouseButton::Left),
         mods: KeyModifiers::NONE,
         moved: (50, 0),
         over: None,
-    };
+    });
     let drag = written(&mut t, drag);
     assert_eq!(
         drag,

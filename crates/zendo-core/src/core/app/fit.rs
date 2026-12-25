@@ -2,7 +2,6 @@
 //! with the same `layout` that the view draws into, so the model is correct before the draw
 //! (LAYOUT-3).
 use super::{App, At, Commands, Focus, Pass, Rect, Target, overlays, rekey};
-use crate::core::agent::TermMsg;
 use crate::core::app::read::large;
 use crate::core::app::work::review;
 use crate::core::app::{delta, events, files_open, find, input, tree, work};
@@ -230,15 +229,12 @@ fn fit_screen(app: &mut App, cmds: &mut Commands, pass: Pass) {
         .pane(Focus::Claude)
         .map(|area| ui::chat_places(app, area).terminal);
     if app.sized {
-        events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::Resize { rows, cols }));
+        events::agent_msg(app, cmds, agent::Msg::term_resize(rows, cols));
         pane.into_iter().for_each(|terminal| {
             events::agent_msg(
                 app,
                 cmds,
-                agent::Msg::Terms(TermMsg::ResizePane {
-                    rows: terminal.height,
-                    cols: terminal.width,
-                }),
+                agent::Msg::term_resize_pane(terminal.height, terminal.width),
             )
         });
     }

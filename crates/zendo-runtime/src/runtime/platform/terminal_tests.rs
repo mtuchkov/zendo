@@ -38,7 +38,6 @@ use std::sync::{Arc, Mutex, mpsc as sync_mpsc};
 use std::{fs, io, mem, panic, process, thread};
 use tokio::sync::oneshot;
 use tokio::{task, time};
-use zendo_core::core::agent::TermMsg;
 use zendo_test_support::test_folder;
 
 /// A service or a disk of a test that never answers in the time of a test: it answers only after
@@ -162,10 +161,7 @@ async fn a_quit_of_the_loop_ends_within_one_limit() {
     within_three_runs(|| async {
         let (mut app, mut start) = writing();
         // A shell in the model, with no program: its command to start is not done.
-        let shell = agent::Msg::Terms(TermMsg::OpenShell {
-            i: 0,
-            root: PathBuf::from("/loop"),
-        });
+        let shell = agent::Msg::term_open_shell(0, PathBuf::from("/loop"));
         let _start_the_shell = sent(&mut app, [Msg::agent(shell)]);
         let (keys_tx, mut keys) = mpsc::unbounded_channel();
         keys_tx.send(quit_key()).unwrap();

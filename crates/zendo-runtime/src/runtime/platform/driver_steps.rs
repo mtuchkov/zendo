@@ -17,7 +17,6 @@ use ratatui::crossterm::event;
 use std::io;
 use std::path::Path;
 use std::time::{Duration, Instant};
-use zendo_core::core::agent::TermMsg;
 
 impl Driver {
     /// The time of now on the clock of the driver: the clock of the machine and the time that the
@@ -178,7 +177,7 @@ impl Driver {
 
     /// Each terminal stops, as at the quit (SESSIONS-6).
     pub fn stop_all(&mut self) {
-        self.agent_msg(agent::Msg::Terms(TermMsg::StopAll));
+        self.agent_msg(agent::Msg::term_stop_all());
     }
 
     /// The agent process stops, as when it ends by itself: its exit comes through the inbox,
@@ -190,28 +189,18 @@ impl Driver {
 
     /// Bytes for the program of slot `n`.
     pub fn term_write(&mut self, n: usize, bytes: &[u8]) {
-        self.agent_msg(agent::Msg::Terms(TermMsg::Write {
-            n,
-            bytes: bytes.to_vec(),
-        }));
+        self.agent_msg(agent::Msg::term_write(n, bytes.to_vec()));
     }
 
     /// Start the shell of terminal `i` in `root`, if it does not run (TERM-12).
     pub fn open_shell(&mut self, i: usize, root: &Path) {
-        self.agent_msg(agent::Msg::Terms(TermMsg::OpenShell {
-            i,
-            root: root.to_path_buf(),
-        }));
+        self.agent_msg(agent::Msg::term_open_shell(i, root.to_path_buf()));
     }
 
     /// Put `command` into the shell of terminal `i` when its prompt is ready; `run`: and press
     /// `enter` (TERM-1, TERM-21).
     pub fn term_put(&mut self, i: usize, command: &str, run: bool) {
-        self.agent_msg(agent::Msg::Terms(TermMsg::PutInto {
-            i,
-            command: command.to_string(),
-            run,
-        }));
+        self.agent_msg(agent::Msg::term_put_into(i, command.to_string(), run));
     }
 
     /// The log of the actions of a test.
@@ -288,7 +277,7 @@ impl Driver {
     }
 
     pub fn switch_session(&mut self, n: usize) {
-        self.agent_msg(agent::Msg::Terms(TermMsg::Session(n)));
+        self.agent_msg(agent::Msg::term_session(n));
     }
 
     pub fn sync_visit(&mut self) {
