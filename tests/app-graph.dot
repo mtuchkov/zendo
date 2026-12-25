@@ -329,11 +329,14 @@ digraph app {
     "core::agent::jobs::Msg" [label="Msg"];
     "core::agent::jobs::Cmd" [label="Cmd"];
     "core::agent::jobs::Out" [label="Out"];
-    "core::agent::jobs::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::agent::jobs::job" {
     label="core::agent::jobs::job";
     "core::agent::jobs::job::RecapJob" [label="RecapJob"];
+  }
+  subgraph "cluster_core::agent::jobs::said" {
+    label="core::agent::jobs::said";
+    "core::agent::jobs::said::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::agent::lift" {
     label="core::agent::lift";
@@ -362,6 +365,7 @@ digraph app {
     label="core::agent::meta";
     "core::agent::meta::fn" [label="fn", shape=note];
     "core::agent::meta::Metadata" [label="Metadata"];
+    "core::agent::meta::Answered" [label="Answered"];
     "core::agent::meta::Msg" [label="Msg"];
     "core::agent::meta::Out" [label="Out"];
     "core::agent::meta::Meta" [label="Meta"];
@@ -5381,15 +5385,23 @@ digraph app {
   "core::agent::images::ImageNames" -> "core::agent::images::Msg" [label="uses"];
   "core::agent::images::ImageNames" -> "core::agent::images::Out" [label="uses"];
   "core::agent::jobs::job::RecapJob" -> "core::agent::meta::Meta" [label="has"];
+  "core::agent::jobs::job::RecapJob" -> "core::agent::meta::Meta" [label="uses"];
   "core::agent::jobs::job::RecapJob" -> "core::shared::title_job::TitleJob" [label="has"];
   "core::agent::jobs::job::RecapJob" -> "text::fnv::fn" [label="uses"];
+  "core::agent::jobs::said::fn" -> "core::agent::jobs::Cmd" [label="uses"];
+  "core::agent::jobs::said::fn" -> "core::agent::jobs::Out" [label="uses"];
+  "core::agent::jobs::said::fn" -> "core::agent::meta::Out" [label="uses"];
+  "core::agent::jobs::said::fn" -> "core::agent::recaps::Out" [label="uses"];
+  "core::agent::jobs::said::fn" -> "core::agent::reviews::Out" [label="uses"];
   "core::agent::jobs::Jobs" -> "core::agent::jobs::job::RecapJob" [label="has"];
   "core::agent::jobs::Jobs" -> "core::agent::jobs::job::RecapJob" [label="reads"];
   "core::agent::jobs::Jobs" -> "core::agent::jobs::job::RecapJob" [label="uses"];
+  "core::agent::jobs::Jobs" -> "core::agent::jobs::said::fn" [label="uses"];
   "core::agent::jobs::Jobs" -> "core::agent::jobs::Msg" [label="uses"];
   "core::agent::jobs::Jobs" -> "core::agent::jobs::Out" [label="uses"];
-  "core::agent::jobs::Jobs" -> "core::agent::jobs::fn" [label="uses"];
+  "core::agent::jobs::Jobs" -> "core::agent::meta::fn" [label="uses"];
   "core::agent::jobs::Jobs" -> "core::agent::meta::Metadata" [label="has"];
+  "core::agent::jobs::Jobs" -> "core::agent::meta::Msg" [label="uses"];
   "core::agent::jobs::Jobs" -> "core::agent::recaps::Recaps" [label="has"];
   "core::agent::jobs::Jobs" -> "core::agent::recaps::Recaps" [label="reads"];
   "core::agent::jobs::Jobs" -> "core::agent::recaps::Msg" [label="uses"];
@@ -5410,14 +5422,8 @@ digraph app {
   "core::agent::jobs::Msg" -> "core::agent::reviews::Msg" [label="uses"];
   "core::agent::jobs::Cmd" -> "core::agent::recaps::Cmd" [label="has"];
   "core::agent::jobs::Out" -> "core::agent::jobs::Cmd" [label="has"];
-  "core::agent::jobs::Out" -> "core::agent::meta::Meta" [label="has"];
   "core::agent::jobs::Out" -> "core::shared::recap_input::RecapInput" [label="has"];
   "core::agent::jobs::Out" -> "core::shared::title_job::TitleJob" [label="has"];
-  "core::agent::jobs::fn" -> "core::agent::jobs::Cmd" [label="uses"];
-  "core::agent::jobs::fn" -> "core::agent::jobs::Out" [label="uses"];
-  "core::agent::jobs::fn" -> "core::agent::meta::Out" [label="uses"];
-  "core::agent::jobs::fn" -> "core::agent::recaps::Out" [label="uses"];
-  "core::agent::jobs::fn" -> "core::agent::reviews::Out" [label="uses"];
   "core::agent::lift::fn" -> "core::agent::board_link::msg::Out" [label="uses"];
   "core::agent::lift::fn" -> "core::agent::chat_input::composer::composer_edit::EditOut" [label="uses"];
   "core::agent::lift::fn" -> "core::agent::chat_input::composer::composer_msg::Out" [label="uses"];
@@ -5469,8 +5475,11 @@ digraph app {
   "core::agent::meta::fn" -> "core::agent::meta::Meta" [label="reads"];
   "core::agent::meta::fn" -> "core::agent::meta::Meta" [label="uses"];
   "core::agent::meta::Metadata" -> "core::agent::meta::fn" [label="uses"];
+  "core::agent::meta::Metadata" -> "core::agent::meta::Answered" [label="has"];
+  "core::agent::meta::Metadata" -> "core::agent::meta::Answered" [label="uses"];
   "core::agent::meta::Metadata" -> "core::agent::meta::Msg" [label="uses"];
   "core::agent::meta::Metadata" -> "core::agent::meta::Out" [label="uses"];
+  "core::agent::meta::Answered" -> "core::agent::meta::Meta" [label="has"];
   "core::agent::meta::Msg" -> "core::agent::meta::Meta" [label="has"];
   "core::agent::Agent" -> "core::agent::asks::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::board::Sub" [label="uses"];
@@ -5509,6 +5518,7 @@ digraph app {
   "core::agent::Agent" -> "core::agent::link::AgentLink" [label="reads"];
   "core::agent::Agent" -> "core::agent::link::AgentLink" [label="uses"];
   "core::agent::Agent" -> "core::agent::link::Msg" [label="uses"];
+  "core::agent::Agent" -> "core::agent::meta::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::Msg" [label="uses"];
   "core::agent::Agent" -> "core::agent::names::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::names::Names" [label="has"];
@@ -5584,7 +5594,6 @@ digraph app {
   "core::agent::Msg" -> "core::agent::link::Need" [label="uses"];
   "core::agent::Msg" -> "core::agent::meta::fn" [label="uses"];
   "core::agent::Msg" -> "core::agent::meta::Msg" [label="uses"];
-  "core::agent::Msg" -> "core::agent::meta::Meta" [label="uses"];
   "core::agent::Msg" -> "core::agent::names::Msg" [label="has"];
   "core::agent::Msg" -> "core::agent::names::Msg" [label="uses"];
   "core::agent::Msg" -> "core::agent::recaps::Msg" [label="uses"];
@@ -9038,10 +9047,7 @@ digraph app {
   "core::app::work::fn" -> "text::fnv::fn" [label="uses"];
   "core::app::work::fn" -> "text::memo::fn" [label="uses"];
   "core::app::work::fn" -> "text::worktree::fn" [label="uses"];
-  "core::app::work::meta::fn" -> "core::agent::jobs::job::RecapJob" [label="uses"];
-  "core::app::work::meta::fn" -> "core::agent::jobs::Msg" [label="uses"];
-  "core::app::work::meta::fn" -> "core::agent::meta::fn" [label="uses"];
-  "core::app::work::meta::fn" -> "core::agent::meta::Meta" [label="uses"];
+  "core::app::work::meta::fn" -> "core::agent::Agent" [label="uses"];
   "core::app::work::meta::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::work::meta::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::work::meta::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -9052,10 +9058,6 @@ digraph app {
   "core::app::work::meta::fn" -> "core::app::App" [label="uses"];
   "core::app::work::meta::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::work::meta::fn" -> "core::docs::Docs" [label="reads"];
-  "core::app::work::meta::fn" -> "core::shared::agent::Cmd" [label="uses"];
-  "core::app::work::meta::fn" -> "core::shared::fn" [label="uses"];
-  "core::app::work::meta::fn" -> "core::shared::At" [label="reads"];
-  "core::app::work::meta::fn" -> "text::fnv::fn" [label="uses"];
   "core::app::work::names::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::work::names::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::work::names::fn" -> "core::agent::names::Names" [label="reads"];

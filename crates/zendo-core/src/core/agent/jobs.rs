@@ -2,7 +2,7 @@
 //! a time in a throwaway session (a recap, a review, a title and front matter, a name, a title of
 //! a float), and the components that decide which job comes: the recaps, the reviews and the
 //! metadata. The parent asks the agent and does what an answer brings (COMP-7).
-use crate::core::agent::meta::{self, Meta, Metadata};
+use crate::core::agent::meta::{self, Metadata};
 use crate::core::agent::recaps::{self, Recaps};
 use crate::core::agent::reviews::{self, Reviews};
 use crate::core::shared::TitleJob;
@@ -13,6 +13,8 @@ use std::iter;
 use std::time::Instant;
 
 mod job;
+mod said;
+use said::{meta_said, recap_said, review_said};
 
 /// The job of the agent, and the components that wait for it.
 #[derive(Default)]
@@ -53,6 +55,14 @@ pub enum Msg {
         text: String,
     },
     Meta(meta::Msg),
+    /// The text `text` of the file `rel` came for the question of what it lacks, none when it is
+    /// not open; `note`: it is a note. The job starts in a throwaway session, and its prompt goes
+    /// to the agent (NOTE-22, NOTE-23).
+    MetaStart {
+        rel: String,
+        text: Option<String>,
+        note: bool,
+    },
     /// The runtime read the input of a recap, the answer to the command of the recaps (COMP-6).
     Read(recaps::News),
 }
@@ -91,15 +101,12 @@ pub enum Out {
     Ended {
         key: String,
     },
-    /// The answer of a job that ended, for the part of the root that asked: the metadata `meta`
-    /// of the file `rel`, the title of a float, the name of agent session `n` whose Claude session
-    /// is `id`; `failed`: the error of the turn. The jobs give the answer of a review and of a
-    /// recap to their own children.
+    /// The answer of a job that ended, for the part of the root that asked: the answer for the
+    /// file `rel` needs its text now, the title of a float, the name of agent session `n` whose
+    /// Claude session is `id`; `failed`: the error of the turn. The jobs give the answer of a
+    /// review and of a recap to their own children.
     MetaAnswered {
         rel: String,
-        meta: Meta,
-        answer: String,
-        failed: Option<String>,
     },
     TitleAnswered {
         job: TitleJob,
@@ -157,51 +164,6 @@ pub enum Out {
     Do(Cmd),
 }
 
-/// What the reviews tell goes up as an out of the jobs.
-fn review_said(o: reviews::Out) -> Out {
-    match o {
-        reviews::Out::Now => Out::ReviewNow,
-        reviews::Out::Hint => Out::ReviewHint,
-        reviews::Out::Asked => Out::Waits,
-        reviews::Out::Start(rel) => Out::ReviewStart(rel),
-        reviews::Out::Flash(text) => Out::Flash(text),
-    }
-}
-
-/// What the metadata tell goes up as an out of the jobs.
-fn meta_said(o: meta::Out) -> Out {
-    match o {
-        meta::Out::Waits => Out::Waits,
-        meta::Out::Ask(rel) => Out::MetaAsk(rel),
-        meta::Out::Write { rel, text, what } => Out::MetaWrite { rel, text, what },
-        meta::Out::Flash(text) => Out::Flash(text),
-    }
-}
-
-/// What the recaps tell goes up, and their command goes up as a command of the jobs.
-fn recap_said(o: recaps::Out) -> Out {
-    match o {
-        recaps::Out::Asked => Out::RecapAsked,
-        recaps::Out::Auto => Out::RecapAuto,
-        recaps::Out::Do(cmd) => Out::Do(Cmd::Recaps(cmd)),
-        recaps::Out::Start { input, auto } => Out::RecapStart { input, auto },
-        recaps::Out::Keep {
-            rel,
-            text,
-            of_hash,
-            of_text,
-            auto,
-        } => Out::RecapKeep {
-            rel,
-            text,
-            of_hash,
-            of_text,
-            auto,
-        },
-        recaps::Out::Flash(text) => Out::RecapFlash(text),
-    }
-}
-
 impl Jobs {
     /// The message changes the jobs; `at`: the time of the message (MSG-3).
     pub fn update(&mut self, msg: Msg, at: At) -> Vec<Out> {
@@ -223,7 +185,8 @@ impl Jobs {
                 self.job = Some((key.clone(), RecapJob::review(rel, text)));
                 return vec![Out::Prompt { key, text: prompt }];
             }
-            Msg::Meta(msg) => return self.meta.update(msg).into_iter().map(meta_said).collect(),
+            Msg::Meta(msg) => return self.meta_msg(msg),
+            Msg::MetaStart { rel, text, note } => return self.meta_start(rel, text, note, at),
             Msg::Read(news) => {
                 // The input that comes ends the read: the agent is free when it runs and has no
                 // job.
@@ -232,6 +195,24 @@ impl Jobs {
             }
         }
         Vec::new()
+    }
+
+    /// A message of the metadata: their outs go up as outs of the jobs.
+    fn meta_msg(&mut self, msg: meta::Msg) -> Vec<Out> {
+        self.meta.update(msg).into_iter().map(meta_said).collect()
+    }
+
+    /// The question of what the file `rel` with the text `text` lacks starts on the day of `at`,
+    /// when it lacks something; `note`: it is a note (NOTE-22, NOTE-23).
+    fn meta_start(&mut self, rel: String, text: Option<String>, note: bool, at: At) -> Vec<Out> {
+        let Some((text, meta)) = text.and_then(|t| meta::needs(&t, note).map(|m| (t, m))) else {
+            return Vec::new();
+        };
+        let key = format!("{RECAP_PREFIX}meta {rel}");
+        let today = at.local.format("%Y-%m-%d").to_string();
+        let prompt = meta::question(meta, &today, &rel, &text);
+        self.job = Some((key.clone(), RecapJob::meta(rel, text, meta)));
+        vec![Out::Prompt { key, text: prompt }]
     }
 
     /// The turn in the throwaway session `key` ended: the job of that session goes back, with
@@ -256,12 +237,14 @@ impl Jobs {
                 buf,
                 failed,
                 ..
-            } => Out::MetaAnswered {
-                rel,
-                meta,
-                answer: buf,
-                failed,
-            },
+            } => {
+                return self.meta_msg(meta::Msg::Answered {
+                    rel,
+                    meta,
+                    answer: buf,
+                    failed,
+                });
+            }
             RecapJob {
                 title: Some(job),
                 buf,

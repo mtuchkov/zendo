@@ -40,6 +40,18 @@ impl RecapJob {
         }
     }
 
+    /// The question of what the file `rel`, of the text `text`, lacks: `meta` (NOTE-22).
+    pub fn meta(rel: String, text: String, meta: Meta) -> RecapJob {
+        RecapJob {
+            rel,
+            hash: fnv::hash(&text),
+            text,
+            auto: true,
+            meta: Some(meta),
+            ..RecapJob::default()
+        }
+    }
+
     /// The job writes a recap: not a review, a title and front matter, a name or a title of a
     /// float.
     pub fn is_recap(&self) -> bool {

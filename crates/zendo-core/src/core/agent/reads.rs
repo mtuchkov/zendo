@@ -5,9 +5,9 @@ use super::hold::{HOLD_AGAIN, Hold};
 use super::transcript::Threads;
 use crate::core::agent::board_link::BoardLink;
 use crate::core::agent::jobs::Jobs;
-use crate::core::agent::names;
 use crate::core::agent::side_chats::SideChats;
 use crate::core::agent::titles::Titles;
+use crate::core::agent::{meta, names};
 use crate::core::app::ChatView;
 use std::time::Instant;
 
@@ -115,6 +115,12 @@ impl Agent {
     /// when it settles, and for the time of an automatic recap.
     pub(super) fn idle(&self) -> bool {
         self.takes_job() && !self.answers()
+    }
+
+    /// Whether the markdown text `text` lacks a title, or front matter but in a note (`note`): its
+    /// file waits for the agent after write mode (NOTE-22, NOTE-23).
+    pub fn lacks_meta(text: &str, note: bool) -> bool {
+        meta::needs(text, note).is_some()
     }
 
     /// The agent writes the recap of the file `rel` now, which the heads of the recap show

@@ -1275,3 +1275,15 @@ fn the_answer_to_a_task_of_the_board_gives_only_its_command() {
         "{outs:?}"
     );
 }
+
+// NOTE-22, NOTE-23, seam 3 (step S6): the group tells whether a markdown text lacks a title, or
+// front matter but in a note, so the root asks for the metadata with a fact of the group and
+// names no rule of the metadata.
+#[test]
+fn the_group_tells_whether_a_text_lacks_a_title_or_front_matter() {
+    let lacks = Agent::lacks_meta;
+    assert!(lacks("Text\n", false) && lacks("# T\n", false));
+    assert!(!lacks("# N\n", true), "a note gets no front matter");
+    assert!(!lacks("---\nx: y\n---\n# Full\n", false));
+    assert!(!lacks("  \n", false), "a blank text");
+}

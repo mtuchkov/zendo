@@ -444,3 +444,60 @@ fn the_text_of_a_file_starts_its_review_with_the_prompt() {
         "{out:?}"
     );
 }
+
+// NOTE-22, NOTE-23, COMP-3, COMP-5 (step S6): a file waits for the agent only when it lacks a title
+// or front matter; the jobs decide what it lacks from its text, ask the agent with the prompt of the
+// metadata and the day of the message, and write the answer into the text that the file has when
+// the answer comes; the root gives the facts of the documents and decides nothing.
+#[test]
+fn the_jobs_ask_for_what_a_file_lacks_and_answer_with_its_text_now() {
+    let (mut j, now) = (Jobs::default(), times::now());
+    let want = |lacks| {
+        Msg::Meta(meta::Msg::Want {
+            rel: "a.md".into(),
+            lacks,
+        })
+    };
+    assert!(j.update(want(false), now).is_empty(), "it lacks nothing");
+    assert!(matches!(&j.update(want(true), now)[..], [Out::Waits]));
+    let start = |rel: &str, text: Option<&str>| Msg::MetaStart {
+        rel: rel.into(),
+        text: text.map(str::to_string),
+        note: false,
+    };
+    let asked = j.update(start("a.md", Some("Text\n")), now);
+    let [Out::Prompt { key, text }] = &asked[..] else {
+        panic!("{asked:?}")
+    };
+    assert_eq!(key, &format!("{RECAP_PREFIX}meta a.md"));
+    let today = now.local.format("%Y-%m-%d").to_string();
+    assert!(
+        text.contains("TITLE: <the title>")
+            && text.contains("FRONT MATTER:")
+            && text.contains(&today)
+            && text.contains("Text\n"),
+        "{text}"
+    );
+    j.update(Msg::Text("TITLE: Limits\n".into()), now);
+    let ended = j.update(Msg::Ended(key.clone()), now);
+    assert!(
+        matches!(&ended[..], [Out::Ended { .. }, Out::MetaAnswered { rel }] if rel == "a.md"),
+        "{ended:?}"
+    );
+    let now_text = meta::Msg::Now {
+        rel: "a.md".into(),
+        now: Some("Text again\n".into()),
+    };
+    let write = j.update(Msg::Meta(now_text), now);
+    assert!(
+        matches!(&write[..], [Out::MetaWrite { rel, text, .. }] if rel == "a.md" && text == "# Limits\n\nText again\n"),
+        "{write:?}"
+    );
+    assert!(j.update(start("b.md", None), now).is_empty(), "no text");
+    assert!(
+        j.update(start("b.md", Some("---\nx: y\n---\n# B\n")), now)
+            .is_empty()
+            && j.has_no_job(),
+        "it lacks nothing"
+    );
+}

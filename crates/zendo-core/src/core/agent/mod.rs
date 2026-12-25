@@ -72,9 +72,7 @@ pub use transcript::{Choice, FrozenMsg};
 // until they move into the group (decision D-S6-1).
 pub use agent_log::{AgentLog, Cmd as LogCmd, Msg as LogMsg, Out as LogOut};
 pub use background::{Background, Bg, Cmd as BgCmd, Msg as BgMsg, Out as BgOut};
-// What the jobs of the root ask the agent and read of its answers: the prompts, the parsers and
-// the times of the names, the titles, the metadata and the reviews (NAMES, FLOAT-18, WORK).
-pub use meta::{Meta, needs as meta_needs, prompt as meta_prompt};
+// The time between the steps of the name of an agent session (NAMES).
 pub use names::STEP_TIME as NAME_STEP_TIME;
 // The tabs of the second row: the most of each kind, and the time of the confirm of a close
 // (ASIDE-8, FORK-18).

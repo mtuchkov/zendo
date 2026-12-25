@@ -1,6 +1,6 @@
 //! The title and the front matter that the agent adds when a file has none, as a component
 //! (COMP-1, COMP-4). After write mode the file waits for a question; the component says which
-//! parts the file lacks and how the answer goes in. The parent reads the file, asks the agent and
+//! parts the file lacks and how the answer goes in. The root gives the text of the file and
 //! writes the text (COMP-7).
 use std::collections::VecDeque;
 
@@ -13,6 +13,17 @@ pub const META_PROMPT: &str = include_str!(concat!(
 #[derive(Clone, Debug, Default)]
 pub struct Metadata {
     waiting: VecDeque<String>,
+    /// The answer of the agent for a file, which waits for the text of the file now.
+    answered: Option<Answered>,
+}
+
+/// The answer of the agent for the file `rel`, which lacked `meta`; `failed`: the error of the turn.
+#[derive(Clone, Debug)]
+struct Answered {
+    rel: String,
+    meta: Meta,
+    answer: String,
+    failed: Option<String>,
 }
 
 /// A message of the metadata.
@@ -20,6 +31,9 @@ pub struct Metadata {
 pub enum Msg {
     /// After write mode, the file `rel` lacks a title or front matter.
     Ask(String),
+    /// After write mode, the file `rel` lacks a title or front matter, or not: it waits when it
+    /// lacks one (NOTE-22, NOTE-23).
+    Want { rel: String, lacks: bool },
     /// The agent can take the next file that waits.
     Next,
     /// The turn for `rel` ended with `answer`, or failed with `failed`; `now` is the text of the
@@ -31,6 +45,16 @@ pub enum Msg {
         answer: String,
         failed: Option<String>,
     },
+    /// The turn for `rel`, which lacked `meta`, ended with `answer`, or failed with `failed`: the
+    /// answer waits for the text of the file now.
+    Answered {
+        rel: String,
+        meta: Meta,
+        answer: String,
+        failed: Option<String>,
+    },
+    /// The text of the file `rel` now, none when it is not open: the answer that waits goes in.
+    Now { rel: String, now: Option<String> },
 }
 
 /// What the metadata tell their parent.
@@ -48,11 +72,15 @@ pub enum Out {
     },
     /// A line for the status bar.
     Flash(String),
+    /// The answer for the file `rel` came: it needs the text of the file now.
+    Text(String),
 }
 
 impl Metadata {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
+            Msg::Want { rel, lacks: true } => self.update(Msg::Ask(rel)),
+            Msg::Want { lacks: false, .. } => vec![],
             Msg::Ask(rel) if self.waiting.contains(&rel) => vec![],
             Msg::Ask(rel) => {
                 self.waiting.push_back(rel);
@@ -66,7 +94,33 @@ impl Metadata {
                 answer,
                 failed,
             } => done(rel, meta, &now, &answer, failed).into_iter().collect(),
+            Msg::Answered {
+                rel,
+                meta,
+                answer,
+                failed,
+            } => {
+                let text = Out::Text(rel.clone());
+                self.answered = Some(Answered {
+                    rel,
+                    meta,
+                    answer,
+                    failed,
+                });
+                vec![text]
+            }
+            Msg::Now { rel, now } => self.now(&rel, now),
         }
+    }
+
+    /// The text of the file `rel` now: the answer for it goes in; with no text, it goes.
+    fn now(&mut self, rel: &str, now: Option<String>) -> Vec<Out> {
+        let Some(a) = self.answered.take_if(|a| a.rel == rel) else {
+            return vec![];
+        };
+        now.and_then(|now| done(a.rel, a.meta, &now, &a.answer, a.failed))
+            .into_iter()
+            .collect()
     }
 
     /// The file `rel` waits for its question.
@@ -113,15 +167,6 @@ pub fn needs(text: &str, note: bool) -> Option<Meta> {
     (meta.title || meta.front).then_some(meta)
 }
 
-/// The question for the agent: the parts that the file `rel` lacks, and its text.
-pub fn prompt(parts: &str, today: &str, rel: &str, text: &str) -> String {
-    META_PROMPT
-        .replace("{{PARTS}}", parts)
-        .replace("{{TODAY}}", today)
-        .replace("{{FILE}}", rel)
-        .replace("{{TEXT}}", text)
-}
-
 /// What a file gets from the agent after write mode.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Meta {
@@ -140,6 +185,30 @@ fn split_front(text: &str) -> (Option<&str>, &str) {
         return (Some(&rest[..end.0]), &rest[end.1..]);
     }
     (None, text)
+}
+
+/// The question for the agent on the day `today`: the parts `meta` that the file `rel` lacks,
+/// and its text.
+pub fn question(meta: Meta, today: &str, rel: &str, text: &str) -> String {
+    let parts = [
+        (meta.title, "TITLE: <the title>\n"),
+        (meta.front, "FRONT MATTER:\n<the YAML lines>\n"),
+    ];
+    let parts: String = parts
+        .iter()
+        .filter(|(on, _)| *on)
+        .map(|(_, part)| *part)
+        .collect();
+    prompt(&parts, today, rel, text)
+}
+
+/// The question for the agent: the parts that the file `rel` lacks, and its text.
+pub fn prompt(parts: &str, today: &str, rel: &str, text: &str) -> String {
+    META_PROMPT
+        .replace("{{PARTS}}", parts)
+        .replace("{{TODAY}}", today)
+        .replace("{{FILE}}", rel)
+        .replace("{{TEXT}}", text)
 }
 
 /// The title and the front matter in the answer of the agent.

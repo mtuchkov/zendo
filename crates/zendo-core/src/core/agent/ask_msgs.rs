@@ -2,7 +2,7 @@
 //! group, built here so that the root names no message of a child (COMP-5, step S6). Each one is
 //! written by hand: the graph of the app sees a function as an item, not one that a macro writes.
 use super::Msg;
-use crate::core::agent::meta::{self, Meta};
+use crate::core::agent::meta;
 use crate::core::agent::{hold, jobs, names, recaps, reviews, titles};
 use crate::core::shared::TitleJob;
 use chrono::{DateTime, Local};
@@ -107,27 +107,22 @@ impl Msg {
 
 /// The jobs of the agent: the metadata, the reviews and the recaps (WORK).
 impl Msg {
-    /// After write mode, the file `rel` lacks a title or front matter.
-    pub fn meta_ask(rel: String) -> Msg {
-        Msg::Jobs(jobs::Msg::Meta(meta::Msg::Ask(rel)))
+    /// After write mode, the file `rel` lacks a title or front matter, or not: it waits for the
+    /// agent when it lacks one (NOTE-22).
+    pub fn meta_ask(rel: String, lacks: bool) -> Msg {
+        Msg::Jobs(jobs::Msg::Meta(meta::Msg::Want { rel, lacks }))
     }
 
-    /// The metadata turn for `rel` ended with `answer`, or failed with `failed`; `now` is the
-    /// text of the file now, and `meta` what it lacked.
-    pub fn meta_done(
-        rel: String,
-        meta: Meta,
-        now: String,
-        answer: String,
-        failed: Option<String>,
-    ) -> Msg {
-        Msg::Jobs(jobs::Msg::Meta(meta::Msg::Done {
-            rel,
-            meta,
-            now,
-            answer,
-            failed,
-        }))
+    /// The agent can take the question of the file `rel`, which has the text `text`, none when it
+    /// is not open; `note`: it is a note (NOTE-22, NOTE-23).
+    pub fn meta_start(rel: String, text: Option<String>, note: bool) -> Msg {
+        Msg::Jobs(jobs::Msg::MetaStart { rel, text, note })
+    }
+
+    /// The answer for the file `rel` came, and the file has the text `now`, none when it is not
+    /// open: the answer goes into it (NOTE-23).
+    pub fn meta_done(rel: String, now: Option<String>) -> Msg {
+        Msg::Jobs(jobs::Msg::Meta(meta::Msg::Now { rel, now }))
     }
 
     /// The review key: the second press within the chord asks.

@@ -229,12 +229,7 @@ pub(in crate::core::app) fn jobs_said(app: &mut App, cmds: &mut Commands, out: J
     match out {
         // The group told the agent to forget the throwaway session already.
         Out::Ended { .. } => {}
-        Out::MetaAnswered {
-            rel,
-            meta,
-            answer,
-            failed,
-        } => work::meta_done(app, cmds, rel, meta, answer, failed),
+        Out::MetaAnswered { rel } => work::meta_done(app, cmds, rel),
         Out::TitleAnswered {
             job,
             answer,
