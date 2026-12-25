@@ -2,7 +2,6 @@
 use super::prompt::prompt_text;
 use super::{ensure_agent, saved_for_question, take_attach, without_session};
 use crate::core::agent;
-use crate::core::agent::TranscriptMsg;
 use crate::core::app::{
     App, Attachment, Commands, Outgoing, PathBuf, Question, cli, events, forks, fresh, info,
     side_chat, side_info,
@@ -14,7 +13,7 @@ use crate::core::shared::agent::{is_tab, strip_fork, strip_side};
 pub(in crate::core) fn open_session(app: &mut App, cmds: &mut Commands) {
     // A side chat gets its session from a fork at its first question (ASIDE-1).
     let key = side_info::thread_key(app);
-    events::agent_msg(app, cmds, agent::Msg::Transcript(TranscriptMsg::Open(key)));
+    events::agent_msg(app, cmds, agent::Msg::thread_open(key));
 }
 
 /// Ask in the one chat thread. `scope` is what the question is about: a file key, the new
@@ -146,11 +145,7 @@ fn ask_checked(app: &mut App, cmds: &mut Commands, q: Question, scope: &str, fre
     };
     events::agent_msg(app, cmds, agent::Msg::view_to_end());
     events::say_sent(app, cmds, key.clone());
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Transcript(TranscriptMsg::Ask { key, out }),
-    );
+    events::agent_msg(app, cmds, agent::Msg::thread_ask(key, out));
 }
 
 /// The question waits for the writes of the notes that it reads: the files that go with it,
@@ -196,9 +191,5 @@ pub(in crate::core) fn send_now(
     out: Outgoing,
     known: Option<String>,
 ) {
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Transcript(TranscriptMsg::Send { key, out, known }),
-    );
+    events::agent_msg(app, cmds, agent::Msg::thread_send(key, out, known));
 }

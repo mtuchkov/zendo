@@ -6,7 +6,7 @@ use crate::common::session_key;
 use common::{app, ctrl, draw, key, repo, select_open_document, typ, until};
 use std::path::{Path, PathBuf};
 use std::{fs, slice};
-use zendo::core::agent::{TermMsg, TranscriptMsg};
+use zendo::core::agent::TermMsg;
 use zendo::core::app::query;
 use zendo::core::app::{ComposerMsg, Focus, Item, Mode, version};
 use zendo::core::docs::editor;
@@ -320,11 +320,11 @@ async fn no_task_goes_into_the_input_of_a_claude_code_session() {
         ..common::config(&root)
     })
     .unwrap();
-    a.transcript(TranscriptMsg::Session {
-        key: session_key(0),
-        id: "mock-old-0".into(),
-        resumed: false,
-    });
+    a.agent_msg(agent::Msg::thread_session(
+        session_key(0),
+        "mock-old-0".into(),
+        false,
+    ));
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');

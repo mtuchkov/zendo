@@ -14,7 +14,6 @@ use crate::text::decor::Decor;
 use ratatui::layout::Rect;
 use std::path::PathBuf;
 use std::sync::Mutex;
-use zendo_core::core::agent::TranscriptMsg;
 
 impl Driver {
     /// A step of a test with no key for the docs group: the message of one of its children,
@@ -115,11 +114,6 @@ impl Driver {
     /// core tell it (COMP-5): the driver names no function of the core for it.
     pub fn attention_msg(&mut self, msg: attention::Msg) {
         self.send(app::Msg::sound(msg));
-    }
-
-    /// A message of the transcripts.
-    pub fn transcript(&mut self, msg: TranscriptMsg) {
-        self.agent_msg(agent::Msg::Transcript(msg));
     }
 
     /// The draw of the view alone, at `at`: no message of the runtime comes first, and the

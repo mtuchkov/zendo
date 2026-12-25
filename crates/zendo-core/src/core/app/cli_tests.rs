@@ -1,7 +1,7 @@
 //! The messages of Claude Code and the ends of its sessions, in the order of one tick, and the
 //! quit with a terminal.
 use super::{App, Cmd, Item, agent, session_key, settle_quit};
-use crate::core::agent::{TermCmd, TermMsg, TermNews, TranscriptMsg};
+use crate::core::agent::{TermCmd, TermMsg, TermNews};
 use crate::core::app::leaving_group;
 use crate::core::app::new::tests;
 use crate::core::app::{Commands, Msg, events, float, query, step};
@@ -21,10 +21,7 @@ fn kept(id: &str) -> App {
     events::agent_msg(
         &mut app,
         &mut cmds,
-        core_agent::Msg::Transcript(TranscriptMsg::Item {
-            key,
-            item: Item::User("q".into()),
-        }),
+        core_agent::Msg::thread_item(key, Item::User("q".into())),
     );
     app
 }

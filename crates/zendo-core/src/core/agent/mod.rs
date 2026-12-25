@@ -32,6 +32,7 @@ mod steps_at;
 mod tab_reads;
 mod terms;
 pub(in crate::core::agent) mod terms_io;
+mod thread_msgs;
 pub(in crate::core::agent) mod transcript;
 mod view;
 mod view_draw;
@@ -65,8 +66,6 @@ pub use board_link::Msg as BoardMsg;
 pub use chat_input::{ComposerMsg, EditMsg};
 pub use side_chats::Msg as SidesMsg;
 pub use terms_io::Msg as TermMsg;
-pub use transcript::Choice;
-pub use transcript::Msg as TranscriptMsg;
 // What the background processes and the log of the agent tell the root (BG-1, BG-4, COMMAND-8).
 pub use processes::Said as ProcessesOut;
 // The tabs of the second row: the most of each kind, and the time of the confirm of a close

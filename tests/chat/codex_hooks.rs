@@ -6,7 +6,7 @@ use common::waits::tick_until_told;
 use common::{config, ctrl, repo, typ};
 use std::path::{Path, PathBuf};
 use std::{fs, slice};
-use zendo::core::agent::TranscriptMsg;
+use zendo::core::agent;
 use zendo::core::app;
 use zendo::core::app::Focus;
 use zendo::core::app::overlays::Overlay;
@@ -63,11 +63,11 @@ fn app_on(root: &Path, machine: impl FnOnce(app::Machine) -> app::Machine) -> Ap
         ..runtime::platform::machine()
     };
     let mut a = App::on_machine(cfg, machine(base)).unwrap();
-    a.transcript(TranscriptMsg::Session {
-        key: session_key(0),
-        id: "s1".into(),
-        resumed: false,
-    });
+    a.agent_msg(agent::Msg::thread_session(
+        session_key(0),
+        "s1".into(),
+        false,
+    ));
     a.open_panel();
     a.switch_session(0);
     a.focus_on(Focus::Claude);

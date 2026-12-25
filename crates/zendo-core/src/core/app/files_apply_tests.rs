@@ -1,6 +1,6 @@
 //! A move of a file and the answers that are on their way.
 use super::{App, Cmd, Commands, FileOp, PathBuf, Refusal, docs_msg};
-use crate::core::agent::{self, TranscriptMsg};
+use crate::core::agent::{self};
 use crate::core::app::Path;
 use crate::core::app::SafeCmd;
 use crate::core::app::msg::Msg;
@@ -191,10 +191,7 @@ fn the_parent_routes_an_out_message() {
     let path = PathBuf::from("/r/notes/a.md");
     let key = info::rel(&app, &path);
     drop(app.agent.update(
-        agent::Msg::Transcript(TranscriptMsg::Item {
-            key: key.clone(),
-            item: app::Item::Info("a line".into()),
-        }),
+        agent::Msg::thread_item(key.clone(), app::Item::Info("a line".into())),
         app.now,
     ));
     super::file_done(&mut app, &mut cmds, FileOp::Delete { path }, Ok(None));

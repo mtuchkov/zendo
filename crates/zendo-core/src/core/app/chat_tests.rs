@@ -1,7 +1,6 @@
 use super::{input, take_attach, take_message, take_text};
 use crate::core::agent;
 use crate::core::agent::ChatCmd;
-use crate::core::agent::TranscriptMsg;
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{
@@ -47,9 +46,9 @@ fn background_changes_go_to_the_input_of_their_session() {
     let mut cmds = Commands::default();
     // A turn runs, so the next question waits in the queue.
     drop(a.agent.update(
-        agent::Msg::Transcript(TranscriptMsg::Send {
-            key: session_key(0),
-            out: Outgoing {
+        agent::Msg::thread_send(
+            session_key(0),
+            Outgoing {
                 question: "first".into(),
                 text: String::new(),
                 attach: Vec::new(),
@@ -59,14 +58,14 @@ fn background_changes_go_to_the_input_of_their_session() {
                 n: 1,
                 fresh: false,
             },
-            known: None,
-        }),
+            None,
+        ),
         a.now,
     ));
     drop(a.agent.update(
-        agent::Msg::Transcript(TranscriptMsg::Ask {
-            key: session_key(0),
-            out: Outgoing {
+        agent::Msg::thread_ask(
+            session_key(0),
+            Outgoing {
                 question: "queued".into(),
                 text: String::new(),
                 attach: Vec::new(),
@@ -76,7 +75,7 @@ fn background_changes_go_to_the_input_of_their_session() {
                 n: 1,
                 fresh: false,
             },
-        }),
+        ),
         a.now,
     ));
     a.state.session = 1;

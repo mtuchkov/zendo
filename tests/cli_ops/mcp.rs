@@ -10,7 +10,7 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command as Process, Stdio};
-use zendo::core::agent::TranscriptMsg;
+use zendo::core::agent;
 use zendo::core::app as core_app;
 use zendo::core::app::Focus;
 use zendo::core::app::query;
@@ -81,11 +81,11 @@ async fn a_claude_code_session_gets_the_server_of_its_session() {
         ..common::config(&root)
     })
     .unwrap();
-    a.transcript(TranscriptMsg::Session {
-        key: session_key(1),
-        id: "s2".into(),
-        resumed: false,
-    });
+    a.agent_msg(agent::Msg::thread_session(
+        session_key(1),
+        "s2".into(),
+        false,
+    ));
     a.open_panel();
     a.switch_session(1);
     a.focus_on(Focus::Claude);

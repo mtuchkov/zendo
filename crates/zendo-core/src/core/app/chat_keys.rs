@@ -3,7 +3,6 @@ use super::{
     App, Cmd, Commands, Focus, KeyEvent, Pass, PasteInto, Question, SESSIONS, agent, fresh, held,
 };
 use crate::core::agent::EditMsg;
-use crate::core::agent::TranscriptMsg;
 use crate::core::app::chip_keys::tools;
 use crate::core::app::forks::io;
 use crate::core::app::{
@@ -153,7 +152,7 @@ pub(in crate::core) fn queue_to_input(app: &mut App, cmds: &mut Commands, key: &
     events::agent_msg(
         app,
         cmds,
-        core_agent::Msg::Transcript(TranscriptMsg::TakeQueue(key.to_string())),
+        core_agent::Msg::thread_take_queue(key.to_string()),
     );
 }
 

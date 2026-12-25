@@ -8,7 +8,7 @@ use common::waits::{looked_again, tick_until_told};
 use common::{ctrl, draw, key, repo, typ};
 use std::fs;
 use std::path::{Path, PathBuf};
-use zendo::core::agent::TranscriptMsg;
+use zendo::core::agent;
 use zendo::core::app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Item};
@@ -36,11 +36,11 @@ fn running(name: &str) -> (PathBuf, App) {
         ..common::config(&root)
     })
     .unwrap();
-    a.transcript(TranscriptMsg::Session {
-        key: session_key(0),
-        id: "s1".into(),
-        resumed: false,
-    });
+    a.agent_msg(agent::Msg::thread_session(
+        session_key(0),
+        "s1".into(),
+        false,
+    ));
     a.switch_session(0);
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');

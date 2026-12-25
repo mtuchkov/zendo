@@ -5,8 +5,8 @@ use super::probe::{agent_text, chat_app, long_app};
 use super::{
     App, Item, Line, Theme, agent_blocks, panel_tail, question_of, thread_after, user_lines_chips,
 };
-use crate::core::agent::Choice;
-use crate::core::agent::TranscriptMsg as Msg;
+use crate::core::agent::transcript::Choice;
+use crate::core::agent::transcript::Msg;
 use crate::core::agent::transcript::Shown;
 use crate::core::agent::transcript::lay::questions;
 use crate::core::agent::transcript::lay::steps::{shown_time, tool_rows};

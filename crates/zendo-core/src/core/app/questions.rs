@@ -3,7 +3,6 @@
 //! (docs/zendo/activity.md: ACT-4, ACT-5, ACT-11).
 use super::{App, Ask, Commands, Item, KeyEvent};
 use crate::core::agent;
-use crate::core::agent::{Choice, TranscriptMsg};
 use crate::core::app::{attention, events, info, side_info};
 use crate::keys;
 use crate::keys::QuestionAct;
@@ -15,10 +14,7 @@ pub(in crate::core) fn on_question(app: &mut App, cmds: &mut Commands, key: Stri
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Transcript(TranscriptMsg::Item {
-            key: key.clone(),
-            item: Item::Question(ask),
-        }),
+        agent::Msg::thread_item(key.clone(), Item::Question(ask)),
     );
     attention::calls(app, cmds, &key);
 }
@@ -37,32 +33,24 @@ pub(in crate::core) fn question_key(
     let Some(a) = app.agent.threads().get(&key).and_then(|t| t.asking()) else {
         return false;
     };
-    let choice = match act {
-        Some(ChatAct::Up) if empty => Choice::Up,
-        Some(ChatAct::Down) if empty => Choice::Down,
+    let msg = match act {
+        Some(ChatAct::Up) if empty => agent::Msg::question_move(key, false),
+        Some(ChatAct::Down) if empty => agent::Msg::question_move(key, true),
         // The toggle key in the empty input picks a choice of a question with many answers.
-        None if empty && toggle && a.current().is_some_and(|q| q.many) => Choice::Toggle,
+        None if empty && toggle && a.current().is_some_and(|q| q.many) => {
+            agent::Msg::question_toggle(key)
+        }
         Some(ChatAct::Send | ChatAct::SendNow) if a.current().is_some() => {
-            Choice::Answer(super::chat::take_text(app, cmds).trim().to_string())
+            let text = super::chat::take_text(app, cmds).trim().to_string();
+            agent::Msg::question_answer(key, text)
         }
         _ => return false,
     };
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Transcript(TranscriptMsg::Choose { key, choice }),
-    );
+    events::agent_msg(app, cmds, msg);
     true
 }
 
 /// The turn stops: an open question of it is cancelled.
 pub(in crate::core) fn cancel_question(app: &mut App, cmds: &mut Commands, key: &str) {
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Transcript(TranscriptMsg::Choose {
-            key: key.to_string(),
-            choice: Choice::Cancel,
-        }),
-    );
+    events::agent_msg(app, cmds, agent::Msg::question_cancel(key.to_string()));
 }

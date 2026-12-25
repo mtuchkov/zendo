@@ -6,7 +6,7 @@ use super::probe::{chat_app, long_app};
 use super::tests::{Op, assert_same, message, op, reference, reference_from};
 use super::{App, Focus, Item, Rect, Theme, thread_after};
 use crate::core::agent::TermNews;
-use crate::core::agent::TranscriptMsg as Msg;
+use crate::core::agent::transcript::Msg;
 use crate::core::agent::transcript::Shown;
 use crate::core::agent::transcript::laid::{around, settles};
 use crate::core::agent::transcript::update;

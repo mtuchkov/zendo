@@ -1,7 +1,6 @@
 //! The task of note to spec (docs/zendo/note-to-spec.md).
 use super::{Pass, free_session, session_key, spec_question, spec_task};
 use crate::core::agent as core_agent;
-use crate::core::agent::TranscriptMsg;
 use crate::core::app::cmd::Cmd;
 use crate::core::app::new::tests;
 use crate::core::app::{chat, events, info, step};
@@ -47,25 +46,16 @@ fn a_session_with_a_question_is_not_free() {
     let now = app.now;
     assert_eq!(free_session(&app), Some(0));
     drop(app.agent.update(
-        core_agent::Msg::Transcript(TranscriptMsg::Item {
-            key: session_key(0),
-            item: Item::Info("a line".into()),
-        }),
+        core_agent::Msg::thread_item(session_key(0), Item::Info("a line".into())),
         now,
     ));
     assert_eq!(free_session(&app), Some(0), "no question yet");
     drop(app.agent.update(
-        core_agent::Msg::Transcript(TranscriptMsg::Item {
-            key: session_key(0),
-            item: Item::User("a question".into()),
-        }),
+        core_agent::Msg::thread_item(session_key(0), Item::User("a question".into())),
         now,
     ));
     drop(app.agent.update(
-        core_agent::Msg::Transcript(TranscriptMsg::Item {
-            key: session_key(0),
-            item: Item::Agent("an answer".into()),
-        }),
+        core_agent::Msg::thread_item(session_key(0), Item::Agent("an answer".into())),
         now,
     ));
     assert_eq!(free_session(&app), Some(1), "session 0 got a question");

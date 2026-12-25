@@ -4,7 +4,7 @@
 use super::probe::{agent_text, chat_app, draw, long_app, user_text};
 use super::tests::{press, reference};
 use super::{App, Focus, Item, panel_tail, thread_after, transcript_after};
-use crate::core::agent::TranscriptMsg;
+use crate::core::agent::transcript::Msg as TranscriptMsg;
 use crate::core::agent::transcript::ViewMsg;
 use crate::core::agent::transcript::laid::COUNT_BYTES;
 use crate::core::agent::transcript::update as transcript_update;

@@ -11,7 +11,7 @@ use std::process::Stdio;
 use std::time::Duration;
 use std::{env, fs, process};
 use zendo::agent::api;
-use zendo::core::agent::TranscriptMsg;
+use zendo::core::agent::Msg as AgentMsg;
 use zendo::core::app;
 use zendo::core::app::query;
 use zendo::core::app::{Config, Focus, info};
@@ -186,11 +186,7 @@ fn a_session_gets(wt: &Path, env: &AgentEnv, want: &str) {
             ..Default::default()
         },
     );
-    a.transcript(TranscriptMsg::Session {
-        key: session_key(0),
-        id: "s1".into(),
-        resumed: false,
-    });
+    a.agent_msg(AgentMsg::thread_session(session_key(0), "s1".into(), false));
     a.switch_session(0);
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');

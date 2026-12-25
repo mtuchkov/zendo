@@ -9,7 +9,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::{fs, io};
 use zendo::core::agent::Msg as AgentMsg;
-use zendo::core::agent::TranscriptMsg;
 use zendo::core::app as core_app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, note_tabs, wake};
@@ -191,11 +190,9 @@ async fn a_link_after_a_click_on_the_file_of_a_step_wins() {
     let mut a = on_note(&root);
     let at = spot(&mut a, "src/a.rs:30", 3);
     click(&mut a, at, KeyModifiers::NONE);
-    a.send_waiting(core_app::Msg::agent(AgentMsg::Transcript(
-        TranscriptMsg::OpenStepFile {
-            place: "docs/notes/2026-12-01-other.md".into(),
-            line: Some(1),
-        },
+    a.send_waiting(core_app::Msg::agent(AgentMsg::open_step_file(
+        "docs/notes/2026-12-01-other.md".into(),
+        Some(1),
     )));
     key(&mut a, KeyCode::Enter);
     assert!(
