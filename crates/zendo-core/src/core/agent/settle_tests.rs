@@ -4,11 +4,9 @@ use super::super::{Agent, Msg, Out, Settle};
 use crate::core::agent::background_work::{self as work, jobs, meta, recaps, reviews, titles};
 use crate::core::agent::connection::link;
 use crate::core::agent::support;
-use crate::core::agent::{
-    Cmd, LightModel as AgentNews, connection, conversation::transcript, names,
-};
+use crate::core::agent::{Cmd, LightModel as AgentNews, connection, conversation::transcript};
 use crate::core::shared::agent::api::Api;
-use crate::core::shared::agent::session_key;
+use crate::core::shared::agent::{NamesOut, session_key};
 use crate::core::shared::{At, Item, Outgoing};
 use crate::core::times;
 
@@ -89,7 +87,7 @@ fn settle(float: bool) -> Msg {
 
 fn asks_name(outs: &[Out]) -> bool {
     outs.iter()
-        .any(|o| matches!(o, Out::Names(names::Out::Ask { n: 0, .. })))
+        .any(|o| matches!(o, Out::Names(NamesOut::Ask { n: 0, .. })))
 }
 
 fn asks_title(outs: &[Out]) -> bool {
@@ -210,11 +208,11 @@ fn a_file_that_waits_for_its_metadata_goes_before_a_title() {
 #[test]
 fn only_a_question_that_goes_counts_as_asked() {
     use super::name_asked;
-    let ask = Out::Names(names::Out::Ask {
+    let ask = Out::Names(NamesOut::Ask {
         n: 0,
         id: "s".into(),
     });
-    let named = Out::Names(names::Out::Named {
+    let named = Out::Names(NamesOut::Named {
         id: "s".into(),
         name: "parser".into(),
     });

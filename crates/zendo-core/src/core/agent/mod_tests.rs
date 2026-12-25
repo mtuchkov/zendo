@@ -7,10 +7,9 @@ use crate::core::agent::board_link::BOARD_REQUEST;
 use crate::core::agent::connection::link;
 use crate::core::agent::conversation;
 use crate::core::agent::conversation::chat_input::Msg as ChatMsg;
-use crate::core::agent::terms_io::TermCmd;
 use crate::core::agent::{
     LightModel as AgentNews, RecapRead, connection, conversation::hold, conversation::images,
-    conversation::transcript, side_chats, terms_io,
+    conversation::transcript,
 };
 use crate::core::app;
 use crate::core::app::{ComposerMsg, Outgoing};
@@ -22,7 +21,7 @@ use crate::core::shared::agent::api::{Api, Light};
 use crate::core::shared::board::{self, BoardNews};
 use crate::core::shared::input_out::InputOut;
 use crate::core::shared::profile::Kind;
-use crate::core::shared::session::TERMINALS;
+use crate::core::shared::session::{TERMINALS, TermCmd, TermNews};
 use crate::core::times;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -507,7 +506,7 @@ fn the_group_lays_the_rows_that_the_view_asks_for() {
 // agent in the group, with the choice that allows it once; the root hears nothing of it.
 #[test]
 fn an_edit_inside_a_fork_goes_to_the_agent_in_the_group() {
-    use crate::core::agent::side_chats::{ForkEdit, Msg as Sides, Told};
+    use crate::core::shared::agent::{ForkEdit, ForkTold as Told};
     let mut g = running();
     let choice = |id: &str, always| agent::Choice {
         id: id.into(),
@@ -525,10 +524,10 @@ fn an_edit_inside_a_fork_goes_to_the_agent_in_the_group() {
         blind: false,
     };
     let out = g.update(
-        Msg::Sides(Sides::Told(Told::Edit {
+        Msg::from(Told::Edit {
             edit: Box::new(edit),
             outside: false,
-        })),
+        }),
         times::now(),
     );
     assert!(out.iter().all(|o| matches!(o, Out::LinkAsk(_))), "{out:?}");
@@ -568,11 +567,8 @@ fn an_open_outside_goes_up_as_a_line_of_the_chip_window() {
 #[test]
 fn a_command_of_the_terminals_goes_up_as_a_command_of_the_group() {
     let mut g = Agent::default();
-    let open = terms_io::Msg::OpenShell {
-        i: 0,
-        root: PathBuf::from("/repo"),
-    };
-    let out = g.update(Msg::Terms(open), times::now());
+    let open = Msg::term_open_shell(0, PathBuf::from("/repo"));
+    let out = g.update(open, times::now());
     assert!(
         matches!(
             &out[..],
@@ -580,12 +576,7 @@ fn a_command_of_the_terminals_goes_up_as_a_command_of_the_group() {
         ),
         "{out:?}"
     );
-    let put = terms_io::Msg::PutInto {
-        i: 0,
-        command: "ls".into(),
-        run: true,
-    };
-    let out = g.update(Msg::Terms(put), times::now());
+    let out = g.update(Msg::term_put_into(0, "ls".into(), true), times::now());
     assert!(
         matches!(
             &out[..],
@@ -606,30 +597,22 @@ fn a_command_of_the_terminals_goes_up_as_a_command_of_the_group() {
 #[test]
 fn the_choice_of_a_terminal_tells_the_root_in_the_outs_of_the_group() {
     let mut g = Agent::default();
-    let put = terms_io::Msg::Put {
-        command: "ls".into(),
-        run: true,
-    };
-    let out = g.update(Msg::Terms(put), times::now());
+    let out = g.update(Msg::term_put("ls".into(), true), times::now());
     assert!(
         matches!(&out[..], [Out::OpenTerminal(0), Out::ThenPut { i: 0, command, run: true }] if command == "ls"),
         "{out:?}"
     );
-    g.update(Msg::Terms(terms_io::Msg::View(Some(0))), times::now());
-    let step = terms_io::Msg::StepFull { forward: true };
-    let out = g.update(Msg::Terms(step), times::now());
+    g.update(Msg::term_view(Some(0)), times::now());
+    let out = g.update(Msg::term_step_full(true), times::now());
     assert!(
         matches!(&out[..], [Out::ShowSession(1), Out::ThenFull(1)]),
         "{out:?}"
     );
     for i in 1..TERMINALS {
         let root = PathBuf::from("/repo");
-        g.update(
-            Msg::Terms(terms_io::Msg::OpenShell { i, root }),
-            times::now(),
-        );
+        g.update(Msg::term_open_shell(i, root), times::now());
     }
-    let out = g.update(Msg::Terms(terms_io::Msg::New), times::now());
+    let out = g.update(Msg::term_new(), times::now());
     assert!(
         matches!(&out[..], [Out::TermFlash(text)] if text == "all 4 [>] terminals are open"),
         "{out:?}"
@@ -648,15 +631,12 @@ fn what_the_terminals_say_goes_up_to_the_root() {
         messages: vec![(2, Message::Text("the parser".into()))],
         ..News::default()
     };
-    let out = g.update(
-        Msg::from(terms_io::News::Terms(Box::new(news))),
-        times::now(),
-    );
+    let out = g.update(Msg::from(TermNews::Terms(Box::new(news))), times::now());
     assert!(
         matches!(&out[..], [Out::CliMessage(2, Message::Text(text)), Out::CliEnded(2)] if text == "the parser"),
         "{out:?}"
     );
-    let failed = terms_io::News::Failed {
+    let failed = TermNews::Failed {
         n: 3,
         error: "no shell".into(),
     };
@@ -665,8 +645,7 @@ fn what_the_terminals_say_goes_up_to_the_root() {
         matches!(&out[..], [Out::CliFailed { n: 3, error }] if error == "no shell"),
         "{out:?}"
     );
-    let fork = terms_io::Msg::ForkSlot { zid: 7, held: None };
-    let out = g.update(Msg::Terms(fork), times::now());
+    let out = g.update(Msg::term_fork_slot(7, None), times::now());
     assert!(matches!(&out[..], [Out::ForkSlot(Some(_))]), "{out:?}");
 }
 
@@ -683,8 +662,11 @@ fn the_late_outs_stay_in_the_group() {
     );
     let news = g.update(support::to_thread(T::News { key }), times::now());
     assert!(news.is_empty(), "{news:?}");
-    let late = Msg::Sides(side_chats::Msg::Late("(side 0-1)".into()));
-    let told = g.update(late, times::now());
+    let late = agent::Event::Text {
+        key: "(side 0-1)".into(),
+        text: "late".into(),
+    };
+    let told = g.update(Msg::from(late), times::now());
     assert!(told.is_empty(), "{told:?}");
 }
 
@@ -693,24 +675,20 @@ fn the_late_outs_stay_in_the_group() {
 // tab that closes, which the group alone hears.
 #[test]
 fn the_group_lifts_what_the_side_chats_tell() {
-    use crate::core::agent::side_chats::Msg as Sides;
     let mut g = running();
-    let opened = g.update(Msg::Sides(Sides::Open { session: 0 }), times::now());
+    let opened = g.update(Msg::side_open(0), times::now());
     let key = match &opened[..] {
         [Out::SideOpened { key, .. }] => key.clone(),
         other => panic!("{other:?}"),
     };
-    let tell = Sides::Tell {
-        session: 0,
-        text: "hello".into(),
-    };
-    assert!(g.update(Msg::Sides(tell), times::now()).is_empty());
-    let told = g.update(Msg::Sides(Sides::TakeTells(0)), times::now());
+    let tell = Msg::side_tell(0, "hello".into());
+    assert!(g.update(tell, times::now()).is_empty());
+    let told = g.update(Msg::side_take_tells(0), times::now());
     assert!(
         matches!(&told[..], [Out::SideTells(t)] if t == &["hello".to_string()]),
         "{told:?}"
     );
-    let closed = g.update(Msg::Sides(Sides::Close(key)), times::now());
+    let closed = g.update(Msg::side_close(key), times::now());
     assert!(closed.is_empty(), "{closed:?}");
 }
 
@@ -824,11 +802,10 @@ fn the_group_builds_its_terminals_from_the_plain_data_of_its_start() {
         },
     };
     let mut g = Agent::of(start);
-    let open = terms_io::Msg::OpenShell {
-        i: 0,
-        root: PathBuf::from("/repo"),
-    };
-    let out = g.update(Msg::Terms(open), times::now());
+    let out = g.update(
+        Msg::term_open_shell(0, PathBuf::from("/repo")),
+        times::now(),
+    );
     let [
         Out::TermsAsk(Cmd::Term(TermCmd::OpenShell {
             shell, env, home, ..
@@ -848,9 +825,9 @@ fn the_group_builds_its_terminals_from_the_plain_data_of_its_start() {
 fn the_decision_of_the_quit_goes_up_to_the_root() {
     let mut g = Agent::default();
     let at = times::now();
-    let out = g.update(Msg::Terms(terms_io::Msg::QuitAgain), at);
+    let out = g.update(Msg::term_quit_again(), at);
     assert!(matches!(&out[..], [Out::QuitStops(false)]), "{out:?}");
-    let out = g.update(Msg::Terms(terms_io::Msg::QuitAgain), at);
+    let out = g.update(Msg::term_quit_again(), at);
     assert!(
         matches!(
             &out[..],
@@ -1084,14 +1061,14 @@ fn forks_told(fork: bool) -> Agent {
 // opens none and tells the root, which says why in the chat; another agent opens it.
 #[test]
 fn the_group_refuses_a_side_chat_of_an_agent_that_copies_no_session() {
-    let open = || Msg::Sides(side_chats::Msg::Open { session: 0 });
+    let open = || Msg::side_open(0);
     let mut g = forks_told(false);
     let outs = g.update(open(), times::now());
     assert!(
         matches!(&outs[..], [Out::SideRefused(why)] if why.contains("no side chats")),
         "{outs:?}"
     );
-    assert!(g.sides.of(0).is_empty());
+    assert!(g.side_tabs(0).is_empty());
     let mut g = forks_told(true);
     let outs = g.update(open(), times::now());
     assert!(
@@ -1102,12 +1079,7 @@ fn the_group_refuses_a_side_chat_of_an_agent_that_copies_no_session() {
 
 /// The ask for the number of a fork of agent session `s`, and why the group refuses it, if it does.
 fn fork_refused(g: &mut Agent, s: usize) -> Option<&'static str> {
-    let ask = side_chats::Msg::AskNumber {
-        parent: s,
-        start: 0,
-        ticket: 1,
-    };
-    let outs = g.update(Msg::Sides(ask), times::now());
+    let outs = g.update(Msg::side_ask_number(s, 0, 1), times::now());
     match outs.as_slice() {
         [Out::SideRefused(why)] => Some(why),
         [Out::Ask(Cmd::Forks(_))] => None,
@@ -1129,13 +1101,8 @@ fn the_group_refuses_a_fork_that_cannot_open() {
         "{why:?}"
     );
     let mut g = forks_told(true);
-    (0..side_chats::MOST).for_each(|n| {
-        let fork = side_chats::Msg::OpenFork {
-            session: 0,
-            id: ids::fork(0, n),
-            show: false,
-        };
-        g.update(Msg::Sides(fork), times::now());
+    (0..super::MOST_TABS).for_each(|n| {
+        g.update(Msg::side_open_fork(0, ids::fork(0, n), false), times::now());
     });
     let why = fork_refused(&mut g, 0);
     assert!(why.is_some_and(|why| why.contains("5 forks")), "{why:?}");
@@ -1144,12 +1111,7 @@ fn the_group_refuses_a_fork_that_cannot_open() {
         None,
         "the forks of another session"
     );
-    let shown = side_chats::Msg::OpenFork {
-        session: 1,
-        id: ids::fork(1, 0),
-        show: true,
-    };
-    g.update(Msg::Sides(shown), times::now());
+    g.update(Msg::side_open_fork(1, ids::fork(1, 0), true), times::now());
     let why = fork_refused(&mut g, 1);
     assert!(
         why.is_some_and(|why| why.contains("no forks of its own")),
@@ -1167,8 +1129,7 @@ fn the_group_refuses_a_fork_that_cannot_open() {
         facts,
         ..News::default()
     };
-    let terms = terms_io::Msg::News(terms_io::News::Terms(Box::new(news)));
-    g.update(Msg::Terms(terms), times::now());
+    g.update(Msg::from(TermNews::Terms(Box::new(news))), times::now());
     let why = fork_refused(&mut g, 2);
     assert!(
         why.is_some_and(|why| why.contains("runs in its terminal")),
@@ -1212,7 +1173,7 @@ fn board_msg(text: &str) -> board::Msg {
 #[test]
 fn the_outs_of_the_board_become_outs_of_the_group() {
     use super::lift::board_said;
-    use crate::core::agent::board_link::Out as B;
+    use crate::core::shared::board::BoardOut as B;
     let won = board_said(B::Won {
         session: 2,
         msgs: vec![board_msg("hi")],
@@ -1238,7 +1199,7 @@ fn the_outs_of_the_board_become_outs_of_the_group() {
 // from the group as its outs: the command as a command of the group, in the order of the outs.
 #[test]
 fn the_board_answers_through_the_group() {
-    use crate::core::agent::board_link::{BoardAsk, Cmd as BoardCmd};
+    use crate::core::shared::board::{BoardAsk, Cmd as BoardCmd};
     let mut g = Agent::default();
     let context = g.update(Msg::board_context(0, 0), times::now());
     assert!(
@@ -1264,7 +1225,7 @@ fn the_board_answers_through_the_group() {
 // tells stays in the group, and no answer goes to the agent.
 #[test]
 fn the_answer_to_a_task_of_the_board_gives_only_its_command() {
-    use crate::core::agent::board_link::{self, BoardAsk};
+    use crate::core::shared::board::BoardAsk;
     let mut g = running();
     g.update(
         Msg::board_open(PathBuf::from("/b"), "zendo".into()),
@@ -1292,7 +1253,7 @@ fn the_answer_to_a_task_of_the_board_gives_only_its_command() {
     assert!(
         matches!(
             &outs[..],
-            [Out::BoardCmd(Cmd::Board(board_link::Cmd {
+            [Out::BoardCmd(Cmd::Board(board::Cmd {
                 ask: BoardAsk::Append(_),
                 ..
             }))]

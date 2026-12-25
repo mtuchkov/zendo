@@ -1,9 +1,8 @@
 //! The terminals as the agent group publishes them, through the messages of the group (COMP-4).
-use crate::core::agent::terms_io::{self, TermCmd};
 use crate::core::agent::{Agent, Cmd, Msg, Out, Start};
 use crate::core::shared::Programs;
 use crate::core::shared::session::output::Output;
-use crate::core::shared::session::{Fact, Mouse, News, Snap, State};
+use crate::core::shared::session::{Fact, Mouse, News, Snap, State, TermCmd, TermNews};
 use crate::core::times;
 use crate::keys::{KeyModifiers, MouseButton, MouseEventKind};
 use crate::text::terminal::shell;
@@ -12,8 +11,8 @@ use std::path::PathBuf;
 use zendo_test_support::testing;
 use zendo_test_support::testing::screen::test_terminal;
 
-fn terms(g: &mut Agent, msg: terms_io::Msg) -> Vec<Out> {
-    g.update(Msg::Terms(msg), times::now())
+fn terms(g: &mut Agent, msg: Msg) -> Vec<Out> {
+    g.update(msg, times::now())
 }
 
 /// The news of the runtime where slot `n` waits for the user, with the process 7, and the shell of
@@ -66,17 +65,8 @@ fn the_group_tells_the_facts_of_its_terminals() {
     let mut g = Agent::of(start);
     assert_eq!(g.born(), Some(at));
     assert!(!g.slot_runs(shell(0)) && g.shown_slots().is_empty());
-    terms(
-        &mut g,
-        terms_io::Msg::OpenShell {
-            i: 0,
-            root: "/repo".into(),
-        },
-    );
-    terms(
-        &mut g,
-        terms_io::Msg::News(terms_io::News::Terms(Box::new(news(2)))),
-    );
+    terms(&mut g, Msg::term_open_shell(0, "/repo".into()));
+    terms(&mut g, Msg::from(TermNews::Terms(Box::new(news(2)))));
     assert!(g.slot_runs(shell(0)) && g.slot_runs(2) && !g.slot_runs(1));
     assert_eq!(
         (g.slot_state(2), g.slot_pid(2), g.slot_state(1)),
@@ -93,12 +83,12 @@ fn the_group_tells_the_facts_of_its_terminals() {
         g.result_text(shell(0), "F5")
             .is_some_and(|t| t.starts_with("Terminal F5: `make` · runs"))
     );
-    terms(&mut g, terms_io::Msg::Pane(Some(shell(0))));
+    terms(&mut g, Msg::term_pane(Some(shell(0))));
     assert_eq!(
         (g.pane_slot(), g.full_screen(), g.shown_slots()),
         (Some(shell(0)), None, vec![shell(0)])
     );
-    terms(&mut g, terms_io::Msg::View(Some(2)));
+    terms(&mut g, Msg::term_view(Some(2)));
     assert_eq!(
         (g.full_screen(), g.shown_slots()),
         (Some(2), vec![2, shell(0)])
@@ -129,17 +119,11 @@ fn the_root_tells_the_terminals_through_the_constructors_of_the_group() {
 #[test]
 fn the_group_tells_whether_the_quit_waits() {
     let mut g = Agent::default();
-    terms(
-        &mut g,
-        terms_io::Msg::OpenShell {
-            i: 0,
-            root: "/repo".into(),
-        },
-    );
+    terms(&mut g, Msg::term_open_shell(0, "/repo".into()));
     assert!(!g.quit_waits());
-    terms(&mut g, terms_io::Msg::CheckQuit);
+    terms(&mut g, Msg::term_check_quit());
     assert!(g.quit_waits(), "the quit asked the runtime");
-    terms(&mut g, terms_io::Msg::QuitOff);
+    terms(&mut g, Msg::term_quit_off());
     assert!(!g.quit_waits());
 }
 
@@ -148,20 +132,14 @@ fn the_group_tells_whether_the_quit_waits() {
 #[test]
 fn the_group_lifts_the_answers_to_the_mouse() {
     let mut g = Agent::default();
-    terms(
-        &mut g,
-        terms_io::Msg::OpenShell {
-            i: 0,
-            root: "/repo".into(),
-        },
-    );
-    terms(&mut g, terms_io::Msg::Pane(Some(shell(0))));
+    terms(&mut g, Msg::term_open_shell(0, "/repo".into()));
+    terms(&mut g, Msg::term_pane(Some(shell(0))));
     let mut parser = vt100::Parser::new(5.try_into().unwrap(), 40.try_into().unwrap(), 0);
     parser.process(b"\x1b[?1049hok");
     let snaps = vec![(shell(0), Snap::of(parser.screen()))];
-    terms(&mut g, terms_io::Msg::News(terms_io::News::Screens(snaps)));
+    terms(&mut g, Msg::from(TermNews::Screens(snaps)));
     assert_eq!(g.screen_text(shell(0)), "ok");
-    let wheel = terms_io::Msg::Mouse(Mouse {
+    let wheel = Msg::term_mouse(Mouse {
         kind: MouseEventKind::ScrollUp,
         mods: KeyModifiers::NONE,
         moved: (0, 0),
@@ -175,12 +153,12 @@ fn the_group_lifts_the_answers_to_the_mouse() {
     parser.process(b"\x1b[?1000h\x1b[?1006h");
     terms(
         &mut g,
-        terms_io::Msg::News(terms_io::News::Screens(vec![(
+        Msg::from(TermNews::Screens(vec![(
             shell(0),
             Snap::of(parser.screen()),
         )])),
     );
-    let press = terms_io::Msg::Mouse(Mouse {
+    let press = Msg::term_mouse(Mouse {
         kind: MouseEventKind::Down(MouseButton::Left),
         mods: KeyModifiers::NONE,
         moved: (0, 0),
@@ -206,17 +184,11 @@ fn the_group_lifts_the_answers_to_the_mouse() {
 fn the_view_of_the_group_draws_the_screen_of_a_slot() {
     use ratatui::layout::Rect;
     let mut g = Agent::default();
-    terms(
-        &mut g,
-        terms_io::Msg::OpenShell {
-            i: 0,
-            root: "/repo".into(),
-        },
-    );
+    terms(&mut g, Msg::term_open_shell(0, "/repo".into()));
     let mut parser = vt100::Parser::new(2.try_into().unwrap(), 8.try_into().unwrap(), 0);
     parser.process(b"$ ls");
     let snaps = vec![(shell(0), Snap::of(parser.screen()))];
-    terms(&mut g, terms_io::Msg::News(terms_io::News::Screens(snaps)));
+    terms(&mut g, Msg::from(TermNews::Screens(snaps)));
     let mut term = test_terminal(10, 3);
     let (area, mut cursor) = (Rect::new(2, 1, 8, 2), None);
     term.draw(|f| cursor = g.draw(f, shell(0), area)).unwrap();

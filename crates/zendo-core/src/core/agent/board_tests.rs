@@ -2,12 +2,12 @@
 //! board with the sessions as its threads, its terminals and its forks know them, and builds the
 //! subscription of the board. The tests give the group messages only.
 use super::super::{Agent, Cmd, Msg, Out, Settle, Sub};
-use crate::core::agent::board_link::{BoardAsk, Cmd as BoardCmd};
+use crate::core::agent::conversation::transcript;
 use crate::core::agent::support;
-use crate::core::agent::{conversation::transcript, side_chats, terms_io};
 use crate::core::shared::agent::{Question, session_key};
 use crate::core::shared::board::{self, BoardNews, Event, SessionInfo};
-use crate::core::shared::session::{Fact, News, SLOTS, State};
+use crate::core::shared::board::{BoardAsk, Cmd as BoardCmd};
+use crate::core::shared::session::{Fact, News, SLOTS, State, TermNews};
 use crate::core::shared::{Ask, At, Item, Outgoing, SESSIONS};
 use crate::core::times;
 use crate::text::session_ids as ids;
@@ -80,8 +80,7 @@ fn terminals_run(g: &mut Agent, slots: &[usize]) {
         facts,
         ..News::default()
     };
-    let msg = terms_io::Msg::News(terms_io::News::Terms(Box::new(news)));
-    g.update(Msg::Terms(msg), at());
+    g.update(Msg::from(TermNews::Terms(Box::new(news))), at());
 }
 
 /// The group of a zendo with a board in `/b` for the repository `zendo`.
@@ -195,25 +194,14 @@ fn the_group_tells_the_sessions_their_terminals_and_their_states() {
     let mut g = Agent::default();
     assert_eq!(g.zendo_ids(), (0..SESSIONS).collect::<Vec<_>>());
     let fork = ids::fork(0, 0);
-    let open = side_chats::Msg::OpenFork {
-        session: 0,
-        id: fork,
-        show: false,
-    };
-    g.update(Msg::Sides(open), at());
+    g.update(Msg::side_open_fork(0, fork, false), at());
     assert_eq!(g.zendo_ids().last(), Some(&fork));
     assert_eq!(g.session_state(0), "no thread");
     session(&mut g, 0, "a");
     assert_eq!(g.session_state(0), "idle");
     busy(&mut g, 0);
     assert_eq!(g.session_state(0), "works");
-    let outs = g.update(
-        Msg::Terms(terms_io::Msg::ForkSlot {
-            zid: fork,
-            held: None,
-        }),
-        at(),
-    );
+    let outs = g.update(Msg::term_fork_slot(fork, None), at());
     let Some(Out::ForkSlot(Some(slot))) = outs.first() else {
         panic!("a slot for the fork: {outs:?}")
     };

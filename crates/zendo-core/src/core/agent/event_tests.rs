@@ -5,10 +5,10 @@ use crate::core::agent::background_work as work;
 use crate::core::agent::background_work::jobs::{self, RecapJob};
 use crate::core::agent::connection::link;
 use crate::core::agent::support;
-use crate::core::agent::{connection, conversation::transcript, side_chats};
+use crate::core::agent::{connection, conversation::transcript};
 use crate::core::app::session_key;
 use crate::core::shared::agent::{
-    Choice, Cmd as AgentCmd, DiffView, Event, ToolInfo, ToolState, fork_key, side_key,
+    Choice, Cmd as AgentCmd, DiffView, Event, ForkCmd, ToolInfo, ToolState, fork_key, side_key,
 };
 use crate::core::shared::{Item, RECAP_PREFIX};
 use crate::core::times;
@@ -262,7 +262,7 @@ fn a_fork_asks_whether_its_edit_stays_in_its_worktree() {
     let out = g.update(Msg::from(edit), times::at(now));
     let tree = PathBuf::from("/r/.worktrees").join(ids::show(id));
     assert!(
-        matches!(&out[..], [Out::Ask(Cmd::Forks(side_chats::Cmd::Edit(e)))] if e.tree == tree && e.paths == [PathBuf::from("/r/docs/a.md")] && !e.blind && e.request == 4),
+        matches!(&out[..], [Out::Ask(Cmd::Forks(ForkCmd::Edit(e)))] if e.tree == tree && e.paths == [PathBuf::from("/r/docs/a.md")] && !e.blind && e.request == 4),
         "{out:?}"
     );
 }
