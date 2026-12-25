@@ -5355,7 +5355,6 @@ digraph app {
   "core::agent::chat_input::composer::window::fn" -> "core::agent::chat_input::composer::window::Out" [label="uses"];
   "core::agent::chat_input::composer::window::fn" -> "core::shared::At" [label="reads"];
   "core::agent::chat_input::composer::window::fn" -> "core::shared::At" [label="uses"];
-  "core::agent::chat_input::composer::window::Msg" -> "core::agent::chat_input::composer::chip_view::chip_rows::ChipMove" [label="has"];
   "core::agent::chat_input::composer::window::Msg" -> "core::agent::chat_input::composer::tools::Msg" [label="has"];
   "core::agent::chat_input::composer::window::Msg" -> "core::shared::disk::Opened" [label="has"];
   "core::agent::chat_input::composer::window::Msg" -> "core::shared::latest::Ticket" [label="has"];
