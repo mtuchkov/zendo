@@ -467,7 +467,7 @@ fn updating() -> bool {
     env::var("ZENDO_UPDATE_GRAPH").is_ok_and(|v| v == "1")
 }
 
-// COMP-1, COMP-2, COMP-4, COMP-7, COMP-8, CORE-1, CORE-3 (ADR 0040, issue #223): each gating key
+// COMP-1, COMP-2, COMP-4, COMP-7, COMP-8, CORE-3 (ADR 0040, issue #223): each gating key
 // of tests/graph-baseline.toml is the exact count of the graph of the app, a key with no line is
 // strict at 0, and the summary, the cycles and the items of tests/app-graph.md are current
 // (ADR 0047), the items of the information keys too (ADR 0048). Issue #229: the key
@@ -1071,7 +1071,7 @@ fn uses_with_aliases(a: &str) -> Vec<String> {
 /// The type of the tests of the type aliases: a tuple of a path, of a `Vec` and of an `Option`.
 const HELD: &str = "(crate::core::b::B, Vec<crate::core::c::C>, Option<crate::core::d::D>)";
 
-// COMP-2, CORE-1: a type alias hides no edge. A function names the types of a tuple, of a path
+// COMP-2: a type alias hides no edge. A function names the types of a tuple, of a path
 // and of a generic argument the same way written out, through a local alias, through an alias
 // that a `use` brings from another module, and through an alias that holds another alias.
 #[test]

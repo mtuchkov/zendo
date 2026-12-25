@@ -94,8 +94,8 @@ No temporary requirement gets an ID.
 
 The milestone is accepted when:
 
-- `graph_core_to_io`, `tea_runtime_past_update` and `tea_tests_past_update` are 0, have left
-  `tests/graph-baseline.toml`, and their checks are strict;
+- `graph_core_to_io` (since S6, the build holds it), `tea_runtime_past_update` and
+  `tea_tests_past_update` are 0, have left `tests/graph-baseline.toml`, and their checks are strict;
 - `parent_doors` is 3: `agent`, `Agent::board_mut`, `keys`;
 - `governance_exceptions` has gone down by the items of the three keys of the graph; the item of
   `tea_tests_past_update` goes with the last step of #188, and the item of `parent_doors` stays
@@ -110,7 +110,7 @@ The milestone is accepted when:
 
 ## Open items
 
-After the merge, a commit on `main` deletes the lines at 0 of `tea_runtime_past_update`,
+After the merge, `main` drops the lines at 0 of `tea_runtime_past_update`,
 `tea_tests_past_update` and `graph_core_to_io` from `tests/graph-baseline.toml`.
 
 The item of `parent_doors` ends `by_design = "2026-12-16"`, not with an issue: the user forbade
