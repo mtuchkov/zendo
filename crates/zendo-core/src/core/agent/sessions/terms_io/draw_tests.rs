@@ -1,5 +1,5 @@
 //! The view of the terminals: the screen of a program as its snapshot has it (COMP-4, VIEW-1).
-use crate::core::agent::terms_io::{Msg, News, Terminals, update};
+use crate::core::agent::sessions::terms_io::{Msg, News, Terminals};
 use crate::core::shared::session::Snap;
 use crate::text::terminal::shell;
 use ratatui::layout::Rect;
@@ -11,8 +11,7 @@ use zendo_test_support::testing::screen::test_terminal;
 fn printed(printed: &[u8]) -> Terminals {
     let now = testing::now();
     let mut t = Terminals::default();
-    update(
-        &mut t,
+    t.update(
         Msg::OpenShell {
             i: 0,
             root: "/repo".into(),
@@ -22,7 +21,7 @@ fn printed(printed: &[u8]) -> Terminals {
     let mut parser = vt100::Parser::new(3.try_into().unwrap(), 10.try_into().unwrap(), 0);
     parser.process(printed);
     let snaps = vec![(shell(0), Snap::of(parser.screen()))];
-    update(&mut t, Msg::News(News::Screens(snaps)), now);
+    t.update(Msg::News(News::Screens(snaps)), now);
     t
 }
 

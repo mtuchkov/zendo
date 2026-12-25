@@ -3,7 +3,6 @@
 use super::Agent;
 use super::conversation::Threads;
 use crate::core::agent::background_work::jobs::Jobs;
-use crate::core::agent::names;
 use crate::core::shared::agent::Held;
 use std::time::Instant;
 
@@ -15,12 +14,12 @@ impl Agent {
 
     /// The fuse of the board holds the deliveries to zendo session `n` (BOARD-37).
     pub fn board_holds(&self, n: usize) -> bool {
-        self.board.holds(n)
+        self.sessions.board_holds(n)
     }
 
     /// zendo has a message board between the sessions (ADR 0021).
     pub fn has_board(&self) -> bool {
-        self.board.opened()
+        self.sessions.has_board()
     }
 
     /// The agent told its name; the name stays after the agent goes down (ADR 0008).
@@ -66,7 +65,7 @@ impl Agent {
     }
 
     /// zendo checks the login of the light model, so it does not know yet whether there is one
-    /// (NAMES-21). Only the tests read it: the group decides with it (`asks::name_waits`).
+    /// (NAMES-21). Only the tests read it: the sessions decide with it (`Sessions::update`).
     #[cfg(test)]
     pub fn light_pending(&self) -> bool {
         self.connection.api_pending()
@@ -141,9 +140,16 @@ impl Agent {
         self.conversation.hold_again_at()
     }
 
-    /// The questions for the names of the agent sessions (NAMES-10).
-    pub fn names(&self) -> &names::Names {
-        &self.names
+    /// The size of the conversation of Claude session `id` at the last question for its name
+    /// (NAMES-10).
+    pub fn name_asked(&self, id: &str) -> Option<usize> {
+        self.sessions.name_asked(id)
+    }
+
+    /// The time at which a turn of Claude session `id` that runs since `busy` is long enough for
+    /// the next question for its name; none before the first question (NAMES-10).
+    pub fn name_next_at(&self, id: &str, busy: Instant) -> Option<Instant> {
+        self.sessions.name_next_at(id, busy)
     }
 
     /// A closed float waits for its title, or a question for one waits (FLOAT-19).

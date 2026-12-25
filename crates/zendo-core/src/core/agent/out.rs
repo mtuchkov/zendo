@@ -3,7 +3,6 @@
 use super::processes::Said;
 use super::{Cmd, Heard};
 use crate::core::agent::background_work::{jobs, titles};
-use crate::core::agent::terms_io;
 use crate::core::app::Outgoing;
 use crate::core::shared::StepOutput;
 use crate::core::shared::Ticket;
@@ -11,7 +10,7 @@ use crate::core::shared::agent::NamesOut;
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::board;
 use crate::core::shared::input_out::InputOut;
-use crate::core::shared::session::Message;
+use crate::core::shared::session::{Message, TermOut, TermSaid};
 use crate::core::shared::state::InputDraft;
 use chrono::{DateTime, Local};
 use std::collections::BTreeMap;
@@ -109,8 +108,8 @@ pub enum Out {
     KeyUnused,
     /// What the choice of a terminal tells the root (COMP-3): show terminal `i` in the chat pane
     /// and start its shell (TERM-12, TERM-37), and then put the command into it
-    /// (`terms_io::Msg::PutInto`); show the chat of agent session `n`, and then show slot `n` on the
-    /// full screen when it runs (`terms_io::Msg::Full`); a line for the status bar, as it is.
+    /// (`Msg::term_put_into`); show the chat of agent session `n`, and then show slot `n` on the
+    /// full screen when it runs (`Msg::term_full`); a line for the status bar, as it is.
     OpenTerminal(usize),
     ThenPut {
         i: usize,
@@ -252,8 +251,8 @@ pub enum Out {
 }
 
 /// What the terminals say, as the out of the group that names its kind.
-fn said_up(said: terms_io::Said) -> Out {
-    use terms_io::Said;
+fn said_up(said: TermSaid) -> Out {
+    use TermSaid as Said;
     match said {
         Said::Ended(n) => Out::CliEnded(n),
         Said::Finished(n) => Out::CliFinished(n),
@@ -269,14 +268,14 @@ fn said_up(said: terms_io::Said) -> Out {
 
 /// What the terminals tell goes on to the root: what to show, and a command goes on as a command
 /// of the group (COMP-3, COMP-6).
-pub(super) fn term_io_said(o: terms_io::Out) -> Out {
+pub(super) fn term_io_said(o: TermOut) -> Out {
     match o {
-        terms_io::Out::Said(said) => said_up(said),
-        terms_io::Out::Cmd(cmd) => Out::TermsAsk(Cmd::Term(cmd)),
-        terms_io::Out::Open(i) => Out::OpenTerminal(i),
-        terms_io::Out::Then { i, command, run } => Out::ThenPut { i, command, run },
-        terms_io::Out::Session(n) => Out::ShowSession(n),
-        terms_io::Out::ThenFull(n) => Out::ThenFull(n),
-        terms_io::Out::Flash(text) => Out::TermFlash(text),
+        TermOut::Said(said) => said_up(said),
+        TermOut::Cmd(cmd) => Out::TermsAsk(Cmd::Term(cmd)),
+        TermOut::Open(i) => Out::OpenTerminal(i),
+        TermOut::Then { i, command, run } => Out::ThenPut { i, command, run },
+        TermOut::Session(n) => Out::ShowSession(n),
+        TermOut::ThenFull(n) => Out::ThenFull(n),
+        TermOut::Flash(text) => Out::TermFlash(text),
     }
 }

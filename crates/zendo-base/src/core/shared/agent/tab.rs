@@ -1,5 +1,13 @@
 //! One tab of the second row of the chat pane as a plain fact: a side chat or a fork (ASIDE-9,
 //! ASIDE-12, FORK-1). The agent pillar tells it; the root and the view read it.
+use std::time::Duration;
+
+/// The most side chats, and the most forks, of one agent session (ASIDE-22).
+pub const MOST_TABS: usize = 5;
+
+/// The time in which the second press of an action confirms it while a checkout has changes that
+/// are not committed (FORK-19, HISTORY-12).
+pub const TAB_CONFIRM: Duration = Duration::from_secs(5);
 
 /// A tab of the second row: a side chat or a fork of an agent session.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

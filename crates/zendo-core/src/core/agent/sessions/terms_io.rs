@@ -9,11 +9,10 @@ mod choice;
 mod draw;
 mod input;
 mod terminals;
-use crate::core::shared::session::{Command, Mouse};
+use crate::core::shared::session::{Command, Mouse, TermKey};
 pub use crate::core::shared::session::{
     TermCmd, TermNews as News, TermOut as Out, TermSaid as Said,
 };
-use crate::keys::KeyEvent;
 use std::path::PathBuf;
 use std::time::Instant;
 pub use terminals::Terminals;
@@ -49,10 +48,7 @@ pub enum Msg {
     },
     /// A key for the program of slot `n`, in the mode of the cursor keys that its screen asks for
     /// (SESSIONS-9, TERM-13).
-    Key {
-        n: usize,
-        key: KeyEvent,
-    },
+    Key(TermKey),
     /// The mouse over the slot on the full screen, else over the terminal in the chat pane. The
     /// terminals tell whether the program takes it (`Said::MouseTaken`, `Said::Wheel`; TERM-43,
     /// TERM-44, TERM-47).
@@ -143,11 +139,13 @@ pub enum Msg {
 
 /// The terminals after the message at the time `now` (MSG-3): what they tell, and the commands for
 /// their service.
-pub fn update(t: &mut Terminals, msg: Msg, now: Instant) -> Vec<Out> {
-    let mut asks = Vec::new();
-    let mut outs = said(t, msg, now, &mut asks);
-    outs.extend(asks.into_iter().map(Out::Cmd));
-    outs
+impl Terminals {
+    pub fn update(&mut self, msg: Msg, now: Instant) -> Vec<Out> {
+        let mut asks = Vec::new();
+        let mut outs = said(self, msg, now, &mut asks);
+        outs.extend(asks.into_iter().map(Out::Cmd));
+        outs
+    }
 }
 
 fn said(t: &mut Terminals, msg: Msg, now: Instant, asks: &mut Vec<TermCmd>) -> Vec<Out> {
@@ -165,7 +163,7 @@ fn said(t: &mut Terminals, msg: Msg, now: Instant, asks: &mut Vec<TermCmd>) -> V
         }
         Msg::Touch(n) => t.touch(n),
         Msg::Write { n, bytes } => t.write(n, &bytes, asks),
-        Msg::Key { n, key } => t.key(n, &key, asks),
+        Msg::Key(TermKey { n, key }) => t.key(n, &key, asks),
         Msg::Mouse(mouse) => {
             return t.mouse(&mouse, asks).into_iter().map(Out::Said).collect();
         }

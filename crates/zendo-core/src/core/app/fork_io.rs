@@ -4,9 +4,9 @@
 //! the core decides.
 use super::pending::{WaitMsg, WaitOut, Waiting};
 use super::{App, Commands, Path, PathBuf, Question};
-use crate::core::agent::TAB_CONFIRM as CONFIRM;
 use crate::core::agent::{Msg as AgentMsg, Out as AgentOut};
 use crate::core::app::{ComposerMsg, chat, chat_keys, cli, forks, info, side_chat, side_info};
+use crate::core::shared::agent::TAB_CONFIRM as CONFIRM;
 use crate::core::shared::agent::fork_id;
 use crate::text::session_ids as ids;
 use std::iter;

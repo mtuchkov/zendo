@@ -33,11 +33,11 @@ fn the_answers_of_the_agent_group_are_a_message_of_the_root() {
     );
     assert_eq!(
         format!("{:?}", Msg::agent(Told::Failed { ticket: 1 })),
-        "Agent(Sides(Told(Failed { ticket: 1 })))"
+        "Agent(Sessions(Sides(Told(Failed { ticket: 1 }))))"
     );
     assert_eq!(
         format!("{:?}", Msg::agent(TermNews::Screens(Vec::new()))),
-        "Agent(Terms(News(Screens([]))))"
+        "Agent(Sessions(Terms(News(Screens([])))))"
     );
 }
 

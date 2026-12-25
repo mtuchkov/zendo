@@ -3,8 +3,8 @@
 //! written by hand: the graph of the app sees a function as an item, not one that a macro writes.
 use super::Msg;
 use super::conversation;
+use super::sessions;
 use crate::core::agent::background_work::{self as work, BackgroundWork};
-use crate::core::agent::names;
 use crate::core::shared::TitleJob;
 use chrono::{DateTime, Local};
 use std::path::PathBuf;
@@ -87,12 +87,7 @@ impl Msg {
     /// The answer of the name model for the Claude session `id`: `open` while the session still
     /// has no name, with the names that other sessions took.
     pub fn name_answer(id: String, open: bool, taken: Vec<String>, answer: String) -> Msg {
-        Msg::Names(names::Msg::Answer {
-            id,
-            open,
-            taken,
-            answer,
-        })
+        Msg::Sessions(sessions::Msg::name_answer(id, open, taken, answer))
     }
 }
 

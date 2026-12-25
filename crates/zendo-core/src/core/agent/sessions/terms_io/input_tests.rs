@@ -1,8 +1,8 @@
 //! The input of the terminals that depends on the screen of a program, through their messages
 //! (COMP-4).
-use crate::core::agent::terms_io::{Msg, News, Out, Said, TermCmd, Terminals, update};
+use crate::core::agent::sessions::terms_io::{Msg, News, Out, Said, TermCmd, Terminals};
 use crate::core::shared::session::output::Output;
-use crate::core::shared::session::{Fact, Mouse, News as Facts, Snap, State};
+use crate::core::shared::session::{Fact, Mouse, News as Facts, Snap, State, TermKey};
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 use crate::text::terminal::shell;
 use zendo_test_support::testing;
@@ -15,19 +15,19 @@ fn shell_in_pane(printed: &[u8]) -> Terminals {
         i: 0,
         root: "/repo".into(),
     };
-    update(&mut t, open, now);
-    update(&mut t, Msg::Pane(Some(n)), now);
+    t.update(open, now);
+    t.update(Msg::Pane(Some(n)), now);
     let mut parser = vt100::Parser::new(5.try_into().unwrap(), 40.try_into().unwrap(), 0);
     parser.process(printed);
     let snaps = vec![(n, Snap::of(parser.screen()))];
-    update(&mut t, Msg::News(News::Screens(snaps)), now);
+    t.update(Msg::News(News::Screens(snaps)), now);
     t
 }
 
 /// The bytes that the terminals wrote for `msg`.
 fn written(t: &mut Terminals, msg: Msg) -> (Vec<Said>, Vec<Vec<u8>>) {
     let (mut said, mut bytes) = (Vec::new(), Vec::new());
-    for o in update(t, msg, testing::now()) {
+    for o in t.update(msg, testing::now()) {
         match o {
             Out::Said(s) => said.push(s),
             Out::Cmd(TermCmd::Write { bytes: b, .. }) => bytes.push(b),
@@ -54,20 +54,20 @@ fn a_key_goes_in_the_mode_of_the_cursor_keys_of_the_screen() {
     let key = |t: &mut Terminals| {
         written(
             t,
-            Msg::Key {
+            Msg::Key(TermKey {
                 n: shell(0),
                 key: up,
-            },
+            }),
         )
     };
     assert_eq!(key(&mut shell_in_pane(b"$ ")).1, [b"\x1b[A".to_vec()]);
     assert_eq!(key(&mut shell_in_pane(b"\x1b[?1h")).1, [b"\x1bOA".to_vec()]);
     let none = written(
         &mut Terminals::default(),
-        Msg::Key {
+        Msg::Key(TermKey {
             n: shell(0),
             key: up,
-        },
+        }),
     );
     assert_eq!(none, (vec![], vec![]), "no program runs");
 }
@@ -147,7 +147,7 @@ fn the_wheel_over_the_alternate_screen_is_arrow_keys() {
         },
     );
     assert_eq!(arrows.1, [b"\x1bOB\x1bOB\x1bOB".to_vec()]);
-    update(&mut t, Msg::Pane(None), testing::now());
+    t.update(Msg::Pane(None), testing::now());
     assert_eq!(
         written(&mut t, mouse(MouseEventKind::ScrollDown, over)),
         (vec![], vec![])
@@ -177,8 +177,7 @@ fn the_result_of_a_command_is_text_for_the_input() {
             pending: None,
             result: o,
         });
-        update(
-            t,
+        t.update(
             Msg::News(News::Terms(Box::new(Facts {
                 facts,
                 ..Default::default()

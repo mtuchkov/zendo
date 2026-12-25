@@ -148,7 +148,7 @@ fn the_names_ask_only_for_a_told_conversation() {
     };
     assert_eq!(names.update(check(false, true)), [], "no question");
     assert_eq!(names.update(check(true, false)), [], "no complete message");
-    assert_eq!(names.asked("s"), None, "nothing is kept");
+    assert_eq!(names.asked_size("s"), None, "nothing is kept");
 }
 
 // COMP-4, NAMES-10: the component alone asks once for a conversation, and again only when it is
@@ -176,9 +176,9 @@ fn the_names_ask_when_a_question_is_due() {
         }]
     );
     assert_eq!(
-        names.asked("s"),
-        Some(&Asked { size: 50, at: t0 }),
-        "the size and the time of the question are kept"
+        names.asked_size("s"),
+        Some(50),
+        "the size of the conversation at the question is kept; `next_at` tells its time"
     );
     assert_eq!(names.next_at("s", t0), Some(t0 + STEP_TIME));
     assert_eq!(

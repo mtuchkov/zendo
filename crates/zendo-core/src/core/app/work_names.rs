@@ -66,7 +66,7 @@ pub(in crate::core) fn names_said(app: &mut App, cmds: &mut Commands, out: Names
 /// (NAMES-10); none when no turn of a session without a name runs, or the time is over.
 pub(in crate::core) fn name_at(app: &App) -> Option<Instant> {
     let at = |n: usize| {
-        app.agent.names().next_at(
+        app.agent.name_next_at(
             &claude_session(app, n)?,
             app.agent.threads().get(&session_key(n))?.busy?,
         )

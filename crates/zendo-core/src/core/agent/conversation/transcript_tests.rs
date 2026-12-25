@@ -1,6 +1,6 @@
 //! The transcript without an app (COMP-4).
 use super::{At, Choice, Instant, Item, Msg, Out, Outgoing, Threads, ToolState, ToolUse, update};
-use crate::core::agent::names;
+use crate::core::agent::sessions::names;
 use crate::core::shared::agent;
 use crate::core::shared::items;
 use crate::core::times;

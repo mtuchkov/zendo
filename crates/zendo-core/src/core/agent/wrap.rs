@@ -3,15 +3,13 @@
 //! constructor of the group, or with a type that the group gives out (issue #187). Each `impl` is
 //! written by hand: the graph of the app sees an `impl` as an item, not one that a macro writes.
 use super::conversation;
-use super::{Cmd, Msg, background_work, connection};
-use crate::core::agent::terms_io::TermCmd;
-use crate::core::agent::{board_link, side_chats, terms_io};
+use super::{Cmd, Msg, background_work, connection, sessions};
 use crate::core::shared::agent;
 use crate::core::shared::agent::api::Asked;
-use crate::core::shared::agent::{ForkTold, Launch};
-use crate::core::shared::board::BoardNews;
+use crate::core::shared::agent::{ForkCmd, ForkTold, Launch};
+use crate::core::shared::board::{self, BoardNews};
 use crate::core::shared::profile::Kind;
-use crate::core::shared::session::TermNews;
+use crate::core::shared::session::{TermCmd, TermNews};
 use crate::core::shared::state::InputDraft;
 use crate::keys::{ChipAct, ToolsAct};
 use chrono::{DateTime, Local};
@@ -250,28 +248,28 @@ impl Msg {
 impl Msg {
     /// The board is in the folder `dir`, for the repository `repo` on the board (ADR 0021).
     pub fn board_open(dir: PathBuf, repo: String) -> Msg {
-        Msg::Board(board_link::Msg::Open { dir, repo })
+        Msg::Sessions(sessions::Msg::board_open(dir, repo))
     }
 
     /// The user asked a question: the fuse of the board starts again (BOARD-37).
     pub fn user_asked() -> Msg {
-        Msg::Board(board_link::Msg::UserAsked)
+        Msg::Sessions(sessions::Msg::user_asked())
     }
 
     /// The turn of zendo session `n` ended: the initiations that it took land (BOARD-9).
     pub fn turn_ended(n: usize) -> Msg {
-        Msg::Board(board_link::Msg::TurnEnded(n))
+        Msg::Sessions(sessions::Msg::turn_ended(n))
     }
 
     /// zendo quits: no heartbeat stays behind, so each watch of the board of the repository ends
     /// and prints the reason (ADR 0021, BOARD-22).
     pub fn board_quit() -> Msg {
-        Msg::Board(board_link::Msg::Quit)
+        Msg::Sessions(sessions::Msg::board_quit())
     }
 
     /// The posts that session `n` did not see yet, at the time `now` in ms (BOARD-17).
     pub fn board_context(n: usize, now: u64) -> Msg {
-        Msg::Board(board_link::Msg::Context { n, now })
+        Msg::Sessions(sessions::Msg::board_context(n, now))
     }
 }
 
@@ -300,30 +298,30 @@ impl From<agent::Event> for Msg {
 
 impl From<BoardNews> for Msg {
     fn from(news: BoardNews) -> Self {
-        Msg::Board(board_link::Msg::News(news))
+        Msg::Sessions(sessions::Msg::from(news))
     }
 }
 
 impl From<ForkTold> for Msg {
     fn from(told: ForkTold) -> Self {
-        Msg::Sides(side_chats::Msg::Told(told))
+        Msg::Sessions(sessions::Msg::from(told))
     }
 }
 
 impl From<TermNews> for Msg {
     fn from(news: TermNews) -> Self {
-        Msg::Terms(terms_io::Msg::News(news))
+        Msg::Sessions(sessions::Msg::from(news))
     }
 }
 
-impl From<board_link::Cmd> for Cmd {
-    fn from(cmd: board_link::Cmd) -> Self {
+impl From<board::Cmd> for Cmd {
+    fn from(cmd: board::Cmd) -> Self {
         Cmd::Board(cmd)
     }
 }
 
-impl From<side_chats::Cmd> for Cmd {
-    fn from(cmd: side_chats::Cmd) -> Self {
+impl From<ForkCmd> for Cmd {
+    fn from(cmd: ForkCmd) -> Self {
         Cmd::Forks(cmd)
     }
 }

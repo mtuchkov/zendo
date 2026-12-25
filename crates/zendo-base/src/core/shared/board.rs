@@ -24,6 +24,9 @@ pub use state::State;
 pub use state_posts::{End, HISTORY_MS, Lease, PostState};
 pub use watch::BoardWatch;
 
+/// The request ids of the questions of the board in a chat: above those of the agent.
+pub const BOARD_REQUEST: u64 = 1 << 62;
+
 /// A zendo process that wrote no heartbeat for this long is gone (BOARD-22).
 pub const HEARTBEAT_MS: u64 = 5_000;
 /// The fuse: this many turns in a row that the board starts without a question of the user

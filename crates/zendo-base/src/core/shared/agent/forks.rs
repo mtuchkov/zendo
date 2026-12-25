@@ -4,6 +4,10 @@
 use super::{Choice, DiffView};
 use std::path::PathBuf;
 
+/// The requests of the questions that ask the user for an edit of a fork outside its worktree: the
+/// request of the permission of the agent, from here up (FORK-10).
+pub const FORK_ASK: u64 = 1 << 61;
+
 /// A question about the checkouts of the forks, for the runtime.
 #[derive(Clone, Debug)]
 pub enum ForkCmd {

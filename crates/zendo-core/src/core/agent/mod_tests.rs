@@ -3,7 +3,6 @@
 use super::{Agent, Cmd, Msg, Out, Start, support};
 use crate::core::agent::background_work::jobs::{self, RecapJob};
 use crate::core::agent::background_work::{self as work, recaps};
-use crate::core::agent::board_link::BOARD_REQUEST;
 use crate::core::agent::connection::link;
 use crate::core::agent::conversation;
 use crate::core::agent::conversation::chat_input::Msg as ChatMsg;
@@ -18,6 +17,7 @@ use crate::core::shared::RecapInput;
 use crate::core::shared::agent;
 use crate::core::shared::agent::Attachment;
 use crate::core::shared::agent::api::{Api, Light};
+use crate::core::shared::board::BOARD_REQUEST;
 use crate::core::shared::board::{self, BoardNews};
 use crate::core::shared::input_out::InputOut;
 use crate::core::shared::profile::Kind;
@@ -1101,7 +1101,7 @@ fn the_group_refuses_a_fork_that_cannot_open() {
         "{why:?}"
     );
     let mut g = forks_told(true);
-    (0..super::MOST_TABS).for_each(|n| {
+    (0..agent::MOST_TABS).for_each(|n| {
         g.update(Msg::side_open_fork(0, ids::fork(0, n), false), times::now());
     });
     let why = fork_refused(&mut g, 0);

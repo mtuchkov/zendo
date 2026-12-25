@@ -96,9 +96,9 @@ impl Names {
         }
     }
 
-    /// The last question for the name of Claude session `id`.
-    pub fn asked(&self, id: &str) -> Option<&Asked> {
-        self.asked.get(id)
+    /// The size of the conversation of Claude session `id` at the last question for its name.
+    pub fn asked_size(&self, id: &str) -> Option<usize> {
+        self.asked.get(id).map(|asked| asked.size)
     }
 
     /// The time at which a turn that runs since `busy` is long enough for the next question for

@@ -3,7 +3,7 @@
 //! the runtime tells (docs/zendo/sessions.md, ADR 0005). Data only: the process, its pseudo
 //! terminal and its threads are the service `session`.
 use super::SESSIONS;
-use crate::keys::{KeyModifiers, MouseEventKind};
+use crate::keys::{KeyEvent, KeyModifiers, MouseEventKind};
 use std::time::Duration;
 
 mod facts;
@@ -40,6 +40,13 @@ pub struct Mouse {
     pub mods: KeyModifiers,
     pub moved: (i32, i32),
     pub over: Option<(u16, u16, u16, u16)>,
+}
+
+/// A key for the program of slot `n` (SESSIONS-9, TERM-13).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TermKey {
+    pub n: usize,
+    pub key: KeyEvent,
 }
 
 /// The state of a running Claude Code session.

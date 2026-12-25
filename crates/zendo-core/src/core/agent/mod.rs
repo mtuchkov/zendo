@@ -9,7 +9,6 @@ mod ask_msgs;
 mod asks;
 pub(in crate::core::agent) mod background_work;
 mod board;
-pub(in crate::core::agent) mod board_link;
 mod chat_answers;
 mod cmd;
 pub(in crate::core::agent) mod connection;
@@ -17,14 +16,13 @@ pub(in crate::core::agent) mod conversation;
 mod event;
 mod input;
 mod lift;
-pub(in crate::core::agent) mod names;
 mod out;
 mod processes;
 mod reads;
 mod said;
+pub(in crate::core::agent) mod sessions;
 mod settle;
 mod settle_rows;
-pub(in crate::core::agent) mod side_chats;
 mod side_msgs;
 mod slots;
 mod start;
@@ -32,7 +30,6 @@ mod steps_at;
 mod tab_reads;
 mod term_msgs;
 mod terms;
-pub(in crate::core::agent) mod terms_io;
 mod thread_msgs;
 mod view_draw;
 mod view_msgs;
@@ -60,9 +57,6 @@ pub use background_work::titles::Out as TitlesOut;
 pub use conversation::{ComposerMsg, EditMsg};
 // What the background processes and the log of the agent tell the root (BG-1, BG-4, COMMAND-8).
 pub use processes::Said as ProcessesOut;
-// The tabs of the second row: the most of each kind, and the time of the confirm of a close
-// (ASIDE-8, FORK-18).
-pub use side_chats::{CONFIRM as TAB_CONFIRM, MOST as MOST_TABS};
 // The chat inputs: the label of a chip as it shows, and the `@` suggestions (CLAUDE-16, CLAUDE-49).
 pub use conversation::{AT_ROWS, shown_chip};
 // The threads, which the root reads (step S6).
@@ -77,12 +71,10 @@ pub mod lay {
 use crate::core::shared::At;
 use crate::core::shared::agent;
 use background_work::BackgroundWork;
-use board_link::BoardLink;
 use connection::Connection;
 use conversation::Conversation;
-use side_chats::SideChats;
+use sessions::Sessions;
 use std::path::PathBuf;
-use terms_io::Terminals;
 
 /// The models of the agent group.
 #[derive(Default)]
@@ -92,14 +84,9 @@ pub struct Agent {
     /// The conversation: the chat threads, the view of the chat pane, the chat inputs, the session
     /// view that waits and the names of pasted images.
     conversation: Conversation,
-    /// The Claude Code sessions of the agent sessions, in terminals that zendo owns.
-    cli: Terminals,
-    /// The message board between the sessions (BOARD, ADR 0021); none without a folder.
-    board: BoardLink,
-    /// The questions for the names of the agent sessions (NAMES-10).
-    names: names::Names,
-    /// The side chats and the forks of the agent sessions, the second row of tabs (ASIDE, FORK).
-    sides: SideChats,
+    /// The sessions: the terminals of Claude Code and of the shells, the message board, the
+    /// questions for the names of the agent sessions, and the side chats and the forks.
+    sessions: Sessions,
     /// The background work: the job of the agent in a throwaway session with the recaps, reviews
     /// and metadata that wait for it, the titles of the floats, and the background processes.
     work: BackgroundWork,
@@ -116,13 +103,11 @@ pub enum Msg {
     /// A message of the conversation: the threads, the view, the chat inputs, the session view that
     /// waits and the names of images.
     Conversation(conversation::Msg),
-    Board(board_link::Msg),
-    /// A message of the terminals: the programs in them, and the choice of the terminal that shows.
-    Terms(terms_io::Msg),
-    Names(names::Msg),
+    /// A message of the sessions: the terminals, the board, the names, the side chats and the
+    /// forks.
+    Sessions(sessions::Msg),
     /// A message of the background work: the jobs, the titles and the background processes.
     Work(background_work::Msg),
-    Sides(side_chats::Msg),
     /// An event of the agent process, which the group gives to the child that owns it (ACT-2).
     Event(agent::Event),
     /// What the runtime tells of the light model, of the background processes and of the lines of
@@ -172,10 +157,9 @@ impl Agent {
             shell_env,
             programs,
         } = start;
-        let cli = Terminals::of_run(at, env, shell_env).with_programs(programs);
         Agent {
             connection: Connection::of(name_model, naming_off),
-            cli,
+            sessions: Sessions::of_run(at, (env, shell_env), programs),
             root,
             ..Agent::default()
         }
@@ -202,24 +186,11 @@ impl Agent {
                 .into_iter()
                 .for_each(|o| said::conversation_said(self, o, at, out)),
             Msg::Settle(s) => settle::settle(self, s, at, out),
-            Msg::Board(msg) => out.extend(
-                self.board
-                    .update(msg)
-                    .into_iter()
-                    .filter_map(lift::board_said),
-            ),
-            Msg::Names(msg) if asks::name_waits(&self.connection, &msg) => {}
-            Msg::Names(msg) => out.extend(self.names.update(msg).into_iter().map(Out::Names)),
             Msg::Work(msg) => self.work_msg(msg, at, out),
-            Msg::Sides(msg) => lift::sides_msg(self, msg, at, out),
             // The root takes the messages of Claude Code and the ends in their order: a new Claude
             // session needs the sessions that the repository keeps (NAMES-4, SESSIONS-13).
             // The root opens a terminal before its command goes in: the order stays with the root.
-            Msg::Terms(msg) => out.extend(
-                terms_io::update(&mut self.cli, msg, at.instant)
-                    .into_iter()
-                    .map(out::term_io_said),
-            ),
+            Msg::Sessions(msg) => self.sessions_msg(msg, at, out),
             Msg::Event(e) => event::event(self, e, at, out),
             Msg::LightModel(answer) => self.route(answer.into_msg(), at, out),
             Msg::Scan(answer) => self.route(answer.into_msg(), at, out),

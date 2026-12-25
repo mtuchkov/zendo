@@ -18,7 +18,7 @@ mod tool;
 pub use after::AfterFacts;
 pub use attach::{Attachment, image_mime};
 pub use chat_files::{ChatAsk, ChatRead};
-pub use forks::{ForkCmd, ForkEdit, ForkPermission, ForkTold};
+pub use forks::{FORK_ASK, ForkCmd, ForkEdit, ForkPermission, ForkTold};
 pub use held::Held;
 pub use keys::{
     CHAT_KEY, NEW_KEY, fork_id, fork_key, is_side, is_tab, key_of_id, session_key, session_of,
@@ -27,7 +27,7 @@ pub use keys::{
 pub use names_out::NamesOut;
 pub use questions::{Pick, Question};
 pub use side_out::SideOut;
-pub use tab::Tab;
+pub use tab::{MOST_TABS, TAB_CONFIRM, Tab};
 pub use tool::{ToolInfo, ToolState};
 
 use std::collections::BTreeMap;
