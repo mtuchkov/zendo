@@ -7,7 +7,6 @@
 //! keeps the names in the state of the repository (COMP-7).
 pub use crate::core::shared::agent::NamesOut as Out;
 use crate::core::shared::items::Told;
-use crate::core::shared::{Item, Items};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -17,14 +16,6 @@ const STEP_CHARS: usize = 200;
 pub const STEP_TIME: Duration = Duration::from_secs(30);
 /// The longest name: one word of at most this many letters.
 const LONGEST: usize = 12;
-/// The messages of the conversation in the question for a name, and the length of each.
-const MESSAGES: usize = 8;
-const MESSAGE_CHARS: usize = 600;
-
-pub const NAME_PROMPT: &str = "Name this conversation between a user and a coding agent with one short lowercase \
-word that tells its topic, such as a module, a feature or a problem. Do not use these names: {{TAKEN}}.\n\
-If the conversation does not tell its topic yet, answer `-` alone.\n\
-Answer with three such words on one line, the best first, and nothing else.\n\n--- conversation ---\n{{MESSAGES}}";
 
 /// The last question for the name of a Claude session without a name (NAMES-10).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -121,54 +112,6 @@ fn due(size: usize, busy: Option<Instant>, last: Option<&Asked>, now: Instant) -
     let ran =
         busy.is_some_and(|start| now.saturating_duration_since(start.max(last.at)) >= STEP_TIME);
     size >= last.size + STEP_CHARS || (ran && size > last.size)
-}
-
-/// The kind and the text of an item for the question for a name: a message, or the titles of the
-/// tool calls.
-fn content(i: &Item) -> Option<(&'static str, String)> {
-    match i {
-        Item::User(s) => Some(("user", s.clone())),
-        Item::Agent(s) => Some(("agent", s.clone())),
-        Item::Tools { uses, .. } => Some((
-            "tools",
-            uses.iter()
-                .map(|u| u.title.as_str())
-                .collect::<Vec<_>>()
-                .join("; "),
-        )),
-        _ => None,
-    }
-}
-
-/// The first message of the conversation and the last ones, for the question for a name: a walk of
-/// the first items to the first message, and of the last items to the last messages.
-pub fn conversation(items: &Items) -> String {
-    let from = items.name_from();
-    let Some(first) = items
-        .iter_from(from)
-        .position(|i| content(i).is_some())
-        .map(|k| from + k)
-    else {
-        return String::new();
-    };
-    let tail: Vec<_> = items
-        .iter()
-        .enumerate()
-        .rev()
-        .take_while(|(k, _)| *k > first)
-        .filter_map(|(_, i)| content(i))
-        .take(MESSAGES - 1)
-        .collect();
-    let mut all: Vec<(&str, String)> = content(&items[first])
-        .into_iter()
-        .chain(tail.into_iter().rev())
-        .collect();
-    all.iter_mut()
-        .for_each(|(_, s)| *s = s.chars().take(MESSAGE_CHARS).collect());
-    all.iter()
-        .map(|(k, s)| format!("{k}: {s}"))
-        .collect::<Vec<_>>()
-        .join("\n\n")
 }
 
 /// The first word of the last line of the answer that can be a name and is free (NAMES-2).

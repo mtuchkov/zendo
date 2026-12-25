@@ -6,10 +6,9 @@ use super::{Agent, Msg, Out};
 use crate::core::agent::background_work as work;
 use crate::core::agent::connection::{self, Connection};
 use crate::core::agent::conversation;
-use crate::core::agent::sessions::names;
 use crate::core::shared::TitleJob;
 use crate::core::shared::agent::api::Asked;
-use crate::core::shared::agent::session_key;
+use crate::core::shared::agent::{self, session_key};
 use crate::core::shared::{At, RECAP_PREFIX};
 
 /// The name of the throwaway session that writes titles.
@@ -75,9 +74,7 @@ impl Agent {
         let Some(t) = self.threads().get(&session_key(n)) else {
             return Vec::new();
         };
-        let prompt = names::NAME_PROMPT
-            .replace("{{TAKEN}}", &taken.join(", "))
-            .replace("{{MESSAGES}}", &names::conversation(&t.items));
+        let prompt = agent::name_prompt(taken, &t.items);
         let mut out = Vec::new();
         self.route(Msg::ask_name(n, id, prompt), at, &mut out);
         out

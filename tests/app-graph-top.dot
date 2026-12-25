@@ -96,9 +96,8 @@ digraph app_top {
   "core/agent" -> "core/connection" [label="12"];
   "core/agent" -> "core/conversation" [label="10"];
   "core/agent" -> "core/jobs" [label="2"];
-  "core/agent" -> "core/names" [label="1"];
   "core/agent" -> "core/sessions" [label="5"];
-  "core/agent" -> "core/shared" [label="90"];
+  "core/agent" -> "core/shared" [label="91"];
   "core/agent" -> "core/titles" [label="1"];
   "core/agent" -> "core/transcript" [label="2"];
   "core/agent" -> "keys" [label="1"];
@@ -179,7 +178,7 @@ digraph app_top {
   "core/lsp" -> "core/shared" [label="23"];
   "core/media" -> "core/attention" [label="5"];
   "core/media" -> "core/music" [label="6"];
-  "core/names" -> "core/shared" [label="5"];
+  "core/names" -> "core/shared" [label="3"];
   "core/nav" -> "core/comments" [label="3"];
   "core/nav" -> "core/hover" [label="3"];
   "core/nav" -> "core/occ" [label="3"];
