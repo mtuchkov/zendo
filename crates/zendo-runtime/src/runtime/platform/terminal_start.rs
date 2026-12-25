@@ -10,7 +10,7 @@ use crate::core::machine::version;
 use crate::core::media::music as core_music;
 use crate::core::screen::tips as core_tips;
 use crate::core::shared::library_io;
-use crate::runtime::platform::perform::Context;
+use crate::runtime::perform::Context;
 use crate::runtime::platform::sink::Sink;
 use crate::runtime::platform::{Executor, frames};
 use crate::setup::sync::Syncer;

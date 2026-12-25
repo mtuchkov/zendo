@@ -10,7 +10,7 @@ use crate::core::screen::{rekey as core_rekey, tips as core_tips};
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::agent::api::{Asked, Find, Light};
 use crate::core::shared::backup_io;
-use crate::runtime::platform::perform::Context;
+use crate::runtime::perform::Context;
 use crate::runtime::platform::syntax_load;
 use crate::setup::config::{self, UserConfig};
 use std::path::{Path, PathBuf};

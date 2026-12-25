@@ -4,7 +4,7 @@
 //! command answers with the message of its owner only, and `perform` wraps it once; a command of
 //! the root answers with the data of the message of the root, which only `perform` builds (COMP-6,
 //! ADR 0043).
-use super::clipboard;
+use super::platform::clipboard;
 use crate::core::app;
 use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, SafeCmd};
 use crate::core::codenav;
@@ -45,7 +45,7 @@ pub struct Context {
     /// The new notes that got a different file name than the core asked for, and the files that
     /// moved: the name of the core, and the name of the file. The commands that wait in the queue
     /// still have the name of the core (NOTE-35, FILES-13).
-    pub(in crate::runtime) placed: Arc<Mutex<super::placed::Placed>>,
+    pub(in crate::runtime) placed: Arc<Mutex<super::platform::placed::Placed>>,
     /// The cache of the view for the highlight of code: the commands fill it, the draw reads it
     /// (DOC-3, TICKET-9).
     pub decor: Arc<Mutex<Decor>>,

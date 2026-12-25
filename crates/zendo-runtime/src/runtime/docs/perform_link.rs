@@ -3,7 +3,7 @@
 //! and the web address for the program of the system.
 use crate::core::shared::link_io::{Cmd as LinkOpenCmd, LinkAsk, News, Opening};
 use crate::docs::link_find::Bases;
-use crate::runtime::platform::perform;
+use crate::runtime::perform;
 use std::env;
 use std::path::{Path, PathBuf};
 

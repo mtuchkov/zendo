@@ -1,6 +1,6 @@
 //! The file of the loglets of the documents, `.zendo/db.log.json` (UNDO-4, ADR 0014): the loglets
 //! themselves are `text::loglets`. The runtime writes the file with the other files of zendo
-//! itself (`runtime::platform::perform`).
+//! itself (`runtime::perform`).
 use crate::text::loglets::Loglets;
 use crate::text::zendo_dir;
 use std::fs;

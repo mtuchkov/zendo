@@ -2,7 +2,7 @@
 //! to `update` as a message with its time, and does the commands that `update` returns. Each
 //! pillar has its handler in a folder of its own, over the platform, which belongs to no pillar
 //! (ADR 0045). The modules beside this file assemble the app over the pillars and the platform:
-//! the test driver (PILLAR-12).
+//! the router of the commands (`perform`) and the test driver (PILLAR-12).
 mod agent;
 pub mod codenav;
 pub mod docs;
@@ -11,6 +11,7 @@ mod driver_msgs;
 mod driver_screen;
 mod machine;
 pub mod media;
+pub mod perform;
 pub mod platform;
 pub mod screen;
 

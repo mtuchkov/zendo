@@ -9,7 +9,7 @@ use crate::core::app::{BaseHash, Cmd, Msg};
 use crate::core::shared::backup::{Found, Side, Version, Versions};
 use crate::core::shared::backup_io::Cmd as BackupCmd;
 use crate::runtime::docs::perform_files::write_note;
-use crate::runtime::platform::perform::{Context, perform};
+use crate::runtime::perform::{Context, perform};
 use std::fs;
 use zendo_test_support::test_folder;
 

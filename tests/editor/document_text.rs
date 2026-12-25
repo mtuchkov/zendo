@@ -19,7 +19,8 @@ use zendo::core::{app as core_app, docs, ui};
 use zendo::keys;
 use zendo::keys::{KeyCode, KeyEvent};
 use zendo::runtime::Driver;
-use zendo::runtime::platform::{clock, perform};
+use zendo::runtime::perform;
+use zendo::runtime::platform::clock;
 use zendo::text::counts;
 use zendo::text::markdown;
 

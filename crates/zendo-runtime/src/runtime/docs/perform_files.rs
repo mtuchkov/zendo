@@ -10,7 +10,7 @@ use crate::core::app::{BaseHash, FileOp, Refusal};
 use crate::core::shared::{Visible, disk::Source, library_io::News as LibraryNews, note::Note};
 use crate::core::{app, shared};
 use crate::docs::{disk, notes};
-use crate::runtime::platform::perform::Context;
+use crate::runtime::perform::Context;
 use crate::runtime::platform::write_locked::{Over, under_lock};
 use crate::text::{code, markdown};
 use std::cmp::Reverse;

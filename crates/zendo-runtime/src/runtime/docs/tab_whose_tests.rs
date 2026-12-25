@@ -2,7 +2,7 @@ use super::{Facts, Nested, Path, PathBuf, facts, perform, rules};
 use crate::core::shared::tab_row;
 use crate::core::shared::tabs_io;
 use crate::core::{app, docs};
-use crate::runtime::platform::perform as runtime_perform;
+use crate::runtime::perform as runtime_perform;
 use std::fs as std_fs;
 #[cfg(unix)]
 use std::os::unix::fs as unix_fs;

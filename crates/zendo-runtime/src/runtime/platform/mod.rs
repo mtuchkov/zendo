@@ -15,7 +15,6 @@ pub mod frames;
 pub(super) mod given_paths;
 pub(super) mod lane;
 pub mod line_scan;
-pub mod perform;
 pub(super) mod placed;
 pub mod services;
 pub mod sink;
