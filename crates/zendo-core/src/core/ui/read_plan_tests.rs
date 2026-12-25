@@ -8,7 +8,6 @@ use crate::core::app::{Cmd, Focus, Msg, fit, info, step};
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::screen::pointer;
 use crate::core::shared::FileRequest;
-use crate::core::shared::edit_mode;
 use crate::core::shared::library_io;
 use crate::core::shared::note::Note;
 use crate::core::shared::read_place;
@@ -172,11 +171,7 @@ fn two_apps_have_the_tags_of_their_own_text_before_the_model_takes_it() {
     let write = |line: &str| {
         let mut app = opened(A, "# Idea\n\nthe body\n", (80, 30));
         key(&mut app, KeyCode::Char('i'));
-        assert_eq!(
-            query::docs(&app).mode(),
-            edit_mode::Mode::Write,
-            "write mode"
-        );
+        assert!(query::docs(&app).writing(), "write mode");
         screen(&mut app, (80, 30));
         // The head as the fit of the model asks for it, after the edit and before the model.
         let edit = docs::Msg::editor_line(2, line.to_string());

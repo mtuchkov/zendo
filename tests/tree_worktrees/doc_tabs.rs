@@ -1,6 +1,7 @@
 //! The tabs of the note pane (docs/zendo/panes/tabs.md): a link opens a tab, a second open shows
 //! it, each agent session has its own tabs, and the keys and a click change the active tab.
 use crate::common;
+use crate::common::docs_mode;
 use crate::common::file_act;
 use common::waits::tick_until;
 use common::{after_a_pause, app, config, draw, key, make_repo, saved, typ};
@@ -296,7 +297,7 @@ async fn a_change_of_the_tab_saves_the_document() {
     let mut a = on_a(&root);
     ctrl_click(&mut a, "docs/b.md", 2);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
     typ(&mut a, "zz");
     alt(&mut a, ',');
     assert!(
@@ -487,7 +488,7 @@ async fn each_tab_keeps_its_place() {
     // Write mode: the cursor of the editor is the place that the tab keeps.
     alt(&mut a, '.');
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
     key(&mut a, KeyCode::Down);
     key(&mut a, KeyCode::Down);
     alt(&mut a, ',');
@@ -515,7 +516,7 @@ async fn a_tab_key_with_one_tab_keeps_write_mode() {
     let mut a = on_a(&root);
     key(&mut a, KeyCode::Char('i'));
     alt(&mut a, '.');
-    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
     let _ = fs::remove_dir_all(&d);
 }
 

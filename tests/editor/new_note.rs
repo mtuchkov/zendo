@@ -1,6 +1,7 @@
 //! A new note and the files that are on the disk already (NOTE-35): the model knows only the
 //! notes that it loaded, so the runtime gives a new note a free file name.
 use crate::common;
+use crate::common::docs_mode;
 use crate::common::file_act;
 use zendo::core::shared::library_io;
 
@@ -30,7 +31,7 @@ async fn a_new_note_does_not_go_into_a_file_that_is_there() {
     let mut a = app(&root);
     let theirs = root.join(format!("docs/notes/{}-plan.md", today()));
     a.editor(docs::Msg::editor_write_new());
-    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
     a.focus_on(Focus::Note);
     typ(&mut a, "# Plan");
     key(&mut a, KeyCode::Enter);
@@ -229,7 +230,7 @@ async fn a_file_that_is_not_utf8_says_why_and_takes_no_new_note() {
     assert_eq!(query::docs(&a).library_view().current, Some(&latin));
     key(&mut a, KeyCode::Char('i'));
     assert_ne!(
-        query::docs(&a).mode(),
+        docs_mode(query::docs(&a)),
         Mode::Write,
         "no new note over the file"
     );
@@ -326,7 +327,7 @@ async fn a_refused_open_ends_when_the_file_reads() {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(
-        query::docs(&a).mode(),
+        docs_mode(query::docs(&a)),
         Mode::Write,
         "a load with the text of the file ends the reason: {}",
         said(&a)
@@ -351,7 +352,7 @@ async fn an_open_of_a_fixed_file_has_no_old_reason() {
     a.tick();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(query::docs(&a).mode(), Mode::Write, "{}", said(&a));
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write, "{}", said(&a));
     let _ = fs::remove_dir_all(&root);
 }
 

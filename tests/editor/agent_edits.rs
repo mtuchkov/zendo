@@ -3,6 +3,7 @@
 //! agent, its tool call, the reload of the documents, and the merge of the editor; the test writes
 //! no file in place of the agent.
 use crate::common;
+use crate::common::docs_mode;
 use common::{ctrl, draw, key, repo, select_open_document, typ, until};
 use std::fs;
 use std::io::Write as _;
@@ -63,7 +64,7 @@ async fn asks_and_types(a: &mut App, go: &Path, question: &str) {
     a.focus_on(Focus::Note);
     draw(a, 160, 40);
     key(a, KeyCode::Char('i'));
-    assert_eq!(query::docs(a).mode(), Mode::Write);
+    assert_eq!(docs_mode(query::docs(a)), Mode::Write);
     a.editor(docs::Msg::editor_cursor(4, 14));
     typ(a, " unsaved");
     assert_eq!(text(a), "# Flow\n\n- first\n\nThe paragraph. unsaved");
@@ -92,7 +93,7 @@ async fn an_agent_edit_merges_with_unsaved_text_and_its_undo_asks() {
         text(a).contains(AGENT_LINE)
     })
     .await;
-    assert_eq!(query::docs(&a).mode(), Mode::Write, "write mode");
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write, "write mode");
     assert!(
         text(&a).ends_with("The paragraph. unsaved"),
         "the unsaved text stays: {}",
@@ -148,7 +149,7 @@ async fn an_edit_of_another_session_merges_with_unsaved_text() {
     )
     .await;
     assert_eq!(query::state(&a).session, 0, "the first session shows");
-    assert_eq!(query::docs(&a).mode(), Mode::Write, "write mode");
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write, "write mode");
     assert!(
         text(&a).ends_with("The paragraph. unsaved"),
         "the unsaved text stays: {}",
@@ -243,7 +244,7 @@ async fn an_agent_delete_keeps_the_unsaved_text() {
     asks_and_types(&mut a, &go, "delete the note").await;
     assert!(!root.join(NOTE).exists(), "the mock agent deleted the note");
     until_listed(&mut a, &root, NOTE, false).await;
-    assert_eq!(query::docs(&a).mode(), Mode::Write, "write mode");
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write, "write mode");
     assert_eq!(text(&a), "# Flow\n\n- first\n\nThe paragraph. unsaved");
     assert_eq!(
         query::docs(&a).library_view().current,
@@ -251,7 +252,7 @@ async fn an_agent_delete_keeps_the_unsaved_text() {
         "the open document is the one of write mode, not the other note"
     );
     key(&mut a, KeyCode::Esc);
-    assert_eq!(query::docs(&a).mode(), Mode::Read);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Read);
     assert_eq!(
         notes(&root),
         [
@@ -378,7 +379,7 @@ async fn at_the_gate(a: &mut App, question: &str) {
     a.focus_on(Focus::Note);
     draw(a, 160, 40);
     key(a, KeyCode::Char('i'));
-    assert_eq!(query::docs(a).mode(), Mode::Write);
+    assert_eq!(docs_mode(query::docs(a)), Mode::Write);
     a.editor(docs::Msg::editor_cursor(4, 14));
     typ(a, " unsaved");
 }
@@ -416,7 +417,7 @@ async fn the_watch_brings_a_change_from_outside_into_unsaved_text() {
         text(&a),
         "# Flow\n\n- first\n- theirs\n\nThe paragraph. unsaved"
     );
-    assert_eq!(query::docs(&a).mode(), Mode::Write, "write mode");
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write, "write mode");
     let screen = draw(&mut a, 160, 40).join("\n");
     assert!(!screen.contains("two versions"), "no question: {screen}");
     let _ = fs::remove_dir_all(&root);
@@ -498,7 +499,7 @@ async fn a_late_tool_call_after_a_switch_of_the_session_loses_no_text() {
     let note = root.join(NOTE);
     released(&go, "the mock agent deleted the note", || !note.exists()).await;
     a.switch_session(1);
-    assert_eq!(query::docs(&a).mode(), Mode::Read, "write mode ends");
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Read, "write mode ends");
     until(&mut a, "the end of the turn of the agent", |a| {
         query::agent(a)
             .threads()

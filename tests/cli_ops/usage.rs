@@ -2,6 +2,7 @@
 //! log with its pane, its action and its trigger, at the place where it runs; zendo never reads the
 //! log.
 use crate::common;
+use crate::common::docs_mode;
 use common::{draw, key, measured_app, repo, typ};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -139,7 +140,7 @@ async fn typed_text_is_not_counted() {
     let (root, data, mut a) = counting("text");
     draw(&mut a, 140, 30);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
     typ(&mut a, "some words");
     a.end_telemetry();
     // The exit waits for the write only up to its limit; the writer may end it later (TELEM-9).

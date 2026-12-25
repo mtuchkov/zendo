@@ -1,6 +1,7 @@
 //! Find with the selection (docs/zendo/find.md, FIND-19, FIND-20): `/` in read mode and `alt-/` put
 //! the selected text in the query, each line break as `⏎`, and the query finds the text across lines.
 use crate::common;
+use crate::common::docs_mode;
 use common::{app, draw, key, repo};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -81,7 +82,7 @@ async fn slash_on_a_selection_keeps_its_line_breaks() {
     );
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        (query::docs(&a).mode(), query::docs(&a).read_cursor().0),
+        (docs_mode(query::docs(&a)), query::docs(&a).read_cursor().0),
         (Mode::Read, one),
         "enter opens the file at the match"
     );

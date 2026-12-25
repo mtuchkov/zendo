@@ -1,6 +1,7 @@
 //! Visits, delta and recaps through the app, with the mock agent and no terminal.
 
 use crate::common;
+use crate::common::docs_mode;
 use zendo::core::docs;
 use zendo::core::shared::read_place;
 
@@ -282,7 +283,7 @@ async fn a_review_in_write_mode_saves_the_typed_text_first() {
     .await;
     a.focus_on(Focus::Note);
     a.on_key(KeyEvent::new(KeyCode::Char('i'), KeyModifiers::NONE));
-    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
     a.editor(docs::Msg::editor_cursor(2, 3));
     "- The log goes away soon.".chars().for_each(|c| {
         a.on_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));

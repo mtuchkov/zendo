@@ -1,6 +1,7 @@
 //! Jumps inside a document (docs/zendo/panes/jumps.md): a link to a place of the open document
 //! moves the cursor there, and a back button at that line, or `alt-left`, leads back.
 use crate::common;
+use crate::common::docs_mode;
 use crate::common::session_key;
 use common::{app, draw, key, repo, typ};
 use std::fs;
@@ -307,7 +308,7 @@ async fn a_link_to_the_open_document_keeps_write_mode() {
     key(&mut a, KeyCode::Char('i'));
     a.editor(docs::Msg::editor_cursor(2, 6));
     a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
-    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
     let _ = fs::remove_dir_all(&root);
 }
 

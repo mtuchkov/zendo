@@ -1,6 +1,7 @@
 //! Undo and redo in every input, with the loglets of documents in `.zendo/db.log.json`
 //! (UNDO-1 to UNDO-15).
 use crate::common;
+use crate::common::docs_mode;
 use common::{app, ctrl, draw, key, repo, typ};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -26,7 +27,7 @@ fn writing(root: &Path) -> App {
     draw(&mut a, 120, 30);
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
-    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
     a.editor(docs::Msg::editor_cursor(usize::MAX, usize::MAX));
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Enter);
@@ -228,7 +229,7 @@ async fn a_change_while_the_note_was_closed() {
     fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();
     a.reload();
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
     ctrl(&mut a, 'z');
     assert!(query::docs(&a).asks_external());
     key(&mut a, KeyCode::Char('y'));

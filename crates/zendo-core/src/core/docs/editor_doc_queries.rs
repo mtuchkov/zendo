@@ -4,7 +4,7 @@
 use super::Docs;
 use crate::core::docs::editing::Geometry;
 use crate::core::shared::Ticket;
-use crate::core::shared::edit_mode::{Mode, Say};
+use crate::core::shared::edit_mode::Say;
 use crate::core::shared::read_place::{Pass, Pos};
 use crate::text::markdown::Kept;
 use ratatui::layout::Rect;
@@ -12,12 +12,6 @@ use std::path::Path;
 use std::rc::Rc;
 
 impl Docs {
-    /// The mode of the editor in front: write mode in the float, else the mode of the note pane
-    /// (ACTIVE-2).
-    pub fn mode(&self) -> Mode {
-        self.editing.mode()
-    }
-
     /// The renders of the blocks of the document of the read view (DOC-7, MODEL-7).
     pub fn renders(&self) -> usize {
         self.editing.renders()
@@ -129,11 +123,6 @@ impl Docs {
     /// note pane (DOC-7).
     pub fn written_kept_in(&self, pass: Pass) -> Option<&Kept> {
         self.editing.written_kept_in(pass)
-    }
-
-    /// The mode of the editor of the pass `pass` (ACTIVE-2).
-    pub fn mode_in(&self, pass: Pass) -> Mode {
-        self.editing.mode_in(pass)
     }
 
     /// The number of the float among the floats that the writer opened, while one is open (VIEW-6).

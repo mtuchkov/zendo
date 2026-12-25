@@ -1,6 +1,7 @@
 //! Note to spec (docs/zendo/note-to-spec.md): `[ → spec ]` and `s` give the agent the task to turn
 //! a note into specifications.
 use crate::common;
+use crate::common::docs_mode;
 use crate::common::file_act;
 use crate::common::session_key;
 use common::{app, ctrl, draw, key, repo, select_open_document, typ, until};
@@ -612,7 +613,7 @@ async fn a_late_title_changes_only_the_note() {
     a.focus_on(Focus::Note);
     let before = (
         query::state(&a).session,
-        query::docs(&a).mode(),
+        docs_mode(query::docs(&a)),
         asked(&a).len(),
     );
     until(&mut a, "the title of the note", |_| titled(&note)).await;
@@ -624,7 +625,7 @@ async fn a_late_title_changes_only_the_note() {
     assert_eq!(
         (
             query::state(&a).session,
-            query::docs(&a).mode(),
+            docs_mode(query::docs(&a)),
             asked(&a).len()
         ),
         before,

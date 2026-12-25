@@ -2,6 +2,7 @@
 //! (docs/zendo/panes/tabs.md, links.md, jumps.md): the session key and its look, the write that a
 //! tab change waits for, the search of a link and its limit, and the commands that they ask for.
 use crate::common;
+use crate::common::docs_mode;
 use common::{after_a_pause, app, draw, key, repo, typ};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -134,14 +135,14 @@ async fn a_key_after_the_tab_key_goes_into_the_document_of_the_new_tab() {
     let mut a = on_a(&root);
     click(&mut a, "docs/b.md", 2, KeyModifiers::CONTROL);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
     typ(&mut a, "zz");
     let cmds = a.commands_of(
         Msg::Key(KeyEvent::new(KeyCode::Char(','), KeyModifiers::ALT)),
         clock::now(),
     );
     assert_eq!(
-        (query::docs(&a).mode(), tabs(&a).1),
+        (docs_mode(query::docs(&a)), tabs(&a).1),
         (Mode::Read, 0),
         "the tab changed in the step of the key"
     );
@@ -245,7 +246,7 @@ async fn a_late_answer_of_no_link_starts_no_write_mode() {
         opening: None,
     }));
     assert_eq!(
-        query::docs(&a).mode(),
+        docs_mode(query::docs(&a)),
         Mode::Read,
         "the late answer started write mode on {}",
         current(&a)
@@ -391,7 +392,7 @@ async fn enter_on_plain_words_asks_for_nothing() {
             .any(|c| matches!(c, Cmd::Docs(docs::Cmd::Link(LinkCmd::Find { .. })))),
         "{cmds:?}"
     );
-    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -421,7 +422,7 @@ async fn a_web_address_is_a_command_and_its_failure_is_said() {
         "{cmds:?}"
     );
     assert_eq!(
-        query::docs(&a).mode(),
+        docs_mode(query::docs(&a)),
         Mode::Read,
         "a web address starts no write mode"
     );

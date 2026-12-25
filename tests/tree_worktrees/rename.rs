@@ -1,6 +1,7 @@
 //! A rename of a document that is open: what the document has follows it to the new name.
 
 use crate::common;
+use crate::common::docs_mode;
 use crate::common::file_act;
 use zendo::core::shared::writes_io;
 
@@ -50,7 +51,7 @@ async fn a_rename_while_the_editor_holds_the_document() {
     key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "one ");
     a.save();
-    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
     rename(&mut a, A, "2026-11-20-z.md");
     a.focus_on(Focus::Note);
     typ(&mut a, "two ");

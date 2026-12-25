@@ -2,6 +2,7 @@
 //! `ctrl-t` in the chat adds a template for the agent.
 
 use crate::common;
+use crate::common::docs_mode;
 use common::{app, ctrl, draw, key, repo, typ};
 use std::fs;
 use zendo::core::app::Focus;
@@ -101,7 +102,7 @@ fn a_new_file_of_the_tree_opens_to_write_itself() {
     a.tick();
     let new = root.join("docs/specs/audit-log.md");
     assert_eq!(
-        (query::docs(&a).mode(), query::docs(&a).edit_path()),
+        (docs_mode(query::docs(&a)), query::docs(&a).edit_path()),
         (Mode::Write, Some(&new)),
         "write mode on the new file"
     );

@@ -3,6 +3,7 @@
 //! places in the Symbols tab of the find panel, or the way back; the tab row shows the progress of
 //! the server.
 use crate::common;
+use crate::common::docs_mode;
 use common::lsp::{
     MAIN, Mock, click_on, ctrl_click, current, location, mock, read_cursor, ready, rust, shows,
     tab_row,
@@ -279,7 +280,7 @@ async fn a_ctrl_click_in_write_mode_opens_the_definition() {
         .expect("the row of the name");
     key(&mut a, KeyCode::Char('i'));
     a.tick();
-    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
     let rows = draw(&mut a, 120, 30);
     let row = rows
         .iter()
@@ -325,7 +326,7 @@ async fn a_definition_from_write_mode_saves_the_typed_text() {
     typ(&mut a, " ");
     ctrl_click(&mut a, "Store::new", 2);
     shows(&mut a, &p.root, "src/store.rs").await;
-    assert_eq!(query::docs(&a).mode(), Mode::Read);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Read);
     let main = fs::read_to_string(p.root.join("src/main.rs")).unwrap();
     assert!(
         main.lines().next().is_some_and(|l| l.ends_with(' ')),
@@ -518,7 +519,7 @@ async fn writing_the_float_or_the_chat_cancels_the_request_that_waits() {
     typ(&mut a, "zz");
     cancelled(&p, &mut a).await;
     assert_eq!(
-        (query::docs(&a).mode(), current(&a, &p.root)),
+        (docs_mode(query::docs(&a)), current(&a, &p.root)),
         (Mode::Write, "src/main.rs".to_string())
     );
     assert!(
@@ -564,7 +565,7 @@ async fn an_edit_cancels_the_request_of_write_mode() {
     .await;
     typ(&mut a, "zz");
     cancelled(&p, &mut a).await;
-    assert_eq!(query::docs(&a).mode(), Mode::Write, "write mode stays");
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write, "write mode stays");
     dropped(&p, &mut a).await;
 }
 
@@ -581,7 +582,11 @@ async fn esc_in_write_mode_cancels_the_request_that_waits() {
     .await;
     key(&mut a, KeyCode::Esc);
     cancelled(&p, &mut a).await;
-    assert_eq!(query::docs(&a).mode(), Mode::Write, "esc only cancelled");
+    assert_eq!(
+        docs_mode(query::docs(&a)),
+        Mode::Write,
+        "esc only cancelled"
+    );
     assert_eq!(current(&a, &p.root), "src/main.rs");
     dropped(&p, &mut a).await;
 }

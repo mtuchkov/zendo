@@ -3,6 +3,7 @@
 //! and the symbols of the project in the Symbols tab of the find panel, and the backgrounds of the
 //! occurrences of the name under the cursor.
 use crate::common;
+use crate::common::docs_mode;
 use common::lsp::{Mock, click_on, location, mock, read_cursor, ready, rust, uri};
 use common::{draw, key, typ, until, until_mut};
 use ratatui::backend::TestBackend;
@@ -624,7 +625,7 @@ async fn the_occurrences_show_in_write_mode_and_go_with_an_edit() {
     a.freeze();
     click_on(&mut a, "let x", 4, KeyModifiers::NONE);
     press(&mut a, KeyCode::Char('i'), KeyModifiers::NONE);
-    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
     a.pass(Duration::from_millis(300));
     until(&mut a, "the occurrences", |a| {
         code_nav_occurrences::shows(a)

@@ -2,7 +2,7 @@
 //! its read view, to give it on as a fact of the group (COMP-2, PILLAR-4): plain answers, so that
 //! no code outside the pillar names the writer, its reader or its draft.
 use super::Writer;
-use crate::core::docs::editing::editor::{Geometry, Mode};
+use crate::core::docs::editing::editor::Geometry;
 use crate::core::shared::read_place::Pass;
 use crate::core::shared::read_place::Pos;
 use crate::text::markdown::Kept;
@@ -89,11 +89,6 @@ impl Writer {
     /// note pane (DOC-7).
     pub fn written_kept_in(&self, pass: Pass) -> Option<&Kept> {
         self.seen(pass).written_document().map(|d| d.kept())
-    }
-
-    /// The mode of the editor of the pass `pass` (ACTIVE-2).
-    pub fn mode_in(&self, pass: Pass) -> Mode {
-        self.seen(pass).mode()
     }
 
     /// The scroll and the read cursor of the editor of the pass `pass`.

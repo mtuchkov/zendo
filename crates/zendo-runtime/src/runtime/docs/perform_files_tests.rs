@@ -2,7 +2,7 @@
 //! over a note in write mode.
 use crate::core::app;
 use crate::core::app::query;
-use crate::core::app::{Focus, Mode, fit, info, testing};
+use crate::core::app::{Focus, fit, info, testing};
 use crate::core::shared::disk::Source;
 use crate::core::shared::tree;
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
@@ -211,7 +211,7 @@ fn a_note_that_grows_past_the_budget_stays_open() {
     a.open_file(grow.clone());
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    assert!(query::docs(&a).writing(), "write mode");
     let grown: String = "# Grow\n\nfirst\n".to_string()
         + &(0..10_000)
             .map(|n| format!("log line {n:06}\n"))
@@ -228,7 +228,7 @@ fn a_note_that_grows_past_the_budget_stays_open() {
         "the note stays in the notes"
     );
     a.focus_on(Focus::Note);
-    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    assert!(query::docs(&a).writing(), "write mode");
     key(&mut a, KeyCode::Char('Z'));
     a.save();
     let text = fs::read_to_string(&grow).unwrap();
@@ -296,7 +296,7 @@ fn an_open_note_past_the_budget_shows_plain_rows() {
         "the screen stays on the note"
     );
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    assert!(query::docs(&a).writing(), "write mode");
     // Write mode shows plain rows too (DOC-35, A6W-220): the line under the heading, which the
     // cursor is not on, keeps its marks.
     assert_eq!(

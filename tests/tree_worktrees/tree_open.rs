@@ -1,6 +1,7 @@
 //! A file that the user opens from the file tree works like a note: read, write, and Claude.
 
 use crate::common;
+use crate::common::docs_mode;
 use common::{app, draw, key, repo, select_open_document, typ, until};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -57,7 +58,7 @@ fn the_user_writes_in_the_file(a: &mut App, root: &Path) {
     a.reader(docs::Msg::read_place(row, 0));
     key(a, KeyCode::Char('i'));
     assert_eq!(
-        query::docs(a).mode(),
+        docs_mode(query::docs(a)),
         Mode::Write,
         "write mode works on the file"
     );
