@@ -1,7 +1,9 @@
 //! The messages of the docs group: what goes to its children, and the news of the runtime.
 use super::{FieldAt, FieldMsg, Follow, PlainMsg};
 use crate::core::docs::editor::read;
-use crate::core::docs::{conflicts, editor, find, large, library, logs, tabs, tree, work, writes};
+use crate::core::docs::{
+    base_pick, conflicts, editor, find, large, library, link_open, logs, tabs, tree, work, writes,
+};
 use crate::text::shared as text_shared;
 use std::path::PathBuf;
 
@@ -71,6 +73,15 @@ pub enum Msg {
     KeepLog {
         rel: String,
     },
+    /// A message of the base window of the worktree changed view, whose model the group holds
+    /// (FILES-91 to FILES-95, D-S6-1).
+    BasePick(base_pick::Msg),
+    /// A message of the search of a link, which the group holds (LINK-8, D-S6-1), while the user
+    /// is `here`: in an agent session, with a document on the screen or none.
+    LinkOpen {
+        msg: link_open::Msg,
+        here: (usize, Option<PathBuf>),
+    },
     /// The model takes the file `old` as `new` now: the library and the visit follow it, and the
     /// editors that hold it and its writes that wait as `follow` says (FILES-13, NOTE-35).
     Moved {
@@ -115,4 +126,10 @@ pub enum News {
     /// data, as the root `Msg` is `Send`; the group takes it as that message, and the children
     /// pass its requests up.
     Plain(Box<PlainMsg>),
+    /// What git told the base window (FILES-91 to FILES-95).
+    Base(base_pick::Answer),
+    /// An answer to the search of a link: what the link at a cursor opens (LINK-3, TICKET-1), and
+    /// whether the program of the system took a web address (LINK-4, LINK-12). The root gives it
+    /// with the place of the user (`Msg::news_here`).
+    Link(link_open::News),
 }

@@ -9,15 +9,13 @@ use crate::core::app::{
     Task, code_nav, events, files, files_apply, fit, info, input, jumps, note_tabs, steps,
     transcript_keys, version,
 };
-use crate::core::docs::link_open::{
-    CodeLine, Here, Msg as LinkOpenMsg, NoLink, Out as LinkOpenOut,
-};
+use crate::core::shared::link_ask::{CodeLine, NoLink};
 use crate::core::shared::lsp::client;
 use crate::core::{agent, docs, ui};
 use crate::keys::{Pane, TranscriptAct};
 
 /// The agent session and the document on the screen now.
-pub(super) fn here(app: &App) -> Here {
+pub(super) fn here(app: &App) -> (usize, Option<PathBuf>) {
     (
         app.state.session,
         app.docs
@@ -49,14 +47,9 @@ pub(super) fn ask_link(
     let code = at
         .zip(texts.first())
         .and_then(|(at, (text, _))| code_line(app, at, text));
-    let ask = LinkOpenMsg::Ask {
-        texts: texts.to_vec(),
-        doc: at.map(|(path, _)| path.to_path_buf()),
-        checkout: session_root(app),
-        notes,
-        or,
-        code,
-    };
+    let doc = at.map(|(path, _)| path.to_path_buf());
+    let place = (session_root(app), notes);
+    let ask = docs::Msg::link_ask(texts.to_vec(), doc, place, or, code, here(app));
     link_open_msg(app, cmds, ask)
 }
 
@@ -73,28 +66,36 @@ fn code_line(app: &App, (path, line): (&Path, usize), text: &str) -> Option<Code
     })
 }
 
-/// A message of the search of a link, while the user is where the root says. An answer of a
-/// search that is not the latest, or that comes when the user went elsewhere, to another document,
-/// tab or agent session, opens nothing (LINK-8, TICKET-1). True when a search of a link went.
-pub(in crate::core) fn link_open_msg(app: &mut App, cmds: &mut Commands, msg: LinkOpenMsg) -> bool {
-    let mut asked = false;
-    for out in app.link_open.update(msg, here(app)) {
-        match out {
-            LinkOpenOut::Cancel(replaced) => {
-                cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::Link, replaced)))
-            }
-            // The link is the latest wish of the user: a step file that waits opens no more (A5R-11).
-            LinkOpenOut::Asked => {
-                asked = true;
-                steps::drop_step_read(app, cmds);
-            }
-            LinkOpenOut::Do(ask) => cmds.push(Cmd::LinkOpen(ask)),
-            LinkOpenOut::File(path, line) => open_file(app, cmds, path, line),
-            LinkOpenOut::Flash(text) => info::flash(app, text),
-            LinkOpenOut::NoLink(or) => no_link(app, cmds, or),
-        }
-    }
+/// An answer of the runtime to the search of a link, while the user is in the active agent
+/// session: the docs group holds the search and knows the document on the screen, so an answer of
+/// a search that is not the latest, or that comes when the user went elsewhere, to another
+/// document, tab or agent session, opens nothing (LINK-8, TICKET-1, D-S6-1).
+pub(in crate::core) fn link_news(app: &mut App, cmds: &mut Commands, news: docs::News) {
+    let msg = docs::Msg::news_here(news, here(app));
+    link_open_msg(app, cmds, msg);
+}
+
+/// A message of the search of a link to the docs group. True when a search of a link went.
+fn link_open_msg(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -> bool {
+    let outs = app.docs.update(msg, app.now);
+    let asked = outs.iter().any(|out| matches!(out, docs::Out::LinkAsked));
+    outs.into_iter()
+        .for_each(|out| files_apply::docs_said(app, cmds, out));
     asked
+}
+
+/// What the search of a link tells the root (COMP-3).
+pub(in crate::core) fn link_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
+    match out {
+        docs::Out::LinkCancel(replaced) => {
+            cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::Link, replaced)))
+        }
+        // The link is the latest wish of the user: a step file that waits opens no more (A5R-11).
+        docs::Out::LinkAsked => steps::drop_step_read(app, cmds),
+        docs::Out::LinkFile(path, line) => open_file(app, cmds, path, line),
+        docs::Out::NoLink(or) => no_link(app, cmds, or),
+        out => files_apply::docs_said(app, cmds, out),
+    }
 }
 
 /// The file of a link opens at its line (LINK-2).

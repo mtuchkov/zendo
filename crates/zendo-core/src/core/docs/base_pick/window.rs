@@ -1,21 +1,10 @@
 //! The open base window: its field, the local branches, the selection and what it does now
 //! (FILES-92 to FILES-95, FILES-99).
 use super::{Cmd, Label, Out};
+use crate::core::shared::base_window::BaseView;
+pub use crate::core::shared::base_window::Stage;
 use crate::text::field::Field;
 use std::path::Path;
-
-/// What the window does now.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Stage {
-    /// The user types and picks.
-    Pick,
-    /// Git checks this name, or fetches it from `origin`.
-    Wait { name: String, fetch: bool },
-    /// The name is no branch here: fetch it from `origin`? (FILES-94)
-    Ask(String),
-    /// What went wrong; the base stays (FILES-95, FILES-99).
-    Failed(String),
-}
 
 /// The open window.
 #[derive(Clone, Debug)]
@@ -61,25 +50,40 @@ impl Window {
         self.branches.is_none()
     }
 
-    /// Why the branches did not come.
+    /// Why the branches did not come: the unit tests read it.
+    #[cfg(test)]
     pub fn note(&self) -> Option<&str> {
         self.note.as_deref()
     }
 
+    #[cfg(test)]
     pub fn selected(&self) -> usize {
         self.sel
     }
 
+    #[cfg(test)]
     pub fn stage(&self) -> &Stage {
         &self.stage
     }
 
+    #[cfg(test)]
     pub fn field(&self) -> &Field {
         &self.field
     }
 
-    pub fn dir(&self) -> &Path {
-        &self.label.dir
+    /// What the window shows (FILES-92).
+    pub(super) fn view(&self) -> BaseView {
+        BaseView {
+            dir: self.label.dir.clone(),
+            text: self.field.text().to_string(),
+            selection: self.field.selection(),
+            cursor_width: self.field.cursor_width(),
+            rows: self.rows().into_iter().map(String::from).collect(),
+            loading: self.loading(),
+            note: self.note.clone(),
+            selected: self.sel,
+            stage: self.stage.clone(),
+        }
     }
 
     /// The name that enter takes (FILES-93): the typed name when it is a branch; else the selected

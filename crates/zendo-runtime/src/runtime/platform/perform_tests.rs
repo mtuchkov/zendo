@@ -1,7 +1,6 @@
 //! The commands on real files, each test in a folder of its own.
 use crate::core::app::SafeCmd;
 use crate::core::app::query;
-use crate::core::docs::link_open;
 use crate::core::shared::backup;
 use std::path::{Path, PathBuf};
 use zendo_core::core::agent::BgCmd;
@@ -1645,7 +1644,7 @@ fn a_copy_that_a_tool_takes_tells_nothing() {
 // link, with no wrap of the root; the opener of the test takes the address.
 #[test]
 fn an_open_of_a_link_answers_the_search_of_the_link() {
-    use crate::core::docs::link_open::{Cmd as LinkOpenCmd, News};
+    use crate::core::docs::{LinkCmd as LinkOpenCmd, LinkNews as News};
     let context = Context {
         opener: |_| Ok(()),
         ..Context::default()
@@ -1734,7 +1733,7 @@ const _: fn(&Context, docs::WorkCmd) -> docs::WorkNews = super::view::work;
 const _: fn(agent::Cmd, &Context) -> Vec<agent::Msg> = super::agent_group;
 const _: fn(&Path, BgCmd) -> Vec<BgMsg> = super::background;
 const _: fn(&Path, LogCmd) -> Option<LogMsg> = super::logged;
-const _: fn(link_open::Cmd, &Context) -> link_open::News = link_open;
+const _: fn(docs::LinkCmd, &Context) -> docs::LinkNews = link_open;
 
 // FONT-34, ADR 0043, COMP-6: a look at the fonts answers the font list with no wrap, and the
 // dispatch of `perform` wraps the answer once into the message of the root. The look runs where

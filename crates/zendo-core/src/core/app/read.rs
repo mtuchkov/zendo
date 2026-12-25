@@ -6,9 +6,9 @@ use crate::core::app::{
     input, jumps, library, link_open, modes, note_tabs, pointer, say, selection, spec, steps,
     upgrade, work,
 };
-use crate::core::docs::link_open::NoLink;
 use crate::core::machine::version as core_version;
 use crate::core::screen::look;
+use crate::core::shared::link_ask::NoLink;
 use crate::core::{agent, docs};
 use crate::keys::{Pane, ReadAct};
 

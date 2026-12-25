@@ -8,6 +8,7 @@ mod find;
 mod large;
 mod library;
 mod logs;
+mod picks;
 mod read;
 mod tabs;
 mod tree;

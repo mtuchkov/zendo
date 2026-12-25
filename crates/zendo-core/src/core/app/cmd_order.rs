@@ -1,7 +1,6 @@
 //! Which commands keep their order among the commands of their kind.
 use super::{Cmd, SafeCmd};
 use crate::core::agent::ChatCmd;
-use crate::core::docs::link_open;
 use crate::core::screen::{look, rekey};
 use crate::core::{agent, docs};
 
@@ -11,8 +10,10 @@ impl Cmd {
     pub fn in_order(&self) -> bool {
         match self {
             // A read comes after the writes that were asked for before it.
-            // The target of a link is looked for after the write of its document (JUMP-3).
-            Cmd::LinkOpen(link_open::Cmd::Find { .. }) => true,
+            // The target of a link is looked for after the write of its document (JUMP-3); a web
+            // address goes to the program of the system beside the writes, and the comments of a
+            // line come from the cache of the highlight, which no write changes.
+            Cmd::Docs(cmd @ docs::Cmd::Link(_)) => cmd.link_in_order(),
             // A command of a backup keeps its order in the queue of its file; the question to the
             // light model about its lost changes has no file (WRITE-20).
             Cmd::Docs(cmd @ docs::Cmd::Conflicts(_)) => cmd.backup_in_order(),
@@ -37,7 +38,7 @@ impl Cmd {
             | Cmd::Agent(agent::Cmd::ChatInput(ChatCmd::ListFiles { .. }))
             | Cmd::Syntax { .. }
             | Cmd::Agent(agent::Cmd::Forks(_))
-            | Cmd::Base(_) => false,
+            | Cmd::Docs(docs::Cmd::Base(_)) => false,
             // The journal worker of the board does its asks in their order (ADR 0021).
             Cmd::Code(_)
             | Cmd::Agent(agent::Cmd::Term(_))
@@ -56,10 +57,6 @@ impl Cmd {
             Cmd::Copies(_) => false,
             // The signals of a quit go out before the program ends.
             Cmd::Leaving(_) => true,
-            // A web address goes to the program of the system beside the writes.
-            Cmd::LinkOpen(link_open::Cmd::Open(_)) => false,
-            // The comments of a line come from the cache of the highlight: no write changes them.
-            Cmd::LinkOpen(link_open::Cmd::Comments { .. }) => false,
             // The link: the start of the agent, the commands for it, which the gate of the agent
             // holds in their order (COMMAND-7), and the questions of the light model.
             Cmd::Agent(agent::Cmd::Link(_))

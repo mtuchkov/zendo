@@ -1,103 +1,37 @@
-//! A new base for the tree, the delta and the recap (FILES-100, WORK-16).
-use super::{App, Cmd, Commands, Label, Msg, PathBuf, base_msg, set_base};
+//! The base window through the root: its commands for git and the answers (FILES-91, FILES-92).
+use super::{Cmd, Commands, base_msg};
 use crate::core::app::new::tests;
-use crate::core::app::{files_apply, step};
-use crate::core::docs::base_pick;
-use crate::core::{app, docs};
-use std::time::Instant;
+use crate::core::app::{Msg, step};
+use crate::core::docs;
+use std::path::PathBuf;
 
-fn work_moves(app: &App) -> u64 {
-    app.docs.work().base_moves()
-}
-
-fn recap_check(app: &App) -> Option<Instant> {
-    app.docs.recap_next()
-}
-
-// FILES-100: a new base of the worktree of the session makes the recap of the worktree again at the
-// next check. WORK-16: the delta reads its base again only when the base changed.
-#[test]
-fn a_new_base_refreshes_the_recap_and_the_delta_once() {
-    let mut app = tests::app();
-    let mut cmds = Commands::default();
-    let root = app.cfg.root.clone();
-    super::super::tree::tree(
-        &mut app,
-        &mut cmds,
-        docs::Msg::tree_scan(root, None, Some(".worktrees/1".into()), false),
-    );
-    files_apply::docs_msg(
-        &mut app,
-        &mut cmds,
-        docs::Msg::library_recap(".worktrees/1".into(), None, "main".into()),
-    );
-    assert!(recap_check(&app).is_some());
-    let moves = work_moves(&app);
-    set_base(
-        &mut app,
-        &mut cmds,
-        ".worktrees/1".into(),
-        "refs/heads/topic".into(),
-    );
-    assert_eq!(recap_check(&app), None, "the recap is made again");
-    assert_eq!(work_moves(&app), moves + 1);
-    files_apply::docs_msg(
-        &mut app,
-        &mut cmds,
-        docs::Msg::library_recap(".worktrees/1".into(), None, "main".into()),
-    );
-    set_base(
-        &mut app,
-        &mut cmds,
-        ".worktrees/1".into(),
-        "refs/heads/topic".into(),
-    );
-    assert_eq!(work_moves(&app), moves + 1, "the same base: no new read");
-    assert!(recap_check(&app).is_some(), "the same base: no new recap");
-    set_base(
-        &mut app,
-        &mut cmds,
-        ".worktrees/2".into(),
-        "refs/heads/topic".into(),
-    );
-    assert_eq!(
-        work_moves(&app),
-        moves + 2,
-        "another checkout: its files in the delta read again"
-    );
-    assert!(
-        recap_check(&app).is_some(),
-        "another checkout: the recap of this worktree stays"
-    );
-}
-
-// COMP-5, COMP-6, FILES-91, FILES-92: the root passes a command of the base window to the runtime
-// as `Cmd::Base`, and gives the answer in `Msg::Base` to the window: two clicks on the name ask
-// for the branches, and the window lists those that git told.
+// COMP-5, COMP-6, FILES-91, FILES-92, D-S6-1: the root passes a command of the base window to the
+// runtime as a command of the docs group, and gives the answer in the news of the group to the
+// window: two clicks on the name ask for the branches, and the window lists those that git told.
 #[test]
 fn the_root_gives_the_answer_of_git_to_the_window() {
     let mut app = tests::app();
     let mut cmds = Commands::default();
     let (root, dir) = (app.cfg.root.clone(), PathBuf::from(".worktrees/1"));
-    let label = Label {
-        root: root.clone(),
-        dir: dir.clone(),
-    };
-    base_msg(&mut app, &mut cmds, Msg::Click(Some(label.clone())));
-    base_msg(&mut app, &mut cmds, Msg::Click(Some(label)));
+    let label = || Some((root.clone(), dir.clone()));
+    base_msg(&mut app, &mut cmds, docs::Msg::base_click(label()));
+    base_msg(&mut app, &mut cmds, docs::Msg::base_click(label()));
     let ticket = cmds.root.iter().find_map(|c| match c {
-        Cmd::Base(base_pick::Cmd::Branches {
+        Cmd::Docs(docs::Cmd::Base(docs::BaseCmd::Branches {
             root: r,
             dir: d,
             ticket,
-        }) if *r == root && *d == dir => Some(*ticket),
+        })) if *r == root && *d == dir => Some(*ticket),
         _ => None,
     });
     let ticket =
         ticket.unwrap_or_else(|| panic!("the window asks for the branches: {:?}", cmds.root));
     let list = Ok(vec!["main".to_string()]);
-    let answer = Msg::Answer(base_pick::Answer::Branches { ticket, list });
+    let answer = docs::BaseAnswer::Branches { ticket, list };
     let at = app.now;
-    step::update(&mut app, app::Msg::Base(answer), at);
-    assert_eq!(app.base_pick.window().map(|w| w.rows()), Some(vec!["main"]));
+    step::update(&mut app, Msg::docs(answer), at);
+    assert_eq!(
+        app.docs.base_view().map(|v| v.rows),
+        Some(vec!["main".to_string()])
+    );
 }

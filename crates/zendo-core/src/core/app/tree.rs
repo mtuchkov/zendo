@@ -90,22 +90,6 @@ pub(in crate::core) fn moves(app: &mut App, cmds: &mut Commands) -> Vec<(PathBuf
     moves
 }
 
-/// The user chose the base `name` of the checkout `dir`: whether it changed, and then whether it is
-/// the base of the worktree that the worktree views list (FILES-93).
-pub(in crate::core) fn set_base(
-    app: &mut App,
-    cmds: &mut Commands,
-    dir: PathBuf,
-    name: String,
-) -> Option<bool> {
-    let Some(TreeOut::BaseSet { worktree }) =
-        answer(app, cmds, docs::Msg::tree_set_base(dir, name))
-    else {
-        return None;
-    };
-    Some(worktree)
-}
-
 /// The read of the changes of the worktree that a worktree view lists, against its base, for its
 /// recap (FILES-29, FILES-100).
 pub(in crate::core) fn recap_ask(

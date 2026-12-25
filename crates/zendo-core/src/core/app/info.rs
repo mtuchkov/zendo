@@ -5,9 +5,9 @@ use super::{
 };
 use crate::core::app::handoff::handoff_command;
 use crate::core::app::{ComposerMsg, chat, cmd, events, fit, side_info, version};
-use crate::core::docs::base_pick::BasePick;
 use crate::core::screen::side::SidePanels;
 use crate::core::screen::status;
+use crate::core::shared::base_window::BaseView;
 use crate::core::shared::note::Facts;
 use crate::core::shared::profile::{Names, Profile, kind_of};
 use crate::core::shared::session;
@@ -356,15 +356,15 @@ pub fn sized(app: &App) -> bool {
     app.sized
 }
 
-/// The name of the worktree changed view as a button, and the base window (FILES-91).
-pub fn base_pick(app: &App) -> &BasePick {
-    &app.base_pick
+/// What the base window of the worktree changed view shows, while it is open (FILES-92).
+pub fn base_view(app: &App) -> Option<BaseView> {
+    app.docs.base_view()
 }
 
 /// The name of the worktree changed view that shows now is a button (FILES-91).
 pub fn base_armed(app: &App) -> bool {
-    let armed = app.base_pick.armed().map(|l| &l.dir);
-    armed.is_some() && super::tree::changes_shown(app).as_ref() == armed
+    let armed = app.docs.base_armed();
+    armed.is_some() && super::tree::changes_shown(app).as_deref() == armed
 }
 
 /// The open side panels (SIDE-6).

@@ -5,26 +5,11 @@
 //! component tells its parent what opens: a file in a tab of the note pane, or a web address,
 //! which it asks the runtime to give to the program of the system. The root wraps its messages
 //! and commands (COMP-5, COMP-6), and gives beside each message where the user is now.
+pub use crate::core::shared::link_ask::{CodeLine, NoLink};
 use crate::core::shared::{Latest, Ticket};
 use crate::text::link_ref::{Found, Target, links_at};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
-
-/// What goes on where no target of a link is found: `enter` does what it did before (LINK-8).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NoLink {
-    Nothing,
-    /// `enter` in read mode starts write mode.
-    Write,
-    /// `enter` in the transcript goes back to the input.
-    Input,
-    /// A ctrl-click in a code file: the server of its language finds the definition of the name
-    /// at this line and char, from 0 (NAV-1, NAV-5).
-    Code {
-        line: usize,
-        column: usize,
-    },
-}
 
 /// The candidates of the links at a cursor, and where their targets are (LINK-7).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -36,17 +21,6 @@ pub struct LinkAsk {
     pub notes: PathBuf,
     /// The document of the text.
     pub doc: Option<PathBuf>,
-}
-
-/// The line of the texts of an ask in a code file, as the runtime keeps the highlight of its run:
-/// the language of the run and whether every language is on, the line in the run, from 0, and the
-/// hash of each chunk of the run up to the one of the line (LINK-5).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct CodeLine {
-    pub lang: String,
-    pub every: bool,
-    pub line: usize,
-    pub hashes: Vec<u64>,
 }
 
 /// What a link opens, as the runtime found it.

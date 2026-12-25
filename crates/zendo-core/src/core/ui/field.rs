@@ -11,8 +11,19 @@ use unicode_width::UnicodeWidthStr;
 
 /// The spans of a field: the text in `style`, the selection in `sel`.
 pub(in crate::core) fn spans(f: &Field, style: Style, sel: Style) -> Vec<Span<'static>> {
-    let chars: Vec<char> = f.text().chars().collect();
-    let (a, b) = f.selection().unwrap_or((chars.len(), chars.len()));
+    text_spans(f.text(), f.selection(), style, sel)
+}
+
+/// The spans of the text of a field with its selection `selection`, in chars: the text in
+/// `style`, the selection in `sel`.
+pub(in crate::core) fn text_spans(
+    text: &str,
+    selection: Option<(usize, usize)>,
+    style: Style,
+    sel: Style,
+) -> Vec<Span<'static>> {
+    let chars: Vec<char> = text.chars().collect();
+    let (a, b) = selection.unwrap_or((chars.len(), chars.len()));
     let part = |r: Range<usize>| chars[r].iter().collect::<String>();
     [
         (part(0..a), style),

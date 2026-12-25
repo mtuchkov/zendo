@@ -69,6 +69,14 @@ pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::
         // (A6W-120); `Stays` is read by the sender of the message (`write_large::quit`, `answer`).
         docs::Out::Flash(words) => info::flash(app, words),
         docs::Out::Reached(line) => files_open::unsay_no_line(app, line),
+        // What the base window and the search of a link tell, which the group holds (D-S6-1).
+        out @ (docs::Out::BaseCopy(_) | docs::Out::BasePaste) => {
+            super::base_pick::base_said(app, cmds, out)
+        }
+        out @ (docs::Out::LinkCancel(_)
+        | docs::Out::LinkAsked
+        | docs::Out::LinkFile(..)
+        | docs::Out::NoLink(_)) => super::link_open::link_said(app, cmds, out),
         docs::Out::Stays => {}
         // The sender of `docs::Msg::Say` reads it (`say::start_say`).
         docs::Out::Say(_) => {}

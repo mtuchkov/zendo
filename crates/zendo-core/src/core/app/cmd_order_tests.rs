@@ -165,7 +165,8 @@ fn a_set_of_a_font_is_in_order_and_a_look_is_not() {
 // address goes to the program of the system beside them.
 #[test]
 fn a_search_of_a_link_is_in_order_and_an_open_is_not() {
-    use crate::core::docs::link_open::{Cmd as LinkCmd, LinkAsk, NoLink};
+    use crate::core::docs::{self, LinkAsk, LinkCmd};
+    use crate::core::shared::link_ask::NoLink;
     let ask = Box::new(LinkAsk {
         found: Vec::new(),
         dirs: Vec::new(),
@@ -178,9 +179,15 @@ fn a_search_of_a_link_is_in_order_and_an_open_is_not() {
         or: NoLink::Nothing,
         ask,
     };
-    assert!(Cmd::LinkOpen(find).in_order(), "a search of a link");
+    assert!(
+        Cmd::docs(docs::Cmd::Link(find)).in_order(),
+        "a search of a link"
+    );
     let open = LinkCmd::Open("https://example.com".into());
-    assert!(!Cmd::LinkOpen(open).in_order(), "a web address");
+    assert!(
+        !Cmd::docs(docs::Cmd::Link(open)).in_order(),
+        "a web address"
+    );
 }
 
 // NOTE-35, FILES-13, ADR 0042: the core follows the file of a new note after the writes that it

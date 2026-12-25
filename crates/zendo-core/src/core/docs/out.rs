@@ -1,6 +1,6 @@
 //! What the docs group tells the root, and the outs of its children that become its own.
 use super::Cmd;
-use crate::core::docs::{editor, find, library, tabs, tree, work, writes};
+use crate::core::docs::{editor, find, library, link_open, tabs, tree, work, writes};
 use crate::core::shared::own_text::OwnText;
 use crate::core::{app, shared as core_shared};
 use crate::text::field::Typed;
@@ -68,6 +68,19 @@ pub enum Out {
         rel: String,
         text: String,
     },
+    /// The field of the base window copies its text (TEXT-4).
+    BaseCopy(String),
+    /// The field of the base window takes the text of the clipboard, which the runtime reads.
+    BasePaste,
+    /// A new search of a link replaces the search with this ticket, whose task is cancelled
+    /// (TICKET-6).
+    LinkCancel(core_shared::Ticket),
+    /// A search of a link goes: the link is the latest wish of the user (A5R-11).
+    LinkAsked,
+    /// The file of a link opens at its line (LINK-2).
+    LinkFile(PathBuf, Option<u32>),
+    /// No target of the link is there: the key does what it did before (LINK-8).
+    NoLink(link_open::NoLink),
 }
 
 impl Out {

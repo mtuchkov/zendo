@@ -2,9 +2,8 @@
 //! of the components of the documents (COMP-1, COMP-8, COMP-10): the library of the documents with
 //! the file tree and the find panel, the editors of the note pane and the float, the writes that
 //! wait for the runtime, the undo history of the documents, and the delta with the visit that
-//! counts. They send each other out-messages, so they have one parent below the root. The base
-//! window of the file tree and the links of the note live in the pillar too, but their parent is
-//! the root.
+//! counts, the base window of the worktree changed view, and the search of a link (D-S6-1). They
+//! send each other out-messages, so they have one parent below the root.
 use crate::core::shared as core_shared;
 use conflicts::Conflicts;
 use editor::{Writer, read};
@@ -13,13 +12,13 @@ use logs::Logs;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-pub mod base_pick;
+pub(in crate::core::docs) mod base_pick;
 pub(in crate::core::docs) mod conflicts;
 pub(in crate::core::docs) mod editor;
 pub(in crate::core::docs) mod find;
 pub(in crate::core::docs) mod large;
 pub(in crate::core::docs) mod library;
-pub mod link_open;
+pub(in crate::core::docs) mod link_open;
 pub(in crate::core::docs) mod logs;
 pub(in crate::core::docs) mod tabs;
 pub(in crate::core::docs) mod tree;
@@ -58,12 +57,17 @@ pub struct Docs {
     moving: moves::Moves,
     /// The large documents whose text stays on disk (A6b draft).
     large: large::LargeDocs,
+    /// The name of the worktree changed view as a button, and the base window (FILES-91).
+    base_pick: base_pick::BasePick,
+    /// The search of a link that waits for its answer (LINK-8).
+    link_open: link_open::LinkOpen,
 }
 
 mod msg;
 pub use msg::{Msg, News};
 // What the commands, the news, the out-messages, the facts and the views of the group carry
 // (PILLAR-4).
+pub use base_pick::{Answer as BaseAnswer, Cmd as BaseCmd, Found as BaseFound};
 pub use conflicts::{
     Cmd as ConflictsCmd, Light as ConflictsLight, News as ConflictsNews, Row as ConflictsRow,
     window as conflicts_window,
@@ -80,6 +84,7 @@ pub use library::prompt::FilePrompt;
 pub use library::{
     Cmd as LibraryCmd, Library, Msg as LibraryMsg, News as LibraryNews, Out as LibraryOut, TreeAct,
 };
+pub use link_open::{Cmd as LinkCmd, LinkAsk, News as LinkNews, Opening};
 pub use logs::Msg as LogsMsg;
 pub use tabs::whose::{
     Facts as WhoseFacts, Files as WhoseFiles, Msg as WhoseMsg, Nested as WhoseNested, Whose,
@@ -147,6 +152,11 @@ impl Docs {
             News::Tree(news) => tree_feed::tree_update(self, tree::Msg::News(news), at),
             News::Library(news) => library_feed::news(self, news, at),
             News::Plain(msg) => self.update((*msg).into(), at),
+            News::Base(answer) => self.base_pick_msg(base_pick::Msg::Answer(answer), at),
+            // An answer of a search of a link without the agent session of the user: the group
+            // cannot tell that the user is where the search was asked, so it opens nothing
+            // (LINK-8, TICKET-1); the root gives it with `Msg::news_here`.
+            News::Link(_) => Vec::new(),
         }
     }
 
@@ -218,6 +228,8 @@ impl Docs {
             Msg::Review { path, rel } => self.review(&path, rel).into_iter().collect(),
             Msg::Conflicts(msg) => backups::conflicts_msg(self, msg, at),
             Msg::Moved { old, new, follow } => self.moved_to(old, new, follow, at),
+            Msg::BasePick(msg) => self.base_pick_msg(msg, at),
+            Msg::LinkOpen { msg, here } => self.link_msg(msg, here),
             Msg::Large(msg) => self.large_msg(msg, at),
             Msg::Focused(focused) => self.focused(focused, at),
             Msg::News(news) => self.news(news, at),
@@ -288,6 +300,7 @@ mod views;
 mod work_queries;
 mod wrap;
 pub use moves::Follow;
+mod picks;
 mod plain;
 mod plain_editor;
 mod plain_library;

@@ -2,7 +2,7 @@
 use super::super::tree_git_read::{file_at, file_in, read_at, read_head};
 use super::{Found, Path, branches, check, fetch};
 use crate::core::app;
-use crate::core::docs::base_pick;
+use crate::core::docs;
 use crate::core::shared::tree::base::{AtBase, BaseSaid, Rev};
 use crate::core::shared::tree::worktree;
 use crate::runtime::platform::perform;
@@ -592,7 +592,7 @@ fn a_link_at_the_base_is_not_read() {
 // wraps it once into the message of the root.
 #[test]
 fn a_check_answers_the_base_window() {
-    use base_pick::{Answer, Cmd, Msg};
+    use docs::{BaseAnswer as Answer, BaseCmd as Cmd};
     let d = repo("perform-check");
     let answer = super::perform(Cmd::Check {
         root: d.clone(),
@@ -600,19 +600,19 @@ fn a_check_answers_the_base_window() {
         name: "main".into(),
     });
     assert!(
-        matches!(&answer, Msg::Answer(Answer::Checked { dir, name, found: Found::Commit(full) }) if *dir == Path::new(".") && name == "main" && full == "refs/heads/main"),
+        matches!(&answer, Answer::Checked { dir, name, found: Found::Commit(full) } if *dir == Path::new(".") && name == "main" && full == "refs/heads/main"),
         "{answer:?}"
     );
-    let check = app::Cmd::Base(Cmd::Check {
+    let check = app::Cmd::docs(docs::Cmd::Base(Cmd::Check {
         root: d.clone(),
         dir: ".".into(),
         name: "main".into(),
-    });
+    }));
     let wrapped = perform::perform(check, &perform::Context::default());
     assert!(
         matches!(
             &wrapped[..],
-            [app::Msg::Base(Msg::Answer(Answer::Checked {
+            [app::Msg::Docs(docs::News::Base(Answer::Checked {
                 found: Found::Commit(_),
                 ..
             }))]
@@ -622,5 +622,5 @@ fn a_check_answers_the_base_window() {
     let _ = std_fs::remove_dir_all(&d);
 }
 
-// ADR 0043, COMP-6: a command of the base window answers with the message of the window only.
-const _: fn(base_pick::Cmd) -> base_pick::Msg = super::perform;
+// ADR 0043, COMP-6: a command of the base window answers with the answer of the window only.
+const _: fn(docs::BaseCmd) -> docs::BaseAnswer = super::perform;

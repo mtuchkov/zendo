@@ -29,8 +29,6 @@ use crate::core::agent::Agent;
 use crate::core::app::leaving_group::Leaving;
 use crate::core::codenav::CodeNav;
 use crate::core::docs;
-use crate::core::docs::base_pick::BasePick;
-use crate::core::docs::link_open::LinkOpen;
 use crate::core::machine::syntax_ask::SyntaxAsk;
 use crate::core::machine::watch_limit::WatchLimit;
 use crate::core::media::Sound;
@@ -227,8 +225,6 @@ pub struct App {
     syntaxes: SyntaxAsk,
     /// The key button and the key float: the change of a key in place (REKEY-1).
     rekey: Rekey<rekey::Active>,
-    /// The name of the worktree changed view as a button, and the base window (FILES-91).
-    base_pick: BasePick,
     /// The tip menu at start and the tip of the status bar (TIPS-1, TIPS-6).
     tips: tips::Tips,
     /// The open overlays in the order of opening; the top one is the active panel (OVERLAY-1).
@@ -245,8 +241,6 @@ pub struct App {
     wakes: wake::Wakes,
     /// The input that waits for an answer of the runtime.
     held: held::Held,
-    /// The search of a link that waits for its answer (LINK-8, TICKET-1).
-    link_open: LinkOpen,
     /// The read of the file of the latest click on a step, and its view (INTER-9, TICKET-1, S81-74, A5R-40).
     step_read: steps::StepWait,
     /// The files of zendo whose last write failed, and the user saw it (FAIL-1).

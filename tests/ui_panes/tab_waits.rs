@@ -8,8 +8,9 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Mode, Msg, SafeCmd, Task, Ticket, note_tabs};
-use zendo::core::docs::link_open::{Cmd as LinkCmd, News, NoLink, Opening};
+use zendo::core::docs::{LinkCmd, LinkNews as News, Opening};
 use zendo::core::shared::disk::Source;
+use zendo::core::shared::link_ask::NoLink;
 use zendo::core::shared::read_place;
 use zendo::core::{app as core_app, docs};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
@@ -188,7 +189,7 @@ fn enter_asks(a: &mut App, at: Instant) -> (Ticket, NoLink) {
     );
     cmds.iter()
         .find_map(|c| {
-            if let Cmd::LinkOpen(LinkCmd::Find { ticket, or, .. }) = c {
+            if let Cmd::Docs(docs::Cmd::Link(LinkCmd::Find { ticket, or, .. })) = c {
                 Some((*ticket, *or))
             } else {
                 None
@@ -210,7 +211,7 @@ async fn a_late_answer_of_a_link_opens_nothing() {
     a.open_file(root.join("docs/c.md"));
     a.tick();
     assert!(current(&a).ends_with("docs/c.md"));
-    a.send(Msg::LinkOpen(News::Found {
+    a.send(Msg::docs(News::Found {
         ticket,
         or,
         opening: Some(Opening::File(root.join("src/a.rs"), Some(30))),
@@ -237,7 +238,7 @@ async fn a_late_answer_of_no_link_starts_no_write_mode() {
     a.tick();
     a.open_file(root.join("docs/c.md"));
     a.tick();
-    a.send(Msg::LinkOpen(News::Found {
+    a.send(Msg::docs(News::Found {
         ticket,
         or,
         opening: None,
@@ -335,7 +336,7 @@ async fn ctrl_enter_writes_the_document_before_the_search() {
         .expect("the write of the document");
     let find = cmds
         .iter()
-        .position(|c| matches!(c, Cmd::LinkOpen(LinkCmd::Find { .. })))
+        .position(|c| matches!(c, Cmd::Docs(docs::Cmd::Link(LinkCmd::Find { .. }))))
         .expect("the search of the link");
     assert!(write < find, "the write comes first: {cmds:?}");
     assert!(
@@ -360,7 +361,7 @@ async fn ctrl_enter_asks_for_the_link_of_the_line_of_the_cursor() {
     let ask = cmds
         .iter()
         .find_map(|c| match c {
-            Cmd::LinkOpen(LinkCmd::Find { ask, .. }) => Some(ask.clone()),
+            Cmd::Docs(docs::Cmd::Link(LinkCmd::Find { ask, .. })) => Some(ask.clone()),
             _ => None,
         })
         .expect("the search of the link");
@@ -386,7 +387,7 @@ async fn enter_on_plain_words_asks_for_nothing() {
     assert!(
         !cmds
             .iter()
-            .any(|c| matches!(c, Cmd::LinkOpen(LinkCmd::Find { .. }))),
+            .any(|c| matches!(c, Cmd::Docs(docs::Cmd::Link(LinkCmd::Find { .. })))),
         "{cmds:?}"
     );
     assert_eq!(query::docs(&a).mode(), Mode::Write);
@@ -405,7 +406,7 @@ async fn a_web_address_is_a_command_and_its_failure_is_said() {
     click(&mut a, "https://example.com/x", 9, KeyModifiers::NONE);
     let (ticket, or) = enter_asks(&mut a, Instant::now());
     let cmds = a.commands_of(
-        Msg::LinkOpen(News::Found {
+        Msg::docs(News::Found {
             ticket,
             or,
             opening: Some(Opening::Url("https://example.com/x".into())),
@@ -414,7 +415,7 @@ async fn a_web_address_is_a_command_and_its_failure_is_said() {
     );
     assert!(
         cmds.iter().any(
-            |c| matches!(c, Cmd::LinkOpen(LinkCmd::Open(url)) if url == "https://example.com/x")
+            |c| matches!(c, Cmd::Docs(docs::Cmd::Link(LinkCmd::Open(url))) if url == "https://example.com/x")
         ),
         "{cmds:?}"
     );
@@ -423,7 +424,7 @@ async fn a_web_address_is_a_command_and_its_failure_is_said() {
         Mode::Read,
         "a web address starts no write mode"
     );
-    a.send(Msg::LinkOpen(News::Opened {
+    a.send(Msg::docs(News::Opened {
         target: "https://example.com/x".into(),
         failure: Some("no program".into()),
     }));
@@ -463,7 +464,7 @@ async fn the_answer_of_an_older_search_opens_nothing() {
     click(&mut a, "src/a.rs:30", 3, KeyModifiers::NONE);
     let (old, or) = enter_asks(&mut a, Instant::now());
     let (new, _) = enter_asks(&mut a, Instant::now());
-    a.send(Msg::LinkOpen(News::Found {
+    a.send(Msg::docs(News::Found {
         ticket: old,
         or,
         opening: Some(Opening::File(root.join("docs/c.md"), None)),
@@ -473,7 +474,7 @@ async fn the_answer_of_an_older_search_opens_nothing() {
         "the older answer opened {}",
         current(&a)
     );
-    a.send(Msg::LinkOpen(News::Found {
+    a.send(Msg::docs(News::Found {
         ticket: new,
         or,
         opening: Some(Opening::File(root.join("src/a.rs"), Some(30))),
@@ -492,7 +493,7 @@ async fn an_answer_in_another_session_opens_nothing() {
     let (ticket, or) = enter_asks(&mut a, Instant::now());
     key(&mut a, KeyCode::F(8));
     a.tick();
-    a.send(Msg::LinkOpen(News::Found {
+    a.send(Msg::docs(News::Found {
         ticket,
         or,
         opening: Some(Opening::File(root.join("src/a.rs"), Some(30))),

@@ -40,6 +40,8 @@ pub(in crate::runtime) fn docs_group(command: docs::Cmd, context: &Context) -> V
         docs::Cmd::Large(command) => {
             vec![super::range_read::perform(command, &context.locks).into()]
         }
+        docs::Cmd::Base(command) => vec![super::tree_git_base::perform(command).into()],
+        docs::Cmd::Link(ask) => vec![super::perform_link::link_open(ask, context).into()],
     }
 }
 

@@ -10,7 +10,7 @@ use super::link_open::{ask_link, reader_at};
 use super::{
     App, Commands, Focus, Instant, KeyCode, KeyEvent, Overlay, Pass, Place, Pointed, Region, Target,
 };
-use crate::core::docs::link_open::NoLink;
+use crate::core::shared::link_ask::NoLink;
 use crate::core::shared::lsp::client::{Kind, Place as Found};
 use crate::keys::{CodeAct, Pane};
 

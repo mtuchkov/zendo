@@ -2,8 +2,6 @@
 //! world is a command, a value that `update` returns (COMMAND-1, COMMAND-3, COMMAND-4).
 use super::{App, Commands, FileOp, PathBuf, StepOutput, Task, Ticket, version};
 use crate::core::app::leaving_group;
-use crate::core::docs::base_pick;
-use crate::core::docs::link_open;
 use crate::core::machine::{codex_trust, syntax_ask};
 use crate::core::media;
 use crate::core::screen::{copies, look, pointer, rekey, tips};
@@ -27,10 +25,6 @@ pub enum Cmd {
     Docs(docs::Cmd),
     /// Read one text for `why`: a file, or a file in a commit of git.
     Read { why: Why, source: Source },
-    /// A command of the search of a link for the runtime (COMP-6): find the first candidate of a
-    /// link whose target is there (LINK-3, LINK-7), or give a web address to the program of the
-    /// system that opens it (LINK-4).
-    LinkOpen(link_open::Cmd),
     /// Read the saved state of zendo and the undo history of the repository `root`.
     LoadState { root: PathBuf },
     /// A command of the leaving group for the runtime (COMP-6): the stop or the kill signal to
@@ -75,8 +69,6 @@ pub enum Cmd {
     /// A question of the machine: the trust of the hooks of zendo in the Codex config
     /// (CODEXCLI-6), or the font recipe (CMD-31).
     Codex(codex_trust::Cmd),
-    /// Git for the base window of the worktree changed view (FILES-91 to FILES-95).
-    Base(base_pick::Cmd),
     /// Highlight the code of a window of a document into the cache of the view, away from the
     /// loop (DOC-3, ASYNC-4); a result needs no ticket: its key is the hash of its input (TICKET-9).
     Highlight(Box<Highlight>),

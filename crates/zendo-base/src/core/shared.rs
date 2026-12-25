@@ -24,6 +24,7 @@ pub const DELTA_QUESTION: &str = "What do these changes break or leave open?";
 
 pub mod backup;
 pub mod base_hash;
+pub mod base_window;
 pub use base_hash::BaseHash;
 pub mod agent;
 pub mod agent_env;
@@ -41,6 +42,7 @@ pub mod large_doc;
 pub mod large_draft;
 pub mod large_draw;
 pub mod large_read;
+pub mod link_ask;
 pub mod note;
 pub mod note_title;
 pub mod notes_repo;

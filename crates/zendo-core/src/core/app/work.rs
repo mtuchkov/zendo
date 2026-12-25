@@ -241,11 +241,6 @@ pub(in crate::core) fn head_again(app: &mut App, cmds: &mut Commands) {
     work_msg(app, cmds, docs::Msg::work_head_again());
 }
 
-/// The user chose another base of a worktree: the delta reads its base again (WORK-16).
-pub(in crate::core) fn base_moved(app: &mut App, cmds: &mut Commands) {
-    work_msg(app, cmds, docs::Msg::work_base_moved());
-}
-
 /// The model lays the rows of each recap that a head of a note shows, before the fit lays the
 /// heads: the note on the screen, in read mode and in write mode, and the note of the preview of
 /// find, each at its width. The view takes the rows and renders none (VIEW-4, S81-121).

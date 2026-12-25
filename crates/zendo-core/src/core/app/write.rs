@@ -181,7 +181,13 @@ fn edit(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -> Option<bool> {
             | docs::Out::Cancel { .. }
             | docs::Out::BackupFailed(_)
             | docs::Out::Review { .. }
-            | docs::Out::Say(_)) => files_apply::docs_said(app, cmds, out),
+            | docs::Out::Say(_)
+            | docs::Out::BaseCopy(_)
+            | docs::Out::BasePaste
+            | docs::Out::LinkCancel(_)
+            | docs::Out::LinkAsked
+            | docs::Out::LinkFile(..)
+            | docs::Out::NoLink(_)) => files_apply::docs_said(app, cmds, out),
         }
     }
     Some(edited)

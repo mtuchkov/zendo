@@ -4,6 +4,7 @@
 //! asks the runtime with its `Cmd`, and the root gives it the answers in its `Msg` (COMP-5,
 //! COMP-6).
 use crate::core::shared::Latest;
+use crate::core::shared::base_window::BaseView;
 use crate::keys::{KeyCode, KeyEvent};
 use crate::keys::{ListAct, QuestionAct};
 use crate::text::field::Typed;
@@ -80,13 +81,32 @@ pub enum Out {
 }
 
 impl BasePick {
-    /// The name that is a button now: the next click on it opens the window (FILES-91).
-    pub fn armed(&self) -> Option<&Label> {
+    /// The name that is a button now: the next click on it opens the window (FILES-91). The unit
+    /// tests read it.
+    #[cfg(test)]
+    fn armed(&self) -> Option<&Label> {
         self.armed.as_ref()
     }
 
-    pub fn window(&self) -> Option<&Window> {
+    /// The checkout of the name that is a button now (FILES-91).
+    pub fn armed_dir(&self) -> Option<&Path> {
+        self.armed.as_ref().map(|label| label.dir.as_path())
+    }
+
+    /// The open window: the unit tests read it.
+    #[cfg(test)]
+    fn window(&self) -> Option<&Window> {
         self.window.as_ref()
+    }
+
+    /// The window is open (FILES-92).
+    pub fn is_open(&self) -> bool {
+        self.window.is_some()
+    }
+
+    /// What the window shows, while it is open (FILES-92).
+    pub fn view(&self) -> Option<BaseView> {
+        self.window.as_ref().map(Window::view)
     }
 
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {

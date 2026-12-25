@@ -13,7 +13,6 @@ use crate::core::app::{
     note_tabs, pointer, rekey, selection, sound, steps, syntax_question, tips, tree, undo, upgrade,
     version, wake, watch_limit, work, write_large,
 };
-use crate::core::docs::link_open;
 use crate::core::screen::side;
 use crate::core::{agent, docs, ui};
 use ratatui::layout::Size;
@@ -153,11 +152,7 @@ fn on_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
         Msg::Status(msg) => app.status.update(msg, app.now.instant),
         Msg::WatchLimit(msg) => watch_limit::watch_limit_msg(app, cmds, msg),
         Msg::WasRead { why, text } => was_read(app, cmds, why, text),
-        Msg::LinkOpen(news) => {
-            app_link_open::link_open_msg(app, cmds, link_open::Msg::News(news));
-        }
         Msg::Syntax(msg) => syntax_question::syntax_msg(app, cmds, msg),
-        Msg::Base(msg) => base_pick::base_msg(app, cmds, msg),
         Msg::Codex(msg) => codex_hooks::trust_msg(app, cmds, msg),
         Msg::Docs(news) => docs_news(app, cmds, news),
         Msg::FileDone { op, result } => files_apply::file_done(app, cmds, op, result),
@@ -210,11 +205,13 @@ fn docs_news(app: &mut App, cmds: &mut Commands, news: docs::News) {
         news @ docs::News::Tabs(_) => colors::whose_found(app, cmds, news),
         news @ docs::News::Writes(_) => files::writes_news(app, cmds, news),
         docs::News::Library(news) => files::library_news(app, cmds, news),
+        news @ docs::News::Link(_) => app_link_open::link_news(app, cmds, news),
         news @ (docs::News::Work(_)
         | docs::News::Conflicts(_)
         | docs::News::Editor(_)
         | docs::News::Find(_)
         | docs::News::Tree(_)
+        | docs::News::Base(_)
         | docs::News::Plain(_)) => files_apply::docs_msg(app, cmds, docs::Msg::News(news)),
     }
 }

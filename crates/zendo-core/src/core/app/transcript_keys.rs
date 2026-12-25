@@ -4,7 +4,7 @@ use super::{App, CHAT_MARK, Commands, Refreeze, chips};
 use crate::core::app::{
     ComposerMsg, ViewMsg, ViewOut, chat_keys, count, events, fit, info, link_open, selection, steps,
 };
-use crate::core::docs::link_open::NoLink;
+use crate::core::shared::link_ask::NoLink;
 use crate::core::{agent, app};
 use crate::keys::{ChatAct, TranscriptAct};
 

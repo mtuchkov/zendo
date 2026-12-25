@@ -1,7 +1,9 @@
 //! The command of the docs group: the command of one of its children, which the root gives to the
 //! runtime (COMP-5, COMP-6), and the lane and the part of the step where it goes.
 use super::loads;
-use crate::core::docs::{conflicts, editor, find, large, library, tabs, tree, work, writes};
+use crate::core::docs::{
+    base_pick, conflicts, editor, find, large, library, link_open, tabs, tree, work, writes,
+};
 use crate::core::shared::Visible;
 use crate::core::shared::large_doc::Part;
 use crate::core::{app, shared as core_shared};
@@ -32,6 +34,11 @@ pub enum Cmd {
     Library(library::Cmd),
     /// A scan, a read or a save of a large document, off the loop (A6b draft, DOC-28, DOC-31).
     Large(large::Cmd),
+    /// A command of the base window for git (FILES-92 to FILES-94).
+    Base(base_pick::Cmd),
+    /// A command of the search of a link: the search of a target, the comments of a line, the
+    /// open of a web address (LINK-3 to LINK-5).
+    Link(link_open::Cmd),
 }
 
 impl Cmd {
@@ -43,12 +50,12 @@ impl Cmd {
 
     /// The command goes with the commands of the root, in the order of the step, as the root sent
     /// it before the docs group: the read of `project-structure.toml`, the commands of the library
-    /// that the root sent, and the question to the light model of a backup; the other ones go after
-    /// them.
+    /// that the root sent, the question to the light model of a backup, and the commands of the
+    /// base window and of the search of a link; the other ones go after them.
     pub fn with_root(&self) -> bool {
         match self {
             Cmd::Library(cmd) => cmd.with_root(),
-            Cmd::Conflicts(conflicts::Cmd::Explain { .. }) => true,
+            Cmd::Conflicts(conflicts::Cmd::Explain { .. }) | Cmd::Base(_) | Cmd::Link(_) => true,
             cmd => cmd.structure_read(),
         }
     }
@@ -66,6 +73,12 @@ impl Cmd {
         matches!(self, Cmd::Large(large::Cmd::Save { .. }))
     }
 
+    /// The order of a search of a link among the commands of its kind counts: the target of a link
+    /// is looked for after the write of its document (JUMP-3).
+    pub fn link_in_order(&self) -> bool {
+        matches!(self, Cmd::Link(link_open::Cmd::Find { .. }))
+    }
+
     /// The order of a command of the library among the commands of its kind counts: a load of
     /// the documents (ADR 0009).
     pub fn library_in_order(&self) -> bool {
@@ -75,7 +88,7 @@ impl Cmd {
     /// The task and the ticket of a command of a child that a cancel names (TICKET-6, TICKET-7):
     /// the documents of a load and the marks of the tree, the file of the preview of find, the text
     /// of the base of the delta, whose files the tabs of a session show, the scan, a read or the
-    /// save of a large document.
+    /// save of a large document, and a search of a link.
     pub fn task(&self) -> Option<(app::Task, core_shared::Ticket)> {
         use crate::core::app::Task;
         match self {
@@ -97,7 +110,12 @@ impl Cmd {
                 session,
                 ask: tabs::Cmd::Whose { ticket, .. },
             } => Some((Task::TabsWhose(*session), *ticket)),
+            Cmd::Link(
+                link_open::Cmd::Find { ticket, .. } | link_open::Cmd::Comments { ticket, .. },
+            ) => Some((Task::Link, *ticket)),
             Cmd::Find(_)
+            | Cmd::Base(_)
+            | Cmd::Link(link_open::Cmd::Open(_))
             | Cmd::Work(_)
             | Cmd::Conflicts(_)
             | Cmd::Writes(_)

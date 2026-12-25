@@ -5,7 +5,6 @@
 use super::{Cmd, SafeCmd, Ticket, Why};
 use crate::core::agent;
 use crate::core::agent::ChatCmd;
-use crate::core::docs::link_open;
 use crate::core::shared::large_doc::Part;
 
 /// The field whose request a task answers.
@@ -47,9 +46,6 @@ impl Cmd {
                 why: Why::Step { ticket, .. },
                 ..
             } => Some((Task::Step, *ticket)),
-            Cmd::LinkOpen(
-                link_open::Cmd::Find { ticket, .. } | link_open::Cmd::Comments { ticket, .. },
-            ) => Some((Task::Link, *ticket)),
             Cmd::Agent(agent::Cmd::ChatInput(ChatCmd::OpenChip {
                 session, ticket, ..
             })) => Some((Task::Chip(*session), *ticket)),
