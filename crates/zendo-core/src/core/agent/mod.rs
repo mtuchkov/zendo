@@ -40,8 +40,9 @@ mod wrap;
 pub use board::Sub;
 pub use cmd::Cmd;
 pub use event::Heard;
-// The prompt with which Claude Code goes on after a stop (`Out::StartCli`, HANDOFF-5).
+// The answers of the runtime, one type for each kind of effect (ADR 0043).
 pub use answers::{LightModel, LogLines, NotSent, RecapRead, Scan, Stop};
+// The prompt with which Claude Code goes on after a stop (`Out::StartCli`, HANDOFF-5).
 pub use hold::CONTINUE;
 pub use out::{InputOut, Out};
 pub use settle::Settle;

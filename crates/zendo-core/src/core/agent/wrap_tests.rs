@@ -45,7 +45,7 @@ fn the_answers_of_each_child_become_the_message_of_the_group() {
     ));
     assert!(matches!(
         Msg::from(AgentNews::checked(None)),
-        Msg::LightModel(_)
+        Msg::LightModel(news) if news == AgentNews::checked(None)
     ));
     assert!(matches!(
         Msg::from(RecapRead::read(true, None)),
