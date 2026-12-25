@@ -1,9 +1,9 @@
 //! The lines of the log of the agent that the start writes, the records of the trust (TRUST-10),
-//! as a component (COMP-1, COMP-4): its parent, the leaving group, gives it the lines, the
-//! component asks the runtime for the append, and an append that fails shows once in a run, as no
-//! success comes to end it (COMMAND-8, FAIL-1). It is the one owner of the failures of the log
-//! file: the group gives it also the failure of the log of a stop, which the background processes
-//! pass up (COMP-7).
+//! as a component (COMP-1, COMP-4): its parent, the connection of the agent group, gives it the
+//! lines, the component asks the runtime for the append, and an append that fails shows once in a
+//! run, as no success comes to end it (COMMAND-8, FAIL-1). It is the one owner of the failures of
+//! the log file: the agent group gives it also the failure of the log of a stop, which the
+//! background processes pass up (COMP-7).
 use crate::core::shared::LogFailure;
 
 /// The log of the start: whether a failure showed in this run.
