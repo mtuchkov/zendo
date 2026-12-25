@@ -4,6 +4,7 @@
 use super::{App, Commands, FileOp, KeyEvent, PathBuf, Place, Refusal, Ticket, Visible, Wrap};
 use crate::core::app::{docs_calls, files, files_apply};
 use crate::core::docs::library::{Msg, Out};
+use crate::core::shared::disk::Source;
 use crate::core::{docs, shared as core_shared};
 use crate::keys::QuestionAct;
 use crate::text::shared as text_shared;
@@ -287,36 +288,34 @@ pub(in crate::core) fn recap_again(app: &mut App, cmds: &mut Commands) {
     send(app, cmds, Msg::RecapAgain);
 }
 
-/// A key of another version of the open document came (FILES-45); `doc`: a document of the
-/// repository is open. The ticket of the read that it starts.
+/// A key of another version of the open document came (FILES-45): the library tells the read
+/// that it starts, its ticket and its source, while a document of the repository is open.
 pub(in crate::core) fn peek_hold(
     app: &mut App,
     cmds: &mut Commands,
     other: core_shared::Other,
-    doc: bool,
-) -> Option<Ticket> {
-    let said = ask(app, cmds, Msg::PeekHold { other, doc });
+) -> Option<(Ticket, Source)> {
+    let said = ask(app, cmds, Msg::PeekHold { other });
     said.into_iter().find_map(|out| {
-        if let Out::Peek(ticket) = out {
-            Some(ticket)
+        if let Out::Peek { ticket, source, .. } = out {
+            Some((ticket, source))
         } else {
             None
         }
     })
 }
 
-/// The text `text` of the other version `other` of the document `doc` came for `ticket`; none:
+/// The text `text` of the other version `other` of the open document came for `ticket`; none:
 /// there is none.
 pub(in crate::core) fn peek_read(
     app: &mut App,
     cmds: &mut Commands,
     (ticket, other): (Ticket, core_shared::Other),
-    (doc, text): (Option<String>, Option<String>),
+    text: Option<String>,
 ) {
     let read = Msg::PeekRead {
         ticket,
         other,
-        doc,
         text,
     };
     send(app, cmds, read);

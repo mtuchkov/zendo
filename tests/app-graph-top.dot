@@ -151,7 +151,7 @@ digraph app_top {
   "core/large" -> "core/shared" [label="26"];
   "core/large" -> "text" [label="22"];
   "core/library" -> "core/peek" [label="2"];
-  "core/library" -> "core/shared" [label="51"];
+  "core/library" -> "core/shared" [label="54"];
   "core/library" -> "keys" [label="3"];
   "core/library" -> "text" [label="11"];
   "core/link" -> "core/shared" [label="12"];

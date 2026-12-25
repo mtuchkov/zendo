@@ -1420,7 +1420,6 @@ fn the_view_gives_what_the_root_reads() {
     f.update(
         Msg::PeekHold {
             other: shared::Other::Main,
-            doc: false,
         },
         at_instant(at),
     );
@@ -1918,13 +1917,7 @@ fn the_end_of_a_hold_tells_it() {
     use crate::core::shared::Other;
     let (root, mut f) = repo("peek-ended");
     let now = times::now;
-    f.update(
-        Msg::PeekHold {
-            other: Other::Main,
-            doc: false,
-        },
-        now(),
-    );
+    f.update(Msg::PeekHold { other: Other::Main }, now());
     let repeat = f.update(
         Msg::PeekKey {
             up: false,
@@ -2152,5 +2145,63 @@ fn the_facts_of_the_open_note_are_its_path_text_and_lines() {
     assert_eq!(facts.title, "A");
     f.current = None;
     assert!(f.note_facts().is_none(), "no note, no facts");
+    fake_disk::remove_dir_all(&root);
+}
+
+// FILES-45, FILES-48, seam 4: a held key of another version asks for that version of the open
+// document, from the root of the repository: the library takes the path of the document itself.
+// The text that comes while the key is held shows; with no open document nothing is asked.
+#[test]
+fn a_held_key_asks_for_the_other_version_of_the_open_document() {
+    use crate::core::docs::library::Msg;
+    use crate::core::shared::Other;
+    use crate::core::shared::disk::Source;
+    let (root, mut f) = repo("peek-asks");
+    let doc = f.current().cloned().expect("an open document");
+    let rel = doc.strip_prefix(&root).unwrap().display().to_string();
+    let outs = f.update(Msg::PeekHold { other: Other::Main }, times::now());
+    let asked = outs.into_iter().find_map(|o| match o {
+        Out::Peek {
+            other: Other::Main,
+            ticket,
+            source,
+        } => Some((ticket, source)),
+        _ => None,
+    });
+    let (ticket, source) = asked.expect("the read of the other version");
+    let main = Source::Main {
+        root: root.clone(),
+        doc: rel,
+    };
+    assert_eq!(source, main);
+    let read = Msg::PeekRead {
+        ticket,
+        other: Other::Main,
+        text: Some("# Main\n".into()),
+    };
+    f.update(read, times::now());
+    assert_eq!(f.note().map(|n| n.body()), Some("# Main\n"));
+    fake_disk::remove_dir_all(&root);
+}
+
+// FILES-45, FILES-48, seam 4: an open path with `..` inside the repository gets its other version,
+// as its lexical path names it.
+#[test]
+fn a_held_key_asks_for_the_other_version_of_a_path_with_dots() {
+    use crate::core::docs::library::Msg;
+    use crate::core::shared::Other;
+    use crate::core::shared::disk::Source;
+    let (root, mut f) = repo("peek-dots");
+    f.current = Some(root.join("docs/../code.rs"));
+    let outs = f.update(Msg::PeekHold { other: Other::Main }, times::now());
+    let source = outs.into_iter().find_map(|o| match o {
+        Out::Peek { source, .. } => Some(source),
+        _ => None,
+    });
+    let main = Source::Main {
+        root: root.clone(),
+        doc: "code.rs".into(),
+    };
+    assert_eq!(source, Some(main));
     fake_disk::remove_dir_all(&root);
 }

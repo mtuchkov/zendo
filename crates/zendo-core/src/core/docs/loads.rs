@@ -198,7 +198,7 @@ pub(super) fn said(docs: &Docs, out: library::Out) -> Vec<super::Out> {
         | Out::Watched
         | Out::Seen(_)
         | Out::Unknown(_)
-        | Out::Peek(_)
+        | Out::Peek { .. }
         | Out::PeekEnded
         | Out::Place(_)
         | Out::WorktreeDiff { .. }) => vec![super::Out::Library(out)],

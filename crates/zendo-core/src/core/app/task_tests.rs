@@ -71,6 +71,33 @@ fn cancels(cmds: app::Commands) -> Vec<(Task, Ticket)> {
         .collect()
 }
 
+/// The note `a.md` of the repository of the app is open (DOC-9).
+fn with_a_note(app: &mut App) {
+    use crate::core::app::{Msg, step};
+    use crate::core::docs::{LibraryPlain, PlainMsg};
+    use crate::core::shared::note::Note;
+    use crate::core::times;
+    let reload = Msg::docs(PlainMsg::Library(LibraryPlain::Reload));
+    let ticket = step::update(app, reload, times::now())
+        .into_iter()
+        .find_map(|cmd| match cmd {
+            Cmd::Docs(docs::Cmd::Library(core_library::Cmd::LoadNotes { ticket, .. })) => {
+                Some(ticket)
+            }
+            _ => None,
+        })
+        .expect("a load of the notes");
+    let root = app.cfg.root.clone();
+    let note = Note::of(&root.join("a.md"), "# A\n".to_string(), times::now().local);
+    let loaded = core_library::News::Loaded {
+        ticket,
+        notes: vec![note],
+        gone: Vec::new(),
+        busy: Vec::new(),
+    };
+    let _ = step::update(app, Msg::docs(loaded), times::now());
+}
+
 // TICKET-6, TICKET-7 (B4A-10): the root gives the cancel of each component with the field of the
 // component and the ticket of the old request: the preview of find, the chip window, the head of
 // the delta and the held key of the other version.
@@ -145,23 +172,22 @@ fn head_cancels(app: &mut App) {
     assert_eq!(cancels(cmds), [(Task::Head, asked)]);
 }
 
-/// The held key of the other version: the hold starts a read, and the end of the hold cancels it.
+/// The held key of the other version: the hold starts a read of the open note, and the end of the
+/// hold cancels it.
 fn peek_cancels(app: &mut App) {
     use crate::core::app::Commands;
     use crate::core::shared::Other;
+    with_a_note(app);
     let mut cmds = Commands::default();
     let held = app_library::ask(
         app,
         &mut cmds,
-        core_library::Msg::PeekHold {
-            other: Other::Main,
-            doc: true,
-        },
+        core_library::Msg::PeekHold { other: Other::Main },
     );
     let read = held
         .into_iter()
         .find_map(|e| {
-            if let core_library::Out::Peek(ticket) = e {
+            if let core_library::Out::Peek { ticket, .. } = e {
                 Some(ticket)
             } else {
                 None

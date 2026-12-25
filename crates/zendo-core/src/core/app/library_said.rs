@@ -65,7 +65,7 @@ pub(in crate::core) fn library_said(app: &mut App, cmds: &mut Commands, out: Out
         // `library::step_note`, `library::unwritable`).
         Out::Watched
         | Out::Unknown(_)
-        | Out::Peek(_)
+        | Out::Peek { .. }
         | Out::PeekEnded
         | Out::Place(_)
         | Out::Stepped

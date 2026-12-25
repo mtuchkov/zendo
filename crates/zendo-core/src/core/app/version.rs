@@ -2,7 +2,6 @@
 //! question names, the version of the open document in the checkout of the active agent session;
 //! `m` and `u` held in read mode show the version of `main` and of the main checkout on disk.
 use super::{App, Cmd, Commands, Instant, KeyEvent, Path, PathBuf, Place, Ticket, Why};
-use crate::core::shared::disk::Source;
 use crate::core::shared::state::LastDoc;
 use crate::text::worktree;
 
@@ -16,12 +15,7 @@ use crate::text::paths::lexical;
 /// The path of a file of the repo without its worktree: `.worktrees/1/docs/a.md` → `docs/a.md`.
 /// None outside the repo, also for a path that goes out of it through `..`.
 pub fn doc_rel(app: &App, p: &Path) -> Option<String> {
-    let rel = lexical(p)
-        .strip_prefix(&app.cfg.root)
-        .ok()?
-        .to_string_lossy()
-        .into_owned();
-    Some(worktree::split(&rel).map_or(rel.clone(), |(_, rest)| rest.to_string()))
+    worktree::doc_rel(&app.cfg.root, p)
 }
 
 /// The version of a file in the checkout of the active agent session: its worktree, or the main
@@ -175,33 +169,20 @@ pub(in crate::core) fn rename_session_docs(app: &mut App, old: &Path, new: &Path
     note_tabs::rename_tabs(app, old, new, sessions);
 }
 
-/// `m` or `u` in read mode: show the other version, or note one more auto-repeat of the key.
+/// `m` or `u` in read mode: show the other version, or note one more auto-repeat of the key. The
+/// library decides the read of the note of the open document in the last commit of `main`, or in
+/// the main checkout on disk (FILES-48); the runtime reads it.
 pub(in crate::core) fn peek_at(app: &mut App, cmds: &mut Commands, other: Other) {
-    // The note of the document in the last commit of `main`, or in the main checkout on disk
-    // (FILES-48): the runtime reads it.
-    let doc = app
-        .docs
-        .library_view()
-        .current
-        .and_then(|p| doc_rel(app, p));
-    let Some(ticket) = library::peek_hold(app, cmds, other, doc.is_some()) else {
-        return;
-    };
-    let Some(doc) = doc else { return };
-    let source = match other {
-        Other::Disk => Source::File(app.cfg.root.join(&doc)),
-        Other::Main => Source::Main {
-            root: app.cfg.root.clone(),
-            doc,
-        },
-    };
-    cmds.push(Cmd::Read {
-        why: Why::Peek(other, ticket),
-        source,
-    });
+    if let Some((ticket, source)) = library::peek_hold(app, cmds, other) {
+        cmds.push(Cmd::Read {
+            why: Why::Peek(other, ticket),
+            source,
+        });
+    }
 }
 
-/// The other version came, for the key that is still held.
+/// The other version came, for the key that is still held: the library keeps the text while the
+/// key of `other` is held, for the document that is open (FILES-45, FILES-48).
 pub(in crate::core) fn peeked(
     app: &mut App,
     cmds: &mut Commands,
@@ -209,13 +190,7 @@ pub(in crate::core) fn peeked(
     ticket: Ticket,
     text: Option<String>,
 ) {
-    // The library keeps the text while the key of `other` is held (FILES-45, FILES-48).
-    let doc = app
-        .docs
-        .library_view()
-        .current
-        .and_then(|p| doc_rel(app, p));
-    library::peek_read(app, cmds, (ticket, other), (doc, text));
+    library::peek_read(app, cmds, (ticket, other), text);
 }
 
 /// `peek_key`; a key that ended a peek has the rows of the version that shows again in the model

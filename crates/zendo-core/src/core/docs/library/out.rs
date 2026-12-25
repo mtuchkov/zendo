@@ -81,8 +81,13 @@ pub enum Out {
     /// The paths whose branch the library neither knows nor waits for: no look told it, and no
     /// earlier `Msg::Branches` asked about it.
     Unknown(Vec<PathBuf>),
-    /// The read of the other version of the open document has this ticket.
-    Peek(Ticket),
+    /// Read the other version `other` of the open document from `source`, under `ticket`: the
+    /// root asks the runtime (FILES-45, FILES-48).
+    Peek {
+        other: shared::Other,
+        ticket: Ticket,
+        source: shared::disk::Source,
+    },
     /// The hold of the key of another version ended: the version of the session shows again
     /// (FILES-45, FILES-46).
     PeekEnded,

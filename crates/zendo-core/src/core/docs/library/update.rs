@@ -49,20 +49,20 @@ impl Library {
                     .flatten()
                     .collect()
             }
-            Msg::PeekHold { other, doc } => self.peek_said(Peek::Hold { other, doc }, now),
+            Msg::PeekHold { other } => self.peek_hold(other, now),
             Msg::PeekRead {
                 ticket,
                 other,
-                doc,
                 text,
             } => {
+                let doc = self.peek_doc();
                 let note = self
                     .other_version(other, doc.zip(text), now.local)
                     .map(Box::new);
-                self.peek_said(Peek::Read { ticket, note }, now)
+                self.peek_said(Peek::Read { ticket, note }, now, |_| None)
             }
-            Msg::PeekKey { up, held } => self.peek_said(Peek::Key { up, held }, now),
-            Msg::PeekTick => self.peek_said(Peek::Tick, now),
+            Msg::PeekKey { up, held } => self.peek_said(Peek::Key { up, held }, now, |_| None),
+            Msg::PeekTick => self.peek_said(Peek::Tick, now, |_| None),
             Msg::Mark { root, known } => {
                 let (ticket, replaced) = self.mark_ticket();
                 let cancel = replaced.map(|old| Out::Cancel(Asked::Marks, old));
@@ -193,20 +193,6 @@ impl Library {
             (op, Err(refusal)) => Out::Refused { op, refusal },
         };
         [Some(effect), reopen].into_iter().flatten().collect()
-    }
-
-    /// A message of the held key: the read of the other version that it starts, and the read that
-    /// it makes old, which the parent cancels (TICKET-6).
-    fn peek_said(&mut self, msg: Peek, now: At) -> Vec<Out> {
-        let held = self.peek.on().is_some();
-        let (read, cancel) = self.peek.update(msg, now.instant);
-        let ended = (held && self.peek.on().is_none()).then_some(Out::PeekEnded);
-        let cancel = cancel.map(|ticket| Out::Cancel(Asked::Peek, ticket));
-        read.map(Out::Peek)
-            .into_iter()
-            .chain(cancel)
-            .chain(ended)
-            .collect()
     }
 
     /// The note `d` places after the open one shows, within the notes; with no notes none.

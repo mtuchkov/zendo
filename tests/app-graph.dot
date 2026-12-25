@@ -7642,6 +7642,7 @@ digraph app {
   "core::app::library::fn" -> "core::docs::library::out::Out" [label="uses"];
   "core::app::library::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::library::fn" -> "core::docs::out::Out" [label="uses"];
+  "core::app::library::fn" -> "core::shared::disk::Source" [label="uses"];
   "core::app::library::fn" -> "core::shared::file_op::FileOp" [label="uses"];
   "core::app::library::fn" -> "core::shared::file_op::Refusal" [label="uses"];
   "core::app::library::fn" -> "core::shared::latest::Ticket" [label="uses"];
@@ -8925,7 +8926,6 @@ digraph app {
   "core::app::version::fn" -> "core::app::note_tabs::fn" [label="uses"];
   "core::app::version::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::version::fn" -> "core::docs::Docs" [label="reads"];
-  "core::app::version::fn" -> "core::shared::disk::Source" [label="uses"];
   "core::app::version::fn" -> "core::shared::latest::Ticket" [label="uses"];
   "core::app::version::fn" -> "core::shared::other::Other" [label="uses"];
   "core::app::version::fn" -> "core::shared::place::Place" [label="uses"];
@@ -10208,10 +10208,12 @@ digraph app {
   "core::docs::library::out::Out" -> "core::docs::library::msg::Asked" [label="has"];
   "core::docs::library::out::Out" -> "core::shared::changed::Changed" [label="has"];
   "core::docs::library::out::Out" -> "core::shared::disk::Stamp" [label="has"];
+  "core::docs::library::out::Out" -> "core::shared::disk::Source" [label="has"];
   "core::docs::library::out::Out" -> "core::shared::file_op::FileOp" [label="has"];
   "core::docs::library::out::Out" -> "core::shared::file_op::Refusal" [label="has"];
   "core::docs::library::out::Out" -> "core::shared::file_op::FileRequest" [label="has"];
   "core::docs::library::out::Out" -> "core::shared::latest::Ticket" [label="has"];
+  "core::docs::library::out::Out" -> "core::shared::other::Other" [label="has"];
   "core::docs::library::out::Out" -> "core::shared::place::Place" [label="has"];
   "core::docs::library::out::Out" -> "text::field::Typed" [label="has"];
   "core::docs::library::peek::Peek" -> "core::docs::library::peek::fn" [label="uses"];
@@ -10268,6 +10270,7 @@ digraph app {
   "core::docs::library::Library" -> "core::shared::disk::Seen" [label="uses"];
   "core::docs::library::Library" -> "core::shared::disk::StructureNow" [label="reads"];
   "core::docs::library::Library" -> "core::shared::disk::StructureNow" [label="uses"];
+  "core::docs::library::Library" -> "core::shared::disk::Source" [label="uses"];
   "core::docs::library::Library" -> "core::shared::file_op::FileOp" [label="uses"];
   "core::docs::library::Library" -> "core::shared::file_op::Refusal" [label="uses"];
   "core::docs::library::Library" -> "core::shared::latest::Ticket" [label="uses"];
@@ -15449,4 +15452,5 @@ digraph app {
   "text::windows::ring::Ring" -> "text::windows::ring::Slot" [label="has"];
   "text::windows::ring::Ring" -> "text::windows::ring::Slot" [label="uses"];
   "text::windows::ring::Ring" -> "text::windows::ring::fn" [label="uses"];
+  "text::worktree::fn" -> "text::paths::fn" [label="uses"];
 }

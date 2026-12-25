@@ -439,6 +439,17 @@ user chooses another session.
   `Out::Go`, FORK-13); the root sends the first question of each.
 - **docs**: the edit of an open note (step 4) and the follow of the session (step 8): docs gives a
   `Follow` out-message, the root passes it on.
+- **Stayed in the root after S5** (step 8), one decision each:
+  - `version::follow_session`: deferred; the open of the session needs the last document of the
+    session and its place (`state.session_docs`, data of the root), and the open and the place are
+    steps of the root (`files::open_file`, `when_open`) that docs would have to ask for.
+  - `version::track_session_doc`: it changes `state.session_docs`, data of the root, from facts of
+    the documents (`body_of`, `follows`, `read_place`); the owner already decides.
+  - `version::rename_session_docs`: it changes `state.session_docs` of the sessions whose checkout
+    holds the file (`worktree_of`, `all_tabs` of the documents); the owner already decides.
+- **Moved in S5 round 3:** `version::peek_at` and `peeked`: the library takes the open document
+  itself (`library::Msg::PeekHold`, `PeekRead`) and tells the read (`Out::Peek { source }`); the
+  root makes `Cmd::Read`.
 - No seam module (S4): the agent chooses the target of a delivery from its own facts (step 3); the
   rules text of the documents (`prompt_text`) comes to it in a message of docs, not as a decision.
 

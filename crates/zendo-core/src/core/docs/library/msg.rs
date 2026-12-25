@@ -225,19 +225,17 @@ pub enum Msg {
         name: String,
         base: Option<String>,
     },
-    /// The key of the other version `other` of the open document came, held in read mode; `doc`: a
-    /// document of the repository is open, so the runtime can read that version (FILES-45).
+    /// The key of the other version `other` of the open document came, held in read mode: while a
+    /// document of the repository is open, the library asks the runtime for that version
+    /// (FILES-45, FILES-48).
     PeekHold {
         other: Other,
-        doc: bool,
     },
-    /// The text of the other version `other` of the document `doc`, from the root of the repository,
-    /// came for `ticket`; none: there is none. It counts while the key of `other` is held
-    /// (FILES-45, FILES-48).
+    /// The text of the other version `other` of the open document came for `ticket`; none: there
+    /// is none. It counts while the key of `other` is held (FILES-45, FILES-48).
     PeekRead {
         ticket: Ticket,
         other: Other,
-        doc: Option<String>,
         text: Option<String>,
     },
     /// A key event while a key may be held: its release (`up`), or a key that is no key of another

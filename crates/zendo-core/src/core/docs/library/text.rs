@@ -1,10 +1,16 @@
 //! The texts of the documents as the model knows them: what a write of zendo gave, and what a
 //! job or the screen reads without the disk.
 use super::Library;
+use super::Out;
+use super::msg::Asked;
+use super::peek::Msg as Peek;
 use crate::core::shared as core_shared;
+use crate::core::shared::disk::Source;
 use crate::core::shared::note::Note;
+use crate::core::shared::{At, Ticket};
 use crate::text::note_names;
 use crate::text::shared as text_shared;
+use crate::text::worktree;
 use std::cmp::Reverse;
 use std::path::{Path, PathBuf};
 
@@ -127,6 +133,13 @@ impl Library {
             .map(|n| n.shared_body())
     }
 
+    /// The open document as a path from the root of the repository, without its worktree: the
+    /// path of its other versions (FILES-45, FILES-48). None outside the repository, also for a path
+    /// that leaves it through `..`.
+    pub(super) fn peek_doc(&self) -> Option<String> {
+        worktree::doc_rel(&self.store.root, self.current.as_ref()?)
+    }
+
     /// The note of the other version `other` of the document `doc` with the text `body`, read at
     /// `at`, while the key of `other` is held; its title is the one of its text, else its path.
     pub(super) fn other_version(
@@ -139,5 +152,49 @@ impl Library {
         let title = note_names::title_of(&body).unwrap_or_else(|| doc.clone());
         let path = self.store.root.join(&doc);
         Some(Note::new(path, title, None, at, body))
+    }
+
+    /// The key of the other version `other` is held: while a document of the repository is open,
+    /// the read of that version from the root goes to the runtime (FILES-45, FILES-48).
+    pub(super) fn peek_hold(&mut self, other: core_shared::Other, now: At) -> Vec<Out> {
+        let doc = self.peek_doc();
+        let hold = Peek::Hold {
+            other,
+            doc: doc.is_some(),
+        };
+        let root = self.store.root.clone();
+        let source = |doc: String| match other {
+            core_shared::Other::Disk => Source::File(root.join(&doc)),
+            core_shared::Other::Main => Source::Main { root, doc },
+        };
+        let source = doc.map(source);
+        let read = |ticket| {
+            source.map(|source| Out::Peek {
+                other,
+                ticket,
+                source,
+            })
+        };
+        self.peek_said(hold, now, read)
+    }
+
+    /// A message of the held key: the read of the other version that it starts (`read` makes its
+    /// out), and the read that it makes old, which the parent cancels (TICKET-6).
+    pub(super) fn peek_said(
+        &mut self,
+        msg: Peek,
+        now: At,
+        read: impl FnOnce(Ticket) -> Option<Out>,
+    ) -> Vec<Out> {
+        let held = self.peek.on().is_some();
+        let (asked, cancel) = self.peek.update(msg, now.instant);
+        let ended = (held && self.peek.on().is_none()).then_some(Out::PeekEnded);
+        let cancel = cancel.map(|ticket| Out::Cancel(Asked::Peek, ticket));
+        asked
+            .and_then(read)
+            .into_iter()
+            .chain(cancel)
+            .chain(ended)
+            .collect()
     }
 }
