@@ -131,13 +131,26 @@ with `mem::take`).
   `pub(in crate::core::codenav)`, and a path into them from the outside fails with E0603. The
   graph and the baselines do not change. Critic reports: `/data0/tmp-s4/critic-s6-codenav.md` and
   `-2.md` (F1 fixed in `53a8797e`; F2 is Follow-up (d)).
+- **S6, agent, passes 1–2** — done, `9b5e05e4`..`1f9a8a95`: the keys of the chat threads move to
+  `shared::agent`; the fuse test of the board drives messages, so `board_mut` goes; the threads and
+  the hold leave the root; the inner modules are `pub(in crate::core::agent)`, and `agent/mod.rs`
+  gives out 78 names, plus 12 under `cfg(test)`; constructors build the messages of the children;
+  the title prompt, the review parser, the name question and the metadata of a file move into the
+  pillar; the pillar decides the keys of the chip window and the chat tools. Out of the plan:
+  `9b5e05e4` keeps the checkout path out of the doctor problem check. Baselines:
+  `graph_core_cross_edges` 629 → 563, `graph_cross_edges` 1203 → 1202,
+  `graph_decisions_outside_owner` 238 → 235, `graph_root_fan_out` 44 → 42,
+  `graph_public_model_fields` 139 → 137, `governance_exceptions` 87 → 85, `parent_doors` 26 → 24,
+  `model_changers` 1 → 0, `test_arrange` 1 → 0. Gates: none. The two fixup commits are folded into
+  the commits that they fix, so each commit passes fmt and the doc tests. What is left goes to
+  pass 3 (plan, S6). Critic reports: `/data0/tmp-s4/critic-s6-agent.md` and `-2.md`.
 
 ## Next
 
-C0–C7, K1, S3–S5 and the codenav part of S6 are done (see Part 2).
+C0–C7, K1, S3–S5, the codenav part of S6 and passes 1–2 of its agent part are done (see Part 2).
 
-1. S6: close the agent pillar, then the documents pillar, then the removal of the parts that the
-   compiler holds (D-S6-3).
+1. S6: pass 3 of the agent pillar (in work), then the documents pillar, then the removal of the
+   parts that the compiler holds (D-S6-3).
 2. P1 after S6, with S8 (the user's word of 2026-12-24): the platform crate
    `zendo-platform` with no dependency on a pillar; it restores the goal of 0 for
    `graph_platform_to_pillar`.
@@ -242,9 +255,9 @@ Planned for no step yet:
 - **The clipboard IO moved to the runtime** (C1).
 - **UX question:** the order of the three quits with a background process and a busy terminal.
 - **The decision of S4** (2026-12-24), auto-approved for the final review of the user: option 1.
-  The owner of the data decides, and the root passes messages; seams are rare. A module of
-  `seams/` exists only where one decision needs the data of two pillars: today seam 1 (`say`) and
-  seam 7 (`quit`). Principle 8 of the plan is rewritten to this rule.
+  The owner of the data decides, and the root passes messages; seams are rare. Principle 8 of the
+  plan is rewritten to this rule. Where one decision needs the data of two pillars, the decision
+  of S5 below applies.
 - **The decision of S5** (2026-12-24), auto-approved for the final review of the user: no module of
   `seams/`, also not for `say` and `quit`. Where one decision needs the data of two pillars, the
   nearest common parent, the root, decides (COMP-3), and the graph counts it. It replaces the seam
@@ -286,9 +299,12 @@ Planned for no step yet:
 - `move_as_title` should become a real message.
 - Under one look number, an older fact can arrive after a newer one; the next look heals it.
 - The perf slowdowns of step 5 (document-50-mb writes +34 %).
-- S5: two probe tests timed out at 30 s on the base and may be defects, not yet followed up: a
-  heading link in a new note of the note pane did not jump; a ctrl-click on a name in write mode,
-  after a new line above it, did not open the definition (`/data0/tmp-s4/s5/report.md`).
+- S5: the two probe tests that timed out at 30 s on the base are not defects: each probe had a
+  wrong setup. The heading link in a new note: the typed lines start on row 2 after `# ` and an
+  empty line (FLOAT-17), so the cursor on row 2 sat on the title; with the cursor on the link, on
+  row 4, the jump works. The ctrl-click after a new line: the mock language server answered only
+  at the old position (LSP-17); zendo sent the right position, and NAV-8 shows "no definition".
+  Evidence: `/data0/tmp-s4/probe-defects/0001-*.patch`.
 
 ## Reports to the user
 
