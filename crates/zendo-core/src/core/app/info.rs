@@ -212,10 +212,7 @@ pub fn rel(app: &App, p: &Path) -> String {
 /// agent session, for every file.
 pub fn key(app: &App) -> String {
     let s = app.state.session.min(SESSIONS - 1);
-    app.agent
-        .sides()
-        .shown(s)
-        .map_or_else(|| session_key(s), str::to_string)
+    app.agent.side_shown(s).unwrap_or_else(|| session_key(s))
 }
 
 /// What a question is about: the file on screen, a new note, or all notes. The float is

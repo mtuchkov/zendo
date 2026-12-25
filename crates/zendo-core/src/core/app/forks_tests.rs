@@ -44,24 +44,18 @@ fn a_fork_opens_only_at_the_answer_that_waits() {
     let at = times::now();
     step::update(&mut app, number_told(3, ticket + 1), at);
     assert!(
-        app.agent.sides().of(0).is_empty(),
+        app.agent.side_tabs(0).is_empty(),
         "an answer that no fork waits for opens none"
     );
     step::update(&mut app, number_told(3, ticket), at);
-    let forks: Vec<String> = app
-        .agent
-        .sides()
-        .of(0)
-        .iter()
-        .map(|x| x.key().to_string())
-        .collect();
+    let forks: Vec<String> = app.agent.side_tabs(0).into_iter().map(|x| x.key).collect();
     assert_eq!(
         forks,
         [fork_key(ids::fork(0, 3))],
         "the fork that waited opens with its number"
     );
     step::update(&mut app, number_told(4, ticket), at);
-    assert_eq!(app.agent.sides().of(0).len(), 1, "the answer goes on once");
+    assert_eq!(app.agent.side_tabs(0).len(), 1, "the answer goes on once");
 }
 
 /// The fork `0-1` of agent session 0 as a tab that shows; its key.
@@ -100,7 +94,7 @@ fn told(app: &mut App, told: Told) {
 fn a_fork_closes_only_at_the_look_that_waits() {
     let mut app = tests::app();
     let key = fork_tab(&mut app);
-    let open = |app: &App| app.agent.sides().of(0).len();
+    let open = |app: &App| app.agent.side_tabs(0).len();
     let (_, cmds) = step::run(&mut app, |app, cmds| close_fork(app, cmds, &key));
     let ticket = dirty_asked(&cmds)
         .unwrap_or_else(|| panic!("the close looks at the checkout first: {cmds:?}"));

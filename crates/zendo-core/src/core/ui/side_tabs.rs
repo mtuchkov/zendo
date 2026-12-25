@@ -16,8 +16,7 @@ const SPIN: [&str; 4] = ["·  ", "·· ", "···", " ··"];
 /// The second row shows: the active agent session has a side chat or a fork (ASIDE-5).
 pub(in crate::core) fn shows(app: &App) -> bool {
     !query::agent(app)
-        .sides()
-        .of(side_info::side_session(app))
+        .side_tabs(side_info::side_session(app))
         .is_empty()
 }
 
@@ -29,17 +28,14 @@ pub(in crate::core) fn tabs(app: &App, n: usize, now: app::At) -> Vec<(String, O
     let name = names::session_name(app, n)
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "thread".into());
-    let sides = query::agent(app).sides().of(n).iter().map(|s| {
-        let t = query::agent(app).threads().get(s.key());
+    let sides = query::agent(app).side_tabs(n).into_iter().map(|s| {
+        let t = query::agent(app).threads().get(&s.key);
         let busy = t
             .and_then(|t| t.busy)
             .map(|b| format!(" {}", SPIN[(now.since(b).as_millis() / 300) as usize % 4]))
             .unwrap_or_default();
-        let asks = if marked(app, s.key()) { "!" } else { "" };
-        (
-            format!(" {}{asks}{busy} ", s.label()),
-            Some(s.key().to_string()),
-        )
+        let asks = if marked(app, &s.key) { "!" } else { "" };
+        (format!(" {}{asks}{busy} ", s.label), Some(s.key))
     });
     iter::once((format!(" {name} "), None))
         .chain(sides)
@@ -58,10 +54,9 @@ fn marked(app: &App, key: &str) -> bool {
 pub(in crate::core) fn asks(app: &App, n: usize) -> bool {
     n < SESSIONS
         && query::agent(app)
-            .sides()
-            .of(n)
+            .side_tabs(n)
             .iter()
-            .any(|s| marked(app, s.key()))
+            .any(|s| marked(app, &s.key))
 }
 
 /// Shorten the texts of the tabs until they fit `room` columns, as the session buttons do: the
@@ -117,7 +112,7 @@ pub(in crate::core) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme,
     if !shows(app) || row.height == 0 {
         return;
     }
-    let shown = query::agent(app).sides().shown(n).map(str::to_string);
+    let shown = query::agent(app).side_shown(n);
     let mut x = row.x;
     for (text, key) in fit(tabs(app, n, fr.now()), row.width as usize) {
         let bg = tab_bg(

@@ -106,10 +106,9 @@ pub(in crate::core) fn first_save(app: &mut App, cmds: &mut Commands, new: bool,
 fn holding(app: &App, at: &Path) -> Vec<usize> {
     let tabs = |s: usize| {
         app.agent
-            .sides()
-            .of(s)
-            .iter()
-            .map(|side| side.input())
+            .side_tabs(s)
+            .into_iter()
+            .map(|side| side.input)
             .collect::<Vec<_>>()
     };
     let sessions = (0..SESSIONS).filter(|s| version::holds(app, *s, at));

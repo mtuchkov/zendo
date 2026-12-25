@@ -107,7 +107,7 @@ pub(super) fn close_side_key(app: &mut App, cmds: &mut Commands, key: &str) {
 /// thread without a session has nothing to fork, and the question goes back into the input. A fork
 /// waits for the end of the turn of the thread (FORK-13).
 pub(super) fn fork_side(app: &mut App, cmds: &mut Commands, key: String, out: Outgoing) {
-    let Some(s) = app.agent.sides().session_of(&key) else {
+    let Some(s) = app.agent.side_session(&key) else {
         return;
     };
     let parent = session_key(s);
@@ -165,7 +165,7 @@ pub(super) fn fork_side(app: &mut App, cmds: &mut Commands, key: String, out: Ou
 /// Fork the session of the thread of the tab `key`: a side chat read-only with the MCP servers of
 /// its thread, a fork with its own (ADR 0032, ADR 0033).
 pub(super) fn send_fork(app: &mut App, cmds: &mut Commands, key: &str) {
-    let Some(parent) = app.agent.sides().session_of(key).map(session_key) else {
+    let Some(parent) = app.agent.side_session(key).map(session_key) else {
         return;
     };
     let refork = sides_msg(app, cmds, SidesMsg::TakeRefork(key.to_string()))
@@ -277,7 +277,7 @@ pub(super) fn side_failed(app: &mut App, cmds: &mut Commands, key: &str) {
 /// The agent cannot fork at all: the tab closes, its questions go back into the input of the
 /// thread, and the thread says why (ASIDE-6).
 pub(super) fn side_refused(app: &mut App, cmds: &mut Commands, key: &str, text: String) {
-    let Some(thread) = app.agent.sides().session_of(key).map(session_key) else {
+    let Some(thread) = app.agent.side_session(key).map(session_key) else {
         return;
     };
     let sent = unsend_side(app, cmds, key);
@@ -317,10 +317,9 @@ pub(super) fn reopen_sides(app: &mut App, cmds: &mut Commands) {
     let keys: Vec<(String, bool)> = (0..SESSIONS)
         .flat_map(|s| {
             app.agent
-                .sides()
-                .of(s)
-                .iter()
-                .map(|x| (x.key().to_string(), x.fork().is_some()))
+                .side_tabs(s)
+                .into_iter()
+                .map(|x| (x.key, x.fork.is_some()))
                 .collect::<Vec<_>>()
         })
         .collect();

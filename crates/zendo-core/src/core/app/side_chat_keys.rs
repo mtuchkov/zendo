@@ -51,10 +51,9 @@ pub(in crate::core) fn may_start_thread(
 pub(in crate::core) fn close_children_of(app: &mut App, cmds: &mut Commands, s: usize) {
     let tabs: Vec<(String, Option<usize>)> = app
         .agent
-        .sides()
-        .of(s)
-        .iter()
-        .map(|x| (x.key().to_string(), x.fork()))
+        .side_tabs(s)
+        .into_iter()
+        .map(|x| (x.key, x.fork))
         .collect();
     for (key, fork) in tabs {
         match fork {
@@ -104,10 +103,10 @@ pub(in crate::core) fn step_tab(app: &mut App, cmds: &mut Commands, back: bool) 
 /// A tab shows: an action of the thread that it does not have says so (ASIDE-15). A fork goes on in
 /// a terminal of its own (FORK-20).
 pub(in crate::core) fn side_refuses(app: &mut App, action: &str) -> bool {
-    let Some(shown) = app.agent.sides().shown(side_session(app)) else {
+    let Some(shown) = app.agent.side_shown(side_session(app)) else {
         return false;
     };
-    let what = match (is_side(shown), action) {
+    let what = match (is_side(&shown), action) {
         (false, "handoff") => return false,
         (true, "handoff") => "a side chat stays in zendo: it has no terminal",
         (true, _) => "a side chat has no new thread: close it",
@@ -125,12 +124,7 @@ pub(in crate::core) fn show_tab(app: &mut App, cmds: &mut Commands) {
 
 /// Close the tab that shows; the thread shows again (ASIDE-4, ASIDE-19).
 pub(in crate::core) fn close_side(app: &mut App, cmds: &mut Commands) {
-    let Some(key) = app
-        .agent
-        .sides()
-        .shown(side_session(app))
-        .map(str::to_string)
-    else {
+    let Some(key) = app.agent.side_shown(side_session(app)) else {
         return;
     };
     close_tab(app, cmds, &key);

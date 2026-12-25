@@ -85,10 +85,9 @@ pub fn checkout_of(app: &App, id: usize) -> PathBuf {
 /// The zendo session ids of the open forks of agent session `s`.
 pub fn forks_of(app: &App, s: usize) -> Vec<usize> {
     app.agent
-        .sides()
-        .of(s)
-        .iter()
-        .filter_map(|x| x.fork())
+        .side_tabs(s)
+        .into_iter()
+        .filter_map(|x| x.fork)
         .collect()
 }
 
