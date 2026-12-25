@@ -88,8 +88,6 @@ pub use transcript::{Frozen, Thread, Threads};
 // What the unit tests of the root build and read of the model of the threads and of the
 // background, until they move into the group (step S6, items 5 and 8).
 #[cfg(test)]
-pub(in crate::core) use background::ran;
-#[cfg(test)]
 pub(in crate::core) use side_chats::FORK_ASK;
 #[cfg(test)]
 pub(in crate::core) use transcript::laid::{COUNT_BYTES, Work};

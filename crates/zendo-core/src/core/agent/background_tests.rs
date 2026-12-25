@@ -279,3 +279,11 @@ fn the_view_draws_the_line_of_a_thread() {
         }]
     );
 }
+
+// BG-1, BG-7: the time of a process, as a line says it.
+#[test]
+fn the_time_of_a_process_reads_short() {
+    use super::view::ran;
+    assert_eq!(ran(Duration::from_secs(40)), "40 s");
+    assert_eq!(ran(Duration::from_secs(14 * 60 + 5)), "14 min");
+}

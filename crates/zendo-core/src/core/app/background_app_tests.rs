@@ -1,16 +1,8 @@
 use super::{Duration, Item, SCAN_AFTER, Thread, exec_step, scan_wanted};
 use crate::core::agent::LogMsg;
-use crate::core::agent::ran;
 use crate::core::shared::ToolUse;
 use crate::core::shared::agent::ToolState;
 use zendo_test_support::testing;
-
-// BG-1, BG-7: the time of a process, as a line says it.
-#[test]
-fn the_time_of_a_process_reads_short() {
-    assert_eq!(ran(Duration::from_secs(40)), "40 s");
-    assert_eq!(ran(Duration::from_secs(14 * 60 + 5)), "14 min");
-}
 
 // BG-1: a command that a step runs now is not in the background; after the step it is.
 #[test]
