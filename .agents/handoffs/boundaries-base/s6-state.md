@@ -73,7 +73,7 @@ State after pass 12:
   - `Thread`, `Threads` and `lay`, through which the root reads the threads and lays the rows;
   - `has_no_job` and `auto_recaps`, facts that only tests read;
   - the reads of the agent group into the other groups (`Threads`, `Shown`, `BackgroundWork`,
-    `Conversation`), the grandchild messages of `wrap_tests`, and `agent/out.rs:5`, which names
+    `Conversation`), the grandchild messages of `wrap_tests`, and `agent/out.rs:4`, which names
     `app::Outgoing` of the root.
 
 State after pass 11 (before pass 12):

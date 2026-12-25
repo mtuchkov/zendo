@@ -348,7 +348,7 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
   root reads the threads and lays the rows (`core/root -> core/transcript`); the facts
   `has_no_job` and `auto_recaps`, which only tests read; the reads of the agent group into the
   other groups (`Threads`, `Shown`, `BackgroundWork`, `Conversation`); the grandchild messages
-  that the agent tests name (`wrap_tests`); `agent/out.rs:5`, which names `app::Outgoing` of the
+  that the agent tests name (`wrap_tests`); `agent/out.rs:4`, which names `app::Outgoing` of the
   root. Pass 12 is not yet reviewed by a critic.*
   *The groups of the agent (`pillars.md`): connection and background work landed in passes 6–7.
   Pass 8: the conversation holds the chat inputs, the session view that waits and the image
