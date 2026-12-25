@@ -41,10 +41,10 @@ pillar): engine, terminal, test driver, file layer.
 **The folder is the place**: no list names the pillar of a module; only the user adds a pillar
 folder.
 
-**The groups of Agent** (User, 2026-12-25): connection (`connection`: the link and the log) and
-background work (`background_work`: the jobs, the titles and the background processes), each a
-component in its own folder; the agent group routes between them and holds its other children
-itself.
+**The groups of Agent** (User, 2026-12-25): `connection` (link, log), `conversation` (threads,
+chat view, inputs, waiting view, images), `sessions` (terminals, tabs, names, board) and
+`background_work` (jobs, titles, processes), each a component in its own folder that names no
+sibling; `Agent` holds only them and the root (COMP-7).
 
 ## Terms
 

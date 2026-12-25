@@ -334,6 +334,8 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
   news of the link, the board, the chat inputs, the jobs, the recaps, the side chats and the
   terminals); the grouping of the pillar by domain (connection, conversation, sessions,
   background work); the facts that only tests read. Pass 6 is in work.*
+  *The groups of the agent (`pillars.md`): connection and background work landed in passes 6–7;
+  conversation and sessions are in work in pass 8.*
   Decisions of the user (the user's word of 2026-12-25):
   - Outside code names only pillar-level types, not the types of a child of the pillar.
   - The pillars are grouped by functional domain.
