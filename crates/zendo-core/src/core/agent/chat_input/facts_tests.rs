@@ -196,7 +196,7 @@ fn the_pane_tells_the_tools_and_the_chip_window() {
         msg: window::Msg::Tools(msg),
     };
     assert_eq!(p.tools_cursor(0), None);
-    p.update(tools(tools::Msg::Enter), times::now());
+    p.update(tools(tools::Msg::Enters { count: 1 }), times::now());
     assert_eq!(p.tools_cursor(0), Some(0));
     p.update(
         tools(tools::Msg::ToggleDoc {

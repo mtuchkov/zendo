@@ -37,7 +37,7 @@ fn the_cursor_moves_among_the_tools() {
         out: true,
     });
     assert_eq!(t.cursor(), None, "no move while the cursor is in the input");
-    t.update(Msg::Enter);
+    t.update(Msg::Enters { count: 3 });
     assert_eq!(t.cursor(), Some(0));
     t.update(Msg::Step {
         by: 5,
@@ -57,7 +57,7 @@ fn the_cursor_moves_among_the_tools() {
         out: true,
     });
     assert_eq!(t.cursor(), None, "up on the top tool: back to the input");
-    t.update(Msg::Enter);
+    t.update(Msg::Enters { count: 3 });
     t.update(Msg::Leave);
     assert_eq!(t.cursor(), None);
 }

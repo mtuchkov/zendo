@@ -103,7 +103,7 @@ fn the_group_tells_the_suggestions_the_tools_and_the_window() {
     assert!(g.slash_open(0) && !g.at_open(0));
     assert_eq!(g.pick_rows(0), 1);
     let tools = |msg| Msg::window(0, window::Msg::Tools(msg));
-    g.update(tools(tools::Msg::Enter), times::now());
+    g.update(tools(tools::Msg::Enters { count: 1 }), times::now());
     g.update(
         tools(tools::Msg::ToggleDoc { id: "a.md".into() }),
         times::now(),

@@ -179,15 +179,25 @@ fn the_jobs_route_the_reviews_and_the_metadata() {
     assert!(
         matches!(&j.update(Msg::Meta(meta::Msg::Next), now)[..], [Out::MetaAsk(rel)] if rel == "b.md")
     );
-    let done = meta::Msg::Done {
+    // The job of the file runs, and its answer waits for the text of the file now.
+    let start = Msg::MetaStart {
         rel: "b.md".into(),
-        meta: meta::Meta {
-            title: true,
-            front: false,
-        },
-        now: "text\n".into(),
-        answer: "TITLE: Bee\n".into(),
-        failed: None,
+        text: Some("text\n".into()),
+        note: true,
+    };
+    let asked = j.update(start, now);
+    let [Out::Prompt { key, .. }] = &asked[..] else {
+        panic!("{asked:?}")
+    };
+    j.update(Msg::Text("TITLE: Bee\n".into()), now);
+    let ended = j.update(Msg::Ended(key.clone()), now);
+    assert!(
+        matches!(&ended[..], [Out::Ended { .. }, Out::MetaAnswered { rel }] if rel == "b.md"),
+        "{ended:?}"
+    );
+    let done = meta::Msg::Now {
+        rel: "b.md".into(),
+        now: Some("text\n".into()),
     };
     let write = j.update(Msg::Meta(done), now);
     assert!(

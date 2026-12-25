@@ -68,24 +68,31 @@ fn a_file_waits_once_and_takes_the_answer() {
         },
         "a note gets no front matter"
     );
-    let done = |answer: &str, failed: Option<&str>| Msg::Done {
-        rel: "a.md".into(),
-        meta,
-        now: "Text\n".into(),
-        answer: answer.into(),
-        failed: failed.map(str::to_string),
+    // The answer waits for the text of the file now, which the root gives (NOTE-23).
+    let mut done = |answer: &str, failed: Option<&str>| {
+        let answered = m.update(Msg::Answered {
+            rel: "a.md".into(),
+            meta,
+            answer: answer.into(),
+            failed: failed.map(str::to_string),
+        });
+        assert_eq!(answered, [Out::Text("a.md".into())]);
+        m.update(Msg::Now {
+            rel: "a.md".into(),
+            now: Some("Text\n".into()),
+        })
     };
     assert_eq!(
-        m.update(done("TITLE: Limits", None)),
+        done("TITLE: Limits", None),
         [Out::Write {
             rel: "a.md".into(),
             text: "# Limits\n\nText\n".into(),
             what: "a title"
         }]
     );
-    assert_eq!(m.update(done("I cannot.", None)), []);
+    assert_eq!(done("I cannot.", None), []);
     assert_eq!(
-        m.update(done("", Some("down\nmore"))),
+        done("", Some("down\nmore")),
         [Out::Flash("no title from the agent: down".into())]
     );
 }

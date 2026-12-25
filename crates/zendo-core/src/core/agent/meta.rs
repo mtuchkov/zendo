@@ -36,15 +36,6 @@ pub enum Msg {
     Want { rel: String, lacks: bool },
     /// The agent can take the next file that waits.
     Next,
-    /// The turn for `rel` ended with `answer`, or failed with `failed`; `now` is the text of the
-    /// file now, and `meta` what it lacked.
-    Done {
-        rel: String,
-        meta: Meta,
-        now: String,
-        answer: String,
-        failed: Option<String>,
-    },
     /// The turn for `rel`, which lacked `meta`, ended with `answer`, or failed with `failed`: the
     /// answer waits for the text of the file now.
     Answered {
@@ -87,13 +78,6 @@ impl Metadata {
                 vec![Out::Waits]
             }
             Msg::Next => self.waiting.pop_front().map(Out::Ask).into_iter().collect(),
-            Msg::Done {
-                rel,
-                meta,
-                now,
-                answer,
-                failed,
-            } => done(rel, meta, &now, &answer, failed).into_iter().collect(),
             Msg::Answered {
                 rel,
                 meta,

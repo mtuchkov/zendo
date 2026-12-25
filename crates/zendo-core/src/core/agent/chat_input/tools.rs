@@ -15,8 +15,6 @@ pub struct Tools {
 /// A message of the chat tools.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Msg {
-    /// `down` on the last row of the input: the cursor goes to the first tool (TOOLS-6).
-    Enter,
     /// The cursor goes back into the chat input (TOOLS-8, TOOLS-11).
     Leave,
     /// Move the cursor by `by` tools of `count`; above the top tool it goes back into the input
@@ -63,7 +61,6 @@ impl Tools {
 
     pub fn update(&mut self, msg: Msg) {
         match msg {
-            Msg::Enter => self.cursor = Some(0),
             Msg::Leave => self.cursor = None,
             Msg::Step { by, count, out } => {
                 self.cursor = self.cursor.and_then(|at| step(at, by, count, out))
