@@ -77,3 +77,7 @@ impl Threads {
 fn moves_of(threads: &Threads, key: &str) -> Option<u64> {
     threads.get(key).map(|t| t.laid().moves())
 }
+
+#[cfg(test)]
+#[path = "rounds_tests.rs"]
+mod tests;

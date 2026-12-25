@@ -5,12 +5,12 @@ use super::probe::{agent_text, chat_app, long_app};
 use super::{
     App, Item, Line, Theme, agent_blocks, panel_tail, question_of, thread_after, user_lines_chips,
 };
+use crate::core::agent::support;
 use crate::core::agent::transcript::Choice;
 use crate::core::agent::transcript::Msg;
 use crate::core::agent::transcript::Shown;
 use crate::core::agent::transcript::lay::questions;
 use crate::core::agent::transcript::lay::steps::{shown_time, tool_rows};
-use crate::core::agent::transcript::update as transcript_update;
 use crate::core::app::new::tests::agent_in;
 use crate::core::app::query;
 use crate::core::app::{At, Outgoing, ToolUse, after, events, info, step};
@@ -107,8 +107,8 @@ pub(super) fn reference_from(app: &App, t: &Theme, w: usize, now: At, from: usiz
 /// laid, in the colors of `t`, with the time of a run at `now`, and the rows after them.
 pub(super) fn model_rows(app: &mut App, t: &Theme, w: usize, now: At) -> Rows {
     let k = key(app);
-    transcript_update(
-        &mut agent_in(app).threads,
+    support::transcript(
+        agent_in(app),
         Msg::Fit {
             key: k.clone(),
             width: w,
@@ -120,8 +120,8 @@ pub(super) fn model_rows(app: &mut App, t: &Theme, w: usize, now: At) -> Rows {
         .get(&k)
         .is_some_and(|th| th.laid().counts_left())
     {
-        transcript_update(
-            &mut agent_in(app).threads,
+        support::transcript(
+            agent_in(app),
             Msg::Fit {
                 key: k.clone(),
                 width: w,
@@ -129,8 +129,8 @@ pub(super) fn model_rows(app: &mut App, t: &Theme, w: usize, now: At) -> Rows {
             now,
         );
     }
-    transcript_update(
-        &mut agent_in(app).threads,
+    support::transcript(
+        agent_in(app),
         Msg::Settle {
             key: k.clone(),
             rows: 0..usize::MAX,
@@ -186,8 +186,8 @@ fn a_running_step_shows_the_time_of_now() {
         state: ToolState::Running,
         ..Default::default()
     };
-    transcript_update(
-        &mut agent_in(&mut app).threads,
+    support::transcript(
+        agent_in(&mut app),
         Msg::Tool {
             key: k.clone(),
             tool,
@@ -214,8 +214,8 @@ fn a_running_step_shows_the_time_of_now() {
         (Some("shell · 0 s"), Some("shell · 4 s"))
     );
     assert_eq!(th.laid().work(), work, "a read lays nothing");
-    transcript_update(
-        &mut agent_in(&mut app).threads,
+    support::transcript(
+        agent_in(&mut app),
         Msg::Session {
             key: k.clone(),
             id: "s".into(),
@@ -241,8 +241,8 @@ fn two_apps_keep_their_own_rows() {
     let (mut a, at) = long_app(12);
     let (mut b, _) = chat_app();
     let k = key(&b);
-    transcript_update(
-        &mut agent_in(&mut b).threads,
+    support::transcript(
+        agent_in(&mut b),
         Msg::Text {
             key: k,
             text: "other text".into(),
@@ -274,21 +274,17 @@ fn a_new_thread_of_a_key_shows_its_own_rows() {
         key: k.clone(),
         text: text.into(),
     };
-    transcript_update(
-        &mut agent_in(&mut app).threads,
-        text("the first thread"),
-        at,
-    );
+    support::transcript(agent_in(&mut app), text("the first thread"), at);
     model_rows(&mut app, &t, 80, at);
-    transcript_update(
-        &mut agent_in(&mut app).threads,
+    support::transcript(
+        agent_in(&mut app),
         Msg::Fresh {
             key: k.clone(),
             keep_queue: false,
         },
         at,
     );
-    transcript_update(&mut agent_in(&mut app).threads, text("the new thread"), at);
+    support::transcript(agent_in(&mut app), text("the new thread"), at);
     let rows = model_rows(&mut app, &t, 80, at);
     assert_same(&rows, &reference(&app, &t, 80, at), "the new thread");
     assert!(
@@ -305,8 +301,8 @@ fn an_event_of_the_agent_leaves_the_rows_of_a_transcript_with_the_keys() {
     use crate::keys::KeyCode;
     let (mut app, at) = long_app(12);
     let k = key(&app);
-    transcript_update(
-        &mut agent_in(&mut app).threads,
+    support::transcript(
+        agent_in(&mut app),
         Msg::Item {
             key: k.clone(),
             item: Item::Agent("Run:\n\n```sh\nls -la\n```\n\nDone.".into()),
@@ -369,8 +365,8 @@ fn an_event_of_the_agent_leaves_the_rows_of_a_transcript_with_the_keys() {
 fn the_tail_is_the_end_of_the_rows() {
     let (mut app, at) = long_app(40);
     let k = key(&app);
-    transcript_update(
-        &mut agent_in(&mut app).threads,
+    support::transcript(
+        agent_in(&mut app),
         Msg::Send {
             key: k.clone(),
             out: Outgoing {
@@ -410,8 +406,8 @@ fn a_stamp_older_than_the_log_shows_an_early_change() {
     let (mut app, at) = long_app(40);
     let (t, k) = (theme(), key(&app));
     model_rows(&mut app, &t, 90, at);
-    transcript_update(
-        &mut agent_in(&mut app).threads,
+    support::transcript(
+        agent_in(&mut app),
         Msg::Step {
             key: k.clone(),
             item: 1,
@@ -420,8 +416,8 @@ fn a_stamp_older_than_the_log_shows_an_early_change() {
         at,
     );
     for i in 0..CHANGES + 76 {
-        transcript_update(
-            &mut agent_in(&mut app).threads,
+        support::transcript(
+            agent_in(&mut app),
             Msg::Item {
                 key: k.clone(),
                 item: Item::Info(format!("note {i}")),
@@ -443,16 +439,16 @@ fn a_message_with_front_matter_has_the_rows_of_its_layout() {
     let (mut app, at) = chat_app();
     let k = key(&app);
     let text = "---\n¯\\_(ツ)_/¯ 2026-11-18 - longerwordthatwraps ¯\\_(ツ)_/¯ 2026-11-18 quoted `code` note: longerwordthatwraps a.b.c ¯\\_(ツ)_/¯ 'single' longerwordthatwraps status: (a)\n---\nText after.";
-    transcript_update(
-        &mut agent_in(&mut app).threads,
+    support::transcript(
+        agent_in(&mut app),
         Msg::Item {
             key: k.clone(),
             item: Item::Agent(text.into()),
         },
         at,
     );
-    transcript_update(
-        &mut agent_in(&mut app).threads,
+    support::transcript(
+        agent_in(&mut app),
         Msg::Item {
             key: k.clone(),
             item: Item::Info("the last item".into()),
@@ -478,8 +474,8 @@ fn a_message_with_front_matter_has_the_rows_of_its_layout() {
 fn update_lays_the_window_before_the_draw() {
     let (mut app, at) = chat_app();
     let k = key(&app);
-    let th = agent_in(&mut app).threads.entry_in_test(&k);
-    (0..300).for_each(|i| th.push(Item::Agent(agent_text(i)), at.instant));
+    let items = (0..300).map(|i| Item::Agent(agent_text(i)));
+    support::items(agent_in(&mut app), &k, items, at);
     let mut term = test_terminal(160, 48);
     for code in [
         keys::KeyCode::Char('x'),
@@ -529,8 +525,8 @@ fn the_status_line_of_a_long_turn_walks_no_items() {
         n: 0,
         fresh: false,
     };
-    transcript_update(
-        &mut agent_in(&mut app).threads,
+    support::transcript(
+        agent_in(&mut app),
         Msg::Send {
             key: k.clone(),
             out,
@@ -545,23 +541,16 @@ fn the_status_line_of_a_long_turn_walks_no_items() {
         state: ToolState::Running,
         ..Default::default()
     };
-    transcript_update(
-        &mut agent_in(&mut app).threads,
-        Msg::Tool { key: k, tool },
-        at,
-    );
+    support::transcript(agent_in(&mut app), Msg::Tool { key: k, tool }, at);
     let k = key(&app);
-    let th = agent_in(&mut app).threads.entry_in_test(&k);
-    (0..2000).for_each(|i| {
-        th.push(
-            if i % 2 == 0 {
-                super::probe::tools(i, at.instant)
-            } else {
-                Item::Agent(format!("a{i}"))
-            },
-            at.instant,
-        )
+    let items = (0..2000).map(|i| {
+        if i % 2 == 0 {
+            super::probe::tools(i, at.instant)
+        } else {
+            Item::Agent(format!("a{i}"))
+        }
     });
+    support::items(agent_in(&mut app), &k, items, at);
     let t = theme();
     let walked = items::items_walked();
     let rows = thread_after(&app, editor::Pass::Front, &t, 100, at);
@@ -594,8 +583,8 @@ fn the_status_line_names_the_last_step_that_runs() {
         n: 0,
         fresh: false,
     };
-    transcript_update(
-        &mut agent_in(&mut app).threads,
+    support::transcript(
+        agent_in(&mut app),
         Msg::Send {
             key: k.clone(),
             out,
@@ -613,13 +602,13 @@ fn the_status_line_names_the_last_step_that_runs() {
             ..Default::default()
         },
     };
-    transcript_update(
-        &mut agent_in(&mut app).threads,
+    support::transcript(
+        agent_in(&mut app),
         tool("1", "Read a.md", ToolState::Running),
         at,
     );
-    transcript_update(
-        &mut agent_in(&mut app).threads,
+    support::transcript(
+        agent_in(&mut app),
         tool("2", "Read b.md", ToolState::Running),
         at,
     );
@@ -635,11 +624,7 @@ fn the_status_line_names_the_last_step_that_runs() {
         "the last step that runs: {}",
         status(&app)
     );
-    transcript_update(
-        &mut agent_in(&mut app).threads,
-        tool("2", "", ToolState::Done),
-        at,
-    );
+    support::transcript(agent_in(&mut app), tool("2", "", ToolState::Done), at);
     assert!(
         status(&app).contains("reading Read a.md"),
         "the step before it: {}",
