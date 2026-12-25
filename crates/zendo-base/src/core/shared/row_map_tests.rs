@@ -1,6 +1,6 @@
 //! The map between the rows of the read view and the source lines, with no model (NOTE-28).
-use super::{LineRows, Texts};
 use super::{shown_to_source_in, source_to_shown_in};
+use crate::core::shared::row_texts::{LineRows, Texts};
 use crate::core::shared::theme;
 use crate::text::markdown::{Annotation, Kept, Mark};
 use crate::text::{code, markdown};

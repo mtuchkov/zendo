@@ -92,7 +92,6 @@ digraph app_top {
   "core/agent" -> "core/board_link" [label="10"];
   "core/agent" -> "core/chat_input" [label="6"];
   "core/agent" -> "core/composer" [label="8"];
-  "core/agent" -> "core/editor" [label="1"];
   "core/agent" -> "core/hold" [label="5"];
   "core/agent" -> "core/images" [label="7"];
   "core/agent" -> "core/jobs" [label="11"];
@@ -101,7 +100,7 @@ digraph app_top {
   "core/agent" -> "core/names" [label="7"];
   "core/agent" -> "core/recaps" [label="2"];
   "core/agent" -> "core/reviews" [label="1"];
-  "core/agent" -> "core/shared" [label="55"];
+  "core/agent" -> "core/shared" [label="56"];
   "core/agent" -> "core/side_chats" [label="9"];
   "core/agent" -> "core/terms_io" [label="7"];
   "core/agent" -> "core/titles" [label="6"];
@@ -139,8 +138,8 @@ digraph app_top {
   "core/docs" -> "core/writes" [label="18"];
   "core/docs" -> "keys" [label="1"];
   "core/docs" -> "text" [label="13"];
-  "core/editor" -> "core/shared" [label="34"];
-  "core/editor" -> "text" [label="63"];
+  "core/editor" -> "core/shared" [label="43"];
+  "core/editor" -> "text" [label="61"];
   "core/find" -> "core/shared" [label="34"];
   "core/find" -> "keys" [label="1"];
   "core/find" -> "text" [label="11"];
@@ -227,7 +226,7 @@ digraph app_top {
   "core/root" -> "responsiveness" [label="5"];
   "core/root" -> "text" [label="109"];
   "core/shared" -> "keys" [label="3"];
-  "core/shared" -> "text" [label="30"];
+  "core/shared" -> "text" [label="32"];
   "core/side_chats" -> "core/shared" [label="9"];
   "core/side_chats" -> "text" [label="3"];
   "core/tabs" -> "core/shared" [label="13"];

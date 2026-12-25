@@ -2,7 +2,7 @@
 //! the pane shows, the pinned thread, and the cursor of the transcript (PANES-15, PANES-46). Only a
 //! message changes the view (COMP-11).
 use super::Agent;
-use crate::core::docs::editor;
+use crate::core::shared::row_map;
 use std::time::Instant;
 
 impl Agent {
@@ -58,7 +58,7 @@ impl Agent {
     /// with the char of the cursor in it (LINK-1, ADR 0031); none without a row there.
     pub fn link_texts(&self) -> Option<Vec<(String, usize)>> {
         self.view
-            .link_texts(&self.threads, editor::shown_to_source_in)
+            .link_texts(&self.threads, row_map::shown_to_source_in)
     }
 
     /// The time of the next row of the scroll of the transcript to the end at `now` (PANES-65).
