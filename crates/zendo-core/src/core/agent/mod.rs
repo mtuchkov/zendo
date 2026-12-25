@@ -46,8 +46,6 @@ pub use conversation::CONTINUE;
 pub use out::Out;
 pub use settle::Settle;
 pub use start::Start;
-// The reviews that the root reads.
-pub use background_work::reviews::{Review, Reviews};
 // The messages of the children, which the root still builds: the constructors of `Msg` replace
 // them one by one (COMP-5, step S6).
 pub use conversation::{ComposerMsg, EditMsg};

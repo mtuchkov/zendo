@@ -215,9 +215,7 @@ fn auto_recap_false_or_an_error_turns_the_idle_recaps_off() {
         )
         .0
         .agent
-        .jobs()
-        .recap_at(now.instant)
-        .is_some()
+        .auto_recaps()
     };
     assert!(on(Config::default(), Settings::default()), "on by default");
     assert!(on(

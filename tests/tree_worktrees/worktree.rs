@@ -476,10 +476,7 @@ async fn the_worktree_recap_refreshes_every_10_minutes_when_it_changed() {
         next.saturating_duration_since(query::now(&a).instant)
     );
     tick(&mut a, next - Duration::from_secs(5 * 60));
-    assert!(
-        query::agent(&a).jobs().has_no_job(),
-        "no recap at 5 minutes"
-    );
+    assert!(query::agent(&a).has_no_job(), "no recap at 5 minutes");
     tick(&mut a, next);
     until(&mut a, "a new recap", |a| {
         recap(a).is_some_and(|(_, h)| h != first)
@@ -490,10 +487,7 @@ async fn the_worktree_recap_refreshes_every_10_minutes_when_it_changed() {
     // No change: no recap.
     let next = due(&a).expect("the next check");
     tick(&mut a, next);
-    assert!(
-        query::agent(&a).jobs().has_no_job(),
-        "no recap without a change"
-    );
+    assert!(query::agent(&a).has_no_job(), "no recap without a change");
     assert!(
         query::agent(&a)
             .threads()

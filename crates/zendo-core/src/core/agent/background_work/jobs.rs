@@ -4,7 +4,7 @@
 //! metadata. The parent asks the agent and does what an answer brings (COMP-7).
 use crate::core::agent::background_work::meta::{self, Metadata};
 use crate::core::agent::background_work::recaps::{self, Recaps};
-use crate::core::agent::background_work::reviews::{self, Reviews};
+use crate::core::agent::background_work::reviews::{self, Review, Reviews};
 pub use crate::core::shared::agent::{JobsCmd as Cmd, JobsOut as Out};
 use crate::core::shared::{At, RECAP_PREFIX};
 use chrono::{DateTime, Local};
@@ -271,9 +271,20 @@ impl Jobs {
         self.recaps.auto_at(now)
     }
 
-    /// The reviews: the ones that wait, and the one on the screen.
-    pub fn reviews(&self) -> &Reviews {
-        &self.reviews
+    /// The agent reads the file `rel` for its review: the review waits for the agent, or its job
+    /// runs (WORK-13).
+    pub fn reads_for_review(&self, rel: &str) -> bool {
+        self.job().is_some_and(|j| j.review && j.rel == rel) || self.reviews.waits(rel)
+    }
+
+    /// The review of the file `rel`, while it shows (WORK-13).
+    pub fn review_of(&self, rel: &str) -> Option<&Review> {
+        self.reviews.shown().as_ref().filter(|r| r.rel == rel)
+    }
+
+    /// The automatic recaps are on (WORK-18, WORK-19).
+    pub fn auto_recaps(&self) -> bool {
+        self.recaps.auto_on()
     }
 
     /// Whether the markdown text `text` lacks a title, or front matter but in a note (`note`)

@@ -14,6 +14,7 @@ pub(in crate::core::agent) mod titles;
 
 pub use msgs::Processes;
 
+use crate::core::shared::agent::Review;
 use crate::core::shared::{At, LogFailure, TitleJob};
 use background::Background;
 use chrono::{DateTime, Local};
@@ -221,9 +222,19 @@ impl BackgroundWork {
         self.background.draw(f, area, style, key, now)
     }
 
-    /// The job of the agent in the background, and what waits for it.
-    pub(in crate::core::agent) fn jobs(&self) -> &Jobs {
-        &self.jobs
+    /// The agent reads the file `rel` for its review: the review waits, or its job runs (WORK-13).
+    pub(in crate::core::agent) fn reads_for_review(&self, rel: &str) -> bool {
+        self.jobs.reads_for_review(rel)
+    }
+
+    /// The review of the file `rel`, while it shows (WORK-13).
+    pub(in crate::core::agent) fn review_of(&self, rel: &str) -> Option<&Review> {
+        self.jobs.review_of(rel)
+    }
+
+    /// The automatic recaps are on (WORK-18, WORK-19).
+    pub(in crate::core::agent) fn auto_recaps(&self) -> bool {
+        self.jobs.auto_recaps()
     }
 
     /// A closed float waits for its title, or a question for one waits (FLOAT-19).

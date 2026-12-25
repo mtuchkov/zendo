@@ -12,6 +12,7 @@ mod keys;
 mod name_prompt;
 mod names_out;
 mod questions;
+mod review;
 mod side_out;
 mod tab;
 mod tool;
@@ -29,6 +30,7 @@ pub use keys::{
 pub use name_prompt::name_prompt;
 pub use names_out::NamesOut;
 pub use questions::{Pick, Question};
+pub use review::Review;
 pub use side_out::SideOut;
 pub use tab::{MOST_TABS, TAB_CONFIRM, Tab};
 pub use tool::{ToolInfo, ToolState};

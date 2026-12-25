@@ -95,16 +95,15 @@ digraph app_top {
   "core/agent" -> "core/composer" [label="2"];
   "core/agent" -> "core/connection" [label="12"];
   "core/agent" -> "core/conversation" [label="10"];
-  "core/agent" -> "core/jobs" [label="1"];
   "core/agent" -> "core/sessions" [label="5"];
-  "core/agent" -> "core/shared" [label="96"];
+  "core/agent" -> "core/shared" [label="97"];
   "core/agent" -> "core/transcript" [label="2"];
   "core/agent" -> "keys" [label="1"];
   "core/agent_log" -> "core/shared" [label="2"];
   "core/background" -> "core/shared" [label="6"];
   "core/background_work" -> "core/background" [label="5"];
   "core/background_work" -> "core/jobs" [label="5"];
-  "core/background_work" -> "core/shared" [label="11"];
+  "core/background_work" -> "core/shared" [label="12"];
   "core/background_work" -> "core/titles" [label="3"];
   "core/base_pick" -> "core/shared" [label="3"];
   "core/base_pick" -> "keys" [label="4"];
@@ -159,7 +158,7 @@ digraph app_top {
   "core/jobs" -> "core/meta" [label="6"];
   "core/jobs" -> "core/recaps" [label="6"];
   "core/jobs" -> "core/reviews" [label="5"];
-  "core/jobs" -> "core/shared" [label="7"];
+  "core/jobs" -> "core/shared" [label="8"];
   "core/jobs" -> "text" [label="1"];
   "core/key_seq" -> "keys" [label="13"];
   "core/large" -> "core/shared" [label="26"];
@@ -190,7 +189,7 @@ digraph app_top {
   "core/recaps" -> "core/shared" [label="3"];
   "core/rekey" -> "core/shared" [label="4"];
   "core/rekey" -> "keys" [label="25"];
-  "core/reviews" -> "core/shared" [label="1"];
+  "core/reviews" -> "core/shared" [label="2"];
   "core/root" -> "core/agent" [label="145"];
   "core/root" -> "core/base_pick" [label="11"];
   "core/root" -> "core/codenav" [label="21"];
@@ -203,7 +202,6 @@ digraph app_top {
   "core/root" -> "core/find" [label="12"];
   "core/root" -> "core/help" [label="6"];
   "core/root" -> "core/hold" [label="1"];
-  "core/root" -> "core/jobs" [label="2"];
   "core/root" -> "core/key_seq" [label="6"];
   "core/root" -> "core/large" [label="2"];
   "core/root" -> "core/library" [label="48"];
@@ -213,8 +211,7 @@ digraph app_top {
   "core/root" -> "core/media" [label="17"];
   "core/root" -> "core/pointer" [label="21"];
   "core/root" -> "core/rekey" [label="21"];
-  "core/root" -> "core/reviews" [label="3"];
-  "core/root" -> "core/shared" [label="556"];
+  "core/root" -> "core/shared" [label="557"];
   "core/root" -> "core/side" [label="9"];
   "core/root" -> "core/status" [label="12"];
   "core/root" -> "core/syntax_ask" [label="8"];

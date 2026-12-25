@@ -1,9 +1,9 @@
 //! The review on request in the app: the parent saves the file, starts the agent and sends the
 //! prompt of the reviews component (COMP-3, COMP-7).
 use super::App;
-pub use crate::core::agent::{Review, Reviews};
 use crate::core::app::{Commands, events, files_apply, info};
 use crate::core::docs::editor;
+use crate::core::shared::agent::Review;
 use crate::core::{agent, app, docs};
 use crate::keys::Pane;
 use std::path::PathBuf;
@@ -43,12 +43,7 @@ pub(in crate::core) fn review_now(app: &mut App, cmds: &mut Commands) {
 
 /// The review of a file, while it is the open file.
 pub fn review_of<'a>(app: &'a App, rel: &str) -> Option<&'a Review> {
-    app.agent
-        .jobs()
-        .reviews()
-        .shown()
-        .as_ref()
-        .filter(|r| r.rel == rel)
+    app.agent.review_of(rel)
 }
 
 /// The user opened another file: the review goes.
