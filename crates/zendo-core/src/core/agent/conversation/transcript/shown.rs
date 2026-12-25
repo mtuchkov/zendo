@@ -7,10 +7,10 @@
 //! The steps of `update` that read rows out of the window lay such an item for the read alone.
 //! The rows after the items keep places for what changes with the time or the keymap, which a read
 //! fills at its time and, when it has one, from the keymap (VIEW-8, KEYMAP-11).
-use crate::core::agent::transcript::laid::{Laid, RowPlace};
-use crate::core::agent::transcript::lay::after::fill;
-use crate::core::agent::transcript::lay::steps::shown_time;
-use crate::core::agent::transcript::lay::{ItemInks, chat_doc, item_inked};
+use crate::core::agent::conversation::transcript::laid::{Laid, RowPlace};
+use crate::core::agent::conversation::transcript::lay::after::fill;
+use crate::core::agent::conversation::transcript::lay::steps::shown_time;
+use crate::core::agent::conversation::transcript::lay::{ItemInks, chat_doc, item_inked};
 use crate::core::shared::ink::Rows;
 use crate::core::shared::{At, Item, Items};
 use crate::text::decor::{Ask, Decor};

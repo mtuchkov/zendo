@@ -32,8 +32,6 @@ mod tab_reads;
 mod terms;
 pub(in crate::core::agent) mod terms_io;
 mod thread_msgs;
-pub(in crate::core::agent) mod transcript;
-mod view;
 mod view_draw;
 mod view_msgs;
 mod view_reads;
@@ -74,13 +72,15 @@ pub use side_chats::{CONFIRM as TAB_CONFIRM, MOST as MOST_TABS};
 pub use conversation::chat_input::AT_ROWS;
 pub use conversation::chat_input::composer::shown_chip;
 // The threads, which the root reads (step S6).
-pub use transcript::{Thread, Threads};
+pub use conversation::transcript::{Thread, Threads};
 
 /// The rows of a thread for the view of the root: the rows after its items, the time of a step,
 /// the chips of a message and the rows of a question (VIEW-1, MODEL-7).
 pub mod lay {
-    pub(in crate::core) use super::transcript::lay::after::{quiet_at, room_ends_at, spin};
-    pub(in crate::core) use super::transcript::lay::chips::chip_inks;
+    pub(in crate::core) use super::conversation::transcript::lay::after::{
+        quiet_at, room_ends_at, spin,
+    };
+    pub(in crate::core) use super::conversation::transcript::lay::chips::chip_inks;
 }
 
 use crate::core::shared::At;
@@ -92,20 +92,15 @@ use conversation::Conversation;
 use side_chats::SideChats;
 use std::path::PathBuf;
 use terms_io::Terminals;
-use transcript::{ChatView, ViewMsg};
 
 /// The models of the agent group.
 #[derive(Default)]
 pub struct Agent {
     /// The connection: the link to the agent and its light model, and the log of the agent.
     connection: Connection,
-    /// The conversation: the chat inputs, the session view that waits and the names of pasted
-    /// images.
+    /// The conversation: the chat threads, the view of the chat pane, the chat inputs, the session
+    /// view that waits and the names of pasted images.
     conversation: Conversation,
-    /// The chat threads: their items, turns and queues.
-    threads: Threads,
-    /// The view of the chat pane: shown, the pinned thread, the transcript cursor, the scroll.
-    view: ChatView,
     /// The Claude Code sessions of the agent sessions, in terminals that zendo owns.
     cli: Terminals,
     /// The message board between the sessions (BOARD, ADR 0021); none without a folder.
@@ -127,15 +122,13 @@ pub struct Agent {
 pub enum Msg {
     /// A message of the connection: the link to the agent and the log of the agent.
     Connection(connection::Msg),
-    /// A message of the conversation: the chat inputs, the session view that waits and the names
-    /// of images.
+    /// A message of the conversation: the threads, the view, the chat inputs, the session view that
+    /// waits and the names of images.
     Conversation(conversation::Msg),
-    Transcript(transcript::Msg),
     Board(board_link::Msg),
     /// A message of the terminals: the programs in them, and the choice of the terminal that shows.
     Terms(terms_io::Msg),
     Names(names::Msg),
-    View(ViewMsg),
     /// A message of the background work: the jobs, the titles and the background processes.
     Work(background_work::Msg),
     Sides(side_chats::Msg),
@@ -217,12 +210,6 @@ impl Agent {
                 .update(msg, at)
                 .into_iter()
                 .for_each(|o| said::conversation_said(self, o, at, out)),
-            Msg::Transcript(msg) => {
-                view::before_event(&mut self.view, &self.threads, &msg);
-                transcript::rounds::update(&self.view, &mut self.threads, msg, at)
-                    .into_iter()
-                    .for_each(|o| lift::transcript_said(self, o, at, out));
-            }
             Msg::Settle(s) => settle::settle(self, s, at, out),
             Msg::Board(msg) => out.extend(
                 self.board
@@ -232,12 +219,6 @@ impl Agent {
             ),
             Msg::Names(msg) if asks::name_waits(&self.connection, &msg) => {}
             Msg::Names(msg) => out.extend(self.names.update(msg).into_iter().map(Out::Names)),
-            Msg::View(msg) => {
-                let (said, told) = view::view_msg(&mut self.view, &mut self.threads, msg, at);
-                told.into_iter()
-                    .for_each(|o| lift::transcript_said(self, o, at, out));
-                out.extend(said.into_iter().filter_map(out::view_said));
-            }
             Msg::Work(msg) => self.work_msg(msg, at, out),
             Msg::Sides(msg) => lift::sides_msg(self, msg, at, out),
             // The root takes the messages of Claude Code and the ends in their order: a new Claude

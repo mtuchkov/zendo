@@ -2,7 +2,7 @@
 //! and the selection keys of read mode work on the rows of the thread, which the model of the
 //! thread holds and each read gets (MODEL-7); `y` copies, and `a` adds the text to the chat input
 //! as a chip of its own color.
-use crate::core::agent::transcript::shown::{Local, Shown};
+use crate::core::agent::conversation::transcript::shown::{Local, Shown};
 use std::time::Instant;
 
 use crate::text::boxtable;

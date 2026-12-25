@@ -38,7 +38,7 @@ fn guessed() -> Threads {
 // only routes.
 #[test]
 fn the_transcript_lays_the_rounds_on_its_own_data() {
-    let (view, at) = (ChatView::default(), times::now());
+    let (mut view, at) = (ChatView::default(), times::now());
     let mut threads = guessed();
     let moves = |threads: &Threads| moves_of(threads, "a");
     let before = moves(&threads);
@@ -47,11 +47,11 @@ fn the_transcript_lays_the_rounds_on_its_own_data() {
         w: 40,
         h: 20,
     };
-    let told = update(&view, &mut threads, window(), at);
+    let told = update(&mut view, &mut threads, window(), at);
     assert!(told.is_empty(), "{told:?}");
     assert_ne!(moves(&threads), before, "the rows of the window are laid");
     let laid = moves(&threads);
-    update(&view, &mut threads, window(), at);
+    update(&mut view, &mut threads, window(), at);
     assert_eq!(moves(&threads), laid, "the rounds were all done");
     let mut threads = guessed();
     let before = moves(&threads);
@@ -59,7 +59,7 @@ fn the_transcript_lays_the_rounds_on_its_own_data() {
         key: "a".into(),
         h: 20,
     };
-    let told = update(&view, &mut threads, tail, at);
+    let told = update(&mut view, &mut threads, tail, at);
     assert!(told.is_empty(), "{told:?}");
     assert_ne!(moves(&threads), before, "the rows of the end are laid");
 }

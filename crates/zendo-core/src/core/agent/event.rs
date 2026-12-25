@@ -5,9 +5,9 @@
 //! the transcript for the rest of a thread.
 //! What needs the data of the root goes up as what the group heard. These are free functions of
 //! the group: only `event` is open to it, and none is open past it (COMP-11).
-use super::{Agent, Msg, Out, view};
-use crate::core::agent::transcript::Msg as TMsg;
-use crate::core::agent::{background_work, connection, conversation, side_chats, transcript};
+use super::{Agent, Msg, Out};
+use crate::core::agent::conversation::{self, Msg as Talk};
+use crate::core::agent::{background_work, connection, side_chats};
 use crate::core::shared::agent::{Choice, Cmd, Event, fork_id};
 use crate::core::shared::{Ask, At, IMAGE_PREFIX, Item, RECAP_PREFIX, ToolUse};
 use std::path::Path;
@@ -35,7 +35,7 @@ pub enum Heard {
 
 /// Where an event of a thread goes: to the transcript, or up to the root.
 enum To {
-    Thread(TMsg),
+    Thread(Talk),
     Root(Heard),
 }
 
@@ -66,11 +66,9 @@ impl Agent {
     /// The news of the thread `key` (ACT-2); true when the chat ended the late turn of the thread
     /// (HANDOFF-6), which the transcript tells.
     fn news(&mut self, key: String, at: At) -> bool {
-        let msg = TMsg::News { key };
-        view::before_event(&mut self.view, &self.threads, &msg);
-        let told = transcript::update(&mut self.threads, msg, at);
+        let told = self.conversation.update(Talk::thread_news(key), at);
         // The news tells only that the turn is late.
-        matches!(told[..], [transcript::Out::Late])
+        matches!(told[..], [conversation::Out::Late])
     }
 
     /// The side chats tell whether the thread `key` is of a side chat that the user closed: its
@@ -96,10 +94,10 @@ impl Agent {
                 ..
             } => return self.ready(agent, can_image, can_fork, at, out),
             Event::Session { key, id, resumed } => return self.session(key, id, resumed, at, out),
-            Event::Replay { key, user, text } => To::Thread(TMsg::Replay { key, user, text }),
-            Event::UserText { key, text } => To::Thread(TMsg::User { key, text }),
-            Event::Text { key, text } => To::Thread(TMsg::Text { key, text }),
-            Event::Thought { key } => To::Thread(TMsg::Thought { key }),
+            Event::Replay { key, user, text } => To::Thread(Talk::thread_replay(key, user, text)),
+            Event::UserText { key, text } => To::Thread(Talk::thread_user(key, text)),
+            Event::Text { key, text } => To::Thread(Talk::thread_text(key, text)),
+            Event::Thought { key } => To::Thread(Talk::thread_thought(key)),
             Event::Blocked { key, title } => To::Thread(blocked(key, title)),
             Event::Permission {
                 request, choices, ..
@@ -130,19 +128,19 @@ impl Agent {
                     info,
                     ..Default::default()
                 };
-                To::Thread(TMsg::Tool { key, tool })
+                To::Thread(Talk::thread_tool(key, tool))
             }
             Event::TurnEnd { key, stop } => To::Root(Heard::TurnEnd { key, stop }),
             Event::Refused { key, text } => To::Root(Heard::Refused { key, text }),
             Event::Error { key, text } => To::Root(Heard::Error { key, text }),
             Event::Exited { text } => To::Root(Heard::Exited { text }),
             Event::Commands { list } => {
-                let commands = conversation::Msg::chat_commands(list);
+                let commands = Talk::chat_commands(list);
                 return self.route(Msg::Conversation(commands), at, out);
             }
         };
         match to {
-            To::Thread(msg) => self.route(Msg::Transcript(msg), at, out),
+            To::Thread(msg) => self.route(Msg::Conversation(msg), at, out),
             To::Root(heard) => out.push(Out::Heard(heard)),
         }
     }
@@ -185,12 +183,7 @@ impl Agent {
     /// The thread `key` got its Claude session `id`; the root sends the first question of a side
     /// chat that waited for it.
     fn session(&mut self, key: String, id: String, resumed: bool, at: At, out: &mut Vec<Out>) {
-        let session = TMsg::Session {
-            key: key.clone(),
-            id,
-            resumed,
-        };
-        self.route(Msg::Transcript(session), at, out);
+        self.route(Msg::thread_session(key.clone(), id, resumed), at, out);
         out.push(Out::Heard(Heard::Session { key }));
     }
 
@@ -232,7 +225,7 @@ impl Agent {
     /// An event of the throwaway session that names a pasted image (CLAUDE-37 to CLAUDE-39).
     fn image_event(&mut self, e: Event, at: At, out: &mut Vec<Out>) {
         let msg = match e {
-            Event::Text { key, text } => conversation::Msg::image_text(key, text),
+            Event::Text { key, text } => Talk::image_text(key, text),
             Event::Permission { request, .. } => {
                 return self.send_agent(
                     Cmd::Answer {
@@ -243,8 +236,8 @@ impl Agent {
                     out,
                 );
             }
-            Event::TurnEnd { key, .. } => conversation::Msg::image_ended(key, true),
-            Event::Error { key: Some(key), .. } => conversation::Msg::image_ended(key, false),
+            Event::TurnEnd { key, .. } => Talk::image_ended(key, true),
+            Event::Error { key: Some(key), .. } => Talk::image_ended(key, false),
             _ => return,
         };
         self.route(Msg::Conversation(msg), at, out);
@@ -262,7 +255,9 @@ impl Agent {
                 at,
                 out,
             ),
-            Event::TurnEnd { key, .. } => self.route(Msg::Transcript(TMsg::Undrop(key)), at, out),
+            Event::TurnEnd { key, .. } => {
+                self.route(Msg::Conversation(Talk::thread_undrop(key)), at, out)
+            }
             _ => {}
         }
     }
@@ -300,9 +295,8 @@ fn in_root(root: &Path, p: String) -> String {
 }
 
 /// A shell command of the thread `key` that a policy blocked, as an item of the thread.
-fn blocked(key: String, title: String) -> TMsg {
-    let item = Item::Blocked(title);
-    TMsg::Item { key, item }
+fn blocked(key: String, title: String) -> Talk {
+    Talk::thread_item(key, Item::Blocked(title))
 }
 
 /// The thread an event belongs to.

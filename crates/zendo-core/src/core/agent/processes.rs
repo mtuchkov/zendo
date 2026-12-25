@@ -5,7 +5,7 @@
 //! user, a child of the group (BG-2). The root gets the rest: the outs of the jobs and the titles,
 //! the groups to place in a thread, the lines for the status bar, the answers of the quit and the
 //! commands for the runtime.
-use super::{Agent, Cmd, Msg, Out, asks, connection, transcript};
+use super::{Agent, Cmd, Msg, Out, asks, connection};
 use crate::core::agent::background_work::{self as work, BackgroundWork};
 use crate::core::shared::agent;
 use crate::core::shared::session::TERMINALS;
@@ -117,11 +117,7 @@ impl Agent {
                     self.route(Msg::Connection(failed), at, out);
                 }
                 W::Info { key, text } => {
-                    let item = transcript::Msg::Item {
-                        key,
-                        item: Item::Info(text),
-                    };
-                    self.route(Msg::Transcript(item), at, out);
+                    self.route(Msg::thread_item(key, Item::Info(text)), at, out);
                 }
                 W::Stop { pgid, force, label } => {
                     out.push(Out::Ask(Cmd::Stop { pgid, force, label }))

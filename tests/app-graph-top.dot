@@ -94,14 +94,14 @@ digraph app_top {
   "core/agent" -> "core/board_link" [label="10"];
   "core/agent" -> "core/composer" [label="4"];
   "core/agent" -> "core/connection" [label="13"];
-  "core/agent" -> "core/conversation" [label="7"];
+  "core/agent" -> "core/conversation" [label="10"];
   "core/agent" -> "core/jobs" [label="2"];
   "core/agent" -> "core/names" [label="7"];
-  "core/agent" -> "core/shared" [label="77"];
+  "core/agent" -> "core/shared" [label="74"];
   "core/agent" -> "core/side_chats" [label="9"];
   "core/agent" -> "core/terms_io" [label="7"];
   "core/agent" -> "core/titles" [label="1"];
-  "core/agent" -> "core/transcript" [label="22"];
+  "core/agent" -> "core/transcript" [label="2"];
   "core/agent_log" -> "core/shared" [label="2"];
   "core/background" -> "core/shared" [label="6"];
   "core/background_work" -> "core/background" [label="5"];
@@ -132,7 +132,8 @@ digraph app_top {
   "core/conversation" -> "core/composer" [label="2"];
   "core/conversation" -> "core/hold" [label="4"];
   "core/conversation" -> "core/images" [label="4"];
-  "core/conversation" -> "core/shared" [label="16"];
+  "core/conversation" -> "core/shared" [label="30"];
+  "core/conversation" -> "core/transcript" [label="10"];
   "core/docs" -> "core/conflicts" [label="12"];
   "core/docs" -> "core/editor" [label="21"];
   "core/docs" -> "core/find" [label="10"];
@@ -245,7 +246,7 @@ digraph app_top {
   "core/terms_io" -> "keys" [label="8"];
   "core/terms_io" -> "text" [label="1"];
   "core/titles" -> "core/shared" [label="5"];
-  "core/transcript" -> "core/shared" [label="71"];
+  "core/transcript" -> "core/shared" [label="72"];
   "core/transcript" -> "text" [label="51"];
   "core/tree" -> "core/shared" [label="15"];
   "core/tree" -> "keys" [label="3"];

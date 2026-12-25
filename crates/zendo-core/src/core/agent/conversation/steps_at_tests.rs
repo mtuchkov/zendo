@@ -1,17 +1,17 @@
 //! The steps of a turn under the cursor of the transcript, which the group finds and opens
 //! (INTER-2, INTER-9, INTER-10; step S6, item 5).
-use super::super::{Agent, Msg, Out};
-use crate::core::agent::transcript;
-use crate::core::agent::transcript::{ViewMsg, ViewOut};
-use crate::core::app::{Item, ToolUse};
+use super::super::{Conversation, Msg, Out};
+use crate::core::agent::conversation::transcript;
+use crate::core::agent::conversation::transcript::{ViewMsg, ViewOut};
 use crate::core::shared::StepOutput;
 use crate::core::shared::agent::{ToolInfo, ToolState};
+use crate::core::shared::{Item, ToolUse};
 use crate::core::times;
 
 /// A group whose thread `a` has a run of one step on the file `notes/a.md` at line 3, with two
 /// lines of output, laid in a view 60 wide and 20 high, with the cursor on the line of the run.
-fn with_step() -> Agent {
-    let (mut g, now) = (Agent::default(), times::now());
+fn with_step() -> Conversation {
+    let (mut g, now) = (Conversation::default(), times::now());
     let step = ToolUse {
         id: "t1".into(),
         title: "Read notes/a.md".into(),
@@ -46,7 +46,7 @@ fn with_step() -> Agent {
 
 /// What the view tells of a toggle of the step under the cursor of the thread `a`: the item and
 /// the step that it opens or closes; none off a run (INTER-2).
-fn toggled(g: &mut Agent) -> Option<(usize, Option<usize>)> {
+fn toggled(g: &mut Conversation) -> Option<(usize, Option<usize>)> {
     match &g.view.update(ViewMsg::ToggleStep("a".into()), &g.threads)[..] {
         [ViewOut::Step { item, step, .. }] => Some((*item, *step)),
         _ => None,
@@ -55,7 +55,7 @@ fn toggled(g: &mut Agent) -> Option<(usize, Option<usize>)> {
 
 /// What the view tells of a click under the cursor of the thread `a`: the file of the step, its
 /// line and its output, when the cursor is on the file in its row (INTER-9, INTER-15).
-fn file_clicked(g: &mut Agent) -> Option<(String, Option<u32>, Option<StepOutput>)> {
+fn file_clicked(g: &mut Conversation) -> Option<(String, Option<u32>, Option<StepOutput>)> {
     match g
         .view
         .update(ViewMsg::ClickStep("a".into()), &g.threads)
@@ -71,7 +71,7 @@ fn file_clicked(g: &mut Agent) -> Option<(String, Option<u32>, Option<StepOutput
 }
 
 /// The same with the run open, and the cursor on the row of its step.
-fn on_step() -> (Agent, usize) {
+fn on_step() -> (Conversation, usize) {
     let (mut g, now) = (with_step(), times::now());
     g.update(Msg::toggle_step("a".into()), now);
     g.update(Msg::transcript_fit("a".into(), 60), now);
@@ -86,7 +86,7 @@ fn on_step() -> (Agent, usize) {
 }
 
 /// The step is open.
-fn open(g: &Agent) -> bool {
+fn open(g: &Conversation) -> bool {
     match g.threads().get("a").and_then(|t| t.items.get(0)) {
         Some(Item::Tools { uses, .. }) => uses[0].open,
         _ => false,
@@ -203,7 +203,7 @@ fn the_group_gives_the_chip_of_the_step_under_the_cursor() {
 // output; elsewhere the step to open or close. The group only routes what it tells.
 #[test]
 fn the_view_decides_a_click_on_a_step() {
-    use crate::core::agent::transcript::{ViewMsg, ViewOut};
+    use crate::core::agent::conversation::transcript::{ViewMsg, ViewOut};
     let mut g = with_step();
     let outs = g.view.update(ViewMsg::ToggleStep("a".into()), &g.threads);
     let run = ViewOut::Step {

@@ -3,7 +3,6 @@
 use super::processes::Said;
 use super::{Cmd, Heard};
 use crate::core::agent::background_work::{jobs, titles};
-use crate::core::agent::transcript::ViewOut;
 use crate::core::agent::{names, terms_io};
 use crate::core::app::Outgoing;
 use crate::core::shared::StepOutput;
@@ -264,25 +263,6 @@ fn said_up(said: terms_io::Said) -> Out {
         Said::MouseTaken { pressed } => Out::MouseTaken { pressed },
         Said::Wheel { n, up } => Out::Wheel { n, up },
         Said::Failed { n, error } => Out::CliFailed { n, error },
-    }
-}
-
-/// What the view of the chat pane tells goes on to the root; a round of rows to lay stays in the
-/// group (`view::view_msg`).
-pub(super) fn view_said(o: ViewOut) -> Option<Out> {
-    match o {
-        ViewOut::Open => Some(Out::OpenPanel),
-        ViewOut::Unused => Some(Out::KeyUnused),
-        ViewOut::OpenStepFile {
-            place,
-            line,
-            output,
-        } => Some(Out::OpenStepFile {
-            place,
-            line,
-            output,
-        }),
-        ViewOut::Settle { .. } | ViewOut::Step { .. } => None,
     }
 }
 

@@ -6,10 +6,10 @@ use super::probe::{chat_app, long_app};
 use super::tests::{Op, assert_same, message, op, reference, reference_from};
 use super::{App, Focus, Item, Rect, Theme, thread_after};
 use crate::core::agent::TermNews;
+use crate::core::agent::conversation::transcript::Msg;
+use crate::core::agent::conversation::transcript::Shown;
+use crate::core::agent::conversation::transcript::laid::{around, settles};
 use crate::core::agent::support;
-use crate::core::agent::transcript::Msg;
-use crate::core::agent::transcript::Shown;
-use crate::core::agent::transcript::laid::{around, settles};
 use crate::core::app::new::tests::{agent_in, state_in};
 use crate::core::app::query;
 use crate::core::app::{At, Outgoing, ToolUse, events, fit, info, mouse, selection, step};
@@ -224,7 +224,7 @@ fn update_lays_the_window_of_the_chat_in_the_model() {
             "the screen",
         );
         let before = laid.work();
-        let chunk = core_agent::Msg::Transcript(Msg::Text {
+        let chunk = support::to_thread(Msg::Text {
             key: k.clone(),
             text: " and more".into(),
         });
@@ -324,7 +324,10 @@ fn the_frame_after_an_event_lays_the_window_of_the_thread() {
 fn chat_state(app: &App) -> String {
     const H: usize = 48;
     let k = info::key(app);
-    let (view, th) = (&query::agent(app).view, &query::agent(app).threads()[&k]);
+    let (view, th) = (
+        support::chat_view(query::agent(app)),
+        &query::agent(app).threads()[&k],
+    );
     let rows = view.rows(query::agent(app).threads()).drawn();
     let start = view.start_rows(&rows, H, query::agent(app).transcript_on());
     let texts: Vec<Option<String>> = around(start, H).map(|r| rows.text(r)).collect();
@@ -692,7 +695,7 @@ fn running_turn_app() -> (App, At, String) {
 fn a_draw_changes_nothing_with_a_running_turn() {
     let (app, at, k) = running_turn_app();
     let state = |app: &App| {
-        let view = &query::agent(app).view;
+        let view = support::chat_view(query::agent(app));
         let rows = view.rows(query::agent(app).threads());
         let t = theme::THEMES[0];
         format!(
@@ -783,8 +786,7 @@ fn a_copy_of_the_agent_line_has_the_name_of_its_key() {
     step::update(&mut app, app::Msg::Tick, at);
     let view = |app: &mut App, msg| drop(agent_in(app).update(msg, at));
     view(&mut app, core_agent::Msg::view_focus(true));
-    let texts = query::agent(&app)
-        .view
+    let texts = support::chat_view(query::agent(&app))
         .rows(query::agent(&app).threads())
         .texts();
     let row = texts

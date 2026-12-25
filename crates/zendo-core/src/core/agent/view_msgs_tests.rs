@@ -1,7 +1,8 @@
 //! The constructors of the messages of the chat view (COMP-5, step S6): each one builds the
 //! message of the view that the root built before.
 use super::super::Msg;
-use crate::core::agent::transcript::ViewMsg;
+use crate::core::agent::conversation::transcript::ViewMsg;
+use crate::core::agent::support;
 use crate::core::times;
 
 /// The printed form of a message: the message of the view has no `PartialEq`.
@@ -13,7 +14,7 @@ fn shown(msg: Msg) -> String {
 // of the group, and names no message of the view.
 #[test]
 fn the_constructors_build_the_messages_of_the_view() {
-    let view = |m: ViewMsg| shown(Msg::View(m));
+    let view = |m: ViewMsg| shown(support::to_view(m));
     assert_eq!(shown(Msg::view_open()), view(ViewMsg::Open));
     assert_eq!(shown(Msg::view_show()), view(ViewMsg::Show));
     assert_eq!(shown(Msg::view_hide()), view(ViewMsg::Hide));
@@ -37,7 +38,7 @@ fn the_constructors_build_the_messages_of_the_view() {
 #[test]
 fn the_constructors_keep_the_data_of_the_messages_of_the_view() {
     let now = times::now();
-    let view = |m: ViewMsg| shown(Msg::View(m));
+    let view = |m: ViewMsg| shown(support::to_view(m));
     assert_eq!(
         shown(Msg::view_scroll(true, 3)),
         view(ViewMsg::Scroll { up: true, n: 3 })
@@ -71,7 +72,10 @@ fn the_constructors_keep_the_data_of_the_messages_of_the_view() {
         now: now.instant,
     };
     assert_eq!(shown(Msg::view_key("down", 7, now.instant)), view(key));
-    assert_eq!(shown(Msg::view_bottom()), "View(Refreeze(End))");
+    assert_eq!(
+        shown(Msg::view_bottom()),
+        "Conversation(View(Refreeze(End)))"
+    );
     let follow = ViewMsg::Follow {
         height: 9,
         now: now.instant,

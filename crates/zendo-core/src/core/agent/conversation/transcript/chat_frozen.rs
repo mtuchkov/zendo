@@ -2,8 +2,8 @@
 //! the cursor and the selection are row numbers, and frozen rows do not move under them. A freeze
 //! is a copy of the laid rows of the thread in its model, with its items: the rows of the items
 //! are shared, not copied (VIEW-6), and the items that come meanwhile wait below them.
-use crate::core::agent::transcript::shown::Shown;
-use crate::core::agent::transcript::{Frozen, FrozenMsg, Thread};
+use crate::core::agent::conversation::transcript::shown::Shown;
+use crate::core::agent::conversation::transcript::{Frozen, FrozenMsg, Thread};
 use crate::core::shared::At;
 use crate::text::ink::Row;
 use std::ops::Range;

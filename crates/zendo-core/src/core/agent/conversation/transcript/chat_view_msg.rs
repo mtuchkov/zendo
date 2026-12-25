@@ -1,8 +1,8 @@
 //! The messages of the view of the chat pane (COMP-1, COMP-4; PANES-46, PANES-50 to PANES-58).
 use super::ChatView;
 use super::frozen::Refreeze;
-use crate::core::agent::transcript::Threads;
-use crate::core::agent::transcript::lay::{Known, after_rows};
+use crate::core::agent::conversation::transcript::Threads;
+use crate::core::agent::conversation::transcript::lay::{Known, after_rows};
 use crate::core::shared::agent::AfterFacts;
 use crate::core::shared::{At, StepOutput};
 use std::ops::Range;

@@ -1,7 +1,7 @@
 //! The places of the chips come from the laying of the chips, not from their look (MODEL-7,
 //! CLAUDE-63).
 use super::{MessageChips, Row, chip_inks, chip_places, piece};
-use crate::core::agent::transcript::lay;
+use crate::core::agent::conversation::transcript::lay;
 
 /// The texts of the chips at the places, in order.
 fn texts(places: &MessageChips) -> Vec<&str> {

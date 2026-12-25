@@ -3,7 +3,8 @@
 //! subscription of the board. The tests give the group messages only.
 use super::super::{Agent, Cmd, Msg, Out, Settle, Sub};
 use crate::core::agent::board_link::{self, BoardAsk, Cmd as BoardCmd};
-use crate::core::agent::{side_chats, terms_io, transcript};
+use crate::core::agent::support;
+use crate::core::agent::{conversation::transcript, side_chats, terms_io};
 use crate::core::shared::agent::{Question, session_key};
 use crate::core::shared::board::{self, Event, SessionInfo};
 use crate::core::shared::session::{Fact, News, SLOTS, State};
@@ -23,7 +24,7 @@ fn session(g: &mut Agent, n: usize, id: &str) {
         id: id.into(),
         resumed: false,
     };
-    g.update(Msg::Transcript(msg), at());
+    g.update(support::to_thread(msg), at());
 }
 
 /// The thread of agent session `n` answers a question.
@@ -42,7 +43,7 @@ fn busy(g: &mut Agent, n: usize) {
         },
         known: None,
     };
-    g.update(Msg::Transcript(send), at());
+    g.update(support::to_thread(send), at());
 }
 
 /// The agent asks the user a question in the thread of agent session `n`, which waits for the
@@ -60,7 +61,7 @@ fn asking(g: &mut Agent, n: usize) {
         key: session_key(n),
         item,
     };
-    g.update(Msg::Transcript(msg), at());
+    g.update(support::to_thread(msg), at());
 }
 
 /// The terminals of the slots `slots` run Claude Code, as the runtime tells.

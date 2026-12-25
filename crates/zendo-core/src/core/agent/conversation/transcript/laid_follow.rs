@@ -6,7 +6,7 @@
 //! window: a burst of events between two cycles costs one layout, and a thread that does not show
 //! costs none.
 use super::{Entry, Laid};
-use crate::core::agent::transcript::lay;
+use crate::core::agent::conversation::transcript::lay;
 use crate::core::shared::{Item, Items};
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -73,7 +73,11 @@ fn entry(it: &Item, stamp: u64, w: usize) -> Entry {
 impl Laid {
     /// The entries follow `items` when the items changed, at the width `width`: a thread with no
     /// change keeps its rows, also at another width, until its next change or cycle.
-    pub(in crate::core::agent::transcript) fn follow(&mut self, width: usize, items: &Items) {
+    pub(in crate::core::agent::conversation::transcript) fn follow(
+        &mut self,
+        width: usize,
+        items: &Items,
+    ) {
         if self.width == 0 || items.last_change() != self.seen {
             self.sync(width, items);
         }
@@ -112,7 +116,11 @@ impl Laid {
 
     /// A cycle of the thread that the chat pane shows: the entries follow, the last item, which
     /// a stream changes, is laid, and a part of the items that wait is counted.
-    pub(in crate::core::agent::transcript) fn fit(&mut self, width: usize, items: &Items) {
+    pub(in crate::core::agent::conversation::transcript) fn fit(
+        &mut self,
+        width: usize,
+        items: &Items,
+    ) {
         self.memory.tick += 1;
         self.sync(width, items);
         if let Some(last) = self.entries.len().checked_sub(1) {
@@ -317,7 +325,7 @@ impl Laid {
     /// The items with a row in `rows` are laid, and the sums follow their counts: the rows below
     /// an item whose count was a guess move, the rows above it stay. True when a row moved; the
     /// caller keeps its rows with `place_of` before and `row_of` after.
-    pub(in crate::core::agent::transcript) fn settle(
+    pub(in crate::core::agent::conversation::transcript) fn settle(
         &mut self,
         rows: Range<usize>,
         items: &Items,

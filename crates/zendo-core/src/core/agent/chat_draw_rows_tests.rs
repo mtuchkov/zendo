@@ -5,12 +5,12 @@ use super::probe::{agent_text, chat_app, long_app};
 use super::{
     App, Item, Line, Theme, agent_blocks, panel_tail, question_of, thread_after, user_lines_chips,
 };
+use crate::core::agent::conversation::transcript::Choice;
+use crate::core::agent::conversation::transcript::Msg;
+use crate::core::agent::conversation::transcript::Shown;
+use crate::core::agent::conversation::transcript::lay::questions;
+use crate::core::agent::conversation::transcript::lay::steps::{shown_time, tool_rows};
 use crate::core::agent::support;
-use crate::core::agent::transcript::Choice;
-use crate::core::agent::transcript::Msg;
-use crate::core::agent::transcript::Shown;
-use crate::core::agent::transcript::lay::questions;
-use crate::core::agent::transcript::lay::steps::{shown_time, tool_rows};
 use crate::core::app::new::tests::agent_in;
 use crate::core::app::query;
 use crate::core::app::{At, Outgoing, ToolUse, after, events, info, step};
@@ -139,9 +139,7 @@ pub(super) fn model_rows(app: &mut App, t: &Theme, w: usize, now: At) -> Rows {
     );
     let facts = after::facts(app, editor::Pass::Front);
     agent_in(app).update(core_agent::Msg::lay_tail(k.clone(), w, facts), now);
-    let rows = query::agent(app)
-        .view
-        .tail(&k, query::agent(app).threads(), now);
+    let rows = support::chat_view(query::agent(app)).tail(&k, query::agent(app).threads(), now);
     let decor = decor_of(&rows);
     let rows = rows.lit(&decor);
     rows.window(0..rows.len(), |row| row.line(t))
@@ -314,8 +312,7 @@ fn an_event_of_the_agent_leaves_the_rows_of_a_transcript_with_the_keys() {
         query::agent(&app).transcript_on(),
         "the transcript has the keys"
     );
-    let row = query::agent(&app)
-        .view
+    let row = support::chat_view(query::agent(&app))
         .rows(query::agent(&app).threads())
         .texts()
         .iter()
@@ -486,9 +483,9 @@ fn update_lays_the_window_before_the_draw() {
         let laid = query::agent(&app).threads()[&k].laid();
         let (h, rows) = (
             48,
-            query::agent(&app).view.rows(query::agent(&app).threads()),
+            support::chat_view(query::agent(&app)).rows(query::agent(&app).threads()),
         );
-        let start = query::agent(&app).view.start_rows(&rows, h, false);
+        let start = support::chat_view(query::agent(&app)).start_rows(&rows, h, false);
         assert!(
             laid.items_in(start..start + h)
                 .all(|i| laid.rows_of(i).is_some() && laid.sure(i)),

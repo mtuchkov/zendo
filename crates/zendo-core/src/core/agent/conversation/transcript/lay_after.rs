@@ -3,7 +3,7 @@
 //! no item. What changes with the time or the keymap has a place in its row, which the draw fills
 //! (VIEW-8, KEYMAP-11); a row with a place is not wrapped, so no count depends on the clock.
 use super::question_of;
-use crate::core::agent::transcript::Thread;
+use crate::core::agent::conversation::transcript::Thread;
 use crate::core::shared::session as crate_session;
 use crate::core::shared::{Item, ToolUse};
 use crate::text::ink::{Hue, Ink, Piece, Place, Row, piece};

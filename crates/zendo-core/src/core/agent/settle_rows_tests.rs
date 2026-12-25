@@ -2,7 +2,8 @@
 //! view that waits (MODEL-7, VIEW-4, HANDOFF-1): the root asks with a message and decides nothing
 //! of the rounds (step S6, item 5).
 use super::super::{Agent, Msg};
-use crate::core::agent::transcript;
+use crate::core::agent::conversation::transcript;
+use crate::core::agent::support;
 use crate::core::app;
 use crate::core::times;
 use zendo_test_support::testing;
@@ -18,13 +19,13 @@ fn guessed() -> Agent {
             key: "a".into(),
             item: app::Item::Agent(text.clone()),
         };
-        g.update(Msg::Transcript(item), times::at(now));
+        g.update(support::to_thread(item), times::at(now));
     });
     let budget = transcript::Msg::Budget {
         key: "a".into(),
         bytes: 0,
     };
-    g.update(Msg::Transcript(budget), times::at(now));
+    g.update(support::to_thread(budget), times::at(now));
     g.update(Msg::transcript_fit("a".into(), 40), times::at(now));
     g
 }
@@ -38,7 +39,7 @@ fn counting() -> Agent {
             key: "a".into(),
             item: app::Item::Agent(text.clone()),
         };
-        g.update(Msg::Transcript(item), times::at(now));
+        g.update(support::to_thread(item), times::at(now));
     });
     g.update(Msg::transcript_fit("a".into(), 40), times::at(now));
     g

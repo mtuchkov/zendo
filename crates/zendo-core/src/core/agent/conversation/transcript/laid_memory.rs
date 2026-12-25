@@ -104,7 +104,7 @@ impl Laid {
     /// The thread does not show: its items drop their rows and keep their counts, so that the
     /// threads hold the rows of the one that shows (review W53X-6); its window is laid again when
     /// it shows.
-    pub(in crate::core::agent::transcript) fn hide(&mut self) {
+    pub(in crate::core::agent::conversation::transcript) fn hide(&mut self) {
         if self.memory.held == 0 {
             return;
         }

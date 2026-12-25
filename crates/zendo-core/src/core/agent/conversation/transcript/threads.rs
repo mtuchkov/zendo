@@ -1,5 +1,5 @@
 //! The chat threads of the agent sessions: their items, their turns and their queues (ADR 0008).
-//! The transcript component (`crate::core::agent::transcript`) changes them; the view of the chat
+//! The transcript component (`crate::core::agent::conversation::transcript`) changes them; the view of the chat
 //! pane is `ChatView`. The threads do not see the app.
 use super::Thread;
 use crate::core::shared::{Item, Items, ToolUse};
@@ -19,13 +19,16 @@ pub struct Threads {
 
 impl Threads {
     /// A new number for a question; a new thread does not start the numbers again (RESP-1).
-    pub(in crate::core::agent::transcript) fn number(&mut self) -> usize {
+    pub(in crate::core::agent::conversation::transcript) fn number(&mut self) -> usize {
         self.asked += 1;
         self.asked
     }
 
     /// A cycle of a thread: `Fit` at the width of the chat pane, `Settle` of a window (MODEL-7).
-    pub(in crate::core::agent::transcript) fn cycle(&mut self, msg: super::Msg) -> Vec<super::Out> {
+    pub(in crate::core::agent::conversation::transcript) fn cycle(
+        &mut self,
+        msg: super::Msg,
+    ) -> Vec<super::Out> {
         match msg {
             super::Msg::Fit { key, width } => {
                 self.width = width;
@@ -66,7 +69,7 @@ impl Threads {
 
     /// The laid rows of each thread whose items changed follow them (MODEL-7): a thread with no
     /// change costs a compare.
-    pub(in crate::core::agent::transcript) fn follow(&mut self) {
+    pub(in crate::core::agent::conversation::transcript) fn follow(&mut self) {
         let width = self.width;
         self.map.values_mut().for_each(|t| t.follow(width));
     }
@@ -90,12 +93,18 @@ impl Threads {
         }
     }
 
-    pub(in crate::core::agent::transcript) fn get_mut(&mut self, key: &str) -> Option<&mut Thread> {
+    pub(in crate::core::agent::conversation::transcript) fn get_mut(
+        &mut self,
+        key: &str,
+    ) -> Option<&mut Thread> {
         self.map.get_mut(key)
     }
 
     /// The thread of `key`; a new one when there is none, with a new number of its list of items.
-    pub(in crate::core::agent::transcript) fn entry(&mut self, key: &str) -> &mut Thread {
+    pub(in crate::core::agent::conversation::transcript) fn entry(
+        &mut self,
+        key: &str,
+    ) -> &mut Thread {
         let lists = &mut self.lists;
         self.map.entry(key.to_string()).or_insert_with(|| {
             *lists += 1;
@@ -107,16 +116,26 @@ impl Threads {
 
     /// `entry` for a unit test that builds a thread with chosen items; not in the program.
     #[cfg(test)]
-    pub(in crate::core) fn entry_in_test(&mut self, key: &str) -> &mut Thread {
+    pub(in crate::core::agent::conversation::transcript) fn entry_in_test(
+        &mut self,
+        key: &str,
+    ) -> &mut Thread {
         self.entry(key)
     }
 
-    pub(in crate::core::agent::transcript) fn remove(&mut self, key: &str) -> Option<Thread> {
+    pub(in crate::core::agent::conversation::transcript) fn remove(
+        &mut self,
+        key: &str,
+    ) -> Option<Thread> {
         self.map.remove(key)
     }
 
     /// The thread of `old` gets the key `new`.
-    pub(in crate::core::agent::transcript) fn rename(&mut self, old: &str, new: String) {
+    pub(in crate::core::agent::conversation::transcript) fn rename(
+        &mut self,
+        old: &str,
+        new: String,
+    ) {
         if let Some(t) = self.map.remove(old) {
             self.map.insert(new, t);
         }
@@ -130,7 +149,7 @@ impl Threads {
         self.map.values()
     }
 
-    pub(in crate::core::agent::transcript) fn values_mut(
+    pub(in crate::core::agent::conversation::transcript) fn values_mut(
         &mut self,
     ) -> impl Iterator<Item = &mut Thread> {
         self.map.values_mut()

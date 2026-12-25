@@ -3,7 +3,10 @@
 use super::super::{Agent, Msg, Out, Settle};
 use crate::core::agent::background_work::{self as work, jobs, meta, recaps, reviews, titles};
 use crate::core::agent::connection::link;
-use crate::core::agent::{Cmd, LightModel as AgentNews, connection, names, transcript};
+use crate::core::agent::support;
+use crate::core::agent::{
+    Cmd, LightModel as AgentNews, connection, conversation::transcript, names,
+};
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::agent::session_key;
 use crate::core::shared::{At, Item, Outgoing};
@@ -43,7 +46,10 @@ fn light(g: &mut Agent) {
 fn talked(g: &mut Agent, n: usize) {
     for item in [Item::User("why?".into()), Item::Agent("because".into())] {
         let key = session_key(n);
-        g.update(Msg::Transcript(transcript::Msg::Item { key, item }), at());
+        g.update(
+            support::to_thread(transcript::Msg::Item { key, item }),
+            at(),
+        );
     }
 }
 
@@ -63,7 +69,7 @@ fn busy(g: &mut Agent, n: usize) {
         },
         known: None,
     };
-    g.update(Msg::Transcript(send), at());
+    g.update(support::to_thread(send), at());
 }
 
 fn at() -> At {

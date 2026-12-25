@@ -5,7 +5,7 @@
 //! answers with the message `Settled`, and the loop goes on where it stopped. A round of frozen
 //! rows, which the view holds, needs no parent.
 use super::{ChatView, Out, Threads, rows_of, transcript::Places};
-use crate::core::agent::transcript::laid::{RowPlace, around, settles};
+use crate::core::agent::conversation::transcript::laid::{RowPlace, around, settles};
 use std::ops::Range;
 use std::time::Instant;
 
@@ -249,4 +249,4 @@ impl ChatView {
 
 #[cfg(test)]
 #[path = "chat_settle_tests.rs"]
-pub(in crate::core::agent::transcript::chat_view) mod parent;
+pub(in crate::core::agent::conversation::transcript::chat_view) mod parent;

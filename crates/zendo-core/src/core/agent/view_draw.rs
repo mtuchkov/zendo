@@ -1,9 +1,9 @@
 //! The view functions of the chat pane, which the view and the code asks of the root call (VIEW-1,
 //! DOC-3, step S6): the window of the transcript, the end of the thread in the session view that
 //! waits, the rows that they show, and the rows after the items as a fit lays them.
-use super::transcript::lay::Known;
-use super::transcript::{Drawn, Shown};
-use super::{Agent, Msg, Out};
+use super::conversation::transcript::lay::Known;
+use super::conversation::transcript::{Drawn, Shown};
+use super::{Agent, Msg, Out, conversation};
 use crate::core::shared::At;
 use crate::core::shared::agent::AfterFacts;
 use crate::core::shared::paint::ChatLook;
@@ -34,22 +34,20 @@ impl Agent {
         out: &mut Vec<Out>,
     ) {
         let known = self.known(facts.slot);
-        let msg = Msg::view_lay((key, w, pane), facts, known, at.instant);
-        self.route(msg, at, out);
+        let msg = conversation::Msg::view_lay((key, w, pane), facts, known, at.instant);
+        self.route(Msg::Conversation(msg), at, out);
     }
 
     /// The rows of the end of the thread `key` in the session view that waits, with the clocks and
     /// the places at `now`: the root builds the asks of their code on them (HANDOFF-1, DOC-3).
     pub fn chat_tail(&self, key: &str, now: At) -> Shown<'_> {
-        self.view.tail(key, &self.threads, now)
+        self.conversation.chat_tail(key, now)
     }
 
     /// The rows that the chat pane draws, and the first row of its window of `h` rows; while the
     /// transcript has the keys (`on`), the window follows its cursor (VIEW-1, DOC-3).
     pub fn chat_window(&self, h: usize, on: bool) -> (Shown<'_>, usize) {
-        let rows = self.view.rows(&self.threads).drawn();
-        let start = self.view.start_rows(&rows, h, on);
-        (rows, start)
+        self.conversation.chat_window(h, on)
     }
 
     /// The window of the thread `key` of the chat pane in `body`, `w` wide; `hold`: its rows stay
@@ -62,13 +60,12 @@ impl Agent {
         (key, hold, focused): (&str, bool, bool),
         look: ChatLook,
     ) -> Drawn {
-        self.view
-            .draw(f, at, (&self.threads, key, hold, focused), look)
+        self.conversation.draw(f, at, (key, hold, focused), look)
     }
 
     /// The last `n` rows of the thread `key` for the session view that waits (HANDOFF-1).
     pub fn tail_lines(&self, key: &str, n: usize, look: ChatLook) -> Vec<Line<'static>> {
-        self.view.tail_lines((&self.threads, key, n), look)
+        self.conversation.tail_lines(key, n, look)
     }
 }
 

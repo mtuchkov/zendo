@@ -394,6 +394,7 @@ mod cli;
 mod life;
 pub(in crate::core::agent) mod rounds;
 mod tools;
+pub(in crate::core::agent::conversation) mod view_rounds;
 pub use ask::Choice;
 
 #[cfg(test)]

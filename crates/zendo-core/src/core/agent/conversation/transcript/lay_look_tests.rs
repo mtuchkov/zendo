@@ -2,7 +2,7 @@
 //! of the transcript, with no theme (MODEL-7). A step that must change no screen keeps this text;
 //! the property tests of the layout compare it with itself and do not see a wrong hue.
 use super::{Blocks, Item, Row, after, agent_laid, item_inked, markdown};
-use crate::core::agent::transcript::Thread;
+use crate::core::agent::conversation::transcript::Thread;
 use crate::core::shared::agent::{Question, ToolInfo, ToolState};
 use crate::core::shared::{Ask, Outgoing, ToolUse};
 use crate::testing::{assert_look, looks};

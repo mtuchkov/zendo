@@ -176,7 +176,7 @@ fn the_line_of_a_process_goes_to_its_thread_in_the_group() {
         outs.iter().all(|o| !matches!(o, Out::Processes(_))),
         "{outs:?}"
     );
-    let thread = g.threads.get("s0").expect("the thread of the process");
+    let thread = g.threads().get("s0").expect("the thread of the process");
     let line = thread.items.last();
     assert!(
         matches!(line, Some(Item::Info(text)) if text.contains("job 7")),

@@ -1,7 +1,8 @@
 //! The conversation of the agent pillar, a group of the agent group (COMP-1, COMP-8): the chat
-//! inputs, the session view that waits for the end of a turn, and the names of pasted images. The
-//! group routes what one child tells another; what needs a sibling or the root goes up as plain
-//! data (COMP-3, COMP-7), and the agent group routes it.
+//! threads, the view of the chat pane, the chat inputs, the session view that waits for the end of
+//! a turn, and the names of pasted images. The group routes what one child tells another; what
+//! needs a sibling group or the root goes up as plain data (COMP-3, COMP-7), and the agent group
+//! routes it.
 pub(in crate::core::agent) mod chat_input;
 mod chat_msgs;
 pub(in crate::core::agent) mod hold;
@@ -11,6 +12,9 @@ mod msgs;
 mod out;
 mod reads;
 mod said;
+mod thread_msgs;
+pub(in crate::core::agent) mod transcript;
+mod view_msgs;
 
 pub use out::Out;
 
@@ -18,12 +22,17 @@ use crate::core::shared::At;
 use chat_input::{ChatPane, Msg as ChatMsg};
 use hold::Hold;
 use images::ImageNames;
+use transcript::{ChatView, Threads, ViewMsg};
 
 /// The models of the conversation.
 #[derive(Default)]
 pub struct Conversation {
     /// The pasted images that the name model names (CLAUDE-37).
     images: ImageNames,
+    /// The chat threads: their items, turns and queues.
+    threads: Threads,
+    /// The view of the chat pane: shown, the pinned thread, the transcript cursor, the scroll.
+    view: ChatView,
     /// The chat input of each agent session: what goes into its next question (ADR 0011).
     chat: ChatPane,
     /// `ctrl-o` while the chat answers: the session view waits for the end of the turn (HANDOFF-1).
@@ -34,7 +43,9 @@ pub struct Conversation {
 #[derive(Debug)]
 pub enum Msg {
     Images(images::Msg),
+    Transcript(transcript::Msg),
     Hold(hold::Msg),
+    View(ViewMsg),
     /// A message of the chat inputs: the drafts, and the changes, the edits and the chip window of
     /// the input of an agent session.
     Chat(ChatMsg),
@@ -44,22 +55,41 @@ impl Conversation {
     /// The message goes to its child; what one child tells another stays in the group, the rest
     /// goes up as plain data. `at`: the time of the message (MSG-3).
     pub(in crate::core::agent) fn update(&mut self, msg: Msg, at: At) -> Vec<Out> {
+        let mut out = Vec::new();
+        self.route(msg, at, &mut out);
+        out
+    }
+
+    fn route(&mut self, msg: Msg, at: At, out: &mut Vec<Out>) {
         match msg {
             Msg::Images(msg) => {
                 let outs = self.images.update(msg);
-                outs.into_iter()
-                    .flat_map(|o| self.image_said(o, at))
-                    .collect()
+                outs.into_iter().for_each(|o| self.image_said(o, at, out));
             }
-            Msg::Hold(msg) => said::hold_said(hold::update(&mut self.hold, msg)),
-            Msg::Chat(msg) => self.chat_msg(msg, at),
+            Msg::Transcript(msg) => {
+                let outs = transcript::rounds::update(&mut self.view, &mut self.threads, msg, at);
+                outs.into_iter()
+                    .for_each(|o| self.transcript_said(o, at, out));
+            }
+            Msg::Hold(msg) => said::hold_said(hold::update(&mut self.hold, msg), out),
+            Msg::View(msg) => {
+                let (said, told) =
+                    transcript::view_rounds::update(&mut self.view, &mut self.threads, msg, at);
+                told.into_iter()
+                    .for_each(|o| self.transcript_said(o, at, out));
+                out.extend(said.into_iter().filter_map(said::view_said));
+            }
+            Msg::Chat(msg) => {
+                let outs = self.chat.update(msg, at);
+                out.extend(outs.into_iter().filter_map(said::chat_said));
+            }
         }
     }
 
-    /// A message of the chat inputs; what they tell goes up.
-    fn chat_msg(&mut self, msg: ChatMsg, at: At) -> Vec<Out> {
-        let outs = self.chat.update(msg, at);
-        outs.into_iter().filter_map(said::chat_said).collect()
+    /// The questions of the queue of agent session `session` go back into its chat input, also
+    /// while another one is active (CLAUDE-47).
+    fn put_back(&mut self, session: usize, parts: Vec<String>, at: At) {
+        self.chat.update(ChatMsg::put_back(session, &parts), at);
     }
 }
 

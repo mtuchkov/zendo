@@ -557,10 +557,15 @@ fn a_parent_in_a_pillar_stays_out_of_the_components() {
     );
     let transcript = all
         .iter()
-        .find(|(m, _)| *m == module(&["agent", "transcript"]));
+        .find(|(m, _)| *m == module(&["agent", "conversation", "transcript"]));
     let (_, files) = transcript.expect("the transcript is a component");
-    assert_eq!(files[0], Path::new("src/core/agent/transcript.rs"));
-    assert!(files.contains(&Path::new("src/core/agent/transcript/tools.rs").to_path_buf()));
+    assert_eq!(
+        files[0],
+        Path::new("src/core/agent/conversation/transcript.rs")
+    );
+    assert!(
+        files.contains(&Path::new("src/core/agent/conversation/transcript/tools.rs").to_path_buf())
+    );
 }
 
 #[test]
