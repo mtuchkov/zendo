@@ -142,8 +142,8 @@ mod views;
 mod work_queries;
 mod wrap;
 mod writes_queries;
-pub use editing::plain::{EditorPlain, WorkPlain};
-pub use navigation::plain::{FindPlain, LibraryPlain, TreePlain};
+pub use editing::{EditorPlain, WorkPlain};
+pub use navigation::{FindPlain, LibraryPlain, TreePlain};
 pub use plain::PlainMsg;
 
 #[cfg(test)]

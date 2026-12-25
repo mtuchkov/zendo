@@ -4,8 +4,8 @@
 //! the graph of the app sees a function as an item, not one that a macro writes.
 use crate::core::docs::Msg;
 use crate::core::docs::navigation;
-use crate::core::docs::navigation::find::FromCode;
 use crate::core::shared::agent_env::Sources;
+use crate::core::shared::find_io::FromCode;
 use crate::core::shared::find_rules::FindRules;
 use crate::core::shared::lsp::client::Symbol;
 use std::path::PathBuf;
