@@ -448,6 +448,21 @@ fn a_group_that_zendo_may_not_stop_gets_no_signal() {
 }
 
 #[test]
+fn a_stop_by_force_writes_the_kill_signal() {
+    // BG-9, BG-3: a stop with `force` is the kill signal, as its line in the log of the agent says;
+    // the group 1 is never a background process, so no signal goes out.
+    let dir = folder("stop-force");
+    let answers = processes::stop(&dir, 1, true, "npm run dev");
+    assert_eq!(answers, [agent::Stop::refused(1, "npm run dev".into())]);
+    let log = fs::read_to_string(dir.join(".zendo/agent.log")).unwrap_or_default();
+    assert!(
+        log.contains("refused SIGKILL to the group 1 (npm run dev)"),
+        "{log}"
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn a_write_of_the_state_keeps_the_ignore_file_of_its_folder() {
     // The write of a file of zendo keeps `.zendo/.gitignore`: it names the files of zendo, and
     // the lines of the user stay.
