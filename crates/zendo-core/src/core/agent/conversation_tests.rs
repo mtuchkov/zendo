@@ -3,9 +3,12 @@
 use super::chat_input::Msg as ChatMsg;
 use super::transcript::Msg as T;
 use super::{Conversation, Msg, Out};
+
 use crate::core::shared::agent::{self, session_key};
+use crate::core::shared::state::{DraftChip, InputDraft};
 use crate::core::shared::{At, Item, Outgoing};
 use crate::core::times;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -88,10 +91,22 @@ fn the_waiting_view_tells_its_slots_and_a_late_stop_after_the_start() {
 }
 
 // CLAUDE-37, CLAUDE-38, COMP-7: the question for the name of a pasted image goes up with its
-// words, and its answer ends it in the group.
+// words, and its answer goes to the chip of the image in the group.
 #[test]
 fn the_question_for_the_name_of_an_image_goes_up_with_its_words() {
     let (mut c, path) = (Conversation::default(), PathBuf::from("/tmp/a.png"));
+    let chip = DraftChip {
+        label: "⟦Image #1⟧".into(),
+        file: Some(path.clone()),
+        image: true,
+        ..DraftChip::default()
+    };
+    let draft = InputDraft {
+        text: "⟦Image #1⟧ ".into(),
+        chips: vec![chip],
+        ..InputDraft::default()
+    };
+    c.update(Msg::chat_load(BTreeMap::from([(1, draft)])), at());
     let outs = c.update(Msg::image_pasted(path.clone()), at());
     assert!(
         matches!(&outs[..], [Out::ImageAskApi { path: p, prompt }] if *p == path && !prompt.is_empty()),
@@ -102,7 +117,7 @@ fn the_question_for_the_name_of_an_image_goes_up_with_its_words() {
         outs.is_empty(),
         "the name goes to its chip in the group: {outs:?}"
     );
-    assert!(c.images_idle());
+    assert_eq!(c.chip_labels(1), ["⟦Image: red car⟧"]);
 }
 
 // CLAUDE-47, COMP-7: the questions of a queue go back into the chat input of their session.
