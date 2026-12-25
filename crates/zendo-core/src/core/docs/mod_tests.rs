@@ -318,6 +318,63 @@ fn the_merge_of_a_change_from_outside_keeps_its_base() {
     );
 }
 
+// WRITE-12, COMP-7: a change from outside that merges into the text that waits gives the library
+// the merged text, the text that the write sends: the library knows the file as it will be.
+#[test]
+fn the_merge_of_a_change_from_outside_reaches_the_library() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    editor::update(
+        &mut d.writer,
+        editor::Msg::StartOn {
+            text: "one\nmine".into(),
+            path: path.clone(),
+        },
+        times::now(),
+    );
+    editor::update(&mut d.writer, editor::Msg::Mode(Mode::Write), times::now());
+    let ticket = load(&mut d);
+    d.update(
+        to_library(FilesMsg::Loaded {
+            ticket,
+            notes: vec![note("/r/docs/notes/a.md", "one\n")],
+            gone: vec![],
+            waiting: vec![],
+            busy: vec![],
+            held: None,
+        }),
+        times::now(),
+    );
+    for body in ["one\nmine\n", "one\nmine two\n"] {
+        let write = Msg::Write {
+            path: path.clone(),
+            body: body.into(),
+            new: false,
+        };
+        d.update(write, times::now());
+    }
+    let out = d.update(
+        Msg::News(News::Writes(writes::News::Outside {
+            path: path.clone(),
+            disk: "theirs\n\none\n".into(),
+        })),
+        times::now(),
+    );
+    let Some(merged) = out.iter().find_map(|o| match o {
+        Out::Write(super::Cmd::Writes(writes_io::Cmd::Write { body, .. })) => {
+            Some(body.to_string())
+        }
+        _ => None,
+    }) else {
+        panic!("the merge writes: {out:?}")
+    };
+    assert_ne!(
+        merged, "one\nmine two\n",
+        "the change from outside is in the text"
+    );
+    assert_eq!(d.body_of(&path), Some(merged.as_str()));
+}
+
 // TICKET-1, COMP-3, WRITE-23: the backups of a look reach the conflicts only from a look that the
 // library takes: an older look after a newer one tells them nothing, and a newer one does.
 #[test]
