@@ -200,3 +200,32 @@ fn the_group_gives_the_rows_of_read_mode_of_a_key() {
     );
     assert_eq!(d.read_source_lines(other, &src, (2, 2)), (0, 0));
 }
+
+// FLOAT-8, ACTIVE-2: a message of the editor for the screen goes to the note pane in write mode
+// behind an open float, and the float in front keeps its cursor; the same message for the editor
+// in front goes to the float.
+#[test]
+fn a_message_for_the_screen_goes_to_the_note_pane_behind_the_float() {
+    use crate::core::shared::read_place::Pass;
+    let mut d = Docs::default();
+    let start = editor::Msg::StartOn {
+        text: "one\ntwo".into(),
+        path: "/r/a.md".into(),
+    };
+    edit(&mut d, start);
+    edit(&mut d, editor::Msg::Mode(Mode::Write));
+    edit(&mut d, editor::Msg::OpenFloat { error: None });
+    d.update(Msg::editor_line(0, "float".into()), now());
+    let float = d.cursor_in(Pass::Front);
+    let screen = Msg::editor_cursor(1, 2).in_pass(Pass::Screen);
+    d.update(screen, now());
+    assert_eq!(d.cursor_in(Pass::Screen), (1, 2), "the note pane behind");
+    assert_eq!(
+        d.cursor_in(Pass::Front),
+        float,
+        "the float keeps its cursor"
+    );
+    d.update(Msg::editor_cursor(0, 3).in_pass(Pass::Front), now());
+    assert_eq!(d.cursor_in(Pass::Front), (0, 3), "the float in front");
+    assert_eq!(d.cursor_in(Pass::Screen), (1, 2));
+}

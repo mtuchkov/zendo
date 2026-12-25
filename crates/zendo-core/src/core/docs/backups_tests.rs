@@ -98,3 +98,36 @@ fn a_failed_command_of_a_backup_is_told_to_the_root_after_a_quit_stayed() {
         "{outs:?}"
     );
 }
+
+/// The words of the question of the backup of `a.md` after the keep of the text of zendo, with
+/// `chosen`, and the look of the two files.
+fn keep_words(chosen: bool) -> String {
+    use crate::core::shared::backup::{Found, Version, Versions};
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/a.md");
+    let keep = Msg::backup_keep(path.clone(), "zendo\nmine\n".into(), chosen);
+    d.update(keep, times::now());
+    let versions = Versions {
+        file: Version::Text("zendo\nother\n".into()),
+        backup: Version::Text("zendo\nmine\n".into()),
+    };
+    let found = docs::ConflictsNews::Found {
+        path,
+        found: Found::Both(versions),
+    };
+    d.update(Msg::News(found.into()), times::now());
+    d.conflicts_view().words
+}
+
+// WRITE-19, S74-22: the keep of the root says whether the file holds the version that the user
+// chose before: the question names that version only then.
+#[test]
+fn the_keep_tells_whether_the_file_holds_the_chosen_version() {
+    let chosen = keep_words(true);
+    assert!(chosen.contains("the version that you chose"), "{chosen}");
+    let outside = keep_words(false);
+    assert!(
+        outside.contains("The file keeps the version from outside"),
+        "{outside}"
+    );
+}
