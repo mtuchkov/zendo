@@ -4,6 +4,7 @@ use super::{Found, Path, branches, check, fetch};
 use crate::core::app;
 use crate::core::docs;
 use crate::core::shared::base_git;
+use crate::core::shared::base_git::Unfetched;
 use crate::core::shared::tree::base::{AtBase, BaseSaid, Rev};
 use crate::core::shared::tree::worktree;
 use crate::runtime::platform::perform;
@@ -107,10 +108,7 @@ fn a_rev_expression_or_an_invalid_name_is_no_branch() {
         "",
     ] {
         assert_eq!(check(&d, name), Found::Invalid, "{name}");
-        assert!(
-            fetch(&d, name).is_err_and(|e| e.contains("not a branch")),
-            "{name}"
-        );
+        assert_eq!(fetch(&d, name), Err(Unfetched::Invalid), "{name}");
     }
     let _ = std_fs::remove_dir_all(&d);
 }
@@ -203,7 +201,10 @@ fn a_branch_of_origin_is_fetched_into_a_local_branch() {
     );
     assert!(!clone.join(".git/FETCH_HEAD").exists(), "no FETCH_HEAD");
     let failed = fetch(&clone, "nowhere").unwrap_err();
-    assert!(failed.contains("nowhere"), "the error of git: {failed}");
+    assert!(
+        matches!(&failed, Unfetched::Error(e) if e.contains("nowhere")),
+        "the error of git: {failed:?}"
+    );
     let _ = std_fs::remove_dir_all(&d);
 }
 

@@ -2010,6 +2010,7 @@ digraph app {
     label="core::shared::base_git";
     "core::shared::base_git::Cmd" [label="Cmd"];
     "core::shared::base_git::Answer" [label="Answer"];
+    "core::shared::base_git::Unfetched" [label="Unfetched"];
     "core::shared::base_git::Found" [label="Found"];
   }
   subgraph "cluster_core::shared::base_hash" {
@@ -9526,6 +9527,7 @@ digraph app {
   "core::docs::base_pick::BasePick" -> "core::docs::base_pick::fn" [label="uses"];
   "core::docs::base_pick::BasePick" -> "core::shared::base_git::Cmd" [label="uses"];
   "core::docs::base_pick::BasePick" -> "core::shared::base_git::Answer" [label="uses"];
+  "core::docs::base_pick::BasePick" -> "core::shared::base_git::Unfetched" [label="uses"];
   "core::docs::base_pick::BasePick" -> "core::shared::base_git::Found" [label="uses"];
   "core::docs::base_pick::BasePick" -> "core::shared::base_window::Stage" [label="uses"];
   "core::docs::base_pick::BasePick" -> "core::shared::base_window::BaseView" [label="uses"];
@@ -11109,8 +11111,10 @@ digraph app {
   "core::shared::backup_io::News" -> "core::shared::backup::Found" [label="has"];
   "core::shared::backup_io::Light" -> "core::shared::agent::api::Api" [label="has"];
   "core::shared::base_git::Cmd" -> "core::shared::base_git::Answer" [label="uses"];
+  "core::shared::base_git::Cmd" -> "core::shared::base_git::Unfetched" [label="uses"];
   "core::shared::base_git::Cmd" -> "core::shared::base_git::Found" [label="uses"];
   "core::shared::base_git::Cmd" -> "core::shared::latest::Ticket" [label="has"];
+  "core::shared::base_git::Answer" -> "core::shared::base_git::Unfetched" [label="has"];
   "core::shared::base_git::Answer" -> "core::shared::base_git::Found" [label="has"];
   "core::shared::base_git::Answer" -> "core::shared::latest::Ticket" [label="has"];
   "core::shared::base_hash::BaseHash" -> "core::shared::base_hash::fn" [label="uses"];
@@ -13111,6 +13115,7 @@ digraph app {
   "runtime::docs::tab_whose::fn" -> "text::paths::fn" [label="uses"];
   "runtime::docs::tree_git_base::fn" -> "core::shared::base_git::Cmd" [label="uses"];
   "runtime::docs::tree_git_base::fn" -> "core::shared::base_git::Answer" [label="uses"];
+  "runtime::docs::tree_git_base::fn" -> "core::shared::base_git::Unfetched" [label="uses"];
   "runtime::docs::tree_git_base::fn" -> "core::shared::base_git::Found" [label="uses"];
   "runtime::docs::tree_git_base::fn" -> "setup::sync::git::fn" [label="uses"];
   "runtime::docs::tree_git_base::fn" -> "text::git_ref::fn" [label="uses"];

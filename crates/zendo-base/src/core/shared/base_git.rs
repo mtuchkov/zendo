@@ -41,8 +41,17 @@ pub enum Answer {
     Fetched {
         dir: PathBuf,
         name: String,
-        result: Result<(), String>,
+        result: Result<(), Unfetched>,
     },
+}
+
+/// Why a fetch did not come (FILES-95, FILES-99).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Unfetched {
+    /// The name is no valid branch name: no fetch ran (FILES-99).
+    Invalid,
+    /// The error of git (FILES-95).
+    Error(String),
 }
 
 /// What a name that the user typed names (FILES-93, FILES-94, FILES-99).
@@ -76,7 +85,7 @@ impl Cmd {
             Cmd::Fetch { dir, name, .. } => Answer::Fetched {
                 dir,
                 name,
-                result: Err(error),
+                result: Err(Unfetched::Error(error)),
             },
         }
     }

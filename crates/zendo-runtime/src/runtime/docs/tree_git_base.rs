@@ -1,7 +1,7 @@
 //! Git for the base of the worktree changed view (FILES-91 to FILES-99), away from the UI loop
 //! (CORE-1): the local branches to choose from, whether a name names a commit, and the fetch of a
 //! branch that only `origin` has.
-use crate::core::shared::base_git::{Answer, Cmd, Found};
+use crate::core::shared::base_git::{Answer, Cmd, Found, Unfetched};
 use crate::setup::sync::git;
 use crate::text::git_ref;
 use std::path::Path;
@@ -96,11 +96,10 @@ pub fn check(dir: &Path, name: &str) -> Found {
 /// Fetch the branch `name` of `origin` into the local branch of the same name (FILES-94); the
 /// error of git when it fails (FILES-95). No file of the checkout, no other ref, no tag and no
 /// `FETCH_HEAD` changes (FILES-98).
-pub fn fetch(dir: &Path, name: &str) -> Result<(), String> {
-    if !valid(dir, name)? {
-        // The core asks for no fetch of such a name (FILES-99); the words are the words of the
-        // base window.
-        return Err(format!("{name} is not a branch"));
+pub fn fetch(dir: &Path, name: &str) -> Result<(), Unfetched> {
+    // The core asks for no fetch of such a name (FILES-99): the base window gives the words.
+    if !valid(dir, name).map_err(Unfetched::Error)? {
+        return Err(Unfetched::Invalid);
     }
     let spec = format!("refs/heads/{name}:refs/heads/{name}");
     git(
@@ -118,6 +117,7 @@ pub fn fetch(dir: &Path, name: &str) -> Result<(), String> {
         FETCH,
     )
     .map(drop)
+    .map_err(Unfetched::Error)
 }
 
 #[cfg(test)]

@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 mod window;
+use crate::core::shared::base_git::Unfetched;
 pub use crate::core::shared::base_git::{Answer, Cmd, Found};
 pub use window::{Stage, Window};
 
@@ -249,7 +250,7 @@ impl BasePick {
     /// branch as the base, also when the window closed meanwhile; an older one only fetched. A
     /// failure of the last choice shows in the window that waits for it, else in the status bar
     /// (FILES-94, FILES-95).
-    fn fetched(&mut self, dir: PathBuf, name: String, result: Result<(), String>) -> Vec<Out> {
+    fn fetched(&mut self, dir: PathBuf, name: String, result: Result<(), Unfetched>) -> Vec<Out> {
         let Some(i) = self
             .fetching
             .iter()
@@ -275,7 +276,11 @@ impl BasePick {
                     name: format!("refs/heads/{name}"),
                 }]
             }
-            Err(e) => {
+            Err(why) => {
+                let e = match why {
+                    Unfetched::Invalid => no_branch(&name),
+                    Unfetched::Error(e) => e,
+                };
                 let text = format!("{} did not come from origin: {e}", git_ref::short(&name));
                 match self.window.as_mut().filter(|_| waits) {
                     Some(w) => w.stage = Stage::Failed(text),

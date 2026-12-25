@@ -1,5 +1,6 @@
 //! The model of the base window of the worktree changed view (FILES-91 to FILES-99).
 use super::{Answer, BasePick, Cmd, Found, Label, ListAct, Msg, Out, PathBuf, QuestionAct, Stage};
+use crate::core::shared::base_git::Unfetched;
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 
 /// A key with the actions of the default keymap.
@@ -311,6 +312,25 @@ fn a_fetch_sets_the_base_after_the_window_closed() {
     assert!(out.is_empty(), "one fetch, one base");
 }
 
+// FILES-99, FILES-95: a fetch that the runtime refused for a name that is no branch tells why with
+// the words of the base window, the only place of these words.
+#[test]
+fn a_refused_fetch_says_that_the_name_is_not_a_branch() {
+    let mut p = open();
+    asks_fetch(&mut p, "far");
+    p.update(key(KeyCode::Char('y')));
+    let out = p.update(Msg::Answer(Answer::Fetched {
+        dir: wt(),
+        name: "far".into(),
+        result: Err(Unfetched::Invalid),
+    }));
+    assert!(out.is_empty(), "no new base: {out:?}");
+    assert_eq!(
+        p.window().unwrap().stage(),
+        &Stage::Failed("far did not come from origin: far is not a branch".into())
+    );
+}
+
 // FILES-95: a failed fetch keeps the base and shows the error of git; esc closes the window. With
 // the window closed, the error goes to the status bar.
 #[test]
@@ -321,7 +341,7 @@ fn a_failed_fetch_keeps_the_base_and_shows_the_error() {
     let out = p.update(Msg::Answer(Answer::Fetched {
         dir: wt(),
         name: "far".into(),
-        result: Err("no such ref".into()),
+        result: Err(Unfetched::Error("no such ref".into())),
     }));
     assert!(out.is_empty(), "no new base: {out:?}");
     assert!(matches!(p.window().unwrap().stage(), Stage::Failed(e) if e.contains("no such ref")));
@@ -335,7 +355,7 @@ fn a_failed_fetch_keeps_the_base_and_shows_the_error() {
     let out = p.update(Msg::Answer(Answer::Fetched {
         dir: wt(),
         name: "far".into(),
-        result: Err("no such ref".into()),
+        result: Err(Unfetched::Error("no such ref".into())),
     }));
     assert!(
         matches!(&out[..], [Out::Flash(e)] if e.contains("no such ref")),
@@ -460,7 +480,7 @@ fn reopen(p: &mut BasePick) {
 }
 
 /// The answer of the fetch of `name`.
-fn fetched(p: &mut BasePick, name: &str, result: Result<(), String>) -> Vec<Out> {
+fn fetched(p: &mut BasePick, name: &str, result: Result<(), Unfetched>) -> Vec<Out> {
     p.update(Msg::Answer(Answer::Fetched {
         dir: wt(),
         name: name.into(),
@@ -517,7 +537,7 @@ fn each_fetch_gets_its_own_answer() {
     fetch_and_close(&mut p, "far");
     asks_fetch(&mut p, "near");
     p.update(key(KeyCode::Char('y')));
-    let old = fetched(&mut p, "far", Err("gone".into()));
+    let old = fetched(&mut p, "far", Err(Unfetched::Error("gone".into())));
     assert!(
         matches!(&old[..], [Out::Flash(e)] if e.contains("gone")),
         "{old:?}"

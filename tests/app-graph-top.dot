@@ -107,7 +107,7 @@ digraph app_top {
   "core/agent" -> "core/transcript" [label="13"];
   "core/agent_log" -> "core/shared" [label="2"];
   "core/background" -> "core/shared" [label="6"];
-  "core/base_pick" -> "core/shared" [label="11"];
+  "core/base_pick" -> "core/shared" [label="12"];
   "core/base_pick" -> "keys" [label="4"];
   "core/base_pick" -> "text" [label="4"];
   "core/board_link" -> "core/shared" [label="12"];
@@ -299,7 +299,7 @@ digraph app_top {
   "runtime" -> "core/recaps" [label="2"];
   "runtime" -> "core/rekey" [label="8"];
   "runtime" -> "core/root" [label="111"];
-  "runtime" -> "core/shared" [label="185"];
+  "runtime" -> "core/shared" [label="186"];
   "runtime" -> "core/side_chats" [label="4"];
   "runtime" -> "core/status" [label="7"];
   "runtime" -> "core/syntax_ask" [label="4"];
