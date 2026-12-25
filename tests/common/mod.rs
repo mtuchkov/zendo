@@ -362,7 +362,7 @@ pub fn read_view_is(app: &mut App, model: &[String], when: &str) {
         .expect("the note pane shows");
     let key = ui::read_key_in(app, area);
     assert!(key.is_some(), "{when}: the read view shows the note");
-    let rows = query::docs(app).writer().read_rows(key);
+    let rows = query::docs(app).read_rows(key);
     assert_eq!(
         rows.text.len(),
         model.len(),
@@ -447,9 +447,7 @@ pub fn follow_out(a: &mut App) {
 /// that the root makes for the note pane, or for the main area while the note pane does not show;
 /// before the model has them, none. The tests read the rows whole.
 pub fn shown(a: &core_app::App, pass: read_place::Pass) -> Rc<editor::Geometry> {
-    query::docs(a)
-        .writer()
-        .read_rows(core_app::fit::shown_key(a, pass))
+    query::docs(a).read_rows(core_app::fit::shown_key(a, pass))
 }
 
 /// The rows of the text in the rect `at` of the screen of `app` drawn at `w` by `h`, each with its

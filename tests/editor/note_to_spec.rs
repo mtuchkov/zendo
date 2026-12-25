@@ -405,10 +405,7 @@ async fn the_note_of_the_user_stays_after_a_float_and_a_rename() {
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
     typ(&mut a, "Another note.");
     key(&mut a, KeyCode::Esc);
-    assert!(
-        query::docs(&a).writer().float().is_none(),
-        "the float is closed"
-    );
+    assert!(!query::docs(&a).float_open(), "the float is closed");
     assert_eq!(
         query::docs(&a).library_view().current,
         Some(&note),
@@ -500,8 +497,7 @@ fn float_with_a_line(a: &mut App, root: &Path) {
 fn click_spec_in_the_float(a: &mut App) -> PathBuf {
     a.save();
     let note = query::docs(a)
-        .writer()
-        .path()
+        .edit_path()
         .cloned()
         .expect("the file of the note");
     let screen = draw(a, 120, 40);
@@ -534,10 +530,7 @@ async fn the_float_sends_the_note_to_spec_at_the_click() {
         screen.join("\n")
     );
     let note = click_spec_in_the_float(&mut a);
-    assert!(
-        query::docs(&a).writer().float().is_none(),
-        "the float is closed"
-    );
+    assert!(!query::docs(&a).float_open(), "the float is closed");
     assert_eq!(
         query::docs(&a).library_view().current,
         Some(&note),
@@ -589,10 +582,7 @@ async fn the_float_over_a_full_screen_session_shows_the_note() {
     a.agent_msg(agent::Msg::Terms(TermMsg::View(Some(0))));
     a.agent_msg(agent::Msg::Terms(TermMsg::Pane(Some(0))));
     click(&mut a, x + 3, y);
-    assert!(
-        query::docs(&a).writer().float().is_none(),
-        "the float is closed"
-    );
+    assert!(!query::docs(&a).float_open(), "the float is closed");
     assert_eq!(
         query::agent(&a).full_screen(),
         None,
@@ -623,7 +613,7 @@ async fn a_late_title_changes_only_the_note() {
     a.focus_on(Focus::Note);
     let before = (
         query::state(&a).session,
-        query::docs(&a).writer().mode(),
+        query::docs(&a).mode(),
         asked(&a).len(),
     );
     until(&mut a, "the title of the note", |_| titled(&note)).await;
@@ -635,7 +625,7 @@ async fn a_late_title_changes_only_the_note() {
     assert_eq!(
         (
             query::state(&a).session,
-            query::docs(&a).writer().mode(),
+            query::docs(&a).mode(),
             asked(&a).len()
         ),
         before,
@@ -666,7 +656,7 @@ async fn a_late_title_goes_into_the_open_editor() {
     key(&mut a, KeyCode::End);
     typ(&mut a, " More.");
     until(&mut a, "the title of the note", |_| titled(&note)).await;
-    let text = query::docs(&a).writer().editor().text();
+    let text = query::docs(&a).edit_text();
     assert!(
         text.starts_with("# Mock title of 1 lines")
             && text.trim_end().ends_with("Only one line. More."),
@@ -688,15 +678,11 @@ async fn a_note_that_goes_to_spec_after_esc_keeps_its_name() {
     float_with_a_line(&mut a, &root);
     a.save();
     let note = query::docs(&a)
-        .writer()
-        .path()
+        .edit_path()
         .cloned()
         .expect("the file of the note");
     key(&mut a, KeyCode::Esc);
-    assert!(
-        query::docs(&a).writer().float().is_none(),
-        "the float is closed"
-    );
+    assert!(!query::docs(&a).float_open(), "the float is closed");
     a.open_file(note.clone());
     s_on_note(&mut a);
     assert_eq!(asked(&a).len(), 1, "the task went");
@@ -727,7 +713,7 @@ async fn a_late_title_does_not_replace_the_title_of_a_note_that_went_to_spec() {
         key(&mut a, KeyCode::Enter);
     }
     until(&mut a, "the title of 3 lines", |a| {
-        query::docs(a).writer().editor().lines[0] == "# Mock title of 3 lines"
+        query::docs(a).edit_lines()[0] == "# Mock title of 3 lines"
     })
     .await;
     typ(&mut a, "Four.");

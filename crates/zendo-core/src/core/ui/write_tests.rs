@@ -91,10 +91,10 @@ fn before_the_fit_the_view_renders_no_block() {
         .editor_area()
         .expect("write mode shows");
     cursor_alone(&mut app, 1_000);
-    let renders = query::docs(&app).writer().renders();
+    let renders = query::docs(&app).renders();
     let plan = ui::write_plan(&app, pass, area);
     assert_eq!(
-        query::docs(&app).writer().renders(),
+        query::docs(&app).renders(),
         renders,
         "the view renders no block"
     );

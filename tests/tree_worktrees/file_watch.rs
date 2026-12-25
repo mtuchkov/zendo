@@ -68,7 +68,7 @@ async fn a_change_from_outside_merges_with_no_question() {
     fs::write(root.join(A), "# A\n\nfirst changed\n\nlast\n").unwrap();
     a.look();
     assert_eq!(
-        query::docs(&a).writer().editor().text(),
+        query::docs(&a).edit_text(),
         "# A\n\nfirst changed\n\nlast word"
     );
     let shown = draw(&mut a, 120, 30).join("\n");
@@ -119,9 +119,6 @@ async fn a_load_from_before_a_write_is_old() {
         Some("# A\n\nfirst mine\n"),
         "the old load is old"
     );
-    assert_eq!(
-        query::docs(&a).writer().editor().text(),
-        "# A\n\nfirst mine"
-    );
+    assert_eq!(query::docs(&a).edit_text(), "# A\n\nfirst mine");
     let _ = fs::remove_dir_all(&root);
 }

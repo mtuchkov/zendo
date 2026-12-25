@@ -1,4 +1,6 @@
-//! The mode of the writer, and the mark of `say here` in a note.
+//! The plain data of the writer of the documents that the root and the screen name (COMP-2,
+//! VIEW-1): its mode, and the mark of `say here` in a note. The editors of the docs group decide; no
+//! model lives here.
 use std::path::PathBuf;
 
 /// What the screen shows.

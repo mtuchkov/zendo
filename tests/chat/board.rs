@@ -926,7 +926,7 @@ async fn a_task_of_the_board_edits_a_note_with_unsaved_text() {
     })
     .await;
     fs::write(&go, "").unwrap();
-    let text = |a: &App| query::docs(a).writer().editor().text();
+    let text = |a: &App| query::docs(a).edit_text();
     drive(&mut [&mut a], "the edit of the agent in the editor", |x| {
         text(x[0]).contains("- WHEN the mock agent")
     })

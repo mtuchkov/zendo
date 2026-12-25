@@ -114,9 +114,6 @@ pub(in crate::core) mod write_large;
 pub use crate::core::agent::{AT_ROWS, AtKey};
 pub use crate::core::docs::SAY_HERE;
 pub use crate::core::docs::editor::Float;
-pub use crate::core::docs::editor::Mode;
-pub use crate::core::docs::editor::Say;
-pub use crate::core::docs::editor::{Draft, Reader, Writer};
 pub use crate::core::machine::version::Update;
 pub use crate::core::screen::help::KeyHelp;
 pub use crate::core::screen::pointer::{
@@ -127,6 +124,8 @@ pub use crate::core::shared::Focus;
 pub use crate::core::shared::SESSIONS;
 pub use crate::core::shared::agent::{CHAT_KEY, NEW_KEY, session_key};
 pub use crate::core::shared::chip_text as chips;
+pub use crate::core::shared::edit_mode::Mode;
+pub use crate::core::shared::edit_mode::Say;
 pub use crate::core::shared::question::Question;
 pub use crate::core::shared::read_place::{Pass, Pos};
 pub use crate::core::shared::{At, Programs};

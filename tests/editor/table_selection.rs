@@ -5,6 +5,7 @@ use common::{app, draw, key, repo};
 use std::fs;
 use std::time::Duration;
 use zendo::core::app::Focus;
+use zendo::core::app::fit;
 use zendo::core::app::query;
 use zendo::core::docs::editor::read;
 use zendo::core::shared::read_place;
@@ -136,16 +137,12 @@ fn the_keys_stop_at_the_edge_of_a_cell_and_two_quick_presses_go_on() {
         key(&mut a, KeyCode::Char('l'));
     }
     let one = query::docs(&a)
-        .writer()
-        .reader()
-        .table(&common::shown(&a, read_place::Pass::Front).text)
-        .expect("a selection in the table")
-        .cols;
-    let row = common::shown(&a, read_place::Pass::Front).text
-        [query::docs(&a).writer().reader().row()]
-    .clone();
+        .read_table_cols(fit::shown_key(&a, read_place::Pass::Front))
+        .expect("a selection in the table");
+    let row =
+        common::shown(&a, read_place::Pass::Front).text[query::docs(&a).read_cursor().0].clone();
     assert_eq!(
-        row.chars().nth(query::docs(&a).writer().reader().col() + 1),
+        row.chars().nth(query::docs(&a).read_cursor().1 + 1),
         Some('│'),
         "the cursor stops before the line: {row}"
     );
@@ -154,11 +151,8 @@ fn the_keys_stop_at_the_edge_of_a_cell_and_two_quick_presses_go_on() {
     a.input_at(held + Duration::from_millis(150));
     key(&mut a, KeyCode::Char('l'));
     let two = query::docs(&a)
-        .writer()
-        .reader()
-        .table(&common::shown(&a, read_place::Pass::Front).text)
-        .expect("a selection in the table")
-        .cols;
+        .read_table_cols(fit::shown_key(&a, read_place::Pass::Front))
+        .expect("a selection in the table");
     assert!(
         two.unwrap().1 > one.unwrap().1,
         "the next column: {one:?} {two:?}"

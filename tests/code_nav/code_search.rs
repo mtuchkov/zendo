@@ -624,7 +624,7 @@ async fn the_occurrences_show_in_write_mode_and_go_with_an_edit() {
     a.freeze();
     click_on(&mut a, "let x", 4, KeyModifiers::NONE);
     press(&mut a, KeyCode::Char('i'), KeyModifiers::NONE);
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     a.pass(Duration::from_millis(300));
     until(&mut a, "the occurrences", |a| {
         code_nav_occurrences::shows(a)

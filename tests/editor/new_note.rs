@@ -30,7 +30,7 @@ async fn a_new_note_does_not_go_into_a_file_that_is_there() {
     let mut a = app(&root);
     let theirs = root.join(format!("docs/notes/{}-plan.md", today()));
     a.editor(editor::Msg::WriteNew);
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     a.focus_on(Focus::Note);
     typ(&mut a, "# Plan");
     key(&mut a, KeyCode::Enter);
@@ -50,7 +50,7 @@ async fn a_new_note_does_not_go_into_a_file_that_is_there() {
     );
     assert_eq!(
         (
-            query::docs(&a).writer().path(),
+            query::docs(&a).edit_path(),
             query::docs(&a).library_view().current
         ),
         (Some(&mine), Some(&mine)),
@@ -166,7 +166,7 @@ async fn the_note_that_is_there_keeps_its_undo_history_and_its_recent_place() {
         before,
         "the note of this morning is as it was"
     );
-    assert_eq!(query::docs(&a).writer().path(), Some(&root.join(&second)));
+    assert_eq!(query::docs(&a).edit_path(), Some(&root.join(&second)));
     assert!(
         query::docs(&a).has_log(&plan),
         "the note of this morning keeps its undo history"
@@ -229,7 +229,7 @@ async fn a_file_that_is_not_utf8_says_why_and_takes_no_new_note() {
     assert_eq!(query::docs(&a).library_view().current, Some(&latin));
     key(&mut a, KeyCode::Char('i'));
     assert_ne!(
-        query::docs(&a).writer().mode(),
+        query::docs(&a).mode(),
         Mode::Write,
         "no new note over the file"
     );
@@ -326,7 +326,7 @@ async fn a_refused_open_ends_when_the_file_reads() {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(
-        query::docs(&a).writer().mode(),
+        query::docs(&a).mode(),
         Mode::Write,
         "a load with the text of the file ends the reason: {}",
         said(&a)
@@ -351,7 +351,7 @@ async fn an_open_of_a_fixed_file_has_no_old_reason() {
     a.tick();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write, "{}", said(&a));
+    assert_eq!(query::docs(&a).mode(), Mode::Write, "{}", said(&a));
     let _ = fs::remove_dir_all(&root);
 }
 

@@ -38,7 +38,7 @@ fn writing(name: &str) -> (PathBuf, App) {
     draw(&mut a, 120, 30);
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     a.editor(editor::Msg::Cursor {
         row: usize::MAX,
         col: usize::MAX,
@@ -150,9 +150,8 @@ fn write_mode_closes_fences_and_counts_on() {
     typ(&mut a, "```sh");
     key(&mut a, KeyCode::Enter);
     typ(&mut a, "ls");
-    let e = query::docs(&a).writer().editor();
-    let tail: Vec<&str> = e
-        .lines
+    let lines = query::docs(&a).edit_lines();
+    let tail: Vec<&str> = lines
         .iter()
         .rev()
         .take(5)
@@ -173,9 +172,8 @@ fn a_backtick_on_lines_makes_a_code_block() {
     // Write mode joins the lines of a paragraph: shift and left select back to the first line.
     (0..11).for_each(|_| press(&mut a, KeyCode::Left, KeyModifiers::SHIFT));
     typ(&mut a, "`");
-    let e = query::docs(&a).writer().editor();
-    let tail: Vec<&str> = e
-        .lines
+    let lines = query::docs(&a).edit_lines();
+    let tail: Vec<&str> = lines
         .iter()
         .rev()
         .take(4)
@@ -355,13 +353,11 @@ fn a_click_on_a_task_box_in_write_mode() {
     click(&mut a, x, y);
     assert!(
         query::docs(&a)
-            .writer()
-            .editor()
-            .lines
+            .edit_lines()
             .iter()
             .any(|l| l == "- [x] milk"),
         "{:?}",
-        query::docs(&a).writer().editor().lines
+        query::docs(&a).edit_lines()
     );
     // The drawn row shows the new line too, also with the cursor on another line, whose rows come
     // from the model (DOC-1, D21-1): the model takes the lines that changed.
@@ -406,7 +402,7 @@ fn a_click_on_a_later_row_of_a_long_task_is_no_click_on_its_box() {
         .map(|i| screen[y][..i].chars().count())
         .unwrap();
     click(&mut a, (x - 2) as u16, y as u16);
-    let lines = &query::docs(&a).writer().editor().lines;
+    let lines = &query::docs(&a).edit_lines();
     assert!(
         lines.iter().any(|l| l.starts_with("- [ ] word")),
         "the task stays open: {:?}",
@@ -428,9 +424,7 @@ fn today() -> String {
 fn slashes_open_the_date_selector_in_write_mode() {
     let (root, mut a) = writing("text-date-write");
     typ(&mut a, "due //");
-    let line = |a: &App| {
-        query::docs(a).writer().editor().lines[query::docs(a).writer().editor().row].clone()
-    };
+    let line = |a: &App| query::docs(a).edit_lines()[query::docs(a).edit_cursor().0].clone();
     assert_eq!(line(&a), format!("due {}", today()));
     typ(&mut a, "kj");
     assert_eq!(

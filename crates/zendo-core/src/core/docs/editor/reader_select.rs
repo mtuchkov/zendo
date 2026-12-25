@@ -28,6 +28,12 @@ impl Reader {
         self.table_near(text).map(|(lo, _, t)| t.shifted(lo))
     }
 
+    /// The columns of the table of the selection, when it starts in a cell of a table with box
+    /// borders (PANES-34).
+    pub fn table_cols<T: Texts + ?Sized>(&self, text: &T) -> Option<Option<(usize, usize)>> {
+        self.table(text).map(|t| t.cols)
+    }
+
     /// The table of the selection in the rows near it, the first of them, and the selection in
     /// them.
     fn table_near<'a, T: Texts + ?Sized>(

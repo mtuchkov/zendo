@@ -10,6 +10,7 @@ use crate::core::app::{BaseHash, files, files_apply, info, library_said, step, v
 use crate::core::docs::find::WorkerCmd;
 use crate::core::docs::{conflicts, editor, find, library, work, writes};
 use crate::core::shared::Ticket;
+use crate::core::shared::edit_mode;
 use crate::core::shared::note::Note;
 use crate::core::shared::read_place;
 use crate::core::shared::state;
@@ -290,7 +291,7 @@ fn a_refused_move_leaves_the_writes_of_the_target() {
     files::write_doc(&mut app, &mut cmds, old.clone(), "# A\n".into());
     super::move_file(&mut app, &mut cmds, &old, &new);
     assert_eq!(
-        app.docs.writer().path(),
+        app.docs.edit_path(),
         Some(&old),
         "the editor waits for the answer of the move"
     );
@@ -312,7 +313,7 @@ fn a_refused_move_leaves_the_writes_of_the_target() {
         app.docs.writes().waits(&new) && app.docs.writes().waits(&old),
         "each write keeps its file"
     );
-    assert_eq!(app.docs.writer().path(), Some(&old));
+    assert_eq!(app.docs.edit_path(), Some(&old));
 }
 
 #[test]
@@ -757,7 +758,7 @@ fn the_editor_follows_a_move_that_the_core_asks_for() {
     super::move_file(&mut app, &mut cmds, &old, &new);
     drop(step::finish(&mut app, mem::take(&mut cmds)));
     assert_eq!(
-        app.docs.writer().path(),
+        app.docs.edit_path(),
         Some(&old),
         "the editor holds the old name while the move waits"
     );
@@ -771,7 +772,7 @@ fn the_editor_follows_a_move_that_the_core_asks_for() {
     };
     drop(step::update(&mut app, done, times::now()));
     assert_eq!(
-        app.docs.writer().path(),
+        app.docs.edit_path(),
         Some(&new),
         "the editor holds the new name"
     );
@@ -1322,7 +1323,7 @@ fn a_title_move_asked_before_the_answer_of_a_folder_rename_follows_the_folder() 
         times::now(),
     ));
     assert_eq!(
-        app.docs.writer().path(),
+        app.docs.edit_path(),
         Some(&at("g/a.md")),
         "the editor follows the folder"
     );
@@ -1340,7 +1341,7 @@ fn a_title_move_asked_before_the_answer_of_a_folder_rename_follows_the_folder() 
     );
     let said = step::update(&mut app, done("f/a.md", "f/b.md", None), times::now());
     assert_eq!(
-        app.docs.writer().path(),
+        app.docs.edit_path(),
         Some(&at("g/b.md")),
         "the editor follows the title move"
     );
@@ -1373,7 +1374,7 @@ fn the_open_document_follows_a_renamed_folder() {
     };
     drop(step::update(&mut app, done, times::now()));
     assert_eq!(
-        app.docs.writer().path(),
+        app.docs.edit_path(),
         Some(&at("g/a.md")),
         "the editor follows the folder"
     );
@@ -2186,17 +2187,17 @@ fn an_edit_changes_the_text_and_its_version() {
     files_apply::docs_msg(
         &mut app,
         &mut cmds,
-        docs::Msg::Editor(editor::Msg::Mode(editor::Mode::Write)),
+        docs::Msg::Editor(editor::Msg::Mode(edit_mode::Mode::Write)),
     );
-    let before = query::docs(&app).writer().editor().version();
+    let before = query::docs(&app).edit_version();
     step::update(
         &mut app,
         Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)),
         at,
     );
     let (text, version) = (
-        query::docs(&app).writer().editor().text(),
-        query::docs(&app).writer().editor().version(),
+        query::docs(&app).edit_text(),
+        query::docs(&app).edit_version(),
     );
     assert!(
         text.contains('x') && version > before,
@@ -2217,8 +2218,8 @@ fn an_edit_changes_the_text_and_its_version() {
     }
     assert_eq!(
         (
-            query::docs(&app).writer().editor().text(),
-            query::docs(&app).writer().editor().version()
+            query::docs(&app).edit_text(),
+            query::docs(&app).edit_version()
         ),
         (text, version),
         "the draws change nothing"

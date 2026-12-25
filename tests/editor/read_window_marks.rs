@@ -72,9 +72,8 @@ async fn the_line_numbers_of_a_code_file_far_down() {
     let (root, mut a) = open("marks-gutter", &[("src/x.rs", &code)], "src/x.rs");
     until(&mut a, "the blocks of the document", |a| {
         query::docs(a)
-            .writer()
-            .document()
-            .is_some_and(|d| d.kept().block_count() > 1)
+            .document_kept()
+            .is_some_and(|k| k.block_count() > 1)
     })
     .await;
     for _ in 0..10 {

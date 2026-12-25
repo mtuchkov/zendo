@@ -52,14 +52,14 @@ async fn say_with_a_selection_sends_the_text_around_and_takes_the_edit() {
     a.focus_on(Focus::Note);
     draw(&mut a, 160, 40);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     a.editor(editor::Msg::Cursor { row: 2, col: 4 });
     let right = key_of(&a, Pane::Write, "select_right");
     (0..5).for_each(|_| a.on_key(right));
     let say = key_of(&a, Pane::Write, "say");
     a.on_key(say);
     assert_eq!(common::input::text(&a), "⟦rewrite this :3⟧ ");
-    assert!(query::docs(&a).writer().say().is_some(), "the arrow shows");
+    assert!(query::docs(&a).say_mark().is_some(), "the arrow shows");
     a.focus_on(Focus::Claude);
     typ(&mut a, "make it short");
     key(&mut a, KeyCode::Enter);
@@ -81,16 +81,12 @@ async fn say_with_a_selection_sends_the_text_around_and_takes_the_edit() {
         "the selection, the text around it and the file: {asked}"
     );
     until(&mut a, "the edit of the agent in write mode", |a| {
-        query::docs(a)
-            .writer()
-            .editor()
-            .text()
-            .contains("- WHEN the mock agent")
+        query::docs(a).edit_text().contains("- WHEN the mock agent")
     })
     .await;
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write, "write mode");
-    assert!(query::docs(&a).writer().say().is_none(), "the arrow goes");
-    assert!(!query::docs(&a).writer().asks_external(), "no question");
+    assert_eq!(query::docs(&a).mode(), Mode::Write, "write mode");
+    assert!(query::docs(&a).say_mark().is_none(), "the arrow goes");
+    assert!(!query::docs(&a).asks_external(), "no question");
     let screen = draw(&mut a, 160, 40).join("\n");
     assert!(
         !screen.contains("two versions") && !screen.contains("waits for your answer"),

@@ -169,7 +169,7 @@ async fn a_click_on_the_file_of_a_step_opens_it() {
         "the file opened"
     );
     assert_eq!(
-        query::docs(&a).writer().reader().row(),
+        query::docs(&a).read_cursor().0,
         common::shown(&a, read_place::Pass::Front).rows[4],
         "at the row of its line 5"
     );
@@ -283,7 +283,7 @@ async fn a_step_past_the_end_shows_its_output_in_the_chip_window() {
         .last()
         .expect("rows");
     assert_eq!(
-        query::docs(&a).writer().reader().row(),
+        query::docs(&a).read_cursor().0,
         last,
         "at the row of the last line"
     );
@@ -456,7 +456,7 @@ async fn the_wheel_and_the_keys_move_by_the_rows_on_the_screen() {
 async fn a_step_at_a_line_of_its_file_opens_no_window() {
     let (root, a) = click_a_step_at("inter-at-line", 5, &["kept one"]);
     assert_eq!(
-        query::docs(&a).writer().reader().row(),
+        query::docs(&a).read_cursor().0,
         common::shown(&a, read_place::Pass::Front).rows[4],
         "at the row of its line 5"
     );
@@ -734,10 +734,10 @@ fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of
             !query::agent(&core).view().shown() || ["switch", "write", "float"].contains(&name),
             "{name}: the chat is closed"
         );
-        let (before, mode) = (shown_doc(&core), query::docs(&core).writer().mode());
+        let (before, mode) = (shown_doc(&core), query::docs(&core).mode());
         step_answer(&mut core, why);
         assert_eq!(
-            (shown_doc(&core), query::docs(&core).writer().mode()),
+            (shown_doc(&core), query::docs(&core).mode()),
             (before, mode),
             "{name}: the late answer opens nothing"
         );

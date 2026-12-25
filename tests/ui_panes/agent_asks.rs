@@ -12,7 +12,7 @@ use zendo::runtime::platform::Driver as App;
 const NOTE: &str = "docs/notes/2026-12-23-asks.md";
 
 fn text(a: &App) -> String {
-    query::docs(a).writer().editor().text()
+    query::docs(a).edit_text()
 }
 
 fn asking(a: &App) -> bool {
@@ -63,7 +63,7 @@ async fn a_question_of_the_agent_leaves_the_keys_where_the_user_types() {
     key(&mut a, KeyCode::Esc);
     assert!(!query::overlays(&a).has(overlays::Overlay::Help));
     assert_eq!(
-        (query::focus(&a), query::docs(&a).writer().mode()),
+        (query::focus(&a), query::docs(&a).mode()),
         (Focus::Note, Mode::Write),
         "the esc closes the help only"
     );

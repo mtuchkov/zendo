@@ -294,7 +294,7 @@ async fn the_notes_view_lists_the_notes_by_age() {
         (
             query::docs(&a).tree_view().view,
             query::focus(&a),
-            query::docs(&a).writer().mode()
+            query::docs(&a).mode()
         ),
         (View::Notes, Focus::Tree, Mode::Read)
     );
@@ -355,10 +355,7 @@ async fn the_notes_view_has_no_fold_buttons() {
     assert!(a.screen().tree_fold().is_empty());
     key(&mut a, KeyCode::Char('*'));
     key(&mut a, KeyCode::Char('n'));
-    assert!(
-        query::docs(&a).writer().float().is_some(),
-        "n writes a new note"
-    );
+    assert!(query::docs(&a).float_open(), "n writes a new note");
     let _ = fs::remove_dir_all(&root);
 }
 

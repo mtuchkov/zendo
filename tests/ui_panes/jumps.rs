@@ -69,7 +69,7 @@ fn ctrl_click(a: &mut App, text: &str, at: usize) {
 /// The text of the row of the read cursor.
 fn cursor_row(a: &mut App) -> String {
     draw(a, 120, 30);
-    common::shown(a, read_place::Pass::Front).text[query::docs(a).writer().reader().row()]
+    common::shown(a, read_place::Pass::Front).text[query::docs(a).read_cursor().0]
         .trim()
         .to_string()
 }
@@ -266,14 +266,11 @@ async fn the_float_has_no_jumps() {
     // `alt-n`: a new note in a float.
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
     write_lines(&mut a, &["# F", "", "## Part", "", "see [part](#part)"]);
-    let row = query::docs(&a).writer().editor().row;
+    let row = query::docs(&a).edit_cursor().0;
     a.editor(EditorMsg::Cursor { row, col: 6 });
     a.save();
     a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
-    assert!(
-        query::docs(&a).writer().float().is_some(),
-        "the float stays"
-    );
+    assert!(query::docs(&a).float_open(), "the float stays");
     assert!(last_jump(&a).is_none());
     assert!(
         query::status(&a)
@@ -310,7 +307,7 @@ async fn a_link_to_the_open_document_keeps_write_mode() {
     key(&mut a, KeyCode::Char('i'));
     a.editor(EditorMsg::Cursor { row: 2, col: 6 });
     a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     let _ = fs::remove_dir_all(&root);
 }
 

@@ -369,7 +369,7 @@ async fn a_new_note_keeps_its_choice_after_its_first_save() {
     a.save();
     a.tick();
     assert!(
-        query::docs(&a).writer().path().is_some(),
+        query::docs(&a).edit_path().is_some(),
         "the note has its file"
     );
     a.focus_on(Focus::Claude);

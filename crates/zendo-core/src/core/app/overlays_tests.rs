@@ -206,7 +206,7 @@ fn the_float_is_an_overlay_of_the_stack() {
         at,
     );
     assert!(
-        app.docs.writer().editor().text().contains('x'),
+        app.docs.edit_text().contains('x'),
         "the float on top took the key"
     );
     input::open_help(&mut app, Pane::Write);

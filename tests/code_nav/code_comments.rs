@@ -84,9 +84,8 @@ async fn rendered(p: &Mock) -> App {
     shows(&mut a, &p.root, "src/store.rs").await;
     until(&mut a, "the comments of the code document", |a| {
         query::docs(a)
-            .writer()
-            .document()
-            .is_some_and(|d| !d.kept().comments().0.is_empty())
+            .document_kept()
+            .is_some_and(|k| !k.comments().0.is_empty())
     })
     .await;
     a.focus_on(Focus::Note);
@@ -249,7 +248,7 @@ async fn the_cursor_keeps_its_line_across_modes() {
     a.reader(read::Msg::Place { row, col: 4 });
     act(&mut a, Pane::Read, "write");
     assert_eq!(
-        query::docs(&a).writer().editor().row,
+        query::docs(&a).edit_cursor().0,
         5,
         "write mode on the line of the example"
     );
@@ -432,9 +431,8 @@ async fn a_table_renders_in_the_transcript_and_in_a_comment() {
     shows(&mut a, &p.root, "src/a.rs").await;
     until(&mut a, "the comments of src/a.rs", |a| {
         query::docs(a)
-            .writer()
-            .document()
-            .is_some_and(|d| !d.kept().comments().0.is_empty())
+            .document_kept()
+            .is_some_and(|k| !k.comments().0.is_empty())
     })
     .await;
     let (rows, _) = frame(&mut a);

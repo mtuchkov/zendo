@@ -167,7 +167,7 @@ async fn notes_mode_keeps_questions() {
     a.on_key(KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT));
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        query::docs(&a).writer().mode(),
+        query::docs(&a).mode(),
         Mode::Read,
         "Notes mode asks the agent"
     );

@@ -22,7 +22,7 @@ fn the_float_with_the_notes_off_writes_no_text() {
     let typed = editor::Msg::TypeStr("Typed text.".into());
     drop(app.docs.update(docs::Msg::Editor(typed), app.now));
     assert!(
-        app.docs.writer().editor().text().contains("Typed text."),
+        app.docs.edit_text().contains("Typed text."),
         "the text is in the float"
     );
     assert_eq!(
@@ -35,5 +35,5 @@ fn the_float_with_the_notes_off_writes_no_text() {
         0,
         "the close writes no note"
     );
-    assert!(app.docs.writer().float().is_none(), "the float closed");
+    assert!(!app.docs.float_open(), "the float closed");
 }

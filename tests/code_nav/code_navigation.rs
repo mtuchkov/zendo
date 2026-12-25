@@ -281,7 +281,7 @@ async fn a_ctrl_click_in_write_mode_opens_the_definition() {
         .expect("the row of the name");
     key(&mut a, KeyCode::Char('i'));
     a.tick();
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     let rows = draw(&mut a, 120, 30);
     let row = rows
         .iter()
@@ -327,7 +327,7 @@ async fn a_definition_from_write_mode_saves_the_typed_text() {
     typ(&mut a, " ");
     ctrl_click(&mut a, "Store::new", 2);
     shows(&mut a, &p.root, "src/store.rs").await;
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Read);
+    assert_eq!(query::docs(&a).mode(), Mode::Read);
     let main = fs::read_to_string(p.root.join("src/main.rs")).unwrap();
     assert!(
         main.lines().next().is_some_and(|l| l.ends_with(' ')),
@@ -522,32 +522,23 @@ async fn writing_the_float_or_the_chat_cancels_the_request_that_waits() {
     typ(&mut a, "zz");
     cancelled(&p, &mut a).await;
     assert_eq!(
-        (query::docs(&a).writer().mode(), current(&a, &p.root)),
+        (query::docs(&a).mode(), current(&a, &p.root)),
         (Mode::Write, "src/main.rs".to_string())
     );
     assert!(
-        query::docs(&a).writer().editor().text().contains("zz"),
+        query::docs(&a).edit_text().contains("zz"),
         "the text that the user typed stays in write mode"
     );
     dropped(&p, &mut a).await;
     let (p, mut a) = waiting("leave-float").await;
     press(&mut a, KeyCode::Char('n'), KeyModifiers::ALT);
-    assert!(
-        query::docs(&a).writer().float().is_some(),
-        "the float opened"
-    );
+    assert!(query::docs(&a).float_open(), "the float opened");
     typ(&mut a, "a note");
     cancelled(&p, &mut a).await;
-    assert!(
-        query::docs(&a).writer().float().is_some(),
-        "the float stays"
-    );
+    assert!(query::docs(&a).float_open(), "the float stays");
     key(&mut a, KeyCode::Esc);
     a.tick();
-    assert!(
-        query::docs(&a).writer().float().is_none(),
-        "esc closed the float"
-    );
+    assert!(!query::docs(&a).float_open(), "esc closed the float");
     dropped(&p, &mut a).await;
     let (p, mut a) = waiting("leave-chat").await;
     a.open_panel();
@@ -577,11 +568,7 @@ async fn an_edit_cancels_the_request_of_write_mode() {
     .await;
     typ(&mut a, "zz");
     cancelled(&p, &mut a).await;
-    assert_eq!(
-        query::docs(&a).writer().mode(),
-        Mode::Write,
-        "write mode stays"
-    );
+    assert_eq!(query::docs(&a).mode(), Mode::Write, "write mode stays");
     dropped(&p, &mut a).await;
 }
 
@@ -598,11 +585,7 @@ async fn esc_in_write_mode_cancels_the_request_that_waits() {
     .await;
     key(&mut a, KeyCode::Esc);
     cancelled(&p, &mut a).await;
-    assert_eq!(
-        query::docs(&a).writer().mode(),
-        Mode::Write,
-        "esc only cancelled"
-    );
+    assert_eq!(query::docs(&a).mode(), Mode::Write, "esc only cancelled");
     assert_eq!(current(&a, &p.root), "src/main.rs");
     dropped(&p, &mut a).await;
 }

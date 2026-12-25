@@ -86,7 +86,7 @@ fn line(a: &App) -> usize {
     shown
         .rows
         .iter()
-        .rposition(|r| *r <= query::docs(a).writer().reader().row())
+        .rposition(|r| *r <= query::docs(a).read_cursor().0)
         .map_or(0, |l| l + 1)
 }
 
@@ -139,7 +139,7 @@ async fn a_plain_click_places_the_cursor() {
     let at = spot(&mut a, "src/a.rs:30", 3);
     click(&mut a, at, KeyModifiers::NONE);
     assert!(current(&a).ends_with("docs/notes/n.md"));
-    assert_eq!(query::docs(&a).writer().reader().col(), "see src".len());
+    assert_eq!(query::docs(&a).read_cursor().1, "see src".len());
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -152,29 +152,22 @@ async fn enter_opens_the_link_under_the_cursor() {
     let at = spot(&mut a, "plain words", 1);
     click(&mut a, at, KeyModifiers::NONE);
     key(&mut a, KeyCode::Enter);
-    assert_eq!(
-        query::docs(&a).writer().mode(),
-        Mode::Write,
-        "no link: enter writes"
-    );
+    assert_eq!(query::docs(&a).mode(), Mode::Write, "no link: enter writes");
     key(&mut a, KeyCode::Esc);
     let at = spot(&mut a, "src/a.rs:30", 3);
     click(&mut a, at, KeyModifiers::NONE);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
-    let e = query::docs(&a).writer().editor();
+    let cursor = query::docs(&a).edit_cursor();
     assert!(
         current(&a).ends_with("src/a.rs"),
         "ctrl-enter in write mode: {} {:?} {:?}",
         current(&a),
-        (e.row, e.col),
-        query::docs(&a).writer().mode()
+        cursor,
+        query::docs(&a).mode()
     );
-    assert_eq!(
-        (query::docs(&a).writer().mode(), line(&a)),
-        (Mode::Read, 30)
-    );
+    assert_eq!((query::docs(&a).mode(), line(&a)), (Mode::Read, 30));
     a.open_file(root.join("docs/notes/n.md"));
     draw(&mut a, 160, 40);
     let at = spot(&mut a, "src/a.rs:30", 3);
@@ -346,12 +339,7 @@ async fn a_toml_table_is_no_note_link() {
     let at = spot(&mut a, "[[bin]]", 3);
     click(&mut a, at, KeyModifiers::NONE);
     key(&mut a, KeyCode::Enter);
-    assert_eq!(
-        query::docs(&a).writer().mode(),
-        Mode::Write,
-        "{}",
-        flash(&a)
-    );
+    assert_eq!(query::docs(&a).mode(), Mode::Write, "{}", flash(&a));
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -1016,7 +1004,7 @@ async fn a_link_of_the_agent_opens_from_write_mode_and_keeps_the_text() {
     })
     .await;
     follow_out(&mut a);
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write, "write mode");
+    assert_eq!(query::docs(&a).mode(), Mode::Write, "write mode");
     assert_eq!(
         fs::read_to_string(root.join("docs/notes/n.md")).unwrap(),
         "# N\n\nThe text.\n",

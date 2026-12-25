@@ -90,8 +90,7 @@ fn on_note(tag: &str, text: &str) -> (Driver, PathBuf, PathBuf) {
 
 /// The row and the column of the cursor of write mode.
 fn cursor(a: &Driver) -> (usize, usize) {
-    let e = query::docs(a).writer().editor();
-    (e.row, e.col)
+    query::docs(a).edit_cursor()
 }
 
 // A6b draft (stage 3a): a file longer than the budget of its windows (lowered to 1 MiB) opens
@@ -188,7 +187,7 @@ fn a_note_that_grows_past_the_budget_stays_open() {
     a.open_file(grow.clone());
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     let grown: String = "# Grow\n\nfirst\n".to_string()
         + &(0..10_000)
             .map(|n| format!("log line {n:06}\n"))
@@ -204,7 +203,7 @@ fn a_note_that_grows_past_the_budget_stays_open() {
         testing::notes(&a).iter().any(|note| note.path == grow),
         "the note stays in the notes"
     );
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     key(&mut a, KeyCode::Char('Z'));
     a.save();
     let text = fs::read_to_string(&grow).unwrap();
@@ -272,11 +271,11 @@ fn an_open_note_past_the_budget_shows_plain_rows() {
         "the screen stays on the note"
     );
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     // Write mode shows plain rows too (DOC-35, A6W-220): the line under the heading, which the
     // cursor is not on, keeps its marks.
     assert_eq!(
-        query::docs(&a).writer().editor().row,
+        query::docs(&a).edit_cursor().0,
         0,
         "the cursor is on the heading"
     );

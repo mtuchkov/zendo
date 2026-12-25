@@ -7,9 +7,10 @@ use crate::core::app::query;
 use crate::core::app::{Cmd, Focus, Msg, fit, info, step};
 use crate::core::docs::editor::Msg as EditorMsg;
 use crate::core::docs::{LibraryPlain, PlainMsg};
-use crate::core::docs::{editor, library, work};
+use crate::core::docs::{library, work};
 use crate::core::screen::pointer;
 use crate::core::shared::FileRequest;
+use crate::core::shared::edit_mode;
 use crate::core::shared::note::Note;
 use crate::core::shared::read_place;
 use crate::core::shared::state::Recap;
@@ -179,8 +180,8 @@ fn two_apps_have_the_tags_of_their_own_text_before_the_model_takes_it() {
         let mut app = opened(A, "# Idea\n\nthe body\n", (80, 30));
         key(&mut app, KeyCode::Char('i'));
         assert_eq!(
-            query::docs(&app).writer().mode(),
-            editor::Mode::Write,
+            query::docs(&app).mode(),
+            edit_mode::Mode::Write,
             "write mode"
         );
         screen(&mut app, (80, 30));
@@ -198,8 +199,8 @@ fn two_apps_have_the_tags_of_their_own_text_before_the_model_takes_it() {
     assert!(head.contains("#alpha"), "{head}");
     let (second, head) = write("BBBB #bravo");
     assert_eq!(
-        query::docs(&second).writer().editor().version(),
-        query::docs(&first).writer().editor().version(),
+        query::docs(&second).edit_version(),
+        query::docs(&first).edit_version(),
         "the same version"
     );
     assert!(

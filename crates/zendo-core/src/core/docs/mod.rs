@@ -5,12 +5,11 @@
 //! counts. They send each other out-messages, so they have one parent below the root. The base
 //! window of the file tree and the links of the note live in the pillar too, but their parent is
 //! the root.
-use crate::core::app::Writer;
 use crate::core::shared as core_shared;
 use crate::core::shared::own_text::OwnText;
 use crate::text::shared as text_shared;
 use conflicts::Conflicts;
-use editor::read;
+use editor::{Writer, read};
 use find::Find;
 use library::Library;
 use logs::Logs;
@@ -322,6 +321,7 @@ impl Docs {
 
 mod backups;
 mod choice;
+mod editor_doc_queries;
 mod editor_fit_queries;
 mod editor_map_queries;
 mod editor_pass_queries;

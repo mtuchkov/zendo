@@ -1,6 +1,7 @@
 //! The queries of the docs group: what the view, the runtime and the root read of its children.
 use super::Docs;
-use crate::core::app::Writer;
+#[cfg(test)]
+use crate::core::docs::editor::Writer;
 #[cfg(any(test, feature = "testing"))]
 use crate::core::docs::large;
 #[cfg(any(test, feature = "testing"))]
@@ -22,8 +23,9 @@ impl Docs {
         self.find.view()
     }
 
-    /// The note pane and the float.
-    pub fn writer(&self) -> &Writer {
+    /// The note pane and the float: the unit tests of the pillar read the model.
+    #[cfg(test)]
+    pub(in crate::core::docs) fn writer(&self) -> &Writer {
         &self.writer
     }
 

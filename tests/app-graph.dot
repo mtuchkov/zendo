@@ -1346,11 +1346,6 @@ digraph app {
     "core::docs::editor::geometry::notes::Comments" [label="Comments"];
     "core::docs::editor::geometry::notes::Moved" [label="Moved"];
   }
-  subgraph "cluster_core::docs::editor::kinds" {
-    label="core::docs::editor::kinds";
-    "core::docs::editor::kinds::Mode" [label="Mode"];
-    "core::docs::editor::kinds::Say" [label="Say"];
-  }
   subgraph "cluster_core::docs::editor::read" {
     label="core::docs::editor::read";
     "core::docs::editor::read::Msg" [label="Msg"];
@@ -2083,6 +2078,11 @@ digraph app {
     label="core::shared::doc_facts";
     "core::shared::doc_facts::Save" [label="Save"];
     "core::shared::doc_facts::CodeRun" [label="CodeRun"];
+  }
+  subgraph "cluster_core::shared::edit_mode" {
+    label="core::shared::edit_mode";
+    "core::shared::edit_mode::Mode" [label="Mode"];
+    "core::shared::edit_mode::Say" [label="Say"];
   }
   subgraph "cluster_core::shared::file_op" {
     label="core::shared::file_op";
@@ -6991,7 +6991,6 @@ digraph app {
   "core::app::files::fn" -> "core::app::work::fn" [label="uses"];
   "core::app::files::fn" -> "core::app::work::meta::fn" [label="uses"];
   "core::app::files::fn" -> "core::app::write_large::fn" [label="uses"];
-  "core::app::files::fn" -> "core::docs::editor::kinds::Mode" [label="uses"];
   "core::app::files::fn" -> "core::docs::editor::read::Msg" [label="uses"];
   "core::app::files::fn" -> "core::docs::editor::Msg" [label="uses"];
   "core::app::files::fn" -> "core::docs::editor::Out" [label="uses"];
@@ -7001,6 +7000,7 @@ digraph app {
   "core::app::files::fn" -> "core::docs::out::Out" [label="uses"];
   "core::app::files::fn" -> "core::screen::look::Msg" [label="uses"];
   "core::app::files::fn" -> "core::shared::disk::Look" [label="uses"];
+  "core::app::files::fn" -> "core::shared::edit_mode::Mode" [label="uses"];
   "core::app::files::fn" -> "core::shared::place::Place" [label="uses"];
   "core::app::files::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::files::fn" -> "core::shared::fn" [label="uses"];
@@ -7172,7 +7172,6 @@ digraph app {
   "core::app::find::fn" -> "core::app::task::Task" [label="uses"];
   "core::app::find::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::find::fn" -> "core::app::version::fn" [label="uses"];
-  "core::app::find::fn" -> "core::docs::editor::kinds::Mode" [label="uses"];
   "core::app::find::fn" -> "core::docs::editor::Msg" [label="uses"];
   "core::app::find::fn" -> "core::docs::field::FieldAt" [label="uses"];
   "core::app::find::fn" -> "core::docs::find::msg::Msg" [label="uses"];
@@ -7185,6 +7184,7 @@ digraph app {
   "core::app::find::fn" -> "core::screen::look::Look" [label="reads"];
   "core::app::find::fn" -> "core::screen::look::Msg" [label="uses"];
   "core::app::find::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
+  "core::app::find::fn" -> "core::shared::edit_mode::Mode" [label="uses"];
   "core::app::find::fn" -> "core::shared::find_rules::FindRules" [label="uses"];
   "core::app::find::fn" -> "core::shared::lsp::values::Symbol" [label="uses"];
   "core::app::find::fn" -> "core::shared::place::Place" [label="uses"];
@@ -8276,12 +8276,12 @@ digraph app {
   "core::app::say::fn" -> "core::app::App" [label="reads"];
   "core::app::say::fn" -> "core::app::App" [label="uses"];
   "core::app::say::fn" -> "core::app::side_info::fn" [label="uses"];
-  "core::app::say::fn" -> "core::docs::editor::kinds::Say" [label="uses"];
   "core::app::say::fn" -> "core::docs::editor::Msg" [label="uses"];
   "core::app::say::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::say::fn" -> "core::docs::out::Out" [label="uses"];
   "core::app::say::fn" -> "core::docs::say::SayStart" [label="reads"];
   "core::app::say::fn" -> "core::docs::say::SayStart" [label="uses"];
+  "core::app::say::fn" -> "core::shared::edit_mode::Say" [label="uses"];
   "core::app::say::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::say::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::say::fn" -> "core::ui::read_plan::fn" [label="uses"];
@@ -8736,12 +8736,12 @@ digraph app {
   "core::app::terminal::fn" -> "core::app::modes::fn" [label="uses"];
   "core::app::terminal::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::app::terminal::fn" -> "core::app::chat_view::transcript::Transcript" [label="reads"];
-  "core::app::terminal::fn" -> "core::docs::editor::kinds::Mode" [label="uses"];
   "core::app::terminal::fn" -> "core::docs::editor::Msg" [label="uses"];
   "core::app::terminal::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::terminal::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::terminal::fn" -> "core::screen::look::Look" [label="reads"];
   "core::app::terminal::fn" -> "core::screen::look::Msg" [label="uses"];
+  "core::app::terminal::fn" -> "core::shared::edit_mode::Mode" [label="uses"];
   "core::app::terminal::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::terminal::fn" -> "core::shared::session::fn" [label="uses"];
   "core::app::terminal::fn" -> "core::shared::fn" [label="uses"];
@@ -9665,13 +9665,13 @@ digraph app {
   "core::docs::editor::geometry::notes::Annotated" -> "text::markdown::kept::notes::Annotation" [label="has"];
   "core::docs::editor::writer::pass::Seen" -> "core::docs::editor::float::Float" [label="uses"];
   "core::docs::editor::writer::pass::Seen" -> "core::docs::editor::geometry::Document" [label="uses"];
-  "core::docs::editor::writer::pass::Seen" -> "core::docs::editor::kinds::Mode" [label="uses"];
-  "core::docs::editor::writer::pass::Seen" -> "core::docs::editor::kinds::Say" [label="uses"];
   "core::docs::editor::writer::pass::Seen" -> "core::docs::editor::reader::Reader" [label="uses"];
   "core::docs::editor::writer::pass::Seen" -> "core::docs::editor::writer::Draft" [label="reads"];
   "core::docs::editor::writer::pass::Seen" -> "core::docs::editor::writer::Draft" [label="uses"];
   "core::docs::editor::writer::pass::Seen" -> "core::docs::editor::writer::Writer" [label="has"];
   "core::docs::editor::writer::pass::Seen" -> "core::docs::editor::writer::Writer" [label="reads"];
+  "core::docs::editor::writer::pass::Seen" -> "core::shared::edit_mode::Mode" [label="uses"];
+  "core::docs::editor::writer::pass::Seen" -> "core::shared::edit_mode::Say" [label="uses"];
   "core::docs::editor::writer::pass::Seen" -> "core::shared::read_place::Pass" [label="has"];
   "core::docs::editor::writer::pass::Seen" -> "core::shared::read_place::Pass" [label="uses"];
   "core::docs::editor::writer::pass::Seen" -> "text::editor::Editor" [label="uses"];
@@ -9704,7 +9704,6 @@ digraph app {
   "core::docs::editor::reader::select::fn" -> "text::boxtable::fn" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::edits::fn" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::float::Float" [label="uses"];
-  "core::docs::editor::step::fn" -> "core::docs::editor::kinds::Mode" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::read::fn" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::writer::Writer" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::Msg" [label="uses"];
@@ -9712,6 +9711,7 @@ digraph app {
   "core::docs::editor::step::fn" -> "core::docs::editor::Cmd" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::Out" [label="uses"];
   "core::docs::editor::step::fn" -> "core::shared::doc_facts::Save" [label="reads"];
+  "core::docs::editor::step::fn" -> "core::shared::edit_mode::Mode" [label="uses"];
   "core::docs::editor::step::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::docs::editor::step::fn" -> "core::shared::AfterWrite" [label="uses"];
   "core::docs::editor::step::fn" -> "core::shared::At" [label="reads"];
@@ -9800,10 +9800,6 @@ digraph app {
   "core::docs::editor::writer::Writer" -> "core::docs::editor::geometry::notes::Comments" [label="uses"];
   "core::docs::editor::writer::Writer" -> "core::docs::editor::geometry::notes::Moved" [label="reads"];
   "core::docs::editor::writer::Writer" -> "core::docs::editor::geometry::notes::Moved" [label="uses"];
-  "core::docs::editor::writer::Writer" -> "core::docs::editor::kinds::Mode" [label="has"];
-  "core::docs::editor::writer::Writer" -> "core::docs::editor::kinds::Mode" [label="uses"];
-  "core::docs::editor::writer::Writer" -> "core::docs::editor::kinds::Say" [label="has"];
-  "core::docs::editor::writer::Writer" -> "core::docs::editor::kinds::Say" [label="uses"];
   "core::docs::editor::writer::Writer" -> "core::docs::editor::writer::pass::Seen" [label="reads"];
   "core::docs::editor::writer::Writer" -> "core::docs::editor::writer::pass::Seen" [label="uses"];
   "core::docs::editor::writer::Writer" -> "core::docs::editor::read::Msg" [label="uses"];
@@ -9835,6 +9831,10 @@ digraph app {
   "core::docs::editor::writer::Writer" -> "core::shared::doc_facts::Save" [label="reads"];
   "core::docs::editor::writer::Writer" -> "core::shared::doc_facts::Save" [label="uses"];
   "core::docs::editor::writer::Writer" -> "core::shared::doc_facts::CodeRun" [label="uses"];
+  "core::docs::editor::writer::Writer" -> "core::shared::edit_mode::Mode" [label="has"];
+  "core::docs::editor::writer::Writer" -> "core::shared::edit_mode::Mode" [label="uses"];
+  "core::docs::editor::writer::Writer" -> "core::shared::edit_mode::Say" [label="has"];
+  "core::docs::editor::writer::Writer" -> "core::shared::edit_mode::Say" [label="uses"];
   "core::docs::editor::writer::Writer" -> "core::shared::gutter::fn" [label="uses"];
   "core::docs::editor::writer::Writer" -> "core::shared::latest::Ticket" [label="uses"];
   "core::docs::editor::writer::Writer" -> "core::shared::latest::Latest" [label="reads"];
@@ -9866,10 +9866,10 @@ digraph app {
   "core::docs::editor::writer::place_facts::fn" -> "core::shared::read_place::TextPlace" [label="uses"];
   "core::docs::editor::Msg" -> "core::docs::editor::geometry::Change" [label="has"];
   "core::docs::editor::Msg" -> "core::docs::editor::geometry::notes::Comments" [label="has"];
-  "core::docs::editor::Msg" -> "core::docs::editor::kinds::Mode" [label="has"];
-  "core::docs::editor::Msg" -> "core::docs::editor::kinds::Say" [label="has"];
   "core::docs::editor::Msg" -> "core::docs::editor::read::plain::PlainMsg" [label="has"];
   "core::docs::editor::Msg" -> "core::docs::editor::News" [label="has"];
+  "core::docs::editor::Msg" -> "core::shared::edit_mode::Mode" [label="has"];
+  "core::docs::editor::Msg" -> "core::shared::edit_mode::Say" [label="has"];
   "core::docs::editor::Msg" -> "core::shared::AfterWrite" [label="has"];
   "core::docs::editor::Msg" -> "text::editor::date::DateFormat" [label="has"];
   "core::docs::editor::Msg" -> "text::editor::date::DateKey" [label="has"];
@@ -10344,13 +10344,12 @@ digraph app {
   "core::docs::Docs" -> "core::docs::conflicts::Conflicts" [label="reads"];
   "core::docs::Docs" -> "core::docs::conflicts::Msg" [label="uses"];
   "core::docs::Docs" -> "core::docs::conflicts::Out" [label="uses"];
-  "core::docs::Docs" -> "core::docs::editor::kinds::Say" [label="uses"];
+  "core::docs::Docs" -> "core::docs::editor::geometry::Geometry" [label="uses"];
   "core::docs::Docs" -> "core::docs::editor::read::Msg" [label="uses"];
   "core::docs::Docs" -> "core::docs::editor::read::fn" [label="uses"];
   "core::docs::Docs" -> "core::docs::editor::step::fn" [label="uses"];
   "core::docs::Docs" -> "core::docs::editor::writer::Writer" [label="has"];
   "core::docs::Docs" -> "core::docs::editor::writer::Writer" [label="reads"];
-  "core::docs::Docs" -> "core::docs::editor::writer::Writer" [label="uses"];
   "core::docs::Docs" -> "core::docs::editor::Msg" [label="uses"];
   "core::docs::Docs" -> "core::docs::editor::Out" [label="uses"];
   "core::docs::Docs" -> "core::docs::field::FieldAt" [label="uses"];
@@ -10420,6 +10419,8 @@ digraph app {
   "core::docs::Docs" -> "core::shared::doc_facts::Save" [label="reads"];
   "core::docs::Docs" -> "core::shared::doc_facts::Save" [label="uses"];
   "core::docs::Docs" -> "core::shared::doc_facts::CodeRun" [label="uses"];
+  "core::docs::Docs" -> "core::shared::edit_mode::Mode" [label="uses"];
+  "core::docs::Docs" -> "core::shared::edit_mode::Say" [label="uses"];
   "core::docs::Docs" -> "core::shared::file_op::FileOp" [label="uses"];
   "core::docs::Docs" -> "core::shared::large_draw::Draw" [label="uses"];
   "core::docs::Docs" -> "core::shared::latest::Ticket" [label="uses"];
@@ -10522,12 +10523,12 @@ digraph app {
   "core::docs::plain::WorkPlain" -> "core::docs::work::msg::Msg" [label="uses"];
   "core::docs::plain::FindPlain" -> "core::docs::find::msg::Msg" [label="uses"];
   "core::docs::plain_editor::EditorPlain" -> "core::docs::editor::geometry::Change" [label="has"];
-  "core::docs::plain_editor::EditorPlain" -> "core::docs::editor::kinds::Mode" [label="uses"];
   "core::docs::plain_editor::EditorPlain" -> "core::docs::editor::read::plain::PlainMsg" [label="has"];
   "core::docs::plain_editor::EditorPlain" -> "core::docs::editor::Msg" [label="uses"];
+  "core::docs::plain_editor::EditorPlain" -> "core::shared::edit_mode::Mode" [label="uses"];
   "core::docs::plain_library::LibraryPlain" -> "core::docs::library::msg::Msg" [label="uses"];
   "core::docs::plain_library::LibraryPlain" -> "core::shared::file_op::FileRequest" [label="has"];
-  "core::docs::say::SayStart" -> "core::docs::editor::kinds::Say" [label="has"];
+  "core::docs::say::SayStart" -> "core::shared::edit_mode::Say" [label="has"];
   "core::docs::say_text::fn" -> "core::docs::say_text::Words" [label="uses"];
   "core::docs::tabs::history::History" -> "core::docs::tabs::history::fn" [label="uses"];
   "core::docs::tabs::history::History" -> "core::docs::tabs::history::Went" [label="uses"];

@@ -4,6 +4,7 @@ use crate::core::agent::TermMsg;
 use crate::core::app::events;
 use crate::core::app::new::tests;
 use crate::core::docs::{editor, library};
+use crate::core::shared::edit_mode;
 use crate::core::{agent, docs};
 
 /// A change of one part of the model.
@@ -30,7 +31,7 @@ fn each_part_of_the_view_of_a_click_counts() {
             docs_msg(
                 app,
                 cmds,
-                docs::Msg::Editor(editor::Msg::Mode(editor::Mode::Write)),
+                docs::Msg::Editor(editor::Msg::Mode(edit_mode::Mode::Write)),
             )
         }),
         ("tree view", |app, _| app.state.tree_view = "text".into()),

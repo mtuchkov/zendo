@@ -275,13 +275,13 @@ async fn say_marks_the_place_until_the_answer_ends() {
     typ(&mut a, "an idea");
     key(&mut a, KeyCode::Enter);
     until(&mut a, "the end of the answer at the mark", |a| {
-        query::docs(a).writer().say().is_none()
+        query::docs(a).say_mark().is_none()
     })
     .await;
     ctrl(&mut a, 'h');
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Esc);
-    assert!(query::docs(&a).writer().say().is_none(), "esc in the note");
+    assert!(query::docs(&a).say_mark().is_none(), "esc in the note");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -296,7 +296,7 @@ fn say_at_the_first_paragraph(a: &mut Driver) {
         .unwrap();
     a.reader(read::Msg::Place { row: at, col: 0 });
     ctrl_shift(a, 's');
-    assert!(query::docs(a).writer().say().is_some(), "the mark is on");
+    assert!(query::docs(a).say_mark().is_some(), "the mark is on");
 }
 
 /// No turn runs in the thread of the mark, and no question waits.
@@ -322,7 +322,7 @@ async fn say_keeps_the_mark_while_an_earlier_turn_ends() {
     say_at_the_first_paragraph(&mut a);
     until(&mut a, "the end of the earlier turn", idle).await;
     assert!(
-        query::docs(&a).writer().say().is_some(),
+        query::docs(&a).say_mark().is_some(),
         "the end of the earlier turn leaves the mark"
     );
     a.focus_on(Focus::Claude);
@@ -330,7 +330,7 @@ async fn say_keeps_the_mark_while_an_earlier_turn_ends() {
     key(&mut a, KeyCode::Enter);
     until(&mut a, "the end of the answer at the mark", idle).await;
     assert!(
-        query::docs(&a).writer().say().is_none(),
+        query::docs(&a).say_mark().is_none(),
         "the end of the answer at the mark removes it"
     );
     let _ = fs::remove_dir_all(&root);
@@ -346,7 +346,7 @@ async fn say_ends_the_mark_when_the_agent_exits() {
     a.on_agent(Event::Exited {
         text: "agent stopped".into(),
     });
-    assert!(query::docs(&a).writer().say().is_none());
+    assert!(query::docs(&a).say_mark().is_none());
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -365,10 +365,10 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
     let col = "The second ".len();
     a.reader(read::Msg::Place { row, col });
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
-    let line = &query::docs(&a).writer().editor().lines[query::docs(&a).writer().editor().row];
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    let line = &query::docs(&a).edit_lines()[query::docs(&a).edit_cursor().0];
     assert_eq!(
-        &line[query::docs(&a).writer().editor().col..query::docs(&a).writer().editor().col + 4],
+        &line[query::docs(&a).edit_cursor().1..query::docs(&a).edit_cursor().1 + 4],
         "bold",
         "{line}"
     );
@@ -385,13 +385,11 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
     );
     let (row, col) = (
         query::docs(&a)
-            .writer()
-            .editor()
-            .lines
+            .edit_lines()
             .iter()
             .position(|l| l.starts_with("| one"))
             .unwrap(),
-        query::docs(&a).writer().editor().col,
+        query::docs(&a).edit_cursor().1,
     );
     a.editor(editor::Msg::Cursor { row, col });
     let screen = draw(&mut a, 120, 30);
@@ -401,9 +399,7 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
         "only the row of the cursor is source"
     );
     let row = query::docs(&a)
-        .writer()
-        .editor()
-        .lines
+        .edit_lines()
         .iter()
         .position(|l| l.starts_with("The second"))
         .unwrap();
@@ -414,8 +410,8 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 120, 30);
     assert_eq!(
-        &common::shown(&a, read_place::Pass::Front).text[query::docs(&a).writer().reader().row()]
-            [query::docs(&a).writer().reader().col()..query::docs(&a).writer().reader().col() + 4],
+        &common::shown(&a, read_place::Pass::Front).text[query::docs(&a).read_cursor().0]
+            [query::docs(&a).read_cursor().1..query::docs(&a).read_cursor().1 + 4],
         "bold"
     );
     let _ = fs::remove_dir_all(&root);
@@ -436,7 +432,7 @@ fn typing_past_the_column_breaks_the_line() {
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     a.editor(editor::Msg::Cursor {
-        row: query::docs(&a).writer().editor().row,
+        row: query::docs(&a).edit_cursor().0,
         col: usize::MAX,
     });
     typ(
@@ -611,7 +607,7 @@ async fn alt_shift_selects_words_in_read_mode_and_the_chat() {
     a.on_key(KeyEvent::new(KeyCode::Char('L'), alt_shift));
     a.on_key(KeyEvent::new(KeyCode::Char('L'), alt_shift));
     assert_eq!(
-        query::docs(&a).writer().reader().col(),
+        query::docs(&a).read_cursor().1,
         "The first ".len(),
         "two words to the right"
     );
@@ -651,11 +647,7 @@ async fn ctrl_shift_c_opens_the_chat_in_write_mode() {
     );
     key(&mut a, KeyCode::Esc);
     assert_eq!(query::focus(&a), Focus::Note, "esc goes back to the text");
-    assert_eq!(
-        query::docs(&a).writer().mode(),
-        Mode::Write,
-        "still writing"
-    );
+    assert_eq!(query::docs(&a).mode(), Mode::Write, "still writing");
     assert!(
         !query::agent(&a).view().shown(),
         "esc with an empty input closes the chat"

@@ -160,13 +160,7 @@ async fn the_clipboard_comes_as_a_message() {
         "{commands:?}"
     );
     app.send_at(pasted(PasteInto::Editor, "from the clipboard"), at);
-    assert!(
-        query::docs(&app)
-            .writer()
-            .editor()
-            .text()
-            .contains("from the clipboard")
-    );
+    assert!(query::docs(&app).edit_text().contains("from the clipboard"));
     app.open_find();
     app.send_at(pasted(PasteInto::Field, "two\nlines"), at);
     assert_eq!(
@@ -242,7 +236,7 @@ async fn a_paste_whose_answer_comes_after_esc_is_in_the_file() {
     );
     key(&mut app, KeyCode::Esc);
     assert_eq!(
-        query::docs(&app).writer().mode(),
+        query::docs(&app).mode(),
         Mode::Write,
         "esc waits for the paste"
     );
@@ -255,7 +249,7 @@ async fn a_paste_whose_answer_comes_after_esc_is_in_the_file() {
         },
         app.now(),
     );
-    assert_eq!(query::docs(&app).writer().mode(), Mode::Read);
+    assert_eq!(query::docs(&app).mode(), Mode::Read);
     app.tick();
     assert!(
         fs::read_to_string(root.join(A)).unwrap().contains("PASTED"),

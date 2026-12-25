@@ -50,7 +50,7 @@ async fn a_rename_while_the_editor_holds_the_document() {
     key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "one ");
     a.save();
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     rename(&mut a, A, "2026-11-20-z.md");
     a.focus_on(Focus::Note);
     typ(&mut a, "two ");
@@ -191,7 +191,7 @@ async fn a_refused_rename_leaves_the_editor_on_the_old_name() {
     rename(&mut a, A, "2026-11-20-z.md");
     assert_eq!(
         (
-            query::docs(&a).writer().path(),
+            query::docs(&a).edit_path(),
             query::docs(&a).library_view().current
         ),
         (Some(&root.join(A)), Some(&root.join(A))),

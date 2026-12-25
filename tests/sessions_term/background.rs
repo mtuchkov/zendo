@@ -480,11 +480,7 @@ async fn the_quit_with_unsaved_text_a_process_and_a_turn_keeps_every_text() {
     said.extend(query::status(&a).view().said);
     fs::write(&go, "").unwrap();
     until(&mut a, "the edit of the agent in the editor", |a| {
-        query::docs(a)
-            .writer()
-            .editor()
-            .text()
-            .contains("- WHEN the mock agent")
+        query::docs(a).edit_text().contains("- WHEN the mock agent")
     })
     .await;
     let quits = (0..3).take_while(|_| {

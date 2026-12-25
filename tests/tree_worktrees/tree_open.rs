@@ -58,7 +58,7 @@ fn the_user_writes_in_the_file(a: &mut App, root: &Path) {
     a.reader(read::Msg::Place { row, col: 0 });
     key(a, KeyCode::Char('i'));
     assert_eq!(
-        query::docs(a).writer().mode(),
+        query::docs(a).mode(),
         Mode::Write,
         "write mode works on the file"
     );

@@ -282,7 +282,7 @@ async fn a_review_in_write_mode_saves_the_typed_text_first() {
     .await;
     a.focus_on(Focus::Note);
     a.on_key(KeyEvent::new(KeyCode::Char('i'), KeyModifiers::NONE));
-    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).mode(), Mode::Write);
     a.editor(editor::Msg::Cursor { row: 2, col: 3 });
     "- The log goes away soon.".chars().for_each(|c| {
         a.on_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));

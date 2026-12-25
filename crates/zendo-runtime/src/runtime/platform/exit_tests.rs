@@ -504,15 +504,11 @@ async fn a_failed_write_of_the_float_at_the_exit_keeps_its_text() {
     assert!(query::quit(&app), "the quit key of the float quits");
     let (left, _, _) = leave_now(&mut app, &executor, &mut answers, WITHIN).await;
     assert_eq!(left, Left::Stays);
+    assert!(query::docs(&app).float_open(), "the float stays open");
     assert!(
-        query::docs(&app).writer().float().is_some(),
-        "the float stays open"
-    );
-    assert!(
-        query::docs(&app).writer().editor().text().contains("fails")
-            && query::docs(&app).writer().editor().dirty,
+        query::docs(&app).edit_text().contains("fails") && query::docs(&app).edit_dirty(),
         "{:?}",
-        query::docs(&app).writer().editor().text()
+        query::docs(&app).edit_text()
     );
 }
 
@@ -976,7 +972,7 @@ async fn the_quit_key_with_no_modifier_in_the_theme_picker_saves_first() {
         };
         step(&mut app, &executor, msg);
     }
-    assert_ne!(query::docs(&app).writer().mode(), Mode::Write, "read mode");
+    assert_ne!(query::docs(&app).mode(), Mode::Write, "read mode");
     assert_eq!(writes_of("fails-in-picker"), 1, "the write of `esc` failed");
     key(&mut app, &executor, KeyCode::Char('t'));
     assert!(query::look(&app).open(), "the theme picker is open");
@@ -1035,7 +1031,7 @@ async fn a_write_that_failed_in_read_mode_is_written_again_at_the_quit() {
         step(&mut app, &executor, msg);
     }
     assert_eq!(writes_of("fails-in-read"), 1);
-    assert_ne!(query::docs(&app).writer().mode(), Mode::Write, "read mode");
+    assert_ne!(query::docs(&app).mode(), Mode::Write, "read mode");
     step(
         &mut app,
         &executor,
@@ -3070,11 +3066,11 @@ async fn a_new_file_in_a_renamed_folder(
     tree_now(&mut app, &executor, make("g/n.md"));
     // The answer of the new file opens it in the editor.
     answers_until(&mut app, &executor, &mut answers, |app| {
-        query::docs(app).writer().path() == Some(&notes.join("g/n.md"))
+        query::docs(app).edit_path() == Some(&notes.join("g/n.md"))
     })
     .await;
     all_answers(&mut app, &executor, &mut answers).await;
-    let open = query::docs(&app).writer().path().cloned();
+    let open = query::docs(&app).edit_path().cloned();
     saves_now(&mut app, &executor, &root, &[], true);
     let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
     drop(executor);

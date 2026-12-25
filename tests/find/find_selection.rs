@@ -82,10 +82,7 @@ async fn slash_on_a_selection_keeps_its_line_breaks() {
     );
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        (
-            query::docs(&a).writer().mode(),
-            query::docs(&a).writer().reader().row()
-        ),
+        (query::docs(&a).mode(), query::docs(&a).read_cursor().0),
         (Mode::Read, one),
         "enter opens the file at the match"
     );
@@ -118,8 +115,8 @@ async fn alt_slash_in_write_mode_takes_the_selection() {
     let (root, mut a) = open("find-sel-write");
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 80, 40);
-    assert_eq!(query::docs(&a).writer().editor().lines[5], "- item one");
-    let end = query::docs(&a).writer().editor().lines[6].chars().count();
+    assert_eq!(query::docs(&a).edit_lines()[5], "- item one");
+    let end = query::docs(&a).edit_lines()[6].chars().count();
     a.editor(editor::Msg::Anchor((5, 0)));
     a.editor(editor::Msg::Cursor { row: 6, col: end });
     a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));

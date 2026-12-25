@@ -17,7 +17,6 @@ pub use geometry::{
     Geometry, LineRows, Moved, Texts, shown_to_source_in,
 };
 use geometry::{say_row, source_to_shown_in};
-mod kinds;
 pub mod read;
 mod reader;
 mod reader_place;
@@ -27,9 +26,9 @@ mod view_write;
 mod view_write_rows;
 mod view_write_window;
 mod writer;
+pub use crate::core::shared::edit_mode::{Mode, Say};
 use crate::text::editor::{DateFormat, DateKey};
 pub use float::Float;
-pub use kinds::{Mode, Say};
 pub use reader::{Pos, Reader, TextPlace};
 pub use writer::{Draft, Pass, Seen, Writer};
 

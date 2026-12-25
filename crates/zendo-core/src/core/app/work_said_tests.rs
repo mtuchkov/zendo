@@ -85,7 +85,7 @@ fn the_root_does_what_the_docs_group_tells() {
         &mut cmds,
         docs::Msg::Editor(editor::Msg::NotWritten(path)),
     );
-    assert!(app.docs.writer().editor().dirty, "the text is not saved");
+    assert!(app.docs.edit_dirty(), "the text is not saved");
 }
 
 // TICKET-1, TICKET-2 (S81-103): two asks for the marks of the tree run on threads of their own

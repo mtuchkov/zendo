@@ -98,6 +98,9 @@ impl Writer {
     }
 }
 
+#[path = "writer_doc_facts.rs"]
+mod doc_facts;
+
 #[cfg(test)]
 #[path = "writer_read_facts_tests.rs"]
 mod tests;

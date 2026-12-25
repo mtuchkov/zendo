@@ -53,7 +53,7 @@ fn ask(a: &mut Driver, reserve: &[(usize, usize)]) {
 
 /// The ticket and the version of the last ask of the source of annotations (DOC-24).
 fn asked(a: &Driver, which: &str) -> (Ticket, u64) {
-    query::docs(a).writer().annotations_asked().expect(which)
+    query::docs(a).annotations_asked().expect(which)
 }
 
 /// The answer of a source of annotations, which the runtime gives to the docs group for the editor
@@ -73,15 +73,10 @@ fn annotations(of: &[(usize, &str, u64)]) -> Vec<Annotation> {
 
 /// The fake source: the answer to the ask that waits, with the ticket and the version of the ask.
 fn answer(a: &mut Driver, of: &[(usize, &str, u64)]) {
-    let (ticket, version) = query::docs(a)
-        .writer()
-        .annotations_asked()
-        .expect("the core asked");
+    let (ticket, version) = query::docs(a).annotations_asked().expect("the core asked");
     let path = query::docs(a)
-        .writer()
-        .document()
+        .document_path()
         .expect("the document")
-        .path()
         .to_path_buf();
     a.send(annotated(Box::new(Annotated {
         path,
@@ -102,14 +97,10 @@ const AUTHORS: [(usize, &str, u64); 3] = [
 fn cursor_to(a: &mut Driver, row: usize) {
     key(a, KeyCode::Char('g'));
     key(a, KeyCode::Char('g'));
-    while query::docs(a).writer().reader().row() < row {
+    while query::docs(a).read_cursor().0 < row {
         key(a, KeyCode::Char('j'));
     }
-    assert_eq!(
-        query::docs(a).writer().reader().row(),
-        row,
-        "the cursor on the row"
-    );
+    assert_eq!(query::docs(a).read_cursor().0, row, "the cursor on the row");
 }
 
 // DOC-19: an annotation is rows of the geometry of the model: a move of the cursor with no frame
@@ -126,7 +117,7 @@ async fn an_annotation_has_rows_in_the_geometry() {
     key(&mut a, KeyCode::Char('j'));
     let g = shown(&a);
     assert_eq!(
-        query::docs(&a).writer().reader().row(),
+        query::docs(&a).read_cursor().0,
         g.rows[METHODS[1]],
         "the first text row of the next method"
     );
@@ -163,16 +154,16 @@ async fn a_reserved_annotation_moves_nothing() {
     );
     cursor_to(&mut a, before.rows[METHODS[2]]);
     let (row, scroll) = (
-        query::docs(&a).writer().reader().row(),
-        query::docs(&a).writer().reader().scroll(),
+        query::docs(&a).read_cursor().0,
+        query::docs(&a).read_scroll(),
     );
     answer(&mut a, &AUTHORS);
     let after = shown(&a);
     assert_eq!(after.rows, before.rows, "each text row stays");
     assert_eq!(
         (
-            query::docs(&a).writer().reader().row(),
-            query::docs(&a).writer().reader().scroll()
+            query::docs(&a).read_cursor().0,
+            query::docs(&a).read_scroll()
         ),
         (row, scroll),
         "the cursor and the scroll stay"
@@ -203,7 +194,7 @@ async fn an_annotation_above_the_screen_moves_nothing() {
         col: 0,
     });
     a.tick();
-    let top = |a: &Driver| shown(a).text[query::docs(a).writer().reader().scroll()].clone();
+    let top = |a: &Driver| shown(a).text[query::docs(a).read_scroll()].clone();
     let (first, before) = (top(&a), shown(&a));
     assert_eq!(
         first, "let line_200 = 200;",
@@ -216,7 +207,7 @@ async fn an_annotation_above_the_screen_moves_nothing() {
         first,
         "an annotation above the screen moves nothing on it"
     );
-    let scroll = query::docs(&a).writer().reader().scroll();
+    let scroll = query::docs(&a).read_scroll();
     let on_screen = |g: &Geometry, line: usize| g.rows[line] - scroll;
     let middle = shown(&a);
     ask(&mut a, &[]);
@@ -262,7 +253,7 @@ async fn the_cursor_goes_over_an_annotation() {
     key(&mut a, KeyCode::Char('g'));
     key(&mut a, KeyCode::Char('g'));
     for _ in 0..g.text.len() {
-        seen.push(query::docs(&a).writer().reader().row());
+        seen.push(query::docs(&a).read_cursor().0);
         key(&mut a, KeyCode::Char('j'));
     }
     assert!(
@@ -279,18 +270,18 @@ async fn the_cursor_goes_over_an_annotation() {
     cursor_to(&mut a, g.rows[METHODS[1]]);
     key(&mut a, KeyCode::Char('k'));
     assert_eq!(
-        query::docs(&a).writer().reader().row(),
+        query::docs(&a).read_cursor().0,
         g.rows[METHODS[1] - 1],
         "up over the author row"
     );
     key(&mut a, KeyCode::Char('G'));
     assert!(
-        !g.note[query::docs(&a).writer().reader().row()],
+        !g.note[query::docs(&a).read_cursor().0],
         "`G` on a row of text"
     );
     key(&mut a, KeyCode::PageUp);
     assert!(
-        !g.note[query::docs(&a).writer().reader().row()],
+        !g.note[query::docs(&a).read_cursor().0],
         "a page on a row of text"
     );
     let _ = fs::remove_dir_all(&root);
@@ -298,7 +289,7 @@ async fn the_cursor_goes_over_an_annotation() {
 
 /// A click on the row `row` of the view of the note pane, at its first char.
 fn click_on(a: &Driver, row: usize) -> Msg {
-    let y = (row - query::docs(a).writer().reader().scroll()) as u16;
+    let y = (row - query::docs(a).read_scroll()) as u16;
     let under = vec![
         Under {
             target: Target::Region(Region::Note),
@@ -333,7 +324,7 @@ async fn a_click_on_an_annotation_keeps_the_cursor_out() {
     ask(&mut a, &[]);
     answer(&mut a, &AUTHORS);
     let author = shown(&a).rows[METHODS[1]] - 1;
-    let before = query::docs(&a).writer().reader().cursor();
+    let before = query::docs(&a).read_cursor();
     let cmds = a.commands_of(click_on(&a, author), clock::now());
     assert!(
         !cmds
@@ -342,7 +333,7 @@ async fn a_click_on_an_annotation_keeps_the_cursor_out() {
         "{cmds:?}"
     );
     assert_eq!(
-        query::docs(&a).writer().reader().cursor(),
+        query::docs(&a).read_cursor(),
         before,
         "the cursor stays out of the annotation"
     );
@@ -351,7 +342,7 @@ async fn a_click_on_an_annotation_keeps_the_cursor_out() {
     let place = shown(&a).rows[10] - 1;
     a.commands_of(click_on(&a, place), clock::now());
     assert!(
-        !shown(&a).note[query::docs(&a).writer().reader().row()],
+        !shown(&a).note[query::docs(&a).read_cursor().0],
         "the cursor stays out of it"
     );
     let _ = fs::remove_dir_all(&root);
@@ -421,7 +412,7 @@ async fn an_answer_of_an_old_ask_or_text_is_dropped() {
     })));
     assert_eq!(rows(&a), plain + 3, "an answer applies once");
     assert!(
-        query::docs(&a).writer().annotations_asked().is_none(),
+        query::docs(&a).annotations_asked().is_none(),
         "no ask waits"
     );
     let _ = fs::remove_dir_all(&root);
@@ -473,10 +464,8 @@ async fn write_mode_shows_no_annotation() {
         "no annotation in write mode: {screen:#?}"
     );
     let written = query::docs(&a)
-        .writer()
-        .seen(Pass::Front)
-        .written_document()
-        .map(|d| d.kept().totals().0);
+        .written_kept_in(Pass::Front)
+        .map(|k| k.totals().0);
     assert_eq!(
         written,
         Some(THREE.lines().count()),
@@ -625,7 +614,6 @@ async fn an_answer_to_an_earlier_document_of_the_file_is_dropped() {
     fs::write(root.join(OTHER), "fn other() {}\n").expect("the other file");
     ask(&mut a, &[]);
     let old = query::docs(&a)
-        .writer()
         .annotations_asked()
         .expect("the ask of the first document");
     a.open_file(root.join(OTHER));
@@ -645,10 +633,7 @@ async fn an_answer_to_an_earlier_document_of_the_file_is_dropped() {
         })));
     };
     assert_eq!(
-        query::docs(&a)
-            .writer()
-            .document()
-            .map(|d| d.kept().edits()),
+        query::docs(&a).document_kept().map(|k| k.edits()),
         Some(old.1),
         "the new text has the version of the old ask"
     );
@@ -660,7 +645,7 @@ async fn an_answer_to_an_earlier_document_of_the_file_is_dropped() {
     );
     ask(&mut a, &[]);
     assert_ne!(
-        query::docs(&a).writer().annotations_asked().map(|(t, _)| t),
+        query::docs(&a).annotations_asked().map(|(t, _)| t),
         Some(old.0),
         "a new ticket"
     );
@@ -684,7 +669,7 @@ async fn the_cursor_at_a_line_end_keeps_its_line_across_modes() {
         key(&mut a, KeyCode::Esc);
         let row = shown(&a).rows[line];
         assert_eq!(
-            query::docs(&a).writer().reader().row(),
+            query::docs(&a).read_cursor().0,
             row,
             "the read cursor on line {line} after col {col}"
         );
@@ -752,13 +737,13 @@ async fn a_move_left_goes_up_over_an_annotation() {
     let g = shown(&a);
     cursor_to(&mut a, g.rows[METHODS[1]]);
     assert_eq!(
-        query::docs(&a).writer().reader().cursor().1,
+        query::docs(&a).read_cursor().1,
         0,
         "the first char of the row"
     );
     key(&mut a, KeyCode::Char('h'));
     assert_eq!(
-        query::docs(&a).writer().reader().row(),
+        query::docs(&a).read_cursor().0,
         g.rows[METHODS[1] - 1],
         "up over the author row"
     );
@@ -781,7 +766,7 @@ async fn new_annotation_rows_keep_the_column_of_the_cursor() {
     answer(&mut a, &AUTHORS[..1]);
     key(&mut a, KeyCode::Char('k'));
     assert_eq!(
-        query::docs(&a).writer().reader().cursor(),
+        query::docs(&a).read_cursor(),
         (shown(&a).rows[7], 15),
         "the column that the move wants"
     );
@@ -805,7 +790,7 @@ async fn the_fit_moves_the_cursor_off_an_annotation() {
     });
     a.tick();
     assert!(
-        !shown(&a).note[query::docs(&a).writer().reader().row()],
+        !shown(&a).note[query::docs(&a).read_cursor().0],
         "the cursor is on a row of text"
     );
     let _ = fs::remove_dir_all(&root);

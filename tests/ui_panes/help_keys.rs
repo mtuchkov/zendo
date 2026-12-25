@@ -58,7 +58,7 @@ async fn f1_shows_the_keys_of_the_pane_from_everywhere() {
             !query::overlays(&a).has(overlays::Overlay::Help),
             "any key closes the help"
         );
-        if query::docs(&a).writer().mode() == Mode::Write {
+        if query::docs(&a).mode() == Mode::Write {
             key(&mut a, KeyCode::Esc);
         }
     }

@@ -6,8 +6,8 @@ use common::{app, ctrl, draw, key, repo, typ};
 use std::fs;
 use zendo::core::app::Focus;
 use zendo::core::app::query;
-use zendo::core::docs::editor::Mode;
 use zendo::core::docs::tree;
+use zendo::core::shared::edit_mode::Mode;
 use zendo::keys::KeyCode;
 
 const STRUCTURE: &str = "[project]\nname = \"t\"\n[[entry]]\npath = \"docs/specs\"\nmain = true\ntemplate = \"docs/templates/spec.md\"\n";
@@ -101,10 +101,7 @@ fn a_new_file_of_the_tree_opens_to_write_itself() {
     a.tick();
     let new = root.join("docs/specs/audit-log.md");
     assert_eq!(
-        (
-            query::docs(&a).writer().mode(),
-            query::docs(&a).writer().path()
-        ),
+        (query::docs(&a).mode(), query::docs(&a).edit_path()),
         (Mode::Write, Some(&new)),
         "write mode on the new file"
     );

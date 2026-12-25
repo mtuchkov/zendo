@@ -1032,10 +1032,7 @@ fn long_doc(root: &Path) {
 
 /// The place of the read cursor and the view: (scroll, row).
 fn place(a: &App) -> (usize, usize) {
-    (
-        query::docs(a).writer().reader().scroll(),
-        query::docs(a).writer().reader().row(),
-    )
+    (query::docs(a).read_scroll(), query::docs(a).read_cursor().0)
 }
 
 /// The place of the read cursor as the user sees it: its row on the screen and the text of its
@@ -1111,7 +1108,7 @@ async fn a_session_document_opens_again_with_only_its_place_rendered() {
     a.settle();
     let shown = screen(&mut a);
     assert_eq!(seen(&a), left, "back where the user left it: {shown}");
-    let made = query::docs(&a).writer().renders();
+    let made = query::docs(&a).renders();
     assert!(
         made <= 36,
         "the blocks of the screen at the place and its margin: {made}"

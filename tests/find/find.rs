@@ -191,7 +191,7 @@ async fn an_empty_query_lists_the_recent_files() {
     key(&mut a, KeyCode::Enter);
     assert_eq!(
         (
-            query::docs(&a).writer().mode(),
+            query::docs(&a).mode(),
             query::docs(&a).library_view().current.cloned()
         ),
         (Mode::Read, Some(root.join(B))),
@@ -403,17 +403,17 @@ async fn the_preview_shows_the_match_and_enter_opens_at_it() {
     key(&mut a, KeyCode::Enter);
     assert_eq!(
         (
-            query::docs(&a).writer().mode(),
+            query::docs(&a).mode(),
             query::docs(&a).library_view().current.cloned()
         ),
         (Mode::Read, Some(root.join("docs/design.md")))
     );
     draw(&mut a, 140, 40);
     assert!(
-        common::shown(&a, read_place::Pass::Front).text[query::docs(&a).writer().reader().row()]
+        common::shown(&a, read_place::Pass::Front).text[query::docs(&a).read_cursor().0]
             .contains("coffee"),
         "the cursor on the match: {}",
-        common::shown(&a, read_place::Pass::Front).text[query::docs(&a).writer().reader().row()]
+        common::shown(&a, read_place::Pass::Front).text[query::docs(&a).read_cursor().0]
     );
     let _ = fs::remove_dir_all(&root);
 }
@@ -428,20 +428,20 @@ async fn esc_changes_nothing() {
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 140, 40);
     let cursor = (
-        query::docs(&a).writer().editor().row,
-        query::docs(&a).writer().editor().col,
+        query::docs(&a).edit_cursor().0,
+        query::docs(&a).edit_cursor().1,
     );
     alt(&mut a, '/');
     key(&mut a, KeyCode::Down);
     key(&mut a, KeyCode::Esc);
     assert_eq!(
         (
-            query::docs(&a).writer().mode(),
+            query::docs(&a).mode(),
             query::focus(&a),
             query::docs(&a).library_view().current.cloned(),
             (
-                query::docs(&a).writer().editor().row,
-                query::docs(&a).writer().editor().col
+                query::docs(&a).edit_cursor().0,
+                query::docs(&a).edit_cursor().1
             )
         ),
         (Mode::Write, Focus::Note, Some(root.join(B)), cursor)
@@ -719,7 +719,7 @@ async fn an_open_under_a_full_screen_terminal_renders_a_window() {
         })
         .expect("the answer of the open");
     a.commands_of(answer, clock::now());
-    let in_update = query::docs(&a).writer().renders();
+    let in_update = query::docs(&a).renders();
     draw(&mut a, 160, 40);
     // The find panel takes the terminal from the full screen: the note pane shows under it.
     alt(&mut a, '/');
@@ -727,7 +727,7 @@ async fn an_open_under_a_full_screen_terminal_renders_a_window() {
     let shows = ui::layout(&a, read_place::Pass::Front)
         .note_area()
         .is_some();
-    let rendered = query::docs(&a).writer().renders();
+    let rendered = query::docs(&a).renders();
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
     assert!(shows, "the note pane shows after the open");
@@ -758,7 +758,7 @@ async fn a_new_width_under_a_full_screen_terminal_renders_a_window() {
         height: 30,
     });
     let narrow = common::shown(&a, read_place::Pass::Front).text.to_vec();
-    let rendered = query::docs(&a).writer().renders();
+    let rendered = query::docs(&a).renders();
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
     assert!(
