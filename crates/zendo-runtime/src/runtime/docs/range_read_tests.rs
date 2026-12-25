@@ -700,7 +700,8 @@ fn screen(app: &mut App) -> Vec<String> {
 /// test have no digit, so a number on the screen is a line number.
 fn text_with_no_number(app: &mut App) -> bool {
     let rows = screen(app);
-    rows.iter().any(|row| row.contains("fn alpha()"))
+    rows.iter()
+        .any(|row| row.contains("fn alpha()") || row.contains("fn gamma()"))
         && !rows
             .iter()
             .any(|row| row.contains("loading…") || row.chars().any(|c| c.is_ascii_digit()))
@@ -714,7 +715,11 @@ fn a_large_document_shows_no_line_numbers() {
     let folder = test_folder::temp("zendo-large-no-line-numbers");
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(&folder).unwrap();
-    let text: String = iter::repeat_n("fn alpha() { beta(); }\n", 8_000).collect();
+    // The lines after the first 401 differ, with no digit either: the screen shows how far the
+    // view went.
+    let text: String = iter::repeat_n("fn alpha() { beta(); }\n", 401)
+        .chain(iter::repeat_n("fn gamma() { delta(); }\n", 8_000 - 401))
+        .collect();
     let mut context = perform::Context::new(folder.clone());
     let mut whole = opened_from_disk(&context, "whole.rs", &text);
     assert!(
@@ -737,9 +742,11 @@ fn a_large_document_shows_no_line_numbers() {
         let cmds = step::update(&mut large, Msg::Key(key), clock::now());
         perform_all(&mut large, &context, cmds);
     }
+    let rows = screen(&mut large);
     assert!(
         text_with_no_number(&mut large)
-            && testing::large_top(query::docs(&large)).is_some_and(|top| top > 400),
+            && rows.iter().any(|row| row.contains("fn gamma()"))
+            && !rows.iter().any(|row| row.contains("fn alpha()")),
         "past the head window: {:?}",
         screen(&mut large)
     );

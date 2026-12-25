@@ -2,7 +2,6 @@
 //! files in a folder of their own beside it.
 use crate::core::app::SafeCmd;
 use crate::core::app::query;
-use crate::core::app::testing;
 use crate::core::shared::backup_io;
 use crate::core::shared::library_io;
 use std::fs;
@@ -395,7 +394,8 @@ fn a_large_document_saves_its_edits_from_the_file() {
     );
     assert!(
         !query::docs(&app).large_saving()
-            && testing::large_unsaved(query::docs(&app)) == Some(false)
+            && !query::docs(&app).large_autosave_waits()
+            && query::docs(&app).large_warning().is_none()
     );
     press(&mut app, &context, KeyCode::Char('i'), KeyModifiers::NONE);
     press(

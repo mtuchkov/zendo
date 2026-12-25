@@ -2232,7 +2232,7 @@ fn a_large_file_that_opens_shows_in_the_view_of_the_group() {
     assert_eq!(scans, 1, "one scan of the file: {outs:?}");
     assert!(d.large_shows(), "the note pane shows the large document");
     assert_eq!(
-        d.large.shown().map(large::View::lines),
+        d.large.shown().map(|view| view.lines()),
         Some(0..10),
         "the view has the height of the answer"
     );

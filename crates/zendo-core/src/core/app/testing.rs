@@ -14,18 +14,6 @@ pub fn docs_with_large_margin(margin: usize) -> Docs {
     Docs::with_large_margin(margin)
 }
 
-/// The first line of the read view of the large document that the note pane of `docs` shows,
-/// while it is the current document: the screen draws no line number for it (DOC-34).
-pub fn large_top(docs: &Docs) -> Option<usize> {
-    docs.large_view().map(|view| view.top())
-}
-
-/// The edits of write mode of the large document of the view are in no file, or a save of them
-/// runs; none without write mode.
-pub fn large_unsaved(docs: &Docs) -> Option<bool> {
-    docs.large().writing().map(|writing| writing.unsaved())
-}
-
 /// Write mode of the editor as the screen of `app` has it now: its rows for the keys and the mouse.
 pub fn written(app: &App, pass: Pass) -> WritePlan {
     fit::written(app, pass)

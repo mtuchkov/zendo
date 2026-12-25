@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::path::PathBuf;
 
-use super::view::View;
+use super::View;
 use super::{Large, News, Out, Writing};
 use super::{Move, Step};
 use crate::text::windows::{self, Shape};
@@ -204,7 +204,7 @@ impl LargeDocs {
     }
 
     /// The read view of the large document that the note pane shows: the unit tests read it.
-    #[cfg(any(test, feature = "testing"))]
+    #[cfg(test)]
     pub(in crate::core) fn shown(&self) -> Option<&View> {
         self.view.as_ref()
     }
