@@ -1,5 +1,6 @@
 //! The terminals and their programs as a component, without a process (COMP-4).
-use super::{Command, Message, Msg, News, Out, Said, TermCmd, Terminals, update};
+use super::{Command, Msg, News, Out, Said, TermCmd, Terminals, update};
+use crate::core::shared::session::Message;
 use crate::core::shared::session::QUIT_AGAIN;
 use crate::core::shared::session::{self, Snap};
 use crate::text::terminal::shell;
