@@ -7,8 +7,9 @@ use super::{
 use crate::core::agent as core_agent;
 use crate::core::app::{info, query, step};
 use crate::core::shared::agent;
+use crate::runtime::perform;
+use crate::runtime::platform::frames;
 use crate::runtime::platform::test_app;
-use crate::runtime::platform::{frames, perform};
 use crate::telemetry;
 use ratatui::buffer::Buffer;
 use ratatui::{backend, buffer};

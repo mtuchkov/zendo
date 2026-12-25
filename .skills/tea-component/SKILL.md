@@ -113,7 +113,7 @@ rule 3): no key counts a variant of a parent that wraps no message of a child.
 The component asks with an out-message that carries its command type (`lsp::Out::Do(LspCmd)`); each
 parent passes it up in its own `Out` (`agent::Out::Board(board_link::Out)`,
 `codenav::Out::Ask(codenav::Cmd::Lsp(c))`), and the root turns it into one variant of its `Cmd`
-(`Cmd::Code(c)`). `crates/zendo-runtime/src/runtime/platform/perform.rs` gives that variant to one function for the
+(`Cmd::Code(c)`). `crates/zendo-runtime/src/runtime/perform.rs` gives that variant to one function for the
 owner, which answers with one variant of the root `Msg` (`Msg::code(lsp::News)`).
 Where the runtime needs data that only the root holds (`app.cfg`), the root variant carries it as a
 field beside the child's command (`Cmd::Tips { ask, layers }`); the child does not name the type of

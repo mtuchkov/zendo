@@ -11,8 +11,8 @@ use std::path::PathBuf;
 
 use crate::keys::{KeyEvent, MouseEvent};
 
+use super::perform::{Context, perform};
 use super::platform::clock;
-use super::platform::perform::{Context, perform};
 use crate::core::app::{App, At, Cmd, Config, Msg, SafeCmd, fit, lsp, new, step, sub};
 use crate::core::screen::{pointer, rekey};
 use crate::core::shared::agent::Event;

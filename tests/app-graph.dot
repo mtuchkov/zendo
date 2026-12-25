@@ -3383,6 +3383,11 @@ digraph app {
     label="runtime::media::perform_music";
     "runtime::media::perform_music::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_runtime::perform" {
+    label="runtime::perform";
+    "runtime::perform::Context" [label="Context"];
+    "runtime::perform::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_runtime::platform" {
     label="runtime::platform";
     "runtime::platform::fn" [label="fn", shape=note];
@@ -3477,11 +3482,6 @@ digraph app {
   subgraph "cluster_runtime::platform::line_scan" {
     label="runtime::platform::line_scan";
     "runtime::platform::line_scan::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_runtime::platform::perform" {
-    label="runtime::platform::perform";
-    "runtime::platform::perform::Context" [label="Context"];
-    "runtime::platform::perform::fn" [label="fn", shape=note];
   }
   subgraph "cluster_runtime::platform::placed" {
     label="runtime::platform::placed";
@@ -13207,9 +13207,9 @@ digraph app {
   "runtime::agent::perform_agent::fn" -> "runtime::agent::perform_forks::fn" [label="uses"];
   "runtime::agent::perform_agent::fn" -> "runtime::docs::perform_docs::fn" [label="uses"];
   "runtime::agent::perform_agent::fn" -> "runtime::machine::perform_settings::fn" [label="uses"];
-  "runtime::agent::perform_agent::fn" -> "runtime::platform::perform::Context" [label="reads"];
-  "runtime::agent::perform_agent::fn" -> "runtime::platform::perform::Context" [label="uses"];
-  "runtime::agent::perform_agent::fn" -> "runtime::platform::perform::fn" [label="uses"];
+  "runtime::agent::perform_agent::fn" -> "runtime::perform::Context" [label="reads"];
+  "runtime::agent::perform_agent::fn" -> "runtime::perform::Context" [label="uses"];
+  "runtime::agent::perform_agent::fn" -> "runtime::perform::fn" [label="uses"];
   "runtime::agent::perform_board::Cursor" -> "board::journal::Place" [label="has"];
   "runtime::agent::perform_board::Cursor" -> "core::shared::board::cmd::Cmd" [label="uses"];
   "runtime::agent::perform_board::Cursor" -> "core::shared::board::cmd::BoardAsk" [label="has"];
@@ -13404,8 +13404,8 @@ digraph app {
   "runtime::docs::perform_backup::fn" -> "core::shared::file_op::Refusal" [label="uses"];
   "runtime::docs::perform_backup::fn" -> "core::shared::writes_io::News" [label="uses"];
   "runtime::docs::perform_backup::fn" -> "runtime::machine::perform_settings::fn" [label="uses"];
-  "runtime::docs::perform_backup::fn" -> "runtime::platform::perform::Context" [label="reads"];
-  "runtime::docs::perform_backup::fn" -> "runtime::platform::perform::Context" [label="uses"];
+  "runtime::docs::perform_backup::fn" -> "runtime::perform::Context" [label="reads"];
+  "runtime::docs::perform_backup::fn" -> "runtime::perform::Context" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "core::agent::answers::RecapRead" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "core::agent::chat_answers::FilesListed" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "core::agent::chat_answers::ChipOpened" [label="uses"];
@@ -13441,10 +13441,10 @@ digraph app {
   "runtime::docs::perform_docs::fn" -> "runtime::docs::range_read::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "runtime::docs::tab_whose::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "runtime::docs::tree_git_base::fn" [label="uses"];
+  "runtime::docs::perform_docs::fn" -> "runtime::perform::Context" [label="reads"];
+  "runtime::docs::perform_docs::fn" -> "runtime::perform::Context" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "runtime::platform::clipboard::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "runtime::platform::disk_look::fn" [label="uses"];
-  "runtime::docs::perform_docs::fn" -> "runtime::platform::perform::Context" [label="reads"];
-  "runtime::docs::perform_docs::fn" -> "runtime::platform::perform::Context" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "runtime::platform::tree_git::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "text::fnv::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "text::note_hash::fn" [label="uses"];
@@ -13469,8 +13469,8 @@ digraph app {
   "runtime::docs::perform_files::fn" -> "docs::notes::fn" [label="uses"];
   "runtime::docs::perform_files::fn" -> "runtime::docs::perform_backup::fn" [label="uses"];
   "runtime::docs::perform_files::fn" -> "runtime::docs::tree_git_read::fn" [label="uses"];
-  "runtime::docs::perform_files::fn" -> "runtime::platform::perform::Context" [label="reads"];
-  "runtime::docs::perform_files::fn" -> "runtime::platform::perform::Context" [label="uses"];
+  "runtime::docs::perform_files::fn" -> "runtime::perform::Context" [label="reads"];
+  "runtime::docs::perform_files::fn" -> "runtime::perform::Context" [label="uses"];
   "runtime::docs::perform_files::fn" -> "runtime::platform::write_locked::Over" [label="uses"];
   "runtime::docs::perform_files::fn" -> "runtime::platform::write_locked::fn" [label="uses"];
   "runtime::docs::perform_files::fn" -> "text::code::fn" [label="uses"];
@@ -13485,16 +13485,16 @@ digraph app {
   "runtime::docs::perform_link::fn" -> "core::shared::link_io::Cmd" [label="uses"];
   "runtime::docs::perform_link::fn" -> "docs::link_find::Bases" [label="uses"];
   "runtime::docs::perform_link::fn" -> "runtime::docs::link_resolve::fn" [label="uses"];
-  "runtime::docs::perform_link::fn" -> "runtime::platform::perform::Context" [label="reads"];
-  "runtime::docs::perform_link::fn" -> "runtime::platform::perform::Context" [label="uses"];
+  "runtime::docs::perform_link::fn" -> "runtime::perform::Context" [label="reads"];
+  "runtime::docs::perform_link::fn" -> "runtime::perform::Context" [label="uses"];
   "runtime::docs::perform_view::fn" -> "core::shared::work_io::Diffed" [label="uses"];
   "runtime::docs::perform_view::fn" -> "core::shared::work_io::News" [label="uses"];
   "runtime::docs::perform_view::fn" -> "core::shared::work_io::Cmd" [label="uses"];
   "runtime::docs::perform_view::fn" -> "docs::delta::Delta" [label="reads"];
   "runtime::docs::perform_view::fn" -> "docs::delta::fn" [label="uses"];
   "runtime::docs::perform_view::fn" -> "runtime::docs::tree_git_read::fn" [label="uses"];
-  "runtime::docs::perform_view::fn" -> "runtime::platform::perform::Context" [label="reads"];
-  "runtime::docs::perform_view::fn" -> "runtime::platform::perform::Context" [label="uses"];
+  "runtime::docs::perform_view::fn" -> "runtime::perform::Context" [label="reads"];
+  "runtime::docs::perform_view::fn" -> "runtime::perform::Context" [label="uses"];
   "runtime::docs::perform_view::fn" -> "text::decor::delta::DiffAsk" [label="reads"];
   "runtime::docs::perform_view::fn" -> "text::decor::delta::DiffAsk" [label="uses"];
   "runtime::docs::perform_view::fn" -> "text::decor::delta::DeltaText" [label="reads"];
@@ -13620,13 +13620,13 @@ digraph app {
   "runtime::driver::Driver" -> "runtime::driver_screen::Screen" [label="uses"];
   "runtime::driver::Driver" -> "runtime::driver::steps::Terminal" [label="has"];
   "runtime::driver::Driver" -> "runtime::driver::steps::Terminal" [label="reads"];
+  "runtime::driver::Driver" -> "runtime::perform::Context" [label="has"];
+  "runtime::driver::Driver" -> "runtime::perform::Context" [label="reads"];
+  "runtime::driver::Driver" -> "runtime::perform::Context" [label="uses"];
+  "runtime::driver::Driver" -> "runtime::perform::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::platform::clock::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::platform::disk_look::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::platform::fn" [label="uses"];
-  "runtime::driver::Driver" -> "runtime::platform::perform::Context" [label="has"];
-  "runtime::driver::Driver" -> "runtime::platform::perform::Context" [label="reads"];
-  "runtime::driver::Driver" -> "runtime::platform::perform::Context" [label="uses"];
-  "runtime::driver::Driver" -> "runtime::platform::perform::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::platform::services::Services" [label="has"];
   "runtime::driver::Driver" -> "runtime::platform::services::Services" [label="reads"];
   "runtime::driver::Driver" -> "runtime::platform::services::Services" [label="uses"];
@@ -13685,8 +13685,8 @@ digraph app {
   "runtime::machine::perform_settings::fn" -> "core::shared::setting::Setting" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "keys::pane::Pane" [label="reads"];
   "runtime::machine::perform_settings::fn" -> "runtime::machine::uncovered::fn" [label="uses"];
-  "runtime::machine::perform_settings::fn" -> "runtime::platform::perform::Context" [label="reads"];
-  "runtime::machine::perform_settings::fn" -> "runtime::platform::perform::Context" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "runtime::perform::Context" [label="reads"];
+  "runtime::machine::perform_settings::fn" -> "runtime::perform::Context" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "runtime::platform::syntax_load::fn" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "setup::config::file_choice::fn" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "setup::config::keys_write::fn" [label="uses"];
@@ -13844,6 +13844,41 @@ digraph app {
   "runtime::media::perform_music::fn" -> "core::media::music::Cmd" [label="uses"];
   "runtime::media::perform_music::fn" -> "runtime::media::music::Control" [label="reads"];
   "runtime::media::perform_music::fn" -> "runtime::media::music::Speaker" [label="uses"];
+  "runtime::perform::Context" -> "runtime::perform::fn" [label="uses"];
+  "runtime::perform::Context" -> "runtime::platform::clipboard::fn" [label="uses"];
+  "runtime::perform::Context" -> "runtime::platform::placed::Placed" [label="has"];
+  "runtime::perform::Context" -> "text::decor::Decor" [label="has"];
+  "runtime::perform::Context" -> "text::windows::fn" [label="uses"];
+  "runtime::perform::fn" -> "core::app::cmd::Cmd" [label="uses"];
+  "runtime::perform::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
+  "runtime::perform::fn" -> "core::app::cmd::PasteInto" [label="uses"];
+  "runtime::perform::fn" -> "core::app::cmd::Own" [label="uses"];
+  "runtime::perform::fn" -> "core::app::msg::Msg" [label="uses"];
+  "runtime::perform::fn" -> "core::app::new::Saved" [label="uses"];
+  "runtime::perform::fn" -> "core::codenav::outs::Cmd" [label="uses"];
+  "runtime::perform::fn" -> "core::machine::codex_trust::Msg" [label="uses"];
+  "runtime::perform::fn" -> "core::screen::copies::Msg" [label="uses"];
+  "runtime::perform::fn" -> "core::screen::look::fonts::Msg" [label="uses"];
+  "runtime::perform::fn" -> "core::screen::look::Cmd" [label="uses"];
+  "runtime::perform::fn" -> "core::shared::file_op::FileOp" [label="uses"];
+  "runtime::perform::fn" -> "core::shared::file_op::Refusal" [label="uses"];
+  "runtime::perform::fn" -> "core::shared::own_text::OwnText" [label="reads"];
+  "runtime::perform::fn" -> "core::shared::LogFailure" [label="uses"];
+  "runtime::perform::fn" -> "runtime::agent::perform_agent::fn" [label="uses"];
+  "runtime::perform::fn" -> "runtime::agent::perform_forks::fn" [label="uses"];
+  "runtime::perform::fn" -> "runtime::codenav::lsp_servers::fn" [label="uses"];
+  "runtime::perform::fn" -> "runtime::docs::perform_backup::fn" [label="uses"];
+  "runtime::perform::fn" -> "runtime::docs::perform_docs::fn" [label="uses"];
+  "runtime::perform::fn" -> "runtime::docs::perform_files::fn" [label="uses"];
+  "runtime::perform::fn" -> "runtime::docs::perform_view::fn" [label="uses"];
+  "runtime::perform::fn" -> "runtime::machine::perform_settings::fn" [label="uses"];
+  "runtime::perform::fn" -> "runtime::perform::Context" [label="reads"];
+  "runtime::perform::fn" -> "runtime::perform::Context" [label="uses"];
+  "runtime::perform::fn" -> "runtime::platform::clipboard::fn" [label="uses"];
+  "runtime::perform::fn" -> "runtime::screen::perform_fonts::fn" [label="uses"];
+  "runtime::perform::fn" -> "setup::logs::fn" [label="uses"];
+  "runtime::perform::fn" -> "setup::state::fn" [label="uses"];
+  "runtime::perform::fn" -> "text::zendo_dir::fn" [label="uses"];
   "runtime::platform::abort::Aborts" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::platform::abort::Aborts" -> "core::app::task::Task" [label="has"];
   "runtime::platform::abort::Aborts" -> "core::app::task::Task" [label="uses"];
@@ -13895,6 +13930,10 @@ digraph app {
   "runtime::platform::executor::Executor" -> "core::shared::writes_io::Cmd" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::agent::agent_gate::Release" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::agent::agent_gate::AgentGate" [label="has"];
+  "runtime::platform::executor::Executor" -> "runtime::perform::Context" [label="has"];
+  "runtime::platform::executor::Executor" -> "runtime::perform::Context" [label="reads"];
+  "runtime::platform::executor::Executor" -> "runtime::perform::Context" [label="uses"];
+  "runtime::platform::executor::Executor" -> "runtime::perform::fn" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::platform::abort::Aborts" [label="has"];
   "runtime::platform::executor::Executor" -> "runtime::platform::abort::Aborts" [label="reads"];
   "runtime::platform::executor::Executor" -> "runtime::platform::abort::Aborts" [label="uses"];
@@ -13908,10 +13947,6 @@ digraph app {
   "runtime::platform::executor::Executor" -> "runtime::platform::lane::Lane" [label="has"];
   "runtime::platform::executor::Executor" -> "runtime::platform::lane::Lane" [label="reads"];
   "runtime::platform::executor::Executor" -> "runtime::platform::lane::Lane" [label="uses"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::perform::Context" [label="has"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::perform::Context" [label="reads"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::perform::Context" [label="uses"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::perform::fn" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::platform::services::Services" [label="has"];
   "runtime::platform::executor::Executor" -> "runtime::platform::services::Services" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::platform::sink::Owned" [label="uses"];
@@ -13927,7 +13962,7 @@ digraph app {
   "runtime::platform::executor::Executor" -> "text::decor::run::Highlight" [label="uses"];
   "runtime::platform::executor::stop::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::platform::executor::stop::fn" -> "core::app::msg::Msg" [label="uses"];
-  "runtime::platform::executor::stop::fn" -> "runtime::platform::perform::Context" [label="uses"];
+  "runtime::platform::executor::stop::fn" -> "runtime::perform::Context" [label="uses"];
   "runtime::platform::exit::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::platform::exit::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "runtime::platform::exit::fn" -> "core::app::leaving_group::Msg" [label="uses"];
@@ -14015,41 +14050,6 @@ digraph app {
   "runtime::platform::line_scan::fn" -> "text::windows::index::LineIndex" [label="uses"];
   "runtime::platform::fn" -> "core::app::new::Machine" [label="uses"];
   "runtime::platform::fn" -> "text::editor::date::DateFormat" [label="uses"];
-  "runtime::platform::perform::Context" -> "runtime::platform::clipboard::fn" [label="uses"];
-  "runtime::platform::perform::Context" -> "runtime::platform::perform::fn" [label="uses"];
-  "runtime::platform::perform::Context" -> "runtime::platform::placed::Placed" [label="has"];
-  "runtime::platform::perform::Context" -> "text::decor::Decor" [label="has"];
-  "runtime::platform::perform::Context" -> "text::windows::fn" [label="uses"];
-  "runtime::platform::perform::fn" -> "core::app::cmd::Cmd" [label="uses"];
-  "runtime::platform::perform::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
-  "runtime::platform::perform::fn" -> "core::app::cmd::PasteInto" [label="uses"];
-  "runtime::platform::perform::fn" -> "core::app::cmd::Own" [label="uses"];
-  "runtime::platform::perform::fn" -> "core::app::msg::Msg" [label="uses"];
-  "runtime::platform::perform::fn" -> "core::app::new::Saved" [label="uses"];
-  "runtime::platform::perform::fn" -> "core::codenav::outs::Cmd" [label="uses"];
-  "runtime::platform::perform::fn" -> "core::machine::codex_trust::Msg" [label="uses"];
-  "runtime::platform::perform::fn" -> "core::screen::copies::Msg" [label="uses"];
-  "runtime::platform::perform::fn" -> "core::screen::look::fonts::Msg" [label="uses"];
-  "runtime::platform::perform::fn" -> "core::screen::look::Cmd" [label="uses"];
-  "runtime::platform::perform::fn" -> "core::shared::file_op::FileOp" [label="uses"];
-  "runtime::platform::perform::fn" -> "core::shared::file_op::Refusal" [label="uses"];
-  "runtime::platform::perform::fn" -> "core::shared::own_text::OwnText" [label="reads"];
-  "runtime::platform::perform::fn" -> "core::shared::LogFailure" [label="uses"];
-  "runtime::platform::perform::fn" -> "runtime::agent::perform_agent::fn" [label="uses"];
-  "runtime::platform::perform::fn" -> "runtime::agent::perform_forks::fn" [label="uses"];
-  "runtime::platform::perform::fn" -> "runtime::codenav::lsp_servers::fn" [label="uses"];
-  "runtime::platform::perform::fn" -> "runtime::docs::perform_backup::fn" [label="uses"];
-  "runtime::platform::perform::fn" -> "runtime::docs::perform_docs::fn" [label="uses"];
-  "runtime::platform::perform::fn" -> "runtime::docs::perform_files::fn" [label="uses"];
-  "runtime::platform::perform::fn" -> "runtime::docs::perform_view::fn" [label="uses"];
-  "runtime::platform::perform::fn" -> "runtime::machine::perform_settings::fn" [label="uses"];
-  "runtime::platform::perform::fn" -> "runtime::platform::clipboard::fn" [label="uses"];
-  "runtime::platform::perform::fn" -> "runtime::platform::perform::Context" [label="reads"];
-  "runtime::platform::perform::fn" -> "runtime::platform::perform::Context" [label="uses"];
-  "runtime::platform::perform::fn" -> "runtime::screen::perform_fonts::fn" [label="uses"];
-  "runtime::platform::perform::fn" -> "setup::logs::fn" [label="uses"];
-  "runtime::platform::perform::fn" -> "setup::state::fn" [label="uses"];
-  "runtime::platform::perform::fn" -> "text::zendo_dir::fn" [label="uses"];
   "runtime::platform::services::Services" -> "agent::fn" [label="uses"];
   "runtime::platform::services::Services" -> "agent::AgentHandle" [label="has"];
   "runtime::platform::services::Services" -> "agent::AgentHandle" [label="uses"];
@@ -14294,8 +14294,8 @@ digraph app {
   "runtime::platform::terminal::start::fn" -> "core::media::music::Msg" [label="uses"];
   "runtime::platform::terminal::start::fn" -> "core::screen::tips::Msg" [label="uses"];
   "runtime::platform::terminal::start::fn" -> "core::shared::library_io::News" [label="uses"];
+  "runtime::platform::terminal::start::fn" -> "runtime::perform::Context" [label="uses"];
   "runtime::platform::terminal::start::fn" -> "runtime::platform::executor::Executor" [label="uses"];
-  "runtime::platform::terminal::start::fn" -> "runtime::platform::perform::Context" [label="uses"];
   "runtime::platform::terminal::start::fn" -> "runtime::platform::sink::Sink" [label="uses"];
   "runtime::platform::terminal::start::fn" -> "runtime::platform::terminal::fn" [label="uses"];
   "runtime::platform::terminal::start::fn" -> "runtime::platform::terminal::effects::fn" [label="uses"];
@@ -14454,7 +14454,7 @@ digraph app {
   "runtime::screen::copy_worker::Copying" -> "core::screen::copies::Msg" [label="has"];
   "runtime::screen::copy_worker::Copying" -> "core::screen::copies::Msg" [label="uses"];
   "runtime::screen::copy_worker::Copying" -> "core::screen::copies::Cmd" [label="uses"];
-  "runtime::screen::copy_worker::Copying" -> "runtime::platform::perform::fn" [label="uses"];
+  "runtime::screen::copy_worker::Copying" -> "runtime::perform::fn" [label="uses"];
   "runtime::screen::copy_worker::Copying" -> "runtime::platform::sink::Sink" [label="has"];
   "runtime::screen::copy_worker::Copying" -> "runtime::platform::sink::Sink" [label="reads"];
   "runtime::screen::copy_worker::Copying" -> "runtime::platform::sink::Sink" [label="uses"];

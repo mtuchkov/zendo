@@ -7,7 +7,7 @@ use crate::core::shared::base_git;
 use crate::core::shared::base_git::Unfetched;
 use crate::core::shared::tree::base::{AtBase, BaseSaid, Rev};
 use crate::core::shared::tree::worktree;
-use crate::runtime::platform::perform;
+use crate::runtime::perform;
 use crate::runtime::platform::tree_git;
 use std::ffi::OsStr;
 #[cfg(unix)]

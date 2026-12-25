@@ -4,7 +4,7 @@ use tokio::sync::mpsc::UnboundedSender;
 use super::{Executor, Perform};
 use crate::atomic::stopped;
 use crate::core::app::{Cmd, Msg};
-use crate::runtime::platform::perform::{Context, perform};
+use crate::runtime::perform::{Context, perform};
 
 /// Whether zendo ends by a panic; the executor of the program asks `atomic::stopped`, a test a
 /// function of its own.
