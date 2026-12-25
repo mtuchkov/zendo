@@ -436,6 +436,138 @@ digraph app {
     label="core::agent::conversation::said";
     "core::agent::conversation::said::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_core::agent::conversation::transcript" {
+    label="core::agent::conversation::transcript";
+    "core::agent::conversation::transcript::Msg" [label="Msg"];
+    "core::agent::conversation::transcript::Out" [label="Out"];
+    "core::agent::conversation::transcript::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::ask" {
+    label="core::agent::conversation::transcript::ask";
+    "core::agent::conversation::transcript::ask::Choice" [label="Choice"];
+    "core::agent::conversation::transcript::ask::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::chat_view" {
+    label="core::agent::conversation::transcript::chat_view";
+    "core::agent::conversation::transcript::chat_view::ChatView" [label="ChatView"];
+    "core::agent::conversation::transcript::chat_view::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::chat_view::facts" {
+    label="core::agent::conversation::transcript::chat_view::facts";
+    "core::agent::conversation::transcript::chat_view::facts::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::chat_view::follow" {
+    label="core::agent::conversation::transcript::chat_view::follow";
+    "core::agent::conversation::transcript::chat_view::follow::fn" [label="fn", shape=note];
+    "core::agent::conversation::transcript::chat_view::follow::Follow" [label="Follow"];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::chat_view::frozen" {
+    label="core::agent::conversation::transcript::chat_view::frozen";
+    "core::agent::conversation::transcript::chat_view::frozen::Refreeze" [label="Refreeze"];
+    "core::agent::conversation::transcript::chat_view::frozen::Live" [label="Live"];
+    "core::agent::conversation::transcript::chat_view::frozen::Kept" [label="Kept"];
+    "core::agent::conversation::transcript::chat_view::frozen::Freeze" [label="Freeze"];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::chat_view::msg" {
+    label="core::agent::conversation::transcript::chat_view::msg";
+    "core::agent::conversation::transcript::chat_view::msg::Msg" [label="Msg"];
+    "core::agent::conversation::transcript::chat_view::msg::Out" [label="Out"];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::chat_view::settle" {
+    label="core::agent::conversation::transcript::chat_view::settle";
+    "core::agent::conversation::transcript::chat_view::settle::Asked" [label="Asked"];
+    "core::agent::conversation::transcript::chat_view::settle::Then" [label="Then"];
+    "core::agent::conversation::transcript::chat_view::settle::Round" [label="Round"];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::chat_view::transcript" {
+    label="core::agent::conversation::transcript::chat_view::transcript";
+    "core::agent::conversation::transcript::chat_view::transcript::Transcript" [label="Transcript"];
+    "core::agent::conversation::transcript::chat_view::transcript::Table" [label="Table"];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::chat_view::transcript::places" {
+    label="core::agent::conversation::transcript::chat_view::transcript::places";
+    "core::agent::conversation::transcript::chat_view::transcript::places::Places" [label="Places"];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::cli" {
+    label="core::agent::conversation::transcript::cli";
+    "core::agent::conversation::transcript::cli::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::frozen" {
+    label="core::agent::conversation::transcript::frozen";
+    "core::agent::conversation::transcript::frozen::Msg" [label="Msg"];
+    "core::agent::conversation::transcript::frozen::Frozen" [label="Frozen"];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::laid" {
+    label="core::agent::conversation::transcript::laid";
+    "core::agent::conversation::transcript::laid::RowPlace" [label="RowPlace"];
+    "core::agent::conversation::transcript::laid::Entry" [label="Entry"];
+    "core::agent::conversation::transcript::laid::Work" [label="Work"];
+    "core::agent::conversation::transcript::laid::Laid" [label="Laid"];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::laid::follow" {
+    label="core::agent::conversation::transcript::laid::follow";
+    "core::agent::conversation::transcript::laid::follow::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::laid::memory" {
+    label="core::agent::conversation::transcript::laid::memory";
+    "core::agent::conversation::transcript::laid::memory::fn" [label="fn", shape=note];
+    "core::agent::conversation::transcript::laid::memory::Use" [label="Use"];
+    "core::agent::conversation::transcript::laid::memory::Memory" [label="Memory"];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::lay" {
+    label="core::agent::conversation::transcript::lay";
+    "core::agent::conversation::transcript::lay::fn" [label="fn", shape=note];
+    "core::agent::conversation::transcript::lay::ItemInks" [label="ItemInks"];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::lay::after" {
+    label="core::agent::conversation::transcript::lay::after";
+    "core::agent::conversation::transcript::lay::after::fn" [label="fn", shape=note];
+    "core::agent::conversation::transcript::lay::after::Part" [label="Part"];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::lay::chips" {
+    label="core::agent::conversation::transcript::lay::chips";
+    "core::agent::conversation::transcript::lay::chips::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::lay::questions" {
+    label="core::agent::conversation::transcript::lay::questions";
+    "core::agent::conversation::transcript::lay::questions::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::lay::steps" {
+    label="core::agent::conversation::transcript::lay::steps";
+    "core::agent::conversation::transcript::lay::steps::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::life" {
+    label="core::agent::conversation::transcript::life";
+    "core::agent::conversation::transcript::life::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::rounds" {
+    label="core::agent::conversation::transcript::rounds";
+    "core::agent::conversation::transcript::rounds::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::shown" {
+    label="core::agent::conversation::transcript::shown";
+    "core::agent::conversation::transcript::shown::Shown" [label="Shown"];
+    "core::agent::conversation::transcript::shown::Local" [label="Local"];
+    "core::agent::conversation::transcript::shown::Of" [label="Of"];
+    "core::agent::conversation::transcript::shown::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::thread" {
+    label="core::agent::conversation::transcript::thread";
+    "core::agent::conversation::transcript::thread::fn" [label="fn", shape=note];
+    "core::agent::conversation::transcript::thread::Thread" [label="Thread"];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::threads" {
+    label="core::agent::conversation::transcript::threads";
+    "core::agent::conversation::transcript::threads::Threads" [label="Threads"];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::tools" {
+    label="core::agent::conversation::transcript::tools";
+    "core::agent::conversation::transcript::tools::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::agent::conversation::transcript::view_rounds" {
+    label="core::agent::conversation::transcript::view_rounds";
+    "core::agent::conversation::transcript::view_rounds::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_core::agent::event" {
     label="core::agent::event";
     "core::agent::event::Heard" [label="Heard"];
@@ -523,138 +655,6 @@ digraph app {
     "core::agent::terms_io::terminals::Slot" [label="Slot"];
     "core::agent::terms_io::terminals::QuitAsk" [label="QuitAsk"];
     "core::agent::terms_io::terminals::Terminals" [label="Terminals"];
-  }
-  subgraph "cluster_core::agent::transcript" {
-    label="core::agent::transcript";
-    "core::agent::transcript::Msg" [label="Msg"];
-    "core::agent::transcript::Out" [label="Out"];
-    "core::agent::transcript::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_core::agent::transcript::ask" {
-    label="core::agent::transcript::ask";
-    "core::agent::transcript::ask::Choice" [label="Choice"];
-    "core::agent::transcript::ask::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_core::agent::transcript::chat_view" {
-    label="core::agent::transcript::chat_view";
-    "core::agent::transcript::chat_view::ChatView" [label="ChatView"];
-    "core::agent::transcript::chat_view::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_core::agent::transcript::chat_view::facts" {
-    label="core::agent::transcript::chat_view::facts";
-    "core::agent::transcript::chat_view::facts::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_core::agent::transcript::chat_view::follow" {
-    label="core::agent::transcript::chat_view::follow";
-    "core::agent::transcript::chat_view::follow::fn" [label="fn", shape=note];
-    "core::agent::transcript::chat_view::follow::Follow" [label="Follow"];
-  }
-  subgraph "cluster_core::agent::transcript::chat_view::frozen" {
-    label="core::agent::transcript::chat_view::frozen";
-    "core::agent::transcript::chat_view::frozen::Refreeze" [label="Refreeze"];
-    "core::agent::transcript::chat_view::frozen::Live" [label="Live"];
-    "core::agent::transcript::chat_view::frozen::Kept" [label="Kept"];
-    "core::agent::transcript::chat_view::frozen::Freeze" [label="Freeze"];
-  }
-  subgraph "cluster_core::agent::transcript::chat_view::msg" {
-    label="core::agent::transcript::chat_view::msg";
-    "core::agent::transcript::chat_view::msg::Msg" [label="Msg"];
-    "core::agent::transcript::chat_view::msg::Out" [label="Out"];
-  }
-  subgraph "cluster_core::agent::transcript::chat_view::settle" {
-    label="core::agent::transcript::chat_view::settle";
-    "core::agent::transcript::chat_view::settle::Asked" [label="Asked"];
-    "core::agent::transcript::chat_view::settle::Then" [label="Then"];
-    "core::agent::transcript::chat_view::settle::Round" [label="Round"];
-  }
-  subgraph "cluster_core::agent::transcript::chat_view::transcript" {
-    label="core::agent::transcript::chat_view::transcript";
-    "core::agent::transcript::chat_view::transcript::Transcript" [label="Transcript"];
-    "core::agent::transcript::chat_view::transcript::Table" [label="Table"];
-  }
-  subgraph "cluster_core::agent::transcript::chat_view::transcript::places" {
-    label="core::agent::transcript::chat_view::transcript::places";
-    "core::agent::transcript::chat_view::transcript::places::Places" [label="Places"];
-  }
-  subgraph "cluster_core::agent::transcript::cli" {
-    label="core::agent::transcript::cli";
-    "core::agent::transcript::cli::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_core::agent::transcript::frozen" {
-    label="core::agent::transcript::frozen";
-    "core::agent::transcript::frozen::Msg" [label="Msg"];
-    "core::agent::transcript::frozen::Frozen" [label="Frozen"];
-  }
-  subgraph "cluster_core::agent::transcript::laid" {
-    label="core::agent::transcript::laid";
-    "core::agent::transcript::laid::RowPlace" [label="RowPlace"];
-    "core::agent::transcript::laid::Entry" [label="Entry"];
-    "core::agent::transcript::laid::Work" [label="Work"];
-    "core::agent::transcript::laid::Laid" [label="Laid"];
-  }
-  subgraph "cluster_core::agent::transcript::laid::follow" {
-    label="core::agent::transcript::laid::follow";
-    "core::agent::transcript::laid::follow::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_core::agent::transcript::laid::memory" {
-    label="core::agent::transcript::laid::memory";
-    "core::agent::transcript::laid::memory::fn" [label="fn", shape=note];
-    "core::agent::transcript::laid::memory::Use" [label="Use"];
-    "core::agent::transcript::laid::memory::Memory" [label="Memory"];
-  }
-  subgraph "cluster_core::agent::transcript::lay" {
-    label="core::agent::transcript::lay";
-    "core::agent::transcript::lay::fn" [label="fn", shape=note];
-    "core::agent::transcript::lay::ItemInks" [label="ItemInks"];
-  }
-  subgraph "cluster_core::agent::transcript::lay::after" {
-    label="core::agent::transcript::lay::after";
-    "core::agent::transcript::lay::after::fn" [label="fn", shape=note];
-    "core::agent::transcript::lay::after::Part" [label="Part"];
-  }
-  subgraph "cluster_core::agent::transcript::lay::chips" {
-    label="core::agent::transcript::lay::chips";
-    "core::agent::transcript::lay::chips::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_core::agent::transcript::lay::questions" {
-    label="core::agent::transcript::lay::questions";
-    "core::agent::transcript::lay::questions::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_core::agent::transcript::lay::steps" {
-    label="core::agent::transcript::lay::steps";
-    "core::agent::transcript::lay::steps::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_core::agent::transcript::life" {
-    label="core::agent::transcript::life";
-    "core::agent::transcript::life::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_core::agent::transcript::rounds" {
-    label="core::agent::transcript::rounds";
-    "core::agent::transcript::rounds::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_core::agent::transcript::shown" {
-    label="core::agent::transcript::shown";
-    "core::agent::transcript::shown::Shown" [label="Shown"];
-    "core::agent::transcript::shown::Local" [label="Local"];
-    "core::agent::transcript::shown::Of" [label="Of"];
-    "core::agent::transcript::shown::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_core::agent::transcript::thread" {
-    label="core::agent::transcript::thread";
-    "core::agent::transcript::thread::fn" [label="fn", shape=note];
-    "core::agent::transcript::thread::Thread" [label="Thread"];
-  }
-  subgraph "cluster_core::agent::transcript::threads" {
-    label="core::agent::transcript::threads";
-    "core::agent::transcript::threads::Threads" [label="Threads"];
-  }
-  subgraph "cluster_core::agent::transcript::tools" {
-    label="core::agent::transcript::tools";
-    "core::agent::transcript::tools::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_core::agent::view" {
-    label="core::agent::view";
-    "core::agent::view::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::app" {
     label="core::app";
@@ -5705,16 +5705,344 @@ digraph app {
   "core::agent::conversation::images::ImageNames" -> "core::agent::conversation::images::Out" [label="uses"];
   "core::agent::conversation::images::ImageNames" -> "core::shared::fn" [label="uses"];
   "core::agent::conversation::out::Out" -> "core::shared::agent::chat_files::ChatAsk" [label="has"];
+  "core::agent::conversation::out::Out" -> "core::shared::agent::questions::Pick" [label="has"];
   "core::agent::conversation::out::Out" -> "core::shared::agent::Cmd" [label="has"];
   "core::agent::conversation::out::Out" -> "core::shared::input_out::InputOut" [label="has"];
   "core::agent::conversation::out::Out" -> "core::shared::latest::Ticket" [label="has"];
+  "core::agent::conversation::out::Out" -> "core::shared::place::StepOutput" [label="has"];
   "core::agent::conversation::out::Out" -> "core::shared::state::InputDraft" [label="has"];
+  "core::agent::conversation::out::Out" -> "core::shared::Outgoing" [label="has"];
   "core::agent::conversation::said::fn" -> "core::agent::conversation::chat_input::composer::composer_edit::EditOut" [label="uses"];
   "core::agent::conversation::said::fn" -> "core::agent::conversation::chat_input::composer::composer_msg::Out" [label="uses"];
   "core::agent::conversation::said::fn" -> "core::agent::conversation::chat_input::pane::Out" [label="uses"];
   "core::agent::conversation::said::fn" -> "core::agent::conversation::hold::Out" [label="uses"];
   "core::agent::conversation::said::fn" -> "core::agent::conversation::out::Out" [label="uses"];
+  "core::agent::conversation::said::fn" -> "core::agent::conversation::transcript::chat_view::msg::Out" [label="uses"];
   "core::agent::conversation::said::fn" -> "core::shared::input_out::InputOut" [label="uses"];
+  "core::agent::conversation::transcript::ask::fn" -> "core::agent::conversation::transcript::ask::Choice" [label="uses"];
+  "core::agent::conversation::transcript::ask::fn" -> "core::agent::conversation::transcript::thread::Thread" [label="reads"];
+  "core::agent::conversation::transcript::ask::fn" -> "core::agent::conversation::transcript::thread::Thread" [label="uses"];
+  "core::agent::conversation::transcript::ask::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="uses"];
+  "core::agent::conversation::transcript::ask::fn" -> "core::agent::conversation::transcript::Out" [label="uses"];
+  "core::agent::conversation::transcript::ask::fn" -> "core::shared::items::Items" [label="reads"];
+  "core::agent::conversation::transcript::ask::fn" -> "core::shared::Item" [label="uses"];
+  "core::agent::conversation::transcript::ask::fn" -> "core::shared::Ask" [label="reads"];
+  "core::agent::conversation::transcript::ask::fn" -> "core::shared::Ask" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::transcript::Transcript" -> "core::agent::conversation::transcript::chat_view::transcript::Table" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::transcript::Transcript" -> "core::agent::conversation::transcript::chat_view::transcript::places::Places" [label="reads"];
+  "core::agent::conversation::transcript::chat_view::transcript::Transcript" -> "core::agent::conversation::transcript::chat_view::transcript::places::Places" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::transcript::Transcript" -> "core::agent::conversation::transcript::shown::Shown" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::transcript::Transcript" -> "core::agent::conversation::transcript::shown::Local" [label="reads"];
+  "core::agent::conversation::transcript::chat_view::transcript::Transcript" -> "text::boxtable::fn" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::transcript::Transcript" -> "text::softstop::Dir" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::transcript::Transcript" -> "text::softstop::SoftStop" [label="has"];
+  "core::agent::conversation::transcript::chat_view::transcript::Transcript" -> "text::softstop::SoftStop" [label="reads"];
+  "core::agent::conversation::transcript::chat_view::transcript::Table" -> "core::agent::conversation::transcript::shown::Local" [label="has"];
+  "core::agent::conversation::transcript::chat_view::transcript::Table" -> "text::boxtable::Range" [label="has"];
+  "core::agent::conversation::transcript::chat_view::transcript::places::Places" -> "core::agent::conversation::transcript::laid::RowPlace" [label="has"];
+  "core::agent::conversation::transcript::chat_view::follow::Follow" -> "core::agent::conversation::transcript::chat_view::follow::fn" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::frozen::Live" -> "core::shared::At" [label="has"];
+  "core::agent::conversation::transcript::chat_view::frozen::Live" -> "text::ink::Row" [label="has"];
+  "core::agent::conversation::transcript::chat_view::frozen::Kept" -> "core::agent::conversation::transcript::chat_view::frozen::Live" [label="has"];
+  "core::agent::conversation::transcript::chat_view::frozen::Kept" -> "core::agent::conversation::transcript::chat_view::frozen::Live" [label="reads"];
+  "core::agent::conversation::transcript::chat_view::frozen::Kept" -> "core::agent::conversation::transcript::chat_view::frozen::Live" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::frozen::Kept" -> "core::agent::conversation::transcript::frozen::Msg" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::frozen::Kept" -> "core::agent::conversation::transcript::frozen::Frozen" [label="has"];
+  "core::agent::conversation::transcript::chat_view::frozen::Kept" -> "core::agent::conversation::transcript::frozen::Frozen" [label="reads"];
+  "core::agent::conversation::transcript::chat_view::frozen::Kept" -> "core::agent::conversation::transcript::frozen::Frozen" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::frozen::Kept" -> "core::agent::conversation::transcript::shown::Shown" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::frozen::Kept" -> "core::agent::conversation::transcript::thread::Thread" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::frozen::Freeze" -> "core::agent::conversation::transcript::chat_view::frozen::Refreeze" [label="has"];
+  "core::agent::conversation::transcript::chat_view::frozen::Freeze" -> "core::agent::conversation::transcript::chat_view::frozen::Refreeze" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::frozen::Freeze" -> "core::agent::conversation::transcript::chat_view::frozen::Kept" [label="has"];
+  "core::agent::conversation::transcript::chat_view::frozen::Freeze" -> "core::agent::conversation::transcript::chat_view::frozen::Kept" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::frozen::Freeze" -> "core::agent::conversation::transcript::shown::Shown" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::settle::Asked" -> "core::agent::conversation::transcript::chat_view::transcript::places::Places" [label="has"];
+  "core::agent::conversation::transcript::chat_view::settle::Asked" -> "core::agent::conversation::transcript::chat_view::settle::Then" [label="has"];
+  "core::agent::conversation::transcript::chat_view::settle::Then" -> "core::agent::conversation::transcript::laid::RowPlace" [label="has"];
+  "core::agent::conversation::transcript::chat_view::settle::Round" -> "core::agent::conversation::transcript::chat_view::msg::Out" [label="has"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::chat_view::transcript::Transcript" [label="has"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::chat_view::transcript::Transcript" [label="reads"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::chat_view::transcript::places::Places" [label="has"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::chat_view::follow::fn" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::chat_view::follow::Follow" [label="has"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::chat_view::follow::Follow" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::chat_view::frozen::Refreeze" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::chat_view::frozen::Live" [label="has"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::chat_view::frozen::Live" [label="reads"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::chat_view::frozen::Kept" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::chat_view::frozen::Freeze" [label="has"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::chat_view::frozen::Freeze" [label="reads"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::chat_view::settle::Asked" [label="has"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::chat_view::settle::Asked" [label="reads"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::chat_view::settle::Asked" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::chat_view::settle::Then" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::chat_view::settle::Round" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::chat_view::fn" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::chat_view::facts::fn" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::chat_view::msg::Msg" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::chat_view::msg::Out" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::laid::RowPlace" [label="has"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::laid::RowPlace" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::laid::follow::fn" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::lay::fn" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::rounds::fn" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::shown::Shown" [label="reads"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::shown::Shown" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::threads::Threads" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::Msg" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::Out" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::agent::conversation::transcript::fn" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::shared::ink::Rows" [label="reads"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::shared::paint::ChatLook" [label="reads"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::shared::paint::ChatLook" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::shared::paint::fn" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::shared::place::StepOutput" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::shared::theme::Theme" [label="reads"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::shared::theme::fn" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "core::shared::At" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "text::ink::Row" [label="has"];
+  "core::agent::conversation::transcript::chat_view::ChatView" -> "text::select::fn" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::fn" -> "core::agent::conversation::transcript::chat_view::frozen::Live" [label="reads"];
+  "core::agent::conversation::transcript::chat_view::fn" -> "core::agent::conversation::transcript::chat_view::frozen::Live" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::fn" -> "core::agent::conversation::transcript::chat_view::frozen::Freeze" [label="reads"];
+  "core::agent::conversation::transcript::chat_view::fn" -> "core::agent::conversation::transcript::chat_view::frozen::Freeze" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::fn" -> "core::agent::conversation::transcript::shown::Shown" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::facts::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::facts::fn" -> "core::shared::ToolUse" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::msg::Msg" -> "core::agent::conversation::transcript::chat_view::frozen::Refreeze" [label="has"];
+  "core::agent::conversation::transcript::chat_view::msg::Msg" -> "core::agent::conversation::transcript::chat_view::frozen::Refreeze" [label="uses"];
+  "core::agent::conversation::transcript::chat_view::msg::Msg" -> "core::shared::agent::after::AfterFacts" [label="has"];
+  "core::agent::conversation::transcript::chat_view::msg::Msg" -> "core::shared::session::State" [label="has"];
+  "core::agent::conversation::transcript::chat_view::msg::Msg" -> "core::shared::At" [label="has"];
+  "core::agent::conversation::transcript::chat_view::msg::Out" -> "core::shared::place::StepOutput" [label="has"];
+  "core::agent::conversation::transcript::cli::fn" -> "core::agent::conversation::transcript::thread::Thread" [label="reads"];
+  "core::agent::conversation::transcript::cli::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="uses"];
+  "core::agent::conversation::transcript::cli::fn" -> "core::agent::conversation::transcript::tools::fn" [label="uses"];
+  "core::agent::conversation::transcript::cli::fn" -> "core::agent::conversation::transcript::Out" [label="uses"];
+  "core::agent::conversation::transcript::cli::fn" -> "core::shared::agent::tool::ToolState" [label="uses"];
+  "core::agent::conversation::transcript::cli::fn" -> "core::shared::session::message::Message" [label="uses"];
+  "core::agent::conversation::transcript::cli::fn" -> "core::shared::session::message::fn" [label="uses"];
+  "core::agent::conversation::transcript::cli::fn" -> "core::shared::ToolUse" [label="uses"];
+  "core::agent::conversation::transcript::cli::fn" -> "core::shared::Item" [label="uses"];
+  "core::agent::conversation::transcript::frozen::Frozen" -> "core::agent::conversation::transcript::frozen::Msg" [label="uses"];
+  "core::agent::conversation::transcript::frozen::Frozen" -> "core::agent::conversation::transcript::laid::Laid" [label="has"];
+  "core::agent::conversation::transcript::frozen::Frozen" -> "core::agent::conversation::transcript::laid::Laid" [label="reads"];
+  "core::agent::conversation::transcript::frozen::Frozen" -> "core::agent::conversation::transcript::laid::Laid" [label="uses"];
+  "core::agent::conversation::transcript::frozen::Frozen" -> "core::agent::conversation::transcript::thread::Thread" [label="reads"];
+  "core::agent::conversation::transcript::frozen::Frozen" -> "core::agent::conversation::transcript::thread::Thread" [label="uses"];
+  "core::agent::conversation::transcript::frozen::Frozen" -> "core::shared::items::Items" [label="has"];
+  "core::agent::conversation::transcript::frozen::Frozen" -> "core::shared::items::Items" [label="reads"];
+  "core::agent::conversation::transcript::frozen::Frozen" -> "core::shared::items::Items" [label="uses"];
+  "core::agent::conversation::transcript::laid::Entry" -> "core::agent::conversation::transcript::lay::ItemInks" [label="has"];
+  "core::agent::conversation::transcript::laid::Laid" -> "core::agent::conversation::transcript::laid::RowPlace" [label="reads"];
+  "core::agent::conversation::transcript::laid::Laid" -> "core::agent::conversation::transcript::laid::RowPlace" [label="uses"];
+  "core::agent::conversation::transcript::laid::Laid" -> "core::agent::conversation::transcript::laid::Entry" [label="has"];
+  "core::agent::conversation::transcript::laid::Laid" -> "core::agent::conversation::transcript::laid::Entry" [label="reads"];
+  "core::agent::conversation::transcript::laid::Laid" -> "core::agent::conversation::transcript::laid::Entry" [label="uses"];
+  "core::agent::conversation::transcript::laid::Laid" -> "core::agent::conversation::transcript::laid::Work" [label="has"];
+  "core::agent::conversation::transcript::laid::Laid" -> "core::agent::conversation::transcript::laid::Work" [label="reads"];
+  "core::agent::conversation::transcript::laid::Laid" -> "core::agent::conversation::transcript::laid::Work" [label="uses"];
+  "core::agent::conversation::transcript::laid::Laid" -> "core::agent::conversation::transcript::laid::follow::fn" [label="uses"];
+  "core::agent::conversation::transcript::laid::Laid" -> "core::agent::conversation::transcript::laid::memory::fn" [label="uses"];
+  "core::agent::conversation::transcript::laid::Laid" -> "core::agent::conversation::transcript::laid::memory::Use" [label="reads"];
+  "core::agent::conversation::transcript::laid::Laid" -> "core::agent::conversation::transcript::laid::memory::Use" [label="uses"];
+  "core::agent::conversation::transcript::laid::Laid" -> "core::agent::conversation::transcript::laid::memory::Memory" [label="has"];
+  "core::agent::conversation::transcript::laid::Laid" -> "core::agent::conversation::transcript::laid::memory::Memory" [label="reads"];
+  "core::agent::conversation::transcript::laid::Laid" -> "core::agent::conversation::transcript::laid::memory::Memory" [label="uses"];
+  "core::agent::conversation::transcript::laid::Laid" -> "core::agent::conversation::transcript::lay::fn" [label="uses"];
+  "core::agent::conversation::transcript::laid::Laid" -> "core::agent::conversation::transcript::lay::ItemInks" [label="uses"];
+  "core::agent::conversation::transcript::laid::Laid" -> "core::shared::items::Items" [label="uses"];
+  "core::agent::conversation::transcript::laid::follow::fn" -> "core::agent::conversation::transcript::laid::Entry" [label="uses"];
+  "core::agent::conversation::transcript::laid::follow::fn" -> "core::agent::conversation::transcript::lay::fn" [label="uses"];
+  "core::agent::conversation::transcript::laid::follow::fn" -> "core::shared::Item" [label="uses"];
+  "core::agent::conversation::transcript::laid::memory::Memory" -> "core::agent::conversation::transcript::laid::Entry" [label="reads"];
+  "core::agent::conversation::transcript::laid::memory::Memory" -> "core::agent::conversation::transcript::laid::Entry" [label="uses"];
+  "core::agent::conversation::transcript::laid::memory::Memory" -> "core::agent::conversation::transcript::laid::memory::fn" [label="uses"];
+  "core::agent::conversation::transcript::laid::memory::Memory" -> "core::agent::conversation::transcript::laid::memory::Use" [label="has"];
+  "core::agent::conversation::transcript::lay::fn" -> "core::agent::conversation::transcript::lay::ItemInks" [label="uses"];
+  "core::agent::conversation::transcript::lay::fn" -> "core::agent::conversation::transcript::lay::after::fn" [label="uses"];
+  "core::agent::conversation::transcript::lay::fn" -> "core::agent::conversation::transcript::lay::chips::fn" [label="uses"];
+  "core::agent::conversation::transcript::lay::fn" -> "core::agent::conversation::transcript::lay::questions::fn" [label="uses"];
+  "core::agent::conversation::transcript::lay::fn" -> "core::agent::conversation::transcript::lay::steps::fn" [label="uses"];
+  "core::agent::conversation::transcript::lay::fn" -> "core::agent::conversation::transcript::thread::Thread" [label="uses"];
+  "core::agent::conversation::transcript::lay::fn" -> "core::shared::agent::after::AfterFacts" [label="reads"];
+  "core::agent::conversation::transcript::lay::fn" -> "core::shared::agent::after::AfterFacts" [label="uses"];
+  "core::agent::conversation::transcript::lay::fn" -> "core::shared::items::Items" [label="uses"];
+  "core::agent::conversation::transcript::lay::fn" -> "core::shared::session::State" [label="uses"];
+  "core::agent::conversation::transcript::lay::fn" -> "core::shared::Item" [label="uses"];
+  "core::agent::conversation::transcript::lay::fn" -> "text::decor::chat::Code" [label="uses"];
+  "core::agent::conversation::transcript::lay::fn" -> "text::ink::Hue" [label="uses"];
+  "core::agent::conversation::transcript::lay::fn" -> "text::ink::Ink" [label="uses"];
+  "core::agent::conversation::transcript::lay::fn" -> "text::ink::Tone" [label="uses"];
+  "core::agent::conversation::transcript::lay::fn" -> "text::ink::fn" [label="uses"];
+  "core::agent::conversation::transcript::lay::fn" -> "text::ink::Row" [label="reads"];
+  "core::agent::conversation::transcript::lay::fn" -> "text::ink::Row" [label="uses"];
+  "core::agent::conversation::transcript::lay::fn" -> "text::markdown::Rendered" [label="reads"];
+  "core::agent::conversation::transcript::lay::fn" -> "text::markdown::fn" [label="uses"];
+  "core::agent::conversation::transcript::lay::fn" -> "text::markdown::split::fn" [label="uses"];
+  "core::agent::conversation::transcript::lay::fn" -> "text::markdown::wrap::fn" [label="uses"];
+  "core::agent::conversation::transcript::lay::fn" -> "text::memo::fn" [label="uses"];
+  "core::agent::conversation::transcript::lay::fn" -> "text::shell::fn" [label="uses"];
+  "core::agent::conversation::transcript::lay::ItemInks" -> "text::decor::chat::Code" [label="has"];
+  "core::agent::conversation::transcript::lay::ItemInks" -> "text::decor::chat::Code" [label="reads"];
+  "core::agent::conversation::transcript::lay::ItemInks" -> "text::decor::paint::Lit" [label="uses"];
+  "core::agent::conversation::transcript::lay::ItemInks" -> "text::ink::Row" [label="has"];
+  "core::agent::conversation::transcript::lay::ItemInks" -> "text::ink::Row" [label="uses"];
+  "core::agent::conversation::transcript::lay::after::fn" -> "core::agent::conversation::transcript::lay::fn" [label="uses"];
+  "core::agent::conversation::transcript::lay::after::fn" -> "core::agent::conversation::transcript::lay::after::Part" [label="uses"];
+  "core::agent::conversation::transcript::lay::after::fn" -> "core::agent::conversation::transcript::thread::Thread" [label="reads"];
+  "core::agent::conversation::transcript::lay::after::fn" -> "core::agent::conversation::transcript::thread::Thread" [label="uses"];
+  "core::agent::conversation::transcript::lay::after::fn" -> "core::shared::agent::tool::ToolInfo" [label="reads"];
+  "core::agent::conversation::transcript::lay::after::fn" -> "core::shared::chip_text::fn" [label="uses"];
+  "core::agent::conversation::transcript::lay::after::fn" -> "core::shared::items::Items" [label="reads"];
+  "core::agent::conversation::transcript::lay::after::fn" -> "core::shared::session::State" [label="uses"];
+  "core::agent::conversation::transcript::lay::after::fn" -> "core::shared::ToolUse" [label="reads"];
+  "core::agent::conversation::transcript::lay::after::fn" -> "core::shared::ToolUse" [label="uses"];
+  "core::agent::conversation::transcript::lay::after::fn" -> "core::shared::Item" [label="uses"];
+  "core::agent::conversation::transcript::lay::after::fn" -> "text::ink::Hue" [label="uses"];
+  "core::agent::conversation::transcript::lay::after::fn" -> "text::ink::Ink" [label="uses"];
+  "core::agent::conversation::transcript::lay::after::fn" -> "text::ink::fn" [label="uses"];
+  "core::agent::conversation::transcript::lay::after::fn" -> "text::ink::Place" [label="uses"];
+  "core::agent::conversation::transcript::lay::after::fn" -> "text::ink::Row" [label="reads"];
+  "core::agent::conversation::transcript::lay::after::fn" -> "text::ink::Row" [label="uses"];
+  "core::agent::conversation::transcript::lay::after::fn" -> "text::markdown::wrap::fn" [label="uses"];
+  "core::agent::conversation::transcript::lay::after::Part" -> "text::ink::Tone" [label="has"];
+  "core::agent::conversation::transcript::lay::after::Part" -> "text::ink::Place" [label="has"];
+  "core::agent::conversation::transcript::lay::chips::fn" -> "core::shared::chip_text::fn" [label="uses"];
+  "core::agent::conversation::transcript::lay::chips::fn" -> "core::shared::fn" [label="uses"];
+  "core::agent::conversation::transcript::lay::chips::fn" -> "text::ink::Hue" [label="uses"];
+  "core::agent::conversation::transcript::lay::chips::fn" -> "text::ink::Ink" [label="uses"];
+  "core::agent::conversation::transcript::lay::chips::fn" -> "text::ink::Tone" [label="uses"];
+  "core::agent::conversation::transcript::lay::chips::fn" -> "text::ink::fn" [label="uses"];
+  "core::agent::conversation::transcript::lay::chips::fn" -> "text::ink::Row" [label="uses"];
+  "core::agent::conversation::transcript::lay::questions::fn" -> "core::shared::Ask" [label="reads"];
+  "core::agent::conversation::transcript::lay::questions::fn" -> "core::shared::Ask" [label="uses"];
+  "core::agent::conversation::transcript::lay::questions::fn" -> "text::ink::Hue" [label="uses"];
+  "core::agent::conversation::transcript::lay::questions::fn" -> "text::ink::Ink" [label="uses"];
+  "core::agent::conversation::transcript::lay::questions::fn" -> "text::ink::fn" [label="uses"];
+  "core::agent::conversation::transcript::lay::questions::fn" -> "text::ink::Row" [label="uses"];
+  "core::agent::conversation::transcript::lay::questions::fn" -> "text::markdown::wrap::fn" [label="uses"];
+  "core::agent::conversation::transcript::lay::steps::fn" -> "core::shared::agent::tool::ToolState" [label="reads"];
+  "core::agent::conversation::transcript::lay::steps::fn" -> "core::shared::agent::tool::ToolState" [label="uses"];
+  "core::agent::conversation::transcript::lay::steps::fn" -> "core::shared::agent::tool::ToolInfo" [label="reads"];
+  "core::agent::conversation::transcript::lay::steps::fn" -> "core::shared::ToolUse" [label="reads"];
+  "core::agent::conversation::transcript::lay::steps::fn" -> "core::shared::ToolUse" [label="uses"];
+  "core::agent::conversation::transcript::lay::steps::fn" -> "text::ink::Hue" [label="uses"];
+  "core::agent::conversation::transcript::lay::steps::fn" -> "text::ink::Ink" [label="uses"];
+  "core::agent::conversation::transcript::lay::steps::fn" -> "text::ink::fn" [label="uses"];
+  "core::agent::conversation::transcript::lay::steps::fn" -> "text::ink::Row" [label="uses"];
+  "core::agent::conversation::transcript::lay::steps::fn" -> "text::markdown::wrap::fn" [label="uses"];
+  "core::agent::conversation::transcript::life::fn" -> "core::agent::conversation::transcript::ask::fn" [label="uses"];
+  "core::agent::conversation::transcript::life::fn" -> "core::agent::conversation::transcript::thread::Thread" [label="reads"];
+  "core::agent::conversation::transcript::life::fn" -> "core::agent::conversation::transcript::thread::Thread" [label="uses"];
+  "core::agent::conversation::transcript::life::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="uses"];
+  "core::agent::conversation::transcript::life::fn" -> "core::agent::conversation::transcript::Msg" [label="uses"];
+  "core::agent::conversation::transcript::life::fn" -> "core::agent::conversation::transcript::Out" [label="uses"];
+  "core::agent::conversation::transcript::life::fn" -> "core::agent::conversation::transcript::fn" [label="uses"];
+  "core::agent::conversation::transcript::life::fn" -> "core::shared::items::Items" [label="reads"];
+  "core::agent::conversation::transcript::life::fn" -> "core::shared::items::Items" [label="uses"];
+  "core::agent::conversation::transcript::life::fn" -> "core::shared::Item" [label="uses"];
+  "core::agent::conversation::transcript::life::fn" -> "core::shared::Outgoing" [label="reads"];
+  "core::agent::conversation::transcript::life::fn" -> "core::shared::Outgoing" [label="uses"];
+  "core::agent::conversation::transcript::rounds::fn" -> "core::agent::conversation::transcript::chat_view::ChatView" [label="uses"];
+  "core::agent::conversation::transcript::rounds::fn" -> "core::agent::conversation::transcript::chat_view::msg::Msg" [label="uses"];
+  "core::agent::conversation::transcript::rounds::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="uses"];
+  "core::agent::conversation::transcript::rounds::fn" -> "core::agent::conversation::transcript::Msg" [label="uses"];
+  "core::agent::conversation::transcript::rounds::fn" -> "core::agent::conversation::transcript::Out" [label="uses"];
+  "core::agent::conversation::transcript::rounds::fn" -> "core::agent::conversation::transcript::fn" [label="uses"];
+  "core::agent::conversation::transcript::rounds::fn" -> "core::shared::At" [label="uses"];
+  "core::agent::conversation::transcript::shown::Shown" -> "core::agent::conversation::transcript::laid::RowPlace" [label="uses"];
+  "core::agent::conversation::transcript::shown::Shown" -> "core::agent::conversation::transcript::laid::Laid" [label="has"];
+  "core::agent::conversation::transcript::shown::Shown" -> "core::agent::conversation::transcript::laid::Laid" [label="uses"];
+  "core::agent::conversation::transcript::shown::Shown" -> "core::agent::conversation::transcript::lay::fn" [label="uses"];
+  "core::agent::conversation::transcript::shown::Shown" -> "core::agent::conversation::transcript::lay::ItemInks" [label="uses"];
+  "core::agent::conversation::transcript::shown::Shown" -> "core::agent::conversation::transcript::lay::after::fn" [label="uses"];
+  "core::agent::conversation::transcript::shown::Shown" -> "core::agent::conversation::transcript::lay::steps::fn" [label="uses"];
+  "core::agent::conversation::transcript::shown::Shown" -> "core::agent::conversation::transcript::shown::Local" [label="uses"];
+  "core::agent::conversation::transcript::shown::Shown" -> "core::agent::conversation::transcript::shown::Of" [label="uses"];
+  "core::agent::conversation::transcript::shown::Shown" -> "core::agent::conversation::transcript::shown::fn" [label="uses"];
+  "core::agent::conversation::transcript::shown::Shown" -> "core::shared::ink::Rows" [label="uses"];
+  "core::agent::conversation::transcript::shown::Shown" -> "core::shared::items::Items" [label="has"];
+  "core::agent::conversation::transcript::shown::Shown" -> "core::shared::items::Items" [label="uses"];
+  "core::agent::conversation::transcript::shown::Shown" -> "core::shared::At" [label="has"];
+  "core::agent::conversation::transcript::shown::Shown" -> "core::shared::At" [label="uses"];
+  "core::agent::conversation::transcript::shown::Shown" -> "core::shared::Item" [label="uses"];
+  "core::agent::conversation::transcript::shown::Shown" -> "text::decor::Ask" [label="uses"];
+  "core::agent::conversation::transcript::shown::Shown" -> "text::decor::Decor" [label="has"];
+  "core::agent::conversation::transcript::shown::Shown" -> "text::decor::Decor" [label="uses"];
+  "core::agent::conversation::transcript::shown::Shown" -> "text::ink::Row" [label="has"];
+  "core::agent::conversation::transcript::shown::Shown" -> "text::ink::Row" [label="uses"];
+  "core::agent::conversation::transcript::shown::Shown" -> "text::markdown::Rendered" [label="reads"];
+  "core::agent::conversation::transcript::shown::Shown" -> "text::markdown::fn" [label="uses"];
+  "core::agent::conversation::transcript::shown::fn" -> "core::agent::conversation::transcript::lay::ItemInks" [label="reads"];
+  "core::agent::conversation::transcript::shown::fn" -> "core::agent::conversation::transcript::lay::ItemInks" [label="uses"];
+  "core::agent::conversation::transcript::shown::fn" -> "core::agent::conversation::transcript::shown::Shown" [label="reads"];
+  "core::agent::conversation::transcript::shown::fn" -> "core::agent::conversation::transcript::shown::Shown" [label="uses"];
+  "core::agent::conversation::transcript::shown::fn" -> "text::ink::Row" [label="uses"];
+  "core::agent::conversation::transcript::thread::Thread" -> "core::agent::conversation::transcript::laid::Laid" [label="has"];
+  "core::agent::conversation::transcript::thread::Thread" -> "core::agent::conversation::transcript::laid::Laid" [label="reads"];
+  "core::agent::conversation::transcript::thread::Thread" -> "core::agent::conversation::transcript::laid::Laid" [label="uses"];
+  "core::agent::conversation::transcript::thread::Thread" -> "core::agent::conversation::transcript::thread::fn" [label="uses"];
+  "core::agent::conversation::transcript::thread::Thread" -> "core::shared::items::Items" [label="has"];
+  "core::agent::conversation::transcript::thread::Thread" -> "core::shared::items::Items" [label="reads"];
+  "core::agent::conversation::transcript::thread::Thread" -> "core::shared::Item" [label="uses"];
+  "core::agent::conversation::transcript::thread::Thread" -> "core::shared::Outgoing" [label="has"];
+  "core::agent::conversation::transcript::thread::Thread" -> "core::shared::Outgoing" [label="uses"];
+  "core::agent::conversation::transcript::thread::Thread" -> "core::shared::Ask" [label="reads"];
+  "core::agent::conversation::transcript::thread::Thread" -> "core::shared::Ask" [label="uses"];
+  "core::agent::conversation::transcript::threads::Threads" -> "core::agent::conversation::transcript::laid::follow::fn" [label="uses"];
+  "core::agent::conversation::transcript::threads::Threads" -> "core::agent::conversation::transcript::rounds::fn" [label="uses"];
+  "core::agent::conversation::transcript::threads::Threads" -> "core::agent::conversation::transcript::thread::Thread" [label="has"];
+  "core::agent::conversation::transcript::threads::Threads" -> "core::agent::conversation::transcript::thread::Thread" [label="uses"];
+  "core::agent::conversation::transcript::threads::Threads" -> "core::agent::conversation::transcript::Msg" [label="uses"];
+  "core::agent::conversation::transcript::threads::Threads" -> "core::agent::conversation::transcript::Out" [label="uses"];
+  "core::agent::conversation::transcript::threads::Threads" -> "core::agent::conversation::transcript::fn" [label="uses"];
+  "core::agent::conversation::transcript::threads::Threads" -> "core::shared::items::Items" [label="uses"];
+  "core::agent::conversation::transcript::threads::Threads" -> "core::shared::At" [label="uses"];
+  "core::agent::conversation::transcript::threads::Threads" -> "core::shared::ToolUse" [label="uses"];
+  "core::agent::conversation::transcript::threads::Threads" -> "core::shared::Item" [label="uses"];
+  "core::agent::conversation::transcript::tools::fn" -> "core::agent::conversation::transcript::thread::Thread" [label="reads"];
+  "core::agent::conversation::transcript::tools::fn" -> "core::agent::conversation::transcript::thread::Thread" [label="uses"];
+  "core::agent::conversation::transcript::tools::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="uses"];
+  "core::agent::conversation::transcript::tools::fn" -> "core::agent::conversation::transcript::Out" [label="uses"];
+  "core::agent::conversation::transcript::tools::fn" -> "core::shared::agent::tool::ToolState" [label="uses"];
+  "core::agent::conversation::transcript::tools::fn" -> "core::shared::items::Items" [label="reads"];
+  "core::agent::conversation::transcript::tools::fn" -> "core::shared::ToolUse" [label="reads"];
+  "core::agent::conversation::transcript::tools::fn" -> "core::shared::ToolUse" [label="uses"];
+  "core::agent::conversation::transcript::tools::fn" -> "core::shared::Item" [label="uses"];
+  "core::agent::conversation::transcript::view_rounds::fn" -> "core::agent::conversation::transcript::chat_view::ChatView" [label="uses"];
+  "core::agent::conversation::transcript::view_rounds::fn" -> "core::agent::conversation::transcript::chat_view::msg::Msg" [label="uses"];
+  "core::agent::conversation::transcript::view_rounds::fn" -> "core::agent::conversation::transcript::chat_view::msg::Out" [label="uses"];
+  "core::agent::conversation::transcript::view_rounds::fn" -> "core::agent::conversation::transcript::rounds::fn" [label="uses"];
+  "core::agent::conversation::transcript::view_rounds::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="uses"];
+  "core::agent::conversation::transcript::view_rounds::fn" -> "core::agent::conversation::transcript::Msg" [label="uses"];
+  "core::agent::conversation::transcript::view_rounds::fn" -> "core::agent::conversation::transcript::Out" [label="uses"];
+  "core::agent::conversation::transcript::view_rounds::fn" -> "core::agent::conversation::transcript::fn" [label="uses"];
+  "core::agent::conversation::transcript::view_rounds::fn" -> "core::shared::At" [label="uses"];
+  "core::agent::conversation::transcript::Msg" -> "core::agent::conversation::transcript::ask::Choice" [label="has"];
+  "core::agent::conversation::transcript::Msg" -> "core::shared::session::message::Message" [label="has"];
+  "core::agent::conversation::transcript::Msg" -> "core::shared::ToolUse" [label="has"];
+  "core::agent::conversation::transcript::Msg" -> "core::shared::Item" [label="has"];
+  "core::agent::conversation::transcript::Msg" -> "core::shared::Outgoing" [label="has"];
+  "core::agent::conversation::transcript::Out" -> "core::shared::agent::attach::Attachment" [label="has"];
+  "core::agent::conversation::transcript::Out" -> "core::shared::agent::questions::Pick" [label="has"];
+  "core::agent::conversation::transcript::Out" -> "core::shared::Outgoing" [label="has"];
+  "core::agent::conversation::transcript::fn" -> "core::agent::conversation::transcript::ask::fn" [label="uses"];
+  "core::agent::conversation::transcript::fn" -> "core::agent::conversation::transcript::cli::fn" [label="uses"];
+  "core::agent::conversation::transcript::fn" -> "core::agent::conversation::transcript::life::fn" [label="uses"];
+  "core::agent::conversation::transcript::fn" -> "core::agent::conversation::transcript::thread::Thread" [label="reads"];
+  "core::agent::conversation::transcript::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="uses"];
+  "core::agent::conversation::transcript::fn" -> "core::agent::conversation::transcript::tools::fn" [label="uses"];
+  "core::agent::conversation::transcript::fn" -> "core::agent::conversation::transcript::Msg" [label="uses"];
+  "core::agent::conversation::transcript::fn" -> "core::agent::conversation::transcript::Out" [label="uses"];
+  "core::agent::conversation::transcript::fn" -> "core::shared::items::Items" [label="reads"];
+  "core::agent::conversation::transcript::fn" -> "core::shared::At" [label="reads"];
+  "core::agent::conversation::transcript::fn" -> "core::shared::At" [label="uses"];
+  "core::agent::conversation::transcript::fn" -> "core::shared::Item" [label="uses"];
+  "core::agent::conversation::transcript::fn" -> "core::shared::Outgoing" [label="reads"];
+  "core::agent::conversation::transcript::fn" -> "core::shared::Outgoing" [label="uses"];
   "core::agent::conversation::Conversation" -> "core::agent::conversation::chat_input::pane::ChatPane" [label="has"];
   "core::agent::conversation::Conversation" -> "core::agent::conversation::chat_input::pane::ChatPane" [label="reads"];
   "core::agent::conversation::Conversation" -> "core::agent::conversation::chat_input::pane::Msg" [label="uses"];
@@ -5726,13 +6054,27 @@ digraph app {
   "core::agent::conversation::Conversation" -> "core::agent::conversation::images::Out" [label="uses"];
   "core::agent::conversation::Conversation" -> "core::agent::conversation::out::Out" [label="uses"];
   "core::agent::conversation::Conversation" -> "core::agent::conversation::said::fn" [label="uses"];
+  "core::agent::conversation::Conversation" -> "core::agent::conversation::transcript::chat_view::ChatView" [label="has"];
+  "core::agent::conversation::Conversation" -> "core::agent::conversation::transcript::chat_view::ChatView" [label="reads"];
+  "core::agent::conversation::Conversation" -> "core::agent::conversation::transcript::rounds::fn" [label="uses"];
+  "core::agent::conversation::Conversation" -> "core::agent::conversation::transcript::shown::Shown" [label="reads"];
+  "core::agent::conversation::Conversation" -> "core::agent::conversation::transcript::shown::Shown" [label="uses"];
+  "core::agent::conversation::Conversation" -> "core::agent::conversation::transcript::threads::Threads" [label="has"];
+  "core::agent::conversation::Conversation" -> "core::agent::conversation::transcript::threads::Threads" [label="reads"];
+  "core::agent::conversation::Conversation" -> "core::agent::conversation::transcript::threads::Threads" [label="uses"];
+  "core::agent::conversation::Conversation" -> "core::agent::conversation::transcript::view_rounds::fn" [label="uses"];
+  "core::agent::conversation::Conversation" -> "core::agent::conversation::transcript::Out" [label="uses"];
   "core::agent::conversation::Conversation" -> "core::agent::conversation::Msg" [label="uses"];
   "core::agent::conversation::Conversation" -> "core::shared::agent::held::Held" [label="uses"];
+  "core::agent::conversation::Conversation" -> "core::shared::agent::keys::fn" [label="uses"];
   "core::agent::conversation::Conversation" -> "core::shared::agent::Cmd" [label="uses"];
   "core::agent::conversation::Conversation" -> "core::shared::history::SavedChip" [label="uses"];
   "core::agent::conversation::Conversation" -> "core::shared::input_view::InputView" [label="uses"];
   "core::agent::conversation::Conversation" -> "core::shared::input_view::Picks" [label="uses"];
   "core::agent::conversation::Conversation" -> "core::shared::input_view::ChipHead" [label="uses"];
+  "core::agent::conversation::Conversation" -> "core::shared::paint::ChatLook" [label="uses"];
+  "core::agent::conversation::Conversation" -> "core::shared::row_map::fn" [label="uses"];
+  "core::agent::conversation::Conversation" -> "core::shared::fn" [label="uses"];
   "core::agent::conversation::Conversation" -> "core::shared::At" [label="uses"];
   "core::agent::conversation::Msg" -> "core::agent::conversation::chat_input::pane::Msg" [label="has"];
   "core::agent::conversation::Msg" -> "core::agent::conversation::chat_input::pane::Msg" [label="uses"];
@@ -5740,15 +6082,27 @@ digraph app {
   "core::agent::conversation::Msg" -> "core::agent::conversation::hold::Msg" [label="uses"];
   "core::agent::conversation::Msg" -> "core::agent::conversation::images::Msg" [label="has"];
   "core::agent::conversation::Msg" -> "core::agent::conversation::images::Msg" [label="uses"];
+  "core::agent::conversation::Msg" -> "core::agent::conversation::transcript::ask::Choice" [label="uses"];
+  "core::agent::conversation::Msg" -> "core::agent::conversation::transcript::chat_view::msg::Msg" [label="has"];
+  "core::agent::conversation::Msg" -> "core::agent::conversation::transcript::chat_view::msg::Msg" [label="uses"];
+  "core::agent::conversation::Msg" -> "core::agent::conversation::transcript::Msg" [label="has"];
+  "core::agent::conversation::Msg" -> "core::agent::conversation::transcript::Msg" [label="uses"];
+  "core::agent::conversation::Msg" -> "core::shared::agent::after::AfterFacts" [label="uses"];
   "core::agent::conversation::Msg" -> "core::shared::agent::chat_files::ChatRead" [label="uses"];
   "core::agent::conversation::Msg" -> "core::shared::agent::Command" [label="uses"];
+  "core::agent::conversation::Msg" -> "core::shared::session::message::Message" [label="uses"];
+  "core::agent::conversation::Msg" -> "core::shared::session::State" [label="uses"];
   "core::agent::conversation::Msg" -> "core::shared::state::InputDraft" [label="uses"];
+  "core::agent::conversation::Msg" -> "core::shared::At" [label="uses"];
+  "core::agent::conversation::Msg" -> "core::shared::ToolUse" [label="uses"];
+  "core::agent::conversation::Msg" -> "core::shared::Item" [label="uses"];
+  "core::agent::conversation::Msg" -> "core::shared::Outgoing" [label="uses"];
   "core::agent::event::Heard" -> "core::shared::Ask" [label="has"];
+  "core::agent::event::To" -> "core::agent::conversation::Msg" [label="has"];
   "core::agent::event::To" -> "core::agent::event::Heard" [label="has"];
-  "core::agent::event::To" -> "core::agent::transcript::Msg" [label="has"];
+  "core::agent::event::fn" -> "core::agent::conversation::Msg" [label="uses"];
   "core::agent::event::fn" -> "core::agent::Agent" [label="uses"];
   "core::agent::event::fn" -> "core::agent::out::Out" [label="uses"];
-  "core::agent::event::fn" -> "core::agent::transcript::Msg" [label="uses"];
   "core::agent::event::fn" -> "core::shared::agent::Event" [label="uses"];
   "core::agent::event::fn" -> "core::shared::At" [label="uses"];
   "core::agent::event::fn" -> "core::shared::Item" [label="uses"];
@@ -5759,7 +6113,6 @@ digraph app {
   "core::agent::lift::fn" -> "core::agent::Agent" [label="uses"];
   "core::agent::lift::fn" -> "core::agent::out::Out" [label="uses"];
   "core::agent::lift::fn" -> "core::agent::side_chats::Msg" [label="uses"];
-  "core::agent::lift::fn" -> "core::agent::transcript::Out" [label="uses"];
   "core::agent::lift::fn" -> "core::shared::At" [label="uses"];
   "core::agent::Agent" -> "core::agent::answers::LightModel" [label="reads"];
   "core::agent::Agent" -> "core::agent::answers::Scan" [label="reads"];
@@ -5789,6 +6142,10 @@ digraph app {
   "core::agent::Agent" -> "core::agent::connection::Connection" [label="uses"];
   "core::agent::Agent" -> "core::agent::connection::Msg" [label="uses"];
   "core::agent::Agent" -> "core::agent::connection::View" [label="reads"];
+  "core::agent::Agent" -> "core::agent::conversation::out::Out" [label="uses"];
+  "core::agent::Agent" -> "core::agent::conversation::transcript::shown::Shown" [label="uses"];
+  "core::agent::Agent" -> "core::agent::conversation::transcript::threads::Threads" [label="reads"];
+  "core::agent::Agent" -> "core::agent::conversation::transcript::threads::Threads" [label="uses"];
   "core::agent::Agent" -> "core::agent::conversation::Conversation" [label="has"];
   "core::agent::Agent" -> "core::agent::conversation::Conversation" [label="reads"];
   "core::agent::Agent" -> "core::agent::conversation::Msg" [label="uses"];
@@ -5820,18 +6177,6 @@ digraph app {
   "core::agent::Agent" -> "core::agent::terms_io::terminals::Terminals" [label="reads"];
   "core::agent::Agent" -> "core::agent::terms_io::terminals::Terminals" [label="uses"];
   "core::agent::Agent" -> "core::agent::terms_io::fn" [label="uses"];
-  "core::agent::Agent" -> "core::agent::transcript::chat_view::ChatView" [label="has"];
-  "core::agent::Agent" -> "core::agent::transcript::chat_view::ChatView" [label="reads"];
-  "core::agent::Agent" -> "core::agent::transcript::rounds::fn" [label="uses"];
-  "core::agent::Agent" -> "core::agent::transcript::shown::Shown" [label="reads"];
-  "core::agent::Agent" -> "core::agent::transcript::shown::Shown" [label="uses"];
-  "core::agent::Agent" -> "core::agent::transcript::threads::Threads" [label="has"];
-  "core::agent::Agent" -> "core::agent::transcript::threads::Threads" [label="reads"];
-  "core::agent::Agent" -> "core::agent::transcript::threads::Threads" [label="uses"];
-  "core::agent::Agent" -> "core::agent::transcript::Msg" [label="uses"];
-  "core::agent::Agent" -> "core::agent::transcript::Out" [label="uses"];
-  "core::agent::Agent" -> "core::agent::transcript::fn" [label="uses"];
-  "core::agent::Agent" -> "core::agent::view::fn" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::after::AfterFacts" [label="reads"];
   "core::agent::Agent" -> "core::shared::agent::after::AfterFacts" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::held::Held" [label="uses"];
@@ -5848,7 +6193,6 @@ digraph app {
   "core::agent::Agent" -> "core::shared::input_view::Picks" [label="uses"];
   "core::agent::Agent" -> "core::shared::input_view::ChipHead" [label="uses"];
   "core::agent::Agent" -> "core::shared::paint::ChatLook" [label="uses"];
-  "core::agent::Agent" -> "core::shared::row_map::fn" [label="uses"];
   "core::agent::Agent" -> "core::shared::session::State" [label="uses"];
   "core::agent::Agent" -> "core::shared::session::fn" [label="uses"];
   "core::agent::Agent" -> "core::shared::fn" [label="uses"];
@@ -5897,11 +6241,6 @@ digraph app {
   "core::agent::Msg" -> "core::agent::terms_io::Msg" [label="has"];
   "core::agent::Msg" -> "core::agent::terms_io::Msg" [label="uses"];
   "core::agent::Msg" -> "core::agent::terms_io::News" [label="uses"];
-  "core::agent::Msg" -> "core::agent::transcript::ask::Choice" [label="uses"];
-  "core::agent::Msg" -> "core::agent::transcript::chat_view::msg::Msg" [label="has"];
-  "core::agent::Msg" -> "core::agent::transcript::chat_view::msg::Msg" [label="uses"];
-  "core::agent::Msg" -> "core::agent::transcript::Msg" [label="has"];
-  "core::agent::Msg" -> "core::agent::transcript::Msg" [label="uses"];
   "core::agent::Msg" -> "core::shared::agent::after::AfterFacts" [label="has"];
   "core::agent::Msg" -> "core::shared::agent::after::AfterFacts" [label="uses"];
   "core::agent::Msg" -> "core::shared::agent::api::Asked" [label="uses"];
@@ -5911,7 +6250,6 @@ digraph app {
   "core::agent::Msg" -> "core::shared::agent::Launch" [label="uses"];
   "core::agent::Msg" -> "core::shared::profile::Kind" [label="uses"];
   "core::agent::Msg" -> "core::shared::session::message::Message" [label="uses"];
-  "core::agent::Msg" -> "core::shared::session::State" [label="uses"];
   "core::agent::Msg" -> "core::shared::state::InputDraft" [label="uses"];
   "core::agent::Msg" -> "core::shared::title_job::TitleJob" [label="reads"];
   "core::agent::Msg" -> "core::shared::title_job::TitleJob" [label="uses"];
@@ -5948,7 +6286,6 @@ digraph app {
   "core::agent::out::fn" -> "core::agent::processes::Said" [label="uses"];
   "core::agent::out::fn" -> "core::agent::terms_io::Out" [label="uses"];
   "core::agent::out::fn" -> "core::agent::terms_io::Said" [label="uses"];
-  "core::agent::out::fn" -> "core::agent::transcript::chat_view::msg::Out" [label="uses"];
   "core::agent::said::fn" -> "core::agent::asks::fn" [label="uses"];
   "core::agent::said::fn" -> "core::agent::background_work::Msg" [label="uses"];
   "core::agent::said::fn" -> "core::agent::cmd::Cmd" [label="uses"];
@@ -5962,7 +6299,6 @@ digraph app {
   "core::agent::said::fn" -> "core::agent::Msg" [label="uses"];
   "core::agent::said::fn" -> "core::agent::out::Out" [label="uses"];
   "core::agent::said::fn" -> "core::agent::processes::Said" [label="uses"];
-  "core::agent::said::fn" -> "core::agent::transcript::Msg" [label="uses"];
   "core::agent::said::fn" -> "core::shared::agent::api::Asked" [label="uses"];
   "core::agent::said::fn" -> "core::shared::agent::attach::Attachment" [label="uses"];
   "core::agent::said::fn" -> "core::shared::agent::Cmd" [label="uses"];
@@ -6072,328 +6408,6 @@ digraph app {
   "core::agent::terms_io::fn" -> "core::agent::terms_io::News" [label="uses"];
   "core::agent::terms_io::fn" -> "core::agent::terms_io::Out" [label="uses"];
   "core::agent::terms_io::fn" -> "core::agent::terms_io::Said" [label="uses"];
-  "core::agent::transcript::ask::fn" -> "core::agent::transcript::ask::Choice" [label="uses"];
-  "core::agent::transcript::ask::fn" -> "core::agent::transcript::thread::Thread" [label="reads"];
-  "core::agent::transcript::ask::fn" -> "core::agent::transcript::thread::Thread" [label="uses"];
-  "core::agent::transcript::ask::fn" -> "core::agent::transcript::threads::Threads" [label="uses"];
-  "core::agent::transcript::ask::fn" -> "core::agent::transcript::Out" [label="uses"];
-  "core::agent::transcript::ask::fn" -> "core::shared::items::Items" [label="reads"];
-  "core::agent::transcript::ask::fn" -> "core::shared::Item" [label="uses"];
-  "core::agent::transcript::ask::fn" -> "core::shared::Ask" [label="reads"];
-  "core::agent::transcript::ask::fn" -> "core::shared::Ask" [label="uses"];
-  "core::agent::transcript::chat_view::transcript::Transcript" -> "core::agent::transcript::chat_view::transcript::Table" [label="uses"];
-  "core::agent::transcript::chat_view::transcript::Transcript" -> "core::agent::transcript::chat_view::transcript::places::Places" [label="reads"];
-  "core::agent::transcript::chat_view::transcript::Transcript" -> "core::agent::transcript::chat_view::transcript::places::Places" [label="uses"];
-  "core::agent::transcript::chat_view::transcript::Transcript" -> "core::agent::transcript::shown::Shown" [label="uses"];
-  "core::agent::transcript::chat_view::transcript::Transcript" -> "core::agent::transcript::shown::Local" [label="reads"];
-  "core::agent::transcript::chat_view::transcript::Transcript" -> "text::boxtable::fn" [label="uses"];
-  "core::agent::transcript::chat_view::transcript::Transcript" -> "text::softstop::Dir" [label="uses"];
-  "core::agent::transcript::chat_view::transcript::Transcript" -> "text::softstop::SoftStop" [label="has"];
-  "core::agent::transcript::chat_view::transcript::Transcript" -> "text::softstop::SoftStop" [label="reads"];
-  "core::agent::transcript::chat_view::transcript::Table" -> "core::agent::transcript::shown::Local" [label="has"];
-  "core::agent::transcript::chat_view::transcript::Table" -> "text::boxtable::Range" [label="has"];
-  "core::agent::transcript::chat_view::transcript::places::Places" -> "core::agent::transcript::laid::RowPlace" [label="has"];
-  "core::agent::transcript::chat_view::follow::Follow" -> "core::agent::transcript::chat_view::follow::fn" [label="uses"];
-  "core::agent::transcript::chat_view::frozen::Live" -> "core::shared::At" [label="has"];
-  "core::agent::transcript::chat_view::frozen::Live" -> "text::ink::Row" [label="has"];
-  "core::agent::transcript::chat_view::frozen::Kept" -> "core::agent::transcript::chat_view::frozen::Live" [label="has"];
-  "core::agent::transcript::chat_view::frozen::Kept" -> "core::agent::transcript::chat_view::frozen::Live" [label="reads"];
-  "core::agent::transcript::chat_view::frozen::Kept" -> "core::agent::transcript::chat_view::frozen::Live" [label="uses"];
-  "core::agent::transcript::chat_view::frozen::Kept" -> "core::agent::transcript::frozen::Msg" [label="uses"];
-  "core::agent::transcript::chat_view::frozen::Kept" -> "core::agent::transcript::frozen::Frozen" [label="has"];
-  "core::agent::transcript::chat_view::frozen::Kept" -> "core::agent::transcript::frozen::Frozen" [label="reads"];
-  "core::agent::transcript::chat_view::frozen::Kept" -> "core::agent::transcript::frozen::Frozen" [label="uses"];
-  "core::agent::transcript::chat_view::frozen::Kept" -> "core::agent::transcript::shown::Shown" [label="uses"];
-  "core::agent::transcript::chat_view::frozen::Kept" -> "core::agent::transcript::thread::Thread" [label="uses"];
-  "core::agent::transcript::chat_view::frozen::Freeze" -> "core::agent::transcript::chat_view::frozen::Refreeze" [label="has"];
-  "core::agent::transcript::chat_view::frozen::Freeze" -> "core::agent::transcript::chat_view::frozen::Refreeze" [label="uses"];
-  "core::agent::transcript::chat_view::frozen::Freeze" -> "core::agent::transcript::chat_view::frozen::Kept" [label="has"];
-  "core::agent::transcript::chat_view::frozen::Freeze" -> "core::agent::transcript::chat_view::frozen::Kept" [label="uses"];
-  "core::agent::transcript::chat_view::frozen::Freeze" -> "core::agent::transcript::shown::Shown" [label="uses"];
-  "core::agent::transcript::chat_view::settle::Asked" -> "core::agent::transcript::chat_view::transcript::places::Places" [label="has"];
-  "core::agent::transcript::chat_view::settle::Asked" -> "core::agent::transcript::chat_view::settle::Then" [label="has"];
-  "core::agent::transcript::chat_view::settle::Then" -> "core::agent::transcript::laid::RowPlace" [label="has"];
-  "core::agent::transcript::chat_view::settle::Round" -> "core::agent::transcript::chat_view::msg::Out" [label="has"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::transcript::Transcript" [label="has"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::transcript::Transcript" [label="reads"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::transcript::places::Places" [label="has"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::follow::fn" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::follow::Follow" [label="has"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::follow::Follow" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::frozen::Refreeze" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::frozen::Live" [label="has"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::frozen::Live" [label="reads"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::frozen::Kept" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::frozen::Freeze" [label="has"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::frozen::Freeze" [label="reads"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::settle::Asked" [label="has"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::settle::Asked" [label="reads"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::settle::Asked" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::settle::Then" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::settle::Round" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::fn" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::facts::fn" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::msg::Msg" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::chat_view::msg::Out" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::laid::RowPlace" [label="has"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::laid::RowPlace" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::laid::follow::fn" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::lay::fn" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::rounds::fn" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::shown::Shown" [label="reads"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::shown::Shown" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::threads::Threads" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::Msg" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::Out" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::fn" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::shared::ink::Rows" [label="reads"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::shared::paint::ChatLook" [label="reads"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::shared::paint::ChatLook" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::shared::paint::fn" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::shared::place::StepOutput" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::shared::theme::Theme" [label="reads"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::shared::theme::fn" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::shared::At" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "text::ink::Row" [label="has"];
-  "core::agent::transcript::chat_view::ChatView" -> "text::select::fn" [label="uses"];
-  "core::agent::transcript::chat_view::fn" -> "core::agent::transcript::chat_view::frozen::Live" [label="reads"];
-  "core::agent::transcript::chat_view::fn" -> "core::agent::transcript::chat_view::frozen::Live" [label="uses"];
-  "core::agent::transcript::chat_view::fn" -> "core::agent::transcript::chat_view::frozen::Freeze" [label="reads"];
-  "core::agent::transcript::chat_view::fn" -> "core::agent::transcript::chat_view::frozen::Freeze" [label="uses"];
-  "core::agent::transcript::chat_view::fn" -> "core::agent::transcript::shown::Shown" [label="uses"];
-  "core::agent::transcript::chat_view::fn" -> "core::agent::transcript::threads::Threads" [label="uses"];
-  "core::agent::transcript::chat_view::facts::fn" -> "core::agent::transcript::threads::Threads" [label="uses"];
-  "core::agent::transcript::chat_view::facts::fn" -> "core::shared::ToolUse" [label="uses"];
-  "core::agent::transcript::chat_view::msg::Msg" -> "core::agent::transcript::chat_view::frozen::Refreeze" [label="has"];
-  "core::agent::transcript::chat_view::msg::Msg" -> "core::agent::transcript::chat_view::frozen::Refreeze" [label="uses"];
-  "core::agent::transcript::chat_view::msg::Msg" -> "core::shared::agent::after::AfterFacts" [label="has"];
-  "core::agent::transcript::chat_view::msg::Msg" -> "core::shared::session::State" [label="has"];
-  "core::agent::transcript::chat_view::msg::Msg" -> "core::shared::At" [label="has"];
-  "core::agent::transcript::chat_view::msg::Out" -> "core::shared::place::StepOutput" [label="has"];
-  "core::agent::transcript::cli::fn" -> "core::agent::transcript::thread::Thread" [label="reads"];
-  "core::agent::transcript::cli::fn" -> "core::agent::transcript::threads::Threads" [label="uses"];
-  "core::agent::transcript::cli::fn" -> "core::agent::transcript::tools::fn" [label="uses"];
-  "core::agent::transcript::cli::fn" -> "core::agent::transcript::Out" [label="uses"];
-  "core::agent::transcript::cli::fn" -> "core::shared::agent::tool::ToolState" [label="uses"];
-  "core::agent::transcript::cli::fn" -> "core::shared::session::message::Message" [label="uses"];
-  "core::agent::transcript::cli::fn" -> "core::shared::session::message::fn" [label="uses"];
-  "core::agent::transcript::cli::fn" -> "core::shared::ToolUse" [label="uses"];
-  "core::agent::transcript::cli::fn" -> "core::shared::Item" [label="uses"];
-  "core::agent::transcript::frozen::Frozen" -> "core::agent::transcript::frozen::Msg" [label="uses"];
-  "core::agent::transcript::frozen::Frozen" -> "core::agent::transcript::laid::Laid" [label="has"];
-  "core::agent::transcript::frozen::Frozen" -> "core::agent::transcript::laid::Laid" [label="reads"];
-  "core::agent::transcript::frozen::Frozen" -> "core::agent::transcript::laid::Laid" [label="uses"];
-  "core::agent::transcript::frozen::Frozen" -> "core::agent::transcript::thread::Thread" [label="reads"];
-  "core::agent::transcript::frozen::Frozen" -> "core::agent::transcript::thread::Thread" [label="uses"];
-  "core::agent::transcript::frozen::Frozen" -> "core::shared::items::Items" [label="has"];
-  "core::agent::transcript::frozen::Frozen" -> "core::shared::items::Items" [label="reads"];
-  "core::agent::transcript::frozen::Frozen" -> "core::shared::items::Items" [label="uses"];
-  "core::agent::transcript::laid::Entry" -> "core::agent::transcript::lay::ItemInks" [label="has"];
-  "core::agent::transcript::laid::Laid" -> "core::agent::transcript::laid::RowPlace" [label="reads"];
-  "core::agent::transcript::laid::Laid" -> "core::agent::transcript::laid::RowPlace" [label="uses"];
-  "core::agent::transcript::laid::Laid" -> "core::agent::transcript::laid::Entry" [label="has"];
-  "core::agent::transcript::laid::Laid" -> "core::agent::transcript::laid::Entry" [label="reads"];
-  "core::agent::transcript::laid::Laid" -> "core::agent::transcript::laid::Entry" [label="uses"];
-  "core::agent::transcript::laid::Laid" -> "core::agent::transcript::laid::Work" [label="has"];
-  "core::agent::transcript::laid::Laid" -> "core::agent::transcript::laid::Work" [label="reads"];
-  "core::agent::transcript::laid::Laid" -> "core::agent::transcript::laid::Work" [label="uses"];
-  "core::agent::transcript::laid::Laid" -> "core::agent::transcript::laid::follow::fn" [label="uses"];
-  "core::agent::transcript::laid::Laid" -> "core::agent::transcript::laid::memory::fn" [label="uses"];
-  "core::agent::transcript::laid::Laid" -> "core::agent::transcript::laid::memory::Use" [label="reads"];
-  "core::agent::transcript::laid::Laid" -> "core::agent::transcript::laid::memory::Use" [label="uses"];
-  "core::agent::transcript::laid::Laid" -> "core::agent::transcript::laid::memory::Memory" [label="has"];
-  "core::agent::transcript::laid::Laid" -> "core::agent::transcript::laid::memory::Memory" [label="reads"];
-  "core::agent::transcript::laid::Laid" -> "core::agent::transcript::laid::memory::Memory" [label="uses"];
-  "core::agent::transcript::laid::Laid" -> "core::agent::transcript::lay::fn" [label="uses"];
-  "core::agent::transcript::laid::Laid" -> "core::agent::transcript::lay::ItemInks" [label="uses"];
-  "core::agent::transcript::laid::Laid" -> "core::shared::items::Items" [label="uses"];
-  "core::agent::transcript::laid::follow::fn" -> "core::agent::transcript::laid::Entry" [label="uses"];
-  "core::agent::transcript::laid::follow::fn" -> "core::agent::transcript::lay::fn" [label="uses"];
-  "core::agent::transcript::laid::follow::fn" -> "core::shared::Item" [label="uses"];
-  "core::agent::transcript::laid::memory::Memory" -> "core::agent::transcript::laid::Entry" [label="reads"];
-  "core::agent::transcript::laid::memory::Memory" -> "core::agent::transcript::laid::Entry" [label="uses"];
-  "core::agent::transcript::laid::memory::Memory" -> "core::agent::transcript::laid::memory::fn" [label="uses"];
-  "core::agent::transcript::laid::memory::Memory" -> "core::agent::transcript::laid::memory::Use" [label="has"];
-  "core::agent::transcript::lay::fn" -> "core::agent::transcript::lay::ItemInks" [label="uses"];
-  "core::agent::transcript::lay::fn" -> "core::agent::transcript::lay::after::fn" [label="uses"];
-  "core::agent::transcript::lay::fn" -> "core::agent::transcript::lay::chips::fn" [label="uses"];
-  "core::agent::transcript::lay::fn" -> "core::agent::transcript::lay::questions::fn" [label="uses"];
-  "core::agent::transcript::lay::fn" -> "core::agent::transcript::lay::steps::fn" [label="uses"];
-  "core::agent::transcript::lay::fn" -> "core::agent::transcript::thread::Thread" [label="uses"];
-  "core::agent::transcript::lay::fn" -> "core::shared::agent::after::AfterFacts" [label="reads"];
-  "core::agent::transcript::lay::fn" -> "core::shared::agent::after::AfterFacts" [label="uses"];
-  "core::agent::transcript::lay::fn" -> "core::shared::items::Items" [label="uses"];
-  "core::agent::transcript::lay::fn" -> "core::shared::session::State" [label="uses"];
-  "core::agent::transcript::lay::fn" -> "core::shared::Item" [label="uses"];
-  "core::agent::transcript::lay::fn" -> "text::decor::chat::Code" [label="uses"];
-  "core::agent::transcript::lay::fn" -> "text::ink::Hue" [label="uses"];
-  "core::agent::transcript::lay::fn" -> "text::ink::Ink" [label="uses"];
-  "core::agent::transcript::lay::fn" -> "text::ink::Tone" [label="uses"];
-  "core::agent::transcript::lay::fn" -> "text::ink::fn" [label="uses"];
-  "core::agent::transcript::lay::fn" -> "text::ink::Row" [label="reads"];
-  "core::agent::transcript::lay::fn" -> "text::ink::Row" [label="uses"];
-  "core::agent::transcript::lay::fn" -> "text::markdown::Rendered" [label="reads"];
-  "core::agent::transcript::lay::fn" -> "text::markdown::fn" [label="uses"];
-  "core::agent::transcript::lay::fn" -> "text::markdown::split::fn" [label="uses"];
-  "core::agent::transcript::lay::fn" -> "text::markdown::wrap::fn" [label="uses"];
-  "core::agent::transcript::lay::fn" -> "text::memo::fn" [label="uses"];
-  "core::agent::transcript::lay::fn" -> "text::shell::fn" [label="uses"];
-  "core::agent::transcript::lay::ItemInks" -> "text::decor::chat::Code" [label="has"];
-  "core::agent::transcript::lay::ItemInks" -> "text::decor::chat::Code" [label="reads"];
-  "core::agent::transcript::lay::ItemInks" -> "text::decor::paint::Lit" [label="uses"];
-  "core::agent::transcript::lay::ItemInks" -> "text::ink::Row" [label="has"];
-  "core::agent::transcript::lay::ItemInks" -> "text::ink::Row" [label="uses"];
-  "core::agent::transcript::lay::after::fn" -> "core::agent::transcript::lay::fn" [label="uses"];
-  "core::agent::transcript::lay::after::fn" -> "core::agent::transcript::lay::after::Part" [label="uses"];
-  "core::agent::transcript::lay::after::fn" -> "core::agent::transcript::thread::Thread" [label="reads"];
-  "core::agent::transcript::lay::after::fn" -> "core::agent::transcript::thread::Thread" [label="uses"];
-  "core::agent::transcript::lay::after::fn" -> "core::shared::agent::tool::ToolInfo" [label="reads"];
-  "core::agent::transcript::lay::after::fn" -> "core::shared::chip_text::fn" [label="uses"];
-  "core::agent::transcript::lay::after::fn" -> "core::shared::items::Items" [label="reads"];
-  "core::agent::transcript::lay::after::fn" -> "core::shared::session::State" [label="uses"];
-  "core::agent::transcript::lay::after::fn" -> "core::shared::ToolUse" [label="reads"];
-  "core::agent::transcript::lay::after::fn" -> "core::shared::ToolUse" [label="uses"];
-  "core::agent::transcript::lay::after::fn" -> "core::shared::Item" [label="uses"];
-  "core::agent::transcript::lay::after::fn" -> "text::ink::Hue" [label="uses"];
-  "core::agent::transcript::lay::after::fn" -> "text::ink::Ink" [label="uses"];
-  "core::agent::transcript::lay::after::fn" -> "text::ink::fn" [label="uses"];
-  "core::agent::transcript::lay::after::fn" -> "text::ink::Place" [label="uses"];
-  "core::agent::transcript::lay::after::fn" -> "text::ink::Row" [label="reads"];
-  "core::agent::transcript::lay::after::fn" -> "text::ink::Row" [label="uses"];
-  "core::agent::transcript::lay::after::fn" -> "text::markdown::wrap::fn" [label="uses"];
-  "core::agent::transcript::lay::after::Part" -> "text::ink::Tone" [label="has"];
-  "core::agent::transcript::lay::after::Part" -> "text::ink::Place" [label="has"];
-  "core::agent::transcript::lay::chips::fn" -> "core::shared::chip_text::fn" [label="uses"];
-  "core::agent::transcript::lay::chips::fn" -> "core::shared::fn" [label="uses"];
-  "core::agent::transcript::lay::chips::fn" -> "text::ink::Hue" [label="uses"];
-  "core::agent::transcript::lay::chips::fn" -> "text::ink::Ink" [label="uses"];
-  "core::agent::transcript::lay::chips::fn" -> "text::ink::Tone" [label="uses"];
-  "core::agent::transcript::lay::chips::fn" -> "text::ink::fn" [label="uses"];
-  "core::agent::transcript::lay::chips::fn" -> "text::ink::Row" [label="uses"];
-  "core::agent::transcript::lay::questions::fn" -> "core::shared::Ask" [label="reads"];
-  "core::agent::transcript::lay::questions::fn" -> "core::shared::Ask" [label="uses"];
-  "core::agent::transcript::lay::questions::fn" -> "text::ink::Hue" [label="uses"];
-  "core::agent::transcript::lay::questions::fn" -> "text::ink::Ink" [label="uses"];
-  "core::agent::transcript::lay::questions::fn" -> "text::ink::fn" [label="uses"];
-  "core::agent::transcript::lay::questions::fn" -> "text::ink::Row" [label="uses"];
-  "core::agent::transcript::lay::questions::fn" -> "text::markdown::wrap::fn" [label="uses"];
-  "core::agent::transcript::lay::steps::fn" -> "core::shared::agent::tool::ToolState" [label="reads"];
-  "core::agent::transcript::lay::steps::fn" -> "core::shared::agent::tool::ToolState" [label="uses"];
-  "core::agent::transcript::lay::steps::fn" -> "core::shared::agent::tool::ToolInfo" [label="reads"];
-  "core::agent::transcript::lay::steps::fn" -> "core::shared::ToolUse" [label="reads"];
-  "core::agent::transcript::lay::steps::fn" -> "core::shared::ToolUse" [label="uses"];
-  "core::agent::transcript::lay::steps::fn" -> "text::ink::Hue" [label="uses"];
-  "core::agent::transcript::lay::steps::fn" -> "text::ink::Ink" [label="uses"];
-  "core::agent::transcript::lay::steps::fn" -> "text::ink::fn" [label="uses"];
-  "core::agent::transcript::lay::steps::fn" -> "text::ink::Row" [label="uses"];
-  "core::agent::transcript::lay::steps::fn" -> "text::markdown::wrap::fn" [label="uses"];
-  "core::agent::transcript::life::fn" -> "core::agent::transcript::ask::fn" [label="uses"];
-  "core::agent::transcript::life::fn" -> "core::agent::transcript::thread::Thread" [label="reads"];
-  "core::agent::transcript::life::fn" -> "core::agent::transcript::thread::Thread" [label="uses"];
-  "core::agent::transcript::life::fn" -> "core::agent::transcript::threads::Threads" [label="uses"];
-  "core::agent::transcript::life::fn" -> "core::agent::transcript::Msg" [label="uses"];
-  "core::agent::transcript::life::fn" -> "core::agent::transcript::Out" [label="uses"];
-  "core::agent::transcript::life::fn" -> "core::agent::transcript::fn" [label="uses"];
-  "core::agent::transcript::life::fn" -> "core::shared::items::Items" [label="reads"];
-  "core::agent::transcript::life::fn" -> "core::shared::items::Items" [label="uses"];
-  "core::agent::transcript::life::fn" -> "core::shared::Item" [label="uses"];
-  "core::agent::transcript::life::fn" -> "core::shared::Outgoing" [label="reads"];
-  "core::agent::transcript::life::fn" -> "core::shared::Outgoing" [label="uses"];
-  "core::agent::transcript::rounds::fn" -> "core::agent::transcript::chat_view::ChatView" [label="uses"];
-  "core::agent::transcript::rounds::fn" -> "core::agent::transcript::threads::Threads" [label="uses"];
-  "core::agent::transcript::rounds::fn" -> "core::agent::transcript::Msg" [label="uses"];
-  "core::agent::transcript::rounds::fn" -> "core::agent::transcript::Out" [label="uses"];
-  "core::agent::transcript::rounds::fn" -> "core::agent::transcript::fn" [label="uses"];
-  "core::agent::transcript::rounds::fn" -> "core::shared::At" [label="uses"];
-  "core::agent::transcript::shown::Shown" -> "core::agent::transcript::laid::RowPlace" [label="uses"];
-  "core::agent::transcript::shown::Shown" -> "core::agent::transcript::laid::Laid" [label="has"];
-  "core::agent::transcript::shown::Shown" -> "core::agent::transcript::laid::Laid" [label="uses"];
-  "core::agent::transcript::shown::Shown" -> "core::agent::transcript::lay::fn" [label="uses"];
-  "core::agent::transcript::shown::Shown" -> "core::agent::transcript::lay::ItemInks" [label="uses"];
-  "core::agent::transcript::shown::Shown" -> "core::agent::transcript::lay::after::fn" [label="uses"];
-  "core::agent::transcript::shown::Shown" -> "core::agent::transcript::lay::steps::fn" [label="uses"];
-  "core::agent::transcript::shown::Shown" -> "core::agent::transcript::shown::Local" [label="uses"];
-  "core::agent::transcript::shown::Shown" -> "core::agent::transcript::shown::Of" [label="uses"];
-  "core::agent::transcript::shown::Shown" -> "core::agent::transcript::shown::fn" [label="uses"];
-  "core::agent::transcript::shown::Shown" -> "core::shared::ink::Rows" [label="uses"];
-  "core::agent::transcript::shown::Shown" -> "core::shared::items::Items" [label="has"];
-  "core::agent::transcript::shown::Shown" -> "core::shared::items::Items" [label="uses"];
-  "core::agent::transcript::shown::Shown" -> "core::shared::At" [label="has"];
-  "core::agent::transcript::shown::Shown" -> "core::shared::At" [label="uses"];
-  "core::agent::transcript::shown::Shown" -> "core::shared::Item" [label="uses"];
-  "core::agent::transcript::shown::Shown" -> "text::decor::Ask" [label="uses"];
-  "core::agent::transcript::shown::Shown" -> "text::decor::Decor" [label="has"];
-  "core::agent::transcript::shown::Shown" -> "text::decor::Decor" [label="uses"];
-  "core::agent::transcript::shown::Shown" -> "text::ink::Row" [label="has"];
-  "core::agent::transcript::shown::Shown" -> "text::ink::Row" [label="uses"];
-  "core::agent::transcript::shown::Shown" -> "text::markdown::Rendered" [label="reads"];
-  "core::agent::transcript::shown::Shown" -> "text::markdown::fn" [label="uses"];
-  "core::agent::transcript::shown::fn" -> "core::agent::transcript::lay::ItemInks" [label="reads"];
-  "core::agent::transcript::shown::fn" -> "core::agent::transcript::lay::ItemInks" [label="uses"];
-  "core::agent::transcript::shown::fn" -> "core::agent::transcript::shown::Shown" [label="reads"];
-  "core::agent::transcript::shown::fn" -> "core::agent::transcript::shown::Shown" [label="uses"];
-  "core::agent::transcript::shown::fn" -> "text::ink::Row" [label="uses"];
-  "core::agent::transcript::thread::Thread" -> "core::agent::transcript::laid::Laid" [label="has"];
-  "core::agent::transcript::thread::Thread" -> "core::agent::transcript::laid::Laid" [label="reads"];
-  "core::agent::transcript::thread::Thread" -> "core::agent::transcript::laid::Laid" [label="uses"];
-  "core::agent::transcript::thread::Thread" -> "core::agent::transcript::thread::fn" [label="uses"];
-  "core::agent::transcript::thread::Thread" -> "core::shared::items::Items" [label="has"];
-  "core::agent::transcript::thread::Thread" -> "core::shared::items::Items" [label="reads"];
-  "core::agent::transcript::thread::Thread" -> "core::shared::Item" [label="uses"];
-  "core::agent::transcript::thread::Thread" -> "core::shared::Outgoing" [label="has"];
-  "core::agent::transcript::thread::Thread" -> "core::shared::Outgoing" [label="uses"];
-  "core::agent::transcript::thread::Thread" -> "core::shared::Ask" [label="reads"];
-  "core::agent::transcript::thread::Thread" -> "core::shared::Ask" [label="uses"];
-  "core::agent::transcript::threads::Threads" -> "core::agent::transcript::laid::follow::fn" [label="uses"];
-  "core::agent::transcript::threads::Threads" -> "core::agent::transcript::rounds::fn" [label="uses"];
-  "core::agent::transcript::threads::Threads" -> "core::agent::transcript::thread::Thread" [label="has"];
-  "core::agent::transcript::threads::Threads" -> "core::agent::transcript::thread::Thread" [label="uses"];
-  "core::agent::transcript::threads::Threads" -> "core::agent::transcript::Msg" [label="uses"];
-  "core::agent::transcript::threads::Threads" -> "core::agent::transcript::Out" [label="uses"];
-  "core::agent::transcript::threads::Threads" -> "core::agent::transcript::fn" [label="uses"];
-  "core::agent::transcript::threads::Threads" -> "core::shared::items::Items" [label="uses"];
-  "core::agent::transcript::threads::Threads" -> "core::shared::At" [label="uses"];
-  "core::agent::transcript::threads::Threads" -> "core::shared::ToolUse" [label="uses"];
-  "core::agent::transcript::threads::Threads" -> "core::shared::Item" [label="uses"];
-  "core::agent::transcript::tools::fn" -> "core::agent::transcript::thread::Thread" [label="reads"];
-  "core::agent::transcript::tools::fn" -> "core::agent::transcript::thread::Thread" [label="uses"];
-  "core::agent::transcript::tools::fn" -> "core::agent::transcript::threads::Threads" [label="uses"];
-  "core::agent::transcript::tools::fn" -> "core::agent::transcript::Out" [label="uses"];
-  "core::agent::transcript::tools::fn" -> "core::shared::agent::tool::ToolState" [label="uses"];
-  "core::agent::transcript::tools::fn" -> "core::shared::items::Items" [label="reads"];
-  "core::agent::transcript::tools::fn" -> "core::shared::ToolUse" [label="reads"];
-  "core::agent::transcript::tools::fn" -> "core::shared::ToolUse" [label="uses"];
-  "core::agent::transcript::tools::fn" -> "core::shared::Item" [label="uses"];
-  "core::agent::transcript::Msg" -> "core::agent::transcript::ask::Choice" [label="has"];
-  "core::agent::transcript::Msg" -> "core::shared::session::message::Message" [label="has"];
-  "core::agent::transcript::Msg" -> "core::shared::ToolUse" [label="has"];
-  "core::agent::transcript::Msg" -> "core::shared::Item" [label="has"];
-  "core::agent::transcript::Msg" -> "core::shared::Outgoing" [label="has"];
-  "core::agent::transcript::Out" -> "core::shared::agent::attach::Attachment" [label="has"];
-  "core::agent::transcript::Out" -> "core::shared::agent::questions::Pick" [label="has"];
-  "core::agent::transcript::Out" -> "core::shared::Outgoing" [label="has"];
-  "core::agent::transcript::fn" -> "core::agent::transcript::ask::fn" [label="uses"];
-  "core::agent::transcript::fn" -> "core::agent::transcript::cli::fn" [label="uses"];
-  "core::agent::transcript::fn" -> "core::agent::transcript::life::fn" [label="uses"];
-  "core::agent::transcript::fn" -> "core::agent::transcript::thread::Thread" [label="reads"];
-  "core::agent::transcript::fn" -> "core::agent::transcript::threads::Threads" [label="uses"];
-  "core::agent::transcript::fn" -> "core::agent::transcript::tools::fn" [label="uses"];
-  "core::agent::transcript::fn" -> "core::agent::transcript::Msg" [label="uses"];
-  "core::agent::transcript::fn" -> "core::agent::transcript::Out" [label="uses"];
-  "core::agent::transcript::fn" -> "core::shared::items::Items" [label="reads"];
-  "core::agent::transcript::fn" -> "core::shared::At" [label="reads"];
-  "core::agent::transcript::fn" -> "core::shared::At" [label="uses"];
-  "core::agent::transcript::fn" -> "core::shared::Item" [label="uses"];
-  "core::agent::transcript::fn" -> "core::shared::Outgoing" [label="reads"];
-  "core::agent::transcript::fn" -> "core::shared::Outgoing" [label="uses"];
-  "core::agent::view::fn" -> "core::agent::transcript::chat_view::ChatView" [label="uses"];
-  "core::agent::view::fn" -> "core::agent::transcript::chat_view::msg::Msg" [label="uses"];
-  "core::agent::view::fn" -> "core::agent::transcript::chat_view::msg::Out" [label="uses"];
-  "core::agent::view::fn" -> "core::agent::transcript::threads::Threads" [label="uses"];
-  "core::agent::view::fn" -> "core::agent::transcript::Msg" [label="uses"];
-  "core::agent::view::fn" -> "core::agent::transcript::Out" [label="uses"];
-  "core::agent::view::fn" -> "core::agent::transcript::fn" [label="uses"];
-  "core::agent::view::fn" -> "core::shared::At" [label="uses"];
   "core::app::after::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::after::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::after::fn" -> "core::app::App" [label="reads"];
@@ -6448,13 +6462,13 @@ digraph app {
   "core::app::attention::fn" -> "core::shared::fn" [label="uses"];
   "core::app::attention::fn" -> "core::shared::At" [label="reads"];
   "core::app::attention::fn" -> "core::ui::cli::fn" [label="uses"];
+  "core::app::background::fn" -> "core::agent::conversation::transcript::thread::Thread" [label="reads"];
+  "core::app::background::fn" -> "core::agent::conversation::transcript::thread::Thread" [label="uses"];
+  "core::app::background::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="reads"];
   "core::app::background::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::background::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::background::fn" -> "core::agent::out::Out" [label="uses"];
   "core::app::background::fn" -> "core::agent::processes::Said" [label="uses"];
-  "core::app::background::fn" -> "core::agent::transcript::thread::Thread" [label="reads"];
-  "core::app::background::fn" -> "core::agent::transcript::thread::Thread" [label="uses"];
-  "core::app::background::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
   "core::app::background::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::background::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::background::fn" -> "core::app::events::said::fn" [label="uses"];
@@ -6505,10 +6519,10 @@ digraph app {
   "core::app::board::fn" -> "core::app::sub::Sub" [label="uses"];
   "core::app::board::fn" -> "core::shared::board::session_info::SessionInfo" [label="uses"];
   "core::app::board::fn" -> "core::shared::At" [label="reads"];
+  "core::app::board_deliver::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="reads"];
   "core::app::board_deliver::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::board_deliver::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::board_deliver::fn" -> "core::agent::terms_io::Msg" [label="uses"];
-  "core::app::board_deliver::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
   "core::app::board_deliver::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::board_deliver::fn" -> "core::app::attention::fn" [label="uses"];
   "core::app::board_deliver::fn" -> "core::app::board::fn" [label="uses"];
@@ -6556,10 +6570,10 @@ digraph app {
   "core::app::branch::fn" -> "core::shared::fn" [label="uses"];
   "core::app::branch::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::branch::fn" -> "text::worktree::fn" [label="uses"];
+  "core::app::chat::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="reads"];
   "core::app::chat::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::chat::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::chat::fn" -> "core::agent::terms_io::Msg" [label="uses"];
-  "core::app::chat::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
   "core::app::chat::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::chat::fn" -> "core::app::chat::asks::fn" [label="uses"];
   "core::app::chat::fn" -> "core::app::chat::inputs::fn" [label="uses"];
@@ -6650,10 +6664,10 @@ digraph app {
   "core::app::chat::inputs::fn" -> "text::editor::date::DateKey" [label="uses"];
   "core::app::chat_keys::fn" -> "core::agent::conversation::chat_input::composer::composer_edit::EditMsg" [label="uses"];
   "core::app::chat_keys::fn" -> "core::agent::conversation::chat_input::composer::composer_msg::Msg" [label="uses"];
+  "core::app::chat_keys::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="reads"];
   "core::app::chat_keys::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::chat_keys::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::chat_keys::fn" -> "core::agent::out::Out" [label="uses"];
-  "core::app::chat_keys::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
   "core::app::chat_keys::fn" -> "core::app::at_keys::fn" [label="uses"];
   "core::app::chat_keys::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::chat_keys::fn" -> "core::app::chat::inputs::fn" [label="uses"];
@@ -6698,8 +6712,8 @@ digraph app {
   "core::app::chat_keys::fn" -> "keys::event::KeyEvent" [label="uses"];
   "core::app::chat_keys::fn" -> "keys::Keymap" [label="reads"];
   "core::app::chat_keys::fn" -> "keys::act::resolve::fn" [label="uses"];
+  "core::app::chat::prompt::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="reads"];
   "core::app::chat::prompt::fn" -> "core::agent::Agent" [label="reads"];
-  "core::app::chat::prompt::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
   "core::app::chat::prompt::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::chat::prompt::fn" -> "core::app::board::fn" [label="uses"];
   "core::app::chat::prompt::fn" -> "core::app::chat::inputs::fn" [label="uses"];
@@ -6727,11 +6741,11 @@ digraph app {
   "core::app::chip_keys::fn" -> "keys::event::KeyEvent" [label="uses"];
   "core::app::chip_keys::fn" -> "keys::Keymap" [label="reads"];
   "core::app::cli::fn" -> "core::agent::conversation::chat_input::composer::fn" [label="uses"];
+  "core::app::cli::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="reads"];
   "core::app::cli::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::cli::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::cli::fn" -> "core::agent::out::Out" [label="uses"];
   "core::app::cli::fn" -> "core::agent::terms_io::Msg" [label="uses"];
-  "core::app::cli::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
   "core::app::cli::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::cli::fn" -> "core::app::background::fn" [label="uses"];
   "core::app::cli::fn" -> "core::app::chat::fn" [label="uses"];
@@ -7084,8 +7098,8 @@ digraph app {
   "core::app::conflict::fn" -> "keys::event::KeyEvent" [label="reads"];
   "core::app::conflict::fn" -> "keys::event::KeyEvent" [label="uses"];
   "core::app::conflict::fn" -> "keys::Keymap" [label="reads"];
+  "core::app::count::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="reads"];
   "core::app::count::fn" -> "core::agent::Agent" [label="reads"];
-  "core::app::count::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
   "core::app::count::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::count::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "core::app::count::fn" -> "core::app::commands::Commands" [label="reads"];
@@ -7130,8 +7144,8 @@ digraph app {
   "core::app::date_keys::fn" -> "keys::Keymap" [label="reads"];
   "core::app::date_keys::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::date_keys::fn" -> "text::editor::date::DateKey" [label="uses"];
+  "core::app::decor_ask::fn" -> "core::agent::conversation::transcript::shown::Shown" [label="reads"];
   "core::app::decor_ask::fn" -> "core::agent::Agent" [label="reads"];
-  "core::app::decor_ask::fn" -> "core::agent::transcript::shown::Shown" [label="reads"];
   "core::app::decor_ask::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::decor_ask::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::decor_ask::fn" -> "core::app::info::fn" [label="uses"];
@@ -7180,11 +7194,11 @@ digraph app {
   "core::app::ending::Ending" -> "core::app::ending::Out" [label="uses"];
   "core::app::ending::Msg" -> "core::app::ending::Decided" [label="has"];
   "core::app::events::fn" -> "core::agent::conversation::chat_input::composer::composer_msg::Msg" [label="uses"];
+  "core::app::events::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="reads"];
   "core::app::events::fn" -> "core::agent::event::Heard" [label="uses"];
   "core::app::events::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::events::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::events::fn" -> "core::agent::out::Out" [label="uses"];
-  "core::app::events::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
   "core::app::events::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::events::fn" -> "core::app::chat_keys::fn" [label="uses"];
   "core::app::events::fn" -> "core::app::cmd::Cmd" [label="uses"];
@@ -8415,9 +8429,9 @@ digraph app {
   "core::app::query::fn" -> "core::shared::state::State" [label="uses"];
   "core::app::query::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::query::fn" -> "core::shared::At" [label="uses"];
+  "core::app::questions::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="reads"];
   "core::app::questions::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::questions::fn" -> "core::agent::Msg" [label="uses"];
-  "core::app::questions::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
   "core::app::questions::fn" -> "core::app::attention::fn" [label="uses"];
   "core::app::questions::fn" -> "core::app::chat::inputs::fn" [label="uses"];
   "core::app::questions::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -8595,12 +8609,12 @@ digraph app {
   "core::app::selection::copy::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::side_chat::fn" -> "core::agent::conversation::chat_input::composer::fn" [label="uses"];
   "core::app::side_chat::fn" -> "core::agent::conversation::chat_input::composer::composer_msg::Msg" [label="uses"];
+  "core::app::side_chat::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="reads"];
   "core::app::side_chat::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::side_chat::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::side_chat::fn" -> "core::agent::out::Out" [label="uses"];
   "core::app::side_chat::fn" -> "core::agent::side_chats::fn" [label="uses"];
   "core::app::side_chat::fn" -> "core::agent::side_chats::Msg" [label="uses"];
-  "core::app::side_chat::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
   "core::app::side_chat::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::side_chat::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::side_chat::fn" -> "core::app::chat::asks::fn" [label="uses"];
@@ -8670,10 +8684,10 @@ digraph app {
   "core::app::sound::fn" -> "keys::Keymap" [label="reads"];
   "core::app::sound::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::spec::fn" -> "core::agent::conversation::chat_input::composer::composer_msg::Msg" [label="uses"];
+  "core::app::spec::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="reads"];
   "core::app::spec::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::spec::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::spec::fn" -> "core::agent::terms_io::Msg" [label="uses"];
-  "core::app::spec::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
   "core::app::spec::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::spec::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::spec::fn" -> "core::app::chat::asks::fn" [label="uses"];
@@ -9125,10 +9139,10 @@ digraph app {
   "core::app::version::fn" -> "keys::Keymap" [label="reads"];
   "core::app::version::fn" -> "text::paths::fn" [label="uses"];
   "core::app::version::fn" -> "text::worktree::fn" [label="uses"];
+  "core::app::wake::fn" -> "core::agent::conversation::transcript::lay::after::fn" [label="uses"];
+  "core::app::wake::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="reads"];
   "core::app::wake::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::wake::fn" -> "core::agent::Msg" [label="uses"];
-  "core::app::wake::fn" -> "core::agent::transcript::lay::after::fn" [label="uses"];
-  "core::app::wake::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
   "core::app::wake::fn" -> "core::app::cli::fn" [label="uses"];
   "core::app::wake::fn" -> "core::app::code_nav::hover::fn" [label="uses"];
   "core::app::wake::fn" -> "core::app::code_nav::occurrences::fn" [label="uses"];
@@ -9239,11 +9253,11 @@ digraph app {
   "core::app::work::meta::fn" -> "core::app::App" [label="uses"];
   "core::app::work::meta::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::work::meta::fn" -> "core::docs::Docs" [label="reads"];
+  "core::app::work::names::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="reads"];
   "core::app::work::names::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::work::names::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::work::names::fn" -> "core::agent::names::Names" [label="reads"];
   "core::app::work::names::fn" -> "core::agent::names::Out" [label="uses"];
-  "core::app::work::names::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
   "core::app::work::names::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::work::names::fn" -> "core::app::cmd::fn" [label="uses"];
   "core::app::work::names::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -9322,9 +9336,9 @@ digraph app {
   "core::app::work::title::fn" -> "core::shared::title_job::TitleJob" [label="uses"];
   "core::app::work::title::fn" -> "core::shared::At" [label="reads"];
   "core::app::work::title::fn" -> "text::note_names::fn" [label="uses"];
+  "core::app::worktree::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="reads"];
   "core::app::worktree::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::worktree::fn" -> "core::agent::Msg" [label="uses"];
-  "core::app::worktree::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
   "core::app::worktree::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::worktree::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::worktree::fn" -> "core::app::events::fn" [label="uses"];
@@ -11566,8 +11580,8 @@ digraph app {
   "core::ui::caret::fn" -> "core::shared::theme::fn" [label="uses"];
   "core::ui::caret::fn" -> "core::ui::caret::Caret" [label="uses"];
   "core::ui::caret::fn" -> "keys::pane::Pane" [label="uses"];
+  "core::ui::chat::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="reads"];
   "core::ui::chat::fn" -> "core::agent::Agent" [label="reads"];
-  "core::ui::chat::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
   "core::ui::chat::fn" -> "core::app::info::fn" [label="uses"];
   "core::ui::chat::fn" -> "core::app::App" [label="reads"];
   "core::ui::chat::fn" -> "core::app::App" [label="uses"];
@@ -12140,8 +12154,8 @@ digraph app {
   "core::ui::screen::fn" -> "core::ui::screen::Base" [label="uses"];
   "core::ui::screen::fn" -> "core::ui::screen::Rows" [label="uses"];
   "core::ui::screen::fn" -> "core::ui::screen::Body" [label="uses"];
+  "core::ui::side_tabs::fn" -> "core::agent::conversation::transcript::threads::Threads" [label="reads"];
   "core::ui::side_tabs::fn" -> "core::agent::Agent" [label="reads"];
-  "core::ui::side_tabs::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
   "core::ui::side_tabs::fn" -> "core::app::attention::fn" [label="uses"];
   "core::ui::side_tabs::fn" -> "core::app::App" [label="uses"];
   "core::ui::side_tabs::fn" -> "core::app::query::fn" [label="uses"];
@@ -12223,7 +12237,7 @@ digraph app {
   "core::ui::status_seq::fn" -> "core::shared::theme::Theme" [label="reads"];
   "core::ui::status_seq::fn" -> "core::shared::theme::Theme" [label="uses"];
   "core::ui::status_seq::fn" -> "keys::pane::Pane" [label="uses"];
-  "core::ui::tab_row::fn" -> "core::agent::transcript::lay::after::fn" [label="uses"];
+  "core::ui::tab_row::fn" -> "core::agent::conversation::transcript::lay::after::fn" [label="uses"];
   "core::ui::tab_row::fn" -> "core::app::lsp::fn" [label="uses"];
   "core::ui::tab_row::fn" -> "core::app::App" [label="uses"];
   "core::ui::tab_row::fn" -> "core::app::note_tabs::fn" [label="uses"];
@@ -12236,7 +12250,7 @@ digraph app {
   "core::ui::tab_row::fn" -> "core::shared::At" [label="reads"];
   "core::ui::tab_row::fn" -> "core::ui::frame::Frame" [label="reads"];
   "core::ui::tab_row::fn" -> "core::ui::frame::Frame" [label="uses"];
-  "core::ui::thread_chips::themed::fn" -> "core::agent::transcript::lay::chips::fn" [label="uses"];
+  "core::ui::thread_chips::themed::fn" -> "core::agent::conversation::transcript::lay::chips::fn" [label="uses"];
   "core::ui::thread_chips::themed::fn" -> "core::shared::theme::Theme" [label="uses"];
   "core::ui::thread_chips::themed::fn" -> "core::ui::thread_chips::ChipPart" [label="uses"];
   "core::ui::thread_chips::themed::fn" -> "core::ui::thread_chips::fn" [label="uses"];

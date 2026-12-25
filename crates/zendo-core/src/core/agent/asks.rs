@@ -77,7 +77,7 @@ impl Agent {
         taken: &[String],
         at: At,
     ) -> Vec<Out> {
-        let Some(t) = self.threads.get(&session_key(n)) else {
+        let Some(t) = self.threads().get(&session_key(n)) else {
             return Vec::new();
         };
         let prompt = names::NAME_PROMPT

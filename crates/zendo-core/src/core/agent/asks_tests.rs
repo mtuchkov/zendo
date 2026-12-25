@@ -2,7 +2,8 @@
 //! (COMP-4): the group asks them in a throwaway session of the agent, with no out to the root.
 use super::super::{Agent, Cmd, Msg, Out, Start};
 use crate::core::agent::background_work::{self as work, jobs, titles};
-use crate::core::agent::{LightModel as AgentNews, names, transcript};
+use crate::core::agent::support;
+use crate::core::agent::{LightModel as AgentNews, conversation::transcript, names};
 use crate::core::shared::Item;
 use crate::core::shared::Programs;
 use crate::core::shared::TitleJob;
@@ -75,7 +76,7 @@ fn the_question_for_a_name_comes_from_the_thread_of_the_session() {
     let item = Item::User("brew green tea".into());
     let key = session_key(0);
     g.update(
-        Msg::Transcript(transcript::Msg::Item { key, item }),
+        support::to_thread(transcript::Msg::Item { key, item }),
         times::now(),
     );
     let outs = g.update(

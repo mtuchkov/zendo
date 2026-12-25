@@ -3,8 +3,8 @@
 //! compare them with what the view draws.
 
 use crate::core::agent::Agent;
-use crate::core::agent::transcript::Shown;
-use crate::core::agent::transcript::lay::{
+use crate::core::agent::conversation::transcript::Shown;
+use crate::core::agent::conversation::transcript::lay::{
     Blocks, MessageChips, PLAY, after_rows, agent_inked, question_of, user_inked,
 };
 use crate::core::app;
@@ -82,7 +82,7 @@ fn laid_after(
     (t, now): (&Theme, app::At),
 ) -> Vec<Line<'static>> {
     let known = g.known(facts.slot);
-    let (rows, names) = after_rows(g.threads.get(key), facts, (w, now.instant, pane), known);
+    let (rows, names) = after_rows(g.threads().get(key), facts, (w, now.instant, pane), known);
     Shown::lines(&rows, Some(now))
         .named(&names)
         .window(0..rows.len(), |row| row.line(t))

@@ -42,22 +42,28 @@ pub(super) fn connection_said(group: &mut Agent, o: connection::Out, at: At, out
     }
 }
 
-/// What the conversation tells: a command for the agent goes to the link, the session view that
-/// waits gets the thread of its slot from the terminals, a question for the name of an image goes
-/// to the connection, and the rest goes on to the root (COMP-3, COMP-7).
+/// What the conversation tells: a command for the agent goes to the link, an answer of the user
+/// to the board or to the agent, the session view that waits gets the thread of its slot from the
+/// terminals, a question for the name of an image goes to the connection, and the rest goes on to
+/// the root (COMP-3, COMP-7).
 pub(super) fn conversation_said(g: &mut Agent, o: conversation::Out, at: At, out: &mut Vec<Out>) {
     use conversation::Out as C;
     match o {
         C::Send(cmd) => g.route(Msg::send(cmd), at, out),
+        C::Reply { request, picks } => g.replied(request, picks, at, out),
+        C::Held(key) => {
+            out.push(Out::Reload);
+            // The slot of a fork is the one that its terminal has (FORK-20).
+            let n = g.slot_of_key(&key);
+            g.route(Msg::hold_turn_ended(n), at, out);
+        }
         C::HoldCancel(n) => {
             let key = g.key_of_slot(n);
             g.route(Msg::send(agent::Cmd::Cancel { key }), at, out);
         }
         C::HoldLate(n) => {
-            let late = super::transcript::Msg::Late {
-                key: g.key_of_slot(n),
-            };
-            g.route(Msg::Transcript(late), at, out);
+            let late = conversation::Msg::thread_late(g.key_of_slot(n));
+            g.route(Msg::Conversation(late), at, out);
         }
         // The queued questions go to the chat input first (HANDOFF-11).
         C::HoldStart { n, stopped } => {
@@ -76,14 +82,65 @@ pub(super) fn conversation_said(g: &mut Agent, o: conversation::Out, at: At, out
             let ask = connection::Msg::throwaway(key, prompt, attach);
             g.route(Msg::Connection(ask), at, out);
         }
-        C::ChatAsk(cmd) => out.push(Out::Ask(Cmd::ChatInput(cmd))),
-        C::Flash(text) => out.push(Out::Flash(text)),
-        C::Chat(said) => out.push(Out::Chat(said)),
-        C::ChipFlash(text) => out.push(Out::ChipFlash(text)),
-        C::ChipCancel { session, ticket } => out.push(Out::ChipCancel { session, ticket }),
-        C::FilesListed { session, files } => out.push(Out::FilesListed { session, files }),
-        C::Dropped { text, files } => out.push(Out::Dropped { text, files }),
-        C::DraftsDue => out.push(Out::DraftsDue),
-        C::Drafts(drafts) => out.push(Out::Drafts(drafts)),
+        // The news of a thread whose late turn the chat ended is for the group alone.
+        C::Late => {}
+        o => out.extend(up_said(o)),
     }
+}
+
+/// What the conversation tells that goes on to the root.
+fn up_said(o: conversation::Out) -> Option<Out> {
+    use conversation::Out as C;
+    Some(match o {
+        C::ChatAsk(cmd) => Out::Ask(Cmd::ChatInput(cmd)),
+        C::Flash(text) => Out::Flash(text),
+        C::KeepSession(key) => Out::KeepSession(key),
+        C::Reload => Out::Reload,
+        C::Dispatch { key, out } => Out::Dispatch { key, out },
+        C::Numbered { key, n } => Out::Numbered { key, n },
+        C::Answered { key, n } => Out::Answered { key, n },
+        C::Withdrawn { key, ns } => Out::Withdrawn { key, ns },
+        C::Queued { key, parts } => Out::Queued { key, parts },
+        C::Unsent { key, parts } => Out::Unsent { key, parts },
+        C::OpenSession(key) => Out::OpenSession(key),
+        C::CliAnswered(key) => Out::CliAnswered(key),
+        C::OpenStepFile {
+            place,
+            line,
+            output,
+        } => Out::OpenStepFile {
+            place,
+            line,
+            output,
+        },
+        C::TurnEnded {
+            key,
+            stop,
+            follows,
+            next,
+        } => Out::TurnEnded {
+            key,
+            stop,
+            follows,
+            next,
+        },
+        C::OpenPanel => Out::OpenPanel,
+        C::KeyUnused => Out::KeyUnused,
+        C::Chat(said) => Out::Chat(said),
+        C::ChipFlash(text) => Out::ChipFlash(text),
+        C::ChipCancel { session, ticket } => Out::ChipCancel { session, ticket },
+        C::FilesListed { session, files } => Out::FilesListed { session, files },
+        C::Dropped { text, files } => Out::Dropped { text, files },
+        C::DraftsDue => Out::DraftsDue,
+        C::Drafts(drafts) => Out::Drafts(drafts),
+        C::Send(_)
+        | C::Reply { .. }
+        | C::Held(_)
+        | C::HoldCancel(_)
+        | C::HoldLate(_)
+        | C::HoldStart { .. }
+        | C::ImageAskApi { .. }
+        | C::ImageAsk { .. }
+        | C::Late => return None,
+    })
 }

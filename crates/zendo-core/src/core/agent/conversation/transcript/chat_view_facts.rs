@@ -3,7 +3,7 @@
 //! the time of the scroll to the end, in the rows of the last fit of the thread in `threads`.
 use super::Out;
 use super::{ChatView, Threads};
-use crate::core::agent::transcript::shown::SourceMap;
+use crate::core::agent::conversation::transcript::shown::SourceMap;
 use crate::core::shared::{StepOutput, ToolUse};
 use std::time::Instant;
 

@@ -10,7 +10,7 @@ use crate::core::agent::conversation::chat_input::Msg as ChatMsg;
 use crate::core::agent::terms_io::TermCmd;
 use crate::core::agent::{
     LightModel as AgentNews, RecapRead, connection, conversation::hold, conversation::images,
-    side_chats, terms_io, transcript,
+    conversation::transcript, side_chats, terms_io,
 };
 use crate::core::app;
 use crate::core::app::{ComposerMsg, Outgoing};
@@ -63,7 +63,7 @@ fn the_waiting_view_and_the_transcript_talk_in_the_group() {
     g.conversation
         .update(conversation::Msg::hold_start(0, t0), times::at(t0));
     let out = g.update(
-        Msg::Transcript(transcript::Msg::TurnEnd {
+        support::to_thread(transcript::Msg::TurnEnd {
             key: key.clone(),
             stop: "end_turn".into(),
             held: true,
@@ -175,7 +175,7 @@ fn asked(g: &mut Agent, request: u64) {
     };
     let item = app::Item::Question(Box::new(app::Ask::new(request, vec![q])));
     g.update(
-        Msg::Transcript(transcript::Msg::Item {
+        support::to_thread(transcript::Msg::Item {
             key: app::session_key(0),
             item,
         }),
@@ -190,7 +190,7 @@ fn an_answer_goes_to_the_board_or_to_the_agent() {
     let mut g = running();
     let answer = |g: &mut Agent| {
         g.update(
-            Msg::Transcript(transcript::Msg::Choose {
+            support::to_thread(transcript::Msg::Choose {
                 key: app::session_key(0),
                 choice: transcript::Choice::Answer(String::new()),
             }),
@@ -460,14 +460,14 @@ fn the_group_lays_the_rows_that_the_view_asks_for() {
     let items = (0..30).map(|_| app::Item::Agent(text.clone()));
     support::items(&mut g, "a", items, times::at(now));
     g.update(
-        Msg::Transcript(transcript::Msg::Budget {
+        support::to_thread(transcript::Msg::Budget {
             key: "a".into(),
             bytes: 0,
         }),
         times::at(now),
     );
     g.update(
-        Msg::Transcript(transcript::Msg::Fit {
+        support::to_thread(transcript::Msg::Fit {
             key: "a".into(),
             width: 40,
         }),
@@ -670,11 +670,14 @@ fn what_the_terminals_say_goes_up_to_the_root() {
 // a side chat that the user closed, are for the group alone: the root is told nothing of them.
 #[test]
 fn the_late_outs_stay_in_the_group() {
-    use crate::core::agent::transcript::Msg as T;
+    use crate::core::agent::conversation::transcript::Msg as T;
     let mut g = running();
     let key = app::session_key(0);
-    g.update(Msg::Transcript(T::Late { key: key.clone() }), times::now());
-    let news = g.update(Msg::Transcript(T::News { key }), times::now());
+    g.update(
+        support::to_thread(T::Late { key: key.clone() }),
+        times::now(),
+    );
+    let news = g.update(support::to_thread(T::News { key }), times::now());
     assert!(news.is_empty(), "{news:?}");
     let late = Msg::Sides(side_chats::Msg::Late("(side 0-1)".into()));
     let told = g.update(late, times::now());
@@ -711,16 +714,16 @@ fn the_group_lifts_what_the_side_chats_tell() {
 // the turn that ends tells the root, and the questions of a thread of a side chat go back.
 #[test]
 fn the_group_lifts_what_the_transcript_tells() {
-    use crate::core::agent::transcript::Msg as T;
+    use crate::core::agent::conversation::transcript::Msg as T;
     let mut g = running();
     let key = app::session_key(0);
-    g.update(Msg::Transcript(T::Open(key.clone())), times::now());
+    g.update(support::to_thread(T::Open(key.clone())), times::now());
     let end = T::TurnEnd {
         key: key.clone(),
         stop: "end_turn".into(),
         held: false,
     };
-    let out = g.update(Msg::Transcript(end), times::now());
+    let out = g.update(support::to_thread(end), times::now());
     assert!(
         out.iter().any(
             |o| matches!(o, Out::TurnEnded { key: k, stop, .. } if *k == key && stop == "end_turn")
@@ -1276,7 +1279,7 @@ fn the_answer_to_a_task_of_the_board_gives_only_its_command() {
     let request = request.unwrap_or_else(|| panic!("the board asks which session: {tick:?}"));
     asked(&mut g, request);
     let outs = g.update(
-        Msg::Transcript(transcript::Msg::Choose {
+        support::to_thread(transcript::Msg::Choose {
             key: app::session_key(0),
             choice: transcript::Choice::Answer(String::new()),
         }),

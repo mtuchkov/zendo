@@ -1,9 +1,11 @@
-//! The messages of the session view that waits and the messages of the group that the agent group
-//! routes, built here, so that the agent group names no message of a child (COMP-2, COMP-5).
-use super::Msg;
+//! The constructors of the messages of the conversation, which the agent group calls, so that it
+//! names no message of a child of the group (COMP-2, COMP-5).
 use super::chat_input::Msg as ChatMsg;
-use super::{hold, images};
-use crate::core::shared::agent::Command;
+use super::transcript::lay::Known;
+use super::transcript::{Msg as TranscriptMsg, ViewMsg};
+use super::{Msg, hold, images};
+use crate::core::shared::ToolUse;
+use crate::core::shared::agent::{AfterFacts, Command};
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -34,12 +36,85 @@ impl Msg {
     }
 }
 
-/// The messages that the agent group routes to the conversation from a sibling.
 impl Msg {
-    /// The questions `parts` of the queue of agent session `session` go back into its chat input
-    /// (CLAUDE-47).
-    pub(in crate::core::agent) fn put_back(session: usize, parts: &[String]) -> Msg {
-        Msg::Chat(ChatMsg::put_back(session, parts))
+    /// A cycle of the thread `key` at `width`: its rows follow the width, and a part of its
+    /// guessed items is counted (MODEL-7, VIEW-4).
+    pub(in crate::core::agent) fn transcript_fit(key: String, width: usize) -> Msg {
+        Msg::Transcript(TranscriptMsg::Fit { key, width })
+    }
+
+    /// The thread `key` is laid again `width` wide when its rows are of another width, or while
+    /// the transcript holds its rows (`hold`) (MODEL-7, PANES-51).
+    pub(in crate::core::agent) fn transcript_refit(key: String, width: usize, hold: bool) -> Msg {
+        Msg::Transcript(TranscriptMsg::Refit { key, width, hold })
+    }
+
+    /// Lay the items of the window of the thread `key`, `w` wide, in a view of `h` rows, and of a
+    /// screen around it, until no row moves (LAYOUT-3, PANES-58, PANES-60).
+    pub(in crate::core::agent) fn settle_window(key: String, (w, h): (usize, usize)) -> Msg {
+        Msg::Transcript(TranscriptMsg::SettleWindow { key, w, h })
+    }
+
+    /// Lay the items of the last `h` rows of the thread `key`, until no row moves (HANDOFF-1).
+    pub(in crate::core::agent) fn settle_tail(key: String, h: usize) -> Msg {
+        Msg::Transcript(TranscriptMsg::SettleTail { key, h })
+    }
+}
+
+impl Msg {
+    /// `o` or a click on a step of the thread `key`: the step under the cursor opens or closes; on
+    /// the line of a run, all of its steps (INTER-2).
+    pub(in crate::core::agent) fn toggle_step(key: String) -> Msg {
+        Msg::View(ViewMsg::ToggleStep(key))
+    }
+
+    /// A click on a step of the thread `key`: on the file of the step, the file opens at its line
+    /// (INTER-9); on another part of the step, the step opens or closes (INTER-2).
+    pub(in crate::core::agent) fn click_step(key: String) -> Msg {
+        Msg::View(ViewMsg::ClickStep(key))
+    }
+}
+
+/// The events of the agent for the threads and the images, and what the agent group routes back.
+impl Msg {
+    /// The news of the thread `key`: an event of the agent came for it (ACT-2).
+    pub(in crate::core::agent) fn thread_news(key: String) -> Msg {
+        Msg::Transcript(TranscriptMsg::News { key })
+    }
+
+    /// The user wrote `text` in the thread `key`, as the agent tells it.
+    pub(in crate::core::agent) fn thread_user(key: String, text: String) -> Msg {
+        Msg::Transcript(TranscriptMsg::User { key, text })
+    }
+
+    /// The agent wrote `text` in the thread `key`.
+    pub(in crate::core::agent) fn thread_text(key: String, text: String) -> Msg {
+        Msg::Transcript(TranscriptMsg::Text { key, text })
+    }
+
+    /// The agent thinks in the thread `key`.
+    pub(in crate::core::agent) fn thread_thought(key: String) -> Msg {
+        Msg::Transcript(TranscriptMsg::Thought { key })
+    }
+
+    /// A message of the history of the thread `key`: of the user, or of the agent.
+    pub(in crate::core::agent) fn thread_replay(key: String, user: bool, text: String) -> Msg {
+        Msg::Transcript(TranscriptMsg::Replay { key, user, text })
+    }
+
+    /// A tool call of the agent in the thread `key`.
+    pub(in crate::core::agent) fn thread_tool(key: String, tool: ToolUse) -> Msg {
+        Msg::Transcript(TranscriptMsg::Tool { key, tool })
+    }
+
+    /// The turn of the thread `key` did not stop in time (HANDOFF-6).
+    pub(in crate::core::agent) fn thread_late(key: String) -> Msg {
+        Msg::Transcript(TranscriptMsg::Late { key })
+    }
+
+    /// The late turn of the thread `key` ended: it takes messages again (HANDOFF-6).
+    pub(in crate::core::agent) fn thread_undrop(key: String) -> Msg {
+        Msg::Transcript(TranscriptMsg::Undrop(key))
     }
 
     /// The slash commands of the agent for the chat inputs (CLAUDE-28).
@@ -70,5 +145,32 @@ impl Msg {
     /// No light model answered for the name of the image at `path` (CLAUDE-38).
     pub(in crate::core::agent) fn image_unasked(path: PathBuf) -> Msg {
         Msg::Images(images::Msg::Unasked(path))
+    }
+
+    /// The rows after the items of the thread `key`, `w` wide, laid by the view from the facts of
+    /// the root and from what the agent group knows (`known`) at `now`: those of the chat pane
+    /// (`pane`), else those of the session view that waits (MODEL-7, HANDOFF-1).
+    pub(in crate::core::agent) fn view_lay(
+        (key, w, pane): (String, usize, bool),
+        facts: Box<AfterFacts>,
+        known: Known,
+        now: Instant,
+    ) -> Msg {
+        Msg::View(match pane {
+            true => ViewMsg::LayAfter {
+                key,
+                w,
+                facts,
+                known,
+                now,
+            },
+            false => ViewMsg::LayTail {
+                key,
+                w,
+                facts,
+                known,
+                now,
+            },
+        })
     }
 }

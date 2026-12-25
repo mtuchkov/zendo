@@ -4,9 +4,9 @@
 use super::probe::{agent_text, chat_app, draw, long_app, user_text};
 use super::tests::{press, reference};
 use super::{App, Focus, Item, panel_tail, thread_after, transcript_after};
+use crate::core::agent::conversation::transcript::Msg as TranscriptMsg;
+use crate::core::agent::conversation::transcript::laid::COUNT_BYTES;
 use crate::core::agent::support;
-use crate::core::agent::transcript::Msg as TranscriptMsg;
-use crate::core::agent::transcript::laid::COUNT_BYTES;
 use crate::core::app::new::tests as app_tests;
 use crate::core::app::new::tests::{agent_in, state_in};
 use crate::core::app::query;
@@ -44,12 +44,13 @@ fn body(app: &App) -> (usize, usize) {
 fn drawn(app: &App, at: At) -> (Vec<String>, usize, usize) {
     let ((w, h), t, key) = (body(app), info::theme(app), info::key(app));
     let hold = transcript_holds(app);
-    let (rows, new) =
-        query::agent(app)
-            .view
-            .drawn((&key, w), hold, query::agent(app).threads(), at);
-    let start = query::agent(app)
-        .view
+    let (rows, new) = support::chat_view(query::agent(app)).drawn(
+        (&key, w),
+        hold,
+        query::agent(app).threads(),
+        at,
+    );
+    let start = support::chat_view(query::agent(app))
         .start_rows(&rows, h, hold)
         .min(rows.len());
     (
@@ -86,8 +87,7 @@ fn whole(app: &App, at: At) -> Vec<String> {
 
 /// The items whose count of rows is a guess in the rows of the transcript of the last fit.
 fn guesses(app: &App) -> usize {
-    query::agent(app)
-        .view
+    support::chat_view(query::agent(app))
         .rows(query::agent(app).threads())
         .guesses()
 }
@@ -98,14 +98,13 @@ fn guesses(app: &App) -> usize {
 fn off_step(app: &App) -> bool {
     let (key, g) = (info::key(app), query::agent(app));
     let row = g.transcript_cursor().0;
-    let rows = g.view.rows(g.threads());
+    let rows = support::chat_view(g).rows(g.threads());
     rows.step_at(row)
         .is_none_or(|(item, _)| g.threads().run_steps(&key, item).is_none())
 }
 
 fn rows_len(app: &App) -> usize {
-    query::agent(app)
-        .view
+    support::chat_view(query::agent(app))
         .rows(query::agent(app).threads())
         .len()
 }
@@ -301,7 +300,7 @@ fn the_rows_are_those_of_the_whole_render_once_they_are_counted() {
     }
     let (want, rows, t) = (
         whole(&app, at),
-        query::agent(&app).view.rows(query::agent(&app).threads()),
+        support::chat_view(query::agent(&app)).rows(query::agent(&app).threads()),
         info::theme(&app),
     );
     let got: Vec<String> = rows
@@ -637,7 +636,7 @@ fn a_draw_with_no_message_leaves_the_sums_of_the_model() {
     press(&mut app, KeyCode::Char('x'), at);
     press(&mut app, KeyCode::PageUp, at);
     let sums = |app: &App| {
-        let rows = query::agent(app).view.rows(query::agent(app).threads());
+        let rows = support::chat_view(query::agent(app)).rows(query::agent(app).threads());
         let places: Vec<usize> = (0..rows.len())
             .step_by(97)
             .map(|r| rows.row_of(rows.place_of(r)))
@@ -1048,7 +1047,7 @@ fn a_draw_settles_no_rows_that_the_model_holds() {
         };
         step::run(&mut app, |a, c| events::agent_msg(a, c, far));
         let sums = |app: &App| {
-            let rows = query::agent(app).view.rows(query::agent(app).threads());
+            let rows = support::chat_view(query::agent(app)).rows(query::agent(app).threads());
             (
                 rows.len(),
                 (0..rows.len())
@@ -1191,12 +1190,12 @@ fn the_cursor_keeps_its_text_through_events_that_move_its_rows() {
         step: None,
     };
     let events = [
-        core_agent::Msg::Transcript(TranscriptMsg::Session {
+        support::to_thread(TranscriptMsg::Session {
             key: key.clone(),
             id: "earlier".into(),
             resumed: true,
         }),
-        core_agent::Msg::Transcript(step),
+        support::to_thread(step),
     ];
     for (n, event) in events.into_iter().enumerate() {
         step::run(&mut app, |a, c| events::agent_msg(a, c, event));
@@ -1229,8 +1228,7 @@ fn the_frozen_rows_keep_the_limit_of_memory() {
     for _ in 0..150 {
         act(&mut app, "page_up", at);
         most = most.max(
-            query::agent(&app)
-                .view
+            support::chat_view(query::agent(&app))
                 .rows(query::agent(&app).threads())
                 .held(),
         );

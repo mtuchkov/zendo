@@ -1,7 +1,7 @@
 //! The reads of the agent group: the root, the view and the tests read its children; only a
 //! message changes them (COMP-11).
 use super::Agent;
-use super::transcript::Threads;
+use super::conversation::transcript::Threads;
 use crate::core::agent::background_work::jobs::Jobs;
 use crate::core::agent::names;
 use crate::core::shared::agent::Held;
@@ -104,7 +104,7 @@ impl Agent {
 
     /// The agent answers in a chat thread.
     pub fn answers(&self) -> bool {
-        self.threads.any_busy()
+        self.conversation.answers()
     }
 
     /// The agent can take a job, and answers in no chat thread (WORK-2). The group decides with it
@@ -127,7 +127,7 @@ impl Agent {
 
     /// The chat threads: their items, turns and queues.
     pub fn threads(&self) -> &Threads {
-        &self.threads
+        self.conversation.threads()
     }
 
     /// The session view that waits for the end of a turn (HANDOFF-1).

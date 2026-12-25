@@ -2,8 +2,8 @@
 //! review W52X): an event of the agent lays nothing and costs the same in a long thread and in a
 //! long message; the cycle of the thread that the pane shows lays the items of its window.
 use super::super::{COUNT_BYTES, Work, around, settles};
-use crate::core::agent::transcript::lay::item_inked;
-use crate::core::agent::transcript::{Msg, Threads, update};
+use crate::core::agent::conversation::transcript::lay::item_inked;
+use crate::core::agent::conversation::transcript::{Msg, Threads, update};
 use crate::core::shared::agent::ToolState;
 use crate::core::shared::{At, Item, Outgoing, ToolUse};
 use crate::core::times;

@@ -56,7 +56,7 @@ impl Agent {
     /// has a question and an agent message (NAMES-1, NAMES-10, NAMES-17). True when it asked.
     fn name_tick(&mut self, s: &Settle, at: At, out: &mut Vec<Out>) -> bool {
         let check = |(n, id): &(usize, String)| {
-            let t = self.threads.get(&session_key(*n))?;
+            let t = self.threads().get(&session_key(*n))?;
             Some(names::Msg::Check {
                 n: *n,
                 id: id.clone(),

@@ -1,7 +1,7 @@
 //! The rows after the items of a thread, which the group lays from the facts of the root (MODEL-7):
 //! the places of the spinners and of the key that the draw fills (VIEW-8, KEYMAP-11, SESSIONS-20).
-use crate::core::agent::transcript::Shown;
-use crate::core::agent::transcript::lay::after_rows;
+use crate::core::agent::conversation::transcript::Shown;
+use crate::core::agent::conversation::transcript::lay::after_rows;
 use crate::core::agent::{Agent, Msg, Start, TermNews};
 use crate::core::shared::At;
 use crate::core::shared::agent::AfterFacts;
@@ -70,7 +70,7 @@ fn laid_after(
     (t, now): (&Theme, At),
 ) -> Vec<Line<'static>> {
     let known = g.known(facts.slot);
-    let (rows, names) = after_rows(g.threads.get(key), facts, (w, now.instant, pane), known);
+    let (rows, names) = after_rows(g.threads().get(key), facts, (w, now.instant, pane), known);
     Shown::lines(&rows, Some(now))
         .named(&names)
         .window(0..rows.len(), |row| row.line(t))
@@ -79,7 +79,7 @@ fn laid_after(
 
 fn pane_rows(g: &mut Agent, facts: AfterFacts, at: Instant) -> Vec<Row> {
     let known = g.known(facts.slot);
-    after_rows(g.threads.get(KEY), &facts, (90, at, true), known).0
+    after_rows(g.threads().get(KEY), &facts, (90, at, true), known).0
 }
 
 /// The row of the Claude Code session after the items.

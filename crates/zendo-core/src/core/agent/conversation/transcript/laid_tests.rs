@@ -1,7 +1,7 @@
 //! The laid rows of a thread in its model (MODEL-7, VIEW-4, VIEW-6, BUDGET-1): the counts in parts,
 //! the windows, the places and the limit of memory, as functions over plain data.
 use super::{COUNT_BYTES, DROP_ROWS, Laid, Work};
-use crate::core::agent::transcript::lay::item_inked;
+use crate::core::agent::conversation::transcript::lay::item_inked;
 use crate::core::shared::{Item, Items};
 
 pub(super) const W: usize = 10;

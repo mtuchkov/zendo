@@ -1,11 +1,10 @@
-//! What the side chats and the transcript tell, lifted into the outs of the group (COMP-3,
-//! COMP-7): the group keeps what is its own and tells the root only what the root does.
+//! What the side chats and the board tell, lifted into the outs of the group (COMP-3, COMP-7): the
+//! group keeps what is its own and tells the root only what the root does; and the answer of the
+//! user to a question of the agent.
 use super::{Agent, Cmd, Msg, Out, conversation};
 use crate::core::agent::board_link::{self, BOARD_REQUEST};
 use crate::core::agent::side_chats::{self, FORK_ASK};
-use crate::core::agent::transcript;
-use crate::core::app;
-use crate::core::shared::agent::{Pick, fork_id, session_of};
+use crate::core::shared::agent::{Pick, fork_id};
 use crate::core::shared::{At, agent};
 
 /// A message of the side chats (`Agent::sides_msg`). An agent that copies no session gets no side
@@ -23,11 +22,6 @@ pub(super) fn sides_msg(g: &mut Agent, msg: side_chats::Msg, at: At, out: &mut V
         return out.push(Out::SideRefused(why));
     }
     g.sides_msg(msg, at, out);
-}
-
-/// What the transcript told (`Agent::transcript_said`).
-pub(super) fn transcript_said(g: &mut Agent, o: transcript::Out, at: At, out: &mut Vec<Out>) {
-    g.transcript_said(o, at, out);
 }
 
 impl Agent {
@@ -101,7 +95,13 @@ impl Agent {
 
     /// The answer of the user to the question `request` of the agent: to the permission of a fork,
     /// the board or the agent.
-    fn replied(&mut self, request: u64, picks: Option<Vec<Pick>>, at: At, out: &mut Vec<Out>) {
+    pub(super) fn replied(
+        &mut self,
+        request: u64,
+        picks: Option<Vec<Pick>>,
+        at: At,
+        out: &mut Vec<Out>,
+    ) {
         // The answer of the user to an edit of a fork outside its worktree goes to the
         // permission of the agent (FORK-10).
         if (FORK_ASK..BOARD_REQUEST).contains(&request) {
@@ -128,69 +128,6 @@ impl Agent {
         if !replied {
             let reply = agent::Cmd::Reply { request, picks };
             self.route(Msg::send(reply), at, out);
-        }
-    }
-
-    fn transcript_said(&mut self, o: transcript::Out, at: At, out: &mut Vec<Out>) {
-        use crate::core::agent::transcript::Out as T;
-        match o {
-            T::Prompt {
-                key,
-                known,
-                text,
-                attach,
-                reads,
-            } => {
-                let prompt = agent::Cmd::Prompt {
-                    key,
-                    known,
-                    text,
-                    attach,
-                    reads,
-                };
-                self.route(Msg::send(prompt), at, out);
-            }
-            T::Reply { request, picks } => self.replied(request, picks, at, out),
-            // The questions of the queue go back into the input of the session of the thread,
-            // also while another one is active (CLAUDE-47).
-            T::Queued { key, parts } if session_of(&key) < app::SESSIONS => {
-                let back = conversation::Msg::put_back(session_of(&key), &parts);
-                self.conversation.update(back, at);
-            }
-            T::Held(key) => {
-                out.push(Out::Reload);
-                // The slot of a fork is the one that its terminal has (FORK-20).
-                let n = self.slot_of_key(&key);
-                self.route(Msg::hold_turn_ended(n), at, out);
-            }
-            T::KeepSession(key) => out.push(Out::KeepSession(key)),
-            T::Reload => out.push(Out::Reload),
-            T::Dispatch { key, out: send } => out.push(Out::Dispatch { key, out: send }),
-            T::Numbered { key, n } => out.push(Out::Numbered { key, n }),
-            T::Answered { key, n } => out.push(Out::Answered { key, n }),
-            T::Withdrawn { key, ns } => out.push(Out::Withdrawn { key, ns }),
-            T::Queued { key, parts } => out.push(Out::Queued { key, parts }),
-            T::Unsent { key, parts } => out.push(Out::Unsent { key, parts }),
-            T::Open(key) => out.push(Out::OpenSession(key)),
-            T::CliAnswered(key) => out.push(Out::CliAnswered(key)),
-            T::OpenStepFile { place, line } => out.push(Out::OpenStepFile {
-                place,
-                line,
-                output: None,
-            }),
-            T::Ended {
-                key,
-                stop,
-                follows,
-                next,
-            } => out.push(Out::TurnEnded {
-                key,
-                stop,
-                follows,
-                next,
-            }),
-            // The news of a thread whose late turn the chat ended is for the group alone.
-            T::Late => {}
         }
     }
 }

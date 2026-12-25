@@ -3,17 +3,38 @@
 //! transcript decides each round on its own data, the view of the chat pane and the laid rows of
 //! the thread; the group only routes what it tells.
 use super::laid::{around, settles};
-use super::{ChatView, Msg, Out, Threads};
+use super::{ChatView, Msg, Out, Threads, ViewMsg};
 use crate::core::shared::At;
 
 /// The transcript after the message `msg`, with the view of the chat pane `view`, at the time `at`
-/// of the message of the root (MSG-3): the rounds lay the window and the end of a thread, and each
-/// other message goes to the transcript; what the transcript tells.
-pub fn update(view: &ChatView, threads: &mut Threads, msg: Msg, at: At) -> Vec<Out> {
+/// of the message of the root (MSG-3): the view keeps its places first, the rounds lay the window
+/// and the end of a thread, and each other message goes to the transcript; what the transcript
+/// tells.
+pub fn update(view: &mut ChatView, threads: &mut Threads, msg: Msg, at: At) -> Vec<Out> {
+    before_event(view, threads, &msg);
     match msg {
         Msg::SettleWindow { key, w, h } => view.settle_window(threads, (key, w, h), at),
         Msg::SettleTail { key, h } => threads.settle_tail((key, h), at),
         msg => super::update(threads, msg, at),
+    }
+}
+
+/// Before an event of the transcript: it can move the rows under the cursor of the view, which
+/// keeps their places first (PANES-51); a fit and its settles keep them themselves. A replay of
+/// the history does not scroll in (PANES-66).
+fn before_event(view: &mut ChatView, threads: &Threads, msg: &Msg) {
+    if !matches!(
+        msg,
+        Msg::Fit { .. }
+            | Msg::Refit { .. }
+            | Msg::Settle { .. }
+            | Msg::SettleWindow { .. }
+            | Msg::SettleTail { .. }
+    ) {
+        view.update(ViewMsg::Keep, threads);
+    }
+    if let Msg::Replay { key, .. } = msg {
+        view.update(ViewMsg::Replayed(key.clone()), threads);
     }
 }
 

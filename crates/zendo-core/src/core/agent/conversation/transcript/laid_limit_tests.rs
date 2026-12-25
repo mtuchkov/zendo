@@ -4,7 +4,7 @@
 //! of the cycles, and the rows held are within the limit and the rows of the last cycles.
 use super::super::{COUNT_BYTES, Laid};
 use super::{W, block};
-use crate::core::agent::transcript::lay::item_inked;
+use crate::core::agent::conversation::transcript::lay::item_inked;
 use crate::core::shared::{Item, Items};
 use proptest::collection;
 use proptest::prelude::{Just, ProptestConfig, Strategy, prop_assert_eq, prop_oneof, proptest};

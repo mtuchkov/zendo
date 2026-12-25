@@ -2,8 +2,8 @@
 //! view asks for, as the agent group does (COMP-3, COMP-7), so that a test of the view gives it a
 //! message and checks its state.
 use super::super::{ChatView, Msg, Out, Threads};
-use crate::core::agent::transcript::Msg as TranscriptMsg;
-use crate::core::agent::transcript::update as transcript_update;
+use crate::core::agent::conversation::transcript::Msg as TranscriptMsg;
+use crate::core::agent::conversation::transcript::update as transcript_update;
 use crate::core::shared::Item;
 use crate::core::shared::agent::AfterFacts;
 use crate::core::times;
@@ -11,7 +11,7 @@ use zendo_test_support::testing;
 
 /// The message to the view, with each round of rows that it asks for laid in `threads` and
 /// answered with `Settled`, in the order of the agent group: what else the view tells.
-pub(in crate::core::agent::transcript::chat_view) fn send(
+pub(in crate::core::agent::conversation::transcript::chat_view) fn send(
     view: &mut ChatView,
     msg: Msg,
     threads: &mut Threads,
@@ -34,7 +34,9 @@ pub(in crate::core::agent::transcript::chat_view) fn send(
 /// The rows `texts` after the items of the chat pane, one for each text, as the view lays them from
 /// the facts of the root: what the chat says before the first question of a thread with no items
 /// (MODEL-7).
-pub(in crate::core::agent::transcript::chat_view) fn said_after<S: ToString>(texts: &[S]) -> Msg {
+pub(in crate::core::agent::conversation::transcript::chat_view) fn said_after<S: ToString>(
+    texts: &[S],
+) -> Msg {
     let facts = AfterFacts {
         empty: texts.iter().map(ToString::to_string).collect(),
         ..AfterFacts::default()

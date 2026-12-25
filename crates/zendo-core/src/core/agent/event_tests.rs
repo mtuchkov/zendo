@@ -4,7 +4,8 @@ use super::super::{Agent, Cmd, Heard, Msg, Out};
 use crate::core::agent::background_work as work;
 use crate::core::agent::background_work::jobs::{self, RecapJob};
 use crate::core::agent::connection::link;
-use crate::core::agent::{connection, side_chats, transcript};
+use crate::core::agent::support;
+use crate::core::agent::{connection, conversation::transcript, side_chats};
 use crate::core::app::session_key;
 use crate::core::shared::agent::{
     Choice, Cmd as AgentCmd, DiffView, Event, ToolInfo, ToolState, fork_key, side_key,
@@ -70,7 +71,7 @@ fn the_group_gives_an_event_of_a_thread_to_its_child() {
         text: "hello".into(),
     };
     assert!(g.update(Msg::from(text), times::at(now)).is_empty());
-    assert!(g.threads.get(&key).is_some_and(|t| !t.items.is_empty()));
+    assert!(g.threads().get(&key).is_some_and(|t| !t.items.is_empty()));
     let allowed = g.update(Msg::from(permission(&key)), times::at(now));
     assert!(
         matches!(agent_commands(&allowed)[..], [AgentCmd::Answer { request: 7, option: Some(o) }] if o == "once"),
@@ -132,7 +133,7 @@ fn the_events_of_a_job_go_to_the_jobs() {
         matches!(out.last(), Some(Out::Jobs(jobs::Out::RecapKeep { text, .. })) if text == "recap"),
         "{out:?}"
     );
-    assert!(g.threads.get(&key).is_none(), "no thread in the chat");
+    assert!(g.threads().get(&key).is_none(), "no thread in the chat");
 }
 
 // HANDOFF-6, ASIDE-2, ASIDE-4: a late request of a turn that the chat ended gets no, and the end
@@ -141,8 +142,8 @@ fn the_events_of_a_job_go_to_the_jobs() {
 fn a_late_event_of_a_dropped_turn_or_a_closed_side_chat_gets_no() {
     let (mut g, now, key) = (running(), testing::now(), session_key(0));
     let late = transcript::Msg::Late { key: key.clone() };
-    g.update(Msg::Transcript(late), times::at(now));
-    assert!(g.threads.get(&key).is_some_and(|t| t.dropped));
+    g.update(support::to_thread(late), times::at(now));
+    assert!(g.threads().get(&key).is_some_and(|t| t.dropped));
     let denied = g.update(Msg::from(permission(&key)), times::at(now));
     assert!(matches!(
         agent_commands(&denied)[..],
@@ -153,7 +154,7 @@ fn a_late_event_of_a_dropped_turn_or_a_closed_side_chat_gets_no() {
         stop: "end".into(),
     };
     assert!(g.update(Msg::from(end), times::at(now)).is_empty());
-    assert!(g.threads.get(&key).is_some_and(|t| !t.dropped));
+    assert!(g.threads().get(&key).is_some_and(|t| !t.dropped));
     let side = Event::Question {
         key: side_key(0, 1),
         request: 9,
@@ -228,7 +229,7 @@ fn a_tool_call_shows_its_file_from_the_root() {
         info,
     };
     assert!(g.update(Msg::from(tool), times::at(now)).is_empty());
-    let last = g.threads.get(&key).and_then(|t| t.items.last().cloned());
+    let last = g.threads().get(&key).and_then(|t| t.items.last().cloned());
     let Some(Item::Tools { uses, .. }) = last else {
         panic!("no tool in the thread: {last:?}");
     };
