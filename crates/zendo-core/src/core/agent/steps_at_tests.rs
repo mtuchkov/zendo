@@ -2,7 +2,9 @@
 //! (INTER-2, INTER-9, INTER-10; step S6, item 5).
 use super::super::{Agent, Msg, Out};
 use crate::core::agent::transcript;
+use crate::core::agent::transcript::{ViewMsg, ViewOut};
 use crate::core::app::{Item, ToolUse};
+use crate::core::shared::StepOutput;
 use crate::core::shared::agent::{ToolInfo, ToolState};
 use crate::core::times;
 
@@ -42,6 +44,32 @@ fn with_step() -> Agent {
     g
 }
 
+/// What the view tells of a toggle of the step under the cursor of the thread `a`: the item and
+/// the step that it opens or closes; none off a run (INTER-2).
+fn toggled(g: &mut Agent) -> Option<(usize, Option<usize>)> {
+    match &g.view.update(ViewMsg::ToggleStep("a".into()), &g.threads)[..] {
+        [ViewOut::Step { item, step, .. }] => Some((*item, *step)),
+        _ => None,
+    }
+}
+
+/// What the view tells of a click under the cursor of the thread `a`: the file of the step, its
+/// line and its output, when the cursor is on the file in its row (INTER-9, INTER-15).
+fn file_clicked(g: &mut Agent) -> Option<(String, Option<u32>, Option<StepOutput>)> {
+    match g
+        .view
+        .update(ViewMsg::ClickStep("a".into()), &g.threads)
+        .pop()
+    {
+        Some(ViewOut::OpenStepFile {
+            place,
+            line,
+            output,
+        }) => Some((place, line, output)),
+        _ => None,
+    }
+}
+
 /// The same with the run open, and the cursor on the row of its step.
 fn on_step() -> (Agent, usize) {
     let (mut g, now) = (with_step(), times::now());
@@ -51,7 +79,7 @@ fn on_step() -> (Agent, usize) {
     let row = (0..20)
         .find(|&row| {
             g.update(Msg::view_place(row, 0), now);
-            g.step_at_cursor() == Some((0, Some(0)))
+            toggled(&mut g) == Some((0, Some(0)))
         })
         .expect("a row of the step");
     (g, row)
@@ -70,7 +98,7 @@ fn open(g: &Agent) -> bool {
 #[test]
 fn the_group_opens_and_closes_the_step_under_the_cursor() {
     let mut g = with_step();
-    assert_eq!(g.step_at_cursor(), Some((0, None)), "the line of the run");
+    assert_eq!(toggled(&mut g), Some((0, None)), "the line of the run");
     assert!(!open(&g));
     g.update(Msg::toggle_step("a".into()), times::now());
     assert!(open(&g), "the step opens");
@@ -84,19 +112,19 @@ fn the_group_opens_and_closes_the_step_under_the_cursor() {
 fn the_group_tells_the_file_of_the_step_under_the_cursor() {
     let (mut g, row) = on_step();
     assert_eq!(
-        g.step_file_under_cursor("a"),
+        file_clicked(&mut g),
         None,
         "the cursor is at the start of the row"
     );
     let col = (0..60).find(|&col| {
         g.update(Msg::view_place(row, col), times::now());
-        g.step_file_under_cursor("a").is_some()
+        file_clicked(&mut g).is_some()
     });
     assert!(
         col.is_some_and(|c| c > 0),
         "the file is in the row after the title: {col:?}"
     );
-    let (place, line, output) = g.step_file_under_cursor("a").expect("the file of the step");
+    let (place, line, output) = file_clicked(&mut g).expect("the file of the step");
     assert_eq!((place.as_str(), line), ("notes/a.md", Some(3)));
     let output = output.expect("the output that the step kept");
     assert_eq!(
@@ -118,7 +146,7 @@ fn a_click_on_the_file_of_a_step_gives_it_to_the_root() {
     let col = (0..60)
         .find(|&col| {
             g.update(Msg::view_place(row, col), times::now());
-            g.step_file_under_cursor("a").is_some()
+            file_clicked(&mut g).is_some()
         })
         .expect("the file in the row of the step");
     g.update(Msg::view_place(row, col), times::now());
@@ -195,7 +223,7 @@ fn the_view_decides_a_click_on_a_step() {
     let col = (0..60)
         .find(|&col| {
             g.update(Msg::view_place(row, col), times::now());
-            g.step_file_under_cursor("a").is_some()
+            file_clicked(&mut g).is_some()
         })
         .expect("the file in the row of the step");
     g.update(Msg::view_place(row, col), times::now());

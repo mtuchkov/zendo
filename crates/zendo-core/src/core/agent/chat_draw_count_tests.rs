@@ -48,7 +48,6 @@ fn drawn(app: &App, at: At) -> (Vec<String>, usize, usize) {
         query::agent(app)
             .view()
             .drawn((&key, w), hold, query::agent(app).threads(), at);
-    let rows = rows.keyed(&app.keys);
     let start = query::agent(app)
         .view()
         .start_rows(&rows, h, hold)

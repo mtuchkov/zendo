@@ -1,12 +1,17 @@
 //! The rows after the items of a thread, which the group lays from the facts of the root (MODEL-7):
 //! the places of the spinners and of the key that the draw fills (VIEW-8, KEYMAP-11, SESSIONS-20).
+use crate::core::agent::transcript::Shown;
+use crate::core::agent::transcript::lay::after_rows;
 use crate::core::agent::{Agent, Msg, Start, TermNews};
+use crate::core::shared::At;
 use crate::core::shared::agent::AfterFacts;
 use crate::core::shared::session;
 use crate::core::shared::session::{Fact, State};
 use crate::core::shared::theme::THEMES;
+use crate::core::shared::theme::Theme;
 use crate::core::times;
 use crate::text::ink::{Place, Row};
+use ratatui::text::Line;
 use std::time::{Duration, Instant};
 
 const KEY: &str = "notes/a.md";
@@ -55,6 +60,23 @@ fn with_session(at: Instant, state: State) -> Agent {
 }
 
 /// The rows after the items of the chat pane that the group laid from `facts`.
+/// The rows after the items of the thread `key` of the group `g`, `w` wide, as the group lays them
+/// from the facts of the root, in the colors of `t` with their places filled at `now`: those of the
+/// chat pane (`pane`), else those of the session view that waits (MODEL-7, VIEW-8, KEYMAP-11).
+fn laid_after(
+    g: &Agent,
+    (key, w, pane): (&str, usize, bool),
+    facts: &AfterFacts,
+    (t, now): (&Theme, At),
+) -> Vec<Line<'static>> {
+    let known = g.known(facts.slot);
+    let (rows, names) = after_rows(g.threads.get(key), facts, (w, now.instant, pane), known);
+    Shown::lines(&rows, Some(now))
+        .named(&names)
+        .window(0..rows.len(), |row| row.line(t))
+        .lines
+}
+
 fn pane_rows(g: &mut Agent, facts: AfterFacts, at: Instant) -> Vec<Row> {
     g.update(Msg::lay_after(KEY.into(), 90, facts), times::at(at));
     g.view.after().to_vec()
@@ -109,7 +131,7 @@ fn the_spinner_of_the_start_of_the_agent_turns_since_the_last_edit() {
         [Place::Spin(edit)]
     );
     let t = &THEMES[0];
-    let tail = g.after_lines((KEY, 90, false), &facts, (t, times::at(at)));
+    let tail = laid_after(&g, (KEY, 90, false), &facts, (t, times::at(at)));
     assert!(
         tail.iter().all(|l| !l.to_string().starts_with("starting ")),
         "{tail:?}"
@@ -128,7 +150,7 @@ fn the_row_of_the_session_names_no_key_that_the_keymap_lacks() {
         "the default keymap has a key"
     );
     let t = &THEMES[0];
-    let lines = g.after_lines((KEY, 90, true), &facts(), (t, times::at(at)));
+    let lines = laid_after(&g, (KEY, 90, true), &facts(), (t, times::at(at)));
     assert!(
         lines
             .iter()
@@ -166,7 +188,7 @@ fn the_rows_after_the_items_come_from_the_facts_of_the_root() {
         "{texts:?}"
     );
     let t = &THEMES[0];
-    let tail = g.after_lines((KEY, 90, false), &facts(), (t, times::at(at)));
+    let tail = laid_after(&g, (KEY, 90, false), &facts(), (t, times::at(at)));
     let tail: Vec<String> = tail.iter().map(|l| l.to_string()).collect();
     assert_eq!(tail, ["Ask about this note.", ""]);
 }

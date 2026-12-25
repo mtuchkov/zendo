@@ -5599,11 +5599,9 @@ digraph app {
   "core::agent::Agent" -> "core::shared::input_view::Picks" [label="uses"];
   "core::agent::Agent" -> "core::shared::input_view::ChipHead" [label="uses"];
   "core::agent::Agent" -> "core::shared::paint::ChatLook" [label="uses"];
-  "core::agent::Agent" -> "core::shared::place::StepOutput" [label="uses"];
   "core::agent::Agent" -> "core::shared::row_map::fn" [label="uses"];
   "core::agent::Agent" -> "core::shared::session::State" [label="uses"];
   "core::agent::Agent" -> "core::shared::session::fn" [label="uses"];
-  "core::agent::Agent" -> "core::shared::theme::Theme" [label="uses"];
   "core::agent::Agent" -> "core::shared::fn" [label="uses"];
   "core::agent::Agent" -> "core::shared::At" [label="reads"];
   "core::agent::Agent" -> "core::shared::At" [label="uses"];
@@ -5928,15 +5926,12 @@ digraph app {
   "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::Msg" [label="uses"];
   "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::Out" [label="uses"];
   "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::fn" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::shared::agent::after::AfterFacts" [label="uses"];
   "core::agent::transcript::chat_view::ChatView" -> "core::shared::ink::Rows" [label="reads"];
   "core::agent::transcript::chat_view::ChatView" -> "core::shared::paint::ChatLook" [label="reads"];
   "core::agent::transcript::chat_view::ChatView" -> "core::shared::paint::ChatLook" [label="uses"];
   "core::agent::transcript::chat_view::ChatView" -> "core::shared::paint::fn" [label="uses"];
   "core::agent::transcript::chat_view::ChatView" -> "core::shared::place::StepOutput" [label="uses"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::shared::session::State" [label="uses"];
   "core::agent::transcript::chat_view::ChatView" -> "core::shared::theme::Theme" [label="reads"];
-  "core::agent::transcript::chat_view::ChatView" -> "core::shared::theme::Theme" [label="uses"];
   "core::agent::transcript::chat_view::ChatView" -> "core::shared::theme::fn" [label="uses"];
   "core::agent::transcript::chat_view::ChatView" -> "core::shared::At" [label="uses"];
   "core::agent::transcript::chat_view::ChatView" -> "text::ink::Row" [label="has"];
@@ -6108,9 +6103,6 @@ digraph app {
   "core::agent::transcript::shown::Shown" -> "core::shared::At" [label="has"];
   "core::agent::transcript::shown::Shown" -> "core::shared::At" [label="uses"];
   "core::agent::transcript::shown::Shown" -> "core::shared::Item" [label="uses"];
-  "core::agent::transcript::shown::Shown" -> "keys::Keymap" [label="has"];
-  "core::agent::transcript::shown::Shown" -> "keys::Keymap" [label="uses"];
-  "core::agent::transcript::shown::Shown" -> "keys::pane::Pane" [label="uses"];
   "core::agent::transcript::shown::Shown" -> "text::decor::Ask" [label="uses"];
   "core::agent::transcript::shown::Shown" -> "text::decor::Decor" [label="has"];
   "core::agent::transcript::shown::Shown" -> "text::decor::Decor" [label="uses"];

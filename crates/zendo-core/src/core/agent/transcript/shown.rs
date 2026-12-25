@@ -13,8 +13,6 @@ use crate::core::agent::transcript::lay::steps::shown_time;
 use crate::core::agent::transcript::lay::{ItemInks, chat_doc, item_inked};
 use crate::core::shared::ink::Rows;
 use crate::core::shared::{At, Item, Items};
-use crate::keys;
-use crate::keys::Pane;
 use crate::text::decor::{Ask, Decor};
 use crate::text::ink::Row;
 use ratatui::text::Line;
@@ -29,8 +27,6 @@ pub struct Shown<'a> {
     /// The time of the clock of a run of tools that runs, and of the places of the rows after the
     /// items.
     now: Option<At>,
-    /// The keymap that names the keys in the rows after the items at the draw.
-    keys: Option<&'a keys::Keymap>,
     /// The names of the keys of the rows after the items at their fit: the steps of `update` read
     /// them (KEYMAP-11).
     names: &'a [(&'static str, String)],
@@ -82,7 +78,6 @@ impl<'a> Shown<'a> {
             items: Some(items),
             after,
             now,
-            keys: None,
             names: &[],
             lays: false,
             decor: None,
@@ -109,18 +104,9 @@ impl<'a> Shown<'a> {
             items: None,
             after,
             now,
-            keys: None,
             names: &[],
             lays: false,
             decor: None,
-        }
-    }
-
-    /// The same rows with the names of the keys of `keys` in their places (KEYMAP-11).
-    pub fn keyed(self, keys: &'a keys::Keymap) -> Shown<'a> {
-        Shown {
-            keys: Some(keys),
-            ..self
         }
     }
 
@@ -170,13 +156,9 @@ impl<'a> Shown<'a> {
                 .find(|(a, _)| *a == action)
                 .map(|(_, name)| name.clone())
         };
-        let key = |action: &str| {
-            self.keys
-                .map_or_else(|| held(action), |keys| keys.key(Pane::Chat, action))
-        };
         Cow::Owned(
             row.clone()
-                .with_places(|place| fill(place, self.now.map(|now| now.instant), key)),
+                .with_places(|place| fill(place, self.now.map(|now| now.instant), held)),
         )
     }
 

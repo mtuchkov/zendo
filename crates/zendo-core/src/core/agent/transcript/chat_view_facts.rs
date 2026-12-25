@@ -105,14 +105,14 @@ impl ChatView {
     }
 
     /// The item and the step at the row of the cursor; no step for the line of a run (INTER-2).
-    pub fn step_at_cursor(&self, threads: &Threads) -> Option<(usize, Option<usize>)> {
+    fn step_at_cursor(&self, threads: &Threads) -> Option<(usize, Option<usize>)> {
         let row = self.transcript.cursor().0;
         self.transcript.step_at(row, &self.rows(threads))
     }
 
     /// The file of the step of the thread `key` under the cursor, its line and the output that it
     /// kept, when the cursor is on the file in its row (INTER-9, INTER-15).
-    pub fn step_file_at(&self, threads: &Threads, key: &str) -> Option<StepFile> {
+    fn step_file_at(&self, threads: &Threads, key: &str) -> Option<StepFile> {
         let (row, col) = self.transcript.cursor();
         let rows = self.rows(threads);
         let (item, Some(j)) = self.transcript.step_at(row, &rows)? else {

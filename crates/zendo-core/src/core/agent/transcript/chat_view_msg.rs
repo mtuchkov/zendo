@@ -4,10 +4,8 @@ use super::frozen::Refreeze;
 use crate::core::agent::transcript::Threads;
 use crate::core::agent::transcript::lay::{Known, after_rows};
 use crate::core::shared::agent::AfterFacts;
-use crate::core::shared::theme::Theme;
 use crate::core::shared::{At, StepOutput};
 use crate::text::ink::Row;
-use ratatui::text::Line;
 use std::ops::Range;
 use std::time::Instant;
 
@@ -312,24 +310,5 @@ impl ChatView {
             _ => {}
         }
         vec![]
-    }
-}
-
-impl ChatView {
-    /// The rows after the items of the thread `key` of `threads`, `w` wide, laid from the facts of
-    /// the root and from what the group knows as `LayAfter` and `LayTail` lay them, in the colors
-    /// of `t` with their places filled at `now`: those of the chat pane (`pane`), else those of the
-    /// session view that waits (MODEL-7, VIEW-8, KEYMAP-11).
-    pub fn after_lines(
-        threads: &Threads,
-        (key, w, pane): (&str, usize, bool),
-        (facts, known): (&AfterFacts, Known),
-        (t, now): (&Theme, At),
-    ) -> Vec<Line<'static>> {
-        let (rows, names) = after_rows(threads.get(key), facts, (w, now.instant, pane), known);
-        super::Shown::lines(&rows, Some(now))
-            .named(&names)
-            .window(0..rows.len(), |row| row.line(t))
-            .lines
     }
 }

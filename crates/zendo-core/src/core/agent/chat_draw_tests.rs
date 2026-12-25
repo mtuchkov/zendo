@@ -2,13 +2,16 @@
 //! (messages, tool uses, proposals) as a reference renders them, and the helpers of the tests that
 //! compare them with what the view draws.
 
+use crate::core::agent::Agent;
+use crate::core::agent::transcript::Shown;
 use crate::core::agent::transcript::lay::{
-    Blocks, MessageChips, PLAY, agent_inked, question_of, user_inked,
+    Blocks, MessageChips, PLAY, after_rows, agent_inked, question_of, user_inked,
 };
 use crate::core::app;
 use crate::core::app::after;
 use crate::core::app::{App, Focus, Item, info, query};
 use crate::core::docs::editor::Pass;
+use crate::core::shared::agent::AfterFacts;
 use crate::core::shared::ink as themed;
 use crate::core::shared::paint::ChatLook;
 use crate::core::shared::theme::Theme;
@@ -44,7 +47,12 @@ pub(super) fn thread_after(
     now: app::At,
 ) -> Vec<Line<'static>> {
     let facts = after::facts(app, pass);
-    query::agent(app).after_lines((&info::key(app), w, false), &facts, (t, now))
+    laid_after(
+        query::agent(app),
+        (&info::key(app), w, false),
+        &facts,
+        (t, now),
+    )
 }
 
 /// The rows after the items of the thread of the chat pane, for a test.
@@ -56,7 +64,29 @@ pub(super) fn transcript_after(
     now: app::At,
 ) -> Vec<Line<'static>> {
     let facts = after::facts(app, pass);
-    query::agent(app).after_lines((&info::key(app), w, true), &facts, (t, now))
+    laid_after(
+        query::agent(app),
+        (&info::key(app), w, true),
+        &facts,
+        (t, now),
+    )
+}
+
+/// The rows after the items of the thread `key` of the group `g`, `w` wide, as the group lays them
+/// from the facts of the root, in the colors of `t` with their places filled at `now`: those of the
+/// chat pane (`pane`), else those of the session view that waits (MODEL-7, VIEW-8, KEYMAP-11).
+fn laid_after(
+    g: &Agent,
+    (key, w, pane): (&str, usize, bool),
+    facts: &AfterFacts,
+    (t, now): (&Theme, app::At),
+) -> Vec<Line<'static>> {
+    let known = g.known(facts.slot);
+    let (rows, names) = after_rows(g.threads.get(key), facts, (w, now.instant, pane), known);
+    Shown::lines(&rows, Some(now))
+        .named(&names)
+        .window(0..rows.len(), |row| row.line(t))
+        .lines
 }
 
 /// A message of the agent with a play button on each shell block, and the rows of the blocks.
