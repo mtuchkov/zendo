@@ -9,7 +9,8 @@ use crate::setup::{answers, codex_trust as setup_codex_trust};
 use crate::text::session_ids as ids;
 use std::process::Stdio;
 use std::{fs, process};
-use zendo_core::core::agent::{ForkCmd as Ask, Told};
+use zendo_core::core::agent::Told;
+use zendo_core::core::shared::agent::ForkCmd as Ask;
 
 /// The answer to `ask` in the repository `root`: the answer of the side chats only, which the
 /// dispatch of `perform` gives to the agent group (ADR 0043, COMP-6). The type is the check: a

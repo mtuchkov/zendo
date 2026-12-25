@@ -4,12 +4,11 @@
 //! The parent tells it the sessions as they are (COMP-7). The model holds no file and no place in
 //! the journal: each ask is a command with a ticket at once, and the journal worker of the runtime
 //! keeps the place, reads and appends, and sends the lines in their order (ADR 0028).
-mod cmd;
 mod msg;
 use crate::core::shared::SESSIONS;
 use crate::core::shared::board;
+pub use crate::core::shared::board::{BoardAsk, Cmd};
 use crate::core::shared::board::{Event, FUSE, How, SessionInfo, State};
-pub use cmd::{BoardAsk, Cmd};
 pub use msg::{Msg, Out, Session};
 use std::collections::{HashMap, HashSet};
 use std::mem;

@@ -2,6 +2,7 @@
 //! that they fold into, the ids of the sessions and the text of a message. Data and pure rules; the
 //! journal on disk, the MCP tools and the watches are the service `board`.
 
+mod cmd;
 pub mod compact;
 mod deliver;
 mod events;
@@ -9,6 +10,7 @@ mod session_info;
 mod state;
 mod state_posts;
 
+pub use cmd::{BoardAsk, Cmd};
 pub use compact::MSG_RETAIN_MS;
 pub use deliver::{label, tagged};
 pub use events::{Event, How, Kind, Line, Msg, Post, Status};

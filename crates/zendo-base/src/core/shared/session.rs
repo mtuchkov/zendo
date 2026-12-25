@@ -9,9 +9,11 @@ use std::time::Duration;
 mod facts;
 mod message;
 pub mod output;
+mod term_cmd;
 
 pub use facts::{Fact, News, Snap};
 pub use message::{Message, plain};
+pub use term_cmd::TermCmd;
 
 /// The command line of the agent: the program and the arguments before the session ID.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -35,7 +35,7 @@ use crate::session::{Resume, Sessions};
 use crate::text::terminal::shell as shell_slot;
 use crate::{agent as crate_agent, telemetry};
 use std::{fs, io};
-use zendo_core::core::agent::TermCmd;
+use zendo_core::core::shared::session::TermCmd;
 
 pub struct Services {
     /// The queue of the loop: a service sends into it through the sink of the owner of its

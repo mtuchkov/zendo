@@ -23,7 +23,7 @@ use std::time::{Duration, Instant};
 use std::{mem, thread};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
-use zendo_core::core::agent::TermCmd;
+use zendo_core::core::shared::session::TermCmd;
 
 pub struct Driver {
     app: App,
