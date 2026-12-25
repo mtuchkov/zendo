@@ -5,6 +5,8 @@ use zendo::core::agent::{BgMsg, TermMsg};
 use zendo::core::agent::{LinkCmd, TermNews};
 use zendo::core::app::query;
 use zendo::core::shared::library_io;
+use zendo::core::shared::tree_io;
+use zendo::core::shared::writes_io;
 
 use common::waits::wait_for;
 use common::{app, draw, key, repo, typ};
@@ -712,7 +714,7 @@ fn a_change_in_write_mode_is_saved_after_a_pause(core: &mut core_app::App, rest:
     assert!(
         commands.iter().any(|c| matches!(
             c,
-            core_app::Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { .. }))
+            core_app::Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { .. }))
         )),
         "the timer message saves: {commands:?}"
     );
@@ -737,7 +739,7 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
     let found = |files: &[&str]| scanned(scan, files);
     step::update(
         &mut core,
-        Msg::docs(docs::TreeNews::Scanned(Box::new(found(&[
+        Msg::docs(tree_io::News::Scanned(Box::new(found(&[
             "docs/notes/a.md",
         ])))),
         later(at, 20),
@@ -764,7 +766,7 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
     // The source found one more file.
     step::update(
         &mut core,
-        Msg::docs(docs::TreeNews::Scanned(Box::new(found(&[
+        Msg::docs(tree_io::News::Scanned(Box::new(found(&[
             "docs/notes/a.md",
             "docs/notes/b.md",
         ])))),
@@ -789,7 +791,7 @@ fn scans_of(commands: &[core_app::Cmd]) -> Vec<docs_tree::Scan> {
     commands
         .iter()
         .filter_map(|c| {
-            if let core_app::Cmd::Docs(docs::Cmd::Tree(docs::TreeCmd::ScanTree(scan))) = c {
+            if let core_app::Cmd::Docs(docs::Cmd::Tree(tree_io::Cmd::ScanTree(scan))) = c {
                 Some(scan.clone())
             } else {
                 None
@@ -1488,7 +1490,7 @@ async fn a_follow_up_question_names_the_note_that_it_reads() {
         assert!(
             cmds.iter().any(|c| matches!(
                 c,
-                core_app::Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { .. }))
+                core_app::Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { .. }))
             )),
             "the question saves the note"
         );
@@ -1606,7 +1608,7 @@ async fn a_slash_command_names_the_note_that_it_saves() {
     assert!(
         cmds.iter().any(|c| matches!(
             c,
-            core_app::Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { .. }))
+            core_app::Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { .. }))
         )),
         "the command saves the note"
     );

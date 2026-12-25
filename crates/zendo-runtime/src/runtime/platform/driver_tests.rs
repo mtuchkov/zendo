@@ -10,6 +10,7 @@ use crate::core::app::{Task, fit};
 use crate::core::docs;
 use crate::core::screen::pointer as core_pointer;
 use crate::core::screen::{status, tips};
+use crate::core::shared::writes_io;
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use crate::setup::config;
 use crate::setup::state;
@@ -1069,4 +1070,4 @@ async fn a_file_refused_as_busy_at_its_open_is_read_after_the_write() {
 // driver wraps each once.
 type Taken = Result<Option<core_pointer::Msg>, Box<app::Cmd>>;
 const _: fn(&mut Terminal, app::Cmd) -> Taken = Terminal::take;
-const _: fn(&mut Driver, &app::Cmd) -> Option<docs::WritesNews> = Driver::ended_of;
+const _: fn(&mut Driver, &app::Cmd) -> Option<writes_io::News> = Driver::ended_of;

@@ -1,6 +1,8 @@
 //! The executor alone, with commands that the test holds until it lets them go.
 use crate::core::shared::disk::{Look, Seen, Source};
 use crate::core::shared::library_io;
+use crate::core::shared::tree_io;
+use crate::core::shared::writes_io;
 use std::time::{Duration, Instant};
 use zendo_core::core::agent::{LinkCmd, LinkNews};
 
@@ -422,11 +424,11 @@ async fn a_scan_of_the_tree_goes_to_the_source_of_the_tree() {
     };
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(hangs, Context::new(root.clone()), results);
-    executor.run(Cmd::docs(docs::TreeCmd::ScanTree(scan)));
+    executor.run(Cmd::docs(tree_io::Cmd::ScanTree(scan)));
     let answer = time::timeout(WITHIN, answers.recv()).await;
     executor.finish(LIMIT);
     let _ = fs::remove_dir_all(&root);
-    let Ok(Some(Msg::Docs(docs::News::Tree(docs::TreeNews::Scanned(found))))) = answer else {
+    let Ok(Some(Msg::Docs(docs::News::Tree(tree_io::News::Scanned(found))))) = answer else {
         panic!("not the answer of the sources: {answer:?}")
     };
     assert_eq!(found.files, vec![PathBuf::from("docs/a.md")]);
@@ -490,18 +492,18 @@ async fn the_highlight_of_a_window_starts_a_parse_only_when_the_cache_needs_one(
 /// A write of a document that answers with its body, and waits while the test holds its path;
 /// each other command as `slow`.
 fn slow_notes(command: Cmd, context: &Context) -> Vec<Msg> {
-    let Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { path, body, .. })) = command else {
+    let Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, body, .. })) = command else {
         return slow(command, context);
     };
     held_here(&path.to_string_lossy());
-    vec![Msg::docs(docs::WritesNews::Written {
+    vec![Msg::docs(writes_io::News::Written {
         path,
         result: Ok(body),
     })]
 }
 
 fn write_note(name: &str, body: &str) -> Cmd {
-    Cmd::docs(docs::WritesCmd::Write {
+    Cmd::docs(writes_io::Cmd::Write {
         path: PathBuf::from(format!("/notes/{name}.md")),
         body: body.into(),
         base: None,
@@ -522,11 +524,11 @@ fn answers_now(answers: &mut UnboundedReceiver<Msg>) -> Vec<String> {
         .filter(|msg| {
             !matches!(
                 msg,
-                Msg::Docs(docs::News::Writes(docs::WritesNews::Ended { .. }))
+                Msg::Docs(docs::News::Writes(writes_io::News::Ended { .. }))
             )
         })
         .map(|msg| match msg {
-            Msg::Docs(docs::News::Writes(docs::WritesNews::Written {
+            Msg::Docs(docs::News::Writes(writes_io::News::Written {
                 path,
                 result: Ok(body),
             })) => format!(
@@ -660,12 +662,12 @@ fn was_started(key: &str) -> bool {
 
 /// A write of a document that waits while its path is held, and fails when its body is "fails".
 fn held_notes(command: Cmd, context: &Context) -> Vec<Msg> {
-    let Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { path, body, .. })) = command else {
+    let Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, body, .. })) = command else {
         return slow(command, context);
     };
     held_here(&path.to_string_lossy());
     if body == "outside" {
-        return vec![Msg::docs(docs::WritesNews::Outside {
+        return vec![Msg::docs(writes_io::News::Outside {
             path,
             disk: "theirs".into(),
         })];
@@ -678,7 +680,7 @@ fn held_notes(command: Cmd, context: &Context) -> Vec<Msg> {
     } else {
         Ok(body)
     };
-    vec![Msg::docs(docs::WritesNews::Written { path, result })]
+    vec![Msg::docs(writes_io::News::Written { path, result })]
 }
 
 fn note_path(name: &str) -> PathBuf {
@@ -688,7 +690,7 @@ fn note_path(name: &str) -> PathBuf {
 /// A write of the note `name` that waits until the test lets it go.
 fn held_note(name: &str, body: &str) -> Cmd {
     hold(&note_path(name).to_string_lossy());
-    Cmd::docs(docs::WritesCmd::Write {
+    Cmd::docs(writes_io::Cmd::Write {
         path: note_path(name),
         body: body.into(),
         base: None,

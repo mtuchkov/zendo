@@ -4,6 +4,7 @@ use crate::core::app::SafeCmd;
 use crate::core::shared::find_grep::{Ask, Out};
 use crate::core::shared::session;
 use crate::core::shared::telemetry::{self as shared_telemetry, Trigger};
+use crate::core::shared::tree_io;
 use crate::core::{agent, docs};
 use crate::keys::Pane;
 use crate::runtime::agent::board_worker::JournalWorker;
@@ -46,11 +47,11 @@ fn a_find_command_goes_to_the_find_service() {
     let mut services = Services::new(sink, root.join("locks"));
     let (finds, terms) = services.poll();
     assert!(finds.is_empty() && terms.is_none(), "no service runs yet");
-    let other = Cmd::docs(docs::TreeCmd::LoadStructure { root: root.clone() });
+    let other = Cmd::docs(tree_io::Cmd::LoadStructure { root: root.clone() });
     assert!(matches!(
         services.take(other),
         Some(Cmd::Docs(docs::Cmd::Tree(
-            docs::TreeCmd::LoadStructure { .. }
+            tree_io::Cmd::LoadStructure { .. }
         )))
     ));
     assert!(

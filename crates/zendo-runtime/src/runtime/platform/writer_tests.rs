@@ -2,6 +2,7 @@
 use crate::core::app::testing;
 use crate::core::shared::library_io;
 use crate::core::shared::note::Note;
+use crate::core::shared::writes_io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
 use std::time::{Duration, Instant};
@@ -44,7 +45,7 @@ struct Disk {
 impl Disk {
     fn write(&self, command: Cmd) -> Vec<Msg> {
         let (path, body, base, new) = match command {
-            Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write {
+            Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write {
                 path,
                 body,
                 base,
@@ -85,7 +86,7 @@ impl Disk {
         } else {
             Ok(body.into())
         };
-        vec![Msg::docs(docs::WritesNews::Written { path, result })]
+        vec![Msg::docs(writes_io::News::Written { path, result })]
     }
 
     fn let_go(&self) {
@@ -120,7 +121,7 @@ fn writer() -> (Arc<Disk>, Writer, UnboundedReceiver<Msg>) {
 
 /// A write that the core built on the file with the text `base`.
 fn write(path: &Path, body: &str, base: Option<&str>) -> Cmd {
-    Cmd::docs(docs::WritesCmd::Write {
+    Cmd::docs(writes_io::Cmd::Write {
         path: path.to_path_buf(),
         body: body.into(),
         base: base.map(BaseHash::of),
@@ -131,7 +132,7 @@ fn write(path: &Path, body: &str, base: Option<&str>) -> Cmd {
 
 /// A write that the core built on the body `before` of the write before it, which waits or runs.
 fn after(path: &Path, body: &str, before: &str) -> Cmd {
-    Cmd::docs(docs::WritesCmd::Write {
+    Cmd::docs(writes_io::Cmd::Write {
         path: path.to_path_buf(),
         body: body.into(),
         base: Some(BaseHash::of(before)),
@@ -146,11 +147,11 @@ fn answered(answers: &mut UnboundedReceiver<Msg>) -> Vec<String> {
         .filter(|msg| {
             !matches!(
                 msg,
-                Msg::Docs(docs::News::Writes(docs::WritesNews::Ended { .. }))
+                Msg::Docs(docs::News::Writes(writes_io::News::Ended { .. }))
             )
         })
         .map(|msg| match msg {
-            Msg::Docs(docs::News::Writes(docs::WritesNews::Written {
+            Msg::Docs(docs::News::Writes(writes_io::News::Written {
                 result: Ok(body), ..
             })) => body.to_string(),
             other => panic!("not the answer of a write: {other:?}"),
@@ -291,7 +292,7 @@ fn a_new_note_stays_new_when_its_write_is_replaced() {
     let note = Path::new("/notes/a.md");
     writer.push(write(note, "held A", None));
     disk.started(1);
-    writer.push(Cmd::docs(docs::WritesCmd::Write {
+    writer.push(Cmd::docs(writes_io::Cmd::Write {
         path: note.to_path_buf(),
         body: "B".into(),
         base: None,
@@ -417,7 +418,7 @@ fn the_writer_counts_the_requests_that_ended() {
     assert!(writer.settle(Some(Instant::now() + LONG)));
     let ends: Vec<u64> = iter::from_fn(|| answers.try_recv().ok())
         .filter_map(|msg| {
-            if let Msg::Docs(docs::News::Writes(docs::WritesNews::Ended { done, .. })) = msg {
+            if let Msg::Docs(docs::News::Writes(writes_io::News::Ended { done, .. })) = msg {
                 Some(done)
             } else {
                 None
@@ -549,4 +550,4 @@ async fn a_new_note_at_the_old_name_does_not_write_over_the_moved_note() {
 // ADR 0043, COMP-6: the writer tells the end of the requests of a path through the sink of the
 // writes; the answers of `does`, which the dispatch of `perform` made, go into the queue of
 // that sink, so that they keep their order (WRITE-2).
-const _: fn(Does, Sink<docs::WritesNews>) -> Writer = Writer::start;
+const _: fn(Does, Sink<writes_io::News>) -> Writer = Writer::start;

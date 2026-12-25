@@ -12,6 +12,7 @@ use zendo::core::app::wake::{SETTLE_EVERY, next_wake, timers};
 use zendo::core::app::{App as Core, At, Cmd, Focus, Msg, Own, info, new, step};
 use zendo::core::shared::library_io;
 use zendo::core::shared::settings::Settings;
+use zendo::core::shared::tree_io;
 use zendo::core::{app as core_app, docs};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime;
@@ -247,7 +248,7 @@ async fn a_tree_that_was_never_filled_is_scanned_at_a_wake() {
     assert!(
         commands
             .iter()
-            .any(|c| matches!(c, Cmd::Docs(docs::Cmd::Tree(docs::TreeCmd::ScanTree(_))))),
+            .any(|c| matches!(c, Cmd::Docs(docs::Cmd::Tree(tree_io::Cmd::ScanTree(_))))),
         "the wake asks for the scan: {commands:?}"
     );
     let _ = fs::remove_dir_all(&root);

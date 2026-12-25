@@ -59,6 +59,7 @@ pub mod tab_row;
 pub mod telemetry;
 pub mod theme;
 pub mod tree;
+pub mod tree_io;
 pub use items::Items;
 pub mod latest;
 pub use latest::{Latest, Ticket};
@@ -91,6 +92,7 @@ pub use recap_input::RecapInput;
 pub mod title_job;
 pub use title_job::TitleJob;
 pub mod wrap;
+pub mod writes_io;
 pub use wrap::{Visible, Wrap};
 
 /// A step of the undo history of the document that waits for its writes: the root takes it,

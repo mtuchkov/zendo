@@ -1,6 +1,8 @@
 //! The executor of the UI loop (chapter 11 of the zendo book): each command runs away from the
 //! loop, and its result comes back as a message (ASYNC-1, ASYNC-5).
 use crate::core::shared::library_io;
+use crate::core::shared::tree_io;
+use crate::core::shared::writes_io;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use zendo_core::core::agent::LinkCmd;
@@ -147,7 +149,7 @@ impl Executor {
             Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LookAtDisk(look))) => {
                 return self.sources.borrow().look_now(look);
             }
-            Cmd::Docs(docs::Cmd::Tree(docs::TreeCmd::ScanTree(scan))) => {
+            Cmd::Docs(docs::Cmd::Tree(tree_io::Cmd::ScanTree(scan))) => {
                 return self.sources.borrow().scan_now(scan);
             }
             other => other,
@@ -189,7 +191,7 @@ impl Executor {
     fn gated(&self, command: Cmd) -> Option<Cmd> {
         self.release();
         match &command {
-            Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { path, .. })) => {
+            Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, .. })) => {
                 self.writer.expect(path);
             }
             Cmd::Agent(core_agent::Cmd::Link(LinkCmd::Agent(_))) => {

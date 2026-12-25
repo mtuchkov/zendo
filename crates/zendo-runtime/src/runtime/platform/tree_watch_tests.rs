@@ -5,6 +5,7 @@ use super::{
 use crate::core::app::Msg;
 use crate::core::docs;
 use crate::core::machine::watch_limit::Msg as LimitMsg;
+use crate::core::shared::tree_io;
 use crate::runtime::platform::sink::Sink;
 use crate::runtime::platform::tree_watch_hooks::{Gate, HOLDS};
 use crate::runtime::platform::tree_watcher::{Heard, Refused, Watcher};
@@ -118,7 +119,7 @@ fn until(
 }
 
 fn files(msg: &Msg) -> Option<Vec<String>> {
-    let Msg::Docs(docs::News::Tree(docs::TreeNews::Scanned(found))) = msg else {
+    let Msg::Docs(docs::News::Tree(tree_io::News::Scanned(found))) = msg else {
         return None;
     };
     Some(
@@ -383,12 +384,7 @@ fn a_folder_made_again_keeps_its_watch() {
 fn known(
     root: &Path,
     notes: Option<PathBuf>,
-) -> (
-    Known,
-    ToldTree,
-    UnboundedReceiver<Msg>,
-    Sink<docs::TreeNews>,
-) {
+) -> (Known, ToldTree, UnboundedReceiver<Msg>, Sink<tree_io::News>) {
     let scan = Scan {
         root: root.to_path_buf(),
         want: Want::Text { worktree: None },

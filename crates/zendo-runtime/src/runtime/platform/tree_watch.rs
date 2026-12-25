@@ -10,7 +10,7 @@
 //! an interval; without a watch, at each interval (FILES-104, FILES-109). After a lost event each
 //! folder of the full walk gets its watch again: the lost events may have dropped watches
 //! (FILES-117).
-use crate::core::docs;
+use crate::core::shared::tree_io;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -44,7 +44,7 @@ const MANY: usize = 64;
 /// facts of the tree, the stop of the watch at its limit (FILES-104), and its failure (FAIL-1).
 #[derive(Clone)]
 pub(crate) struct Sinks {
-    pub(crate) tree: Sink<docs::TreeNews>,
+    pub(crate) tree: Sink<tree_io::News>,
     pub(crate) limit: Sink<watch_limit::Msg>,
     pub(crate) status: Sink<status::Msg>,
 }
@@ -147,7 +147,7 @@ fn next(revs: &mut u64) -> u64 {
 }
 
 /// A full walk of the folder of the view, under the lock of the facts of the tree.
-fn full(told: &ToldTree, sink: &Sink<docs::TreeNews>, scan: Scan, rev: u64) -> Known {
+fn full(told: &ToldTree, sink: &Sink<tree_io::News>, scan: Scan, rev: u64) -> Known {
     #[cfg(test)]
     held(&scan);
     let (walk, walked) = tell_found(told, sink, false, || {
@@ -232,7 +232,7 @@ impl Known {
     fn change(
         mut self,
         told: &ToldTree,
-        sink: &Sink<docs::TreeNews>,
+        sink: &Sink<tree_io::News>,
         paths: &BTreeSet<PathBuf>,
         (every, revs): (Duration, &mut u64),
     ) -> Known {
@@ -261,7 +261,7 @@ impl Known {
     }
 
     /// Walks the folders `added` again, which got their watch after their walk.
-    fn rewalk(&mut self, told: &ToldTree, sink: &Sink<docs::TreeNews>, added: &[PathBuf]) {
+    fn rewalk(&mut self, told: &ToldTree, sink: &Sink<tree_io::News>, added: &[PathBuf]) {
         let known: BTreeSet<PathBuf> = self.walked.folders.iter().cloned().collect();
         let folders: BTreeSet<PathBuf> = added
             .iter()
@@ -278,7 +278,7 @@ impl Known {
     fn walk_again(
         &mut self,
         told: &ToldTree,
-        sink: &Sink<docs::TreeNews>,
+        sink: &Sink<tree_io::News>,
         folders: &BTreeSet<PathBuf>,
         notes: bool,
     ) -> bool {

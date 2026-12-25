@@ -15,6 +15,7 @@ use crate::core::shared::FileRequest;
 use crate::core::shared::disk::{Look, Seen};
 use crate::core::shared::library_io;
 use crate::core::shared::note::Note;
+use crate::core::shared::writes_io;
 use crate::core::{agent, docs};
 use crate::runtime::platform::budget;
 use crate::runtime::platform::budget::Budget;
@@ -52,7 +53,7 @@ fn never_answers_in_the_loop() {
 fn never(command: Cmd, _: &Context) -> Vec<Msg> {
     if matches!(
         command,
-        Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { .. }))
+        Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { .. }))
     ) {
         never_answers_in_the_loop();
     }

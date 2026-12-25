@@ -4,13 +4,14 @@ use crate::core::agent;
 use crate::core::app::Msg;
 use crate::core::app::leaving_group;
 use crate::core::codenav;
-use crate::core::docs;
 use crate::core::machine::{syntax_ask, version, watch_limit};
 use crate::core::media;
 use crate::core::media::music;
 use crate::core::screen::{copies, pointer, status};
 use crate::core::shared::agent::Event;
 use crate::core::shared::library_io;
+use crate::core::shared::tree_io;
+use crate::core::shared::writes_io;
 use std::path::PathBuf;
 use tokio::sync::mpsc::{self, UnboundedSender};
 use zendo_core::core::agent::BgMsg;
@@ -51,7 +52,7 @@ fn a_sink_without_a_loop_is_closed() {
 // its owner; the parent groups (`docs`, `agent`) get the answers of their children.
 #[test]
 fn each_answer_goes_to_the_variant_of_its_owner() {
-    let ended = || docs::WritesNews::Ended {
+    let ended = || writes_io::News::Ended {
         path: PathBuf::from("a.md"),
         done: 1,
     };
@@ -107,7 +108,7 @@ fn each_answer_goes_to_the_variant_of_its_owner() {
 /// The pins of the route of each answer: a sink is built from the queue only (ADR 0043).
 type Queue<'a> = &'a UnboundedSender<Msg>;
 const _: fn(Queue) -> Sink<library_io::News> = Sink::new;
-const _: fn(Queue) -> Sink<docs::TreeNews> = Sink::new;
+const _: fn(Queue) -> Sink<tree_io::News> = Sink::new;
 const _: fn(Queue) -> Sink<BoardMsg> = Sink::new;
 const _: fn(Queue) -> Sink<codenav::News> = Sink::new;
 const _: fn(Queue) -> Sink<Event> = Sink::new;

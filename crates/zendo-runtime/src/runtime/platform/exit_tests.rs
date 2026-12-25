@@ -8,6 +8,7 @@ use crate::core::screen::status;
 use crate::core::shared::backup;
 use crate::core::shared::library_io;
 use crate::core::shared::note::Note;
+use crate::core::shared::writes_io;
 use crate::core::{app, docs};
 use crate::keys::KeyConfig;
 use crate::runtime::platform::perform::Context;
@@ -216,7 +217,7 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
     if let Cmd::Docs(docs::Cmd::Conflicts(docs::ConflictsCmd::Look { path })) = command {
         return looked(path);
     }
-    let Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { path, body, .. })) = command else {
+    let Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, body, .. })) = command else {
         return Vec::new();
     };
     WRITES.lock().unwrap().push(path.clone());
@@ -229,11 +230,11 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
                 path.file_stem().unwrap_or_default().to_string_lossy()
             ));
             return vec![
-                Msg::docs(docs::WritesNews::Placed {
+                Msg::docs(writes_io::News::Placed {
                     asked: path,
                     at: at.clone(),
                 }),
-                Msg::docs(docs::WritesNews::Written {
+                Msg::docs(writes_io::News::Written {
                     path: at,
                     result: Ok(body),
                 }),
@@ -242,7 +243,7 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
         // A backup that waits for the choice of the user stops the write (WRITE-26).
         stopped if stopped.contains("backup") => {
             STOPPED.lock().unwrap().push(path.clone());
-            return vec![Msg::docs(docs::WritesNews::Waits { path })];
+            return vec![Msg::docs(writes_io::News::Waits { path })];
         }
         held if held.starts_with("held:") => held_at(held.trim_start_matches("held:").trim_end()),
         _ => {}
@@ -252,7 +253,7 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
     } else {
         Ok(body)
     };
-    vec![Msg::docs(docs::WritesNews::Written { path, result })]
+    vec![Msg::docs(writes_io::News::Written { path, result })]
 }
 
 /// The app with a write of `body` that the executor runs, and the quit asked.
@@ -1222,13 +1223,13 @@ fn failing_disk(command: Cmd, _: &Context) -> Vec<Msg> {
         }
         return Vec::new();
     }
-    let Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { path, body, .. })) = command else {
+    let Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, body, .. })) = command else {
         return Vec::new();
     };
     if let Some(gate) = body.strip_prefix("held:") {
         held_at(gate.trim_end());
     }
-    vec![Msg::docs(docs::WritesNews::Written {
+    vec![Msg::docs(writes_io::News::Written {
         path,
         result: Err("no room".into()),
     })]
@@ -1258,7 +1259,7 @@ async fn writes_that_replace_each_other_and_fail_wait_for_the_quit() {
     let again: Vec<String> = step::update(&mut app, quit_msg(), clock::now())
         .into_iter()
         .filter_map(|command| match command {
-            Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { body, .. })) => {
+            Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { body, .. })) => {
                 Some(body.to_string())
             }
             _ => None,
@@ -2262,9 +2263,9 @@ async fn held_moves_answered(
 /// name with "never", does not end in the time of a test.
 fn real_but_never(command: Cmd, context: &Context) -> Vec<Msg> {
     let never = |path: &Path| path.to_string_lossy().contains("never");
-    let slow = matches!(&command, Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { body, .. })) if body.contains("slow"));
+    let slow = matches!(&command, Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { body, .. })) if body.contains("slow"));
     if slow
-        || matches!(&command, Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { path, .. })) | Cmd::File(app::FileOp::Move { target: path, .. }) if never(path))
+        || matches!(&command, Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, .. })) | Cmd::File(app::FileOp::Move { target: path, .. }) if never(path))
     {
         never_answers();
         return Vec::new();

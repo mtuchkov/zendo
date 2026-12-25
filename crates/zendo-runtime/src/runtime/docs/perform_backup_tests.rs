@@ -1,5 +1,6 @@
 //! The commands of a backup that waits, on real files, each test in a folder of its own.
 use crate::core::docs;
+use crate::core::shared::writes_io;
 use std::path::{Path, PathBuf};
 
 use crate::atomic;
@@ -153,7 +154,7 @@ fn a_write_over_a_backup_that_waits_tells_the_writes() {
     fs::write(backup(&path), "zendo\n").unwrap();
     let answers = write_new(&context, &path);
     assert!(
-        matches!(&answers[..], [docs::WritesNews::Waits { path: p }] if *p == path),
+        matches!(&answers[..], [writes_io::News::Waits { path: p }] if *p == path),
         "{answers:?}"
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), "outside\n");
@@ -171,7 +172,7 @@ fn a_write_over_an_unreadable_backup_that_waits_waits_too() {
     let answers = write_new(&context, &path);
     fs::set_permissions(backup(&path), fs::Permissions::from_mode(0o644)).unwrap();
     assert!(
-        matches!(&answers[..], [docs::WritesNews::Waits { path: p }] if *p == path),
+        matches!(&answers[..], [writes_io::News::Waits { path: p }] if *p == path),
         "{answers:?}"
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), "outside\n");
@@ -179,8 +180,8 @@ fn a_write_over_an_unreadable_backup_that_waits_waits_too() {
 }
 
 /// The answers of the writes to a write of "new\n" over `path` with the base "outside\n".
-fn write_new(context: &Context, path: &Path) -> Vec<docs::WritesNews> {
-    let write = docs::WritesCmd::Write {
+fn write_new(context: &Context, path: &Path) -> Vec<writes_io::News> {
+    let write = writes_io::Cmd::Write {
         path: path.to_path_buf(),
         body: "new\n".into(),
         base: Some(BaseHash::of("outside\n")),

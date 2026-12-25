@@ -3,6 +3,7 @@ use crate::core::app::SafeCmd;
 use crate::core::app::query;
 use crate::core::shared::backup;
 use crate::core::shared::library_io;
+use crate::core::shared::writes_io;
 use std::path::{Path, PathBuf};
 use zendo_core::core::agent::BgCmd;
 use zendo_core::core::agent::BgMsg;
@@ -61,12 +62,12 @@ fn one(dir: &Path, command: Cmd) -> Msg {
 
 /// The answers of the writes to `write`, as the function of the writes gives them: with no wrap
 /// into the docs group (ADR 0043, COMP-6).
-fn writes_to(write: docs::WritesCmd, context: &Context) -> Vec<docs::WritesNews> {
+fn writes_to(write: writes_io::Cmd, context: &Context) -> Vec<writes_io::News> {
     super::files::write_note(context, write)
 }
 
 /// The one answer of the writes to `write` in the folder `dir`.
-fn written(dir: &Path, write: docs::WritesCmd) -> docs::WritesNews {
+fn written(dir: &Path, write: writes_io::Cmd) -> writes_io::News {
     let mut answers = writes_to(write, &context(dir));
     assert_eq!(answers.len(), 1, "one answer for one command (COMMAND-2)");
     answers.remove(0)
@@ -88,7 +89,7 @@ fn a_new_note_gets_a_free_name_when_a_file_is_there() {
     let context = context(&dir);
     let write = |body: &str, base: Option<&str>, new| {
         writes_to(
-            docs::WritesCmd::Write {
+            writes_io::Cmd::Write {
                 path: asked.clone(),
                 body: body.into(),
                 base: base.map(BaseHash::of),
@@ -99,13 +100,13 @@ fn a_new_note_gets_a_free_name_when_a_file_is_there() {
         )
     };
     assert!(
-        matches!(&write("mine\n", None, true)[..], [docs::WritesNews::Written { path, result: Ok(_) }] if *path == asked),
+        matches!(&write("mine\n", None, true)[..], [writes_io::News::Written { path, result: Ok(_) }] if *path == asked),
         "no file is there: the name of the core"
     );
     fs::write(&asked, "theirs\n").unwrap();
     let answers = write("mine\n", None, true);
     assert!(
-        matches!(&answers[..], [docs::WritesNews::Placed { asked: a, at }, docs::WritesNews::Written { path, result: Ok(_) }] if *a == asked && *at == free && *path == free),
+        matches!(&answers[..], [writes_io::News::Placed { asked: a, at }, writes_io::News::Written { path, result: Ok(_) }] if *a == asked && *at == free && *path == free),
         "{answers:?}"
     );
     assert_eq!(
@@ -118,7 +119,7 @@ fn a_new_note_gets_a_free_name_when_a_file_is_there() {
     // A write that waited in the queue with the first name goes to the file of the note.
     let answers = write("mine two\n", Some("mine\n"), false);
     assert!(
-        matches!(&answers[..], [docs::WritesNews::Written { path, result: Ok(_) }] if *path == free),
+        matches!(&answers[..], [writes_io::News::Written { path, result: Ok(_) }] if *path == free),
         "{answers:?}"
     );
     assert_eq!(fs::read_to_string(&asked).unwrap(), "theirs\n");
@@ -134,7 +135,7 @@ fn a_new_note_gets_a_free_name_when_a_file_is_there() {
     );
     let answers = write("theirs two\n", Some("theirs\n"), false);
     assert!(
-        matches!(&answers[..], [docs::WritesNews::Written { path, result: Ok(_) }] if *path == asked),
+        matches!(&answers[..], [writes_io::News::Written { path, result: Ok(_) }] if *path == asked),
         "{answers:?}"
     );
     assert_eq!(fs::read_to_string(&free).unwrap(), "mine two\n");
@@ -151,7 +152,7 @@ fn a_write_over_a_changed_file_does_not_happen() {
     let write = |body: &str, base: Option<&str>| {
         written(
             &dir,
-            docs::WritesCmd::Write {
+            writes_io::Cmd::Write {
                 path: path.clone(),
                 body: body.into(),
                 base: base.map(BaseHash::of),
@@ -161,18 +162,18 @@ fn a_write_over_a_changed_file_does_not_happen() {
         )
     };
     assert!(
-        matches!(write("one\n", None), docs::WritesNews::Written { result: Ok(text), .. } if text == "one\n"),
+        matches!(write("one\n", None), writes_io::News::Written { result: Ok(text), .. } if text == "one\n"),
         "a new file"
     );
     assert!(
-        matches!(write("two\n", Some("one\n")), docs::WritesNews::Written { result: Ok(text), .. } if text == "two\n")
+        matches!(write("two\n", Some("one\n")), writes_io::News::Written { result: Ok(text), .. } if text == "two\n")
     );
     fs::write(&path, "outside\n").unwrap();
     assert!(
-        matches!(write("three\n", Some("two\n")), docs::WritesNews::Outside { disk, .. } if disk == "outside\n")
+        matches!(write("three\n", Some("two\n")), writes_io::News::Outside { disk, .. } if disk == "outside\n")
     );
     assert!(
-        matches!(write("mine\n", None), docs::WritesNews::Outside { disk, .. } if disk == "outside\n"),
+        matches!(write("mine\n", None), writes_io::News::Outside { disk, .. } if disk == "outside\n"),
         "a file that the core does not know"
     );
     assert_eq!(
@@ -184,7 +185,7 @@ fn a_write_over_a_changed_file_does_not_happen() {
     assert!(
         matches!(
             write("back\n", Some("outside")),
-            docs::WritesNews::Written { result: Ok(_), .. }
+            writes_io::News::Written { result: Ok(_), .. }
         ),
         "a file that is gone takes the write"
     );
@@ -204,7 +205,7 @@ fn a_failed_write_of_a_document_keeps_the_file() {
     fs::set_permissions(&dir, Permissions::from_mode(0o555)).unwrap();
     let answer = written(
         &dir,
-        docs::WritesCmd::Write {
+        writes_io::Cmd::Write {
             path: path.clone(),
             body: "two\n".into(),
             base: Some(BaseHash::of("one\n")),
@@ -214,7 +215,7 @@ fn a_failed_write_of_a_document_keeps_the_file() {
     );
     fs::set_permissions(&dir, Permissions::from_mode(0o755)).unwrap();
     assert!(
-        matches!(&answer, docs::WritesNews::Written { result: Err(error), .. } if error.starts_with("a.md: ")),
+        matches!(&answer, writes_io::News::Written { result: Err(error), .. } if error.starts_with("a.md: ")),
         "{answer:?}"
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), "one\n");
@@ -529,10 +530,10 @@ fn a_write_of_the_loglets_goes_to_their_file_that_git_does_not_see() {
 }
 
 /// A write of `body` over `path` with the base of the text `base`.
-fn write_over(path: &Path, body: &str, base: Option<&str>) -> docs::WritesNews {
+fn write_over(path: &Path, body: &str, base: Option<&str>) -> writes_io::News {
     written(
         path.parent().unwrap(),
-        docs::WritesCmd::Write {
+        writes_io::Cmd::Write {
             path: path.to_path_buf(),
             body: body.into(),
             base: base.map(BaseHash::of),
@@ -551,7 +552,7 @@ fn file_that_is_not_utf8_is_not_written_over() {
     fs::write(&path, b"caf\xE9 latin1\n").unwrap();
     let first = write_over(&path, "typed\n", None);
     assert!(
-        matches!(&first, docs::WritesNews::Written { result: Err(error), .. } if error.contains("UTF-8")),
+        matches!(&first, writes_io::News::Written { result: Err(error), .. } if error.contains("UTF-8")),
         "{first:?}"
     );
     let second = write_over(
@@ -560,7 +561,7 @@ fn file_that_is_not_utf8_is_not_written_over() {
         Some("caf\u{FFFD} latin1\n"),
     );
     assert!(
-        matches!(&second, docs::WritesNews::Written { result: Err(_), .. }),
+        matches!(&second, writes_io::News::Written { result: Err(_), .. }),
         "{second:?}"
     );
     assert_eq!(fs::read(&path).unwrap(), b"caf\xE9 latin1\n");
@@ -580,7 +581,7 @@ fn write_after_a_failed_restore_is_refused() {
     assert!(
         matches!(
             &answer,
-            docs::WritesNews::Waits { path: p } if *p == path
+            writes_io::News::Waits { path: p } if *p == path
         ),
         "{answer:?}"
     );
@@ -608,7 +609,7 @@ fn change_of_the_new_lines_at_the_end_is_a_change() {
     fs::write(&path, "a").unwrap();
     let answer = write_over(&path, "a b\n", Some("a\n\n\n"));
     assert!(
-        matches!(&answer, docs::WritesNews::Outside { disk, .. } if disk == "a"),
+        matches!(&answer, writes_io::News::Outside { disk, .. } if disk == "a"),
         "{answer:?}"
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), "a");
@@ -622,7 +623,7 @@ fn file_that_holds_the_body_takes_the_write() {
     fs::write(&path, "same\n").unwrap();
     let answer = write_over(&path, "same\n", Some("other\n"));
     assert!(
-        matches!(&answer, docs::WritesNews::Written { result: Ok(_), .. }),
+        matches!(&answer, writes_io::News::Written { result: Ok(_), .. }),
         "{answer:?}"
     );
 }
@@ -740,7 +741,7 @@ fn a_new_note_over_a_file_that_is_not_utf8_goes_beside_it() {
     let (asked, free) = (dir.join("a.md"), dir.join("a-2.md"));
     fs::write(&asked, b"caf\xE9\n").unwrap();
     let answers = writes_to(
-        docs::WritesCmd::Write {
+        writes_io::Cmd::Write {
             path: asked.clone(),
             body: "mine\n".into(),
             base: None,
@@ -750,7 +751,7 @@ fn a_new_note_over_a_file_that_is_not_utf8_goes_beside_it() {
         &context(&dir),
     );
     assert!(
-        matches!(&answers[..], [docs::WritesNews::Placed { at, .. }, docs::WritesNews::Written { path, result: Ok(_) }] if *at == free && *path == free),
+        matches!(&answers[..], [writes_io::News::Placed { at, .. }, writes_io::News::Written { path, result: Ok(_) }] if *at == free && *path == free),
         "{answers:?}"
     );
     assert_eq!(fs::read(&asked).unwrap(), b"caf\xE9\n");
@@ -864,7 +865,7 @@ fn a_save_of_another_file_does_not_follow_an_older_move() {
     drop(moved(&note, &title, None));
     drop(moved(&c, &note, Some("renamed")));
     let saved = writes_to(
-        docs::WritesCmd::Write {
+        writes_io::Cmd::Write {
             path: c.clone(),
             body: "# C mine\n".into(),
             base: Some(BaseHash::of("# C\n")),
@@ -874,10 +875,7 @@ fn a_save_of_another_file_does_not_follow_an_older_move() {
         &context,
     );
     assert!(
-        matches!(
-            &saved[..],
-            [docs::WritesNews::Written { result: Ok(_), .. }]
-        ),
+        matches!(&saved[..], [writes_io::News::Written { result: Ok(_), .. }]),
         "{saved:?}"
     );
     assert_eq!(
@@ -1711,7 +1709,7 @@ fn a_new_note_over_a_file_answers_its_place_before_its_write() {
     let dir = folder("dispatch-placed");
     let (asked, free) = (dir.join("a.md"), dir.join("a-2.md"));
     fs::write(&asked, "theirs\n").unwrap();
-    let write = docs::WritesCmd::Write {
+    let write = writes_io::Cmd::Write {
         path: asked.clone(),
         body: "mine\n".into(),
         base: None,
@@ -1720,7 +1718,7 @@ fn a_new_note_over_a_file_answers_its_place_before_its_write() {
     };
     let answers = perform(Cmd::docs(write), &context(&dir));
     assert!(
-        matches!(&answers[..], [Msg::Docs(docs::News::Writes(docs::WritesNews::Placed { asked: a, at })), Msg::Docs(docs::News::Writes(docs::WritesNews::Written { path, result: Ok(_) }))] if *a == asked && *at == free && *path == free),
+        matches!(&answers[..], [Msg::Docs(docs::News::Writes(writes_io::News::Placed { asked: a, at })), Msg::Docs(docs::News::Writes(writes_io::News::Written { path, result: Ok(_) }))] if *a == asked && *at == free && *path == free),
         "{answers:?}"
     );
     fs::remove_dir_all(dir.parent().unwrap()).unwrap();
@@ -1729,7 +1727,7 @@ fn a_new_note_over_a_file_answers_its_place_before_its_write() {
 // ADR 0043, COMP-6: the type of each function that performs the commands of an owner holds only the
 // answers of that owner; a function that answers with a message of the root again does not build.
 const _: fn(docs::Cmd, &Context) -> Vec<docs::News> = super::docs_group;
-const _: fn(&Context, docs::WritesCmd) -> Vec<docs::WritesNews> = super::files::write_note;
+const _: fn(&Context, writes_io::Cmd) -> Vec<writes_io::News> = super::files::write_note;
 const _: fn(&Context, docs::WorkCmd) -> docs::WorkNews = super::view::work;
 const _: fn(agent::Cmd, &Context) -> Vec<agent::Msg> = super::agent_group;
 const _: fn(&Path, BgCmd) -> Vec<BgMsg> = super::background;

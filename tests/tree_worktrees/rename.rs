@@ -2,6 +2,7 @@
 
 use crate::common;
 use crate::common::file_act;
+use zendo::core::shared::writes_io;
 
 use common::{app, key, repo, typ};
 use std::collections::VecDeque;
@@ -150,7 +151,7 @@ async fn an_autosave_between_the_move_and_its_answer_goes_to_the_new_name() {
         .filter(|c| {
             matches!(
                 c,
-                Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { .. }))
+                Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { .. }))
             )
         })
         .collect();

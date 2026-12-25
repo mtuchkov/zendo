@@ -5,6 +5,7 @@ use super::{
 };
 use crate::core::screen::status;
 use crate::core::shared::library_io;
+use crate::core::shared::tree_io;
 use crate::core::{agent, docs};
 use crate::runtime::platform::tree_watch;
 use crate::runtime::platform::tree_watcher::Backend;
@@ -182,8 +183,7 @@ fn the_tree_source_tells_a_change_and_is_quiet_without_one() {
             Backend::system(),
         )
     });
-    let Some(Msg::Docs(docs::News::Tree(docs::TreeNews::Scanned(first)))) =
-        next(&mut inbox, WITHIN)
+    let Some(Msg::Docs(docs::News::Tree(tree_io::News::Scanned(first)))) = next(&mut inbox, WITHIN)
     else {
         panic!("the first scan tells what is there")
     };
@@ -195,7 +195,7 @@ fn the_tree_source_tells_a_change_and_is_quiet_without_one() {
     });
     assert!(inbox.try_recv().is_err(), "nothing changed: no message");
     std_fs::write(root.join("docs/b.md"), "# B\n").unwrap();
-    let Some(Msg::Docs(docs::News::Tree(docs::TreeNews::Scanned(second)))) =
+    let Some(Msg::Docs(docs::News::Tree(tree_io::News::Scanned(second)))) =
         next(&mut inbox, WITHIN)
     else {
         panic!("a new file is a change")
@@ -236,7 +236,7 @@ fn a_scan_of_the_core_and_the_source_of_the_tree_tell_one_sequence() {
         named: Vec::new(),
     };
     let files = |msg: Option<Msg>| {
-        if let Some(Msg::Docs(docs::News::Tree(docs::TreeNews::Scanned(found)))) = msg {
+        if let Some(Msg::Docs(docs::News::Tree(tree_io::News::Scanned(found)))) = msg {
             Some(found.files.len())
         } else {
             None
@@ -590,7 +590,7 @@ type Looks = fn(&Look) -> Seen;
 type DiskSinks = (Sink<library_io::News>, Sink<status::Msg>);
 const _: fn(&Told, &Sink<library_io::News>, (&Look, Looks)) -> bool = super::tell_disk;
 const _: fn(Watched<Look>, DiskSinks, (&Told, Looks), Duration) = super::watch_disk;
-const _: fn(&ToldTree, &Sink<docs::TreeNews>, Scan, bool) = super::tell_tree;
+const _: fn(&ToldTree, &Sink<tree_io::News>, Scan, bool) = super::tell_tree;
 const _: fn(Watched<Vec<u32>>, Sink<BgMsg>) = super::watch_procs;
 const _: fn(Watched<BoardWatch>, Sink<BoardMsg>) = super::watch_board;
 const _: fn(&mut BoardEye, &BoardWatch) -> Option<BoardMsg> = BoardEye::look;

@@ -6,6 +6,7 @@
 use crate::core::app::{Cmd, Own, SafeCmd};
 use crate::core::screen::rekey;
 use crate::core::shared::library_io;
+use crate::core::shared::tree_io;
 use crate::core::{agent, docs};
 use crate::runtime::platform::writer;
 use std::collections::VecDeque;
@@ -28,7 +29,7 @@ pub(in crate::runtime) fn change_of(command: &Cmd) -> Option<&'static str> {
     Some(match command {
         Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
         | Cmd::LoadState { .. }
-        | Cmd::Docs(docs::Cmd::Tree(docs::TreeCmd::LoadStructure { .. }))
+        | Cmd::Docs(docs::Cmd::Tree(tree_io::Cmd::LoadStructure { .. }))
         | Cmd::ReadClipboard { .. }
         | Cmd::Agent(agent::Cmd::ChatInput(ChatCmd::DroppedFiles { .. })) => {
             return None;

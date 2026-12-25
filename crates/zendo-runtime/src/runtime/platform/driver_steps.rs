@@ -7,6 +7,7 @@ use crate::core::docs;
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg, WorkPlain};
 use crate::core::screen::{copies, pointer as core_pointer};
 use crate::core::shared::FileRequest as Request;
+use crate::core::shared::writes_io;
 use crate::core::{agent, app};
 use crate::runtime::platform::{terminal, writer};
 use crate::runtime::screen::pointer;
@@ -237,11 +238,11 @@ impl Driver {
 impl Driver {
     /// After a write of a document, the news of the writer of the program: the writes of its
     /// path ended up to this one (S76-21). The loop of the driver wraps it once (ADR 0043).
-    pub(super) fn ended_of(&mut self, command: &Cmd) -> Option<docs::WritesNews> {
+    pub(super) fn ended_of(&mut self, command: &Cmd) -> Option<writes_io::News> {
         let path = writer::write_path(command)?;
         let done = self.ended.entry(path.clone()).or_default();
         *done += 1;
-        Some(docs::WritesNews::Ended {
+        Some(writes_io::News::Ended {
             path: path.clone(),
             done: *done,
         })

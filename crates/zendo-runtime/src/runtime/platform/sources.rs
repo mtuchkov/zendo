@@ -5,8 +5,8 @@
 //! pushes its events into the queue of the loop; nothing asks it for news (SUB-3, SUB-7,
 //! SUB-10). The runtime keeps the sources (SUB-8). Each source sends the answers of their owner
 //! through a sink of that owner (ADR 0043).
-use crate::core::docs;
 use crate::core::shared::disk::{Look, Seen};
+use crate::core::shared::tree_io;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use zendo_core::core::agent::{BgMsg, BoardMsg, BoardWatch};
@@ -368,7 +368,7 @@ impl HeldLooks {
 pub const TREE_EVERY: Duration = Duration::from_secs(5);
 
 /// One scan: its fact goes to the core when `always`, else when it is new.
-fn tell_tree(told: &ToldTree, sink: &Sink<docs::TreeNews>, scan: Scan, always: bool) {
+fn tell_tree(told: &ToldTree, sink: &Sink<tree_io::News>, scan: Scan, always: bool) {
     #[cfg(test)]
     super::tree_watch::held(&scan);
     tell_found(told, sink, always, || (super::tree_git::answer(scan), ()));
@@ -380,7 +380,7 @@ fn tell_tree(told: &ToldTree, sink: &Sink<docs::TreeNews>, scan: Scan, always: b
 /// of it, and makes that only for a fact that goes.
 pub(in crate::runtime) fn tell_found<T>(
     told: &ToldTree,
-    sink: &Sink<docs::TreeNews>,
+    sink: &Sink<tree_io::News>,
     always: bool,
     find: impl FnOnce() -> (Scanned, T),
 ) -> T {
@@ -388,7 +388,7 @@ pub(in crate::runtime) fn tell_found<T>(
     let (found, more) = find();
     if always || last.as_ref() != Some(&found) {
         *last = Some(found.clone());
-        sink.send(docs::TreeNews::Scanned(Box::new(found.with_made())));
+        sink.send(tree_io::News::Scanned(Box::new(found.with_made())));
     }
     more
 }

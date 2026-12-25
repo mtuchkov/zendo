@@ -4,6 +4,7 @@
 use super::perform_files as files;
 use crate::core::docs;
 use crate::core::shared::library_io;
+use crate::core::shared::tree_io;
 use crate::docs::tree as docs_tree;
 use crate::docs::{disk as docs_disk, notes};
 use crate::runtime::platform::clipboard;
@@ -116,12 +117,12 @@ fn library(ask: library_io::Cmd, context: &Context) -> library_io::News {
 /// A command of the file tree: the read of `project-structure.toml`, or a scan. The program gives a
 /// scan to the source of the tree (`Executor::run`); the driver of the tests, which has no source
 /// thread, does it here.
-fn tree(ask: docs::TreeCmd) -> docs::TreeNews {
+fn tree(ask: tree_io::Cmd) -> tree_io::News {
     match ask {
-        docs::TreeCmd::LoadStructure { root } => {
-            docs::TreeNews::Structure(Box::new(docs_disk::load_structure(&root)))
+        tree_io::Cmd::LoadStructure { root } => {
+            tree_io::News::Structure(Box::new(docs_disk::load_structure(&root)))
         }
-        docs::TreeCmd::ScanTree(scan) => docs::TreeNews::Scanned(Box::new(tree_git::perform(scan))),
+        tree_io::Cmd::ScanTree(scan) => tree_io::News::Scanned(Box::new(tree_git::perform(scan))),
     }
 }
 

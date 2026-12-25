@@ -84,15 +84,12 @@ pub use link_open::{Cmd as LinkCmd, LinkAsk, News as LinkNews, Opening};
 pub use logs::Msg as LogsMsg;
 pub use tabs::whose::Msg as WhoseMsg;
 pub use tabs::{Cmd as TabsCmd, News as TabsNews, Out as TabsOut, SessionMsg, Tabs};
-pub use tree::{
-    Change as TreeChange, Cmd as TreeCmd, Msg as TreeMsg, News as TreeNews, Out as TreeOut,
-    View as TreeView,
-};
+pub use tree::{Change as TreeChange, Msg as TreeMsg, Out as TreeOut, View as TreeView};
 pub use work::{
     Base as WorkBase, Cmd as WorkCmd, Diffed, ENGAGED, Msg as WorkMsg, News as WorkNews,
     Out as WorkOut,
 };
-pub use writes::{Cmd as WritesCmd, News as WritesNews, Out as WritesOut};
+pub use writes::Out as WritesOut;
 
 mod cmd;
 pub use cmd::Cmd;

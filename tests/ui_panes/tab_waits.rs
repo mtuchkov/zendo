@@ -12,6 +12,7 @@ use zendo::core::docs::{LinkCmd, LinkNews as News, Opening};
 use zendo::core::shared::disk::Source;
 use zendo::core::shared::link_ask::NoLink;
 use zendo::core::shared::read_place;
+use zendo::core::shared::writes_io;
 use zendo::core::{app as core_app, docs};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
@@ -147,7 +148,7 @@ async fn a_key_after_the_tab_key_goes_into_the_document_of_the_new_tab() {
     let saved = cmds
         .iter()
         .find_map(|c| {
-            if let Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { path, body, .. })) = c {
+            if let Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, body, .. })) = c {
                 Some((path.clone(), body.clone()))
             } else {
                 None
@@ -330,7 +331,7 @@ async fn ctrl_enter_writes_the_document_before_the_search() {
         .position(|c| {
             matches!(
                 c,
-                Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { .. }))
+                Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { .. }))
             )
         })
         .expect("the write of the document");
@@ -446,7 +447,7 @@ async fn a_failed_write_of_the_document_left_is_said() {
     key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "zz");
     a.commands_of(alt_key(','), clock::now());
-    a.send(Msg::docs(docs::WritesNews::Written {
+    a.send(Msg::docs(writes_io::News::Written {
         path: root.join("docs/b.md"),
         result: Err("disk full".into()),
     }));

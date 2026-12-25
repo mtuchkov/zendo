@@ -3,9 +3,8 @@
 //! name filter, the row of the open document, and its rows on the screen. The library gives it the
 //! open document, the rows of the Notes view and the moves of zendo; it tells its parent what
 //! occurred, and asks the runtime with its commands, whose answers come back as its news (COMP-6).
-use crate::core::shared::disk::StructureNow;
-use crate::core::shared::tree;
 use crate::core::shared::tree::Tree;
+pub use crate::core::shared::tree_io::{Cmd, News};
 use std::path::PathBuf;
 
 /// The model of the file tree.
@@ -45,23 +44,6 @@ pub struct Open {
     pub path: PathBuf,
     pub rel: PathBuf,
     pub place: Option<PathBuf>,
-}
-
-/// A command of the file tree, which the runtime does (COMP-6).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Cmd {
-    /// Walk the repository, or ask git for the changes of a worktree (ADR 0009).
-    ScanTree(tree::Scan),
-    /// Read `project-structure.toml` of the repository `root`.
-    LoadStructure { root: PathBuf },
-}
-
-/// What the runtime tells the file tree: the answer of a scan, or `project-structure.toml` as it
-/// read it.
-#[derive(Debug)]
-pub enum News {
-    Scanned(Box<tree::Scanned>),
-    Structure(Box<StructureNow>),
 }
 
 /// What `enter` on a row of the tree gives.

@@ -3,6 +3,7 @@
 //! test in a repository of its own.
 use crate::common;
 use crate::common::file_act;
+use zendo::core::shared::writes_io;
 
 use common::{app, draw, key, repo, status_bar, typ};
 use ratatui::Terminal;
@@ -1298,7 +1299,7 @@ async fn a_write_that_runs_shows_in_the_status_bar() {
     assert!(
         commands.iter().any(|c| matches!(
             c,
-            core_app::Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { .. }))
+            core_app::Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { .. }))
         )),
         "the save asks for the write: {commands:?}"
     );

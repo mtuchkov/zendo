@@ -36,8 +36,9 @@
 use tokio::sync::mpsc::UnboundedSender;
 use zendo_core::core::agent::BgMsg;
 use zendo_core::core::agent::{BoardMsg, TermNews};
-use zendo_core::core::docs;
 use zendo_core::core::shared::library_io;
+use zendo_core::core::shared::tree_io;
+use zendo_core::core::shared::writes_io;
 
 use crate::core::agent;
 use crate::core::app::Msg;
@@ -81,8 +82,8 @@ owned! {
     codenav::News => Msg::code,
     pointer::Msg => Msg::Mouse,
     library_io::News => Msg::docs,
-    docs::TreeNews => Msg::docs,
-    docs::WritesNews => Msg::docs,
+    tree_io::News => Msg::docs,
+    writes_io::News => Msg::docs,
     agent::Msg => Msg::agent,
     BoardMsg => Msg::agent,
     TermNews => Msg::agent,

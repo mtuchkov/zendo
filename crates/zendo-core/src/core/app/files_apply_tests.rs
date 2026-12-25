@@ -15,6 +15,7 @@ use crate::core::shared::note::Note;
 use crate::core::shared::read_place;
 use crate::core::shared::state;
 use crate::core::shared::tree;
+use crate::core::shared::writes_io;
 use crate::core::times;
 use crate::core::{app, docs, shared as core_shared, ui};
 use crate::keys;
@@ -30,7 +31,7 @@ use zendo_test_support::testing;
 use zendo_test_support::testing::screen::test_terminal;
 
 /// The runtime tells the writes `news`: the root gives it to the docs group, as `step` does.
-fn told(app: &mut App, cmds: &mut Commands, news: docs::WritesNews) {
+fn told(app: &mut App, cmds: &mut Commands, news: writes_io::News) {
     files::writes_news(app, cmds, docs::News::Writes(news));
 }
 
@@ -41,7 +42,7 @@ fn note_written(
     path: PathBuf,
     result: Result<text_shared::Shared, String>,
 ) {
-    told(app, cmds, docs::WritesNews::Written { path, result });
+    told(app, cmds, writes_io::News::Written { path, result });
 }
 
 /// The notes that the Notes view of the tree shows, as the screen draws them (FILES-69): the notes
@@ -67,7 +68,7 @@ fn again_at_quit(app: &mut App) -> Vec<(PathBuf, String)> {
     let writes = step::finish(app, cmds)
         .into_iter()
         .filter_map(|command| match command {
-            Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { path, body, .. })) => {
+            Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, body, .. })) => {
                 Some((path, body.to_string()))
             }
             _ => None,
@@ -200,7 +201,7 @@ fn a_placed_note_is_news_of_the_writes_that_the_root_follows() {
         PathBuf::from("/r/docs/notes/2026-11-20-a.md"),
         PathBuf::from("/r/docs/notes/2026-11-20-a-2.md"),
     );
-    let placed = docs::WritesNews::Placed {
+    let placed = writes_io::News::Placed {
         asked: asked.clone(),
         at,
     };
@@ -545,13 +546,13 @@ fn the_write_of_a_merge_keeps_its_load() {
     told(
         &mut app,
         &mut cmds,
-        docs::WritesNews::Outside {
+        writes_io::News::Outside {
             path: path.clone(),
             disk: "a\nb\nc theirs\n".into(),
         },
     );
     let merged = step::finish(&mut app, mem::take(&mut cmds));
-    assert!(merged.iter().any(|c| matches!(c, Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { body, .. })) if body == "a mine\nb\nc theirs\n")), "{merged:?}");
+    assert!(merged.iter().any(|c| matches!(c, Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { body, .. })) if body == "a mine\nb\nc theirs\n")), "{merged:?}");
     note_written(
         &mut app,
         &mut cmds,
@@ -608,11 +609,11 @@ fn a_move_that_the_core_asks_for_takes_its_failed_write() {
     drop(step::finish(&mut app, mem::take(&mut cmds)));
     let at = times::now();
     let answers = [
-        Msg::docs(docs::WritesNews::Written {
+        Msg::docs(writes_io::News::Written {
             path: old.clone(),
             result: Err("2026-11-20-a.md: no room".into()),
         }),
-        Msg::docs(docs::WritesNews::Ended {
+        Msg::docs(writes_io::News::Ended {
             path: old.clone(),
             done: 1,
         }),
@@ -664,7 +665,7 @@ fn a_save_while_a_move_waits_has_the_base_of_the_moved_note() {
     let base = commands
         .iter()
         .find_map(|command| {
-            if let Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { base, .. })) = command {
+            if let Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { base, .. })) = command {
                 Some(base.clone())
             } else {
                 None
@@ -723,7 +724,7 @@ fn a_save_after_a_refused_move_has_the_base_of_the_note() {
     let base = commands
         .iter()
         .find_map(|command| {
-            if let Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { base, .. })) = command {
+            if let Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { base, .. })) = command {
                 Some(base.clone())
             } else {
                 None
@@ -782,7 +783,7 @@ fn the_editor_follows_a_move_that_the_core_asks_for() {
     let base = commands
         .iter()
         .find_map(|command| {
-            if let Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { base, .. })) = command {
+            if let Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { base, .. })) = command {
                 Some(base.clone())
             } else {
                 None
@@ -816,7 +817,7 @@ fn base_of_save(app: &mut App, cmds: &mut app::Commands, path: &Path) -> Option<
     commands
         .iter()
         .find_map(|command| {
-            if let Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { base, .. })) = command {
+            if let Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { base, .. })) = command {
                 Some(base.clone())
             } else {
                 None
@@ -843,7 +844,7 @@ fn a_second_move_while_the_first_waits_keeps_the_base() {
     assert!(
         !asked.iter().any(|command| matches!(
             command,
-            Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { .. }))
+            Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { .. }))
         )),
         "the save waits for the held move"
     );
@@ -860,7 +861,7 @@ fn a_second_move_while_the_first_waits_keeps_the_base() {
     let base = went
         .iter()
         .find_map(|command| {
-            if let Cmd::Docs(docs::Cmd::Writes(docs::WritesCmd::Write { path, base, .. })) = command
+            if let Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, base, .. })) = command
             {
                 Some((path.clone(), base.clone()))
             } else {
