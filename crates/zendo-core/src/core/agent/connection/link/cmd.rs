@@ -1,6 +1,7 @@
 //! The commands of the link for the runtime, and what the runtime tells it back (COMP-6): the
-//! agent group wraps a command in `agent::Cmd::Link`, and the runtime answers with the news of the
-//! pillar (`agent::News`), so it does not know where the link is in the tree.
+//! connection tells a command as plain data, which the agent group gives the root as
+//! `agent::Cmd::Launch`, `agent::Cmd::Send` or `agent::Cmd::Light`, and the runtime answers the
+//! light model with `agent::LightModel`, so it does not know where the link is in the tree.
 use crate::core::shared::agent;
 use crate::core::shared::agent::Launch;
 use crate::core::shared::agent::api::{Api, Light};

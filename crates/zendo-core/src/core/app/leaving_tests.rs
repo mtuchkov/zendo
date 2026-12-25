@@ -12,7 +12,8 @@ use crate::core::times;
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo_test_support::testing;
 
-/// The background process `pgid` of agent session 0, found by a step of a test with no scan.
+/// The background process `pgid` of agent session 0, found by a scan of the process tree: it runs
+/// under the agent, process 10.
 fn running(app: &mut App, pgid: u32) {
     let at = app.now;
     let proc = |pid, ppid, args: String| Proc {
