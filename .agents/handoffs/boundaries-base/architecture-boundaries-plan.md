@@ -332,6 +332,15 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
   `cfg(test)`. Left: the decisions of the chat view, which the root still reads and decides in
   about 60 places; `ui/thread*`; the `cfg(test)` re-exports of the root tests; Background and
   AgentLog in the leaving group of the root (D-S6-1). Pass 3 is in work.*
+  *Documents closed (2026-12-25, passes 1–7): `docs/mod.rs` gives out 17 names with `Docs` (20
+  after pass 6). Navigation, editing and storage are components, and the docs group names nothing
+  below them. Pass 7 moved plain data to base (the map of the rows, the delta view, the outs of
+  the editor, the work, the tabs and the large documents, the asks of code, the styles of a view,
+  a typed key) and formed the editing group. Against `18eb7cb4`: `graph_cross_edges` 1198 → 1196,
+  `graph_core_cross_edges` 418 → 402, `graph_public_model_fields` 137 → 130, `graph_root_fan_out`
+  36 → 34. Left: `LogsMsg`, whose constructor would name `Loglets` in the messages of the docs and
+  the storage groups (+2 `graph_cross_edges`), and `Geometry`, whose column counts the rows that a
+  split moves for the tests of the editor (in base a model cell, or a cross edge to the counts).*
   Decisions of S6, each auto-approved for the final review of the user:
   - D-S6-1: the models that the root keeps move into their pillar: `base_pick` and `link_open` to
     the documents, `background` and `agent_log` to the agent (ADR 0048); `pillars.md` follows.
