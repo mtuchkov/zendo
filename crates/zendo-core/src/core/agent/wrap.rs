@@ -1,11 +1,9 @@
 //! The answers and the commands of the children of the agent group as the message and the
-//! command of the group (COMP-5), so that the root names only its child:
-//! `Msg::agent(chat_input::News::..)` (issue #187). Each `impl` is written by hand: the graph of
+//! command of the group (COMP-5), so that the root names only its child: `Msg::agent(..)` with
+//! a constructor of the group, or with a type that the group gives out (issue #187). Each `impl` is written by hand: the graph of
 //! the app sees an `impl` as an item, not one that a macro writes.
 use super::conversation;
 use super::{Cmd, Msg, background_work, connection};
-use crate::core::agent::conversation::chat_input::composer::{tools, window};
-use crate::core::agent::conversation::chat_input::{ComposerMsg, EditMsg};
 use crate::core::agent::terms_io::TermCmd;
 use crate::core::agent::{board_link, side_chats, terms_io};
 use crate::core::shared::agent;
@@ -18,60 +16,54 @@ use chrono::{DateTime, Local};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-/// The group has one carrier of the message of the chat input, `Msg::Chat` (COMP-5). These three
-/// build it for the input of agent session `session` and replace the old variants `Input`, `Edit`
-/// and `Window` one for one.
+/// The messages of the chat input of agent session `session`, which the conversation builds from
+/// the data of each kind (COMP-5).
 impl Msg {
     /// A message of the chat input of agent session `session`: its changes.
-    pub fn input(session: usize, msg: ComposerMsg) -> Msg {
-        Msg::Conversation(conversation::Msg::chat((session, msg)))
+    pub fn input(session: usize, msg: conversation::ComposerMsg) -> Msg {
+        Msg::Conversation(conversation::Msg::input(session, msg))
     }
 
     /// A message of the edits of the chat input of agent session `session`.
-    pub fn edit(session: usize, msg: EditMsg) -> Msg {
-        Msg::Conversation(conversation::Msg::chat((session, msg)))
-    }
-
-    /// A message of the chip window of the chat input of agent session `session`.
-    pub fn window(session: usize, msg: window::Msg) -> Msg {
-        Msg::Conversation(conversation::Msg::chat((session, msg)))
+    pub fn edit(session: usize, msg: conversation::EditMsg) -> Msg {
+        Msg::Conversation(conversation::Msg::edit(session, msg))
     }
 
     /// The key `act` of the chip window of the input of agent session `session`, with a page of
     /// `page` rows of `width` cells (CLAUDE-50).
     pub fn chip_key(session: usize, act: Option<ChipAct>, page: usize, width: usize) -> Msg {
-        Msg::window(session, window::Msg::Key { act, page, width })
+        Msg::Conversation(conversation::Msg::chip_key(session, act, page, width))
     }
 
     /// The wheel moves the scroll of the chip window by `rows` rows of `width` cells (CLAUDE-50).
     pub fn chip_scroll(session: usize, rows: isize, width: usize) -> Msg {
-        Msg::window(session, window::Msg::ScrollRows { rows, width })
+        Msg::Conversation(conversation::Msg::chip_scroll(session, rows, width))
     }
 
     /// `esc` closes the chip window (CLAUDE-51).
     pub fn chip_close(session: usize) -> Msg {
-        Msg::window(session, window::Msg::Close)
+        Msg::Conversation(conversation::Msg::chip_close(session))
     }
 
     /// A click on the chip `label` of the input; the second one of a double-click opens it.
     pub fn chip_click(session: usize, label: String) -> Msg {
-        Msg::window(session, window::Msg::ClickChip { label })
+        Msg::Conversation(conversation::Msg::chip_click(session, label))
     }
 
     /// A click on a chip of a message; the second one of a double-click opens it (CLAUDE-63).
     pub fn chip_click_message(session: usize, content: String) -> Msg {
-        Msg::window(session, window::Msg::ClickMessage { content })
+        Msg::Conversation(conversation::Msg::chip_click_message(session, content))
     }
 
     /// Show the text `lines` that is no chip in the chip window, under `label` (INTER-15).
     pub fn chip_show(session: usize, label: String, lines: Vec<String>) -> Msg {
-        Msg::window(session, window::Msg::Show { label, lines })
+        Msg::Conversation(conversation::Msg::chip_show(session, label, lines))
     }
 
     /// `down` on the last row of the input: the cursor goes to the first of the `count` chat tools
     /// (TOOLS-6).
     pub fn tools_enter(session: usize, count: usize) -> Msg {
-        Msg::tools(session, tools::Msg::Enters { count })
+        Msg::Conversation(conversation::Msg::tools_enter(session, count))
     }
 
     /// The key `act` on the `count` chat tools; `doc`: the open document of the tool (TOOLS-4,
@@ -82,32 +74,27 @@ impl Msg {
         count: usize,
         doc: Option<String>,
     ) -> Msg {
-        Msg::tools(session, tools::Msg::Key { act, count, doc })
+        Msg::Conversation(conversation::Msg::tools_key(session, act, count, doc))
     }
 
     /// A click, on the tool or elsewhere (TOOLS-4, PANES-46).
     pub fn tools_click(session: usize, on_tool: bool) -> Msg {
-        Msg::tools(session, tools::Msg::Clicked { on_tool })
+        Msg::Conversation(conversation::Msg::tools_click(session, on_tool))
     }
 
     /// The open document is `id`, and `count` chat tools show (TOOLS-2, TOOLS-11).
     pub fn tools_sync(session: usize, id: Option<String>, count: usize) -> Msg {
-        Msg::tools(session, tools::Msg::Synced { id, count })
+        Msg::Conversation(conversation::Msg::tools_sync(session, id, count))
     }
 
     /// A click on the tool `open document` of the document `id` (TOOLS-4).
     pub fn tools_toggle(session: usize, id: String) -> Msg {
-        Msg::tools(session, tools::Msg::ToggleDoc { id })
+        Msg::Conversation(conversation::Msg::tools_toggle(session, id))
     }
 
     /// The file or folder `old` has the name `new` now: the choice of a document follows (TOOLS-5).
     pub fn tools_moved(session: usize, old: String, new: String) -> Msg {
-        Msg::tools(session, tools::Msg::Moved { old, new })
-    }
-
-    /// A message of the chat tools of the input of agent session `session`.
-    fn tools(session: usize, msg: tools::Msg) -> Msg {
-        Msg::window(session, window::Msg::Tools(msg))
+        Msg::Conversation(conversation::Msg::tools_moved(session, old, new))
     }
 
     /// The drafts of the chat inputs that the state file kept, by agent session (ADR 0011).

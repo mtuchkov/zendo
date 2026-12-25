@@ -5693,6 +5693,7 @@ digraph app {
   "core::agent::conversation::chat_input::composer::window::fn" -> "core::shared::At" [label="reads"];
   "core::agent::conversation::chat_input::composer::window::fn" -> "core::shared::At" [label="uses"];
   "core::agent::conversation::chat_input::composer::window::Msg" -> "core::agent::conversation::chat_input::composer::tools::Msg" [label="has"];
+  "core::agent::conversation::chat_input::composer::window::Msg" -> "core::agent::conversation::chat_input::composer::tools::Msg" [label="uses"];
   "core::agent::conversation::chat_input::composer::window::Msg" -> "core::shared::disk::Opened" [label="has"];
   "core::agent::conversation::chat_input::composer::window::Msg" -> "core::shared::latest::Ticket" [label="has"];
   "core::agent::conversation::chat_input::composer::window::Out" -> "core::shared::latest::Ticket" [label="has"];
@@ -6076,6 +6077,8 @@ digraph app {
   "core::agent::conversation::Conversation" -> "core::shared::row_map::fn" [label="uses"];
   "core::agent::conversation::Conversation" -> "core::shared::fn" [label="uses"];
   "core::agent::conversation::Conversation" -> "core::shared::At" [label="uses"];
+  "core::agent::conversation::Msg" -> "core::agent::conversation::chat_input::composer::composer_edit::EditMsg" [label="uses"];
+  "core::agent::conversation::Msg" -> "core::agent::conversation::chat_input::composer::composer_msg::Msg" [label="uses"];
   "core::agent::conversation::Msg" -> "core::agent::conversation::chat_input::pane::Msg" [label="has"];
   "core::agent::conversation::Msg" -> "core::agent::conversation::chat_input::pane::Msg" [label="uses"];
   "core::agent::conversation::Msg" -> "core::agent::conversation::hold::Msg" [label="has"];
@@ -6228,8 +6231,6 @@ digraph app {
   "core::agent::Msg" -> "core::agent::connection::Msg" [label="uses"];
   "core::agent::Msg" -> "core::agent::conversation::chat_input::composer::composer_edit::EditMsg" [label="uses"];
   "core::agent::Msg" -> "core::agent::conversation::chat_input::composer::composer_msg::Msg" [label="uses"];
-  "core::agent::Msg" -> "core::agent::conversation::chat_input::composer::tools::Msg" [label="uses"];
-  "core::agent::Msg" -> "core::agent::conversation::chat_input::composer::window::Msg" [label="uses"];
   "core::agent::Msg" -> "core::agent::conversation::Msg" [label="has"];
   "core::agent::Msg" -> "core::agent::conversation::Msg" [label="uses"];
   "core::agent::Msg" -> "core::agent::names::Msg" [label="has"];

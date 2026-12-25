@@ -109,7 +109,7 @@ fn the_question_for_the_name_of_an_image_goes_up_with_its_words() {
 #[test]
 fn the_questions_of_a_queue_go_back_into_the_input_of_their_session() {
     let mut c = Conversation::default();
-    let back = Msg::chat(ChatMsg::put_back(
+    let back = Msg::Chat(ChatMsg::put_back(
         1,
         &["first".to_string(), "second".to_string()],
     ));
@@ -123,7 +123,7 @@ fn the_questions_of_a_queue_go_back_into_the_input_of_their_session() {
 #[test]
 fn the_input_of_a_tab_goes_and_the_drafts_go_up() {
     let mut c = Conversation::default();
-    c.update(Msg::chat(ChatMsg::put_back(7, &["tab".to_string()])), at());
+    c.update(Msg::Chat(ChatMsg::put_back(7, &["tab".to_string()])), at());
     assert_eq!(c.input_text(7), "tab");
     c.update(Msg::chat_forget(7), at());
     assert!(c.input_empty(7), "{:?}", c.input_text(7));

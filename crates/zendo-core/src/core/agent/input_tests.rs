@@ -1,7 +1,5 @@
 //! The chat inputs as the agent group publishes them, through the messages of the group (COMP-4).
 use crate::core::agent::conversation;
-use crate::core::agent::conversation::chat_input::composer::tools;
-use crate::core::agent::conversation::chat_input::composer::window;
 use crate::core::agent::conversation::chat_input::{ComposerMsg, Msg as ChatMsg};
 use crate::core::agent::{Agent, Msg};
 use crate::core::shared::agent::{Attachment, Command, Event};
@@ -106,20 +104,13 @@ fn the_group_tells_the_suggestions_the_tools_and_the_window() {
     input(&mut g, 0, ComposerMsg::UpdateSlash);
     assert!(g.slash_open(0) && !g.at_open(0));
     assert_eq!(g.pick_rows(0), 1);
-    let tools = |msg| Msg::window(0, window::Msg::Tools(msg));
-    g.update(tools(tools::Msg::Enters { count: 1 }), times::now());
-    g.update(
-        tools(tools::Msg::ToggleDoc { id: "a.md".into() }),
-        times::now(),
-    );
+    g.update(Msg::tools_enter(0, 1), times::now());
+    g.update(Msg::tools_toggle(0, "a.md".into()), times::now());
     assert_eq!(g.tools_cursor(0), Some(0));
     assert!(g.doc_selected(0, "a.md"));
     assert!(!g.chip_window_open(0));
-    let show = window::Msg::Show {
-        label: "out".into(),
-        lines: vec!["one".into()],
-    };
-    g.update(Msg::window(0, show), times::now());
+    let show = Msg::chip_show(0, "out".into(), vec!["one".into()]);
+    g.update(show, times::now());
     assert!(g.chip_window_open(0));
     assert_eq!(g.chip_window_scroll(0), Some((0, 0)));
 }
@@ -146,11 +137,8 @@ fn the_group_passes_on_the_views_of_an_input() {
     input(&mut g, 2, ComposerMsg::TypeStr("/re".into()));
     input(&mut g, 2, ComposerMsg::UpdateSlash);
     assert!(matches!(g.picks(2), Some(Picks::Slash { total: 1, .. })));
-    let show = window::Msg::Show {
-        label: "out".into(),
-        lines: vec!["one".into(), "two".into()],
-    };
-    g.update(Msg::window(1, show), times::now());
+    let show = Msg::chip_show(1, "out".into(), vec!["one".into(), "two".into()]);
+    g.update(show, times::now());
     assert_eq!(g.chip_window(1).map(|h| h.widest), Some(3));
     assert_eq!(g.chip_window_rows(1, 10, 10), 2);
     assert_eq!(g.chip_window_lines(1, 10, 1), [("one".to_string(), false)]);

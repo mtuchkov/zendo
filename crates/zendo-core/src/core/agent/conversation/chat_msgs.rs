@@ -8,12 +8,6 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 impl Msg {
-    /// A message of the chat input of one agent session, of its kind: the changes, the edits or
-    /// the chip window, with the session (`chat_input::kinds`).
-    pub(in crate::core::agent) fn chat(msg: impl Into<ChatMsg>) -> Msg {
-        Msg::Chat(msg.into())
-    }
-
     /// The drafts of the chat inputs that the state file kept, by agent session (ADR 0011).
     pub(in crate::core::agent) fn chat_load(drafts: BTreeMap<usize, InputDraft>) -> Msg {
         Msg::Chat(ChatMsg::Load(drafts))
