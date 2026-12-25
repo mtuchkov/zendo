@@ -12,7 +12,7 @@ Written by `crates/zendo-checks/tests/governance/app_graph.rs` with `ZENDO_UPDAT
 | `graph_split_structs` | 54 |
 | `graph_foreign_reads` (information) | 501 |
 | `graph_core_to_io` | 0 |
-| `graph_public_model_fields` | 137 |
+| `graph_public_model_fields` | 130 |
 | `graph_decisions_outside_owner` | 233 |
 | `graph_platform_to_pillar` | 117 |
 | `graph_shared_models_and_decisions` | 0 |
@@ -3531,13 +3531,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `core::docs::large::write::Op.at` (pub)
 - `core::docs::large::write::Op.removed` (pub)
 - `core::docs::large::write::Op.added` (pub)
-- `core::docs::large::write::Writing.draft` (pub(super))
-- `core::docs::large::write::Writing.on` (pub(super))
-- `core::docs::large::write::Writing.col` (pub(super))
-- `core::docs::large::write::Writing.due` (pub(super))
-- `core::docs::large::write::Writing.over` (pub(super))
-- `core::docs::large::write::Writing.warned` (pub(super))
-- `core::docs::large::write::Writing.refused` (pub(super))
 - `core::docs::navigation::base_pick::window::Window.label` (pub(super))
 - `core::docs::navigation::base_pick::window::Window.field` (pub(super))
 - `core::docs::navigation::base_pick::window::Window.branches` (pub(super))

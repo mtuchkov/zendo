@@ -132,7 +132,7 @@ impl Large {
         let edited = self
             .writing
             .as_ref()
-            .filter(|writing| writing.over)
+            .filter(|writing| writing.over())
             .map(|writing| writing.draft().edits().lines());
         self.kept()
             .map(|scanned| edited.unwrap_or_else(|| scanned.windows.index().lines()))
@@ -247,7 +247,7 @@ impl Large {
             Line::NotRead => Some(missing.clone()),
             Line::Past => None,
         };
-        let Some(writing) = self.writing.as_ref().filter(|writing| writing.over) else {
+        let Some(writing) = self.writing.as_ref().filter(|writing| writing.over()) else {
             return scanned.windows.lines(view).map_while(row).collect();
         };
         let lines = writing

@@ -12,6 +12,7 @@
 use super::owner_save::Told;
 use super::{Draft, Scan, Written};
 use crate::core::shared::Latest;
+use std::mem;
 
 /// One change of the lines of the edited document: the lines `at..at + removed.len()` became the
 /// lines `added`.
@@ -58,11 +59,11 @@ enum Saving {
 /// The write mode of one large document: its draft, the cursor column, the undo and the save.
 #[derive(Debug)]
 pub struct Writing {
-    pub(super) draft: Draft,
+    draft: Draft,
     /// Write mode is on; the draft stays after it, while it is not saved.
-    pub(super) on: bool,
+    on: bool,
     /// The char of the cursor in its line; the line is the row of the view.
-    pub(super) col: usize,
+    col: usize,
     undo: Vec<Op>,
     redo: Vec<Op>,
     /// The ops since the save was sent, for the draft over the scan of the saved file.
@@ -76,9 +77,9 @@ pub struct Writing {
     /// A save was asked while one ran: it goes when the draft is over the saved file.
     again: bool,
     /// The scan that ended let the save that was asked go now.
-    pub(super) due: bool,
+    due: bool,
     /// The draft counts the lines of the windows that show: the view shows the edits.
-    pub(super) over: bool,
+    over: bool,
     /// A scan of other bytes came while edits were not saved (A6W-102).
     conflict: bool,
     /// The lines of the view when the save wrote the file, from its line `.0`, until the windows
@@ -88,10 +89,10 @@ pub struct Writing {
     changes: u64,
     asked: u64,
     /// The user was told that a second esc or quit drops edits that cannot be saved.
-    pub(super) warned: bool,
+    warned: bool,
     /// The last save did not write, and no save ran since: true for a failure, which one more
     /// try can write (WRITE-7), false for a backup that waits for the choice of the user.
-    pub(super) refused: Option<bool>,
+    refused: Option<bool>,
 }
 
 /// The chars of a line of the snapshot: the view shows no more of a line.
@@ -135,6 +136,42 @@ impl Writing {
 
     pub fn col(&self) -> usize {
         self.col
+    }
+
+    /// Write mode starts again over the draft that stays.
+    pub(super) fn turn_on(&mut self) {
+        self.on = true;
+    }
+
+    /// Write mode stops; the draft stays while it is not saved.
+    pub(super) fn turn_off(&mut self) {
+        self.on = false;
+    }
+
+    /// The cursor goes to the char `col` of its line.
+    pub(super) fn place(&mut self, col: usize) {
+        self.col = col;
+    }
+
+    /// The draft counts the lines of the windows that show: the view shows the edits.
+    pub fn over(&self) -> bool {
+        self.over
+    }
+
+    /// The save that was asked while one ran goes now: true once, after the scan that let it go.
+    pub(super) fn take_due(&mut self) -> bool {
+        mem::take(&mut self.due)
+    }
+
+    /// The user is told that a second esc or quit drops the edits that cannot be saved.
+    pub(super) fn warn(&mut self) {
+        self.warned = true;
+    }
+
+    /// The last save did not write, and no save ran since: true for a failure, which one more try
+    /// can write (WRITE-7), false for a backup that waits for the choice of the user.
+    pub fn refused(&self) -> Option<bool> {
+        self.refused
     }
 
     /// The edits are not in the file.

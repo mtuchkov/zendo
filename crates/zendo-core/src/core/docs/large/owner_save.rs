@@ -1,6 +1,5 @@
 //! The save of the edits of the owner of a large document (DOC-31, WRITE-7, WRITE-34): the save
 //! off the loop, its answer, the save that waited for a scan, and why the edits are in no file.
-use std::mem;
 use std::ops::Range;
 
 use super::{Cmd, Large, Out, Saved, Writing};
@@ -77,7 +76,7 @@ impl Large {
             return Some("zendo could not read the saved file again");
         }
         let edited = !writing.saving() && writing.draft().edits().edited();
-        match (edited, writing.conflict(), writing.refused) {
+        match (edited, writing.conflict(), writing.refused()) {
             (true, true, _) => Some("the file changed on the disk"),
             (true, false, Some(_)) => Some("their last save did not write"),
             _ => None,
@@ -87,7 +86,7 @@ impl Large {
     /// The last save failed, and one more try may write the edits (WRITE-7, A6W-202).
     pub fn retries(&self) -> bool {
         self.writing.as_ref().is_some_and(|writing| {
-            writing.refused == Some(true)
+            writing.refused() == Some(true)
                 && !writing.saving()
                 && !writing.conflict()
                 && writing.draft().edits().edited()
@@ -96,10 +95,7 @@ impl Large {
 
     /// After a scan ended: a save that was asked while one ran goes now.
     pub(super) fn save_due(&mut self) -> Vec<Out> {
-        let due = self
-            .writing
-            .as_mut()
-            .is_some_and(|writing| mem::take(&mut writing.due));
+        let due = self.writing.as_mut().is_some_and(Writing::take_due);
         if due { self.save() } else { Vec::new() }
     }
 }

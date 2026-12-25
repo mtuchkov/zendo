@@ -26,9 +26,9 @@ impl LargeDocs {
             Step::Stop | Step::Warn => {
                 owner.writing.iter_mut().for_each(|writing| {
                     if step == Step::Stop {
-                        writing.on = false
+                        writing.turn_off()
                     } else {
-                        writing.warned = true
+                        writing.warn()
                     }
                 });
                 Vec::new()
@@ -48,7 +48,7 @@ impl LargeDocs {
                     owner
                         .writing
                         .iter_mut()
-                        .for_each(|writing| writing.col = col);
+                        .for_each(|writing| writing.place(col));
                     Vec::new()
                 }
                 Err(why) => vec![Out::Flash(why.into())],

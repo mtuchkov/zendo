@@ -34,7 +34,7 @@ impl super::Large {
     /// Write mode starts, over the edits that are not saved yet, else over the scan of the file.
     pub(super) fn start_write(&mut self) -> Result<(), &'static str> {
         if let Some(writing) = self.writing.as_mut() {
-            writing.on = true;
+            writing.turn_on();
             return Ok(());
         }
         let scan = self.scan_now().ok_or(NOT_YET)?;
@@ -54,12 +54,12 @@ impl super::Large {
         let (Some(scanned), Some(writing)) = (self.kept(), self.writing.as_ref()) else {
             return Err(NOT_YET);
         };
-        match (writing.over, writing.conflict()) {
+        match (writing.over(), writing.conflict()) {
             (false, true) => return Err(CONFLICT),
             (false, false) => return Err(SAVING),
             _ => {}
         }
-        match writing.draft.edits().line(&scanned.windows, line) {
+        match writing.draft().edits().line(&scanned.windows, line) {
             Line::Held(text) => Ok(text.into_owned()),
             Line::Cut(_) => Err(CUT),
             Line::NotRead | Line::Past => Err(LOADING),
@@ -68,7 +68,7 @@ impl super::Large {
 
     /// `edit` with the cursor on the line `row`: the line and the char of the cursor after it.
     pub(super) fn edit(&mut self, row: usize, edit: Edit) -> Result<(usize, usize), &'static str> {
-        let col = self.writing.as_ref().ok_or(NOT_YET)?.col;
+        let col = self.writing.as_ref().ok_or(NOT_YET)?.col();
         match edit {
             Edit::Undo | Edit::Redo => self.history(edit),
             Edit::Left | Edit::Right | Edit::Home | Edit::End => Ok(self.moved(row, col, edit)),
@@ -159,7 +159,7 @@ impl super::Large {
     /// Undo or redo: the cursor goes to the start of the line where the op is.
     fn history(&mut self, edit: Edit) -> Result<(usize, usize), &'static str> {
         let writing = self.writing.as_mut().ok_or(NOT_YET)?;
-        if !writing.over {
+        if !writing.over() {
             return Err(if writing.conflict() { CONFLICT } else { SAVING });
         }
         let at = if edit == Edit::Undo {
@@ -173,8 +173,8 @@ impl super::Large {
     /// The lines of the file that the lines `view` of the document show, for the reads of the
     /// view: the document itself without write mode, or when its edits are not over the windows.
     pub(super) fn file_view(&self, view: Range<usize>) -> Range<usize> {
-        match self.writing.as_ref().filter(|writing| writing.over) {
-            Some(writing) => file_span(writing.draft.edits(), view),
+        match self.writing.as_ref().filter(|writing| writing.over()) {
+            Some(writing) => file_span(writing.draft().edits(), view),
             None => view,
         }
     }
