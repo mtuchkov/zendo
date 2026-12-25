@@ -765,7 +765,7 @@ async fn a_path_in_code_of_a_scrolled_transcript_opens() {
         .unwrap()
         + 3;
     // A scroll that does not move fails here with the rows, and does not hang the suite.
-    common::waits::wait_for("the scroll up to the row with `first`", || {
+    common::waits::wait_for_async("the scroll up to the row with `first`", || {
         let rows = draw(&mut a, 160, 40);
         if rows.iter().any(|r| r.contains("first")) {
             return Ok(());
@@ -777,7 +777,8 @@ async fn a_path_in_code_of_a_scrolled_transcript_opens() {
             modifiers: KeyModifiers::NONE,
         });
         Err(rows.join("\n"))
-    });
+    })
+    .await;
     let at = spot(&mut a, "first", 0);
     let at = (at.0 + 7, at.1);
     click(&mut a, at, KeyModifiers::CONTROL);
