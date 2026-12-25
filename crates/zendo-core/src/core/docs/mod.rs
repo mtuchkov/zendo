@@ -272,6 +272,7 @@ impl Docs {
             ),
             Msg::Write { path, body, new } => loads::save(self, (path, body, new), at),
             Msg::Quit => self.quit(at),
+            Msg::Say { shown, lines } => self.say(shown, lines, at),
             Msg::Review { path, rel } => self.review(&path, rel).into_iter().collect(),
             Msg::Conflicts(msg) => backups::conflicts_msg(self, msg, at),
             Msg::Moved { old, new, follow } => self.moved_to(old, new, follow, at),
@@ -331,6 +332,10 @@ mod library_feed;
 mod loads;
 mod move_names;
 mod moves;
+mod say;
+mod say_text;
+pub use say::SayStart;
+pub use say_text::SAY_HERE;
 mod quit;
 mod tabs_feed;
 mod tree_feed;

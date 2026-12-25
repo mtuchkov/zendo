@@ -49,6 +49,13 @@ pub enum Msg {
         body: text_shared::Shared,
         new: bool,
     },
+    /// `say` (say it here): the group takes the place of the mark from the read cursor or the
+    /// editor in front, with `shown` and `lines`, the key of the rows of read mode and the source
+    /// lines that the screen shows; it tells what starts (NOTE-25, seam 1).
+    Say {
+        shown: Option<u64>,
+        lines: Vec<String>,
+    },
     /// The user quits, after the save of write mode: the texts whose write failed go once more,
     /// and a text of zendo in no file keeps zendo open once (WRITE-7, S76-12, S74-20).
     Quit,

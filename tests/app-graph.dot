@@ -973,7 +973,6 @@ digraph app {
   subgraph "cluster_core::app::say" {
     label="core::app::say";
     "core::app::say::fn" [label="fn", shape=note];
-    "core::app::say::Words" [label="Words"];
   }
   subgraph "cluster_core::app::selection" {
     label="core::app::selection";
@@ -1675,6 +1674,15 @@ digraph app {
   subgraph "cluster_core::docs::quit" {
     label="core::docs::quit";
     "core::docs::quit::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::docs::say" {
+    label="core::docs::say";
+    "core::docs::say::SayStart" [label="SayStart"];
+  }
+  subgraph "cluster_core::docs::say_text" {
+    label="core::docs::say_text";
+    "core::docs::say_text::fn" [label="fn", shape=note];
+    "core::docs::say_text::Words" [label="Words"];
   }
   subgraph "cluster_core::docs::tabs" {
     label="core::docs::tabs";
@@ -8246,24 +8254,23 @@ digraph app {
   "core::app::say::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::say::fn" -> "core::app::chat::inputs::fn" [label="uses"];
   "core::app::say::fn" -> "core::app::commands::Commands" [label="uses"];
+  "core::app::say::fn" -> "core::app::docs_calls::fn" [label="uses"];
   "core::app::say::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::say::fn" -> "core::app::files_apply::fn" [label="uses"];
   "core::app::say::fn" -> "core::app::fit::fn" [label="uses"];
   "core::app::say::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::say::fn" -> "core::app::App" [label="reads"];
   "core::app::say::fn" -> "core::app::App" [label="uses"];
-  "core::app::say::fn" -> "core::app::say::Words" [label="uses"];
-  "core::app::say::fn" -> "core::app::selection::fn" [label="uses"];
   "core::app::say::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::app::say::fn" -> "core::docs::editor::kinds::Say" [label="uses"];
   "core::app::say::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
-  "core::app::say::fn" -> "core::docs::editor::read::Msg" [label="uses"];
   "core::app::say::fn" -> "core::docs::editor::Msg" [label="uses"];
-  "core::app::say::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::say::fn" -> "core::docs::msg::Msg" [label="uses"];
+  "core::app::say::fn" -> "core::docs::out::Out" [label="uses"];
+  "core::app::say::fn" -> "core::docs::say::SayStart" [label="reads"];
+  "core::app::say::fn" -> "core::docs::say::SayStart" [label="uses"];
   "core::app::say::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::say::fn" -> "core::ui::read_plan::fn" [label="uses"];
-  "core::app::say::fn" -> "text::code::fn" [label="uses"];
   "core::app::selection::fn" -> "core::agent::chat_input::composer::composer_msg::Msg" [label="uses"];
   "core::app::selection::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::selection::fn" -> "core::agent::Msg" [label="uses"];
@@ -10390,6 +10397,7 @@ digraph app {
   "core::docs::Docs" -> "core::docs::conflicts::Conflicts" [label="reads"];
   "core::docs::Docs" -> "core::docs::conflicts::Msg" [label="uses"];
   "core::docs::Docs" -> "core::docs::conflicts::Out" [label="uses"];
+  "core::docs::Docs" -> "core::docs::editor::kinds::Say" [label="uses"];
   "core::docs::Docs" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::docs::Docs" -> "core::docs::editor::read::Msg" [label="uses"];
   "core::docs::Docs" -> "core::docs::editor::read::fn" [label="uses"];
@@ -10412,6 +10420,7 @@ digraph app {
   "core::docs::Docs" -> "core::docs::library::msg::Msg" [label="uses"];
   "core::docs::Docs" -> "core::docs::library::msg::News" [label="uses"];
   "core::docs::Docs" -> "core::docs::library::out::Out" [label="uses"];
+  "core::docs::Docs" -> "core::docs::library::view::View" [label="reads"];
   "core::docs::Docs" -> "core::docs::library::view::View" [label="uses"];
   "core::docs::Docs" -> "core::docs::library::Library" [label="has"];
   "core::docs::Docs" -> "core::docs::library::Library" [label="reads"];
@@ -10435,6 +10444,8 @@ digraph app {
   "core::docs::Docs" -> "core::docs::out::Out" [label="uses"];
   "core::docs::Docs" -> "core::docs::out::fn" [label="uses"];
   "core::docs::Docs" -> "core::docs::quit::fn" [label="uses"];
+  "core::docs::Docs" -> "core::docs::say::SayStart" [label="uses"];
+  "core::docs::Docs" -> "core::docs::say_text::fn" [label="uses"];
   "core::docs::Docs" -> "core::docs::tabs::Tabs" [label="has"];
   "core::docs::Docs" -> "core::docs::tabs::Tabs" [label="uses"];
   "core::docs::Docs" -> "core::docs::tabs::Msg" [label="uses"];
@@ -10473,6 +10484,7 @@ digraph app {
   "core::docs::Docs" -> "core::shared::theme::Theme" [label="uses"];
   "core::docs::Docs" -> "core::shared::At" [label="reads"];
   "core::docs::Docs" -> "core::shared::At" [label="uses"];
+  "core::docs::Docs" -> "text::code::fn" [label="uses"];
   "core::docs::Docs" -> "text::decor::Ask" [label="uses"];
   "core::docs::Docs" -> "text::decor::Decor" [label="uses"];
   "core::docs::Docs" -> "text::ink::Row" [label="uses"];
@@ -10539,6 +10551,7 @@ digraph app {
   "core::docs::out::Out" -> "core::docs::editor::Out" [label="has"];
   "core::docs::out::Out" -> "core::docs::find::msg::Out" [label="has"];
   "core::docs::out::Out" -> "core::docs::library::out::Out" [label="has"];
+  "core::docs::out::Out" -> "core::docs::say::SayStart" [label="has"];
   "core::docs::out::Out" -> "core::docs::tabs::Out" [label="has"];
   "core::docs::out::Out" -> "core::docs::tree::msg::Out" [label="has"];
   "core::docs::out::Out" -> "core::docs::work::msg::Out" [label="has"];
@@ -10567,6 +10580,8 @@ digraph app {
   "core::docs::plain_editor::EditorPlain" -> "core::docs::editor::Msg" [label="uses"];
   "core::docs::plain_library::LibraryPlain" -> "core::docs::library::msg::Msg" [label="uses"];
   "core::docs::plain_library::LibraryPlain" -> "core::shared::file_op::FileRequest" [label="has"];
+  "core::docs::say::SayStart" -> "core::docs::editor::kinds::Say" [label="has"];
+  "core::docs::say_text::fn" -> "core::docs::say_text::Words" [label="uses"];
   "core::docs::tabs::history::History" -> "core::docs::tabs::history::fn" [label="uses"];
   "core::docs::tabs::history::History" -> "core::docs::tabs::history::Went" [label="uses"];
   "core::docs::tabs::history::History" -> "core::shared::renamed::fn" [label="uses"];

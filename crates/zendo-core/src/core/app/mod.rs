@@ -117,6 +117,7 @@ pub use crate::core::agent::transcript::Threads;
 pub use crate::core::agent::transcript::{
     ATTACH_EVERY, CHAT_KEY, NEW_KEY, SESSIONS, Thread, session_key,
 };
+pub use crate::core::docs::SAY_HERE;
 pub use crate::core::docs::editor::Float;
 pub use crate::core::docs::editor::Mode;
 pub use crate::core::docs::editor::Say;
@@ -146,7 +147,6 @@ pub use composer::chips;
 pub use msg::Msg;
 pub(in crate::core) use new::NOTES as WAITS_FOR_NOTES;
 pub use new::{Facts, Machine, Saved};
-pub use say::SAY_HERE;
 pub use shown::{RowPlace, Shown};
 pub use spec::{SPEC_BUTTON, spec_question, spec_task};
 pub use sub::Sub;

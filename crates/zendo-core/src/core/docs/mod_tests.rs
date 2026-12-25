@@ -2388,3 +2388,102 @@ fn a_review_starts_only_with_the_text_of_the_model() {
         "{outs:?}"
     );
 }
+
+/// The group with the code file `/r/code.rs` open in the note pane, in read mode (DOC-9).
+fn with_code_open() -> (Docs, PathBuf) {
+    let mut d = group();
+    let path = PathBuf::from("/r/code.rs");
+    let asked = d.update(
+        Msg::Library(FilesMsg::Open { path: path.clone() }),
+        times::now(),
+    );
+    let [Out::Library(Effect::Open { ticket, .. })] = &asked[..] else {
+        panic!("an open: {asked:?}")
+    };
+    let ticket = *ticket;
+    let ask = FilesMsg::Ask {
+        ticket,
+        path: path.clone(),
+        text: None,
+        wrap: core_shared::Wrap::Prose(80),
+        visible: Visible::default(),
+    };
+    d.update(Msg::Library(ask), times::now());
+    let opened = library::News::Opened {
+        ticket,
+        path: path.clone(),
+        read: Some(Box::new(note("/r/code.rs", "fn main() {}\n"))),
+        kept: Some(Box::new(markdown::Kept::new(true).named(&path))),
+        refused: None,
+    };
+    d.update(Msg::News(News::Library(opened)), times::now());
+    (d, path)
+}
+
+// NOTE-25, NOTE-33, NOTE-44, FLOAT-3, seam 1: say it here: the docs group decides the place of the
+// mark, the chip and the question from its own data and the lines that the screen shows, and
+// whether a float keeps the keys; with no note it says so.
+#[test]
+fn say_it_here_takes_the_place_and_the_chip_from_the_documents() {
+    let say =
+        |d: &mut Docs, lines: Vec<String>| d.update(Msg::Say { shown: None, lines }, times::now());
+    let outs = say(&mut group(), vec![]);
+    assert!(
+        matches!(&outs[..], [Out::Flash(w)] if w == "open a note first"),
+        "{outs:?}"
+    );
+    let (mut d, path) = with_code_open();
+    let outs = say(&mut d, vec!["fn main() {}".into()]);
+    let Some(start) = outs.iter().find_map(|o| match o {
+        Out::Say(start) => Some(start),
+        _ => None,
+    }) else {
+        panic!("{outs:?}")
+    };
+    assert_eq!(
+        (&start.say.path, start.say.line, start.say.rewrite),
+        (&path, 0, false)
+    );
+    assert_eq!(start.label, "write here :1");
+    assert!(start.question.contains("code"), "{}", start.question);
+    assert_eq!((start.about, start.keeps), ("the mark", false));
+    assert!(
+        start
+            .context
+            .starts_with("The cursor is at line 1, column 1 of code.rs."),
+        "{}",
+        start.context
+    );
+}
+
+// NOTE-26, seam 1: say it here with a read selection asks to write the selection again, and ends
+// the read selection.
+#[test]
+fn say_it_here_with_a_selection_rewrites_it_and_ends_it() {
+    let (mut d, _) = with_code_open();
+    for msg in [
+        read::Msg::Place { row: 0, col: 0 },
+        read::Msg::Select,
+        read::Msg::Place { row: 0, col: 2 },
+    ] {
+        d.update(Msg::Reader(msg), times::now());
+    }
+    assert!(d.read_selection().is_some(), "a selection");
+    let say = Msg::Say {
+        shown: None,
+        lines: vec!["fn main() {}".into()],
+    };
+    let outs = d.update(say, times::now());
+    let Some(start) = outs.iter().find_map(|o| match o {
+        Out::Say(start) => Some(start),
+        _ => None,
+    }) else {
+        panic!("{outs:?}")
+    };
+    assert!(
+        start.say.rewrite && start.label == "rewrite this :1",
+        "{start:?}"
+    );
+    assert_eq!(start.about, "the selection");
+    assert_eq!(d.read_selection(), None, "the read selection ended");
+}

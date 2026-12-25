@@ -182,7 +182,8 @@ fn edit(app: &mut App, cmds: &mut Commands, msg: editor::Msg) -> Option<bool> {
             | docs::Out::TabsCancel { .. }
             | docs::Out::Cancel { .. }
             | docs::Out::BackupFailed(_)
-            | docs::Out::Review { .. }) => files_apply::docs_said(app, cmds, out),
+            | docs::Out::Review { .. }
+            | docs::Out::Say(_)) => files_apply::docs_said(app, cmds, out),
         }
     }
     Some(edited)

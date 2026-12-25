@@ -59,6 +59,9 @@ pub enum Out {
     /// A command of the backup of `path` failed, and its text in no file kept a quit once: the
     /// words of the quit stay (WRITE-7, S74-26).
     BackupFailed(PathBuf),
+    /// "Say it here" starts: the mark, the chip and its question; the root opens the chat, sets
+    /// the mark with the key of the thread and gives the chip to the agent (NOTE-25, seam 1).
+    Say(Box<super::SayStart>),
     /// The review of the document `rel` starts with its text `text` as the model has it: the
     /// root passes it to the jobs of the agent (WORK-13, seam 3).
     Review {
