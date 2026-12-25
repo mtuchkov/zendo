@@ -38,14 +38,6 @@ const LIST_ROWS: usize = 8;
 const MIN_NAME: usize = 8;
 
 impl Background {
-    pub fn list(&self) -> &[Bg] {
-        &self.list
-    }
-
-    pub fn open(&self) -> bool {
-        self.open
-    }
-
     /// The background processes of the thread `key`.
     pub fn of<'a>(&'a self, key: &'a str) -> impl Iterator<Item = &'a Bg> + 'a {
         self.list.iter().filter(move |b| b.key == key)

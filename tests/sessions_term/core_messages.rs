@@ -1357,12 +1357,8 @@ fn a_scan_places_its_new_group_in_a_thread() {
     let procs = vec![proc(10, 1, "agent"), proc(20, 10, "sh -c sleep 9")];
     let scan = agent::Msg::from(agent::Process::scanned(1, procs, Vec::new()));
     step::update(&mut core, Msg::agent(scan), at);
-    let found: Vec<_> = query::agent(&core)
-        .processes()
-        .iter()
-        .map(|b| (b.pgid, b.label.clone(), b.key.clone()))
-        .collect();
-    assert_eq!(found, [(20, "sleep 9".to_string(), session_key(0))]);
+    assert_eq!(query::agent(&core).process_groups(), [20]);
+    assert_eq!(query::agent(&core).process_count(&session_key(0)), 1);
 }
 
 // MSG-1: each event of the terminal becomes a message, a value that says what occurred.

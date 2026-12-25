@@ -5,7 +5,7 @@
 //! user, a child of the group (BG-2). The root gets the rest: the groups to place in a thread, the
 //! lines for the status bar, the answers of the quit and the commands for the runtime.
 use super::{Agent, Cmd, Msg, Out};
-use crate::core::agent::background::{self, Bg, Out as BgOut};
+use crate::core::agent::background::{self, Out as BgOut};
 use crate::core::agent::connection;
 use crate::core::agent::transcript;
 use crate::core::shared::session::TERMINALS;
@@ -72,19 +72,6 @@ impl Msg {
     pub fn log_lines(lines: Vec<String>) -> Msg {
         Msg::Connection(connection::Msg::log_lines(lines))
     }
-
-    /// The background process `pgid`, which runs `label` since `started`, in the thread `key`: a
-    /// step of a test with no scan (BG-1).
-    pub fn process_found(pgid: u32, label: String, started: Instant, key: String) -> Msg {
-        let found = Bg {
-            pgid,
-            label,
-            started,
-            key,
-            stopping: None,
-        };
-        Msg::Background(background::Msg::Found(vec![found]))
-    }
 }
 
 /// The news of the scans and the answer of a stop, as the runtime gives them (COMP-6, ADR 0043).
@@ -128,11 +115,6 @@ impl Agent {
         slots.filter_map(|n| self.slot_pid(n)).collect()
     }
 
-    /// The background processes, in the order in which zendo found them (BG-1).
-    pub fn processes(&self) -> &[Bg] {
-        self.background.list()
-    }
-
     /// The process groups of the background processes, which the scans look for (BG-1, BG-13).
     pub fn process_groups(&self) -> Vec<u32> {
         self.background.pgids()
@@ -152,11 +134,6 @@ impl Agent {
     /// the user decided on 2026-12-15 that this state gets a journal view later (#355).
     pub fn log_failed(&self) -> bool {
         self.connection.view().log_failed
-    }
-
-    /// The list of the background processes is open under `⏷` (BG-11).
-    pub fn processes_open(&self) -> bool {
-        self.background.open()
     }
 
     /// The rows of the background area of the thread `key`: the line, and the list while it is

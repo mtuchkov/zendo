@@ -16,6 +16,7 @@ use zendo::core::agent::{TermMsg, TranscriptMsg};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, info};
 use zendo::core::docs::editor;
+use zendo::core::shared::procs::Proc;
 use zendo::core::shared::session::Command;
 use zendo::core::{agent, app as core_app};
 use zendo::keys::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
@@ -25,6 +26,17 @@ use zendo::text::terminal::shell;
 
 /// Stop the `sleep` processes under this process that a test of this file left behind: an
 /// earlier test of the same process that failed.
+/// A process of a scan of the tests, which leads its own group.
+fn proc(pid: u32, ppid: u32, args: &str) -> Proc {
+    Proc {
+        pid,
+        ppid,
+        pgid: pid,
+        secs: 0,
+        args: args.into(),
+    }
+}
+
 fn clean(secs: &[&str]) {
     for p in procs::list()
         .iter()
@@ -324,7 +336,6 @@ async fn the_mark_opens_the_list_of_all_processes() {
     assert!(screen(&mut a).contains("⏵ 2 running"));
     let mark = a.screen().bg_toggle().expect("the mark of the line");
     click(&mut a, mark.x, mark.y);
-    assert!(query::agent(&a).processes_open());
     let s = screen(&mut a);
     assert!(s.contains("⏷ 2 running"), "{s}");
     assert!(
@@ -342,7 +353,8 @@ async fn the_mark_opens_the_list_of_all_processes() {
     );
     let mark = a.screen().bg_toggle().expect("the mark of the list");
     click(&mut a, mark.x, mark.y);
-    assert!(!query::agent(&a).processes_open() && screen(&mut a).contains("⏵ 2 running"));
+    let s = screen(&mut a);
+    assert!(s.contains("⏵ 2 running") && !s.contains("⏷"), "{s}");
     clean(&["6501", "6502"]);
     let _ = fs::remove_dir_all(&root);
 }
@@ -356,10 +368,16 @@ async fn a_process_without_room_shows_as_more() {
     let mut a = app(&root);
     a.open_panel();
     let long = "/home/u/.nvm/versions/node/v24.15.0/bin/node /home/u/.local/lib/node_modules/@x/codegraph/dist/very/long/path/server.js --stdio --watch --verbose".to_string();
-    let (key, at) = (info::key(&a), Instant::now());
-    for (pgid, label) in [(1, long), (2, "npm run dev".to_string())] {
-        a.agent_msg(agent::Msg::process_found(pgid, label, at, key.clone()));
-    }
+    let procs = vec![
+        proc(10, 1, "agent"),
+        proc(21, 10, &format!("sh -c {long}")),
+        proc(22, 10, "sh -c npm run dev"),
+    ];
+    a.agent_msg(agent::Msg::from(agent::Process::scanned(
+        1,
+        procs,
+        Vec::new(),
+    )));
     let s = draw(&mut a, 200, 30).join("\n");
     let line = s
         .lines()
@@ -383,9 +401,13 @@ async fn the_mark_stays_under_the_pointer() {
     let root = repo("bg-mark-stays", &[]);
     let mut a = app(&root);
     a.open_panel();
-    let (key, at) = (info::key(&a), Instant::now());
-    let found = agent::Msg::process_found(1, "sleep 300".to_string(), at, key.clone());
-    a.agent_msg(found);
+    let key = info::key(&a);
+    let procs = vec![proc(10, 1, "agent"), proc(21, 10, "sh -c sleep 300")];
+    a.agent_msg(agent::Msg::from(agent::Process::scanned(
+        1,
+        procs,
+        Vec::new(),
+    )));
     let items = |a: &App| {
         query::agent(a)
             .threads()
@@ -397,11 +419,11 @@ async fn the_mark_stays_under_the_pointer() {
     let mark = a.screen().bg_toggle().expect("the mark of the line");
     for open in [true, false, true] {
         click(&mut a, mark.x + 4, mark.y);
-        draw(&mut a, 200, 30);
+        let s = draw(&mut a, 200, 30).join("\n");
         assert_eq!(
-            query::agent(&a).processes_open(),
+            s.contains("⏷ 1 running"),
             open,
-            "a click at the mark opens or closes the list"
+            "a click at the mark opens or closes the list: {s}"
         );
         assert_eq!(
             a.screen().bg_toggle(),
