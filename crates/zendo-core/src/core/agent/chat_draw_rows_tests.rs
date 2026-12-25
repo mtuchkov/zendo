@@ -139,7 +139,7 @@ pub(super) fn model_rows(app: &mut App, t: &Theme, w: usize, now: At) -> Rows {
     );
     let facts = after::facts(app, editor::Pass::Front);
     agent_in(app).update(core_agent::Msg::lay_tail(k.clone(), w, facts), now);
-    let rows = support::chat_view(query::agent(app)).tail(&k, query::agent(app).threads(), now);
+    let rows = query::agent(app).chat_tail(&k, now);
     let decor = decor_of(&rows);
     let rows = rows.lit(&decor);
     rows.window(0..rows.len(), |row| row.line(t))

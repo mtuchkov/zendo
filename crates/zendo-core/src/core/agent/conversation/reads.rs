@@ -166,17 +166,12 @@ impl Conversation {
     }
 }
 
-/// What the tests of the agent group read of the view of the chat pane and of the image names.
+/// What the tests of the agent group read of the view of the chat pane.
 #[cfg(test)]
 impl Conversation {
     /// The view of the chat pane, to read it in a test.
     pub(in crate::core::agent) fn view_in_test(&self) -> &ChatView {
         &self.view
-    }
-
-    /// No question for the name of an image runs or waits.
-    pub(in crate::core::agent) fn images_idle(&self) -> bool {
-        self.images.idle()
     }
 }
 
