@@ -41,11 +41,11 @@ graph_cross_edges = 1196
 # a type that a model of the child holds, of a plain value that another method gives, or by any
 # other component counts (#254). A known limit: the graph does not expand a macro of the program
 # (#251), so a type that a macro declares with the name of a fact of std passes as that fact.
-graph_core_cross_edges = 490
+graph_core_cross_edges = 485
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
-graph_split_structs = 54
+graph_split_structs = 53
 
 # Distinct pairs (A, B) of any kind from src/core into the modules that do IO: runtime, docs,
 # lsp, agent, setup, session, board, procs, telemetry, atomic, repo and mcp (CORE-1). Phase 3 of

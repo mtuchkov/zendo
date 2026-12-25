@@ -9,13 +9,13 @@ use crate::keys::{ChatAct, GlobalAct, Pane, SessionAct};
 pub(in crate::core) fn holds(app: &App, key: &str) -> bool {
     app.agent
         .hold()
-        .is_some_and(|h| cli::key_of_slot(app, h.n()) == key)
+        .is_some_and(|h| cli::key_of_slot(app, h.n) == key)
 }
 
 /// The text of the bottom line of the waiting view (HANDOFF-7, HANDOFF-8).
 pub fn hold_line(app: &App) -> String {
     let cli = info::names(app).cli;
-    if app.agent.hold().is_some_and(|h| h.stopped().is_some()) {
+    if app.agent.hold().is_some_and(|h| h.stopped.is_some()) {
         return format!("stopping the turn… {cli} starts when it ends");
     }
     let again = app
