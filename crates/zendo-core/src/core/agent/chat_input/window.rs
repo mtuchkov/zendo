@@ -44,11 +44,6 @@ pub enum Msg {
     /// Show a text that is no chip, such as the output of a step whose line is past the end of
     /// its file, in the window with the style of text from the chat (INTER-15).
     Show { label: String, lines: Vec<String> },
-    /// Move the scroll of the window, in rows of `width` cells (CLAUDE-50).
-    Scroll {
-        by: super::chip_view::ChipMove,
-        width: usize,
-    },
     /// The key `act` of the window: a row, a page of `page` rows, the top or the bottom, in rows of
     /// `width` cells; another key does nothing (CLAUDE-50).
     Key {
@@ -133,7 +128,6 @@ impl Composer {
                 ));
                 return replaced.map(Out::Cancel).into_iter().collect();
             }
-            Msg::Scroll { by, width } => self.scroll_view(by, width),
             Msg::Key { act, page, width } => {
                 if let Some(by) = chip_move(act, page) {
                     self.scroll_view(by, width);
