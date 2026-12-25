@@ -14,7 +14,7 @@ use zendo::board::{Beat, Journal, tools};
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Item, SESSIONS, info};
 use zendo::core::shared::agent as zendo_agent;
-use zendo::core::shared::board::SessionInfo;
+use zendo::core::shared::board::{BoardWatch, SessionInfo};
 use zendo::core::shared::session;
 use zendo::core::shared::session::TERMINALS;
 use zendo::core::{agent as core_agent, app as core_app};
@@ -285,11 +285,19 @@ fn tabs(a: &App, s: usize) -> Vec<String> {
         .collect()
 }
 
+/// What the source of the board of `a` watches: its folder and its repository (ADR 0021).
+fn watch(a: &App) -> BoardWatch {
+    let Some(core_agent::Sub::Board(watch)) = query::agent(a).board_sub(Vec::new()) else {
+        panic!("the app has a board")
+    };
+    watch
+}
+
 /// The MCP server of zendo session `session` on the board of `a`.
 fn server(a: &App, session: usize) -> Ctx {
     Ctx {
-        journal: Journal::at(query::agent(a).board_dir().unwrap()),
-        repo: query::agent(a).board_repo(),
+        journal: Journal::at(watch(a).dir),
+        repo: watch(a).repo,
         session,
         exe: "zendo".into(),
         choose_for: Duration::ZERO,

@@ -5,7 +5,6 @@ use super::{Agent, Msg, Out, sessions};
 use crate::core::shared::At;
 use crate::core::shared::agent;
 use crate::core::shared::board::{BoardWatch, SessionInfo};
-use std::path::PathBuf;
 
 /// A source of events that the agent group listens to (SUB-1, SUB-4).
 #[derive(Clone, Debug, PartialEq)]
@@ -55,16 +54,6 @@ impl Agent {
     /// writes the heartbeat with the sessions (ADR 0021, BOARD-22).
     pub fn board_sub(&self, sessions: Vec<SessionInfo>) -> Option<Sub> {
         self.sessions.board_watch(sessions).map(Sub::Board)
-    }
-
-    /// The folder of the board, while zendo has one (ADR 0021).
-    pub fn board_dir(&self) -> Option<PathBuf> {
-        self.sessions.board_dir()
-    }
-
-    /// The repository on the board (ADR 0021).
-    pub fn board_repo(&self) -> String {
-        self.sessions.board_repo()
     }
 
     /// The live posts of the board, each with whether its lease expired (BOARD-17).

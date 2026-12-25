@@ -167,12 +167,10 @@ fn init_takes_the_facts_of_the_machine() {
         "the font list looks at the fonts of the machine: {:?}",
         cmds.root
     );
-    assert_eq!(
-        (
-            app.agent.board_dir().as_deref(),
-            app.agent.board_repo().as_str()
-        ),
-        (Some(Path::new("/board")), "repo")
+    let board = app.agent.board_sub(Vec::new());
+    assert!(
+        matches!(&board, Some(core_agent::Sub::Board(w)) if w.dir == Path::new("/board") && w.repo == "repo"),
+        "{board:?}"
     );
     let kinds = |cmds: &[Cmd]| {
         cmds.iter()

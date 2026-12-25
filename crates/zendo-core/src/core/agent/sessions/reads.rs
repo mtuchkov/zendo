@@ -8,7 +8,6 @@ use crate::core::shared::board::{BoardWatch, SessionInfo};
 use crate::core::shared::session::State;
 use ratatui::Frame;
 use ratatui::layout::Rect;
-use std::path::PathBuf;
 use std::time::Instant;
 
 impl Sessions {
@@ -136,16 +135,6 @@ impl Sessions {
         sessions: Vec<SessionInfo>,
     ) -> Option<BoardWatch> {
         self.board.watch(sessions)
-    }
-
-    /// The folder of the board.
-    pub(in crate::core::agent) fn board_dir(&self) -> Option<PathBuf> {
-        self.board.dir()
-    }
-
-    /// The repository on the board.
-    pub(in crate::core::agent) fn board_repo(&self) -> String {
-        self.board.repo()
     }
 
     /// The live posts of the board, each with whether its lease expired.

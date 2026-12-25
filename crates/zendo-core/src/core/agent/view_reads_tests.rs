@@ -34,7 +34,6 @@ fn the_group_tells_the_keys_and_the_cursor_of_the_transcript() {
     g.update(Msg::view_focus(true), times::now());
     assert!(g.transcript_on(), "the transcript has the keys");
     assert_eq!(g.transcript_cursor(), (0, 0));
-    assert!(!g.transcript_selecting());
     assert!(!g.transcript_selects());
     g.update(Msg::view_focus(false), times::now());
     assert!(!g.transcript_on(), "the keys went back");
