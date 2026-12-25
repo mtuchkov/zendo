@@ -6,7 +6,7 @@ use common::rekey::{App, app_with, open_float, press, take_until};
 use common::waits::WITHIN;
 use std::fs;
 use std::time::Instant;
-use zendo::core::agent::LinkNews;
+use zendo::core::agent;
 use zendo::core::app::query;
 use zendo::core::app::{Cmd, Msg};
 use zendo::core::screen::rekey;
@@ -24,10 +24,10 @@ fn key(s: &str) -> KeySeq {
 fn a_clash_asks_the_model_with_low_effort_and_the_keymap() {
     let (root, mut a) = app_with("hints-ask");
     let cli = mock_claude(&root.join(".claude-mock"), "alt-y\nalt-u");
-    a.send(Msg::agent(LinkNews::ApiFound {
-        names: None,
-        hints: Some(cli.api("haiku")),
-    }));
+    a.send(Msg::agent(agent::News::light_found(
+        None,
+        Some(cli.api("haiku")),
+    )));
     open_float(&mut a);
     press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
     assert!(
@@ -65,10 +65,10 @@ fn a_clash_asks_the_model_with_low_effort_and_the_keymap() {
 fn the_user_presses_keys_while_the_model_thinks() {
     let (root, mut a) = app_with("hints-wait");
     let cli = mock_claude_thinking(&root.join(".claude-mock"), "alt-y");
-    a.send(Msg::agent(LinkNews::ApiFound {
-        names: None,
-        hints: Some(cli.api("haiku")),
-    }));
+    a.send(Msg::agent(agent::News::light_found(
+        None,
+        Some(cli.api("haiku")),
+    )));
     open_float(&mut a);
     let start = Instant::now();
     press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
@@ -117,10 +117,10 @@ fn answer(a: &mut App, g: u64, result: Result<&str, &str>) {
 fn a_late_answer_does_not_change_the_float() {
     let (root, mut a) = app_with("hints-late");
     let cli = mock_claude(&root.join(".claude-mock"), "alt-y");
-    a.send(Msg::agent(LinkNews::ApiFound {
-        names: None,
-        hints: Some(cli.api("haiku")),
-    }));
+    a.send(Msg::agent(agent::News::light_found(
+        None,
+        Some(cli.api("haiku")),
+    )));
     open_float(&mut a);
     let g = tab_asks(&mut a);
     // While the float is open, the answer of its question shows.
@@ -144,10 +144,10 @@ fn a_late_answer_does_not_change_the_float() {
 fn a_suggestion_that_clashes_is_not_shown() {
     let (root, mut a) = app_with("hints-check");
     let cli = mock_claude(&root.join(".claude-mock"), "x, tab, `alt-y`");
-    a.send(Msg::agent(LinkNews::ApiFound {
-        names: None,
-        hints: Some(cli.api("haiku")),
-    }));
+    a.send(Msg::agent(agent::News::light_found(
+        None,
+        Some(cli.api("haiku")),
+    )));
     open_float(&mut a);
     press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
     take_until(&mut a, "the model answers", |a| {
@@ -164,10 +164,10 @@ fn a_suggestion_that_clashes_is_not_shown() {
 fn without_the_model_the_rules_stay() {
     let (root, mut a) = app_with("hints-down");
     let cli = mock_claude(&root.join(".claude-mock"), "alt-y");
-    a.send(Msg::agent(LinkNews::ApiFound {
-        names: None,
-        hints: Some(cli.api("haiku")),
-    }));
+    a.send(Msg::agent(agent::News::light_found(
+        None,
+        Some(cli.api("haiku")),
+    )));
     open_float(&mut a);
     let g = tab_asks(&mut a);
     let rules = query::rekey(&a).float().unwrap().suggestions().to_vec();
@@ -182,10 +182,7 @@ fn without_the_model_the_rules_stay() {
         "{:?}",
         query::status(&a).view().said
     );
-    a.send(Msg::agent(LinkNews::ApiFound {
-        names: None,
-        hints: None,
-    }));
+    a.send(Msg::agent(agent::News::light_found(None, None)));
     press(&mut a, KeyCode::Char('j'), KeyModifiers::NONE);
     assert!(
         !query::rekey(&a).float().unwrap().suggestions().is_empty(),

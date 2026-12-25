@@ -6,7 +6,7 @@ use crate::core::shared::Item;
 use crate::core::shared::Programs;
 use crate::core::shared::TitleJob;
 use crate::core::shared::agent;
-use crate::core::shared::agent::api::Api;
+use crate::core::shared::agent::api::{Api, Light};
 use crate::core::shared::agent::session_key;
 use crate::core::shared::items::Told;
 use crate::core::times;
@@ -124,7 +124,7 @@ fn a_question_that_the_light_model_takes_starts_no_job() {
     assert!(
         matches!(
             &outs[..],
-            [Out::LinkAsk(Cmd::Link(link::Cmd::AskApi { prompt, .. }))] if prompt == "name it"
+            [Out::LinkAsk(Cmd::Link(link::Cmd::Light(Light::Ask { prompt, .. })))] if prompt == "name it"
         ),
         "{outs:?}"
     );
@@ -189,7 +189,7 @@ fn the_group_chooses_how_a_pasted_image_gets_its_name() {
     assert!(
         matches!(
             &outs[..],
-            [Out::LinkAsk(Cmd::Link(link::Cmd::AskApi { image: Some(p), .. }))] if *p == path
+            [Out::LinkAsk(Cmd::Link(link::Cmd::Light(Light::Ask { image: Some(p), .. })))] if *p == path
         ),
         "{outs:?}"
     );

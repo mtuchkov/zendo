@@ -1,8 +1,8 @@
 //! The messages of the core (docs/zendo/internals/messages.md).
 use crate::common;
 use crate::common::session_key;
+use zendo::core::agent::TermNews;
 use zendo::core::agent::{self, TermMsg};
-use zendo::core::agent::{LinkCmd, TermNews};
 use zendo::core::app::query;
 
 use common::waits::wait_for;
@@ -378,7 +378,7 @@ fn the_first_commands_bring_the_state_the_documents_and_the_agent(first: &[core_
     assert!(
         asks(|c| matches!(
             c,
-            Cmd::Agent(core_agent::Cmd::Link(LinkCmd::StartAgent { .. }))
+            Cmd::Agent(ask) if ask.launch().is_some()
         )),
         "the agent: {first:?}"
     );
@@ -1440,9 +1440,8 @@ async fn a_question_that_did_not_go_ends_its_turn_with_the_reason() {
 fn reads_of(cmds: &[core_app::Cmd]) -> Vec<PathBuf> {
     cmds.iter()
         .find_map(|c| {
-            if let core_app::Cmd::Agent(core_agent::Cmd::Link(LinkCmd::Agent(
-                zendo_agent::Cmd::Prompt { reads, .. },
-            ))) = c
+            if let core_app::Cmd::Agent(ask) = c
+                && let Some(zendo_agent::Cmd::Prompt { reads, .. }) = ask.to_agent()
             {
                 Some(reads.clone())
             } else {
@@ -1524,9 +1523,8 @@ async fn the_queue_after_a_question_that_did_not_go_waits_in_the_input() {
     assert!(
         !cmds.iter().any(|c| matches!(
             c,
-            core_app::Cmd::Agent(core_agent::Cmd::Link(LinkCmd::Agent(
-                zendo_agent::Cmd::Prompt { .. }
-            )))
+            core_app::Cmd::Agent(ask)
+                if matches!(ask.to_agent(), Some(zendo_agent::Cmd::Prompt { .. }))
         )),
         "{cmds:?}"
     );

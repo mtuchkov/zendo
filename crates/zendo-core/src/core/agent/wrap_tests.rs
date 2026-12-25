@@ -1,5 +1,6 @@
 //! The messages and the commands of the children of the agent group, wrapped by the group
 //! (COMP-5).
+use crate::core::shared::agent::Launch;
 use crate::core::times;
 use std::path::{Path, PathBuf};
 
@@ -89,12 +90,12 @@ fn the_command_of_each_child_becomes_the_command_of_the_group() {
         Cmd::from(TermCmd::Tell { ticket: 1 }),
         Cmd::Term(TermCmd::Tell { ticket: 1 })
     ));
-    let started = link::Cmd::StartAgent {
+    let started = link::Cmd::StartAgent(Launch {
         command: "agent".into(),
         env: Default::default(),
         root: PathBuf::from("/r"),
         log: PathBuf::from("/r/log"),
-    };
+    });
     assert!(matches!(
         Cmd::from(started),
         Cmd::Link(link::Cmd::StartAgent { .. })
@@ -239,4 +240,70 @@ fn the_requests_of_the_group_wrap_the_messages_of_the_board() {
         Msg::board_context(2, 7),
         Msg::Board(board_link::Msg::Context { n: 2, now: 7 })
     ));
+}
+
+// PILLAR-4, COMP-6, ADR 0043: the runtime answers the light model with the news of the pillar,
+// built by its constructors, and the group gives each news to the link, whose command it answers.
+#[test]
+fn the_news_of_the_light_model_reach_the_link() {
+    use crate::core::agent::{Agent, News, Out};
+    use crate::core::shared::agent::api::{Api, Asked};
+
+    let (mut g, now, opened) = (Agent::default(), times::now(), testing::clock().1);
+    let api = Api {
+        path: "claude".into(),
+        model: "haiku".into(),
+        effort: None,
+        env: Default::default(),
+    };
+    let found = g.update(Msg::from(News::light_found(Some(api.clone()), None)), now);
+    assert!(
+        found.iter().any(|o| matches!(o, Out::Light { checking: true, .. })),
+        "{found:?}"
+    );
+    let checked = g.update(Msg::from(News::light_checked(Some(api))), now);
+    assert!(
+        matches!(&checked[..], [Out::Light { api: Some(a), checking: false }] if a.model == "haiku"),
+        "{checked:?}"
+    );
+    g.update(Msg::ask_title(opened, None, "which title".into()), now);
+    assert!(g.asks_title(opened));
+    let title = Asked::Title { opened, old: None };
+    let answered = g.update(Msg::from(News::light_answer(title, Ok("T".into()))), now);
+    assert!(!g.asks_title(opened));
+    assert!(
+        matches!(&answered[..], [Out::Titled { answer, .. }] if answer == "T"),
+        "{answered:?}"
+    );
+}
+
+// PILLAR-4, ZENDO-2, ADR 0008: the runtime reads the start of the agent, the command for the agent
+// process and the question for the light model from the command of the group, as plain data.
+#[test]
+fn the_runtime_reads_the_plain_data_of_a_command_of_the_link() {
+    use crate::core::shared::agent::{self, api::Find, api::Light};
+    use crate::core::shared::profile::Kind;
+
+    let launch = Launch {
+        command: "agent".into(),
+        env: Default::default(),
+        root: PathBuf::from("/r"),
+        log: PathBuf::from("/r/log"),
+    };
+    let start = Cmd::from(link::Cmd::StartAgent(launch.clone()));
+    assert_eq!(start.launch(), Some(&launch));
+    assert!(start.to_agent().is_none() && start.light().is_none());
+    let forget = Cmd::from(agent::Cmd::Forget { key: "k".into() });
+    assert!(matches!(forget.to_agent(), Some(agent::Cmd::Forget { key }) if key == "k"));
+    assert!(matches!(forget.into_agent(), Ok(agent::Cmd::Forget { .. })));
+    assert!(start.into_agent().is_err());
+    let find = Light::Find(Find {
+        kind: Kind::Claude,
+        names: None,
+        hints: None,
+        env: Default::default(),
+    });
+    let light = Cmd::from(find);
+    assert!(matches!(light.light(), Some(Light::Find(_))));
+    assert!(!light.light().is_some_and(Light::takes_time));
 }

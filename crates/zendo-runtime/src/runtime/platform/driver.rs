@@ -2,10 +2,10 @@
 //! are done at once, before the call returns. The tests use it: after a key, the state is what
 //! the user would see when each command ended.
 use crate::core::app::query;
+use crate::core::shared::agent::api::Light;
 use std::collections::{HashMap, VecDeque};
 use std::ops::Deref;
 use std::path::PathBuf;
-use zendo_core::core::agent::LinkCmd;
 
 use crate::keys::{KeyEvent, MouseEvent};
 
@@ -209,15 +209,17 @@ impl Driver {
             };
             // A question to the light model takes its time: its answer comes later, as in the
             // program, and the step that asked does not wait (REKEY-4).
-            if matches!(
-                command,
-                Cmd::Agent(agent::Cmd::Link(
-                    LinkCmd::AskApi { .. } | LinkCmd::CheckApi(_)
-                )) | Cmd::Rekey {
-                    ask: rekey::Cmd::Ask { .. },
-                    ..
-                } | Cmd::Docs(docs::Cmd::Conflicts(conflicts::Cmd::Explain { .. }))
-            ) {
+            let light =
+                matches!(&command, Cmd::Agent(ask) if ask.light().is_some_and(Light::takes_time));
+            if light
+                || matches!(
+                    command,
+                    Cmd::Rekey {
+                        ask: rekey::Cmd::Ask { .. },
+                        ..
+                    } | Cmd::Docs(docs::Cmd::Conflicts(conflicts::Cmd::Explain { .. }))
+                )
+            {
                 let (sink, context) = (self.sink.clone(), self.context.clone());
                 thread::spawn(move || {
                     perform(command, &context)

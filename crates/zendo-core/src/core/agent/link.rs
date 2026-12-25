@@ -13,7 +13,8 @@ pub use reads::View;
 
 use crate::core::shared::agent;
 use crate::core::shared::agent::Attachment;
-use crate::core::shared::agent::api::Api;
+use crate::core::shared::agent::Launch;
+use crate::core::shared::agent::api::{Api, Light};
 use crate::core::shared::profile::Kind;
 use chrono::{DateTime, Local};
 use std::collections::BTreeMap;
@@ -209,12 +210,12 @@ impl AgentLink {
                     return vec![];
                 }
                 (self.running, self.down, self.asked_at) = (true, None, Some(now));
-                vec![Out::Cmd(Cmd::StartAgent {
+                vec![Out::Cmd(Cmd::StartAgent(Launch {
                     command,
                     env,
                     root,
                     log,
-                })]
+                }))]
             }
             Msg::Down(why) => {
                 (self.running, self.down) = (false, Some(why));
@@ -295,12 +296,12 @@ impl AgentLink {
             return Out::Unasked { question, prompt };
         };
         self.open.push(question.clone());
-        Out::Cmd(Cmd::AskApi {
+        Out::Cmd(Cmd::Light(Light::Ask {
             api,
             question,
             prompt,
             image,
-        })
+        }))
     }
 
     /// What the runtime tells. The light model of the names counts after the check of the
@@ -310,7 +311,7 @@ impl AgentLink {
         match news {
             News::ApiFound { names, hints } => {
                 let names = names.filter(|_| !self.naming_off);
-                let check = names.map(Cmd::CheckApi).map(Out::Cmd);
+                let check = names.map(|api| Out::Cmd(Cmd::Light(Light::Check(api))));
                 let light = self.set_api(match check {
                     Some(_) => ApiState::Pending,
                     None => ApiState::Ready(None),

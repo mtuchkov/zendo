@@ -22,6 +22,7 @@ mod lift;
 pub(in crate::core::agent) mod link;
 pub(in crate::core::agent) mod meta;
 pub(in crate::core::agent) mod names;
+mod news;
 mod out;
 mod processes;
 mod reads;
@@ -47,6 +48,7 @@ pub use cmd::Cmd;
 pub use event::Heard;
 // The prompt with which Claude Code goes on after a stop (`Out::StartCli`, HANDOFF-5).
 pub use hold::CONTINUE;
+pub use news::News;
 pub use out::{InputOut, Out};
 pub use settle::Settle;
 pub use start::Start;
@@ -55,7 +57,6 @@ pub use start::Start;
 pub use board_link::{BoardAsk, BoardWatch, Cmd as BoardCmd};
 pub use chat_input::{Cmd as ChatCmd, News as ChatNews};
 pub use jobs::{Cmd as JobsCmd, Out as JobsOut, RecapJob};
-pub use link::{Cmd as LinkCmd, Find, News as LinkNews, Question as LinkQuestion};
 pub use recaps::{Cmd as RecapsCmd, News as RecapsNews};
 pub use side_chats::{Cmd as ForkCmd, Told};
 pub use terms_io::{News as TermNews, TermCmd};
@@ -165,6 +166,9 @@ pub enum Msg {
     Chat(ChatMsg),
     /// An event of the agent process, which the group gives to the child that owns it (ACT-2).
     Event(agent::Event),
+    /// What the runtime tells the group, which it gives to the child whose command it answers
+    /// (COMP-6).
+    News(News),
     /// After a message: the group asks for a due name or title, starts the next job of the agent
     /// and ticks its board, with what the root knows (`Settle`) (COMP-3, COMP-7).
     Settle(Settle),
@@ -277,6 +281,7 @@ impl Agent {
                     .map(out::term_io_said),
             ),
             Msg::Event(e) => event::event(self, e, at, out),
+            Msg::News(news) => self.route(news.into_child(), at, out),
             Msg::NameQuestion { n, id, taken } => {
                 out.extend(self.name_question((n, id), &taken, at))
             }

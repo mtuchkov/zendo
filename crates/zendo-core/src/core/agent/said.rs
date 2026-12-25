@@ -3,6 +3,7 @@
 //! root. `Agent::image_said` stays in `mod.rs`: here its use of `images::IMAGE_PROMPT` would add
 //! the pair `said::fn → images::fn` to `graph_core_cross_edges`, with no new dependency.
 use super::{Agent, Cmd, Msg, Out, asks, hold, images, jobs, link};
+use crate::core::shared::agent::api::Light;
 use crate::core::shared::{At, agent};
 
 /// The throwaway session of a job that the jobs gave back goes at the agent; the root routes
@@ -36,7 +37,7 @@ pub(super) fn link_said(group: &mut Agent, o: link::Out, at: At, out: &mut Vec<O
     match o {
         link::Out::Flash(text) => out.push(Out::Flash(text)),
         link::Out::Cmd(cmd) => out.push(Out::LinkAsk(Cmd::Link(cmd))),
-        link::Out::Find(find) => out.push(Out::Ask(Cmd::Link(link::Cmd::FindApi(find)))),
+        link::Out::Find(find) => out.push(Out::Ask(Cmd::Link(link::Cmd::Light(Light::Find(find))))),
         link::Out::Hints(api) => out.push(Out::Hints(api)),
         link::Out::Light { api, checking } => out.push(Out::Light { api, checking }),
         link::Out::Unasked { question, prompt } => asks::unasked(group, question, prompt, at, out),

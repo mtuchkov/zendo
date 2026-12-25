@@ -19,7 +19,7 @@ use crate::runtime::codenav::lsp_servers;
 use crate::runtime::docs::perform_docs::{chat_input, docs_group, jobs};
 use crate::runtime::docs::perform_view as view;
 use crate::runtime::docs::{perform_backup, perform_files as files, perform_link, tree_git_base};
-use crate::runtime::machine::perform_settings::{link, rekey, set_config, syntax, tips};
+use crate::runtime::machine::perform_settings::{light, rekey, set_config, syntax, tips};
 use crate::runtime::screen::perform_fonts;
 use crate::setup::{logs, state};
 use crate::text::decor::Decor;
@@ -248,7 +248,12 @@ fn agent_group(ask: agent::Cmd, context: &Context) -> Vec<agent::Msg> {
             vec![perform_forks::perform(ask, &context.root).into()]
         }
         agent::Cmd::ChatInput(ask) => vec![chat_input(ask, context).into()],
-        agent::Cmd::Link(ask) => link(ask).map(agent::Msg::from).into_iter().collect(),
+        // The services take the start of the agent and the commands for it.
+        agent::Cmd::Link(_) => ask
+            .light()
+            .map(|ask| agent::Msg::from(light(ask)))
+            .into_iter()
+            .collect(),
         agent::Cmd::Jobs(ask) => vec![jobs(ask, context).into()],
         agent::Cmd::Background(_) => ask
             .signal()
