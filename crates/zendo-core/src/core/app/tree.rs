@@ -66,40 +66,24 @@ pub(in crate::core) fn tree_stale_at(app: &App) -> Option<Instant> {
 }
 
 /// The base that the user chose for the checkout `dir` (FILES-93, FILES-100).
-pub(in crate::core) fn base_of(app: &mut App, cmds: &mut Commands, dir: PathBuf) -> Option<String> {
-    let Some(TreeOut::BaseOf(base)) = answer(app, cmds, docs::Msg::tree_base_of(dir)) else {
-        return None;
-    };
-    base
+pub(in crate::core) fn base_of(app: &App, dir: &Path) -> Option<String> {
+    app.docs.tree_base_of(dir)
 }
 
 /// The open tree was never filled, or has to fill again.
-pub(in crate::core) fn tree_stale(app: &mut App, cmds: &mut Commands) -> bool {
-    app.state.tree
-        && matches!(
-            answer(app, cmds, docs::Msg::tree_stale()),
-            Some(TreeOut::Stale)
-        )
+pub(in crate::core) fn tree_stale(app: &App) -> bool {
+    app.state.tree && app.docs.tree_stale()
 }
 
 /// The moves that zendo made, for the state (FILES-87).
-pub(in crate::core) fn moves(app: &mut App, cmds: &mut Commands) -> Vec<(PathBuf, PathBuf)> {
-    let Some(TreeOut::Moves(moves)) = answer(app, cmds, docs::Msg::tree_moves()) else {
-        return Vec::new();
-    };
-    moves
+pub(in crate::core) fn moves(app: &App) -> Vec<(PathBuf, PathBuf)> {
+    app.docs.tree_moves()
 }
 
 /// The read of the changes of the worktree that a worktree view lists, against its base, for its
 /// recap (FILES-29, FILES-100).
-pub(in crate::core) fn recap_ask(
-    app: &mut App,
-    cmds: &mut Commands,
-) -> Option<(PathBuf, Option<String>, String)> {
-    let Some(TreeOut::Recap { wt, base, name }) = answer(app, cmds, docs::Msg::tree_recap()) else {
-        return None;
-    };
-    Some((wt, base, name))
+pub(in crate::core) fn recap_ask(app: &App) -> Option<(PathBuf, Option<String>, String)> {
+    app.docs.tree_recap()
 }
 
 /// Ask for `project-structure.toml` again.
@@ -279,11 +263,6 @@ pub(in crate::core) fn tree(app: &mut App, cmds: &mut Commands, msg: docs::Msg) 
     send(app, cmds, msg, Sent::default())
 }
 
-/// The answer of the tree to the question `msg`.
-fn answer(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -> Option<TreeOut> {
-    tree(app, cmds, msg).into_iter().next()
-}
-
 fn send(app: &mut App, cmds: &mut Commands, msg: docs::Msg, sent: Sent) -> Vec<TreeOut> {
     let mut answers = Vec::new();
     for out in app.docs.update(msg, app.now) {
@@ -339,11 +318,7 @@ fn said(app: &mut App, cmds: &mut Commands, out: TreeOut, sent: Sent) -> Option<
             open_file(app, cmds, rel.clone(), true);
             tree(app, cmds, docs::Msg::tree_reveal(rel));
         }
-        answer @ (TreeOut::BaseSet { .. }
-        | TreeOut::Recap { .. }
-        | TreeOut::BaseOf(_)
-        | TreeOut::Moves(_)
-        | TreeOut::Stale) => return Some(answer),
+        answer @ TreeOut::BaseSet { .. } => return Some(answer),
         // The docs group gives a command as its own (`Out::Do`), what a key did in the filter as
         // the words of a field, and the structure to the library.
         TreeOut::Do(_) | TreeOut::Typed(_) | TreeOut::Structure(_) => {}

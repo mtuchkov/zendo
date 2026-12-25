@@ -188,10 +188,6 @@ impl FileTree {
                 self.reveal(&to);
                 opens.then(|| Self::picked(self.activate())).flatten()
             }
-            Msg::Recap => self.recap(),
-            Msg::BaseOf(dir) => Some(Out::BaseOf(self.tree.base_of(&dir).map(str::to_string))),
-            Msg::Moves => Some(Out::Moves(self.tree.own_moves().to_vec())),
-            Msg::Stale => self.tree.stale().then_some(Out::Stale),
             Msg::Fill => Some(Out::Fill),
             Msg::Toggle => Some(Out::Toggle),
             // `update`, `tree_update` and `tree_keys` take these.
@@ -236,19 +232,5 @@ impl FileTree {
             Picked::Deleted => Some(Out::Deleted),
             Picked::File(rel) => Some(Out::Open(rel)),
         }
-    }
-
-    /// The worktree that a worktree view lists, with its base (FILES-29, FILES-100).
-    fn recap(&self) -> Option<Out> {
-        let wt = self
-            .tree
-            .worktree
-            .clone()
-            .filter(|_| self.tree.view.is_worktree())?;
-        let (base, name) = (
-            self.tree.base_of(&wt).map(str::to_string),
-            self.tree.base_name(&wt).unwrap_or("main").to_string(),
-        );
-        Some(Out::Recap { wt, base, name })
     }
 }

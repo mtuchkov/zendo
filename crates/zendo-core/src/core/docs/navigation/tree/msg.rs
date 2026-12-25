@@ -109,14 +109,7 @@ pub enum Msg {
     /// A click on the button of a move: the row of the place that it leads to is selected, and its
     /// file opens unless it is deleted (FILES-86).
     GoTo(PathBuf),
-    /// The worktree that a worktree view lists, for its recap (FILES-29).
-    Recap,
-    /// The base that the user chose for the checkout `dir` (FILES-93, FILES-100).
-    BaseOf(PathBuf),
-    /// The moves that zendo made, for the state (FILES-87).
-    Moves,
-    /// Whether the tree was never filled, or has to fill again.
-    Stale,
+
     /// The user fills the tree, as its open fills it: the repository, or outside a repository only
     /// the notes (FILES-25); the tree pane opens or closes (FILES-4). The parent does each: a step
     /// of a test with no key (decision D3 of #188).

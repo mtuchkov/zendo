@@ -55,10 +55,6 @@ impl Navigation {
             | TreeOut::File { .. }) => vec![Out::Tree(out)],
             out @ (TreeOut::Attach(_)
             | TreeOut::NewNote
-            | TreeOut::Recap { .. }
-            | TreeOut::BaseOf(_)
-            | TreeOut::Moves(_)
-            | TreeOut::Stale
             | TreeOut::Structured
             | TreeOut::Fill
             | TreeOut::Toggle

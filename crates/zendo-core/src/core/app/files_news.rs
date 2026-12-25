@@ -130,7 +130,7 @@ pub(in crate::core) fn settle(app: &mut App, cmds: &mut Commands) {
         core_tips::Msg::MusicWaits(app_tips::music_waits(app)),
     );
     version::peek_tick(app, cmds);
-    if tree::tree_stale(app, cmds) {
+    if tree::tree_stale(app) {
         info::scan_tree(app, cmds);
         work::mark_tree(app, cmds);
     }

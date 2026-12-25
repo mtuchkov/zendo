@@ -64,19 +64,7 @@ pub enum Out {
     Attach(Option<PathBuf>),
     /// `n` in the Notes view: a new note (FILES-69).
     NewNote,
-    /// The worktree that a worktree view lists, with its chosen base and the name of its base
-    /// (FILES-29, FILES-100).
-    Recap {
-        wt: PathBuf,
-        base: Option<String>,
-        name: String,
-    },
-    /// The base that the user chose for a checkout, if any (FILES-93, FILES-100).
-    BaseOf(Option<String>),
-    /// The moves that zendo made (FILES-87).
-    Moves(Vec<(PathBuf, PathBuf)>),
-    /// The tree was never filled, or has to fill again.
-    Stale,
+
     /// Fill the tree (FILES-25); open or close the tree pane (FILES-4).
     Fill,
     Toggle,

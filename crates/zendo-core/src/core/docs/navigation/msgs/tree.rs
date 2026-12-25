@@ -162,26 +162,6 @@ impl Msg {
         Msg::Tree(tree::Msg::GoTo(path))
     }
 
-    /// The worktree that a worktree view lists, for its recap (FILES-29).
-    pub(in crate::core::docs) fn tree_recap() -> Msg {
-        Msg::Tree(tree::Msg::Recap)
-    }
-
-    /// The base that the user chose for the checkout `dir` (FILES-93, FILES-100).
-    pub(in crate::core::docs) fn tree_base_of(path: PathBuf) -> Msg {
-        Msg::Tree(tree::Msg::BaseOf(path))
-    }
-
-    /// The moves that zendo made, for the state (FILES-87).
-    pub(in crate::core::docs) fn tree_moves() -> Msg {
-        Msg::Tree(tree::Msg::Moves)
-    }
-
-    /// Whether the tree was never filled, or has to fill again.
-    pub(in crate::core::docs) fn tree_stale() -> Msg {
-        Msg::Tree(tree::Msg::Stale)
-    }
-
     /// The user fills the tree, as its open fills it: the repository, or outside a repository only
     /// the notes (FILES-25); the tree pane opens or closes (FILES-4). The parent does each: a step
     /// of a test with no key (decision D3 of #188).

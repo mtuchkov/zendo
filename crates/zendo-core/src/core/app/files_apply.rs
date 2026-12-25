@@ -187,7 +187,7 @@ pub(in crate::core) fn file_done(
     // FILES-87: the state keeps the moves of zendo for the next run.
     if moved {
         let text = |p: &PathBuf| p.display().to_string();
-        app.state.moves = super::tree::moves(app, cmds)
+        app.state.moves = super::tree::moves(app)
             .iter()
             .map(|(old, new)| (text(old), text(new)))
             .collect();

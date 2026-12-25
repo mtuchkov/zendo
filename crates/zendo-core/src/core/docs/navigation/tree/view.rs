@@ -72,6 +72,34 @@ pub struct View<'a> {
 }
 
 impl FileTree {
+    /// The base that the user chose for the checkout `dir` (FILES-93, FILES-100).
+    pub fn base_of(&self, dir: &Path) -> Option<String> {
+        self.tree.base_of(dir).map(str::to_string)
+    }
+
+    /// The moves that zendo made, for the state (FILES-87).
+    pub fn own_moves(&self) -> Vec<(PathBuf, PathBuf)> {
+        self.tree.own_moves().to_vec()
+    }
+
+    /// The open tree was never filled, or has to fill again.
+    pub fn stale(&self) -> bool {
+        self.tree.stale()
+    }
+
+    /// The worktree that a worktree view lists, with its base and the name of its base, for its
+    /// recap (FILES-29, FILES-100).
+    pub fn recap(&self) -> Option<(PathBuf, Option<String>, String)> {
+        let wt = self
+            .tree
+            .worktree
+            .clone()
+            .filter(|_| self.tree.view.is_worktree())?;
+        let base = self.tree.base_of(&wt).map(str::to_string);
+        let name = self.tree.base_name(&wt).unwrap_or("main").to_string();
+        Some((wt, base, name))
+    }
+
     /// The name of the base of the checkout `dir`: the chosen one, else the one that git counted
     /// from last for it (FILES-96, FILES-97).
     pub fn base_name(&self, dir: &Path) -> Option<String> {

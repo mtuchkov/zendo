@@ -180,6 +180,27 @@ impl Navigation {
         self.tree.base_name(dir)
     }
 
+    /// The base that the user chose for the checkout `dir` (FILES-93, FILES-100).
+    pub(in crate::core::docs) fn tree_base_of(&self, dir: &Path) -> Option<String> {
+        self.tree.base_of(dir)
+    }
+
+    /// The moves that zendo made, for the state (FILES-87).
+    pub(in crate::core::docs) fn tree_moves(&self) -> Vec<(PathBuf, PathBuf)> {
+        self.tree.own_moves()
+    }
+
+    /// The open tree was never filled, or has to fill again.
+    pub(in crate::core::docs) fn tree_stale(&self) -> bool {
+        self.tree.stale()
+    }
+
+    /// The worktree that a worktree view lists, with its base and the name of its base (FILES-29,
+    /// FILES-100).
+    pub(in crate::core::docs) fn tree_recap(&self) -> Option<(PathBuf, Option<String>, String)> {
+        self.tree.recap()
+    }
+
     /// The checkout of the name of the worktree changed view that is a button now (FILES-91).
     pub(in crate::core::docs) fn base_armed(&self) -> Option<&Path> {
         self.base_pick.armed_dir()

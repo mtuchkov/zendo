@@ -176,7 +176,7 @@ pub(in crate::core) fn ask_delta_head(app: &mut App, cmds: &mut Commands) {
 /// repository of zendo with the base of the worktree that the user chose for the checkout of the
 /// file (WORK-14).
 pub(in crate::core) fn ask_head_of(app: &mut App, cmds: &mut Commands, rel: String) {
-    let chosen = tree::base_of(app, cmds, checkout_of(&rel));
+    let chosen = tree::base_of(app, &checkout_of(&rel));
     work_msg(
         app,
         cmds,

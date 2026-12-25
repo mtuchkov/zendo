@@ -78,7 +78,7 @@ pub(in crate::core) fn worktree_recap_at(app: &App) -> Option<Instant> {
 /// need to be idle (FILES-29); the recap goes in a separate session without tools (FILES-36).
 pub fn worktree_recap_tick(app: &mut App, cmds: &mut Commands) {
     let ready = app.state.tree && app.agent.takes_worktree_recap() && !app.cfg.offline;
-    let Some(worktree) = ready.then(|| super::tree::recap_ask(app, cmds)).flatten() else {
+    let Some(worktree) = ready.then(|| super::tree::recap_ask(app)).flatten() else {
         return;
     };
     // The library asks the runtime for the changes at most every `RECAP_EVERY`; the recap starts
@@ -103,7 +103,7 @@ pub(in crate::core) fn worktree_diff(
         .and_then(|f| f.recap.as_ref())
         .is_some_and(|r| r.of_hash == hash);
     // FILES-100: the changes against an old base start no recap; the check of the new base comes.
-    let old = super::tree::base_of(app, cmds, wt.clone()) != base;
+    let old = super::tree::base_of(app, &wt) != base;
     if old || fresh || diff.trim().is_empty() {
         return;
     }

@@ -31,6 +31,27 @@ impl Docs {
         self.navigation.base_name(dir)
     }
 
+    /// The base that the user chose for the checkout `dir` (FILES-93, FILES-100).
+    pub fn tree_base_of(&self, dir: &Path) -> Option<String> {
+        self.navigation.tree_base_of(dir)
+    }
+
+    /// The moves that zendo made, for the state (FILES-87).
+    pub fn tree_moves(&self) -> Vec<(PathBuf, PathBuf)> {
+        self.navigation.tree_moves()
+    }
+
+    /// The open tree was never filled, or has to fill again.
+    pub fn tree_stale(&self) -> bool {
+        self.navigation.tree_stale()
+    }
+
+    /// The worktree that a worktree view lists, with its base and the name of its base, for its
+    /// recap (FILES-29, FILES-100).
+    pub fn tree_recap(&self) -> Option<(PathBuf, Option<String>, String)> {
+        self.navigation.tree_recap()
+    }
+
     /// The checkout of the name of the worktree changed view that is a button now (FILES-91).
     pub fn base_armed(&self) -> Option<&Path> {
         self.navigation.base_armed()

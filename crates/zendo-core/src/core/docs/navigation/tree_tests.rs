@@ -228,11 +228,9 @@ fn the_recap_asks_for_the_worktree_of_the_view_with_its_base() {
             main: false,
         },
     );
-    assert!(up(&mut f, Msg::Recap).is_empty(), "no worktree view");
+    assert!(f.recap().is_none(), "no worktree view");
     up(&mut f, Msg::ShowView(View::WorktreeChanged));
-    assert!(
-        matches!(&up(&mut f, Msg::Recap)[..], [Out::Recap { wt: at, base: None, name }] if *at == wt && name == "main")
-    );
+    assert!(matches!(f.recap(), Some((at, None, name)) if at == wt && name == "main"));
     assert!(matches!(
         &up(
             &mut f,
@@ -257,15 +255,10 @@ fn the_recap_asks_for_the_worktree_of_the_view_with_its_base() {
         "the base of the main checkout"
     );
     assert!(
-        matches!(&up(&mut f, Msg::Recap)[..], [Out::Recap { base: Some(base), name, .. }] if base == "refs/heads/topic" && name == "topic")
+        matches!(f.recap(), Some((_, Some(base), name)) if base == "refs/heads/topic" && name == "topic")
     );
-    assert!(
-        matches!(&up(&mut f, Msg::BaseOf(wt.clone()))[..], [Out::BaseOf(Some(base))] if base == "refs/heads/topic")
-    );
-    assert!(matches!(
-        &up(&mut f, Msg::BaseOf(".worktrees/2".into()))[..],
-        [Out::BaseOf(None)]
-    ));
+    assert!(matches!(f.base_of(&wt), Some(base) if base == "refs/heads/topic"));
+    assert!(f.base_of(Path::new(".worktrees/2")).is_none());
     assert_eq!(
         (f.base_name(&wt), f.base_name(Path::new(".worktrees/2"))),
         (Some("topic".to_string()), None),
@@ -280,10 +273,10 @@ fn the_tree_tells_its_moves_and_whether_it_is_stale() {
     let mut f = FileTree::default();
     let moves = vec![(PathBuf::from("docs/a.md"), PathBuf::from("docs/c.md"))];
     up(&mut f, Msg::OwnMoves(moves.clone()));
-    assert!(matches!(&up(&mut f, Msg::Moves)[..], [Out::Moves(now)] if *now == moves));
-    assert!(matches!(&up(&mut f, Msg::Stale)[..], [Out::Stale]));
-    let (root, mut f) = repo("stale");
-    assert!(up(&mut f, Msg::Stale).is_empty(), "a filled tree");
+    assert_eq!(f.own_moves(), moves);
+    assert!(f.stale());
+    let (root, f) = repo("stale");
+    assert!(!f.stale(), "a filled tree");
     fake_disk::remove_dir_all(&root);
 }
 
@@ -400,12 +393,9 @@ fn the_tree_moves_and_filters_alone() {
 fn the_tree_scans_and_fits_alone() {
     let (root, mut f) = repo("fits");
     up(&mut f, Msg::ScanAgain);
-    assert!(
-        matches!(&up(&mut f, Msg::Stale)[..], [Out::Stale]),
-        "the next tick fills it again"
-    );
+    assert!(f.stale(), "the next tick fills it again");
     scan_wait(&mut f, &root);
-    assert!(up(&mut f, Msg::Stale).is_empty() && !f.view().rows.is_empty());
+    assert!(!f.stale() && !f.view().rows.is_empty());
     up(&mut f, Msg::Reveal("docs/b.md".into()));
     assert_eq!(f.view().file.as_deref(), Some(Path::new("docs/b.md")));
     up(&mut f, Msg::SelectRow(0));
@@ -639,9 +629,7 @@ fn the_tree_takes_what_the_library_gives() {
             new: "docs/b.md".into(),
         },
     );
-    assert!(
-        matches!(&up(&mut f, Msg::Moves)[..], [Out::Moves(moves)] if *moves == [(PathBuf::from("docs/a.md"), PathBuf::from("docs/b.md"))])
-    );
+    assert!(f.own_moves() == [(PathBuf::from("docs/a.md"), PathBuf::from("docs/b.md"))]);
     up(&mut f, Msg::FolderMade);
     assert!(
         f.tree.view == View::Text,

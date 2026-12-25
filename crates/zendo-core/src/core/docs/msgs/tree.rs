@@ -157,26 +157,6 @@ impl Msg {
         Msg::Navigation(navigation::Msg::tree_go_to(path))
     }
 
-    /// The worktree that a worktree view lists, for its recap (FILES-29).
-    pub fn tree_recap() -> Msg {
-        Msg::Navigation(navigation::Msg::tree_recap())
-    }
-
-    /// The base that the user chose for the checkout `dir` (FILES-93, FILES-100).
-    pub fn tree_base_of(path: PathBuf) -> Msg {
-        Msg::Navigation(navigation::Msg::tree_base_of(path))
-    }
-
-    /// The moves that zendo made, for the state (FILES-87).
-    pub fn tree_moves() -> Msg {
-        Msg::Navigation(navigation::Msg::tree_moves())
-    }
-
-    /// Whether the tree was never filled, or has to fill again.
-    pub fn tree_stale() -> Msg {
-        Msg::Navigation(navigation::Msg::tree_stale())
-    }
-
     /// The user fills the tree, as its open fills it: the repository, or outside a repository only
     /// the notes (FILES-25); the tree pane opens or closes (FILES-4). The parent does each: a step
     /// of a test with no key (decision D3 of #188).
