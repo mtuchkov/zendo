@@ -3,9 +3,9 @@
 //! `Rc` (CORE-3, issue #188). The group takes it as the message that it names (COMP-5). The group
 //! narrows the message of each child to the requests of a test: the news of the runtime, as a scan,
 //! a diff or what the worker of the find panel found, has no plain form.
-use super::{EditorPlain, LibraryPlain, Msg, WorkPlain};
-use crate::core::docs::editing::plain::Plain as EditingPlain;
-use crate::core::docs::navigation::plain::{FindPlain, Plain, TreePlain};
+use super::{EditorPlain, FindPlain, LibraryPlain, Msg, TreePlain, WorkPlain};
+use crate::core::docs::editing::Plain as EditingPlain;
+use crate::core::docs::navigation::Plain;
 use crate::core::docs::{editing, navigation};
 
 /// A request of a test to the docs group, not a fact of the runtime: the plain message of one

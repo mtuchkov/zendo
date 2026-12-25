@@ -20,10 +20,12 @@ mod library_feed;
 mod msg;
 mod msgs;
 mod picks;
-pub(in crate::core::docs) mod plain;
+mod plain;
 mod plain_library;
 mod tree_feed;
 pub(in crate::core::docs) use msg::{Cmd, Msg, Out};
+pub(in crate::core::docs) use plain::Plain;
+pub use plain::{FindPlain, LibraryPlain, TreePlain};
 
 /// The models of the navigation group.
 #[derive(Default)]

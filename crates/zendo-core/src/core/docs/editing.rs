@@ -24,13 +24,15 @@ mod editor_view;
 mod large_queries;
 mod msg;
 mod msgs;
-pub(in crate::core::docs) mod plain;
+mod plain;
 mod plain_editor;
 mod tabs_feed;
 mod tabs_queries;
 mod work_queries;
 pub use editor::Geometry;
 pub(in crate::core::docs) use msg::{Msg, Out};
+pub(in crate::core::docs) use plain::Plain;
+pub use plain::{EditorPlain, WorkPlain};
 
 /// The models of the editing group.
 #[derive(Default)]
