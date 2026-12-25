@@ -3,6 +3,7 @@
 //! the runtime tells (docs/zendo/sessions.md, ADR 0005). Data only: the process, its pseudo
 //! terminal and its threads are the service `session`.
 use super::SESSIONS;
+use crate::keys::{KeyModifiers, MouseEventKind};
 use std::time::Duration;
 
 mod facts;
@@ -22,6 +23,17 @@ pub struct Command {
     pub claude: bool,
     /// Codex: whether it gets the hooks of zendo in this run (CODEXCLI-5); none: not Codex.
     pub codex: Option<bool>,
+}
+
+/// The mouse over a terminal: what it did, the keys held with it, how far it moved since the press
+/// of its button, and the cell under it in the screen of the program with the size of that screen
+/// (column, row, width, height), if it is over that screen (TERM-43, TERM-44, TERM-47).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Mouse {
+    pub kind: MouseEventKind,
+    pub mods: KeyModifiers,
+    pub moved: (i32, i32),
+    pub over: Option<(u16, u16, u16, u16)>,
 }
 
 /// The state of a running Claude Code session.

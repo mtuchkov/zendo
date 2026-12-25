@@ -2,7 +2,6 @@
 //! the transcript into a terminal, `alt-F5` also runs it, and `F5` elsewhere shows the `F5`
 //! terminal.
 use super::{App, Commands, Focus, KeyEvent, Mode, Pass, SESSIONS, count};
-use crate::core::agent::TermMsg;
 use crate::core::app::{ComposerMsg, events, files_apply, info, input, modes, side_info};
 use crate::core::docs::editor;
 use crate::core::screen::look;
@@ -26,10 +25,8 @@ pub(in crate::core) fn terminal_key(app: &mut App, cmds: &mut Commands, run: boo
         && app.agent.pane_slot().is_none()
         && app.agent.transcript_on();
     match app.agent.transcript_block().filter(|_| on_block) {
-        Some(command) => {
-            events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::Put { command, run }))
-        }
-        None => events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::Next)),
+        Some(command) => events::agent_msg(app, cmds, agent::Msg::term_put(command, run)),
+        None => events::agent_msg(app, cmds, agent::Msg::term_next()),
     }
 }
 
@@ -39,14 +36,11 @@ pub(in crate::core) fn open_terminal(app: &mut App, cmds: &mut Commands, i: usiz
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Terms(TermMsg::OpenShell {
-            i,
-            root: app.cfg.root.clone(),
-        }),
+        agent::Msg::term_open_shell(i, app.cfg.root.clone()),
     );
-    events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::View(None)));
+    events::agent_msg(app, cmds, agent::Msg::term_view(None));
     if app.cfg.offline {
-        events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::View(Some(shell(i)))));
+        events::agent_msg(app, cmds, agent::Msg::term_view(Some(shell(i))));
         return;
     }
     if !app.docs.writing() {
@@ -59,8 +53,8 @@ pub(in crate::core) fn open_terminal(app: &mut App, cmds: &mut Commands, i: usiz
     }
     events::agent_msg(app, cmds, agent::Msg::view_show());
     app.focus = Focus::Claude;
-    events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::Pane(Some(shell(i)))));
-    events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::Touch(shell(i))));
+    events::agent_msg(app, cmds, agent::Msg::term_pane(Some(shell(i))));
+    events::agent_msg(app, cmds, agent::Msg::term_touch(shell(i)));
 }
 
 /// `alt-o` in the input of a chat: the result of the terminal viewed last goes into the input;
@@ -105,17 +99,17 @@ pub(in crate::core) fn key_pane_terminal(
     use crate::keys::Pane;
     if app.keys.get::<SessionAct>(&k) == Some(SessionAct::Leave) {
         count::did(app, cmds, Pane::Session, "leave");
-        events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::Pane(None)));
+        events::agent_msg(app, cmds, agent::Msg::term_pane(None));
         return;
     }
     if app.keys.get::<ChatAct>(&k) == Some(ChatAct::Handoff) {
         count::did(app, cmds, Pane::Chat, "handoff");
-        events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::View(Some(n))));
+        events::agent_msg(app, cmds, agent::Msg::term_view(Some(n)));
         return;
     }
     match app.keys.get::<GlobalAct>(&k) {
         Some(a) if count::session_action(a) => drop(input::global_key(app, cmds, a, Pane::Chat)),
-        _ => events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::Key { n, key: k })),
+        _ => events::agent_msg(app, cmds, agent::Msg::term_key(n, k)),
     }
 }
 
@@ -127,12 +121,12 @@ pub(in crate::core) fn then_put(
     command: String,
     run: bool,
 ) {
-    let put = TermMsg::PutInto { i, command, run };
-    events::agent_msg(app, cmds, agent::Msg::Terms(put));
+    let put = agent::Msg::term_put_into(i, command, run);
+    events::agent_msg(app, cmds, put);
 }
 
 /// After the chat of a session or a terminal shows: slot `n` shows on the full screen when it
 /// runs (TERM-51).
 pub(in crate::core) fn then_full(app: &mut App, cmds: &mut Commands, n: usize) {
-    events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::Full(n)));
+    events::agent_msg(app, cmds, agent::Msg::term_full(n));
 }

@@ -3,7 +3,7 @@ use crate::core::agent::terms_io::{self, TermCmd};
 use crate::core::agent::{Agent, Cmd, Msg, Out, Start};
 use crate::core::shared::Programs;
 use crate::core::shared::session::output::Output;
-use crate::core::shared::session::{Fact, News, Snap, State};
+use crate::core::shared::session::{Fact, Mouse, News, Snap, State};
 use crate::core::times;
 use crate::keys::{KeyModifiers, MouseButton, MouseEventKind};
 use crate::text::terminal::shell;
@@ -106,6 +106,25 @@ fn the_group_tells_the_facts_of_its_terminals() {
     assert_eq!((g.zendo_id(2), g.running_fork(9)), (2, None));
 }
 
+// COMP-2, COMP-5, TERM-37, SESSIONS-7, TERM-18: the root tells the terminals through the
+// constructors of the group, and names no message of the terminals.
+#[test]
+fn the_root_tells_the_terminals_through_the_constructors_of_the_group() {
+    let mut g = Agent::default();
+    let at = times::now();
+    g.update(Msg::term_open_shell(0, "/repo".into()), at);
+    g.update(Msg::term_pane(Some(shell(0))), at);
+    g.update(Msg::term_view(Some(shell(0))), at);
+    assert_eq!(
+        (g.slot_runs(shell(0)), g.pane_slot(), g.full_screen()),
+        (true, Some(shell(0)), Some(shell(0)))
+    );
+    g.update(Msg::term_check_quit(), at);
+    assert!(g.quit_waits(), "the quit asked the runtime");
+    g.update(Msg::term_quit_off(), at);
+    assert!(!g.quit_waits());
+}
+
 // COMP-4, TERM-18: the group tells whether the quit waits for the facts of its terminals.
 #[test]
 fn the_group_tells_whether_the_quit_waits() {
@@ -142,12 +161,12 @@ fn the_group_lifts_the_answers_to_the_mouse() {
     let snaps = vec![(shell(0), Snap::of(parser.screen()))];
     terms(&mut g, terms_io::Msg::News(terms_io::News::Screens(snaps)));
     assert_eq!(g.screen_text(shell(0)), "ok");
-    let wheel = terms_io::Msg::Mouse {
+    let wheel = terms_io::Msg::Mouse(Mouse {
         kind: MouseEventKind::ScrollUp,
         mods: KeyModifiers::NONE,
         moved: (0, 0),
         over: Some((0, 0, 40, 5)),
-    };
+    });
     let out = terms(&mut g, wheel);
     assert!(
         matches!(&out[..], [Out::Wheel { n, up: true }] if *n == shell(0)),
@@ -161,12 +180,12 @@ fn the_group_lifts_the_answers_to_the_mouse() {
             Snap::of(parser.screen()),
         )])),
     );
-    let press = terms_io::Msg::Mouse {
+    let press = terms_io::Msg::Mouse(Mouse {
         kind: MouseEventKind::Down(MouseButton::Left),
         mods: KeyModifiers::NONE,
         moved: (0, 0),
         over: Some((0, 0, 40, 5)),
-    };
+    });
     let out = terms(&mut g, press);
     assert!(
         matches!(

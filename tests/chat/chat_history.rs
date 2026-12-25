@@ -6,7 +6,6 @@ use crate::common::session_key;
 use common::{app, ctrl, key, repo, typ, until};
 use std::fs;
 use std::path::Path;
-use zendo::core::agent::TermMsg;
 use zendo::core::app::query;
 use zendo::core::app::{ComposerMsg, Focus, Item, info};
 use zendo::core::shared::session;
@@ -362,7 +361,7 @@ async fn new_does_not_go_to_claude_code() {
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
     until(&mut a, "Claude Code runs", |a| query::agent(a).slot_runs(0)).await;
-    a.agent_msg(agent::Msg::Terms(TermMsg::View(None)));
+    a.agent_msg(agent::Msg::term_view(None));
     a.focus_on(Focus::Claude);
     typ(&mut a, "/new a task");
     key(&mut a, KeyCode::Enter);

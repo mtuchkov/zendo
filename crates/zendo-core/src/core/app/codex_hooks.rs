@@ -6,7 +6,6 @@
 //! `codex_trust` decides; the root gives it its messages and does what it tells (COMP-3, COMP-5).
 use super::{App, Cmd, Commands, PathBuf};
 use crate::core::agent;
-use crate::core::agent::TermMsg;
 use crate::core::app::{events, info};
 use crate::core::machine::codex_trust::{Msg as TrustMsg, Out as TrustOut};
 use crate::text::codex_hooks;
@@ -76,8 +75,8 @@ fn quote(s: &str) -> String {
 
 /// Run `command` in the `F5` terminal.
 fn put(app: &mut App, cmds: &mut Commands, command: String) {
-    let put = TermMsg::Put { command, run: true };
-    events::agent_msg(app, cmds, agent::Msg::Terms(put));
+    let put = agent::Msg::term_put(command, true);
+    events::agent_msg(app, cmds, put);
 }
 
 /// Codex with the hooks of zendo in the `F5` terminal: it shows its review of the hooks, where the

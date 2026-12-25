@@ -6,7 +6,6 @@ use common::{app, ask_slow, draw, key, repo};
 use std::fs;
 use std::path::PathBuf;
 use std::time::Instant;
-use zendo::core::agent::TermMsg;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Task, ToolUse, new, overlays, step};
 use zendo::core::docs::editor;
@@ -679,7 +678,7 @@ fn core_key(core: &mut core_app::App, code: KeyCode) -> Vec<core_app::Cmd> {
 // its late answer opens nothing.
 #[test]
 fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of_a_step() {
-    let switch: Leave = |core| agent_step(core, agent::Msg::Terms(TermMsg::Session(1)));
+    let switch: Leave = |core| agent_step(core, agent::Msg::term_session(1));
     // `c` in the note pane closes the chat.
     let close: Leave = |core| {
         let at = query::now(core);
@@ -855,7 +854,7 @@ async fn a_change_of_the_view_after_a_click_on_the_file_of_a_step_keeps_the_scre
         (
             "session view",
             |_| {},
-            |a| a.agent_msg(agent::Msg::Terms(TermMsg::View(Some(0)))),
+            |a| a.agent_msg(agent::Msg::term_view(Some(0))),
         ),
     ];
     let opened: Vec<&str> = changes

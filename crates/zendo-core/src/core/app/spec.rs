@@ -4,7 +4,6 @@
 //! with `/new` (SPEC-1, SPEC-9, SPEC-10). In the float, the button closes the float first (SPEC-6).
 use super::{App, Commands, Pass, Path, PathBuf, SESSIONS, session_key};
 use crate::core::agent;
-use crate::core::agent::TermMsg;
 use crate::core::app::{
     ComposerMsg, chat, cli, events, files, float, info, library, side_info, version,
 };
@@ -63,7 +62,7 @@ fn send_to_spec(app: &mut App, cmds: &mut Commands, path: &Path) {
     }
     let rel = info::rel(app, path);
     // The chat with the task shows, not a terminal in its place (TERM-37).
-    events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::Pane(None)));
+    events::agent_msg(app, cmds, agent::Msg::term_pane(None));
     let Some(n) = free_session(app) else {
         return spec_into_input(app, cmds, path, &rel);
     };
@@ -175,7 +174,7 @@ fn float_to_spec(app: &mut App, cmds: &mut Commands) {
     };
     float::close_float(app, cmds);
     // A float over a session on the full screen: the note and the chat show (FLOAT-14).
-    events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::View(None)));
+    events::agent_msg(app, cmds, agent::Msg::term_view(None));
     files::open_file(app, cmds, path.clone());
     send_to_spec(app, cmds, &path);
 }

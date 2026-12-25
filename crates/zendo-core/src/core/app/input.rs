@@ -3,7 +3,6 @@ use super::{
     App, Commands, Focus, KeyEvent, KeyModifiers, Overlay, Pass, PointerMsg, TabMsg, overlays,
 };
 use crate::core::agent;
-use crate::core::agent::TermMsg;
 use crate::core::app::chip_keys::tools;
 use crate::core::app::{
     ComposerMsg, at_keys, chat, chat_keys, cli, code_nav, conflict, count, date_keys, delta,
@@ -287,10 +286,7 @@ fn run_global(app: &mut App, cmds: &mut Commands, act: GlobalAct, pane: keys::Pa
         GlobalAct::NextSession | GlobalAct::PrevSession => events::agent_msg(
             app,
             cmds,
-            agent::Msg::Terms(TermMsg::StepInChat {
-                forward: act == GlobalAct::NextSession,
-                session: app.state.session,
-            }),
+            agent::Msg::term_step_in_chat(act == GlobalAct::NextSession, app.state.session),
         ),
         GlobalAct::Terminal => terminal::terminal_key(app, cmds, false),
         GlobalAct::TerminalRun => terminal::terminal_key(app, cmds, true),

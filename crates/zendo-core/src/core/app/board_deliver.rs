@@ -3,7 +3,6 @@
 //! (BOARD-1 to BOARD-3, BOARD-6, BOARD-10, BOARD-11, BOARD-37).
 use super::{App, Ask, Commands, Item, Outgoing, SESSIONS};
 use crate::core::agent;
-use crate::core::agent::TermMsg;
 use crate::core::app::side_info::zendo_name;
 use crate::core::app::work::names;
 use crate::core::app::{attention as app_attention, board, chat, events, sound as app_sound};
@@ -134,12 +133,7 @@ fn board_send_cli(
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Terms(TermMsg::Paste {
-            n,
-            text: text.to_string(),
-            soft: true,
-            submit: true,
-        }),
+        agent::Msg::term_paste(n, text.to_string(), true, true),
     );
     let (sent, shown) = (session::plain(text), shown.to_string());
     events::agent_msg(

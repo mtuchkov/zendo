@@ -3,17 +3,10 @@
 //! (docs/zendo/terminal/terminal-keys.md, docs/zendo/terminal/terminal-mouse.md); and the result
 //! of a command as text for the input of a chat (docs/zendo/terminal/terminal-output.md).
 use super::{Said, TermCmd, Terminals};
+use crate::core::shared::session::Mouse;
 use crate::core::shared::session::output::Output;
-use crate::keys::{KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
+use crate::keys::{KeyEvent, MouseEvent, MouseEventKind};
 use crate::text::terminal;
-
-/// The mouse over a terminal, as `Msg::Mouse` tells it.
-pub(super) struct Mouse {
-    pub kind: MouseEventKind,
-    pub mods: KeyModifiers,
-    pub moved: (i32, i32),
-    pub over: Option<(u16, u16, u16, u16)>,
-}
 
 impl Terminals {
     /// The program of slot `n` asks for the cursor keys of the application mode.

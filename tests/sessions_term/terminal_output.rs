@@ -6,7 +6,6 @@ use common::waits::tick_until_told;
 use common::{key, repo};
 use std::path::{Path, PathBuf};
 use std::{fs, process};
-use zendo::core::agent::TermMsg;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Item};
 use zendo::core::{agent, app};
@@ -147,10 +146,7 @@ fn two_results(name: &str) -> (PathBuf, App) {
     wait(&mut a, "the F5 terminal runs its command", |a| {
         query::agent(a).terminal_busy(0)
     });
-    a.agent_msg(agent::Msg::Terms(TermMsg::Put {
-        command: "echo second".into(),
-        run: true,
-    }));
+    a.agent_msg(agent::Msg::term_put("echo second".into(), true));
     assert_eq!(
         query::agent(&a).pane_slot(),
         Some(shell(1)),

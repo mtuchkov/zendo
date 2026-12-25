@@ -1,11 +1,11 @@
 //! The services of the runtime, with the real find worker.
 use super::{Cmd, Duration, Msg, Services, TermCmd, WorkerCmd};
 use crate::core::app::SafeCmd;
+use crate::core::docs;
 use crate::core::docs::{find, tree};
 use crate::core::shared::find_grep::{Ask, Out};
 use crate::core::shared::session;
 use crate::core::shared::telemetry::{self as shared_telemetry, Trigger};
-use crate::core::{agent, docs};
 use crate::keys::Pane;
 use crate::runtime::agent::board_worker::JournalWorker;
 use crate::runtime::agent::perform_board;
@@ -16,7 +16,6 @@ use std::time::Instant;
 use std::{env, fs, iter, thread};
 use tokio::sync::mpsc as tokio_sync_mpsc;
 use zendo_core::core::agent::BoardAsk;
-use zendo_core::core::agent::TermMsg;
 use zendo_core::core::agent::{BoardCmd, TermNews};
 use zendo_test_support::test_folder;
 use zendo_test_support::testing::waits;
@@ -199,15 +198,17 @@ async fn a_program_that_does_not_start_says_so() {
 }
 
 /// The slot and the error of a program that did not start, as the news of the terminals in the
-/// message of the agent group (COMP-6).
-fn failed(msg: &Option<Msg>) -> Option<(usize, &str)> {
-    let Some(Msg::Agent(agent::Msg::Terms(TermMsg::News(news)))) = msg else {
-        return None;
-    };
-    let TermNews::Failed { n, error } = news else {
-        return None;
-    };
-    Some((*n, error.as_str()))
+/// message of the agent group (COMP-6), read from its print: the root names no message of a child
+/// of the group (COMP-2).
+fn failed(msg: &Option<Msg>) -> Option<(usize, String)> {
+    let text = format!("{:?}", msg.as_ref()?);
+    let news = text
+        .strip_prefix("Agent(")?
+        .split_once("News(Failed { n: ")?
+        .1;
+    let (n, rest) = news.split_once(", error: \"")?;
+    let error = rest.split_once("\" })")?.0;
+    Some((n.parse().ok()?, error.to_string()))
 }
 
 // TELEM-9, BOARD-22, WRITE-7: at the exit an ask of the board that the journal holds does not

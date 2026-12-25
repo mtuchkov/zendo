@@ -5,7 +5,6 @@ use super::{
     session_key,
 };
 use crate::core::agent as core_agent;
-use crate::core::agent::TermMsg;
 use crate::core::agent::shown_chip;
 use crate::core::app::{background, chat, events, find, info, side_info, work};
 use crate::core::shared::agent::{fork_id, is_side};
@@ -39,7 +38,7 @@ pub(in crate::core) fn open_cli(app: &mut App, cmds: &mut Commands) {
         None => active(app),
     };
     if app.agent.slot_runs(n) {
-        events::agent_msg(app, cmds, core_agent::Msg::Terms(TermMsg::View(Some(n))));
+        events::agent_msg(app, cmds, core_agent::Msg::term_view(Some(n)));
         return;
     }
     if app
@@ -92,7 +91,7 @@ fn thread_of(app: &App, n: usize) -> Option<String> {
 pub(in crate::core) fn key_cli(app: &mut App, cmds: &mut Commands, n: usize, k: KeyEvent) {
     if app.keys.get::<SessionAct>(&k) == Some(SessionAct::Leave) {
         count::did(app, cmds, Pane::Session, "leave");
-        return events::agent_msg(app, cmds, core_agent::Msg::Terms(TermMsg::Leave(n)));
+        return events::agent_msg(app, cmds, core_agent::Msg::term_leave(n));
     }
     use crate::keys::GlobalAct;
     let global = app
@@ -104,13 +103,11 @@ pub(in crate::core) fn key_cli(app: &mut App, cmds: &mut Commands, n: usize, k: 
         return events::agent_msg(
             app,
             cmds,
-            core_agent::Msg::Terms(TermMsg::StepFull {
-                forward: a == GlobalAct::NextSession,
-            }),
+            core_agent::Msg::term_step_full(a == GlobalAct::NextSession),
         );
     }
     if global == Some(GlobalAct::Terminal) {
-        return events::agent_msg(app, cmds, core_agent::Msg::Terms(TermMsg::Next));
+        return events::agent_msg(app, cmds, core_agent::Msg::term_next());
     }
     let session = match global {
         Some(GlobalAct::Session0) => Some(0),
@@ -121,14 +118,10 @@ pub(in crate::core) fn key_cli(app: &mut App, cmds: &mut Commands, n: usize, k: 
         _ => None,
     };
     if let Some(m) = session {
-        events::agent_msg(app, cmds, core_agent::Msg::Terms(TermMsg::Full(m)));
+        events::agent_msg(app, cmds, core_agent::Msg::term_full(m));
         return chat::switch_session(app, cmds, m);
     }
-    events::agent_msg(
-        app,
-        cmds,
-        core_agent::Msg::Terms(TermMsg::Key { n, key: k }),
-    );
+    events::agent_msg(app, cmds, core_agent::Msg::term_key(n, k));
 }
 
 /// Paste in the session view.
@@ -136,12 +129,7 @@ pub(in crate::core) fn paste_cli(app: &mut App, cmds: &mut Commands, n: usize, s
     events::agent_msg(
         app,
         cmds,
-        core_agent::Msg::Terms(TermMsg::Paste {
-            n,
-            text: s.to_string(),
-            soft: false,
-            submit: false,
-        }),
+        core_agent::Msg::term_paste(n, s.to_string(), false, false),
     );
 }
 
@@ -172,12 +160,7 @@ pub(in crate::core) fn send_to_cli(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(
         app,
         cmds,
-        core_agent::Msg::Terms(TermMsg::Paste {
-            n,
-            text: text.clone(),
-            soft: true,
-            submit: true,
-        }),
+        core_agent::Msg::term_paste(n, text.clone(), true, true),
     );
     events::agent_msg(app, cmds, core_agent::Msg::user_asked());
     let key = info::key(app);
@@ -237,7 +220,7 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
     let Some(n) = app.quit.then(|| running_at_answer(app, cmds)).flatten() else {
         return false;
     };
-    events::agent_msg(app, cmds, core_agent::Msg::Terms(TermMsg::QuitOver));
+    events::agent_msg(app, cmds, core_agent::Msg::term_quit_over());
     app.quit_asked = false;
     let ok = app.keys.key(Pane::Question, "ok");
     if !background::quit_msg(app, cmds, core_agent::Msg::quit_processes(ok)) {
@@ -248,7 +231,7 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
     }
     // The terminals decide with the time of the step: a quit within 5 s of the question stops the
     // sessions.
-    let outs = events::agent_update(app, cmds, core_agent::Msg::Terms(TermMsg::QuitAgain));
+    let outs = events::agent_update(app, cmds, core_agent::Msg::term_quit_again());
     if outs
         .iter()
         .any(|o| matches!(o, core_agent::Out::QuitStops(true)))
@@ -275,7 +258,7 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
 /// the ask of the quit; none while the answer has not come.
 fn running_at_answer(app: &mut App, cmds: &mut Commands) -> Option<usize> {
     app.quit_asked = true;
-    let outs = events::agent_update(app, cmds, core_agent::Msg::Terms(TermMsg::CheckQuit));
+    let outs = events::agent_update(app, cmds, core_agent::Msg::term_check_quit());
     outs.into_iter().find_map(|o| match o {
         core_agent::Out::QuitReady(n) => n,
         _ => None,
@@ -288,7 +271,7 @@ fn running_at_answer(app: &mut App, cmds: &mut Commands) -> Option<usize> {
 pub(in crate::core) fn quit_off(app: &mut App, cmds: &mut Commands) {
     if !app.quit && app.quit_asked {
         app.quit_asked = false;
-        events::agent_msg(app, cmds, core_agent::Msg::Terms(TermMsg::QuitOff));
+        events::agent_msg(app, cmds, core_agent::Msg::term_quit_off());
     }
 }
 

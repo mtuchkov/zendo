@@ -5,8 +5,8 @@ use super::{
     Selection, Under,
 };
 use crate::core::agent;
-use crate::core::agent::TermMsg;
 use crate::core::app::{events, pointer, selection};
+use crate::core::shared::session::Mouse;
 
 /// Give the event to the program of the session under the pointer: the terminals decide whether
 /// the program takes it (TERM-43), and the wheel over a program on the alternate screen is arrow
@@ -17,13 +17,13 @@ pub(in crate::core) fn mouse_to_program(app: &mut App, cmds: &mut Commands, p: &
         .region()
         .filter(|(region, _)| *region == Region::Panel)
         .map(|(_, at)| (at.x, at.y, at.width, at.height));
-    let mouse = TermMsg::Mouse {
+    let mouse = agent::Msg::term_mouse(Mouse {
         kind: p.kind,
         mods: p.mods,
         moved: p.moved,
         over,
-    };
-    let outs = events::agent_update(app, cmds, agent::Msg::Terms(mouse));
+    });
+    let outs = events::agent_update(app, cmds, mouse);
     // The answer of the terminals to the mouse; `Msg::Mouse` gives no other out.
     let answer = outs
         .into_iter()
@@ -37,11 +37,7 @@ pub(in crate::core) fn mouse_to_program(app: &mut App, cmds: &mut Commands, p: &
         }
         Some(agent::Out::Wheel { n, up }) => {
             let lines = pointer::scroll_lines(app, cmds);
-            events::agent_msg(
-                app,
-                cmds,
-                agent::Msg::Terms(TermMsg::Arrows { n, up, lines }),
-            );
+            events::agent_msg(app, cmds, agent::Msg::term_arrows(n, up, lines));
             true
         }
         _ => false,
@@ -57,10 +53,7 @@ pub(in crate::core) fn mouse_cli(app: &mut App, cmds: &mut Commands, n: usize, p
             events::agent_msg(
                 app,
                 cmds,
-                agent::Msg::Terms(TermMsg::Scroll {
-                    n,
-                    up: p.kind == MouseEventKind::ScrollUp,
-                }),
+                agent::Msg::term_scroll(n, p.kind == MouseEventKind::ScrollUp),
             );
         }
         MouseEventKind::Down(MouseButton::Left) => {
