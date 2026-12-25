@@ -183,8 +183,6 @@ pub enum Msg {
     /// After a message: the group asks for a due name or title, starts the next job of the agent
     /// and ticks its board, with what the root knows (`Settle`) (COMP-3, COMP-7).
     Settle(Settle),
-    /// The question of the thread `key` did not go to the agent: the write of a note that it
-    /// reads failed, for the reason `why`, which names the note (COMMAND-7).
     /// Ask for the name of agent session `n`, whose Claude session is `id`, with the names that
     /// the other sessions took, `taken` (NAMES-2, NAMES-17).
     NameQuestion {
@@ -192,6 +190,8 @@ pub enum Msg {
         id: String,
         taken: Vec<String>,
     },
+    /// The question of the thread `key` did not go to the agent: the write of a note that it
+    /// reads failed, for the reason `why`, which names the note (COMMAND-7).
     QuestionNotSent {
         key: String,
         why: String,
