@@ -4,10 +4,8 @@
 //! editor and reads no part of its model to draw it.
 use super::Docs;
 use crate::core::docs::editor::Pass;
-use crate::core::shared::paint::Mark;
+use crate::core::shared::paint::{Mark, Styles};
 use crate::core::shared::row_span::WrittenRows;
-use crate::core::shared::theme::Theme;
-use crate::text::decor::Decor;
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::text::Line;
@@ -27,9 +25,10 @@ impl Docs {
         pass: Pass,
         areas: (Rect, Rect, bool),
         rows: (u64, &[Line<'static>]),
-        style: (&Theme, &Decor),
+        style: Styles<'_>,
         marks: (bool, &[usize], &[Mark]),
     ) {
+        let style = (style.theme, style.decor);
         self.writer.draw(f, pass, areas, rows, style, marks);
     }
 
@@ -43,9 +42,10 @@ impl Docs {
         pass: Pass,
         areas: (Rect, Rect, Rect, bool),
         rows: (WriteKey, &[Line<'static>], Option<usize>),
-        style: (&Theme, &Theme, &Decor),
+        style: Styles<'_>,
         marks: (bool, &[usize], &[Mark]),
     ) {
+        let style = (style.theme, style.ink, style.decor);
         self.writer.draw_write(f, pass, areas, rows, style, marks);
     }
 

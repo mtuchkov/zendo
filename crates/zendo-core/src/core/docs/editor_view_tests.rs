@@ -2,6 +2,7 @@
 use super::Docs;
 use crate::core::docs::Msg;
 use crate::core::docs::editor::{self, DocumentChange, Pass, read};
+use crate::core::shared::paint::Styles;
 use crate::core::shared::theme::THEMES;
 use crate::core::times::now;
 use crate::text::decor::Decor;
@@ -47,7 +48,12 @@ fn the_group_draws_read_mode_of_its_editor() {
     let draw = |term: &mut TestTerminal, d: &Docs, key: u64| {
         let buf = term
             .draw(|f| {
-                let style = (&THEMES[0], Decor::none());
+                let t = &THEMES[0];
+                let style = Styles {
+                    theme: t,
+                    ink: t,
+                    decor: Decor::none(),
+                };
                 let areas = (Rect::default(), col, false);
                 d.draw(f, Pass::Front, areas, (key, &[]), style, (true, &[], &[]));
             })
@@ -142,7 +148,11 @@ fn the_group_draws_write_mode_and_tells_its_rows() {
                 Pass::Front,
                 areas,
                 (key, &head, Some(0)),
-                (t, t, Decor::none()),
+                Styles {
+                    theme: t,
+                    ink: t,
+                    decor: Decor::none(),
+                },
                 marks,
             );
         })

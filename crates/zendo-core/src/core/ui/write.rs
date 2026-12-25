@@ -7,6 +7,7 @@ use super::{
 use crate::core::app::code_nav::occurrences;
 use crate::core::app::query;
 use crate::core::app::{DEFAULT_WORDS, info, spec};
+use crate::core::shared::paint::Styles;
 use crate::core::shared::row_span::{WrittenRows, cursor_span};
 use crate::text::select::Region;
 use write_shown::write_head;
@@ -45,7 +46,11 @@ pub(in crate::core) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &
         pass,
         (area, gut, col, code),
         (key, &head, title),
-        (t, &ink, fr.decor()),
+        Styles {
+            theme: t,
+            ink: &ink,
+            decor: fr.decor(),
+        },
         (cursor_shows, &review, &occurrences),
     );
     let head_rows: Vec<String> = head

@@ -2335,6 +2335,7 @@ digraph app {
   subgraph "cluster_core::shared::paint" {
     label="core::shared::paint";
     "core::shared::paint::fn" [label="fn", shape=note];
+    "core::shared::paint::Styles" [label="Styles"];
   }
   subgraph "cluster_core::shared::place" {
     label="core::shared::place";
@@ -10005,6 +10006,8 @@ digraph app {
   "core::docs::Docs" -> "core::shared::note::sums::Facts" [label="uses"];
   "core::docs::Docs" -> "core::shared::own_text::Kept" [label="reads"];
   "core::docs::Docs" -> "core::shared::own_text::Kept" [label="uses"];
+  "core::docs::Docs" -> "core::shared::paint::Styles" [label="reads"];
+  "core::docs::Docs" -> "core::shared::paint::Styles" [label="uses"];
   "core::docs::Docs" -> "core::shared::read_place::Pass" [label="uses"];
   "core::docs::Docs" -> "core::shared::row_span::WrittenRows" [label="uses"];
   "core::docs::Docs" -> "core::shared::saved_tabs::Saved" [label="uses"];
@@ -10016,7 +10019,6 @@ digraph app {
   "core::docs::Docs" -> "core::shared::At" [label="uses"];
   "core::docs::Docs" -> "text::code::fn" [label="uses"];
   "core::docs::Docs" -> "text::decor::Ask" [label="uses"];
-  "core::docs::Docs" -> "text::decor::Decor" [label="uses"];
   "core::docs::msg::Msg" -> "core::docs::editor::read::Msg" [label="has"];
   "core::docs::msg::Msg" -> "core::docs::editor::read::Msg" [label="uses"];
   "core::docs::msg::Msg" -> "core::docs::editor::Msg" [label="has"];
@@ -11437,6 +11439,8 @@ digraph app {
   "core::shared::paint::fn" -> "core::shared::theme::Theme" [label="uses"];
   "core::shared::paint::fn" -> "core::shared::theme::fn" [label="uses"];
   "core::shared::paint::fn" -> "text::editor::fn" [label="uses"];
+  "core::shared::paint::Styles" -> "core::shared::theme::Theme" [label="has"];
+  "core::shared::paint::Styles" -> "text::decor::Decor" [label="has"];
   "core::shared::place::Place" -> "core::shared::place::StepOutput" [label="has"];
   "core::shared::procs::fn" -> "core::shared::procs::Proc" [label="reads"];
   "core::shared::procs::fn" -> "core::shared::procs::Proc" [label="uses"];
@@ -12113,6 +12117,7 @@ digraph app {
   "core::ui::read::fn" -> "core::shared::note::sums::Facts" [label="reads"];
   "core::ui::read::fn" -> "core::shared::note::sums::Facts" [label="uses"];
   "core::ui::read::fn" -> "core::shared::paint::fn" [label="uses"];
+  "core::ui::read::fn" -> "core::shared::paint::Styles" [label="uses"];
   "core::ui::read::fn" -> "core::shared::theme::Theme" [label="reads"];
   "core::ui::read::fn" -> "core::shared::theme::Theme" [label="uses"];
   "core::ui::read::fn" -> "core::shared::Focus" [label="uses"];
@@ -12452,6 +12457,7 @@ digraph app {
   "core::ui::write::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::write::fn" -> "core::app::spec::fn" [label="uses"];
   "core::ui::write::fn" -> "core::docs::Docs" [label="reads"];
+  "core::ui::write::fn" -> "core::shared::paint::Styles" [label="uses"];
   "core::ui::write::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::ui::write::fn" -> "core::shared::row_span::fn" [label="uses"];
   "core::ui::write::fn" -> "core::shared::row_span::WrittenRows" [label="reads"];

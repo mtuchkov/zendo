@@ -3,6 +3,7 @@
 //! review, and the arrow of "say it here". No model and no decision: the views of the root and of
 //! the editor share them.
 use super::theme::{Theme, mix};
+use crate::text::decor::Decor;
 use crate::text::editor;
 use ratatui_core::layout::Rect;
 use ratatui_core::style::{Color, Modifier, Style};
@@ -34,6 +35,16 @@ pub fn occurrence_bg(t: &Theme, write: bool) -> Color {
 
 /// An occurrence on the screen: its row, its chars or cells `from..to`, and whether it is written.
 pub type Mark = (usize, usize, usize, bool);
+
+/// What the screen lends a view of a document to draw with: the theme of the marks, the theme of
+/// the colors of the rows, and the cache of the view with the highlight of code (DOC-3, DOC-10).
+/// Read mode colors its rows with the theme of the marks.
+#[derive(Clone, Copy)]
+pub struct Styles<'a> {
+    pub theme: &'a Theme,
+    pub ink: &'a Theme,
+    pub decor: &'a Decor,
+}
 
 /// The backgrounds of the occurrences `marks` of the row `row`, by the chars of the row: the
 /// text and its colors stay (NAV-28).
