@@ -3,12 +3,12 @@ use super::{
     agent_msg, heard, keep_session, put_back, say_answered, say_numbered, say_withdrawn, to_agent,
 };
 use crate::core::agent as core_agent;
-use crate::core::agent::JobsOut;
 use crate::core::agent::Out as AgentOut;
 use crate::core::app::{
     App, Cmd, Commands, Outgoing, SESSIONS, SafeCmd, Task, agent, at_keys, attention, background,
     board, chat, cli, cmd, conflict, files, forks, info, new, side_info, steps, terminal, work,
 };
+use crate::core::shared::agent::JobsOut;
 
 /// The root does the out-messages of the agent group.
 pub(in crate::core) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>) {
@@ -225,7 +225,7 @@ fn answers_said(app: &mut App, cmds: &mut Commands, out: AgentOut) {
 
 /// What the jobs tell the root.
 pub(in crate::core::app) fn jobs_said(app: &mut App, cmds: &mut Commands, out: JobsOut) {
-    use crate::core::agent::JobsOut as Out;
+    use JobsOut as Out;
     match out {
         // The group told the agent to forget the throwaway session already.
         Out::Ended { .. } => {}

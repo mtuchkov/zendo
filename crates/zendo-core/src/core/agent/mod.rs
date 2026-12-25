@@ -46,16 +46,11 @@ pub use conversation::CONTINUE;
 pub use out::Out;
 pub use settle::Settle;
 pub use start::Start;
-// What the jobs and the titles tell the root (`Out::Jobs`, `Out::Titles`), and the reviews that
-// the root reads.
-pub use background_work::jobs::Out as JobsOut;
+// The reviews that the root reads.
 pub use background_work::reviews::{Review, Reviews};
-pub use background_work::titles::Out as TitlesOut;
 // The messages of the children, which the root still builds: the constructors of `Msg` replace
 // them one by one (COMP-5, step S6).
 pub use conversation::{ComposerMsg, EditMsg};
-// What the background processes and the log of the agent tell the root (BG-1, BG-4, COMMAND-8).
-pub use processes::Said as ProcessesOut;
 // The chat inputs: the label of a chip as it shows, and the `@` suggestions (CLAUDE-16, CLAUDE-49).
 pub use conversation::{AT_ROWS, shown_chip};
 // The threads, which the root reads (step S6).

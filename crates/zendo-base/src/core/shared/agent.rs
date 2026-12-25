@@ -15,6 +15,7 @@ mod questions;
 mod side_out;
 mod tab;
 mod tool;
+mod work_out;
 
 pub use after::AfterFacts;
 pub use attach::{Attachment, image_mime};
@@ -31,6 +32,7 @@ pub use questions::{Pick, Question};
 pub use side_out::SideOut;
 pub use tab::{MOST_TABS, TAB_CONFIRM, Tab};
 pub use tool::{ToolInfo, ToolState};
+pub use work_out::{JobsCmd, JobsOut, ProcessesOut, TitlesOut};
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;

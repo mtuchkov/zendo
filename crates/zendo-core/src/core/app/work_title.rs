@@ -2,10 +2,10 @@
 //! (`titles`) asks the agent or its API, and writes the title into the float or
 //! the file (COMP-7, docs/zendo/float-title.md).
 use super::{App, Local};
-use crate::core::agent::TitlesOut;
 use crate::core::app::{Commands, chat, events, files, files_apply, info, version};
 use crate::core::docs::editor;
 use crate::core::shared::TitleJob;
+use crate::core::shared::agent::TitlesOut;
 use crate::core::shared::note_title::with_title;
 use crate::core::{agent, docs};
 use crate::text::note_names;

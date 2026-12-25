@@ -8,30 +8,13 @@
 use super::{Agent, Cmd, Msg, Out, asks, connection};
 use crate::core::agent::background_work::{self as work, BackgroundWork};
 use crate::core::shared::agent;
+use crate::core::shared::agent::ProcessesOut as Said;
 use crate::core::shared::session::TERMINALS;
 use crate::core::shared::{At, Item, SESSIONS};
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 use std::time::Instant;
-
-/// What the background processes and the log of the agent tell the root.
-#[derive(Debug)]
-pub enum Said {
-    /// Find the thread of each new background group of a scan, from the process that it runs
-    /// under and its start, and give the threads back with `Msg::processes_placed` (COMP-3,
-    /// COMP-9).
-    Place(Vec<(u32, Instant)>),
-    /// A line of the background processes for the status bar.
-    Flash(String),
-    /// Words for the status bar, after the words that show, so that a failure of the log of the
-    /// agent hides none (FAIL-1, COMMAND-8).
-    Tell(String),
-    /// The quit goes on, or stays asked (BG-4).
-    MayQuit(bool),
-    /// A key answered the question of the quit: quit now (BG-4).
-    Answered,
-}
 
 impl Msg {
     /// The quit reaches the background processes: the first one asks while processes run, a

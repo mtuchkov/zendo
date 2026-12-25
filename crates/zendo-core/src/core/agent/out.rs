@@ -1,13 +1,11 @@
 //! What the agent group and its chat input tell: the out-messages of the group to the root, and
 //! the outs of the chat input to the caller of its message (COMP-3).
-use super::processes::Said;
 use super::{Cmd, Heard};
-use crate::core::agent::background_work::{jobs, titles};
 use crate::core::app::Outgoing;
 use crate::core::shared::StepOutput;
 use crate::core::shared::Ticket;
-use crate::core::shared::agent::NamesOut;
 use crate::core::shared::agent::api::Api;
+use crate::core::shared::agent::{JobsOut, NamesOut, ProcessesOut, TitlesOut};
 use crate::core::shared::board;
 use crate::core::shared::input_out::InputOut;
 use crate::core::shared::session::{Message, TermOut, TermSaid};
@@ -101,7 +99,7 @@ pub enum Out {
     BoardCmd(Cmd),
     /// What the names and the titles tell the root.
     Names(NamesOut),
-    Titles(titles::Out),
+    Titles(TitlesOut),
     /// The user opens the chat panel: the root starts the agent and shows the view (PANES-15).
     OpenPanel,
     /// The transcript did nothing with a key: the root may (`key_transcript`).
@@ -150,7 +148,7 @@ pub enum Out {
         n: usize,
         up: bool,
     },
-    Jobs(jobs::Out),
+    Jobs(JobsOut),
     /// What the side chats tell that the root does or reads (COMP-3): a tab opened, the notices of
     /// a session, the first question of a tab that waits, the boundary of a fork, the session that
     /// forks again, the press that confirms; the answers about the checkouts of the forks, each
@@ -245,7 +243,7 @@ pub enum Out {
     /// A command of a child of the group for the runtime, which the root wraps (COMP-6).
     Ask(Cmd),
     /// What the background processes and the log of the agent tell the root.
-    Processes(Said),
+    Processes(ProcessesOut),
     /// What the group heard from the agent that the root does with the data of the root (COMP-3).
     Heard(Heard),
 }

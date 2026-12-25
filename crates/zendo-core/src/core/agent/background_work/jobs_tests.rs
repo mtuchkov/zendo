@@ -1,6 +1,6 @@
 //! The jobs of the agent without an app (COMP-4, ADR 0008).
-use super::{Cmd, Jobs, Msg, Out, RecapInput, RecapJob, meta, recaps, reviews};
-use crate::core::shared::RECAP_PREFIX;
+use super::{Cmd, Jobs, Msg, Out, RecapJob, meta, recaps, reviews};
+use crate::core::shared::{RECAP_PREFIX, RecapInput};
 use crate::core::times;
 
 /// The ask of the user for the recap of `rel`.

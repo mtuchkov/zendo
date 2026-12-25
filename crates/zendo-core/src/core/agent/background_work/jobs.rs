@@ -5,8 +5,8 @@
 use crate::core::agent::background_work::meta::{self, Metadata};
 use crate::core::agent::background_work::recaps::{self, Recaps};
 use crate::core::agent::background_work::reviews::{self, Reviews};
-use crate::core::shared::TitleJob;
-use crate::core::shared::{At, RECAP_PREFIX, RecapInput};
+pub use crate::core::shared::agent::{JobsCmd as Cmd, JobsOut as Out};
+use crate::core::shared::{At, RECAP_PREFIX};
 use chrono::{DateTime, Local};
 pub use job::RecapJob;
 use std::iter;
@@ -85,88 +85,6 @@ impl Msg {
     pub fn next_recap() -> Msg {
         Msg::Recaps(recaps::Msg::Next)
     }
-}
-
-/// A command of a child of the jobs for the runtime, as plain data (COMP-6).
-#[derive(Debug)]
-pub enum Cmd {
-    /// Read the input of the recap of the first file of `candidates` that needs one (WORK-12):
-    /// the command of the recaps.
-    ReadRecap {
-        candidates: Vec<(String, Option<String>)>,
-        auto: bool,
-    },
-}
-
-/// What the jobs tell their parent.
-#[derive(Debug)]
-pub enum Out {
-    /// The turn of the job in the throwaway session `key` ended, and the jobs gave the job back:
-    /// the group tells the agent to forget the session.
-    Ended {
-        key: String,
-    },
-    /// The answer of a job that ended, for the part of the root that asked: the answer for the
-    /// file `rel` needs its text now, the title of a float, the name of agent session `n` whose
-    /// Claude session is `id`; `failed`: the error of the turn. The jobs give the answer of a
-    /// review and of a recap to their own children.
-    MetaAnswered {
-        rel: String,
-    },
-    TitleAnswered {
-        job: TitleJob,
-        answer: String,
-        failed: Option<String>,
-    },
-    NameAnswered {
-        n: usize,
-        id: String,
-        answer: String,
-    },
-    /// What the recaps tell (COMP-3): the recap of the file waits, and the agent has to run;
-    /// find the files for an automatic recap; ask the agent for the recap of `input`; keep `text`
-    /// as the recap of `rel`, of the text `of_text` with the hash `of_hash`; a line for the status
-    /// bar.
-    RecapAsked,
-    RecapAuto,
-    RecapStart {
-        input: RecapInput,
-        auto: bool,
-    },
-    RecapKeep {
-        rel: String,
-        text: String,
-        of_hash: String,
-        of_text: String,
-        auto: bool,
-    },
-    RecapFlash(String),
-    /// A review waits, or a file waits for its metadata: the agent has to run (COMP-3).
-    Waits,
-    /// The second press of the review key: ask for the review of the open file now.
-    ReviewNow,
-    /// The first press of the review key: say that a second one asks.
-    ReviewHint,
-    /// Start the review of the file `rel`.
-    ReviewStart(String),
-    /// Ask the agent for what the file `rel` lacks.
-    MetaAsk(String),
-    /// Write `text` into the file `rel`; `what` went in.
-    MetaWrite {
-        rel: String,
-        text: String,
-        what: &'static str,
-    },
-    /// A line of the reviews or the metadata for the status bar, as it is.
-    Flash(String),
-    /// The job of the throwaway session `key` started: its prompt `text` goes to the agent, which
-    /// the group sends.
-    Prompt {
-        key: String,
-        text: String,
-    },
-    /// A command of the jobs for the runtime, which the parent passes up (COMP-6).
-    Do(Cmd),
 }
 
 impl Jobs {

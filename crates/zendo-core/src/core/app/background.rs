@@ -2,9 +2,10 @@
 //! ADR 0016): zendo finds them in its own process tree, shows them, stops one, and asks at quit.
 use super::{App, Commands, Duration, Instant, SESSIONS, Sub, session_key};
 use crate::core::agent;
+use crate::core::agent::Out as AgentOut;
 use crate::core::agent::Thread;
-use crate::core::agent::{Out as AgentOut, ProcessesOut as Said};
 use crate::core::app::{events, info, side_info};
+use crate::core::shared::agent::ProcessesOut as Said;
 
 /// A process that starts this soon after a step belongs to that step.
 const SLACK: Duration = Duration::from_secs(2);

@@ -1,10 +1,10 @@
 //! The names of the agent in the texts of the UI (CODEXCLI-4).
 use super::App;
 use crate::core::agent;
-use crate::core::agent::JobsOut;
 use crate::core::app::handoff::handoff_command;
 use crate::core::app::new::tests;
 use crate::core::app::{Commands, events};
+use crate::core::shared::agent::JobsOut;
 use crate::core::shared::profile::{CLAUDE, CODEX};
 
 fn flash_of(app: &App) -> String {
