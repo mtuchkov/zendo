@@ -5,7 +5,8 @@
 //! (WRITE-10); a draft over a scan that is not the scan of the file now is a conflict, never a
 //! write, also when the file has as many lines as before.
 
-use super::{Scan, Stamp, Waiting};
+use crate::core::shared::large_doc::Waiting;
+use crate::core::shared::large_read::{Scan, Stamp};
 use crate::text::windows::Edits;
 use std::mem;
 
@@ -114,5 +115,5 @@ impl Draft {
 }
 
 #[cfg(test)]
-#[path = "draft_tests.rs"]
+#[path = "large_draft_tests.rs"]
 mod tests;

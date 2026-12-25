@@ -9,7 +9,7 @@ use crate::core::app::Item;
 use crate::core::app::query;
 use crate::core::app::{Shown, info};
 #[cfg(test)]
-use crate::core::docs::editor::Pass;
+use crate::core::shared::read_place::Pass;
 
 #[cfg(test)]
 pub(in crate::core) use crate::core::agent::{Blocks, MessageChips, PLAY};

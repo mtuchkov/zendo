@@ -6,8 +6,14 @@ use crate::core::app::{
     App, At, BaseHash, Cmd, Commands, Focus, Mode, Msg, Task, cli, conflict, files, files_apply,
     info, step as app_step, wake, write_large,
 };
-use crate::core::docs::large::{self, Failure, Saved, Scan, Stamp, Step};
-use crate::core::docs::{editor, library};
+use crate::core::docs::library;
+use crate::core::shared::large_doc;
+use crate::core::shared::large_doc::Step;
+use crate::core::shared::large_draft;
+use crate::core::shared::large_draft::Saved;
+use crate::core::shared::large_read;
+use crate::core::shared::large_read::{Failure, Scan, Stamp};
+use crate::core::shared::read_place;
 use crate::core::times;
 use crate::core::{docs, ui};
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
@@ -23,7 +29,7 @@ const BUDGET: u64 = 64 << 10;
 
 /// The message of the root that gives the answer `news` to the large documents, through the docs
 /// group (COMP-6).
-fn to_docs(news: large::News) -> Msg {
+fn to_docs(news: large_read::News) -> Msg {
     Msg::docs(news)
 }
 
@@ -48,8 +54,8 @@ fn typed(app: &mut App, words: &str) -> Vec<Cmd> {
 }
 
 /// The commands of large documents among `cmds`, without the ones that a cancel among them ends.
-fn asks(cmds: &[Cmd]) -> Vec<large::Cmd> {
-    let cancelled = |ask: &large::Cmd| {
+fn asks(cmds: &[Cmd]) -> Vec<large_read::Cmd> {
+    let cancelled = |ask: &large_read::Cmd| {
         cmds.iter().any(|cmd| matches!(cmd, Cmd::Safe(SafeCmd::Cancel(task, ticket)) if Cmd::docs(ask.clone()).task() == Some((*task, *ticket))))
     };
     cmds.iter()
@@ -86,16 +92,16 @@ fn scan_of(text: &str) -> Scan {
 
 /// The answer of the runtime to the scan or the read `ask` for the file that holds `text`; none
 /// for a save.
-fn answer(ask: &large::Cmd, text: &str) -> Option<Msg> {
+fn answer(ask: &large_read::Cmd, text: &str) -> Option<Msg> {
     Some(to_docs(match ask.clone() {
-        large::Cmd::Index { doc, ticket, .. } => large::News::Indexed {
+        large_read::Cmd::Index { doc, ticket, .. } => large_read::News::Indexed {
             doc,
             ticket,
             answer: Ok(Box::new(scan_of(text))),
             grown: false,
             more: false,
         },
-        large::Cmd::Read {
+        large_read::Cmd::Read {
             doc,
             part,
             ticket,
@@ -105,7 +111,7 @@ fn answer(ask: &large::Cmd, text: &str) -> Option<Msg> {
             let bytes = text.as_bytes()[usize::try_from(read.bytes.start).unwrap()
                 ..usize::try_from(read.bytes.end).unwrap()]
                 .to_vec();
-            large::News::Read {
+            large_read::News::Read {
                 doc,
                 part,
                 ticket,
@@ -114,12 +120,12 @@ fn answer(ask: &large::Cmd, text: &str) -> Option<Msg> {
                 grown: false,
             }
         }
-        large::Cmd::Save { .. } => return None,
+        large_read::Cmd::Save { .. } => return None,
     }))
 }
 
 /// Answers each scan and read of `asks`, and of the answers, until none is left.
-fn answer_all(app: &mut App, text: &str, mut asks_now: Vec<large::Cmd>) {
+fn answer_all(app: &mut App, text: &str, mut asks_now: Vec<large_read::Cmd>) {
     while let Some(ask) = asks_now.pop() {
         if let Some(msg) = answer(&ask, text) {
             asks_now.extend(asks(&step(app, msg)));
@@ -177,7 +183,15 @@ fn screen(app: &mut App) -> Vec<String> {
     let at = times::now();
     let mut terminal = test_terminal(100, 30);
     terminal
-        .draw(|f| drop(ui::draw(f, app, at, editor::Pass::Screen, Decor::none())))
+        .draw(|f| {
+            drop(ui::draw(
+                f,
+                app,
+                at,
+                read_place::Pass::Screen,
+                Decor::none(),
+            ))
+        })
         .expect("a draw");
     let buffer = terminal.backend().buffer().clone();
     (0..30)
@@ -193,7 +207,15 @@ fn screen(app: &mut App) -> Vec<String> {
 fn status_color(app: &mut App, at: At, words: &str) -> Option<Color> {
     let mut terminal = test_terminal(100, 30);
     terminal
-        .draw(|f| drop(ui::draw(f, app, at, editor::Pass::Screen, Decor::none())))
+        .draw(|f| {
+            drop(ui::draw(
+                f,
+                app,
+                at,
+                read_place::Pass::Screen,
+                Decor::none(),
+            ))
+        })
         .expect("a draw");
     let buffer = terminal.backend().buffer().clone();
     let bar: String = (0..100).map(|x| buffer[(x, 29)].symbol()).collect();
@@ -210,13 +232,13 @@ fn flash(app: &App) -> String {
 }
 
 /// The one save among `cmds`: its draft applied to `text`, and the answer that it wrote.
-fn save_of(cmds: &[Cmd], text: &str) -> (String, large::News) {
-    let saves: Vec<large::Cmd> = asks(cmds)
+fn save_of(cmds: &[Cmd], text: &str) -> (String, large_read::News) {
+    let saves: Vec<large_read::Cmd> = asks(cmds)
         .into_iter()
-        .filter(|ask| matches!(ask, large::Cmd::Save { .. }))
+        .filter(|ask| matches!(ask, large_read::Cmd::Save { .. }))
         .collect();
     let [
-        large::Cmd::Save {
+        large_read::Cmd::Save {
             doc,
             ticket,
             path,
@@ -234,14 +256,14 @@ fn save_of(cmds: &[Cmd], text: &str) -> (String, large::News) {
     )
     .unwrap();
     let scan = scan_of(&saved);
-    let written = large::Written {
+    let written = large_draft::Written {
         len: scan.stamp.len,
         block: scan.index.block(),
         sums: scan.sums,
     };
     (
         saved,
-        large::News::Saved {
+        large_read::News::Saved {
             doc: *doc,
             ticket: *ticket,
             path: path.clone(),
@@ -251,14 +273,14 @@ fn save_of(cmds: &[Cmd], text: &str) -> (String, large::News) {
 }
 
 /// The answer `msg` with `saved` in place of what the save did.
-fn told(msg: large::News, saved: Saved) -> Msg {
-    let large::News::Saved {
+fn told(msg: large_read::News, saved: Saved) -> Msg {
+    let large_read::News::Saved {
         doc, ticket, path, ..
     } = msg
     else {
         panic!("no save")
     };
-    to_docs(large::News::Saved {
+    to_docs(large_read::News::Saved {
         doc,
         ticket,
         path,
@@ -366,7 +388,7 @@ fn a_written_save_scans_the_file_again_and_the_view_keeps_its_lines() {
     let (saved, written) = save_of(&key(&mut app, KeyCode::Esc), &text);
     let scan = asks(&step(&mut app, to_docs(written)));
     assert!(
-        matches!(&scan[..], [large::Cmd::Index { .. }]),
+        matches!(&scan[..], [large_read::Cmd::Index { .. }]),
         "a scan: {scan:?}"
     );
     let reads = asks(&step(&mut app, answer(&scan[0], &saved).unwrap()));
@@ -512,7 +534,7 @@ fn undo_and_redo_work_on_the_edits() {
 // backup shows with the bytes of the two files, not their text.
 #[test]
 fn a_waiting_backup_asks_its_question_without_the_texts() {
-    use crate::core::docs::large::{Sized, Waiting};
+    use crate::core::shared::large_doc::{Sized, Waiting};
     let text = text(20_000);
     let mut app = writing(&text);
     typed(&mut app, "x");
@@ -600,7 +622,10 @@ fn the_autosave_saves_the_edits_after_a_pause() {
     assert!(
         app_step::update(&mut app, Msg::Tick, later)
             .iter()
-            .all(|cmd| !matches!(cmd, Cmd::Docs(docs::Cmd::Large(large::Cmd::Save { .. }))))
+            .all(|cmd| !matches!(
+                cmd,
+                Cmd::Docs(docs::Cmd::Large(large_read::Cmd::Save { .. }))
+            ))
     );
 }
 
@@ -637,22 +662,22 @@ fn open_other(app: &mut App) -> Vec<Cmd> {
 }
 
 /// The document of the ask `ask`.
-pub(super) fn doc_of(ask: &large::Cmd) -> u64 {
+pub(super) fn doc_of(ask: &large_read::Cmd) -> u64 {
     match ask {
-        large::Cmd::Index { doc, .. }
-        | large::Cmd::Read { doc, .. }
-        | large::Cmd::Save { doc, .. } => *doc,
+        large_read::Cmd::Index { doc, .. }
+        | large_read::Cmd::Read { doc, .. }
+        | large_read::Cmd::Save { doc, .. } => *doc,
     }
 }
 
 /// The asks among `asks` for the document `doc`.
-fn of(doc: u64, asks: Vec<large::Cmd>) -> Vec<large::Cmd> {
+fn of(doc: u64, asks: Vec<large_read::Cmd>) -> Vec<large_read::Cmd> {
     asks.into_iter().filter(|ask| doc_of(ask) == doc).collect()
 }
 
 /// Answers the scans and reads of the document `doc` among `asks`, and of their answers, with
 /// `text`; the commands of the saves that they ask for.
-fn answer_doc(app: &mut App, doc: u64, text: &str, asks_now: Vec<large::Cmd>) -> Vec<Cmd> {
+fn answer_doc(app: &mut App, doc: u64, text: &str, asks_now: Vec<large_read::Cmd>) -> Vec<Cmd> {
     let (mut queue, mut saves) = (of(doc, asks_now), Vec::new());
     while let Some(ask) = queue.pop() {
         match answer(&ask, text) {
@@ -692,7 +717,7 @@ fn the_edits_typed_during_a_save_are_saved_after_the_document_closes() {
     assert!(
         of(doc, asks(&open_other(&mut app)))
             .iter()
-            .all(|ask| !matches!(ask, large::Cmd::Save { .. })),
+            .all(|ask| !matches!(ask, large_read::Cmd::Save { .. })),
         "one save runs"
     );
     assert!(
@@ -739,15 +764,20 @@ fn a_change_after_the_write_is_a_conflict_with_its_message() {
 
 /// Answers each scan of the document `doc` among `asks`, and among the asks of the answers, with
 /// `failure`; the commands of the answers.
-fn fail_scans(app: &mut App, doc: u64, failure: &Failure, asks_now: Vec<large::Cmd>) -> Vec<Cmd> {
+fn fail_scans(
+    app: &mut App,
+    doc: u64,
+    failure: &Failure,
+    asks_now: Vec<large_read::Cmd>,
+) -> Vec<Cmd> {
     let (mut queue, mut all) = (of(doc, asks_now), Vec::new());
     while let Some(ask) = queue.pop() {
-        let large::Cmd::Index { doc, ticket, .. } = ask else {
+        let large_read::Cmd::Index { doc, ticket, .. } = ask else {
             continue;
         };
         let cmds = step(
             app,
-            to_docs(large::News::Indexed {
+            to_docs(large_read::News::Indexed {
                 doc,
                 ticket,
                 answer: Err(failure.clone()),
@@ -961,14 +991,14 @@ fn a_key_after_a_warning_is_named_by_the_next_quit() {
     let mut app = writing(&text);
     typed(&mut app, "a");
     let (_, written) = save_of(&key(&mut app, KeyCode::Esc), &text);
-    let fail = |msg: large::News| {
-        let large::News::Saved {
+    let fail = |msg: large_read::News| {
+        let large_read::News::Saved {
             doc, ticket, path, ..
         } = msg
         else {
             panic!("no save")
         };
-        to_docs(large::News::Saved {
+        to_docs(large_read::News::Saved {
             doc,
             ticket,
             path,
@@ -1009,7 +1039,7 @@ fn the_quit_tries_a_failed_save_once_more() {
     let mut app = writing(&text);
     typed(&mut app, "a");
     let (_, written) = save_of(&key(&mut app, KeyCode::Esc), &text);
-    let large::News::Saved {
+    let large_read::News::Saved {
         doc, ticket, path, ..
     } = written
     else {
@@ -1017,7 +1047,7 @@ fn the_quit_tries_a_failed_save_once_more() {
     };
     step(
         &mut app,
-        to_docs(large::News::Saved {
+        to_docs(large_read::News::Saved {
             doc,
             ticket,
             path,
@@ -1076,7 +1106,7 @@ fn the_root_turns_what_the_large_documents_tell_into_its_commands() {
         }),
     ));
     let [
-        large::Cmd::Index {
+        large_read::Cmd::Index {
             doc,
             ticket: scanning,
             ..
@@ -1088,7 +1118,7 @@ fn the_root_turns_what_the_large_documents_tell_into_its_commands() {
     key(&mut app, KeyCode::Char('i'));
     assert!(flash(&app).contains("still loading"), "{}", flash(&app));
     let cmds = open_other(&mut app);
-    let cancel = |cmd: &Cmd| matches!(cmd, Cmd::Safe(SafeCmd::Cancel(Task::Large(of, large::Part::Index), t)) if *of == doc && *t == scanning);
+    let cancel = |cmd: &Cmd| matches!(cmd, Cmd::Safe(SafeCmd::Cancel(Task::Large(of, large_doc::Part::Index), t)) if *of == doc && *t == scanning);
     assert!(
         cmds.iter().any(cancel),
         "the scan of the document that the note pane left is cancelled: {cmds:?}"

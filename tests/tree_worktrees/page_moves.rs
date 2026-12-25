@@ -9,8 +9,8 @@ use std::path::PathBuf;
 use std::{fs, iter};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, Msg, info};
-use zendo::core::docs::editor;
 use zendo::core::docs::editor::{DocumentChange, Msg as EditorMsg, read};
+use zendo::core::shared::read_place;
 use zendo::core::ui;
 use zendo::keys::KeyCode;
 use zendo::runtime::platform::Driver;
@@ -81,7 +81,7 @@ fn every_line_shows_by(a: &mut Driver, when: &str, page: KeyCode) {
         draw(a, 120, 30);
         let (now, screen) = (
             query::docs(a).writer().reader().scroll(),
-            usize::from(ui::layout(a, editor::Pass::Front).main().height),
+            usize::from(ui::layout(a, read_place::Pass::Front).main().height),
         );
         assert!(
             now.abs_diff(scroll) <= screen,
@@ -230,7 +230,7 @@ fn read_pages(name: &str, whole: bool, down: usize) -> (Vec<(usize, usize)>, boo
         key(&mut a, KeyCode::PageDown);
         draw(&mut a, 100, 40);
         let cursor = query::docs(&a).writer().reader().cursor();
-        label |= common::shown(&a, editor::Pass::Front).text[cursor.0].trim() == "rust";
+        label |= common::shown(&a, read_place::Pass::Front).text[cursor.0].trim() == "rust";
         places.push(cursor);
     }
     let _ = fs::remove_dir_all(&root);
@@ -286,7 +286,7 @@ async fn a_render_below_keeps_the_place_of_the_cursor() {
         let before = query::docs(&a).writer().reader().cursor();
         // A render of rows below the screen with the same key, as a page down makes it.
         let note = info::note_facts(&a).expect("the note");
-        let area = ui::layout(&a, editor::Pass::Front)
+        let area = ui::layout(&a, read_place::Pass::Front)
             .note_area()
             .expect("the note pane");
         let width = usize::from(ui::read_area(&a, area).1.width);
@@ -317,7 +317,7 @@ async fn a_render_below_keeps_the_place_of_the_cursor() {
 /// down makes them.
 fn render_rows(a: &mut Driver, rows: Range<usize>) {
     let note = info::note_facts(a).expect("the note");
-    let area = ui::layout(a, editor::Pass::Front)
+    let area = ui::layout(a, read_place::Pass::Front)
         .note_area()
         .expect("the note pane");
     let width = usize::from(ui::read_area(a, area).1.width);
@@ -396,7 +396,7 @@ async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
         model.kept().current_in(scroll + 50..scroll + 80),
         "the rows of the window are narrow now"
     );
-    let rows = common::shown(&a, editor::Pass::Front).text.to_vec();
+    let rows = common::shown(&a, read_place::Pass::Front).text.to_vec();
     read_view_is(&mut a, &rows, "the window has the new rows");
     let _ = fs::remove_dir_all(&root);
 }
@@ -406,11 +406,11 @@ async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
 fn text_on_screen(a: &mut Driver) -> (Vec<String>, usize) {
     draw(a, 120, 30);
     let scroll = query::docs(a).writer().reader().scroll();
-    let lay = ui::layout(a, editor::Pass::Front);
+    let lay = ui::layout(a, read_place::Pass::Front);
     if query::docs(a).writer().mode() == Mode::Write {
         let plan = ui::write_plan(
             a,
-            editor::Pass::Front,
+            read_place::Pass::Front,
             lay.editor_area().expect("write mode shows"),
         );
         let rows = common::drawn_rows(a, (120, 30), common::write_columns(a));
@@ -421,7 +421,7 @@ fn text_on_screen(a: &mut Driver) -> (Vec<String>, usize) {
             .1
             .height,
     );
-    let text = common::shown(a, editor::Pass::Front).text.to_vec();
+    let text = common::shown(a, read_place::Pass::Front).text.to_vec();
     (
         text[scroll..(scroll + height).min(text.len())].to_vec(),
         query::docs(a).writer().reader().row() - scroll,

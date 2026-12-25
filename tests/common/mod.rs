@@ -10,6 +10,7 @@ pub mod waits;
 use waits::WITHIN;
 use zendo::core::agent::TranscriptMsg;
 use zendo::core::shared::disk::Seen;
+use zendo::core::shared::read_place;
 
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -356,7 +357,7 @@ pub async fn until_mut(app: &mut App, what: &str, mut done: impl FnMut(&mut App)
 /// `model` from the scroll in the text column, below the head, and no row past the end of the
 /// text.
 pub fn read_view_is(app: &mut App, model: &[String], when: &str) {
-    let area = ui::layout(app, editor::Pass::Front)
+    let area = ui::layout(app, read_place::Pass::Front)
         .note_area()
         .expect("the note pane shows");
     let key = ui::read_key_in(app, area);
@@ -445,7 +446,7 @@ pub fn follow_out(a: &mut App) {
 /// The rows of the read view of the open document as the screen has it now: the rows of the key
 /// that the root makes for the note pane, or for the main area while the note pane does not show;
 /// before the model has them, none. The tests read the rows whole.
-pub fn shown(a: &core_app::App, pass: editor::Pass) -> Rc<editor::Geometry> {
+pub fn shown(a: &core_app::App, pass: read_place::Pass) -> Rc<editor::Geometry> {
     query::docs(a)
         .writer()
         .read_rows(core_app::fit::shown_key(a, pass))
@@ -475,10 +476,10 @@ pub fn drawn_rows(app: &mut App, (w, h): (u16, u16), at: Rect) -> Vec<String> {
 
 /// The text column of write mode and the margin on its right that the row of the cursor can take.
 pub fn write_columns(app: &App) -> Rect {
-    let area = ui::layout(app, editor::Pass::Front)
+    let area = ui::layout(app, read_place::Pass::Front)
         .editor_area()
         .expect("write mode shows");
-    let col = ui::write_plan(app, editor::Pass::Front, area).col;
+    let col = ui::write_plan(app, read_place::Pass::Front, area).col;
     Rect {
         width: area.right().saturating_sub(col.x).min(col.width + 12),
         ..col

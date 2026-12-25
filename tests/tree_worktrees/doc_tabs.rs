@@ -19,6 +19,7 @@ use zendo::core::docs::editor::read;
 use zendo::core::docs::tabs::saved as tabs_saved;
 use zendo::core::docs::tabs::whose::Whose;
 use zendo::core::docs::{editor, library, tree};
+use zendo::core::shared::read_place;
 use zendo::core::shared::state::LastDoc;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
@@ -443,7 +444,7 @@ fn at_cursor(a: &mut App) -> (String, usize) {
     draw(a, 120, 30);
     let view = query::docs(a).writer().reader();
     (
-        common::shown(a, editor::Pass::Front).text[view.row()]
+        common::shown(a, read_place::Pass::Front).text[view.row()]
             .trim()
             .to_string(),
         view.col(),

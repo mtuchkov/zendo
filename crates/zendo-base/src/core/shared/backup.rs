@@ -1,0 +1,90 @@
+//! The plain data of a file that has a backup `name~~` (WRITE-18 to WRITE-29): what each of the two
+//! files holds, the side that the user keeps, and what the runtime found at the file or did with it.
+//! The backups of the docs group decide; the runtime reads and changes the files. No model lives
+//! here.
+use crate::core::shared::BaseHash;
+
+/// One of the two versions of a file that has a backup.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    File,
+    Backup,
+}
+
+/// What one of the two files holds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Version {
+    Missing,
+    Text(String),
+    /// Bytes that are not UTF-8 text: no valid content (WRITE-27).
+    Bytes(BaseHash),
+    /// A file larger than the budget of the windows of a document: its bytes and their hash, and
+    /// not its text, which the core does not hold (DOC-27, A6W-110).
+    Large {
+        len: u64,
+        hash: BaseHash,
+    },
+}
+
+impl Version {
+    pub fn of(bytes: Option<Vec<u8>>) -> Self {
+        match bytes.map(String::from_utf8) {
+            None => Version::Missing,
+            Some(Ok(text)) => Version::Text(text),
+            Some(Err(e)) => Version::Bytes(BaseHash::of_bytes(e.as_bytes())),
+        }
+    }
+
+    /// The hash of the bytes; none for a file that is not there.
+    pub fn hash(&self) -> Option<BaseHash> {
+        match self {
+            Version::Missing => None,
+            Version::Text(text) => Some(BaseHash::of(text)),
+            Version::Bytes(hash) | Version::Large { hash, .. } => Some(hash.clone()),
+        }
+    }
+
+    /// Whether the version holds valid content: a text, or a large text that the core does not
+    /// hold (WRITE-27).
+    pub fn valid(&self) -> bool {
+        matches!(self, Version::Text(_) | Version::Large { .. })
+    }
+
+    pub fn text(&self) -> Option<&str> {
+        if let Version::Text(text) = self {
+            Some(text)
+        } else {
+            None
+        }
+    }
+}
+
+/// The file and its backup.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Versions {
+    pub file: Version,
+    pub backup: Version,
+}
+
+impl Versions {
+    pub fn of(&self, side: Side) -> &Version {
+        if side == Side::File {
+            &self.file
+        } else {
+            &self.backup
+        }
+    }
+}
+
+/// What the runtime found at a file, or did with it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Found {
+    /// No backup is there.
+    None,
+    /// A second zendo holds the lock of the file: its own write runs.
+    Busy,
+    Both(Versions),
+    /// The choice is on the disk: the file holds the version of the side, and the backup is gone.
+    Chosen(Side),
+    Failed(String),
+}

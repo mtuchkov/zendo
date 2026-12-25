@@ -1,6 +1,7 @@
 //! The screen is a function of the model (chapter 5 of the zendo book): the view reads the model,
 //! changes nothing, and builds the whole frame each time.
 use crate::common;
+use zendo::core::shared::read_place;
 
 use common::{app, key, repo};
 use ratatui::Terminal;
@@ -12,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::{env, fs, time};
 use zendo::core::app::query;
 use zendo::core::app::{App, Focus, Msg, fit, info, new, step};
-use zendo::core::docs::{editor, library};
+use zendo::core::docs::library;
 use zendo::core::media::attention;
 use zendo::core::shared::agent;
 use zendo::core::shared::note::Note;
@@ -84,7 +85,7 @@ fn frame(terminal: &mut Terminal<TestBackend>, app: &App) -> Vec<String> {
                 f,
                 app,
                 query::now(app),
-                editor::Pass::Screen,
+                read_place::Pass::Screen,
                 Decor::none(),
             ))
         })

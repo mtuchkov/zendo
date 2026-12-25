@@ -11,10 +11,10 @@ use crate::core::app::new::tests as app_tests;
 use crate::core::app::new::tests::{agent_in, state_in};
 use crate::core::app::query;
 use crate::core::app::{At, Msg, Refreeze, ViewMsg, events, info, modes, selection, step, wake};
-use crate::core::docs::editor;
 use crate::core::screen::look;
 use crate::core::shared::agent as crate_agent;
 use crate::core::shared::agent::session_key;
+use crate::core::shared::read_place;
 use crate::core::times;
 use crate::core::ui::chat_plan::transcript_holds;
 use crate::core::{agent as core_agent, ui};
@@ -29,7 +29,7 @@ fn term() -> TestTerminal {
 
 /// The width and the rows of the transcript in the chat pane.
 fn body(app: &App) -> (usize, usize) {
-    let area = ui::layout(app, editor::Pass::Front)
+    let area = ui::layout(app, read_place::Pass::Front)
         .pane(Focus::Claude)
         .expect("the chat pane");
     let body = ui::chat_places(app, area)
@@ -74,7 +74,7 @@ fn screen(app: &App, at: At) -> (Vec<String>, usize) {
 fn whole(app: &App, at: At) -> Vec<String> {
     let (t, w) = (info::theme(app), body(app).0);
     // The rows that the chat pane adds after the rows of the thread: the state of the agent.
-    let pass = editor::Pass::Front;
+    let pass = read_place::Pass::Front;
     let added =
         transcript_after(app, pass, t, w, at).split_off(thread_after(app, pass, t, w, at).len());
     reference(app, t, w, at)

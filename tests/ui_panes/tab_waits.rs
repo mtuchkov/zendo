@@ -10,8 +10,9 @@ use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Mode, Msg, SafeCmd, Task, Ticket, note_tabs};
 use zendo::core::docs::editor::read;
 use zendo::core::docs::link_open::{Cmd as LinkCmd, News, NoLink, Opening};
-use zendo::core::docs::{editor, writes};
+use zendo::core::docs::writes;
 use zendo::core::shared::disk::Source;
+use zendo::core::shared::read_place;
 use zendo::core::{app as core_app, docs};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
@@ -287,12 +288,12 @@ async fn the_way_back_survives_a_new_width() {
     let root = repo("tab-waits-back-width", &[("docs/a.md", text.as_str())]);
     let mut a = on_a(&root);
     let line = text.lines().position(|l| l.starts_with("see [")).unwrap();
-    let row = common::shown(&a, editor::Pass::Front).rows[line];
+    let row = common::shown(&a, read_place::Pass::Front).rows[line];
     a.reader(read::Msg::Jump(row));
     click(&mut a, "the assignment", 3, KeyModifiers::CONTROL);
     let at = |a: &mut App, w: u16| {
         draw(a, w, 30);
-        common::shown(a, editor::Pass::Front).text[query::docs(a).writer().reader().row()]
+        common::shown(a, read_place::Pass::Front).text[query::docs(a).writer().reader().row()]
             .trim()
             .to_string()
     };

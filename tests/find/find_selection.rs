@@ -8,6 +8,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, overlays};
 use zendo::core::docs::editor;
 use zendo::core::docs::editor::read;
+use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver as App;
 
@@ -29,7 +30,7 @@ fn open(name: &str) -> (PathBuf, App) {
 
 /// The row of read mode that starts with `text`.
 fn row(a: &App, text: &str) -> usize {
-    common::shown(a, editor::Pass::Front)
+    common::shown(a, read_place::Pass::Front)
         .text
         .iter()
         .position(|l| l.trim_start().starts_with(text))
@@ -40,7 +41,7 @@ fn row(a: &App, text: &str) -> usize {
 fn select_and_find(a: &mut App, from: usize, to: usize) {
     a.reader(read::Msg::Place { row: from, col: 0 });
     a.reader(read::Msg::Select);
-    let end = common::shown(a, editor::Pass::Front).text[to]
+    let end = common::shown(a, read_place::Pass::Front).text[to]
         .trim_end()
         .chars()
         .count()

@@ -1,6 +1,7 @@
 //! The commands on real files, each test in a folder of its own.
 use crate::core::app::SafeCmd;
 use crate::core::app::query;
+use crate::core::shared::backup;
 use std::path::{Path, PathBuf};
 use zendo_core::core::agent::BgCmd;
 use zendo_core::core::agent::BgMsg;
@@ -589,7 +590,7 @@ fn write_after_a_failed_restore_is_refused() {
         matches!(
             &looked,
             conflicts::News::Found {
-                found: conflicts::Found::Both(_),
+                found: backup::Found::Both(_),
                 ..
             }
         ),

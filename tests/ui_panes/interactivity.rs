@@ -9,12 +9,12 @@ use std::time::Instant;
 use zendo::core::agent::{TermMsg, TranscriptMsg};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Task, ToolUse, ViewMsg, new, overlays, step};
-use zendo::core::docs::editor;
 use zendo::core::docs::tree as core_tree;
 use zendo::core::docs::{EditorPlain, LibraryPlain, PlainMsg, WorkPlain};
 use zendo::core::screen::pointer as core_pointer;
 use zendo::core::shared::FileRequest;
 use zendo::core::shared::agent::{Event, ToolInfo, ToolState};
+use zendo::core::shared::read_place;
 use zendo::core::shared::settings::Settings;
 use zendo::core::shared::tree as docs_tree;
 use zendo::core::{agent, app as core_app};
@@ -170,7 +170,7 @@ async fn a_click_on_the_file_of_a_step_opens_it() {
     );
     assert_eq!(
         query::docs(&a).writer().reader().row(),
-        common::shown(&a, editor::Pass::Front).rows[4],
+        common::shown(&a, read_place::Pass::Front).rows[4],
         "at the row of its line 5"
     );
     let _ = fs::remove_dir_all(&root);
@@ -278,7 +278,7 @@ fn window_lines(a: &App) -> Option<Vec<String>> {
 #[tokio::test]
 async fn a_step_past_the_end_shows_its_output_in_the_chip_window() {
     let (root, mut a) = click_a_step_at("inter-past-end", 40, &["kept one", "kept two"]);
-    let last = *common::shown(&a, editor::Pass::Front)
+    let last = *common::shown(&a, read_place::Pass::Front)
         .rows
         .last()
         .expect("rows");
@@ -457,7 +457,7 @@ async fn a_step_at_a_line_of_its_file_opens_no_window() {
     let (root, a) = click_a_step_at("inter-at-line", 5, &["kept one"]);
     assert_eq!(
         query::docs(&a).writer().reader().row(),
-        common::shown(&a, editor::Pass::Front).rows[4],
+        common::shown(&a, read_place::Pass::Front).rows[4],
         "at the row of its line 5"
     );
     assert_eq!(window_lines(&a), None);

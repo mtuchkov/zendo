@@ -116,7 +116,7 @@ pub use crate::core::docs::SAY_HERE;
 pub use crate::core::docs::editor::Float;
 pub use crate::core::docs::editor::Mode;
 pub use crate::core::docs::editor::Say;
-pub use crate::core::docs::editor::{Draft, Pass, Pos, Reader, Writer};
+pub use crate::core::docs::editor::{Draft, Reader, Writer};
 pub use crate::core::machine::version::Update;
 pub use crate::core::screen::help::KeyHelp;
 pub use crate::core::screen::pointer::{
@@ -128,6 +128,7 @@ pub use crate::core::shared::SESSIONS;
 pub use crate::core::shared::agent::{CHAT_KEY, NEW_KEY, session_key};
 pub use crate::core::shared::chip_text as chips;
 pub use crate::core::shared::question::Question;
+pub use crate::core::shared::read_place::{Pass, Pos};
 pub use crate::core::shared::{At, Programs};
 pub use crate::core::shared::{Chip, Item, Outgoing, ToolUse};
 pub use crate::core::shared::{FileOp, Place, Refusal, StepOutput, Visible, Wrap};

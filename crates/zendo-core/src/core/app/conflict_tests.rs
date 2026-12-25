@@ -4,11 +4,12 @@ use super::{App, PathBuf, Pointed, Side, Target};
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::{Cmd, Under, conflict, step};
-use crate::core::docs::conflicts::Found;
-use crate::core::docs::conflicts::{Version, Versions};
-use crate::core::docs::{conflicts, editor};
+use crate::core::docs::conflicts;
 use crate::core::shared::At;
 use crate::core::shared::agent::api::Api;
+use crate::core::shared::backup::Found;
+use crate::core::shared::backup::{Version, Versions};
+use crate::core::shared::read_place;
 use crate::core::times;
 use crate::core::{agent, docs, ui};
 use crate::keys;
@@ -82,7 +83,7 @@ fn draw(app: &App, at: At) -> (Vec<String>, Vec<(Rect, Target)>) {
     let mut terminal = test_terminal(w, h);
     let mut hits = Vec::new();
     terminal
-        .draw(|f| hits = ui::draw(f, app, at, editor::Pass::Screen, Decor::none()).hits())
+        .draw(|f| hits = ui::draw(f, app, at, read_place::Pass::Screen, Decor::none()).hits())
         .expect("a draw");
     let buf = terminal.backend().buffer().clone();
     (

@@ -8,6 +8,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, overlays};
 use zendo::core::docs::editor::read;
 use zendo::core::docs::{editor, library};
+use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::keys::{Keymap, Pane};
 use zendo::runtime;
@@ -342,7 +343,7 @@ fn a_click_on_a_task_box_in_write_mode() {
     let mut a = app(&root);
     a.open_file(root.join(TASKS));
     draw(&mut a, 120, 30);
-    let at = common::shown(&a, editor::Pass::Front)
+    let at = common::shown(&a, read_place::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("intro"))
@@ -387,7 +388,7 @@ fn a_click_on_a_later_row_of_a_long_task_is_no_click_on_its_box() {
     let mut a = app(&root);
     a.open_file(root.join(TASKS));
     draw(&mut a, 120, 30);
-    let at = common::shown(&a, editor::Pass::Front)
+    let at = common::shown(&a, read_place::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("end"))

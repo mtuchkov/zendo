@@ -1272,10 +1272,6 @@ digraph app {
   }
   subgraph "cluster_core::docs::conflicts" {
     label="core::docs::conflicts";
-    "core::docs::conflicts::Side" [label="Side"];
-    "core::docs::conflicts::Version" [label="Version"];
-    "core::docs::conflicts::Versions" [label="Versions"];
-    "core::docs::conflicts::Found" [label="Found"];
     "core::docs::conflicts::Cmd" [label="Cmd"];
     "core::docs::conflicts::Waiting" [label="Waiting"];
     "core::docs::conflicts::Conflicts" [label="Conflicts"];
@@ -1375,7 +1371,6 @@ digraph app {
   }
   subgraph "cluster_core::docs::editor::reader_place" {
     label="core::docs::editor::reader_place";
-    "core::docs::editor::reader_place::TextPlace" [label="TextPlace"];
     "core::docs::editor::reader_place::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::docs::editor::step" {
@@ -1420,7 +1415,6 @@ digraph app {
   }
   subgraph "cluster_core::docs::editor::writer::pass" {
     label="core::docs::editor::writer::pass";
-    "core::docs::editor::writer::pass::Pass" [label="Pass"];
     "core::docs::editor::writer::pass::Seen" [label="Seen"];
   }
   subgraph "cluster_core::docs::editor::writer::place_facts" {
@@ -1496,24 +1490,11 @@ digraph app {
   subgraph "cluster_core::docs::large" {
     label="core::docs::large";
     "core::docs::large::fn" [label="fn", shape=note];
-    "core::docs::large::Stamp" [label="Stamp"];
-    "core::docs::large::Scan" [label="Scan"];
-    "core::docs::large::Check" [label="Check"];
-    "core::docs::large::Failure" [label="Failure"];
-    "core::docs::large::Cmd" [label="Cmd"];
-    "core::docs::large::News" [label="News"];
     "core::docs::large::Out" [label="Out"];
   }
   subgraph "cluster_core::docs::large::answer" {
     label="core::docs::large::answer";
     "core::docs::large::answer::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_core::docs::large::draft" {
-    label="core::docs::large::draft";
-    "core::docs::large::draft::Saved" [label="Saved"];
-    "core::docs::large::draft::Written" [label="Written"];
-    "core::docs::large::draft::Base" [label="Base"];
-    "core::docs::large::draft::Draft" [label="Draft"];
   }
   subgraph "cluster_core::docs::large::draw" {
     label="core::docs::large::draw";
@@ -2028,6 +2009,13 @@ digraph app {
     "core::shared::agent_env::Sources" [label="Sources"];
     "core::shared::agent_env::RepoFile" [label="RepoFile"];
   }
+  subgraph "cluster_core::shared::backup" {
+    label="core::shared::backup";
+    "core::shared::backup::Side" [label="Side"];
+    "core::shared::backup::Version" [label="Version"];
+    "core::shared::backup::Versions" [label="Versions"];
+    "core::shared::backup::Found" [label="Found"];
+  }
   subgraph "cluster_core::shared::base_hash" {
     label="core::shared::base_hash";
     "core::shared::base_hash::BaseHash" [label="BaseHash"];
@@ -2169,10 +2157,27 @@ digraph app {
     "core::shared::large_doc::Waiting" [label="Waiting"];
     "core::shared::large_doc::Sized" [label="Sized"];
   }
+  subgraph "cluster_core::shared::large_draft" {
+    label="core::shared::large_draft";
+    "core::shared::large_draft::Saved" [label="Saved"];
+    "core::shared::large_draft::Written" [label="Written"];
+    "core::shared::large_draft::Base" [label="Base"];
+    "core::shared::large_draft::Draft" [label="Draft"];
+  }
   subgraph "cluster_core::shared::large_draw" {
     label="core::shared::large_draw";
     "core::shared::large_draw::Row" [label="Row"];
     "core::shared::large_draw::Draw" [label="Draw"];
+  }
+  subgraph "cluster_core::shared::large_read" {
+    label="core::shared::large_read";
+    "core::shared::large_read::fn" [label="fn", shape=note];
+    "core::shared::large_read::Stamp" [label="Stamp"];
+    "core::shared::large_read::Scan" [label="Scan"];
+    "core::shared::large_read::Check" [label="Check"];
+    "core::shared::large_read::Failure" [label="Failure"];
+    "core::shared::large_read::Cmd" [label="Cmd"];
+    "core::shared::large_read::News" [label="News"];
   }
   subgraph "cluster_core::shared::latest" {
     label="core::shared::latest";
@@ -2287,6 +2292,11 @@ digraph app {
   subgraph "cluster_core::shared::rank" {
     label="core::shared::rank";
     "core::shared::rank::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::shared::read_place" {
+    label="core::shared::read_place";
+    "core::shared::read_place::Pass" [label="Pass"];
+    "core::shared::read_place::TextPlace" [label="TextPlace"];
   }
   subgraph "cluster_core::shared::read_rows" {
     label="core::shared::read_rows";
@@ -6001,9 +6011,9 @@ digraph app {
   "core::app::after::fn" -> "core::app::App" [label="reads"];
   "core::app::after::fn" -> "core::app::App" [label="uses"];
   "core::app::after::fn" -> "core::app::fn" [label="uses"];
-  "core::app::after::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::after::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::after::fn" -> "core::shared::profile::Names" [label="reads"];
+  "core::app::after::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::after::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::after::fn" -> "core::shared::fn" [label="uses"];
   "core::app::after::fn" -> "core::shared::At" [label="reads"];
@@ -6152,12 +6162,12 @@ digraph app {
   "core::app::branch::fn" -> "core::app::App" [label="reads"];
   "core::app::branch::fn" -> "core::app::App" [label="uses"];
   "core::app::branch::fn" -> "core::app::side_info::fn" [label="uses"];
-  "core::app::branch::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::branch::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::branch::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::branch::fn" -> "core::docs::tree::view::View" [label="reads"];
   "core::app::branch::fn" -> "core::screen::look::Look" [label="reads"];
   "core::app::branch::fn" -> "core::shared::other::Other" [label="uses"];
+  "core::app::branch::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::branch::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::branch::fn" -> "core::shared::state::LastDoc" [label="reads"];
   "core::app::branch::fn" -> "core::shared::state::LastDoc" [label="uses"];
@@ -6196,7 +6206,6 @@ digraph app {
   "core::app::chat::fn" -> "core::app::tab::model::Msg" [label="uses"];
   "core::app::chat::fn" -> "core::app::terminal::fn" [label="uses"];
   "core::app::chat::fn" -> "core::app::chip_keys::tools::fn" [label="uses"];
-  "core::app::chat::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::chat::fn" -> "core::docs::editor::Msg" [label="uses"];
   "core::app::chat::fn" -> "core::docs::editor::Out" [label="uses"];
   "core::app::chat::fn" -> "core::docs::library::view::View" [label="reads"];
@@ -6207,6 +6216,7 @@ digraph app {
   "core::app::chat::fn" -> "core::shared::agent::attach::Attachment" [label="uses"];
   "core::app::chat::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "core::app::chat::fn" -> "core::shared::question::Question" [label="uses"];
+  "core::app::chat::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::chat::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::chat::fn" -> "core::shared::fn" [label="uses"];
   "core::app::chat::fn" -> "core::shared::Focus" [label="uses"];
@@ -6299,7 +6309,6 @@ digraph app {
   "core::app::chat_keys::fn" -> "core::app::steps::fn" [label="uses"];
   "core::app::chat_keys::fn" -> "core::app::terminal::fn" [label="uses"];
   "core::app::chat_keys::fn" -> "core::app::chip_keys::tools::fn" [label="uses"];
-  "core::app::chat_keys::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::chat_keys::fn" -> "core::docs::editor::Msg" [label="uses"];
   "core::app::chat_keys::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::chat_keys::fn" -> "core::docs::msg::Msg" [label="uses"];
@@ -6307,6 +6316,7 @@ digraph app {
   "core::app::chat_keys::fn" -> "core::shared::agent::Cmd" [label="uses"];
   "core::app::chat_keys::fn" -> "core::shared::history::History" [label="reads"];
   "core::app::chat_keys::fn" -> "core::shared::question::Question" [label="uses"];
+  "core::app::chat_keys::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::chat_keys::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::chat_keys::fn" -> "core::shared::fn" [label="uses"];
   "core::app::chat_keys::fn" -> "core::shared::Focus" [label="uses"];
@@ -6326,10 +6336,10 @@ digraph app {
   "core::app::chat::prompt::fn" -> "core::app::fn" [label="uses"];
   "core::app::chat::prompt::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::app::chat::prompt::fn" -> "core::app::version::fn" [label="uses"];
-  "core::app::chat::prompt::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::chat::prompt::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::chat::prompt::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::chat::prompt::fn" -> "core::shared::agent::keys::fn" [label="uses"];
+  "core::app::chat::prompt::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::chat_view::settle::Asked" -> "core::app::chat_view::settle::Then" [label="has"];
   "core::app::chat_view::settle::Asked" -> "core::app::chat_view::transcript::places::Places" [label="has"];
   "core::app::chat_view::settle::Then" -> "core::agent::transcript::laid::RowPlace" [label="has"];
@@ -6515,11 +6525,11 @@ digraph app {
   "core::app::code_nav::comments::fn" -> "core::codenav::CodeNav" [label="reads"];
   "core::app::code_nav::comments::fn" -> "core::codenav::msgs::Msg" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::docs::editor::geometry::notes::Comments" [label="uses"];
-  "core::app::code_nav::comments::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::docs::editor::Msg" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::code_nav::comments::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::code_nav::comments::fn" -> "core::docs::msg::Msg" [label="uses"];
+  "core::app::code_nav::comments::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::ui::screen::ScreenLayout" [label="reads"];
   "core::app::code_nav::comments::fn" -> "core::ui::screen::fn" [label="uses"];
@@ -6544,7 +6554,6 @@ digraph app {
   "core::app::code_nav::hover::fn" -> "core::codenav::CodeNav" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::codenav::View" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::codenav::msgs::Msg" [label="uses"];
-  "core::app::code_nav::hover::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::media::Sound" [label="reads"];
@@ -6553,6 +6562,7 @@ digraph app {
   "core::app::code_nav::hover::fn" -> "core::shared::nav::Here" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::shared::nav::Here" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::shared::nav::Shown" [label="uses"];
+  "core::app::code_nav::hover::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::shared::row_span::fn" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::shared::row_span::WrittenRows" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::shared::Focus" [label="uses"];
@@ -6597,7 +6607,6 @@ digraph app {
   "core::app::code_nav::fn" -> "core::app::write_large::fn" [label="uses"];
   "core::app::code_nav::fn" -> "core::codenav::CodeNav" [label="reads"];
   "core::app::code_nav::fn" -> "core::codenav::msgs::Msg" [label="uses"];
-  "core::app::code_nav::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::code_nav::fn" -> "core::docs::editor::Msg" [label="uses"];
   "core::app::code_nav::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::code_nav::fn" -> "core::docs::link_open::NoLink" [label="uses"];
@@ -6608,6 +6617,7 @@ digraph app {
   "core::app::code_nav::fn" -> "core::shared::lsp::values::Place" [label="uses"];
   "core::app::code_nav::fn" -> "core::shared::nav::Spot" [label="uses"];
   "core::app::code_nav::fn" -> "core::shared::place::Place" [label="uses"];
+  "core::app::code_nav::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::code_nav::fn" -> "core::shared::row_span::WrittenRows" [label="reads"];
   "core::app::code_nav::fn" -> "core::shared::At" [label="reads"];
   "core::app::code_nav::fn" -> "core::ui::write::WritePlan" [label="reads"];
@@ -6635,10 +6645,10 @@ digraph app {
   "core::app::code_nav::occurrences::fn" -> "core::codenav::CodeNav" [label="reads"];
   "core::app::code_nav::occurrences::fn" -> "core::codenav::View" [label="reads"];
   "core::app::code_nav::occurrences::fn" -> "core::codenav::msgs::Msg" [label="uses"];
-  "core::app::code_nav::occurrences::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::code_nav::occurrences::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::code_nav::occurrences::fn" -> "core::shared::nav::At" [label="uses"];
+  "core::app::code_nav::occurrences::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::shared::At" [label="reads"];
   "core::app::code_nav::occurrences::fn" -> "core::ui::read_plan::fn" [label="uses"];
@@ -6735,7 +6745,6 @@ digraph app {
   "core::app::conflict::fn" -> "core::app::write_large::fn" [label="uses"];
   "core::app::conflict::fn" -> "core::docs::conflicts::explain::Light" [label="uses"];
   "core::app::conflict::fn" -> "core::docs::conflicts::view::View" [label="reads"];
-  "core::app::conflict::fn" -> "core::docs::conflicts::Side" [label="uses"];
   "core::app::conflict::fn" -> "core::docs::conflicts::Msg" [label="uses"];
   "core::app::conflict::fn" -> "core::docs::editor::Msg" [label="uses"];
   "core::app::conflict::fn" -> "core::docs::Docs" [label="reads"];
@@ -6744,6 +6753,7 @@ digraph app {
   "core::app::conflict::fn" -> "core::docs::writes::Writes" [label="reads"];
   "core::app::conflict::fn" -> "core::screen::status::Msg" [label="uses"];
   "core::app::conflict::fn" -> "core::shared::agent::api::Api" [label="uses"];
+  "core::app::conflict::fn" -> "core::shared::backup::Side" [label="uses"];
   "core::app::conflict::fn" -> "core::shared::file_op::FileOp" [label="uses"];
   "core::app::conflict::fn" -> "core::shared::profile::Names" [label="reads"];
   "core::app::conflict::fn" -> "core::shared::At" [label="reads"];
@@ -6776,11 +6786,11 @@ digraph app {
   "core::app::cursor_map::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::cursor_map::fn" -> "core::app::App" [label="reads"];
   "core::app::cursor_map::fn" -> "core::app::App" [label="uses"];
-  "core::app::cursor_map::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::cursor_map::fn" -> "core::docs::editor::read::Msg" [label="uses"];
   "core::app::cursor_map::fn" -> "core::docs::editor::Msg" [label="uses"];
   "core::app::cursor_map::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::cursor_map::fn" -> "core::docs::msg::Msg" [label="uses"];
+  "core::app::cursor_map::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::cursor_map::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::date_keys::fn" -> "core::app::chat::inputs::fn" [label="uses"];
   "core::app::date_keys::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -6807,9 +6817,9 @@ digraph app {
   "core::app::decor_ask::fn" -> "core::app::App" [label="uses"];
   "core::app::decor_ask::fn" -> "core::app::shown::Shown" [label="reads"];
   "core::app::decor_ask::fn" -> "core::app::chat_view::transcript::Transcript" [label="reads"];
-  "core::app::decor_ask::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::decor_ask::fn" -> "core::docs::find::view::View" [label="reads"];
   "core::app::decor_ask::fn" -> "core::docs::Docs" [label="reads"];
+  "core::app::decor_ask::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::decor_ask::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::decor_ask::fn" -> "core::ui::screen::ScreenLayout" [label="reads"];
   "core::app::decor_ask::fn" -> "core::ui::screen::Base" [label="uses"];
@@ -6824,11 +6834,11 @@ digraph app {
   "core::app::delta::fn" -> "core::app::App" [label="uses"];
   "core::app::delta::fn" -> "core::app::work::fn" [label="uses"];
   "core::app::delta::fn" -> "core::app::work::recap::fn" [label="uses"];
-  "core::app::delta::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::delta::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::delta::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::delta::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::delta::fn" -> "core::docs::work::msg::Msg" [label="uses"];
+  "core::app::delta::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::delta::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::delta::fn" -> "core::ui::delta_pane::DeltaPlan" [label="reads"];
   "core::app::delta::fn" -> "core::ui::delta_pane::fn" [label="uses"];
@@ -7114,15 +7124,15 @@ digraph app {
   "core::app::files_open::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::app::files_open::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::files_open::fn" -> "core::docs::cmd::Cmd" [label="reads"];
-  "core::app::files_open::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::files_open::fn" -> "core::docs::editor::read::Msg" [label="uses"];
-  "core::app::files_open::fn" -> "core::docs::editor::reader_place::TextPlace" [label="uses"];
   "core::app::files_open::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::files_open::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::files_open::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::files_open::fn" -> "core::shared::place::Place" [label="uses"];
   "core::app::files_open::fn" -> "core::shared::place::StepOutput" [label="reads"];
   "core::app::files_open::fn" -> "core::shared::place::StepOutput" [label="uses"];
+  "core::app::files_open::fn" -> "core::shared::read_place::Pass" [label="uses"];
+  "core::app::files_open::fn" -> "core::shared::read_place::TextPlace" [label="uses"];
   "core::app::files_open::fn" -> "core::shared::wrap::Wrap" [label="uses"];
   "core::app::files_open::fn" -> "core::shared::wrap::Visible" [label="uses"];
   "core::app::files_open::fn" -> "core::shared::fn" [label="uses"];
@@ -7163,7 +7173,6 @@ digraph app {
   "core::app::find::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::find::fn" -> "core::app::version::fn" [label="uses"];
   "core::app::find::fn" -> "core::docs::editor::kinds::Mode" [label="uses"];
-  "core::app::find::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::find::fn" -> "core::docs::editor::Msg" [label="uses"];
   "core::app::find::fn" -> "core::docs::field::FieldAt" [label="uses"];
   "core::app::find::fn" -> "core::docs::find::msg::Msg" [label="uses"];
@@ -7179,6 +7188,7 @@ digraph app {
   "core::app::find::fn" -> "core::shared::find_rules::FindRules" [label="uses"];
   "core::app::find::fn" -> "core::shared::lsp::values::Symbol" [label="uses"];
   "core::app::find::fn" -> "core::shared::place::Place" [label="uses"];
+  "core::app::find::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::find::fn" -> "core::shared::renamed::fn" [label="uses"];
   "core::app::find::fn" -> "core::shared::settings::Settings" [label="reads"];
   "core::app::find::fn" -> "core::shared::settings::Settings" [label="uses"];
@@ -7215,13 +7225,13 @@ digraph app {
   "core::app::fit::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::fit::fn" -> "core::app::work::fn" [label="uses"];
   "core::app::fit::fn" -> "core::app::work::review::fn" [label="uses"];
-  "core::app::fit::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::fit::fn" -> "core::docs::editor::read::Msg" [label="uses"];
   "core::app::fit::fn" -> "core::docs::editor::Msg" [label="uses"];
   "core::app::fit::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::fit::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::fit::fn" -> "core::screen::rekey::msg::Msg" [label="uses"];
   "core::app::fit::fn" -> "core::screen::side::Msg" [label="uses"];
+  "core::app::fit::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::fit::fn" -> "core::shared::row_span::WrittenRows" [label="reads"];
   "core::app::fit::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::fit::fn" -> "core::shared::Focus" [label="uses"];
@@ -7253,7 +7263,7 @@ digraph app {
   "core::app::fit::chat::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::fit::chat::fn" -> "core::app::App" [label="reads"];
   "core::app::fit::chat::fn" -> "core::app::App" [label="uses"];
-  "core::app::fit::chat::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
+  "core::app::fit::chat::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::fit::chat::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::fit::chat::fn" -> "core::ui::chat_plan::ChatPlaces" [label="reads"];
   "core::app::fit::chat::fn" -> "core::ui::chat_plan::fn" [label="uses"];
@@ -7272,11 +7282,11 @@ digraph app {
   "core::app::fit::model::fn" -> "core::app::new::Facts" [label="reads"];
   "core::app::fit::model::fn" -> "core::docs::editor::geometry::Body" [label="uses"];
   "core::app::fit::model::fn" -> "core::docs::editor::geometry::Change" [label="uses"];
-  "core::app::fit::model::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::fit::model::fn" -> "core::docs::editor::Msg" [label="uses"];
   "core::app::fit::model::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::fit::model::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::fit::model::fn" -> "core::docs::msg::Msg" [label="uses"];
+  "core::app::fit::model::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::fit::model::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::fit::model::fn" -> "core::ui::write::fn" [label="uses"];
   "core::app::fit::model::fn" -> "core::ui::write::WritePlan" [label="reads"];
@@ -7288,10 +7298,10 @@ digraph app {
   "core::app::fit::place::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::fit::place::fn" -> "core::app::App" [label="reads"];
   "core::app::fit::place::fn" -> "core::app::App" [label="uses"];
-  "core::app::fit::place::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::fit::place::fn" -> "core::docs::editor::read::Msg" [label="uses"];
   "core::app::fit::place::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::fit::place::fn" -> "core::docs::msg::Msg" [label="uses"];
+  "core::app::fit::place::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::fit::place::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::float::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::float::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -7476,7 +7486,6 @@ digraph app {
   "core::app::info::fn" -> "core::app::version::fn" [label="uses"];
   "core::app::info::fn" -> "core::docs::base_pick::BasePick" [label="reads"];
   "core::app::info::fn" -> "core::docs::base_pick::BasePick" [label="uses"];
-  "core::app::info::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::info::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::info::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::info::fn" -> "core::screen::look::Look" [label="reads"];
@@ -7490,6 +7499,7 @@ digraph app {
   "core::app::info::fn" -> "core::shared::profile::fn" [label="uses"];
   "core::app::info::fn" -> "core::shared::profile::Names" [label="reads"];
   "core::app::info::fn" -> "core::shared::profile::Names" [label="uses"];
+  "core::app::info::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::info::fn" -> "core::shared::session::Command" [label="uses"];
   "core::app::info::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::info::fn" -> "core::shared::theme::Theme" [label="uses"];
@@ -7552,7 +7562,6 @@ digraph app {
   "core::app::input::fn" -> "core::app::version::fn" [label="uses"];
   "core::app::input::fn" -> "core::app::write::fn" [label="uses"];
   "core::app::input::fn" -> "core::app::write_large::fn" [label="uses"];
-  "core::app::input::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::input::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::input::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::input::fn" -> "core::docs::tree::view::View" [label="reads"];
@@ -7563,6 +7572,7 @@ digraph app {
   "core::app::input::fn" -> "core::screen::key_seq::Seq" [label="uses"];
   "core::app::input::fn" -> "core::screen::look::Look" [label="reads"];
   "core::app::input::fn" -> "core::screen::pointer::msg::Msg" [label="uses"];
+  "core::app::input::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::input::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::input::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::input::fn" -> "keys::event::KeyEvent" [label="reads"];
@@ -7593,13 +7603,13 @@ digraph app {
   "core::app::jumps::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::jumps::fn" -> "core::app::target::Pointed" [label="uses"];
   "core::app::jumps::fn" -> "core::app::version::fn" [label="uses"];
-  "core::app::jumps::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::jumps::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::jumps::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::jumps::fn" -> "core::docs::tabs::history::Went" [label="reads"];
   "core::app::jumps::fn" -> "core::docs::tabs::SessionMsg" [label="uses"];
   "core::app::jumps::fn" -> "core::docs::tabs::Out" [label="uses"];
   "core::app::jumps::fn" -> "core::shared::place::Place" [label="uses"];
+  "core::app::jumps::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::jumps::fn" -> "core::shared::state::LastDoc" [label="uses"];
   "core::app::jumps::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::leaving::fn" -> "core::app::background::fn" [label="uses"];
@@ -7706,7 +7716,6 @@ digraph app {
   "core::app::link_open::fn" -> "core::app::chat_view::transcript::Transcript" [label="reads"];
   "core::app::link_open::fn" -> "core::app::transcript_keys::fn" [label="uses"];
   "core::app::link_open::fn" -> "core::app::version::fn" [label="uses"];
-  "core::app::link_open::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::link_open::fn" -> "core::docs::editor::read::Msg" [label="uses"];
   "core::app::link_open::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::link_open::fn" -> "core::docs::link_open::NoLink" [label="uses"];
@@ -7716,6 +7725,7 @@ digraph app {
   "core::app::link_open::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::link_open::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::link_open::fn" -> "core::shared::lsp::client::Kind" [label="uses"];
+  "core::app::link_open::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::link_open::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::link_open::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::link_open::fn" -> "core::ui::read_plan::fn" [label="uses"];
@@ -7826,12 +7836,12 @@ digraph app {
   "core::app::mouse::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::mouse::fn" -> "core::app::work::fn" [label="uses"];
   "core::app::mouse::fn" -> "core::app::write_rows::fn" [label="uses"];
-  "core::app::mouse::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::mouse::fn" -> "core::docs::editor::read::Msg" [label="uses"];
   "core::app::mouse::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::mouse::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::mouse::fn" -> "core::screen::key_seq::Msg" [label="uses"];
   "core::app::mouse::fn" -> "core::screen::pointer::msg::Msg" [label="uses"];
+  "core::app::mouse::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::mouse::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::mouse::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::mouse::fn" -> "core::ui::screen::ScreenLayout" [label="reads"];
@@ -8032,7 +8042,6 @@ digraph app {
   "core::app::note_tabs::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::note_tabs::fn" -> "core::app::target::Pointed" [label="uses"];
   "core::app::note_tabs::fn" -> "core::app::version::fn" [label="uses"];
-  "core::app::note_tabs::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::note_tabs::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::note_tabs::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::note_tabs::fn" -> "core::docs::msg::Msg" [label="uses"];
@@ -8047,6 +8056,7 @@ digraph app {
   "core::app::note_tabs::fn" -> "core::screen::look::Look" [label="reads"];
   "core::app::note_tabs::fn" -> "core::shared::disk::Source" [label="uses"];
   "core::app::note_tabs::fn" -> "core::shared::place::Place" [label="uses"];
+  "core::app::note_tabs::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::note_tabs::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::note_tabs::fn" -> "core::shared::state::State" [label="uses"];
   "core::app::note_tabs::fn" -> "core::shared::state::LastDoc" [label="uses"];
@@ -8203,7 +8213,6 @@ digraph app {
   "core::app::read::fn" -> "core::app::work::fn" [label="uses"];
   "core::app::read::fn" -> "core::app::work::recap::fn" [label="uses"];
   "core::app::read::fn" -> "core::app::work::review::fn" [label="uses"];
-  "core::app::read::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::read::fn" -> "core::docs::editor::read::Msg" [label="uses"];
   "core::app::read::fn" -> "core::docs::editor::Msg" [label="uses"];
   "core::app::read::fn" -> "core::docs::editor::Out" [label="uses"];
@@ -8215,6 +8224,7 @@ digraph app {
   "core::app::read::fn" -> "core::screen::look::Msg" [label="uses"];
   "core::app::read::fn" -> "core::screen::pointer::msg::Msg" [label="uses"];
   "core::app::read::fn" -> "core::shared::other::Other" [label="uses"];
+  "core::app::read::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::read::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::read::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::read::large::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -8225,12 +8235,12 @@ digraph app {
   "core::app::read::large::fn" -> "core::app::App" [label="reads"];
   "core::app::read::large::fn" -> "core::app::App" [label="uses"];
   "core::app::read::large::fn" -> "core::app::work::fn" [label="uses"];
-  "core::app::read::large::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::read::large::fn" -> "core::docs::large::registry::Msg" [label="uses"];
   "core::app::read::large::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::read::large::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::read::large::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::read::large::fn" -> "core::shared::large_doc::Move" [label="uses"];
+  "core::app::read::large::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::read::large::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::read::large::fn" -> "core::ui::screen::ScreenLayout" [label="reads"];
   "core::app::read::large::fn" -> "core::ui::screen::fn" [label="uses"];
@@ -8267,12 +8277,12 @@ digraph app {
   "core::app::say::fn" -> "core::app::App" [label="uses"];
   "core::app::say::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::app::say::fn" -> "core::docs::editor::kinds::Say" [label="uses"];
-  "core::app::say::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::say::fn" -> "core::docs::editor::Msg" [label="uses"];
   "core::app::say::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::say::fn" -> "core::docs::out::Out" [label="uses"];
   "core::app::say::fn" -> "core::docs::say::SayStart" [label="reads"];
   "core::app::say::fn" -> "core::docs::say::SayStart" [label="uses"];
+  "core::app::say::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::say::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::say::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::selection::fn" -> "core::agent::chat_input::composer::composer_msg::Msg" [label="uses"];
@@ -8299,7 +8309,6 @@ digraph app {
   "core::app::selection::fn" -> "core::app::target::Pointed" [label="uses"];
   "core::app::selection::fn" -> "core::app::chat_view::transcript::Transcript" [label="reads"];
   "core::app::selection::fn" -> "core::app::work::fn" [label="uses"];
-  "core::app::selection::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::selection::fn" -> "core::docs::editor::read::Msg" [label="uses"];
   "core::app::selection::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::selection::fn" -> "core::docs::Docs" [label="reads"];
@@ -8308,6 +8317,7 @@ digraph app {
   "core::app::selection::fn" -> "core::screen::pointer::msg::Context" [label="uses"];
   "core::app::selection::fn" -> "core::screen::pointer::msg::Msg" [label="uses"];
   "core::app::selection::fn" -> "core::shared::chip_text::fn" [label="uses"];
+  "core::app::selection::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::selection::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::selection::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::selection::fn" -> "keys::modifiers::KeyModifiers" [label="uses"];
@@ -8469,10 +8479,10 @@ digraph app {
   "core::app::spec::fn" -> "core::app::App" [label="uses"];
   "core::app::spec::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::app::spec::fn" -> "core::app::version::fn" [label="uses"];
-  "core::app::spec::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::spec::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::spec::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::spec::fn" -> "core::shared::agent::keys::fn" [label="uses"];
+  "core::app::spec::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::spec::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::spec::fn" -> "core::shared::fn" [label="uses"];
   "core::app::spec::fn" -> "keys::Keymap" [label="reads"];
@@ -8530,11 +8540,11 @@ digraph app {
   "core::app::step::fn" -> "core::app::watch_limit::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::work::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::write_large::fn" [label="uses"];
-  "core::app::step::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::step::fn" -> "core::docs::link_open::Msg" [label="uses"];
   "core::app::step::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::step::fn" -> "core::docs::msg::News" [label="uses"];
   "core::app::step::fn" -> "core::screen::side::Msg" [label="uses"];
+  "core::app::step::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::step::fn" -> "core::shared::setting::Setting" [label="uses"];
   "core::app::step::fn" -> "core::shared::At" [label="reads"];
   "core::app::step::fn" -> "core::shared::At" [label="uses"];
@@ -8619,13 +8629,13 @@ digraph app {
   "core::app::syntax_question::fn" -> "core::app::overlays::Overlays" [label="reads"];
   "core::app::syntax_question::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::syntax_question::fn" -> "core::app::target::Pointed" [label="uses"];
-  "core::app::syntax_question::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::syntax_question::fn" -> "core::machine::syntax_ask::Msg" [label="uses"];
   "core::app::syntax_question::fn" -> "core::machine::syntax_ask::Out" [label="uses"];
   "core::app::syntax_question::fn" -> "core::machine::syntax_ask::Shown" [label="reads"];
   "core::app::syntax_question::fn" -> "core::machine::syntax_ask::SyntaxAsk" [label="reads"];
   "core::app::syntax_question::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "core::app::syntax_question::fn" -> "core::shared::question::Question" [label="uses"];
+  "core::app::syntax_question::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::syntax_question::fn" -> "core::shared::setting::Setting" [label="uses"];
   "core::app::syntax_question::fn" -> "core::shared::settings::Settings" [label="reads"];
   "core::app::syntax_question::fn" -> "core::shared::settings::Settings" [label="uses"];
@@ -8659,7 +8669,6 @@ digraph app {
   "core::app::note_tabs::colors::fn" -> "core::app::note_tabs::fn" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::app::task::Task" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::app::version::fn" [label="uses"];
-  "core::app::note_tabs::colors::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::note_tabs::colors::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::note_tabs::colors::fn" -> "core::docs::msg::Msg" [label="uses"];
@@ -8670,6 +8679,7 @@ digraph app {
   "core::app::note_tabs::colors::fn" -> "core::docs::tabs::whose::Msg" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::docs::tabs::SessionMsg" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::docs::tree::view::View" [label="reads"];
+  "core::app::note_tabs::colors::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::tab::model::TabRun" -> "core::app::tab::model::fn" [label="uses"];
   "core::app::tab::model::TabRun" -> "core::app::tab::model::Msg" [label="uses"];
@@ -8698,10 +8708,10 @@ digraph app {
   "core::app::tasks::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::tasks::fn" -> "core::app::App" [label="reads"];
   "core::app::tasks::fn" -> "core::app::App" [label="uses"];
-  "core::app::tasks::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::tasks::fn" -> "core::docs::editor::Msg" [label="uses"];
   "core::app::tasks::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::tasks::fn" -> "core::docs::msg::Msg" [label="uses"];
+  "core::app::tasks::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::tasks::fn" -> "core::shared::row_span::WrittenRows" [label="reads"];
   "core::app::tasks::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::tasks::fn" -> "core::ui::write::WritePlan" [label="reads"];
@@ -8727,12 +8737,12 @@ digraph app {
   "core::app::terminal::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::app::terminal::fn" -> "core::app::chat_view::transcript::Transcript" [label="reads"];
   "core::app::terminal::fn" -> "core::docs::editor::kinds::Mode" [label="uses"];
-  "core::app::terminal::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::terminal::fn" -> "core::docs::editor::Msg" [label="uses"];
   "core::app::terminal::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::terminal::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::terminal::fn" -> "core::screen::look::Look" [label="reads"];
   "core::app::terminal::fn" -> "core::screen::look::Msg" [label="uses"];
+  "core::app::terminal::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::terminal::fn" -> "core::shared::session::fn" [label="uses"];
   "core::app::terminal::fn" -> "core::shared::fn" [label="uses"];
   "core::app::terminal::fn" -> "core::shared::Focus" [label="uses"];
@@ -8788,10 +8798,10 @@ digraph app {
   "core::app::chip_keys::tools::fn" -> "core::app::fn" [label="uses"];
   "core::app::chip_keys::tools::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::app::chip_keys::tools::fn" -> "core::app::version::fn" [label="uses"];
-  "core::app::chip_keys::tools::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::chip_keys::tools::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::chip_keys::tools::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::chip_keys::tools::fn" -> "core::shared::agent::keys::fn" [label="uses"];
+  "core::app::chip_keys::tools::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::chip_keys::tools::fn" -> "core::shared::fn" [label="uses"];
   "core::app::chat_view::transcript::Transcript" -> "core::app::shown::Shown" [label="uses"];
   "core::app::chat_view::transcript::Transcript" -> "core::app::shown::Local" [label="reads"];
@@ -9024,13 +9034,13 @@ digraph app {
   "core::app::work::fn" -> "core::app::task::Task" [label="uses"];
   "core::app::work::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::work::fn" -> "core::app::work::recap::fn" [label="uses"];
-  "core::app::work::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::work::fn" -> "core::docs::find::view::View" [label="reads"];
   "core::app::work::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::work::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::work::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::work::fn" -> "core::docs::work::msg::Msg" [label="uses"];
   "core::app::work::fn" -> "core::docs::work::msg::Out" [label="uses"];
+  "core::app::work::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::work::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::work::fn" -> "core::shared::state::FileState" [label="reads"];
   "core::app::work::fn" -> "core::shared::state::Snapshot" [label="uses"];
@@ -9110,12 +9120,12 @@ digraph app {
   "core::app::work::review::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::work::review::fn" -> "core::app::App" [label="reads"];
   "core::app::work::review::fn" -> "core::app::App" [label="uses"];
-  "core::app::work::review::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::work::review::fn" -> "core::docs::editor::Msg" [label="uses"];
   "core::app::work::review::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::work::review::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::work::review::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::work::review::fn" -> "core::shared::profile::Names" [label="reads"];
+  "core::app::work::review::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::work::review::fn" -> "keys::Keymap" [label="reads"];
   "core::app::work::review::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::work::title::fn" -> "core::agent::Agent" [label="reads"];
@@ -9226,10 +9236,10 @@ digraph app {
   "core::app::write_rows::fn" -> "core::app::fit::fn" [label="uses"];
   "core::app::write_rows::fn" -> "core::app::App" [label="reads"];
   "core::app::write_rows::fn" -> "core::app::App" [label="uses"];
-  "core::app::write_rows::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::app::write_rows::fn" -> "core::docs::editor::Msg" [label="uses"];
   "core::app::write_rows::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::write_rows::fn" -> "core::docs::msg::Msg" [label="uses"];
+  "core::app::write_rows::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::write_rows::fn" -> "core::shared::row_span::fn" [label="uses"];
   "core::app::write_rows::fn" -> "core::shared::row_span::WrittenRows" [label="reads"];
   "core::app::write_rows::fn" -> "core::ui::write::WritePlan" [label="reads"];
@@ -9464,8 +9474,6 @@ digraph app {
   "core::codenav::outs::Out" -> "core::shared::lsp::client::Kind" [label="has"];
   "core::codenav::outs::Out" -> "core::shared::lsp::client::Answer" [label="has"];
   "core::docs::backups::fn" -> "core::docs::cmd::Cmd" [label="uses"];
-  "core::docs::backups::fn" -> "core::docs::conflicts::Version" [label="uses"];
-  "core::docs::backups::fn" -> "core::docs::conflicts::Versions" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::conflicts::Msg" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::conflicts::News" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::large::Out" [label="uses"];
@@ -9474,6 +9482,8 @@ digraph app {
   "core::docs::backups::fn" -> "core::docs::writes::msg::News" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::writes::msg::Msg" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::writes::msg::Out" [label="uses"];
+  "core::docs::backups::fn" -> "core::shared::backup::Version" [label="uses"];
+  "core::docs::backups::fn" -> "core::shared::backup::Versions" [label="uses"];
   "core::docs::backups::fn" -> "core::shared::large_doc::Waiting" [label="reads"];
   "core::docs::backups::fn" -> "core::shared::large_doc::Waiting" [label="uses"];
   "core::docs::backups::fn" -> "core::shared::large_doc::Sized" [label="uses"];
@@ -9531,8 +9541,6 @@ digraph app {
   "core::docs::cmd::Cmd" -> "core::docs::editor::Cmd" [label="uses"];
   "core::docs::cmd::Cmd" -> "core::docs::find::cmd::Cmd" [label="has"];
   "core::docs::cmd::Cmd" -> "core::docs::find::cmd::Cmd" [label="uses"];
-  "core::docs::cmd::Cmd" -> "core::docs::large::Cmd" [label="has"];
-  "core::docs::cmd::Cmd" -> "core::docs::large::Cmd" [label="uses"];
   "core::docs::cmd::Cmd" -> "core::docs::library::msg::Cmd" [label="has"];
   "core::docs::cmd::Cmd" -> "core::docs::library::msg::Cmd" [label="reads"];
   "core::docs::cmd::Cmd" -> "core::docs::library::msg::Cmd" [label="uses"];
@@ -9546,32 +9554,26 @@ digraph app {
   "core::docs::cmd::Cmd" -> "core::docs::writes::msg::Cmd" [label="has"];
   "core::docs::cmd::Cmd" -> "core::docs::writes::msg::Cmd" [label="uses"];
   "core::docs::cmd::Cmd" -> "core::shared::large_doc::Part" [label="uses"];
+  "core::docs::cmd::Cmd" -> "core::shared::large_read::Cmd" [label="has"];
+  "core::docs::cmd::Cmd" -> "core::shared::large_read::Cmd" [label="uses"];
   "core::docs::cmd::Cmd" -> "core::shared::latest::Ticket" [label="uses"];
   "core::docs::cmd::Cmd" -> "core::shared::wrap::Visible" [label="uses"];
   "core::docs::conflicts::explain::fn" -> "core::docs::conflicts::explain::Explain" [label="uses"];
   "core::docs::conflicts::explain::Light" -> "core::shared::agent::api::Api" [label="has"];
   "core::docs::conflicts::text::fn" -> "core::docs::conflicts::text::Lost" [label="uses"];
   "core::docs::conflicts::text::fn" -> "core::docs::conflicts::text::Row" [label="uses"];
-  "core::docs::conflicts::text::fn" -> "core::docs::conflicts::Version" [label="uses"];
   "core::docs::conflicts::text::fn" -> "core::docs::conflicts::Waiting" [label="reads"];
   "core::docs::conflicts::text::fn" -> "core::docs::conflicts::Waiting" [label="uses"];
+  "core::docs::conflicts::text::fn" -> "core::shared::backup::Version" [label="uses"];
   "core::docs::conflicts::view::View" -> "core::docs::conflicts::text::Row" [label="has"];
   "core::docs::conflicts::view::fn" -> "core::docs::conflicts::view::Window" [label="uses"];
-  "core::docs::conflicts::Version" -> "core::shared::base_hash::BaseHash" [label="has"];
-  "core::docs::conflicts::Version" -> "core::shared::base_hash::BaseHash" [label="reads"];
-  "core::docs::conflicts::Version" -> "core::shared::base_hash::BaseHash" [label="uses"];
-  "core::docs::conflicts::Versions" -> "core::docs::conflicts::Side" [label="uses"];
-  "core::docs::conflicts::Versions" -> "core::docs::conflicts::Version" [label="has"];
-  "core::docs::conflicts::Versions" -> "core::docs::conflicts::Version" [label="uses"];
-  "core::docs::conflicts::Found" -> "core::docs::conflicts::Side" [label="has"];
-  "core::docs::conflicts::Found" -> "core::docs::conflicts::Versions" [label="has"];
-  "core::docs::conflicts::Cmd" -> "core::docs::conflicts::Side" [label="has"];
   "core::docs::conflicts::Cmd" -> "core::shared::agent::api::Api" [label="has"];
+  "core::docs::conflicts::Cmd" -> "core::shared::backup::Side" [label="has"];
   "core::docs::conflicts::Cmd" -> "core::shared::base_hash::BaseHash" [label="has"];
   "core::docs::conflicts::Waiting" -> "core::docs::conflicts::explain::Explain" [label="has"];
   "core::docs::conflicts::Waiting" -> "core::docs::conflicts::text::Lost" [label="has"];
-  "core::docs::conflicts::Waiting" -> "core::docs::conflicts::Side" [label="has"];
-  "core::docs::conflicts::Waiting" -> "core::docs::conflicts::Versions" [label="has"];
+  "core::docs::conflicts::Waiting" -> "core::shared::backup::Side" [label="has"];
+  "core::docs::conflicts::Waiting" -> "core::shared::backup::Versions" [label="has"];
   "core::docs::conflicts::Waiting" -> "core::shared::base_hash::BaseHash" [label="has"];
   "core::docs::conflicts::Conflicts" -> "core::docs::conflicts::explain::fn" [label="uses"];
   "core::docs::conflicts::Conflicts" -> "core::docs::conflicts::explain::Light" [label="has"];
@@ -9583,11 +9585,6 @@ digraph app {
   "core::docs::conflicts::Conflicts" -> "core::docs::conflicts::view::View" [label="uses"];
   "core::docs::conflicts::Conflicts" -> "core::docs::conflicts::view::Window" [label="reads"];
   "core::docs::conflicts::Conflicts" -> "core::docs::conflicts::view::fn" [label="uses"];
-  "core::docs::conflicts::Conflicts" -> "core::docs::conflicts::Side" [label="uses"];
-  "core::docs::conflicts::Conflicts" -> "core::docs::conflicts::Version" [label="reads"];
-  "core::docs::conflicts::Conflicts" -> "core::docs::conflicts::Versions" [label="reads"];
-  "core::docs::conflicts::Conflicts" -> "core::docs::conflicts::Versions" [label="uses"];
-  "core::docs::conflicts::Conflicts" -> "core::docs::conflicts::Found" [label="uses"];
   "core::docs::conflicts::Conflicts" -> "core::docs::conflicts::Cmd" [label="uses"];
   "core::docs::conflicts::Conflicts" -> "core::docs::conflicts::Waiting" [label="has"];
   "core::docs::conflicts::Conflicts" -> "core::docs::conflicts::Waiting" [label="reads"];
@@ -9595,18 +9592,23 @@ digraph app {
   "core::docs::conflicts::Conflicts" -> "core::docs::conflicts::Msg" [label="uses"];
   "core::docs::conflicts::Conflicts" -> "core::docs::conflicts::News" [label="uses"];
   "core::docs::conflicts::Conflicts" -> "core::docs::conflicts::Out" [label="uses"];
+  "core::docs::conflicts::Conflicts" -> "core::shared::backup::Side" [label="uses"];
+  "core::docs::conflicts::Conflicts" -> "core::shared::backup::Version" [label="reads"];
+  "core::docs::conflicts::Conflicts" -> "core::shared::backup::Versions" [label="reads"];
+  "core::docs::conflicts::Conflicts" -> "core::shared::backup::Versions" [label="uses"];
+  "core::docs::conflicts::Conflicts" -> "core::shared::backup::Found" [label="uses"];
   "core::docs::conflicts::Conflicts" -> "core::shared::base_hash::BaseHash" [label="uses"];
   "core::docs::conflicts::Conflicts" -> "core::shared::disk::Stamp" [label="has"];
   "core::docs::conflicts::Conflicts" -> "core::shared::disk::Stamp" [label="uses"];
   "core::docs::conflicts::Msg" -> "core::docs::conflicts::explain::Light" [label="has"];
-  "core::docs::conflicts::Msg" -> "core::docs::conflicts::Side" [label="has"];
-  "core::docs::conflicts::Msg" -> "core::docs::conflicts::Versions" [label="has"];
   "core::docs::conflicts::Msg" -> "core::docs::conflicts::News" [label="has"];
+  "core::docs::conflicts::Msg" -> "core::shared::backup::Side" [label="has"];
+  "core::docs::conflicts::Msg" -> "core::shared::backup::Versions" [label="has"];
   "core::docs::conflicts::Msg" -> "core::shared::disk::Stamp" [label="has"];
-  "core::docs::conflicts::News" -> "core::docs::conflicts::Found" [label="has"];
-  "core::docs::conflicts::Out" -> "core::docs::conflicts::Side" [label="has"];
-  "core::docs::conflicts::Out" -> "core::docs::conflicts::Versions" [label="has"];
+  "core::docs::conflicts::News" -> "core::shared::backup::Found" [label="has"];
   "core::docs::conflicts::Out" -> "core::docs::conflicts::Cmd" [label="has"];
+  "core::docs::conflicts::Out" -> "core::shared::backup::Side" [label="has"];
+  "core::docs::conflicts::Out" -> "core::shared::backup::Versions" [label="has"];
   "core::docs::editor::edits::fn" -> "core::docs::editor::Out" [label="uses"];
   "core::docs::editor::edits::fn" -> "text::edit::fn" [label="uses"];
   "core::docs::editor::edits::fn" -> "text::editor::Editor" [label="reads"];
@@ -9665,16 +9667,16 @@ digraph app {
   "core::docs::editor::writer::pass::Seen" -> "core::docs::editor::geometry::Document" [label="uses"];
   "core::docs::editor::writer::pass::Seen" -> "core::docs::editor::kinds::Mode" [label="uses"];
   "core::docs::editor::writer::pass::Seen" -> "core::docs::editor::kinds::Say" [label="uses"];
-  "core::docs::editor::writer::pass::Seen" -> "core::docs::editor::writer::pass::Pass" [label="has"];
-  "core::docs::editor::writer::pass::Seen" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::docs::editor::writer::pass::Seen" -> "core::docs::editor::reader::Reader" [label="uses"];
   "core::docs::editor::writer::pass::Seen" -> "core::docs::editor::writer::Draft" [label="reads"];
   "core::docs::editor::writer::pass::Seen" -> "core::docs::editor::writer::Draft" [label="uses"];
   "core::docs::editor::writer::pass::Seen" -> "core::docs::editor::writer::Writer" [label="has"];
   "core::docs::editor::writer::pass::Seen" -> "core::docs::editor::writer::Writer" [label="reads"];
+  "core::docs::editor::writer::pass::Seen" -> "core::shared::read_place::Pass" [label="has"];
+  "core::docs::editor::writer::pass::Seen" -> "core::shared::read_place::Pass" [label="uses"];
   "core::docs::editor::writer::pass::Seen" -> "text::editor::Editor" [label="uses"];
   "core::docs::editor::read::Msg" -> "core::docs::editor::read::plain::PlainMsg" [label="uses"];
-  "core::docs::editor::read::Msg" -> "core::docs::editor::reader_place::TextPlace" [label="has"];
+  "core::docs::editor::read::Msg" -> "core::shared::read_place::TextPlace" [label="has"];
   "core::docs::editor::read::fn" -> "core::docs::editor::geometry::Geometry" [label="reads"];
   "core::docs::editor::read::fn" -> "core::docs::editor::geometry::Geometry" [label="uses"];
   "core::docs::editor::read::fn" -> "core::docs::editor::geometry::column::lines::Texts" [label="uses"];
@@ -9687,10 +9689,10 @@ digraph app {
   "core::docs::editor::reader::Reader" -> "core::docs::editor::geometry::column::lines::Texts" [label="uses"];
   "core::docs::editor::reader::Reader" -> "core::docs::editor::geometry::column::lines::Flags" [label="uses"];
   "core::docs::editor::reader::Reader" -> "core::docs::editor::reader::fn" [label="uses"];
-  "core::docs::editor::reader::Reader" -> "core::docs::editor::reader_place::TextPlace" [label="has"];
-  "core::docs::editor::reader::Reader" -> "core::docs::editor::reader_place::TextPlace" [label="uses"];
   "core::docs::editor::reader::Reader" -> "core::docs::editor::reader_place::fn" [label="uses"];
   "core::docs::editor::reader::Reader" -> "core::docs::editor::reader::select::fn" [label="uses"];
+  "core::docs::editor::reader::Reader" -> "core::shared::read_place::TextPlace" [label="has"];
+  "core::docs::editor::reader::Reader" -> "core::shared::read_place::TextPlace" [label="uses"];
   "core::docs::editor::reader::Reader" -> "core::shared::fn" [label="uses"];
   "core::docs::editor::reader::Reader" -> "text::boxtable::fn" [label="uses"];
   "core::docs::editor::reader::Reader" -> "text::boxtable::Range" [label="uses"];
@@ -9703,7 +9705,6 @@ digraph app {
   "core::docs::editor::step::fn" -> "core::docs::editor::edits::fn" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::float::Float" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::kinds::Mode" [label="uses"];
-  "core::docs::editor::step::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::read::fn" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::writer::Writer" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::Msg" [label="uses"];
@@ -9711,6 +9712,7 @@ digraph app {
   "core::docs::editor::step::fn" -> "core::docs::editor::Cmd" [label="uses"];
   "core::docs::editor::step::fn" -> "core::docs::editor::Out" [label="uses"];
   "core::docs::editor::step::fn" -> "core::shared::doc_facts::Save" [label="reads"];
+  "core::docs::editor::step::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::docs::editor::step::fn" -> "core::shared::AfterWrite" [label="uses"];
   "core::docs::editor::step::fn" -> "core::shared::At" [label="reads"];
   "core::docs::editor::step::fn" -> "core::shared::At" [label="uses"];
@@ -9802,7 +9804,6 @@ digraph app {
   "core::docs::editor::writer::Writer" -> "core::docs::editor::kinds::Mode" [label="uses"];
   "core::docs::editor::writer::Writer" -> "core::docs::editor::kinds::Say" [label="has"];
   "core::docs::editor::writer::Writer" -> "core::docs::editor::kinds::Say" [label="uses"];
-  "core::docs::editor::writer::Writer" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::docs::editor::writer::Writer" -> "core::docs::editor::writer::pass::Seen" [label="reads"];
   "core::docs::editor::writer::Writer" -> "core::docs::editor::writer::pass::Seen" [label="uses"];
   "core::docs::editor::writer::Writer" -> "core::docs::editor::read::Msg" [label="uses"];
@@ -9838,6 +9839,7 @@ digraph app {
   "core::docs::editor::writer::Writer" -> "core::shared::latest::Ticket" [label="uses"];
   "core::docs::editor::writer::Writer" -> "core::shared::latest::Latest" [label="reads"];
   "core::docs::editor::writer::Writer" -> "core::shared::paint::fn" [label="uses"];
+  "core::docs::editor::writer::Writer" -> "core::shared::read_place::Pass" [label="uses"];
   "core::docs::editor::writer::Writer" -> "core::shared::read_rows::RowsOf" [label="uses"];
   "core::docs::editor::writer::Writer" -> "core::shared::row_span::RowSpan" [label="uses"];
   "core::docs::editor::writer::Writer" -> "core::shared::row_span::fn" [label="uses"];
@@ -9860,8 +9862,8 @@ digraph app {
   "core::docs::editor::writer::place_facts::fn" -> "core::docs::editor::geometry::column::Column" [label="reads"];
   "core::docs::editor::writer::place_facts::fn" -> "core::docs::editor::geometry::map::fn" [label="uses"];
   "core::docs::editor::writer::place_facts::fn" -> "core::docs::editor::read::Msg" [label="uses"];
-  "core::docs::editor::writer::place_facts::fn" -> "core::docs::editor::reader_place::TextPlace" [label="reads"];
-  "core::docs::editor::writer::place_facts::fn" -> "core::docs::editor::reader_place::TextPlace" [label="uses"];
+  "core::docs::editor::writer::place_facts::fn" -> "core::shared::read_place::TextPlace" [label="reads"];
+  "core::docs::editor::writer::place_facts::fn" -> "core::shared::read_place::TextPlace" [label="uses"];
   "core::docs::editor::Msg" -> "core::docs::editor::geometry::Change" [label="has"];
   "core::docs::editor::Msg" -> "core::docs::editor::geometry::notes::Comments" [label="has"];
   "core::docs::editor::Msg" -> "core::docs::editor::kinds::Mode" [label="has"];
@@ -10006,34 +10008,14 @@ digraph app {
   "core::docs::large::answer::fn" -> "text::windows::Read" [label="reads"];
   "core::docs::large::answer::fn" -> "text::windows::Read" [label="uses"];
   "core::docs::large::answer::fn" -> "text::windows::Windows" [label="uses"];
-  "core::docs::large::draft::Saved" -> "core::docs::large::draft::Written" [label="has"];
-  "core::docs::large::draft::Saved" -> "core::shared::large_doc::Waiting" [label="has"];
-  "core::docs::large::draft::Written" -> "core::docs::large::Stamp" [label="reads"];
-  "core::docs::large::draft::Written" -> "core::docs::large::Scan" [label="reads"];
-  "core::docs::large::draft::Written" -> "core::docs::large::Scan" [label="uses"];
-  "core::docs::large::draft::Written" -> "text::windows::index::LineIndex" [label="reads"];
-  "core::docs::large::draft::Base" -> "core::docs::large::Stamp" [label="has"];
-  "core::docs::large::draft::Base" -> "core::docs::large::Stamp" [label="uses"];
-  "core::docs::large::draft::Draft" -> "core::docs::large::draft::Base" [label="has"];
-  "core::docs::large::draft::Draft" -> "core::docs::large::draft::Base" [label="reads"];
-  "core::docs::large::draft::Draft" -> "core::docs::large::draft::Base" [label="uses"];
-  "core::docs::large::draft::Draft" -> "core::docs::large::Stamp" [label="reads"];
-  "core::docs::large::draft::Draft" -> "core::docs::large::Scan" [label="reads"];
-  "core::docs::large::draft::Draft" -> "core::docs::large::Scan" [label="uses"];
-  "core::docs::large::draft::Draft" -> "text::windows::edits::Edits" [label="has"];
-  "core::docs::large::draft::Draft" -> "text::windows::edits::Edits" [label="reads"];
-  "core::docs::large::draft::Draft" -> "text::windows::edits::Edits" [label="uses"];
-  "core::docs::large::draft::Draft" -> "text::windows::index::LineIndex" [label="reads"];
   "core::docs::large::editing::fn" -> "core::docs::large::write::Op" [label="uses"];
   "core::docs::large::editing::fn" -> "core::shared::large_doc::Edit" [label="uses"];
   "core::docs::large::editing::fn" -> "text::windows::edits::Piece" [label="uses"];
   "core::docs::large::editing::fn" -> "text::windows::edits::Edits" [label="uses"];
-  "core::docs::large::owner::Scanned" -> "core::docs::large::Stamp" [label="has"];
+  "core::docs::large::owner::Scanned" -> "core::shared::large_read::Stamp" [label="has"];
   "core::docs::large::owner::Scanned" -> "text::windows::Windows" [label="has"];
   "core::docs::large::owner::fn" -> "core::shared::large_doc::Part" [label="uses"];
   "core::docs::large::owner::Large" -> "core::docs::large::answer::fn" [label="uses"];
-  "core::docs::large::owner::Large" -> "core::docs::large::draft::Saved" [label="uses"];
-  "core::docs::large::owner::Large" -> "core::docs::large::draft::Written" [label="reads"];
   "core::docs::large::owner::Large" -> "core::docs::large::editing::fn" [label="uses"];
   "core::docs::large::owner::Large" -> "core::docs::large::owner::Scanned" [label="has"];
   "core::docs::large::owner::Large" -> "core::docs::large::owner::Scanned" [label="reads"];
@@ -10044,16 +10026,18 @@ digraph app {
   "core::docs::large::owner::Large" -> "core::docs::large::write::Writing" [label="has"];
   "core::docs::large::owner::Large" -> "core::docs::large::write::Writing" [label="uses"];
   "core::docs::large::owner::Large" -> "core::docs::large::fn" [label="uses"];
-  "core::docs::large::owner::Large" -> "core::docs::large::Scan" [label="uses"];
-  "core::docs::large::owner::Large" -> "core::docs::large::Check" [label="uses"];
-  "core::docs::large::owner::Large" -> "core::docs::large::Failure" [label="uses"];
-  "core::docs::large::owner::Large" -> "core::docs::large::Cmd" [label="uses"];
-  "core::docs::large::owner::Large" -> "core::docs::large::News" [label="uses"];
   "core::docs::large::owner::Large" -> "core::docs::large::Out" [label="uses"];
   "core::docs::large::owner::Large" -> "core::shared::large_doc::Edit" [label="uses"];
   "core::docs::large::owner::Large" -> "core::shared::large_doc::Part" [label="has"];
   "core::docs::large::owner::Large" -> "core::shared::large_doc::Part" [label="uses"];
+  "core::docs::large::owner::Large" -> "core::shared::large_draft::Saved" [label="uses"];
+  "core::docs::large::owner::Large" -> "core::shared::large_draft::Written" [label="reads"];
   "core::docs::large::owner::Large" -> "core::shared::large_draw::Row" [label="uses"];
+  "core::docs::large::owner::Large" -> "core::shared::large_read::Scan" [label="uses"];
+  "core::docs::large::owner::Large" -> "core::shared::large_read::Check" [label="uses"];
+  "core::docs::large::owner::Large" -> "core::shared::large_read::Failure" [label="uses"];
+  "core::docs::large::owner::Large" -> "core::shared::large_read::Cmd" [label="uses"];
+  "core::docs::large::owner::Large" -> "core::shared::large_read::News" [label="uses"];
   "core::docs::large::owner::Large" -> "core::shared::latest::Ticket" [label="uses"];
   "core::docs::large::owner::Large" -> "core::shared::latest::Latest" [label="has"];
   "core::docs::large::owner::Large" -> "core::shared::latest::Latest" [label="reads"];
@@ -10069,12 +10053,11 @@ digraph app {
   "core::docs::large::owner::Large" -> "text::windows::Refused" [label="uses"];
   "core::docs::large::owner::Large" -> "text::windows::Windows" [label="reads"];
   "core::docs::large::owner::Large" -> "text::windows::Windows" [label="uses"];
-  "core::docs::large::owner_save::Told" -> "core::docs::large::draft::Written" [label="has"];
-  "core::docs::large::registry::Msg" -> "core::docs::large::News" [label="has"];
+  "core::docs::large::owner_save::Told" -> "core::shared::large_draft::Written" [label="has"];
   "core::docs::large::registry::Msg" -> "core::shared::large_doc::Move" [label="has"];
   "core::docs::large::registry::Msg" -> "core::shared::large_doc::Step" [label="has"];
+  "core::docs::large::registry::Msg" -> "core::shared::large_read::News" [label="has"];
   "core::docs::large::registry::Msg" -> "text::windows::Shape" [label="has"];
-  "core::docs::large::registry::LargeDocs" -> "core::docs::large::draft::Saved" [label="uses"];
   "core::docs::large::registry::LargeDocs" -> "core::docs::large::draw::fn" [label="uses"];
   "core::docs::large::registry::LargeDocs" -> "core::docs::large::editing::fn" [label="uses"];
   "core::docs::large::registry::LargeDocs" -> "core::docs::large::owner::Large" [label="has"];
@@ -10084,28 +10067,25 @@ digraph app {
   "core::docs::large::registry::LargeDocs" -> "core::docs::large::view::View" [label="has"];
   "core::docs::large::registry::LargeDocs" -> "core::docs::large::view::View" [label="uses"];
   "core::docs::large::registry::LargeDocs" -> "core::docs::large::write::Writing" [label="uses"];
-  "core::docs::large::registry::LargeDocs" -> "core::docs::large::News" [label="uses"];
   "core::docs::large::registry::LargeDocs" -> "core::docs::large::Out" [label="uses"];
   "core::docs::large::registry::LargeDocs" -> "core::shared::large_doc::Move" [label="uses"];
   "core::docs::large::registry::LargeDocs" -> "core::shared::large_doc::Step" [label="uses"];
   "core::docs::large::registry::LargeDocs" -> "core::shared::large_doc::Waiting" [label="reads"];
+  "core::docs::large::registry::LargeDocs" -> "core::shared::large_draft::Saved" [label="uses"];
   "core::docs::large::registry::LargeDocs" -> "core::shared::large_draw::Row" [label="uses"];
   "core::docs::large::registry::LargeDocs" -> "core::shared::large_draw::Draw" [label="uses"];
+  "core::docs::large::registry::LargeDocs" -> "core::shared::large_read::News" [label="uses"];
   "core::docs::large::registry::LargeDocs" -> "text::windows::fn" [label="uses"];
   "core::docs::large::registry::LargeDocs" -> "text::windows::Shape" [label="uses"];
-  "core::docs::large::steps::fn" -> "core::docs::large::draft::Saved" [label="uses"];
   "core::docs::large::steps::fn" -> "core::docs::large::editing::fn" [label="uses"];
   "core::docs::large::steps::fn" -> "core::docs::large::owner::Large" [label="reads"];
   "core::docs::large::steps::fn" -> "core::docs::large::owner::Large" [label="uses"];
   "core::docs::large::steps::fn" -> "core::docs::large::write::Writing" [label="uses"];
-  "core::docs::large::steps::fn" -> "core::docs::large::News" [label="uses"];
   "core::docs::large::steps::fn" -> "core::docs::large::Out" [label="uses"];
+  "core::docs::large::steps::fn" -> "core::shared::large_draft::Saved" [label="uses"];
+  "core::docs::large::steps::fn" -> "core::shared::large_read::News" [label="uses"];
   "core::docs::large::view::View" -> "core::shared::large_doc::Move" [label="uses"];
   "core::docs::large::view::View" -> "core::shared::fn" [label="uses"];
-  "core::docs::large::write::Writing" -> "core::docs::large::draft::Written" [label="has"];
-  "core::docs::large::write::Writing" -> "core::docs::large::draft::Draft" [label="has"];
-  "core::docs::large::write::Writing" -> "core::docs::large::draft::Draft" [label="reads"];
-  "core::docs::large::write::Writing" -> "core::docs::large::draft::Draft" [label="uses"];
   "core::docs::large::write::Writing" -> "core::docs::large::owner_save::Told" [label="uses"];
   "core::docs::large::write::Writing" -> "core::docs::large::write::Op" [label="has"];
   "core::docs::large::write::Writing" -> "core::docs::large::write::Op" [label="reads"];
@@ -10113,35 +10093,21 @@ digraph app {
   "core::docs::large::write::Writing" -> "core::docs::large::write::Saving" [label="has"];
   "core::docs::large::write::Writing" -> "core::docs::large::write::Saving" [label="uses"];
   "core::docs::large::write::Writing" -> "core::docs::large::write::fn" [label="uses"];
-  "core::docs::large::write::Writing" -> "core::docs::large::Scan" [label="uses"];
+  "core::docs::large::write::Writing" -> "core::shared::large_draft::Written" [label="has"];
+  "core::docs::large::write::Writing" -> "core::shared::large_draft::Draft" [label="has"];
+  "core::docs::large::write::Writing" -> "core::shared::large_draft::Draft" [label="reads"];
+  "core::docs::large::write::Writing" -> "core::shared::large_draft::Draft" [label="uses"];
+  "core::docs::large::write::Writing" -> "core::shared::large_read::Scan" [label="uses"];
   "core::docs::large::write::Writing" -> "core::shared::latest::Ticket" [label="uses"];
   "core::docs::large::write::Writing" -> "core::shared::latest::Latest" [label="has"];
   "core::docs::large::write::Writing" -> "core::shared::latest::Latest" [label="reads"];
   "core::docs::large::write::Writing" -> "core::shared::latest::Latest" [label="uses"];
   "core::docs::large::write::Writing" -> "text::windows::edits::Edits" [label="reads"];
   "core::docs::large::write::fn" -> "core::docs::large::write::Op" [label="uses"];
-  "core::docs::large::Scan" -> "core::docs::large::Stamp" [label="has"];
-  "core::docs::large::Scan" -> "text::windows::index::LineIndex" [label="has"];
-  "core::docs::large::Check" -> "core::docs::large::Stamp" [label="has"];
-  "core::docs::large::Failure" -> "core::docs::large::fn" [label="uses"];
-  "core::docs::large::Cmd" -> "core::docs::large::draft::Draft" [label="has"];
-  "core::docs::large::Cmd" -> "core::docs::large::Scan" [label="has"];
-  "core::docs::large::Cmd" -> "core::docs::large::Check" [label="has"];
-  "core::docs::large::Cmd" -> "core::docs::large::Failure" [label="uses"];
-  "core::docs::large::Cmd" -> "core::docs::large::News" [label="uses"];
-  "core::docs::large::Cmd" -> "core::shared::large_doc::Part" [label="has"];
-  "core::docs::large::Cmd" -> "core::shared::latest::Ticket" [label="has"];
-  "core::docs::large::Cmd" -> "text::windows::Read" [label="has"];
-  "core::docs::large::News" -> "core::docs::large::draft::Saved" [label="has"];
-  "core::docs::large::News" -> "core::docs::large::Scan" [label="has"];
-  "core::docs::large::News" -> "core::docs::large::Failure" [label="has"];
-  "core::docs::large::News" -> "core::shared::large_doc::Part" [label="has"];
-  "core::docs::large::News" -> "core::shared::latest::Ticket" [label="has"];
-  "core::docs::large::News" -> "text::windows::Read" [label="has"];
-  "core::docs::large::Out" -> "core::docs::large::Cmd" [label="has"];
   "core::docs::large::Out" -> "core::shared::large_doc::Part" [label="has"];
   "core::docs::large::Out" -> "core::shared::large_doc::Part" [label="uses"];
   "core::docs::large::Out" -> "core::shared::large_doc::Waiting" [label="has"];
+  "core::docs::large::Out" -> "core::shared::large_read::Cmd" [label="has"];
   "core::docs::large::Out" -> "core::shared::latest::Ticket" [label="has"];
   "core::docs::large::Out" -> "core::shared::latest::Ticket" [label="uses"];
   "core::docs::library::disk::Watch" -> "core::shared::disk::Stamp" [label="uses"];
@@ -10379,7 +10345,6 @@ digraph app {
   "core::docs::Docs" -> "core::docs::conflicts::Msg" [label="uses"];
   "core::docs::Docs" -> "core::docs::conflicts::Out" [label="uses"];
   "core::docs::Docs" -> "core::docs::editor::kinds::Say" [label="uses"];
-  "core::docs::Docs" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::docs::Docs" -> "core::docs::editor::read::Msg" [label="uses"];
   "core::docs::Docs" -> "core::docs::editor::read::fn" [label="uses"];
   "core::docs::Docs" -> "core::docs::editor::step::fn" [label="uses"];
@@ -10460,6 +10425,7 @@ digraph app {
   "core::docs::Docs" -> "core::shared::latest::Ticket" [label="uses"];
   "core::docs::Docs" -> "core::shared::note::sums::Facts" [label="uses"];
   "core::docs::Docs" -> "core::shared::own_text::OwnText" [label="uses"];
+  "core::docs::Docs" -> "core::shared::read_place::Pass" [label="uses"];
   "core::docs::Docs" -> "core::shared::row_span::WrittenRows" [label="uses"];
   "core::docs::Docs" -> "core::shared::state::LastDoc" [label="uses"];
   "core::docs::Docs" -> "core::shared::theme::Theme" [label="uses"];
@@ -10511,8 +10477,6 @@ digraph app {
   "core::docs::msg::News" -> "core::docs::editor::News" [label="uses"];
   "core::docs::msg::News" -> "core::docs::find::msg::News" [label="has"];
   "core::docs::msg::News" -> "core::docs::find::msg::News" [label="uses"];
-  "core::docs::msg::News" -> "core::docs::large::News" [label="has"];
-  "core::docs::msg::News" -> "core::docs::large::News" [label="uses"];
   "core::docs::msg::News" -> "core::docs::library::msg::News" [label="has"];
   "core::docs::msg::News" -> "core::docs::library::msg::News" [label="uses"];
   "core::docs::msg::News" -> "core::docs::plain::PlainMsg" [label="has"];
@@ -10525,6 +10489,8 @@ digraph app {
   "core::docs::msg::News" -> "core::docs::work::msg::News" [label="uses"];
   "core::docs::msg::News" -> "core::docs::writes::msg::News" [label="has"];
   "core::docs::msg::News" -> "core::docs::writes::msg::News" [label="uses"];
+  "core::docs::msg::News" -> "core::shared::large_read::News" [label="has"];
+  "core::docs::msg::News" -> "core::shared::large_read::News" [label="uses"];
   "core::docs::out::Out" -> "core::app::cmd::Cmd" [label="has"];
   "core::docs::out::Out" -> "core::app::task::Task" [label="has"];
   "core::docs::out::Out" -> "core::app::task::Task" [label="uses"];
@@ -11034,6 +11000,14 @@ digraph app {
   "core::shared::agent_env::AgentEnv" -> "core::shared::agent_env::Sources" [label="uses"];
   "core::shared::agent_env::AgentEnv" -> "core::shared::agent_env::RepoFile" [label="has"];
   "core::shared::agent_env::Sources" -> "core::shared::agent_env::RepoFile" [label="has"];
+  "core::shared::backup::Version" -> "core::shared::base_hash::BaseHash" [label="has"];
+  "core::shared::backup::Version" -> "core::shared::base_hash::BaseHash" [label="reads"];
+  "core::shared::backup::Version" -> "core::shared::base_hash::BaseHash" [label="uses"];
+  "core::shared::backup::Versions" -> "core::shared::backup::Side" [label="uses"];
+  "core::shared::backup::Versions" -> "core::shared::backup::Version" [label="has"];
+  "core::shared::backup::Versions" -> "core::shared::backup::Version" [label="uses"];
+  "core::shared::backup::Found" -> "core::shared::backup::Side" [label="has"];
+  "core::shared::backup::Found" -> "core::shared::backup::Versions" [label="has"];
   "core::shared::base_hash::BaseHash" -> "core::shared::base_hash::fn" [label="uses"];
   "core::shared::base_hash::BaseHash" -> "text::shared::Shared" [label="has"];
   "core::shared::base_hash::BaseHash" -> "text::shared::Shared" [label="reads"];
@@ -11144,7 +11118,43 @@ digraph app {
   "core::shared::large_doc::Part" -> "text::windows::Kind" [label="uses"];
   "core::shared::large_doc::Waiting" -> "core::shared::large_doc::Sized" [label="has"];
   "core::shared::large_doc::Sized" -> "core::shared::base_hash::BaseHash" [label="has"];
+  "core::shared::large_draft::Saved" -> "core::shared::large_doc::Waiting" [label="has"];
+  "core::shared::large_draft::Saved" -> "core::shared::large_draft::Written" [label="has"];
+  "core::shared::large_draft::Written" -> "core::shared::large_read::Stamp" [label="reads"];
+  "core::shared::large_draft::Written" -> "core::shared::large_read::Scan" [label="reads"];
+  "core::shared::large_draft::Written" -> "core::shared::large_read::Scan" [label="uses"];
+  "core::shared::large_draft::Written" -> "text::windows::index::LineIndex" [label="reads"];
+  "core::shared::large_draft::Base" -> "core::shared::large_read::Stamp" [label="has"];
+  "core::shared::large_draft::Base" -> "core::shared::large_read::Stamp" [label="uses"];
+  "core::shared::large_draft::Draft" -> "core::shared::large_draft::Base" [label="has"];
+  "core::shared::large_draft::Draft" -> "core::shared::large_draft::Base" [label="reads"];
+  "core::shared::large_draft::Draft" -> "core::shared::large_draft::Base" [label="uses"];
+  "core::shared::large_draft::Draft" -> "core::shared::large_read::Stamp" [label="reads"];
+  "core::shared::large_draft::Draft" -> "core::shared::large_read::Scan" [label="reads"];
+  "core::shared::large_draft::Draft" -> "core::shared::large_read::Scan" [label="uses"];
+  "core::shared::large_draft::Draft" -> "text::windows::edits::Edits" [label="has"];
+  "core::shared::large_draft::Draft" -> "text::windows::edits::Edits" [label="reads"];
+  "core::shared::large_draft::Draft" -> "text::windows::edits::Edits" [label="uses"];
+  "core::shared::large_draft::Draft" -> "text::windows::index::LineIndex" [label="reads"];
   "core::shared::large_draw::Draw" -> "core::shared::large_draw::Row" [label="has"];
+  "core::shared::large_read::Scan" -> "core::shared::large_read::Stamp" [label="has"];
+  "core::shared::large_read::Scan" -> "text::windows::index::LineIndex" [label="has"];
+  "core::shared::large_read::Check" -> "core::shared::large_read::Stamp" [label="has"];
+  "core::shared::large_read::Failure" -> "core::shared::large_read::fn" [label="uses"];
+  "core::shared::large_read::Cmd" -> "core::shared::large_doc::Part" [label="has"];
+  "core::shared::large_read::Cmd" -> "core::shared::large_draft::Draft" [label="has"];
+  "core::shared::large_read::Cmd" -> "core::shared::large_read::Scan" [label="has"];
+  "core::shared::large_read::Cmd" -> "core::shared::large_read::Check" [label="has"];
+  "core::shared::large_read::Cmd" -> "core::shared::large_read::Failure" [label="uses"];
+  "core::shared::large_read::Cmd" -> "core::shared::large_read::News" [label="uses"];
+  "core::shared::large_read::Cmd" -> "core::shared::latest::Ticket" [label="has"];
+  "core::shared::large_read::Cmd" -> "text::windows::Read" [label="has"];
+  "core::shared::large_read::News" -> "core::shared::large_doc::Part" [label="has"];
+  "core::shared::large_read::News" -> "core::shared::large_draft::Saved" [label="has"];
+  "core::shared::large_read::News" -> "core::shared::large_read::Scan" [label="has"];
+  "core::shared::large_read::News" -> "core::shared::large_read::Failure" [label="has"];
+  "core::shared::large_read::News" -> "core::shared::latest::Ticket" [label="has"];
+  "core::shared::large_read::News" -> "text::windows::Read" [label="has"];
   "core::shared::latest::Latest" -> "core::shared::latest::Ticket" [label="has"];
   "core::shared::latest::Latest" -> "core::shared::latest::Ticket" [label="uses"];
   "core::shared::lsp::choice::Listed" -> "core::shared::lsp::choice::Choice" [label="uses"];
@@ -11377,8 +11387,8 @@ digraph app {
   "core::ui::caret::fn" -> "core::app::input::fn" [label="uses"];
   "core::ui::caret::fn" -> "core::app::App" [label="uses"];
   "core::ui::caret::fn" -> "core::app::query::fn" [label="uses"];
-  "core::ui::caret::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::ui::caret::fn" -> "core::docs::Docs" [label="reads"];
+  "core::ui::caret::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::ui::caret::fn" -> "core::shared::theme::fn" [label="uses"];
   "core::ui::caret::fn" -> "core::ui::caret::Caret" [label="uses"];
   "core::ui::caret::fn" -> "keys::pane::Pane" [label="uses"];
@@ -11392,8 +11402,8 @@ digraph app {
   "core::ui::chat::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::chat::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::ui::chat::fn" -> "core::app::chat_view::transcript::Transcript" [label="reads"];
-  "core::ui::chat::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::ui::chat::fn" -> "core::shared::profile::Names" [label="reads"];
+  "core::ui::chat::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::ui::chat::fn" -> "core::shared::session::fn" [label="uses"];
   "core::ui::chat::fn" -> "core::shared::state::State" [label="reads"];
   "core::ui::chat::fn" -> "core::shared::theme::Theme" [label="reads"];
@@ -11461,8 +11471,8 @@ digraph app {
   "core::ui::chip_view::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::chip_view::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::ui::chip_view::fn" -> "core::app::chip_keys::tools::fn" [label="uses"];
-  "core::ui::chip_view::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::ui::chip_view::fn" -> "core::shared::chip_text::fn" [label="uses"];
+  "core::ui::chip_view::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::ui::chip_view::fn" -> "core::shared::theme::Theme" [label="reads"];
   "core::ui::chip_view::fn" -> "core::shared::theme::Theme" [label="uses"];
   "core::ui::chip_view::fn" -> "core::shared::theme::fn" [label="uses"];
@@ -11571,12 +11581,12 @@ digraph app {
   "core::ui::find::fn" -> "core::app::App" [label="uses"];
   "core::ui::find::fn" -> "core::app::overlays::Overlay" [label="uses"];
   "core::ui::find::fn" -> "core::app::query::fn" [label="uses"];
-  "core::ui::find::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::ui::find::fn" -> "core::docs::find::view::View" [label="reads"];
   "core::ui::find::fn" -> "core::docs::find::view::Row" [label="reads"];
   "core::ui::find::fn" -> "core::docs::find::view::Row" [label="uses"];
   "core::ui::find::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::find::fn" -> "core::shared::paint::fn" [label="uses"];
+  "core::ui::find::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::ui::find::fn" -> "core::shared::read_rows::RowsOf" [label="uses"];
   "core::ui::find::fn" -> "core::shared::read_rows::Rows" [label="reads"];
   "core::ui::find::fn" -> "core::shared::read_rows::fn" [label="uses"];
@@ -11633,8 +11643,8 @@ digraph app {
   "core::ui::float::fn" -> "core::app::App" [label="reads"];
   "core::ui::float::fn" -> "core::app::App" [label="uses"];
   "core::ui::float::fn" -> "core::app::query::fn" [label="uses"];
-  "core::ui::float::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::ui::float::fn" -> "core::docs::Docs" [label="reads"];
+  "core::ui::float::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::ui::float::fn" -> "core::shared::theme::Theme" [label="reads"];
   "core::ui::float::fn" -> "core::shared::theme::Theme" [label="uses"];
   "core::ui::float::fn" -> "core::shared::Focus" [label="uses"];
@@ -11649,11 +11659,11 @@ digraph app {
   "core::ui::float::fn" -> "text::editor::fn" [label="uses"];
   "core::ui::frame::Frame" -> "core::app::overlays::Overlay" [label="has"];
   "core::ui::frame::Frame" -> "core::app::target::Target" [label="uses"];
-  "core::ui::frame::Frame" -> "core::docs::editor::writer::pass::Pass" [label="has"];
   "core::ui::frame::Frame" -> "core::machine::codex_trust::Answer" [label="has"];
   "core::ui::frame::Frame" -> "core::machine::watch_limit::Answer" [label="has"];
   "core::ui::frame::Frame" -> "core::screen::rekey::KeyTarget" [label="has"];
   "core::ui::frame::Frame" -> "core::screen::rekey::FloatButton" [label="has"];
+  "core::ui::frame::Frame" -> "core::shared::read_place::Pass" [label="has"];
   "core::ui::frame::Frame" -> "core::shared::tree::View" [label="has"];
   "core::ui::frame::Frame" -> "core::shared::Focus" [label="has"];
   "core::ui::frame::Frame" -> "core::shared::Focus" [label="uses"];
@@ -11670,8 +11680,8 @@ digraph app {
   "core::ui::layers::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::layers::fn" -> "core::app::syntax_question::fn" [label="uses"];
   "core::ui::layers::fn" -> "core::app::undo::fn" [label="uses"];
-  "core::ui::layers::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::ui::layers::fn" -> "core::docs::Docs" [label="reads"];
+  "core::ui::layers::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::ui::layers::fn" -> "core::shared::Focus" [label="uses"];
   "core::ui::layers::fn" -> "core::ui::base_pick::fn" [label="uses"];
   "core::ui::layers::fn" -> "core::ui::chip_view::fn" [label="uses"];
@@ -11731,10 +11741,10 @@ digraph app {
   "core::ui::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::fn" -> "core::app::selection::fn" [label="uses"];
   "core::ui::fn" -> "core::app::wake::fn" [label="uses"];
-  "core::ui::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::ui::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::fn" -> "core::screen::pointer::Pointer" [label="reads"];
   "core::ui::fn" -> "core::screen::pointer::Shown" [label="reads"];
+  "core::ui::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::ui::fn" -> "core::shared::theme::Theme" [label="reads"];
   "core::ui::fn" -> "core::shared::theme::Theme" [label="uses"];
   "core::ui::fn" -> "core::shared::Focus" [label="uses"];
@@ -11791,11 +11801,11 @@ digraph app {
   "core::ui::overlays::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::overlays::fn" -> "core::app::undo::fn" [label="uses"];
   "core::ui::overlays::fn" -> "core::app::worktree::fn" [label="uses"];
-  "core::ui::overlays::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::ui::overlays::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::overlays::fn" -> "core::screen::look::Look" [label="reads"];
   "core::ui::overlays::fn" -> "core::screen::look::Shown" [label="reads"];
   "core::ui::overlays::fn" -> "core::screen::look::Fonts" [label="reads"];
+  "core::ui::overlays::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::ui::overlays::fn" -> "core::shared::theme::Theme" [label="reads"];
   "core::ui::overlays::fn" -> "core::shared::theme::Theme" [label="uses"];
   "core::ui::overlays::fn" -> "core::shared::theme::Ext" [label="reads"];
@@ -11952,9 +11962,9 @@ digraph app {
   "core::ui::screen::fn" -> "core::agent::Agent" [label="reads"];
   "core::ui::screen::fn" -> "core::app::App" [label="uses"];
   "core::ui::screen::fn" -> "core::app::query::fn" [label="uses"];
-  "core::ui::screen::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::ui::screen::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::screen::fn" -> "core::screen::side::Side" [label="uses"];
+  "core::ui::screen::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::ui::screen::fn" -> "core::shared::Focus" [label="uses"];
   "core::ui::screen::fn" -> "core::ui::layers::fn" [label="uses"];
   "core::ui::screen::fn" -> "core::ui::layout::fn" [label="uses"];
@@ -12179,8 +12189,8 @@ digraph app {
   "core::ui::write::fn" -> "core::app::fn" [label="uses"];
   "core::ui::write::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::write::fn" -> "core::app::spec::fn" [label="uses"];
-  "core::ui::write::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::ui::write::fn" -> "core::docs::Docs" [label="reads"];
+  "core::ui::write::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::ui::write::fn" -> "core::shared::row_span::fn" [label="uses"];
   "core::ui::write::fn" -> "core::shared::row_span::WrittenRows" [label="reads"];
   "core::ui::write::fn" -> "core::shared::theme::Theme" [label="reads"];
@@ -12204,8 +12214,8 @@ digraph app {
   "core::ui::write::write_shown::fn" -> "core::app::info::fn" [label="uses"];
   "core::ui::write::write_shown::fn" -> "core::app::App" [label="uses"];
   "core::ui::write::write_shown::fn" -> "core::app::query::fn" [label="uses"];
-  "core::ui::write::write_shown::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];
   "core::ui::write::write_shown::fn" -> "core::docs::Docs" [label="reads"];
+  "core::ui::write::write_shown::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::ui::write::write_shown::fn" -> "core::shared::theme::Theme" [label="reads"];
   "core::ui::write::write_shown::fn" -> "core::shared::theme::Theme" [label="uses"];
   "core::ui::write::write_shown::fn" -> "core::ui::float::fn" [label="uses"];
@@ -12762,15 +12772,15 @@ digraph app {
   "runtime::docs::large_save::fn" -> "atomic::in_place::Step" [label="uses"];
   "runtime::docs::large_save::fn" -> "atomic::in_place::fn" [label="uses"];
   "runtime::docs::large_save::fn" -> "atomic::lock::fn" [label="uses"];
-  "runtime::docs::large_save::fn" -> "core::docs::large::draft::Saved" [label="uses"];
-  "runtime::docs::large_save::fn" -> "core::docs::large::draft::Written" [label="uses"];
-  "runtime::docs::large_save::fn" -> "core::docs::large::draft::Base" [label="reads"];
-  "runtime::docs::large_save::fn" -> "core::docs::large::draft::Base" [label="uses"];
-  "runtime::docs::large_save::fn" -> "core::docs::large::draft::Draft" [label="uses"];
-  "runtime::docs::large_save::fn" -> "core::docs::large::Stamp" [label="reads"];
   "runtime::docs::large_save::fn" -> "core::shared::base_hash::BaseHash" [label="uses"];
   "runtime::docs::large_save::fn" -> "core::shared::large_doc::Waiting" [label="uses"];
   "runtime::docs::large_save::fn" -> "core::shared::large_doc::Sized" [label="uses"];
+  "runtime::docs::large_save::fn" -> "core::shared::large_draft::Saved" [label="uses"];
+  "runtime::docs::large_save::fn" -> "core::shared::large_draft::Written" [label="uses"];
+  "runtime::docs::large_save::fn" -> "core::shared::large_draft::Base" [label="reads"];
+  "runtime::docs::large_save::fn" -> "core::shared::large_draft::Base" [label="uses"];
+  "runtime::docs::large_save::fn" -> "core::shared::large_draft::Draft" [label="uses"];
+  "runtime::docs::large_save::fn" -> "core::shared::large_read::Stamp" [label="reads"];
   "runtime::docs::large_save::fn" -> "runtime::docs::perform_files::fn" [label="uses"];
   "runtime::docs::large_save::fn" -> "runtime::platform::block_sum::Sum" [label="uses"];
   "runtime::docs::large_save::fn" -> "runtime::platform::write_locked::Over" [label="uses"];
@@ -12786,15 +12796,15 @@ digraph app {
   "runtime::docs::link_resolve::fn" -> "text::link_ref::fn" [label="uses"];
   "runtime::docs::perform_backup::fn" -> "atomic::in_place::Locked" [label="uses"];
   "runtime::docs::perform_backup::fn" -> "atomic::lock::fn" [label="uses"];
-  "runtime::docs::perform_backup::fn" -> "core::docs::conflicts::Side" [label="uses"];
-  "runtime::docs::perform_backup::fn" -> "core::docs::conflicts::Version" [label="reads"];
-  "runtime::docs::perform_backup::fn" -> "core::docs::conflicts::Version" [label="uses"];
-  "runtime::docs::perform_backup::fn" -> "core::docs::conflicts::Versions" [label="reads"];
-  "runtime::docs::perform_backup::fn" -> "core::docs::conflicts::Versions" [label="uses"];
-  "runtime::docs::perform_backup::fn" -> "core::docs::conflicts::Found" [label="uses"];
   "runtime::docs::perform_backup::fn" -> "core::docs::conflicts::Cmd" [label="uses"];
   "runtime::docs::perform_backup::fn" -> "core::docs::conflicts::News" [label="uses"];
   "runtime::docs::perform_backup::fn" -> "core::docs::writes::msg::News" [label="uses"];
+  "runtime::docs::perform_backup::fn" -> "core::shared::backup::Side" [label="uses"];
+  "runtime::docs::perform_backup::fn" -> "core::shared::backup::Version" [label="reads"];
+  "runtime::docs::perform_backup::fn" -> "core::shared::backup::Version" [label="uses"];
+  "runtime::docs::perform_backup::fn" -> "core::shared::backup::Versions" [label="reads"];
+  "runtime::docs::perform_backup::fn" -> "core::shared::backup::Versions" [label="uses"];
+  "runtime::docs::perform_backup::fn" -> "core::shared::backup::Found" [label="uses"];
   "runtime::docs::perform_backup::fn" -> "core::shared::base_hash::BaseHash" [label="uses"];
   "runtime::docs::perform_backup::fn" -> "core::shared::file_op::FileOp" [label="uses"];
   "runtime::docs::perform_backup::fn" -> "core::shared::file_op::Refusal" [label="uses"];
@@ -12812,7 +12822,6 @@ digraph app {
   "runtime::docs::perform_docs::fn" -> "core::docs::editor::Cmd" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "core::docs::find::cmd::Cmd" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "core::docs::find::msg::News" [label="uses"];
-  "runtime::docs::perform_docs::fn" -> "core::docs::large::News" [label="reads"];
   "runtime::docs::perform_docs::fn" -> "core::docs::library::msg::Cmd" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "core::docs::library::msg::News" [label="reads"];
   "runtime::docs::perform_docs::fn" -> "core::docs::library::msg::News" [label="uses"];
@@ -12823,6 +12832,7 @@ digraph app {
   "runtime::docs::perform_docs::fn" -> "core::docs::tree::News" [label="reads"];
   "runtime::docs::perform_docs::fn" -> "core::docs::tree::News" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "core::docs::work::msg::News" [label="reads"];
+  "runtime::docs::perform_docs::fn" -> "core::shared::large_read::News" [label="reads"];
   "runtime::docs::perform_docs::fn" -> "docs::disk::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "docs::notes::fn" [label="uses"];
   "runtime::docs::perform_docs::fn" -> "docs::tree::fn" [label="uses"];
@@ -12893,23 +12903,23 @@ digraph app {
   "runtime::docs::perform_view::fn" -> "text::decor::run::Highlight" [label="uses"];
   "runtime::docs::perform_view::fn" -> "text::decor::run::fn" [label="uses"];
   "runtime::docs::range_read::fn" -> "core::app::msg::Msg" [label="uses"];
-  "runtime::docs::range_read::fn" -> "core::docs::large::Stamp" [label="reads"];
-  "runtime::docs::range_read::fn" -> "core::docs::large::Stamp" [label="uses"];
-  "runtime::docs::range_read::fn" -> "core::docs::large::Check" [label="reads"];
-  "runtime::docs::range_read::fn" -> "core::docs::large::Check" [label="uses"];
-  "runtime::docs::range_read::fn" -> "core::docs::large::Failure" [label="uses"];
-  "runtime::docs::range_read::fn" -> "core::docs::large::Cmd" [label="uses"];
-  "runtime::docs::range_read::fn" -> "core::docs::large::News" [label="uses"];
+  "runtime::docs::range_read::fn" -> "core::shared::large_read::Stamp" [label="reads"];
+  "runtime::docs::range_read::fn" -> "core::shared::large_read::Stamp" [label="uses"];
+  "runtime::docs::range_read::fn" -> "core::shared::large_read::Check" [label="reads"];
+  "runtime::docs::range_read::fn" -> "core::shared::large_read::Check" [label="uses"];
+  "runtime::docs::range_read::fn" -> "core::shared::large_read::Failure" [label="uses"];
+  "runtime::docs::range_read::fn" -> "core::shared::large_read::Cmd" [label="uses"];
+  "runtime::docs::range_read::fn" -> "core::shared::large_read::News" [label="uses"];
   "runtime::docs::range_read::fn" -> "runtime::docs::large_save::fn" [label="uses"];
   "runtime::docs::range_read::fn" -> "runtime::docs::range_scan::fn" [label="uses"];
   "runtime::docs::range_read::fn" -> "runtime::platform::abort::fn" [label="uses"];
   "runtime::docs::range_read::fn" -> "runtime::platform::block_sum::Sum" [label="uses"];
   "runtime::docs::range_read::fn" -> "text::windows::Read" [label="reads"];
-  "runtime::docs::range_scan::fn" -> "core::docs::large::Stamp" [label="reads"];
-  "runtime::docs::range_scan::fn" -> "core::docs::large::Stamp" [label="uses"];
-  "runtime::docs::range_scan::fn" -> "core::docs::large::Scan" [label="reads"];
-  "runtime::docs::range_scan::fn" -> "core::docs::large::Scan" [label="uses"];
-  "runtime::docs::range_scan::fn" -> "core::docs::large::Failure" [label="uses"];
+  "runtime::docs::range_scan::fn" -> "core::shared::large_read::Stamp" [label="reads"];
+  "runtime::docs::range_scan::fn" -> "core::shared::large_read::Stamp" [label="uses"];
+  "runtime::docs::range_scan::fn" -> "core::shared::large_read::Scan" [label="reads"];
+  "runtime::docs::range_scan::fn" -> "core::shared::large_read::Scan" [label="uses"];
+  "runtime::docs::range_scan::fn" -> "core::shared::large_read::Failure" [label="uses"];
   "runtime::docs::range_scan::fn" -> "runtime::docs::range_read::fn" [label="uses"];
   "runtime::docs::range_scan::fn" -> "runtime::docs::range_scan::Going" [label="reads"];
   "runtime::docs::range_scan::fn" -> "runtime::docs::range_scan::Going" [label="uses"];
@@ -12918,13 +12928,13 @@ digraph app {
   "runtime::docs::range_scan::fn" -> "runtime::platform::block_sum::Sum" [label="uses"];
   "runtime::docs::range_scan::fn" -> "text::windows::index::LineIndex" [label="reads"];
   "runtime::docs::range_scan::fn" -> "text::windows::index::LineIndex" [label="uses"];
-  "runtime::docs::range_scan::Going" -> "core::docs::large::Stamp" [label="uses"];
-  "runtime::docs::range_scan::Going" -> "core::docs::large::Scan" [label="uses"];
+  "runtime::docs::range_scan::Going" -> "core::shared::large_read::Stamp" [label="uses"];
+  "runtime::docs::range_scan::Going" -> "core::shared::large_read::Scan" [label="uses"];
   "runtime::docs::range_scan::Going" -> "runtime::platform::block_sum::Sum" [label="has"];
   "runtime::docs::range_scan::Going" -> "runtime::platform::block_sum::Sum" [label="reads"];
   "runtime::docs::range_scan::Going" -> "text::windows::index::LineIndex" [label="has"];
   "runtime::docs::range_scan::Going" -> "text::windows::index::LineIndex" [label="reads"];
-  "runtime::docs::range_scan::Found" -> "core::docs::large::Scan" [label="has"];
+  "runtime::docs::range_scan::Found" -> "core::shared::large_read::Scan" [label="has"];
   "runtime::docs::tab_whose::fn" -> "core::docs::tabs::whose::Facts" [label="uses"];
   "runtime::docs::tab_whose::fn" -> "core::docs::tabs::whose::Nested" [label="uses"];
   "runtime::docs::tab_whose::fn" -> "core::docs::tabs::whose::Files" [label="reads"];

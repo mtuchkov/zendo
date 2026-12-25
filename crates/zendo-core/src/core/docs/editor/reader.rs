@@ -5,8 +5,7 @@ use super::{Flags, Texts};
 use crate::core::shared::JUMP_LEAD;
 use crate::text::softstop::SoftStop;
 
-/// A position in the rendered rows: (row, col in chars).
-pub type Pos = (usize, usize);
+pub use crate::core::shared::read_place::Pos;
 
 #[derive(Default)]
 pub struct Reader {

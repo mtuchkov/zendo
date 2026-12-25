@@ -1,8 +1,8 @@
 use super::{Cmd, SafeCmd};
 use crate::core::agent::LogCmd;
-use crate::core::docs::large::Cmd as LargeCmd;
 use crate::core::screen::rekey::{Cmd as RekeyCmd, KeyTarget};
 use crate::core::shared::agent::api::Api;
+use crate::core::shared::large_read::Cmd as LargeCmd;
 use crate::core::shared::{Latest, Ticket};
 use crate::keys;
 use crate::keys::Pane;
@@ -75,7 +75,9 @@ fn a_command_of_a_backup_is_in_order_and_its_question_to_the_light_model_is_not(
 
 /// The scan, a read and the save of the large document 1, with the ticket `ticket`.
 fn large_asks(ticket: Ticket) -> [LargeCmd; 3] {
-    use crate::core::docs::large::{Draft, Part, Scan};
+    use crate::core::shared::large_doc::Part;
+    use crate::core::shared::large_draft::Draft;
+    use crate::core::shared::large_read::Scan;
     use crate::text::windows::{Kind, Read};
     let path = PathBuf::from("/r/big.log");
     let read = Read {
@@ -121,7 +123,7 @@ fn the_save_of_a_large_document_is_in_order_and_its_scan_and_reads_are_not() {
 #[test]
 fn a_command_of_a_large_document_names_the_task_of_its_part() {
     use crate::core::app::Task;
-    use crate::core::docs::large::Part;
+    use crate::core::shared::large_doc::Part;
     let ticket = Latest::<()>::default().start().0;
     let tasks = large_asks(ticket).map(|ask| Cmd::docs(ask).task());
     assert_eq!(

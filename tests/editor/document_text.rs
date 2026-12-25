@@ -13,6 +13,7 @@ use zendo::core::app::{Focus, Mode, Msg, fit, info, wake};
 use zendo::core::docs::editor::{Msg as EditorMsg, read};
 use zendo::core::docs::{editor, library};
 use zendo::core::screen::status;
+use zendo::core::shared::read_place;
 use zendo::core::shared::state::Recap;
 use zendo::core::shared::theme;
 use zendo::core::{app as core_app, docs, ui};
@@ -38,7 +39,7 @@ fn scroll_of(a: &Driver) -> usize {
 }
 
 fn rows(a: &Driver) -> Vec<String> {
-    common::shown(a, editor::Pass::Front).text.to_vec()
+    common::shown(a, read_place::Pass::Front).text.to_vec()
 }
 
 /// The blocks that the models rendered so far, also the live blocks of write mode: the view
@@ -156,7 +157,7 @@ async fn esc_after_an_empty_last_line_draws() {
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 80, 30);
-    let shown = common::shown(&a, editor::Pass::Front);
+    let shown = common::shown(&a, read_place::Pass::Front);
     assert_eq!(
         shown.rows.len(),
         query::docs(&a).writer().editor().lines.len(),
@@ -1112,8 +1113,8 @@ async fn the_rows_of_write_mode_are_found_with_no_render() {
     let written = |a: &Driver| {
         ui::write_plan(
             a,
-            editor::Pass::Front,
-            ui::layout(a, editor::Pass::Front)
+            read_place::Pass::Front,
+            ui::layout(a, read_place::Pass::Front)
                 .editor_area()
                 .expect("write mode shows"),
         )
@@ -1141,10 +1142,10 @@ async fn write_mode_hashes_no_line_of_the_editor_on_a_hit_or_a_move() {
     draw(&mut a, 80, 50);
     let size = query::docs(&a).writer().editor().text().len();
     let (lines, bytes) = (counts::lines_hashed(), counts::bytes_hashed());
-    let area = ui::layout(&a, editor::Pass::Front)
+    let area = ui::layout(&a, read_place::Pass::Front)
         .editor_area()
         .expect("write mode shows");
-    let _ = ui::write_plan(&a, editor::Pass::Front, area);
+    let _ = ui::write_plan(&a, read_place::Pass::Front, area);
     let small = |what: &str| {
         assert!(
             counts::bytes_hashed() - bytes < size / 8,
@@ -1593,7 +1594,7 @@ async fn a_new_width_while_a_document_loads_asks_for_a_new_wrap() {
 /// Until the answer of the new wrap comes, the cursor moves on the rows that show, of the new
 /// width `narrow`, in the document `A`.
 fn the_cursor_moves_on_the_rows_that_show(a: &mut Driver, root: &Path, narrow: usize) {
-    let shown = common::shown(a, editor::Pass::Front).text.to_vec();
+    let shown = common::shown(a, read_place::Pass::Front).text.to_vec();
     let row = query::docs(a).writer().reader().row();
     key(a, KeyCode::Down);
     assert_eq!(
@@ -1994,10 +1995,10 @@ async fn write_mode_renders_and_reads_only_the_window() {
         line.starts_with("xparagraph "),
         "the char typed at the start of a paragraph: {line}"
     );
-    let area = ui::layout(&a, editor::Pass::Front)
+    let area = ui::layout(&a, read_place::Pass::Front)
         .editor_area()
         .expect("write mode shows");
-    let plan = ui::write_plan(&a, editor::Pass::Front, area);
+    let plan = ui::write_plan(&a, read_place::Pass::Front, area);
     let y = usize::from(plan.col.y) + plan.vrow - query::docs(&a).writer().reader().scroll();
     assert!(
         screen[y].contains(&line),
@@ -2242,10 +2243,10 @@ fn whole_write(a: &Driver, width: usize) -> (Vec<String>, Vec<usize>, Vec<usize>
 /// source lines, so the rows of the screen are the ones of the whole moved by the same rows.
 fn write_screen_is_whole(a: &mut Driver, when: &str) {
     let screen = draw(a, query::screen(a).width, 50);
-    let area = ui::layout(a, editor::Pass::Front)
+    let area = ui::layout(a, read_place::Pass::Front)
         .editor_area()
         .expect("write mode shows");
-    let plan = ui::write_plan(a, editor::Pass::Front, area);
+    let plan = ui::write_plan(a, read_place::Pass::Front, area);
     let (rows, words, line_rows) = whole_write(a, usize::from(plan.col.width));
     let (head, scroll, height) = (
         plan.head,
@@ -2631,7 +2632,7 @@ fn ten_thousand_lines() -> String {
 /// The blocks of the body `body` of the open note of `a`, all rendered at the width of its read
 /// view.
 fn whole_read(a: &Driver, body: &str) -> markdown::Kept {
-    let area = ui::layout(a, editor::Pass::Front)
+    let area = ui::layout(a, read_place::Pass::Front)
         .note_area()
         .expect("the note pane");
     let width = usize::from(ui::read_area(a, area).1.width);

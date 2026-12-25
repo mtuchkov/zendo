@@ -14,9 +14,9 @@ use crate::core::app::query;
 use crate::core::app::{
     At, Outgoing, Rows, Shown, ToolUse, ViewMsg, events, fit, info, mouse, selection, step,
 };
-use crate::core::docs::editor;
 use crate::core::shared::agent as crate_agent;
 use crate::core::shared::agent::{ToolInfo, ToolState};
+use crate::core::shared::read_place;
 use crate::core::shared::session;
 use crate::core::shared::session::Fact;
 use crate::core::shared::theme;
@@ -106,7 +106,7 @@ fn compare(app: &mut App, key: &str, (w, t): (usize, &Theme), now: At, whole: bo
     let th = &query::agent(app).threads()[key];
     let (n, items) = (
         th.laid().rows(),
-        want.lines.len() - thread_after(app, editor::Pass::Front, t, w, now).len(),
+        want.lines.len() - thread_after(app, read_place::Pass::Front, t, w, now).len(),
     );
     assert_eq!(
         th.laid().work().miscounted,
@@ -176,7 +176,7 @@ proptest! {
 
 /// The width and the rows of the transcript in the chat pane.
 fn body(app: &App) -> (usize, usize) {
-    let area = ui::layout(app, editor::Pass::Front)
+    let area = ui::layout(app, read_place::Pass::Front)
         .pane(Focus::Claude)
         .expect("the chat pane");
     let body = ui::chat_places(app, area)
@@ -214,7 +214,7 @@ fn update_lays_the_window_of_the_chat_in_the_model() {
         );
         // Each item renders alone: the render of the items of the window is the end of the whole.
         let want = reference_from(&app, &t, w, at, window.start);
-        let end = want.lines.len() - thread_after(&app, editor::Pass::Front, &t, w, at).len();
+        let end = want.lines.len() - thread_after(&app, read_place::Pass::Front, &t, w, at).len();
         assert_same(
             &from_row(
                 model_window(
@@ -309,7 +309,8 @@ fn the_frame_after_an_event_lays_the_window_of_the_thread() {
             "the items of the window are laid after event {n}"
         );
         let whole = reference(&app, &t, w, at);
-        let items = whole.lines.len() - thread_after(&app, editor::Pass::Front, &t, w, at).len();
+        let items =
+            whole.lines.len() - thread_after(&app, read_place::Pass::Front, &t, w, at).len();
         assert_eq!(
             model_window(
                 Shown::new(th.laid(), &th.items, &[], Some(at)),
@@ -537,7 +538,7 @@ fn the_session_view_that_waits_shows_the_rows_of_its_items() {
     let start = core_agent::Msg::hold_start(query::state(&app).session, at.instant);
     step::run(&mut app, |a, c| events::agent_msg(a, c, start));
     assert!(
-        ui::layout(&app, editor::Pass::Front).base == ui::Base::Hold,
+        ui::layout(&app, read_place::Pass::Front).base == ui::Base::Hold,
         "the session view waits"
     );
     // Events that leave the layout as it was skip the fit: the frame lays their items.
@@ -595,7 +596,7 @@ fn the_session_view_that_waits_shows_the_status_of_the_turn() {
     step::update(&mut app, app::Msg::agent(tool), at);
     step::update(&mut app, app::Msg::Frame, at);
     assert!(
-        ui::layout(&app, editor::Pass::Front).base == ui::Base::Hold,
+        ui::layout(&app, read_place::Pass::Front).base == ui::Base::Hold,
         "the session view waits"
     );
     super::probe::draw(&mut term, &app, at);
@@ -856,13 +857,13 @@ fn the_session_view_that_waits_colors_its_code() {
     let start = core_agent::Msg::hold_start(query::state(&app).session, at.instant);
     step::run(&mut app, |a, c| events::agent_msg(a, c, start));
     assert!(
-        ui::layout(&app, editor::Pass::Front).base == ui::Base::Hold,
+        ui::layout(&app, read_place::Pass::Front).base == ui::Base::Hold,
         "the session view waits"
     );
     step::update(&mut app, app::Msg::Frame, at);
     let decor = answered(&mut app, at);
     let mut term = test_terminal(160, 48);
-    term.draw(|f| drop(ui::draw(f, &app, at, editor::Pass::Screen, &decor)))
+    term.draw(|f| drop(ui::draw(f, &app, at, read_place::Pass::Screen, &decor)))
         .expect("a draw");
     assert!(
         screen_text(&term).contains("the waiting comment 19"),

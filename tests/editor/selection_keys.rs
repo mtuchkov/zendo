@@ -7,8 +7,8 @@ use std::fs;
 use std::path::PathBuf;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode};
-use zendo::core::docs::editor;
 use zendo::core::docs::editor::read;
+use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::keys::{KeyConfig, Keymap, Pane};
 use zendo::runtime::platform::Driver;
@@ -32,7 +32,7 @@ fn writing(name: &str) -> (PathBuf, Driver) {
     let root = repo(name, &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let row = common::shown(&a, editor::Pass::Front)
+    let row = common::shown(&a, read_place::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The first"))

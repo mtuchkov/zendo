@@ -8,9 +8,10 @@ use std::time::Instant;
 use std::{env, fs};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, overlays};
+use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 
-use zendo::core::docs::{editor, find, library};
+use zendo::core::docs::{find, library};
 use zendo::core::shared::note::Note;
 use zendo::core::{app as core_app, docs, ui};
 use zendo::runtime::platform::{Driver as App, clock, perform};
@@ -409,10 +410,10 @@ async fn the_preview_shows_the_match_and_enter_opens_at_it() {
     );
     draw(&mut a, 140, 40);
     assert!(
-        common::shown(&a, editor::Pass::Front).text[query::docs(&a).writer().reader().row()]
+        common::shown(&a, read_place::Pass::Front).text[query::docs(&a).writer().reader().row()]
             .contains("coffee"),
         "the cursor on the match: {}",
-        common::shown(&a, editor::Pass::Front).text[query::docs(&a).writer().reader().row()]
+        common::shown(&a, read_place::Pass::Front).text[query::docs(&a).writer().reader().row()]
     );
     let _ = fs::remove_dir_all(&root);
 }
@@ -670,7 +671,9 @@ fn under_a_terminal(root: &Path) -> App {
     a.on_key(KeyEvent::new(KeyCode::Char('o'), KeyModifiers::CONTROL));
     draw(&mut a, 160, 40);
     assert!(
-        ui::layout(&a, editor::Pass::Front).note_area().is_none(),
+        ui::layout(&a, read_place::Pass::Front)
+            .note_area()
+            .is_none(),
         "the note pane does not show"
     );
     a
@@ -721,7 +724,9 @@ async fn an_open_under_a_full_screen_terminal_renders_a_window() {
     // The find panel takes the terminal from the full screen: the note pane shows under it.
     alt(&mut a, '/');
     draw(&mut a, 160, 40);
-    let shows = ui::layout(&a, editor::Pass::Front).note_area().is_some();
+    let shows = ui::layout(&a, read_place::Pass::Front)
+        .note_area()
+        .is_some();
     let rendered = query::docs(&a).writer().renders();
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
@@ -747,12 +752,12 @@ async fn a_new_width_under_a_full_screen_terminal_renders_a_window() {
     all[0] = (A, Box::leak(format!("# Alpha\n\n{note}").into_boxed_str()));
     let root = repo("find-resize-hidden", &all);
     let mut a = under_a_terminal(&root);
-    let wide = common::shown(&a, editor::Pass::Front).text.to_vec();
+    let wide = common::shown(&a, read_place::Pass::Front).text.to_vec();
     a.send(Msg::Resize {
         width: 44,
         height: 30,
     });
-    let narrow = common::shown(&a, editor::Pass::Front).text.to_vec();
+    let narrow = common::shown(&a, read_place::Pass::Front).text.to_vec();
     let rendered = query::docs(&a).writer().renders();
     a.stop_all();
     let _ = fs::remove_dir_all(&root);

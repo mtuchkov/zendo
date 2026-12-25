@@ -8,6 +8,7 @@ use common::waits::tick_until;
 use common::{app, ask_slow_in, draw, key, select_open_document, until};
 use ratatui::backend::TestBackend;
 use zendo::core::shared::disk::Source;
+use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 
 use std::path::{Path, PathBuf};
@@ -1044,7 +1045,7 @@ fn seen(a: &App) -> (usize, String) {
     let (scroll, row) = place(a);
     (
         row - scroll,
-        common::shown(a, editor::Pass::Front).text[row].clone(),
+        common::shown(a, read_place::Pass::Front).text[row].clone(),
     )
 }
 

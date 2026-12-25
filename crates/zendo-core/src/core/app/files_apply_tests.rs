@@ -11,6 +11,7 @@ use crate::core::docs::find::WorkerCmd;
 use crate::core::docs::{conflicts, editor, find, library, work, writes};
 use crate::core::shared::Ticket;
 use crate::core::shared::note::Note;
+use crate::core::shared::read_place;
 use crate::core::shared::state;
 use crate::core::shared::tree;
 use crate::core::times;
@@ -1606,7 +1607,15 @@ fn last_row(app: &mut App, width: u16) -> String {
     step::update(app, Msg::Resize { width, height: 30 }, at);
     let mut terminal = test_terminal(width, 30);
     terminal
-        .draw(|f| drop(ui::draw(f, app, at, editor::Pass::Screen, Decor::none())))
+        .draw(|f| {
+            drop(ui::draw(
+                f,
+                app,
+                at,
+                read_place::Pass::Screen,
+                Decor::none(),
+            ))
+        })
         .expect("a draw");
     let buffer = terminal.backend().buffer().clone();
     (0..width)
@@ -2195,8 +2204,16 @@ fn an_edit_changes_the_text_and_its_version() {
     );
     let mut term = test_terminal(100, 30);
     for _ in 0..2 {
-        term.draw(|f| drop(ui::draw(f, &app, at, editor::Pass::Screen, Decor::none())))
-            .unwrap();
+        term.draw(|f| {
+            drop(ui::draw(
+                f,
+                &app,
+                at,
+                read_place::Pass::Screen,
+                Decor::none(),
+            ))
+        })
+        .unwrap();
     }
     assert_eq!(
         (

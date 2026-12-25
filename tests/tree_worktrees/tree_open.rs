@@ -8,7 +8,8 @@ use std::time::Duration;
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Item, Mode};
 use zendo::core::docs::editor::read;
-use zendo::core::docs::{editor, tree};
+use zendo::core::docs::tree;
+use zendo::core::shared::read_place;
 use zendo::keys::KeyCode;
 use zendo::runtime::platform::Driver as App;
 
@@ -49,7 +50,7 @@ async fn file_from_the_tree_works_like_a_note() {
 /// Write mode works on the open file `DESIGN` of `root`: the typed text goes to the disk.
 fn the_user_writes_in_the_file(a: &mut App, root: &Path) {
     draw(a, 120, 30);
-    let row = common::shown(a, editor::Pass::Front)
+    let row = common::shown(a, read_place::Pass::Front)
         .text
         .iter()
         .position(|r| r.starts_with("The first"))

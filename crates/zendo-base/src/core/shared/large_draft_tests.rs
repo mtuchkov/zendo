@@ -1,6 +1,7 @@
 use std::time::{Duration, SystemTime};
 
-use super::{Draft, Scan, Stamp};
+use super::Draft;
+use crate::core::shared::large_read::{Scan, Stamp};
 use crate::text::windows::LineIndex;
 
 /// A scan of `text` with blocks of 64 bytes; the sum of a block is the sum of its bytes, which the

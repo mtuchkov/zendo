@@ -15,6 +15,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, ViewMsg, note_tabs, wake};
 use zendo::core::docs::editor;
 use zendo::core::shared::agent::Event;
+use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
 use zendo::runtime::platform::Driver as App;
@@ -81,7 +82,7 @@ fn flash(a: &App) -> String {
 
 /// The source line of the read cursor, from 1.
 fn line(a: &App) -> usize {
-    let shown = common::shown(a, editor::Pass::Front);
+    let shown = common::shown(a, read_place::Pass::Front);
     shown
         .rows
         .iter()

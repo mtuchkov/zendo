@@ -11,6 +11,7 @@ use crate::core::docs::{editor, library, work};
 use crate::core::screen::pointer;
 use crate::core::shared::FileRequest;
 use crate::core::shared::note::Note;
+use crate::core::shared::read_place;
 use crate::core::shared::state::Recap;
 use crate::core::times;
 use crate::core::{docs, ui};
@@ -140,7 +141,7 @@ pub(in crate::core) fn screen(app: &mut App, (width, height): (u16, u16)) -> Vec
 /// The head of the read view of the note that shows, as the fit of the model asks for it.
 fn head_now(app: &App) -> String {
     let note = info::note_facts(app).expect("the note");
-    let area = ui::layout(app, editor::Pass::Front)
+    let area = ui::layout(app, read_place::Pass::Front)
         .note_area()
         .expect("the note pane");
     let width = usize::from(read_area(app, area).1.width);

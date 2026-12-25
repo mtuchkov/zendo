@@ -13,9 +13,9 @@ use std::path::{Path, PathBuf};
 use zendo::core::agent::LinkNews;
 use zendo::core::app::query;
 use zendo::core::app::{At, Focus, Mode, NEW_KEY, fit, info, input, overlays};
-use zendo::core::docs::editor;
 use zendo::core::docs::editor::read;
 use zendo::core::media::music;
+use zendo::core::shared::read_place;
 use zendo::core::shared::tree;
 use zendo::core::{agent, app as core_app};
 use zendo::keys::Pane;
@@ -316,7 +316,7 @@ async fn a_save_of_the_float_leaves_the_open_document_behind() {
     a.open_file(root.join(DESIGN));
     alt(&mut a, 'n');
     assert_eq!(
-        info::scope(&a, editor::Pass::Front),
+        info::scope(&a, read_place::Pass::Front),
         NEW_KEY,
         "a new note before its first save"
     );
@@ -333,7 +333,7 @@ async fn a_save_of_the_float_leaves_the_open_document_behind() {
         "the document behind stays open"
     );
     assert_eq!(
-        info::scope(&a, editor::Pass::Front),
+        info::scope(&a, read_place::Pass::Front),
         saved.strip_prefix(&root).unwrap().to_string_lossy(),
         "the question is about the float note"
     );
@@ -1200,7 +1200,7 @@ async fn place_applies_at_close(off: Option<String>) {
         query::docs(&a).library_view().current.map(PathBuf::as_path),
         Some(root.join(NOTE).as_path())
     );
-    let line_1 = common::shown(&a, editor::Pass::Front).rows[0];
+    let line_1 = common::shown(&a, read_place::Pass::Front).rows[0];
     assert_eq!(
         (
             query::docs(&a).writer().reader().scroll(),
@@ -1473,7 +1473,7 @@ fn frame_at(app: &core_app::App, at: At) -> Buffer {
 fn model_stamp(app: &core_app::App) -> String {
     let (w, pane) = (
         query::docs(app).writer(),
-        query::docs(app).writer().seen(editor::Pass::Screen),
+        query::docs(app).writer().seen(read_place::Pass::Screen),
     );
     let float = w.float().map(|f| (f.rect, f.opened, f.error.clone()));
     let front = (
@@ -1513,7 +1513,7 @@ fn model_stamp(app: &core_app::App) -> String {
 // the scroll and the cursor that the same size gives it with no float.
 #[tokio::test]
 async fn the_fit_corrects_the_note_pane_behind_a_float() {
-    use zendo::core::docs::editor::Pass;
+    use zendo::core::shared::read_place::Pass;
     let root = repo("float-fit-behind", &files());
     let scrolled = || {
         let mut a = app(&root);

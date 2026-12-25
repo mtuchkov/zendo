@@ -255,7 +255,7 @@ pub(in crate::core) fn base_moved(app: &mut App, cmds: &mut Commands) {
 /// heads: the note on the screen, in read mode and in write mode, and the note of the preview of
 /// find, each at its width. The view takes the rows and renders none (VIEW-4, S81-121).
 pub(in crate::core) fn lay_recaps(app: &mut App, cmds: &mut Commands) {
-    use crate::core::docs::editor::Pass;
+    use crate::core::shared::read_place::Pass;
     if !app.state.show_recap {
         return;
     }

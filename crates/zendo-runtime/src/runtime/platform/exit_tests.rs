@@ -6,6 +6,7 @@ use crate::core::app::{App, Cmd, Config, Mode, Msg, fit, overlays, query, step};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg};
 use crate::core::docs::{conflicts, library, writes};
 use crate::core::screen::status;
+use crate::core::shared::backup;
 use crate::core::shared::note::Note;
 use crate::core::{app, docs};
 use crate::keys::KeyConfig;
@@ -168,7 +169,7 @@ static STOPPED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
 /// The answer of the fake disk to a look of the backups at `path` (WRITE-23, WRITE-26).
 fn looked(path: PathBuf) -> Vec<Msg> {
-    use crate::core::docs::conflicts::{Found, Version, Versions};
+    use crate::core::shared::backup::{Found, Version, Versions};
     let stopped = STOPPED.lock().unwrap().contains(&path);
     let versions = Versions {
         file: Version::Text("outside\n".into()),
@@ -2173,7 +2174,7 @@ async fn a_failed_keep_of_each_stopped_text_keeps_the_words_of_the_quit() {
         .await;
     quit(&mut app, &executor);
     assert!(!query::quit(&app));
-    let found = conflicts::Found::Failed("no room".into());
+    let found = backup::Found::Failed("no room".into());
     drop(step::update(
         &mut app,
         Msg::docs(conflicts::News::Found {

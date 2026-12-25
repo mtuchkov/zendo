@@ -14,9 +14,9 @@ use zendo::core::app::{Cmd, Focus, Msg, fit};
 use zendo::core::docs::Cmd::Work as WorkAsk;
 use zendo::core::docs::work::{Cmd as WorkCmd, Diffed, News};
 use zendo::core::docs::{PlainMsg, WorkPlain};
+use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
-use zendo::core::docs::editor;
 use zendo::core::shared::state;
 use zendo::core::shared::tree::base::AtBase;
 use zendo::core::{app as core_app, ui};
@@ -99,7 +99,7 @@ fn cells(a: &App) -> Buffer {
 
 /// The area of the delta pane.
 fn pane(a: &App) -> Rect {
-    ui::layout(a, editor::Pass::Front)
+    ui::layout(a, read_place::Pass::Front)
         .pane(Focus::Delta)
         .expect("the delta pane shows")
 }

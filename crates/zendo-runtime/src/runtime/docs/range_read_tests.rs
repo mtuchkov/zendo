@@ -1,16 +1,18 @@
 use super::{
-    Check, Failure, MAX_READ, News, Path, Range, SeekFrom, Stamp, large, perform, read_range, scan,
-    stamp,
+    Check, Failure, MAX_READ, News, Path, Range, SeekFrom, Stamp, perform, read_range, scan, stamp,
 };
 use crate::core::app::query;
 use crate::core::app::testing;
 use crate::core::app::{App, Cmd, Focus, Latest, Msg, PointerMsg, step};
 use crate::core::app::{SafeCmd, Task};
 use crate::core::docs::News as Docs;
-use crate::core::docs::large::{LargeDocs, Part, Scan};
+use crate::core::docs::large::{self, LargeDocs};
+use crate::core::docs::library;
 use crate::core::docs::{LibraryPlain, PlainMsg};
-use crate::core::docs::{editor, library};
 use crate::core::shared::FileRequest;
+use crate::core::shared::large_doc::Part;
+use crate::core::shared::large_read::Scan;
+use crate::core::shared::read_place;
 use crate::core::{docs, ui};
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 use crate::runtime::platform::clock;
@@ -459,7 +461,7 @@ fn lines_of(path: &Path, lines: Range<usize>) -> Vec<String> {
 
 /// The rows of `lines` of the document `doc` as words.
 fn rows_of(docs: &LargeDocs, doc: u64, lines: Range<usize>) -> Vec<String> {
-    use crate::core::docs::large::Row;
+    use crate::core::shared::large_draw::Row;
     let word = |row: Row| match row {
         Row::Text(text) | Row::Cut(text) => text,
         other => format!("{other:?}"),
@@ -658,7 +660,7 @@ fn screen(app: &mut App) -> Vec<String> {
                 f,
                 app,
                 clock::now(),
-                editor::Pass::Screen,
+                read_place::Pass::Screen,
                 Decor::none(),
             ))
         })

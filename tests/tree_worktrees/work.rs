@@ -1,6 +1,7 @@
 //! Visits, delta and recaps through the app, with the mock agent and no terminal.
 
 use crate::common;
+use zendo::core::shared::read_place;
 
 use common::until;
 use ratatui::backend::TestBackend;
@@ -93,9 +94,13 @@ async fn brief_open_does_not_count_but_work_does() {
     a.editor(editor::Msg::Mode(Mode::Read));
     // WORK-6: the last visit is the base after the base of the worktree.
     a.docs_msg(PlainMsg::Work(WorkPlain::SwitchBase));
-    let (label, old) = work::delta_base(&a, editor::Pass::Front);
+    let (label, old) = work::delta_base(&a, read_place::Pass::Front);
     assert!(label.starts_with("since your last visit"), "{label}");
-    let d = delta::compute(&old, &work::note_text(&a, editor::Pass::Front).unwrap(), 2);
+    let d = delta::compute(
+        &old,
+        &work::note_text(&a, read_place::Pass::Front).unwrap(),
+        2,
+    );
     assert_eq!((d.added, d.removed), (1, 0));
 }
 

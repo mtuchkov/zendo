@@ -5,8 +5,9 @@ use crate::core::app::read::large;
 use crate::core::app::{
     ViewMsg, Visible, delta, events, files, files_apply, fit, info, library, side_info, tree,
 };
-use crate::core::docs::editor::{TextPlace, read};
+use crate::core::docs::editor::read;
 use crate::core::shared::JUMP_LEAD;
+use crate::core::shared::read_place::TextPlace;
 use crate::core::{agent, app, docs, shared, ui};
 
 /// Ask for the open `ticket` of `path`, at the width of the read view of the note pane, with the

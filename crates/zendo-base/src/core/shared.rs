@@ -22,6 +22,7 @@ pub const JUMP_LEAD: usize = 3;
 /// The question about the changes of the work, when the user asks none.
 pub const DELTA_QUESTION: &str = "What do these changes break or leave open?";
 
+pub mod backup;
 pub mod base_hash;
 pub use base_hash::BaseHash;
 pub mod agent;
@@ -36,7 +37,9 @@ pub mod ink;
 pub mod input_view;
 pub mod items;
 pub mod large_doc;
+pub mod large_draft;
 pub mod large_draw;
+pub mod large_read;
 pub mod note;
 pub mod note_title;
 pub mod notes_repo;
@@ -72,6 +75,7 @@ pub mod procs;
 pub mod profile;
 pub mod question;
 pub mod rank;
+pub mod read_place;
 pub mod read_rows;
 pub mod row_span;
 pub use place::{Place, StepOutput};

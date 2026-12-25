@@ -10,9 +10,9 @@ use zendo::core::app::jumps::landing as last_jump;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, ViewMsg, note_tabs};
 use zendo::core::shared::agent;
+use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
-use zendo::core::docs::editor;
 use zendo::core::docs::editor::Msg as EditorMsg;
 use zendo::runtime::platform::Driver as App;
 
@@ -69,7 +69,7 @@ fn ctrl_click(a: &mut App, text: &str, at: usize) {
 /// The text of the row of the read cursor.
 fn cursor_row(a: &mut App) -> String {
     draw(a, 120, 30);
-    common::shown(a, editor::Pass::Front).text[query::docs(a).writer().reader().row()]
+    common::shown(a, read_place::Pass::Front).text[query::docs(a).writer().reader().row()]
         .trim()
         .to_string()
 }

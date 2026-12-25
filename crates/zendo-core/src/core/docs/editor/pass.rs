@@ -8,15 +8,7 @@ use chrono::{DateTime, Local};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-/// Which editor of the writer a reader looks at.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Pass {
-    /// The screen: the note pane is its editor, and a float that is open is not on it.
-    Screen,
-    /// What is in front: the active editor, the float while one is open (ACTIVE-2).
-    #[default]
-    Front,
-}
+pub use crate::core::shared::read_place::Pass;
 
 /// The writer as one pass sees it.
 #[derive(Clone, Copy)]

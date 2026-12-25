@@ -110,8 +110,8 @@ use crate::core::app::{
     ALL_KEY, App, DEFAULT_WORDS, Focus, cli as app_cli, info, overlays as app_overlays,
     selection as app_selection, wake,
 };
-pub use crate::core::docs::editor::Pass;
 use crate::core::shared::note::Facts;
+pub use crate::core::shared::read_place::Pass;
 use crate::core::shared::theme;
 use crate::core::shared::theme::{THEMES, Theme, blend};
 use crate::text::code;

@@ -12,9 +12,9 @@ use std::{fs, iter};
 use zendo::core::agent::TranscriptMsg;
 use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Msg, ViewMsg, fit, info};
-use zendo::core::docs::editor;
 use zendo::core::docs::editor::Mode;
 use zendo::core::shared::agent as zendo_agent;
+use zendo::core::shared::read_place;
 use zendo::core::{agent as core_agent, app as core_app};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::{Driver as App, clock};
@@ -96,7 +96,7 @@ type Geometry = (Vec<String>, Vec<Option<(usize, usize)>>, (usize, usize));
 
 /// The geometry of the open document in the model.
 fn geometry(a: &App) -> Geometry {
-    let seen = query::docs(a).writer().seen(editor::Pass::Front);
+    let seen = query::docs(a).writer().seen(read_place::Pass::Front);
     let d = if seen.mode() == Mode::Write {
         seen.written_document()
     } else {

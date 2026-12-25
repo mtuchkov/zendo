@@ -4,6 +4,9 @@
 //! keeps two files in memory and answers as the real one: a save writes only over the bytes of
 //! its base, a read only from the file of its scan.
 use crate::core::app::SafeCmd;
+use crate::core::shared::large_draft;
+use crate::core::shared::large_draw;
+use crate::core::shared::large_read;
 use crate::core::times;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -14,8 +17,11 @@ use proptest::prelude::{Just, ProptestConfig, Strategy, prop, prop_oneof};
 use crate::core::app::new::tests;
 use crate::core::app::{App, BaseHash, Cmd, Commands, Focus, Msg, cli, conflict, files, step};
 use crate::core::docs;
-use crate::core::docs::large::{self, Failure, Saved, Scan, Sized, Stamp, Step, Waiting, Written};
+use crate::core::docs::large;
 use crate::core::docs::library;
+use crate::core::shared::large_doc::{Sized, Step, Waiting};
+use crate::core::shared::large_draft::{Saved, Written};
+use crate::core::shared::large_read::{Failure, Scan, Stamp};
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 use crate::text::windows::LineIndex;
 use proptest::test_runner::{RngSeed, TestRunner};
@@ -27,7 +33,7 @@ const BUDGET: u64 = 64 << 10;
 
 /// The message of the root that gives the answer `news` to the large documents, through the docs
 /// group (COMP-6).
-fn told(news: large::News) -> Msg {
+fn told(news: large_read::News) -> Msg {
     Msg::docs(news)
 }
 
@@ -93,7 +99,7 @@ struct World {
     app: App,
     clock: Instant,
     disk: BTreeMap<PathBuf, String>,
-    pending: Vec<large::Cmd>,
+    pending: Vec<large_read::Cmd>,
     /// The messages of the status line, with the number of the event when each showed, and
     /// whether zendo stayed open after it, so that the user saw it.
     said: Vec<(usize, String, bool)>,
@@ -217,7 +223,7 @@ impl World {
         let path = self.app.docs.large_view()?.path().to_path_buf();
         let (rows, _) = self.app.docs.large().rows(1)?;
         match rows.first()? {
-            large::Row::Text(text) => Some((path, text.to_string())),
+            large_draw::Row::Text(text) => Some((path, text.to_string())),
             _ => None,
         }
     }
@@ -314,9 +320,9 @@ impl World {
     }
 
     /// The news that answers `ask`, in the way `how` picks for its kind.
-    fn news_of(&mut self, ask: large::Cmd, how: u8) -> large::News {
+    fn news_of(&mut self, ask: large_read::Cmd, how: u8) -> large_read::News {
         match ask {
-            large::Cmd::Index {
+            large_read::Cmd::Index {
                 doc, ticket, path, ..
             } => {
                 let answer = match how {
@@ -324,7 +330,7 @@ impl World {
                     2 => Err(Failure::Changed),
                     _ => Ok(Box::new(scan_of(&self.disk[&path]))),
                 };
-                large::News::Indexed {
+                large_read::News::Indexed {
                     doc,
                     ticket,
                     answer,
@@ -332,7 +338,7 @@ impl World {
                     more: false,
                 }
             }
-            large::Cmd::Read {
+            large_read::Cmd::Read {
                 doc,
                 part,
                 ticket,
@@ -357,7 +363,7 @@ impl World {
                 } else {
                     Err(Failure::Changed)
                 };
-                large::News::Read {
+                large_read::News::Read {
                     doc,
                     part,
                     ticket,
@@ -366,14 +372,14 @@ impl World {
                     grown: false,
                 }
             }
-            large::Cmd::Save {
+            large_read::Cmd::Save {
                 doc,
                 ticket,
                 path,
                 draft,
             } => {
                 let answer = self.save(&path, &draft, how);
-                large::News::Saved {
+                large_read::News::Saved {
                     doc,
                     ticket,
                     path,
@@ -384,7 +390,7 @@ impl World {
     }
 
     /// The save of `draft` over the file: it writes only over the bytes of its base.
-    fn save(&mut self, path: &Path, draft: &large::Draft, how: u8) -> Result<Saved, String> {
+    fn save(&mut self, path: &Path, draft: &large_draft::Draft, how: u8) -> Result<Saved, String> {
         let text = self.disk[path].clone();
         let scan = scan_of(&text);
         let sized = Some(Sized {
@@ -430,10 +436,12 @@ impl World {
             return;
         }
         let done = cli::writes_done(&self.app);
-        let open = self
-            .pending
-            .iter()
-            .any(|ask| matches!(ask, large::Cmd::Save { .. } | large::Cmd::Index { .. }));
+        let open = self.pending.iter().any(|ask| {
+            matches!(
+                ask,
+                large_read::Cmd::Save { .. } | large_read::Cmd::Index { .. }
+            )
+        });
         assert!(
             done || open,
             "the exit waits for no request: {:?}",
