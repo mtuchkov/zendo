@@ -116,3 +116,6 @@ mod ink_tests;
 
 #[path = "chat_draw_model_tests.rs"]
 mod model_tests;
+
+#[path = "chat_draw_buttons_tests.rs"]
+mod buttons_tests;
