@@ -137,7 +137,7 @@ async fn ctrl_o_again_stops_the_turn_and_continues_in_claude_code() {
         query::agent(&a)
             .hold()
             .as_ref()
-            .is_some_and(|h| h.stopped().is_some()),
+            .is_some_and(|h| h.stopped.is_some()),
         "the turn stops"
     );
     assert!(

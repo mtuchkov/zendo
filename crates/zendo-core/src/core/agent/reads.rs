@@ -5,6 +5,7 @@ use super::hold::{HOLD_AGAIN, Hold};
 use super::transcript::Threads;
 use crate::core::agent::background_work::jobs::Jobs;
 use crate::core::agent::names;
+use crate::core::shared::agent::Held;
 use std::time::Instant;
 
 impl Agent {
@@ -131,8 +132,8 @@ impl Agent {
     }
 
     /// The session view that waits for the end of a turn (HANDOFF-1).
-    pub fn hold(&self) -> Option<&Hold> {
-        self.hold.as_ref()
+    pub fn hold(&self) -> Option<Held> {
+        self.hold.as_ref().map(Hold::held)
     }
 
     /// The time from which a second `ctrl-o` holds again after a stop: the screen wakes then

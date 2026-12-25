@@ -2050,6 +2050,10 @@ digraph app {
     "core::shared::agent::attach::Attachment" [label="Attachment"];
     "core::shared::agent::attach::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_core::shared::agent::held" {
+    label="core::shared::agent::held";
+    "core::shared::agent::held::Held" [label="Held"];
+  }
   subgraph "cluster_core::shared::agent::keys" {
     label="core::shared::agent::keys";
     "core::shared::agent::keys::fn" [label="fn", shape=note];
@@ -5667,6 +5671,7 @@ digraph app {
   "core::agent::hold::fn" -> "core::agent::hold::Hold" [label="uses"];
   "core::agent::hold::fn" -> "core::agent::hold::Msg" [label="uses"];
   "core::agent::hold::fn" -> "core::agent::hold::Out" [label="uses"];
+  "core::agent::hold::Hold" -> "core::shared::agent::held::Held" [label="uses"];
   "core::agent::images::ImageNames" -> "core::agent::images::fn" [label="uses"];
   "core::agent::images::ImageNames" -> "core::agent::images::Msg" [label="uses"];
   "core::agent::images::ImageNames" -> "core::agent::images::Out" [label="uses"];
@@ -5764,6 +5769,7 @@ digraph app {
   "core::agent::Agent" -> "core::shared::agent::after::AfterFacts" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::api::Asked" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::attach::Attachment" [label="uses"];
+  "core::agent::Agent" -> "core::shared::agent::held::Held" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::keys::fn" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::questions::Pick" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::tab::Tab" [label="uses"];

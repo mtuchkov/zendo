@@ -2,6 +2,7 @@
 //! chat answers waits for the end of the turn, `ctrl-o` again stops the turn, and then Claude Code
 //! starts. One writer for a thread: Claude Code starts only after the agent ends its turn. The
 //! parent knows the keys, the threads and the agent (COMP-7).
+use crate::core::shared::agent::Held;
 use std::time::{Duration, Instant};
 
 /// The time for the second `ctrl-o`, and the time that a stopped turn has to end (HANDOFF-4,
@@ -105,18 +106,17 @@ pub fn update(hold: &mut Option<Hold>, msg: Msg) -> Vec<Out> {
 mod tests;
 
 impl Hold {
-    /// The agent session of the hold.
-    pub fn n(&self) -> usize {
-        self.n
-    }
-
-    /// When the user pressed the key of the hold.
-    pub fn pressed(&self) -> Instant {
-        self.pressed
-    }
-
     /// When the hold stopped the session.
     pub fn stopped(&self) -> Option<Instant> {
         self.stopped
+    }
+
+    /// The hold as a fact (HANDOFF-1).
+    pub fn held(&self) -> Held {
+        Held {
+            n: self.n,
+            pressed: self.pressed,
+            stopped: self.stopped,
+        }
     }
 }

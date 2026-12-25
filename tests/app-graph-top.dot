@@ -98,7 +98,7 @@ digraph app_top {
   "core/agent" -> "core/images" [label="7"];
   "core/agent" -> "core/jobs" [label="2"];
   "core/agent" -> "core/names" [label="7"];
-  "core/agent" -> "core/shared" [label="70"];
+  "core/agent" -> "core/shared" [label="71"];
   "core/agent" -> "core/side_chats" [label="9"];
   "core/agent" -> "core/terms_io" [label="7"];
   "core/agent" -> "core/titles" [label="1"];
@@ -149,6 +149,7 @@ digraph app_top {
   "core/find" -> "keys" [label="1"];
   "core/find" -> "text" [label="11"];
   "core/help" -> "keys" [label="2"];
+  "core/hold" -> "core/shared" [label="1"];
   "core/hover" -> "core/shared" [label="14"];
   "core/hover" -> "text" [label="2"];
   "core/jobs" -> "core/meta" [label="6"];
