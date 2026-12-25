@@ -29,7 +29,7 @@ use zendo_core::core::shared::session::TermCmd;
 pub struct Driver {
     app: App,
     pub(in crate::runtime) context: Context,
-    services: super::platform::services::Services,
+    services: super::services::Services,
     /// The messages of the services and of the commands that take long: the events of the
     /// agent, the answers of the light model.
     inbox: UnboundedReceiver<Msg>,
@@ -110,7 +110,7 @@ impl Driver {
         );
         let (sink, inbox) = mpsc::unbounded_channel();
         let mut driver = Self {
-            services: super::platform::services::Services::new(sink.clone(), context.locks.clone()),
+            services: super::services::Services::new(sink.clone(), context.locks.clone()),
             app,
             context,
             inbox,

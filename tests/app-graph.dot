@@ -3491,10 +3491,6 @@ digraph app {
     label="runtime::platform::placed";
     "runtime::platform::placed::Placed" [label="Placed"];
   }
-  subgraph "cluster_runtime::platform::services" {
-    label="runtime::platform::services";
-    "runtime::platform::services::Services" [label="Services"];
-  }
   subgraph "cluster_runtime::platform::sink" {
     label="runtime::platform::sink";
     "runtime::platform::sink::Owned" [label="Owned"];
@@ -3642,6 +3638,10 @@ digraph app {
     label="runtime::screen::pointer";
     "runtime::screen::pointer::Mouse" [label="Mouse"];
     "runtime::screen::pointer::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_runtime::services" {
+    label="runtime::services";
+    "runtime::services::Services" [label="Services"];
   }
   subgraph "cluster_session" {
     label="session";
@@ -13631,9 +13631,6 @@ digraph app {
   "runtime::driver::Driver" -> "runtime::platform::clock::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::platform::disk_look::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::platform::fn" [label="uses"];
-  "runtime::driver::Driver" -> "runtime::platform::services::Services" [label="has"];
-  "runtime::driver::Driver" -> "runtime::platform::services::Services" [label="reads"];
-  "runtime::driver::Driver" -> "runtime::platform::services::Services" [label="uses"];
   "runtime::driver::Driver" -> "runtime::platform::sources::PtySubs" [label="has"];
   "runtime::driver::Driver" -> "runtime::platform::sources::PtySubs" [label="reads"];
   "runtime::driver::Driver" -> "runtime::platform::sources_polled::fn" [label="uses"];
@@ -13643,6 +13640,9 @@ digraph app {
   "runtime::driver::Driver" -> "runtime::platform::terminal::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::platform::writer::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::screen::pointer::Mouse" [label="reads"];
+  "runtime::driver::Driver" -> "runtime::services::Services" [label="has"];
+  "runtime::driver::Driver" -> "runtime::services::Services" [label="reads"];
+  "runtime::driver::Driver" -> "runtime::services::Services" [label="uses"];
   "runtime::driver::Driver" -> "setup::config::layers::Layered" [label="reads"];
   "runtime::driver::Driver" -> "setup::config::layers::fn" [label="uses"];
   "runtime::driver::Driver" -> "setup::config::fn" [label="uses"];
@@ -13961,8 +13961,6 @@ digraph app {
   "runtime::platform::executor::Executor" -> "runtime::platform::lane::Lane" [label="has"];
   "runtime::platform::executor::Executor" -> "runtime::platform::lane::Lane" [label="reads"];
   "runtime::platform::executor::Executor" -> "runtime::platform::lane::Lane" [label="uses"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::services::Services" [label="has"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::services::Services" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::platform::sink::Owned" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::platform::sink::Sink" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::platform::sources::Sources" [label="has"];
@@ -13971,6 +13969,8 @@ digraph app {
   "runtime::platform::executor::Executor" -> "runtime::platform::writer::Writer" [label="has"];
   "runtime::platform::executor::Executor" -> "runtime::platform::writer::Writer" [label="reads"];
   "runtime::platform::executor::Executor" -> "runtime::platform::writer::Writer" [label="uses"];
+  "runtime::platform::executor::Executor" -> "runtime::services::Services" [label="has"];
+  "runtime::platform::executor::Executor" -> "runtime::services::Services" [label="uses"];
   "runtime::platform::executor::Executor" -> "telemetry::Telemetry" [label="uses"];
   "runtime::platform::executor::Executor" -> "text::decor::Decor" [label="uses"];
   "runtime::platform::executor::Executor" -> "text::decor::run::Highlight" [label="uses"];
@@ -14055,52 +14055,6 @@ digraph app {
   "runtime::platform::line_scan::fn" -> "text::windows::index::LineIndex" [label="uses"];
   "runtime::platform::fn" -> "core::app::new::Machine" [label="uses"];
   "runtime::platform::fn" -> "text::editor::date::DateFormat" [label="uses"];
-  "runtime::platform::services::Services" -> "agent::fn" [label="uses"];
-  "runtime::platform::services::Services" -> "agent::AgentHandle" [label="has"];
-  "runtime::platform::services::Services" -> "agent::AgentHandle" [label="uses"];
-  "runtime::platform::services::Services" -> "core::agent::cmd::Cmd" [label="reads"];
-  "runtime::platform::services::Services" -> "core::agent::cmd::Cmd" [label="uses"];
-  "runtime::platform::services::Services" -> "core::app::cmd::Cmd" [label="uses"];
-  "runtime::platform::services::Services" -> "core::app::cmd::SafeCmd" [label="uses"];
-  "runtime::platform::services::Services" -> "core::app::msg::Msg" [label="has"];
-  "runtime::platform::services::Services" -> "core::app::msg::Msg" [label="uses"];
-  "runtime::platform::services::Services" -> "core::app::sub::Sub" [label="uses"];
-  "runtime::platform::services::Services" -> "core::codenav::lsp::msgs::LspCmd" [label="uses"];
-  "runtime::platform::services::Services" -> "core::codenav::outs::Cmd" [label="uses"];
-  "runtime::platform::services::Services" -> "core::docs::cmd::Cmd" [label="uses"];
-  "runtime::platform::services::Services" -> "core::media::Cmd" [label="uses"];
-  "runtime::platform::services::Services" -> "core::media::music::Msg" [label="uses"];
-  "runtime::platform::services::Services" -> "core::shared::agent::Event" [label="uses"];
-  "runtime::platform::services::Services" -> "core::shared::agent::Launch" [label="reads"];
-  "runtime::platform::services::Services" -> "core::shared::agent::Launch" [label="uses"];
-  "runtime::platform::services::Services" -> "core::shared::find_io::Cmd" [label="uses"];
-  "runtime::platform::services::Services" -> "core::shared::find_io::WorkerCmd" [label="uses"];
-  "runtime::platform::services::Services" -> "core::shared::find_io::News" [label="uses"];
-  "runtime::platform::services::Services" -> "core::shared::session::term_cmd::TermCmd" [label="uses"];
-  "runtime::platform::services::Services" -> "core::shared::session::term_news::TermNews" [label="uses"];
-  "runtime::platform::services::Services" -> "runtime::agent::board_worker::JournalWorker" [label="has"];
-  "runtime::platform::services::Services" -> "runtime::agent::board_worker::JournalWorker" [label="uses"];
-  "runtime::platform::services::Services" -> "runtime::codenav::lsp_servers::Servers" [label="has"];
-  "runtime::platform::services::Services" -> "runtime::codenav::lsp_servers::Servers" [label="reads"];
-  "runtime::platform::services::Services" -> "runtime::codenav::lsp_servers::Servers" [label="uses"];
-  "runtime::platform::services::Services" -> "runtime::docs::find::fn" [label="uses"];
-  "runtime::platform::services::Services" -> "runtime::docs::find::worker::Settings" [label="uses"];
-  "runtime::platform::services::Services" -> "runtime::docs::find::worker::Worker" [label="has"];
-  "runtime::platform::services::Services" -> "runtime::docs::find::worker::Worker" [label="uses"];
-  "runtime::platform::services::Services" -> "runtime::media::music::Speaker" [label="has"];
-  "runtime::platform::services::Services" -> "runtime::media::music::Speaker" [label="uses"];
-  "runtime::platform::services::Services" -> "runtime::media::perform_music::fn" [label="uses"];
-  "runtime::platform::services::Services" -> "runtime::platform::sink::Sink" [label="uses"];
-  "runtime::platform::services::Services" -> "runtime::platform::sources::Ptys" [label="implements"];
-  "runtime::platform::services::Services" -> "runtime::screen::copy_worker::Copying" [label="has"];
-  "runtime::platform::services::Services" -> "runtime::screen::copy_worker::Copying" [label="reads"];
-  "runtime::platform::services::Services" -> "runtime::screen::copy_worker::Copying" [label="uses"];
-  "runtime::platform::services::Services" -> "session::Resume" [label="uses"];
-  "runtime::platform::services::Services" -> "session::Sessions" [label="has"];
-  "runtime::platform::services::Services" -> "session::Sessions" [label="reads"];
-  "runtime::platform::services::Services" -> "session::Sessions" [label="uses"];
-  "runtime::platform::services::Services" -> "telemetry::Telemetry" [label="has"];
-  "runtime::platform::services::Services" -> "telemetry::Telemetry" [label="reads"];
   "runtime::platform::sink::Owned" -> "core::app::msg::Msg" [label="uses"];
   "runtime::platform::sink::Sink" -> "core::app::msg::Msg" [label="has"];
   "runtime::platform::sink::Sink" -> "core::app::msg::Msg" [label="uses"];
@@ -14489,6 +14443,52 @@ digraph app {
   "runtime::screen::pointer::fn" -> "runtime::screen::pointer::Mouse" [label="uses"];
   "runtime::screen::pointer::fn" -> "text::select::Selection" [label="reads"];
   "runtime::screen::pointer::fn" -> "text::select::Selection" [label="uses"];
+  "runtime::services::Services" -> "agent::fn" [label="uses"];
+  "runtime::services::Services" -> "agent::AgentHandle" [label="has"];
+  "runtime::services::Services" -> "agent::AgentHandle" [label="uses"];
+  "runtime::services::Services" -> "core::agent::cmd::Cmd" [label="reads"];
+  "runtime::services::Services" -> "core::agent::cmd::Cmd" [label="uses"];
+  "runtime::services::Services" -> "core::app::cmd::Cmd" [label="uses"];
+  "runtime::services::Services" -> "core::app::cmd::SafeCmd" [label="uses"];
+  "runtime::services::Services" -> "core::app::msg::Msg" [label="has"];
+  "runtime::services::Services" -> "core::app::msg::Msg" [label="uses"];
+  "runtime::services::Services" -> "core::app::sub::Sub" [label="uses"];
+  "runtime::services::Services" -> "core::codenav::lsp::msgs::LspCmd" [label="uses"];
+  "runtime::services::Services" -> "core::codenav::outs::Cmd" [label="uses"];
+  "runtime::services::Services" -> "core::docs::cmd::Cmd" [label="uses"];
+  "runtime::services::Services" -> "core::media::Cmd" [label="uses"];
+  "runtime::services::Services" -> "core::media::music::Msg" [label="uses"];
+  "runtime::services::Services" -> "core::shared::agent::Event" [label="uses"];
+  "runtime::services::Services" -> "core::shared::agent::Launch" [label="reads"];
+  "runtime::services::Services" -> "core::shared::agent::Launch" [label="uses"];
+  "runtime::services::Services" -> "core::shared::find_io::Cmd" [label="uses"];
+  "runtime::services::Services" -> "core::shared::find_io::WorkerCmd" [label="uses"];
+  "runtime::services::Services" -> "core::shared::find_io::News" [label="uses"];
+  "runtime::services::Services" -> "core::shared::session::term_cmd::TermCmd" [label="uses"];
+  "runtime::services::Services" -> "core::shared::session::term_news::TermNews" [label="uses"];
+  "runtime::services::Services" -> "runtime::agent::board_worker::JournalWorker" [label="has"];
+  "runtime::services::Services" -> "runtime::agent::board_worker::JournalWorker" [label="uses"];
+  "runtime::services::Services" -> "runtime::codenav::lsp_servers::Servers" [label="has"];
+  "runtime::services::Services" -> "runtime::codenav::lsp_servers::Servers" [label="reads"];
+  "runtime::services::Services" -> "runtime::codenav::lsp_servers::Servers" [label="uses"];
+  "runtime::services::Services" -> "runtime::docs::find::fn" [label="uses"];
+  "runtime::services::Services" -> "runtime::docs::find::worker::Settings" [label="uses"];
+  "runtime::services::Services" -> "runtime::docs::find::worker::Worker" [label="has"];
+  "runtime::services::Services" -> "runtime::docs::find::worker::Worker" [label="uses"];
+  "runtime::services::Services" -> "runtime::media::music::Speaker" [label="has"];
+  "runtime::services::Services" -> "runtime::media::music::Speaker" [label="uses"];
+  "runtime::services::Services" -> "runtime::media::perform_music::fn" [label="uses"];
+  "runtime::services::Services" -> "runtime::platform::sink::Sink" [label="uses"];
+  "runtime::services::Services" -> "runtime::platform::sources::Ptys" [label="implements"];
+  "runtime::services::Services" -> "runtime::screen::copy_worker::Copying" [label="has"];
+  "runtime::services::Services" -> "runtime::screen::copy_worker::Copying" [label="reads"];
+  "runtime::services::Services" -> "runtime::screen::copy_worker::Copying" [label="uses"];
+  "runtime::services::Services" -> "session::Resume" [label="uses"];
+  "runtime::services::Services" -> "session::Sessions" [label="has"];
+  "runtime::services::Services" -> "session::Sessions" [label="reads"];
+  "runtime::services::Services" -> "session::Sessions" [label="uses"];
+  "runtime::services::Services" -> "telemetry::Telemetry" [label="has"];
+  "runtime::services::Services" -> "telemetry::Telemetry" [label="reads"];
   "session::echo::Row" -> "session::echo::fn" [label="uses"];
   "session::echo::fn" -> "session::echo::Row" [label="uses"];
   "session::echo::fn" -> "session::output::fn" [label="uses"];

@@ -137,7 +137,7 @@ Keys:
   seam; the command and the answer of the component add none.
 
 A command that a service of the runtime takes (`Music`, `Term`, `Find`, the send of `Lsp`) goes
-through `Services::take` in `crates/zendo-runtime/src/runtime/platform/services.rs`, which gives it to the one function
+through `Services::take` in `crates/zendo-runtime/src/runtime/services.rs`, which gives it to the one function
 of its owner; `perform.rs` keeps an arm with no answer for it. A helper of the test driver for the
 component (such as `music_msg` in `crates/zendo-runtime/src/runtime/driver_msgs.rs`) calls no function of the
 core: it sends `Msg::<Name>(…)` with `send`, and the line of `tea_runtime_past_update` goes. A

@@ -12,7 +12,7 @@ use zendo_core::core::shared::session::TermNews;
 use tokio::sync::Notify;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
-use super::sink::Sink;
+use super::platform::sink::Sink;
 use crate::agent::AgentHandle;
 use crate::core::app::{Cmd, Msg, SafeCmd};
 use crate::core::codenav;
@@ -369,7 +369,7 @@ impl Services {
 }
 
 /// The service starts and stops the source of a screen (SUB-2).
-impl super::sources::Ptys for Services {
+impl super::platform::sources::Ptys for Services {
     fn start(&mut self, n: usize) {
         self.terms.watch(n, true);
     }

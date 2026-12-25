@@ -9,7 +9,6 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::lane::Lane;
-use super::services::Services;
 use super::writer::{Does, Writer};
 #[cfg(test)]
 use crate::agent::AgentHandle;
@@ -22,6 +21,7 @@ use crate::runtime::agent::agent_gate::{AgentGate, Release};
 #[cfg(test)]
 use crate::runtime::docs::find;
 use crate::runtime::perform::{Context, keys};
+use crate::runtime::services::Services;
 use crate::telemetry;
 use crate::text::decor::{Decor, Highlight};
 use std::cell::RefCell;
