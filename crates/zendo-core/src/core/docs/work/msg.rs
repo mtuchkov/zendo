@@ -1,10 +1,9 @@
 //! The messages of the work on a document (COMP-1, COMP-4; docs/zendo/work.md): the pane opens,
 //! scrolls and switches its base, the diff of the pane and the text of the base come from the
 //! runtime, and a visit counts the scrolls, the clicks and the edits.
-use super::{Base, Work};
-use crate::core::shared::Ticket;
+use super::{Base, Visit, Work};
 use crate::core::shared::tree::base::Rev;
-pub use crate::core::shared::work_io::{Cmd, News};
+pub use crate::core::shared::work_io::{Cmd, News, Out};
 use crate::text::decor::{DeltaText, DiffAsk};
 use std::path::{Path, PathBuf};
 
@@ -74,40 +73,6 @@ pub enum Msg {
     /// The heads of the notes show these recaps, each a text at a width: the model lays the rows of
     /// each that it has not laid (S81-121).
     LayRecaps(Vec<(String, usize)>),
-}
-
-/// What the delta and the visit tell their parent.
-#[derive(Debug)]
-pub enum Out {
-    /// The pane is open, or closed.
-    Open(bool),
-    /// A command for the runtime, in the order of the commands of the step.
-    Do(Cmd),
-    /// The read of the text at the base with this ticket is old: a new one replaced it, or the
-    /// pane closed (TICKET-6, TICKET-7).
-    Cancel(Ticket),
-    /// A visit of `path` that counted as work ended, with its scrolls and clicks and whether it
-    /// edited the document (WORK-1, WORK-4).
-    Ended {
-        path: PathBuf,
-        interactions: u32,
-        edited: bool,
-    },
-    /// The changes of the note against `label` came: the chat asks about them (WORK-8).
-    Changes { label: String, diff: String },
-    /// The note has no changes to ask about.
-    NoChanges,
-    /// Let the visit follow the note on screen (WORK-1).
-    SyncVisit,
-    /// The diff of the input `key` of `path`, at `width`, needs an ask: the cache has none, and no
-    /// ask runs (ASYNC-4, VIEW-4).
-    DiffWanted {
-        path: PathBuf,
-        key: u64,
-        width: usize,
-    },
-    /// The document of the visit that counts as work, if any (WORK-1).
-    CountedVisit(Option<PathBuf>),
 }
 
 /// The commit whose text the base `commit` reads: git HEAD (none), a branch, or the merge base of
@@ -246,8 +211,8 @@ impl Work {
             Msg::Interact(n) => self.interact(n),
             Msg::Edited => self.mark_edited(),
             Msg::StartVisit(path) => self.start_visit(path),
-            Msg::EndVisit => return self.take_visit().map(Out::from),
-            Msg::Follow(here) => return self.follow(here).map(Out::from),
+            Msg::EndVisit => return self.take_visit().map(Visit::ended),
+            Msg::Follow(here) => return self.follow(here).map(Visit::ended),
             Msg::VisitMoved { old, new } => self.visit_moved(&old, &new),
             Msg::SyncVisit => return Some(Out::SyncVisit),
             Msg::LayRecaps(recaps) => self.lay_recaps(&recaps),

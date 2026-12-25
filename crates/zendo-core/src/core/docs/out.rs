@@ -1,7 +1,7 @@
 //! What the docs group tells the root, and the outs of its children that become its own.
 use super::Cmd;
-use crate::core::docs::{editor, work};
 use crate::core::shared::AfterWrite;
+use crate::core::shared::editor_io::Out as EditorOut;
 use crate::core::shared::find_io::Out as FindOut;
 use crate::core::shared::library_io::Out as LibraryOut;
 use crate::core::shared::link_ask::NoLink;
@@ -10,6 +10,7 @@ use crate::core::shared::own_text::OwnText;
 use crate::core::shared::saved_tabs::Visit;
 use crate::core::shared::state::LastDoc;
 use crate::core::shared::tree_io::Out as TreeOut;
+use crate::core::shared::work_io::{Cmd as WorkCmd, Out as WorkOut};
 use crate::core::{app, shared as core_shared};
 use crate::text::field::Typed;
 use std::path::PathBuf;
@@ -21,7 +22,7 @@ pub enum Out {
     /// shows (COMP-3).
     Library(LibraryOut),
     /// What the editor and its read view tell (COMP-3).
-    Editor(editor::Out),
+    Editor(EditorOut),
     /// Make the list of the mode of the find panel again.
     FindList,
     /// The screen under the find panel comes back (FIND-12).
@@ -55,7 +56,7 @@ pub enum Out {
     /// The delta pane is open, or closed.
     DeltaOpen(bool),
     /// A command of the delta: it goes with the commands of the root, in the order of the step.
-    DeltaDo(work::Cmd),
+    DeltaDo(WorkCmd),
     /// The read of the text at the base with this ticket is old: a new one replaced it, or the
     /// pane closed (TICKET-6, TICKET-7).
     DeltaCancel(core_shared::Ticket),
@@ -181,21 +182,21 @@ impl Out {
 }
 
 /// What the editor or its read view tells: a command goes on as a command of the group.
-pub(super) fn editor_said(out: editor::Out) -> Out {
+pub(super) fn editor_said(out: EditorOut) -> Out {
     match out {
-        editor::Out::Do(ask) => Out::Do(Cmd::Editor(ask)),
+        EditorOut::Do(ask) => Out::Do(Cmd::Editor(ask)),
         out => Out::Editor(out),
     }
 }
 
 /// What the delta and the visit tell, as the outs of the group: a command goes on as a command of
 /// the group.
-pub(super) fn work_said(out: work::Out) -> Out {
+pub(super) fn work_said(out: WorkOut) -> Out {
     match out {
-        work::Out::Open(open) => Out::DeltaOpen(open),
-        work::Out::Do(ask) => Out::DeltaDo(ask),
-        work::Out::Cancel(ticket) => Out::DeltaCancel(ticket),
-        work::Out::Ended {
+        WorkOut::Open(open) => Out::DeltaOpen(open),
+        WorkOut::Do(ask) => Out::DeltaDo(ask),
+        WorkOut::Cancel(ticket) => Out::DeltaCancel(ticket),
+        WorkOut::Ended {
             path,
             interactions,
             edited,
@@ -204,11 +205,11 @@ pub(super) fn work_said(out: work::Out) -> Out {
             interactions,
             edited,
         },
-        work::Out::Changes { label, diff } => Out::DeltaChanges { label, diff },
-        work::Out::NoChanges => Out::NoDeltaChanges,
-        work::Out::SyncVisit => Out::SyncVisit,
-        work::Out::DiffWanted { path, key, width } => Out::DiffWanted { path, key, width },
-        work::Out::CountedVisit(counted) => Out::CountedVisit(counted),
+        WorkOut::Changes { label, diff } => Out::DeltaChanges { label, diff },
+        WorkOut::NoChanges => Out::NoDeltaChanges,
+        WorkOut::SyncVisit => Out::SyncVisit,
+        WorkOut::DiffWanted { path, key, width } => Out::DiffWanted { path, key, width },
+        WorkOut::CountedVisit(counted) => Out::CountedVisit(counted),
     }
 }
 

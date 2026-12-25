@@ -42,7 +42,7 @@ impl Large {
             .collect();
         let (ticket, old) = self.scanned.start();
         self.scans += 1;
-        cmds.extend(Out::cancel(self.doc, Part::Index, old));
+        cmds.extend(super::cancel(self.doc, Part::Index, old));
         cmds.push(Out::Do(Cmd::Index {
             doc: self.doc,
             ticket,
@@ -65,7 +65,7 @@ impl Large {
         let doc = self.doc;
         READS
             .into_iter()
-            .filter_map(|part| Out::cancel(doc, part, self.reads[slot(part)].cancel()))
+            .filter_map(|part| super::cancel(doc, part, self.reads[slot(part)].cancel()))
             .collect()
     }
 
@@ -91,7 +91,7 @@ impl Large {
         });
         let (ticket, old) = self.reads[slot(part)].start();
         self.asked[slot(part)] = Some(read.clone());
-        let cancel = Out::cancel(self.doc, part, old);
+        let cancel = super::cancel(self.doc, part, old);
         cancel
             .into_iter()
             .chain([Out::Do(Cmd::Read {

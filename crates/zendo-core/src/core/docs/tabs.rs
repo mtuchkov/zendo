@@ -3,15 +3,14 @@
 //! navigation history of the session (docs/zendo/panes/history.md). The active tab is the last
 //! document of the session (FILES-50): each step writes the open document into it. The saved form
 //! is `saved::Saved`, and the docs group holds the tabs of each session (`docs::tabs_feed`).
-use crate::core::shared;
 use crate::core::shared::renamed;
 use crate::core::shared::state::LastDoc;
 pub use crate::core::shared::tab_row::TabsView as View;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(in crate::core::docs) mod history;
-pub use crate::core::shared::tabs_io::{Cmd, News};
-use history::{History, Went};
+pub use crate::core::shared::tabs_io::{Cmd, News, Out};
+use history::History;
 mod news;
 pub(in crate::core::docs) use news::for_session;
 pub(in crate::core::docs) mod saved;
@@ -99,23 +98,6 @@ pub enum SessionMsg {
     },
     /// A message of whose files the tabs show (TABS-21, TABS-22).
     Whose(whose::Msg),
-}
-
-/// What the tabs tell their parent.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Out {
-    /// No tab opened, closed or became active.
-    Same,
-    /// A tab opened, closed or became active.
-    Changed,
-    /// Where back or forward goes, and the documents that are gone (HIST-3, HIST-7).
-    Went(Went),
-    /// Ask the runtime whose files the tabs show with `ask`, and cancel the older question that
-    /// it makes old (TABS-21, TABS-22, TICKET-6).
-    Ask {
-        ask: Cmd,
-        replaced: Option<shared::Ticket>,
-    },
 }
 
 impl Tabs {

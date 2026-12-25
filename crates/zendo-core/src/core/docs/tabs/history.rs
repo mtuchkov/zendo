@@ -5,6 +5,7 @@
 use super::saved::{History as Saved, Visit};
 use crate::core::shared::renamed;
 use crate::core::shared::state::LastDoc;
+pub use crate::core::shared::tabs_io::Went;
 
 /// The most places of a history (HIST-6).
 pub const MAX_PLACES: usize = 100;
@@ -14,14 +15,6 @@ pub struct History {
     places: Vec<Visit>,
     /// The index of the current place; 0 while the history is empty.
     at: usize,
-}
-
-/// A step back or forward: the place where it goes, if any, and the documents that are gone, whose
-/// places went out of the history on the way (HIST-3, HIST-7).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Went {
-    pub to: Option<Visit>,
-    pub gone: Vec<String>,
 }
 
 impl From<&Saved> for History {

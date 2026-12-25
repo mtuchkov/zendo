@@ -303,8 +303,9 @@ fn the_view_gives_the_words_of_a_failure() {
 // COMP-3, WRITE-7: the words of an answer of a save, for each answer that is not a good write.
 #[test]
 fn the_words_of_a_save_that_did_not_write() {
-    use super::super::{Saved, Waiting, Written};
+    use super::super::{Saved, Written};
     use crate::core::shared::large_doc::Sized;
+    use crate::core::shared::large_doc::Waiting;
     let saved = |answer| News::Saved {
         doc: 0,
         ticket: Latest::new(()).start().0,

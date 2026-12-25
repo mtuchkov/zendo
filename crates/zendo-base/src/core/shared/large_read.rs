@@ -1,14 +1,14 @@
 //! The plain data of a scan, a read and a save of a large document whose text stays on disk (A6b
 //! draft, the read off the loop): the commands that the large documents give the runtime and the
 //! news that it answers, with the stamp of the file, its scan and the failures of a read (A6W-2,
-//! A6W-22, A6W-23). The runtime reads and writes the file; the large documents decide. No model
+//! A6W-22, A6W-23), and what the large documents tell their parent. The runtime reads and writes the file; the large documents decide. No model
 //! lives here.
 use std::ops::Range;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
 use crate::core::shared::Ticket;
-use crate::core::shared::large_doc::Part;
+use crate::core::shared::large_doc::{Part, Waiting};
 use crate::core::shared::large_draft::{Draft, Saved};
 use crate::text::windows::{LineIndex, Read};
 
@@ -178,4 +178,30 @@ impl News {
             News::Indexed { doc, .. } | News::Read { doc, .. } | News::Saved { doc, .. } => *doc,
         }
     }
+}
+
+/// What the large documents tell their parent (COMP-3): a command for the runtime, the cancel of
+/// a request that is not needed any more, or words for the status line.
+#[derive(Debug)]
+pub enum Out {
+    /// A scan, a read or a save for the runtime.
+    Do(Cmd),
+    /// The request `ticket` of `part` of the document `doc` waits no more (TICKET-7).
+    Cancel {
+        doc: u64,
+        part: Part,
+        ticket: Ticket,
+    },
+    /// Words for the status line.
+    Flash(String),
+    /// A save met a backup that waits for the choice of the user: the docs group, the parent of
+    /// the large documents and of the backups, gives it to the backups (COMP-3, WRITE-26).
+    Backup(Waiting),
+    /// The view went to the line `line` of a place of an open that a later scan counted: the words
+    /// that the file has no such line go (A6W-120).
+    Reached(usize),
+    /// Edits are in no file, or a save did not write, so zendo may not leave with them (WRITE-7,
+    /// WRITE-34). It is told for each such answer or exit, also when no quit is pending; the
+    /// sender decides what it means: a pending quit stays open once, else nothing.
+    Stays,
 }

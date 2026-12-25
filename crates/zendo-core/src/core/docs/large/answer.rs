@@ -196,7 +196,7 @@ impl super::Large {
             // The windows of a file that changes show nothing; they stay for the next scan.
             let mut cmds = self.cancel_reads();
             self.stopped = true;
-            cmds.extend(Out::cancel(self.doc, Part::Index, self.scanned.cancel()));
+            cmds.extend(super::cancel(self.doc, Part::Index, self.scanned.cancel()));
             self.failed = Some(failure.words());
             return cmds;
         }

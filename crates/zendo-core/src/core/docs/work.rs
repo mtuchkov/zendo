@@ -29,18 +29,16 @@ struct Visit {
     edited: bool,
 }
 
-impl From<Visit> for Out {
+impl Visit {
     /// The visit that ended and counted, for the parent to keep.
-    fn from(visit: Visit) -> Out {
+    fn ended(self) -> Out {
         Out::Ended {
-            path: visit.path,
-            interactions: visit.interactions,
-            edited: visit.edited,
+            path: self.path,
+            interactions: self.interactions,
+            edited: self.edited,
         }
     }
-}
 
-impl Visit {
     /// The visit counts as work: an edit, or enough scrolls and clicks.
     fn counts(&self) -> bool {
         self.edited || self.interactions >= ENGAGED

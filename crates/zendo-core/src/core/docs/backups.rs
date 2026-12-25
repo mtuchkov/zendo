@@ -3,10 +3,10 @@
 //! and the newest load goes into the editors, but where a write or a backup waits; a change that
 //! meets the text of zendo keeps both (WRITE-12, WRITE-18).
 use super::{Cmd, Docs, Out, storage};
-use crate::core::docs::large::Out as LargeOut;
 use crate::core::shared as core_shared;
 use crate::core::shared::backup::{Version, Versions};
 use crate::core::shared::large_doc::{Sized, Waiting};
+use crate::core::shared::large_read::Out as LargeOut;
 
 /// What the large documents tell: a backup that waits goes to the backups, the group being their
 /// nearest common parent (COMP-3, COMP-9, WRITE-26); the rest goes to the root as the group's own.

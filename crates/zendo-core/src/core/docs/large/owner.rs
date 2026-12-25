@@ -290,7 +290,7 @@ impl Large {
     /// The document closes: the tasks of its requests that wait are cancelled (TICKET-7).
     pub(super) fn close(&mut self) -> Vec<Out> {
         let mut cmds = self.cancel_reads();
-        cmds.extend(Out::cancel(self.doc, Part::Index, self.scanned.cancel()));
+        cmds.extend(super::cancel(self.doc, Part::Index, self.scanned.cancel()));
         cmds
     }
 }
