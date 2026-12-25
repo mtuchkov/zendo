@@ -3388,6 +3388,10 @@ digraph app {
     "runtime::perform::Context" [label="Context"];
     "runtime::perform::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_runtime::perform::keys" {
+    label="runtime::perform::keys";
+    "runtime::perform::keys::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_runtime::platform" {
     label="runtime::platform";
     "runtime::platform::fn" [label="fn", shape=note];
@@ -13879,6 +13883,15 @@ digraph app {
   "runtime::perform::fn" -> "setup::logs::fn" [label="uses"];
   "runtime::perform::fn" -> "setup::state::fn" [label="uses"];
   "runtime::perform::fn" -> "text::zendo_dir::fn" [label="uses"];
+  "runtime::perform::keys::fn" -> "core::agent::cmd::Cmd" [label="uses"];
+  "runtime::perform::keys::fn" -> "core::app::cmd::Cmd" [label="uses"];
+  "runtime::perform::keys::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
+  "runtime::perform::keys::fn" -> "core::app::cmd::Own" [label="uses"];
+  "runtime::perform::keys::fn" -> "core::docs::cmd::Cmd" [label="uses"];
+  "runtime::perform::keys::fn" -> "core::screen::rekey::msg::Cmd" [label="uses"];
+  "runtime::perform::keys::fn" -> "core::shared::agent::chat_files::ChatAsk" [label="uses"];
+  "runtime::perform::keys::fn" -> "core::shared::library_io::Cmd" [label="uses"];
+  "runtime::perform::keys::fn" -> "core::shared::tree_io::Cmd" [label="uses"];
   "runtime::platform::abort::Aborts" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::platform::abort::Aborts" -> "core::app::task::Task" [label="has"];
   "runtime::platform::abort::Aborts" -> "core::app::task::Task" [label="uses"];
@@ -13934,6 +13947,7 @@ digraph app {
   "runtime::platform::executor::Executor" -> "runtime::perform::Context" [label="reads"];
   "runtime::platform::executor::Executor" -> "runtime::perform::Context" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::perform::fn" [label="uses"];
+  "runtime::platform::executor::Executor" -> "runtime::perform::keys::fn" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::platform::abort::Aborts" [label="has"];
   "runtime::platform::executor::Executor" -> "runtime::platform::abort::Aborts" [label="reads"];
   "runtime::platform::executor::Executor" -> "runtime::platform::abort::Aborts" [label="uses"];
@@ -14025,18 +14039,9 @@ digraph app {
   "runtime::platform::frames::Drew" -> "runtime::platform::frames::Written" [label="has"];
   "runtime::platform::given_paths::Given" -> "runtime::platform::given_paths::Root" [label="has"];
   "runtime::platform::given_paths::Given" -> "runtime::platform::given_paths::Root" [label="uses"];
-  "runtime::platform::lane::fn" -> "core::agent::cmd::Cmd" [label="uses"];
-  "runtime::platform::lane::fn" -> "core::app::cmd::Cmd" [label="uses"];
-  "runtime::platform::lane::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
-  "runtime::platform::lane::fn" -> "core::app::cmd::Own" [label="uses"];
-  "runtime::platform::lane::fn" -> "core::docs::cmd::Cmd" [label="uses"];
-  "runtime::platform::lane::fn" -> "core::screen::rekey::msg::Cmd" [label="uses"];
-  "runtime::platform::lane::fn" -> "core::shared::agent::chat_files::ChatAsk" [label="uses"];
-  "runtime::platform::lane::fn" -> "core::shared::library_io::Cmd" [label="uses"];
-  "runtime::platform::lane::fn" -> "core::shared::tree_io::Cmd" [label="uses"];
   "runtime::platform::lane::State" -> "core::app::cmd::Cmd" [label="has"];
+  "runtime::platform::lane::Shared" -> "core::app::cmd::Cmd" [label="has"];
   "runtime::platform::lane::Shared" -> "core::app::cmd::Cmd" [label="uses"];
-  "runtime::platform::lane::Shared" -> "runtime::platform::lane::fn" [label="uses"];
   "runtime::platform::lane::Shared" -> "runtime::platform::lane::State" [label="has"];
   "runtime::platform::lane::Shared" -> "runtime::platform::lane::State" [label="uses"];
   "runtime::platform::lane::Lane" -> "core::app::cmd::Cmd" [label="has"];

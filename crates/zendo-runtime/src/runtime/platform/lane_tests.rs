@@ -1,6 +1,7 @@
 //! The lane alone, with commands that the test holds.
 use super::{Arc, Cmd, Duration, Instant, Lane};
 use crate::core::app::Own;
+use crate::runtime::perform::keys::change_of;
 use zendo_test_support::testing::waits::{Signal, WITHIN};
 use zendo_test_support::testing::{over, within_three_runs_now};
 
@@ -26,7 +27,7 @@ fn the_close_of_the_lane_keeps_its_limit() {
     within_three_runs_now(|| {
         let held = Arc::new(Held::default());
         let theirs = Arc::clone(&held);
-        let mut lane = Lane::start(move |_| theirs.hold());
+        let mut lane = Lane::start(move |_| theirs.hold(), change_of);
         lane.push(Cmd::LoadState {
             root: "/lane".into(),
         });
@@ -53,7 +54,7 @@ fn the_close_names_the_write_that_still_runs() {
         let held = Arc::new(Held::default());
         let (theirs, read) = (Arc::clone(&held), Arc::new(Signal::new()));
         let read_began = Arc::clone(&read);
-        let mut lane = Lane::start(move |command| match command {
+        let work = move |command| match command {
             Cmd::LoadState { .. } => {
                 read_began.set();
                 panic!("the thread of the lane ends")
@@ -62,7 +63,8 @@ fn the_close_names_the_write_that_still_runs() {
                 file: Own::State, ..
             } => {}
             _ => theirs.hold(),
-        });
+        };
+        let mut lane = Lane::start(work, change_of);
         lane.push(Cmd::LoadState {
             root: "/lane-names".into(),
         });

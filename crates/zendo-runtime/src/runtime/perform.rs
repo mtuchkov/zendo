@@ -288,6 +288,9 @@ pub(in crate::runtime) fn log_failure(root: &Path, error: &io::Error) -> LogFail
     }
 }
 
+#[path = "perform_keys.rs"]
+pub(in crate::runtime) mod keys;
+
 #[cfg(test)]
 #[path = "perform_tests.rs"]
 mod tests;
