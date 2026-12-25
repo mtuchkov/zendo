@@ -341,7 +341,17 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
   the commands of the board, the forks and the terminals are base types. The move of the four
   children into `sessions` raised `graph_core_cross_edges` by 28: the agent group names their
   messages, outs and carried types, so the group needs its own constructors and outs, and
-  `Told`, `TermNews`, `BoardWatch` and `Permission` need base types first.*
+  `Told`, `TermNews`, `BoardWatch` and `Permission` need base types first. Pass 11: the
+  answers of the services (`ForkTold`, `TermNews`, `BoardNews`, `BoardWatch`), the outs of the
+  four children and the request and tab constants are base types, and `sessions` is the fourth
+  group: it owns the refusal of a tab, the route of an answer of the user and the slots on the
+  board, builds the messages of its children, and the agent group names nothing below it. The
+  pillar has 30 names; `graph_core_cross_edges` 463 -> 453, `graph_platform_to_pillar`
+  134 -> 127, `graph_root_fan_out` 38 -> 36. Left: the board facts that the integration tests
+  wait on (`board_posts`, `board_history`, `board_has`, `board_taken`: the board tells no out for
+  a post), `transcript_rows`, `transcript_row`, `transcript_selection` and the `view_in_test`
+  reads, the child messages `ComposerMsg` and `EditMsg`, the reads of the agent group into the
+  other groups, and the visibility of the constructor modules (critic N4 of pass 10).*
   Decisions of S6, each auto-approved for the final review of the user:
   - D-S6-1: the models that the root keeps move into their pillar: `base_pick` and `link_open` to
     the documents, `background` and `agent_log` to the agent (ADR 0048); `pillars.md` follows.
