@@ -1,7 +1,7 @@
 //! The commands of the children of the agent group (COMP-5, COMP-6).
 
 use crate::core::agent::terms_io::TermCmd;
-use crate::core::agent::{board_link, chat_input, jobs, side_chats};
+use crate::core::agent::{board_link, chat_input, side_chats};
 use crate::core::shared::agent;
 use crate::core::shared::agent::Launch;
 use crate::core::shared::agent::api::Light;
@@ -33,9 +33,14 @@ pub enum Cmd {
     /// COMMAND-8); the runtime answers with `LogLines`. It and `Stop` both write into
     /// `.zendo/agent.log`, so they keep their order.
     Log(Vec<String>),
-    /// A command of the jobs of the agent: the read of the input of a recap, which the jobs hear
-    /// back in their `News` (WORK-12).
-    Jobs(jobs::Cmd),
+    /// Read what the recap of the first file of `candidates` that needs one takes: its text, and
+    /// what git has of it. A candidate: the path from the root of the repository, and the hash of
+    /// the text that its recap is of; `auto`: a recap that the user did not ask for (WORK-12). The
+    /// runtime answers with `RecapRead`.
+    ReadRecap {
+        candidates: Vec<(String, Option<String>)>,
+        auto: bool,
+    },
     /// Send the stop signal to the process group `pgid`, or the kill signal with `force`, and write
     /// it into the log of the agent with what the group runs, `label`; a group that is no
     /// background process gets none (BG-3, BG-9). The runtime answers with `Process`.

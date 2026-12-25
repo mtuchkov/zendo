@@ -2,13 +2,12 @@
 //! command of the group (COMP-5), so that the root names only its child:
 //! `Msg::agent(chat_input::News::..)` (issue #187). Each `impl` is written by hand: the graph of
 //! the app sees an `impl` as an item, not one that a macro writes.
-use super::{Cmd, Msg, connection};
+use super::{Cmd, Msg, background_work, connection};
 use crate::core::agent::chat_input::Msg as ChatMsg;
 use crate::core::agent::chat_input::composer::{tools, window};
 use crate::core::agent::chat_input::{ComposerMsg, EditMsg};
-use crate::core::agent::jobs::RecapJob;
 use crate::core::agent::terms_io::TermCmd;
-use crate::core::agent::{board_link, chat_input, images, jobs, recaps, side_chats, terms_io};
+use crate::core::agent::{board_link, chat_input, images, side_chats, terms_io};
 use crate::core::shared::agent;
 use crate::core::shared::agent::Launch;
 use crate::core::shared::agent::api::Asked;
@@ -134,22 +133,20 @@ impl Msg {
 
 /// The jobs of the agent that the root starts and ends (WORK, ADR 0008).
 impl Msg {
-    /// The job `job` starts in the throwaway session `key`.
-    pub fn job_start(key: String, job: RecapJob) -> Msg {
-        Msg::Jobs(jobs::Msg::Start {
-            key,
-            job: Box::new(job),
-        })
+    /// The recap of the file `rel`, whose text `text` has the hash `hash`, starts in the throwaway
+    /// session `key`; `auto`: a recap that the user did not ask for (WORK-2, WORK-9, FILES-28).
+    pub fn recap_job(key: String, rel: String, hash: String, text: String, auto: bool) -> Msg {
+        Msg::Work(background_work::Msg::recap_job(key, rel, hash, text, auto))
     }
 
     /// The text `text` of the file `rel` came for its review: the job starts (WORK-13).
     pub fn review_text(rel: String, text: String) -> Msg {
-        Msg::Jobs(jobs::Msg::Review { rel, text })
+        Msg::Work(background_work::Msg::review_text(rel, text))
     }
 
     /// The agent went down: its job goes.
     pub fn jobs_drop() -> Msg {
-        Msg::Jobs(jobs::Msg::Drop)
+        Msg::Work(background_work::Msg::jobs_drop())
     }
 }
 
@@ -336,18 +333,6 @@ impl From<terms_io::News> for Msg {
     }
 }
 
-impl From<jobs::Msg> for Msg {
-    fn from(msg: jobs::Msg) -> Self {
-        Msg::Jobs(msg)
-    }
-}
-
-impl From<recaps::News> for Msg {
-    fn from(news: recaps::News) -> Self {
-        Msg::Jobs(jobs::Msg::Read(news))
-    }
-}
-
 impl From<board_link::Cmd> for Cmd {
     fn from(cmd: board_link::Cmd) -> Self {
         Cmd::Board(cmd)
@@ -369,12 +354,6 @@ impl From<chat_input::Cmd> for Cmd {
 impl From<TermCmd> for Cmd {
     fn from(cmd: TermCmd) -> Self {
         Cmd::Term(cmd)
-    }
-}
-
-impl From<jobs::Cmd> for Cmd {
-    fn from(cmd: jobs::Cmd) -> Self {
-        Cmd::Jobs(cmd)
     }
 }
 

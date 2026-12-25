@@ -84,7 +84,7 @@ fn the_input_of_a_recap_holds_the_work() {
     assert!(j.has_no_job());
     let next = j.update(Msg::Recaps(recaps::Msg::Next), now);
     assert!(
-        matches!(&next[..], [Out::Do(Cmd::Recaps(recaps::Cmd::Input { candidates, auto: false }))] if *candidates == [("a.md".to_string(), None)]),
+        matches!(&next[..], [Out::Do(Cmd::ReadRecap { candidates, auto: false })] if *candidates == [("a.md".to_string(), None)]),
         "it goes first"
     );
     let none = recaps::News::Input {
@@ -117,7 +117,7 @@ fn the_input_of_a_recap_starts_it_while_the_agent_is_free() {
     j.update(ask("a.md"), now);
     let read = j.update(next(), now);
     assert!(
-        matches!(&read[..], [Out::Do(Cmd::Recaps(recaps::Cmd::Input { candidates, auto: false }))] if *candidates == [("a.md".to_string(), None)]),
+        matches!(&read[..], [Out::Do(Cmd::ReadRecap { candidates, auto: false })] if *candidates == [("a.md".to_string(), None)]),
         "{read:?}"
     );
     assert!(j.update(came(), now).is_empty(), "the agent is not up");
@@ -412,17 +412,16 @@ fn an_ask_for_the_recap_during_another_job_of_the_file_is_kept() {
     assert!(
         matches!(
             &next[..],
-            [Out::Do(Cmd::Recaps(recaps::Cmd::Input { candidates, auto: false }))]
+            [Out::Do(Cmd::ReadRecap { candidates, auto: false })]
                 if candidates[..] == [("a.md".to_string(), None)]
         ),
         "{next:?}"
     );
     let more = j.update(Msg::Recaps(recaps::Msg::Next), now);
     assert!(
-        !more.iter().any(|o| matches!(
-            o,
-            Out::Do(Cmd::Recaps(recaps::Cmd::Input { auto: false, .. }))
-        )),
+        !more
+            .iter()
+            .any(|o| matches!(o, Out::Do(Cmd::ReadRecap { auto: false, .. }))),
         "one recap of the file on request: {more:?}"
     );
 }

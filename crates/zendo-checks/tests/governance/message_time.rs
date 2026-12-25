@@ -8,10 +8,10 @@ use syn::visit::{self, Visit};
 
 /// The files of the jobs and of their children.
 const FILES: [&str; 4] = [
-    "src/core/agent/jobs.rs",
-    "src/core/agent/recaps.rs",
-    "src/core/agent/reviews.rs",
-    "src/core/agent/meta.rs",
+    "src/core/agent/background_work/jobs.rs",
+    "src/core/agent/background_work/recaps.rs",
+    "src/core/agent/background_work/reviews.rs",
+    "src/core/agent/background_work/meta.rs",
 ];
 
 /// The types that hold a time.

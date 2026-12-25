@@ -13,8 +13,8 @@ use crate::runtime::platform::perform::Context;
 use crate::runtime::platform::{disk_look, tree_git};
 use crate::text::{fnv, note_hash, shared};
 use std::path::{Path, PathBuf};
+use zendo_core::core::agent::RecapRead;
 use zendo_core::core::agent::{ChatCmd, ChatNews};
-use zendo_core::core::agent::{JobsCmd, RecapsNews};
 
 /// A command of a child of the docs group, for the one function of its owner, whose type holds
 /// only the answers of that child (COMP-6, ADR 0043): a command of a backup that waits, the
@@ -162,18 +162,16 @@ fn editor(ask: core_editor::Cmd) -> core_editor::News {
     core_editor::News::Spare(shared::spare(bytes))
 }
 
-/// A command of the jobs: the input of a recap, read from the root of the repository (WORK-12).
-/// The answer is the news of the recaps, which the agent group gives the jobs (COMP-6).
-pub(in crate::runtime) fn jobs(ask: JobsCmd, context: &Context) -> RecapsNews {
-    use zendo_core::core::agent::{RecapsCmd as Ask, RecapsNews as News};
-    match ask {
-        JobsCmd::Recaps(Ask::Input { candidates, auto }) => {
-            let read =
-                docs_disk::recap_input(&context.root, &context.locks, &candidates, auto, fnv::hash);
-            let input = read.map(Box::new);
-            News::Input { auto, input }
-        }
-    }
+/// The read of the input of a recap of the first file of `candidates` that needs one, from the
+/// root of the repository (WORK-12); `auto`: a recap that the user did not ask for. The answer is
+/// the answer of this effect only (COMP-6, ADR 0043).
+pub(in crate::runtime) fn read_recap(
+    candidates: &[(String, Option<String>)],
+    auto: bool,
+    context: &Context,
+) -> RecapRead {
+    let read = docs_disk::recap_input(&context.root, &context.locks, candidates, auto, fnv::hash);
+    RecapRead::read(auto, read)
 }
 
 /// A command of the chat inputs: the files of the repository for the `@` suggestions, the file

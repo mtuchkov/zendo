@@ -2,10 +2,10 @@
 //! effect, built by its own constructors (ADR 0043, addendum of step S6). The runtime names no type
 //! of a child, and the function of an effect returns the type of that effect, so it cannot route
 //! the answer of the log into the path of a stop, nor build a key or a click of the group.
-use super::{Msg, background, connection};
-use crate::core::shared::LogFailure;
+use super::{Msg, background_work, connection};
 use crate::core::shared::agent::api::{Api, Asked};
 use crate::core::shared::procs::Proc;
+use crate::core::shared::{LogFailure, RecapInput};
 
 /// The answers of the light model: the models on the machine, the check of the login, and the
 /// answer to one question (NAMES-15, NAMES-21, REKEY-6).
@@ -32,24 +32,24 @@ impl LightModel {
 /// The answers of the background processes: a scan of the process tree, and the answers of a stop
 /// (BG-1, BG-3, BG-7, BG-9, BG-10, COMMAND-8).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Process(background::Msg);
+pub struct Process(background_work::Processes);
 
 impl Process {
     /// A scan: the process of zendo `me`, the processes of its tree, and the groups of the list
     /// that are still there, `exist`.
     pub fn scanned(me: u32, procs: Vec<Proc>, exist: Vec<u32>) -> Process {
-        Process(background::Msg::Procs { me, procs, exist })
+        Process(background_work::Processes::scanned(me, procs, exist))
     }
 
     /// The runtime did not signal the group `pgid`, which runs `label`: it is not a background
     /// process (BG-3).
     pub fn refused(pgid: u32, label: String) -> Process {
-        Process(background::Msg::Refused { pgid, label })
+        Process(background_work::Processes::refused(pgid, label))
     }
 
     /// The line of a stop did not go into the log of the agent (COMMAND-8).
     pub fn log_failed(failure: LogFailure) -> Process {
-        Process(background::Msg::LogFailed(failure))
+        Process(background_work::Processes::log_failed(failure))
     }
 }
 
@@ -102,9 +102,35 @@ impl LightModel {
 }
 
 impl Process {
-    /// The message of the background processes that the answer is.
-    pub(super) fn into_child(self) -> background::Msg {
-        self.0
+    /// The message of the background work that the answer is.
+    pub(super) fn into_msg(self) -> Msg {
+        Msg::Work(background_work::Msg::Processes(self.0))
+    }
+}
+
+/// The answer of the read of the input of a recap: the text of the file and what git has of it,
+/// none where no file needs one or its file is not there (WORK-12).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecapRead {
+    auto: bool,
+    input: Option<RecapInput>,
+}
+
+impl RecapRead {
+    /// The input `input` of a recap; `auto`: a recap that the user did not ask for.
+    pub fn read(auto: bool, input: Option<RecapInput>) -> RecapRead {
+        RecapRead { auto, input }
+    }
+
+    /// The message of the background work that the answer is.
+    pub(super) fn into_msg(self) -> Msg {
+        Msg::Work(background_work::Msg::recap_read(self.auto, self.input))
+    }
+}
+
+impl From<RecapRead> for Msg {
+    fn from(answer: RecapRead) -> Self {
+        Msg::RecapRead(answer)
     }
 }
 

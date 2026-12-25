@@ -2,8 +2,8 @@
 //! group, built here so that the root names no message of a child (COMP-5, step S6). Each one is
 //! written by hand: the graph of the app sees a function as an item, not one that a macro writes.
 use super::Msg;
-use crate::core::agent::meta;
-use crate::core::agent::{hold, jobs, names, recaps, reviews, titles};
+use crate::core::agent::background_work::{self as work, BackgroundWork};
+use crate::core::agent::{hold, names};
 use crate::core::shared::TitleJob;
 use chrono::{DateTime, Local};
 use std::path::PathBuf;
@@ -42,19 +42,14 @@ impl Msg {
     /// The float that opened at `opened` closed with its note in `path` and the text `text`;
     /// `quiet`: no question goes (FLOAT-19).
     pub fn title_closed(opened: DateTime<Local>, path: PathBuf, text: String, quiet: bool) -> Msg {
-        Msg::Titles(titles::Msg::Closed {
-            opened,
-            path,
-            text,
-            quiet,
-        })
+        Msg::Work(work::Msg::title_closed(opened, path, text, quiet))
     }
 
     /// The question for the title of `job`, of the note `rel` with the text `text` on the day
     /// `today`: the link asks the light model while one answers, else the group asks in a throwaway
     /// session of the name model (FLOAT-18, NAMES-15, NAMES-16).
     pub fn title_question(job: TitleJob, today: &str, rel: &str, text: &str) -> Msg {
-        let prompt = meta::prompt("TITLE: <the title>\n", today, rel, text);
+        let prompt = BackgroundWork::title_prompt(today, rel, text);
         Msg::ask_title(job.opened, job.old, prompt)
     }
 
@@ -66,22 +61,17 @@ impl Msg {
         failed: Option<String>,
         float: Option<String>,
     ) -> Msg {
-        Msg::Titles(titles::Msg::Answer {
-            job,
-            title: meta::parse_meta(answer).0,
-            failed,
-            float,
-        })
+        Msg::Work(work::Msg::title_answer(job, answer, failed, float))
     }
 
     /// The file `old` is `new` now: the note of a closed float follows it.
     pub fn title_moved(old: PathBuf, new: PathBuf) -> Msg {
-        Msg::Titles(titles::Msg::Moved { old, new })
+        Msg::Work(work::Msg::title_moved(old, new))
     }
 
     /// The note in `path` went to spec: it keeps the name of its file (SPEC-7).
     pub fn title_keeps_name(path: PathBuf) -> Msg {
-        Msg::Titles(titles::Msg::KeepName(path))
+        Msg::Work(work::Msg::title_keeps_name(path))
     }
 }
 
@@ -110,63 +100,63 @@ impl Msg {
     /// After write mode, the file `rel` lacks a title or front matter, or not: it waits for the
     /// agent when it lacks one (NOTE-22).
     pub fn meta_ask(rel: String, lacks: bool) -> Msg {
-        Msg::Jobs(jobs::Msg::Meta(meta::Msg::Want { rel, lacks }))
+        Msg::Work(work::Msg::meta_ask(rel, lacks))
     }
 
     /// The agent can take the question of the file `rel`, which has the text `text`, none when it
     /// is not open; `note`: it is a note (NOTE-22, NOTE-23).
     pub fn meta_start(rel: String, text: Option<String>, note: bool) -> Msg {
-        Msg::Jobs(jobs::Msg::MetaStart { rel, text, note })
+        Msg::Work(work::Msg::meta_start(rel, text, note))
     }
 
     /// The answer for the file `rel` came, and the file has the text `now`, none when it is not
     /// open: the answer goes into it (NOTE-23).
     pub fn meta_done(rel: String, now: Option<String>) -> Msg {
-        Msg::Jobs(jobs::Msg::Meta(meta::Msg::Now { rel, now }))
+        Msg::Work(work::Msg::meta_done(rel, now))
     }
 
     /// The review key: the second press within the chord asks.
     pub fn review_key() -> Msg {
-        Msg::Jobs(jobs::Msg::Reviews(reviews::Msg::Key))
+        Msg::Work(work::Msg::review_key())
     }
 
     /// The user asked for a review of `rel`.
     pub fn review_ask(rel: String) -> Msg {
-        Msg::Jobs(jobs::Msg::Reviews(reviews::Msg::Ask(rel)))
+        Msg::Work(work::Msg::review_ask(rel))
     }
 
     /// The open file is `here`: the review of another file goes.
     pub fn review_here(here: Option<String>) -> Msg {
-        Msg::Jobs(jobs::Msg::Reviews(reviews::Msg::Here(here)))
+        Msg::Work(work::Msg::review_here(here))
     }
 
     /// The review turn of `rel` ended with the text `buf`, or failed with `failed`.
     pub fn review_done(rel: String, buf: String, failed: Option<String>) -> Msg {
-        Msg::Jobs(jobs::Msg::Reviews(reviews::Msg::Done { rel, buf, failed }))
+        Msg::Work(work::Msg::review_done(rel, buf, failed))
     }
 
     /// The user asked for a recap of `rel`.
     pub fn recap_ask(rel: String, offline: bool) -> Msg {
-        Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Ask { rel, offline }))
+        Msg::Work(work::Msg::recap_ask(rel, offline))
     }
 
     /// A key or a click came: the recaps wait for an idle user (WORK-12).
     pub fn recap_input() -> Msg {
-        Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input))
+        Msg::Work(work::Msg::recap_input())
     }
 
     /// The settings turn the automatic recaps off (WORK-18).
     pub fn recap_auto_off() -> Msg {
-        Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::AutoOff))
+        Msg::Work(work::Msg::recap_auto_off())
     }
 
     /// Something changed that can give a file a new text.
     pub fn recap_stir() -> Msg {
-        Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Stir))
+        Msg::Work(work::Msg::recap_stir())
     }
 
     /// The files for an automatic recap, each with the hash of the text of its recap.
     pub fn recap_auto(candidates: Vec<(String, Option<String>)>) -> Msg {
-        Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Auto(candidates)))
+        Msg::Work(work::Msg::recap_auto(candidates))
     }
 }

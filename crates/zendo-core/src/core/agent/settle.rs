@@ -4,7 +4,8 @@
 //! and the board ticks with the sessions as the group knows them (ADR 0008, ADR 0010, WORK-2,
 //! WORK-9, NAMES-1, FLOAT-18, BOARD-1). The root gives only what it knows (COMP-3, COMP-7).
 use super::{Agent, Msg, Out, board};
-use crate::core::agent::{jobs, names, titles};
+use crate::core::agent::background_work as work;
+use crate::core::agent::names;
 use crate::core::shared::At;
 use crate::core::shared::agent::session_key;
 use chrono::{DateTime, Local};
@@ -31,25 +32,9 @@ pub(super) fn settle(g: &mut Agent, s: Settle, at: At, out: &mut Vec<Out>) {
     board::tick(g, s.offline, at, out);
 }
 
-/// A question for a title went, or the question that the titles took had no float any more.
-fn title_asked(o: &Out) -> bool {
-    matches!(
-        o,
-        Out::Titles(titles::Out::AskFloat(_) | titles::Out::Ask { .. } | titles::Out::Gone)
-    )
-}
-
 /// A question for a name went.
 fn name_asked(o: &Out) -> bool {
     matches!(o, Out::Names(names::Out::Ask { .. }))
-}
-
-/// A review or the question for the metadata of a file started.
-fn job_started(o: &Out) -> bool {
-    matches!(
-        o,
-        Out::Jobs(jobs::Out::ReviewStart(_) | jobs::Out::MetaAsk(_))
-    )
 }
 
 impl Agent {
@@ -64,12 +49,7 @@ impl Agent {
 
     /// Ask for the title of the open float, or of a closed float. True when it asked.
     fn title_tick(&mut self, s: &Settle, at: At, out: &mut Vec<Out>) -> bool {
-        let typed = s
-            .float
-            .clone()
-            .map(|(opened, text)| titles::Msg::Typed { opened, text });
-        typed.is_some_and(|msg| self.step(Msg::Titles(msg), at, out, title_asked))
-            || self.step(Msg::Titles(titles::Msg::Next), at, out, title_asked)
+        self.work_turn(work::Msg::TitleTurn(s.float.clone()), at, out)
     }
 
     /// Ask for the name of the first agent session that is due: it has none, and its conversation
@@ -95,21 +75,17 @@ impl Agent {
     /// then a title or a name, which does not wait for the turns of the chat; then, when it is
     /// idle, a recap (WORK-2, WORK-9, NAMES-1).
     fn job_tick(&mut self, s: &Settle, at: At, out: &mut Vec<Out>) {
-        if !self.jobs.takes_job() {
+        if !self.work.takes_job() {
             return;
         }
         let idle = self.idle();
-        let review = Msg::Jobs(jobs::Msg::next_review());
-        let meta = Msg::Jobs(jobs::Msg::next_meta());
-        if idle
-            && (self.step(review, at, out, job_started) || self.step(meta, at, out, job_started))
-        {
+        if idle && self.work_turn(work::Msg::JobTurn, at, out) {
             return;
         }
         if self.title_tick(s, at, out) || self.name_tick(s, at, out) || !idle {
             return;
         }
-        self.route(Msg::Jobs(jobs::Msg::next_recap()), at, out);
+        self.route(Msg::Work(work::Msg::next_recap()), at, out);
     }
 }
 

@@ -3,11 +3,10 @@
 use super::Agent;
 use super::hold::{HOLD_AGAIN, Hold};
 use super::transcript::Threads;
+use crate::core::agent::background_work::jobs::Jobs;
 use crate::core::agent::board_link::BoardLink;
-use crate::core::agent::jobs::Jobs;
+use crate::core::agent::names;
 use crate::core::agent::side_chats::SideChats;
-use crate::core::agent::titles::Titles;
-use crate::core::agent::{meta, names};
 use std::time::Instant;
 
 impl Agent {
@@ -89,20 +88,20 @@ impl Agent {
     /// A question for the title of the float that opened at `opened` runs: to the light model, or
     /// in the throwaway session of a job (FLOAT-19).
     pub fn asks_title(&self, opened: chrono::DateTime<chrono::Local>) -> bool {
-        self.connection.asks_title(opened) || self.jobs.asks_title(opened)
+        self.connection.asks_title(opened) || self.work.asks_title(opened)
     }
 
     /// The agent can take a job in the background: it runs, told its name, has no job, and no
     /// input of a recap is read; the jobs know it (WORK-9, ADR 0008). The group decides with it
     /// when it settles.
     pub(super) fn takes_job(&self) -> bool {
-        self.jobs.takes_job()
+        self.work.takes_job()
     }
 
     /// The agent can take the recap of a worktree: it told its name, as the link knows, and has no
     /// job in the background, and no input of a recap is read. It need not be idle (FILES-29).
     pub fn takes_worktree_recap(&self) -> bool {
-        self.jobs.has_no_job() && self.connection.ready()
+        self.work.has_no_job() && self.connection.ready()
     }
 
     /// The agent answers in a chat thread.
@@ -116,22 +115,16 @@ impl Agent {
         self.takes_job() && !self.answers()
     }
 
-    /// Whether the markdown text `text` lacks a title, or front matter but in a note (`note`): its
-    /// file waits for the agent after write mode (NOTE-22, NOTE-23).
-    pub fn lacks_meta(text: &str, note: bool) -> bool {
-        meta::needs(text, note).is_some()
-    }
-
     /// The agent writes the recap of the file `rel` now, which the heads of the recap show
     /// (WORK-9).
     pub fn writes_recap_of(&self, rel: &str) -> bool {
-        self.jobs.writes_recap_of(rel)
+        self.work.writes_recap_of(rel)
     }
 
     /// The time at which an automatic recap can start, while the agent is idle; none while the
     /// automatic recaps are off (WORK-2, WORK-10, WORK-18).
     pub fn recap_at(&self, now: Instant) -> Option<Instant> {
-        self.idle().then(|| self.jobs.recap_at(now)).flatten()
+        self.idle().then(|| self.work.recap_at(now)).flatten()
     }
 
     /// The chat threads: their items, turns and queues.
@@ -161,14 +154,24 @@ impl Agent {
         &self.names
     }
 
-    /// The closed floats and the questions for their titles (FLOAT-19).
-    pub fn titles(&self) -> &Titles {
-        &self.titles
+    /// A closed float waits for its title, or a question for one waits (FLOAT-19).
+    pub fn titles_wait(&self) -> bool {
+        self.work.titles_wait()
+    }
+
+    /// The float that opened at `opened`, with the text `text`, waits for a title (FLOAT-18).
+    pub fn title_live(&self, opened: chrono::DateTime<chrono::Local>, text: &str) -> bool {
+        self.work.title_live(opened, text)
+    }
+
+    /// The note of the float that opened at `opened` keeps the name of its file (SPEC-7).
+    pub fn title_keeps_name(&self, opened: chrono::DateTime<chrono::Local>) -> bool {
+        self.work.title_keeps_name(opened)
     }
 
     /// The job of the agent in the background, and what waits for it.
     pub fn jobs(&self) -> &Jobs {
-        &self.jobs
+        self.work.jobs()
     }
 
     /// The side chats and the forks of the agent sessions (ASIDE, FORK).

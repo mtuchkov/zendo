@@ -17,7 +17,7 @@ use crate::core::screen::{copies, look, rekey, tips};
 use crate::core::{agent, app, docs, shared};
 use crate::runtime::agent::perform_agent as processes;
 use crate::runtime::docs::perform_backup::reconcile;
-use crate::runtime::docs::perform_docs::{chat_input, jobs};
+use crate::runtime::docs::perform_docs::{chat_input, read_recap};
 use crate::runtime::docs::perform_link::link_open;
 use crate::runtime::machine::perform_settings::keys_now;
 use crate::runtime::platform::clipboard;
@@ -1687,28 +1687,14 @@ fn a_command_of_the_agent_group_answers_its_child() {
     assert_eq!(format!("{root:?}"), format!("[Agent({once})]"));
 }
 
-// WORK-12, COMP-6, ADR 0043: the input of a recap answers with the news of the recaps, which the
-// agent group gives the jobs; with no file that needs a recap there is no input.
+// WORK-12, COMP-6, ADR 0043: the input of a recap answers with its own answer, which the agent
+// group gives the jobs; with no file that needs a recap there is no input.
 #[test]
 fn the_input_of_a_recap_answers_the_jobs() {
-    use zendo_core::core::agent::JobsCmd;
-    use zendo_core::core::agent::{RecapsCmd, RecapsNews as News};
+    use zendo_core::core::agent::RecapRead;
     let dir = folder("recap-input");
-    let ask = JobsCmd::Recaps(RecapsCmd::Input {
-        candidates: Vec::new(),
-        auto: true,
-    });
-    let answer = jobs(ask, &context(&dir));
-    assert!(
-        matches!(
-            &answer,
-            News::Input {
-                auto: true,
-                input: None
-            }
-        ),
-        "{answer:?}"
-    );
+    let answer = read_recap(&[], true, &context(&dir));
+    assert_eq!(answer, RecapRead::read(true, None), "{answer:?}");
     fs::remove_dir_all(dir.parent().unwrap()).unwrap();
 }
 

@@ -7,7 +7,7 @@
 mod answers;
 mod ask_msgs;
 mod asks;
-pub(in crate::core::agent) mod background;
+pub(in crate::core::agent) mod background_work;
 mod board;
 pub(in crate::core::agent) mod board_link;
 pub(in crate::core::agent) mod chat_input;
@@ -18,15 +18,11 @@ pub(in crate::core::agent) mod hold;
 mod image_said;
 pub(in crate::core::agent) mod images;
 mod input;
-pub(in crate::core::agent) mod jobs;
 mod lift;
-pub(in crate::core::agent) mod meta;
 pub(in crate::core::agent) mod names;
 mod out;
 mod processes;
 mod reads;
-pub(in crate::core::agent) mod recaps;
-pub(in crate::core::agent) mod reviews;
 mod said;
 mod settle;
 mod settle_rows;
@@ -35,7 +31,6 @@ mod start;
 mod steps_at;
 mod terms;
 pub(in crate::core::agent) mod terms_io;
-pub(in crate::core::agent) mod titles;
 pub(in crate::core::agent) mod transcript;
 mod view;
 mod view_draw;
@@ -46,23 +41,22 @@ pub use board::Sub;
 pub use cmd::Cmd;
 pub use event::Heard;
 // The prompt with which Claude Code goes on after a stop (`Out::StartCli`, HANDOFF-5).
-pub use answers::{LightModel, LogLines, NotSent, Process};
+pub use answers::{LightModel, LogLines, NotSent, Process, RecapRead};
 pub use hold::CONTINUE;
 pub use out::{InputOut, Out};
 pub use settle::Settle;
 pub use start::Start;
 // The commands of the children, the news that answers them, and the types that they carry
 // (COMP-6, PILLAR-4).
+pub use background_work::jobs::Out as JobsOut;
 pub use board_link::{BoardAsk, BoardWatch, Cmd as BoardCmd};
 pub use chat_input::{Cmd as ChatCmd, News as ChatNews};
-pub use jobs::{Cmd as JobsCmd, Out as JobsOut, RecapJob};
-pub use recaps::{Cmd as RecapsCmd, News as RecapsNews};
 pub use side_chats::{Cmd as ForkCmd, Told};
 pub use terms_io::{News as TermNews, TermCmd};
 // What the names, the titles and the reviews tell the root (`Out::Names`, `Out::Titles`).
+pub use background_work::reviews::{Review, Reviews};
+pub use background_work::titles::Out as TitlesOut;
 pub use names::Out as NamesOut;
-pub use reviews::{Review, Reviews};
-pub use titles::Out as TitlesOut;
 // The messages of the children, which the root still builds: the constructors of `Msg` replace
 // them one by one (COMP-5, step S6).
 pub use board_link::Msg as BoardMsg;
@@ -91,18 +85,16 @@ pub mod lay {
 
 use crate::core::shared::At;
 use crate::core::shared::agent;
-use background::Background;
+use background_work::BackgroundWork;
 use board_link::BoardLink;
 use chat_input::ChatPane;
 use chat_input::Msg as ChatMsg;
 use connection::Connection;
 use hold::Hold;
 use images::ImageNames;
-use jobs::Jobs;
 use side_chats::SideChats;
 use std::path::PathBuf;
 use terms_io::Terminals;
-use titles::Titles;
 use transcript::{ChatView, ViewMsg};
 
 /// The models of the agent group.
@@ -126,14 +118,11 @@ pub struct Agent {
     hold: Option<Hold>,
     /// The questions for the names of the agent sessions (NAMES-10).
     names: names::Names,
-    /// The closed floats and the questions for their titles (FLOAT-19).
-    titles: Titles,
-    /// The job of the agent in the background, and the recaps, reviews and metadata that wait.
-    jobs: Jobs,
     /// The side chats and the forks of the agent sessions, the second row of tabs (ASIDE, FORK).
     sides: SideChats,
-    /// The background processes, their line, and the question at the quit (BG-1 to BG-13).
-    background: Background,
+    /// The background work: the job of the agent in a throwaway session with the recaps, reviews
+    /// and metadata that wait for it, the titles of the floats, and the background processes.
+    work: BackgroundWork,
     /// The root of the repository: the files that the agent names are from it (ACT-6), and the
     /// worktrees of the forks are in it (FORK-10).
     root: PathBuf,
@@ -151,11 +140,10 @@ pub enum Msg {
     /// A message of the terminals: the programs in them, and the choice of the terminal that shows.
     Terms(terms_io::Msg),
     Names(names::Msg),
-    Titles(titles::Msg),
     View(ViewMsg),
-    Jobs(jobs::Msg),
+    /// A message of the background work: the jobs, the titles and the background processes.
+    Work(background_work::Msg),
     Sides(side_chats::Msg),
-    Background(background::Msg),
     /// A message of the chat inputs: the drafts, and the changes, the edits and the chip window of
     /// the input of an agent session.
     Chat(ChatMsg),
@@ -167,6 +155,7 @@ pub enum Msg {
     LightModel(LightModel),
     Process(Process),
     LogLines(LogLines),
+    RecapRead(RecapRead),
     /// After a message: the group asks for a due name or title, starts the next job of the agent
     /// and ticks its board, with what the root knows (`Settle`) (COMP-3, COMP-7).
     Settle(Settle),
@@ -250,8 +239,6 @@ impl Agent {
             ),
             Msg::Names(msg) if asks::name_waits(&self.connection, &msg) => {}
             Msg::Names(msg) => out.extend(self.names.update(msg).into_iter().map(Out::Names)),
-            Msg::Titles(msg) if asks::title_waits(&self.connection, &msg) => {}
-            Msg::Titles(msg) => out.extend(self.titles.update(msg).into_iter().map(Out::Titles)),
             Msg::View(msg) => {
                 let (said, told) = view::view_msg(&mut self.view, &mut self.threads, msg, at);
                 told.into_iter()
@@ -259,13 +246,8 @@ impl Agent {
                 out.extend(said.into_iter().filter_map(out::view_said));
             }
             Msg::Chat(msg) => self.chat_msg(msg, at, out),
-            Msg::Jobs(msg) => self
-                .jobs
-                .update(msg, at)
-                .into_iter()
-                .for_each(|o| said::job_said(self, o, at, out)),
+            Msg::Work(msg) => self.work_msg(msg, at, out),
             Msg::Sides(msg) => lift::sides_msg(self, msg, at, out),
-            Msg::Background(msg) => self.background_msg(msg, at, out),
             // The root takes the messages of Claude Code and the ends in their order: a new Claude
             // session needs the sessions that the repository keeps (NAMES-4, SESSIONS-13).
             // The root opens a terminal before its command goes in: the order stays with the root.
@@ -276,8 +258,9 @@ impl Agent {
             ),
             Msg::Event(e) => event::event(self, e, at, out),
             Msg::LightModel(answer) => self.route(answer.into_msg(), at, out),
-            Msg::Process(answer) => self.background_msg(answer.into_child(), at, out),
+            Msg::Process(answer) => self.route(answer.into_msg(), at, out),
             Msg::LogLines(answer) => self.route(answer.into_msg(), at, out),
+            Msg::RecapRead(answer) => self.route(answer.into_msg(), at, out),
             Msg::NameQuestion { n, id, taken } => {
                 out.extend(self.name_question((n, id), &taken, at))
             }

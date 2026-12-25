@@ -8,8 +8,8 @@ use crate::core::agent::board_link::BoardAsk;
 use crate::core::agent::chat_input::{Msg as ChatMsg, News};
 use crate::core::agent::connection::link;
 use crate::core::agent::terms_io::TermCmd;
-use crate::core::agent::{Cmd, LightModel as AgentNews, Msg, connection};
-use crate::core::agent::{board_link, chat_input, images, jobs, recaps, side_chats, terms_io};
+use crate::core::agent::{Cmd, LightModel as AgentNews, Msg, RecapRead, connection};
+use crate::core::agent::{board_link, chat_input, images, side_chats, terms_io};
 use zendo_test_support::testing;
 
 // COMP-5, COMP-6: the message of the board, the answer of the side chats, the news of the chat
@@ -47,16 +47,9 @@ fn the_answers_of_each_child_become_the_message_of_the_group() {
         Msg::from(AgentNews::checked(None)),
         Msg::LightModel(_)
     ));
-    let none = recaps::News::Input {
-        auto: true,
-        input: None,
-    };
     assert!(matches!(
-        Msg::from(jobs::Msg::Read(none)),
-        Msg::Jobs(jobs::Msg::Read(recaps::News::Input {
-            auto: true,
-            input: None
-        }))
+        Msg::from(RecapRead::read(true, None)),
+        Msg::RecapRead(_)
     ));
 }
 
@@ -91,14 +84,6 @@ fn the_command_of_each_child_becomes_the_command_of_the_group() {
     ));
     let forget = AgentCmd::Forget { key: "k".into() };
     assert!(matches!(Cmd::from(forget), Cmd::Send(_)));
-    let read = jobs::Cmd::Recaps(recaps::Cmd::Input {
-        candidates: Vec::new(),
-        auto: false,
-    });
-    assert!(matches!(
-        Cmd::from(read),
-        Cmd::Jobs(jobs::Cmd::Recaps(recaps::Cmd::Input { auto: false, .. }))
-    ));
 }
 
 // COMP-5, FLOAT-19, NAMES-15: the root asks the light model by name, and the group tells that the

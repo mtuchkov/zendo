@@ -4,7 +4,7 @@
 use crate::core::agent;
 use crate::procs;
 use crate::runtime::agent::perform_forks;
-use crate::runtime::docs::perform_docs::{chat_input, jobs};
+use crate::runtime::docs::perform_docs::{chat_input, read_recap};
 use crate::runtime::machine::perform_settings::light;
 use crate::runtime::platform::perform::{Context, log_failure, log_line};
 use std::path::Path;
@@ -24,7 +24,9 @@ pub(in crate::runtime) fn perform(ask: agent::Cmd, context: &Context) -> Vec<age
             vec![perform_forks::perform(ask, &context.root).into()]
         }
         agent::Cmd::ChatInput(ask) => vec![chat_input(ask, context).into()],
-        agent::Cmd::Jobs(ask) => vec![jobs(ask, context).into()],
+        agent::Cmd::ReadRecap { candidates, auto } => {
+            vec![read_recap(&candidates, auto, context).into()]
+        }
         agent::Cmd::Stop { pgid, force, label } => stop(&context.root, pgid, force, &label)
             .into_iter()
             .map(agent::Msg::from)

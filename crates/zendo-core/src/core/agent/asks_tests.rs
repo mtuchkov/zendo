@@ -1,7 +1,8 @@
 //! The questions for a name or a title that no light model takes, in the agent group alone
 //! (COMP-4): the group asks them in a throwaway session of the agent, with no out to the root.
 use super::super::{Agent, Cmd, Msg, Out, Start};
-use crate::core::agent::{LightModel as AgentNews, jobs, names, titles, transcript};
+use crate::core::agent::background_work::{self as work, jobs, titles};
+use crate::core::agent::{LightModel as AgentNews, names, transcript};
 use crate::core::shared::Item;
 use crate::core::shared::Programs;
 use crate::core::shared::TitleJob;
@@ -257,10 +258,10 @@ fn check() -> Msg {
 
 /// The float that opened at `opened` has three lines and no title: its question is due.
 fn typed(opened: chrono::DateTime<chrono::Local>) -> Msg {
-    Msg::Titles(titles::Msg::Typed {
+    Msg::Work(work::Msg::Titles(titles::Msg::Typed {
         opened,
         text: "One.\nTwo.\nThree.".into(),
-    })
+    }))
 }
 
 // PROFILE-14, NAMES-10, FLOAT-18, COMP-3 (#314): the group decides that nothing names in a run whose
