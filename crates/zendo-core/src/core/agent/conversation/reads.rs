@@ -35,11 +35,6 @@ impl Conversation {
         self.view.cursor_at()
     }
 
-    /// A drag or a shift key selects in the transcript now (PANES-50).
-    pub(in crate::core::agent) fn transcript_selecting(&self) -> bool {
-        self.view.selecting()
-    }
-
     /// The selection of the transcript holds text: its ends differ (PANES-50).
     pub(in crate::core::agent) fn transcript_selects(&self) -> bool {
         self.view.selects()

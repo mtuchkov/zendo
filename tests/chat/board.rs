@@ -61,12 +61,20 @@ fn app_of(cfg: app::Config, dir: &Path) -> App {
     App::on_machine(cfg, machine).unwrap()
 }
 
+/// What the source of the board of `a` watches: its folder and its repository (ADR 0021).
+fn watch(a: &App) -> shared_board::BoardWatch {
+    let Some(agent::Sub::Board(watch)) = query::agent(a).board_sub(Vec::new()) else {
+        panic!("the app has a board")
+    };
+    watch
+}
+
 /// The MCP server of session `s` of the repository of `a`. It waits for the choice of the user
 /// longer than a test drives the app, so that a slow machine does not end the wait first.
 fn server(a: &App, s: usize) -> Ctx {
     Ctx {
-        journal: Journal::at(query::agent(a).board_dir().unwrap()),
-        repo: query::agent(a).board_repo(),
+        journal: Journal::at(watch(a).dir),
+        repo: watch(a).repo,
         session: s,
         exe: "zendo".into(),
         choose_for: Duration::from_secs(60),
@@ -610,7 +618,7 @@ async fn a_watched_message_shows_as_watched() {
         .as_str()
         .unwrap()
         .to_string();
-    assert!(Journal::at(query::agent(&a).board_dir().unwrap()).claim(&id, 2, How::Watched));
+    assert!(Journal::at(watch(&a).dir).claim(&id, 2, How::Watched));
     drive(&mut [&mut a], "the message in session 2", |x| {
         from_board(x[0], 2).len() == 1
     })
@@ -638,7 +646,7 @@ async fn the_author_hears_of_a_tombstone_once() {
         .as_str()
         .unwrap()
         .to_string();
-    let j = Journal::at(query::agent(&a).board_dir().unwrap());
+    let j = Journal::at(watch(&a).dir);
     j.append(&[
         shared_board::Event::Expired { post: p.clone() },
         shared_board::Event::Tombstone {

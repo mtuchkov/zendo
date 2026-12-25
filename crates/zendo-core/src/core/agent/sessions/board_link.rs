@@ -48,16 +48,6 @@ pub struct BoardLink {
 }
 
 impl BoardLink {
-    /// The folder of the board, while zendo has one.
-    pub fn dir(&self) -> Option<PathBuf> {
-        self.dir.clone()
-    }
-
-    /// The repository on the board.
-    pub fn repo(&self) -> String {
-        self.repo.clone()
-    }
-
     /// The live posts, each with whether its lease expired (BOARD-17).
     pub fn posts(&self) -> Vec<bool> {
         self.state.live_posts().map(|p| p.expired()).collect()

@@ -241,15 +241,20 @@ fn the_group_builds_the_subscription_of_its_board() {
     );
 }
 
-// ADR 0021, BOARD-17, COMP-11: the group tells the folder, the repository and the state of its
-// board as plain facts; with no board it has none.
+// ADR 0021, BOARD-17, COMP-11: the group tells the folder and the repository of its board in the
+// subscription of the board, and the state of its board as plain facts; with no board it has none.
 #[test]
 fn the_group_tells_its_board_as_facts() {
     let mut g = Agent::default();
-    assert_eq!((g.board_dir(), g.board_repo()), (None, String::new()));
+    assert_eq!(g.board_sub(Vec::new()), None);
     g.update(Msg::board_open("/board".into(), "repo".into()), at());
-    assert_eq!(g.board_dir().as_deref(), Some(Path::new("/board")));
-    assert_eq!(g.board_repo(), "repo");
+    let Some(Sub::Board(watch)) = g.board_sub(Vec::new()) else {
+        panic!("the board is open")
+    };
+    assert_eq!(
+        (watch.dir.as_path(), watch.repo.as_str()),
+        (Path::new("/board"), "repo")
+    );
     assert_eq!(g.board_posts(), Vec::<bool>::new());
     assert_eq!(g.board_history(), 0);
     assert!(!g.board_has("no such message"));

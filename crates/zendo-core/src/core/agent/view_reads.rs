@@ -25,11 +25,6 @@ impl Agent {
         self.conversation.transcript_cursor()
     }
 
-    /// A drag or a shift key selects in the transcript now (PANES-50).
-    pub fn transcript_selecting(&self) -> bool {
-        self.conversation.transcript_selecting()
-    }
-
     /// The selection of the transcript holds text: its ends differ (PANES-50).
     pub fn transcript_selects(&self) -> bool {
         self.conversation.transcript_selects()
