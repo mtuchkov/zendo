@@ -13,7 +13,6 @@ mod float;
 mod geometry;
 pub use geometry::{
     Annotated, Change as DocumentChange, Comments, Document, Flags, Geometry, Moved, Texts,
-    shown_to_source_in,
 };
 use geometry::{say_row, source_to_shown_in};
 pub(in crate::core::docs) mod read;

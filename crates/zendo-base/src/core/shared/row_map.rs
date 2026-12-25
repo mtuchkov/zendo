@@ -1,8 +1,9 @@
-//! The map between the rows of the read view and the source lines (NOTE-28): the read cursor is
-//! a row and a char of the formatted text, the write cursor a line and a char of the source. The
-//! map takes plain rows: the ones of the document of the editor, a block of them, or the rows of
-//! another view, the transcript of the chat (#290).
-use super::{Flags, LineRows, Texts};
+//! The map between the rows of a read view and the source lines (NOTE-28): the read cursor is a row
+//! and a char of the formatted text, the write cursor a line and a char of the source. The map takes
+//! plain rows: the ones of the document of an editor, a block of them, or the rows of another view,
+//! the transcript of the chat (#290). It holds no model and decides nothing: the editors of the
+//! documents and the root read with it.
+use super::row_lines::{Flags, LineRows, Texts};
 use crate::text::align::{align, joined_source, joined_view, split, to_shown, to_source};
 use crate::text::markdown::Kept;
 
@@ -169,5 +170,5 @@ pub fn say_row(kept: &Kept, head: usize, (line, col): (usize, usize)) -> usize {
 }
 
 #[cfg(test)]
-#[path = "geometry_map_tests.rs"]
+#[path = "row_map_tests.rs"]
 mod tests;

@@ -4,7 +4,8 @@
 //! the theme, the head of the note and the width; while the model has no rows of that key, the
 //! answers are of no rows. The lines stay borrowed: no answer copies them (BUDGET-1).
 use super::{Pass, Writer};
-use crate::core::docs::editor::{say_row, shown_to_source_in, source_to_shown_in};
+use crate::core::docs::editor::{say_row, source_to_shown_in};
+use crate::core::shared::row_map::shown_to_source_in;
 use std::path::Path;
 
 impl Writer {

@@ -3,7 +3,7 @@
 //! whose markdown links show only their text (LINK-1, LINK-8), and all rows for a test.
 use super::{Item, Local, Of, Shown, item_row, row_text};
 use crate::core::agent::ItemInks;
-use crate::core::docs;
+use crate::core::shared::row_map;
 use crate::text::markdown;
 use std::borrow::Cow;
 use std::ops::Range;
@@ -29,7 +29,7 @@ impl<'a> Shown<'a> {
         // The rows of a message are no rows of the editor: the map of the editor takes them as
         // plain rows (NOTE-28).
         let (line, char) =
-            docs::shown_to_source_in(&shown, &inked.rows, (&inked.code, &no_notes), &src, at);
+            row_map::shown_to_source_in(&shown, &inked.rows, (&inked.code, &no_notes), &src, at);
         Some((src.get(line)?.to_string(), char))
     }
 

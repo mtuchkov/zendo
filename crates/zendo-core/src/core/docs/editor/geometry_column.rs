@@ -215,7 +215,7 @@ impl<T: Debug> Debug for Column<T> {
 
 #[path = "geometry_lines.rs"]
 mod lines;
-pub use lines::{Flags, LineRows, Texts};
+pub use crate::core::shared::row_lines::{Flags, Texts};
 
 #[cfg(test)]
 #[path = "geometry_column_tests.rs"]

@@ -344,11 +344,9 @@ mod make;
 
 #[path = "geometry_column.rs"]
 mod column;
-pub use column::{Column, Flags, LineRows, Texts};
+pub use column::{Column, Flags, Texts};
 
-#[path = "geometry_map.rs"]
-mod map;
-pub use map::{say_row, shown_to_source_in, source_to_shown_in};
+pub use crate::core::shared::row_map::{say_row, source_to_shown_in};
 
 #[path = "geometry_notes.rs"]
 mod notes;

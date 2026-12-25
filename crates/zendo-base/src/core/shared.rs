@@ -94,6 +94,8 @@ pub mod question;
 pub mod rank;
 pub mod read_place;
 pub mod read_rows;
+pub mod row_lines;
+pub mod row_map;
 pub mod row_span;
 pub use place::{Place, StepOutput};
 pub mod recap_input;

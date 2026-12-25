@@ -42,7 +42,7 @@ mod msg;
 pub use msg::{Msg, News};
 // What the commands, the news, the out-messages, the facts and the views of the group carry
 // (PILLAR-4).
-pub use editor::{Geometry, Msg as EditorMsg, Out as EditorOut, shown_to_source_in};
+pub use editor::{Geometry, Msg as EditorMsg, Out as EditorOut};
 pub use navigation::tree::View as TreeView;
 pub use storage::conflicts::window as conflicts_window;
 pub use storage::logs::Msg as LogsMsg;

@@ -3,9 +3,8 @@
 //! selection back on their places. The parent gives the source lines, which stay borrowed: no
 //! answer copies them (BUDGET-1).
 use super::{Pass, Writer};
-use crate::core::docs::editor::{
-    Geometry, Pos, TextPlace, read, shown_to_source_in, source_to_shown_in,
-};
+use crate::core::docs::editor::{Geometry, Pos, TextPlace, read, source_to_shown_in};
+use crate::core::shared::row_map::shown_to_source_in;
 use std::path::{Path, PathBuf};
 
 /// The read cursor on its row of the view, and the places in the text of the cursor and of the
