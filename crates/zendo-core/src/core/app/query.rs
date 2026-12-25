@@ -2,7 +2,7 @@
 //! the runtime calls in place of a function of the core past `update`, and in place of a read of
 //! a field of `App`. A public field of `App` has the query of its name, but for two whose types
 //! live outside the core: the keymap and the timing of the actions. A query that
-//! names one would add a pair of the graph (`graph_core_to_io`, `graph_cross_edges`).
+//! names one would add a pair of the graph (`graph_cross_edges`).
 use super::{App, Config, Facts, Focus, KeyHelp, TabRun, Update};
 use super::{At, Pointer, cli, conflict, count, find, overlays, rekey, status, tips};
 use crate::core::agent::Agent;

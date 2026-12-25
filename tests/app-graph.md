@@ -11,7 +11,6 @@ Written by `crates/zendo-checks/tests/governance/app_graph.rs` with `ZENDO_UPDAT
 | `graph_core_cross_edges` | 293 |
 | `graph_split_structs` | 52 |
 | `graph_foreign_reads` (information) | 468 |
-| `graph_core_to_io` | 0 |
 | `graph_public_model_fields` | 130 |
 | `graph_decisions_outside_owner` | 217 |
 | `graph_platform_to_pillar` | 93 |
@@ -1306,7 +1305,7 @@ One fewest cut (`graph_component_cycle_cut`); its pairs of nodes: 5.
 | --- | ---: |
 | `docs` → `root` | 5 |
 
-### Top modules of `src/`, without the pairs of `graph_core_to_io`
+### Top modules of `src/`, without the pairs from the core into a module that does IO
 
 - 9 groups, 147 pairs inside: `agent`, `atomic`, `board`, `docs`, `mcp`, `runtime`, `session`, `setup`, `telemetry`
 - 3 groups, 384 pairs inside: `core`, `responsiveness`, `text`

@@ -3,8 +3,8 @@
 //! the pairs of nodes between two groups, the sets of two or more groups that all reach each other
 //! through them, and one fewest cut: the pairs of groups whose removal leaves no cycle, with the
 //! fewest pairs of nodes in total (a minimum feedback arc set). Two graphs of groups have a key
-//! each: the components of `src/core`, and the top modules of `src/` without the pairs of
-//! `graph_core_to_io`, which that key counts already.
+//! each: the components of `src/core`, and the top modules of `src/` without the pairs from the
+//! core into a module that does IO (ADR 0047), which the crates keep at none (ADR 0049).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -46,7 +46,7 @@ fn each(_: &Node, _: &Node) -> bool {
     true
 }
 
-/// A pair counts unless it goes from the core into a module that does IO (`graph_core_to_io`).
+/// A pair counts unless it goes from the core into a module that does IO.
 fn past_io(a: &Node, b: &Node) -> bool {
     top(&a.module) != "core" || !does_io(&b.module)
 }
@@ -62,7 +62,7 @@ pub const GRAPHS: [(&str, &str, Of, Keep); 2] = [
     ),
     (
         "graph_top_cycle_cut",
-        "Top modules of `src/`, without the pairs of `graph_core_to_io`",
+        "Top modules of `src/`, without the pairs from the core into a module that does IO",
         top_of,
         past_io,
     ),
@@ -179,7 +179,8 @@ pub fn components(graph: &Graph) -> Result<Cycles, String> {
     cycles(graph, GRAPHS[0].2, GRAPHS[0].3)
 }
 
-/// The cycles of the top modules of `src/`, without the pairs of `graph_core_to_io`.
+/// The cycles of the top modules of `src/`, without the pairs from the core into a module that
+/// does IO.
 pub fn tops(graph: &Graph) -> Result<Cycles, String> {
     cycles(graph, GRAPHS[1].2, GRAPHS[1].3)
 }

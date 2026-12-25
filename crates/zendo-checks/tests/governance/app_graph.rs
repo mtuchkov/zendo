@@ -2,9 +2,10 @@
 //! built from the code on each run. Its nodes are the structs, the enums and the traits, and the
 //! free code of each module; its edges are `has`, `uses`, `reads` and `implements`. The numbers
 //! of `tests/graph-baseline.toml` are counted on it and only go down: the components of the core
-//! own their parts (COMP-1), name no parent or sibling (COMP-2), and the core does no IO through
-//! the modules that do IO (CORE-1). `ZENDO_UPDATE_GRAPH=1` writes the report `tests/app-graph.md`
-//! and the full graph `tests/app-graph.dot`.
+//! own their parts (COMP-1) and name no parent or sibling (COMP-2). That the core names no module
+//! that does IO (CORE-1, CORE-8), the crates hold: base and the core do not depend on the runtime
+//! (`workspace`, ADR 0049). `ZENDO_UPDATE_GRAPH=1` writes the report `tests/app-graph.md` and the
+//! full graph `tests/app-graph.dot`.
 
 use crate::core_source::paths;
 use crate::exceptions::{COUNT, Exception};
@@ -117,8 +118,9 @@ const BASELINE: &str = "tests/graph-baseline.toml";
 /// The modules of `src/` that do IO (CORE-1), each a top module or a module in one: they read or
 /// write files, start processes, talk to the network or play sound. `atomic` writes the files of
 /// the user, `repo` reads the files of git, and `mcp` serves the tools of the agent on its streams.
-/// `text` does no IO (`core_source.rs` checks it): the programs of the clipboard run in
-/// `runtime::platform::clipboard`.
+/// `text` does no IO (the clippy file of base holds it): the programs of the clipboard run in
+/// `runtime::platform::clipboard`. The weight of a pair and the cycles of the top modules set the
+/// pairs from the core into them apart (ADR 0047); the crates keep their number at 0.
 const IO: [&str; 12] = [
     "runtime",
     "docs",
@@ -367,17 +369,11 @@ pub fn keys(graph: &Graph) -> Vec<(&'static str, Vec<Item>)> {
         },
         &none,
     );
-    let to_io = pairs(
-        graph,
-        &|_, a, b| top(&a.module) == "core" && does_io(&b.module),
-        &none,
-    );
     let mut keys = vec![
         ("graph_cross_edges", cross),
         ("graph_core_cross_edges", core_cross),
         ("graph_split_structs", split.collect()),
         ("graph_foreign_reads", foreign),
-        ("graph_core_to_io", to_io),
     ];
     keys.extend(graph.opaque.iter().cloned());
     keys.extend(pillar_keys::keys(graph));
@@ -825,9 +821,8 @@ fn the_groups_are_the_module_the_top_module_and_the_core_component() {
     assert_eq!(group(&module("text::decor")), "text");
 }
 
-// CORE-1, COMP-2: an edge from the core into a module that does IO counts, an edge into a pure
-// module does not; an edge between two components counts unless one is `shared`, and a read
-// across them is a foreign read.
+// COMP-2: an edge between two top modules counts; an edge between two components counts unless
+// one is `shared`, and a read across them is a foreign read.
 #[test]
 fn the_keys_count_the_edges_across_the_groups() {
     let app = "pub struct App { pub docs: crate::core::docs::Docs, s: crate::core::shared::S }\n\
@@ -841,11 +836,6 @@ fn the_keys_count_the_edges_across_the_groups() {
         ("runtime", "pub enum Cmd { Go }\n"),
         ("text", "pub struct Line;\n"),
     ]);
-    let lines: Vec<String> = keys(&graph)[4].1.iter().map(Item::line).collect();
-    assert_eq!(
-        lines,
-        ["src/core/app.rs:2  core::app::fn → runtime::Cmd (uses)"]
-    );
     assert_eq!(count(&graph, "graph_cross_edges"), 2, "runtime and text");
     assert_eq!(
         count(&graph, "graph_core_cross_edges"),
@@ -943,8 +933,8 @@ fn the_graph_reads_the_crates_of_the_app() {
     );
 }
 
-// CORE-1: a call of a free function names the free code of its module, by its path or by a `use`
-// name: the core that calls a function of a module that does IO counts.
+// COMP-2: a call of a free function names the free code of its module, by its path or by a `use`
+// name.
 #[test]
 fn a_call_of_a_free_function_is_an_edge_uses() {
     let a = "use crate::session::plain;\n\
@@ -956,35 +946,17 @@ fn a_call_of_a_free_function_is_an_edge_uses() {
     ]);
     let uses = ["core::a::fn → runtime::fn", "core::a::fn → session::fn"];
     assert_eq!(edges_of(&graph, EdgeKind::Uses), uses);
-    assert_eq!(count(&graph, "graph_core_to_io"), 2);
 }
 
 // CORE-1: `runtime::platform::clipboard` runs the programs of the clipboard, and `mcp` serves the
-// tools of the agent on its streams: the core that calls them does IO; `text` does none (issue
-// #229, a correction of the measure).
+// tools of the agent on its streams: both do IO; `text` does none (issue #229, a correction of the
+// measure).
 #[test]
 fn the_clipboard_and_mcp_are_modules_that_do_io() {
-    let a = "pub fn run() { crate::runtime::platform::clipboard::copy(); crate::mcp::serve(); \
-             crate::text::ink::lay(); }\n";
-    let graph = fixture(&[
-        ("core::a", a),
-        ("runtime::platform::clipboard", "pub fn copy() {}\n"),
-        ("text::ink", "pub fn lay() {}\n"),
-        ("mcp", "pub fn serve() {}\n"),
-    ]);
-    let mut found: Vec<String> = keys(&graph)
-        .into_iter()
-        .find(|(key, _)| *key == "graph_core_to_io")
-        .map(|(_, items)| items.into_iter().map(|i| i.what).collect())
-        .unwrap_or_default();
-    found.sort();
-    assert_eq!(
-        found,
-        [
-            "core::a::fn → mcp::fn",
-            "core::a::fn → runtime::platform::clipboard::fn"
-        ]
-    );
+    let module = |text: &str| text.split("::").map(str::to_string).collect::<Vec<_>>();
+    assert!(does_io(&module("runtime::platform::clipboard")));
+    assert!(does_io(&module("mcp")));
+    assert!(!does_io(&module("text::ink")));
 }
 
 // COMP-2: the words of a text in a macro are no path; the paths of its tokens are.
@@ -1225,7 +1197,7 @@ fn the_report_lists_the_items_of_each_key() {
     let graph = fixture(&[("core::app", app), ("runtime", "pub enum Cmd { Go }\n")]);
     let text = report::markdown(&graph, &keys(&graph));
     let at = text
-        .find("### `graph_core_to_io`")
+        .find("### `graph_cross_edges`")
         .expect("a section of the key");
     let section = &text[at..];
     assert!(
