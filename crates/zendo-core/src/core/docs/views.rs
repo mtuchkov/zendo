@@ -2,10 +2,6 @@
 use super::Docs;
 #[cfg(any(test, feature = "testing"))]
 use crate::core::docs::editing::Editing;
-#[cfg(test)]
-use crate::core::docs::editing::editor::Writer;
-#[cfg(test)]
-use crate::core::docs::editing::{large, work};
 use crate::core::shared::backup::QuestionView;
 use crate::core::shared::delta_base::DeltaView;
 use std::path::{Path, PathBuf};
@@ -16,12 +12,6 @@ impl Docs {
     #[cfg(test)]
     pub(in crate::core) fn writes_when_open(&self) -> bool {
         self.navigation.writes_when_open()
-    }
-
-    /// The note pane and the float: the unit tests of the pillar read the model.
-    #[cfg(test)]
-    pub(in crate::core::docs) fn writer(&self) -> &Writer {
-        self.editing.writer()
     }
 
     /// What the question of a backup that waits for the choice of the user shows (WRITE-18 to
@@ -64,12 +54,6 @@ impl Docs {
         self.storage.has_log(rel)
     }
 
-    /// The delta and the visit that counts: the unit tests read them.
-    #[cfg(test)]
-    pub fn work(&self) -> &work::Work {
-        self.editing.work()
-    }
-
     /// What the screen shows of the delta pane: the view of the work.
     pub fn work_view(&self) -> DeltaView {
         self.editing.work_view()
@@ -83,21 +67,5 @@ impl Docs {
             editing: Editing::with_large_margin(margin),
             ..Docs::default()
         }
-    }
-
-    /// The large documents, and the read view of the one that the note pane shows (A6b draft): the
-    /// unit tests read them.
-    #[cfg(test)]
-    pub(in crate::core) fn large(&self) -> &large::LargeDocs {
-        self.editing.large()
-    }
-
-    /// The read view of the large document that the note pane shows, while it is the current
-    /// document: the unit tests read it.
-    #[cfg(test)]
-    pub(in crate::core) fn large_view(&self) -> Option<&large::View> {
-        self.editing
-            .large_shown()
-            .filter(|view| self.navigation.current().map(PathBuf::as_path) == Some(view.path()))
     }
 }

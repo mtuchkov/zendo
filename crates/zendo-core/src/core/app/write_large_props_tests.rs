@@ -198,7 +198,7 @@ impl World {
         let path = path.to_path_buf();
         self.run(|app, cmds| files::open_file(app, cmds, path));
         self.app.focus = Focus::Note;
-        let Some(doc) = self.app.docs.large_view().map(|view| view.doc()) else {
+        let Some(doc) = self.app.docs.large_doc() else {
             return;
         };
         let mut answers = 0;
@@ -219,8 +219,9 @@ impl World {
 
     /// The first line of the document of the note pane, and its file.
     fn first_line(&self) -> Option<(PathBuf, String)> {
-        let path = self.app.docs.large_view()?.path().to_path_buf();
-        let (rows, _) = self.app.docs.large().rows(1)?;
+        self.app.docs.large_doc()?;
+        let path = self.app.docs.library_view().current?.to_path_buf();
+        let (rows, _) = self.app.docs.large_rows(1)?;
         match rows.first()? {
             large_draw::Row::Text(text) => Some((path, text.to_string())),
             _ => None,
@@ -257,10 +258,8 @@ impl World {
                 let other = paths()
                     .into_iter()
                     .find(|path| {
-                        self.app
-                            .docs
-                            .large_view()
-                            .is_none_or(|view| view.path() != path)
+                        self.app.docs.large_doc().is_none()
+                            || self.app.docs.library_view().current != Some(path)
                     })
                     .expect("a file");
                 self.open(&other);
