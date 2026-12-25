@@ -2,10 +2,11 @@
 //! the tree and the find panel, and the questions about a path that the library answers with plain
 //! data (COMP-2, COMP-3). The docs group asks the navigation group for them.
 use super::Docs;
-use crate::core::docs::navigation::{find, library, tree};
+use crate::core::docs::navigation::{find, library};
 use crate::core::shared;
 use crate::core::shared::base_window::BaseView;
 use crate::core::shared::note::Facts;
+use crate::core::shared::tree_view::TreeView;
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime};
 
@@ -16,7 +17,7 @@ impl Docs {
     }
 
     /// What the screen draws of the file tree (VIEW-1): the view of the tree.
-    pub fn tree_view(&self) -> tree::View<'_> {
+    pub fn tree_view(&self) -> TreeView<'_> {
         self.navigation.tree_view()
     }
 

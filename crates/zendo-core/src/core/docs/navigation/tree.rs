@@ -76,7 +76,6 @@ mod scan;
 mod update;
 mod view;
 pub use msg::{Msg, Out};
-pub use view::View;
 
 #[cfg(test)]
 #[path = "tree_tests.rs"]
