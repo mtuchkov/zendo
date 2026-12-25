@@ -62,16 +62,34 @@ pub struct BoardLink {
 }
 
 impl BoardLink {
-    pub fn dir(&self) -> &Option<PathBuf> {
-        &self.dir
+    /// The folder of the board, while zendo has one.
+    pub fn dir(&self) -> Option<PathBuf> {
+        self.dir.clone()
     }
 
-    pub fn repo(&self) -> &String {
-        &self.repo
+    /// The repository on the board.
+    pub fn repo(&self) -> String {
+        self.repo.clone()
     }
 
-    pub fn state(&self) -> &State {
-        &self.state
+    /// The live posts, each with whether its lease expired (BOARD-17).
+    pub fn posts(&self) -> Vec<bool> {
+        self.state.live_posts().map(|p| p.expired()).collect()
+    }
+
+    /// The number of the posts of the recent history (BOARD-17).
+    pub fn history(&self) -> usize {
+        self.state.history().count()
+    }
+
+    /// The board holds the message `id`.
+    pub fn has(&self, id: &str) -> bool {
+        self.state.msg(id).is_some()
+    }
+
+    /// The ids of the messages of this repository that zendo session `r` took.
+    pub fn taken(&self, r: usize) -> Vec<String> {
+        self.state.taken(&self.repo, r)
     }
 
     /// zendo has a board: the start told its folder (ADR 0021).

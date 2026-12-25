@@ -5699,7 +5699,6 @@ digraph app {
   "core::agent::Agent" -> "core::agent::board_link::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::board_link::BoardLink" [label="has"];
   "core::agent::Agent" -> "core::agent::board_link::BoardLink" [label="reads"];
-  "core::agent::Agent" -> "core::agent::board_link::BoardLink" [label="uses"];
   "core::agent::Agent" -> "core::agent::chat_input::composer::composer_msg::Msg" [label="uses"];
   "core::agent::Agent" -> "core::agent::chat_input::pane::ChatPane" [label="has"];
   "core::agent::Agent" -> "core::agent::chat_input::pane::ChatPane" [label="reads"];

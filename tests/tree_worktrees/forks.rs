@@ -289,8 +289,8 @@ fn tabs(a: &App, s: usize) -> Vec<String> {
 /// The MCP server of zendo session `session` on the board of `a`.
 fn server(a: &App, session: usize) -> Ctx {
     Ctx {
-        journal: Journal::at(query::agent(a).board().dir().clone().unwrap()),
-        repo: query::agent(a).board().repo().clone(),
+        journal: Journal::at(query::agent(a).board_dir().unwrap()),
+        repo: query::agent(a).board_repo(),
         session,
         exe: "zendo".into(),
         choose_for: Duration::ZERO,

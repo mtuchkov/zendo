@@ -7,6 +7,7 @@ use crate::core::shared::At;
 use crate::core::shared::SESSIONS;
 use crate::core::shared::agent;
 use crate::core::shared::board::SessionInfo;
+use std::path::PathBuf;
 
 /// A source of events that the agent group listens to (SUB-1, SUB-4).
 #[derive(Clone, Debug, PartialEq)]
@@ -61,6 +62,36 @@ impl Agent {
     /// writes the heartbeat with the sessions (ADR 0021, BOARD-22).
     pub fn board_sub(&self, sessions: Vec<SessionInfo>) -> Option<Sub> {
         self.board.watch(sessions).map(Sub::Board)
+    }
+
+    /// The folder of the board, while zendo has one (ADR 0021).
+    pub fn board_dir(&self) -> Option<PathBuf> {
+        self.board.dir()
+    }
+
+    /// The repository on the board (ADR 0021).
+    pub fn board_repo(&self) -> String {
+        self.board.repo()
+    }
+
+    /// The live posts of the board, each with whether its lease expired (BOARD-17).
+    pub fn board_posts(&self) -> Vec<bool> {
+        self.board.posts()
+    }
+
+    /// The number of the posts of the recent history of the board (BOARD-17).
+    pub fn board_history(&self) -> usize {
+        self.board.history()
+    }
+
+    /// The board holds the message `id` (ADR 0021).
+    pub fn board_has(&self, id: &str) -> bool {
+        self.board.has(id)
+    }
+
+    /// The ids of the messages of this repository that zendo session `r` took (BOARD-9).
+    pub fn board_taken(&self, r: usize) -> Vec<String> {
+        self.board.taken(r)
     }
 
     /// Each zendo session as the board needs it: its agent session, whether it waits for nothing

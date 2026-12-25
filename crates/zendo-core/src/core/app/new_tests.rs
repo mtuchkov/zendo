@@ -174,8 +174,8 @@ fn init_takes_the_facts_of_the_machine() {
     );
     assert_eq!(
         (
-            app.agent.board().dir().as_deref(),
-            app.agent.board().repo().as_str()
+            app.agent.board_dir().as_deref(),
+            app.agent.board_repo().as_str()
         ),
         (Some(Path::new("/board")), "repo")
     );

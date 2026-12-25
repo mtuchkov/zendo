@@ -4,7 +4,6 @@ use super::Agent;
 use super::hold::{HOLD_AGAIN, Hold};
 use super::transcript::Threads;
 use crate::core::agent::background_work::jobs::Jobs;
-use crate::core::agent::board_link::BoardLink;
 use crate::core::agent::names;
 use std::time::Instant;
 
@@ -129,11 +128,6 @@ impl Agent {
     /// The chat threads: their items, turns and queues.
     pub fn threads(&self) -> &Threads {
         &self.threads
-    }
-
-    /// The message board between the sessions.
-    pub fn board(&self) -> &BoardLink {
-        &self.board
     }
 
     /// The session view that waits for the end of a turn (HANDOFF-1).
