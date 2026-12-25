@@ -2,6 +2,7 @@
 use super::{AgentLink, Api, Cmd, Find, Msg, Need, News, Out, Question, View};
 use crate::core::shared::agent;
 use crate::core::shared::agent::Attachment;
+use crate::core::shared::agent::api::Light;
 use crate::core::shared::profile::Kind;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -172,14 +173,14 @@ fn the_api_counts_after_its_check_and_keeps_the_open_questions() {
     let found = l.update(Msg::News(found), now);
     assert!(l.api_pending() && l.api().is_none());
     assert!(
-        matches!(&found[..], [Out::Cmd(Cmd::CheckApi(_)), Out::Hints(Some(h)), Out::Light { api: None, checking: true }] if h.model == "hint"),
+        matches!(&found[..], [Out::Cmd(Cmd::Light(Light::Check(_))), Out::Hints(Some(h)), Out::Light { api: None, checking: true }] if h.model == "hint"),
         "{found:?}"
     );
     l.update(Msg::News(News::ApiChecked(Some(api("haiku")))), now);
     assert!(l.api_ready() && !l.api_pending());
     let asked = asks(l.update(ask("which name"), now));
     assert_eq!(l.open, [name()]);
-    assert!(matches!(&asked[..], [Cmd::AskApi { question, .. }] if *question == name()));
+    assert!(matches!(&asked[..], [Cmd::Light(Light::Ask { question, .. })] if *question == name()));
     let answer = News::Answer {
         question: name(),
         result: Ok("otter".into()),
@@ -256,7 +257,7 @@ fn the_light_model_answers_for_a_pasted_image() {
     };
     let asked = asks(l.update(ask, now));
     assert!(
-        matches!(&asked[..], [Cmd::AskApi { question: Question::Image(p), image: Some(i), .. }] if *p == path && *i == path),
+        matches!(&asked[..], [Cmd::Light(Light::Ask { question: Question::Image(p), image: Some(i), .. })] if *p == path && *i == path),
         "{asked:?}"
     );
     let answer = News::Answer {

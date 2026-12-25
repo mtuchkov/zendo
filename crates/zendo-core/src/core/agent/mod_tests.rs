@@ -12,7 +12,7 @@ use crate::core::shared::Programs;
 use crate::core::shared::RecapInput;
 use crate::core::shared::agent;
 use crate::core::shared::agent::Attachment;
-use crate::core::shared::agent::api::Api;
+use crate::core::shared::agent::api::{Api, Light};
 use crate::core::shared::board;
 use crate::core::shared::profile::Kind;
 use crate::core::shared::session::TERMINALS;
@@ -245,7 +245,10 @@ fn the_link_tells_the_root_in_the_outs_of_the_group() {
     };
     let out = g.update(Msg::Link(find), times::at(t0));
     assert!(
-        matches!(&out[..], [Out::Ask(Cmd::Link(link::Cmd::FindApi(_)))]),
+        matches!(
+            &out[..],
+            [Out::Ask(Cmd::Link(link::Cmd::Light(Light::Find(_))))]
+        ),
         "{out:?}"
     );
     let found = link::News::ApiFound {
@@ -257,7 +260,7 @@ fn the_link_tells_the_root_in_the_outs_of_the_group() {
         matches!(
             &out[..],
             [
-                Out::LinkAsk(Cmd::Link(link::Cmd::CheckApi(_))),
+                Out::LinkAsk(Cmd::Link(link::Cmd::Light(Light::Check(_)))),
                 Out::Hints(Some(_)),
                 Out::Light {
                     api: None,

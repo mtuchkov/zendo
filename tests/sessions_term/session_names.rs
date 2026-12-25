@@ -12,7 +12,6 @@ use ratatui::style::Color;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::core::agent::{LinkCmd, LinkNews};
 use zendo::core::app::query;
 #[cfg(unix)]
 use zendo::core::app::work::names;
@@ -459,7 +458,7 @@ async fn claude_p_names_a_claude_session() {
     let root = repo("names-claude-p", &[("README.txt", "no notes\n")]);
     let cli = mock_claude(&root.join(".claude-mock"), "hooks, layout");
     let mut a = app(&root);
-    a.agent_msg(agent::Msg::from(LinkNews::ApiChecked(Some(
+    a.agent_msg(agent::Msg::from(agent::News::light_checked(Some(
         cli.api("haiku"),
     ))));
     assert_eq!(named(&mut a, 0).await, "hooks");
@@ -487,7 +486,7 @@ async fn a_pasted_image_gets_its_name_from_the_light_model() {
     let root = repo("names-image-api", &[("README.txt", "no notes\n")]);
     let cli = mock_claude(&root.join(".claude-mock"), "Login form");
     let mut a = app(&root);
-    a.agent_msg(agent::Msg::from(LinkNews::ApiChecked(Some(
+    a.agent_msg(agent::Msg::from(agent::News::light_checked(Some(
         cli.api("haiku"),
     ))));
     a.open_panel();
@@ -503,7 +502,7 @@ async fn a_pasted_image_gets_its_name_from_the_light_model() {
     let throwaway = a
         .waiting()
         .iter()
-        .any(|c| matches!(c, Cmd::Agent(agent::Cmd::Link(LinkCmd::Agent(_)))));
+        .any(|c| matches!(c, Cmd::Agent(ask) if ask.to_agent().is_some()));
     until(&mut a, "the text in the chat input", |a| {
         common::input::text(a).contains("login form")
     })
@@ -527,7 +526,7 @@ async fn an_error_of_the_light_model_shows_once() {
     let root = repo("names-api-error", &[("README.txt", "no notes\n")]);
     let cli = mock_claude_with(&root.join(".claude-mock"), Err("Not logged in"));
     let mut a = app(&root);
-    a.agent_msg(agent::Msg::from(LinkNews::ApiChecked(Some(
+    a.agent_msg(agent::Msg::from(agent::News::light_checked(Some(
         cli.api("haiku"),
     ))));
     ask(&mut a, 0, "first question").await;

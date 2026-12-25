@@ -9,11 +9,12 @@ use crate::core::machine::syntax_ask;
 use crate::core::screen::rekey::KeysNow;
 use crate::core::screen::{rekey as core_rekey, tips as core_tips};
 use crate::core::shared::agent::api::Api;
+use crate::core::shared::agent::api::{Asked, Find, Light};
 use crate::runtime::platform::perform::Context;
 use crate::runtime::platform::syntax_load;
 use crate::setup::config::{self, UserConfig};
 use std::path::{Path, PathBuf};
-use zendo_core::core::agent::{LinkCmd, LinkNews};
+use zendo_core::core::agent::News;
 
 /// A setting that a button changed, into the file of the config over the `layers` of the run.
 /// The answer is the failure of the message of the root (`ConfigSet`).
@@ -39,58 +40,47 @@ pub(in crate::runtime) fn set_config(
     .err()
 }
 
-/// A command of the link: the services took the start of the agent and the commands for it; the
-/// light model answers in the news of the link (COMP-6): the light models on the machine with the
-/// variables of the agents (NAMES-15, REKEY-6, ENV-1), the check of the `claude` login
-/// (NAMES-21), and the answer to one question.
-pub(in crate::runtime) fn link(ask: LinkCmd) -> Option<LinkNews> {
-    use zendo_core::core::agent::{
-        Find, LinkCmd as Ask, LinkNews as News, LinkQuestion as Question,
-    };
-    let news = match ask {
-        Ask::StartAgent { .. } | Ask::Agent(_) => return None,
-        Ask::FindApi(Find {
+/// A question of the agent group to the light model; it answers in the news of the group (COMP-6):
+/// the light models on the machine with the variables of the agents (NAMES-15, REKEY-6, ENV-1),
+/// the check of the `claude` login (NAMES-21), and the answer to one question.
+pub(in crate::runtime) fn light(ask: &Light) -> News {
+    match ask {
+        Light::Find(Find {
             kind,
             names,
             hints,
             env,
         }) => {
-            let find = |model| {
-                api::find(kind, model, &api::on_path).map(|api| Api {
+            let find = |model: &Option<String>| {
+                api::find(*kind, model.clone(), &api::on_path).map(|api| Api {
                     env: env.clone(),
                     ..api
                 })
             };
-            News::ApiFound {
-                names: find(names),
-                hints: find(hints),
-            }
+            News::light_found(find(names), find(hints))
         }
-        Ask::CheckApi(api) => News::ApiChecked(Some(api).filter(api::usable)),
-        Ask::AskApi {
+        Light::Check(api) => News::light_checked(Some(api.clone()).filter(api::usable)),
+        Light::Ask {
             api,
             question,
             prompt,
             image,
         } => {
-            let asked = match &question {
-                Question::Name { n, id } => api::LightAsk::Name {
+            let asked = match question {
+                Asked::Name { n, id } => api::LightAsk::Name {
                     n: *n,
                     id: id.clone(),
                 },
-                Question::Image(path) => api::LightAsk::Image(path.clone()),
-                Question::Title { opened, old } => api::LightAsk::Title {
+                Asked::Image(path) => api::LightAsk::Image(path.clone()),
+                Asked::Title { opened, old } => api::LightAsk::Title {
                     opened: *opened,
                     old: old.clone(),
                 },
             };
-            News::Answer {
-                result: api::ask(&api, &asked, &prompt, image.as_deref()),
-                question,
-            }
+            let result = api::ask(api, &asked, prompt, image.as_deref());
+            News::light_answer(question.clone(), result)
         }
-    };
-    Some(news)
+    }
 }
 
 /// The keymap as the settings of the run give it after a write of keys (PROFILE-11, REPO-1).

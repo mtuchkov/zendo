@@ -2,8 +2,9 @@
 
 use crate::core::agent::terms_io::TermCmd;
 use crate::core::agent::{agent_log, background, board_link, chat_input, jobs, link, side_chats};
-#[cfg(test)]
 use crate::core::shared::agent;
+use crate::core::shared::agent::Launch;
+use crate::core::shared::agent::api::Light;
 
 /// A command of a child of the agent group. The root wraps it in one variant of its `Cmd`, and
 /// the runtime answers with the message of the child in the message of the group, so it does not
@@ -35,16 +36,55 @@ pub enum Cmd {
     Log(agent_log::Cmd),
 }
 
-/// The command for the agent process that a command of the group carries, for the tests of the
-/// root: they check what the root sends to the agent (a prompt, a fork, a forget), and name no type
-/// of the link, a child of the group (COMP-2, COMP-4).
-#[cfg(test)]
+/// What the runtime needs of a command of the group, as plain data, so that it names no type of a
+/// child (PILLAR-4): the start of the agent, a command for the agent process, and a question to
+/// the light model (ADR 0010).
 impl Cmd {
+    /// The start of the process of the agent that this command asks for (ZENDO-2).
+    pub fn launch(&self) -> Option<&Launch> {
+        match self {
+            Cmd::Link(link::Cmd::StartAgent(launch)) => Some(launch),
+            _ => None,
+        }
+    }
+
     /// The command for the agent process that this command carries (ADR 0008).
     pub fn to_agent(&self) -> Option<&agent::Cmd> {
         match self {
             Cmd::Link(link::Cmd::Agent(cmd)) => Some(cmd),
             _ => None,
         }
+    }
+
+    /// The command for the agent process that this command carries, to send it; else the command
+    /// itself (ADR 0008).
+    pub fn into_agent(self) -> Result<agent::Cmd, Box<Cmd>> {
+        match self {
+            Cmd::Link(link::Cmd::Agent(cmd)) => Ok(cmd),
+            other => Err(Box::new(other)),
+        }
+    }
+
+    /// The search, the check or the question for the light model that this command carries
+    /// (NAMES-15, NAMES-21, REKEY-6).
+    pub fn light(&self) -> Option<&Light> {
+        match self {
+            Cmd::Link(link::Cmd::Light(light)) => Some(light),
+            _ => None,
+        }
+    }
+}
+
+/// A command for the agent process, as a command of the group (ADR 0008).
+impl From<agent::Cmd> for Cmd {
+    fn from(cmd: agent::Cmd) -> Self {
+        Cmd::Link(link::Cmd::Agent(cmd))
+    }
+}
+
+/// A search, a check or a question for the light model, as a command of the group (NAMES-15).
+impl From<Light> for Cmd {
+    fn from(light: Light) -> Self {
+        Cmd::Link(link::Cmd::Light(light))
     }
 }

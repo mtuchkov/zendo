@@ -3,10 +3,10 @@
 //! agent (ADR 0010) and the journal worker of the board (ADR 0021). Each service sends the
 //! answers of its owner through a sink of that owner, which wraps them once into the message of
 //! the root (COMP-6, ADR 0043).
+use crate::core::shared::agent::Launch;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use zendo_core::core::agent::LinkCmd;
 use zendo_core::core::agent::TermNews;
 
 use tokio::sync::Notify;
@@ -114,24 +114,28 @@ impl Services {
 
     /// The start of the agent and the commands for it, which the link asks for (ADR 0010).
     fn agent(&mut self, command: Cmd) -> Option<Cmd> {
-        match command {
-            Cmd::Agent(core_agent::Cmd::Link(LinkCmd::StartAgent {
+        let Cmd::Agent(ask) = command else {
+            return Some(command);
+        };
+        if let Some(launch) = ask.launch() {
+            let Launch {
                 command,
                 env,
                 root,
                 log,
-            })) => {
-                // The folder of the log is a folder of zendo itself.
-                let _ = log.parent().map(fs::create_dir_all);
-                let (handle, events) = crate_agent::spawn(command, env, root, Some(log));
-                self.adopt_agent(handle, events);
-            }
-            Cmd::Agent(core_agent::Cmd::Link(LinkCmd::Agent(command))) => {
-                if let Some(agent) = &self.agent {
-                    agent.send(command);
-                }
-            }
-            other => return Some(other),
+            } = launch.clone();
+            // The folder of the log is a folder of zendo itself.
+            let _ = log.parent().map(fs::create_dir_all);
+            let (handle, events) = crate_agent::spawn(command, env, root, Some(log));
+            self.adopt_agent(handle, events);
+            return None;
+        }
+        let cmd = match ask.into_agent() {
+            Ok(cmd) => cmd,
+            Err(ask) => return Some(Cmd::Agent(*ask)),
+        };
+        if let Some(agent) = &self.agent {
+            agent.send(cmd);
         }
         None
     }

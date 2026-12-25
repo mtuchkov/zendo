@@ -2,7 +2,6 @@
 //! loop, and its result comes back as a message (ASYNC-1, ASYNC-5).
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use zendo_core::core::agent::LinkCmd;
 
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -192,7 +191,7 @@ impl Executor {
             Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, .. })) => {
                 self.writer.expect(path);
             }
-            Cmd::Agent(core_agent::Cmd::Link(LinkCmd::Agent(_))) => {
+            Cmd::Agent(ask) if ask.to_agent().is_some() => {
                 let releases = self
                     .gate
                     .borrow_mut()

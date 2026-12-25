@@ -100,7 +100,7 @@ digraph app_top {
   "core/agent" -> "core/names" [label="7"];
   "core/agent" -> "core/recaps" [label="2"];
   "core/agent" -> "core/reviews" [label="1"];
-  "core/agent" -> "core/shared" [label="56"];
+  "core/agent" -> "core/shared" [label="65"];
   "core/agent" -> "core/side_chats" [label="9"];
   "core/agent" -> "core/terms_io" [label="7"];
   "core/agent" -> "core/titles" [label="6"];
@@ -158,7 +158,7 @@ digraph app_top {
   "core/library" -> "core/shared" [label="54"];
   "core/library" -> "keys" [label="3"];
   "core/library" -> "text" [label="11"];
-  "core/link" -> "core/shared" [label="12"];
+  "core/link" -> "core/shared" [label="20"];
   "core/link_open" -> "core/shared" [label="5"];
   "core/link_open" -> "text" [label="4"];
   "core/logs" -> "text" [label="8"];
@@ -273,7 +273,7 @@ digraph app_top {
   "runtime" -> "agent" [label="5"];
   "runtime" -> "atomic" [label="21"];
   "runtime" -> "board" [label="6"];
-  "runtime" -> "core/agent" [label="13"];
+  "runtime" -> "core/agent" [label="14"];
   "runtime" -> "core/attention" [label="2"];
   "runtime" -> "core/base_pick" [label="5"];
   "runtime" -> "core/board_link" [label="14"];
@@ -290,7 +290,6 @@ digraph app_top {
   "runtime" -> "core/jobs" [label="1"];
   "runtime" -> "core/large" [label="17"];
   "runtime" -> "core/library" [label="10"];
-  "runtime" -> "core/link" [label="8"];
   "runtime" -> "core/link_open" [label="6"];
   "runtime" -> "core/look" [label="2"];
   "runtime" -> "core/lsp" [label="8"];
@@ -300,7 +299,7 @@ digraph app_top {
   "runtime" -> "core/recaps" [label="2"];
   "runtime" -> "core/rekey" [label="8"];
   "runtime" -> "core/root" [label="107"];
-  "runtime" -> "core/shared" [label="101"];
+  "runtime" -> "core/shared" [label="106"];
   "runtime" -> "core/side_chats" [label="4"];
   "runtime" -> "core/status" [label="7"];
   "runtime" -> "core/syntax_ask" [label="4"];

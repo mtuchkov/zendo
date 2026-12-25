@@ -353,8 +353,6 @@ digraph app {
   subgraph "cluster_core::agent::link::cmd" {
     label="core::agent::link::cmd";
     "core::agent::link::cmd::Cmd" [label="Cmd"];
-    "core::agent::link::cmd::Find" [label="Find"];
-    "core::agent::link::cmd::Question" [label="Question"];
     "core::agent::link::cmd::News" [label="News"];
   }
   subgraph "cluster_core::agent::link::reads" {
@@ -377,6 +375,11 @@ digraph app {
     "core::agent::names::Names" [label="Names"];
     "core::agent::names::Msg" [label="Msg"];
     "core::agent::names::Out" [label="Out"];
+  }
+  subgraph "cluster_core::agent::news" {
+    label="core::agent::news";
+    "core::agent::news::News" [label="News"];
+    "core::agent::news::Kind" [label="Kind"];
   }
   subgraph "cluster_core::agent::out" {
     label="core::agent::out";
@@ -1998,6 +2001,7 @@ digraph app {
     "core::shared::agent::Choice" [label="Choice"];
     "core::shared::agent::Event" [label="Event"];
     "core::shared::agent::Command" [label="Command"];
+    "core::shared::agent::Launch" [label="Launch"];
   }
   subgraph "cluster_core::shared::agent::after" {
     label="core::shared::agent::after";
@@ -2006,6 +2010,9 @@ digraph app {
   subgraph "cluster_core::shared::agent::api" {
     label="core::shared::agent::api";
     "core::shared::agent::api::Api" [label="Api"];
+    "core::shared::agent::api::Find" [label="Find"];
+    "core::shared::agent::api::Asked" [label="Asked"];
+    "core::shared::agent::api::Light" [label="Light"];
   }
   subgraph "cluster_core::shared::agent::attach" {
     label="core::shared::agent::attach";
@@ -5155,7 +5162,6 @@ digraph app {
   "core::agent::agent_log::Out" -> "core::agent::agent_log::Cmd" [label="has"];
   "core::agent::asks::fn" -> "core::agent::images::Msg" [label="uses"];
   "core::agent::asks::fn" -> "core::agent::jobs::job::RecapJob" [label="uses"];
-  "core::agent::asks::fn" -> "core::agent::link::cmd::Question" [label="uses"];
   "core::agent::asks::fn" -> "core::agent::link::AgentLink" [label="reads"];
   "core::agent::asks::fn" -> "core::agent::link::AgentLink" [label="uses"];
   "core::agent::asks::fn" -> "core::agent::Agent" [label="reads"];
@@ -5164,6 +5170,7 @@ digraph app {
   "core::agent::asks::fn" -> "core::agent::names::Msg" [label="uses"];
   "core::agent::asks::fn" -> "core::agent::out::Out" [label="uses"];
   "core::agent::asks::fn" -> "core::agent::titles::Msg" [label="uses"];
+  "core::agent::asks::fn" -> "core::shared::agent::api::Asked" [label="uses"];
   "core::agent::asks::fn" -> "core::shared::title_job::TitleJob" [label="uses"];
   "core::agent::asks::fn" -> "core::shared::fn" [label="uses"];
   "core::agent::asks::fn" -> "core::shared::At" [label="uses"];
@@ -5383,6 +5390,9 @@ digraph app {
   "core::agent::cmd::Cmd" -> "core::agent::side_chats::forks::Cmd" [label="uses"];
   "core::agent::cmd::Cmd" -> "core::agent::terms_io::TermCmd" [label="has"];
   "core::agent::cmd::Cmd" -> "core::agent::terms_io::TermCmd" [label="uses"];
+  "core::agent::cmd::Cmd" -> "core::shared::agent::api::Light" [label="uses"];
+  "core::agent::cmd::Cmd" -> "core::shared::agent::Cmd" [label="uses"];
+  "core::agent::cmd::Cmd" -> "core::shared::agent::Launch" [label="uses"];
   "core::agent::event::Heard" -> "core::shared::Ask" [label="has"];
   "core::agent::event::To" -> "core::agent::event::Heard" [label="has"];
   "core::agent::event::To" -> "core::agent::transcript::Msg" [label="has"];
@@ -5451,17 +5461,12 @@ digraph app {
   "core::agent::lift::fn" -> "core::agent::side_chats::Msg" [label="uses"];
   "core::agent::lift::fn" -> "core::agent::transcript::Out" [label="uses"];
   "core::agent::lift::fn" -> "core::shared::At" [label="uses"];
-  "core::agent::link::cmd::Cmd" -> "core::agent::link::cmd::Find" [label="has"];
-  "core::agent::link::cmd::Cmd" -> "core::agent::link::cmd::Question" [label="has"];
-  "core::agent::link::cmd::Cmd" -> "core::shared::agent::api::Api" [label="has"];
+  "core::agent::link::cmd::Cmd" -> "core::shared::agent::api::Light" [label="has"];
   "core::agent::link::cmd::Cmd" -> "core::shared::agent::Cmd" [label="has"];
-  "core::agent::link::cmd::Find" -> "core::shared::profile::Kind" [label="has"];
-  "core::agent::link::cmd::News" -> "core::agent::link::cmd::Question" [label="has"];
+  "core::agent::link::cmd::Cmd" -> "core::shared::agent::Launch" [label="has"];
   "core::agent::link::cmd::News" -> "core::shared::agent::api::Api" [label="has"];
+  "core::agent::link::cmd::News" -> "core::shared::agent::api::Asked" [label="has"];
   "core::agent::link::AgentLink" -> "core::agent::link::cmd::Cmd" [label="uses"];
-  "core::agent::link::AgentLink" -> "core::agent::link::cmd::Find" [label="uses"];
-  "core::agent::link::AgentLink" -> "core::agent::link::cmd::Question" [label="has"];
-  "core::agent::link::AgentLink" -> "core::agent::link::cmd::Question" [label="uses"];
   "core::agent::link::AgentLink" -> "core::agent::link::cmd::News" [label="uses"];
   "core::agent::link::AgentLink" -> "core::agent::link::reads::View" [label="uses"];
   "core::agent::link::AgentLink" -> "core::agent::link::ApiState" [label="has"];
@@ -5471,20 +5476,25 @@ digraph app {
   "core::agent::link::AgentLink" -> "core::agent::link::Need" [label="uses"];
   "core::agent::link::AgentLink" -> "core::agent::link::Out" [label="uses"];
   "core::agent::link::AgentLink" -> "core::shared::agent::api::Api" [label="uses"];
+  "core::agent::link::AgentLink" -> "core::shared::agent::api::Find" [label="uses"];
+  "core::agent::link::AgentLink" -> "core::shared::agent::api::Asked" [label="has"];
+  "core::agent::link::AgentLink" -> "core::shared::agent::api::Asked" [label="uses"];
+  "core::agent::link::AgentLink" -> "core::shared::agent::api::Light" [label="uses"];
   "core::agent::link::AgentLink" -> "core::shared::agent::attach::Attachment" [label="uses"];
   "core::agent::link::AgentLink" -> "core::shared::agent::Cmd" [label="uses"];
+  "core::agent::link::AgentLink" -> "core::shared::agent::Launch" [label="uses"];
   "core::agent::link::ApiState" -> "core::shared::agent::api::Api" [label="has"];
   "core::agent::link::ApiState" -> "core::shared::agent::api::Api" [label="uses"];
-  "core::agent::link::Msg" -> "core::agent::link::cmd::Question" [label="has"];
   "core::agent::link::Msg" -> "core::agent::link::cmd::News" [label="has"];
   "core::agent::link::Msg" -> "core::agent::link::Need" [label="has"];
+  "core::agent::link::Msg" -> "core::shared::agent::api::Asked" [label="has"];
   "core::agent::link::Msg" -> "core::shared::agent::attach::Attachment" [label="has"];
   "core::agent::link::Msg" -> "core::shared::agent::Cmd" [label="has"];
   "core::agent::link::Msg" -> "core::shared::profile::Kind" [label="has"];
   "core::agent::link::Out" -> "core::agent::link::cmd::Cmd" [label="has"];
-  "core::agent::link::Out" -> "core::agent::link::cmd::Find" [label="has"];
-  "core::agent::link::Out" -> "core::agent::link::cmd::Question" [label="has"];
   "core::agent::link::Out" -> "core::shared::agent::api::Api" [label="has"];
+  "core::agent::link::Out" -> "core::shared::agent::api::Find" [label="has"];
+  "core::agent::link::Out" -> "core::shared::agent::api::Asked" [label="has"];
   "core::agent::meta::fn" -> "core::agent::meta::Out" [label="uses"];
   "core::agent::meta::fn" -> "core::agent::meta::Meta" [label="reads"];
   "core::agent::meta::fn" -> "core::agent::meta::Meta" [label="uses"];
@@ -5536,7 +5546,6 @@ digraph app {
   "core::agent::Agent" -> "core::agent::jobs::Jobs" [label="uses"];
   "core::agent::Agent" -> "core::agent::jobs::Msg" [label="uses"];
   "core::agent::Agent" -> "core::agent::lift::fn" [label="uses"];
-  "core::agent::Agent" -> "core::agent::link::cmd::Question" [label="uses"];
   "core::agent::Agent" -> "core::agent::link::reads::View" [label="reads"];
   "core::agent::Agent" -> "core::agent::link::AgentLink" [label="has"];
   "core::agent::Agent" -> "core::agent::link::AgentLink" [label="reads"];
@@ -5548,6 +5557,7 @@ digraph app {
   "core::agent::Agent" -> "core::agent::names::Names" [label="has"];
   "core::agent::Agent" -> "core::agent::names::Names" [label="uses"];
   "core::agent::Agent" -> "core::agent::names::Msg" [label="uses"];
+  "core::agent::Agent" -> "core::agent::news::News" [label="reads"];
   "core::agent::Agent" -> "core::agent::out::Out" [label="uses"];
   "core::agent::Agent" -> "core::agent::out::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::processes::Said" [label="uses"];
@@ -5585,6 +5595,7 @@ digraph app {
   "core::agent::Agent" -> "core::agent::view::fn" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::after::AfterFacts" [label="reads"];
   "core::agent::Agent" -> "core::shared::agent::after::AfterFacts" [label="uses"];
+  "core::agent::Agent" -> "core::shared::agent::api::Asked" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::attach::Attachment" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::keys::fn" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::questions::Pick" [label="uses"];
@@ -5628,7 +5639,6 @@ digraph app {
   "core::agent::Msg" -> "core::agent::jobs::job::RecapJob" [label="uses"];
   "core::agent::Msg" -> "core::agent::jobs::Msg" [label="has"];
   "core::agent::Msg" -> "core::agent::jobs::Msg" [label="uses"];
-  "core::agent::Msg" -> "core::agent::link::cmd::Question" [label="uses"];
   "core::agent::Msg" -> "core::agent::link::cmd::News" [label="uses"];
   "core::agent::Msg" -> "core::agent::link::Msg" [label="has"];
   "core::agent::Msg" -> "core::agent::link::Msg" [label="uses"];
@@ -5637,6 +5647,8 @@ digraph app {
   "core::agent::Msg" -> "core::agent::meta::Msg" [label="uses"];
   "core::agent::Msg" -> "core::agent::names::Msg" [label="has"];
   "core::agent::Msg" -> "core::agent::names::Msg" [label="uses"];
+  "core::agent::Msg" -> "core::agent::news::News" [label="has"];
+  "core::agent::Msg" -> "core::agent::news::News" [label="uses"];
   "core::agent::Msg" -> "core::agent::recaps::Msg" [label="uses"];
   "core::agent::Msg" -> "core::agent::recaps::News" [label="uses"];
   "core::agent::Msg" -> "core::agent::reviews::Msg" [label="uses"];
@@ -5655,6 +5667,7 @@ digraph app {
   "core::agent::Msg" -> "core::agent::transcript::Msg" [label="uses"];
   "core::agent::Msg" -> "core::shared::agent::after::AfterFacts" [label="has"];
   "core::agent::Msg" -> "core::shared::agent::after::AfterFacts" [label="uses"];
+  "core::agent::Msg" -> "core::shared::agent::api::Asked" [label="uses"];
   "core::agent::Msg" -> "core::shared::agent::Cmd" [label="uses"];
   "core::agent::Msg" -> "core::shared::agent::Event" [label="has"];
   "core::agent::Msg" -> "core::shared::agent::Event" [label="uses"];
@@ -5677,6 +5690,14 @@ digraph app {
   "core::agent::names::Names" -> "core::agent::names::Msg" [label="uses"];
   "core::agent::names::Names" -> "core::agent::names::Out" [label="uses"];
   "core::agent::names::Msg" -> "core::shared::items::Told" [label="has"];
+  "core::agent::news::News" -> "core::agent::link::cmd::News" [label="uses"];
+  "core::agent::news::News" -> "core::agent::link::Msg" [label="uses"];
+  "core::agent::news::News" -> "core::agent::Msg" [label="uses"];
+  "core::agent::news::News" -> "core::agent::news::Kind" [label="has"];
+  "core::agent::news::News" -> "core::agent::news::Kind" [label="uses"];
+  "core::agent::news::News" -> "core::shared::agent::api::Api" [label="uses"];
+  "core::agent::news::News" -> "core::shared::agent::api::Asked" [label="uses"];
+  "core::agent::news::Kind" -> "core::agent::link::cmd::News" [label="has"];
   "core::agent::out::InputOut" -> "core::agent::chat_input::composer::at::AtKey" [label="has"];
   "core::agent::out::InputOut" -> "core::shared::agent::attach::Attachment" [label="has"];
   "core::agent::out::InputOut" -> "core::shared::question::Question" [label="has"];
@@ -5732,6 +5753,7 @@ digraph app {
   "core::agent::said::fn" -> "core::agent::Msg" [label="uses"];
   "core::agent::said::fn" -> "core::agent::out::Out" [label="uses"];
   "core::agent::said::fn" -> "core::agent::transcript::Msg" [label="uses"];
+  "core::agent::said::fn" -> "core::shared::agent::api::Light" [label="uses"];
   "core::agent::said::fn" -> "core::shared::agent::Cmd" [label="uses"];
   "core::agent::said::fn" -> "core::shared::At" [label="uses"];
   "core::agent::settle::fn" -> "core::agent::board::fn" [label="uses"];
@@ -10999,6 +11021,10 @@ digraph app {
   "core::screen::tips::Tips" -> "core::screen::tips::Cmd" [label="uses"];
   "core::screen::tips::Tips" -> "core::screen::tips::Out" [label="uses"];
   "core::screen::tips::Out" -> "core::screen::tips::Cmd" [label="has"];
+  "core::shared::agent::api::Find" -> "core::shared::profile::Kind" [label="has"];
+  "core::shared::agent::api::Light" -> "core::shared::agent::api::Api" [label="has"];
+  "core::shared::agent::api::Light" -> "core::shared::agent::api::Find" [label="has"];
+  "core::shared::agent::api::Light" -> "core::shared::agent::api::Asked" [label="has"];
   "core::shared::agent::attach::Attachment" -> "core::shared::agent::attach::fn" [label="uses"];
   "core::shared::agent::keys::fn" -> "core::shared::fn" [label="uses"];
   "core::shared::agent::keys::fn" -> "text::session_ids::fn" [label="uses"];
@@ -12540,8 +12566,7 @@ digraph app {
   "runtime::agent::agent_gate::AgentGate" -> "runtime::agent::agent_gate::Release" [label="uses"];
   "runtime::agent::agent_gate::AgentGate" -> "runtime::agent::agent_gate::fn" [label="uses"];
   "runtime::agent::agent_gate::AgentGate" -> "runtime::platform::writer::Writer" [label="uses"];
-  "runtime::agent::agent_gate::fn" -> "core::agent::cmd::Cmd" [label="uses"];
-  "runtime::agent::agent_gate::fn" -> "core::agent::link::cmd::Cmd" [label="uses"];
+  "runtime::agent::agent_gate::fn" -> "core::agent::cmd::Cmd" [label="reads"];
   "runtime::agent::agent_gate::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::agent::agent_gate::fn" -> "core::shared::agent::Cmd" [label="uses"];
   "runtime::agent::agent_gate::fn" -> "runtime::platform::writer::Writer" [label="uses"];
@@ -12902,11 +12927,7 @@ digraph app {
   "runtime::machine::perform_settings::fn" -> "agent::api::ask::LightAsk" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "agent::api::ask::fn" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "agent::api::fn" [label="uses"];
-  "runtime::machine::perform_settings::fn" -> "core::agent::link::cmd::Cmd" [label="uses"];
-  "runtime::machine::perform_settings::fn" -> "core::agent::link::cmd::Find" [label="reads"];
-  "runtime::machine::perform_settings::fn" -> "core::agent::link::cmd::Find" [label="uses"];
-  "runtime::machine::perform_settings::fn" -> "core::agent::link::cmd::Question" [label="uses"];
-  "runtime::machine::perform_settings::fn" -> "core::agent::link::cmd::News" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "core::agent::news::News" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "core::docs::conflicts::News" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "core::machine::syntax_ask::Msg" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "core::machine::syntax_ask::Cmd" [label="uses"];
@@ -12916,7 +12937,13 @@ digraph app {
   "runtime::machine::perform_settings::fn" -> "core::screen::rekey::KeyTarget" [label="reads"];
   "runtime::machine::perform_settings::fn" -> "core::screen::tips::Msg" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "core::screen::tips::Cmd" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "core::shared::agent::api::Api" [label="reads"];
   "runtime::machine::perform_settings::fn" -> "core::shared::agent::api::Api" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "core::shared::agent::api::Find" [label="reads"];
+  "runtime::machine::perform_settings::fn" -> "core::shared::agent::api::Find" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "core::shared::agent::api::Asked" [label="reads"];
+  "runtime::machine::perform_settings::fn" -> "core::shared::agent::api::Asked" [label="uses"];
+  "runtime::machine::perform_settings::fn" -> "core::shared::agent::api::Light" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "core::shared::agent_env::Sources" [label="reads"];
   "runtime::machine::perform_settings::fn" -> "core::shared::agent_env::Sources" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "core::shared::setting::Setting" [label="uses"];
@@ -13117,8 +13144,8 @@ digraph app {
   "runtime::platform::disk_look::fn" -> "text::zendo_dir::fn" [label="uses"];
   "runtime::platform::driver::Driver" -> "core::agent::board::Sub" [label="uses"];
   "runtime::platform::driver::Driver" -> "core::agent::chat_input::composer::composer_msg::Msg" [label="uses"];
+  "runtime::platform::driver::Driver" -> "core::agent::cmd::Cmd" [label="reads"];
   "runtime::platform::driver::Driver" -> "core::agent::cmd::Cmd" [label="uses"];
-  "runtime::platform::driver::Driver" -> "core::agent::link::cmd::Cmd" [label="uses"];
   "runtime::platform::driver::Driver" -> "core::agent::Msg" [label="uses"];
   "runtime::platform::driver::Driver" -> "core::agent::terms_io::TermCmd" [label="uses"];
   "runtime::platform::driver::Driver" -> "core::agent::terms_io::Msg" [label="uses"];
@@ -13165,6 +13192,7 @@ digraph app {
   "runtime::platform::driver::Driver" -> "core::screen::rekey::msg::Cmd" [label="uses"];
   "runtime::platform::driver::Driver" -> "core::screen::status::Msg" [label="uses"];
   "runtime::platform::driver::Driver" -> "core::screen::tips::Msg" [label="uses"];
+  "runtime::platform::driver::Driver" -> "core::shared::agent::api::Light" [label="uses"];
   "runtime::platform::driver::Driver" -> "core::shared::agent::Event" [label="uses"];
   "runtime::platform::driver::Driver" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "runtime::platform::driver::Driver" -> "core::shared::file_op::FileRequest" [label="uses"];
@@ -13221,8 +13249,7 @@ digraph app {
   "runtime::platform::driver::steps::Terminal" -> "runtime::screen::pointer::fn" [label="uses"];
   "runtime::platform::executor::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::platform::executor::Executor" -> "atomic::stop::fn" [label="uses"];
-  "runtime::platform::executor::Executor" -> "core::agent::cmd::Cmd" [label="uses"];
-  "runtime::platform::executor::Executor" -> "core::agent::link::cmd::Cmd" [label="uses"];
+  "runtime::platform::executor::Executor" -> "core::agent::cmd::Cmd" [label="reads"];
   "runtime::platform::executor::Executor" -> "core::agent::Msg" [label="uses"];
   "runtime::platform::executor::Executor" -> "core::app::cmd::Cmd" [label="has"];
   "runtime::platform::executor::Executor" -> "core::app::cmd::Cmd" [label="uses"];
@@ -13405,8 +13432,8 @@ digraph app {
   "runtime::platform::services::Services" -> "agent::fn" [label="uses"];
   "runtime::platform::services::Services" -> "agent::AgentHandle" [label="has"];
   "runtime::platform::services::Services" -> "agent::AgentHandle" [label="uses"];
+  "runtime::platform::services::Services" -> "core::agent::cmd::Cmd" [label="reads"];
   "runtime::platform::services::Services" -> "core::agent::cmd::Cmd" [label="uses"];
-  "runtime::platform::services::Services" -> "core::agent::link::cmd::Cmd" [label="uses"];
   "runtime::platform::services::Services" -> "core::agent::terms_io::TermCmd" [label="uses"];
   "runtime::platform::services::Services" -> "core::agent::terms_io::News" [label="uses"];
   "runtime::platform::services::Services" -> "core::app::cmd::Cmd" [label="uses"];
@@ -13423,6 +13450,8 @@ digraph app {
   "runtime::platform::services::Services" -> "core::media::Cmd" [label="uses"];
   "runtime::platform::services::Services" -> "core::media::music::Msg" [label="uses"];
   "runtime::platform::services::Services" -> "core::shared::agent::Event" [label="uses"];
+  "runtime::platform::services::Services" -> "core::shared::agent::Launch" [label="reads"];
+  "runtime::platform::services::Services" -> "core::shared::agent::Launch" [label="uses"];
   "runtime::platform::services::Services" -> "runtime::agent::board_worker::JournalWorker" [label="has"];
   "runtime::platform::services::Services" -> "runtime::agent::board_worker::JournalWorker" [label="uses"];
   "runtime::platform::services::Services" -> "runtime::codenav::lsp_servers::Servers" [label="has"];

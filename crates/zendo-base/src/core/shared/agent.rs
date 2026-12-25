@@ -18,6 +18,7 @@ pub use keys::{
 pub use questions::{Pick, Question};
 pub use tool::{ToolInfo, ToolState};
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 #[derive(Debug)]
@@ -175,4 +176,14 @@ pub struct Command {
     pub description: String,
     /// What to type after the name, when the command takes input.
     pub hint: Option<String>,
+}
+
+/// The start of the process of the agent `command` in `root`, with the variables `env` and its log
+/// in the file `log` (ZENDO-2, TRUST-10).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Launch {
+    pub command: String,
+    pub env: BTreeMap<String, String>,
+    pub root: PathBuf,
+    pub log: PathBuf,
 }
