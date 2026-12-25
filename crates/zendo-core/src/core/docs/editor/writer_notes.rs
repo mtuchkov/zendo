@@ -17,6 +17,7 @@ pub(in crate::core::docs::editor) struct Asks {
 impl Writer {
     /// The ask of annotations that waits: its ticket and the version of the text, which the
     /// source gives back with its answer (DOC-24).
+    #[cfg(any(test, feature = "testing"))]
     pub fn annotations_asked(&self) -> Option<(Ticket, u64)> {
         self.asks.asked.filter(|_| self.asks.latest.is_waiting())
     }

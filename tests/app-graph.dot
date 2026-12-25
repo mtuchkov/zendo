@@ -9782,7 +9782,6 @@ digraph app {
   "core::docs::editor::writer::Writer" -> "core::shared::editor_io::Change" [label="reads"];
   "core::docs::editor::writer::Writer" -> "core::shared::editor_io::Change" [label="uses"];
   "core::docs::editor::writer::Writer" -> "core::shared::gutter::fn" [label="uses"];
-  "core::docs::editor::writer::Writer" -> "core::shared::latest::Ticket" [label="uses"];
   "core::docs::editor::writer::Writer" -> "core::shared::latest::Latest" [label="reads"];
   "core::docs::editor::writer::Writer" -> "core::shared::paint::fn" [label="uses"];
   "core::docs::editor::writer::Writer" -> "core::shared::read_place::Pass" [label="uses"];
@@ -9945,7 +9944,6 @@ digraph app {
   "core::docs::loads::fn" -> "core::shared::At" [label="uses"];
   "core::docs::Docs" -> "core::docs::backups::fn" [label="uses"];
   "core::docs::Docs" -> "core::docs::cmd::Cmd" [label="uses"];
-  "core::docs::Docs" -> "core::docs::editor::geometry::Geometry" [label="uses"];
   "core::docs::Docs" -> "core::docs::editor::read::Msg" [label="uses"];
   "core::docs::Docs" -> "core::docs::editor::read::fn" [label="uses"];
   "core::docs::Docs" -> "core::docs::editor::step::fn" [label="uses"];
@@ -9996,7 +9994,6 @@ digraph app {
   "core::docs::Docs" -> "core::shared::doc_facts::Save" [label="reads"];
   "core::docs::Docs" -> "core::shared::doc_facts::Save" [label="uses"];
   "core::docs::Docs" -> "core::shared::doc_facts::CodeRun" [label="uses"];
-  "core::docs::Docs" -> "core::shared::edit_mode::Mode" [label="uses"];
   "core::docs::Docs" -> "core::shared::edit_mode::Say" [label="uses"];
   "core::docs::Docs" -> "core::shared::file_op::FileOp" [label="uses"];
   "core::docs::Docs" -> "core::shared::file_op::Follow" [label="uses"];
@@ -10021,7 +10018,6 @@ digraph app {
   "core::docs::Docs" -> "text::decor::Ask" [label="uses"];
   "core::docs::Docs" -> "text::decor::Decor" [label="uses"];
   "core::docs::Docs" -> "text::ink::Row" [label="uses"];
-  "core::docs::Docs" -> "text::markdown::kept::Kept" [label="uses"];
   "core::docs::msg::Msg" -> "core::docs::editor::read::Msg" [label="has"];
   "core::docs::msg::Msg" -> "core::docs::editor::read::Msg" [label="uses"];
   "core::docs::msg::Msg" -> "core::docs::editor::Msg" [label="has"];

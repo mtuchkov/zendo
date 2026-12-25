@@ -5,7 +5,9 @@ use super::{Draft, Writer};
 use crate::core::docs::editor::{Document, Float, Mode, Reader, Say};
 use crate::text::editor::Editor;
 use chrono::{DateTime, Local};
-use std::path::{Path, PathBuf};
+#[cfg(any(test, feature = "testing"))]
+use std::path::Path;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 pub use crate::core::shared::read_place::Pass;
@@ -40,6 +42,7 @@ impl<'a> Seen<'a> {
     }
 
     /// The number of the float among the floats that the writer opened (VIEW-6).
+    #[cfg(any(test, feature = "testing"))]
     pub fn float_number(&self) -> Option<u64> {
         self.float().map(|_| self.writer.floats)
     }
@@ -68,6 +71,7 @@ impl<'a> Seen<'a> {
         self.draft().path.as_ref()
     }
 
+    #[cfg(any(test, feature = "testing"))]
     pub fn file(&self) -> Option<&'a Path> {
         self.draft().path.as_deref()
     }

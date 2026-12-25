@@ -151,6 +151,9 @@ impl Docs {
 }
 
 mod backups;
+// The facts of the editor in front that only the tests read: the unit tests and the tests of the
+// crates above (the feature `testing`).
+#[cfg(any(test, feature = "testing"))]
 mod editor_doc_queries;
 mod editor_feed;
 mod editor_fit_queries;

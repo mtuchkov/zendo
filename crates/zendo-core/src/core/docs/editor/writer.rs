@@ -192,12 +192,14 @@ impl Writer {
 
     /// The blocks that the document of the model rendered so far: a test counts the work of a
     /// change (DOC-7).
+    #[cfg(any(test, feature = "testing"))]
     pub fn renders(&self) -> usize {
         self.document.as_ref().map_or(0, super::Document::renders)
     }
 
     /// The geometries that the document of the model made so far: a test counts the work of a
     /// change (DOC-7).
+    #[cfg(any(test, feature = "testing"))]
     pub fn geometries(&self) -> usize {
         self.document
             .as_ref()
@@ -224,6 +226,7 @@ impl Writer {
         self.seen(Pass::Front).path()
     }
 
+    #[cfg(any(test, feature = "testing"))]
     pub fn file(&self) -> Option<&Path> {
         self.seen(Pass::Front).file()
     }
@@ -328,6 +331,7 @@ impl Writer {
         self.seen(Pass::Front).idle(now)
     }
 
+    #[cfg(any(test, feature = "testing"))]
     pub fn float(&self) -> Option<&Float> {
         self.float.as_ref()
     }
@@ -344,6 +348,7 @@ impl Writer {
 
     /// The number of the open float among the floats that this writer opened: a float that opens
     /// at the same time as one before it still has a number of its own (VIEW-6).
+    #[cfg(any(test, feature = "testing"))]
     pub fn float_number(&self) -> Option<u64> {
         self.seen(Pass::Front).float_number()
     }
