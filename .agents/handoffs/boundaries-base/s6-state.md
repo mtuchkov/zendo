@@ -40,12 +40,43 @@ it. The clones are under `/data0/tmp-s4/s6/`.
 | 8 | `s6-agent8` | `ce31b99d..b801715d` (10) | `d1cd51e6` | `wip/s6-agent8` | [critic-s6-agent8.md](critics/critic-s6-agent8.md), accepted |
 | 9 | `s6-agent9` | `b801715d..94b4b3ae` (6) | `2fd1c77e` | `wip/s6-agent9` | [critic-s6-agent9.md](critics/critic-s6-agent9.md), accepted |
 | 10 | `s6-agent10` | `94b4b3ae..8895b4b6` (8) | `018a2a69` | `wip/s6-agent10` | [critic-s6-agent10.md](critics/critic-s6-agent10.md), accepted |
-| 11 | `s6-agent11` | `8895b4b6..92d2e770` (9) | `43ef7840` | `wip/s6-agent11` | under review by its critic at this integration |
+| 11 | `s6-agent11` | `8895b4b6..92d2e770` (9) | `43ef7840` | `wip/s6-agent11` | `/data0/tmp-s4/s6/critic-s6-agent11.md`, accepted |
+| 12 | `s6-agent12` | in the clone only: `d9685477..` (6 with the plan record) | the head of `s6-agent12` | not yet | none yet |
 
 The reports of the implementers of passes 8, 9 and 11: [agent8-report.txt](critics/agent8-report.txt),
 [agent9-report.txt](critics/agent9-report.txt), [agent11-report.txt](critics/agent11-report.txt).
+The report of pass 12: `/data0/tmp-s4/s6/agent12-report.txt`.
 
-State after pass 11:
+State after pass 12:
+
+- 22 names in `agent/mod.rs`: 19 `pub use`, plus `Agent`, `Msg` and `lay`.
+- Fixed: L1, L2, N-a, N-b and N-c of the critic of pass 11, and N4 of the critic of pass 10.
+  `TermKey` (L1) carries the key of a slot as `Mouse` carries a click; the sessions name no type
+  of keys through it, but the terminals still depend on `keys`, so it removes no dependency.
+- `agent/out.rs` named `background_work::{jobs, titles}` for `Out::Jobs` and `Out::Titles` (F1a
+  of the integration critic): `695c161b` made these outs base types, and the site is gone.
+- Gone from the interface: `JobsOut`, `TitlesOut`, `ProcessesOut`, `Review`, `Reviews`,
+  `AT_ROWS`, `shown_chip`, `CONTINUE` and `Agent::jobs`. The root builds the messages of the chat
+  input through 29 constructors of the agent `Msg` (`agent/input_msgs.rs`).
+- In non-test code the agent level names nothing below a group but the four functions of
+  `conversation::lay`.
+- Left:
+  - the board facts that `tests/chat/board.rs` waits on (`board_posts`, `board_history`,
+    `board_has`, `board_taken`): the board tells no out for a post, and no out, command or view
+    gives the same thing;
+  - `transcript_rows`, `transcript_row` and `transcript_selection` (about 38 sites) and the 15
+    `view_in_test` reads: they read the rows of the last fit and the internals of the chat view,
+    which no view function gives;
+  - `ComposerMsg` and `EditMsg` for the key of the date selector and the typed char: a
+    constructor would name `DateKey` and `DateFormat` of `text` in the agent `Msg`, two new pairs
+    of `graph_cross_edges`;
+  - `Thread`, `Threads` and `lay`, through which the root reads the threads and lays the rows;
+  - `has_no_job` and `auto_recaps`, facts that only tests read;
+  - the reads of the agent group into the other groups (`Threads`, `Shown`, `BackgroundWork`,
+    `Conversation`), the grandchild messages of `wrap_tests`, and `agent/out.rs:5`, which names
+    `app::Outgoing` of the root.
+
+State after pass 11 (before pass 12):
 
 - 30 names in `agent/mod.rs`: 27 `pub use`, plus `Agent`, `Msg` and `lay`.
 - Four of four groups are landed: connection, conversation, background work and sessions. The
@@ -59,8 +90,9 @@ State after pass 11:
     38 sites), and the 15 `view_in_test` reads through `support::chat_view`;
   - the names below the background work group: `agent/mod.rs` re-exports
     `background_work::jobs::Out` (as `JobsOut`), `background_work::reviews::{Review, Reviews}`
-    and `background_work::titles::Out` (as `TitlesOut`), and `agent/reads.rs` reads
-    `background_work::jobs::Jobs`;
+    and `background_work::titles::Out` (as `TitlesOut`), `agent/reads.rs` reads
+    `background_work::jobs::Jobs`, and `agent/out.rs` names `background_work::{jobs, titles}`
+    for `Out::Jobs` and `Out::Titles` (F1a of the integration critic);
   - the reads of the agent group into the other groups (`Threads`, `Shown`, `Jobs`,
     `BackgroundWork`, `Conversation`);
   - `ComposerMsg` and `EditMsg`, child messages that the root names;
@@ -69,16 +101,16 @@ State after pass 11:
   - the visibility of the constructor modules (N4 of the critic of pass 10).
 - The findings of the critic of pass 11 go to a pass 12, which a second integration adds.
 
-Baselines after pass 11, against `dae773e9`; no number rose:
+Baselines after passes 11 and 12, against `dae773e9`; no number rose:
 
-| Number | Before | After pass 11 |
-|---|---|---|
-| `graph_cross_edges` | 1196 | 1195 |
-| `graph_core_cross_edges` | 527 | 453 |
-| `graph_split_structs` | 55 | 53 |
-| `graph_decisions_outside_owner` | 226 | 219 |
-| `graph_platform_to_pillar` | 146 | 127 |
-| `graph_root_fan_out` | 40 | 36 |
+| Number | Before | After pass 11 | After pass 12 |
+|---|---|---|---|
+| `graph_cross_edges` | 1196 | 1195 | 1195 |
+| `graph_core_cross_edges` | 527 | 453 | 422 |
+| `graph_split_structs` | 55 | 53 | 53 |
+| `graph_decisions_outside_owner` | 226 | 219 | 219 |
+| `graph_platform_to_pillar` | 146 | 127 | 126 |
+| `graph_root_fan_out` | 40 | 36 | 32 |
 
 ## Documents pillar
 
@@ -126,4 +158,4 @@ commits `cc3397a5` and `dae773e9`; its findings are fixed in the same integratio
   only what its commit does.
 - Fold `1fef107a` into `3ceb6216` and `63d8ae97`, so that each commit passes the doc tests.
 - The S6 line of the plan: the state of the documents pillar (closed, its count of names, what is
-  left), and the agent pillar after pass 12.
+  left). The agent pillar after pass 12 is in it.
