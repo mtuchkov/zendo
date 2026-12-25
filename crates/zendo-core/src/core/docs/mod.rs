@@ -70,8 +70,7 @@ pub use msg::{Msg, News};
 // What the commands, the news, the out-messages, the facts and the views of the group carry
 // (PILLAR-4).
 pub use conflicts::window as conflicts_window;
-pub use editor::{Float, Geometry, Msg as EditorMsg, Out as EditorOut, shown_to_source_in};
-pub use find::FindMode;
+pub use editor::{Geometry, Msg as EditorMsg, Out as EditorOut, shown_to_source_in};
 pub use library::Out as LibraryOut;
 pub use logs::Msg as LogsMsg;
 pub use tree::{Out as TreeOut, View as TreeView};

@@ -1,38 +1,11 @@
-//! The modes of the find panel: what it looks for (find-modes.md, FIND-21).
+//! The modes of the find panel: what it looks for (find-modes.md, FIND-21). The modes are plain
+//! values of base; the find panel chooses the next one.
+pub use crate::core::shared::find_mode::FindMode;
 
-/// What the find panel looks for (FIND-21).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum FindMode {
-    Notes,
-    #[default]
-    Docs,
-    Code,
-    /// The places of a search of code: only while code opened the panel (NAV-29, NAV-30).
-    Symbols,
-    All,
-}
-
-impl FindMode {
-    /// The `tab` order of the modes that search the text, left to right in the mode row.
-    pub const ALL: [FindMode; 4] = [
-        FindMode::Notes,
-        FindMode::Docs,
-        FindMode::Code,
-        FindMode::All,
-    ];
-
-    pub fn name(self) -> &'static str {
-        match self {
-            FindMode::Notes => "Notes",
-            FindMode::Docs => "Docs",
-            FindMode::Code => "Code",
-            FindMode::Symbols => "Symbols",
-            FindMode::All => "All",
-        }
-    }
-
-    /// The next mode, round from All back to Notes; or the previous one.
-    pub fn step(self, back: bool) -> Self {
-        self.step_in(back, &Self::ALL)
-    }
+/// The next mode of `order` after `mode`, round from the last back to the first; or the previous
+/// one.
+pub(in crate::core::docs) fn step_in(mode: FindMode, back: bool, order: &[FindMode]) -> FindMode {
+    let n = order.len();
+    let i = order.iter().position(|m| *m == mode).unwrap_or(0);
+    order[(i + if back { n - 1 } else { 1 }) % n]
 }

@@ -17,7 +17,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, code_nav, jumps, lsp, note_tabs, overlays, wake};
 use zendo::core::codenav::State;
 use zendo::core::docs;
-use zendo::core::docs::FindMode;
+use zendo::core::shared::find_mode::FindMode;
 use zendo::core::shared::lsp::client;
 use zendo::core::shared::lsp::shows::Shows;
 use zendo::keys;

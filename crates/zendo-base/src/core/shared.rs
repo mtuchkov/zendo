@@ -77,6 +77,7 @@ pub mod file_op;
 pub mod file_prompt;
 pub mod find_grep;
 pub mod find_io;
+pub mod find_mode;
 pub mod find_row;
 pub mod find_rules;
 pub mod gutter;

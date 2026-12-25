@@ -1428,7 +1428,7 @@ digraph app {
   }
   subgraph "cluster_core::docs::find::mode" {
     label="core::docs::find::mode";
-    "core::docs::find::mode::FindMode" [label="FindMode"];
+    "core::docs::find::mode::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::docs::find::msg" {
     label="core::docs::find::msg";
@@ -1451,6 +1451,7 @@ digraph app {
     "core::docs::find::symbols::Symbols" [label="Symbols"];
     "core::docs::find::symbols::Msg" [label="Msg"];
     "core::docs::find::symbols::Ask" [label="Ask"];
+    "core::docs::find::symbols::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::docs::find::view" {
     label="core::docs::find::view";
@@ -2094,6 +2095,10 @@ digraph app {
     "core::shared::find_io::Cmd" [label="Cmd"];
     "core::shared::find_io::WorkerCmd" [label="WorkerCmd"];
     "core::shared::find_io::News" [label="News"];
+  }
+  subgraph "cluster_core::shared::find_mode" {
+    label="core::shared::find_mode";
+    "core::shared::find_mode::FindMode" [label="FindMode"];
   }
   subgraph "cluster_core::shared::find_row" {
     label="core::shared::find_row";
@@ -9865,10 +9870,10 @@ digraph app {
   "core::docs::find::list::dir::fn" -> "core::docs::find::list::Of" [label="uses"];
   "core::docs::find::list::dir::fn" -> "core::docs::find::list::Row" [label="uses"];
   "core::docs::find::list::dir::fn" -> "core::docs::find::list::fn" [label="uses"];
-  "core::docs::find::list::dir::fn" -> "core::docs::find::mode::FindMode" [label="uses"];
   "core::docs::find::list::dir::fn" -> "core::docs::find::Find" [label="reads"];
   "core::docs::find::list::dir::fn" -> "core::shared::find_grep::Hit" [label="uses"];
   "core::docs::find::list::dir::fn" -> "core::shared::find_grep::Ask" [label="uses"];
+  "core::docs::find::list::dir::fn" -> "core::shared::find_mode::FindMode" [label="uses"];
   "core::docs::find::list::dir::fn" -> "text::find_member::fn" [label="uses"];
   "core::docs::find::list::Of" -> "core::docs::find::list::Library" [label="has"];
   "core::docs::find::list::Of" -> "core::docs::find::Find" [label="has"];
@@ -9880,14 +9885,15 @@ digraph app {
   "core::docs::find::list::fn" -> "core::docs::find::list::Of" [label="uses"];
   "core::docs::find::list::fn" -> "core::docs::find::list::Row" [label="reads"];
   "core::docs::find::list::fn" -> "core::docs::find::list::Row" [label="uses"];
-  "core::docs::find::list::fn" -> "core::docs::find::mode::FindMode" [label="uses"];
   "core::docs::find::list::fn" -> "core::docs::find::msg::Msg" [label="uses"];
   "core::docs::find::list::fn" -> "core::docs::find::FindItem" [label="uses"];
   "core::docs::find::list::fn" -> "core::docs::find::Find" [label="reads"];
   "core::docs::find::list::fn" -> "core::docs::find::Find" [label="uses"];
+  "core::docs::find::list::fn" -> "core::shared::find_mode::FindMode" [label="uses"];
   "core::docs::find::list::fn" -> "core::shared::find_rules::Order" [label="uses"];
   "core::docs::find::list::fn" -> "core::shared::find_rules::FindRules" [label="reads"];
   "core::docs::find::list::fn" -> "text::find_member::fn" [label="uses"];
+  "core::docs::find::mode::fn" -> "core::shared::find_mode::FindMode" [label="uses"];
   "core::docs::find::msg::Msg" -> "core::docs::find::FindItem" [label="has"];
   "core::docs::find::msg::Msg" -> "core::shared::agent_env::Sources" [label="has"];
   "core::docs::find::msg::Msg" -> "core::shared::find_io::News" [label="has"];
@@ -9907,9 +9913,10 @@ digraph app {
   "core::docs::find::symbols::Symbols" -> "core::shared::lsp::values::Symbol" [label="has"];
   "core::docs::find::symbols::Symbols" -> "core::shared::lsp::values::Symbol" [label="uses"];
   "core::docs::find::symbols::Msg" -> "core::shared::lsp::values::Symbol" [label="has"];
-  "core::docs::find::view::View" -> "core::docs::find::mode::FindMode" [label="has"];
+  "core::docs::find::symbols::fn" -> "core::shared::find_mode::FindMode" [label="uses"];
   "core::docs::find::view::View" -> "core::docs::find::view::Preview" [label="has"];
   "core::docs::find::view::View" -> "core::docs::find::view::Tab" [label="has"];
+  "core::docs::find::view::View" -> "core::shared::find_mode::FindMode" [label="has"];
   "core::docs::find::view::View" -> "core::shared::find_row::Row" [label="has"];
   "core::docs::find::view::View" -> "text::field::Field" [label="has"];
   "core::docs::find::view::Preview" -> "core::shared::note::Note" [label="has"];
@@ -9917,9 +9924,7 @@ digraph app {
   "core::docs::find::view::Tab" -> "core::shared::lsp::values::Symbol" [label="has"];
   "core::docs::find::FindItem" -> "core::shared::find_grep::Snippet" [label="has"];
   "core::docs::find::Find" -> "core::docs::find::list::Library" [label="uses"];
-  "core::docs::find::Find" -> "core::docs::find::mode::FindMode" [label="has"];
-  "core::docs::find::Find" -> "core::docs::find::mode::FindMode" [label="reads"];
-  "core::docs::find::Find" -> "core::docs::find::mode::FindMode" [label="uses"];
+  "core::docs::find::Find" -> "core::docs::find::mode::fn" [label="uses"];
   "core::docs::find::Find" -> "core::docs::find::msg::Msg" [label="uses"];
   "core::docs::find::Find" -> "core::docs::find::msg::Out" [label="uses"];
   "core::docs::find::Find" -> "core::docs::find::query::fn" [label="uses"];
@@ -9934,6 +9939,7 @@ digraph app {
   "core::docs::find::Find" -> "core::docs::find::symbols::Symbols" [label="has"];
   "core::docs::find::Find" -> "core::docs::find::symbols::Symbols" [label="uses"];
   "core::docs::find::Find" -> "core::docs::find::symbols::Msg" [label="uses"];
+  "core::docs::find::Find" -> "core::docs::find::symbols::fn" [label="uses"];
   "core::docs::find::Find" -> "core::docs::find::view::View" [label="uses"];
   "core::docs::find::Find" -> "core::docs::find::view::Preview" [label="uses"];
   "core::docs::find::Find" -> "core::docs::find::view::Tab" [label="uses"];
@@ -9949,6 +9955,8 @@ digraph app {
   "core::docs::find::Find" -> "core::shared::find_io::Cmd" [label="uses"];
   "core::docs::find::Find" -> "core::shared::find_io::WorkerCmd" [label="uses"];
   "core::docs::find::Find" -> "core::shared::find_io::News" [label="uses"];
+  "core::docs::find::Find" -> "core::shared::find_mode::FindMode" [label="has"];
+  "core::docs::find::Find" -> "core::shared::find_mode::FindMode" [label="uses"];
   "core::docs::find::Find" -> "core::shared::find_row::Row" [label="uses"];
   "core::docs::find::Find" -> "core::shared::find_row::Match" [label="uses"];
   "core::docs::find::Find" -> "core::shared::find_rules::Order" [label="has"];

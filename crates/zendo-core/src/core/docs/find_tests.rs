@@ -1,4 +1,5 @@
 //! The find panel without an app (COMP-4).
+use super::symbols;
 use super::{Cmd, Find, FindItem, FindMode, Msg, News, Out, PathBuf, WorkerCmd, default_ids};
 use crate::core::shared::find_grep;
 use crate::core::shared::find_grep::Ask;
@@ -420,7 +421,7 @@ fn the_symbols_tab_stays_until_the_panel_closes() {
         code: None,
     });
     assert_eq!(
-        (f.mode(), FindMode::order(f.symbols().is_some())),
+        (f.mode(), symbols::mode_order(f.symbols().is_some())),
         (FindMode::Docs, &FindMode::ALL[..])
     );
 }

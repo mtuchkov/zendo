@@ -10,10 +10,10 @@ use std::time::{Duration, Instant};
 use zendo::core::app::query;
 use zendo::core::app::{Cmd, Msg};
 use zendo::core::docs;
-use zendo::core::docs::FindMode;
 use zendo::core::shared::find_grep::{Hit, Out};
 use zendo::core::shared::find_io;
 use zendo::core::shared::find_io::WorkerCmd as FindCmd;
+use zendo::core::shared::find_mode::FindMode;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
 

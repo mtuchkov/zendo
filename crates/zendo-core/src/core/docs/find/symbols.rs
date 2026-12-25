@@ -131,25 +131,16 @@ pub struct Ask {
     pub from: PathBuf,
 }
 
-impl FindMode {
-    /// The modes in the order of `tab`: the Symbols tab, while it is there, before All (NAV-34).
-    pub fn order(symbols: bool) -> &'static [FindMode] {
-        const WITH: [FindMode; 5] = [
-            FindMode::Notes,
-            FindMode::Docs,
-            FindMode::Code,
-            FindMode::Symbols,
-            FindMode::All,
-        ];
-        if symbols { &WITH } else { &FindMode::ALL }
-    }
-
-    /// The next mode of `order`, round from the last back to the first; or the previous one.
-    pub fn step_in(self, back: bool, order: &[FindMode]) -> Self {
-        let n = order.len();
-        let i = order.iter().position(|m| *m == self).unwrap_or(0);
-        order[(i + if back { n - 1 } else { 1 }) % n]
-    }
+/// The modes in the order of `tab`: the Symbols tab, while it is there, before All (NAV-34).
+pub(in crate::core::docs) fn mode_order(symbols: bool) -> &'static [FindMode] {
+    const WITH: [FindMode; 5] = [
+        FindMode::Notes,
+        FindMode::Docs,
+        FindMode::Code,
+        FindMode::Symbols,
+        FindMode::All,
+    ];
+    if symbols { &WITH } else { &FindMode::ALL }
 }
 
 impl Find {

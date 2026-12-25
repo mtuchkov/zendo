@@ -3,7 +3,7 @@
 //! its messages (NAV-29, NAV-30).
 use super::msg::{FromCode, Out};
 use super::symbols::{Msg as SymbolsMsg, Symbols};
-use super::{Cmd, Find, FindMode, WorkerCmd};
+use super::{Cmd, Find, FindMode, WorkerCmd, mode, symbols};
 use crate::core::shared::agent_env::Sources;
 use std::path::PathBuf;
 
@@ -59,8 +59,8 @@ impl Find {
     /// fills its page in dir (`listed`, FIND-75); a page that the old mode asked for stops and
     /// selects nothing in the new one.
     pub(super) fn next_mode(&mut self, back: bool) -> Vec<Out> {
-        let order = FindMode::order(self.symbols.is_some());
-        (self.mode, self.sel, self.page_after) = (self.mode.step_in(back, order), 0, None);
+        let order = symbols::mode_order(self.symbols.is_some());
+        (self.mode, self.sel, self.page_after) = (mode::step_in(self.mode, back, order), 0, None);
         self.leave_mode().into_iter().chain([Out::List]).collect()
     }
 
