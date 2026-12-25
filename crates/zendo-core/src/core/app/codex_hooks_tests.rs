@@ -1,11 +1,11 @@
 use super::{App, Cmd, Commands, PathBuf, ask_at_start, trust_msg, waits};
-use crate::core::agent::TermCmd;
 use crate::core::app::app_config::Config;
 use crate::core::app::new::tests;
 use crate::core::app::{ComposerMsg, chat, chat_keys, cli, events, new, side_chat};
 use crate::core::machine::codex_trust::{self, Answer, CodexTrust, Msg as TrustMsg, Told};
 use crate::core::shared::agent::session_key;
 use crate::core::shared::session;
+use crate::core::shared::session::TermCmd;
 use crate::core::shared::settings::Settings;
 use crate::core::times;
 use crate::core::{agent, app as core_app};
@@ -107,7 +107,8 @@ fn in_claude_code(typed: &str) -> (App, Commands) {
 /// `/clear` for Claude Code, then `typed` in the input in its place while zendo checks the
 /// checkouts, then the answer of the check: what goes to the terminals.
 fn clear_then(typed: Option<&str>) -> Vec<Cmd> {
-    use crate::core::agent::{ForkCmd, Told as Checked};
+    use crate::core::agent::Told as Checked;
+    use crate::core::shared::agent::ForkCmd;
     let (mut app, mut cmds) = in_claude_code("/clear");
     chat_keys::clear_in_cli(&mut app, &mut cmds);
     let ticket = cmds

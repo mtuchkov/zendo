@@ -1,5 +1,6 @@
-//! What the board asks of the runtime: one command for each ask of the journal.
-use crate::core::shared::board::Event;
+//! What the board asks of the runtime: one command for each ask of the journal, a base type, so
+//! that the runtime reads it with no type of a pillar (ADR 0021, ADR 0043, step S6).
+use super::Event;
 use std::path::PathBuf;
 
 /// A command of the board for the runtime: one ask of the journal in `dir`, with its ticket. The

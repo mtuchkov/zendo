@@ -6,8 +6,9 @@ use std::path::{Path, PathBuf};
 use crate::board::{Journal, Place};
 use crate::core::shared::board::How;
 use std::process;
-use zendo_core::core::agent::BoardAsk;
-use zendo_core::core::agent::{BoardCmd as Ask, BoardMsg as Link};
+use zendo_core::core::agent::BoardMsg as Link;
+use zendo_core::core::shared::board::BoardAsk;
+use zendo_core::core::shared::board::Cmd as Ask;
 
 /// The claims of one ask that this zendo won, for each session.
 pub(in crate::runtime) type Won = Vec<(usize, Vec<String>)>;

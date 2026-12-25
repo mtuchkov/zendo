@@ -11,7 +11,8 @@ use crate::core::shared::board::{self as shared_board, Event, Kind, Line};
 use crate::runtime::platform::sink::Sink;
 use std::time::Instant;
 use std::{fs, mem, process};
-use zendo_core::core::agent::{BoardAsk, BoardCmd as Ask, BoardMsg as Link};
+use zendo_core::core::agent::BoardMsg as Link;
+use zendo_core::core::shared::board::{BoardAsk, Cmd as Ask};
 use zendo_test_support::test_folder;
 use zendo_test_support::testing::waits::WITHIN;
 

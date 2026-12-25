@@ -10,7 +10,8 @@ use super::perform_board::Cursor;
 use crate::runtime::platform::sink::Sink;
 use std::iter;
 use std::thread::Builder;
-use zendo_core::core::agent::{BoardCmd as Ask, BoardMsg as Link};
+use zendo_core::core::agent::BoardMsg as Link;
+use zendo_core::core::shared::board::Cmd as Ask;
 
 pub(in crate::runtime) struct JournalWorker {
     /// The asks for the thread; none after the exit closed it.

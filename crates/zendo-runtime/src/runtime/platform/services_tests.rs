@@ -15,8 +15,9 @@ use std::sync::mpsc as std_sync_mpsc;
 use std::time::Instant;
 use std::{env, fs, iter, thread};
 use tokio::sync::mpsc as tokio_sync_mpsc;
-use zendo_core::core::agent::BoardAsk;
-use zendo_core::core::agent::{BoardCmd, TermNews};
+use zendo_core::core::agent::TermNews;
+use zendo_core::core::shared::board::BoardAsk;
+use zendo_core::core::shared::board::Cmd as BoardCmd;
 use zendo_test_support::test_folder;
 use zendo_test_support::testing::waits;
 

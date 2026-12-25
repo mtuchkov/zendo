@@ -52,9 +52,9 @@ pub use start::Start;
 // The commands of the children, the news that answers them, and the types that they carry
 // (COMP-6, PILLAR-4).
 pub use background_work::jobs::Out as JobsOut;
-pub use board_link::{BoardAsk, BoardWatch, Cmd as BoardCmd};
-pub use side_chats::{Cmd as ForkCmd, Told};
-pub use terms_io::{News as TermNews, TermCmd};
+pub use board_link::BoardWatch;
+pub use side_chats::Told;
+pub use terms_io::News as TermNews;
 // What the names, the titles and the reviews tell the root (`Out::Names`, `Out::Titles`).
 pub use background_work::reviews::{Review, Reviews};
 pub use background_work::titles::Out as TitlesOut;
