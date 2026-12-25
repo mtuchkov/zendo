@@ -3,8 +3,8 @@
 //! repository (COMP-7, NAMES-3).
 use super::{App, Instant};
 use crate::core::agent;
-use crate::core::agent::NamesOut;
 use crate::core::app::{Commands, SESSIONS, cmd, events, session_key};
+use crate::core::shared::agent::NamesOut;
 
 /// The name of agent session `n`, if its Claude session has one (NAMES-3).
 pub fn session_name(app: &App, n: usize) -> Option<String> {

@@ -5,6 +5,7 @@
 //! and does not change while that session lasts (NAMES-3, NAMES-17). The component decides when a
 //! question is due and which word names the session; the parent asks the agent or its API, and
 //! keeps the names in the state of the repository (COMP-7).
+pub use crate::core::shared::agent::NamesOut as Out;
 use crate::core::shared::items::Told;
 use crate::core::shared::{Item, Items};
 use std::collections::HashMap;
@@ -60,15 +61,6 @@ pub enum Msg {
         taken: Vec<String>,
         answer: String,
     },
-}
-
-/// What the names tell their parent.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Out {
-    /// Ask for the name of agent session `n`, Claude session `id`, now.
-    Ask { n: usize, id: String },
-    /// `name` names Claude session `id`.
-    Named { id: String, name: String },
 }
 
 impl Names {

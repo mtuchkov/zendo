@@ -7,7 +7,7 @@ use crate::core::shared::agent::Launch;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use zendo_core::core::agent::TermNews;
+use zendo_core::core::shared::session::TermNews;
 
 use tokio::sync::Notify;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};

@@ -9,9 +9,8 @@ mod choice;
 mod draw;
 mod input;
 mod terminals;
-use crate::core::shared::session;
-pub use crate::core::shared::session::TermCmd;
-use crate::core::shared::session::{Command, Message, Mouse, Snap};
+use crate::core::shared::session::{Command, Message, Mouse};
+pub use crate::core::shared::session::{TermCmd, TermNews as News};
 use crate::keys::KeyEvent;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -138,24 +137,6 @@ pub enum Msg {
     /// The chat of agent session `n` shows, as `F6` to `F10` show it: a step of a test with no
     /// key (decision D3 of #188).
     Session(usize),
-}
-
-/// What the runtime tells the terminals (COMP-6).
-#[derive(Clone, Debug)]
-pub enum News {
-    /// What is new in the terminals: their facts, the ones that ended, the turns and the commands
-    /// that ended, and the messages of Claude Code.
-    Terms(Box<session::News>),
-    /// The answer to `TermCmd::Tell` with its `ticket`: the facts of the terminals with a look at
-    /// each shell at the ask, and what else is new (TERM-18).
-    Told {
-        ticket: u64,
-        news: Box<session::News>,
-    },
-    /// The screens of the terminals that changed.
-    Screens(Vec<(usize, Snap)>),
-    /// The program of slot `n` did not start, with the error of the system (COMMAND-2).
-    Failed { n: usize, error: String },
 }
 
 /// The outs of the terminals: what they tell their parent, and their commands for the service of

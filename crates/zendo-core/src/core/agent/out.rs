@@ -3,10 +3,11 @@
 use super::processes::Said;
 use super::{Cmd, Heard};
 use crate::core::agent::background_work::{jobs, titles};
-use crate::core::agent::{names, terms_io};
+use crate::core::agent::terms_io;
 use crate::core::app::Outgoing;
 use crate::core::shared::StepOutput;
 use crate::core::shared::Ticket;
+use crate::core::shared::agent::NamesOut;
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::board;
 use crate::core::shared::input_out::InputOut;
@@ -100,7 +101,7 @@ pub enum Out {
     BoardContext(String),
     BoardCmd(Cmd),
     /// What the names and the titles tell the root.
-    Names(names::Out),
+    Names(NamesOut),
     Titles(titles::Out),
     /// The user opens the chat panel: the root starts the agent and shows the view (PANES-15).
     OpenPanel,

@@ -3,38 +3,9 @@
 //! what the answer about an edit of a fork does; the parent goes on with the action that waits for
 //! each other answer, by the ticket of its question (TICKET-1).
 use super::{FORK_ASK, Out, fork_tree};
-use crate::core::shared::agent::{self, DiffView};
-pub use crate::core::shared::agent::{ForkCmd as Cmd, ForkEdit};
-use std::path::PathBuf;
-
-/// The answer of the runtime to a `Cmd`, which the root and the agent group give down to the side
-/// chats (COMP-6).
-#[derive(Clone, Debug)]
-pub enum Told {
-    /// The number of the fork; none when no number is left.
-    Number { n: Option<usize>, ticket: u64 },
-    /// The first checkout that has changes that are not committed; none: no checkout has them.
-    Dirty { dirty: Option<PathBuf>, ticket: u64 },
-    /// The edit goes outside the worktree of the fork, or it cannot be told.
-    Edit { edit: Box<ForkEdit>, outside: bool },
-    /// The question `ticket` failed, and has no answer (FAIL-1).
-    Failed { ticket: u64 },
-}
-
-/// The payload of `Msg::Permission`: a permission request of the agent of the fork `id`, as the
-/// agent told it, and the root of the repository. It is plain data that the agent group sends and
-/// the side chats turn into a `ForkEdit`.
-#[derive(Clone, Debug)]
-pub struct Permission {
-    pub id: usize,
-    pub root: PathBuf,
-    pub key: String,
-    pub request: u64,
-    pub title: String,
-    pub kind: String,
-    pub diffs: Vec<DiffView>,
-    pub choices: Vec<agent::Choice>,
-}
+pub use crate::core::shared::agent::{
+    ForkCmd as Cmd, ForkEdit, ForkPermission as Permission, ForkTold as Told,
+};
 
 /// The edit of the fork `id` that a permission request asks for: its files from the root of the
 /// repository and its worktree; an edit that shows no file may go anywhere (FORK-10).

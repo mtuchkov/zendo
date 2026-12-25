@@ -12,7 +12,8 @@ use crate::core::screen::{copies, pointer, status};
 use crate::core::shared::agent::Event;
 use std::path::PathBuf;
 use tokio::sync::mpsc::{self, UnboundedSender};
-use zendo_core::core::agent::{BoardMsg, TermNews};
+use zendo_core::core::agent::BoardMsg;
+use zendo_core::core::shared::session::TermNews;
 
 // ADR 0043, COMP-6: a sink takes the answer of its owner only and wraps it once into the message
 // of the root; its clones send into the same queue, in the order of the sends.

@@ -9,8 +9,8 @@ use crate::setup::{answers, codex_trust as setup_codex_trust};
 use crate::text::session_ids as ids;
 use std::process::Stdio;
 use std::{fs, process};
-use zendo_core::core::agent::Told;
 use zendo_core::core::shared::agent::ForkCmd as Ask;
+use zendo_core::core::shared::agent::ForkTold as Told;
 
 /// The answer to `ask` in the repository `root`: the answer of the side chats only, which the
 /// dispatch of `perform` gives to the agent group (ADR 0043, COMP-6). The type is the check: a
@@ -18,7 +18,8 @@ use zendo_core::core::shared::agent::ForkCmd as Ask;
 /// compile:
 ///
 /// ```compile_fail,E0308
-/// use zendo_core::core::agent::{self, Told};
+/// use zendo_core::core::agent;
+/// use zendo_core::core::shared::agent::ForkTold as Told;
 ///
 /// fn perform(ticket: u64) -> Told {
 ///     agent::Msg::from(Told::Failed { ticket })
@@ -29,7 +30,8 @@ use zendo_core::core::shared::agent::ForkCmd as Ask;
 /// answer of the side chats:
 ///
 /// ```
-/// use zendo_core::core::agent::{self, Told};
+/// use zendo_core::core::agent;
+/// use zendo_core::core::shared::agent::ForkTold as Told;
 ///
 /// fn agent_group(ticket: u64) -> agent::Msg {
 ///     agent::Msg::from(Told::Failed { ticket })

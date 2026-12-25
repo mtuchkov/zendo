@@ -7,9 +7,10 @@ use super::{Cmd, Msg, background_work, connection};
 use crate::core::agent::terms_io::TermCmd;
 use crate::core::agent::{board_link, side_chats, terms_io};
 use crate::core::shared::agent;
-use crate::core::shared::agent::Launch;
 use crate::core::shared::agent::api::Asked;
+use crate::core::shared::agent::{ForkTold, Launch};
 use crate::core::shared::profile::Kind;
+use crate::core::shared::session::TermNews;
 use crate::core::shared::state::InputDraft;
 use crate::keys::{ChipAct, ToolsAct};
 use chrono::{DateTime, Local};
@@ -302,14 +303,14 @@ impl From<board_link::Msg> for Msg {
     }
 }
 
-impl From<side_chats::Told> for Msg {
-    fn from(told: side_chats::Told) -> Self {
+impl From<ForkTold> for Msg {
+    fn from(told: ForkTold) -> Self {
         Msg::Sides(side_chats::Msg::Told(told))
     }
 }
 
-impl From<terms_io::News> for Msg {
-    fn from(news: terms_io::News) -> Self {
+impl From<TermNews> for Msg {
+    fn from(news: TermNews) -> Self {
         Msg::Terms(terms_io::Msg::News(news))
     }
 }

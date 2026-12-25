@@ -107,8 +107,8 @@ fn in_claude_code(typed: &str) -> (App, Commands) {
 /// `/clear` for Claude Code, then `typed` in the input in its place while zendo checks the
 /// checkouts, then the answer of the check: what goes to the terminals.
 fn clear_then(typed: Option<&str>) -> Vec<Cmd> {
-    use crate::core::agent::Told as Checked;
     use crate::core::shared::agent::ForkCmd;
+    use crate::core::shared::agent::ForkTold as Checked;
     let (mut app, mut cmds) = in_claude_code("/clear");
     chat_keys::clear_in_cli(&mut app, &mut cmds);
     let ticket = cmds

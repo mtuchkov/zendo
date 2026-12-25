@@ -2,8 +2,8 @@
 use crate::common;
 use crate::common::session_key;
 use zendo::core::agent;
-use zendo::core::agent::TermNews;
 use zendo::core::app::query;
+use zendo::core::shared::session::TermNews;
 
 use common::waits::wait_for;
 use common::{app, draw, key, repo, typ};
