@@ -29,15 +29,12 @@ pub(in crate::core) fn ask(app: &App, cmds: &mut Commands) {
     // The code of the messages of the chat: at the end of the thread that the session view that
     // waits draws, else around the window of the chat pane (DOC-3, ASYNC-4, HANDOFF-1).
     if ui::layout(app, Pass::Front).base == ui::Base::Hold {
-        let tail = app
-            .agent
-            .view()
-            .tail(&info::key(app), app.agent.threads(), app.now);
+        let tail = app.agent.chat_tail(&info::key(app), app.now);
         out.extend(tail.asks(tail.len().saturating_sub(2 * h)..tail.len()));
     } else if app.agent.chat_shown() {
-        let rows = app.agent.view().rows(app.agent.threads()).drawn();
         let on = app.agent.transcript_on() && app.focus == Focus::Claude;
-        out.extend(rows.asks(near(app.agent.view().start_rows(&rows, h, on), h)));
+        let (rows, start) = app.agent.chat_window(h, on);
+        out.extend(rows.asks(near(start, h)));
     }
     // The asks of a frame name each run that a window wants, also none: a parse of a run that no
     // window wants stops (TICKET-10).

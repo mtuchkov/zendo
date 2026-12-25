@@ -2,25 +2,11 @@
 //! the cursor and the selection are row numbers, and frozen rows do not move under them. A freeze
 //! is a copy of the laid rows of the thread in its model, with its items: the rows of the items
 //! are shared, not copied (VIEW-6), and the items that come meanwhile wait below them.
-use crate::core::agent::Thread;
-use crate::core::agent::{Frozen, FrozenMsg};
-use crate::core::app::{At, Shown};
+use crate::core::agent::transcript::shown::Shown;
+use crate::core::agent::transcript::{Frozen, FrozenMsg, Thread};
+use crate::core::shared::At;
 use crate::text::ink::Row;
-use ratatui::text::Line;
 use std::ops::Range;
-
-/// The rows of a window of the transcript as the draw makes them, from its first row, with what
-/// each row holds in rows of the transcript.
-#[derive(Clone, Default)]
-pub struct Rows {
-    pub lines: Vec<Line<'static>>,
-    /// The shell blocks: their first row, the row after them, their command.
-    pub blocks: Vec<(usize, usize, String)>,
-    /// The steps: their row, their item, and the step in it.
-    pub steps: Vec<(usize, usize, Option<usize>)>,
-    /// The chips of the messages of the user: the row, the first column, the width, the text.
-    pub chips: Vec<(usize, u16, u16, String)>,
-}
 
 /// Why the next draw freezes the rows again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,5 +124,5 @@ impl Freeze {
 }
 
 #[cfg(test)]
-#[path = "frozen_tests.rs"]
+#[path = "chat_frozen_tests.rs"]
 mod tests;

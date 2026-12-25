@@ -7,8 +7,8 @@ use crate::core::agent::board_link::BoardLink;
 use crate::core::agent::jobs::Jobs;
 use crate::core::agent::side_chats::SideChats;
 use crate::core::agent::titles::Titles;
+use crate::core::agent::transcript::ChatView;
 use crate::core::agent::{meta, names};
-use crate::core::app::ChatView;
 use std::time::Instant;
 
 impl Agent {

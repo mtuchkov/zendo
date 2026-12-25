@@ -3,8 +3,8 @@
 //! them in the transcript and tells the view.
 use super::transcript::Threads;
 use crate::core::agent::transcript;
+use crate::core::agent::transcript::{ChatView, ViewMsg, ViewOut};
 use crate::core::agent::transcript::{Msg as TranscriptMsg, Out as TranscriptOut};
-use crate::core::app::{ChatView, ViewMsg, ViewOut};
 use crate::core::shared::At;
 
 /// A message of the view. Each round of rows that it asks to lay goes to the transcript, and the

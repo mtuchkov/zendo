@@ -2,15 +2,15 @@
 //! view asks for, as the agent group does (COMP-3, COMP-7), so that a test of the view gives it a
 //! message and checks its state.
 use super::super::{ChatView, Msg, Out, Threads};
-use crate::core::agent::TranscriptMsg;
-use crate::core::agent::transcript_update;
-use crate::core::app;
+use crate::core::agent::transcript::Msg as TranscriptMsg;
+use crate::core::agent::transcript::update as transcript_update;
+use crate::core::shared::Item;
 use crate::core::times;
 use zendo_test_support::testing;
 
 /// The message to the view, with each round of rows that it asks for laid in `threads` and
 /// answered with `Settled`, in the order of the agent group: what else the view tells.
-pub(in crate::core::app::chat_view) fn send(
+pub(in crate::core::agent::transcript::chat_view) fn send(
     view: &mut ChatView,
     msg: Msg,
     threads: &mut Threads,
@@ -36,10 +36,7 @@ pub(in crate::core::app::chat_view) fn send(
 fn the_view_asks_its_parent_to_lay_its_rows() {
     let (mut t, mut th, now) = (ChatView::default(), Threads::default(), testing::now());
     let text = "words that wrap over the rows of a narrow pane again and again, ".repeat(20);
-    (0..30).for_each(|_| {
-        th.entry_in_test("a")
-            .push(app::Item::Agent(text.clone()), now)
-    });
+    (0..30).for_each(|_| th.entry_in_test("a").push(Item::Agent(text.clone()), now));
     transcript_update(
         &mut th,
         TranscriptMsg::Fit {
@@ -79,10 +76,7 @@ fn the_view_asks_its_parent_to_lay_its_rows() {
         "rounds until no row moves: {rounds}, {outs:?}"
     );
     let (mut u, mut tu) = (ChatView::default(), Threads::default());
-    (0..30).for_each(|_| {
-        tu.entry_in_test("a")
-            .push(app::Item::Agent(text.clone()), now)
-    });
+    (0..30).for_each(|_| tu.entry_in_test("a").push(Item::Agent(text.clone()), now));
     transcript_update(
         &mut tu,
         TranscriptMsg::Fit {
@@ -110,10 +104,7 @@ fn the_view_asks_its_parent_to_lay_its_rows() {
 fn a_round_with_no_answer_goes_with_the_next_message() {
     let (mut t, mut th, now) = (ChatView::default(), Threads::default(), testing::now());
     let text = "words that wrap over the rows of a narrow pane again and again, ".repeat(20);
-    (0..30).for_each(|_| {
-        th.entry_in_test("a")
-            .push(app::Item::Agent(text.clone()), now)
-    });
+    (0..30).for_each(|_| th.entry_in_test("a").push(Item::Agent(text.clone()), now));
     transcript_update(
         &mut th,
         TranscriptMsg::Budget {

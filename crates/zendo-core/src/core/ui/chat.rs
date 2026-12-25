@@ -9,6 +9,7 @@ use super::{
 use crate::core::app;
 use crate::core::app::query;
 use crate::core::app::{info, side_info};
+use crate::core::shared::paint::ChatLook;
 use crate::core::shared::session::TERMINALS;
 use crate::keys::Pane;
 use crate::text::select::Region;
@@ -96,20 +97,18 @@ fn draw_thread(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, body: Rect, 
     // `update` laid the rows of the window in the model of the thread, froze them while the
     // transcript has the keys, and fitted its scroll; the draw takes the same rows and the same
     // first row, colors the rows of the screen, and changes nothing (MODEL-7, LAYOUT-3, VIEW-1).
-    let (now, hold, h) = (fr.now(), transcript_holds(app), body.height as usize);
+    let (now, hold) = (fr.now(), transcript_holds(app));
     let key = info::key(app);
-    let (rows, new) =
-        query::agent(app)
-            .view()
-            .drawn((&key, w), hold, query::agent(app).threads(), now);
-    let rows = rows.keyed(&app.keys).lit(fr.decor());
-    let start = query::agent(app)
-        .view()
-        .start_rows(&rows, h, hold)
-        .min(rows.len());
-    let window = rows.window(start..start + h, |row| row.line(t));
-    fr.transcript_chips = transcript_chip_rects(&window.chips, body, start);
-    super::thread::draw_transcript(f, app, fr, t, body, (window, &rows), (w, start));
+    let focused = query::focus(app) == Focus::Claude;
+    let look = ChatLook {
+        theme: t,
+        decor: fr.decor(),
+        now,
+    };
+    let (chips, start, play, new) =
+        query::agent(app).draw_transcript(f, (body, w), (&key, hold, focused), look);
+    fr.transcript_chips = transcript_chip_rects(&chips, body, start);
+    fr.play_buttons = play;
     draw_new_rows(f, t, body, new);
 }
 

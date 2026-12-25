@@ -86,3 +86,16 @@ pub fn lines(rows: &[Row], t: &Theme) -> Vec<Line<'static>> {
 #[cfg(test)]
 #[path = "ink_tests.rs"]
 mod tests;
+
+/// The rows of a window of the transcript as the draw makes them, from its first row, with what
+/// each row holds in rows of the transcript.
+#[derive(Clone, Default)]
+pub struct Rows {
+    pub lines: Vec<Line<'static>>,
+    /// The shell blocks: their first row, the row after them, their command.
+    pub blocks: Vec<(usize, usize, String)>,
+    /// The steps: their row, their item, and the step in it.
+    pub steps: Vec<(usize, usize, Option<usize>)>,
+    /// The chips of the messages of the user: the row, the first column, the width, the text.
+    pub chips: Vec<(usize, u16, u16, String)>,
+}

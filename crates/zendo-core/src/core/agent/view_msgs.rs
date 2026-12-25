@@ -2,8 +2,8 @@
 //! names no message of the view (COMP-5, step S6). Each one is written by hand: the graph of the
 //! app sees a function as an item, not one that a macro writes.
 use super::Msg;
+use super::transcript::ViewMsg;
 use super::transcript::lay::Known;
-use crate::core::app::ViewMsg;
 use crate::core::shared::At;
 use crate::core::shared::agent::AfterFacts;
 use std::time::Instant;

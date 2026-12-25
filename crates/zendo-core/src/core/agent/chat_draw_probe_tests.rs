@@ -2,8 +2,8 @@
 //! VIEW-4, VIEW-6). The timing test is ignored; run it in release:
 //! `cargo test --release --lib thread_probe -- --ignored --nocapture`.
 use crate::core::agent::TranscriptMsg;
-use crate::core::agent::Work as LaidWork;
-use crate::core::agent::transcript_update;
+use crate::core::agent::transcript::laid::Work as LaidWork;
+use crate::core::agent::transcript::update as transcript_update;
 use crate::core::app::new::tests;
 use crate::core::app::new::tests::agent_in;
 use crate::core::app::{App, At, Focus, Item, Msg, Outgoing, ToolUse, chat, info, query, step};
@@ -109,7 +109,7 @@ pub(super) fn chat_app() -> (App, At) {
 pub(super) fn long_app(n: usize) -> (App, At) {
     let (mut app, at) = chat_app();
     let key = info::key(&app);
-    let th = agent_in(&mut app).threads_mut().entry_in_test(&key);
+    let th = agent_in(&mut app).threads.entry_in_test(&key);
     (0..n.saturating_sub(2)).for_each(|i| th.push(item(i, at.instant), at.instant));
     let q = agent::Question {
         field: "f".into(),
@@ -197,7 +197,7 @@ fn long_message() -> (App, At, TestTerminal) {
     let k = info::key(&app);
     let big: String = (0..60).map(agent_text).collect::<Vec<_>>().join("\n");
     agent_in(&mut app)
-        .threads_mut()
+        .threads
         .entry_in_test(&k)
         .push(Item::Agent(big), at.instant);
     let mut term = test_terminal(160, 48);
@@ -478,11 +478,11 @@ fn thread_probe_of_an_item_over_the_limit() {
             .collect::<String>()
     );
     agent_in(&mut app)
-        .threads_mut()
+        .threads
         .entry_in_test(&k)
         .push(Item::Agent(big), at.instant);
     agent_in(&mut app)
-        .threads_mut()
+        .threads
         .entry_in_test(&k)
         .push(Item::Info("last".into()), at.instant);
     let mut term = test_terminal(160, 48);
@@ -518,7 +518,7 @@ fn thread_probe_of_a_long_turn() {
         fresh: false,
     };
     transcript_update(
-        agent_in(&mut app).threads_mut(),
+        &mut agent_in(&mut app).threads,
         TranscriptMsg::Send {
             key: k.clone(),
             out,
@@ -526,7 +526,7 @@ fn thread_probe_of_a_long_turn() {
         },
         at,
     );
-    let th = agent_in(&mut app).threads_mut().entry_in_test(&k);
+    let th = agent_in(&mut app).threads.entry_in_test(&k);
     (0..20_000).for_each(|i| {
         th.push(
             if i % 2 == 0 {

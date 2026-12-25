@@ -1,6 +1,6 @@
 //! The facts of the chat view that the root reads from the group (COMP-11, step S6).
 use super::super::{Agent, Msg};
-use crate::core::app::ViewMsg;
+use crate::core::agent::transcript::ViewMsg;
 use crate::core::times;
 
 // PANES-15: the root reads whether the chat pane shows from the group, and a message changes it.

@@ -1,7 +1,9 @@
 //! The messages of the view of the chat pane (COMP-1, COMP-4; PANES-46, PANES-50 to PANES-58).
 use super::ChatView;
-use crate::core::agent::{Known, Threads, after_rows};
-use crate::core::app::{At, Refreeze};
+use super::frozen::Refreeze;
+use crate::core::agent::transcript::Threads;
+use crate::core::agent::transcript::lay::{Known, after_rows};
+use crate::core::shared::At;
 use crate::core::shared::agent::AfterFacts;
 use crate::core::shared::theme::Theme;
 use crate::text::ink::Row;
@@ -241,7 +243,10 @@ impl ChatView {
                 facts,
                 known,
                 now,
-            } => self.tail = after_rows(threads.get(&key), &facts, (w, now, false), known).0,
+            } => {
+                (self.tail, self.tail_names) =
+                    after_rows(threads.get(&key), &facts, (w, now, false), known);
+            }
             _ => {}
         }
     }

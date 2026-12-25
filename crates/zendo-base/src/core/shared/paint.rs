@@ -2,7 +2,9 @@
 //! cursor line, the selection, the occurrences of a name (NAV-28) and the confusing rows of a
 //! review, and the arrow of "say it here". No model and no decision: the views of the root and of
 //! the editor share them.
+use super::At;
 use super::theme::{Theme, mix};
+use crate::text::decor::Decor;
 use crate::text::editor;
 use ratatui_core::layout::Rect;
 use ratatui_core::style::{Color, Modifier, Style};
@@ -10,6 +12,15 @@ use ratatui_core::terminal::Frame;
 use ratatui_core::text::{Line, Span};
 use ratatui_widgets::paragraph::Paragraph;
 use unicode_width::UnicodeWidthStr;
+
+/// What a draw of the rows of a chat colors them with: the theme, the cache of the view with the
+/// kinds of the code of the messages (DOC-3), and the time of the clocks and the places (VIEW-8).
+#[derive(Clone, Copy)]
+pub struct ChatLook<'a> {
+    pub theme: &'a Theme,
+    pub decor: &'a Decor,
+    pub now: At,
+}
 
 /// The background of the cursor line: clearly brighter (or darker, on a light theme) than the page.
 pub fn cursor_line(t: &Theme) -> Color {

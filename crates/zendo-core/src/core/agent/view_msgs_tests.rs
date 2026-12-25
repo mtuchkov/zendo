@@ -1,7 +1,7 @@
 //! The constructors of the messages of the chat view (COMP-5, step S6): each one builds the
 //! message of the view that the root built before.
 use super::super::Msg;
-use crate::core::app::{Refreeze, ViewMsg};
+use crate::core::agent::transcript::ViewMsg;
 use crate::core::times;
 
 /// The printed form of a message: the message of the view has no `PartialEq`.
@@ -71,10 +71,7 @@ fn the_constructors_keep_the_data_of_the_messages_of_the_view() {
         now: now.instant,
     };
     assert_eq!(shown(Msg::view_key("down", 7, now.instant)), view(key));
-    assert_eq!(
-        shown(Msg::view_bottom()),
-        view(ViewMsg::Refreeze(Refreeze::End))
-    );
+    assert_eq!(shown(Msg::view_bottom()), "View(Refreeze(End))");
     let follow = ViewMsg::Follow {
         height: 9,
         now: now.instant,

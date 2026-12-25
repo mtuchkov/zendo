@@ -1,19 +1,29 @@
 //! The rows of the transcript as text for a reader: the text of a row and of the rows around it,
 //! the shell blocks and the steps on the rows, the source of a message of the agent under a place,
 //! whose markdown links show only their text (LINK-1, LINK-8), and all rows for a test.
+use super::ItemInks;
 use super::{Item, Local, Of, Shown, item_row, row_text};
-use crate::core::agent::ItemInks;
-use crate::core::docs::editor;
 use crate::text::markdown;
 use std::borrow::Cow;
 use std::ops::Range;
+
+/// The map of the editor from a place in the rows of a text to its source (NOTE-28): the rows, the
+/// first row of each source line, whether each row is code and whether it is a note, the source
+/// lines and the place; it gives the line and the char of the source.
+pub type SourceMap = fn(
+    &Vec<String>,
+    &Vec<usize>,
+    (&Vec<bool>, &Vec<bool>),
+    &[String],
+    (usize, usize),
+) -> (usize, usize);
 
 impl<'a> Shown<'a> {
     /// The source line of the message of the agent at the place `(row, char)` of the transcript,
     /// and the char there: the transcript shows the markdown of the message, which hides the
     /// target of a link and wraps a long address over rows (LINK-1, LINK-8). None on a row of
-    /// another item or after the items.
-    pub fn source_at(&self, (row, col): (usize, usize)) -> Option<(String, usize)> {
+    /// another item or after the items. `map` maps the rows of the message to its source.
+    pub fn source_at(&self, (row, col): (usize, usize), map: SourceMap) -> Option<(String, usize)> {
         let laid = self.laid?;
         let i = laid.item_of(row)?;
         let Some(Item::Agent(text)) = self.items?.get(i) else {
@@ -23,14 +33,13 @@ impl<'a> Shown<'a> {
         let lines = markdown::plain(text.trim_end());
         let inked = markdown::inked_light(&lines, laid.width());
         let shown: Vec<String> = inked.lines.iter().map(|r| r.text.clone()).collect();
-        let src: Vec<&str> = lines.iter().map(|(l, _)| l.as_str()).collect();
+        let src: Vec<String> = lines.iter().map(|(l, _)| l.clone()).collect();
         let no_notes = vec![false; shown.len()];
         let at = (row - laid.first(i), col);
         // The rows of a message are no rows of the editor: the map of the editor takes them as
         // plain rows (NOTE-28).
-        let (line, char) =
-            editor::shown_to_source_in(&shown, &inked.rows, (&inked.code, &no_notes), &src, at);
-        Some((src.get(line)?.to_string(), char))
+        let (line, char) = map(&shown, &inked.rows, (&inked.code, &no_notes), &src, at);
+        Some((src.get(line)?.clone(), char))
     }
 
     /// The text of all rows: for a test.

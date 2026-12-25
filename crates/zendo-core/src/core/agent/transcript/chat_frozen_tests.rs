@@ -1,9 +1,10 @@
 //! The frozen rows of the transcript (PANES-51, PANES-54 to PANES-57, ADR 0026).
 use super::super::settle::parent::send;
-use crate::core::agent::Threads;
-use crate::core::agent::TranscriptMsg as Msg;
-use crate::core::agent::transcript_update as update;
-use crate::core::app::{ChatView, Item, ViewMsg};
+use crate::core::agent::transcript::Msg;
+use crate::core::agent::transcript::Threads;
+use crate::core::agent::transcript::chat_view::{ChatView, Msg as ViewMsg};
+use crate::core::agent::transcript::update;
+use crate::core::shared::Item;
 use crate::core::times;
 use crate::text::ink::{Ink, Row, piece};
 use zendo_test_support::testing;

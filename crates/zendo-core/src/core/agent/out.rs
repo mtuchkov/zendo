@@ -2,8 +2,9 @@
 //! the outs of the chat input to the caller of its message (COMP-3).
 use super::{Cmd, Heard};
 use crate::core::agent::chat_input::AtKey;
+use crate::core::agent::transcript::ViewOut;
 use crate::core::agent::{jobs, names, terms_io, titles};
-use crate::core::app::{Outgoing, ViewOut};
+use crate::core::app::Outgoing;
 use crate::core::shared::agent::Attachment;
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::board;

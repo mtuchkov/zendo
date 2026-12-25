@@ -1,6 +1,6 @@
 //! The rows of the transcript from the laid rows of the model (MODEL-7, VIEW-1, VIEW-4).
 use super::{Item, Items, Laid, Line, Row, Rows, Shown};
-use crate::core::agent::{Frozen, FrozenMsg};
+use crate::core::agent::transcript::{Frozen, FrozenMsg};
 use crate::core::shared::ToolUse;
 use crate::core::shared::theme;
 use crate::core::times;
@@ -286,7 +286,7 @@ fn the_rows_that_wait_do_not_count_the_counts_that_arrive() {
 // first one changes the identity of no other item.
 #[test]
 fn the_code_of_a_message_is_of_its_thread_and_its_item() {
-    use crate::core::agent::chat_doc;
+    use crate::core::agent::transcript::lay::chat_doc;
     let (mut one, mut two) = (Items::new(1), Items::new(2));
     one.push(block("a", 1));
     two.push(block("b", 1));

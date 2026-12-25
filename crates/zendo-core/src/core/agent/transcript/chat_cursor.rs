@@ -2,10 +2,9 @@
 //! and the selection keys of read mode work on the rows of the thread, which the model of the
 //! thread holds and each read gets (MODEL-7); `y` copies, and `a` adds the text to the chat input
 //! as a chip of its own color.
-use crate::core::app::shown::{Local, Shown};
+use crate::core::agent::transcript::shown::{Local, Shown};
 use std::time::Instant;
 
-pub use crate::core::shared::CHAT_MARK;
 use crate::text::boxtable;
 use crate::text::boxtable::Range;
 use crate::text::softstop::{Dir, SoftStop};
@@ -320,13 +319,13 @@ impl Transcript {
     }
 }
 
-#[path = "transcript_places.rs"]
+#[path = "chat_cursor_places.rs"]
 mod places;
 pub use places::Places;
 
 #[cfg(test)]
-#[path = "transcript_rows_tests.rs"]
+#[path = "chat_cursor_rows_tests.rs"]
 mod rows_tests;
 #[cfg(test)]
-#[path = "transcript_tests.rs"]
+#[path = "chat_cursor_tests.rs"]
 mod tests;

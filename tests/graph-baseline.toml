@@ -41,7 +41,7 @@ graph_cross_edges = 1200
 # a type that a model of the child holds, of a plain value that another method gives, or by any
 # other component counts (#254). A known limit: the graph does not expand a macro of the program
 # (#251), so a type that a macro declares with the name of a fact of std passes as that fact.
-graph_core_cross_edges = 545
+graph_core_cross_edges = 528
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
@@ -77,7 +77,7 @@ graph_public_model_fields = 137
 # whose whole result is the message or the sink, not a result enum), is no read. The key counts a
 # message and a read in one function also where the message does not depend on the read, such as a
 # message sent on each call before the read. It only goes down.
-graph_decisions_outside_owner = 233
+graph_decisions_outside_owner = 231
 
 # The keys of the pillars (ADR 0045, "Guards against rot"; docs/zendo/internals/pillars.md;
 # crates/zendo-checks/tests/governance/app_graph/pillar_keys.rs). The folder of a module is its
@@ -124,7 +124,7 @@ graph_pillar_loose_parts_screen = 0
 # cycle names a parent, the root or a module above (COMP-2, COMP-7).
 
 # The groups are the components of src/core, `shared` too.
-graph_component_cycle_cut = 11
+graph_component_cycle_cut = 5
 
 # The groups are the top modules of src/, without the pairs of graph_core_to_io, which that key
 # counts already: with them, the cut would keep the core above the modules that do IO (ADR 0028).
@@ -139,7 +139,7 @@ graph_top_cycle_cut = 23
 # function or a view of their own (COMP-1). A view is a `view` or a `draw` that draws into a
 # `&mut Frame`, or that reads its model and gives a value that is no reference, no option, no
 # number and no text: a getter named `view` is none.
-tea_components_without_shape = 24
+tea_components_without_shape = 23
 
 # Retired by ADR 0048: a message of a group of its own is fine (rule 3), so no check counts the
 # variants of a parent that wrap no message of a child. A key leaves a baseline at 0

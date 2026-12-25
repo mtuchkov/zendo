@@ -7,11 +7,11 @@
 //! The steps of `update` that read rows out of the window lay such an item for the read alone.
 //! The rows after the items keep places for what changes with the time or the keymap, which a read
 //! fills at its time and, when it has one, from the keymap (VIEW-8, KEYMAP-11).
-use super::Rows;
-use crate::core::agent::Laid;
-pub use crate::core::agent::RowPlace;
-use crate::core::agent::lay::{fill, shown_time};
-use crate::core::agent::{ItemInks, chat_doc, item_inked};
+use crate::core::agent::transcript::laid::{Laid, RowPlace};
+use crate::core::agent::transcript::lay::after::fill;
+use crate::core::agent::transcript::lay::steps::shown_time;
+use crate::core::agent::transcript::lay::{ItemInks, chat_doc, item_inked};
+use crate::core::shared::ink::Rows;
 use crate::core::shared::{At, Item, Items};
 use crate::keys;
 use crate::keys::Pane;
@@ -332,6 +332,7 @@ fn row_text(shown: &Shown, rows: &ItemInks, i: usize, k: usize) -> String {
 
 #[path = "shown_text.rs"]
 mod text;
+pub use text::SourceMap;
 
 #[cfg(test)]
 #[path = "shown_tests.rs"]

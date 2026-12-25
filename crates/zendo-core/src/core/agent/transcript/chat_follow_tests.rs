@@ -2,9 +2,9 @@
 use super::super::settle::parent::send;
 use super::super::{ChatView, Msg, Threads};
 use super::Follow;
-use crate::core::agent::TranscriptMsg;
-use crate::core::agent::transcript_update;
-use crate::core::app;
+use crate::core::agent::transcript::Msg as TranscriptMsg;
+use crate::core::agent::transcript::update as transcript_update;
+use crate::core::shared::Item;
 use crate::core::times;
 use crate::text::ink::{Ink, Row, piece};
 use std::iter;
@@ -17,8 +17,7 @@ const H: usize = 20;
 /// view of `H` rows.
 fn fit_at(t: &mut ChatView, th: &mut Threads, n: usize, at: Instant) {
     if th.get("a").is_none() {
-        th.entry_in_test("a")
-            .push(app::Item::Info("first".into()), at);
+        th.entry_in_test("a").push(Item::Info("first".into()), at);
     }
     transcript_update(
         th,
@@ -411,8 +410,7 @@ fn another_thread_ends_the_scroll_to_the_end_of_the_old() {
     fit_at(&mut t, &mut th, 100, t0);
     fit_at(&mut t, &mut th, 160, t0);
     tick_at(&mut t, &mut th, 160, t0);
-    th.entry_in_test("b")
-        .push(app::Item::Info("other".into()), t0);
+    th.entry_in_test("b").push(Item::Info("other".into()), t0);
     transcript_update(
         &mut th,
         TranscriptMsg::Fit {
@@ -509,11 +507,10 @@ fn paragraph(i: usize) -> String {
 /// A view and its threads with 41 items, fitted, and the cycle of the counts of each step: with
 /// `counted` the rows are counted, else the fit guesses them.
 fn fitted_copy(counted: bool, t0: Instant) -> (ChatView, Threads, impl Fn(&mut Threads)) {
-    use crate::core::agent::TranscriptMsg as T;
-    use crate::core::agent::transcript_update as update;
+    use crate::core::agent::transcript::Msg as T;
+    use crate::core::agent::transcript::update;
     let (mut t, mut th) = (ChatView::default(), Threads::default());
-    th.entry_in_test("a")
-        .push(app::Item::Info("first".into()), t0);
+    th.entry_in_test("a").push(Item::Info("first".into()), t0);
     let cycle = move |th: &mut Threads| {
         if !counted {
             update(
@@ -556,10 +553,7 @@ fn fitted_copy(counted: bool, t0: Instant) -> (ChatView, Threads, impl Fn(&mut T
         },
         &mut th,
     );
-    (0..40).for_each(|i| {
-        th.entry_in_test("a")
-            .push(app::Item::Agent(paragraph(i)), t0)
-    });
+    (0..40).for_each(|i| th.entry_in_test("a").push(Item::Agent(paragraph(i)), t0));
     cycle(&mut th);
     send(
         &mut t,

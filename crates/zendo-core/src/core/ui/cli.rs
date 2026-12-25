@@ -8,10 +8,10 @@ use crate::core::app;
 use crate::core::app::query;
 use crate::core::app::work::names;
 use crate::core::app::{SESSIONS, attention, hold, side_info};
+use crate::core::shared::paint::ChatLook;
 use crate::core::shared::session;
 use crate::core::shared::session::TERMINALS;
 use crate::core::shared::session::agent as agent_slot;
-use crate::core::ui::thread;
 use crate::keys;
 use crate::text::decor::Decor;
 use crate::text::select;
@@ -60,7 +60,13 @@ pub(in crate::core) fn draw_hold(
     let [_, bar] = Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).areas(area);
     f.render_widget(Block::new().style(Style::new().bg(t.bg).fg(t.fg)), area);
     let inner = hold_rows(area);
-    let lines = thread::panel_tail(app, t, (now, decor), inner.height as usize);
+    let look = ChatLook {
+        theme: t,
+        decor,
+        now,
+    };
+    let key = app::info::key(app);
+    let lines = query::agent(app).tail_lines(&key, inner.height as usize, look);
     f.render_widget(Paragraph::new(lines), inner);
     let mut spans = vec![
         Span::raw(" "),

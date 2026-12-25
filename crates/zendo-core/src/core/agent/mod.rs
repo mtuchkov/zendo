@@ -70,8 +70,8 @@ pub use board_link::Msg as BoardMsg;
 pub use chat_input::{ComposerMsg, EditMsg};
 pub use side_chats::Msg as SidesMsg;
 pub use terms_io::Msg as TermMsg;
+pub use transcript::Choice;
 pub use transcript::Msg as TranscriptMsg;
-pub use transcript::{Choice, FrozenMsg};
 // The background processes and the log of the agent, which the leaving group of the root holds
 // until they move into the group (decision D-S6-1).
 pub use agent_log::{AgentLog, Cmd as LogCmd, Msg as LogMsg, Out as LogOut};
@@ -84,41 +84,25 @@ pub use side_chats::{CONFIRM as TAB_CONFIRM, MOST as MOST_TABS};
 // The chat inputs: the label of a chip as it shows, and the `@` suggestions (CLAUDE-16, CLAUDE-49).
 pub use chat_input::composer::shown_chip;
 pub use chat_input::{AT_ROWS, AtKey};
-// The model of the threads and of their rows, which the chat view of the root reads and lays
-// until it moves into the group (step S6, item 5).
-pub use transcript::laid::{Laid, RowPlace, around, settles};
-pub(in crate::core) use transcript::lay::item_inked;
-pub use transcript::lay::{ItemInks, chat_doc};
-pub(in crate::core) use transcript::lay::{Known, after_rows};
-pub use transcript::{Frozen, Thread, Threads};
+// The threads, which the root reads (step S6).
+pub use transcript::{Thread, Threads};
 
 // What the unit tests of the root build and read of the model of the threads and of the
 // background, until they move into the group (step S6, items 5 and 8).
 #[cfg(test)]
 pub(in crate::core) use side_chats::FORK_ASK;
 #[cfg(test)]
-pub(in crate::core) use transcript::laid::{COUNT_BYTES, Work};
-#[cfg(test)]
-pub(in crate::core) use transcript::lay::{
-    Blocks, MessageChips, PLAY, agent_inked, question_of, user_inked,
-};
+pub(in crate::core) use transcript::lay::{agent_inked, user_inked};
 #[cfg(test)]
 pub(in crate::core) use transcript::update as transcript_update;
 
 /// The rows of a thread for the view of the root: the rows after its items, the time of a step,
 /// the chips of a message and the rows of a question (VIEW-1, MODEL-7).
 pub mod lay {
-    pub use super::transcript::lay::after::fill;
     pub(in crate::core) use super::transcript::lay::after::{quiet_at, room_ends_at, spin};
     pub(in crate::core) use super::transcript::lay::chips::chip_inks;
-    #[cfg(test)]
-    pub(in crate::core) use super::transcript::lay::questions::rows as question_rows;
-    pub(in crate::core) use super::transcript::lay::steps::shown_time;
-    #[cfg(test)]
-    pub(in crate::core) use super::transcript::lay::steps::tool_rows;
 }
 
-use crate::core::app::{ChatView, ViewMsg};
 use crate::core::shared::At;
 use crate::core::shared::agent;
 use board_link::BoardLink;
@@ -132,6 +116,7 @@ use side_chats::SideChats;
 use std::path::PathBuf;
 use terms_io::Terminals;
 use titles::Titles;
+use transcript::{ChatView, ViewMsg};
 
 /// The models of the agent group.
 #[derive(Default)]

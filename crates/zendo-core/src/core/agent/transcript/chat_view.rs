@@ -2,9 +2,10 @@
 //! scroll and the frozen rows (ADR 0008, PANES-46, PANES-50 to PANES-58). The view does not see
 //! the app: it reads the laid rows of the thread in the model of the threads (MODEL-7), and asks
 //! them to lay the items of its window.
-use super::{RowPlace, Shown};
-use crate::core::agent::Threads;
-use crate::core::app;
+use super::Threads;
+use super::laid::RowPlace;
+use super::shown::Shown;
+use crate::core::shared::At;
 use crate::text::ink::Row;
 use crate::text::select;
 use frozen::{Freeze, Kept, Live};
@@ -33,6 +34,8 @@ pub struct ChatView {
     live: Live,
     /// The rows after the items of the end of the thread in the session view that waits.
     tail: Vec<Row>,
+    /// The names of the keys in `tail` at its fit (KEYMAP-11).
+    tail_names: Vec<(&'static str, String)>,
     /// The chat pane is open.
     shown: bool,
     /// The scroll to the end after rows came below a view at the end (PANES-60).
@@ -245,19 +248,20 @@ impl ChatView {
         (key, width): (&str, usize),
         hold: bool,
         threads: &'a Threads,
-        now: app::At,
+        now: At,
     ) -> (Shown<'a>, usize) {
         let rows = match threads.get(key) {
             Some(th) => Shown::new(th.laid(), &th.items, &self.live.after, Some(now)),
             None => Shown::lines(&self.live.after, Some(now)),
         };
-        self.freeze.peek((key, width), hold, rows)
+        self.freeze
+            .peek((key, width), hold, rows.named(&self.live.names))
     }
 
     /// The rows after the items of the thread `key` in the session view that waits: the laid rows
     /// of the thread, then the rows after them, with the clocks and the places at `now`
     /// (HANDOFF-1, VIEW-8).
-    pub fn tail<'a>(&'a self, key: &str, threads: &'a Threads, now: app::At) -> Shown<'a> {
+    pub fn tail<'a>(&'a self, key: &str, threads: &'a Threads, now: At) -> Shown<'a> {
         match threads
             .get(key)
             .filter(|th| !th.items.is_empty() || th.busy.is_some())
@@ -265,22 +269,27 @@ impl ChatView {
             Some(th) => Shown::new(th.laid(), &th.items, &self.tail, Some(now)),
             None => Shown::lines(&self.tail, Some(now)),
         }
+        .named(&self.tail_names)
     }
 }
+
+#[path = "chat_view_draw.rs"]
+mod draw;
+pub use draw::Drawn;
 
 #[path = "chat_view_facts.rs"]
 mod facts;
 #[path = "chat_follow.rs"]
-pub(in crate::core) mod follow;
-#[path = "frozen.rs"]
-pub(in crate::core) mod frozen;
+pub(in crate::core::agent) mod follow;
+#[path = "chat_frozen.rs"]
+pub(in crate::core::agent) mod frozen;
 #[path = "chat_view_msg.rs"]
-pub(in crate::core) mod msg;
+pub(in crate::core::agent) mod msg;
 #[path = "chat_settle.rs"]
 mod settle;
 pub use msg::{Msg, Out};
-#[path = "transcript.rs"]
-pub(in crate::core) mod transcript;
+#[path = "chat_cursor.rs"]
+pub(in crate::core::agent) mod transcript;
 
 #[cfg(test)]
 #[path = "chat_view_tests.rs"]

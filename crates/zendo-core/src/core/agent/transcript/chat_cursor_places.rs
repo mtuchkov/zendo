@@ -3,7 +3,8 @@
 //! on its text when the counts of the items above it arrive, or when the transcript gets other
 //! sums of the same thread.
 use super::Transcript;
-use crate::core::app::{RowPlace, Shown};
+use crate::core::agent::transcript::laid::RowPlace;
+use crate::core::agent::transcript::shown::Shown;
 
 /// The places of the cursor, of the start of the selection and of the press, with their chars.
 pub struct Places {
@@ -24,7 +25,11 @@ impl Transcript {
     }
 
     /// The rows of `places` in the rows `rows` of now.
-    pub(in crate::core::app::chat_view) fn put(&mut self, places: Places, rows: &Shown) {
+    pub(in crate::core::agent::transcript::chat_view) fn put(
+        &mut self,
+        places: Places,
+        rows: &Shown,
+    ) {
         let row = |(p, c)| (rows.row_of(p), c);
         (self.row, self.anchor, self.press) = (
             rows.row_of(places.row),

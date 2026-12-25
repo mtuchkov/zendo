@@ -1,7 +1,7 @@
 //! The view of the chat pane without an app (ADR 0008).
 use super::settle::parent::send;
 use super::{ChatView, Msg, Out, Threads};
-use crate::core::app;
+use crate::core::shared::Item;
 use crate::core::times;
 use crate::text::ink::{Ink, Row, piece};
 use zendo_test_support::testing;
@@ -307,14 +307,14 @@ fn a_free_drag_in_a_table_selects_chars() {
 // counts of the rows came in parts.
 #[test]
 fn a_new_width_keeps_the_number_of_the_first_row() {
-    use crate::core::agent::TranscriptMsg as T;
-    use crate::core::agent::transcript_update as update;
+    use crate::core::agent::transcript::Msg as T;
+    use crate::core::agent::transcript::update;
     let mut th = Threads::default();
     let now = testing::now();
     // Fifty items of four rows at the width 10, of eight at the width 6.
     (0..50).for_each(|i| {
         th.entry_in_test("a").push(
-            app::Item::Error(format!("item{i:0>6} rows{i:0>6} of_{i:0>7} it{i:0>8}")),
+            Item::Error(format!("item{i:0>6} rows{i:0>6} of_{i:0>7} it{i:0>8}")),
             now,
         )
     });

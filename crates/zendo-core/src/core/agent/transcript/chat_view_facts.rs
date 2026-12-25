@@ -2,6 +2,7 @@
 //! cursor and the selection of the transcript, the text and the shell block under its cursor, and
 //! the time of the scroll to the end, in the rows of the last fit of the thread in `threads`.
 use super::{ChatView, Threads};
+use crate::core::agent::transcript::shown::SourceMap;
 use crate::core::shared::{Item, StepOutput, ToolUse};
 use std::time::Instant;
 
@@ -97,10 +98,10 @@ impl ChatView {
     /// cursor in it: in a message of the agent its source line first, which has the target of a
     /// markdown link and the whole of a long address; then the row, joined with the next and with
     /// the row before, which the wrap broke (LINK-1, ADR 0031). None without a row there.
-    pub fn link_texts(&self, threads: &Threads) -> Option<Vec<(String, usize)>> {
+    pub fn link_texts(&self, threads: &Threads, map: SourceMap) -> Option<Vec<(String, usize)>> {
         let ((row, col), rows) = (self.transcript.cursor(), self.rows(threads));
         let here = rows.text(row)?;
-        let mut texts: Vec<(String, usize)> = rows.source_at((row, col)).into_iter().collect();
+        let mut texts: Vec<(String, usize)> = rows.source_at((row, col), map).into_iter().collect();
         texts.push((here.clone(), col));
         if let Some(next) = rows.text(row + 1) {
             texts.push((format!("{here}{}", next.trim_start()), col));
