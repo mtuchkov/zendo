@@ -126,7 +126,7 @@ digraph app_top {
   "core/composer" -> "core/shared" [label="34"];
   "core/composer" -> "keys" [label="3"];
   "core/composer" -> "text" [label="4"];
-  "core/conflicts" -> "core/shared" [label="24"];
+  "core/conflicts" -> "core/shared" [label="26"];
   "core/connection" -> "core/agent_log" [label="5"];
   "core/connection" -> "core/link" [label="9"];
   "core/connection" -> "core/shared" [label="14"];
@@ -208,7 +208,6 @@ digraph app_top {
   "core/root" -> "core/codenav" [label="21"];
   "core/root" -> "core/codex_trust" [label="12"];
   "core/root" -> "core/composer" [label="21"];
-  "core/root" -> "core/conflicts" [label="1"];
   "core/root" -> "core/copies" [label="5"];
   "core/root" -> "core/docs" [label="163"];
   "core/root" -> "core/find" [label="9"];
@@ -223,7 +222,7 @@ digraph app_top {
   "core/root" -> "core/pointer" [label="21"];
   "core/root" -> "core/rekey" [label="21"];
   "core/root" -> "core/reviews" [label="3"];
-  "core/root" -> "core/shared" [label="673"];
+  "core/root" -> "core/shared" [label="675"];
   "core/root" -> "core/side" [label="9"];
   "core/root" -> "core/status" [label="12"];
   "core/root" -> "core/syntax_ask" [label="8"];

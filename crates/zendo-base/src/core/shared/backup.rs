@@ -1,6 +1,7 @@
 //! The plain data of a file that has a backup `name~~` (WRITE-18 to WRITE-29): what each of the two
 //! files holds, the side that the user keeps, what the runtime found at the file or did with it,
-//! and the kind of a row of the list of the lost changes that the screen draws.
+//! and the kind of a row of the list of the lost changes that the screen draws, with the window of
+//! that list (S77-1, S77-2), which the backups and the screen both count.
 //! The backups of the docs group decide; the runtime reads and changes the files. No model lives
 //! here.
 use crate::core::shared::BaseHash;
@@ -113,3 +114,50 @@ pub struct QuestionView {
     pub explanation: Option<String>,
     pub can_explain: bool,
 }
+
+/// The part of a list that shows in its rows: the first row and the number of rows that show,
+/// and whether a row of more shows above them and below them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Window {
+    pub start: usize,
+    pub len: usize,
+    pub above: bool,
+    pub below: bool,
+}
+
+/// The part of a list of `n` rows that shows in `room` rows from the scroll `scroll` (S77-2): the
+/// rows of more take rows of their own, and a row of the list shows in each room of a row or more.
+pub fn window(n: usize, room: usize, scroll: usize) -> Window {
+    if n <= room {
+        return Window {
+            start: 0,
+            len: n,
+            above: false,
+            below: false,
+        };
+    }
+    let start = scroll.min(last_scroll(n, room));
+    let above = start > 0 && room >= 2;
+    let rest = room - usize::from(above);
+    let below = start + rest < n && rest >= 2;
+    Window {
+        start,
+        len: rest - usize::from(below),
+        above,
+        below,
+    }
+}
+
+/// The last scroll of a list of `n` rows in `room` rows: its last row shows, under the row of
+/// more above (S77-1).
+pub fn last_scroll(n: usize, room: usize) -> usize {
+    if n <= room {
+        0
+    } else {
+        n - room.saturating_sub(1).max(1)
+    }
+}
+
+#[cfg(test)]
+#[path = "backup_tests.rs"]
+mod tests;
