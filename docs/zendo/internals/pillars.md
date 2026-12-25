@@ -41,6 +41,11 @@ pillar): engine, terminal, test driver, file layer.
 **The folder is the place**: no list names the pillar of a module; only the user adds a pillar
 folder.
 
+**The groups of Agent** (User, 2026-12-25): connection (`link`, `log`), conversation (`threads`,
+`view`, `chat`, `hold`, `images`), sessions (`cli`, `sides`, `names`, `board`) and background work
+(`jobs`, `titles`, `background`), each a component in its own folder; the group routes between
+them.
+
 ## Terms
 
 - **Visible outside a pillar**: code outside the pillar folder can name the item. An item that only
