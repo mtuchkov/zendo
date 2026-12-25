@@ -3,5 +3,6 @@
 //! the board and of the forks.
 pub(super) mod agent_gate;
 pub(super) mod board_worker;
+pub(super) mod perform_agent;
 pub(super) mod perform_board;
 pub(super) mod perform_forks;

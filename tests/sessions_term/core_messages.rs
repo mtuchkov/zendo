@@ -1328,7 +1328,10 @@ fn a_refused_stop_shows_in_the_status_bar() {
     let (mut core, at, _) = bare("stop-refused");
     step::update(
         &mut core,
-        Msg::agent(agent::Msg::stop_refused(1, "npm run dev".into())),
+        Msg::agent(agent::Msg::from(agent::Process::refused(
+            1,
+            "npm run dev".into(),
+        ))),
         at,
     );
     assert_eq!(
@@ -1352,7 +1355,7 @@ fn a_scan_places_its_new_group_in_a_thread() {
         args: args.into(),
     };
     let procs = vec![proc(10, 1, "agent"), proc(20, 10, "sh -c sleep 9")];
-    let scan = agent::Msg::processes_scanned(1, procs, Vec::new());
+    let scan = agent::Msg::from(agent::Process::scanned(1, procs, Vec::new()));
     step::update(&mut core, Msg::agent(scan), at);
     let found: Vec<_> = query::agent(&core)
         .processes()
@@ -1412,10 +1415,9 @@ async fn a_question_that_did_not_go_ends_its_turn_with_the_reason() {
         query::agent(&app).threads()[key.as_str()].busy.is_some(),
         "the question is on its way"
     );
-    app.send(Msg::agent(core_agent::Msg::QuestionNotSent {
-        key: key.clone(),
-        why: "2026-11-18-a.md: no room".into(),
-    }));
+    app.send(Msg::agent(core_agent::Msg::from(
+        core_agent::NotSent::because(key.clone(), "2026-11-18-a.md: no room".into()),
+    )));
     let thread = &query::agent(&app).threads()[key.as_str()];
     assert!(thread.busy.is_none(), "the turn ended");
     let error = thread
@@ -1514,10 +1516,10 @@ async fn the_queue_after_a_question_that_did_not_go_waits_in_the_input() {
         "the second question waits in the queue"
     );
     let cmds = app.commands_of(
-        Msg::agent(core_agent::Msg::QuestionNotSent {
-            key: key.clone(),
-            why: "2026-11-18-a.md: no room".into(),
-        }),
+        Msg::agent(core_agent::Msg::from(core_agent::NotSent::because(
+            key.clone(),
+            "2026-11-18-a.md: no room".into(),
+        ))),
         clock::now(),
     );
     assert!(
@@ -1555,10 +1557,10 @@ async fn a_question_that_did_not_go_comes_back_into_its_session() {
     key(&mut app, KeyCode::Enter);
     let key = info::key(&app);
     assert_eq!(key, session_key(2));
-    app.send(Msg::agent(core_agent::Msg::QuestionNotSent {
+    app.send(Msg::agent(core_agent::NotSent::because(
         key,
-        why: "2026-11-18-a.md: no room".into(),
-    }));
+        "2026-11-18-a.md: no room".into(),
+    )));
     assert_eq!(
         common::input::text(&app),
         "a question",

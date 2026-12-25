@@ -56,7 +56,7 @@ impl Cmd {
             Cmd::Copies(_) => false,
             // The signals of a quit and the lines of the start go out in their order, before the
             // program ends: both write into the log of the agent.
-            Cmd::Agent(agent::Cmd::Background(_) | agent::Cmd::Log(_)) => true,
+            Cmd::Agent(agent::Cmd::Stop { .. } | agent::Cmd::Log(_)) => true,
             // A web address goes to the program of the system beside the writes.
             Cmd::LinkOpen(link_open::Cmd::Open(_)) => false,
             // The comments of a line come from the cache of the highlight: no write changes them.

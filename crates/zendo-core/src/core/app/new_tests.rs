@@ -277,12 +277,14 @@ fn a_failure_of_the_log_of_the_start_waits_for_the_words_that_show() {
     };
     let cmds = step::update(
         &mut app,
-        Msg::agent(core_agent::Msg::start_log_failed(failure.clone())),
+        Msg::agent(core_agent::Msg::from(core_agent::LogLines::failed(
+            failure.clone(),
+        ))),
         at,
     );
     assert!(
         cmds.iter()
-            .all(|c| !matches!(c, Cmd::Agent(ask) if ask.log_lines().is_some())),
+            .all(|c| !matches!(c, Cmd::Agent(core_agent::Cmd::Log(_)))),
         "{cmds:?}"
     );
     let said = |app: &App| app.status.view().said.unwrap_or_default();

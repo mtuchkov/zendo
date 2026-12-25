@@ -297,12 +297,12 @@ impl Msg {
     /// The runtime found the light model `names` that names, and `hints` of the key hints
     /// (NAMES-15, REKEY-6).
     pub fn light_found(names: Option<agent::api::Api>, hints: Option<agent::api::Api>) -> Msg {
-        Msg::from(super::News::light_found(names, hints))
+        Msg::from(super::LightModel::found(names, hints))
     }
 
     /// The runtime checked the login of the light model: `api` answers, or none (NAMES-21).
     pub fn light_checked(api: Option<agent::api::Api>) -> Msg {
-        Msg::from(super::News::light_checked(api))
+        Msg::from(super::LightModel::checked(api))
     }
 }
 

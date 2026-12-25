@@ -2,7 +2,7 @@
 status: "approved"
 approved: "2026-12-15"
 date: "2026-12-15"
-note: "From issues #226, #319 and #188. On 2026-12-15 the user chose typed answers in phase 3 (#188) in place of the graph check of #226, which stays off in #177, and approved this record. ADR 0044 replaces the part on the guard of a panic: a panic ends zendo, and COMMAND-10 is retired (User, 2026-12-15)."
+note: "From issues #226, #319 and #188. On 2026-12-15 the user chose typed answers in phase 3 (#188) in place of the graph check of #226, which stays off in #177, and approved this record. ADR 0044 replaces the part on the guard of a panic: a panic ends zendo, and COMMAND-10 is retired (User, 2026-12-15). The addendum of step S6 (2026-12-25) is auto-approved for the final review of the user."
 sources:
   - "../../zendo/internals/components.md (COMP-5, COMP-6)"
   - "../../zendo/internals/commands.md (COMMAND-2, COMMAND-4, COMMAND-8 to COMMAND-10)"
@@ -77,3 +77,14 @@ Option C, in phase 3 (#188), which already rewrites the calls of the runtime pas
 - A compile-fail test (`trybuild` is not a dependency; a doc test with `compile_fail`) shows that a
   function of `conflicts` cannot return a message of `docs`.
 - `cargo test` passes with no change of the snapshots.
+
+## Addendum: the answers of a closed pillar (step S6, 2026-12-25)
+
+Where the runtime may name only the types of a pillar (step S6), each kind of effect of the pillar
+shall have one small type of the pillar for its answers, such as `agent::Process` and
+`agent::LogLines`, whose constructors build only the answers of that effect; the function of the
+runtime that performs the effect shall return that type, and the dispatch of `perform` shall wrap
+it once with `From`. The command of the effect shall carry its data in a variant of the command of
+the pillar, so that the dispatch matches it with no `Option` that could drop a mismatch. The check
+is coarser than the type of the child in one way only: a constructor of the answer type may build
+any answer of its effect, as the message of the child did.

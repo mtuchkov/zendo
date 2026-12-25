@@ -193,10 +193,10 @@ fn the_root_hears_the_events_that_need_it() {
         matches!(&out[..], [Out::Heard(Heard::Exited { text })] if text == "agent stopped"),
         "{out:?}"
     );
-    let not_sent = Msg::QuestionNotSent {
-        key: key.clone(),
-        why: "no room".into(),
-    };
+    let not_sent = Msg::from(super::super::NotSent::because(
+        key.clone(),
+        "no room".into(),
+    ));
     let out = g.update(not_sent, times::at(now));
     assert!(
         matches!(&out[..], [Out::Heard(Heard::NotSent { key: k, why })] if *k == key && why == "no room"),

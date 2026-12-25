@@ -7,7 +7,8 @@ use crate::core::agent::connection::link;
 use crate::core::agent::jobs::RecapJob;
 use crate::core::agent::terms_io::TermCmd;
 use crate::core::agent::{
-    News as AgentNews, connection, hold, images, jobs, recaps, side_chats, terms_io, transcript,
+    LightModel as AgentNews, connection, hold, images, jobs, recaps, side_chats, terms_io,
+    transcript,
 };
 use crate::core::app;
 use crate::core::app::{ComposerMsg, Outgoing};
@@ -42,7 +43,7 @@ fn the_name_of_an_image_reaches_its_chip_in_the_group() {
         Msg::input(0, ComposerMsg::TypeStr("other".into())),
         times::now(),
     );
-    let answer = AgentNews::light_answer(link::Question::Image(path), Ok("red car".into()));
+    let answer = AgentNews::answer(link::Question::Image(path), Ok("red car".into()));
     let out = g.update(Msg::from(answer), times::now());
     assert!(out.is_empty(), "{out:?}");
     assert_eq!(g.chip_labels(2), ["⟦Image: red car⟧"]);
@@ -253,7 +254,7 @@ fn the_link_tells_the_root_in_the_outs_of_the_group() {
         matches!(&out[..], [Out::Ask(Cmd::Light(Light::Find(_)))]),
         "{out:?}"
     );
-    let found = AgentNews::light_found(Some(api()), Some(api()));
+    let found = AgentNews::found(Some(api()), Some(api()));
     let out = g.update(Msg::from(found), times::at(t0));
     assert!(
         matches!(
@@ -269,19 +270,16 @@ fn the_link_tells_the_root_in_the_outs_of_the_group() {
         ),
         "{out:?}"
     );
-    g.update(
-        Msg::from(AgentNews::light_checked(Some(api()))),
-        times::at(t0),
-    );
+    g.update(Msg::from(AgentNews::checked(Some(api()))), times::at(t0));
     let opened = testing::clock().1;
-    let named = AgentNews::light_answer(
+    let named = AgentNews::answer(
         link::Question::Name {
             n: 0,
             id: "s".into(),
         },
         Err("down".into()),
     );
-    let titled = AgentNews::light_answer(
+    let titled = AgentNews::answer(
         link::Question::Title { opened, old: None },
         Ok("A title".into()),
     );
@@ -1016,13 +1014,10 @@ fn the_group_tells_the_facts_of_the_light_model() {
     let (mut g, now) = (Agent::default(), testing::now());
     assert!(!g.light_ready() && !g.light_pending());
     assert!(!g.naming_off() && !g.asks_light_model());
-    let found = AgentNews::light_found(Some(api()), None);
+    let found = AgentNews::found(Some(api()), None);
     g.update(Msg::from(found), times::at(now));
     assert!(g.light_pending() && !g.light_ready());
-    let checked = g.update(
-        Msg::from(AgentNews::light_checked(Some(api()))),
-        times::at(now),
-    );
+    let checked = g.update(Msg::from(AgentNews::checked(Some(api()))), times::at(now));
     assert!(g.light_ready() && !g.light_pending());
     assert!(
         matches!(&checked[..], [Out::Light { api: Some(a), checking: false }] if *a == api()),
@@ -1037,7 +1032,7 @@ fn the_group_tells_the_facts_of_the_light_model() {
     };
     g.update(Msg::Connection(connection::Msg::Link(ask)), times::at(now));
     assert!(g.asks_light_model() && g.asks_title(opened));
-    let answer = AgentNews::light_answer(question, Ok("A title".into()));
+    let answer = AgentNews::answer(question, Ok("A title".into()));
     g.update(Msg::from(answer), times::at(now));
     assert!(!g.asks_light_model() && !g.asks_title(opened));
     let off = Start {

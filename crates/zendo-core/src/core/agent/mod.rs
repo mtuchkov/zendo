@@ -4,6 +4,7 @@
 //! and the names, titles and names of pasted images that the name model writes, the background
 //! processes and the log of the agent. They send each other out-messages, so they have one parent
 //! below the root.
+mod answers;
 mod ask_msgs;
 mod asks;
 pub(in crate::core::agent) mod background;
@@ -21,7 +22,6 @@ pub(in crate::core::agent) mod jobs;
 mod lift;
 pub(in crate::core::agent) mod meta;
 pub(in crate::core::agent) mod names;
-mod news;
 mod out;
 mod processes;
 mod reads;
@@ -46,8 +46,8 @@ pub use board::Sub;
 pub use cmd::Cmd;
 pub use event::Heard;
 // The prompt with which Claude Code goes on after a stop (`Out::StartCli`, HANDOFF-5).
+pub use answers::{LightModel, LogLines, NotSent, Process};
 pub use hold::CONTINUE;
-pub use news::News;
 pub use out::{InputOut, Out};
 pub use settle::Settle;
 pub use start::Start;
@@ -161,9 +161,12 @@ pub enum Msg {
     Chat(ChatMsg),
     /// An event of the agent process, which the group gives to the child that owns it (ACT-2).
     Event(agent::Event),
-    /// What the runtime tells the group, which it gives to the child whose command it answers
-    /// (COMP-6).
-    News(News),
+    /// What the runtime tells of the light model, of the background processes and of the lines of
+    /// the log, each typed by its effect; the group gives it to the child whose command it answers
+    /// (COMP-6, ADR 0043).
+    LightModel(LightModel),
+    Process(Process),
+    LogLines(LogLines),
     /// After a message: the group asks for a due name or title, starts the next job of the agent
     /// and ticks its board, with what the root knows (`Settle`) (COMP-3, COMP-7).
     Settle(Settle),
@@ -175,11 +178,8 @@ pub enum Msg {
         taken: Vec<String>,
     },
     /// The question of the thread `key` did not go to the agent: the write of a note that it
-    /// reads failed, for the reason `why`, which names the note (COMMAND-7).
-    QuestionNotSent {
-        key: String,
-        why: String,
-    },
+    /// reads failed, for the reason that it names (COMMAND-7).
+    QuestionNotSent(NotSent),
     /// Lay the rows after the items of the thread `key`, `w` wide, from the facts of the root:
     /// those of the chat pane (`pane`), else those of the session view that waits (MODEL-7).
     LayAfter {
@@ -275,14 +275,19 @@ impl Agent {
                     .map(out::term_io_said),
             ),
             Msg::Event(e) => event::event(self, e, at, out),
-            Msg::News(news) => self.route(news.into_child(), at, out),
+            Msg::LightModel(answer) => self.route(answer.into_msg(), at, out),
+            Msg::Process(answer) => self.background_msg(answer.into_child(), at, out),
+            Msg::LogLines(answer) => self.route(answer.into_msg(), at, out),
             Msg::NameQuestion { n, id, taken } => {
                 out.extend(self.name_question((n, id), &taken, at))
             }
             // The root says so in the thread and ends its turn between the reads of the thread: it
             // writes the error with the name of the profile, and the end of a turn moves the forks
             // and the editor (COMMAND-7).
-            Msg::QuestionNotSent { key, why } => out.push(Out::Heard(Heard::NotSent { key, why })),
+            Msg::QuestionNotSent(not_sent) => {
+                let (key, why) = not_sent.into_parts();
+                out.push(Out::Heard(Heard::NotSent { key, why }))
+            }
             Msg::LayAfter {
                 key,
                 w,

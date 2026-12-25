@@ -49,7 +49,7 @@ pub(in crate::runtime) fn change_of(command: &Cmd) -> Option<&'static str> {
             ask: rekey::Cmd::Write { .. },
             ..
         } => "the write of the config",
-        Cmd::Agent(agent::Cmd::Background(_) | agent::Cmd::Log(_)) => "the signals of the quit",
+        Cmd::Agent(agent::Cmd::Stop { .. } | agent::Cmd::Log(_)) => "the signals of the quit",
         _ => "a command",
     })
 }

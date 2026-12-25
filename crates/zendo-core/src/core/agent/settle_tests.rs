@@ -3,7 +3,7 @@
 use super::super::{Agent, Msg, Out, Settle};
 use crate::core::agent::connection::link;
 use crate::core::agent::{
-    News as AgentNews, connection, jobs, meta, names, recaps, reviews, titles, transcript,
+    LightModel as AgentNews, connection, jobs, meta, names, recaps, reviews, titles, transcript,
 };
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::agent::session_key;
@@ -37,7 +37,7 @@ fn light(g: &mut Agent) {
         effort: None,
         env: Default::default(),
     };
-    g.update(Msg::from(AgentNews::light_checked(Some(api))), times::now());
+    g.update(Msg::from(AgentNews::checked(Some(api))), times::now());
 }
 
 /// The thread of agent session `n` has a question and an answer: its name is due (NAMES-1).

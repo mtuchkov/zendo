@@ -14,7 +14,7 @@ pub use view::ran;
 use view::since;
 
 /// A background process that the chat shows.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Bg {
     pub pgid: u32,
     /// What it runs, as the background line says it (BG-1).
@@ -41,7 +41,7 @@ pub struct Background {
 
 /// A message of the background processes; the parent gives beside it the time of its step
 /// (MSG-3) and the processes of the terminals of the user.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Msg {
     /// A scan of the runtime: the process of zendo, the processes of its tree, and the groups of
     /// the list that are still there (BG-1, BG-7, BG-9, BG-10).

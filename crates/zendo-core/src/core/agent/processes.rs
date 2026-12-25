@@ -8,9 +8,8 @@ use super::{Agent, Cmd, Msg, Out};
 use crate::core::agent::background::{self, Bg, Out as BgOut};
 use crate::core::agent::connection;
 use crate::core::agent::transcript;
-use crate::core::shared::procs::Proc;
 use crate::core::shared::session::TERMINALS;
-use crate::core::shared::{At, Item, LogFailure, SESSIONS};
+use crate::core::shared::{At, Item, SESSIONS};
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
@@ -74,28 +73,6 @@ impl Msg {
         Msg::Connection(connection::Msg::log_lines(lines))
     }
 
-    /// A scan of the runtime: the process of zendo `me`, the processes of its tree, and the groups
-    /// of the list that are still there, `exist` (BG-1, BG-7, BG-9, BG-10).
-    pub fn processes_scanned(me: u32, procs: Vec<Proc>, exist: Vec<u32>) -> Msg {
-        Msg::Background(background::Msg::Procs { me, procs, exist })
-    }
-
-    /// The runtime did not signal the group `pgid`, which runs `label`: it is not a background
-    /// process (BG-3).
-    pub fn stop_refused(pgid: u32, label: String) -> Msg {
-        Msg::Background(background::Msg::Refused { pgid, label })
-    }
-
-    /// The line of a stop did not go into the log of the agent (COMMAND-8).
-    pub fn stop_log_failed(failure: LogFailure) -> Msg {
-        Msg::Background(background::Msg::LogFailed(failure))
-    }
-
-    /// A line of the start did not go into the log of the agent (COMMAND-8, FAIL-6).
-    pub fn start_log_failed(failure: LogFailure) -> Msg {
-        Msg::Connection(connection::Msg::log_failed(failure))
-    }
-
     /// The background process `pgid`, which runs `label` since `started`, in the thread `key`: a
     /// step of a test with no scan (BG-1).
     pub fn process_found(pgid: u32, label: String, started: Instant, key: String) -> Msg {
@@ -107,28 +84,6 @@ impl Msg {
             stopping: None,
         };
         Msg::Background(background::Msg::Found(vec![found]))
-    }
-}
-
-impl Cmd {
-    /// The signal that the command sends to a process group and writes into the log of the
-    /// agent: the group, the kill signal in place of the stop signal, and what the group runs
-    /// (BG-3, BG-9).
-    pub fn signal(&self) -> Option<(u32, bool, &str)> {
-        match self {
-            Cmd::Background(background::Cmd::Stop { pgid, force, label }) => {
-                Some((*pgid, *force, label.as_str()))
-            }
-            _ => None,
-        }
-    }
-
-    /// The lines of the start that the command adds to the log of the agent (TRUST-10).
-    pub fn log_lines(&self) -> Option<&[String]> {
-        match self {
-            Cmd::Log(lines) => Some(lines),
-            _ => None,
-        }
     }
 }
 
@@ -156,7 +111,9 @@ impl Agent {
                     };
                     self.route(Msg::Transcript(item), at, out);
                 }
-                BgOut::Do(ask) => out.push(Out::Ask(Cmd::Background(ask))),
+                BgOut::Do(background::Cmd::Stop { pgid, force, label }) => {
+                    out.push(Out::Ask(Cmd::Stop { pgid, force, label }))
+                }
                 BgOut::Place(groups) => out.push(Out::Processes(Said::Place(groups))),
                 BgOut::Flash(text) => out.push(Out::Processes(Said::Flash(text))),
                 BgOut::MayQuit(may) => out.push(Out::Processes(Said::MayQuit(may))),
