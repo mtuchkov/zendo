@@ -1,24 +1,13 @@
 //! The view of the chat pane without an app (ADR 0008).
-use super::settle::parent::send;
+use super::settle::parent::{said_after, send};
 use super::{ChatView, Msg, Out, Threads};
 use crate::core::shared::Item;
 use crate::core::times;
-use crate::text::ink::{Ink, Row, piece};
 use zendo_test_support::testing;
 
 /// The fit of the rows `rows` of a thread with no items, in a view of `h` rows.
 fn fit_rows(t: &mut ChatView, threads: &mut Threads, rows: Vec<String>, h: usize) {
-    send(
-        t,
-        Msg::After {
-            rows: rows
-                .into_iter()
-                .map(|r| Row::of(vec![piece(r, Ink::default())]))
-                .collect(),
-            names: Vec::new(),
-        },
-        threads,
-    );
+    send(t, said_after(&rows), threads);
     send(
         t,
         Msg::Fit {

@@ -1,12 +1,11 @@
 //! The scroll of the view of the chat transcript to the end (PANES-60 to PANES-68).
-use super::super::settle::parent::send;
+use super::super::settle::parent::{said_after, send};
 use super::super::{ChatView, Msg, Threads};
 use super::Follow;
 use crate::core::agent::transcript::Msg as TranscriptMsg;
 use crate::core::agent::transcript::update as transcript_update;
 use crate::core::shared::Item;
 use crate::core::times;
-use crate::text::ink::{Ink, Row, piece};
 use std::iter;
 use std::time::{Duration, Instant};
 use zendo_test_support::testing;
@@ -27,17 +26,8 @@ fn fit_at(t: &mut ChatView, th: &mut Threads, n: usize, at: Instant) {
         },
         times::now(),
     );
-    let rows = (0..n)
-        .map(|i| Row::of(vec![piece(format!("row {i}"), Ink::default())]))
-        .collect();
-    send(
-        t,
-        Msg::After {
-            rows,
-            names: Vec::new(),
-        },
-        th,
-    );
+    let rows: Vec<String> = (0..n).map(|i| format!("row {i}")).collect();
+    send(t, said_after(&rows), th);
     send(
         t,
         Msg::Fit {
@@ -169,17 +159,8 @@ fn the_scroll_to_the_end_asks_for_a_timer() {
         t.follow_at(&t.rows(&th), t0).is_none(),
         "a view at the end waits for no time"
     );
-    let rows = (0..160)
-        .map(|i| Row::of(vec![piece(format!("row {i}"), Ink::default())]))
-        .collect();
-    send(
-        &mut t,
-        Msg::After {
-            rows,
-            names: Vec::new(),
-        },
-        &mut th,
-    );
+    let rows: Vec<String> = (0..160).map(|i| format!("row {i}")).collect();
+    send(&mut t, said_after(&rows), &mut th);
     assert_eq!(
         t.follow_at(&t.rows(&th), t0),
         Some(t0),
@@ -276,17 +257,8 @@ fn the_scroll_to_the_end_brakes_on_the_last_screen() {
 
 /// The rows `n` after the item, with no fit: an event of the agent that changes no layout.
 fn event(t: &mut ChatView, th: &mut Threads, n: usize) {
-    let rows = (0..n)
-        .map(|i| Row::of(vec![piece(format!("row {i}"), Ink::default())]))
-        .collect();
-    send(
-        t,
-        Msg::After {
-            rows,
-            names: Vec::new(),
-        },
-        th,
-    );
+    let rows: Vec<String> = (0..n).map(|i| format!("row {i}")).collect();
+    send(t, said_after(&rows), th);
 }
 
 // PANES-60, LAYOUT-3 (review R-1): rows that come one by one with no fit between them, and the

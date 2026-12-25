@@ -5,7 +5,6 @@ use crate::core::agent::transcript::Threads;
 use crate::core::agent::transcript::lay::{Known, after_rows};
 use crate::core::shared::agent::AfterFacts;
 use crate::core::shared::{At, StepOutput};
-use crate::text::ink::Row;
 use std::ops::Range;
 use std::time::Instant;
 
@@ -27,16 +26,6 @@ pub enum Msg {
         hold: bool,
         now: At,
     },
-    /// The rows after the items of the thread of the chat pane, with no theme and with places for
-    /// what changes with the time and the keymap: the state of the turn, the queue, the agent
-    /// (MODEL-7, VIEW-8); and the names of their keys in the keymap, which the steps of `update`
-    /// read, as the draw reads the keymap (KEYMAP-11).
-    After {
-        rows: Vec<Row>,
-        names: Vec<(&'static str, String)>,
-    },
-    /// The same for the end of the thread in the session view that waits (HANDOFF-1).
-    Tail(Vec<Row>),
     /// Lay the rows after the items of the thread `key`, `w` wide, at `now`, from the facts of the
     /// root and from what the group knows (`known`), with the names of their keys (MODEL-7,
     /// KEYMAP-11).
@@ -211,8 +200,6 @@ impl ChatView {
                 self.view_rows(&key, width, hold, threads);
                 return self.fit_rows(height, hold, threads);
             }
-            Msg::After { rows, names } => (self.live.after, self.live.names) = (rows, names),
-            Msg::Tail(rows) => self.tail = rows,
             Msg::LayAfter { .. } | Msg::LayTail { .. } => self.lay(msg, threads),
             Msg::Keep => {
                 if !self.freeze.holds() {

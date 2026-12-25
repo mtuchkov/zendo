@@ -5950,7 +5950,6 @@ digraph app {
   "core::agent::transcript::chat_view::msg::Msg" -> "core::shared::agent::after::AfterFacts" [label="has"];
   "core::agent::transcript::chat_view::msg::Msg" -> "core::shared::session::State" [label="has"];
   "core::agent::transcript::chat_view::msg::Msg" -> "core::shared::At" [label="has"];
-  "core::agent::transcript::chat_view::msg::Msg" -> "text::ink::Row" [label="has"];
   "core::agent::transcript::chat_view::msg::Out" -> "core::shared::place::StepOutput" [label="has"];
   "core::agent::transcript::cli::fn" -> "core::agent::transcript::thread::Thread" [label="reads"];
   "core::agent::transcript::cli::fn" -> "core::agent::transcript::threads::Threads" [label="uses"];

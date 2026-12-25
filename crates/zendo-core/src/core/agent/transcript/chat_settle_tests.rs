@@ -5,6 +5,7 @@ use super::super::{ChatView, Msg, Out, Threads};
 use crate::core::agent::transcript::Msg as TranscriptMsg;
 use crate::core::agent::transcript::update as transcript_update;
 use crate::core::shared::Item;
+use crate::core::shared::agent::AfterFacts;
 use crate::core::times;
 use zendo_test_support::testing;
 
@@ -28,6 +29,23 @@ pub(in crate::core::agent::transcript::chat_view) fn send(
         }
     }
     said
+}
+
+/// The rows `texts` after the items of the chat pane, one for each text, as the view lays them from
+/// the facts of the root: what the chat says before the first question of a thread with no items
+/// (MODEL-7).
+pub(in crate::core::agent::transcript::chat_view) fn said_after<S: ToString>(texts: &[S]) -> Msg {
+    let facts = AfterFacts {
+        empty: texts.iter().map(ToString::to_string).collect(),
+        ..AfterFacts::default()
+    };
+    Msg::LayAfter {
+        key: "no thread".into(),
+        w: 1000,
+        facts: Box::new(facts),
+        known: (None, false, None, None),
+        now: testing::now(),
+    }
 }
 
 // MODEL-7, COMP-3, COMP-4: the view does not lay the items of the thread itself; it asks its

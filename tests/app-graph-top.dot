@@ -236,7 +236,7 @@ digraph app_top {
   "core/terms_io" -> "text" [label="1"];
   "core/titles" -> "core/shared" [label="5"];
   "core/transcript" -> "core/shared" [label="71"];
-  "core/transcript" -> "text" [label="52"];
+  "core/transcript" -> "text" [label="51"];
   "core/tree" -> "core/shared" [label="15"];
   "core/tree" -> "keys" [label="3"];
   "core/tree" -> "text" [label="4"];

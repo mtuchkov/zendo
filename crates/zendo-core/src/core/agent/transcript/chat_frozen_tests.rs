@@ -1,20 +1,12 @@
 //! The frozen rows of the transcript (PANES-51, PANES-54 to PANES-57, ADR 0026).
-use super::super::settle::parent::send;
+use super::super::settle::parent::{said_after, send};
 use crate::core::agent::transcript::Msg;
 use crate::core::agent::transcript::Threads;
 use crate::core::agent::transcript::chat_view::{ChatView, Msg as ViewMsg};
 use crate::core::agent::transcript::update;
 use crate::core::shared::Item;
 use crate::core::times;
-use crate::text::ink::{Ink, Row, piece};
 use zendo_test_support::testing;
-
-fn lines(texts: &[&str]) -> Vec<Row> {
-    texts
-        .iter()
-        .map(|t| Row::of(vec![piece(*t, Ink::default())]))
-        .collect()
-}
 
 fn numbered(n: usize) -> Vec<String> {
     (0..n).map(|i| format!("row {i}")).collect()
@@ -30,14 +22,7 @@ fn view(
     after: &[&str],
 ) -> (Vec<String>, usize) {
     let now = times::now();
-    send(
-        t,
-        ViewMsg::After {
-            rows: lines(after),
-            names: Vec::new(),
-        },
-        threads,
-    );
+    send(t, said_after(after), threads);
     send(
         t,
         ViewMsg::Fit {

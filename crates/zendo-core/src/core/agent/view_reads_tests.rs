@@ -1,6 +1,6 @@
 //! The facts of the chat view that the root reads from the group (COMP-11, step S6).
 use super::super::{Agent, Msg};
-use crate::core::agent::transcript::ViewMsg;
+use crate::core::shared::agent::AfterFacts;
 use crate::core::times;
 
 // PANES-15: the root reads whether the chat pane shows from the group, and a message changes it.
@@ -40,16 +40,15 @@ fn the_group_tells_the_keys_and_the_cursor_of_the_transcript() {
     assert!(!g.transcript_on(), "the keys went back");
 }
 
-/// The group with the rows `rows` after the items of a thread with no items.
+/// The group with the rows `rows` after the items of a thread with no items, laid from the facts
+/// of the root: what the chat says before the first question (MODEL-7).
 fn with_rows(rows: &[&str]) -> Agent {
-    use crate::text::ink::{Ink, Row, piece};
     let mut g = Agent::default();
-    let rows = rows
-        .iter()
-        .map(|r| Row::of(vec![piece(r.to_string(), Ink::default())]))
-        .collect();
-    let names = Vec::new();
-    g.update(Msg::View(ViewMsg::After { rows, names }), times::now());
+    let facts = AfterFacts {
+        empty: rows.iter().map(|r| r.to_string()).collect(),
+        ..AfterFacts::default()
+    };
+    g.update(Msg::lay_after("a".into(), 1000, facts), times::now());
     g
 }
 
