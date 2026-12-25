@@ -169,3 +169,39 @@ fn the_group_gives_the_chip_of_the_step_under_the_cursor() {
         "A step of the agent in this chat: Read notes/a.md\n> one\n> two\n"
     );
 }
+
+// INTER-2, INTER-9, COMP-4 (review of pass 3, F3): the view decides a click on a step with its rows
+// and the threads that it reads: on the file of the step it gives the file, its line and its
+// output; elsewhere the step to open or close. The group only routes what it tells.
+#[test]
+fn the_view_decides_a_click_on_a_step() {
+    use crate::core::agent::transcript::{ViewMsg, ViewOut};
+    let mut g = with_step();
+    let outs = g.view.update(ViewMsg::ToggleStep("a".into()), &g.threads);
+    let run = ViewOut::Step {
+        key: "a".into(),
+        item: 0,
+        step: None,
+    };
+    assert_eq!(outs, [run], "the line of the run");
+    let (mut g, row) = on_step();
+    let outs = g.view.update(ViewMsg::ClickStep("a".into()), &g.threads);
+    let step = ViewOut::Step {
+        key: "a".into(),
+        item: 0,
+        step: Some(0),
+    };
+    assert_eq!(outs, [step], "off the file: the step");
+    let col = (0..60)
+        .find(|&col| {
+            g.update(Msg::view_place(row, col), times::now());
+            g.step_file_under_cursor("a").is_some()
+        })
+        .expect("the file in the row of the step");
+    g.update(Msg::view_place(row, col), times::now());
+    let outs = g.view.update(ViewMsg::ClickStep("a".into()), &g.threads);
+    assert!(
+        matches!(&outs[..], [ViewOut::OpenStepFile { place, line: Some(3), output: Some(_) }] if place == "notes/a.md"),
+        "on the file: {outs:?}"
+    );
+}

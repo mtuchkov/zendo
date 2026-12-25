@@ -579,6 +579,10 @@ digraph app {
     label="core::agent::transcript::life";
     "core::agent::transcript::life::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_core::agent::transcript::rounds" {
+    label="core::agent::transcript::rounds";
+    "core::agent::transcript::rounds::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_core::agent::transcript::shown" {
     label="core::agent::transcript::shown";
     "core::agent::transcript::shown::Shown" [label="Shown"];
@@ -5570,7 +5574,7 @@ digraph app {
   "core::agent::Agent" -> "core::agent::transcript::chat_view::ChatView" [label="has"];
   "core::agent::Agent" -> "core::agent::transcript::chat_view::ChatView" [label="reads"];
   "core::agent::Agent" -> "core::agent::transcript::chat_view::ChatView" [label="uses"];
-  "core::agent::Agent" -> "core::agent::transcript::laid::follow::fn" [label="uses"];
+  "core::agent::Agent" -> "core::agent::transcript::rounds::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::transcript::shown::Shown" [label="reads"];
   "core::agent::Agent" -> "core::agent::transcript::shown::Shown" [label="uses"];
   "core::agent::Agent" -> "core::agent::transcript::threads::Threads" [label="has"];
@@ -5917,10 +5921,13 @@ digraph app {
   "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::laid::RowPlace" [label="uses"];
   "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::laid::follow::fn" [label="uses"];
   "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::lay::fn" [label="uses"];
+  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::rounds::fn" [label="uses"];
   "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::shown::Shown" [label="reads"];
   "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::shown::Shown" [label="uses"];
   "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::threads::Threads" [label="uses"];
   "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::Msg" [label="uses"];
+  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::Out" [label="uses"];
+  "core::agent::transcript::chat_view::ChatView" -> "core::agent::transcript::fn" [label="uses"];
   "core::agent::transcript::chat_view::ChatView" -> "core::shared::agent::after::AfterFacts" [label="uses"];
   "core::agent::transcript::chat_view::ChatView" -> "core::shared::ink::Rows" [label="reads"];
   "core::agent::transcript::chat_view::ChatView" -> "core::shared::paint::ChatLook" [label="reads"];
@@ -5949,6 +5956,7 @@ digraph app {
   "core::agent::transcript::chat_view::msg::Msg" -> "core::shared::session::State" [label="has"];
   "core::agent::transcript::chat_view::msg::Msg" -> "core::shared::At" [label="has"];
   "core::agent::transcript::chat_view::msg::Msg" -> "text::ink::Row" [label="has"];
+  "core::agent::transcript::chat_view::msg::Out" -> "core::shared::place::StepOutput" [label="has"];
   "core::agent::transcript::cli::fn" -> "core::agent::transcript::thread::Thread" [label="reads"];
   "core::agent::transcript::cli::fn" -> "core::agent::transcript::threads::Threads" [label="uses"];
   "core::agent::transcript::cli::fn" -> "core::agent::transcript::tools::fn" [label="uses"];
@@ -6078,6 +6086,12 @@ digraph app {
   "core::agent::transcript::life::fn" -> "core::shared::Item" [label="uses"];
   "core::agent::transcript::life::fn" -> "core::shared::Outgoing" [label="reads"];
   "core::agent::transcript::life::fn" -> "core::shared::Outgoing" [label="uses"];
+  "core::agent::transcript::rounds::fn" -> "core::agent::transcript::chat_view::ChatView" [label="uses"];
+  "core::agent::transcript::rounds::fn" -> "core::agent::transcript::threads::Threads" [label="uses"];
+  "core::agent::transcript::rounds::fn" -> "core::agent::transcript::Msg" [label="uses"];
+  "core::agent::transcript::rounds::fn" -> "core::agent::transcript::Out" [label="uses"];
+  "core::agent::transcript::rounds::fn" -> "core::agent::transcript::fn" [label="uses"];
+  "core::agent::transcript::rounds::fn" -> "core::shared::At" [label="uses"];
   "core::agent::transcript::shown::Shown" -> "core::agent::transcript::laid::RowPlace" [label="uses"];
   "core::agent::transcript::shown::Shown" -> "core::agent::transcript::laid::Laid" [label="has"];
   "core::agent::transcript::shown::Shown" -> "core::agent::transcript::laid::Laid" [label="uses"];
@@ -6120,11 +6134,15 @@ digraph app {
   "core::agent::transcript::thread::Thread" -> "core::shared::Outgoing" [label="uses"];
   "core::agent::transcript::thread::Thread" -> "core::shared::Ask" [label="reads"];
   "core::agent::transcript::thread::Thread" -> "core::shared::Ask" [label="uses"];
+  "core::agent::transcript::threads::Threads" -> "core::agent::transcript::laid::follow::fn" [label="uses"];
+  "core::agent::transcript::threads::Threads" -> "core::agent::transcript::rounds::fn" [label="uses"];
   "core::agent::transcript::threads::Threads" -> "core::agent::transcript::thread::Thread" [label="has"];
   "core::agent::transcript::threads::Threads" -> "core::agent::transcript::thread::Thread" [label="uses"];
   "core::agent::transcript::threads::Threads" -> "core::agent::transcript::Msg" [label="uses"];
   "core::agent::transcript::threads::Threads" -> "core::agent::transcript::Out" [label="uses"];
+  "core::agent::transcript::threads::Threads" -> "core::agent::transcript::fn" [label="uses"];
   "core::agent::transcript::threads::Threads" -> "core::shared::items::Items" [label="uses"];
+  "core::agent::transcript::threads::Threads" -> "core::shared::At" [label="uses"];
   "core::agent::transcript::threads::Threads" -> "core::shared::ToolUse" [label="uses"];
   "core::agent::transcript::threads::Threads" -> "core::shared::Item" [label="uses"];
   "core::agent::transcript::tools::fn" -> "core::agent::transcript::thread::Thread" [label="reads"];

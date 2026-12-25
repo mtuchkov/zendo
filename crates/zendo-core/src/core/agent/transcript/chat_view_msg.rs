@@ -3,9 +3,9 @@ use super::ChatView;
 use super::frozen::Refreeze;
 use crate::core::agent::transcript::Threads;
 use crate::core::agent::transcript::lay::{Known, after_rows};
-use crate::core::shared::At;
 use crate::core::shared::agent::AfterFacts;
 use crate::core::shared::theme::Theme;
+use crate::core::shared::{At, StepOutput};
 use crate::text::ink::Row;
 use ratatui::text::Line;
 use std::ops::Range;
@@ -131,6 +131,12 @@ pub enum Msg {
     },
     /// The next draw freezes the rows again (PANES-54, PANES-56).
     Refreeze(Refreeze),
+    /// `o` or a click on a step of the thread `key`: the step under the cursor opens or closes; on
+    /// the line of a run, all of its steps (INTER-2).
+    ToggleStep(String),
+    /// A click on a step of the thread `key`: on the file of the step, the file opens at its line
+    /// (INTER-9); on another part of the step, the step opens or closes (INTER-2).
+    ClickStep(String),
 }
 
 /// What the view tells its parent.
@@ -143,6 +149,20 @@ pub enum Out {
     Settle { key: String, rows: Range<usize> },
     /// Open the chat panel (PANES-15).
     Open,
+    /// Open or close the step `step` of the item `item` of the thread `key`, all the steps of the
+    /// run with none, then send the refreeze of a step (INTER-2, PANES-56).
+    Step {
+        key: String,
+        item: usize,
+        step: Option<usize>,
+    },
+    /// Open the file `place` of a step at its `line`, with the output that the step kept (INTER-9,
+    /// INTER-15).
+    OpenStepFile {
+        place: String,
+        line: Option<u32>,
+        output: Option<StepOutput>,
+    },
 }
 
 impl Msg {
@@ -219,6 +239,8 @@ impl ChatView {
                 self.jump |= self.scroll == 0;
             }
             Msg::Scroll { up, n } => self.scroll_by(up, n),
+            Msg::ToggleStep(key) => return self.step_toggle(threads, key).into_iter().collect(),
+            Msg::ClickStep(key) => return self.step_click(threads, key).into_iter().collect(),
             other => return self.cursor(other, threads),
         }
         vec![]

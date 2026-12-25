@@ -137,6 +137,13 @@ pub enum Msg {
     /// The items of the thread `key` with a row in `rows` are laid, and the sums of the rows
     /// follow their counts (MODEL-7, VIEW-4).
     Settle { key: String, rows: Range<usize> },
+    /// Lay the items of the window of the thread `key`, `w` wide, in a view of `h` rows, and of a
+    /// screen around it, in rounds until no row moves; the rounds take it with the view of the
+    /// chat pane (`rounds::update`, LAYOUT-3, PANES-58, PANES-60).
+    SettleWindow { key: String, w: usize, h: usize },
+    /// Lay the items of the last `h` rows of the thread `key`, in rounds until no row moves; the
+    /// rounds take it (`rounds::update`, HANDOFF-1).
+    SettleTail { key: String, h: usize },
     /// The bytes of the items that a cycle of the thread `key` counts, for a test.
     #[cfg(test)]
     Budget { key: String, bytes: usize },
@@ -385,6 +392,7 @@ fn turn_end(threads: &mut Threads, key: String, stop: String, held: bool, now: A
 mod ask;
 mod cli;
 mod life;
+pub(in crate::core::agent) mod rounds;
 mod tools;
 pub use ask::Choice;
 

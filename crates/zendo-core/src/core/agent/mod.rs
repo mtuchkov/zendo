@@ -188,22 +188,6 @@ pub enum Msg {
         key: String,
         why: String,
     },
-    /// Lay the items of the window of the thread `key`, `w` wide, in a view of `h` rows, and of a
-    /// screen around it, until no row moves (MODEL-7, LAYOUT-3).
-    SettleWindow {
-        key: String,
-        w: usize,
-        h: usize,
-    },
-    /// Lay the items of the last `h` rows of the thread `key`, until no row moves (HANDOFF-1).
-    SettleTail {
-        key: String,
-        h: usize,
-    },
-    /// The step under the cursor of the transcript in the thread `key` opens or closes (INTER-2).
-    ToggleStep(String),
-    /// A click on the step under the cursor of the transcript in the thread `key` (INTER-9).
-    ClickStep(String),
     /// Lay the rows after the items of the thread `key`, `w` wide, from the facts of the root:
     /// those of the chat pane (`pane`), else those of the session view that waits (MODEL-7).
     LayAfter {
@@ -257,7 +241,7 @@ impl Agent {
                 .for_each(|o| self.image_said(o, at, out)),
             Msg::Transcript(msg) => {
                 view::before_event(&mut self.view, &self.threads, &msg);
-                transcript::update(&mut self.threads, msg, at)
+                transcript::rounds::update(&self.view, &mut self.threads, msg, at)
                     .into_iter()
                     .for_each(|o| lift::transcript_said(self, o, at, out));
             }
@@ -307,10 +291,6 @@ impl Agent {
             // writes the error with the name of the profile, and the end of a turn moves the forks
             // and the editor (COMMAND-7).
             Msg::QuestionNotSent { key, why } => out.push(Out::Heard(Heard::NotSent { key, why })),
-            Msg::SettleWindow { key, w, h } => out.extend(self.settle_window((key, w, h), at)),
-            Msg::SettleTail { key, h } => out.extend(self.settle_tail((key, h), at)),
-            Msg::ToggleStep(key) => self.toggle_step(key, at, out),
-            Msg::ClickStep(key) => self.click_step(key, at, out),
             Msg::LayAfter {
                 key,
                 w,

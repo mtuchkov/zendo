@@ -1,8 +1,8 @@
 //! The facts of the view of the chat pane, which its parent gives out (COMP-11): the keys, the
 //! cursor and the selection of the transcript, the text and the shell block under its cursor, and
 //! the time of the scroll to the end, in the rows of the last fit of the thread in `threads`.
+use super::Out;
 use super::{ChatView, Threads};
-use crate::core::agent::transcript::Msg as TranscriptMsg;
 use crate::core::agent::transcript::shown::SourceMap;
 use crate::core::shared::{StepOutput, ToolUse};
 use std::time::Instant;
@@ -39,12 +39,25 @@ impl ChatView {
         Some((u.title.clone(), ctx))
     }
 
-    /// The message that opens or closes the step of the thread `key` under the cursor, and on the
-    /// line of a run all of its steps; none off a run (INTER-2).
-    pub fn step_toggle(&self, threads: &Threads, key: String) -> Option<TranscriptMsg> {
+    /// The out that opens or closes the step of the thread `key` under the cursor, and on the line
+    /// of a run all of its steps; none off a run (INTER-2).
+    pub(super) fn step_toggle(&self, threads: &Threads, key: String) -> Option<Out> {
         let (item, step) = self.step_at_cursor(threads)?;
         threads.run_steps(&key, item)?;
-        Some(TranscriptMsg::Step { key, item, step })
+        Some(Out::Step { key, item, step })
+    }
+
+    /// A click on a step of the thread `key`: the file of the step under the cursor opens, else
+    /// the step opens or closes (INTER-2, INTER-9, INTER-15).
+    pub(super) fn step_click(&self, threads: &Threads, key: String) -> Option<Out> {
+        match self.step_file_at(threads, &key) {
+            Some((place, line, output)) => Some(Out::OpenStepFile {
+                place,
+                line,
+                output,
+            }),
+            None => self.step_toggle(threads, key),
+        }
     }
 }
 

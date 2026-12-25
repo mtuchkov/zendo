@@ -28,6 +28,14 @@ pub(super) fn view_msg(
                     ));
                     next = Some(ViewMsg::Settled);
                 }
+                // The step moves the rows under the cursor, which keep their places first, and
+                // the rows below it freeze again (INTER-2, PANES-51, PANES-56).
+                ViewOut::Step { key, item, step } => {
+                    let step = TranscriptMsg::Step { key, item, step };
+                    before_event(view, threads, &step);
+                    told.extend(transcript::update(threads, step, at));
+                    next = Some(ViewMsg::step_moved());
+                }
                 o => said.push(o),
             }
         }
@@ -41,7 +49,11 @@ pub(super) fn view_msg(
 pub(super) fn before_event(view: &mut ChatView, threads: &Threads, msg: &TranscriptMsg) {
     if !matches!(
         msg,
-        TranscriptMsg::Fit { .. } | TranscriptMsg::Refit { .. } | TranscriptMsg::Settle { .. }
+        TranscriptMsg::Fit { .. }
+            | TranscriptMsg::Refit { .. }
+            | TranscriptMsg::Settle { .. }
+            | TranscriptMsg::SettleWindow { .. }
+            | TranscriptMsg::SettleTail { .. }
     ) {
         view.update(ViewMsg::Keep, threads);
     }

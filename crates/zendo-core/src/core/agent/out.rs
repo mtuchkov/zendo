@@ -300,7 +300,16 @@ pub(super) fn view_said(o: ViewOut) -> Option<Out> {
     match o {
         ViewOut::Open => Some(Out::OpenPanel),
         ViewOut::Unused => Some(Out::KeyUnused),
-        ViewOut::Settle { .. } => None,
+        ViewOut::OpenStepFile {
+            place,
+            line,
+            output,
+        } => Some(Out::OpenStepFile {
+            place,
+            line,
+            output,
+        }),
+        ViewOut::Settle { .. } | ViewOut::Step { .. } => None,
     }
 }
 
