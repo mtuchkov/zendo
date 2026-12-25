@@ -193,7 +193,7 @@ pub struct App {
     /// The docs group: the documents, the editors, the writes, the undo history, the delta (COMP-8).
     docs: docs::Docs,
     /// The agent group: the link, the threads, the terminals, the chat inputs, the board (COMP-8).
-    pub agent: Agent,
+    agent: Agent,
     /// The keymap of every pane, and what is wrong in `[keys]` of the config.
     pub keys: keys::Keymap,
     /// The run of `tab`s (CLAUDE-36).

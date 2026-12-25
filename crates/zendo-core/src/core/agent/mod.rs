@@ -145,12 +145,6 @@ impl Agent {
         &mut self.threads
     }
 
-    /// The board, for the world of a test that no message makes yet: the turns in a row that
-    /// the board started (plan S13a, step 3).
-    pub fn board_mut(&mut self) -> &mut BoardLink {
-        &mut self.board
-    }
-
     /// The message goes to its child; the out-messages that one child gives another stay in the
     /// group (COMP-7, COMP-8), the others go to the root. `at`: the time of the message (MSG-3).
     pub fn update(&mut self, msg: Msg, at: At) -> Vec<Out> {

@@ -46,7 +46,7 @@ pub struct BoardLink {
     /// not the newest, and the model decides no delivery on it.
     waiting: HashSet<u64>,
     /// The turns in a row that the board started without a question of the user (BOARD-37).
-    pub turns: usize,
+    turns: usize,
     pub(in crate::core::agent::board_link) held_shown: bool,
     /// The sessions whose deliveries the fuse holds now (BOARD-37).
     held: Vec<usize>,

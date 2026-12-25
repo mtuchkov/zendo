@@ -12,7 +12,7 @@ Written by `crates/zendo-checks/tests/governance/app_graph.rs` with `ZENDO_UPDAT
 | `graph_split_structs` | 55 |
 | `graph_foreign_reads` (information) | 527 |
 | `graph_core_to_io` | 0 |
-| `graph_public_model_fields` | 139 |
+| `graph_public_model_fields` | 137 |
 | `graph_decisions_outside_owner` | 238 |
 | `graph_platform_to_pillar` | 151 |
 | `graph_shared_models_and_decisions` | 0 |
@@ -37,7 +37,7 @@ Written by `crates/zendo-checks/tests/governance/app_graph.rs` with `ZENDO_UPDAT
 | `tea_runtime_past_update` | 0 |
 | `tea_tests_past_update` | 0 |
 | `tea_edges_through_the_root` | 59 |
-| `governance_exceptions` | 87 |
+| `governance_exceptions` | 85 |
 <!-- end of summary -->
 
 ## Top modules of `src/`
@@ -3640,7 +3640,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 
 ### `graph_public_model_fields`
 
-- `core::agent::board_link::BoardLink.turns` (pub)
 - `core::agent::chat_input::composer::chip_view::ChipView.label` (pub)
 - `core::agent::chat_input::composer::chip_view::ChipView.lines` (pub)
 - `core::agent::chat_input::composer::chip_view::ChipView.widest` (pub)
@@ -3672,7 +3671,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `core::agent::transcript::thread::Thread.dropped` (pub)
 - `core::agent::transcript::thread::Thread.laid` (pub(super))
 - `core::app::chat_view::frozen::Freeze.rows` (pub(super))
-- `core::app::App.agent` (pub)
 - `core::app::App.keys` (pub)
 - `core::app::wake::Wakes.large_edited` (pub(in crate::core))
 - `core::docs::base_pick::window::Window.label` (pub(super))
@@ -4645,9 +4643,7 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 
 - `numbers.frame_reads` (issue 160)
 - `numbers.model_cells` (issue 160)
-- `numbers.model_changers` (issue 160)
 - `numbers.parent_doors` (by design 2026-12-16)
-- `numbers.test_arrange` (issue 160)
 - `numbers.graph_component_cycle_cut` (issue 187)
 - `numbers.graph_core_cross_edges` (issue 187)
 - `numbers.graph_cross_edges` (by design 2026-12-13)

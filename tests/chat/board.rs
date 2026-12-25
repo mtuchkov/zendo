@@ -490,6 +490,47 @@ async fn an_expired_lease_shows_its_age() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+/// The app of `app_on` with no name model: the names of the sessions of a chain would move the
+/// buttons of the sessions to the right edge, where they have no room for `!` (NAMES-8).
+fn app_without_names(root: &Path, dir: &Path) -> App {
+    let mut cfg = common::config(root);
+    let off = ("name_models".to_string(), "name_models: off".to_string());
+    cfg.agent_env.off.extend([off]);
+    app_of(cfg, dir)
+}
+
+/// The board starts `FUSE` turns in a row with no question of the user (BOARD-37): rounds of
+/// messages to the agent sessions of `F7`, `F9` and `F10`, each round after the turns of the round
+/// before ended. Session `F8` and the fork, whose messages the fuse holds, get none.
+async fn fuse_chain(a: &mut App) {
+    let targets = [(1, 3), (3, 4), (4, 3)];
+    for round in 1..=FUSE.div_ceil(targets.len()) {
+        for (to, from) in targets {
+            let text = format!("chain {round}");
+            tool(
+                &server(a, from),
+                "ask",
+                json!({ "to": format!("session:{to}"), "text": text }),
+            );
+        }
+        let done = |x: &[&mut App]| {
+            targets.iter().all(|(to, _)| {
+                let idle = query::agent(x[0])
+                    .threads()
+                    .get(&session_key(*to))
+                    .is_some_and(|t| t.busy.is_none());
+                from_board(x[0], *to).len() == round && idle
+            })
+        };
+        drive(
+            &mut [&mut *a],
+            "a round of the chain of the board, and its turns",
+            done,
+        )
+        .await;
+    }
+}
+
 // BOARD-37, ASIDE-20: after the fuse, the messages to session 2 and to fork `0-0` of agent
 // session 0 wait, and the chat says so once; while they wait, the button `F8` shows `!`, and so
 // do the tab of the fork and the button `F6` of its parent, as for a question of the fork; a
@@ -498,7 +539,7 @@ async fn an_expired_lease_shows_its_age() {
 async fn the_fuse_holds_a_chain_until_the_user_asks() {
     let root = repo("board-fuse", &[("README.txt", "x\n")]);
     let dir = board_dir("fuse");
-    let mut a = app_on(&root, &dir);
+    let mut a = app_without_names(&root, &dir);
     a.open_panel();
     let fork = ids::fork(0, 0);
     a.agent_msg(agent::Msg::Sides(side_chats::Msg::OpenFork {
@@ -506,9 +547,7 @@ async fn the_fuse_holds_a_chain_until_the_user_asks() {
         id: fork,
         show: false,
     }));
-    // Arranged (S13a): the fuse counts `FUSE` turns in a row; a real chain of them takes the
-    // test over 10 s with the turns of the mock agent, so the test starts at the fuse.
-    a.arrange(|app| app.agent.board_mut().turns = FUSE);
+    fuse_chain(&mut a).await;
     let s3 = server(&a, 3);
     tool(&s3, "ask", json!({ "to": "session:2", "text": "again" }));
     tool(

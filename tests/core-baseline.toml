@@ -31,9 +31,9 @@ component_neighbors = 0
 
 # Lines of tests that write into the model with `Driver::arrange`: the world of a test that no
 # message makes yet, such as a mock program or a saved session (MODEL-3). Stage 5, S12 step 3; a
-# write goes when a message or the config of the test gives it. Left, each named at its line: the
-# fuse of the board after 10 turns in a row (`tests/chat/board.rs`).
-test_arrange = 1
+# write goes when a message or the config of the test gives it. The last one, the fuse of the board
+# after 10 turns in a row, went in S6: the fuse test sends the board a chain of messages.
+test_arrange = 0
 
 # Functions with any `pub` that get a `&mut` to the model of a component, other than its
 # `update`, and fields of a model that are not private (MODEL-3). The models of the root
@@ -43,24 +43,23 @@ test_arrange = 1
 # (S13B-3, `a_file_of_a_model_of_the_root_holds_no_root_function`). The six functions of `Laid`
 # and `Shown::push_after`, with which the cache of the view built the rows of a thread, went with
 # the layout of the transcript in the model (plan W5.3). The ways of the tests into a turn and a
-# time went with S13a (plan 8.3). Left: `BoardLink.turns`, which the fuse test of the board writes
-# (`test_arrange`).
-model_changers = 1
+# time went with S13a (plan 8.3). The last one, `BoardLink.turns`, which the fuse test of the board
+# wrote, went in S6.
+model_changers = 0
 
 # The fields of the parents of the core (the root `App`, agent, docs, jobs, the chat pane) that are
 # not private, and their functions that are not private and give a `&mut` or take `&mut self`,
 # other than `update` (S13B-1): ways into a child past its messages (COMP-11). S13b counted `App`
 # too: 47 then. The view, the runtime and the tests read the other fields of `App` through the
-# queries of `core::app::query` (CORE-3, steps 9 to 12 of #188). Left: `agent`, which they read
-# through its query too, and through which the fuse test of the board reaches `Agent::board_mut`,
-# its turns (decision D2); `keys`, whose type lives outside the core (it names `KeyCode::`,
-# KEYMAP-5) and whose query would add a pair to `keys::Keymap`; and `Agent::board_mut`. Phase 3
-# ends at 3: `agent` and `Agent::board_mut` (the fuse test, #160), and `keys`. From #363 the check
+# queries of `core::app::query` (CORE-3, steps 9 to 12 of #188). Left: `keys`, whose type lives
+# outside the core (it names `KeyCode::`, KEYMAP-5) and whose query would add a pair to
+# `keys::Keymap`. Phase 3 ended at 3: `agent` and `Agent::board_mut` (the fuse test, #160), and
+# `keys`; S6 made `agent` private and deleted `Agent::board_mut`. From #363 the check
 # takes its parents from the graph of the app, each model that holds a model of another component,
 # in place of a list of five: the doors of the parents of the docs group count too. It reads the
 # files of the component of each parent alone, so a type of the same name in a sibling
 # (`find::list::Library`) counts no door.
-parent_doors = 26
+parent_doors = 24
 
 # Fields of a struct or of a variant of an enum, type aliases and statics (of a thread with any
 # `pub`, or of the process) of the core, outside the view (`src/core/ui`), that hold a `Cell`, a
@@ -86,7 +85,5 @@ model_cells = 2
 # crates/zendo-checks/tests/governance/exceptions.rs).
 [numbers]
 frame_reads = { reason = "the wrapper of the view, `fit::draw`, gives the places of the frame to the runtime", issue = 160 }
-test_arrange = { reason = "the fuse of the board after 10 turns", issue = 160 }
-model_changers = { reason = "`BoardLink.turns`, which the fuse test of the board writes", issue = 160 }
-parent_doors = { reason = "the fields `agent` and `keys` of `App` and `Agent::board_mut`: `agent` and `board_mut` serve the fuse test of the board (#160, decision D2 of #188); `keys` is typed outside the core (KEYMAP-5), and its query would add a pair to `keys::Keymap`; by_design stands in for an issue, because the user forbade new issues", by_design = "2026-12-16" }
+parent_doors = { reason = "the field `keys` of `App`: `keys` is typed outside the core (KEYMAP-5), and its query would add a pair to `keys::Keymap`; by_design stands in for an issue, because the user forbade new issues", by_design = "2026-12-16" }
 model_cells = { reason = "the thread-local count `WALKED` of the budget tests (always on, ADR 0049), and `Wanted` of the find list", issue = 160 }
