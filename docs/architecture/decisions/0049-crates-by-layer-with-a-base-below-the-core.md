@@ -1,7 +1,7 @@
 ---
 status: "draft"
 date: "2026-12-23"
-note: "Auto-approved for the final review of the user: the word of the user of 2026-12-23 is that nothing waits for the user before the acceptance. Step C0 of the plan of real boundaries (#177); D3 (a crate below the core) and D4 (the top folder `crates/`) taken with their defaults on the word of the user of 2026-12-23. It changes the layers of ADR 0045 and the crates of #191; see Consequences. The rules of the test-only items and of the tests that start a program came with step C3, 2026-12-24, on the same word; the version from `main`, the build values in doctor, the files in memory of the tests of the core, the end of the guard of the layers and the timings of C5 came with step C5, 2026-12-24, on the same word; the own keys of base and their seam in the runtime came with step K1, 2026-12-24, on the same word; the end of the source checks that the compiler and clippy replace (C6), the bans that clippy took over from them, and the timings of C7 came with steps C6 and C7, 2026-12-24, on the same word."
+note: "Auto-approved for the final review of the user: the word of the user of 2026-12-23 is that nothing waits for the user before the acceptance. Step C0 of the plan of real boundaries (#177); D3 (a crate below the core) and D4 (the top folder `crates/`) taken with their defaults on the word of the user of 2026-12-23. It changes the layers of ADR 0045 and the crates of #191; see Consequences. The rules of the test-only items and of the tests that start a program came with step C3, 2026-12-24, on the same word; the version from `main`, the build values in doctor, the files in memory of the tests of the core, the end of the guard of the layers and the timings of C5 came with step C5, 2026-12-24, on the same word; the own keys of base and their seam in the runtime came with step K1, 2026-12-24, on the same word; the end of the source checks that the compiler and clippy replace (C6), the bans that clippy took over from them, and the timings of C7 came with steps C6 and C7, 2026-12-24, on the same word; the platform crate below the runtime pillars (principle 9 of the user, 2026-12-24) came with step P1, 2026-12-25, on the same word."
 sources:
   - "The user, 2026-12-23: the plan of real boundaries, decisions D3, D4, D5 and D7; nothing waits for the user before the acceptance"
   - "#191 (the plan of the workspace, findings F1 to F11, decisions U1 to U8)"
@@ -46,7 +46,8 @@ Option C. D is decided again after the seams.
 | Crate | Holds | Normal dependencies |
 | ----- | ----- | ------------------- |
 | `zendo` (root) | `main`, the mocks, `setup::doctor`, the build values, re-exports, `tests/` | every crate |
-| `zendo-runtime` | all IO: `runtime`, the libraries, `docs`, `setup` without doctor, the clipboard IO | core, base |
+| `zendo-runtime` | IO: `runtime`, the libraries, `docs`, `setup` without doctor, the clipboard IO | platform, core, base |
+| `zendo-platform` | `runtime::platform` and `atomic`: the event loop, the executor, the file layer; it names neither the core nor a pillar | base |
 | `zendo-core` | `core` without `shared`, `responsiveness` | base |
 | `zendo-base` | `core::shared`, `text`, `keys`, `testing` | none |
 | `zendo-tea-demo` | `tea_demo` | none |
@@ -121,5 +122,7 @@ turns one off; a test may print. Each file shall repeat the root keys.
   the tree of base in `cargo tree --target all`.
 - A planted `use` of a higher crate fails the build; a planted `std::fs::read` in base or core
   fails clippy.
+- A planted path of the core or of a runtime pillar in `zendo-platform` fails the build (E0433),
+  and a planted dependency on `zendo-core` fails the layer table.
 - `zendo-checks` finds no read of the version or a build value under `crates/`.
 - Each step runs the same tests as before.
