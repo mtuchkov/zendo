@@ -2,8 +2,9 @@
 //! cursor and the selection of the transcript, the text and the shell block under its cursor, and
 //! the time of the scroll to the end, in the rows of the last fit of the thread in `threads`.
 use super::{ChatView, Threads};
+use crate::core::agent::transcript::Msg as TranscriptMsg;
 use crate::core::agent::transcript::shown::SourceMap;
-use crate::core::shared::{Item, StepOutput, ToolUse};
+use crate::core::shared::{StepOutput, ToolUse};
 use std::time::Instant;
 
 /// The file of a step, its line and the output that it kept (INTER-9, INTER-15).
@@ -11,9 +12,39 @@ pub type StepFile = (String, Option<u32>, Option<StepOutput>);
 
 /// The step `j` of the item `item` of the thread `key` in `threads`.
 pub fn step<'a>(threads: &'a Threads, key: &str, (item, j): (usize, usize)) -> Option<&'a ToolUse> {
-    match threads.get(key)?.items.get(item)? {
-        Item::Tools { uses, .. } => uses.get(j),
-        _ => None,
+    threads.run_steps(key, item)?.get(j)
+}
+
+/// The lines at the end of the output of a step that `a` puts into the question: a step keeps up
+/// to 1 MB (ACT-16), more than a question takes (INTER-10, W2R-4).
+const CHIP_LINES: usize = 200;
+
+impl ChatView {
+    /// The title of the step of the thread `key` under the cursor, and what `a` puts into the
+    /// question for it: its title, its input, its exit code and the end of its output; none
+    /// without a step or while the transcript selects (INTER-10).
+    pub fn step_chip(&self, threads: &Threads, key: &str) -> Option<(String, String)> {
+        if self.selecting() {
+            return None;
+        }
+        let (item, Some(j)) = self.step_at_cursor(threads)? else {
+            return None;
+        };
+        let u = step(threads, key, (item, j))?;
+        let mut ctx = format!("A step of the agent in this chat: {}\n", u.title);
+        ctx.extend(u.info.input.iter().map(|i| format!("Input: {i}\n")));
+        ctx.extend(u.info.exit.iter().map(|c| format!("Exit code: {c}\n")));
+        let skip = u.info.output.len().saturating_sub(CHIP_LINES);
+        ctx.extend(u.info.output[skip..].iter().map(|l| format!("> {l}\n")));
+        Some((u.title.clone(), ctx))
+    }
+
+    /// The message that opens or closes the step of the thread `key` under the cursor, and on the
+    /// line of a run all of its steps; none off a run (INTER-2).
+    pub fn step_toggle(&self, threads: &Threads, key: String) -> Option<TranscriptMsg> {
+        let (item, step) = self.step_at_cursor(threads)?;
+        threads.run_steps(&key, item)?;
+        Some(TranscriptMsg::Step { key, item, step })
     }
 }
 

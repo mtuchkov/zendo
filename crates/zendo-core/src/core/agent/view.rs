@@ -41,7 +41,7 @@ pub(super) fn view_msg(
 pub(super) fn before_event(view: &mut ChatView, threads: &Threads, msg: &TranscriptMsg) {
     if !matches!(
         msg,
-        TranscriptMsg::Fit { .. } | TranscriptMsg::Settle { .. }
+        TranscriptMsg::Fit { .. } | TranscriptMsg::Refit { .. } | TranscriptMsg::Settle { .. }
     ) {
         view.update(ViewMsg::Keep, threads);
     }

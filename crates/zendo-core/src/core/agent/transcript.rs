@@ -127,6 +127,13 @@ pub enum Msg {
     /// its items at that width, and a part of the items whose count is a guess is counted
     /// (MODEL-7, BUDGET-1).
     Fit { key: String, width: usize },
+    /// The same when the rows of the thread `key` are of another width, or while the transcript
+    /// holds its rows (`hold`): a thread with no rows gets them with a fit (MODEL-7, PANES-51).
+    Refit {
+        key: String,
+        width: usize,
+        hold: bool,
+    },
     /// The items of the thread `key` with a row in `rows` are laid, and the sums of the rows
     /// follow their counts (MODEL-7, VIEW-4).
     Settle { key: String, rows: Range<usize> },
@@ -195,7 +202,7 @@ pub enum Out {
 /// rows of a thread follow its items (MODEL-7).
 pub fn update(threads: &mut Threads, msg: Msg, at: At) -> Vec<Out> {
     let out = match msg {
-        Msg::Fit { .. } | Msg::Settle { .. } => threads.cycle(msg),
+        Msg::Fit { .. } | Msg::Refit { .. } | Msg::Settle { .. } => threads.cycle(msg),
         #[cfg(test)]
         Msg::Budget { .. } | Msg::Spare { .. } => threads.cycle(msg),
         msg => event(threads, msg, at),

@@ -13,6 +13,12 @@ impl Msg {
         Msg::Transcript(TranscriptMsg::Fit { key, width })
     }
 
+    /// The thread `key` is laid again `width` wide when its rows are of another width, or while
+    /// the transcript holds its rows (`hold`) (MODEL-7, PANES-51).
+    pub fn transcript_refit(key: String, width: usize, hold: bool) -> Msg {
+        Msg::Transcript(TranscriptMsg::Refit { key, width, hold })
+    }
+
     /// Lay the items of the window of the thread `key`, `w` wide, in a view of `h` rows, and of a
     /// screen around it, until no row moves (LAYOUT-3, PANES-58, PANES-60).
     pub fn settle_window(key: String, (w, h): (usize, usize)) -> Msg {
@@ -26,14 +32,6 @@ impl Msg {
 }
 
 impl Agent {
-    /// The thread `key` has rows at the width `width`, or has none: a thread that a message made,
-    /// or that showed at no width yet, gets its rows with a fit (MODEL-7).
-    pub fn laid_at(&self, key: &str, width: usize) -> bool {
-        self.threads
-            .get(key)
-            .is_none_or(|t| t.laid().width() == width)
-    }
-
     /// The moves of the rows of the thread `key`; none without the thread.
     fn moves_of(&self, key: &str) -> Option<u64> {
         self.threads.get(key).map(|t| t.laid().moves())

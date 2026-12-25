@@ -200,6 +200,8 @@ pub enum Msg {
     },
     /// The step under the cursor of the transcript in the thread `key` opens or closes (INTER-2).
     ToggleStep(String),
+    /// A click on the step under the cursor of the transcript in the thread `key` (INTER-9).
+    ClickStep(String),
     /// Lay the rows after the items of the thread `key`, `w` wide, from the facts of the root:
     /// those of the chat pane (`pane`), else those of the session view that waits (MODEL-7).
     LayAfter {
@@ -310,6 +312,7 @@ impl Agent {
             Msg::SettleWindow { key, w, h } => out.extend(self.settle_window((key, w, h), at)),
             Msg::SettleTail { key, h } => out.extend(self.settle_tail((key, h), at)),
             Msg::ToggleStep(key) => self.toggle_step(key, at, out),
+            Msg::ClickStep(key) => self.click_step(key, at, out),
             Msg::LayAfter {
                 key,
                 w,

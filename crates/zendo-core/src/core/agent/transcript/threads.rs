@@ -2,7 +2,7 @@
 //! The transcript component (`crate::core::agent::transcript`) changes them; the view of the chat
 //! pane is `ChatView`. The threads do not see the app.
 use super::Thread;
-use crate::core::shared::Items;
+use crate::core::shared::{Item, Items, ToolUse};
 use std::collections::HashMap;
 use std::ops;
 
@@ -38,6 +38,10 @@ impl Threads {
                     t.fit(width);
                 }
             }
+            super::Msg::Refit { key, width, hold } if hold || !self.laid_at(&key, width) => {
+                return self.cycle(super::Msg::Fit { key, width });
+            }
+            super::Msg::Refit { .. } => {}
             super::Msg::Settle { key, rows } => {
                 if let Some(t) = self.map.get_mut(&key) {
                     t.settle(rows);
@@ -69,6 +73,21 @@ impl Threads {
 
     pub fn get(&self, key: &str) -> Option<&Thread> {
         self.map.get(key)
+    }
+
+    /// The thread `key` has rows at the width `width`, or has none: a thread that a message made,
+    /// or that showed at no width yet, gets its rows with a fit (MODEL-7).
+    pub fn laid_at(&self, key: &str, width: usize) -> bool {
+        self.get(key).is_none_or(|t| t.laid().width() == width)
+    }
+
+    /// The steps of the item `item` of the thread `key`; none when the item is no run of tools
+    /// (INTER-2).
+    pub fn run_steps(&self, key: &str, item: usize) -> Option<&[ToolUse]> {
+        match self.get(key)?.items.get(item)? {
+            Item::Tools { uses, .. } => Some(uses),
+            _ => None,
+        }
     }
 
     pub(in crate::core::agent::transcript) fn get_mut(&mut self, key: &str) -> Option<&mut Thread> {

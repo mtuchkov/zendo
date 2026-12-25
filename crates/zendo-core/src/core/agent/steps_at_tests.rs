@@ -1,6 +1,6 @@
 //! The steps of a turn under the cursor of the transcript, which the group finds and opens
 //! (INTER-2, INTER-9, INTER-10; step S6, item 5).
-use super::super::{Agent, Msg};
+use super::super::{Agent, Msg, Out};
 use crate::core::agent::transcript;
 use crate::core::app::{Item, ToolUse};
 use crate::core::shared::agent::{ToolInfo, ToolState};
@@ -102,6 +102,59 @@ fn the_group_tells_the_file_of_the_step_under_the_cursor() {
     assert_eq!(
         (output.title, output.lines),
         ("Read notes/a.md".into(), vec!["one".into(), "two".into()])
+    );
+}
+
+// INTER-9, INTER-15 (review of pass 3, F2): a click on the file of the step under the cursor gives
+// the root the file, its line and the output of the step to open; a click elsewhere on the step
+// opens or closes it, and gives nothing.
+#[test]
+fn a_click_on_the_file_of_a_step_gives_it_to_the_root() {
+    let (mut g, row) = on_step();
+    let out = g.update(Msg::click_step("a".into()), times::now());
+    assert!(out.is_empty(), "{out:?}");
+    assert!(!open(&g), "a click off the file closes the step");
+    let (mut g, row) = (on_step().0, row);
+    let col = (0..60)
+        .find(|&col| {
+            g.update(Msg::view_place(row, col), times::now());
+            g.step_file_under_cursor("a").is_some()
+        })
+        .expect("the file in the row of the step");
+    g.update(Msg::view_place(row, col), times::now());
+    let out = g.update(Msg::click_step("a".into()), times::now());
+    let [
+        Out::OpenStepFile {
+            place,
+            line,
+            output,
+        },
+    ] = out.as_slice()
+    else {
+        panic!("{out:?}");
+    };
+    assert_eq!((place.as_str(), *line), ("notes/a.md", Some(3)));
+    let lines = output.as_ref().map(|o| o.lines.clone());
+    assert_eq!(lines, Some(vec!["one".to_string(), "two".to_string()]));
+    assert!(open(&g), "the step stays open");
+}
+
+// INTER-2, PANES-56 (review of pass 3, F5): while the transcript has the keys its rows are frozen;
+// a step that opens freezes them again, so that the next fit shows the rows of the step.
+#[test]
+fn a_step_that_opens_freezes_the_rows_again() {
+    let (mut g, now) = (with_step(), times::now());
+    g.update(Msg::view_focus(true), now);
+    g.update(Msg::view_before_fit(true), now);
+    g.update(Msg::view_fit("a".into(), (60, 20), true, now), now);
+    let before = g.view.rows(&g.threads).len();
+    g.update(Msg::toggle_step("a".into()), now);
+    g.update(Msg::view_before_fit(true), now);
+    g.update(Msg::transcript_fit("a".into(), 60), now);
+    g.update(Msg::view_fit("a".into(), (60, 20), true, now), now);
+    assert!(
+        g.view.rows(&g.threads).len() > before,
+        "the frozen rows show the open step"
     );
 }
 

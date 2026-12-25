@@ -5,6 +5,7 @@ use crate::core::agent::chat_input::AtKey;
 use crate::core::agent::transcript::ViewOut;
 use crate::core::agent::{jobs, names, terms_io, titles};
 use crate::core::app::Outgoing;
+use crate::core::shared::StepOutput;
 use crate::core::shared::agent::Attachment;
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::board;
@@ -68,9 +69,12 @@ pub enum Out {
     },
     OpenSession(String),
     CliAnswered(String),
+    /// Open the file `place` of a step at its `line`, with the output that the step kept for a
+    /// line past the end of the file (INTER-9, INTER-15).
     OpenStepFile {
         place: String,
         line: Option<u32>,
+        output: Option<StepOutput>,
     },
     TurnEnded {
         key: String,

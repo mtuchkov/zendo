@@ -16,9 +16,7 @@ pub(in crate::core) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<
         match out {
             AgentOut::Flash(text) => info::flash(app, info::names(app).fill(&text)),
             AgentOut::Reload => files::reload(app, cmds),
-            AgentOut::OpenStepFile { place, line } => {
-                steps::open_step_file(app, cmds, place, line, None)
-            }
+            out @ AgentOut::OpenStepFile { .. } => steps::step_file_said(app, cmds, out),
             // The threads, their sessions and the drafts of the inputs.
             out @ (AgentOut::DraftsDue
             | AgentOut::Drafts(_)

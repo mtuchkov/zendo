@@ -22,11 +22,21 @@ pub(in crate::core) fn toggle_step(app: &mut App, cmds: &mut Commands) {
 /// A click in the transcript: on the file of a step, the file opens at its line (INTER-9); on
 /// another part of a step, the step opens or closes (INTER-2).
 pub(in crate::core) fn click_step(app: &mut App, cmds: &mut Commands) {
-    let Some((place, line, output)) = app.agent.step_file_under_cursor(&info::key(app)) else {
-        toggle_step(app, cmds);
-        return;
-    };
-    open_step_file(app, cmds, place, line, output);
+    let key = info::key(app);
+    events::agent_msg(app, cmds, agent::Msg::click_step(key));
+}
+
+/// The group gives the file of a step to open, at its line, with the output that the step kept
+/// (INTER-9, INTER-15).
+pub(in crate::core) fn step_file_said(app: &mut App, cmds: &mut Commands, out: agent::Out) {
+    if let agent::Out::OpenStepFile {
+        place,
+        line,
+        output,
+    } = out
+    {
+        open_step_file(app, cmds, place, line, output);
+    }
 }
 
 /// Opens the file `place` of a step at its `line`, as a click on it does (INTER-9). The runtime

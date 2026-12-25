@@ -109,9 +109,7 @@ pub(in crate::core) fn fit_shown(app: &mut App) {
     match shows(app, &lay) {
         Some(Shows::Pane { width, height }) => {
             let hold = ui::transcript_holds(app);
-            if hold || !app.agent.laid_at(&key, width) {
-                view(app, agent::Msg::transcript_fit(key.clone(), width));
-            }
+            view(app, agent::Msg::transcript_refit(key.clone(), width, hold));
             lay_after(app, Pass::Screen, Shows::Pane { width, height });
             if !hold {
                 view(app, agent::Msg::settle_window(key.clone(), (width, height)));
@@ -119,9 +117,7 @@ pub(in crate::core) fn fit_shown(app: &mut App) {
         }
         Some(Shows::Tail { width, height }) => {
             view(app, agent::Msg::view_away());
-            if !app.agent.laid_at(&key, width) {
-                view(app, agent::Msg::transcript_fit(key.clone(), width));
-            }
+            view(app, agent::Msg::transcript_refit(key.clone(), width, false));
             lay_after(app, Pass::Screen, Shows::Tail { width, height });
             view(app, agent::Msg::settle_tail(key.clone(), height));
         }

@@ -232,7 +232,11 @@ impl Agent {
             T::Unsent { key, parts } => out.push(Out::Unsent { key, parts }),
             T::Open(key) => out.push(Out::OpenSession(key)),
             T::CliAnswered(key) => out.push(Out::CliAnswered(key)),
-            T::OpenStepFile { place, line } => out.push(Out::OpenStepFile { place, line }),
+            T::OpenStepFile { place, line } => out.push(Out::OpenStepFile {
+                place,
+                line,
+                output: None,
+            }),
             T::Ended {
                 key,
                 stop,
