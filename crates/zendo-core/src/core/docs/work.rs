@@ -18,8 +18,8 @@ pub use crate::core::shared::work_io::{Diffed, ENGAGED};
 /// The commit of a text of a base, and the choice of the base of the worktree that it came with
 /// (WORK-16).
 type Of = (Base, u64);
+pub use crate::core::shared::delta_base::DeltaView as View;
 pub use msg::{Cmd, Msg, News, Out};
-pub use view::View;
 
 /// One stay on a note. It counts as work after an edit or enough scrolls and clicks.
 #[derive(Clone, Debug)]

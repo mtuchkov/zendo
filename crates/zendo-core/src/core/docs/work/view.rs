@@ -1,21 +1,6 @@
 //! What the screen shows of the work (VIEW-1): whether the delta pane is open, its base and its
-//! scroll (WORK-6, WORK-15).
-use super::{Base, Work};
-
-/// The state of the delta pane that the screen draws.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct View {
-    /// The delta pane is open.
-    pub open: bool,
-    /// What the delta compares the note with.
-    pub base: Base,
-    /// The first row of the delta that shows.
-    pub scroll: usize,
-    /// The visit that runs counts as work (WORK-1).
-    pub counts: bool,
-    /// The base that `delta.base` switches to: the button names it (WORK-6, WORK-15).
-    pub next: Base,
-}
+//! scroll (WORK-6, WORK-15), as the plain view of base; the choice of the next base stays here.
+use super::{Base, View, Work};
 
 /// The base that the action `delta.base` switches to (WORK-6).
 pub(in crate::core::docs) fn next_base(base: Base) -> Base {

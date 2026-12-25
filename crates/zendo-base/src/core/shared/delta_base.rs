@@ -1,5 +1,5 @@
-//! The bases of the delta (WORK-6, WORK-14 to WORK-16), plain values that the work chooses and
-//! the screen names. No model lives here.
+//! The bases of the delta (WORK-6, WORK-14 to WORK-16) and what the screen shows of the delta pane,
+//! plain values that the work chooses and the screen names. No model lives here.
 
 /// What the delta compares the note with (WORK-6, WORK-14).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -28,4 +28,19 @@ impl Base {
             Self::OriginMain => "origin/main",
         }
     }
+}
+
+/// The state of the delta pane that the screen draws (VIEW-1, WORK-6, WORK-15).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DeltaView {
+    /// The delta pane is open.
+    pub open: bool,
+    /// What the delta compares the note with.
+    pub base: Base,
+    /// The first row of the delta that shows.
+    pub scroll: usize,
+    /// The visit that runs counts as work (WORK-1).
+    pub counts: bool,
+    /// The base that `delta.base` switches to: the button names it (WORK-6, WORK-15).
+    pub next: Base,
 }

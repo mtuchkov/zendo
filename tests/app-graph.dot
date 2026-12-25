@@ -1759,7 +1759,6 @@ digraph app {
   }
   subgraph "cluster_core::docs::work::view" {
     label="core::docs::work::view";
-    "core::docs::work::view::View" [label="View"];
     "core::docs::work::view::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::machine::codex_trust" {
@@ -2077,6 +2076,7 @@ digraph app {
   subgraph "cluster_core::shared::delta_base" {
     label="core::shared::delta_base";
     "core::shared::delta_base::Base" [label="Base"];
+    "core::shared::delta_base::DeltaView" [label="DeltaView"];
   }
   subgraph "cluster_core::shared::disk" {
     label="core::shared::disk";
@@ -9985,12 +9985,12 @@ digraph app {
   "core::docs::Docs" -> "core::docs::tabs::Out" [label="uses"];
   "core::docs::Docs" -> "core::docs::tabs_feed::fn" [label="uses"];
   "core::docs::Docs" -> "core::docs::work::msg::Msg" [label="uses"];
-  "core::docs::Docs" -> "core::docs::work::view::View" [label="reads"];
-  "core::docs::Docs" -> "core::docs::work::view::View" [label="uses"];
   "core::docs::Docs" -> "core::docs::work::Work" [label="has"];
   "core::docs::Docs" -> "core::docs::work::Work" [label="reads"];
   "core::docs::Docs" -> "core::shared::backup::QuestionView" [label="uses"];
   "core::docs::Docs" -> "core::shared::base_window::BaseView" [label="uses"];
+  "core::docs::Docs" -> "core::shared::delta_base::DeltaView" [label="reads"];
+  "core::docs::Docs" -> "core::shared::delta_base::DeltaView" [label="uses"];
   "core::docs::Docs" -> "core::shared::doc_facts::Save" [label="reads"];
   "core::docs::Docs" -> "core::shared::doc_facts::Save" [label="uses"];
   "core::docs::Docs" -> "core::shared::doc_facts::CodeRun" [label="uses"];
@@ -10855,20 +10855,19 @@ digraph app {
   "core::docs::work::msg::Out" -> "core::shared::work_io::Cmd" [label="has"];
   "core::docs::work::msg::fn" -> "core::shared::delta_base::Base" [label="uses"];
   "core::docs::work::msg::fn" -> "core::shared::tree::base::Rev" [label="uses"];
-  "core::docs::work::view::View" -> "core::shared::delta_base::Base" [label="has"];
   "core::docs::work::view::fn" -> "core::shared::delta_base::Base" [label="uses"];
   "core::docs::work::Visit" -> "core::shared::work_io::fn" [label="uses"];
   "core::docs::work::Work" -> "core::docs::work::label::fn" [label="uses"];
   "core::docs::work::Work" -> "core::docs::work::msg::Msg" [label="uses"];
   "core::docs::work::Work" -> "core::docs::work::msg::Out" [label="uses"];
   "core::docs::work::Work" -> "core::docs::work::msg::fn" [label="uses"];
-  "core::docs::work::Work" -> "core::docs::work::view::View" [label="uses"];
   "core::docs::work::Work" -> "core::docs::work::view::fn" [label="uses"];
   "core::docs::work::Work" -> "core::docs::work::Visit" [label="has"];
   "core::docs::work::Work" -> "core::docs::work::Visit" [label="uses"];
   "core::docs::work::Work" -> "core::docs::work::fn" [label="uses"];
   "core::docs::work::Work" -> "core::shared::delta_base::Base" [label="has"];
   "core::docs::work::Work" -> "core::shared::delta_base::Base" [label="uses"];
+  "core::docs::work::Work" -> "core::shared::delta_base::DeltaView" [label="uses"];
   "core::docs::work::Work" -> "core::shared::latest::Ticket" [label="uses"];
   "core::docs::work::Work" -> "core::shared::latest::Latest" [label="has"];
   "core::docs::work::Work" -> "core::shared::latest::Latest" [label="reads"];
@@ -11236,6 +11235,7 @@ digraph app {
   "core::shared::board::state_posts::PostState" -> "core::shared::board::fn" [label="uses"];
   "core::shared::chip_text::fn" -> "core::shared::fn" [label="uses"];
   "core::shared::chip_text::fn" -> "core::shared::Chip" [label="uses"];
+  "core::shared::delta_base::DeltaView" -> "core::shared::delta_base::Base" [label="has"];
   "core::shared::disk::Seen" -> "core::shared::disk::Stamp" [label="has"];
   "core::shared::disk::StructureNow" -> "core::shared::structure::Structure" [label="has"];
   "core::shared::disk::Source" -> "core::shared::tree::base::Rev" [label="has"];
@@ -11822,8 +11822,8 @@ digraph app {
   "core::ui::delta_pane::fn" -> "core::app::work::fn" [label="uses"];
   "core::ui::delta_pane::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::delta_pane::fn" -> "core::docs::navigation::library::view::View" [label="reads"];
-  "core::ui::delta_pane::fn" -> "core::docs::work::view::View" [label="reads"];
   "core::ui::delta_pane::fn" -> "core::shared::delta_base::Base" [label="reads"];
+  "core::ui::delta_pane::fn" -> "core::shared::delta_base::DeltaView" [label="reads"];
   "core::ui::delta_pane::fn" -> "core::shared::theme::Theme" [label="reads"];
   "core::ui::delta_pane::fn" -> "core::shared::theme::Theme" [label="uses"];
   "core::ui::delta_pane::fn" -> "core::shared::Focus" [label="uses"];
@@ -11970,7 +11970,6 @@ digraph app {
   "core::ui::layout::fn" -> "core::app::version::fn" [label="uses"];
   "core::ui::layout::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::layout::fn" -> "core::docs::navigation::library::view::View" [label="reads"];
-  "core::ui::layout::fn" -> "core::docs::work::view::View" [label="reads"];
   "core::ui::layout::fn" -> "core::machine::version::Update" [label="reads"];
   "core::ui::layout::fn" -> "core::machine::version::View" [label="reads"];
   "core::ui::layout::fn" -> "core::media::Sound" [label="reads"];
@@ -11980,6 +11979,7 @@ digraph app {
   "core::ui::layout::fn" -> "core::screen::side::Side" [label="uses"];
   "core::ui::layout::fn" -> "core::screen::side::SidePanels" [label="reads"];
   "core::ui::layout::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
+  "core::ui::layout::fn" -> "core::shared::delta_base::DeltaView" [label="reads"];
   "core::ui::layout::fn" -> "core::shared::note::sums::Facts" [label="reads"];
   "core::ui::layout::fn" -> "core::shared::note::sums::Facts" [label="uses"];
   "core::ui::layout::fn" -> "core::shared::state::State" [label="reads"];
@@ -12266,7 +12266,6 @@ digraph app {
   "core::ui::status::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::status::fn" -> "core::docs::navigation::find::view::View" [label="reads"];
   "core::ui::status::fn" -> "core::docs::navigation::library::view::View" [label="reads"];
-  "core::ui::status::fn" -> "core::docs::work::view::View" [label="reads"];
   "core::ui::status::fn" -> "core::screen::look::Look" [label="reads"];
   "core::ui::status::fn" -> "core::screen::look::Shown" [label="reads"];
   "core::ui::status::fn" -> "core::screen::pointer::Pointer" [label="reads"];
@@ -12276,6 +12275,7 @@ digraph app {
   "core::ui::status::fn" -> "core::screen::status::Status" [label="reads"];
   "core::ui::status::fn" -> "core::screen::status::Shown" [label="reads"];
   "core::ui::status::fn" -> "core::screen::tips::Tips" [label="reads"];
+  "core::ui::status::fn" -> "core::shared::delta_base::DeltaView" [label="reads"];
   "core::ui::status::fn" -> "core::shared::doc_facts::Save" [label="reads"];
   "core::ui::status::fn" -> "core::shared::doc_facts::Save" [label="uses"];
   "core::ui::status::fn" -> "core::shared::file_prompt::FilePrompt" [label="uses"];
