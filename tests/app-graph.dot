@@ -2076,6 +2076,10 @@ digraph app {
     label="core::shared::agent::keys";
     "core::shared::agent::keys::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_core::shared::agent::name_prompt" {
+    label="core::shared::agent::name_prompt";
+    "core::shared::agent::name_prompt::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_core::shared::agent::names_out" {
     label="core::shared::agent::names_out";
     "core::shared::agent::names_out::NamesOut" [label="NamesOut"];
@@ -6163,7 +6167,6 @@ digraph app {
   "core::agent::Agent" -> "core::agent::out::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::processes::Said" [label="uses"];
   "core::agent::Agent" -> "core::agent::said::fn" [label="uses"];
-  "core::agent::Agent" -> "core::agent::sessions::names::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::sessions::out::Out" [label="uses"];
   "core::agent::Agent" -> "core::agent::sessions::Sessions" [label="has"];
   "core::agent::Agent" -> "core::agent::sessions::Sessions" [label="reads"];
@@ -6179,6 +6182,7 @@ digraph app {
   "core::agent::Agent" -> "core::shared::agent::forks::ForkPermission" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::held::Held" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::keys::fn" [label="uses"];
+  "core::agent::Agent" -> "core::shared::agent::name_prompt::fn" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::questions::Pick" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::side_out::SideOut" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::tab::Tab" [label="uses"];
@@ -6309,10 +6313,8 @@ digraph app {
   "core::agent::sessions::board_link::BoardLink" -> "core::shared::board::fn" [label="uses"];
   "core::agent::sessions::board_link::BoardLink" -> "core::shared::fn" [label="uses"];
   "core::agent::sessions::names::fn" -> "core::agent::sessions::names::Asked" [label="uses"];
-  "core::agent::sessions::names::fn" -> "core::shared::items::Items" [label="uses"];
   "core::agent::sessions::names::fn" -> "core::shared::items::Told" [label="reads"];
   "core::agent::sessions::names::fn" -> "core::shared::items::Told" [label="uses"];
-  "core::agent::sessions::names::fn" -> "core::shared::Item" [label="uses"];
   "core::agent::sessions::names::Names" -> "core::agent::sessions::names::fn" [label="uses"];
   "core::agent::sessions::names::Names" -> "core::agent::sessions::names::Asked" [label="has"];
   "core::agent::sessions::names::Names" -> "core::agent::sessions::names::Asked" [label="uses"];
@@ -11261,6 +11263,8 @@ digraph app {
   "core::shared::agent::forks::ForkPermission" -> "core::shared::agent::Choice" [label="has"];
   "core::shared::agent::keys::fn" -> "core::shared::fn" [label="uses"];
   "core::shared::agent::keys::fn" -> "text::session_ids::fn" [label="uses"];
+  "core::shared::agent::name_prompt::fn" -> "core::shared::items::Items" [label="uses"];
+  "core::shared::agent::name_prompt::fn" -> "core::shared::Item" [label="uses"];
   "core::shared::agent::side_out::SideOut" -> "core::shared::agent::forks::ForkCmd" [label="has"];
   "core::shared::agent::side_out::SideOut" -> "core::shared::Outgoing" [label="has"];
   "core::shared::agent::Cmd" -> "core::shared::agent::attach::Attachment" [label="has"];

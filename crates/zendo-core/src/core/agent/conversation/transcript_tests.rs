@@ -1,7 +1,7 @@
 //! The transcript without an app (COMP-4).
 use super::{At, Choice, Instant, Item, Msg, Out, Outgoing, Threads, ToolState, ToolUse, update};
 use crate::core::agent::sessions::names;
-use crate::core::shared::agent;
+use crate::core::shared::agent::{self, name_prompt};
 use crate::core::shared::items;
 use crate::core::times;
 use crate::core::{app, shared};
@@ -850,7 +850,7 @@ fn replay_after_clear(before: bool, at: At) {
         told.is_some(),
         "an item before: {before}: the name is asked while the turn runs"
     );
-    let conversation = names::conversation(items);
+    let conversation = name_prompt(&[], items);
     assert!(
         conversation.contains("a replayed answer") && conversation.contains("question after clear"),
         "an item before: {before}: {conversation}"
@@ -922,7 +922,7 @@ fn a_session_after_a_clear_has_no_old_turn(at: At) {
         },
         at,
     );
-    let conversation = names::conversation(&th.get("k").unwrap().items);
+    let conversation = name_prompt(&[], &th.get("k").unwrap().items);
     assert!(
         conversation.contains("new answer") && !conversation.contains("old answer"),
         "{conversation}"
