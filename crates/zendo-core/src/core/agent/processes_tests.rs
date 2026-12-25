@@ -172,7 +172,7 @@ fn the_line_of_a_process_goes_to_its_thread_in_the_group() {
 // no background process, and the group places nothing; the same command under the agent is one.
 #[test]
 fn the_scans_skip_the_terminals_of_the_user() {
-    use crate::core::agent::{Process, terms_io};
+    use crate::core::agent::{Scan, terms_io};
     use crate::core::shared::session::{Fact, News, SLOTS, State};
     use crate::text::terminal::shell;
 
@@ -186,7 +186,7 @@ fn the_scans_skip_the_terminals_of_the_user() {
     };
     let scan = || {
         let procs = vec![proc(100, 1, "zsh"), proc(200, 100, "sh -c sleep 9")];
-        Msg::from(Process::scanned(1, procs, Vec::new()))
+        Msg::from(Scan::scanned(1, procs, Vec::new()))
     };
     let placed = |outs: &[Out]| {
         outs.iter()

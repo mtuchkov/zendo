@@ -174,7 +174,8 @@ digraph app {
   subgraph "cluster_core::agent::answers" {
     label="core::agent::answers";
     "core::agent::answers::LightModel" [label="LightModel"];
-    "core::agent::answers::Process" [label="Process"];
+    "core::agent::answers::Scan" [label="Scan"];
+    "core::agent::answers::Stop" [label="Stop"];
     "core::agent::answers::LogLines" [label="LogLines"];
     "core::agent::answers::NotSent" [label="NotSent"];
     "core::agent::answers::RecapRead" [label="RecapRead"];
@@ -5195,12 +5196,16 @@ digraph app {
   "core::agent::answers::LightModel" -> "core::agent::Msg" [label="uses"];
   "core::agent::answers::LightModel" -> "core::shared::agent::api::Api" [label="uses"];
   "core::agent::answers::LightModel" -> "core::shared::agent::api::Asked" [label="uses"];
-  "core::agent::answers::Process" -> "core::agent::background_work::msgs::Processes" [label="has"];
-  "core::agent::answers::Process" -> "core::agent::background_work::msgs::Processes" [label="uses"];
-  "core::agent::answers::Process" -> "core::agent::background_work::Msg" [label="uses"];
-  "core::agent::answers::Process" -> "core::agent::Msg" [label="uses"];
-  "core::agent::answers::Process" -> "core::shared::procs::Proc" [label="uses"];
-  "core::agent::answers::Process" -> "core::shared::LogFailure" [label="uses"];
+  "core::agent::answers::Scan" -> "core::agent::background_work::msgs::Processes" [label="has"];
+  "core::agent::answers::Scan" -> "core::agent::background_work::msgs::Processes" [label="uses"];
+  "core::agent::answers::Scan" -> "core::agent::background_work::Msg" [label="uses"];
+  "core::agent::answers::Scan" -> "core::agent::Msg" [label="uses"];
+  "core::agent::answers::Scan" -> "core::shared::procs::Proc" [label="uses"];
+  "core::agent::answers::Stop" -> "core::agent::background_work::msgs::Processes" [label="has"];
+  "core::agent::answers::Stop" -> "core::agent::background_work::msgs::Processes" [label="uses"];
+  "core::agent::answers::Stop" -> "core::agent::background_work::Msg" [label="uses"];
+  "core::agent::answers::Stop" -> "core::agent::Msg" [label="uses"];
+  "core::agent::answers::Stop" -> "core::shared::LogFailure" [label="uses"];
   "core::agent::answers::LogLines" -> "core::agent::connection::Msg" [label="uses"];
   "core::agent::answers::LogLines" -> "core::agent::Msg" [label="uses"];
   "core::agent::answers::LogLines" -> "core::shared::LogFailure" [label="has"];
@@ -5672,7 +5677,8 @@ digraph app {
   "core::agent::lift::fn" -> "core::agent::transcript::Out" [label="uses"];
   "core::agent::lift::fn" -> "core::shared::At" [label="uses"];
   "core::agent::Agent" -> "core::agent::answers::LightModel" [label="reads"];
-  "core::agent::Agent" -> "core::agent::answers::Process" [label="reads"];
+  "core::agent::Agent" -> "core::agent::answers::Scan" [label="reads"];
+  "core::agent::Agent" -> "core::agent::answers::Stop" [label="reads"];
   "core::agent::Agent" -> "core::agent::answers::LogLines" [label="reads"];
   "core::agent::Agent" -> "core::agent::answers::NotSent" [label="reads"];
   "core::agent::Agent" -> "core::agent::answers::RecapRead" [label="reads"];
@@ -5776,8 +5782,10 @@ digraph app {
   "core::agent::Agent" -> "core::shared::Ask" [label="uses"];
   "core::agent::Msg" -> "core::agent::answers::LightModel" [label="has"];
   "core::agent::Msg" -> "core::agent::answers::LightModel" [label="uses"];
-  "core::agent::Msg" -> "core::agent::answers::Process" [label="has"];
-  "core::agent::Msg" -> "core::agent::answers::Process" [label="uses"];
+  "core::agent::Msg" -> "core::agent::answers::Scan" [label="has"];
+  "core::agent::Msg" -> "core::agent::answers::Scan" [label="uses"];
+  "core::agent::Msg" -> "core::agent::answers::Stop" [label="has"];
+  "core::agent::Msg" -> "core::agent::answers::Stop" [label="uses"];
   "core::agent::Msg" -> "core::agent::answers::LogLines" [label="has"];
   "core::agent::Msg" -> "core::agent::answers::LogLines" [label="uses"];
   "core::agent::Msg" -> "core::agent::answers::NotSent" [label="has"];
@@ -12678,7 +12686,7 @@ digraph app {
   "runtime::agent::board_worker::JournalWorker" -> "runtime::agent::perform_board::Cursor" [label="uses"];
   "runtime::agent::board_worker::JournalWorker" -> "runtime::platform::sink::Sink" [label="uses"];
   "runtime::agent::board_worker::fn" -> "core::agent::board_link::cmd::Cmd" [label="uses"];
-  "runtime::agent::perform_agent::fn" -> "core::agent::answers::Process" [label="uses"];
+  "runtime::agent::perform_agent::fn" -> "core::agent::answers::Stop" [label="uses"];
   "runtime::agent::perform_agent::fn" -> "core::agent::answers::LogLines" [label="uses"];
   "runtime::agent::perform_agent::fn" -> "core::agent::answers::RecapRead" [label="reads"];
   "runtime::agent::perform_agent::fn" -> "core::agent::chat_input::cmd::News" [label="reads"];
@@ -13600,7 +13608,7 @@ digraph app {
   "runtime::platform::sources::fn" -> "runtime::platform::tree_git::fn" [label="uses"];
   "runtime::platform::sources::PtySubs" -> "core::app::sub::Sub" [label="uses"];
   "runtime::platform::sources::PtySubs" -> "runtime::platform::sources::Ptys" [label="uses"];
-  "runtime::platform::sources::Sinks" -> "core::agent::answers::Process" [label="has"];
+  "runtime::platform::sources::Sinks" -> "core::agent::answers::Scan" [label="has"];
   "runtime::platform::sources::Sinks" -> "core::agent::board_link::msg::Msg" [label="has"];
   "runtime::platform::sources::Sinks" -> "core::app::msg::Msg" [label="uses"];
   "runtime::platform::sources::Sinks" -> "core::docs::library::msg::News" [label="has"];
@@ -13641,7 +13649,7 @@ digraph app {
   "runtime::platform::sources::Sources" -> "runtime::platform::tree_watch::Sinks" [label="reads"];
   "runtime::platform::sources::Sources" -> "runtime::platform::tree_watcher::Backend" [label="has"];
   "runtime::platform::sources::Sources" -> "runtime::platform::tree_watcher::Backend" [label="uses"];
-  "runtime::platform::sources_polled::fn" -> "core::agent::answers::Process" [label="uses"];
+  "runtime::platform::sources_polled::fn" -> "core::agent::answers::Scan" [label="uses"];
   "runtime::platform::sources_polled::fn" -> "core::agent::board_link::msg::Msg" [label="uses"];
   "runtime::platform::sources_polled::fn" -> "core::agent::board_link::BoardWatch" [label="uses"];
   "runtime::platform::sources_polled::fn" -> "procs::fn" [label="uses"];

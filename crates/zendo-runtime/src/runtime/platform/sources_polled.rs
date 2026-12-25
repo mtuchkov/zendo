@@ -13,7 +13,7 @@ use zendo_core::core::agent::BoardWatch;
 /// The process tree: a scan each second (ADR 0009, ADR 0016, ADR 0023). A process that started
 /// a moment ago has no child yet: the first scan comes after the wait, so that the label of a
 /// new shell is the command that it runs (BG-1).
-pub(in crate::runtime) fn watch_procs(groups: Watched<Vec<u32>>, sink: Sink<agent::Process>) {
+pub(in crate::runtime) fn watch_procs(groups: Watched<Vec<u32>>, sink: Sink<agent::Scan>) {
     loop {
         thread::sleep(EVERY);
         let Some(groups) = watched(&groups).filter(|_| !sink.is_closed()) else {
@@ -77,11 +77,11 @@ impl BoardEye {
 
 /// One scan of the process tree, with the groups of `groups` that are still there, as the
 /// message of the background processes.
-pub fn scan(groups: &[u32]) -> agent::Process {
+pub fn scan(groups: &[u32]) -> agent::Scan {
     let exist = groups
         .iter()
         .copied()
         .filter(|pgid| procs::group_exists(*pgid))
         .collect();
-    agent::Process::scanned(process::id(), procs::list(), exist)
+    agent::Scan::scanned(process::id(), procs::list(), exist)
 }

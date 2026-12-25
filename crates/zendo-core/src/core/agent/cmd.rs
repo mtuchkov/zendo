@@ -43,7 +43,7 @@ pub enum Cmd {
     },
     /// Send the stop signal to the process group `pgid`, or the kill signal with `force`, and write
     /// it into the log of the agent with what the group runs, `label`; a group that is no
-    /// background process gets none (BG-3, BG-9). The runtime answers with `Process`.
+    /// background process gets none (BG-3, BG-9). The runtime answers with `Stop`.
     Stop {
         pgid: u32,
         force: bool,

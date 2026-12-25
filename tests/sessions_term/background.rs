@@ -373,11 +373,7 @@ async fn a_process_without_room_shows_as_more() {
         proc(21, 10, &format!("sh -c {long}")),
         proc(22, 10, "sh -c npm run dev"),
     ];
-    a.agent_msg(agent::Msg::from(agent::Process::scanned(
-        1,
-        procs,
-        Vec::new(),
-    )));
+    a.agent_msg(agent::Msg::from(agent::Scan::scanned(1, procs, Vec::new())));
     let s = draw(&mut a, 200, 30).join("\n");
     let line = s
         .lines()
@@ -403,11 +399,7 @@ async fn the_mark_stays_under_the_pointer() {
     a.open_panel();
     let key = info::key(&a);
     let procs = vec![proc(10, 1, "agent"), proc(21, 10, "sh -c sleep 300")];
-    a.agent_msg(agent::Msg::from(agent::Process::scanned(
-        1,
-        procs,
-        Vec::new(),
-    )));
+    a.agent_msg(agent::Msg::from(agent::Scan::scanned(1, procs, Vec::new())));
     let items = |a: &App| {
         query::agent(a)
             .threads()

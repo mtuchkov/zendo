@@ -26,7 +26,7 @@ fn running(app: &mut App, pgid: u32) {
         proc(10, 1, "agent".into()),
         proc(pgid, 10, format!("sh -c job {pgid}")),
     ];
-    let scan = agent::Msg::from(agent::Process::scanned(1, procs, Vec::new()));
+    let scan = agent::Msg::from(agent::Scan::scanned(1, procs, Vec::new()));
     step::update(app, Msg::agent(scan), at);
 }
 
@@ -110,7 +110,7 @@ fn a_scan_places_a_new_group_and_tells_its_end() {
         secs: 0,
         args: args.into(),
     };
-    let scan = |procs| agent::Msg::from(agent::Process::scanned(1, procs, Vec::new()));
+    let scan = |procs| agent::Msg::from(agent::Scan::scanned(1, procs, Vec::new()));
     let at = app.now;
     let found = scan(vec![proc(10, 1, "agent"), proc(20, 10, "sh -c sleep 9")]);
     step::update(&mut app, Msg::agent(found), at);

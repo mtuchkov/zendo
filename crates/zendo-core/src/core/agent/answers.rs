@@ -29,27 +29,33 @@ impl LightModel {
     }
 }
 
-/// The answers of the background processes: a scan of the process tree, and the answers of a stop
-/// (BG-1, BG-3, BG-7, BG-9, BG-10, COMMAND-8).
+/// The answer of a scan of the process tree for the background processes (BG-1, BG-7, BG-10).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Process(background_work::Processes);
+pub struct Scan(background_work::Processes);
 
-impl Process {
+impl Scan {
     /// A scan: the process of zendo `me`, the processes of its tree, and the groups of the list
     /// that are still there, `exist`.
-    pub fn scanned(me: u32, procs: Vec<Proc>, exist: Vec<u32>) -> Process {
-        Process(background_work::Processes::scanned(me, procs, exist))
+    pub fn scanned(me: u32, procs: Vec<Proc>, exist: Vec<u32>) -> Scan {
+        Scan(background_work::Processes::scanned(me, procs, exist))
     }
+}
 
+/// The answers of the stop of a background process group: the refusal of a group that is no
+/// background process, and the failure of the line of the stop in the log (BG-3, BG-9, COMMAND-8).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Stop(background_work::Processes);
+
+impl Stop {
     /// The runtime did not signal the group `pgid`, which runs `label`: it is not a background
     /// process (BG-3).
-    pub fn refused(pgid: u32, label: String) -> Process {
-        Process(background_work::Processes::refused(pgid, label))
+    pub fn refused(pgid: u32, label: String) -> Stop {
+        Stop(background_work::Processes::refused(pgid, label))
     }
 
     /// The line of a stop did not go into the log of the agent (COMMAND-8).
-    pub fn log_failed(failure: LogFailure) -> Process {
-        Process(background_work::Processes::log_failed(failure))
+    pub fn log_failed(failure: LogFailure) -> Stop {
+        Stop(background_work::Processes::log_failed(failure))
     }
 }
 
@@ -101,7 +107,14 @@ impl LightModel {
     }
 }
 
-impl Process {
+impl Scan {
+    /// The message of the background work that the answer is.
+    pub(super) fn into_msg(self) -> Msg {
+        Msg::Work(background_work::Msg::Processes(self.0))
+    }
+}
+
+impl Stop {
     /// The message of the background work that the answer is.
     pub(super) fn into_msg(self) -> Msg {
         Msg::Work(background_work::Msg::Processes(self.0))
@@ -147,9 +160,15 @@ impl From<LightModel> for Msg {
     }
 }
 
-impl From<Process> for Msg {
-    fn from(answer: Process) -> Self {
-        Msg::Process(answer)
+impl From<Scan> for Msg {
+    fn from(answer: Scan) -> Self {
+        Msg::Scan(answer)
+    }
+}
+
+impl From<Stop> for Msg {
+    fn from(answer: Stop) -> Self {
+        Msg::Stop(answer)
     }
 }
 

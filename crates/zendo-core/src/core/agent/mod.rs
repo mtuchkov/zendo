@@ -41,7 +41,7 @@ pub use board::Sub;
 pub use cmd::Cmd;
 pub use event::Heard;
 // The prompt with which Claude Code goes on after a stop (`Out::StartCli`, HANDOFF-5).
-pub use answers::{LightModel, LogLines, NotSent, Process, RecapRead};
+pub use answers::{LightModel, LogLines, NotSent, RecapRead, Scan, Stop};
 pub use hold::CONTINUE;
 pub use out::{InputOut, Out};
 pub use settle::Settle;
@@ -153,7 +153,8 @@ pub enum Msg {
     /// the log, each typed by its effect; the group gives it to the child whose command it answers
     /// (COMP-6, ADR 0043).
     LightModel(LightModel),
-    Process(Process),
+    Scan(Scan),
+    Stop(Stop),
     LogLines(LogLines),
     RecapRead(RecapRead),
     /// After a message: the group asks for a due name or title, starts the next job of the agent
@@ -258,7 +259,8 @@ impl Agent {
             ),
             Msg::Event(e) => event::event(self, e, at, out),
             Msg::LightModel(answer) => self.route(answer.into_msg(), at, out),
-            Msg::Process(answer) => self.route(answer.into_msg(), at, out),
+            Msg::Scan(answer) => self.route(answer.into_msg(), at, out),
+            Msg::Stop(answer) => self.route(answer.into_msg(), at, out),
             Msg::LogLines(answer) => self.route(answer.into_msg(), at, out),
             Msg::RecapRead(answer) => self.route(answer.into_msg(), at, out),
             Msg::NameQuestion { n, id, taken } => {

@@ -58,7 +58,7 @@ fn each_answer_goes_to_the_variant_of_its_owner() {
         chat: false,
     };
     let wrapped = [
-        agent::Process::scanned(1, Vec::new(), Vec::new()).wrap(),
+        agent::Scan::scanned(1, Vec::new(), Vec::new()).wrap(),
         watch_limit::Msg::Heard {
             folders: 1,
             limit: None,
@@ -77,7 +77,7 @@ fn each_answer_goes_to_the_variant_of_its_owner() {
         matches!(
             &wrapped,
             [
-                Msg::Agent(agent::Msg::Process(_)),
+                Msg::Agent(agent::Msg::Scan(_)),
                 Msg::WatchLimit(watch_limit::Msg::Heard {
                     folders: 1,
                     limit: None
@@ -105,4 +105,4 @@ const _: fn(Queue) -> Sink<BoardMsg> = Sink::new;
 const _: fn(Queue) -> Sink<codenav::News> = Sink::new;
 const _: fn(Queue) -> Sink<Event> = Sink::new;
 const _: fn(Queue) -> Sink<TermNews> = Sink::new;
-const _: fn(Queue) -> Sink<agent::Process> = Sink::new;
+const _: fn(Queue) -> Sink<agent::Scan> = Sink::new;

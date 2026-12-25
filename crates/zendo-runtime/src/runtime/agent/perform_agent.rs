@@ -50,7 +50,7 @@ pub(in crate::runtime) fn stop(
     pgid: u32,
     force: bool,
     label: &str,
-) -> Vec<agent::Process> {
+) -> Vec<agent::Stop> {
     let sent = procs::stop(pgid, force);
     let (sig, what) = (
         if force { "KILL" } else { "TERM" },
@@ -63,10 +63,10 @@ pub(in crate::runtime) fn stop(
             process::id()
         ),
     );
-    let refused = (!sent).then(|| agent::Process::refused(pgid, label.to_string()));
+    let refused = (!sent).then(|| agent::Stop::refused(pgid, label.to_string()));
     let failed = logged
         .err()
-        .map(|error| agent::Process::log_failed(log_failure(root, &error)));
+        .map(|error| agent::Stop::log_failed(log_failure(root, &error)));
     refused.into_iter().chain(failed).collect()
 }
 
