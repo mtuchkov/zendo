@@ -9,8 +9,8 @@ only, never merge). Notes: [boundaries-base/](boundaries-base/).
 Read these files first, in this order:
 
 1. This file.
-2. [s6-state.md](boundaries-base/s6-state.md): the S6 work that is not integrated, with its clones,
-   branches, heads and critic reports.
+2. [s6-state.md](boundaries-base/s6-state.md): the state of S6 per pillar, the passes on
+   `boundaries/base` and the work in the clones, with branches, heads and critic reports.
 3. [architecture-boundaries-plan.md](boundaries-base/architecture-boundaries-plan.md): the plan.
    It is the copy to follow and to change.
 4. [status-report-template.md](boundaries-base/status-report-template.md): the form of the status
@@ -147,12 +147,14 @@ pass) waits for the user.
   on it): pass 3 `2cfb6d40`..`85c20671`, pass 4 `f2c8a96d`..`f90072cd`, pass 5
   `104ae9a6`..`817700f9`; each pass fixes the findings of the review of the one before. The chat
   view, its cursor, its frozen rows and `Shown` move from the root into the transcript of the
-  pillar, and `ui/thread*`, `ui/questions.rs` and `ui/background.rs` go; the root reads facts and
+  pillar, and `ui/thread.rs`, the thread tests and inks, `ui/questions.rs` and `ui/background.rs`
+  go (the chip inks of `ui/thread_chips*` stay); the root reads facts and
   builds messages with constructors, and the transcript and the view decide the refit, the rounds
   and the click of a step; the background processes and the log of the agent move from the
   leaving group into the pillar (D-S6-1), and the runtime gets their stop and log as plain data;
   the map of shown rows moves into `shared`, so the agent names no docs; the test doors and the
-  facts that only tests read go. `agent/mod.rs` gives out 49 names, none under `cfg(test)`.
+  facts that only tests read go. `agent/mod.rs` gives out 48 names (45 `pub use`, plus `Agent`, `Msg` and `lay`), none
+  under `cfg(test)`.
   Baselines: `graph_cross_edges` 1202 → 1196, `graph_core_cross_edges` 563 → 527,
   `graph_decisions_outside_owner` 235 → 226, `graph_platform_to_pillar` 151 → 146,
   `graph_root_fan_out` 42 → 40, `graph_component_cycle_cut` 11 → 5,
@@ -160,6 +162,17 @@ pass) waits for the user.
   Out of the plan: `9a29dc1b` bounds the scroll of a links test that could hang the suite. What
   is left goes to pass 6 (plan, S6). Critic reports: [critic-s6-agent3.md](boundaries-base/critics/critic-s6-agent3.md),
   [-agent4](boundaries-base/critics/critic-s6-agent4.md) and [-agent5](boundaries-base/critics/critic-s6-agent5.md); the findings of pass 5 are fixed in pass 6.
+- **S6, agent, passes 6–11** — done, rebased from the clones onto `20f5f185` (46 commits, then
+  the docs(plan) commit); the code of each commit equals its original commit in the clone
+  (map: [integrate-agent-map.txt](boundaries-base/critics/integrate-agent-map.txt)). The four
+  groups of the pillar landed: connection, conversation, background work and sessions; the
+  answers, outs and commands of the services are base types. `agent/mod.rs` gives out 30 names.
+  Baselines against `dae773e9`: `graph_cross_edges` 1196 → 1195, `graph_core_cross_edges`
+  527 → 453, `graph_split_structs` 55 → 53, `graph_decisions_outside_owner` 226 → 219,
+  `graph_platform_to_pillar` 146 → 127, `graph_root_fan_out` 40 → 36. Gates: none. The bodies of
+  four commits were reworded for the critic findings (pass 7 F2, pass 8 F1, pass 9 F1, and N1–N3
+  of [critic-s6-integrate-agent.md](boundaries-base/critics/critic-s6-integrate-agent.md)). What
+  is left is in [s6-state.md](boundaries-base/s6-state.md).
 
 ### S6 state of each pillar
 
@@ -168,9 +181,9 @@ The rules of the user of 2026-12-25 for the rest of S6 are in
 [s6-state.md](boundaries-base/s6-state.md).
 
 - **Code navigation:** done, on `boundaries/base`, 13 names.
-- **Agent:** passes 1–5 on `boundaries/base` (up to `817700f9`). Passes 6–10 are done and accepted
-  or in review in clones; pass 11 is in work. After pass 10: 37 names, three of the four groups
-  landed (the sessions group is not).
+- **Agent:** passes 1–11 on `boundaries/base` (pass 11 ends at `92d2e770`, then the docs(plan)
+  commit). After pass 11: 30 names, four of four groups landed. Passes 6–10 are accepted by their
+  critics; the critic of pass 11 runs, and its fixes come as pass 12.
 - **Documents:** nothing on `boundaries/base`. Passes 1–6 are done and accepted in clones; pass 7
   is in work. After pass 6: 20 names; storage and navigation are groups, editing is not.
 
@@ -178,14 +191,13 @@ The rules of the user of 2026-12-25 for the rest of S6 are in
 
 The details, with a table per pillar, are in [s6-state.md](boundaries-base/s6-state.md).
 
-- **Agent pillar, passes 6–11.** Clones `/data0/tmp-s4/s6/agent6` to `agent11`, branches
-  `s6-agent6` to `s6-agent11`, stacked on `817700f9`. Passes 6–9 are accepted by their critics.
-  Pass 10 (head `018a2a69`) had its critic running; its report goes to
-  `/data0/tmp-s4/critic-s6-agent10.md`. Pass 11 had its implementer running in `agent11`, with no
-  commit yet.
+- **Agent pillar, pass 11 critic.** Passes 6–11 are on `boundaries/base` (integrated
+  2026-12-25). The critic of pass 11 (head `43ef7840` in the clone `/data0/tmp-s4/s6/agent11`,
+  `92d2e770` on `boundaries/base`) was running; its fixes come as pass 12, stacked on
+  `43ef7840` in a clone, and a second integration adds pass 12 to `boundaries/base`.
 - **Documents pillar, passes 1–7.** Clones `/data0/tmp-s4/s6/docs` to `docs7`, branches `s6-docs`
   to `s6-docs7`, stacked on `280f6ab7`, an older base. Passes 1–6 are accepted by their critics.
-  Pass 7 had its implementer running in `docs7` (head `586c4ce4` at the handoff).
+  Pass 7 had its implementer running in `docs7`.
 - **The saved branches.** The head of each clone is on origin, pushed without force:
 
   | Branch | Head | Branch | Head |
@@ -195,31 +207,32 @@ The details, with a table per pillar, are in [s6-state.md](boundaries-base/s6-st
   | `wip/s6-agent8` | `d1cd51e6` | `wip/s6-docs3` | `1fef107a` |
   | `wip/s6-agent9` | `2fd1c77e` | `wip/s6-docs4` | `d4e8cac6` |
   | `wip/s6-agent10` | `018a2a69` | `wip/s6-docs5` | `14b11806` |
-  | `wip/s6-agent11` | `018a2a69` | `wip/s6-docs6` | `18eb7cb4` |
+  | `wip/s6-agent11` | `43ef7840` | `wip/s6-docs6` | `18eb7cb4` |
   | | | `wip/s6-docs7` | `586c4ce4` |
 
+  The `wip/s6-agent*` branches hold the original hashes of the chain; `boundaries/base` holds the
+  rebased commits ([integrate-agent-map.txt](boundaries-base/critics/integrate-agent-map.txt)).
 - **Check the newest commit in each clone** before you integrate
-  (`git -C /data0/tmp-s4/s6/<clone> log -1`): agents ran in `agent11`, `docs7` and the critic of
-  `agent10` after these heads were saved. A clone can be ahead of its `wip/` branch.
+  (`git -C /data0/tmp-s4/s6/<clone> log -1`): agents ran in `agent11` and `docs7` after these
+  heads were saved. A clone can be ahead of its `wip/` branch.
 - The clones, the patches of each pass and the build logs are under `/data0/tmp-s4/s6/`. The
   critic reports of S6, the S6 plan and the pending doc fixes are copied into
   [critics/](boundaries-base/critics/), so they do not depend on the scratch disk.
 
 ## 4. Next
 
-1. Wait for pass 11 of the agent pillar and pass 7 of the documents pillar to end, and for the
-   critic of agent pass 10. Give each a fresh critic; the next pass fixes its findings. Push each
-   new head to its `wip/` branch.
-2. Integrate the agent chain (passes 6–11). It sits on `817700f9`, and `boundaries/base` is at
-   `817700f9` plus the two doc commits `cc3397a5` and `dae773e9` (and the commit of this handoff).
-   Rebase or cherry-pick the chain onto the head of `boundaries/base`. The doc commits conflict
-   only in the handoff and plan files.
+1. Wait for the critic of agent pass 11 and for pass 7 of the documents pillar. Give each a fresh
+   critic; the next pass fixes its findings. Push each new head to its `wip/` branch.
+2. Integrate agent pass 12 (the fixes of the critic of pass 11). It is stacked on `43ef7840`,
+   whose rebased copy on `boundaries/base` is `92d2e770`: rebase `43ef7840..<pass 12 head>` onto
+   the head of `boundaries/base`, and prove that the code of each commit is unchanged.
 3. Rebase the documents chain (`280f6ab7` → `s6-docs7`) onto the integrated agent tip. Expect
    conflicts in the root (`app/`), in the graph files and in the baselines. Regenerate the graph
    in each commit with `ZENDO_UPDATE_GRAPH=1`.
 4. Apply each open item of [pending-doc-fixes.md](boundaries-base/critics/pending-doc-fixes.md),
-   as listed in [s6-state.md](boundaries-base/s6-state.md): the six rewords, the fold of
-   `1fef107a`, the plan lines, and a critic for `cc3397a5` and `dae773e9`.
+   as listed in [s6-state.md](boundaries-base/s6-state.md). The agent rewords and the critic of
+   `cc3397a5` and `dae773e9` are done; left: the rewords of `9bbaa479` and `a8175117`, the fold of
+   `1fef107a`, and the docs part of the plan line.
 5. Run a critic on the integrated range, then the full check, then the push, then the merge commit
    of `ci/chain-tip`. Watch CI after the push.
 6. The S6 removal (D-S6-3): remove only what the compiler now holds, each part with a planted

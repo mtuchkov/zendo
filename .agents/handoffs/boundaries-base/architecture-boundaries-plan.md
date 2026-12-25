@@ -329,11 +329,25 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
   a fact, an event or a decision of its owner, never a wider visibility. The count of the names of
   a pillar is a fact, not a goal (the user's word of 2026-12-25).
   *Code navigation done (2026-12-24): 13 names.*
-  *Agent closed (2026-12-25, passes 1–5): `agent/mod.rs` gives out 49 names, none under
-  `cfg(test)`. Left: the child types that the runtime services still match on (the commands and
-  news of the link, the board, the chat inputs, the jobs, the recaps, the side chats and the
-  terminals); the grouping of the pillar by domain (connection, conversation, sessions,
-  background work); the facts that only tests read. Pass 6 is in work.*
+  *Agent closed (2026-12-25, passes 1–11 on `boundaries/base`): `agent/mod.rs` gives out 30
+  names (27 `pub use`, plus `Agent`, `Msg` and `lay`), none under `cfg(test)`. Four of four
+  groups landed: connection, conversation, background work and sessions. The agent level names
+  nothing below the sessions group in non-test code; it still names children of
+  `background_work` (see "Left"; the report of pass 11 says "nothing below a group", which
+  overstates it). Baselines against `dae773e9`: `graph_cross_edges` 1196 -> 1195,
+  `graph_core_cross_edges` 527 -> 453, `graph_split_structs` 55 -> 53,
+  `graph_decisions_outside_owner` 226 -> 219, `graph_platform_to_pillar` 146 -> 127,
+  `graph_root_fan_out` 40 -> 36; no number rose. Left: the board facts that the integration
+  tests wait on (`board_posts`, `board_history`, `board_has`, `board_taken`: the board tells no
+  out for a post); `transcript_rows`, `transcript_row` and `transcript_selection`, which only
+  tests read (about 38 sites); the 15 `view_in_test` reads through `support::chat_view`; the
+  re-exports `background_work::jobs::Out` (as `JobsOut`), `background_work::reviews::{Review,
+  Reviews}` and `background_work::titles::Out` (as `TitlesOut`) in `agent/mod.rs`, and the read
+  of `background_work::jobs::Jobs` in `agent/reads.rs`; the reads of the agent group into the
+  other groups (`Threads`, `Shown`, `Jobs`, `BackgroundWork`, `Conversation`); the child
+  messages `ComposerMsg` and `EditMsg` that the root names; the grandchild messages that the agent tests name (`wrap_tests`); the visibility
+  of the constructor modules (critic N4 of pass 10). Pass 10 is accepted by its critic; pass 11
+  is under review, and its fixes come as a later pass.*
   *The groups of the agent (`pillars.md`): connection and background work landed in passes 6–7.
   Pass 8: the conversation holds the chat inputs, the session view that waits and the image
   names. Pass 9: the tests set up the threads by messages (`agent/support_tests.rs`), and the

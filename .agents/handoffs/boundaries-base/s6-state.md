@@ -26,39 +26,59 @@ Done, on `boundaries/base` (`c19554fc`..`53a8797e`), 13 names.
 
 ## Agent pillar
 
-Passes 1–5 are on `boundaries/base` (up to `817700f9`). Passes 6–11 are not integrated. Each pass
-is stacked on the one before it, and each pass fixes the findings of the critic of the pass before
+Passes 1–11 are on `boundaries/base`. Passes 6–11 were rebased from the chain of the clones onto
+`20f5f185` (first integration, 2026-12-25); the code of each commit is equal to the code of its
+original commit, and only the plan records under `.agents/handoffs/` differ. The old and new
+hashes are in [integrate-agent-map.txt](critics/integrate-agent-map.txt). Each pass is
+stacked on the one before it, and each pass fixes the findings of the critic of the pass before
 it. The clones are under `/data0/tmp-s4/s6/`.
 
-| Pass | Clone branch | Clone | Range (commits) | Head | Saved as | Critic report |
-|---|---|---|---|---|---|---|
-| 6 | `s6-agent6` | `agent6` | `817700f9..6c1e8dad` (7) | `6c1e8dad` | `wip/s6-agent6` | [critic-s6-agent6.md](critics/critic-s6-agent6.md), accepted |
-| 7 | `s6-agent7` | `agent7` | `6c1e8dad..34843b33` (6) | `34843b33` | `wip/s6-agent7` | [critic-s6-agent7.md](critics/critic-s6-agent7.md), accepted |
-| 8 | `s6-agent8` | `agent8` | `34843b33..d1cd51e6` (10) | `d1cd51e6` | `wip/s6-agent8` | [critic-s6-agent8.md](critics/critic-s6-agent8.md), accepted |
-| 9 | `s6-agent9` | `agent9` | `d1cd51e6..2fd1c77e` (6) | `2fd1c77e` | `wip/s6-agent9` | [critic-s6-agent9.md](critics/critic-s6-agent9.md), accepted |
-| 10 | `s6-agent10` | `agent10` | `2fd1c77e..018a2a69` (8) | `018a2a69` | `wip/s6-agent10` | `/data0/tmp-s4/critic-s6-agent10.md`, critic running at the handoff |
-| 11 | `s6-agent11` | `agent11` | from `018a2a69` | `018a2a69` (no commit yet) | `wip/s6-agent11` | none, implementer running at the handoff |
+| Pass | Clone branch | Range on `boundaries/base` (commits) | Head in the clone | Saved as | Critic report |
+|---|---|---|---|---|---|
+| 6 | `s6-agent6` | `20f5f185..6a6de15b` (7) | `6c1e8dad` | `wip/s6-agent6` | [critic-s6-agent6.md](critics/critic-s6-agent6.md), accepted |
+| 7 | `s6-agent7` | `6a6de15b..ce31b99d` (6) | `34843b33` | `wip/s6-agent7` | [critic-s6-agent7.md](critics/critic-s6-agent7.md), accepted |
+| 8 | `s6-agent8` | `ce31b99d..b801715d` (10) | `d1cd51e6` | `wip/s6-agent8` | [critic-s6-agent8.md](critics/critic-s6-agent8.md), accepted |
+| 9 | `s6-agent9` | `b801715d..94b4b3ae` (6) | `2fd1c77e` | `wip/s6-agent9` | [critic-s6-agent9.md](critics/critic-s6-agent9.md), accepted |
+| 10 | `s6-agent10` | `94b4b3ae..8895b4b6` (8) | `018a2a69` | `wip/s6-agent10` | [critic-s6-agent10.md](critics/critic-s6-agent10.md), accepted |
+| 11 | `s6-agent11` | `8895b4b6..92d2e770` (9) | `43ef7840` | `wip/s6-agent11` | under review by its critic at this integration |
 
-The reports of the implementers of passes 8 and 9: [agent8-report.txt](critics/agent8-report.txt),
-[agent9-report.txt](critics/agent9-report.txt).
+The reports of the implementers of passes 8, 9 and 11: [agent8-report.txt](critics/agent8-report.txt),
+[agent9-report.txt](critics/agent9-report.txt), [agent11-report.txt](critics/agent11-report.txt).
 
-State after pass 10:
+State after pass 11:
 
-- 37 names: 34 `pub use`, plus `Agent`, `Msg` and `lay`.
-- Three of the four groups are landed. The sessions group is not: it raised
-  `graph_core_cross_edges` by 28. The attempt is `/data0/tmp-s4/s6/agent10-sessions-wip.patch`.
-- Left: the board, forks and terminal services; the board facts that only tests read; the
-  `transcript_*` facts and the `view_in_test` reads.
-- The goals of pass 11: land the sessions group, the three services, the board facts and the
-  `transcript_*` facts.
+- 30 names in `agent/mod.rs`: 27 `pub use`, plus `Agent`, `Msg` and `lay`.
+- Four of four groups are landed: connection, conversation, background work and sessions. The
+  agent level names nothing below the sessions group in non-test code. It still names children of
+  `background_work` (below); the report of pass 11 says "nothing below a group", which overstates
+  it, so the critic of pass 11 should check it.
+- Left:
+  - the board facts that the integration tests of `tests/chat/board.rs` wait on (`board_posts`,
+    `board_history`, `board_has`, `board_taken`): the board tells no out when a post comes;
+  - `transcript_rows`, `transcript_row` and `transcript_selection`, which only tests read (about
+    38 sites), and the 15 `view_in_test` reads through `support::chat_view`;
+  - the names below the background work group: `agent/mod.rs` re-exports
+    `background_work::jobs::Out` (as `JobsOut`), `background_work::reviews::{Review, Reviews}`
+    and `background_work::titles::Out` (as `TitlesOut`), and `agent/reads.rs` reads
+    `background_work::jobs::Jobs`;
+  - the reads of the agent group into the other groups (`Threads`, `Shown`, `Jobs`,
+    `BackgroundWork`, `Conversation`);
+  - `ComposerMsg` and `EditMsg`, child messages that the root names;
+  - the grandchild messages that the agent tests name (`wrap_tests`), listed in the `core/agent`
+    entry of `tea_components_without_alone_test` (the count is unchanged);
+  - the visibility of the constructor modules (N4 of the critic of pass 10).
+- The findings of the critic of pass 11 go to a pass 12, which a second integration adds.
 
-Baselines after pass 10, against `dae773e9`:
+Baselines after pass 11, against `dae773e9`; no number rose:
 
-| Number | Before | After pass 10 |
+| Number | Before | After pass 11 |
 |---|---|---|
 | `graph_cross_edges` | 1196 | 1195 |
-| `graph_core_cross_edges` | 527 | 463 |
-| `graph_platform_to_pillar` | 146 | 134 |
+| `graph_core_cross_edges` | 527 | 453 |
+| `graph_split_structs` | 55 | 53 |
+| `graph_decisions_outside_owner` | 226 | 219 |
+| `graph_platform_to_pillar` | 146 | 127 |
+| `graph_root_fan_out` | 40 | 36 |
 
 ## Documents pillar
 
@@ -86,21 +106,24 @@ State after pass 6:
 ## The saved branches
 
 On 2026-12-25 the head of each clone was pushed to origin, without force, as `wip/s6-<clone>`.
-The heads are in the column "Head" of the tables above. Agents still ran in `agent11`, `docs7`
-and the critic of `agent10`, so a clone can hold newer commits than its `wip/` branch. Before you
+The heads are in the columns "Head" and "Head in the clone" of the tables above; `wip/s6-agent11`
+was later updated to `43ef7840`. Agents still ran in `agent11` and `docs7`, so a clone can hold
+newer commits than its `wip/` branch. Before you
 use a branch, compare it with `git -C /data0/tmp-s4/s6/<clone> log -1`. IF the scratch disk is
 gone, THEN the `wip/` branches are the only copy, and the work after their heads is lost.
 
 ## The open doc fixes of the integration
 
 From [critics/pending-doc-fixes.md](critics/pending-doc-fixes.md). F1, N2 and F6 are done on
-`boundaries/base`. Still to do:
+`boundaries/base`. The integration of agent passes 6–11 reworded the bodies of `b859fe8b` and
+`0a7f0222` (agent pass 7 F2), `d1cd51e6` (agent pass 8 F1) and `c4d3966a` (agent pass 9 F1), now
+`85c93333`, `de74bc83`, `b801715d` and `ecce1130`, and wrote the state of the agent pillar after
+pass 11 into the S6 line of the plan. The critic of the integration,
+[critic-s6-integrate-agent.md](critics/critic-s6-integrate-agent.md), also reviewed the doc
+commits `cc3397a5` and `dae773e9`; its findings are fixed in the same integration. Still to do:
 
-- Reword the bodies of `9bbaa479` (docs F3), `a8175117` (docs pass 2 L2), `b859fe8b` and
-  `0a7f0222` (agent pass 7 F2), `d1cd51e6` (agent pass 8 F1) and `c4d3966a` (agent pass 9 F1), so
-  that each claims only what its commit does.
+- Reword the bodies of `9bbaa479` (docs F3) and `a8175117` (docs pass 2 L2), so that each claims
+  only what its commit does.
 - Fold `1fef107a` into `3ceb6216` and `63d8ae97`, so that each commit passes the doc tests.
-- The S6 line of the plan: the state of the agent pillar after passes 6–11 and of the documents
-  pillar (closed, its count of names, what is left).
-- A critic for the doc commits `cc3397a5` and `dae773e9` of `boundaries/base`, in the integration
-  critic.
+- The S6 line of the plan: the state of the documents pillar (closed, its count of names, what is
+  left), and the agent pillar after pass 12.
