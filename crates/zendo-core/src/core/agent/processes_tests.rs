@@ -1,7 +1,6 @@
 //! The background processes and the log of the agent in the group: a model and a message, and its
 //! model, its commands and its out-messages (COMP-4), with no other component.
 use super::{Agent, Cmd, Msg, Out, Said};
-use crate::core::agent::agent_log::{Cmd as LogCmd, Msg as LogMsg};
 use crate::core::agent::background::{Bg, Cmd as BgCmd, Msg as BgMsg};
 use crate::core::shared::procs::Proc;
 use crate::core::shared::{At, Item, LogFailure};
@@ -66,7 +65,7 @@ fn the_group_gives_the_failure_of_a_stop_to_the_log() {
 #[test]
 fn a_failure_of_the_start_hides_the_failure_of_a_stop() {
     let (mut g, at) = (Agent::default(), times::now());
-    let start = g.update(LogMsg::Failed(failure()).into(), at);
+    let start = g.update(Msg::start_log_failed(failure()), at);
     assert_eq!(told(&start), [failure().words()]);
     assert!(g.update(stop_log_failed(), at).is_empty());
 }
@@ -90,7 +89,7 @@ fn the_stop_and_the_lines_of_the_start_ask_the_runtime() {
     let lines = vec!["zendo: trusted".to_string()];
     let outs = g.update(Msg::log_lines(lines.clone()), at);
     assert!(
-        matches!(&outs[..], [Out::Ask(Cmd::Log(LogCmd::Append(l)))] if *l == lines),
+        matches!(&outs[..], [Out::Ask(Cmd::Log(l))] if *l == lines),
         "{outs:?}"
     );
 }

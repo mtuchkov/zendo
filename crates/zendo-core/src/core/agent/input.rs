@@ -84,7 +84,7 @@ impl Agent {
     /// An image waits for the next question of slot `n`, and the agent takes no images in a
     /// prompt: the images go as file links (CLAUDE-37, CLAUDE-39).
     pub fn sends_image_as_link(&self, n: usize) -> bool {
-        !self.link.takes_images() && self.chat.sends_image(n)
+        !self.connection.takes_images() && self.chat.sends_image(n)
     }
 
     /// What the context of the input of slot `n` is about, while it has one: "the changes", "the

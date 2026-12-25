@@ -1,6 +1,6 @@
 //! What the image names tell, routed in the group (CLAUDE-37 to CLAUDE-39, COMP-7), and the key of
 //! the thread of a slot of the terminals (FORK-20).
-use super::{Agent, ChatMsg, Msg, Out, images, link};
+use super::{Agent, ChatMsg, Msg, Out, connection, images};
 use crate::core::shared::{At, agent};
 
 impl Agent {
@@ -9,36 +9,22 @@ impl Agent {
     /// the chip of the image in the chat input (CLAUDE-37 to CLAUDE-39).
     pub(super) fn image_said(&mut self, o: images::Out, at: At, out: &mut Vec<Out>) {
         use crate::core::agent::images::{IMAGE_PROMPT, Out as Images};
+        use crate::core::shared::agent::api::Asked;
         use crate::core::shared::agent::{Attachment, Cmd};
-        let send = |cmd| Msg::Link(link::Msg::Send(cmd));
         match o {
             // With the naming off, nothing names an image (PROFILE-14).
-            Images::AskApi(_) if self.link.naming_off() => {}
+            Images::AskApi(_) if self.connection.naming_off() => {}
             Images::AskApi(path) => {
-                let question = link::Question::Image(path.clone());
-                self.route(
-                    Msg::Link(link::Msg::AskApi {
-                        question,
-                        prompt: IMAGE_PROMPT.into(),
-                        image: Some(path),
-                    }),
-                    at,
-                    out,
-                );
+                let question = Asked::Image(path.clone());
+                let ask = connection::Msg::ask_light(question, IMAGE_PROMPT.into(), Some(path));
+                self.route(Msg::Connection(ask), at, out);
             }
             Images::Ask { key, path } => {
                 let attach = vec![Attachment::Image(path)];
-                self.route(
-                    Msg::Link(link::Msg::Throwaway {
-                        key,
-                        text: IMAGE_PROMPT.into(),
-                        attach,
-                    }),
-                    at,
-                    out,
-                );
+                let ask = connection::Msg::throwaway(key, IMAGE_PROMPT.into(), attach);
+                self.route(Msg::Connection(ask), at, out);
             }
-            Images::Forget(key) => self.route(send(Cmd::Forget { key }), at, out),
+            Images::Forget(key) => self.route(Msg::send(Cmd::Forget { key }), at, out),
             Images::Named { path, name } => {
                 self.chat_msg(ChatMsg::LabelImage { path, name }, at, out)
             }

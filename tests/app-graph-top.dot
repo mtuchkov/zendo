@@ -17,6 +17,7 @@ digraph app_top {
   "core/comments" [label="core/comments"];
   "core/composer" [label="core/composer"];
   "core/conflicts" [label="core/conflicts"];
+  "core/connection" [label="core/connection"];
   "core/copies" [label="core/copies"];
   "core/docs" [label="core/docs"];
   "core/editor" [label="core/editor"];
@@ -87,15 +88,14 @@ digraph app_top {
   "board" -> "core/shared" [label="23"];
   "board" -> "procs" [label="1"];
   "board" -> "text" [label="3"];
-  "core/agent" -> "core/agent_log" [label="6"];
   "core/agent" -> "core/background" [label="7"];
   "core/agent" -> "core/board_link" [label="10"];
   "core/agent" -> "core/chat_input" [label="6"];
   "core/agent" -> "core/composer" [label="8"];
+  "core/agent" -> "core/connection" [label="11"];
   "core/agent" -> "core/hold" [label="5"];
   "core/agent" -> "core/images" [label="7"];
   "core/agent" -> "core/jobs" [label="11"];
-  "core/agent" -> "core/link" [label="16"];
   "core/agent" -> "core/meta" [label="3"];
   "core/agent" -> "core/names" [label="7"];
   "core/agent" -> "core/recaps" [label="2"];
@@ -124,6 +124,9 @@ digraph app_top {
   "core/composer" -> "keys" [label="3"];
   "core/composer" -> "text" [label="4"];
   "core/conflicts" -> "core/shared" [label="8"];
+  "core/connection" -> "core/agent_log" [label="5"];
+  "core/connection" -> "core/link" [label="9"];
+  "core/connection" -> "core/shared" [label="14"];
   "core/docs" -> "core/conflicts" [label="12"];
   "core/docs" -> "core/editor" [label="21"];
   "core/docs" -> "core/find" [label="10"];

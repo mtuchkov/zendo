@@ -248,21 +248,14 @@ fn agent_group(ask: agent::Cmd, context: &Context) -> Vec<agent::Msg> {
             vec![perform_forks::perform(ask, &context.root).into()]
         }
         agent::Cmd::ChatInput(ask) => vec![chat_input(ask, context).into()],
-        // The services take the start of the agent and the commands for it.
-        agent::Cmd::Link(_) => ask
-            .light()
-            .map(|ask| agent::Msg::from(light(ask)))
-            .into_iter()
-            .collect(),
         agent::Cmd::Jobs(ask) => vec![jobs(ask, context).into()],
         agent::Cmd::Background(_) => ask
             .signal()
             .map_or_else(Vec::new, |stop| background(&context.root, stop)),
-        agent::Cmd::Log(_) => ask
-            .log_lines()
-            .and_then(|lines| logged(&context.root, lines))
-            .into_iter()
-            .collect(),
+        agent::Cmd::Light(ask) => vec![agent::Msg::from(light(&ask))],
+        agent::Cmd::Log(lines) => logged(&context.root, &lines).into_iter().collect(),
+        // The services take the start of the agent and the commands for it.
+        agent::Cmd::Launch(_) | agent::Cmd::Send(_) => Vec::new(),
     }
 }
 

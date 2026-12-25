@@ -4,7 +4,6 @@
 //! and the names, titles and names of pasted images that the name model writes, the background
 //! processes and the log of the agent. They send each other out-messages, so they have one parent
 //! below the root.
-pub(in crate::core::agent) mod agent_log;
 mod ask_msgs;
 mod asks;
 pub(in crate::core::agent) mod background;
@@ -12,6 +11,7 @@ mod board;
 pub(in crate::core::agent) mod board_link;
 pub(in crate::core::agent) mod chat_input;
 mod cmd;
+pub(in crate::core::agent) mod connection;
 mod event;
 pub(in crate::core::agent) mod hold;
 mod image_said;
@@ -19,7 +19,6 @@ pub(in crate::core::agent) mod images;
 mod input;
 pub(in crate::core::agent) mod jobs;
 mod lift;
-pub(in crate::core::agent) mod link;
 pub(in crate::core::agent) mod meta;
 pub(in crate::core::agent) mod names;
 mod news;
@@ -92,15 +91,14 @@ pub mod lay {
 
 use crate::core::shared::At;
 use crate::core::shared::agent;
-use agent_log::AgentLog;
 use background::Background;
 use board_link::BoardLink;
 use chat_input::ChatPane;
 use chat_input::Msg as ChatMsg;
+use connection::Connection;
 use hold::Hold;
 use images::ImageNames;
 use jobs::Jobs;
-use link::AgentLink;
 use side_chats::SideChats;
 use std::path::PathBuf;
 use terms_io::Terminals;
@@ -110,8 +108,8 @@ use transcript::{ChatView, ViewMsg};
 /// The models of the agent group.
 #[derive(Default)]
 pub struct Agent {
-    /// The connection to the agent, and the questions for the names of sessions and images.
-    link: AgentLink,
+    /// The connection: the link to the agent and its light model, and the log of the agent.
+    connection: Connection,
     /// The pasted images that the name model names (CLAUDE-37).
     images: ImageNames,
     /// The chat threads: their items, turns and queues.
@@ -136,9 +134,6 @@ pub struct Agent {
     sides: SideChats,
     /// The background processes, their line, and the question at the quit (BG-1 to BG-13).
     background: Background,
-    /// The log of the agent: the lines of the start, and whether a line did not go into it
-    /// (TRUST-10, COMMAND-8).
-    log: AgentLog,
     /// The root of the repository: the files that the agent names are from it (ACT-6), and the
     /// worktrees of the forks are in it (FORK-10).
     root: PathBuf,
@@ -147,7 +142,8 @@ pub struct Agent {
 /// A message of the agent group: the message of one child (COMP-5).
 #[derive(Debug)]
 pub enum Msg {
-    Link(link::Msg),
+    /// A message of the connection: the link to the agent and the log of the agent.
+    Connection(connection::Msg),
     Images(images::Msg),
     Transcript(transcript::Msg),
     Hold(hold::Msg),
@@ -160,7 +156,6 @@ pub enum Msg {
     Jobs(jobs::Msg),
     Sides(side_chats::Msg),
     Background(background::Msg),
-    Log(agent_log::Msg),
     /// A message of the chat inputs: the drafts, and the changes, the edits and the chip window of
     /// the input of an agent session.
     Chat(ChatMsg),
@@ -209,7 +204,7 @@ impl Agent {
         } = start;
         let cli = Terminals::of_run(at, env, shell_env).with_programs(programs);
         Agent {
-            link: AgentLink::with_name_model(name_model, naming_off),
+            connection: Connection::of(name_model, naming_off),
             cli,
             root,
             ..Agent::default()
@@ -226,11 +221,11 @@ impl Agent {
 
     fn route(&mut self, msg: Msg, at: At, out: &mut Vec<Out>) {
         match msg {
-            Msg::Link(msg) => self
-                .link
+            Msg::Connection(msg) => self
+                .connection
                 .update(msg, at.instant)
                 .into_iter()
-                .for_each(|o| said::link_said(self, o, at, out)),
+                .for_each(|o| said::connection_said(self, o, at, out)),
             Msg::Images(msg) => self
                 .images
                 .update(msg)
@@ -253,9 +248,9 @@ impl Agent {
                     .into_iter()
                     .filter_map(lift::board_said),
             ),
-            Msg::Names(msg) if asks::name_waits(&self.link, &msg) => {}
+            Msg::Names(msg) if asks::name_waits(&self.connection, &msg) => {}
             Msg::Names(msg) => out.extend(self.names.update(msg).into_iter().map(Out::Names)),
-            Msg::Titles(msg) if asks::title_waits(&self.link, &msg) => {}
+            Msg::Titles(msg) if asks::title_waits(&self.connection, &msg) => {}
             Msg::Titles(msg) => out.extend(self.titles.update(msg).into_iter().map(Out::Titles)),
             Msg::View(msg) => {
                 let (said, told) = view::view_msg(&mut self.view, &mut self.threads, msg, at);
@@ -271,7 +266,6 @@ impl Agent {
                 .for_each(|o| said::job_said(self, o, at, out)),
             Msg::Sides(msg) => lift::sides_msg(self, msg, at, out),
             Msg::Background(msg) => self.background_msg(msg, at, out),
-            Msg::Log(msg) => self.log_msg(msg, out),
             // The root takes the messages of Claude Code and the ends in their order: a new Claude
             // session needs the sessions that the repository keeps (NAMES-4, SESSIONS-13).
             // The root opens a terminal before its command goes in: the order stays with the root.

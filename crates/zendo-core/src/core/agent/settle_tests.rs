@@ -1,7 +1,10 @@
 //! The settle of the agent group after a message, without the root (COMP-4): the light model, the
 //! order of the jobs of the agent, and what waits while the agent is busy or down.
 use super::super::{Agent, Msg, Out, Settle};
-use crate::core::agent::{jobs, link, meta, names, recaps, reviews, titles, transcript};
+use crate::core::agent::connection::link;
+use crate::core::agent::{
+    News as AgentNews, connection, jobs, meta, names, recaps, reviews, titles, transcript,
+};
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::agent::session_key;
 use crate::core::shared::{At, Item, Outgoing};
@@ -22,7 +25,7 @@ fn up() -> Agent {
         images: true,
         fork: true,
     };
-    g.update(Msg::Link(ready), times::now());
+    g.update(Msg::Connection(connection::Msg::Link(ready)), times::now());
     g
 }
 
@@ -34,7 +37,7 @@ fn light(g: &mut Agent) {
         effort: None,
         env: Default::default(),
     };
-    g.update(Msg::from(link::News::ApiChecked(Some(api))), times::now());
+    g.update(Msg::from(AgentNews::light_checked(Some(api))), times::now());
 }
 
 /// The thread of agent session `n` has a question and an answer: its name is due (NAMES-1).

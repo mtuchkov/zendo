@@ -3,9 +3,12 @@
 use super::ChatMsg;
 use super::{Agent, Cmd, InputOut, Msg, Out, Start};
 use crate::core::agent::board_link::BOARD_REQUEST;
+use crate::core::agent::connection::link;
 use crate::core::agent::jobs::RecapJob;
 use crate::core::agent::terms_io::TermCmd;
-use crate::core::agent::{hold, images, jobs, link, recaps, side_chats, terms_io, transcript};
+use crate::core::agent::{
+    News as AgentNews, connection, hold, images, jobs, recaps, side_chats, terms_io, transcript,
+};
 use crate::core::app;
 use crate::core::app::{ComposerMsg, Outgoing};
 use crate::core::shared::Programs;
@@ -39,10 +42,7 @@ fn the_name_of_an_image_reaches_its_chip_in_the_group() {
         Msg::input(0, ComposerMsg::TypeStr("other".into())),
         times::now(),
     );
-    let answer = link::News::Answer {
-        question: link::Question::Image(path),
-        result: Ok("red car".into()),
-    };
+    let answer = AgentNews::light_answer(link::Question::Image(path), Ok("red car".into()));
     let out = g.update(Msg::from(answer), times::now());
     assert!(out.is_empty(), "{out:?}");
     assert_eq!(g.chip_labels(2), ["⟦Image: red car⟧"]);
@@ -130,7 +130,7 @@ fn running() -> Agent {
         root: "/r".into(),
         log: "/r/log".into(),
     };
-    g.update(Msg::Link(start), times::now());
+    g.update(Msg::Connection(connection::Msg::Link(start)), times::now());
     g
 }
 
@@ -138,7 +138,7 @@ fn running() -> Agent {
 fn agent_commands(outs: Vec<Out>) -> Vec<agent::Cmd> {
     outs.into_iter()
         .filter_map(|o| {
-            if let Out::LinkAsk(Cmd::Link(link::Cmd::Agent(c))) = o {
+            if let Out::LinkAsk(Cmd::Send(c)) = o {
                 Some(c)
             } else {
                 None
@@ -208,9 +208,14 @@ fn the_group_asks_the_agent_in_order() {
         images: true,
         fork: true,
     };
-    let mut sent = agent_commands(g.update(Msg::Link(images), times::at(t0)));
+    let mut sent = agent_commands(g.update(
+        Msg::Connection(connection::Msg::Link(images)),
+        times::at(t0),
+    ));
     sent.extend(agent_commands(g.update(
-        Msg::Link(link::Msg::NameModel(Some("light".into()))),
+        Msg::Connection(connection::Msg::Link(link::Msg::NameModel(Some(
+            "light".into(),
+        )))),
         times::at(t0),
     )));
     sent.extend(agent_commands(
@@ -243,24 +248,18 @@ fn the_link_tells_the_root_in_the_outs_of_the_group() {
         hints: None,
         env: Default::default(),
     };
-    let out = g.update(Msg::Link(find), times::at(t0));
+    let out = g.update(Msg::Connection(connection::Msg::Link(find)), times::at(t0));
     assert!(
-        matches!(
-            &out[..],
-            [Out::Ask(Cmd::Link(link::Cmd::Light(Light::Find(_))))]
-        ),
+        matches!(&out[..], [Out::Ask(Cmd::Light(Light::Find(_)))]),
         "{out:?}"
     );
-    let found = link::News::ApiFound {
-        names: Some(api()),
-        hints: Some(api()),
-    };
+    let found = AgentNews::light_found(Some(api()), Some(api()));
     let out = g.update(Msg::from(found), times::at(t0));
     assert!(
         matches!(
             &out[..],
             [
-                Out::LinkAsk(Cmd::Link(link::Cmd::Light(Light::Check(_)))),
+                Out::LinkAsk(Cmd::Light(Light::Check(_))),
                 Out::Hints(Some(_)),
                 Out::Light {
                     api: None,
@@ -271,21 +270,21 @@ fn the_link_tells_the_root_in_the_outs_of_the_group() {
         "{out:?}"
     );
     g.update(
-        Msg::from(link::News::ApiChecked(Some(api()))),
+        Msg::from(AgentNews::light_checked(Some(api()))),
         times::at(t0),
     );
     let opened = testing::clock().1;
-    let named = link::News::Answer {
-        question: link::Question::Name {
+    let named = AgentNews::light_answer(
+        link::Question::Name {
             n: 0,
             id: "s".into(),
         },
-        result: Err("down".into()),
-    };
-    let titled = link::News::Answer {
-        question: link::Question::Title { opened, old: None },
-        result: Ok("A title".into()),
-    };
+        Err("down".into()),
+    );
+    let titled = AgentNews::light_answer(
+        link::Question::Title { opened, old: None },
+        Ok("A title".into()),
+    );
     let mut out = g.update(Msg::from(named), times::at(t0));
     out.extend(g.update(Msg::from(titled), times::at(t0)));
     assert!(
@@ -323,7 +322,7 @@ fn a_throwaway_session_names_a_pasted_image_in_the_group() {
         images: true,
         fork: true,
     };
-    g.update(Msg::Link(ready), times::at(t0));
+    g.update(Msg::Connection(connection::Msg::Link(ready)), times::at(t0));
     let sent = agent_commands(g.update(Msg::image_pasted(path), times::at(t0)));
     let [agent::Cmd::Prompt { key, .. }] = &sent[..] else {
         panic!("the prompt of the image: {sent:?}")
@@ -419,7 +418,10 @@ fn the_input_of_a_recap_starts_it_only_while_the_agent_is_up() {
         images: false,
         fork: false,
     };
-    g.update(Msg::Link(ready), times::at(now));
+    g.update(
+        Msg::Connection(connection::Msg::Link(ready)),
+        times::at(now),
+    );
     g.update(next(), times::at(now));
     let start = g.update(came(), times::at(now));
     assert!(
@@ -731,7 +733,7 @@ fn the_link_starts_the_agent_for_a_title_only_when_it_serves_one() {
     };
     let starts = |out: Vec<Out>| {
         out.iter()
-            .filter(|o| matches!(o, Out::LinkAsk(Cmd::Link(link::Cmd::StartAgent { .. }))))
+            .filter(|o| matches!(o, Out::LinkAsk(Cmd::Launch(_))))
             .count()
     };
     assert_eq!(
@@ -740,7 +742,10 @@ fn the_link_starts_the_agent_for_a_title_only_when_it_serves_one() {
         "no light model answers, and the agent is not down"
     );
     assert_eq!(starts(g.update(start(), now)), 0, "it runs");
-    g.update(Msg::Link(link::Msg::Down("gone".into())), now);
+    g.update(
+        Msg::Connection(connection::Msg::Link(link::Msg::Down("gone".into()))),
+        now,
+    );
     assert_eq!(starts(g.update(start(), now)), 0, "the agent is down");
 }
 
@@ -887,7 +892,10 @@ fn the_group_tells_when_the_agent_can_take_a_job() {
         images: false,
         fork: false,
     };
-    g.update(Msg::Link(ready), times::at(now));
+    g.update(
+        Msg::Connection(connection::Msg::Link(ready)),
+        times::at(now),
+    );
     assert!(g.takes_job() && g.idle() && !g.answers());
     g.threads.entry_in_test(&app::session_key(0)).busy = Some(now);
     assert!(
@@ -929,7 +937,10 @@ fn the_group_tells_whether_the_agent_takes_the_recap_of_a_worktree() {
         images: false,
         fork: false,
     };
-    g.update(Msg::Link(ready), times::at(now));
+    g.update(
+        Msg::Connection(connection::Msg::Link(ready)),
+        times::at(now),
+    );
     g.threads.entry_in_test(&app::session_key(0)).busy = Some(now);
     assert!(g.takes_worktree_recap(), "the chat answers: no matter");
     let job = RecapJob {
@@ -944,7 +955,10 @@ fn the_group_tells_whether_the_agent_takes_the_recap_of_a_worktree() {
     assert!(!g.takes_worktree_recap(), "a job runs");
     g.update(Msg::Jobs(jobs::Msg::Drop), times::at(now));
     assert!(g.takes_worktree_recap());
-    g.update(Msg::Link(link::Msg::Down("gone".into())), times::at(now));
+    g.update(
+        Msg::Connection(connection::Msg::Link(link::Msg::Down("gone".into()))),
+        times::at(now),
+    );
     assert!(
         g.takes_worktree_recap() && !g.takes_job(),
         "the told name stays after the agent went down"
@@ -967,7 +981,10 @@ fn the_group_tells_the_facts_of_the_agent_process() {
         root: "/r".into(),
         log: "/r/log".into(),
     };
-    g.update(Msg::Link(start), times::at(now));
+    g.update(
+        Msg::Connection(connection::Msg::Link(start)),
+        times::at(now),
+    );
     assert!(g.agent_running() && g.agent_starts() && !g.agent_ready());
     assert_eq!(g.agent_waits_since(), Some(now));
     let ready = link::Msg::Ready {
@@ -975,11 +992,17 @@ fn the_group_tells_the_facts_of_the_agent_process() {
         images: true,
         fork: false,
     };
-    g.update(Msg::Link(ready), times::at(now));
+    g.update(
+        Msg::Connection(connection::Msg::Link(ready)),
+        times::at(now),
+    );
     assert!(g.agent_ready() && !g.agent_starts() && g.agent_waits_since().is_none());
     assert!(g.takes_images() && g.cannot_fork());
     assert_eq!(g.agent_name().as_deref(), Some("claude"));
-    g.update(Msg::Link(link::Msg::Down("gone".into())), times::at(now));
+    g.update(
+        Msg::Connection(connection::Msg::Link(link::Msg::Down("gone".into()))),
+        times::at(now),
+    );
     assert!(!g.agent_running() && g.agent_ready(), "the told name stays");
     assert_eq!(g.agent_down().as_deref(), Some("gone"));
     assert_eq!(g.agent_name().as_deref(), Some("claude"));
@@ -993,14 +1016,11 @@ fn the_group_tells_the_facts_of_the_light_model() {
     let (mut g, now) = (Agent::default(), testing::now());
     assert!(!g.light_ready() && !g.light_pending());
     assert!(!g.naming_off() && !g.asks_light_model());
-    let found = link::News::ApiFound {
-        names: Some(api()),
-        hints: None,
-    };
+    let found = AgentNews::light_found(Some(api()), None);
     g.update(Msg::from(found), times::at(now));
     assert!(g.light_pending() && !g.light_ready());
     let checked = g.update(
-        Msg::from(link::News::ApiChecked(Some(api()))),
+        Msg::from(AgentNews::light_checked(Some(api()))),
         times::at(now),
     );
     assert!(g.light_ready() && !g.light_pending());
@@ -1015,12 +1035,9 @@ fn the_group_tells_the_facts_of_the_light_model() {
         prompt: "title".into(),
         image: None,
     };
-    g.update(Msg::Link(ask), times::at(now));
+    g.update(Msg::Connection(connection::Msg::Link(ask)), times::at(now));
     assert!(g.asks_light_model() && g.asks_title(opened));
-    let answer = link::News::Answer {
-        question,
-        result: Ok("A title".into()),
-    };
+    let answer = AgentNews::light_answer(question, Ok("A title".into()));
     g.update(Msg::from(answer), times::at(now));
     assert!(!g.asks_light_model() && !g.asks_title(opened));
     let off = Start {
@@ -1043,7 +1060,7 @@ fn forks_told(fork: bool) -> Agent {
         images: true,
         fork,
     };
-    g.update(Msg::Link(ready), times::now());
+    g.update(Msg::Connection(connection::Msg::Link(ready)), times::now());
     g
 }
 
@@ -1153,7 +1170,7 @@ fn an_image_that_no_light_model_takes_stays_in_the_group() {
         prompt: images::IMAGE_PROMPT.into(),
         image: Some("/tmp/a.png".into()),
     };
-    let out = g.update(Msg::Link(ask), times::now());
+    let out = g.update(Msg::Connection(connection::Msg::Link(ask)), times::now());
     assert!(out.is_empty(), "{out:?}");
 }
 

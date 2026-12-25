@@ -707,10 +707,12 @@ async fn a_pasted_image_gets_its_name_from_the_name_model() {
         text: None,
         files: None,
     });
-    let asked = a
-        .waiting()
-        .iter()
-        .any(|c| matches!(c, Cmd::Agent(agent::Cmd::Link(_))));
+    let asked = a.waiting().iter().any(|c| {
+        matches!(
+            c,
+            Cmd::Agent(agent::Cmd::Launch(_) | agent::Cmd::Send(_) | agent::Cmd::Light(_))
+        )
+    });
     assert!(!asked, "no question without images: {:?}", a.waiting());
     assert!(
         common::input::text(&a).ends_with("⟦Image #1⟧ "),
