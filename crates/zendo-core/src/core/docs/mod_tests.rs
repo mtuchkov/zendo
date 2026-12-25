@@ -196,11 +196,7 @@ fn a_change_outside_reaches_the_editor() {
         times::now(),
     );
     assert!(matches!(&out[..], [Out::Write(_)]), "{out:?}");
-    assert!(
-        d.writer().editor().text().contains("theirs"),
-        "{}",
-        d.writer().editor().text()
-    );
+    assert!(d.edit_text().contains("theirs"), "{}", d.edit_text());
 }
 
 // COMP-5: the date of today reaches the library, for the notes of today.
@@ -1333,7 +1329,7 @@ fn the_group_resumes_the_stored_history_in_its_editor() {
         .is_empty()
     );
     assert!(
-        !d.writer().editor().external_next(),
+        !d.edit_external_next(),
         "no history for this name: the editor stays"
     );
     d.update(
@@ -1343,7 +1339,7 @@ fn the_group_resumes_the_stored_history_in_its_editor() {
         at,
     );
     assert!(
-        d.writer().editor().external_next(),
+        d.edit_external_next(),
         "the history is the editor's: the file changed after it"
     );
 }
@@ -1588,7 +1584,7 @@ fn merge_and_failure_go_to_the_writes(
         news_at(at),
     );
     assert_eq!(writes_in(&merged), 1, "the merge is written: {merged:?}");
-    assert!(!d.writer().editor().dirty, "the editor took the merge");
+    assert!(!d.edit_dirty(), "the editor took the merge");
     d.update(
         Msg::News(News::Writes(Told::Written {
             path: path.clone(),
@@ -1597,7 +1593,7 @@ fn merge_and_failure_go_to_the_writes(
         news_at(at),
     );
     assert!(
-        d.writer().editor().dirty,
+        d.edit_dirty(),
         "the editor keeps the text that failed as not saved"
     );
     d.update(
@@ -1678,11 +1674,8 @@ fn the_commands_and_the_news_of_the_editor_go_through_the_group() {
         )
         .is_empty()
     );
-    assert_eq!(
-        d.writer().editor().spare_wanted(),
-        None,
-        "the editor took the room"
-    );
+    // The editor keeps the room: its alone test reads it (COMP-4,
+    // `editor::tests::write_mode_on_a_large_document_asks_for_room`).
     annotations_go_through_the_group(&mut d, at);
 }
 
@@ -1711,7 +1704,7 @@ fn annotations_go_through_the_group(d: &mut Docs, at: chrono::DateTime<chrono::L
         Msg::Editing(editing::Msg::Editor(EditorMsg::AskAnnotations(Vec::new()))),
         times::now(),
     );
-    let (ticket, version) = d.writer().annotations_asked().expect("the ask");
+    let (ticket, version) = d.annotations_asked().expect("the ask");
     let row = vec![ink::Row::whole("Ann", Ink::default())];
     let answer = Annotated {
         path: "/r/a.rs".into(),
@@ -1726,7 +1719,7 @@ fn annotations_go_through_the_group(d: &mut Docs, at: chrono::DateTime<chrono::L
         )
         .is_empty()
     );
-    let author = d.writer().document().expect("a document").geometry().rows[1] - 1;
+    let author = d.document_rows().expect("a document").rows[1] - 1;
     let clicked = d.update(
         Msg::Editing(editing::Msg::Reader(read::Msg::Click(author))),
         times::now(),
@@ -1980,7 +1973,7 @@ fn each_child_takes_the_time_that_the_group_got() {
     );
     d.update(Msg::Editing(editing::Msg::Editor(editor::Msg::Touch)), at);
     assert_eq!(
-        d.writer().last_edit(),
+        d.last_edit(),
         Some(at.instant),
         "the touch is of the instant"
     );
@@ -2064,7 +2057,7 @@ fn table_presses(d: &mut Docs, first: core_shared::At, second: core_shared::At) 
             at,
         );
     }
-    d.writer().reader().cursor()
+    d.read_cursor()
 }
 
 // COMP-6, DOC-9: the group gives the news of the library to it: the answer of the open of now goes
@@ -2113,7 +2106,7 @@ fn the_news_of_the_library_goes_to_it_and_the_blocks_to_the_editor() {
     );
     assert_eq!(d.library_view().current, Some(&path));
     assert!(
-        d.writer().document().is_some_and(|doc| doc.path() == path),
+        d.document_path() == Some(path.as_path()),
         "the editor has the blocks of the open"
     );
 }
@@ -2394,12 +2387,12 @@ fn a_large_file_that_opens_shows_in_the_view_of_the_group() {
     assert_eq!(scans, 1, "one scan of the file: {outs:?}");
     assert!(d.large_shows(), "the note pane shows the large document");
     assert_eq!(
-        d.large().shown().map(|view| view.lines()),
+        d.large_window(),
         Some(0..10),
         "the view has the height of the answer"
     );
     assert_eq!(
-        d.large().rows(10),
+        d.large_rows(10),
         Some((vec![large::Row::Loading; 10], None)),
         "the view shows loading rows until its scan and reads end"
     );

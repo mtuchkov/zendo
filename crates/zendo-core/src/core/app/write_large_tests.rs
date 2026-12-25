@@ -308,7 +308,7 @@ fn a_large_document_opens_in_write_mode() {
         "{:?}",
         &screen(&mut app)[..3]
     );
-    let memory = app.docs.large().writing().expect("the draft").memory();
+    let memory = app.docs.large_memory().expect("the draft");
     assert!(
         memory < 4096,
         "the edits hold the line, not the file: {memory}"
@@ -398,7 +398,7 @@ fn a_written_save_scans_the_file_again_and_the_view_keeps_its_lines() {
     );
     answer_all(&mut app, &saved, reads);
     assert!(shows(&mut app, "abline 000000"));
-    assert!(!app.docs.large().writing().unwrap().unsaved() && !app.docs.large().saving());
+    assert!(!app.docs.large_unsaved().unwrap() && !app.docs.large_saving());
 }
 
 // DOC-31: the edits made while a save runs stay over the file that it wrote: the draft over the new
@@ -443,9 +443,8 @@ fn a_changed_file_makes_the_save_a_conflict_and_keeps_the_edits() {
     );
     let theirs = text.replacen("line 000000", "LINE 000000", 1);
     answer_all(&mut app, &theirs, scan);
-    let writing = app.docs.large().writing().unwrap();
     assert!(
-        writing.conflict() && writing.unsaved(),
+        app.docs.large_conflict().unwrap() && app.docs.large_unsaved().unwrap(),
         "the edits stay, not saved"
     );
     assert!(
@@ -459,9 +458,9 @@ fn a_changed_file_makes_the_save_a_conflict_and_keeps_the_edits() {
         asks(&key(&mut app, KeyCode::Esc)).is_empty(),
         "no save over the change"
     );
-    assert!(write_large::writes(&app) && app.docs.large().writing().unwrap().warned());
+    assert!(write_large::writes(&app) && app.docs.large_warned().unwrap());
     key(&mut app, KeyCode::Esc);
-    assert!(!write_large::writes(&app) && !app.docs.large().writing().unwrap().unsaved());
+    assert!(!write_large::writes(&app) && !app.docs.large_unsaved().unwrap());
 }
 
 // A6W-102: a new scan of other bytes while edits are not saved makes them a conflict, also with as
@@ -473,10 +472,10 @@ fn a_new_scan_with_unsaved_edits_is_a_conflict() {
     typed(&mut app, "mine ");
     let scan = asks(&run(&mut app, tests::touched));
     answer_all(&mut app, &text.replacen("000001", "999999", 1), scan);
-    assert!(app.docs.large().writing().unwrap().conflict());
+    assert!(app.docs.large_conflict().unwrap());
     let scan = asks(&run(&mut app, tests::touched));
     answer_all(&mut app, &text, scan);
-    assert!(!app.docs.large().writing().unwrap().conflict() && shows(&mut app, "mine line 000000"));
+    assert!(!app.docs.large_conflict().unwrap() && shows(&mut app, "mine line 000000"));
 }
 
 // DOC-28: a line that is not read yet shows "loading" and is not edited; the key says why.
@@ -497,7 +496,7 @@ fn a_line_not_read_cannot_be_edited() {
     key(&mut app, KeyCode::Char('i'));
     typed(&mut app, "x");
     assert!(flash(&app).contains("still loading"), "{}", flash(&app));
-    assert!(!app.docs.large().writing().unwrap().draft().edits().edited());
+    assert!(!app.docs.large_edited().unwrap());
 }
 
 // DOC-32: undo takes back the edits, and redo does them again.
@@ -557,10 +556,7 @@ fn a_waiting_backup_asks_its_question_without_the_texts() {
         "the question of /r/big.log shows: {name}"
     );
     assert!(words.contains("240000 bytes"), "{words}");
-    assert!(
-        app.docs.large().writing().unwrap().unsaved(),
-        "the edits stay"
-    );
+    assert!(app.docs.large_unsaved().unwrap(), "the edits stay");
 }
 
 // WRITE-7: the quit sends the save of the edits, and the exit waits for its answer; a save that
@@ -695,7 +691,7 @@ fn another_large_document_saves_the_edits_first() {
     typed(&mut app, "a");
     let (saved, _) = save_of(&open_other(&mut app), &text);
     assert_eq!(saved, format!("a{text}"));
-    assert!(app.docs.large().saving(), "the exit waits for the save");
+    assert!(app.docs.large_saving(), "the exit waits for the save");
 }
 
 // A6W-131, WRITE-18: keys typed while a save runs, and then the open of another document: the
@@ -705,7 +701,7 @@ fn another_large_document_saves_the_edits_first() {
 fn the_edits_typed_during_a_save_are_saved_after_the_document_closes() {
     let text = text(20_000);
     let mut app = writing(&text);
-    let doc = app.docs.large_view().expect("the view").doc();
+    let doc = app.docs.large_doc().expect("the view");
     typed(&mut app, "a");
     let (saved, written) = save_of(
         &run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)),
@@ -719,7 +715,7 @@ fn the_edits_typed_during_a_save_are_saved_after_the_document_closes() {
         "one save runs"
     );
     assert!(
-        app.docs.large().get(doc).is_some() && app.docs.large().saving(),
+        app.docs.large_kept(doc) && app.docs.large_saving(),
         "the document waits for its save"
     );
     let scan = asks(&step(&mut app, to_docs(written)));
@@ -729,7 +725,7 @@ fn the_edits_typed_during_a_save_are_saved_after_the_document_closes() {
     let scan = asks(&step(&mut app, to_docs(written)));
     let rest = answer_doc(&mut app, doc, &again, scan);
     assert!(
-        rest.is_empty() && app.docs.large().get(doc).is_none() && !app.docs.large().saving(),
+        rest.is_empty() && !app.docs.large_kept(doc) && !app.docs.large_saving(),
         "it closes when its saves end"
     );
 }
@@ -752,7 +748,7 @@ fn a_change_after_the_write_is_a_conflict_with_its_message() {
         &saved.replacen("line 000001", "THEIR 00001", 1),
         scan,
     );
-    assert!(app.docs.large().writing().unwrap().conflict());
+    assert!(app.docs.large_conflict().unwrap());
     assert!(
         flash(&app).contains("changed on the disk"),
         "{}",
@@ -796,13 +792,13 @@ fn fail_scans(
 fn a_left_document_whose_scan_fails_after_its_save_closes() {
     let text = text(20_000);
     let mut app = writing(&text);
-    let doc = app.docs.large_view().expect("the view").doc();
+    let doc = app.docs.large_doc().expect("the view");
     typed(&mut app, "a");
     let (_, written) = save_of(&open_other(&mut app), &text);
     let scan = asks(&step(&mut app, to_docs(written)));
     fail_scans(&mut app, doc, &Failure::Failed("no file".into()), scan);
     assert!(
-        app.docs.large().get(doc).is_none() && !app.docs.large().saving(),
+        !app.docs.large_kept(doc) && !app.docs.large_saving(),
         "it closes"
     );
     assert!(!flash(&app).contains("dropped"), "{}", flash(&app));
@@ -814,7 +810,7 @@ fn a_left_document_whose_scan_fails_after_its_save_closes() {
 fn a_left_document_whose_file_keeps_changing_after_its_save_closes() {
     let text = text(20_000);
     let mut app = writing(&text);
-    let doc = app.docs.large_view().expect("the view").doc();
+    let doc = app.docs.large_doc().expect("the view");
     typed(&mut app, "a");
     let (_, written) = save_of(
         &run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)),
@@ -825,7 +821,7 @@ fn a_left_document_whose_file_keeps_changing_after_its_save_closes() {
     let scan = asks(&step(&mut app, to_docs(written)));
     fail_scans(&mut app, doc, &Failure::Changed, scan);
     assert!(
-        app.docs.large().get(doc).is_none() && !app.docs.large().saving(),
+        !app.docs.large_kept(doc) && !app.docs.large_saving(),
         "it closes"
     );
     assert!(flash(&app).contains("dropped"), "{}", flash(&app));
@@ -839,7 +835,7 @@ fn a_left_document_whose_file_keeps_changing_after_its_save_closes() {
 fn a_document_left_after_its_scan_failed_closes() {
     let text = text(20_000);
     let mut app = writing(&text);
-    let doc = app.docs.large_view().expect("the view").doc();
+    let doc = app.docs.large_doc().expect("the view");
     typed(&mut app, "a");
     let (_, written) = save_of(
         &run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)),
@@ -849,12 +845,12 @@ fn a_document_left_after_its_scan_failed_closes() {
     typed(&mut app, "b");
     fail_scans(&mut app, doc, &Failure::Failed("no file".into()), scan);
     assert!(
-        app.docs.large().writing().unwrap().waits_for_scan() && !app.docs.large().saving(),
+        app.docs.large_waits_for_scan().unwrap() && !app.docs.large_saving(),
         "the draft waits for a scan that does not run"
     );
     open_other(&mut app);
     assert!(
-        app.docs.large().get(doc).is_none() && !app.docs.large().saving(),
+        !app.docs.large_kept(doc) && !app.docs.large_saving(),
         "it closes"
     );
     assert!(flash(&app).contains("dropped"), "{}", flash(&app));
@@ -867,7 +863,7 @@ fn a_document_left_after_its_scan_failed_closes() {
 fn a_quit_after_the_scan_of_a_save_failed_names_the_edits_and_does_not_wait() {
     let text = text(20_000);
     let mut app = writing(&text);
-    let doc = app.docs.large_view().expect("the view").doc();
+    let doc = app.docs.large_doc().expect("the view");
     typed(&mut app, "a");
     let (_, written) = save_of(
         &run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)),
@@ -877,7 +873,7 @@ fn a_quit_after_the_scan_of_a_save_failed_names_the_edits_and_does_not_wait() {
     typed(&mut app, "b");
     fail_scans(&mut app, doc, &Failure::Failed("no file".into()), scan);
     assert!(
-        !app.docs.large().saving() && cli::writes_done(&app),
+        !app.docs.large_saving() && cli::writes_done(&app),
         "the exit waits for no scan"
     );
     run(&mut app, conflict::quit);
@@ -906,7 +902,7 @@ fn a_quit_after_the_scan_of_a_save_failed_names_the_edits_and_does_not_wait() {
 fn a_quit_after_the_scan_of_a_save_failed_leaves_when_no_edit_is_lost() {
     let text = text(20_000);
     let mut app = writing(&text);
-    let doc = app.docs.large_view().expect("the view").doc();
+    let doc = app.docs.large_doc().expect("the view");
     typed(&mut app, "a");
     let (_, written) = save_of(
         &run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)),
@@ -925,7 +921,7 @@ fn a_quit_after_the_scan_of_a_save_failed_leaves_when_no_edit_is_lost() {
 fn a_scan_that_fails_after_the_quit_keeps_zendo_open_once() {
     let text = text(20_000);
     let mut app = writing(&text);
-    let doc = app.docs.large_view().expect("the view").doc();
+    let doc = app.docs.large_doc().expect("the view");
     typed(&mut app, "a");
     let (_, written) = save_of(
         &run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)),
@@ -954,7 +950,7 @@ fn a_scan_that_fails_after_the_quit_keeps_zendo_open_once() {
 fn a_warning_of_a_quit_ends_when_the_edits_are_safe_again() {
     let text = text(20_000);
     let mut app = writing(&text);
-    let doc = app.docs.large_view().expect("the view").doc();
+    let doc = app.docs.large_doc().expect("the view");
     typed(&mut app, "a");
     let (saved, written) = save_of(
         &run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)),

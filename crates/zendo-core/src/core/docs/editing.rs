@@ -57,30 +57,6 @@ impl Editing {
         }
     }
 
-    /// The note pane and the float: the unit tests of the pillar read the model.
-    #[cfg(test)]
-    pub(in crate::core::docs) fn writer(&self) -> &editor::Writer {
-        &self.writer
-    }
-
-    /// The delta and the visit that counts: the unit tests read them.
-    #[cfg(test)]
-    pub(in crate::core::docs) fn work(&self) -> &work::Work {
-        &self.work
-    }
-
-    /// The large documents (A6b draft): the unit tests read them.
-    #[cfg(test)]
-    pub(in crate::core::docs) fn large(&self) -> &large::LargeDocs {
-        &self.large
-    }
-
-    /// The read view of the large document that shows, if any: the unit tests read it.
-    #[cfg(test)]
-    pub(in crate::core::docs) fn large_shown(&self) -> Option<&large::View> {
-        self.large.shown()
-    }
-
     /// What the screen shows of the delta pane: the view of the work.
     pub(in crate::core::docs) fn work_view(&self) -> DeltaView {
         self.work.view()

@@ -63,6 +63,18 @@ impl Docs {
         self.editing.recaps_laid()
     }
 
+    /// The choices of the base of a worktree so far (WORK-16): the unit tests read them.
+    #[cfg(test)]
+    pub(in crate::core) fn base_moves(&self) -> u64 {
+        self.editing.base_moves()
+    }
+
+    /// The document of the visit that runs: the unit tests read it.
+    #[cfg(test)]
+    pub(in crate::core) fn visit_path(&self) -> Option<&Path> {
+        self.editing.visit_path()
+    }
+
     /// The key of the input and the rows of the last diff of the document `path` that came, which
     /// the delta pane shows; no rows: no change (VIEW-7).
     pub fn delta_diff(&self, path: &Path) -> Option<(u64, Option<usize>)> {

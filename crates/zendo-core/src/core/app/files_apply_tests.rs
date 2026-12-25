@@ -286,7 +286,7 @@ fn a_refused_move_goes_back() {
     let listed = listed(&mut app);
     assert!(listed.contains(&old) && !listed.contains(&new));
     assert_eq!(
-        app.docs.work().visit_path(),
+        app.docs.visit_path(),
         Some(old.as_path()),
         "the visit has the old name"
     );
