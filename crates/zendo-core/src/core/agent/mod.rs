@@ -14,6 +14,7 @@ pub(in crate::core::agent) mod chat_input;
 mod cmd;
 mod event;
 pub(in crate::core::agent) mod hold;
+mod image_said;
 pub(in crate::core::agent) mod images;
 mod input;
 pub(in crate::core::agent) mod jobs;
@@ -36,6 +37,7 @@ pub(in crate::core::agent) mod terms_io;
 pub(in crate::core::agent) mod titles;
 pub(in crate::core::agent) mod transcript;
 mod view;
+mod view_draw;
 mod view_msgs;
 mod view_reads;
 mod wrap;
@@ -87,6 +89,7 @@ pub use chat_input::{AT_ROWS, AtKey};
 pub use transcript::laid::{Laid, RowPlace, around, settles};
 pub(in crate::core) use transcript::lay::item_inked;
 pub use transcript::lay::{ItemInks, chat_doc};
+pub(in crate::core) use transcript::lay::{Known, after_rows};
 pub use transcript::{Frozen, Thread, Threads};
 
 // What the unit tests of the root build and read of the model of the threads and of the
@@ -106,9 +109,7 @@ pub(in crate::core) use transcript::update as transcript_update;
 /// the chips of a message and the rows of a question (VIEW-1, MODEL-7).
 pub mod lay {
     pub use super::transcript::lay::after::fill;
-    pub(in crate::core) use super::transcript::lay::after::{
-        down, queue, quiet_at, room_ends_at, said, session, spin, starting, status,
-    };
+    pub(in crate::core) use super::transcript::lay::after::{quiet_at, room_ends_at, spin};
     pub(in crate::core) use super::transcript::lay::chips::chip_inks;
     #[cfg(test)]
     pub(in crate::core) use super::transcript::lay::questions::rows as question_rows;
@@ -214,6 +215,14 @@ pub enum Msg {
     },
     /// The step under the cursor of the transcript in the thread `key` opens or closes (INTER-2).
     ToggleStep(String),
+    /// Lay the rows after the items of the thread `key`, `w` wide, from the facts of the root:
+    /// those of the chat pane (`pane`), else those of the session view that waits (MODEL-7).
+    LayAfter {
+        key: String,
+        w: usize,
+        facts: Box<agent::AfterFacts>,
+        pane: bool,
+    },
 }
 
 impl Agent {
@@ -316,6 +325,12 @@ impl Agent {
             Msg::SettleWindow { key, w, h } => out.extend(self.settle_window((key, w, h), at)),
             Msg::SettleTail { key, h } => out.extend(self.settle_tail((key, h), at)),
             Msg::ToggleStep(key) => self.toggle_step(key, at, out),
+            Msg::LayAfter {
+                key,
+                w,
+                facts,
+                pane,
+            } => self.lay_after((key, w, pane), facts, at, out),
         }
     }
 
@@ -328,54 +343,6 @@ impl Agent {
                 .into_iter()
                 .filter_map(lift::chat_said),
         );
-    }
-}
-
-impl Agent {
-    /// What the image names tell: the link asks the light model or a throwaway session of the
-    /// agent, where it sets the name model first (NAMES-12), and forgets the session; a name labels
-    /// the chip of the image in the chat input (CLAUDE-37 to CLAUDE-39).
-    fn image_said(&mut self, o: images::Out, at: At, out: &mut Vec<Out>) {
-        use crate::core::agent::images::{IMAGE_PROMPT, Out as Images};
-        use crate::core::shared::agent::{Attachment, Cmd};
-        let send = |cmd| Msg::Link(link::Msg::Send(cmd));
-        match o {
-            // With the naming off, nothing names an image (PROFILE-14).
-            Images::AskApi(_) if self.link.naming_off() => {}
-            Images::AskApi(path) => {
-                let question = link::Question::Image(path.clone());
-                self.route(
-                    Msg::Link(link::Msg::AskApi {
-                        question,
-                        prompt: IMAGE_PROMPT.into(),
-                        image: Some(path),
-                    }),
-                    at,
-                    out,
-                );
-            }
-            Images::Ask { key, path } => {
-                let attach = vec![Attachment::Image(path)];
-                self.route(
-                    Msg::Link(link::Msg::Throwaway {
-                        key,
-                        text: IMAGE_PROMPT.into(),
-                        attach,
-                    }),
-                    at,
-                    out,
-                );
-            }
-            Images::Forget(key) => self.route(send(Cmd::Forget { key }), at, out),
-            Images::Named { path, name } => {
-                self.chat_msg(ChatMsg::LabelImage { path, name }, at, out)
-            }
-        }
-    }
-
-    /// The key of the thread of slot `n` of the terminals: an agent session or a fork (FORK-20).
-    fn key_of_slot(&self, n: usize) -> String {
-        agent::key_of_id(self.cli.zendo_id(n))
     }
 }
 

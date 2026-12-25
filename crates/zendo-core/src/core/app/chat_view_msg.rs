@@ -1,8 +1,11 @@
 //! The messages of the view of the chat pane (COMP-1, COMP-4; PANES-46, PANES-50 to PANES-58).
 use super::ChatView;
-use crate::core::agent::Threads;
+use crate::core::agent::{Known, Threads, after_rows};
 use crate::core::app::{At, Refreeze};
+use crate::core::shared::agent::AfterFacts;
+use crate::core::shared::theme::Theme;
 use crate::text::ink::Row;
+use ratatui::text::Line;
 use std::ops::Range;
 use std::time::Instant;
 
@@ -34,6 +37,24 @@ pub enum Msg {
     },
     /// The same for the end of the thread in the session view that waits (HANDOFF-1).
     Tail(Vec<Row>),
+    /// Lay the rows after the items of the thread `key`, `w` wide, at `now`, from the facts of the
+    /// root and from what the group knows (`known`), with the names of their keys (MODEL-7,
+    /// KEYMAP-11).
+    LayAfter {
+        key: String,
+        w: usize,
+        facts: Box<AfterFacts>,
+        known: Known,
+        now: Instant,
+    },
+    /// The same for the end of the thread in the session view that waits (HANDOFF-1).
+    LayTail {
+        key: String,
+        w: usize,
+        facts: Box<AfterFacts>,
+        known: Known,
+        now: Instant,
+    },
     /// An event of the agent comes: the cursor keeps the places of its rows, which the event can
     /// move, unless they are frozen (PANES-51).
     Keep,
@@ -172,6 +193,7 @@ impl ChatView {
             }
             Msg::After { rows, names } => (self.live.after, self.live.names) = (rows, names),
             Msg::Tail(rows) => self.tail = rows,
+            Msg::LayAfter { .. } | Msg::LayTail { .. } => self.lay(msg, threads),
             Msg::Keep => {
                 if !self.freeze.holds() {
                     self.keep_places(threads);
@@ -198,6 +220,30 @@ impl ChatView {
             other => return self.cursor(other, threads),
         }
         vec![]
+    }
+
+    /// The rows after the items, which the view lays from the facts of the root (MODEL-7).
+    fn lay(&mut self, msg: Msg, threads: &Threads) {
+        match msg {
+            Msg::LayAfter {
+                key,
+                w,
+                facts,
+                known,
+                now,
+            } => {
+                (self.live.after, self.live.names) =
+                    after_rows(threads.get(&key), &facts, (w, now, true), known);
+            }
+            Msg::LayTail {
+                key,
+                w,
+                facts,
+                known,
+                now,
+            } => self.tail = after_rows(threads.get(&key), &facts, (w, now, false), known).0,
+            _ => {}
+        }
     }
 
     /// The messages of the cursor of the transcript, over the rows of the last fit.
@@ -239,5 +285,24 @@ impl ChatView {
             _ => {}
         }
         vec![]
+    }
+}
+
+impl ChatView {
+    /// The rows after the items of the thread `key` of `threads`, `w` wide, laid from the facts of
+    /// the root and from what the group knows as `LayAfter` and `LayTail` lay them, in the colors
+    /// of `t` with their places filled at `now`: those of the chat pane (`pane`), else those of the
+    /// session view that waits (MODEL-7, VIEW-8, KEYMAP-11).
+    pub fn after_lines(
+        threads: &Threads,
+        (key, w, pane): (&str, usize, bool),
+        (facts, known): (&AfterFacts, Known),
+        (t, now): (&Theme, At),
+    ) -> Vec<Line<'static>> {
+        let (rows, names) = after_rows(threads.get(key), facts, (w, now.instant, pane), known);
+        super::Shown::lines(&rows, Some(now))
+            .named(&names)
+            .window(0..rows.len(), |row| row.line(t))
+            .lines
     }
 }

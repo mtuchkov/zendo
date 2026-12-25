@@ -148,7 +148,7 @@ pub(in crate::core) fn room_ends_at(th: &Thread, now: Instant) -> Option<Instant
 /// `thinking`, the time of the turn, and the time since the last news when it is long (ACT-1,
 /// ACT-2). Once the turn is quiet, a long step gives way: the line stays one row, and the time
 /// since the last news shows whole (S81-62). The wake `quiet` lays it again then.
-pub(in crate::core) fn status(th: &Thread, w: usize, now: Instant) -> Option<Row> {
+pub(in crate::core::agent) fn status(th: &Thread, w: usize, now: Instant) -> Option<Row> {
     let start = th.busy?;
     let step = if th.asking().is_some() {
         "waits for your answer".to_string()
@@ -223,7 +223,7 @@ fn step_label(u: &ToolUse) -> String {
 }
 
 /// The questions that wait for the end of the turn, at the width `w` (CLAUDE-66).
-pub(in crate::core) fn queue(th: &Thread, w: usize) -> Vec<Row> {
+pub(in crate::core::agent) fn queue(th: &Thread, w: usize) -> Vec<Row> {
     let dim = Ink::of(Hue::Dim);
     th.queue
         .iter()
@@ -263,7 +263,7 @@ fn with_labels(text: &str) -> String {
 /// The state of a Claude Code session: what it does, with a spinner while it works that turns
 /// since `born` (zendo started), and the key of the action `key` that shows it, whose name the
 /// draw fills from the keymap (SESSIONS-20, KEYMAP-11).
-pub(in crate::core) fn session(
+pub(in crate::core::agent) fn session(
     cli: &str,
     state: crate_session::State,
     born: Option<Instant>,
@@ -294,7 +294,7 @@ pub(in crate::core) fn session(
 }
 
 /// Lines of dim text, each wrapped at the width `w`: what the chat says with no item.
-pub(in crate::core) fn said(lines: &[String], w: usize) -> Vec<Row> {
+pub(in crate::core::agent) fn said(lines: &[String], w: usize) -> Vec<Row> {
     lines
         .iter()
         .flat_map(|s| markdown::wrap_rows(vec![piece(s.clone(), Ink::of(Hue::Dim))], w, "", ""))
@@ -302,7 +302,7 @@ pub(in crate::core) fn said(lines: &[String], w: usize) -> Vec<Row> {
 }
 
 /// The agent is down for the reason `why`, at the width `w`.
-pub(in crate::core) fn down(why: &str, w: usize) -> Vec<Row> {
+pub(in crate::core::agent) fn down(why: &str, w: usize) -> Vec<Row> {
     let text = format!(
         "{why}. Run `zendo doctor` in a terminal to see why, then ask again. Log: .zendo/agent.log"
     );
@@ -311,7 +311,7 @@ pub(in crate::core) fn down(why: &str, w: usize) -> Vec<Row> {
 
 /// The agent `name` starts, with a spinner that turns since the last key in the text; with no key,
 /// one that has turned for ever.
-pub(in crate::core) fn starting(name: &str, since: Option<Instant>) -> Row {
+pub(in crate::core::agent) fn starting(name: &str, since: Option<Instant>) -> Row {
     row_of(vec![
         Part::Text(piece(format!("starting {name} "), Ink::default())),
         spinner(since, Duration::MAX, Ink::default()),

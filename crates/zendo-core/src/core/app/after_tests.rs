@@ -1,63 +1,28 @@
-//! The rows after the items of the thread of the chat with no theme: the places of the spinners
-//! and of the key that the draw fills (VIEW-8, KEYMAP-11, SESSIONS-20).
-use super::{App, Pass, Row, thread_after, transcript_after};
-use crate::core::agent::TermNews;
+//! The facts of the root for the rows after the items of the thread of the chat, from which the
+//! agent group lays them: the name of Claude Code, the key that shows its session and the last
+//! edit (VIEW-8, KEYMAP-11, SESSIONS-20).
+use super::{App, Pass, facts};
 use crate::core::app::new::tests;
 use crate::core::app::{At, Msg, events, files_apply, step};
 use crate::core::docs::editor;
-use crate::core::shared::session;
-use crate::core::shared::session::{Fact, State};
 use crate::core::{agent, docs};
 use crate::keys;
 use crate::keys::{KeyConfig, Pane};
-use crate::text::ink::Place;
 use std::time::Duration;
 
-/// The app of a test with a Claude Code session in the state `state`.
-fn with_session(state: State) -> App {
-    let mut app = tests::app();
-    let fact = Fact {
-        state,
-        pid: Some(1),
-        busy: false,
-        pending: None,
-        result: None,
-    };
-    let news = session::News {
-        facts: vec![Some(fact)],
-        ..Default::default()
-    };
-    app.agent
-        .update(agent::Msg::from(TermNews::Terms(Box::new(news))), app.now);
-    app
-}
-
-/// The row of the Claude Code session after the items.
-fn session_row_of(app: &App) -> Row {
-    thread_after(app, Pass::Front, 90)
-        .into_iter()
-        .find(|r| r.text.starts_with("the command line"))
-        .expect("the row of the session")
-}
-
-// VIEW-8, SESSIONS-20 (review W54X-3): the spinner of a Claude Code session that works turns since
-// zendo started: its row holds the place of a spinner from that time.
+// SESSIONS-20, VIEW-8 (review W54X-3): the row of the Claude Code session of the chat names it as
+// the profile does, for the terminal of the agent session of the chat.
 #[test]
-fn the_spinner_of_the_session_turns_since_zendo_started() {
-    let app = with_session(State::Works);
-    let born = app.agent.born().expect("the start of zendo");
-    let row = session_row_of(&app);
-    assert!(
-        row.places.iter().any(|(_, p)| *p == Place::Spin(born)),
-        "{} {:?}",
-        row.text,
-        row.places
-    );
+fn the_facts_name_claude_code_for_the_session_of_the_chat() {
+    let app: App = tests::app();
+    let f = facts(&app, Pass::Front);
+    assert_eq!((f.cli.as_str(), f.slot), ("the command line", 0));
 }
 
-// VIEW-8 (review W54X-3): while the agent starts, its spinner turns since the last key in the text.
+// VIEW-8 (review W54X-3): while the agent starts, its spinner turns since the last key in the text:
+// the facts hold the time of the last edit and the name of the agent, with no path and no version.
 #[test]
-fn the_spinner_of_the_start_of_the_agent_turns_since_the_last_edit() {
+fn the_facts_hold_the_last_edit_and_the_name_of_the_agent() {
     let mut app = tests::app();
     let edit = app.now.instant + Duration::from_secs(7);
     let start = agent::Msg::start_agent(
@@ -75,37 +40,27 @@ fn the_spinner_of_the_start_of_the_agent_turns_since_the_last_edit() {
     step::update(&mut app, Msg::Tick, at);
     let touch = docs::Msg::Editor(editor::Msg::Touch);
     step::run(&mut app, |a, c| files_apply::docs_msg(a, c, touch));
-    let rows = transcript_after(&app, Pass::Front, 90);
-    let row = rows.last().expect("a row after the items");
-    assert!(row.text.starts_with("starting "), "{}", row.text);
+    app.cfg.agent = "npx @zed-industries/claude-code-acp@1.2".into();
+    let f = facts(&app, Pass::Front);
     assert_eq!(
-        row.places.iter().map(|(_, p)| *p).collect::<Vec<_>>(),
-        [Place::Spin(edit)]
+        (f.last_edit, f.agent.as_str()),
+        (Some(edit), "claude-code-acp")
     );
 }
 
-// SESSIONS-20, KEYMAP-11 (review W54X-2): the row of the session names the key that shows it only
-// when the keymap has a key for `handoff`.
+// SESSIONS-20, KEYMAP-11 (review W54X-2): the facts name the key that shows the session only when
+// the keymap has a key for `handoff`.
 #[test]
-fn the_row_of_the_session_names_no_key_that_the_keymap_lacks() {
-    let mut app = with_session(State::Idle);
-    assert!(
-        session_row_of(&app)
-            .places
-            .iter()
-            .any(|(_, p)| *p == Place::Key("handoff")),
-        "the default keymap has a key"
-    );
+fn the_facts_name_no_key_that_the_keymap_lacks() {
+    let mut app = tests::app();
+    let key = facts(&app, Pass::Front).handoff_key;
+    assert!(key.is_some(), "the default keymap has a key");
+    assert_eq!(key, app.keys.key(Pane::Chat, "handoff"));
     let cfg: KeyConfig = toml::from_str("[chat]\nhandoff = []\n").expect("toml");
     app.keys = keys::Keymap::new(None, &cfg).0;
     assert_eq!(
-        app.keys.key(Pane::Chat, "handoff"),
+        facts(&app, Pass::Front).handoff_key,
         None,
         "no key for handoff"
-    );
-    let row = session_row_of(&app);
-    assert_eq!(
-        (row.text.as_str(), row.places.len()),
-        ("the command line is idle", 0)
     );
 }

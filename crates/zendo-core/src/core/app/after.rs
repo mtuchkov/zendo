@@ -1,75 +1,23 @@
-//! The rows after the items of the thread of the chat with no theme (MODEL-7): those of the thread,
-//! the state of its Claude Code session, and what the link to the agent tells. The fit lays them
-//! and the model of the chat view holds them; the view colors them and fills their places at the
-//! draw (VIEW-1, VIEW-8, KEYMAP-11).
+//! The facts of the root for the rows after the items of the thread of the chat (MODEL-7): what
+//! the chat says with no item, the names of Claude Code and of the agent, the key that shows the
+//! session, and the last edit. The agent group lays the rows from them with its threads, its link
+//! and its terminals; the view colors them and fills their places at the draw (VIEW-1, VIEW-8,
+//! KEYMAP-11).
 use super::{ALL_KEY, App, Pass, SESSIONS, info};
-use crate::core::agent::lay;
+use crate::core::shared::agent::AfterFacts;
 use crate::keys::Pane;
-use crate::text::ink;
-use crate::text::ink::Row;
 
-/// The rows after the items of the thread of the chat at the width `w`: the status of the turn,
-/// the queue and the state of the Claude Code session; with no item and no turn, what the chat
-/// does.
-pub(in crate::core) fn thread_after(app: &App, pass: Pass, w: usize) -> Vec<Row> {
-    let key = info::key(app);
-    let mut out: Vec<Row> = match app
-        .agent
-        .threads()
-        .get(&key)
-        .filter(|th| !th.items.is_empty() || th.busy.is_some())
-    {
-        Some(th) => lay::status(th, w, app.now.instant)
-            .into_iter()
-            .chain(lay::queue(th, w))
-            .collect(),
-        None => lay::said(&empty_thread(app, &info::scope(app, pass)), w),
-    };
-    out.extend(session_row(app));
-    out
-}
-
-/// The same in the chat pane, with what the link to the agent tells: why it is down, or that it
-/// starts.
-pub(in crate::core) fn transcript_after(app: &App, pass: Pass, w: usize) -> Vec<Row> {
-    let mut rows = thread_after(app, pass, w);
-    if let Some(down) = app.agent.agent_down() {
-        rows.extend(lay::down(&down, w));
-    } else if app.agent.agent_starts() {
-        rows.push(lay::starting(
-            &short_agent(&app.cfg.agent),
-            app.docs.last_edit_in(pass),
-        ));
+/// The facts of the root for the rows after the items of the thread of the chat in the pass
+/// `pass`: the scope of the thread and the last edit are of that pass.
+pub(in crate::core) fn facts(app: &App, pass: Pass) -> AfterFacts {
+    AfterFacts {
+        empty: empty_thread(app, &info::scope(app, pass)).into(),
+        cli: info::names(app).cli,
+        slot: app.state.session.min(SESSIONS - 1),
+        handoff_key: app.keys.key(Pane::Chat, "handoff"),
+        agent: short_agent(&app.cfg.agent),
+        last_edit: app.docs.last_edit_in(pass),
     }
-    rows
-}
-
-/// The names in the keymap of the keys of the places of `rows`, for the steps of `update` that read
-/// the text of the rows (KEYMAP-11).
-pub(in crate::core) fn key_names(app: &App, rows: &[Row]) -> Vec<(&'static str, String)> {
-    let actions =
-        rows.iter()
-            .flat_map(|row| row.places.iter())
-            .filter_map(|(_, place)| match place {
-                ink::Place::Key(action) => Some(*action),
-                _ => None,
-            });
-    actions
-        .filter_map(|action| app.keys.key(Pane::Chat, action).map(|name| (action, name)))
-        .collect()
-}
-
-/// The state of the Claude Code session of the agent session in the chat (SESSIONS-20), with the
-/// key that shows it when the keymap has one.
-fn session_row(app: &App) -> Option<Row> {
-    let state = app.agent.slot_state(app.state.session.min(SESSIONS - 1))?;
-    let key = app.keys.key(Pane::Chat, "handoff").map(|_| "handoff");
-    Some(lay::session(
-        &info::names(app).cli,
-        state,
-        app.agent.born(),
-        key,
-    ))
 }
 
 /// What the chat says before the first question about the scope `key`.

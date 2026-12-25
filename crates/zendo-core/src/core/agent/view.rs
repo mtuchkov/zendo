@@ -49,3 +49,7 @@ pub(super) fn before_event(view: &mut ChatView, threads: &Threads, msg: &Transcr
         view.update(ViewMsg::Replayed(key.clone()), threads);
     }
 }
+
+#[cfg(test)]
+#[path = "view_tests.rs"]
+mod tests;

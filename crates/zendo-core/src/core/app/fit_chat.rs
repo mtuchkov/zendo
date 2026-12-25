@@ -4,7 +4,6 @@
 //! freezes its rows while it has the keys. The session view that waits for a turn shows the end of
 //! the same thread at its own width (HANDOFF-1).
 use super::{App, Focus, Pass};
-use crate::core::app::ViewMsg;
 use crate::core::app::{after, info};
 use crate::core::ui::{ScreenLayout, cli};
 use crate::core::{agent, ui};
@@ -67,19 +66,14 @@ pub(super) fn fit_chat(app: &mut App, pass: Pass, lay: &ScreenLayout) {
     }
 }
 
-/// The rows after the items of the thread that `shows` shows are laid with no theme, at its width
-/// (MODEL-7): the model of the view holds them, and the draw fills their places (VIEW-8).
+/// The rows after the items of the thread that `shows` shows are laid by the group from the facts
+/// of the root, with no theme, at its width (MODEL-7): the model of the view holds them, and the
+/// draw fills their places (VIEW-8).
 fn lay_after(app: &mut App, pass: Pass, shows: Shows) {
+    let (key, facts) = (info::key(app), after::facts(app, pass));
     match shows {
-        Shows::Pane { width, .. } => {
-            let rows = after::transcript_after(app, pass, width);
-            let names = after::key_names(app, &rows);
-            view(app, agent::Msg::View(ViewMsg::After { rows, names }));
-        }
-        Shows::Tail { width, .. } => view(
-            app,
-            agent::Msg::View(ViewMsg::Tail(after::thread_after(app, pass, width))),
-        ),
+        Shows::Pane { width, .. } => view(app, agent::Msg::lay_after(key, width, facts)),
+        Shows::Tail { width, .. } => view(app, agent::Msg::lay_tail(key, width, facts)),
     }
 }
 

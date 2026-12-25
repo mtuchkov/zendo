@@ -2,8 +2,10 @@
 //! names no message of the view (COMP-5, step S6). Each one is written by hand: the graph of the
 //! app sees a function as an item, not one that a macro writes.
 use super::Msg;
+use super::transcript::lay::Known;
 use crate::core::app::ViewMsg;
 use crate::core::shared::At;
+use crate::core::shared::agent::AfterFacts;
 use std::time::Instant;
 
 /// The view of the chat pane (PANES-14 to PANES-66).
@@ -129,6 +131,54 @@ impl Msg {
             hold,
             now,
         })
+    }
+
+    /// The rows after the items of the thread `key` of the chat pane at the width `w`: the group
+    /// lays them from the facts of the root (MODEL-7).
+    pub fn lay_after(key: String, w: usize, facts: AfterFacts) -> Msg {
+        Msg::LayAfter {
+            key,
+            w,
+            facts: Box::new(facts),
+            pane: true,
+        }
+    }
+
+    /// The rows after the items of the thread `key`, `w` wide, laid by the view from the facts of
+    /// the root and from what the group knows (`known`) at `now`: those of the chat pane (`pane`),
+    /// else those of the session view that waits (MODEL-7, HANDOFF-1).
+    pub(super) fn view_lay(
+        (key, w, pane): (String, usize, bool),
+        facts: Box<AfterFacts>,
+        known: Known,
+        now: Instant,
+    ) -> Msg {
+        Msg::View(match pane {
+            true => ViewMsg::LayAfter {
+                key,
+                w,
+                facts,
+                known,
+                now,
+            },
+            false => ViewMsg::LayTail {
+                key,
+                w,
+                facts,
+                known,
+                now,
+            },
+        })
+    }
+
+    /// The same for the end of the thread `key` in the session view that waits (HANDOFF-1).
+    pub fn lay_tail(key: String, w: usize, facts: AfterFacts) -> Msg {
+        Msg::LayAfter {
+            key,
+            w,
+            facts: Box::new(facts),
+            pane: false,
+        }
     }
 }
 

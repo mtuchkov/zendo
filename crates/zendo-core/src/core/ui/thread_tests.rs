@@ -11,7 +11,7 @@ use crate::core::agent::lay::{shown_time, tool_rows};
 use crate::core::agent::transcript_update;
 use crate::core::app::new::tests::agent_in;
 use crate::core::app::query;
-use crate::core::app::{At, Outgoing, Rows, Shown, ToolUse, ViewMsg, after, events, info, step};
+use crate::core::app::{At, Outgoing, Rows, Shown, ToolUse, after, events, info, step};
 use crate::core::docs::editor;
 use crate::core::shared::agent as crate_agent;
 use crate::core::shared::agent::ToolState;
@@ -135,9 +135,12 @@ pub(super) fn model_rows(app: &mut App, t: &Theme, w: usize, now: At) -> Rows {
         },
         now,
     );
-    let th = &query::agent(app).threads()[&k];
-    let after = after::thread_after(app, editor::Pass::Front, w);
-    let rows = Shown::new(th.laid(), &th.items, &after, Some(now)).keyed(&app.keys);
+    let facts = after::facts(app, editor::Pass::Front);
+    agent_in(app).update(core_agent::Msg::lay_tail(k.clone(), w, facts), now);
+    let rows = query::agent(app)
+        .view()
+        .tail(&k, query::agent(app).threads(), now)
+        .keyed(&app.keys);
     let decor = decor_of(&rows);
     let rows = rows.lit(&decor);
     rows.window(0..rows.len(), |row| row.line(t))
@@ -389,8 +392,8 @@ fn the_tail_is_the_end_of_the_rows() {
     let t = theme();
     let all = model_rows(&mut app, &t, 70, at).lines;
     assert_eq!(all, reference(&app, &t, 70, at).lines);
-    let tail = after::thread_after(&app, editor::Pass::Front, 70);
-    agent_in(&mut app).update(core_agent::Msg::View(ViewMsg::Tail(tail)), at);
+    let facts = after::facts(&app, editor::Pass::Front);
+    agent_in(&mut app).update(core_agent::Msg::lay_tail(k.clone(), 70, facts), at);
     let th = &query::agent(&app).threads()[&k];
     let decor = decor_of(&Shown::new(th.laid(), &th.items, &[], None));
     for n in [0, 1, 2, 3, 5, 13, 48, 200, all.len(), all.len() + 9] {

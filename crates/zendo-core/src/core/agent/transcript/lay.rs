@@ -1,6 +1,9 @@
 //! The rows of the items of a chat thread with no theme (MODEL-7): the layout of a message, of a
 //! run of tools and of a question reads no theme and no clock. The view gives the rows their
 //! colors and the time of a run.
+use super::Thread;
+use crate::core::shared::agent::AfterFacts;
+use crate::core::shared::session::State;
 use crate::core::shared::{Item, Items};
 use crate::core::ui;
 use crate::text::decor::{Code, Lit};
@@ -8,6 +11,7 @@ use crate::text::ink::{Hue, Ink, Piece, Row, piece, width_of};
 use crate::text::{markdown, shell};
 use chips::{chip_inks, chip_places, message_pieces};
 use std::borrow::Cow;
+use std::time::Instant;
 
 /// The shell blocks of a thread: their first row, the row after them, their command.
 pub(in crate::core) type Blocks = Vec<(usize, usize, String)>;
@@ -191,6 +195,42 @@ pub(in crate::core) fn agent_laid(s: &str, w: usize) -> (Vec<Row>, Blocks, Code)
 pub(in crate::core) fn count_rows(it: &Item, w: usize) -> Option<usize> {
     let Item::Agent(s) = it else { return None };
     Some(markdown::count_rows(&markdown::plain(s.trim_end()), w))
+}
+
+/// What the agent group knows for the rows after the items of a thread: why its link is down, that
+/// the agent starts, and the state of the Claude Code session with the time when zendo started.
+pub(in crate::core) type Known = (Option<String>, bool, Option<State>, Option<Instant>);
+
+/// The rows after the items of the thread `th` at the width `w`, from the facts of the root and
+/// from what the group knows: the status of the turn and the queue, or, with no item and no turn,
+/// what the chat says; the state of the Claude Code session; and in the chat pane (`pane`), why the
+/// link is down or that the agent starts. With them, the names of the keys of their places
+/// (MODEL-7, KEYMAP-11, SESSIONS-20).
+pub(in crate::core) fn after_rows(
+    th: Option<&Thread>,
+    facts: &AfterFacts,
+    (w, now, pane): (usize, Instant, bool),
+    (down, starts, state, born): Known,
+) -> (Vec<Row>, Vec<(&'static str, String)>) {
+    let mut rows: Vec<Row> = match th.filter(|th| !th.items.is_empty() || th.busy.is_some()) {
+        Some(th) => after::status(th, w, now)
+            .into_iter()
+            .chain(after::queue(th, w))
+            .collect(),
+        None => after::said(&facts.empty, w),
+    };
+    let key = facts.handoff_key.as_ref().map(|_| "handoff");
+    rows.extend(state.map(|state| after::session(&facts.cli, state, born, key)));
+    match down {
+        Some(why) if pane => rows.extend(after::down(&why, w)),
+        None if pane && starts => rows.push(after::starting(&facts.agent, facts.last_edit)),
+        _ => {}
+    }
+    let names = facts.handoff_key.clone().filter(|_| state.is_some());
+    (
+        rows,
+        names.map(|name| ("handoff", name)).into_iter().collect(),
+    )
 }
 
 #[path = "lay_after.rs"]
