@@ -4,12 +4,12 @@ Working notes of steps S1 and S2 of the plan of real boundaries (#177), traced f
 `boundaries/base` on 2026-12-23. Not authoritative: the owners, the proposed requirements and the
 open points are in `docs/zendo/internals/seams.md`.
 
-**The rule after the pilot (S4, 2026-12-24, option 1).** The owner of the data decides; the root only
-passes messages on. A seam module of `src/core/seams/` exists only where one decision needs the
-data of two pillars: seam 1 (`say`, the prompt). Seams 2 to 7 have none: step S5 found that no
-decision of seam 7 reads the data of two pillars. In the step tables, "Owner" names the pillar that decides after the moves;
-"seam" stays only in seams 1 and 7. The seam module notes of seams 1 and 7 become the module
-documentation of `src/core/seams/` in step S5.
+**The rule after the pilot (S4, 2026-12-24, option 1), as S5 round 2 states it.** The owner of the
+data decides; the root only passes messages on. The core has no module of `seams/`: where one
+decision needs the data of two pillars, the nearest common parent, the root, decides (COMP-3), as
+the prompt of a question of seam 1 (`app/chat_prompt.rs::prompt_text`). Auto-approved for the
+final review of the user (2026-12-24). In the step tables, "Owner" names the pillar that decides
+after the moves, or "root" for a decision of two pillars.
 
 Paths are under `src/core/`; `rt/` is `src/runtime/`. "Root" is `app/`. "Decides today" names the
 folder whose code makes the choice now; "Owner" is the owner after the rule of S4 above. The flow tests of part 1,
@@ -27,12 +27,12 @@ and the `WriteAct::Say` arm of `app/write.rs` call `app/say.rs::start_say`.
 
 | # | Step | Code | Decides today | Owner | Requirements |
 | - | ---- | ---- | ------------- | ----- | ------------ |
-| 1 | Take the mark, the selection and the lines, in read or write mode | `app/say.rs::start_say` (`if docs.writing()`) | root | docs | NOTE-25, NOTE-26 |
-| 2 | Build the context: the text around the mark; the words of code or of a document | `app/say.rs::say_context`, `cursor_place`, `default_question` | root | docs | NOTE-25, NOTE-26, NOTE-33, NOTE-44 |
+| 1 | Take the mark, the selection and the lines, in read or write mode | `app/say.rs::start_say` gives the facts of the screen; `docs::Msg::Say`, `docs/say.rs` (S5) | docs | docs | NOTE-25, NOTE-26 |
+| 2 | Build the context: the text around the mark; the words of code or of a document | `docs/say_text.rs::say_context`, `cursor_place`, `default_question` (S5); `docs::Out::Say` | docs | docs | NOTE-25, NOTE-26, NOTE-33, NOTE-44 |
 | 3 | Open the chat and start the agent; read mode stays, and the float keeps the keys | `app/chat.rs::open_panel`, `editor::Msg::Behind` (`Out::KeepsKeys`) | agent; docs (S5) | agent; docs | CLAUDE-26, FLOAT-3, FLOAT-10 |
 | 4 | Set the mark of say it here with the key of the thread | `docs::Msg::Editor(StartSay)`, `docs/editor/writer.rs::start_say` | root picks the key | docs, with the key of the agent in the message | NOTE-25 |
 | 5 | Put the context as a chip into the input | `ComposerMsg::AddChip` | root passes | agent | NOTE-25, NOTE-26, CLAUDE-59 |
-| 6 | Save a note with unsaved text, then build the prompt: rules, `Note file:`, the context | `app/chat.rs::send_input`, `app/chat_asks.rs::ask_question`, `app/chat.rs::saved_for_question`, `app/chat_prompt.rs::prompt_text` | root | docs saves; seam builds the prompt | COMMAND-7, TOOLS-3, TOOLS-16, HISTORY-10 |
+| 6 | Save a note with unsaved text, then build the prompt: rules, `Note file:`, the context | `app/chat.rs::send_input`, `app/chat_asks.rs::ask_question`, `app/chat.rs::saved_for_question`, `app/chat_prompt.rs::prompt_text` | root | docs saves; root builds the prompt (two pillars) | COMMAND-7, TOOLS-3, TOOLS-16, HISTORY-10 |
 | 7 | Queue the question while the thread is busy, else send it | `agent/transcript.rs` (`Msg::Ask`, `Out::Dispatch`) | agent | agent | CLAUDE-66 |
 | 8 | Send in the thread or in a fork | `app/events_said.rs::threads_said`, `app/chat_asks.rs::dispatch`, `send_now`, `agent/lift.rs` (`Cmd::Prompt`) | root | agent | none |
 | 9 | Hold the prompt until the write of the note ends; send it over ACP | `rt/platform/executor.rs`, `rt/agent/agent_gate.rs`, `src/agent/mod.rs::apply` | runtime | runtime | COMMAND-7, WRITE-11 |
@@ -69,11 +69,12 @@ and the `WriteAct::Say` arm of `app/write.rs` call `app/say.rs::start_say`.
 
 ### Owners
 
-- **docs**: the place, the selection and the context text (steps 1, 2), as a fact of the document;
-  the save before the question.
+- **docs**: the place, the selection and the context text (steps 1, 2), with the lines and the key
+  of the rows that the screen shows as facts (S5: `docs::Msg::Say`, `Out::Say`); the save before
+  the question.
 - **agent**: the chat, the queue, fresh thread or fork (steps 3, 5, 7, 8).
-- **seam `say`** (a seam module: one text from the data of two pillars): the prompt from the note in
-  front and its context (docs) and the input, the rules and the thread of the agent (step 6).
+- **root** (one text from the data of two pillars, COMP-3): the prompt from the note in front and
+  its context (docs) and the input, the rules and the thread of the agent (step 6).
 - **docs** also: the start and the end of the mark (steps 4, 11); the agent tells the key and the
   end of the turn as messages. The end shall follow the turn of the question, not the thread: the
   proposed revision of NOTE-27 in `seams.md`.
@@ -189,7 +190,7 @@ mode, `app/files.rs::finish_write` calls `app/work_meta.rs::ask_for_meta`. Title
 
 | Job | Steps (code) | Decisions in the root today | Owner | Requirements |
 | --- | ------------ | --------------------------- | ----- | ------------ |
-| Review | `agent/reviews.rs::update` → `app/work_review.rs::review_now` (offline; `editor::Msg::SaveDirty`) → `start_review` (`docs::Msg::Text`, then `jobs::Msg::Review`: the job and the numbered prompt) → `reviews::Done`; `app/fit.rs::fit_screen` drops an old review | offline (S5 moved the save to the editor, the body to a message of docs, the job and the prompt to the jobs) | agent: chord, queue, start, prompt; docs: save, body | WORK-4, WORK-10 |
+| Review | `agent/reviews.rs::update` → `app/work_review.rs::review_now` (offline; `editor::Msg::SaveDirty`) → `start_review` (`docs::Msg::Review`: docs starts it only with a text, `Out::Review`; then `jobs::Msg::Review`: the job and the numbered prompt) → `reviews::Done`; `app/fit.rs::fit_screen` drops an old review | offline (S5 moved the save to the editor, the start with the text to docs, the job and the prompt to the jobs) | agent: chord, queue, start, prompt; docs: save, body | WORK-4, WORK-10 |
 | Recap | `agent/recaps.rs::update` → `app/work.rs::ask_counted_visit` → `docs/work.rs` → `app/work_recap.rs::recap_auto_of`; `Cmd::Jobs(Recaps)` in `rt/docs/perform_docs.rs::jobs` → `app/work_recap.rs::start_recap`, `keep_recap` | the candidates, keep | docs: candidates, keep; agent: start | WORK-13, WORK-18, WORK-20 |
 | Meta | `app/work_meta.rs::ask_for_meta`, `meta_needs` → `agent/meta.rs` queue → `ask_meta` → `meta_done` → `meta_write` → `app/files.rs::change_doc` | needs, the text of now | docs: needs, `with_meta`, write; agent: start | NOTE-22, NOTE-23, WRITE-3 |
 | Float title | `agent/titles.rs` → `app/work_title.rs::send_title` (light model `link::Cmd::AskApi`, or a throwaway session `agent/asks.rs`) → `titled` (matches the float by `opened`) → `title_into_float`, `title_into_file`, `name_by_title` | quiet, the float, the rename | docs: `opened`, the rename; agent: start | FLOAT-18 to FLOAT-23, SPEC-7, NOTE-7 |
@@ -315,7 +316,7 @@ The help, the tips and the other overlays.
 | - | ---- | ---- | ------------ | ----- | ------------ |
 | 1 | The question goes up as heard | `agent/event.rs::event` (`Heard::Question`) | agent | agent | ACT-4 |
 | 2 | Put the question into the thread; call the attention | `app/events.rs::heard`, `app/questions.rs::on_question` | root passes | agent | ACT-4, ACT-11 |
-| 3 | Does the user see the session? The view, the slot, the full screen, the session, the focus | `app/attention.rs::calls`, `sees`, `sees_fork`, `turn_ended`, `fork_place`; `media/attention.rs` (`Msg::Fork { seen }`) | media, with facts | media, with what the user sees as facts of the agent and the screen | ATTN-1, ATTN-2, ATTN-11, ATTN-13 |
+| 3 | Does the user see the session? The view, the slot, the full screen, the session, the focus | `app/attention.rs::calls`, `shown`, `shown_fork`, `turn_ended`, `fork_place`; `media/attention.rs` (`Msg::Ended`, `Msg::Fork { seen }` with its own focus) | media, with facts | media, with what the screen shows as facts of the agent and the screen, and its own focus | ATTN-1, ATTN-2, ATTN-11, ATTN-13 |
 | 4 | Ring the bell | `app/sound.rs::sound_msg`, `media/attention.rs::update` (`SafeCmd::Ring`), `rt/platform/terminal_effects.rs::bytes` | media | media | ATTN-1, ATTN-12 |
 | 5 | End the blink | `app/attention.rs::attention_tick`, `looked`; `media/attention.rs` (`Msg::Seen`, `Msg::Forks`) | media, with facts | media | ATTN-4 |
 | 6 | Allow a permission at once; a closed side chat and a job answer no | `agent/event.rs::allow`, `closed_side_event`, `job_event` | agent | agent | ASK-1, ASIDE-2, ASIDE-4 |
@@ -368,9 +369,10 @@ The help, the tips and the other overlays.
 - **screen** (the ground): the stack of overlays and the way of a key (steps 9, 12, 14);
   `app/overlays.rs` moves into `screen`, and each pillar tells only whether it asks for its overlay.
 - **media** (the attention) also: the start and the end of a blink (steps 3, 5). Step S5 moved them
-  from the root: the root gives what the user sees, facts of the agent and of the screen
-  (`attention::looked`, `fork_place`), and the attention decides which blink starts or ends
-  (`Msg::Fork { seen }`, `Msg::Seen`, `Msg::Forks`).
+  from the root: the root gives what the screen shows, facts of the agent and of the screen
+  (`attention::looked`, `fork_place`), only when they changed or the attention asks to look again
+  (`LookAgain`: a blink started, the focus came back); the attention decides with its own focus
+  (`Msg::Ended`, `Msg::Fork { seen }`, `Msg::Seen`, `Msg::Forks`).
 
 ## Seam 6: a message or a fork moves work between sessions and worktrees
 
