@@ -1,11 +1,12 @@
 //! The background processes and the log of the agent in the group: a model and a message, and its
 //! model, its commands and its out-messages (COMP-4), with no other component.
 use super::{Agent, Cmd, Msg, Out, Said};
-use crate::core::agent::LogLines;
 use crate::core::agent::background_work::background::{Bg, Msg as BgMsg};
+use crate::core::agent::{LogLines, Scan};
 use crate::core::shared::procs::Proc;
 use crate::core::shared::{At, Item, LogFailure};
 use crate::core::times;
+use std::time::Duration;
 use zendo_test_support::testing;
 
 /// The failure of a line of the log file of the tests.
@@ -86,6 +87,21 @@ fn the_stop_and_the_lines_of_the_start_ask_the_runtime() {
     let outs = g.update(Msg::log_lines(lines.clone()), at);
     assert!(
         matches!(&outs[..], [Out::Ask(Cmd::Log(l))] if *l == lines),
+        "{outs:?}"
+    );
+}
+
+// COMP-6, BG-9: a stopped group that still runs 5 s after its stop gets the kill signal: the group
+// gives the runtime the stop with `force`, as the background processes asked.
+#[test]
+fn a_stop_that_does_not_end_asks_the_runtime_for_the_kill() {
+    let at = times::now();
+    let mut g = running(7, "s0", at);
+    g.update(Msg::stop_process(7), at);
+    let later = times::at(at.instant + Duration::from_secs(5));
+    let outs = g.update(Msg::from(Scan::scanned(1, Vec::new(), vec![7])), later);
+    assert!(
+        matches!(&outs[..], [Out::Ask(Cmd::Stop { pgid: 7, force: true, label })] if label == "job 7"),
         "{outs:?}"
     );
 }
