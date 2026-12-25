@@ -148,7 +148,7 @@ impl Work {
                     rel,
                     ticket,
                     root,
-                    rev: rev(self.base().commit(), chosen),
+                    rev: rev(super::view::commit_of(self.base()), chosen),
                 };
                 return replaced
                     .map(Out::Cancel)

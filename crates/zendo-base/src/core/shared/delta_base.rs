@@ -18,27 +18,6 @@ pub enum Base {
 }
 
 impl Base {
-    /// The base that the action `delta.base` switches to (WORK-6).
-    pub fn next(self) -> Self {
-        match self {
-            Self::Worktree => Self::LastVisit,
-            Self::LastVisit => Self::GitHead,
-            Self::GitHead => Self::Main,
-            Self::Main => Self::OriginMain,
-            Self::OriginMain => Self::Worktree,
-        }
-    }
-
-    /// The commit whose text the delta reads: git HEAD also stands in for a last visit that is
-    /// not saved yet.
-    pub fn commit(self) -> Self {
-        if self == Self::LastVisit {
-            Self::GitHead
-        } else {
-            self
-        }
-    }
-
     /// The short name of the base, for the button of the delta (WORK-15).
     pub fn name(self) -> &'static str {
         match self {

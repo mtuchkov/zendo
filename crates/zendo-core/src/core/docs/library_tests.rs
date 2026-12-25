@@ -1746,9 +1746,13 @@ fn a_large_file_of_megabytes_names_its_budget_in_mb() {
 // takes the part of the screen of a place that came after it.
 #[test]
 fn a_command_of_the_library_tells_its_ticket_and_its_lane() {
+    use crate::core::docs::Cmd as DocsCmd;
     use crate::core::docs::library::{Asked, Cmd};
     use crate::core::shared::{Visible, Wrap};
     let ticket = shared::Latest::<()>::default().start().0;
+    // The order and the lane of a command of the library, as the docs group tells them.
+    let in_order = |c: &Cmd| DocsCmd::Library(c.clone()).library_in_order();
+    let with_root = |c: &Cmd| DocsCmd::Library(c.clone()).with_root();
     let load = Cmd::LoadNotes {
         ticket,
         dir: "/r/docs".into(),
@@ -1756,7 +1760,7 @@ fn a_command_of_the_library_tells_its_ticket_and_its_lane() {
         open: None,
     };
     assert_eq!(
-        (load.ticket(), load.in_order(), load.with_root()),
+        (load.ticket(), in_order(&load), with_root(&load)),
         (Some((Asked::Notes, ticket)), true, false)
     );
     let marks = Cmd::HashFiles {
@@ -1765,7 +1769,7 @@ fn a_command_of_the_library_tells_its_ticket_and_its_lane() {
         known: Vec::new(),
     };
     assert_eq!(
-        (marks.ticket(), marks.in_order(), marks.with_root()),
+        (marks.ticket(), in_order(&marks), with_root(&marks)),
         (Some((Asked::Marks, ticket)), false, true)
     );
     let mut open = Cmd::OpenDocument {
@@ -1776,7 +1780,7 @@ fn a_command_of_the_library_tells_its_ticket_and_its_lane() {
         visible: Visible::default(),
     };
     assert_eq!(
-        (open.ticket(), open.in_order(), open.with_root()),
+        (open.ticket(), in_order(&open), with_root(&open)),
         (None, false, false)
     );
     let now = Visible {
@@ -1793,7 +1797,7 @@ fn a_command_of_the_library_tells_its_ticket_and_its_lane() {
     cmd::see_from(&mut open, path::Path::new("/r/a.md"), now);
     assert!(matches!(&open, Cmd::OpenDocument { visible, .. } if *visible == now));
     let look = Cmd::LookAtDisk(Look::default());
-    assert!(look.with_root() && !look.in_order() && look.ticket().is_none());
+    assert!(with_root(&look) && !in_order(&look) && look.ticket().is_none());
 }
 
 // DOC-9, DOC-12, FILES-19, S71-21: the library decides after an open: the open document shows

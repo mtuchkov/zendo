@@ -54,7 +54,7 @@ impl Cmd {
     /// base window and of the search of a link; the other ones go after them.
     pub fn with_root(&self) -> bool {
         match self {
-            Cmd::Library(cmd) => cmd.with_root(),
+            Cmd::Library(cmd) => library_with_root(cmd),
             Cmd::Conflicts(conflicts::Cmd::Explain { .. }) | Cmd::Base(_) | Cmd::Link(_) => true,
             cmd => cmd.structure_read(),
         }
@@ -82,7 +82,7 @@ impl Cmd {
     /// The order of a command of the library among the commands of its kind counts: a load of
     /// the documents (ADR 0009).
     pub fn library_in_order(&self) -> bool {
-        matches!(self, Cmd::Library(cmd) if cmd.in_order())
+        matches!(self, Cmd::Library(cmd) if library_in_order(cmd))
     }
 
     /// The task and the ticket of a command of a child that a cancel names (TICKET-6, TICKET-7):
@@ -132,6 +132,25 @@ impl Cmd {
     }
 }
 
+/// The command of the library goes with the commands of the root, in the order of the step, as the
+/// root sent it before the docs group; the other ones go after them.
+fn library_with_root(cmd: &library::Cmd) -> bool {
+    matches!(
+        cmd,
+        library::Cmd::ListFolders { .. }
+            | library::Cmd::LookAtDisk(_)
+            | library::Cmd::HashFiles { .. }
+            | library::Cmd::WorktreeDiff { .. }
+    )
+}
+
+/// The order of the command of the library among the commands of its kind counts: a load reads
+/// after the writes that were asked for before it; a walk of git or of a large repository must not
+/// hold a write (ADR 0009).
+fn library_in_order(cmd: &library::Cmd) -> bool {
+    matches!(cmd, library::Cmd::LoadNotes { .. })
+}
+
 /// The open of `path` shows the part `visible` of the screen: the place of the open came after its
 /// command (DOC-9).
 pub(in crate::core::docs) fn see_from(cmd: &mut library::Cmd, opening: &Path, now: Visible) {
@@ -141,3 +160,7 @@ pub(in crate::core::docs) fn see_from(cmd: &mut library::Cmd, opening: &Path, no
         *visible = now;
     }
 }
+
+#[cfg(test)]
+#[path = "cmd_tests.rs"]
+mod tests;

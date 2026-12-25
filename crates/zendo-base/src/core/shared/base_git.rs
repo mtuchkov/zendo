@@ -59,13 +59,6 @@ pub enum Found {
     Error(String),
 }
 
-impl Found {
-    /// The message for a name that is no branch (FILES-99).
-    pub fn no_branch(name: &str) -> String {
-        format!("{name} is not a branch")
-    }
-}
-
 impl Cmd {
     /// The answer of a command that failed with `error` before git told anything: the failure of
     /// its own kind, so that it takes the place of no other answer.

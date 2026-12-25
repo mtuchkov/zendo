@@ -55,25 +55,6 @@ pub enum Cmd {
 }
 
 impl Cmd {
-    /// The command goes with the commands of the root, in the order of the step, as the root sent
-    /// it before the docs group; the other ones go after them.
-    pub fn with_root(&self) -> bool {
-        matches!(
-            self,
-            Cmd::ListFolders { .. }
-                | Cmd::LookAtDisk(_)
-                | Cmd::HashFiles { .. }
-                | Cmd::WorktreeDiff { .. }
-        )
-    }
-
-    /// The order of the command among the commands of its kind counts: a load reads after the
-    /// writes that were asked for before it; a walk of git or of a large repository must not hold
-    /// a write (ADR 0009).
-    pub fn in_order(&self) -> bool {
-        matches!(self, Cmd::LoadNotes { .. })
-    }
-
     /// The ticket of a request that a cancel names: of a load of the documents, and of an ask of
     /// the marks of the tree (TICKET-6).
     pub fn ticket(&self) -> Option<(Asked, Ticket)> {

@@ -98,7 +98,9 @@ pub fn check(dir: &Path, name: &str) -> Found {
 /// `FETCH_HEAD` changes (FILES-98).
 pub fn fetch(dir: &Path, name: &str) -> Result<(), String> {
     if !valid(dir, name)? {
-        return Err(Found::no_branch(name));
+        // The core asks for no fetch of such a name (FILES-99); the words are the words of the
+        // base window.
+        return Err(format!("{name} is not a branch"));
     }
     let spec = format!("refs/heads/{name}:refs/heads/{name}");
     git(

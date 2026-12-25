@@ -240,7 +240,7 @@ digraph app_top {
   "core/tree" -> "keys" [label="3"];
   "core/tree" -> "text" [label="4"];
   "core/whose" -> "core/shared" [label="10"];
-  "core/work" -> "core/shared" [label="17"];
+  "core/work" -> "core/shared" [label="18"];
   "core/work" -> "text" [label="6"];
   "core/writes" -> "core/shared" [label="9"];
   "core/writes" -> "text" [label="6"];

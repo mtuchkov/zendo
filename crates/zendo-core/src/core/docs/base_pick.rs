@@ -230,7 +230,7 @@ impl BasePick {
                     return vec![Out::SetBase { dir, name: full }];
                 }
                 Found::Missing => w.stage = Stage::Ask(name),
-                Found::Invalid => w.stage = Stage::Failed(Found::no_branch(&name)),
+                Found::Invalid => w.stage = Stage::Failed(no_branch(&name)),
                 Found::Error(e) => w.stage = Stage::Failed(e),
             },
             _ => {}
@@ -300,6 +300,11 @@ fn typed(w: &mut Window, act: Option<&'static str>, k: &KeyEvent) -> Vec<Out> {
         _ => {}
     }
     Vec::new()
+}
+
+/// The words for a name that is no branch (FILES-99).
+fn no_branch(name: &str) -> String {
+    format!("{name} is not a branch")
 }
 
 #[cfg(test)]

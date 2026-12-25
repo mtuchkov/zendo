@@ -449,7 +449,8 @@ fn the_view_shows_the_pane_its_base_and_its_scroll() {
             open: false,
             base: Base::Worktree,
             scroll: 0,
-            counts: false
+            counts: false,
+            next: Base::LastVisit,
         }
     );
     w.update(Msg::Toggle);
@@ -460,7 +461,8 @@ fn the_view_shows_the_pane_its_base_and_its_scroll() {
             open: true,
             base: Base::Worktree,
             scroll: 4,
-            counts: false
+            counts: false,
+            next: Base::LastVisit,
         }
     );
     w.update(Msg::SwitchBase);
@@ -470,7 +472,8 @@ fn the_view_shows_the_pane_its_base_and_its_scroll() {
             open: true,
             base: Base::LastVisit,
             scroll: 0,
-            counts: false
+            counts: false,
+            next: Base::GitHead,
         }
     );
 }
@@ -718,4 +721,26 @@ fn a_diff_is_wanted_when_nothing_has_it_or_waits_for_it() {
     w.diff_failed(9);
     assert!(!wanted(&mut w, path, 9), "the input failed");
     assert!(wanted(&mut w, path, 10));
+}
+
+// WORK-6, WORK-15: `delta.base` switches the bases in their cycle, and the button names the next
+// one; the commit of a last visit that is not saved yet is git HEAD.
+#[test]
+fn the_bases_of_the_delta_go_round() {
+    use super::view::{commit_of, next_base};
+    let order = [
+        Base::Worktree,
+        Base::LastVisit,
+        Base::GitHead,
+        Base::Main,
+        Base::OriginMain,
+        Base::Worktree,
+    ];
+    order
+        .windows(2)
+        .for_each(|pair| assert_eq!(next_base(pair[0]), pair[1], "{pair:?}"));
+    assert_eq!(commit_of(Base::LastVisit), Base::GitHead);
+    assert_eq!(commit_of(Base::Main), Base::Main);
+    let view = Work::default().view();
+    assert_eq!(view.next, next_base(view.base));
 }

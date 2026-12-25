@@ -170,7 +170,7 @@ impl Work {
     /// The commit of the base now; for the base of the worktree, with the choice that it counts
     /// from (WORK-16).
     fn of(&self) -> Of {
-        let commit = self.delta_base.commit();
+        let commit = view::commit_of(self.delta_base);
         (
             commit,
             if commit == Base::Worktree {
@@ -278,7 +278,7 @@ impl Work {
 
     /// The other base, from the top of the delta.
     fn switch_base(&mut self) {
-        self.delta_base = self.delta_base.next();
+        self.delta_base = view::next_base(self.delta_base);
         self.delta_scroll = 0;
     }
 
