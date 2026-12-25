@@ -48,7 +48,6 @@ mod status_keys;
 mod status_seq;
 mod tab_row;
 mod thread_chips;
-mod thread_ink;
 mod tips;
 mod watch_limit;
 pub use thread_chips::{chip_spans_at, chip_styles};
@@ -95,8 +94,6 @@ pub use read_plan::{
 use review::{confusing_lines, review_lines};
 pub use screen::{Base, Body, Rows, ScreenLayout, layout};
 use status::draw_bottom;
-#[cfg(test)]
-pub(in crate::core) use thread_ink::user_lines;
 pub(in crate::core) use tree::draw_tree;
 pub use tree::{TreePlan, tree_plan};
 use write::draw_write;

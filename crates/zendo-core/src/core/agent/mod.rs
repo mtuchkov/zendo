@@ -87,15 +87,6 @@ pub use chat_input::{AT_ROWS, AtKey};
 // The threads, which the root reads (step S6).
 pub use transcript::{Thread, Threads};
 
-// What the unit tests of the root build and read of the model of the threads and of the
-// background, until they move into the group (step S6, items 5 and 8).
-#[cfg(test)]
-pub(in crate::core) use side_chats::FORK_ASK;
-#[cfg(test)]
-pub(in crate::core) use transcript::lay::{agent_inked, user_inked};
-#[cfg(test)]
-pub(in crate::core) use transcript::update as transcript_update;
-
 /// The rows of a thread for the view of the root: the rows after its items, the time of a step,
 /// the chips of a message and the rows of a question (VIEW-1, MODEL-7).
 pub mod lay {
@@ -231,12 +222,6 @@ impl Agent {
             root,
             ..Agent::default()
         }
-    }
-
-    /// The threads, for a unit test that builds a thread with chosen items; not in the program.
-    #[cfg(test)]
-    pub(in crate::core) fn threads_mut(&mut self) -> &mut Threads {
-        &mut self.threads
     }
 
     /// The message goes to its child; the out-messages that one child gives another stay in the

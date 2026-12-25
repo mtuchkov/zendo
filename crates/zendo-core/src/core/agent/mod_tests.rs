@@ -434,7 +434,7 @@ fn the_group_lays_the_rows_that_the_view_asks_for() {
     // window lets in items above it that the round did not lay.
     let text = "字".repeat(300);
     (0..30).for_each(|_| {
-        g.threads_mut()
+        g.threads
             .entry_in_test("a")
             .push(app::Item::Agent(text.clone()), now)
     });
@@ -886,12 +886,12 @@ fn the_group_tells_when_the_agent_can_take_a_job() {
     };
     g.update(Msg::Link(ready), times::at(now));
     assert!(g.takes_job() && g.idle() && !g.answers());
-    g.threads_mut().entry_in_test(&app::session_key(0)).busy = Some(now);
+    g.threads.entry_in_test(&app::session_key(0)).busy = Some(now);
     assert!(
         g.takes_job() && !g.idle() && g.answers(),
         "the chat answers"
     );
-    g.threads_mut().entry_in_test(&app::session_key(0)).busy = None;
+    g.threads.entry_in_test(&app::session_key(0)).busy = None;
     assert!(!g.answers());
     let job = RecapJob {
         rel: "a.md".into(),
@@ -927,7 +927,7 @@ fn the_group_tells_whether_the_agent_takes_the_recap_of_a_worktree() {
         fork: false,
     };
     g.update(Msg::Link(ready), times::at(now));
-    g.threads_mut().entry_in_test(&app::session_key(0)).busy = Some(now);
+    g.threads.entry_in_test(&app::session_key(0)).busy = Some(now);
     assert!(g.takes_worktree_recap(), "the chat answers: no matter");
     let job = RecapJob {
         rel: "a.md".into(),

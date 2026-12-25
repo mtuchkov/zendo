@@ -114,7 +114,7 @@ pub(in crate::core) fn question_of(s: &str) -> &str {
 /// A message of the user: a block of the selection color, with `›` in the accent color; and the
 /// places of its chips: each `⟦…⟧` shows as a chip with a label from its text (CLAUDE-62,
 /// CLAUDE-64).
-pub(in crate::core) fn user_inked(s: &str, w: usize) -> (Vec<Row>, MessageChips) {
+pub(in crate::core::agent) fn user_inked(s: &str, w: usize) -> (Vec<Row>, MessageChips) {
     let (pieces, contents) = message_pieces(s, Ink::of(Hue::Fg), chip_inks());
     let mut wrapped = markdown::wrap_with(pieces, w.saturating_sub(1), " › ", "   ");
     if let Some(first) = wrapped.first_mut().and_then(|row| row.first_mut()) {
@@ -164,7 +164,7 @@ fn put_play(row: &mut Row, w: usize) {
 
 /// A message of the agent, as the view shows it after the answer of the highlight of its code.
 #[cfg(test)]
-pub(in crate::core) use look_tests::agent_inked;
+pub(in crate::core::agent) use look_tests::agent_inked;
 
 /// A message of the agent: markdown on the page of the chat, so that inline code and code blocks
 /// take the color of the note and stand out from the panel; with a play button on each shell

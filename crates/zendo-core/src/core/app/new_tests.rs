@@ -53,9 +53,9 @@ pub(in crate::core) fn focus_in(app: &mut App, pane: Focus) {
     app.focus = pane;
 }
 
-/// A unit test of the core changes the agent group past the root: it builds a thread with chosen
-/// items (`Agent::threads_mut`), or gives the group a message and drops its out-messages, the
-/// world of a test that no message of the root makes (MODEL-3).
+/// A unit test of the core changes the agent group past the root: a test of the pillar builds a
+/// thread with chosen items, or gives the group a message and drops its out-messages, the world of
+/// a test that no message of the root makes (MODEL-3).
 pub(in crate::core) fn agent_in(app: &mut App) -> &mut core_agent::Agent {
     &mut app.agent
 }

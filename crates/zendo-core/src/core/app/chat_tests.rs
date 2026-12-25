@@ -2,7 +2,6 @@ use super::{input, take_attach, take_message, take_text};
 use crate::core::agent;
 use crate::core::agent::ChatCmd;
 use crate::core::agent::TranscriptMsg;
-use crate::core::agent::transcript_update;
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{
@@ -47,9 +46,8 @@ fn background_changes_go_to_the_input_of_their_session() {
     let mut a = tests::app();
     let mut cmds = Commands::default();
     // A turn runs, so the next question waits in the queue.
-    transcript_update(
-        a.agent.threads_mut(),
-        TranscriptMsg::Send {
+    drop(a.agent.update(
+        agent::Msg::Transcript(TranscriptMsg::Send {
             key: session_key(0),
             out: Outgoing {
                 question: "first".into(),
@@ -62,12 +60,11 @@ fn background_changes_go_to_the_input_of_their_session() {
                 fresh: false,
             },
             known: None,
-        },
+        }),
         a.now,
-    );
-    transcript_update(
-        a.agent.threads_mut(),
-        TranscriptMsg::Ask {
+    ));
+    drop(a.agent.update(
+        agent::Msg::Transcript(TranscriptMsg::Ask {
             key: session_key(0),
             out: Outgoing {
                 question: "queued".into(),
@@ -79,9 +76,9 @@ fn background_changes_go_to_the_input_of_their_session() {
                 n: 1,
                 fresh: false,
             },
-        },
+        }),
         a.now,
-    );
+    ));
     a.state.session = 1;
     chat_keys::queue_to_input(&mut a, &mut cmds, &session_key(0));
     assert_eq!(
