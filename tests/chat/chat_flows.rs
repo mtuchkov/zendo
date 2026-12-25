@@ -6,7 +6,6 @@ use ratatui::backend::TestBackend;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use std::{fs, thread};
-use zendo::core::agent::LinkMsg;
 use zendo::core::app::query;
 use zendo::core::app::{
     CHAT_KEY, Cmd, ComposerMsg, Focus, Item, PasteInto, SAY_HERE, TAB_PAUSE, ViewMsg, info,
@@ -707,11 +706,7 @@ async fn a_pasted_image_gets_its_name_from_the_name_model() {
         "no message in a thread"
     );
     let name = query::agent(&a).agent_name().unwrap_or_default();
-    a.agent_msg(agent::Msg::Link(LinkMsg::Ready {
-        name,
-        images: false,
-        fork: true,
-    }));
+    a.agent_msg(agent::Msg::agent_ready(name, false, true));
     a.send_waiting(core_app::Msg::Clipboard {
         into: PasteInto::Chat,
         image: Some(png),

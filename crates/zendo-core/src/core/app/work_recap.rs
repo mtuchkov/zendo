@@ -1,7 +1,6 @@
 //! Recaps: when they run, and what they keep.
 use super::{App, Cmd, Instant, Local, RECAP_PREFIX, Recap, RecapInput, RecapJob, names, title};
 use crate::core::agent;
-use crate::core::agent::JobsMsg;
 use crate::core::app::{Commands, chat, cmd, events, info, work};
 use crate::core::shared::TitleJob;
 use crate::text::fnv;
@@ -119,16 +118,16 @@ pub(in crate::core) fn start_recap(
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(JobsMsg::Start {
-            key: key.clone(),
-            job: Box::new(RecapJob {
+        agent::Msg::job_start(
+            key.clone(),
+            RecapJob {
                 rel: input.rel,
                 hash: fnv::hash(&input.text),
                 text: input.text,
                 auto,
                 ..RecapJob::default()
-            }),
-        }),
+            },
+        ),
     );
     events::to_agent(
         app,

@@ -3,8 +3,8 @@
 use super::{DISK, NOTES, Saved};
 use crate::core::app::note_tabs::colors;
 use crate::core::app::{
-    App, ChatMsg, Commands, Focus, PathBuf, events, files, find, forks, info, library, modes,
-    note_tabs, theme, tree,
+    App, Commands, Focus, PathBuf, events, files, find, forks, info, library, modes, note_tabs,
+    theme, tree,
 };
 use crate::core::docs::logs;
 use crate::core::screen::look;
@@ -27,7 +27,7 @@ pub(in crate::core) fn state_loaded(app: &mut App, cmds: &mut Commands, saved: S
     app.docs
         .update(docs::Msg::Logs(logs::Msg::Loaded(logs)), app.now);
     let drafts = app.state.drafts.clone();
-    events::agent_msg(app, cmds, agent::Msg::Chat(ChatMsg::Load(drafts)));
+    events::agent_msg(app, cmds, agent::Msg::chat_load(drafts));
     library::follow_at_look(app, cmds);
     let moves = app
         .state

@@ -10,7 +10,7 @@ use ratatui::layout::Rect;
 use ratatui::style::Color;
 use std::fs;
 use std::path::{Path, PathBuf};
-use zendo::core::agent::{LinkMsg, LinkNews};
+use zendo::core::agent::LinkNews;
 use zendo::core::app::query;
 use zendo::core::app::{At, Focus, Mode, NEW_KEY, fit, info, input, overlays};
 use zendo::core::docs::editor;
@@ -779,7 +779,7 @@ async fn closing_the_float_starts_the_agent_for_its_title() {
     let mut a = app(&root);
     alt(&mut a, 'n');
     typ(&mut a, "Only one line.");
-    a.agent_msg(agent::Msg::Link(LinkMsg::Down("gone".into())));
+    a.agent_msg(agent::Msg::agent_down("gone".into()));
     key(&mut a, KeyCode::Esc);
     assert!(
         query::agent(&a).agent_running(),

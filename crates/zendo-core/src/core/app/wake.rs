@@ -1,7 +1,7 @@
 //! Time in the core (VIEW-11, KEYMAP-9): the model tells the time of its next timed change, and
 //! the runtime sends one timer message then. No message comes while nothing changes (SUB-3):
 //! the core has no interval and does not poll.
-use super::{App, ChatMsg, Commands, Duration, Instant, PointerMsg, ViewMsg, held};
+use super::{App, Commands, Duration, Instant, PointerMsg, ViewMsg, held};
 use crate::core::agent;
 use crate::core::agent::lay;
 use crate::core::app::code_nav::{hover, occurrences};
@@ -203,7 +203,7 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 23] {
 /// The editor saves after a pause; the message of the status bar goes after its time.
 pub(in crate::core) fn settle_times(app: &mut App, cmds: &mut Commands) {
     // Drafts that are due go to the state (`agent_said`).
-    events::agent_msg(app, cmds, agent::Msg::Chat(ChatMsg::Tick));
+    events::agent_msg(app, cmds, agent::Msg::chat_tick());
     if app.docs.writing() && app.docs.edit_dirty() && app.docs.idle(app.now.instant) > AUTOSAVE {
         app.wakes.autosaved = Some(app.docs.last_edit());
         files::save(app, cmds);

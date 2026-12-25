@@ -6,10 +6,14 @@ use super::{Cmd, Msg};
 use crate::core::agent::chat_input::Msg as ChatMsg;
 use crate::core::agent::chat_input::composer::window;
 use crate::core::agent::chat_input::{ComposerMsg, EditMsg};
+use crate::core::agent::jobs::RecapJob;
 use crate::core::agent::terms_io::TermCmd;
-use crate::core::agent::{board_link, chat_input, images, jobs, link, side_chats, terms_io};
+use crate::core::agent::{
+    board_link, chat_input, images, jobs, link, recaps, side_chats, terms_io,
+};
 use crate::core::shared::agent;
 use crate::core::shared::profile::Kind;
+use crate::core::shared::state::InputDraft;
 use chrono::{DateTime, Local};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -31,6 +35,47 @@ impl Msg {
     /// A message of the chip window of the chat input of agent session `session`.
     pub fn window(session: usize, msg: window::Msg) -> Msg {
         Msg::Chat(ChatMsg::Window { session, msg })
+    }
+
+    /// The drafts of the chat inputs that the state file kept, by agent session (ADR 0011).
+    pub fn chat_load(drafts: BTreeMap<usize, InputDraft>) -> Msg {
+        Msg::Chat(ChatMsg::Load(drafts))
+    }
+
+    /// A tick of the clock: a draft that changed goes to the state file in time (ADR 0011).
+    pub fn chat_tick() -> Msg {
+        Msg::Chat(ChatMsg::Tick)
+    }
+
+    /// The drafts go to the state file now, as at the quit (ADR 0011).
+    pub fn chat_save() -> Msg {
+        Msg::Chat(ChatMsg::Save)
+    }
+
+    /// The text `text` came from the clipboard into the chat input that has the keys (CLAUDE-16).
+    pub fn chat_pasted(text: String) -> Msg {
+        Msg::Chat(ChatMsg::Pasted(text))
+    }
+}
+
+/// The jobs of the agent that the root starts and ends (WORK, ADR 0008).
+impl Msg {
+    /// The job `job` starts in the throwaway session `key`.
+    pub fn job_start(key: String, job: RecapJob) -> Msg {
+        Msg::Jobs(jobs::Msg::Start {
+            key,
+            job: Box::new(job),
+        })
+    }
+
+    /// The text `text` of the file `rel` came for its review: the job starts (WORK-13).
+    pub fn review_text(rel: String, text: String) -> Msg {
+        Msg::Jobs(jobs::Msg::Review { rel, text })
+    }
+
+    /// The agent went down: its job goes.
+    pub fn jobs_drop() -> Msg {
+        Msg::Jobs(jobs::Msg::Drop)
     }
 }
 
@@ -116,6 +161,17 @@ impl Msg {
     /// The agent process went down, for the reason `why`.
     pub fn agent_down(why: String) -> Msg {
         Msg::Link(link::Msg::Down(why))
+    }
+
+    /// The agent process told its name `name`, whether it takes images and whether it forks a
+    /// session (CLAUDE-37, FORK-1).
+    pub fn agent_ready(name: String, images: bool, fork: bool) -> Msg {
+        Msg::Link(link::Msg::Ready { name, images, fork })
+    }
+
+    /// The model that names the agent sessions; none: the default model of the agent (NAMES-12).
+    pub fn name_model(model: Option<String>) -> Msg {
+        Msg::Link(link::Msg::NameModel(model))
     }
 
     /// Find the light models on the machine at the start: the one that names, and the one of the
@@ -218,6 +274,12 @@ impl From<link::News> for Msg {
 impl From<jobs::Msg> for Msg {
     fn from(msg: jobs::Msg) -> Self {
         Msg::Jobs(msg)
+    }
+}
+
+impl From<recaps::News> for Msg {
+    fn from(news: recaps::News) -> Self {
+        Msg::Jobs(jobs::Msg::Read(news))
     }
 }
 

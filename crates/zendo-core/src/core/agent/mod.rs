@@ -61,9 +61,7 @@ pub use titles::Out as TitlesOut;
 // The messages of the children, which the root still builds: the constructors of `Msg` replace
 // them one by one (COMP-5, step S6).
 pub use board_link::Msg as BoardMsg;
-pub use chat_input::{ComposerMsg, EditMsg, Msg as ChatMsg};
-pub use jobs::Msg as JobsMsg;
-pub use link::Msg as LinkMsg;
+pub use chat_input::{ComposerMsg, EditMsg};
 pub use side_chats::Msg as SidesMsg;
 pub use terms_io::Msg as TermMsg;
 pub use transcript::Msg as TranscriptMsg;
@@ -126,6 +124,7 @@ use crate::core::shared::At;
 use crate::core::shared::agent;
 use board_link::BoardLink;
 use chat_input::ChatPane;
+use chat_input::Msg as ChatMsg;
 use hold::Hold;
 use images::ImageNames;
 use jobs::Jobs;

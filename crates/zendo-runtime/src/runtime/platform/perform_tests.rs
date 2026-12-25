@@ -1659,7 +1659,7 @@ fn an_open_of_a_link_answers_the_search_of_the_link() {
 #[test]
 fn a_command_of_the_agent_group_answers_its_child() {
     use crate::core::agent;
-    use zendo_core::core::agent::{ChatCmd, ChatMsg, ChatNews as News};
+    use zendo_core::core::agent::{ChatCmd, ChatNews as News};
     let ask = || ChatCmd::DroppedFiles {
         text: "no file".into(),
     };
@@ -1668,22 +1668,17 @@ fn a_command_of_the_agent_group_answers_its_child() {
     let news = super::chat_input(ask(), &Context::default());
     assert!(dropped(&news), "{news:?}");
     let group = super::agent_group(agent::Cmd::ChatInput(ask()), &Context::default());
-    assert!(
-        matches!(&group[..], [agent::Msg::Chat(ChatMsg::News(news))] if dropped(news)),
-        "{group:?}"
-    );
+    let once = r#"Chat(News(Dropped { text: "no file", files: None }))"#;
+    assert_eq!(format!("{group:?}"), format!("[{once}]"));
     let root = perform(Cmd::agent(ask()), &Context::default());
-    assert!(
-        matches!(&root[..], [Msg::Agent(agent::Msg::Chat(ChatMsg::News(news)))] if dropped(news)),
-        "{root:?}"
-    );
+    assert_eq!(format!("{root:?}"), format!("[Agent({once})]"));
 }
 
-// WORK-12, COMP-6, ADR 0043: the input of a recap answers with the message of the jobs; with no
-// file that needs a recap there is no input.
+// WORK-12, COMP-6, ADR 0043: the input of a recap answers with the news of the recaps, which the
+// agent group gives the jobs; with no file that needs a recap there is no input.
 #[test]
 fn the_input_of_a_recap_answers_the_jobs() {
-    use zendo_core::core::agent::{JobsCmd, JobsMsg};
+    use zendo_core::core::agent::JobsCmd;
     use zendo_core::core::agent::{RecapsCmd, RecapsNews as News};
     let dir = folder("recap-input");
     let ask = JobsCmd::Recaps(RecapsCmd::Input {
@@ -1694,10 +1689,10 @@ fn the_input_of_a_recap_answers_the_jobs() {
     assert!(
         matches!(
             &answer,
-            JobsMsg::Read(News::Input {
+            News::Input {
                 auto: true,
                 input: None
-            })
+            }
         ),
         "{answer:?}"
     );

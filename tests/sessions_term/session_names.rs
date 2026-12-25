@@ -13,7 +13,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use zendo::core::agent::NAME_STEP_TIME as STEP_TIME;
-use zendo::core::agent::{LinkCmd, LinkMsg, LinkNews};
+use zendo::core::agent::{LinkCmd, LinkNews};
 use zendo::core::app::query;
 #[cfg(unix)]
 use zendo::core::app::work::names;
@@ -442,11 +442,9 @@ async fn the_terminal_in_the_chat_pane_is_the_active_button() {
 async fn a_light_model_names_the_session() {
     let root = repo("names-model", &[("README.txt", "no notes\n")]);
     let mut a = app(&root);
-    a.agent_msg(agent::Msg::Link(LinkMsg::NameModel(Some("light".into()))));
+    a.agent_msg(agent::Msg::name_model(Some("light".into())));
     assert_eq!(named(&mut a, 0).await, "light");
-    a.agent_msg(agent::Msg::Link(LinkMsg::NameModel(Some(
-        "no-such-model".into(),
-    ))));
+    a.agent_msg(agent::Msg::name_model(Some("no-such-model".into())));
     assert_eq!(named(&mut a, 1).await, "mock");
     done(&root, &mut a);
 }

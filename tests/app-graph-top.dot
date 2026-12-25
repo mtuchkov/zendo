@@ -92,14 +92,14 @@ digraph app_top {
   "core/agent" -> "core/composer" [label="7"];
   "core/agent" -> "core/hold" [label="5"];
   "core/agent" -> "core/images" [label="7"];
-  "core/agent" -> "core/jobs" [label="10"];
+  "core/agent" -> "core/jobs" [label="11"];
   "core/agent" -> "core/link" [label="16"];
   "core/agent" -> "core/meta" [label="3"];
   "core/agent" -> "core/names" [label="7"];
-  "core/agent" -> "core/recaps" [label="1"];
+  "core/agent" -> "core/recaps" [label="2"];
   "core/agent" -> "core/reviews" [label="1"];
   "core/agent" -> "core/root" [label="6"];
-  "core/agent" -> "core/shared" [label="44"];
+  "core/agent" -> "core/shared" [label="45"];
   "core/agent" -> "core/side_chats" [label="9"];
   "core/agent" -> "core/terms_io" [label="7"];
   "core/agent" -> "core/titles" [label="6"];
@@ -184,7 +184,7 @@ digraph app_top {
   "core/root" -> "core/agent_log" [label="5"];
   "core/root" -> "core/background" [label="6"];
   "core/root" -> "core/base_pick" [label="11"];
-  "core/root" -> "core/chat_input" [label="4"];
+  "core/root" -> "core/chat_input" [label="1"];
   "core/root" -> "core/codenav" [label="21"];
   "core/root" -> "core/codex_trust" [label="12"];
   "core/root" -> "core/composer" [label="30"];
@@ -195,7 +195,7 @@ digraph app_top {
   "core/root" -> "core/find" [label="12"];
   "core/root" -> "core/help" [label="6"];
   "core/root" -> "core/hold" [label="1"];
-  "core/root" -> "core/jobs" [label="9"];
+  "core/root" -> "core/jobs" [label="5"];
   "core/root" -> "core/key_seq" [label="6"];
   "core/root" -> "core/large" [label="2"];
   "core/root" -> "core/library" [label="48"];
@@ -290,7 +290,7 @@ digraph app_top {
   "runtime" -> "core/editor" [label="5"];
   "runtime" -> "core/find" [label="7"];
   "runtime" -> "core/fonts" [label="5"];
-  "runtime" -> "core/jobs" [label="3"];
+  "runtime" -> "core/jobs" [label="1"];
   "runtime" -> "core/large" [label="17"];
   "runtime" -> "core/library" [label="10"];
   "runtime" -> "core/link" [label="8"];
@@ -300,6 +300,7 @@ digraph app_top {
   "runtime" -> "core/media" [label="2"];
   "runtime" -> "core/music" [label="7"];
   "runtime" -> "core/pointer" [label="4"];
+  "runtime" -> "core/recaps" [label="2"];
   "runtime" -> "core/rekey" [label="8"];
   "runtime" -> "core/root" [label="111"];
   "runtime" -> "core/shared" [label="101"];

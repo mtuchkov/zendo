@@ -1,7 +1,7 @@
 //! The executor alone, with commands that the test holds until it lets them go.
 use crate::core::shared::disk::{Look, Seen, Source};
 use std::time::{Duration, Instant};
-use zendo_core::core::agent::{LinkCmd, LinkMsg, LinkNews};
+use zendo_core::core::agent::{LinkCmd, LinkNews};
 
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
@@ -160,12 +160,7 @@ async fn a_blocking_call_does_not_hold_the_executor() {
     executor.run(Cmd::agent(LinkCmd::CheckApi(api)));
     let first = time::timeout(WITHIN, answers.recv()).await;
     assert!(
-        matches!(
-            first,
-            Ok(Some(Msg::Agent(core_agent::Msg::Link(LinkMsg::News(
-                LinkNews::ApiChecked(None)
-            )))))
-        ),
+        matches!(&first, Ok(Some(Msg::Agent(m))) if format!("{m:?}") == format!("{:?}", core_agent::Msg::from(LinkNews::ApiChecked(None)))),
         "the answer of the agent comes first: {first:?}"
     );
     READ_GATE.set();

@@ -14,7 +14,7 @@ use crate::runtime::platform::{disk_look, tree_git};
 use crate::text::{fnv, note_hash, shared};
 use std::path::{Path, PathBuf};
 use zendo_core::core::agent::{ChatCmd, ChatNews};
-use zendo_core::core::agent::{JobsCmd, JobsMsg};
+use zendo_core::core::agent::{JobsCmd, RecapsNews};
 
 /// A command of a child of the docs group, for the one function of its owner, whose type holds
 /// only the answers of that child (COMP-6, ADR 0043): a command of a backup that waits, the
@@ -163,18 +163,17 @@ fn editor(ask: core_editor::Cmd) -> core_editor::News {
 }
 
 /// A command of the jobs: the input of a recap, read from the root of the repository (WORK-12).
-/// The answer is the news of the recaps in the message of the jobs (COMP-6).
-pub(in crate::runtime) fn jobs(ask: JobsCmd, context: &Context) -> JobsMsg {
+/// The answer is the news of the recaps, which the agent group gives the jobs (COMP-6).
+pub(in crate::runtime) fn jobs(ask: JobsCmd, context: &Context) -> RecapsNews {
     use zendo_core::core::agent::{RecapsCmd as Ask, RecapsNews as News};
-    let news = match ask {
+    match ask {
         JobsCmd::Recaps(Ask::Input { candidates, auto }) => {
             let read =
                 docs_disk::recap_input(&context.root, &context.locks, &candidates, auto, fnv::hash);
             let input = read.map(Box::new);
             News::Input { auto, input }
         }
-    };
-    JobsMsg::Read(news)
+    }
 }
 
 /// A command of the chat inputs: the files of the repository for the `@` suggestions, the file

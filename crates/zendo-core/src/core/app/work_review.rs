@@ -1,7 +1,6 @@
 //! The review on request in the app: the parent saves the file, starts the agent and sends the
 //! prompt of the reviews component (COMP-3, COMP-7).
 use super::App;
-use crate::core::agent::JobsMsg;
 pub use crate::core::agent::{Review, Reviews};
 use crate::core::app::{Commands, events, files_apply, info};
 use crate::core::docs::editor;
@@ -91,5 +90,5 @@ pub(in crate::core) fn start_review(app: &mut App, cmds: &mut Commands, rel: Str
 /// The docs group started the review of `rel` with its text: the jobs build the review and its
 /// prompt (WORK-13).
 pub(in crate::core) fn review_text(app: &mut App, cmds: &mut Commands, rel: String, text: String) {
-    events::agent_msg(app, cmds, agent::Msg::Jobs(JobsMsg::Review { rel, text }));
+    events::agent_msg(app, cmds, agent::Msg::review_text(rel, text));
 }

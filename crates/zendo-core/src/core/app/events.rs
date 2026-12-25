@@ -1,7 +1,6 @@
 //! The messages and the out-messages of the agent group in the root, and what the group heard from
 //! the agent that the root does.
 use super::{App, Cmd, Commands, Event, Item, SafeCmd, agent};
-use crate::core::agent::JobsMsg;
 use crate::core::agent::TranscriptMsg as TMsg;
 use crate::core::agent::{Heard, Out as AgentOut};
 use crate::core::app::{
@@ -178,7 +177,7 @@ fn error_text(app: &App, text: String) -> String {
 }
 
 fn on_exited(app: &mut App, cmds: &mut Commands, text: String) {
-    agent_msg(app, cmds, core_agent::Msg::Jobs(JobsMsg::Drop));
+    agent_msg(app, cmds, core_agent::Msg::jobs_drop());
     agent_msg(app, cmds, core_agent::Msg::Transcript(TMsg::Exited));
     // No answer ends the mark of "say it here" now: it goes with the agent (NOTE-27).
     files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::EndSay));

@@ -3,8 +3,8 @@
 //! these outs, and only this module reads them, each as the plain value that its caller needs.
 use crate::core::agent;
 use crate::core::app::{
-    App, AtKey, Attachment, ChatMsg, Chip, Commands, ComposerMsg, KeyEvent, PathBuf, Question,
-    chips, events, held, info, side_info, undo,
+    App, AtKey, Attachment, Chip, Commands, ComposerMsg, KeyEvent, PathBuf, Question, chips,
+    events, held, info, side_info, undo,
 };
 use crate::keys::ChatAct;
 use crate::text::editor::DateKey;
@@ -36,7 +36,7 @@ pub fn attach_pasted_image(app: &mut App, cmds: &mut Commands, path: PathBuf) {
 /// the input that comes before its answer waits.
 pub(in crate::core) fn paste_into_chat(app: &mut App, cmds: &mut Commands, text: String) {
     app.held.update(held::Ask::Hold(app.now.instant));
-    events::agent_msg(app, cmds, agent::Msg::Chat(ChatMsg::Pasted(text)));
+    events::agent_msg(app, cmds, agent::Msg::chat_pasted(text));
 }
 
 /// The answer to a paste into the chat: the text or its files go into the input, the edits
@@ -84,7 +84,7 @@ pub(in crate::core) fn pasted_into_chat(
 
 /// The chat inputs of the sessions go to the state with the rest of it (CLAUDE-45).
 pub(in crate::core) fn save_drafts(app: &mut App, cmds: &mut Commands) {
-    events::agent_msg(app, cmds, agent::Msg::Chat(ChatMsg::Save));
+    events::agent_msg(app, cmds, agent::Msg::chat_save());
 }
 
 fn attach_as(app: &mut App, cmds: &mut Commands, label: String, a: Attachment) {
