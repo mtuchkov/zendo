@@ -245,7 +245,7 @@ impl Agent {
                 next,
             }),
             // The news of a thread whose late turn the chat ended is for the group alone.
-            T::Late(_) => {}
+            T::Late => {}
         }
     }
 }

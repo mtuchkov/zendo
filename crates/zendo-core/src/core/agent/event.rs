@@ -72,7 +72,7 @@ impl Agent {
         view::before_event(&mut self.view, &self.threads, &msg);
         let told = transcript::update(&mut self.threads, msg, at);
         // The news tells only that the turn is late.
-        matches!(told[..], [transcript::Out::Late(_)])
+        matches!(told[..], [transcript::Out::Late])
     }
 
     /// The side chats tell whether the thread `key` is of a side chat that the user closed: its

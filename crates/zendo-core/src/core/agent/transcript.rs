@@ -180,10 +180,9 @@ pub enum Out {
         request: u64,
         picks: Option<Vec<Pick>>,
     },
-    /// The news came for the thread `key`, whose late turn the chat ended (HANDOFF-6). The group
-    /// knows the thread from its event; only the tests read the key.
-    #[cfg_attr(not(test), expect(dead_code, reason = "only the tests read the key"))]
-    Late(String),
+    /// The news came for a thread whose late turn the chat ended (HANDOFF-6). The group knows the
+    /// thread from its event.
+    Late,
     /// Open the file `place` of a step at its `line` (INTER-9).
     OpenStepFile { place: String, line: Option<u32> },
 }
@@ -210,7 +209,7 @@ fn event(threads: &mut Threads, msg: Msg, at: At) -> Vec<Out> {
                 t.news = Some(now);
             }
             if threads.get(&key).is_some_and(|t| t.dropped) {
-                return vec![Out::Late(key)];
+                return vec![Out::Late];
             }
         }
         Msg::User { key, text } => {

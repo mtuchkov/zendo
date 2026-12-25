@@ -1071,8 +1071,11 @@ fn the_news_of_a_dropped_turn_tells_that_it_is_late() {
     th.entry("k").busy = Some(at.instant);
     assert!(news(&mut th).is_empty());
     assert_eq!(th.get("k").unwrap().news, Some(at.instant));
+    th.entry("j").busy = Some(at.instant);
     update(&mut th, Msg::Late { key: "k".into() }, at);
-    assert!(matches!(&news(&mut th)[..], [Out::Late(k)] if k == "k"));
+    assert!(matches!(&news(&mut th)[..], [Out::Late]));
+    let other = update(&mut th, Msg::News { key: "j".into() }, at);
+    assert!(other.is_empty(), "only the thread of the late turn is late");
     update(&mut th, Msg::Undrop("k".into()), at);
     assert!(news(&mut th).is_empty(), "the turn ended");
 }
