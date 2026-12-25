@@ -92,8 +92,8 @@ What the compiler then holds: the function of an effect cannot return the answer
 effect, so a stop cannot answer with a scan, and a source of scans cannot send the answer of a
 stop. What it does not hold: a constructor of the answer type may build any answer of its effect,
 as the message of the child did; and inside the pillar two answer types may carry the same message
-of a child, which the pillar routes by its own `update`. Nor does it hold that each arm of the dispatch
-calls the function of its own effect: the dispatch turns each answer into the message of the
-pillar, so an arm can return the answer of another effect of the same pillar, as the arm of the
+of a child, which the pillar routes by its own `update`. Nor does it hold that each arm of the
+dispatch calls the function of its own effect: the dispatch turns each answer into the message of
+the pillar, so an arm can return the answer of another effect of the same pillar, as the arm of the
 dropped files of the chat inputs can return a list of files. The review of the dispatch checks
 that each arm calls the function of its own effect.
