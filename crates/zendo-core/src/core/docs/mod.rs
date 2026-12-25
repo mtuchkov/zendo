@@ -71,12 +71,10 @@ pub use msg::{Msg, News};
 // (PILLAR-4).
 pub use conflicts::window as conflicts_window;
 pub use editor::{Float, Geometry, Msg as EditorMsg, Out as EditorOut, shown_to_source_in};
-pub use find::{FindMode, Out as FindOut};
+pub use find::FindMode;
 pub use library::Out as LibraryOut;
 pub use logs::Msg as LogsMsg;
-pub use tabs::Out as TabsOut;
 pub use tree::{Out as TreeOut, View as TreeView};
-pub use work::Out as WorkOut;
 
 mod cmd;
 pub use cmd::Cmd;
@@ -86,7 +84,7 @@ pub use field::{FieldAt, FieldMsg};
 
 mod out;
 pub use out::Out;
-use out::{editor_said, find_said};
+use out::{editor_said, find_said, work_said};
 
 impl Docs {
     /// The docs group of a run, with the library of the documents of the repository `root` and of
@@ -235,7 +233,7 @@ impl Docs {
                 .flat_map(|out| self.logs_said(out, at))
                 .collect(),
             Msg::Field { at: field, msg } => self.field(field, msg, at),
-            Msg::Work(msg) => self.work.update(msg).into_iter().map(Out::Work).collect(),
+            Msg::Work(msg) => self.work.update(msg).into_iter().map(work_said).collect(),
             Msg::Tree(msg) => tree_feed::tree_update(self, msg, at),
             Msg::Find(msg) => self.find.update(msg).into_iter().map(find_said).collect(),
             Msg::Reader(msg) => read::update(&mut self.writer, msg, at.instant)

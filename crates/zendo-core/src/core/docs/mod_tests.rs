@@ -1424,7 +1424,7 @@ fn merge_and_failure_go_to_the_writes(
 // is the one that the delta pane shows.
 #[test]
 fn the_news_of_the_work_go_to_the_work() {
-    use work::{Diffed, News, Out as WorkOut};
+    use work::{Diffed, News};
     let (mut d, at) = (Docs::default(), testing::clock().1);
     let told = d.update(
         Msg::News(super::News::Work(News::Told {
@@ -1434,7 +1434,7 @@ fn the_news_of_the_work_go_to_the_work() {
         news_at(at),
     );
     assert!(
-        matches!(&told[..], [Out::Work(WorkOut::Changes { label, .. })] if label == "vs git HEAD"),
+        matches!(&told[..], [Out::DeltaChanges { label, .. }] if label == "vs git HEAD"),
         "{told:?}"
     );
     let diffed = Diffed {
@@ -1550,9 +1550,7 @@ fn annotations_go_through_the_group(d: &mut Docs, at: chrono::DateTime<chrono::L
 // panel, and what it did goes up as the words of a field.
 #[test]
 fn the_commands_and_the_news_of_the_find_panel_go_through_the_group() {
-    use crate::core::docs::find::{
-        Cmd as FindCmd, Msg as FindMsg, News as FindNews, Out as FindOut, WorkerCmd,
-    };
+    use crate::core::docs::find::{Cmd as FindCmd, Msg as FindMsg, News as FindNews, WorkerCmd};
     let (mut d, at) = (Docs::default(), testing::clock().1);
     let open = FindMsg::Open {
         seed: String::new(),
@@ -1569,7 +1567,7 @@ fn the_commands_and_the_news_of_the_find_panel_go_through_the_group() {
             [
                 Out::Do(super::Cmd::Find(FindCmd::Worker(WorkerCmd::Walk { .. }))),
                 Out::Do(super::Cmd::Find(FindCmd::Worker(WorkerCmd::Stop { .. }))),
-                Out::Find(FindOut::List)
+                Out::FindList
             ]
         ),
         "{opened:?}"
@@ -1581,7 +1579,7 @@ fn the_commands_and_the_news_of_the_find_panel_go_through_the_group() {
     };
     assert!(matches!(
         &d.update(Msg::News(News::Find(FindNews::Found(files))), news_at(at))[..],
-        [Out::Find(FindOut::List)]
+        [Out::FindList]
     ));
     assert!(
         !d.find_view().walking,

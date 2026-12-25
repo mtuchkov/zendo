@@ -147,51 +147,10 @@ fn edit(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -> Option<bool> {
             docs::Out::Editor(Out::Copy(text)) => cmds.copy(text),
             docs::Out::Editor(Out::Unused) => return None,
             // A command of the editor goes with the commands of the root, and the other outs of
-            // the editor go where `docs_said` names their readers.
-            out @ (docs::Out::Do(_)
-            | docs::Out::Editor(
-                Out::Do(_)
-                | Out::History { .. }
-                | Out::ResumeLog { .. }
-                | Out::SaveText(_)
-                | Out::Save
-                | Out::Leave
-                | Out::KeepsKeys
-                | Out::Finish
-                | Out::WriteNew
-                | Out::Steps(_)
-                | Out::OnAnnotation { .. },
-            )) => files_apply::docs_said(app, cmds, out),
-            // The docs group gives a message of the editor to the editor alone, so no other child
-            // tells anything here; what one would tell, the root does as for any message.
-            out @ (docs::Out::Library(_)
-            | docs::Out::Find(_)
-            | docs::Out::Tree(_)
-            | docs::Out::Work(_)
-            | docs::Out::WritesGo(_)
-            | docs::Out::WriteFailed { .. }
-            | docs::Out::NotePlaced { .. }
-            | docs::Out::WritesWait
-            | docs::Out::Tabs(_)
-            | docs::Out::TabAt(_)
-            | docs::Out::Logs(_)
-            | docs::Out::Typed(_)
-            | docs::Out::Write(_)
-            | docs::Out::Cmd(_)
-            | docs::Out::Flash(_)
-            | docs::Out::Reached(_)
-            | docs::Out::Stays
-            | docs::Out::TabsCancel { .. }
-            | docs::Out::Cancel { .. }
-            | docs::Out::BackupFailed(_)
-            | docs::Out::Review { .. }
-            | docs::Out::Say(_)
-            | docs::Out::BaseCopy(_)
-            | docs::Out::BasePaste
-            | docs::Out::LinkCancel(_)
-            | docs::Out::LinkAsked
-            | docs::Out::LinkFile(..)
-            | docs::Out::NoLink(_)) => files_apply::docs_said(app, cmds, out),
+            // the editor go where `docs_said` names their readers. The docs group gives a message
+            // of the editor to the editor alone, so no other child tells anything here; what one
+            // would tell, the root does as for any message.
+            out => files_apply::docs_said(app, cmds, out),
         }
     }
     Some(edited)

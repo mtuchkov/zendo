@@ -99,11 +99,11 @@ fn back_tells_where_it_went() {
         &mut d,
         Msg::tab_go(1, false, Some(doc("b.md")), BTreeSet::new()),
     );
-    let went = outs.iter().find_map(|o| match o {
-        Out::Tabs(docs::TabsOut::Went(went)) => Some(went.clone()),
+    let to = outs.iter().find_map(|o| match o {
+        Out::Went { to, .. } => Some(to.clone()),
         _ => None,
     });
-    let to = went.and_then(|w| w.to).map(|v| v.place.path);
+    let to = to.flatten().map(|v| v.place.path);
     assert_eq!(to.as_deref(), Some("a.md"));
 }
 

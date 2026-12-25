@@ -4,7 +4,6 @@
 use super::{App, Cmd, Commands, Focus, Pass, Path, PathBuf, Place, Pointed, Target, Why};
 use crate::core::app::{cmd, docs_calls, files, files_apply, find, info, jumps, version};
 use crate::core::docs;
-use crate::core::docs::TabsOut;
 use crate::core::shared::disk::Source;
 use crate::core::shared::state;
 use crate::core::shared::state::LastDoc;
@@ -37,12 +36,13 @@ pub fn tabs_view(app: &App) -> Option<TabsView> {
 }
 
 /// A message of the tabs (`docs::Msg::tab_*`): the state has the tabs as they are after it, for
-/// the next save (TABS-13).
-pub(super) fn tabs_msg(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -> TabsOut {
-    let mut said = TabsOut::Same;
+/// the next save (TABS-13). What the tabs tell: a tab changed (`Out::TabsChanged`), or where back
+/// or forward went (`Out::Went`); none when no tab changed.
+pub(super) fn tabs_msg(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -> Option<docs::Out> {
+    let mut said = None;
     for out in docs_calls::docs_update(app, cmds, msg) {
         match out {
-            docs::Out::Tabs(out) => said = out,
+            out @ (docs::Out::TabsChanged | docs::Out::Went { .. }) => said = Some(out),
             out => files_apply::docs_said(app, cmds, out),
         }
     }
@@ -234,7 +234,7 @@ fn do_change(app: &mut App, cmds: &mut Commands, change: TabChange) {
         return;
     };
     let opens = matches!(change, TabChange::Open { .. });
-    if tabs_msg(app, cmds, msg) == TabsOut::Same && !opens {
+    if tabs_msg(app, cmds, msg).is_none() && !opens {
         return;
     }
     show_active_tab(app, cmds);

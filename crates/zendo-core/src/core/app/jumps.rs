@@ -6,7 +6,6 @@ use super::note_tabs::{active_tab, tabs_msg};
 use super::{App, Commands, Focus, Pass, Path, PathBuf, Place, Pointed, Target};
 use crate::core::app::{cmd, files, fit, info, note_tabs, version};
 use crate::core::docs;
-use crate::core::docs::TabsOut;
 use crate::core::shared::state::LastDoc;
 use std::collections::BTreeSet;
 
@@ -177,20 +176,20 @@ fn gone(app: &App) -> BTreeSet<String> {
 pub(in crate::core) fn go(app: &mut App, cmds: &mut Commands, forward: bool) -> bool {
     let (here, gone) = (here(app), gone(app));
     let msg = docs::Msg::tab_go(app.state.session, forward, here, gone);
-    let TabsOut::Went(went) = tabs_msg(app, cmds, msg) else {
+    let Some(docs::Out::Went { to, gone: went }) = tabs_msg(app, cmds, msg) else {
         return false;
     };
-    if !went.gone.is_empty() {
+    if !went.is_empty() {
         info::flash(
             app,
             format!(
                 "{} is gone: {} skips it",
-                went.gone.join(", "),
+                went.join(", "),
                 if forward { "forward" } else { "back" }
             ),
         );
     }
-    let Some(to) = went.to.map(|v| v.place) else {
+    let Some(to) = to.map(|v| v.place) else {
         return false;
     };
     let path = version::session_path(app, &app.cfg.root.join(&to.path));

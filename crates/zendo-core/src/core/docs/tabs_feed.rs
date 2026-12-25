@@ -123,7 +123,12 @@ fn tabs_said(session: usize, out: tabs::Out) -> Vec<Out> {
             .into_iter()
             .chain([Out::Do(Cmd::Tabs { session, ask })])
             .collect(),
-        out => vec![Out::Tabs(out)],
+        tabs::Out::Same => Vec::new(),
+        tabs::Out::Changed => vec![Out::TabsChanged],
+        tabs::Out::Went(went) => vec![Out::Went {
+            to: went.to,
+            gone: went.gone,
+        }],
     }
 }
 

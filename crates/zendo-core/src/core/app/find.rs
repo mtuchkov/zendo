@@ -13,7 +13,6 @@ use crate::core::app::{
     note_tabs, pointer, selection, version,
 };
 use crate::core::docs::FieldAt;
-use crate::core::docs::FindOut;
 use crate::core::screen::look;
 use crate::core::shared::find_io::FromCode;
 use crate::core::shared::find_rules::FindRules;
@@ -120,9 +119,7 @@ fn line_took(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
         _ => None,
     };
     let outs = app.docs.update(docs::Msg::find_line_key(edge), app.now);
-    let took = outs
-        .iter()
-        .any(|out| matches!(out, docs::Out::Find(FindOut::Took)));
+    let took = outs.iter().any(|out| matches!(out, docs::Out::FindTook));
     outs.into_iter()
         .for_each(|out| files_apply::docs_said(app, cmds, out));
     took
@@ -234,15 +231,12 @@ pub(in crate::core) fn follow_session(app: &mut App, cmds: &mut Commands) {
 
 /// What the find panel tells the root: make its lists, cancel the read of an old preview, the
 /// screen under it, the most recent file, a search of the symbols of the project.
-pub(in crate::core) fn find_said(app: &mut App, cmds: &mut Commands, out: FindOut) {
+pub(in crate::core) fn find_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
+    use crate::core::docs::Out as FindOut;
     match out {
-        // The docs group lifts each command of the panel (`docs::find_said`); one that comes
-        // unlifted goes with the commands of the root, in the order of the step, as the group
-        // sends it.
-        FindOut::Do(cmd) => cmds.push(Cmd::docs(cmd)),
-        FindOut::List => make_find_list(app, cmds),
-        FindOut::Cancel(ticket) => cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::Preview, ticket))),
-        FindOut::Back => {
+        FindOut::FindList => make_find_list(app, cmds),
+        FindOut::FindCancel(ticket) => cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::Preview, ticket))),
+        FindOut::FindBack => {
             // The symbols of the project that the Symbols tab waits for are not wanted any more.
             search::cancel(app, cmds);
             let (focus, view) = app.find_back.take().unwrap_or((app.focus, None));
@@ -251,21 +245,20 @@ pub(in crate::core) fn find_said(app: &mut App, cmds: &mut Commands, out: FindOu
             app.overlays.update(overlays::Msg::Close(Overlay::Find));
         }
         FindOut::Recent(path) => add_recent(app, cmds, &path),
-        // The docs group lifts what a key did in the query (`docs::find_said`), and the caller
-        // of the field reads it (`field_key`).
-        FindOut::Typed(_) => {}
         FindOut::Symbols { query, deps, from } => search::ask(app, cmds, (query, deps, from)),
-        FindOut::Ask(q) => ask_all(app, cmds, q),
-        FindOut::Open { path, line } => open_found(app, cmds, path, line),
+        FindOut::AskAll(q) => ask_all(app, cmds, q),
+        FindOut::OpenFound { path, line } => open_found(app, cmds, path, line),
         FindOut::OpenSymbol(row) => search::open_symbol(app, cmds, row),
-        FindOut::Show => open_find(app, cmds),
+        FindOut::FindShow => open_find(app, cmds),
         // The sender of a key of the query line reads it (`line_took`).
-        FindOut::Took => {}
-        FindOut::Left => {
+        FindOut::FindTook => {}
+        FindOut::FindLeft => {
             // The focus and the full screen of the session before do not come back in this one.
             app.find_back = Some((app.focus, app.agent.full_screen()));
             close_find(app, cmds);
         }
+        // The router of the group gives only the outs of the find panel here.
+        out => files_apply::docs_said(app, cmds, out),
     }
 }
 

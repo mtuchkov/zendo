@@ -19,30 +19,28 @@ pub fn docs_msg(app: &mut App, cmds: &mut Commands, msg: docs::Msg) {
 pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
     match out {
         docs::Out::Library(out) => library_said::library_said(app, cmds, out),
-        docs::Out::Editor(docs::EditorOut::Copy(text)) => cmds.copy(text),
-        docs::Out::Editor(docs::EditorOut::Save) => files::save(app, cmds),
-        docs::Out::Editor(docs::EditorOut::Leave) => files::leave_write(app, cmds),
-        docs::Out::Editor(docs::EditorOut::Finish) => files::finish_write(app, cmds),
-        // The sender of `docs::Msg::editor_behind()` reads it (`chat::open_panel`).
-        docs::Out::Editor(docs::EditorOut::KeepsKeys) => {}
-        docs::Out::Editor(docs::EditorOut::WriteNew) => files::start_write(app, cmds, true),
-        // The keys of write mode see the edits themselves, and do an action that no shared edit
-        // took (`write.rs`, `undo.rs`, `date_keys.rs`).
-        docs::Out::Editor(docs::EditorOut::Edited | docs::EditorOut::Unused) => {}
-        // The docs group keeps the history itself (`Docs::keep_log`), and the save reads its text
-        // where it asks for it (`files::save`).
-        docs::Out::Editor(
-            docs::EditorOut::History { .. }
-            | docs::EditorOut::ResumeLog { .. }
-            | docs::EditorOut::SaveText(_),
-        ) => {}
-        // A move by words counts as work where the read keys move (`read::move_word`), and a click
-        // keeps the cursor out of an annotation where the click is (`read::click_annotation`). The
-        // message of the annotation has no taker yet: no source of annotations runs (DOC-23, #319).
-        docs::Out::Editor(docs::EditorOut::Steps(_) | docs::EditorOut::OnAnnotation { .. }) => {}
-        docs::Out::Find(out) => super::find::find_said(app, cmds, out),
+        docs::Out::Editor(out) => editor_said(app, cmds, out),
+        out @ (docs::Out::FindList
+        | docs::Out::FindBack
+        | docs::Out::FindCancel(_)
+        | docs::Out::Recent(_)
+        | docs::Out::Symbols { .. }
+        | docs::Out::AskAll(_)
+        | docs::Out::OpenFound { .. }
+        | docs::Out::OpenSymbol(_)
+        | docs::Out::FindTook
+        | docs::Out::FindLeft
+        | docs::Out::FindShow) => super::find::find_said(app, cmds, out),
         docs::Out::Tree(out) => super::tree::told(app, cmds, out),
-        docs::Out::Work(out) => work::work_said(app, cmds, out),
+        out @ (docs::Out::DeltaOpen(_)
+        | docs::Out::DeltaCancel(_)
+        | docs::Out::VisitEnded { .. }
+        | docs::Out::DeltaChanges { .. }
+        | docs::Out::NoDeltaChanges
+        | docs::Out::SyncVisit
+        | docs::Out::DiffWanted { .. }
+        | docs::Out::CountedVisit(_)
+        | docs::Out::DeltaDo(_)) => work::work_said(app, cmds, out),
         docs::Out::Logs(text) => cmds.push(Cmd::Write {
             file: Own::Logs,
             text,
@@ -57,10 +55,10 @@ pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::
         | docs::Out::Typed(_) => {}
         // The sender of a message of the tabs that opens, closes or shows a tab reads what they
         // tell (`note_tabs::tabs_msg`); a question of the colors that is not new and an answer
-        // of the colors change no tab, and the tabs tell `Same` (`colors::whose_said`).
+        // of the colors change no tab, and the tabs tell nothing (`colors::whose_said`).
         // The sender of `docs::Msg::tab_of_open` reads the place of the tab
         // (`note_tabs::show_tab_of_open`).
-        docs::Out::Tabs(_) | docs::Out::TabAt(_) => {}
+        docs::Out::TabsChanged | docs::Out::Went { .. } | docs::Out::TabAt(_) => {}
         docs::Out::BackupFailed(_) => super::conflict::backup_failed(app),
         docs::Out::TabsCancel { session, ticket } => {
             cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::TabsWhose(session), ticket)))
@@ -91,9 +89,7 @@ pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::
         // The commands of the editor go with the commands of the root, in the order of the step,
         // as the root sent them before the docs group (BUDGET-1, DOC-23); the group lifts each
         // (`docs::editor_said`), and one that comes unlifted goes the same way.
-        docs::Out::Do(docs::Cmd::Editor(cmd)) | docs::Out::Editor(docs::EditorOut::Do(cmd)) => {
-            cmds.push(Cmd::docs(cmd))
-        }
+        docs::Out::Do(docs::Cmd::Editor(cmd)) => cmds.push(Cmd::docs(cmd)),
         // The commands of the find panel go with the commands of the root, in the order of the
         // step, as the root sent them before the docs group (ADR 0017, FIND-3).
         docs::Out::Do(cmd @ docs::Cmd::Find(_)) => cmds.push(Cmd::Docs(cmd)),
@@ -102,6 +98,35 @@ pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::
         // open and a hash of a note go after them (ADR 0008, ADR 0009).
         docs::Out::Do(cmd) if cmd.with_root() => cmds.push(Cmd::Docs(cmd)),
         docs::Out::Do(cmd) => cmds.files.push(Cmd::Docs(cmd)),
+    }
+}
+
+/// What the editor and its read view tell the root (COMP-3).
+fn editor_said(app: &mut App, cmds: &mut Commands, out: docs::EditorOut) {
+    match out {
+        docs::EditorOut::Copy(text) => cmds.copy(text),
+        docs::EditorOut::Save => files::save(app, cmds),
+        docs::EditorOut::Leave => files::leave_write(app, cmds),
+        docs::EditorOut::Finish => files::finish_write(app, cmds),
+        // The sender of `docs::Msg::editor_behind()` reads it (`chat::open_panel`).
+        docs::EditorOut::KeepsKeys => {}
+        docs::EditorOut::WriteNew => files::start_write(app, cmds, true),
+        // The keys of write mode see the edits themselves, and do an action that no shared edit
+        // took (`write.rs`, `undo.rs`, `date_keys.rs`).
+        docs::EditorOut::Edited | docs::EditorOut::Unused => {}
+        // The docs group keeps the history itself (`Docs::keep_log`), and the save reads its text
+        // where it asks for it (`files::save`).
+        docs::EditorOut::History { .. }
+        | docs::EditorOut::ResumeLog { .. }
+        | docs::EditorOut::SaveText(_) => {}
+        // A move by words counts as work where the read keys move (`read::move_word`), and a click
+        // keeps the cursor out of an annotation where the click is (`read::click_annotation`). The
+        // message of the annotation has no taker yet: no source of annotations runs (DOC-23, #319).
+        docs::EditorOut::Steps(_) | docs::EditorOut::OnAnnotation { .. } => {}
+        // The commands of the editor go with the commands of the root, in the order of the step,
+        // as the root sent them before the docs group (BUDGET-1, DOC-23); the group lifts each
+        // (`docs::editor_said`), and one that comes unlifted goes the same way.
+        docs::EditorOut::Do(cmd) => cmds.push(Cmd::docs(cmd)),
     }
 }
 

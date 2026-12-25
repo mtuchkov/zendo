@@ -111,7 +111,7 @@ fn the_root_gives_each_cancel_with_its_field() {
     let ticket = app::Latest::<()>::default().start().0;
     // The preview of find.
     let mut cmds = Commands::default();
-    app_find::find_said(&mut app, &mut cmds, docs::FindOut::Cancel(ticket));
+    app_find::find_said(&mut app, &mut cmds, docs::Out::FindCancel(ticket));
     assert_eq!(cancels(cmds), [(Task::Preview, ticket)]);
     chip_window_cancels(&mut app);
     head_cancels(&mut app);
