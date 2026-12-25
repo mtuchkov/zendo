@@ -13,7 +13,7 @@ mod pane;
 mod shown;
 pub use cmd::{Cmd, News};
 pub use composer::Composer;
-pub use composer::at::{AT_ROWS, AtKey};
+pub use composer::at::AT_ROWS;
 pub use composer::composer_edit::{EditMsg, EditOut, update};
 pub use composer::composer_msg::{Msg as ComposerMsg, Out as ComposerOut};
 pub use pane::{ChatPane, Msg, Out};

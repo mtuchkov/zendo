@@ -1,6 +1,6 @@
 //! What the side chats and the transcript tell, lifted into the outs of the group (COMP-3,
 //! COMP-7): the group keeps what is its own and tells the root only what the root does.
-use super::{Agent, ChatMsg, Cmd, InputOut, Msg, Out};
+use super::{Agent, ChatMsg, Cmd, Msg, Out};
 use crate::core::agent::board_link::{self, BOARD_REQUEST};
 use crate::core::agent::chat_input::ComposerMsg;
 use crate::core::agent::chat_input::{ComposerOut, EditOut, Out as ChatOut};
@@ -8,6 +8,7 @@ use crate::core::agent::side_chats::{self, FORK_ASK};
 use crate::core::agent::{hold, transcript};
 use crate::core::app;
 use crate::core::shared::agent::{Pick, fork_id, session_of};
+use crate::core::shared::input_out::InputOut;
 use crate::core::shared::{At, agent};
 
 /// What the chat pane tells: a command goes on to the root as a command of the group.

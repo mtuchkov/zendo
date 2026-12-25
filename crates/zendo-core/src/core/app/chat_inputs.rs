@@ -6,6 +6,7 @@ use crate::core::app::{
     App, AtKey, Attachment, Chip, Commands, ComposerMsg, KeyEvent, PathBuf, Question, chips,
     events, held, info, side_info, undo,
 };
+use crate::core::shared::input_out::InputOut;
 use crate::keys::ChatAct;
 use crate::text::editor::DateKey;
 use std::collections::BTreeSet;
@@ -153,7 +154,7 @@ pub(in crate::core) fn input_of(
 pub(in crate::core) fn label_of(outs: Vec<agent::Out>) -> String {
     outs.into_iter()
         .find_map(|o| {
-            if let agent::Out::Chat(agent::InputOut::Label(l)) = o {
+            if let agent::Out::Chat(InputOut::Label(l)) = o {
                 Some(l)
             } else {
                 None
@@ -173,7 +174,7 @@ pub(in crate::core) fn at_key(
     input(app, cmds, ComposerMsg::KeyAt { key, act, take })
         .into_iter()
         .find_map(|o| {
-            if let agent::Out::Chat(agent::InputOut::At(v)) = o {
+            if let agent::Out::Chat(InputOut::At(v)) = o {
                 Some(v)
             } else {
                 None
@@ -192,14 +193,14 @@ pub(in crate::core) fn slash_key(
 ) -> bool {
     input(app, cmds, ComposerMsg::KeySlash { key, act, take })
         .iter()
-        .any(|o| matches!(o, agent::Out::Chat(agent::InputOut::Slash)))
+        .any(|o| matches!(o, agent::Out::Chat(InputOut::Slash)))
 }
 
 /// Whether the date selector of the active input took the key (TEXT-16, TEXT-17).
 pub(in crate::core) fn date_key(app: &mut App, cmds: &mut Commands, key: DateKey) -> bool {
     input(app, cmds, ComposerMsg::Date(key))
         .iter()
-        .any(|o| matches!(o, agent::Out::Chat(agent::InputOut::Took)))
+        .any(|o| matches!(o, agent::Out::Chat(InputOut::Took)))
 }
 
 /// The selected text of the active input, copied, and cut with `cut` (PANES-37).
@@ -207,7 +208,7 @@ pub(in crate::core) fn selected(app: &mut App, cmds: &mut Commands, cut: bool) -
     input(app, cmds, ComposerMsg::Selected { cut })
         .into_iter()
         .find_map(|o| {
-            if let agent::Out::Chat(agent::InputOut::Copied(t)) = o {
+            if let agent::Out::Chat(InputOut::Copied(t)) = o {
                 Some(t)
             } else {
                 None
@@ -220,7 +221,7 @@ pub(in crate::core) fn next_pick(app: &mut App, cmds: &mut Commands, n: usize) -
     input(app, cmds, ComposerMsg::NextPick(n))
         .into_iter()
         .find_map(|o| {
-            if let agent::Out::Chat(agent::InputOut::Pick(v)) = o {
+            if let agent::Out::Chat(InputOut::Pick(v)) = o {
                 Some(v)
             } else {
                 None
@@ -234,7 +235,7 @@ pub(in crate::core) fn take_text(app: &mut App, cmds: &mut Commands) -> String {
     input(app, cmds, ComposerMsg::TakeText)
         .into_iter()
         .find_map(|o| {
-            if let agent::Out::Chat(agent::InputOut::Text(v)) = o {
+            if let agent::Out::Chat(InputOut::Text(v)) = o {
                 Some(v)
             } else {
                 None
@@ -248,7 +249,7 @@ pub(in crate::core) fn take_context(app: &mut App, cmds: &mut Commands) -> Optio
     input(app, cmds, ComposerMsg::TakeContext)
         .into_iter()
         .find_map(|o| {
-            if let agent::Out::Chat(agent::InputOut::Context(v)) = o {
+            if let agent::Out::Chat(InputOut::Context(v)) = o {
                 Some(v)
             } else {
                 None
@@ -262,7 +263,7 @@ pub(in crate::core) fn take_attach(app: &mut App, cmds: &mut Commands) -> Vec<At
     input(app, cmds, ComposerMsg::TakeAttach)
         .into_iter()
         .find_map(|o| {
-            if let agent::Out::Chat(agent::InputOut::Attach(v)) = o {
+            if let agent::Out::Chat(InputOut::Attach(v)) = o {
                 Some(v)
             } else {
                 None
@@ -280,7 +281,7 @@ pub(in crate::core) fn take_message(
     input_of(app, cmds, slot, ComposerMsg::TakeMessage)
         .into_iter()
         .find_map(|o| {
-            if let agent::Out::Chat(agent::InputOut::Message(q, chips)) = o {
+            if let agent::Out::Chat(InputOut::Message(q, chips)) = o {
                 Some((q, chips))
             } else {
                 None
@@ -297,7 +298,7 @@ pub(in crate::core) fn take_question(
     input(app, cmds, ComposerMsg::TakeQuestion(absent))
         .into_iter()
         .find_map(|o| {
-            if let agent::Out::Chat(agent::InputOut::Question(v)) = o {
+            if let agent::Out::Chat(InputOut::Question(v)) = o {
                 Some(v)
             } else {
                 None
