@@ -9,8 +9,8 @@ use super::{
 use crate::core::agent::TermMsg;
 use crate::core::app::code_nav::search;
 use crate::core::app::{
-    Task, ViewMsg, chat, cmd, events, field_keys, files, files_apply, info, jumps, modes,
-    note_tabs, pointer, selection, version,
+    Task, chat, cmd, events, field_keys, files, files_apply, info, jumps, modes, note_tabs,
+    pointer, selection, version,
 };
 use crate::core::docs::FieldAt;
 use crate::core::docs::editor;
@@ -348,11 +348,7 @@ fn ask_all(app: &mut App, cmds: &mut Commands, q: String) {
     close_find(app, cmds);
     files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Mode(Mode::Read)));
     modes::look_msg(app, cmds, look::Msg::close());
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::View(ViewMsg::Pin(ALL_KEY.to_string())),
-    );
+    events::agent_msg(app, cmds, agent::Msg::view_pin(ALL_KEY.to_string()));
     chat::open_panel(app, cmds);
     chat::ask(app, cmds, q, ALL_KEY.into());
 }

@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use std::{fs, thread};
 use zendo::core::app::query;
 use zendo::core::app::{
-    CHAT_KEY, Cmd, ComposerMsg, Focus, Item, PasteInto, SAY_HERE, TAB_PAUSE, ViewMsg, info,
+    CHAT_KEY, Cmd, ComposerMsg, Focus, Item, PasteInto, SAY_HERE, TAB_PAUSE, info,
 };
 use zendo::core::docs::editor;
 use zendo::core::docs::editor::read;
@@ -316,10 +316,10 @@ async fn tab_goes_to_the_transcript_to_select_copy_and_add() {
     let alt_shift = KeyModifiers::ALT | KeyModifiers::SHIFT;
     let row = cursor_row(&a);
     let at = query::agent(&a).view().transcript().cursor().0;
-    a.agent_msg(agent::Msg::View(ViewMsg::Place {
-        row: at,
-        col: row[..row.find("what").unwrap()].chars().count(),
-    }));
+    a.agent_msg(agent::Msg::view_place(
+        at,
+        row[..row.find("what").unwrap()].chars().count(),
+    ));
     a.on_key(KeyEvent::new(KeyCode::Char('L'), alt_shift));
     key(&mut a, KeyCode::Char('h'));
     key(&mut a, KeyCode::Char('h'));

@@ -1,6 +1,6 @@
 //! The pointer in the app: the root gives it its messages and does what it tells (COMP-3,
 //! COMP-5, COMP-6).
-use super::{App, Cmd, Commands, PointerMsg, PointerOut, ViewMsg};
+use super::{App, Cmd, Commands, PointerMsg, PointerOut};
 use crate::core::agent;
 use crate::core::app::{cmd, events, input, link_open, mouse, selection, wake};
 
@@ -21,12 +21,12 @@ pub(in crate::core) fn pointer_msg(
                 link_open::clicked(app, cmds, (x, y, height), rows)
             }
             PointerOut::Released { sel, rows } => selection::released(app, cmds, sel, rows),
-            PointerOut::Unselect => view_msg(app, cmds, ViewMsg::Unselect),
+            PointerOut::Unselect => view_msg(app, cmds, agent::Msg::view_unselect()),
             PointerOut::RowsDrag { y, h, x, free } => {
-                view_msg(app, cmds, ViewMsg::Drag { y, h, x, free })
+                view_msg(app, cmds, agent::Msg::view_drag(y, h, x, free))
             }
             // The drag at the edge of the transcript scrolls it (PANES-52).
-            PointerOut::EdgeScroll(by) => view_msg(app, cmds, ViewMsg::EdgeScroll(by)),
+            PointerOut::EdgeScroll(by) => view_msg(app, cmds, agent::Msg::view_edge_scroll(by)),
             PointerOut::Edge(edge) => wake::edge_drag(app, edge),
             PointerOut::Text { text, chat } => selection::selected(app, cmds, text, chat, false),
             PointerOut::Focus(pane) => input::focus_on(app, cmds, pane),
@@ -49,8 +49,8 @@ pub(in crate::core) fn outside_msg(app: &mut App, cmds: &mut Commands, msg: Poin
     );
 }
 
-fn view_msg(app: &mut App, cmds: &mut Commands, msg: ViewMsg) {
-    events::agent_msg(app, cmds, agent::Msg::View(msg));
+fn view_msg(app: &mut App, cmds: &mut Commands, msg: agent::Msg) {
+    events::agent_msg(app, cmds, msg);
 }
 
 /// The lines of a scroll event now: 3 for a wheel notch, 1 inside a fast run of events.

@@ -9,7 +9,7 @@ use super::tests::{
 };
 use super::{App, Begin, Duration, Event, Executor, Input, Instant, Msg, Start, mpsc, run_on};
 use crate::core::app::query;
-use crate::core::app::{Cmd, Config, FileOp, Focus, PointerMsg, ViewMsg, fit, info};
+use crate::core::app::{Cmd, Config, FileOp, Focus, PointerMsg, fit, info};
 use crate::core::docs::{PlainMsg, TreePlain};
 use crate::core::docs::{library, tree};
 use crate::core::shared::agent;
@@ -743,7 +743,7 @@ async fn the_start_tells_a_fact_of_the_disk_once_whoever_looks_first() {
 /// was answered.
 fn chat() -> App {
     let mut app = test_app::app();
-    let open = Msg::agent(core_agent::Msg::View(ViewMsg::Open));
+    let open = Msg::agent(core_agent::Msg::view_open());
     let _ = sent(&mut app, [open, music_answered()]);
     let _ = sent(&mut app, [Msg::Mouse(PointerMsg::Focus(Focus::Claude))]);
     app

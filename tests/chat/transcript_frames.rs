@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use zendo::core::agent;
 use zendo::core::agent::TranscriptMsg;
 use zendo::core::app::query;
-use zendo::core::app::{At, Focus, Item, Msg, ViewMsg, info};
+use zendo::core::app::{At, Focus, Item, Msg, info};
 use zendo::core::shared::agent::Event;
 use zendo::keys::Pane;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
@@ -59,7 +59,7 @@ fn chat(name: &str, n: usize) -> (PathBuf, App) {
         &[("docs/notes/2026-11-18-n.md", &format!("# N\n\n{doc}"))],
     );
     let mut a = app(&root);
-    a.agent_msg(agent::Msg::View(ViewMsg::Show));
+    a.agent_msg(agent::Msg::view_show());
     let k = info::key(&a);
     (0..n).for_each(|i| {
         a.transcript(TranscriptMsg::Item {
@@ -109,7 +109,7 @@ fn a_click_in_a_long_thread_takes_the_row_under_the_pointer() {
     // A thread that comes back from the agent: its items come in a burst, with no fit between.
     replay_burst(&mut a, 1200);
     let _ = draw(&mut a, 140, 40);
-    a.agent_msg(agent::Msg::View(ViewMsg::Scroll { up: true, n: 6000 }));
+    a.agent_msg(agent::Msg::view_scroll(true, 6000));
     let wrong = click_rounds(&mut a, 140);
     let _ = fs::remove_dir_all(&root);
     assert!(
@@ -130,7 +130,7 @@ fn a_click_after_a_new_width_takes_the_row_under_the_pointer() {
     let _ = draw(&mut a, 140, 40);
     // The user makes the terminal wider: the chat pane has a new width.
     let _ = draw(&mut a, W2, 40);
-    a.agent_msg(agent::Msg::View(ViewMsg::Scroll { up: true, n: 6000 }));
+    a.agent_msg(agent::Msg::view_scroll(true, 6000));
     let wrong = click_rounds(&mut a, W2);
     let _ = fs::remove_dir_all(&root);
     assert!(
@@ -296,7 +296,7 @@ fn a_drag_after_an_event_of_the_agent_selects_the_rows_that_show() {
     let (root, mut a) = chat("frames-drag", 600);
     let _ = draw(&mut a, 140, 40);
     let _ = draw(&mut a, W2, 40);
-    a.agent_msg(agent::Msg::View(ViewMsg::Scroll { up: true, n: 3000 }));
+    a.agent_msg(agent::Msg::view_scroll(true, 3000));
     let key = info::key(&a);
     let mut wrong = Vec::new();
     for round in 0..6 {
@@ -374,7 +374,7 @@ async fn the_cursor_keeps_its_text_after_the_key_of_the_tree() {
         &[("docs/notes/2026-11-18-n.md", "# N\n\ntext\n")],
     );
     let mut a = app(&root);
-    a.agent_msg(agent::Msg::View(ViewMsg::Show));
+    a.agent_msg(agent::Msg::view_show());
     a.focus_on(Focus::Claude);
     draw(&mut a, 160, 40);
     let key = info::key(&a);

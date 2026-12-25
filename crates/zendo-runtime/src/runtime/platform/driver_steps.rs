@@ -2,7 +2,7 @@
 //! asks for, the times of an input event and of a draw, and the telemetry log of the test.
 use super::{App, At, Cmd, Driver, Msg, PathBuf, clock};
 use crate::core::app::leaving_group;
-use crate::core::app::{Focus, ViewMsg, query, step};
+use crate::core::app::{Focus, query, step};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg, WorkPlain};
 use crate::core::docs::{tree, writes};
 use crate::core::screen::{copies, pointer as core_pointer};
@@ -284,7 +284,7 @@ impl Driver {
     }
 
     pub fn open_panel(&mut self) {
-        self.agent_msg(agent::Msg::View(ViewMsg::Open));
+        self.agent_msg(agent::Msg::view_open());
     }
 
     pub fn switch_session(&mut self, n: usize) {

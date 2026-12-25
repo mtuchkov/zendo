@@ -3,8 +3,8 @@ use crate::common;
 use common::{app, draw, repo};
 use std::fs;
 use zendo::core::agent;
+use zendo::core::app::Focus;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, ViewMsg};
 use zendo::keys::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver;
 
@@ -39,7 +39,7 @@ fn dragging_the_chat_edge_left_widens_the_chat() {
             ],
         );
         let mut a = app(&root);
-        a.agent_msg(agent::Msg::View(ViewMsg::Show));
+        a.agent_msg(agent::Msg::view_show());
         draw(&mut a, 120, 30);
         let (before, edge) = (chat_width(&a), a.screen().pane_rects()[1].1.x);
         let x = (edge as i32 + off) as u16;

@@ -34,6 +34,7 @@ pub(in crate::core::agent) mod terms_io;
 pub(in crate::core::agent) mod titles;
 pub(in crate::core::agent) mod transcript;
 mod view;
+mod view_msgs;
 mod view_reads;
 mod wrap;
 pub use board::Sub;
@@ -271,7 +272,7 @@ impl Agent {
                 let (said, told) = view::view_msg(&mut self.view, &mut self.threads, msg, at);
                 told.into_iter()
                     .for_each(|o| lift::transcript_said(self, o, at, out));
-                out.extend(said.into_iter().map(Out::View));
+                out.extend(said.into_iter().filter_map(out::view_said));
             }
             Msg::Chat(msg) => self.chat_msg(msg, at, out),
             Msg::Jobs(msg) => self

@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use std::{env, fs, process};
 use zendo::core::agent;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Mode, ViewMsg, input};
+use zendo::core::app::{Focus, Mode, input};
 use zendo::core::shared::telemetry::Trigger;
 use zendo::keys::Pane;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
@@ -168,7 +168,7 @@ async fn typed_text_is_not_counted() {
 async fn a_tab_key_in_the_transcript_counts_under_the_chat() {
     let (root, data, mut a) = counting("count-tab-transcript");
     a.open_panel();
-    a.agent_msg(agent::Msg::View(ViewMsg::Show));
+    a.agent_msg(agent::Msg::view_show());
     a.focus_on(Focus::Claude);
     key(&mut a, KeyCode::Tab);
     assert_eq!(input::key_pane(&a), Pane::Transcript);

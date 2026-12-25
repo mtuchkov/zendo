@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::{fs, process};
 use zendo::core::agent::TermMsg;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Item, ViewMsg};
+use zendo::core::app::{Focus, Item};
 use zendo::core::{agent, app};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver as App;
@@ -70,7 +70,7 @@ fn run(a: &mut App, i: usize, command: &str) {
 fn to_input(a: &mut App) {
     alt(a, 'q');
     a.focus_on(Focus::Claude);
-    a.agent_msg(agent::Msg::View(ViewMsg::Focus(false)));
+    a.agent_msg(agent::Msg::view_focus(false));
 }
 
 fn input(a: &App) -> String {

@@ -122,6 +122,13 @@ pub enum Out {
     Open,
 }
 
+impl Msg {
+    /// `bottom`: the new rows come into the frozen transcript at the next draw (PANES-54).
+    pub(in crate::core) fn bottom() -> Msg {
+        Msg::Refreeze(Refreeze::End)
+    }
+}
+
 impl ChatView {
     /// The message changes the view; the rows of the transcript are the laid rows of the thread in
     /// `threads`, whose items in its window a fit asks its parent to lay (MODEL-7, COMP-3).

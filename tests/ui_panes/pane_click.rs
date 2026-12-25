@@ -7,7 +7,7 @@ use std::fs;
 use std::path::PathBuf;
 use zendo::core::agent;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Mode, ViewMsg, input, overlays};
+use zendo::core::app::{Focus, Mode, input, overlays};
 use zendo::keys::Pane;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
@@ -57,7 +57,7 @@ fn three_panes(name: &str) -> (PathBuf, App) {
     let mut a = app(&root);
     a.open_file(root.join("docs/notes/n.md"));
     a.toggle_tree();
-    a.agent_msg(agent::Msg::View(ViewMsg::Show));
+    a.agent_msg(agent::Msg::view_show());
     a.focus_on(Focus::Note);
     draw(&mut a, 160, 30);
     (root, a)

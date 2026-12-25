@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 use zendo::core::agent::TranscriptMsg;
 use zendo::core::app::query;
-use zendo::core::app::{At, Focus, Item, ViewMsg, info};
+use zendo::core::app::{At, Focus, Item, info};
 use zendo::core::{agent, app as core_app};
 use zendo::keys::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::{Driver as App, clock};
@@ -72,7 +72,7 @@ fn at(screen: &[String], text: &str) -> (u16, u16) {
 fn chat_with_rows(name: &str, n: usize) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/n.md", "# N\n")]);
     let mut a = app(&root);
-    a.agent_msg(agent::Msg::View(ViewMsg::Show));
+    a.agent_msg(agent::Msg::view_show());
     a.focus_on(Focus::Claude);
     let k = info::key(&a);
     (0..n).for_each(|i| {
@@ -329,7 +329,7 @@ fn end_takes_in_the_new_rows(a: &mut App, frozen: usize) {
 fn the_wheel_reaches_the_top_of_a_long_message_while_the_transcript_has_the_keys() {
     let root = repo("transcript-wheel-long", &[("docs/notes/n.md", "# N\n")]);
     let mut a = app(&root);
-    a.agent_msg(agent::Msg::View(ViewMsg::Show));
+    a.agent_msg(agent::Msg::view_show());
     a.focus_on(Focus::Claude);
     let k = info::key(&a);
     let text: String = (0..300)

@@ -99,7 +99,7 @@ digraph app_top {
   "core/agent" -> "core/recaps" [label="2"];
   "core/agent" -> "core/reviews" [label="1"];
   "core/agent" -> "core/root" [label="6"];
-  "core/agent" -> "core/shared" [label="45"];
+  "core/agent" -> "core/shared" [label="46"];
   "core/agent" -> "core/side_chats" [label="9"];
   "core/agent" -> "core/terms_io" [label="7"];
   "core/agent" -> "core/titles" [label="6"];
@@ -302,7 +302,7 @@ digraph app_top {
   "runtime" -> "core/pointer" [label="4"];
   "runtime" -> "core/recaps" [label="2"];
   "runtime" -> "core/rekey" [label="8"];
-  "runtime" -> "core/root" [label="111"];
+  "runtime" -> "core/root" [label="110"];
   "runtime" -> "core/shared" [label="101"];
   "runtime" -> "core/side_chats" [label="4"];
   "runtime" -> "core/status" [label="7"];

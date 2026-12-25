@@ -8,7 +8,7 @@ use std::fs;
 use std::path::Path;
 use zendo::core::agent;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Mode, ViewMsg, info, overlays};
+use zendo::core::app::{Focus, Mode, info, overlays};
 use zendo::core::docs::find::FindMode;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::platform::Driver as App;
@@ -188,7 +188,7 @@ async fn slash_opens_find_where_no_text_is_typed() {
         ("transcript", true, |a| {
             a.open_panel();
             a.focus_on(Focus::Claude);
-            a.agent_msg(agent::Msg::View(ViewMsg::Focus(true)));
+            a.agent_msg(agent::Msg::view_focus(true));
         }),
         ("write", false, |a| key(a, KeyCode::Char('i'))),
         ("chat input", false, |a| {

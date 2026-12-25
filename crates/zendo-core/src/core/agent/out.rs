@@ -124,7 +124,10 @@ pub enum Out {
     /// What the names and the titles tell the root.
     Names(names::Out),
     Titles(titles::Out),
-    View(ViewOut),
+    /// The user opens the chat panel: the root starts the agent and shows the view (PANES-15).
+    OpenPanel,
+    /// The transcript did nothing with a key: the root may (`key_transcript`).
+    KeyUnused,
     /// What the choice of a terminal tells the root (COMP-3): show terminal `i` in the chat pane
     /// and start its shell (TERM-12, TERM-37), and then put the command into it
     /// (`terms_io::Msg::PutInto`); show the chat of agent session `n`, and then show slot `n` on the
@@ -280,6 +283,16 @@ fn said_up(said: terms_io::Said) -> Out {
         Said::MouseTaken { pressed } => Out::MouseTaken { pressed },
         Said::Wheel { n, up } => Out::Wheel { n, up },
         Said::Failed { n, error } => Out::CliFailed { n, error },
+    }
+}
+
+/// What the view of the chat pane tells goes on to the root; a round of rows to lay stays in the
+/// group (`view::view_msg`).
+pub(super) fn view_said(o: ViewOut) -> Option<Out> {
+    match o {
+        ViewOut::Open => Some(Out::OpenPanel),
+        ViewOut::Unused => Some(Out::KeyUnused),
+        ViewOut::Settle { .. } => None,
     }
 }
 

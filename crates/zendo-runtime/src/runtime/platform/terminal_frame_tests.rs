@@ -5,7 +5,7 @@ use super::{
     shown, written,
 };
 use crate::core::agent as core_agent;
-use crate::core::app::{ViewMsg, info, query, step};
+use crate::core::app::{info, query, step};
 use crate::core::shared::agent;
 use crate::runtime::platform::test_app;
 use crate::runtime::platform::{frames, perform};
@@ -73,11 +73,7 @@ async fn the_frame_after_messages_lays_its_rows_first() {
         },
         at,
     );
-    step::update(
-        &mut app,
-        Msg::agent(core_agent::Msg::View(ViewMsg::Open)),
-        at,
-    );
+    step::update(&mut app, Msg::agent(core_agent::Msg::view_open()), at);
     let key = info::key(&app);
     let answer = agent::Event::Text {
         key: key.clone(),

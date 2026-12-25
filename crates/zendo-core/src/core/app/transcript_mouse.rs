@@ -3,7 +3,7 @@
 //! drag at the edge of the pane (`core::screen::pointer`, PANES-52).
 use super::{App, Commands, PointerMsg};
 use crate::core::app::{events, pointer};
-use crate::core::{agent, app, ui};
+use crate::core::{agent, ui};
 
 /// A click in the transcript: the keys go there, with the cursor under the pointer; a drag
 /// from here selects its rows (PANES-46, PANES-50).
@@ -14,7 +14,7 @@ pub(in crate::core) fn click_rows(
     h: usize,
     x: usize,
 ) {
-    events::agent_msg(app, cmds, agent::Msg::View(app::ViewMsg::Click { y, h, x }));
+    events::agent_msg(app, cmds, agent::Msg::view_click(y, h, x));
     pointer::pointer_msg(app, cmds, PointerMsg::InRows);
 }
 
@@ -22,13 +22,12 @@ pub(in crate::core) fn click_rows(
 /// in read mode, so the view that follows the cursor scrolls on; else only the view scrolls
 /// (PANES-14, PANES-59).
 pub(in crate::core) fn wheel_rows(app: &mut App, cmds: &mut Commands, up: bool, n: usize) {
-    use crate::core::app::ViewMsg;
     let msg = if ui::transcript_holds(app) {
-        ViewMsg::Wheel { up, n }
+        agent::Msg::view_wheel(up, n)
     } else {
-        ViewMsg::Scroll { up, n }
+        agent::Msg::view_scroll(up, n)
     };
-    events::agent_msg(app, cmds, agent::Msg::View(msg));
+    events::agent_msg(app, cmds, msg);
 }
 
 /// The wheel during a drag in the transcript: the view scrolls, and the selection grows to the
@@ -40,7 +39,7 @@ pub(in crate::core) fn wheel_drag(app: &mut App, cmds: &mut Commands, up: bool, 
         return false;
     }
     let before = app.agent.transcript_cursor();
-    events::agent_msg(app, cmds, agent::Msg::View(app::ViewMsg::Scroll { up, n }));
+    events::agent_msg(app, cmds, agent::Msg::view_scroll(up, n));
     pointer::pointer_msg(app, cmds, PointerMsg::ViewScrolled);
     // The text under the pointer moved: a ctrl at the end of the drag selects, it opens no link.
     // A view that cannot scroll moves no text: a drag of one char stays a click (LINK-9).

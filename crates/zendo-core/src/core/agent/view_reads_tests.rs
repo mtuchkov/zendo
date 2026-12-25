@@ -8,9 +8,9 @@ use crate::core::times;
 fn the_group_tells_whether_the_chat_pane_shows() {
     let mut g = Agent::default();
     assert!(!g.chat_shown(), "closed at the start");
-    g.update(Msg::View(ViewMsg::Show), times::now());
+    g.update(Msg::view_show(), times::now());
     assert!(g.chat_shown(), "open after the show");
-    g.update(Msg::View(ViewMsg::Hide), times::now());
+    g.update(Msg::view_hide(), times::now());
     assert!(!g.chat_shown(), "closed after the hide");
 }
 
@@ -19,9 +19,9 @@ fn the_group_tells_whether_the_chat_pane_shows() {
 fn the_group_tells_the_pinned_thread() {
     let mut g = Agent::default();
     assert_eq!(g.chat_pinned(), None);
-    g.update(Msg::View(ViewMsg::Pin("all".into())), times::now());
+    g.update(Msg::view_pin("all".into()), times::now());
     assert_eq!(g.chat_pinned(), Some("all"));
-    g.update(Msg::View(ViewMsg::Unpin), times::now());
+    g.update(Msg::view_unpin(), times::now());
     assert_eq!(g.chat_pinned(), None);
 }
 
@@ -31,12 +31,12 @@ fn the_group_tells_the_pinned_thread() {
 fn the_group_tells_the_keys_and_the_cursor_of_the_transcript() {
     let mut g = Agent::default();
     assert!(!g.transcript_on());
-    g.update(Msg::View(ViewMsg::Focus(true)), times::now());
+    g.update(Msg::view_focus(true), times::now());
     assert!(g.transcript_on(), "the transcript has the keys");
     assert_eq!(g.transcript_cursor(), (0, 0));
     assert!(!g.transcript_selecting());
     assert!(!g.transcript_selects());
-    g.update(Msg::View(ViewMsg::Focus(false)), times::now());
+    g.update(Msg::view_focus(false), times::now());
     assert!(!g.transcript_on(), "the keys went back");
 }
 

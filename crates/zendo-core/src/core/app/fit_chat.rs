@@ -3,9 +3,10 @@
 //! pane lays the items of its window and of a screen around it, keeps its cursor on its text and
 //! freezes its rows while it has the keys. The session view that waits for a turn shows the end of
 //! the same thread at its own width (HANDOFF-1).
-use super::{App, Focus, Pass, ViewMsg};
+use super::{App, Focus, Pass};
 use crate::core::agent::TranscriptMsg;
 use crate::core::agent::{around, settles};
+use crate::core::app::ViewMsg;
 use crate::core::app::{after, info};
 use crate::core::ui::{ScreenLayout, cli};
 use crate::core::{agent, ui};
@@ -46,8 +47,8 @@ fn transcript(app: &mut App, msg: TranscriptMsg) {
     app.agent.update(agent::Msg::Transcript(msg), app.now);
 }
 
-fn view(app: &mut App, msg: ViewMsg) {
-    app.agent.update(agent::Msg::View(msg), app.now);
+fn view(app: &mut App, msg: agent::Msg) {
+    app.agent.update(msg, app.now);
 }
 
 /// The fit of the transcript of the screen `lay`: a cycle of its thread at the width of the pane,
@@ -57,7 +58,7 @@ pub(super) fn fit_chat(app: &mut App, pass: Pass, lay: &ScreenLayout) {
     match shows(app, lay) {
         Some(Shows::Pane { width, height }) => {
             let hold = ui::transcript_holds(app);
-            view(app, ViewMsg::BeforeFit { hold });
+            view(app, agent::Msg::view_before_fit(hold));
             transcript(
                 app,
                 TranscriptMsg::Fit {
@@ -68,7 +69,7 @@ pub(super) fn fit_chat(app: &mut App, pass: Pass, lay: &ScreenLayout) {
             fit_view(app, pass, &key, (width, height), hold);
         }
         Some(Shows::Tail { width, height }) => {
-            view(app, ViewMsg::Away);
+            view(app, agent::Msg::view_away());
             transcript(
                 app,
                 TranscriptMsg::Fit {
@@ -80,7 +81,7 @@ pub(super) fn fit_chat(app: &mut App, pass: Pass, lay: &ScreenLayout) {
             settle_tail(app, &key, height);
         }
         // The rows that come while the pane shows no transcript have no reader (PANES-66).
-        None => view(app, ViewMsg::Away),
+        None => view(app, agent::Msg::view_away()),
     }
 }
 
@@ -91,11 +92,12 @@ fn lay_after(app: &mut App, pass: Pass, shows: Shows) {
         Shows::Pane { width, .. } => {
             let rows = after::transcript_after(app, pass, width);
             let names = after::key_names(app, &rows);
-            view(app, ViewMsg::After { rows, names });
+            view(app, agent::Msg::View(ViewMsg::After { rows, names }));
         }
-        Shows::Tail { width, .. } => {
-            view(app, ViewMsg::Tail(after::thread_after(app, pass, width)))
-        }
+        Shows::Tail { width, .. } => view(
+            app,
+            agent::Msg::View(ViewMsg::Tail(after::thread_after(app, pass, width))),
+        ),
     }
 }
 
@@ -112,13 +114,7 @@ fn fit_view(app: &mut App, pass: Pass, key: &str, (w, h): (usize, usize), hold: 
     );
     view(
         app,
-        ViewMsg::Fit {
-            key: key.to_string(),
-            width: w,
-            height: h,
-            hold,
-            now: app.now,
-        },
+        agent::Msg::view_fit(key.to_string(), (w, h), hold, app.now),
     );
 }
 
@@ -222,7 +218,7 @@ pub(in crate::core) fn fit_shown(app: &mut App) {
             }
         }
         Some(Shows::Tail { width, height }) => {
-            view(app, ViewMsg::Away);
+            view(app, agent::Msg::view_away());
             if !laid_at(app, &key, width) {
                 transcript(
                     app,
@@ -235,6 +231,6 @@ pub(in crate::core) fn fit_shown(app: &mut App) {
             lay_after(app, Pass::Screen, Shows::Tail { width, height });
             settle_tail(app, &key, height);
         }
-        None => view(app, ViewMsg::Away),
+        None => view(app, agent::Msg::view_away()),
     }
 }

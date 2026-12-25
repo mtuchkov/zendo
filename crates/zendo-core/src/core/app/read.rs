@@ -2,9 +2,9 @@
 use super::{App, Commands, Pass, PointerMsg, version};
 use crate::core::app::work::{recap, review};
 use crate::core::app::{
-    ViewMsg, chat, cmd, conflict, delta, docs_calls, events, files, files_apply, fit, float, info,
-    input, jumps, library, link_open, modes, note_tabs, pointer, say, selection, spec, steps,
-    upgrade, work,
+    chat, cmd, conflict, delta, docs_calls, events, files, files_apply, fit, float, info, input,
+    jumps, library, link_open, modes, note_tabs, pointer, say, selection, spec, steps, upgrade,
+    work,
 };
 use crate::core::docs::editor;
 use crate::core::docs::editor::read;
@@ -70,7 +70,7 @@ fn step_note(app: &mut App, cmds: &mut Commands, d: isize) {
     files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::ToStart));
     // A note that another tab holds shows in that tab, at its place (TABS-4, TABS-16).
     note_tabs::show_tab_of_open(app, cmds);
-    events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Unpin));
+    events::agent_msg(app, cmds, agent::Msg::view_unpin());
 }
 
 /// The cursor to the start of the next word, or of this or the previous word.
@@ -101,7 +101,7 @@ fn read_action(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize) {
         }
         ReadAct::Back if app.agent.chat_shown() => {
             steps::drop_step_read(app, cmds);
-            events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Hide));
+            events::agent_msg(app, cmds, agent::Msg::view_hide());
         }
         ReadAct::Back => delta::close(app, cmds),
         ReadAct::Quit => conflict::quit(app, cmds),

@@ -1,8 +1,8 @@
 //! The keys of the chat transcript that need more than the transcript: `y` copies, and `a` adds
 //! the text to the chat input as a chip of its own color.
-use super::{App, CHAT_MARK, Commands, Refreeze, chips};
+use super::{App, CHAT_MARK, Commands, chips};
 use crate::core::app::{
-    ComposerMsg, ViewMsg, ViewOut, chat_keys, count, events, fit, info, link_open, selection, steps,
+    ComposerMsg, chat_keys, count, events, fit, info, link_open, selection, steps,
 };
 use crate::core::docs::link_open::NoLink;
 use crate::core::{agent, app};
@@ -26,11 +26,7 @@ pub(in crate::core) fn key_transcript(
     };
     // `bottom` takes the new rows into the frozen transcript (PANES-54).
     if act == TranscriptAct::Bottom {
-        return events::agent_msg(
-            app,
-            cmds,
-            agent::Msg::View(ViewMsg::Refreeze(Refreeze::End)),
-        );
+        return events::agent_msg(app, cmds, agent::Msg::view_bottom());
     }
     // `enter` opens the link under the cursor; elsewhere it goes back to the input (LINK-8).
     let act = match act {
@@ -40,15 +36,9 @@ pub(in crate::core) fn key_transcript(
         TranscriptAct::OpenLink => TranscriptAct::Input,
         other => other,
     };
-    let key = agent::Msg::View(ViewMsg::Key {
-        act: act.name(),
-        page,
-        now: app.now.instant,
-    });
+    let key = agent::Msg::view_key(act.name(), page, app.now.instant);
     let outs = events::agent_update(app, cmds, key);
-    let unused = outs
-        .iter()
-        .any(|o| matches!(o, agent::Out::View(ViewOut::Unused)));
+    let unused = outs.iter().any(|o| matches!(o, agent::Out::KeyUnused));
     app::agent_said(app, cmds, outs);
     if !unused {
         return;
@@ -68,7 +58,7 @@ fn copy_transcript(app: &mut App, cmds: &mut Commands) {
     let text = selection::transcript_text(app);
     if !text.is_empty() {
         cmds.copy(text);
-        events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Unselect));
+        events::agent_msg(app, cmds, agent::Msg::view_unselect());
     }
 }
 
@@ -90,7 +80,7 @@ fn transcript_to_chat(app: &mut App, cmds: &mut Commands) {
             at_end: true,
         },
     ));
-    events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Unselect));
+    events::agent_msg(app, cmds, agent::Msg::view_unselect());
     info::flash(
         app,
         format!(

@@ -3,7 +3,7 @@
 //! terminal.
 use super::{App, Commands, Focus, KeyEvent, Mode, Pass, SESSIONS, count};
 use crate::core::agent::TermMsg;
-use crate::core::app::{ComposerMsg, ViewMsg, events, files_apply, info, input, modes, side_info};
+use crate::core::app::{ComposerMsg, events, files_apply, info, input, modes, side_info};
 use crate::core::docs::editor;
 use crate::core::screen::look;
 use crate::core::shared::session::TERMINALS;
@@ -57,7 +57,7 @@ pub(in crate::core) fn open_terminal(app: &mut App, cmds: &mut Commands, i: usiz
     if !app.docs.float_open() {
         modes::look_msg(app, cmds, look::Msg::close());
     }
-    events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Show));
+    events::agent_msg(app, cmds, agent::Msg::view_show());
     app.focus = Focus::Claude;
     events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::Pane(Some(shell(i)))));
     events::agent_msg(app, cmds, agent::Msg::Terms(TermMsg::Touch(shell(i))));

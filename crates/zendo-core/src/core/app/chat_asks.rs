@@ -4,8 +4,8 @@ use super::{ensure_agent, saved_for_question, take_attach, without_session};
 use crate::core::agent;
 use crate::core::agent::TranscriptMsg;
 use crate::core::app::{
-    App, Attachment, Commands, Outgoing, PathBuf, Question, ViewMsg, cli, events, forks, fresh,
-    info, side_chat, side_info,
+    App, Attachment, Commands, Outgoing, PathBuf, Question, cli, events, forks, fresh, info,
+    side_chat, side_info,
 };
 use crate::core::shared::agent::{is_tab, strip_fork, strip_side};
 
@@ -144,7 +144,7 @@ fn ask_checked(app: &mut App, cmds: &mut Commands, q: Question, scope: &str, fre
         n: 0,
         fresh,
     };
-    events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::ToEnd));
+    events::agent_msg(app, cmds, agent::Msg::view_to_end());
     events::say_sent(app, cmds, key.clone());
     events::agent_msg(
         app,

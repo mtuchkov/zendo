@@ -8,7 +8,7 @@ use crate::core::agent as core_agent;
 use crate::core::agent::shown_chip;
 use crate::core::agent::{TermMsg, TranscriptMsg};
 use crate::core::app::leaving_group;
-use crate::core::app::{ViewMsg, chat, events, find, info, leaving, side_info, work};
+use crate::core::app::{chat, events, find, info, leaving, side_info, work};
 use crate::core::shared::agent::{fork_id, is_side};
 use crate::core::shared::session;
 use crate::keys as crate_keys;
@@ -195,7 +195,7 @@ pub(in crate::core) fn send_to_cli(app: &mut App, cmds: &mut Commands) {
             )),
         }),
     );
-    events::agent_msg(app, cmds, core_agent::Msg::View(ViewMsg::ToEnd));
+    events::agent_msg(app, cmds, core_agent::Msg::view_to_end());
     chat::save_drafts(app, cmds);
 }
 

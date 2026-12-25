@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use zendo::core::agent::{SidesMsg, TranscriptMsg};
 use zendo::core::app::query;
-use zendo::core::app::{Focus, ViewMsg, attention as app_attention, info};
+use zendo::core::app::{Focus, attention as app_attention, info};
 use zendo::core::media::attention as core_attention;
 use zendo::core::shared::agent::Event;
 use zendo::core::shared::session::{Command, State};
@@ -498,7 +498,7 @@ async fn the_sound_button_changes_only_its_line() {
 async fn a_blinking_session_shows_in_the_top_line_while_the_chat_is_closed() {
     let (root, mut a) = app_here("attn-top");
     chat_on(&mut a, 0);
-    a.agent_msg(agent::Msg::View(ViewMsg::Hide));
+    a.agent_msg(agent::Msg::view_hide());
     a.on_agent(Event::TurnEnd {
         key: session_key(1),
         stop: "end_turn".into(),

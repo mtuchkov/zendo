@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 use zendo::core::agent::{TermMsg, TranscriptMsg};
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Task, ToolUse, ViewMsg, new, overlays, step};
+use zendo::core::app::{Focus, Task, ToolUse, new, overlays, step};
 use zendo::core::docs::editor;
 use zendo::core::docs::tree as core_tree;
 use zendo::core::docs::{EditorPlain, LibraryPlain, PlainMsg, WorkPlain};
@@ -56,8 +56,8 @@ fn cursor_on(a: &mut App, text: &str) -> usize {
         .iter()
         .position(|r| r.contains(text))
         .expect("the row is on screen");
-    a.agent_msg(agent::Msg::View(ViewMsg::Focus(true)));
-    a.agent_msg(agent::Msg::View(ViewMsg::Place { row, col: 0 }));
+    a.agent_msg(agent::Msg::view_focus(true));
+    a.agent_msg(agent::Msg::view_place(row, 0));
     row
 }
 
@@ -722,7 +722,7 @@ fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of
         ("float", float),
     ] {
         let (root, mut core) = step_core(&format!("inter-click-then-{name}"));
-        agent_step(&mut core, agent::Msg::View(ViewMsg::Open));
+        agent_step(&mut core, agent::Msg::view_open());
         let (why, task) = step_read_of(&click_step_file(&mut core, "docs/a.md"));
         let left = leave(&mut core);
         assert_eq!(

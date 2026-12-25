@@ -4,7 +4,7 @@ use super::{App, Cmd, Item, agent, session_key, settle_quit};
 use crate::core::agent::{TermCmd, TermMsg, TermNews, TranscriptMsg};
 use crate::core::app::leaving_group;
 use crate::core::app::new::tests;
-use crate::core::app::{Commands, Msg, ViewMsg, events, float, query, step};
+use crate::core::app::{Commands, Msg, events, float, query, step};
 use crate::core::shared::session;
 use crate::core::shared::session::Message;
 use crate::core::{agent as core_agent, docs};
@@ -84,7 +84,7 @@ fn a_clear_and_its_text_in_one_tick_name_the_new_conversation() {
 fn a_start_and_an_end_in_one_tick_open_the_session_again() {
     let mut app = kept("s1");
     let mut cmds = Commands::default();
-    events::agent_msg(&mut app, &mut cmds, core_agent::Msg::View(ViewMsg::Show));
+    events::agent_msg(&mut app, &mut cmds, core_agent::Msg::view_show());
     told(
         &mut app,
         &mut cmds,

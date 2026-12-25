@@ -6,8 +6,8 @@ use super::{
 use crate::core::agent::TermMsg;
 use crate::core::app::chip_keys::tools;
 use crate::core::app::{
-    ViewMsg, cli, docs_calls, events, field_keys, files, files_apply, find, float, info, library,
-    modes, side_info, steps, terminal,
+    cli, docs_calls, events, field_keys, files, files_apply, find, float, info, library, modes,
+    side_info, steps, terminal,
 };
 use crate::core::docs::editor;
 use crate::core::screen::look;
@@ -67,12 +67,12 @@ pub fn open_panel(app: &mut App, cmds: &mut Commands) {
     if !keeps {
         modes::look_msg(app, cmds, look::Msg::close());
     } // the chat takes the screen (PANES-15)
-    events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Show));
+    events::agent_msg(app, cmds, agent::Msg::view_show());
     if !keeps {
         app.focus = Focus::Claude;
-        events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Focus(false)));
+        events::agent_msg(app, cmds, agent::Msg::view_focus(false));
     }
-    events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::ToEnd));
+    events::agent_msg(app, cmds, agent::Msg::view_to_end());
     open_session(app, cmds);
 }
 
@@ -147,8 +147,8 @@ pub(super) fn paste_in(app: &mut App, cmds: &mut Commands, s: String) {
 pub fn toggle_chat(app: &mut App, cmds: &mut Commands) {
     if app.agent.chat_shown() {
         steps::drop_step_read(app, cmds);
-        events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Hide));
-        events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Unpin));
+        events::agent_msg(app, cmds, agent::Msg::view_hide());
+        events::agent_msg(app, cmds, agent::Msg::view_unpin());
         if app.focus == Focus::Claude {
             app.focus = Focus::Note;
         }

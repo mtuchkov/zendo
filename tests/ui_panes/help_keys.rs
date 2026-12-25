@@ -3,7 +3,7 @@ use crate::common;
 use common::{app, config, draw, key, repo, status_bar};
 use std::fs;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Machine, Mode, ViewMsg, overlays};
+use zendo::core::app::{Focus, Machine, Mode, overlays};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 
 use zendo::core::agent;
@@ -29,7 +29,7 @@ async fn f1_shows_the_keys_of_the_pane_from_everywhere() {
         (4, Pane::Global),
     ] {
         a.editor(editor::Msg::Mode(Mode::Read));
-        a.agent_msg(agent::Msg::View(ViewMsg::Hide));
+        a.agent_msg(agent::Msg::view_hide());
         a.focus_on(Focus::Note);
         match setup {
             1 => key(&mut a, KeyCode::Char('i')),

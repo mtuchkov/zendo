@@ -9,7 +9,7 @@ use std::time::Duration;
 use std::{fs, process};
 use zendo::core::agent::TranscriptMsg;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Item, Mode, SESSIONS, ViewMsg, overlays};
+use zendo::core::app::{Focus, Item, Mode, SESSIONS, overlays};
 use zendo::core::{agent, app};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::procs;
@@ -39,7 +39,7 @@ fn answer(a: &mut App, command: &str) {
         item: Item::Agent(format!("Run this:\n\n```sh\n{command}\n```\n")),
     });
     a.focus_on(Focus::Claude);
-    a.agent_msg(agent::Msg::View(ViewMsg::Focus(true)));
+    a.agent_msg(agent::Msg::view_focus(true));
     draw(a, 120, 40);
     key(a, KeyCode::End);
     draw(a, 120, 40);
@@ -51,7 +51,7 @@ fn answer(a: &mut App, command: &str) {
         .expect("a shell block")
         .0
         + 1;
-    a.agent_msg(agent::Msg::View(ViewMsg::Place { row, col: 0 }));
+    a.agent_msg(agent::Msg::view_place(row, 0));
 }
 
 fn f5(a: &mut App, alt: bool) {
@@ -274,7 +274,7 @@ async fn play_button_and_terminal_buttons() {
         screen.join("\n")
     );
     a.focus_on(Focus::Note);
-    a.agent_msg(agent::Msg::View(ViewMsg::Focus(false)));
+    a.agent_msg(agent::Msg::view_focus(false));
     f5(&mut a, false);
     assert_eq!(
         query::agent(&a).pane_slot(),

@@ -1,7 +1,7 @@
 //! Time in the core (VIEW-11, KEYMAP-9): the model tells the time of its next timed change, and
 //! the runtime sends one timer message then. No message comes while nothing changes (SUB-3):
 //! the core has no interval and does not poll.
-use super::{App, Commands, Duration, Instant, PointerMsg, ViewMsg, held};
+use super::{App, Commands, Duration, Instant, PointerMsg, held};
 use crate::core::agent;
 use crate::core::agent::lay;
 use crate::core::app::code_nav::{hover, occurrences};
@@ -90,7 +90,7 @@ pub(in crate::core) fn after(app: &mut App, cmds: &mut Commands, timer: bool) {
         && let Some(height) = fit::pane_height(app)
     {
         let now = app.now.instant;
-        events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Follow { height, now }));
+        events::agent_msg(app, cmds, agent::Msg::view_follow(height, now));
     }
     if !timer
         && app

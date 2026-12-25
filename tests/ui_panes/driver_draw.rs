@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 use zendo::core::agent;
 use zendo::core::agent::TranscriptMsg;
-use zendo::core::app::{At, Item, Msg, ViewMsg, info};
+use zendo::core::app::{At, Item, Msg, info};
 use zendo::core::shared::agent::{Event, ToolState};
 use zendo::keys::Pane;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
@@ -68,7 +68,7 @@ fn chat(name: &str, n: usize) -> (PathBuf, App) {
         &[("docs/notes/2026-11-18-n.md", &format!("# N\n\n{doc}"))],
     );
     let mut a = app(&root);
-    a.agent_msg(agent::Msg::View(ViewMsg::Show));
+    a.agent_msg(agent::Msg::view_show());
     let k = info::key(&a);
     (0..n).for_each(|i| {
         a.transcript(TranscriptMsg::Item {
@@ -114,7 +114,7 @@ fn the_loop_and_the_full_fit_show_the_same_screen_under_a_stream() {
     );
     // The user scrolls the transcript up, away from the end.
     for app in [&mut a, &mut b] {
-        app.agent_msg(agent::Msg::View(ViewMsg::Scroll { up: true, n: 200 }));
+        app.agent_msg(agent::Msg::view_scroll(true, 200));
     }
     let key = info::key(&a);
     let mut diffs = Vec::new();

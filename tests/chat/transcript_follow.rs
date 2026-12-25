@@ -8,7 +8,7 @@ use zendo::core::agent;
 use zendo::core::agent::TranscriptMsg;
 use zendo::core::app::query;
 use zendo::core::app::wake::{next_wake, timers};
-use zendo::core::app::{Focus, Item, Msg, ViewMsg, info};
+use zendo::core::app::{Focus, Item, Msg, info};
 use zendo::runtime::platform::{Driver as App, clock};
 use zendo::text::select::Region;
 
@@ -50,7 +50,7 @@ fn follow(a: &App) -> Option<Instant> {
 fn a_long_answer_scrolls_to_the_end_at_its_wakes() {
     let root = repo("transcript-follow-wakes", &[("docs/notes/n.md", "# N\n")]);
     let mut a = app(&root);
-    a.agent_msg(agent::Msg::View(ViewMsg::Show));
+    a.agent_msg(agent::Msg::view_show());
     a.focus_on(Focus::Note);
     let k = info::key(&a);
     let item = |text: String| TranscriptMsg::Item {

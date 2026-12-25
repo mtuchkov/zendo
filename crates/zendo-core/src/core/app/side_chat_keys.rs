@@ -7,7 +7,7 @@ use super::{
 };
 use crate::core::agent::Msg as AgentMsg;
 use crate::core::app::forks::io;
-use crate::core::app::{ViewMsg, cli, events, forks, info};
+use crate::core::app::{cli, events, forks, info};
 use crate::core::shared::agent::fork_id;
 
 /// `/new` and `/clear` start a new thread: not in a side chat or a fork, and only after a second
@@ -119,7 +119,7 @@ pub(in crate::core) fn side_refuses(app: &mut App, action: &str) -> bool {
 
 /// The chat shows the tab that just opened, with the keys in its input.
 pub(in crate::core) fn show_tab(app: &mut App, cmds: &mut Commands) {
-    events::agent_msg(app, cmds, AgentMsg::View(ViewMsg::Show));
+    events::agent_msg(app, cmds, AgentMsg::view_show());
     app.focus = Focus::Claude;
 }
 

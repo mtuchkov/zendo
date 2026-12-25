@@ -3,7 +3,7 @@
 use super::{App, CHAT_MARK, Cmd, Commands, Pass, Path, PathBuf, Place, StepOutput};
 use crate::core::app::read::large;
 use crate::core::app::{
-    ViewMsg, Visible, delta, events, files, files_apply, fit, info, library, side_info, tree,
+    Visible, delta, events, files, files_apply, fit, info, library, side_info, tree,
 };
 use crate::core::docs::editor::{TextPlace, read};
 use crate::core::shared::JUMP_LEAD;
@@ -120,7 +120,7 @@ pub(in crate::core) fn after_open(app: &mut App, cmds: &mut Commands) {
     tree::follow_open_file(app, cmds);
     files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::ToTop));
     delta::top(app, cmds);
-    events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Unpin));
+    events::agent_msg(app, cmds, agent::Msg::view_unpin());
     place_when_open(app, cmds);
 }
 

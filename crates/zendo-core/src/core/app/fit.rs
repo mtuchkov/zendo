@@ -1,7 +1,7 @@
 //! The corrections that follow the geometry of the screen. They run at the end of each `update`,
 //! with the same `layout` that the view draws into, so the model is correct before the draw
 //! (LAYOUT-3).
-use super::{App, At, Commands, Focus, Pass, Rect, Target, ViewMsg, overlays, rekey};
+use super::{App, At, Commands, Focus, Pass, Rect, Target, overlays, rekey};
 use crate::core::agent::TermMsg;
 use crate::core::app::read::large;
 use crate::core::app::work::review;

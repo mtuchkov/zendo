@@ -321,7 +321,7 @@ fn an_event_of_the_agent_leaves_the_rows_of_a_transcript_with_the_keys() {
         .iter()
         .rposition(|l| l.contains("ls -la"))
         .expect("a shell block");
-    let place = core_agent::Msg::View(ViewMsg::Place { row, col: 4 });
+    let place = core_agent::Msg::view_place(row, 4);
     step::run(&mut app, |a, c| events::agent_msg(a, c, place));
     press(&mut app, KeyCode::Char('v'), at);
     let state = |app: &App| {

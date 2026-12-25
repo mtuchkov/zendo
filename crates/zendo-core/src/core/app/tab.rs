@@ -3,7 +3,7 @@
 //! the chat at the pane where the run started. Another key, a click, or a pause starts a new run.
 use super::{App, Commands, Focus};
 use crate::core::agent;
-use crate::core::app::{ViewMsg, events, input};
+use crate::core::app::{events, input};
 use crate::keys::Pane;
 
 #[path = "tab_model.rs"]
@@ -22,7 +22,7 @@ pub(in crate::core) fn tab(app: &mut App, cmds: &mut Commands, pane: Pane) {
     if in_chat && (pane == Pane::Transcript) == from_transcript {
         return show_transcript(app, cmds, pane == Pane::Chat);
     }
-    events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Focus(false)));
+    events::agent_msg(app, cmds, agent::Msg::view_focus(false));
     input::next_pane(app);
     if app.focus != Focus::Claude {
         return;
@@ -36,5 +36,5 @@ pub(in crate::core) fn tab(app: &mut App, cmds: &mut Commands, pane: Pane) {
 }
 
 fn show_transcript(app: &mut App, cmds: &mut Commands, on: bool) {
-    events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Focus(on)));
+    events::agent_msg(app, cmds, agent::Msg::view_focus(on));
 }

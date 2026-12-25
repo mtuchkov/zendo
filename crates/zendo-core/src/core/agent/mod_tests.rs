@@ -7,7 +7,7 @@ use crate::core::agent::jobs::RecapJob;
 use crate::core::agent::terms_io::TermCmd;
 use crate::core::agent::{hold, images, jobs, link, recaps, side_chats, terms_io, transcript};
 use crate::core::app;
-use crate::core::app::{ComposerMsg, Outgoing, ViewMsg};
+use crate::core::app::{ComposerMsg, Outgoing};
 use crate::core::shared::Programs;
 use crate::core::shared::RecapInput;
 use crate::core::shared::agent;
@@ -454,27 +454,15 @@ fn the_group_lays_the_rows_that_the_view_asks_for() {
     );
     let moves = |g: &Agent| g.threads().get("a").map(|t| t.laid().moves());
     let before = moves(&g);
-    let fit = ViewMsg::Fit {
-        key: "a".into(),
-        width: 40,
-        height: 20,
-        hold: false,
-        now: times::now(),
-    };
-    let out = g.update(Msg::View(fit), times::at(now));
+    let fit = Msg::view_fit("a".into(), (40, 20), false, times::now());
+    let out = g.update(fit, times::at(now));
     assert!(out.is_empty(), "{out:?}");
     assert_ne!(moves(&g), before, "the rows of the view are laid");
     // The view got `Settled` after each round and laid its window to the end: the same fit again
     // lays nothing.
     let laid = moves(&g);
-    let fit = ViewMsg::Fit {
-        key: "a".into(),
-        width: 40,
-        height: 20,
-        hold: false,
-        now: times::now(),
-    };
-    g.update(Msg::View(fit), times::at(now));
+    let fit = Msg::view_fit("a".into(), (40, 20), false, times::now());
+    g.update(fit, times::at(now));
     assert_eq!(
         moves(&g),
         laid,

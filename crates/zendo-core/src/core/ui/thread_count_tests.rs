@@ -10,7 +10,7 @@ use crate::core::agent::transcript_update;
 use crate::core::app::new::tests as app_tests;
 use crate::core::app::new::tests::{agent_in, state_in};
 use crate::core::app::query;
-use crate::core::app::{At, Msg, Refreeze, ViewMsg, events, info, modes, selection, step, wake};
+use crate::core::app::{At, Msg, events, info, modes, selection, step, wake};
 use crate::core::docs::editor;
 use crate::core::screen::look;
 use crate::core::shared::agent as crate_agent;
@@ -130,11 +130,7 @@ fn follow_out(app: &mut App, mut at: At) -> At {
 
 /// An action of the transcript, with its fit.
 fn act(app: &mut App, act: &'static str, at: At) {
-    let msg = core_agent::Msg::View(ViewMsg::Key {
-        act,
-        page: 20,
-        now: at.instant,
-    });
+    let msg = core_agent::Msg::view_key(act, 20, at.instant);
     step::run(app, |a, c| events::agent_msg(a, c, msg));
     tick(app, at);
 }
@@ -878,7 +874,7 @@ fn bottom_keeps_the_start_of_the_selection_while_the_counts_arrive() {
         }),
         at,
     );
-    let msg = core_agent::Msg::View(ViewMsg::Refreeze(Refreeze::End));
+    let msg = core_agent::Msg::view_bottom();
     step::run(&mut app, |a, c| events::agent_msg(a, c, msg));
     tick(&mut app, at);
     let (tr, rows) = (
@@ -1072,17 +1068,11 @@ fn a_draw_settles_no_rows_that_the_model_holds() {
             press(&mut app, KeyCode::Tab, at);
         }
         let far = if frozen {
-            ViewMsg::Key {
-                act: "top",
-                page: 20,
-                now: at.instant,
-            }
+            core_agent::Msg::view_key("top", 20, at.instant)
         } else {
-            ViewMsg::Scroll { up: true, n: 5000 }
+            core_agent::Msg::view_scroll(true, 5000)
         };
-        step::run(&mut app, |a, c| {
-            events::agent_msg(a, c, core_agent::Msg::View(far))
-        });
+        step::run(&mut app, |a, c| events::agent_msg(a, c, far));
         let sums = |app: &App| {
             let rows = query::agent(app).view().rows(query::agent(app).threads());
             (
@@ -1314,7 +1304,7 @@ fn the_threads_shown_in_turn_keep_one_limit_of_memory() {
         state_in(&mut app).session = round % 2;
         tick(&mut app, at);
         for _ in 0..30 {
-            let scroll = core_agent::Msg::View(ViewMsg::Scroll { up: true, n: 100 });
+            let scroll = core_agent::Msg::view_scroll(true, 100);
             step::run(&mut app, |a, c| events::agent_msg(a, c, scroll));
             tick(&mut app, at);
             most = most.max(held(&app));
@@ -1340,12 +1330,9 @@ fn a_pane_that_shows_the_transcript_again_shows_the_end() {
     let (mut app, at) = long_app(60);
     let key = info::key(&app);
     press(&mut app, KeyCode::Char('x'), at);
-    let view = |app: &mut App, msg: ViewMsg| {
-        step::run(app, |a, c| {
-            events::agent_msg(a, c, core_agent::Msg::View(msg))
-        })
-    };
-    view(&mut app, ViewMsg::Hide);
+    let view =
+        |app: &mut App, msg: core_agent::Msg| step::run(app, |a, c| events::agent_msg(a, c, msg));
+    view(&mut app, core_agent::Msg::view_hide());
     tick(&mut app, at);
     for i in 0..6 {
         step::update(
@@ -1358,7 +1345,7 @@ fn a_pane_that_shows_the_transcript_again_shows_the_end() {
         );
     }
     tick(&mut app, at);
-    view(&mut app, ViewMsg::Show);
+    view(&mut app, core_agent::Msg::view_show());
     tick(&mut app, at);
     let (shown, _) = screen(&app, at);
     let want = whole(&app, at);

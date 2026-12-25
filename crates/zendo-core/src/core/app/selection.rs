@@ -1,7 +1,7 @@
 //! The selection in read mode, and what it gives the chat.
 use super::{
     App, Commands, Focus, KeyModifiers, Pass, Pointed, PointerContext, PointerMsg, Region,
-    Selection, ViewMsg, chips,
+    Selection, chips,
 };
 use crate::core::app::code_nav::comments;
 use crate::core::app::code_nav::comments::ScreenCells;
@@ -84,7 +84,7 @@ pub(in crate::core) fn drag_selection(app: &mut App, cmds: &mut Commands, p: &Po
 /// selection get the counts of their render first.
 pub(in crate::core) fn transcript_text(app: &mut App) -> String {
     app.agent
-        .update(agent::Msg::View(ViewMsg::SettleSelection), app.now);
+        .update(agent::Msg::view_settle_selection(), app.now);
     app.agent.transcript_text()
 }
 
@@ -179,7 +179,7 @@ fn mouse_to_chat(app: &mut App, cmds: &mut Commands, text: String, s: Selection)
     chat::open_panel(app, cmds);
     if app.agent.chat_shown() && !app.docs.float_open() {
         app.focus = Focus::Claude;
-        events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Focus(false)));
+        events::agent_msg(app, cmds, agent::Msg::view_focus(false));
     }
     info::flash(
         app,

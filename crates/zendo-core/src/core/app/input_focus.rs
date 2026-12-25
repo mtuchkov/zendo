@@ -1,6 +1,6 @@
 //! The focus of the panes: which pane takes the keys.
 use crate::core::agent;
-use crate::core::app::{App, Commands, Focus, ViewMsg, events, fit};
+use crate::core::app::{App, Commands, Focus, events, fit};
 
 /// The draw: the focus stays on a pane that is on the screen, left to right in `panes`.
 pub(in crate::core) fn keep_focus_in(app: &mut App, panes: &[Focus]) {
@@ -12,7 +12,7 @@ pub(in crate::core) fn keep_focus_in(app: &mut App, panes: &[Focus]) {
 /// The focus goes to `pane`, as a click moves it: in the chat the keys go to the input (PANES-46).
 pub(in crate::core) fn focus_on(app: &mut App, cmds: &mut Commands, pane: Focus) {
     app.focus = pane;
-    events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Focus(false)));
+    events::agent_msg(app, cmds, agent::Msg::view_focus(false));
 }
 
 /// Tab: the next pane on screen.

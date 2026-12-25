@@ -12,7 +12,7 @@ use crate::core::agent::{around, settles};
 use crate::core::app::new::tests::{agent_in, state_in};
 use crate::core::app::query;
 use crate::core::app::{
-    At, Outgoing, Rows, Shown, ToolUse, ViewMsg, events, fit, info, mouse, selection, step,
+    At, Outgoing, Rows, Shown, ToolUse, events, fit, info, mouse, selection, step,
 };
 use crate::core::docs::editor;
 use crate::core::shared::agent as crate_agent;
@@ -391,7 +391,7 @@ fn a_draw_leaves_the_model_of_the_chat_as_it_was() {
         "a selection"
     );
     (0..2).for_each(|_| key(&mut app, KeyCode::Esc, KeyModifiers::NONE));
-    let scroll = core_agent::Msg::View(ViewMsg::Scroll { up: true, n: 300 });
+    let scroll = core_agent::Msg::view_scroll(true, 300);
     step::run(&mut app, |a, c| events::agent_msg(a, c, scroll));
     let before = chat_state(&app);
     super::probe::draw(&mut term, &app, at);
@@ -613,7 +613,7 @@ fn the_session_view_that_waits_shows_the_status_of_the_turn() {
 fn a_view_away_from_the_end_keeps_its_text_when_an_item_comes_before_the_first() {
     let (mut app, at) = long_app(300);
     let k = info::key(&app);
-    let scroll = core_agent::Msg::View(ViewMsg::Scroll { up: true, n: 300 });
+    let scroll = core_agent::Msg::view_scroll(true, 300);
     step::run(&mut app, |a, c| events::agent_msg(a, c, scroll));
     step::update(&mut app, app::Msg::Tick, at);
     let mut term = test_terminal(160, 48);
@@ -786,8 +786,8 @@ fn a_copy_of_the_agent_line_has_the_name_of_its_key() {
     };
     agent_in(&mut app).update(core_agent::Msg::from(TermNews::Terms(Box::new(news))), at);
     step::update(&mut app, app::Msg::Tick, at);
-    let view = |app: &mut App, msg| drop(agent_in(app).update(core_agent::Msg::View(msg), at));
-    view(&mut app, ViewMsg::Focus(true));
+    let view = |app: &mut App, msg| drop(agent_in(app).update(msg, at));
+    view(&mut app, core_agent::Msg::view_focus(true));
     let texts = query::agent(&app)
         .view()
         .rows(query::agent(&app).threads())
@@ -796,7 +796,7 @@ fn a_copy_of_the_agent_line_has_the_name_of_its_key() {
         .iter()
         .position(|t| t.contains("is idle"))
         .expect("the row of the session");
-    view(&mut app, ViewMsg::Place { row, col: 0 });
+    view(&mut app, core_agent::Msg::view_place(row, 0));
     let key = app
         .keys
         .key(Pane::Chat, "handoff")
@@ -840,10 +840,7 @@ fn the_session_view_that_waits_colors_its_code() {
     let (mut app, at) = long_app(300);
     let k = info::key(&app);
     step::update(&mut app, app::Msg::Frame, at);
-    agent_in(&mut app).update(
-        core_agent::Msg::View(ViewMsg::Scroll { up: true, n: 400 }),
-        at,
-    );
+    agent_in(&mut app).update(core_agent::Msg::view_scroll(true, 400), at);
     step::update(&mut app, app::Msg::Frame, at);
     let code: String = (0..20)
         .map(|i| format!("// the waiting comment {i}\n"))

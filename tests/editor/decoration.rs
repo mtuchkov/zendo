@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::{fs, iter};
 use zendo::core::agent::TranscriptMsg;
 use zendo::core::app::query;
-use zendo::core::app::{Cmd, Focus, Msg, ViewMsg, fit, info};
+use zendo::core::app::{Cmd, Focus, Msg, fit, info};
 use zendo::core::docs::editor;
 use zendo::core::docs::editor::Mode;
 use zendo::core::shared::agent as zendo_agent;
@@ -568,7 +568,7 @@ fn chat(name: &str) -> (PathBuf, App) {
         width: 100,
         height: 50,
     });
-    a.agent_msg(core_agent::Msg::View(ViewMsg::Show));
+    a.agent_msg(core_agent::Msg::view_show());
     let key = info::key(&a);
     a.transcript(TranscriptMsg::Item {
         key,

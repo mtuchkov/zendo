@@ -3,7 +3,7 @@ use super::{App, Commands, Focus, Mode, PathBuf, Place, SESSIONS};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::note_tabs::colors;
 use crate::core::app::{
-    ViewMsg, branch, conflict, cursor_map, events, files_apply, files_open, float, info,
+    branch, conflict, cursor_map, events, files_apply, files_open, float, info,
     library as app_library, modes, note_tabs, steps, undo, version, work, write_large,
 };
 use crate::core::docs::editor;
@@ -73,7 +73,7 @@ pub fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
     // Write mode is on the document that shows: a file that opens does not come (DOC-12).
     app_library::drop_open(app, cmds);
     steps::drop_step_read(app, cmds);
-    events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Unpin));
+    events::agent_msg(app, cmds, agent::Msg::view_unpin());
     if new {
         files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::StartNew));
     } else if let Some(n) = info::note_facts(app) {

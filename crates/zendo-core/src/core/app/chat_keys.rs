@@ -7,8 +7,8 @@ use crate::core::agent::TranscriptMsg;
 use crate::core::app::chip_keys::tools;
 use crate::core::app::forks::io;
 use crate::core::app::{
-    ComposerMsg, ViewMsg, at_keys, chat, cli, cmd, events, files_apply, fit, forks, info,
-    questions, side_chat, side_info, steps, terminal,
+    ComposerMsg, at_keys, chat, cli, cmd, events, files_apply, fit, forks, info, questions,
+    side_chat, side_info, steps, terminal,
 };
 use crate::core::docs::editor;
 use crate::core::shared::agent::{fork_id, is_side, strip_fork, strip_side};
@@ -45,18 +45,12 @@ pub(in crate::core) fn key_panel(
         Some(ChatAct::ScrollUp) => events::agent_msg(
             app,
             cmds,
-            core_agent::Msg::View(ViewMsg::Scroll {
-                up: true,
-                n: fit::view_height(app) / 2,
-            }),
+            core_agent::Msg::view_scroll(true, fit::view_height(app) / 2),
         ),
         Some(ChatAct::ScrollDown) => events::agent_msg(
             app,
             cmds,
-            core_agent::Msg::View(ViewMsg::Scroll {
-                up: false,
-                n: fit::view_height(app) / 2,
-            }),
+            core_agent::Msg::view_scroll(false, fit::view_height(app) / 2),
         ),
 
         // A key with a modifier and no action edits as its plain key: `shift-backspace` (TEXT-1).
@@ -109,8 +103,8 @@ fn back(app: &mut App, cmds: &mut Commands, key: String) {
         );
     } else if app.agent.input_empty(side_info::input_slot(app)) {
         steps::drop_step_read(app, cmds);
-        events::agent_msg(app, cmds, core_agent::Msg::View(ViewMsg::Hide));
-        events::agent_msg(app, cmds, core_agent::Msg::View(ViewMsg::Unpin));
+        events::agent_msg(app, cmds, core_agent::Msg::view_hide());
+        events::agent_msg(app, cmds, core_agent::Msg::view_unpin());
         events::agent_msg(
             app,
             cmds,

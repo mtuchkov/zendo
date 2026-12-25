@@ -3,7 +3,7 @@
 //! its commands to the runtime, and opens what it tells: a file in a tab of the note pane, a key
 //! that does what it did before (COMP-3, COMP-6).
 use super::note_tabs::TabChange;
-use super::{App, Cmd, Commands, Focus, Pass, Path, PathBuf, SafeCmd, ViewMsg};
+use super::{App, Cmd, Commands, Focus, Pass, Path, PathBuf, SafeCmd};
 use crate::core::app::code_nav::comments;
 use crate::core::app::{
     Task, code_nav, events, files, files_apply, fit, info, input, jumps, note_tabs, steps,
@@ -169,17 +169,13 @@ pub(in crate::core) fn clicked(
     (x, y, height): (u16, u16, u16),
     rows: bool,
 ) {
-    events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Unselect));
+    events::agent_msg(app, cmds, agent::Msg::view_unselect());
     files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Unselect));
     if rows {
         events::agent_msg(
             app,
             cmds,
-            agent::Msg::View(ViewMsg::Click {
-                y: usize::from(y),
-                h: usize::from(height),
-                x: usize::from(x),
-            }),
+            agent::Msg::view_click(usize::from(y), usize::from(height), usize::from(x)),
         );
     }
     match input::key_pane(app) {

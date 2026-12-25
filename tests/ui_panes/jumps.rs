@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use zendo::core::agent::Msg as AgentMsg;
 use zendo::core::app::jumps::landing as last_jump;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Mode, ViewMsg, note_tabs};
+use zendo::core::app::{Focus, Mode, note_tabs};
 use zendo::core::shared::agent;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
@@ -336,8 +336,8 @@ async fn a_link_to_the_open_document_from_the_transcript_focuses_the_note() {
         .position(|r| r.contains("docs/a.md please"))
         .unwrap();
     let col = rows[row].find("docs/a.md").unwrap() + 2;
-    a.agent_msg(AgentMsg::View(ViewMsg::Focus(true)));
-    a.agent_msg(AgentMsg::View(ViewMsg::Place { row, col }));
+    a.agent_msg(AgentMsg::view_focus(true));
+    a.agent_msg(AgentMsg::view_place(row, col));
     key(&mut a, KeyCode::Enter);
     assert_eq!(query::focus(&a), Focus::Note);
     let _ = fs::remove_dir_all(&root);

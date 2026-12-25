@@ -12,7 +12,7 @@ use zendo::core::agent::Msg as AgentMsg;
 use zendo::core::agent::TranscriptMsg;
 use zendo::core::app as core_app;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Mode, ViewMsg, note_tabs, wake};
+use zendo::core::app::{Focus, Mode, note_tabs, wake};
 use zendo::core::docs::editor;
 use zendo::core::shared::agent::Event;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
@@ -300,14 +300,14 @@ async fn enter_in_the_transcript_opens_the_link() {
     let row = |t: &str| rows.iter().position(|r| r.contains(t)).expect("the row");
     let (plain, link) = (row("first words"), row("src/a.rs:30"));
     let col = rows[link].find("src/a.rs").unwrap() + 2;
-    a.agent_msg(AgentMsg::View(ViewMsg::Focus(true)));
-    a.agent_msg(AgentMsg::View(ViewMsg::Place { row: link, col }));
+    a.agent_msg(AgentMsg::view_focus(true));
+    a.agent_msg(AgentMsg::view_place(link, col));
     key(&mut a, KeyCode::Enter);
     assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
     assert_eq!(line(&a), 30);
     a.focus_on(Focus::Claude);
-    a.agent_msg(AgentMsg::View(ViewMsg::Focus(true)));
-    a.agent_msg(AgentMsg::View(ViewMsg::Place { row: plain, col: 1 }));
+    a.agent_msg(AgentMsg::view_focus(true));
+    a.agent_msg(AgentMsg::view_place(plain, 1));
     key(&mut a, KeyCode::Enter);
     assert!(
         !query::agent(&a).view().transcript().on(),

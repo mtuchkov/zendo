@@ -6,8 +6,8 @@ use crate::core::agent as core_agent;
 use crate::core::agent::JobsOut;
 use crate::core::agent::Out as AgentOut;
 use crate::core::app::{
-    App, Cmd, Commands, Outgoing, SESSIONS, SafeCmd, Task, ViewOut, agent, at_keys, attention,
-    board, chat, cli, cmd, conflict, files, forks, info, new, side_info, steps, terminal, work,
+    App, Cmd, Commands, Outgoing, SESSIONS, SafeCmd, Task, agent, at_keys, attention, board, chat,
+    cli, cmd, conflict, files, forks, info, new, side_info, steps, terminal, work,
 };
 
 /// The root does the out-messages of the agent group.
@@ -60,10 +60,10 @@ pub(in crate::core) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<
             | AgentOut::BoardAsk { .. }
             | AgentOut::BoardContext(_)
             | AgentOut::BoardCmd(_)) => board::board_said(app, cmds, out),
-            // The open of the chat panel opens it; the other out of the view is a key that the
-            // transcript did not use: the caller of the key reads it (`key_transcript`).
-            AgentOut::View(ViewOut::Open) => chat::open_panel(app, cmds),
-            AgentOut::View(_) => {}
+            // The open of the chat panel opens it; a key that the transcript did not use is read by
+            // the caller of the key (`key_transcript`).
+            AgentOut::OpenPanel => chat::open_panel(app, cmds),
+            AgentOut::KeyUnused => {}
             AgentOut::ShowSession(n) => chat::switch_session(app, cmds, n),
             // The quit, the open of the terminal of a fork and the mouse read them where they ask.
             AgentOut::QuitReady(_) | AgentOut::QuitStops(_) | AgentOut::ForkSlot(_) => {}

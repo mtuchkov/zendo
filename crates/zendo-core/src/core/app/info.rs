@@ -221,11 +221,7 @@ pub fn key(app: &App) -> String {
 /// What a question is about: the file on screen, a new note, or all notes. The float is
 /// about its own note.
 pub fn scope(app: &App, pass: Pass) -> String {
-    if let Some(p) = app
-        .agent
-        .chat_pinned()
-        .filter(|_| !app.docs.float_in(pass))
-    {
+    if let Some(p) = app.agent.chat_pinned().filter(|_| !app.docs.float_in(pass)) {
         return p.to_string();
     }
     if app.docs.writes_in(pass) && app.docs.path_in(pass).is_none() {
