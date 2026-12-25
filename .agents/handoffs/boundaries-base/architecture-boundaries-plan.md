@@ -326,19 +326,24 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
   documents. Every inner module becomes `pub(in crate::core::<pillar>)`; a module that is private
   today stays private (narrower than the pillar). The `mod.rs` of the pillar gives out only the
   interface above. The build then fails on a look inside from the outside. A use that is left gets
-  a fact, an event or a decision of its owner, never a wider visibility. If a pillar needs more
-  than about 30 names, its seams are not finished. *Code navigation done (2026-12-24): 13 names.*
-  *Agent closed (2026-12-24, passes 1–2): `agent/mod.rs` gives out 78 names, plus 12 under
-  `cfg(test)`. Left: the decisions of the chat view, which the root still reads and decides in
-  about 60 places; `ui/thread*`; the `cfg(test)` re-exports of the root tests; Background and
-  AgentLog in the leaving group of the root (D-S6-1). Pass 3 is in work.*
+  a fact, an event or a decision of its owner, never a wider visibility. The count of the names of
+  a pillar is a fact, not a goal (the user's word of 2026-12-25).
+  *Code navigation done (2026-12-24): 13 names.*
+  *Agent closed (2026-12-25, passes 1–5): `agent/mod.rs` gives out 49 names, none under
+  `cfg(test)`. Left: the child types that the runtime services still match on (the commands and
+  news of the link, the board, the chat inputs, the jobs, the recaps, the side chats and the
+  terminals); the grouping of the pillar by domain (connection, conversation, sessions,
+  background work); the facts that only tests read. Pass 6 is in work.*
+  Decisions of the user (the user's word of 2026-12-25):
+  - Outside code names only pillar-level types, not the types of a child of the pillar.
+  - The pillars are grouped by functional domain.
+  - The goal of about 30 names is dropped: the count of a pillar is recorded only as a fact.
   Decisions of S6, each auto-approved for the final review of the user:
   - D-S6-1: the models that the root keeps move into their pillar: `base_pick` and `link_open` to
     the documents, `background` and `agent_log` to the agent (ADR 0048); `pillars.md` follows.
   - D-S6-2: the documents close with the seam work that they still need: constructors, so that the
-    root builds no child messages (COMP-5); value types in base; views in the pillar. If the
-    interface still has more than about 30 names, record the count and its cause for the final
-    review, and go on.
+    root builds no child messages (COMP-5); value types in base; views in the pillar. Record the
+    count of the names of the interface for the final review, and go on.
   - D-S6-3: the large removal moves after R1, since `baseline-check.sh` fails a counted key that
     leaves while it is above 0, and P1 and R1 need those numbers.
   - D-S6-4: the line of `core-and-runtime.md` that names `core_source.rs` names the test that
