@@ -420,9 +420,11 @@ fn asked_by_agent(msgs: Vec<agent::Msg>) -> agent::Cmd {
 
 /// The stop of the background group 1, which runs `npm run dev`, as the agent group asks it.
 fn stop_of_group_1() -> agent::Cmd {
-    let found =
-        agent::Msg::process_found(1, "npm run dev".into(), clock::now().instant, "s0".into());
-    asked_by_agent(vec![found, agent::Msg::stop_process(1)])
+    agent::Cmd::Stop {
+        pgid: 1,
+        force: false,
+        label: "npm run dev".into(),
+    }
 }
 
 #[test]

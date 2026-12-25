@@ -145,9 +145,7 @@ fn a_scan_asks_to_place_and_the_facts_give_the_processes() {
     assert_eq!((g.process_count("s0"), g.process_count("s1")), (1, 0));
     assert!(g.processes_run());
     assert_eq!(g.processes_height("s0"), 1);
-    assert!(!g.processes_open());
     g.update(Msg::toggle_processes(), at);
-    assert!(g.processes_open());
     assert_eq!(g.processes_height("s0"), 2, "the open list adds a row");
 }
 

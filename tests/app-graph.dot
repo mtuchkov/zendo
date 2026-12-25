@@ -5585,7 +5585,6 @@ digraph app {
   "core::agent::Agent" -> "core::agent::answers::LogLines" [label="reads"];
   "core::agent::Agent" -> "core::agent::answers::NotSent" [label="reads"];
   "core::agent::Agent" -> "core::agent::asks::fn" [label="uses"];
-  "core::agent::Agent" -> "core::agent::background::Bg" [label="uses"];
   "core::agent::Agent" -> "core::agent::background::Background" [label="has"];
   "core::agent::Agent" -> "core::agent::background::Background" [label="reads"];
   "core::agent::Agent" -> "core::agent::background::Msg" [label="uses"];
@@ -5700,7 +5699,6 @@ digraph app {
   "core::agent::Msg" -> "core::agent::answers::LogLines" [label="uses"];
   "core::agent::Msg" -> "core::agent::answers::NotSent" [label="has"];
   "core::agent::Msg" -> "core::agent::answers::NotSent" [label="uses"];
-  "core::agent::Msg" -> "core::agent::background::Bg" [label="uses"];
   "core::agent::Msg" -> "core::agent::background::Msg" [label="has"];
   "core::agent::Msg" -> "core::agent::background::Msg" [label="uses"];
   "core::agent::Msg" -> "core::agent::board_link::msg::Msg" [label="has"];

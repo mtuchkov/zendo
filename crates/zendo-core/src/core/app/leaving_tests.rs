@@ -15,8 +15,19 @@ use zendo_test_support::testing;
 /// The background process `pgid` of agent session 0, found by a step of a test with no scan.
 fn running(app: &mut App, pgid: u32) {
     let at = app.now;
-    let found = agent::Msg::process_found(pgid, format!("job {pgid}"), at.instant, session_key(0));
-    step::update(app, Msg::agent(found), at);
+    let proc = |pid, ppid, args: String| Proc {
+        pid,
+        ppid,
+        pgid: pid,
+        secs: 0,
+        args,
+    };
+    let procs = vec![
+        proc(10, 1, "agent".into()),
+        proc(pgid, 10, format!("sh -c job {pgid}")),
+    ];
+    let scan = agent::Msg::from(agent::Process::scanned(1, procs, Vec::new()));
+    step::update(app, Msg::agent(scan), at);
 }
 
 /// The writes of the exit ended: the steps of the quit run (WRITE-7).
