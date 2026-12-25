@@ -336,7 +336,12 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
   Pass 8: the conversation holds the chat inputs, the session view that waits and the image
   names. Pass 9: the tests set up the threads by messages (`agent/support_tests.rs`), and the
   threads and the chat view moved into the conversation; the sessions group, the services of the
-  board, the forks and the terminals, and the `transcript_*` facts are left.*
+  board, the forks and the terminals, and the `transcript_*` facts are left. Pass 10: the root
+  builds the messages of the terminals and the side chats through constructors of the group, and
+  the commands of the board, the forks and the terminals are base types. The move of the four
+  children into `sessions` raised `graph_core_cross_edges` by 28: the agent group names their
+  messages, outs and carried types, so the group needs its own constructors and outs, and
+  `Told`, `TermNews`, `BoardWatch` and `Permission` need base types first.*
   Decisions of S6, each auto-approved for the final review of the user:
   - D-S6-1: the models that the root keeps move into their pillar: `base_pick` and `link_open` to
     the documents, `background` and `agent_log` to the agent (ADR 0048); `pillars.md` follows.
