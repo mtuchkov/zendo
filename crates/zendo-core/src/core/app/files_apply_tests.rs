@@ -260,7 +260,7 @@ fn a_refused_move_goes_back() {
         "the visit has the old name"
     );
     assert!(
-        app.docs.writes().waits(&old) && !app.docs.writes().waits(&new),
+        app.docs.writes_waits(&old) && !app.docs.writes_waits(&new),
         "the write that waits keeps the old name"
     );
     let flash = app.status.view().said.unwrap_or_default();
@@ -292,7 +292,7 @@ fn a_refused_move_leaves_the_writes_of_the_target() {
         "the editor waits for the answer of the move"
     );
     assert!(
-        app.docs.writes().waits(&old),
+        app.docs.writes_waits(&old),
         "the write of the old name waits under it"
     );
     super::file_done(
@@ -306,7 +306,7 @@ fn a_refused_move_leaves_the_writes_of_the_target() {
         Err(Refusal::Exists),
     );
     assert!(
-        app.docs.writes().waits(&new) && app.docs.writes().waits(&old),
+        app.docs.writes_waits(&new) && app.docs.writes_waits(&old),
         "each write keeps its file"
     );
     assert_eq!(app.docs.edit_path(), Some(&old));
@@ -601,12 +601,7 @@ fn a_move_that_the_core_asks_for_takes_its_failed_write() {
     answers
         .into_iter()
         .for_each(|msg| drop(step::update(&mut app, msg, at)));
-    let unsaved: Vec<(PathBuf, String)> = app
-        .docs
-        .writes()
-        .unsaved()
-        .map(|(path, text, _)| (path.clone(), text.to_string()))
-        .collect();
+    let unsaved: Vec<(PathBuf, String)> = app.docs.writes_unsaved();
     assert_eq!(
         unsaved,
         [(new, "# Title\n".to_string())],

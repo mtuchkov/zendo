@@ -6435,7 +6435,6 @@ digraph app {
   "core::app::cli::fn" -> "core::app::work::fn" [label="uses"];
   "core::app::cli::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::cli::fn" -> "core::docs::Docs" [label="reads"];
-  "core::app::cli::fn" -> "core::docs::writes::Writes" [label="reads"];
   "core::app::cli::fn" -> "core::shared::agent::keys::fn" [label="uses"];
   "core::app::cli::fn" -> "core::shared::chip_text::fn" [label="uses"];
   "core::app::cli::fn" -> "core::shared::profile::Names" [label="reads"];
@@ -6753,8 +6752,6 @@ digraph app {
   "core::app::conflict::fn" -> "core::docs::conflicts::view::View" [label="reads"];
   "core::app::conflict::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::conflict::fn" -> "core::docs::msg::Msg" [label="uses"];
-  "core::app::conflict::fn" -> "core::docs::writes::view::View" [label="reads"];
-  "core::app::conflict::fn" -> "core::docs::writes::Writes" [label="reads"];
   "core::app::conflict::fn" -> "core::screen::status::Msg" [label="uses"];
   "core::app::conflict::fn" -> "core::shared::agent::api::Api" [label="uses"];
   "core::app::conflict::fn" -> "core::shared::backup::Side" [label="uses"];
@@ -10385,9 +10382,9 @@ digraph app {
   "core::docs::Docs" -> "core::docs::writes::msg::News" [label="uses"];
   "core::docs::Docs" -> "core::docs::writes::msg::Msg" [label="uses"];
   "core::docs::Docs" -> "core::docs::writes::msg::Out" [label="uses"];
+  "core::docs::Docs" -> "core::docs::writes::view::View" [label="reads"];
   "core::docs::Docs" -> "core::docs::writes::Writes" [label="has"];
   "core::docs::Docs" -> "core::docs::writes::Writes" [label="reads"];
-  "core::docs::Docs" -> "core::docs::writes::Writes" [label="uses"];
   "core::docs::Docs" -> "core::shared::base_window::BaseView" [label="uses"];
   "core::docs::Docs" -> "core::shared::changed::Changed" [label="reads"];
   "core::docs::Docs" -> "core::shared::changed::Changed" [label="uses"];
@@ -13393,8 +13390,6 @@ digraph app {
   "runtime::platform::exit_words::fn" -> "core::app::App" [label="uses"];
   "runtime::platform::exit_words::fn" -> "core::app::query::fn" [label="uses"];
   "runtime::platform::exit_words::fn" -> "core::docs::Docs" [label="reads"];
-  "runtime::platform::exit_words::fn" -> "core::docs::writes::view::View" [label="reads"];
-  "runtime::platform::exit_words::fn" -> "core::docs::writes::Writes" [label="reads"];
   "runtime::platform::folder_watch::fn" -> "atomic::in_place::fn" [label="uses"];
   "runtime::platform::folder_watch::fn" -> "runtime::platform::folder_watch::Told" [label="uses"];
   "runtime::platform::folder_watch::fn" -> "runtime::platform::folder_watch::Heard" [label="uses"];

@@ -7,7 +7,7 @@ use crate::core::docs::large;
 #[cfg(any(test, feature = "testing"))]
 use crate::core::docs::library::Library;
 use crate::core::docs::tabs::Tabs;
-use crate::core::docs::{conflicts, find, work, writes};
+use crate::core::docs::{conflicts, find, work};
 use crate::text::shared as text_shared;
 use std::path::{Path, PathBuf};
 
@@ -27,11 +27,6 @@ impl Docs {
     #[cfg(test)]
     pub(in crate::core::docs) fn writer(&self) -> &Writer {
         &self.writer
-    }
-
-    /// The writes of documents that the runtime has not confirmed (WRITE-13).
-    pub fn writes(&self) -> &writes::Writes {
-        &self.writes
     }
 
     /// What the question of a backup that waits for the choice of the user shows (WRITE-18 to

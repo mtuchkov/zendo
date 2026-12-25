@@ -136,7 +136,7 @@ digraph app_top {
   "core/docs" -> "core/tabs" [label="12"];
   "core/docs" -> "core/tree" [label="12"];
   "core/docs" -> "core/work" [label="8"];
-  "core/docs" -> "core/writes" [label="18"];
+  "core/docs" -> "core/writes" [label="19"];
   "core/docs" -> "keys" [label="1"];
   "core/docs" -> "text" [label="14"];
   "core/editor" -> "core/shared" [label="47"];
@@ -221,7 +221,7 @@ digraph app_top {
   "core/root" -> "core/watch_limit" [label="11"];
   "core/root" -> "core/whose" [label="1"];
   "core/root" -> "core/work" [label="7"];
-  "core/root" -> "core/writes" [label="5"];
+  "core/root" -> "core/writes" [label="2"];
   "core/root" -> "keys" [label="170"];
   "core/root" -> "responsiveness" [label="5"];
   "core/root" -> "text" [label="124"];
@@ -313,7 +313,7 @@ digraph app_top {
   "runtime" -> "core/version" [label="1"];
   "runtime" -> "core/watch_limit" [label="3"];
   "runtime" -> "core/work" [label="4"];
-  "runtime" -> "core/writes" [label="11"];
+  "runtime" -> "core/writes" [label="9"];
   "runtime" -> "docs" [label="22"];
   "runtime" -> "keys" [label="14"];
   "runtime" -> "lsp" [label="4"];

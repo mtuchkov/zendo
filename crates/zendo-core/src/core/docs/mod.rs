@@ -291,6 +291,7 @@ mod tree_feed;
 mod views;
 mod work_queries;
 mod wrap;
+mod writes_queries;
 pub use moves::Follow;
 mod picks;
 mod plain;
@@ -309,3 +310,6 @@ mod held_texts;
 #[cfg(test)]
 #[path = "mod_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "writes_facts_tests.rs"]
+mod writes_facts;

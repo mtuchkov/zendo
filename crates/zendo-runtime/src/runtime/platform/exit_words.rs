@@ -18,9 +18,7 @@ pub(in crate::runtime) fn given_up(
     let held = query::docs(app).writes_held_by_moves();
     let not_sent = |p: &PathBuf| held.iter().any(|(path, _)| path == p) || unsent.contains(p);
     let mut names: Vec<String> = query::docs(app)
-        .writes()
-        .view()
-        .running
+        .writes_running()
         .iter()
         .filter(|p| !not_sent(p))
         .map(|p| p.display().to_string())
@@ -113,7 +111,7 @@ pub(in crate::runtime) fn way_out_words(
         names.sort();
         (!names.is_empty()).then(|| names.join(", "))
     };
-    let failed = names(query::docs(app).writes().view().failed);
+    let failed = names(query::docs(app).writes_failed());
     // Each text that a backup stopped waits for the choice of a version (WRITE-26, B4B-81).
     let stopped = names(query::docs(app).texts_in_no_file());
     let not_saved: Vec<String> = [

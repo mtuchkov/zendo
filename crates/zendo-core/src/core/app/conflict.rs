@@ -70,7 +70,7 @@ fn page_conflict(app: &mut App, cmds: &mut Commands, up: bool) {
 /// write failed, which the one more try wrote again (S76-17, S76-22, S76-24). The screen is gone
 /// when the exit ends. The runtime and the tests read it through `query::exit_words` (CORE-3).
 pub(in crate::core) fn exit_words(app: &App) -> Option<String> {
-    let again = app.docs.writes().view().again;
+    let again = app.docs.writes_again();
     let names: Vec<String> = again
         .iter()
         .map(|path| {

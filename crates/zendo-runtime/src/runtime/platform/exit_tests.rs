@@ -965,7 +965,7 @@ async fn the_quit_key_with_no_modifier_in_the_theme_picker_saves_first() {
         .chars()
         .for_each(|c| key(&mut app, &executor, KeyCode::Char(c)));
     key(&mut app, &executor, KeyCode::Esc);
-    while query::docs(&app).writes().unsaved().next().is_none() {
+    while query::docs(&app).writes_unsaved().is_empty() {
         let Ok(Some(msg)) = time::timeout(WITHIN, answers.recv()).await else {
             panic!("the answers of the write")
         };
@@ -1023,7 +1023,7 @@ async fn a_write_that_failed_in_read_mode_is_written_again_at_the_quit() {
         Msg::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)),
     );
     // The failure, and the end of the requests of the path, which makes the path failed.
-    while query::docs(&app).writes().unsaved().next().is_none() {
+    while query::docs(&app).writes_unsaved().is_empty() {
         let Ok(Some(msg)) = time::timeout(WITHIN, answers.recv()).await else {
             panic!("the answers of the write")
         };
@@ -1183,7 +1183,7 @@ async fn a_failed_write_is_no_write_that_runs() {
         "the second failure stops nothing"
     );
     assert!(
-        query::quit(&app) && query::docs(&app).writes().unsaved().next().is_some(),
+        query::quit(&app) && !query::docs(&app).writes_unsaved().is_empty(),
         "the quit is asked, with a failed write"
     );
     drop(step::update(
@@ -1246,7 +1246,7 @@ async fn writes_that_replace_each_other_and_fail_wait_for_the_quit() {
     write_of(&mut app, &executor, "replaced.md", "two\n");
     write_of(&mut app, &executor, "replaced.md", "three\n");
     open_gate("replaced");
-    while !query::docs(&app).writes().none_runs() {
+    while !query::docs(&app).writes_none_run() {
         let Ok(Some(msg)) = time::timeout(WITHIN, answers.recv()).await else {
             panic!("not within {WITHIN:?}: no write runs after the answers")
         };
@@ -1255,9 +1255,9 @@ async fn writes_that_replace_each_other_and_fail_wait_for_the_quit() {
             .for_each(|c| executor.run(c));
     }
     let unsaved: Vec<String> = query::docs(&app)
-        .writes()
-        .unsaved()
-        .map(|(_, text, _)| text.to_string())
+        .writes_unsaved()
+        .into_iter()
+        .map(|(_, text)| text)
         .collect();
     assert_eq!(unsaved, ["three\n"], "the last text waits for one more try");
 }
@@ -2683,7 +2683,7 @@ async fn all_answers(app: &mut App, executor: &Executor, answers: &mut Unbounded
     let settled = |app: &App| {
         let tree = query::docs(app).tree_moves_under(Path::new("/")).is_some();
         query::docs(app).moves_waiting(true).len() == query::docs(app).moves_waiting(false).len()
-            && query::docs(app).writes().none_runs()
+            && query::docs(app).writes_none_run()
             && !tree
     };
     answers_until(app, executor, answers, settled).await;
