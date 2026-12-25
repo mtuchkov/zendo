@@ -91,7 +91,7 @@ graph_decisions_outside_owner = 217
 # `Stamp`) and a path inside a macro of the program (#251: the `owned!` routes of `sink`). A ratchet
 # with no goal of 0 (decision D1 of the plan of real boundaries, 2026-12-23): the number only goes
 # down, when the platform depends on traits or plain types that it owns.
-graph_platform_to_pillar = 50
+graph_platform_to_pillar = 36
 
 # The models (a type with an `update`) and the decisions (graph_decisions_outside_owner: a function
 # that gives or builds a message) of src/core/shared (PILLAR-6). Strict at 0.

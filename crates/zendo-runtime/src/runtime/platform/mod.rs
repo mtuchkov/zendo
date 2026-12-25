@@ -16,7 +16,6 @@ pub(super) mod given_paths;
 pub(super) mod lane;
 pub mod line_scan;
 pub(super) mod placed;
-pub mod services;
 pub mod sink;
 pub mod sources;
 pub(super) mod sources_polled;

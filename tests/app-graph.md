@@ -14,7 +14,7 @@ Written by `crates/zendo-checks/tests/governance/app_graph.rs` with `ZENDO_UPDAT
 | `graph_core_to_io` | 0 |
 | `graph_public_model_fields` | 130 |
 | `graph_decisions_outside_owner` | 217 |
-| `graph_platform_to_pillar` | 50 |
+| `graph_platform_to_pillar` | 36 |
 | `graph_shared_models_and_decisions` | 0 |
 | `graph_root_fan_out` | 28 |
 | `graph_pillar_loose_parts_agent` | 0 |
@@ -348,7 +348,7 @@ The 20 types with the largest fan-out.
 | `core::docs::navigation::Navigation` | 33 | 2 | 0.94 |
 | `core::app::App` | 32 | 166 | 0.16 |
 | `core::codenav::CodeNav` | 32 | 7 | 0.82 |
-| `runtime::platform::services::Services` | 32 | 2 | 0.94 |
+| `runtime::services::Services` | 32 | 2 | 0.94 |
 | `core::docs::editing::msg::Msg` | 31 | 6 | 0.84 |
 | `core::docs::editing::Editing` | 29 | 1 | 0.97 |
 
@@ -789,7 +789,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `runtime::platform::executor::stop` | 0.00 | 0 | 3 | core/root: Cmd, Msg; runtime: Context |
 | `runtime::platform::exit_words` | 0.00 | 0 | 2 | core/root: App, core::app::query::fn |
 | `runtime::platform::line_scan` | 0.00 | 0 | 1 | text: LineIndex |
-| `runtime::platform::services` | 0.00 | 0 | 32 | agent: AgentHandle, agent::fn; core/agent: Cmd, Cmd.into_agent, Cmd.launch; core/codenav: Cmd; core/docs: Cmd; core/lsp: LspCmd; core/media: Cmd; core/music: Msg; core/root: Cmd, Msg, SafeCmd, Sub; core/shared: Cmd, Event, Launch, Launch.command, Launch.env, Launch.log, Launch.root, News, TermCmd, TermNews, WorkerCmd; runtime: Copying, Copying.take, JournalWorker, Ptys, Servers, Servers.finish, Servers.send, Servers.sync, Servers.version, Settings, Sink, Speaker, Worker, runtime::docs::find::fn, runtime::media::perform_music::fn; session: Resume, Sessions, Sessions.finish, Sessions.news, Sessions.notify, Sessions.open, Sessions.open_shell, Sessions.paste, Sessions.printed, Sessions.put, Sessions.screens, Sessions.scroll, Sessions.size, Sessions.stop_all, Sessions.tell, Sessions.text, Sessions.watch, Sessions.write; telemetry: Telemetry, Telemetry.finish_until, Telemetry.record, Telemetry.tick |
 | `runtime::platform::sink` | 0.00 | 0 | 2 | core/root: Msg |
 | `runtime::platform::terminal` | 0.00 | 0 | 29 | core/root: App, Cmd, Msg, core::app::query::fn, core::app::step::fn, core::app::sub::fn, core::app::wake::fn; core/shared: At; runtime: Executor, Exit, Hold, Input, Input.event, Input.read, Mouse, Redraw, Restore, Screen, Screen.writes, Sink, Start, Start.given_up, Start.music, Writes, Writes.on_way, Written, runtime::platform::budget::fn, runtime::platform::clock::fn, runtime::platform::executor::fn, runtime::platform::exit::fn, runtime::platform::terminal::frame::fn, runtime::platform::terminal::input::fn, runtime::platform::terminal::start::fn, runtime::platform::tty::fn |
 | `runtime::platform::terminal::caret` | 0.00 | 0 | 1 | core/root: Caret, Caret.block, Caret.color |
@@ -798,6 +797,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `runtime::platform::terminal::modes` | 0.00 | 0 | 4 | core/root: App, Caret, core::ui::caret::fn; runtime: runtime::platform::terminal::caret::fn |
 | `runtime::platform::tree_git` | 0.00 | 0 | 12 | atomic: atomic::in_place::fn; core/shared: Change, ChangeKind, Made, Scan, Scan.root, Scan.want, Scanned, Scanned.against, Scanned.changes, Scanned.scan, Scanned.with_made, Want; docs: docs::tree::fn; runtime: Link, Walk, Walked; setup: setup::sync::git::fn |
 | `runtime::screen::perform_fonts` | 0.00 | 0 | 8 | core/fonts: Cmd, Font, Msg; setup: Recipes, System, setup::fonts::catalog::fn, setup::fonts::fn, setup::fonts::recipe::fn |
+| `runtime::services` | 0.00 | 0 | 32 | agent: AgentHandle, agent::fn; core/agent: Cmd, Cmd.into_agent, Cmd.launch; core/codenav: Cmd; core/docs: Cmd; core/lsp: LspCmd; core/media: Cmd; core/music: Msg; core/root: Cmd, Msg, SafeCmd, Sub; core/shared: Cmd, Event, Launch, Launch.command, Launch.env, Launch.log, Launch.root, News, TermCmd, TermNews, WorkerCmd; runtime: Copying, Copying.take, JournalWorker, Ptys, Servers, Servers.finish, Servers.send, Servers.sync, Servers.version, Settings, Sink, Speaker, Worker, runtime::docs::find::fn, runtime::media::perform_music::fn; session: Resume, Sessions, Sessions.finish, Sessions.news, Sessions.notify, Sessions.open, Sessions.open_shell, Sessions.paste, Sessions.printed, Sessions.put, Sessions.screens, Sessions.scroll, Sessions.size, Sessions.stop_all, Sessions.tell, Sessions.text, Sessions.watch, Sessions.write; telemetry: Telemetry, Telemetry.finish_until, Telemetry.record, Telemetry.tick |
 | `session::stops` | 0.00 | 0 | 1 | session: session::teller::fn |
 | `setup::codex_trust` | 0.00 | 0 | 3 | atomic: atomic::update::fn; text: text::answers::fn, text::codex_hooks::fn |
 | `setup::config::agent_env` | 0.00 | 0 | 7 | core/shared: AgentEnv; repo: Limits, repo::fn; setup: UserConfig, UserConfig.profile_dirs, UserConfig.profiles, UserConfig.system_ca, setup::config::envrc::fn, setup::config::layers::fn, setup::config::trust::fn |
@@ -1495,12 +1495,12 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `runtime::machine::perform_settings::fn → keys::pane::Pane` (reads), weight 12
 - `runtime::machine::perform_settings::fn → setup::config::layers::Layered` (reads), weight 12
 - `runtime::machine::perform_settings::fn → setup::config::UserConfig` (reads, uses), weight 12
-- `runtime::platform::services::Services → session::Sessions` (has, reads, uses), weight 12
-- `runtime::platform::services::Services → telemetry::Telemetry` (has, reads), weight 12
 - `runtime::platform::syntax_load::fn → text::syntaxes::Engine` (reads, uses), weight 12
 - `runtime::platform::syntax_load::Loader → text::syntaxes::Syntaxes` (has, reads, uses), weight 12
 - `runtime::screen::pointer::Mouse → keys::mouse::MouseEvent` (reads, uses), weight 12
 - `runtime::screen::pointer::fn → text::select::Selection` (reads, uses), weight 12
+- `runtime::services::Services → session::Sessions` (has, reads, uses), weight 12
+- `runtime::services::Services → telemetry::Telemetry` (has, reads), weight 12
 - `setup::config::consent_ask::fn → core::shared::agent_env::RepoFile` (reads, uses), weight 12
 - `setup::config::file_choice::fn → core::shared::agent_env::Sources` (reads, uses), weight 12
 - `setup::config::layers::fn → core::shared::agent_env::Sources` (reads, uses), weight 12
@@ -2309,9 +2309,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `runtime::platform::folder_watch::fn → atomic::in_place::fn` (uses), weight 8
 - `runtime::platform::line_scan::fn → text::windows::index::LineIndex` (uses), weight 8
 - `runtime::platform::fn → text::editor::date::DateFormat` (uses), weight 8
-- `runtime::platform::services::Services → agent::fn` (uses), weight 8
-- `runtime::platform::services::Services → agent::AgentHandle` (has, uses), weight 8
-- `runtime::platform::services::Services → session::Resume` (uses), weight 8
 - `runtime::platform::sources_polled::fn → procs::fn` (uses), weight 8
 - `runtime::platform::sources_polled::BoardEye → board::beats::Beat` (uses), weight 8
 - `runtime::platform::sources_polled::BoardEye → board::journal::Journal` (uses), weight 8
@@ -2356,6 +2353,9 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `runtime::screen::perform_fonts::fn → setup::fonts::recipe::fn` (uses), weight 8
 - `runtime::screen::perform_fonts::fn → setup::fonts::recipe::System` (uses), weight 8
 - `runtime::screen::pointer::Mouse → keys::mouse::MouseEventKind` (uses), weight 8
+- `runtime::services::Services → agent::fn` (uses), weight 8
+- `runtime::services::Services → agent::AgentHandle` (has, uses), weight 8
+- `runtime::services::Services → session::Resume` (uses), weight 8
 - `session::messages::Inbox → core::shared::session::message::Message` (uses), weight 8
 - `session::messages::fn → core::shared::session::message::Message` (uses), weight 8
 - `session::Sessions → core::shared::session::facts::Fact` (has, uses), weight 8
@@ -3085,10 +3085,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `runtime::perform::fn → core::shared::own_text::OwnText` (reads), weight 12
 - `runtime::platform::disk_look::fn → core::shared::disk::Look` (reads), weight 12
 - `runtime::platform::executor::Executor → core::agent::cmd::Cmd` (reads), weight 12
-- `runtime::platform::services::Services → core::agent::cmd::Cmd` (reads), weight 12
-- `runtime::platform::services::Services → core::shared::agent::Launch` (reads), weight 12
-- `runtime::platform::services::Services → session::Sessions` (reads), weight 12
-- `runtime::platform::services::Services → telemetry::Telemetry` (reads), weight 12
 - `runtime::platform::sources::Sources → core::shared::board::watch::BoardWatch` (reads), weight 12
 - `runtime::platform::sources::Sources → core::shared::disk::Look` (reads), weight 12
 - `runtime::platform::sources::Sources → core::shared::tree::scan::Scan` (reads), weight 12
@@ -3104,6 +3100,10 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `runtime::platform::writer::fn → core::shared::backup_io::Cmd` (reads), weight 12
 - `runtime::screen::pointer::Mouse → keys::mouse::MouseEvent` (reads), weight 12
 - `runtime::screen::pointer::fn → text::select::Selection` (reads), weight 12
+- `runtime::services::Services → core::agent::cmd::Cmd` (reads), weight 12
+- `runtime::services::Services → core::shared::agent::Launch` (reads), weight 12
+- `runtime::services::Services → session::Sessions` (reads), weight 12
+- `runtime::services::Services → telemetry::Telemetry` (reads), weight 12
 - `setup::config::consent_ask::fn → core::shared::agent_env::RepoFile` (reads), weight 12
 - `setup::config::file_choice::fn → core::shared::agent_env::Sources` (reads), weight 12
 - `setup::config::layers::fn → core::shared::agent_env::Sources` (reads), weight 12
@@ -3694,16 +3694,10 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 ### `graph_platform_to_pillar`
 
 - `runtime::platform::executor::Executor → core::agent::cmd::Cmd` (reads), weight 12
-- `runtime::platform::services::Services → core::agent::cmd::Cmd` (reads, uses), weight 12
 - `runtime::platform::executor::Executor → core::agent::answers::NotSent` (uses), weight 8
 - `runtime::platform::executor::Executor → core::docs::cmd::Cmd` (uses), weight 8
 - `runtime::platform::exit::fn → core::docs::cmd::Cmd` (uses), weight 8
 - `runtime::platform::exit::fn → core::screen::status::Msg` (uses), weight 8
-- `runtime::platform::services::Services → core::codenav::lsp::msgs::LspCmd` (uses), weight 8
-- `runtime::platform::services::Services → core::codenav::outs::Cmd` (uses), weight 8
-- `runtime::platform::services::Services → core::docs::cmd::Cmd` (uses), weight 8
-- `runtime::platform::services::Services → core::media::Cmd` (uses), weight 8
-- `runtime::platform::services::Services → core::media::music::Msg` (uses), weight 8
 - `runtime::platform::sources::fn → core::screen::status::Msg` (uses), weight 8
 - `runtime::platform::sources::Sinks → core::agent::answers::Scan` (has), weight 8
 - `runtime::platform::sources::Sinks → core::machine::syntax_ask::Msg` (has), weight 8
@@ -3730,14 +3724,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `runtime::platform::writer::fn → core::docs::msg::News` (uses), weight 8
 - `runtime::platform::executor::Executor → runtime::agent::agent_gate::Release` (uses), weight 0
 - `runtime::platform::executor::Executor → runtime::agent::agent_gate::AgentGate` (has), weight 0
-- `runtime::platform::services::Services → runtime::agent::board_worker::JournalWorker` (has, uses), weight 0
-- `runtime::platform::services::Services → runtime::codenav::lsp_servers::Servers` (has, reads, uses), weight 0
-- `runtime::platform::services::Services → runtime::docs::find::fn` (uses), weight 0
-- `runtime::platform::services::Services → runtime::docs::find::worker::Settings` (uses), weight 0
-- `runtime::platform::services::Services → runtime::docs::find::worker::Worker` (has, uses), weight 0
-- `runtime::platform::services::Services → runtime::media::music::Speaker` (has, uses), weight 0
-- `runtime::platform::services::Services → runtime::media::perform_music::fn` (uses), weight 0
-- `runtime::platform::services::Services → runtime::screen::copy_worker::Copying` (has, reads, uses), weight 0
 - `runtime::platform::sources::Sources → runtime::machine::syntax_watch::fn` (uses), weight 0
 - `runtime::platform::syntax_load::Loader → runtime::machine::syntax_watch::fn` (uses), weight 0
 - `runtime::platform::terminal::fn → runtime::screen::pointer::Mouse` (uses), weight 0
