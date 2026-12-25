@@ -26,6 +26,10 @@ feature the user sees; its core part keeps CORE-1. There are three pillars (User
 | Agent | Chat, sessions, terminals, board | `agent` |
 | Code navigation | Jumps, hover, occurrences | `codenav` |
 
+**Groups of the documents** (User, 2026-12-25): navigation (`library`, `tree`, `notes_given`,
+`find`, `link_open`, `base_pick`), editing (`writer`, `tabs`, `large`, `work`), storage (`writes`,
+`load_before`, `moving`, `logs`, `conflicts`); the docs group routes between them (COMP-2, COMP-7).
+
 **The ground** is Screen and input (`screen`): panes, keys, mouse, status bar, theme and the stack
 of overlays. Each pillar stands on it, so it has no rules of a pillar. **Plain modules** are Machine
 setup (`machine`) and Media (`media`): small features with no rules of a pillar. **Seams**
