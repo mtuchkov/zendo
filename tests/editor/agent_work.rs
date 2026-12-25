@@ -9,7 +9,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode};
 use zendo::core::docs;
 use zendo::keys::KeyCode;
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 const DOC: &str = "docs/design.md";
 

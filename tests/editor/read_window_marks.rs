@@ -14,7 +14,7 @@ use zendo::core::app::{Focus, Msg};
 use zendo::core::docs;
 use zendo::core::shared::read_place;
 use zendo::keys::KeyCode;
-use zendo::runtime::platform::Driver;
+use zendo::runtime::Driver;
 
 const NOTE: &str = "docs/notes/2026-11-20-a.md";
 

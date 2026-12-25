@@ -6,7 +6,7 @@ use zendo::core::agent;
 use zendo::core::app::Focus;
 use zendo::core::app::query;
 use zendo::keys::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use zendo::runtime::platform::Driver;
+use zendo::runtime::Driver;
 
 fn mouse(a: &mut Driver, kind: MouseEventKind, x: u16) {
     a.on_mouse(MouseEvent {

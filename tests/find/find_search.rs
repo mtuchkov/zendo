@@ -15,7 +15,7 @@ use zendo::core::shared::find_io;
 use zendo::core::shared::find_io::WorkerCmd as FindCmd;
 use zendo::core::shared::find_mode::FindMode;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 fn alt(a: &mut App, c: char) {
     a.on_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::ALT));

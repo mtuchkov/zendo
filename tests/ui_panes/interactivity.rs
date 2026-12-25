@@ -19,7 +19,8 @@ use zendo::core::shared::tree as docs_tree;
 use zendo::core::{agent, app as core_app};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime;
-use zendo::runtime::platform::{Driver as App, clock};
+use zendo::runtime::Driver as App;
+use zendo::runtime::platform::clock;
 
 fn chat(name: &str) -> (PathBuf, App) {
     let root = repo(name, &[("docs/a.md", "# A\n\none\n\ntwo\n\nthree\n")]);

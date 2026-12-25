@@ -13,7 +13,7 @@ use zendo::core::app::overlays::Overlay;
 use zendo::core::app::query;
 use zendo::core::shared::session::{Command, State};
 use zendo::runtime;
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 use zendo::setup::answers::{Answers, CODEX_TRUST};
 use zendo::setup::{answers, codex_trust};
 use zendo::text::terminal;

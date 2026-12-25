@@ -139,7 +139,7 @@ Keys:
 A command that a service of the runtime takes (`Music`, `Term`, `Find`, the send of `Lsp`) goes
 through `Services::take` in `crates/zendo-runtime/src/runtime/platform/services.rs`, which gives it to the one function
 of its owner; `perform.rs` keeps an arm with no answer for it. A helper of the test driver for the
-component (such as `music_msg` in `crates/zendo-runtime/src/runtime/platform/driver_msgs.rs`) calls no function of the
+component (such as `music_msg` in `crates/zendo-runtime/src/runtime/driver_msgs.rs`) calls no function of the
 core: it sends `Msg::<Name>(…)` with `send`, and the line of `tea_runtime_past_update` goes. A
 request of the driver with no key (open a file, end a visit) is a message of the child that owns the
 work, which passes it up to the root; a message of a child of the docs group goes in plain data

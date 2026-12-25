@@ -16,7 +16,8 @@ use zendo::core::shared::tree_io;
 use zendo::core::{app as core_app, docs};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime;
-use zendo::runtime::platform::{Driver, clock};
+use zendo::runtime::Driver;
+use zendo::runtime::platform::clock;
 use zendo::setup::state::load as load_state;
 
 /// The time of the timer `name` of the model; a timer that is not in the list fails the test.

@@ -1,5 +1,5 @@
 //! The program in a pseudo-terminal: the real UI loop with the executor and the services of the
-//! runtime. The other tests of the TUI drive the core with `runtime::platform::Driver`, which does
+//! runtime. The other tests of the TUI drive the core with `runtime::Driver`, which does
 //! each command at once; this test shows that the loop of the program does the same work (CORE-6,
 //! CORE-7, ASYNC-1, WRITE-7, ADR 0028).
 

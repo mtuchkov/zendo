@@ -14,7 +14,8 @@ use zendo::text::counts;
 use zendo::core::app as core_app;
 use zendo::core::shared::state::Recap;
 use zendo::core::shared::tree::View;
-use zendo::runtime::platform::{Driver as App, clock};
+use zendo::runtime::Driver as App;
+use zendo::runtime::platform::clock;
 use zendo_test_support::test_folder;
 
 /// Run git in `dir`, as a test user.

@@ -19,7 +19,8 @@ use zendo::core::shared::agent::Event;
 use zendo::core::shared::session::{Command, State};
 use zendo::core::{agent, app};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use zendo::runtime::platform::{Driver as App, clock};
+use zendo::runtime::Driver as App;
+use zendo::runtime::platform::clock;
 use zendo::text::session_ids as ids;
 use zendo::text::terminal::shell;
 

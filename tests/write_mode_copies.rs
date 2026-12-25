@@ -15,7 +15,7 @@ use zendo::core::app::{Focus, Mode, Msg, fit};
 use zendo::core::docs::{EditorPlain, PlainMsg};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 use zendo::text::decor::Decor;
 use zendo::text::editor::SPARE_FROM;
 use zendo::text::note_hash;

@@ -13,7 +13,7 @@ use zendo::core::app::{Focus, Mode, info, wake};
 use zendo::core::docs;
 use zendo::core::shared::tree::View;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 const STRUCTURE: &str = "[project]\nname = \"x\"\n[[entry]]\npath = \"docs/design\"\nmain = true\n";
 

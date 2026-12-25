@@ -12,7 +12,7 @@ use zendo::core::app::{CHAT_KEY, Focus, Item, info};
 use zendo::core::docs;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 const A: &str = "docs/notes/a.md";
 const B: &str = "docs/notes/b.md";

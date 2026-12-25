@@ -10,7 +10,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, input, overlays};
 use zendo::keys::Pane;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 use zendo::text::select::Region;
 
 fn click(a: &mut App, x: u16, y: u16) {

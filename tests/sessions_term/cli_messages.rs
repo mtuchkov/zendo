@@ -14,7 +14,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Item};
 use zendo::core::shared::session::Command;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 fn mock() -> Command {
     Command {

@@ -10,7 +10,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, overlays};
 use zendo::core::shared::find_mode::FindMode;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 use zendo::setup::config::NotesRepo;
 use zendo_test_support::test_folder;
 

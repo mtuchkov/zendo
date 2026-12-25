@@ -12,7 +12,8 @@ use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Msg};
 use zendo::core::docs;
 use zendo::keys::KeyCode;
-use zendo::runtime::platform::{Driver as App, clock, perform};
+use zendo::runtime::Driver as App;
+use zendo::runtime::platform::{clock, perform};
 
 const A: &str = "docs/notes/2026-11-20-a.md";
 

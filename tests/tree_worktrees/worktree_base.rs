@@ -16,7 +16,7 @@ use zendo::core::shared::delta_base::Base;
 use zendo::keys::KeyCode;
 
 use zendo::core::shared::tree::View;
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 use zendo_test_support::test_folder;
 
 /// Run git in `dir`, as a test user.

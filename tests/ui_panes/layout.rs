@@ -13,7 +13,7 @@ use zendo::core::app::{App, Focus, Msg, overlays};
 use zendo::core::shared::state::Recap;
 use zendo::core::ui::{Base, Body, layout, read_plan};
 use zendo::keys::KeyCode;
-use zendo::runtime::platform::Driver;
+use zendo::runtime::Driver;
 
 const A: &str = "docs/notes/2026-11-20-a.md";
 

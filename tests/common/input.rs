@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 use zendo::core::app::{query, side_info};
 use zendo::core::shared::input_view::Picks;
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 /// The slot of the chat input that shows.
 pub fn slot(a: &App) -> usize {

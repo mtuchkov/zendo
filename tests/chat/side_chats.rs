@@ -17,7 +17,7 @@ use zendo::core::app::{CHAT_KEY, ComposerMsg, Focus, Item, Target, info, input};
 use zendo::core::shared::agent::{Cmd, Event};
 use zendo::keys::Pane;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 /// A folder of its own for each test, with `.zendo` for the records of the mock agent.
 fn tmpdir(name: &str) -> PathBuf {

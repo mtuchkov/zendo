@@ -10,7 +10,7 @@ use zendo::core::docs;
 use zendo::core::shared::read_place;
 use zendo::keys::Pane;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::runtime::platform::Driver;
+use zendo::runtime::Driver;
 
 const NOTE: &str = "docs/notes/2026-11-12-idea.md";
 

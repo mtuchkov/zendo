@@ -8,7 +8,8 @@ use zendo::core::agent;
 use zendo::core::app::query;
 use zendo::core::app::wake::{next_wake, timers};
 use zendo::core::app::{Focus, Item, Msg, info};
-use zendo::runtime::platform::{Driver as App, clock};
+use zendo::runtime::Driver as App;
+use zendo::runtime::platform::clock;
 use zendo::text::select::Region;
 
 /// The rows of the transcript on the screen, as the numbers of their lines.
