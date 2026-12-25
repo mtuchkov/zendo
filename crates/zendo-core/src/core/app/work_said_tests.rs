@@ -1,10 +1,10 @@
 //! What the names and the titles tell the root, without a runtime.
 use super::{App, ask_head_of, mark_tree, names_said};
-use crate::core::agent::NamesOut;
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{Commands, Mode, Own, Task, files_apply, step, tree as app_tree};
 use crate::core::docs::{editor, library, tree as core_tree, work};
+use crate::core::shared::agent::NamesOut;
 use crate::core::times;
 use crate::core::{app, docs};
 use std::mem;

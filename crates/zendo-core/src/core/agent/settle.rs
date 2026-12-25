@@ -7,7 +7,7 @@ use super::{Agent, Msg, Out, board};
 use crate::core::agent::background_work as work;
 use crate::core::agent::names;
 use crate::core::shared::At;
-use crate::core::shared::agent::session_key;
+use crate::core::shared::agent::{NamesOut, session_key};
 use chrono::{DateTime, Local};
 
 /// What the root knows that the group needs after a message.
@@ -34,7 +34,7 @@ pub(super) fn settle(g: &mut Agent, s: Settle, at: At, out: &mut Vec<Out>) {
 
 /// A question for a name went.
 fn name_asked(o: &Out) -> bool {
-    matches!(o, Out::Names(names::Out::Ask { .. }))
+    matches!(o, Out::Names(NamesOut::Ask { .. }))
 }
 
 impl Agent {

@@ -52,13 +52,9 @@ pub use start::Start;
 // The commands of the children, the news that answers them, and the types that they carry
 // (COMP-6, PILLAR-4).
 pub use background_work::jobs::Out as JobsOut;
-pub use board_link::BoardWatch;
-pub use side_chats::Told;
-pub use terms_io::News as TermNews;
 // What the names, the titles and the reviews tell the root (`Out::Names`, `Out::Titles`).
 pub use background_work::reviews::{Review, Reviews};
 pub use background_work::titles::Out as TitlesOut;
-pub use names::Out as NamesOut;
 // The messages of the children, which the root still builds: the constructors of `Msg` replace
 // them one by one (COMP-5, step S6).
 pub use board_link::Msg as BoardMsg;

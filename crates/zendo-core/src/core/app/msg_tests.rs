@@ -1,9 +1,10 @@
 //! The constructors of the messages of the docs group and of the agent group (COMP-5).
 use crate::core::agent::FilesDropped;
-use crate::core::agent::{TermNews, Told};
 use crate::core::app::{App, At, Cmd, Msg, step};
 use crate::core::docs;
 use crate::core::docs::{editor, work};
+use crate::core::shared::agent::ForkTold as Told;
+use crate::core::shared::session::TermNews;
 use std::fmt::Debug;
 
 // COMP-5: the root wraps the news of a child of the docs group, or the news of the group, into

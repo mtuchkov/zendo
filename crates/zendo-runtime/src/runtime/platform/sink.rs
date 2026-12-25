@@ -34,7 +34,8 @@
 //! assert!(matches!(loop_end.try_recv(), Ok(Msg::Sound(media::Msg::Music(music::Msg::Output(true))))));
 //! ```
 use tokio::sync::mpsc::UnboundedSender;
-use zendo_core::core::agent::{BoardMsg, TermNews};
+use zendo_core::core::agent::BoardMsg;
+use zendo_core::core::shared::session::TermNews;
 
 use crate::core::agent;
 use crate::core::app::Msg;

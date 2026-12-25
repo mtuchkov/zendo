@@ -1,13 +1,13 @@
 //! The messages of Claude Code and the ends of its sessions, in the order of one tick, and the
 //! quit with a terminal.
 use super::{App, Cmd, Item, agent, session_key, settle_quit};
-use crate::core::agent::TermNews;
 use crate::core::app::leaving_group;
 use crate::core::app::new::tests;
 use crate::core::app::{Commands, Msg, events, float, query, step};
 use crate::core::shared::session;
 use crate::core::shared::session::Message;
 use crate::core::shared::session::TermCmd;
+use crate::core::shared::session::TermNews;
 use crate::core::{agent as core_agent, docs};
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
 use crate::text::terminal;

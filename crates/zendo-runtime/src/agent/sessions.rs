@@ -98,7 +98,7 @@ pub(super) async fn model_session(
 /// Close a session that zendo no longer uses, where the agent can, so that the agent frees what it
 /// holds for it: its process and its MCP servers (ADR 0009). A pending turn of it ends as cancelled.
 /// It waits for the answer: a next command can load the same session again (the end of a Claude
-/// Code session in the news of the terminals, `terms_io::News::Terms`).
+/// Code session in the news of the terminals, `TermNews::Terms`).
 pub(super) async fn close_session(cx: &ConnectionTo<Agent>, id: SessionId, can_close: bool) {
     if can_close {
         // An error leaves the session open, as before.

@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use std::{process, thread};
 use zendo_core::core::agent;
 use zendo_core::core::agent::BoardMsg;
-use zendo_core::core::agent::BoardWatch;
+use zendo_core::core::shared::board::BoardWatch;
 
 /// The process tree: a scan each second (ADR 0009, ADR 0016, ADR 0023). A process that started
 /// a moment ago has no child yet: the first scan comes after the wait, so that the label of a

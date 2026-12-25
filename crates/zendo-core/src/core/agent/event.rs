@@ -8,7 +8,7 @@
 use super::{Agent, Msg, Out};
 use crate::core::agent::conversation::{self, Msg as Talk};
 use crate::core::agent::{background_work, connection, side_chats};
-use crate::core::shared::agent::{Choice, Cmd, Event, fork_id};
+use crate::core::shared::agent::{Choice, Cmd, Event, ForkPermission, fork_id};
 use crate::core::shared::{Ask, At, IMAGE_PREFIX, Item, RECAP_PREFIX, ToolUse};
 use std::path::Path;
 
@@ -160,7 +160,7 @@ impl Agent {
         else {
             return self.thread_event(e, at, out);
         };
-        let permission = side_chats::Permission {
+        let permission = ForkPermission {
             id,
             key,
             request,

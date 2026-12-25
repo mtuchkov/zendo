@@ -2,10 +2,11 @@
 //! the places of the spinners and of the key that the draw fills (VIEW-8, KEYMAP-11, SESSIONS-20).
 use crate::core::agent::conversation::transcript::Shown;
 use crate::core::agent::conversation::transcript::lay::after_rows;
-use crate::core::agent::{Agent, Msg, Start, TermNews};
+use crate::core::agent::{Agent, Msg, Start};
 use crate::core::shared::At;
 use crate::core::shared::agent::AfterFacts;
 use crate::core::shared::session;
+use crate::core::shared::session::TermNews;
 use crate::core::shared::session::{Fact, State};
 use crate::core::shared::theme::THEMES;
 use crate::core::shared::theme::Theme;

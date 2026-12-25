@@ -25,7 +25,7 @@ use crate::runtime::machine::syntax_watch;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::thread;
-use zendo_core::core::agent::BoardWatch;
+use zendo_core::core::shared::board::BoardWatch;
 #[cfg(test)]
 use zendo_test_support::testing::waits::{self, Signal};
 

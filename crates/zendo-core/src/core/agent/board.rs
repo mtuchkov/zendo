@@ -2,11 +2,11 @@
 //! sessions as its threads, its terminals and its forks know them (COMP-7), and builds the
 //! subscription of the board, so the root names no type of the board (COMP-2).
 use super::{Agent, Msg, Out};
-use crate::core::agent::board_link::{self, BoardWatch, Session};
+use crate::core::agent::board_link::{self, Session};
 use crate::core::shared::At;
 use crate::core::shared::SESSIONS;
 use crate::core::shared::agent;
-use crate::core::shared::board::SessionInfo;
+use crate::core::shared::board::{BoardWatch, SessionInfo};
 use std::path::PathBuf;
 
 /// A source of events that the agent group listens to (SUB-1, SUB-4).
