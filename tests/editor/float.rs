@@ -801,7 +801,7 @@ async fn the_api_titles_the_note_after_three_lines() {
     let root = repo("float-title-api", &files());
     let mut a = app(&root);
     let cli = title_api(&root, "Kinds of tea");
-    a.agent_msg(agent::Msg::from(agent::News::light_checked(Some(
+    a.agent_msg(agent::Msg::from(agent::LightModel::checked(Some(
         cli.api("haiku"),
     ))));
     alt(&mut a, 'n');
@@ -834,7 +834,7 @@ async fn closing_the_float_titles_the_note_through_the_api() {
     let root = repo("float-title-close-api", &files());
     let mut a = app(&root);
     let cli = title_api(&root, "Single sentence");
-    a.agent_msg(agent::Msg::from(agent::News::light_checked(Some(
+    a.agent_msg(agent::Msg::from(agent::LightModel::checked(Some(
         cli.api("haiku"),
     ))));
     alt(&mut a, 'n');
@@ -1312,7 +1312,7 @@ async fn a_broken_strict_setting_names_no_note() {
         let root = repo(&format!("float-title-off-{off}"), &files());
         let mut a = app_with_off(&root, off);
         let cli = title_api(&root, "Leaked");
-        a.agent_msg(agent::Msg::from(agent::News::light_checked(Some(
+        a.agent_msg(agent::Msg::from(agent::LightModel::checked(Some(
             cli.api("haiku"),
         ))));
         alt(&mut a, 'n');

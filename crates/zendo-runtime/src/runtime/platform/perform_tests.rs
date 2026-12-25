@@ -15,7 +15,9 @@ use crate::core::screen::look::fonts;
 use crate::core::screen::rekey::KeyTarget;
 use crate::core::screen::{copies, look, rekey, tips};
 use crate::core::{agent, app, docs, shared};
+use crate::runtime::agent::perform_agent as processes;
 use crate::runtime::docs::perform_backup::reconcile;
+use crate::runtime::docs::perform_docs::{chat_input, jobs};
 use crate::runtime::docs::perform_link::link_open;
 use crate::runtime::machine::perform_settings::keys_now;
 use crate::runtime::platform::clipboard;
@@ -430,11 +432,10 @@ fn a_group_that_zendo_may_not_stop_gets_no_signal() {
     let dir = folder("stop-refused");
     let context = Context::new(dir.clone());
     let answers = perform(Cmd::Agent(stop_of_group_1()), &context);
-    let told = format!("{answers:?}");
+    let refused = agent::Process::refused(1, "npm run dev".into());
     assert!(
-        matches!(&answers[..], [Msg::Agent(_)])
-            && told.contains(r#"Refused { pgid: 1, label: "npm run dev" }"#),
-        "{told}"
+        matches!(&answers[..], [Msg::Agent(agent::Msg::Process(p))] if *p == refused),
+        "{answers:?}"
     );
     let log = fs::read_to_string(dir.join(".zendo/agent.log")).unwrap_or_default();
     assert!(
@@ -1571,20 +1572,18 @@ fn a_command_whose_success_tells_nothing_answers_only_its_failure() {
     fs::write(broken.join(".zendo"), "a file in the place of the folder").unwrap();
     let lines = ["zendo: one", "zendo: two"];
     let answers = perform(append(&lines), &Context::new(broken.clone()));
-    let log = broken.join(".zendo").join("agent.log");
-    let named = format!("Failed(LogFailure {{ file: {log:?}, error: ");
-    let told = format!("{answers:?}");
+    let named = agent::LogLines::failed(broken_log(&broken));
     assert!(
-        matches!(&answers[..], [Msg::Agent(_)]) && told.contains(&named),
-        "one failure that names the log file: {told}"
+        matches!(&answers[..], [Msg::Agent(agent::Msg::LogLines(l))] if *l == named),
+        "one failure that names the log file: {answers:?}"
     );
-    // ADR 0043: the function of the log answers with the message of the agent group, with no
-    // wrap of the root.
-    let failed = super::logged(&broken, &["zendo: three".to_string()]);
-    assert!(format!("{failed:?}").contains(&named), "{failed:?}");
+    // ADR 0043: the function of the log answers with the answer of the lines of the log only,
+    // with no wrap of the group or of the root.
+    let failed = processes::logged(&broken, &["zendo: three".to_string()]);
+    assert_eq!(failed, Some(named));
     let fine = folder("log-fine");
     fs::create_dir(fine.join(".zendo")).unwrap();
-    let answers = super::logged(&fine, &lines.map(String::from));
+    let answers = processes::logged(&fine, &lines.map(String::from));
     assert!(
         answers.is_none(),
         "a line that zendo appends gives no message: {answers:?}"
@@ -1595,25 +1594,30 @@ fn a_command_whose_success_tells_nothing_answers_only_its_failure() {
     fs::remove_dir_all(fine).unwrap();
 }
 
+/// The failure of the log of the agent in `root`, whose `.zendo` is a file: the folder cannot be
+/// made, so each line fails with that error.
+fn broken_log(root: &Path) -> shared::LogFailure {
+    let error = fs::create_dir_all(root.join(".zendo")).unwrap_err();
+    shared::LogFailure {
+        file: root.join(".zendo").join("agent.log"),
+        error: error.to_string(),
+    }
+}
+
 #[test]
 fn a_stop_whose_line_of_the_log_fails_tells_the_background_processes() {
     // COMMAND-8, FAIL-1, #354: the log of a stop is a message of the background processes when
     // zendo cannot append it; the group 1 gets no signal (BG-3).
     let dir = folder("stop-log-broken");
     fs::write(dir.join(".zendo"), "a file in the place of the folder").unwrap();
-    let stop = (1, false, "npm run dev");
-    // ADR 0043: the function of the background processes answers with their messages, with no
-    // wrap.
-    let answers = super::background(&dir, stop);
-    let log = dir.join(".zendo").join("agent.log");
-    let told = format!("{answers:?}");
-    let failed = format!("LogFailed(LogFailure {{ file: {log:?}, error: ");
-    assert!(
-        answers.len() == 2
-            && told.contains("Refused { pgid: 1, label: \"npm run dev\" }")
-            && told.contains(&failed),
-        "{told}"
-    );
+    // ADR 0043: the function of the background processes answers with the answers of a process
+    // only, with no wrap.
+    let answers = processes::stop(&dir, 1, false, "npm run dev");
+    let expected = [
+        agent::Process::refused(1, "npm run dev".into()),
+        agent::Process::log_failed(broken_log(&dir)),
+    ];
+    assert_eq!(answers, expected);
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -1672,9 +1676,9 @@ fn a_command_of_the_agent_group_answers_its_child() {
     };
     let dropped =
         |news: &News| matches!(news, News::Dropped { text, files: None } if text == "no file");
-    let news = super::chat_input(ask(), &Context::default());
+    let news = chat_input(ask(), &Context::default());
     assert!(dropped(&news), "{news:?}");
-    let group = super::agent_group(agent::Cmd::ChatInput(ask()), &Context::default());
+    let group = processes::perform(agent::Cmd::ChatInput(ask()), &Context::default());
     let once = r#"Chat(News(Dropped { text: "no file", files: None }))"#;
     assert_eq!(format!("{group:?}"), format!("[{once}]"));
     let root = perform(Cmd::agent(ask()), &Context::default());
@@ -1692,7 +1696,7 @@ fn the_input_of_a_recap_answers_the_jobs() {
         candidates: Vec::new(),
         auto: true,
     });
-    let answer = super::jobs(ask, &context(&dir));
+    let answer = jobs(ask, &context(&dir));
     assert!(
         matches!(
             &answer,
@@ -1734,9 +1738,9 @@ fn a_new_note_over_a_file_answers_its_place_before_its_write() {
 const _: fn(docs::Cmd, &Context) -> Vec<docs::News> = super::docs_group;
 const _: fn(&Context, writes::Cmd) -> Vec<writes::News> = super::files::write_note;
 const _: fn(&Context, work::Cmd) -> work::News = super::view::work;
-const _: fn(agent::Cmd, &Context) -> Vec<agent::Msg> = super::agent_group;
-const _: fn(&Path, (u32, bool, &str)) -> Vec<agent::Msg> = super::background;
-const _: fn(&Path, &[String]) -> Option<agent::Msg> = super::logged;
+const _: fn(agent::Cmd, &Context) -> Vec<agent::Msg> = processes::perform;
+const _: fn(&Path, u32, bool, &str) -> Vec<agent::Process> = processes::stop;
+const _: fn(&Path, &[String]) -> Option<agent::LogLines> = processes::logged;
 const _: fn(link_open::Cmd, &Context) -> link_open::News = link_open;
 
 // FONT-34, ADR 0043, COMP-6: a look at the fonts answers the font list with no wrap, and the

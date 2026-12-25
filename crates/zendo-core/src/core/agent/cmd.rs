@@ -1,7 +1,7 @@
 //! The commands of the children of the agent group (COMP-5, COMP-6).
 
 use crate::core::agent::terms_io::TermCmd;
-use crate::core::agent::{background, board_link, chat_input, jobs, side_chats};
+use crate::core::agent::{board_link, chat_input, jobs, side_chats};
 use crate::core::shared::agent;
 use crate::core::shared::agent::Launch;
 use crate::core::shared::agent::api::Light;
@@ -26,19 +26,24 @@ pub enum Cmd {
     /// A command for the agent process, which the services of the runtime take in its order
     /// (ADR 0008, COMMAND-7).
     Send(agent::Cmd),
-    /// The search, the check or a question for the light model; the runtime answers with `News`
+    /// The search, the check or a question for the light model; the runtime answers with `LightModel`
     /// (NAMES-15, NAMES-21, REKEY-6).
     Light(Light),
     /// Add the lines of the start to the log of the agent; only a failure answers (TRUST-10,
-    /// COMMAND-8). It and `Background` both write into `.zendo/agent.log`, so they keep their
-    /// order.
+    /// COMMAND-8); the runtime answers with `LogLines`. It and `Stop` both write into
+    /// `.zendo/agent.log`, so they keep their order.
     Log(Vec<String>),
     /// A command of the jobs of the agent: the read of the input of a recap, which the jobs hear
     /// back in their `News` (WORK-12).
     Jobs(jobs::Cmd),
-    /// The stop or the kill signal to a process group, written into the log of the agent (BG-3,
-    /// BG-9).
-    Background(background::Cmd),
+    /// Send the stop signal to the process group `pgid`, or the kill signal with `force`, and write
+    /// it into the log of the agent with what the group runs, `label`; a group that is no
+    /// background process gets none (BG-3, BG-9). The runtime answers with `Process`.
+    Stop {
+        pgid: u32,
+        force: bool,
+        label: String,
+    },
 }
 
 /// What the runtime needs of a command of the group, as plain data, so that it names no type of a

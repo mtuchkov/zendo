@@ -134,7 +134,7 @@ fn blocking_read(command: Cmd, _: &Context) -> Vec<Msg> {
             }]
         }
         Cmd::Agent(ask) if matches!(ask.light(), Some(Light::Check(_))) => {
-            vec![Msg::agent(core_agent::News::light_checked(None))]
+            vec![Msg::agent(core_agent::LightModel::checked(None))]
         }
         other => panic!("not a command of the test: {other:?}"),
     }
@@ -160,7 +160,7 @@ async fn a_blocking_call_does_not_hold_the_executor() {
     executor.run(Cmd::agent(Light::Check(api)));
     let first = time::timeout(WITHIN, answers.recv()).await;
     assert!(
-        matches!(&first, Ok(Some(Msg::Agent(m))) if format!("{m:?}") == format!("{:?}", core_agent::Msg::from(core_agent::News::light_checked(None)))),
+        matches!(&first, Ok(Some(Msg::Agent(m))) if format!("{m:?}") == format!("{:?}", core_agent::Msg::from(core_agent::LightModel::checked(None)))),
         "the answer of the agent comes first: {first:?}"
     );
     READ_GATE.set();
@@ -1450,4 +1450,4 @@ async fn a_late_command_is_not_performed_after_the_stop() {
 // ADR 0043, COMP-6: a message that the loop makes itself is the answer of one owner, whose type
 // names the wrap: the agent group for a question that did not go. A message of the root is no
 // answer of an owner (the `compile_fail` test of `runtime::platform::sink`).
-const _: fn(&Executor, core_agent::Msg) = Executor::tell;
+const _: fn(&Executor, core_agent::NotSent) = Executor::tell;

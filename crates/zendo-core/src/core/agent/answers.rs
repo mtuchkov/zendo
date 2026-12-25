@@ -1,0 +1,134 @@
+//! The answers of the runtime to the effects of the pillar: one small type for each kind of
+//! effect, built by its own constructors (ADR 0043, addendum of step S6). The runtime names no type
+//! of a child, and the function of an effect returns the type of that effect, so it cannot route
+//! the answer of the log into the path of a stop, nor build a key or a click of the group.
+use super::{Msg, background, connection};
+use crate::core::shared::LogFailure;
+use crate::core::shared::agent::api::{Api, Asked};
+use crate::core::shared::procs::Proc;
+
+/// The answers of the light model: the models on the machine, the check of the login, and the
+/// answer to one question (NAMES-15, NAMES-21, REKEY-6).
+#[derive(Debug, PartialEq, Eq)]
+pub struct LightModel(connection::News);
+
+impl LightModel {
+    /// The runtime found the light model `names` that names, and `hints` of the key hints.
+    pub fn found(names: Option<Api>, hints: Option<Api>) -> LightModel {
+        LightModel(connection::News::light_found(names, hints))
+    }
+
+    /// The runtime checked the login of the light model: `api` answers, or none (NAMES-21).
+    pub fn checked(api: Option<Api>) -> LightModel {
+        LightModel(connection::News::light_checked(api))
+    }
+
+    /// The answer of the light model to `question`, or its error (NAMES-15, CLAUDE-37, FLOAT-19).
+    pub fn answer(question: Asked, result: Result<String, String>) -> LightModel {
+        LightModel(connection::News::light_answer(question, result))
+    }
+}
+
+/// The answers of the background processes: a scan of the process tree, and the answers of a stop
+/// (BG-1, BG-3, BG-7, BG-9, BG-10, COMMAND-8).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Process(background::Msg);
+
+impl Process {
+    /// A scan: the process of zendo `me`, the processes of its tree, and the groups of the list
+    /// that are still there, `exist`.
+    pub fn scanned(me: u32, procs: Vec<Proc>, exist: Vec<u32>) -> Process {
+        Process(background::Msg::Procs { me, procs, exist })
+    }
+
+    /// The runtime did not signal the group `pgid`, which runs `label`: it is not a background
+    /// process (BG-3).
+    pub fn refused(pgid: u32, label: String) -> Process {
+        Process(background::Msg::Refused { pgid, label })
+    }
+
+    /// The line of a stop did not go into the log of the agent (COMMAND-8).
+    pub fn log_failed(failure: LogFailure) -> Process {
+        Process(background::Msg::LogFailed(failure))
+    }
+}
+
+/// The answer of the lines of the start for the log of the agent: only a failure answers
+/// (TRUST-10, COMMAND-8, FAIL-6).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LogLines(LogFailure);
+
+impl LogLines {
+    /// A line of the start did not go into the log of the agent.
+    pub fn failed(failure: LogFailure) -> LogLines {
+        LogLines(failure)
+    }
+}
+
+/// The answer of the gate of the commands for the agent: the question of the thread `key` did not
+/// go to the agent, since the write of a note that it reads failed, for the reason `why`, which
+/// names the note (COMMAND-7).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NotSent {
+    key: String,
+    why: String,
+}
+
+impl NotSent {
+    /// The question of the thread `key` did not go, for the reason `why`.
+    pub fn because(key: String, why: String) -> NotSent {
+        NotSent { key, why }
+    }
+}
+
+impl NotSent {
+    /// The thread and the reason.
+    pub(super) fn into_parts(self) -> (String, String) {
+        (self.key, self.why)
+    }
+}
+
+impl From<NotSent> for Msg {
+    fn from(answer: NotSent) -> Self {
+        Msg::QuestionNotSent(answer)
+    }
+}
+
+impl LightModel {
+    /// The message of the connection that the answer is.
+    pub(super) fn into_msg(self) -> Msg {
+        Msg::Connection(connection::Msg::News(self.0))
+    }
+}
+
+impl Process {
+    /// The message of the background processes that the answer is.
+    pub(super) fn into_child(self) -> background::Msg {
+        self.0
+    }
+}
+
+impl LogLines {
+    /// The message of the connection that the answer is.
+    pub(super) fn into_msg(self) -> Msg {
+        Msg::Connection(connection::Msg::log_failed(self.0))
+    }
+}
+
+impl From<LightModel> for Msg {
+    fn from(answer: LightModel) -> Self {
+        Msg::LightModel(answer)
+    }
+}
+
+impl From<Process> for Msg {
+    fn from(answer: Process) -> Self {
+        Msg::Process(answer)
+    }
+}
+
+impl From<LogLines> for Msg {
+    fn from(answer: LogLines) -> Self {
+        Msg::LogLines(answer)
+    }
+}

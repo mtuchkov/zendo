@@ -14,7 +14,7 @@ use crate::runtime::platform::perform::Context;
 use crate::runtime::platform::syntax_load;
 use crate::setup::config::{self, UserConfig};
 use std::path::{Path, PathBuf};
-use zendo_core::core::agent::News;
+use zendo_core::core::agent::LightModel;
 
 /// A setting that a button changed, into the file of the config over the `layers` of the run.
 /// The answer is the failure of the message of the root (`ConfigSet`).
@@ -43,7 +43,7 @@ pub(in crate::runtime) fn set_config(
 /// A question of the agent group to the light model; it answers in the news of the group (COMP-6):
 /// the light models on the machine with the variables of the agents (NAMES-15, REKEY-6, ENV-1),
 /// the check of the `claude` login (NAMES-21), and the answer to one question.
-pub(in crate::runtime) fn light(ask: &Light) -> News {
+pub(in crate::runtime) fn light(ask: &Light) -> LightModel {
     match ask {
         Light::Find(Find {
             kind,
@@ -57,9 +57,9 @@ pub(in crate::runtime) fn light(ask: &Light) -> News {
                     ..api
                 })
             };
-            News::light_found(find(names), find(hints))
+            LightModel::found(find(names), find(hints))
         }
-        Light::Check(api) => News::light_checked(Some(api.clone()).filter(api::usable)),
+        Light::Check(api) => LightModel::checked(Some(api.clone()).filter(api::usable)),
         Light::Ask {
             api,
             question,
@@ -78,7 +78,7 @@ pub(in crate::runtime) fn light(ask: &Light) -> News {
                 },
             };
             let result = api::ask(api, &asked, prompt, image.as_deref());
-            News::light_answer(question.clone(), result)
+            LightModel::answer(question.clone(), result)
         }
     }
 }

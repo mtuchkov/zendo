@@ -81,7 +81,7 @@ struct Sinks {
     /// The status bar, for a watch of the disk that fails.
     status: Sink<status::Msg>,
     tree: super::tree_watch::Sinks,
-    procs: Sink<agent::Msg>,
+    procs: Sink<agent::Process>,
     board: Sink<BoardMsg>,
     syntaxes: Sink<syntax_ask::Msg>,
 }

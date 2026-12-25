@@ -20,7 +20,7 @@ pub enum Cmd {
 }
 
 /// What the runtime tells the link (COMP-6).
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum News {
     /// The light models on the machine: the one of the names, the one of the key hints.
     ApiFound {

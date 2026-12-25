@@ -5,6 +5,7 @@
 //! the root answers with the data of the message of the root, which only `perform` builds (COMP-6,
 //! ADR 0043).
 use super::clipboard;
+use crate::core::app;
 use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, SafeCmd};
 use crate::core::codenav;
 use crate::core::machine::codex_trust as core_codex_trust;
@@ -12,14 +13,12 @@ use crate::core::screen::copies as core_copies;
 use crate::core::screen::look;
 use crate::core::screen::look::fonts as core_fonts;
 use crate::core::shared::LogFailure;
-use crate::core::{agent, app};
-use crate::procs;
-use crate::runtime::agent::perform_forks;
+use crate::runtime::agent::{perform_agent, perform_forks};
 use crate::runtime::codenav::lsp_servers;
-use crate::runtime::docs::perform_docs::{chat_input, docs_group, jobs};
+use crate::runtime::docs::perform_docs::docs_group;
 use crate::runtime::docs::perform_view as view;
 use crate::runtime::docs::{perform_backup, perform_files as files, perform_link, tree_git_base};
-use crate::runtime::machine::perform_settings::{light, rekey, set_config, syntax, tips};
+use crate::runtime::machine::perform_settings::{rekey, set_config, syntax, tips};
 use crate::runtime::screen::perform_fonts;
 use crate::setup::{logs, state};
 use crate::text::decor::Decor;
@@ -28,7 +27,7 @@ use crate::text::zendo_dir;
 use std::fs::OpenOptions;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::{fs, io, process};
+use std::{fs, io};
 
 /// What the runtime knows from the start of zendo, and no command has to repeat.
 #[derive(Clone, Debug)]
@@ -154,7 +153,7 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
                 files,
             }]
         }
-        Cmd::Agent(ask) => wrap(agent_group(ask, context), Msg::agent),
+        Cmd::Agent(ask) => wrap(perform_agent::perform(ask, context), Msg::agent),
         Cmd::Look(ask) => vec![Msg::look(fonts(ask, &context.locks))],
         Cmd::Code(ask) => match ask {
             codenav::Cmd::Lsp(command) => wrap(lsp_servers::perform(command), Msg::code),
@@ -234,31 +233,6 @@ fn read_clipboard(into: PasteInto) -> Pasted {
     (image, text, files)
 }
 
-/// A command of a child of the agent group, for the one function of its owner, whose type holds
-/// only the answers of that child (COMP-6, ADR 0043): a question about the forks, a command of the
-/// chat inputs, of the link or of the jobs, the stop of a background group, or the lines of the
-/// log of the start. Each answer is wrapped once, with `From`, into the message of the group.
-fn agent_group(ask: agent::Cmd, context: &Context) -> Vec<agent::Msg> {
-    match ask {
-        // The journal worker of the services takes each command of the board (ADR 0021).
-        agent::Cmd::Board(_) => Vec::new(),
-        // The services take each command of the terminals.
-        agent::Cmd::Term(_) => Vec::new(),
-        agent::Cmd::Forks(ask) => {
-            vec![perform_forks::perform(ask, &context.root).into()]
-        }
-        agent::Cmd::ChatInput(ask) => vec![chat_input(ask, context).into()],
-        agent::Cmd::Jobs(ask) => vec![jobs(ask, context).into()],
-        agent::Cmd::Background(_) => ask
-            .signal()
-            .map_or_else(Vec::new, |stop| background(&context.root, stop)),
-        agent::Cmd::Light(ask) => vec![agent::Msg::from(light(&ask))],
-        agent::Cmd::Log(lines) => logged(&context.root, &lines).into_iter().collect(),
-        // The services take the start of the agent and the commands for it.
-        agent::Cmd::Launch(_) | agent::Cmd::Send(_) => Vec::new(),
-    }
-}
-
 /// A file of zendo in `.zendo`: to a file beside it first, so that a stop leaves the old one whole.
 fn write_own(root: &Path, file: Own, text: &str) -> io::Result<()> {
     let name = match file {
@@ -273,32 +247,9 @@ fn write_own(root: &Path, file: Own, text: &str) -> io::Result<()> {
     fs::rename(&tmp, dir.join(name))
 }
 
-/// A command of the background processes. A stop sends the signal to the group `pgid` and writes
-/// it into `.zendo/agent.log`; a group that `procs::may_stop` refuses gets no signal, and the
-/// background processes hear it (BG-3, BG-9): the answer is their messages only (ADR 0043).
-fn background(root: &Path, (pgid, force, label): (u32, bool, &str)) -> Vec<agent::Msg> {
-    let sent = procs::stop(pgid, force);
-    let (sig, what) = (
-        if force { "KILL" } else { "TERM" },
-        if sent { "sent" } else { "refused" },
-    );
-    let logged = log_line(
-        root,
-        &format!(
-            "zendo: {what} SIG{sig} to the group {pgid} ({label}), zendo {}",
-            process::id()
-        ),
-    );
-    let refused = (!sent).then(|| agent::Msg::stop_refused(pgid, label.to_string()));
-    let failed = logged
-        .err()
-        .map(|error| agent::Msg::stop_log_failed(log_failure(root, &error)));
-    refused.into_iter().chain(failed).collect()
-}
-
 /// Add `line` to `.zendo/agent.log` of `root`: the log of the agent is a file of zendo itself.
 /// The error goes to the owner of the command (COMMAND-8, #354).
-fn log_line(root: &Path, line: &str) -> io::Result<()> {
+pub(in crate::runtime) fn log_line(root: &Path, line: &str) -> io::Result<()> {
     use std::io::Write;
     fs::create_dir_all(zendo_dir::dir(root))?;
     let mut file = OpenOptions::new()
@@ -311,13 +262,6 @@ fn log_line(root: &Path, line: &str) -> io::Result<()> {
 /// The log of the agent of the repository `root` (TRUST-10).
 fn agent_log(root: &Path) -> PathBuf {
     zendo_dir::dir(root).join("agent.log")
-}
-
-/// The lines of the log of the start in the log of `root`: only a failure answers, in the message
-/// of the log (COMMAND-8, ADR 0043).
-fn logged(root: &Path, lines: &[String]) -> Option<agent::Msg> {
-    let failed = lines.iter().try_for_each(|line| log_line(root, line)).err();
-    failed.map(|error| agent::Msg::start_log_failed(log_failure(root, &error)))
 }
 
 /// The tools of the clipboard of the system that a copy tries (PANES-13).
@@ -336,7 +280,7 @@ pub(in crate::runtime) fn copied(
 }
 
 /// The failure `error` of a line of the log of the agent of `root`, for its owner (COMMAND-8).
-fn log_failure(root: &Path, error: &io::Error) -> LogFailure {
+pub(in crate::runtime) fn log_failure(root: &Path, error: &io::Error) -> LogFailure {
     LogFailure {
         file: agent_log(root),
         error: error.to_string(),

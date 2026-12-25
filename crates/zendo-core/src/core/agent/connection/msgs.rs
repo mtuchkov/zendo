@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 /// What the runtime tells the connection: the light models, the check of the login, an answer.
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct News(link::News);
 
 impl News {

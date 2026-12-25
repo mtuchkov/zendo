@@ -8,7 +8,7 @@ use crate::core::agent::board_link::BoardAsk;
 use crate::core::agent::chat_input::{Msg as ChatMsg, News};
 use crate::core::agent::connection::link;
 use crate::core::agent::terms_io::TermCmd;
-use crate::core::agent::{Cmd, Msg, News as AgentNews, connection};
+use crate::core::agent::{Cmd, LightModel as AgentNews, Msg, connection};
 use crate::core::agent::{board_link, chat_input, images, jobs, recaps, side_chats, terms_io};
 use zendo_test_support::testing;
 
@@ -44,8 +44,8 @@ fn the_answers_of_each_child_become_the_message_of_the_group() {
         Msg::Terms(terms_io::Msg::News(terms_io::News::Failed { n: 2, error })) if error == "no shell"
     ));
     assert!(matches!(
-        Msg::from(AgentNews::light_checked(None)),
-        Msg::News(_)
+        Msg::from(AgentNews::checked(None)),
+        Msg::LightModel(_)
     ));
     let none = recaps::News::Input {
         auto: true,
@@ -115,8 +115,8 @@ fn the_group_names_the_open_question_for_a_title() {
         effort: None,
         env: Default::default(),
     };
-    g.update(Msg::from(AgentNews::light_found(Some(api()), None)), now);
-    g.update(Msg::from(AgentNews::light_checked(Some(api()))), now);
+    g.update(Msg::from(AgentNews::found(Some(api()), None)), now);
+    g.update(Msg::from(AgentNews::checked(Some(api()))), now);
     assert!(!g.asks_title(opened));
     g.update(
         Msg::Connection(connection::Msg::Link(link::Msg::AskApi {
@@ -129,7 +129,7 @@ fn the_group_names_the_open_question_for_a_title() {
     assert!(g.asks_title(opened));
     assert!(!g.asks_title(opened + chrono::Duration::seconds(1)));
     g.update(
-        Msg::from(AgentNews::light_answer(
+        Msg::from(AgentNews::answer(
             link::Question::Title { opened, old: None },
             Ok("T".into()),
         )),
@@ -229,11 +229,11 @@ fn the_requests_of_the_group_wrap_the_messages_of_the_board() {
     ));
 }
 
-// PILLAR-4, COMP-6, ADR 0043: the runtime answers the light model with the news of the pillar,
-// built by its constructors, and the group gives each news to the link, whose command it answers.
+// PILLAR-4, COMP-6, ADR 0043: the runtime answers the light model with the answer type of that
+// effect, built by its constructors, and the group gives each answer to the link.
 #[test]
 fn the_news_of_the_light_model_reach_the_link() {
-    use crate::core::agent::{Agent, News, Out};
+    use crate::core::agent::{Agent, LightModel, Out};
     use crate::core::shared::agent::api::{Api, Asked};
 
     let (mut g, now, opened) = (Agent::default(), times::now(), testing::clock().1);
@@ -243,14 +243,14 @@ fn the_news_of_the_light_model_reach_the_link() {
         effort: None,
         env: Default::default(),
     };
-    let found = g.update(Msg::from(News::light_found(Some(api.clone()), None)), now);
+    let found = g.update(Msg::from(LightModel::found(Some(api.clone()), None)), now);
     assert!(
         found
             .iter()
             .any(|o| matches!(o, Out::Light { checking: true, .. })),
         "{found:?}"
     );
-    let checked = g.update(Msg::from(News::light_checked(Some(api))), now);
+    let checked = g.update(Msg::from(LightModel::checked(Some(api))), now);
     assert!(
         matches!(&checked[..], [Out::Light { api: Some(a), checking: false }] if a.model == "haiku"),
         "{checked:?}"
@@ -258,7 +258,7 @@ fn the_news_of_the_light_model_reach_the_link() {
     g.update(Msg::ask_title(opened, None, "which title".into()), now);
     assert!(g.asks_title(opened));
     let title = Asked::Title { opened, old: None };
-    let answered = g.update(Msg::from(News::light_answer(title, Ok("T".into()))), now);
+    let answered = g.update(Msg::from(LightModel::answer(title, Ok("T".into()))), now);
     assert!(!g.asks_title(opened));
     assert!(
         matches!(&answered[..], [Out::Titled { answer, .. }] if answer == "T"),

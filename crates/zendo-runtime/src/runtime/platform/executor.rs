@@ -216,9 +216,7 @@ impl Executor {
         for release in releases {
             match release {
                 Release::Send(command) => drop(self.services.borrow_mut().take(command)),
-                Release::NotSent { key, why } => {
-                    self.tell(core_agent::Msg::QuestionNotSent { key, why })
-                }
+                Release::NotSent { key, why } => self.tell(core_agent::NotSent::because(key, why)),
                 Release::Stopped(key) => self.tell(Event::TurnEnd {
                     key,
                     stop: "cancelled".into(),

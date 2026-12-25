@@ -34,7 +34,7 @@ fn key(app: &mut App, code: KeyCode) -> Vec<Cmd> {
 /// The process groups that `cmds` stop, with their force.
 fn stops(cmds: &[Cmd]) -> Vec<(u32, bool)> {
     let stop = |c: &Cmd| match c {
-        Cmd::Agent(ask) => ask.signal().map(|(pgid, force, _)| (pgid, force)),
+        Cmd::Agent(agent::Cmd::Stop { pgid, force, .. }) => Some((*pgid, *force)),
         _ => None,
     };
     cmds.iter().filter_map(stop).collect()
@@ -99,7 +99,7 @@ fn a_scan_places_a_new_group_and_tells_its_end() {
         secs: 0,
         args: args.into(),
     };
-    let scan = |procs| agent::Msg::processes_scanned(1, procs, Vec::new());
+    let scan = |procs| agent::Msg::from(agent::Process::scanned(1, procs, Vec::new()));
     let at = app.now;
     let found = scan(vec![proc(10, 1, "agent"), proc(20, 10, "sh -c sleep 9")]);
     step::update(&mut app, Msg::agent(found), at);
@@ -161,7 +161,7 @@ fn the_start_logs_the_records_of_the_trust() {
     let logged: Vec<&[String]> = cmds
         .iter()
         .filter_map(|c| match c {
-            Cmd::Agent(ask) => ask.log_lines(),
+            Cmd::Agent(agent::Cmd::Log(lines)) => Some(&lines[..]),
             _ => None,
         })
         .collect();

@@ -105,7 +105,7 @@ fn a_refused_stop_whose_log_fails_shows_both() {
     use crate::core::shared::LogFailure;
     let mut app = tests::app();
     let mut cmds = Commands::default();
-    let refused = agent::Msg::stop_refused(1, "npm run dev".into());
+    let refused = agent::Msg::from(agent::Process::refused(1, "npm run dev".into()));
     let failure = LogFailure {
         file: "/repo/.zendo/agent.log".into(),
         error: "Not a directory".into(),
@@ -114,7 +114,7 @@ fn a_refused_stop_whose_log_fails_shows_both() {
     agent_msg(
         &mut app,
         &mut cmds,
-        agent::Msg::stop_log_failed(failure.clone()),
+        agent::Msg::from(agent::Process::log_failed(failure.clone())),
     );
     let said = |app: &App| app.status.view().said.unwrap_or_default();
     let text = "zendo did not stop npm run dev: its group 1 is not a background process";
@@ -147,7 +147,7 @@ fn a_broken_log_shows_once_for_the_start_and_the_stops() {
     agent_msg(
         &mut app,
         &mut cmds,
-        agent::Msg::start_log_failed(failure.clone()),
+        agent::Msg::from(agent::LogLines::failed(failure.clone())),
     );
     let said = |app: &App| app.status.view().said.unwrap_or_default();
     assert_eq!(
@@ -160,7 +160,7 @@ fn a_broken_log_shows_once_for_the_start_and_the_stops() {
     agent_msg(
         &mut app,
         &mut cmds,
-        agent::Msg::stop_log_failed(failure.clone()),
+        agent::Msg::from(agent::Process::log_failed(failure.clone())),
     );
     let later = app.now.instant + FLASH + Duration::from_millis(1);
     app.status.update(status::Msg::Tick, later);

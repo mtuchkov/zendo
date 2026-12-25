@@ -1,7 +1,7 @@
 //! The questions for a name or a title that no light model takes, in the agent group alone
 //! (COMP-4): the group asks them in a throwaway session of the agent, with no out to the root.
 use super::super::{Agent, Cmd, Msg, Out, Start};
-use crate::core::agent::{News as AgentNews, jobs, names, titles, transcript};
+use crate::core::agent::{LightModel as AgentNews, jobs, names, titles, transcript};
 use crate::core::shared::Item;
 use crate::core::shared::Programs;
 use crate::core::shared::TitleJob;
@@ -119,10 +119,7 @@ fn a_title_that_no_light_model_takes_goes_to_a_throwaway_session() {
 #[test]
 fn a_question_that_the_light_model_takes_starts_no_job() {
     let mut g = running();
-    g.update(
-        Msg::from(AgentNews::light_checked(Some(api()))),
-        times::now(),
-    );
+    g.update(Msg::from(AgentNews::checked(Some(api()))), times::now());
     let outs = g.update(Msg::ask_name(0, "c".into(), "name it".into()), times::now());
     assert!(
         matches!(
@@ -187,10 +184,7 @@ fn the_group_chooses_how_a_pasted_image_gets_its_name() {
     let mut g = ready(false);
     let outs = g.update(pasted(), times::now());
     assert!(outs.is_empty(), "no way to ask: {outs:?}");
-    g.update(
-        Msg::from(AgentNews::light_checked(Some(api()))),
-        times::now(),
-    );
+    g.update(Msg::from(AgentNews::checked(Some(api()))), times::now());
     let outs = g.update(pasted(), times::now());
     assert!(
         matches!(
@@ -295,7 +289,7 @@ fn with_the_naming_off_no_name_and_no_title_is_asked() {
 #[test]
 fn while_the_light_model_is_checked_no_name_is_asked() {
     let mut g = of_run(false);
-    let found = AgentNews::light_found(Some(api()), None);
+    let found = AgentNews::found(Some(api()), None);
     g.update(Msg::from(found), times::now());
     assert!(g.light_pending());
     assert!(g.update(check(), times::now()).is_empty());
