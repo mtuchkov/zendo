@@ -12,7 +12,6 @@ use ratatui::style::Color;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::core::agent::NAME_STEP_TIME as STEP_TIME;
 use zendo::core::agent::{LinkCmd, LinkNews};
 use zendo::core::app::query;
 #[cfg(unix)]
@@ -146,7 +145,9 @@ async fn a_named_session_keeps_its_name() {
     // The questions for a name are due at a tick: after more characters, or after more time of
     // a turn.
     a.tick();
-    a.pass(STEP_TIME);
+    let now = a.now().instant;
+    let due = query::agent(&a).names().next_at(&id, now);
+    a.pass(due.expect("the name was asked") - now);
     assert_eq!(
         query::agent(&a).names().asked(&id).map(|c| c.size),
         first,

@@ -47,8 +47,6 @@ pub use cmd::Cmd;
 pub use event::Heard;
 // The prompt with which Claude Code goes on after a stop (`Out::StartCli`, HANDOFF-5).
 pub use hold::CONTINUE;
-// The time after a stop in which a second `ctrl-o` does not hold again (HANDOFF-1).
-pub use hold::HOLD_AGAIN;
 pub use out::{InputOut, Out};
 pub use settle::Settle;
 pub use start::Start;
@@ -78,8 +76,6 @@ pub use transcript::Msg as TranscriptMsg;
 pub use agent_log::{Cmd as LogCmd, Msg as LogMsg};
 pub use background::{Bg, Cmd as BgCmd, Msg as BgMsg};
 pub use processes::Said as ProcessesOut;
-// The time between the steps of the name of an agent session (NAMES).
-pub use names::STEP_TIME as NAME_STEP_TIME;
 // The tabs of the second row: the most of each kind, and the time of the confirm of a close
 // (ASIDE-8, FORK-18).
 pub use side_chats::{CONFIRM as TAB_CONFIRM, MOST as MOST_TABS};

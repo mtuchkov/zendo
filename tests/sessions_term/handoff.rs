@@ -7,7 +7,6 @@ use common::{ctrl, draw, key, repo, typ, until};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use zendo::core::agent::HOLD_AGAIN;
 use zendo::core::app;
 use zendo::core::app::Msg;
 use zendo::core::app::query;
@@ -172,17 +171,12 @@ async fn claude_code_starts_if_the_turn_does_not_stop() {
     ctrl(&mut a, 'o');
     // No agent event goes to the app: for zendo, the turn does not end. The 5 s pass on the clock
     // of the driver.
-    let stopped = query::agent(&a)
-        .hold()
-        .as_ref()
-        .and_then(|h| h.stopped())
+    let again = query::agent(&a)
+        .hold_again_at()
         .expect("the time of the stop");
-    a.send_at(Msg::Tick, clock::at(stopped + HOLD_AGAIN));
+    a.send_at(Msg::Tick, clock::at(again));
     assert!(!query::agent(&a).slot_runs(0), "zendo waited for the turn");
-    a.send_at(
-        Msg::Tick,
-        clock::at(stopped + HOLD_AGAIN + Duration::from_millis(1)),
-    );
+    a.send_at(Msg::Tick, clock::at(again + Duration::from_millis(1)));
     tick_until(&mut a, "Claude Code starts", |a| {
         query::agent(a).slot_runs(0)
     });
