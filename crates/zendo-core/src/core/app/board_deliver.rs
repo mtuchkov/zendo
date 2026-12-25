@@ -60,9 +60,11 @@ pub(in crate::core) fn board_send(app: &mut App, cmds: &mut Commands, r: usize, 
     }
     let known = app.state.session(&app.cfg.threads_key(), &key);
     chat::send_now(app, cmds, key, out, known);
-    // Only an agent session gets here: a fork returned above, and its id is not a slot.
-    if r < SESSIONS && !super::attention::sees(app, r) {
-        let blink = media::Msg::blink(r, app.now.instant);
+    // Only an agent session gets here: a fork returned above, and its id is not a slot. The sound
+    // group blinks it unless the user sees it (BOARD-2, ATTN-11).
+    if r < SESSIONS {
+        let shown = super::attention::shown(app, r);
+        let blink = media::Msg::blink(r, shown, app.now.instant);
         app_sound::sound_msg(app, cmds, blink);
     }
 }

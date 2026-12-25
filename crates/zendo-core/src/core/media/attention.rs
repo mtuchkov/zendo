@@ -154,8 +154,13 @@ pub enum Msg {
     },
     /// Ring the terminal bell for a call that the music does not chime (LOFI-13).
     Ring,
-    /// Slot `slot` blinks from `at`, with no call: a message of the board came to it (BOARD-2).
-    Blink { slot: usize, at: Instant },
+    /// A message of the board came to slot `slot`; `shown`: the screen shows the slot. Unless the
+    /// user sees it, with the focus, it blinks from `at`, with no call (BOARD-2, ATTN-11).
+    Blink {
+        slot: usize,
+        shown: bool,
+        at: Instant,
+    },
     /// The screen shows these slots now: with the focus, their blinks end (ATTN-4, ATTN-11).
     Seen(Vec<usize>),
     /// The screen shows the forks `seen` now, and the forks `open` are open: with the focus, the
@@ -211,7 +216,8 @@ impl Attention {
                 self.bells += 1;
                 return vec![Out::Safe(SafeCmd::Ring)];
             }
-            Msg::Blink { slot, at } => return self.start(slot, at).into_iter().collect(),
+            Msg::Blink { shown, .. } if shown && self.focused => {}
+            Msg::Blink { slot, at, .. } => return self.start(slot, at).into_iter().collect(),
             Msg::Seen(slots) => {
                 self.shown = slots;
                 self.look_slots();

@@ -101,9 +101,14 @@ fn each_slot_blinks_on_its_own() {
     let (mut at, now) = (attention(), testing::now());
     at.update(Msg::Blink {
         slot: SLOTS - 1,
+        shown: false,
         at: now,
     });
-    at.update(Msg::Blink { slot: 0, at: now });
+    at.update(Msg::Blink {
+        slot: 0,
+        shown: false,
+        at: now,
+    });
     assert_eq!(at.blinks().collect::<Vec<_>>(), [0, SLOTS - 1]);
     assert_eq!((at.since(SLOTS - 1), at.since(5)), (Some(now), None));
     at.update(Msg::Seen(vec![SLOTS - 1, SLOTS + 3]));
@@ -126,6 +131,7 @@ fn a_slot_past_the_count_calls_and_does_not_blink() {
     );
     at.update(Msg::Blink {
         slot: fork,
+        shown: false,
         at: now,
     });
     assert_eq!((at.since(fork), at.blinking()), (None, false));
@@ -197,8 +203,16 @@ fn the_attention_ends_the_blinks_that_the_user_sees() {
     };
     at.update(fork(a, true));
     assert_eq!(at.forks().count(), 0, "a seen fork does not blink");
-    at.update(Msg::Blink { slot: 1, at: now });
-    at.update(Msg::Blink { slot: 2, at: now });
+    at.update(Msg::Blink {
+        slot: 1,
+        shown: false,
+        at: now,
+    });
+    at.update(Msg::Blink {
+        slot: 2,
+        shown: false,
+        at: now,
+    });
     at.update(fork(a, false));
     at.update(fork(b, false));
     at.update(Msg::Seen(vec![2, 3]));
@@ -263,5 +277,29 @@ fn the_attention_decides_with_its_own_focus() {
         !at.blinking(),
         "with the focus, what the screen shows ends the blinks"
     );
-    assert_eq!(at.update(Msg::Blink { slot: 3, at: now }), [Out::LookAgain]);
+    assert_eq!(
+        at.update(Msg::Blink {
+            slot: 3,
+            shown: false,
+            at: now
+        }),
+        [Out::LookAgain]
+    );
+}
+
+// BOARD-2, ATTN-11, seam 5: a message of the board blinks a slot unless the user sees it: the
+// screen shows it and the terminal has the focus, which the attention keeps itself.
+#[test]
+fn a_board_message_blinks_a_slot_that_the_user_does_not_see() {
+    let (mut at, now) = (attention(), testing::now());
+    let blink = |slot, shown| Msg::Blink {
+        slot,
+        shown,
+        at: now,
+    };
+    assert_eq!(at.update(blink(1, true)), [], "the user sees it");
+    assert_eq!(at.update(blink(2, false)), [Out::LookAgain]);
+    at.update(Msg::Focus(false));
+    assert_eq!(at.update(blink(1, true)), [Out::LookAgain], "no focus");
+    assert_eq!(at.blinks().collect::<Vec<_>>(), [1, 2]);
 }

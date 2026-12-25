@@ -1,7 +1,7 @@
 //! The attention in the app: the root gives it its messages and does what it tells (COMP-5,
 //! COMP-6).
 use super::{
-    App, Commands, attention_tick, blinks, button_since, sees, shown_fork, tab_since, turn_ended,
+    App, Commands, attention_tick, blinks, button_since, shown, shown_fork, tab_since, turn_ended,
 };
 use crate::core::agent as core_agent;
 use crate::core::agent::side_chats;
@@ -114,7 +114,7 @@ fn a_terminal_turn_of_an_open_fork_rings_and_does_not_blink() {
     step(&mut app, |app, cmds| {
         let n = cli::fork_slot(app, cmds, fork).expect("a slot");
         assert!(
-            !sees(app, n),
+            !shown(app, n),
             "the terminal of the fork is not on the screen"
         );
         turn_ended(app, cmds, n);
@@ -314,7 +314,7 @@ fn a_question_of_a_seen_fork_does_not_blink() {
 fn a_tick_keeps_the_blinks_that_the_user_does_not_see() {
     let (mut app, fork) = with_fork(1);
     assert!(
-        !sees(&app, 2) && !shown_fork(&app, fork),
+        !shown(&app, 2) && !shown_fork(&app, fork),
         "the user sees neither"
     );
     step(&mut app, |app, cmds| turn_ended(app, cmds, 2));

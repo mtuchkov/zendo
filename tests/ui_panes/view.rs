@@ -193,7 +193,11 @@ async fn an_animation_changes_only_the_style() {
     use std::time::{Duration, Instant};
     let (root, mut a) = long_document("view-blink");
     let start = Instant::now();
-    a.attention_msg(attention::Msg::Blink { slot: 1, at: start });
+    a.attention_msg(attention::Msg::Blink {
+        slot: 1,
+        shown: false,
+        at: start,
+    });
     let frames: Vec<_> = [0, 100, 500]
         .map(|ms| frame_at(&mut a, start + Duration::from_millis(ms)))
         .into();

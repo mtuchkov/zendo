@@ -212,3 +212,37 @@ fn a_board_message_or_a_held_delivery_to_a_seen_fork_does_not_blink() {
         "the user sees the fork"
     );
 }
+
+/// A task of the board from session 0 to session `r`.
+fn task_to(r: usize) -> board::Msg {
+    board::Msg {
+        id: format!("t{r}"),
+        repo: "r".into(),
+        from: 0,
+        to: Some(ids::inbox(r)),
+        kind: board::Kind::Task,
+        status: None,
+        in_reply_to: None,
+        reply_to: None,
+        text: "look at it".into(),
+    }
+}
+
+// BOARD-2, ATTN-11, seam 5: a message of the board to an agent session that the user sees blinks
+// no button; one to a session that the screen does not show blinks its button.
+#[test]
+fn a_board_message_blinks_only_a_session_that_the_user_does_not_see() {
+    let (mut app, _) = with_fork(1);
+    step::run(&mut app, |app, cmds| {
+        board_send(app, cmds, 1, &[task_to(1)])
+    });
+    assert_eq!(
+        app.sound.attention().since(1),
+        None,
+        "the user sees session 1"
+    );
+    step::run(&mut app, |app, cmds| {
+        board_send(app, cmds, 2, &[task_to(2)])
+    });
+    assert!(app.sound.attention().since(2).is_some(), "session 2 blinks");
+}

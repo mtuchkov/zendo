@@ -36,9 +36,10 @@ impl Msg {
         Msg::Attention(attention::Msg::Ended { slot, seen, at })
     }
 
-    /// Slot `slot` blinks from `at`, with no call: a message of the board came to it (BOARD-2).
-    pub fn blink(slot: usize, at: Instant) -> Self {
-        Msg::Attention(attention::Msg::Blink { slot, at })
+    /// A message of the board came to slot `slot`, which the screen shows (`shown`) or not: unless
+    /// the user sees it, it blinks from `at`, with no call (BOARD-2, ATTN-11).
+    pub fn blink(slot: usize, shown: bool, at: Instant) -> Self {
+        Msg::Attention(attention::Msg::Blink { slot, shown, at })
     }
 
     /// The screen shows these slots now: with the focus, their blinks end (ATTN-4, ATTN-11).

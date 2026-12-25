@@ -338,6 +338,7 @@ async fn a_blinking_button_fades_to_the_accent_and_back() {
             a.attention_msg(core_attention::Msg::Seen(vec![1]));
             a.attention_msg(core_attention::Msg::Blink {
                 slot: 1,
+                shown: false,
                 at: now - Duration::from_millis(100 * i),
             });
             button_bg_at(&mut a, " F7", now)
@@ -355,6 +356,7 @@ async fn a_blinking_button_fades_to_the_accent_and_back() {
     a.attention_msg(core_attention::Msg::Seen(vec![1]));
     a.attention_msg(core_attention::Msg::Blink {
         slot: 1,
+        shown: false,
         at: now - Duration::from_millis(2000),
     });
     assert_eq!(

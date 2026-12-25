@@ -11,11 +11,6 @@ use crate::core::media::Msg as SoundMsg;
 use crate::core::{agent, docs, ui};
 use std::time::Instant;
 
-/// The user sees session slot `n`: the screen shows it, and the terminal has the focus (ATTN-11).
-pub(in crate::core) fn sees(app: &App, n: usize) -> bool {
-    app.sound.focused() && shown(app, n)
-}
-
 /// The screen shows session slot `n`: it is on the screen, or the chat of its agent session is; a
 /// fact of the agent and of the screen (ATTN-11).
 pub(in crate::core) fn shown(app: &App, n: usize) -> bool {
