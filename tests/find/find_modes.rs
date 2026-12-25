@@ -1,6 +1,7 @@
 //! Find modes (docs/zendo/find-modes.md): Notes, Docs, Code and All; `tab` and `shift-tab`; the mode
 //! row; the global `/`.
 use crate::common;
+use crate::common::docs_mode;
 use common::{app, draw, file_act, key, repo, typ};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -167,7 +168,7 @@ async fn notes_mode_keeps_questions() {
     a.on_key(KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT));
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        query::docs(&a).mode(),
+        docs_mode(query::docs(&a)),
         Mode::Read,
         "Notes mode asks the agent"
     );

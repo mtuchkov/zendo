@@ -1,6 +1,7 @@
 //! What the user can do on the steps of a turn (docs/zendo/interactivity.md): open a step, open
 //! its file, add its result to the question; and the output of a command (docs/zendo/activity.md).
 use crate::common;
+use crate::common::docs_mode;
 use crate::common::session_key;
 use common::{app, ask_slow, draw, key, repo};
 use std::fs;
@@ -725,10 +726,10 @@ fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of
             !query::agent(&core).chat_shown() || ["switch", "write", "float"].contains(&name),
             "{name}: the chat is closed"
         );
-        let (before, mode) = (shown_doc(&core), query::docs(&core).mode());
+        let (before, mode) = (shown_doc(&core), docs_mode(query::docs(&core)));
         step_answer(&mut core, why);
         assert_eq!(
-            (shown_doc(&core), query::docs(&core).mode()),
+            (shown_doc(&core), docs_mode(query::docs(&core))),
             (before, mode),
             "{name}: the late answer opens nothing"
         );

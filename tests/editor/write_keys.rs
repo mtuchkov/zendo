@@ -1,6 +1,7 @@
 //! Write mode saves by itself, and the alt keys that work in every terminal.
 
 use crate::common;
+use crate::common::docs_mode;
 use common::{app, draw, key, repo, typ};
 use std::fs;
 use std::time::Duration;
@@ -128,7 +129,7 @@ async fn alt_a_s_b_work_in_read_and_write_mode() {
             key(&mut a, KeyCode::Char('i'));
             draw(&mut a, 120, 30);
         }
-        let mode = query::docs(&a).mode();
+        let mode = docs_mode(query::docs(&a));
         alt(&mut a, 'a');
         assert!(
             common::input::chips(&a)
@@ -152,7 +153,7 @@ async fn alt_a_s_b_work_in_read_and_write_mode() {
         alt(&mut a, 'b');
         assert_ne!(query::state(&a).tree, tree, "alt-b, write {write}");
         assert_eq!(
-            query::docs(&a).mode(),
+            docs_mode(query::docs(&a)),
             if write { Mode::Write } else { mode }
         );
     }

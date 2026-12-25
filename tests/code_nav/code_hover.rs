@@ -2,6 +2,7 @@
 //! name, or `K`, shows the type and the documentation that the mock language server gives, over the
 //! code; a move off the name, a key or the wheel over the code hides it.
 use crate::common;
+use crate::common::docs_mode;
 use common::lsp::{MAIN, Mock, click_on, mock, read_cursor, ready, rust};
 use common::{draw, key, until, until_mut};
 use serde_json::{Value, json};
@@ -257,7 +258,7 @@ async fn k_shows_the_hover_of_the_cursor_and_the_wheel_scrolls_it() {
     );
     key(&mut a, KeyCode::Esc);
     assert!(hover::shown(&a).is_none());
-    assert_eq!(query::docs(&a).mode(), Mode::Read);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Read);
 }
 
 // NAV-15: while the server reads the code, a pause of the pointer asks nothing, and nothing shows.

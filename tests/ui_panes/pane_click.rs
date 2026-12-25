@@ -1,6 +1,7 @@
 //! A click in a pane moves the focus and the keys there, as `tab` does (PANES-46); a click off a
 //! panel that stands over the screen closes it, as `esc` does (PANES-47).
 use crate::common;
+use crate::common::docs_mode;
 use common::{app, draw, key, repo};
 use ratatui::layout::Rect;
 use std::fs;
@@ -136,7 +137,7 @@ async fn a_click_off_the_float_closes_it() {
         "a click off the float closes it"
     );
     assert_eq!(
-        (query::docs(&a).mode(), query::focus(&a)),
+        (docs_mode(query::docs(&a)), query::focus(&a)),
         (Mode::Read, Focus::Note),
         "the screen as it was before the float"
     );
@@ -152,7 +153,7 @@ fn a_click_off_the_help_closes_it() {
     draw(&mut a, 160, 30);
     // The status bar is under the help.
     click(&mut a, 0, 29);
-    assert_eq!(query::docs(&a).mode(), Mode::Read);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Read);
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -169,7 +170,7 @@ fn a_click_off_the_find_panel_closes_it() {
     );
     click(&mut a, 0, 10);
     assert_eq!(
-        (query::docs(&a).mode(), query::focus(&a)),
+        (docs_mode(query::docs(&a)), query::focus(&a)),
         (Mode::Read, Focus::Note)
     );
     let _ = fs::remove_dir_all(&root);
@@ -180,7 +181,7 @@ fn behind(a: &App) -> String {
     format!(
         "focus {:?} mode {:?} sel {} current {:?} float {} session {:?} widths {:?} pane {:?}",
         query::focus(a),
-        query::docs(a).mode(),
+        docs_mode(query::docs(a)),
         query::docs(a).tree_view().sel,
         query::docs(a).library_view().current.cloned(),
         query::docs(a).float_open(),

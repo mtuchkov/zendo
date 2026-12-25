@@ -1,5 +1,6 @@
 //! Flows of the file tree, the chat and the note pane, through keys and a test terminal.
 use crate::common;
+use crate::common::docs_mode;
 use common::{app, ctrl, draw, key, repo, typ, until};
 use std::fs;
 use std::path::Path;
@@ -364,7 +365,7 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
     let col = "The second ".len();
     a.reader(docs::Msg::read_place(row, col));
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
     let line = &query::docs(&a).edit_lines()[query::docs(&a).edit_cursor().0];
     assert_eq!(
         &line[query::docs(&a).edit_cursor().1..query::docs(&a).edit_cursor().1 + 4],
@@ -643,7 +644,7 @@ async fn ctrl_shift_c_opens_the_chat_in_write_mode() {
     );
     key(&mut a, KeyCode::Esc);
     assert_eq!(query::focus(&a), Focus::Note, "esc goes back to the text");
-    assert_eq!(query::docs(&a).mode(), Mode::Write, "still writing");
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write, "still writing");
     assert!(
         !query::agent(&a).chat_shown(),
         "esc with an empty input closes the chat"

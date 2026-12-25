@@ -22,7 +22,7 @@ impl Writer {
 
     /// The mode of the active editor: write mode in the float, else the mode of the note pane
     /// (ACTIVE-2).
-    #[cfg(any(test, feature = "testing"))]
+    #[cfg(test)]
     pub fn mode(&self) -> Mode {
         self.seen(Pass::Front).mode()
     }

@@ -1,6 +1,7 @@
 //! The terminals of zendo (docs/zendo/terminal/terminal.md): shell blocks in the chat, `F5`, `alt-F5`, and the
 //! `F5` and `[>]` terminals, with `/bin/sh` as the shell.
 use crate::common;
+use crate::common::docs_mode;
 use crate::common::session_key;
 use common::waits::tick_until_told;
 use common::{ctrl, draw, key, repo, status_bar, typ};
@@ -485,7 +486,7 @@ async fn alt_slash_opens_find_over_a_full_screen_session() {
     );
     key(&mut a, KeyCode::Esc);
     assert_eq!(
-        (query::docs(&a).mode(), query::agent(&a).full_screen()),
+        (docs_mode(query::docs(&a)), query::agent(&a).full_screen()),
         (Mode::Read, Some(shell(0))),
         "back on the full screen"
     );

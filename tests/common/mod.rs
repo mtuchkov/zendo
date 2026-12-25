@@ -34,6 +34,16 @@ use zendo::text::session_ids as ids;
 use zendo::text::zendo_dir;
 use zendo_test_support::test_folder;
 
+/// The mode of the editor in front, as the fact `writing` of the docs group tells it: write mode
+/// in the float or in the note pane, else read mode (ACTIVE-2).
+pub fn docs_mode(docs: &docs::Docs) -> core_app::Mode {
+    if docs.writing() {
+        core_app::Mode::Write
+    } else {
+        core_app::Mode::Read
+    }
+}
+
 /// The key of the chat thread of agent session `n`, from 0, as the agent, the board and the saved
 /// state name it: `(chat)`, then `(chat 2)` and on.
 pub fn session_key(n: usize) -> String {

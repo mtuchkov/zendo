@@ -2,6 +2,7 @@
 //! recent files, with a query the files by path and then by text; the preview shows the selection.
 //! The search in the text runs on a worker: `settle_find` waits for it.
 use crate::common;
+use crate::common::docs_mode;
 use common::{app, draw, draw_at, file_act, key, repo, typ};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -192,7 +193,7 @@ async fn an_empty_query_lists_the_recent_files() {
     key(&mut a, KeyCode::Enter);
     assert_eq!(
         (
-            query::docs(&a).mode(),
+            docs_mode(query::docs(&a)),
             query::docs(&a).library_view().current.cloned()
         ),
         (Mode::Read, Some(root.join(B))),
@@ -404,7 +405,7 @@ async fn the_preview_shows_the_match_and_enter_opens_at_it() {
     key(&mut a, KeyCode::Enter);
     assert_eq!(
         (
-            query::docs(&a).mode(),
+            docs_mode(query::docs(&a)),
             query::docs(&a).library_view().current.cloned()
         ),
         (Mode::Read, Some(root.join("docs/design.md")))
@@ -437,7 +438,7 @@ async fn esc_changes_nothing() {
     key(&mut a, KeyCode::Esc);
     assert_eq!(
         (
-            query::docs(&a).mode(),
+            docs_mode(query::docs(&a)),
             query::focus(&a),
             query::docs(&a).library_view().current.cloned(),
             (

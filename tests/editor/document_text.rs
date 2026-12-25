@@ -9,7 +9,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 use std::{array, fs, iter};
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Mode, Msg, fit, info, wake};
+use zendo::core::app::{Focus, Msg, fit, info, wake};
 use zendo::core::screen::status;
 use zendo::core::shared::library_io;
 use zendo::core::shared::read_place;
@@ -1717,7 +1717,7 @@ fn long_note_in_write_mode(name: &str) -> (PathBuf, Driver) {
 /// of write mode, which has no geometry.
 fn kept(a: &Driver) -> Rc<docs::Geometry> {
     let docs = query::docs(a);
-    if docs.mode() != Mode::Write {
+    if !docs.writing() {
         return docs.document_rows().expect("the model keeps the rows");
     }
     let d = docs.document_kept().expect("the model keeps the rows");

@@ -2,6 +2,7 @@
 //! cuts (PANES-37, PANES-38, PANES-39).
 
 use crate::common;
+use crate::common::docs_mode;
 use common::{app, draw, key, repo, typ};
 use std::fs;
 use std::path::PathBuf;
@@ -41,7 +42,7 @@ fn writing(name: &str) -> (PathBuf, Driver) {
     a.reader(docs::Msg::read_place(row, col));
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
-    assert_eq!(query::docs(&a).mode(), Mode::Write);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Write);
     (root, a)
 }
 

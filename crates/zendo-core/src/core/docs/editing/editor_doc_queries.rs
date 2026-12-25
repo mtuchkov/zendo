@@ -2,7 +2,7 @@
 //! plain answers, so that no code outside the pillar names the writer, its reader or its draft
 //! (COMP-2, PILLAR-4, step S6). Each answer is the one of the editor in front.
 use super::Editing;
-use super::editor::{Geometry, Mode, Say};
+use super::editor::{Geometry, Say};
 use crate::core::shared::Ticket;
 use crate::core::shared::read_place::{Pass, Pos};
 use crate::text::markdown::Kept;
@@ -11,12 +11,6 @@ use std::path::Path;
 use std::rc::Rc;
 
 impl Editing {
-    /// The mode of the editor in front: write mode in the float, else the mode of the note pane
-    /// (ACTIVE-2).
-    pub(in crate::core::docs) fn mode(&self) -> Mode {
-        self.writer.mode()
-    }
-
     /// The renders of the blocks of the document of the read view (DOC-7, MODEL-7).
     pub(in crate::core::docs) fn renders(&self) -> usize {
         self.writer.renders()
@@ -131,11 +125,6 @@ impl Editing {
     /// note pane (DOC-7).
     pub(in crate::core::docs) fn written_kept_in(&self, pass: Pass) -> Option<&Kept> {
         self.writer.written_kept_in(pass)
-    }
-
-    /// The mode of the editor of the pass `pass` (ACTIVE-2).
-    pub(in crate::core::docs) fn mode_in(&self, pass: Pass) -> Mode {
-        self.writer.mode_in(pass)
     }
 
     /// The number of the float among the floats that the writer opened, while one is open (VIEW-6).

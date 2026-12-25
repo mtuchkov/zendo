@@ -1,5 +1,6 @@
 //! The view strip of the file tree and the Notes view (docs/zendo/files/files-view-column.md).
 use crate::common;
+use crate::common::docs_mode;
 use common::{app, key, repo};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -294,7 +295,7 @@ async fn the_notes_view_lists_the_notes_by_age() {
         (
             query::docs(&a).tree_view().view,
             query::focus(&a),
-            query::docs(&a).mode()
+            docs_mode(query::docs(&a))
         ),
         (View::Notes, Focus::Tree, Mode::Read)
     );

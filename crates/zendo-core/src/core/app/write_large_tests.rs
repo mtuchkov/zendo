@@ -3,8 +3,8 @@
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{
-    App, At, BaseHash, Cmd, Commands, Focus, Mode, Msg, Task, cli, conflict, files, files_apply,
-    info, step as app_step, wake, write_large,
+    App, At, BaseHash, Cmd, Commands, Focus, Msg, Task, cli, conflict, files, files_apply, info,
+    step as app_step, wake, write_large,
 };
 use crate::core::shared::large_doc;
 use crate::core::shared::large_doc::Step;
@@ -363,7 +363,7 @@ fn a_new_file_that_opens_large_writes_over_its_windows_once_its_lines_show() {
         flash(&app),
         "the file is still loading: write mode starts when its lines show"
     );
-    assert_ne!(app.docs.mode(), Mode::Write, "no editor of a new note");
+    assert!(!app.docs.writing(), "no editor of a new note");
     answer_all(&mut app, &text, scan);
     key(&mut app, KeyCode::Char('i'));
     assert!(write_large::writes(&app), "write mode over the windows");

@@ -2,6 +2,7 @@
 //! the question of a file come from the keymap; only `esc` stays fixed (docs/zendo/panes/keymap.md,
 //! PANES-48).
 use crate::common;
+use crate::common::docs_mode;
 use common::{file_act, repo};
 use zendo::core::app::query;
 use zendo::core::app::{Mode, overlays};
@@ -107,7 +108,7 @@ fn the_search_box_takes_its_keys_from_the_keymap() {
         "enter is not the key any more"
     );
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
-    assert_eq!(query::docs(&a).mode(), Mode::Read);
+    assert_eq!(docs_mode(query::docs(&a)), Mode::Read);
 }
 
 /// PANES-48: in the question of a file, the key of the keymap completes the folder.
