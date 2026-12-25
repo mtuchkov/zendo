@@ -1,8 +1,8 @@
 //! The background processes as a component (COMP-1, COMP-4; docs/zendo/background.md, ADR 0016):
 //! the list that the chat shows, the stop of one, and the question at the quit. The scans of the
-//! runtime come to the component: the component finds the new groups, and the parent finds the
-//! thread of each (COMP-7, COMP-9); the component keeps the list and tells what to signal and what
-//! to say.
+//! runtime come to the component: the component finds the new groups, and the root finds the
+//! thread of each through the agent group (`Out::Processes`, COMP-7, COMP-9); the component keeps
+//! the list and tells what to signal and what to say.
 use crate::core::shared::LogFailure;
 use crate::core::shared::procs::{self, Proc};
 use crate::core::shared::session::QUIT_AGAIN;
