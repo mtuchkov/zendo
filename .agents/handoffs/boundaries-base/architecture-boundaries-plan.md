@@ -336,9 +336,9 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
   background work); the facts that only tests read. Pass 6 is in work.*
   *The groups of the agent (`pillars.md`): connection and background work landed in passes 6–7.
   Pass 8: the conversation holds the chat inputs, the session view that waits and the image
-  names; the transcript (the threads and the chat view) stays a child of `Agent` until about 70
-  places in the unit tests of the agent set up its threads and its view by messages, not through
-  the fields (a door would raise `parent_doors` and `model_changers`).*
+  names. Pass 9: the tests set up the threads by messages (`agent/support_tests.rs`), and the
+  threads and the chat view moved into the conversation; the sessions group, the services of the
+  board, the forks and the terminals, and the `transcript_*` facts are left.*
   Decisions of the user (the user's word of 2026-12-25):
   - Outside code names only pillar-level types, not the types of a child of the pillar.
   - The pillars are grouped by functional domain.
