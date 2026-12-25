@@ -244,7 +244,10 @@ async fn the_float_saves_the_open_file_first() {
     );
     key(&mut a, KeyCode::Esc);
     assert_eq!(
-        (docs_mode(query::docs(&a)), query::docs(&a).edit_file()),
+        (
+            docs_mode(query::docs(&a)),
+            query::docs(&a).edit_path().map(PathBuf::as_path)
+        ),
         (Mode::Write, Some(root.join(NOTE).as_path())),
         "write mode again"
     );
@@ -528,7 +531,9 @@ async fn the_float_has_the_float_color_of_the_theme() {
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
     let t = *info::theme(&a);
-    let r = query::docs(&a).float_rect().unwrap();
+    let r = query::docs(&a)
+        .float_rect_in(read_place::Pass::Front)
+        .unwrap();
     let border = (r.left()..r.right())
         .flat_map(|x| [(x, r.top()), (x, r.bottom() - 1)])
         .chain((r.top()..r.bottom()).flat_map(|y| [(r.left(), y), (r.right() - 1, y)]));
@@ -577,7 +582,9 @@ async fn the_rows_of_the_float_have_its_ink() {
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
     let ink = info::theme(&a).on_float();
-    let r = query::docs(&a).float_rect().unwrap();
+    let r = query::docs(&a)
+        .float_rect_in(read_place::Pass::Front)
+        .unwrap();
     let cells = |y: u16| (r.left()..r.right()).map(move |x| (x, y));
     let leaf = (r.top() + 2..r.bottom())
         .flat_map(cells)
@@ -1402,7 +1409,12 @@ async fn a_draw_with_a_float_open_leaves_the_model_equal() {
     );
     // The selection of the mouse is in the float: it shows there, and no cell of the screen
     // behind, the status row with its hints too, differs from the frame before the selection.
-    let (float, selected) = (query::docs(model).float_rect().unwrap(), frame(model));
+    let (float, selected) = (
+        query::docs(model)
+            .float_rect_in(read_place::Pass::Front)
+            .unwrap(),
+        frame(model),
+    );
     let differs = |inside: bool| {
         selected
             .area

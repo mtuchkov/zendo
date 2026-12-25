@@ -60,7 +60,7 @@ fn c_copies_and_x_cuts_the_selection_in_write_mode() {
         "copy keeps the text"
     );
     assert!(
-        query::docs(&a).edit_selection_at().is_none(),
+        query::docs(&a).edit_selection().is_none(),
         "copy ends the selection"
     );
     key(&mut a, KeyCode::Right);

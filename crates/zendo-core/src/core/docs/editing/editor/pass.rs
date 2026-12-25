@@ -5,7 +5,7 @@ use super::{Draft, Writer};
 use crate::core::docs::editing::editor::{Document, Float, Mode, Reader, Say};
 use crate::text::editor::Editor;
 use chrono::{DateTime, Local};
-#[cfg(any(test, feature = "testing"))]
+#[cfg(test)]
 use std::path::Path;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -71,7 +71,7 @@ impl<'a> Seen<'a> {
         self.draft().path.as_ref()
     }
 
-    #[cfg(any(test, feature = "testing"))]
+    #[cfg(test)]
     pub fn file(&self) -> Option<&'a Path> {
         self.draft().path.as_deref()
     }

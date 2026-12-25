@@ -7,7 +7,6 @@ use crate::core::shared::Ticket;
 use crate::core::shared::edit_mode::Say;
 use crate::core::shared::read_place::{Pass, Pos};
 use crate::text::markdown::Kept;
-use ratatui::layout::Rect;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -30,11 +29,6 @@ impl Docs {
     /// The mark of "say it here" while one shows (NOTE-25).
     pub fn say_mark(&self) -> Option<&Say> {
         self.editing.say_mark()
-    }
-
-    /// The place of the float on the screen, while one is open (FLOAT-2).
-    pub fn float_rect(&self) -> Option<Rect> {
-        self.editing.float_rect()
     }
 
     /// The other end of the selection of the read cursor in front.
@@ -69,11 +63,6 @@ impl Docs {
         self.editing.read_selection_in(text)
     }
 
-    /// The file of the editor in front, while it has one.
-    pub fn edit_file(&self) -> Option<&Path> {
-        self.editing.edit_file()
-    }
-
     /// The other end of the selection of write mode in front, while one is set.
     pub fn edit_anchor_at(&self) -> Option<Pos> {
         self.editing.edit_anchor_at()
@@ -82,11 +71,6 @@ impl Docs {
     /// The next undo of the editor in front undoes a change from outside (UNDO-12).
     pub fn edit_external_next(&self) -> bool {
         self.editing.edit_external_next()
-    }
-
-    /// The selection of write mode in front, as the editor has it.
-    pub fn edit_selection_at(&self) -> Option<(Pos, Pos)> {
-        self.editing.edit_selection_at()
     }
 
     /// The blocks of the document of the read view of the note pane, while it has one.

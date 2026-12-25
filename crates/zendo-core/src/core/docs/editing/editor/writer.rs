@@ -229,7 +229,7 @@ impl Writer {
         self.seen(Pass::Front).path()
     }
 
-    #[cfg(any(test, feature = "testing"))]
+    #[cfg(test)]
     pub fn file(&self) -> Option<&Path> {
         self.seen(Pass::Front).file()
     }
@@ -334,7 +334,7 @@ impl Writer {
         self.seen(Pass::Front).idle(now)
     }
 
-    #[cfg(any(test, feature = "testing"))]
+    #[cfg(test)]
     pub fn float(&self) -> Option<&Float> {
         self.float.as_ref()
     }

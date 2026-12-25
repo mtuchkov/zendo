@@ -6,7 +6,6 @@ use super::editor::{Geometry, Say};
 use crate::core::shared::Ticket;
 use crate::core::shared::read_place::{Pass, Pos};
 use crate::text::markdown::Kept;
-use ratatui::layout::Rect;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -29,11 +28,6 @@ impl Editing {
     /// The mark of "say it here" while one shows (NOTE-25).
     pub(in crate::core::docs) fn say_mark(&self) -> Option<&Say> {
         self.writer.say()
-    }
-
-    /// The place of the float on the screen, while one is open (FLOAT-2).
-    pub(in crate::core::docs) fn float_rect(&self) -> Option<Rect> {
-        self.writer.float_rect()
     }
 
     /// The other end of the selection of the read cursor in front.
@@ -71,11 +65,6 @@ impl Editing {
         self.writer.read_selection_in(text)
     }
 
-    /// The file of the editor in front, while it has one.
-    pub(in crate::core::docs) fn edit_file(&self) -> Option<&Path> {
-        self.writer.file()
-    }
-
     /// The other end of the selection of write mode in front, while one is set.
     pub(in crate::core::docs) fn edit_anchor_at(&self) -> Option<Pos> {
         self.writer.edit_anchor_at()
@@ -84,11 +73,6 @@ impl Editing {
     /// The next undo of the editor in front undoes a change from outside (UNDO-12).
     pub(in crate::core::docs) fn edit_external_next(&self) -> bool {
         self.writer.edit_external_next()
-    }
-
-    /// The selection of write mode in front, as the editor has it.
-    pub(in crate::core::docs) fn edit_selection_at(&self) -> Option<(Pos, Pos)> {
-        self.writer.edit_selection_at()
     }
 
     /// The blocks of the document of the read view of the note pane, while it has one.

@@ -6,7 +6,6 @@ use crate::core::docs::editing::editor::Geometry;
 use crate::core::shared::read_place::Pass;
 use crate::core::shared::read_place::Pos;
 use crate::text::markdown::Kept;
-use ratatui::layout::Rect;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -43,16 +42,6 @@ impl Writer {
     /// The next undo of the editor in front undoes a change from outside (UNDO-12).
     pub fn edit_external_next(&self) -> bool {
         self.editor().external_next()
-    }
-
-    /// The selection of write mode in front, as the editor has it.
-    pub fn edit_selection_at(&self) -> Option<(Pos, Pos)> {
-        self.editor().selection()
-    }
-
-    /// The place of the float on the screen, while one is open (FLOAT-2).
-    pub fn float_rect(&self) -> Option<Rect> {
-        self.float().map(|float| float.rect)
     }
 
     /// The blocks of the document of the read view of the note pane, while it has one.

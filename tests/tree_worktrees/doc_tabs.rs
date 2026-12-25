@@ -948,7 +948,9 @@ async fn a_click_on_the_float_closes_no_tab() {
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
 
     draw(&mut a, 120, 30);
-    let float = query::docs(&a).float_rect().expect("the float");
+    let float = query::docs(&a)
+        .float_rect_in(read_place::Pass::Front)
+        .expect("the float");
     assert!(
         float.x <= x && x < float.right() && float.y <= 1,
         "the cross is under the float: {x}, {float:?}"

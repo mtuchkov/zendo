@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use zendo::core::agent;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, input, overlays};
+use zendo::core::shared::read_place;
 use zendo::keys::Pane;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::runtime::platform::Driver as App;
@@ -125,7 +126,9 @@ async fn a_click_off_the_float_closes_it() {
     let (root, mut a) = three_panes("pane-click-float");
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
     draw(&mut a, 160, 30);
-    let r = query::docs(&a).float_rect().expect("the float is open");
+    let r = query::docs(&a)
+        .float_rect_in(read_place::Pass::Front)
+        .expect("the float is open");
     click(&mut a, r.x + 5, r.y + 3);
     assert!(
         query::docs(&a).float_open(),
@@ -226,7 +229,9 @@ async fn a_click_in_the_float_does_not_reach_the_screen_behind() {
     let (root, mut a) = covered_screen("click-float", 100);
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
     draw(&mut a, 100, 30);
-    let area = query::docs(&a).float_rect().expect("the float is open");
+    let area = query::docs(&a)
+        .float_rect_in(read_place::Pass::Front)
+        .expect("the float is open");
     let before = behind(&a);
     for (x, y) in cells(Rect {
         y: area.y + 4,
