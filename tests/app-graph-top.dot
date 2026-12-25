@@ -102,8 +102,8 @@ digraph app_top {
   "core/agent_log" -> "core/shared" [label="2"];
   "core/background" -> "core/shared" [label="6"];
   "core/background_work" -> "core/background" [label="5"];
-  "core/background_work" -> "core/jobs" [label="5"];
-  "core/background_work" -> "core/shared" [label="12"];
+  "core/background_work" -> "core/jobs" [label="7"];
+  "core/background_work" -> "core/shared" [label="11"];
   "core/background_work" -> "core/titles" [label="3"];
   "core/base_pick" -> "core/shared" [label="3"];
   "core/base_pick" -> "keys" [label="4"];
@@ -210,7 +210,7 @@ digraph app_top {
   "core/root" -> "core/media" [label="17"];
   "core/root" -> "core/pointer" [label="21"];
   "core/root" -> "core/rekey" [label="21"];
-  "core/root" -> "core/shared" [label="559"];
+  "core/root" -> "core/shared" [label="558"];
   "core/root" -> "core/side" [label="9"];
   "core/root" -> "core/status" [label="12"];
   "core/root" -> "core/syntax_ask" [label="8"];

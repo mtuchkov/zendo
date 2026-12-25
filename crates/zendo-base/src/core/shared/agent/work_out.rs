@@ -5,25 +5,10 @@ use crate::core::shared::{RecapInput, TitleJob};
 use std::path::PathBuf;
 use std::time::Instant;
 
-/// A command of a child of the jobs for the runtime, as plain data (COMP-6).
-#[derive(Debug)]
-pub enum JobsCmd {
-    /// Read the input of the recap of the first file of `candidates` that needs one (WORK-12):
-    /// the command of the recaps.
-    ReadRecap {
-        candidates: Vec<(String, Option<String>)>,
-        auto: bool,
-    },
-}
-
-/// What the jobs tell their parent, and the background work tells the root (`Out::Jobs`).
+/// What the jobs tell the root through the background work (`Out::Jobs`). The start and the end
+/// of a job and the command of the recaps stay in the agent pillar.
 #[derive(Debug)]
 pub enum JobsOut {
-    /// The turn of the job in the throwaway session `key` ended, and the jobs gave the job back:
-    /// the group tells the agent to forget the session.
-    Ended {
-        key: String,
-    },
     /// The answer of a job that ended, for the part of the root that asked: the answer for the
     /// file `rel` needs its text now, the title of a float, the name of agent session `n` whose
     /// Claude session is `id`; `failed`: the error of the turn. The jobs give the answer of a
@@ -77,14 +62,6 @@ pub enum JobsOut {
     },
     /// A line of the reviews or the metadata for the status bar, as it is.
     Flash(String),
-    /// The job of the throwaway session `key` started: its prompt `text` goes to the agent, which
-    /// the group sends.
-    Prompt {
-        key: String,
-        text: String,
-    },
-    /// A command of the jobs for the runtime, which the parent passes up (COMP-6).
-    Do(JobsCmd),
 }
 
 /// What the titles tell their parent, and the background work tells the root (`Out::Titles`).

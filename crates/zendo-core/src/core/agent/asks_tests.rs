@@ -1,13 +1,14 @@
 //! The questions for a name or a title that no light model takes, in the agent group alone
 //! (COMP-4): the group asks them in a throwaway session of the agent, with no out to the root.
 use super::super::{Agent, Cmd, Msg, Out, Start};
-use crate::core::agent::background_work::{self as work, jobs, titles};
+use crate::core::agent::background_work::{self as work, titles};
 use crate::core::agent::support;
 use crate::core::agent::{LightModel as AgentNews, conversation::transcript, sessions};
 use crate::core::shared::Item;
 use crate::core::shared::Programs;
 use crate::core::shared::TitleJob;
 use crate::core::shared::agent;
+use crate::core::shared::agent::JobsOut;
 use crate::core::shared::agent::api::{Api, Light};
 use crate::core::shared::agent::session_key;
 use crate::core::shared::items::Told;
@@ -69,7 +70,7 @@ fn a_name_that_no_light_model_takes_goes_to_a_throwaway_session() {
         "{outs:?}"
     );
     let outs = end_turn(&mut g, "(recap) name 1");
-    let answered = |o: &Out| matches!(o, Out::Jobs(jobs::Out::NameAnswered { n: 0, .. }));
+    let answered = |o: &Out| matches!(o, Out::Jobs(JobsOut::NameAnswered { n: 0, .. }));
     assert!(
         outs.iter().any(answered),
         "the job of the name ran: {outs:?}"
@@ -122,7 +123,7 @@ fn a_title_that_no_light_model_takes_goes_to_a_throwaway_session() {
     let outs = end_turn(&mut g, "(recap) title");
     let old = Some("Old".to_string());
     let titled = outs.iter().any(|o| {
-        matches!(o, Out::Jobs(jobs::Out::TitleAnswered { job, .. })
+        matches!(o, Out::Jobs(JobsOut::TitleAnswered { job, .. })
             if *job == TitleJob { opened, old: old.clone() })
     });
     assert!(titled, "the answer keeps the old title: {outs:?}");
@@ -164,7 +165,7 @@ fn the_answer_of_a_throwaway_name_goes_up_as_the_answer_of_its_job() {
     };
     let outs = g.update(Msg::from(end), times::now());
     let named = outs.iter().any(|o| {
-        matches!(o, Out::Jobs(jobs::Out::NameAnswered { n: 0, id, answer })
+        matches!(o, Out::Jobs(JobsOut::NameAnswered { n: 0, id, answer })
             if id == "c" && answer == "fox")
     });
     assert!(named, "{outs:?}");

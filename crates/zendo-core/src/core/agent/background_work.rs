@@ -14,7 +14,7 @@ pub(in crate::core::agent) mod titles;
 
 pub use msgs::Processes;
 
-use crate::core::shared::agent::Review;
+use crate::core::shared::agent::{JobsOut, Review};
 use crate::core::shared::{At, LogFailure, TitleJob};
 use background::Background;
 use chrono::{DateTime, Local};
@@ -56,7 +56,7 @@ pub enum Msg {
 #[derive(Debug)]
 pub enum Out {
     /// What the jobs and the titles tell the root.
-    Jobs(jobs::Out),
+    Jobs(JobsOut),
     Titles(titles::Out),
     /// Find the thread of each new background group of a scan, from the process that it runs
     /// under and its start (BG-1, COMP-9).
@@ -135,7 +135,7 @@ impl BackgroundWork {
                     outs.extend(self.jobs.update(jobs::Msg::next_meta(), at));
                 }
                 let took = outs.iter().any(said::job_started);
-                let mut outs: Vec<Out> = outs.into_iter().flat_map(said::jobs_said).collect();
+                let mut outs: Vec<Out> = outs.into_iter().map(said::jobs_said).collect();
                 if took {
                     outs.push(Out::Took);
                 }
@@ -146,7 +146,7 @@ impl BackgroundWork {
 
     fn jobs_msg(&mut self, msg: jobs::Msg, at: At) -> Vec<Out> {
         let outs = self.jobs.update(msg, at);
-        outs.into_iter().flat_map(said::jobs_said).collect()
+        outs.into_iter().map(said::jobs_said).collect()
     }
 
     fn titles_msg(&mut self, msg: titles::Msg) -> Vec<Out> {

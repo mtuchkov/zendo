@@ -215,6 +215,8 @@ digraph app {
   }
   subgraph "cluster_core::agent::background_work::jobs::said" {
     label="core::agent::background_work::jobs::said";
+    "core::agent::background_work::jobs::said::Cmd" [label="Cmd"];
+    "core::agent::background_work::jobs::said::Out" [label="Out"];
     "core::agent::background_work::jobs::said::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::agent::background_work::meta" {
@@ -2062,7 +2064,6 @@ digraph app {
   }
   subgraph "cluster_core::shared::agent::held" {
     label="core::shared::agent::held";
-    "core::shared::agent::held::fn" [label="fn", shape=note];
     "core::shared::agent::held::Held" [label="Held"];
   }
   subgraph "cluster_core::shared::agent::keys" {
@@ -2102,7 +2103,6 @@ digraph app {
   }
   subgraph "cluster_core::shared::agent::work_out" {
     label="core::shared::agent::work_out";
-    "core::shared::agent::work_out::JobsCmd" [label="JobsCmd"];
     "core::shared::agent::work_out::JobsOut" [label="JobsOut"];
     "core::shared::agent::work_out::TitlesOut" [label="TitlesOut"];
     "core::shared::agent::work_out::ProcessesOut" [label="ProcessesOut"];
@@ -5331,15 +5331,19 @@ digraph app {
   "core::agent::background_work::jobs::job::RecapJob" -> "core::agent::background_work::meta::Meta" [label="uses"];
   "core::agent::background_work::jobs::job::RecapJob" -> "core::shared::title_job::TitleJob" [label="has"];
   "core::agent::background_work::jobs::job::RecapJob" -> "text::fnv::fn" [label="uses"];
+  "core::agent::background_work::jobs::said::Out" -> "core::agent::background_work::jobs::said::Cmd" [label="has"];
+  "core::agent::background_work::jobs::said::Out" -> "core::shared::agent::work_out::JobsOut" [label="has"];
+  "core::agent::background_work::jobs::said::fn" -> "core::agent::background_work::jobs::said::Cmd" [label="uses"];
+  "core::agent::background_work::jobs::said::fn" -> "core::agent::background_work::jobs::said::Out" [label="uses"];
   "core::agent::background_work::jobs::said::fn" -> "core::agent::background_work::meta::Out" [label="uses"];
   "core::agent::background_work::jobs::said::fn" -> "core::agent::background_work::recaps::Out" [label="uses"];
   "core::agent::background_work::jobs::said::fn" -> "core::agent::background_work::recaps::Cmd" [label="uses"];
   "core::agent::background_work::jobs::said::fn" -> "core::agent::background_work::reviews::Out" [label="uses"];
-  "core::agent::background_work::jobs::said::fn" -> "core::shared::agent::work_out::JobsCmd" [label="uses"];
   "core::agent::background_work::jobs::said::fn" -> "core::shared::agent::work_out::JobsOut" [label="uses"];
   "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::jobs::job::RecapJob" [label="has"];
   "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::jobs::job::RecapJob" [label="reads"];
   "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::jobs::job::RecapJob" [label="uses"];
+  "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::jobs::said::Out" [label="uses"];
   "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::jobs::said::fn" [label="uses"];
   "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::jobs::Msg" [label="uses"];
   "core::agent::background_work::jobs::Jobs" -> "core::agent::background_work::meta::fn" [label="uses"];
@@ -5401,8 +5405,9 @@ digraph app {
   "core::agent::background_work::reviews::Reviews" -> "core::shared::At" [label="uses"];
   "core::agent::background_work::said::fn" -> "core::agent::background_work::background::Cmd" [label="uses"];
   "core::agent::background_work::said::fn" -> "core::agent::background_work::background::Out" [label="uses"];
+  "core::agent::background_work::said::fn" -> "core::agent::background_work::jobs::said::Cmd" [label="uses"];
+  "core::agent::background_work::said::fn" -> "core::agent::background_work::jobs::said::Out" [label="uses"];
   "core::agent::background_work::said::fn" -> "core::agent::background_work::Out" [label="uses"];
-  "core::agent::background_work::said::fn" -> "core::shared::agent::work_out::JobsCmd" [label="uses"];
   "core::agent::background_work::said::fn" -> "core::shared::agent::work_out::JobsOut" [label="uses"];
   "core::agent::background_work::said::fn" -> "core::shared::agent::work_out::TitlesOut" [label="uses"];
   "core::agent::background_work::titles::fn" -> "core::shared::note_title::fn" [label="uses"];
@@ -7309,7 +7314,6 @@ digraph app {
   "core::app::events::said::fn" -> "core::app::work::recap::fn" [label="uses"];
   "core::app::events::said::fn" -> "core::app::work::review::fn" [label="uses"];
   "core::app::events::said::fn" -> "core::app::work::title::fn" [label="uses"];
-  "core::app::events::said::fn" -> "core::shared::agent::held::fn" [label="uses"];
   "core::app::events::said::fn" -> "core::shared::agent::work_out::JobsOut" [label="uses"];
   "core::app::events::said::fn" -> "core::shared::agent::Cmd" [label="uses"];
   "core::app::events::said::fn" -> "core::shared::profile::Names" [label="reads"];
@@ -11251,7 +11255,6 @@ digraph app {
   "core::shared::agent::name_prompt::fn" -> "core::shared::Item" [label="uses"];
   "core::shared::agent::side_out::SideOut" -> "core::shared::agent::forks::ForkCmd" [label="has"];
   "core::shared::agent::side_out::SideOut" -> "core::shared::Outgoing" [label="has"];
-  "core::shared::agent::work_out::JobsOut" -> "core::shared::agent::work_out::JobsCmd" [label="has"];
   "core::shared::agent::work_out::JobsOut" -> "core::shared::recap_input::RecapInput" [label="has"];
   "core::shared::agent::work_out::JobsOut" -> "core::shared::title_job::TitleJob" [label="has"];
   "core::shared::agent::work_out::TitlesOut" -> "core::shared::title_job::TitleJob" [label="has"];

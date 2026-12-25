@@ -3,6 +3,7 @@
 use super::background::{Bg, Msg as BgMsg};
 use super::said::{job_started, title_asked};
 use super::{BackgroundWork, Msg, Out, Processes, jobs, titles};
+use crate::core::shared::agent::JobsOut;
 use crate::core::shared::{At, LogFailure, RecapInput, TitleJob};
 use crate::core::times;
 
@@ -80,7 +81,8 @@ fn the_quit_with_no_process_goes_on() {
 }
 
 // COMP-3, NAMES-16, ADR 0008: a job of a throwaway session that ends gives its prompt to the agent
-// group when it starts, and tells it to forget the session before the root hears the end.
+// group when it starts, and tells it to forget the session before the root hears the answer; the
+// end itself stays in the pillar.
 #[test]
 fn a_job_of_a_throwaway_session_tells_its_prompt_and_its_end() {
     let mut w = up();
@@ -96,13 +98,8 @@ fn a_job_of_a_throwaway_session_tells_its_prompt_and_its_end() {
     assert!(!w.takes_job(), "the job holds the agent");
     let ended = w.update(Msg::job_ended("recap:name 1".into()), at(), (&[], false));
     assert!(
-        matches!(&ended[0], Out::Forget(key) if key == "recap:name 1"),
-        "{ended:?}"
-    );
-    assert!(
-        ended
-            .iter()
-            .any(|o| matches!(o, Out::Jobs(jobs::Out::Ended { key }) if key == "recap:name 1")),
+        matches!(&ended[..], [Out::Forget(key), Out::Jobs(JobsOut::NameAnswered { n: 0, .. })]
+            if key == "recap:name 1"),
         "{ended:?}"
     );
     assert!(w.takes_job(), "the job went");
@@ -124,7 +121,7 @@ fn the_read_of_a_recap_goes_up_and_its_answer_starts_it() {
         ..Default::default()
     };
     let read = w.update(Msg::recap_read(false, Some(input)), at(), (&[], false));
-    let starts = |o: &Out| matches!(o, Out::Jobs(jobs::Out::RecapStart { .. }));
+    let starts = |o: &Out| matches!(o, Out::Jobs(JobsOut::RecapStart { .. }));
     assert!(read.iter().any(starts), "{read:?}");
 }
 
@@ -155,7 +152,7 @@ fn a_job_turn_starts_a_review_that_waits() {
     w.update(Msg::review_ask("a.md".into()), at(), (&[], false));
     let turn = w.update(Msg::JobTurn, at(), (&[], false));
     assert!(took(&turn), "{turn:?}");
-    let starts = |o: &Out| matches!(o, Out::Jobs(jobs::Out::ReviewStart(rel)) if rel == "a.md");
+    let starts = |o: &Out| matches!(o, Out::Jobs(JobsOut::ReviewStart(rel)) if rel == "a.md");
     assert!(turn.iter().any(starts), "{turn:?}");
 }
 
@@ -167,8 +164,8 @@ fn a_job_turn_starts_the_review_before_the_metadata() {
     w.update(Msg::meta_ask("b.md".into(), true), at(), (&[], false));
     w.update(Msg::review_ask("a.md".into()), at(), (&[], false));
     let turn = w.update(Msg::JobTurn, at(), (&[], false));
-    let review = |o: &Out| matches!(o, Out::Jobs(jobs::Out::ReviewStart(rel)) if rel == "a.md");
-    let meta = |o: &Out| matches!(o, Out::Jobs(jobs::Out::MetaAsk(_)));
+    let review = |o: &Out| matches!(o, Out::Jobs(JobsOut::ReviewStart(rel)) if rel == "a.md");
+    let meta = |o: &Out| matches!(o, Out::Jobs(JobsOut::MetaAsk(_)));
     assert!(turn.iter().any(review), "{turn:?}");
     assert!(!turn.iter().any(meta), "the metadata waits: {turn:?}");
 }
@@ -190,10 +187,12 @@ fn only_a_title_or_a_job_that_goes_counts_as_asked() {
     })));
     assert!(!title_asked(&titles(titles::Out::Waits)));
     assert!(!title_asked(&titles(titles::Out::Flash("x".into()))));
-    assert!(job_started(&jobs::Out::ReviewStart("a.md".into())));
-    assert!(job_started(&jobs::Out::MetaAsk("a.md".into())));
-    assert!(!job_started(&jobs::Out::ReviewHint));
-    assert!(!job_started(&jobs::Out::Flash("x".into())));
+    assert!(job_started(&jobs::Out::Up(JobsOut::ReviewStart(
+        "a.md".into()
+    ))));
+    assert!(job_started(&jobs::Out::Up(JobsOut::MetaAsk("a.md".into()))));
+    assert!(!job_started(&jobs::Out::Up(JobsOut::ReviewHint)));
+    assert!(!job_started(&jobs::Out::Up(JobsOut::Flash("x".into()))));
 }
 
 // PROFILE-14, FLOAT-19, COMP-3: while the naming is off, as the parent tells, no question for a title

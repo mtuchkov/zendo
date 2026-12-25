@@ -8,7 +8,12 @@ use crate::core::app::{
     App, Cmd, Commands, Outgoing, SESSIONS, SafeCmd, Task, agent, at_keys, attention, background,
     board, chat, cli, cmd, conflict, files, forks, info, new, side_info, steps, terminal, work,
 };
-use crate::core::shared::agent::{CONTINUE, JobsOut};
+use crate::core::shared::agent::JobsOut;
+
+/// The first prompt of Claude Code after a stop of the turn that the session view waited for
+/// (HANDOFF-5): the agent pillar tells that the turn stopped, and the root starts Claude Code with
+/// it.
+const CONTINUE: &str = "The last turn was stopped. Continue it.";
 
 /// The root does the out-messages of the agent group.
 pub(in crate::core) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>) {
@@ -227,8 +232,6 @@ fn answers_said(app: &mut App, cmds: &mut Commands, out: AgentOut) {
 pub(in crate::core::app) fn jobs_said(app: &mut App, cmds: &mut Commands, out: JobsOut) {
     use JobsOut as Out;
     match out {
-        // The group told the agent to forget the throwaway session already.
-        Out::Ended { .. } => {}
         Out::MetaAnswered { rel } => work::meta_done(app, cmds, rel),
         Out::TitleAnswered {
             job,
@@ -255,9 +258,6 @@ pub(in crate::core::app) fn jobs_said(app: &mut App, cmds: &mut Commands, out: J
         Out::MetaAsk(rel) => work::ask_meta(app, cmds, rel),
         Out::MetaWrite { rel, text, what } => work::meta_write(app, cmds, rel, text, what),
         Out::Flash(text) => info::flash(app, text),
-        // The group sent the prompt of the job to the agent, and gave the read of the input of a
-        // recap to the runtime as its own command: the recap starts when the input comes.
-        Out::Prompt { .. } | Out::Do(_) => {}
     }
 }
 

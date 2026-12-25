@@ -5,7 +5,7 @@
 use crate::core::agent::background_work::meta::{self, Metadata};
 use crate::core::agent::background_work::recaps::{self, Recaps};
 use crate::core::agent::background_work::reviews::{self, Review, Reviews};
-pub use crate::core::shared::agent::{JobsCmd as Cmd, JobsOut as Out};
+use crate::core::shared::agent::JobsOut;
 use crate::core::shared::{At, RECAP_PREFIX};
 use chrono::{DateTime, Local};
 pub use job::RecapJob;
@@ -15,6 +15,7 @@ use std::time::Instant;
 mod job;
 mod msgs;
 mod said;
+pub use said::{Cmd, Out};
 use said::{meta_said, recap_said, review_said};
 
 /// The job of the agent, and the components that wait for it.
@@ -173,7 +174,7 @@ impl Jobs {
                 buf,
                 failed,
                 ..
-            } => Out::TitleAnswered {
+            } => JobsOut::TitleAnswered {
                 job,
                 answer: buf,
                 failed,
@@ -182,10 +183,10 @@ impl Jobs {
                 name: Some((n, id)),
                 buf,
                 ..
-            } => Out::NameAnswered { n, id, answer: buf },
+            } => JobsOut::NameAnswered { n, id, answer: buf },
             job => return self.answered_here(job, at),
         };
-        vec![answer]
+        vec![Out::Up(answer)]
     }
 
     /// The answer of a review or of a recap goes to the child that asked.

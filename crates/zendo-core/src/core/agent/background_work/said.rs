@@ -3,20 +3,18 @@
 use super::Out;
 use super::background::{self, Out as BgOut};
 use super::{jobs, titles};
+use crate::core::shared::agent::JobsOut;
 
 /// What the jobs tell: the prompt of a job and the read of the input of a recap go to the agent
-/// group; a job that went also tells the agent to forget its session; the rest goes to the root.
-pub(super) fn jobs_said(o: jobs::Out) -> Vec<Out> {
+/// group; a job that went tells the agent to forget its session; the rest goes to the root.
+pub(super) fn jobs_said(o: jobs::Out) -> Out {
     match o {
-        jobs::Out::Prompt { key, text } => vec![Out::Prompt { key, text }],
+        jobs::Out::Prompt { key, text } => Out::Prompt { key, text },
         jobs::Out::Do(jobs::Cmd::ReadRecap { candidates, auto }) => {
-            vec![Out::ReadRecap { candidates, auto }]
+            Out::ReadRecap { candidates, auto }
         }
-        jobs::Out::Ended { key } => vec![
-            Out::Forget(key.clone()),
-            Out::Jobs(jobs::Out::Ended { key }),
-        ],
-        o => vec![Out::Jobs(o)],
+        jobs::Out::Ended { key } => Out::Forget(key),
+        jobs::Out::Up(o) => Out::Jobs(o),
     }
 }
 
@@ -44,7 +42,10 @@ pub(super) fn title_asked(o: &Out) -> bool {
 
 /// A review or the question for the metadata of a file started.
 pub(super) fn job_started(o: &jobs::Out) -> bool {
-    matches!(o, jobs::Out::ReviewStart(_) | jobs::Out::MetaAsk(_))
+    matches!(
+        o,
+        jobs::Out::Up(JobsOut::ReviewStart(_) | JobsOut::MetaAsk(_))
+    )
 }
 
 /// The outs of a turn, with `Out::Took` after them where one of them is `asked`.
