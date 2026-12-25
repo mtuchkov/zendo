@@ -3,6 +3,7 @@
 //! graph of the app sees a function as an item, not one that a macro writes.
 use crate::core::docs::Msg;
 use crate::core::docs::library;
+use crate::core::docs::{FieldAt, FieldMsg};
 use crate::core::shared::FileOp;
 use crate::core::shared::Other;
 use crate::core::shared::Place;
@@ -13,6 +14,7 @@ use crate::core::shared::Wrap;
 use crate::core::shared::disk::Look;
 use crate::core::shared::disk::Seen;
 use crate::core::shared::note::Note;
+use crate::keys::QuestionAct;
 use crate::text::shared::Shared;
 use std::path::PathBuf;
 
@@ -277,5 +279,17 @@ impl Msg {
     /// The time goes on: the held key is up when no auto-repeat of it came for a while (FILES-46).
     pub fn library_peek_tick() -> Msg {
         Msg::Library(library::Msg::PeekTick)
+    }
+
+    /// A key `key` with its action `act` of `[question]` while a question about a file of the
+    /// repository `root` is open.
+    pub fn library_prompt(key: FieldMsg, act: Option<QuestionAct>, root: PathBuf) -> Msg {
+        match key {
+            FieldMsg::Key { key, .. } => Msg::Library(library::Msg::Prompt { key, act, root }),
+            FieldMsg::Paste(text) => Msg::Field {
+                at: FieldAt::Prompt,
+                msg: FieldMsg::Paste(text),
+            },
+        }
     }
 }

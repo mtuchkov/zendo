@@ -7,7 +7,6 @@ use crate::core::app::work::recap;
 use crate::core::app::{App, Commands, Focus, files, fit as app_fit, info, work as app_work};
 use crate::core::{app, docs, ui};
 use crate::keys::DeltaAct;
-use crate::text::decor::DiffAsk;
 use std::path::PathBuf;
 
 /// The next base of the delta (WORK-6).
@@ -100,13 +99,6 @@ pub(in crate::core) fn diff_wanted(
     let pass = app::Pass::Screen;
     let (label, old) = app_work::delta_base(app, pass);
     let new = app_work::note_text(app, pass).unwrap_or_default();
-    let ask = Box::new(DiffAsk {
-        key,
-        path,
-        label,
-        old,
-        new,
-        width,
-    });
-    app_work::work_msg(app, cmds, docs::Msg::Work(docs::WorkMsg::AskDiff(ask)));
+    let ask = docs::Msg::work_ask_diff((key, path, width), label, old, new);
+    app_work::work_msg(app, cmds, ask);
 }

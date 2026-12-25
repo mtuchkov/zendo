@@ -76,12 +76,12 @@ pub use editor::{
 };
 pub use find::{FindMode, FromCode, Out as FindOut};
 pub use large::{Large, LargeDocs, Msg as LargeMsg, Out as LargeOut, View as LargeView};
-pub use library::{Msg as LibraryMsg, Out as LibraryOut, TreeAct};
+pub use library::{Out as LibraryOut, TreeAct};
 pub use logs::Msg as LogsMsg;
 pub use tabs::whose::Msg as WhoseMsg;
 pub use tabs::{Out as TabsOut, SessionMsg, Tabs};
-pub use tree::{Change as TreeChange, Msg as TreeMsg, Out as TreeOut, View as TreeView};
-pub use work::{Base as WorkBase, ENGAGED, Msg as WorkMsg, Out as WorkOut};
+pub use tree::{Change as TreeChange, Out as TreeOut, View as TreeView};
+pub use work::{Base as WorkBase, ENGAGED, Out as WorkOut};
 pub use writes::Out as WritesOut;
 
 mod cmd;

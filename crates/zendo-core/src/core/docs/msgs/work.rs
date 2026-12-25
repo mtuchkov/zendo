@@ -3,6 +3,7 @@
 //! graph of the app sees a function as an item, not one that a macro writes.
 use crate::core::docs::Msg;
 use crate::core::docs::work;
+use crate::text::decor::{DeltaText, DiffAsk};
 use std::path::PathBuf;
 
 impl Msg {
@@ -101,5 +102,37 @@ impl Msg {
     /// each that it has not laid (S81-121).
     pub fn work_lay_recaps(wanted: Vec<(String, usize)>) -> Msg {
         Msg::Work(work::Msg::LayRecaps(wanted))
+    }
+
+    /// The diff of the delta pane goes into the cache of the view (ASYNC-4).
+    /// The ask has the input `key` of `path` at `width`, with the base `old` named `label` and
+    /// the text of the note `new`.
+    pub fn work_ask_diff(
+        (key, path, width): (u64, PathBuf, usize),
+        label: String,
+        old: String,
+        new: String,
+    ) -> Msg {
+        let ask = DiffAsk {
+            key,
+            path,
+            label,
+            old,
+            new,
+            width,
+        };
+        Msg::Work(work::Msg::AskDiff(Box::new(ask)))
+    }
+
+    /// The text of the changes of the note, for the chat (WORK-8).
+    /// The changes of the note `rel` from `old`, named `label`, to `new`.
+    pub fn work_ask_changes(label: String, rel: String, old: String, new: String) -> Msg {
+        let ask = DeltaText {
+            label,
+            rel,
+            old,
+            new,
+        };
+        Msg::Work(work::Msg::AskChanges(Box::new(ask)))
     }
 }

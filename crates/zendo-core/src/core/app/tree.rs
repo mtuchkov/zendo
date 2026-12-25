@@ -6,8 +6,8 @@ use crate::core::app::{
     base_pick, chat, cmd, count, field_keys, files, files_apply, float, info, jumps, library,
     modes, work, worktree,
 };
-use crate::core::docs::FieldAt;
-use crate::core::docs::{TreeMsg, TreeOut};
+use crate::core::docs::TreeOut;
+use crate::core::docs::{FieldAt, FieldMsg};
 use crate::core::shared::tree as docs_tree;
 use crate::core::{app, docs};
 use crate::keys::{ListAct, Pane, TreeAct as TreeKey};
@@ -255,7 +255,11 @@ pub(in crate::core) fn key_tree_find(app: &mut App, cmds: &mut Commands, k: KeyE
         return;
     }
     let act = app.keys.get::<ListAct>(&k);
-    tree(app, cmds, docs::Msg::Tree(TreeMsg::Filter { key: k, act }));
+    tree(
+        app,
+        cmds,
+        docs::Msg::tree_filter_key(FieldMsg::Key { act: None, key: k }, act),
+    );
 }
 
 /// `[+]` or `[-]` in the head of the tree: open or close every folder (FILES-57).

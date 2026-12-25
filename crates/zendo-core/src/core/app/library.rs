@@ -3,7 +3,7 @@
 //! through the docs group; the ones whose answer the caller reads give it back.
 use super::{App, Commands, FileOp, KeyEvent, PathBuf, Place, Refusal, Ticket, Visible, Wrap};
 use crate::core::app::{docs_calls, files, files_apply};
-use crate::core::docs::{LibraryMsg as Msg, LibraryOut as Out};
+use crate::core::docs::LibraryOut as Out;
 use crate::core::shared::disk::Source;
 use crate::core::{docs, shared as core_shared};
 use crate::keys::QuestionAct;
@@ -208,7 +208,7 @@ pub(in crate::core) fn prompt_key(
     send(
         app,
         cmds,
-        docs::Msg::Library(Msg::Prompt { key, act, root }),
+        docs::Msg::library_prompt(docs::FieldMsg::Key { act: None, key }, act, root),
     );
 }
 

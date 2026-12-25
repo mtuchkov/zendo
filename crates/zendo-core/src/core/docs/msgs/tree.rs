@@ -3,7 +3,9 @@
 //! graph of the app sees a function as an item, not one that a macro writes.
 use crate::core::docs::Msg;
 use crate::core::docs::tree;
+use crate::core::docs::{FieldAt, FieldMsg};
 use crate::core::shared::tree::View;
+use crate::keys::ListAct;
 use crate::keys::TreeAct;
 use std::path::PathBuf;
 
@@ -196,5 +198,17 @@ impl Msg {
     /// document. A test sends it with no click (decision D3 of #188).
     pub fn tree_show_view(view: View) -> Msg {
         Msg::Tree(tree::Msg::ShowView(view))
+    }
+
+    /// A key in the name filter of the tree that the field did not take, with its action of
+    /// `[list]` (FILES-11).
+    pub fn tree_filter_key(key: FieldMsg, act: Option<ListAct>) -> Msg {
+        match key {
+            FieldMsg::Key { key, .. } => Msg::Tree(tree::Msg::Filter { key, act }),
+            FieldMsg::Paste(text) => Msg::Field {
+                at: FieldAt::Filter,
+                msg: FieldMsg::Paste(text),
+            },
+        }
     }
 }

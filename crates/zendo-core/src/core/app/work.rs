@@ -35,7 +35,6 @@ use crate::core::shared::agent::Cmd;
 use crate::core::shared::state::{Recap, Snapshot};
 use crate::core::shared::{RECAP_PREFIX, RecapInput};
 use crate::core::{agent, app, docs, ui};
-use crate::text::decor::DeltaText;
 use crate::text::fnv;
 use crate::text::worktree;
 use chrono::Local;
@@ -201,13 +200,7 @@ pub fn ask_about_delta(app: &mut App, cmds: &mut Commands) {
         .map(|p| info::rel(app, p))
         .unwrap_or_default();
     // The diff is a command (ASYNC-4): the chat gets the changes with its answer.
-    let ask = Box::new(DeltaText {
-        label,
-        rel,
-        old,
-        new,
-    });
-    work_msg(app, cmds, docs::Msg::Work(docs::WorkMsg::AskChanges(ask)));
+    work_msg(app, cmds, docs::Msg::work_ask_changes(label, rel, old, new));
 }
 
 /// The text `d` of the changes of the note, against `label`, came: the chat opens with them and

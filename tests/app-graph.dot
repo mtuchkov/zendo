@@ -6865,14 +6865,12 @@ digraph app {
   "core::app::delta::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::delta::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::delta::fn" -> "core::docs::msg::Msg" [label="uses"];
-  "core::app::delta::fn" -> "core::docs::work::msg::Msg" [label="uses"];
   "core::app::delta::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::delta::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::delta::fn" -> "core::ui::delta_pane::DeltaPlan" [label="reads"];
   "core::app::delta::fn" -> "core::ui::delta_pane::fn" [label="uses"];
   "core::app::delta::fn" -> "core::ui::screen::ScreenLayout" [label="reads"];
   "core::app::delta::fn" -> "core::ui::screen::fn" [label="uses"];
-  "core::app::delta::fn" -> "text::decor::delta::DiffAsk" [label="uses"];
   "core::app::delta::fn" -> "text::memo::fn" [label="uses"];
   "core::app::docs_calls::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::docs_calls::fn" -> "core::app::files_apply::fn" [label="uses"];
@@ -7670,7 +7668,7 @@ digraph app {
   "core::app::library::fn" -> "core::app::files_apply::fn" [label="uses"];
   "core::app::library::fn" -> "core::app::App" [label="reads"];
   "core::app::library::fn" -> "core::app::App" [label="uses"];
-  "core::app::library::fn" -> "core::docs::library::msg::Msg" [label="uses"];
+  "core::app::library::fn" -> "core::docs::field::FieldMsg" [label="uses"];
   "core::app::library::fn" -> "core::docs::library::out::Out" [label="uses"];
   "core::app::library::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::library::fn" -> "core::docs::out::Out" [label="uses"];
@@ -8868,10 +8866,10 @@ digraph app {
   "core::app::tree::fn" -> "core::app::work::fn" [label="uses"];
   "core::app::tree::fn" -> "core::app::worktree::fn" [label="uses"];
   "core::app::tree::fn" -> "core::docs::field::FieldAt" [label="uses"];
+  "core::app::tree::fn" -> "core::docs::field::FieldMsg" [label="uses"];
   "core::app::tree::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::tree::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::tree::fn" -> "core::docs::out::Out" [label="uses"];
-  "core::app::tree::fn" -> "core::docs::tree::msg::Msg" [label="uses"];
   "core::app::tree::fn" -> "core::docs::tree::msg::Out" [label="uses"];
   "core::app::tree::fn" -> "core::docs::tree::view::View" [label="reads"];
   "core::app::tree::fn" -> "core::shared::state::State" [label="reads"];
@@ -9032,7 +9030,6 @@ digraph app {
   "core::app::work::fn" -> "core::docs::library::view::View" [label="reads"];
   "core::app::work::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::work::fn" -> "core::docs::msg::Msg" [label="uses"];
-  "core::app::work::fn" -> "core::docs::work::msg::Msg" [label="uses"];
   "core::app::work::fn" -> "core::docs::work::msg::Out" [label="uses"];
   "core::app::work::fn" -> "core::shared::read_place::Pass" [label="uses"];
   "core::app::work::fn" -> "core::shared::state::State" [label="reads"];
@@ -9044,7 +9041,6 @@ digraph app {
   "core::app::work::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::work::fn" -> "core::ui::screen::ScreenLayout" [label="reads"];
   "core::app::work::fn" -> "core::ui::screen::fn" [label="uses"];
-  "core::app::work::fn" -> "text::decor::delta::DeltaText" [label="uses"];
   "core::app::work::fn" -> "text::fnv::fn" [label="uses"];
   "core::app::work::fn" -> "text::memo::fn" [label="uses"];
   "core::app::work::fn" -> "text::worktree::fn" [label="uses"];
@@ -10423,6 +10419,7 @@ digraph app {
   "core::docs::msg::Msg" -> "core::docs::editor::Msg" [label="has"];
   "core::docs::msg::Msg" -> "core::docs::editor::Msg" [label="uses"];
   "core::docs::msg::Msg" -> "core::docs::field::FieldAt" [label="has"];
+  "core::docs::msg::Msg" -> "core::docs::field::FieldAt" [label="uses"];
   "core::docs::msg::Msg" -> "core::docs::field::FieldMsg" [label="has"];
   "core::docs::msg::Msg" -> "core::docs::field::FieldMsg" [label="uses"];
   "core::docs::msg::Msg" -> "core::docs::find::msg::Msg" [label="has"];
@@ -10478,6 +10475,8 @@ digraph app {
   "core::docs::msg::Msg" -> "core::shared::wrap::Wrap" [label="uses"];
   "core::docs::msg::Msg" -> "core::shared::wrap::Visible" [label="uses"];
   "core::docs::msg::Msg" -> "core::shared::AfterWrite" [label="uses"];
+  "core::docs::msg::Msg" -> "text::decor::delta::DiffAsk" [label="uses"];
+  "core::docs::msg::Msg" -> "text::decor::delta::DeltaText" [label="uses"];
   "core::docs::msg::Msg" -> "text::shared::Shared" [label="has"];
   "core::docs::msg::Msg" -> "text::shared::Shared" [label="uses"];
   "core::docs::msg::News" -> "core::docs::plain::PlainMsg" [label="has"];
