@@ -3,7 +3,6 @@
 //! of the rounds (step S6, item 5).
 use super::super::{Agent, Msg};
 use crate::core::agent::transcript;
-use crate::core::agent::transcript::rounds;
 use crate::core::app;
 use crate::core::times;
 use zendo_test_support::testing;
@@ -60,7 +59,10 @@ fn a_refit_lays_the_thread_only_at_another_width_or_while_the_rows_hold() {
         "while the rows hold, a fit counts more guesses"
     );
     g.update(Msg::transcript_refit("a".into(), 50, false), at);
-    assert!(g.threads.laid_at("a", 50), "another width lays the thread");
+    assert!(
+        g.threads().laid_at("a", 50),
+        "another width lays the thread"
+    );
 }
 
 fn moves(g: &Agent) -> Option<u64> {
@@ -80,12 +82,12 @@ fn the_group_lays_the_window_of_the_chat_until_no_row_moves() {
     g.update(Msg::settle_window("a".into(), (40, 20)), times::now());
     assert_eq!(moves(&g), laid, "the rounds were all done");
     assert!(
-        g.threads.laid_at("a", 40),
+        g.threads().laid_at("a", 40),
         "the thread has rows at the width 40"
     );
-    assert!(!g.threads.laid_at("a", 50));
+    assert!(!g.threads().laid_at("a", 50));
     assert!(
-        g.threads.laid_at("none", 50),
+        g.threads().laid_at("none", 50),
         "a thread with no rows gets them with a fit"
     );
 }
@@ -102,33 +104,4 @@ fn the_group_lays_the_end_of_the_thread_until_no_row_moves() {
     let laid = moves(&g);
     g.update(Msg::settle_tail("a".into(), 20), times::now());
     assert_eq!(moves(&g), laid, "the rounds were all done");
-}
-
-// MODEL-7, VIEW-4, LAYOUT-3, HANDOFF-1 (review of pass 3, F3): the transcript lays the rounds on its
-// own data, the view of the window and the laid rows of the thread, until no row moves; the group
-// only routes.
-#[test]
-fn the_transcript_lays_the_rounds_on_its_own_data() {
-    let (mut g, at) = (guessed(), times::now());
-    let before = moves(&g);
-    let window = || transcript::Msg::SettleWindow {
-        key: "a".into(),
-        w: 40,
-        h: 20,
-    };
-    let told = rounds::update(&g.view, &mut g.threads, window(), at);
-    assert!(told.is_empty(), "{told:?}");
-    assert_ne!(moves(&g), before, "the rows of the window are laid");
-    let laid = moves(&g);
-    rounds::update(&g.view, &mut g.threads, window(), at);
-    assert_eq!(moves(&g), laid, "the rounds were all done");
-    let mut g = guessed();
-    let before = moves(&g);
-    let tail = transcript::Msg::SettleTail {
-        key: "a".into(),
-        h: 20,
-    };
-    let told = rounds::update(&g.view, &mut g.threads, tail, at);
-    assert!(told.is_empty(), "{told:?}");
-    assert_ne!(moves(&g), before, "the rows of the end are laid");
 }

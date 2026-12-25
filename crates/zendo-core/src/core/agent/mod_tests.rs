@@ -1,6 +1,6 @@
 //! The agent group without the root (COMP-4, COMP-7, COMP-8): the out-messages that one child
 //! gives another stay in the group.
-use super::{Agent, Cmd, Msg, Out, Start};
+use super::{Agent, Cmd, Msg, Out, Start, support};
 use crate::core::agent::background_work::jobs::{self, RecapJob};
 use crate::core::agent::background_work::{self as work, recaps};
 use crate::core::agent::board_link::BOARD_REQUEST;
@@ -89,8 +89,8 @@ fn the_waiting_view_and_the_transcript_talk_in_the_group() {
         .update(conversation::Msg::hold_start(0, t0), times::at(t0));
     g.conversation
         .update(conversation::Msg::hold_again(t0), times::at(t0));
-    transcript::update(
-        &mut g.threads,
+    support::transcript(
+        &mut g,
         transcript::Msg::Send {
             key: key.clone(),
             out: question("q"),
@@ -118,7 +118,7 @@ fn the_waiting_view_and_the_transcript_talk_in_the_group() {
         "{out:?}"
     );
     assert!(
-        g.threads
+        g.threads()
             .get(&key)
             .is_some_and(|t| t.busy.is_none() && t.dropped)
     );
@@ -457,11 +457,8 @@ fn the_group_lays_the_rows_that_the_view_asks_for() {
     // Wide chars: the count has fewer rows than the guess by bytes, so a round that lays the
     // window lets in items above it that the round did not lay.
     let text = "字".repeat(300);
-    (0..30).for_each(|_| {
-        g.threads
-            .entry_in_test("a")
-            .push(app::Item::Agent(text.clone()), now)
-    });
+    let items = (0..30).map(|_| app::Item::Agent(text.clone()));
+    support::items(&mut g, "a", items, times::at(now));
     g.update(
         Msg::Transcript(transcript::Msg::Budget {
             key: "a".into(),
@@ -911,12 +908,13 @@ fn the_group_tells_when_the_agent_can_take_a_job() {
         times::at(now),
     );
     assert!(g.takes_job() && g.idle() && !g.answers());
-    g.threads.entry_in_test(&app::session_key(0)).busy = Some(now);
+    support::busy(&mut g, &app::session_key(0), "q", times::at(now));
     assert!(
         g.takes_job() && !g.idle() && g.answers(),
         "the chat answers"
     );
-    g.threads.entry_in_test(&app::session_key(0)).busy = None;
+    let end = Msg::thread_turn_end(app::session_key(0), "end_turn".into(), false);
+    g.update(end, times::at(now));
     assert!(!g.answers());
     let job = RecapJob {
         rel: "a.md".into(),
@@ -955,7 +953,7 @@ fn the_group_tells_whether_the_agent_takes_the_recap_of_a_worktree() {
         Msg::Connection(connection::Msg::Link(ready)),
         times::at(now),
     );
-    g.threads.entry_in_test(&app::session_key(0)).busy = Some(now);
+    support::busy(&mut g, &app::session_key(0), "q", times::at(now));
     assert!(g.takes_worktree_recap(), "the chat answers: no matter");
     let job = RecapJob {
         rel: "a.md".into(),

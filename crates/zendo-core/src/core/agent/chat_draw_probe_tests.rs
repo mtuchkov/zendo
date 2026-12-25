@@ -1,9 +1,9 @@
 //! A probe of the work of the chat pane with a long transcript: 5,000 items, about 5 MB (BUDGET-1,
 //! VIEW-4, VIEW-6). The timing test is ignored; run it in release:
 //! `cargo test --release --lib thread_probe -- --ignored --nocapture`.
+use crate::core::agent::support;
 use crate::core::agent::transcript::Msg as TranscriptMsg;
 use crate::core::agent::transcript::laid::Work as LaidWork;
-use crate::core::agent::transcript::update as transcript_update;
 use crate::core::app::new::tests;
 use crate::core::app::new::tests::agent_in;
 use crate::core::app::{App, At, Focus, Item, Msg, Outgoing, ToolUse, chat, info, query, step};
@@ -109,8 +109,8 @@ pub(super) fn chat_app() -> (App, At) {
 pub(super) fn long_app(n: usize) -> (App, At) {
     let (mut app, at) = chat_app();
     let key = info::key(&app);
-    let th = agent_in(&mut app).threads.entry_in_test(&key);
-    (0..n.saturating_sub(2)).for_each(|i| th.push(item(i, at.instant), at.instant));
+    let items = (0..n.saturating_sub(2)).map(|i| item(i, at.instant));
+    support::items(agent_in(&mut app), &key, items, at);
     let q = agent::Question {
         field: "f".into(),
         text: "Which one?".into(),
@@ -118,11 +118,11 @@ pub(super) fn long_app(n: usize) -> (App, At) {
         many: false,
         other: None,
     };
-    th.push(
+    let last = [
         Item::Question(Box::new(app::Ask::new(1, vec![q]))),
-        at.instant,
-    );
-    th.push(Item::Agent(agent_text(n)), at.instant);
+        Item::Agent(agent_text(n)),
+    ];
+    support::items(agent_in(&mut app), &key, last, at);
     (app, at)
 }
 
@@ -196,10 +196,7 @@ fn long_message() -> (App, At, TestTerminal) {
     let (mut app, at) = long_app(100);
     let k = info::key(&app);
     let big: String = (0..60).map(agent_text).collect::<Vec<_>>().join("\n");
-    agent_in(&mut app)
-        .threads
-        .entry_in_test(&k)
-        .push(Item::Agent(big), at.instant);
+    support::items(agent_in(&mut app), &k, [Item::Agent(big)], at);
     let mut term = test_terminal(160, 48);
     step::update(&mut app, Msg::Tick, at);
     draw(&mut term, &app, at);
@@ -477,14 +474,8 @@ fn thread_probe_of_an_item_over_the_limit() {
             .map(|i| format!("let v{i} = f({i});\n"))
             .collect::<String>()
     );
-    agent_in(&mut app)
-        .threads
-        .entry_in_test(&k)
-        .push(Item::Agent(big), at.instant);
-    agent_in(&mut app)
-        .threads
-        .entry_in_test(&k)
-        .push(Item::Info("last".into()), at.instant);
+    let items = [Item::Agent(big), Item::Info("last".into())];
+    support::items(agent_in(&mut app), &k, items, at);
     let mut term = test_terminal(160, 48);
     key(&mut app, KeyCode::Char('x'), at);
     draw(&mut term, &app, at);
@@ -517,8 +508,8 @@ fn thread_probe_of_a_long_turn() {
         n: 0,
         fresh: false,
     };
-    transcript_update(
-        &mut agent_in(&mut app).threads,
+    support::transcript(
+        agent_in(&mut app),
         TranscriptMsg::Send {
             key: k.clone(),
             out,
@@ -526,17 +517,14 @@ fn thread_probe_of_a_long_turn() {
         },
         at,
     );
-    let th = agent_in(&mut app).threads.entry_in_test(&k);
-    (0..20_000).for_each(|i| {
-        th.push(
-            if i % 2 == 0 {
-                tools(i, at.instant)
-            } else {
-                Item::Agent(format!("a{i}"))
-            },
-            at.instant,
-        )
+    let items = (0..20_000).map(|i| {
+        if i % 2 == 0 {
+            tools(i, at.instant)
+        } else {
+            Item::Agent(format!("a{i}"))
+        }
     });
+    support::items(agent_in(&mut app), &k, items, at);
     let mut term = test_terminal(160, 48);
     step::update(&mut app, Msg::Tick, at);
     draw(&mut term, &app, at);

@@ -1,6 +1,7 @@
 //! The play buttons of the shell blocks in the transcript and the asks of the highlight of the code
 //! of the window of the chat (review of pass 4, F4): each through the frame or the step of the root.
 use super::probe::chat_app;
+use crate::core::agent::support;
 use crate::core::app::new::tests::agent_in;
 use crate::core::app::{App, At, Cmd, Commands, Item, Msg, Pointed, Target, Under, decor_ask};
 use crate::core::app::{info, step};
@@ -15,10 +16,8 @@ use zendo_test_support::testing::screen::test_terminal;
 fn with_messages(texts: impl IntoIterator<Item = String>) -> (App, At) {
     let (mut app, at) = chat_app();
     let key = info::key(&app);
-    let th = agent_in(&mut app).threads.entry_in_test(&key);
-    texts
-        .into_iter()
-        .for_each(|text| th.push(Item::Agent(text), at.instant));
+    let items = texts.into_iter().map(Item::Agent);
+    support::items(agent_in(&mut app), &key, items, at);
     step::update(&mut app, Msg::Tick, at);
     (app, at)
 }

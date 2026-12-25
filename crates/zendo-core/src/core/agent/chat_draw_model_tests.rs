@@ -6,10 +6,10 @@ use super::probe::{chat_app, long_app};
 use super::tests::{Op, assert_same, message, op, reference, reference_from};
 use super::{App, Focus, Item, Rect, Theme, thread_after};
 use crate::core::agent::TermNews;
+use crate::core::agent::support;
 use crate::core::agent::transcript::Msg;
 use crate::core::agent::transcript::Shown;
 use crate::core::agent::transcript::laid::{around, settles};
-use crate::core::agent::transcript::update;
 use crate::core::app::new::tests::{agent_in, state_in};
 use crate::core::app::query;
 use crate::core::app::{At, Outgoing, ToolUse, events, fit, info, mouse, selection, step};
@@ -74,8 +74,8 @@ fn settle_model(app: &mut App, key: &str, h: usize, rows: impl Fn(usize) -> Rang
     for _ in 0..settles(h) {
         let laid = query::agent(app).threads()[key].laid();
         let (moves, range) = (laid.moves(), rows(laid.rows()));
-        update(
-            &mut agent_in(app).threads,
+        support::transcript(
+            agent_in(app),
             Msg::Settle {
                 key: key.to_string(),
                 rows: range,
@@ -92,8 +92,8 @@ fn settle_model(app: &mut App, key: &str, h: usize, rows: impl Fn(usize) -> Rang
 /// full render of each item; `whole`: so are all rows, and their count.
 fn compare(app: &mut App, key: &str, (w, t): (usize, &Theme), now: At, whole: bool, what: &str) {
     const H: usize = 12;
-    update(
-        &mut agent_in(app).threads,
+    support::transcript(
+        agent_in(app),
         Msg::Fit {
             key: key.to_string(),
             width: w,
@@ -159,7 +159,7 @@ proptest! {
         for (n, op) in ops.iter().enumerate() {
             let len = query::agent(&app).threads().get(&k).map_or(0, |t| t.items.len());
             if let Some(msg) = message(op, &k, len) {
-                update(&mut agent_in(&mut app).threads, msg, now);
+                support::transcript(agent_in(&mut app), msg, now);
             }
             match *op {
                 Op::Later => now = At { instant: now.instant + Duration::from_millis(1700), ..now },
@@ -195,12 +195,8 @@ fn update_lays_the_window_of_the_chat_in_the_model() {
     let cost = |items: usize| {
         let (mut app, at) = long_app(items - 20);
         let k = info::key(&app);
-        (0..20).for_each(|i| {
-            agent_in(&mut app)
-                .threads
-                .entry_in_test(&k)
-                .push(Item::Agent(format!("A short answer {i}.")), at.instant)
-        });
+        let answers = (0..20).map(|i| Item::Agent(format!("A short answer {i}.")));
+        support::items(agent_in(&mut app), &k, answers, at);
         step::update(&mut app, app::Msg::Tick, at);
         let ((w, h), t) = (body(&app), *info::theme(&app));
         let th = &query::agent(&app).threads()[&k];
@@ -531,8 +527,8 @@ fn the_chips_of_a_question_are_where_the_screen_shows_them() {
 fn the_session_view_that_waits_shows_the_rows_of_its_items() {
     let (mut app, at) = chat_app();
     let k = info::key(&app);
-    let th = agent_in(&mut app).threads.entry_in_test(&k);
-    (0..40).for_each(|i| th.push(Item::User(format!("message {i}")), at.instant));
+    let items = (0..40).map(|i| Item::User(format!("message {i}")));
+    support::items(agent_in(&mut app), &k, items, at);
     step::update(&mut app, app::Msg::Tick, at);
     let start = core_agent::Msg::hold_start(query::state(&app).session, at.instant);
     step::run(&mut app, |a, c| events::agent_msg(a, c, start));
@@ -569,9 +565,10 @@ fn the_session_view_that_waits_shows_the_rows_of_its_items() {
 fn the_session_view_that_waits_shows_the_status_of_the_turn() {
     let (mut app, at) = chat_app();
     let k = info::key(&app);
-    let th = agent_in(&mut app).threads.entry_in_test(&k);
-    (0..5).for_each(|i| th.push(Item::User(format!("message {i}")), at.instant));
-    th.busy = Some(at.instant);
+    let items = (0..4).map(|i| Item::User(format!("message {i}")));
+    support::items(agent_in(&mut app), &k, items, at);
+    // The fifth message is the question of the turn that runs.
+    support::busy(agent_in(&mut app), &k, "message 4", at);
     step::update(&mut app, app::Msg::Tick, at);
     let start = core_agent::Msg::hold_start(query::state(&app).session, at.instant);
     step::run(&mut app, |a, c| events::agent_msg(a, c, start));
@@ -641,8 +638,7 @@ fn running_turn_app() -> (App, At, String) {
         .widths
         .insert(mouse::pane_key(Focus::Claude).expect("a key").into(), 90);
     let k = info::key(&app);
-    let th = agent_in(&mut app).threads.entry_in_test(&k);
-    th.push(Item::User("why?".into()), at.instant);
+    support::busy(agent_in(&mut app), &k, "why?", at);
     let read = ToolUse {
         kind: "read".into(),
         state: ToolState::Running,
@@ -652,16 +648,13 @@ fn running_turn_app() -> (App, At, String) {
         },
         ..Default::default()
     };
-    th.push(
-        Item::Tools {
-            uses: vec![read],
-            started: at.instant,
-            took: None,
-        },
-        at.instant,
-    );
-    th.busy = Some(at.instant);
-    th.queue.push(Outgoing {
+    let run = Item::Tools {
+        uses: vec![read],
+        started: at.instant,
+        took: None,
+    };
+    support::items(agent_in(&mut app), &k, [run], at);
+    let next = Outgoing {
         question: "next".into(),
         text: "next".into(),
         attach: Vec::new(),
@@ -670,7 +663,10 @@ fn running_turn_app() -> (App, At, String) {
         command: false,
         n: 2,
         fresh: false,
-    });
+    };
+    // The next question waits in the queue while the turn runs (CLAUDE-66).
+    let ask = core_agent::Msg::thread_ask(k.clone(), next);
+    drop(agent_in(&mut app).update(ask, at));
     let fact = Fact {
         state: session::State::Works,
         pid: Some(1),
@@ -771,10 +767,7 @@ fn a_draw_changes_nothing_with_a_running_turn() {
 fn a_copy_of_the_agent_line_has_the_name_of_its_key() {
     let (mut app, at) = chat_app();
     let k = info::key(&app);
-    agent_in(&mut app)
-        .threads
-        .entry_in_test(&k)
-        .push(Item::User("why?".into()), at.instant);
+    support::items(agent_in(&mut app), &k, [Item::User("why?".into())], at);
     let fact = Fact {
         state: session::State::Idle,
         pid: Some(1),
@@ -843,10 +836,8 @@ fn the_session_view_that_waits_colors_its_code() {
     let code: String = (0..20)
         .map(|i| format!("// the waiting comment {i}\n"))
         .collect();
-    agent_in(&mut app).threads.entry_in_test(&k).push(
-        Item::Agent(format!("Code:\n\n```rust\n{code}```")),
-        at.instant,
-    );
+    let code = Item::Agent(format!("Code:\n\n```rust\n{code}```"));
+    support::items(agent_in(&mut app), &k, [code], at);
     step::update(&mut app, app::Msg::Tick, at);
     let start = core_agent::Msg::hold_start(query::state(&app).session, at.instant);
     step::run(&mut app, |a, c| events::agent_msg(a, c, start));

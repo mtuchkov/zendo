@@ -280,3 +280,7 @@ impl Agent {
 #[cfg(test)]
 #[path = "mod_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "support_tests.rs"]
+mod support;
