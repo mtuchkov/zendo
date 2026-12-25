@@ -13,7 +13,8 @@ use crate::core::app::leaving_group;
 use crate::core::app::{App, Msg, query, step};
 use crate::core::screen::status;
 use crate::core::{app, docs};
-use crate::runtime::platform::{clock, writer};
+use crate::runtime::perform::keys;
+use crate::runtime::platform::clock;
 use std::path::PathBuf;
 use std::{iter, time as std_time};
 use tokio::time as tokio_time;
@@ -275,7 +276,7 @@ fn late_writes(
         late = drained(app, results);
     }
     late.iter()
-        .filter_map(|cmd| writer::write_path(cmd).cloned())
+        .filter_map(|cmd| keys::write_of(cmd).cloned())
         .collect()
 }
 

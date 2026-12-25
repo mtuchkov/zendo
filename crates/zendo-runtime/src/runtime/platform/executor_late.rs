@@ -5,7 +5,7 @@ use super::{Executor, send, unless_stopped};
 #[cfg(test)]
 use crate::core::app;
 use crate::core::app::Cmd;
-use crate::runtime::platform::writer;
+use crate::runtime::perform::keys;
 use std::path::PathBuf;
 use std::sync::{Arc, mpsc};
 #[cfg(test)]
@@ -37,7 +37,7 @@ impl Executor {
             if Instant::now() >= until {
                 return iter::once(command).chain(commands).collect();
             }
-            match writer::write_path(&command).cloned() {
+            match keys::write_of(&command).cloned() {
                 Some(path) => {
                     let _number = self.writer.expect(&path);
                     self.writer.push(command);

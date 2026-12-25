@@ -1,6 +1,9 @@
 //! The keys of the router for the platform, alone.
-use super::change_of;
-use crate::core::app::{Cmd, Own, SafeCmd};
+use super::{WRITES, change_of};
+use crate::core::app::{BaseHash, Cmd, Msg, Own, SafeCmd};
+use crate::core::docs;
+use crate::core::shared::{backup_io, writes_io};
+use std::path::Path;
 
 // WRITE-7, FAIL-7 (S76-2): the router names what the user loses when a command of the lane is not
 // done at the exit; a command that only gives an answer is dropped there, with no name.
@@ -26,4 +29,90 @@ fn the_router_names_what_a_command_of_the_lane_changes() {
         Some("the write of the undo history")
     );
     assert_eq!(change_of(&followed), Some("the write of a document"));
+}
+
+/// A write of `body` to `path` that the core built on the file with the text `base`; `queued`:
+/// built on the body of the write before it.
+fn write(path: &Path, body: &str, base: &str, queued: bool) -> Cmd {
+    Cmd::docs(writes_io::Cmd::Write {
+        path: path.to_path_buf(),
+        body: body.into(),
+        base: Some(BaseHash::of(base)),
+        queued,
+        new: false,
+    })
+}
+
+// WRITE-1, WRITE-29: the router gives the writer each write of a document and each command of a
+// backup, in the queue of its path; any other command does not go to the writer.
+#[test]
+fn the_router_gives_the_writer_the_writes_and_the_commands_of_a_backup() {
+    let path = Path::new("/keys/a.md");
+    let note = write(path, "one", "", false);
+    let backup = Cmd::docs(backup_io::Cmd::Look { path: path.into() });
+    let load = Cmd::LoadState {
+        root: "/keys".into(),
+    };
+    assert!((WRITES.goes)(&note) && (WRITES.goes)(&backup));
+    assert!(!(WRITES.goes)(&load));
+    assert_eq!((WRITES.queue)(&note), Some(&path.to_path_buf()));
+    assert_eq!((WRITES.queue)(&backup), Some(&path.to_path_buf()));
+    assert_eq!((WRITES.write)(&note), Some(&path.to_path_buf()));
+    assert_eq!((WRITES.write)(&backup), None, "a backup is no request");
+}
+
+// WRITE-2, WRITE-10 (S71-13): a request built on the body of the one that waits takes the base of
+// that one; a request built on a change from outside keeps its own base.
+#[test]
+fn a_replacing_write_takes_the_base_that_the_core_built_it_on() {
+    let path = Path::new("/keys/b.md");
+    let base_of = |command: Cmd| match command {
+        Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { base, body, .. })) => {
+            (base, body.to_string())
+        }
+        other => panic!("not a write: {other:?}"),
+    };
+    let queued = (WRITES.replace)(
+        write(path, "two", "one", false),
+        write(path, "three", "two", true),
+    );
+    assert_eq!(base_of(queued), (Some(BaseHash::of("one")), "three".into()));
+    let merged = (WRITES.replace)(
+        write(path, "two", "one", false),
+        write(path, "three", "outside", false),
+    );
+    assert_eq!(
+        base_of(merged),
+        (Some(BaseHash::of("outside")), "three".into())
+    );
+}
+
+// WRITE-26, COMMAND-7: a write that met a backup that waits, or that told no result, did not
+// write the file: the question that waits for it gets the failure.
+#[test]
+fn the_router_tells_the_writer_why_a_write_did_not_write_the_file() {
+    let path = Path::new("/keys/c.md");
+    let told = |news: writes_io::News| vec![Msg::docs(news)];
+    let written = told(writes_io::News::Written {
+        path: path.into(),
+        result: Ok("c".into()),
+    });
+    let refused = told(writes_io::News::Written {
+        path: path.into(),
+        result: Err("c.md: no room".into()),
+    });
+    let waits = told(writes_io::News::Waits { path: path.into() });
+    assert_eq!((WRITES.failure)(path, &written), None);
+    assert_eq!(
+        (WRITES.failure)(path, &refused).as_deref(),
+        Some("c.md: no room")
+    );
+    assert_eq!(
+        (WRITES.failure)(path, &waits).as_deref(),
+        Some("c.md: c.md~~ waits for a choice")
+    );
+    assert_eq!(
+        (WRITES.failure)(path, &[]).as_deref(),
+        Some("c.md: the file changed outside zendo")
+    );
 }

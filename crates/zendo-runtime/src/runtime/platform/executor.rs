@@ -2,7 +2,6 @@
 //! loop, and its result comes back as a message (ASYNC-1, ASYNC-5).
 use crate::core::shared::library_io;
 use crate::core::shared::tree_io;
-use crate::core::shared::writes_io;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -78,7 +77,11 @@ impl Executor {
         // A command that panics ends zendo in the hook of the panic, and no command is performed
         // from then on (FAIL-9).
         let does: Does = Arc::new(move |command| unless_stopped(stopped, perform, command, &cx));
-        let writer = Writer::start(Arc::clone(&does), super::sink::Sink::new(&results));
+        let writer = Writer::start(
+            Arc::clone(&does),
+            super::sink::Sink::new(&results),
+            keys::WRITES,
+        );
         let (to_writer, out, aborts) = (
             writer.clone(),
             results.clone(),
@@ -89,9 +92,7 @@ impl Executor {
         // command when the writes asked before it are done: a move, a read or a look for a link
         // sees the file as the writes left it (WRITE-1, FILES-13, JUMP-3).
         let work = move |command| match command {
-            note @ Cmd::Docs(docs::Cmd::Writes(_) | docs::Cmd::Conflicts(_)) => {
-                to_writer.push(note)
-            }
+            note if (keys::WRITES.goes)(&note) => to_writer.push(note),
             other => {
                 to_writer.settle(None);
                 send(
@@ -186,23 +187,23 @@ impl Executor {
         });
     }
 
-    /// A write of a document gets its number; a command for the agent goes, or waits for the
-    /// last writes of the notes that its question reads (COMMAND-7).
+    /// A write of a document gets its number, by the path that the router gives; a command for
+    /// the agent goes, or waits for the last writes of the notes that its question reads
+    /// (COMMAND-7).
     fn gated(&self, command: Cmd) -> Option<Cmd> {
         self.release();
-        match &command {
-            Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, .. })) => {
-                self.writer.expect(path);
-            }
-            Cmd::Agent(ask) if ask.to_agent().is_some() => {
-                let releases = self
-                    .gate
-                    .borrow_mut()
-                    .hold(command, &self.writer, self.wake());
-                self.apply(releases);
-                return None;
-            }
-            _ => {}
+        if let Some(path) = keys::write_of(&command) {
+            self.writer.expect(path);
+        }
+        if let Cmd::Agent(ask) = &command
+            && ask.to_agent().is_some()
+        {
+            let releases = self
+                .gate
+                .borrow_mut()
+                .hold(command, &self.writer, self.wake());
+            self.apply(releases);
+            return None;
         }
         Some(command)
     }

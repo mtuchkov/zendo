@@ -3620,6 +3620,7 @@ digraph app {
   }
   subgraph "cluster_runtime::platform::writer" {
     label="runtime::platform::writer";
+    "runtime::platform::writer::Keys" [label="Keys"];
     "runtime::platform::writer::Queue" [label="Queue"];
     "runtime::platform::writer::fn" [label="fn", shape=note];
     "runtime::platform::writer::Shared" [label="Shared"];
@@ -13628,6 +13629,7 @@ digraph app {
   "runtime::driver::Driver" -> "runtime::perform::Context" [label="reads"];
   "runtime::driver::Driver" -> "runtime::perform::Context" [label="uses"];
   "runtime::driver::Driver" -> "runtime::perform::fn" [label="uses"];
+  "runtime::driver::Driver" -> "runtime::perform::keys::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::platform::clock::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::platform::disk_look::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::platform::fn" [label="uses"];
@@ -13638,7 +13640,6 @@ digraph app {
   "runtime::driver::Driver" -> "runtime::platform::sources_polled::BoardEye" [label="reads"];
   "runtime::driver::Driver" -> "runtime::platform::syntax_load::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::platform::terminal::fn" [label="uses"];
-  "runtime::driver::Driver" -> "runtime::platform::writer::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::screen::pointer::Mouse" [label="reads"];
   "runtime::driver::Driver" -> "runtime::services::Services" [label="has"];
   "runtime::driver::Driver" -> "runtime::services::Services" [label="reads"];
@@ -13887,11 +13888,17 @@ digraph app {
   "runtime::perform::keys::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::perform::keys::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "runtime::perform::keys::fn" -> "core::app::cmd::Own" [label="uses"];
+  "runtime::perform::keys::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::perform::keys::fn" -> "core::docs::cmd::Cmd" [label="uses"];
+  "runtime::perform::keys::fn" -> "core::docs::msg::News" [label="uses"];
   "runtime::perform::keys::fn" -> "core::screen::rekey::msg::Cmd" [label="uses"];
   "runtime::perform::keys::fn" -> "core::shared::agent::chat_files::ChatAsk" [label="uses"];
+  "runtime::perform::keys::fn" -> "core::shared::backup_io::Cmd" [label="reads"];
   "runtime::perform::keys::fn" -> "core::shared::library_io::Cmd" [label="uses"];
   "runtime::perform::keys::fn" -> "core::shared::tree_io::Cmd" [label="uses"];
+  "runtime::perform::keys::fn" -> "core::shared::writes_io::Cmd" [label="uses"];
+  "runtime::perform::keys::fn" -> "core::shared::writes_io::News" [label="uses"];
+  "runtime::perform::keys::fn" -> "runtime::platform::writer::Keys" [label="uses"];
   "runtime::platform::abort::Aborts" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::platform::abort::Aborts" -> "core::app::task::Task" [label="has"];
   "runtime::platform::abort::Aborts" -> "core::app::task::Task" [label="uses"];
@@ -13940,7 +13947,6 @@ digraph app {
   "runtime::platform::executor::Executor" -> "core::shared::agent::Event" [label="uses"];
   "runtime::platform::executor::Executor" -> "core::shared::library_io::Cmd" [label="uses"];
   "runtime::platform::executor::Executor" -> "core::shared::tree_io::Cmd" [label="uses"];
-  "runtime::platform::executor::Executor" -> "core::shared::writes_io::Cmd" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::agent::agent_gate::Release" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::agent::agent_gate::AgentGate" [label="has"];
   "runtime::platform::executor::Executor" -> "runtime::perform::Context" [label="has"];
@@ -13965,7 +13971,6 @@ digraph app {
   "runtime::platform::executor::Executor" -> "runtime::platform::sink::Sink" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::platform::sources::Sources" [label="has"];
   "runtime::platform::executor::Executor" -> "runtime::platform::sources::Sources" [label="uses"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::writer::fn" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::platform::writer::Writer" [label="has"];
   "runtime::platform::executor::Executor" -> "runtime::platform::writer::Writer" [label="reads"];
   "runtime::platform::executor::Executor" -> "runtime::platform::writer::Writer" [label="uses"];
@@ -13987,13 +13992,13 @@ digraph app {
   "runtime::platform::exit::fn" -> "core::docs::cmd::Cmd" [label="uses"];
   "runtime::platform::exit::fn" -> "core::screen::status::Msg" [label="uses"];
   "runtime::platform::exit::fn" -> "core::shared::file_op::FileOp" [label="uses"];
+  "runtime::platform::exit::fn" -> "runtime::perform::keys::fn" [label="uses"];
   "runtime::platform::exit::fn" -> "runtime::platform::clock::fn" [label="uses"];
   "runtime::platform::exit::fn" -> "runtime::platform::executor::fn" [label="uses"];
   "runtime::platform::exit::fn" -> "runtime::platform::executor::Executor" [label="uses"];
   "runtime::platform::exit::fn" -> "runtime::platform::exit::Left" [label="uses"];
   "runtime::platform::exit::fn" -> "runtime::platform::exit::Exit" [label="uses"];
   "runtime::platform::exit::fn" -> "runtime::platform::exit_words::fn" [label="uses"];
-  "runtime::platform::exit::fn" -> "runtime::platform::writer::fn" [label="uses"];
   "runtime::platform::exit_words::fn" -> "core::app::App" [label="uses"];
   "runtime::platform::exit_words::fn" -> "core::app::query::fn" [label="uses"];
   "runtime::platform::folder_watch::fn" -> "atomic::in_place::fn" [label="uses"];
@@ -14046,12 +14051,12 @@ digraph app {
   "runtime::platform::lane::Shared" -> "runtime::platform::lane::State" [label="uses"];
   "runtime::platform::lane::Lane" -> "core::app::cmd::Cmd" [label="has"];
   "runtime::platform::lane::Lane" -> "core::app::cmd::Cmd" [label="uses"];
+  "runtime::platform::lane::Lane" -> "runtime::perform::keys::fn" [label="uses"];
   "runtime::platform::lane::Lane" -> "runtime::platform::lane::fn" [label="uses"];
   "runtime::platform::lane::Lane" -> "runtime::platform::lane::State" [label="uses"];
   "runtime::platform::lane::Lane" -> "runtime::platform::lane::Shared" [label="has"];
   "runtime::platform::lane::Lane" -> "runtime::platform::lane::Shared" [label="reads"];
   "runtime::platform::lane::Lane" -> "runtime::platform::lane::Shared" [label="uses"];
-  "runtime::platform::lane::Lane" -> "runtime::platform::writer::fn" [label="uses"];
   "runtime::platform::line_scan::fn" -> "text::windows::index::LineIndex" [label="uses"];
   "runtime::platform::fn" -> "core::app::new::Machine" [label="uses"];
   "runtime::platform::fn" -> "text::editor::date::DateFormat" [label="uses"];
@@ -14382,14 +14387,9 @@ digraph app {
   "runtime::platform::write_locked::fn" -> "atomic::in_place::Step" [label="uses"];
   "runtime::platform::write_locked::fn" -> "atomic::lock::fn" [label="uses"];
   "runtime::platform::write_locked::fn" -> "runtime::platform::write_locked::Over" [label="uses"];
+  "runtime::platform::writer::Keys" -> "core::app::cmd::Cmd" [label="has"];
+  "runtime::platform::writer::Keys" -> "core::app::msg::Msg" [label="has"];
   "runtime::platform::writer::Queue" -> "core::app::cmd::Cmd" [label="has"];
-  "runtime::platform::writer::fn" -> "core::app::cmd::Cmd" [label="uses"];
-  "runtime::platform::writer::fn" -> "core::app::msg::Msg" [label="uses"];
-  "runtime::platform::writer::fn" -> "core::docs::cmd::Cmd" [label="uses"];
-  "runtime::platform::writer::fn" -> "core::docs::msg::News" [label="uses"];
-  "runtime::platform::writer::fn" -> "core::shared::backup_io::Cmd" [label="reads"];
-  "runtime::platform::writer::fn" -> "core::shared::writes_io::Cmd" [label="uses"];
-  "runtime::platform::writer::fn" -> "core::shared::writes_io::News" [label="uses"];
   "runtime::platform::writer::Shared" -> "core::app::cmd::Cmd" [label="has"];
   "runtime::platform::writer::Shared" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::platform::writer::Shared" -> "core::app::msg::Msg" [label="has"];
@@ -14398,6 +14398,8 @@ digraph app {
   "runtime::platform::writer::Shared" -> "core::shared::writes_io::News" [label="uses"];
   "runtime::platform::writer::Shared" -> "runtime::platform::sink::Sink" [label="has"];
   "runtime::platform::writer::Shared" -> "runtime::platform::sink::Sink" [label="reads"];
+  "runtime::platform::writer::Shared" -> "runtime::platform::writer::Keys" [label="has"];
+  "runtime::platform::writer::Shared" -> "runtime::platform::writer::Keys" [label="reads"];
   "runtime::platform::writer::Shared" -> "runtime::platform::writer::Queue" [label="has"];
   "runtime::platform::writer::Shared" -> "runtime::platform::writer::Queue" [label="uses"];
   "runtime::platform::writer::Shared" -> "runtime::platform::writer::fn" [label="uses"];
@@ -14405,7 +14407,8 @@ digraph app {
   "runtime::platform::writer::Writer" -> "core::app::msg::Msg" [label="uses"];
   "runtime::platform::writer::Writer" -> "core::shared::writes_io::News" [label="uses"];
   "runtime::platform::writer::Writer" -> "runtime::platform::sink::Sink" [label="uses"];
-  "runtime::platform::writer::Writer" -> "runtime::platform::writer::fn" [label="uses"];
+  "runtime::platform::writer::Writer" -> "runtime::platform::writer::Keys" [label="reads"];
+  "runtime::platform::writer::Writer" -> "runtime::platform::writer::Keys" [label="uses"];
   "runtime::platform::writer::Writer" -> "runtime::platform::writer::Shared" [label="has"];
   "runtime::platform::writer::Writer" -> "runtime::platform::writer::Shared" [label="reads"];
   "runtime::platform::writer::Writer" -> "runtime::platform::writer::Shared" [label="uses"];
