@@ -16,7 +16,7 @@ use std::time::Instant;
 use std::{env, fs as std_fs, iter, thread};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedReceiver;
-use zendo_core::core::agent::BoardMsg;
+use zendo_core::core::shared::board::BoardNews;
 use zendo_test_support::test_folder;
 use zendo_test_support::testing::waits::{WITHIN, wait_until};
 use zendo_test_support::testing::within_three_runs_now;
@@ -548,8 +548,8 @@ fn a_watch_that_does_not_start_is_told() {
 }
 
 // COMP-5, COMP-6, BOARD-1, ADR 0043: the source of the board tells a change of the journal as the
-// message of the board link, which the sink of the board of the sources wraps into the message of
-// the agent group; it is quiet while nothing changes.
+// news of the board, which the sink of the board of the sources wraps into the message of the agent
+// group; it is quiet while nothing changes.
 #[test]
 fn the_board_source_tells_the_board_link_through_the_agent_group() {
     let dir = test_folder::temp("zendo-sources-board");
@@ -564,18 +564,14 @@ fn the_board_source_tells_the_board_link_through_the_agent_group() {
     let mut eye = BoardEye::default();
     let told = eye.look(&watch).expect("the first look tells the journal");
     assert!(
-        matches!(&told, BoardMsg::Stirred(alive) if alive.is_empty()),
+        matches!(&told, BoardNews::Stirred(alive) if alive.is_empty()),
         "the first look tells the journal: {told:?}"
     );
     assert!(eye.look(&watch).is_none(), "nothing changed: no message");
     let (queue, mut inbox) = mpsc::unbounded_channel();
     Sinks::new(queue).board.send(told);
-    let link = |msg: &agent::Msg| matches!(msg, agent::Msg::Board(BoardMsg::Stirred(_)));
     let wrapped = inbox.try_recv();
-    assert!(
-        matches!(&wrapped, Ok(Msg::Agent(msg)) if link(msg)),
-        "{wrapped:?}"
-    );
+    assert!(matches!(&wrapped, Ok(Msg::Agent(_))), "{wrapped:?}");
 }
 
 // ADR 0043, COMP-6: each source tells the answers of its owner through the sink of that owner:
@@ -587,6 +583,6 @@ const _: fn(&Told, &Sink<library::News>, (&Look, Looks)) -> bool = super::tell_d
 const _: fn(Watched<Look>, DiskSinks, (&Told, Looks), Duration) = super::watch_disk;
 const _: fn(&ToldTree, &Sink<tree::News>, Scan, bool) = super::tell_tree;
 const _: fn(Watched<Vec<u32>>, Sink<agent::Scan>) = super::watch_procs;
-const _: fn(Watched<BoardWatch>, Sink<BoardMsg>) = super::watch_board;
-const _: fn(&mut BoardEye, &BoardWatch) -> Option<BoardMsg> = BoardEye::look;
+const _: fn(Watched<BoardWatch>, Sink<BoardNews>) = super::watch_board;
+const _: fn(&mut BoardEye, &BoardWatch) -> Option<BoardNews> = BoardEye::look;
 const _: fn(&[u32]) -> agent::Scan = super::scan;

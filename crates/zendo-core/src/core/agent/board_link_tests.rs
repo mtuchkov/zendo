@@ -1,7 +1,7 @@
 //! The board alone (COMP-4).
 use super::{BOARD_REQUEST, BoardAsk, BoardLink, Cmd, Event, Msg, Out, PathBuf, SESSIONS, Session};
 use crate::core::shared::board;
-use crate::core::shared::board::FUSE;
+use crate::core::shared::board::{BoardNews, FUSE};
 use crate::text::session_ids as ids;
 
 /// The commands among the outs of a step of the board.
@@ -20,10 +20,10 @@ fn commands(out: &[Out]) -> Vec<&Cmd> {
 /// Each command of `out` answered with no news: the board waits for none of them.
 fn answer(b: &mut BoardLink, out: &[Out]) {
     commands(out).into_iter().for_each(|c| {
-        drop(b.update(Msg::Done {
+        drop(b.update(Msg::News(BoardNews::Done {
             ticket: c.ticket,
             won: Vec::new(),
-        }))
+        })))
     });
 }
 
@@ -34,7 +34,7 @@ fn tick_with(b: &mut BoardLink, sessions: Vec<Session>, offline: bool) -> Vec<Ou
 
 /// The command of the stirred journal: a change that the source told, then a tick.
 fn poll(b: &mut BoardLink) -> Vec<Out> {
-    b.update(Msg::Stirred(Vec::new()));
+    b.update(Msg::News(BoardNews::Stirred(Vec::new())));
     tick_with(b, Vec::new(), false)
 }
 
@@ -137,10 +137,10 @@ fn requests(out: &[Out]) -> Vec<u64> {
 fn question_and_task() -> BoardLink {
     let mut b = BoardLink::open("/board", "r".into());
     let question = line(1, msg("q", 1, Some("session:2"), board::Kind::Question));
-    b.update(Msg::Events(vec![
+    b.update(Msg::News(BoardNews::Events(vec![
         question,
         line(2, msg("t", 1, None, board::Kind::Task)),
-    ]));
+    ])));
     b
 }
 
@@ -158,10 +158,10 @@ fn the_board_decides_its_deliveries() {
         tick(&mut b).is_empty(),
         "the board waits for the answer of its claim"
     );
-    b.update(Msg::Done {
+    b.update(Msg::News(BoardNews::Done {
         ticket: claim.ticket,
         won: Vec::new(),
-    });
+    }));
     let again = tick(&mut b);
     assert!(requests(&again).is_empty(), "the task asks once");
     answer(&mut b, &again);
@@ -201,10 +201,10 @@ fn the_fuse_holds_the_deliveries() {
 #[test]
 fn an_ask_gives_its_command_at_once() {
     let mut b = BoardLink::open("/board", "r".into());
-    b.update(Msg::Events(vec![line(
+    b.update(Msg::News(BoardNews::Events(vec![line(
         1,
         msg("t", 1, None, board::Kind::Task),
-    )]));
+    )])));
     let request = tick_with(&mut b, ready(), false).iter().find_map(|o| {
         if let Out::Ask { request, .. } = o {
             Some(*request)
@@ -263,28 +263,28 @@ fn an_ask_gives_its_command_at_once() {
 #[test]
 fn the_events_fold_in_order() {
     let mut b = BoardLink::open("/board", "r".into());
-    b.update(Msg::Events(vec![line(
+    b.update(Msg::News(BoardNews::Events(vec![line(
         1,
         msg("a", 1, Some("session:2"), board::Kind::Question),
-    )]));
+    )])));
     let out = tick_with(&mut b, ready(), false);
     let claim = commands(&out)
         .first()
         .map(|c| c.ticket)
         .expect("the claim of a");
-    b.update(Msg::Events(vec![line(
+    b.update(Msg::News(BoardNews::Events(vec![line(
         2,
         msg("b", 1, Some("session:3"), board::Kind::Question),
-    )]));
-    b.update(Msg::Events(vec![line(
+    )])));
+    b.update(Msg::News(BoardNews::Events(vec![line(
         3,
         msg("c", 1, Some("session:4"), board::Kind::Question),
-    )]));
+    )])));
     assert_eq!(ids(&b), ["a", "b", "c"]);
-    let won = b.update(Msg::Done {
+    let won = b.update(Msg::News(BoardNews::Done {
         ticket: claim,
         won: vec![(2, vec!["a".into()])],
-    });
+    }));
     assert!(
         matches!(&won[..], [Out::Won { session: 2, msgs }] if msgs.iter().map(|m| m.id.as_str()).eq(["a"])),
         "{won:?}"
@@ -298,16 +298,16 @@ fn the_events_fold_in_order() {
 fn the_restart_folds_from_the_start() {
     let mut b = BoardLink::open("/board", "r".into());
     let a = || line(1, msg("a", 1, Some("session:2"), board::Kind::Question));
-    b.update(Msg::Events(vec![
+    b.update(Msg::News(BoardNews::Events(vec![
         a(),
         line(2, msg("b", 1, Some("session:3"), board::Kind::Question)),
-    ]));
-    b.update(Msg::Restart(vec![a()]));
+    ])));
+    b.update(Msg::News(BoardNews::Restart(vec![a()])));
     assert_eq!(ids(&b), ["a"], "the state of the new file alone");
-    b.update(Msg::Events(vec![line(
+    b.update(Msg::News(BoardNews::Events(vec![line(
         3,
         msg("c", 1, Some("session:4"), board::Kind::Question),
-    )]));
+    )])));
     assert_eq!(ids(&b), ["a", "c"]);
 }
 
@@ -317,15 +317,15 @@ fn the_restart_folds_from_the_start() {
 #[test]
 fn a_late_answer_of_an_old_ticket_is_dropped() {
     let mut b = BoardLink::open("/board", "r".into());
-    b.update(Msg::Events(vec![line(
+    b.update(Msg::News(BoardNews::Events(vec![line(
         1,
         msg("a", 1, Some("session:2"), board::Kind::Question),
-    )]));
+    )])));
     assert!(
-        b.update(Msg::Done {
+        b.update(Msg::News(BoardNews::Done {
             ticket: 99,
             won: vec![(2, vec!["a".into()])]
-        })
+        }))
         .is_empty(),
         "no ask has the ticket 99"
     );
@@ -335,15 +335,15 @@ fn a_late_answer_of_an_old_ticket_is_dropped() {
         tick_with(&mut b, ready(), false).is_empty(),
         "the board waits for the answer of its poll"
     );
-    b.update(Msg::Done {
+    b.update(Msg::News(BoardNews::Done {
         ticket,
         won: Vec::new(),
-    });
+    }));
     assert!(
-        b.update(Msg::Done {
+        b.update(Msg::News(BoardNews::Done {
             ticket,
             won: vec![(2, vec!["a".into()])]
-        })
+        }))
         .is_empty(),
         "a second answer of the ticket"
     );
@@ -367,10 +367,10 @@ fn the_read_of_the_posts_marks_none_and_the_question_marks_them() {
         pid: None,
         start: None,
     };
-    b.update(Msg::Events(vec![board::Line {
+    b.update(Msg::News(BoardNews::Events(vec![board::Line {
         at: 1,
         ev: Event::Post(post),
-    }]));
+    }])));
     let read = b.unseen_posts(1, 2);
     assert!(read.contains("port:5220"), "{read}");
     assert_eq!(b.unseen_posts(1, 2), read, "a read marks nothing");
@@ -391,7 +391,7 @@ fn the_fuse_marks_the_sessions_whose_deliveries_it_holds() {
     let mut b = question_and_task();
     let fork = ids::fork(0, 0);
     let to_fork = msg("f", 1, Some(&ids::inbox(fork)), board::Kind::Question);
-    b.update(Msg::Events(vec![line(3, to_fork)]));
+    b.update(Msg::News(BoardNews::Events(vec![line(3, to_fork)])));
     let mut sessions = ready();
     sessions.push(Session {
         id: fork,

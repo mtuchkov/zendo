@@ -2,6 +2,7 @@
 //! (COMP-5).
 use crate::core::agent::conversation;
 use crate::core::shared::agent::{Cmd as AgentCmd, Launch};
+use crate::core::shared::board::BoardNews;
 use crate::core::times;
 use std::path::{Path, PathBuf};
 
@@ -21,8 +22,8 @@ use zendo_test_support::testing;
 #[test]
 fn the_answers_of_each_child_become_the_message_of_the_group() {
     assert!(matches!(
-        Msg::from(board_link::Msg::Stirred(vec!["a".to_string()])),
-        Msg::Board(board_link::Msg::Stirred(alive)) if alive == ["a"]
+        Msg::from(BoardNews::Stirred(vec!["a".to_string()])),
+        Msg::Board(board_link::Msg::News(BoardNews::Stirred(alive))) if alive == ["a"]
     ));
     assert!(matches!(
         Msg::from(side_chats::Told::Failed { ticket: 2 }),

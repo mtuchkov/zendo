@@ -12,10 +12,10 @@ use std::{env, fs, process, thread};
 use tokio::time;
 use zendo::board::Journal;
 use zendo::board::tools::{Ctx, call};
-use zendo::core::agent::BoardMsg;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Item, new};
 use zendo::core::docs::editor;
+use zendo::core::shared::board::BoardNews;
 use zendo::core::shared::board::Cmd as BoardCmd;
 use zendo::core::shared::board::{self as shared_board, FUSE, How};
 use zendo::core::shared::session;
@@ -720,7 +720,7 @@ async fn a_post_survives_a_restart() {
             query::agent(x[0]).board_posts().len() == 2 && has_beat(&dir)
         })
         .await;
-        a.agent_msg(agent::Msg::Board(BoardMsg::Quit));
+        a.agent_msg(agent::Msg::board_quit());
         assert!(
             !has_beat(&dir),
             "the quit removes the heartbeat of this process"
@@ -807,9 +807,9 @@ fn board_commands(cmds: &[app::Cmd]) -> Vec<&BoardCmd> {
         .collect()
 }
 
-/// One step of the root with the message `msg` of the board link, and the step of the timer after
+/// One step of the root with the news `msg` of the board, and the step of the timer after
 /// it, which runs the steps that follow the state.
-fn board_step(core: &mut app::App, msg: BoardMsg) -> Vec<app::Cmd> {
+fn board_step(core: &mut app::App, msg: BoardNews) -> Vec<app::Cmd> {
     use zendo::core::app::{Msg, step::update};
     let mut cmds = update(core, Msg::agent(msg), clock::now());
     cmds.extend(update(core, Msg::Tick, clock::now()));
@@ -822,7 +822,6 @@ fn board_step(core: &mut app::App, msg: BoardMsg) -> Vec<app::Cmd> {
 // link is in the tree, and the model keeps no place in the journal: the journal worker does.
 #[test]
 fn the_board_hears_and_asks_through_the_agent_group() {
-    use zendo::core::agent::BoardMsg as Link;
     use zendo::core::app::Machine;
     use zendo::core::shared::board::BoardAsk;
     let machine = Machine {
@@ -837,24 +836,24 @@ fn the_board_hears_and_asks_through_the_agent_group() {
         runtime::platform::app_identity(),
         false,
     );
-    let cmds = board_step(&mut core, Link::Stirred(Vec::new()));
+    let cmds = board_step(&mut core, BoardNews::Stirred(Vec::new()));
     let ticket = match board_commands(&cmds)[..] {
         [b] if matches!(b.ask, BoardAsk::Poll) => b.ticket,
         _ => panic!("a change of the journal asks for its news: {cmds:?}"),
     };
-    let cmds = board_step(&mut core, Link::Stirred(Vec::new()));
+    let cmds = board_step(&mut core, BoardNews::Stirred(Vec::new()));
     assert!(
         board_commands(&cmds).is_empty(),
         "the board waits for the answer of its poll: {cmds:?}"
     );
-    let cmds = board_step(&mut core, Link::Events(Vec::new()));
+    let cmds = board_step(&mut core, BoardNews::Events(Vec::new()));
     assert!(
         board_commands(&cmds).is_empty(),
         "the lines alone end no wait: {cmds:?}"
     );
     let cmds = board_step(
         &mut core,
-        Link::Done {
+        BoardNews::Done {
             ticket,
             won: Vec::new(),
         },

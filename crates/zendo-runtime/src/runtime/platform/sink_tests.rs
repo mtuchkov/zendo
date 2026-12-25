@@ -12,7 +12,7 @@ use crate::core::screen::{copies, pointer, status};
 use crate::core::shared::agent::Event;
 use std::path::PathBuf;
 use tokio::sync::mpsc::{self, UnboundedSender};
-use zendo_core::core::agent::BoardMsg;
+use zendo_core::core::shared::board::BoardNews;
 use zendo_core::core::shared::session::TermNews;
 
 // ADR 0043, COMP-6: a sink takes the answer of its owner only and wraps it once into the message
@@ -102,7 +102,7 @@ fn each_answer_goes_to_the_variant_of_its_owner() {
 type Queue<'a> = &'a UnboundedSender<Msg>;
 const _: fn(Queue) -> Sink<library::News> = Sink::new;
 const _: fn(Queue) -> Sink<tree::News> = Sink::new;
-const _: fn(Queue) -> Sink<BoardMsg> = Sink::new;
+const _: fn(Queue) -> Sink<BoardNews> = Sink::new;
 const _: fn(Queue) -> Sink<codenav::News> = Sink::new;
 const _: fn(Queue) -> Sink<Event> = Sink::new;
 const _: fn(Queue) -> Sink<TermNews> = Sink::new;

@@ -5,13 +5,11 @@ use std::sync::mpsc;
 use super::{Cursor, JournalWorker};
 use crate::board;
 use crate::board::Journal;
-use crate::core::agent;
-use crate::core::app::Msg;
 use crate::core::shared::board::{self as shared_board, Event, Kind, Line};
 use crate::runtime::platform::sink::Sink;
 use std::time::Instant;
 use std::{fs, mem, process};
-use zendo_core::core::agent::BoardMsg as Link;
+use zendo_core::core::shared::board::BoardNews;
 use zendo_core::core::shared::board::{BoardAsk, Cmd as Ask};
 use zendo_test_support::test_folder;
 use zendo_test_support::testing::waits::WITHIN;
@@ -36,37 +34,29 @@ fn journal(name: &str) -> PathBuf {
     dir
 }
 
-/// A worker that does each ask with `does`, and the messages that it sends: the messages of the
-/// board link in the message of the root, as their sink wraps them.
-fn worker(does: super::super::perform_board::Does) -> (JournalWorker, mpsc::Receiver<Msg>) {
-    let (sink, messages) = mpsc::channel();
-    let tell = move |link: Link| drop(sink.send(Msg::agent(link)));
-    (
-        JournalWorker::start_with(tell, Cursor::with(does)),
-        messages,
-    )
+/// A worker that does each ask with `does`, and the news that it tells, which the sink of the
+/// board gives to the agent group (`sink_tests`).
+fn worker(does: super::super::perform_board::Does) -> (JournalWorker, mpsc::Receiver<BoardNews>) {
+    let (sink, news) = mpsc::channel();
+    let tell = move |told: BoardNews| drop(sink.send(told));
+    (JournalWorker::start_with(tell, Cursor::with(does)), news)
 }
 
-/// The next message of the worker as the message of the board link.
-fn next(messages: &mpsc::Receiver<Msg>, what: &str) -> Option<Link> {
-    match messages
-        .recv_timeout(WITHIN)
-        .unwrap_or_else(|_| panic!("not within {WITHIN:?}: {what}"))
-    {
-        Msg::Agent(agent::Msg::Board(link)) => Some(link),
-        other => panic!("not a message of the board: {other:?}"),
-    }
+/// The next news of the worker.
+fn next(news: &mpsc::Receiver<BoardNews>, what: &str) -> Option<BoardNews> {
+    let told = news.recv_timeout(WITHIN);
+    Some(told.unwrap_or_else(|_| panic!("not within {WITHIN:?}: {what}")))
 }
 
 /// The messages of the worker up to the answer of the ask `ticket`.
-fn until(messages: &mpsc::Receiver<Msg>, ticket: u64) -> Vec<Option<Link>> {
+fn until(messages: &mpsc::Receiver<BoardNews>, ticket: u64) -> Vec<Option<BoardNews>> {
     let mut got = Vec::new();
     loop {
         let link = next(
             messages,
             &format!("the answer of the ask {ticket}, after {got:?}"),
         );
-        let end = matches!(&link, Some(Link::Done { ticket: t, .. }) if *t == ticket);
+        let end = matches!(&link, Some(BoardNews::Done { ticket: t, .. }) if *t == ticket);
         got.push(link);
         if end {
             return got;
@@ -99,9 +89,9 @@ fn question(id: &str) -> Event {
 }
 
 /// The ids of the messages in the lines of news of the journal, in their order.
-fn ids(news: &[Option<Link>]) -> Vec<String> {
+fn ids(news: &[Option<BoardNews>]) -> Vec<String> {
     let lines = news.iter().flat_map(|link| match link {
-        Some(Link::Events(lines) | Link::Restart(lines)) => lines.as_slice(),
+        Some(BoardNews::Events(lines) | BoardNews::Restart(lines)) => lines.as_slice(),
         _ => &[],
     });
     lines
@@ -116,10 +106,10 @@ fn ids(news: &[Option<Link>]) -> Vec<String> {
 }
 
 /// The tickets of the answers, in their order.
-fn tickets(news: &[Option<Link>]) -> Vec<u64> {
+fn tickets(news: &[Option<BoardNews>]) -> Vec<u64> {
     news.iter()
         .filter_map(|link| {
-            if let Some(Link::Done { ticket, .. }) = link {
+            if let Some(BoardNews::Done { ticket, .. }) = link {
                 Some(*ticket)
             } else {
                 None
@@ -180,7 +170,7 @@ fn the_asks_that_come_while_a_batch_runs_go_in_one_batch() {
     go.send(()).unwrap();
     let news = until(&messages, 3);
     assert!(
-        matches!(&news[..], [Some(Link::Restart(first)), Some(Link::Done { ticket: 1, .. }), Some(Link::Events(lines)), Some(Link::Done { ticket: 2, .. }), Some(Link::Done { ticket: 3, .. })] if first.len() == 1 && lines.len() == 2),
+        matches!(&news[..], [Some(BoardNews::Restart(first)), Some(BoardNews::Done { ticket: 1, .. }), Some(BoardNews::Events(lines)), Some(BoardNews::Done { ticket: 2, .. }), Some(BoardNews::Done { ticket: 3, .. })] if first.len() == 1 && lines.len() == 2),
         "{news:?}"
     );
     assert_eq!(ids(&news), ["x", "y"]);
@@ -201,7 +191,10 @@ fn a_compaction_gives_one_restart_and_no_event_twice() {
     assert!(
         matches!(
             &news[..],
-            [Some(Link::Restart(_)), Some(Link::Done { ticket: 2, .. })]
+            [
+                Some(BoardNews::Restart(_)),
+                Some(BoardNews::Done { ticket: 2, .. })
+            ]
         ),
         "one restart: {news:?}"
     );
@@ -209,7 +202,7 @@ fn a_compaction_gives_one_restart_and_no_event_twice() {
     worker.ask(ask(&dir, 3, BoardAsk::Poll));
     let news = until(&messages, 3);
     assert!(
-        matches!(&news[..], [Some(Link::Done { ticket: 3, .. })]),
+        matches!(&news[..], [Some(BoardNews::Done { ticket: 3, .. })]),
         "nothing comes twice: {news:?}"
     );
 }
@@ -240,4 +233,4 @@ fn the_exit_does_the_asks_that_wait() {
 
 // ADR 0043, COMP-6: the worker of the program tells the messages of the board link through their
 // sink.
-const _: fn(Sink<Link>) -> JournalWorker = JournalWorker::start;
+const _: fn(Sink<BoardNews>) -> JournalWorker = JournalWorker::start;

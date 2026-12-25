@@ -34,7 +34,7 @@
 //! assert!(matches!(loop_end.try_recv(), Ok(Msg::Sound(media::Msg::Music(music::Msg::Output(true))))));
 //! ```
 use tokio::sync::mpsc::UnboundedSender;
-use zendo_core::core::agent::BoardMsg;
+use zendo_core::core::shared::board::BoardNews;
 use zendo_core::core::shared::session::TermNews;
 
 use crate::core::agent;
@@ -84,7 +84,7 @@ owned! {
     writes::News => Msg::docs,
     agent::Scan => Msg::agent,
     agent::NotSent => Msg::agent,
-    BoardMsg => Msg::agent,
+    BoardNews => Msg::agent,
     TermNews => Msg::agent,
     Event => Msg::agent,
 }

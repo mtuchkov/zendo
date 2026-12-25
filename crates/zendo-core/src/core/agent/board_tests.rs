@@ -2,11 +2,11 @@
 //! board with the sessions as its threads, its terminals and its forks know them, and builds the
 //! subscription of the board. The tests give the group messages only.
 use super::super::{Agent, Cmd, Msg, Out, Settle, Sub};
-use crate::core::agent::board_link::{self, BoardAsk, Cmd as BoardCmd};
+use crate::core::agent::board_link::{BoardAsk, Cmd as BoardCmd};
 use crate::core::agent::support;
 use crate::core::agent::{conversation::transcript, side_chats, terms_io};
 use crate::core::shared::agent::{Question, session_key};
-use crate::core::shared::board::{self, Event, SessionInfo};
+use crate::core::shared::board::{self, BoardNews, Event, SessionInfo};
 use crate::core::shared::session::{Fact, News, SLOTS, State};
 use crate::core::shared::{Ask, At, Item, Outgoing, SESSIONS};
 use crate::core::times;
@@ -108,7 +108,7 @@ fn to_all(g: &mut Agent) {
         at: 1,
         ev: board::Event::Msg(msg),
     };
-    g.update(Msg::from(board_link::Msg::Events(vec![line])), at());
+    g.update(Msg::from(BoardNews::Events(vec![line])), at());
 }
 
 /// The board commands among the outs of the group when it settles after a message.
