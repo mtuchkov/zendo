@@ -3,6 +3,7 @@
 //! renders again only the blocks that changed (DOC-7), and the lines of a code file (DOC-8); a
 //! change of read mode puts the rows of the whole document together from the rows of before and
 //! the blocks that changed (`geometry_make.rs`).
+pub use crate::core::shared::editor_io::Change;
 use crate::core::ui;
 use crate::text::code;
 use crate::text::editor::Editor;
@@ -372,36 +373,4 @@ enum Text<'a> {
     Same,
     Held(&'a Editor),
     Editor(&'a Editor),
-}
-
-/// The stamp of the text of read mode, and whether it is the text that the editor of the note pane
-/// holds, which the change then reads from that editor (DOC-1); `plain`: the text is larger than
-/// the budget of the windows of a document, and shows as plain rows, as code does: no markdown
-/// work in the size of the text (A6W-121).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Body {
-    pub stamp: u64,
-    pub held: bool,
-    pub plain: bool,
-}
-
-/// A new text, head or width of the document of the read view; write mode takes the text of the
-/// editor, and its `src` is empty.
-#[derive(Clone, Debug)]
-pub struct Change {
-    pub key: u64,
-    pub path: PathBuf,
-    pub src: Vec<(String, Mark)>,
-    /// The stamp of the text of read mode, when the sender knows it: with the stamp of the text of
-    /// before and no `src`, the change is a new head or width of that text, and no line is compared
-    /// or copied (BUDGET-1).
-    pub body: Option<Body>,
-    pub width: usize,
-    pub head: Vec<String>,
-    /// The rows from the top that must be current: the screen and the margin, a screen above it
-    /// too; an edit renders up to their end; none for all of them (DOC-10, DOC-25).
-    pub limit: Option<Range<usize>>,
-    /// Write mode: the source line of the cursor, and whether it shows as source; the model renders
-    /// its block live (DOC-7). None in read mode.
-    pub live: Option<(usize, bool)>,
 }

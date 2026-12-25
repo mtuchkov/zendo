@@ -33,6 +33,7 @@ pub mod agent_env;
 pub mod board;
 pub mod chip_text;
 pub mod codex_home;
+pub mod delta_base;
 pub mod disk;
 pub mod doc_facts;
 pub mod edit_mode;

@@ -2,7 +2,8 @@
 //! (BUDGET-1, DOC-19 to DOC-24, COMP-6): the room for the text of a save, and the answer of a
 //! source of annotations. The runtime does the work; the editor decides. No model lives here.
 use crate::core::shared::Ticket;
-use crate::text::markdown::Annotation;
+use crate::text::markdown::{Annotation, Mark};
+use std::ops::Range;
 use std::path::PathBuf;
 
 /// The answer of a source of annotations: of the document `path`, to the ask `ticket`, for the text
@@ -29,4 +30,47 @@ pub enum News {
 pub enum Cmd {
     /// Make room for the text of a save of `bytes` bytes, with its pages, off the loop (BUDGET-1).
     Spare { bytes: usize },
+}
+
+/// The comments of documentation of the code file `path` from its language server: their lines in
+/// the version `version` of the text that the server read, or none, which clears them, and the
+/// rows of the view from the top that must be current (DOC-10, FILES-119, FILES-120).
+#[derive(Clone, Debug)]
+pub struct Comments {
+    pub path: PathBuf,
+    pub version: Option<u64>,
+    pub lines: Vec<Range<usize>>,
+    pub rows: Range<usize>,
+}
+
+/// The stamp of the text of read mode, and whether it is the text that the editor of the note pane
+/// holds, which the change then reads from that editor (DOC-1); `plain`: the text is larger than
+/// the budget of the windows of a document, and shows as plain rows, as code does: no markdown
+/// work in the size of the text (A6W-121).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Body {
+    pub stamp: u64,
+    pub held: bool,
+    pub plain: bool,
+}
+
+/// A new text, head or width of the document of the read view; write mode takes the text of the
+/// editor, and its `src` is empty.
+#[derive(Clone, Debug)]
+pub struct Change {
+    pub key: u64,
+    pub path: PathBuf,
+    pub src: Vec<(String, Mark)>,
+    /// The stamp of the text of read mode, when the sender knows it: with the stamp of the text of
+    /// before and no `src`, the change is a new head or width of that text, and no line is compared
+    /// or copied (BUDGET-1).
+    pub body: Option<Body>,
+    pub width: usize,
+    pub head: Vec<String>,
+    /// The rows from the top that must be current: the screen and the margin, a screen above it
+    /// too; an edit renders up to their end; none for all of them (DOC-10, DOC-25).
+    pub limit: Option<Range<usize>>,
+    /// Write mode: the source line of the cursor, and whether it shows as source; the model renders
+    /// its block live (DOC-7). None in read mode.
+    pub live: Option<(usize, bool)>,
 }

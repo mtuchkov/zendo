@@ -2,7 +2,7 @@
 //! light model, off the loop, with a ticket; only the answer of the question that still waits
 //! counts (TICKET-1).
 use super::{Cmd, Conflicts, Out, Waiting, name, rows};
-use crate::core::shared::agent::api::Api;
+pub use crate::core::shared::backup_io::Light;
 
 /// The most chars of each version, and of the list of the lost changes, that go to the model: the
 /// prompt has a bound.
@@ -15,18 +15,6 @@ const NAME_CHARS: usize = 80;
 const ANSWER_CELLS: usize = 600;
 /// The most cells of an error that the question shows (S74-9).
 const ERROR_CELLS: usize = 200;
-
-/// The light model that explains, which the root tells when it changes (WRITE-20).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub enum Light {
-    /// The model `api` is there: the question goes to it.
-    Ready(Api),
-    /// zendo still checks the login of the model (NAMES-21): the button waits.
-    Checking,
-    /// No light model is there to ask.
-    #[default]
-    Missing,
-}
 
 /// What the agent says about the lost changes of a question.
 #[derive(Clone, Debug, PartialEq, Eq)]

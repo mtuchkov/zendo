@@ -6,6 +6,9 @@ use crate::core::shared::tree::base::{AtBase, Rev};
 use crate::text::decor::{DeltaText, DiffAsk};
 use std::path::PathBuf;
 
+/// Scrolls and clicks that make a visit count, when there is no edit (WORK-1).
+pub const ENGAGED: u32 = 12;
+
 /// A diff of the delta pane that the cache of the view has: the key of its input, its document,
 /// and its rows; none: no change.
 #[derive(Clone, Debug, PartialEq, Eq)]

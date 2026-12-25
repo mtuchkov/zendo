@@ -21,3 +21,13 @@ pub enum News {
     Scanned(Box<tree::Scanned>),
     Structure(Box<StructureNow>),
 }
+
+/// The change of a file of the worktree changed view as its row shows it: the letter of
+/// `git status`, and the other place of a move: the new place of the old one, or the old place of
+/// the new one (FILES-83 to FILES-85).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Change {
+    pub letter: char,
+    pub to: Option<PathBuf>,
+    pub from: Option<PathBuf>,
+}

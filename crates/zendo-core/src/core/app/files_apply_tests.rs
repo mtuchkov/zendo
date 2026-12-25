@@ -10,6 +10,7 @@ use crate::core::app::{BaseHash, files, files_apply, info, library_said, step, v
 use crate::core::shared::Ticket;
 use crate::core::shared::edit_mode;
 use crate::core::shared::editor_io;
+use crate::core::shared::file_op;
 use crate::core::shared::find_io;
 use crate::core::shared::find_io::WorkerCmd;
 use crate::core::shared::library_io;
@@ -1824,7 +1825,7 @@ fn the_note_of_a_spec_task_that_opens_follows_its_rename() {
 /// The question that the tree act `act` opens, with the field set to `typed` and the cursor
 /// `left` chars before its end; then the tree moves `old` to `new`, from the root `/r`.
 fn question_then_move(
-    act: docs::TreeAct,
+    act: file_op::TreeAct,
     (typed, left): (Option<&str>, usize),
     (old, new): (&str, &str),
 ) -> App {
@@ -1833,8 +1834,8 @@ fn question_then_move(
     app.cfg.root = PathBuf::from("/r");
     let at = String::new();
     let msg = match act {
-        docs::TreeAct::New { folder } => docs::Msg::library_new_file(folder, false, at),
-        docs::TreeAct::File(rel, what) => docs::Msg::library_file_act(rel, what, false, at),
+        file_op::TreeAct::New { folder } => docs::Msg::library_new_file(folder, false, at),
+        file_op::TreeAct::File(rel, what) => docs::Msg::library_file_act(rel, what, false, at),
     };
     super::docs_msg(&mut app, &mut cmds, msg);
     if let Some(typed) = typed {
@@ -1877,7 +1878,7 @@ fn a_new_name_typed_as_the_moved_path_stays() {
     // FILES-13, FILES-16 (B4B-310): a new folder or file typed as the very path that the tree
     // moves names the place that the move frees: it stays; a path under a moved folder follows it,
     // with its end `/` (B4B-313).
-    use crate::core::docs::TreeAct;
+    use crate::core::shared::file_op::TreeAct;
     let cases = [
         (
             TreeAct::New { folder: true },
@@ -1920,7 +1921,7 @@ fn the_cursor_keeps_its_place_in_the_typed_path() {
     // after the folder when the tree renames it to `gg`; a key then goes there.
     use crate::keys::{KeyCode, KeyEvent};
     let mut app = question_then_move(
-        docs::TreeAct::New { folder: false },
+        file_op::TreeAct::New { folder: false },
         (Some("docs/notes/f/n"), 2),
         ("docs/notes/f", "docs/notes/gg"),
     );
@@ -1933,7 +1934,7 @@ fn the_cursor_keeps_its_place_in_the_typed_path() {
     );
     // B4B-323: a cursor inside the moved part stays at its column, at most the end of the new part.
     let app = question_then_move(
-        docs::TreeAct::New { folder: false },
+        file_op::TreeAct::New { folder: false },
         (Some("docs/notes/folder/n"), 4),
         ("docs/notes/folder", "docs/notes/f"),
     );
@@ -1946,7 +1947,7 @@ fn the_follow_of_a_typed_path_is_one_undo_step() {
     // takes it back first, then the typing.
     use crate::keys::{KeyEvent, KeyModifiers};
     let mut app = question_then_move(
-        docs::TreeAct::New { folder: false },
+        file_op::TreeAct::New { folder: false },
         (Some("docs/notes/f/n"), 0),
         ("docs/notes/f", "docs/notes/g"),
     );
@@ -1976,7 +1977,7 @@ fn the_file_of_a_question_follows_a_move() {
     // FILES-13, FILES-16 (B4B-310, B4B-313): the rename question of `f/a.md` with its name not
     // changed follows the rename of the file, name and all, so `enter` moves nothing; the move
     // question of `f/a.md` to the folder `f` follows the rename of `docs/notes`.
-    use crate::core::docs::TreeAct;
+    use crate::core::shared::file_op::TreeAct;
     use crate::core::shared::file_prompt::FilePrompt;
     let rename = question_then_move(
         TreeAct::File(Some("docs/notes/f/a.md".into()), 'r'),

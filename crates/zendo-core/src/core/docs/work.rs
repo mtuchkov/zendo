@@ -9,13 +9,15 @@ use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 
-mod base;
 mod label;
 mod msg;
 mod view;
-pub use crate::core::shared::work_io::Diffed;
-pub use base::Base;
-use base::Of;
+pub use crate::core::shared::delta_base::Base;
+pub use crate::core::shared::work_io::{Diffed, ENGAGED};
+
+/// The commit of a text of a base, and the choice of the base of the worktree that it came with
+/// (WORK-16).
+type Of = (Base, u64);
 pub use msg::{Cmd, Msg, News, Out};
 pub use view::View;
 
@@ -44,9 +46,6 @@ impl Visit {
         self.edited || self.interactions >= ENGAGED
     }
 }
-
-/// Scrolls and clicks that make a visit count, when there is no edit.
-pub const ENGAGED: u32 = 12;
 
 #[derive(smart_default::SmartDefault)]
 pub struct Work {

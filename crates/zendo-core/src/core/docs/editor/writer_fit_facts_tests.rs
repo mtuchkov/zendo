@@ -2,7 +2,8 @@
 //! DOC-25, D22-1).
 use crate::core::docs::editor::read::tests::writer_of;
 use crate::core::docs::editor::read::{self, Msg as ReadMsg};
-use crate::core::docs::editor::{self, DocumentBody, DocumentChange, Pass, Writer};
+use crate::core::docs::editor::{self, DocumentChange, Pass, Writer};
+use crate::core::shared::editor_io::Body as DocumentBody;
 use crate::core::times;
 use std::ops::Range;
 use std::path::Path;

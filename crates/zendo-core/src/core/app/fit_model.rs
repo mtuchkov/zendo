@@ -4,7 +4,7 @@ use super::{
     App, Commands, FITS, Pass, Rect, keep_read_places, margin, read_places, written_column,
 };
 use crate::core::app::{files_apply, fit, info};
-use crate::core::docs::{DocumentBody, DocumentChange};
+use crate::core::shared::editor_io::{Body as DocumentBody, Change as DocumentChange};
 use crate::core::{docs, ui};
 use crate::text::{markdown, windows};
 use std::ops::Range;

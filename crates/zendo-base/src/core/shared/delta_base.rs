@@ -1,4 +1,5 @@
-//! The bases of the delta (WORK-6, WORK-14 to WORK-16).
+//! The bases of the delta (WORK-6, WORK-14 to WORK-16), plain values that the work chooses and
+//! the screen names. No model lives here.
 
 /// What the delta compares the note with (WORK-6, WORK-14).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -49,7 +50,3 @@ impl Base {
         }
     }
 }
-
-/// The commit of a text of a base, and the choice of the base of the worktree that it came with
-/// (WORK-16).
-pub(super) type Of = (Base, u64);

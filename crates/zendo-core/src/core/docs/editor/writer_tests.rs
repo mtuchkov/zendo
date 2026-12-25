@@ -161,7 +161,8 @@ fn one(lines: Range<usize>) -> Vec<Range<usize>> {
 // of the text, or of another file, change nothing (FILES-120).
 #[test]
 fn the_places_of_comments_keep_the_top_row() {
-    use crate::core::docs::editor::{Comments, DocumentBody, DocumentChange, Msg, update};
+    use crate::core::docs::editor::{Comments, DocumentChange, Msg, update};
+    use crate::core::shared::editor_io::Body as DocumentBody;
     let lines: Vec<String> = (0..120)
         .map(|i| {
             if (45..58).contains(&i) {

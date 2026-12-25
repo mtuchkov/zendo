@@ -69,19 +69,16 @@ mod msg;
 pub use msg::{Msg, News};
 // What the commands, the news, the out-messages, the facts and the views of the group carry
 // (PILLAR-4).
-pub use conflicts::{Light as ConflictsLight, window as conflicts_window};
-pub use editor::{
-    Comments, DocumentBody, DocumentChange, Float, Geometry, Msg as EditorMsg, Out as EditorOut,
-    shown_to_source_in,
-};
-pub use find::{FindMode, FromCode, Out as FindOut};
+pub use conflicts::window as conflicts_window;
+pub use editor::{Float, Geometry, Msg as EditorMsg, Out as EditorOut, shown_to_source_in};
+pub use find::{FindMode, Out as FindOut};
 pub use large::{Large, LargeDocs, Msg as LargeMsg, Out as LargeOut, View as LargeView};
-pub use library::{Out as LibraryOut, TreeAct};
+pub use library::Out as LibraryOut;
 pub use logs::Msg as LogsMsg;
 pub use tabs::whose::Msg as WhoseMsg;
 pub use tabs::{Out as TabsOut, SessionMsg, Tabs};
-pub use tree::{Change as TreeChange, Out as TreeOut, View as TreeView};
-pub use work::{Base as WorkBase, ENGAGED, Out as WorkOut};
+pub use tree::{Out as TreeOut, View as TreeView};
+pub use work::Out as WorkOut;
 pub use writes::Out as WritesOut;
 
 mod cmd;

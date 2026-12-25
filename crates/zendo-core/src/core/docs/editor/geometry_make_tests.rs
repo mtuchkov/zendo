@@ -1,6 +1,7 @@
 //! The geometry of a change is the geometry of the whole document (DOC-2, DOC-7, BUDGET-1).
 use super::super::{Change, Document};
 use super::{Kept, Rc, geometry, whole};
+use crate::core::shared::editor_io;
 use crate::core::ui;
 use crate::text::editor::Editor;
 use crate::text::ink::Ink;
@@ -115,7 +116,7 @@ fn walk(
     let (mut src, mut width, mut head, mut key) = (lines, 30, 2, 1u64);
     let sent = cell::Cell::new(None);
     let change = |src: &[String], width, head: usize, key, limit: Option<Range<usize>>| {
-        let body = Some(super::super::Body {
+        let body = Some(editor_io::Body {
             stamp: ui::stamp(src),
             held: false,
             plain: false,
@@ -535,7 +536,7 @@ fn a_new_key_of_the_same_text_reads_no_line() {
                 key,
                 path: "/r/docs/notes/2026-11-20-a.md".into(),
                 src,
-                body: Some(super::super::Body {
+                body: Some(editor_io::Body {
                     stamp: 7,
                     held: false,
                     plain: false,
@@ -584,7 +585,7 @@ fn back_from_write_mode(n: usize) -> ((usize, usize, usize), (usize, usize, usiz
         .collect();
     let path = "/r/docs/notes/2026-11-20-a.md";
     let change = |key: u64, stamp: Option<u64>, end: usize| {
-        let body = stamp.map(|stamp| super::super::Body {
+        let body = stamp.map(|stamp| editor_io::Body {
             stamp,
             held: true,
             plain: false,

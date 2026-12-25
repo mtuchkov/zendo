@@ -12,8 +12,8 @@ use std::time::Duration;
 use std::{env, fs, process};
 use zendo::core::app::query;
 use zendo::core::app::{Config, Mode, work};
-use zendo::core::docs::ENGAGED;
 use zendo::core::docs::{PlainMsg, WorkPlain};
+use zendo::core::shared::work_io::ENGAGED;
 use zendo::keys;
 
 use zendo::core::agent;

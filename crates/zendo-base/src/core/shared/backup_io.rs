@@ -53,3 +53,15 @@ pub enum News {
         answer: Result<String, String>,
     },
 }
+
+/// The light model that explains, which the root tells when it changes (WRITE-20).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Light {
+    /// The model `api` is there: the question goes to it.
+    Ready(Api),
+    /// zendo still checks the login of the model (NAMES-21): the button waits.
+    Checking,
+    /// No light model is there to ask.
+    #[default]
+    Missing,
+}

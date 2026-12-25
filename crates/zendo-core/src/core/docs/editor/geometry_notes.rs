@@ -5,22 +5,10 @@
 //! rows again from the rows of before (BUDGET-1).
 use super::{Document, make, rows_key};
 pub use crate::core::shared::editor_io::Annotated;
+pub use crate::core::shared::editor_io::Comments;
 use crate::text::markdown::Annotation;
 use std::mem;
-use std::ops::Range;
-use std::path::PathBuf;
 use std::rc::Rc;
-
-/// The comments of documentation of the code file `path` from its language server: their lines in
-/// the version `version` of the text that the server read, or none, which clears them, and the
-/// rows of the view from the top that must be current (DOC-10, FILES-119, FILES-120).
-#[derive(Clone, Debug)]
-pub struct Comments {
-    pub path: PathBuf,
-    pub version: Option<u64>,
-    pub lines: Vec<Range<usize>>,
-    pub rows: Range<usize>,
-}
 
 /// What new annotations changed in the rows of the body: the old row after each annotation that
 /// changed its size and the rows that it gained (DOC-21); and the key of the rows before and now,

@@ -2,7 +2,8 @@
 //! with no root (COMP-4).
 use super::Docs;
 use crate::core::docs::Msg;
-use crate::core::docs::editor::{self, Comments, DocumentBody, DocumentChange, Pass, Say};
+use crate::core::docs::editor::{self, Comments, DocumentChange, Pass, Say};
+use crate::core::shared::editor_io::Body as DocumentBody;
 use crate::core::times::now;
 use crate::text::markdown;
 use std::iter;

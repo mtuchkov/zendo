@@ -5,9 +5,15 @@ use crate::core::shared::Ticket;
 use crate::core::shared::agent_env::Sources;
 use crate::core::shared::find_grep;
 use crate::core::shared::find_grep::DirAsk;
+use crate::core::shared::lsp::client::Symbol;
 use crate::core::shared::note::Note;
 use crate::text::markdown;
 use std::path::PathBuf;
+
+/// What code found, for the Symbols tab: the title and the places, or with no title the symbols of
+/// the project for the query, from the document and the agent session where code opened the panel
+/// (NAV-29).
+pub type FromCode = (Option<String>, Vec<Symbol>, PathBuf, usize);
 
 /// A command of the find panel.
 #[derive(Clone, Debug)]

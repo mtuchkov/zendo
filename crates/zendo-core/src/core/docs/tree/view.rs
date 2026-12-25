@@ -3,6 +3,7 @@
 use super::FileTree;
 use crate::core::shared::tree;
 use crate::core::shared::tree::{ChangeKind, Kind, Row};
+pub use crate::core::shared::tree_io::Change;
 use crate::text::field::Field;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -68,16 +69,6 @@ pub struct View<'a> {
     pub watched: Option<&'a tree::Scan>,
     pub stale: bool,
     pub walks: u64,
-}
-
-/// The change of a file of the worktree changed view as its row shows it: the letter of
-/// `git status`, and the other place of a move: the new place of the old one, or the old place of
-/// the new one (FILES-83 to FILES-85).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Change {
-    pub letter: char,
-    pub to: Option<PathBuf>,
-    pub from: Option<PathBuf>,
 }
 
 impl FileTree {

@@ -3,10 +3,10 @@
 //! while it shows.
 use super::{App, Commands, FileOp, KeyCode, KeyEvent, PathBuf, Pointed, Target};
 use crate::core::app::{files_apply, info, write_large};
-use crate::core::docs::ConflictsLight as Light;
 use crate::core::screen::status;
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::backup::Side;
+use crate::core::shared::backup_io::Light;
 use crate::core::{docs, ui};
 
 fn conflicts_msg(app: &mut App, cmds: &mut Commands, msg: docs::Msg) {

@@ -1,7 +1,8 @@
 //! The answers of the docs group for the fit of the screen, with no root (COMP-4).
 use super::Docs;
 use crate::core::docs::Msg;
-use crate::core::docs::editor::{self, DocumentBody, DocumentChange, Pass, TextPlace, read};
+use crate::core::docs::editor::{self, DocumentChange, Pass, TextPlace, read};
+use crate::core::shared::editor_io::Body as DocumentBody;
 use crate::core::times::now;
 use crate::text::markdown;
 use std::path::Path;

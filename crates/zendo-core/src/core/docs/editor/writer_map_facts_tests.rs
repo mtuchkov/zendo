@@ -68,7 +68,8 @@ fn the_editor_tells_the_file_of_its_document_and_its_comments() {
 // only for that file at that version; their lines show as comments.
 #[test]
 fn the_editor_tells_the_comments_of_its_held_code_file() {
-    use crate::core::docs::editor::{Comments, DocumentBody, DocumentChange, Msg, Writer, update};
+    use crate::core::docs::editor::{Comments, DocumentChange, Msg, Writer, update};
+    use crate::core::shared::editor_io::Body as DocumentBody;
     let lines: Vec<String> = (0..20)
         .map(|i| match i {
             5..8 => "/// **ab**".to_string(),

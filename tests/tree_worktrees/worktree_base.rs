@@ -10,9 +10,9 @@ use std::{env, fs, process};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, info, work};
 use zendo::core::docs;
-use zendo::core::docs::WorkBase as Base;
 use zendo::core::docs::{PlainMsg, WorkPlain};
 use zendo::core::shared::base_window::{BaseView, Stage};
+use zendo::core::shared::delta_base::Base;
 use zendo::keys::KeyCode;
 
 use zendo::core::shared::tree::View;
