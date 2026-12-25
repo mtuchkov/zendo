@@ -71,6 +71,7 @@ pub mod telemetry;
 pub mod theme;
 pub mod tree;
 pub mod tree_io;
+pub mod tree_view;
 pub use items::Items;
 pub mod latest;
 pub use latest::{Latest, Ticket};

@@ -1,11 +1,12 @@
 //! The facts of the navigation group, which the docs group reads to route its messages and to
 //! answer the root and the runtime: the models stay in the group (MODEL-2, PILLAR-4).
-use super::{Navigation, find, tree};
+use super::{Navigation, find};
 use crate::core::shared;
 use crate::core::shared::base_window::BaseView;
 use crate::core::shared::note::Facts;
 #[cfg(test)]
 use crate::core::shared::note::Note;
+use crate::core::shared::tree_view::TreeView;
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime};
 
@@ -170,7 +171,7 @@ impl Navigation {
     }
 
     /// What the screen draws of the file tree (VIEW-1): the view of the tree.
-    pub(in crate::core::docs) fn tree_view(&self) -> tree::View<'_> {
+    pub(in crate::core::docs) fn tree_view(&self) -> TreeView<'_> {
         self.tree.view()
     }
 
