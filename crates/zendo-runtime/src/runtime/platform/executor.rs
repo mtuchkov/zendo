@@ -21,7 +21,7 @@ use crate::core::{agent as core_agent, app, docs};
 use crate::runtime::agent::agent_gate::{AgentGate, Release};
 #[cfg(test)]
 use crate::runtime::docs::find;
-use crate::runtime::perform::Context;
+use crate::runtime::perform::{Context, keys};
 use crate::telemetry;
 use crate::text::decor::{Decor, Highlight};
 use std::cell::RefCell;
@@ -88,7 +88,7 @@ impl Executor {
         // The lane gives each write of a document to the queue of its path, and does each other
         // command when the writes asked before it are done: a move, a read or a look for a link
         // sees the file as the writes left it (WRITE-1, FILES-13, JUMP-3).
-        let lane = Lane::start(move |command| match command {
+        let work = move |command| match command {
             note @ Cmd::Docs(docs::Cmd::Writes(_) | docs::Cmd::Conflicts(_)) => {
                 to_writer.push(note)
             }
@@ -99,7 +99,8 @@ impl Executor {
                     super::abort::unless_aborted(&lane_aborts, other, |command| does(command)),
                 );
             }
-        });
+        };
+        let lane = Lane::start(work, keys::change_of);
         let services = RefCell::new(Services::new(results.clone(), context.locks.clone()));
         services.borrow_mut().copying.tools = context.copy_tools;
         let sources = RefCell::new(super::sources::Sources::new(results.clone()));

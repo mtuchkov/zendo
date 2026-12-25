@@ -3,11 +3,7 @@
 //! the exit, and when one of them holds the thread, a thread of its own does the commands behind
 //! it. A command that changes something and still runs at the limit is given up: its name comes
 //! back for the message of the exit, and a file written in place keeps its backup (FAIL-7).
-use crate::core::app::{Cmd, Own, SafeCmd};
-use crate::core::screen::rekey;
-use crate::core::shared::library_io;
-use crate::core::shared::tree_io;
-use crate::core::{agent, docs};
+use crate::core::app::Cmd;
 use crate::runtime::platform::writer;
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -15,7 +11,6 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, mpsc};
 use std::thread;
 use std::thread::{Builder, JoinHandle};
 use std::time::{Duration, Instant};
-use zendo_core::core::shared::agent::ChatAsk as ChatCmd;
 
 /// Does one command and sends its answer.
 type Work = Arc<dyn Fn(Cmd) + Send + Sync>;
@@ -23,42 +18,15 @@ type Work = Arc<dyn Fn(Cmd) + Send + Sync>;
 /// The exit looks this often whether the thread of the lane is still there.
 const LOOK: Duration = Duration::from_millis(50);
 
-/// What the user loses when `command` is not done: its name for a message. None: the command
-/// only gives an answer, and at the exit nobody reads the answer.
-pub(in crate::runtime) fn change_of(command: &Cmd) -> Option<&'static str> {
-    Some(match command {
-        Cmd::Docs(docs::Cmd::Library(library_io::Cmd::LoadNotes { .. }))
-        | Cmd::LoadState { .. }
-        | Cmd::Docs(docs::Cmd::Tree(tree_io::Cmd::LoadStructure { .. }))
-        | Cmd::ReadClipboard { .. }
-        | Cmd::Agent(agent::Cmd::ChatInput(ChatCmd::DroppedFiles { .. })) => {
-            return None;
-        }
-        Cmd::Write {
-            file: Own::State, ..
-        } => "the write of the state of zendo",
-        Cmd::Write {
-            file: Own::Logs, ..
-        } => "the write of the undo history",
-        Cmd::Docs(docs::Cmd::Writes(_)) | Cmd::Safe(SafeCmd::NoteFollowed { .. }) => {
-            "the write of a document"
-        }
-        Cmd::Docs(docs::Cmd::Conflicts(_)) => "the choice of a version of a document",
-        Cmd::File(_) => "a file operation",
-        Cmd::SetConfig { .. }
-        | Cmd::Rekey {
-            ask: rekey::Cmd::Write { .. },
-            ..
-        } => "the write of the config",
-        Cmd::Agent(agent::Cmd::Stop { .. } | agent::Cmd::Log(_)) => "the signals of the quit",
-        _ => "a command",
-    })
-}
+/// What the user loses when a command is not done at the exit: its name for a message, or none
+/// when the command only gives an answer (WRITE-7). The router gives it (`perform::keys`), so the
+/// lane matches no command of a pillar (PILLAR-18).
+pub(in crate::runtime) type Change = fn(&Cmd) -> Option<&'static str>;
 
 #[derive(Default)]
 struct State {
     queue: VecDeque<Cmd>,
-    /// The thread does a command now: what the command changes (`change_of`).
+    /// The thread does a command now: what the command changes (`Change`).
     running: Option<Option<&'static str>>,
     /// The exit began: no new answer is read.
     closed: bool,
@@ -71,10 +39,11 @@ struct State {
     closes: usize,
 }
 
-#[derive(Default)]
 struct Shared {
     state: Mutex<State>,
     changed: Condvar,
+    /// What a command changes, which the router gives.
+    change: Change,
 }
 
 impl Shared {
@@ -91,10 +60,12 @@ impl Shared {
                 return None;
             }
             if state.closed {
-                state.queue.retain(|command| change_of(command).is_some());
+                state
+                    .queue
+                    .retain(|command| (self.change)(command).is_some());
             }
             if let Some(command) = state.queue.pop_front() {
-                state.running = Some(change_of(&command));
+                state.running = Some((self.change)(&command));
                 return Some(command);
             }
             if state.closed {
@@ -114,8 +85,15 @@ pub(in crate::runtime) struct Lane {
 }
 
 impl Lane {
-    pub fn start(work: impl Fn(Cmd) + Send + Sync + 'static) -> Self {
-        let (shared, work): (Arc<Shared>, Work) = (Arc::default(), Arc::new(work));
+    /// The lane whose thread does each command with `work`; `change` names what a command
+    /// changes, for the exit.
+    pub fn start(work: impl Fn(Cmd) + Send + Sync + 'static, change: Change) -> Self {
+        let shared = Arc::new(Shared {
+            state: Mutex::default(),
+            changed: Condvar::new(),
+            change,
+        });
+        let work: Work = Arc::new(work);
         let (theirs, does) = (Arc::clone(&shared), Arc::clone(&work));
         let worker = Builder::new().name("zendo-ordered".into()).spawn(move || {
             while let Some(command) = theirs.next() {
@@ -204,21 +182,22 @@ impl Lane {
         end: Instant,
     ) -> Option<&'static str> {
         state.taken = true;
+        let change = self.shared.change;
         let rest: Vec<Cmd> = state
             .queue
             .drain(..)
-            .filter(|command| change_of(command).is_some())
+            .filter(|command| change(command).is_some())
             .collect();
         drop(state);
         self.shared.changed.notify_all();
         // A thread that a command still holds is not waited for.
         self.worker = None;
-        let running = Arc::new(Mutex::new(rest.first().and_then(change_of)));
+        let running = Arc::new(Mutex::new(rest.first().and_then(change)));
         let (done, ended) = mpsc::channel();
         let (work, theirs) = (Arc::clone(&self.work), Arc::clone(&running));
         thread::spawn(move || {
             for command in rest {
-                *theirs.lock().unwrap() = change_of(&command);
+                *theirs.lock().unwrap() = change(&command);
                 work(command);
             }
             let _ = done.send(());
