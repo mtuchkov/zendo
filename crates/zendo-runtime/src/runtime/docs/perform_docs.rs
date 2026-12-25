@@ -3,6 +3,8 @@
 //! function answers with the message of its owner only (COMP-6, ADR 0043); `perform` wraps it.
 use super::perform_files as files;
 use crate::core::docs;
+use crate::core::shared::editor_io;
+use crate::core::shared::find_io;
 use crate::core::shared::library_io;
 use crate::core::shared::tree_io;
 use crate::docs::tree as docs_tree;
@@ -129,16 +131,16 @@ fn tree(ask: tree_io::Cmd) -> tree_io::News {
 /// A command of the find panel: the titles of files and the file of its preview, in the news of the
 /// find panel (COMP-6); the service of the worker took each command of the worker before
 /// (`Services::take`, ADR 0017).
-fn find(ask: docs::FindCmd, context: &Context) -> Option<docs::FindNews> {
+fn find(ask: find_io::Cmd, context: &Context) -> Option<find_io::News> {
     match ask {
-        docs::FindCmd::Worker(_) => None,
-        docs::FindCmd::Titles { paths } => Some(docs::FindNews::Titles(
+        find_io::Cmd::Worker(_) => None,
+        find_io::Cmd::Titles { paths } => Some(find_io::News::Titles(
             paths
                 .into_iter()
                 .map(|path| file_meta(&context.locks, path))
                 .collect(),
         )),
-        docs::FindCmd::Preview {
+        find_io::Cmd::Preview {
             ticket,
             path,
             line,
@@ -156,9 +158,9 @@ fn find(ask: docs::FindCmd, context: &Context) -> Option<docs::FindNews> {
 
 /// A command of the editor: the room for the text of a save, made off the loop, in the news of the
 /// editor (BUDGET-1).
-fn editor(ask: docs::EditorCmd) -> docs::EditorNews {
-    let docs::EditorCmd::Spare { bytes } = ask;
-    docs::EditorNews::Spare(shared::spare(bytes))
+fn editor(ask: editor_io::Cmd) -> editor_io::News {
+    let editor_io::Cmd::Spare { bytes } = ask;
+    editor_io::News::Spare(shared::spare(bytes))
 }
 
 /// A command of the jobs: the input of a recap, read from the root of the repository (WORK-12).

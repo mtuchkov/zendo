@@ -4,22 +4,12 @@
 //! ticket of the latest ask and the version of the text now (DOC-24); then read mode makes its
 //! rows again from the rows of before (BUDGET-1).
 use super::{Document, make, rows_key};
-use crate::core::shared::Ticket;
+pub use crate::core::shared::editor_io::Annotated;
 use crate::text::markdown::Annotation;
 use std::mem;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::rc::Rc;
-
-/// The answer of a source of annotations: of the document `path`, to the ask `ticket`, for the text
-/// of the version `version` (DOC-24).
-#[derive(Clone, Debug)]
-pub struct Annotated {
-    pub path: PathBuf,
-    pub ticket: Ticket,
-    pub version: u64,
-    pub annotations: Vec<Annotation>,
-}
 
 /// The comments of documentation of the code file `path` from its language server: their lines in
 /// the version `version` of the text that the server read, or none, which clears them, and the

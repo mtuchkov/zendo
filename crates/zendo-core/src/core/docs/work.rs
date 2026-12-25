@@ -13,6 +13,7 @@ mod base;
 mod label;
 mod msg;
 mod view;
+pub use crate::core::shared::work_io::Diffed;
 pub use base::Base;
 use base::Of;
 pub use msg::{Cmd, Msg, News, Out};
@@ -90,15 +91,6 @@ fn recap_key(text: &str, width: usize) -> u64 {
 
 /// The diffs that the model names: the last one of the document that shows, and of the one before.
 const DIFFS: usize = 2;
-
-/// A diff of the delta pane that the cache of the view has: the key of its input, its document,
-/// and its rows; none: no change.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Diffed {
-    pub key: u64,
-    pub path: PathBuf,
-    pub rows: Option<usize>,
-}
 
 impl Work {
     /// The rows of the recap `text` at `width`, when the model laid them.

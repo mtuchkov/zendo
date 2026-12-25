@@ -1,5 +1,6 @@
 //! The executor alone, with commands that the test holds until it lets them go.
 use crate::core::shared::disk::{Look, Seen, Source};
+use crate::core::shared::find_io;
 use crate::core::shared::library_io;
 use crate::core::shared::tree_io;
 use crate::core::shared::writes_io;
@@ -1078,10 +1079,10 @@ static PREVIEWS: Mutex<Vec<usize>> = Mutex::new(Vec::new());
 /// fake slow service.
 fn slow_preview(command: Cmd, context: &Context) -> Vec<Msg> {
     match command {
-        Cmd::Docs(docs::Cmd::Find(docs::FindCmd::Preview { ticket, line, .. })) => {
+        Cmd::Docs(docs::Cmd::Find(find_io::Cmd::Preview { ticket, line, .. })) => {
             PREVIEWS.lock().unwrap().push(line);
             held_here(&format!("preview-{line}"));
-            vec![Msg::docs(docs::FindNews::Preview {
+            vec![Msg::docs(find_io::News::Preview {
                 ticket,
                 note: None,
                 kept: None,
@@ -1096,7 +1097,7 @@ fn slow_preview(command: Cmd, context: &Context) -> Vec<Msg> {
 }
 
 fn preview(ticket: app::Ticket, line: usize) -> Cmd {
-    Cmd::docs(docs::FindCmd::Preview {
+    Cmd::docs(find_io::Cmd::Preview {
         ticket,
         path: "a.md".into(),
         line,
@@ -1123,7 +1124,7 @@ async fn a_cancelled_request_gives_no_answer() {
     executor
         .drain(&mut answers, |msg| {
             answered.extend(
-                if let Msg::Docs(docs::News::Find(docs::FindNews::Preview { ticket, .. })) = msg {
+                if let Msg::Docs(docs::News::Find(find_io::News::Preview { ticket, .. })) = msg {
                     Some(ticket)
                 } else {
                     None

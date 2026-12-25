@@ -8,7 +8,9 @@ use crate::core::app::{
 };
 use crate::core::media::{self, attention};
 use crate::core::shared::disk::Source;
+use crate::core::shared::find_io;
 use crate::core::shared::library_io;
+use crate::core::shared::work_io;
 use crate::core::{agent, app, docs};
 
 // TICKET-6, TICKET-8: a cancel names the field and the ticket: the tickets of two fields can be
@@ -16,7 +18,7 @@ use crate::core::{agent, app, docs};
 #[test]
 fn a_cancel_names_the_field_and_the_ticket() {
     let ticket = app::Latest::<()>::default().start().0;
-    let preview = Cmd::docs(docs::FindCmd::Preview {
+    let preview = Cmd::docs(find_io::Cmd::Preview {
         ticket,
         path: "a.md".into(),
         line: 0,
@@ -150,7 +152,7 @@ fn head_cancels(app: &mut App) {
         .into_vec()
         .into_iter()
         .find_map(|c| {
-            if let Cmd::Docs(docs::Cmd::Work(docs::WorkCmd::Read { ticket, .. })) = c {
+            if let Cmd::Docs(docs::Cmd::Work(work_io::Cmd::Read { ticket, .. })) = c {
                 Some(ticket)
             } else {
                 None

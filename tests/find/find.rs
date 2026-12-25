@@ -8,6 +8,7 @@ use std::time::Instant;
 use std::{env, fs};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, overlays};
+use zendo::core::shared::find_io;
 use zendo::core::shared::library_io;
 use zendo::core::shared::read_place;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
@@ -60,7 +61,7 @@ fn find_app(name: &str) -> (PathBuf, App) {
 
 /// The file of the preview `ticket` came, as the runtime tells it.
 fn preview(ticket: core_app::Ticket, note: Option<Box<Note>>) -> core_app::Msg {
-    core_app::Msg::docs(docs::FindNews::Preview {
+    core_app::Msg::docs(find_io::News::Preview {
         ticket,
         note,
         kept: None,
@@ -89,7 +90,7 @@ async fn the_preview_takes_the_answer_for_the_selected_row() {
     let down = Msg::Key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
     let asked = |commands: Vec<Cmd>| {
         commands.into_iter().find_map(|c| {
-            if let Cmd::Docs(docs::Cmd::Find(docs::FindCmd::Preview { ticket, path, .. })) = c {
+            if let Cmd::Docs(docs::Cmd::Find(find_io::Cmd::Preview { ticket, path, .. })) = c {
                 Some((ticket, path))
             } else {
                 None

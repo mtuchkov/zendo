@@ -3,6 +3,7 @@ use crate::core::app::SafeCmd;
 use crate::core::app::query;
 use crate::core::shared::backup;
 use crate::core::shared::library_io;
+use crate::core::shared::work_io;
 use crate::core::shared::writes_io;
 use std::path::{Path, PathBuf};
 use zendo_core::core::agent::BgCmd;
@@ -1084,14 +1085,14 @@ fn the_head_of_the_delta_is_read_as_a_base() {
     git(&["commit", "-q", "-m", "a"]);
     let read = |rel: &str| {
         let ticket = app::Latest::<()>::default().start().0;
-        let ask = docs::WorkCmd::Read {
+        let ask = work_io::Cmd::Read {
             rel: rel.into(),
             ticket,
             root: dir.clone(),
             rev: None,
         };
         match super::view::work(&context(&dir), ask) {
-            docs::WorkNews::Read { read, .. } => *read,
+            work_io::News::Read { read, .. } => *read,
             other => panic!("not the text of a base: {other:?}"),
         }
     };
@@ -1540,7 +1541,7 @@ fn the_room_for_a_save_answers_through_the_docs_group() {
     // BUDGET-1, COMP-6: the room for the text of the next save comes back in the news of the docs
     // group for the editor, which the group gives to it; the runtime does not know where the
     // editor is.
-    use crate::core::docs::{EditorCmd, EditorNews as News};
+    use crate::core::shared::editor_io::{Cmd as EditorCmd, News};
     let answer = perform(
         Cmd::docs(EditorCmd::Spare { bytes: 64 }),
         &Context::default(),
@@ -1728,7 +1729,7 @@ fn a_new_note_over_a_file_answers_its_place_before_its_write() {
 // answers of that owner; a function that answers with a message of the root again does not build.
 const _: fn(docs::Cmd, &Context) -> Vec<docs::News> = super::docs_group;
 const _: fn(&Context, writes_io::Cmd) -> Vec<writes_io::News> = super::files::write_note;
-const _: fn(&Context, docs::WorkCmd) -> docs::WorkNews = super::view::work;
+const _: fn(&Context, work_io::Cmd) -> work_io::News = super::view::work;
 const _: fn(agent::Cmd, &Context) -> Vec<agent::Msg> = super::agent_group;
 const _: fn(&Path, BgCmd) -> Vec<BgMsg> = super::background;
 const _: fn(&Path, LogCmd) -> Option<LogMsg> = super::logged;

@@ -74,10 +74,10 @@ pub use conflicts::{
     Cmd as ConflictsCmd, Light as ConflictsLight, News as ConflictsNews, window as conflicts_window,
 };
 pub use editor::{
-    Annotated, Annotation, Cmd as EditorCmd, Comments, DocumentBody, DocumentChange, Float,
-    Geometry, Msg as EditorMsg, News as EditorNews, Out as EditorOut, shown_to_source_in,
+    Comments, DocumentBody, DocumentChange, Float, Geometry, Msg as EditorMsg, Out as EditorOut,
+    shown_to_source_in,
 };
-pub use find::{Cmd as FindCmd, FindMode, FromCode, News as FindNews, Out as FindOut, WorkerCmd};
+pub use find::{FindMode, FromCode, Out as FindOut};
 pub use large::{Large, LargeDocs, Msg as LargeMsg, Out as LargeOut, View as LargeView};
 pub use library::{Msg as LibraryMsg, Out as LibraryOut, TreeAct};
 pub use link_open::{Cmd as LinkCmd, LinkAsk, News as LinkNews, Opening};
@@ -85,10 +85,7 @@ pub use logs::Msg as LogsMsg;
 pub use tabs::whose::Msg as WhoseMsg;
 pub use tabs::{Cmd as TabsCmd, News as TabsNews, Out as TabsOut, SessionMsg, Tabs};
 pub use tree::{Change as TreeChange, Msg as TreeMsg, Out as TreeOut, View as TreeView};
-pub use work::{
-    Base as WorkBase, Cmd as WorkCmd, Diffed, ENGAGED, Msg as WorkMsg, News as WorkNews,
-    Out as WorkOut,
-};
+pub use work::{Base as WorkBase, ENGAGED, Msg as WorkMsg, Out as WorkOut};
 pub use writes::Out as WritesOut;
 
 mod cmd;

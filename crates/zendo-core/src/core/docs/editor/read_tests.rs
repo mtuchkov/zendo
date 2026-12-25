@@ -79,7 +79,8 @@ fn a_selection_starts_at_the_place_of_the_cursor() {
 /// A writer on the code file `/r/a.rs` of three lines, with the author row of the annotation of
 /// line 1 from a source and an empty place of one row reserved above line 2 (DOC-19, DOC-20).
 fn annotated() -> Writer {
-    use crate::core::docs::editor::{Annotated, Annotation, News};
+    use crate::core::docs::editor::{Annotated, News};
+    use crate::text::markdown::Annotation;
     let mut w = Writer::default();
     let src = ["fn one() {}", "fn two() {}", "fn three() {}"]
         .iter()

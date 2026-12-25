@@ -11,7 +11,6 @@ use ratatui::layout::Rect;
 use std::path::PathBuf;
 mod float;
 mod geometry;
-pub use crate::text::markdown::Annotation;
 pub use geometry::{
     Annotated, Body as DocumentBody, Change as DocumentChange, Comments, Document, Flags, Geometry,
     Moved, Texts, shown_to_source_in,
@@ -27,6 +26,7 @@ mod view_write_rows;
 mod view_write_window;
 mod writer;
 pub use crate::core::shared::edit_mode::{Mode, Say};
+pub use crate::core::shared::editor_io::{Cmd, News};
 use crate::text::editor::{DateFormat, DateKey};
 pub use float::Float;
 pub use reader::{Pos, Reader, TextPlace};
@@ -248,22 +248,6 @@ pub enum Msg {
     },
     /// A key while the date selector is on (TEXT-16, TEXT-17).
     Date(DateKey),
-}
-
-/// What the runtime tells the editor: the parent gives it on in `Msg::News` (COMP-6).
-#[derive(Clone, Debug)]
-pub enum News {
-    /// Room for the text of the next save, which the runtime made (BUDGET-1).
-    Spare(String),
-    /// The answer of a source of annotations (DOC-19, DOC-24).
-    Annotated(Box<Annotated>),
-}
-
-/// A command of the editor, which the parent gives to the runtime (COMP-6).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Cmd {
-    /// Make room for the text of a save of `bytes` bytes, with its pages, off the loop (BUDGET-1).
-    Spare { bytes: usize },
 }
 
 /// What the editor tells its parent.

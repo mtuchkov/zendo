@@ -2,6 +2,7 @@
 //! are done at once, before the call returns. The tests use it: after a key, the state is what
 //! the user would see when each command ended.
 use crate::core::app::query;
+use crate::core::shared::find_io;
 use std::collections::{HashMap, VecDeque};
 use std::ops::Deref;
 use std::path::PathBuf;
@@ -225,7 +226,7 @@ impl Driver {
                 });
                 continue;
             }
-            if let Cmd::Docs(docs::Cmd::Find(docs::FindCmd::Titles { paths })) = &command {
+            if let Cmd::Docs(docs::Cmd::Find(find_io::Cmd::Titles { paths })) = &command {
                 self.titles.extend(paths.iter().cloned());
             }
             let ended = self.ended_of(&command);

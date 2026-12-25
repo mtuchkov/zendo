@@ -11,13 +11,15 @@ use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Msg, Pointed, Target, Under};
 use zendo::core::docs;
 use zendo::core::docs::Cmd as DocsCmd;
-use zendo::core::docs::{Annotated, Annotation, EditorNews, Geometry};
+use zendo::core::docs::Geometry;
 use zendo::core::screen::copies;
 use zendo::core::shared::Ticket;
+use zendo::core::shared::editor_io::{Annotated, News as EditorNews};
 use zendo::core::shared::read_place::Pass;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 use zendo::runtime::platform::{Driver, clock};
 use zendo::text::ink::{Ink, Row};
+use zendo::text::markdown::Annotation;
 use zendo::text::select::Region;
 
 /// A code file with three methods, at the lines `METHODS`.

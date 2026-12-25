@@ -2,6 +2,7 @@
 use super::{Cmd, Duration, Msg, Services, TermCmd, WorkerCmd};
 use crate::core::app::SafeCmd;
 use crate::core::shared::find_grep::{Ask, Out};
+use crate::core::shared::find_io;
 use crate::core::shared::session;
 use crate::core::shared::telemetry::{self as shared_telemetry, Trigger};
 use crate::core::shared::tree_io;
@@ -23,13 +24,13 @@ use zendo_test_support::testing::waits;
 
 /// A command of the worker of the find panel, as the docs group sends it.
 fn worker(ask: WorkerCmd) -> Cmd {
-    Cmd::docs(docs::FindCmd::Worker(ask))
+    Cmd::docs(find_io::Cmd::Worker(ask))
 }
 
 /// What the worker sent, in the news of the find panel.
-fn found(news: docs::FindNews) -> Option<Out> {
+fn found(news: find_io::News) -> Option<Out> {
     match news {
-        docs::FindNews::Found(out) => Some(out),
+        find_io::News::Found(out) => Some(out),
         _ => None,
     }
 }
@@ -290,5 +291,5 @@ async fn a_copy_goes_to_the_worker_of_the_copies() {
 const _: fn(&mut Services, u64) -> TermNews = Services::tell_terms;
 const _: fn(&mut Services) -> Option<TermNews> = Services::screens;
 const _: fn(&mut Services) -> Option<TermNews> = Services::term_news;
-const _: fn(&mut Services) -> (Vec<docs::FindNews>, Option<TermNews>) = Services::poll;
-const _: fn(&mut Services, Duration) -> Option<docs::FindNews> = Services::wait;
+const _: fn(&mut Services) -> (Vec<find_io::News>, Option<TermNews>) = Services::poll;
+const _: fn(&mut Services, Duration) -> Option<find_io::News> = Services::wait;

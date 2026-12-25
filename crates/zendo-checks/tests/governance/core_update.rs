@@ -937,7 +937,7 @@ fn each_answer_of_a_command_goes_into_a_latest() {
     // `pending` and `watched` (TICKET-1).
     let named = [
         (
-            "src/core/docs/editor/geometry_notes.rs: Annotated.ticket",
+            "src/core/shared/editor_io.rs: Annotated.ticket",
             "an answer of the annotations carries the ticket of its ask; the `Latest` of the writer checks it",
         ),
         (

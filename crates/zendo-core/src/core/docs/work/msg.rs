@@ -1,9 +1,10 @@
 //! The messages of the work on a document (COMP-1, COMP-4; docs/zendo/work.md): the pane opens,
 //! scrolls and switches its base, the diff of the pane and the text of the base come from the
 //! runtime, and a visit counts the scrolls, the clicks and the edits.
-use super::{Base, Diffed, Work};
+use super::{Base, Work};
 use crate::core::shared::Ticket;
-use crate::core::shared::tree::base::{AtBase, Rev};
+use crate::core::shared::tree::base::Rev;
+pub use crate::core::shared::work_io::{Cmd, News};
 use crate::text::decor::{DeltaText, DiffAsk};
 use std::path::{Path, PathBuf};
 
@@ -73,41 +74,6 @@ pub enum Msg {
     /// The heads of the notes show these recaps, each a text at a width: the model lays the rows of
     /// each that it has not laid (S81-121).
     LayRecaps(Vec<(String, usize)>),
-}
-
-/// What the runtime tells the work: the root gives it on through the docs group (COMP-6).
-#[derive(Debug)]
-pub enum News {
-    /// A diff came into the cache of the view, which keeps the diffs with these keys.
-    Diffed(Box<Diffed>, Vec<u64>),
-    /// The diff of the input with this key failed (FAIL-1).
-    DiffFailed(u64),
-    /// The text `diff` of the changes of the note, against `label`, came (WORK-8).
-    Told { label: String, diff: String },
-    /// The text of `rel` at the base came for `ticket`; none inside: a new file, or why the base
-    /// was not read (WORK-14, WORK-17).
-    Read {
-        rel: String,
-        ticket: Ticket,
-        read: Box<AtBase>,
-    },
-}
-
-/// A command of the work, which the root gives to the runtime (COMP-6).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Cmd {
-    /// The diff of the delta pane into the cache of the view (ASYNC-4).
-    Diff(Box<DiffAsk>),
-    /// The text of the changes of the note, for the chat (WORK-8).
-    DeltaText(Box<DeltaText>),
-    /// The text of `rel` in the repository `root` at the commit `rev`, for `ticket`; none: git
-    /// HEAD (WORK-14).
-    Read {
-        rel: String,
-        ticket: Ticket,
-        root: PathBuf,
-        rev: Option<Rev>,
-    },
 }
 
 /// What the delta and the visit tell their parent.

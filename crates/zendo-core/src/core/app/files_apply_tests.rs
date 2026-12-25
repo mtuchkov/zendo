@@ -7,14 +7,17 @@ use crate::core::app::SafeCmd;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::{BaseHash, files, files_apply, info, library_said, step, version, worktree};
-use crate::core::docs::WorkerCmd;
 use crate::core::shared::Ticket;
 use crate::core::shared::edit_mode;
+use crate::core::shared::editor_io;
+use crate::core::shared::find_io;
+use crate::core::shared::find_io::WorkerCmd;
 use crate::core::shared::library_io;
 use crate::core::shared::note::Note;
 use crate::core::shared::read_place;
 use crate::core::shared::state;
 use crate::core::shared::tree;
+use crate::core::shared::work_io;
 use crate::core::shared::writes_io;
 use crate::core::times;
 use crate::core::{app, docs, shared as core_shared, ui};
@@ -2046,7 +2049,7 @@ fn a_command_of_the_editor_goes_in_the_order_of_the_root() {
     let outs = app
         .docs
         .update(docs::Msg::editor_start_on(text, "/r/a.md".into()), app.now);
-    let read = docs::Cmd::Work(docs::WorkCmd::Read {
+    let read = docs::Cmd::Work(work_io::Cmd::Read {
         rel: "a.md".into(),
         ticket: app::Latest::<()>::default().start().0,
         root: "/r".into(),
@@ -2061,7 +2064,7 @@ fn a_command_of_the_editor_goes_in_the_order_of_the_root() {
         cmds.root
     );
     assert!(
-        matches!(&cmds.files[..], [Cmd::Docs(docs::Cmd::Work(docs::WorkCmd::Read { rel, .. }))] if rel == "a.md"),
+        matches!(&cmds.files[..], [Cmd::Docs(docs::Cmd::Work(work_io::Cmd::Read { rel, .. }))] if rel == "a.md"),
         "{:?}",
         cmds.files
     );
@@ -2073,7 +2076,7 @@ fn a_command_of_the_editor_goes_in_the_order_of_the_root() {
 fn a_command_in_the_out_of_the_editor_is_not_dropped() {
     let mut app = tests::app();
     let mut cmds = app::Commands::default();
-    let spare = docs::EditorCmd::Spare { bytes: 64 };
+    let spare = editor_io::Cmd::Spare { bytes: 64 };
     super::docs_said(
         &mut app,
         &mut cmds,
@@ -2093,7 +2096,7 @@ fn a_command_in_the_out_of_the_editor_is_not_dropped() {
 fn a_command_of_the_find_panel_goes_in_the_order_of_the_root() {
     let mut app = tests::app();
     let mut cmds = app::Commands::default();
-    let stop = docs::FindCmd::Worker(WorkerCmd::Stop { seq: 1 });
+    let stop = find_io::Cmd::Worker(WorkerCmd::Stop { seq: 1 });
     super::docs_said(&mut app, &mut cmds, docs::Out::Do(docs::Cmd::Find(stop)));
     assert!(
         matches!(&cmds.root[..], [Cmd::Docs(docs::Cmd::Find(_))]) && cmds.files.is_empty(),

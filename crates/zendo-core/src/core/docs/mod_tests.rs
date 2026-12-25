@@ -1,7 +1,7 @@
 //! The docs group without the root (COMP-4, COMP-7).
 use super::{Docs, FieldAt, FieldMsg, Follow, Msg, News, Out};
 use crate::core::app::Mode;
-use crate::core::docs::editor::{Annotated, Annotation, DocumentChange, read};
+use crate::core::docs::editor::{Annotated, DocumentChange, read};
 use crate::core::docs::find::FindItem;
 use crate::core::docs::large::Cmd as LargeCmd;
 use crate::core::docs::library::{Msg as FilesMsg, Out as Effect};
@@ -18,6 +18,7 @@ use crate::text::editor::SPARE_FROM;
 use crate::text::field::Typed;
 use crate::text::ink::Ink;
 use crate::text::loglet::Loglet;
+use crate::text::markdown::Annotation;
 use crate::text::windows::LineIndex;
 use crate::text::{ink, markdown, ot, shared as text_shared, windows};
 use std::path::{Path, PathBuf};

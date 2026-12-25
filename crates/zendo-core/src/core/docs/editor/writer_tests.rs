@@ -114,7 +114,8 @@ fn document_msg(path: &str, lines: &[&str]) -> editor::Msg {
 // the version of the ask.
 #[test]
 fn a_change_to_another_file_ends_the_ask() {
-    use crate::core::docs::editor::{Annotated, Annotation, Msg, News, update};
+    use crate::core::docs::editor::{Annotated, Msg, News, update};
+    use crate::text::markdown::Annotation;
     let mut w = Writer::default();
     let lines = ["fn one() {}", "fn two() {}"];
     update(&mut w, document_msg("/r/a.rs", &lines), times::now());

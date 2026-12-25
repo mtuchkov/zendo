@@ -1,5 +1,5 @@
 //! The commands that write, move and delete the documents of the user.
-use crate::core::docs::FindNews;
+use crate::core::shared::find_io::News as FindNews;
 use crate::core::shared::writes_io::{Cmd as WritesCmd, News as WritesNews};
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};

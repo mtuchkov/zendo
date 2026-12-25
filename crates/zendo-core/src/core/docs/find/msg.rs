@@ -4,13 +4,11 @@ use super::symbols::Msg as SymbolsMsg;
 use super::{Cmd, Find, FindItem, FindMode};
 use crate::core::shared::Ticket;
 use crate::core::shared::agent_env::Sources;
-use crate::core::shared::find_grep;
+pub use crate::core::shared::find_io::News;
 use crate::core::shared::find_rules::FindRules;
 use crate::core::shared::lsp::client::Symbol;
-use crate::core::shared::note::Note;
 use crate::keys::KeyEvent;
 use crate::text::field::Typed;
-use crate::text::markdown;
 use std::path::PathBuf;
 
 /// What code found, for the Symbols tab: the title and the places, or with no title the symbols of
@@ -119,21 +117,6 @@ pub enum Msg {
     },
     /// A paste into the query (TEXT-3).
     Paste(String),
-}
-
-/// What the runtime tells the find panel: the root gives it on through the docs group (COMP-6).
-#[derive(Debug)]
-pub enum News {
-    /// What the worker sent: the files of the walk, or the matches of a query (FIND-36).
-    Found(find_grep::Out),
-    /// The titles and the text test of files came.
-    Titles(Vec<(PathBuf, String, bool)>),
-    /// The file of a preview came, with the blocks of its body.
-    Preview {
-        ticket: Ticket,
-        note: Option<Box<Note>>,
-        kept: Option<Box<markdown::Kept>>,
-    },
 }
 
 /// What the find panel tells its parent.
