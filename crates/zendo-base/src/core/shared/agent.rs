@@ -7,6 +7,7 @@ pub mod api;
 mod attach;
 mod keys;
 mod questions;
+mod tab;
 mod tool;
 
 pub use after::AfterFacts;
@@ -16,6 +17,7 @@ pub use keys::{
     side_key, strip_fork, strip_side,
 };
 pub use questions::{Pick, Question};
+pub use tab::Tab;
 pub use tool::{ToolInfo, ToolState};
 
 use std::collections::BTreeMap;

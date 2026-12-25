@@ -49,12 +49,15 @@ fn fork_of_key(key: &str) -> Option<usize> {
 /// (ATTN-11, ATTN-13).
 pub(in crate::core) fn shown_fork(app: &App, fork: usize) -> bool {
     let key = key_of_id(fork);
-    let Some(parent) = app.agent.sides().session_of(&key) else {
+    let Some(parent) = app.agent.side_session(&key) else {
         return false;
     };
     let terminal = |v: usize| fork_of_slot(app, v) == Some(fork);
     let chat = app.agent.chat_shown() && !app.look.open();
-    let tab = || chat_shown(app) == Some(parent) && app.agent.sides().shown(parent) == Some(&key);
+    let tab = || {
+        chat_shown(app) == Some(parent)
+            && app.agent.side_shown(parent).as_deref() == Some(key.as_str())
+    };
     match (app.agent.full_screen(), app.agent.pane_slot()) {
         (Some(v), _) => terminal(v),
         (None, Some(p)) => chat && terminal(p),
@@ -73,7 +76,7 @@ pub fn button_since(app: &App, n: usize) -> Option<Instant> {
 /// Since when the tab `key` of the second row blinks: the tab of a fork that blinks, while the
 /// chat of its parent is on the screen (ATTN-13).
 pub fn tab_since(app: &App, key: &str) -> Option<Instant> {
-    let (parent, fork) = (app.agent.sides().session_of(key)?, fork_of_key(key)?);
+    let (parent, fork) = (app.agent.side_session(key)?, fork_of_key(key)?);
     (chat_shown(app) == Some(parent))
         .then(|| app.sound.fork_since(fork))
         .flatten()
@@ -113,7 +116,7 @@ fn fork_turn_ended(app: &mut App, cmds: &mut Commands, fork: usize) {
 /// The agent session of the parent of the fork `fork`, and whether the screen shows the fork: facts
 /// of the agent and of the screen (ATTN-11, ATTN-13).
 fn fork_place(app: &App, fork: usize) -> Option<(usize, bool)> {
-    let parent = app.agent.sides().session_of(&key_of_id(fork))?;
+    let parent = app.agent.side_session(&key_of_id(fork))?;
     Some((parent, shown_fork(app, fork)))
 }
 
@@ -162,7 +165,7 @@ pub(in crate::core) fn attention_tick(app: &mut App, cmds: &mut Commands) {
 /// it, and the open forks (ATTN-4, ATTN-11, ATTN-13).
 fn looked(app: &App) -> Looked {
     let slots = (0..terminal::slots()).filter(|n| shown(app, *n)).collect();
-    let open = app.agent.sides().fork_tabs();
+    let open = app.agent.fork_tabs();
     let forks = open
         .iter()
         .copied()

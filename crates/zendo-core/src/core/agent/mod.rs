@@ -29,6 +29,7 @@ mod settle_rows;
 pub(in crate::core::agent) mod side_chats;
 mod start;
 mod steps_at;
+mod tab_reads;
 mod terms;
 pub(in crate::core::agent) mod terms_io;
 pub(in crate::core::agent) mod transcript;

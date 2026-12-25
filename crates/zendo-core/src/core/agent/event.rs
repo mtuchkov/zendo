@@ -78,8 +78,8 @@ impl Agent {
     /// The side chats tell whether the thread `key` is of a side chat that the user closed: its
     /// late messages do not show, and it may not edit (ASIDE-2, ASIDE-4).
     fn closed_side(&mut self, key: String) -> bool {
-        let told = self.sides.update(side_chats::Msg::Late(key));
-        matches!(told[..], [side_chats::Out::Late(_)])
+        let told = self.sides.update(side_chats::Msg::Late(key.clone()));
+        matches!(&told[..], [side_chats::Out::Late(k)] if *k == key)
     }
 
     /// A command for the agent, which the link sends while the agent runs.

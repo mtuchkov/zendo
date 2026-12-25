@@ -280,10 +280,9 @@ fn shown(a: &App) -> String {
 /// The keys of the tabs of agent session `s`.
 fn tabs(a: &App, s: usize) -> Vec<String> {
     query::agent(a)
-        .sides()
-        .of(s)
-        .iter()
-        .map(|x| x.key().to_string())
+        .side_tabs(s)
+        .into_iter()
+        .map(|x| x.key)
         .collect()
 }
 

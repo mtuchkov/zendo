@@ -4,7 +4,7 @@
 //! stays. The parent asks the agent for the forks, and keeps the threads and the chat inputs: a tab
 //! names the slot of its own chat input (ASIDE-12). The side chats ask the runtime about the
 //! checkouts of the forks, and decide what the answer about an edit of a fork does (`forks`).
-use crate::core::shared::agent::{fork_id, is_side};
+use crate::core::shared::agent::{Tab, fork_id, is_side};
 use crate::core::shared::{Outgoing, SESSIONS};
 use crate::text::session_ids as ids;
 use std::mem;
@@ -56,11 +56,8 @@ pub struct Side {
 }
 
 impl Side {
-    pub fn key(&self) -> &str {
-        &self.key
-    }
-
-    /// The slot of its chat input.
+    /// The slot of its chat input. Only the tests read it: the root reads the facts (`Tab`).
+    #[cfg(test)]
     pub fn input(&self) -> usize {
         self.input
     }
@@ -70,12 +67,9 @@ impl Side {
         self.fork
     }
 
-    /// The first words of its first question.
-    pub fn name(&self) -> Option<&str> {
-        self.name.as_deref()
-    }
-
-    /// Its first question waits for the end of the turn of its thread (FORK-13).
+    /// Its first question waits for the end of the turn of its thread (FORK-13). Only the tests
+    /// read it.
+    #[cfg(test)]
     pub fn waits(&self) -> bool {
         self.waits
     }
@@ -90,6 +84,17 @@ impl Side {
         match &self.name {
             Some(name) => format!("{head} {name}"),
             None => head,
+        }
+    }
+
+    /// The tab as a fact.
+    fn tab(&self) -> Tab {
+        Tab {
+            key: self.key.clone(),
+            label: self.label(),
+            input: self.input,
+            fork: self.fork,
+            name: self.name.clone(),
         }
     }
 
@@ -195,7 +200,6 @@ pub enum Out {
     Full,
     /// The tab went, and the slot of its chat input with it (ASIDE-12).
     Closed {
-        key: String,
         input: usize,
     },
     Tells(Vec<String>),
@@ -253,10 +257,9 @@ impl SideChats {
             Msg::OpenFork { session, id, show } => self.open_fork(session, id, show),
             Msg::Show { session, key } => self.show(session, key),
             Msg::Step { session, back } => self.step(session, back),
-            Msg::Close(key) => self.close(&key).map(|side| Out::Closed {
-                key: side.key,
-                input: side.input,
-            }),
+            Msg::Close(key) => self
+                .close(&key)
+                .map(|side| Out::Closed { input: side.input }),
             Msg::TakeTells(session) => Some(Out::Tells(mem::take(
                 &mut self.tells[session.min(SESSIONS - 1)],
             ))),
@@ -346,6 +349,16 @@ impl SideChats {
         &self.of[s.min(SESSIONS - 1)]
     }
 
+    /// The tabs of agent session `s` as facts (ASIDE-9).
+    pub fn tabs(&self, s: usize) -> Vec<Tab> {
+        self.of(s).iter().map(Side::tab).collect()
+    }
+
+    /// The tab `key` as a fact, if it is open.
+    pub fn tab(&self, key: &str) -> Option<Tab> {
+        self.get(key).map(Side::tab)
+    }
+
     /// The key of the tab that shows in agent session `s`, if one does.
     pub fn shown(&self, s: usize) -> Option<&str> {
         self.shown[s.min(SESSIONS - 1)].as_deref()
@@ -387,11 +400,6 @@ impl SideChats {
             .flatten()
             .filter_map(|x| fork_id(&x.key))
             .collect()
-    }
-
-    /// The tab `key` waits for its fork: its first question did not go yet.
-    pub fn forking(&self, key: &str) -> bool {
-        self.get(key).is_some_and(|x| x.pending.is_some())
     }
 
     fn get_mut(&mut self, key: &str) -> Option<&mut Side> {

@@ -98,7 +98,7 @@ digraph app_top {
   "core/agent" -> "core/images" [label="7"];
   "core/agent" -> "core/jobs" [label="2"];
   "core/agent" -> "core/names" [label="7"];
-  "core/agent" -> "core/shared" [label="67"];
+  "core/agent" -> "core/shared" [label="68"];
   "core/agent" -> "core/side_chats" [label="9"];
   "core/agent" -> "core/terms_io" [label="7"];
   "core/agent" -> "core/titles" [label="1"];
@@ -213,7 +213,7 @@ digraph app_top {
   "core/root" -> "core/reviews" [label="3"];
   "core/root" -> "core/shared" [label="544"];
   "core/root" -> "core/side" [label="9"];
-  "core/root" -> "core/side_chats" [label="14"];
+  "core/root" -> "core/side_chats" [label="6"];
   "core/root" -> "core/status" [label="12"];
   "core/root" -> "core/syntax_ask" [label="8"];
   "core/root" -> "core/tabs" [label="9"];
@@ -232,7 +232,7 @@ digraph app_top {
   "core/root" -> "text" [label="109"];
   "core/shared" -> "keys" [label="3"];
   "core/shared" -> "text" [label="32"];
-  "core/side_chats" -> "core/shared" [label="9"];
+  "core/side_chats" -> "core/shared" [label="11"];
   "core/side_chats" -> "text" [label="3"];
   "core/tabs" -> "core/shared" [label="13"];
   "core/tabs" -> "core/whose" [label="6"];

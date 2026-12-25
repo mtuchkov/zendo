@@ -19,17 +19,16 @@ pub fn side_session(app: &App) -> usize {
 pub fn input_slot(app: &App) -> usize {
     let s = side_session(app);
     app.agent
-        .sides()
-        .shown(s)
-        .and_then(|k| app.agent.sides().get(k))
-        .map_or(app.state.session, |side| side.input())
+        .side_shown(s)
+        .and_then(|k| app.agent.side_tab(&k))
+        .map_or(app.state.session, |side| side.input)
 }
 
 /// The slot of the chat input of the thread `key`: of its tab, of its agent session, or of the
 /// active agent session (ASIDE-12, CLAUDE-47).
 pub fn slot_of_key(app: &App, key: &str) -> usize {
-    match app.agent.sides().get(key) {
-        Some(side) => side.input(),
+    match app.agent.side_tab(key) {
+        Some(side) => side.input,
         None => (0..SESSIONS)
             .find(|n| session_key(*n) == key)
             .unwrap_or(app.state.session),
@@ -48,9 +47,8 @@ pub fn zendo_name(app: &App, id: usize) -> Option<String> {
     if id < SESSIONS {
         return names::session_name(app, id);
     }
-    app.agent
-        .sides()
-        .forks()
-        .find(|(_, x)| x.fork() == Some(id))
-        .and_then(|(_, x)| x.name().map(str::to_string))
+    (0..SESSIONS)
+        .flat_map(|s| app.agent.side_tabs(s))
+        .find(|x| x.fork == Some(id))
+        .and_then(|x| x.name)
 }

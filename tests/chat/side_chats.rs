@@ -505,7 +505,7 @@ async fn closing_a_side_chat_ends_its_session() {
     .await;
     alt(&mut a, 'k');
     assert_eq!(info::key(&a), CHAT_KEY);
-    assert!(query::agent(&a).sides().of(0).is_empty());
+    assert!(query::agent(&a).side_tabs(0).is_empty());
     common::until(&mut a, "the closed fork in the record of the mock", |_| {
         record(&root, "mock-forks.json")
             .first()
@@ -541,7 +541,7 @@ async fn the_tab_keys_work_in_the_transcript() {
     alt(&mut a, 'k');
     assert_eq!(info::key(&a), CHAT_KEY, "chat.side_close shows the thread");
     assert!(
-        query::agent(&a).sides().of(0).is_empty(),
+        query::agent(&a).side_tabs(0).is_empty(),
         "the side chat is closed"
     );
     common::until(&mut a, "the closed fork in the record of the mock", |_| {
@@ -617,7 +617,7 @@ async fn an_agent_without_a_copy_gets_no_side_chat() {
         })
     })
     .await;
-    assert!(query::agent(&a).sides().of(0).is_empty());
+    assert!(query::agent(&a).side_tabs(0).is_empty());
     assert_eq!(info::key(&a), CHAT_KEY);
     let _ = fs::remove_dir_all(&root);
 }
@@ -679,7 +679,7 @@ async fn a_stopped_agent_keeps_the_side_chats_read_only() {
     })
     .await;
     assert_eq!(
-        query::agent(&a).sides().of(0).len(),
+        query::agent(&a).side_tabs(0).len(),
         1,
         "the side chat stays"
     );
@@ -744,9 +744,9 @@ async fn a_new_thread_closes_its_side_chats() {
     a.open_panel();
     alt(&mut a, 'j');
     alt(&mut a, 'h');
-    assert_eq!(query::agent(&a).sides().of(0).len(), 1);
+    assert_eq!(query::agent(&a).side_tabs(0).len(), 1);
     ctrl(&mut a, 'n');
-    assert!(query::agent(&a).sides().of(0).is_empty());
+    assert!(query::agent(&a).side_tabs(0).is_empty());
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -789,14 +789,14 @@ async fn a_side_chat_has_its_own_input_and_its_limits() {
     ctrl(&mut a, 'n');
     assert!(flash(&a).contains("no new thread"), "{}", flash(&a));
     (0..4).for_each(|_| alt(&mut a, 'j'));
-    assert_eq!(query::agent(&a).sides().of(0).len(), 5);
+    assert_eq!(query::agent(&a).side_tabs(0).len(), 5);
     alt(&mut a, 'h');
     while info::key(&a) != CHAT_KEY {
         alt(&mut a, 'h');
     }
     a.composer(ComposerMsg::Clear);
     send(&mut a, "/side one more");
-    assert_eq!(query::agent(&a).sides().of(0).len(), 5);
+    assert_eq!(query::agent(&a).side_tabs(0).len(), 5);
     assert_eq!(
         common::input::text(&a),
         "/side one more",

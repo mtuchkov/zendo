@@ -6,7 +6,6 @@ use super::transcript::Threads;
 use crate::core::agent::background_work::jobs::Jobs;
 use crate::core::agent::board_link::BoardLink;
 use crate::core::agent::names;
-use crate::core::agent::side_chats::SideChats;
 use std::time::Instant;
 
 impl Agent {
@@ -172,10 +171,5 @@ impl Agent {
     /// The job of the agent in the background, and what waits for it.
     pub fn jobs(&self) -> &Jobs {
         self.work.jobs()
-    }
-
-    /// The side chats and the forks of the agent sessions (ASIDE, FORK).
-    pub fn sides(&self) -> &SideChats {
-        &self.sides
     }
 }
