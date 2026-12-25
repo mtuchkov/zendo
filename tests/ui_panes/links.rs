@@ -768,14 +768,20 @@ async fn a_path_in_code_of_a_scrolled_transcript_opens() {
         .map(|b| rows[5][..b].chars().count())
         .unwrap()
         + 3;
-    while !draw(&mut a, 160, 40).iter().any(|r| r.contains("first")) {
+    // A scroll that does not move fails here with the rows, and does not hang the suite.
+    common::waits::wait_for("the scroll up to the row with `first`", || {
+        let rows = draw(&mut a, 160, 40);
+        if rows.iter().any(|r| r.contains("first")) {
+            return Ok(());
+        }
         a.on_mouse(MouseEvent {
             kind: MouseEventKind::ScrollUp,
             column: panel as u16,
             row: 10,
             modifiers: KeyModifiers::NONE,
         });
-    }
+        Err(rows.join("\n"))
+    });
     let at = spot(&mut a, "first", 0);
     let at = (at.0 + 7, at.1);
     click(&mut a, at, KeyModifiers::CONTROL);
