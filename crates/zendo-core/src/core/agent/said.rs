@@ -1,7 +1,6 @@
-//! What the connection and the hold tell, routed in the group (COMP-3, COMP-7): an
+//! What the connection and the conversation tell, routed in the group (COMP-3, COMP-7): an
 //! out-message for a sibling goes back into the group as its message, the rest goes up to the
-//! root. `Agent::image_said` stays in `mod.rs`: here its use of `images::IMAGE_PROMPT` would add
-//! the pair `said::fn → images::fn` to `graph_core_cross_edges`, with no new dependency.
+//! root.
 use super::{Agent, Cmd, Msg, Out, ProcessesOut, asks, background_work, connection, conversation};
 use crate::core::shared::{At, agent};
 

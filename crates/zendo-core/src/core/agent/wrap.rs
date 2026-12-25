@@ -1,7 +1,7 @@
 //! The answers and the commands of the children of the agent group as the message and the
-//! command of the group (COMP-5), so that the root names only its child: `Msg::agent(..)` with
-//! a constructor of the group, or with a type that the group gives out (issue #187). Each `impl` is written by hand: the graph of
-//! the app sees an `impl` as an item, not one that a macro writes.
+//! command of the group (COMP-5), so that the root names only its child: `Msg::agent(..)` with a
+//! constructor of the group, or with a type that the group gives out (issue #187). Each `impl` is
+//! written by hand: the graph of the app sees an `impl` as an item, not one that a macro writes.
 use super::conversation;
 use super::{Cmd, Msg, background_work, connection};
 use crate::core::agent::terms_io::TermCmd;

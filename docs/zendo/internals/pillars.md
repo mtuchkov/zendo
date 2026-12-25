@@ -26,7 +26,7 @@ feature the user sees; its core part keeps CORE-1. There are three pillars (User
 | Agent | Chat, sessions, terminals, board | `agent` |
 | Code navigation | Jumps, hover, occurrences | `codenav` |
 
-**The ground** is Screen and input (`screen`): panes, keys, mouse, status bar, theme and the stack
+**The ground** is Screen and input (`screen`): panes, keys, mouse, status bar, theme, the stack
 of overlays. Each pillar stands on it, so it has no rules of a pillar. **Plain modules** are Machine
 setup (`machine`) and Media (`media`): small features with no rules of a pillar. **Seams**
 (`seams`, Design) hold the decisions that need the data of two pillars:
@@ -38,13 +38,13 @@ parent: `crates/zendo-core/src/core/app`, `crates/zendo-core/src/core/ui`; COMP-
 **The runtime** is a thin handler for each pillar and the platform (`crates/zendo-runtime/src/runtime/platform`, of no
 pillar): engine, terminal, test driver, file layer.
 
-**The folder is the place**: no list names the pillar of a module; only the user adds a pillar
-folder.
+**The folder is the place**: no list names the pillar of a module; only the user adds
+pillars.
 
 **The groups of Agent** (User, 2026-12-25): `connection` (link, log), `conversation` (threads,
 chat view, inputs, waiting view, images), `sessions` (terminals, tabs, names, board) and
-`background_work` (jobs, titles, processes), each a component in its own folder that names no
-sibling; `Agent` holds only them and the root (COMP-7).
+`background_work` (jobs, titles, processes), each a component in its own folder, naming no
+sibling; `Agent` holds them and the repository root, and routes between them (COMP-7).
 
 ## Terms
 
