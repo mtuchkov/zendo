@@ -1,14 +1,16 @@
 //! The agent group without the root (COMP-4, COMP-7, COMP-8): the out-messages that one child
 //! gives another stay in the group.
-use super::ChatMsg;
 use super::{Agent, Cmd, Msg, Out, Start};
 use crate::core::agent::background_work::jobs::{self, RecapJob};
 use crate::core::agent::background_work::{self as work, recaps};
 use crate::core::agent::board_link::BOARD_REQUEST;
 use crate::core::agent::connection::link;
+use crate::core::agent::conversation;
+use crate::core::agent::conversation::chat_input::Msg as ChatMsg;
 use crate::core::agent::terms_io::TermCmd;
 use crate::core::agent::{
-    LightModel as AgentNews, RecapRead, connection, hold, images, side_chats, terms_io, transcript,
+    LightModel as AgentNews, RecapRead, connection, conversation::hold, conversation::images,
+    side_chats, terms_io, transcript,
 };
 use crate::core::app;
 use crate::core::app::{ComposerMsg, Outgoing};
@@ -58,7 +60,8 @@ fn the_name_of_an_image_reaches_its_chip_in_the_group() {
 fn the_waiting_view_and_the_transcript_talk_in_the_group() {
     let (mut g, t0) = (Agent::default(), testing::now());
     let (key, at0) = (app::session_key(0), times::at(t0));
-    hold::update(&mut g.hold, hold::Msg::Start { n: 0, at: t0 });
+    g.conversation
+        .update(conversation::Msg::hold_start(0, t0), times::at(t0));
     let out = g.update(
         Msg::Transcript(transcript::Msg::TurnEnd {
             key: key.clone(),
@@ -81,28 +84,26 @@ fn the_waiting_view_and_the_transcript_talk_in_the_group() {
         ),
         "{out:?}"
     );
-    assert!(g.hold.is_none());
-    hold::update(&mut g.hold, hold::Msg::Start { n: 0, at: t0 });
-    hold::update(&mut g.hold, hold::Msg::Again(t0));
+    assert!(g.hold().is_none());
+    g.conversation
+        .update(conversation::Msg::hold_start(0, t0), times::at(t0));
+    g.conversation
+        .update(conversation::Msg::hold_again(t0), times::at(t0));
     transcript::update(
         &mut g.threads,
         transcript::Msg::Send {
             key: key.clone(),
-            out: Outgoing {
-                question: "q".into(),
-                text: String::new(),
-                attach: Vec::new(),
-                reads: Vec::new(),
-                sent: None,
-                command: false,
-                n: 1,
-                fresh: false,
-            },
+            out: question("q"),
             known: None,
         },
         at0,
     );
-    let out = g.update(Msg::Hold(hold::Msg::Tick(t0 + Duration::from_secs(6))), at0);
+    let out = g.update(
+        Msg::Conversation(conversation::Msg::Hold(hold::Msg::Tick(
+            t0 + Duration::from_secs(6),
+        ))),
+        at0,
+    );
     assert!(
         matches!(
             &out[..],
@@ -121,6 +122,20 @@ fn the_waiting_view_and_the_transcript_talk_in_the_group() {
             .get(&key)
             .is_some_and(|t| t.busy.is_none() && t.dropped)
     );
+}
+
+/// The question `q` as it goes to the agent.
+fn question(q: &str) -> Outgoing {
+    Outgoing {
+        question: q.into(),
+        text: String::new(),
+        attach: Vec::new(),
+        reads: Vec::new(),
+        sent: None,
+        command: false,
+        n: 1,
+        fresh: false,
+    }
 }
 
 /// A group whose agent runs.
@@ -202,8 +217,12 @@ fn an_answer_goes_to_the_board_or_to_the_agent() {
 #[test]
 fn the_group_asks_the_agent_in_order() {
     let (mut g, t0) = (running(), testing::now());
-    hold::update(&mut g.hold, hold::Msg::Start { n: 0, at: t0 });
-    let sent = agent_commands(g.update(Msg::Hold(hold::Msg::Again(t0)), times::at(t0)));
+    g.conversation
+        .update(conversation::Msg::hold_start(0, t0), times::at(t0));
+    let sent = agent_commands(g.update(
+        Msg::Conversation(conversation::Msg::Hold(hold::Msg::Again(t0))),
+        times::at(t0),
+    ));
     assert!(matches!(&sent[..], [agent::Cmd::Cancel { key }] if *key == app::session_key(0)));
     let images = link::Msg::Ready {
         name: "claude".into(),
@@ -304,8 +323,8 @@ fn the_link_tells_the_root_in_the_outs_of_the_group() {
 #[test]
 fn a_throwaway_session_names_a_pasted_image_in_the_group() {
     let (mut g, t0, path) = (running(), testing::now(), PathBuf::from("/tmp/a.png"));
-    g.chat.update(
-        ChatMsg::Input {
+    g.conversation.update(
+        conversation::Msg::Chat(ChatMsg::Input {
             session: 0,
             msg: ComposerMsg::AddChip {
                 base: "Image #1".into(),
@@ -313,7 +332,7 @@ fn a_throwaway_session_names_a_pasted_image_in_the_group() {
                 attach: Some(Attachment::Image(path.clone())),
                 at_end: false,
             },
-        },
+        }),
         times::now(),
     );
     let ready = link::Msg::Ready {
@@ -326,22 +345,28 @@ fn a_throwaway_session_names_a_pasted_image_in_the_group() {
     let [agent::Cmd::Prompt { key, .. }] = &sent[..] else {
         panic!("the prompt of the image: {sent:?}")
     };
-    assert!(!g.images.idle());
+    assert!(!g.conversation.images_idle());
     let text = images::Msg::Text {
         key: key.clone(),
         text: "red car".into(),
     };
-    g.update(Msg::Images(text), times::at(t0));
+    g.update(
+        Msg::Conversation(conversation::Msg::Images(text)),
+        times::at(t0),
+    );
     let ended = images::Msg::Ended {
         key: key.clone(),
         ok: true,
     };
-    let sent = agent_commands(g.update(Msg::Images(ended), times::at(t0)));
+    let sent = agent_commands(g.update(
+        Msg::Conversation(conversation::Msg::Images(ended)),
+        times::at(t0),
+    ));
     assert!(
         matches!(&sent[..], [agent::Cmd::Forget { key: k }] if k == key),
         "{sent:?}"
     );
-    assert!(g.images.idle());
+    assert!(g.conversation.images_idle());
     assert_eq!(g.chip_labels(0)[0], "⟦Image: red car⟧");
 }
 
@@ -507,8 +532,8 @@ fn an_edit_inside_a_fork_goes_to_the_agent_in_the_group() {
 // of the system, goes from the chat input up to the root as a line of the group, as it is.
 #[test]
 fn an_open_outside_goes_up_as_a_line_of_the_chip_window() {
-    use crate::core::agent::chat_input::composer::window;
-    use crate::core::agent::chat_input::{Cmd as ChatCmd, News};
+    use crate::core::agent::conversation::chat_input::Cmd as ChatCmd;
+    use crate::core::agent::conversation::chat_input::composer::window;
     use crate::core::shared::disk::Opened;
     let (mut g, at) = (Agent::default(), testing::now());
     let click = || {
@@ -527,12 +552,7 @@ fn an_open_outside_goes_up_as_a_line_of_the_chip_window() {
         panic!("the chip asks for its file")
     };
     let out = g.update(
-        Msg::from(News::ChipOpened {
-            session: 0,
-            ticket,
-            label,
-            opened: Opened::Outside,
-        }),
+        Msg::from(super::ChipOpened::opened(0, ticket, label, Opened::Outside)),
         times::at(at),
     );
     assert!(
@@ -844,7 +864,7 @@ fn the_decision_of_the_quit_goes_up_to_the_root() {
 // name.
 #[test]
 fn the_group_lifts_the_outs_of_the_chat_input() {
-    use crate::core::agent::chat_input::EditMsg;
+    use crate::core::agent::conversation::chat_input::EditMsg;
     use crate::keys::ChatAct;
     let mut g = Agent::default();
     let typed = g.update(

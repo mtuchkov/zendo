@@ -5,7 +5,7 @@
 use super::{Agent, Msg, Out};
 use crate::core::agent::background_work as work;
 use crate::core::agent::connection::{self, Connection};
-use crate::core::agent::{images, names};
+use crate::core::agent::{conversation, names};
 use crate::core::shared::TitleJob;
 use crate::core::shared::agent::api::Asked;
 use crate::core::shared::agent::session_key;
@@ -31,7 +31,11 @@ pub(super) fn unasked(g: &mut Agent, question: Asked, prompt: String, at: At, ou
         }
         Asked::Image(path) => {
             if g.connection.running() && g.connection.takes_images() {
-                g.route(Msg::Images(images::Msg::Unasked(path)), at, out);
+                g.route(
+                    Msg::Conversation(conversation::Msg::image_unasked(path)),
+                    at,
+                    out,
+                );
             }
         }
     }

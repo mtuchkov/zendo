@@ -658,7 +658,7 @@ fn a_child_has_the_files_that_it_includes() {
         .find(|(module, _)| module.last().is_some_and(|m| m == "composer"))
         .map(|(_, files)| files)
         .unwrap_or_default();
-    let folder = Path::new("src/core/agent/chat_input");
+    let folder = Path::new("src/core/agent/conversation/chat_input");
     for name in ["at.rs", "composer_msg.rs", "composer_edit.rs", "window.rs"] {
         assert!(
             composer.contains(&folder.join(name)),

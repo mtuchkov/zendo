@@ -14,7 +14,8 @@ use crate::runtime::platform::{disk_look, tree_git};
 use crate::text::{fnv, note_hash, shared};
 use std::path::{Path, PathBuf};
 use zendo_core::core::agent::RecapRead;
-use zendo_core::core::agent::{ChatCmd, ChatNews};
+use zendo_core::core::agent::{ChipOpened, FilesDropped, FilesListed};
+use zendo_core::core::shared::Ticket;
 
 /// A command of a child of the docs group, for the one function of its owner, whose type holds
 /// only the answers of that child (COMP-6, ADR 0043): a command of a backup that waits, the
@@ -174,34 +175,28 @@ pub(in crate::runtime) fn read_recap(
     RecapRead::read(auto, read)
 }
 
-/// A command of the chat inputs: the files of the repository for the `@` suggestions, the file
-/// of a chip for its window or the program of the system (CLAUDE-49, CLAUDE-52), and the files
-/// that a paste names (CLAUDE-16). The answer is the news of the chat inputs (COMP-6).
-pub(in crate::runtime) fn chat_input(ask: ChatCmd, context: &Context) -> ChatNews {
-    use crate::docs::disk;
-    use zendo_core::core::agent::{ChatCmd as Ask, ChatNews as News};
-    match ask {
-        Ask::ListFiles { session } => News::FilesListed {
-            session,
-            files: disk::repo_files(&context.root),
-        },
-        Ask::OpenChip {
-            session,
-            ticket,
-            label,
-            path,
-            image,
-        } => News::ChipOpened {
-            session,
-            ticket,
-            label,
-            opened: disk::open_chip(&path, image, context.opener),
-        },
-        Ask::DroppedFiles { text } => News::Dropped {
-            files: clipboard::dropped_files(&text),
-            text,
-        },
-    }
+/// The files of the repository for the `@` suggestions of agent session `session` (CLAUDE-49):
+/// the answer of the list only (ADR 0043).
+pub(in crate::runtime) fn files_listed(session: usize, context: &Context) -> FilesListed {
+    FilesListed::listed(session, docs_disk::repo_files(&context.root))
+}
+
+/// The file `path` of the chip `label` for its window, or the program of the system for an
+/// `image` (CLAUDE-52): the answer of the open only (ADR 0043).
+pub(in crate::runtime) fn chip_opened(
+    (session, ticket, label): (usize, Ticket, String),
+    (path, image): (&Path, bool),
+    context: &Context,
+) -> ChipOpened {
+    let opened = docs_disk::open_chip(path, image, context.opener);
+    ChipOpened::opened(session, ticket, label, opened)
+}
+
+/// The files that the pasted text `text` names (CLAUDE-16): the answer of the paste only (ADR
+/// 0043).
+pub(in crate::runtime) fn files_dropped(text: String) -> FilesDropped {
+    let files = clipboard::dropped_files(&text);
+    FilesDropped::dropped(text, files)
 }
 
 /// The most chars of the changes of a worktree that go into its recap.

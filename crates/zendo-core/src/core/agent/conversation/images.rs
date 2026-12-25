@@ -7,8 +7,7 @@ use std::collections::HashMap;
 use std::iter;
 use std::path::PathBuf;
 
-/// The key of a throwaway session that names an image starts with this.
-pub const IMAGE_PREFIX: &str = "(image) ";
+pub use crate::core::shared::IMAGE_PREFIX;
 /// The longest name, in chars.
 const LONGEST: usize = 24;
 

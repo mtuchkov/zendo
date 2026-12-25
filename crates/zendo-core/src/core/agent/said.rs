@@ -2,7 +2,7 @@
 //! out-message for a sibling goes back into the group as its message, the rest goes up to the
 //! root. `Agent::image_said` stays in `mod.rs`: here its use of `images::IMAGE_PROMPT` would add
 //! the pair `said::fn → images::fn` to `graph_core_cross_edges`, with no new dependency.
-use super::{Agent, Cmd, Msg, Out, ProcessesOut, asks, background_work, connection, hold, images};
+use super::{Agent, Cmd, Msg, Out, ProcessesOut, asks, background_work, connection, conversation};
 use crate::core::shared::{At, agent};
 
 /// What the connection tells: a command goes up as a command of the group, the search for the
@@ -33,7 +33,8 @@ pub(super) fn connection_said(group: &mut Agent, o: connection::Out, at: At, out
             answer,
         }),
         C::ImageAnswer { path, answer } => {
-            group.route(Msg::Images(images::Msg::Answer { path, answer }), at, out)
+            let answer = conversation::Msg::image_answer(path, answer);
+            group.route(Msg::Conversation(answer), at, out)
         }
         // The jobs start a recap only while the agent is up (WORK-9).
         C::Up(up) => group.route(Msg::Work(background_work::Msg::agent_up(up)), at, out),
@@ -41,40 +42,48 @@ pub(super) fn connection_said(group: &mut Agent, o: connection::Out, at: At, out
     }
 }
 
-pub(super) fn hold_said(group: &mut Agent, outs: Vec<hold::Out>, at: At, out: &mut Vec<Out>) {
-    use crate::core::agent::hold::Out as H;
-    use crate::core::agent::transcript::Msg as T;
-    let mut late = false;
-    for o in outs {
-        match o {
-            H::Cancel(n) => group.route(
-                Msg::send(agent::Cmd::Cancel {
-                    key: group.key_of_slot(n),
-                }),
-                at,
-                out,
-            ),
-            H::Late(n) => {
-                group.route(
-                    Msg::Transcript(T::Late {
-                        key: group.key_of_slot(n),
-                    }),
-                    at,
-                    out,
-                );
-                late = true;
-            }
-            // The queued questions go to the chat input first (HANDOFF-11).
-            H::Start { n, stopped } => {
-                group.route(Msg::Transcript(T::TakeQueue(group.key_of_slot(n))), at, out);
-                out.push(Out::StartCli { n, stopped });
-            }
+/// What the conversation tells: a command for the agent goes to the link, the session view that
+/// waits gets the thread of its slot from the terminals, a question for the name of an image goes
+/// to the connection, and the rest goes on to the root (COMP-3, COMP-7).
+pub(super) fn conversation_said(g: &mut Agent, o: conversation::Out, at: At, out: &mut Vec<Out>) {
+    use conversation::Out as C;
+    match o {
+        C::Send(cmd) => g.route(Msg::send(cmd), at, out),
+        C::HoldCancel(n) => {
+            let key = g.key_of_slot(n);
+            g.route(Msg::send(agent::Cmd::Cancel { key }), at, out);
         }
-    }
-    // After the start of Claude Code: this message stays (HANDOFF-6).
-    if late {
-        out.push(Out::Flash(
-            "the turn did not stop within 5 s: {cli} started anyway".into(),
-        ));
+        C::HoldLate(n) => {
+            let late = super::transcript::Msg::Late {
+                key: g.key_of_slot(n),
+            };
+            g.route(Msg::Transcript(late), at, out);
+        }
+        // The queued questions go to the chat input first (HANDOFF-11).
+        C::HoldStart { n, stopped } => {
+            g.route(Msg::thread_take_queue(g.key_of_slot(n)), at, out);
+            out.push(Out::StartCli { n, stopped });
+        }
+        // With the naming off, nothing names an image (PROFILE-14).
+        C::ImageAskApi { .. } if g.connection.naming_off() => {}
+        C::ImageAskApi { path, prompt } => {
+            let question = agent::api::Asked::Image(path.clone());
+            let ask = connection::Msg::ask_light(question, prompt, Some(path));
+            g.route(Msg::Connection(ask), at, out);
+        }
+        C::ImageAsk { key, path, prompt } => {
+            let attach = vec![agent::Attachment::Image(path)];
+            let ask = connection::Msg::throwaway(key, prompt, attach);
+            g.route(Msg::Connection(ask), at, out);
+        }
+        C::ChatAsk(cmd) => out.push(Out::Ask(Cmd::ChatInput(cmd))),
+        C::Flash(text) => out.push(Out::Flash(text)),
+        C::Chat(said) => out.push(Out::Chat(said)),
+        C::ChipFlash(text) => out.push(Out::ChipFlash(text)),
+        C::ChipCancel { session, ticket } => out.push(Out::ChipCancel { session, ticket }),
+        C::FilesListed { session, files } => out.push(Out::FilesListed { session, files }),
+        C::Dropped { text, files } => out.push(Out::Dropped { text, files }),
+        C::DraftsDue => out.push(Out::DraftsDue),
+        C::Drafts(drafts) => out.push(Out::Drafts(drafts)),
     }
 }

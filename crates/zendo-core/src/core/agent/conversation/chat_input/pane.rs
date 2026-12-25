@@ -3,8 +3,8 @@
 //! It asks the runtime for what an input needs (COMP-6): the input and the chip window do not
 //! know their slot, the pane does.
 use super::{Cmd, Composer, ComposerMsg, ComposerOut, EditMsg, EditOut, News};
-use crate::core::agent::chat_input;
-use crate::core::agent::chat_input::composer::window;
+use crate::core::agent::conversation::chat_input;
+use crate::core::agent::conversation::chat_input::composer::window;
 use crate::core::shared::agent::{Attachment, Command};
 use crate::core::shared::state::InputDraft;
 use crate::core::shared::{At, Chip, SESSIONS, Ticket};
@@ -223,7 +223,7 @@ impl ChatPane {
     }
 
     /// The input of slot `n`: of an agent session, or of a tab (ASIDE-12).
-    pub(in crate::core::agent::chat_input) fn composer(&self, n: usize) -> &Composer {
+    pub(in crate::core::agent::conversation::chat_input) fn composer(&self, n: usize) -> &Composer {
         match n {
             n if n < SESSIONS => &self.sessions[n].composer,
             n => self.tabs.get(&n).unwrap_or(&self.blank),

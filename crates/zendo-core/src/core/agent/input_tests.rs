@@ -1,7 +1,8 @@
 //! The chat inputs as the agent group publishes them, through the messages of the group (COMP-4).
-use crate::core::agent::chat_input::composer::tools;
-use crate::core::agent::chat_input::composer::window;
-use crate::core::agent::chat_input::{ComposerMsg, Msg as ChatMsg};
+use crate::core::agent::conversation;
+use crate::core::agent::conversation::chat_input::composer::tools;
+use crate::core::agent::conversation::chat_input::composer::window;
+use crate::core::agent::conversation::chat_input::{ComposerMsg, Msg as ChatMsg};
 use crate::core::agent::{Agent, Msg};
 use crate::core::shared::agent::{Attachment, Command, Event};
 use crate::core::shared::input_view::Picks;
@@ -96,7 +97,10 @@ fn the_group_tells_the_suggestions_the_tools_and_the_window() {
         description: "review it".into(),
         hint: None,
     };
-    g.update(Msg::Chat(ChatMsg::Commands(vec![review])), times::now());
+    g.update(
+        Msg::Conversation(conversation::Msg::Chat(ChatMsg::Commands(vec![review]))),
+        times::now(),
+    );
     assert!(g.slash_commands(0).contains(&"review".to_string()));
     input(&mut g, 0, ComposerMsg::TypeStr("/rev".into()));
     input(&mut g, 0, ComposerMsg::UpdateSlash);
@@ -135,7 +139,10 @@ fn the_group_passes_on_the_views_of_an_input() {
         description: "review it".into(),
         hint: None,
     };
-    g.update(Msg::Chat(ChatMsg::Commands(vec![review])), times::now());
+    g.update(
+        Msg::Conversation(conversation::Msg::Chat(ChatMsg::Commands(vec![review]))),
+        times::now(),
+    );
     input(&mut g, 2, ComposerMsg::TypeStr("/re".into()));
     input(&mut g, 2, ComposerMsg::UpdateSlash);
     assert!(matches!(g.picks(2), Some(Picks::Slash { total: 1, .. })));

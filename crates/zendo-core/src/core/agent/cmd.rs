@@ -1,7 +1,7 @@
 //! The commands of the children of the agent group (COMP-5, COMP-6).
 
 use crate::core::agent::terms_io::TermCmd;
-use crate::core::agent::{board_link, chat_input, side_chats};
+use crate::core::agent::{board_link, side_chats};
 use crate::core::shared::agent;
 use crate::core::shared::agent::Launch;
 use crate::core::shared::agent::api::Light;
@@ -17,7 +17,7 @@ pub enum Cmd {
     Forks(side_chats::Cmd),
     /// A command of the chat inputs: the files of the `@` suggestions, the file of a chip, the
     /// files that a paste names (CLAUDE-16, CLAUDE-49, CLAUDE-52).
-    ChatInput(chat_input::Cmd),
+    ChatInput(agent::ChatAsk),
     /// A command for the service of the terminals: the Claude Code sessions and the shells. The
     /// services of the runtime take it, and the terminals hear back in their `News`.
     Term(TermCmd),

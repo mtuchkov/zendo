@@ -61,9 +61,9 @@ fn no_message_of_the_jobs_holds_a_time() {
 
 /// The files of the chat input, a child of the agent group.
 const CHAT_INPUT: [&str; 3] = [
-    "src/core/agent/chat_input/pane.rs",
-    "src/core/agent/chat_input/window.rs",
-    "src/core/agent/chat_input/composer_msg.rs",
+    "src/core/agent/conversation/chat_input/pane.rs",
+    "src/core/agent/conversation/chat_input/window.rs",
+    "src/core/agent/conversation/chat_input/composer_msg.rs",
 ];
 
 // MSG-3, COMP-4 (#310): no message of the chat pane, of its inputs or of the chip window holds a
