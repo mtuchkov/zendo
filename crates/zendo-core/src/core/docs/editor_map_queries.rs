@@ -2,7 +2,7 @@
 //! lines (COMP-2, NOTE-28, #290): plain answers, so that the root reads no rows of the editor. The
 //! rows are the ones of the key that the root makes; the editor answers each from its own model.
 use super::Docs;
-use crate::core::docs::editor::Pass;
+use crate::core::shared::read_place::Pass;
 use std::path::Path;
 
 impl Docs {
@@ -14,7 +14,7 @@ impl Docs {
         src: &[String],
         at: (usize, usize),
     ) -> (usize, usize) {
-        self.writer.read_to_source(key, src, at)
+        self.editing.read_to_source(key, src, at)
     }
 
     /// The row and char of the rows of read mode of the key `key` of the source line and char `at`
@@ -25,36 +25,36 @@ impl Docs {
         src: &[String],
         at: (usize, usize),
     ) -> (usize, usize) {
-        self.writer.read_to_shown(key, src, at)
+        self.editing.read_to_shown(key, src, at)
     }
 
     /// The source lines that the rows of read mode of the key `key` are of.
     pub fn read_line_count(&self, key: Option<u64>) -> usize {
-        self.writer.read_line_count(key)
+        self.editing.read_line_count(key)
     }
 
     /// The row of the read view of the pass where the mark of "say it here" is, while the mark is
     /// in the file `path` (NOTE-25).
     pub fn say_row_in(&self, pass: Pass, path: &Path) -> Option<usize> {
-        self.writer.say_row_in(pass, path)
+        self.editing.say_row_in(pass, path)
     }
 
     /// The file of the document of the read view.
     pub fn read_document_path(&self) -> Option<&Path> {
-        self.writer.read_document_path()
+        self.editing.read_document_path()
     }
 
     /// The source line `line` of the document of the read view shows as a rendered comment of
     /// documentation (FILES-119).
     pub fn read_shows_comment(&self, line: usize) -> bool {
-        self.writer.read_shows_comment(line)
+        self.editing.read_shows_comment(line)
     }
 
     /// The comments of documentation of the document of the read view while it is the file `path`
     /// at the version `version` of the held text: whether it has lines of comments, and the version
     /// of the text that they are of (FILES-119, FILES-120).
     pub fn read_comments(&self, path: &Path, version: u64) -> Option<(bool, Option<u64>)> {
-        self.writer.read_comments(path, version)
+        self.editing.read_comments(path, version)
     }
 }
 

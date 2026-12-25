@@ -5,6 +5,7 @@
 //! here.
 use crate::core::shared::Ticket;
 use crate::text::decor::Ask;
+use crate::text::editor::{DateFormat, DateKey};
 use crate::text::loglet::Loglet;
 use crate::text::markdown::{Annotation, Mark};
 use crate::text::shared as text_shared;
@@ -141,4 +142,22 @@ pub enum Out {
     /// `click`: the message of the annotation; none for a place whose content did not come yet
     /// (DOC-23).
     OnAnnotation { click: Option<u64> },
+}
+
+/// A key that the editor takes as text (TEXT-15, TEXT-16, TEXT-17): a key with no action typed
+/// `c`, in prose or in code, in a text `width` chars wide, with the format of the dates of the
+/// machine; or a key while the date selector is on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Key {
+    /// A key with no action typed `c`. In prose, `//` at the start of a word becomes the date of
+    /// the update in the format `dates`, and a line longer than `width` breaks at a word; code only
+    /// wraps (TEXT-15).
+    Char {
+        c: char,
+        prose: bool,
+        width: usize,
+        dates: DateFormat,
+    },
+    /// A key while the date selector is on (TEXT-16, TEXT-17).
+    Date(DateKey),
 }

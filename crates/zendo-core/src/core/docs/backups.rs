@@ -53,10 +53,10 @@ impl Docs {
     /// where a write or a backup waits. A change that meets the text that the editor did not save
     /// keeps both: the text of zendo goes beside the file, and the writes wait (WRITE-18).
     fn loaded_into_editors(&mut self, at: core_shared::At) -> Vec<Out> {
-        let docs = self.writer.written_docs().into_iter();
+        let docs = self.editing.written_docs().into_iter();
         let docs = docs.filter_map(|path| {
             let text = self.navigation.text_of(&path)?;
-            let unsaved = self.writer.unsaved_of(&path);
+            let unsaved = self.editing.unsaved_of(&path);
             let disk = self.navigation.body_of(&path).map(str::to_string);
             Some(storage::Loaded {
                 path,

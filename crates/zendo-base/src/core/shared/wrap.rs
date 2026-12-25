@@ -1,6 +1,7 @@
 //! The wrap and the visible part of a document that a command opens (DOC-8, DOC-9).
 
 use crate::text::code;
+use std::path::Path;
 
 /// The wrap of a document that opens: the column of prose, or the code pane `columns` wide with
 /// the code width `width`, whose gutter needs the number of lines of the text (DOC-8, DOC-9).
@@ -35,6 +36,12 @@ impl Wrap {
     pub fn code(self) -> bool {
         matches!(self, Wrap::Code { .. })
     }
+}
+
+/// The text of the document `path` wraps as prose: it is no code file, whose lines only wrap at the
+/// width of the pane (TEXT-15, DOC-8).
+pub fn prose(path: &Path) -> bool {
+    !code::is_code(path)
 }
 
 /// The width of the text of a code file of `lines` lines in a pane `columns` wide with the code

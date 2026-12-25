@@ -1,11 +1,11 @@
 //! The messages of the docs group: what goes to its children, and the news of the runtime.
 use super::PlainMsg;
-use crate::core::docs::editor::read;
 use crate::core::docs::storage::{self, logs};
-use crate::core::docs::{editor, large, navigation, tabs, work};
+use crate::core::docs::{editing, navigation};
 use crate::core::shared::field_msg::{FieldAt, FieldMsg};
 use crate::core::shared::file_op::Follow;
-use crate::core::shared::{backup_io, base_git, find_io, library_io, link_io, tree_io, writes_io};
+use crate::core::shared::{backup_io, base_git, editor_io, find_io, large_read, library_io};
+use crate::core::shared::{link_io, tabs_io, tree_io, work_io, writes_io};
 use crate::text::shared as text_shared;
 use std::path::PathBuf;
 
@@ -15,20 +15,16 @@ pub enum Msg {
     /// A message of the navigation group: the library of documents, the file tree, the find
     /// panel, the base window and the search of a link.
     Navigation(navigation::Msg),
-    Editor(editor::Msg),
-    Reader(read::Msg),
-    Work(work::Msg),
+    /// A message of the editing group: the editor with its read view, the tabs, the large
+    /// documents and the work (ACTIVE-2, TABS-3, A6b draft, WORK-1).
+    Editing(editing::Msg),
     /// A message of the storage group: the writes, the undo history, the backups (WRITE-13,
     /// UNDO-4, WRITE-23).
     Storage(storage::Msg),
     Logs(logs::Msg),
-    /// A message of the tabs of the agent sessions.
-    Tabs(tabs::Msg),
     /// The disk refused a move during a quit, with these words: the words after the exit name it
     /// (FAIL-6, B4B-90).
     MoveRefused(String),
-    /// A message of the large documents (A6b draft).
-    Large(large::Msg),
     /// The terminal got (`true`) or lost the focus: back in the terminal, write mode looks at its
     /// file at once (UNDO-15).
     Focused(bool),
@@ -87,20 +83,20 @@ pub enum Msg {
 pub enum News {
     /// What the runtime tells the editor: the room for the text of the next save, the answer of a
     /// source of annotations (BUDGET-1, DOC-24).
-    Editor(editor::News),
+    Editor(editor_io::News),
     /// The answer of a scan, a read or a save of a large document (A6b draft).
-    Large(large::News),
+    Large(large_read::News),
     /// What the runtime tells the backups: what it found at a file and its backup, or did with
     /// them, and the answer of the light model about the lost changes (WRITE-23, WRITE-20).
     Conflicts(backup_io::News),
     /// What the runtime tells the tabs (TABS-21, TABS-22).
-    Tabs(tabs::News),
+    Tabs(tabs_io::News),
     /// What the runtime tells the writes: a write ended or failed, the requests of a path ended,
     /// or the file changed outside, which merges into the text that waits (WRITE-12, S76-21).
     Writes(writes_io::News),
     /// What the runtime tells the work: a diff of the delta pane, the text of its changes, or the
     /// text of its base (WORK-8, WORK-14).
-    Work(work::News),
+    Work(work_io::News),
     /// What the runtime tells the find panel: the answers of its worker, the titles of files, the
     /// file of its preview (FIND-36).
     Find(find_io::News),

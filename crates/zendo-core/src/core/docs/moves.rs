@@ -2,7 +2,7 @@
 //! moves that wait for their answers and the writes that follow a moved file; the library, the
 //! editors and the visit follow it here. A move from a name that a waiting move goes to waits for
 //! that answer (S76-34, S76-35).
-use super::{Docs, Out, editor, navigation, storage, work};
+use super::{Docs, Out, editing, navigation, storage};
 use crate::core::app;
 use crate::core::shared::At;
 use crate::core::shared::file_op::{FileOp, Follow};
@@ -137,13 +137,13 @@ impl Docs {
         if editors {
             self.editors_follow(old.clone(), new.clone(), at);
         }
-        let said = self.work.update(work::Msg::VisitMoved { old, new });
+        let said = self.give_editing(editing::Msg::work_visit_moved(old, new), at);
         debug_assert!(said.is_empty(), "a move tells nothing: {said:?}");
     }
 
     /// The editors follow a moved file. They tell nothing for a move.
     fn editors_follow(&mut self, old: PathBuf, new: PathBuf, at: At) {
-        let said = editor::update(&mut self.writer, editor::Msg::Moved { old, new }, at);
+        let said = self.give_editing(editing::Msg::editor_moved(old, new), at);
         debug_assert!(said.is_empty(), "a move tells nothing: {said:?}");
     }
 }

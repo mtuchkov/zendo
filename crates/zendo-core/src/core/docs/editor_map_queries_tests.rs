@@ -2,7 +2,8 @@
 //! with no root (COMP-4).
 use super::Docs;
 use crate::core::docs::Msg;
-use crate::core::docs::editor::{self, Comments, DocumentChange, Pass, Say};
+use crate::core::docs::editing;
+use crate::core::docs::editing::editor::{self, Comments, DocumentChange, Pass, Say};
 use crate::core::shared::editor_io::Body as DocumentBody;
 use crate::core::times::now;
 use crate::text::markdown;
@@ -10,7 +11,7 @@ use std::iter;
 use std::path::Path;
 
 fn edit(d: &mut Docs, msg: editor::Msg) {
-    d.update(Msg::Editor(msg), now());
+    d.update(Msg::Editing(editing::Msg::Editor(msg)), now());
 }
 
 /// A change of the document of the key 1 at `path` with the lines `lines`, and `body`.

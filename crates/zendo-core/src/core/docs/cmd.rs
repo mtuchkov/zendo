@@ -1,14 +1,14 @@
 //! The command of the docs group: the command of one of its children, which the root gives to the
 //! runtime (COMP-5, COMP-6), and the lane and the part of the step where it goes.
 use super::loads;
-use crate::core::docs::{editor, large, tabs, work};
 use crate::core::shared::Visible;
 use crate::core::shared::large_doc::Part;
-use crate::core::shared::{backup_io, writes_io};
+use crate::core::shared::{backup_io, editor_io as editor, large_read as large, writes_io};
 use crate::core::shared::{
     base_git as base_pick, find_io as find, library_io as library, link_io as link_open,
     tree_io as tree,
 };
+use crate::core::shared::{tabs_io as tabs, work_io as work};
 use crate::core::{app, shared as core_shared};
 use std::path::Path;
 

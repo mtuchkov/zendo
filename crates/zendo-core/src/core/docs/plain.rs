@@ -3,10 +3,10 @@
 //! `Rc` (CORE-3, issue #188). The group takes it as the message that it names (COMP-5). The group
 //! narrows the message of each child to the requests of a test: the news of the runtime, as a scan,
 //! a diff or what the worker of the find panel found, has no plain form.
-use super::{EditorPlain, LibraryPlain, Msg};
-use crate::core::docs::editor::read;
+use super::{EditorPlain, LibraryPlain, Msg, WorkPlain};
+use crate::core::docs::editing::plain::Plain as EditingPlain;
 use crate::core::docs::navigation::plain::{FindPlain, Plain, TreePlain};
-use crate::core::docs::{navigation, work};
+use crate::core::docs::{editing, navigation};
 
 /// A request of a test to the docs group, not a fact of the runtime: the plain message of one
 /// child, as a key, a click or a part of the core sends it, narrowed to the requests that a test
@@ -46,15 +46,12 @@ impl TryFrom<Msg> for PlainMsg {
                     Plain::Tree(msg) => PlainMsg::Tree(msg),
                 })
                 .map_err(|msg| Msg::Navigation(*msg)),
-            Msg::Editor(msg) => EditorPlain::try_from(msg)
-                .map(PlainMsg::Editor)
-                .map_err(Msg::Editor),
-            Msg::Reader(msg) => read::PlainMsg::try_from(msg)
-                .map(|msg| PlainMsg::Editor(EditorPlain::Read(msg)))
-                .map_err(Msg::Reader),
-            Msg::Work(msg) => WorkPlain::try_from(msg)
-                .map(PlainMsg::Work)
-                .map_err(Msg::Work),
+            Msg::Editing(msg) => editing::Msg::into_plain(msg)
+                .map(|plain| match plain {
+                    EditingPlain::Editor(msg) => PlainMsg::Editor(msg),
+                    EditingPlain::Work(msg) => PlainMsg::Work(msg),
+                })
+                .map_err(|msg| Msg::Editing(*msg)),
             other => Err(other),
         }
     }
@@ -64,50 +61,10 @@ impl From<PlainMsg> for Msg {
     fn from(msg: PlainMsg) -> Self {
         match msg {
             PlainMsg::Library(msg) => navigation_plain(Plain::Library(msg)),
-            PlainMsg::Editor(msg) => Msg::Editor(msg.into_msg()),
+            PlainMsg::Editor(msg) => Msg::Editing(EditingPlain::Editor(msg).into_msg()),
             PlainMsg::Find(msg) => navigation_plain(Plain::Find(msg)),
             PlainMsg::Tree(msg) => navigation_plain(Plain::Tree(msg)),
-            PlainMsg::Work(msg) => Msg::Work(msg.into_msg()),
-        }
-    }
-}
-
-/// A message of the work that a test sends, as a key or a part of the core sends it: each variant
-/// is the one of `work::Msg` with its name.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WorkPlain {
-    Toggle,
-    SwitchBase,
-    Interact(u32),
-    SyncVisit,
-    EndVisit,
-}
-
-impl TryFrom<work::Msg> for WorkPlain {
-    /// A message that a test does not send comes back.
-    type Error = work::Msg;
-
-    fn try_from(msg: work::Msg) -> Result<Self, work::Msg> {
-        Ok(match msg {
-            work::Msg::Toggle => WorkPlain::Toggle,
-            work::Msg::SwitchBase => WorkPlain::SwitchBase,
-            work::Msg::Interact(n) => WorkPlain::Interact(n),
-            work::Msg::SyncVisit => WorkPlain::SyncVisit,
-            work::Msg::EndVisit => WorkPlain::EndVisit,
-            other => return Err(other),
-        })
-    }
-}
-
-impl WorkPlain {
-    /// The message of the child that it names.
-    pub(super) fn into_msg(self) -> work::Msg {
-        match self {
-            WorkPlain::Toggle => work::Msg::Toggle,
-            WorkPlain::SwitchBase => work::Msg::SwitchBase,
-            WorkPlain::Interact(n) => work::Msg::Interact(n),
-            WorkPlain::SyncVisit => work::Msg::SyncVisit,
-            WorkPlain::EndVisit => work::Msg::EndVisit,
+            PlainMsg::Work(msg) => Msg::Editing(EditingPlain::Work(msg).into_msg()),
         }
     }
 }

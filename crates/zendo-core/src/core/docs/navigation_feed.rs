@@ -1,11 +1,12 @@
 //! What the docs group gives the navigation group and takes from it (COMP-3, COMP-7): its
 //! messages, with what the editors and the storage group know as facts, and what it asks of them,
 //! which the group gives to them; the rest goes to the root as the outs of the group.
-use super::{Cmd, Docs, Msg, Out, backups, editor, large, loads, navigation, storage, work};
+use super::{Cmd, Docs, Out, backups, editing, loads, navigation, storage};
 use crate::core::shared::At;
 use crate::core::shared::Ticket;
 use crate::core::shared::library_io::Out as LibraryOut;
 use crate::core::shared::library_io::{Asked, Cmd as LibraryCmd, News as LibraryNews};
+use crate::core::shared::read_place::Pass;
 use crate::core::shared::tree_io::Out as TreeOut;
 use std::path::{Path, PathBuf};
 
@@ -46,15 +47,8 @@ impl Docs {
                 path,
                 budget,
                 height,
-            } => {
-                let view = large::Msg::View {
-                    path,
-                    budget,
-                    height,
-                };
-                self.update(Msg::Large(view), at)
-            }
-            Said::Touched => self.update(Msg::Large(large::Msg::Touched), at),
+            } => self.editing_update(editing::Msg::large_view(path, budget, height), at),
+            Said::Touched => self.editing_update(editing::Msg::large_touched(), at),
             Said::Loaded => backups::loaded_into_editors(self, at),
             // `Docs::library_news` gives the blocks of an open that it holds.
             Said::Blocks => Vec::new(),
@@ -77,7 +71,7 @@ impl Docs {
                 };
                 self.storage_update(save, at)
             }
-            Said::BaseMoved => self.update(Msg::Work(work::Msg::BaseMoved), at),
+            Said::BaseMoved => self.editing_update(editing::Msg::work_base_moved(), at),
             out => to_root(out),
         }
     }
@@ -98,8 +92,8 @@ impl Docs {
         }
         let waiting = self.storage.waiting_paths();
         let held = self
-            .writes_in(editor::Pass::Screen)
-            .then(|| self.path_in(editor::Pass::Screen).cloned())
+            .writes_in(Pass::Screen)
+            .then(|| self.path_in(Pass::Screen).cloned())
             .flatten();
         let mut blocks = news.take_blocks();
         let news = navigation::Msg::LibraryNews {
@@ -111,9 +105,8 @@ impl Docs {
         for out in self.navigation.update(news, at) {
             match (out, blocks.take()) {
                 (navigation::Out::Blocks, Some((path, kept))) => {
-                    let blocks = editor::Msg::Blocks { path, kept };
-                    let told = editor::update(&mut self.writer, blocks, at);
-                    said.extend(told.into_iter().map(super::editor_said));
+                    let told = self.give_editing(editing::Msg::editor_blocks(path, kept), at);
+                    said.extend(told.into_iter().flat_map(|out| self.editing_said(out, at)));
                 }
                 (out, held) => {
                     blocks = held;

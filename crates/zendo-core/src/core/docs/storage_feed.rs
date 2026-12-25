@@ -1,7 +1,7 @@
 //! What the docs group gives the storage group and takes from it (COMP-3, COMP-7): its messages,
 //! with what the library and the editors know as facts, and what it asks of them, which the group
 //! gives to them; the rest goes to the root as the outs of the group.
-use super::{Cmd, Docs, Msg, Out, editor, navigation, storage};
+use super::{Cmd, Docs, Out, editing, navigation, storage};
 use crate::core::app;
 use crate::core::shared::At;
 use crate::core::shared::file_op::FileOp;
@@ -25,16 +25,15 @@ impl Docs {
             Said::HasText { path, body } => {
                 self.navigation_update(navigation::Msg::HasText { path, body }, at)
             }
-            Said::Rebase { path, text } => self.give_editor(editor::Msg::Rebase { path, text }, at),
+            Said::Rebase { path, text } => {
+                self.give_editor(editing::Msg::editor_rebase(path, text), at)
+            }
             Said::External { path, text } => {
-                self.give_editor(editor::Msg::External { path, text }, at)
+                self.give_editor(editing::Msg::editor_external(path, text), at)
             }
-            Said::NotWritten(path) => self.give_editor(editor::Msg::NotWritten(path), at),
+            Said::NotWritten(path) => self.give_editor(editing::Msg::editor_not_written(path), at),
             Said::Take { path, text } => self.take(path, text, at),
-            Said::Resume(kept) => {
-                let (log, text) = (kept.log, kept.text);
-                self.update(Msg::Editor(editor::Msg::Resume { log, text }), at)
-            }
+            Said::Resume(kept) => self.editing_update(editing::Msg::editor_resume(kept), at),
             Said::Reload => self.navigation_update(navigation::Msg::LoadAgain, at),
             Said::KeepBoth { path, own, chosen } => self.keep_both(path, own, chosen, at),
             Said::Chose {
@@ -42,7 +41,7 @@ impl Docs {
                 chosen,
                 zendo,
             } => {
-                let typed = self.writer.unsaved_of(&path);
+                let typed = self.editing.unsaved_of(&path);
                 let chosen = storage::Msg::Chosen {
                     path,
                     chosen,
@@ -82,19 +81,15 @@ impl Docs {
     }
 
     /// The editors take the message; the group takes nothing that they tell for it.
-    fn give_editor(&mut self, msg: editor::Msg, at: At) -> Vec<Out> {
-        drop(editor::update(&mut self.writer, msg, at));
+    fn give_editor(&mut self, msg: editing::Msg, at: At) -> Vec<Out> {
+        drop(self.give_editing(msg, at));
         Vec::new()
     }
 
     /// The editors and the library take `text` as the text of the document (S74-3).
     fn take(&mut self, path: PathBuf, text: String, at: At) -> Vec<Out> {
         let own = text.trim_end_matches('\n').to_string();
-        let take = editor::Msg::Take {
-            path: path.clone(),
-            text: own,
-        };
-        self.give_editor(take, at);
+        self.give_editor(editing::Msg::editor_take(path.clone(), own), at);
         let body = text.into();
         self.navigation_update(navigation::Msg::HasText { path, body }, at)
     }

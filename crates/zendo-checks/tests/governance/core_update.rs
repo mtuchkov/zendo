@@ -941,7 +941,7 @@ fn each_answer_of_a_command_goes_into_a_latest() {
             "an answer of the annotations carries the ticket of its ask; the `Latest` of the writer checks it",
         ),
         (
-            "src/core/docs/editor/writer_notes.rs: Asks.asked",
+            "src/core/docs/editing/editor/writer_notes.rs: Asks.asked",
             "the ask that waits beside its `Latest<()>`, with the version of the text it is for",
         ),
         (
@@ -1322,7 +1322,9 @@ fn a_path_of_the_core_names_the_type_of_its_own_module() {
         "the music has no message with a ticket"
     );
     assert_eq!(
-        parts(syn::parse_quote!(crate::core::docs::tabs::whose::Msg)),
+        parts(syn::parse_quote!(
+            crate::core::docs::editing::tabs::whose::Msg
+        )),
         1,
         "the message of the colors of the tabs, a module of `tabs`, holds a ticket"
     );

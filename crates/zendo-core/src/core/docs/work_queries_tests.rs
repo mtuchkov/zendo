@@ -1,14 +1,15 @@
 //! The plain answers of the docs group about the work, with no root (COMP-4).
 use super::Docs;
 use crate::core::docs::Msg;
-use crate::core::docs::work::{self, ENGAGED};
+use crate::core::docs::editing;
+use crate::core::docs::editing::work::{self, ENGAGED};
 use crate::core::shared::ink;
 use crate::core::shared::theme::THEMES;
 use crate::core::times::now;
 use std::path::Path;
 
 fn work(d: &mut Docs, msg: work::Msg) {
-    d.update(Msg::Work(msg), now());
+    d.update(Msg::Editing(editing::Msg::Work(msg)), now());
 }
 
 // COMP-4, VIEW-1: the pane is open after its message, and closed after the next.

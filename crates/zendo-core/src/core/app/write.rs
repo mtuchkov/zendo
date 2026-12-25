@@ -6,9 +6,9 @@ use crate::core::app::{
     write_large, write_rows,
 };
 use crate::core::docs;
+use crate::core::shared::{editor_io, wrap};
 use crate::keys;
 use crate::keys::WriteAct;
-use crate::text::code;
 
 pub(in crate::core) fn key_write(
     app: &mut App,
@@ -84,7 +84,7 @@ fn write_edit(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
         write_rows::move_rows(app, cmds, *delta);
         return Some(false);
     }
-    let prose = !app.docs.edit_path().is_some_and(|p| code::is_code(p));
+    let prose = app.docs.edit_path().is_none_or(|p| wrap::prose(p));
     let msg = match a {
         // Prose goes on with the list and closes a fence; code keeps the indent of the line.
         WriteAct::Newline => docs::Msg::editor_newline(prose),
@@ -121,18 +121,15 @@ fn write_key(app: &mut App, cmds: &mut Commands, k: KeyEvent) -> bool {
         return false;
     };
     let width = fit::text_width(app);
-    let prose = !app.docs.edit_path().is_some_and(|p| code::is_code(p));
+    let prose = app.docs.edit_path().is_none_or(|p| wrap::prose(p));
     let dates = app.machine.dates;
-    edit(
-        app,
-        cmds,
-        docs::Msg::Editor(docs::EditorMsg::Type {
-            c,
-            prose,
-            width,
-            dates,
-        }),
-    );
+    let key = editor_io::Key::Char {
+        c,
+        prose,
+        width,
+        dates,
+    };
+    edit(app, cmds, docs::Msg::editor_key(key));
     true
 }
 

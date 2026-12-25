@@ -27,8 +27,11 @@ pub(in crate::core) fn date_key(
     };
     let took = match pane {
         Pane::Write => {
-            let outs =
-                docs_calls::docs_update(app, cmds, docs::Msg::Editor(docs::EditorMsg::Date(key)));
+            let outs = docs_calls::docs_update(
+                app,
+                cmds,
+                docs::Msg::editor_key(editor_io::Key::Date(key)),
+            );
             outs.iter()
                 .any(|o| matches!(o, docs::Out::Editor(editor_io::Out::Edited)))
         }

@@ -1,14 +1,15 @@
 //! The answers of the docs group for the fit of the screen, with no root (COMP-4).
 use super::Docs;
 use crate::core::docs::Msg;
-use crate::core::docs::editor::{self, DocumentChange, Pass, TextPlace, read};
+use crate::core::docs::editing;
+use crate::core::docs::editing::editor::{self, DocumentChange, Pass, TextPlace, read};
 use crate::core::shared::editor_io::Body as DocumentBody;
 use crate::core::times::now;
 use crate::text::markdown;
 use std::path::Path;
 
 fn edit(d: &mut Docs, msg: editor::Msg) {
-    d.update(Msg::Editor(msg), now());
+    d.update(Msg::Editing(editing::Msg::Editor(msg)), now());
 }
 
 /// A change of the document of the key `key` at `/r/a.md` with the lines `lines`.
@@ -108,12 +109,15 @@ fn the_group_tells_the_document_of_write_mode() {
         row: 4,
         anchor: None,
     };
-    d.update(Msg::Reader(moved), now());
+    d.update(Msg::Editing(editing::Msg::Reader(moved)), now());
     let top = d.written_anchor_in(front, 0, (0, 10));
     assert_eq!(top, Some((4, (4, 0))), "the top row of the screen");
     assert!(matches!(
         d.written_moved_in(front, top),
-        Some(Msg::Reader(read::Msg::RowsMoved { scroll: 4, .. }))
+        Some(Msg::Editing(editing::Msg::Reader(read::Msg::RowsMoved {
+            scroll: 4,
+            ..
+        })))
     ));
     assert!(d.written_moved_in(front, None).is_none());
 }
@@ -126,10 +130,13 @@ fn the_group_gives_the_messages_that_keep_the_place_of_the_cursor() {
     let src: Vec<String> = lines.map(String::from).to_vec();
     let mut d = read_on(&lines);
     let doc = Path::new("/r/a.md");
-    d.update(Msg::Reader(read::Msg::Place { row: 2, col: 6 }), now());
+    d.update(
+        Msg::Editing(editing::Msg::Reader(read::Msg::Place { row: 2, col: 6 })),
+        now(),
+    );
     let msgs = d.text_place_in(Pass::Front, doc, &src);
     assert!(
-        matches!(&msgs[..], [Msg::Reader(read::Msg::Remember(at))] if *at == TextPlace::at(doc.into(), 1, (2, 6))),
+        matches!(&msgs[..], [Msg::Editing(editing::Msg::Reader(read::Msg::Remember(at)))] if *at == TextPlace::at(doc.into(), 1, (2, 6))),
         "{msgs:?}"
     );
     let places = d.read_places_in(Pass::Front, 0).expect("current rows");
@@ -138,7 +145,10 @@ fn the_group_gives_the_messages_that_keep_the_place_of_the_cursor() {
     assert!(
         matches!(
             &msgs[..],
-            [Msg::Reader(read::Msg::RowsMoved { row: 3, .. })]
+            [Msg::Editing(editing::Msg::Reader(read::Msg::RowsMoved {
+                row: 3,
+                ..
+            }))]
         ),
         "one row of a head more: {msgs:?}"
     );

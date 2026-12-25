@@ -1,7 +1,8 @@
 //! The view of the editor through the docs group, with no root (COMP-1, COMP-4).
 use super::Docs;
 use crate::core::docs::Msg;
-use crate::core::docs::editor::{self, DocumentChange, Pass, read};
+use crate::core::docs::editing;
+use crate::core::docs::editing::editor::{self, DocumentChange, Pass, read};
 use crate::core::shared::paint::Styles;
 use crate::core::shared::theme::THEMES;
 use crate::core::times::now;
@@ -13,7 +14,7 @@ use std::path::Path;
 use zendo_test_support::testing::screen::{TestTerminal, test_terminal};
 
 fn edit(d: &mut Docs, msg: editor::Msg) {
-    d.update(Msg::Editor(msg), now());
+    d.update(Msg::Editing(editing::Msg::Editor(msg)), now());
 }
 
 /// The group with a document of read mode of the key 1 at `/r/a.md` with the lines `lines`.
@@ -42,7 +43,10 @@ fn read_on(lines: &[&str]) -> Docs {
 #[test]
 fn the_group_draws_read_mode_of_its_editor() {
     let mut d = read_on(&["one two", "", "three"]);
-    d.update(Msg::Reader(read::Msg::Place { row: 2, col: 3 }), now());
+    d.update(
+        Msg::Editing(editing::Msg::Reader(read::Msg::Place { row: 2, col: 3 })),
+        now(),
+    );
     let mut term = test_terminal(20, 4);
     let col = Rect::new(0, 0, 20, 4);
     let draw = |term: &mut TestTerminal, d: &Docs, key: u64| {

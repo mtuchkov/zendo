@@ -3,10 +3,11 @@ use std::path::PathBuf;
 
 use crate::core::docs::navigation::{find, library, tree};
 use crate::core::docs::storage::{conflicts, writes};
-use crate::core::docs::{Cmd, News, large};
-use crate::core::docs::{editor, tabs, work};
+use crate::core::docs::{Cmd, News};
 use crate::core::shared::writes_io;
 use crate::core::shared::{Latest, Ticket};
+use crate::core::shared::{editor_io as editor, large_read as large};
+use crate::core::shared::{tabs_io as tabs, work_io as work};
 use crate::text::shared::Shared;
 
 fn ticket() -> Ticket {

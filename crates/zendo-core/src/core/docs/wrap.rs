@@ -2,13 +2,13 @@
 //! so that the root names only its child: `Msg::docs(library::News::..)` (issue #304). Each
 //! `impl` is written by hand: the graph of the app sees an `impl` as an item, not one that a
 //! macro writes.
-use super::{Cmd, News, PlainMsg, large};
-use crate::core::docs::{editor, tabs, work};
-use crate::core::shared::{backup_io, writes_io};
+use super::{Cmd, News, PlainMsg};
+use crate::core::shared::{backup_io, editor_io as editor, large_read as large, writes_io};
 use crate::core::shared::{
     base_git as base_pick, find_io as find, library_io as library, link_io as link_open,
     tree_io as tree,
 };
+use crate::core::shared::{tabs_io as tabs, work_io as work};
 
 impl From<editor::News> for News {
     fn from(news: editor::News) -> Self {

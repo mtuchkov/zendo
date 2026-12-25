@@ -1,11 +1,13 @@
 //! The queries of the docs group: what the view, the runtime and the root read of its children.
 use super::Docs;
-#[cfg(test)]
-use crate::core::docs::editor::Writer;
 #[cfg(any(test, feature = "testing"))]
-use crate::core::docs::large;
-use crate::core::docs::work;
+use crate::core::docs::editing::Editing;
+#[cfg(test)]
+use crate::core::docs::editing::editor::Writer;
+#[cfg(test)]
+use crate::core::docs::editing::{large, work};
 use crate::core::shared::backup::QuestionView;
+use crate::core::shared::delta_base::DeltaView;
 use std::path::{Path, PathBuf};
 
 impl Docs {
@@ -19,7 +21,7 @@ impl Docs {
     /// The note pane and the float: the unit tests of the pillar read the model.
     #[cfg(test)]
     pub(in crate::core::docs) fn writer(&self) -> &Writer {
-        &self.writer
+        self.editing.writer()
     }
 
     /// What the question of a backup that waits for the choice of the user shows (WRITE-18 to
@@ -65,12 +67,12 @@ impl Docs {
     /// The delta and the visit that counts: the unit tests read them.
     #[cfg(test)]
     pub fn work(&self) -> &work::Work {
-        &self.work
+        self.editing.work()
     }
 
     /// What the screen shows of the delta pane: the view of the work.
-    pub fn work_view(&self) -> work::View {
-        self.work.view()
+    pub fn work_view(&self) -> DeltaView {
+        self.editing.work_view()
     }
 
     /// The docs group whose large documents open their views with windows of the margin `margin`:
@@ -78,7 +80,7 @@ impl Docs {
     #[cfg(any(test, feature = "testing"))]
     pub(in crate::core) fn with_large_margin(margin: usize) -> Docs {
         Docs {
-            large: large::LargeDocs::with_margin(margin),
+            editing: Editing::with_large_margin(margin),
             ..Docs::default()
         }
     }
@@ -87,15 +89,15 @@ impl Docs {
     /// unit tests read them.
     #[cfg(test)]
     pub(in crate::core) fn large(&self) -> &large::LargeDocs {
-        &self.large
+        self.editing.large()
     }
 
     /// The read view of the large document that the note pane shows, while it is the current
     /// document: the unit tests read it.
     #[cfg(test)]
     pub(in crate::core) fn large_view(&self) -> Option<&large::View> {
-        self.large
-            .shown()
+        self.editing
+            .large_shown()
             .filter(|view| self.navigation.current().map(PathBuf::as_path) == Some(view.path()))
     }
 }
