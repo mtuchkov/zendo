@@ -72,7 +72,6 @@ pub use msg::{Msg, News};
 pub use conflicts::window as conflicts_window;
 pub use editor::{Float, Geometry, Msg as EditorMsg, Out as EditorOut, shown_to_source_in};
 pub use find::{FindMode, Out as FindOut};
-pub use large::{Large, LargeDocs, Msg as LargeMsg, Out as LargeOut, View as LargeView};
 pub use library::Out as LibraryOut;
 pub use logs::Msg as LogsMsg;
 pub use tabs::Out as TabsOut;

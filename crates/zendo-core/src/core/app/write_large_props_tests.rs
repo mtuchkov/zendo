@@ -198,7 +198,7 @@ impl World {
         let path = path.to_path_buf();
         self.run(|app, cmds| files::open_file(app, cmds, path));
         self.app.focus = Focus::Note;
-        let Some(doc) = self.app.docs.large_view().map(docs::LargeView::doc) else {
+        let Some(doc) = self.app.docs.large_view().map(|view| view.doc()) else {
             return;
         };
         let mut answers = 0;

@@ -226,6 +226,7 @@ impl Writing {
 
     /// The memory that the write mode holds: the draft, the ops of the undo and of a save, and
     /// the snapshot (DOC-27: added text only).
+    #[cfg(test)]
     pub fn memory(&self) -> usize {
         let ops = |ops: &[Op]| {
             ops.iter()

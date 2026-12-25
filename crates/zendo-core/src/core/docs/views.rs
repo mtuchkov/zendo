@@ -93,15 +93,25 @@ impl Docs {
         self.work.view()
     }
 
+    /// The docs group whose large documents open their views with windows of the margin `margin`:
+    /// the tests keep their windows small (`app::testing::docs_with_large_margin` for the runtime).
+    #[cfg(any(test, feature = "testing"))]
+    pub(in crate::core) fn with_large_margin(margin: usize) -> Docs {
+        Docs {
+            large: large::LargeDocs::with_margin(margin),
+            ..Docs::default()
+        }
+    }
+
     /// The large documents, and the read view of the one that the note pane shows (A6b draft): the
-    /// unit tests read them (`app::testing::large_docs_of` for the runtime).
+    /// unit tests read them (`app::testing::large_unsaved` for the runtime).
     #[cfg(any(test, feature = "testing"))]
     pub(in crate::core) fn large(&self) -> &large::LargeDocs {
         &self.large
     }
 
     /// The read view of the large document that the note pane shows, while it is the current
-    /// document: the unit tests read it (`app::testing::large_view` for the runtime).
+    /// document: the unit tests read it (`app::testing::large_top` for the runtime).
     #[cfg(any(test, feature = "testing"))]
     pub(in crate::core) fn large_view(&self) -> Option<&large::View> {
         self.large

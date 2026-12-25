@@ -43,6 +43,7 @@ impl LargeDocs {
     }
 
     /// The times that edits of a document that closed were dropped, each with its words.
+    #[cfg(test)]
     pub fn drops(&self) -> u64 {
         self.drops
     }

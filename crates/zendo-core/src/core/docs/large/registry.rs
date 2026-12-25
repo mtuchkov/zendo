@@ -97,7 +97,7 @@ impl Default for LargeDocs {
 
 impl LargeDocs {
     /// The large documents whose views open with windows of the margin `margin`: the unit tests
-    /// keep their windows small (`app::testing::large_docs` for the runtime).
+    /// keep their windows small (`app::testing::docs_with_large_margin` for the runtime).
     #[cfg(any(test, feature = "testing"))]
     pub(in crate::core) fn with_margin(margin: usize) -> Self {
         Self {
@@ -115,9 +115,8 @@ impl LargeDocs {
         (doc, cmds)
     }
 
-    /// The owner of the document `doc`: the unit tests read it (`app::testing::large` for the
-    /// runtime).
-    #[cfg(any(test, feature = "testing"))]
+    /// The owner of the document `doc`: the unit tests read it.
+    #[cfg(test)]
     pub(in crate::core) fn get(&self, doc: u64) -> Option<&Large> {
         self.owners.get(&doc)
     }

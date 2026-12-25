@@ -697,23 +697,10 @@ fn a_move_while_the_place_of_an_open_waits_drops_the_place() {
 #[test]
 fn an_answer_goes_through_the_step_to_its_owner() {
     let mut app = tests::app();
-    let shape = windows::Shape {
-        budget: BUDGET,
-        margin: windows::MARGIN,
-    };
-    let open = tests::docs_in(&mut app).update(
-        docs::Msg::Large(docs::LargeMsg::Open {
-            path: "/docs/big.md".into(),
-            shape,
-        }),
-        times::now(),
-    );
-    let scan = open
+    let open = opened(&mut app);
+    let scan = asks(&open)
         .into_iter()
-        .find_map(|out| match out {
-            docs::Out::Do(docs::Cmd::Large(ask @ large_read::Cmd::Index { .. })) => Some(ask),
-            _ => None,
-        })
+        .find(|ask| matches!(ask, large_read::Cmd::Index { .. }))
         .expect("the scan");
     let cmds = step(&mut app, answer(&scan, &text(7)));
     assert!(

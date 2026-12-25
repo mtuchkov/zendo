@@ -112,10 +112,6 @@ impl Large {
         (large, cmds)
     }
 
-    pub fn doc(&self) -> u64 {
-        self.doc
-    }
-
     /// The windows of the last scan, unless a scan waits or the owner stopped.
     pub(super) fn ready(&self) -> Option<&Scanned> {
         self.scanned
@@ -275,6 +271,7 @@ impl Large {
     /// (A6W-26): the bytes of the block where the line starts over the lines that start in it; for
     /// a line whose end is in a later block, the bytes from its block to the block of its end
     /// (A6W-35).
+    #[cfg(test)]
     pub fn estimated_bytes(&self, line: usize) -> Option<u64> {
         let index = self.ready()?.windows.index();
         let block = index.newline_block(line).unwrap_or(0);

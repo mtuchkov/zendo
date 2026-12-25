@@ -328,6 +328,21 @@ fn press(app: &mut App, context: &Context, code: keys::KeyCode, modifiers: keys:
     drive(app, context, cmds);
 }
 
+/// The number of the line of the cursor, as the screen draws the line `line <n>` of the view.
+fn cursor_line(app: &App) -> usize {
+    use crate::core::shared::large_draw::Row;
+    let draw = query::docs(app).large_draw(30, 100).expect("the view");
+    let row = draw.cursor.and_then(|at| draw.rows.get(at).cloned());
+    let Some(Row::Text(text) | Row::Cut(text)) = row else {
+        panic!("no line of the cursor: {draw:?}");
+    };
+    let number = text
+        .trim()
+        .strip_prefix("line ")
+        .and_then(|n| n.parse().ok());
+    number.expect("the line of the cursor names its number")
+}
+
 // DOC-31, DOC-32: a file larger than the budget of its windows, with `\r\n` line ends, opens in
 // write mode; an edit of a line in its middle, saved with esc, gives the file with that line
 // changed and each other byte as it was, the line ends kept. Undo after the save takes the edit
@@ -358,7 +373,7 @@ fn a_large_document_saves_its_edits_from_the_file() {
     );
     drive(&mut app, &context, cmds);
     (0..900).for_each(|_| press(&mut app, &context, KeyCode::PageDown, KeyModifiers::NONE));
-    let row = testing::large_view(query::docs(&app)).unwrap().row();
+    let row = cursor_line(&app);
     assert!(
         (20_000..30_000).contains(&row),
         "the middle of the file: {row}"
@@ -379,11 +394,8 @@ fn a_large_document_saves_its_edits_from_the_file() {
         "the edited line, each other byte as it was"
     );
     assert!(
-        !testing::large_docs_of(query::docs(&app)).saving()
-            && !testing::large_docs_of(query::docs(&app))
-                .writing()
-                .unwrap()
-                .unsaved()
+        !query::docs(&app).large_saving()
+            && testing::large_unsaved(query::docs(&app)) == Some(false)
     );
     press(&mut app, &context, KeyCode::Char('i'), KeyModifiers::NONE);
     press(

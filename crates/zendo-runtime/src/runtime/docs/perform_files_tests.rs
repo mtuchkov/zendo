@@ -175,10 +175,7 @@ fn a_large_file_opens_from_its_windows() {
         fs::read_to_string(&path).unwrap() == format!("x{text}"),
         "the save writes the edit"
     );
-    assert!(
-        screen(&a).contains("xlog line 000000")
-            && !testing::large_docs_of(query::docs(&a)).saving()
-    );
+    assert!(screen(&a).contains("xlog line 000000") && !query::docs(&a).large_saving());
 }
 
 // A6b, A6W-91, FAIL-1: a note that grows past the budget of the windows (lowered to 64 KiB) while
