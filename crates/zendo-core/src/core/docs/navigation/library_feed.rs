@@ -140,8 +140,10 @@ impl Navigation {
 
     /// What the library said goes on; a load goes on with the open note, which keeps its mode
     /// while it is open: the load reads it whatever its size, so that it does not leave the
-    /// library when it grows past the budget (A6W-91). The docs group adds the files of the failed
-    /// writes. A command of the library goes up as a command of the group.
+    /// library when it grows past the budget (A6W-91). The open note is the one of the library
+    /// when the group builds the load, before the docs group gives the editors the load that came
+    /// with it. The docs group adds the files of the failed writes. A command of the library goes
+    /// up as a command of the group.
     pub(super) fn said(&self, out: LibraryOut) -> Vec<Out> {
         match out {
             LibraryOut::Load {
