@@ -53,6 +53,12 @@ impl Agent {
         self.view.shows_block(&self.threads)
     }
 
+    /// The texts in which the root looks for the link under the cursor of the transcript, each
+    /// with the char of the cursor in it (LINK-1, ADR 0031); none without a row there.
+    pub fn link_texts(&self) -> Option<Vec<(String, usize)>> {
+        self.view.link_texts(&self.threads)
+    }
+
     /// The time of the next row of the scroll of the transcript to the end at `now` (PANES-65).
     pub fn follow_at(&self, now: Instant) -> Option<Instant> {
         self.view.follow_time(&self.threads, now)

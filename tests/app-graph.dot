@@ -7685,7 +7685,6 @@ digraph app {
   "core::app::link_open::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::link_open::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::link_open::fn" -> "core::app::app_config::Config" [label="reads"];
-  "core::app::link_open::fn" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::app::link_open::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::link_open::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "core::app::link_open::fn" -> "core::app::code_nav::comments::fn" [label="uses"];
@@ -7702,10 +7701,8 @@ digraph app {
   "core::app::link_open::fn" -> "core::app::App" [label="uses"];
   "core::app::link_open::fn" -> "core::app::note_tabs::TabChange" [label="uses"];
   "core::app::link_open::fn" -> "core::app::note_tabs::fn" [label="uses"];
-  "core::app::link_open::fn" -> "core::app::shown::Shown" [label="reads"];
   "core::app::link_open::fn" -> "core::app::steps::fn" [label="uses"];
   "core::app::link_open::fn" -> "core::app::task::Task" [label="uses"];
-  "core::app::link_open::fn" -> "core::app::chat_view::transcript::Transcript" [label="reads"];
   "core::app::link_open::fn" -> "core::app::transcript_keys::fn" [label="uses"];
   "core::app::link_open::fn" -> "core::app::version::fn" [label="uses"];
   "core::app::link_open::fn" -> "core::docs::editor::writer::pass::Pass" [label="uses"];

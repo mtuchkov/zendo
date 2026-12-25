@@ -216,30 +216,8 @@ pub(in crate::core) fn open_link_at_transcript(
     cmds: &mut Commands,
     or: NoLink,
 ) -> bool {
-    let transcript = app.agent.view().transcript();
-    let ((row, col), rows) = (
-        transcript.cursor(),
-        app.agent.view().rows(app.agent.threads()),
-    );
-    let Some(here) = rows.text(row) else {
+    let Some(texts) = app.agent.link_texts() else {
         return false;
     };
-    let mut texts: Vec<(String, usize)> = rows.source_at((row, col)).into_iter().collect();
-    texts.push((here.clone(), col));
-    if let Some(next) = rows.text(row + 1) {
-        texts.push((format!("{here}{}", next.trim_start()), col));
-    }
-    if let Some(prev) = row.checked_sub(1).and_then(|r| rows.text(r)) {
-        let prev = prev.trim_end();
-        texts.push((
-            format!("{prev}{}", here.trim_start()),
-            (col + prev.chars().count()).saturating_sub(lead(&here)),
-        ));
-    }
     ask_link(app, cmds, &texts, None, or)
-}
-
-/// The count of the spaces at the start of a row.
-fn lead(s: &str) -> usize {
-    s.chars().take_while(|c| c.is_whitespace()).count()
 }

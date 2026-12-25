@@ -72,3 +72,22 @@ fn the_group_tells_the_text_and_the_block_under_the_cursor() {
         "no scroll to the end"
     );
 }
+
+// LINK-1, ADR 0031: the texts in which the root looks for the link under the cursor of the
+// transcript: its row, joined with the next row and with the row before, which the wrap broke.
+#[test]
+fn the_group_tells_the_texts_of_the_link_under_the_cursor() {
+    let mut g = with_rows(&["hello", "  world", "", "after"]);
+    let texts = |pairs: &[(&str, usize)]| {
+        let pairs = pairs.iter().map(|(t, c)| (t.to_string(), *c)).collect();
+        Some(pairs)
+    };
+    assert_eq!(g.link_texts(), texts(&[("hello", 0), ("helloworld", 0)]));
+    g.update(Msg::view_place(1, 3), times::now());
+    assert_eq!(
+        g.link_texts(),
+        texts(&[("  world", 3), ("  world", 3), ("helloworld", 6)])
+    );
+    g.update(Msg::view_place(9, 0), times::now());
+    assert_eq!(g.link_texts(), None, "no row under the cursor");
+}
