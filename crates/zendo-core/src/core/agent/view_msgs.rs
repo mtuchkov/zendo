@@ -146,3 +146,7 @@ impl Msg {
 #[cfg(test)]
 #[path = "view_msgs_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "view_events_tests.rs"]
+mod events_tests;
