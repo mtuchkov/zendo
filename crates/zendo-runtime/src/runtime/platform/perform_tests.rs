@@ -17,7 +17,7 @@ use crate::core::screen::{copies, look, rekey, tips};
 use crate::core::{agent, app, docs, shared};
 use crate::runtime::agent::perform_agent as processes;
 use crate::runtime::docs::perform_backup::reconcile;
-use crate::runtime::docs::perform_docs::{chat_input, read_recap};
+use crate::runtime::docs::perform_docs::{files_dropped, read_recap};
 use crate::runtime::docs::perform_link::link_open;
 use crate::runtime::machine::perform_settings::keys_now;
 use crate::runtime::platform::clipboard;
@@ -1734,16 +1734,15 @@ fn an_open_of_a_link_answers_the_search_of_the_link() {
 #[test]
 fn a_command_of_the_agent_group_answers_its_child() {
     use crate::core::agent;
-    use zendo_core::core::agent::{ChatCmd, ChatNews as News};
-    let ask = || ChatCmd::DroppedFiles {
+    use zendo_core::core::shared::agent::ChatAsk;
+    let ask = || ChatAsk::DroppedFiles {
         text: "no file".into(),
     };
-    let dropped =
-        |news: &News| matches!(news, News::Dropped { text, files: None } if text == "no file");
-    let news = chat_input(ask(), &Context::default());
-    assert!(dropped(&news), "{news:?}");
+    let news = files_dropped("no file".into());
+    let dropped = r#"Dropped { text: "no file", files: None }"#;
+    assert_eq!(format!("{news:?}"), format!("FilesDropped({dropped})"));
     let group = processes::perform(agent::Cmd::ChatInput(ask()), &Context::default());
-    let once = r#"Chat(News(Dropped { text: "no file", files: None }))"#;
+    let once = format!("FilesDropped(FilesDropped({dropped}))");
     assert_eq!(format!("{group:?}"), format!("[{once}]"));
     let root = perform(Cmd::agent(ask()), &Context::default());
     assert_eq!(format!("{root:?}"), format!("[Agent({once})]"));

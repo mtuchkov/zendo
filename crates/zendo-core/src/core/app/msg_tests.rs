@@ -1,5 +1,5 @@
 //! The constructors of the messages of the docs group and of the agent group (COMP-5).
-use crate::core::agent::ChatNews as News;
+use crate::core::agent::FilesDropped;
 use crate::core::agent::{SidesMsg, TermMsg, TermNews, Told};
 use crate::core::app::{App, At, Cmd, Msg, step};
 use crate::core::docs::{editor, work};
@@ -25,13 +25,10 @@ fn the_news_of_the_docs_group_is_a_message_of_the_root() {
 // into its message for the group.
 #[test]
 fn the_answers_of_the_agent_group_are_a_message_of_the_root() {
-    let dropped = News::Dropped {
-        text: "a.md".to_string(),
-        files: None,
-    };
+    let dropped = FilesDropped::dropped("a.md".to_string(), None);
     assert_eq!(
         format!("{:?}", Msg::agent(dropped)),
-        r#"Agent(Chat(News(Dropped { text: "a.md", files: None })))"#
+        r#"Agent(FilesDropped(FilesDropped(Dropped { text: "a.md", files: None })))"#
     );
     assert!(matches!(
         Msg::agent(Told::Failed { ticket: 1 }),

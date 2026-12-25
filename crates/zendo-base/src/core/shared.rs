@@ -15,6 +15,9 @@ pub const CHAT_MARK: char = '↩';
 /// and front matter, a name, a title of a float. Its events never reach the chat.
 pub const RECAP_PREFIX: &str = "(recap) ";
 
+/// The start of the key of a throwaway session that names a pasted image (CLAUDE-38).
+pub const IMAGE_PREFIX: &str = "(image) ";
+
 /// The rows of the view above the cursor after a jump to a row: the reader of a note and the view of
 /// a large document put the line of a jump so.
 pub const JUMP_LEAD: usize = 3;

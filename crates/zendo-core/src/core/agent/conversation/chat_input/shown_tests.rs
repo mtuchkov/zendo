@@ -1,6 +1,6 @@
 //! The views of the chat pane, after its messages (VIEW-1, COMP-4).
-use crate::core::agent::chat_input::composer::window;
-use crate::core::agent::chat_input::{ChatPane, ComposerMsg, Msg};
+use crate::core::agent::conversation::chat_input::composer::window;
+use crate::core::agent::conversation::chat_input::{ChatPane, ComposerMsg, Msg};
 use crate::core::shared::agent::{Attachment, Command};
 use crate::core::shared::input_view::{ChipHead, Picks};
 use crate::core::times;

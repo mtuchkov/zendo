@@ -2,8 +2,9 @@
 //! group, built here so that the root names no message of a child (COMP-5, step S6). Each one is
 //! written by hand: the graph of the app sees a function as an item, not one that a macro writes.
 use super::Msg;
+use super::conversation;
 use crate::core::agent::background_work::{self as work, BackgroundWork};
-use crate::core::agent::{hold, names};
+use crate::core::agent::names;
 use crate::core::shared::TitleJob;
 use chrono::{DateTime, Local};
 use std::path::PathBuf;
@@ -13,27 +14,27 @@ use std::time::Instant;
 impl Msg {
     /// `ctrl-o` while the chat of agent session `n` answers (HANDOFF-1, HANDOFF-2).
     pub fn hold_start(n: usize, at: Instant) -> Msg {
-        Msg::Hold(hold::Msg::Start { n, at })
+        Msg::Conversation(conversation::Msg::hold_start(n, at))
     }
 
     /// `ctrl-o` in the waiting view: a second one within 5 s stops the turn (HANDOFF-4).
     pub fn hold_again(at: Instant) -> Msg {
-        Msg::Hold(hold::Msg::Again(at))
+        Msg::Conversation(conversation::Msg::hold_again(at))
     }
 
     /// The leave key, or a key of another session (HANDOFF-9, HANDOFF-10).
     pub fn hold_leave() -> Msg {
-        Msg::Hold(hold::Msg::Leave)
+        Msg::Conversation(conversation::Msg::hold_leave())
     }
 
     /// The turn of agent session `n` ended (HANDOFF-3).
     pub fn hold_turn_ended(n: usize) -> Msg {
-        Msg::Hold(hold::Msg::TurnEnded(n))
+        Msg::Conversation(conversation::Msg::hold_turn_ended(n))
     }
 
     /// The time is `at`: a stopped turn that did not end within 5 s (HANDOFF-6).
     pub fn hold_tick(at: Instant) -> Msg {
-        Msg::Hold(hold::Msg::Tick(at))
+        Msg::Conversation(conversation::Msg::hold_tick(at))
     }
 }
 

@@ -2,12 +2,12 @@
 //! command of the group (COMP-5), so that the root names only its child:
 //! `Msg::agent(chat_input::News::..)` (issue #187). Each `impl` is written by hand: the graph of
 //! the app sees an `impl` as an item, not one that a macro writes.
+use super::conversation;
 use super::{Cmd, Msg, background_work, connection};
-use crate::core::agent::chat_input::Msg as ChatMsg;
-use crate::core::agent::chat_input::composer::{tools, window};
-use crate::core::agent::chat_input::{ComposerMsg, EditMsg};
+use crate::core::agent::conversation::chat_input::composer::{tools, window};
+use crate::core::agent::conversation::chat_input::{ComposerMsg, EditMsg};
 use crate::core::agent::terms_io::TermCmd;
-use crate::core::agent::{board_link, chat_input, images, side_chats, terms_io};
+use crate::core::agent::{board_link, side_chats, terms_io};
 use crate::core::shared::agent;
 use crate::core::shared::agent::Launch;
 use crate::core::shared::agent::api::Asked;
@@ -24,17 +24,17 @@ use std::path::PathBuf;
 impl Msg {
     /// A message of the chat input of agent session `session`: its changes.
     pub fn input(session: usize, msg: ComposerMsg) -> Msg {
-        Msg::Chat(ChatMsg::Input { session, msg })
+        Msg::Conversation(conversation::Msg::chat((session, msg)))
     }
 
     /// A message of the edits of the chat input of agent session `session`.
     pub fn edit(session: usize, msg: EditMsg) -> Msg {
-        Msg::Chat(ChatMsg::Edit { session, msg })
+        Msg::Conversation(conversation::Msg::chat((session, msg)))
     }
 
     /// A message of the chip window of the chat input of agent session `session`.
     pub fn window(session: usize, msg: window::Msg) -> Msg {
-        Msg::Chat(ChatMsg::Window { session, msg })
+        Msg::Conversation(conversation::Msg::chat((session, msg)))
     }
 
     /// The key `act` of the chip window of the input of agent session `session`, with a page of
@@ -112,22 +112,22 @@ impl Msg {
 
     /// The drafts of the chat inputs that the state file kept, by agent session (ADR 0011).
     pub fn chat_load(drafts: BTreeMap<usize, InputDraft>) -> Msg {
-        Msg::Chat(ChatMsg::Load(drafts))
+        Msg::Conversation(conversation::Msg::chat_load(drafts))
     }
 
     /// A tick of the clock: a draft that changed goes to the state file in time (ADR 0011).
     pub fn chat_tick() -> Msg {
-        Msg::Chat(ChatMsg::Tick)
+        Msg::Conversation(conversation::Msg::chat_tick())
     }
 
     /// The drafts go to the state file now, as at the quit (ADR 0011).
     pub fn chat_save() -> Msg {
-        Msg::Chat(ChatMsg::Save)
+        Msg::Conversation(conversation::Msg::chat_save())
     }
 
     /// The text `text` came from the clipboard into the chat input that has the keys (CLAUDE-16).
     pub fn chat_pasted(text: String) -> Msg {
-        Msg::Chat(ChatMsg::Pasted(text))
+        Msg::Conversation(conversation::Msg::chat_pasted(text))
     }
 }
 
@@ -252,7 +252,7 @@ impl Msg {
     /// The user pasted the image at `path`: the group chooses how its name is asked (CLAUDE-37,
     /// CLAUDE-39).
     pub fn image_pasted(path: PathBuf) -> Msg {
-        Msg::Images(images::Msg::Pasted(path))
+        Msg::Conversation(conversation::Msg::image_pasted(path))
     }
 }
 
@@ -321,12 +321,6 @@ impl From<side_chats::Told> for Msg {
     }
 }
 
-impl From<chat_input::News> for Msg {
-    fn from(news: chat_input::News) -> Self {
-        Msg::Chat(ChatMsg::News(news))
-    }
-}
-
 impl From<terms_io::News> for Msg {
     fn from(news: terms_io::News) -> Self {
         Msg::Terms(terms_io::Msg::News(news))
@@ -345,8 +339,8 @@ impl From<side_chats::Cmd> for Cmd {
     }
 }
 
-impl From<chat_input::Cmd> for Cmd {
-    fn from(cmd: chat_input::Cmd) -> Self {
+impl From<agent::ChatAsk> for Cmd {
+    fn from(cmd: agent::ChatAsk) -> Self {
         Cmd::ChatInput(cmd)
     }
 }

@@ -1,60 +1,12 @@
 //! What the side chats and the transcript tell, lifted into the outs of the group (COMP-3,
 //! COMP-7): the group keeps what is its own and tells the root only what the root does.
-use super::{Agent, ChatMsg, Cmd, Msg, Out};
+use super::{Agent, Cmd, Msg, Out, conversation};
 use crate::core::agent::board_link::{self, BOARD_REQUEST};
-use crate::core::agent::chat_input::ComposerMsg;
-use crate::core::agent::chat_input::{ComposerOut, EditOut, Out as ChatOut};
 use crate::core::agent::side_chats::{self, FORK_ASK};
-use crate::core::agent::{hold, transcript};
+use crate::core::agent::transcript;
 use crate::core::app;
 use crate::core::shared::agent::{Pick, fork_id, session_of};
-use crate::core::shared::input_out::InputOut;
 use crate::core::shared::{At, agent};
-
-/// What the chat pane tells: a command goes on to the root as a command of the group.
-pub(super) fn chat_said(o: ChatOut) -> Option<Out> {
-    Some(match o {
-        ChatOut::Input { out, .. } => return input_said(out),
-        ChatOut::Edit { out, .. } => edit_said(out),
-        ChatOut::Flash(text) => Out::ChipFlash(text),
-        ChatOut::Cancel { session, ticket } => Out::ChipCancel { session, ticket },
-        ChatOut::Do(cmd) => Out::Ask(Cmd::ChatInput(cmd)),
-        ChatOut::FilesListed { session, files } => Out::FilesListed { session, files },
-        ChatOut::Dropped { text, files } => Out::Dropped { text, files },
-        ChatOut::Due => Out::DraftsDue,
-        ChatOut::Drafts(drafts) => Out::Drafts(drafts),
-    })
-}
-
-/// What the chat input tells, as the out of the group that names its kind.
-fn input_said(out: ComposerOut) -> Option<Out> {
-    Some(match out {
-        ComposerOut::Label(label) => Out::Chat(InputOut::Label(label)),
-        ComposerOut::Text(text) => Out::Chat(InputOut::Text(text)),
-        ComposerOut::Pick(pick) => Out::Chat(InputOut::Pick(pick)),
-        ComposerOut::At(key) => Out::Chat(InputOut::At(key)),
-        ComposerOut::Slash => Out::Chat(InputOut::Slash),
-        ComposerOut::Question(question) => Out::Chat(InputOut::Question(question)),
-        ComposerOut::Message(text, chips) => Out::Chat(InputOut::Message(text, chips)),
-        ComposerOut::Context(context) => Out::Chat(InputOut::Context(context)),
-        ComposerOut::Attach(attach) => Out::Chat(InputOut::Attach(attach)),
-        ComposerOut::Copied(text) => Out::Chat(InputOut::Copied(text)),
-        ComposerOut::Took => Out::Chat(InputOut::Took),
-        // The pane lifts the list of the files as its command: it tells the group nothing.
-        ComposerOut::ListFiles => return None,
-    })
-}
-
-/// What the edits of the chat input tell, as the out of the group that names its kind.
-fn edit_said(out: EditOut) -> Out {
-    match out {
-        EditOut::Paste => Out::Chat(InputOut::Paste),
-        EditOut::Templates => Out::Chat(InputOut::Templates),
-        EditOut::Copy(text) => Out::Chat(InputOut::Copy(text)),
-        EditOut::Send => Out::Chat(InputOut::Send),
-        EditOut::Below => Out::Chat(InputOut::Below),
-    }
-}
 
 /// A message of the side chats (`Agent::sides_msg`). An agent that copies no session gets no side
 /// chat: the group opens none, and the root says why (ASIDE-6). A fork that cannot open gets no
@@ -109,7 +61,8 @@ impl Agent {
         let outs = self.sides.update(msg);
         for o in &outs {
             if let SidesOut::Closed { input, .. } = o {
-                self.chat.update(ChatMsg::Forget(*input), at);
+                let forget = conversation::Msg::chat_forget(*input);
+                self.conversation.update(forget, at);
             }
         }
         for o in outs {
@@ -201,22 +154,14 @@ impl Agent {
             // The questions of the queue go back into the input of the session of the thread,
             // also while another one is active (CLAUDE-47).
             T::Queued { key, parts } if session_of(&key) < app::SESSIONS => {
-                let session = session_of(&key);
-                self.chat.update(
-                    ChatMsg::Input {
-                        session,
-                        msg: ComposerMsg::PutBack(parts.join("\n")),
-                    },
-                    at,
-                );
+                let back = conversation::Msg::put_back(session_of(&key), &parts);
+                self.conversation.update(back, at);
             }
             T::Held(key) => {
                 out.push(Out::Reload);
                 // The slot of a fork is the one that its terminal has (FORK-20).
-                let n = fork_id(&key)
-                    .and_then(|zid| self.cli.slot_of_fork(zid))
-                    .unwrap_or_else(|| session_of(&key));
-                self.route(Msg::Hold(hold::Msg::TurnEnded(n)), at, out);
+                let n = self.slot_of_key(&key);
+                self.route(Msg::hold_turn_ended(n), at, out);
             }
             T::KeepSession(key) => out.push(Out::KeepSession(key)),
             T::Reload => out.push(Out::Reload),

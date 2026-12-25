@@ -2,9 +2,10 @@
 //! effect, whose type holds only the answers of that effect (ADR 0043), here for the stop of a
 //! process group and the lines of the start (BG-3, BG-9, TRUST-10, COMMAND-8).
 use crate::core::agent;
+use crate::core::shared::agent::ChatAsk;
 use crate::procs;
 use crate::runtime::agent::perform_forks;
-use crate::runtime::docs::perform_docs::{chat_input, read_recap};
+use crate::runtime::docs::perform_docs::{chip_opened, files_dropped, files_listed, read_recap};
 use crate::runtime::machine::perform_settings::light;
 use crate::runtime::platform::perform::{Context, log_failure, log_line};
 use std::path::Path;
@@ -23,7 +24,7 @@ pub(in crate::runtime) fn perform(ask: agent::Cmd, context: &Context) -> Vec<age
         agent::Cmd::Forks(ask) => {
             vec![perform_forks::perform(ask, &context.root).into()]
         }
-        agent::Cmd::ChatInput(ask) => vec![chat_input(ask, context).into()],
+        agent::Cmd::ChatInput(ask) => vec![chat_read(ask, context)],
         agent::Cmd::ReadRecap { candidates, auto } => {
             vec![read_recap(&candidates, auto, context).into()]
         }
@@ -38,6 +39,21 @@ pub(in crate::runtime) fn perform(ask: agent::Cmd, context: &Context) -> Vec<age
             .collect(),
         // The services take the start of the agent and the commands for it.
         agent::Cmd::Launch(_) | agent::Cmd::Send(_) => Vec::new(),
+    }
+}
+
+/// A read of the chat inputs: each kind answers with its own type, wrapped once (ADR 0043).
+fn chat_read(ask: ChatAsk, context: &Context) -> agent::Msg {
+    match ask {
+        ChatAsk::ListFiles { session } => files_listed(session, context).into(),
+        ChatAsk::OpenChip {
+            session,
+            ticket,
+            label,
+            path,
+            image,
+        } => chip_opened((session, ticket, label), (&path, image), context).into(),
+        ChatAsk::DroppedFiles { text } => files_dropped(text).into(),
     }
 }
 

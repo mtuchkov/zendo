@@ -14,7 +14,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, mpsc};
 use std::thread;
 use std::thread::{Builder, JoinHandle};
 use std::time::{Duration, Instant};
-use zendo_core::core::agent::ChatCmd;
+use zendo_core::core::shared::agent::ChatAsk as ChatCmd;
 
 /// Does one command and sends its answer.
 type Work = Arc<dyn Fn(Cmd) + Send + Sync>;

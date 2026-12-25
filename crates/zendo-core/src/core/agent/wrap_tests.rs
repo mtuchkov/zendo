@@ -1,15 +1,18 @@
 //! The messages and the commands of the children of the agent group, wrapped by the group
 //! (COMP-5).
+use crate::core::agent::conversation;
 use crate::core::shared::agent::{Cmd as AgentCmd, Launch};
 use crate::core::times;
 use std::path::{Path, PathBuf};
 
 use crate::core::agent::board_link::BoardAsk;
-use crate::core::agent::chat_input::{Msg as ChatMsg, News};
 use crate::core::agent::connection::link;
+use crate::core::agent::conversation::chat_input::{Msg as ChatMsg, News};
 use crate::core::agent::terms_io::TermCmd;
-use crate::core::agent::{Cmd, LightModel as AgentNews, Msg, RecapRead, connection};
-use crate::core::agent::{board_link, chat_input, images, side_chats, terms_io};
+use crate::core::agent::{Cmd, FilesListed, LightModel as AgentNews, Msg, RecapRead, connection};
+use crate::core::agent::{
+    board_link, conversation::chat_input, conversation::images, side_chats, terms_io,
+};
 use zendo_test_support::testing;
 
 // COMP-5, COMP-6: the message of the board, the answer of the side chats, the news of the chat
@@ -27,13 +30,16 @@ fn the_answers_of_each_child_become_the_message_of_the_group() {
             ticket: 2
         }))
     ));
-    let listed = News::FilesListed {
-        session: 1,
-        files: vec![PathBuf::from("a.md")],
+    let listed = FilesListed::listed(1, vec![PathBuf::from("a.md")]);
+    let Msg::FilesListed(listed) = Msg::from(listed) else {
+        panic!("the list of the files is its own answer")
     };
     assert!(matches!(
-        Msg::from(listed),
-        Msg::Chat(ChatMsg::News(News::FilesListed { session: 1, .. }))
+        listed.into_msg(),
+        Msg::Conversation(conversation::Msg::Chat(ChatMsg::News(News::FilesListed {
+            session: 1,
+            ..
+        })))
     ));
     let failed = terms_io::News::Failed {
         n: 2,
@@ -138,7 +144,7 @@ fn the_requests_of_the_group_wrap_the_messages_of_the_link_and_of_the_images() {
     );
     assert!(matches!(
         Msg::image_pasted(path.clone()),
-        Msg::Images(images::Msg::Pasted(p)) if p == path
+        Msg::Conversation(conversation::Msg::Images(images::Msg::Pasted(p))) if p == path
     ));
 }
 

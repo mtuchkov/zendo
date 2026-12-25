@@ -4,8 +4,8 @@
 //! The kind of the field and the ticket name the task: the tickets of two fields can be equal.
 use super::{Cmd, SafeCmd, Ticket, Why};
 use crate::core::agent;
-use crate::core::agent::ChatCmd;
 use crate::core::docs::link_open;
+use crate::core::shared::agent::ChatAsk as ChatCmd;
 use crate::core::shared::large_doc::Part;
 
 /// The field whose request a task answers.

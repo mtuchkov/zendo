@@ -9,6 +9,7 @@
 mod cmd;
 pub(in crate::core::agent) mod composer;
 mod facts;
+mod kinds;
 mod pane;
 mod shown;
 pub use cmd::{Cmd, News};

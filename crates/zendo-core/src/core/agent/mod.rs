@@ -10,13 +10,11 @@ mod asks;
 pub(in crate::core::agent) mod background_work;
 mod board;
 pub(in crate::core::agent) mod board_link;
-pub(in crate::core::agent) mod chat_input;
+mod chat_answers;
 mod cmd;
 pub(in crate::core::agent) mod connection;
+pub(in crate::core::agent) mod conversation;
 mod event;
-pub(in crate::core::agent) mod hold;
-mod image_said;
-pub(in crate::core::agent) mod images;
 mod input;
 mod lift;
 pub(in crate::core::agent) mod names;
@@ -27,6 +25,7 @@ mod said;
 mod settle;
 mod settle_rows;
 pub(in crate::core::agent) mod side_chats;
+mod slots;
 mod start;
 mod steps_at;
 mod tab_reads;
@@ -44,8 +43,9 @@ pub use cmd::Cmd;
 pub use event::Heard;
 // The answers of the runtime, one type for each kind of effect (ADR 0043).
 pub use answers::{LightModel, LogLines, NotSent, RecapRead, Scan, Stop};
+pub use chat_answers::{ChipOpened, FilesDropped, FilesListed};
 // The prompt with which Claude Code goes on after a stop (`Out::StartCli`, HANDOFF-5).
-pub use hold::CONTINUE;
+pub use conversation::hold::CONTINUE;
 pub use out::Out;
 pub use settle::Settle;
 pub use start::Start;
@@ -53,7 +53,6 @@ pub use start::Start;
 // (COMP-6, PILLAR-4).
 pub use background_work::jobs::Out as JobsOut;
 pub use board_link::{BoardAsk, BoardWatch, Cmd as BoardCmd};
-pub use chat_input::{Cmd as ChatCmd, News as ChatNews};
 pub use side_chats::{Cmd as ForkCmd, Told};
 pub use terms_io::{News as TermNews, TermCmd};
 // What the names, the titles and the reviews tell the root (`Out::Names`, `Out::Titles`).
@@ -63,7 +62,7 @@ pub use names::Out as NamesOut;
 // The messages of the children, which the root still builds: the constructors of `Msg` replace
 // them one by one (COMP-5, step S6).
 pub use board_link::Msg as BoardMsg;
-pub use chat_input::{ComposerMsg, EditMsg};
+pub use conversation::chat_input::{ComposerMsg, EditMsg};
 pub use side_chats::Msg as SidesMsg;
 pub use terms_io::Msg as TermMsg;
 // What the background processes and the log of the agent tell the root (BG-1, BG-4, COMMAND-8).
@@ -72,8 +71,8 @@ pub use processes::Said as ProcessesOut;
 // (ASIDE-8, FORK-18).
 pub use side_chats::{CONFIRM as TAB_CONFIRM, MOST as MOST_TABS};
 // The chat inputs: the label of a chip as it shows, and the `@` suggestions (CLAUDE-16, CLAUDE-49).
-pub use chat_input::AT_ROWS;
-pub use chat_input::composer::shown_chip;
+pub use conversation::chat_input::AT_ROWS;
+pub use conversation::chat_input::composer::shown_chip;
 // The threads, which the root reads (step S6).
 pub use transcript::{Thread, Threads};
 
@@ -88,11 +87,8 @@ use crate::core::shared::At;
 use crate::core::shared::agent;
 use background_work::BackgroundWork;
 use board_link::BoardLink;
-use chat_input::ChatPane;
-use chat_input::Msg as ChatMsg;
 use connection::Connection;
-use hold::Hold;
-use images::ImageNames;
+use conversation::Conversation;
 use side_chats::SideChats;
 use std::path::PathBuf;
 use terms_io::Terminals;
@@ -103,20 +99,17 @@ use transcript::{ChatView, ViewMsg};
 pub struct Agent {
     /// The connection: the link to the agent and its light model, and the log of the agent.
     connection: Connection,
-    /// The pasted images that the name model names (CLAUDE-37).
-    images: ImageNames,
+    /// The conversation: the chat inputs, the session view that waits and the names of pasted
+    /// images.
+    conversation: Conversation,
     /// The chat threads: their items, turns and queues.
     threads: Threads,
     /// The view of the chat pane: shown, the pinned thread, the transcript cursor, the scroll.
     view: ChatView,
     /// The Claude Code sessions of the agent sessions, in terminals that zendo owns.
     cli: Terminals,
-    /// The chat input of each agent session: what goes into its next question (ADR 0011).
-    chat: ChatPane,
     /// The message board between the sessions (BOARD, ADR 0021); none without a folder.
     board: BoardLink,
-    /// `ctrl-o` while the chat answers: the session view waits for the end of the turn (HANDOFF-1).
-    hold: Option<Hold>,
     /// The questions for the names of the agent sessions (NAMES-10).
     names: names::Names,
     /// The side chats and the forks of the agent sessions, the second row of tabs (ASIDE, FORK).
@@ -134,9 +127,10 @@ pub struct Agent {
 pub enum Msg {
     /// A message of the connection: the link to the agent and the log of the agent.
     Connection(connection::Msg),
-    Images(images::Msg),
+    /// A message of the conversation: the chat inputs, the session view that waits and the names
+    /// of images.
+    Conversation(conversation::Msg),
     Transcript(transcript::Msg),
-    Hold(hold::Msg),
     Board(board_link::Msg),
     /// A message of the terminals: the programs in them, and the choice of the terminal that shows.
     Terms(terms_io::Msg),
@@ -145,9 +139,6 @@ pub enum Msg {
     /// A message of the background work: the jobs, the titles and the background processes.
     Work(background_work::Msg),
     Sides(side_chats::Msg),
-    /// A message of the chat inputs: the drafts, and the changes, the edits and the chip window of
-    /// the input of an agent session.
-    Chat(ChatMsg),
     /// An event of the agent process, which the group gives to the child that owns it (ACT-2).
     Event(agent::Event),
     /// What the runtime tells of the light model, of the background processes and of the lines of
@@ -158,6 +149,10 @@ pub enum Msg {
     Stop(Stop),
     LogLines(LogLines),
     RecapRead(RecapRead),
+    /// What the runtime read for the chat inputs, each typed by its effect (ADR 0043).
+    FilesListed(FilesListed),
+    ChipOpened(ChipOpened),
+    FilesDropped(FilesDropped),
     /// After a message: the group asks for a due name or title, starts the next job of the agent
     /// and ticks its board, with what the root knows (`Settle`) (COMP-3, COMP-7).
     Settle(Settle),
@@ -217,20 +212,16 @@ impl Agent {
                 .update(msg, at.instant)
                 .into_iter()
                 .for_each(|o| said::connection_said(self, o, at, out)),
-            Msg::Images(msg) => self
-                .images
-                .update(msg)
+            Msg::Conversation(msg) => self
+                .conversation
+                .update(msg, at)
                 .into_iter()
-                .for_each(|o| self.image_said(o, at, out)),
+                .for_each(|o| said::conversation_said(self, o, at, out)),
             Msg::Transcript(msg) => {
                 view::before_event(&mut self.view, &self.threads, &msg);
                 transcript::rounds::update(&self.view, &mut self.threads, msg, at)
                     .into_iter()
                     .for_each(|o| lift::transcript_said(self, o, at, out));
-            }
-            Msg::Hold(msg) => {
-                let outs = hold::update(&mut self.hold, msg);
-                said::hold_said(self, outs, at, out);
             }
             Msg::Settle(s) => settle::settle(self, s, at, out),
             Msg::Board(msg) => out.extend(
@@ -247,7 +238,6 @@ impl Agent {
                     .for_each(|o| lift::transcript_said(self, o, at, out));
                 out.extend(said.into_iter().filter_map(out::view_said));
             }
-            Msg::Chat(msg) => self.chat_msg(msg, at, out),
             Msg::Work(msg) => self.work_msg(msg, at, out),
             Msg::Sides(msg) => lift::sides_msg(self, msg, at, out),
             // The root takes the messages of Claude Code and the ends in their order: a new Claude
@@ -264,6 +254,9 @@ impl Agent {
             Msg::Stop(answer) => self.route(answer.into_msg(), at, out),
             Msg::LogLines(answer) => self.route(answer.into_msg(), at, out),
             Msg::RecapRead(answer) => self.route(answer.into_msg(), at, out),
+            Msg::FilesListed(answer) => self.route(answer.into_msg(), at, out),
+            Msg::ChipOpened(answer) => self.route(answer.into_msg(), at, out),
+            Msg::FilesDropped(answer) => self.route(answer.into_msg(), at, out),
             Msg::NameQuestion { n, id, taken } => {
                 out.extend(self.name_question((n, id), &taken, at))
             }
@@ -281,17 +274,6 @@ impl Agent {
                 pane,
             } => self.lay_after((key, w, pane), facts, at, out),
         }
-    }
-
-    /// A message of the chat pane: what the inputs tell goes to the root, and a command of
-    /// theirs goes up as a command of the group (COMP-6).
-    fn chat_msg(&mut self, msg: ChatMsg, at: At, out: &mut Vec<Out>) {
-        out.extend(
-            self.chat
-                .update(msg, at)
-                .into_iter()
-                .filter_map(lift::chat_said),
-        );
     }
 }
 

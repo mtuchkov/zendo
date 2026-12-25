@@ -121,14 +121,16 @@ impl Composer {
 
     /// The window closes: the open of a file that waits ends; its ticket, which is cancelled
     /// (TICKET-7).
-    pub(in crate::core::agent::chat_input::composer) fn close_view(&mut self) -> Option<Ticket> {
+    pub(in crate::core::agent::conversation::chat_input::composer) fn close_view(
+        &mut self,
+    ) -> Option<Ticket> {
         self.view = None;
         self.opening.cancel()
     }
 
     /// The ticket for the file of a chip that the runtime opens now (TICKET-4), and the ticket of
     /// the open that it replaces, which is cancelled (TICKET-6).
-    pub(in crate::core::agent::chat_input::composer) fn open_view(
+    pub(in crate::core::agent::conversation::chat_input::composer) fn open_view(
         &mut self,
     ) -> (Ticket, Option<Ticket>) {
         self.opening.start()
@@ -136,7 +138,7 @@ impl Composer {
 
     /// The answer for the file of a chip: true when it is for the chip that was opened last
     /// (TICKET-5).
-    pub(in crate::core::agent::chat_input::composer) fn view_opened(
+    pub(in crate::core::agent::conversation::chat_input::composer) fn view_opened(
         &mut self,
         ticket: Ticket,
     ) -> bool {
@@ -144,7 +146,7 @@ impl Composer {
     }
 
     /// Move the scroll of the chip window, in rows of `width` cells.
-    pub(in crate::core::agent::chat_input::composer) fn scroll_view(
+    pub(in crate::core::agent::conversation::chat_input::composer) fn scroll_view(
         &mut self,
         by: ChipMove,
         width: usize,
@@ -155,7 +157,7 @@ impl Composer {
     }
 
     /// A click on the chip `label` at `now`: true when it is the second one of a double-click.
-    pub(in crate::core::agent::chat_input::composer) fn double_click(
+    pub(in crate::core::agent::conversation::chat_input::composer) fn double_click(
         &mut self,
         label: &str,
         now: Instant,

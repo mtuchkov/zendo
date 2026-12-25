@@ -6,12 +6,10 @@
 //! What needs the data of the root goes up as what the group heard. These are free functions of
 //! the group: only `event` is open to it, and none is open past it (COMP-11).
 use super::{Agent, Msg, Out, view};
-use crate::core::agent::chat_input::Msg as ChatMsg;
-use crate::core::agent::images::{self, IMAGE_PREFIX};
 use crate::core::agent::transcript::Msg as TMsg;
-use crate::core::agent::{background_work, connection, side_chats, transcript};
+use crate::core::agent::{background_work, connection, conversation, side_chats, transcript};
 use crate::core::shared::agent::{Choice, Cmd, Event, fork_id};
-use crate::core::shared::{Ask, At, Item, RECAP_PREFIX, ToolUse};
+use crate::core::shared::{Ask, At, IMAGE_PREFIX, Item, RECAP_PREFIX, ToolUse};
 use std::path::Path;
 
 /// What the group heard from the agent that the root does with the data of the root: the docs,
@@ -138,7 +136,10 @@ impl Agent {
             Event::Refused { key, text } => To::Root(Heard::Refused { key, text }),
             Event::Error { key, text } => To::Root(Heard::Error { key, text }),
             Event::Exited { text } => To::Root(Heard::Exited { text }),
-            Event::Commands { list } => return self.chat_msg(ChatMsg::Commands(list), at, out),
+            Event::Commands { list } => {
+                let commands = conversation::Msg::chat_commands(list);
+                return self.route(Msg::Conversation(commands), at, out);
+            }
         };
         match to {
             To::Thread(msg) => self.route(Msg::Transcript(msg), at, out),
@@ -231,7 +232,7 @@ impl Agent {
     /// An event of the throwaway session that names a pasted image (CLAUDE-37 to CLAUDE-39).
     fn image_event(&mut self, e: Event, at: At, out: &mut Vec<Out>) {
         let msg = match e {
-            Event::Text { key, text } => images::Msg::Text { key, text },
+            Event::Text { key, text } => conversation::Msg::image_text(key, text),
             Event::Permission { request, .. } => {
                 return self.send_agent(
                     Cmd::Answer {
@@ -242,11 +243,11 @@ impl Agent {
                     out,
                 );
             }
-            Event::TurnEnd { key, .. } => images::Msg::Ended { key, ok: true },
-            Event::Error { key: Some(key), .. } => images::Msg::Ended { key, ok: false },
+            Event::TurnEnd { key, .. } => conversation::Msg::image_ended(key, true),
+            Event::Error { key: Some(key), .. } => conversation::Msg::image_ended(key, false),
             _ => return,
         };
-        self.route(Msg::Images(msg), at, out);
+        self.route(Msg::Conversation(msg), at, out);
     }
 
     /// A late message of a turn that the chat ended (HANDOFF-6): it does not show, the agent may not

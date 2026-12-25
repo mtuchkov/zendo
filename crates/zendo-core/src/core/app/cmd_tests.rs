@@ -1,8 +1,9 @@
 //! The constructors of the commands of the docs group and of the agent group (COMP-5).
+use crate::core::agent::ForkCmd;
 use crate::core::agent::TermCmd;
-use crate::core::agent::{ChatCmd, ForkCmd};
 use crate::core::app::Cmd;
 use crate::core::docs::{editor, find};
+use crate::core::shared::agent::ChatAsk as ChatCmd;
 use crate::core::{agent, docs};
 
 // COMP-5: the root wraps the command of a child of the docs group, or the command of the group,

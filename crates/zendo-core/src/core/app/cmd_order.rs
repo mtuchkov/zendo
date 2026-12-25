@@ -1,8 +1,8 @@
 //! Which commands keep their order among the commands of their kind.
 use super::{Cmd, SafeCmd};
-use crate::core::agent::ChatCmd;
 use crate::core::docs::link_open;
 use crate::core::screen::{look, rekey};
+use crate::core::shared::agent::ChatAsk as ChatCmd;
 use crate::core::{agent, docs};
 
 impl Cmd {

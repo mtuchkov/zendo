@@ -44,12 +44,12 @@ pub struct Composer {
     /// (HISTORY-5, HISTORY-6).
     recall: Option<(usize, Editor, Vec<Chip>)>,
     /// The chip window and the last click on a chip (CLAUDE-48).
-    pub(in crate::core::agent::chat_input::composer) view: Option<ChipView>,
+    pub(in crate::core::agent::conversation::chat_input::composer) view: Option<ChipView>,
     /// The file of a chip that the runtime opens: the answer for the last one counts.
     opening: shared::Latest<()>,
     last_click: Option<(String, Instant)>,
     /// The chat tools under the input (TOOLS-1 to TOOLS-12).
-    pub(in crate::core::agent::chat_input::composer) tools: tools::Tools,
+    pub(in crate::core::agent::conversation::chat_input::composer) tools: tools::Tools,
 }
 
 impl Default for Composer {
@@ -85,7 +85,9 @@ impl Composer {
     }
 
     /// The editor of the input, for the keys that edit it.
-    pub(in crate::core::agent::chat_input::composer) fn input_mut(&mut self) -> &mut Editor {
+    pub(in crate::core::agent::conversation::chat_input::composer) fn input_mut(
+        &mut self,
+    ) -> &mut Editor {
         &mut self.input
     }
 
@@ -110,12 +112,12 @@ impl Composer {
         &self.chips
     }
 
-    pub(in crate::core::agent::chat_input::composer) fn clear_chips(&mut self) {
+    pub(in crate::core::agent::conversation::chat_input::composer) fn clear_chips(&mut self) {
         self.chips.clear();
     }
 
     /// An empty input without chips.
-    pub(in crate::core::agent::chat_input::composer) fn clear(&mut self) {
+    pub(in crate::core::agent::conversation::chat_input::composer) fn clear(&mut self) {
         self.input.take();
         self.chips.clear();
         self.recall = None;
@@ -123,7 +125,7 @@ impl Composer {
 
     /// `up` on the first row: the message before in `history`, the oldest first, with its text
     /// chips and the cursor on the first row. False when there is none (HISTORY-5, HISTORY-7).
-    pub(in crate::core::agent::chat_input::composer) fn recall_back(
+    pub(in crate::core::agent::conversation::chat_input::composer) fn recall_back(
         &mut self,
         history: &[Sent],
     ) -> bool {
@@ -142,7 +144,7 @@ impl Composer {
 
     /// `down` on the last row: the next message, with the cursor at its end; after the newest, the
     /// input and the chips from before the first `up` (HISTORY-6). False when no recall is on.
-    pub(in crate::core::agent::chat_input::composer) fn recall_forward(
+    pub(in crate::core::agent::conversation::chat_input::composer) fn recall_forward(
         &mut self,
         history: &[Sent],
     ) -> bool {
@@ -183,19 +185,22 @@ impl Composer {
     }
 
     /// Close the suggestions under the input.
-    pub(in crate::core::agent::chat_input::composer) fn close_picks(&mut self) {
+    pub(in crate::core::agent::conversation::chat_input::composer) fn close_picks(&mut self) {
         self.at = None;
         self.slash.open = false;
     }
 
     /// Another key came: the next `alt-o` starts with the first terminal again.
-    pub(in crate::core::agent::chat_input::composer) fn drop_pick(&mut self) {
+    pub(in crate::core::agent::conversation::chat_input::composer) fn drop_pick(&mut self) {
         self.pick = None;
     }
 
     /// `alt-o` with `n` terminals that have a result: the index of the terminal to take. A second
     /// `alt-o` puts the input back as it was before the first, and takes the next terminal.
-    pub(in crate::core::agent::chat_input::composer) fn next_pick(&mut self, n: usize) -> usize {
+    pub(in crate::core::agent::conversation::chat_input::composer) fn next_pick(
+        &mut self,
+        n: usize,
+    ) -> usize {
         let next = match self.pick.take() {
             Some((i, lines, row, col)) => {
                 (self.input.lines, self.input.row, self.input.col) = (lines, row, col);
@@ -221,16 +226,19 @@ impl Composer {
     }
 
     /// Text that goes with the next question.
-    pub(in crate::core::agent::chat_input::composer) fn set_context(&mut self, context: String) {
+    pub(in crate::core::agent::conversation::chat_input::composer) fn set_context(
+        &mut self,
+        context: String,
+    ) {
         self.context = Some(context);
     }
 
-    pub(in crate::core::agent::chat_input::composer) fn drop_context(&mut self) {
+    pub(in crate::core::agent::conversation::chat_input::composer) fn drop_context(&mut self) {
         self.context = None;
     }
 
     /// The question that goes when the user writes none, and what the context is about.
-    pub(in crate::core::agent::chat_input::composer) fn set_default(
+    pub(in crate::core::agent::conversation::chat_input::composer) fn set_default(
         &mut self,
         question: String,
         about: &'static str,
@@ -239,18 +247,22 @@ impl Composer {
     }
 
     /// The context for the question that goes now; the default question goes away with it.
-    pub(in crate::core::agent::chat_input::composer) fn take_context(&mut self) -> Option<String> {
+    pub(in crate::core::agent::conversation::chat_input::composer) fn take_context(
+        &mut self,
+    ) -> Option<String> {
         self.default = None;
         self.context.take()
     }
 
     /// The files and images for the question that goes now.
-    pub(in crate::core::agent::chat_input::composer) fn take_attach(&mut self) -> Vec<Attachment> {
+    pub(in crate::core::agent::conversation::chat_input::composer) fn take_attach(
+        &mut self,
+    ) -> Vec<Attachment> {
         mem::take(&mut self.attach)
     }
 
     /// Files and images that the question that goes now takes along, from another input.
-    pub(in crate::core::agent::chat_input::composer) fn give_attach(
+    pub(in crate::core::agent::conversation::chat_input::composer) fn give_attach(
         &mut self,
         attach: Vec<Attachment>,
     ) {
@@ -265,7 +277,7 @@ impl Composer {
     }
 
     /// The text of the input and the chips that are still in it; the input is empty after it.
-    pub(in crate::core::agent::chat_input::composer) fn take_message(
+    pub(in crate::core::agent::conversation::chat_input::composer) fn take_message(
         &mut self,
     ) -> (String, Vec<Chip>) {
         self.recall = None;
@@ -281,7 +293,7 @@ impl Composer {
     /// CLAUDE-60), as the transcript shows it and as it goes to the agent. The files of the chips go
     /// to the attachments. Only chips, or nothing, with a context: the default question goes after
     /// the chips.
-    pub(in crate::core::agent::chat_input::composer) fn take_question(
+    pub(in crate::core::agent::conversation::chat_input::composer) fn take_question(
         &mut self,
         absent: &BTreeSet<PathBuf>,
     ) -> Question {

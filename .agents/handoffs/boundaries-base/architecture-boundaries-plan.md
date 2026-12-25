@@ -332,8 +332,11 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
   `cfg(test)`. Left: the decisions of the chat view, which the root still reads and decides in
   about 60 places; `ui/thread*`; the `cfg(test)` re-exports of the root tests; Background and
   AgentLog in the leaving group of the root (D-S6-1). Pass 3 is in work.*
-  *The groups of the agent (`pillars.md`): connection and background work landed in passes 6–7;
-  conversation and sessions are in work in pass 8.*
+  *The groups of the agent (`pillars.md`): connection and background work landed in passes 6–7.
+  Pass 8: the conversation holds the chat inputs, the session view that waits and the image
+  names; the transcript (the threads and the chat view) stays a child of `Agent` until about 70
+  places in the unit tests of the agent set up its threads and its view by messages, not through
+  the fields (a door would raise `parent_doors` and `model_changers`).*
   Decisions of S6, each auto-approved for the final review of the user:
   - D-S6-1: the models that the root keeps move into their pillar: `base_pick` and `link_open` to
     the documents, `background` and `agent_log` to the agent (ADR 0048); `pillars.md` follows.

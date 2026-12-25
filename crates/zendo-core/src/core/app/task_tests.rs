@@ -1,6 +1,5 @@
 //! The tasks of the requests with a ticket.
 use super::{Cmd, Task, Ticket, Why};
-use crate::core::agent::ChatCmd;
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{
@@ -8,6 +7,7 @@ use crate::core::app::{
 };
 use crate::core::docs::{find as core_find, library as core_library, tabs, work as core_work};
 use crate::core::media::{self, attention};
+use crate::core::shared::agent::ChatAsk as ChatCmd;
 use crate::core::shared::disk::Source;
 use crate::core::{agent, app, docs};
 
