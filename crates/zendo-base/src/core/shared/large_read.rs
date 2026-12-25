@@ -1,8 +1,8 @@
 //! The plain data of a scan, a read and a save of a large document whose text stays on disk (A6b
 //! draft, the read off the loop): the commands that the large documents give the runtime and the
 //! news that it answers, with the stamp of the file, its scan and the failures of a read (A6W-2,
-//! A6W-22, A6W-23), and what the large documents tell their parent. The runtime reads and writes the file; the large documents decide. No model
-//! lives here.
+//! A6W-22, A6W-23), and what the large documents tell their parent. The runtime reads and writes
+//! the file; the large documents decide. No model lives here.
 use std::ops::Range;
 use std::path::PathBuf;
 use std::time::SystemTime;
@@ -74,8 +74,8 @@ impl Failure {
 #[derive(Clone, Debug)]
 pub enum Cmd {
     /// Scan the file `path` once, as a stream, for its line index, its sums and its stamp; a file
-    /// that only grew since the scan `known` is read from its old end, once the bytes `held` (of the
-    /// windows, of the read that saw the last change, and of the spot) have their sums (A6W-20,
+    /// that only grew since the scan `known` is read from its old end, once the bytes `held` (of
+    /// the windows, of the read that saw the last change, and of the spot) have their sums (A6W-20,
     /// A6W-30, A6W-40, A6W-41).
     Index {
         doc: u64,

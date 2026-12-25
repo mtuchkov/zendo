@@ -77,7 +77,8 @@ pub enum Msg {
     Loaded(Vec<Loaded>),
     /// The user quits: the texts whose write failed go once more (WRITE-7, S76-12).
     Retry,
-    /// The user quits, after the retries: a text of zendo in no file keeps zendo open once (S74-20).
+    /// The user quits, after the retries: a text of zendo in no file keeps zendo open once
+    /// (S74-20).
     Quit,
     /// The model takes the file `old` as `new` now, as `follow` says (FILES-13, S76-27, B4B-90).
     Moved {

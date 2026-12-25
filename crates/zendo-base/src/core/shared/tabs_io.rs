@@ -1,6 +1,6 @@
 //! The plain data of the question of the tabs of an agent session, whose files they show, of the
-//! answer of the runtime (TABS-21, TABS-22, COMP-6), and of what the tabs tell their parent. The runtime reads the disk; the tabs
-//! decide. No model lives here.
+//! answer of the runtime (TABS-21, TABS-22, COMP-6), and of what the tabs tell their parent. The
+//! runtime reads the disk; the tabs decide. No model lives here.
 use crate::core::shared::Ticket;
 use crate::core::shared::saved_tabs::Visit;
 use crate::core::shared::tab_row::{Facts, Files};
