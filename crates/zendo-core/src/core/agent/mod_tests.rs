@@ -1288,3 +1288,17 @@ fn the_group_tells_whether_a_text_lacks_a_title_or_front_matter() {
     assert!(!lacks("---\nx: y\n---\n# Full\n", false));
     assert!(!lacks("  \n", false), "a blank text");
 }
+
+// HANDOFF-1, HANDOFF-4, VIEW-9: after a stop, the group tells the time from which a second `ctrl-o`
+// holds again, 5 s after the stop, so the screen wakes then; with no stop it tells none.
+#[test]
+fn the_group_tells_when_a_second_hold_comes_after_a_stop() {
+    let mut g = Agent::default();
+    let t = times::now().instant;
+    assert_eq!(g.hold_again_at(), None, "no hold");
+    g.update(Msg::hold_start(0, t), times::now());
+    assert_eq!(g.hold_again_at(), None, "a hold with no stop");
+    let stop = t + Duration::from_secs(1);
+    g.update(Msg::hold_again(stop), times::now());
+    assert_eq!(g.hold_again_at(), Some(stop + Duration::from_secs(5)));
+}
