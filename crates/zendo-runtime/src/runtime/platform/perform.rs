@@ -248,7 +248,9 @@ fn write_own(root: &Path, file: Own, text: &str) -> io::Result<()> {
 }
 
 /// Add `line` to `.zendo/agent.log` of `root`: the log of the agent is a file of zendo itself.
-/// The error goes to the owner of the command (COMMAND-8, #354).
+/// The error goes to the owner of the command (COMMAND-8, #354). The runtime of the agent pillar
+/// calls it: the write stays in this file, which the list of the writes of the files of zendo
+/// names (`tests/lists-baseline.toml`), and no narrower visibility reaches `runtime::agent`.
 pub(in crate::runtime) fn log_line(root: &Path, line: &str) -> io::Result<()> {
     use std::io::Write;
     fs::create_dir_all(zendo_dir::dir(root))?;
@@ -279,7 +281,8 @@ pub(in crate::runtime) fn copied(
     })
 }
 
-/// The failure `error` of a line of the log of the agent of `root`, for its owner (COMMAND-8).
+/// The failure `error` of a line of the log of the agent of `root`, for its owner (COMMAND-8). It
+/// stays beside `log_line`, which owns the path of the log, for the runtime of the agent pillar.
 pub(in crate::runtime) fn log_failure(root: &Path, error: &io::Error) -> LogFailure {
     LogFailure {
         file: agent_log(root),
