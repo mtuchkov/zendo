@@ -109,30 +109,43 @@ with `mem::take`).
   signal-hook in its tree on any target, guarded by `workspace.rs`; ADR 0049 records it. Gate:
   `graph_cross_edges` 1084 → 1203 (see "For the review of the user");
   `graph_decisions_outside_owner` stays at 258.
-- **C6–C7** — done, `e5b8d078`..`efca196a`: the source checks of the interface of the core, of
+- **C6–C7** — done, `e5b8d078`..`556a97fc`: the source checks of the interface of the core, of
   CORE-8 and of CORE-1 went, each with a planted mistake as proof; the clippy files of base and the
   core gained the bans that only those checks held, their `lib.rs` forbid the ban lints, and
   `workspace` and `doc_tests` keep both crates lib-only with no doc tests; ADR 0049 has the timings
-  of C7. Integrated onto the tip after K1 as `e5b8d078`..`260d815f`, with `556a97fc` (the
-  Limitations of ADR 0049 after the integration review). Gates: none, no baseline changes.
-  Result: round 6 accepted with the residuals of Follow-ups (a)–(c); the integration critic
-  accepted each commit. Critic reports: `/data0/tmp-s4/critic-c6-r1.md` to `-r6.md` and
-  `/data0/tmp-s4/critic-c6-int.md`.
+  of C7, integrated onto the tip after K1; `556a97fc` adds the Limitations of ADR 0049 after the
+  integration review. Gates: none, no baseline changes. Result: round 6 accepted with the residuals
+  of Follow-ups (a)–(c); the integration critic accepted each commit, `efca196a` and `260d815f`
+  with nits; the doc critic accepted `556a97fc` and `e6cf8d3e` with minors, fixed in the doc
+  commits of the S5 integration (`/data0/tmp-s4/critic-docs-c6.md`). Critic reports:
+  `/data0/tmp-s4/critic-c6-r1.md` to `-r6.md` and `/data0/tmp-s4/critic-c6-int.md`.
+- **S5** — done, `c0df63d0`..`e68f67a6`: the other six seams, a test commit before each move, in
+  the order 7, 5, 6, 3, 1, 4, then the fixes of the critic rounds. No module of `seams/`: where one
+  decision needs the data of two pillars, the root decides (see "For the review of the user").
+  `graph_decisions_outside_owner` 258 → 238, `tea_edges_through_the_root` 60 → 59,
+  `graph_core_cross_edges` 631 → 629. Gates: none. What stayed in the root is in the plan (S5).
+  Integrated after K1 and C6–C7: two test commits import the keys from `zendo::keys`. Critic
+  reports: `/data0/tmp-s4/critic-s5-r1.md` to `-r4.md`.
+- **S6, codenav** — done, `c19554fc`..`53a8797e`: `LIMITS` moves to `shared::lsp::client`; the
+  pillar gives out 13 names from `codenav/mod.rs`; its inner modules are
+  `pub(in crate::core::codenav)`, and a path into them from the outside fails with E0603. The
+  graph and the baselines do not change. Critic reports: `/data0/tmp-s4/critic-s6-codenav.md` and
+  `-2.md` (F1 fixed in `53a8797e`; F2 is Follow-up (d)).
 
 ## Next
 
-C0–C7, K1 and S3–S4 are done (see Part 2).
+C0–C7, K1, S3–S5 and the codenav part of S6 are done (see Part 2).
 
-1. S5 (the other seams, one pull request each, in the order 1, 4, 3, 5, 7, 6) — in work.
-2. S6: close the three pillars.
-3. P1 after S6, with S8 (the user's word of 2026-12-24): the platform crate
+1. S6: close the agent pillar, then the documents pillar, then the removal of the parts that the
+   compiler holds (D-S6-3).
+2. P1 after S6, with S8 (the user's word of 2026-12-24): the platform crate
    `zendo-platform` with no dependency on a pillar; it restores the goal of 0 for
    `graph_platform_to_pillar`.
-4. R1 after P1 (the user's word of 2026-12-24): `graph_decisions_outside_owner`,
+3. R1 after P1 (the user's word of 2026-12-24): `graph_decisions_outside_owner`,
    `tea_components_without_shape` and `parent_doors` to 0 by real changes, then strict; with it,
    the Follow-ups below.
-5. Part 4: the acceptance of the user.
-6. S7–S8.
+4. Part 4: the acceptance of the user.
+5. S7–S8.
 
 K1 (done) and R1 make the target principles of the plan hold with no exception.
 
@@ -155,14 +168,24 @@ Planned for step R1 of the plan:
   position writes (the exception for `$doc` covers each). ADR 0049 Limitations names them; the
   plants are in
   [c0-details.md](boundaries-base/c0-details.md) (C6).
-- (b) A regression of C6: `code_only` (`clippy_files/code_only.rs`) no longer reads `br"…"` and
-  `cr"…"` as raw strings after an identifier, since its guard stops at the `r`. With
-  `#![cfg_attr(any(), x(br"\"))]` in the head of base `lib.rs`, the forbid removed and placed in a
-  later string, `the_core_uses_no_io` passes falsely. The plant is
-  `/data0/tmp-s4/critic-c6-r6/lib_brplant.rs`. Fix: let `b` or `c` stand right before the `r`, and
-  test `br"\"` and `cr"\"`. ADR 0049 Limitations names it.
+- (b) A regression of C6: `code_only` (`clippy_files/code_only.rs`) no longer reads any `br"…"`
+  or `cr"…"` as a raw string, since its guard stops at the `r` (the `b` or `c` is an identifier
+  char before it). With `#![cfg_attr(any(), x(br"\"))]` in the head of base `lib.rs`, the forbid
+  removed and placed in a later string, `the_core_uses_no_io` passes falsely; the check of the doc
+  tests reads the source with the same function, so a doc comment can hide the same way. The
+  plant is `/data0/tmp-s4/critic-c6-r6/lib_brplant.rs`. Fix: let `b` or `c` stand right before
+  the `r`, and test `br"\"` and `cr"\"`. ADR 0049 Limitations names it.
 - (c) Not tested: `#[path = "../outside.rs"]` or `include!` of a file outside `src` would also
   carry unread doc comments (the same "reads the source" limit; round 6 of C6).
+- (d) `codenav::State` is re-exported because the fact `CodeNav::state` carries it, but only tests
+  call that fact (`tests/common/lsp.rs`, `server`): R1 judges whether the fact earns its place
+  (F2 of `/data0/tmp-s4/critic-s6-codenav.md`).
+
+Planned for no step yet:
+
+- (e) The follow-up of C5 in the plan: the unit tests of the runtime that start `git` or `sh` move
+  to the root `tests/` (ADR 0049, Tests). They still exist, for example
+  `crates/zendo-runtime/src/runtime/platform/tree_git_tests.rs` and `docs/disk_tests.rs`.
 
 ## For the review of the user
 
@@ -222,6 +245,24 @@ Planned for step R1 of the plan:
   The owner of the data decides, and the root passes messages; seams are rare. A module of
   `seams/` exists only where one decision needs the data of two pillars: today seam 1 (`say`) and
   seam 7 (`quit`). Principle 8 of the plan is rewritten to this rule.
+- **The decision of S5** (2026-12-24), auto-approved for the final review of the user: no module of
+  `seams/`, also not for `say` and `quit`. Where one decision needs the data of two pillars, the
+  nearest common parent, the root, decides (COMP-3), and the graph counts it. It replaces the seam
+  modules of the decision of S4; seams.md revision 4 and principle 8 of the plan say so.
+- **D-S6-1** (the plan of S6), auto-approved for the final review of the user: the models that the
+  root keeps move into their pillar: `base_pick` and `link_open` to the documents, `background`
+  and `agent_log` to the agent (ADR 0048); `pillars.md` follows.
+- **D-S6-2**, auto-approved for the final review of the user: the documents close with the seam
+  work that they still need (constructors, so that the root builds no child messages; value types
+  in base; views in the pillar). An interface above about 30 names is recorded with its count and
+  cause, and the work goes on.
+- **D-S6-3**, auto-approved for the final review of the user: the large removal moves after R1. In
+  S6 only the parts that the compiler now holds go, each with a planted proof: the CORE-8 runtime
+  path check and the CORE-1 IO and clock checks of `core_source`, and the `graph_core_to_io` part
+  of `app_graph`. After R1 the rest goes; `wrappers` stays.
+- **D-S6-4**, auto-approved for the final review of the user: the line of `core-and-runtime.md`
+  that names `core_source.rs` names the test that replaces it; the acceptance test names stay, as
+  metadata tests in `workspace.rs`.
 
 ## For the plan (no new tickets)
 
@@ -244,8 +285,10 @@ Planned for step R1 of the plan:
   `macos-15`: a part may need a manual rerun.
 - `move_as_title` should become a real message.
 - Under one look number, an older fact can arrive after a newer one; the next look heals it.
-- C3 follow-up: the key types of zendo in base, then no crossterm in base: now step K1.
 - The perf slowdowns of step 5 (document-50-mb writes +34 %).
+- S5: two probe tests timed out at 30 s on the base and may be defects, not yet followed up: a
+  heading link in a new note of the note pane did not jump; a ctrl-click on a name in write mode,
+  after a new line above it, did not open the definition (`/data0/tmp-s4/s5/report.md`).
 
 ## Reports to the user
 
