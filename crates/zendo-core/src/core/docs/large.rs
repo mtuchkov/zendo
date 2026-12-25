@@ -36,14 +36,13 @@ mod steps;
 mod view;
 mod write;
 
-pub use crate::core::shared::large_doc::{Edit, Move, Part, Sized, Step, Waiting};
-pub use crate::core::shared::large_draft::{Base, Draft, Saved, Written};
-pub use crate::core::shared::large_read::{CHANGING, Check, Cmd, Failure, News, Scan, Stamp};
-pub use editing::CONFLICT;
+pub use crate::core::shared::large_doc::{Edit, Move, Part, Step, Waiting};
+pub use crate::core::shared::large_draft::{Draft, Saved, Written};
+pub use crate::core::shared::large_read::{Check, Cmd, Failure, News, Scan, Stamp};
 pub use owner::Large;
 pub use registry::{LargeDocs, Msg};
 pub use view::View;
-pub use write::{Op, Writing};
+pub use write::Writing;
 
 /// The changes of the file in a row, with no good read of the part whose read saw the last change
 /// between them, after which the owner stops and tells `CHANGING` (A6W-20, A6W-40).

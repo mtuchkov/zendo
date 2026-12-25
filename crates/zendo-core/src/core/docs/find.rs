@@ -30,7 +30,7 @@ pub use msg::{FromCode, Msg, News, Out};
 #[cfg(test)]
 use query::default_ids;
 pub use symbols::Symbols;
-pub use view::{Match, Preview, Row, Tab, View};
+pub use view::{Row, View};
 
 /// One row of the find panel.
 #[derive(Clone, Debug)]
@@ -124,37 +124,18 @@ pub struct Find {
 }
 
 impl Find {
-    pub fn query(&self) -> &field::Field {
-        &self.query
-    }
-
+    #[cfg(test)]
     pub fn items(&self) -> &[FindItem] {
         &self.items
-    }
-
-    pub fn sel(&self) -> usize {
-        self.sel
     }
 
     pub fn mode(&self) -> FindMode {
         self.mode
     }
 
-    /// `[.*]` is on; the regular expression does not compile; the search runs.
-    pub fn regex(&self) -> bool {
-        self.regex
-    }
-
-    pub fn bad_regex(&self) -> bool {
-        self.bad_regex
-    }
-
+    #[cfg(test)]
     pub fn running(&self) -> bool {
         self.running
-    }
-
-    pub fn counts(&self) -> [usize; 4] {
-        self.counts
     }
 
     /// The order of the list (FIND-59).
@@ -185,15 +166,6 @@ impl Find {
     /// The title of the file `path` and whether it is text, when the runtime read them.
     pub fn meta_of(&self, path: &Path) -> Option<&(String, bool)> {
         self.meta.get(path)
-    }
-
-    /// The files whose title the model asked the runtime for while the panel is open.
-    pub fn asked(&self) -> &BTreeSet<PathBuf> {
-        &self.asked
-    }
-
-    pub fn mark(&self) -> Option<&regex::Regex> {
-        self.mark.as_ref()
     }
 
     /// The panel opens or closes: the titles are read again the next time.

@@ -137,7 +137,7 @@ fn a_mode_change_keeps_the_screen_row_of_the_cursor() {
 fn a_jump_puts_the_row_in_the_view() {
     let mut a = Reader::default();
     a.place(12, 3);
-    a.to_start();
+    a.go_start();
     a.jump(40);
     assert_eq!((a.row(), a.scroll()), (40, 37));
 }

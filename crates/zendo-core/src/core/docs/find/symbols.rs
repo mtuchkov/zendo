@@ -154,6 +154,7 @@ impl FindMode {
 
 impl Find {
     /// The Symbols tab, while the panel that code opened is open (NAV-30).
+    #[cfg(test)]
     pub fn symbols(&self) -> Option<&Symbols> {
         self.symbols.as_ref()
     }

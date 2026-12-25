@@ -331,24 +331,24 @@ impl Library {
     }
 }
 
-pub(in crate::core) mod disk;
-pub(in crate::core) mod field;
+pub(in crate::core::docs) mod disk;
+pub(in crate::core::docs) mod field;
 mod msg;
 pub use msg::{Answer, Asked, Cmd, Msg, News};
-pub(in crate::core) mod new;
+pub(in crate::core::docs) mod new;
 mod news;
 mod opening;
-pub(in crate::core) mod ops;
+pub(in crate::core::docs) mod ops;
 mod out;
 pub use out::Out;
-pub mod peek;
-pub mod prompt;
+pub(in crate::core::docs) mod peek;
+pub(in crate::core::docs) mod prompt;
 mod structure;
 mod text;
 mod update;
-pub mod view;
+pub(in crate::core::docs) mod view;
 pub use view::View;
-pub mod worktree;
+pub(in crate::core::docs) mod worktree;
 pub use worktree::{RECAP_EVERY, TreeAct};
 
 #[cfg(test)]

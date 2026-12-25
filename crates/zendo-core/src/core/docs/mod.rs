@@ -14,17 +14,17 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 pub mod base_pick;
-pub mod conflicts;
-pub mod editor;
-pub mod find;
-pub mod large;
-pub mod library;
+pub(in crate::core::docs) mod conflicts;
+pub(in crate::core::docs) mod editor;
+pub(in crate::core::docs) mod find;
+pub(in crate::core::docs) mod large;
+pub(in crate::core::docs) mod library;
 pub mod link_open;
-pub mod logs;
-pub mod tabs;
-pub mod tree;
-pub mod work;
-pub mod writes;
+pub(in crate::core::docs) mod logs;
+pub(in crate::core::docs) mod tabs;
+pub(in crate::core::docs) mod tree;
+pub(in crate::core::docs) mod work;
+pub(in crate::core::docs) mod writes;
 
 /// The models of the docs group.
 #[derive(Default)]
@@ -84,7 +84,9 @@ pub use logs::Msg as LogsMsg;
 pub use tabs::whose::{
     Facts as WhoseFacts, Files as WhoseFiles, Msg as WhoseMsg, Nested as WhoseNested, Whose,
 };
-pub use tabs::{Cmd as TabsCmd, News as TabsNews, Out as TabsOut, SessionMsg, Tabs};
+pub use tabs::{
+    Cmd as TabsCmd, News as TabsNews, Out as TabsOut, SessionMsg, Tabs, View as TabsView,
+};
 pub use tree::{
     Change as TreeChange, Cmd as TreeCmd, FileTree, Msg as TreeMsg, News as TreeNews,
     Out as TreeOut, View as TreeView,

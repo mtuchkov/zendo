@@ -9,11 +9,11 @@ use crate::core::shared::state::LastDoc;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
-pub mod history;
+pub(in crate::core::docs) mod history;
 use history::{History, Went};
 mod news;
-pub mod saved;
-pub mod whose;
+pub(in crate::core::docs) mod saved;
+pub(in crate::core::docs) mod whose;
 
 /// The most tabs of a session (TABS-17).
 pub const MAX_TABS: usize = 12;

@@ -106,14 +106,6 @@ impl<'a> Seen<'a> {
             .map_or(self.writer.document(), |float| float.document.as_ref())
     }
 
-    pub fn held(&self) -> Option<(&'a Path, &'a Editor)> {
-        self.writer.held()
-    }
-
-    pub fn held_hash(&self) -> Option<u64> {
-        self.writer.held_hash()
-    }
-
     pub fn say(&self) -> Option<&'a Say> {
         self.writer.say()
     }

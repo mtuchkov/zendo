@@ -9787,7 +9787,6 @@ digraph app {
   "core::docs::editor::writer::Writer" -> "core::docs::editor::writer::place_facts::fn" [label="uses"];
   "core::docs::editor::writer::Writer" -> "core::docs::editor::writer::say::Asked" [label="has"];
   "core::docs::editor::writer::Writer" -> "core::docs::editor::writer::say::Asked" [label="uses"];
-  "core::docs::editor::writer::Writer" -> "core::shared::doc_facts::Save" [label="reads"];
   "core::docs::editor::writer::Writer" -> "core::shared::doc_facts::Save" [label="uses"];
   "core::docs::editor::writer::Writer" -> "core::shared::doc_facts::CodeRun" [label="uses"];
   "core::docs::editor::writer::Writer" -> "core::shared::edit_mode::Mode" [label="has"];
@@ -9959,7 +9958,6 @@ digraph app {
   "core::docs::find::Find" -> "text::code_kinds::CodeKinds" [label="uses"];
   "core::docs::find::Find" -> "text::field::Field" [label="has"];
   "core::docs::find::Find" -> "text::field::Field" [label="reads"];
-  "core::docs::find::Find" -> "text::field::Field" [label="uses"];
   "core::docs::find::Find" -> "text::find_member::fn" [label="uses"];
   "core::docs::find::Find" -> "text::markdown::kept::Kept" [label="has"];
   "core::docs::find::Find" -> "text::markdown::kept::Kept" [label="uses"];

@@ -219,6 +219,7 @@ impl Writer {
     }
 
     /// The file of the text in the editor.
+    #[cfg(test)]
     pub fn path(&self) -> Option<&PathBuf> {
         self.seen(Pass::Front).path()
     }
@@ -298,6 +299,7 @@ impl Writer {
         paths.for_each(|path| *path = moved(path).unwrap_or_else(|| path.clone()));
     }
 
+    #[cfg(test)]
     pub fn saved_at(&self) -> Option<DateTime<Local>> {
         self.seen(Pass::Front).saved_at()
     }
@@ -317,6 +319,7 @@ impl Writer {
     }
 
     /// The time of the last change of the text by a key.
+    #[cfg(test)]
     pub fn last_edit(&self) -> Option<Instant> {
         self.seen(Pass::Front).last_edit()
     }
@@ -368,7 +371,7 @@ mod place_facts;
 mod read_facts;
 #[path = "writer_say.rs"]
 mod say;
-pub use pass::{Pass, Seen};
+pub use pass::Pass;
 
 #[cfg(test)]
 #[path = "writer_tests.rs"]

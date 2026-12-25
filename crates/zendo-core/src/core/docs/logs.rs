@@ -105,6 +105,7 @@ impl Logs {
     }
 
     /// The history of the document `rel`, when it has one.
+    #[cfg(test)]
     pub fn get(&self, rel: &str) -> Option<&DocLog> {
         self.docs.get(rel).map(|doc| &**doc)
     }

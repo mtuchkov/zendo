@@ -73,13 +73,13 @@ impl Reader {
     }
 
     /// Another document: the first row, without a selection. The column stays.
-    pub fn to_top(&mut self) {
+    pub fn go_top(&mut self) {
         (self.scroll, self.row, self.anchor) = (0, 0, None);
     }
 
     /// Another document: the first char, without a selection.
-    pub fn to_start(&mut self) {
-        self.to_top();
+    pub fn go_start(&mut self) {
+        self.go_top();
         self.col = 0;
     }
 

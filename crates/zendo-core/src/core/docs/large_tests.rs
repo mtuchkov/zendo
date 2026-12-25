@@ -1,8 +1,8 @@
 use super::{
-    CHANGING, Check, Cmd, Failure, Large, LineIndex, News, Out, Part, RETRIES, Read, Row, Scan,
-    Stamp, Ticket,
+    Check, Cmd, Failure, Large, LineIndex, News, Out, Part, RETRIES, Read, Row, Scan, Stamp, Ticket,
 };
 use crate::core::shared::Latest;
+use crate::core::shared::large_read::CHANGING;
 use crate::text::windows::{Kind, Shape};
 use std::ops::Range;
 

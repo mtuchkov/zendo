@@ -13,11 +13,11 @@ mod float;
 mod geometry;
 pub use crate::text::markdown::Annotation;
 pub use geometry::{
-    Annotated, Body as DocumentBody, Change as DocumentChange, Column, Comments, Document, Flags,
-    Geometry, LineRows, Moved, Texts, shown_to_source_in,
+    Annotated, Body as DocumentBody, Change as DocumentChange, Comments, Document, Flags, Geometry,
+    Moved, Texts, shown_to_source_in,
 };
 use geometry::{say_row, source_to_shown_in};
-pub mod read;
+pub(in crate::core::docs) mod read;
 mod reader;
 mod reader_place;
 mod view;
@@ -30,7 +30,7 @@ pub use crate::core::shared::edit_mode::{Mode, Say};
 use crate::text::editor::{DateFormat, DateKey};
 pub use float::Float;
 pub use reader::{Pos, Reader, TextPlace};
-pub use writer::{Draft, Pass, Seen, Writer};
+pub use writer::{Draft, Pass, Writer};
 
 /// A message of the editor.
 #[derive(Clone, Debug)]

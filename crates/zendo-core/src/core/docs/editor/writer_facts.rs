@@ -3,18 +3,23 @@
 //! answers name no type of the model: the parent decides from them, and changes the editor only by
 //! its messages. Each answer that has a form for one pass is that form for the pass in front, so
 //! that one code path answers (`writer_pass_facts.rs`).
-use super::{Pass, Writer};
+#[cfg(test)]
+use super::Pass;
+use super::Writer;
 use crate::core::shared::state::LastDoc;
+#[cfg(test)]
 use chrono::{DateTime, Local};
 use std::path::Path;
 
 impl Writer {
     /// The editor in front is in write mode: the float, or the note pane in write mode (ACTIVE-2).
+    #[cfg(test)]
     pub fn writing(&self) -> bool {
         self.writes_in(Pass::Front)
     }
 
     /// A float with a new note is open (FLOAT-1).
+    #[cfg(test)]
     pub fn float_open(&self) -> bool {
         self.float_in(Pass::Front)
     }
@@ -26,6 +31,7 @@ impl Writer {
 
     /// When the user opened the float that is open: the float of a title is the float of that time
     /// (FLOAT-7, FLOAT-19).
+    #[cfg(test)]
     pub fn float_opened(&self) -> Option<DateTime<Local>> {
         self.float_opened_in(Pass::Front)
     }
@@ -36,6 +42,7 @@ impl Writer {
     }
 
     /// The first row of the screen of the editor in front.
+    #[cfg(test)]
     pub fn read_scroll(&self) -> usize {
         self.read_scroll_in(Pass::Front)
     }
@@ -46,6 +53,7 @@ impl Writer {
     }
 
     /// Read mode has a selection: the read cursor has another end.
+    #[cfg(test)]
     pub fn read_selects(&self) -> bool {
         self.read_selects_in(Pass::Front)
     }
@@ -81,6 +89,7 @@ impl Writer {
     }
 
     /// The source lines of the text of the editor in front.
+    #[cfg(test)]
     pub fn edit_lines(&self) -> &[String] {
         self.lines_in(Pass::Front)
     }
@@ -91,11 +100,13 @@ impl Writer {
     }
 
     /// The text of the editor in front.
+    #[cfg(test)]
     pub fn edit_text(&self) -> String {
         self.text_in(Pass::Front)
     }
 
     /// The cursor of write mode of the editor in front: a source line and a char.
+    #[cfg(test)]
     pub fn edit_cursor(&self) -> (usize, usize) {
         self.cursor_in(Pass::Front)
     }
@@ -107,6 +118,7 @@ impl Writer {
     }
 
     /// The selection of write mode, start before end, when it is not empty.
+    #[cfg(test)]
     pub fn edit_selection(&self) -> Option<((usize, usize), (usize, usize))> {
         self.selection_in(Pass::Front)
     }
@@ -122,6 +134,7 @@ impl Writer {
     }
 
     /// The version of the text of the editor in front: a new edit gives a new one.
+    #[cfg(test)]
     pub fn edit_version(&self) -> u64 {
         self.version_in(Pass::Front)
     }
@@ -154,6 +167,7 @@ impl Writer {
     }
 
     /// The text of the editor in front has a change that no save wrote.
+    #[cfg(test)]
     pub fn edit_dirty(&self) -> bool {
         self.save_in(Pass::Front).dirty
     }

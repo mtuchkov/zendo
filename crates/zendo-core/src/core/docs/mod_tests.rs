@@ -984,7 +984,8 @@ fn saving_large(at: core_shared::At) -> (Docs, u64, core_shared::Ticket, PathBuf
 
 /// The answer of the save `ticket` of `doc` that met a backup that waits.
 fn backup_waits_answer(doc: u64, ticket: core_shared::Ticket, path: &Path) -> Msg {
-    use crate::core::docs::large::{self, Saved, Sized, Waiting};
+    use crate::core::docs::large::{self, Saved, Waiting};
+    use crate::core::shared::large_doc::Sized;
     let sized = |len| {
         Some(Sized {
             len,

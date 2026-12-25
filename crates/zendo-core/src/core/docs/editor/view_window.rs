@@ -101,4 +101,4 @@ pub(in crate::core) fn over_limit_row(kept: &Kept, head: usize, limit: usize) ->
 
 #[cfg(test)]
 #[path = "view_window_tests.rs"]
-pub(in crate::core) mod tests;
+pub(in crate::core::docs) mod tests;

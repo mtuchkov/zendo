@@ -290,12 +290,6 @@ impl Document {
         self.version
     }
 
-    /// The renders of the blocks that were not current under this key: a view keys its rows by it
-    /// (DOC-25).
-    pub fn generation(&self) -> usize {
-        self.extended
-    }
-
     /// The key of the rows: what they are of, with no geometry made.
     pub fn key(&self) -> u64 {
         self.key

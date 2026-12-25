@@ -21,9 +21,9 @@ use std::io;
 ///
 /// ```compile_fail,E0308
 /// use std::path::PathBuf;
-/// use zendo_core::core::docs::{self, conflicts, writes};
+/// use zendo_core::core::docs;
 ///
-/// fn reconcile(path: PathBuf) -> conflicts::News {
+/// fn reconcile(path: PathBuf) -> docs::ConflictsNews {
 ///     docs::News::from(docs::WritesNews::Waits { path })
 /// }
 /// ```
@@ -33,15 +33,16 @@ use std::io;
 ///
 /// ```
 /// use std::path::PathBuf;
-/// use zendo_core::core::docs::{self, conflicts, writes};
+/// use zendo_core::core::docs;
+/// use zendo_core::core::shared::backup::Found;
 ///
 /// fn docs_group(path: PathBuf) -> docs::News {
 ///     docs::News::from(docs::WritesNews::Waits { path })
 /// }
 ///
-/// fn reconcile(path: PathBuf) -> conflicts::News {
-///     let found = conflicts::Found::None;
-///     conflicts::News::Found { path, found }
+/// fn reconcile(path: PathBuf) -> docs::ConflictsNews {
+///     let found = Found::None;
+///     docs::ConflictsNews::Found { path, found }
 /// }
 /// # let _ = (docs_group(PathBuf::new()), reconcile(PathBuf::new()));
 /// ```
