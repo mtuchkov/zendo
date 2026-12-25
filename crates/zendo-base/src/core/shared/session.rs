@@ -42,7 +42,11 @@ pub struct Mouse {
     pub over: Option<(u16, u16, u16, u16)>,
 }
 
-/// A key for the program of slot `n` (SESSIONS-9, TERM-13).
+/// A key for the program of slot `n` (SESSIONS-9, TERM-13), one value for the message of the
+/// terminals, as `Mouse` is for the mouse. The reason for the wrapper is the graph of the app: the
+/// sessions group forwards the key to the terminals through it and so names no type of `keys`,
+/// which would add the pair `core/sessions -> keys` to `graph_cross_edges`. It removes no
+/// dependency: the terminals still name `keys`, since they turn the key into bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TermKey {
     pub n: usize,

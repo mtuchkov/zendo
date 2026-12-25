@@ -10,8 +10,8 @@ use crate::core::shared::agent::MOST_TABS;
 use crate::core::shared::agent::{fork_id, is_side, strip_side};
 
 /// A message of the side chats, which the agent group takes as any message of it
-/// (`events::agent_update`); their outs come back to the caller. A named seam: it keeps each call of
-/// the root that tells the tabs of the second row readable as one.
+/// (`events::agent_update`); their outs come back to the caller. A named seam: it keeps each call
+/// of the root that tells the tabs of the second row readable as one.
 pub(super) fn sides_msg(app: &mut App, cmds: &mut Commands, msg: AgentMsg) -> Vec<AgentOut> {
     events::agent_update(app, cmds, msg)
 }

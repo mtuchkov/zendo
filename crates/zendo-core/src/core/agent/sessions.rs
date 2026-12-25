@@ -89,6 +89,9 @@ impl Sessions {
         (cannot_fork, names_wait): (bool, bool),
     ) -> Vec<Out> {
         match msg {
+            // The root takes the messages of Claude Code and the ends in their order: a new Claude
+            // session needs the sessions that the repository keeps (NAMES-4, SESSIONS-13). The
+            // root opens a terminal before its command goes in: the order stays with the root.
             Msg::Terms(msg) => self
                 .cli
                 .update(msg, now)
