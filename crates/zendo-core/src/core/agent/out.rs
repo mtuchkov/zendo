@@ -3,47 +3,19 @@
 use super::processes::Said;
 use super::{Cmd, Heard};
 use crate::core::agent::background_work::{jobs, titles};
-use crate::core::agent::chat_input::AtKey;
 use crate::core::agent::transcript::ViewOut;
 use crate::core::agent::{names, terms_io};
 use crate::core::app::Outgoing;
 use crate::core::shared::StepOutput;
-use crate::core::shared::agent::Attachment;
+use crate::core::shared::Ticket;
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::board;
-use crate::core::shared::question::Question;
+use crate::core::shared::input_out::InputOut;
 use crate::core::shared::session::Message;
 use crate::core::shared::state::InputDraft;
-use crate::core::shared::{Chip, Ticket};
 use chrono::{DateTime, Local};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-
-/// What the chat input tells the caller of its message, each as the plain value that the caller
-/// needs (COMP-3): the label that a chip got, the text, the next pick, what a key did in the file
-/// suggestions, whether the slash commands or the date selector took the key, the question, the
-/// message with its chips, the context, the files and images, and the text that a copy takes; and
-/// what its edits tell: read the clipboard into the input, add a template, copy a text, send the
-/// input, and the cursor goes below the last row.
-#[derive(Debug)]
-pub enum InputOut {
-    Label(String),
-    Text(String),
-    Pick(usize),
-    At(AtKey),
-    Slash,
-    Question(Question),
-    Message(String, Vec<Chip>),
-    Context(Option<String>),
-    Attach(Vec<Attachment>),
-    Copied(String),
-    Took,
-    Paste,
-    Templates,
-    Copy(String),
-    Send,
-    Below,
-}
 
 /// What the agent group tells the root.
 #[derive(Debug)]

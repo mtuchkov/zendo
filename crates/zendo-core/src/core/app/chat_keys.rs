@@ -245,7 +245,8 @@ pub(in crate::core) fn new_thread(app: &mut App, cmds: &mut Commands, key: Strin
 /// A message of the chat input: the parent gives it the width and the history, and does
 /// the clipboard, the copy, the templates and the send (COMP-3, COMP-7).
 fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: EditMsg) {
-    use core_agent::{InputOut, Out};
+    use crate::core::shared::input_out::InputOut;
+    use core_agent::Out;
     let session = side_info::input_slot(app);
     let outs = events::agent_update(app, cmds, core_agent::Msg::edit(session, msg));
     let outs = outs.into_iter().filter_map(|o| {

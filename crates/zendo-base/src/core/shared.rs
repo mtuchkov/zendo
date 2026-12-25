@@ -33,6 +33,7 @@ pub mod disk;
 pub mod doc_facts;
 pub mod history;
 pub mod ink;
+pub mod input_out;
 pub mod input_view;
 pub mod items;
 pub mod large_doc;

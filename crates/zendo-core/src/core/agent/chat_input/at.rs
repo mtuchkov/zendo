@@ -34,15 +34,7 @@ fn template_files(named: &[PathBuf], files: &[PathBuf]) -> Vec<PathBuf> {
     all
 }
 
-/// What a key did in the open suggestions.
-#[derive(Debug, PartialEq)]
-pub enum AtKey {
-    /// The key is not one of the suggestions.
-    Unused,
-    Used,
-    /// The user took a file, from the root of the repository; true for a template.
-    Taken(PathBuf, bool),
-}
+pub use crate::core::shared::input_out::AtKey;
 
 impl Composer {
     /// The `@word` before the cursor: its column and the word.

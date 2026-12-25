@@ -46,7 +46,7 @@ pub use event::Heard;
 pub use answers::{LightModel, LogLines, NotSent, RecapRead, Scan, Stop};
 // The prompt with which Claude Code goes on after a stop (`Out::StartCli`, HANDOFF-5).
 pub use hold::CONTINUE;
-pub use out::{InputOut, Out};
+pub use out::Out;
 pub use settle::Settle;
 pub use start::Start;
 // The commands of the children, the news that answers them, and the types that they carry
@@ -72,8 +72,8 @@ pub use processes::Said as ProcessesOut;
 // (ASIDE-8, FORK-18).
 pub use side_chats::{CONFIRM as TAB_CONFIRM, MOST as MOST_TABS};
 // The chat inputs: the label of a chip as it shows, and the `@` suggestions (CLAUDE-16, CLAUDE-49).
+pub use chat_input::AT_ROWS;
 pub use chat_input::composer::shown_chip;
-pub use chat_input::{AT_ROWS, AtKey};
 // The threads, which the root reads (step S6).
 pub use transcript::{Thread, Threads};
 

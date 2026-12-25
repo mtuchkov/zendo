@@ -1,7 +1,7 @@
 //! The agent group without the root (COMP-4, COMP-7, COMP-8): the out-messages that one child
 //! gives another stay in the group.
 use super::ChatMsg;
-use super::{Agent, Cmd, InputOut, Msg, Out, Start};
+use super::{Agent, Cmd, Msg, Out, Start};
 use crate::core::agent::background_work::jobs::{self, RecapJob};
 use crate::core::agent::background_work::{self as work, recaps};
 use crate::core::agent::board_link::BOARD_REQUEST;
@@ -18,6 +18,7 @@ use crate::core::shared::agent;
 use crate::core::shared::agent::Attachment;
 use crate::core::shared::agent::api::{Api, Light};
 use crate::core::shared::board;
+use crate::core::shared::input_out::InputOut;
 use crate::core::shared::profile::Kind;
 use crate::core::shared::session::TERMINALS;
 use crate::core::times;
