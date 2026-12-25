@@ -12,7 +12,6 @@ use ratatui::style::{Color, Modifier};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::core::agent::SidesMsg;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, attention as app_attention, info};
 use zendo::core::media::attention as core_attention;
@@ -375,12 +374,7 @@ async fn the_end_of_a_fork_blinks_its_parent_and_then_its_tab() {
     let (root, mut a) = app_here("attn-fork");
     let fork = ids::fork(0, 0);
     let key = fork_key(fork);
-    let sides = |msg| agent::Msg::Sides(msg);
-    a.agent_msg(sides(SidesMsg::OpenFork {
-        session: 0,
-        id: fork,
-        show: false,
-    }));
+    a.agent_msg(agent::Msg::side_open_fork(0, fork, false));
     chat_on(&mut a, 1);
     let t = *info::theme(&a);
     // The end comes at a time of the messages, and each frame is drawn 1 s after it: the shade
@@ -413,10 +407,7 @@ async fn the_end_of_a_fork_blinks_its_parent_and_then_its_tab() {
         t.acc2,
         "the tab of the fork blinks"
     );
-    a.agent_msg(sides(SidesMsg::Show {
-        session: 0,
-        key: Some(key),
-    }));
+    a.agent_msg(agent::Msg::side_show(0, Some(key)));
     a.tick();
     assert!(
         !query::sound(&a).attention().blinking(),

@@ -5,7 +5,6 @@
 use crate::common;
 use crate::common::fork_key;
 use crate::evidence;
-use zendo::core::agent::SidesMsg;
 
 use common::waits::WITHIN;
 use common::{config, key, repo, saved};
@@ -229,11 +228,7 @@ async fn fork_scene(name: &str, event: impl FnOnce(String) -> zendo_agent::Event
     a.focus_on(Focus::Claude);
     agent_started(&mut a).await;
     let fork = ids::fork(0, 0);
-    a.agent_msg(core_agent::Msg::Sides(SidesMsg::OpenFork {
-        session: 0,
-        id: fork,
-        show: false,
-    }));
+    a.agent_msg(core_agent::Msg::side_open_fork(0, fork, false));
     a.switch_session(1);
     let at = a.now();
     a.send_at(Msg::agent(event(fork_key(fork))), at);

@@ -14,7 +14,6 @@ use zendo::board::Journal;
 use zendo::board::tools::{Ctx, call};
 use zendo::core::agent::BoardCmd;
 use zendo::core::agent::BoardMsg;
-use zendo::core::agent::SidesMsg;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Item, new};
 use zendo::core::docs::editor;
@@ -532,11 +531,7 @@ async fn the_fuse_holds_a_chain_until_the_user_asks() {
     let mut a = app_without_names(&root, &dir);
     a.open_panel();
     let fork = ids::fork(0, 0);
-    a.agent_msg(agent::Msg::Sides(SidesMsg::OpenFork {
-        session: 0,
-        id: fork,
-        show: false,
-    }));
+    a.agent_msg(agent::Msg::side_open_fork(0, fork, false));
     fuse_chain(&mut a).await;
     let s3 = server(&a, 3);
     tool(&s3, "ask", json!({ "to": "session:2", "text": "again" }));

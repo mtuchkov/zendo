@@ -25,6 +25,7 @@ mod said;
 mod settle;
 mod settle_rows;
 pub(in crate::core::agent) mod side_chats;
+mod side_msgs;
 mod slots;
 mod start;
 mod steps_at;
@@ -62,7 +63,6 @@ pub use names::Out as NamesOut;
 // them one by one (COMP-5, step S6).
 pub use board_link::Msg as BoardMsg;
 pub use conversation::{ComposerMsg, EditMsg};
-pub use side_chats::Msg as SidesMsg;
 // What the background processes and the log of the agent tell the root (BG-1, BG-4, COMMAND-8).
 pub use processes::Said as ProcessesOut;
 // The tabs of the second row: the most of each kind, and the time of the confirm of a close

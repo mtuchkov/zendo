@@ -2,8 +2,7 @@
 //! a tab does not have, and the side chats that end with their thread (ASIDE-4, ASIDE-11,
 //! ASIDE-15, ASIDE-24, HISTORY-12).
 use super::{
-    App, Commands, Focus, Question, SidesMsg, close_side_key, is_side, keep_typed, side_session,
-    sides_msg,
+    App, Commands, Focus, Question, close_side_key, is_side, keep_typed, side_session, sides_msg,
 };
 use crate::core::agent::Msg as AgentMsg;
 use crate::core::app::forks::io;
@@ -77,10 +76,7 @@ pub(in crate::core) fn click_side_tab(
         (key, _) => drop(sides_msg(
             app,
             cmds,
-            SidesMsg::Show {
-                session: side_session(app),
-                key,
-            },
+            AgentMsg::side_show(side_session(app), key),
         )),
     }
     forks::open_fork_session(app, cmds);
@@ -89,14 +85,7 @@ pub(in crate::core) fn click_side_tab(
 
 /// `chat.side_next` and `chat.side_prev`: the next or the previous tab (ASIDE-11).
 pub(in crate::core) fn step_tab(app: &mut App, cmds: &mut Commands, back: bool) {
-    sides_msg(
-        app,
-        cmds,
-        SidesMsg::Step {
-            session: side_session(app),
-            back,
-        },
-    );
+    sides_msg(app, cmds, AgentMsg::side_step(side_session(app), back));
     forks::open_fork_session(app, cmds);
 }
 

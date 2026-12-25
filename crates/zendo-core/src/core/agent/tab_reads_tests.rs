@@ -61,3 +61,23 @@ fn the_group_tells_the_tabs_of_a_session_as_facts() {
     assert_eq!(g.fork_tabs(), vec![fork]);
     assert!(g.side_tabs(1).is_empty());
 }
+
+// COMP-2, COMP-5, ASIDE-4, ASIDE-11, FORK-1: the root tells the side chats through the
+// constructors of the group, and names no message of the side chats.
+#[test]
+fn the_root_tells_the_side_chats_through_the_constructors_of_the_group() {
+    let mut g = forking();
+    let at = times::now();
+    g.update(Msg::side_open(0), at);
+    let fork = ids::fork(0, 1);
+    g.update(Msg::side_open_fork(0, fork, true), at);
+    let tabs = g.side_tabs(0);
+    assert_eq!(tabs.len(), 2, "{tabs:?}");
+    assert_eq!(g.side_shown(0), Some(tabs[1].key.clone()), "the fork shows");
+    g.update(Msg::side_step(0, true), at);
+    assert_eq!(g.side_shown(0), Some(tabs[0].key.clone()));
+    g.update(Msg::side_show(0, None), at);
+    assert_eq!(g.side_shown(0), None, "the thread shows");
+    g.update(Msg::side_close(tabs[0].key.clone()), at);
+    assert_eq!(g.side_tabs(0), vec![tabs[1].clone()]);
+}

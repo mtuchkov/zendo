@@ -4,7 +4,6 @@ use super::{
     App, Commands, attention_tick, blinks, button_since, shown, shown_fork, tab_since, turn_ended,
 };
 use crate::core::agent as core_agent;
-use crate::core::agent::SidesMsg;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::new::tests::{fork_waits, with_fork};
@@ -103,10 +102,7 @@ fn the_end_of_a_hidden_fork_blinks_its_parent() {
 #[test]
 fn a_terminal_turn_of_an_open_fork_rings_and_does_not_blink() {
     let (mut app, fork) = with_fork(0);
-    let show = SidesMsg::Show {
-        session: 0,
-        key: Some(fork_key(fork)),
-    };
+    let show = core_agent::Msg::side_show(0, Some(fork_key(fork)));
     step(&mut app, |app, cmds| {
         side_chat::sides_msg(app, cmds, show);
     });
@@ -164,10 +160,7 @@ fn a_shown_parent_blinks_the_tab_of_the_fork() {
     );
     step(&mut app, |app, cmds| {
         chat::switch_session(app, cmds, 0);
-        let show = SidesMsg::Show {
-            session: 0,
-            key: Some(key.clone()),
-        };
+        let show = core_agent::Msg::side_show(0, Some(key.clone()));
         side_chat::sides_msg(app, cmds, show);
     });
     assert!(shown_fork(&app, fork), "the user sees the fork");
@@ -194,7 +187,7 @@ fn a_closed_fork_ends_its_blink() {
     );
     let key = fork_key(fork);
     step(&mut app, |app, cmds| {
-        side_chat::sides_msg(app, cmds, SidesMsg::Close(key));
+        side_chat::sides_msg(app, cmds, core_agent::Msg::side_close(key));
         attention_tick(app, cmds);
     });
     assert_eq!(
@@ -261,10 +254,7 @@ fn a_question_of_a_hidden_fork_blinks_its_parent_and_then_its_tab() {
     assert_eq!(tab_since(&app, &key), since, "the tab of the fork blinks");
     assert!(fork_waits(&app, fork), "the tab keeps its `!`");
     step(&mut app, |app, cmds| {
-        let show = SidesMsg::Show {
-            session: 0,
-            key: Some(key.clone()),
-        };
+        let show = core_agent::Msg::side_show(0, Some(key.clone()));
         side_chat::sides_msg(app, cmds, show);
         attention_tick(app, cmds);
     });
@@ -288,10 +278,7 @@ fn a_question_of_a_hidden_fork_blinks_its_parent_and_then_its_tab() {
 #[test]
 fn a_question_of_a_seen_fork_does_not_blink() {
     let (mut app, fork) = with_fork(0);
-    let show = SidesMsg::Show {
-        session: 0,
-        key: Some(fork_key(fork)),
-    };
+    let show = core_agent::Msg::side_show(0, Some(fork_key(fork)));
     step(&mut app, |app, cmds| {
         side_chat::sides_msg(app, cmds, show);
     });
