@@ -11,7 +11,7 @@ use super::{
 };
 use crate::core::app::query;
 use crate::core::app::{conflict, info};
-use crate::core::docs;
+use crate::core::shared::backup;
 use crate::core::shared::backup::LostRow as Row;
 
 /// The widest the question gets.
@@ -266,7 +266,7 @@ fn list(
     scroll: usize,
     width: usize,
 ) -> Vec<Line<'static>> {
-    let w = docs::conflicts_window(rows.len(), room, scroll);
+    let w = backup::window(rows.len(), room, scroll);
     let style = |row: Row| {
         Style::new().fg(match row {
             Row::At => t.dim,

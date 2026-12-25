@@ -1751,11 +1751,6 @@ digraph app {
     "core::docs::storage::conflicts::text::fn" [label="fn", shape=note];
     "core::docs::storage::conflicts::text::Lost" [label="Lost"];
   }
-  subgraph "cluster_core::docs::storage::conflicts::view" {
-    label="core::docs::storage::conflicts::view";
-    "core::docs::storage::conflicts::view::Window" [label="Window"];
-    "core::docs::storage::conflicts::view::fn" [label="fn", shape=note];
-  }
   subgraph "cluster_core::docs::storage::facts" {
     label="core::docs::storage::facts";
     "core::docs::storage::facts::fn" [label="fn", shape=note];
@@ -2099,6 +2094,8 @@ digraph app {
     "core::shared::backup::Versions" [label="Versions"];
     "core::shared::backup::Found" [label="Found"];
     "core::shared::backup::QuestionView" [label="QuestionView"];
+    "core::shared::backup::Window" [label="Window"];
+    "core::shared::backup::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::shared::backup_io" {
     label="core::shared::backup_io";
@@ -11012,7 +11009,6 @@ digraph app {
   "core::docs::storage::conflicts::text::fn" -> "core::docs::storage::conflicts::Waiting" [label="uses"];
   "core::docs::storage::conflicts::text::fn" -> "core::shared::backup::LostRow" [label="uses"];
   "core::docs::storage::conflicts::text::fn" -> "core::shared::backup::Version" [label="uses"];
-  "core::docs::storage::conflicts::view::fn" -> "core::docs::storage::conflicts::view::Window" [label="uses"];
   "core::docs::storage::conflicts::Waiting" -> "core::docs::storage::conflicts::explain::Explain" [label="has"];
   "core::docs::storage::conflicts::Waiting" -> "core::docs::storage::conflicts::text::Lost" [label="has"];
   "core::docs::storage::conflicts::Waiting" -> "core::shared::backup::Side" [label="has"];
@@ -11021,8 +11017,6 @@ digraph app {
   "core::docs::storage::conflicts::Conflicts" -> "core::docs::storage::conflicts::explain::fn" [label="uses"];
   "core::docs::storage::conflicts::Conflicts" -> "core::docs::storage::conflicts::explain::Explain" [label="uses"];
   "core::docs::storage::conflicts::Conflicts" -> "core::docs::storage::conflicts::text::fn" [label="uses"];
-  "core::docs::storage::conflicts::Conflicts" -> "core::docs::storage::conflicts::view::Window" [label="reads"];
-  "core::docs::storage::conflicts::Conflicts" -> "core::docs::storage::conflicts::view::fn" [label="uses"];
   "core::docs::storage::conflicts::Conflicts" -> "core::docs::storage::conflicts::Waiting" [label="has"];
   "core::docs::storage::conflicts::Conflicts" -> "core::docs::storage::conflicts::Waiting" [label="reads"];
   "core::docs::storage::conflicts::Conflicts" -> "core::docs::storage::conflicts::Waiting" [label="uses"];
@@ -11035,6 +11029,8 @@ digraph app {
   "core::docs::storage::conflicts::Conflicts" -> "core::shared::backup::Versions" [label="uses"];
   "core::docs::storage::conflicts::Conflicts" -> "core::shared::backup::Found" [label="uses"];
   "core::docs::storage::conflicts::Conflicts" -> "core::shared::backup::QuestionView" [label="uses"];
+  "core::docs::storage::conflicts::Conflicts" -> "core::shared::backup::Window" [label="reads"];
+  "core::docs::storage::conflicts::Conflicts" -> "core::shared::backup::fn" [label="uses"];
   "core::docs::storage::conflicts::Conflicts" -> "core::shared::backup_io::Cmd" [label="uses"];
   "core::docs::storage::conflicts::Conflicts" -> "core::shared::backup_io::News" [label="uses"];
   "core::docs::storage::conflicts::Conflicts" -> "core::shared::backup_io::Light" [label="has"];
@@ -11485,6 +11481,7 @@ digraph app {
   "core::shared::backup::Found" -> "core::shared::backup::Side" [label="has"];
   "core::shared::backup::Found" -> "core::shared::backup::Versions" [label="has"];
   "core::shared::backup::QuestionView" -> "core::shared::backup::LostRow" [label="has"];
+  "core::shared::backup::fn" -> "core::shared::backup::Window" [label="uses"];
   "core::shared::backup_io::Cmd" -> "core::shared::agent::api::Api" [label="has"];
   "core::shared::backup_io::Cmd" -> "core::shared::backup::Side" [label="has"];
   "core::shared::backup_io::Cmd" -> "core::shared::base_hash::BaseHash" [label="has"];
@@ -12147,9 +12144,10 @@ digraph app {
   "core::ui::conflict::fn" -> "core::app::App" [label="uses"];
   "core::ui::conflict::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::conflict::fn" -> "core::docs::Docs" [label="reads"];
-  "core::ui::conflict::fn" -> "core::docs::storage::conflicts::view::fn" [label="uses"];
   "core::ui::conflict::fn" -> "core::shared::backup::LostRow" [label="uses"];
   "core::ui::conflict::fn" -> "core::shared::backup::QuestionView" [label="reads"];
+  "core::ui::conflict::fn" -> "core::shared::backup::Window" [label="reads"];
+  "core::ui::conflict::fn" -> "core::shared::backup::fn" [label="uses"];
   "core::ui::conflict::fn" -> "core::shared::theme::Theme" [label="reads"];
   "core::ui::conflict::fn" -> "core::shared::theme::Theme" [label="uses"];
   "core::ui::conflict::fn" -> "core::shared::theme::Ext" [label="reads"];

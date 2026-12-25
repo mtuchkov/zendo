@@ -2,6 +2,7 @@
 //! the file loses, with the first row that shows (WRITE-20).
 use super::{Conflicts, Out, Row, Waiting, name, question, rows};
 pub use crate::core::shared::backup::QuestionView as View;
+use crate::core::shared::backup::{last_scroll, window};
 use std::path::{Path, PathBuf};
 
 impl Conflicts {
@@ -81,48 +82,5 @@ impl Conflicts {
         });
         let page = (if up { room.saturating_sub(2) } else { shown }).max(1) as isize;
         self.scroll(if up { -page } else { page }, room)
-    }
-}
-
-/// The part of a list that shows in its rows: the first row and the number of rows that show,
-/// and whether a row of more shows above them and below them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Window {
-    pub start: usize,
-    pub len: usize,
-    pub above: bool,
-    pub below: bool,
-}
-
-/// The part of a list of `n` rows that shows in `room` rows from the scroll `scroll` (S77-2): the
-/// rows of more take rows of their own, and a row of the list shows in each room of a row or more.
-pub fn window(n: usize, room: usize, scroll: usize) -> Window {
-    if n <= room {
-        return Window {
-            start: 0,
-            len: n,
-            above: false,
-            below: false,
-        };
-    }
-    let start = scroll.min(last_scroll(n, room));
-    let above = start > 0 && room >= 2;
-    let rest = room - usize::from(above);
-    let below = start + rest < n && rest >= 2;
-    Window {
-        start,
-        len: rest - usize::from(below),
-        above,
-        below,
-    }
-}
-
-/// The last scroll of a list of `n` rows in `room` rows: its last row shows, under the row of
-/// more above (S77-1).
-pub fn last_scroll(n: usize, room: usize) -> usize {
-    if n <= room {
-        0
-    } else {
-        n - room.saturating_sub(1).max(1)
     }
 }

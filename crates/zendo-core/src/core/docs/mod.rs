@@ -34,7 +34,6 @@ pub use msg::{Msg, News};
 // What the commands, the news, the out-messages, the facts and the views of the group carry
 // (PILLAR-4).
 pub use editing::Geometry;
-pub use storage::conflicts::window as conflicts_window;
 pub use storage::logs::Msg as LogsMsg;
 
 mod cmd;
