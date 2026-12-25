@@ -12,7 +12,7 @@ use ratatui::style::{Color, Modifier};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::core::agent::{SidesMsg, TranscriptMsg};
+use zendo::core::agent::SidesMsg;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, attention as app_attention, info};
 use zendo::core::media::attention as core_attention;
@@ -48,11 +48,11 @@ fn app_here(name: &str) -> (PathBuf, App) {
         ..config(&root)
     })
     .unwrap();
-    a.transcript(TranscriptMsg::Session {
-        key: session_key(0),
-        id: "s1".into(),
-        resumed: false,
-    });
+    a.agent_msg(agent::Msg::thread_session(
+        session_key(0),
+        "s1".into(),
+        false,
+    ));
     a.open_panel();
     (root, a)
 }

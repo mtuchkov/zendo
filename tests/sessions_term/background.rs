@@ -12,7 +12,7 @@ use serial_test::serial;
 use std::fs;
 use std::path::PathBuf;
 use std::time::Instant;
-use zendo::core::agent::{TermMsg, TranscriptMsg};
+use zendo::core::agent::TermMsg;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, info};
 use zendo::core::docs::editor;
@@ -157,11 +157,11 @@ async fn a_claude_code_session_shows_its_background_process() {
         ..common::config(&root)
     })
     .unwrap();
-    a.transcript(TranscriptMsg::Session {
-        key: session_key(0),
-        id: "s1".into(),
-        resumed: false,
-    });
+    a.agent_msg(agent::Msg::thread_session(
+        session_key(0),
+        "s1".into(),
+        false,
+    ));
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');

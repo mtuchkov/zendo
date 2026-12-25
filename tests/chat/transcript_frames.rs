@@ -10,7 +10,6 @@ use ratatui::layout::Rect;
 use std::fs;
 use std::path::PathBuf;
 use zendo::core::agent;
-use zendo::core::agent::TranscriptMsg;
 use zendo::core::app::query;
 use zendo::core::app::{At, Focus, Item, Msg, info};
 use zendo::core::shared::agent::Event;
@@ -62,14 +61,14 @@ fn chat(name: &str, n: usize) -> (PathBuf, App) {
     a.agent_msg(agent::Msg::view_show());
     let k = info::key(&a);
     (0..n).for_each(|i| {
-        a.transcript(TranscriptMsg::Item {
-            key: k.clone(),
-            item: if i % 2 == 0 {
+        a.agent_msg(agent::Msg::thread_item(
+            k.clone(),
+            if i % 2 == 0 {
                 Item::User(format!("question {i}"))
             } else {
                 Item::Agent(long_text(i))
             },
-        })
+        ))
     });
     (root, a)
 }

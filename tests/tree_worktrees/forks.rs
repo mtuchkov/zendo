@@ -2,7 +2,6 @@
 //! (FORK, forks.md and forks-talk.md).
 use crate::common;
 use crate::common::session_key;
-use zendo::core::agent::TranscriptMsg;
 
 use common::waits::{looked_again, tick_until};
 use common::{app, config, ctrl, key, repo, saved, typ, until};
@@ -922,11 +921,11 @@ async fn a_fork_goes_on_in_its_own_terminal() {
 #[tokio::test(flavor = "multi_thread")]
 async fn claude_code_gets_the_server_of_its_own_session() {
     let (root, dir, mut a) = fork_app("cli-session-0");
-    a.transcript(TranscriptMsg::Session {
-        key: CHAT_KEY.into(),
-        id: "s1".into(),
-        resumed: false,
-    });
+    a.agent_msg(core_agent::Msg::thread_session(
+        CHAT_KEY.into(),
+        "s1".into(),
+        false,
+    ));
     a.open_panel();
     ctrl(&mut a, 'o');
     assert_eq!(view(&a), Some(0));
@@ -1322,11 +1321,11 @@ async fn a_waiting_fork_gives_back_its_question_when_the_agent_stops() {
 /// Session 0 sends `q` from its chat; the commands of the send wait, as while the runtime works on
 /// them, until the user went to session 2, whose thread has the session `s2`.
 fn send_then_switch(a: &mut App, q: &str) -> Vec<core_app::Cmd> {
-    a.transcript(TranscriptMsg::Session {
-        key: session_key(2),
-        id: "s2".into(),
-        resumed: false,
-    });
+    a.agent_msg(core_agent::Msg::thread_session(
+        session_key(2),
+        "s2".into(),
+        false,
+    ));
     a.open_panel();
     a.focus_on(Focus::Claude);
     typ(a, q);
@@ -1453,11 +1452,11 @@ async fn a_second_press_in_another_session_asks_again() {
     fs::write(root.join("README.txt"), "changed\n").unwrap();
     fs::write(root.join(".worktrees/2/README.txt"), "changed\n").unwrap();
     let mut a = app(&root);
-    a.transcript(TranscriptMsg::Session {
-        key: session_key(2),
-        id: "s2".into(),
-        resumed: false,
-    });
+    a.agent_msg(core_agent::Msg::thread_session(
+        session_key(2),
+        "s2".into(),
+        false,
+    ));
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'n');

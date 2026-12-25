@@ -4,7 +4,6 @@
 use super::{App, Instant};
 use crate::core::agent;
 use crate::core::agent::NamesOut;
-use crate::core::agent::TranscriptMsg;
 use crate::core::app::{Commands, SESSIONS, cmd, events, session_key};
 
 /// The name of agent session `n`, if its Claude session has one (NAMES-3).
@@ -36,11 +35,7 @@ pub(in crate::core) fn claude_session_started(
     app.state
         .set_session(&app.cfg.threads_key(), &key, id.clone());
     cmd::save_state(app, cmds);
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Transcript(TranscriptMsg::Started { key, id, clear }),
-    );
+    events::agent_msg(app, cmds, agent::Msg::thread_started(key, id, clear));
 }
 
 /// The session ID of the Claude session of agent session `n`.

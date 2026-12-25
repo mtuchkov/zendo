@@ -98,11 +98,11 @@ digraph app_top {
   "core/agent" -> "core/images" [label="7"];
   "core/agent" -> "core/jobs" [label="2"];
   "core/agent" -> "core/names" [label="7"];
-  "core/agent" -> "core/shared" [label="68"];
+  "core/agent" -> "core/shared" [label="71"];
   "core/agent" -> "core/side_chats" [label="9"];
   "core/agent" -> "core/terms_io" [label="7"];
   "core/agent" -> "core/titles" [label="1"];
-  "core/agent" -> "core/transcript" [label="21"];
+  "core/agent" -> "core/transcript" [label="22"];
   "core/agent_log" -> "core/shared" [label="2"];
   "core/background" -> "core/shared" [label="6"];
   "core/background_work" -> "core/background" [label="5"];
@@ -220,7 +220,7 @@ digraph app_top {
   "core/root" -> "core/terms_io" [label="15"];
   "core/root" -> "core/tips" [label="12"];
   "core/root" -> "core/titles" [label="1"];
-  "core/root" -> "core/transcript" [label="34"];
+  "core/root" -> "core/transcript" [label="21"];
   "core/root" -> "core/tree" [label="11"];
   "core/root" -> "core/version" [label="11"];
   "core/root" -> "core/watch_limit" [label="11"];
@@ -309,7 +309,6 @@ digraph app_top {
   "runtime" -> "core/tabs" [label="3"];
   "runtime" -> "core/terms_io" [label="4"];
   "runtime" -> "core/tips" [label="4"];
-  "runtime" -> "core/transcript" [label="1"];
   "runtime" -> "core/tree" [label="9"];
   "runtime" -> "core/version" [label="1"];
   "runtime" -> "core/watch_limit" [label="3"];

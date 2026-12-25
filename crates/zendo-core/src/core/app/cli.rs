@@ -5,8 +5,8 @@ use super::{
     session_key,
 };
 use crate::core::agent as core_agent;
+use crate::core::agent::TermMsg;
 use crate::core::agent::shown_chip;
-use crate::core::agent::{TermMsg, TranscriptMsg};
 use crate::core::app::{background, chat, events, find, info, side_info, work};
 use crate::core::shared::agent::{fork_id, is_side};
 use crate::core::shared::session;
@@ -184,15 +184,15 @@ pub(in crate::core) fn send_to_cli(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(
         app,
         cmds,
-        core_agent::Msg::Transcript(TranscriptMsg::ToCli {
+        core_agent::Msg::thread_to_cli(
             key,
             sent,
             shown,
-            info: Some(format!(
+            Some(format!(
                 "sent to {}; it queues the message while it works",
                 info::names(app).cli
             )),
-        }),
+        ),
     );
     events::agent_msg(app, cmds, core_agent::Msg::view_to_end());
     chat::save_drafts(app, cmds);
@@ -214,10 +214,10 @@ pub(in crate::core) fn cli_blocks(app: &mut App, cmds: &mut Commands) -> bool {
     events::agent_msg(
         app,
         cmds,
-        core_agent::Msg::Transcript(TranscriptMsg::Item {
-            key: key.to_string(),
-            item: Item::Info(format!("this agent session is open in {cli}{shows}")),
-        }),
+        core_agent::Msg::thread_item(
+            key.to_string(),
+            Item::Info(format!("this agent session is open in {cli}{shows}")),
+        ),
     );
     true
 }

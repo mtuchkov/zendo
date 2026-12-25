@@ -5,7 +5,7 @@ use super::{App, Commands, Focus, Item, Outgoing, Question, SESSIONS, agent, chi
 use crate::core::agent::MOST_TABS;
 use crate::core::agent::SidesMsg;
 use crate::core::agent::shown_chip;
-use crate::core::agent::{Msg as AgentMsg, Out as AgentOut, TranscriptMsg as TMsg};
+use crate::core::agent::{Msg as AgentMsg, Out as AgentOut};
 use crate::core::app::side_info::{side_session, slot_of_key, thread_key};
 use crate::core::app::{ComposerMsg, chat, events, forks, info};
 use crate::core::shared::agent::{fork_id, is_side, strip_side};
@@ -15,21 +15,9 @@ pub(super) fn sides_msg(app: &mut App, cmds: &mut Commands, msg: SidesMsg) -> Ve
     events::agent_update(app, cmds, AgentMsg::Sides(msg))
 }
 
-/// A message of the transcript.
-fn transcript_msg(app: &mut App, cmds: &mut Commands, msg: TMsg) {
-    events::agent_msg(app, cmds, AgentMsg::Transcript(msg));
-}
-
 /// An item in the thread `key`.
 pub(super) fn say_in(app: &mut App, cmds: &mut Commands, key: &str, item: Item) {
-    transcript_msg(
-        app,
-        cmds,
-        TMsg::Item {
-            key: key.to_string(),
-            item,
-        },
-    );
+    events::agent_msg(app, cmds, AgentMsg::thread_item(key.to_string(), item));
 }
 
 /// A message of the chat input of the thread `key`: of its tab, or of its agent session.
@@ -99,7 +87,7 @@ pub(super) fn close_side_key(app: &mut App, cmds: &mut Commands, key: &str) {
             key: key.to_string(),
         },
     );
-    transcript_msg(app, cmds, TMsg::Remove(key.to_string()));
+    events::agent_msg(app, cmds, AgentMsg::thread_remove(key.to_string()));
     sides_msg(app, cmds, SidesMsg::Close(key.to_string()));
 }
 
@@ -126,14 +114,7 @@ pub(super) fn fork_side(app: &mut App, cmds: &mut Commands, key: String, out: Ou
             Item::Error("the thread has no messages yet, so there is nothing to fork".into()),
         );
     }
-    transcript_msg(
-        app,
-        cmds,
-        TMsg::Hold {
-            key: key.clone(),
-            out: out.clone(),
-        },
-    );
+    events::agent_msg(app, cmds, AgentMsg::thread_hold(key.clone(), out.clone()));
     let waits = fork_id(&key).is_some()
         && app
             .agent
@@ -187,7 +168,7 @@ pub(super) fn send_fork(app: &mut App, cmds: &mut Commands, key: &str) {
     if fork {
         // The agent copies the session without its messages: the tab shows the copy (FORK-1).
         let (from, to) = (parent.clone(), key.to_string());
-        transcript_msg(app, cmds, TMsg::Copy { from, to });
+        events::agent_msg(app, cmds, AgentMsg::thread_copy(from, to));
     }
     let servers_of = if fork { key.to_string() } else { parent };
     let cmd = agent::Cmd::Fork {
@@ -256,10 +237,7 @@ pub(super) fn bounded(app: &mut App, cmds: &mut Commands, key: &str, text: Strin
 /// made.
 fn unsend_side(app: &mut App, cmds: &mut Commands, key: &str) -> Option<String> {
     let out = take_pending(app, cmds, key)?;
-    let msg = AgentMsg::Transcript(TMsg::Unsend {
-        key: key.to_string(),
-        question: out.question,
-    });
+    let msg = AgentMsg::thread_unsend(key.to_string(), out.question);
     let outs = events::agent_update(app, cmds, msg);
     outs.into_iter().find_map(|o| match o {
         AgentOut::Unsent { parts, .. } => Some(parts.join("\n")),
@@ -281,11 +259,7 @@ pub(super) fn side_refused(app: &mut App, cmds: &mut Commands, key: &str, text: 
         return;
     };
     let sent = unsend_side(app, cmds, key);
-    let waiting = events::agent_update(
-        app,
-        cmds,
-        AgentMsg::Transcript(TMsg::TakeQueue(key.to_string())),
-    );
+    let waiting = events::agent_update(app, cmds, AgentMsg::thread_take_queue(key.to_string()));
     let waiting = waiting
         .into_iter()
         .find_map(|o| match o {
@@ -337,7 +311,7 @@ pub(super) fn reopen_sides(app: &mut App, cmds: &mut Commands) {
             .get(&key)
             .and_then(|t| t.session.clone())
         {
-            transcript_msg(app, cmds, TMsg::Unsession(key.clone()));
+            events::agent_msg(app, cmds, AgentMsg::thread_unsession(key.clone()));
             sides_msg(app, cmds, SidesMsg::Refork { key, from: old });
         }
     }

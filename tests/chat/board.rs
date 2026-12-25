@@ -14,7 +14,7 @@ use zendo::board::Journal;
 use zendo::board::tools::{Ctx, call};
 use zendo::core::agent::BoardCmd;
 use zendo::core::agent::BoardMsg;
-use zendo::core::agent::{SidesMsg, TranscriptMsg};
+use zendo::core::agent::SidesMsg;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Item, new};
 use zendo::core::docs::editor;
@@ -233,11 +233,11 @@ async fn all_skips_sessions_without_an_agent() {
     let root = repo("board-all", &[("README.txt", "x\n")]);
     let dir = board_dir("all");
     let mut a = app_on(&root, &dir);
-    a.transcript(TranscriptMsg::Session {
-        key: session_key(2),
-        id: "s2".into(),
-        resumed: false,
-    });
+    a.agent_msg(agent::Msg::thread_session(
+        session_key(2),
+        "s2".into(),
+        false,
+    ));
     tool(
         &server(&a, 3),
         "ask",
@@ -372,11 +372,11 @@ async fn a_message_reaches_claude_code() {
             ..Default::default()
         },
     );
-    a.transcript(TranscriptMsg::Session {
-        key: session_key(0),
-        id: "s1".into(),
-        resumed: false,
-    });
+    a.agent_msg(agent::Msg::thread_session(
+        session_key(0),
+        "s1".into(),
+        false,
+    ));
     a.open_panel();
     a.switch_session(0);
     a.focus_on(Focus::Claude);
@@ -672,11 +672,11 @@ async fn delivery_goes_on_after_a_compaction() {
     let root = repo("board-compact", &[("README.txt", "x\n")]);
     let dir = board_dir("compact");
     let mut a = app_on(&root, &dir);
-    a.transcript(TranscriptMsg::Session {
-        key: session_key(2),
-        id: "s2".into(),
-        resumed: false,
-    });
+    a.agent_msg(agent::Msg::thread_session(
+        session_key(2),
+        "s2".into(),
+        false,
+    ));
     let s3 = server(&a, 3);
     tool(&s3, "assign", json!({ "to": "session:2", "text": "first" }));
     drive(

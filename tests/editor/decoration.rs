@@ -9,7 +9,6 @@ use ratatui::buffer::Buffer;
 use ratatui::style::Modifier;
 use std::path::PathBuf;
 use std::{fs, iter};
-use zendo::core::agent::TranscriptMsg;
 use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Msg, fit, info};
 use zendo::core::docs::editor;
@@ -570,10 +569,10 @@ fn chat(name: &str) -> (PathBuf, App) {
     });
     a.agent_msg(core_agent::Msg::view_show());
     let key = info::key(&a);
-    a.transcript(TranscriptMsg::Item {
+    a.agent_msg(core_agent::Msg::thread_item(
         key,
-        item: core_app::Item::User("a question".into()),
-    });
+        core_app::Item::User("a question".into()),
+    ));
     draw(&mut a, 100, 50);
     (root, a)
 }

@@ -5,7 +5,6 @@ use common::{app, draw, follow_out, repo};
 use std::fs;
 use std::time::{Duration, Instant};
 use zendo::core::agent;
-use zendo::core::agent::TranscriptMsg;
 use zendo::core::app::query;
 use zendo::core::app::wake::{next_wake, timers};
 use zendo::core::app::{Focus, Item, Msg, info};
@@ -53,11 +52,8 @@ fn a_long_answer_scrolls_to_the_end_at_its_wakes() {
     a.agent_msg(agent::Msg::view_show());
     a.focus_on(Focus::Note);
     let k = info::key(&a);
-    let item = |text: String| TranscriptMsg::Item {
-        key: k.clone(),
-        item: Item::Agent(text),
-    };
-    a.transcript(item(
+    let item = |text: String| agent::Msg::thread_item(k.clone(), Item::Agent(text));
+    a.agent_msg(item(
         (0..20)
             .map(|i| format!("line {i} of the question\n\n"))
             .collect(),
@@ -65,7 +61,7 @@ fn a_long_answer_scrolls_to_the_end_at_its_wakes() {
     follow_out(&mut a);
     let before = lines(&mut a);
     assert!(before.contains(&19), "the view is at the end: {before:?}");
-    a.transcript(item(
+    a.agent_msg(item(
         (20..120)
             .map(|i| format!("line {i} of the answer\n\n"))
             .collect(),

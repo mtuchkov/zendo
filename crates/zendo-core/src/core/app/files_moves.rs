@@ -1,7 +1,6 @@
 //! The moves and the deletes of files: what follows the new path of a file, what goes with a
 //! deleted one, and a move that the model takes back.
 use super::docs_msg;
-use crate::core::agent::TranscriptMsg;
 use crate::core::app::chip_keys::tools;
 use crate::core::app::{
     App, Cmd, Commands, FileOp, Path, PathBuf, SafeCmd, cmd, conflict, events, find, info, library,
@@ -95,11 +94,7 @@ pub(in crate::core) fn file_deleted(app: &mut App, cmds: &mut Commands, key: Str
     app.state.recent.retain(|opened| opened.path != key);
     docs_msg(app, cmds, docs::Msg::Logs(logs::Msg::Remove(key.clone())));
     cmd::save_state(app, cmds);
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Transcript(TranscriptMsg::Remove(key.clone())),
-    );
+    events::agent_msg(app, cmds, agent::Msg::thread_remove(key.clone()));
     info::scan_tree(app, cmds);
     info::flash(app, format!("deleted {key}"));
 }
@@ -147,11 +142,7 @@ fn keys_moved(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
     tools::moved(app, cmds, old, target);
     find::rename_recent(app, cmds, &ok, &nk);
     undo_moved(app, cmds, old, target);
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Transcript(TranscriptMsg::Rename { old: ok, new: nk }),
-    );
+    events::agent_msg(app, cmds, agent::Msg::thread_rename(ok, nk));
 }
 
 /// The file `old` of the document of write mode is `target` now, by a rename from outside: the

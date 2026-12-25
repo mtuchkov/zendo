@@ -7,7 +7,7 @@ use common::{ctrl, draw, key, repo, typ};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use std::{fs, process};
-use zendo::core::agent::TranscriptMsg;
+use zendo::core::agent;
 use zendo::core::app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, info};
@@ -45,16 +45,16 @@ fn app_of(name: &str, agent: Option<&str>, handoff: Option<Command>) -> (PathBuf
         ..config
     })
     .unwrap();
-    a.transcript(TranscriptMsg::Session {
-        key: session_key(0),
-        id: "s1".into(),
-        resumed: false,
-    });
-    a.transcript(TranscriptMsg::Session {
-        key: session_key(1),
-        id: "s2".into(),
-        resumed: false,
-    });
+    a.agent_msg(agent::Msg::thread_session(
+        session_key(0),
+        "s1".into(),
+        false,
+    ));
+    a.agent_msg(agent::Msg::thread_session(
+        session_key(1),
+        "s2".into(),
+        false,
+    ));
     a.open_panel();
     (root, a)
 }

@@ -3,7 +3,7 @@
 //! slots of the terminals, with the MCP server `zendo` of the fork.
 use super::{App, Commands, SESSIONS, agent, session_key, thread_of};
 use crate::core::agent as core_agent;
-use crate::core::agent::{TermMsg, TranscriptMsg};
+use crate::core::agent::TermMsg;
 use crate::core::app::work::names;
 use crate::core::app::{chat, cmd, events, forks, info, side_chat};
 use crate::core::shared::agent::{fork_id, fork_key};
@@ -45,15 +45,7 @@ pub(in crate::core) fn fork_cli_started(app: &mut App, cmds: &mut Commands, n: u
     app.state
         .set_session(&app.cfg.threads_key(), &key, id.clone());
     cmd::save_state(app, cmds);
-    events::agent_msg(
-        app,
-        cmds,
-        core_agent::Msg::Transcript(TranscriptMsg::Started {
-            key,
-            id,
-            clear: false,
-        }),
-    );
+    events::agent_msg(app, cmds, core_agent::Msg::thread_started(key, id, false));
 }
 
 /// The Claude Code session of slot `n` ended: zendo goes back, and opens the thread again, so the
@@ -65,11 +57,7 @@ pub(in crate::core) fn cli_ended(app: &mut App, cmds: &mut Commands, n: usize) {
     }
     let key = key_of_slot(app, n);
     events::to_agent(app, cmds, agent::Cmd::Forget { key: key.clone() });
-    events::agent_msg(
-        app,
-        cmds,
-        core_agent::Msg::Transcript(TranscriptMsg::Remove(key.clone())),
-    );
+    events::agent_msg(app, cmds, core_agent::Msg::thread_remove(key.clone()));
     let shown = app.agent.chat_shown() && info::key(app) == key;
     match n < SESSIONS {
         true if shown => chat::open_session(app, cmds),
@@ -145,11 +133,8 @@ pub(in crate::core) fn cli_message(app: &mut App, cmds: &mut Commands, n: usize,
         }
         Message::Session { id, .. } => fork_cli_started(app, cmds, n, id),
         message => {
-            let msg = TranscriptMsg::Cli {
-                key: key_of_slot(app, n),
-                message,
-            };
-            events::agent_msg(app, cmds, core_agent::Msg::Transcript(msg));
+            let msg = core_agent::Msg::thread_cli(key_of_slot(app, n), message);
+            events::agent_msg(app, cmds, msg);
         }
     }
 }

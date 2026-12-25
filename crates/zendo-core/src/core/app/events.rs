@@ -1,7 +1,6 @@
 //! The messages and the out-messages of the agent group in the root, and what the group heard from
 //! the agent that the root does.
 use super::{App, Cmd, Commands, Event, Item, SafeCmd, agent};
-use crate::core::agent::TranscriptMsg as TMsg;
 use crate::core::agent::{Heard, Out as AgentOut};
 use crate::core::app::{
     ComposerMsg, Task, chat_keys, cmd, files_apply, forks, hold as app_hold, info, questions,
@@ -85,12 +84,8 @@ fn heard(app: &mut App, cmds: &mut Commands, heard: Heard) {
 /// ends what the agent said into it, and the thread ends its turn.
 fn turn_end(app: &mut App, cmds: &mut Commands, key: String, stop: String) {
     forks::forks_after_turn(app, cmds, &key);
-    let end = TMsg::TurnEnd {
-        held: app_hold::holds(app, &key),
-        key,
-        stop,
-    };
-    agent_msg(app, cmds, core_agent::Msg::Transcript(end));
+    let held = app_hold::holds(app, &key);
+    agent_msg(app, cmds, core_agent::Msg::thread_turn_end(key, stop, held));
 }
 
 /// An error of the agent, in its thread or in the thread of the session. Only an error of a tab
@@ -99,11 +94,7 @@ fn on_error(app: &mut App, cmds: &mut Commands, key: Option<String>, text: Strin
     let tab = key.clone().filter(|k| is_tab(k));
     let key = key.unwrap_or_else(|| side_info::thread_key(app));
     let item = Item::Error(error_text(app, text));
-    agent_msg(
-        app,
-        cmds,
-        core_agent::Msg::Transcript(TMsg::Item { key, item }),
-    );
+    agent_msg(app, cmds, core_agent::Msg::thread_item(key, item));
     if let Some(tab) = tab {
         side_chat::side_failed(app, cmds, &tab);
     }
@@ -178,7 +169,7 @@ fn error_text(app: &App, text: String) -> String {
 
 fn on_exited(app: &mut App, cmds: &mut Commands, text: String) {
     agent_msg(app, cmds, core_agent::Msg::jobs_drop());
-    agent_msg(app, cmds, core_agent::Msg::Transcript(TMsg::Exited));
+    agent_msg(app, cmds, core_agent::Msg::threads_exited());
     // No answer ends the mark of "say it here" now: it goes with the agent (NOTE-27).
     files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::EndSay));
     agent_msg(app, cmds, core_agent::Msg::agent_down(text));

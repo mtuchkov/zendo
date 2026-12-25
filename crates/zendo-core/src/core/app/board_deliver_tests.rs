@@ -1,6 +1,6 @@
 use super::{board_ask, board_held, board_send};
 use crate::core::agent as core_agent;
-use crate::core::agent::{SidesMsg, TranscriptMsg};
+use crate::core::agent::SidesMsg;
 use crate::core::app::cmd::Cmd;
 use crate::core::app::new::tests;
 use crate::core::app::new::tests::{fork_waits, with_fork};
@@ -35,12 +35,8 @@ fn a_board_message_waits_behind_the_first_question_of_a_fork() {
     let fork = ids::fork(0, 0);
     let key = fork_key(fork);
     let (_, mut sent) = step::run(&mut app, |app, cmds| {
-        let session = TranscriptMsg::Session {
-            key: session_key(0),
-            id: "p".into(),
-            resumed: false,
-        };
-        events::agent_msg(app, cmds, core_agent::Msg::Transcript(session));
+        let session = core_agent::Msg::thread_session(session_key(0), "p".into(), false);
+        events::agent_msg(app, cmds, session);
         sides_msg(
             app,
             cmds,

@@ -8,7 +8,6 @@ pub mod rekey;
 pub mod waits;
 
 use waits::WITHIN;
-use zendo::core::agent::TranscriptMsg;
 use zendo::core::shared::disk::Seen;
 
 use ratatui::Terminal;
@@ -23,7 +22,7 @@ use zendo::core::app::{Config, Focus, sub, wake};
 use zendo::core::docs::{editor, library, tree};
 use zendo::core::shared::state;
 use zendo::core::shared::tree::View as TreeView;
-use zendo::core::{app as core_app, ui};
+use zendo::core::{agent as core_agent, app as core_app, ui};
 use zendo::keys::Pane;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime;
@@ -410,7 +409,7 @@ pub fn after_a_pause(a: &mut App, pause: Duration) {
 #[allow(dead_code)]
 pub fn open_step(a: &mut App, place: &str, line: Option<u32>) {
     let place = place.into();
-    a.transcript(TranscriptMsg::OpenStepFile { place, line });
+    a.agent_msg(core_agent::Msg::open_step_file(place, line));
 }
 
 /// The agent process starts, as the chat starts it when the user opens it: the open of the chat

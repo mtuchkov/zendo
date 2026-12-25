@@ -1,7 +1,7 @@
 //! A probe of the work of the chat pane with a long transcript: 5,000 items, about 5 MB (BUDGET-1,
 //! VIEW-4, VIEW-6). The timing test is ignored; run it in release:
 //! `cargo test --release --lib thread_probe -- --ignored --nocapture`.
-use crate::core::agent::TranscriptMsg;
+use crate::core::agent::transcript::Msg as TranscriptMsg;
 use crate::core::agent::transcript::laid::Work as LaidWork;
 use crate::core::agent::transcript::update as transcript_update;
 use crate::core::app::new::tests;

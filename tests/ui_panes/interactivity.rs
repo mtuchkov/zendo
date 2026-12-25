@@ -6,7 +6,7 @@ use common::{app, ask_slow, draw, key, repo};
 use std::fs;
 use std::path::PathBuf;
 use std::time::Instant;
-use zendo::core::agent::{TermMsg, TranscriptMsg};
+use zendo::core::agent::TermMsg;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Task, ToolUse, new, overlays, step};
 use zendo::core::docs::editor;
@@ -243,10 +243,7 @@ fn click_a_titled_step_at(
         took: None,
     };
     match title {
-        "" => a.transcript(TranscriptMsg::Item {
-            key: session_key(0),
-            item,
-        }),
+        "" => a.agent_msg(agent::Msg::thread_item(session_key(0), item)),
         _ => a.on_agent(tool("r1", title, "read", ToolState::Done, info)),
     }
     click_the_file(&mut a);
@@ -546,11 +543,7 @@ fn step_core(name: &str) -> (PathBuf, core_app::App) {
 
 /// A click on the file `place` of a step: the commands of the click.
 fn click_step_file(core: &mut core_app::App, place: &str) -> Vec<core_app::Cmd> {
-    let click = TranscriptMsg::OpenStepFile {
-        place: place.into(),
-        line: Some(1),
-    };
-    agent_step(core, agent::Msg::Transcript(click))
+    agent_step(core, agent::Msg::open_step_file(place.into(), Some(1)))
 }
 
 /// A message of the agent group to the core, at the time of the model: the commands of its step.
@@ -763,11 +756,9 @@ fn click_waits_after(name: &str, before: Change) -> (PathBuf, App, Option<PathBu
         .or(query::docs(&a).library_view().current)
         .cloned();
     let place = "docs/a.md".into();
-    a.send_waiting(core_app::Msg::agent(agent::Msg::Transcript(
-        TranscriptMsg::OpenStepFile {
-            place,
-            line: Some(1),
-        },
+    a.send_waiting(core_app::Msg::agent(agent::Msg::open_step_file(
+        place,
+        Some(1),
     )));
     (root, a, before)
 }

@@ -7,7 +7,6 @@ use ratatui::layout::Rect;
 use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
-use zendo::core::agent::TranscriptMsg;
 use zendo::core::app::query;
 use zendo::core::app::{At, Focus, Item, info};
 use zendo::core::{agent, app as core_app};
@@ -76,10 +75,10 @@ fn chat_with_rows(name: &str, n: usize) -> (PathBuf, App) {
     a.focus_on(Focus::Claude);
     let k = info::key(&a);
     (0..n).for_each(|i| {
-        a.transcript(TranscriptMsg::Item {
-            key: k.clone(),
-            item: Item::Info(format!("row {i}")),
-        })
+        a.agent_msg(agent::Msg::thread_item(
+            k.clone(),
+            Item::Info(format!("row {i}")),
+        ))
     });
     follow_out(&mut a);
     (root, a)
@@ -328,10 +327,7 @@ fn the_wheel_reaches_the_top_of_a_long_message_while_the_transcript_has_the_keys
     let text: String = (0..300)
         .map(|i| format!("line {i} of the answer\n\n"))
         .collect();
-    a.transcript(TranscriptMsg::Item {
-        key: k,
-        item: Item::Agent(text),
-    });
+    a.agent_msg(agent::Msg::thread_item(k, Item::Agent(text)));
     follow_out(&mut a);
     let screen = draw(&mut a, 140, 30);
     let b = body(&a);

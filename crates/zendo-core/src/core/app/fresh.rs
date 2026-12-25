@@ -3,7 +3,6 @@
 //! the same new thread.
 use super::{App, Commands, Outgoing, SESSIONS, agent, session_key};
 use crate::core::agent as core_agent;
-use crate::core::agent::TranscriptMsg;
 use crate::core::app::{chat, cmd, events, side_chat};
 
 /// The text after `/new` when a question is the command `/new`.
@@ -19,10 +18,7 @@ pub(in crate::core) fn fresh_thread(app: &mut App, cmds: &mut Commands, key: &st
     events::agent_msg(
         app,
         cmds,
-        core_agent::Msg::Transcript(TranscriptMsg::Fresh {
-            key: key.to_string(),
-            keep_queue: false,
-        }),
+        core_agent::Msg::thread_fresh(key.to_string(), false),
     );
 }
 
@@ -35,14 +31,7 @@ pub(in crate::core) fn dispatch_fresh(
     out: Outgoing,
 ) {
     forget_thread(app, cmds, &key);
-    events::agent_msg(
-        app,
-        cmds,
-        core_agent::Msg::Transcript(TranscriptMsg::Fresh {
-            key: key.clone(),
-            keep_queue: true,
-        }),
-    );
+    events::agent_msg(app, cmds, core_agent::Msg::thread_fresh(key.clone(), true));
     if !out.text.is_empty() {
         let question = strip_new(&out.question)
             .unwrap_or(&out.question)
@@ -58,11 +47,7 @@ pub(in crate::core) fn dispatch_fresh(
             },
         );
     }
-    events::agent_msg(
-        app,
-        cmds,
-        core_agent::Msg::Transcript(TranscriptMsg::Next(key)),
-    );
+    events::agent_msg(app, cmds, core_agent::Msg::thread_next(key));
 }
 
 /// The agent and the state forget the Claude session of the thread `key`, and its name.

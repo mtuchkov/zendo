@@ -6,7 +6,7 @@ use crate::common::session_key;
 use common::{app, ctrl, key, repo, typ, until};
 use std::fs;
 use std::path::Path;
-use zendo::core::agent::{TermMsg, TranscriptMsg};
+use zendo::core::agent::TermMsg;
 use zendo::core::app::query;
 use zendo::core::app::{ComposerMsg, Focus, Item, info};
 use zendo::core::shared::session;
@@ -353,11 +353,11 @@ async fn new_does_not_go_to_claude_code() {
         ..common::config(&root)
     })
     .unwrap();
-    a.transcript(TranscriptMsg::Session {
-        key: session_key(0),
-        id: "s1".into(),
-        resumed: false,
-    });
+    a.agent_msg(agent::Msg::thread_session(
+        session_key(0),
+        "s1".into(),
+        false,
+    ));
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
