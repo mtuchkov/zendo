@@ -14,7 +14,6 @@ use crate::text::decor::Decor;
 use ratatui::layout::Rect;
 use std::path::PathBuf;
 use std::sync::Mutex;
-use zendo_core::core::agent::BgMsg;
 use zendo_core::core::agent::TranscriptMsg;
 
 impl Driver {
@@ -110,12 +109,6 @@ impl Driver {
     /// runtime sends it (COMP-5): the driver names no function of the core for it.
     pub fn music_msg(&mut self, msg: music::Msg) {
         self.send(app::Msg::sound(msg));
-    }
-
-    /// A message of the background processes, which the root gives to the agent group as the
-    /// runtime tells it (COMP-5): the driver names no function of the core for it.
-    pub fn bg_msg(&mut self, msg: BgMsg) {
-        self.send(app::Msg::agent(msg));
     }
 
     /// A message of the attention, which the root gives to the sound group as the parts of the

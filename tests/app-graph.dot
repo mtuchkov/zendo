@@ -5609,6 +5609,7 @@ digraph app {
   "core::agent::Agent" -> "core::shared::Ask" [label="uses"];
   "core::agent::Msg" -> "core::agent::agent_log::Msg" [label="has"];
   "core::agent::Msg" -> "core::agent::agent_log::Msg" [label="uses"];
+  "core::agent::Msg" -> "core::agent::background::Bg" [label="uses"];
   "core::agent::Msg" -> "core::agent::background::Msg" [label="has"];
   "core::agent::Msg" -> "core::agent::background::Msg" [label="uses"];
   "core::agent::Msg" -> "core::agent::board_link::msg::Msg" [label="has"];
@@ -5657,12 +5658,14 @@ digraph app {
   "core::agent::Msg" -> "core::shared::agent::Cmd" [label="uses"];
   "core::agent::Msg" -> "core::shared::agent::Event" [label="has"];
   "core::agent::Msg" -> "core::shared::agent::Event" [label="uses"];
+  "core::agent::Msg" -> "core::shared::procs::Proc" [label="uses"];
   "core::agent::Msg" -> "core::shared::profile::Kind" [label="uses"];
   "core::agent::Msg" -> "core::shared::session::State" [label="uses"];
   "core::agent::Msg" -> "core::shared::state::InputDraft" [label="uses"];
   "core::agent::Msg" -> "core::shared::title_job::TitleJob" [label="reads"];
   "core::agent::Msg" -> "core::shared::title_job::TitleJob" [label="uses"];
   "core::agent::Msg" -> "core::shared::At" [label="uses"];
+  "core::agent::Msg" -> "core::shared::LogFailure" [label="uses"];
   "core::agent::names::fn" -> "core::agent::names::Asked" [label="uses"];
   "core::agent::names::fn" -> "core::shared::items::Items" [label="uses"];
   "core::agent::names::fn" -> "core::shared::items::Told" [label="reads"];
@@ -13112,7 +13115,6 @@ digraph app {
   "runtime::platform::disk_look::fn" -> "docs::tree::worktree::fn" [label="uses"];
   "runtime::platform::disk_look::fn" -> "repo::fn" [label="uses"];
   "runtime::platform::disk_look::fn" -> "text::zendo_dir::fn" [label="uses"];
-  "runtime::platform::driver::Driver" -> "core::agent::background::Msg" [label="uses"];
   "runtime::platform::driver::Driver" -> "core::agent::board::Sub" [label="uses"];
   "runtime::platform::driver::Driver" -> "core::agent::chat_input::composer::composer_msg::Msg" [label="uses"];
   "runtime::platform::driver::Driver" -> "core::agent::cmd::Cmd" [label="uses"];
@@ -13363,10 +13365,6 @@ digraph app {
   "runtime::platform::perform::Context" -> "runtime::platform::placed::Placed" [label="has"];
   "runtime::platform::perform::Context" -> "text::decor::Decor" [label="has"];
   "runtime::platform::perform::Context" -> "text::windows::fn" [label="uses"];
-  "runtime::platform::perform::fn" -> "core::agent::agent_log::Msg" [label="uses"];
-  "runtime::platform::perform::fn" -> "core::agent::agent_log::Cmd" [label="uses"];
-  "runtime::platform::perform::fn" -> "core::agent::background::Msg" [label="uses"];
-  "runtime::platform::perform::fn" -> "core::agent::background::Cmd" [label="uses"];
   "runtime::platform::perform::fn" -> "core::agent::chat_input::cmd::News" [label="reads"];
   "runtime::platform::perform::fn" -> "core::agent::cmd::Cmd" [label="uses"];
   "runtime::platform::perform::fn" -> "core::agent::Msg" [label="uses"];
@@ -13464,8 +13462,8 @@ digraph app {
   "runtime::platform::sources::fn" -> "runtime::platform::tree_git::fn" [label="uses"];
   "runtime::platform::sources::PtySubs" -> "core::app::sub::Sub" [label="uses"];
   "runtime::platform::sources::PtySubs" -> "runtime::platform::sources::Ptys" [label="uses"];
-  "runtime::platform::sources::Sinks" -> "core::agent::background::Msg" [label="has"];
   "runtime::platform::sources::Sinks" -> "core::agent::board_link::msg::Msg" [label="has"];
+  "runtime::platform::sources::Sinks" -> "core::agent::Msg" [label="has"];
   "runtime::platform::sources::Sinks" -> "core::app::msg::Msg" [label="uses"];
   "runtime::platform::sources::Sinks" -> "core::docs::library::msg::News" [label="has"];
   "runtime::platform::sources::Sinks" -> "core::machine::syntax_ask::Msg" [label="has"];
@@ -13505,9 +13503,9 @@ digraph app {
   "runtime::platform::sources::Sources" -> "runtime::platform::tree_watch::Sinks" [label="reads"];
   "runtime::platform::sources::Sources" -> "runtime::platform::tree_watcher::Backend" [label="has"];
   "runtime::platform::sources::Sources" -> "runtime::platform::tree_watcher::Backend" [label="uses"];
-  "runtime::platform::sources_polled::fn" -> "core::agent::background::Msg" [label="uses"];
   "runtime::platform::sources_polled::fn" -> "core::agent::board_link::msg::Msg" [label="uses"];
   "runtime::platform::sources_polled::fn" -> "core::agent::board_link::BoardWatch" [label="uses"];
+  "runtime::platform::sources_polled::fn" -> "core::agent::Msg" [label="uses"];
   "runtime::platform::sources_polled::fn" -> "procs::fn" [label="uses"];
   "runtime::platform::sources_polled::fn" -> "runtime::platform::sink::Sink" [label="uses"];
   "runtime::platform::sources_polled::fn" -> "runtime::platform::sources::fn" [label="uses"];

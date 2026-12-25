@@ -2,10 +2,6 @@
 use crate::core::app::SafeCmd;
 use crate::core::app::query;
 use std::path::{Path, PathBuf};
-use zendo_core::core::agent::BgCmd;
-use zendo_core::core::agent::BgMsg;
-use zendo_core::core::agent::LogCmd;
-use zendo_core::core::agent::LogMsg;
 
 use super::{Context, perform};
 use crate::atomic;
@@ -407,24 +403,38 @@ fn a_file_that_cannot_be_looked_at_is_not_gone() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// The command that the agent group asks for after the messages `msgs`, as the root gets it.
+fn asked_by_agent(msgs: Vec<agent::Msg>) -> agent::Cmd {
+    let mut g = agent::Agent::default();
+    let at = clock::now();
+    let outs: Vec<agent::Out> = msgs.into_iter().flat_map(|m| g.update(m, at)).collect();
+    outs.into_iter()
+        .find_map(|o| match o {
+            agent::Out::Ask(cmd) => Some(cmd),
+            _ => None,
+        })
+        .expect("the group asks the runtime")
+}
+
+/// The stop of the background group 1, which runs `npm run dev`, as the agent group asks it.
+fn stop_of_group_1() -> agent::Cmd {
+    let found =
+        agent::Msg::process_found(1, "npm run dev".into(), clock::now().instant, "s0".into());
+    asked_by_agent(vec![found, agent::Msg::stop_process(1)])
+}
+
 #[test]
 fn a_group_that_zendo_may_not_stop_gets_no_signal() {
     // BG-3, COMP-6: the groups 0 and 1 are never a background process: no signal goes out, the
     // background processes hear the refusal, and the log of the agent has it.
     let dir = folder("stop-refused");
     let context = Context::new(dir.clone());
-    use zendo_core::core::agent::{BgCmd, BgMsg};
-    let answers = perform(
-        Cmd::agent(BgCmd::Stop {
-            pgid: 1,
-            force: false,
-            label: "npm run dev".into(),
-        }),
-        &context,
-    );
+    let answers = perform(Cmd::Agent(stop_of_group_1()), &context);
+    let told = format!("{answers:?}");
     assert!(
-        matches!(&answers[..], [Msg::Agent(agent::Msg::Background(BgMsg::Refused { pgid: 1, label }))] if label == "npm run dev"),
-        "{answers:?}"
+        matches!(&answers[..], [Msg::Agent(_)])
+            && told.contains(r#"Refused { pgid: 1, label: "npm run dev" }"#),
+        "{told}"
     );
     let log = fs::read_to_string(dir.join(".zendo/agent.log")).unwrap_or_default();
     assert!(
@@ -1554,28 +1564,27 @@ fn a_command_whose_success_tells_nothing_answers_only_its_failure() {
     // gives one failure that names the log file; in one whose `.zendo` is a folder, it gives no
     // message.
     let append = |lines: &[&str]| {
-        Cmd::agent(LogCmd::Append(
-            lines.iter().map(|line| line.to_string()).collect(),
-        ))
+        let lines = lines.iter().map(|line| line.to_string()).collect();
+        Cmd::Agent(asked_by_agent(vec![agent::Msg::log_lines(lines)]))
     };
     let broken = folder("log-broken");
     fs::write(broken.join(".zendo"), "a file in the place of the folder").unwrap();
     let lines = ["zendo: one", "zendo: two"];
     let answers = perform(append(&lines), &Context::new(broken.clone()));
     let log = broken.join(".zendo").join("agent.log");
+    let named = format!("Failed(LogFailure {{ file: {log:?}, error: ");
+    let told = format!("{answers:?}");
     assert!(
-        matches!(&answers[..], [Msg::Agent(agent::Msg::Log(LogMsg::Failed(failure)))] if failure.file == log && !failure.error.is_empty()),
-        "one failure that names the log file: {answers:?}"
+        matches!(&answers[..], [Msg::Agent(_)]) && told.contains(&named),
+        "one failure that names the log file: {told}"
     );
-    // ADR 0043: the function of the log answers with the message of the log, with no wrap.
-    let failed = super::logged(&broken, LogCmd::Append(vec!["zendo: three".into()]));
-    assert!(
-        matches!(&failed, Some(LogMsg::Failed(failure)) if failure.file == log),
-        "{failed:?}"
-    );
+    // ADR 0043: the function of the log answers with the message of the agent group, with no
+    // wrap of the root.
+    let failed = super::logged(&broken, &["zendo: three".to_string()]);
+    assert!(format!("{failed:?}").contains(&named), "{failed:?}");
     let fine = folder("log-fine");
     fs::create_dir(fine.join(".zendo")).unwrap();
-    let answers = super::logged(&fine, LogCmd::Append(lines.map(String::from).to_vec()));
+    let answers = super::logged(&fine, &lines.map(String::from));
     assert!(
         answers.is_none(),
         "a line that zendo appends gives no message: {answers:?}"
@@ -1590,21 +1599,20 @@ fn a_command_whose_success_tells_nothing_answers_only_its_failure() {
 fn a_stop_whose_line_of_the_log_fails_tells_the_background_processes() {
     // COMMAND-8, FAIL-1, #354: the log of a stop is a message of the background processes when
     // zendo cannot append it; the group 1 gets no signal (BG-3).
-    use zendo_core::core::agent::{BgCmd, BgMsg};
     let dir = folder("stop-log-broken");
     fs::write(dir.join(".zendo"), "a file in the place of the folder").unwrap();
-    let stop = BgCmd::Stop {
-        pgid: 1,
-        force: false,
-        label: "npm run dev".into(),
-    };
+    let stop = (1, false, "npm run dev");
     // ADR 0043: the function of the background processes answers with their messages, with no
     // wrap.
     let answers = super::background(&dir, stop);
     let log = dir.join(".zendo").join("agent.log");
+    let told = format!("{answers:?}");
+    let failed = format!("LogFailed(LogFailure {{ file: {log:?}, error: ");
     assert!(
-        matches!(&answers[..], [BgMsg::Refused { pgid: 1, .. }, BgMsg::LogFailed(failure)] if failure.file == log && !failure.error.is_empty()),
-        "{answers:?}"
+        answers.len() == 2
+            && told.contains("Refused { pgid: 1, label: \"npm run dev\" }")
+            && told.contains(&failed),
+        "{told}"
     );
     fs::remove_dir_all(dir).unwrap();
 }
@@ -1727,8 +1735,8 @@ const _: fn(docs::Cmd, &Context) -> Vec<docs::News> = super::docs_group;
 const _: fn(&Context, writes::Cmd) -> Vec<writes::News> = super::files::write_note;
 const _: fn(&Context, work::Cmd) -> work::News = super::view::work;
 const _: fn(agent::Cmd, &Context) -> Vec<agent::Msg> = super::agent_group;
-const _: fn(&Path, BgCmd) -> Vec<BgMsg> = super::background;
-const _: fn(&Path, LogCmd) -> Option<LogMsg> = super::logged;
+const _: fn(&Path, (u32, bool, &str)) -> Vec<agent::Msg> = super::background;
+const _: fn(&Path, &[String]) -> Option<agent::Msg> = super::logged;
 const _: fn(link_open::Cmd, &Context) -> link_open::News = link_open;
 
 // FONT-34, ADR 0043, COMP-6: a look at the fonts answers the font list with no wrap, and the

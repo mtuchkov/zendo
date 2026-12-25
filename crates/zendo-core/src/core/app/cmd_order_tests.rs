@@ -1,9 +1,10 @@
 use super::{Cmd, SafeCmd};
-use crate::core::agent::LogCmd;
+use crate::core::agent::{Agent, Msg as AgentMsg, Out as AgentOut};
 use crate::core::docs::large::Cmd as LargeCmd;
 use crate::core::screen::rekey::{Cmd as RekeyCmd, KeyTarget};
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::{Latest, Ticket};
+use crate::core::times;
 use crate::keys;
 use crate::keys::Pane;
 use std::path::PathBuf;
@@ -223,5 +224,11 @@ fn only_the_follow_of_a_note_keeps_its_order_among_the_safe_commands() {
 fn a_copy_is_out_of_the_lane_and_the_log_of_the_start_is_in_it() {
     use crate::core::screen::copies;
     assert!(!Cmd::Copies(copies::Cmd::Copy("word".into())).in_order());
-    assert!(Cmd::agent(LogCmd::Append(vec!["zendo: trusted".into()])).in_order());
+    let mut group = Agent::default();
+    let lines = AgentMsg::log_lines(vec!["zendo: trusted".into()]);
+    let log = group.update(lines, times::now()).pop();
+    let Some(AgentOut::Ask(log)) = log else {
+        panic!("the log asks the runtime: {log:?}")
+    };
+    assert!(Cmd::Agent(log).in_order());
 }

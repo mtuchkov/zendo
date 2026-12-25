@@ -12,7 +12,6 @@ use serial_test::serial;
 use std::fs;
 use std::path::PathBuf;
 use std::time::Instant;
-use zendo::core::agent::{Bg, BgMsg};
 use zendo::core::agent::{TermMsg, TranscriptMsg};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, info};
@@ -330,14 +329,9 @@ async fn a_process_without_room_shows_as_more() {
     a.open_panel();
     let long = "/home/u/.nvm/versions/node/v24.15.0/bin/node /home/u/.local/lib/node_modules/@x/codegraph/dist/very/long/path/server.js --stdio --watch --verbose".to_string();
     let (key, at) = (info::key(&a), Instant::now());
-    let found = [(1, long), (2, "npm run dev".to_string())].map(|(pgid, label)| Bg {
-        pgid,
-        label,
-        started: at,
-        key: key.clone(),
-        stopping: None,
-    });
-    a.bg_msg(BgMsg::Found(found.into()));
+    for (pgid, label) in [(1, long), (2, "npm run dev".to_string())] {
+        a.agent_msg(agent::Msg::process_found(pgid, label, at, key.clone()));
+    }
     let s = draw(&mut a, 200, 30).join("\n");
     let line = s
         .lines()
@@ -362,14 +356,8 @@ async fn the_mark_stays_under_the_pointer() {
     let mut a = app(&root);
     a.open_panel();
     let (key, at) = (info::key(&a), Instant::now());
-    let found = [Bg {
-        pgid: 1,
-        label: "sleep 300".to_string(),
-        started: at,
-        key: key.clone(),
-        stopping: None,
-    }];
-    a.bg_msg(BgMsg::Found(found.into()));
+    let found = agent::Msg::process_found(1, "sleep 300".to_string(), at, key.clone());
+    a.agent_msg(found);
     let items = |a: &App| {
         query::agent(a)
             .threads()

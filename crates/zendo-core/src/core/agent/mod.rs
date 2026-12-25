@@ -71,10 +71,7 @@ pub use side_chats::Msg as SidesMsg;
 pub use terms_io::Msg as TermMsg;
 pub use transcript::Choice;
 pub use transcript::Msg as TranscriptMsg;
-// The commands of the background processes and of the log of the agent, the news that answers
-// them, and a background process, which a step of a test with no scan finds (BG-1, TRUST-10).
-pub use agent_log::{Cmd as LogCmd, Msg as LogMsg};
-pub use background::{Bg, Cmd as BgCmd, Msg as BgMsg};
+// What the background processes and the log of the agent tell the root (BG-1, BG-4, COMMAND-8).
 pub use processes::Said as ProcessesOut;
 // The tabs of the second row: the most of each kind, and the time of the confirm of a close
 // (ASIDE-8, FORK-18).

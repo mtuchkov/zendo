@@ -1,7 +1,7 @@
 //! The messages of the core (docs/zendo/internals/messages.md).
 use crate::common;
 use crate::common::session_key;
-use zendo::core::agent::{BgMsg, TermMsg};
+use zendo::core::agent::{self, TermMsg};
 use zendo::core::agent::{LinkCmd, TermNews};
 use zendo::core::app::query;
 
@@ -1328,10 +1328,7 @@ fn a_refused_stop_shows_in_the_status_bar() {
     let (mut core, at, _) = bare("stop-refused");
     step::update(
         &mut core,
-        Msg::agent(BgMsg::Refused {
-            pgid: 1,
-            label: "npm run dev".into(),
-        }),
+        Msg::agent(agent::Msg::stop_refused(1, "npm run dev".into())),
         at,
     );
     assert_eq!(
@@ -1355,11 +1352,7 @@ fn a_scan_places_its_new_group_in_a_thread() {
         args: args.into(),
     };
     let procs = vec![proc(10, 1, "agent"), proc(20, 10, "sh -c sleep 9")];
-    let scan = BgMsg::Procs {
-        me: 1,
-        procs,
-        exist: Vec::new(),
-    };
+    let scan = agent::Msg::processes_scanned(1, procs, Vec::new());
     step::update(&mut core, Msg::agent(scan), at);
     let found: Vec<_> = query::agent(&core)
         .processes()

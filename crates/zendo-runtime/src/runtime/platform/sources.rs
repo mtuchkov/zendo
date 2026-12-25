@@ -8,7 +8,6 @@
 use crate::core::shared::disk::{Look, Seen};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use zendo_core::core::agent::BgMsg;
 use zendo_core::core::agent::BoardMsg;
 
 use tokio::sync::mpsc::UnboundedSender;
@@ -82,7 +81,7 @@ struct Sinks {
     /// The status bar, for a watch of the disk that fails.
     status: Sink<status::Msg>,
     tree: super::tree_watch::Sinks,
-    procs: Sink<BgMsg>,
+    procs: Sink<agent::Msg>,
     board: Sink<BoardMsg>,
     syntaxes: Sink<syntax_ask::Msg>,
 }

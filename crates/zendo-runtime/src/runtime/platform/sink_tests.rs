@@ -12,7 +12,6 @@ use crate::core::screen::{copies, pointer, status};
 use crate::core::shared::agent::Event;
 use std::path::PathBuf;
 use tokio::sync::mpsc::{self, UnboundedSender};
-use zendo_core::core::agent::BgMsg;
 use zendo_core::core::agent::{BoardMsg, TermNews};
 
 // ADR 0043, COMP-6: a sink takes the answer of its owner only and wraps it once into the message
@@ -59,12 +58,7 @@ fn each_answer_goes_to_the_variant_of_its_owner() {
         chat: false,
     };
     let wrapped = [
-        BgMsg::Procs {
-            me: 1,
-            procs: Vec::new(),
-            exist: Vec::new(),
-        }
-        .wrap(),
+        agent::Msg::processes_scanned(1, Vec::new(), Vec::new()).wrap(),
         watch_limit::Msg::Heard {
             folders: 1,
             limit: None,
@@ -83,7 +77,7 @@ fn each_answer_goes_to_the_variant_of_its_owner() {
         matches!(
             &wrapped,
             [
-                Msg::Agent(agent::Msg::Background(BgMsg::Procs { me: 1, .. })),
+                Msg::Agent(agent::Msg::Background(_)),
                 Msg::WatchLimit(watch_limit::Msg::Heard {
                     folders: 1,
                     limit: None

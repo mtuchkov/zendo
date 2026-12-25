@@ -29,10 +29,6 @@ use std::fs::OpenOptions;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::{fs, io, process};
-use zendo_core::core::agent::BgCmd;
-use zendo_core::core::agent::BgMsg;
-use zendo_core::core::agent::LogCmd;
-use zendo_core::core::agent::LogMsg;
 
 /// What the runtime knows from the start of zendo, and no command has to repeat.
 #[derive(Clone, Debug)]
@@ -254,14 +250,15 @@ fn agent_group(ask: agent::Cmd, context: &Context) -> Vec<agent::Msg> {
         agent::Cmd::ChatInput(ask) => vec![chat_input(ask, context).into()],
         agent::Cmd::Link(ask) => link(ask).map(agent::Msg::from).into_iter().collect(),
         agent::Cmd::Jobs(ask) => vec![jobs(ask, context).into()],
-        agent::Cmd::Background(ask) => wrap_agent(background(&context.root, ask)),
-        agent::Cmd::Log(ask) => wrap_agent(logged(&context.root, ask)),
+        agent::Cmd::Background(_) => ask
+            .signal()
+            .map_or_else(Vec::new, |stop| background(&context.root, stop)),
+        agent::Cmd::Log(_) => ask
+            .log_lines()
+            .and_then(|lines| logged(&context.root, lines))
+            .into_iter()
+            .collect(),
     }
-}
-
-/// The answers of a child of the agent group, each wrapped once into the message of the group.
-fn wrap_agent<T: Into<agent::Msg>>(answers: impl IntoIterator<Item = T>) -> Vec<agent::Msg> {
-    answers.into_iter().map(Into::into).collect()
 }
 
 /// A file of zendo in `.zendo`: to a file beside it first, so that a stop leaves the old one whole.
@@ -281,8 +278,7 @@ fn write_own(root: &Path, file: Own, text: &str) -> io::Result<()> {
 /// A command of the background processes. A stop sends the signal to the group `pgid` and writes
 /// it into `.zendo/agent.log`; a group that `procs::may_stop` refuses gets no signal, and the
 /// background processes hear it (BG-3, BG-9): the answer is their messages only (ADR 0043).
-fn background(root: &Path, ask: BgCmd) -> Vec<BgMsg> {
-    let BgCmd::Stop { pgid, force, label } = ask;
+fn background(root: &Path, (pgid, force, label): (u32, bool, &str)) -> Vec<agent::Msg> {
     let sent = procs::stop(pgid, force);
     let (sig, what) = (
         if force { "KILL" } else { "TERM" },
@@ -295,10 +291,10 @@ fn background(root: &Path, ask: BgCmd) -> Vec<BgMsg> {
             process::id()
         ),
     );
-    let refused = (!sent).then_some(BgMsg::Refused { pgid, label });
+    let refused = (!sent).then(|| agent::Msg::stop_refused(pgid, label.to_string()));
     let failed = logged
         .err()
-        .map(|error| BgMsg::LogFailed(log_failure(root, &error)));
+        .map(|error| agent::Msg::stop_log_failed(log_failure(root, &error)));
     refused.into_iter().chain(failed).collect()
 }
 
@@ -321,10 +317,9 @@ fn agent_log(root: &Path) -> PathBuf {
 
 /// The lines of the log of the start in the log of `root`: only a failure answers, in the message
 /// of the log (COMMAND-8, ADR 0043).
-fn logged(root: &Path, ask: LogCmd) -> Option<LogMsg> {
-    let LogCmd::Append(lines) = ask;
+fn logged(root: &Path, lines: &[String]) -> Option<agent::Msg> {
     let failed = lines.iter().try_for_each(|line| log_line(root, line)).err();
-    failed.map(|error| LogMsg::Failed(log_failure(root, &error)))
+    failed.map(|error| agent::Msg::start_log_failed(log_failure(root, &error)))
 }
 
 /// The tools of the clipboard of the system that a copy tries (PANES-13).

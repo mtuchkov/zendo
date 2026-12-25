@@ -1,5 +1,5 @@
 use super::{Duration, SCAN_AFTER, Thread, exec_step, scan_wanted};
-use crate::core::agent::LogMsg;
+use crate::core::agent;
 use crate::core::shared::Item;
 use crate::core::shared::ToolUse;
 use crate::core::shared::agent::ToolState;
@@ -99,26 +99,22 @@ fn the_tree_is_read_only_around_commands() {
 #[test]
 fn a_refused_stop_whose_log_fails_shows_both() {
     use super::{App, Commands};
-    use crate::core::agent::BgMsg;
     use crate::core::app::events::agent_msg;
     use crate::core::app::new::tests;
     use crate::core::screen::status::{self, FLASH};
     use crate::core::shared::LogFailure;
     let mut app = tests::app();
     let mut cmds = Commands::default();
-    let refused = BgMsg::Refused {
-        pgid: 1,
-        label: "npm run dev".into(),
-    };
+    let refused = agent::Msg::stop_refused(1, "npm run dev".into());
     let failure = LogFailure {
         file: "/repo/.zendo/agent.log".into(),
         error: "Not a directory".into(),
     };
-    agent_msg(&mut app, &mut cmds, refused.into());
+    agent_msg(&mut app, &mut cmds, refused);
     agent_msg(
         &mut app,
         &mut cmds,
-        BgMsg::LogFailed(failure.clone()).into(),
+        agent::Msg::stop_log_failed(failure.clone()),
     );
     let said = |app: &App| app.status.view().said.unwrap_or_default();
     let text = "zendo did not stop npm run dev: its group 1 is not a background process";
@@ -138,7 +134,6 @@ fn a_refused_stop_whose_log_fails_shows_both() {
 #[test]
 fn a_broken_log_shows_once_for_the_start_and_the_stops() {
     use super::{App, Commands};
-    use crate::core::agent::BgMsg;
     use crate::core::app::events::agent_msg;
     use crate::core::app::new::tests;
     use crate::core::screen::status::{self, FLASH};
@@ -149,7 +144,11 @@ fn a_broken_log_shows_once_for_the_start_and_the_stops() {
         file: "/repo/.zendo/agent.log".into(),
         error: "Not a directory".into(),
     };
-    agent_msg(&mut app, &mut cmds, LogMsg::Failed(failure.clone()).into());
+    agent_msg(
+        &mut app,
+        &mut cmds,
+        agent::Msg::start_log_failed(failure.clone()),
+    );
     let said = |app: &App| app.status.view().said.unwrap_or_default();
     assert_eq!(
         said(&app),
@@ -161,7 +160,7 @@ fn a_broken_log_shows_once_for_the_start_and_the_stops() {
     agent_msg(
         &mut app,
         &mut cmds,
-        BgMsg::LogFailed(failure.clone()).into(),
+        agent::Msg::stop_log_failed(failure.clone()),
     );
     let later = app.now.instant + FLASH + Duration::from_millis(1);
     app.status.update(status::Msg::Tick, later);

@@ -1,6 +1,6 @@
 //! The quit flow through the root: the ending, the background processes and the log of the agent,
 //! as the runtime and the keys give them, with the commands and the facts that the root gives.
-use crate::core::agent::{self, Bg, BgCmd, BgMsg, LogCmd};
+use crate::core::agent;
 use crate::core::app::cmd::Cmd;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::{self, tests};
@@ -14,15 +14,9 @@ use zendo_test_support::testing;
 
 /// The background process `pgid` of agent session 0, found by a step of a test with no scan.
 fn running(app: &mut App, pgid: u32) {
-    let found = Bg {
-        pgid,
-        label: format!("job {pgid}"),
-        started: app.now.instant,
-        key: session_key(0),
-        stopping: None,
-    };
     let at = app.now;
-    step::update(app, Msg::agent(BgMsg::Found(vec![found])), at);
+    let found = agent::Msg::process_found(pgid, format!("job {pgid}"), at.instant, session_key(0));
+    step::update(app, Msg::agent(found), at);
 }
 
 /// The writes of the exit ended: the steps of the quit run (WRITE-7).
@@ -40,9 +34,7 @@ fn key(app: &mut App, code: KeyCode) -> Vec<Cmd> {
 /// The process groups that `cmds` stop, with their force.
 fn stops(cmds: &[Cmd]) -> Vec<(u32, bool)> {
     let stop = |c: &Cmd| match c {
-        Cmd::Agent(agent::Cmd::Background(BgCmd::Stop { pgid, force, .. })) => {
-            Some((*pgid, *force))
-        }
+        Cmd::Agent(ask) => ask.signal().map(|(pgid, force, _)| (pgid, force)),
         _ => None,
     };
     cmds.iter().filter_map(stop).collect()
@@ -107,11 +99,7 @@ fn a_scan_places_a_new_group_and_tells_its_end() {
         secs: 0,
         args: args.into(),
     };
-    let scan = |procs| BgMsg::Procs {
-        me: 1,
-        procs,
-        exist: Vec::new(),
-    };
+    let scan = |procs| agent::Msg::processes_scanned(1, procs, Vec::new());
     let at = app.now;
     let found = scan(vec![proc(10, 1, "agent"), proc(20, 10, "sh -c sleep 9")]);
     step::update(&mut app, Msg::agent(found), at);
@@ -170,12 +158,12 @@ fn the_start_logs_the_records_of_the_trust() {
         testing::identity(),
         false,
     );
-    let logged: Vec<&Vec<String>> = cmds
+    let logged: Vec<&[String]> = cmds
         .iter()
         .filter_map(|c| match c {
-            Cmd::Agent(agent::Cmd::Log(LogCmd::Append(lines))) => Some(lines),
+            Cmd::Agent(ask) => ask.log_lines(),
             _ => None,
         })
         .collect();
-    assert_eq!(logged, [&vec!["zendo: trusted /repo".to_string()]]);
+    assert_eq!(logged, [&["zendo: trusted /repo".to_string()][..]]);
 }

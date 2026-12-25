@@ -1,6 +1,5 @@
 //! The start: the first model from the config.
 use super::{Api, App, Cmd, Commands, Config, Machine, PathBuf, init};
-use crate::core::agent::LogMsg;
 use crate::core::agent::SidesMsg;
 use crate::core::app::Focus;
 use crate::core::app::msg::Msg;
@@ -276,7 +275,11 @@ fn a_failure_of_the_log_of_the_start_waits_for_the_words_that_show() {
         file: "/repo/.zendo/agent.log".into(),
         error: "Not a directory".into(),
     };
-    let cmds = step::update(&mut app, Msg::agent(LogMsg::Failed(failure.clone())), at);
+    let cmds = step::update(
+        &mut app,
+        Msg::agent(core_agent::Msg::start_log_failed(failure.clone())),
+        at,
+    );
     assert!(
         cmds.iter()
             .all(|c| !matches!(c, Cmd::Agent(core_agent::Cmd::Log(_)))),

@@ -88,7 +88,7 @@ digraph app_top {
   "board" -> "procs" [label="1"];
   "board" -> "text" [label="3"];
   "core/agent" -> "core/agent_log" [label="6"];
-  "core/agent" -> "core/background" [label="6"];
+  "core/agent" -> "core/background" [label="7"];
   "core/agent" -> "core/board_link" [label="10"];
   "core/agent" -> "core/chat_input" [label="6"];
   "core/agent" -> "core/composer" [label="8"];
@@ -100,7 +100,7 @@ digraph app_top {
   "core/agent" -> "core/names" [label="7"];
   "core/agent" -> "core/recaps" [label="2"];
   "core/agent" -> "core/reviews" [label="1"];
-  "core/agent" -> "core/shared" [label="54"];
+  "core/agent" -> "core/shared" [label="56"];
   "core/agent" -> "core/side_chats" [label="9"];
   "core/agent" -> "core/terms_io" [label="7"];
   "core/agent" -> "core/titles" [label="6"];
@@ -273,10 +273,8 @@ digraph app_top {
   "runtime" -> "agent" [label="5"];
   "runtime" -> "atomic" [label="21"];
   "runtime" -> "board" [label="6"];
-  "runtime" -> "core/agent" [label="11"];
-  "runtime" -> "core/agent_log" [label="2"];
+  "runtime" -> "core/agent" [label="13"];
   "runtime" -> "core/attention" [label="2"];
-  "runtime" -> "core/background" [label="5"];
   "runtime" -> "core/base_pick" [label="5"];
   "runtime" -> "core/board_link" [label="14"];
   "runtime" -> "core/chat_input" [label="4"];
