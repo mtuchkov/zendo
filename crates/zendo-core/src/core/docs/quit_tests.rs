@@ -1,6 +1,7 @@
 //! The quit as the docs group decides it (seam 7, WRITE-7).
 use crate::core::docs::held_texts::in_no_file;
-use crate::core::docs::{Docs, Msg, Out, writes};
+use crate::core::docs::storage::{self, writes};
+use crate::core::docs::{Docs, Msg, Out};
 use crate::core::times;
 use std::path::PathBuf;
 
@@ -19,13 +20,19 @@ fn a_quit_writes_each_failed_text_again() {
         path: path.clone(),
         result: Err("no room".into()),
     };
-    d.update(Msg::Writes(writes::Msg::News(failed)), times::now());
+    d.update(
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(failed))),
+        times::now(),
+    );
     let ended = writes::News::Ended {
         path: path.clone(),
         done: 1,
     };
-    d.update(Msg::Writes(writes::Msg::News(ended)), times::now());
-    assert_eq!(d.writes.unsaved().count(), 1, "the write failed");
+    d.update(
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(ended))),
+        times::now(),
+    );
+    assert_eq!(d.writes_failed().len(), 1, "the write failed");
     let outs = d.update(Msg::Quit, times::now());
     let again = |o: &Out| matches!(o, Out::Write(_));
     assert_eq!(outs.iter().filter(|o| again(o)).count(), 1, "{outs:?}");

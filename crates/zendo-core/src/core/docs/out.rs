@@ -1,6 +1,6 @@
 //! What the docs group tells the root, and the outs of its children that become its own.
 use super::Cmd;
-use crate::core::docs::{editor, find, library, link_open, tree, work, writes};
+use crate::core::docs::{editor, find, library, link_open, tree, work};
 use crate::core::shared::AfterWrite;
 use crate::core::shared::lsp::client::Symbol;
 use crate::core::shared::own_text::OwnText;
@@ -225,25 +225,5 @@ pub(super) fn find_said(out: find::Out) -> Out {
         find::Out::Took => Out::FindTook,
         find::Out::Left => Out::FindLeft,
         find::Out::Show => Out::FindShow,
-    }
-}
-
-/// What the writes tell the root: the steps that go on, a failed write, the file of a new note, a
-/// step that waits; the root takes no other out of the writes.
-pub(super) fn writes_said(out: writes::Out) -> Option<Out> {
-    match out {
-        writes::Out::Go(steps) => Some(Out::WritesGo(steps)),
-        writes::Out::Failed {
-            path,
-            error,
-            stopped,
-        } => Some(Out::WriteFailed {
-            path,
-            error,
-            stopped,
-        }),
-        writes::Out::Placed { asked, at } => Some(Out::NotePlaced { asked, at }),
-        writes::Out::Waits => Some(Out::WritesWait),
-        _ => None,
     }
 }

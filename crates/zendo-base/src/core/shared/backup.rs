@@ -98,3 +98,18 @@ pub enum Found {
     Chosen(Side),
     Failed(String),
 }
+
+/// What the question of a backup that waits shows on the screen (VIEW-1): the name of its file,
+/// its words, the list of the changes that the file loses with the first row that shows, what the
+/// agent says about them, and whether its button asks (WRITE-18 to WRITE-20). It is empty while no
+/// question shows.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct QuestionView {
+    pub shows: bool,
+    pub name: String,
+    pub words: String,
+    pub rows: Vec<(LostRow, String)>,
+    pub scroll: usize,
+    pub explanation: Option<String>,
+    pub can_explain: bool,
+}

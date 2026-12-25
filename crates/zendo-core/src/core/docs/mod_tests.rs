@@ -1,16 +1,19 @@
 //! The docs group without the root (COMP-4, COMP-7).
-use super::{Docs, FieldAt, FieldMsg, Follow, Msg, News, Out};
+use super::{Docs, FieldAt, FieldMsg, Msg, News, Out};
 use crate::core::app::Mode;
 use crate::core::docs::editor::{Annotated, DocumentChange, read};
 use crate::core::docs::find::FindItem;
 use crate::core::docs::large::Cmd as LargeCmd;
 use crate::core::docs::library::{Msg as FilesMsg, Out as Effect};
+use crate::core::docs::storage::{self, conflicts, logs, writes};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, TreePlain, WorkPlain};
-use crate::core::docs::{conflicts, editor, find, library, logs, tree as core_tree, work, writes};
+use crate::core::docs::{editor, find, library, tree as core_tree, work};
 use crate::core::shared::disk::{Seen, Stamp, StructureNow};
+use crate::core::shared::file_op::Follow;
 use crate::core::shared::find_grep;
 use crate::core::shared::note::Note;
 use crate::core::shared::tree as docs_tree;
+use crate::core::shared::writes_io;
 use crate::core::shared::{BaseHash, Ticket, Visible};
 use crate::core::times;
 use crate::core::{app, docs, shared as core_shared};
@@ -63,11 +66,14 @@ fn a_load_keeps_the_text_that_waits_for_its_write() {
         times::now(),
     );
     assert!(matches!(&out[..], [Out::Library(Effect::Loaded)]));
-    d.writes.update(writes::Msg::Ask {
-        path: path.clone(),
-        text: "mine".into(),
-        known: None,
-    });
+    d.storage.update(
+        storage::Msg::Writes(writes::Msg::Ask {
+            path: path.clone(),
+            text: "mine".into(),
+            known: None,
+        }),
+        times::now(),
+    );
     let second = load(&mut d);
     let old = d.update(
         Msg::Library(FilesMsg::Loaded {
@@ -123,7 +129,7 @@ fn a_moved_file_takes_its_waiting_writes() {
         },
         times::now(),
     );
-    assert!(d.writes.waits(&new) && !d.writes.waits(&old));
+    assert!(d.storage.write_waits(&new) && !d.storage.write_waits(&old));
 }
 
 // COMP-7, UNDO-13, WRITE-12: a change outside while a write waits merges, and the editor that
@@ -212,7 +218,7 @@ fn a_write_holds_the_whole_text_of_its_file() {
         times::now(),
     );
     assert!(
-        matches!(&first[..], [Out::Write(super::Cmd::Writes(writes::Cmd::Write { base: Some(base), queued: false, .. }))] if *base == BaseHash::of("a\n\n")),
+        matches!(&first[..], [Out::Write(super::Cmd::Writes(writes_io::Cmd::Write { base: Some(base), queued: false, .. }))] if *base == BaseHash::of("a\n\n")),
         "{first:?}"
     );
     let second = d.update(
@@ -224,7 +230,7 @@ fn a_write_holds_the_whole_text_of_its_file() {
         times::now(),
     );
     assert!(
-        matches!(&second[..], [Out::Write(super::Cmd::Writes(writes::Cmd::Write { base: Some(base), queued: true, .. }))] if *base == BaseHash::of("a b\n")),
+        matches!(&second[..], [Out::Write(super::Cmd::Writes(writes_io::Cmd::Write { base: Some(base), queued: true, .. }))] if *base == BaseHash::of("a b\n")),
         "{second:?}"
     );
 }
@@ -275,7 +281,7 @@ fn the_merge_of_a_change_from_outside_keeps_its_base() {
     assert!(
         matches!(
             &waits[..],
-            [Out::Write(super::Cmd::Writes(writes::Cmd::Write {
+            [Out::Write(super::Cmd::Writes(writes_io::Cmd::Write {
                 queued: true,
                 ..
             }))]
@@ -290,7 +296,7 @@ fn the_merge_of_a_change_from_outside_keeps_its_base() {
         times::now(),
     );
     assert!(
-        matches!(&out[..], [Out::Write(super::Cmd::Writes(writes::Cmd::Write { base: Some(base), queued: false, .. }))] if *base == BaseHash::of("theirs\n\none\n")),
+        matches!(&out[..], [Out::Write(super::Cmd::Writes(writes_io::Cmd::Write { base: Some(base), queued: false, .. }))] if *base == BaseHash::of("theirs\n\none\n")),
         "{out:?}"
     );
 }
@@ -399,32 +405,40 @@ fn the_loads_of_the_writes_go_with_the_writes() {
         times::now(),
     );
     d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Written {
-            path: a.clone(),
-            result: Ok("one\n".into()),
-        })),
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Written {
+                path: a.clone(),
+                result: Ok("one\n".into()),
+            },
+        ))),
         times::now(),
     );
-    assert!(!d.load_before.is_empty(), "a write of a.md still waits");
+    assert!(!d.storage.loads_empty(), "a write of a.md still waits");
     d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Written {
-            path: a,
-            result: Ok("two\n".into()),
-        })),
-        times::now(),
-    );
-    d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Written {
-            path: b.clone(),
-            result: Err("no room".into()),
-        })),
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Written {
+                path: a,
+                result: Ok("two\n".into()),
+            },
+        ))),
         times::now(),
     );
     d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Ended { path: b, done: 1 })),
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Written {
+                path: b.clone(),
+                result: Err("no room".into()),
+            },
+        ))),
         times::now(),
     );
-    assert!(d.load_before.is_empty());
+    d.update(
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Ended { path: b, done: 1 },
+        ))),
+        times::now(),
+    );
+    assert!(d.storage.loads_empty());
 }
 
 /// A load of no note, with the files `gone` and `busy`, as the newest load.
@@ -445,7 +459,7 @@ fn load_with(d: &mut Docs, gone: Vec<PathBuf>, busy: Vec<PathBuf>) -> Vec<Out> {
 
 /// Whether each text of a failed write is marked as of a file that is gone.
 fn gone_marks(d: &Docs) -> Vec<bool> {
-    d.writes.unsaved().map(|(_, _, gone)| gone).collect()
+    d.storage.unsaved_marks()
 }
 
 // WRITE-7 (S76-22): only a load that names the file of a failed write as gone finds it gone: a
@@ -454,23 +468,30 @@ fn gone_marks(d: &Docs) -> Vec<bool> {
 fn a_busy_file_of_a_failed_write_is_not_gone() {
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/notes/a.md");
-    d.writes.update(writes::Msg::Ask {
-        path: path.clone(),
-        text: "mine\n".into(),
-        known: Some("old\n".into()),
-    });
-    d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Written {
+    d.storage.update(
+        storage::Msg::Writes(writes::Msg::Ask {
             path: path.clone(),
-            result: Err("no room".into()),
-        })),
+            text: "mine\n".into(),
+            known: Some("old\n".into()),
+        }),
         times::now(),
     );
     d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Ended {
-            path: path.clone(),
-            done: 1,
-        })),
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Written {
+                path: path.clone(),
+                result: Err("no room".into()),
+            },
+        ))),
+        times::now(),
+    );
+    d.update(
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Ended {
+                path: path.clone(),
+                done: 1,
+            },
+        ))),
         times::now(),
     );
     load_with(&mut d, vec![], vec![path.clone()]);
@@ -495,20 +516,27 @@ fn a_busy_file_of_a_failed_write_is_not_gone() {
 fn a_new_note_of_a_failed_write_is_not_gone() {
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/notes/fresh.md");
-    d.writes.update(writes::Msg::Ask {
-        path: path.clone(),
-        text: "# Fresh\n".into(),
-        known: None,
-    });
-    d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Written {
+    d.storage.update(
+        storage::Msg::Writes(writes::Msg::Ask {
             path: path.clone(),
-            result: Err("no room".into()),
-        })),
+            text: "# Fresh\n".into(),
+            known: None,
+        }),
         times::now(),
     );
     d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Ended { path, done: 1 })),
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Written {
+                path: path.clone(),
+                result: Err("no room".into()),
+            },
+        ))),
+        times::now(),
+    );
+    d.update(
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Ended { path, done: 1 },
+        ))),
         times::now(),
     );
     let ticket = load(&mut d);
@@ -523,13 +551,7 @@ fn a_new_note_of_a_failed_write_is_not_gone() {
         }),
         times::now(),
     );
-    assert_eq!(
-        d.writes
-            .unsaved()
-            .map(|(_, _, gone)| gone)
-            .collect::<Vec<_>>(),
-        [false]
-    );
+    assert_eq!(d.storage.unsaved_marks(), [false]);
 }
 
 /// The writes that the outs ask the runtime for.
@@ -556,17 +578,21 @@ fn each_write_that_starts_is_counted() {
         times::now(),
     ));
     d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Written {
-            path: path.clone(),
-            result: Ok("a\nb\nc\n".into()),
-        })),
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Written {
+                path: path.clone(),
+                result: Ok("a\nb\nc\n".into()),
+            },
+        ))),
         times::now(),
     );
     d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Ended {
-            path: path.clone(),
-            done: 1,
-        })),
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Ended {
+                path: path.clone(),
+                done: 1,
+            },
+        ))),
         times::now(),
     );
     asked += writes_in(&d.update(
@@ -585,15 +611,20 @@ fn each_write_that_starts_is_counted() {
         times::now(),
     ));
     assert_eq!(asked, 3, "a save, a save, and the merge");
-    assert_eq!(d.writes.sent_of(&path), 3, "each write is counted once");
+    assert_eq!(d.storage.sent_of(&path), 3, "each write is counted once");
 }
 
-// WRITE-2 (S76-25): the docs group builds each write for the runtime in one place, which counts it:
-// no other code of the core builds one.
+// WRITE-2 (S76-25): the storage group of the docs group builds each write for the runtime in one
+// place, which counts it: no other code of the core builds one.
 #[test]
 fn each_write_is_built_in_one_place() {
     let core = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/core");
-    let files = ["docs/mod.rs", "docs/backups.rs", "docs/loads.rs"];
+    let files = [
+        "docs/mod.rs",
+        "docs/backups.rs",
+        "docs/loads.rs",
+        "docs/storage/saves.rs",
+    ];
     let built: Vec<(&str, usize)> = files
         .iter()
         .map(|file| {
@@ -611,7 +642,8 @@ fn each_write_is_built_in_one_place() {
         [
             ("docs/mod.rs", 0),
             ("docs/backups.rs", 0),
-            ("docs/loads.rs", 1)
+            ("docs/loads.rs", 0),
+            ("docs/storage/saves.rs", 1)
         ]
     );
     // S76-22: each load too, so that each looks at the files of failed writes.
@@ -632,7 +664,8 @@ fn each_write_is_built_in_one_place() {
         [
             ("docs/mod.rs", 0),
             ("docs/backups.rs", 0),
-            ("docs/loads.rs", 1)
+            ("docs/loads.rs", 1),
+            ("docs/storage/saves.rs", 0)
         ]
     );
 }
@@ -643,23 +676,30 @@ fn each_write_is_built_in_one_place() {
 fn a_load_looks_at_the_files_of_failed_writes() {
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/notes/a.md");
-    d.writes.update(writes::Msg::Ask {
-        path: path.clone(),
-        text: "mine\n".into(),
-        known: Some("old\n".into()),
-    });
-    d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Written {
+    d.storage.update(
+        storage::Msg::Writes(writes::Msg::Ask {
             path: path.clone(),
-            result: Err("no room".into()),
-        })),
+            text: "mine\n".into(),
+            known: Some("old\n".into()),
+        }),
         times::now(),
     );
     d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Ended {
-            path: path.clone(),
-            done: 0,
-        })),
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Written {
+                path: path.clone(),
+                result: Err("no room".into()),
+            },
+        ))),
+        times::now(),
+    );
+    d.update(
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Ended {
+                path: path.clone(),
+                done: 0,
+            },
+        ))),
         times::now(),
     );
     let outs = d.update(Msg::Library(FilesMsg::Reload), times::now());
@@ -682,23 +722,30 @@ fn a_load_looks_at_the_files_of_failed_writes() {
 fn a_load_that_cannot_look_keeps_the_mark_of_a_failed_write() {
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/other/c.md");
-    d.writes.update(writes::Msg::Ask {
-        path: path.clone(),
-        text: "mine\n".into(),
-        known: Some("old\n".into()),
-    });
-    d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Written {
+    d.storage.update(
+        storage::Msg::Writes(writes::Msg::Ask {
             path: path.clone(),
-            result: Err("no room".into()),
-        })),
+            text: "mine\n".into(),
+            known: Some("old\n".into()),
+        }),
         times::now(),
     );
     d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Ended {
-            path: path.clone(),
-            done: 1,
-        })),
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Written {
+                path: path.clone(),
+                result: Err("no room".into()),
+            },
+        ))),
+        times::now(),
+    );
+    d.update(
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Ended {
+                path: path.clone(),
+                done: 1,
+            },
+        ))),
         times::now(),
     );
     load_with(&mut d, vec![path.clone()], vec![]);
@@ -754,14 +801,16 @@ fn a_written_text_ends_the_writes_asked_before_it() {
         );
     }
     d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Written {
-            path: a.clone(),
-            result: Ok(text(498).into()),
-        })),
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Written {
+                path: a.clone(),
+                result: Ok(text(498).into()),
+            },
+        ))),
         times::now(),
     );
     assert_eq!(
-        d.load_before.len(&a),
+        d.storage.loads_of(&a),
         2,
         "the written text and the one after it stay"
     );
@@ -786,35 +835,35 @@ fn loaded_msg(ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf>) -> Msg {
 fn only_the_newest_load_marks_the_file_of_a_failed_write() {
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/notes/a.md");
-    d.writes.update(writes::Msg::Ask {
-        path: path.clone(),
-        text: "mine\n".into(),
-        known: Some("old\n".into()),
-    });
-    d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Written {
+    d.storage.update(
+        storage::Msg::Writes(writes::Msg::Ask {
             path: path.clone(),
-            result: Err("no room".into()),
-        })),
+            text: "mine\n".into(),
+            known: Some("old\n".into()),
+        }),
         times::now(),
     );
     d.update(
-        Msg::Writes(writes::Msg::News(writes::News::Ended {
-            path: path.clone(),
-            done: 1,
-        })),
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Written {
+                path: path.clone(),
+                result: Err("no room".into()),
+            },
+        ))),
+        times::now(),
+    );
+    d.update(
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(
+            writes::News::Ended {
+                path: path.clone(),
+                done: 1,
+            },
+        ))),
         times::now(),
     );
     let ticket = load(&mut d);
     d.update(loaded_msg(ticket, vec![], vec![path.clone()]), times::now());
-    assert_eq!(
-        d.writes
-            .unsaved()
-            .map(|(_, _, gone)| gone)
-            .collect::<Vec<_>>(),
-        [true],
-        "the file is gone"
-    );
+    assert_eq!(d.storage.unsaved_marks(), [true], "the file is gone");
     let (older, newer) = (load(&mut d), load(&mut d));
     d.update(
         loaded_msg(older, vec![note("/r/docs/notes/a.md", "disk\n")], vec![]),
@@ -822,10 +871,7 @@ fn only_the_newest_load_marks_the_file_of_a_failed_write() {
     );
     d.update(loaded_msg(newer, vec![], vec![]), times::now());
     assert_eq!(
-        d.writes
-            .unsaved()
-            .map(|(_, _, gone)| gone)
-            .collect::<Vec<_>>(),
+        d.storage.unsaved_marks(),
         [true],
         "the mark of the newest load stays"
     );
@@ -1211,7 +1257,7 @@ fn a_placed_note_goes_up_through_the_group() {
 // light model that the root gives them, and its answer.
 #[test]
 fn the_backups_ask_and_hear_through_the_group() {
-    use crate::core::docs::conflicts::{
+    use crate::core::docs::storage::conflicts::{
         Found, Msg as BackupMsg, News as BackupNews, Version, Versions,
     };
     let (mut d, path, at) = (
@@ -1224,7 +1270,9 @@ fn the_backups_ask_and_hear_through_the_group() {
         backup: Some((SystemTime::UNIX_EPOCH, 4)),
     };
     let asked = d.update(
-        Msg::Conflicts(BackupMsg::Seen([(path.clone(), stamp)].into())),
+        Msg::Storage(storage::Msg::Conflicts(BackupMsg::Seen(
+            [(path.clone(), stamp)].into(),
+        ))),
         news_at(at),
     );
     assert!(
@@ -1254,7 +1302,7 @@ fn the_backups_ask_and_hear_through_the_group() {
 
 /// The light model explains the backup that shows, through the group.
 fn explained_through_the_group(d: &mut Docs, at: chrono::DateTime<chrono::Local>) {
-    use crate::core::docs::conflicts::{Light, Msg as BackupMsg, News as BackupNews};
+    use crate::core::docs::storage::conflicts::{Light, Msg as BackupMsg, News as BackupNews};
     use crate::core::shared::agent::api::Api;
     let api = Api {
         path: "claude".into(),
@@ -1263,13 +1311,13 @@ fn explained_through_the_group(d: &mut Docs, at: chrono::DateTime<chrono::Local>
         env: Default::default(),
     };
     d.update(
-        Msg::Conflicts(BackupMsg::Light(Light::Ready(api))),
+        Msg::Storage(storage::Msg::Conflicts(BackupMsg::Light(Light::Ready(api)))),
         news_at(at),
     );
     let explain = d.update(
-        Msg::Conflicts(BackupMsg::Explain {
+        Msg::Storage(storage::Msg::Conflicts(BackupMsg::Explain {
             agent: "claude".into(),
-        }),
+        })),
         news_at(at),
     );
     assert!(
@@ -1333,7 +1381,7 @@ fn the_tabs_ask_through_the_group() {
 // change from outside merges into the text that waits and is written.
 #[test]
 fn the_news_of_the_writes_go_to_the_writes() {
-    use crate::core::docs::writes::News as Told;
+    use crate::core::docs::storage::writes::News as Told;
     let (mut d, at) = (Docs::default(), testing::clock().1);
     let path = PathBuf::from("/r/docs/notes/a.md");
     editor::update(
@@ -1367,7 +1415,7 @@ fn the_news_of_the_writes_go_to_the_writes() {
         })),
         news_at(at),
     );
-    assert!(!d.writes.waits(&path), "the write ended");
+    assert!(!d.storage.write_waits(&path), "the write ended");
     merge_and_failure_go_to_the_writes(&mut d, path, at);
 }
 
@@ -1377,7 +1425,7 @@ fn merge_and_failure_go_to_the_writes(
     path: PathBuf,
     at: chrono::DateTime<chrono::Local>,
 ) {
-    use crate::core::docs::writes::News as Told;
+    use crate::core::docs::storage::writes::News as Told;
     d.update(
         Msg::Write {
             path: path.clone(),
@@ -1410,13 +1458,7 @@ fn merge_and_failure_go_to_the_writes(
         Msg::News(News::Writes(Told::Ended { path, done: 3 })),
         news_at(at),
     );
-    assert_eq!(
-        d.writes
-            .unsaved()
-            .map(|(_, text, _)| text.to_string())
-            .collect::<Vec<_>>(),
-        ["theirs\na\nb\n"]
-    );
+    assert_eq!(d.storage.unsaved_texts(), ["theirs\na\nb\n"]);
 }
 
 // COMP-6, WORK-8, ASYNC-4: what the runtime tells the work comes to the docs group as its news, and
@@ -1801,7 +1843,7 @@ fn each_child_takes_the_time_that_the_group_got() {
         at,
     );
     assert_eq!(
-        d.logs().get("docs/a.md").map(|doc| doc.at),
+        d.storage.log_at("docs/a.md"),
         Some(at.local),
         "the save is of the local time"
     );

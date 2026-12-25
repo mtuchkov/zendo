@@ -1,6 +1,8 @@
 //! The facts of the writes that the root and the runtime read, with no door into the model of the
 //! writes (MODEL-2, COMP-2, PILLAR-4).
-use crate::core::docs::{Cmd, Docs, Msg, Out, writes};
+use crate::core::docs::storage::{self, writes};
+use crate::core::docs::{Cmd, Docs, Msg, Out};
+use crate::core::shared::writes_io;
 use crate::core::times;
 use std::path::{Path, PathBuf};
 use std::slice;
@@ -22,12 +24,18 @@ fn answer(d: &mut Docs, path: &Path, result: Result<&str, &str>) {
         path: path.to_path_buf(),
         result,
     };
-    d.update(Msg::Writes(writes::Msg::News(written)), times::now());
+    d.update(
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(written))),
+        times::now(),
+    );
     let ended = writes::News::Ended {
         path: path.to_path_buf(),
         done: 1,
     };
-    d.update(Msg::Writes(writes::Msg::News(ended)), times::now());
+    d.update(
+        Msg::Storage(storage::Msg::Writes(writes::Msg::News(ended))),
+        times::now(),
+    );
 }
 
 // WRITE-13, S76-36: while a write waits for the runtime, the group says that it runs and that it
@@ -59,7 +67,7 @@ fn the_group_names_the_failed_writes_and_their_texts() {
         .update(Msg::Quit, times::now())
         .into_iter()
         .filter_map(|out| match out {
-            Out::Write(Cmd::Writes(writes::Cmd::Write { path, body, .. })) => {
+            Out::Write(Cmd::Writes(writes_io::Cmd::Write { path, body, .. })) => {
                 Some((path, body.to_string()))
             }
             _ => None,

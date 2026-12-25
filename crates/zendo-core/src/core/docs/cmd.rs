@@ -1,11 +1,10 @@
 //! The command of the docs group: the command of one of its children, which the root gives to the
 //! runtime (COMP-5, COMP-6), and the lane and the part of the step where it goes.
 use super::loads;
-use crate::core::docs::{
-    base_pick, conflicts, editor, find, large, library, link_open, tabs, tree, work, writes,
-};
+use crate::core::docs::{base_pick, editor, find, large, library, link_open, tabs, tree, work};
 use crate::core::shared::Visible;
 use crate::core::shared::large_doc::Part;
+use crate::core::shared::{backup_io, writes_io};
 use crate::core::{app, shared as core_shared};
 use std::path::Path;
 
@@ -13,11 +12,11 @@ use std::path::Path;
 #[derive(Clone, Debug)]
 pub enum Cmd {
     /// A command of the backups that wait (WRITE-23).
-    Conflicts(conflicts::Cmd),
+    Conflicts(backup_io::Cmd),
     /// A command of the tabs of agent session `session` (TABS-21, TABS-22).
     Tabs { session: usize, ask: tabs::Cmd },
     /// A write of a document (WRITE-13).
-    Writes(writes::Cmd),
+    Writes(writes_io::Cmd),
     /// A command of the work: a diff of the delta pane, the text of its changes, the text of its
     /// base (WORK-8, WORK-14).
     Work(work::Cmd),
@@ -55,7 +54,7 @@ impl Cmd {
     pub fn with_root(&self) -> bool {
         match self {
             Cmd::Library(cmd) => library_with_root(cmd),
-            Cmd::Conflicts(conflicts::Cmd::Explain { .. }) | Cmd::Base(_) | Cmd::Link(_) => true,
+            Cmd::Conflicts(backup_io::Cmd::Explain { .. }) | Cmd::Base(_) | Cmd::Link(_) => true,
             cmd => cmd.structure_read(),
         }
     }

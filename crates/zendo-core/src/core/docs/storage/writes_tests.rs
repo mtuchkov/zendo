@@ -441,8 +441,8 @@ fn the_writes_ask_the_runtime_for_each_write() {
     // WRITE-13, WRITE-2 (S76-25): the writes ask for each write that starts, with the hash of the
     // text under it and whether that text is the body of the write before it; each command is a
     // request of its path.
-    use super::Cmd;
     use crate::core::shared::BaseHash;
+    use crate::core::shared::writes_io::Cmd;
     let mut writes = Writes::default();
     writes.ask(path(), "one\n".into(), Some("zero\n".into()));
     let send = Msg::Send {

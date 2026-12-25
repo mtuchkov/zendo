@@ -2,7 +2,6 @@
 //! names that a move of a file or a folder answered before them gives them (B4B-153, B4B-172,
 //! B4B-190).
 use super::moves::{Moves, under};
-use crate::core::app;
 use std::path::{Path, PathBuf};
 
 impl Moves {
@@ -76,7 +75,7 @@ impl Moves {
     }
 
     /// The names of the waiting move that the runtime has as `old` and `new`, as they are now.
-    fn now(&self, old: &Path, new: &Path) -> Option<(PathBuf, PathBuf)> {
+    pub(super) fn now(&self, old: &Path, new: &Path) -> Option<(PathBuf, PathBuf)> {
         self.0
             .iter()
             .find(|ask| ask.sent && ask.as_sent.0 == old && ask.as_sent.1 == new)
@@ -103,35 +102,5 @@ impl Moves {
             .iter()
             .find(|(old, target)| meets(old) || meets(target))
             .map(|(old, _)| old.clone())
-    }
-}
-
-impl super::Docs {
-    /// The old name of a move of the tree that waits and that a file operation of the tree on
-    /// `path` would reach: the operation waits for its answer, since the core has the names of the
-    /// files from before that move (B4B-221, B4B-222).
-    pub fn tree_moves_under(&self, path: &Path) -> Option<PathBuf> {
-        self.moving.tree_under(path)
-    }
-
-    /// The answer of the runtime to a move that the core asked for, under the names of the move
-    /// now: a move of a folder that was answered before it took its names there (B4B-190).
-    pub(in crate::core) fn as_now(&self, op: app::FileOp) -> app::FileOp {
-        use crate::core::app::FileOp;
-        match op {
-            FileOp::Move {
-                old,
-                target,
-                done: None,
-            } => {
-                let (old, target) = self.moving.now(&old, &target).unwrap_or((old, target));
-                FileOp::Move {
-                    old,
-                    target,
-                    done: None,
-                }
-            }
-            other => other,
-        }
     }
 }

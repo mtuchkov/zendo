@@ -3,9 +3,8 @@
 //! `impl` is written by hand: the graph of the app sees an `impl` as an item, not one that a
 //! macro writes.
 use super::{Cmd, News, PlainMsg, large};
-use crate::core::docs::{
-    base_pick, conflicts, editor, find, library, link_open, tabs, tree, work, writes,
-};
+use crate::core::docs::{base_pick, editor, find, library, link_open, tabs, tree, work};
+use crate::core::shared::{backup_io, writes_io};
 
 impl From<editor::News> for News {
     fn from(news: editor::News) -> Self {
@@ -25,8 +24,8 @@ impl From<tabs::News> for News {
     }
 }
 
-impl From<writes::News> for News {
-    fn from(news: writes::News) -> Self {
+impl From<writes_io::News> for News {
+    fn from(news: writes_io::News) -> Self {
         News::Writes(news)
     }
 }
@@ -55,8 +54,8 @@ impl From<library::News> for News {
     }
 }
 
-impl From<conflicts::News> for News {
-    fn from(news: conflicts::News) -> Self {
+impl From<backup_io::News> for News {
+    fn from(news: backup_io::News) -> Self {
         News::Conflicts(news)
     }
 }
@@ -85,14 +84,14 @@ impl From<link_open::Cmd> for Cmd {
     }
 }
 
-impl From<conflicts::Cmd> for Cmd {
-    fn from(cmd: conflicts::Cmd) -> Self {
+impl From<backup_io::Cmd> for Cmd {
+    fn from(cmd: backup_io::Cmd) -> Self {
         Cmd::Conflicts(cmd)
     }
 }
 
-impl From<writes::Cmd> for Cmd {
-    fn from(cmd: writes::Cmd) -> Self {
+impl From<writes_io::Cmd> for Cmd {
+    fn from(cmd: writes_io::Cmd) -> Self {
         Cmd::Writes(cmd)
     }
 }

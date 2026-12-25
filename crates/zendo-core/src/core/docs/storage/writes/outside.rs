@@ -7,6 +7,18 @@ use std::mem;
 use std::path::{Path, PathBuf};
 
 impl Writes {
+    /// The text that waits, `latest`, made on `base`, with its edits moved onto the version
+    /// `chosen` that the file holds; none when its edits meet that version (S74-3).
+    pub fn onto(base: &str, latest: &str, chosen: &str) -> Option<String> {
+        merge3::merge3(base, latest, chosen)
+    }
+
+    /// The text `own` that the editor made on `saved` meets the change of the file to `text`
+    /// (WRITE-18).
+    pub fn meets(saved: &str, own: &str, text: &str) -> bool {
+        merge3::meet(saved, own, text)
+    }
+
     /// The runtime did not write: the file holds `disk`, which no request of the model made.
     /// Gives the text to write over it: the last request with the change from outside merged in;
     /// or, when the change meets that request, the request, which no merge changes (WRITE-18).

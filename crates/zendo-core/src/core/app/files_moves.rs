@@ -7,6 +7,7 @@ use crate::core::app::{
     App, Cmd, Commands, FileOp, Path, PathBuf, SafeCmd, cmd, conflict, events, find, info, library,
     tree, version,
 };
+use crate::core::shared::file_op::Follow;
 use crate::core::{agent, docs};
 
 /// The runtime gave a new note the file `at`: a file with the name `asked` was there, of a
@@ -19,7 +20,7 @@ pub(in crate::core) fn note_placed(app: &mut App, cmds: &mut Commands, asked: &P
         docs::Msg::Moved {
             old: asked.to_path_buf(),
             new: at.to_path_buf(),
-            follow: docs::Follow::Now,
+            follow: Follow::Now,
         },
     );
     keys_moved(app, cmds, asked, at);
@@ -67,7 +68,7 @@ pub(in crate::core) fn move_file(app: &mut App, cmds: &mut Commands, old: &Path,
         docs::Msg::Moved {
             old: old.to_path_buf(),
             new: target.to_path_buf(),
-            follow: docs::Follow::Asked,
+            follow: Follow::Asked,
         },
     );
     keys_moved(app, cmds, old, target);
@@ -216,7 +217,7 @@ fn take_back(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
         docs::Msg::Moved {
             old: target.to_path_buf(),
             new: old.to_path_buf(),
-            follow: docs::Follow::Back,
+            follow: Follow::Back,
         },
     );
     keys_moved(app, cmds, target, old);

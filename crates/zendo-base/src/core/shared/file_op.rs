@@ -72,3 +72,14 @@ impl TreeAct {
         }
     }
 }
+
+/// How the docs group follows a move of a file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Follow {
+    /// The file moved: the editors and the writes follow now.
+    Now,
+    /// The core asked for the move: the editors and the writes follow at its answer.
+    Asked,
+    /// The runtime refused a move that the core asked for, and the model takes it back.
+    Back,
+}

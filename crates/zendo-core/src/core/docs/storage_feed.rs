@@ -1,0 +1,151 @@
+//! What the docs group gives the storage group and takes from it (COMP-3, COMP-7): its messages,
+//! with what the library and the editors know as facts, and what it asks of them, which the group
+//! gives to them; the rest goes to the root as the outs of the group.
+use super::{Cmd, Docs, Msg, Out, editor, library, loads, storage};
+use crate::core::app;
+use crate::core::shared::At;
+use crate::core::shared::file_op::FileOp;
+use std::path::PathBuf;
+
+impl Docs {
+    /// A message of the storage group: what it tells goes on.
+    pub(super) fn storage_update(&mut self, msg: storage::Msg, at: At) -> Vec<Out> {
+        let outs = self.storage.update(msg, at);
+        outs.into_iter()
+            .flat_map(|out| self.storage_said(out, at))
+            .collect()
+    }
+
+    /// What the storage group told: what the library and the editors take goes to them; the rest
+    /// goes to the root.
+    fn storage_said(&mut self, out: storage::Out, at: At) -> Vec<Out> {
+        use storage::Out as Said;
+        match out {
+            Said::HasText { path, body } => {
+                self.library
+                    .update(library::Msg::HasText { path, body }, at);
+                Vec::new()
+            }
+            Said::Rebase { path, text } => self.give_editor(editor::Msg::Rebase { path, text }, at),
+            Said::External { path, text } => {
+                self.give_editor(editor::Msg::External { path, text }, at)
+            }
+            Said::NotWritten(path) => self.give_editor(editor::Msg::NotWritten(path), at),
+            Said::Take { path, text } => self.take(path, text, at),
+            Said::Resume(kept) => {
+                let (log, text) = (kept.log, kept.text);
+                self.update(Msg::Editor(editor::Msg::Resume { log, text }), at)
+            }
+            Said::Reload => self
+                .library
+                .update(library::Msg::Reload, at)
+                .into_iter()
+                .flat_map(|effect| loads::said(self, effect))
+                .collect(),
+            Said::KeepBoth { path, own, chosen } => self.keep_both(path, own, chosen, at),
+            Said::Chose {
+                path,
+                chosen,
+                zendo,
+            } => {
+                let typed = self.writer.unsaved_of(&path);
+                let chosen = storage::Msg::Chosen {
+                    path,
+                    chosen,
+                    zendo,
+                    typed,
+                };
+                self.storage_update(chosen, at)
+            }
+            Said::Retry { path, body } => loads::save(self, (path, body, false), at),
+            Said::Base {
+                path,
+                body,
+                new,
+                names,
+            } => loads::save_on(self, (path, body, new), &names, at),
+            // A load that may have read the file before the write: the documents load again first,
+            // after the write in the ordered lane (WRITE-31, S75-4).
+            Said::Old(news) => {
+                let loads = self.update(Msg::Library(library::Msg::Reload), at);
+                let told = loads::writes_news(self, news, at);
+                loads.into_iter().chain(told).collect()
+            }
+            out => to_root(out),
+        }
+    }
+
+    /// The editors take the message; the group takes nothing that they tell for it.
+    fn give_editor(&mut self, msg: editor::Msg, at: At) -> Vec<Out> {
+        drop(editor::update(&mut self.writer, msg, at));
+        Vec::new()
+    }
+
+    /// The editors and the library take `text` as the text of the document (S74-3).
+    fn take(&mut self, path: PathBuf, text: String, at: At) -> Vec<Out> {
+        let own = text.trim_end_matches('\n').to_string();
+        let take = editor::Msg::Take {
+            path: path.clone(),
+            text: own,
+        };
+        self.give_editor(take, at);
+        let body = text.into();
+        self.library
+            .update(library::Msg::HasText { path, body }, at);
+        Vec::new()
+    }
+
+    /// The text of zendo `own` meets the file `path`: the storage group keeps it beside the file,
+    /// with the text that the library has of the file (WRITE-19, WRITE-26). `chosen`: the file
+    /// holds the version that the user chose (S74-22).
+    pub(super) fn keep_both(
+        &mut self,
+        path: PathBuf,
+        own: String,
+        chosen: bool,
+        at: At,
+    ) -> Vec<Out> {
+        let disk = self.library.body_of(&path).map(str::to_string);
+        let keep = storage::Msg::Keep {
+            path,
+            own,
+            chosen,
+            disk,
+        };
+        self.storage_update(keep, at)
+    }
+}
+
+/// What the storage group tells the root, as the outs of the group: a write and a held write, a
+/// move that waited, a command of the backups, words, and what the writes tell.
+fn to_root(out: storage::Out) -> Vec<Out> {
+    use storage::Out as Said;
+    match out {
+        Said::Go(steps) => vec![Out::WritesGo(steps)],
+        Said::WriteFailed {
+            path,
+            error,
+            stopped,
+        } => vec![Out::WriteFailed {
+            path,
+            error,
+            stopped,
+        }],
+        Said::NotePlaced { asked, at } => vec![Out::NotePlaced { asked, at }],
+        Said::WritesWait => vec![Out::WritesWait],
+        Said::Write(write) => vec![Out::Write(Cmd::Writes(write))],
+        Said::HeldWrite(write) => vec![Out::Cmd(app::Cmd::Docs(Cmd::Writes(write)))],
+        Said::Move { old, target } => vec![Out::Cmd(app::Cmd::File(FileOp::Move {
+            old,
+            target,
+            done: None,
+        }))],
+        Said::Ask(ask) => vec![Out::Do(Cmd::Conflicts(ask))],
+        Said::Flash(words) => vec![Out::Library(library::Out::Flash(words))],
+        Said::BackupFailed(path) => vec![Out::BackupFailed(path)],
+        Said::Stays(words) => vec![Out::Flash(words), Out::Stays],
+        Said::Logs(text) => vec![Out::Logs(text)],
+        // `Docs::storage_said` gives the others to the library and the editors.
+        _ => Vec::new(),
+    }
+}

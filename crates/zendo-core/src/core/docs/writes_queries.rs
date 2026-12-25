@@ -6,22 +6,22 @@ use std::path::PathBuf;
 impl Docs {
     /// No write of a document runs (S76-36).
     pub fn writes_none_run(&self) -> bool {
-        self.writes.none_runs()
+        self.storage.writes_none_run()
     }
 
     /// The files whose write runs: no failed one, and none that waits for a choice.
     pub fn writes_running(&self) -> Vec<PathBuf> {
-        self.writes.view().running
+        self.storage.writes_running()
     }
 
     /// The files whose last write failed: their text is not saved (WRITE-7).
     pub fn writes_failed(&self) -> Vec<PathBuf> {
-        self.writes.view().failed
+        self.storage.writes_failed()
     }
 
     /// The files that another program deleted after their write failed, and that a write of zendo
     /// made again (S76-17, S76-22).
     pub fn writes_again(&self) -> Vec<PathBuf> {
-        self.writes.view().again
+        self.storage.writes_again()
     }
 }

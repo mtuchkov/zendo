@@ -3,6 +3,7 @@
 //! saved state come at the start. When the history says so, the parent gives the text of the
 //! history file to the root, which writes it (COMP-3, COMP-7). The loglets are `text::loglets`:
 //! their copies share their texts and their operations with the model (BUDGET-1).
+pub use crate::core::shared::own_text::Kept;
 use crate::text::loglet::Loglet;
 use crate::text::loglets::{DocLog, Loglets, SharedLog};
 use crate::text::shared::Shared;
@@ -23,14 +24,6 @@ impl Debug for Logs {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         f.debug_list().entries(self.docs.keys()).finish()
     }
-}
-
-/// The history of a document with the text at its head: what the history keeps, and what it
-/// gives back when the document goes on (UNDO-4).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Kept {
-    pub log: Loglet,
-    pub text: Shared,
 }
 
 /// A message of the undo history of the documents.

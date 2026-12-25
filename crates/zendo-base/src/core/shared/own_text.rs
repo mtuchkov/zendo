@@ -2,7 +2,17 @@
 //! whose text the runtime makes. The loglets share the texts of the documents, so the loop copies
 //! no text of a document into the command (BUDGET-1).
 
+use crate::text::loglet::Loglet;
 use crate::text::loglets::Loglets;
+use crate::text::shared::Shared;
+
+/// The history of a document with the text at its head: what the history of the documents keeps,
+/// and what it gives back when the document goes on (UNDO-4).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Kept {
+    pub log: Loglet,
+    pub text: Shared,
+}
 
 /// What a write of a file of zendo holds.
 #[derive(Debug)]

@@ -1,9 +1,10 @@
 //! The messages of the docs group: what goes to its children, and the news of the runtime.
-use super::{FieldAt, FieldMsg, Follow, PlainMsg};
+use super::{FieldAt, FieldMsg, PlainMsg};
 use crate::core::docs::editor::read;
-use crate::core::docs::{
-    base_pick, conflicts, editor, find, large, library, link_open, logs, tabs, tree, work, writes,
-};
+use crate::core::docs::storage::{self, logs};
+use crate::core::docs::{base_pick, editor, find, large, library, link_open, tabs, tree, work};
+use crate::core::shared::file_op::Follow;
+use crate::core::shared::{backup_io, writes_io};
 use crate::text::shared as text_shared;
 use std::path::PathBuf;
 
@@ -18,7 +19,9 @@ pub enum Msg {
     /// A message of the file tree.
     Tree(tree::Msg),
     Work(work::Msg),
-    Writes(writes::Msg),
+    /// A message of the storage group: the writes, the undo history, the backups (WRITE-13,
+    /// UNDO-4, WRITE-23).
+    Storage(storage::Msg),
     Logs(logs::Msg),
     /// A message of the tabs of the agent sessions.
     Tabs(tabs::Msg),
@@ -67,8 +70,6 @@ pub enum Msg {
         path: PathBuf,
         rel: String,
     },
-    /// A message of the backups that wait (WRITE-23).
-    Conflicts(conflicts::Msg),
     /// The document `rel` is on disk: the history of the editor goes to the store (UNDO-4).
     KeepLog {
         rel: String,
@@ -101,12 +102,12 @@ pub enum News {
     Large(large::News),
     /// What the runtime tells the backups: what it found at a file and its backup, or did with
     /// them, and the answer of the light model about the lost changes (WRITE-23, WRITE-20).
-    Conflicts(conflicts::News),
+    Conflicts(backup_io::News),
     /// What the runtime tells the tabs (TABS-21, TABS-22).
     Tabs(tabs::News),
     /// What the runtime tells the writes: a write ended or failed, the requests of a path ended,
     /// or the file changed outside, which merges into the text that waits (WRITE-12, S76-21).
-    Writes(writes::News),
+    Writes(writes_io::News),
     /// What the runtime tells the work: a diff of the delta pane, the text of its changes, or the
     /// text of its base (WORK-8, WORK-14).
     Work(work::News),

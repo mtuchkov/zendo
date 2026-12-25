@@ -1,8 +1,8 @@
 //! The backups that wait, alone (COMP-4).
-use super::view::{Window, last_scroll};
+use super::view::{View, Window, last_scroll};
 use super::{
     BTreeMap, BaseHash, Cmd, Conflicts, Found, Light, Lost, Msg, News, Out, PathBuf, Row, Side,
-    Stamp, Version, Versions, View, lost, window,
+    Stamp, Version, Versions, lost, window,
 };
 use crate::core::shared::agent::api::Api;
 use std::time::{Duration, SystemTime};

@@ -2,16 +2,16 @@
 //! name no message of a child of the group (COMP-5, step S6). Each one is written by hand: the
 //! graph of the app sees a function as an item, not one that a macro writes.
 use crate::core::docs::Msg;
-use crate::core::docs::logs;
+use crate::core::docs::storage;
 
 impl Msg {
     /// The history of `rel` goes; the history of `old` is the history of `new` now.
     pub fn logs_remove(text: String) -> Msg {
-        Msg::Logs(logs::Msg::Remove(text))
+        Msg::Storage(storage::Msg::log_gone(text))
     }
 
     /// The message `Rename` of the logs.
     pub fn logs_rename(old: String, new: String) -> Msg {
-        Msg::Logs(logs::Msg::Rename { old, new })
+        Msg::Storage(storage::Msg::log_renamed(old, new))
     }
 }

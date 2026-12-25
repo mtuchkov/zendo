@@ -3,9 +3,8 @@
 //! open for the editor; and what the root reads of it: its view, and the questions about a path
 //! that it answers with plain data (COMP-2, COMP-3).
 use super::{Docs, Out};
-use crate::core::docs::conflicts::Msg as ConflictsMsg;
 use crate::core::docs::library::{Msg, News, Out as LibraryOut};
-use crate::core::docs::{editor, large, library};
+use crate::core::docs::{editor, large, library, storage};
 use crate::core::shared;
 use crate::core::shared::At;
 use crate::core::shared::note::Facts;
@@ -36,7 +35,7 @@ impl Docs {
             .flat_map(|out| match out {
                 // A look that the library took gives the backups (COMP-3, TICKET-1).
                 LibraryOut::Backups(seen) => {
-                    super::backups::conflicts_msg(self, ConflictsMsg::Seen(seen), at)
+                    self.storage_update(storage::Msg::backups_seen(seen), at)
                 }
                 // A large document that shows opens in its view, with the height of the screen
                 // that the answer of its open brought; the view of another document closes
@@ -110,11 +109,11 @@ impl Docs {
             busy,
         } = &news
         {
-            super::loads::seen_failed(self, *ticket, (notes, gone, busy));
+            super::loads::seen_failed(self, *ticket, (notes, gone, busy), at);
         }
         let blocks = news.take_blocks();
         let waiting = if load {
-            self.writes.waiting_paths()
+            self.storage.waiting_paths()
         } else {
             Vec::new()
         };

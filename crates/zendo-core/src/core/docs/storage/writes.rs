@@ -16,7 +16,7 @@ mod msg;
 mod outside;
 mod view;
 pub use base::Base;
-pub use msg::{Cmd, Msg, News, Out};
+pub use msg::{Msg, News, Out};
 
 #[derive(Debug)]
 struct Waiting {
