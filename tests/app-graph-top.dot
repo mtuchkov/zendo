@@ -103,7 +103,7 @@ digraph app_top {
   "core/agent" -> "core/side_chats" [label="9"];
   "core/agent" -> "core/terms_io" [label="7"];
   "core/agent" -> "core/titles" [label="6"];
-  "core/agent" -> "core/transcript" [label="13"];
+  "core/agent" -> "core/transcript" [label="14"];
   "core/agent_log" -> "core/shared" [label="2"];
   "core/background" -> "core/shared" [label="6"];
   "core/base_pick" -> "core/shared" [label="3"];
@@ -216,7 +216,7 @@ digraph app_top {
   "core/root" -> "core/terms_io" [label="15"];
   "core/root" -> "core/tips" [label="12"];
   "core/root" -> "core/titles" [label="2"];
-  "core/root" -> "core/transcript" [label="57"];
+  "core/root" -> "core/transcript" [label="54"];
   "core/root" -> "core/tree" [label="11"];
   "core/root" -> "core/version" [label="11"];
   "core/root" -> "core/watch_limit" [label="11"];

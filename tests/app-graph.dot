@@ -5548,6 +5548,7 @@ digraph app {
   "core::agent::Agent" -> "core::agent::titles::Titles" [label="has"];
   "core::agent::Agent" -> "core::agent::titles::Titles" [label="uses"];
   "core::agent::Agent" -> "core::agent::titles::Msg" [label="uses"];
+  "core::agent::Agent" -> "core::agent::transcript::laid::follow::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::transcript::threads::Threads" [label="has"];
   "core::agent::Agent" -> "core::agent::transcript::threads::Threads" [label="reads"];
   "core::agent::Agent" -> "core::agent::transcript::threads::Threads" [label="uses"];
@@ -5614,6 +5615,7 @@ digraph app {
   "core::agent::Msg" -> "core::agent::titles::Msg" [label="has"];
   "core::agent::Msg" -> "core::agent::titles::Msg" [label="uses"];
   "core::agent::Msg" -> "core::agent::transcript::Msg" [label="has"];
+  "core::agent::Msg" -> "core::agent::transcript::Msg" [label="uses"];
   "core::agent::Msg" -> "core::app::chat_view::msg::Msg" [label="has"];
   "core::agent::Msg" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::agent::Msg" -> "core::shared::agent::Cmd" [label="uses"];
@@ -7235,11 +7237,7 @@ digraph app {
   "core::app::fit::fn" -> "text::decor::Decor" [label="uses"];
   "core::app::fit::chat::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::fit::chat::fn" -> "core::agent::Msg" [label="uses"];
-  "core::app::fit::chat::fn" -> "core::agent::transcript::laid::follow::fn" [label="uses"];
-  "core::app::fit::chat::fn" -> "core::agent::transcript::threads::Threads" [label="reads"];
-  "core::app::fit::chat::fn" -> "core::agent::transcript::Msg" [label="uses"];
   "core::app::fit::chat::fn" -> "core::app::after::fn" [label="uses"];
-  "core::app::fit::chat::fn" -> "core::app::chat_view::ChatView" [label="reads"];
   "core::app::fit::chat::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::app::fit::chat::fn" -> "core::app::fit::chat::Shows" [label="uses"];
   "core::app::fit::chat::fn" -> "core::app::info::fn" [label="uses"];

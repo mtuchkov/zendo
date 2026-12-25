@@ -4,8 +4,6 @@
 //! freezes its rows while it has the keys. The session view that waits for a turn shows the end of
 //! the same thread at its own width (HANDOFF-1).
 use super::{App, Focus, Pass};
-use crate::core::agent::TranscriptMsg;
-use crate::core::agent::{around, settles};
 use crate::core::app::ViewMsg;
 use crate::core::app::{after, info};
 use crate::core::ui::{ScreenLayout, cli};
@@ -43,10 +41,6 @@ pub(in crate::core) fn pane_height(app: &App) -> Option<usize> {
     }
 }
 
-fn transcript(app: &mut App, msg: TranscriptMsg) {
-    app.agent.update(agent::Msg::Transcript(msg), app.now);
-}
-
 fn view(app: &mut App, msg: agent::Msg) {
     app.agent.update(msg, app.now);
 }
@@ -59,26 +53,14 @@ pub(super) fn fit_chat(app: &mut App, pass: Pass, lay: &ScreenLayout) {
         Some(Shows::Pane { width, height }) => {
             let hold = ui::transcript_holds(app);
             view(app, agent::Msg::view_before_fit(hold));
-            transcript(
-                app,
-                TranscriptMsg::Fit {
-                    key: key.clone(),
-                    width,
-                },
-            );
+            view(app, agent::Msg::transcript_fit(key.clone(), width));
             fit_view(app, pass, &key, (width, height), hold);
         }
         Some(Shows::Tail { width, height }) => {
             view(app, agent::Msg::view_away());
-            transcript(
-                app,
-                TranscriptMsg::Fit {
-                    key: key.clone(),
-                    width,
-                },
-            );
+            view(app, agent::Msg::transcript_fit(key.clone(), width));
             lay_after(app, pass, Shows::Tail { width, height });
-            settle_tail(app, &key, height);
+            view(app, agent::Msg::settle_tail(key.clone(), height));
         }
         // The rows that come while the pane shows no transcript have no reader (PANES-66).
         None => view(app, agent::Msg::view_away()),
@@ -118,76 +100,6 @@ fn fit_view(app: &mut App, pass: Pass, key: &str, (w, h): (usize, usize), hold: 
     );
 }
 
-/// The items of the last `h` rows of the thread `key` are laid, until no row moves.
-fn settle_tail(app: &mut App, key: &str, h: usize) {
-    for _ in 0..settles(h) {
-        let Some(laid) = app.agent.threads().get(key).map(|t| t.laid()) else {
-            return;
-        };
-        let (moves, n) = (laid.moves(), laid.rows());
-        transcript(
-            app,
-            TranscriptMsg::Settle {
-                key: key.to_string(),
-                rows: n.saturating_sub(h)..n,
-            },
-        );
-        if app
-            .agent
-            .threads()
-            .get(key)
-            .is_none_or(|t| t.laid().moves() == moves)
-        {
-            return;
-        }
-    }
-}
-
-/// The items of the window of the thread `key`, `w` wide, in a view of `h` rows, and of a screen
-/// around it are laid, and the sums follow their counts, until no row moves. The window is the one
-/// that the draw shows, of the same rows (LAYOUT-3). The view keeps its state: the next fit
-/// corrects it (PANES-58, PANES-60).
-fn settle_window(app: &mut App, key: &str, (w, h): (usize, usize)) {
-    for _ in 0..settles(h) {
-        let Some(laid) = app.agent.threads().get(key).map(|t| t.laid()) else {
-            return;
-        };
-        let view = app.agent.view();
-        let (moves, start) = (
-            laid.moves(),
-            view.start_rows(
-                &view.drawn((key, w), false, app.agent.threads(), app.now).0,
-                h,
-                false,
-            ),
-        );
-        transcript(
-            app,
-            TranscriptMsg::Settle {
-                key: key.to_string(),
-                rows: around(start, h),
-            },
-        );
-        if app
-            .agent
-            .threads()
-            .get(key)
-            .is_none_or(|t| t.laid().moves() == moves)
-        {
-            return;
-        }
-    }
-}
-
-/// The thread `key` has rows at the width `width`, or has none: a thread that the message made, or
-/// that showed at no width yet, gets its rows with a fit.
-fn laid_at(app: &App, key: &str, width: usize) -> bool {
-    app.agent
-        .threads()
-        .get(key)
-        .is_none_or(|t| t.laid().width() == width)
-}
-
 /// The cycle of the thread that the chat shows before a draw after events that left the layout as
 /// it was and so skipped the fit (MODEL-7, review W52X-9): the items of its window that the
 /// events changed or added are laid, with no count of the guesses, so that a burst of events
@@ -203,33 +115,21 @@ pub(in crate::core) fn fit_shown(app: &mut App) {
     match shows(app, &lay) {
         Some(Shows::Pane { width, height }) => {
             let hold = ui::transcript_holds(app);
-            if hold || !laid_at(app, &key, width) {
-                transcript(
-                    app,
-                    TranscriptMsg::Fit {
-                        key: key.clone(),
-                        width,
-                    },
-                );
+            if hold || !app.agent.laid_at(&key, width) {
+                view(app, agent::Msg::transcript_fit(key.clone(), width));
             }
             lay_after(app, Pass::Screen, Shows::Pane { width, height });
             if !hold {
-                settle_window(app, &key, (width, height));
+                view(app, agent::Msg::settle_window(key.clone(), (width, height)));
             }
         }
         Some(Shows::Tail { width, height }) => {
             view(app, agent::Msg::view_away());
-            if !laid_at(app, &key, width) {
-                transcript(
-                    app,
-                    TranscriptMsg::Fit {
-                        key: key.clone(),
-                        width,
-                    },
-                );
+            if !app.agent.laid_at(&key, width) {
+                view(app, agent::Msg::transcript_fit(key.clone(), width));
             }
             lay_after(app, Pass::Screen, Shows::Tail { width, height });
-            settle_tail(app, &key, height);
+            view(app, agent::Msg::settle_tail(key.clone(), height));
         }
         None => view(app, agent::Msg::view_away()),
     }

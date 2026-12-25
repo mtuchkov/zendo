@@ -27,6 +27,7 @@ pub(in crate::core::agent) mod recaps;
 pub(in crate::core::agent) mod reviews;
 mod said;
 mod settle;
+mod settle_rows;
 pub(in crate::core::agent) mod side_chats;
 mod start;
 mod terms;
@@ -198,6 +199,18 @@ pub enum Msg {
         key: String,
         why: String,
     },
+    /// Lay the items of the window of the thread `key`, `w` wide, in a view of `h` rows, and of a
+    /// screen around it, until no row moves (MODEL-7, LAYOUT-3).
+    SettleWindow {
+        key: String,
+        w: usize,
+        h: usize,
+    },
+    /// Lay the items of the last `h` rows of the thread `key`, until no row moves (HANDOFF-1).
+    SettleTail {
+        key: String,
+        h: usize,
+    },
 }
 
 impl Agent {
@@ -297,6 +310,8 @@ impl Agent {
             // writes the error with the name of the profile, and the end of a turn moves the forks
             // and the editor (COMMAND-7).
             Msg::QuestionNotSent { key, why } => out.push(Out::Heard(Heard::NotSent { key, why })),
+            Msg::SettleWindow { key, w, h } => out.extend(self.settle_window((key, w, h), at)),
+            Msg::SettleTail { key, h } => out.extend(self.settle_tail((key, h), at)),
         }
     }
 
