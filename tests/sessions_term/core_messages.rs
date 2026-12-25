@@ -1328,7 +1328,7 @@ fn a_refused_stop_shows_in_the_status_bar() {
     let (mut core, at, _) = bare("stop-refused");
     step::update(
         &mut core,
-        Msg::agent(agent::Msg::from(agent::Process::refused(
+        Msg::agent(agent::Msg::from(agent::Stop::refused(
             1,
             "npm run dev".into(),
         ))),
@@ -1355,7 +1355,7 @@ fn a_scan_places_its_new_group_in_a_thread() {
         args: args.into(),
     };
     let procs = vec![proc(10, 1, "agent"), proc(20, 10, "sh -c sleep 9")];
-    let scan = agent::Msg::from(agent::Process::scanned(1, procs, Vec::new()));
+    let scan = agent::Msg::from(agent::Scan::scanned(1, procs, Vec::new()));
     step::update(&mut core, Msg::agent(scan), at);
     assert_eq!(query::agent(&core).process_groups(), [20]);
     assert_eq!(query::agent(&core).process_count(&session_key(0)), 1);

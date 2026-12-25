@@ -89,7 +89,7 @@ digraph app_top {
   "board" -> "core/shared" [label="23"];
   "board" -> "procs" [label="1"];
   "board" -> "text" [label="3"];
-  "core/agent" -> "core/background_work" [label="9"];
+  "core/agent" -> "core/background_work" [label="11"];
   "core/agent" -> "core/board_link" [label="10"];
   "core/agent" -> "core/chat_input" [label="6"];
   "core/agent" -> "core/composer" [label="8"];

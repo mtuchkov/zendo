@@ -434,9 +434,9 @@ fn a_group_that_zendo_may_not_stop_gets_no_signal() {
     let dir = folder("stop-refused");
     let context = Context::new(dir.clone());
     let answers = perform(Cmd::Agent(stop_of_group_1()), &context);
-    let refused = agent::Process::refused(1, "npm run dev".into());
+    let refused = agent::Stop::refused(1, "npm run dev".into());
     assert!(
-        matches!(&answers[..], [Msg::Agent(agent::Msg::Process(p))] if *p == refused),
+        matches!(&answers[..], [Msg::Agent(agent::Msg::Stop(p))] if *p == refused),
         "{answers:?}"
     );
     let log = fs::read_to_string(dir.join(".zendo/agent.log")).unwrap_or_default();
@@ -1616,8 +1616,8 @@ fn a_stop_whose_line_of_the_log_fails_tells_the_background_processes() {
     // only, with no wrap.
     let answers = processes::stop(&dir, 1, false, "npm run dev");
     let expected = [
-        agent::Process::refused(1, "npm run dev".into()),
-        agent::Process::log_failed(broken_log(&dir)),
+        agent::Stop::refused(1, "npm run dev".into()),
+        agent::Stop::log_failed(broken_log(&dir)),
     ];
     assert_eq!(answers, expected);
     fs::remove_dir_all(dir).unwrap();
@@ -1727,7 +1727,7 @@ const _: fn(docs::Cmd, &Context) -> Vec<docs::News> = super::docs_group;
 const _: fn(&Context, writes::Cmd) -> Vec<writes::News> = super::files::write_note;
 const _: fn(&Context, work::Cmd) -> work::News = super::view::work;
 const _: fn(agent::Cmd, &Context) -> Vec<agent::Msg> = processes::perform;
-const _: fn(&Path, u32, bool, &str) -> Vec<agent::Process> = processes::stop;
+const _: fn(&Path, u32, bool, &str) -> Vec<agent::Stop> = processes::stop;
 const _: fn(&Path, &[String]) -> Option<agent::LogLines> = processes::logged;
 const _: fn(link_open::Cmd, &Context) -> link_open::News = link_open;
 

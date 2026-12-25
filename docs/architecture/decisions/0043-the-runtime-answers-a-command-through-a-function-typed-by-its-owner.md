@@ -81,10 +81,15 @@ Option C, in phase 3 (#188), which already rewrites the calls of the runtime pas
 ## Addendum: the answers of a closed pillar (step S6, 2026-12-25)
 
 Where the runtime may name only the types of a pillar (step S6), each kind of effect of the pillar
-shall have one small type of the pillar for its answers, such as `agent::Process` and
-`agent::LogLines`, whose constructors build only the answers of that effect; the function of the
-runtime that performs the effect shall return that type, and the dispatch of `perform` shall wrap
-it once with `From`. The command of the effect shall carry its data in a variant of the command of
-the pillar, so that the dispatch matches it with no `Option` that could drop a mismatch. The check
-is coarser than the type of the child in one way only: a constructor of the answer type may build
-any answer of its effect, as the message of the child did.
+shall have one small type of the pillar for its answers, such as `agent::Scan`, `agent::Stop`,
+`agent::LogLines` and `agent::RecapRead`, whose constructors build only the answers of that effect;
+the function of the runtime that performs the effect shall return that type, and the dispatch of
+`perform` shall wrap it once with `From`. The command of the effect shall carry its data in a
+variant of the command of the pillar, so that the dispatch matches it with no `Option` that could
+drop a mismatch.
+
+What the compiler then holds: the function of an effect cannot return the answer of another
+effect, so a stop cannot answer with a scan, and a source of scans cannot send the answer of a
+stop. What it does not hold: a constructor of the answer type may build any answer of its effect,
+as the message of the child did; and inside the pillar two answer types may carry the same message
+of a child, which the pillar routes by its own `update`.

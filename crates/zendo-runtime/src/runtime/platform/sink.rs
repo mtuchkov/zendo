@@ -81,7 +81,7 @@ owned! {
     library::News => Msg::docs,
     tree::News => Msg::docs,
     writes::News => Msg::docs,
-    agent::Process => Msg::agent,
+    agent::Scan => Msg::agent,
     agent::NotSent => Msg::agent,
     BoardMsg => Msg::agent,
     TermNews => Msg::agent,
