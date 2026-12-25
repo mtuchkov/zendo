@@ -345,7 +345,10 @@ fn a_throwaway_session_names_a_pasted_image_in_the_group() {
     let [agent::Cmd::Prompt { key, .. }] = &sent[..] else {
         panic!("the prompt of the image: {sent:?}")
     };
-    assert!(!g.conversation.images_idle());
+    assert!(
+        !g.chip_labels(0)[0].contains("red car"),
+        "the name waits for the session"
+    );
     let text = images::Msg::Text {
         key: key.clone(),
         text: "red car".into(),
@@ -366,8 +369,17 @@ fn a_throwaway_session_names_a_pasted_image_in_the_group() {
         matches!(&sent[..], [agent::Cmd::Forget { key: k }] if k == key),
         "{sent:?}"
     );
-    assert!(g.conversation.images_idle());
     assert_eq!(g.chip_labels(0)[0], "⟦Image: red car⟧");
+    // The session of the name went: its end again forgets nothing.
+    let again = images::Msg::Ended {
+        key: key.clone(),
+        ok: true,
+    };
+    let sent = agent_commands(g.update(
+        Msg::Conversation(conversation::Msg::Images(again)),
+        times::at(t0),
+    ));
+    assert!(sent.is_empty(), "{sent:?}");
 }
 
 // COMP-7, ADR 0008: the throwaway session of a job that ended goes at the agent, before the root
@@ -530,17 +542,9 @@ fn an_edit_inside_a_fork_goes_to_the_agent_in_the_group() {
 #[test]
 fn an_open_outside_goes_up_as_a_line_of_the_chip_window() {
     use crate::core::agent::conversation::chat_input::Cmd as ChatCmd;
-    use crate::core::agent::conversation::chat_input::composer::window;
     use crate::core::shared::disk::Opened;
     let (mut g, at) = (Agent::default(), testing::now());
-    let click = || {
-        Msg::window(
-            0,
-            window::Msg::ClickMessage {
-                content: "@/repo/a.png".into(),
-            },
-        )
-    };
+    let click = || Msg::chip_click_message(0, "@/repo/a.png".into());
     g.update(click(), times::at(at));
     let asked = g.update(click(), times::at(at));
     let Some(Out::Ask(super::Cmd::ChatInput(ChatCmd::OpenChip { ticket, label, .. }))) =

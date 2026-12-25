@@ -43,7 +43,7 @@ pub use event::Heard;
 pub use answers::{LightModel, LogLines, NotSent, RecapRead, Scan, Stop};
 pub use chat_answers::{ChipOpened, FilesDropped, FilesListed};
 // The prompt with which Claude Code goes on after a stop (`Out::StartCli`, HANDOFF-5).
-pub use conversation::hold::CONTINUE;
+pub use conversation::CONTINUE;
 pub use out::Out;
 pub use settle::Settle;
 pub use start::Start;
@@ -60,7 +60,7 @@ pub use names::Out as NamesOut;
 // The messages of the children, which the root still builds: the constructors of `Msg` replace
 // them one by one (COMP-5, step S6).
 pub use board_link::Msg as BoardMsg;
-pub use conversation::chat_input::{ComposerMsg, EditMsg};
+pub use conversation::{ComposerMsg, EditMsg};
 pub use side_chats::Msg as SidesMsg;
 pub use terms_io::Msg as TermMsg;
 // What the background processes and the log of the agent tell the root (BG-1, BG-4, COMMAND-8).
@@ -69,8 +69,7 @@ pub use processes::Said as ProcessesOut;
 // (ASIDE-8, FORK-18).
 pub use side_chats::{CONFIRM as TAB_CONFIRM, MOST as MOST_TABS};
 // The chat inputs: the label of a chip as it shows, and the `@` suggestions (CLAUDE-16, CLAUDE-49).
-pub use conversation::chat_input::AT_ROWS;
-pub use conversation::chat_input::composer::shown_chip;
+pub use conversation::{AT_ROWS, shown_chip};
 // The threads, which the root reads (step S6).
 pub use conversation::transcript::{Thread, Threads};
 

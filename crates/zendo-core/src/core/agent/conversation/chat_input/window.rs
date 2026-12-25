@@ -10,7 +10,7 @@ use super::tools;
 use crate::core::shared::agent::Attachment;
 use crate::core::shared::disk::Opened;
 use crate::core::shared::{At, CHAT_MARK, Ticket};
-use crate::keys::ChipAct;
+use crate::keys::{ChipAct, ToolsAct};
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -191,6 +191,34 @@ impl Composer {
             .unwrap_or_default();
         self.view = Some(ChipView::new(name, lines, style));
         Vec::new()
+    }
+}
+
+/// The messages of the chat tools of the input, built here from their data, so that the pane
+/// names no message of the tools (COMP-5; TOOLS-2 to TOOLS-11).
+impl Msg {
+    pub fn tools_enter(count: usize) -> Msg {
+        Msg::Tools(tools::Msg::Enters { count })
+    }
+
+    pub fn tools_key(act: Option<ToolsAct>, count: usize, doc: Option<String>) -> Msg {
+        Msg::Tools(tools::Msg::Key { act, count, doc })
+    }
+
+    pub fn tools_click(on_tool: bool) -> Msg {
+        Msg::Tools(tools::Msg::Clicked { on_tool })
+    }
+
+    pub fn tools_sync(id: Option<String>, count: usize) -> Msg {
+        Msg::Tools(tools::Msg::Synced { id, count })
+    }
+
+    pub fn tools_toggle(id: String) -> Msg {
+        Msg::Tools(tools::Msg::ToggleDoc { id })
+    }
+
+    pub fn tools_moved(old: String, new: String) -> Msg {
+        Msg::Tools(tools::Msg::Moved { old, new })
     }
 }
 
