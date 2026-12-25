@@ -7,9 +7,10 @@
 mod msg;
 use crate::core::shared::SESSIONS;
 use crate::core::shared::board;
+pub use crate::core::shared::board::BoardOut as Out;
 pub use crate::core::shared::board::{BoardAsk, BoardWatch, Cmd};
 use crate::core::shared::board::{BoardNews, Event, FUSE, How, SessionInfo, State};
-pub use msg::{Msg, Out, Session};
+pub use msg::{Msg, Session};
 use std::collections::{HashMap, HashSet};
 use std::mem;
 use std::path::PathBuf;

@@ -11,6 +11,7 @@ mod held;
 mod keys;
 mod names_out;
 mod questions;
+mod side_out;
 mod tab;
 mod tool;
 
@@ -25,6 +26,7 @@ pub use keys::{
 };
 pub use names_out::NamesOut;
 pub use questions::{Pick, Question};
+pub use side_out::SideOut;
 pub use tab::Tab;
 pub use tool::{ToolInfo, ToolState};
 

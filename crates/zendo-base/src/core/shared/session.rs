@@ -11,11 +11,13 @@ mod message;
 pub mod output;
 mod term_cmd;
 mod term_news;
+mod term_out;
 
 pub use facts::{Fact, News, Snap};
 pub use message::{Message, plain};
 pub use term_cmd::TermCmd;
 pub use term_news::TermNews;
+pub use term_out::{TermOut, TermSaid};
 
 /// The command line of the agent: the program and the arguments before the session ID.
 #[derive(Clone, Debug, PartialEq, Eq)]

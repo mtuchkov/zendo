@@ -1,5 +1,4 @@
 //! The messages of the board link (BOARD, ADR 0021).
-use super::Cmd;
 use crate::core::shared::board;
 use std::path::PathBuf;
 
@@ -40,26 +39,4 @@ pub struct Session {
     pub ready: bool,
     /// An agent runs in it: a thread with an agent session, or Claude Code (BOARD-3).
     pub running: bool,
-}
-
-/// What the board tells its parent.
-#[derive(Debug)]
-pub enum Out {
-    /// This zendo won these messages for session `session`.
-    Won {
-        session: usize,
-        msgs: Vec<board::Msg>,
-    },
-    /// The fuse holds the messages of session `session`: tell the user once (BOARD-37).
-    Held(usize),
-    /// A message that a watch printed, for the chat of session `session`, once (BOARD-21).
-    Watched { session: usize, msg: board::Msg },
-    /// A task without a target: the chat of its session asks which session takes it (BOARD-10).
-    Ask { request: u64, msg: board::Msg },
-    /// The reply was for a question of the board.
-    Replied,
-    /// The command of one ask of the journal, at once, also while another one runs.
-    Command(Cmd),
-    /// The posts for the next question of a session.
-    Context(String),
 }

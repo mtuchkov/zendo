@@ -91,15 +91,15 @@ digraph app_top {
   "board" -> "procs" [label="1"];
   "board" -> "text" [label="3"];
   "core/agent" -> "core/background_work" [label="11"];
-  "core/agent" -> "core/board_link" [label="8"];
+  "core/agent" -> "core/board_link" [label="6"];
   "core/agent" -> "core/composer" [label="2"];
   "core/agent" -> "core/connection" [label="13"];
   "core/agent" -> "core/conversation" [label="10"];
   "core/agent" -> "core/jobs" [label="2"];
   "core/agent" -> "core/names" [label="5"];
-  "core/agent" -> "core/shared" [label="86"];
-  "core/agent" -> "core/side_chats" [label="6"];
-  "core/agent" -> "core/terms_io" [label="5"];
+  "core/agent" -> "core/shared" [label="91"];
+  "core/agent" -> "core/side_chats" [label="5"];
+  "core/agent" -> "core/terms_io" [label="3"];
   "core/agent" -> "core/titles" [label="1"];
   "core/agent" -> "core/transcript" [label="2"];
   "core/agent" -> "keys" [label="1"];
@@ -112,7 +112,7 @@ digraph app_top {
   "core/base_pick" -> "core/shared" [label="3"];
   "core/base_pick" -> "keys" [label="4"];
   "core/base_pick" -> "text" [label="4"];
-  "core/board_link" -> "core/shared" [label="15"];
+  "core/board_link" -> "core/shared" [label="14"];
   "core/chat_input" -> "core/composer" [label="17"];
   "core/chat_input" -> "core/shared" [label="19"];
   "core/codenav" -> "core/comments" [label="4"];
@@ -242,7 +242,7 @@ digraph app_top {
   "core/side_chats" -> "text" [label="3"];
   "core/tabs" -> "core/shared" [label="13"];
   "core/tabs" -> "core/whose" [label="6"];
-  "core/terms_io" -> "core/shared" [label="24"];
+  "core/terms_io" -> "core/shared" [label="27"];
   "core/terms_io" -> "keys" [label="4"];
   "core/terms_io" -> "text" [label="1"];
   "core/titles" -> "core/shared" [label="5"];
