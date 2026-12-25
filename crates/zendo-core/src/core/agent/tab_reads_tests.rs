@@ -1,6 +1,5 @@
 use super::super::{Agent, Msg};
 use crate::core::agent::connection::{self, link};
-use crate::core::agent::side_chats;
 use crate::core::shared::agent::Tab;
 use crate::core::times;
 use crate::text::session_ids as ids;
@@ -31,17 +30,9 @@ fn forking() -> Agent {
 fn the_group_tells_the_tabs_of_a_session_as_facts() {
     let mut g = forking();
     assert!(g.side_tabs(0).is_empty());
-    g.update(
-        Msg::Sides(side_chats::Msg::Open { session: 0 }),
-        times::now(),
-    );
+    g.update(Msg::side_open(0), times::now());
     let fork = ids::fork(0, 1);
-    let open = side_chats::Msg::OpenFork {
-        session: 0,
-        id: fork,
-        show: false,
-    };
-    g.update(Msg::Sides(open), times::now());
+    g.update(Msg::side_open_fork(0, fork, false), times::now());
     let tabs = g.side_tabs(0);
     assert_eq!(tabs.len(), 2, "{tabs:?}");
     let (side, forked) = (&tabs[0], &tabs[1]);

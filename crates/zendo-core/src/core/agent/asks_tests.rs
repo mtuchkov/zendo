@@ -276,7 +276,7 @@ fn with_the_naming_off_no_name_and_no_title_is_asked() {
     let mut on = of_run(false);
     let asked = on.update(check(), times::now());
     assert!(
-        matches!(&asked[..], [Out::Names(names::Out::Ask { n: 0, .. })]),
+        matches!(&asked[..], [Out::Names(agent::NamesOut::Ask { n: 0, .. })]),
         "{asked:?}"
     );
     let asked = on.update(typed(opened), times::now());
