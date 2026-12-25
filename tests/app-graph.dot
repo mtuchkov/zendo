@@ -10703,6 +10703,7 @@ digraph app {
   "core::docs::storage::msg::Msg" -> "core::shared::latest::Ticket" [label="has"];
   "core::docs::storage::msg::Msg" -> "core::shared::own_text::Kept" [label="uses"];
   "core::docs::storage::msg::Msg" -> "core::shared::writes_io::News" [label="has"];
+  "core::docs::storage::msg::Msg" -> "core::shared::writes_io::News" [label="uses"];
   "core::docs::storage::msg::Msg" -> "core::shared::AfterWrite" [label="uses"];
   "core::docs::storage::msg::Msg" -> "text::shared::Shared" [label="has"];
   "core::docs::storage::msg::Out" -> "core::shared::backup_io::Cmd" [label="has"];

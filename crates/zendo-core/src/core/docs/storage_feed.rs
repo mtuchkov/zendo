@@ -1,7 +1,7 @@
 //! What the docs group gives the storage group and takes from it (COMP-3, COMP-7): its messages,
 //! with what the library and the editors know as facts, and what it asks of them, which the group
 //! gives to them; the rest goes to the root as the outs of the group.
-use super::{Cmd, Docs, Msg, Out, editor, loads, navigation, storage};
+use super::{Cmd, Docs, Msg, Out, editor, navigation, storage};
 use crate::core::app;
 use crate::core::shared::At;
 use crate::core::shared::file_op::FileOp;
@@ -70,10 +70,11 @@ impl Docs {
                 self.navigation_update(base, at)
             }
             // A load that may have read the file before the write: the documents load again first,
-            // after the write in the ordered lane (WRITE-31, S75-4).
+            // after the write in the ordered lane, and then the writes take the news, which the
+            // loads do not hold again (WRITE-31, S75-4).
             Said::Old(news) => {
                 let loads = self.navigation_update(navigation::Msg::library_reload(), at);
-                let told = loads::writes_news(self, news, at);
+                let told = self.storage_update(storage::Msg::written(news), at);
                 loads.into_iter().chain(told).collect()
             }
             out => to_root(out),

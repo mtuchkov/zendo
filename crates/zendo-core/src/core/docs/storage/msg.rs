@@ -175,6 +175,12 @@ impl Msg {
         Msg::Writes(writes::Msg::Deleted(path))
     }
 
+    /// What the runtime tells the writes, after the documents loaded again for a load from before
+    /// the write: the writes take it with no second look at the loads (WRITE-31).
+    pub(in crate::core::docs) fn written(news: WritesNews) -> Msg {
+        Msg::Writes(writes::Msg::News(news))
+    }
+
     /// The history of `rel` goes (UNDO-4).
     pub(in crate::core::docs) fn log_gone(rel: String) -> Msg {
         Msg::Logs(logs::Msg::Remove(rel))

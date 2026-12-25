@@ -687,6 +687,39 @@ fn each_write_is_built_in_one_place() {
     );
 }
 
+// WRITE-31, S75-4: a write that ends while the load from before it waits makes the documents load
+// again once, and then the writes take the news at once: the write runs no more. Without the load,
+// the test fails here and does not loop.
+#[test]
+fn a_write_done_before_a_waiting_load_loads_again_once_and_ends() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    load(&mut d);
+    let write = Msg::Write {
+        path: path.clone(),
+        body: "mine\n".into(),
+        new: false,
+    };
+    d.update(write, times::now());
+    let done = News::Writes(writes::News::Written {
+        path: path.clone(),
+        result: Ok("mine\n".into()),
+    });
+    let outs = d.update(Msg::News(done), times::now());
+    let loads = outs.iter().filter(|o| {
+        matches!(
+            o,
+            Out::Do(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+        )
+    });
+    assert_eq!(loads.count(), 1, "the documents load again: {outs:?}");
+    assert!(
+        d.storage.writes_running().is_empty(),
+        "the writes took the news: {:?}",
+        d.storage.writes_running()
+    );
+}
+
 // WRITE-7 (S76-22): a load looks whether the files of failed writes are there, so that its answer
 // can name them as gone.
 #[test]
