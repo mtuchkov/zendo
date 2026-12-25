@@ -8,11 +8,12 @@ use crate::core::shared::renamed;
 use crate::core::shared::state::LastDoc;
 pub use crate::core::shared::tab_row::TabsView as View;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
 
 pub(in crate::core::docs) mod history;
+pub use crate::core::shared::tabs_io::{Cmd, News};
 use history::{History, Went};
 mod news;
+pub(in crate::core::docs) use news::for_session;
 pub(in crate::core::docs) mod saved;
 pub(in crate::core::docs) mod whose;
 
@@ -48,21 +49,6 @@ pub enum Msg {
     },
     /// What the runtime tells the tabs (COMP-6).
     News(News),
-}
-
-/// What the runtime tells the tabs of the agent sessions.
-#[derive(Clone, Debug, PartialEq)]
-pub enum News {
-    /// The facts of the disk of each of `files`, the answer to the question `ticket` of the tabs
-    /// of agent session `session`, and the files of the rules of git that they depend on, there or
-    /// not; a session with no tabs takes nothing (TABS-21, TABS-22).
-    Whose {
-        session: usize,
-        ticket: shared::Ticket,
-        files: whose::Files,
-        facts: Vec<whose::Facts>,
-        rules: Vec<PathBuf>,
-    },
 }
 
 /// A message of the tabs of one session.
@@ -117,16 +103,6 @@ pub enum Out {
     Ask {
         ask: Cmd,
         replaced: Option<shared::Ticket>,
-    },
-}
-
-/// A command of the tabs, which the runtime does (COMP-6).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Cmd {
-    /// Tell whose file each tab of `files` shows: the question `ticket` (TABS-21, TABS-22).
-    Whose {
-        ticket: shared::Ticket,
-        files: whose::Files,
     },
 }
 

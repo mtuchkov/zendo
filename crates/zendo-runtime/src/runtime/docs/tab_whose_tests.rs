@@ -1,5 +1,6 @@
 use super::{Facts, Nested, Path, PathBuf, facts, perform, rules};
 use crate::core::shared::tab_row;
+use crate::core::shared::tabs_io;
 use crate::core::{app, docs};
 use crate::runtime::platform::perform as runtime_perform;
 use std::fs as std_fs;
@@ -204,7 +205,7 @@ fn the_answer_returns_the_question() {
         ],
         ..Default::default()
     };
-    let docs::TabsNews::Whose {
+    let tabs_io::News::Whose {
         session,
         ticket: told,
         files: named,
@@ -349,7 +350,7 @@ fn an_answer_without_the_global_gitignore_does_not_list_it() {
         tabs: vec![("src/main.rs".into(), d.join("src/main.rs"))],
         ..Default::default()
     };
-    let docs::TabsNews::Whose { rules, .. } = perform(
+    let tabs_io::News::Whose { rules, .. } = perform(
         0,
         app::Latest::<()>::default().start().0,
         files.clone(),
@@ -381,7 +382,7 @@ fn perform_gives_the_question_of_the_tabs_to_the_look() {
     };
     let ask = app::Cmd::docs(docs::Cmd::Tabs {
         session: 1,
-        ask: docs::TabsCmd::Whose {
+        ask: tabs_io::Cmd::Whose {
             ticket,
             files: files.clone(),
         },
@@ -391,7 +392,7 @@ fn perform_gives_the_question_of_the_tabs_to_the_look() {
         ..Default::default()
     };
     let answers = runtime_perform::perform(ask, &context);
-    let whose = docs::TabsNews::Whose {
+    let whose = tabs_io::News::Whose {
         session: 1,
         ticket,
         files,
@@ -406,4 +407,4 @@ fn perform_gives_the_question_of_the_tabs_to_the_look() {
 }
 
 // ADR 0043, COMP-6: the question of the tabs answers with the news of the tabs only.
-const _: fn(usize, app::Ticket, tab_row::Files, bool) -> docs::TabsNews = perform;
+const _: fn(usize, app::Ticket, tab_row::Files, bool) -> tabs_io::News = perform;

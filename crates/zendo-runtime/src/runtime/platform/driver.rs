@@ -2,6 +2,7 @@
 //! are done at once, before the call returns. The tests use it: after a key, the state is what
 //! the user would see when each command ended.
 use crate::core::app::query;
+use crate::core::shared::backup_io;
 use crate::core::shared::find_io;
 use std::collections::{HashMap, VecDeque};
 use std::ops::Deref;
@@ -216,7 +217,7 @@ impl Driver {
                 )) | Cmd::Rekey {
                     ask: rekey::Cmd::Ask { .. },
                     ..
-                } | Cmd::Docs(docs::Cmd::Conflicts(docs::ConflictsCmd::Explain { .. }))
+                } | Cmd::Docs(docs::Cmd::Conflicts(backup_io::Cmd::Explain { .. }))
             ) {
                 let (sink, context) = (self.sink.clone(), self.context.clone());
                 thread::spawn(move || {

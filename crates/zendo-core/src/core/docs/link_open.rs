@@ -6,32 +6,11 @@
 //! which it asks the runtime to give to the program of the system. The root wraps its messages
 //! and commands (COMP-5, COMP-6), and gives beside each message where the user is now.
 pub use crate::core::shared::link_ask::{CodeLine, NoLink};
+pub use crate::core::shared::link_io::{Cmd, LinkAsk, News, Opening};
 use crate::core::shared::{Latest, Ticket};
 use crate::text::link_ref::{Found, Target, links_at};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
-
-/// The candidates of the links at a cursor, and where their targets are (LINK-7).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LinkAsk {
-    /// The candidates of each text of the cursor, in the order of the texts.
-    pub found: Vec<Vec<Found>>,
-    /// The folders of a relative path, in order.
-    pub dirs: Vec<PathBuf>,
-    pub notes: PathBuf,
-    /// The document of the text.
-    pub doc: Option<PathBuf>,
-}
-
-/// What a link opens, as the runtime found it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Opening {
-    /// A file, with the line of the link.
-    File(PathBuf, Option<u32>),
-    Url(String),
-    /// The target of a markdown or a note link that does not exist (LINK-11).
-    Missing(String),
-}
 
 /// Where the user is: the agent session and the document on the screen.
 pub type Here = (usize, Option<PathBuf>);
@@ -68,46 +47,6 @@ pub enum Msg {
     },
     /// An answer of the runtime.
     News(News),
-}
-
-/// An answer of the runtime to a command of the search of a link (COMP-6).
-#[derive(Clone, Debug)]
-pub enum News {
-    /// What the link opens; none where no target of it is there. `ticket` and `or` come back
-    /// from the command (LINK-3, TICKET-1).
-    Found {
-        ticket: Ticket,
-        or: NoLink,
-        opening: Option<Opening>,
-    },
-    /// The chars of the comments of the line of a search, from 0, end exclusive: none while the
-    /// highlight has no kinds of the line (LINK-5).
-    Comments {
-        ticket: Ticket,
-        spans: Vec<Range<usize>>,
-    },
-    /// The program of the system took `target`, or failed (LINK-4, LINK-12).
-    Opened {
-        target: String,
-        failure: Option<String>,
-    },
-}
-
-/// A command of the search of a link for the runtime.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Cmd {
-    /// Find the first candidate of a link whose target is there: a file, a note, a heading, a
-    /// web address (LINK-3, LINK-7). `ticket` and `or` go back with the answer.
-    Find {
-        ticket: Ticket,
-        or: NoLink,
-        ask: Box<LinkAsk>,
-    },
-    /// Tell the comments of the line of a code file, from the highlight that the runtime has
-    /// (LINK-5). `ticket` goes back with the answer.
-    Comments { ticket: Ticket, code: CodeLine },
-    /// Give a web address to the program of the system that opens it (LINK-4).
-    Open(String),
 }
 
 /// What the search of a link tells its parent.
@@ -153,7 +92,7 @@ impl LinkOpen {
                 });
                 // In a code file a note link counts only in a comment, which the highlight of its
                 // line tells; without it, in no place (LINK-5).
-                match code.filter(|_| !markdown && ask.has_note()) {
+                match code.filter(|_| !markdown && has_note(&ask)) {
                     Some(code) => {
                         let wait = Wait {
                             here,
@@ -162,7 +101,7 @@ impl LinkOpen {
                         self.start(wait, true, |ticket| Cmd::Comments { ticket, code })
                     }
                     None if markdown => self.find(here, or, ask, true),
-                    None => self.find(here, or, ask.notes_in(&[]), true),
+                    None => self.find(here, or, notes_in(ask, &[]), true),
                 }
             }
             Msg::News(News::Found {
@@ -194,7 +133,7 @@ impl LinkOpen {
             Some(Wait {
                 here: asked,
                 held: Some((or, ask)),
-            }) if asked == here => self.find(here, or, ask.notes_in(spans), false),
+            }) if asked == here => self.find(here, or, notes_in(ask, spans), false),
             _ => Vec::new(),
         }
     }
@@ -228,24 +167,22 @@ impl LinkOpen {
     }
 }
 
-impl LinkAsk {
-    /// Whether a candidate is a note link.
-    fn has_note(&self) -> bool {
-        self.found
-            .iter()
-            .flatten()
-            .any(|f| matches!(f.target, Target::Note(_)))
-    }
+/// Whether a candidate of `ask` is a note link.
+fn has_note(ask: &LinkAsk) -> bool {
+    ask.found
+        .iter()
+        .flatten()
+        .any(|f| matches!(f.target, Target::Note(_)))
+}
 
-    /// The ask with no note link but those in one of the comments `spans`, and with no text that
-    /// has no candidate left (LINK-5).
-    fn notes_in(mut self: Box<Self>, spans: &[Range<usize>]) -> Box<Self> {
-        let inside = |f: &Found| spans.iter().any(|s| s.start <= f.start && f.end <= s.end);
-        let counts = |f: &Found| !matches!(f.target, Target::Note(_)) || inside(f);
-        self.found.iter_mut().for_each(|found| found.retain(counts));
-        self.found.retain(|found| !found.is_empty());
-        self
-    }
+/// The ask with no note link but those in one of the comments `spans`, and with no text that has
+/// no candidate left (LINK-5).
+fn notes_in(mut ask: Box<LinkAsk>, spans: &[Range<usize>]) -> Box<LinkAsk> {
+    let inside = |f: &Found| spans.iter().any(|s| s.start <= f.start && f.end <= s.end);
+    let counts = |f: &Found| !matches!(f.target, Target::Note(_)) || inside(f);
+    ask.found.iter_mut().for_each(|found| found.retain(counts));
+    ask.found.retain(|found| !found.is_empty());
+    ask
 }
 
 /// The candidates of the link at the char of each text that has one, in the order of the texts.

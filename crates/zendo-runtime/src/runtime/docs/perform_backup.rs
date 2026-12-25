@@ -8,8 +8,8 @@ use crate::atomic;
 use crate::atomic::Locked;
 use crate::core::app;
 use crate::core::app::BaseHash;
-use crate::core::docs::{ConflictsCmd as Cmd, ConflictsNews as News};
 use crate::core::shared::backup::{Found, Side, Version, Versions};
+use crate::core::shared::backup_io::{Cmd, News};
 use crate::runtime::machine::perform_settings;
 use crate::runtime::platform::perform::Context;
 use std::io;
@@ -23,7 +23,7 @@ use std::io;
 /// use std::path::PathBuf;
 /// use zendo_core::core::docs;
 ///
-/// fn reconcile(path: PathBuf) -> docs::ConflictsNews {
+/// fn reconcile(path: PathBuf) -> backup_io::News {
 ///     docs::News::from(writes_io::News::Waits { path })
 /// }
 /// ```
@@ -40,9 +40,9 @@ use std::io;
 ///     docs::News::from(writes_io::News::Waits { path })
 /// }
 ///
-/// fn reconcile(path: PathBuf) -> docs::ConflictsNews {
+/// fn reconcile(path: PathBuf) -> backup_io::News {
 ///     let found = Found::None;
-///     docs::ConflictsNews::Found { path, found }
+///     backup_io::News::Found { path, found }
 /// }
 /// # let _ = (docs_group(PathBuf::new()), reconcile(PathBuf::new()));
 /// ```

@@ -3,6 +3,7 @@
 use crate::core::app::SafeCmd;
 use crate::core::app::query;
 use crate::core::app::testing;
+use crate::core::shared::backup_io;
 use crate::core::shared::library_io;
 use std::fs;
 use std::os::unix::fs::MetadataExt;
@@ -13,10 +14,10 @@ use super::{BaseHash, Draft, Path, Saved, Step, io, save, save_with};
 use crate::atomic::{backup_of, disk};
 use crate::core::app::{App, Cmd, Focus, Msg, PointerMsg, step};
 use crate::core::docs;
-use crate::core::docs::ConflictsCmd as BackupCmd;
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::shared::FileRequest;
 use crate::core::shared::backup::{Found, Side};
+use crate::core::shared::backup_io::Cmd as BackupCmd;
 use crate::core::shared::large_read::Scan;
 use crate::keys;
 use crate::keys::KeyEvent;
@@ -256,7 +257,7 @@ fn a_backup_that_waits_stops_the_save_without_its_text() {
         backup: Some(kept.hash),
     };
     match super::super::perform_backup::reconcile(&context, choose) {
-        docs::ConflictsNews::Found {
+        backup_io::News::Found {
             found: Found::Chosen(Side::Backup),
             ..
         } => {}

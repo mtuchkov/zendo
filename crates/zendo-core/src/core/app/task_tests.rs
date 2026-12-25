@@ -10,6 +10,7 @@ use crate::core::media::{self, attention};
 use crate::core::shared::disk::Source;
 use crate::core::shared::find_io;
 use crate::core::shared::library_io;
+use crate::core::shared::tabs_io;
 use crate::core::shared::work_io;
 use crate::core::{agent, app, docs};
 
@@ -43,7 +44,7 @@ fn a_cancel_names_the_field_and_the_ticket() {
     // The question of the tabs of session 2, which goes through the docs group (TABS-21).
     let tabs = Cmd::docs(docs::Cmd::Tabs {
         session: 2,
-        ask: docs::TabsCmd::Whose {
+        ask: tabs_io::Cmd::Whose {
             ticket,
             files: Default::default(),
         },

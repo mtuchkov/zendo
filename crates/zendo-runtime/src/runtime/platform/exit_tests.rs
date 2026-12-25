@@ -6,6 +6,7 @@ use crate::core::app::{App, Cmd, Config, Mode, Msg, fit, overlays, query, step};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg};
 use crate::core::screen::status;
 use crate::core::shared::backup;
+use crate::core::shared::backup_io;
 use crate::core::shared::library_io;
 use crate::core::shared::note::Note;
 use crate::core::shared::writes_io;
@@ -181,7 +182,7 @@ fn looked(path: PathBuf) -> Vec<Msg> {
     } else {
         Found::None
     };
-    vec![Msg::docs(docs::ConflictsNews::Found { path, found })]
+    vec![Msg::docs(backup_io::News::Found { path, found })]
 }
 
 /// The writes of documents whose path has `name` that the fake disk got.
@@ -214,7 +215,7 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
         }
         return Vec::new();
     }
-    if let Cmd::Docs(docs::Cmd::Conflicts(docs::ConflictsCmd::Look { path })) = command {
+    if let Cmd::Docs(docs::Cmd::Conflicts(backup_io::Cmd::Look { path })) = command {
         return looked(path);
     }
     let Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, body, .. })) = command else {
@@ -2178,7 +2179,7 @@ async fn a_failed_keep_of_each_stopped_text_keeps_the_words_of_the_quit() {
     let found = backup::Found::Failed("no room".into());
     drop(step::update(
         &mut app,
-        Msg::docs(docs::ConflictsNews::Found {
+        Msg::docs(backup_io::News::Found {
             path: PathBuf::from("/exit/p15-bk-2.md"),
             found,
         }),

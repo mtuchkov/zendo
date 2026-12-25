@@ -111,7 +111,7 @@ fn keep_words(chosen: bool) -> String {
         file: Version::Text("zendo\nother\n".into()),
         backup: Version::Text("zendo\nmine\n".into()),
     };
-    let found = docs::ConflictsNews::Found {
+    let found = docs::conflicts::News::Found {
         path,
         found: Found::Both(versions),
     };

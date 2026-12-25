@@ -12,9 +12,8 @@ use crate::text::git_ref;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-mod git;
 mod window;
-pub use git::{Answer, Cmd, Found};
+pub use crate::core::shared::base_git::{Answer, Cmd, Found};
 pub use window::{Stage, Window};
 
 /// The name of the view in the head of the tree, as a click finds it: the repository and the

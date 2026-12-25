@@ -1,7 +1,7 @@
 //! The command of the base window and the answer of git (FILES-91 to FILES-99): the local branches
 //! to choose from, whether a name names a commit, and the fetch of a branch that only `origin` has.
-//! Git runs away from the UI loop: `runtime::docs::tree_git_base` does a `Cmd` and gives its
-//! `Answer`.
+//! Git runs away from the UI loop: the runtime does a `Cmd` and gives its `Answer`. No model
+//! lives here.
 use crate::core::shared::Ticket;
 use std::path::PathBuf;
 

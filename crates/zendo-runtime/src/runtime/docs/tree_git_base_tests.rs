@@ -3,6 +3,7 @@ use super::super::tree_git_read::{file_at, file_in, read_at, read_head};
 use super::{Found, Path, branches, check, fetch};
 use crate::core::app;
 use crate::core::docs;
+use crate::core::shared::base_git;
 use crate::core::shared::tree::base::{AtBase, BaseSaid, Rev};
 use crate::core::shared::tree::worktree;
 use crate::runtime::platform::perform;
@@ -592,7 +593,7 @@ fn a_link_at_the_base_is_not_read() {
 // wraps it once into the message of the root.
 #[test]
 fn a_check_answers_the_base_window() {
-    use docs::{BaseAnswer as Answer, BaseCmd as Cmd};
+    use crate::core::shared::base_git::{Answer, Cmd};
     let d = repo("perform-check");
     let answer = super::perform(Cmd::Check {
         root: d.clone(),
@@ -623,4 +624,4 @@ fn a_check_answers_the_base_window() {
 }
 
 // ADR 0043, COMP-6: a command of the base window answers with the answer of the window only.
-const _: fn(docs::BaseCmd) -> docs::BaseAnswer = super::perform;
+const _: fn(base_git::Cmd) -> base_git::Answer = super::perform;

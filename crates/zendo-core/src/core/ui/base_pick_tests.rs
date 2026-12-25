@@ -1,6 +1,7 @@
 //! The lines of the base window (FILES-92, FILES-95).
 use super::{INNER, ROWS, body};
-use crate::core::docs::{BaseAnswer, BaseCmd, Cmd, Docs, FieldMsg, Msg, Out};
+use crate::core::docs::{Cmd, Docs, FieldMsg, Msg, Out};
+use crate::core::shared::base_git::{Answer as BaseAnswer, Cmd as BaseCmd};
 use crate::core::shared::base_window::BaseView;
 use crate::core::times;
 use crate::keys::ListAct;

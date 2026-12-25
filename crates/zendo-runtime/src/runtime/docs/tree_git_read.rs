@@ -1,7 +1,7 @@
 //! The texts of the bases of the delta: at a branch, at the merge base of the worktree, or at git
 //! HEAD, with what the base was or why it was not read (WORK-6, WORK-14 to WORK-17).
 use super::tree_git_base::{LIMIT, asks, check};
-use crate::core::docs::BaseFound as Found;
+use crate::core::shared::base_git::Found;
 use crate::core::shared::tree::base::{AtBase, BaseSaid, Rev};
 use crate::repo;
 use crate::runtime::platform::tree_git_submodule::GITLINK;

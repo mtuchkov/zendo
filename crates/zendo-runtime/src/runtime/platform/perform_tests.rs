@@ -2,7 +2,9 @@
 use crate::core::app::SafeCmd;
 use crate::core::app::query;
 use crate::core::shared::backup;
+use crate::core::shared::backup_io;
 use crate::core::shared::library_io;
+use crate::core::shared::link_io;
 use crate::core::shared::work_io;
 use crate::core::shared::writes_io;
 use std::path::{Path, PathBuf};
@@ -586,12 +588,12 @@ fn write_after_a_failed_restore_is_refused() {
         ),
         "{answer:?}"
     );
-    let look = docs::ConflictsCmd::Look { path: path.clone() };
+    let look = backup_io::Cmd::Look { path: path.clone() };
     let looked = reconcile(&context(&dir), look);
     assert!(
         matches!(
             &looked,
-            docs::ConflictsNews::Found {
+            backup_io::News::Found {
                 found: backup::Found::Both(_),
                 ..
             }
@@ -1644,7 +1646,7 @@ fn a_copy_that_a_tool_takes_tells_nothing() {
 // link, with no wrap of the root; the opener of the test takes the address.
 #[test]
 fn an_open_of_a_link_answers_the_search_of_the_link() {
-    use crate::core::docs::{LinkCmd as LinkOpenCmd, LinkNews as News};
+    use crate::core::shared::link_io::{Cmd as LinkOpenCmd, News};
     let context = Context {
         opener: |_| Ok(()),
         ..Context::default()
@@ -1733,7 +1735,7 @@ const _: fn(&Context, work_io::Cmd) -> work_io::News = super::view::work;
 const _: fn(agent::Cmd, &Context) -> Vec<agent::Msg> = super::agent_group;
 const _: fn(&Path, BgCmd) -> Vec<BgMsg> = super::background;
 const _: fn(&Path, LogCmd) -> Option<LogMsg> = super::logged;
-const _: fn(docs::LinkCmd, &Context) -> docs::LinkNews = link_open;
+const _: fn(link_io::Cmd, &Context) -> link_io::News = link_open;
 
 // FONT-34, ADR 0043, COMP-6: a look at the fonts answers the font list with no wrap, and the
 // dispatch of `perform` wraps the answer once into the message of the root. The look runs where

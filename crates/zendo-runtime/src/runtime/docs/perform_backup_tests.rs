@@ -1,13 +1,13 @@
 //! The commands of a backup that waits, on real files, each test in a folder of its own.
-use crate::core::docs;
+use crate::core::shared::backup_io;
 use crate::core::shared::writes_io;
 use std::path::{Path, PathBuf};
 
 use crate::atomic;
 use crate::core::app;
 use crate::core::app::{BaseHash, Cmd, Msg};
-use crate::core::docs::ConflictsCmd as BackupCmd;
 use crate::core::shared::backup::{Found, Side, Version, Versions};
+use crate::core::shared::backup_io::Cmd as BackupCmd;
 use crate::runtime::docs::perform_files::write_note;
 use crate::runtime::platform::perform::{Context, perform};
 use std::fs;
@@ -36,7 +36,7 @@ fn found(context: &Context, r: BackupCmd) -> Found {
         .cloned()
         .expect("a command of a backup names its file");
     match super::reconcile(context, r) {
-        docs::ConflictsNews::Found { path: told, found } if told == path => found,
+        backup_io::News::Found { path: told, found } if told == path => found,
         other => panic!("not the answer of a backup: {other:?}"),
     }
 }
@@ -399,4 +399,4 @@ fn a_small_file_reaches_the_core_with_its_text() {
 }
 
 // ADR 0043, COMP-6: the commands of the backups answer with the news of the backups only.
-const _: fn(&Context, docs::ConflictsCmd) -> docs::ConflictsNews = super::reconcile;
+const _: fn(&Context, backup_io::Cmd) -> backup_io::News = super::reconcile;

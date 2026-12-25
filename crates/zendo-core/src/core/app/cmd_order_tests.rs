@@ -54,7 +54,7 @@ fn a_write_of_the_keys_is_in_order_and_a_question_is_not() {
 #[test]
 fn a_command_of_a_backup_is_in_order_and_its_question_to_the_light_model_is_not() {
     use crate::core::docs;
-    use crate::core::docs::ConflictsCmd as BackupCmd;
+    use crate::core::shared::backup_io::Cmd as BackupCmd;
     let look = docs::Cmd::Conflicts(BackupCmd::Look {
         path: "/r/a.md".into(),
     });
@@ -165,8 +165,9 @@ fn a_set_of_a_font_is_in_order_and_a_look_is_not() {
 // address goes to the program of the system beside them.
 #[test]
 fn a_search_of_a_link_is_in_order_and_an_open_is_not() {
-    use crate::core::docs::{self, LinkAsk, LinkCmd};
+    use crate::core::docs;
     use crate::core::shared::link_ask::NoLink;
+    use crate::core::shared::link_io::{Cmd as LinkCmd, LinkAsk};
     let ask = Box::new(LinkAsk {
         found: Vec::new(),
         dirs: Vec::new(),

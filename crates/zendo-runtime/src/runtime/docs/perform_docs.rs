@@ -6,6 +6,7 @@ use crate::core::docs;
 use crate::core::shared::editor_io;
 use crate::core::shared::find_io;
 use crate::core::shared::library_io;
+use crate::core::shared::tabs_io;
 use crate::core::shared::tree_io;
 use crate::docs::tree as docs_tree;
 use crate::docs::{disk as docs_disk, notes};
@@ -27,7 +28,7 @@ pub(in crate::runtime) fn docs_group(command: docs::Cmd, context: &Context) -> V
         docs::Cmd::Conflicts(r) => vec![super::perform_backup::reconcile(context, r).into()],
         docs::Cmd::Tabs {
             session,
-            ask: docs::TabsCmd::Whose { ticket, files },
+            ask: tabs_io::Cmd::Whose { ticket, files },
         } => vec![super::tab_whose::perform(session, ticket, files, context.global_ignore).into()],
         docs::Cmd::Writes(write) => files::write_note(context, write)
             .into_iter()

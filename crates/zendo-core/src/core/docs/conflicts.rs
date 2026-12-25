@@ -6,47 +6,12 @@
 //! A component of the docs group (COMP-1): its commands go up in its `Out`, the answers of the
 //! runtime come down in its `Msg` (COMP-6), and its view gives what the question shows (VIEW-1).
 use crate::core::shared::BaseHash;
-use crate::core::shared::agent::api::Api;
 use crate::core::shared::disk::Stamp;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 pub use crate::core::shared::backup::{Found, Side, Version, Versions};
-
-/// A command of a backup. It goes into the queue of the path of its file (WRITE-1); the question
-/// to the light model has no file and goes on its own.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Cmd {
-    /// Read the file and its backup (WRITE-23).
-    Look { path: PathBuf },
-    /// Keep `text` in a new backup beside the file (WRITE-19).
-    Keep { path: PathBuf, text: String },
-    /// The choice of the user, while the two files have the hashes that the question showed
-    /// (WRITE-29).
-    Choose {
-        path: PathBuf,
-        keep: Side,
-        file: Option<BaseHash>,
-        backup: Option<BaseHash>,
-    },
-    /// Ask the light model `api` `prompt`, the question with `ticket` about the lost changes; its
-    /// answer comes back in `News::Explained` (WRITE-20, TICKET-1).
-    Explain {
-        api: Api,
-        ticket: u64,
-        prompt: String,
-    },
-}
-
-impl Cmd {
-    /// The file of the command; none for the question to the light model.
-    pub fn path(&self) -> Option<&PathBuf> {
-        match self {
-            Cmd::Look { path } | Cmd::Keep { path, .. } | Cmd::Choose { path, .. } => Some(path),
-            Cmd::Explain { .. } => None,
-        }
-    }
-}
+pub use crate::core::shared::backup_io::{Cmd, News};
 
 /// A file whose backup waits.
 #[derive(Debug, Default)]
@@ -135,19 +100,6 @@ pub enum Msg {
     /// The light model that asks for the explanations changed, as the root knows it (WRITE-20,
     /// NAMES-21).
     Light(Light),
-}
-
-/// What the runtime tells the backups: the answer of a command of theirs, which the root gives on
-/// through the docs group (COMP-6).
-#[derive(Debug)]
-pub enum News {
-    /// What the runtime found at the file `path` and its backup, or did with them (WRITE-23).
-    Found { path: PathBuf, found: Found },
-    /// The answer of the model to the question with `ticket`, or why there is none (TICKET-1).
-    Explained {
-        ticket: u64,
-        answer: Result<String, String>,
-    },
 }
 
 /// What the backups tell their parent.

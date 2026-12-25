@@ -1,5 +1,6 @@
 //! The queues of the writer with a fake disk that holds a write as long as the test says.
 use crate::core::app::testing;
+use crate::core::shared::backup_io;
 use crate::core::shared::library_io;
 use crate::core::shared::note::Note;
 use crate::core::shared::writes_io;
@@ -359,7 +360,7 @@ fn a_command_of_a_backup_waits_in_the_queue_of_its_path() {
     let path = Path::new("/r/a.md");
     writer.push(write(path, "held one", None));
     disk.started(1);
-    writer.push(Cmd::docs(docs::ConflictsCmd::Look { path: path.into() }));
+    writer.push(Cmd::docs(backup_io::Cmd::Look { path: path.into() }));
     writer.push(write(path, "two", Some("held one")));
     writer.push(write(path, "three", Some("two")));
     assert_eq!(
@@ -392,7 +393,7 @@ fn a_command_of_a_backup_goes_behind_a_write_that_waits() {
     writer.push(write(path, "held one", None));
     disk.started(1);
     writer.push(write(path, "two", Some("held one")));
-    writer.push(Cmd::docs(docs::ConflictsCmd::Look { path: path.into() }));
+    writer.push(Cmd::docs(backup_io::Cmd::Look { path: path.into() }));
     writer.push(write(path, "three", Some("two")));
     disk.let_go();
     assert!(writer.settle(Some(Instant::now() + LONG)));

@@ -7,6 +7,7 @@ use crate::core::app::{Task, docs_calls, new, note_tabs, version};
 use crate::core::docs::SessionMsg;
 use crate::core::shared::settings::Settings;
 use crate::core::shared::tab_row;
+use crate::core::shared::tabs_io;
 use crate::core::times;
 use crate::core::{app, docs};
 use std::path::Path;
@@ -77,7 +78,7 @@ fn replaced_tabs_cancel_their_question() {
         .into_iter()
         .find_map(|o| {
             if let docs::Out::Do(docs::Cmd::Tabs {
-                ask: docs::TabsCmd::Whose { ticket, .. },
+                ask: tabs_io::Cmd::Whose { ticket, .. },
                 ..
             }) = o
             {
@@ -118,7 +119,7 @@ fn a_new_question_of_the_colors_cancels_the_old_one_first() {
     let asked = |cmds: &[Cmd]| {
         cmds.iter().find_map(|c| {
             if let Cmd::Docs(docs::Cmd::Tabs {
-                ask: docs::TabsCmd::Whose { ticket, .. },
+                ask: tabs_io::Cmd::Whose { ticket, .. },
                 ..
             }) = c
             {

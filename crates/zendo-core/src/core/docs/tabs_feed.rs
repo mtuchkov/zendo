@@ -48,7 +48,7 @@ fn route(sessions: &mut BTreeMap<usize, Tabs>, msg: tabs::Msg) -> Vec<(usize, ta
             Vec::new()
         }
         tabs::Msg::News(news) => {
-            let (session, msg) = news.for_session();
+            let (session, msg) = tabs::for_session(news);
             sessions
                 .get_mut(&session)
                 .map(|tabs| (session, tabs.update(msg)))
