@@ -321,3 +321,7 @@ fn event_key(e: &Event) -> Option<String> {
 #[cfg(test)]
 #[path = "event_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "view_events_tests.rs"]
+mod view_tests;

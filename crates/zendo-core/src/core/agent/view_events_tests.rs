@@ -2,8 +2,8 @@
 //! before the thread takes an event, the view keeps the places of its cursor and hears of a
 //! replay (VIEW-4, PANES-51, PANES-66).
 use super::super::{Agent, Msg};
-use crate::core::agent::conversation::transcript::Msg as TranscriptMsg;
 use crate::core::agent::support;
+use crate::core::shared::agent::Event;
 use crate::core::shared::{At, Item};
 use crate::core::times;
 
@@ -41,12 +41,12 @@ fn a_replay_through_the_group_shows_the_end_at_the_next_fit() {
     let at = times::now();
     let mut g = shown(at);
     for i in 0..40 {
-        let replay = TranscriptMsg::Replay {
+        let replay = Event::Replay {
             key: KEY.into(),
             user: i % 2 == 0,
             text: format!("earlier {i}"),
         };
-        g.update(support::to_thread(replay), at);
+        g.update(Msg::from(replay), at);
     }
     fit(&mut g, at);
     let (rows, start) = g.chat_window(H, false);
@@ -72,12 +72,12 @@ fn the_cursor_keeps_its_text_through_an_event_routed_by_the_group() {
     }
     let before = cursor_text(&g);
     assert!(before.contains("answer"), "the cursor is on a row of text");
-    let resumed = TranscriptMsg::Session {
+    let resumed = Event::Session {
         key: KEY.into(),
         id: "earlier".into(),
         resumed: true,
     };
-    g.update(support::to_thread(resumed), at);
+    g.update(Msg::from(resumed), at);
     fit(&mut g, at);
     assert_eq!(cursor_text(&g), before);
 }
