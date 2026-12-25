@@ -42,8 +42,6 @@ pub use event::Heard;
 // The answers of the runtime, one type for each kind of effect (ADR 0043).
 pub use answers::{LightModel, LogLines, NotSent, RecapRead, Scan, Stop};
 pub use chat_answers::{ChipOpened, FilesDropped, FilesListed};
-// The prompt with which Claude Code goes on after a stop (`Out::StartCli`, HANDOFF-5).
-pub use conversation::CONTINUE;
 pub use out::Out;
 pub use settle::Settle;
 pub use start::Start;

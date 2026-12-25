@@ -2062,6 +2062,7 @@ digraph app {
   }
   subgraph "cluster_core::shared::agent::held" {
     label="core::shared::agent::held";
+    "core::shared::agent::held::fn" [label="fn", shape=note];
     "core::shared::agent::held::Held" [label="Held"];
   }
   subgraph "cluster_core::shared::agent::keys" {
@@ -7274,7 +7275,6 @@ digraph app {
   "core::app::events::fn" -> "core::shared::agent::Event" [label="uses"];
   "core::app::events::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::events::fn" -> "core::shared::Item" [label="uses"];
-  "core::app::events::said::fn" -> "core::agent::conversation::hold::fn" [label="uses"];
   "core::app::events::said::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::events::said::fn" -> "core::agent::out::Out" [label="uses"];
   "core::app::events::said::fn" -> "core::app::app_config::Config" [label="reads"];
@@ -7309,6 +7309,7 @@ digraph app {
   "core::app::events::said::fn" -> "core::app::work::recap::fn" [label="uses"];
   "core::app::events::said::fn" -> "core::app::work::review::fn" [label="uses"];
   "core::app::events::said::fn" -> "core::app::work::title::fn" [label="uses"];
+  "core::app::events::said::fn" -> "core::shared::agent::held::fn" [label="uses"];
   "core::app::events::said::fn" -> "core::shared::agent::work_out::JobsOut" [label="uses"];
   "core::app::events::said::fn" -> "core::shared::agent::Cmd" [label="uses"];
   "core::app::events::said::fn" -> "core::shared::profile::Names" [label="reads"];

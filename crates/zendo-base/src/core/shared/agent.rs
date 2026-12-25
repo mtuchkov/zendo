@@ -22,7 +22,7 @@ pub use after::AfterFacts;
 pub use attach::{Attachment, image_mime};
 pub use chat_files::{ChatAsk, ChatRead};
 pub use forks::{FORK_ASK, ForkCmd, ForkEdit, ForkPermission, ForkTold};
-pub use held::Held;
+pub use held::{CONTINUE, Held};
 pub use keys::{
     CHAT_KEY, NEW_KEY, fork_id, fork_key, is_side, is_tab, key_of_id, session_key, session_of,
     side_key, strip_fork, strip_side,

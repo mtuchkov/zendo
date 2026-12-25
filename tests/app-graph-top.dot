@@ -201,7 +201,6 @@ digraph app_top {
   "core/root" -> "core/editor" [label="99"];
   "core/root" -> "core/find" [label="12"];
   "core/root" -> "core/help" [label="6"];
-  "core/root" -> "core/hold" [label="1"];
   "core/root" -> "core/key_seq" [label="6"];
   "core/root" -> "core/large" [label="2"];
   "core/root" -> "core/library" [label="48"];
@@ -211,7 +210,7 @@ digraph app_top {
   "core/root" -> "core/media" [label="17"];
   "core/root" -> "core/pointer" [label="21"];
   "core/root" -> "core/rekey" [label="21"];
-  "core/root" -> "core/shared" [label="558"];
+  "core/root" -> "core/shared" [label="559"];
   "core/root" -> "core/side" [label="9"];
   "core/root" -> "core/status" [label="12"];
   "core/root" -> "core/syntax_ask" [label="8"];

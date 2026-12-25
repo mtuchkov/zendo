@@ -18,10 +18,8 @@ pub(in crate::core::agent) mod transcript;
 mod view_msgs;
 
 pub use out::Out;
-// What the agent group builds of a chat input, and the prompt after a stop of the session view
-// that waits, which the group gives on (COMP-5, HANDOFF-5).
+// What the agent group builds of a chat input (COMP-5).
 pub use chat_input::{ComposerMsg, EditMsg};
-pub use hold::CONTINUE;
 // The threads and the rows of the chat view, which the agent group reads and gives on: the root
 // reads the threads, and the view draws the rows (VIEW-1, MODEL-7, step S6).
 pub(in crate::core::agent) use transcript::lay::Known;
