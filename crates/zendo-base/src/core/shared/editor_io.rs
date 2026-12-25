@@ -1,10 +1,13 @@
 //! The plain data of the commands of the editor and of the news that the runtime answers
 //! (BUDGET-1, DOC-19 to DOC-24, COMP-6): the room for the text of a save, and the answer of a
-//! source of annotations. The runtime does the work; the editor decides. No model lives here.
+//! source of annotations, and the asks for the highlight of the code that an editor shows. The
+//! runtime does the work; the editor decides. No model lives here.
 use crate::core::shared::Ticket;
+use crate::text::decor::Ask;
 use crate::text::markdown::{Annotation, Mark};
-use std::ops::Range;
+use std::ops::{Deref, Range};
 use std::path::PathBuf;
+use std::vec;
 
 /// The answer of a source of annotations: of the document `path`, to the ask `ticket`, for the text
 /// of the version `version` (DOC-24).
@@ -73,4 +76,26 @@ pub struct Change {
     /// Write mode: the source line of the cursor, and whether it shows as source; the model renders
     /// its block live (DOC-7). None in read mode.
     pub live: Option<(usize, bool)>,
+}
+
+/// The asks for the highlight of the code of the window of an editor (DOC-3, ASYNC-4), which the
+/// root sends with the asks of the other views of a frame.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CodeAsks(pub Vec<Ask>);
+
+impl Deref for CodeAsks {
+    type Target = [Ask];
+
+    fn deref(&self) -> &[Ask] {
+        &self.0
+    }
+}
+
+impl IntoIterator for CodeAsks {
+    type Item = Ask;
+    type IntoIter = vec::IntoIter<Ask>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.into_iter()
+    }
 }

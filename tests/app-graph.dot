@@ -2105,6 +2105,7 @@ digraph app {
     "core::shared::editor_io::Comments" [label="Comments"];
     "core::shared::editor_io::Body" [label="Body"];
     "core::shared::editor_io::Change" [label="Change"];
+    "core::shared::editor_io::CodeAsks" [label="CodeAsks"];
   }
   subgraph "cluster_core::shared::field_msg" {
     label="core::shared::field_msg";
@@ -9996,6 +9997,7 @@ digraph app {
   "core::docs::Docs" -> "core::shared::doc_facts::Save" [label="uses"];
   "core::docs::Docs" -> "core::shared::doc_facts::CodeRun" [label="uses"];
   "core::docs::Docs" -> "core::shared::edit_mode::Say" [label="uses"];
+  "core::docs::Docs" -> "core::shared::editor_io::CodeAsks" [label="uses"];
   "core::docs::Docs" -> "core::shared::file_op::FileOp" [label="uses"];
   "core::docs::Docs" -> "core::shared::file_op::Follow" [label="uses"];
   "core::docs::Docs" -> "core::shared::large_draw::Draw" [label="uses"];
@@ -10018,7 +10020,6 @@ digraph app {
   "core::docs::Docs" -> "core::shared::At" [label="reads"];
   "core::docs::Docs" -> "core::shared::At" [label="uses"];
   "core::docs::Docs" -> "text::code::fn" [label="uses"];
-  "core::docs::Docs" -> "text::decor::Ask" [label="uses"];
   "core::docs::msg::Msg" -> "core::docs::editor::read::Msg" [label="has"];
   "core::docs::msg::Msg" -> "core::docs::editor::read::Msg" [label="uses"];
   "core::docs::msg::Msg" -> "core::docs::editor::Msg" [label="has"];
@@ -11247,6 +11248,8 @@ digraph app {
   "core::shared::editor_io::News" -> "core::shared::editor_io::Annotated" [label="has"];
   "core::shared::editor_io::Change" -> "core::shared::editor_io::Body" [label="has"];
   "core::shared::editor_io::Change" -> "text::markdown::Mark" [label="has"];
+  "core::shared::editor_io::CodeAsks" -> "text::decor::Ask" [label="has"];
+  "core::shared::editor_io::CodeAsks" -> "text::decor::Ask" [label="uses"];
   "core::shared::field_msg::FieldMsg" -> "keys::event::KeyEvent" [label="has"];
   "core::shared::file_prompt::FilePrompt" -> "text::field::Field" [label="has"];
   "core::shared::file_prompt::FilePrompt" -> "text::field::Field" [label="uses"];

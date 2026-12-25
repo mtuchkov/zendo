@@ -5,7 +5,7 @@
 use super::Docs;
 use crate::core::docs::editor::Pass;
 use crate::core::shared::doc_facts::{CodeRun, Save};
-use crate::text::decor::Ask;
+use crate::core::shared::editor_io::CodeAsks;
 use chrono::{DateTime, Local};
 use ratatui::layout::Rect;
 use std::path::{Path, PathBuf};
@@ -106,8 +106,8 @@ impl Docs {
 
     /// The asks for the highlight of the code of the window of the editor of the pass, a screen of
     /// `height` rows around it (DOC-3, ASYNC-4).
-    pub fn highlight_asks_in(&self, pass: Pass, height: usize) -> Vec<Ask> {
-        self.writer.highlight_asks_in(pass, height)
+    pub fn highlight_asks_in(&self, pass: Pass, height: usize) -> CodeAsks {
+        CodeAsks(self.writer.highlight_asks_in(pass, height))
     }
 
     /// The run of code of the line `line` of the code file `path` while the note pane holds it
