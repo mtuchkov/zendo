@@ -232,11 +232,6 @@ impl BackgroundWork {
         self.jobs.review_of(rel)
     }
 
-    /// The automatic recaps are on (WORK-18, WORK-19).
-    pub(in crate::core::agent) fn auto_recaps(&self) -> bool {
-        self.jobs.auto_recaps()
-    }
-
     /// A closed float waits for its title, or a question for one waits (FLOAT-19).
     pub(in crate::core::agent) fn titles_wait(&self) -> bool {
         self.titles.waits()

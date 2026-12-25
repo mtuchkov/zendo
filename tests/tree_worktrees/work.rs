@@ -181,7 +181,7 @@ async fn recaps_on_request_and_when_idle() {
     for _ in 0..10 {
         a.tick();
     }
-    assert!(query::agent(&a).has_no_job());
+    assert!(query::agent(&a).takes_worktree_recap());
     assert_eq!(query::state(&a).files[REL].recap.as_ref().unwrap().at, at);
 }
 
@@ -200,7 +200,7 @@ async fn no_auto_recap_while_the_user_is_active() {
     for _ in 0..10 {
         a.tick();
     }
-    assert!(query::agent(&a).has_no_job());
+    assert!(query::agent(&a).takes_worktree_recap());
 }
 
 // WORK-18, WORK-2, WORK-9: with `auto_recap = false` in the settings, a file that the user worked
@@ -233,7 +233,7 @@ async fn auto_recap_off_keeps_the_recap_on_request() {
     for _ in 0..10 {
         a.tick();
     }
-    assert!(query::agent(&a).has_no_job());
+    assert!(query::agent(&a).takes_worktree_recap());
     assert!(
         query::state(&a)
             .files

@@ -282,11 +282,6 @@ impl Jobs {
         self.reviews.shown().as_ref().filter(|r| r.rel == rel)
     }
 
-    /// The automatic recaps are on (WORK-18, WORK-19).
-    pub fn auto_recaps(&self) -> bool {
-        self.recaps.auto_on()
-    }
-
     /// Whether the markdown text `text` lacks a title, or front matter but in a note (`note`)
     /// (NOTE-22, NOTE-23).
     pub fn lacks_meta(text: &str, note: bool) -> bool {

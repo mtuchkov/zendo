@@ -175,11 +175,6 @@ impl Recaps {
         read || self.queue.iter().any(|r| r == rel)
     }
 
-    /// The automatic recaps are on (WORK-18, WORK-19).
-    pub fn auto_on(&self) -> bool {
-        !self.auto_off
-    }
-
     /// The time at which an automatic recap can start: the user is idle long enough, the rest
     /// after "no file" is over, and the hour has room. None while they are off (WORK-18).
     pub fn auto_at(&self, now: Instant) -> Option<Instant> {

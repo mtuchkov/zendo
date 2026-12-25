@@ -28,7 +28,7 @@ fn up() -> Agent {
 #[test]
 fn the_group_tells_the_review_that_it_reads_and_shows() {
     let mut g = up();
-    assert!(!g.reads_for_review("a.md") && g.has_no_job());
+    assert!(!g.reads_for_review("a.md") && g.takes_job());
     g.update(Msg::review_ask("a.md".into()), times::now());
     assert!(g.reads_for_review("a.md"), "the review waits");
     assert!(!g.reads_for_review("b.md"));
@@ -38,7 +38,7 @@ fn the_group_tells_the_review_that_it_reads_and_shows() {
         times::now(),
     );
     assert!(g.reads_for_review("a.md"), "its job runs");
-    assert!(!g.has_no_job());
+    assert!(!g.takes_job(), "the job holds the agent");
     let answer = "SUMMARY: short.\nLINE 2: why".to_string();
     g.update(Msg::review_done("a.md".into(), answer, None), times::now());
     let review = g.review_of("a.md").expect("the review shows");
@@ -48,13 +48,15 @@ fn the_group_tells_the_review_that_it_reads_and_shows() {
     assert!(g.review_of("a.md").is_none(), "another file opened");
 }
 
-// WORK-18, WORK-19: the automatic recaps are on until the root turns them off.
+// WORK-18, WORK-19, WORK-2: the idle agent has a time for an automatic recap until the root turns
+// the automatic recaps off.
 #[test]
 fn the_automatic_recaps_are_on_until_they_are_turned_off() {
-    let mut g = Agent::default();
-    assert!(g.auto_recaps());
+    let mut g = up();
+    let now = times::now().instant;
+    assert!(g.recap_at(now).is_some(), "on by default");
     g.update(Msg::recap_auto_off(), times::now());
-    assert!(!g.auto_recaps());
+    assert_eq!(g.recap_at(now), None);
 }
 
 // WORK-13, WORK-9: the agent reads a file for its review only in a review: a recap of the same

@@ -68,7 +68,12 @@ fn a_name_that_no_light_model_takes_goes_to_a_throwaway_session() {
         Some(("(recap) name 1", "name it")),
         "{outs:?}"
     );
-    assert!(!g.has_no_job(), "the job of the name runs");
+    let outs = end_turn(&mut g, "(recap) name 1");
+    let answered = |o: &Out| matches!(o, Out::Jobs(jobs::Out::NameAnswered { n: 0, .. }));
+    assert!(
+        outs.iter().any(answered),
+        "the job of the name ran: {outs:?}"
+    );
 }
 
 // NAMES-2, NAMES-17, COMP-7: the group asks for the name of a session with the messages of its
@@ -137,7 +142,9 @@ fn a_question_that_the_light_model_takes_starts_no_job() {
         ),
         "{outs:?}"
     );
-    assert!(g.asks_light_model() && g.has_no_job());
+    assert!(g.asks_light_model());
+    let outs = end_turn(&mut g, "(recap) name 1");
+    assert!(outs.is_empty(), "no job of the name: {outs:?}");
 }
 
 // NAMES-1, NAMES-16, COMP-3 (#314): the turn of the throwaway session of a name ends: the group
@@ -161,7 +168,8 @@ fn the_answer_of_a_throwaway_name_goes_up_as_the_answer_of_its_job() {
             if id == "c" && answer == "fox")
     });
     assert!(named, "{outs:?}");
-    assert!(g.has_no_job());
+    let again = end_turn(&mut g, "(recap) name 1");
+    assert!(again.is_empty(), "the job went: {again:?}");
 }
 
 /// The group of `running()` whose agent told that it takes images, or not.

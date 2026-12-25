@@ -64,7 +64,7 @@ fn an_old_or_busy_recap_diff_starts_no_recap() {
         recap_check(&app).is_some(),
         "an answer for the old base: the check waits as it is"
     );
-    assert!(app.agent.has_no_job(), "no recap");
+    assert!(!app.agent.writes_recap_of(".worktrees/1"), "no recap");
     assert!(
         !app.agent.agent_ready(),
         "the agent of the test app is not ready"
