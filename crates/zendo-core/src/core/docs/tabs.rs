@@ -6,6 +6,7 @@
 use crate::core::shared;
 use crate::core::shared::renamed;
 use crate::core::shared::state::LastDoc;
+pub use crate::core::shared::tab_row::TabsView as View;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
@@ -127,13 +128,6 @@ pub enum Cmd {
         ticket: shared::Ticket,
         files: whose::Files,
     },
-}
-
-/// What the tab row draws of the tabs: the path of each tab, and the active one (TABS-5, TABS-12).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct View {
-    pub paths: Vec<String>,
-    pub active: usize,
 }
 
 impl Tabs {

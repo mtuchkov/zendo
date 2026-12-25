@@ -69,29 +69,21 @@ pub use msg::{Msg, News};
 // (PILLAR-4).
 pub use base_pick::{Answer as BaseAnswer, Cmd as BaseCmd, Found as BaseFound};
 pub use conflicts::{
-    Cmd as ConflictsCmd, Light as ConflictsLight, News as ConflictsNews, Row as ConflictsRow,
-    window as conflicts_window,
+    Cmd as ConflictsCmd, Light as ConflictsLight, News as ConflictsNews, window as conflicts_window,
 };
 pub use editor::{
     Annotated, Annotation, Cmd as EditorCmd, Comments, DocumentBody, DocumentChange, Float,
     Geometry, Msg as EditorMsg, News as EditorNews, Out as EditorOut, shown_to_source_in,
 };
-pub use find::{
-    Cmd as FindCmd, FindMode, FromCode, News as FindNews, Out as FindOut, Row as FindRow, WorkerCmd,
-};
+pub use find::{Cmd as FindCmd, FindMode, FromCode, News as FindNews, Out as FindOut, WorkerCmd};
 pub use large::{Large, LargeDocs, Msg as LargeMsg, Out as LargeOut, View as LargeView};
-pub use library::prompt::FilePrompt;
 pub use library::{
     Cmd as LibraryCmd, Library, Msg as LibraryMsg, News as LibraryNews, Out as LibraryOut, TreeAct,
 };
 pub use link_open::{Cmd as LinkCmd, LinkAsk, News as LinkNews, Opening};
 pub use logs::Msg as LogsMsg;
-pub use tabs::whose::{
-    Facts as WhoseFacts, Files as WhoseFiles, Msg as WhoseMsg, Nested as WhoseNested, Whose,
-};
-pub use tabs::{
-    Cmd as TabsCmd, News as TabsNews, Out as TabsOut, SessionMsg, Tabs, View as TabsView,
-};
+pub use tabs::whose::Msg as WhoseMsg;
+pub use tabs::{Cmd as TabsCmd, News as TabsNews, Out as TabsOut, SessionMsg, Tabs};
 pub use tree::{
     Change as TreeChange, Cmd as TreeCmd, FileTree, Msg as TreeMsg, News as TreeNews,
     Out as TreeOut, View as TreeView,

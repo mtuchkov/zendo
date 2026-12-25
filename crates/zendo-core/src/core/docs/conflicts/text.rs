@@ -1,6 +1,7 @@
 //! The words of the question of a backup that waits, and the changes of the backup that the file
 //! loses (WRITE-20).
 use super::{Version, Waiting};
+pub use crate::core::shared::backup::LostRow as Row;
 use std::path::Path;
 
 /// The words of the question of the backup of `name`.
@@ -93,15 +94,6 @@ pub(super) fn lost(file: &str, backup: &str) -> Vec<Lost> {
             file: texts(&f[old]),
         })
         .collect()
-}
-
-/// One row of the list of the changes: the line of a change, a line that is lost, a line of the
-/// file in its place.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Row {
-    At,
-    Lost,
-    File,
 }
 
 /// The rows of the list of the changes `lost`.

@@ -30,7 +30,7 @@ pub use msg::{FromCode, Msg, News, Out};
 #[cfg(test)]
 use query::default_ids;
 pub use symbols::Symbols;
-pub use view::{Row, View};
+pub use view::View;
 
 /// One row of the find panel.
 #[derive(Clone, Debug)]

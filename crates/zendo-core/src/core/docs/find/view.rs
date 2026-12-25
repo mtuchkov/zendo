@@ -3,6 +3,7 @@
 //! matches, the selection, the preview, and the Symbols tab, as plain data. The root draws only
 //! from it and decides nothing from it: each decision is a message of the panel (COMP-3).
 use super::{Find, FindMode};
+pub use crate::core::shared::find_row::{Match, Row};
 use crate::core::shared::find_rules;
 use crate::core::shared::lsp::client::Symbol;
 use crate::core::shared::note::Note;
@@ -46,25 +47,6 @@ pub struct View<'a> {
     pub walking: bool,
     /// The number of the query whose search runs (FIND-43).
     pub searching: Option<u64>,
-}
-
-/// A row of the list: the title of the file, its path with the match in it, when the user opened
-/// it, and the lines of its matches (FIND-2, FIND-68).
-#[derive(Clone, Debug)]
-pub struct Row<'a> {
-    pub title: &'a str,
-    pub path: &'a Path,
-    pub at: Option<chrono::DateTime<chrono::Local>>,
-    pub path_hits: &'a [(usize, usize)],
-    pub snippets: Vec<Match<'a>>,
-}
-
-/// A line with a match: its line in the file from 0, its text, and the byte ranges of the match.
-#[derive(Clone, Copy, Debug)]
-pub struct Match<'a> {
-    pub line: usize,
-    pub text: &'a str,
-    pub hits: &'a [(usize, usize)],
 }
 
 /// The preview: the file, the blocks of its body with the source line that they were rendered

@@ -6,6 +6,7 @@ use crate::core::app::new::tests;
 use crate::core::app::{Task, docs_calls, new, note_tabs, version};
 use crate::core::docs::SessionMsg;
 use crate::core::shared::settings::Settings;
+use crate::core::shared::tab_row;
 use crate::core::times;
 use crate::core::{app, docs};
 use std::path::Path;
@@ -62,7 +63,7 @@ fn replaced_tabs_cancel_their_question() {
         &mut cmds,
         tabs(SessionMsg::Open("a.md".into())),
     ));
-    let files = docs::WhoseFiles {
+    let files = tab_row::Files {
         checkout: PathBuf::from("/r"),
         tabs: vec![("a.md".into(), PathBuf::from("/r/a.md"))],
         ..Default::default()

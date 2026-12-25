@@ -1961,7 +1961,8 @@ fn the_file_of_a_question_follows_a_move() {
     // FILES-13, FILES-16 (B4B-310, B4B-313): the rename question of `f/a.md` with its name not
     // changed follows the rename of the file, name and all, so `enter` moves nothing; the move
     // question of `f/a.md` to the folder `f` follows the rename of `docs/notes`.
-    use crate::core::docs::{FilePrompt, TreeAct};
+    use crate::core::docs::TreeAct;
+    use crate::core::shared::file_prompt::FilePrompt;
     let rename = question_then_move(
         TreeAct::File(Some("docs/notes/f/a.md".into()), 'r'),
         (None, 0),

@@ -8,6 +8,7 @@ use crate::core::docs::{SessionMsg as TabsMsg, Tabs, TabsOut};
 use crate::core::shared::disk::Source;
 use crate::core::shared::state;
 use crate::core::shared::state::LastDoc;
+use crate::core::shared::tab_row::TabsView;
 use crate::keys;
 
 /// A change of the tabs of the note pane (docs/zendo/panes/tabs.md).
@@ -330,7 +331,7 @@ pub fn tab_outside(app: &App, path: &str) -> bool {
 /// The paths of the tabs of the active session and the active index; the active tab holds the
 /// document on the screen, also before the tick writes it (TABS-4).
 pub(in crate::core) fn tab_paths(app: &App, pass: Pass) -> (Vec<String>, usize) {
-    let docs::TabsView { mut paths, active } = tabs(app).map(Tabs::view).unwrap_or_default();
+    let TabsView { mut paths, active } = tabs(app).map(Tabs::view).unwrap_or_default();
     match (shown_tab(app, pass), paths.get_mut(active)) {
         (Some(live), Some(p)) => *p = live,
         (Some(live), None) => paths.push(live),

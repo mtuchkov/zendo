@@ -2,7 +2,7 @@
 //! parent does with it goes up as an `Out` (COMP-3).
 use super::msg::{Asked, Cmd};
 use super::peek::Msg as Peek;
-use super::{Library, Msg, Out};
+use super::{Library, Msg, Out, prompt};
 use crate::core::shared::{At, FileOp, Refusal};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -247,7 +247,7 @@ impl Library {
             }
             Msg::PromptMoved { old, new } => {
                 let prompt = self.prompt.iter_mut();
-                prompt.for_each(|prompt| prompt.moved(&old, &new));
+                prompt.for_each(|prompt| prompt::moved(prompt, &old, &new));
             }
             Msg::FollowAtLook => self.follow_at_look(),
             Msg::Session(n) => self.session = n,

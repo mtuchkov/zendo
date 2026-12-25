@@ -12,7 +12,7 @@ use super::{
 use crate::core::app::query;
 use crate::core::app::{conflict, info};
 use crate::core::docs;
-use crate::core::docs::ConflictsRow as Row;
+use crate::core::shared::backup::LostRow as Row;
 
 /// The widest the question gets.
 const WIDTH: u16 = 72;

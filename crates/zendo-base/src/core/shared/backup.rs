@@ -1,8 +1,18 @@
 //! The plain data of a file that has a backup `name~~` (WRITE-18 to WRITE-29): what each of the two
-//! files holds, the side that the user keeps, and what the runtime found at the file or did with it.
+//! files holds, the side that the user keeps, what the runtime found at the file or did with it,
+//! and the kind of a row of the list of the lost changes that the screen draws.
 //! The backups of the docs group decide; the runtime reads and changes the files. No model lives
 //! here.
 use crate::core::shared::BaseHash;
+
+/// One row of the list of the changes: the line of a change, a line that is lost, a line of the
+/// file in its place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LostRow {
+    At,
+    Lost,
+    File,
+}
 
 /// One of the two versions of a file that has a backup.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

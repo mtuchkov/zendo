@@ -23,7 +23,7 @@
 //! asks again, also while the tree does not show (TABS-22).
 use crate::core::app::Ticket;
 use crate::core::docs;
-use crate::core::docs::{WhoseFacts as Facts, WhoseFiles as Files, WhoseNested as Nested};
+use crate::core::shared::tab_row::{Facts, Files, Nested};
 use crate::text::paths::lexical;
 use ignore::gitignore;
 use std::collections::BTreeSet;
