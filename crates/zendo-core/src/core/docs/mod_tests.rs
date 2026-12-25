@@ -631,59 +631,83 @@ fn each_write_that_starts_is_counted() {
     assert_eq!(d.storage.sent_of(&path), 3, "each write is counted once");
 }
 
+/// The places in the code of the core, but its unit tests, that build the variant `kind` of the
+/// type `ty`, each file with its count: a tuple variant (`Out::Write(..)`) with `call`, else a
+/// variant with fields (`Cmd::LoadNotes { .. }`). A match on the variant builds nothing; the places
+/// in `vec!` count too.
+fn built(ty: &str, kind: &str, call: bool) -> Vec<(String, usize)> {
+    use syn::punctuated::Punctuated;
+    use syn::visit::{self, Visit};
+    struct Builds<'a>(&'a str, &'a str, bool, usize);
+    impl Builds<'_> {
+        fn names(&self, path: &syn::Path) -> bool {
+            let names: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
+            match names.as_slice() {
+                [.., ty, kind] => ty.ends_with(self.0) && kind == self.1,
+                _ => false,
+            }
+        }
+    }
+    impl<'ast> Visit<'ast> for Builds<'_> {
+        fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
+            if let syn::Expr::Path(p) = &*call.func {
+                self.3 += usize::from(self.2 && self.names(&p.path));
+            }
+            visit::visit_expr_call(self, call);
+        }
+        fn visit_expr_struct(&mut self, made: &'ast syn::ExprStruct) {
+            // `S { .. }` with no base is a pattern, as in `matches!`.
+            let pattern = made.dot2_token.is_some() && made.rest.is_none();
+            self.3 += usize::from(!self.2 && !pattern && self.names(&made.path));
+            visit::visit_expr_struct(self, made);
+        }
+        fn visit_macro(&mut self, mac: &'ast syn::Macro) {
+            let parse = Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated;
+            let vec = mac.path.is_ident("vec");
+            if let Some(exprs) = vec.then(|| mac.parse_body_with(parse).ok()).flatten() {
+                exprs.iter().for_each(|expr| self.visit_expr(expr));
+            }
+        }
+    }
+    let core = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/core");
+    let mut found = Vec::new();
+    let mut dirs = vec![core.clone()];
+    while let Some(dir) = dirs.pop() {
+        for entry in files::read_dir(&dir).unwrap().flatten() {
+            let path = entry.path();
+            let name = path.to_string_lossy().into_owned();
+            if files::is_dir(&path) {
+                dirs.push(path);
+            } else if name.ends_with(".rs") && !name.ends_with("_tests.rs") {
+                let file = syn::parse_file(&files::read_to_string(&path).unwrap()).unwrap();
+                let mut builds = Builds(ty, kind, call, 0);
+                builds.visit_file(&file);
+                let rel = path.strip_prefix(&core).unwrap().display().to_string();
+                found.extend((builds.3 > 0).then_some((rel, builds.3)));
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
 // WRITE-2 (S76-25): the storage group of the docs group builds each write for the runtime in one
-// place, which counts it: no other code of the core builds one.
+// place, which counts it, and the docs group gives it to the root as its out; no other code of
+// the core builds one. Each file of the core is read, so that a new place cannot hide.
 #[test]
 fn each_write_is_built_in_one_place() {
-    let core = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/core");
-    let files = [
-        "docs/mod.rs",
-        "docs/backups.rs",
-        "docs/navigation_feed.rs",
-        "docs/storage/saves.rs",
-    ];
-    let built: Vec<(&str, usize)> = files
-        .iter()
-        .map(|file| {
-            (
-                *file,
-                files::read_to_string(core.join(file))
-                    .unwrap()
-                    .matches("Out::Write(")
-                    .count(),
-            )
-        })
-        .collect();
+    let place = |file: &str, n| (file.to_string(), n);
     assert_eq!(
-        built,
+        built("Out", "Write", true),
         [
-            ("docs/mod.rs", 0),
-            ("docs/backups.rs", 0),
-            ("docs/navigation_feed.rs", 0),
-            ("docs/storage/saves.rs", 1)
+            place("docs/storage/saves.rs", 1),
+            place("docs/storage_feed.rs", 1)
         ]
     );
     // S76-22: each load too, so that each looks at the files of failed writes.
-    let loads: Vec<(&str, usize)> = files
-        .iter()
-        .map(|file| {
-            (
-                *file,
-                files::read_to_string(core.join(file))
-                    .unwrap()
-                    .matches("Cmd::LoadNotes {")
-                    .count(),
-            )
-        })
-        .collect();
     assert_eq!(
-        loads,
-        [
-            ("docs/mod.rs", 0),
-            ("docs/backups.rs", 0),
-            ("docs/navigation_feed.rs", 1),
-            ("docs/storage/saves.rs", 0)
-        ]
+        built("Cmd", "LoadNotes", false),
+        [place("docs/navigation_feed.rs", 1)]
     );
 }
 
