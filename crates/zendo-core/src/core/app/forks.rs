@@ -3,7 +3,6 @@
 //! runtime what the disk and git say of their worktrees; the root goes on with the action that
 //! waits for each answer (`pending`, `io`).
 use super::{App, Ask, Commands, Item, Path, PathBuf, Question, SESSIONS, agent, session_key};
-use crate::core::agent::SidesMsg;
 use crate::core::agent::{Msg as AgentMsg, Out as AgentOut};
 use crate::core::app::side_chat::{keep_typed, say_in, sides_msg};
 use crate::core::app::side_info::side_session;
@@ -36,11 +35,7 @@ pub(in crate::core) fn open_fork(app: &mut App, cmds: &mut Commands, q: Question
     })) else {
         return;
     };
-    let asked = SidesMsg::AskNumber {
-        parent: s,
-        start,
-        ticket,
-    };
+    let asked = AgentMsg::side_ask_number(s, start, ticket);
     let outs = sides_msg(app, cmds, asked);
     // The agent group asks no number for a fork that cannot open, and tells why (FORK-9,
     // ASIDE-22): the fork waits no more, and what the user sent stays in the input.
@@ -102,11 +97,7 @@ fn number_told(
     let opened = sides_msg(
         app,
         cmds,
-        SidesMsg::OpenFork {
-            session: parent,
-            id: ids::fork(parent, n),
-            show: true,
-        },
+        AgentMsg::side_open_fork(parent, ids::fork(parent, n), true),
     );
     chat::input(app, cmds, ComposerMsg::GiveAttach(attach));
     if !opened
@@ -145,15 +136,7 @@ pub(in crate::core) fn restore_forks(app: &mut App, cmds: &mut Commands) {
         .collect();
     for id in ids {
         let parent = ids::fork_of(id).map_or(0, |(p, _)| p);
-        sides_msg(
-            app,
-            cmds,
-            SidesMsg::OpenFork {
-                session: parent,
-                id,
-                show: false,
-            },
-        );
+        sides_msg(app, cmds, AgentMsg::side_open_fork(parent, id, false));
     }
 }
 
@@ -176,14 +159,7 @@ pub(in crate::core) fn tell_parent(app: &mut App, cmds: &mut Commands, id: usize
     let text = format!(
         "from zendo · fork {shown}: {what} Its worktree is `.worktrees/{shown}`, its inbox `session:{shown}`."
     );
-    sides_msg(
-        app,
-        cmds,
-        SidesMsg::Tell {
-            session: parent,
-            text,
-        },
-    );
+    sides_msg(app, cmds, AgentMsg::side_tell(parent, text));
 }
 
 /// The notices that wait for the thread `key` go with its question: in the text for the agent, and
@@ -197,7 +173,7 @@ pub(in crate::core) fn with_tells(
     let Some(s) = (0..SESSIONS).find(|n| session_key(*n) == key) else {
         return text;
     };
-    let tells = sides_msg(app, cmds, SidesMsg::TakeTells(s))
+    let tells = sides_msg(app, cmds, AgentMsg::side_take_tells(s))
         .into_iter()
         .find_map(|o| {
             if let AgentOut::SideTells(t) = o {
@@ -245,7 +221,7 @@ pub(in crate::core) fn forks_after_turn(app: &mut App, cmds: &mut Commands, key:
     let Some(s) = (0..SESSIONS).find(|n| session_key(*n) == key) else {
         return;
     };
-    let outs = sides_msg(app, cmds, SidesMsg::TurnEnded(s));
+    let outs = sides_msg(app, cmds, AgentMsg::side_turn_ended(s));
     let go = outs.into_iter().flat_map(|o| match o {
         AgentOut::SidesGo(keys) => keys,
         _ => Vec::new(),

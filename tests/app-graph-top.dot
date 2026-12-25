@@ -194,7 +194,7 @@ digraph app_top {
   "core/rekey" -> "core/shared" [label="4"];
   "core/rekey" -> "keys" [label="25"];
   "core/reviews" -> "core/shared" [label="1"];
-  "core/root" -> "core/agent" [label="145"];
+  "core/root" -> "core/agent" [label="146"];
   "core/root" -> "core/base_pick" [label="11"];
   "core/root" -> "core/codenav" [label="21"];
   "core/root" -> "core/codex_trust" [label="12"];
@@ -220,7 +220,7 @@ digraph app_top {
   "core/root" -> "core/reviews" [label="3"];
   "core/root" -> "core/shared" [label="550"];
   "core/root" -> "core/side" [label="9"];
-  "core/root" -> "core/side_chats" [label="6"];
+  "core/root" -> "core/side_chats" [label="2"];
   "core/root" -> "core/status" [label="12"];
   "core/root" -> "core/syntax_ask" [label="8"];
   "core/root" -> "core/tabs" [label="9"];

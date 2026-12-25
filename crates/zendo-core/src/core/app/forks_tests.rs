@@ -1,6 +1,6 @@
 use super::{App, Question, Then, close_fork, ids, io, open_tab, session_key, sides_msg};
 use crate::core::agent;
-use crate::core::agent::{ForkCmd, SidesMsg, Told};
+use crate::core::agent::{ForkCmd, Told};
 use crate::core::app::cmd::Cmd;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
@@ -62,15 +62,7 @@ fn a_fork_opens_only_at_the_answer_that_waits() {
 fn fork_tab(app: &mut App) -> String {
     let id = ids::fork(0, 1);
     step::run(app, |app, cmds| {
-        sides_msg(
-            app,
-            cmds,
-            SidesMsg::OpenFork {
-                session: 0,
-                id,
-                show: true,
-            },
-        )
+        sides_msg(app, cmds, agent::Msg::side_open_fork(0, id, true))
     });
     fork_key(id)
 }

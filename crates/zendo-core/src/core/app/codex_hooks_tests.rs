@@ -1,5 +1,4 @@
 use super::{App, Cmd, Commands, PathBuf, ask_at_start, trust_msg, waits};
-use crate::core::agent::SidesMsg;
 use crate::core::agent::TermCmd;
 use crate::core::app::app_config::Config;
 use crate::core::app::new::tests;
@@ -128,11 +127,11 @@ fn clear_then(typed: Option<&str>) -> Vec<Cmd> {
         side_chat::keep_typed(&mut app, &mut cmds, typed);
     }
     let mut cmds = Commands::default();
-    let told = SidesMsg::Told(Checked::Dirty {
+    let told = agent::Msg::from(Checked::Dirty {
         dirty: None,
         ticket,
     });
-    events::agent_msg(&mut app, &mut cmds, agent::Msg::Sides(told));
+    events::agent_msg(&mut app, &mut cmds, told);
     cmds.into_vec()
         .into_iter()
         .filter(|c| matches!(c, Cmd::Agent(agent::Cmd::Term(_))))

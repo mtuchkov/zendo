@@ -1,6 +1,5 @@
 use super::{board_ask, board_held, board_send};
 use crate::core::agent as core_agent;
-use crate::core::agent::SidesMsg;
 use crate::core::app::cmd::Cmd;
 use crate::core::app::new::tests;
 use crate::core::app::new::tests::{fork_waits, with_fork};
@@ -37,15 +36,7 @@ fn a_board_message_waits_behind_the_first_question_of_a_fork() {
     let (_, mut sent) = step::run(&mut app, |app, cmds| {
         let session = core_agent::Msg::thread_session(session_key(0), "p".into(), false);
         events::agent_msg(app, cmds, session);
-        sides_msg(
-            app,
-            cmds,
-            SidesMsg::OpenFork {
-                session: 0,
-                id: fork,
-                show: true,
-            },
-        );
+        sides_msg(app, cmds, core_agent::Msg::side_open_fork(0, fork, true));
         chat::ask(app, cmds, "the question of the user".into(), ALL_KEY.into());
         let m = board::Msg {
             id: "m1".into(),
@@ -191,10 +182,7 @@ fn a_held_delivery_to_a_hidden_session_rings_and_blinks() {
 fn a_board_message_or_a_held_delivery_to_a_seen_fork_does_not_blink() {
     let (mut app, fork) = with_fork(0);
     step::run(&mut app, |app, cmds| {
-        let show = SidesMsg::Show {
-            session: 0,
-            key: Some(fork_key(fork)),
-        };
+        let show = core_agent::Msg::side_show(0, Some(fork_key(fork)));
         sides_msg(app, cmds, show);
         board_send(app, cmds, fork, &[task(1, Some(fork))]);
         board_held(app, cmds, fork);

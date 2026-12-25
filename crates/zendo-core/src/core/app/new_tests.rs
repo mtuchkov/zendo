@@ -1,6 +1,5 @@
 //! The start: the first model from the config.
 use super::{Api, App, Cmd, Commands, Config, Machine, PathBuf, init};
-use crate::core::agent::SidesMsg;
 use crate::core::app::Focus;
 use crate::core::app::msg::Msg;
 use crate::core::app::{chat, modes, side_chat, step};
@@ -27,11 +26,7 @@ pub(in crate::core) fn with_fork(shown: usize) -> (App, usize) {
     let fork = ids::fork(0, 0);
     step::run(&mut app, |app, cmds| {
         chat::open_panel(app, cmds);
-        let open = SidesMsg::OpenFork {
-            session: 0,
-            id: fork,
-            show: false,
-        };
+        let open = core_agent::Msg::side_open_fork(0, fork, false);
         side_chat::sides_msg(app, cmds, open);
         chat::switch_session(app, cmds, shown);
     });
