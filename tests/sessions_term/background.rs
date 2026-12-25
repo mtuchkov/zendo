@@ -260,6 +260,34 @@ async fn quit_asks_about_background_processes() {
     let _ = fs::remove_dir_all(&root);
 }
 
+// BG-4: the key that answers the question of the quit is used up: it does not also reach the chat
+// input, which keeps its draft and sends no question.
+#[tokio::test]
+#[serial]
+async fn the_key_that_answers_the_quit_leaves_the_input() {
+    clean(&["6403"]);
+    let root = repo("bg-quit-input", &[]);
+    let mut a = app(&root);
+    ask(&mut a, "background 6403").await;
+    scan_until(&mut a, "one process", |a| {
+        query::agent(a).process_groups().len() == 1
+    });
+    typ(&mut a, "a draft");
+    assert_eq!(common::input::text(&a), "a draft");
+    a.quit();
+    assert!(!a.settle_quit(), "the first quit asks");
+    key(&mut a, KeyCode::Enter);
+    assert_eq!(
+        common::input::text(&a),
+        "a draft",
+        "the input keeps its draft"
+    );
+    assert!(a.settle_quit(), "enter quits");
+    let pgid = query::agent(&a).process_groups()[0];
+    gone(pgid);
+    let _ = fs::remove_dir_all(&root);
+}
+
 // BG-4: the quit key a second time, as the question says, stops the process and quits.
 #[tokio::test]
 #[serial]

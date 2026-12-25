@@ -169,3 +169,56 @@ fn the_line_of_a_process_goes_to_its_thread_in_the_group() {
         "{line:?}"
     );
 }
+
+// BG-2: a scan skips the subtree of a terminal of the user: a command that runs under its shell is
+// no background process, and the group places nothing; the same command under the agent is one.
+#[test]
+fn the_scans_skip_the_terminals_of_the_user() {
+    use crate::core::agent::{Process, terms_io};
+    use crate::core::shared::session::{Fact, News, SLOTS, State};
+    use crate::text::terminal::shell;
+
+    let at = times::now();
+    let proc = |pid, ppid, args: &str| Proc {
+        pid,
+        ppid,
+        pgid: pid,
+        secs: 0,
+        args: args.into(),
+    };
+    let scan = || {
+        let procs = vec![proc(100, 1, "zsh"), proc(200, 100, "sh -c sleep 9")];
+        Msg::from(Process::scanned(1, procs, Vec::new()))
+    };
+    let placed = |outs: &[Out]| {
+        outs.iter()
+            .any(|o| matches!(o, Out::Processes(Said::Place(_))))
+    };
+    let mut free = Agent::default();
+    assert!(
+        placed(&free.update(scan(), at)),
+        "under the agent it is one"
+    );
+    let mut g = Agent::default();
+    let open = terms_io::Msg::OpenShell {
+        i: 0,
+        root: "/repo".into(),
+    };
+    g.update(Msg::Terms(open), at);
+    let mut facts: Vec<Option<Fact>> = vec![None; SLOTS];
+    facts[shell(0)] = Some(Fact {
+        state: State::Works,
+        pid: Some(100),
+        busy: true,
+        pending: None,
+        result: None,
+    });
+    let news = News {
+        facts,
+        ..News::default()
+    };
+    g.update(Msg::from(terms_io::News::Terms(Box::new(news))), at);
+    let outs = g.update(scan(), at);
+    assert!(!placed(&outs), "{outs:?}");
+    assert!(g.process_groups().is_empty());
+}
