@@ -1,8 +1,7 @@
 //! The view functions of the chat pane, which the view and the code asks of the root call (VIEW-1,
 //! DOC-3, step S6): the window of the transcript, the end of the thread in the session view that
 //! waits, the rows that they show, and the rows after the items as a fit lays them.
-use super::conversation::transcript::lay::Known;
-use super::conversation::transcript::{Drawn, Shown};
+use super::conversation::{Drawn, Known, Shown};
 use super::{Agent, Msg, Out, conversation};
 use crate::core::shared::At;
 use crate::core::shared::agent::AfterFacts;

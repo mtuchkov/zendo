@@ -71,15 +71,12 @@ pub use side_chats::{CONFIRM as TAB_CONFIRM, MOST as MOST_TABS};
 // The chat inputs: the label of a chip as it shows, and the `@` suggestions (CLAUDE-16, CLAUDE-49).
 pub use conversation::{AT_ROWS, shown_chip};
 // The threads, which the root reads (step S6).
-pub use conversation::transcript::{Thread, Threads};
+pub use conversation::{Thread, Threads};
 
 /// The rows of a thread for the view of the root: the rows after its items, the time of a step,
 /// the chips of a message and the rows of a question (VIEW-1, MODEL-7).
 pub mod lay {
-    pub(in crate::core) use super::conversation::transcript::lay::after::{
-        quiet_at, room_ends_at, spin,
-    };
-    pub(in crate::core) use super::conversation::transcript::lay::chips::chip_inks;
+    pub(in crate::core) use super::conversation::lay::{chip_inks, quiet_at, room_ends_at, spin};
 }
 
 use crate::core::shared::At;
