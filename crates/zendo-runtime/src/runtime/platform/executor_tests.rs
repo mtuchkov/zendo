@@ -1,5 +1,6 @@
 //! The executor alone, with commands that the test holds until it lets them go.
 use crate::core::shared::agent::api::Light;
+use crate::core::shared::backup_io;
 use crate::core::shared::disk::{Look, Seen, Source};
 use crate::core::shared::find_io;
 use crate::core::shared::library_io;
@@ -604,6 +605,65 @@ fn the_exit_waits_for_the_writes_of_documents() {
                 format!("the drop did not wait for the write within its limit: {done:?}")
             })
     });
+}
+
+/// A write of a document that waits while the test holds its path, and then tells that it wrote;
+/// a command of a backup that tells that it ran; each other command as `slow`.
+fn backups(command: Cmd, context: &Context) -> Vec<Msg> {
+    match command {
+        Cmd::Docs(docs::Cmd::Conflicts(backup_io::Cmd::Look { path })) => {
+            disk().started.push(format!("backup {}", path.display()));
+            CHANGED.notify_all();
+            Vec::new()
+        }
+        Cmd::Docs(docs::Cmd::Writes(writes_io::Cmd::Write { path, body, .. })) => {
+            held_here(&path.to_string_lossy());
+            disk().started.push(format!("{} written", path.display()));
+            vec![Msg::docs(writes_io::News::Written {
+                path,
+                result: Ok(body),
+            })]
+        }
+        other => slow(other, context),
+    }
+}
+
+// WRITE-29, WRITE-1: the router gives a command of a backup to the writer, in the queue of the
+// path of its file: it runs after the write of that file, and does not wait for the write of
+// another file, which the test still holds.
+#[test]
+fn a_command_of_a_backup_waits_only_for_the_writes_of_its_file() {
+    let (a, b) = ("/notes/backup-a.md", "/notes/backup-b.md");
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(backups, Context::default(), results);
+    executor.run(held_write_note("backup-a", "a"));
+    executor.run(held_write_note("backup-b", "b"));
+    started(a);
+    started(b);
+    executor.run(Cmd::docs(backup_io::Cmd::Look { path: a.into() }));
+    wait_until(
+        "the command of the backup waits in the queue of its file",
+        || executor.writer.waiting(Path::new(a)) == 1,
+    );
+    let_go(a);
+    started(&format!("backup {a}"));
+    let order = disk().started.clone();
+    let at = |key: String| order.iter().position(|started| *started == key);
+    let (written, backup) = (at(format!("{a} written")), at(format!("backup {a}")));
+    assert!(
+        written.zip(backup).is_some_and(|(w, k)| w < k),
+        "the command of the backup ran after the write of its file: {order:?}"
+    );
+    assert_eq!(
+        at(format!("{b} written")),
+        None,
+        "the write of the other file still waits"
+    );
+    let_go(b);
+    assert_eq!(executor.finish(LIMIT), None);
+    let mut got = answers_now(&mut answers);
+    got.sort();
+    assert_eq!(got, ["backup-a:a", "backup-b:b"]);
 }
 
 /// The commands that a test holds until it lets them go, by their keys, and the keys whose

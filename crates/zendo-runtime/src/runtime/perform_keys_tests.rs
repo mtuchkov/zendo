@@ -1,43 +1,128 @@
 //! The keys of the router for the platform, alone.
 use super::{WRITES, change_of, effect, to_sources};
-use crate::core::app::{BaseHash, Cmd, Msg, Own, SafeCmd};
+use crate::core::agent;
+use crate::core::app::{BaseHash, Cmd, FileOp, Msg, Own, PasteInto, SafeCmd, Setting};
 use crate::core::docs;
 use crate::core::media::{self, attention};
 use crate::core::screen::copies;
 use crate::core::screen::look::{self, fonts};
+use crate::core::screen::rekey::{self, KeyTarget};
+use crate::core::shared::agent::ChatAsk as ChatCmd;
 use crate::core::shared::disk::Look;
 use crate::core::shared::tree::{Scan, Want};
+use crate::core::shared::{Latest, library_io, tree_io};
 use crate::core::shared::{backup_io, writes_io};
-use crate::core::shared::{library_io, tree_io};
+use crate::keys::{KeySeq, Pane};
 use crate::runtime::platform::sources::Asked;
 use crate::runtime::platform::terminal::Effect;
 use std::ops::ControlFlow;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-// WRITE-7, FAIL-7 (S76-2): the router names what the user loses when a command of the lane is not
-// done at the exit; a command that only gives an answer is dropped there, with no name.
-#[test]
-fn the_router_names_what_a_command_of_the_lane_changes() {
-    let write = |file| Cmd::Write {
+/// A command of each arm of the key of the lane that only gives an answer: the exit drops it with
+/// no name.
+fn answers_only() -> Vec<Cmd> {
+    let (ticket, _) = Latest::new(()).start();
+    vec![
+        Cmd::docs(library_io::Cmd::LoadNotes {
+            ticket,
+            dir: "/keys".into(),
+            extra: Vec::new(),
+            open: None,
+        }),
+        Cmd::LoadState {
+            root: "/keys".into(),
+        },
+        Cmd::docs(tree_io::Cmd::LoadStructure {
+            root: "/keys".into(),
+        }),
+        Cmd::ReadClipboard {
+            into: PasteInto::Chat,
+        },
+        Cmd::agent(ChatCmd::DroppedFiles {
+            text: String::new(),
+        }),
+    ]
+}
+
+/// A command of each arm of the key of the lane that writes a file, with its name.
+fn writes() -> Vec<(Cmd, &'static str)> {
+    let own = |file| Cmd::Write {
         file,
         text: String::new().into(),
     };
-    let load = Cmd::LoadState {
-        root: "/keys".into(),
+    let path = || PathBuf::from("/keys/a.md");
+    vec![
+        (own(Own::State), "the write of the state of zendo"),
+        (own(Own::Logs), "the write of the undo history"),
+        (write(&path(), "one", "", false), "the write of a document"),
+        (
+            Cmd::Safe(SafeCmd::NoteFollowed { asked: path() }),
+            "the write of a document",
+        ),
+        (
+            Cmd::docs(backup_io::Cmd::Look { path: path() }),
+            "the choice of a version of a document",
+        ),
+        (
+            Cmd::File(FileOp::Delete { path: path() }),
+            "a file operation",
+        ),
+    ]
+}
+
+/// A command of each other arm of the key of the lane, with its name: the config, the signals of
+/// the quit, and the fallback.
+fn others() -> Vec<(Cmd, &'static str)> {
+    let key = KeySeq::parse("alt-x").expect("a key");
+    let target = KeyTarget {
+        pane: Pane::Read,
+        action: "ask",
+        key,
     };
-    let followed = Cmd::Safe(SafeCmd::NoteFollowed {
-        asked: "/keys/a.md".into(),
-    });
-    assert_eq!(change_of(&load), None);
-    assert_eq!(
-        change_of(&write(Own::State)),
-        Some("the write of the state of zendo")
-    );
-    assert_eq!(
-        change_of(&write(Own::Logs)),
-        Some("the write of the undo history")
-    );
-    assert_eq!(change_of(&followed), Some("the write of a document"));
+    let keys = rekey::Cmd::Write {
+        config: "/keys/config.toml".into(),
+        target,
+        keys: vec![key],
+        word: "ask".into(),
+    };
+    let setting = Cmd::SetConfig {
+        config: "/keys/config.toml".into(),
+        layers: Default::default(),
+        setting: Setting::TipsOff,
+    };
+    let stop = agent::Cmd::Stop {
+        pgid: 7,
+        force: false,
+        label: "sleep".into(),
+    };
+    vec![
+        (setting, "the write of the config"),
+        (
+            Cmd::Rekey {
+                ask: keys,
+                layers: None,
+            },
+            "the write of the config",
+        ),
+        (Cmd::agent(stop), "the signals of the quit"),
+        (
+            Cmd::agent(agent::Cmd::Log(vec!["start".into()])),
+            "the signals of the quit",
+        ),
+        (Cmd::Copies(copies::Cmd::Copy("text".into())), "a command"),
+    ]
+}
+
+// WRITE-7, FAIL-7 (S76-2): each arm of the key of the lane: a command that only gives an answer
+// has no name, and each other command names what the user loses when it is not done at the exit.
+#[test]
+fn the_router_names_what_a_command_of_the_lane_changes() {
+    for command in answers_only() {
+        assert_eq!(change_of(&command), None, "{command:?}");
+    }
+    for (command, name) in writes().into_iter().chain(others()) {
+        assert_eq!(change_of(&command), Some(name), "{command:?}");
+    }
 }
 
 // SUB-3, TICKET-1, PILLAR-18: the router gives a look at the disk and a scan of the tree that the
