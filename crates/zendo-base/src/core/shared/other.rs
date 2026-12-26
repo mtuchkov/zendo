@@ -11,8 +11,9 @@ pub enum Other {
     Disk,
 }
 
-/// What the screen draws of a held key (FILES-45 to FILES-47, VIEW-1): the version that it shows,
-/// and when the key counts as up.
+/// What the view of the library gives of a held key (FILES-45 to FILES-47, VIEW-1): the version
+/// that the screen draws (`on`), and when the key counts as up (`ends`), which only the wake of the
+/// root reads. The record of the library, `library::View`, carries both.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct PeekView {
     pub on: Option<Other>,
