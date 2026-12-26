@@ -19,8 +19,6 @@ pub mod testing;
 
 pub use event_loop::{budget, clock, digest, exit, frames, tty};
 pub(in crate::runtime) use files::folder_watch;
-#[cfg(any(test, feature = "testing"))]
-pub use files::tree_watch_hooks;
 pub(crate) use files::tree_watcher;
 pub use files::{syntax_load, tree_walk, tree_watch};
 pub use inbound::{outlet, sources, writer};

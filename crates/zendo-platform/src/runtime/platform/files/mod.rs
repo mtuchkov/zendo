@@ -6,7 +6,7 @@ pub mod syntax_load;
 pub mod tree_walk;
 pub mod tree_watch;
 #[cfg(any(test, feature = "testing"))]
-pub mod tree_watch_hooks;
+pub(crate) mod tree_watch_hooks;
 pub(crate) mod tree_watcher;
 pub(in crate::runtime) mod tree_watching;
 
