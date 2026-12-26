@@ -94,8 +94,8 @@ impl Peek {
         self.on
     }
 
-    /// What the screen draws of the held key: the version that it shows, and when the key counts as
-    /// up (VIEW-1, FILES-45 to FILES-47).
+    /// What the view of the library gives of the held key: the version that the screen draws, and
+    /// when the key counts as up, which the wake reads (VIEW-1, FILES-45 to FILES-47).
     pub fn view(&self) -> PeekView {
         PeekView {
             on: self.on,
