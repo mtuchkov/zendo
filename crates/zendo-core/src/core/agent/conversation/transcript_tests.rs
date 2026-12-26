@@ -2,10 +2,8 @@
 use super::{At, Choice, Instant, Item, Msg, Out, Outgoing, Threads, ToolState, ToolUse, update};
 use crate::core::agent::sessions::names;
 use crate::core::shared::agent::{self, name_prompt};
-use crate::core::shared::items;
 use crate::core::times;
 use crate::core::{app, shared};
-use std::hint;
 use std::time::Duration;
 use zendo_test_support::testing;
 
@@ -628,11 +626,15 @@ fn long_thread(n: usize, t0: Instant) -> Threads {
     th
 }
 
-/// The items that `f` walked.
-fn walks<R>(f: impl FnOnce() -> R) -> usize {
-    let before = items::items_walked();
-    hint::black_box(f());
-    items::items_walked() - before
+/// The items that the changes of `f` moved in the thread `k` of `th`, which the list of the
+/// thread counts (`Items::walked`): no walk through `iter` or `iter_from` counts.
+fn walks(th: &mut Threads, f: impl FnOnce(&mut Threads)) -> usize {
+    let walked = |th: &Threads| th.get("k").map_or(0, |t| t.items.walked());
+    let before = walked(th);
+    f(th);
+    walked(th)
+        .checked_sub(before)
+        .expect("the list of the thread did not begin again")
 }
 
 /// The events of `walks_of_events`, each with what it is and its time: `end` for the end of the
@@ -764,8 +766,7 @@ fn call_events(at: At) -> Vec<(&'static str, Msg, At)> {
     ]
 }
 
-/// The items that each event of a turn, a question and a resume walks in a thread of `n` items,
-/// and the items that the reads of the thread walk after them.
+/// The items that each event of a turn, a question and a resume moves in a thread of `n` items.
 fn walks_of_events(n: usize) -> Vec<(&'static str, usize)> {
     let at = times::now();
     let end = At {
@@ -774,31 +775,25 @@ fn walks_of_events(n: usize) -> Vec<(&'static str, usize)> {
     };
     let mut th = long_thread(n, at.instant);
     let events = walked_events(at, end);
-    let mut out: Vec<(&str, usize)> = events
+    events
         .into_iter()
-        .map(|(what, msg, at)| (what, walks(|| update(&mut th, msg, at))))
-        .collect();
-    let t = th.get("k").expect("the thread");
-    out.push(("the question that waits", walks(|| t.asking().is_some())));
-    out.push((
-        "the last command",
-        walks(|| t.items.command_before(end.instant, false)),
-    ));
-    out.push((
-        "the size of the conversation",
-        walks(|| names::told(t.items.told(true))),
-    ));
-    out
+        .map(|(what, msg, at)| {
+            let walked = walks(&mut th, |th| drop(update(th, msg, at)));
+            (what, walked)
+        })
+        .collect()
 }
 
-// BUDGET-1, ACT-1, ACT-4, BG-1, CLAUDE-6, NAMES-1: an event of the agent changes its item and walks
-// no other items: a tool call, a result, a chunk, a question and its answer, the end of a turn, a
-// replay and a resumed session, and the reads of the question that waits, the last command and the
-// size of the conversation; a thread of 4,000 items costs what a thread of 40 costs.
+// ACT-1, ACT-4, CLAUDE-6: an event of the agent moves no other items of the list when it changes
+// its item: a tool call, a result, a chunk, a question and its answer, the end of a turn, a replay
+// and a resumed session; a thread of 4,000 items moves what a thread of 40 moves. The test counts
+// only these moves (`Items::insert`): a walk through `iter` or `iter_from` in `update` does not
+// show, nor do the reads of the thread through `&`. Since `WALKED` went (R1 11.1), no test guards
+// against a walk of all items on each event.
 #[test]
-fn an_event_of_the_agent_walks_a_bounded_number_of_items() {
+fn an_event_of_the_agent_moves_a_bounded_number_of_items() {
     let (short, long) = (walks_of_events(40), walks_of_events(4000));
-    assert_eq!(short, long, "the walks do not grow with the thread");
+    assert_eq!(short, long, "the moves do not grow with the thread");
     assert!(long.iter().all(|(_, n)| *n <= 2), "{long:?}");
 }
 

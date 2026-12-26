@@ -8,7 +8,6 @@ use crate::core::app::new::tests;
 use crate::core::app::new::tests::agent_in;
 use crate::core::app::{App, At, Focus, Item, Msg, Outgoing, ToolUse, chat, info, query, step};
 use crate::core::shared::agent;
-use crate::core::shared::items;
 use crate::core::shared::read_place;
 use crate::core::times;
 use crate::core::{app, ui};
@@ -128,7 +127,8 @@ pub(super) fn long_app(n: usize) -> (App, At) {
 
 /// The work of one action: its time, the items that the model of the thread of the chat laid and
 /// counted, the entries that it visited, the bytes that the cache of the view hashed, and the
-/// items that the model walked.
+/// items that the changes of the list of the thread moved (a draw moves none, and a walk through
+/// `iter` counts nothing).
 #[derive(Debug)]
 pub(super) struct Work {
     pub ms: f64,
@@ -136,7 +136,7 @@ pub(super) struct Work {
     pub counted: usize,
     pub visited: usize,
     pub bytes: usize,
-    pub walked: usize,
+    pub moved: usize,
 }
 
 /// The work of the model of the thread of the chat of `app` so far.
@@ -148,12 +148,16 @@ fn laid_work(app: &App) -> LaidWork {
         .unwrap_or_default()
 }
 
+/// The items that the changes of the list of the thread of the chat of `app` moved so far.
+fn items_moved(app: &App) -> usize {
+    query::agent(app)
+        .threads()
+        .get(&info::key(app))
+        .map_or(0, |t| t.items.walked())
+}
+
 pub(super) fn measure(app: &mut App, f: impl FnOnce(&mut App)) -> Work {
-    let (before, bytes, walked) = (
-        laid_work(app),
-        counts::bytes_hashed(),
-        items::items_walked(),
-    );
+    let (before, bytes, moved) = (laid_work(app), counts::bytes_hashed(), items_moved(app));
     let t0 = testing::now();
     f(app);
     let ms = testing::since(t0).as_secs_f64() * 1000.0;
@@ -164,7 +168,7 @@ pub(super) fn measure(app: &mut App, f: impl FnOnce(&mut App)) -> Work {
         counted: after.counted - before.counted,
         visited: after.visited - before.visited,
         bytes: counts::bytes_hashed() - bytes,
-        walked: items::items_walked() - walked,
+        moved: items_moved(app).saturating_sub(moved),
     }
 }
 
@@ -463,8 +467,8 @@ fn thread_probe_of_a_long_transcript() {
         ("100 chunks into 110 KB, 1 draw", burst),
     ]) {
         println!(
-            "{name:34} {:9.2} ms  laid {:5}  counted {:5}  visited {:6}  bytes hashed {:8}  walked {:6}",
-            w.ms, w.laid, w.counted, w.visited, w.bytes, w.walked
+            "{name:34} {:9.2} ms  laid {:5}  counted {:5}  visited {:6}  bytes hashed {:8}  moved {:6}",
+            w.ms, w.laid, w.counted, w.visited, w.bytes, w.moved
         );
     }
 }
@@ -539,8 +543,5 @@ fn thread_probe_of_a_long_turn() {
     let w = measure(&mut app, |app| {
         (0..10).for_each(|_| draw(&mut term, app, at))
     });
-    println!(
-        "10 draws of a turn of 20,000 items: {:.2} ms, items walked {}",
-        w.ms, w.walked
-    );
+    println!("10 draws of a turn of 20,000 items: {:.2} ms", w.ms);
 }
