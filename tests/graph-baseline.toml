@@ -41,7 +41,7 @@ graph_cross_edges = 1189
 # a type that a model of the child holds, of a plain value that another method gives, or by any
 # other component counts (#254). A known limit: the graph does not expand a macro of the program
 # (#251), so a type that a macro declares with the name of a fact of std passes as that fact.
-graph_core_cross_edges = 293
+graph_core_cross_edges = 262
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
@@ -91,7 +91,7 @@ graph_decisions_outside_owner = 217
 # `Stamp`) and a path inside a macro of the program (#251: the `owned!` routes of `sink`). A ratchet
 # with no goal of 0 (decision D1 of the plan of real boundaries, 2026-12-23): the number only goes
 # down, when the platform depends on traits or plain types that it owns.
-graph_platform_to_pillar = 93
+graph_platform_to_pillar = 92
 
 # The models (a type with an `update`) and the decisions (graph_decisions_outside_owner: a function
 # that gives or builds a message) of src/core/shared (PILLAR-6). Strict at 0.
@@ -99,7 +99,7 @@ graph_shared_models_and_decisions = 0
 
 # The components of src/core, but the root and `shared`, that the root (`core::app`, `core::ui` and
 # `core` itself) names by an edge of any kind (PILLAR-7). It only goes down.
-graph_root_fan_out = 28
+graph_root_fan_out = 24
 
 # The loose parts of the core part of each pillar, one key for each folder (PILLAR-7). The parts
 # are the nodes of the pillar, linked by each edge inside one component and by each delegation of a

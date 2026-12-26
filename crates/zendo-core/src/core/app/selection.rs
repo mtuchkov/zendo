@@ -6,7 +6,7 @@ use super::{
 use crate::core::app::code_nav::comments;
 use crate::core::app::code_nav::comments::ScreenCells;
 use crate::core::app::{
-    ComposerMsg, chat, code_nav, count, events, files_apply, fit, info, pointer, side_info, work,
+    chat, code_nav, count, events, files_apply, fit, info, pointer, side_info, work,
 };
 use crate::core::{agent, docs, ui};
 use crate::text::find_member::NEW_LINE;
@@ -198,17 +198,15 @@ pub fn ask_about_selection(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::input(side_info::input_slot(app), ComposerMsg::Context(ctx)),
+        agent::Msg::input_context(side_info::input_slot(app), ctx),
     );
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::input(
+        agent::Msg::input_default(
             side_info::input_slot(app),
-            ComposerMsg::Default {
-                question: "Look at the selected text: what is unclear, missing or wrong?".into(),
-                about: "the selection",
-            },
+            "Look at the selected text: what is unclear, missing or wrong?".into(),
+            "the selection",
         ),
     );
     files_apply::docs_msg(app, cmds, docs::Msg::read_unselect());

@@ -1,6 +1,7 @@
 //! The jobs of the agent without an app (COMP-4, ADR 0008).
-use super::{Cmd, Jobs, Msg, Out, RecapInput, RecapJob, meta, recaps, reviews};
-use crate::core::shared::RECAP_PREFIX;
+use super::{Cmd, Jobs, Msg, Out, RecapJob, meta, recaps, reviews};
+use crate::core::shared::agent::JobsOut as Up;
+use crate::core::shared::{RECAP_PREFIX, RecapInput};
 use crate::core::times;
 
 /// The ask of the user for the recap of `rel`.
@@ -45,7 +46,7 @@ fn the_agent_has_one_job_in_the_background() {
     j.update(Msg::Failed("late".into()), now);
     let out = j.update(Msg::Ended("(recap) a.md".into()), now);
     assert!(
-        matches!(&out[..], [Out::Ended { key }, Out::RecapKeep { text, .. }] if key == "(recap) a.md" && text == "recap"),
+        matches!(&out[..], [Out::Ended { key }, Out::Up(Up::RecapKeep { text, .. })] if key == "(recap) a.md" && text == "recap"),
         "{out:?}"
     );
     assert!(
@@ -139,7 +140,7 @@ fn the_input_of_a_recap_starts_it_while_the_agent_is_free() {
     j.update(next(), now);
     let start = j.update(came(), now);
     assert!(
-        matches!(&start[..], [Out::RecapStart { input, auto: false }] if input.rel == "a.md"),
+        matches!(&start[..], [Out::Up(Up::RecapStart { input, auto: false })] if input.rel == "a.md"),
         "{start:?}"
     );
     j.update(ask("c.md"), now);
@@ -160,24 +161,24 @@ fn the_input_of_a_recap_starts_it_while_the_agent_is_free() {
 fn the_jobs_route_the_reviews_and_the_metadata() {
     let (mut j, now) = (Jobs::default(), times::now());
     let review = j.update(Msg::Reviews(reviews::Msg::Ask("a.md".into())), now);
-    assert!(matches!(&review[..], [Out::Waits]), "{review:?}");
+    assert!(matches!(&review[..], [Out::Up(Up::Waits)]), "{review:?}");
     assert!(
-        matches!(&j.update(Msg::Reviews(reviews::Msg::Next), now)[..], [Out::ReviewStart(rel)] if rel == "a.md")
+        matches!(&j.update(Msg::Reviews(reviews::Msg::Next), now)[..], [Out::Up(Up::ReviewStart(rel))] if rel == "a.md")
     );
     assert!(matches!(
         &j.update(Msg::Reviews(reviews::Msg::Key), now)[..],
-        [Out::ReviewHint]
+        [Out::Up(Up::ReviewHint)]
     ));
     assert!(matches!(
         &j.update(Msg::Reviews(reviews::Msg::Key), now)[..],
-        [Out::ReviewNow]
+        [Out::Up(Up::ReviewNow)]
     ));
     assert!(matches!(
         &j.update(Msg::Meta(meta::Msg::Ask("b.md".into())), now)[..],
-        [Out::Waits]
+        [Out::Up(Up::Waits)]
     ));
     assert!(
-        matches!(&j.update(Msg::Meta(meta::Msg::Next), now)[..], [Out::MetaAsk(rel)] if rel == "b.md")
+        matches!(&j.update(Msg::Meta(meta::Msg::Next), now)[..], [Out::Up(Up::MetaAsk(rel))] if rel == "b.md")
     );
     // The job of the file runs, and its answer waits for the text of the file now.
     let start = Msg::MetaStart {
@@ -192,7 +193,7 @@ fn the_jobs_route_the_reviews_and_the_metadata() {
     j.update(Msg::Text("TITLE: Bee\n".into()), now);
     let ended = j.update(Msg::Ended(key.clone()), now);
     assert!(
-        matches!(&ended[..], [Out::Ended { .. }, Out::MetaAnswered { rel }] if rel == "b.md"),
+        matches!(&ended[..], [Out::Ended { .. }, Out::Up(Up::MetaAnswered { rel })] if rel == "b.md"),
         "{ended:?}"
     );
     let done = meta::Msg::Now {
@@ -201,7 +202,7 @@ fn the_jobs_route_the_reviews_and_the_metadata() {
     };
     let write = j.update(Msg::Meta(done), now);
     assert!(
-        matches!(&write[..], [Out::MetaWrite { rel, what, .. }] if rel == "b.md" && !what.is_empty()),
+        matches!(&write[..], [Out::Up(Up::MetaWrite { rel, what, .. })] if rel == "b.md" && !what.is_empty()),
         "{write:?}"
     );
 }
@@ -239,7 +240,7 @@ fn a_job_that_ended_answers_the_child_that_asked() {
     };
     let out = ended(&mut j, recap, "k1", " - one\n");
     assert!(
-        matches!(&out[..], [Out::RecapKeep { rel, text, of_hash, of_text, auto: true }] if rel == "a.md" && text == "- one" && of_hash == "h" && of_text == "t"),
+        matches!(&out[..], [Out::Up(Up::RecapKeep { rel, text, of_hash, of_text, auto: true })] if rel == "a.md" && text == "- one" && of_hash == "h" && of_text == "t"),
         "{out:?}"
     );
     let review = RecapJob {
@@ -248,7 +249,7 @@ fn a_job_that_ended_answers_the_child_that_asked() {
     };
     let out = ended(&mut j, review, "k2", "SUMMARY: s\nLINE 2: why");
     assert!(
-        matches!(&out[..], [Out::Flash(text)] if text == "review ready: 1 confusing line"),
+        matches!(&out[..], [Out::Up(Up::Flash(text))] if text == "review ready: 1 confusing line"),
         "{out:?}"
     );
     let name = RecapJob {
@@ -257,7 +258,7 @@ fn a_job_that_ended_answers_the_child_that_asked() {
     };
     let out = ended(&mut j, name, "k3", "Nora");
     assert!(
-        matches!(&out[..], [Out::NameAnswered { n: 2, id, answer }] if id == "id" && answer == "Nora"),
+        matches!(&out[..], [Out::Up(Up::NameAnswered { n: 2, id, answer })] if id == "id" && answer == "Nora"),
         "{out:?}"
     );
     assert!(j.has_no_job(), "no job is left");
@@ -374,11 +375,14 @@ fn an_ask_for_the_recap_of_the_file_of_the_job_is_on_its_way() {
     );
     let out = j.update(ask("a.md"), now);
     assert!(
-        matches!(&out[..], [Out::RecapFlash(text)] if text == "the recap is on its way"),
+        matches!(&out[..], [Out::Up(Up::RecapFlash(text))] if text == "the recap is on its way"),
         "{out:?}"
     );
     assert!(!j.recaps.waits("a.md"));
-    assert!(matches!(&j.update(ask("b.md"), now)[..], [Out::RecapAsked]));
+    assert!(matches!(
+        &j.update(ask("b.md"), now)[..],
+        [Out::Up(Up::RecapAsked)]
+    ));
 }
 
 // WORK-9, COMP-4: an ask for the recap of a file while another job of that file runs (a review, a
@@ -400,11 +404,11 @@ fn an_ask_for_the_recap_during_another_job_of_the_file_is_kept() {
         now,
     );
     let out = j.update(ask("a.md"), now);
-    assert!(matches!(&out[..], [Out::RecapAsked]), "{out:?}");
+    assert!(matches!(&out[..], [Out::Up(Up::RecapAsked)]), "{out:?}");
     assert!(j.recaps.waits("a.md"));
     let again = j.update(ask("a.md"), now);
     assert!(
-        matches!(&again[..], [Out::RecapFlash(text)] if text == "the recap is on its way"),
+        matches!(&again[..], [Out::Up(Up::RecapFlash(text))] if text == "the recap is on its way"),
         "a second ask does not queue twice: {again:?}"
     );
     j.update(Msg::Drop, now);
@@ -449,7 +453,7 @@ fn the_text_of_a_file_starts_its_review_with_the_prompt() {
     j.update(Msg::Text("SUMMARY: s\nLINE 2: why".into()), now);
     let out = j.update(Msg::Ended(key.clone()), now);
     assert!(
-        matches!(&out[..], [Out::Ended { .. }, Out::Flash(t)] if t == "review ready: 1 confusing line"),
+        matches!(&out[..], [Out::Ended { .. }, Out::Up(Up::Flash(t))] if t == "review ready: 1 confusing line"),
         "{out:?}"
     );
 }
@@ -468,7 +472,10 @@ fn the_jobs_ask_for_what_a_file_lacks_and_answer_with_its_text_now() {
         })
     };
     assert!(j.update(want(false), now).is_empty(), "it lacks nothing");
-    assert!(matches!(&j.update(want(true), now)[..], [Out::Waits]));
+    assert!(matches!(
+        &j.update(want(true), now)[..],
+        [Out::Up(Up::Waits)]
+    ));
     let start = |rel: &str, text: Option<&str>| Msg::MetaStart {
         rel: rel.into(),
         text: text.map(str::to_string),
@@ -490,7 +497,7 @@ fn the_jobs_ask_for_what_a_file_lacks_and_answer_with_its_text_now() {
     j.update(Msg::Text("TITLE: Limits\n".into()), now);
     let ended = j.update(Msg::Ended(key.clone()), now);
     assert!(
-        matches!(&ended[..], [Out::Ended { .. }, Out::MetaAnswered { rel }] if rel == "a.md"),
+        matches!(&ended[..], [Out::Ended { .. }, Out::Up(Up::MetaAnswered { rel })] if rel == "a.md"),
         "{ended:?}"
     );
     let now_text = meta::Msg::Now {
@@ -499,7 +506,7 @@ fn the_jobs_ask_for_what_a_file_lacks_and_answer_with_its_text_now() {
     };
     let write = j.update(Msg::Meta(now_text), now);
     assert!(
-        matches!(&write[..], [Out::MetaWrite { rel, text, .. }] if rel == "a.md" && text == "# Limits\n\nText again\n"),
+        matches!(&write[..], [Out::Up(Up::MetaWrite { rel, text, .. })] if rel == "a.md" && text == "# Limits\n\nText again\n"),
         "{write:?}"
     );
     assert!(j.update(start("b.md", None), now).is_empty(), "no text");

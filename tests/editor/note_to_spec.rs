@@ -7,7 +7,7 @@ use common::{app, ctrl, draw, key, repo, select_open_document, typ, until};
 use std::path::{Path, PathBuf};
 use std::{fs, slice};
 use zendo::core::app::query;
-use zendo::core::app::{ComposerMsg, Focus, Item, Mode, version};
+use zendo::core::app::{Focus, Item, Mode, version};
 use zendo::core::docs;
 use zendo::core::shared::session;
 use zendo::core::{agent, app as core_app};
@@ -265,8 +265,8 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
 /// The user takes `/new` away to ask in this thread: `s` still adds no second task.
 fn s_adds_no_second_task_without_new(a: &mut App) {
     let text = common::input::text(a).to_string();
-    a.composer(ComposerMsg::TakeText);
-    a.composer(ComposerMsg::TypeStr(text.chars().skip(5).collect()));
+    a.composer(agent::Msg::input_take_text);
+    a.composer(|n| agent::Msg::input_type(n, text.chars().skip(5).collect()));
     let without_new = common::input::text(a);
     assert!(
         without_new.starts_with(&spec_question(NOTE)),
@@ -282,7 +282,7 @@ fn s_adds_no_second_task_without_new(a: &mut App) {
 
 /// The user takes the task away: the session is free of it, and nothing of it goes later.
 fn the_next_question_goes_without_the_task(a: &mut App) {
-    a.composer(ComposerMsg::TakeText);
+    a.composer(agent::Msg::input_take_text);
     assert!(
         common::input::blank(a),
         "an input without the task is empty"
@@ -290,7 +290,7 @@ fn the_next_question_goes_without_the_task(a: &mut App) {
     a.focus_on(Focus::Claude);
     typ(a, "another question");
     let q = common::input::text(a).to_string();
-    a.composer(ComposerMsg::TakeQuestion(Default::default()));
+    a.composer(|n| agent::Msg::input_take_question(n, Default::default()));
     assert!(
         q == "another question" && !common::input::has_context(a),
         "the next question goes alone: {q:?}"
@@ -716,15 +716,11 @@ async fn a_late_title_does_not_replace_the_title_of_a_note_that_went_to_spec() {
     })
     .await;
     typ(&mut a, "Four.");
+    let opened = query::docs(&a).float_opened().expect("the float");
     let note = click_spec_in_the_float(&mut a);
     assert_eq!(asked(&a).len(), 1, "the task went");
     // The question for a title at the close runs, and then its answer is in.
-    let titling = |a: &App| {
-        query::agent(a)
-            .jobs()
-            .job()
-            .is_some_and(|j| j.title.is_some())
-    };
+    let titling = |a: &App| query::agent(a).asks_title(opened);
     until(&mut a, "the title runs", titling).await;
     until(&mut a, "the end of the title", |a| !titling(a)).await;
     let text = fs::read_to_string(&note).unwrap();
@@ -789,9 +785,9 @@ async fn a_task_without_its_instructions_is_put_again() {
     s_on_note(&mut a);
     let label = common::input::chips(&a)[0].clone();
     let text = common::input::text(&a).to_string();
-    a.composer(ComposerMsg::TakeText);
+    a.composer(agent::Msg::input_take_text);
     let bare = text.replace(&label, "");
-    a.composer(ComposerMsg::TypeStr(bare));
+    a.composer(|n| agent::Msg::input_type(n, bare));
     s_on_note(&mut a);
     let text = common::input::text(&a);
     let with_rules = |label: &String| {

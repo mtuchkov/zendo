@@ -3,8 +3,8 @@
 use super::{App, Cmd, Commands, Event, Item, SafeCmd, agent};
 use crate::core::agent::{Heard, Out as AgentOut};
 use crate::core::app::{
-    ComposerMsg, Task, chat_keys, cmd, files_apply, forks, hold as app_hold, info, questions,
-    side_chat, side_info,
+    Task, chat_keys, cmd, files_apply, forks, hold as app_hold, info, questions, side_chat,
+    side_info,
 };
 use crate::core::shared::agent::{is_side, is_tab, session_of};
 use crate::core::{agent as core_agent, docs};
@@ -47,7 +47,7 @@ pub(in crate::core) fn agent_update(
 
 /// The text `text` goes back into the input of the thread `key`, also while another one is active.
 fn put_back(app: &mut App, cmds: &mut Commands, key: &str, text: String) {
-    side_chat::input_of_key(app, cmds, key, ComposerMsg::PutBack(text));
+    side_chat::input_of_key(app, cmds, key, |n| core_agent::Msg::input_put_back(n, text));
 }
 
 /// Keep the session ID of the thread `key` in the repository (CLAUDE-5).
@@ -150,7 +150,7 @@ fn question_not_sent(app: &mut App, cmds: &mut Commands, key: String, why: &str)
         agent_msg(
             app,
             cmds,
-            core_agent::Msg::input(session, ComposerMsg::PutBack(question)),
+            core_agent::Msg::input_put_back(session, question),
         );
     }
 }

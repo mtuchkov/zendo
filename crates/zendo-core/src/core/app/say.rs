@@ -2,7 +2,7 @@
 //! the agent to turn the idea of the user into text that connects with the paragraphs around it.
 //! With a selection, the agent writes the selection again.
 use super::{App, Commands, Focus, Pass, Say};
-use crate::core::app::{ComposerMsg, chat, docs_calls, events, files_apply, fit, info, side_info};
+use crate::core::app::{chat, docs_calls, events, files_apply, fit, info, side_info};
 use crate::core::docs::SayStart;
 use crate::core::{agent, docs, ui};
 
@@ -39,31 +39,18 @@ fn started(app: &mut App, cmds: &mut Commands, start: SayStart) {
         ..start.say
     };
     files_apply::docs_msg(app, cmds, docs::Msg::editor_start_say(say));
-    let default = ComposerMsg::Default {
-        question: start.question,
-        about: start.about,
-    };
+    let default =
+        agent::Msg::input_default(side_info::input_slot(app), start.question, start.about);
+    events::agent_msg(app, cmds, default);
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::input(side_info::input_slot(app), default),
-    );
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::input(side_info::input_slot(app), ComposerMsg::Clear),
+        agent::Msg::input_clear(side_info::input_slot(app)),
     );
     // The chip brings the place and the task; the user writes the idea after it.
-    super::chat::label_of(super::chat::input(
-        app,
-        cmds,
-        ComposerMsg::AddChip {
-            base: start.label,
-            context: Some(start.context),
-            attach: None,
-            at_end: false,
-        },
-    ));
+    super::chat::label_of(super::chat::input(app, cmds, |n| {
+        agent::Msg::input_chip(n, start.label, Some(start.context), None, false)
+    }));
     if !start.keeps {
         app.focus = Focus::Claude;
     }

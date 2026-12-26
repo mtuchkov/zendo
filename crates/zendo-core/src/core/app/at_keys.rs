@@ -1,13 +1,13 @@
 //! The file suggestions of the chat input, joined with the files and the chat of the app.
 use super::{App, AtKey, Attachment, Commands, KeyEvent, Path, PathBuf, chips};
 use crate::core::agent;
-use crate::core::app::{ComposerMsg, chat, events, info, library, side_info};
+use crate::core::app::{chat, events, info, library, side_info};
 use crate::keys::GlobalAct;
 
 /// After a key in the chat input: open, update or close the file suggestions.
 pub(in crate::core) fn update_at(app: &mut App, cmds: &mut Commands) {
     let named = named_templates(app);
-    super::chat::input(app, cmds, ComposerMsg::UpdateAt(named));
+    super::chat::input(app, cmds, |n| agent::Msg::input_update_at(n, named));
 }
 
 /// The files of the repository came for the suggestions of agent session `session`.
@@ -21,8 +21,7 @@ pub(in crate::core) fn files_listed(
     super::chat::input_of(
         app,
         cmds,
-        session,
-        ComposerMsg::FilesListed { files, named },
+        agent::Msg::input_files_listed(session, files, named),
     );
 }
 
@@ -52,16 +51,9 @@ pub(in crate::core) fn key_at(app: &mut App, cmds: &mut Commands, k: KeyEvent) -
     }
     let ctx = template_context(app, &rel);
     let file = Attachment::of(app.cfg.root.join(&rel));
-    let label = super::chat::label_of(super::chat::input(
-        app,
-        cmds,
-        ComposerMsg::AddChip {
-            base: chips::file_label(&rel),
-            context: Some(ctx),
-            attach: Some(file),
-            at_end: false,
-        },
-    ));
+    let label = super::chat::label_of(super::chat::input(app, cmds, |n| {
+        agent::Msg::input_chip(n, chips::file_label(&rel), Some(ctx), Some(file), false)
+    }));
     info::flash(
         app,
         format!(
@@ -77,7 +69,7 @@ pub(in crate::core) fn pick_template(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::input(side_info::input_slot(app), ComposerMsg::PickTemplate),
+        agent::Msg::input_pick_template(side_info::input_slot(app)),
     );
     update_at(app, cmds);
 }

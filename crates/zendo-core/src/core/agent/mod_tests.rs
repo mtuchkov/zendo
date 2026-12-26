@@ -5,18 +5,19 @@ use crate::core::agent::background_work::jobs::{self, RecapJob};
 use crate::core::agent::background_work::{self as work, recaps};
 use crate::core::agent::connection::link;
 use crate::core::agent::conversation;
+use crate::core::agent::conversation::ComposerMsg;
 use crate::core::agent::conversation::chat_input::Msg as ChatMsg;
 use crate::core::agent::{
     LightModel as AgentNews, RecapRead, connection, conversation::hold, conversation::images,
     conversation::transcript,
 };
 use crate::core::app;
-use crate::core::app::{ComposerMsg, Outgoing};
+use crate::core::app::Outgoing;
 use crate::core::shared::Programs;
 use crate::core::shared::RecapInput;
 use crate::core::shared::agent;
-use crate::core::shared::agent::Attachment;
 use crate::core::shared::agent::api::{Api, Light};
+use crate::core::shared::agent::{Attachment, JobsOut};
 use crate::core::shared::board::BOARD_REQUEST;
 use crate::core::shared::board::{self, BoardNews};
 use crate::core::shared::input_out::InputOut;
@@ -381,8 +382,8 @@ fn a_throwaway_session_names_a_pasted_image_in_the_group() {
     assert!(sent.is_empty(), "{sent:?}");
 }
 
-// COMP-7, ADR 0008: the throwaway session of a job that ended goes at the agent, before the root
-// gets the job.
+// COMP-7, ADR 0008: the throwaway session of a job that ended goes at the agent; the end of the
+// job stays in the pillar, and a recap with no answer tells the root nothing.
 #[test]
 fn a_job_that_ended_forgets_its_session() {
     let mut g = running();
@@ -402,11 +403,7 @@ fn a_job_that_ended_forgets_its_session() {
         stop: "end".into(),
     };
     let out = g.update(Msg::from(end), times::now());
-    let ended = |o: &Out| matches!(o, Out::Jobs(jobs::Out::Ended { key }) if key == "(recap) a.md");
-    assert!(
-        matches!(&out[..], [Out::LinkAsk(_), last] if ended(last)),
-        "{out:?}"
-    );
+    assert!(matches!(&out[..], [Out::LinkAsk(_)]), "{out:?}");
     assert!(
         matches!(&agent_commands(out)[..], [agent::Cmd::Forget { key }] if key == "(recap) a.md")
     );
@@ -455,7 +452,7 @@ fn the_input_of_a_recap_starts_it_only_while_the_agent_is_up() {
     g.update(next(), times::at(now));
     let start = g.update(came(), times::at(now));
     assert!(
-        matches!(&start[..], [Out::Jobs(jobs::Out::RecapStart { input, auto: false })] if input.rel == "a.md"),
+        matches!(&start[..], [Out::Jobs(JobsOut::RecapStart { input, auto: false })] if input.rel == "a.md"),
         "{start:?}"
     );
 }

@@ -2,9 +2,10 @@
 //! files and attachments, and the outs that come back. The other modules of the root wait for
 //! these outs, and only this module reads them, each as the plain value that its caller needs.
 use crate::core::agent;
+use crate::core::agent::ComposerMsg;
 use crate::core::app::{
-    App, AtKey, Attachment, Chip, Commands, ComposerMsg, KeyEvent, PathBuf, Question, chips,
-    events, held, info, side_info, undo,
+    App, AtKey, Attachment, Chip, Commands, KeyEvent, PathBuf, Question, chips, events, held, info,
+    side_info, undo,
 };
 use crate::core::shared::input_out::InputOut;
 use crate::keys::ChatAct;
@@ -72,14 +73,14 @@ pub(in crate::core) fn pasted_into_chat(
             .into_iter()
             .for_each(|p| attach(app, cmds, Attachment::of(p))),
         None if chips::paste_is_chip(s) => {
-            input(app, cmds, ComposerMsg::PasteChip(s.to_string()));
+            input(app, cmds, |n| {
+                agent::Msg::input_paste_chip(n, s.to_string())
+            });
         }
         // The marks in a pasted text are text, not chips (CLAUDE-61).
-        None => drop(input(
-            app,
-            cmds,
-            ComposerMsg::TypeStr(chips::escape_marks(s)),
-        )),
+        None => drop(input(app, cmds, |n| {
+            agent::Msg::input_type(n, chips::escape_marks(s))
+        })),
     }
 }
 
@@ -89,16 +90,9 @@ pub(in crate::core) fn save_drafts(app: &mut App, cmds: &mut Commands) {
 }
 
 fn attach_as(app: &mut App, cmds: &mut Commands, label: String, a: Attachment) {
-    let label = label_of(input(
-        app,
-        cmds,
-        ComposerMsg::AddChip {
-            base: label,
-            context: None,
-            attach: Some(a),
-            at_end: false,
-        },
-    ));
+    let label = label_of(input(app, cmds, |n| {
+        agent::Msg::input_chip(n, label, None, Some(a), false)
+    }));
     info::flash(
         app,
         format!(
@@ -116,38 +110,31 @@ pub(in crate::core) fn add_text_chip(
     base: String,
     context: String,
 ) -> String {
-    label_of(input(
-        app,
-        cmds,
-        ComposerMsg::AddChip {
-            base,
-            context: Some(context),
-            attach: None,
-            at_end: true,
-        },
-    ))
+    label_of(input(app, cmds, |n| {
+        agent::Msg::input_chip(n, base, Some(context), None, true)
+    }))
 }
 
-/// A message of the chat input of the active agent session; its outs come back to the caller.
+/// A message of the chat input of the active slot, which `msg` builds for that slot with a
+/// constructor of the agent group; its outs come back to the caller.
 pub(in crate::core) fn input(
     app: &mut App,
     cmds: &mut Commands,
-    msg: ComposerMsg,
+    msg: impl FnOnce(usize) -> agent::Msg,
 ) -> Vec<agent::Out> {
     let session = side_info::input_slot(app);
-    input_of(app, cmds, session, msg)
+    input_of(app, cmds, msg(session))
 }
 
-/// A message of the chat input of agent session `session`; its outs come back to the caller. The
-/// agent group lifts the list of the files for the suggestions, which the runtime gives, as its
-/// command (COMP-6).
+/// A message of the chat input of a slot, built with a constructor of the agent group; its outs
+/// come back to the caller. The agent group lifts the list of the files for the suggestions,
+/// which the runtime gives, as its command (COMP-6).
 pub(in crate::core) fn input_of(
     app: &mut App,
     cmds: &mut Commands,
-    session: usize,
-    msg: ComposerMsg,
+    msg: agent::Msg,
 ) -> Vec<agent::Out> {
-    events::agent_update(app, cmds, agent::Msg::input(session, msg))
+    events::agent_update(app, cmds, msg)
 }
 
 /// The label that a chip got, from the outs of the chat input.
@@ -171,7 +158,7 @@ pub(in crate::core) fn at_key(
     act: Option<ChatAct>,
     take: bool,
 ) -> AtKey {
-    input(app, cmds, ComposerMsg::KeyAt { key, act, take })
+    input(app, cmds, |n| agent::Msg::input_key_at(n, key, act, take))
         .into_iter()
         .find_map(|o| {
             if let agent::Out::Chat(InputOut::At(v)) = o {
@@ -191,21 +178,23 @@ pub(in crate::core) fn slash_key(
     act: Option<ChatAct>,
     take: bool,
 ) -> bool {
-    input(app, cmds, ComposerMsg::KeySlash { key, act, take })
-        .iter()
-        .any(|o| matches!(o, agent::Out::Chat(InputOut::Slash)))
+    input(app, cmds, |n| {
+        agent::Msg::input_key_slash(n, key, act, take)
+    })
+    .iter()
+    .any(|o| matches!(o, agent::Out::Chat(InputOut::Slash)))
 }
 
 /// Whether the date selector of the active input took the key (TEXT-16, TEXT-17).
 pub(in crate::core) fn date_key(app: &mut App, cmds: &mut Commands, key: DateKey) -> bool {
-    input(app, cmds, ComposerMsg::Date(key))
+    input(app, cmds, |n| agent::Msg::input(n, ComposerMsg::Date(key)))
         .iter()
         .any(|o| matches!(o, agent::Out::Chat(InputOut::Took)))
 }
 
 /// The selected text of the active input, copied, and cut with `cut` (PANES-37).
 pub(in crate::core) fn selected(app: &mut App, cmds: &mut Commands, cut: bool) -> Option<String> {
-    input(app, cmds, ComposerMsg::Selected { cut })
+    input(app, cmds, |n| agent::Msg::input_copy(n, cut))
         .into_iter()
         .find_map(|o| {
             if let agent::Out::Chat(InputOut::Copied(t)) = o {
@@ -218,7 +207,7 @@ pub(in crate::core) fn selected(app: &mut App, cmds: &mut Commands, cut: bool) -
 
 /// The next pick of `n` in the active input.
 pub(in crate::core) fn next_pick(app: &mut App, cmds: &mut Commands, n: usize) -> usize {
-    input(app, cmds, ComposerMsg::NextPick(n))
+    input(app, cmds, |slot| agent::Msg::input_next_pick(slot, n))
         .into_iter()
         .find_map(|o| {
             if let agent::Out::Chat(InputOut::Pick(v)) = o {
@@ -232,7 +221,7 @@ pub(in crate::core) fn next_pick(app: &mut App, cmds: &mut Commands, n: usize) -
 
 /// The text that leaves the active input.
 pub(in crate::core) fn take_text(app: &mut App, cmds: &mut Commands) -> String {
-    input(app, cmds, ComposerMsg::TakeText)
+    input(app, cmds, agent::Msg::input_take_text)
         .into_iter()
         .find_map(|o| {
             if let agent::Out::Chat(InputOut::Text(v)) = o {
@@ -246,7 +235,7 @@ pub(in crate::core) fn take_text(app: &mut App, cmds: &mut Commands) -> String {
 
 /// The context of the next question, which leaves the active input.
 pub(in crate::core) fn take_context(app: &mut App, cmds: &mut Commands) -> Option<String> {
-    input(app, cmds, ComposerMsg::TakeContext)
+    input(app, cmds, agent::Msg::input_take_context)
         .into_iter()
         .find_map(|o| {
             if let agent::Out::Chat(InputOut::Context(v)) = o {
@@ -260,7 +249,7 @@ pub(in crate::core) fn take_context(app: &mut App, cmds: &mut Commands) -> Optio
 
 /// The files and images that leave the active input.
 pub(in crate::core) fn take_attach(app: &mut App, cmds: &mut Commands) -> Vec<Attachment> {
-    input(app, cmds, ComposerMsg::TakeAttach)
+    input(app, cmds, agent::Msg::input_take_attach)
         .into_iter()
         .find_map(|o| {
             if let agent::Out::Chat(InputOut::Attach(v)) = o {
@@ -278,7 +267,7 @@ pub(in crate::core) fn take_message(
     cmds: &mut Commands,
     slot: usize,
 ) -> Option<(String, Vec<Chip>)> {
-    input_of(app, cmds, slot, ComposerMsg::TakeMessage)
+    input_of(app, cmds, agent::Msg::input_take_message(slot))
         .into_iter()
         .find_map(|o| {
             if let agent::Out::Chat(InputOut::Message(q, chips)) = o {
@@ -295,7 +284,7 @@ pub(in crate::core) fn take_question(
     cmds: &mut Commands,
     absent: BTreeSet<PathBuf>,
 ) -> Option<Question> {
-    input(app, cmds, ComposerMsg::TakeQuestion(absent))
+    input(app, cmds, |n| agent::Msg::input_take_question(n, absent))
         .into_iter()
         .find_map(|o| {
             if let agent::Out::Chat(InputOut::Question(v)) = o {
@@ -311,6 +300,6 @@ pub(in crate::core) fn close_picks(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::input(side_info::input_slot(app), ComposerMsg::ClosePicks),
+        agent::Msg::input_close_picks(side_info::input_slot(app)),
     );
 }

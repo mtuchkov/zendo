@@ -8,7 +8,8 @@ use crate::core::agent::support;
 use crate::core::agent::{connection, conversation::transcript};
 use crate::core::app::session_key;
 use crate::core::shared::agent::{
-    Choice, Cmd as AgentCmd, DiffView, Event, ForkCmd, ToolInfo, ToolState, fork_key, side_key,
+    Choice, Cmd as AgentCmd, DiffView, Event, ForkCmd, JobsOut, ToolInfo, ToolState, fork_key,
+    side_key,
 };
 use crate::core::shared::{Item, RECAP_PREFIX};
 use crate::core::times;
@@ -130,7 +131,7 @@ fn the_events_of_a_job_go_to_the_jobs() {
         "{out:?}"
     );
     assert!(
-        matches!(out.last(), Some(Out::Jobs(jobs::Out::RecapKeep { text, .. })) if text == "recap"),
+        matches!(out.last(), Some(Out::Jobs(JobsOut::RecapKeep { text, .. })) if text == "recap"),
         "{out:?}"
     );
     assert!(g.threads().get(&key).is_none(), "no thread in the chat");

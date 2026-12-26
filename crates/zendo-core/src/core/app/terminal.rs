@@ -2,7 +2,7 @@
 //! the transcript into a terminal, `alt-F5` also runs it, and `F5` elsewhere shows the `F5`
 //! terminal.
 use super::{App, Commands, Focus, KeyEvent, Mode, Pass, SESSIONS, count};
-use crate::core::app::{ComposerMsg, events, files_apply, info, input, modes, side_info};
+use crate::core::app::{events, files_apply, info, input, modes, side_info};
 use crate::core::screen::look;
 use crate::core::shared::session::TERMINALS;
 use crate::core::ui::cli;
@@ -64,7 +64,7 @@ pub(in crate::core) fn insert_output(app: &mut App, cmds: &mut Commands) {
         events::agent_msg(
             app,
             cmds,
-            agent::Msg::input(side_info::input_slot(app), ComposerMsg::DropPick),
+            agent::Msg::input_drop_pick(side_info::input_slot(app)),
         );
         return info::flash(app, "no terminal has the result of a command yet");
     }
@@ -73,7 +73,7 @@ pub(in crate::core) fn insert_output(app: &mut App, cmds: &mut Commands) {
     let Some(text) = app.agent.result_text(order[next], &name) else {
         return;
     };
-    super::chat::input(app, cmds, ComposerMsg::TypeStr(text));
+    super::chat::input(app, cmds, |n| agent::Msg::input_type(n, text));
 }
 
 /// The terminal in the chat pane has the keys: the chat pane is on the screen and has the focus.

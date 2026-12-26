@@ -1,9 +1,7 @@
 //! The keys of the chat transcript that need more than the transcript: `y` copies, and `a` adds
 //! the text to the chat input as a chip of its own color.
 use super::{App, CHAT_MARK, Commands, chips};
-use crate::core::app::{
-    ComposerMsg, chat_keys, count, events, fit, info, link_open, selection, steps,
-};
+use crate::core::app::{chat_keys, count, events, fit, info, link_open, selection, steps};
 use crate::core::shared::link_ask::NoLink;
 use crate::core::{agent, app};
 use crate::keys::{ChatAct, TranscriptAct};
@@ -68,16 +66,15 @@ fn transcript_to_chat(app: &mut App, cmds: &mut Commands) {
     }
     let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
     let ctx = format!("Text from this chat:\n{quoted}");
-    let label = super::chat::label_of(super::chat::input(
-        app,
-        cmds,
-        ComposerMsg::AddChip {
-            base: format!("{CHAT_MARK} {}", chips::text_label(&text)),
-            context: Some(ctx),
-            attach: None,
-            at_end: true,
-        },
-    ));
+    let label = super::chat::label_of(super::chat::input(app, cmds, |n| {
+        agent::Msg::input_chip(
+            n,
+            format!("{CHAT_MARK} {}", chips::text_label(&text)),
+            Some(ctx),
+            None,
+            true,
+        )
+    }));
     events::agent_msg(app, cmds, agent::Msg::view_unselect());
     info::flash(
         app,

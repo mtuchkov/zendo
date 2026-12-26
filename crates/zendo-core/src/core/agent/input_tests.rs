@@ -143,3 +143,16 @@ fn the_group_passes_on_the_views_of_an_input() {
     assert_eq!(g.chip_window_rows(1, 10, 10), 2);
     assert_eq!(g.chip_window_lines(1, 10, 1), [("one".to_string(), false)]);
 }
+
+// TEXT-1, HISTORY-5, COMP-5: the group moves the cursor of an input by one row with the message of
+// its constructor: up to the first row of two, and down again, without the history.
+#[test]
+fn the_cursor_of_an_input_moves_by_one_row() {
+    let mut g = Agent::default();
+    g.update(Msg::input_type(7, "one\ntwo".into()), times::now());
+    assert_eq!(g.input_cursor(7), (1, 3));
+    g.update(Msg::edit_move(7, true, 80), times::now());
+    assert_eq!(g.input_cursor(7).0, 0, "up to the first row");
+    g.update(Msg::edit_move(7, false, 80), times::now());
+    assert_eq!(g.input_cursor(7).0, 1, "down to the last row");
+}

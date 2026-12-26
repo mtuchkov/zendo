@@ -7,9 +7,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use std::{fs, thread};
 use zendo::core::app::query;
-use zendo::core::app::{
-    CHAT_KEY, Cmd, ComposerMsg, Focus, Item, PasteInto, SAY_HERE, TAB_PAUSE, info,
-};
+use zendo::core::app::{CHAT_KEY, Cmd, Focus, Item, PasteInto, SAY_HERE, TAB_PAUSE, info};
 use zendo::core::docs;
 use zendo::core::shared::read_place;
 use zendo::core::{agent, app as core_app};
@@ -206,7 +204,7 @@ async fn slash_commands_come_from_the_agent_and_go_to_it_as_typed() {
         !screen.iter().any(|r| r.contains("the new of the agent")),
         "{screen:#?}"
     );
-    a.composer(ComposerMsg::TakeText);
+    a.composer(agent::Msg::input_take_text);
     typ(&mut a, "/si");
     let screen = draw(&mut a, 160, 30);
     assert!(
@@ -215,14 +213,14 @@ async fn slash_commands_come_from_the_agent_and_go_to_it_as_typed() {
             .any(|r| r.contains("/side") && r.contains("a side chat")),
         "`/side` of zendo (issue #103): {screen:#?}"
     );
-    a.composer(ComposerMsg::TakeText);
+    a.composer(agent::Msg::input_take_text);
     typ(&mut a, "first the risks, then /");
     let names = common::input::slash_hits(&a).unwrap_or_default();
     assert!(
         names.contains(&"review".to_string()) && !names.contains(&"new".to_string()),
         "after a space only the commands of the agent: {names:?}"
     );
-    a.composer(ComposerMsg::TakeText);
+    a.composer(agent::Msg::input_take_text);
     typ(&mut a, "/rev");
     assert!(
         common::input::slash_open(&a),

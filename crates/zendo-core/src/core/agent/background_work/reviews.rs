@@ -3,18 +3,10 @@
 //! the top of the file, and the lines show marked, until the user opens another file. The parent
 //! saves the file, starts the agent and sends the prompt (COMP-7).
 use crate::core::shared::At;
-use chrono::Local;
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
-/// The review of a file: a summary, and the confusing lines (from 0) with why.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Review {
-    pub rel: String,
-    pub summary: String,
-    pub lines: Vec<(usize, String)>,
-    pub at: chrono::DateTime<Local>,
-}
+pub use crate::core::shared::agent::Review;
 
 /// The second `ctrl-r` must come within this time of the first.
 pub const REVIEW_CHORD: Duration = Duration::from_millis(1500);
@@ -94,14 +86,6 @@ pub enum Out {
 }
 
 impl Reviews {
-    pub fn queue(&self) -> &VecDeque<String> {
-        &self.queue
-    }
-
-    pub fn armed(&self) -> Option<Instant> {
-        self.armed
-    }
-
     pub fn shown(&self) -> &Option<Review> {
         &self.shown
     }

@@ -1,13 +1,14 @@
 //! The questions for a name or a title that no light model takes, in the agent group alone
 //! (COMP-4): the group asks them in a throwaway session of the agent, with no out to the root.
 use super::super::{Agent, Cmd, Msg, Out, Start};
-use crate::core::agent::background_work::{self as work, jobs, titles};
+use crate::core::agent::background_work::{self as work, titles};
 use crate::core::agent::support;
 use crate::core::agent::{LightModel as AgentNews, conversation::transcript, sessions};
 use crate::core::shared::Item;
 use crate::core::shared::Programs;
 use crate::core::shared::TitleJob;
 use crate::core::shared::agent;
+use crate::core::shared::agent::JobsOut;
 use crate::core::shared::agent::api::{Api, Light};
 use crate::core::shared::agent::session_key;
 use crate::core::shared::items::Told;
@@ -37,6 +38,15 @@ fn api() -> Api {
     }
 }
 
+/// The outs of the end of the turn of the throwaway session `key`.
+fn end_turn(g: &mut Agent, key: &str) -> Vec<Out> {
+    let end = agent::Event::TurnEnd {
+        key: key.into(),
+        stop: "end".into(),
+    };
+    g.update(Msg::from(end), times::now())
+}
+
 /// The prompt of the only out, a command for the agent: its throwaway session and its text.
 fn prompt_of(outs: &[Out]) -> Option<(&str, &str)> {
     match outs {
@@ -59,10 +69,11 @@ fn a_name_that_no_light_model_takes_goes_to_a_throwaway_session() {
         Some(("(recap) name 1", "name it")),
         "{outs:?}"
     );
+    let outs = end_turn(&mut g, "(recap) name 1");
+    let answered = |o: &Out| matches!(o, Out::Jobs(JobsOut::NameAnswered { n: 0, .. }));
     assert!(
-        g.jobs()
-            .job()
-            .is_some_and(|j| j.name == Some((0, "c".into())) && !j.is_recap())
+        outs.iter().any(answered),
+        "the job of the name ran: {outs:?}"
     );
 }
 
@@ -107,13 +118,15 @@ fn a_title_that_no_light_model_takes_goes_to_a_throwaway_session() {
         Some(("(recap) title", "title it")),
         "{outs:?}"
     );
-    let title = TitleJob {
-        opened,
-        old: Some("Old".into()),
-    };
-    assert!(g.jobs().job().is_some_and(|j| j.title == Some(title)));
     assert!(g.asks_title(opened), "the question for the title runs");
     assert!(!g.asks_title(opened + chrono::Duration::seconds(1)));
+    let outs = end_turn(&mut g, "(recap) title");
+    let old = Some("Old".to_string());
+    let titled = outs.iter().any(|o| {
+        matches!(o, Out::Jobs(JobsOut::TitleAnswered { job, .. })
+            if *job == TitleJob { opened, old: old.clone() })
+    });
+    assert!(titled, "the answer keeps the old title: {outs:?}");
 }
 
 // NAMES-15, COMP-7 (#314): while a light model answers, the question goes to it and waits for its
@@ -130,7 +143,9 @@ fn a_question_that_the_light_model_takes_starts_no_job() {
         ),
         "{outs:?}"
     );
-    assert!(g.asks_light_model() && g.jobs().job().is_none());
+    assert!(g.asks_light_model());
+    let outs = end_turn(&mut g, "(recap) name 1");
+    assert!(outs.is_empty(), "no job of the name: {outs:?}");
 }
 
 // NAMES-1, NAMES-16, COMP-3 (#314): the turn of the throwaway session of a name ends: the group
@@ -150,11 +165,12 @@ fn the_answer_of_a_throwaway_name_goes_up_as_the_answer_of_its_job() {
     };
     let outs = g.update(Msg::from(end), times::now());
     let named = outs.iter().any(|o| {
-        matches!(o, Out::Jobs(jobs::Out::NameAnswered { n: 0, id, answer })
+        matches!(o, Out::Jobs(JobsOut::NameAnswered { n: 0, id, answer })
             if id == "c" && answer == "fox")
     });
     assert!(named, "{outs:?}");
-    assert!(g.jobs().job().is_none());
+    let again = end_turn(&mut g, "(recap) name 1");
+    assert!(again.is_empty(), "the job went: {again:?}");
 }
 
 /// The group of `running()` whose agent told that it takes images, or not.

@@ -21,7 +21,7 @@ Source: `/data0/tmp-s4/critic-int-s5.md`.
 - The S6 line of the plan needs an entry for the docs pillar: it is closed, give its name count and the gaps that are left. Do the same for the agent pillar after passes 3–6. (The agent part is done; the docs part is open.)
 
 ## For the next integration critic
-- Done: [critic-s6-integrate-agent.md](critic-s6-integrate-agent.md) reviewed both; its findings F4 and F5 are fixed in the current files. Two doc commits on boundaries/base had no critic yet: cc3397a5 docs(plan) (the agent state after passes 3–5, the user's decisions of 2026-12-25, and the rewrite of the ~30-names lines in S6 and D-S6-2) and dae773e9 docs(handoff) (the entry for passes 3–5). Review them in the next integration critic.
+- Done: [critic-s6-integrate-agent.md](critic-s6-integrate-agent.md) reviewed both; its findings F4 and F5 are fixed in the current files. Two doc commits on boundaries/base had no critic yet: cc3397a5 docs(plan) (the agent state after passes 3–5, the user's decisions of 2026-12-25, and the rewrite of the ~30-names lines in S6 and D-S6-2) and dae773e9 docs(handoff) (the entry for passes 3–5).
 
 ## From docs pass 3
 - Commits 3ceb6216 and 63d8ae97 of s6-docs3 fail the doc tests on their own. 1fef107a fixes them. When you integrate, fold 1fef107a into the commits it fixes, so that each commit passes the doc tests.

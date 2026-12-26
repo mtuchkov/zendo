@@ -2,10 +2,10 @@
 use super::{Api, App, Cmd, Commands, Config, Machine, PathBuf, init};
 use crate::core::app::Focus;
 use crate::core::app::msg::Msg;
-use crate::core::app::{chat, modes, side_chat, step};
+use crate::core::app::{chat, events, modes, side_chat, step};
 use crate::core::screen::look;
 use crate::core::screen::look::fonts as core_fonts;
-use crate::core::shared::agent::fork_key;
+use crate::core::shared::agent::{Event, fork_key};
 use crate::core::shared::settings::Settings;
 use crate::core::shared::state::State;
 use crate::core::times;
@@ -199,13 +199,33 @@ fn the_keyboard_protocol_comes_as_a_message() {
     assert!(app.keys.legacy);
 }
 
+/// The agent of `app` starts and tells its name: it is idle.
+fn idle_agent(app: &mut App) {
+    let start = core_agent::Msg::start_agent(
+        "agent".into(),
+        Default::default(),
+        "/r".into(),
+        "/r/log".into(),
+    );
+    let ready = core_agent::Msg::from(Event::Ready {
+        agent: "claude".into(),
+        can_load: true,
+        can_image: true,
+        can_fork: true,
+    });
+    step::run(app, |a, c| {
+        events::agent_msg(a, c, start);
+        events::agent_msg(a, c, ready);
+    });
+}
+
 // WORK-18, WORK-19, PROFILE-14: `auto_recap = false` turns the automatic recaps off, and so does an error of
 // `auto_recap` in any file of the run, over a `true` of an earlier file; by default they are on.
 #[test]
 fn auto_recap_false_or_an_error_turns_the_idle_recaps_off() {
     let now = times::now();
     let on = |cfg: Config, user: Settings| {
-        init(
+        let mut app = init(
             cfg,
             &user,
             Machine::default(),
@@ -213,11 +233,9 @@ fn auto_recap_false_or_an_error_turns_the_idle_recaps_off() {
             testing::identity(),
             false,
         )
-        .0
-        .agent
-        .jobs()
-        .recap_at(now.instant)
-        .is_some()
+        .0;
+        idle_agent(&mut app);
+        app.agent.recap_at(now.instant).is_some()
     };
     assert!(on(Config::default(), Settings::default()), "on by default");
     assert!(on(

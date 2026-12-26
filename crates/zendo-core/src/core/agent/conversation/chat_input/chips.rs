@@ -4,8 +4,7 @@ use super::Composer;
 use crate::core::shared::Chip;
 use crate::core::shared::agent::Attachment;
 pub use crate::core::shared::chip_text::{
-    CLOSE, LABEL_END, OPEN, body_of, chip_ranges, escape, inline, label_of, text_label, unescape,
-    unknown,
+    CLOSE, OPEN, body_of, chip_ranges, escape, inline, label_of, text_label, unescape, unknown,
 };
 #[cfg(test)]
 use crate::core::shared::chip_text::{PASTE_CHIP_CHARS, file_label, paste_is_chip};

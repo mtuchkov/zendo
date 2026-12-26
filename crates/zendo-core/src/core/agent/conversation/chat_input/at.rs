@@ -19,8 +19,7 @@ pub struct AtPick {
     pub templates: bool,
 }
 
-/// The suggestions show 4 at a time.
-pub const AT_ROWS: usize = 4;
+pub use crate::core::shared::input_view::AT_ROWS;
 
 /// The templates: the ones that project-structure.toml names, and the files of `templates` folders.
 fn template_files(named: &[PathBuf], files: &[PathBuf]) -> Vec<PathBuf> {

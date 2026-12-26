@@ -9,9 +9,6 @@ use std::time::{Duration, Instant};
 /// HANDOFF-6).
 pub const HOLD_AGAIN: Duration = Duration::from_secs(5);
 
-/// The first prompt of Claude Code after a stop (HANDOFF-5).
-pub const CONTINUE: &str = "The last turn was stopped. Continue it.";
-
 /// The session view that waits for the end of a turn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Hold {

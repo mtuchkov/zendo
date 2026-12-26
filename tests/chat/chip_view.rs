@@ -8,8 +8,9 @@ use ratatui::buffer::Buffer;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::{fs, io};
+use zendo::core::agent::Msg as AgentMsg;
 use zendo::core::app::query;
-use zendo::core::app::{CHAT_KEY, ComposerMsg, Focus, Item, info};
+use zendo::core::app::{CHAT_KEY, Focus, Item, info};
 use zendo::core::shared::agent;
 use zendo::core::shared::agent::Attachment;
 use zendo::core::ui::CHIP_DIM;
@@ -265,11 +266,14 @@ async fn a_double_click_on_an_image_chip_opens_it_outside() {
     fs::write(&bin, [0u8, 159, 146, 150]).unwrap();
     let mut a = chat(&root);
     a.set_opener(record);
-    a.composer(ComposerMsg::AddChip {
-        base: "Image #1".into(),
-        context: None,
-        attach: Some(Attachment::Image(png.clone())),
-        at_end: false,
+    a.composer(|n| {
+        AgentMsg::input_chip(
+            n,
+            "Image #1".into(),
+            None,
+            Some(Attachment::Image(png.clone())),
+            false,
+        )
     });
     a.on_paste(bin.display().to_string());
     double_click_chip(&mut a, 0);
@@ -290,11 +294,14 @@ async fn a_gone_file_shows_its_error_in_the_chip_window() {
     let mut a = chat(&root);
     a.set_opener(fail);
     a.on_paste(root.join(B).display().to_string());
-    a.composer(ComposerMsg::AddChip {
-        base: "Image #1".into(),
-        context: None,
-        attach: Some(Attachment::Image(png)),
-        at_end: false,
+    a.composer(|n| {
+        AgentMsg::input_chip(
+            n,
+            "Image #1".into(),
+            None,
+            Some(Attachment::Image(png)),
+            false,
+        )
     });
     fs::remove_file(root.join(B)).unwrap();
     double_click_chip(&mut a, 0);

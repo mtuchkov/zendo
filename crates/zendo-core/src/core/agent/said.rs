@@ -1,7 +1,8 @@
 //! What the connection and the conversation tell, routed in the group (COMP-3, COMP-7): an
 //! out-message for a sibling goes back into the group as its message, the rest goes up to the
 //! root.
-use super::{Agent, Cmd, Msg, Out, ProcessesOut, asks, background_work, connection, conversation};
+use super::{Agent, Cmd, Msg, Out, asks, background_work, connection, conversation};
+use crate::core::shared::agent::ProcessesOut;
 use crate::core::shared::{At, agent};
 
 /// What the connection tells: a command goes up as a command of the group, the search for the

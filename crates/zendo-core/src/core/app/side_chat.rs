@@ -2,16 +2,16 @@
 //! (ASIDE-1 to ASIDE-24, ADR 0032). The side chats component keeps the tabs; the root asks the
 //! agent for the forks and moves the questions between the inputs and the threads.
 use super::{App, Commands, Focus, Item, Outgoing, Question, SESSIONS, agent, chips, session_key};
-use crate::core::agent::shown_chip;
 use crate::core::agent::{Msg as AgentMsg, Out as AgentOut};
 use crate::core::app::side_info::{side_session, slot_of_key, thread_key};
-use crate::core::app::{ComposerMsg, chat, events, forks, info};
+use crate::core::app::{chat, events, forks, info};
 use crate::core::shared::agent::MOST_TABS;
 use crate::core::shared::agent::{fork_id, is_side, strip_side};
+use crate::core::shared::chip_text::shown_chip;
 
 /// A message of the side chats, which the agent group takes as any message of it
-/// (`events::agent_update`); their outs come back to the caller. A named seam: it keeps each call of
-/// the root that tells the tabs of the second row readable as one.
+/// (`events::agent_update`); their outs come back to the caller. A named seam: it keeps each call
+/// of the root that tells the tabs of the second row readable as one.
 pub(super) fn sides_msg(app: &mut App, cmds: &mut Commands, msg: AgentMsg) -> Vec<AgentOut> {
     events::agent_update(app, cmds, msg)
 }
@@ -21,10 +21,16 @@ pub(super) fn say_in(app: &mut App, cmds: &mut Commands, key: &str, item: Item) 
     events::agent_msg(app, cmds, AgentMsg::thread_item(key.to_string(), item));
 }
 
-/// A message of the chat input of the thread `key`: of its tab, or of its agent session.
-pub(super) fn input_of_key(app: &mut App, cmds: &mut Commands, key: &str, msg: ComposerMsg) {
+/// A message of the chat input of the thread `key`: of its tab, or of its agent session; `msg`
+/// builds it for that slot with a constructor of the agent group.
+pub(super) fn input_of_key(
+    app: &mut App,
+    cmds: &mut Commands,
+    key: &str,
+    msg: impl FnOnce(usize) -> AgentMsg,
+) {
     let slot = slot_of_key(app, key);
-    chat::input_of(app, cmds, slot, msg);
+    chat::input_of(app, cmds, msg(slot));
 }
 
 /// Open a side chat of the active agent session for `q`, `/side <question>` as the user sent it,
@@ -34,7 +40,7 @@ pub(super) fn open_side(app: &mut App, cmds: &mut Commands, q: Question, scope: 
     // The files and images of the question go with it into the side chat.
     let attach = chat::take_attach(app, cmds);
     let opened = sides_msg(app, cmds, AgentMsg::side_open(side_session(app)));
-    chat::input(app, cmds, ComposerMsg::GiveAttach(attach));
+    chat::input(app, cmds, |n| AgentMsg::input_give_attach(n, attach));
     // The agent group opens none for an agent that copies no session, and says why (ASIDE-6).
     let refused = opened.iter().find_map(|o| match o {
         AgentOut::SideRefused(why) => Some(*why),
@@ -69,7 +75,9 @@ pub(super) fn open_side(app: &mut App, cmds: &mut Commands, q: Question, scope: 
 /// A side chat or a fork that does not open leaves what the user sent in the input that shows.
 pub(super) fn keep_typed(app: &mut App, cmds: &mut Commands, typed: &str) {
     if !typed.is_empty() {
-        chat::input(app, cmds, ComposerMsg::PutBack(typed.to_string()));
+        chat::input(app, cmds, |n| {
+            AgentMsg::input_put_back(n, typed.to_string())
+        });
     }
 }
 
@@ -101,7 +109,9 @@ pub(super) fn fork_side(app: &mut App, cmds: &mut Commands, key: String, out: Ou
         .is_none_or(|t| t.session.is_none())
         && app.state.session(&app.cfg.threads_key(), &parent).is_none()
     {
-        input_of_key(app, cmds, &key, ComposerMsg::PutBack(out.question));
+        input_of_key(app, cmds, &key, |n| {
+            AgentMsg::input_put_back(n, out.question)
+        });
         return say_in(
             app,
             cmds,
@@ -239,7 +249,7 @@ fn unsend_side(app: &mut App, cmds: &mut Commands, key: &str) -> Option<String> 
 /// The fork of a tab failed: its questions go back into its input (ASIDE-18).
 pub(super) fn side_failed(app: &mut App, cmds: &mut Commands, key: &str) {
     if let Some(text) = unsend_side(app, cmds, key) {
-        input_of_key(app, cmds, key, ComposerMsg::PutBack(text));
+        input_of_key(app, cmds, key, |n| AgentMsg::input_put_back(n, text));
     }
 }
 
@@ -270,7 +280,7 @@ pub(super) fn side_refused(app: &mut App, cmds: &mut Commands, key: &str, text: 
     close_side_key(app, cmds, key);
     if !text_back.is_empty() {
         let back = text_back.join("\n");
-        input_of_key(app, cmds, &thread, ComposerMsg::PutBack(back));
+        input_of_key(app, cmds, &thread, |n| AgentMsg::input_put_back(n, back));
     }
     say_in(app, cmds, &thread, Item::Error(text));
 }
@@ -290,7 +300,7 @@ pub(super) fn reopen_sides(app: &mut App, cmds: &mut Commands) {
         .collect();
     for (key, fork) in keys {
         if let Some(text) = unsend_side(app, cmds, &key) {
-            input_of_key(app, cmds, &key, ComposerMsg::PutBack(text));
+            input_of_key(app, cmds, &key, |n| AgentMsg::input_put_back(n, text));
         }
         if fork {
             sides_msg(app, cmds, AgentMsg::side_waits(key, false));

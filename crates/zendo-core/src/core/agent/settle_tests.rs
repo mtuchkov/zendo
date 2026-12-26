@@ -6,7 +6,7 @@ use crate::core::agent::connection::link;
 use crate::core::agent::support;
 use crate::core::agent::{Cmd, LightModel as AgentNews, connection, conversation::transcript};
 use crate::core::shared::agent::api::Api;
-use crate::core::shared::agent::{NamesOut, session_key};
+use crate::core::shared::agent::{JobsOut, NamesOut, session_key};
 use crate::core::shared::{At, Item, Outgoing};
 use crate::core::times;
 
@@ -97,7 +97,7 @@ fn asks_title(outs: &[Out]) -> bool {
 
 fn starts_review(outs: &[Out]) -> bool {
     outs.iter()
-        .any(|o| matches!(o, Out::Jobs(jobs::Out::ReviewStart(rel)) if rel == "a.md"))
+        .any(|o| matches!(o, Out::Jobs(JobsOut::ReviewStart(rel)) if rel == "a.md"))
 }
 
 fn reads_recap(outs: &[Out]) -> bool {
@@ -194,7 +194,7 @@ fn a_file_that_waits_for_its_metadata_goes_before_a_title() {
     g.update(Msg::Work(work::Msg::Jobs(jobs::Msg::Meta(ask))), at());
     let asks_meta = |outs: &[Out]| {
         outs.iter()
-            .any(|o| matches!(o, Out::Jobs(jobs::Out::MetaAsk(rel)) if rel == "a.md"))
+            .any(|o| matches!(o, Out::Jobs(JobsOut::MetaAsk(rel)) if rel == "a.md"))
     };
     let first = g.update(settle(true), at());
     assert!(asks_meta(&first) && !asks_title(&first), "{first:?}");

@@ -6,8 +6,8 @@ use super::{
 };
 use crate::core::app::chip_keys::tools;
 use crate::core::app::query;
-use crate::core::app::{AT_ROWS, side_info};
-use crate::core::shared::input_view::{InputView, Picks};
+use crate::core::app::side_info;
+use crate::core::shared::input_view::{AT_ROWS, InputView, Picks};
 use std::path::PathBuf;
 
 /// The input box: the text with its chips, or the hint `hint` while it is empty. The cursor shows

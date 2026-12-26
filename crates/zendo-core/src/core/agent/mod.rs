@@ -5,7 +5,7 @@
 //! processes and the log of the agent. They send each other out-messages, so they have one parent
 //! below the root.
 mod answers;
-mod ask_msgs;
+pub(in crate::core::agent) mod ask_msgs;
 mod asks;
 pub(in crate::core::agent) mod background_work;
 mod board;
@@ -15,6 +15,7 @@ pub(in crate::core::agent) mod connection;
 pub(in crate::core::agent) mod conversation;
 mod event;
 mod input;
+pub(in crate::core::agent) mod input_msgs;
 mod lift;
 mod out;
 mod processes;
@@ -23,16 +24,16 @@ mod said;
 pub(in crate::core::agent) mod sessions;
 mod settle;
 mod settle_rows;
-mod side_msgs;
+pub(in crate::core::agent) mod side_msgs;
 mod slots;
 mod start;
 mod steps_at;
 mod tab_reads;
-mod term_msgs;
+pub(in crate::core::agent) mod term_msgs;
 mod terms;
-mod thread_msgs;
+pub(in crate::core::agent) mod thread_msgs;
 mod view_draw;
-mod view_msgs;
+pub(in crate::core::agent) mod view_msgs;
 mod view_reads;
 mod wrap;
 pub use board::Sub;
@@ -41,24 +42,12 @@ pub use event::Heard;
 // The answers of the runtime, one type for each kind of effect (ADR 0043).
 pub use answers::{LightModel, LogLines, NotSent, RecapRead, Scan, Stop};
 pub use chat_answers::{ChipOpened, FilesDropped, FilesListed};
-// The prompt with which Claude Code goes on after a stop (`Out::StartCli`, HANDOFF-5).
-pub use conversation::CONTINUE;
 pub use out::Out;
 pub use settle::Settle;
 pub use start::Start;
-// The commands of the children, the news that answers them, and the types that they carry
-// (COMP-6, PILLAR-4).
-pub use background_work::jobs::Out as JobsOut;
-// What the names, the titles and the reviews tell the root (`Out::Names`, `Out::Titles`).
-pub use background_work::reviews::{Review, Reviews};
-pub use background_work::titles::Out as TitlesOut;
-// The messages of the children, which the root still builds: the constructors of `Msg` replace
-// them one by one (COMP-5, step S6).
+// The messages of the chat input that carry a type of `text`, which the root still builds: the
+// key of the date selector and the typed char (`input_msgs.rs`, COMP-5, step S6).
 pub use conversation::{ComposerMsg, EditMsg};
-// What the background processes and the log of the agent tell the root (BG-1, BG-4, COMMAND-8).
-pub use processes::Said as ProcessesOut;
-// The chat inputs: the label of a chip as it shows, and the `@` suggestions (CLAUDE-16, CLAUDE-49).
-pub use conversation::{AT_ROWS, shown_chip};
 // The threads, which the root reads (step S6).
 pub use conversation::{Thread, Threads};
 
@@ -187,9 +176,6 @@ impl Agent {
                 .for_each(|o| said::conversation_said(self, o, at, out)),
             Msg::Settle(s) => settle::settle(self, s, at, out),
             Msg::Work(msg) => self.work_msg(msg, at, out),
-            // The root takes the messages of Claude Code and the ends in their order: a new Claude
-            // session needs the sessions that the repository keeps (NAMES-4, SESSIONS-13).
-            // The root opens a terminal before its command goes in: the order stays with the root.
             Msg::Sessions(msg) => self.sessions_msg(msg, at, out),
             Msg::Event(e) => event::event(self, e, at, out),
             Msg::LightModel(answer) => self.route(answer.into_msg(), at, out),

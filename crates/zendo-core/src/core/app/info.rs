@@ -4,7 +4,7 @@ use super::{
     SESSIONS, SPLIT_PROMPT, THEMES, Theme, WAITS_FOR_NOTES, session_key,
 };
 use crate::core::app::handoff::handoff_command;
-use crate::core::app::{ComposerMsg, chat, cmd, events, fit, side_info, version};
+use crate::core::app::{chat, cmd, events, fit, side_info, version};
 use crate::core::screen::side::SidePanels;
 use crate::core::screen::status;
 use crate::core::shared::base_window::BaseView;
@@ -156,7 +156,7 @@ pub fn split_document(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::input(side_info::input_slot(app), ComposerMsg::Context(ctx)),
+        agent::Msg::input_context(side_info::input_slot(app), ctx),
     );
     let scope = scope(app, Pass::Front);
     // The task is about the document: it goes, whatever the chat tool says (TOOLS-14); not while

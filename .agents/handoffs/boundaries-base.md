@@ -153,8 +153,8 @@ pass) waits for the user.
   and the click of a step; the background processes and the log of the agent move from the
   leaving group into the pillar (D-S6-1), and the runtime gets their stop and log as plain data;
   the map of shown rows moves into `shared`, so the agent names no docs; the test doors and the
-  facts that only tests read go. `agent/mod.rs` gives out 48 names (45 `pub use`, plus `Agent`, `Msg` and `lay`), none
-  under `cfg(test)`.
+  facts that only tests read go. `agent/mod.rs` gives out 48 names (45 `pub use`, plus `Agent`,
+  `Msg` and `lay`), none under `cfg(test)`.
   Baselines: `graph_cross_edges` 1202 → 1196, `graph_core_cross_edges` 563 → 527,
   `graph_decisions_outside_owner` 235 → 226, `graph_platform_to_pillar` 151 → 146,
   `graph_root_fan_out` 42 → 40, `graph_component_cycle_cut` 11 → 5,

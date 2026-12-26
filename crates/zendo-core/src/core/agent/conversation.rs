@@ -18,12 +18,8 @@ pub(in crate::core::agent) mod transcript;
 mod view_msgs;
 
 pub use out::Out;
-// What the root builds or reads of a chat input and of the session view that waits, which the
-// agent group gives on (COMP-5): the changes and the edits of an input, the rows of the `@`
-// suggestions, the label of a chip as it shows, and the prompt after a stop (HANDOFF-5).
-pub use chat_input::composer::shown_chip;
-pub use chat_input::{AT_ROWS, ComposerMsg, EditMsg};
-pub use hold::CONTINUE;
+// What the agent group builds of a chat input (COMP-5).
+pub use chat_input::{ComposerMsg, EditMsg};
 // The threads and the rows of the chat view, which the agent group reads and gives on: the root
 // reads the threads, and the view draws the rows (VIEW-1, MODEL-7, step S6).
 pub(in crate::core::agent) use transcript::lay::Known;

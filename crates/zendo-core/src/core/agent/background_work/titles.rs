@@ -4,6 +4,7 @@
 //! user stays (FLOAT-21). The component keeps the closed floats and their questions; the parent
 //! asks the agent or its API and writes the title into the float or the file (COMP-7).
 use crate::core::shared::TitleJob;
+pub use crate::core::shared::agent::TitlesOut as Out;
 use crate::core::shared::note_title::{body_of, title_of, with_title};
 use chrono::{DateTime, Local};
 use std::collections::VecDeque;
@@ -73,30 +74,6 @@ pub enum Msg {
         failed: Option<String>,
         float: Option<String>,
     },
-}
-
-/// What the titles tell their parent.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Out {
-    /// A question waits: the agent has to run.
-    Waits,
-    /// Ask for the title of the note of the open float.
-    AskFloat(TitleJob),
-    /// Ask for the title of the note in `path`.
-    Ask { job: TitleJob, path: PathBuf },
-    /// The next question went: its float is gone.
-    Gone,
-    /// The open float gets the text `text` with the title `title` (FLOAT-18).
-    IntoFloat { title: String, text: String },
-    /// Put `title` into the file of a closed float, in place of `old`; `rename` by the title.
-    IntoFile {
-        path: PathBuf,
-        title: String,
-        old: Option<String>,
-        rename: bool,
-    },
-    /// A line for the status bar.
-    Flash(String),
 }
 
 impl Titles {

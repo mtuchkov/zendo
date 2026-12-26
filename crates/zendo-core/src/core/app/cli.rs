@@ -5,9 +5,9 @@ use super::{
     session_key,
 };
 use crate::core::agent as core_agent;
-use crate::core::agent::shown_chip;
 use crate::core::app::{background, chat, events, find, info, side_info, work};
 use crate::core::shared::agent::{fork_id, is_side};
+use crate::core::shared::chip_text::shown_chip;
 use crate::core::shared::session;
 use crate::keys as crate_keys;
 use crate::keys::{Pane, SessionAct};

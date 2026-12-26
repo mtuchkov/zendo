@@ -17,7 +17,7 @@ use zendo::core::shared::work_io::ENGAGED;
 use zendo::keys;
 
 use zendo::core::agent;
-use zendo::core::agent::Reviews;
+use zendo::core::shared::agent::Review;
 use zendo::docs::delta;
 use zendo::runtime::platform::Driver as App;
 use zendo_test_support::test_folder;
@@ -186,7 +186,7 @@ async fn recaps_on_request_and_when_idle() {
     for _ in 0..10 {
         a.tick();
     }
-    assert!(query::agent(&a).jobs().has_no_job());
+    assert!(query::agent(&a).takes_worktree_recap());
     assert_eq!(query::state(&a).files[REL].recap.as_ref().unwrap().at, at);
 }
 
@@ -205,7 +205,7 @@ async fn no_auto_recap_while_the_user_is_active() {
     for _ in 0..10 {
         a.tick();
     }
-    assert!(query::agent(&a).jobs().has_no_job());
+    assert!(query::agent(&a).takes_worktree_recap());
 }
 
 // WORK-18, WORK-2, WORK-9: with `auto_recap = false` in the settings, a file that the user worked
@@ -238,7 +238,7 @@ async fn auto_recap_off_keeps_the_recap_on_request() {
     for _ in 0..10 {
         a.tick();
     }
-    assert!(query::agent(&a).jobs().has_no_job());
+    assert!(query::agent(&a).takes_worktree_recap());
     assert!(
         query::state(&a)
             .files
@@ -295,9 +295,7 @@ async fn a_review_in_write_mode_saves_the_typed_text_first() {
     a.on_key(ctrl_r);
     let saved = fs::read_to_string(root.join(REL)).unwrap();
     assert!(saved.contains("The log goes away soon."), "{saved}");
-    until(&mut a, "the review", |a| reviews(a).shown().is_some()).await;
-    let r = reviews(&a).shown().clone().unwrap();
-    assert_eq!(r.rel, REL);
+    until(&mut a, "the review", |a| review(a).is_some()).await;
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -322,10 +320,13 @@ async fn ctrl_r_twice_marks_the_confusing_lines() {
     .await;
     let ctrl_r = KeyEvent::new(KeyCode::Char('r'), KeyModifiers::CONTROL);
     a.on_key(ctrl_r);
-    assert!(!reviews(&a).waits(REL), "one ctrl-r waits for the second");
+    assert!(
+        !query::agent(&a).reads_for_review(REL),
+        "one ctrl-r waits for the second"
+    );
     a.on_key(ctrl_r);
-    until(&mut a, "the review", |a| reviews(a).shown().is_some()).await;
-    let r = reviews(&a).shown().clone().unwrap();
+    until(&mut a, "the review", |a| review(a).is_some()).await;
+    let r = review(&a).cloned().unwrap();
     assert_eq!(r.lines, vec![(3, "\"soon\" says no time.".to_string())]);
     let mut term = ratatui::Terminal::new(TestBackend::new(120, 30)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
@@ -356,7 +357,7 @@ async fn ctrl_r_twice_marks_the_confusing_lines() {
     a.open_file(other);
     term.draw(|f| a.draw(f)).unwrap();
     assert!(
-        reviews(&a).shown().is_none(),
+        review(&a).is_none(),
         "the review goes when another file opens"
     );
     a.open_file(root.join(REL));
@@ -368,9 +369,9 @@ async fn ctrl_r_twice_marks_the_confusing_lines() {
     );
 }
 
-/// The reviews of the jobs of the agent group.
-fn reviews(a: &App) -> &Reviews {
-    query::agent(a).jobs().reviews()
+/// The review of the file of the tests, while it shows.
+fn review(a: &App) -> Option<&Review> {
+    query::agent(a).review_of(REL)
 }
 
 /// The rows of a screen of 120 x 30 cells.

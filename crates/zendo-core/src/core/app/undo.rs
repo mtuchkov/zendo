@@ -5,9 +5,7 @@
 //! writer asks first.
 use super::{App, Commands, KeyCode, KeyEvent, Path, Pointed, Target};
 use crate::core::agent;
-use crate::core::app::{
-    ComposerMsg, background, chat, docs_calls, files, files_apply, info, input, mouse,
-};
+use crate::core::app::{background, chat, docs_calls, files, files_apply, info, input, mouse};
 use crate::core::docs;
 use crate::core::shared::AfterWrite;
 use crate::core::shared::editor_io;
@@ -52,7 +50,7 @@ pub(in crate::core) fn on_mouse(app: &mut App, cmds: &mut Commands, p: Pointed) 
 /// The chat input records what changed (UNDO-2). The text fields record their changes by
 /// themselves; a document records at each save (UNDO-16).
 pub(in crate::core) fn commit_edits(app: &mut App, cmds: &mut Commands) {
-    super::chat::input(app, cmds, ComposerMsg::Commit);
+    super::chat::input(app, cmds, agent::Msg::input_commit);
 }
 
 /// `undo` in write mode: the save comes first, so the loglet has the text of the user, and

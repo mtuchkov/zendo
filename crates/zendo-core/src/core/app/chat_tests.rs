@@ -3,7 +3,7 @@ use crate::core::agent;
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{
-    App, Cmd, Commands, ComposerMsg, Outgoing, Task, chat_keys, events, session_key, side_info,
+    App, Cmd, Commands, Outgoing, Task, chat_keys, events, session_key, side_info,
 };
 use crate::core::shared::agent::Attachment;
 use crate::core::shared::agent::ChatAsk as ChatCmd;
@@ -16,24 +16,21 @@ fn the_root_takes_what_leaves_the_chat_input() {
     let mut app = tests::app();
     let mut cmds = Commands::default();
     let file = Attachment::File(PathBuf::from("/r/notes/b.md"));
-    let chip = ComposerMsg::AddChip {
-        base: "b.md".into(),
-        context: None,
-        attach: Some(file.clone()),
-        at_end: false,
-    };
-    input(&mut app, &mut cmds, ComposerMsg::TypeStr("why ".into()));
+    let chip = |n| agent::Msg::input_chip(n, "b.md".into(), None, Some(file.clone()), false);
+    input(&mut app, &mut cmds, |n| {
+        agent::Msg::input_type(n, "why ".into())
+    });
     input(&mut app, &mut cmds, chip);
-    input(
-        &mut app,
-        &mut cmds,
-        ComposerMsg::GiveAttach(vec![file.clone()]),
-    );
+    input(&mut app, &mut cmds, |n| {
+        agent::Msg::input_give_attach(n, vec![file.clone()])
+    });
     assert_eq!(take_attach(&mut app, &mut cmds), [file]);
     let (text, chips) = take_message(&mut app, &mut cmds, 0).expect("the message leaves");
     assert!(text.starts_with("why "), "{text}");
     assert_eq!(chips.len(), 1, "{chips:?}");
-    input(&mut app, &mut cmds, ComposerMsg::TypeStr("again".into()));
+    input(&mut app, &mut cmds, |n| {
+        agent::Msg::input_type(n, "again".into())
+    });
     assert_eq!(take_text(&mut app, &mut cmds), "again");
 }
 

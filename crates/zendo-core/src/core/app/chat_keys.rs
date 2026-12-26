@@ -6,8 +6,8 @@ use crate::core::agent::EditMsg;
 use crate::core::app::chip_keys::tools;
 use crate::core::app::forks::io;
 use crate::core::app::{
-    ComposerMsg, at_keys, chat, cli, cmd, events, files_apply, fit, forks, info, questions,
-    side_chat, side_info, steps, terminal,
+    at_keys, chat, cli, cmd, events, files_apply, fit, forks, info, questions, side_chat,
+    side_info, steps, terminal,
 };
 use crate::core::shared::agent::{fork_id, is_side, strip_fork, strip_side};
 use crate::core::{agent as core_agent, docs};
@@ -59,7 +59,7 @@ pub(in crate::core) fn key_panel(
     events::agent_msg(
         app,
         cmds,
-        core_agent::Msg::input(side_info::input_slot(app), ComposerMsg::UpdateSlash),
+        core_agent::Msg::input_update_slash(side_info::input_slot(app)),
     );
 }
 
@@ -93,11 +93,11 @@ fn back(app: &mut App, cmds: &mut Commands, key: String) {
     }
     if app.docs.say_key().is_some() {
         files_apply::docs_msg(app, cmds, docs::Msg::editor_end_say());
-        super::chat::input(app, cmds, ComposerMsg::TakeText);
+        super::chat::input(app, cmds, core_agent::Msg::input_take_text);
         events::agent_msg(
             app,
             cmds,
-            core_agent::Msg::input(side_info::input_slot(app), ComposerMsg::DropContext),
+            core_agent::Msg::input_drop_context(side_info::input_slot(app)),
         );
     } else if app.agent.input_empty(side_info::input_slot(app)) {
         steps::drop_step_read(app, cmds);
@@ -106,7 +106,7 @@ fn back(app: &mut App, cmds: &mut Commands, key: String) {
         events::agent_msg(
             app,
             cmds,
-            core_agent::Msg::input(side_info::input_slot(app), ComposerMsg::ClearChips),
+            core_agent::Msg::input_clear_chips(side_info::input_slot(app)),
         );
     }
     app.focus = Focus::Note;
@@ -120,27 +120,20 @@ fn plain_key(app: &mut App, cmds: &mut Commands, k: &KeyEvent) {
         .get::<ChatAct>(&keys::plain(k))
         .filter(|_| keys::typed(k).is_none())
     {
-        Some(a @ (ChatAct::Up | ChatAct::Down)) => chat_input_msg(
-            app,
-            cmds,
-            EditMsg::Move {
-                up: a == ChatAct::Up,
-                width: fit::input_width(app).max(10),
-            },
-        ),
+        Some(a @ (ChatAct::Up | ChatAct::Down)) => {
+            let width = fit::input_width(app).max(10);
+            chat_input_msg(app, cmds, |n| {
+                core_agent::Msg::edit_move(n, a == ChatAct::Up, width)
+            })
+        }
         Some(a @ (ChatAct::Left | ChatAct::Right | ChatAct::Backspace | ChatAct::Delete)) => {
             chat_input_msg(app, cmds, input_act(app, a))
         }
         _ => {
             if let Some(c) = keys::typed(k) {
-                chat_input_msg(
-                    app,
-                    cmds,
-                    EditMsg::Type {
-                        c,
-                        dates: app.machine.dates,
-                    },
-                );
+                let dates = app.machine.dates;
+                let typed = |n| core_agent::Msg::edit(n, EditMsg::Type { c, dates });
+                chat_input_msg(app, cmds, typed);
             }
         }
     }
@@ -243,11 +236,11 @@ pub(in crate::core) fn new_thread(app: &mut App, cmds: &mut Commands, key: Strin
 
 /// A message of the chat input: the parent gives it the width and the history, and does
 /// the clipboard, the copy, the templates and the send (COMP-3, COMP-7).
-fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: EditMsg) {
+fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: impl FnOnce(usize) -> core_agent::Msg) {
     use crate::core::shared::input_out::InputOut;
     use core_agent::Out;
     let session = side_info::input_slot(app);
-    let outs = events::agent_update(app, cmds, core_agent::Msg::edit(session, msg));
+    let outs = events::agent_update(app, cmds, msg(session));
     let outs = outs.into_iter().filter_map(|o| {
         if let Out::Chat(out) = o {
             Some(out)
@@ -293,19 +286,17 @@ fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: EditMsg) {
     }
 }
 
-/// An action of `[chat]` on the input, with its width and the history of the session.
-fn input_act(app: &App, act: ChatAct) -> EditMsg {
+/// An action of `[chat]` on the input, with its width and the history of the session, for the
+/// slot that the message goes to.
+fn input_act(app: &App, act: ChatAct) -> impl FnOnce(usize) -> core_agent::Msg + use<> {
     // Only up and down on the edge read the history (HISTORY-5).
     let history = if matches!(act, ChatAct::Up | ChatAct::Down) {
         app.state.history.list(app.state.session.min(SESSIONS - 1))
     } else {
         Vec::new()
     };
-    EditMsg::Act {
-        act,
-        width: fit::input_width(app).max(10),
-        history,
-    }
+    let width = fit::input_width(app).max(10);
+    move |n| core_agent::Msg::edit_act(n, act, width, history)
 }
 
 /// The message that goes now goes into the history of the active session, with its text

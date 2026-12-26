@@ -3,6 +3,10 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+/// The suggestions under the input show 4 at a time (CLAUDE-22): the composer pages them, and
+/// the view of the root lays their rows.
+pub const AT_ROWS: usize = 4;
+
 /// The text of the input as it shows in its box.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InputView {

@@ -15,11 +15,7 @@ pub(in crate::core) fn review_lines(
     let rel = info::rel(app, note.path);
     let dim = Style::new().fg(t.dim);
     let bar = Span::styled("▎ ", Style::new().fg(t.del));
-    let reading = query::agent(app)
-        .jobs()
-        .job()
-        .is_some_and(|j| j.review && j.rel == rel)
-        || query::agent(app).jobs().reviews().waits(&rel);
+    let reading = query::agent(app).reads_for_review(&rel);
     let Some(r) = review::review_of(app, &rel) else {
         return if reading {
             vec![

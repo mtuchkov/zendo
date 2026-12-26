@@ -182,6 +182,21 @@ pub fn unknown(content: &str) -> bool {
         && content.chars().count() <= 15
 }
 
+/// A chip as the transcript keeps it: its label, then its text, or `@` and its file (CLAUDE-62).
+/// The chat input puts it into the text of a question, and the root into a question that goes back
+/// to an input.
+pub fn shown_chip(c: &Chip) -> String {
+    let label = c.label.trim_matches([OPEN, CLOSE]);
+    match (&c.context, &c.attach) {
+        (Some(ctx), _) => format!("{OPEN}{label}{LABEL_END}{ctx}{CLOSE}"),
+        (None, Some(a)) => format!(
+            "{OPEN}{label}{LABEL_END}@{}{CLOSE}",
+            escape(&a.path().display().to_string())
+        ),
+        (None, None) => c.label.clone(),
+    }
+}
+
 /// The text with each chip as `chip` makes it; the chip of a range is the one with its label.
 pub fn inline(text: &str, chips: &[Chip], chip: impl Fn(&Chip) -> String) -> String {
     let chars: Vec<char> = text.chars().collect();

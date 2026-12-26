@@ -1,7 +1,7 @@
 use super::{App, Cmd, Commands, PathBuf, ask_at_start, trust_msg, waits};
 use crate::core::app::app_config::Config;
 use crate::core::app::new::tests;
-use crate::core::app::{ComposerMsg, chat, chat_keys, cli, events, new, side_chat};
+use crate::core::app::{chat, chat_keys, cli, events, new, side_chat};
 use crate::core::machine::codex_trust::{self, Answer, CodexTrust, Msg as TrustMsg, Told};
 use crate::core::shared::agent::session_key;
 use crate::core::shared::session;
@@ -124,7 +124,7 @@ fn clear_then(typed: Option<&str>) -> Vec<Cmd> {
         .expect("`/clear` is checked");
     let mut cmds = Commands::default();
     if let Some(typed) = typed {
-        chat::input(&mut app, &mut cmds, ComposerMsg::TakeText);
+        chat::input(&mut app, &mut cmds, agent::Msg::input_take_text);
         side_chat::keep_typed(&mut app, &mut cmds, typed);
     }
     let mut cmds = Commands::default();

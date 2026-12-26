@@ -3,7 +3,7 @@ use crate::core::agent;
 use crate::core::app::cmd::Cmd;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
-use crate::core::app::{ALL_KEY, ComposerMsg, chat, events, step};
+use crate::core::app::{ALL_KEY, chat, events, step};
 use crate::core::shared::agent::ForkCmd;
 use crate::core::shared::agent::ForkTold as Told;
 use crate::core::shared::agent::{self as agent_types, Event, fork_key};
@@ -162,7 +162,7 @@ fn a_failed_question_gives_the_typed_text_back() {
         "the fork goes back into the input"
     );
     let (_, _) = step::run(&mut app, |app, cmds| {
-        chat::input(app, cmds, ComposerMsg::TakeText)
+        chat::input(app, cmds, agent::Msg::input_take_text)
     });
     let q = Question {
         shown: "/new x".into(),

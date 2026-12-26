@@ -22,14 +22,14 @@ pub(in crate::core) use names::{name_at, named, names_said};
 pub(in crate::core) use recap::{
     agent_settle, keep_recap, recap_asked, recap_at, recap_auto, start_recap, title_job_answered,
 };
-pub use review::{Review, Reviews, drop_old_review, review_key, review_of};
+pub use review::{drop_old_review, review_key, review_of};
 pub(in crate::core) use review::{review_hint, review_now, review_text, start_review};
 pub(in crate::core) use title::{title_answered, title_on_close, titles_said};
 
 use crate::core::app::docs_told::Work;
 use crate::core::app::{
-    App, Commands, ComposerMsg, DELTA_QUESTION, Focus, Task, chat, cmd, events, files_apply, fit,
-    info, library, side_info, tree,
+    App, Commands, DELTA_QUESTION, Focus, Task, chat, cmd, events, files_apply, fit, info, library,
+    side_info, tree,
 };
 use crate::core::shared::agent::Cmd;
 use crate::core::shared::state::{Recap, Snapshot};
@@ -209,20 +209,18 @@ fn delta_told(app: &mut App, cmds: &mut Commands, label: &str, d: &str) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::input(
+        agent::Msg::input_context(
             side_info::input_slot(app),
-            ComposerMsg::Context(format!("Changes in this note ({label}):\n{d}")),
+            format!("Changes in this note ({label}):\n{d}"),
         ),
     );
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::input(
+        agent::Msg::input_default(
             side_info::input_slot(app),
-            ComposerMsg::Default {
-                question: DELTA_QUESTION.into(),
-                about: "the changes",
-            },
+            DELTA_QUESTION.into(),
+            "the changes",
         ),
     );
     chat::open_panel(app, cmds);

@@ -2,8 +2,8 @@
 //! message changes them (COMP-11).
 use super::Agent;
 use super::conversation::Threads;
-use crate::core::agent::background_work::jobs::Jobs;
 use crate::core::shared::agent::Held;
+use crate::core::shared::agent::Review;
 use std::time::Instant;
 
 impl Agent {
@@ -167,8 +167,18 @@ impl Agent {
         self.work.title_keeps_name(opened)
     }
 
-    /// The job of the agent in the background, and what waits for it.
-    pub fn jobs(&self) -> &Jobs {
-        self.work.jobs()
+    /// The agent reads the file `rel` for its review: the review waits for the agent, or its job
+    /// runs; the head of the file says so (WORK-13).
+    pub fn reads_for_review(&self, rel: &str) -> bool {
+        self.work.reads_for_review(rel)
+    }
+
+    /// The review of the file `rel`, while it shows: its summary and its confusing lines (WORK-13).
+    pub fn review_of(&self, rel: &str) -> Option<&Review> {
+        self.work.review_of(rel)
     }
 }
+
+#[cfg(test)]
+#[path = "reads_tests.rs"]
+mod tests;
