@@ -310,3 +310,35 @@ fn a_double_click_takes_the_time_of_the_updates() {
         "100 ms apart are a double-click: {fast:?}"
     );
 }
+
+// CLAUDE-38, CLAUDE-47, COMP-1: the name of a pasted image goes to each chat input, and each one
+// whose chip has the image labels it, also a second input with the same image; the other inputs
+// keep their chips, and the pane reads no chip of an input.
+#[test]
+fn the_input_with_the_chip_of_an_image_labels_it() {
+    let mut p = ChatPane::default();
+    let image = PathBuf::from("/tmp/paste-1.png");
+    let chip = |attach: Attachment| ComposerMsg::AddChip {
+        base: "Image".into(),
+        context: None,
+        attach: Some(attach),
+        at_end: false,
+    };
+    for (session, attach) in [
+        (0, Attachment::Image("/tmp/other.png".into())),
+        (2, Attachment::Image(image.clone())),
+        (6, Attachment::Image(image.clone())),
+    ] {
+        p.up(Msg::Input {
+            session,
+            msg: chip(attach),
+        });
+    }
+    p.up(Msg::LabelImage {
+        path: image,
+        name: "a cat".into(),
+    });
+    assert_eq!(p.composer(2).chips()[0].label, "⟦Image: a cat⟧");
+    assert_eq!(p.composer(6).chips()[0].label, "⟦Image: a cat⟧");
+    assert_eq!(p.composer(0).chips()[0].label, "⟦Image⟧", "another image");
+}

@@ -5822,7 +5822,6 @@ digraph app {
   "core::agent::conversation::chat_input::pane::ChatPane" -> "core::agent::conversation::chat_input::composer::tools::Tools" [label="reads"];
   "core::agent::conversation::chat_input::pane::ChatPane" -> "core::agent::conversation::chat_input::composer::window::fn" [label="uses"];
   "core::agent::conversation::chat_input::pane::ChatPane" -> "core::agent::conversation::chat_input::composer::window::Msg" [label="uses"];
-  "core::agent::conversation::chat_input::pane::ChatPane" -> "core::shared::agent::attach::Attachment" [label="uses"];
   "core::agent::conversation::chat_input::pane::ChatPane" -> "core::shared::agent::chat_files::ChatAsk" [label="uses"];
   "core::agent::conversation::chat_input::pane::ChatPane" -> "core::shared::agent::chat_files::ChatRead" [label="uses"];
   "core::agent::conversation::chat_input::pane::ChatPane" -> "core::shared::agent::Command" [label="has"];
@@ -5838,8 +5837,6 @@ digraph app {
   "core::agent::conversation::chat_input::pane::ChatPane" -> "core::shared::fn" [label="uses"];
   "core::agent::conversation::chat_input::pane::ChatPane" -> "core::shared::At" [label="reads"];
   "core::agent::conversation::chat_input::pane::ChatPane" -> "core::shared::At" [label="uses"];
-  "core::agent::conversation::chat_input::pane::ChatPane" -> "core::shared::Chip" [label="reads"];
-  "core::agent::conversation::chat_input::pane::ChatPane" -> "core::shared::Chip" [label="uses"];
   "core::agent::conversation::chat_input::pane::Msg" -> "core::agent::conversation::chat_input::composer::composer_edit::EditMsg" [label="has"];
   "core::agent::conversation::chat_input::pane::Msg" -> "core::agent::conversation::chat_input::composer::composer_edit::EditMsg" [label="uses"];
   "core::agent::conversation::chat_input::pane::Msg" -> "core::agent::conversation::chat_input::composer::composer_msg::Msg" [label="has"];
