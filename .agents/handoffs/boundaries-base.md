@@ -1,8 +1,9 @@
-# Handoff: `boundaries/base`, the plan of real boundaries (2026-12-25)
+# Handoff: `boundaries/base`, the plan of real boundaries (2026-12-25, R1 on 2026-12-26)
 
 Branch `boundaries/base`, worktree `.worktrees/4` (zendo session 4). Head at the handoff: the
-docs commit on `5b5286b8`, not pushed (origin `fd6a6e6b` until the push). CI branch: `ci/chain-tip` at
-`19e350e8`, draft PR #436 (for CI only, never merge). Notes: [boundaries-base/](boundaries-base/).
+docs commit of R1 on `0a319e26`, not pushed (origin `172b1108` until the push). Stacked on it:
+`r1-12a-removal`, the removal of 12a.3 (local). CI branch: `ci/chain-tip` at `6bd95266`, draft
+PR #436 (for CI only, never merge). Notes: [boundaries-base/](boundaries-base/).
 
 ## 1. Start here
 
@@ -40,7 +41,7 @@ The standing instructions of the user:
 
 ## 2. Done
 
-Rows 1–16 of the status report are done. Part 1 (rows 1–4) is detailed in
+Rows 1–16, 18 and 19 of the status report are done. Part 1 (rows 1–4) is detailed in
 [part-1.md](boundaries-base/part-1.md); part 2 is detailed below.
 
 | Row | Change | Commits |
@@ -61,11 +62,14 @@ Rows 1–16 of the status report are done. Part 1 (rows 1–4) is detailed in
 | 14 | The cards of the seven seams and their owners (S1–S2) | `ad22d293`, fixes `e23ee3d3`, `4039745d`, `f0ae0374`, `c927453a` |
 | 15 | The pilot seam "the agent changes a document" (S3–S4) | `8118335a`..`da420c96` |
 | 16 | The other six seams (S5) | `c0df63d0`..`e68f67a6` |
+| 18 | The platform crate (P1) | `5b5286b8` |
+| 19 | The ratchets to zero (R1) | `a62dcbb4`..`0a319e26` |
 
 Row 17 (S6): the three pillars are closed and the S6 removal is on `boundaries/base`; the large
-removal of D-S6-3 moved into R1 (parts 12a and 12b), so row 17 closes with R1. Row 18 (P1) is done
-locally on `5b5286b8`; its push and CI are open (§4). Row 19 (R1) is in work (§3). Row 20 (the manual pass) waits for the user. Row 21 (S7–S8) is not
-started.
+removal of D-S6-3 moved into R1: 12a.3 is the stacked branch `r1-12a-removal` (D-O1), and 12b (the
+graph) waits for G1, so row 17 closes with them. Row 18 (P1) is pushed, CI green but for the known
+information gates. Row 19 (R1) is done locally (§3). Row 20 (the manual pass) waits for the user.
+Row 21 (S7–S8) is not started.
 
 ### Part 2 entries
 
@@ -188,10 +192,18 @@ started.
   [critic-s6-docs9.md](boundaries-base/critics/critic-s6-docs9.md), and the integration critic
   `/data0/tmp-s4/s6/critic-int-s6rm-docs.md` (accepted; its L1 is this refresh). Gates: none.
   The large removal of D-S6-3 (about 19,000 lines) moved into R1, parts 12a and 12b.
-- **P1, the platform crate** — done locally, `5b5286b8` on `f9f299dd`, one squashed commit from
-  `/data0/tmp-s4/s6/p1` (`36bcd19a..e32a71fa`), not pushed; `graph_platform_to_pillar` 92 → 0;
+- **P1, the platform crate** — done, `5b5286b8` on `f9f299dd`, one squashed commit from
+  `/data0/tmp-s4/s6/p1` (`36bcd19a..e32a71fa`), pushed with its docs commit `172b1108`; `graph_platform_to_pillar` 92 → 0;
   integration critic [critic-int-p1.md](boundaries-base/critics/critic-int-p1.md) (L1, L2 fixed
   in the docs commit).
+- **R1, the ratchets to zero** — done locally, five code commits on `172b1108`: `a62dcbb4`,
+  `55ea7219`, `38d586b7` (parts A–G, from the join `r1j`), `ca832bf6` (part H, squash of
+  `r1j-h3`) and `0a319e26` (part K, squash of `r1k`); not pushed. `graph_decisions_outside_owner`
+  217 → 114 (debt 0, coordination 114 by the Elm debt test), `tea_components_without_shape`
+  22 → 8, `parent_doors` 24 → 0, `model_cells` 2 → 0, `frame_reads` 3 → 0. The compiler holds the
+  rules of the core (ADR 0050, draft); about 6,000 lines of text checks went. Parts, critics and
+  numbers: [s6-state.md](boundaries-base/s6-state.md), R1; open items:
+  [review-of-the-user.md](boundaries-base/review-of-the-user.md), "From R1".
 
 ### S6 state of each pillar
 
@@ -206,18 +218,10 @@ The rules of the user of 2026-12-25 and the tables per pass are in
 
 ## 3. In work at the handoff
 
-- **P1, the platform crate** (row 18): done. One squashed commit, `5b5286b8` on `f9f299dd`, from
-  the clone `/data0/tmp-s4/s6/p1` (`36bcd19a..e32a71fa`); its record, the critics and the open
-  items are in [s6-state.md](boundaries-base/s6-state.md) and
-  [review-of-the-user.md](boundaries-base/review-of-the-user.md). The integration critic
-  accepted it ([critic-int-p1.md](boundaries-base/critics/critic-int-p1.md)). Next: the push and
-  the merge commit of `ci/chain-tip` (§4).
-- **R1, the ratchets to 0** (row 19). The plan is in review: `/data0/tmp-s4/s6/r1-plan.md`
-  (revision 2, `r1-plan-rev1.md` and `r1-plan-rev2.md` kept), critics
-  `/data0/tmp-s4/s6/critic-r1-plan.md` and `critic-r1-plan2.md`; revision 3 and its critic run.
-  Gate G1 (nine `Exception approved: information.<key>` lines, which only the user can write;
-  see [review-of-the-user.md](boundaries-base/review-of-the-user.md)) blocks only part 12b and
-  step 11.4. Everything else of R1 goes on without it.
+- **R1** (row 19): done locally, not pushed. The removal of 12a.3 is the stacked branch
+  `r1-12a-removal` on the docs commit (one commit, from `r1j-h3-removal` `fb847a7c`); it goes in a
+  pull request of its own after R1 (D-O1). Part 12b and the gate PR (11.4, the draft patch
+  [critics/r1g-gate-pr.patch](boundaries-base/critics/r1g-gate-pr.patch), to rebase) wait for G1.
 - **The saved branches.** The head of each clone is on origin, pushed without force:
 
   | Branch | Head | Branch | Head |
@@ -232,6 +236,20 @@ The rules of the user of 2026-12-25 and the tables per pass are in
   | `wip/s6-removal` | `780b1ed2` | `wip/s6-docs9` | `ea39b20c` |
   | `wip/p1-platform-3` | `e32a71fa` | | |
 
+  The branches of R1 (each the last head of its clone under `/data0/tmp-s4/s6/`):
+
+  | Branch | Head | Branch | Head |
+  |---|---|---|---|
+  | `wip/r1` | `9ed5cae3` (part C) | `wip/r1g-4` | `6c07361f` (part G) |
+  | `wip/r1fix` | `fd56d0bb` (part A fixes) | `wip/r1j-6` | `98e27d6a` (part H, rounds 1–5) |
+  | `wip/r1bfix` | `f8b0c11e` (part B fixes) | `wip/r1j-h3-2` | `aac5b3e1` (part H3) |
+  | `wip/r1comb-2` | `abfff3b0` (parts A–F) | `wip/r1j-h3-removal` | `fb847a7c` (12a.3, stacked) |
+  | `wip/r1e-3` | `c534157b` (part E) | `wip/r1k` | `ce296c2d` (part K) |
+
+  `wip/r1comb`, `wip/r1e`, `wip/r1e-2`, `wip/r1g`..`wip/r1g-3`, `wip/r1j`..`wip/r1j-5` and
+  `wip/r1j-h3` are older heads. The local branch `r1-12a-removal` of the worktree holds the
+  stacked removal on the R1 docs commit.
+
   The S6 branches hold the original hashes; `boundaries/base` holds the rebased or squashed
   commits ([integrate-agent-map.txt](boundaries-base/critics/integrate-agent-map.txt),
   [s6-state.md](boundaries-base/s6-state.md)). `wip/s6-docs8`, `wip/s6-docs8b`,
@@ -244,13 +262,12 @@ The rules of the user of 2026-12-25 and the tables per pass are in
 
 ## 4. Next
 
-1. P1: push `boundaries/base` (`5b5286b8` and the docs commit), then the merge commit of
+1. R1: push `boundaries/base` (the R1 commits and the docs commit), then the merge commit of
    `ci/chain-tip`. Watch CI after the push.
-2. R1: finish the plan review, then the parts in the order of the plan: R1 (parts 0–11.3) on
-   the S6 tip, beside P1; part 12a after P1; the gate PR (11.4) prepared as a draft at the start;
-   part 12b only after G1. Follow-ups (a)–(d) go with R1.
-3. Row 20: the manual pass of the seven flows, by the user, with the guided script
+2. Row 20: waits for the user: the manual pass of the seven flows with the guided script
    [row20-guide.md](boundaries-base/row20-guide.md).
+3. The stacked removal of 12a.3 (`r1-12a-removal`) as its own pull request; the gate PR (11.4) and
+   part 12b after G1.
 4. S7–S8.
 
 ## 5. Watch
@@ -295,12 +312,17 @@ Each is auto-approved for the final review of the user and listed in
 [review-of-the-user.md](boundaries-base/review-of-the-user.md). In short: the gates of the base
 (`parent_doors` 3 → 26, `graph_cross_edges` 1054 → 1084, the moved `waits.rs`), the K1 gate
 (`graph_cross_edges` 1084 → 1203), the decisions of C3, S4, S5 and D-S6-1 to D-S6-4, and the
-drafts ADR 0047, ADR 0048, ADR 0049, `pillars.md` revision 4 and `seams.md`. Gate G1 of R1 is
-listed there too, but it is open: only the user writes its lines.
+drafts ADR 0047, ADR 0048, ADR 0049, `pillars.md` revision 4 and `seams.md`; from R1, ADR 0050,
+`pillars.md` revision 8, `seams.md` revision 5, the decisions D-R1-*, D-R*, D-O1 to D-O8 and the
+known limits L1–L27. Gate G1 of R1 is listed there too, but it is open: only the user writes its
+lines.
 
 ### Open follow-ups
 
-Planned for step R1 of the plan:
+Done in R1: (a), (b) and (c) in part 1 (`a62dcbb4`), (d) in part 2.1 (`CodeNav::state` went,
+`55ea7219`), and (e) in part 2 but for about 63 unit tests of the runtime: 28 with a start of their own,
+each needing an item only the crate reaches, and about 35 through the git of the crate
+(review-of-the-user.md, "From R1", part E). The text of each, as it was:
 
 - (a) The check of the doc tests misses four forms that rustdoc runs (L, M, N2 and P of
   `/data0/tmp-s4/critic-c6-r6.md`): a doc block split by an attribute line, a fence inside a

@@ -1,0 +1,693 @@
+From 79b912fce64d518c6463dd5f8a4b15ff8b50fe35 Mon Sep 17 00:00:00 2001
+From: Mikhail Tuchkov <tuchkov.mikhail@gmail.com>
+Date: Sat, 26 Dec 2026 05:50:43 -0800
+Subject: [PATCH] test(graph): let the nine numbers above 0 leave the gate
+
+Motivation:
+Step 11.4 of plan R1 (decision D-R1-12, gate G1): step 12b deletes the
+graph, and deleting it while tests/graph-baseline.toml keeps nine
+frozen numbers would be a way around #229. The nine keys that no plan
+drives to 0 become information first, with the approval of the user.
+
+Modifications:
+- app_graph/failure_tests.rs (new): the nine keys are information, and
+  an information key keeps no number.
+- app_graph/failure.rs: INFORMATION holds the nine keys; the rule of
+  governance_exceptions goes.
+- graph-baseline.toml: the nine keys leave the numbers for
+  [information], with their comments; their items of [numbers] go.
+- governance_exceptions moves to the head of tests/lists-baseline.toml,
+  83 -> 74; exceptions.rs reads it there, app_graph.rs counts it no
+  more; AGENTS.md names the new place.
+- tea_tests.rs: the fixture of a stray information key names a key that
+  still gates.
+- graph-changes.sh: the header says that the comment of a pull request
+  shows neither the items of the tables nor the keys of [information].
+
+Result:
+The report lists the items of the nine keys; no number gates them. The
+fan-out half of PILLAR-7 leaves the gate here; the loose parts of the
+pillars stay strict at 0 until the graph goes.
+---
+ .githooks/graph-changes.sh                    |   6 +-
+ AGENTS.md                                     |   2 +-
+ .../tests/governance/app_graph.rs             |  24 +--
+ .../tests/governance/app_graph/failure.rs     |  23 ++-
+ .../governance/app_graph/failure_tests.rs     |  50 +++++
+ .../tests/governance/app_graph/tea_tests.rs   |   4 +-
+ .../tests/governance/exceptions.rs            |   8 +-
+ tests/app-graph.md                            | 105 +---------
+ tests/graph-baseline.toml                     | 194 ++++++++----------
+ tests/lists-baseline.toml                     |   7 +
+ 10 files changed, 189 insertions(+), 234 deletions(-)
+ create mode 100644 crates/zendo-checks/tests/governance/app_graph/failure_tests.rs
+
+diff --git a/.githooks/graph-changes.sh b/.githooks/graph-changes.sh
+index ca6e2668f..e974e3c5c 100755
+--- a/.githooks/graph-changes.sh
++++ b/.githooks/graph-changes.sh
+@@ -10,8 +10,10 @@
+ # tests/app-graph-top.dot, one per top module of src/ or component of src/core, each a line
+ # `"a" -> "b" [label="<count>"];`, and the keys of tests/graph-baseline.toml, each a line
+ # `name = <number>` before its first table. It prints the edges that the checkout adds, removes or
+-# counts again, and each key whose number changed; the named exceptions of the tables of the
+-# baseline show only through the key `governance_exceptions`. When nothing changed, it prints
++# counts again, and each key whose number changed. The items of the tables of the baseline do not
++# show, nor do the keys of its table [information]: since plan R1 (11.4) these hold the nine numbers
++# that no plan drives to 0, and the count of the exceptions, `governance_exceptions`, is in
++# tests/lists-baseline.toml. When nothing changed, it prints
+ # nothing. Both files must exist in the checkout; at the base, a file that is not there has no
+ # edge and no key. A base that is no commit, or an edge line or a key line of another form, fails.
+ set -eu
+diff --git a/AGENTS.md b/AGENTS.md
+index 5ae2e9108..96fca6a4f 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -156,7 +156,7 @@ Rules:
+   of its names need no line; only a name that the base did not name needs it.
+ - The number of exceptions of each check shall only go down.
+   `crates/zendo-checks/tests/governance/exceptions.rs` checks the form of each item in `cargo test`,
+-  and `governance_exceptions` of `tests/graph-baseline.toml` counts the items. In CI,
++  and `governance_exceptions` of `tests/lists-baseline.toml` counts the items. In CI,
+   `.githooks/baseline-check.sh --base` fails on a new exception, a changed end or field, a changed
+   reason (but the text of the reason of an item of `[numbers]`), or a new program or call without
+   its line, on an end that is not new where the end has to be new (an issue that an exception of the
+diff --git a/crates/zendo-checks/tests/governance/app_graph.rs b/crates/zendo-checks/tests/governance/app_graph.rs
+index 6a34cfab9..012a07772 100644
+--- a/crates/zendo-checks/tests/governance/app_graph.rs
++++ b/crates/zendo-checks/tests/governance/app_graph.rs
+@@ -8,8 +8,7 @@
+ //! full graph `tests/app-graph.dot`.
+ 
+ use crate::core_source::paths;
+-use crate::exceptions::{COUNT, Exception};
+-use crate::{core_source, core_update, exceptions, pillars, workspace};
++use crate::{core_source, core_update, pillars, workspace};
+ use std::collections::{BTreeMap, BTreeSet};
+ use std::path::{Path, PathBuf};
+ use std::{env, fs};
+@@ -39,6 +38,8 @@ mod edges;
+ mod facts;
+ #[path = "app_graph/failure.rs"]
+ mod failure;
++#[path = "app_graph/failure_tests.rs"]
++mod failure_tests;
+ #[path = "app_graph/lcom.rs"]
+ mod lcom;
+ #[path = "app_graph/macros.rs"]
+@@ -470,8 +471,8 @@ fn updating() -> bool {
+ // COMP-1, COMP-2, COMP-4, COMP-7, COMP-8, CORE-3 (ADR 0040, issue #223): each gating key
+ // of tests/graph-baseline.toml is the exact count of the graph of the app, a key with no line is
+ // strict at 0, and the summary, the cycles and the items of tests/app-graph.md are current
+-// (ADR 0047), the items of the information keys too (ADR 0048). Issue #229: the key
+-// `governance_exceptions` is the count of the exceptions of the governance checks.
++// (ADR 0047), the items of the information keys too (ADR 0048). The count of the exceptions of
++// the governance checks is no key of the graph: exceptions.rs checks it (issue #229).
+ #[test]
+ fn the_numbers_of_the_graph_of_the_app_only_go_down() {
+     let table: toml::Table = fs::read_to_string(zendo_checks::at(BASELINE))
+@@ -479,8 +480,7 @@ fn the_numbers_of_the_graph_of_the_app_only_go_down() {
+         .parse()
+         .unwrap();
+     let graph = graph(&sources(), &tests());
+-    let mut keys = keys(&graph);
+-    keys.push((COUNT, exception_items()));
++    let keys = keys(&graph);
+     let summary = report::summary(&keys);
+     let before = fs::read_to_string(zendo_checks::at("tests/app-graph.md")).unwrap_or_default();
+     if updating() {
+@@ -550,18 +550,6 @@ fn the_numbers_of_the_graph_of_the_app_only_go_down() {
+     );
+ }
+ 
+-/// The exceptions of the governance checks, each an item of the key `governance_exceptions`
+-/// (issue #229): its file, its table and name, and its end.
+-fn exception_items() -> Vec<Item> {
+-    let item = |e: &Exception| Item {
+-        at: e.file.clone(),
+-        what: format!("{}.{}", e.table, e.name),
+-        detail: e.end(),
+-        fix: String::new(),
+-    };
+-    exceptions::all().iter().map(item).collect()
+-}
+-
+ /// The graph of fixture files, each a module (`core::app`) with its text.
+ fn fixture(files: &[(&str, &str)]) -> Graph {
+     let source = |(module, text): &(&str, &str)| Source {
+diff --git a/crates/zendo-checks/tests/governance/app_graph/failure.rs b/crates/zendo-checks/tests/governance/app_graph/failure.rs
+index e53dd7b79..60a97c99a 100644
+--- a/crates/zendo-checks/tests/governance/app_graph/failure.rs
++++ b/crates/zendo-checks/tests/governance/app_graph/failure.rs
+@@ -45,7 +45,7 @@ pub const SENTENCES: [(&str, &str); 8] = [
+ /// Each key with the requirements that it checks, and the fix of an item that has none of its own.
+ /// A rule whose key ends with `_` is the rule of each key that starts with it
+ /// (`graph_pillar_lcom4_<pillar>`).
+-pub const RULES: [(&str, &[&str], &str); 20] = [
++pub const RULES: [(&str, &[&str], &str); 19] = [
+     (
+         "graph_cross_edges",
+         &["COMP-2"],
+@@ -141,11 +141,6 @@ pub const RULES: [(&str, &[&str], &str); 20] = [
+         &["COMP-8"],
+         "give the two children a parent of their own under the root, which routes the out-messages between them (COMP-8)",
+     ),
+-    (
+-        "governance_exceptions",
+-        &[],
+-        "fix the code in the place of the exception and delete its item; a new exception needs the approval of the user (#229)",
+-    ),
+ ];
+ 
+ /// The text of an item as the report lists it: `A → B (kinds)`, with no place.
+@@ -238,7 +233,21 @@ const NUMBERS: &str = "numbers";
+ 
+ /// The keys that the report shows as information, with no number of the baseline (ADR 0048): a
+ /// read through the functions of a module is no decision of rule 2. The report lists their items.
+-pub const INFORMATION: [&str; 2] = ["tea_edges_past_the_parent", "graph_foreign_reads"];
++/// The nine numbers that no plan drives to 0 leave the gate until the graph goes (plan R1, 11.4,
++/// D-R1-12), each with the approval of the user (#229).
++pub const INFORMATION: [&str; 11] = [
++    "tea_edges_past_the_parent",
++    "graph_foreign_reads",
++    "graph_cross_edges",
++    "graph_core_cross_edges",
++    "graph_split_structs",
++    "graph_public_model_fields",
++    "graph_root_fan_out",
++    "graph_component_cycle_cut",
++    "graph_top_cycle_cut",
++    "tea_components_without_alone_test",
++    "tea_edges_through_the_root",
++];
+ 
+ /// The starts of the names of the keys that the report shows as information, one key for each
+ /// pillar: the classic LCOM4 of a pillar counts the models that the root keeps once more, so only a
+diff --git a/crates/zendo-checks/tests/governance/app_graph/failure_tests.rs b/crates/zendo-checks/tests/governance/app_graph/failure_tests.rs
+new file mode 100644
+index 000000000..13646e8c2
+--- /dev/null
++++ b/crates/zendo-checks/tests/governance/app_graph/failure_tests.rs
+@@ -0,0 +1,50 @@
++//! The numbers of the graph that leave the gate (plan R1, 11.4, decision D-R1-12): the nine keys
++//! that no plan drives to 0 become information until the graph goes (12b), each with the line
++//! `Exception approved: information.<key>` of the user in the pull request (ADR 0048, #229).
++use super::failure;
++
++/// The nine keys that stay above 0.
++const LEAVING: [&str; 9] = [
++    "graph_cross_edges",
++    "graph_core_cross_edges",
++    "graph_split_structs",
++    "graph_public_model_fields",
++    "graph_root_fan_out",
++    "graph_component_cycle_cut",
++    "graph_top_cycle_cut",
++    "tea_components_without_alone_test",
++    "tea_edges_through_the_root",
++];
++
++// ADR 0048, #229, D-R1-12: each of the nine keys is information: the report lists its items, and
++// no number of the baseline gates it.
++#[test]
++fn the_nine_numbers_above_0_are_information() {
++    let gating: Vec<&str> = LEAVING
++        .into_iter()
++        .filter(|key| !failure::is_information(key))
++        .collect();
++    assert!(gating.is_empty(), "still gating: {gating:?}");
++}
++
++// ADR 0048: a key that is information names its reason in [information] and keeps no number; the
++// keys of R1 that go to 0 still gate.
++#[test]
++fn an_information_key_keeps_no_number() {
++    let keys = [("graph_root_fan_out", Vec::new())];
++    let named: toml::Table = "[information]\ngraph_root_fan_out = { reason = \"r\" }\n"
++        .parse()
++        .unwrap();
++    assert!(failure::check(&named, &keys, &Default::default()).is_empty());
++    let numbered: toml::Table =
++        "graph_root_fan_out = 22\n\n[information]\ngraph_root_fan_out = { reason = \"r\" }\n"
++            .parse()
++            .unwrap();
++    let found = failure::check(&numbered, &keys, &Default::default());
++    assert!(
++        found.iter().any(|f| f.contains("has no number")),
++        "{found:?}"
++    );
++    assert!(!failure::is_information("graph_decisions_outside_owner"));
++    assert!(!failure::is_information("tea_components_without_shape"));
++}
+diff --git a/crates/zendo-checks/tests/governance/app_graph/tea_tests.rs b/crates/zendo-checks/tests/governance/app_graph/tea_tests.rs
+index 54f583983..6c31c6cde 100644
+--- a/crates/zendo-checks/tests/governance/app_graph/tea_tests.rs
++++ b/crates/zendo-checks/tests/governance/app_graph/tea_tests.rs
+@@ -523,7 +523,7 @@ fn the_information_keys_are_in_no_gate_and_the_retired_ones_at_0() {
+     let bad = "tea_flat_messages = 2\ngraph_foreign_reads = 1\n\
+                [tea_flat_messages_kept]\n\"x\" = { reason = \"r\", issue = 1 }\n\
+                [information]\ntea_edges_past_the_parent = { reason = \"r\" }\n\
+-               graph_split_structs = { reason = \"r\" }\n";
++               graph_decisions_outside_owner = { reason = \"r\" }\n";
+     let table: toml::Table = bad.parse().unwrap();
+     let found = failure::check(&table, &keys(&graph), &Default::default());
+     let file = "tests/graph-baseline.toml";
+@@ -532,7 +532,7 @@ fn the_information_keys_are_in_no_gate_and_the_retired_ones_at_0() {
+             "`graph_foreign_reads` is information (ADR 0048) and has no number in {file}: delete its line."
+         ),
+         format!(
+-            "`graph_split_structs` in [information] of {file} is no key of the information: delete its line."
++            "`graph_decisions_outside_owner` in [information] of {file} is no key of the information: delete its line."
+         ),
+         format!(
+             "`tea_flat_messages` of {file} is retired (ADR 0048): keep it at 0 or empty until the base does, then delete it."
+diff --git a/crates/zendo-checks/tests/governance/exceptions.rs b/crates/zendo-checks/tests/governance/exceptions.rs
+index 90b27da9f..307b46eb0 100644
+--- a/crates/zendo-checks/tests/governance/exceptions.rs
++++ b/crates/zendo-checks/tests/governance/exceptions.rs
+@@ -285,13 +285,13 @@ fn each_exception_names_its_issue_or_its_approval() {
+         "{LISTS} is a baseline of tests/"
+     );
+     // The check reads each item of the files, not fewer: the count of the items is the number
+-    // `governance_exceptions` of the graph baseline.
+-    let graph = fs::read_to_string(zendo_checks::at("tests/graph-baseline.toml")).unwrap();
+-    let number = graph
++    // `governance_exceptions` at the head of the baseline of the lists.
++    let lists = fs::read_to_string(zendo_checks::at(LISTS)).unwrap();
++    let number = lists
+         .lines()
+         .find_map(|line| line.strip_prefix(&format!("{COUNT} = ")))
+         .and_then(|n| n.trim().parse::<usize>().ok())
+-        .unwrap_or_else(|| panic!("{COUNT} in tests/graph-baseline.toml"));
++        .unwrap_or_else(|| panic!("{COUNT} in {LISTS}"));
+     assert_eq!(
+         all().len(),
+         number,
+diff --git a/tests/app-graph.md b/tests/app-graph.md
+index ae546ed11..43d1fb628 100644
+--- a/tests/app-graph.md
++++ b/tests/app-graph.md
+@@ -7,15 +7,15 @@ Written by `crates/zendo-checks/tests/governance/app_graph.rs` with `ZENDO_UPDAT
+ <!-- summary -->
+ | Key | Count |
+ | --- | ---: |
+-| `graph_cross_edges` | 1179 |
+-| `graph_core_cross_edges` | 250 |
+-| `graph_split_structs` | 52 |
++| `graph_cross_edges` (information) | 1179 |
++| `graph_core_cross_edges` (information) | 250 |
++| `graph_split_structs` (information) | 52 |
+ | `graph_foreign_reads` (information) | 455 |
+-| `graph_public_model_fields` | 130 |
++| `graph_public_model_fields` (information) | 130 |
+ | `graph_decisions_outside_owner` | 217 |
+ | `graph_platform_to_pillar` | 0 |
+ | `graph_shared_models_and_decisions` | 0 |
+-| `graph_root_fan_out` | 22 |
++| `graph_root_fan_out` (information) | 22 |
+ | `graph_pillar_loose_parts_agent` | 0 |
+ | `graph_pillar_loose_parts_codenav` | 0 |
+ | `graph_pillar_loose_parts_docs` | 0 |
+@@ -28,15 +28,14 @@ Written by `crates/zendo-checks/tests/governance/app_graph.rs` with `ZENDO_UPDAT
+ | `graph_pillar_lcom4_machine` (information) | 4 |
+ | `graph_pillar_lcom4_media` (information) | 1 |
+ | `graph_pillar_lcom4_screen` (information) | 9 |
+-| `graph_component_cycle_cut` | 5 |
+-| `graph_top_cycle_cut` | 22 |
++| `graph_component_cycle_cut` (information) | 5 |
++| `graph_top_cycle_cut` (information) | 22 |
+ | `tea_components_without_shape` | 22 |
+ | `tea_edges_past_the_parent` (information) | 87 |
+-| `tea_components_without_alone_test` | 3 |
++| `tea_components_without_alone_test` (information) | 3 |
+ | `tea_runtime_past_update` | 0 |
+ | `tea_tests_past_update` | 0 |
+-| `tea_edges_through_the_root` | 48 |
+-| `governance_exceptions` | 83 |
++| `tea_edges_through_the_root` (information) | 48 |
+ <!-- end of summary -->
+ 
+ ## Top modules of `src/`
+@@ -3883,89 +3882,3 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 22.
+ - `core/version → core/status` (routed)
+ - `core/watch_limit → core/agent` (routed)
+ - `core/watch_limit → core/status` (routed)
+-
+-### `governance_exceptions`
+-
+-- `numbers.frame_reads` (issue 160)
+-- `numbers.parent_doors` (by design 2026-12-16)
+-- `numbers.graph_component_cycle_cut` (issue 187)
+-- `numbers.graph_core_cross_edges` (issue 187)
+-- `numbers.graph_cross_edges` (by design 2026-12-13)
+-- `numbers.graph_decisions_outside_owner` (issue 363)
+-- `numbers.graph_public_model_fields` (issue 363)
+-- `numbers.graph_root_fan_out` (issue 301)
+-- `numbers.graph_split_structs` (by design 2026-12-13)
+-- `numbers.graph_top_cycle_cut` (issue 188)
+-- `numbers.tea_components_without_alone_test` (issue 187)
+-- `numbers.tea_components_without_shape` (issue 187)
+-- `numbers.tea_edges_through_the_root` (issue 301)
+-- `alone_programs.lsp_end_all` (by design 2026-12-12)
+-- `alone_programs.project_structure` (by design 2026-12-12)
+-- `alone_programs.write_mode_copies` (by design 2026-12-12)
+-- `alone_programs.zz_scan` (by design 2026-12-12)
+-- `external_programs.crates/zendo-platform/src/runtime/platform/outbound/clipboard.rs` (by design 2026-11-20)
+-- `external_programs.crates/zendo-runtime/src/agent/acp.rs` (by design 2026-11-20)
+-- `external_programs.crates/zendo-runtime/src/agent/api/cli.rs` (by design 2026-11-20)
+-- `external_programs.crates/zendo-runtime/src/board/mod.rs` (by design 2026-11-20)
+-- `external_programs.crates/zendo-runtime/src/board/tools_posts.rs` (by design 2026-11-20)
+-- `external_programs.crates/zendo-runtime/src/docs/disk.rs` (by design 2026-11-20)
+-- `external_programs.crates/zendo-runtime/src/lsp/programs.rs` (by design 2026-12-10)
+-- `external_programs.crates/zendo-runtime/src/lsp/session.rs` (by design 2026-12-10)
+-- `external_programs.crates/zendo-runtime/src/runtime/agent/perform_forks.rs` (by design 2026-11-20)
+-- `external_programs.crates/zendo-runtime/src/runtime/media/music/output.rs` (by design 2026-11-20)
+-- `external_programs.crates/zendo-runtime/src/runtime/media/terminal_sound.rs` (by design 2026-11-20)
+-- `external_programs.crates/zendo-runtime/src/session/pty.rs` (by design 2026-11-20)
+-- `external_programs.crates/zendo-runtime/src/setup/fonts/recipe.rs` (by design 2026-11-20)
+-- `external_programs.crates/zendo-runtime/src/setup/fonts/remote.rs` (by design 2026-11-20)
+-- `external_programs.crates/zendo-runtime/src/setup/sync/git.rs` (by design 2026-11-20)
+-- `external_programs.crates/zendo-runtime/src/setup/sync/mod.rs` (by design 2026-11-20)
+-- `external_programs.src/bin/` (by design 2026-11-20)
+-- `external_programs.src/main.rs` (by design 2026-11-20)
+-- `external_programs.src/setup/doctor/agent_checks.rs` (by design 2026-11-20)
+-- `external_programs.src/setup/doctor/fonts.rs` (by design 2026-11-20)
+-- `external_programs.src/setup/doctor/mod.rs` (by design 2026-11-20)
+-- `external_programs.src/setup/doctor/setup.rs` (by design 2026-11-20)
+-- `external_programs.src/setup/doctor/upgrade.rs` (by design 2026-11-20)
+-- `own_writes.crates/zendo-platform/src/atomic.rs` (by design 2026-11-18)
+-- `own_writes.crates/zendo-platform/src/atomic/in_place.rs` (by design 2026-12-13)
+-- `own_writes.crates/zendo-platform/src/atomic/lock.rs` (by design 2026-12-13)
+-- `own_writes.crates/zendo-platform/src/runtime/platform/event_loop/tty.rs` (by design 2026-12-13)
+-- `own_writes.crates/zendo-platform/src/runtime/platform/outbound/clipboard.rs` (by design 2026-11-18)
+-- `own_writes.crates/zendo-runtime/src/agent/acp.rs` (by design 2026-11-18)
+-- `own_writes.crates/zendo-runtime/src/board/journal.rs` (by design 2026-11-18)
+-- `own_writes.crates/zendo-runtime/src/runtime/perform.rs` (by design 2026-11-18)
+-- `own_writes.crates/zendo-runtime/src/session/pty.rs` (by design 2026-11-18)
+-- `own_writes.crates/zendo-runtime/src/setup/fonts/install.rs` (by design 2026-11-18)
+-- `own_writes.crates/zendo-runtime/src/setup/fonts/mod.rs` (by design 2026-11-18)
+-- `own_writes.crates/zendo-runtime/src/setup/state.rs` (by design 2026-11-18)
+-- `own_writes.crates/zendo-runtime/src/setup/sync/lock.rs` (by design 2026-12-13)
+-- `own_writes.crates/zendo-runtime/src/setup/sync/mirror.rs` (by design 2026-12-13)
+-- `own_writes.crates/zendo-runtime/src/setup/sync/pull.rs` (by design 2026-12-13)
+-- `own_writes.crates/zendo-runtime/src/telemetry/log.rs` (by design 2026-12-13)
+-- `own_writes.crates/zendo-tea-demo/src/runtime/safe_file.rs` (by design 2026-12-13)
+-- `own_writes.crates/zendo-tea-demo/src/runtime/telemetry.rs` (by design 2026-12-13)
+-- `own_writes.crates/zendo-tea-demo/src/runtime/test_folder.rs` (by design 2026-12-13)
+-- `own_writes.crates/zendo-test-support/src/test_folder.rs` (by design 2026-12-13)
+-- `own_writes.src/bin/` (by design 2026-11-18)
+-- `own_writes.src/setup/doctor/upgrade.rs` (by design 2026-11-18)
+-- `rename_writes.crates/zendo-platform/src/atomic.rs` (by design 2026-11-29)
+-- `rename_writes.crates/zendo-platform/src/atomic/backup.rs` (by design 2026-11-29)
+-- `rename_writes.crates/zendo-runtime/src/board/beats.rs` (by design 2026-11-29)
+-- `rename_writes.crates/zendo-runtime/src/board/journal.rs` (by design 2026-11-29)
+-- `rename_writes.crates/zendo-runtime/src/runtime/docs/perform_files.rs` (by design 2026-11-29)
+-- `rename_writes.crates/zendo-runtime/src/runtime/perform.rs` (by design 2026-11-29)
+-- `rename_writes.crates/zendo-runtime/src/setup/answers.rs` (by design 2026-11-29)
+-- `rename_writes.crates/zendo-runtime/src/setup/fonts/install.rs` (by design 2026-11-29)
+-- `rename_writes.crates/zendo-runtime/src/setup/sync/` (by design 2026-12-13)
+-- `rename_writes.src/setup/doctor/fix.rs` (by design 2026-11-29)
+-- `system_calls.crates/zendo-platform/src/runtime/platform/event_loop/tty.rs` (by design 2026-12-13)
+-- `system_calls.crates/zendo-runtime/src/board/mod.rs` (by design 2026-12-13)
+-- `system_calls.crates/zendo-runtime/src/procs/macos.rs` (by design 2026-12-13)
+-- `system_calls.crates/zendo-runtime/src/procs/mod.rs` (by design 2026-12-13)
+-- `system_calls.crates/zendo-runtime/src/session/pty.rs` (by design 2026-12-13)
+-- `system_calls.crates/zendo-runtime/src/session/pty_io.rs` (by design 2026-12-13)
+-- `system_calls.crates/zendo-runtime/src/session/stops.rs` (by design 2026-12-13)
+-- `system_calls.crates/zendo-runtime/src/session/teller.rs` (by design 2026-12-13)
+-- `system_calls.crates/zendo-runtime/src/setup/config/change.rs` (by design 2026-12-13)
+-- `system_calls.crates/zendo-test-support/src/testing/waits.rs` (by design 2026-12-13)
+-- `system_calls.src/bin/zendo-mock-panic/main.rs` (by design 2026-12-13)
+diff --git a/tests/graph-baseline.toml b/tests/graph-baseline.toml
+index dc41fb301..f1c74fd8b 100644
+--- a/tests/graph-baseline.toml
++++ b/tests/graph-baseline.toml
+@@ -9,56 +9,9 @@
+ # common macros of std (`vec!`, the format family, `write!`, the asserts, `matches!`) as outside
+ # them; a macro of the program or of another crate gives only the paths of its tokens (#251).
+ 
+-# Distinct pairs (A, B) of the kinds has, uses and reads between two different top modules of
+-# src/ (COMP-2, CORE-1). An edge of src/runtime into a type of the core that tea_runtime_past_update
+-# allows (the messages, the commands, the subscriptions with what they carry, and the types of the
+-# seam and of the queries, but a model that a query gives) does not count (CORE-3), nor a call
+-# into `core::app::query` while each of its functions is a query of `&App` and the module has no
+-# constant and no static: the door through which the runtime reads the model.
+-graph_cross_edges = 1179
+-
+-# The same between two different components of src/core, without `shared` (COMP-2). An edge by which
+-# a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model of the
+-# child, into its `Msg`, `Cmd` and `Out` (COMP-3) and what they carry, or into a type that a view or
+-# a query of the child takes as a parameter that is a fact (below) and where no type that it reaches
+-# is held by a model of the child, but an enum with no field, and what it holds (#254): the parent
+-# names, holds and builds such a type, also by a path call of an associated function of it; a
+-# parameter of a method of the unit tests or of a method that is no view and no query counts. A read
+-# through a method of the child that is a view or a query does not count either (pattern 1 and
+-# pattern 4 of docs/guides/elm-refactoring.md): a method of the model of the child, in the code of
+-# the child and in a block with no type parameter, that takes `&self` and facts, no `&mut`, no
+-# callback and no type parameter, and gives a fact, and each other method of the model with the same
+-# name is a query too, also a default method of a trait and a method of a blanket impl; a model that
+-# implements `Deref` has no query. A fact is a flag, a number, a char, a text, a path, an instant, a
+-# system time, a duration, a date or a time of chrono in a time zone, an option, a result, a tuple,
+-# a slice, a `Vec`, a set or a map of facts, or a type of the child or of `shared` by value that
+-# holds no borrow, no trait and no function, and reaches no model, no type that the model holds but
+-# an enum with no field, and no type of another component through its fields. A read of a public
+-# field of the child counts, and so does a method that gives a reference to a type of the child, a
+-# copy of a type that the model holds, a type of another component, or a trait. A read by the parent
+-# on the value of a call of a view or a query of the child or on a part of it, also through a name
+-# bound to it, is a delegation where that value is a fact as above; a read of a borrow, of a copy of
+-# a type that a model of the child holds, of a plain value that another method gives, or by any
+-# other component counts (#254). A known limit: the graph does not expand a macro of the program
+-# (#251), so a type that a macro declares with the name of a fact of std passes as that fact.
+-graph_core_cross_edges = 250
+-
+-# Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
+-# no method of each other (COMP-1).
+-graph_split_structs = 52
+-
+ # The keys of the opaque modules (ADR 0048,
+ # crates/zendo-checks/tests/governance/app_graph/public_fields.rs and decisions.rs).
+ 
+-# Fields of the state of src/core whose visibility reaches outside the module that declares the
+-# struct, also where it reaches no further than the component: `pub`, `pub(crate)`, `pub(super)` and
+-# `pub(in <path>)`, but not `pub(self)` or `pub(in <that module>)` (rule 1: a module that owns state
+-# keeps its fields private and exposes `pub fn`s). The state is a model (a type with an `update`)
+-# and each struct of its component or of `shared` that the state holds in a field and that owns
+-# behaviour (a method that takes `&mut self`) or keeps a private field; a plain value record, a
+-# message and what only an enum holds are no state. The goal is 0.
+-graph_public_model_fields = 130
+-
+ # Pairs of a function of src/core and a component X other than its own, where the function decides
+ # and reads the state of X: a field or a method, a query too, of the state of X as
+ # graph_public_model_fields defines it (rule 2: decisions live with the data of the component that
+@@ -91,10 +44,6 @@ graph_platform_to_pillar = 0
+ # that gives or builds a message) of src/core/shared (PILLAR-6). Strict at 0.
+ graph_shared_models_and_decisions = 0
+ 
+-# The components of src/core, but the root and `shared`, that the root (`core::app`, `core::ui` and
+-# `core` itself) names by an edge of any kind (PILLAR-7). It only goes down.
+-graph_root_fan_out = 22
+-
+ # The loose parts of the core part of each pillar, one key for each folder (PILLAR-7). The parts
+ # are the nodes of the pillar, linked by each edge inside one component and by each delegation of a
+ # parent to its child (as graph_core_cross_edges takes it); another edge between two components
+@@ -109,22 +58,6 @@ graph_pillar_loose_parts_machine = 0
+ graph_pillar_loose_parts_media = 0
+ graph_pillar_loose_parts_screen = 0
+ 
+-# The cycles of the graph (issue #307, ADR 0047,
+-# crates/zendo-checks/tests/governance/app_graph/cycles.rs). A cycle is a set of two or more groups
+-# that all reach each other through the distinct pairs of nodes, of any kind, between them. A key
+-# counts the pairs of nodes of one fewest cut: the pairs of groups whose removal leaves no cycle,
+-# with the fewest pairs of nodes in total; the section `Cycles` of tests/app-graph.md lists the sets
+-# and the cut. The search is exact and fails above 20 groups in one cycle. A pair that closes a
+-# cycle names a parent, the root or a module above (COMP-2, COMP-7).
+-
+-# The groups are the components of src/core, `shared` too.
+-graph_component_cycle_cut = 5
+-
+-# The groups are the top modules of src/, without the pairs from the core into the modules that do
+-# IO, which the crates keep at none (ADR 0049): with them, the cut would keep the core above the
+-# modules that do IO (ADR 0028).
+-graph_top_cycle_cut = 22
+-
+ # The TEA keys (crates/zendo-checks/tests/governance/app_graph/tea.rs, tea_alone.rs, tea_paths.rs
+ # and tea_test_paths.rs). The parent of a component is the deepest component that holds a model of
+ # it in a field of a struct; a component that no other one holds is a child of the root. `shared` is
+@@ -142,10 +75,6 @@ tea_components_without_shape = 22
+ # the merge.
+ tea_flat_messages = 0
+ 
+-# Components of src/core with no unit tests (`*_tests.rs`), or whose unit tests name a type of a
+-# component that is neither the component, a child of it, nor `shared` (COMP-4).
+-tea_components_without_alone_test = 3
+-
+ # Distinct paths of a program file of src/runtime into src/core other than the messages, the
+ # commands and the subscriptions with what they carry, the seam of the root (`app::new::init`,
+ # `app::step::update`, the view `ui::draw` and `fit::draw`, `app::sub::subscriptions`), and the
+@@ -169,44 +98,11 @@ tea_runtime_past_update = 0
+ # (.githooks/baseline-check.sh): the line goes after the merge.
+ tea_tests_past_update = 0
+ 
+-# Distinct directed pairs (A, B) of the children of the root (`core::app`, `App`) where the root
+-# routes an out-message of A to B (COMP-8, issue #301): an arm in a function of `core::app` on a
+-# variant of an out-message of A or of a component under A (an enum `…Out`, or an enum that an
+-# `update` of it gives; in a `match`, an `if let` also in a chain of `&&`, a `while let`, or the
+-# statements after a `let … else`) leads, itself or through the functions of the root that it
+-# calls, to a message of B, a call of `update` on a field that holds a model of B, or a call of a
+-# method of B that takes `&mut self`; or an `if`, an `if let`, a `while` or a `match` whose
+-# condition calls an `update` of A that gives a value, itself or through helpers of the root that
+-# give a value, leads to B in its branches. The parts of a let-chain after its first `let` belong
+-# to the arm; a part of a condition is decided by the parts before it, never by itself. A
+-# component under a child of the root counts for that child; a query of B counts not. What an arm
+-# on an out-message of another child does counts for that child only; what an arm on a variant of
+-# the `Msg` of the root does, and a call of `step::update` or of a function of `core::app::step`
+-# that takes that `Msg` and that `step::update` reaches (the update of the root entered again),
+-# count for no route of the code around them. The pull requests of the groups of #301 lower it.
+-tea_edges_through_the_root = 48
+-
+-# The number of the exceptions of the checks of crates/zendo-checks/tests/governance/ (issue #229):
+-# the items of the tables of each baseline tests/*-baseline.toml, the items of [numbers] too. It is
+-# no exception itself, and it only goes down: an exception that the user approves raises it in the
+-# same pull request (.githooks/baseline-check.sh). The report tests/app-graph.md lists each
+-# exception.
+-governance_exceptions = 83
+-
+ # Each number above 0, with its reason and its end (issue #229,
+ # crates/zendo-checks/tests/governance/exceptions.rs).
+ [numbers]
+-graph_cross_edges = { reason = "pairs between two top modules of src/: a ratchet of the tests, which no plan drives to 0", by_design = "2026-12-13" }
+-graph_core_cross_edges = { reason = "pairs between two components of the core, which the component pull requests lower", issue = 187 }
+-graph_split_structs = { reason = "structs with LCOM4 > 1: a ratchet of the tests, which no plan drives to 0", by_design = "2026-12-13" }
+-graph_public_model_fields = { reason = "public fields of the state of the core, which rule 1 of ADR 0048 makes private", issue = 363 }
+ graph_decisions_outside_owner = { reason = "decisions outside the component whose state they read, which rule 2 of ADR 0048 moves to their data", issue = 363 }
+-graph_root_fan_out = { reason = "components that the root names, with the models that the root keeps (ADR 0048 rule 3): the group pull requests of #301 lower it (PILLAR-7)", issue = 301 }
+-graph_component_cycle_cut = { reason = "pairs that close a cycle of the components of the core: the component pull requests lower it", issue = 187 }
+-graph_top_cycle_cut = { reason = "pairs that close a cycle of the top modules of src/ past the pairs from the core into the modules that do IO: the moves of `Theme`, `memo` and the paths of the config lower it", issue = 188 }
+ tea_components_without_shape = { reason = "components that lack a part of their shape; the component pull requests lower it", issue = 187 }
+-tea_components_without_alone_test = { reason = "components with no test of their own; the component pull requests lower it", issue = 187 }
+-tea_edges_through_the_root = { reason = "pairs of children of the root that exchange out-messages through it; the group pull requests of #301 lower it", issue = 301 }
+ 
+ # Retired with tea_flat_messages (ADR 0048): the table stays empty until the base holds it so.
+ [tea_flat_messages_kept]
+@@ -216,6 +112,8 @@ tea_edges_through_the_root = { reason = "pairs of children of the root that exch
+ # crates/zendo-checks/tests/governance/app_graph/failure.rs, INFORMATION). Their check runs, the
+ # summary marks them, and the report lists their items, which the test keeps current.
+ # .githooks/baseline-check.sh compares no number of this table, and its items are no exceptions.
++# The nine numbers after graph_pillar_lcom4_<pillar>, which no plan drives to 0, left the gate in
++# plan R1 (11.4, decision D-R1-12), each with the line of the user, until the graph goes (12b).
+ [information]
+ # Distinct pairs (A, B) of the kinds has, uses and reads between two components of src/core whose
+ # source is not the parent of the target: a child that names its parent or the root, a sibling
+@@ -255,3 +153,91 @@ graph_pillar_lcom4_docs = { reason = "the parts of Documents: information, the m
+ graph_pillar_lcom4_machine = { reason = "the parts of Machine setup: information, the models that the root keeps are parts (ADR 0048 rule 3)" }
+ graph_pillar_lcom4_media = { reason = "the parts of Media: information, the models that the root keeps are parts (ADR 0048 rule 3)" }
+ graph_pillar_lcom4_screen = { reason = "the parts of Screen and input: information, the models that the root keeps are parts (ADR 0048 rule 3)" }
++
++# Distinct pairs (A, B) of the kinds has, uses and reads between two different top modules of
++# src/ (COMP-2, CORE-1). An edge of src/runtime into a type of the core that tea_runtime_past_update
++# allows (the messages, the commands, the subscriptions with what they carry, and the types of the
++# seam and of the queries, but a model that a query gives) does not count (CORE-3), nor a call
++# into `core::app::query` while each of its functions is a query of `&App` and the module has no
++# constant and no static: the door through which the runtime reads the model.
++graph_cross_edges = { reason = "pairs between two top modules of src/: a ratchet of the tests, which no plan drives to 0; information until the graph goes (plan R1, 11.4 and 12b), as the user approved" }
++
++# The same between two different components of src/core, without `shared` (COMP-2). An edge by which
++# a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model of the
++# child, into its `Msg`, `Cmd` and `Out` (COMP-3) and what they carry, or into a type that a view or
++# a query of the child takes as a parameter that is a fact (below) and where no type that it reaches
++# is held by a model of the child, but an enum with no field, and what it holds (#254): the parent
++# names, holds and builds such a type, also by a path call of an associated function of it; a
++# parameter of a method of the unit tests or of a method that is no view and no query counts. A read
++# through a method of the child that is a view or a query does not count either (pattern 1 and
++# pattern 4 of docs/guides/elm-refactoring.md): a method of the model of the child, in the code of
++# the child and in a block with no type parameter, that takes `&self` and facts, no `&mut`, no
++# callback and no type parameter, and gives a fact, and each other method of the model with the same
++# name is a query too, also a default method of a trait and a method of a blanket impl; a model that
++# implements `Deref` has no query. A fact is a flag, a number, a char, a text, a path, an instant, a
++# system time, a duration, a date or a time of chrono in a time zone, an option, a result, a tuple,
++# a slice, a `Vec`, a set or a map of facts, or a type of the child or of `shared` by value that
++# holds no borrow, no trait and no function, and reaches no model, no type that the model holds but
++# an enum with no field, and no type of another component through its fields. A read of a public
++# field of the child counts, and so does a method that gives a reference to a type of the child, a
++# copy of a type that the model holds, a type of another component, or a trait. A read by the parent
++# on the value of a call of a view or a query of the child or on a part of it, also through a name
++# bound to it, is a delegation where that value is a fact as above; a read of a borrow, of a copy of
++# a type that a model of the child holds, of a plain value that another method gives, or by any
++# other component counts (#254). A known limit: the graph does not expand a macro of the program
++# (#251), so a type that a macro declares with the name of a fact of std passes as that fact.
++graph_core_cross_edges = { reason = "pairs between two components of the core, which the component pull requests lower; information until the graph goes (plan R1, 11.4 and 12b), as the user approved" }
++
++# Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
++# no method of each other (COMP-1).
++graph_split_structs = { reason = "structs with LCOM4 > 1: a ratchet of the tests, which no plan drives to 0; information until the graph goes (plan R1, 11.4 and 12b), as the user approved" }
++
++# Fields of the state of src/core whose visibility reaches outside the module that declares the
++# struct, also where it reaches no further than the component: `pub`, `pub(crate)`, `pub(super)` and
++# `pub(in <path>)`, but not `pub(self)` or `pub(in <that module>)` (rule 1: a module that owns state
++# keeps its fields private and exposes `pub fn`s). The state is a model (a type with an `update`)
++# and each struct of its component or of `shared` that the state holds in a field and that owns
++# behaviour (a method that takes `&mut self`) or keeps a private field; a plain value record, a
++# message and what only an enum holds are no state. The goal is 0.
++graph_public_model_fields = { reason = "public fields of the state of the core, which rule 1 of ADR 0048 makes private; information until the graph goes (plan R1, 11.4 and 12b), as the user approved" }
++
++# The components of src/core, but the root and `shared`, that the root (`core::app`, `core::ui` and
++# `core` itself) names by an edge of any kind (PILLAR-7).
++graph_root_fan_out = { reason = "components that the root names, with the models that the root keeps (ADR 0048 rule 3): the group pull requests of #301 lower it (PILLAR-7); information until the graph goes (plan R1, 11.4 and 12b), as the user approved" }
++
++# The cycles of the graph (issue #307, ADR 0047,
++# crates/zendo-checks/tests/governance/app_graph/cycles.rs). A cycle is a set of two or more groups
++# that all reach each other through the distinct pairs of nodes, of any kind, between them. A key
++# counts the pairs of nodes of one fewest cut: the pairs of groups whose removal leaves no cycle,
++# with the fewest pairs of nodes in total; the section `Cycles` of tests/app-graph.md lists the sets
++# and the cut. The search is exact and fails above 20 groups in one cycle. A pair that closes a
++# cycle names a parent, the root or a module above (COMP-2, COMP-7).
++
++# The groups are the components of src/core, `shared` too.
++graph_component_cycle_cut = { reason = "pairs that close a cycle of the components of the core: the component pull requests lower it; information until the graph goes (plan R1, 11.4 and 12b), as the user approved" }
++
++# The groups are the top modules of src/, without the pairs from the core into the modules that do
++# IO, which the crates keep at none (ADR 0049): with them, the cut would keep the core above the
++# modules that do IO (ADR 0028).
++graph_top_cycle_cut = { reason = "pairs that close a cycle of the top modules of src/ past the pairs from the core into the modules that do IO: the moves of `Theme`, `memo` and the paths of the config lower it; information until the graph goes (plan R1, 11.4 and 12b), as the user approved" }
++
++# Components of src/core with no unit tests (`*_tests.rs`), or whose unit tests name a type of a
++# component that is neither the component, a child of it, nor `shared` (COMP-4).
++tea_components_without_alone_test = { reason = "components with no test of their own; the component pull requests lower it; information until the graph goes (plan R1, 11.4 and 12b), as the user approved" }
++
++# Distinct directed pairs (A, B) of the children of the root (`core::app`, `App`) where the root
++# routes an out-message of A to B (COMP-8, issue #301): an arm in a function of `core::app` on a
++# variant of an out-message of A or of a component under A (an enum `…Out`, or an enum that an
++# `update` of it gives; in a `match`, an `if let` also in a chain of `&&`, a `while let`, or the
++# statements after a `let … else`) leads, itself or through the functions of the root that it
++# calls, to a message of B, a call of `update` on a field that holds a model of B, or a call of a
++# method of B that takes `&mut self`; or an `if`, an `if let`, a `while` or a `match` whose
++# condition calls an `update` of A that gives a value, itself or through helpers of the root that
++# give a value, leads to B in its branches. The parts of a let-chain after its first `let` belong
++# to the arm; a part of a condition is decided by the parts before it, never by itself. A
++# component under a child of the root counts for that child; a query of B counts not. What an arm
++# on an out-message of another child does counts for that child only; what an arm on a variant of
++# the `Msg` of the root does, and a call of `step::update` or of a function of `core::app::step`
++# that takes that `Msg` and that `step::update` reaches (the update of the root entered again),
++# count for no route of the code around them. The pull requests of the groups of #301 lower it.
++tea_edges_through_the_root = { reason = "pairs of children of the root that exchange out-messages through it; the group pull requests of #301 lower it; information until the graph goes (plan R1, 11.4 and 12b), as the user approved" }
+diff --git a/tests/lists-baseline.toml b/tests/lists-baseline.toml
+index fe85abb47..827cd8af1 100644
+--- a/tests/lists-baseline.toml
++++ b/tests/lists-baseline.toml
+@@ -7,6 +7,13 @@
+ # in CI while an item names a closed issue. A list only gets shorter: fix the code in the place of a
+ # new exception.
+ 
++# The number of the exceptions of the checks of crates/zendo-checks/tests/governance/ (issue #229):
++# the items of the tables of each baseline tests/*-baseline.toml, the items of [numbers] too.
++# exceptions.rs counts them. It is no exception itself, and it only goes down: an exception that the
++# user approves raises it in the same pull request (.githooks/baseline-check.sh). It moved here from
++# tests/graph-baseline.toml in plan R1 (11.4), so that it outlives the graph.
++governance_exceptions = 74
++
+ # The files of src that start a program, with the programs that the file names as a text
+ # (crates/zendo-checks/tests/governance/external_programs.rs; AGENTS.md, Code: zendo needs no
+ # utility). The programs of 2026-11-20 came with the rule; the language servers were approved by the
+-- 
+2.52.1
+

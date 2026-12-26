@@ -1,0 +1,168 @@
+R1 part H (plan 11.3, 12a) - items for the final review of the user. Branches r1j (rounds 1-5), r1j-h3 and
+r1j-h3-removal (round 6, H3) of /data0/tmp-s4/s6/r1j. Round 6 follows the steering of the user of 2026-12-26:
+the compiler holds the rules of the core, not text checks; items marked (H3) changed with it.
+Each default below is auto-approved for that review (D-R1-14, orchestrator decisions); nothing was waited for.
+
+U1 (H3) AGENTS.md, Architecture (commit aac5b3e1 "docs(adr): the compiler holds the rules of the core"): the item on
+   the checks of the core now says: the compiler holds these rules where it can (visibility, the crates, the clippy
+   files, the type pins of the core, ADR 0050); the graph of the app, while it lives, and review hold the rest; ADR
+   0050 names each known limit; the agent shall write no text check of a rule of the core, shall hold a new rule
+   with a compiler form where one exists and record the rest as a known limit. Auto-approved for the final review
+   of the user. Before H3 (rounds 1-5, commit "docs(adr): the compiler and strict checks hold the rules of the core"):
+   the item on `core_source.rs`, `core_update.rs` and `tests/core-baseline.toml` now names
+   `crates/zendo-checks/tests/governance/tea_rules.rs` and its strict checks (ADR 0050), says that the
+   compiler, the graph of the app and review hold the rest, and that a new rule of the core that the compiler
+   cannot hold gets a strict check there, not a baseline of numbers. The sentence "The agent shall not raise a
+   number of the baseline, and shall lower it in the same commit WHEN it removes an old pattern" moved into
+   the item of `app_graph.rs` (its baseline `tests/graph-baseline.toml` keeps that rule; round 2).
+   AGENTS.md, Defects: the example of a baseline is `tests/graph-baseline.toml` (was `tests/core-baseline.toml`).
+   The graph lines of Architecture are unchanged (they wait for 12b.3).
+U2 (H3) ADR 0050, now "The compiler holds the rules of the core" (draft; file
+   docs/architecture/decisions/0050-the-compiler-holds-the-rules-of-the-core.md, renamed with its title): a table of
+   each rule with its class, compiler form and known limits; no text check of the core is written. Approve or
+   change. Auto-approved for the final review of the user.
+U3 G4: the checks that ADR 0050 drops by decision, held by review only: `frame_reads` (MOUSE-2), `app_methods`
+   (COMP-1), VIEW-4 (the view names no renderer), S13B-3 (no root function beside a model of the root),
+   TICKET-2 (`each_answer_of_a_command_goes_into_a_latest`), `parent_doors` (COMP-11). PILLAR-1/4/11/17 have no check.
+U4 (H3) `.skills/zendo-boyscout/SKILL.md`: part I checks that clippy and the pins pass, that a change adds no text
+   check of a rule of the core and keeps each compiler form, and that a new known limit is in ADR 0050.
+   `.skills/tea-component/SKILL.md`: the build passes (ADR 0050); the list `NAMED` of the retired ticket check is
+   no place to change any more, and TICKET-1 is held by review. Auto-approved for the final review of the user.
+U5 (H3: ADR 0042 line 95 added, it names `one_arm.rs`) Approved documents that still name the retired files, left
+   unchanged (their revision is the user's): ADR 0042 line 95 (`crates/zendo-checks/tests/governance/one_arm.rs`);
+   ADR 0048 line 89 (`component_neighbors` "(`tests/core-baseline.toml`, strict at 0)"); the milestones
+   `docs/milestones/legacy-io-and-seam.md` (58, 61), `tea-architecture.md` (47, 82-83),
+   `structural-refactor.md` (39).
+U6 (H3) The specifications got reference-only edits; no requirement changed. `model.md`: the acceptance test
+   `the_model_holds_no_handle` (MODEL-2) is the type pin `crates/zendo-core/src/core/app/mod_tests.rs` (each part of
+   `App` but the docs and the agent is `Sync`) with the clippy bans of the core; MODEL-3 has no acceptance test: the
+   text names the compiler forms (private fields, restricted changers, the narrow root, the view pins) and the known
+   limit (a new `pub` changer). `components.md`: COMP-2 has no acceptance test: the private fields and the
+   visibility of the children of a pillar hold a part; a name of a sibling or of the parent is a known limit. The
+   front-matter notes of both say so. `core-and-runtime.md`: its note of 12a is unchanged. Auto-approved for the
+   final review of the user.
+U7 project-structure.toml names none of the removed files: no change needed. The book is untouched.
+U8 (rounds 2 and 3) The handlers of `core::app` that no code outside the core calls are `pub(in crate::core)`: 42 in
+   round 2, and in round 3 the six that a `pub use` or a `pub mod` under `#[path]` gave on (the re-exports of
+   `chat::ask`, `chat::attach`, `chat::attach_pasted_image`; `work::recap::recap_now`, `work::review::review_key`,
+   `work::review::drop_old_review`). `step::run` is `#[cfg(test)]` (only unit tests of the core call it). A scan
+   of the root finds no other reachable `pub fn` with `&mut App` or `Commands`. Left public: `step::update`
+   (the seam), the hooks of the feature `testing`, and `info::flash_red` and `info::flash_each`, which
+   `src/main.rs` calls at the start, past `update`. ADR 0050 names the precondition of 12b: before the graph
+   goes, that public rest is narrowed or held by a strict check.
+U9 (round 2 of H1) `Kept::of` is gone: `keep_pillar` lives in `shown_kept.rs` and is the one constructor of a kept
+   pillar; `fn model` calls `shown::kept::keep_pillar`.
+U10 (H3: now a known limit, see "Known limits") (follow-up for 12b, from critic-r1h3 "Outside the change") The graph does not type a decision made through a
+   generic parameter: a blanket impl `impl<T: Deref<Target = docs::Docs>> Typed for T { fn typed(&self) ..
+   if self.writing() .. }` called as `app.docs.typed()`, and a generic free function
+   `fn typed<D: Deref<Target = docs::Docs>>(d: &D)`, pass `shown_updates` and every number of the graph (the plain
+   root function `fn typed(d: &docs::Docs)` raises `graph_decisions_outside_owner` 127 -> 128). The gap is older
+   than R1 and not about `Kept`. When 12b removes the graph, decide what holds a decision through a generic
+   parameter (review only, or a check of its own). No code changed for it.
+U11 (H3: superseded by the steering of 2026-12-26; the syntax checks are deleted, ADR 0050 is rewritten) (round 5)
+   Syntax checks cannot be complete. The strict checks of `tea_rules` and `shown_updates.rs` hold the
+   forms that they name (each critic round found one more spelling: renames, aliases, associated types, `Self`,
+   `BorrowMut`/`AsMut`/`DerefMut`, impls for `&mut App`, macros, child modules, consts, defaults); the graph of
+   the app holds the rest until 12b. ADR 0050 says so plainly. For 12b: keep and prefer the compiler forms
+   (private fields, the one constructor `keep_pillar`, `pub(in crate::core)` handlers, the view pins, the crate
+   boundaries), and decide what replaces the graph for the rest (review only, or a typed analysis) before it goes.
+U12 (H3) Later candidate: the docs and the agent keep rows in an `Rc` (editor geometry, tree rows, items, the inks of
+   the transcript), so `App` is not `Sync` and the pin `the_model_holds_no_handle` lists each other part of `App`.
+   An `Arc` in their place would let one pin `App: Sync` hold the whole model, a new field too. Not done in H3 (it
+   is a change of the code of the core, not a pin). Auto-approved for the final review of the user.
+U13 (H3) The new bans of `crates/zendo-core/clippy.toml` (the channels and `Child`, the waits of zendo-test-support
+   with `allow-invalid`, `CallItem::new` and `json_text`) are not added to the lists of `clippy_files.rs`
+   (`the_core_uses_no_io`): that would extend a text check; review holds the lines of the clippy file. The forbid
+   of `wildcard_enum_match_arm` and `match_wildcard_for_single_variants` sits on `on_msg` (core) and on `perform`
+   of the runtime crate: a lint attribute, the only change of H3 outside zendo-checks, the core and the docs.
+   Auto-approved for the final review of the user.
+U14 (H3) `docs/zendo/tea-demo/tea-demo-rules.md` (draft) names `a_component_names_no_neighbor` and
+   `the_shared_types_name_no_component`: these are tests of `tea_demo_source.rs` (out of scope), so it is unchanged.
+   Auto-approved for the final review of the user.
+
+Known limits (steering 2026-12-26) - each auto-approved for the final review of the user
+(rule; the bypass form; why the compiler lets it through. "Critic" names the plant of the critics of part H.)
+L1  MODEL-2/MODEL-3 cells: a `Cell`/`RefCell`/`OnceCell` in the docs or the agent pillar; both keep an `Rc`, so they are
+    not `Sync` and have no pin.
+L2  MODEL-2/MODEL-3: a `Mutex`, `RwLock`, `OnceLock`, `LazyLock` or an atomic in any part of the model; they are `Sync`,
+    and the tests of the core use them, so the clippy file cannot ban them.
+L3  MODEL-2: a new field of `App` passes until it joins the list of the pin (the pin names the parts, not `App`).
+L4  MODEL-2 handles: a handle type that the clippy file does not list (e.g. `std::os::fd::OwnedFd`); clippy bans by path.
+L5  COMMAND-6/MODEL-2: a field of a model that holds a `Cmd` or `Vec<Cmd>`; a command is plain data to the compiler.
+L6  CORE-4: a helper of zendo-test-support that waits under a name the clippy file does not list.
+L7  A6W-8: IO in the parsers of `src/lsp` (symbols, answers, progress, tokens) or `src/docs/link_find.rs`; they are in
+    the root package, which does IO.
+L8  KEYMAP-5: a key code other than `esc` in the core; a key literal is a value of base the core may name.
+L9  MODEL-3: a new `pub` function with `&mut self` on a model, or a `pub` field; the compiler does not forbid writing
+    `pub` (the graph counts the public model fields until 12b).
+L10 COMP-2: a component names a type of its sibling or of its parent; Rust privacy is by subtree, so a child sees all
+    that its parent sees.
+L11 PILLAR-6: a model (a type with `update`) or a decision of `shared` on its own types, also by a `use … as` rename
+    (critic SH1), an alias, an associated type (SHassoc), a `const`/associated const (SHconst, SHimplconst) or a
+    default type argument (SHdefault); base names no core type (E0433), but its own types are free to it.
+L12 TICKET-1: an answer of the runtime with no ticket and no reason; semantic.
+L13 VIEW-1: a function of `core/ui` that takes `&mut App` (also as `&mut Self` of an `impl App` (Vthis), through an
+    alias or rename (Valias), an associated type (Vassoc), an impl for `&mut App` (Vref) or a `BorrowMut`/`AsMut`/
+    `DerefMut` bound (Vborrow)) and that the update calls; the pins hold only the entries, and the view, which gets
+    `&App`, cannot call it.
+L14 D-R1-2: a second constructor of `Kept` inside `shown_kept.rs` (critic S5c), by a macro there (Kmacro) or in a child
+    module of it (Kchild); the private field is visible to its module and its children.
+L15 D-R1-2: a call of `keep_pillar` past `fn model` of `new.rs` (F2, S1); it is `pub(in crate::core::app)`, the
+    least that `new.rs` needs.
+L16 D-R1-2: an inherent impl or a trait impl of `Kept<X>`, `&Kept<X>` or `Box<Kept<X>>` in any file of `core/app` with
+    a decision through `Deref` (F1, K3, K2b), or a forward of `update` that does more (K1); Rust allows an impl of a
+    local type in any module of the crate.
+L17 The decisions through a generic parameter (U10): a blanket impl `impl<T: Deref<Target = docs::Docs>> Typed for T`
+    or a generic free function; no compiler form, and the graph does not type them either.
+L18 One arm (#186): a guard (`Msg::Tick if … =>` beside `Msg::Tick =>`) or a narrowed field gives a variant a second
+    reachable arm; an arm of `Msg` in another function of `step.rs`.
+L19 #304: a glob import in the code that is built only for tests; clippy `wildcard_imports` does not lint it there.
+L20 #304/COMP-5: `Msg::Docs(docs::News::..)` or `Cmd::Agent(agent::Cmd::..)` written by hand past the constructors of
+    the group; a variant is as visible as its enum.
+L21 MSG-3: a time in a variant of the `Msg` of the jobs, the recaps, the reviews or the metadata; semantic.
+L22 MODEL-7: a type that holds a color (a theme) in a file of the layout of the transcript or of markdown; semantic.
+L23 The S6 guard: a private `mod` with a model in a pillar; the graph then counts it as a part of the group.
+L24 MSG-2: `step::update`, the hooks of the feature `testing`, `info::flash_red` and `info::flash_each` are public; the
+    keys `tea_runtime_past_update` and `tea_tests_past_update` hold them until 12b.
+L25 Review only: the bans of the clippy file and the forbid attributes themselves (a removed line is seen in review;
+    U13).
+
+Rules and their class (scope D-O4) - each auto-approved for the final review of the user
+(a) visibility, a crate or a lint holds all of it; (b) a part, the rest is a known limit; (c) review only.
+- CORE-1 in the core (the IO marks of `source.rs`): (a) the core depends on base only; clippy forbids IO.
+- CORE-4, the tests of the core wait for nothing: (a) clippy bans threads, sleeps, channels and the waits. L6.
+- MODEL-2, the model holds no handle: (b) the `Sync` pin and the clippy bans. L3, L4.
+- MODEL-2/MODEL-3, no cell in the model (`model_cells`): (b) the `Sync` pin. L1, L2.
+- MODEL-2, the core keeps the item of a call whole: (a) clippy bans `CallItem::new` and `json_text` in the core.
+- COMMAND-6, the model keeps no command: (c). L5.
+- A6W-8, the models outside the core are pure: (b) base forbids IO (`text/windows`). L7.
+- KEYMAP-5, the core names no key but `esc`: (c). L8.
+- MODEL-3, only `update` changes the model: (b) private fields, restricted changers, the narrow root. L9.
+- COMP-2, a component names no neighbour: (b) private fields, private children of a pillar (E0603). L10.
+- COMP-2, the shared types name no component: (a) base is below the core (E0433).
+- TICKET-1, each answer has a ticket or a reason: (c). L12.
+- PILLAR-6, `shared` holds no model and decides nothing: (b) base is below the core. L11.
+- VIEW-1, the view only reads the model: (b) the pins of the entries; `&App` gives no `&mut`. L13.
+- The S6 guard, a pillar declares each component visibly: (c). L23.
+- D-R1-2, the kept pillars of the root: (b) private field, no `DerefMut`, `pub(super)` update, no unsafe. L14-L16.
+- #304/COMP-2/COMP-5, the constructors of the groups (`wrappers.rs`): (c). L20.
+- #304, no glob import (`wrappers.rs`): (b) clippy `wildcard_imports`. L19.
+- #186, one arm for each message and command (`one_arm.rs`): (b) exhaustive match, the forbid of the wildcard lints,
+  `unreachable_patterns`. L18.
+- MSG-3, no time in a message of the jobs (`message_time.rs`): (c). L21.
+- MODEL-7, the layout names no theme (`ink_source.rs`): (c). L22.
+Out of scope (D-O4), later candidates with their class: `code_size.rs` (b: clippy `too_many_lines` holds the
+functions, not the file); `panics.rs` (b: clippy `unwrap_used`, `expect_used`, `panic`); `user_data_writes.rs` (b:
+clippy `disallowed_methods` for the writes outside `zendo::atomic`); `external_programs.rs` (b: clippy
+`disallowed_methods` for `Command::new` outside its list); `short_paths.rs` (a: clippy `absolute_paths`);
+`clippy_files.rs` (c: it reads the clippy files); `workspace.rs` (a: the dependencies of the crates);
+`tea_demo_source.rs` (b: the demo crate and its clippy file); `doc_limits.rs`, `traceability.rs`, `test_binaries.rs`,
+`exceptions.rs`, `boyscout.rs`, `handoffs.rs`, `book_review.rs`, `workflows.rs`, `release.rs`, `version_source.rs`,
+`pre_commit.rs`, `hook_awk.rs`, `old_name.rs` (c: documents, files and scripts, no rule of code); `baseline_check.rs`,
+`app_graph.rs`, `graph_changes.rs` (the graph, until 12b).
+
+From critic-r1h6 (round 6 of part H, verdict accept; four low findings go to the handoff by rule change 3, auto-approved for the final review of the user):
+L26 MODEL-2, the item of a call: `CallItem` derives `Debug`, so `format!("{item:?}")` in the core gives the JSON text past the bans of `new` and `json_text`. Known limit (class b, not a as ADR 0050 says); option: drop `Debug` from `CallItem`.
+L27 #186 one arm: a variant of `Msg`/`Cmd` under `#[cfg]` with its arm may be missing in one build (exhaustiveness holds per configuration). Known limit; add to L18 and the ADR row.
+H6-3 CORE-4 is class (a) in ADR 0050 but names the limit L6: the class should read (b) (doc fix, open).
+H6-4 `app_graph/pillars_tests.rs` `each_child_of_a_pillar_has_a_name_of_its_own` reads the real core under a "COMP-1:" comment: it is a precondition of the graph (the graph names a child by its module), not a rule check; reword the comment and name it with the graph in D-H3-7 (doc fix, open; goes with the graph in 12b).

@@ -1,4 +1,4 @@
-# S6 at the handoff of session 4 (2026-12-25)
+# S6 at the handoff of session 4 (2026-12-25, R1 on 2026-12-26)
 
 Parent: [boundaries-base.md](../boundaries-base.md). The S6 plan with D-S6-1 to D-S6-4:
 [critics/plan.md](critics/plan.md). The critic reports of S6: [critics/](critics/).
@@ -321,13 +321,88 @@ Baselines of the squash, against `f9f299dd`; no number rose:
 | `graph_top_cycle_cut` | 23 | 22 |
 | `governance_exceptions` | 85 | 84 |
 
+## R1, the ratchets to zero
+
+Plan revision 4 ([critics/r1-plan.md](critics/r1-plan.md); plan critics
+[critic-r1-plan.md](critics/critic-r1-plan.md), [-2](critics/critic-r1-plan2.md),
+[-3](critics/critic-r1-plan3.md)). On `boundaries/base` as five code commits on `172b1108` (the
+fourth integration, 2026-12-26), checked only at the tip:
+
+| Commit | Parts | Source |
+|---|---|---|
+| `a62dcbb4` | A–F: parts 1, 3.1, 3.2, 4–10 and the fixes of their reviews | `r1j` (squash of `r1comb`: parts A–D, F with their fix chains) |
+| `55ea7219` | E: parts 2.1–2.5, 3.3, 3.4 | `r1j` (squash of `r1e`) |
+| `38d586b7` | G: parts 0, 11.1, 11.2 | `r1j` (squash of `r1g`) |
+| `ca832bf6` | H: 11.3, the compiler forms, the text checks of the core dropped, ADR 0050 | squash of `r1j-h3` `38d586b7..aac5b3e1` (15 commits) |
+| `0a319e26` | K: the debt items moved to their owners (the Elm debt test) | squash of `r1k` `938dd936..ce296c2d` (10 commits), graph regenerated |
+
+The critics of each part:
+
+| Part | Critic reports |
+|---|---|
+| A (part 1) | [critic-r1a](critics/critic-r1a.md), fixes [r1afix](critics/critic-r1afix.md), [2](critics/critic-r1afix2.md), [3](critics/critic-r1afix3.md), [4](critics/critic-r1afix4.md), wrap-up [5](critics/critic-r1afix5.md) (approved) |
+| B (part 4) | [critic-r1b](critics/critic-r1b.md), [r1bfix](critics/critic-r1bfix.md) (accepted) |
+| C (part 5) | [critic-r1c](critics/critic-r1c.md), [cfix](critics/critic-r1cfix.md), [cfix2](critics/critic-r1cfix2.md), [cfix3](critics/critic-r1cfix3.md) (approved) |
+| D (parts 6–7) | [critic-r1d](critics/critic-r1d.md); its fixes reviewed with part F |
+| E (parts 2, 3.3, 3.4) | [critic-r1e](critics/critic-r1e.md), [e2](critics/critic-r1e2.md), [e3](critics/critic-r1e3.md) (approved) |
+| F (parts 8–10) | [critic-r1f](critics/critic-r1f.md), [f2](critics/critic-r1f2.md), [f3](critics/critic-r1f3.md), [f4](critics/critic-r1f4.md), wrap-up [f5](critics/critic-r1f5.md) (its findings carried into part H) |
+| G (parts 0, 11.1, 11.2, the gate draft) | [critic-r1g](critics/critic-r1g.md), [g2](critics/critic-r1g2.md), [g3](critics/critic-r1g3.md), [g4](critics/critic-r1g4.md) (approved) |
+| The join of A–G | [critic-r1j](critics/critic-r1j.md) (approved, #1 low) |
+| H (11.3, 12a, H3) | [critic-r1h1](critics/critic-r1h1.md), [h2](critics/critic-r1h2.md), [h2b](critics/critic-r1h2b.md), [h3](critics/critic-r1h3.md), [h4](critics/critic-r1h4.md), H3 [h6](critics/critic-r1h6.md) (accepted, four low findings) |
+| K (the debt moves) | [critic-r1k](critics/critic-r1k.md) (round 1: M1 medium, L2–L4, fixed in round 2), [critic-r1k2](critics/critic-r1k2.md) (round 2: accepted, four low, fixed in round 3), [critic-r1k3](critics/critic-r1k3.md) (round 3, the fixes only, D-O8: accepted, no finding; part K closed at `ce296c2d`) |
+| The integration | [critic-int-r1](critics/critic-int-r1.md) (accepted; F1 medium and F2–F4 low, fixed in the rebuilt docs commit) |
+
+Numbers against `172b1108` (no number rose):
+
+| Number | `172b1108` | R1 tip |
+|---|---|---|
+| `graph_decisions_outside_owner` | 217 | 114: debt 0, coordination 114 (the Elm debt test, [critics/r1k-classes.md](critics/r1k-classes.md)) |
+| `tea_components_without_shape` | 22 | 8 (D-RB1: no draw reads them) |
+| `parent_doors` | 24 | 0, strict |
+| `model_cells` | 2 | 0, strict |
+| `frame_reads` | 3 | 0, strict |
+| `graph_cross_edges` | 1179 | 1167 |
+| `graph_core_cross_edges` | 250 | 241 |
+| `graph_public_model_fields` | 130 | 129 |
+| `governance_exceptions` | 84 | 81 |
+
+State after R1:
+
+- The steering of the user of 2026-12-26: the compiler holds the rules of the core (visibility, the
+  crates, the clippy files, the type pins), the graph of the app and review hold the rest, and no
+  text check of a rule of the core is written. ADR 0050 "The compiler holds the rules of the core"
+  (draft) gives each rule its class, its compiler form and its known limits (L1–L27 of
+  [critics/r1h-user-items.txt](critics/r1h-user-items.txt)). About 6,000 lines of text checks
+  went in part H.
+- `graph_decisions_outside_owner` does not reach 0 and stays a full count (D-O2): its 114 items are
+  coordination of the root by the Elm debt test of the user; the debt count is 0.
+- The removal of 12a.3 (`core_source`, `core_update`, `tests/core-baseline.toml`, about 2,300
+  lines) is a stacked branch, `r1-12a-removal`, on the docs commit of R1 (D-O1): against the R1
+  base, `baseline-check.sh` reports "a key leaves at 0" for `frame_reads`, `parent_doors` and
+  `model_cells`, so it goes in a pull request of its own. Source: `r1j-h3-removal` `fb847a7c`.
+- The gate pull request of 11.4 is a draft patch,
+  [critics/r1g-gate-pr.patch](critics/r1g-gate-pr.patch) with its body
+  [critics/r1g-gate-pr-body.md](critics/r1g-gate-pr-body.md). It was made on `r1g` and does not
+  apply to the R1 tip (`app_graph.rs`, `tests/app-graph.md` and `tests/graph-baseline.toml`
+  conflict; the graph regenerates): rebase it when the gate PR opens. Its nine
+  `Exception approved:` lines are G1; only the user writes them, and part 12b waits for them.
+- The open items and decisions are in [review-of-the-user.md](review-of-the-user.md), "From R1".
+
+Perf of P1 on a quiet machine (`/data0/tmp-s4/s6/perf-p1-report.txt`, 2026-12-26 01:52):
+`36bcd19a` against `172b1108`, every step within its gate, no failure. Largest rises, all within
+the gate: `perf-tree tree_rows` 0.558 → 0.791 ms (+41.8 %, gate 1.200 ms), `perf-document-10-mb
+read_wheel` +16.5 %, `perf-transcript transcript_wheel` +12.2 %, `perf-tree tree_scan` +11.6 %;
+`perf-tree tree_expand` is a whole ms below its reference (information). The row over its gate on
+the busy run (`transcript_on` 4.828 ms) is 3.992 ms on the quiet one.
+
 ## The saved branches
 
 On 2026-12-25 the head of each clone was pushed to origin, without force, as `wip/s6-<clone>`. The
 heads are in the columns "Head" and "Head in the clone" of the tables above; `wip/s6-agent11` was
 later updated to `43ef7840`, and `wip/s6-agent12` is `25c36bc5`, the head of pass 13. `wip/s6-docs8b` is `aecc1967` (pass 8),
 `wip/s6-docs9` is `ea39b20c` (pass 10), `wip/s6-removal` is `780b1ed2` and `wip/p1-platform-3`
-is `e32a71fa` (P1); `wip/s6-docs8`
+is `e32a71fa` (P1); the branches of R1 are in the table of
+[boundaries-base.md](../boundaries-base.md), §3; `wip/s6-docs8`
 (`98006acd`) is an earlier head of the clone `docs8`. Agents still
 ran in `agent11` and `docs7`, so a clone can hold newer commits than its `wip/` branch. Before you
 use a branch, compare it with `git -C /data0/tmp-s4/s6/<clone> log -1`. IF the scratch disk is gone,
@@ -348,4 +423,5 @@ commits `cc3397a5` and `dae773e9`; its findings are fixed in the same integratio
   The S6 line of the plan holds the state of the documents pillar and of the agent pillar after
   pass 13. The integration of passes 12–13 fixes H1 of the critic of pass 13: this file and the
   plan record pass 13. The second integration records the S6 removal and documents passes 8–10
-  here and in the plan. The third integration records P1 here and in the plan.
+  here and in the plan. The third integration records P1 here and in the plan. The fourth integration records R1
+  here and in the plan.

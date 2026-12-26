@@ -1,0 +1,93 @@
+User items of R1 part G (plan part 0, §6 of r1-plan.md rev 4) - for review-of-the-user.md
+(the integrator records them; this part did not edit .agents/handoffs)
+
+Documents changed in part 0 (both status draft, auto-approved for the final review of the user):
+- docs/zendo/internals/pillars.md revision 8: PILLAR-11 changed (the receiver of a message decides
+  with the facts in it; a decision on the data of two pillars goes into the pillar whose state it
+  changes); PILLAR-6 stays; PILLAR-7 proposed retired with the graph (step 12b of R1).
+- docs/zendo/internals/seams.md revision 5: D-R1-1 replaces the decision of step S5 (rule 3: the
+  pillar whose state changes decides, with a message that the root builds from an out-message of
+  the other pillar, never from a query; rule 4: the root decides only on its own data); the column
+  "Root decides" goes (each row was "none" but seam 1); the prompt of seam 1 moves to the agent;
+  proposed requirement 11 follows.
+
+Items for the review of the user (§6):
+1. G1: the body of the gate PR (plan 11.4) holds nine lines `Exception approved: information.<key>`
+   (graph_cross_edges, graph_core_cross_edges, graph_split_structs, graph_public_model_fields,
+   graph_root_fan_out, graph_component_cycle_cut, graph_top_cycle_cut,
+   tea_components_without_alone_test, tea_edges_through_the_root). Only the user writes them, in
+   the review where the user approves the merges into main. G1 blocks only 12b. The prepared
+   content: /data0/tmp-s4/s6/r1g-gate-pr.patch and /data0/tmp-s4/s6/r1g-gate-pr-body.md.
+2. The need of the gate PR: 12b deletes the graph; while graph-baseline.toml holds the nine numbers
+   above 0, deleting the check would be a way around #229, so the nine become information first,
+   with the user's lines (G1).
+3. Lines that may join G1 only if unavoidable: information.graph_decisions_outside_owner,
+   information.tea_components_without_shape (a key of R1 above 0 when 12b deletes the graph);
+   information.parent_doors (if above 0 at 12a.3; then 12a waits for the gate PR). Default: none,
+   each key reaches 0.
+4. Stops: a step that would raise tea_edges_through_the_root or graph_cross_edges is dropped and
+   its items stay, named for the user.
+5. G4 (final review): dropping the checks marked "decision" in §5 of the plan (frame_reads,
+   app_methods, VIEW-4, S13B-3, each_answer_of_a_command_goes_into_a_latest, parent_doors,
+   graph_decisions_outside_owner, tea_components_without_shape at 0, PILLAR-7).
+6. D-R1-1 replaces the decision of S5 in seams.md (rev 5) and changes PILLAR-11 in pillars.md
+   (rev 8).
+7. PILLAR-6 kept, PILLAR-7 retired at 12b (both from the user, 2026-12-16).
+8. The parent-search fix (plan 3.2), with the rename of Kept::update as its fallback.
+9. Any component whose view finds nothing to draw (plan part 4).
+10. AGENTS.md and the skills .skills/tea-component and .skills/zendo-boyscout: the core lines in
+    12a.2, the graph lines in 12b.3.
+11. ADR 0050 (12a.2, 12b.1).
+12. ADR 0040 (completed) and ADR 0045 (approved) stay unchanged; their revision goes to the user
+    (seams.md keeps the open point on ADR 0045).
+13. Noted in part 0, no change made: PILLAR-1 still names `seams` as a place of the core, while
+    seams.md (rule 3 and proposed requirement 12) says the core has no module of seams. Default:
+    PILLAR-1 drops `seams` when the user approves proposed requirement 12.
+14. Decisions of part G, auto-approved for the final review of the user:
+    D-RG1 (11.1): `WALKED` went by a real change: the list of items keeps `walked`, the items that
+    its changes moved (insert), a plain field that only `&mut` changes; `iter`/`iter_from` count
+    nothing. `conversation` of the name prompt gives the count of its own two walks; it counts only
+    the walks that it counts itself, so a further walk in it would not show (critic F2).
+    D-RG2 (11.1), round 2, critic F1: the deterministic guard against O(n) work per event is gone.
+    Before, every item that `iter`/`iter_from` gave counted, so a walk of all items in an event
+    handler or a draw failed a test; now only the moves of `insert` count. A walk of all 4,000
+    items on each event passes the event test (the critic's mutation M1); BUDGET-1 keeps only its
+    timing tests, whose ms gates such a walk does not reach. The reads through `&` (the question
+    that waits, the last command, the size of the conversation, the rows of a long turn) left the
+    measure too. Tried in round 2 and dropped: a counted walk on `&mut self` (`Items::iter(&mut
+    self)` counting into `walked`), which makes the compiler refuse a walk through `&`. Production
+    needs small changes in three files for it (life.rs, events.rs, name_prompt.rs), but about 70 reads of the tests through `&` (about 60 of them in the
+    flow tests of tests/) would change, against the rule that flow tests change only paths. Choice
+    for the user: (a) keep the loss (default), (b) take the `&mut` walk with those test changes, or
+    (c) a cell, which MODEL-3 forbids. The patch of the attempt: /data0/tmp-s4/s6/r1g-logs/
+    walk-attempt.patch and items_walk.rs.attempt.
+    D-RG3 (11.1): `Wanted` of the find list is a plain set passed down by `&mut`.
+    D-RG4 (11.2): with `Driver::arrange` the flag `arranged` and its correction message at the next
+    settle or draw went; the driver test is `a_probe_of_update_leaves_nothing_to_settle`.
+    D-RG5 (part 0): PILLAR-11 changed in place, no new ID; the proposal that PILLAR-7 goes with the
+    graph (12b) is an Open points row (round 2). To keep 1,000 words, pillars.md dropped: "Retired
+    identifiers are never reused." (an AGENTS.md rule); "the seams," from the list of the core
+    (no seams module); the bold "Seams" sentence, now a Related link to seams.md at the top; the
+    parts of the platform (event loop, terminal, executor, file layer) and "of no pillar" from the
+    paragraph of the runtime (ADR 0049 names the parts, PILLAR-18 says that it names no pillar).
+    Also "small features" after Media (`media`) in the paragraph of the ground, and "S6 kept this."
+    in the open point on the guards that count `screen`, `machine` and `media` (round 4).
+    seams.md dropped the column "Root decides". The groups paragraph keeps "each takes the facts of
+    the others in its messages and asks for the rest in its outs", and Terms keep "(layer `core`
+    or `runtime`)" (both restored in round 3). The note of pillars.md rev 8 records the cuts.
+    D-RG6 (11.4 draft): the gate patch moves `governance_exceptions` to the head of
+    tests/lists-baseline.toml (83 -> 74) and drops it as a key of the graph, so the report of the
+    graph no longer lists the exceptions; the rule of the key in failure.rs goes; the fixture of
+    tea_tests.rs that used `graph_split_structs` as a stray information key uses
+    `graph_decisions_outside_owner`. The AGENTS.md line on the count (159) changes in the gate PR
+    (a user item).
+15. Seam 1 of seams.md (rev 5) says that the agent decides the prompt with the note in front from
+    docs. The code builds the prompt in the root (`core/app/chat_prompt.rs::prompt_text`) until R1
+    10.1 moves it. If 10.1 is dropped under the stops rule, the row of seam 1 goes back to the text
+    of rev 4 (critic F3).
+16. The gate PR (11.4) makes `graph_root_fan_out` information, so the fan-out half of PILLAR-7 has
+    no gate from 11.4 on, before PILLAR-7 retires at 12b; the loose parts of the pillars stay strict
+    at 0 until 12b (critic F7; also in the PILLAR-7 open point of pillars.md and in the gate body).
+17. The gate PR also changes the header of .githooks/graph-changes.sh: its PR comment shows only the
+    numbers before the first table, so it no longer shows the nine keys nor the count of the
+    exceptions after the gate (critic F6).

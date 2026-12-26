@@ -152,6 +152,148 @@ Each item is auto-approved for the final review of the user.
 - **N1 of critic-r1bfix:** `side_shown` builds the whole `SidesView`, a note on performance.
 - **The k1 gap:** the badge in another pane has no flow test; the gap is older than R1.
 
+## From R1 (the ratchets to zero)
+
+Each item is auto-approved for the final review of the user. The full texts are in the copied
+files of [critics/](critics/): the plan [r1-plan.md](critics/r1-plan.md), the user items of the
+parts ([r1e](critics/r1e-user-items.txt), [r1f](critics/r1f-user-items.txt),
+[r1g](critics/r1g-user-items.txt), [r1h](critics/r1h-user-items.txt)) and the classes of part K
+([r1k-classes.md](critics/r1k-classes.md)).
+
+### The decisions of the user for this work
+
+- **The steering of 2026-12-26:** the compiler holds the rules of the core; the critics check
+  only that the compiler holds what is claimed; a bypass form that the compiler lets through is a
+  known limit, named in ADR 0050, not a reason for a text check. Recorded as the user's decision
+  for this work.
+- **The Elm debt test:** an item of `graph_decisions_outside_owner` is debt when its decision
+  needs only the state of one component and the event, and its results are acts of that
+  component; else it is coordination of the root. Debt 13 -> 0 (11 in round 1 of part K, rows 12
+  and 102 added in round 2); the 114 items of coordination are excluded from the debt count and
+  stay in the key (D-O2). Each row and its reason: [critics/r1k-classes.md](critics/r1k-classes.md).
+
+### G1, open: only the user writes it
+
+- **G1:** the body of the gate PR (11.4) needs nine `Exception approved: information.<key>` lines
+  (`graph_cross_edges`, `graph_core_cross_edges`, `graph_split_structs`,
+  `graph_public_model_fields`, `graph_root_fan_out`, `graph_component_cycle_cut`,
+  `graph_top_cycle_cut`, `tea_components_without_alone_test`, `tea_edges_through_the_root`). Only
+  the user writes them. Part 12b (the removal of the graph) waits for them. The draft:
+  [critics/r1g-gate-pr.patch](critics/r1g-gate-pr.patch) and
+  [critics/r1g-gate-pr-body.md](critics/r1g-gate-pr-body.md); the patch needs a rebase onto the R1
+  tip ([s6-state.md](s6-state.md), R1).
+
+### The orchestrator decisions
+
+- **D-O1:** the removal of 12a.3 stays a stacked branch (`r1-12a-removal`, its own PR), because
+  `baseline-check.sh` against the R1 base reports "a key leaves at 0" for `frame_reads`,
+  `parent_doors` and `model_cells`.
+- **D-O2:** `graph_decisions_outside_owner` stays a full count, with no allow-list; the debt count
+  of the Elm debt test is the reported fact.
+- **D-O3:** not assigned (the number was skipped).
+- **D-O4:** the scope of the text checks deleted in part H (the rules of the core; the other
+  checks are later candidates, with their class in r1h "Rules and their class").
+- **D-O5:** a compiler form may be an existing clippy lint or a key of `clippy.toml`.
+- **D-O6:** a debt move that would raise another key is saved as a patch, and its row is
+  "blocked (gate)". None was blocked.
+- **D-O7:** `chat::toggle_chat` is debt (it replaces D-RK4): the agent decides hide or show by its
+  own chat; the root does its own effects on the out of the agent.
+- **D-O8:** the critic of round 3 of part K checks the fixes of round 2; its new low findings go
+  to this handoff, with no further round.
+
+### Part E (parts 2, 3.3, 3.4)
+
+- **The runtime outside the guard** `no_unit_test_below_the_runtime_starts_a_program`: about 63
+  unit tests of the runtime start a program, 28 with a start of their own (each needs an item
+  that only the crate reaches) and about 35 through the git of the crate. ADR 0049 names the gap.
+
+### Part F (parts 8–10)
+
+- `chat::toggle_chat` and `syntax_question::ask_agent` stayed in the root against the verdicts of
+  plan §2; part K moved `toggle_chat` (D-O7), `ask_agent` stays.
+- D-RF1 to D-RF7: the items that stay (the fit loops, the tabs and versions, the jobs of the
+  agent, the links and specs, the agent items that compose root state, part 10 but
+  `title_on_close`); the `docs::Ask` form was dropped.
+- The raw acts kept public for the tests: `editor_hold`, `editor_document`, `editor_close_float`,
+  `editor_anchor`, `tree_scan`.
+- The copy of the routing facts (D-R1-2) was first guarded by a text check; part H made it a
+  compiler form (`shown::Kept<T>`).
+
+### Part G (parts 0, 11.1, 11.2, the gate draft)
+
+- `pillars.md` revision 8 (PILLAR-11 changed, PILLAR-6 kept, PILLAR-7 proposed retired at 12b) and
+  `seams.md` revision 5 (D-R1-1 replaces the decision of S5), both draft.
+- Items 2–17 of [r1g-user-items.txt](critics/r1g-user-items.txt): the need of the gate PR; the
+  lines that may join G1 only if unavoidable (default none); the stops rule; G4 (the checks that
+  ADR 0050 drops by decision); D-R1-1; PILLAR-6/PILLAR-7; the parent-search fix; the components
+  whose view finds nothing to draw; AGENTS.md and the two skills; ADR 0050; ADR 0040 and ADR 0045
+  unchanged; PILLAR-1 still names `seams`; D-RG1 to D-RG6; seam 1 of `seams.md`; the gate PR makes
+  `graph_root_fan_out` information before PILLAR-7 retires; the header of
+  `.githooks/graph-changes.sh`.
+- **D-RG2, a loss:** the deterministic guard against a walk of all items on each event or draw is
+  gone; only the moves of `insert` count. Choice: (a) keep the loss (default), (b) a counted walk
+  on `&mut self` with about 70 test reads changed, or (c) a cell, which MODEL-3 forbids.
+
+### Part H (11.3, 12a, H3)
+
+- U1–U14 of [r1h-user-items.txt](critics/r1h-user-items.txt): the AGENTS.md item on the checks of
+  the core (U1), ADR 0050 rewritten (U2), G4 (U3), the two skills (U4), approved documents that
+  still name retired files (U5), reference-only edits of `model.md` and `components.md` (U6), no
+  change of `project-structure.toml` (U7), the handlers narrowed and the public rest (U8),
+  `keep_pillar` the one constructor (U9), the decisions through a generic parameter (U10, now
+  L17), syntax checks cannot be complete (U11, superseded), an `Arc` in place of the `Rc` of the
+  docs and the agent as a later candidate (U12), the new clippy bans not in `clippy_files.rs`
+  (U13), `tea-demo-rules.md` unchanged (U14).
+- **Known limits** L1–L25 (section "Known limits") and, from
+  [critic-r1h6](critics/critic-r1h6.md), L26 (`CallItem` derives `Debug`, so `format!("{item:?}")`
+  gives the JSON text past the bans) and L27 (a variant under `#[cfg]` with its arm may be missing
+  in one build).
+- **Rules and their class** (section of that name): 21 rules, (a) 5, (b) 10, (c) 6, and the later
+  candidates out of scope with their class.
+- Open doc fixes of critic-r1h6: H6-3 (CORE-4 should read class (b) in ADR 0050, as it names L6);
+  L26 (the row of MODEL-2, the item of a call, should read class (b) with L26, not (a) with no
+  limit); L27 (add it to L18 and to the one-arm row of ADR 0050); and H6-4 (reword the "COMP-1:"
+  comment of `each_child_of_a_pillar_has_a_name_of_its_own`; it goes with the graph in 12b).
+
+### Part K (the debt moves)
+
+- D-RK1: an item of a child of a pillar (`core/transcript`) is debt of the pillar when the pillar
+  decides it with its own queries.
+- D-RK2: a notice that X tells by its own `Out::Flash` is a result of X.
+- D-RK3: a command of the own act of X that X gives by its out is a result of X.
+- D-RK4: replaced by D-O7.
+- D-RK5: the slot of an input, the active session as the fallback slot, the words of the status
+  bar and the names of the terminal slots that the root builds are data of the event.
+- critic-r1k (round 1): M1 (row 102, `insert_output`, is debt) and L2–L4 fixed in round 2.
+- [critic-r1k2](critics/critic-r1k2.md) (round 2): accepted with four low findings, each fixed
+  in round 3 (`ce296c2d`): the chat-key test pins the chat before the hide, so the unpin is held;
+  a component test picks the next terminal with a result (TERM-28, TERM-31); one command route
+  (`agent_update` gives each command out to `asks_said`); a show asks the root by
+  `Out::OpenPanel`, and `Told::ChatWantsShow` goes.
+- [critic-r1k3](critics/critic-r1k3.md) (round 3, the fixes only, D-O8): accepted, no finding;
+  part K is closed at `ce296c2d`. Information, no change: `agent_said` lists the four command arms
+  by name; the match is exhaustive, and `asks_said` has a `debug_assert`.
+
+### Other records of R1
+
+- **O1 of critic-r1cfix3**, low: no test has two `LoadWaits` changes in one navigation update; a
+  reversed order (mutation M2) passes; unreachable today.
+- **The old wart** (critic-r1cfix2): a reload while `Backups` is routed would send the `Load` of
+  the replacing load before the load that it replaces; not caused by R1, not reachable today.
+- **The N1 open item of part C:** `Navigation::update` reads `Library::shared_body_of` for the base
+  of a save (counted in the key); the out would add `library_io::Out -> text::shared::Shared`
+  (`graph_cross_edges` +1).
+- **The MC gap** (critic-r1f3): forcing the save on the close of a float with the notes off fails
+  no test; older than R1, likely an equivalent mutation.
+- **critic-r1j #1**, low: the message of `a62dcbb4` names only D-R1-1; D-R1-2 and D-R1-3 are in
+  plan §11.
+- **critic-r1cfix observations:** `Docs::waiting_load` is public only for a flow test (older than
+  R1); `ChatPane::set_commands` without the tabs is not caught by the tests of `zendo-core`.
+- **The join observation:** `Attention::sound()` is read only by the runtime `perform_tests.rs`,
+  which could use `view().sound` (part B).
+- **The perf of P1 on a quiet machine:** every step within its gate (the table in
+  [s6-state.md](s6-state.md), R1; `/data0/tmp-s4/s6/perf-p1-report.txt`).
+
 ## For the plan (no new tickets)
 
 - The chip column layout chooses by the shape of the text (rows with different leading empty

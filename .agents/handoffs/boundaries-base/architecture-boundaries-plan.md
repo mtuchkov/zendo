@@ -587,6 +587,22 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
   *Then the large removal* (D-S6-3): after each key is 0, `app_graph`, `core_update`, the rest of
   `core_source`, `pillars` and `graph_changes` go, about 19,000 lines, each with the proof of C6 or
   by a decision that its number helps nobody. `wrappers` stays.
+  - **Done** (2026-12-26): five code commits on `172b1108`, `a62dcbb4`..`0a319e26` (plan
+    revision 4, [critics/r1-plan.md](critics/r1-plan.md); parts A–K with their critics,
+    [s6-state.md](s6-state.md)). `graph_decisions_outside_owner` 217 -> 114: it does not reach 0
+    and stays a full count (D-O2); by the Elm debt test of the user the debt is 0 and the 114
+    items are coordination of the root ([critics/r1k-classes.md](critics/r1k-classes.md)).
+    `tea_components_without_shape` 22 -> 8 (no draw reads the eight), `parent_doors` 24 -> 0,
+    `model_cells` 2 -> 0 and `frame_reads` 3 -> 0, each strict. The follow-ups of C6 and S6 are
+    done: the doc test forms, `br"…"`/`cr"…"`, `include!` and `#[path]` outside `src` (part 1),
+    `CodeNav::state` gone (2.1), and the runtime tests that start programs moved to the root
+    `tests/` but about 63: 28 with a start of their own and about 35 through the git of the
+    crate (part 2). The steering of the user of 2026-12-26 replaced the kept syntax
+    checks: the compiler holds the rules of the core, ADR 0050 (draft) names each known limit,
+    and about 6,000 lines of text checks went. *The large removal:* 12a.3 (`core_source`,
+    `core_update`, `tests/core-baseline.toml`) is the stacked branch `r1-12a-removal` (D-O1);
+    12b (the graph) waits for G1, the nine `Exception approved:` lines of the gate PR (11.4,
+    a draft patch), which only the user writes.
 - **S7. Prove it on a real feature.** Build one feature that the user wants and that crosses the
   agent and a document. Record the files and crates that it touched. Compare with one feature of
   the same kind from the history of `main`.
