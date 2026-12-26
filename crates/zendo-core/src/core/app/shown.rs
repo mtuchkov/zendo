@@ -84,4 +84,4 @@ pub(in crate::core::app) fn look(app: &mut App, msg: look::Msg) -> Vec<look::Out
 
 #[cfg(test)]
 #[path = "shown_tests.rs"]
-pub(in crate::core) mod tests;
+mod tests;
