@@ -1,5 +1,6 @@
 //! The held key of the other version without an app.
 use super::{Duration, FIRST_REPEAT, Msg, NEXT_REPEAT, Other, Peek};
+use crate::core::shared::other::PeekView;
 use zendo_test_support::testing;
 
 // TICKET-6, TICKET-7 (B4A-2): the read of the other version that a new hold replaces is cancelled,
@@ -140,4 +141,28 @@ fn the_held_key_takes_the_time_of_its_update() {
     );
     peek.update(Msg::Tick, at + FIRST_REPEAT + Duration::from_millis(1));
     assert_eq!(peek.on(), None, "the key is up");
+}
+
+// FILES-45, FILES-46, VIEW-1: the view of the held key gives what the screen draws of it: the
+// version that it shows and when the key counts as up; nothing once the key is up.
+#[test]
+fn the_view_gives_the_version_of_the_held_key_and_its_end() {
+    let (mut peek, at) = (Peek::default(), testing::now());
+    assert_eq!(peek.view(), PeekView::default(), "no key is held");
+    peek.update(
+        Msg::Hold {
+            other: Other::Disk,
+            doc: false,
+        },
+        at,
+    );
+    assert_eq!(
+        peek.view(),
+        PeekView {
+            on: Some(Other::Disk),
+            ends: Some(at + FIRST_REPEAT + Duration::from_millis(1)),
+        }
+    );
+    peek.update(Msg::End, at);
+    assert_eq!(peek.view(), PeekView::default(), "the key is up");
 }

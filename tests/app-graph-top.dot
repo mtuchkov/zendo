@@ -168,7 +168,7 @@ digraph app_top {
   "core/large" -> "core/shared" [label="41"];
   "core/large" -> "text" [label="16"];
   "core/library" -> "core/peek" [label="2"];
-  "core/library" -> "core/shared" [label="49"];
+  "core/library" -> "core/shared" [label="50"];
   "core/library" -> "keys" [label="3"];
   "core/library" -> "text" [label="6"];
   "core/link" -> "core/shared" [label="20"];
@@ -194,7 +194,7 @@ digraph app_top {
   "core/navigation" -> "core/tree" [label="7"];
   "core/navigation" -> "text" [label="3"];
   "core/occ" -> "core/shared" [label="9"];
-  "core/peek" -> "core/shared" [label="7"];
+  "core/peek" -> "core/shared" [label="8"];
   "core/pointer" -> "core/shared" [label="4"];
   "core/pointer" -> "keys" [label="3"];
   "core/pointer" -> "text" [label="6"];
@@ -253,7 +253,7 @@ digraph app_top {
   "core/tree" -> "core/shared" [label="14"];
   "core/tree" -> "keys" [label="3"];
   "core/tree" -> "text" [label="2"];
-  "core/whose" -> "core/shared" [label="10"];
+  "core/whose" -> "core/shared" [label="11"];
   "core/work" -> "core/shared" [label="20"];
   "core/work" -> "text" [label="6"];
   "core/writes" -> "core/shared" [label="9"];

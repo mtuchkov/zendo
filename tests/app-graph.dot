@@ -2456,6 +2456,7 @@ digraph app {
   subgraph "cluster_core::shared::other" {
     label="core::shared::other";
     "core::shared::other::Other" [label="Other"];
+    "core::shared::other::PeekView" [label="PeekView"];
   }
   subgraph "cluster_core::shared::own_text" {
     label="core::shared::own_text";
@@ -2602,6 +2603,7 @@ digraph app {
   subgraph "cluster_core::shared::tab_row" {
     label="core::shared::tab_row";
     "core::shared::tab_row::TabsView" [label="TabsView"];
+    "core::shared::tab_row::WhoseView" [label="WhoseView"];
     "core::shared::tab_row::Whose" [label="Whose"];
     "core::shared::tab_row::Facts" [label="Facts"];
     "core::shared::tab_row::Nested" [label="Nested"];
@@ -10246,8 +10248,8 @@ digraph app {
   "core::docs::editing::tabs::whose::Classes" -> "core::shared::latest::Ticket" [label="uses"];
   "core::docs::editing::tabs::whose::Classes" -> "core::shared::latest::Latest" [label="has"];
   "core::docs::editing::tabs::whose::Classes" -> "core::shared::latest::Latest" [label="reads"];
+  "core::docs::editing::tabs::whose::Classes" -> "core::shared::tab_row::WhoseView" [label="uses"];
   "core::docs::editing::tabs::whose::Classes" -> "core::shared::tab_row::Whose" [label="has"];
-  "core::docs::editing::tabs::whose::Classes" -> "core::shared::tab_row::Whose" [label="uses"];
   "core::docs::editing::tabs::whose::Classes" -> "core::shared::tab_row::Files" [label="has"];
   "core::docs::editing::tabs::whose::Classes" -> "core::shared::tab_row::Files" [label="reads"];
   "core::docs::editing::tabs::whose::Classes" -> "core::shared::tab_row::Files" [label="uses"];
@@ -10699,6 +10701,7 @@ digraph app {
   "core::docs::navigation::library::peek::Peek" -> "core::shared::note::Note" [label="uses"];
   "core::docs::navigation::library::peek::Peek" -> "core::shared::other::Other" [label="has"];
   "core::docs::navigation::library::peek::Peek" -> "core::shared::other::Other" [label="uses"];
+  "core::docs::navigation::library::peek::Peek" -> "core::shared::other::PeekView" [label="uses"];
   "core::docs::navigation::library::peek::Msg" -> "core::shared::latest::Ticket" [label="has"];
   "core::docs::navigation::library::peek::Msg" -> "core::shared::note::Note" [label="has"];
   "core::docs::navigation::library::peek::Msg" -> "core::shared::other::Other" [label="has"];
@@ -10755,6 +10758,7 @@ digraph app {
   "core::docs::navigation::library::Library" -> "core::shared::note::Store" [label="reads"];
   "core::docs::navigation::library::Library" -> "core::shared::note::Store" [label="uses"];
   "core::docs::navigation::library::Library" -> "core::shared::other::Other" [label="uses"];
+  "core::docs::navigation::library::Library" -> "core::shared::other::PeekView" [label="reads"];
   "core::docs::navigation::library::Library" -> "core::shared::place::Place" [label="has"];
   "core::docs::navigation::library::Library" -> "core::shared::state::fn" [label="uses"];
   "core::docs::navigation::library::Library" -> "core::shared::structure::Structure" [label="has"];
@@ -11759,6 +11763,7 @@ digraph app {
   "core::shared::note::Note" -> "text::shared::Shared" [label="reads"];
   "core::shared::note::Note" -> "text::shared::Shared" [label="uses"];
   "core::shared::notes_repo::fn" -> "core::shared::notes_repo::NotesRepo" [label="uses"];
+  "core::shared::other::PeekView" -> "core::shared::other::Other" [label="has"];
   "core::shared::own_text::Kept" -> "text::loglet::Loglet" [label="has"];
   "core::shared::own_text::Kept" -> "text::shared::Shared" [label="has"];
   "core::shared::own_text::OwnText" -> "text::loglets::Loglets" [label="has"];
@@ -11845,6 +11850,10 @@ digraph app {
   "core::shared::structure::Structure" -> "core::shared::structure::Entry" [label="uses"];
   "core::shared::structure::Structure" -> "core::shared::structure::fn" [label="uses"];
   "core::shared::structure::Entry" -> "core::shared::structure::fn" [label="uses"];
+  "core::shared::tab_row::WhoseView" -> "core::shared::tab_row::Whose" [label="has"];
+  "core::shared::tab_row::WhoseView" -> "core::shared::tab_row::Whose" [label="uses"];
+  "core::shared::tab_row::WhoseView" -> "core::shared::tab_row::Files" [label="has"];
+  "core::shared::tab_row::WhoseView" -> "core::shared::tab_row::Files" [label="reads"];
   "core::shared::tab_row::Facts" -> "core::shared::tab_row::Nested" [label="has"];
   "core::shared::tabs_io::News" -> "core::shared::latest::Ticket" [label="has"];
   "core::shared::tabs_io::News" -> "core::shared::tab_row::Facts" [label="has"];

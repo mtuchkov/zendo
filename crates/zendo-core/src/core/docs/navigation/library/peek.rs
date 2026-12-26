@@ -3,6 +3,7 @@
 //! its messages. A terminal tells no release of a key, so the key counts as up when its
 //! auto-repeat stops (FILES-46).
 use crate::core::shared::note::Note;
+use crate::core::shared::other::PeekView;
 use crate::core::shared::{Latest, Other, Ticket};
 use std::time::{Duration, Instant};
 
@@ -93,6 +94,15 @@ impl Peek {
         self.on
     }
 
+    /// What the screen draws of the held key: the version that it shows, and when the key counts as
+    /// up (VIEW-1, FILES-45 to FILES-47).
+    pub fn view(&self) -> PeekView {
+        PeekView {
+            on: self.on,
+            ends: self.ends(),
+        }
+    }
+
     /// The other version, when the runtime read it.
     pub(super) fn note(&self) -> Option<&Note> {
         self.note.value().as_ref()
@@ -109,7 +119,7 @@ impl Peek {
 
     /// The time at which the held key counts as up, when no auto-repeat comes before. A key
     /// that shows a version came at a time, which `Hold` keeps.
-    pub fn ends(&self) -> Option<Instant> {
+    fn ends(&self) -> Option<Instant> {
         self.on
             .and(self.last)
             .map(|last| last + self.wait() + Duration::from_millis(1))
