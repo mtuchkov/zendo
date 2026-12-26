@@ -23,7 +23,7 @@ use zendo::core::shared::lsp::client;
 use zendo::core::shared::lsp::shows::Shows;
 use zendo::keys;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseEvent};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 fn press(a: &mut App, code: KeyCode, modifiers: KeyModifiers) {
     a.on_key(KeyEvent::new(code, modifiers));

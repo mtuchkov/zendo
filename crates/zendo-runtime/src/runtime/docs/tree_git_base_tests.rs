@@ -7,8 +7,8 @@ use crate::core::shared::base_git;
 use crate::core::shared::base_git::Unfetched;
 use crate::core::shared::tree::base::{AtBase, BaseSaid, Rev};
 use crate::core::shared::tree::worktree;
-use crate::runtime::platform::perform;
-use crate::runtime::platform::tree_git;
+use crate::runtime::docs::tree_git;
+use crate::runtime::perform;
 use std::ffi::OsStr;
 #[cfg(unix)]
 use std::os::unix::fs as unix_fs;

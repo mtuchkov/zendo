@@ -7,7 +7,7 @@ use std::sync::mpsc;
 use std::time::Instant;
 
 use super::perform_board::Cursor;
-use crate::runtime::platform::sink::Sink;
+use crate::runtime::sink::Sink;
 use std::iter;
 use std::thread::Builder;
 use zendo_core::core::shared::board::BoardNews;

@@ -15,7 +15,8 @@ use zendo::core::app::{Focus, Mode, SafeCmd};
 use zendo::keys::KeyCode;
 
 use zendo::core::{app as core_app, docs};
-use zendo::runtime::platform::{Driver as App, perform as runtime_perform};
+use zendo::runtime::Driver as App;
+use zendo::runtime::perform as runtime_perform;
 
 const A: &str = "docs/notes/2026-11-20-a.md";
 const Z: &str = "docs/notes/2026-11-20-z.md";
@@ -110,10 +111,8 @@ async fn an_autosave_between_the_move_and_its_answer_goes_to_the_new_name() {
     use std::time::Duration;
     use zendo::core::app::{Cmd, Msg};
     use zendo::keys::{KeyEvent, KeyModifiers};
-    use zendo::runtime::platform::{
-        clock,
-        perform::{Context, perform},
-    };
+    use zendo::runtime::perform::{Context, perform};
+    use zendo::runtime::platform::clock;
     let root = repo("rename-race", &[(A, "# A\n\nfirst\n")]);
     let mut a = app(&root);
     a.focus_on(Focus::Note);
@@ -263,10 +262,8 @@ async fn an_autosave_before_a_refused_rename_keeps_the_text() {
     use std::time::Duration;
     use zendo::core::app::{Cmd, Msg};
     use zendo::keys::{KeyEvent, KeyModifiers};
-    use zendo::runtime::platform::{
-        clock,
-        perform::{Context, perform},
-    };
+    use zendo::runtime::perform::{Context, perform};
+    use zendo::runtime::platform::clock;
     let root = repo(
         "rename-refused-race",
         &[(A, "# A\n\nfirst\n"), (Z, "# Z\n\nother\n")],

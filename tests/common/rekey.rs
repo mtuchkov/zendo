@@ -7,7 +7,7 @@ use std::fs;
 use zendo::core::app;
 use zendo::keys;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-pub use zendo::runtime::platform::Driver as App;
+pub use zendo::runtime::Driver as App;
 
 /// An app with its config in the repository, a keymap file with a comment, and the music question
 /// answered.

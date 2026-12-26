@@ -14,7 +14,8 @@ use zendo::core::app::{Focus, info};
 use zendo::core::shared::agent;
 use zendo::keys::Pane;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::runtime::platform::{Driver as App, clock};
+use zendo::runtime::Driver as App;
+use zendo::runtime::platform::clock;
 use zendo::telemetry::Telemetry;
 use zendo_test_support::test_folder;
 
@@ -159,7 +160,7 @@ const HOOKS: [(&str, &str); 7] = [
         "the one place where the actions of the keymap are counted and timed, with the input, the draw and the work in the background",
     ),
     (
-        "crates/zendo-runtime/src/runtime/platform/driver.rs",
+        "crates/zendo-runtime/src/runtime/driver.rs",
         "the driver of the tests: the read of an input event, as the terminal loop marks it",
     ),
     (
@@ -224,14 +225,14 @@ fn actions_hold_no_measurement_code() {
     let (step, tui) = (
         fs::read_to_string(root.join("crates/zendo-core/src/core/app/step.rs")).unwrap(),
         fs::read_to_string(
-            root.join("crates/zendo-runtime/src/runtime/platform/terminal_frame.rs"),
+            root.join("crates/zendo-platform/src/runtime/platform/event_loop/terminal_frame.rs"),
         )
         .unwrap(),
     );
     assert_eq!(
         (
             step.matches("count::input_read(app)").count(),
-            tui.matches("Msg::Drawn").count()
+            tui.matches("Told::Drawn").count()
         ),
         (1, 1),
         "the step of the core marks each input once, and the loop each draw once"

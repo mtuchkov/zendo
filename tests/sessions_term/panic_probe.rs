@@ -12,8 +12,9 @@ use tokio::sync::mpsc;
 use zendo::atomic;
 use zendo::core::app::{Cmd, Msg};
 use zendo::core::screen::tips;
-use zendo::runtime::platform::perform::Context;
-use zendo::runtime::platform::{Executor, terminal};
+use zendo::runtime::Executor;
+use zendo::runtime::perform::Context;
+use zendo::runtime::terminal;
 
 /// The variable that makes `probe` run: its value is the mode.
 const MODE: &str = "ZENDO_PANIC_PROBE";

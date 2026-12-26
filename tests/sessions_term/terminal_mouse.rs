@@ -10,7 +10,7 @@ use zendo::core::app;
 use zendo::core::app::Focus;
 use zendo::core::app::query;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 use zendo::text::terminal::shell;
 
 const W: u16 = 160;

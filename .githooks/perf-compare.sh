@@ -3,7 +3,7 @@
 #
 # Part III of the boyscout review (AGENTS.md, "Boyscout review"; .skills/zendo-boyscout/SKILL.md):
 # compares the acceptance test of the time budget
-# (crates/zendo-runtime/src/runtime/platform/terminal_perf_tests.rs, BUDGET-1)
+# (crates/zendo-runtime/src/runtime/terminal_perf_tests.rs, BUDGET-1)
 # on two revisions, usually `origin/main` and the head of the top pull request of a stack.
 # AGENTS.md says when it runs, and the skill gives the details.
 #
@@ -12,9 +12,10 @@
 # take some GB there. A revision without the test gets the files of the test of this checkout, or
 # of the revision PERF_TEST_FROM when the test of the checkout needs an API that the revision has
 # not, with `mod perf` in terminal.rs and `pub(super)` on `waits_so_with` of terminal_tests.rs.
-# These files live in the platform of the crate of the runtime (ADR 0049), in src/runtime/platform
-# in a revision from before that move, or in src/runtime in a revision from before the move of the
-# platform (#363); the test goes into the folder of the revision. Each revision runs
+# These files live beside the binding at the root of the crate of the runtime, in the platform of
+# that crate in a revision from before the move of the binding, in src/runtime/platform in a
+# revision from before the crate (ADR 0049), or in src/runtime in a revision from before the move of
+# the platform (#363); the test goes into the folder of the revision. Each revision runs
 # `cargo test --release --workspace --lib -- terminal::perf:: --nocapture --test-threads=1` with
 # ZENDO_PERF_RUNS=3: each test runs exactly three times, and each step keeps its best of the three,
 # its least longest cycle.
@@ -51,10 +52,10 @@ usage() {
 }
 tab=$(printf '\t')
 
-# The folders of the terminal of the runtime, from the newest layout: the platform in the crate of
-# the runtime (ADR 0049), the platform in src (ADR 0045), and the runtime itself from before the
-# move of the platform (#363).
-dirs="crates/zendo-runtime/src/runtime/platform src/runtime/platform src/runtime"
+# The folders of the terminal of the runtime, from the newest layout: the root of the crate of the
+# runtime, where the binding lives, the platform in the crate of the runtime (ADR 0049), the
+# platform in src (ADR 0045), and the runtime itself from before the move of the platform (#363).
+dirs="crates/zendo-runtime/src/runtime crates/zendo-runtime/src/runtime/platform src/runtime/platform src/runtime"
 
 # The folder of the terminal of the runtime in the tree $1.
 terminal_dir() {

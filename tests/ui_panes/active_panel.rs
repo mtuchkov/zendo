@@ -14,7 +14,8 @@ use zendo::core::shared::input_view::Picks;
 use zendo::core::shared::library_io;
 use zendo::core::{agent as core_agent, app as core_app, docs};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use zendo::runtime::platform::{Driver, clock};
+use zendo::runtime::Driver;
+use zendo::runtime::platform::clock;
 
 const A: &str = "docs/notes/2026-11-30-a.md";
 

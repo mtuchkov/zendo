@@ -21,7 +21,8 @@ use zendo::core::shared::board::{self as shared_board, FUSE, How};
 use zendo::core::shared::session;
 use zendo::core::{agent, app};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::runtime::platform::{Driver as App, clock};
+use zendo::runtime::Driver as App;
+use zendo::runtime::platform::clock;
 use zendo::text::session_ids as ids;
 use zendo::{board as zendo_board, runtime};
 use zendo_test_support::test_folder;
@@ -56,7 +57,7 @@ fn app_of(cfg: app::Config, dir: &Path) -> App {
     // The machine of the test has its own board folder, which the start opens.
     let machine = app::Machine {
         board: Some((dir.to_path_buf(), zendo_board::repo_of(&cfg.root))),
-        ..runtime::platform::machine()
+        ..runtime::terminal::machine()
     };
     App::on_machine(cfg, machine).unwrap()
 }
@@ -841,7 +842,7 @@ fn the_board_hears_and_asks_through_the_agent_group() {
         &Default::default(),
         machine,
         clock::now(),
-        runtime::platform::app_identity(),
+        runtime::terminal::app_identity(),
         false,
     );
     let cmds = board_step(&mut core, BoardNews::Stirred(Vec::new()));

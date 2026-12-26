@@ -313,7 +313,7 @@ fn each_other_hook_of_a_panic_calls_the_hook_of_the_end() {
     zendo_checks::folders("src")
         .iter()
         .for_each(|src| files(&zendo_checks::at(src), &mut all));
-    let home = zendo_checks::at("src/runtime/platform/terminal_panic.rs");
+    let home = zendo_checks::at("src/runtime/platform/event_loop/terminal_panic.rs");
     let breaks: Vec<_> = all
         .iter()
         .filter(|p| p.extension().is_some_and(|e| e == "rs") && **p != home)

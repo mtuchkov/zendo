@@ -16,7 +16,9 @@ use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 
 use zendo::core::shared::note::Note;
 use zendo::core::{app as core_app, docs, ui};
-use zendo::runtime::platform::{Driver as App, clock, perform};
+use zendo::runtime::Driver as App;
+use zendo::runtime::perform;
+use zendo::runtime::platform::clock;
 use zendo::setup::config::NotesRepo;
 use zendo_test_support::test_folder;
 

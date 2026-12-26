@@ -11,7 +11,8 @@ use zendo::core::media::{attention, music};
 use zendo::core::screen::tips;
 use zendo::core::shared::settings::Settings;
 use zendo::runtime;
-use zendo::runtime::platform::{Driver as App, clock};
+use zendo::runtime::Driver as App;
+use zendo::runtime::platform::clock;
 use zendo::setup::config::{AgentEnv, UserConfig};
 
 fn app_with_config(root: &Path, user_config: PathBuf) -> App {
@@ -93,7 +94,7 @@ fn a_default_app_names_no_config_file() {
         &user,
         app::Machine::default(),
         clock::now(),
-        runtime::platform::app_identity(),
+        runtime::terminal::app_identity(),
         false,
     );
     let none = PathBuf::new();

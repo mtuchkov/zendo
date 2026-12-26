@@ -1,6 +1,6 @@
 //! Refactor 2.0 (issue #186), kept by the end of the chains (issue #187): each variant of `Msg`
 //! has exactly one arm in the one `match` of `src/core/app/step.rs`, and each variant of `Cmd`
-//! exactly one arm in the one `match` of `src/runtime/platform/perform.rs`, with no guard, with a
+//! exactly one arm in the one `match` of `src/runtime/perform.rs`, with no guard, with a
 //! pattern that does not narrow a field, and with no arm that takes the rest
 //! (docs/milestones/structural-refactor.md, Acceptance). The compiler sees that each variant has
 //! an arm only while no arm takes the rest; it does not see a variant in two arms, a guard, a
@@ -50,7 +50,7 @@ const CHECKS: [Check; 2] = [
     Check {
         enum_file: "src/core/app/cmd.rs",
         name: "Cmd",
-        file: "src/runtime/platform/perform.rs",
+        file: "src/runtime/perform.rs",
         function: "perform",
     },
 ];

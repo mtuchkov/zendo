@@ -20,7 +20,7 @@ use zendo::core::shared::tree;
 use zendo::core::{agent, app as core_app};
 use zendo::keys::Pane;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 use zendo::setup::config::AgentEnv;
 use zendo::text::decor::Decor;
 

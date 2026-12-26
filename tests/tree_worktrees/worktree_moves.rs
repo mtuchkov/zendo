@@ -16,7 +16,7 @@ use zendo::core::shared::tree::View;
 use zendo::core::shared::tree_io::Change;
 use zendo::core::shared::writes_io;
 use zendo::keys::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 use zendo_test_support::test_folder;
 
 /// Run git in `dir`, as a test user.

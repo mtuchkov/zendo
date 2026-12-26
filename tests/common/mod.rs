@@ -28,7 +28,9 @@ use zendo::core::{agent as core_agent, app as core_app, ui};
 use zendo::keys::Pane;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime;
-use zendo::runtime::platform::{Driver as App, clock, disk_look};
+use zendo::runtime::Driver as App;
+use zendo::runtime::docs::disk_look;
+use zendo::runtime::platform::clock;
 use zendo::setup::state::load as load_state;
 use zendo::text::session_ids as ids;
 use zendo::text::zendo_dir;
@@ -130,7 +132,7 @@ pub fn measured_app(root: &Path) -> App {
         config(root),
         core_app::Machine {
             measured: true,
-            ..runtime::platform::machine()
+            ..runtime::terminal::machine()
         },
     )
     .unwrap()

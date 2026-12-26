@@ -27,8 +27,8 @@ use crate::core::app::BaseHash;
 pub use crate::core::shared::large_doc::{Sized, Waiting};
 pub use crate::core::shared::large_draft::Saved;
 use crate::core::shared::large_draft::{Base, Draft};
-use crate::runtime::platform::block_sum::Sum;
-use crate::runtime::platform::write_locked::{Over, under_lock};
+use crate::runtime::docs::block_sum::Sum;
+use crate::runtime::docs::write_locked::{Over, under_lock};
 
 /// Saves the edits of `draft` over the file `path`, under its lock in `locks`, if the file still
 /// has the bytes of the base of the draft.

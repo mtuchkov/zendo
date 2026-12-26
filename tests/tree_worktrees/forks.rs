@@ -19,7 +19,7 @@ use zendo::core::shared::session;
 use zendo::core::shared::session::TERMINALS;
 use zendo::core::{agent as core_agent, app as core_app};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 use zendo::setup::codex_trust;
 use zendo::text::session_ids as ids;
 use zendo::{board, mcp, runtime};
@@ -206,7 +206,7 @@ fn mock_cli() -> session::Command {
 fn app_on(root: &Path, dir: &Path) -> App {
     let machine = core_app::Machine {
         board: Some((dir.to_path_buf(), board::repo_of(root))),
-        ..runtime::platform::machine()
+        ..runtime::terminal::machine()
     };
     let mut cfg = core_app::Config {
         programs: core_app::Programs {
@@ -414,7 +414,7 @@ async fn a_failed_fork_sent_again_shows_the_history_once() {
     let dir = board_dir(name);
     let machine = core_app::Machine {
         board: Some((dir.to_path_buf(), board::repo_of(&root))),
-        ..runtime::platform::machine()
+        ..runtime::terminal::machine()
     };
     let mut cfg = config(&root);
     cfg.agent_env
@@ -1503,7 +1503,7 @@ async fn codex_fork(name: &str) -> (PathBuf, PathBuf, App) {
     let machine = core_app::Machine {
         board: Some((dir.clone(), board::repo_of(&root))),
         codex: Some(home),
-        ..runtime::platform::machine()
+        ..runtime::terminal::machine()
     };
     let mut cfg = core_app::Config {
         programs: core_app::Programs {

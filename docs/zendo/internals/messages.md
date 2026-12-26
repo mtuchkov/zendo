@@ -49,7 +49,7 @@ gives the same defect on another computer.
 
 ### Acceptance tests
 
-**`each_event_becomes_one_message`** (scenario test with fake services, `crates/zendo-runtime/src/runtime/platform/terminal_scenario_tests.rs`; verifies MSG-1, MSG-2)
+**`each_event_becomes_one_message`** (scenario test with fake services, `crates/zendo-runtime/src/runtime/terminal_scenario_tests.rs`; verifies MSG-1, MSG-2)
 
 - Given the runtime with fake services and a record of the messages that `update` gets.
 - When a key, a paste, a mouse click, a resize, the answer of a command, an event of a subscription

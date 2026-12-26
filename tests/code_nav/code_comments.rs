@@ -19,7 +19,8 @@ use zendo::core::shared::read_place;
 use zendo::keys;
 use zendo::keys::Pane;
 use zendo::keys::{KeyCode, KeyEvent};
-use zendo::runtime::platform::{Driver as App, clock};
+use zendo::runtime::Driver as App;
+use zendo::runtime::platform::clock;
 use zendo::text::select::Region;
 
 /// The file of the example of the specification, with a plain comment in the body.

@@ -14,7 +14,7 @@ use zendo::core::app::query;
 use zendo::core::codenav::State;
 use zendo::core::docs;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 const NOTE: &str = "# A\n\nfirst words\n\nsee docs/b.md here\n";
 const DOC: &str = "# B\n\nsome words\n\nmore words\n\nthe code is in src/main.rs now\n";

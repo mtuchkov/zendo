@@ -1,8 +1,8 @@
 //! The extensions of the text files of a repository that no syntax of zendo covers (SYNTAX-1).
 
 use crate::docs::disk;
-use crate::docs::tree;
 use crate::repo;
+use crate::runtime::platform::tree_walk;
 use crate::text::highlight;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -55,7 +55,7 @@ fn uncovered_with(root: &Path, declined: &[String], knows: impl Fn(&str) -> bool
             }
         });
         if let Seen::Binary(tries) = now {
-            let next = if tree::is_text(&root.join(&rel)) {
+            let next = if tree_walk::is_text(&root.join(&rel)) {
                 Seen::Text
             } else if tries + 1 >= TRIES {
                 Seen::Skip

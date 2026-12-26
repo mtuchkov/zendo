@@ -1,0 +1,64 @@
+//! The texts of the end by a panic, with no hook and no process (FAIL-10, FAIL-11, FAIL-12).
+use super::Crash;
+use std::io;
+use std::path::Path;
+
+fn crash() -> Crash {
+    Crash {
+        text: "index out of bounds".into(),
+        place: "src/core/a.rs:7:3".into(),
+        thread: "main".into(),
+        trace: "0: zendo::a".into(),
+    }
+}
+
+// FAIL-10: the message names the defect, says that the saved files are not changed and that the
+// text since the last save is lost, and names the report.
+#[test]
+fn the_message_says_what_is_lost_and_where_the_report_is() {
+    let file = Path::new("/r/.zendo/panic.log");
+    let said = crash().message(true, Some((file, Ok(()))));
+    for part in [
+        "a defect in zendo",
+        "index out of bounds",
+        "src/core/a.rs:7:3",
+        "are not changed",
+        "since the last save is lost",
+        "The report is in /r/.zendo/panic.log.",
+    ] {
+        assert!(said.contains(part), "{part:?} is not in {said:?}");
+    }
+}
+
+// FAIL-12: a report that zendo could not write does not take the text of the panic from the
+// message, and the message says why the report is missing.
+#[test]
+fn a_report_that_is_not_written_keeps_the_panic_in_the_message() {
+    let file = Path::new("/r/.zendo/panic.log");
+    let said = crash().message(false, Some((file, Err(io::Error::other("no space")))));
+    assert!(
+        said.contains("index out of bounds")
+            && said.contains("could not write the report to /r/.zendo/panic.log: no space"),
+        "{said:?}"
+    );
+    assert!(!said.contains("The report is in"), "{said:?}");
+    // A command of zendo with no editor has no text that is not saved.
+    assert!(!said.contains("since the last save"), "{said:?}");
+}
+
+// FAIL-11: the report holds the text of the panic, its place, the thread, the version and the
+// trace.
+#[test]
+fn the_report_holds_the_panic_its_place_the_thread_the_version_and_the_trace() {
+    let report = crash().report("1.2.3", "2026-12-15 10:00:00");
+    for part in [
+        "--- zendo 1.2.3,",
+        "2026-12-15 10:00:00",
+        "panic: index out of bounds",
+        "place: src/core/a.rs:7:3",
+        "thread: main",
+        "0: zendo::a",
+    ] {
+        assert!(report.contains(part), "{part:?} is not in {report:?}");
+    }
+}

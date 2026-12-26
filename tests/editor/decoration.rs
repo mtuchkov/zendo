@@ -15,7 +15,8 @@ use zendo::core::shared::agent as zendo_agent;
 use zendo::core::shared::read_place;
 use zendo::core::{agent as core_agent, app as core_app};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::runtime::platform::{Driver as App, clock};
+use zendo::runtime::Driver as App;
+use zendo::runtime::platform::clock;
 use zendo::text::decor::Decor;
 use zendo::text::{decor, highlight};
 

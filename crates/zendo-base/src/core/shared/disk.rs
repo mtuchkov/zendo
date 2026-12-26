@@ -1,6 +1,6 @@
 //! What the runtime reads off the disk and gives the core as values: what a look asks and what it
 //! found (`Look`, `Seen`, `Stamp`), the structure file as it is now, where a text comes from, and
-//! what the file of a chip gave. The runtime fills them (`runtime::platform::disk_look`,
+//! what the file of a chip gave. The runtime fills them (`runtime::docs::disk_look`,
 //! `docs::disk`); this module is the data.
 use crate::core::shared::structure::Structure;
 use crate::core::shared::tree::base::Rev;

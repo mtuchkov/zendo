@@ -1,5 +1,6 @@
 //! The status bar alone (COMP-4).
 use super::{Duration, FLASH, Msg, Shown, Status};
+use crate::core::shared::watches::WatchFailed;
 use zendo_test_support::testing;
 
 /// The message that shows.
@@ -58,7 +59,7 @@ fn the_time_comes_from_the_parent() {
 #[test]
 fn a_watch_that_did_not_start_shows_its_failure() {
     let (mut s, at) = (Status::default(), testing::now());
-    s.update(Msg::WatchFailed("docs".into()), at);
+    s.update(Msg::Watch(WatchFailed::Disk("docs".into())), at);
     let shown = "the watch of docs did not start: changes show within a second";
     assert_eq!(s.flash, Some((shown.to_string(), at)));
 }
@@ -68,7 +69,7 @@ fn a_watch_that_did_not_start_shows_its_failure() {
 #[test]
 fn a_watch_of_the_tree_that_did_not_start_shows_its_failure() {
     let (mut s, at) = (Status::default(), testing::now());
-    s.update(Msg::TreeWatchFailed("no room".into()), at);
+    s.update(Msg::Watch(WatchFailed::Tree("no room".into())), at);
     let shown = "the watch of the folders of the tree did not start (no room): changes show within 5 seconds";
     assert_eq!(s.flash, Some((shown.to_string(), at)));
 }

@@ -10,7 +10,7 @@ use zendo::core::app::{Focus, Mode, overlays};
 use zendo::core::docs;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::keys::{Keymap, Pane};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 const NOTE: &str = "docs/notes/2026-11-18-undo.md";
 

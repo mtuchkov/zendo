@@ -559,7 +559,7 @@ fn a_table_of_references_that_the_check_cannot_read_fails() {
     let out = check(&dir);
     fails_with(
         &out,
-        "part III: the table of references of the head cannot be read: src/runtime/platform/terminal_perf_reference_tests.rs of ",
+        "part III: the table of references of the head cannot be read: crates/zendo-runtime/src/runtime/terminal_perf_reference_tests.rs of ",
     );
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(

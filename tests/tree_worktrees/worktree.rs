@@ -21,7 +21,8 @@ use zendo::core::app::{Focus, Mode, info, wake};
 use zendo::core::shared::file_prompt::FilePrompt;
 use zendo::core::shared::tree::View;
 use zendo::docs::disk;
-use zendo::runtime::platform::{Driver as App, clock};
+use zendo::runtime::Driver as App;
+use zendo::runtime::platform::clock;
 use zendo_test_support::test_folder;
 
 /// Run git in `dir`, as a test user.

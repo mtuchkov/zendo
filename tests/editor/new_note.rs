@@ -15,7 +15,9 @@ use zendo::core::app::{Focus, Mode, sub};
 use zendo::keys::KeyCode;
 
 use zendo::core::{app as core_app, docs};
-use zendo::runtime::platform::{Driver, clock, disk_look};
+use zendo::runtime::Driver;
+use zendo::runtime::docs::disk_look;
+use zendo::runtime::platform::clock;
 
 const A: &str = "docs/notes/2026-11-20-a.md";
 

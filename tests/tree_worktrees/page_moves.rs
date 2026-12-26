@@ -15,7 +15,7 @@ use zendo::core::shared::editor_io::Change as DocumentChange;
 use zendo::core::shared::read_place;
 use zendo::core::ui;
 use zendo::keys::KeyCode;
-use zendo::runtime::platform::Driver;
+use zendo::runtime::Driver;
 use zendo::text::markdown;
 
 const NOTE: &str = "docs/notes/2026-11-20-a.md";

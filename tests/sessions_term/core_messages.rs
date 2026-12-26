@@ -33,10 +33,14 @@ use zendo::core::shared::tree as docs_tree;
 use zendo::core::{agent as core_agent, app as core_app, docs};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime;
+use zendo::runtime::Driver as App;
+use zendo::runtime::docs::disk_look;
+use zendo::runtime::engine;
 use zendo::runtime::platform::clock;
+use zendo::runtime::platform::program::Told;
 use zendo::runtime::platform::sources::Ptys;
-use zendo::runtime::platform::{Driver as App, disk_look, sources, terminal};
 use zendo::runtime::screen::pointer::Mouse;
+use zendo::runtime::starter;
 use zendo::setup::state::load as load_state;
 use zendo::text::decor::Decor;
 use zendo::text::terminal as text_terminal;
@@ -315,7 +319,7 @@ fn the_first_frame_does_not_wait() {
         &Settings::default(),
         core_app::Machine::default(),
         at,
-        runtime::platform::app_identity(),
+        runtime::terminal::app_identity(),
         true,
     );
     the_first_commands_bring_the_state_the_documents_and_the_agent(&first);
@@ -456,7 +460,7 @@ fn bare(name: &str) -> (core_app::App, core_app::At, PathBuf) {
         &Settings::default(),
         core_app::Machine::default(),
         at,
-        runtime::platform::app_identity(),
+        runtime::terminal::app_identity(),
         false,
     );
     (core, at, root)
@@ -874,7 +878,7 @@ fn claude() -> session::Command {
 // started again when the session closes.
 #[test]
 fn the_model_decides_which_sources_run() {
-    use zendo::runtime::platform::sources::PtySubs;
+    use zendo::runtime::starter::PtySubs;
     let (mut core, at, root) = bare("sources");
     let (mut subs, mut service) = (PtySubs::default(), Screens::default());
     let terminal = text_terminal::shell(0);
@@ -912,7 +916,7 @@ fn the_model_decides_which_sources_run() {
 // one output, one message comes, and the model has the screen.
 #[test]
 fn a_source_pushes_its_events() {
-    use zendo::runtime::platform::sources::PtySubs;
+    use zendo::runtime::starter::PtySubs;
     let (mut core, at, root) = bare("push");
     let (mut subs, mut service) = (PtySubs::default(), Screens::default());
     agent(
@@ -971,7 +975,7 @@ fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
     use zendo::core::app::Cmd;
     let (mut core, root) = core_of_a_repository_with_a_note();
     let (sink, mut inbox) = mpsc::unbounded_channel();
-    let mut sources = sources::Sources::new(sink);
+    let mut sources = starter::sources(sink);
     sources.sync(&sub::subscriptions(&core), &mut NoScreens);
     let first = next_in(&mut inbox, "the first look of the source");
     step::update(&mut core, first, clock::now());
@@ -1060,7 +1064,7 @@ fn core_of_a_repository_with_a_note() -> (core_app::App, PathBuf) {
         &Settings::default(),
         core_app::Machine::default(),
         clock::now(),
-        runtime::platform::app_identity(),
+        runtime::terminal::app_identity(),
         false,
     );
     (core, root)
@@ -1345,7 +1349,7 @@ fn each_event_of_the_terminal_becomes_a_message() {
     use ratatui::crossterm::event::Event;
     use zendo::keys::{MouseButton, MouseEventKind};
     let mut mouse = Mouse::default();
-    let mut message = |event| terminal::message(event, &mut mouse);
+    let mut message = |event| engine::message(Told::Input(event), &mut mouse);
     let key = term::KeyEvent::new(term::KeyCode::Char('x'), term::KeyModifiers::NONE);
     let zendo_key = KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE);
     assert!(matches!(message(Event::Key(key)), Msg::Key(k) if k == zendo_key));

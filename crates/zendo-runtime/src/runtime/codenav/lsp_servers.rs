@@ -14,7 +14,7 @@ use crate::core::shared::lsp::{Language, client};
 use crate::lsp;
 use crate::lsp::Start;
 use crate::runtime::codenav::lsp_client::{self, Server};
-use crate::runtime::platform::sink::Sink;
+use crate::runtime::sink::Sink;
 use crate::setup::config;
 use crate::setup::config::lsp_choice;
 use std::{env, fs};

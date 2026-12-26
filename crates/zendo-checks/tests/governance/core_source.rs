@@ -685,8 +685,14 @@ fn each_event_goes_through_update() {
     let direct: Vec<(String, usize)> = code(&["src/runtime"])
         .into_iter()
         .filter(|(path, _)| {
-            path.to_string_lossy()
-                .contains("src/runtime/platform/terminal")
+            let path = path.to_string_lossy();
+            [
+                "src/runtime/platform/event_loop",
+                "src/runtime/platform/terminal",
+                "src/runtime/terminal",
+            ]
+            .iter()
+            .any(|loop_file| path.contains(loop_file))
         })
         .collect::<Vec<_>>()
         .iter()

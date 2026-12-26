@@ -16,7 +16,7 @@ use zendo::core::shared::read_place;
 use zendo::core::shared::writes_io;
 use zendo::core::{app as core_app, docs};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 use zendo::runtime::platform::clock;
 
 fn scratch(name: &str) -> PathBuf {

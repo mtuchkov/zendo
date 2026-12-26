@@ -22,7 +22,7 @@ use zendo::core::shared::saved_tabs as tabs_saved;
 use zendo::core::shared::state::LastDoc;
 use zendo::core::shared::tab_row::Whose;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 use zendo::setup::state::load as load_state;
 use zendo_test_support::test_folder;
 

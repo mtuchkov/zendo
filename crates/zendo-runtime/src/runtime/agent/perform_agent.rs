@@ -7,7 +7,7 @@ use crate::procs;
 use crate::runtime::agent::perform_forks;
 use crate::runtime::docs::perform_docs::{chip_opened, files_dropped, files_listed, read_recap};
 use crate::runtime::machine::perform_settings::light;
-use crate::runtime::platform::perform::{Context, log_failure, log_line};
+use crate::runtime::perform::{Context, log_failure, log_line};
 use std::path::Path;
 use std::process;
 

@@ -7,6 +7,7 @@
 //! modules of IO) stands for the root itself: its module is empty, and `<crate>::x` is
 //! `crate::x`.
 
+use crate::pillars;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
@@ -22,10 +23,15 @@ pub struct Member {
 
 /// The crates of the app beside the root package. The checks and the support of the tests are no
 /// part of the app.
-pub const MEMBERS: [Member; 4] = [
+pub const MEMBERS: [Member; 5] = [
     Member {
         src: "crates/zendo-runtime/src",
         name: "zendo_runtime",
+        module: "",
+    },
+    Member {
+        src: "crates/zendo-platform/src",
+        name: "zendo_platform",
         module: "",
     },
     Member {
@@ -156,6 +162,7 @@ fn a_crate_in_neither_list_is_found() {
         "crates/zendo-base",
         "crates/zendo-core",
         "crates/zendo-runtime",
+        "crates/zendo-platform",
         "crates/zendo-new",
     ]
     .map(PathBuf::from);
@@ -215,14 +222,38 @@ fn a_path_into_base_is_a_path_of_the_root() {
         zendo_checks::at("crates/zendo-base/src/core/shared/note.rs")
     );
     assert_eq!(
-        zendo_checks::app_folders("src/runtime"),
-        [PathBuf::from("crates/zendo-runtime/src/runtime")]
-    );
-    assert_eq!(
         zendo_checks::app_folders("src/setup"),
         [
             PathBuf::from("src/setup"),
             PathBuf::from("crates/zendo-runtime/src/setup")
         ]
+    );
+}
+
+// ADR 0049, PILLAR-18: the platform stands for the root too: a file of the platform is the file of
+// `src` that it stands for, its folder `src/runtime` is read after the one of the runtime, and the
+// pillars of the runtime are still its folders with a `mod.rs`: the platform is none.
+#[test]
+fn a_file_of_the_platform_is_a_file_of_the_root() {
+    let lane = Path::new("crates/zendo-platform/src/runtime/platform/outbound/lane.rs");
+    assert_eq!(
+        zendo_checks::in_app_src(lane),
+        Path::new("src/runtime/platform/outbound/lane.rs")
+    );
+    assert_eq!(
+        member_of(lane).map(|member| member.name),
+        Some("zendo_platform")
+    );
+    assert_eq!(
+        zendo_checks::app_folders("src/runtime"),
+        [
+            PathBuf::from("crates/zendo-runtime/src/runtime"),
+            PathBuf::from("crates/zendo-platform/src/runtime")
+        ]
+    );
+    let pillars: Vec<&String> = pillars::pillars()["runtime"].iter().collect();
+    assert_eq!(
+        pillars,
+        ["agent", "codenav", "docs", "machine", "media", "screen"]
     );
 }

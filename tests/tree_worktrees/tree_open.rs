@@ -11,7 +11,7 @@ use zendo::core::app::{CHAT_KEY, Focus, Item, Mode};
 use zendo::core::docs;
 use zendo::core::shared::read_place;
 use zendo::keys::KeyCode;
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 const DESIGN: &str = "docs/design.md";
 

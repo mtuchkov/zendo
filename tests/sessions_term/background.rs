@@ -20,7 +20,7 @@ use zendo::core::shared::session::Command;
 use zendo::core::{agent, app as core_app};
 use zendo::keys::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::procs;
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 use zendo::text::terminal::shell;
 
 /// Stop the `sleep` processes under this process that a test of this file left behind: an

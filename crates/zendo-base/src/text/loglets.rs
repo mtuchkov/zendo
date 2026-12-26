@@ -3,7 +3,7 @@
 //! of a loglet shares its text and its operations: the runtime makes the text of the file from a
 //! copy, so that the loop copies no text of a document (BUDGET-1). `core::docs::logs` keeps the
 //! loglets; `setup::logs` reads their file, and the runtime writes it
-//! (`runtime::platform::perform`).
+//! (`runtime::perform`).
 use crate::text::loglet::Loglet;
 use crate::text::shared::Shared;
 use chrono::{DateTime, Local};

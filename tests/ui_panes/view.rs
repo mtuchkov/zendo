@@ -21,7 +21,8 @@ use zendo::core::shared::settings::Settings;
 use zendo::core::{app as core_app, docs, ui};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime;
-use zendo::runtime::platform::{Driver, clock};
+use zendo::runtime::Driver;
+use zendo::runtime::platform::clock;
 use zendo::text::decor::Decor;
 use zendo_test_support::test_folder;
 
@@ -260,7 +261,7 @@ fn first_model(root: &Path, at: core_app::At) -> (App, core_app::Ticket) {
         &Settings::default(),
         core_app::Machine::default(),
         at,
-        runtime::platform::app_identity(),
+        runtime::terminal::app_identity(),
         false,
     );
     let ticket = first

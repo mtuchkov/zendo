@@ -13,8 +13,8 @@ use std::path::Path;
 
 use super::range_read::{failed, grew, stamp};
 use crate::core::shared::large_read::{Failure, Scan, Stamp};
+use crate::runtime::docs::block_sum::Sum;
 use crate::runtime::platform::abort;
-use crate::runtime::platform::block_sum::Sum;
 use crate::text::windows::LineIndex;
 use std::collections::BTreeSet;
 use std::{fs, mem};

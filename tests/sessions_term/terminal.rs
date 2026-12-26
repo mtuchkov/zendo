@@ -13,7 +13,7 @@ use zendo::core::app::{Focus, Item, Mode, SESSIONS, overlays};
 use zendo::core::{agent, app};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::procs;
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 use zendo::text::terminal::shell;
 
 /// An app with `/bin/sh` for the terminals and the chat open on agent session 1.

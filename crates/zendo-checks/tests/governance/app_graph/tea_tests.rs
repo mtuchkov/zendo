@@ -469,8 +469,8 @@ fn the_key_reads_each_unit_test_of_the_runtime_and_each_integration_test() {
         found.map(|t| t.module.join("::"))
     };
     assert_eq!(
-        module("src/runtime/platform/terminal_scenario_tests.rs").as_deref(),
-        Some("runtime::platform::terminal::scenario")
+        module("src/runtime/terminal_scenario_tests.rs").as_deref(),
+        Some("runtime::terminal::scenario")
     );
     assert_eq!(
         module("tests/common/mod.rs").as_deref(),

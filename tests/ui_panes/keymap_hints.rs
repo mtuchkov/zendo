@@ -16,7 +16,7 @@ use zendo::keys;
 
 use zendo::core::shared::tree::View;
 use zendo::keys::{ACTIONS, DEFAULT_KEYMAP, KeyConfig, Keymap, LINUX_KEYMAP, MAC_KEYMAP, Pane};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 /// Other keys than the defaults for the actions that the messages name.
 const KEYS: &str = r#"

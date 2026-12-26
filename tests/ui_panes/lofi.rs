@@ -16,7 +16,7 @@ use zendo::core::media::music::Output;
 use zendo::core::media::music::State;
 use zendo::core::shared::agent::Event;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 use zendo::setup::config::UserConfig;
 
 /// An app with its config file in the repository, not in the home folder, and the music of that

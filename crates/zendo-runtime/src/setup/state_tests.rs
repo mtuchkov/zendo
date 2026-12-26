@@ -1,4 +1,4 @@
-use super::load;
+use super::{add_report, load, panic_log};
 use std::{env, fs};
 use zendo_test_support::test_folder;
 
@@ -36,4 +36,37 @@ fn an_old_state_file_reads_and_a_broken_one_gives_the_first_start() {
         ("", true, true)
     );
     let _ = fs::remove_dir_all(&root);
+}
+
+/// A report of a panic in the form of the reports of the platform (FAIL-11).
+fn report(at: &str) -> String {
+    format!(
+        "--- zendo 1.2.3, {at}\npanic: index out of bounds\nplace: src/core/a.rs:7:3\nthread: main\ntrace:\n0: zendo::a\n\n"
+    )
+}
+
+// FAIL-11: a second report goes behind the first, which stays; FAIL-12: a place that takes no
+// file gives the error.
+#[test]
+fn a_second_report_is_added_behind_the_first() {
+    let root = test_folder::temp("crash-reports");
+    let _ = fs::remove_dir_all(&root);
+    let log = panic_log(&root);
+    add_report(&log, &report("first")).unwrap();
+    add_report(&log, &report("second")).unwrap();
+    let text = fs::read_to_string(&log).unwrap();
+    let (first, second) = (
+        text.find(", first\n").unwrap(),
+        text.find(", second\n").unwrap(),
+    );
+    assert!(
+        first < second && text.matches("panic: index out of bounds").count() == 2,
+        "{text:?}"
+    );
+    fs::write(root.join("file"), "").unwrap();
+    assert!(
+        add_report(&panic_log(&root.join("file")), "x").is_err(),
+        "a file is no folder"
+    );
+    let _ = fs::remove_dir_all(root);
 }

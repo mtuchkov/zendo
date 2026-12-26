@@ -111,7 +111,7 @@ fn references_at(dir: &Path, at: &str, text: &str) {
 
 /// The table of references of the perf tests of the repository: the steps that part III shall
 /// have a row for.
-const REFERENCES_PATH: &str = "src/runtime/platform/terminal_perf_reference_tests.rs";
+const REFERENCES_PATH: &str = "crates/zendo-runtime/src/runtime/terminal_perf_reference_tests.rs";
 /// The table of references of a commit from before the move of the platform of the runtime (#363).
 const REFERENCES_BEFORE_THE_PLATFORM: &str = "src/runtime/terminal_perf_reference_tests.rs";
 const REFERENCES: &str = "const REFERENCE: [(&str, &str, u64); 3] = [\n    (\"perf-document-10-mb\", \"open\", 2), // 1,371 us\n    (\"perf-tree\", \"tree_open\", 1),           // 970 us\n    (\"perf-tree\", \"tree_expand\", 11),        // 10,124 us\n];\n";

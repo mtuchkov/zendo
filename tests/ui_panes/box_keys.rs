@@ -7,7 +7,7 @@ use common::{file_act, repo};
 use zendo::core::app::query;
 use zendo::core::app::{Mode, overlays};
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 
 const KEYS: &str = r#"
 [list]

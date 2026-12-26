@@ -151,7 +151,7 @@ fn a_paste_waits_for_a_program_that_does_not_read() {
         // The time of this thread without its waits for a CPU, as the budget measures the loop: on a
         // loaded machine the write counts its own work and any wait for the program, not the turns of
         // other programs.
-        runtime_budget::without_stalls();
+        runtime_budget::without_stalls(testing::stalled);
         let start = runtime_budget::start();
         cli.write(lines.as_bytes());
         let took = runtime_budget::end().saturating_duration_since(start);
@@ -340,7 +340,7 @@ fn a_stop_does_not_wait_for_the_program() {
         let pid = cli.pid().expect("a program");
         waits::wait_until("the program ignores the hang-up", || mark.exists());
         // The time of this thread without its waits for a CPU, as for the paste above.
-        runtime_budget::without_stalls();
+        runtime_budget::without_stalls(testing::stalled);
         let start = runtime_budget::start();
         cli.stop();
         let took = runtime_budget::end().saturating_duration_since(start);

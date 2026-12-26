@@ -13,7 +13,7 @@ use zendo::core::app::{Focus, Mode, input};
 use zendo::core::shared::telemetry::Trigger;
 use zendo::keys::Pane;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use zendo::runtime::platform::Driver as App;
+use zendo::runtime::Driver as App;
 use zendo::telemetry;
 use zendo::telemetry::Telemetry;
 use zendo_test_support::test_folder;
