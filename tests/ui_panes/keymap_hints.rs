@@ -178,7 +178,7 @@ fn an_action_without_a_key_has_no_hint() {
         .collect();
     let mut a = common::app_with_keys(&root, &keymap);
     assert!(
-        a.keys.keys_of(Pane::Global, "quit").is_empty(),
+        query::key_seqs(&a, Pane::Global, "quit").is_empty(),
         "no key: {:?}",
         query::key_help(&a).problems()
     );
@@ -216,7 +216,7 @@ fn the_handoff_hints_name_its_key() {
         "{}",
         app_hold::hold_line(&a)
     );
-    assert_eq!(a.keys.first(Pane::Chat, "handoff"), "^k");
+    assert_eq!(query::key_text(&a, Pane::Chat, "handoff"), "^k");
     let _ = fs::remove_dir_all(&root);
 }
 

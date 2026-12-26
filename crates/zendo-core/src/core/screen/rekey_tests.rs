@@ -142,7 +142,8 @@ fn a_click_makes_a_button_and_a_second_click_opens_the_float() {
         r.view(),
         Shown {
             button: None,
-            rows: 8
+            rows: 8,
+            float: Some(tree_key())
         }
     );
     assert_eq!(r.float().map(KeyFloat::target), Some(tree_key()));
@@ -369,7 +370,9 @@ fn the_float_draws_its_rows_and_buttons() {
         panel: Color::Black,
     };
     let f = r.float().expect("the float");
-    let (lines, _) = view::lines(f, &look, &Keymap::defaults(), "help", false);
+    let target = f.target();
+    let of_action = Keymap::defaults().keys_of(target.pane, target.action);
+    let (lines, _) = view::lines(f, &look, &of_action, "help", false);
     assert_eq!(
         usize::from(r.view().rows),
         lines.len(),
@@ -384,7 +387,7 @@ fn the_float_draws_its_rows_and_buttons() {
     };
     let mut buttons = Vec::new();
     let frame = terminal
-        .draw(|f| buttons = r.draw(f, area, &look, &Keymap::defaults(), &names(), at))
+        .draw(|f| buttons = r.draw(f, area, &look, &of_action, &names(), at))
         .expect("a draw");
     let text: String = frame.buffer.content().iter().map(|c| c.symbol()).collect();
     assert!(

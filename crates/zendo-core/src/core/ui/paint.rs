@@ -4,6 +4,7 @@ use super::{
     App, Block, Cache, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme, blend, markdown,
 };
 use crate::core::app::info;
+use crate::core::app::query;
 use crate::keys::Pane;
 
 /// From the row of the word after the limit down, the whole pane is slightly red; the left margin
@@ -35,7 +36,7 @@ pub(in crate::core) fn draw_over_limit(
         return;
     }
     let w = (margin - 3) as usize;
-    let key = app.keys.first(Pane::Read, "split");
+    let key = query::key_text(app, Pane::Read, "split");
     let text = vec![
         Line::styled(
             format!("{} words", fr.word_count),

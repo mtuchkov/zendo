@@ -19,6 +19,25 @@ pub(in crate::core) fn app() -> App {
     app_of(Config::default())
 }
 
+/// The keymap of the key config `text` in the model `app`, as the root takes it when a write of
+/// the keys ends: by the message of the change of a key (REKEY-2, MODEL-3).
+pub(in crate::core) fn rekeyed(app: &mut App, text: &str) {
+    use crate::core::screen::rekey::{KeysNow, Msg as RekeyMsg};
+    use crate::keys::{KeyConfig, Keymap};
+    let cfg: KeyConfig = toml::from_str(text).expect("a key config");
+    let now = KeysNow {
+        path: PathBuf::from("keys.toml"),
+        keys: Keymap::new(None, &cfg).0,
+        problems: Vec::new(),
+        file: None,
+    };
+    let written = RekeyMsg::Written {
+        word: "keys".into(),
+        result: Ok(Box::new(now)),
+    };
+    step::update(app, Msg::Rekey(written), times::now());
+}
+
 /// The model of a unit test with the chat on agent session `shown`, and the fork `0-0` of agent
 /// session 0 as a tab that does not show; the fork.
 pub(in crate::core) fn with_fork(shown: usize) -> (App, usize) {

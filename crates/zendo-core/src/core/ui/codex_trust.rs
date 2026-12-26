@@ -3,6 +3,7 @@
 use super::{
     App, Block, Clear, Frame, Line, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr, markdown,
 };
+use crate::core::app::query;
 use crate::core::machine::codex_trust::Answer;
 use crate::keys::Pane;
 
@@ -19,8 +20,7 @@ const ANSWERS: [(&str, &str, Answer); 3] = [
 /// The label of each answer: `[ trust · y ]`.
 fn labels(app: &App) -> Vec<(String, Answer)> {
     let key = |action| {
-        app.keys
-            .key(Pane::Question, action)
+        query::key(app, Pane::Question, action)
             .map(|k| format!(" · {k}"))
             .unwrap_or_default()
     };
