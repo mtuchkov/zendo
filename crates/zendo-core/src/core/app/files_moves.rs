@@ -1,10 +1,10 @@
 //! The moves and the deletes of files: what follows the new path of a file, what goes with a
 //! deleted one, and a move that the model takes back.
-use super::docs_msg;
+use super::{docs_msg, docs_said};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::{
     App, Cmd, Commands, FileOp, Path, PathBuf, SafeCmd, cmd, conflict, events, find, info, library,
-    tree, version,
+    shown, tree, version,
 };
 use crate::core::shared::file_op::Follow;
 use crate::core::{agent, docs};
@@ -59,25 +59,19 @@ pub(in crate::core) fn move_file(app: &mut App, cmds: &mut Commands, old: &Path,
     // A write asked after `move_file` runs on the new file after the move: its answer comes under
     // the new name, when the writes moved, and the end of its request under the name that it was
     // asked under. A save meanwhile takes its base under the new name (S76-27).
-    // A move from a name that a waiting move goes to waits for that answer (S76-35).
-    let waits = app.docs.moves_into(old);
-    docs_msg(
-        app,
-        cmds,
-        docs::Msg::Moved {
-            old: old.to_path_buf(),
-            new: target.to_path_buf(),
-            follow: Follow::Asked,
-        },
-    );
+    // A move from a name that a waiting move goes to waits for that answer: the storage decides
+    // it, and the command of a move that goes now follows the keys of the file (S76-35).
+    let moved = docs::Msg::Moved {
+        old: old.to_path_buf(),
+        new: target.to_path_buf(),
+        follow: Follow::Asked,
+    };
+    let (now, outs): (Vec<_>, Vec<_>) = shown::docs(app, moved)
+        .into_iter()
+        .partition(|o| matches!(o, docs::Out::MoveNow(_)));
+    outs.into_iter().for_each(|o| docs_said(app, cmds, o));
     keys_moved(app, cmds, old, target);
-    if !waits {
-        cmds.push(Cmd::File(FileOp::Move {
-            old: old.to_path_buf(),
-            target: target.to_path_buf(),
-            done: None,
-        }));
-    }
+    now.into_iter().for_each(|o| docs_said(app, cmds, o));
     // A load of the notes that runs now has the file under its old name: one more load,
     // after the move, makes its answer old (TICKET-1).
     library::reload(app, cmds);

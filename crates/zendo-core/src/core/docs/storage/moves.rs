@@ -41,8 +41,8 @@ pub(super) struct Moves(
 
 impl Moves {
     /// The core asked for the move of `old` to `new`; it goes to the runtime now unless a waiting
-    /// move goes to `old`.
-    pub(super) fn asked(&mut self, old: &Path, new: &Path) {
+    /// move goes to `old`. True when it goes now.
+    pub(super) fn asked(&mut self, old: &Path, new: &Path) -> bool {
         let sent = !self.goes_to(old);
         self.0.push(Ask {
             old: old.to_path_buf(),
@@ -50,6 +50,7 @@ impl Moves {
             sent,
             as_sent: (old.to_path_buf(), new.to_path_buf()),
         });
+        sent
     }
 
     /// The runtime answered the move of `old` to `target`, done or refused: it waits no more.

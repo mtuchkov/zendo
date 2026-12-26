@@ -49,11 +49,6 @@ impl Docs {
         self.storage.moves_waiting(sent)
     }
 
-    /// A move that the core asked for goes to `path` and waits for its answer (S76-35).
-    pub(in crate::core) fn moves_into(&self, path: &Path) -> bool {
-        self.storage.moves_into(path)
-    }
-
     /// A move that the core asked for goes to `path`, into the folder `path`, or to a name that
     /// holds `path`, and waits for its answer: a file or a folder operation there would make it
     /// fail (S76-37, S76-40, S76-41).

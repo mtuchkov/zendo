@@ -259,6 +259,9 @@ pub enum Out {
     HeldWrite(WritesCmd),
     /// A move that waited for the move before it goes to the runtime (S76-35).
     Move { old: PathBuf, target: PathBuf },
+    /// A move that the core asked for goes to the runtime now, with the commands of the root: no
+    /// waiting move goes to its old name (S76-35).
+    MoveNow { old: PathBuf, target: PathBuf },
     /// A command of the backups (WRITE-23).
     Ask(BackupCmd),
     /// Words of the backups for the status line.

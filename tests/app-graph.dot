@@ -7716,11 +7716,13 @@ digraph app {
   "core::app::files_apply::moves::fn" -> "core::app::library::fn" [label="uses"];
   "core::app::files_apply::moves::fn" -> "core::app::App" [label="reads"];
   "core::app::files_apply::moves::fn" -> "core::app::App" [label="uses"];
+  "core::app::files_apply::moves::fn" -> "core::app::shown::fn" [label="uses"];
   "core::app::files_apply::moves::fn" -> "core::app::chip_keys::tools::fn" [label="uses"];
   "core::app::files_apply::moves::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::files_apply::moves::fn" -> "core::app::version::fn" [label="uses"];
   "core::app::files_apply::moves::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::files_apply::moves::fn" -> "core::docs::msg::Msg" [label="uses"];
+  "core::app::files_apply::moves::fn" -> "core::docs::out::Out" [label="uses"];
   "core::app::files_apply::moves::fn" -> "core::shared::file_op::FileOp" [label="uses"];
   "core::app::files_apply::moves::fn" -> "core::shared::file_op::Follow" [label="uses"];
   "core::app::files_apply::moves::fn" -> "core::shared::state::State" [label="reads"];
@@ -11198,6 +11200,7 @@ digraph app {
   "core::docs::out::Out" -> "core::docs::cmd::Cmd" [label="has"];
   "core::docs::out::Out" -> "core::docs::say::SayStart" [label="has"];
   "core::docs::out::Out" -> "core::shared::editor_io::Out" [label="has"];
+  "core::docs::out::Out" -> "core::shared::file_op::FileOp" [label="has"];
   "core::docs::out::Out" -> "core::shared::large_doc::Part" [label="uses"];
   "core::docs::out::Out" -> "core::shared::latest::Ticket" [label="has"];
   "core::docs::out::Out" -> "core::shared::latest::Ticket" [label="uses"];

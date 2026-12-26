@@ -149,6 +149,11 @@ fn to_root(out: storage::Out) -> Vec<Out> {
             target,
             done: None,
         }))],
+        Said::MoveNow { old, target } => vec![Out::MoveNow(FileOp::Move {
+            old,
+            target,
+            done: None,
+        })],
         Said::Ask(ask) => vec![Out::Do(Cmd::Conflicts(ask))],
         Said::Flash(words) => vec![Out::Library(LibraryOut::Flash(words))],
         Said::BackupFailed(path) => vec![Out::BackupFailed(path)],

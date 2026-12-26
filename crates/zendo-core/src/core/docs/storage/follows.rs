@@ -13,21 +13,25 @@ impl Storage {
     /// writes that waited for a move that went back go where the file is (B4B-90).
     fn moved(&mut self, old: PathBuf, new: PathBuf, follow: Follow) -> Vec<Out> {
         match follow {
-            Follow::Asked => self.moving.asked(&old, &new),
-            Follow::Back => self.moving.answered(&new, &old),
-            Follow::Now => {}
+            // The move goes to the runtime now, in the order of the root, unless it waits for the
+            // answer of a move to `old` (S76-35).
+            Follow::Asked => {
+                let now = self.moving.asked(&old, &new);
+                let goes = Out::MoveNow { old, target: new };
+                now.then_some(goes).into_iter().collect()
+            }
+            Follow::Back => {
+                self.moving.answered(&new, &old);
+                let back = self.moving.writes_back(&new, &old);
+                back.into_iter()
+                    .map(|(was, write)| self.send_back(was, write))
+                    .collect()
+            }
+            Follow::Now => {
+                self.renamed(old, new);
+                Vec::new()
+            }
         }
-        let back = if follow == Follow::Back {
-            self.moving.writes_back(&new, &old)
-        } else {
-            Vec::new()
-        };
-        if follow == Follow::Now {
-            self.renamed(old, new);
-        }
-        back.into_iter()
-            .map(|(was, write)| self.send_back(was, write))
-            .collect()
     }
 
     /// The library followed the move of `old` to `target` that the core asked for: the moves that
