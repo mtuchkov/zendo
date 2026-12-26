@@ -97,19 +97,32 @@ pub enum Out {
     /// The turn that the agent group gave went: a question or a job started, or the question that
     /// the titles took had no float any more (FLOAT-18, WORK-2).
     Took,
+    /// The agent can take a job now, or can no more: it runs, told its name, has no job, and no
+    /// input of a recap is read (WORK-9). It comes after the outs of the message that changed it.
+    TakesJob(bool),
 }
 
 impl BackgroundWork {
     /// The message goes to its child; what the child tells goes up as plain data.
     /// `at`: the time of the message (MSG-3); `terminals`: the processes of the terminals of the
     /// user, whose subtrees hold no background process (BG-2); `naming_off`: nothing names in this
-    /// run, so no question for a title is due (PROFILE-14).
+    /// run, so no question for a title is due (PROFILE-14). When the agent starts or stops
+    /// taking a job, the work tells it last.
     pub(in crate::core::agent) fn update(
         &mut self,
         msg: Msg,
         at: At,
-        (terminals, naming_off): (&[u32], bool),
+        facts: (&[u32], bool),
     ) -> Vec<Out> {
+        let was = self.takes_job();
+        let mut outs = self.apply(msg, at, facts);
+        if self.takes_job() != was {
+            outs.push(Out::TakesJob(!was));
+        }
+        outs
+    }
+
+    fn apply(&mut self, msg: Msg, at: At, (terminals, naming_off): (&[u32], bool)) -> Vec<Out> {
         match msg {
             Msg::Jobs(msg) => self.jobs_msg(msg, at),
             Msg::Titles(titles::Msg::Typed { .. } | titles::Msg::Next) if naming_off => Vec::new(),

@@ -2056,6 +2056,8 @@ digraph app {
   subgraph "cluster_core::shared::agent::names_out" {
     label="core::shared::agent::names_out";
     "core::shared::agent::names_out::NamesOut" [label="NamesOut"];
+    "core::shared::agent::names_out::NameMsg" [label="NameMsg"];
+    "core::shared::agent::names_out::NameOut" [label="NameOut"];
   }
   subgraph "cluster_core::shared::agent::questions" {
     label="core::shared::agent::questions";
@@ -5446,10 +5448,7 @@ digraph app {
   "core::agent::answers::RecapRead" -> "core::shared::recap_input::RecapInput" [label="has"];
   "core::agent::answers::RecapRead" -> "core::shared::recap_input::RecapInput" [label="uses"];
   "core::agent::asks::fn" -> "core::agent::background_work::Msg" [label="uses"];
-  "core::agent::asks::fn" -> "core::agent::connection::Connection" [label="reads"];
-  "core::agent::asks::fn" -> "core::agent::connection::Connection" [label="uses"];
   "core::agent::asks::fn" -> "core::agent::conversation::Msg" [label="uses"];
-  "core::agent::asks::fn" -> "core::agent::Agent" [label="reads"];
   "core::agent::asks::fn" -> "core::agent::Agent" [label="uses"];
   "core::agent::asks::fn" -> "core::agent::Msg" [label="uses"];
   "core::agent::asks::fn" -> "core::agent::out::Out" [label="uses"];
@@ -5886,6 +5885,7 @@ digraph app {
   "core::agent::conversation::images::ImageNames" -> "core::agent::conversation::images::Out" [label="uses"];
   "core::agent::conversation::images::ImageNames" -> "core::shared::fn" [label="uses"];
   "core::agent::conversation::out::Out" -> "core::shared::agent::chat_files::ChatAsk" [label="has"];
+  "core::agent::conversation::out::Out" -> "core::shared::agent::names_out::NameOut" [label="has"];
   "core::agent::conversation::out::Out" -> "core::shared::agent::questions::Pick" [label="has"];
   "core::agent::conversation::out::Out" -> "core::shared::agent::Cmd" [label="has"];
   "core::agent::conversation::out::Out" -> "core::shared::input_out::InputOut" [label="has"];
@@ -6180,6 +6180,10 @@ digraph app {
   "core::agent::conversation::transcript::threads::Threads" -> "core::agent::conversation::transcript::Msg" [label="uses"];
   "core::agent::conversation::transcript::threads::Threads" -> "core::agent::conversation::transcript::Out" [label="uses"];
   "core::agent::conversation::transcript::threads::Threads" -> "core::agent::conversation::transcript::fn" [label="uses"];
+  "core::agent::conversation::transcript::threads::Threads" -> "core::shared::agent::keys::fn" [label="uses"];
+  "core::agent::conversation::transcript::threads::Threads" -> "core::shared::agent::name_prompt::fn" [label="uses"];
+  "core::agent::conversation::transcript::threads::Threads" -> "core::shared::agent::names_out::NameMsg" [label="uses"];
+  "core::agent::conversation::transcript::threads::Threads" -> "core::shared::agent::names_out::NameOut" [label="uses"];
   "core::agent::conversation::transcript::threads::Threads" -> "core::shared::items::Items" [label="uses"];
   "core::agent::conversation::transcript::threads::Threads" -> "core::shared::At" [label="uses"];
   "core::agent::conversation::transcript::threads::Threads" -> "core::shared::ToolUse" [label="uses"];
@@ -6272,6 +6276,8 @@ digraph app {
   "core::agent::conversation::Msg" -> "core::agent::conversation::transcript::Msg" [label="uses"];
   "core::agent::conversation::Msg" -> "core::shared::agent::after::AfterFacts" [label="uses"];
   "core::agent::conversation::Msg" -> "core::shared::agent::chat_files::ChatRead" [label="uses"];
+  "core::agent::conversation::Msg" -> "core::shared::agent::names_out::NameMsg" [label="has"];
+  "core::agent::conversation::Msg" -> "core::shared::agent::names_out::NameMsg" [label="uses"];
   "core::agent::conversation::Msg" -> "core::shared::agent::Command" [label="uses"];
   "core::agent::conversation::Msg" -> "core::shared::session::message::Message" [label="uses"];
   "core::agent::conversation::Msg" -> "core::shared::session::State" [label="uses"];
@@ -6298,7 +6304,6 @@ digraph app {
   "core::agent::Agent" -> "core::agent::answers::LogLines" [label="reads"];
   "core::agent::Agent" -> "core::agent::answers::NotSent" [label="reads"];
   "core::agent::Agent" -> "core::agent::answers::RecapRead" [label="reads"];
-  "core::agent::Agent" -> "core::agent::asks::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::background_work::BackgroundWork" [label="has"];
   "core::agent::Agent" -> "core::agent::background_work::BackgroundWork" [label="reads"];
   "core::agent::Agent" -> "core::agent::background_work::BackgroundWork" [label="uses"];
@@ -6343,7 +6348,7 @@ digraph app {
   "core::agent::Agent" -> "core::shared::agent::forks::ForkPermission" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::held::Held" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::keys::fn" [label="uses"];
-  "core::agent::Agent" -> "core::shared::agent::name_prompt::fn" [label="uses"];
+  "core::agent::Agent" -> "core::shared::agent::names_out::NameOut" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::questions::Pick" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::review::Review" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::side_out::SideOut" [label="uses"];
@@ -6442,7 +6447,6 @@ digraph app {
   "core::agent::said::fn" -> "core::agent::asks::fn" [label="uses"];
   "core::agent::said::fn" -> "core::agent::background_work::Msg" [label="uses"];
   "core::agent::said::fn" -> "core::agent::cmd::Cmd" [label="uses"];
-  "core::agent::said::fn" -> "core::agent::connection::Connection" [label="reads"];
   "core::agent::said::fn" -> "core::agent::connection::Msg" [label="uses"];
   "core::agent::said::fn" -> "core::agent::connection::Out" [label="uses"];
   "core::agent::said::fn" -> "core::agent::conversation::out::Out" [label="uses"];
@@ -6453,6 +6457,7 @@ digraph app {
   "core::agent::said::fn" -> "core::agent::out::Out" [label="uses"];
   "core::agent::said::fn" -> "core::shared::agent::api::Asked" [label="uses"];
   "core::agent::said::fn" -> "core::shared::agent::attach::Attachment" [label="uses"];
+  "core::agent::said::fn" -> "core::shared::agent::names_out::NameOut" [label="uses"];
   "core::agent::said::fn" -> "core::shared::agent::work_out::ProcessesOut" [label="uses"];
   "core::agent::said::fn" -> "core::shared::agent::Cmd" [label="uses"];
   "core::agent::said::fn" -> "core::shared::At" [label="uses"];
@@ -6478,14 +6483,11 @@ digraph app {
   "core::agent::sessions::board_link::BoardLink" -> "core::shared::board::fn" [label="uses"];
   "core::agent::sessions::board_link::BoardLink" -> "core::shared::fn" [label="uses"];
   "core::agent::sessions::names::fn" -> "core::agent::sessions::names::Asked" [label="uses"];
-  "core::agent::sessions::names::fn" -> "core::shared::items::Told" [label="reads"];
-  "core::agent::sessions::names::fn" -> "core::shared::items::Told" [label="uses"];
   "core::agent::sessions::names::Names" -> "core::agent::sessions::names::fn" [label="uses"];
   "core::agent::sessions::names::Names" -> "core::agent::sessions::names::Asked" [label="has"];
   "core::agent::sessions::names::Names" -> "core::agent::sessions::names::Asked" [label="uses"];
   "core::agent::sessions::names::Names" -> "core::agent::sessions::names::Msg" [label="uses"];
   "core::agent::sessions::names::Names" -> "core::shared::agent::names_out::NamesOut" [label="uses"];
-  "core::agent::sessions::names::Msg" -> "core::shared::items::Told" [label="has"];
   "core::agent::sessions::out::Out" -> "core::shared::agent::names_out::NamesOut" [label="has"];
   "core::agent::sessions::out::Out" -> "core::shared::agent::questions::Pick" [label="has"];
   "core::agent::sessions::out::Out" -> "core::shared::agent::side_out::SideOut" [label="has"];
@@ -6617,14 +6619,12 @@ digraph app {
   "core::agent::sessions::Msg" -> "core::shared::agent::forks::ForkPermission" [label="uses"];
   "core::agent::sessions::Msg" -> "core::shared::agent::questions::Pick" [label="has"];
   "core::agent::sessions::Msg" -> "core::shared::board::news::BoardNews" [label="uses"];
-  "core::agent::sessions::Msg" -> "core::shared::items::Told" [label="uses"];
   "core::agent::sessions::Msg" -> "core::shared::session::term_news::TermNews" [label="uses"];
   "core::agent::sessions::Msg" -> "core::shared::session::Command" [label="uses"];
   "core::agent::sessions::Msg" -> "core::shared::session::Mouse" [label="uses"];
   "core::agent::sessions::Msg" -> "core::shared::session::TermKey" [label="uses"];
   "core::agent::sessions::Msg" -> "core::shared::Outgoing" [label="uses"];
   "core::agent::settle::fn" -> "core::agent::board::fn" [label="uses"];
-  "core::agent::settle::fn" -> "core::agent::connection::Connection" [label="reads"];
   "core::agent::settle::fn" -> "core::agent::Agent" [label="reads"];
   "core::agent::settle::fn" -> "core::agent::Agent" [label="uses"];
   "core::agent::settle::fn" -> "core::agent::out::Out" [label="uses"];

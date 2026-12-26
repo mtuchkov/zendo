@@ -429,3 +429,54 @@ fn a_shared_item_is_no_copy_and_keeps_its_text_through_a_change() {
         matches!((&*a, &items[0]), (Item::Agent(old), Item::Agent(new)) if old == "one" && new == "one more")
     );
 }
+
+fn tool_calls(titles: &[&str]) -> Item {
+    let uses = titles
+        .iter()
+        .map(|t| ToolUse {
+            id: t.to_string(),
+            title: t.to_string(),
+            kind: "read".into(),
+            ..Default::default()
+        })
+        .collect();
+    Item::Tools {
+        uses,
+        started: testing::now(),
+        took: None,
+    }
+}
+
+// NAMES-1: a question and one complete agent message, also while the turn runs; a message that is
+// still streaming at the end of a running turn does not count yet.
+#[test]
+fn the_size_needs_a_question_and_a_complete_agent_message() {
+    let q = Item::User("fix the parser".into());
+    let m = Item::Agent("I look at the lexer.".into());
+    assert_eq!(
+        (Items::from_iter([q.clone()]).told(true)).size_to_name(),
+        None,
+        "no agent message"
+    );
+    assert_eq!(
+        (Items::from_iter([m.clone()]).told(false)).size_to_name(),
+        None,
+        "no question"
+    );
+    assert_eq!(
+        (Items::from_iter([q.clone(), m.clone()]).told(true)).size_to_name(),
+        None,
+        "the message still streams"
+    );
+    assert_eq!(
+        (Items::from_iter([q.clone(), m.clone()]).told(false)).size_to_name(),
+        Some(34),
+        "the turn ended"
+    );
+    assert_eq!(
+        (Items::from_iter([q.clone(), m.clone(), tool_calls(&["Read a.rs"])]).told(true))
+            .size_to_name(),
+        Some(43),
+        "a tool call ends the message; its title counts"
+    );
+}

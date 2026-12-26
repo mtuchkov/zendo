@@ -50,6 +50,14 @@ pub struct Told {
     pub size: usize,
 }
 
+impl Told {
+    /// The size of the conversation to name, when it has a question of the user and a complete
+    /// agent message: one that a later item follows, or any one after the turn (NAMES-1).
+    pub fn size_to_name(self) -> Option<usize> {
+        (self.asked && self.complete).then_some(self.size)
+    }
+}
+
 impl Items {
     /// An empty list with the number `number`.
     pub fn new(number: u64) -> Self {

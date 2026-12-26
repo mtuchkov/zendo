@@ -61,14 +61,14 @@ impl Agent {
     /// decides with it when it settles.
     #[cfg(test)]
     pub fn light_ready(&self) -> bool {
-        self.connection.api_ready()
+        self.api_ready
     }
 
     /// zendo checks the login of the light model, so it does not know yet whether there is one
     /// (NAMES-21). Only the tests read it: the sessions decide with it (`Sessions::update`).
     #[cfg(test)]
     pub fn light_pending(&self) -> bool {
-        self.connection.api_pending()
+        self.api_pending
     }
 
     /// A question to the light model has no answer yet. The tests of the program wait for it
@@ -79,7 +79,7 @@ impl Agent {
 
     /// Nothing names a session, a note or an image in this run (PROFILE-14).
     pub fn naming_off(&self) -> bool {
-        self.connection.naming_off()
+        self.naming_off
     }
 
     /// A question for the title of the float that opened at `opened` runs: to the light model, or

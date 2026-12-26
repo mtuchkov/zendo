@@ -71,6 +71,8 @@ pub enum Out {
     ImageAnswer { path: PathBuf, answer: String },
     /// The agent came up, running with its name told, or went down (ADR 0008).
     Up(bool),
+    /// The agent is ready, and copies a session, or not (ASIDE-6).
+    Forks(bool),
     /// No light model answers: `question`, whose words were `prompt`, was not asked (NAMES-16).
     Unasked { question: Asked, prompt: String },
     /// Words for the status bar after the words that show: the log of the agent failed once
@@ -154,24 +156,9 @@ impl Connection {
         self.link.cannot_fork()
     }
 
-    /// A light model of the names answers (NAMES-15, NAMES-21).
-    pub(in crate::core::agent) fn api_ready(&self) -> bool {
-        self.link.api_ready()
-    }
-
-    /// zendo checks the login of the light model (NAMES-21).
-    pub(in crate::core::agent) fn api_pending(&self) -> bool {
-        self.link.api_pending()
-    }
-
     /// A question to the light model has no answer yet.
     pub(in crate::core::agent) fn asks(&self) -> bool {
         self.link.asks()
-    }
-
-    /// Nothing names a session, a note or an image in this run (PROFILE-14).
-    pub(in crate::core::agent) fn naming_off(&self) -> bool {
-        self.link.naming_off()
     }
 
     /// The light model has the question for the title of the float that opened at `opened`

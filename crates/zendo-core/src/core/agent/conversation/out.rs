@@ -1,7 +1,7 @@
 //! What the conversation tells: the out-messages of the group to the agent group, and the outs of
 //! the chat input to the caller of its message (COMP-3).
 use super::chat_input;
-use crate::core::shared::agent::{self, Pick};
+use crate::core::shared::agent::{self, NameOut, Pick};
 use crate::core::shared::input_out::InputOut;
 use crate::core::shared::state::InputDraft;
 use crate::core::shared::{Outgoing, StepOutput, Ticket};
@@ -106,4 +106,7 @@ pub enum Out {
     },
     DraftsDue,
     Drafts(BTreeMap<usize, InputDraft>),
+    /// What the threads tell about the names of the agent sessions: the question for a name, or
+    /// the sessions that are due for one (NAMES-1, NAMES-2).
+    Names(NameOut),
 }

@@ -33,6 +33,7 @@ pub(in crate::core::agent) mod lay {
 }
 
 use crate::core::shared::At;
+use crate::core::shared::agent::NameMsg;
 use chat_input::{ChatPane, Msg as ChatMsg};
 use hold::Hold;
 use images::ImageNames;
@@ -63,6 +64,8 @@ pub enum Msg {
     /// A message of the chat inputs: the drafts, and the changes, the edits and the chip window of
     /// the input of an agent session.
     Chat(ChatMsg),
+    /// What the agent group asks the threads about the names of the agent sessions (NAMES-1).
+    Names(NameMsg),
 }
 
 impl Conversation {
@@ -97,6 +100,7 @@ impl Conversation {
                 let outs = self.chat.update(msg, at);
                 out.extend(outs.into_iter().filter_map(said::chat_said));
             }
+            Msg::Names(msg) => out.extend(self.threads.names(msg).map(Out::Names)),
         }
     }
 

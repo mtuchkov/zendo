@@ -96,10 +96,10 @@ digraph app_top {
   "board" -> "text" [label="3"];
   "core/agent" -> "core/background_work" [label="11"];
   "core/agent" -> "core/composer" [label="2"];
-  "core/agent" -> "core/connection" [label="12"];
+  "core/agent" -> "core/connection" [label="9"];
   "core/agent" -> "core/conversation" [label="10"];
   "core/agent" -> "core/sessions" [label="5"];
-  "core/agent" -> "core/shared" [label="99"];
+  "core/agent" -> "core/shared" [label="100"];
   "core/agent" -> "core/transcript" [label="2"];
   "core/agent" -> "keys" [label="1"];
   "core/agent_log" -> "core/shared" [label="2"];
@@ -133,7 +133,7 @@ digraph app_top {
   "core/conversation" -> "core/composer" [label="4"];
   "core/conversation" -> "core/hold" [label="4"];
   "core/conversation" -> "core/images" [label="4"];
-  "core/conversation" -> "core/shared" [label="30"];
+  "core/conversation" -> "core/shared" [label="32"];
   "core/conversation" -> "core/transcript" [label="10"];
   "core/docs" -> "core/editing" [label="9"];
   "core/docs" -> "core/find" [label="1"];
@@ -183,7 +183,7 @@ digraph app_top {
   "core/media" -> "core/attention" [label="5"];
   "core/media" -> "core/music" [label="6"];
   "core/media" -> "core/shared" [label="1"];
-  "core/names" -> "core/shared" [label="3"];
+  "core/names" -> "core/shared" [label="1"];
   "core/nav" -> "core/comments" [label="3"];
   "core/nav" -> "core/hover" [label="3"];
   "core/nav" -> "core/occ" [label="3"];
@@ -232,7 +232,7 @@ digraph app_top {
   "core/root" -> "text" [label="104"];
   "core/sessions" -> "core/board_link" [label="4"];
   "core/sessions" -> "core/names" [label="3"];
-  "core/sessions" -> "core/shared" [label="30"];
+  "core/sessions" -> "core/shared" [label="29"];
   "core/sessions" -> "core/side_chats" [label="3"];
   "core/sessions" -> "core/terms_io" [label="2"];
   "core/shared" -> "keys" [label="7"];
@@ -250,7 +250,7 @@ digraph app_top {
   "core/terms_io" -> "keys" [label="3"];
   "core/terms_io" -> "text" [label="1"];
   "core/titles" -> "core/shared" [label="5"];
-  "core/transcript" -> "core/shared" [label="72"];
+  "core/transcript" -> "core/shared" [label="76"];
   "core/transcript" -> "text" [label="51"];
   "core/tree" -> "core/shared" [label="14"];
   "core/tree" -> "keys" [label="3"];
