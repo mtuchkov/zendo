@@ -2,7 +2,8 @@
 //! session answers (FILES-37), and the recap of the worktree diff (FILES-28, FILES-29, FILES-36).
 use super::{App, Commands, Instant, KeyEvent, PathBuf, RECAP_PREFIX, agent, session_key};
 use crate::core::agent as core_agent;
-use crate::core::app::{events, library};
+use crate::core::app::{events, files_apply, library};
+use crate::core::docs;
 use crate::core::shared::session;
 use crate::keys::{Pane, QuestionAct};
 use crate::text::fnv;
@@ -49,8 +50,7 @@ pub(in crate::core) fn file_act(
 /// The popup is open: `y` goes on with the action; any other key drops it.
 pub(in crate::core) fn key_confirm(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     let yes = app.keys.get::<QuestionAct>(&k) == Some(QuestionAct::Yes);
-    let at = app.docs.tree_view().folder;
-    library::confirm(app, cmds, yes, at);
+    files_apply::docs_msg(app, cmds, docs::Msg::Wish(docs::Wish::Confirm(yes)));
 }
 
 /// The text of the popup; it names the key of `yes` from the keymap (KEYMAP-11).

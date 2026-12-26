@@ -4,8 +4,8 @@
 use super::{App, Commands, Focus, Instant, KeyEvent, Path, PathBuf};
 use crate::core::app::shown;
 use crate::core::app::{
-    base_pick, chat, cmd, count, field_keys, files, files_apply, float, info, jumps, library,
-    modes, work, worktree,
+    base_pick, chat, cmd, count, field_keys, files, files_apply, float, info, jumps, modes, work,
+    worktree,
 };
 use crate::core::shared::field_msg::{FieldAt, FieldMsg};
 use crate::core::shared::tree as docs_tree;
@@ -91,27 +91,6 @@ pub(in crate::core) fn recap_ask(app: &App) -> Option<(PathBuf, Option<String>, 
 pub fn load_structure(app: &mut App, cmds: &mut Commands) {
     let root = app.cfg.root.clone();
     tree(app, cmds, docs::Msg::tree_load_structure(root));
-}
-
-/// Scan the repository `root`, with the notes outside it and the worktree of the session; `main`:
-/// the session works in the main checkout (FILES-25, FILES-32, SESSIONS-23). The rows of the Notes
-/// view group the notes by their age today (FILES-69).
-pub(in crate::core) fn scan(
-    app: &mut App,
-    cmds: &mut Commands,
-    root: PathBuf,
-    notes: Option<PathBuf>,
-    worktree: Option<PathBuf>,
-    main: bool,
-) {
-    let scan = docs::Msg::tree_scan(root, notes, worktree, main);
-    tree(app, cmds, scan);
-    library::notes_view(app, cmds);
-}
-
-/// Outside a repository: scan the notes folder `under` of `root` alone.
-pub(in crate::core) fn scan_in(app: &mut App, cmds: &mut Commands, root: PathBuf, under: PathBuf) {
-    tree(app, cmds, docs::Msg::tree_scan_in(root, under));
 }
 
 /// The messages of the other modules of the root: the end of a message, after which the tree makes

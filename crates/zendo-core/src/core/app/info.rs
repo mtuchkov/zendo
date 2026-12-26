@@ -11,25 +11,23 @@ use crate::core::shared::base_window::BaseView;
 use crate::core::shared::note::Facts;
 use crate::core::shared::profile::{Names, Profile, kind_of};
 use crate::core::shared::session;
-use crate::core::{agent, ui};
+use crate::core::{agent, docs, ui};
 use crate::text::code;
 use crate::text::code::CODE_WIDTH;
 use std::path;
 
 /// Fill the file tree. In a repo: the repo. Outside a repo (the home folder): only the notes.
 pub fn scan_tree(app: &mut App, cmds: &mut Commands) {
-    if app.docs.library_view().in_repo {
-        // FILES-25: the notes of the notes repo live outside the repository.
-        let notes = repo_notes_outside(app);
-        // FILES-32: the worktree views show the worktree of the active agent session.
-        let worktree = app.docs.worktree_of(app.state.session);
-        // SESSIONS-23: agent session 0 works in the main checkout.
-        let (root, main) = (app.cfg.root.clone(), app.state.session == 0);
-        super::tree::scan(app, cmds, root, notes, worktree, main);
-    } else {
-        let (root, under) = (app.cfg.root.clone(), app.cfg.notes_dir.clone());
-        super::tree::scan_in(app, cmds, root, under);
-    }
+    // FILES-25: the notes of the notes repo live outside the repository. FILES-32: the worktree
+    // views show the worktree of the active agent session. The docs group decides the scan in a
+    // repository and outside one.
+    let scan = docs::Wish::ScanTree {
+        root: app.cfg.root.clone(),
+        notes: repo_notes_outside(app),
+        under: app.cfg.notes_dir.clone(),
+        session: app.state.session,
+    };
+    super::tree::tree(app, cmds, docs::Msg::Wish(scan));
 }
 
 /// The notes folder in the notes repo, while the notes repo is on and the folder is outside the

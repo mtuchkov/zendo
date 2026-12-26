@@ -130,11 +130,6 @@ pub(in crate::core) fn today(app: &mut App, cmds: &mut Commands) {
     send(app, cmds, docs::Msg::library_today());
 }
 
-/// The rows of the Notes view are made again (FILES-69).
-pub(in crate::core) fn notes_view(app: &mut App, cmds: &mut Commands) {
-    send(app, cmds, docs::Msg::library_notes_view());
-}
-
 /// Ask the runtime for the hashes of the texts that wait for one (BUDGET-1).
 pub(in crate::core) fn ask_hashes(app: &mut App, cmds: &mut Commands) {
     send(app, cmds, docs::Msg::library_ask_hashes());
@@ -256,11 +251,6 @@ pub(in crate::core) fn file_act(
     (works, at): (bool, String),
 ) {
     send(app, cmds, docs::Msg::library_file_act(rel, what, works, at));
-}
-
-/// The answer of the popup before a file action (FILES-37).
-pub(in crate::core) fn confirm(app: &mut App, cmds: &mut Commands, yes: bool, at: String) {
-    send(app, cmds, docs::Msg::library_confirm(yes, at));
 }
 
 /// The worktree `wt` of the worktree view, with its base: the runtime reads its changes for the

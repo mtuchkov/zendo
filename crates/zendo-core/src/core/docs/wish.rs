@@ -88,6 +88,19 @@ pub enum Wish {
     /// The recap of the file `0` is ready: the group names it by the title of its document
     /// (WORK-12).
     RecapReady(String),
+    /// The open tree scans again: in a repository its views, with the notes folder `notes` when it
+    /// is outside the repository, the worktree of agent session `session` and the Notes view;
+    /// outside a repository the notes folder `under` of `root` alone (FILES-25, FILES-32,
+    /// SESSIONS-23).
+    ScanTree {
+        root: PathBuf,
+        notes: Option<PathBuf>,
+        under: PathBuf,
+        session: usize,
+    },
+    /// The popup before a file action in a worktree view got its key, `yes` or not: the action
+    /// goes on in the folder of the tree (FILES-37).
+    Confirm(bool),
     /// The runtime found the file `0` of the tab that the user chose: a file that the last look
     /// found missing is read again (TABS-4).
     TabThere(PathBuf),
@@ -139,27 +152,15 @@ impl Docs {
             Wish::TreeMovedHere { old, target } => self.tree_moved_here(&old, &target, at),
             Wish::TakePlace if self.float_open() => Vec::new(),
             Wish::TakePlace => self.route(Msg::library_take_place(), at),
-            Wish::Fit(fit) => self.fit(fit, at),
-            Wish::TabShown { .. } if self.follows() => Vec::new(),
-            Wish::TabShown {
-                session,
-                path,
-                own_tab,
-            } => self.route(Msg::tab_shown(session, path, own_tab), at),
-            Wish::Ask(ask) => self.asked(ask),
-            Wish::AskChanges { label, old, new } => {
-                let rel = self.library_view().current.map(|p| self.rel_of(p));
-                let rel = rel.unwrap_or_default();
-                self.route(Msg::work_ask_changes(label, rel, old, new), at)
-            }
-            Wish::RecapReady(rel) => {
-                let mut titles = self.titles().into_iter();
-                let title = titles.find(|(path, _)| self.rel_of(path) == rel);
-                let title = title.map_or(rel, |(_, title)| title);
-                vec![Out::Flash(format!("recap ready: {title}"))]
-            }
-            Wish::TabThere(path) if self.is_there(&path) => Vec::new(),
-            Wish::TabThere(_) => self.route(Msg::library_reload(), at),
+            // The acts of the fit, the tabs, the asks of the agent and the tree (`wish_acts`).
+            wish @ (Wish::Fit(_)
+            | Wish::TabShown { .. }
+            | Wish::TabThere(_)
+            | Wish::Ask(_)
+            | Wish::AskChanges { .. }
+            | Wish::RecapReady(_)
+            | Wish::ScanTree { .. }
+            | Wish::Confirm(_)) => self.act(wish, at),
             Wish::LargeRefused(act) => {
                 let why = self.library_view().refused.unwrap_or_default().to_string();
                 let act = act.replace('_', " ");

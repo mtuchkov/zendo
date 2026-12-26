@@ -8013,7 +8013,9 @@ digraph app {
   "core::app::info::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::info::fn" -> "core::app::version::fn" [label="uses"];
   "core::app::info::fn" -> "core::docs::Docs" [label="reads"];
+  "core::app::info::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::info::fn" -> "core::docs::navigation::library::view::View" [label="reads"];
+  "core::app::info::fn" -> "core::docs::wish::Wish" [label="uses"];
   "core::app::info::fn" -> "core::screen::look::Look" [label="reads"];
   "core::app::info::fn" -> "core::screen::look::Shown" [label="reads"];
   "core::app::info::fn" -> "core::screen::side::SidePanels" [label="uses"];
@@ -9278,7 +9280,6 @@ digraph app {
   "core::app::tree::fn" -> "core::app::float::fn" [label="uses"];
   "core::app::tree::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::tree::fn" -> "core::app::jumps::fn" [label="uses"];
-  "core::app::tree::fn" -> "core::app::library::fn" [label="uses"];
   "core::app::tree::fn" -> "core::app::App" [label="reads"];
   "core::app::tree::fn" -> "core::app::App" [label="uses"];
   "core::app::tree::fn" -> "core::app::modes::fn" [label="uses"];
@@ -9575,11 +9576,14 @@ digraph app {
   "core::app::worktree::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::worktree::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::worktree::fn" -> "core::app::events::fn" [label="uses"];
+  "core::app::worktree::fn" -> "core::app::files_apply::fn" [label="uses"];
   "core::app::worktree::fn" -> "core::app::library::fn" [label="uses"];
   "core::app::worktree::fn" -> "core::app::App" [label="reads"];
   "core::app::worktree::fn" -> "core::app::App" [label="uses"];
   "core::app::worktree::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::worktree::fn" -> "core::docs::Docs" [label="reads"];
+  "core::app::worktree::fn" -> "core::docs::msg::Msg" [label="uses"];
+  "core::app::worktree::fn" -> "core::docs::wish::Wish" [label="uses"];
   "core::app::worktree::fn" -> "core::shared::agent::keys::fn" [label="uses"];
   "core::app::worktree::fn" -> "core::shared::agent::Cmd" [label="uses"];
   "core::app::worktree::fn" -> "core::shared::session::State" [label="uses"];
@@ -10564,6 +10568,7 @@ digraph app {
   "core::docs::Docs" -> "core::shared::tab_row::TabsView" [label="uses"];
   "core::docs::Docs" -> "core::shared::tab_row::Whose" [label="uses"];
   "core::docs::Docs" -> "core::shared::theme::Theme" [label="uses"];
+  "core::docs::Docs" -> "core::shared::tree_view::TreeView" [label="reads"];
   "core::docs::Docs" -> "core::shared::tree_view::TreeView" [label="uses"];
   "core::docs::Docs" -> "core::shared::wrap::fn" [label="uses"];
   "core::docs::Docs" -> "core::shared::At" [label="reads"];

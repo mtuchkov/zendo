@@ -162,6 +162,7 @@ mod storage_feed;
 mod tabs_queries;
 mod views;
 mod wish;
+mod wish_acts;
 mod wish_fit;
 mod work_queries;
 mod wrap;

@@ -281,3 +281,40 @@ fn a_tab_whose_file_the_look_missed_reads_again() {
     let outs = wish(&mut d, Wish::TabThere(path));
     assert!(outs.iter().any(load), "{outs:?}");
 }
+
+/// The notes folder of the scan of the tree that the group asks for, if it asks for one.
+fn scan_notes(outs: &[Out]) -> Option<Option<PathBuf>> {
+    use crate::core::docs::Cmd;
+    use crate::core::shared::tree_io::Cmd as TreeCmd;
+    outs.iter().find_map(|o| match o {
+        Out::Do(Cmd::Tree(TreeCmd::ScanTree(scan))) => Some(scan.notes.clone()),
+        _ => None,
+    })
+}
+
+// FILES-25, FILES-32: in a repository the tree scans its views with the notes folder outside it;
+// outside a repository it scans the notes folder alone.
+#[test]
+fn the_tree_scans_the_repository_or_the_notes_folder() {
+    let scan = || Wish::ScanTree {
+        root: "/r".into(),
+        notes: Some("/n".into()),
+        under: "/r/docs/notes".into(),
+        session: 1,
+    };
+    let mut d = group();
+    let outside = wish(&mut d, scan());
+    assert_eq!(scan_notes(&outside), Some(None), "{outside:?}");
+    let seen = Seen {
+        number: 1,
+        repo: true,
+        ..Default::default()
+    };
+    let look = library::Msg::Seen(Box::new(seen));
+    d.update(
+        Msg::Navigation(navigation::Msg::Library(look)),
+        times::now(),
+    );
+    let inside = wish(&mut d, scan());
+    assert_eq!(scan_notes(&inside), Some(Some("/n".into())), "{inside:?}");
+}
