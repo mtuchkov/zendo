@@ -8365,6 +8365,7 @@ digraph app {
   "core::app::msg::Msg" -> "core::screen::pointer::msg::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::screen::rekey::msg::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::screen::status::Msg" [label="has"];
+  "core::app::msg::Msg" -> "core::screen::status::Msg" [label="uses"];
   "core::app::msg::Msg" -> "core::screen::tips::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::shared::file_op::FileOp" [label="has"];
   "core::app::msg::Msg" -> "core::shared::file_op::Refusal" [label="has"];
@@ -13989,8 +13990,6 @@ digraph app {
   "runtime::platform::exit::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::platform::exit::fn" -> "core::app::query::fn" [label="uses"];
   "runtime::platform::exit::fn" -> "core::app::step::fn" [label="uses"];
-  "runtime::platform::exit::fn" -> "core::docs::cmd::Cmd" [label="uses"];
-  "runtime::platform::exit::fn" -> "core::screen::status::Msg" [label="uses"];
   "runtime::platform::exit::fn" -> "core::shared::file_op::FileOp" [label="uses"];
   "runtime::platform::exit::fn" -> "runtime::perform::keys::fn" [label="uses"];
   "runtime::platform::exit::fn" -> "runtime::platform::clock::fn" [label="uses"];

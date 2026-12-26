@@ -2,6 +2,7 @@
 use crate::core::agent::FilesDropped;
 use crate::core::app::{App, At, Cmd, Msg, step};
 use crate::core::docs;
+use crate::core::screen::status;
 use crate::core::shared::agent::ForkTold as Told;
 use crate::core::shared::editor_io;
 use crate::core::shared::session::TermNews;
@@ -40,6 +41,16 @@ fn the_answers_of_the_agent_group_are_a_message_of_the_root() {
         format!("{:?}", Msg::agent(TermNews::Screens(Vec::new()))),
         "Agent(Sessions(Terms(News(Screens([])))))"
     );
+}
+
+// FAIL-6, S76-5: the words that the runtime says, such as what the exit gave up, are a message
+// of the root for the status bar; the runtime names no child of the root for them.
+#[test]
+fn the_words_of_the_runtime_are_a_message_of_the_status_bar() {
+    assert!(matches!(
+        Msg::say("gave up the write of a.md".to_string()),
+        Msg::Status(status::Msg::Say(words)) if words == "gave up the write of a.md"
+    ));
 }
 
 // MSG-6, COMMAND-4: a message and a command hold data only: their enums name no function, no

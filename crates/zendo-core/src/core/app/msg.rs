@@ -171,6 +171,12 @@ impl Msg {
         Msg::Sound(msg.into())
     }
 
+    /// The message of the root for the status bar: the words that the runtime says, such as what
+    /// the exit gave up (FAIL-6, S76-5). The runtime names no child of the root for them.
+    pub fn say(words: String) -> Self {
+        Msg::Status(status::Msg::Say(words))
+    }
+
     /// The message of the root for the code group: the news of the language servers (COMP-5).
     /// The root names only its child, the group (COMP-2).
     pub fn code(msg: impl Into<codenav::Msg>) -> Self {
