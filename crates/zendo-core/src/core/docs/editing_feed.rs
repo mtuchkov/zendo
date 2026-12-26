@@ -32,6 +32,7 @@ impl Docs {
             editing::Out::Tabs { session, out } => tabs_said(session, out),
             editing::Out::Large(out) => backups::large_said(self, out, at),
             editing::Out::TabAt(doc) => vec![Out::TabAt(doc)],
+            editing::Out::TabsGone { session, ticket } => vec![Out::TabsCancel { session, ticket }],
         }
     }
 

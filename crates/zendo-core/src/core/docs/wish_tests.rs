@@ -2,8 +2,10 @@
 //! (ADR 0048, rule 2; COMP-4): a model and a message, and its model and its out-messages.
 use super::Wish;
 use crate::core::app::Mode;
+use crate::core::docs::navigation::{self, library};
 use crate::core::docs::storage::logs;
 use crate::core::docs::{Docs, Msg, Out};
+use crate::core::shared::disk::Seen;
 use crate::core::shared::library_io::Out as LibraryOut;
 use crate::core::shared::{AfterWrite, Place};
 use crate::core::times;
@@ -231,4 +233,51 @@ fn the_place_of_an_open_waits_for_the_float() {
     );
     d.update(Msg::editor_close_float(), times::now());
     assert!(place(&wish(&mut d, Wish::TakePlace)), "the float closed");
+}
+
+/// The document of the active tab of agent session 0.
+fn active(d: &Docs) -> Option<String> {
+    d.active_tab(0).map(|doc| doc.path.clone())
+}
+
+// TABS-3, TABS-4: the document that the note pane shows goes into the active tab; while the screen
+// waits for a look to follow the session that the user chose, it shows the document of the session
+// that the user left, which goes into no tab.
+#[test]
+fn a_tab_takes_the_shown_document_unless_the_screen_follows_a_session() {
+    let shown = || Wish::TabShown {
+        session: 0,
+        path: "docs/a.md".into(),
+        own_tab: false,
+    };
+    let mut d = group();
+    d.update(Msg::library_follow_at_look(), times::now());
+    wish(&mut d, shown());
+    assert_eq!(active(&d), None, "the screen follows a session");
+    let mut d = group();
+    wish(&mut d, shown());
+    assert_eq!(active(&d).as_deref(), Some("docs/a.md"));
+}
+
+// TABS-4: the file of the chosen tab is there: a file that the last look found missing is read
+// again; a file that no look missed asks for nothing.
+#[test]
+fn a_tab_whose_file_the_look_missed_reads_again() {
+    use crate::core::docs::Cmd;
+    let path = PathBuf::from("/r/docs/a.md");
+    let mut d = group();
+    assert!(wish(&mut d, Wish::TabThere(path.clone())).is_empty());
+    let seen = Seen {
+        number: 1,
+        absent: [path.clone()].into(),
+        ..Default::default()
+    };
+    let look = library::Msg::Seen(Box::new(seen));
+    d.update(
+        Msg::Navigation(navigation::Msg::Library(look)),
+        times::now(),
+    );
+    let load = |o: &Out| matches!(o, Out::Do(Cmd::Library(library::Cmd::LoadNotes { .. })));
+    let outs = wish(&mut d, Wish::TabThere(path));
+    assert!(outs.iter().any(load), "{outs:?}");
 }

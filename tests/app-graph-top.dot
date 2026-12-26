@@ -146,7 +146,7 @@ digraph app_top {
   "core/docs" -> "text" [label="3"];
   "core/editing" -> "core/editor" [label="8"];
   "core/editing" -> "core/large" [label="3"];
-  "core/editing" -> "core/shared" [label="43"];
+  "core/editing" -> "core/shared" [label="44"];
   "core/editing" -> "core/tabs" [label="11"];
   "core/editing" -> "core/work" [label="3"];
   "core/editing" -> "text" [label="2"];
@@ -210,7 +210,7 @@ digraph app_top {
   "core/root" -> "core/codex_trust" [label="12"];
   "core/root" -> "core/composer" [label="2"];
   "core/root" -> "core/copies" [label="5"];
-  "core/root" -> "core/docs" [label="181"];
+  "core/root" -> "core/docs" [label="182"];
   "core/root" -> "core/find" [label="9"];
   "core/root" -> "core/help" [label="6"];
   "core/root" -> "core/key_seq" [label="7"];

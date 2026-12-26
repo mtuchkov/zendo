@@ -193,3 +193,27 @@ fn the_colors_of_the_tabs_are_facts_of_the_group() {
     assert_eq!(d.tab_rules(1), [PathBuf::from("/r/.gitignore")]);
     assert!(d.tab_rules(2).is_empty());
 }
+
+// TICKET-7, TABS-13: the tabs of the saved state replace the tabs of each session, and the
+// question of the colors that waits ends with them: the group tells its cancel first.
+#[test]
+fn the_saved_tabs_end_the_question_that_waits() {
+    let mut d = two_tabs();
+    let files = Files {
+        checkout: PathBuf::from("/r"),
+        tabs: vec![("a.md".into(), PathBuf::from("/r/a.md"))],
+        ..Files::default()
+    };
+    send(&mut d, Msg::tabs_follow(1, files));
+    let [(1, ticket)] = d.tabs_waiting()[..] else {
+        panic!("a question waits");
+    };
+    let outs = send(&mut d, Msg::tabs_loaded(Default::default()));
+    assert!(
+        matches!(&outs[..], [Out::TabsCancel { session: 1, ticket: t }] if *t == ticket),
+        "{outs:?}"
+    );
+    assert!(d.tabs_waiting().is_empty());
+    let again = send(&mut d, Msg::tabs_loaded(Default::default()));
+    assert!(again.is_empty(), "nothing waits");
+}

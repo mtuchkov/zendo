@@ -8506,7 +8506,6 @@ digraph app {
   "core::app::new::loaded::fn" -> "core::app::new::Saved" [label="uses"];
   "core::app::new::loaded::fn" -> "core::app::new::fn" [label="uses"];
   "core::app::new::loaded::fn" -> "core::app::note_tabs::fn" [label="uses"];
-  "core::app::new::loaded::fn" -> "core::app::note_tabs::colors::fn" [label="uses"];
   "core::app::new::loaded::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::new::loaded::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::new::loaded::fn" -> "core::docs::msg::Msg" [label="uses"];
@@ -8532,7 +8531,6 @@ digraph app {
   "core::app::note_tabs::fn" -> "core::app::App" [label="uses"];
   "core::app::note_tabs::fn" -> "core::app::note_tabs::TabChange" [label="uses"];
   "core::app::note_tabs::fn" -> "core::app::shown::Shown" [label="reads"];
-  "core::app::note_tabs::fn" -> "core::app::shown::fn" [label="uses"];
   "core::app::note_tabs::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::note_tabs::fn" -> "core::app::target::Pointed" [label="uses"];
   "core::app::note_tabs::fn" -> "core::app::version::fn" [label="uses"];
@@ -8540,6 +8538,7 @@ digraph app {
   "core::app::note_tabs::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::note_tabs::fn" -> "core::docs::navigation::library::view::View" [label="reads"];
   "core::app::note_tabs::fn" -> "core::docs::out::Out" [label="uses"];
+  "core::app::note_tabs::fn" -> "core::docs::wish::Wish" [label="uses"];
   "core::app::note_tabs::fn" -> "core::screen::look::Look" [label="reads"];
   "core::app::note_tabs::fn" -> "core::shared::disk::Source" [label="uses"];
   "core::app::note_tabs::fn" -> "core::shared::place::Place" [label="uses"];
@@ -9098,7 +9097,6 @@ digraph app {
   "core::app::tab::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::note_tabs::colors::fn" -> "core::app::cmd::Cmd" [label="uses"];
-  "core::app::note_tabs::colors::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::app::docs_calls::fn" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::app::files_apply::fn" [label="uses"];
@@ -9107,7 +9105,6 @@ digraph app {
   "core::app::note_tabs::colors::fn" -> "core::app::App" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::app::new::loaded::fn" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::app::note_tabs::fn" [label="uses"];
-  "core::app::note_tabs::colors::fn" -> "core::app::task::Task" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::app::version::fn" [label="uses"];
   "core::app::note_tabs::colors::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::note_tabs::colors::fn" -> "core::docs::msg::Msg" [label="uses"];
@@ -10322,6 +10319,7 @@ digraph app {
   "core::docs::editing::msg::Msg" -> "text::shared::Shared" [label="uses"];
   "core::docs::editing::msg::Out" -> "core::shared::editor_io::Out" [label="has"];
   "core::docs::editing::msg::Out" -> "core::shared::large_read::Out" [label="has"];
+  "core::docs::editing::msg::Out" -> "core::shared::latest::Ticket" [label="has"];
   "core::docs::editing::msg::Out" -> "core::shared::state::LastDoc" [label="has"];
   "core::docs::editing::msg::Out" -> "core::shared::tabs_io::Out" [label="has"];
   "core::docs::editing::msg::Out" -> "core::shared::work_io::Out" [label="has"];

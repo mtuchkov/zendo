@@ -67,6 +67,17 @@ pub enum Wish {
     /// A fit of the rows of the note pane or of the float, from the plan of the screen (DOC-10,
     /// DOC-25).
     Fit(Fit),
+    /// The note pane shows the document `path` of agent session `session`: it goes into the
+    /// active tab, with `own_tab` into a tab of its own; not while the screen follows the session
+    /// that the user left (TABS-3, TABS-4, FILES-51).
+    TabShown {
+        session: usize,
+        path: String,
+        own_tab: bool,
+    },
+    /// The runtime found the file `0` of the tab that the user chose: a file that the last look
+    /// found missing is read again (TABS-4).
+    TabThere(PathBuf),
 }
 
 impl Docs {
@@ -116,6 +127,14 @@ impl Docs {
             Wish::TakePlace if self.float_open() => Vec::new(),
             Wish::TakePlace => self.route(Msg::library_take_place(), at),
             Wish::Fit(fit) => self.fit(fit, at),
+            Wish::TabShown { .. } if self.follows() => Vec::new(),
+            Wish::TabShown {
+                session,
+                path,
+                own_tab,
+            } => self.route(Msg::tab_shown(session, path, own_tab), at),
+            Wish::TabThere(path) if self.is_there(&path) => Vec::new(),
+            Wish::TabThere(_) => self.route(Msg::library_reload(), at),
             Wish::LargeRefused(act) => {
                 let why = self.library_view().refused.unwrap_or_default().to_string();
                 let act = act.replace('_', " ");
