@@ -20,8 +20,20 @@ impl Library {
     }
 
     /// The message changes the model; what the parent does with it comes back. `now` is the time
-    /// of the message of the root: each part takes the form of it that it needs (MSG-3).
+    /// of the message of the root: each part takes the form of it that it needs (MSG-3). A load
+    /// names the open note as the library has it after the message (A6W-91).
     pub fn update(&mut self, msg: Msg, now: At) -> Vec<Out> {
+        let mut outs = self.apply(msg, now);
+        let open = self.open_note();
+        for out in &mut outs {
+            if let Out::Load { open: named, .. } = out {
+                named.clone_from(&open);
+            }
+        }
+        outs
+    }
+
+    fn apply(&mut self, msg: Msg, now: At) -> Vec<Out> {
         match msg {
             Msg::News {
                 news,
@@ -36,7 +48,11 @@ impl Library {
                 waiting,
                 busy,
                 held,
-            } => self.load_came(ticket, notes, (gone, waiting, busy), held),
+            } => {
+                let saw = self.saw(ticket, (&notes, &gone, &busy));
+                let came = self.load_came(ticket, notes, (gone, waiting, busy), held);
+                saw.into_iter().chain(came).collect()
+            }
             Msg::LoadFailed { ticket, error } => self.load_failed(ticket, &error),
             Msg::Seen(seen) => {
                 // An older look tells the backups nothing (TICKET-1).
@@ -127,6 +143,8 @@ impl Library {
                 base,
             }),
             Msg::Reload => Some(self.reload()),
+            Msg::SaveBase { names } => Some(self.save_base(&names)),
+            Msg::GiveNotes => self.notes_due(),
             Msg::ReloadSoon if !self.notes.is_waiting() => Some(self.reload()),
             // The open document again asks for nothing, and shows at its top (DOC-9).
             Msg::Open { path } => {
@@ -301,6 +319,8 @@ impl Library {
             | Msg::Recap { .. }
             | Msg::WorktreeDiff { .. }
             | Msg::Reload
+            | Msg::SaveBase { .. }
+            | Msg::GiveNotes
             | Msg::Open { .. }
             | Msg::MayWrite
             | Msg::WrapOpen { .. }

@@ -125,6 +125,34 @@ impl Library {
         self.current.as_ref().filter(known).cloned()
     }
 
+    /// What the load `ticket` saw, when it is the newest one: a file that it read or found busy is
+    /// there, a file that it names as gone is not, and a file that it could not look at is in
+    /// neither (S76-17, S76-22, S76-28). An older load tells nothing.
+    pub(super) fn saw(
+        &self,
+        ticket: Ticket,
+        (notes, gone, busy): (&[Note], &[PathBuf], &[PathBuf]),
+    ) -> Option<Out> {
+        let there = notes.iter().map(|note| note.path.clone());
+        let there = there.chain(busy.iter().cloned()).collect();
+        (self.waiting_load() == Some(ticket)).then(|| Out::Saw {
+            there,
+            gone: gone.to_vec(),
+        })
+    }
+
+    /// What a save goes on: the note that the library has under the first of `names` that it
+    /// knows, while its load waits (WRITE-13, WRITE-31, S76-27).
+    pub(super) fn save_base(&self, names: &[PathBuf]) -> Out {
+        let known = names
+            .iter()
+            .find_map(|name| self.notes().iter().find(|note| note.path == *name));
+        Out::SaveBase {
+            known: known.cloned(),
+            waiting: self.waiting_load(),
+        }
+    }
+
     /// The whole text of the document `path`, as `body_of`, shared with no copy (BUDGET-1).
     pub fn shared_body_of(&self, path: &Path) -> Option<&text_shared::Shared> {
         self.notes()
@@ -186,9 +214,8 @@ impl Library {
         now: At,
         read: impl FnOnce(Ticket) -> Option<Out>,
     ) -> Vec<Out> {
-        let held = self.peek.on().is_some();
-        let (asked, cancel) = self.peek.update(msg, now.instant);
-        let ended = (held && self.peek.on().is_none()).then_some(Out::PeekEnded);
+        let (asked, cancel, ended) = self.peek.update(msg, now.instant);
+        let ended = ended.then_some(Out::PeekEnded);
         let cancel = cancel.map(|ticket| Out::Cancel(Asked::Peek, ticket));
         asked
             .and_then(read)

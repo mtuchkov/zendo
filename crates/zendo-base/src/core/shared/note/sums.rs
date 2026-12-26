@@ -9,7 +9,7 @@ use chrono::{DateTime, Local, NaiveDate};
 use std::path::{Path, PathBuf};
 
 /// The hash of the text of a note, or why there is none yet.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum TextHash {
     Made(String),
     /// Nobody asked the runtime for the hash yet.

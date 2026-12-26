@@ -5,7 +5,8 @@
 //! followed by the editors and the writes (COMP-3).
 use super::{Cmd, Navigation, Out};
 use crate::core::docs::navigation::library::{Msg, News, Out as LibraryOut};
-use crate::core::shared::{At, Changed};
+use crate::core::shared::note::Note;
+use crate::core::shared::{At, Changed, Ticket};
 use std::mem;
 use std::path::PathBuf;
 
@@ -14,6 +15,23 @@ impl Navigation {
     pub(super) fn library_update(&mut self, msg: Msg, at: At) -> Vec<Out> {
         let outs = self.library.update(msg, at);
         self.library_told(outs, at)
+    }
+
+    /// What a save of the document whose names since the last write are `names` goes on, as the
+    /// library tells it: the note that it knows under one of them, and its load that waits
+    /// (WRITE-13, WRITE-31, S76-27). The library tells nothing else on it.
+    pub(super) fn save_base(
+        &mut self,
+        names: Vec<PathBuf>,
+        at: At,
+    ) -> (Option<Note>, Option<Ticket>) {
+        let outs = self.library.update(Msg::SaveBase { names }, at);
+        outs.into_iter()
+            .find_map(|out| match out {
+                LibraryOut::SaveBase { known, waiting } => Some((known, waiting)),
+                _ => None,
+            })
+            .unwrap_or_default()
     }
 
     /// What the library told on a message or a news: it goes on.
@@ -138,12 +156,10 @@ impl Navigation {
         self.said(effect).into_iter().chain(followed).collect()
     }
 
-    /// What the library said goes on; a load goes on with the open note, which keeps its mode
-    /// while it is open: the load reads it whatever its size, so that it does not leave the
-    /// library when it grows past the budget (A6W-91). The open note is the one of the library
-    /// when the group builds the load, before the docs group gives the editors the load that came
-    /// with it. The docs group adds the files of the failed writes. A command of the library goes
-    /// up as a command of the group.
+    /// What the library said goes on; a load goes on with the open note that the library names,
+    /// which keeps its mode while it is open: the load reads it whatever its size, so that it does
+    /// not leave the library when it grows past the budget (A6W-91). The docs group adds the files
+    /// of the failed writes. A command of the library goes up as a command of the group.
     pub(super) fn said(&self, out: LibraryOut) -> Vec<Out> {
         match out {
             LibraryOut::Load {
@@ -151,18 +167,25 @@ impl Navigation {
                 replaces,
                 dir,
                 extra,
+                open,
             } => vec![Out::Load {
                 ticket,
                 replaces,
                 dir,
                 extra,
-                open: self.library.open_note(),
+                open,
             }],
             LibraryOut::Cancel(asked, ticket) => vec![Out::Cancel(asked, ticket)],
+            LibraryOut::Saw { there, gone } => vec![Out::Saw { there, gone }],
             LibraryOut::Do(cmd) => vec![Out::Do(Cmd::Library(cmd))],
             // The group gives them to the backups, and a large document that shows to its view,
             // before it asks this (`library_told`).
-            LibraryOut::Backups(_) | LibraryOut::Large { .. } => Vec::new(),
+            // The base of a save goes on with the save (`save_base`), the notes to the tree
+            // (`give_tree`).
+            LibraryOut::Backups(_)
+            | LibraryOut::Large { .. }
+            | LibraryOut::SaveBase { .. }
+            | LibraryOut::Notes { .. } => Vec::new(),
             out @ (LibraryOut::Flash(_)
             | LibraryOut::Deleted(_)
             | LibraryOut::Moved { .. }

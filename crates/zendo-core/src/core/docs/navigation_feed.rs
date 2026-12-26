@@ -72,24 +72,20 @@ impl Docs {
                 self.storage_update(save, at)
             }
             Said::BaseMoved => self.editing_update(editing::Msg::work_base_moved(), at),
+            Said::Saw { there, gone } => {
+                drop(self.storage_update(storage::Msg::Saw { there, gone }, at));
+                Vec::new()
+            }
             out => to_root(out),
         }
     }
 
     /// What the runtime tells the library goes to the navigation group, with the files whose write
     /// waits and the document of the note pane that write mode holds (TOOLS-16). The newest load
-    /// first tells the storage group whether the files of failed writes are there (S76-22); the
-    /// blocks of an open go to the editor when the group tells that its document shows (DOC-9).
+    /// tells the storage group whether the files of failed writes are there, first of what the
+    /// library tells (S76-22); the blocks of an open go to the editor when the group tells that
+    /// its document shows (DOC-9).
     pub(super) fn library_news(&mut self, mut news: LibraryNews, at: At) -> Vec<Out> {
-        if let LibraryNews::Loaded {
-            ticket,
-            notes,
-            gone,
-            busy,
-        } = &news
-        {
-            loads::seen_failed(self, *ticket, (notes, gone, busy), at);
-        }
         let waiting = self.storage.waiting_paths();
         let held = self
             .writes_in(Pass::Screen)
@@ -184,6 +180,7 @@ fn to_root(out: navigation::Out) -> Vec<Out> {
         | Said::Rebased { .. }
         | Said::Renamed { .. }
         | Said::BaseMoved
-        | Said::SaveOn { .. } => Vec::new(),
+        | Said::SaveOn { .. }
+        | Said::Saw { .. } => Vec::new(),
     }
 }

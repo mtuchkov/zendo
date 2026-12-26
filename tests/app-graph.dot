@@ -10396,7 +10396,6 @@ digraph app {
   "core::docs::loads::fn" -> "core::docs::storage::msg::Msg" [label="uses"];
   "core::docs::loads::fn" -> "core::shared::latest::Ticket" [label="uses"];
   "core::docs::loads::fn" -> "core::shared::library_io::Asked" [label="uses"];
-  "core::docs::loads::fn" -> "core::shared::note::Note" [label="uses"];
   "core::docs::loads::fn" -> "core::shared::writes_io::News" [label="uses"];
   "core::docs::loads::fn" -> "core::shared::At" [label="uses"];
   "core::docs::Docs" -> "core::docs::backups::fn" [label="uses"];
@@ -10964,6 +10963,7 @@ digraph app {
   "core::docs::navigation::Navigation" -> "core::shared::library_io::News" [label="uses"];
   "core::docs::navigation::Navigation" -> "core::shared::library_io::Out" [label="uses"];
   "core::docs::navigation::Navigation" -> "core::shared::note::sums::Facts" [label="uses"];
+  "core::docs::navigation::Navigation" -> "core::shared::note::Note" [label="uses"];
   "core::docs::navigation::Navigation" -> "core::shared::tree_io::Out" [label="uses"];
   "core::docs::navigation::Navigation" -> "core::shared::tree_view::TreeView" [label="uses"];
   "core::docs::navigation::Navigation" -> "core::shared::At" [label="reads"];
@@ -11743,6 +11743,7 @@ digraph app {
   "core::shared::library_io::Out" -> "core::shared::latest::Ticket" [label="has"];
   "core::shared::library_io::Out" -> "core::shared::library_io::Cmd" [label="has"];
   "core::shared::library_io::Out" -> "core::shared::library_io::Asked" [label="has"];
+  "core::shared::library_io::Out" -> "core::shared::note::Note" [label="has"];
   "core::shared::library_io::Out" -> "core::shared::other::Other" [label="has"];
   "core::shared::library_io::Out" -> "core::shared::place::Place" [label="has"];
   "core::shared::library_io::Out" -> "text::field::Typed" [label="has"];

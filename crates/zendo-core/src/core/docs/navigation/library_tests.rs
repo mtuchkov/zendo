@@ -688,19 +688,25 @@ fn a_structure_that_does_not_parse_leaves_its_reason() {
 }
 
 // FILES-69, TICKET-1: the library marks the files that changed, as the newest answer told, and
-// counts the changes of its notes, so that the docs group gives them to the tree.
+// tells its notes for the tree when they changed.
 #[test]
 fn the_library_gives_the_marks_and_the_notes_view() {
     let (root, mut f) = repo("marks");
     let (ticket, _) = f.mark_ticket();
     f.mark_changed(ticket, [PathBuf::from("docs/a.md")].into());
     assert!(f.marked().contains(Path::new("docs/a.md")));
-    let rev = f.notes_rev();
-    assert!(rev > 0, "the first load changed the notes");
-    f.update(library::Msg::NotesView, times::now());
-    assert_eq!(
-        f.notes_rev(),
-        rev + 1,
+    let mut notes = |msg| {
+        f.update(msg, times::now())
+            .iter()
+            .any(|out| matches!(out, Out::Notes { .. }))
+    };
+    assert!(
+        notes(library::Msg::GiveNotes),
+        "the first load changed the notes"
+    );
+    assert!(!notes(library::Msg::NotesView), "the view asks no notes");
+    assert!(
+        notes(library::Msg::GiveNotes),
         "the Notes view lists them again, for the day of today"
     );
     fake_disk::remove_dir_all(&root);
@@ -1209,7 +1215,10 @@ fn a_load_that_waits_takes_the_next_one() {
         times::now(),
     );
     assert!(
-        matches!(&effects[..], [Out::Loaded, Out::Load { .. }]),
+        matches!(
+            &effects[..],
+            [Out::Saw { .. }, Out::Loaded, Out::Load { .. }]
+        ),
         "{effects:?}"
     );
     assert!(
@@ -2216,5 +2225,134 @@ fn a_held_key_asks_for_the_other_version_of_a_path_with_dots() {
         doc: "code.rs".into(),
     };
     assert_eq!(source, Some(main));
+    fake_disk::remove_dir_all(&root);
+}
+
+// A6W-91, S76-22, COMP-8: a load that the library asks names the open note, when the notes have
+// it, so the parent asks for its text with no read of the library; with no open document it names
+// none.
+#[test]
+fn a_load_names_the_open_note() {
+    let (root, mut f) = repo("load-open");
+    let note = root.join("docs/a.md");
+    open_now(&mut f, note.clone());
+    let outs = f.update(library::Msg::Reload, times::now());
+    assert!(
+        matches!(&outs[..], [Out::Load { open: Some(p), .. }] if *p == note),
+        "{outs:?}"
+    );
+    f.current = None;
+    let outs = f.update(library::Msg::Reload, times::now());
+    assert!(
+        matches!(&outs[..], [Out::Load { open: None, .. }]),
+        "{outs:?}"
+    );
+    fake_disk::remove_dir_all(&root);
+}
+
+// WRITE-13, WRITE-31, S76-27, COMP-8: the library tells what a save goes on: the note that it has
+// under the first of the names that it knows, and the load that waits, so the parent asks for the
+// write with no read of the library.
+#[test]
+fn a_save_goes_on_the_text_that_the_library_has() {
+    let (root, mut f) = repo("save-base");
+    let (gone, note) = (root.join("docs/gone.md"), root.join("docs/a.md"));
+    let save = library::Msg::SaveBase {
+        names: vec![gone, note.clone()],
+    };
+    let outs = f.update(save, times::now());
+    assert!(
+        matches!(&outs[..], [Out::SaveBase { known: Some(k), waiting: None }]
+            if k.path == note && k.body() == "# A\n\nfirst\n"),
+        "{outs:?}"
+    );
+    let save = library::Msg::SaveBase {
+        names: vec![root.join("docs/gone.md")],
+    };
+    let outs = f.update(save, times::now());
+    assert!(
+        matches!(
+            &outs[..],
+            [Out::SaveBase {
+                known: None,
+                waiting: None
+            }]
+        ),
+        "a name that the library does not know: {outs:?}"
+    );
+    fake_disk::remove_dir_all(&root);
+}
+
+// S76-17, S76-22, S76-28, COMP-8: the newest load tells the files that it saw, read or busy, and
+// the files that it names as gone, for the marks of the failed writes; an older load tells
+// nothing, so the parent asks no read of the library.
+#[test]
+fn the_newest_load_tells_the_files_that_it_saw() {
+    let (root, mut f) = repo("load-saw");
+    let reload = |f: &mut Library| match f.update(library::Msg::Reload, times::now()).pop() {
+        Some(Out::Load { ticket, .. }) => ticket,
+        out => panic!("a load: {out:?}"),
+    };
+    let (older, newest) = (reload(&mut f), reload(&mut f));
+    let note = root.join("docs/a.md");
+    let (busy, gone) = (root.join("docs/busy.md"), root.join("docs/gone.md"));
+    let notes: Vec<Note> = f
+        .notes()
+        .iter()
+        .filter(|n| n.path == note)
+        .cloned()
+        .collect();
+    let loaded = |ticket| library::Msg::Loaded {
+        ticket,
+        notes: notes.clone(),
+        gone: vec![gone.clone()],
+        waiting: Vec::new(),
+        busy: vec![busy.clone()],
+        held: None,
+    };
+    let saw = |outs: Vec<Out>| {
+        outs.into_iter().find_map(|o| match o {
+            Out::Saw { there, gone } => Some((there, gone)),
+            _ => None,
+        })
+    };
+    assert_eq!(
+        saw(f.update(loaded(older), times::now())),
+        None,
+        "an older load"
+    );
+    let told = saw(f.update(loaded(newest), times::now()));
+    assert_eq!(
+        told,
+        Some((vec![note.clone(), busy.clone()], vec![gone.clone()]))
+    );
+    fake_disk::remove_dir_all(&root);
+}
+
+// FILES-58, FILES-69, COMP-8: the library tells the tree the notes of the notes folder, with the
+// day of today, when they or the day changed since it told them last, so the parent keeps no count
+// of the changes of the library.
+#[test]
+fn the_library_gives_the_notes_when_they_changed() {
+    let (root, mut f) = repo("give-notes");
+    let notes = |f: &mut Library| {
+        let outs = f.update(library::Msg::GiveNotes, times::now());
+        outs.into_iter().find_map(|out| match out {
+            Out::Notes { notes, today } => Some((notes, today)),
+            _ => None,
+        })
+    };
+    let (first, today) = notes(&mut f).expect("the first load changed the notes");
+    assert!(
+        first.iter().any(|(rel, ..)| rel == Path::new("docs/a.md")),
+        "{first:?}"
+    );
+    assert_eq!(today, f.today());
+    assert_eq!(notes(&mut f), None, "nothing changed");
+    f.update(library::Msg::NotesView, times::now());
+    assert!(
+        notes(&mut f).is_some(),
+        "the Notes view lists them again, for the day of today"
+    );
     fake_disk::remove_dir_all(&root);
 }

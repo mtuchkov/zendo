@@ -9,7 +9,7 @@ use zendo_test_support::testing;
 fn the_read_that_a_hold_or_its_end_makes_old_is_cancelled() {
     let mut peek = Peek::default();
     let at = testing::now();
-    let (Some(main), None) = peek.update(
+    let (Some(main), None, false) = peek.update(
         Msg::Hold {
             other: Other::Main,
             doc: true,
@@ -18,7 +18,7 @@ fn the_read_that_a_hold_or_its_end_makes_old_is_cancelled() {
     ) else {
         panic!("a read starts")
     };
-    let (Some(disk), replaced) = peek.update(
+    let (Some(disk), replaced, false) = peek.update(
         Msg::Hold {
             other: Other::Disk,
             doc: true,
@@ -30,10 +30,14 @@ fn the_read_that_a_hold_or_its_end_makes_old_is_cancelled() {
     assert_eq!(replaced, Some(main), "the read of main is old");
     assert_eq!(
         peek.update(Msg::End, at),
-        (None, Some(disk)),
+        (None, Some(disk), true),
         "the key went up: the read of the disk is old"
     );
-    assert_eq!(peek.update(Msg::End, at), (None, None), "no read waits");
+    assert_eq!(
+        peek.update(Msg::End, at),
+        (None, None, false),
+        "no read waits"
+    );
 }
 
 // FILES-46: the held key counts as up when no auto-repeat came for a while, the first wait longer
@@ -165,4 +169,22 @@ fn the_view_gives_the_version_of_the_held_key_and_its_end() {
     );
     peek.update(Msg::End, at);
     assert_eq!(peek.view(), PeekView::default(), "the key is up");
+}
+
+// FILES-45, FILES-46, COMP-8: the held key tells when its hold ends, so the library tells the end
+// with no read of the key: an end of a hold, also by a tick, tells it once; a new hold does not.
+#[test]
+fn the_end_of_a_hold_tells_itself() {
+    let mut peek = Peek::default();
+    let at = testing::now();
+    let hold = |other| Msg::Hold { other, doc: false };
+    assert!(!peek.update(hold(Other::Main), at).2, "a hold starts");
+    assert!(!peek.update(hold(Other::Disk), at).2, "another version");
+    assert!(peek.update(Msg::End, at).2, "the key went up");
+    assert!(!peek.update(Msg::End, at).2, "no key is held");
+    peek.update(hold(Other::Main), at);
+    assert!(
+        peek.update(Msg::Tick, at + FIRST_REPEAT * 2).2,
+        "no repeat came"
+    );
 }
