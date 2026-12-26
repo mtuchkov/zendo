@@ -72,7 +72,8 @@ fn names(tokens: TokenStream) -> Vec<String> {
 }
 
 /// The place after the metavariable that starts at `at` of `list` when it can write a fragment of
-/// `kinds`: `$x` that `bound` binds as one of them, or a repetition that holds one.
+/// `kinds`: `$x` that `bound` binds as one of them, or a repetition that holds one. A name that
+/// `bound` does not bind (but `$crate`) can be any fragment.
 pub(super) fn carrying(
     list: &[TokenTree],
     at: usize,
@@ -81,9 +82,9 @@ pub(super) fn carrying(
 ) -> Option<usize> {
     let end = metavariable_end(list, at)?;
     let of_kind = |name: String| {
-        bound
-            .iter()
-            .any(|(n, kind)| *n == name && kinds.contains(&kind.as_str()))
+        let mut kinds_of = bound.iter().filter(|(n, _)| *n == name).peekable();
+        let unbound = kinds_of.peek().is_none() && name != "crate";
+        unbound || kinds_of.any(|(_, kind)| kinds.contains(&kind.as_str()))
     };
     let carries = match &list[at + 1] {
         TokenTree::Ident(name) => of_kind(unraw(name)),
@@ -111,6 +112,50 @@ pub(super) fn metavariable_end(list: &[TokenTree], at: usize) -> Option<usize> {
         }
         _ => None,
     }
+}
+
+/// A repetition `$( … ) sep op` of a transcriber: its tokens, its separator and its operator (`*`,
+/// `+` or `?`).
+pub(super) struct Repetition {
+    pub(super) tokens: Vec<TokenTree>,
+    pub(super) separator: Option<TokenTree>,
+    pub(super) op: char,
+}
+
+/// The repetition that starts at `at` of `list`.
+pub(super) fn repetition(list: &[TokenTree], at: usize) -> Option<Repetition> {
+    let end = metavariable_end(list, at)?;
+    let TokenTree::Group(group) = &list[at + 1] else {
+        return None;
+    };
+    let TokenTree::Punct(op) = &list[end - 1] else {
+        return None;
+    };
+    Some(Repetition {
+        tokens: group.stream().into_iter().collect(),
+        separator: (end - at == 4).then(|| list[at + 2].clone()),
+        op: op.as_char(),
+    })
+}
+
+/// The line of each `macro_rules!` of `tokens`, also in a group: inside a rule, a macro that the
+/// rule defines binds metavariables that the matcher of the rule does not.
+pub(super) fn nested_rules(tokens: TokenStream, each: &mut impl FnMut(usize)) {
+    let list: Vec<TokenTree> = tokens.into_iter().collect();
+    for (at, tree) in list.iter().enumerate() {
+        match tree {
+            TokenTree::Ident(word) if unraw(word) == "macro_rules" && is_bang(&list, at + 1) => {
+                each(word.span().start().line);
+            }
+            TokenTree::Group(group) => nested_rules(group.stream(), each),
+            _ => {}
+        }
+    }
+}
+
+/// Whether the token at `at` of `list` is a delimited group: `( … )`, `[ … ]` or `{ … }`.
+pub(super) fn group(list: &[TokenTree], at: usize) -> bool {
+    matches!(list.get(at), Some(TokenTree::Group(g)) if g.delimiter() != Delimiter::None)
 }
 
 /// Whether `tree` is a punctuation of `marks`.

@@ -1,15 +1,31 @@
 //! The code that base and the core would take from outside their `src` (CORE-1, ADR 0049): the
 //! checks of the source, as the check of the doc tests, read only the Rust files of `src`. So no
-//! file of either crate pastes the tokens of a file with `include!`: also renamed in a `use`, as a
-//! raw identifier, written in a `macro_rules!` or named by a metavariable of a macro. No `#[path]`
-//! names a file outside the `src` of its crate or a file that is not `.rs`. `include_str!` and
-//! `include_bytes!` stay: they carry data, no tokens.
+//! file of either crate pastes the tokens of a file with `include!`: also as a raw identifier or
+//! renamed in a `use`. No `macro_rules!` holds `include`, and no macro call passes it, so no rule
+//! gets it; and the structure of each rule denies the ways to write a `!` after a name that it
+//! gets. No `#[path]` names a file outside the `src` of its crate or a file that is not `.rs`.
+//! `include_str!` and `include_bytes!` stay: they carry data, no tokens.
 
-use super::macro_tokens::{carrying, each_rule, fragments, is_bang, is_macro_rules};
-use super::macro_tokens::{metavariable_end, unraw};
+use super::macro_tokens::{carrying, each_rule, fragments, group, is_bang, is_macro_rules};
+use super::macro_tokens::{metavariable_end, nested_rules, repetition, unraw};
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+
+/// The form of a `!` after a metavariable or a repetition of a rule, which can call `include!`.
+const BANG_AFTER: &str = "a `!` after a metavariable or a repetition";
+/// The form of `include` in the arguments of a macro call, which can pass it to a rule.
+const IN_CALL: &str = "`include` in the arguments of a macro";
+/// The form of `$i $b (…)` with `$b:tt`, which a call can make `include ! (…)`.
+const ARGUMENTS: &str = "a metavariable, a `tt` that can be `!`, then arguments";
+/// The form of a repetition `$( … )!*`, whose separator is `!`.
+const SEPARATOR: &str = "a `!` as the separator of a repetition";
+/// The form of a repetition `$(! … )*`, which starts with `!`.
+const STARTS: &str = "a `!` that starts a repetition";
+/// The form of a macro that a rule defines.
+const NESTED: &str = "a `macro_rules!` inside a rule";
+/// The words before which a `!` is a negation, not the `!` of a macro call.
+const KEYWORDS: [&str; 6] = ["if", "while", "return", "match", "in", "break"];
 
 /// A form of the tokens of a file that can take code from outside `src`.
 enum Taken {
@@ -19,9 +35,10 @@ enum Taken {
     UseInclude,
     /// `include` in a `macro_rules!`, in any place: a call can pass the `!` after it.
     InMacro,
-    /// A macro named by a metavariable, `$i!` of any fragment or `$i $b` with `$b:tt`, which a
-    /// call can make `include!`.
-    ByMetavariable,
+    /// `include` in the arguments of a macro call, which can pass it to a rule.
+    InCall,
+    /// A form of the structure of a rule that can write `include!` from what the rule gets.
+    Shape(&'static str),
     /// The path of an attribute `path = "…"`.
     Path(String),
 }
@@ -41,7 +58,8 @@ fn outside_src(src: &Path, file: &Path, text: &str) -> Vec<(usize, String)> {
             Taken::Include => "`include!`".to_string(),
             Taken::UseInclude => "`include` in a `use`".to_string(),
             Taken::InMacro => "`include` in a `macro_rules!`".to_string(),
-            Taken::ByMetavariable => "a macro named by a metavariable".to_string(),
+            Taken::InCall => IN_CALL.to_string(),
+            Taken::Shape(form) => form.to_string(),
             Taken::Path(path) if !inside(src, &folder.join(&path)) => {
                 format!("`#[path = {path:?}]`")
             }
@@ -62,11 +80,6 @@ fn outside_src(src: &Path, file: &Path, text: &str) -> Vec<(usize, String)> {
 fn in_tokens(tokens: TokenStream, each: &mut impl FnMut(usize, Taken)) {
     let list: Vec<TokenTree> = tokens.into_iter().collect();
     for (at, tree) in list.iter().enumerate() {
-        if let Some(end) = metavariable_end(&list, at)
-            && is_bang(&list, end)
-        {
-            each(tree.span().start().line, Taken::ByMetavariable);
-        }
         match (tree, list.get(at + 1), list.get(at + 2)) {
             (TokenTree::Ident(word), Some(TokenTree::Punct(bang)), _)
                 if unraw(word) == "include" && bang.as_char() == '!' =>
@@ -76,6 +89,13 @@ fn in_tokens(tokens: TokenStream, each: &mut impl FnMut(usize, Taken)) {
             (TokenTree::Ident(word), _, _) if unraw(word) == "use" => {
                 let tree = list[at + 1..].iter().take_while(|t| !is_semicolon(t));
                 tree.for_each(|t| includes(t, &mut |line| each(line, Taken::UseInclude)));
+            }
+            (
+                TokenTree::Ident(word),
+                Some(TokenTree::Punct(bang)),
+                Some(args @ TokenTree::Group(_)),
+            ) if bang.as_char() == '!' && !KEYWORDS.contains(&unraw(word).as_str()) => {
+                includes(args, &mut |line| each(line, Taken::InCall));
             }
             (TokenTree::Punct(hash), Some(TokenTree::Group(group)), _)
                 if hash.as_char() == '#' && group.delimiter() == Delimiter::Bracket =>
@@ -107,33 +127,52 @@ fn in_tokens(tokens: TokenStream, each: &mut impl FnMut(usize, Taken)) {
     }
 }
 
-/// Each `include` of the body `body` of a `macro_rules!`, in any place, and each `$i $b` of a
-/// transcriber where the matcher binds `$b` as a `tt`, which can be the `!` of a call; `$i` of an
-/// `expr` names no macro.
+/// Each `include` of the body `body` of a `macro_rules!`, in any place, and the forms of the
+/// structure of each rule (`shape`), with each `macro_rules!` inside a rule.
 fn in_macro(body: TokenStream, each: &mut impl FnMut(usize, Taken)) {
     let trees = body.clone().into_iter();
     trees.for_each(|t| includes(&t, &mut |line| each(line, Taken::InMacro)));
     each_rule(body, |matcher, transcriber| {
-        named_by_tt(transcriber, &fragments(matcher), each);
+        nested_rules(transcriber.clone(), &mut |line| {
+            each(line, Taken::Shape(NESTED))
+        });
+        shape(transcriber, &fragments(matcher), each);
     });
 }
 
-/// Each metavariable of `transcriber` that can name a macro (an `ident`, a `tt`, a `path`, or a
-/// repetition of one) followed by a `tt` of `bound`, also in a group.
-fn named_by_tt(
+/// The forms of `transcriber`, also in a group, that can write a `!` after a name that the rule
+/// gets: a `!` after a metavariable or a repetition of any fragment, as the separator of a
+/// repetition or at its start; and `$i $b` with `$b:tt` before arguments, a group, a `tt` or a
+/// repetition, where `$i` can name a macro (an `ident`, a `tt` or a `path`). An `expr` after the
+/// `!` is no arguments (rustc wants `(`, `[` or `{`), so `$a $o $b` of expressions passes.
+fn shape(
     transcriber: TokenStream,
     bound: &[(String, String)],
     each: &mut impl FnMut(usize, Taken),
 ) {
     let list: Vec<TokenTree> = transcriber.into_iter().collect();
+    let tt = |at: usize| carrying(&list, at, bound, &["tt"]);
     for (at, tree) in list.iter().enumerate() {
-        if let Some(end) = carrying(&list, at, bound, &["ident", "tt", "path"])
-            && carrying(&list, end, bound, &["tt"]).is_some()
-        {
-            each(tree.span().start().line, Taken::ByMetavariable);
+        let line = tree.span().start().line;
+        if metavariable_end(&list, at).is_some_and(|end| is_bang(&list, end)) {
+            each(line, Taken::Shape(BANG_AFTER));
         }
-        if let TokenTree::Group(group) = tree {
-            named_by_tt(group.stream(), bound, each);
+        if let Some(rep) = repetition(&list, at) {
+            let bang = |t: &TokenTree| matches!(t, TokenTree::Punct(p) if p.as_char() == '!');
+            if rep.separator.as_ref().is_some_and(bang) {
+                each(line, Taken::Shape(SEPARATOR));
+            }
+            if is_bang(&rep.tokens, 0) {
+                each(line, Taken::Shape(STARTS));
+            }
+        }
+        if let Some(next) = carrying(&list, at, bound, &["ident", "tt", "path"]).and_then(tt)
+            && (group(&list, next) || tt(next).is_some() || repetition(&list, next).is_some())
+        {
+            each(line, Taken::Shape(ARGUMENTS));
+        }
+        if let TokenTree::Group(inner) = tree {
+            shape(inner.stream(), bound, each);
         }
     }
 }
@@ -224,14 +263,12 @@ fn base_and_the_core_take_no_code_from_outside_src() {
 
 // CORE-1, ADR 0049: each `include!`, also by a path, and each `#[path]` out of `src`, also through
 // `..`, in a `cfg_attr`, in a module or absolute, is found; so are (the plants E, F and G of the
-// critic of R1) `include` in a `use`, which can rename it, a macro named by a metavariable, which
-// a call can name `include`, and a `#[path]` to a file that is not `.rs`, which no check reads;
-// and (the plants h1 to h4 of the critic of the fixes) each of them with a raw identifier
-// (`r#include`, `r#path`), `include` in any place of a `macro_rules!` (`include $b` with `h3!(!)`),
-// and `$i $b` with `$b:tt`, which a call can make `include !`. A callback `$cb!(1)` is found too,
-// on purpose: a call could name it `include`. `include_str!`, `include_bytes!`, a `#[path]` to a
-// `.rs` file in `src`, `include` as a name outside a macro, `$a $o $b` of `expr` fragments, and
-// `include!` in a string or a comment are not.
+// critic of R1) `include` in a `use`, which can rename it, a `!` after a metavariable, and
+// `include` in the arguments of a call, which together name `include`, and a `#[path]` to a file
+// that is not `.rs`, which no check reads; and (the plants h1, h2 and h4 of the critic of the
+// fixes) each of them with a raw identifier (`r#include`, `r#path`). `include_str!`,
+// `include_bytes!`, a `#[path]` to a `.rs` file in `src`, `include` as a name outside a macro and
+// its calls, and `include!` in a string or a comment are not.
 #[test]
 fn an_include_or_a_path_out_of_src_is_found() {
     let text = "\
@@ -271,13 +308,6 @@ r#include!(\"../../x.rs\");
 use core::r#include as inc2;
 #[r#path = \"h4.txt\"]
 pub mod h4;
-macro_rules! h3 { ($b:tt) => { include $b (\"../../x.rs\"); } }
-h3!(!);
-macro_rules! h5 { ($i:ident, $b:tt) => { $i $b (\"x.rs\") } }
-h5!(include, !);
-macro_rules! cb { ($cb:ident) => { $cb!(1) } }
-macro_rules! op { ($a:expr, $o:tt, $b:expr) => { $a $o $b } }
-macro_rules! first { ($a:expr) => { $a[0] } }
 ";
     let src = Path::new("crates/zendo-base/src");
     let found = outside_src(src, &src.join("keys/act.rs"), text);
@@ -288,16 +318,57 @@ macro_rules! first { ($a:expr) => { $a[0] } }
         (6, "`#[path = \"/abs/x.rs\"]`"),
         (9, "`#[path = \"../keys/../../x.rs\"]`"),
         (22, "`include` in a `use`"),
-        (24, "a macro named by a metavariable"),
+        (24, BANG_AFTER),
+        (25, IN_CALL),
         (26, "`#[path = \"x.txt\"]`, not a `.rs` file"),
         (28, "`include` in a `use`"),
-        (29, "a macro named by a metavariable"),
+        (29, BANG_AFTER),
         (33, "`include!`"),
         (34, "`include` in a `use`"),
         (35, "`#[path = \"h4.txt\"]`, not a `.rs` file"),
-        (37, "`include` in a `macro_rules!`"),
-        (39, "a macro named by a metavariable"),
-        (41, "a macro named by a metavariable"),
+    ];
+    assert_eq!(found, want.map(|(line, form)| (line, form.to_string())));
+}
+
+// CORE-1, ADR 0049 (the plant h3 of the critic of the fixes, P2 to P4 of the second critic): no
+// rule gets `include` and no rule can write a `!` after a name that it gets. `include` in any place
+// of a `macro_rules!` is found, and in the arguments of a macro call, also as a field
+// (`m.include`). By the structure of a rule: a `!` after a metavariable or a repetition (a callback
+// `$cb!(1)` too), as the separator of a repetition or at its start, a `macro_rules!` inside a rule,
+// and `$i $b` with `$b:tt` before arguments, which a call needs after its `!`. `struct $n $f`,
+// `$a $o $b` of `expr` fragments (rustc wants `(`, `[` or `{` after a `!`) and `$a[0]` are not.
+#[test]
+fn a_rule_that_can_get_or_write_include_is_found() {
+    let text = "\
+macro_rules! h3 { ($b:tt) => { include $b (\"../../x.rs\"); } }
+h3!(!);
+macro_rules! h5 { ($i:ident, $b:tt) => { $i $b (\"x.rs\") } }
+h5!(include, !);
+macro_rules! cb { ($cb:ident) => { $cb!(1) } }
+macro_rules! op { ($a:expr, $o:tt, $b:expr) => { $a $o $b } }
+macro_rules! first { ($a:expr) => { $a[0] } }
+macro_rules! p2 { ($i:ident $($a:literal)*) => { $i $(! ($a))* ; } }
+p2!(include \"../x.rs\");
+macro_rules! p3 { ($($i:tt)*) => { $($i)!* ; } }
+p3!(include (\"../x.rs\"));
+macro_rules! o4 { ($n:ident) => { macro_rules! $n { ($i:ident, $b:tt) => { $i $b (\"x\"); } } } }
+macro_rules! st { ($n:ident $f:tt) => { pub struct $n $f } }
+assert!(m.include.is_empty());
+";
+    let src = Path::new("crates/zendo-base/src");
+    let found = outside_src(src, &src.join("keys/act.rs"), text);
+    let want = [
+        (1, "`include` in a `macro_rules!`"),
+        (3, ARGUMENTS),
+        (4, IN_CALL),
+        (5, BANG_AFTER),
+        (8, STARTS),
+        (9, IN_CALL),
+        (10, SEPARATOR),
+        (11, IN_CALL),
+        (12, NESTED),
+        (12, ARGUMENTS),
+        (14, IN_CALL),
     ];
     assert_eq!(found, want.map(|(line, form)| (line, form.to_string())));
 }
