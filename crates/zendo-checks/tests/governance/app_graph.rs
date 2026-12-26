@@ -206,12 +206,7 @@ pub fn graph(sources: &[Source], tests: &[Source]) -> Graph {
     graph
 }
 
-/// The graph of the app, with no tests: what the checks outside this file read (`parent_models`).
-pub(crate) fn app() -> Graph {
-    graph(&sources(), &[])
-}
-
-/// The parents of the core for the door check (COMP-11, `core_update.rs`): each model that holds a
+/// The parents of the core (COMP-11): each model that holds a
 /// model of another component in a field, with its component (`root` for the root), sorted. The
 /// groups and the holders give them, so no list names a parent (#363). A model of a component is a
 /// model that a component of the core owns (`tea::owner`): a type with `update` of base or of
