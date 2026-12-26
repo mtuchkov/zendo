@@ -34,6 +34,7 @@ use crate::runtime::perform::Context;
 use crate::runtime::platform::budget::{BUDGET, Budget};
 use crate::runtime::platform::clock;
 use crate::runtime::platform::frames::Hold;
+use crate::runtime::platform::program::Program;
 use crate::runtime::platform::{budget, syntax_load};
 use crate::setup::config;
 use crate::setup::config::layers;
@@ -460,7 +461,7 @@ async fn transcript_run(test: &str) -> Vec<Numbers> {
     let (mut app, mut first) = app_at(&root, false);
     let key = info::key(&app);
     for event in data::transcript(&key, &data::LARGEST) {
-        first.extend(step::update(&mut app, Msg::agent(event), clock::now()));
+        first.extend(app.update(Msg::agent(event), clock::now()));
     }
     let more = data::transcript(
         &key,

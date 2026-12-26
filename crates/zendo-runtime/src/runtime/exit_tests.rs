@@ -17,6 +17,7 @@ use crate::runtime::perform::Context;
 use crate::runtime::platform::clock;
 use crate::runtime::platform::executor::Perform;
 use crate::runtime::platform::exit::{Exit, Left, end, exit, last_words, leave, leaving, way_out};
+use crate::runtime::platform::program::Program;
 use crate::runtime::test_app;
 use crate::runtime::{Executor, Router};
 use crate::{keys, runtime};
@@ -48,8 +49,9 @@ impl From<Msg> for Step {
 }
 
 /// The commands of `steps`, each a step of a test at the time of now, one after the other: the
-/// tests drive the core with messages (CORE-3).
-fn sent<S: Into<Step>>(app: &mut Engine, steps: impl IntoIterator<Item = S>) -> Vec<Cmd> {
+/// tests drive the core with messages (CORE-3). The steps go to the model before it goes into the
+/// engine for the exit: only `update` changes the model in the engine (MODEL-3).
+fn sent<S: Into<Step>>(app: &mut App, steps: impl IntoIterator<Item = S>) -> Vec<Cmd> {
     steps
         .into_iter()
         .flat_map(|s| match s.into() {
@@ -58,6 +60,34 @@ fn sent<S: Into<Step>>(app: &mut Engine, steps: impl IntoIterator<Item = S>) -> 
             Step::Write(path, body) => testing::write(app, path, &body, false, clock::now()),
         })
         .collect()
+}
+
+/// A model that takes a message of a test now: the model before the exit, with the step of the
+/// core, or the engine of the exit, with its `update`, as the loop gives it a message.
+trait Takes {
+    fn take(&mut self, msg: Msg) -> Vec<Cmd>;
+}
+
+impl Takes for App {
+    fn take(&mut self, msg: Msg) -> Vec<Cmd> {
+        step::update(self, msg, clock::now())
+    }
+}
+
+impl Takes for Engine {
+    fn take(&mut self, msg: Msg) -> Vec<Cmd> {
+        self.update(msg, clock::now())
+    }
+}
+
+/// The commands of `msgs`, each a message to `app` now, one after the other.
+fn told(app: &mut impl Takes, msgs: impl IntoIterator<Item = Msg>) -> Vec<Cmd> {
+    msgs.into_iter().flat_map(|msg| app.take(msg)).collect()
+}
+
+/// `msg` to `app` now; its commands go to `executor`.
+fn run(app: &mut impl Takes, executor: &Executor, msg: Msg) {
+    app.take(msg).into_iter().for_each(|c| executor.run(c));
 }
 
 /// The write of `body` to the document `path`, as a save asks for it (WRITE-13).
@@ -92,7 +122,7 @@ fn write_new_msg() -> Msg {
 }
 
 /// The library loads the documents, and the load answers with `notes`; the commands are dropped.
-fn load_notes(app: &mut Engine, notes: Vec<Note>) {
+fn load_notes(app: &mut App, notes: Vec<Note>) {
     let cmds = sent(app, [reload_msg()]);
     let ticket = cmds
         .iter()
@@ -266,13 +296,12 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
 fn quitting(body: &str) -> (Engine, Executor, UnboundedReceiver<Msg>) {
     let (results, answers) = unbounded_channel();
     let executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = Engine::new(test_app::app());
+    let mut app = test_app::app();
     let path = PathBuf::from("/exit/a.md");
     let cmds = sent(&mut app, [write_msg(path, body)]);
     cmds.into_iter().for_each(|c| executor.run(c));
-    let cmds = sent(&mut app, [quit_msg()]);
-    cmds.into_iter().for_each(|c| executor.run(c));
-    (app, executor, answers)
+    quit(&mut app, &executor);
+    (Engine::new(app), executor, answers)
 }
 
 /// The screen of `app` as text.
@@ -312,20 +341,12 @@ async fn leave_drawn(
     mut drawn: impl FnMut(usize),
 ) -> (Left, Vec<String>, Duration) {
     let (start, mut frames) = (Instant::now(), Vec::new());
-    let step = |app: &mut Engine, msg: Msg| {
-        step::update(app, msg, clock::now())
-            .into_iter()
-            .for_each(|c| executor.run(c))
-    };
+    let step = |app: &mut Engine, msg: Msg| run(app, executor, msg);
     let draw = |app: &mut Engine| {
-        drop(step::update(
-            app,
-            Msg::Resize {
-                width: 100,
-                height: 20,
-            },
-            clock::now(),
-        ));
+        drop(app.take(Msg::Resize {
+            width: 100,
+            height: 20,
+        }));
         frames.push(screen(app));
         drawn(frames.len());
     };
@@ -412,7 +433,7 @@ fn a_drop_with_no_exit_waits_only_to_the_limit() {
         let (results, _answers) = unbounded_channel();
         let executor = Executor::start_with(disk, Context::default(), results);
         let cmds = sent(
-            &mut Engine::new(test_app::app()),
+            &mut test_app::app(),
             [write_msg(PathBuf::from(format!("/exit/{name}")), "never\n")],
         );
         cmds.into_iter().for_each(|c| executor.run(c));
@@ -439,24 +460,40 @@ async fn a_write_that_fails_at_the_exit_keeps_zendo_open() {
         said.contains("not saved") && said.contains("quit again"),
         "{said}"
     );
-    let cmds = sent(&mut app, [quit_msg()]);
-    cmds.into_iter().for_each(|c| executor.run(c));
-    let cmds = sent(
-        &mut app,
-        [write_msg(PathBuf::from("/exit/a.md"), "fails\n")],
-    );
-    cmds.into_iter().for_each(|c| executor.run(c));
+    // The second quit writes the text again: the model takes the answer of the failed write as
+    // the exit above gives it, and the write goes before the model goes into the engine.
+    let (results, mut answers) = unbounded_channel();
+    let executor = Executor::start_with(disk, Context::default(), results);
+    let mut app = test_app::app();
+    write_of(&mut app, &executor, "a.md", "fails\n");
+    quit(&mut app, &executor);
+    stopped(&mut app, &executor, &mut answers).await;
+    quit(&mut app, &executor);
+    write_of(&mut app, &executor, "a.md", "fails\n");
+    let mut app = Engine::new(app);
     let (left, _, _) = leave_now(&mut app, &executor, &mut answers, WITHIN).await;
     assert_eq!(left, Left::Ends, "the second quit leaves");
+}
+
+/// The answers of the executor go to the model until the quit is taken back, as the exit gives
+/// them to it when a write fails (WRITE-3): the stop of a quit, before the model goes into the
+/// engine, for the steps after it that no message asks for.
+async fn stopped(app: &mut App, executor: &Executor, answers: &mut UnboundedReceiver<Msg>) {
+    answers_until(app, executor, answers, |app| !query::quit(app)).await;
 }
 
 #[tokio::test]
 async fn a_later_exit_stops_again_for_a_new_failure() {
     // WRITE-7, WRITE-3 (S76-3): after a stop, the user goes on and writes a new text; the next exit
-    // whose write fails stops again.
-    let (mut app, executor, mut answers) = quitting("fails\n");
-    let (left, _, _) = leave_now(&mut app, &executor, &mut answers, WITHIN).await;
-    assert_eq!(left, Left::Stays);
+    // whose write fails stops again. The first stop is the answer of the failed write, as the exit
+    // gives it (`a_write_that_fails_at_the_exit_keeps_zendo_open` checks the exit that stops); the
+    // writes after it go before the model goes into the engine.
+    let (results, mut answers) = unbounded_channel();
+    let executor = Executor::start_with(disk, Context::default(), results);
+    let mut app = test_app::app();
+    write_of(&mut app, &executor, "a.md", "fails\n");
+    quit(&mut app, &executor);
+    stopped(&mut app, &executor, &mut answers).await;
     let path = PathBuf::from("/exit/a.md");
     let cmds = sent(&mut app, [write_msg(path.clone(), "fails, with more\n")]);
     cmds.into_iter().for_each(|c| executor.run(c));
@@ -464,13 +501,11 @@ async fn a_later_exit_stops_again_for_a_new_failure() {
         .await
         .expect("not within WITHIN: the answer of the write")
         .expect("the answers of the executor");
-    step::update(&mut app, answer, clock::now())
-        .into_iter()
-        .for_each(|c| executor.run(c));
-    let cmds = sent(&mut app, [quit_msg()]);
-    cmds.into_iter().for_each(|c| executor.run(c));
+    run(&mut app, &executor, answer);
+    quit(&mut app, &executor);
     let cmds = sent(&mut app, [write_msg(path.clone(), "fails, with more\n")]);
     cmds.into_iter().for_each(|c| executor.run(c));
+    let mut app = Engine::new(app);
     let (left, _, _) = leave_now(&mut app, &executor, &mut answers, WITHIN).await;
     assert_eq!(
         left,
@@ -490,14 +525,8 @@ async fn a_failed_write_of_the_float_at_the_exit_keeps_its_text() {
         notes_dir: PathBuf::from("/exit/notes-float"),
         ..Config::default()
     }));
-    sent(&mut app, [float_msg()])
-        .into_iter()
-        .for_each(|c| executor.run(c));
-    let key = |app: &mut Engine, k: KeyEvent| {
-        step::update(app, Msg::Key(k), clock::now())
-            .into_iter()
-            .for_each(|c| executor.run(c))
-    };
+    run(&mut app, &executor, float_msg());
+    let key = |app: &mut Engine, k: KeyEvent| run(app, &executor, Msg::Key(k));
     for c in "fails".chars() {
         key(
             &mut app,
@@ -524,19 +553,15 @@ async fn saving_shows_over_a_message() {
     // WRITE-7 (S76-4): "saving…" shows while the exit waits, also over a message of the status
     // bar.
     let (mut app, _executor, _answers) = quitting("held:saving-shows\n");
-    drop(sent(
+    drop(told(
         &mut app,
-        [Msg::Status(status::Msg::Say(
-            "a message of the last seconds".into(),
-        ))],
-    ));
-    drop(step::update(
-        &mut app,
-        Msg::Resize {
-            width: 100,
-            height: 20,
-        },
-        clock::now(),
+        [
+            Msg::Status(status::Msg::Say("a message of the last seconds".into())),
+            Msg::Resize {
+                width: 100,
+                height: 20,
+            },
+        ],
     ));
     let shown = screen(&app);
     assert!(shown.contains("saving…"), "{shown}");
@@ -552,11 +577,7 @@ async fn exit_now(
     limit: Duration,
 ) -> (Exit, usize, Duration) {
     let (start, mut settled) = (Instant::now(), 0);
-    let step = |app: &mut Engine, executor: &Executor, msg: Msg| {
-        step::update(app, msg, clock::now())
-            .into_iter()
-            .for_each(|c| executor.run(c))
-    };
+    let step = |app: &mut Engine, executor: &Executor, msg: Msg| run(app, executor, msg);
     let settle = |_: &mut Engine, _: &Executor| {
         settled += 1;
         true
@@ -615,49 +636,62 @@ async fn the_exit_keeps_one_limit_and_names_what_it_gave_up() {
 }
 
 /// A write of `body` to `/exit/<name>` that the executor runs.
-fn write_of(app: &mut Engine, executor: &Executor, name: &str, body: &str) {
+fn write_of(app: &mut App, executor: &Executor, name: &str, body: &str) {
     let path = PathBuf::from(format!("/exit/{name}"));
     let cmds = sent(app, [write_msg(path, body)]);
     cmds.into_iter().for_each(|c| executor.run(c));
 }
 
-fn quit(app: &mut Engine, executor: &Executor) {
-    let cmds = sent(app, [quit_msg()]);
-    cmds.into_iter().for_each(|c| executor.run(c));
+/// The quit, as the quit key asks for it; its commands go to `executor`.
+fn quit(app: &mut impl Takes, executor: &Executor) {
+    run(app, executor, quit_msg());
 }
 
 #[tokio::test]
 async fn the_stop_of_the_exit_is_for_each_document() {
     // WRITE-7, WRITE-3 (S76-3): after a stop for a.md, a failed write of b.md at a later exit stops
     // it again; a write of b.md that ends does not clear the stop of a.md, whose same text then
-    // leaves.
-    let (mut app, executor, mut answers) = quitting("fails\n");
-    assert_eq!(
-        leave_now(&mut app, &executor, &mut answers, WITHIN).await.0,
-        Left::Stays
-    );
-    quit(&mut app, &executor);
-    write_of(&mut app, &executor, "b.md", "fails too\n");
+    // leaves. Each exit that a check names is the exit of the engine; a stop before it is the
+    // answer of the failed write, as the exit gives it, so that the writes after it go before the
+    // model goes into the engine.
+    let (results, mut answers) = unbounded_channel();
+    let executor = Executor::start_with(disk, Context::default(), results);
+    let mut app = Engine::new(stopped_for_a_and_b(&executor, &mut answers).await);
     assert_eq!(
         leave_now(&mut app, &executor, &mut answers, WITHIN).await.0,
         Left::Stays,
         "b.md stops the exit too"
     );
+    let (results, mut answers) = unbounded_channel();
+    let executor = Executor::start_with(disk, Context::default(), results);
+    let mut app = stopped_for_a_and_b(&executor, &mut answers).await;
+    stopped(&mut app, &executor, &mut answers).await;
     write_of(&mut app, &executor, "b.md", "ok\n");
     let answer = time::timeout(WITHIN, answers.recv())
         .await
         .expect("not within WITHIN: the answer of the write of b.md")
         .expect("the answers of the executor");
-    step::update(&mut app, answer, clock::now())
-        .into_iter()
-        .for_each(|c| executor.run(c));
+    run(&mut app, &executor, answer);
     quit(&mut app, &executor);
     write_of(&mut app, &executor, "a.md", "fails\n");
+    let mut app = Engine::new(app);
     assert_eq!(
         leave_now(&mut app, &executor, &mut answers, WITHIN).await.0,
         Left::Ends,
         "the stop of a.md stays"
     );
+}
+
+/// The model after the stop of a quit for the failed write of a.md, with the quit asked again and
+/// a write of b.md that fails, whose answer has not come (S76-3).
+async fn stopped_for_a_and_b(executor: &Executor, answers: &mut UnboundedReceiver<Msg>) -> App {
+    let mut app = test_app::app();
+    write_of(&mut app, executor, "a.md", "fails\n");
+    quit(&mut app, executor);
+    stopped(&mut app, executor, answers).await;
+    quit(&mut app, executor);
+    write_of(&mut app, executor, "b.md", "fails too\n");
+    app
 }
 
 #[tokio::test]
@@ -668,11 +702,7 @@ async fn one_limit_holds_across_the_calls_of_the_exit() {
     within_three_runs(|| async {
         let (mut app, mut executor, mut answers) = quitting("never\n");
         let deadline = Instant::now() + Duration::from_millis(500);
-        let step = |app: &mut Engine, executor: &Executor, msg: Msg| {
-            step::update(app, msg, clock::now())
-                .into_iter()
-                .for_each(|c| executor.run(c))
-        };
+        let step = |app: &mut Engine, executor: &Executor, msg: Msg| run(app, executor, msg);
         let start = Instant::now();
         let first = exit(
             &mut app,
@@ -706,11 +736,7 @@ async fn exit_settled(
     executor: &mut Executor,
     answers: &mut UnboundedReceiver<Msg>,
 ) -> Exit {
-    let step = |app: &mut Engine, executor: &Executor, msg: Msg| {
-        step::update(app, msg, clock::now())
-            .into_iter()
-            .for_each(|c| executor.run(c))
-    };
+    let step = |app: &mut Engine, executor: &Executor, msg: Msg| run(app, executor, msg);
     let settle = |app: &mut Engine, executor: &Executor| {
         step(app, executor, Msg::leaving(leaving_group::Msg::settle()));
         query::quits(app)
@@ -735,9 +761,7 @@ async fn the_exit_with_no_write_ends_through_the_message_of_the_exit() {
     let mut executor = Executor::start_with(disk, Context::default(), results);
     let mut app = Engine::new(test_app::app());
     let quit = Msg::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
-    step::update(&mut app, quit, clock::now())
-        .into_iter()
-        .for_each(|c| executor.run(c));
+    run(&mut app, &executor, quit);
     assert!(!query::quits(&app), "the quit key decides no end");
     assert_eq!(
         exit_settled(&mut app, &mut executor, &mut answers).await,
@@ -752,20 +776,12 @@ async fn what_the_exit_gave_up_shows_on_its_last_screen() {
     // the core, and the last draw shows them.
     let (mut app, mut executor, mut answers) = quitting("never\n");
     let mut last = String::new();
-    let step = |app: &mut Engine, executor: &Executor, msg: Msg| {
-        step::update(app, msg, clock::now())
-            .into_iter()
-            .for_each(|c| executor.run(c))
-    };
+    let step = |app: &mut Engine, executor: &Executor, msg: Msg| run(app, executor, msg);
     let draw = |app: &mut Engine, _: &Executor| {
-        drop(step::update(
-            app,
-            Msg::Resize {
-                width: 100,
-                height: 20,
-            },
-            clock::now(),
-        ));
+        drop(app.take(Msg::Resize {
+            width: 100,
+            height: 20,
+        }));
         last = screen(app);
     };
     let exit = exit(
@@ -792,13 +808,8 @@ async fn the_quit_saves_once_before_the_wait() {
         notes_dir: PathBuf::from("/exit/notes-once"),
         ..Config::default()
     }));
-    let key = |app: &mut Engine, executor: &Executor, k: KeyEvent| {
-        step::update(app, Msg::Key(k), clock::now())
-            .into_iter()
-            .for_each(|c| executor.run(c))
-    };
-    let cmds = sent(&mut app, [float_msg()]);
-    cmds.into_iter().for_each(|c| executor.run(c));
+    let key = |app: &mut Engine, executor: &Executor, k: KeyEvent| run(app, executor, Msg::Key(k));
+    run(&mut app, &executor, float_msg());
     "once saved".chars().for_each(|c| {
         key(
             &mut app,
@@ -824,19 +835,12 @@ async fn the_quit_from_the_find_panel_saves_first() {
     use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = Engine::new(test_app::app_of(Config {
+    let mut app = test_app::app_of(Config {
         notes_dir: PathBuf::from("/exit/notes-find"),
         ..Config::default()
-    }));
-    let run = |app: &mut Engine, executor: &Executor, msg: Msg| {
-        sent(app, [msg]).into_iter().for_each(|c| executor.run(c))
-    };
+    });
     run(&mut app, &executor, write_new_msg());
-    let key = |app: &mut Engine, executor: &Executor, k: KeyEvent| {
-        step::update(app, Msg::Key(k), clock::now())
-            .into_iter()
-            .for_each(|c| executor.run(c))
-    };
+    let key = |app: &mut App, executor: &Executor, k: KeyEvent| run(app, executor, Msg::Key(k));
     "fails".chars().for_each(|c| {
         key(
             &mut app,
@@ -864,6 +868,7 @@ async fn the_quit_from_the_find_panel_saves_first() {
         KeyEvent::new(KeyCode::F(10), KeyModifiers::NONE),
     );
     assert!(query::quit(&app), "the quit key of the find panel quits");
+    let mut app = Engine::new(app);
     assert_eq!(
         exit_settled(&mut app, &mut executor, &mut answers).await,
         Exit::Stays
@@ -882,8 +887,9 @@ fn a_way_out_with_no_exit_names_what_it_gave_up() {
         let name = format!("drawn-{run}.md");
         let (results, _answers) = unbounded_channel();
         let mut executor = Executor::start_with(disk, Context::default(), results);
-        let mut app = Engine::new(test_app::app());
+        let mut app = test_app::app();
         write_of(&mut app, &executor, &name, "never\n");
+        let mut app = Engine::new(app);
         wait_until("the write that never ends starts", || writes_of(&name) == 1);
         let mut given_up = None;
         let broken: Result<(), &str> = Err("no terminal");
@@ -950,25 +956,20 @@ async fn the_quit_key_with_no_modifier_in_the_theme_picker_saves_first() {
     use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = Engine::new(test_app::app_of(Config {
+    let mut app = test_app::app_of(Config {
         notes_dir: PathBuf::from("/exit/notes-picker"),
         ..Config::default()
-    }));
+    });
     let cfg: KeyConfig = toml::from_str("[global]\nquit = [\"f10\"]\n").expect("toml");
     app.keys = keys::Keymap::new(None, &cfg).0;
-    let step = |app: &mut Engine, executor: &Executor, msg: Msg| {
-        step::update(app, msg, clock::now())
-            .into_iter()
-            .for_each(|c| executor.run(c))
-    };
-    let key = |app: &mut Engine, executor: &Executor, code: KeyCode| {
-        step(
+    let key = |app: &mut App, executor: &Executor, code: KeyCode| {
+        run(
             app,
             executor,
             Msg::Key(KeyEvent::new(code, KeyModifiers::NONE)),
         )
     };
-    step(&mut app, &executor, write_new_msg());
+    run(&mut app, &executor, write_new_msg());
     "fails in picker"
         .chars()
         .for_each(|c| key(&mut app, &executor, KeyCode::Char(c)));
@@ -977,7 +978,7 @@ async fn the_quit_key_with_no_modifier_in_the_theme_picker_saves_first() {
         let Ok(Some(msg)) = time::timeout(WITHIN, answers.recv()).await else {
             panic!("the answers of the write")
         };
-        step(&mut app, &executor, msg);
+        run(&mut app, &executor, msg);
     }
     assert_ne!(query::docs(&app).mode(), Mode::Write, "read mode");
     assert_eq!(writes_of("fails-in-picker"), 1, "the write of `esc` failed");
@@ -985,6 +986,7 @@ async fn the_quit_key_with_no_modifier_in_the_theme_picker_saves_first() {
     assert!(query::look(&app).open(), "the theme picker is open");
     key(&mut app, &executor, KeyCode::F(10));
     assert!(query::quit(&app), "the quit key of the theme picker quits");
+    let mut app = Engine::new(app);
     assert_eq!(
         exit_settled(&mut app, &mut executor, &mut answers).await,
         Exit::Stays
@@ -1004,21 +1006,13 @@ async fn a_write_that_failed_in_read_mode_is_written_again_at_the_quit() {
     use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = Engine::new(test_app::app_of(Config {
+    let mut app = test_app::app_of(Config {
         notes_dir: PathBuf::from("/exit/notes-read"),
         ..Config::default()
-    }));
-    let run = |app: &mut Engine, executor: &Executor, msg: Msg| {
-        sent(app, [msg]).into_iter().for_each(|c| executor.run(c))
-    };
-    let step = |app: &mut Engine, executor: &Executor, msg: Msg| {
-        step::update(app, msg, clock::now())
-            .into_iter()
-            .for_each(|c| executor.run(c))
-    };
+    });
     run(&mut app, &executor, write_new_msg());
     "fails in read".chars().for_each(|c| {
-        step(
+        run(
             &mut app,
             &executor,
             Msg::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)),
@@ -1035,15 +1029,16 @@ async fn a_write_that_failed_in_read_mode_is_written_again_at_the_quit() {
         let Ok(Some(msg)) = time::timeout(WITHIN, answers.recv()).await else {
             panic!("the answers of the write")
         };
-        step(&mut app, &executor, msg);
+        run(&mut app, &executor, msg);
     }
     assert_eq!(writes_of("fails-in-read"), 1);
     assert_ne!(query::docs(&app).mode(), Mode::Write, "read mode");
-    step(
+    run(
         &mut app,
         &executor,
         Msg::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL)),
     );
+    let mut app = Engine::new(app);
     assert_eq!(
         exit_settled(&mut app, &mut executor, &mut answers).await,
         Exit::Stays,
@@ -1054,7 +1049,7 @@ async fn a_write_that_failed_in_read_mode_is_written_again_at_the_quit() {
         2,
         "the quit wrote the text again"
     );
-    step(
+    run(
         &mut app,
         &executor,
         Msg::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL)),
@@ -1071,12 +1066,16 @@ async fn a_write_that_failed_in_read_mode_is_written_again_at_the_quit() {
 #[tokio::test]
 async fn the_loop_keeps_one_deadline_for_one_quit() {
     // WRITE-7 (S76-2, E3): the loop calls the exit after each step; while the quit stays asked,
-    // the deadline of its first call holds; a call with no quit clears it.
+    // the deadline of its first call holds; a call with no quit clears it. A write that never
+    // ends runs from the start: the first call waits for it to its deadline, and the second call
+    // has no time left, where a new limit would wait for the write again.
     // The limit is a time: a run over it runs again.
     within_three_runs(|| async {
         let (results, mut answers) = unbounded_channel();
         let mut executor = Executor::start_with(disk, Context::default(), results);
-        let mut app = Engine::new(test_app::app());
+        let mut app = test_app::app();
+        write_of(&mut app, &executor, "loop.md", "never\n");
+        let mut app = Engine::new(app);
         let mut deadline = None;
         let limit = Duration::from_millis(400);
         assert_eq!(
@@ -1106,9 +1105,6 @@ async fn the_loop_keeps_one_deadline_for_one_quit() {
             deadline.is_some_and(|at| at >= asked + limit),
             "the first call sets the deadline of the quit: {deadline:?}"
         );
-        // 300 ms of the limit went by: the deadline of the first call is 100 ms away.
-        deadline = deadline.and_then(|at| at.checked_sub(Duration::from_millis(300)));
-        write_of(&mut app, &executor, "loop.md", "never\n");
         let start = Instant::now();
         let second = leaving_once(
             &mut app,
@@ -1152,11 +1148,7 @@ async fn leaving_once(
     (deadline, limit): (&mut Option<Instant>, Duration),
     settles: bool,
 ) -> Option<Exit> {
-    let step = |app: &mut Engine, executor: &Executor, msg: Msg| {
-        step::update(app, msg, clock::now())
-            .into_iter()
-            .for_each(|c| executor.run(c))
-    };
+    let step = |app: &mut Engine, executor: &Executor, msg: Msg| run(app, executor, msg);
     leaving(
         app,
         executor,
@@ -1173,12 +1165,13 @@ async fn a_failed_write_is_no_write_that_runs() {
     // WRITE-7 (S76-20, M7, M8): a failed write is not saved by the exit: "saving…" shows only
     // while a write runs, and the message at the limit names only the writes that run.
     let (results, mut answers) = unbounded_channel();
-    let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = Engine::new(test_app::app());
+    let executor = Executor::start_with(disk, Context::default(), results);
+    let mut app = test_app::app();
     // The failure of the write stops the first quit; the second quit tries the text again, and its
     // failure stops nothing: the quit stays asked with a failed write (S76-3, S76-12).
     write_of(&mut app, &executor, "failed.md", "fails\n");
     quit(&mut app, &executor);
+    let mut app = Engine::new(app);
     assert_eq!(
         leave_now(&mut app, &executor, &mut answers, WITHIN).await.0,
         Left::Stays,
@@ -1194,20 +1187,39 @@ async fn a_failed_write_is_no_write_that_runs() {
         query::quit(&app) && !query::docs(&app).writes_failed().is_empty(),
         "the quit is asked, with a failed write"
     );
-    drop(step::update(
-        &mut app,
-        Msg::Resize {
-            width: 100,
-            height: 20,
-        },
-        clock::now(),
-    ));
+    drop(app.take(Msg::Resize {
+        width: 100,
+        height: 20,
+    }));
     assert!(
         !screen(&app).contains("saving"),
         "a failed write runs no more"
     );
+    // The same quits with a write that runs after them: the model takes the answers of the
+    // failed writes as the two exits above give them, and the write goes before the model goes
+    // into the engine.
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(disk, Context::default(), results);
+    let mut app = test_app::app();
+    write_of(&mut app, &executor, "failed.md", "fails\n");
+    quit(&mut app, &executor);
+    stopped(&mut app, &executor, &mut answers).await;
+    quit(&mut app, &executor);
+    answers_until(&mut app, &executor, &mut answers, |app| {
+        query::writes_done(app)
+    })
+    .await;
+    assert!(
+        query::quit(&app) && !query::docs(&app).writes_failed().is_empty(),
+        "the quit is asked, with a failed write"
+    );
+    drop(app.take(Msg::Resize {
+        width: 100,
+        height: 20,
+    }));
     write_of(&mut app, &executor, "runs.md", "never\n");
     assert!(screen(&app).contains("saving"));
+    let mut app = Engine::new(app);
     let why = end(
         &mut app,
         &mut executor,
@@ -1248,7 +1260,7 @@ async fn writes_that_replace_each_other_and_fail_wait_for_the_quit() {
     // fail, no write runs, and the text waits for the quit.
     let (results, mut answers) = unbounded_channel();
     let executor = Executor::start_with(failing_disk, Context::default(), results);
-    let mut app = Engine::new(test_app::app());
+    let mut app = test_app::app();
     write_of(&mut app, &executor, "replaced.md", "held:replaced\n");
     gate_started("replaced");
     write_of(&mut app, &executor, "replaced.md", "two\n");
@@ -1287,7 +1299,7 @@ async fn the_exit_waits_for_a_held_move() {
     fs::write(&a, "# A\n").unwrap();
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start(Context::new(root.clone()), results);
-    let mut app = Engine::new(test_app::app());
+    let mut app = test_app::app();
     let note = Note::of(&a, "# A\n".to_string(), chrono::Local::now());
     load_notes(&mut app, vec![note]);
     let cmds = sent(
@@ -1303,6 +1315,7 @@ async fn the_exit_waits_for_a_held_move() {
             )
         })
         .for_each(|cmd| executor.run(cmd));
+    let mut app = Engine::new(app);
     assert!(
         matches!(
             exit_settled(&mut app, &mut executor, &mut answers).await,
@@ -1329,7 +1342,7 @@ async fn the_exit_waits_for_a_held_move() {
 fn quitting_with_moves(moves: &[(&str, &str)]) -> (Engine, Executor, UnboundedReceiver<Msg>) {
     let (results, answers) = unbounded_channel();
     let executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = Engine::new(test_app::app());
+    let mut app = test_app::app();
     let at = |name: &str| PathBuf::from(format!("/exit/{name}"));
     let asked = moves.iter().map(|(old, new)| move_msg(&at(old), &at(new)));
     let cmds = sent(&mut app, asked.chain([quit_msg().into()]));
@@ -1341,7 +1354,7 @@ fn quitting_with_moves(moves: &[(&str, &str)]) -> (Engine, Executor, UnboundedRe
             )
         })
         .for_each(|cmd| executor.run(cmd));
-    (app, executor, answers)
+    (Engine::new(app), executor, answers)
 }
 
 #[tokio::test]
@@ -1431,16 +1444,10 @@ fn typed(text: &str) -> (Engine, Executor, UnboundedReceiver<Msg>) {
     let (results, answers) = unbounded_channel();
     let executor = Executor::start_with(disk, Context::default(), results);
     let mut app = Engine::new(test_app::app());
-    let cmds = sent(&mut app, [float_msg()]);
-    cmds.into_iter().for_each(|c| executor.run(c));
+    run(&mut app, &executor, float_msg());
     for c in text.chars() {
-        step::update(
-            &mut app,
-            Msg::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)),
-            clock::now(),
-        )
-        .into_iter()
-        .for_each(|c| executor.run(c));
+        let key = KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE);
+        run(&mut app, &executor, Msg::Key(key));
     }
     (app, executor, answers)
 }
@@ -1450,8 +1457,7 @@ fn a_way_out_after_the_quit_saves_no_second_time() {
     // WRITE-7, S76-12 (B4B-21): the quit asked for its writes; a draw that fails after it ends the
     // loop with no second save.
     let (mut app, mut executor, mut answers) = typed("way out quit");
-    let saves = sent(&mut app, [quit_msg()]);
-    saves.into_iter().for_each(|c| executor.run(c));
+    quit(&mut app, &executor);
     assert!(query::quit(&app));
     let broken: Result<(), &str> = Err("no terminal");
     let mut given = None;
@@ -1491,7 +1497,7 @@ fn a_way_out_does_a_held_move_that_its_drain_releases() {
     fs::write(&a, "# A\n").unwrap();
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start(Context::new(root.clone()), results);
-    let mut app = Engine::new(test_app::app());
+    let mut app = test_app::app();
     let note = Note::of(&a, "# A\n".to_string(), chrono::Local::now());
     load_notes(&mut app, vec![note]);
     let cmds = sent(&mut app, [move_msg(&a, &b), move_msg(&b, &c)]);
@@ -1503,6 +1509,7 @@ fn a_way_out_does_a_held_move_that_its_drain_releases() {
             )
         })
         .for_each(|cmd| executor.run(cmd));
+    let mut app = Engine::new(app);
     let broken: Result<(), &str> = Err("no terminal");
     let mut given = None;
     let _ = way_out(broken, &mut app, &mut executor, &mut answers, &mut given);
@@ -1572,7 +1579,7 @@ fn moved_and_saved(
     fs::write(&a, "# A\n").unwrap();
     let (results, answers) = unbounded_channel();
     let executor = Executor::start(Context::new(root.to_path_buf()), results);
-    let mut app = Engine::new(test_app::app());
+    let mut app = test_app::app();
     let note = Note::of(&a, "# A\n".to_string(), chrono::Local::now());
     load_notes(&mut app, vec![note]);
     let asked = [
@@ -1590,7 +1597,7 @@ fn moved_and_saved(
             )
         })
         .for_each(|cmd| executor.run(cmd));
-    (app, executor, answers, [a, b, c])
+    (Engine::new(app), executor, answers, [a, b, c])
 }
 
 /// The three files: whether `a.md` and `b.md` are there, and what `c.md` holds.
@@ -1645,7 +1652,7 @@ fn a_way_out_names_no_move_that_ended() {
     // with the drain, and the way out names only the write.
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = Engine::new(test_app::app());
+    let mut app = test_app::app();
     let cmds = sent(
         &mut app,
         [move_msg(
@@ -1662,6 +1669,7 @@ fn a_way_out_names_no_move_that_ended() {
         })
         .for_each(|cmd| executor.run(cmd));
     write_of(&mut app, &executor, "probe-pw.md", "never\n");
+    let mut app = Engine::new(app);
     let mut given = None;
     let _ = way_out(
         Err::<(), &str>("no terminal"),
@@ -1683,9 +1691,10 @@ fn a_way_out_names_each_text_that_a_backup_stopped() {
     // names both texts, as texts that wait for the choice of a version, not as failed writes.
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = Engine::new(test_app::app());
+    let mut app = test_app::app();
     write_of(&mut app, &executor, "probe-bk-1.md", "backup one\n");
     write_of(&mut app, &executor, "probe-bk-2.md", "backup two\n");
+    let mut app = Engine::new(app);
     let mut given = None;
     let _ = way_out(
         Err::<(), &str>("no terminal"),
@@ -1721,7 +1730,7 @@ fn on_disk(
     files: &[(&str, &str)],
     steps: Steps,
     quit: bool,
-) -> (Engine, Executor, UnboundedReceiver<Msg>) {
+) -> (App, Executor, UnboundedReceiver<Msg>) {
     on_disk_with(perform::perform, root, files, steps, quit)
 }
 
@@ -1732,7 +1741,7 @@ fn on_disk_with(
     files: &[(&str, &str)],
     (note, moves, save): Steps,
     quit: bool,
-) -> (Engine, Executor, UnboundedReceiver<Msg>) {
+) -> (App, Executor, UnboundedReceiver<Msg>) {
     let _ = fs::remove_dir_all(root);
     let at = |name: &str| root.join("docs/notes").join(name);
     for (name, text) in [(note, "# A\n")].iter().chain(files) {
@@ -1741,7 +1750,7 @@ fn on_disk_with(
     }
     let (results, answers) = unbounded_channel();
     let executor = Executor::start_with(perform, Context::new(root.to_path_buf()), results);
-    let mut app = Engine::new(test_app::app());
+    let mut app = test_app::app();
     let loaded = Note::of(&at(note), "# A\n".to_string(), chrono::Local::now());
     load_notes(&mut app, vec![loaded]);
     let asked = moves.iter().map(|(old, new)| move_msg(&at(old), &at(new)));
@@ -1778,7 +1787,7 @@ async fn a_held_save_goes_to_the_note_when_its_move_is_refused() {
         run += 1;
         let root = test_folder::temp(&format!("zendo-exit-refused-held-save-{run}"));
         async move {
-            let (mut app, mut executor, mut answers) = on_disk(
+            let (app, mut executor, mut answers) = on_disk(
                 &root,
                 &[("b.md", "other\n")],
                 (
@@ -1788,6 +1797,7 @@ async fn a_held_save_goes_to_the_note_when_its_move_is_refused() {
                 ),
                 true,
             );
+            let mut app = Engine::new(app);
             let start = Instant::now();
             let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
             let took = start.elapsed();
@@ -1834,6 +1844,7 @@ fn a_way_out_names_a_save_that_waited_for_a_move() {
     let never = root.join("docs/notes/n-never.md");
     let cmds = sent(&mut app, [write_msg(never, "never\n")]);
     cmds.into_iter().for_each(|c| executor.run(c));
+    let mut app = Engine::new(app);
     let mut given = None;
     let _ = way_out(
         Err::<(), &str>("no terminal"),
@@ -1861,7 +1872,7 @@ async fn a_save_in_the_folder_of_a_held_rename_waits_for_it() {
     // FILES-13, NOTE-35 (B4B-92): two renames of the folder of the note, the second held, and a save
     // in the last name: the note is one file, in the last folder.
     let root = test_folder::temp("zendo-exit-held-folder-save");
-    let (mut app, mut executor, mut answers) = on_disk(
+    let (app, mut executor, mut answers) = on_disk(
         &root,
         &[],
         (
@@ -1871,6 +1882,7 @@ async fn a_save_in_the_folder_of_a_held_rename_waits_for_it() {
         ),
         true,
     );
+    let mut app = Engine::new(app);
     let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
     drop(executor);
     let found = texts(&root, &["f/a.md", "g/a.md", "h/a.md"]);
@@ -1898,6 +1910,7 @@ async fn a_held_save_does_not_go_against_a_file_of_another_program() {
     fs::write(root.join("docs/notes/c.md"), "foreign\n").unwrap();
     let cmds = sent(&mut app, [quit_msg()]);
     cmds.into_iter().for_each(|cmd| executor.run(cmd));
+    let mut app = Engine::new(app);
     let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
     drop(executor);
     let found = texts(&root, &["a.md", "b.md", "c.md", "c.md~~"]);
@@ -1925,12 +1938,13 @@ fn a_way_out_names_a_refused_move_and_not_its_held_move() {
     // move goes back with it; the way out names no move as not ended, and the words of the exit
     // name the refusal.
     let root = test_folder::temp("zendo-way-out-refused-move");
-    let (mut app, mut executor, mut answers) = on_disk(
+    let (app, mut executor, mut answers) = on_disk(
         &root,
         &[("b.md", "other\n")],
         ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], None),
         false,
     );
+    let mut app = Engine::new(app);
     let mut given = None;
     let _ = way_out(
         Err::<(), &str>("no terminal"),
@@ -1958,7 +1972,7 @@ fn a_way_out_names_a_sent_move_that_did_not_end() {
     // out names it.
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = Engine::new(test_app::app());
+    let mut app = test_app::app();
     let cmds = sent(
         &mut app,
         [move_msg(
@@ -1974,6 +1988,7 @@ fn a_way_out_names_a_sent_move_that_did_not_end() {
             )
         })
         .for_each(|cmd| executor.run(cmd));
+    let mut app = Engine::new(app);
     let mut given = None;
     let _ = way_out(
         Err::<(), &str>("no terminal"),
@@ -1997,7 +2012,7 @@ async fn a_quit_names_each_text_that_a_backup_stopped() {
     // and names both.
     let (results, mut answers) = unbounded_channel();
     let executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = Engine::new(test_app::app());
+    let mut app = test_app::app();
     write_of(&mut app, &executor, "probe-q-bk-1.md", "backup one\n");
     write_of(&mut app, &executor, "probe-q-bk-2.md", "backup two\n");
     // The answers of the writes, and of what their steps asked for.
@@ -2035,7 +2050,7 @@ async fn a_quit_while_a_text_waits_for_a_choice_stays_once() {
         async move {
             let (results, mut answers) = unbounded_channel();
             let mut executor = Executor::start_with(disk, Context::default(), results);
-            let mut app = Engine::new(test_app::app());
+            let mut app = test_app::app();
             write_of(&mut app, &executor, &name, "backup\n");
             executor
                 .drain(&mut answers, |answer| {
@@ -2053,6 +2068,7 @@ async fn a_quit_while_a_text_waits_for_a_choice_stays_once() {
             );
             quit(&mut app, &executor);
             assert!(query::quit(&app), "the second quit leaves");
+            let mut app = Engine::new(app);
             let start = Instant::now();
             let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
             assert!(matches!(exit, Exit::Ends(_)), "{exit:?}");
@@ -2089,6 +2105,7 @@ async fn a_way_out_writes_a_save_that_a_move_done_in_its_drain_releases() {
             );
             // The answer of the first move: the held move goes to the runtime.
             held_moves_answered(&mut app, &executor, &mut answers, 0).await;
+            let mut app = Engine::new(app);
             let mut given = None;
             let start = Instant::now();
             let _ = way_out(
@@ -2128,7 +2145,7 @@ fn a_way_out_writes_a_save_that_a_refusal_in_its_drain_sends_back() {
     // out: the save that waited goes to the file of the note within the limit, and no words claim
     // a backup.
     let root = test_folder::temp("zendo-way-out-refused-late-save");
-    let (mut app, mut executor, mut answers) = on_disk(
+    let (app, mut executor, mut answers) = on_disk(
         &root,
         &[("b.md", "other\n")],
         (
@@ -2138,6 +2155,7 @@ fn a_way_out_writes_a_save_that_a_refusal_in_its_drain_sends_back() {
         ),
         false,
     );
+    let mut app = Engine::new(app);
     let mut given = None;
     let _ = way_out(
         Err::<(), &str>("no terminal"),
@@ -2169,7 +2187,7 @@ async fn a_failed_keep_of_each_stopped_text_keeps_the_words_of_the_quit() {
     // at the quit; a keep of the second that fails keeps the words of the quit too.
     let (results, mut answers) = unbounded_channel();
     let executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = Engine::new(test_app::app());
+    let mut app = test_app::app();
     write_of(&mut app, &executor, "p15-bk-1.md", "backup one\n");
     write_of(&mut app, &executor, "p15-bk-2.md", "backup two\n");
     executor
@@ -2220,6 +2238,7 @@ async fn a_way_out_does_the_moves_that_its_drain_releases() {
                 false,
             );
             held_moves_answered(&mut app, &executor, &mut answers, 1).await;
+            let mut app = Engine::new(app);
             let mut given = None;
             let start = Instant::now();
             let _ = way_out(
@@ -2250,7 +2269,7 @@ async fn a_way_out_does_the_moves_that_its_drain_releases() {
 /// The answers that come, until `left` moves are held: the moves that the answers release go to
 /// the runtime.
 async fn held_moves_answered(
-    app: &mut Engine,
+    app: &mut App,
     executor: &Executor,
     answers: &mut UnboundedReceiver<Msg>,
     left: usize,
@@ -2299,6 +2318,7 @@ async fn a_way_out_names_a_save_that_its_limit_left_out() {
     let never = root.join("docs/notes/n-never.md");
     let cmds = sent(&mut app, [write_msg(never, "never\n")]);
     cmds.into_iter().for_each(|c| executor.run(c));
+    let mut app = Engine::new(app);
     let mut given = None;
     let _ = way_out(
         Err::<(), &str>("no terminal"),
@@ -2356,6 +2376,7 @@ async fn a_way_out_names_a_save_that_a_late_refusal_sends_back() {
             )
         })
         .for_each(|cmd| executor.run(cmd));
+    let mut app = Engine::new(app);
     let mut given = None;
     let _ = way_out(
         Err::<(), &str>("no terminal"),
@@ -2393,6 +2414,7 @@ async fn saves_of_both_names_of_a_moving_note_keep_the_newest_text() {
             ],
         );
         cmds.into_iter().for_each(|cmd| executor.run(cmd));
+        let mut app = Engine::new(app);
         let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
         drop(executor);
         let found = texts(&root, &["a.md", "c.md", "c.md~~", "a.md~~"]);
@@ -2407,7 +2429,7 @@ async fn saves_of_both_names_of_a_moving_note_keep_the_newest_text() {
 }
 
 /// The moves `moves` of names of the notes folder of `root`, asked now and given to the executor.
-fn moves_now(app: &mut Engine, executor: &Executor, root: &Path, moves: &[(&str, &str)]) {
+fn moves_now(app: &mut App, executor: &Executor, root: &Path, moves: &[(&str, &str)]) {
     let at = |name: &str| root.join("docs/notes").join(name);
     let cmds = sent(
         app,
@@ -2432,7 +2454,7 @@ async fn a_late_move_that_does_not_end_holds_the_way_out_only_to_its_limit() {
     within_three_runs_now(|| {
         run += 1;
         let root = test_folder::temp(&format!("zendo-way-out-late-move-blocked-{run}"));
-        let (mut app, mut executor, mut answers) = on_disk_with(
+        let (app, mut executor, mut answers) = on_disk_with(
             real_but_never,
             &root,
             &[],
@@ -2443,6 +2465,7 @@ async fn a_late_move_that_does_not_end_holds_the_way_out_only_to_its_limit() {
             ),
             false,
         );
+        let mut app = Engine::new(app);
         let start = Instant::now();
         let mut given = None;
         let _ = way_out(
@@ -2488,6 +2511,7 @@ async fn a_way_out_names_a_late_move_that_its_slow_round_left() {
         &root,
         &[("x.md", "y.md"), ("y.md", "z.md")],
     );
+    let mut app = Engine::new(app);
     let mut given = None;
     let _ = way_out(
         Err::<(), &str>("no terminal"),
@@ -2536,6 +2560,7 @@ async fn a_way_out_names_no_late_move_that_ended() {
         &root,
         &[("x.md", "y.md"), ("y.md", "z.md")],
     );
+    let mut app = Engine::new(app);
     let mut given = None;
     let _ = way_out(
         Err::<(), &str>("no terminal"),
@@ -2554,13 +2579,7 @@ async fn a_way_out_names_no_late_move_that_ended() {
 
 /// Saves of names of the notes folder of `root` with their texts, in their order, then the quit
 /// when `quit`; the executor has the commands.
-fn saves_now(
-    app: &mut Engine,
-    executor: &Executor,
-    root: &Path,
-    saves: &[(&str, &str)],
-    quit: bool,
-) {
+fn saves_now(app: &mut App, executor: &Executor, root: &Path, saves: &[(&str, &str)], quit: bool) {
     let at = |name: &str| root.join("docs/notes").join(name);
     let asked = saves.iter().map(|(name, text)| write_msg(at(name), text));
     let cmds = sent(app, asked.chain(quit.then(|| quit_msg().into())));
@@ -2581,6 +2600,7 @@ async fn rounds(
         let root = test_folder::temp(&format!("zendo-{name}-{run}"));
         let (mut app, mut executor, mut answers) = on_disk(&root, &[], (note, moves, None), false);
         saves_now(&mut app, &executor, &root, saves, true);
+        let mut app = Engine::new(app);
         let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
         drop(executor);
         let found = texts(&root, names);
@@ -2673,6 +2693,7 @@ fn a_way_out_names_the_saves_behind_a_move_that_never_answers() {
         &[("a.md", "# A\n1\n"), ("never.md", "# A\n2\n")],
         false,
     );
+    let mut app = Engine::new(app);
     let mut given = None;
     let _ = way_out(
         Err::<(), &str>("no terminal"),
@@ -2694,7 +2715,7 @@ fn a_way_out_names_the_saves_behind_a_move_that_never_answers() {
 /// The answers of the runtime, each given to the core, whose commands go to the executor: until
 /// no move and no write of the core and no move of the tree waits for one, then until no command
 /// runs and no answer waits.
-async fn all_answers(app: &mut Engine, executor: &Executor, answers: &mut UnboundedReceiver<Msg>) {
+async fn all_answers(app: &mut App, executor: &Executor, answers: &mut UnboundedReceiver<Msg>) {
     // First the answers that the core waits for: no move that went to the runtime, no write and no
     // move of the tree waits; a late answer of the disk under load is not lost (TIS-3). A move or a
     // write that waits for a choice of the user gets no answer.
@@ -2719,16 +2740,11 @@ async fn all_answers(app: &mut Engine, executor: &Executor, answers: &mut Unboun
 /// `done` holds, within `WITHIN`: an answer that the disk gives late under load is not lost
 /// (TIS-3).
 async fn answers_until(
-    app: &mut Engine,
+    app: &mut App,
     executor: &Executor,
     answers: &mut UnboundedReceiver<Msg>,
     done: impl Fn(&App) -> bool,
 ) {
-    let take = |app: &mut Engine, answer| {
-        step::update(app, answer, clock::now())
-            .into_iter()
-            .for_each(|c| executor.run(c))
-    };
     let end = Instant::now() + WITHIN;
     while !done(app) {
         assert!(
@@ -2736,7 +2752,7 @@ async fn answers_until(
             "not within {WITHIN:?}: the answers that the test waits for"
         );
         if let Ok(Some(answer)) = time::timeout(Duration::from_millis(50), answers.recv()).await {
-            take(app, answer);
+            run(app, executor, answer);
         }
     }
 }
@@ -2767,6 +2783,7 @@ async fn a_title_move_during_a_folder_rename_of_the_tree_lands_in_the_new_folder
         );
         all_answers(&mut app, &executor, &mut answers).await;
         saves_now(&mut app, &executor, &root, &[("g/b.md", "# A\n3\n")], true);
+        let mut app = Engine::new(app);
         let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
         drop(executor);
         let found = texts(
@@ -2850,6 +2867,7 @@ async fn the_words_of_the_exit_name_each_held_text_once() {
             ],
             quit,
         );
+        let mut app = Engine::new(app);
         let words = words_at_the_end(&mut app, executor, &mut answers, quit).await;
         let _ = fs::remove_dir_all(&root);
         assert_eq!(
@@ -2884,6 +2902,7 @@ async fn a_quit_names_the_saves_behind_a_move_that_never_answers() {
         &[("a.md", "# A\n1\n"), ("never.md", "# A\n2\n")],
         true,
     );
+    let mut app = Engine::new(app);
     let words = words_at_the_end(&mut app, executor, &mut answers, true).await;
     let a = root.join("docs/notes/a.md");
     let _ = fs::remove_dir_all(&root);
@@ -2916,6 +2935,7 @@ async fn a_save_through_a_folder_renamed_back_keeps_the_newest_text() {
             &[("g/a.md", "# A\n2\n"), ("f/a.md", "# A\n3\n")],
             true,
         );
+        let mut app = Engine::new(app);
         let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
         drop(executor);
         let found = texts(&root, &["f/a.md", "f/a.md~~", "g/a.md", "g/a.md~~"]);
@@ -2950,6 +2970,7 @@ async fn a_title_move_there_back_and_there_again_goes_to_the_runtime() {
         all_answers(&mut app, &executor, &mut answers).await;
         let waits = query::docs(&app).moves_wait();
         saves_now(&mut app, &executor, &root, &[("b.md", "# A\n2\n")], true);
+        let mut app = Engine::new(app);
         let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
         drop(executor);
         let found = texts(&root, &["b.md", "a.md", "b.md~~", "a.md~~"]);
@@ -2965,7 +2986,7 @@ async fn a_title_move_there_back_and_there_again_goes_to_the_runtime() {
 }
 
 /// The tree asks for `op` now; the commands go to the executor.
-fn tree_now(app: &mut Engine, executor: &Executor, op: app::FileOp) {
+fn tree_now(app: &mut App, executor: &Executor, op: app::FileOp) {
     let cmds = testing::tree_file(app, op, clock::now());
     cmds.into_iter().for_each(|cmd| executor.run(cmd));
 }
@@ -3003,6 +3024,7 @@ async fn a_second_rename_of_a_folder_waits_for_the_first() {
         );
         all_answers(&mut app, &executor, &mut answers).await;
         saves_now(&mut app, &executor, &root, &[("g/b.md", "# A\n3\n")], true);
+        let mut app = Engine::new(app);
         let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
         drop(executor);
         let found = texts(&root, &["g/b.md", "g/b.md~~", "h/b.md", "f/b.md", "f/a.md"]);
@@ -3085,6 +3107,7 @@ async fn a_new_file_in_a_renamed_folder(name: &str, perform: Perform<Router>, ru
     all_answers(&mut app, &executor, &mut answers).await;
     let open = query::docs(&app).edit_path().cloned();
     saves_now(&mut app, &executor, &root, &[], true);
+    let mut app = Engine::new(app);
     let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
     drop(executor);
     let files = (notes.join("g/n.md").is_file(), notes.join("f").exists());
@@ -3130,6 +3153,7 @@ async fn a_note_moved_into_a_folder_stays_in_the_library() {
             .body_of(&root.join("docs/notes/f/a.md"))
             .map(str::to_string);
         saves_now(&mut app, &executor, &root, &[("f/a.md", "# A\n3\n")], true);
+        let mut app = Engine::new(app);
         let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
         drop(executor);
         let found = texts(&root, &["f/a.md", "f/a.md~~", "a.md", "a.md~~"]);
@@ -3171,6 +3195,7 @@ async fn four_title_moves_end_at_the_last_name() {
         let said = query::status(&app).view().said.unwrap_or_default();
         let waits = query::docs(&app).moves_wait();
         saves_now(&mut app, &executor, &root, &[("a.md", "# A\n2\n")], true);
+        let mut app = Engine::new(app);
         let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
         drop(executor);
         let found = texts(&root, &["a.md", "b.md", "a.md~~", "b.md~~"]);
@@ -3199,7 +3224,7 @@ async fn a_note_in_a_renamed_folder_stays_in_the_library() {
             false,
         );
         let notes = root.join("docs/notes");
-        let load = |app: &mut Engine, executor: &Executor| {
+        let load = |app: &mut App, executor: &Executor| {
             sent(app, [reload_msg()])
                 .into_iter()
                 .for_each(|cmd| executor.run(cmd))
@@ -3225,6 +3250,7 @@ async fn a_note_in_a_renamed_folder_stays_in_the_library() {
             .body_of(&notes.join("g/a.md"))
             .map(str::to_string);
         saves_now(&mut app, &executor, &root, &[("g/a.md", "# A\n2\n")], true);
+        let mut app = Engine::new(app);
         let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
         drop(executor);
         let found = texts(&root, &["g/a.md", "g/a.md~~", "f/a.md", "a.md"]);
@@ -3269,6 +3295,7 @@ async fn a_refused_title_move_takes_back_each_move_after_it() {
         saves_now(&mut app, &executor, &root, &[("a.md", "# A\n2\n")], false);
         all_answers(&mut app, &executor, &mut answers).await;
         saves_now(&mut app, &executor, &root, &[("a.md", "# A\n3\n")], true);
+        let mut app = Engine::new(app);
         let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
         drop(executor);
         let found = texts(&root, &["a.md", "b.md", "a.md~~", "b.md~~"]);

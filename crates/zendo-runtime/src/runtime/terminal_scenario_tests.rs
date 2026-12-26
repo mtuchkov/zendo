@@ -1065,13 +1065,14 @@ async fn a_key_is_handled_while_a_command_runs() {
         notes_dir: root.join("docs"),
         ..Config::default()
     };
-    let mut app = Engine::new(test_app::app_of(cfg));
+    let mut app = test_app::app_of(cfg);
     // The tree was open at the last run: the saved state says so.
     let tree = State {
         tree: true,
         ..State::unread()
     };
     test_app::loaded(&mut app, tree);
+    let mut app = Engine::new(app);
     let fill = PlainMsg::try_from(docs::Msg::tree_fill()).expect("a request of a test");
     let first = sent(&mut app, [Msg::docs(fill)]);
     let _ = sent(&mut app, [music_answered()]);

@@ -4,7 +4,7 @@
 use super::{Begin, Executor, Input, Msg, Result, Start, mpsc, run_on};
 use crate::core::app::query;
 use crate::core::app::testing;
-use crate::core::app::{At, Cmd, Config, info, step};
+use crate::core::app::{At, Cmd, Config, info};
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::machine::version;
 use crate::core::media::music as core_music;
@@ -24,6 +24,7 @@ use crate::runtime::platform::budget::Budget;
 use crate::runtime::platform::clock;
 use crate::runtime::platform::event_loop::{TIMER_GAP, executor_run};
 use crate::runtime::platform::frames::Hold;
+use crate::runtime::platform::program::Program;
 use crate::runtime::sink::Sink;
 use crate::runtime::test_app;
 use crate::setup::sync;
@@ -89,7 +90,7 @@ pub(in crate::runtime) fn sent(app: &mut Engine, msgs: impl IntoIterator<Item = 
 /// `sent` at the time `at`.
 fn sent_at(app: &mut Engine, msgs: impl IntoIterator<Item = Msg>, at: At) -> Vec<Cmd> {
     msgs.into_iter()
-        .flat_map(|msg| step::update(app, msg, at))
+        .flat_map(|msg| app.update(msg, at))
         .collect()
 }
 
@@ -105,11 +106,11 @@ pub(in crate::runtime) fn music_answered() -> Msg {
 
 /// An app with a write of a document that runs at the start, and the start that holds it.
 fn writing() -> (Engine, Start) {
-    let mut app = Engine::new(test_app::app());
+    let mut app = test_app::app();
     let path = PathBuf::from("/loop/a.md");
     let cmds = testing::write(&mut app, path, "a\n", false, clock::now());
     (
-        app,
+        Engine::new(app),
         Start {
             first: cmds,
             ..Start::default()

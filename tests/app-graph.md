@@ -2840,7 +2840,7 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 22.
 - `core::ui::screen::ScreenLayout` (LCOM4 2: {editor_area, main, note_area, pane, panes, rows, terminal_size} {layer})
 - `lsp::programs::System` (LCOM4 2: {check} {install})
 - `runtime::docs::find::worker::Worker` (LCOM4 3: {close, more, search, stop, walk} {halt} {poll, wait})
-- `runtime::engine::Engine` (LCOM4 2: {cursor, deref, deref_mut, frame_wait, frames, given_up, moves, next_wake, quit, quits, root, screen, subscriptions, update, view, way_out_words, writes_done} {message, screen_text, show})
+- `runtime::engine::Engine` (LCOM4 2: {cursor, deref, frame_wait, frames, given_up, moves, next_wake, quit, quits, root, screen, subscriptions, update, view, way_out_words, writes_done} {message, screen_text, show})
 - `runtime::media::music::Control` (LCOM4 3: {chimes} {failed, open, report} {playing})
 - `runtime::media::music::synth::dsp::Env` (LCOM4 2: {active, busy, tick} {hit, start})
 - `runtime::platform::event_loop::frames::Slot` (LCOM4 2: {close, lock, put, put_bytes, take} {write})

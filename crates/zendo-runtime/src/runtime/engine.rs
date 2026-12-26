@@ -17,7 +17,7 @@ use crate::text::decor::Decor;
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::Event;
 use ratatui::layout::{Rect, Size};
-use std::ops::{Deref, DerefMut};
+use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -79,19 +79,14 @@ fn input_message(event: Event, mouse: &mut Mouse) -> Msg {
     }
 }
 
-/// The owner of the engine reads the model as the user sees it, and sets up a state that no key
-/// reaches, as it did with the model it owned.
+/// The owner of the engine reads the model as the user sees it, as it did with the model it
+/// owned: the program reads the words of the end and the ask for an upgrade after the loop. Only
+/// `update` changes the model (MODEL-3): the engine gives no `&mut App`.
 impl Deref for Engine {
     type Target = App;
 
     fn deref(&self) -> &App {
         &self.app
-    }
-}
-
-impl DerefMut for Engine {
-    fn deref_mut(&mut self) -> &mut App {
-        &mut self.app
     }
 }
 

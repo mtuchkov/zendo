@@ -19,6 +19,7 @@ use crate::runtime::perform::Context;
 use crate::runtime::platform::budget::Budget;
 use crate::runtime::platform::clock;
 use crate::runtime::platform::frames::Hold;
+use crate::runtime::platform::program::Program;
 use crate::runtime::platform::syntax_load;
 use crate::setup::config::{self, layers};
 use crate::{atomic, runtime, telemetry};
@@ -465,7 +466,7 @@ async fn measure_large_document() {
     ];
     let opened: Vec<_> = opened
         .into_iter()
-        .flat_map(|msg| step::update(&mut app, msg, clock::now()))
+        .flat_map(|msg| app.update(msg, clock::now()))
         .collect();
     let mut start = Start {
         first: first.into_iter().chain(opened).collect(),
