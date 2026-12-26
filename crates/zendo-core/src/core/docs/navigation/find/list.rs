@@ -8,7 +8,6 @@ use crate::core::shared::find_rules::Order;
 use crate::text::find_member::{self, is_md};
 use chrono::{DateTime, Local};
 use std::array;
-use std::cell::RefCell;
 use std::cmp::Reverse;
 use std::collections::{BTreeSet, HashMap};
 
@@ -63,12 +62,12 @@ type ModeRows = (Vec<(Vec<usize>, Row)>, [bool; 3]);
 /// the rows come in the order of the paths; in rank they sort here (FIND-61, FIND-62).
 pub(super) fn listed(find: &Find, lib: &Library) -> Msg {
     let of = Of { find, lib };
-    let wanted = Wanted::default();
+    let mut wanted = Wanted::new();
     let rank = find.order() == Order::Rank;
     let (rows, cut) = if rank {
-        find_rows(of, &wanted)
+        find_rows(of, &mut wanted)
     } else {
-        dir::dir_rows(of, &wanted)
+        dir::dir_rows(of, &mut wanted)
     };
     let counts = mode::TEXT.map(|m| rows.iter().filter(|(ms, _)| ms.contains(&m)).count());
     let cut = [cut[0], cut[1], cut[2], cut.contains(&true)];
@@ -84,9 +83,9 @@ pub(super) fn listed(find: &Find, lib: &Library) -> Msg {
     let last = mine.last().map(|r| r.path.clone());
     let items = mine
         .into_iter()
-        .filter_map(|r| find_item(of, r, &wanted))
+        .filter_map(|r| find_item(of, r, &mut wanted))
         .collect::<Vec<_>>();
-    let wanted = wanted.into_inner().into_iter().collect();
+    let wanted = wanted.into_iter().collect();
     Msg::Listed {
         counts,
         cut,
@@ -96,8 +95,9 @@ pub(super) fn listed(find: &Find, lib: &Library) -> Msg {
     }
 }
 
-/// The files whose title the list lacks while it is made: the model asks for them.
-type Wanted = RefCell<BTreeSet<PathBuf>>;
+/// The files whose title the list lacks while it is made: the model asks for them. Each step of
+/// the list that reads a title gets the set and adds to it.
+type Wanted = BTreeSet<PathBuf>;
 
 /// The modes Notes, Docs and Code that take the file `p`, each with whether it takes its text too
 /// (FIND-49, FIND-51 to FIND-53).
@@ -122,7 +122,7 @@ fn room(
 /// The rows of rank of the query of the list, with the modes that show each: an empty query lists
 /// the recent files, `?` nothing; a query of the text by path and by text, an ID or a tag by text
 /// in each mode that has the file (FIND-20, FIND-32, FIND-53, FIND-61, FIND-72).
-fn find_rows(of: Of, w: &Wanted) -> Rows {
+fn find_rows(of: Of, w: &mut Wanted) -> Rows {
     let find = of.find;
     let rules = find.rules();
     let (rows, cut) = match find.searched() {
@@ -213,7 +213,7 @@ fn recent_places(of: Of<'_>) -> HashMap<&PathBuf, usize> {
 /// The matches by path: recent files first, then by path; the limit `limit` of each mode cuts after
 /// this sort, and the modes that it cut are told (FIND-61, FIND-63). The model matched the paths
 /// once for the query: the list reads no path again.
-fn path_rows(of: Of, w: &Wanted, limit: usize) -> ModeRows {
+fn path_rows(of: Of, w: &mut Wanted, limit: usize) -> ModeRows {
     let find = of.find;
     let places = recent_places(of);
     // The walk lists the files by path: the recent files first, by their place, then the others
@@ -300,20 +300,20 @@ fn text_rows(of: Of, text: bool, limit: usize) -> ModeRows {
 
 /// The title of a file and whether it is text: from the documents of the model, or as the
 /// runtime read it once while the panel is open. None: the model asks for it.
-fn find_meta(of: Of, p: &Path, w: &Wanted) -> Option<(String, bool)> {
+fn find_meta(of: Of, p: &Path, w: &mut Wanted) -> Option<(String, bool)> {
     if let Some((_, title)) = of.lib.notes.iter().find(|(path, _)| path == p) {
         return Some((title.clone(), true));
     }
     let known = of.find.meta_of(p).cloned();
     if known.is_none() {
-        w.borrow_mut().insert(p.to_path_buf());
+        w.insert(p.to_path_buf());
     }
     known
 }
 
 /// The row with its title. A file that is not markdown has its name as the title; with a
 /// match in its text it is text. None: the file is not text, or its title has not come.
-fn find_item(of: Of, r: Row, w: &Wanted) -> Option<FindItem> {
+fn find_item(of: Of, r: Row, w: &mut Wanted) -> Option<FindItem> {
     let md = r.path.extension().is_some_and(|e| e == "md");
     let (title, text) = match md || r.snippets.is_empty() {
         true => find_meta(of, &r.path, w)?,

@@ -1,7 +1,6 @@
 //! The question for the name of an agent session: the first message and the last ones of the
 //! conversation, from a walk of its first and its last items only (NAMES-1, NAMES-4, BUDGET-1).
 use super::{MESSAGE_CHARS, MESSAGES, content, conversation};
-use crate::core::shared::items;
 use crate::core::shared::{Item, Items, ToolUse};
 use zendo_test_support::testing;
 
@@ -28,7 +27,7 @@ fn the_conversation_has_the_first_and_the_last_messages() {
     let mut items = vec![Item::User("first".into())];
     items.extend((0..20).map(|i| Item::Agent(format!("a{i}"))));
     items.push(tools(&["Read a.rs", "Edit b.rs"]));
-    let text = conversation(&items.into_iter().collect());
+    let (text, _) = conversation(&items.into_iter().collect());
     assert!(text.starts_with("user: first\n\n"), "{text}");
     assert!(
         !text.contains("agent: a13\n")
@@ -78,17 +77,13 @@ fn the_conversation_is_the_one_of_a_walk_of_all_items() {
             });
             let from = items.name_from();
             assert_eq!(
-                conversation(&items),
+                conversation(&items).0,
                 walked_conversation(&items.to_vec()[from..]),
                 "{n} items, the conversation from {from}"
             );
         }
     }
     let items: Items = (0..4000).map(item).collect();
-    let before = items::items_walked();
-    conversation(&items);
-    assert!(
-        items::items_walked() - before < 40,
-        "the first and the last items only"
-    );
+    let (_, walked) = conversation(&items);
+    assert!(walked < 40, "the first and the last items only: {walked}");
 }

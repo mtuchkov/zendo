@@ -59,12 +59,24 @@ fn answering(a: &App) -> bool {
         .is_some_and(|t| t.busy.is_some())
 }
 
-/// The arguments that the mock command line printed first, also when the screen wrapped them.
+/// The arguments that the mock command line printed first, with no whitespace: the screen wraps
+/// them at its width, and a space at the end of a row is lost there, so a test compares the words
+/// with no space between them (`said`). The width of the folder of the test moves the wrap. The
+/// text ends at the first line of a tick, which starts a row, so a wrap cannot split its mark, and
+/// a path that holds `tick` does not end it.
 fn args(a: &App) -> String {
-    let text: String = a.terminal_printed(0).lines().collect();
-    text.split_once("mock cli:")
-        .map(|(_, rest)| rest.split("tick ").next().unwrap_or(rest).to_string())
+    let raw = a.terminal_printed(0);
+    raw.split_once("mock cli:")
+        .map(|(_, rest)| {
+            let printed = rest.split("\ntick ").next().unwrap_or(rest);
+            printed.split_whitespace().collect()
+        })
         .unwrap_or_default()
+}
+
+/// Whether the arguments `args` hold the words `words`, wherever the screen wrapped them.
+fn said(args: &str, words: &str) -> bool {
+    args.contains(&words.split_whitespace().collect::<String>())
 }
 
 /// Give the app the agent events of the turn that zendo ended, up to its end: the late messages
@@ -119,7 +131,7 @@ async fn ctrl_o_during_a_turn_waits_for_its_end() {
     })
     .await;
     assert!(
-        !args(&a).contains("Continue"),
+        !said(&args(&a), "Continue"),
         "no first prompt: {}",
         args(&a)
     );
@@ -155,7 +167,7 @@ async fn ctrl_o_again_stops_the_turn_and_continues_in_claude_code() {
     })
     .await;
     assert!(
-        args(&a).contains("The last turn was stopped. Continue it."),
+        said(&args(&a), "The last turn was stopped. Continue it."),
         "the prompt to continue: {}",
         args(&a)
     );
@@ -219,7 +231,7 @@ async fn claude_code_starts_if_the_turn_does_not_stop() {
         !args(&a).is_empty()
     });
     assert!(
-        args(&a).contains("Continue it."),
+        said(&args(&a), "Continue it."),
         "the prompt to continue: {}",
         args(&a)
     );

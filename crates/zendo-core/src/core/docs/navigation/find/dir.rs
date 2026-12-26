@@ -13,7 +13,7 @@ type Found<'a> = BTreeMap<(PathBuf, &'a PathBuf), (bool, Option<&'a find_grep::H
 /// stopped each page, so no file after the stop shows; a query that searches nothing, as an empty
 /// one or `?`, lists as in rank (FIND-18, FIND-62, FIND-69, FIND-74). The modes of a row follow
 /// the ask, as on the worker.
-pub(super) fn dir_rows(of: Of, w: &Wanted) -> Rows {
+pub(super) fn dir_rows(of: Of, w: &mut Wanted) -> Rows {
     let Some(ask) = of.find.searched() else {
         return find_rows(of, w);
     };

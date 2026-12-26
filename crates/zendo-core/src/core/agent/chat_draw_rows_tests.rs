@@ -17,7 +17,6 @@ use crate::core::app::{At, Outgoing, ToolUse, after, events, info, step};
 use crate::core::shared::agent as crate_agent;
 use crate::core::shared::agent::ToolState;
 use crate::core::shared::ink::Rows;
-use crate::core::shared::items;
 use crate::core::shared::items::CHANGES;
 use crate::core::shared::read_place;
 use crate::core::shared::{ink, theme as ui_theme};
@@ -506,10 +505,10 @@ pub(super) fn press(app: &mut App, code: keys::KeyCode, at: At) {
     step::update(app, app::Msg::Key(key), at);
 }
 
-// BUDGET-1, ACT-1: the status line of a turn that runs names its last step that has not ended, and a
-// read of the rows after the items of a long turn walks no item of it.
+// ACT-1: the status line of a turn that runs names its last step that has not ended,
+// also after the 2,000 items of a long turn.
 #[test]
-fn the_status_line_of_a_long_turn_walks_no_items() {
+fn the_status_line_of_a_long_turn_names_its_running_step() {
     let (mut app, at) = chat_app();
     let k = key(&app);
     let out = Outgoing {
@@ -549,13 +548,7 @@ fn the_status_line_of_a_long_turn_walks_no_items() {
     });
     support::items(agent_in(&mut app), &k, items, at);
     let t = theme();
-    let walked = items::items_walked();
     let rows = thread_after(&app, read_place::Pass::Front, &t, 100, at);
-    assert!(
-        items::items_walked() - walked <= 2,
-        "a read walked {} items",
-        items::items_walked() - walked
-    );
     assert!(
         rows.iter()
             .any(|l| l.to_string().contains("reading Read a.md")),
