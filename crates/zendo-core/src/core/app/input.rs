@@ -22,7 +22,8 @@ use crate::keys::{
 pub fn seq_follows(app: &App) -> Option<(keys::Key, Vec<(keys::Key, &'static str)>)> {
     let pane = key_pane(app);
     app.key_seq
-        .follows(&app.keys, pane, code_nav::layer(app, pane))
+        .view(&app.keys, pane, code_nav::layer(app, pane))
+        .waits
 }
 
 /// The quit key: the text of write mode is saved, and the loop ends.

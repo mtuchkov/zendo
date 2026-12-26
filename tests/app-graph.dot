@@ -1891,6 +1891,7 @@ digraph app {
     label="core::screen::key_seq";
     "core::screen::key_seq::Waiting" [label="Waiting"];
     "core::screen::key_seq::KeySeq" [label="KeySeq"];
+    "core::screen::key_seq::Shown" [label="Shown"];
     "core::screen::key_seq::Msg" [label="Msg"];
     "core::screen::key_seq::Seq" [label="Seq"];
     "core::screen::key_seq::fn" [label="fn", shape=note];
@@ -8041,6 +8042,7 @@ digraph app {
   "core::app::input::fn" -> "core::media::Msg" [label="uses"];
   "core::app::input::fn" -> "core::screen::help::Msg" [label="uses"];
   "core::app::input::fn" -> "core::screen::key_seq::KeySeq" [label="reads"];
+  "core::app::input::fn" -> "core::screen::key_seq::Shown" [label="reads"];
   "core::app::input::fn" -> "core::screen::key_seq::Msg" [label="uses"];
   "core::app::input::fn" -> "core::screen::key_seq::Seq" [label="uses"];
   "core::app::input::fn" -> "core::screen::look::Look" [label="reads"];
@@ -11275,15 +11277,17 @@ digraph app {
   "core::screen::key_seq::Waiting" -> "keys::key::Key" [label="has"];
   "core::screen::key_seq::Waiting" -> "keys::pane::Pane" [label="has"];
   "core::screen::key_seq::KeySeq" -> "core::screen::key_seq::Waiting" [label="has"];
+  "core::screen::key_seq::KeySeq" -> "core::screen::key_seq::Shown" [label="uses"];
   "core::screen::key_seq::KeySeq" -> "core::screen::key_seq::Msg" [label="uses"];
   "core::screen::key_seq::KeySeq" -> "core::screen::key_seq::Seq" [label="uses"];
   "core::screen::key_seq::KeySeq" -> "core::screen::key_seq::fn" [label="uses"];
-  "core::screen::key_seq::KeySeq" -> "keys::key::Key" [label="uses"];
   "core::screen::key_seq::KeySeq" -> "keys::Keymap" [label="uses"];
   "core::screen::key_seq::KeySeq" -> "keys::pane::Pane" [label="uses"];
+  "core::screen::key_seq::Shown" -> "keys::key::Key" [label="has"];
   "core::screen::key_seq::Msg" -> "keys::event::KeyEvent" [label="has"];
   "core::screen::key_seq::Msg" -> "keys::pane::Pane" [label="has"];
   "core::screen::key_seq::Seq" -> "keys::pane::Pane" [label="has"];
+  "core::screen::key_seq::fn" -> "core::screen::key_seq::Waiting" [label="reads"];
   "core::screen::key_seq::fn" -> "core::screen::key_seq::Waiting" [label="uses"];
   "core::screen::key_seq::fn" -> "core::screen::key_seq::Seq" [label="uses"];
   "core::screen::key_seq::fn" -> "keys::event::KeyCode" [label="uses"];
