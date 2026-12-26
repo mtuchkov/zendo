@@ -9,7 +9,7 @@ use super::edges::Paths;
 use super::nodes::{Index, Kind, Source};
 use super::tea::{children, components};
 use super::{Graph, Item, component};
-use crate::core_update::cells;
+use crate::tea_rules::cells;
 
 /// The node that a path of the unit test `test` names: through a `use` of the test, from the
 /// module of the test for `crate`, `super` and `self`, else from the module that the test is in.
