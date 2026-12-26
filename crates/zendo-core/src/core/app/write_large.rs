@@ -9,6 +9,7 @@
 //! (WRITE-26, A6W-110).
 use super::{App, Commands, Duration, Focus, Instant, KeyEvent};
 use crate::core::app::read::large as read_large;
+use crate::core::app::shown;
 use crate::core::app::{chat, files_apply, info, modes, work};
 use crate::core::docs;
 use crate::core::screen::status;
@@ -135,7 +136,7 @@ pub(in crate::core) fn quit(app: &mut App, cmds: &mut Commands) -> bool {
 /// A message of the docs group; true when it tells `Out::Stays`: the quit stays open once.
 pub(in crate::core) fn docs_stays(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -> bool {
     let mut stays = false;
-    for out in app.docs.update(msg, app.now) {
+    for out in shown::docs(app, msg) {
         stays |= matches!(out, docs::Out::Stays);
         files_apply::docs_said(app, cmds, out);
     }

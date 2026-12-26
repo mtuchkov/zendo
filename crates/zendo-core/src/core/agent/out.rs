@@ -9,6 +9,7 @@ use crate::core::shared::agent::{JobsOut, NamesOut, ProcessesOut, TitlesOut};
 use crate::core::shared::board;
 use crate::core::shared::input_out::InputOut;
 use crate::core::shared::session::{Message, TermOut, TermSaid};
+use crate::core::shared::shown::AgentShown;
 use crate::core::shared::state::InputDraft;
 use chrono::{DateTime, Local};
 use std::collections::BTreeMap;
@@ -246,6 +247,9 @@ pub enum Out {
     Processes(ProcessesOut),
     /// What the group heard from the agent that the root does with the data of the root (COMP-3).
     Heard(Heard),
+    /// The chat pane, the full screen, the terminal of the chat pane or the hold changed: the facts
+    /// that choose the receiver of a key, a click or a paste, which the root keeps (D-R1-2).
+    Shown(AgentShown),
 }
 
 /// What the terminals say, as the out of the group that names its kind.

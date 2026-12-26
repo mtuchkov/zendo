@@ -65,7 +65,7 @@ impl Docs {
             News::Find(news) => self.navigation_update(navigation::Msg::find_news(news), at),
             News::Tree(news) => self.navigation_update(navigation::Msg::tree_news(news), at),
             News::Library(news) => self.library_news(news, at),
-            News::Plain(msg) => self.update((*msg).into(), at),
+            News::Plain(msg) => self.route((*msg).into(), at),
             News::Base(answer) => self.navigation_update(navigation::Msg::base_answer(answer), at),
             // An answer of a search of a link without the agent session of the user: the group
             // cannot tell that the user is where the search was asked, so it opens nothing
@@ -86,6 +86,24 @@ impl Docs {
     /// The message goes to its child, with the part of the time `at` of the message of the root
     /// that the child takes (MSG-3); what the child tells goes to the root.
     pub fn update(&mut self, msg: Msg, at: core_shared::At) -> Vec<Out> {
+        let before = self.shown();
+        let mut outs = self.route(msg, at);
+        let shown = self.shown();
+        if shown != before {
+            outs.push(Out::Shown(shown));
+        }
+        outs
+    }
+
+    /// The facts of the group that choose the receiver of a key, a click or a paste (D-R1-2).
+    fn shown(&self) -> core_shared::shown::DocsShown {
+        core_shared::shown::DocsShown {
+            writing: self.writing(),
+            float_open: self.float_open(),
+        }
+    }
+
+    fn route(&mut self, msg: Msg, at: core_shared::At) -> Vec<Out> {
         match msg {
             Msg::Write { path, body, new } => {
                 self.storage_update(storage::Msg::Save { path, body, new }, at)

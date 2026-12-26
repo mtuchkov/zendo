@@ -8,6 +8,7 @@ use super::{
 };
 use crate::core::app::code_nav::search;
 use crate::core::app::docs_told::Find;
+use crate::core::app::shown;
 use crate::core::app::{
     Task, chat, cmd, events, field_keys, files, files_apply, info, jumps, modes, note_tabs,
     pointer, selection, version,
@@ -118,7 +119,7 @@ fn line_took(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
         Some(FieldAct::End) => Some(true),
         _ => None,
     };
-    let outs = app.docs.update(docs::Msg::find_line_key(edge), app.now);
+    let outs = shown::docs(app, docs::Msg::find_line_key(edge));
     let took = outs.iter().any(|out| matches!(out, docs::Out::FindTook));
     outs.into_iter()
         .for_each(|out| files_apply::docs_said(app, cmds, out));

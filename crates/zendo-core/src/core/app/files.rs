@@ -2,6 +2,7 @@
 use super::{App, Commands, Focus, Mode, PathBuf, Place, SESSIONS};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::note_tabs::colors;
+use crate::core::app::shown;
 use crate::core::app::{
     branch, conflict, cursor_map, events, files_apply, files_open, float, info,
     library as app_library, modes, note_tabs, steps, undo, version, work, write_large,
@@ -106,7 +107,7 @@ pub(in crate::core) fn write_note(app: &mut App, cmds: &mut Commands) {
         return;
     }
     // The text is made once, and each part that keeps it shares it (BUDGET-1).
-    let outs = app.docs.update(docs::Msg::editor_save_text(), app.now);
+    let outs = shown::docs(app, docs::Msg::editor_save_text());
     let Some((body, whole)) = outs.into_iter().find_map(|out| {
         if let docs::Out::Editor(editor_io::Out::SaveText(saved)) = out {
             Some(saved)

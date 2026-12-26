@@ -3,6 +3,7 @@
 //! messages, while the pane shows and its input changed, the core asks the runtime for the diff,
 //! one ask at a time; an input that changes meanwhile is asked for after the answer. The key of the
 //! input is made of versions and identities, not of the texts (BUDGET-1).
+use crate::core::app::shown;
 use crate::core::app::work::recap;
 use crate::core::app::{App, Commands, Focus, files, fit as app_fit, info, work as app_work};
 use crate::core::{app, docs, ui};
@@ -55,7 +56,7 @@ pub(in crate::core) fn top(app: &mut App, cmds: &mut Commands) {
 /// The screen shows the delta pane with `max` as the last first row of its text: the scroll stays
 /// in the text (LAYOUT-3).
 pub(in crate::core) fn fit(app: &mut App, max: usize) {
-    let said = app.docs.update(docs::Msg::work_fit(max), app.now);
+    let said = shown::docs(app, docs::Msg::work_fit(max));
     debug_assert!(said.is_empty(), "a fit tells nothing: {said:?}");
 }
 

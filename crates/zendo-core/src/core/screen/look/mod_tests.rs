@@ -2,6 +2,7 @@
 //! (COMP-4), with no other component.
 use super::{Cmd, Fonts, Look, Msg, Out, SafeCmd, Shown};
 use crate::core::screen::look::fonts;
+use crate::core::shared::shown::LookShown;
 use crate::keys::ThemeAct;
 
 /// The look at the fonts of the place of the tests.
@@ -31,7 +32,9 @@ fn opened() -> Look {
         "kitty".into(),
     );
     assert_eq!(look.update(place), []);
-    assert_eq!(look.update(Msg::open()), [Out::Ask(look_cmd())]);
+    // The root keeps whether the picker is open (D-R1-2).
+    let shown = Out::Shown(LookShown { open: true });
+    assert_eq!(look.update(Msg::open()), [Out::Ask(look_cmd()), shown]);
     let seen = fonts::Msg::Seen {
         installed: vec![font("JetBrains Mono"), font("Iosevka Term")],
         missing: false,
@@ -123,7 +126,11 @@ fn the_key_that_the_font_list_leaves_goes_back_to_the_picker() {
     let mut look = opened();
     assert_eq!(look.update(key(Some(ThemeAct::Down))), []);
     assert_eq!(look.view().theme, 1, "the next theme shows");
-    assert_eq!(look.update(key(Some(ThemeAct::Keep))), [Out::Keep(1)]);
+    let closed = Out::Shown(LookShown { open: false });
+    assert_eq!(
+        look.update(key(Some(ThemeAct::Keep))),
+        [Out::Keep(1), closed]
+    );
     assert!(!look.open(), "the picker closes");
 }
 
@@ -151,7 +158,8 @@ fn the_group_leaves_a_key_and_a_click_to_the_parent() {
     assert_eq!(look.update(Msg::click(None, false)), [Out::Unused]);
     let mut look = opened();
     assert_eq!(look.update(Msg::key(false, None, true)), [Out::Pass]);
-    assert_eq!(look.update(Msg::key(true, None, false)), []);
+    let closed = Out::Shown(LookShown { open: false });
+    assert_eq!(look.update(Msg::key(true, None, false)), [closed]);
     assert!(!look.open(), "esc closes the picker");
 }
 
@@ -182,5 +190,30 @@ fn the_answer_of_a_set_goes_out_as_a_flash_and_an_escape() {
     assert_eq!(
         look.update(answer.into()),
         [Out::Flash("Font: Iosevka Term".into()), Out::Safe(escape)]
+    );
+}
+
+// D-R1-2: the group tells the open of the theme picker once after an update that changed it, and
+// nothing after an update that did not.
+#[test]
+fn the_group_tells_the_open_of_the_picker_once_per_change() {
+    let mut look = Look::new(3);
+    let shown = |outs: Vec<Out>| {
+        outs.into_iter()
+            .filter(|o| matches!(o, Out::Shown(_)))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        shown(look.update(Msg::open())),
+        [Out::Shown(LookShown { open: true })]
+    );
+    assert_eq!(
+        shown(look.update(Msg::key(false, None, true))),
+        [],
+        "no change"
+    );
+    assert_eq!(
+        shown(look.update(Msg::close())),
+        [Out::Shown(LookShown { open: false })]
     );
 }

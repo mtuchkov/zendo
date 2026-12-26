@@ -3,6 +3,7 @@
 use super::{App, Cmd, Commands, FileOp, Focus, KeyEvent, Own, PathBuf, Refusal, SafeCmd};
 use crate::core::app::docs_told::{Find, Work};
 use crate::core::app::find::find_said;
+use crate::core::app::shown;
 use crate::core::app::work::work_said;
 use crate::core::app::{
     Task, cmd, field_keys, files, files_open, info, library, library_said, new, work,
@@ -14,7 +15,7 @@ use crate::keys::QuestionAct;
 
 /// A message of the docs group: the root does what the group cannot do alone (COMP-3).
 pub fn docs_msg(app: &mut App, cmds: &mut Commands, msg: docs::Msg) {
-    for out in app.docs.update(msg, app.now) {
+    for out in shown::docs(app, msg) {
         docs_said(app, cmds, out);
     }
 }
@@ -23,6 +24,8 @@ pub fn docs_msg(app: &mut App, cmds: &mut Commands, msg: docs::Msg) {
 pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
     match out {
         docs::Out::Library(out) => library_said::library_said(app, cmds, out),
+        // `shown::docs` keeps it already; the copy takes it again, as it is (D-R1-2).
+        docs::Out::Shown(shown) => app.shown.docs = shown,
         docs::Out::Editor(out) => editor_said(app, cmds, out),
         docs::Out::FindList => find_said(app, cmds, Find::List),
         docs::Out::FindBack => find_said(app, cmds, Find::Back),

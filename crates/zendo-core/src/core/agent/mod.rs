@@ -59,6 +59,7 @@ pub mod lay {
 
 use crate::core::shared::At;
 use crate::core::shared::agent;
+use crate::core::shared::shown::AgentShown;
 use background_work::BackgroundWork;
 use connection::Connection;
 use conversation::Conversation;
@@ -167,9 +168,24 @@ impl Agent {
     /// The message goes to its child; the out-messages that one child gives another stay in the
     /// group (COMP-7, COMP-8), the others go to the root. `at`: the time of the message (MSG-3).
     pub fn update(&mut self, msg: Msg, at: At) -> Vec<Out> {
+        let before = self.shown();
         let mut out = Vec::new();
         self.route(msg, at, &mut out);
+        let shown = self.shown();
+        if shown != before {
+            out.push(Out::Shown(shown));
+        }
         out
+    }
+
+    /// The facts of the group that choose the receiver of a key, a click or a paste (D-R1-2).
+    fn shown(&self) -> AgentShown {
+        AgentShown {
+            chat: self.chat_shown(),
+            full_screen: self.full_screen(),
+            pane_slot: self.pane_slot(),
+            held: self.hold().is_some(),
+        }
     }
 
     fn route(&mut self, msg: Msg, at: At, out: &mut Vec<Out>) {

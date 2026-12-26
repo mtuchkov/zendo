@@ -2696,3 +2696,31 @@ fn say_it_here_with_a_selection_rewrites_it_and_ends_it() {
     assert_eq!(start.about, "the selection");
     assert_eq!(d.read_selection(), None, "the read selection ended");
 }
+
+/// The facts that choose a receiver, which the outs of one update tell.
+fn told(outs: &[Out]) -> Vec<core_shared::shown::DocsShown> {
+    let shown = |o: &Out| match o {
+        Out::Shown(shown) => Some(*shown),
+        _ => None,
+    };
+    outs.iter().filter_map(shown).collect()
+}
+
+// D-R1-2: the group tells write mode and the float once after an update that changed them, and
+// nothing after an update that did not; a new group starts as the copy of the root starts.
+#[test]
+fn the_group_tells_write_mode_and_the_float_once_per_change() {
+    use core_shared::shown::DocsShown;
+    let mut d = Docs::default();
+    assert_eq!(d.shown(), DocsShown::default());
+    let opened = told(&d.update(Msg::editor_open_float(None), times::now()));
+    assert_eq!(opened.len(), 1, "{opened:?}");
+    assert!(opened[0].float_open, "{opened:?}");
+    assert_eq!(
+        told(&d.update(Msg::Focused(false), times::now())),
+        [],
+        "no change"
+    );
+    let closed = told(&d.update(Msg::editor_close_float(), times::now()));
+    assert_eq!(closed, [DocsShown::default()]);
+}

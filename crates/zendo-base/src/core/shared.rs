@@ -92,6 +92,7 @@ pub mod lsp;
 pub mod nav;
 pub use file_op::{FileOp, FileRequest, Refusal};
 pub mod other;
+pub mod shown;
 pub use other::Other;
 pub mod place;
 pub mod procs;

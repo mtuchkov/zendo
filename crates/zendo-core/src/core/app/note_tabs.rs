@@ -2,6 +2,7 @@
 //! tab, the actions and a click change the active tab. The tabs are in the state of the repo, by
 //! agent session; each step writes the open document into the active tab (TABS-3, TABS-4, TABS-13).
 use super::{App, Cmd, Commands, Focus, Pass, Path, PathBuf, Place, Pointed, Target, Why};
+use crate::core::app::shown;
 use crate::core::app::{cmd, docs_calls, files, files_apply, find, info, jumps, version};
 use crate::core::docs;
 use crate::core::shared::disk::Source;
@@ -52,10 +53,7 @@ pub(super) fn tabs_msg(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -> Op
 
 /// The tabs of the saved state replace the tabs of each session (TABS-13).
 pub(super) fn load_tabs(app: &mut App) {
-    app.docs.update(
-        docs::Msg::tabs_loaded(app.state.session_tabs.clone()),
-        app.now,
-    );
+    shown::docs(app, docs::Msg::tabs_loaded(app.state.session_tabs.clone()));
 }
 
 /// A rename or a move in zendo: the tabs of the sessions `sessions`, whose checkout holds the

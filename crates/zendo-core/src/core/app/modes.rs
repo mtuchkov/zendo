@@ -1,5 +1,6 @@
 //! The modes of the screen: the notes list, search and the theme picker.
 use super::{App, Cmd, Commands, Focus, KeyCode, KeyEvent, SafeCmd, THEMES};
+use crate::core::app::shown;
 use crate::core::app::{cmd, info, tree, work};
 use crate::core::screen::look::{self, Out};
 use crate::keys::ThemeAct;
@@ -48,7 +49,7 @@ pub(in crate::core) enum Route {
 /// to it. The group decides the messages between the picker and its font list (COMP-8).
 pub(in crate::core) fn look_msg(app: &mut App, cmds: &mut Commands, msg: look::Msg) -> Route {
     let mut route = Route::Took;
-    for out in app.look.update(msg) {
+    for out in shown::look(app, msg) {
         match out {
             Out::Unused => route = Route::Unused,
             Out::Pass => route = Route::Passed,
@@ -60,6 +61,8 @@ pub(in crate::core) fn look_msg(app: &mut App, cmds: &mut Commands, msg: look::M
             Out::Ask(ask) => cmds.push(Cmd::Look(ask)),
             Out::Safe(ask) => cmds.push(Cmd::Safe(SafeCmd::Look(ask))),
             Out::Flash(text) => info::flash(app, text),
+            // `shown::look` keeps it already; the copy takes it again, as it is (D-R1-2).
+            Out::Shown(shown) => app.shown.look = shown,
         }
     }
     route

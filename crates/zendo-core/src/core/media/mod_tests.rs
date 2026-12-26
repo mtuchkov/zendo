@@ -2,6 +2,7 @@
 //! out-messages (COMP-4), with no other component.
 use super::{Cmd, Msg, Out, SafeCmd, Shown, Sound};
 use crate::core::media::{attention, music};
+use crate::core::shared::shown::SoundShown;
 use std::path::PathBuf;
 use zendo_test_support::testing;
 
@@ -200,4 +201,21 @@ fn the_group_tells_the_blinks_of_its_attention() {
     sound.update(Msg::seen(vec![1]));
     sound.update(Msg::forks(vec![9], vec![9]));
     assert!(!sound.blinking(), "no blink is left");
+}
+
+// D-R1-2: the group tells the focus of the terminal once after an update that changed it, and
+// nothing after an update that did not; a new group has the focus, as the copy of the root starts.
+#[test]
+fn the_group_tells_the_focus_once_per_change() {
+    let mut s = sound();
+    assert_eq!(s.shown(), SoundShown::default());
+    let [attention, music] = Msg::focus(false);
+    let lost = SoundShown { focused: false };
+    assert!(s.update(attention).contains(&Out::Shown(lost)));
+    assert!(!s.update(music).iter().any(|o| matches!(o, Out::Shown(_))));
+    let [attention, _] = Msg::focus(true);
+    assert!(
+        s.update(attention)
+            .contains(&Out::Shown(SoundShown::default()))
+    );
 }

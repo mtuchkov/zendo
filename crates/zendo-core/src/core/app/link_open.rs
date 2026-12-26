@@ -5,6 +5,7 @@
 use super::note_tabs::TabChange;
 use super::{App, Cmd, Commands, Focus, Pass, Path, PathBuf, SafeCmd};
 use crate::core::app::code_nav::comments;
+use crate::core::app::shown;
 use crate::core::app::{
     Task, code_nav, events, files, files_apply, fit, info, input, jumps, note_tabs, steps,
     transcript_keys, version,
@@ -77,7 +78,7 @@ pub(in crate::core) fn link_news(app: &mut App, cmds: &mut Commands, news: docs:
 
 /// A message of the search of a link to the docs group. True when a search of a link went.
 fn link_open_msg(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -> bool {
-    let outs = app.docs.update(msg, app.now);
+    let outs = shown::docs(app, msg);
     let asked = outs.iter().any(|out| matches!(out, docs::Out::LinkAsked));
     outs.into_iter()
         .for_each(|out| files_apply::docs_said(app, cmds, out));

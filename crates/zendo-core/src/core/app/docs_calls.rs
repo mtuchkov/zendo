@@ -1,6 +1,7 @@
 //! The messages of the docs group whose outs the caller reads: the library and the writes.
 use super::{App, Commands};
 use crate::core::app::files_apply;
+use crate::core::app::shown;
 use crate::core::docs;
 
 /// A message of the docs group: the commands that it asks for go to the runtime, those of the
@@ -11,7 +12,7 @@ pub(in crate::core) fn docs_update(
     cmds: &mut Commands,
     msg: docs::Msg,
 ) -> Vec<docs::Out> {
-    let outs = app.docs.update(msg, app.now);
+    let outs = shown::docs(app, msg);
     let asks = |o: &docs::Out| {
         matches!(
             o,

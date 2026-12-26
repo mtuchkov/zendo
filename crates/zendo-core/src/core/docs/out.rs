@@ -8,6 +8,7 @@ use crate::core::shared::link_ask::NoLink;
 use crate::core::shared::lsp::client::Symbol;
 use crate::core::shared::own_text::OwnText;
 use crate::core::shared::saved_tabs::Visit;
+use crate::core::shared::shown::DocsShown;
 use crate::core::shared::state::LastDoc;
 use crate::core::shared::tree_io::Out as TreeOut;
 use crate::core::shared::work_io::{Cmd as WorkCmd, Out as WorkOut};
@@ -164,6 +165,9 @@ pub enum Out {
     LinkFile(PathBuf, Option<u32>),
     /// No target of the link is there: the key does what it did before (LINK-8).
     NoLink(NoLink),
+    /// Write mode or the float changed: the facts that choose the receiver of a key, a click or a
+    /// paste, which the root keeps (D-R1-2).
+    Shown(DocsShown),
 }
 
 impl Out {

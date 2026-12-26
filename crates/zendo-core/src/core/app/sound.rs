@@ -5,6 +5,7 @@ use super::{
     App, Cmd, Commands, KeyCode, KeyEvent, Overlay, Pointed, SafeCmd, Setting, Target, info,
     overlays,
 };
+use crate::core::app::shown;
 use crate::core::media::{Msg as SoundMsg, Out as SoundOut};
 use crate::keys::Pane;
 
@@ -12,7 +13,7 @@ use crate::keys::Pane;
 /// config, and to the stack of the overlays, where the question of the music opens and closes
 /// (OVERLAY-1, OVERLAY-3).
 pub fn sound_msg(app: &mut App, cmds: &mut Commands, msg: SoundMsg) {
-    for out in app.sound.update(msg) {
+    for out in shown::sound(app, msg) {
         match out {
             // The loop of the program rings the bell (ATTN-12).
             SoundOut::Safe(ask) => cmds.push(Cmd::Safe(SafeCmd::Sound(ask))),
@@ -47,6 +48,8 @@ pub fn sound_msg(app: &mut App, cmds: &mut Commands, msg: SoundMsg) {
                 });
             }
             SoundOut::Flash(text) => info::flash(app, text),
+            // `shown::sound` keeps it already; the copy takes it again, as it is (D-R1-2).
+            SoundOut::Shown(shown) => app.shown.sound = shown,
             SoundOut::QuestionOpened => app
                 .overlays
                 .update(overlays::Msg::Open(Overlay::MusicQuestion)),

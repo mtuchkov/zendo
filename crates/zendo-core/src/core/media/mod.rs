@@ -7,6 +7,7 @@
 pub mod attention;
 pub mod music;
 
+use crate::core::shared::shown::SoundShown;
 use attention::Attention;
 use music::Music;
 use std::path::PathBuf;
@@ -151,6 +152,9 @@ pub enum Out {
     /// A blink started, or the focus came back: the parent gives what the screen shows at its
     /// next look (ATTN-4, ATTN-11).
     LookAgain,
+    /// The terminal got or lost the focus: the fact that chooses the receiver of a move of the
+    /// pointer, which the root keeps (D-R1-2).
+    Shown(SoundShown),
 }
 
 impl Sound {
@@ -219,9 +223,22 @@ impl Sound {
     }
 
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
-        match msg {
+        let before = self.shown();
+        let mut outs = match msg {
             Msg::Attention(msg) => self.attention_msg(msg),
             Msg::Music(msg) => self.music_msg(msg),
+        };
+        let shown = self.shown();
+        if shown != before {
+            outs.push(Out::Shown(shown));
+        }
+        outs
+    }
+
+    /// The fact of the group that chooses the receiver of a move of the pointer (D-R1-2).
+    fn shown(&self) -> SoundShown {
+        SoundShown {
+            focused: self.attention.focused(),
         }
     }
 

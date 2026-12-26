@@ -2,6 +2,7 @@
 //! the files that it opens, the view that the state keeps, and the questions of the other modules
 //! of the root, which name no message of the tree.
 use super::{App, Commands, Focus, Instant, KeyEvent, Path, PathBuf};
+use crate::core::app::shown;
 use crate::core::app::{
     base_pick, chat, cmd, count, field_keys, files, files_apply, float, info, jumps, library,
     modes, work, worktree,
@@ -173,7 +174,7 @@ pub(in crate::core) fn folder_made(app: &mut App, cmds: &mut Commands) {
 /// them (FILES-90). A fit tells nothing.
 pub(in crate::core) fn fit(app: &mut App, rows: usize, height: usize) {
     let fit = docs::Msg::tree_fit(rows, height);
-    let said = app.docs.update(fit, app.now);
+    let said = shown::docs(app, fit);
     debug_assert!(said.is_empty(), "a fit tells nothing: {said:?}");
 }
 
@@ -265,7 +266,7 @@ pub(in crate::core) fn tree(app: &mut App, cmds: &mut Commands, msg: docs::Msg) 
 
 fn send(app: &mut App, cmds: &mut Commands, msg: docs::Msg, sent: Sent) -> Vec<TreeOut> {
     let mut answers = Vec::new();
-    for out in app.docs.update(msg, app.now) {
+    for out in shown::docs(app, msg) {
         match out {
             docs::Out::Tree(out) => answers.extend(said(app, cmds, out, sent)),
             // A scan or the read of the structure, and what the library says of the structure.

@@ -3,6 +3,7 @@
 //! (LAYOUT-3).
 use super::{App, At, Commands, Focus, Pass, Rect, Target, overlays, rekey};
 use crate::core::app::read::large;
+use crate::core::app::shown;
 use crate::core::app::work::review;
 use crate::core::app::{delta, events, files_open, find, input, tree, work};
 use crate::core::screen::{rekey as core_rekey, side};
@@ -43,7 +44,7 @@ pub fn fit(app: &mut App, cmds: &mut Commands) {
     if app.docs.float_open() {
         // The float stands over the note pane of the screen behind it (FLOAT-8).
         let rect = ui::float_rect(app, &ui::layout(app, Pass::Screen));
-        app.docs.update(docs::Msg::editor_float_rect(rect), app.now);
+        shown::docs(app, docs::Msg::editor_float_rect(rect));
         fit_write(app, cmds, Pass::Front, &ui::layout(app, Pass::Front));
     }
     // The button of a key follows the focus and the mode of the screen in front, also with a
@@ -307,7 +308,7 @@ fn fit_panes(app: &mut App, pass: Pass, lay: &ScreenLayout) {
 
 /// A correction of the read view of the pass: it tells nothing.
 pub(super) fn reader(app: &mut App, pass: Pass, msg: docs::Msg) {
-    app.docs.update(msg.in_pass(pass), app.now);
+    shown::docs(app, msg.in_pass(pass));
 }
 
 /// The view of write mode follows the cursor of the editor.

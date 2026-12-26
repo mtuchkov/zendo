@@ -1,6 +1,7 @@
 //! The news of the disk and of the writes: files that changed, writes that ended or failed.
 use super::{before_look, look_now};
 use crate::core::app::chip_keys::tools;
+use crate::core::app::shown;
 use crate::core::app::{
     App, Commands, Overlay, PathBuf, attention, branch, events, files_apply, find, info,
     library as app_library, new, tips as app_tips, tree, undo, version, wake, work, worktree,
@@ -15,7 +16,7 @@ use std::mem;
 /// did lets the steps that waited for it go on; a failed one is told once, and keeps its text in
 /// the editor, marked as not saved (WRITE-3, FAIL-1).
 pub(in crate::core) fn writes_news(app: &mut App, cmds: &mut Commands, news: docs::News) {
-    for out in app.docs.update(docs::Msg::News(news), app.now) {
+    for out in shown::docs(app, docs::Msg::News(news)) {
         match out {
             docs::Out::WritesGo(steps) => written(app, cmds, steps),
             docs::Out::WriteFailed {
