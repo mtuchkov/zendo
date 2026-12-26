@@ -96,12 +96,12 @@ impl Msg {
 
     /// Write mode: the document of the read view takes the lines of the editor, with the key, the
     /// width and the limit of the change; its `src` is empty (DOC-7).
-    pub fn editor_written(change: Box<DocumentChange>) -> Msg {
+    pub(in crate::core::docs) fn editor_written(change: Box<DocumentChange>) -> Msg {
         Msg::Editing(editing::Msg::editor_written(change))
     }
 
     /// Write mode: the live block follows the cursor line, which shows as source or not (DOC-7).
-    pub fn editor_live(line: (usize, bool)) -> Msg {
+    pub(in crate::core::docs) fn editor_live(line: (usize, bool)) -> Msg {
         Msg::Editing(editing::Msg::editor_live(line))
     }
 
@@ -238,7 +238,7 @@ impl Msg {
     /// Write mode begins on the document `rel`, the one that the editor holds: the editor asks for
     /// its stored history, which comes back as `Resume` (UNDO-4, UNDO-6). The editor does not check
     /// `rel`: the sender names the document of the editor.
-    pub fn editor_resume_log(rel: String) -> Msg {
+    pub(in crate::core::docs) fn editor_resume_log(rel: String) -> Msg {
         Msg::Editing(editing::Msg::editor_resume_log(rel))
     }
 

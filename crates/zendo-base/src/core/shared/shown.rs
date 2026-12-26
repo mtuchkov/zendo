@@ -1,8 +1,11 @@
 //! The facts that choose the receiver of a key, a click or a paste (D-R1-2): which pane shows or is
 //! in front, write mode, an open float, an open look overlay and the focus of the terminal. Each
 //! pillar tells its record to its parent after an update that changed it (`Out::Shown`), and the
-//! root keeps a copy; the root reads nothing else of a pillar to pick a receiver. No path, no text
-//! and no key of a document is in a record. The core decides; no model lives here.
+//! root keeps a copy. The decisions of the root that pick a receiver read the copy (the copy items
+//! of plan part 6.2, `fit::fit` and `delta::key`); views and queries of the root that send no
+//! message, such as `input::key_pane`, `input::slash_types`, `input::help_pane_now` and
+//! `terminal::pane_terminal`, still read the same facts of the pillars. No path, no text and no
+//! key of a document is in a record. The core decides; no model lives here.
 
 /// What the docs group tells of the note pane: write mode is on, the float of a new note is open
 /// (DOC-1, FLOAT-14).

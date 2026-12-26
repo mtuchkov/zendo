@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 impl Msg {
     /// `step` goes on when the writes of `path` are done.
-    pub fn writes_then(path: PathBuf, step: AfterWrite) -> Msg {
+    pub(in crate::core::docs) fn writes_then(path: PathBuf, step: AfterWrite) -> Msg {
         Msg::Storage(storage::Msg::writes_then(path, step))
     }
 

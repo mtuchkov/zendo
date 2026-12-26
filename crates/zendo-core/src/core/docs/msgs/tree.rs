@@ -23,7 +23,7 @@ impl Msg {
     }
 
     /// Scan the notes folder `under` of `root` alone.
-    pub fn tree_scan_in(root: PathBuf, under: PathBuf) -> Msg {
+    pub(in crate::core::docs) fn tree_scan_in(root: PathBuf, under: PathBuf) -> Msg {
         Msg::Navigation(navigation::Msg::tree_scan_in(root, under))
     }
 
@@ -45,7 +45,7 @@ impl Msg {
 
     /// zendo moved `old` to `new`, both from the root of the repository: the worktree changed view
     /// pairs them (FILES-87).
-    pub fn tree_moved_here(old: PathBuf, new: PathBuf) -> Msg {
+    pub(in crate::core::docs) fn tree_moved_here(old: PathBuf, new: PathBuf) -> Msg {
         Msg::Navigation(navigation::Msg::tree_moved_here(old, new))
     }
 

@@ -1,6 +1,5 @@
 //! The docs group without the root (COMP-4, COMP-7).
 use super::{Docs, Msg, News, Out};
-use crate::core::app::Mode;
 use crate::core::docs::editing;
 use crate::core::docs::editing::editor::{Annotated, DocumentChange, read};
 use crate::core::docs::editing::large::Cmd as LargeCmd;
@@ -12,6 +11,7 @@ use crate::core::docs::navigation::{find, library, tree as core_tree};
 use crate::core::docs::storage::{self, conflicts, logs, writes};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, TreePlain, WorkPlain};
 use crate::core::shared::disk::{Seen, Stamp, StructureNow};
+use crate::core::shared::edit_mode::Mode;
 use crate::core::shared::field_msg::{FieldAt, FieldMsg};
 use crate::core::shared::file_op::Follow;
 use crate::core::shared::find_grep;

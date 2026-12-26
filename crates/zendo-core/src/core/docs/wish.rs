@@ -4,7 +4,7 @@
 //! that shows. Each act tells what the messages of the children that it gives tell.
 use super::wish_fit::Fit;
 use super::{Ask, Docs, Msg, Out};
-use crate::core::app::Mode;
+use crate::core::shared::edit_mode::Mode;
 use crate::core::shared::large_doc::Step;
 use crate::core::shared::{AfterWrite, At};
 use std::path::{Path, PathBuf};

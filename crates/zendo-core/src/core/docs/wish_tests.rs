@@ -1,11 +1,11 @@
 //! The acts that the root asks of the docs group, which the group decides with its own facts
 //! (ADR 0048, rule 2; COMP-4): a model and a message, and its model and its out-messages.
 use super::Wish;
-use crate::core::app::Mode;
 use crate::core::docs::navigation::{self, library};
 use crate::core::docs::storage::logs;
 use crate::core::docs::{Docs, Msg, Out};
 use crate::core::shared::disk::Seen;
+use crate::core::shared::edit_mode::Mode;
 use crate::core::shared::library_io::Out as LibraryOut;
 use crate::core::shared::{AfterWrite, Place};
 use crate::core::times;
