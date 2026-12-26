@@ -255,6 +255,53 @@ fn a_write_holds_the_whole_text_of_its_file() {
     );
 }
 
+// WRITE-13, S76-27, NOTE-35: a save takes its base from the first of its names that the library
+// knows: while the move of a.md to b.md waits for its answer, the library has the note under
+// b.md, and a new note that took a.md is another note, so the save of a.md goes on b.md.
+#[test]
+fn a_save_under_a_held_move_takes_the_text_of_the_new_name() {
+    let mut d = Docs::default();
+    let (a, b) = (
+        PathBuf::from("/r/docs/notes/a.md"),
+        PathBuf::from("/r/docs/notes/b.md"),
+    );
+    let moved = Msg::Moved {
+        old: a.clone(),
+        new: b.clone(),
+        follow: Follow::Asked,
+    };
+    d.update(moved, times::now());
+    let ticket = load(&mut d);
+    let notes = vec![
+        note("/r/docs/notes/b.md", "moved\n"),
+        note("/r/docs/notes/a.md", "other\n"),
+    ];
+    d.update(
+        to_library(FilesMsg::Loaded {
+            ticket,
+            notes,
+            gone: vec![],
+            waiting: vec![],
+            busy: vec![],
+            held: None,
+        }),
+        times::now(),
+    );
+    let outs = d.update(
+        Msg::Write {
+            path: a.clone(),
+            body: "mine\n".into(),
+            new: false,
+        },
+        times::now(),
+    );
+    let base = outs.iter().find_map(|o| match o {
+        Out::Write(super::Cmd::Writes(writes_io::Cmd::Write { base, .. })) => Some(base.clone()),
+        _ => None,
+    });
+    assert_eq!(base, Some(Some(BaseHash::of("moved\n"))), "{outs:?}");
+}
+
 // WRITE-2, WRITE-10 (S71-13, S71-22, c10): the merge of a change from outside is built on the
 // file from outside, not on the write that waits: its write says so, also while a write waits.
 #[test]
