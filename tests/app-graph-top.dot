@@ -179,7 +179,7 @@ digraph app_top {
   "core/logs" -> "text" [label="6"];
   "core/look" -> "core/fonts" [label="9"];
   "core/look" -> "core/picker" [label="7"];
-  "core/lsp" -> "core/shared" [label="23"];
+  "core/lsp" -> "core/shared" [label="24"];
   "core/media" -> "core/attention" [label="5"];
   "core/media" -> "core/music" [label="6"];
   "core/media" -> "core/shared" [label="1"];

@@ -248,6 +248,13 @@ impl Lsp {
             }
             Msg::News(News::Event(run, event), at) => self.event(run, event, at, &mut out),
             Msg::News(News::Memory(bytes), _) => self.memory = bytes,
+            // A hover asks only the server that reads no code: while it does, nothing shows
+            // (NAV-15).
+            Msg::Ask {
+                kind: Kind::Hover,
+                ref path,
+                ..
+            } if !self.ready(path) => {}
             Msg::Ask {
                 kind,
                 path,
