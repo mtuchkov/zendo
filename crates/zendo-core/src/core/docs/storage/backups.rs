@@ -3,7 +3,7 @@
 //! backup waits wait too (WRITE-26), and the choice of the user goes to the writes, and through the
 //! docs group to the editors and the library (WRITE-29).
 use super::conflicts::{Msg as ConflictsMsg, Out as ConflictsOut};
-use super::msg::Loaded;
+use super::msg::{self, Loaded};
 use super::writes::{Msg as WritesMsg, Out as WritesOut, Writes};
 use super::{Out, Storage};
 use std::path::PathBuf;
@@ -20,7 +20,12 @@ impl Storage {
     fn conflict_said(&mut self, out: ConflictsOut) -> Vec<Out> {
         match out {
             ConflictsOut::Ask(r) => vec![Out::Ask(r)],
-            ConflictsOut::Hold(path) => self.hold(path),
+            // A backup holds the writes of the file; the writes judge the text that waits by the
+            // text of zendo that the backup holds (WRITE-3, S74-20).
+            ConflictsOut::Hold { path, zendo } => {
+                let said = self.writes_update(WritesMsg::Held { path, zendo });
+                said.into_iter().filter_map(msg::writes_said).collect()
+            }
             ConflictsOut::Flash(text) => vec![Out::Flash(text)],
             // A command of the backup failed for a text in no file that kept a quit once: the root
             // keeps the words of the quit (WRITE-7, S74-26).
@@ -67,21 +72,6 @@ impl Storage {
                 }]
             }
         }
-    }
-
-    /// A backup of `path` holds its writes. A text of zendo that waits and that no file holds is
-    /// not saved (WRITE-3, S74-20).
-    fn hold(&mut self, path: PathBuf) -> Vec<Out> {
-        self.writes_update(WritesMsg::Hold {
-            path: path.clone(),
-            text: None,
-            disk: None,
-        });
-        let lost = self
-            .writes
-            .text_of(&path)
-            .is_some_and(|(_, latest)| self.conflicts.text_of_zendo(&path) != Some(latest));
-        lost.then_some(Out::NotWritten(path)).into_iter().collect()
     }
 
     /// The choice of a backup that was there is on the disk (`chosen`: what the file holds, which
@@ -173,7 +163,7 @@ impl Storage {
             ConflictsOut::Ask(r) => Some(Out::Ask(r)),
             // The `WritesMsg::Hold` above holds the writes of the file already, with the text of
             // zendo and what the disk has: the keep needs no second hold.
-            ConflictsOut::Hold(_) => None,
+            ConflictsOut::Hold { .. } => None,
             // A keep tells only the two above (`a_conflict_keeps_the_text_of_zendo_and_asks`).
             ConflictsOut::Done { .. }
             | ConflictsOut::Flash(_)

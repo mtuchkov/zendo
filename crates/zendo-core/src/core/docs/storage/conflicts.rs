@@ -106,8 +106,13 @@ pub enum Msg {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Out {
     Ask(Cmd),
-    /// The backup of `path` waits: so do its writes (WRITE-26).
-    Hold(PathBuf),
+    /// The backup of `path` waits: so do its writes (WRITE-26). `zendo`: the text of zendo that
+    /// the backup holds after the message, with which the writes judge the text that waits
+    /// (S74-20).
+    Hold {
+        path: PathBuf,
+        zendo: Option<String>,
+    },
     /// No backup of `path` waits any more. `side`: the choice of zendo that the disk has; none:
     /// the backup went with no choice of this zendo. `ours`: the backup held the text of zendo.
     /// `versions`: the two files at the last read. `apart`: the text of zendo waits for a backup of
@@ -128,7 +133,19 @@ pub enum Out {
 }
 
 impl Conflicts {
+    /// The message changes the backups; each hold tells the text of zendo that the backup of its
+    /// file holds after the message (S74-20).
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
+        let mut outs = self.apply(msg);
+        for out in &mut outs {
+            if let Out::Hold { path, zendo } = out {
+                *zendo = self.text_of_zendo(path).map(str::to_string);
+            }
+        }
+        outs
+    }
+
+    fn apply(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
             Msg::Keep { path, text, chosen } => {
                 self.waiting.insert(
@@ -145,14 +162,15 @@ impl Conflicts {
                         path: path.clone(),
                         text,
                     }),
-                    Out::Hold(path),
+                    Out::Hold { path, zendo: None },
                 ]
             }
             Msg::Seen(seen) => self.seen(seen),
             Msg::Look(path) => {
                 self.waiting.entry(path.clone()).or_default();
                 self.asked.insert(path.clone());
-                vec![Out::Ask(Cmd::Look { path: path.clone() }), Out::Hold(path)]
+                let ask = Out::Ask(Cmd::Look { path: path.clone() });
+                vec![ask, Out::Hold { path, zendo: None }]
             }
             Msg::Waits { path, versions } => self.found(path, Found::Both(versions)),
             Msg::News(News::Found { path, found }) => self.found(path, found),

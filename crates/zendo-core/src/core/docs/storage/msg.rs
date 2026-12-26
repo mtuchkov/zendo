@@ -333,6 +333,7 @@ pub(super) fn writes_said(out: writes::Out) -> Option<Out> {
         writes::Out::Placed { asked, at } => Some(Out::NotePlaced { asked, at }),
         writes::Out::Waits => Some(Out::WritesWait),
         writes::Out::Waiting(paths) => Some(Out::Waiting(paths)),
+        writes::Out::NotWritten(path) => Some(Out::NotWritten(path)),
         _ => None,
     }
 }

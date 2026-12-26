@@ -11,6 +11,14 @@ fn path() -> PathBuf {
     PathBuf::from("/r/docs/a.md")
 }
 
+/// The hold of the writes of `a.md`, with `zendo`, the text of zendo that its backup holds.
+fn hold(zendo: Option<&str>) -> Out {
+    Out::Hold {
+        path: path(),
+        zendo: zendo.map(str::to_string),
+    }
+}
+
 /// The light model that the root gives with a click (WRITE-20).
 fn api() -> Api {
     Api {
@@ -68,7 +76,7 @@ fn a_conflict_keeps_the_text_of_zendo_and_asks() {
                 path: path(),
                 text: "zendo\nmine\n".into()
             }),
-            Out::Hold(path())
+            hold(None)
         ]
     );
     assert!(c.holds(&path()));
@@ -141,7 +149,7 @@ fn a_changed_file_shows_the_conflict_again() {
         path: path(),
         found: both(text("zendo\nagain\n"), text("zendo\nmine\n")),
     }));
-    assert_eq!(outs, vec![Out::Hold(path())]);
+    assert_eq!(outs, vec![hold(Some("zendo\nmine\n"))]);
     assert!(c.shown().is_some(), "the question again");
     assert!(
         c.lost_rows()
@@ -166,7 +174,7 @@ fn no_valid_version_is_a_failure() {
         found: both(Version::Missing, Version::Bytes(BaseHash::of("x"))),
     }));
     assert!(
-        matches!(&outs[..], [Out::Hold(_), Out::Flash(f)] if f.contains("a.md~~") && f.contains("delete")),
+        matches!(&outs[..], [Out::Hold { .. }, Out::Flash(f)] if f.contains("a.md~~") && f.contains("delete")),
         "{outs:?}"
     );
     assert!(c.shown().is_none());
@@ -271,7 +279,7 @@ fn a_backup_like_the_file_goes_with_no_question() {
     assert_eq!(
         outs,
         vec![
-            Out::Hold(path()),
+            hold(None),
             Out::Ask(Cmd::Choose {
                 path: path(),
                 keep: Side::File,
@@ -578,7 +586,7 @@ fn a_keep_again_with_a_later_text_is_the_text_of_zendo() {
     }));
     assert_eq!(
         outs,
-        vec![Out::Hold(path())],
+        vec![hold(Some("zendo\nmine more\n"))],
         "no word of a backup that was there"
     );
     assert!(c.shown().unwrap().1.contains("keeps the text of zendo"));
@@ -830,7 +838,7 @@ fn a_write_over_a_backup_that_waits_asks_for_a_look() {
     let mut c = Conflicts::default();
     assert_eq!(
         c.update(Msg::Look(path())),
-        vec![Out::Ask(Cmd::Look { path: path() }), Out::Hold(path())]
+        vec![Out::Ask(Cmd::Look { path: path() }), hold(None)]
     );
     assert!(
         c.holds(&path()) && c.shown().is_none(),
@@ -840,7 +848,7 @@ fn a_write_over_a_backup_that_waits_asks_for_a_look() {
         path: path(),
         found: both(text("outside\n"), text("zendo\n")),
     }));
-    assert_eq!(outs, vec![Out::Hold(path())]);
+    assert_eq!(outs, vec![hold(None)], "a look finds no backup of zendo");
     assert!(c.shown().is_some(), "the question of the backup");
 
     let mut c = Conflicts::default();
@@ -861,4 +869,25 @@ fn a_write_over_a_backup_that_waits_asks_for_a_look() {
         "{outs:?}"
     );
     assert!(!c.holds(&path()));
+}
+
+// S74-20, WRITE-3, COMP-3: each hold of the writes tells the text of zendo that the backup holds
+// after the message, so the writes decide whether the text that waits is in no file: none before
+// the backup is read, and none for a backup that is not of zendo.
+#[test]
+fn a_hold_tells_the_text_of_zendo_that_the_backup_holds() {
+    let mut c = Conflicts::default();
+    let outs = c.update(Msg::Keep {
+        path: path(),
+        text: "zendo\nmine\n".into(),
+        chosen: false,
+    });
+    assert!(outs.contains(&hold(None)), "{outs:?}");
+    let outs = c.update(Msg::News(News::Found {
+        path: path(),
+        found: both(text("zendo\noutside\n"), text("zendo\nmine\n")),
+    }));
+    assert_eq!(outs, vec![hold(Some("zendo\nmine\n"))]);
+    let outs = c.update(Msg::Look(path()));
+    assert!(outs.contains(&hold(Some("zendo\nmine\n"))), "{outs:?}");
 }

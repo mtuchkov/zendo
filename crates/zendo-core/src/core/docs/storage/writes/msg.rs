@@ -31,6 +31,13 @@ pub enum Msg {
         text: Option<String>,
         disk: Option<String>,
     },
+    /// A backup of `path` waits, which holds the text of zendo `zendo`: its writes wait for the
+    /// choice (WRITE-26), and a text that waits and that the backup does not hold is in no file:
+    /// it is not saved (WRITE-3, S74-20).
+    Held {
+        path: PathBuf,
+        zendo: Option<String>,
+    },
     /// No backup of `path` waits: the file holds `disk` (none: as the model knew it). With `write`,
     /// the text of zendo that waits, or `text` in its place, goes on that file; else it goes.
     Release {
@@ -126,6 +133,8 @@ pub enum Out {
     /// The paths whose write waits, also after a failure, sorted: they changed since the writes
     /// told them last; a load leaves them out (WRITE-13).
     Waiting(Vec<PathBuf>),
+    /// The text of `path` that waits is in no file: the editors mark it as not saved (WRITE-3).
+    NotWritten(PathBuf),
 }
 
 impl Writes {
@@ -147,6 +156,11 @@ impl Writes {
             Msg::Hold { path, text, disk } => {
                 self.hold(path, text, disk);
                 None
+            }
+            Msg::Held { path, zendo } => {
+                self.hold(path.clone(), None, None);
+                self.in_no_file(&path, zendo.as_deref())
+                    .then_some(Out::NotWritten(path))
             }
             Msg::Release {
                 path,

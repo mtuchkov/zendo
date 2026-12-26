@@ -227,6 +227,13 @@ impl Writes {
         self.held.iter()
     }
 
+    /// A text of `path` waits, and the text of zendo `zendo` that its backup holds is not it: the
+    /// text is in no file (S74-20).
+    fn in_no_file(&self, path: &Path, zendo: Option<&str>) -> bool {
+        self.text_of(path)
+            .is_some_and(|(_, latest)| zendo != Some(latest))
+    }
+
     /// The exit stopped once for the text of `path` that waits now (S74-20).
     pub fn stopped_for(&self, path: &Path) -> bool {
         let latest = self.waiting.get(path).map(|waiting| &waiting.latest);
