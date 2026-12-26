@@ -54,6 +54,7 @@ pub struct View<'a> {
 impl Library {
     /// What the root and the screen read of the library.
     pub fn view(&self) -> View<'_> {
+        let peek = self.peek.view();
         View {
             current: self.current.as_ref(),
             opening: self.opening(),
@@ -63,8 +64,8 @@ impl Library {
             refused: self.refused(),
             root: &self.store.root,
             notes_dir: &self.store.dir,
-            peek: self.peek.on(),
-            peek_ends: self.peek.ends(),
+            peek: peek.on,
+            peek_ends: peek.ends,
             prompt: self.prompt.as_ref(),
             confirm: self.worktree.confirm.is_some(),
             in_repo: self.in_repo(),

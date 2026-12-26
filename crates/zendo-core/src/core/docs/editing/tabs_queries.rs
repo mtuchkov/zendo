@@ -78,7 +78,11 @@ impl Editing {
         path: &str,
         file: &Path,
     ) -> Option<Whose> {
-        self.tabs.get(&session)?.whose().of(checkout, path, file)
+        self.tabs
+            .get(&session)?
+            .whose()
+            .view()
+            .of(checkout, path, file)
     }
 
     /// The files of the rules of git that the colors of the tabs of agent session `session` depend

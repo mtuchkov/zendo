@@ -3,9 +3,9 @@
 //! checkout (TABS-21, TABS-22). The class needs the disk, so the runtime finds its facts, and the
 //! tabs make the class of them (`whose`): the tabs ask for the files that they show, keep the
 //! answer to their latest question, and the tab row only reads it (CORE-1, CORE-3, TICKET-2).
-pub use crate::core::shared::tab_row::{Facts, Files, Nested, Whose};
+pub use crate::core::shared::tab_row::{Facts, Files, Nested, Whose, WhoseView};
 use crate::core::shared::{Latest, Ticket};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// Whose a file is by its facts (TABS-21, TABS-22). A file outside the checkout is outside; a file
 /// of the `.git` folder of the checkout is foreign. In a folder with a `.git` of its own, the
@@ -89,16 +89,11 @@ impl Classes {
         self.known.waiting()
     }
 
-    /// Whose the file `file` of the tab `path` of the checkout `checkout` is, when an answer
-    /// named that tab with that file.
-    pub fn of(&self, checkout: &Path, path: &str, file: &Path) -> Option<Whose> {
+    /// What the tab row draws of the classes: the files of the last answer and whose each one is
+    /// (VIEW-1, TABS-21, TABS-22).
+    pub fn view(&self) -> WhoseView<'_> {
         let (files, whose, _) = self.known.value();
-        let i = files
-            .tabs
-            .iter()
-            .position(|(p, f)| p == path && f == file)
-            .filter(|_| files.checkout == checkout)?;
-        whose.get(i).copied()
+        WhoseView { files, whose }
     }
 }
 
