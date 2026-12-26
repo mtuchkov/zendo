@@ -1,7 +1,7 @@
 ---
 status: "draft"
 date: "2026-12-23"
-note: "Auto-approved for the final review of the user: the word of the user of 2026-12-23 is that nothing waits for the user before the acceptance. Step C0 of the plan of real boundaries (#177); D3 (a crate below the core) and D4 (the top folder `crates/`) taken with their defaults on the word of the user of 2026-12-23. It changes the layers of ADR 0045 and the crates of #191; see Consequences. The rules of the test-only items and of the tests that start a program came with step C3, 2026-12-24, on the same word; the version from `main`, the build values in doctor, the files in memory of the tests of the core, the end of the guard of the layers and the timings of C5 came with step C5, 2026-12-24, on the same word; the own keys of base and their seam in the runtime came with step K1, 2026-12-24, on the same word; the end of the source checks that the compiler and clippy replace (C6), the bans that clippy took over from them, and the timings of C7 came with steps C6 and C7, 2026-12-24, on the same word; the end of the five limits of the doc-test and forbid checks, and the refusal of code from outside `src`, came with part 1 of step R1, 2026-12-25, on the same word; the end of the seven forms that its review found came with the fixes of that review, and the end of the raw identifiers and of `include` in a macro, with the refusal of a macro called by a metavariable, came with the second review, 2026-12-25, on the same word."
+note: "Auto-approved for the final review of the user: the word of the user of 2026-12-23 is that nothing waits for the user before the acceptance. Step C0 of the plan of real boundaries (#177); D3 (a crate below the core) and D4 (the top folder `crates/`) taken with their defaults on the word of the user of 2026-12-23. It changes the layers of ADR 0045 and the crates of #191; see Consequences. The rules of the test-only items and of the tests that start a program came with step C3, 2026-12-24, on the same word; the version from `main`, the build values in doctor, the files in memory of the tests of the core, the end of the guard of the layers and the timings of C5 came with step C5, 2026-12-24, on the same word; the own keys of base and their seam in the runtime came with step K1, 2026-12-24, on the same word; the end of the source checks that the compiler and clippy replace (C6), the bans that clippy took over from them, and the timings of C7 came with steps C6 and C7, 2026-12-24, on the same word; the end of the five limits of the doc-test and forbid checks, and the refusal of code from outside `src`, came with part 1 of step R1, 2026-12-25, on the same word; the end of the seven forms that its review found came with the fixes of that review, and the rules on the structure of a rule of a macro came with the reviews after it, 2026-12-25, on the same word."
 sources:
   - "The user, 2026-12-23: the plan of real boundaries, decisions D3, D4, D5 and D7; nothing waits for the user before the acceptance"
   - "#191 (the plan of the workspace, findings F1 to F11, decisions U1 to U8)"
@@ -109,16 +109,14 @@ turns one off; a test may print. Each file shall repeat the root keys.
 - Limitations: a call that no list names passes clippy. The stream lints read the outermost macro
   call, so a print macro inside a local `macro_rules!` passes. CI lints only unix targets, so code
   under `cfg(not(unix))` gets no lint; the two such blocks of base (`lsp/position.rs`) only convert
-  paths to bytes and back. The checks of the doc tests and of the code from outside `src` read
-  tokens, so they miss a doc or an `include!` that a macro of another crate writes. The checks of
-  the source read only the Rust files of `src`, so no file of base or the core pastes a file with
-  `include!` (also `r#include`, renamed in a `use`, or in any place of a `macro_rules!`) or names
-  with `#[path]` a file outside its `src` or not `.rs`
-  (`base_and_the_core_take_no_code_from_outside_src`); the check of the doc tests reads the unit
-  tests too. A rule of a macro of base or the core calls no macro by a metavariable (`$i!` of any
-  fragment, or `$i $b` with `$b:tt`), on purpose: a call could name it `include`. No code does it.
-  `include_str!` and `include_bytes!` stay: they carry data, no tokens (the keymaps, the syntaxes
-  and the prompts).
+  paths to bytes and back. The checks of the source read only the Rust files of `src`, so the
+  checks of base and the core deny, by rules on tokens stricter than rustc and rustdoc: `include`
+  in `include!`, a `use`, a `macro_rules!` or the arguments of a macro call; a `#[path]` out of
+  `src` or to a file that is not `.rs`; a doc form that can hold a doc test, also in the unit
+  tests; and, in a rule of a macro, a `#` or a `!` that a metavariable can join to what the rule
+  gets, and a `macro_rules!` inside a rule. A token check does not see what a macro of another
+  crate or a proc macro writes. `include_str!` and `include_bytes!` stay: they carry data, no
+  tokens (the keymaps, the syntaxes and the prompts).
 
 ## Verification
 
