@@ -215,13 +215,16 @@ pub(crate) fn app() -> Graph {
 
 /// The parents of the core for the door check (COMP-11, `core_update.rs`): each model that holds a
 /// model of another component in a field, with its component (`root` for the root), sorted. The
-/// groups and the holders give them, so no list names a parent (#363).
+/// groups and the holders give them, so no list names a parent (#363). A model of a component is a
+/// model that a component of the core owns (`tea::owner`): a type with `update` of base or of
+/// `shared`, as `text::markdown::kept::Kept`, makes no parent.
 pub(crate) fn parent_models(graph: &Graph) -> Vec<(String, String)> {
     let held = graph.edges.keys().filter(|e| {
         let (a, b) = (&graph.nodes[e.from], &graph.nodes[e.to]);
         e.kind == EdgeKind::Has
             && graph.models.contains(&e.from)
             && graph.models.contains(&e.to)
+            && tea::owner(&b.module).is_some()
             && component(&a.module) != component(&b.module)
     });
     let parent = |e: &Edge| {
@@ -602,7 +605,9 @@ fn count(graph: &Graph, name: &str) -> usize {
 }
 
 // COMP-11 (#363): the parents of the door check are the models that hold a model of another
-// component in a field, the root too; a model that holds only its own types is none.
+// component in a field, the root too; a model that holds only its own types is none, and so is a
+// model that holds only a type with `update` that no component of the core owns: a type of base,
+// as `text::markdown::kept::Kept`, or of `shared`.
 #[test]
 fn the_parents_are_the_models_that_hold_a_child() {
     let model = |name: &str, fields: &str| {
@@ -621,6 +626,15 @@ fn the_parents_are_the_models_that_hold_a_child() {
             &model("Docs", "t: crate::core::docs::storage::Storage"),
         ),
         ("core::docs::storage", &model("Storage", "n: Note")),
+        (
+            "core::agent",
+            &model(
+                "Agent",
+                "k: crate::text::kept::Kept, c: crate::core::shared::cache::Cache",
+            ),
+        ),
+        ("text::kept", &model("Kept", "")),
+        ("core::shared::cache", &model("Cache", "")),
     ]);
     let found = parent_models(&graph);
     let want = [("docs", "Docs"), ("root", "App")].map(|(c, n)| (c.to_string(), n.to_string()));

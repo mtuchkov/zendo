@@ -60,8 +60,10 @@ model_changers = 0
 # files of the component of each parent alone, so a type of the same name in a sibling
 # (`find::list::Library`) counts no door. R1 made `disk`, `field`, `new` and `ops`, parts of the
 # library with no model of their own, private modules of `library.rs`: their methods of `Library`
-# reach no further than the library (24 → 4).
-parent_doors = 4
+# reach no further than the library (24 → 4). The parent search then followed its rule, a model
+# that holds a model of another component: past its own types, `Document` holds only `Kept` of
+# base, a type with `update` that no component owns, so it is no parent (4 → 1).
+parent_doors = 1
 
 # Fields of a struct or of a variant of an enum, type aliases and statics (of a thread with any
 # `pub`, or of the process) of the core, outside the view (`src/core/ui`), that hold a `Cell`, a
