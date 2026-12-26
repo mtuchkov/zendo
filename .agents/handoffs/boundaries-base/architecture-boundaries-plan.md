@@ -413,9 +413,23 @@ Decided in S4 (option 1, 2026-12-24): the owner of the data decides, and the roo
   `FindMode`); 22 facts of the editor in front (the render and geometry counts of MODEL-7 and
   DOC-7, the anchors, the blocks and rows of the document, the float number, the read place of a
   pass), `recaps_laid` and `with_large_margin` stay under `testing`, because the flow tests of the
-  root and of the runtime read them and no message, out or fact of the program gives them; before
-  pass 1 the same tests read them through the plain `pub` accessor `Docs::writer`, and a plain
-  `pub` fact raises `graph_cross_edges` (measured in pass 7).*
+  root and of the runtime read them and no message, out or fact of the program gives them. The
+  record said that a plain `pub` fact raises `graph_cross_edges`; that holds only for the facts
+  that name `Kept` or `Geometry` (critic of pass 8, D1, measured).*
+  *Documents pass 9 (2026-12-25, clone `docs8`, branch `s6-docs8` on `aecc1967`): the findings of
+  the critic of pass 8 ([critic-s6-docs8.md](critics/critic-s6-docs8.md)). 18 facts of the editor
+  in front and `recaps_laid` are plain pillar facts again, and the leaf methods under them lose
+  their gates (D1). Four facts stay under `testing`: `read_rows`, `document_rows`, `document_kept`
+  and `written_kept_in`. Each names `Geometry` or `Kept`, a type below the group; as plain facts
+  they make the pairs `Docs -> Kept`, `Docs -> Geometry`, `Editing -> Kept` and
+  `Editing -> Geometry` (+2 `graph_cross_edges`, +2 `graph_core_cross_edges`, measured: the
+  critic named `document_kept` and `read_rows`, and `document_rows` and `written_kept_in` make the
+  same pairs alone). The flow tests read the blocks and the rows whole (about 150 reads of
+  `shown`, and the methods of `Kept`), so a plain answer changes more than their paths: a trade
+  for the user, as `LogsMsg`. The core test of the group's routing of the room asserts again that
+  the editor took it, through the `cfg(test)` fact `spare_wanted` (D2). The `testing` feature
+  builds 7 places of the pillar (20 in pass 8): `with_large_margin` (4) and the modules of the
+  four facts (3). No baseline number rose against `36bcd19a`.*
   Decisions of the user (the user's word of 2026-12-25):
   - Outside code names only pillar-level types, not the types of a child of the pillar.
   - The pillars are grouped by functional domain.
