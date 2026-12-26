@@ -3,28 +3,60 @@
 
 mod agent_checks;
 mod checks;
+mod claude_task;
 mod codex_hooks;
+mod config_checks;
+mod consolidate;
+use crate::setup::answers::Answers;
 pub use codex_hooks::Fix;
+#[cfg(test)]
+use std::cell::RefCell;
+use std::env::VarError;
+use std::ffi::OsString;
+use std::process::Stdio;
+use std::{env, io, process};
+use tokio::time;
 mod fix;
 mod fonts;
 mod lsp;
+mod lsp_ask;
+mod lsp_place;
 mod notes;
 mod off;
 pub use off::{agents_off, agents_off_here};
 mod project;
+mod release;
+pub use release::INSTALL_LINE;
+mod settings;
 mod setup;
 mod upgrade;
+mod version;
 
-use agent_checks::*;
-pub use checks::*;
-pub use fix::*;
+use agent_checks::{check_adapter, check_claude, check_node, handoff_key, handshake, live_prompt};
+pub use checks::{DoctorFlags, doctor};
+use checks::{checks, explain_log};
+use claude_task::claude_task;
+pub use fix::{Problem, structure_problem};
+use fix::{counts, fix_structure, same_file};
 pub use fonts::setup_fonts;
-pub use notes::*;
-pub use project::*;
-pub use setup::*;
-pub use upgrade::*;
+pub use notes::notes;
+use notes::{move_notes, notes_repo_check};
+pub use project::{
+    AGENTS_SECTION, Change, IGNORE_MARKS, SECTION_MARKS, TEMPLATE, USER_SECTION, init,
+    project_changes, structure_from_template, user_changes, with_section,
+};
+use project::{apply, user_files};
+use setup::fix_adapter;
+pub use setup::setup;
+use upgrade::AFTER_UPGRADE;
+pub use upgrade::{update_available, upgrade};
+pub use version::{
+    Build, build, dev_build, help_version, installed_commit, is_zendo_repo, local_clone,
+    release_build, version_line,
+};
 
-use crate::agent::{self, Cmd, Event};
+use crate::agent;
+use crate::core::shared::agent::{Cmd, Event};
 use crate::setup::config::{self, SYSTEM_CA, Source, UserConfig};
 use std::collections::BTreeMap;
 use std::io::IsTerminal;
@@ -50,19 +82,19 @@ pub struct Paths {
     /// the folder of the runtime too.
     pub locks: PathBuf,
     /// The answers of the user to the questions of doctor, with their states (CMD-32).
-    pub answers: crate::setup::answers::Answers,
+    pub answers: Answers,
 }
 
 /// `c` with no input: the program that it runs finds no terminal and asks nothing, as
 /// `zendo doctor --fix` after the upgrade of the top bar (CODEXCLI-11, CMD-31).
-pub(super) fn without_input(c: &mut std::process::Command) -> &mut std::process::Command {
-    c.stdin(std::process::Stdio::null())
+pub(super) fn without_input(c: &mut process::Command) -> &mut process::Command {
+    c.stdin(Stdio::null())
 }
 
 /// `zendo doctor --fix` of the new program `exe`: with the terminal of the upgrade, `terminal`, or
 /// with no input (CMD-30, CMD-31).
-pub(super) fn after_upgrade(exe: &Path, terminal: bool) -> std::process::Command {
-    let mut c = std::process::Command::new(exe);
+pub(super) fn after_upgrade(exe: &Path, terminal: bool) -> process::Command {
+    let mut c = process::Command::new(exe);
     c.args(AFTER_UPGRADE);
     if !terminal {
         without_input(&mut c);
@@ -71,8 +103,11 @@ pub(super) fn after_upgrade(exe: &Path, terminal: bool) -> std::process::Command
 }
 
 /// The variable `name` of the agents: from the agent environment `env`, else from zendo (ENV-2).
-pub(super) fn agent_var(env: &BTreeMap<String, String>, name: &str) -> Option<std::ffi::OsString> {
-    env.get(name).map(Into::into).or_else(|| std::env::var_os(name)).filter(|v| !v.is_empty())
+pub(super) fn agent_var(env: &BTreeMap<String, String>, name: &str) -> Option<OsString> {
+    env.get(name)
+        .map(Into::into)
+        .or_else(|| env::var_os(name))
+        .filter(|v| !v.is_empty())
 }
 
 struct Out {
@@ -82,12 +117,18 @@ struct Out {
     failures: Vec<String>,
     /// The lines that doctor wrote, without colors, for a test.
     #[cfg(test)]
-    written: std::cell::RefCell<Vec<String>>,
+    written: RefCell<Vec<String>>,
 }
 
 impl Out {
     fn new() -> Self {
-        Self { color: std::io::stdout().is_terminal(), failed: false, failures: Vec::new(), #[cfg(test)] written: Default::default() }
+        Self {
+            color: io::stdout().is_terminal(),
+            failed: false,
+            failures: Vec::new(),
+            #[cfg(test)]
+            written: Default::default(),
+        }
     }
     /// Write a line of doctor.
     fn print(&self, line: String, _plain: &str) {
@@ -101,10 +142,17 @@ impl Out {
         self.written.borrow().join("\n")
     }
     fn paint(&self, code: &str, s: &str) -> String {
-        if self.color { format!("\x1b[{code}m{s}\x1b[0m") } else { s.to_string() }
+        if self.color {
+            format!("\x1b[{code}m{s}\x1b[0m")
+        } else {
+            s.to_string()
+        }
     }
     fn line(&self, mark: &str, code: &str, label: &str, detail: &str) {
-        self.print(format!("  {} {:<11}{}", self.paint(code, mark), label, detail), &format!("{mark} {label} {detail}"));
+        self.print(
+            format!("  {} {:<11}{}", self.paint(code, mark), label, detail),
+            &format!("{mark} {label} {detail}"),
+        );
     }
     fn ok(&self, label: &str, detail: impl AsRef<str>) {
         self.line("✓", "32", label, detail.as_ref());
@@ -123,7 +171,10 @@ impl Out {
         }
     }
     fn hint(&self, s: impl AsRef<str>) {
-        self.print(format!("  {:<13}{} {}", "", self.paint("36", "→"), s.as_ref()), &format!("→ {}", s.as_ref()));
+        self.print(
+            format!("  {:<13}{} {}", "", self.paint("36", "→"), s.as_ref()),
+            &format!("→ {}", s.as_ref()),
+        );
     }
     fn head(&self, s: &str) {
         println!("\n{}", self.paint("1", s));
@@ -131,10 +182,18 @@ impl Out {
 }
 
 /// Run a program; `None` when it is not installed.
-async fn run(cmd: &str, args: &[&str], env: &BTreeMap<String, String>, secs: u64) -> Option<(bool, String)> {
+async fn run(
+    cmd: &str,
+    args: &[&str],
+    env: &BTreeMap<String, String>,
+    secs: u64,
+) -> Option<(bool, String)> {
     let mut c = Command::new(cmd);
-    c.args(args).envs(env).stdin(std::process::Stdio::null()).kill_on_drop(true);
-    match tokio::time::timeout(Duration::from_secs(secs), c.output()).await {
+    c.args(args)
+        .envs(env)
+        .stdin(Stdio::null())
+        .kill_on_drop(true);
+    match time::timeout(Duration::from_secs(secs), c.output()).await {
         Err(_) => Some((false, format!("timed out after {secs} s"))),
         Ok(Err(_)) => None,
         Ok(Ok(o)) => {
@@ -148,9 +207,23 @@ async fn run(cmd: &str, args: &[&str], env: &BTreeMap<String, String>, secs: u64
 /// The agent's exit reason, short: the stderr lines follow it anyway.
 fn short(text: &str) -> String {
     let t = text.trim_start_matches("agent stopped: ");
-    let t = t.split("\\n").next().unwrap_or(t).lines().next().unwrap_or(t);
-    let t = if t.contains("Process exited") { "the process exited" } else { t };
-    if t.chars().count() > 90 { format!("{}…", t.chars().take(89).collect::<String>()) } else { t.to_string() }
+    let t = t
+        .split("\\n")
+        .next()
+        .unwrap_or(t)
+        .lines()
+        .next()
+        .unwrap_or(t);
+    let t = if t.contains("Process exited") {
+        "the process exited"
+    } else {
+        t
+    };
+    if t.chars().count() > 90 {
+        format!("{}…", t.chars().take(89).collect::<String>())
+    } else {
+        t.to_string()
+    }
 }
 
 fn first_line(s: &str) -> &str {
@@ -165,7 +238,9 @@ pub fn codex_logged_in(env: &BTreeMap<String, String>) -> bool {
     if agent_var(env, "OPENAI_API_KEY").is_some() || agent_var(env, "CODEX_API_KEY").is_some() {
         return true;
     }
-    let home = agent_var(env, "CODEX_HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".codex"));
+    let home = agent_var(env, "CODEX_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env::var("HOME").unwrap_or_default()).join(".codex"));
     home.join("auth.json").exists()
 }
 
@@ -174,27 +249,58 @@ pub fn is_claude_agent(cmd: &str) -> bool {
 }
 
 pub fn is_tls_error(s: &str) -> bool {
-    ["UNABLE_TO_VERIFY", "SELF_SIGNED_CERT", "DEPTH_ZERO_SELF_SIGNED", "unable to verify the first certificate", "unable to get local issuer", "CERT_HAS_EXPIRED", "ERR_TLS_CERT"]
-        .iter()
-        .any(|p| s.contains(p))
+    [
+        "UNABLE_TO_VERIFY",
+        "SELF_SIGNED_CERT",
+        "DEPTH_ZERO_SELF_SIGNED",
+        "unable to verify the first certificate",
+        "unable to get local issuer",
+        "CERT_HAS_EXPIRED",
+        "ERR_TLS_CERT",
+    ]
+    .iter()
+    .any(|p| s.contains(p))
 }
 
 /// npm's own error lines (code, reason, log file), or the last lines when it printed none.
 fn npm_errors(s: &str) -> String {
-    let errs: Vec<&str> = s.lines().filter(|l| l.contains("npm error") || l.contains("npm ERR")).collect();
-    let mut keep: Vec<&str> = errs.iter().filter(|l| !l.contains("A complete log")).take(4).copied().collect();
+    let errs: Vec<&str> = s
+        .lines()
+        .filter(|l| l.contains("npm error") || l.contains("npm ERR"))
+        .collect();
+    let mut keep: Vec<&str> = errs
+        .iter()
+        .filter(|l| !l.contains("A complete log"))
+        .take(4)
+        .copied()
+        .collect();
     keep.extend(errs.iter().filter(|l| l.contains("A complete log")).take(1));
     if keep.is_empty() {
-        keep = s.lines().filter(|l| !l.trim().is_empty()).collect::<Vec<_>>().into_iter().rev().take(4).collect();
+        keep = s
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .take(4)
+            .collect();
         keep.reverse();
     }
-    if keep.is_empty() { "(npm printed nothing)".into() } else { keep.join("\n") }
+    if keep.is_empty() {
+        "(npm printed nothing)".into()
+    } else {
+        keep.join("\n")
+    }
 }
 
 /// The variables of the agents for a start now: the agent environment, with the system CA when the
 /// config has it by now. `zendo setup` saves it in the run that finds it (ENV-5).
 pub(super) fn agent_vars(cfg: &UserConfig, paths: &Paths) -> BTreeMap<String, String> {
-    if cfg.system_ca == Some(true) { with_system_ca(&paths.env.vars) } else { paths.env.vars.clone() }
+    if cfg.system_ca == Some(true) {
+        with_system_ca(&paths.env.vars)
+    } else {
+        paths.env.vars.clone()
+    }
 }
 
 /// The API key of Anthropic is in the agent environment (ENV-1).
@@ -206,8 +312,10 @@ pub(super) fn has_api_key(env: &BTreeMap<String, String>) -> bool {
 fn with_system_ca(env: &BTreeMap<String, String>) -> BTreeMap<String, String> {
     let mut e = env.clone();
     // Options of zendo itself that are no text stay as they are (ENV-5).
-    if !matches!(std::env::var("NODE_OPTIONS"), Err(std::env::VarError::NotUnicode(_))) || e.contains_key("NODE_OPTIONS") {
-        config::add_system_ca(&mut e, std::env::var("NODE_OPTIONS").ok());
+    if !matches!(env::var("NODE_OPTIONS"), Err(VarError::NotUnicode(_)))
+        || e.contains_key("NODE_OPTIONS")
+    {
+        config::add_system_ca(&mut e, env::var("NODE_OPTIONS").ok());
     }
     e
 }
@@ -216,7 +324,9 @@ fn tls_hints(o: &Out, system_ca: bool) {
     if !system_ca {
         o.hint("Your Node cannot use the system certificate store (needs Node 22.15+ or 23.8+). Update Node, or:");
     } else {
-        o.hint("The system certificate store does not have the CA either. Point Node at the CA file:");
+        o.hint(
+            "The system certificate store does not have the CA either. Point Node at the CA file:",
+        );
     }
     o.more("export NODE_EXTRA_CA_CERTS=/path/to/company-ca.pem   # add to ~/.zshrc\nthen run `zendo setup` again");
 }
@@ -225,8 +335,14 @@ fn tls_hints(o: &Out, system_ca: bool) {
 
 // ----- notes ------------------------------------------------------------------
 
-pub const MOVE_PROMPT: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/resources/move-notes.md"));
-pub const CONSOLIDATE_PROMPT: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/resources/consolidate-notes.md"));
+pub const MOVE_PROMPT: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/resources/move-notes.md"
+));
+pub const CONSOLIDATE_PROMPT: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/resources/consolidate-notes.md"
+));
 
 // ----- doctor -----------------------------------------------------------------
 

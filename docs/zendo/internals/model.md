@@ -58,7 +58,8 @@ The model is large, so it is a tree of parts: see [Components](components.md).
 
 ### Acceptance tests
 
-**`a_copy_of_the_model_gives_the_same_screen`** (unit test, `tests/view.rs`; verifies MODEL-1)
+**`a_copy_of_the_model_gives_the_same_screen`** (unit test, `tests/ui_panes/view.rs`; verifies
+MODEL-1)
 
 - Given the model at the end of a scenario with an open document, a selection and a chat.
 - When the test copies the model and draws the copy with the same cache and the same time.
@@ -71,7 +72,7 @@ The model is large, so it is a tree of parts: see [Components](components.md).
   process, and a file.
 - Then it finds none.
 
-**`only_update_changes_the_model`** (unit test, `tests/core_update.rs`, a ratchet until the end of the move; verifies MODEL-3)
+**`only_update_changes_the_model`** (unit test, `crates/zendo-checks/tests/governance/core_update.rs`, a ratchet until the end of the move; verifies MODEL-3)
 
 - Given the source code of the core.
 - When the test looks for the functions that get the model for a change.

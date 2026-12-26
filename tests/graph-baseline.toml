@@ -1,0 +1,257 @@
+# The numbers of the graph of the types of the app that
+# crates/zendo-checks/tests/governance/app_graph.rs counts (ADR 0040, issue #223). Each number is
+# the exact count: a new item fails the check, and a removed item fails it until its number here
+# goes down. The report tests/app-graph.md lists the items of each key in its section "Items of the
+# keys"; `ZENDO_UPDATE_GRAPH=1` writes it again. A node is a struct, an enum or a trait of src/, or
+# the free code of a module (its functions, constants and statics); std and the other crates are no
+# node. A type alias is no node: the code that names it names each type of the alias (a part of a
+# tuple, an argument of a generic). The graph counts the reads, the calls and the names inside the
+# common macros of std (`vec!`, the format family, `write!`, the asserts, `matches!`) as outside
+# them; a macro of the program or of another crate gives only the paths of its tokens (#251).
+
+# Distinct pairs (A, B) of the kinds has, uses and reads between two different top modules of
+# src/ (COMP-2, CORE-1). An edge of src/runtime into a type of the core that tea_runtime_past_update
+# allows (the messages, the commands, the subscriptions with what they carry, and the types of the
+# seam and of the queries, but a model that a query gives) does not count (CORE-3), nor a call
+# into `core::app::query` while each of its functions is a query of `&App` and the module has no
+# constant and no static: the door through which the runtime reads the model.
+graph_cross_edges = 1179
+
+# The same between two different components of src/core, without `shared` (COMP-2). An edge by which
+# a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model of the
+# child, into its `Msg`, `Cmd` and `Out` (COMP-3) and what they carry, or into a type that a view or
+# a query of the child takes as a parameter that is a fact (below) and where no type that it reaches
+# is held by a model of the child, but an enum with no field, and what it holds (#254): the parent
+# names, holds and builds such a type, also by a path call of an associated function of it; a
+# parameter of a method of the unit tests or of a method that is no view and no query counts. A read
+# through a method of the child that is a view or a query does not count either (pattern 1 and
+# pattern 4 of docs/guides/elm-refactoring.md): a method of the model of the child, in the code of
+# the child and in a block with no type parameter, that takes `&self` and facts, no `&mut`, no
+# callback and no type parameter, and gives a fact, and each other method of the model with the same
+# name is a query too, also a default method of a trait and a method of a blanket impl; a model that
+# implements `Deref` has no query. A fact is a flag, a number, a char, a text, a path, an instant, a
+# system time, a duration, a date or a time of chrono in a time zone, an option, a result, a tuple,
+# a slice, a `Vec`, a set or a map of facts, or a type of the child or of `shared` by value that
+# holds no borrow, no trait and no function, and reaches no model, no type that the model holds but
+# an enum with no field, and no type of another component through its fields. A read of a public
+# field of the child counts, and so does a method that gives a reference to a type of the child, a
+# copy of a type that the model holds, a type of another component, or a trait. A read by the parent
+# on the value of a call of a view or a query of the child or on a part of it, also through a name
+# bound to it, is a delegation where that value is a fact as above; a read of a borrow, of a copy of
+# a type that a model of the child holds, of a plain value that another method gives, or by any
+# other component counts (#254). A known limit: the graph does not expand a macro of the program
+# (#251), so a type that a macro declares with the name of a fact of std passes as that fact.
+graph_core_cross_edges = 250
+
+# Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
+# no method of each other (COMP-1).
+graph_split_structs = 52
+
+# The keys of the opaque modules (ADR 0048,
+# crates/zendo-checks/tests/governance/app_graph/public_fields.rs and decisions.rs).
+
+# Fields of the state of src/core whose visibility reaches outside the module that declares the
+# struct, also where it reaches no further than the component: `pub`, `pub(crate)`, `pub(super)` and
+# `pub(in <path>)`, but not `pub(self)` or `pub(in <that module>)` (rule 1: a module that owns state
+# keeps its fields private and exposes `pub fn`s). The state is a model (a type with an `update`)
+# and each struct of its component or of `shared` that the state holds in a field and that owns
+# behaviour (a method that takes `&mut self`) or keeps a private field; a plain value record, a
+# message and what only an enum holds are no state. The goal is 0.
+graph_public_model_fields = 130
+
+# Pairs of a function of src/core and a component X other than its own, where the function decides
+# and reads the state of X: a field or a method, a query too, of the state of X as
+# graph_public_model_fields defines it (rule 2: decisions live with the data of the component that
+# owns it). A function decides when its result or a `&mut` parameter names a message (a struct or an
+# enum whose name ends with `Cmd`, `Msg`, `Out`, `Cmds` or `Commands`, such as `&mut Commands`, or
+# an enum that wraps one, such as a result `Round::Asked(Out)`; an enum of `shared` so named is a
+# message too, a record struct of `shared` none), or when its body builds a message of any
+# component, also to hand it to an `update`. A read of a struct of `shared` names no component X (it
+# is state of its holder for rule 1 only). A call of `update`, and a call of a forward (a decision
+# whose whole result is the message or the sink, not a result enum), is no read. The key counts a
+# message and a read in one function also where the message does not depend on the read, such as a
+# message sent on each call before the read. It only goes down.
+graph_decisions_outside_owner = 217
+
+# The keys of the pillars (ADR 0045, "Guards against rot"; docs/zendo/internals/pillars.md;
+# crates/zendo-checks/tests/governance/app_graph/pillar_keys.rs). The folder of a module is its
+# pillar: a folder of src/core with a `mod.rs` but `app`, `ui` and `shared`, or a folder of
+# src/runtime with a `mod.rs` but `platform`.
+
+# Distinct pairs (A, B) of any kind from a node of the platform (src/runtime/platform) into a node
+# of a pillar of the core or of the runtime: a struct, an enum, a trait, or the free code of a
+# module, so that a call of a function of a pillar counts too (ADR 0045, guard 2: the
+# edges from the platform to a pillar). Not seen: a type alias of std types and a path inside a
+# macro of the program (#251: the `owned!` routes of `sink`). The platform depends on traits and
+# plain types that it owns (PILLAR-18): the key is 0, strict, and its line goes in a pull request
+# whose base has 0 (D-S6-3).
+graph_platform_to_pillar = 0
+
+# The models (a type with an `update`) and the decisions (graph_decisions_outside_owner: a function
+# that gives or builds a message) of src/core/shared (PILLAR-6). Strict at 0.
+graph_shared_models_and_decisions = 0
+
+# The components of src/core, but the root and `shared`, that the root (`core::app`, `core::ui` and
+# `core` itself) names by an edge of any kind (PILLAR-7). It only goes down.
+graph_root_fan_out = 22
+
+# The loose parts of the core part of each pillar, one key for each folder (PILLAR-7). The parts
+# are the nodes of the pillar, linked by each edge inside one component and by each delegation of a
+# parent to its child (as graph_core_cross_edges takes it); another edge between two components
+# links nothing. A part is loose when no struct outside the pillar holds a model of it: the models
+# that the root keeps (ADR 0048 rule 3) count once, in graph_root_fan_out. A loose part is a module
+# or a type that no component of the pillar and no holder reaches. Strict at 0. The classic LCOM4
+# of each pillar, which counts the models that the root keeps once more, is information below.
+graph_pillar_loose_parts_agent = 0
+graph_pillar_loose_parts_codenav = 0
+graph_pillar_loose_parts_docs = 0
+graph_pillar_loose_parts_machine = 0
+graph_pillar_loose_parts_media = 0
+graph_pillar_loose_parts_screen = 0
+
+# The cycles of the graph (issue #307, ADR 0047,
+# crates/zendo-checks/tests/governance/app_graph/cycles.rs). A cycle is a set of two or more groups
+# that all reach each other through the distinct pairs of nodes, of any kind, between them. A key
+# counts the pairs of nodes of one fewest cut: the pairs of groups whose removal leaves no cycle,
+# with the fewest pairs of nodes in total; the section `Cycles` of tests/app-graph.md lists the sets
+# and the cut. The search is exact and fails above 20 groups in one cycle. A pair that closes a
+# cycle names a parent, the root or a module above (COMP-2, COMP-7).
+
+# The groups are the components of src/core, `shared` too.
+graph_component_cycle_cut = 5
+
+# The groups are the top modules of src/, without the pairs from the core into the modules that do
+# IO, which the crates keep at none (ADR 0049): with them, the cut would keep the core above the
+# modules that do IO (ADR 0028).
+graph_top_cycle_cut = 22
+
+# The TEA keys (crates/zendo-checks/tests/governance/app_graph/tea.rs, tea_alone.rs, tea_paths.rs
+# and tea_test_paths.rs). The parent of a component is the deepest component that holds a model of
+# it in a field of a struct; a component that no other one holds is a child of the root. `shared` is
+# no component.
+
+# Components of src/core that lack a model (a type with `update`), a `Msg` enum, an `update`
+# function or a view of their own (COMP-1). A view is a `view` or a `draw` that draws into a
+# `&mut Frame`, or that reads its model and gives a value that is no reference, no option, no
+# number and no text: a getter named `view` is none.
+tea_components_without_shape = 22
+
+# Retired by ADR 0048: a message of a group of its own is fine (rule 3), so no check counts the
+# variants of a parent that wrap no message of a child. A key leaves a baseline at 0
+# (.githooks/baseline-check.sh): the line, and the empty table [tea_flat_messages_kept], go after
+# the merge.
+tea_flat_messages = 0
+
+# Components of src/core with no unit tests (`*_tests.rs`), or whose unit tests name a type of a
+# component that is neither the component, a child of it, nor `shared` (COMP-4).
+tea_components_without_alone_test = 3
+
+# Distinct paths of a program file of src/runtime into src/core other than the messages, the
+# commands and the subscriptions with what they carry, the seam of the root (`app::new::init`,
+# `app::step::update`, the view `ui::draw` and `fit::draw`, `app::sub::subscriptions`), and the
+# queries, free functions that read a model (a parameter `&Model`), change nothing that they get
+# and give a value (CORE-3), with the types of the signatures of these functions and what they
+# carry. So the model `App`, which the runtime holds to call `update` and the view, and the
+# arguments of `init` (CORE-6) count not; a model is named whole, and a part of it counts. Another
+# `update` of a child or of a part of the root counts: the runtime gives each message to the root.
+# A key of phase 3 of the structural refactor: the plan of #188 (pull requests 2 to 7) drove it to 0.
+# A key leaves a baseline at 0 (.githooks/baseline-check.sh): the line goes after the merge.
+tea_runtime_past_update = 0
+
+# Distinct calls of free functions of src/core in the unit tests of src/runtime (`*_tests.rs`)
+# and in the integration tests of tests/, past the seam of tea_runtime_past_update (CORE-3): a test
+# drives the app with the messages and the keys of the user and reads the model through the
+# queries. A helper of the core that reads no model counts too, also called by its name alone in a
+# macro; `init`, a query, a type and a constant count not (section 5 of the plan of #188). In an
+# integration test a path of `zendo`, or of a name that a `use` of zendo brings in its module or its
+# function, names the core; `crate` names the test program. Decision D1 of the plan of #188 added
+# the key, and step 7 of the plan drove it to 0. A key leaves a baseline at 0
+# (.githooks/baseline-check.sh): the line goes after the merge.
+tea_tests_past_update = 0
+
+# Distinct directed pairs (A, B) of the children of the root (`core::app`, `App`) where the root
+# routes an out-message of A to B (COMP-8, issue #301): an arm in a function of `core::app` on a
+# variant of an out-message of A or of a component under A (an enum `…Out`, or an enum that an
+# `update` of it gives; in a `match`, an `if let` also in a chain of `&&`, a `while let`, or the
+# statements after a `let … else`) leads, itself or through the functions of the root that it
+# calls, to a message of B, a call of `update` on a field that holds a model of B, or a call of a
+# method of B that takes `&mut self`; or an `if`, an `if let`, a `while` or a `match` whose
+# condition calls an `update` of A that gives a value, itself or through helpers of the root that
+# give a value, leads to B in its branches. The parts of a let-chain after its first `let` belong
+# to the arm; a part of a condition is decided by the parts before it, never by itself. A
+# component under a child of the root counts for that child; a query of B counts not. What an arm
+# on an out-message of another child does counts for that child only; what an arm on a variant of
+# the `Msg` of the root does, and a call of `step::update` or of a function of `core::app::step`
+# that takes that `Msg` and that `step::update` reaches (the update of the root entered again),
+# count for no route of the code around them. The pull requests of the groups of #301 lower it.
+tea_edges_through_the_root = 48
+
+# The number of the exceptions of the checks of crates/zendo-checks/tests/governance/ (issue #229):
+# the items of the tables of each baseline tests/*-baseline.toml, the items of [numbers] too. It is
+# no exception itself, and it only goes down: an exception that the user approves raises it in the
+# same pull request (.githooks/baseline-check.sh). The report tests/app-graph.md lists each
+# exception.
+governance_exceptions = 84
+
+# Each number above 0, with its reason and its end (issue #229,
+# crates/zendo-checks/tests/governance/exceptions.rs).
+[numbers]
+graph_cross_edges = { reason = "pairs between two top modules of src/: a ratchet of the tests, which no plan drives to 0", by_design = "2026-12-13" }
+graph_core_cross_edges = { reason = "pairs between two components of the core, which the component pull requests lower", issue = 187 }
+graph_split_structs = { reason = "structs with LCOM4 > 1: a ratchet of the tests, which no plan drives to 0", by_design = "2026-12-13" }
+graph_public_model_fields = { reason = "public fields of the state of the core, which rule 1 of ADR 0048 makes private", issue = 363 }
+graph_decisions_outside_owner = { reason = "decisions outside the component whose state they read, which rule 2 of ADR 0048 moves to their data", issue = 363 }
+graph_root_fan_out = { reason = "components that the root names, with the models that the root keeps (ADR 0048 rule 3): the group pull requests of #301 lower it (PILLAR-7)", issue = 301 }
+graph_component_cycle_cut = { reason = "pairs that close a cycle of the components of the core: the component pull requests lower it", issue = 187 }
+graph_top_cycle_cut = { reason = "pairs that close a cycle of the top modules of src/ past the pairs from the core into the modules that do IO: the moves of `Theme`, `memo` and the paths of the config lower it", issue = 188 }
+tea_components_without_shape = { reason = "components that lack a part of their shape; the component pull requests lower it", issue = 187 }
+tea_components_without_alone_test = { reason = "components with no test of their own; the component pull requests lower it", issue = 187 }
+tea_edges_through_the_root = { reason = "pairs of children of the root that exchange out-messages through it; the group pull requests of #301 lower it", issue = 301 }
+
+# Retired with tea_flat_messages (ADR 0048): the table stays empty until the base holds it so.
+[tea_flat_messages_kept]
+
+# The keys that the report tests/app-graph.md shows as information, with no number and no gate (ADR
+# 0048: a read through the functions of a module is no decision of rule 2;
+# crates/zendo-checks/tests/governance/app_graph/failure.rs, INFORMATION). Their check runs, the
+# summary marks them, and the report lists their items, which the test keeps current.
+# .githooks/baseline-check.sh compares no number of this table, and its items are no exceptions.
+[information]
+# Distinct pairs (A, B) of the kinds has, uses and reads between two components of src/core whose
+# source is not the parent of the target: a child that names its parent or the root, a sibling
+# that names a sibling, an ancestor that names a component past its parent (COMP-2, COMP-7,
+# COMP-8). An edge from an ancestor into a type of a component under it that a message or a command
+# of the ancestor, or of a component under it, wraps does not count: the ancestor builds a message
+# that goes down its tree. A message of a parent or of a sibling always counts.
+tea_edges_past_the_parent = { reason = "edges past the parent: information, since a read through a function is no decision of rule 2 (ADR 0048)" }
+
+# Distinct pairs (A, B) of the kind reads across two top modules, or across two components of
+# src/core without `shared` (COMP-2). A call of `update` on a model of a component is the delegation
+# of a parent (COMP-7) and is no read, and so is a call of its view by its parent. A call of a
+# method on a parameter whose type is a model of another component reads it, but for `update`,
+# `view` and `draw`. A method call or a field on the value of a call of a method or of a free
+# function of the program, a query of the root too (`query::agent(app).threads()`,
+# `app.docs.writer().mode()`), reads the type that the method or the function gives, as the read
+# through a field does, where the graph knows the type of the receiver and one type of the code that
+# the methods of that name give: no type parameter, associated type, option, result, tuple, `Vec`,
+# default method of a trait, associated function, or call of a closure or a parameter that is bound
+# in its scope; a method call on a value of the type of the parameter that the chain starts from,
+# also through a name bound to it, reads nothing (#254). A name that a pattern of a known variant or
+# struct binds has the type of its field, and a field read or a method call through the name reads
+# that type, as through a field chain. A pattern of a struct reads each field that it binds, as
+# `x.field` does; a pattern of a variant reads nothing of its enum (#254). A read of a parent
+# through a view or a query of its child, or on the plain value of that call, as
+# graph_core_cross_edges defines it, is no foreign read; a read of a grandchild past the child, of a
+# sibling or of the parent counts.
+graph_foreign_reads = { reason = "reads across top modules or components: information, since a read through a function is no decision of rule 2 (ADR 0048)" }
+
+# The classic LCOM4 of the core part of each pillar (PILLAR-7, app_graph/pillar_keys.rs): its
+# nodes linked by each edge of any kind. Each model that the root keeps (ADR 0048 rule 3) is a
+# part of its own, so only a group for the rule or a cross edge could lower it; the gate is
+# graph_pillar_loose_parts_<pillar> above.
+graph_pillar_lcom4_agent = { reason = "the parts of Agent: information, the models that the root keeps are parts (ADR 0048 rule 3)" }
+graph_pillar_lcom4_codenav = { reason = "the parts of Code navigation: information, the models that the root keeps are parts (ADR 0048 rule 3)" }
+graph_pillar_lcom4_docs = { reason = "the parts of Documents: information, the models that the root keeps are parts (ADR 0048 rule 3)" }
+graph_pillar_lcom4_machine = { reason = "the parts of Machine setup: information, the models that the root keeps are parts (ADR 0048 rule 3)" }
+graph_pillar_lcom4_media = { reason = "the parts of Media: information, the models that the root keeps are parts (ADR 0048 rule 3)" }
+graph_pillar_lcom4_screen = { reason = "the parts of Screen and input: information, the models that the root keeps are parts (ADR 0048 rule 3)" }

@@ -1,0 +1,116 @@
+use super::{input, take_attach, take_message, take_text};
+use crate::core::agent;
+use crate::core::app::SafeCmd;
+use crate::core::app::new::tests;
+use crate::core::app::{
+    App, Cmd, Commands, Outgoing, Task, chat_keys, events, session_key, side_info,
+};
+use crate::core::shared::agent::Attachment;
+use crate::core::shared::agent::ChatAsk as ChatCmd;
+use std::path::PathBuf;
+
+// CLAUDE-59, CLAUDE-60: the root takes what leaves the chat input as the value that its caller
+// needs: the files that wait for the question, the message for Claude Code with its chips, and the text.
+#[test]
+fn the_root_takes_what_leaves_the_chat_input() {
+    let mut app = tests::app();
+    let mut cmds = Commands::default();
+    let file = Attachment::File(PathBuf::from("/r/notes/b.md"));
+    let chip = |n| agent::Msg::input_chip(n, "b.md".into(), None, Some(file.clone()), false);
+    input(&mut app, &mut cmds, |n| {
+        agent::Msg::input_type(n, "why ".into())
+    });
+    input(&mut app, &mut cmds, chip);
+    input(&mut app, &mut cmds, |n| {
+        agent::Msg::input_give_attach(n, vec![file.clone()])
+    });
+    assert_eq!(take_attach(&mut app, &mut cmds), [file]);
+    let (text, chips) = take_message(&mut app, &mut cmds, 0).expect("the message leaves");
+    assert!(text.starts_with("why "), "{text}");
+    assert_eq!(chips.len(), 1, "{chips:?}");
+    input(&mut app, &mut cmds, |n| {
+        agent::Msg::input_type(n, "again".into())
+    });
+    assert_eq!(take_text(&mut app, &mut cmds), "again");
+}
+
+// CLAUDE-47: the queue of a thread goes back into the input of its session while another session
+// is active. The name of a pasted image labels its chip in its session in the agent group
+// (`agent_tests::the_name_of_an_image_reaches_its_chip_in_the_group`).
+#[test]
+fn background_changes_go_to_the_input_of_their_session() {
+    let mut a = tests::app();
+    let mut cmds = Commands::default();
+    // A turn runs, so the next question waits in the queue.
+    drop(a.agent.update(
+        agent::Msg::thread_send(
+            session_key(0),
+            Outgoing {
+                question: "first".into(),
+                text: String::new(),
+                attach: Vec::new(),
+                reads: Vec::new(),
+                sent: None,
+                command: false,
+                n: 1,
+                fresh: false,
+            },
+            None,
+        ),
+        a.now,
+    ));
+    drop(a.agent.update(
+        agent::Msg::thread_ask(
+            session_key(0),
+            Outgoing {
+                question: "queued".into(),
+                text: String::new(),
+                attach: Vec::new(),
+                reads: Vec::new(),
+                sent: None,
+                command: false,
+                n: 1,
+                fresh: false,
+            },
+        ),
+        a.now,
+    ));
+    a.state.session = 1;
+    chat_keys::queue_to_input(&mut a, &mut cmds, &session_key(0));
+    assert_eq!(
+        a.agent.input_text(side_info::input_slot(&a)),
+        "",
+        "the active session does not change"
+    );
+    let first = a.agent.input_text(0);
+    assert!(first.contains("queued"), "{first}");
+}
+
+/// A click on the chip `content` of a message in the chat of agent session 0.
+fn click(app: &mut App, cmds: &mut Commands, content: &str) {
+    let msg = agent::Msg::chip_click_message(0, content.into());
+    events::agent_msg(app, cmds, msg);
+}
+
+// TICKET-6, CLAUDE-49: the agent group lifts the open of the file of a chip as its command, and
+// the root cancels the older open first, in the order of the step.
+#[test]
+fn the_cancel_of_an_older_open_of_a_chip_goes_first() {
+    let mut app = tests::app();
+    let mut cmds = Commands::default();
+    click(&mut app, &mut cmds, "@/repo/a.md");
+    click(&mut app, &mut cmds, "@/repo/a.md");
+    let first = cmds.into_vec();
+    let [Cmd::Agent(agent::Cmd::ChatInput(ChatCmd::OpenChip { ticket, .. }))] = &first[..] else {
+        panic!("the chip asks for its file: {first:?}")
+    };
+    let ticket = *ticket;
+    let mut cmds = Commands::default();
+    click(&mut app, &mut cmds, "@/repo/b.md");
+    click(&mut app, &mut cmds, "@/repo/b.md");
+    let second = cmds.into_vec();
+    assert!(
+        matches!(&second[..], [Cmd::Safe(SafeCmd::Cancel(Task::Chip(0), old)), Cmd::Agent(agent::Cmd::ChatInput(ChatCmd::OpenChip { session: 0, .. }))] if *old == ticket),
+        "{second:?}"
+    );
+}

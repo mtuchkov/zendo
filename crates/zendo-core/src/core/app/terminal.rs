@@ -1,0 +1,131 @@
+//! The terminals of zendo (docs/zendo/terminal/shell-blocks.md): `F5` puts the shell block under the cursor of
+//! the transcript into a terminal, `alt-F5` also runs it, and `F5` elsewhere shows the `F5`
+//! terminal.
+use super::{App, Commands, Focus, KeyEvent, Mode, Pass, SESSIONS, count};
+use crate::core::app::{events, files_apply, info, input, modes, side_info};
+use crate::core::screen::look;
+use crate::core::shared::session::TERMINALS;
+use crate::core::ui::cli;
+use crate::core::{agent, docs};
+use crate::keys::{ChatAct, GlobalAct, SessionAct};
+use crate::text::terminal::shell;
+
+/// The slots of the sessions and the terminals, without the forks after them.
+pub(in crate::core) fn slots() -> usize {
+    SESSIONS + TERMINALS
+}
+
+/// `F5` (`run`: `alt-F5`): the shell block under the cursor of the transcript goes to the first
+/// terminal that does not run a command; without a block, the `F5` terminal shows (TERM-1,
+/// TERM-4, TERM-11, TERM-21).
+pub(in crate::core) fn terminal_key(app: &mut App, cmds: &mut Commands, run: bool) {
+    let on_block = app.agent.chat_shown()
+        && app.focus == Focus::Claude
+        && app.agent.pane_slot().is_none()
+        && app.agent.transcript_on();
+    match app.agent.transcript_block().filter(|_| on_block) {
+        Some(command) => events::agent_msg(app, cmds, agent::Msg::term_put(command, run)),
+        None => events::agent_msg(app, cmds, agent::Msg::term_next()),
+    }
+}
+
+/// Show terminal `i` in the chat pane; start its shell first if it does not run (TERM-12,
+/// TERM-37, TERM-42). Offline there is no chat pane: the terminal takes the full screen.
+pub(in crate::core) fn open_terminal(app: &mut App, cmds: &mut Commands, i: usize) {
+    events::agent_msg(
+        app,
+        cmds,
+        agent::Msg::term_open_shell(i, app.cfg.root.clone()),
+    );
+    events::agent_msg(app, cmds, agent::Msg::term_view(None));
+    if app.cfg.offline {
+        events::agent_msg(app, cmds, agent::Msg::term_view(Some(shell(i))));
+        return;
+    }
+    if !app.docs.writing() {
+        files_apply::docs_msg(app, cmds, docs::Msg::editor_mode(Mode::Read));
+    }
+    // The chat takes the screen: the theme picker closes, its theme stays (PANES-15); behind
+    // a float the screen stays as it is.
+    if !app.docs.float_open() {
+        modes::look_msg(app, cmds, look::Msg::close());
+    }
+    events::agent_msg(app, cmds, agent::Msg::view_show());
+    app.focus = Focus::Claude;
+    events::agent_msg(app, cmds, agent::Msg::term_pane(Some(shell(i))));
+    events::agent_msg(app, cmds, agent::Msg::term_touch(shell(i)));
+}
+
+/// `alt-o` in the input of a chat: the result of the terminal viewed last goes into the input;
+/// `alt-o` again takes the next terminal instead (TERM-24, TERM-28, TERM-31).
+pub(in crate::core) fn insert_output(app: &mut App, cmds: &mut Commands) {
+    let order = app.agent.terminal_results();
+    if order.is_empty() {
+        events::agent_msg(
+            app,
+            cmds,
+            agent::Msg::input_drop_pick(side_info::input_slot(app)),
+        );
+        return info::flash(app, "no terminal has the result of a command yet");
+    }
+    let next = super::chat::next_pick(app, cmds, order.len());
+    let name = cli::name(app, order[next]);
+    let Some(text) = app.agent.result_text(order[next], &name) else {
+        return;
+    };
+    super::chat::input(app, cmds, |n| agent::Msg::input_type(n, text));
+}
+
+/// The terminal in the chat pane has the keys: the chat pane is on the screen and has the focus.
+pub(in crate::core) fn pane_terminal(app: &App, pass: Pass) -> Option<usize> {
+    let shown = app.agent.chat_shown()
+        && app.focus == Focus::Claude
+        && !app.docs.float_in(pass)
+        && !app.look.open();
+    app.agent
+        .pane_slot()
+        .filter(|_| shown && app.agent.full_screen().is_none())
+}
+
+/// A key for the terminal in the chat pane: leave, the full screen, another session or
+/// terminal, or a key for the shell (TERM-13, TERM-22, TERM-38).
+pub(in crate::core) fn key_pane_terminal(
+    app: &mut App,
+    cmds: &mut Commands,
+    n: usize,
+    k: KeyEvent,
+) {
+    use crate::keys::Pane;
+    if app.keys.get::<SessionAct>(&k) == Some(SessionAct::Leave) {
+        count::did(app, cmds, Pane::Session, "leave");
+        events::agent_msg(app, cmds, agent::Msg::term_pane(None));
+        return;
+    }
+    if app.keys.get::<ChatAct>(&k) == Some(ChatAct::Handoff) {
+        count::did(app, cmds, Pane::Chat, "handoff");
+        events::agent_msg(app, cmds, agent::Msg::term_view(Some(n)));
+        return;
+    }
+    match app.keys.get::<GlobalAct>(&k) {
+        Some(a) if count::session_action(a) => drop(input::global_key(app, cmds, a, Pane::Chat)),
+        _ => events::agent_msg(app, cmds, agent::Msg::term_key(n, k)),
+    }
+}
+
+/// After the open of terminal `i`: the command goes into the terminal that runs now (COMP-3).
+pub(in crate::core) fn then_put(
+    app: &mut App,
+    cmds: &mut Commands,
+    i: usize,
+    command: String,
+    run: bool,
+) {
+    let put = agent::Msg::term_put_into(i, command, run);
+    events::agent_msg(app, cmds, put);
+}
+
+/// After the chat of a session or a terminal shows: slot `n` shows on the full screen when it
+/// runs (TERM-51).
+pub(in crate::core) fn then_full(app: &mut App, cmds: &mut Commands, n: usize) {
+    events::agent_msg(app, cmds, agent::Msg::term_full(n));
+}

@@ -65,7 +65,7 @@ highlight of a code file and of the fences of a note stays in the cache of the v
 
 ## Verification
 
-- `src/text/markdown/doc_comment_tests.rs`: a fence in a comment takes the colors of the language
+- `crates/zendo-base/src/text/markdown/doc_comment_tests.rs`: a fence in a comment takes the colors of the language
   of the file (FILES-119, FILES-125).
-- `src/core/app/code_hover_lay_tests.rs`: the signature of a hover has the colors of its language,
+- `crates/zendo-core/src/core/app/code_hover_lay_tests.rs`: the signature of a hover has the colors of its language,
   and plain text has none (NAV-11, NAV-17, NAV-49).

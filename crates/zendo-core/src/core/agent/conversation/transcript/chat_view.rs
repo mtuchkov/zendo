@@ -1,0 +1,287 @@
+//! The view of the chat pane: whether it shows, the pinned thread, the transcript cursor, the
+//! scroll and the frozen rows (ADR 0008, PANES-46, PANES-50 to PANES-58). The view does not see
+//! the app: it reads the laid rows of the thread in the model of the threads (MODEL-7), and asks
+//! them to lay the items of its window.
+use super::Threads;
+use super::laid::RowPlace;
+use super::shown::Shown;
+use crate::core::shared::At;
+use crate::text::ink::Row;
+use crate::text::select;
+use frozen::{Freeze, Kept, Live};
+pub use transcript::Transcript;
+
+#[derive(Default)]
+pub struct ChatView {
+    /// The cursor in the chat transcript.
+    transcript: Transcript,
+    /// A thread shown regardless of the note, e.g. a question across all notes.
+    pinned: Option<String>,
+    /// The rows between the end of the thread and the bottom of the view.
+    scroll: usize,
+    /// The rows of the thread at the last fit.
+    total: Option<usize>,
+    /// The first row of the view at the last fit, and its place: the view stays on it when the
+    /// counts of the items above it arrive.
+    top: Option<(RowPlace, usize)>,
+    /// The places of the cursor and the selection while the transcript has the keys and its rows
+    /// are not frozen (the focus is on another pane): the rows of the thread get their counts
+    /// meanwhile, and the next rows put the cursor back on its text (PANES-51).
+    kept: Option<transcript::Places>,
+    /// The rows of the transcript while it has the keys or a selection (PANES-51).
+    freeze: Freeze,
+    /// The rows after the items at the last fit.
+    live: Live,
+    /// The rows after the items of the end of the thread in the session view that waits.
+    tail: Vec<Row>,
+    /// The names of the keys in `tail` at its fit (KEYMAP-11).
+    tail_names: Vec<(&'static str, String)>,
+    /// The chat pane is open.
+    shown: bool,
+    /// The scroll to the end after rows came below a view at the end (PANES-60).
+    follow: Option<follow::Follow>,
+    /// The next fit shows the end at once, with the rows that came: after a question of the user,
+    /// an open of the chat pane, a fit with no transcript, or an event of a replay of the history
+    /// (PANES-66).
+    jump: bool,
+    /// The round of laid rows that the view asked of its parent.
+    asked: Option<settle::Asked>,
+}
+
+/// The rows of the last fit: the frozen ones, or the laid rows of the thread of the fit in the
+/// model, with the rows after its items. The steps of `update` read them: a read of an item with
+/// no rows lays it for the read.
+fn rows_of<'a>(freeze: &'a Freeze, live: &'a Live, threads: &'a Threads) -> Shown<'a> {
+    if let Some(kept) = &freeze.rows {
+        return kept.shown().laying();
+    }
+    match freeze.key().and_then(|key| threads.get(key)) {
+        Some(th) => Shown::new(th.laid(), &th.items, &live.after, live.at)
+            .named(&live.names)
+            .laying(),
+        None => Shown::lines(&live.after, live.at).named(&live.names),
+    }
+}
+
+impl ChatView {
+    /// The chat pane is open.
+    pub fn shown(&self) -> bool {
+        self.shown
+    }
+
+    /// The transcript, for the tests of the view and of its rows.
+    #[cfg(test)]
+    fn transcript_mut(&mut self) -> &mut Transcript {
+        &mut self.transcript
+    }
+
+    pub fn pinned(&self) -> Option<&str> {
+        self.pinned.as_deref()
+    }
+
+    /// The rows of the transcript at the last fit, which the cursor reads: frozen, or the rows of
+    /// the thread in `threads`. A step of `update` reads them; the view reads them `drawn`.
+    pub fn rows<'a>(&'a self, threads: &'a Threads) -> Shown<'a> {
+        rows_of(&self.freeze, &self.live, threads)
+    }
+
+    /// Scroll by `n` rows: up is away from the end.
+    fn scroll_by(&mut self, up: bool, n: usize) {
+        self.scroll = if up {
+            self.scroll + n
+        } else {
+            self.scroll.saturating_sub(n)
+        };
+    }
+
+    /// The draw of the chat pane: the first row of `total` rows in a view of `h` rows. While the
+    /// transcript has the keys (`on`), the view follows its cursor.
+    fn fit(&mut self, total: usize, h: usize, on: bool) -> usize {
+        // A view away from the end keeps its rows when rows come or go below them (PANES-58).
+        if let Some(before) = self.total.replace(total)
+            && self.scroll > 0
+        {
+            self.scroll = (self.scroll + total).saturating_sub(before);
+        }
+        let max = total.saturating_sub(h);
+        let bottom = max - self.scroll.min(max);
+        let row = self.transcript.cursor().0;
+        let start = if on {
+            bottom.min(row).max((row + 1).saturating_sub(h)).min(max)
+        } else {
+            bottom
+        };
+        self.scroll = max - start;
+        start
+    }
+
+    /// The rows that came above the first row of a view away from the end since the last fit: the
+    /// counts of the items above it that arrived, and the items that went before them.
+    fn came_above(&self, rows: &Shown) -> isize {
+        match self.top {
+            Some((place, row)) if self.scroll > 0 => rows.row_of(place) as isize - row as isize,
+            _ => 0,
+        }
+    }
+
+    /// `fit` for the rows of the transcript, in a view of `h` rows. The items of the view and of a
+    /// screen above and below it are laid in rounds (`fit_rounds`): the view, the cursor and the
+    /// selection stay on their text while the counts arrive, and a view at the end stays at the end.
+    fn fit_rows(&mut self, h: usize, on: bool, threads: &Threads) -> Vec<Out> {
+        if let Some(kept) = &mut self.freeze.rows {
+            kept.cycle();
+        }
+        self.absorb(threads, on);
+        let len = rows_of(&self.freeze, &self.live, threads).len();
+        let start = self.fit(len, h, on);
+        let top = rows_of(&self.freeze, &self.live, threads).place_of(start);
+        if self.scroll == 0 {
+            self.follow = None;
+        }
+        self.fit_rounds(
+            settle::Then::Fit {
+                h,
+                on,
+                round: 0,
+                start,
+                top,
+                pinned: self.scroll == 0,
+            },
+            threads,
+        )
+    }
+
+    /// The row and the char of the transcript at row `y` and column `x` of a view of `h` rows.
+    fn under(&self, y: usize, h: usize, x: usize, rows: &Shown) -> (usize, usize) {
+        let row = (self.view_start(rows.len(), h) + y).min(rows.len().saturating_sub(1));
+        (row, rows.text(row).map_or(0, |r| select::col_at(&r, x)))
+    }
+
+    /// The fit of the thread `key` at `width`: the rows to draw. While `hold`, the rows stay as
+    /// they were (PANES-51); else they are the laid rows of the thread.
+    fn view_rows(&mut self, key: &str, width: usize, hold: bool, threads: &Threads) {
+        let moved = self.freeze.moved(key, width);
+        // Another thread or width has other rows: the place of the first row is not of them.
+        let other = moved || self.freeze.again();
+        if moved {
+            self.top = None;
+            // The scroll to the end is of the rows of the other thread or width (PANES-66).
+            if self.follow.take().is_some() {
+                self.scroll = 0;
+            }
+        }
+        // Frozen rows have the sums of the last frame: the places of the cursor in them hold
+        // through the rows that come after them (PANES-51).
+        if self.freeze.holds() {
+            self.keep_places(threads);
+        }
+        let (old, again) = self.freeze.take(key, width);
+        // The rows freeze again from the thread: the cursor and the selection keep their places,
+        // which the sums of the old frozen rows and of the new ones both have.
+        let places = old
+            .as_ref()
+            .filter(|_| !moved && again.is_some())
+            .map(|old| self.transcript.places(&old.shown()));
+        self.freeze.rows = match old.filter(|_| hold && !moved && again.is_none()) {
+            Some(old) => Some(old),
+            // Frozen rows have sums of their own: the rows that the thread gets do not move them.
+            None if hold => Some(Kept::of(threads.get(key), &self.live)),
+            None => None,
+        };
+        let rows = rows_of(&self.freeze, &self.live, threads);
+        self.transcript.show_rows(&rows);
+        if let Some(places) = places {
+            self.transcript.put(places, &rows);
+        }
+        match (moved, again) {
+            (true, _) => self.transcript.go_to_end(&rows),
+            (false, Some(frozen::Refreeze::End)) => self.transcript.go_to_last_text(&rows),
+            (false, Some(frozen::Refreeze::Step)) => self.transcript.unselect(),
+            (false, None) => {}
+        }
+        // The same thread with other sums, or with the counts that came: the cursor on its text.
+        if let Some(places) = self.kept.take().filter(|_| !other) {
+            self.transcript.put(places, &rows);
+        }
+    }
+
+    /// The places of the cursor and the selection in the rows that the transcript has, while it
+    /// has the keys: they hold through the changes of the rows until the next fit.
+    fn keep_places(&mut self, threads: &Threads) {
+        let rows = rows_of(&self.freeze, &self.live, threads);
+        if self.transcript.on() && self.kept.is_none() && !rows.is_empty() {
+            self.kept = Some(self.transcript.places(&rows));
+        }
+    }
+
+    /// Before the counts of a fit: the transcript keeps the places of its cursor, or, when it got
+    /// the keys since the last fit (`hold`), freezes its rows as they are: the fit counts rows of
+    /// the thread, and the cursor is a row of the rows that the last frame showed (PANES-46,
+    /// PANES-51).
+    fn before_fit(&mut self, hold: bool, threads: &Threads) {
+        if hold && !self.freeze.holds() && self.freeze.key().is_some() {
+            self.freeze.rows = Some(Kept::of(
+                self.freeze.key().and_then(|key| threads.get(key)),
+                &self.live,
+            ));
+        }
+        if !self.freeze.holds() {
+            self.keep_places(threads);
+        }
+    }
+
+    /// What the view of the fit of `key` at `width` draws, with no change of the state: the
+    /// frozen rows while `hold`, with the number of the rows of the thread below them; else the
+    /// laid rows of the thread, with the rows after its items, and the clocks and the places at
+    /// `now` (VIEW-1, VIEW-8).
+    pub fn drawn<'a>(
+        &'a self,
+        (key, width): (&str, usize),
+        hold: bool,
+        threads: &'a Threads,
+        now: At,
+    ) -> (Shown<'a>, usize) {
+        let rows = match threads.get(key) {
+            Some(th) => Shown::new(th.laid(), &th.items, &self.live.after, Some(now)),
+            None => Shown::lines(&self.live.after, Some(now)),
+        };
+        self.freeze
+            .peek((key, width), hold, rows.named(&self.live.names))
+    }
+
+    /// The rows after the items of the thread `key` in the session view that waits: the laid rows
+    /// of the thread, then the rows after them, with the clocks and the places at `now`
+    /// (HANDOFF-1, VIEW-8).
+    pub fn tail<'a>(&'a self, key: &str, threads: &'a Threads, now: At) -> Shown<'a> {
+        match threads
+            .get(key)
+            .filter(|th| !th.items.is_empty() || th.busy.is_some())
+        {
+            Some(th) => Shown::new(th.laid(), &th.items, &self.tail, Some(now)),
+            None => Shown::lines(&self.tail, Some(now)),
+        }
+        .named(&self.tail_names)
+    }
+}
+
+#[path = "chat_view_draw.rs"]
+mod draw;
+pub use draw::Drawn;
+
+#[path = "chat_view_facts.rs"]
+mod facts;
+#[path = "chat_follow.rs"]
+pub(in crate::core::agent) mod follow;
+#[path = "chat_frozen.rs"]
+pub(in crate::core::agent) mod frozen;
+#[path = "chat_view_msg.rs"]
+pub(in crate::core::agent) mod msg;
+#[path = "chat_settle.rs"]
+mod settle;
+pub use msg::{Msg, Out};
+#[path = "chat_cursor.rs"]
+pub(in crate::core::agent) mod transcript;
+
+#[cfg(test)]
+#[path = "chat_view_tests.rs"]
+mod tests;

@@ -1,0 +1,342 @@
+//! Code navigation in the note pane (docs/zendo/panes/code-navigation.md, ADR 0037): a ctrl-click
+//! or an action of the keymap pane `code` asks the server of the file about the name at a place;
+//! its answer opens the place, or more places in the Symbols tab of the find panel (NAV-6,
+//! `search`), and `read.jump_back` leads back to the name.
+//!
+//! The pane `code` is a layer over `read` and `write` while the note pane shows a file whose server
+//! runs (NAV-18): in read mode each of its keys comes first; in write mode only a key with `ctrl`
+//! or `alt`, or a function key, so that a key that types stays a key of the text (Design).
+use super::link_open::{ask_link, reader_at};
+use super::{
+    App, Commands, Focus, Instant, KeyCode, KeyEvent, Overlay, Pass, Place, Pointed, Region, Target,
+};
+use crate::core::shared::link_ask::NoLink;
+use crate::core::shared::lsp::client::{Kind, Place as Found};
+use crate::keys::{CodeAct, Pane};
+
+use crate::core::app::codenav::{Taken, code_msg};
+use crate::core::app::read::large;
+use crate::core::app::{
+    count, files, files_apply, fit, info, input, jumps, link_open, lsp, write_large,
+};
+use crate::core::codenav::Msg;
+use crate::core::docs;
+use crate::core::shared::nav::Spot;
+use crate::keys;
+use crate::text::select;
+use std::path::Path;
+#[path = "code_comments.rs"]
+pub mod comments;
+#[path = "code_hover.rs"]
+pub mod hover;
+#[path = "code_occurrences.rs"]
+pub mod occurrences;
+#[path = "code_search.rs"]
+pub mod search;
+
+/// The note pane shows a file whose server runs, in read mode or in write mode, with no float
+/// over it: the keys of `code` and a ctrl-click on a name ask the server (NAV-1, NAV-18).
+pub fn applies(app: &App) -> bool {
+    matches!(input::key_pane(app), Pane::Read | Pane::Write) && served(app)
+}
+
+/// The document of the note pane is a file whose server runs: Ready or Reading (LSP-3, LSP-4).
+fn served(app: &App) -> bool {
+    let files = app.docs.library_view();
+    let plain = !app.docs.float_open()
+        && files.opening.is_none()
+        && large::lines(app).is_none()
+        && !write_large::writes(app);
+    plain && files.current.is_some_and(|p| app.codenav.serves(p))
+}
+
+/// Write mode in a file whose server runs: a ctrl-click there opens a definition (NAV-1).
+pub(in crate::core) fn writes_code(app: &App) -> bool {
+    app.docs.writing() && served(app)
+}
+
+/// The document of the note pane and the version of its text, for the view of navigation (NAV-28).
+fn text(app: &App) -> Option<(&Path, u64)> {
+    app.docs
+        .library_view()
+        .current
+        .map(|doc| (doc.as_path(), app.docs.edit_version()))
+}
+
+/// The kind of the request that waits for its answer (NAV-7).
+pub fn waits(app: &App) -> Option<Kind> {
+    app.codenav.waits()
+}
+
+/// Ask the server about the name at the char `column` of the line `line`, both from 0: the
+/// request that waits ends first (NAV-7). The server has the text of the note pane first (LSP-17).
+/// While the server is in its first indexing, the flash line says that the place opens when it
+/// answers (NAV-24). False when no server runs for the file.
+pub fn ask(app: &mut App, cmds: &mut Commands, kind: Kind, line: usize, column: usize) -> bool {
+    cancel(app, cmds);
+    let name = name_at(app, line, column);
+    lsp::follow(app, cmds);
+    let Some(path) = app.docs.library_view().current.cloned() else {
+        return false;
+    };
+    let taken = code_msg(
+        app,
+        cmds,
+        Msg::ask(kind, path, (line, column), app.now.instant, name),
+    );
+    asked(app, taken)
+}
+
+/// A request of navigation went: it waits here. While the server of the file is in its first
+/// indexing, the flash line says that the place opens when it answers (NAV-24); a later check of
+/// the server says nothing (NAV-40). False when no request went.
+fn asked(app: &mut App, taken: Taken) -> bool {
+    let Some(indexing) = taken.asked else {
+        return false;
+    };
+    if let Some(name) = indexing {
+        info::flash(
+            app,
+            format!("{name} reads the code: the place opens when it answers · esc cancels"),
+        );
+    }
+    true
+}
+
+/// The name at the char `column` of the line `line` of the document of the note pane: a run of
+/// letters, digits and `_`, or the char there; empty where zendo does not know the line.
+fn name_at(app: &App, line: usize, column: usize) -> String {
+    name_range(app, line, column)
+        .map(|(name, _)| name)
+        .unwrap_or_default()
+}
+
+/// The name at the char `column` of the line `line`, and its chars in the line.
+fn name_range(app: &App, line: usize, column: usize) -> Option<(String, (usize, usize))> {
+    let text = if app.docs.writing() {
+        app.docs.edit_line(line).map(str::to_string)
+    } else {
+        reader_at(app)
+            .filter(|(_, _, l, _)| *l == line)
+            .map(|(_, text, _, _)| text)
+    }?;
+    let (from, to) = hover::word_at(&text, column)?;
+    Some((
+        text.chars().skip(from).take(to - from).collect(),
+        (from, to),
+    ))
+}
+
+/// The request that waits ends with no place, and its server forgets it (NAV-7). True when one
+/// waited.
+pub(in crate::core) fn cancel(app: &mut App, cmds: &mut Commands) -> bool {
+    code_msg(app, cmds, Msg::cancel()).cancelled
+}
+
+/// Where the user is and what takes the keys now (NAV-7).
+pub(in crate::core) fn spot(app: &App) -> Spot {
+    let (session, doc) = link_open::here(app);
+    let writes = app.docs.writing();
+    let version = writes.then(|| app.docs.edit_version());
+    let (float, find) = (app.docs.float_open(), app.overlays.has(Overlay::Find));
+    Spot {
+        session,
+        doc,
+        writes,
+        float,
+        find,
+        focus: app.focus,
+        version,
+    }
+}
+
+/// Each step: a request that waits ends when the user left the document, the tab or the agent
+/// session, or the mode, the float or the focus changed: a late place would end the writing of
+/// the user or take the keys of another pane (NAV-7).
+pub(in crate::core) fn follow(app: &mut App, cmds: &mut Commands) {
+    search::follow(app, cmds);
+    code_msg(app, cmds, Msg::follow());
+    // The place where a call opened holds while its text stays (NAV-33).
+    let text = app
+        .docs
+        .library_view()
+        .current
+        .filter(|_| app.docs.library_view().opening.is_none())
+        .map(|p| (p.clone(), app.docs.edit_version()));
+    code_msg(app, cmds, Msg::text(text));
+}
+
+/// A place opens: in the open document it is a jump; another document opens in its tab, with the
+/// cursor on the name; the way back leads to the place of the cursor now (NAV-2, NAV-3). Write
+/// mode ends first, as for a link (TABS-11).
+pub(in crate::core) fn open(app: &mut App, cmds: &mut Commands, place: Found) {
+    code_msg(app, cmds, Msg::unland());
+    files::finish_writing(app, cmds);
+    let (line, column) = (place.line, place.column);
+    if jumps::shows(app, &place.path) {
+        return jumps::jump_to(
+            app,
+            cmds,
+            Place::Name { line, column },
+            line as u32 + 1,
+            column,
+        );
+    }
+    jumps::open_name(app, cmds, place.path, line, column);
+}
+
+/// The layer `code` stands over the keys of `pane` now (NAV-18).
+pub(in crate::core) fn layer(app: &App, pane: Pane) -> bool {
+    matches!(pane, Pane::Read | Pane::Write) && served(app)
+}
+
+/// A key for the pane `code`, before the keys of `pane`: `esc` cancels the request that waits
+/// (NAV-7), an action asks the server (NAV-2). True when the key did something.
+pub(in crate::core) fn code_key(
+    app: &mut App,
+    cmds: &mut Commands,
+    pane: Pane,
+    k: &KeyEvent,
+) -> bool {
+    if !layer(app, pane) {
+        return false;
+    }
+    if k.code == KeyCode::Esc && k.modifiers.is_empty() && cancel(app, cmds) {
+        info::flash(app, "code navigation: the request is cancelled");
+        return true;
+    }
+    let Some(act) = app
+        .keys
+        .get::<CodeAct>(k)
+        .filter(|_| layer_takes(app, pane, k))
+    else {
+        return false;
+    };
+    run(app, cmds, pane, act);
+    true
+}
+
+/// An action of the pane `code` in `pane`, read mode or write mode: it asks the server about the
+/// name under the cursor (NAV-2), from a key or the end of a sequence (NAV-19).
+pub(in crate::core) fn run(app: &mut App, cmds: &mut Commands, pane: Pane, act: CodeAct) {
+    count::did(app, cmds, Pane::Code, act.name());
+    let kind = match act {
+        CodeAct::Definition => Kind::Definition,
+        CodeAct::TypeDefinition => Kind::TypeDefinition,
+        CodeAct::Implementations => Kind::Implementation,
+        CodeAct::References => Kind::References,
+        CodeAct::Callers => Kind::Callers,
+        CodeAct::Callees => Kind::Callees,
+        CodeAct::Hover => return hover::run(app, cmds, pane),
+        CodeAct::Symbols => return search::open_query(app, cmds),
+    };
+    let at = if pane == Pane::Write {
+        Some(app.docs.edit_cursor())
+    } else {
+        reader_at(app).map(|(_, _, line, col)| (line, col))
+    };
+    // The next level of the calls: the name of the call where it opened, in the text that it
+    // opened in (NAV-33).
+    let path = app.docs.library_view().current.cloned().unwrap_or_default();
+    let on =
+        at.and_then(|(line, column)| name_range(app, line, column).map(|(_, range)| (line, range)));
+    let call = on.filter(|_| matches!(kind, Kind::Callers | Kind::Callees));
+    let taken = call.map(|(line, range)| code_msg(app, cmds, Msg::call(kind, path, line, range)));
+    match (at, taken) {
+        (Some(_), Some(taken)) if !taken.no_level => drop(asked(app, taken)),
+        (Some((line, column)), _) => drop(ask(app, cmds, kind, line, column)),
+        (None, _) => info::flash(
+            app,
+            "code navigation: the place under the cursor is not known yet; try again",
+        ),
+    }
+}
+
+/// The layer `code` takes the key `k` over the keys of `pane`: in read mode each key (NAV-18); in
+/// write mode only a key with `ctrl` or `alt`, or a function key, that no action of `write`, of
+/// `selection` or of `global` has: write mode keeps its keys, and typing stays (Design).
+pub(in crate::core) fn layer_takes(app: &App, pane: Pane, k: &KeyEvent) -> bool {
+    let own = [Pane::Write, Pane::Selected, Pane::Global]
+        .iter()
+        .any(|p| app.keys.act(*p, k).is_some());
+    pane == Pane::Read || !keys::may_type(k) && !own
+}
+
+/// A ctrl-click in read mode on the cell `(x, y)` of the text, where the press put the read cursor:
+/// a link opens (LINK-1, NAV-5); in a file whose server runs, where no link is and the pointer is
+/// on a char of the row that is no space, the definition of the name (NAV-1).
+pub(in crate::core) fn click_read(app: &mut App, cmds: &mut Commands, x: u16, y: u16) -> bool {
+    if !served(app) {
+        return link_open::open_link_at_reader(app, cmds, NoLink::Nothing);
+    }
+    let Some((path, text, line, column)) = reader_at(app) else {
+        return false;
+    };
+    // A link to a name in a rendered comment: the definition of the name, with no search for a
+    // file of its name (FILES-122).
+    if let Some(column) = comments::name_link(app, line, &text, column) {
+        return ask(app, cmds, Kind::Definition, line, column);
+    }
+    let row = app
+        .docs
+        .read_row_text(
+            fit::shown_key(app, Pass::Front),
+            app.docs.read_scroll() + usize::from(y),
+        )
+        .unwrap_or_default()
+        .to_string();
+    let on = select::char_at(&row, usize::from(x))
+        .and_then(|i| row.chars().nth(i))
+        .is_some_and(|c| !c.is_whitespace());
+    let or = if on {
+        NoLink::Code { line, column }
+    } else {
+        NoLink::Nothing
+    };
+    ask_link(app, cmds, &[(text, column)], Some((&path, line)), or)
+        || on && ask(app, cmds, Kind::Definition, line, column)
+}
+
+/// A ctrl-click in write mode on the cell `(x, y)` of the text, in a file whose server runs, on a
+/// char of the row that is no space: the editor cursor goes to the char under the pointer, and a
+/// link there opens, else the definition of the name (NAV-1, NAV-5).
+pub(in crate::core) fn click_write(app: &mut App, cmds: &mut Commands, x: u16, y: u16) -> bool {
+    let at = write_place(app, usize::from(x), usize::from(y)).filter(|_| writes_code(app));
+    let Some((line, column)) = at else {
+        return false;
+    };
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_cursor(line, column));
+    let (text, path) = (
+        app.docs.edit_line(line).unwrap_or_default().to_string(),
+        app.docs.edit_path().cloned(),
+    );
+    ask_link(
+        app,
+        cmds,
+        &[(text, column)],
+        path.as_deref().map(|p| (p, line)),
+        NoLink::Code { line, column },
+    ) || ask(app, cmds, Kind::Definition, line, column)
+}
+
+/// The source line and char, from 0, of the char that is no space under the cell `(x, y)` of the
+/// text of write mode, as the rows of write mode show them.
+fn write_place(app: &App, x: usize, y: usize) -> Option<(usize, usize)> {
+    let plan = fit::written(app, Pass::Front);
+    let row = app.docs.read_scroll() + y;
+    plan.rows
+        .spans
+        .iter()
+        .find(|s| s.row == row)
+        .and_then(|s| s.char_at(x))
+}
+
+#[path = "code_places.rs"]
+mod places;
+#[cfg(test)]
+use places::no_place;
+pub(in crate::core) use places::{open_symbol, places};
+
+#[cfg(test)]
+#[path = "code_nav_tests.rs"]
+mod tests;

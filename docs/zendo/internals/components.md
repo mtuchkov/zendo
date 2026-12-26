@@ -16,6 +16,9 @@ Sources: the chapter [Components](../../book/07-components.md) of the zendo book
 
 Parent: [Internals of the TUI](internals.md).
 
+Decision record: [ADR 0048](../../architecture/decisions/0048-opaque-modules-and-decisions-with-their-data.md),
+a draft that changes COMP-2, COMP-3 and COMP-5 in part.
+
 ## A small core inside the large one
 
 The [model](model.md) of zendo is large: the editor, the reader, the chat, the file tree, find,
@@ -67,7 +70,7 @@ to take related children off a parent with too many (User, 2026-11-21).
 - Then the `update` of the tree returns the delete command, the question closes, and the file
   stays in the tree until the runtime confirms that it does not exist (User, 2026-12-01).
 
-**`a_component_names_no_neighbor`** (unit test, `tests/core_source.rs`; verifies COMP-2)
+**`a_component_names_no_neighbor`** (unit test, `crates/zendo-checks/tests/governance/core_source.rs`; verifies COMP-2)
 
 - Given the source code of the core.
 - When the test looks in the files of each component for a type of a sibling component.

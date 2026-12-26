@@ -1,0 +1,67 @@
+name: Graph changes
+
+# A comment of the pull request lists the edges between the top modules of src/ and the components
+# of src/core that the pull request adds, removes or counts again, and each key of
+# tests/graph-baseline.toml that changed (issue #228, ADR 0040). `cargo test` keeps both files equal
+# to the code, so the script .githooks/graph-changes.sh only compares them at the merge base and at
+# the head. The workflow runs no code of the pull request but that script, and its token only writes
+# the comment. It updates its own comment on each push and posts none when nothing changed. It runs
+# on every push, with no filter of paths: a filter reads the whole pull request, so a push that
+# takes a change of the graph back would leave the old comment; `edited` covers a new base.
+on:
+  pull_request:
+    types: [ opened, synchronize, reopened, edited ]
+
+jobs:
+  comment:
+    # The token of a pull request from a fork cannot write a comment. An edit runs the job only
+    # when it gives the pull request a new base, not for a new title or body.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action != 'edited' || github.event.changes.base != null)
+    runs-on: ubuntu-latest
+    # The group is on the job, not on the workflow: a job that its `if:` skips, as for a new title,
+    # joins no group, so it does not cancel the run of a push.
+    concurrency:
+      group: graph-changes-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.pull_request.head.sha }}
+        fetch-depth: 0
+        persist-credentials: false
+    - name: Write the changes of the graph from the merge base
+      env:
+        BASE_REF: ${{ github.base_ref }}
+        OUT: ${{ runner.temp }}/graph-changes.md
+      run: |
+        base=$(git merge-base "origin/$BASE_REF" HEAD)
+        sh .githooks/graph-changes.sh --base "$base" > "$OUT"
+    - name: Post the comment, or update the one of an earlier push
+      # bash runs with pipefail: a failed read of the comments stops the step and posts no second one.
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        PR: ${{ github.event.pull_request.number }}
+        OUT: ${{ runner.temp }}/graph-changes.md
+      run: |
+        ids=$(gh api --paginate "repos/$GH_REPO/issues/$PR/comments" \
+          -q '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- graph-changes -->"))) | .id')
+        old=$(printf '%s\n' "$ids" | sed -n 1p)
+        if [ ! -s "$OUT" ]; then
+          if [ -z "$old" ]; then
+            echo "no edge and no key of the graph changed: no comment"
+            exit 0
+          fi
+          printf '<!-- graph-changes -->\n## Changes of the app graph\n\nNo edge and no key of the graph changes any more.\n' > "$OUT"
+        fi
+        if [ -n "$old" ]; then
+          gh api -X PATCH "repos/$GH_REPO/issues/comments/$old" -F "body=@$OUT" > /dev/null
+        else
+          gh pr comment "$PR" --body-file "$OUT"
+        fi

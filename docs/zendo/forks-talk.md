@@ -42,7 +42,7 @@ turns in a row without a question of the user.
 
 ### Acceptance tests
 
-The tests are in `tests/forks.rs`.
+The tests are in `tests/tree_worktrees/forks.rs`.
 
 **`the_parent_hears_of_its_fork`** (mock agent; verifies FORK-2, FORK-3)
 

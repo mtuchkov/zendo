@@ -1,7 +1,7 @@
 #!/bin/sh
-# Print "sha256:<hash>" of a book file with an empty value in its `hash` field.
-# The hash covers the whole file, the review data included. tests/book_review.rs computes the same
-# hash.
+# Print "sha256:<hash>" of a book file with an empty value in its `hash` field. The hash covers the
+# whole file, the review data included. crates/zendo-checks/tests/governance/book_review.rs computes
+# the same hash.
 set -eu
 file=$1
 text=$(sed 's/^  hash:.*$/  hash: ""/' "$file"; printf x)

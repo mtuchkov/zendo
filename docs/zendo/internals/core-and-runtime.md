@@ -6,7 +6,7 @@ date: "2026-11-21"
 parent: "internals.md"
 next: "messages.md"
 level: "the division of the TUI into a core that decides and a runtime that does"
-note: "From the chapter Core and Runtime of the zendo book, the target architecture (User, 2026-11-20), and from the decisions of the user of 2026-11-21 on the start. On 2026-12-08 the user asked for its acceptance tests; with them in the code, the status is implemented."
+note: "From the chapter Core and Runtime of the zendo book, the target architecture (User, 2026-11-20), and from the decisions of the user of 2026-11-21 on the start. On 2026-12-08 the user asked for its acceptance tests; with them in the code, the status is implemented. Step C6 of the plan of real boundaries (#177, 2026-12-24) changed the acceptance tests of CORE-1 and CORE-8 to read the clippy files and the crates, not the source; the requirements did not change. The new steps are auto-approved for the final review of the user."
 ---
 
 # Core and runtime
@@ -64,12 +64,17 @@ The form of an event is in [Messages](messages.md), the form of an order to the 
 
 ### Acceptance tests
 
-**`the_core_uses_no_io`** (unit test; verifies CORE-1)
+**`the_core_uses_no_io`** (unit test, `crates/zendo-checks/tests/governance/clippy_files.rs`; verifies CORE-1)
 
-- Given the source code of zendo.
-- When the test looks in the files of the core for the file system, the network, a clock, a
-  process and tokio.
-- Then it finds none.
+- Given the clippy files of base and of the core and their `lib.rs`.
+- When the test reads what they forbid.
+- Then they forbid the file system, the network, a clock, a process, a thread and the standard
+  streams, and their `lib.rs` forbid these lints in the lib, the only target of these crates, with
+  no doc tests (`workspace::base_and_the_core_have_only_a_lib`,
+  `doc_tests::base_and_the_core_have_no_doc_test`), so clippy fails each call of base or the core
+  that a list names and no `allow` turns it off; the build fails each path to tokio.
+  Clippy does not see a print macro in the body of a local `macro_rules!`, nor code that a unix
+  build does not compile (ADR 0049).
 
 **`a_key_gives_a_new_model_and_an_order`** (unit test; verifies CORE-2, CORE-4)
 
@@ -78,7 +83,7 @@ The form of an event is in [Messages](messages.md), the form of an order to the 
 - Then the core returns the order to delete `notes/a.md`, the model shows that the delete runs, and
   the test touched no file and waited for nothing.
 
-**`the_runtime_does_only_what_the_core_asks`** (scenario test with fake services, `src/runtime/terminal_scenario_tests.rs`; verifies CORE-3)
+**`the_runtime_does_only_what_the_core_asks`** (scenario test with fake services, `crates/zendo-runtime/src/runtime/terminal_scenario_tests.rs`; verifies CORE-3)
 
 - Given the runtime with fake services that record each call.
 - When a scenario of keys, answers and events runs.
@@ -92,11 +97,11 @@ The form of an event is in [Messages](messages.md), the form of an order to the 
 - Then `init` returns the first model and the commands of the connection and of the reads, the
   first frame draws, and the status bar shows that Claude does not answer after its time limit.
 
-**`the_core_does_not_name_the_runtime`** (unit test, `tests/core_source.rs`; verifies CORE-8)
+**`the_core_does_not_name_the_runtime`** (unit test, `crates/zendo-checks/tests/governance/workspace.rs`; verifies CORE-8)
 
-- Given the source code of the core, with its unit tests.
-- When the test looks in it for the paths of the runtime.
-- Then it finds none.
+- Given the crates of the workspace, as `cargo metadata` gives them.
+- When the test reads the dependencies of the core and of the crates that it and its tests take.
+- Then none depends on the runtime or the root, so the compiler refuses each path to them.
 
 ## Detailed requirements
 

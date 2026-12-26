@@ -1,7 +1,7 @@
 #!/bin/sh
 # Copy the snapshots of the screen scenarios of a pull request into two folders (Visual evidence,
 # EVID-34): those at the merge base of HEAD with <base>, and those of HEAD. The test
-# draw_the_changed_snapshots of tests/evidence_changes.rs then draws the ones that differ.
+# draw_the_changed_snapshots of tests/evidence/evidence_changes.rs then draws the ones that differ.
 #
 #   .githooks/evidence-snapshots.sh <base, such as origin/main> <folder before> <folder after>
 #

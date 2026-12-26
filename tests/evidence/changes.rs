@@ -3,6 +3,7 @@
 
 use super::{picture, render, snapshot};
 use std::collections::BTreeSet;
+use std::fs;
 use std::path::Path;
 
 /// The most snapshots that get pictures in one pull request (EVID-32).
@@ -17,12 +18,22 @@ pub struct Drawn {
 
 /// The names of the snapshots of `dir`, without `.frames`.
 fn names(dir: &Path) -> BTreeSet<String> {
-    std::fs::read_dir(dir).into_iter().flatten().flatten().filter_map(|e| e.file_name().to_str()?.strip_suffix(".frames").map(str::to_string)).collect()
+    fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            e.file_name()
+                .to_str()?
+                .strip_suffix(".frames")
+                .map(str::to_string)
+        })
+        .collect()
 }
 
 /// The text and the frames of the snapshot `name` in `dir`, when the folder has it.
 fn read(dir: &Path, name: &str) -> Result<Option<(String, Vec<snapshot::Frame>)>, String> {
-    let Ok(text) = std::fs::read_to_string(dir.join(format!("{name}.frames"))) else {
+    let Ok(text) = fs::read_to_string(dir.join(format!("{name}.frames"))) else {
         return Ok(None);
     };
     let frames = snapshot::parse(&text).map_err(|e| format!("{name}: {e}"))?;
@@ -34,9 +45,14 @@ fn read(dir: &Path, name: &str) -> Result<Option<(String, Vec<snapshot::Frame>)>
 
 /// The frame of each side to draw: the first frame that differs, or the last one of a side with
 /// fewer frames.
-fn first_difference(b: Option<Vec<snapshot::Frame>>, a: Option<Vec<snapshot::Frame>>) -> (Option<snapshot::Frame>, Option<snapshot::Frame>) {
+fn first_difference(
+    b: Option<Vec<snapshot::Frame>>,
+    a: Option<Vec<snapshot::Frame>>,
+) -> (Option<snapshot::Frame>, Option<snapshot::Frame>) {
     let i = match (&b, &a) {
-        (Some(b), Some(a)) => (0..b.len().max(a.len())).find(|&i| b.get(i) != a.get(i)).unwrap_or(0),
+        (Some(b), Some(a)) => (0..b.len().max(a.len()))
+            .find(|&i| b.get(i) != a.get(i))
+            .unwrap_or(0),
         _ => 0,
     };
     let pick = |f: Option<Vec<snapshot::Frame>>| f.map(|mut f| f.swap_remove(i.min(f.len() - 1)));
@@ -56,10 +72,20 @@ pub fn draw(before: &Path, after: &Path, out: &Path) -> Result<Drawn, String> {
             changed.push((name, b, a));
         }
     }
-    let others: Vec<String> = changed.iter().skip(MAX_SNAPSHOTS).map(|c| c.0.clone()).collect();
-    let mut drawn = Drawn { others, ..Drawn::default() };
+    let others: Vec<String> = changed
+        .iter()
+        .skip(MAX_SNAPSHOTS)
+        .map(|c| c.0.clone())
+        .collect();
+    let mut drawn = Drawn {
+        others,
+        ..Drawn::default()
+    };
     for (name, b, a) in changed.into_iter().take(MAX_SNAPSHOTS) {
-        let mark = b.as_ref().zip(a.as_ref()).and_then(|(b, a)| render::changed(b, a));
+        let mark = b
+            .as_ref()
+            .zip(a.as_ref())
+            .and_then(|(b, a)| render::changed(b, a));
         for (stage, frame) in [("before", b), ("after", a)] {
             if let Some(f) = frame {
                 let file = format!("{name}-{stage}");
@@ -69,7 +95,8 @@ pub fn draw(before: &Path, after: &Path, out: &Path) -> Result<Drawn, String> {
         }
     }
     if !drawn.others.is_empty() {
-        std::fs::write(out.join("others.txt"), drawn.others.join("\n") + "\n").map_err(|e| e.to_string())?;
+        fs::write(out.join("others.txt"), drawn.others.join("\n") + "\n")
+            .map_err(|e| e.to_string())?;
     }
     Ok(drawn)
 }

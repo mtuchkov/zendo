@@ -1,0 +1,89 @@
+//! The leaving group, the parent of the ending of the loop (COMP-1, COMP-8, COMP-10): the ending
+//! asks for the steps of the quit, which the root runs, and keeps what they decided (WRITE-7). The
+//! root gets only what goes out of the group: the quit, the end of the actions and the steps of
+//! the quit. The background processes and the log of the agent are children of the agent group
+//! (decision D-S6-1); the steps of the quit give the quit to them through it (BG-4, TERM-18).
+use crate::core::app::ending::{self, Ending};
+
+/// The models of the leaving group.
+#[derive(Default)]
+pub struct Leaving {
+    /// What the steps of the quit decided (WRITE-7).
+    ending: Ending,
+}
+
+/// A message of the leaving group: the message of one child (COMP-5). The root builds it with the
+/// functions below and names no type of a child of the group (COMP-2).
+#[derive(Clone, Debug)]
+pub enum Msg {
+    Ending(ending::Msg),
+}
+
+impl Msg {
+    /// The loop leaves with no exit, at an error of its draw (WRITE-7).
+    pub fn way_out() -> Self {
+        Msg::Ending(ending::Msg::WayOut)
+    }
+
+    /// The writes of the exit ended, or their time limit did: the steps of the quit run (WRITE-7).
+    pub fn settle() -> Self {
+        Msg::Ending(ending::Msg::Settle)
+    }
+
+    /// Quit, as the quit key does, also when a quit is asked already: a step of a test with no
+    /// key (decision D3 of #188).
+    pub fn quit() -> Self {
+        Msg::Ending(ending::Msg::Quit)
+    }
+
+    /// The run ends with no steps of the quit, as a test ends it (RESP-9, TELEM-9).
+    pub fn end_actions() -> Self {
+        Msg::Ending(ending::Msg::EndActions)
+    }
+
+    /// The steps of the quit decided: zendo ends, or it stays open (SESSIONS-6). Only the core
+    /// builds it, so the runtime cannot end the loop with no steps of the quit (CORE-3).
+    pub(in crate::core) fn settled(ends: bool) -> Self {
+        Msg::Ending(ending::Msg::Settled(ending::Decided(ends)))
+    }
+}
+
+impl From<ending::Msg> for Msg {
+    fn from(msg: ending::Msg) -> Self {
+        Msg::Ending(msg)
+    }
+}
+
+/// What the leaving group tells its parent: what the ending tells.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Out {
+    /// Quit, as the quit key does; with no `again`, unless a quit is asked already (WRITE-7).
+    Quit { again: bool },
+    /// The actions that wait get their events (RESP-9).
+    EndActions,
+    /// Run the steps of the quit, and give the group what they decided (`Msg::settled`).
+    Settle,
+}
+
+impl Leaving {
+    /// The steps of the quit ended zendo: the loop ends (WRITE-7).
+    pub fn ends(&self) -> bool {
+        self.ending.view().ends
+    }
+
+    /// The group takes a message (MSG-3).
+    pub fn update(&mut self, msg: Msg) -> Vec<Out> {
+        let Msg::Ending(msg) = msg;
+        let outs = self.ending.update(msg).into_iter();
+        outs.map(|out| match out {
+            ending::Out::Quit { again } => Out::Quit { again },
+            ending::Out::EndActions => Out::EndActions,
+            ending::Out::Settle => Out::Settle,
+        })
+        .collect()
+    }
+}
+
+#[cfg(test)]
+#[path = "leaving_group_tests.rs"]
+mod tests;

@@ -1,0 +1,116 @@
+# The named exceptions of the checks of crates/zendo-checks/tests/governance/ that hold no number
+# (issue #229). Each item is a name with its reason and its end: `issue = <number>`, the issue that
+# removes it, or `by_design = "<date>"`, the date on which the user approved it.
+# crates/zendo-checks/tests/governance/exceptions.rs checks the form of each item of each baseline;
+# .githooks/baseline-check.sh --base fails on a new item or a changed end that the pull request does
+# not approve with a line `Exception approved: <table>.<name>`; .githooks/exception-issues.sh fails
+# in CI while an item names a closed issue. A list only gets shorter: fix the code in the place of a
+# new exception.
+
+# The files of src that start a program, with the programs that the file names as a text
+# (crates/zendo-checks/tests/governance/external_programs.rs; AGENTS.md, Code: zendo needs no
+# utility). The programs of 2026-11-20 came with the rule; the language servers were approved by the
+# user on 2026-12-10 (ADR 0037).
+[external_programs]
+"src/main.rs" = { programs = [], reason = "zendo itself: the new version after an upgrade", by_design = "2026-11-20" }
+"crates/zendo-runtime/src/agent/acp.rs" = { programs = [], reason = "the agent of the chat: the command of `--agent-cmd`", by_design = "2026-11-20" }
+"crates/zendo-runtime/src/agent/api/cli.rs" = { programs = [], reason = "claude, by its path: the name model and its login check", by_design = "2026-11-20" }
+"crates/zendo-runtime/src/docs/disk.rs" = { programs = ["git"], reason = "a document as it is on main or in the last commit, and the last commit of a file for a recap", by_design = "2026-11-20" }
+"crates/zendo-runtime/src/runtime/agent/perform_forks.rs" = { programs = ["git"], reason = "changes that are not committed, before a fork closes or a new thread starts", by_design = "2026-11-20" }
+"crates/zendo-runtime/src/board/mod.rs" = { programs = ["git"], reason = "the main checkout of a worktree, for the board", by_design = "2026-11-20" }
+"crates/zendo-runtime/src/board/tools_posts.rs" = { programs = ["git"], reason = "the branch of a session", by_design = "2026-11-20" }
+"crates/zendo-runtime/src/runtime/media/music/output.rs" = { programs = ["paplay", "aplay", "pw-cat"], reason = "the sound of the music on Linux", by_design = "2026-11-20" }
+"crates/zendo-runtime/src/session/pty.rs" = { programs = [], reason = "Claude Code, Codex and the shell of the user in a terminal of zendo", by_design = "2026-11-20" }
+"src/setup/doctor/mod.rs" = { programs = [], reason = "the helper `run` of the checks; its callers name the programs", by_design = "2026-11-20" }
+"src/setup/doctor/agent_checks.rs" = { programs = ["node", "npm", "claude"], reason = "the checks of the agent", by_design = "2026-11-20" }
+"src/setup/doctor/setup.rs" = { programs = ["node", "npm"], reason = "the install of the adapter of the agent", by_design = "2026-11-20" }
+"src/setup/doctor/upgrade.rs" = { programs = ["git", "cargo"], reason = "`zendo upgrade`, and zendo itself after it", by_design = "2026-11-20" }
+"src/setup/doctor/fonts.rs" = { programs = ["fc-cache"], reason = "the font cache, and Claude Code or Codex for a font recipe", by_design = "2026-11-20" }
+"crates/zendo-runtime/src/setup/fonts/recipe.rs" = { programs = [], reason = "the commands of a font recipe, without a shell (FONT-30)", by_design = "2026-11-20" }
+"crates/zendo-runtime/src/setup/fonts/remote.rs" = { programs = ["curl"], reason = "the download of a font", by_design = "2026-11-20" }
+"crates/zendo-runtime/src/setup/sync/git.rs" = { programs = ["git"], reason = "the sync of the notes repository", by_design = "2026-11-20" }
+"crates/zendo-runtime/src/setup/sync/mod.rs" = { programs = ["git", "scutil", "hostname"], reason = "the origin of a repository, and the name of the machine", by_design = "2026-11-20" }
+"crates/zendo-platform/src/runtime/platform/outbound/clipboard.rs" = { programs = ["pbcopy", "pbpaste", "wl-copy", "wl-paste", "xclip", "xsel", "osascript"], reason = "the clipboard; `open` and `xdg-open`, by a variable, for a link", by_design = "2026-11-20" }
+"crates/zendo-runtime/src/runtime/media/terminal_sound.rs" = { programs = [], reason = "afplay, by a variable: the sound of a notice on macOS", by_design = "2026-11-20" }
+"crates/zendo-runtime/src/lsp/programs.rs" = { programs = [], reason = "language servers, approved by the user on 2026-12-10 (ADR 0037): the server of an entry of [lsp] with --version, and its install command; rust-analyzer and rustup by default, as data of the entry", by_design = "2026-12-10" }
+"crates/zendo-runtime/src/lsp/session.rs" = { programs = [], reason = "language servers, approved by the user on 2026-12-10 (ADR 0037): the command of an entry of [lsp], as a server of the code of a checkout", by_design = "2026-12-10" }
+"src/bin/" = { programs = [], reason = "the mock programs of the tests", by_design = "2026-11-20" }
+
+# The files of src that write a file of zendo itself, not user data, in another way than
+# zendo::atomic (crates/zendo-checks/tests/governance/user_data_writes.rs, FAIL-2; AGENTS.md, Code),
+# with what they write. The rows of the rule of 2026-11-18 are by design; the user approved the rows
+# that came later on 2026-12-13.
+[own_writes]
+"crates/zendo-platform/src/atomic.rs" = { reason = "the atomic write itself, to a temporary file and a rename", by_design = "2026-11-18" }
+"crates/zendo-platform/src/atomic/in_place.rs" = { reason = "the writer of user data: the write in place with a backup, under a lock, that the writer of the runtime calls for each document (ADR 0029, WRITE-8)", by_design = "2026-12-13" }
+"crates/zendo-platform/src/atomic/lock.rs" = { reason = "the lock files of zendo itself in the folder of the locks (WRITE-17)", by_design = "2026-12-13" }
+"crates/zendo-runtime/src/telemetry/log.rs" = { reason = "the telemetry log: whole lines appended to the files of this process (ADR 0025)", by_design = "2026-12-13" }
+"crates/zendo-runtime/src/agent/acp.rs" = { reason = "the log of the agent", by_design = "2026-11-18" }
+"crates/zendo-runtime/src/session/pty.rs" = { reason = "the hook settings and the MCP config of a session", by_design = "2026-11-18" }
+"crates/zendo-runtime/src/setup/state.rs" = { reason = "the .gitignore of .zendo", by_design = "2026-11-18" }
+"crates/zendo-runtime/src/runtime/perform.rs" = { reason = "the files of zendo itself in .zendo: the state and the index of the logs, each to a temporary file and a rename, and the lines of the log of the background mode", by_design = "2026-11-18" }
+"src/setup/doctor/upgrade.rs" = { reason = "the cache of the update check", by_design = "2026-11-18" }
+"crates/zendo-runtime/src/setup/fonts/mod.rs" = { reason = "the list of the recommended fonts that zendo named", by_design = "2026-11-18" }
+"crates/zendo-runtime/src/setup/fonts/install.rs" = { reason = "the font files, with a temporary file and a rename", by_design = "2026-11-18" }
+"crates/zendo-platform/src/runtime/platform/outbound/clipboard.rs" = { reason = "a pasted image in the data folder", by_design = "2026-11-18" }
+"crates/zendo-runtime/src/board/journal.rs" = { reason = "the journal of the message board: appends under a lock, compaction through zendo::atomic (ADR 0021)", by_design = "2026-11-18" }
+"src/bin/" = { reason = "the mock programs of the tests", by_design = "2026-11-18" }
+"crates/zendo-tea-demo/src/runtime/safe_file.rs" = { reason = "the files of the tea demo, in place with a backup (WRITE-8); the demo uses no zendo code (TEA-1)", by_design = "2026-12-13" }
+"crates/zendo-tea-demo/src/runtime/telemetry.rs" = { reason = "the telemetry lines of the tea demo", by_design = "2026-12-13" }
+"crates/zendo-test-support/src/test_folder.rs" = { reason = "the lock file of the folder of a test, in the folder of the locks of the checkout, which a second run of the test waits for", by_design = "2026-12-13" }
+"crates/zendo-runtime/src/setup/sync/pull.rs" = { reason = "the mark of a pull of the notes sync in `.git/zendo/pulling`: each note that it wrote, appended after the write (B4B-100)", by_design = "2026-12-13" }
+"crates/zendo-runtime/src/setup/sync/lock.rs" = { reason = "the lock file of the notes sync, `~/.zendo/notes-sync.lock`, with the pid and the folder of its holder (NOTESREP-15)", by_design = "2026-12-13" }
+"crates/zendo-runtime/src/setup/sync/mirror.rs" = { reason = "the stage of the sync of the notes in `.git/zendo/stage`: copies of the notes that only git reads, so that no git reads a note that a write changes in place (B4B-1)", by_design = "2026-12-13" }
+"crates/zendo-platform/src/runtime/platform/event_loop/tty.rs" = { reason = "the terminal of stdout, opened again by its name for the writer of the frames; no file is written (FAIL-8)", by_design = "2026-12-13" }
+"crates/zendo-tea-demo/src/runtime/test_folder.rs" = { reason = "the lock file of the folder of a test of the tea demo, in the folder of the locks of the checkout", by_design = "2026-12-13" }
+
+# The files of src that name a crate of system calls, each with the closed set of the items that it
+# may name (crates/zendo-checks/tests/governance/user_data_writes.rs, FAIL-2, A3R-70, A3R-80). By
+# design, approved by the user on 2026-12-13: any other item of a crate of system calls fails the
+# check.
+[system_calls]
+"src/bin/zendo-mock-panic/main.rs" = { calls = ["rustix::event::PollFd", "rustix::event::PollFlags", "rustix::event::Timespec", "rustix::event::poll", "rustix::fs::OFlags", "rustix::fs::fcntl_getfl"], reason = "a mock program of the tests: whether its output blocks, and whether its terminal is full", by_design = "2026-12-13" }
+"crates/zendo-runtime/src/board/mod.rs" = { calls = ["rustix::process::Pid", "rustix::process::test_kill_process"], reason = "whether the process of a session lives", by_design = "2026-12-13" }
+"crates/zendo-runtime/src/procs/macos.rs" = { calls = ["libc::CTL_KERN", "libc::KERN_PROCARGS2", "libc::PROC_PIDTBSDINFO", "libc::SZOMB", "libc::c_int", "libc::pid_t", "libc::proc_bsdinfo", "libc::proc_listchildpids", "libc::proc_listpgrppids", "libc::proc_pidinfo", "libc::sysctl"], reason = "the processes, their groups and their arguments on macOS", by_design = "2026-12-13" }
+"crates/zendo-runtime/src/procs/mod.rs" = { calls = ["rustix::process::Pid", "rustix::process::Signal", "rustix::process::getpgrp", "rustix::process::kill_process_group"], reason = "the process group of zendo and the signals to a group", by_design = "2026-12-13" }
+"crates/zendo-platform/src/runtime/platform/event_loop/tty.rs" = { calls = ["rustix::fs::OFlags", "rustix::fs::fcntl_getfl", "rustix::termios::ttyname"], reason = "the name of the terminal and whether its output blocks", by_design = "2026-12-13" }
+"crates/zendo-runtime/src/session/pty.rs" = { calls = ["rustix::io::fcntl_dupfd_cloexec"], reason = "a second descriptor of the pty of a session", by_design = "2026-12-13" }
+"crates/zendo-runtime/src/session/pty_io.rs" = { calls = ["rustix::event::PollFd", "rustix::event::PollFlags", "rustix::event::Timespec", "rustix::event::poll", "rustix::fs::OFlags", "rustix::fs::fcntl_getfl", "rustix::fs::fcntl_setfl", "rustix::io::Errno", "rustix::io::fcntl_dupfd_cloexec", "rustix::io::read", "rustix::io::write"], reason = "the reads and the writes of the pty of a session, with a poll and no block; a pty is no file", by_design = "2026-12-13" }
+"crates/zendo-runtime/src/session/stops.rs" = { calls = ["rustix::process::Pid", "rustix::process::Signal", "rustix::process::getsid", "rustix::process::kill_process", "rustix::process::kill_process_group", "rustix::termios::tcgetpgrp"], reason = "the signals to the processes of a session and the group of its terminal", by_design = "2026-12-13" }
+"crates/zendo-runtime/src/session/teller.rs" = { calls = ["rustix::termios::tcgetpgrp"], reason = "the foreground group of the terminal of a session", by_design = "2026-12-13" }
+"crates/zendo-runtime/src/setup/config/change.rs" = { calls = ["rustix::fs::Access", "rustix::fs::AtFlags", "rustix::fs::CWD", "rustix::fs::accessat", "rustix::io::Errno"], reason = "the check of the access of the user to a folder (A3R-14)", by_design = "2026-12-13" }
+"crates/zendo-test-support/src/testing/waits.rs" = { calls = ["libc::mkfifo", "rustix::fs::CWD", "rustix::fs::Mode", "rustix::fs::mkfifoat"], reason = "a fifo of a unit test in the folder of the test, where another thread or process waits", by_design = "2026-12-13" }
+
+# The files of src that write a file by a temporary file and a rename
+# (crates/zendo-checks/tests/governance/user_data_writes.rs, ADR 0029, approved by the user on
+# 2026-11-29: user data is written in place; a rename is for the files of zendo itself, the backup
+# and a move that the user asks for).
+[rename_writes]
+"crates/zendo-platform/src/atomic.rs" = { reason = "the write by a temporary file and a rename itself, for the files of this list", by_design = "2026-11-29" }
+"crates/zendo-platform/src/atomic/backup.rs" = { reason = "the backup that zendo keeps beside a file in a conflict, a whole new file that gets the name of the backup by a rename where the file system has no links (WRITE-19, WRITE-30)", by_design = "2026-11-29" }
+"crates/zendo-runtime/src/runtime/docs/perform_files.rs" = { reason = "the move of a note or a folder that the user asks for: the file keeps its content and its identity under the new name", by_design = "2026-11-29" }
+"crates/zendo-runtime/src/runtime/perform.rs" = { reason = "the files of zendo itself in .zendo: the state and the index of the logs", by_design = "2026-11-29" }
+"crates/zendo-runtime/src/setup/answers.rs" = { reason = "the mark of the upgrade of the top bar, a file of zendo itself in its data folder (CMD-31); the answers go through atomic::update", by_design = "2026-11-29" }
+"crates/zendo-runtime/src/setup/fonts/install.rs" = { reason = "the font files that zendo installs, with a temporary file and a rename", by_design = "2026-11-29" }
+"crates/zendo-runtime/src/board/beats.rs" = { reason = "the heartbeats of the sessions on the message board", by_design = "2026-11-29" }
+"crates/zendo-runtime/src/board/journal.rs" = { reason = "the compaction of the journal of the message board (ADR 0021)", by_design = "2026-11-29" }
+"src/setup/doctor/fix.rs" = { reason = "the copy of the structure file in the data folder of zendo, before a fix", by_design = "2026-11-29" }
+"crates/zendo-runtime/src/setup/sync/" = { reason = "the files of the notes sync in its folders and in `.git/zendo`, and a link of the notes that the remote made a file: the link becomes a file, and the file that it named stays", by_design = "2026-12-13" }
+
+# The test programs that stay alone at the top of tests/
+# (crates/zendo-checks/tests/governance/test_binaries.rs; the milestone
+# docs/milestones/structural-refactor.md, approved by the user on 2026-12-12).
+[alone_programs]
+"lsp_end_all" = { reason = "it ends every language server of its process", by_design = "2026-12-12" }
+"project_structure" = { reason = "the quick check of the pre-commit hook", by_design = "2026-12-12" }
+"write_mode_copies" = { reason = "it sets the global allocator", by_design = "2026-12-12" }
+"zz_scan" = { reason = "a manual benchmark", by_design = "2026-12-12" }
+
+# The files that hold a layout and its styled form, with their styled functions: each other function
+# and item of the file names no color (crates/zendo-checks/tests/governance/ink_source.rs, MODEL-7).
+[mixed_layouts]
+
+# The burn-down lists of other checks. #210 emptied and removed the last one,
+# tests/unformatted-files.txt (ADR 0040): CI checks the format with
+# `cargo +1.100.1 fmt --all -- --check`.
+[burn_down_lists]

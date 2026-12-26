@@ -54,21 +54,21 @@ document, the save applies the edits and writes the file with the rules of the
 
 ### Acceptance tests
 
-**`the_windows_hold_the_file`** (property test, `src/text/windows/mod_tests.rs`; verifies DOC-27)
+**`the_windows_hold_the_file`** (property test, `crates/zendo-base/src/text/windows/mod_tests.rs`; verifies DOC-27)
 
 - Given a generated file and a budget, and windows over it.
 - When the user scrolls to generated views.
 - Then each line that the windows hold is the line of the file, the memory stays within the
   budget, and the head and the tail stay.
 
-**`a_large_document_shows_loading_rows_then_its_text`** (unit test, `src/core/app/read_large_tests.rs`; verifies DOC-27, DOC-28)
+**`a_large_document_shows_loading_rows_then_its_text`** (unit test, `crates/zendo-core/src/core/app/read_large_tests.rs`; verifies DOC-27, DOC-28)
 
 - Given a file larger than the budget of its windows.
 - When the user opens it.
 - Then the view shows "loading" rows until the scan and the read of the head end, and then the
   first lines, and the file is not read whole.
 
-**`a_page_down_reads_the_place_and_shows_loading_then_text`** (unit test, `src/core/app/read_large_tests.rs`; verifies DOC-28)
+**`a_page_down_reads_the_place_and_shows_loading_then_text`** (unit test, `crates/zendo-core/src/core/app/read_large_tests.rs`; verifies DOC-28)
 
 - Given an open large document.
 - When the user presses page down far from the head and the tail.
@@ -97,7 +97,7 @@ document, the save applies the edits and writes the file with the rules of the
 | DOC-34 | Ubiquitous | The system shall show no line numbers for a document that is larger than the budget of its windows. | User, 2026-12-09 |
 | DOC-35 | State | While an open note is larger than the budget of the windows of a document, the system shall show it as plain rows without markdown formatting, and shall keep it whole, at its place in the view, with its write mode and its unsaved edits. | User, 2026-12-09 |
 
-Tests that verify detailed requirements: the tests of `src/text/windows/ring_tests.rs` (DOC-30);
+Tests that verify detailed requirements: the tests of `crates/zendo-base/src/text/windows/ring_tests.rs` (DOC-30);
 `a_large_document_shows_no_line_numbers` (DOC-34);
 `an_open_note_past_the_budget_shows_plain_rows` (DOC-35).
 

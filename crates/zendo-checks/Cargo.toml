@@ -1,0 +1,25 @@
+[package]
+name = "zendo-checks"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.89"
+license = "Apache-2.0"
+publish = false
+
+# The checks of the repository (ADR 0049): the test program `governance` reads the files of the
+# repository and runs its scripts. It depends on no crate of zendo but the support of the tests, so
+# that a change of a document or a rule runs the checks without a build of the app.
+[dependencies]
+
+[dev-dependencies]
+zendo-test-support = { path = "../zendo-test-support" }
+proc-macro2 = { version = "1", features = ["span-locations"] }
+regex = "1.13.1"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.10"
+syn = { version = "2", features = ["full", "visit"] }
+toml = "1.2.1"
+
+[lints]
+workspace = true

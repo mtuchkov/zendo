@@ -59,7 +59,7 @@ hooks, or the close of the forks after a new conversation (FORK-22).
 
 ### Acceptance tests
 
-The **mock command line** replaces `codex`. The tests are in `tests/sessions.rs`.
+The **mock command line** replaces `codex`. The tests are in `tests/sessions_term/sessions.rs`.
 
 **`ctrl_o_resumes_the_codex_thread`** (mock command line; verifies CODEXCLI-1, CODEXCLI-2)
 
@@ -95,7 +95,7 @@ CODEXCLI-2)
 | CODEXCLI-3 | State   | While a command-line session sends no hooks, the system shall take its state from the activity of its terminal. | User, 2026-11-18 |
 
 Test of CODEXCLI-3: `a_session_without_hooks_takes_its_state_from_its_terminal` in
-`tests/sessions.rs`.
+`tests/sessions_term/sessions.rs`.
 
 ## Open points
 

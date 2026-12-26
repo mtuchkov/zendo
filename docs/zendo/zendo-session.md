@@ -12,25 +12,25 @@ note: "Draft, split from sessions.md on 2026-11-14 to keep it within two pages. 
 # zendo session
 
 A *zendo session* is one of the five agent sessions of a repository ([Threads](threads.md)), or a
-[fork](forks.md) of one,
-with the Claude Code session that zendo runs for it ([Sessions](sessions.md)): one chat thread and
-at most one Claude Code process. Its *id* is the number of the agent session, 0 to 4, or for a fork `<parent id>-<n>`, such as
-`0-1`; a fork works in `.worktrees/<id>` (FORK-1). The chat and
-the Claude Code session of one agent session have the same id.
+[fork](forks.md) of one, with the Claude Code session that zendo runs for it
+([Sessions](sessions.md)): one chat thread and at most one Claude Code process. Its *id* is the
+number of the agent session, 0 to 4, or for a fork `<parent id>-<n>`, such as `0-1`; a fork works in
+`.worktrees/<id>` (FORK-1). The chat and the Claude Code session of one agent session have the same
+id.
 
 **Why the agent must know it.** Several zendo sessions can work in one repository at the same time.
 Session 0 changes code in the main checkout of the repository and makes no worktree. Each other
-session changes code only in its own git worktree, `.worktrees/<id>`: session 1 in `.worktrees/1`, so that the sessions do not
-change the files of each other.
+session changes code only in its own git worktree, `.worktrees/<id>`: session 1 in `.worktrees/1`,
+so that the sessions do not change the files of each other.
 
 **The MCP server.** zendo starts the chat and the Claude Code session of each zendo session with the
 MCP server `zendo`. The instructions of the server name the id and carry the rules of the worktree,
 in XML tags, so the agent has them at the start without a tool call. The tool `session` returns the
 same id. The tool `command_result` gives the output of the commands that the user watches for the
 session, and the tool `end_watch` ends a watch ([Watched commands](terminal/terminal-watch.md),
-TERM-59, TERM-71). The text of the instructions is part of the zendo program. Only sessions that zendo runs
-get it. The tools of the [message board](board.md) let the sessions send work and messages to each
-other.
+TERM-71; [What the agent gets from a watch](terminal/terminal-watch-agent.md), TERM-59). The text of
+the instructions is part of the zendo program. Only sessions that zendo runs get it. The tools of
+the [message board](board.md) let the sessions send work and messages to each other.
 
 **The instructions of the user.** [`zendo setup`](cli/setup.md) and
 [`zendo doctor --fix`](cli/doctor.md) write a short zendo section into the instructions of the user
@@ -49,8 +49,8 @@ that zendo does not run. zendo makes no folder for an agent that the user does n
 | SESSIONS-23 | Ubiquitous | The system shall give zendo session 0 the main checkout and no worktree: its instructions tell the agent to change code in the main checkout and to create, use or remove no worktree; zendo session N, from 1 to 4, works in `.worktrees/N`. | User, 2026-11-18 |
 | SESSIONS-22 | Event | When `zendo setup` or `zendo doctor --fix` runs, the system shall write a section into both files of instructions of the user, `CLAUDE.md` of Claude Code and `AGENTS.md` of Codex, between `<!-- zendo -->` and `<!-- /zendo -->`, that tells a session that zendo runs to follow the instructions of the MCP server `zendo`, and replace only that section. | User, 2026-11-14 |
 
-Tests of SESSIONS-21: `tests/mcp.rs` and `src/mcp/mod_tests.rs`. Tests of SESSIONS-23:
-`session_0_works_in_the_main_checkout` in `src/mcp/mod_tests.rs` and `session_0_has_no_worktree`
+Tests of SESSIONS-21: `tests/cli_ops/mcp.rs` and `crates/zendo-runtime/src/mcp/mod_tests.rs`. Tests of SESSIONS-23:
+`session_0_works_in_the_main_checkout` in `crates/zendo-runtime/src/mcp/mod_tests.rs` and `session_0_has_no_worktree`
 in `src/docs/tree/mod_tests.rs`. Tests of SESSIONS-22:
 `doctor_writes_the_zendo_section_of_the_user` and
 `doctor_makes_the_file_but_no_folder_for_the_user_section` in `src/setup/doctor/project_tests.rs`.

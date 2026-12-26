@@ -83,7 +83,7 @@ an allowed command to the agent.
 
 - CLAUDE-3, CLAUDE-12 and CLAUDE-33 of [Claude](../../zendo/claude.md) are retired; ASK-1 and ASK-2
   replace them. TERM-2 takes `Run in zendo shell`.
-- `src/agent/acp.rs` allows only edits and the tools of `zendo`, in place of the check on `execute`, and sends the
+- `crates/zendo-runtime/src/agent/acp.rs` allows only edits and the tools of `zendo`, in place of the check on `execute`, and sends the
   other questions to the app with the raw input of the call. The app gets a question item in the
   thread, and a focus on its options.
 - With the hook, the agent of Claude sees a normal shell result for a command that ran in zendo.
@@ -102,8 +102,8 @@ an allowed command to the agent.
 
 - `tests/questions.rs`: the acceptance tests of
   [Questions of the agent](../../zendo/questions.md).
-- `tests/acp_mock.rs`: the mock agent requests `Monitor` with the kind `other` and a tool without
-  a kind; both wait for the user.
+- `tests/chat/acp_mock.rs`: the mock agent requests `Monitor` with the kind `other` and a tool
+  without a kind; both wait for the user.
 - The adapter test of [ADR 0020](0020-answers-to-claude-through-a-hook.md): without
   `defaultMode` the adapter starts the session in `auto`.
 - `zendo doctor --live` with real Claude: a shell command of the agent asks, `Run in zendo shell` runs

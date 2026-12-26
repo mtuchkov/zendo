@@ -46,7 +46,7 @@ zendo quits. The agent keeps the copy in its own history. Nothing goes into the 
 
 ### Acceptance tests
 
-The **mock agent** can copy a session. The tests are in `tests/side_chats.rs`.
+The **mock agent** can copy a session. The tests are in `tests/chat/side_chats.rs`.
 
 **`a_side_chat_copies_the_thread_and_leaves_it`** (mock agent; verifies ASIDE-1, ASIDE-3)
 

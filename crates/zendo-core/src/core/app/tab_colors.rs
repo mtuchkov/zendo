@@ -1,0 +1,137 @@
+//! The colors of the tabs of the note pane (docs/zendo/panes/tab-colors.md): whose file each tab
+//! shows. A file outside the repository is decided here, with no look at the disk: outside, or a
+//! note of a notes folder outside the repository (TABS-6, FILES-49). For a file of the repository
+//! the tabs ask the runtime and keep its answer; the tab row only reads it (TABS-21, TABS-22).
+use super::{App, Cmd, Commands, Pass, PathBuf};
+use crate::core::app::{SafeCmd, Task, docs_calls, files_apply, lsp, new, note_tabs, version};
+use crate::core::docs;
+use crate::core::shared::tab_row::{Files, Whose};
+
+/// Whose file the tab `path` of the active session shows (TABS-6, TABS-21, TABS-22). A tab whose
+/// answer has not come has the plain colors.
+pub fn whose(app: &App, path: &str) -> Whose {
+    if note_tabs::tab_outside(app, path) {
+        return Whose::Outside;
+    }
+    if !in_repo(app, path) {
+        return Whose::Ours;
+    }
+    let (checkout, file) = (checkout(app), tab_file(app, path));
+    let whose = app
+        .docs
+        .tab_whose(app.state.session, &checkout, path, &file);
+    whose.unwrap_or_default()
+}
+
+/// The tab `path` names a file of the repository; the others are decided with no look.
+fn in_repo(app: &App, path: &str) -> bool {
+    version::doc_rel(app, &app.cfg.root.join(path)).is_some()
+}
+
+fn checkout(app: &App) -> PathBuf {
+    lsp::checkout_of(app, app.state.session)
+}
+
+/// The file that the tab `path` shows: its version in the checkout of the session, or the open
+/// note that shows as it is, also from another checkout (FILES-38, SPEC-11).
+fn tab_file(app: &App, path: &str) -> PathBuf {
+    let as_is = app
+        .docs
+        .library_view()
+        .current
+        .filter(|p| app.docs.as_is(p) && version::doc_key(app, p) == path);
+    as_is
+        .cloned()
+        .unwrap_or_else(|| version::session_path(app, &app.cfg.root.join(path)))
+}
+
+/// The question of the tabs of the active session: the files of the tabs as the tab row draws
+/// them in each pass, the screen behind a float too (TABS-4), with the facts of the disk that the
+/// looks found.
+fn question(app: &App) -> Files {
+    let (mut paths, _) = note_tabs::tab_paths(app, Pass::Front);
+    let (screen, _) = note_tabs::tab_paths(app, Pass::Screen);
+    let behind: Vec<String> = screen
+        .into_iter()
+        .filter(|path| !paths.contains(path))
+        .collect();
+    paths.extend(behind);
+    let tabs: Vec<(String, PathBuf)> = paths
+        .into_iter()
+        .filter(|p| in_repo(app, p))
+        .map(|path| {
+            let file = tab_file(app, &path);
+            (path, file)
+        })
+        .collect();
+    let missing = tabs
+        .iter()
+        .filter(|(_, file)| !app.docs.is_there(file))
+        .map(|(path, _)| path.clone())
+        .collect();
+    let (head, walks, stamps) = (
+        app.docs.head_moved(),
+        app.docs.tree_view().walks,
+        app.docs.rule_stamps(),
+    );
+    Files {
+        checkout: checkout(app),
+        tabs,
+        missing,
+        head,
+        walks,
+        stamps,
+    }
+}
+
+/// The files of the rules of git that the colors of the tabs of the active session depend on, as
+/// the last answer listed them: the look stamps them (TABS-22).
+pub(in crate::core) fn rule_files(app: &App) -> Vec<PathBuf> {
+    app.docs.tab_rules(app.state.session)
+}
+
+/// The end of each step: when the tabs of the active session show other files than their latest
+/// question named, or the disk changed for them, they ask the runtime whose files they show,
+/// after a restart and a rename too; the question cancels the one that it makes old (TABS-21,
+/// TABS-22, TICKET-6).
+pub(in crate::core) fn follow_whose(app: &mut App, cmds: &mut Commands) {
+    // Before the first look the start does not know the worktree of the session.
+    // A session with no tabs asks nothing: the docs group gives the question only to tabs.
+    if !new::knows_session(app) {
+        return;
+    }
+    let msg = docs::Msg::tabs_follow(app.state.session, question(app));
+    let outs = docs_calls::docs_update(app, cmds, msg);
+    whose_said(app, cmds, outs);
+}
+
+/// The runtime told whose files a question of the tabs named (`news`, the answer of the tabs).
+pub(in crate::core) fn whose_found(app: &mut App, cmds: &mut Commands, news: docs::News) {
+    let outs = docs_calls::docs_update(app, cmds, docs::Msg::News(news));
+    whose_said(app, cmds, outs);
+}
+
+/// What the docs group tells of a question of the colors or of its answer: the question goes to
+/// the runtime with the commands of the root, after the cancel of the question that it makes old
+/// (TICKET-6); the rest goes to the router of the group.
+fn whose_said(app: &mut App, cmds: &mut Commands, outs: Vec<docs::Out>) {
+    for out in outs {
+        match out {
+            docs::Out::Do(ask) => cmds.push(Cmd::Docs(ask)),
+            out => files_apply::docs_said(app, cmds, out),
+        }
+    }
+}
+
+/// The tabs of each session go, as the tabs of the saved state replace them: their questions that
+/// wait end (TICKET-7).
+pub(in crate::core) fn tabs_go(app: &App, cmds: &mut Commands) {
+    let waiting = app.docs.tabs_waiting().into_iter();
+    waiting.for_each(|(session, ticket)| {
+        cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::TabsWhose(session), ticket)))
+    });
+}
+
+#[cfg(test)]
+#[path = "tab_colors_tests.rs"]
+mod tests;

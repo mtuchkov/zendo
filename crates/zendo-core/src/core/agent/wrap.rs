@@ -1,0 +1,333 @@
+//! The answers and the commands of the children of the agent group as the message and the
+//! command of the group (COMP-5), so that the root names only its child: `Msg::agent(..)` with a
+//! constructor of the group, or with a type that the group gives out (issue #187). Each `impl` is
+//! written by hand: the graph of the app sees an `impl` as an item, not one that a macro writes.
+use super::conversation;
+use super::{Cmd, Msg, background_work, connection, sessions};
+use crate::core::shared::agent;
+use crate::core::shared::agent::api::Asked;
+use crate::core::shared::agent::{ForkCmd, ForkTold, Launch};
+use crate::core::shared::board::{self, BoardNews};
+use crate::core::shared::profile::Kind;
+use crate::core::shared::session::{TermCmd, TermNews};
+use crate::core::shared::state::InputDraft;
+use crate::keys::{ChipAct, ToolsAct};
+use chrono::{DateTime, Local};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+/// The messages of the chip window, of the chat tools and of all chat inputs, which the
+/// conversation builds from the data of each kind (COMP-5).
+impl Msg {
+    /// The key `act` of the chip window of the input of agent session `session`, with a page of
+    /// `page` rows of `width` cells (CLAUDE-50).
+    pub fn chip_key(session: usize, act: Option<ChipAct>, page: usize, width: usize) -> Msg {
+        Msg::Conversation(conversation::Msg::chip_key(session, act, page, width))
+    }
+
+    /// The wheel moves the scroll of the chip window by `rows` rows of `width` cells (CLAUDE-50).
+    pub fn chip_scroll(session: usize, rows: isize, width: usize) -> Msg {
+        Msg::Conversation(conversation::Msg::chip_scroll(session, rows, width))
+    }
+
+    /// `esc` closes the chip window (CLAUDE-51).
+    pub fn chip_close(session: usize) -> Msg {
+        Msg::Conversation(conversation::Msg::chip_close(session))
+    }
+
+    /// A click on the chip `label` of the input; the second one of a double-click opens it.
+    pub fn chip_click(session: usize, label: String) -> Msg {
+        Msg::Conversation(conversation::Msg::chip_click(session, label))
+    }
+
+    /// A click on a chip of a message; the second one of a double-click opens it (CLAUDE-63).
+    pub fn chip_click_message(session: usize, content: String) -> Msg {
+        Msg::Conversation(conversation::Msg::chip_click_message(session, content))
+    }
+
+    /// Show the text `lines` that is no chip in the chip window, under `label` (INTER-15).
+    pub fn chip_show(session: usize, label: String, lines: Vec<String>) -> Msg {
+        Msg::Conversation(conversation::Msg::chip_show(session, label, lines))
+    }
+
+    /// `down` on the last row of the input: the cursor goes to the first of the `count` chat tools
+    /// (TOOLS-6).
+    pub fn tools_enter(session: usize, count: usize) -> Msg {
+        Msg::Conversation(conversation::Msg::tools_enter(session, count))
+    }
+
+    /// The key `act` on the `count` chat tools; `doc`: the open document of the tool (TOOLS-4,
+    /// TOOLS-7 to TOOLS-9).
+    pub fn tools_key(
+        session: usize,
+        act: Option<ToolsAct>,
+        count: usize,
+        doc: Option<String>,
+    ) -> Msg {
+        Msg::Conversation(conversation::Msg::tools_key(session, act, count, doc))
+    }
+
+    /// A click, on the tool or elsewhere (TOOLS-4, PANES-46).
+    pub fn tools_click(session: usize, on_tool: bool) -> Msg {
+        Msg::Conversation(conversation::Msg::tools_click(session, on_tool))
+    }
+
+    /// The open document is `id`, and `count` chat tools show (TOOLS-2, TOOLS-11).
+    pub fn tools_sync(session: usize, id: Option<String>, count: usize) -> Msg {
+        Msg::Conversation(conversation::Msg::tools_sync(session, id, count))
+    }
+
+    /// A click on the tool `open document` of the document `id` (TOOLS-4).
+    pub fn tools_toggle(session: usize, id: String) -> Msg {
+        Msg::Conversation(conversation::Msg::tools_toggle(session, id))
+    }
+
+    /// The file or folder `old` has the name `new` now: the choice of a document follows (TOOLS-5).
+    pub fn tools_moved(session: usize, old: String, new: String) -> Msg {
+        Msg::Conversation(conversation::Msg::tools_moved(session, old, new))
+    }
+
+    /// The drafts of the chat inputs that the state file kept, by agent session (ADR 0011).
+    pub fn chat_load(drafts: BTreeMap<usize, InputDraft>) -> Msg {
+        Msg::Conversation(conversation::Msg::chat_load(drafts))
+    }
+
+    /// A tick of the clock: a draft that changed goes to the state file in time (ADR 0011).
+    pub fn chat_tick() -> Msg {
+        Msg::Conversation(conversation::Msg::chat_tick())
+    }
+
+    /// The drafts go to the state file now, as at the quit (ADR 0011).
+    pub fn chat_save() -> Msg {
+        Msg::Conversation(conversation::Msg::chat_save())
+    }
+
+    /// The text `text` came from the clipboard into the chat input that has the keys (CLAUDE-16).
+    pub fn chat_pasted(text: String) -> Msg {
+        Msg::Conversation(conversation::Msg::chat_pasted(text))
+    }
+}
+
+/// The jobs of the agent that the root starts and ends (WORK, ADR 0008).
+impl Msg {
+    /// The recap of the file `rel`, whose text `text` has the hash `hash`, starts in the throwaway
+    /// session `key`; `auto`: a recap that the user did not ask for (WORK-2, WORK-9, FILES-28).
+    pub fn recap_job(key: String, rel: String, hash: String, text: String, auto: bool) -> Msg {
+        Msg::Work(background_work::Msg::recap_job(key, rel, hash, text, auto))
+    }
+
+    /// The text `text` of the file `rel` came for its review: the job starts (WORK-13).
+    pub fn review_text(rel: String, text: String) -> Msg {
+        Msg::Work(background_work::Msg::review_text(rel, text))
+    }
+
+    /// The agent went down: its job goes.
+    pub fn jobs_drop() -> Msg {
+        Msg::Work(background_work::Msg::jobs_drop())
+    }
+}
+
+/// What the root asks of the link and of the image names that is a request of the group, not a
+/// message of one child (COMP-5): the root names no type of the link (COMP-2).
+impl Msg {
+    /// Start the agent process `command` in `root`, with its log in the file `log`; the link drops
+    /// the start while the agent runs (ZENDO-2).
+    pub fn start_agent(
+        command: String,
+        env: BTreeMap<String, String>,
+        root: PathBuf,
+        log: PathBuf,
+    ) -> Msg {
+        let start = Launch {
+            command,
+            env,
+            root,
+            log,
+        };
+        Msg::Connection(connection::Msg::start(start))
+    }
+
+    /// Start the agent where no light model answers, or where its check is not over (NAMES-16).
+    pub fn start_agent_without_api(
+        command: String,
+        env: BTreeMap<String, String>,
+        root: PathBuf,
+        log: PathBuf,
+    ) -> Msg {
+        let start = Launch {
+            command,
+            env,
+            root,
+            log,
+        };
+        Msg::Connection(connection::Msg::start_without_api(start, false))
+    }
+
+    /// Start the agent for a title: where no light model answers, none is checked, and the agent is
+    /// not down (FLOAT-18, FLOAT-19, NAMES-16).
+    pub fn start_agent_for_titles(
+        command: String,
+        env: BTreeMap<String, String>,
+        root: PathBuf,
+        log: PathBuf,
+    ) -> Msg {
+        let start = Launch {
+            command,
+            env,
+            root,
+            log,
+        };
+        Msg::Connection(connection::Msg::start_without_api(start, true))
+    }
+
+    /// Send the command `cmd` to the agent: the link sends it while the agent runs (ADR 0008).
+    pub fn send(cmd: agent::Cmd) -> Msg {
+        Msg::Connection(connection::Msg::send(cmd))
+    }
+
+    /// Ask the light model for the name of agent session `n`, whose Claude session is `id`, with
+    /// `prompt`; where none answers, the group asks the agent in a throwaway session (NAMES-15,
+    /// NAMES-16).
+    pub fn ask_name(n: usize, id: String, prompt: String) -> Msg {
+        Msg::ask_light(Asked::Name { n, id }, prompt)
+    }
+
+    /// Ask the light model for the title of the float that opened at `opened`, whose title of the
+    /// agent is `old`, with `prompt`; where none answers, the group asks the agent in a throwaway
+    /// session (FLOAT-18, FLOAT-19, NAMES-15, NAMES-16).
+    pub fn ask_title(opened: DateTime<Local>, old: Option<String>, prompt: String) -> Msg {
+        Msg::ask_light(Asked::Title { opened, old }, prompt)
+    }
+
+    fn ask_light(question: Asked, prompt: String) -> Msg {
+        Msg::Connection(connection::Msg::ask_light(question, prompt, None))
+    }
+
+    /// The agent process went down, for the reason `why`.
+    pub fn agent_down(why: String) -> Msg {
+        Msg::Connection(connection::Msg::down(why))
+    }
+
+    /// The agent process told its name `name`, whether it takes images and whether it forks a
+    /// session (CLAUDE-37, FORK-1).
+    pub fn agent_ready(name: String, images: bool, fork: bool) -> Msg {
+        Msg::Connection(connection::Msg::ready(name, images, fork))
+    }
+
+    /// The model that names the agent sessions; none: the default model of the agent (NAMES-12).
+    pub fn name_model(model: Option<String>) -> Msg {
+        Msg::Connection(connection::Msg::name_model(model))
+    }
+
+    /// Find the light models on the machine at the start: the one that names, and the one of the
+    /// key hints `hints`, for the agent `kind`, with the variables of the agents `env` (NAMES-15,
+    /// REKEY-6, ENV-1).
+    pub fn find_api(kind: Kind, hints: Option<String>, env: BTreeMap<String, String>) -> Msg {
+        Msg::Connection(connection::Msg::find_api(kind, hints, env))
+    }
+
+    /// The user pasted the image at `path`: the group chooses how its name is asked (CLAUDE-37,
+    /// CLAUDE-39).
+    pub fn image_pasted(path: PathBuf) -> Msg {
+        Msg::Conversation(conversation::Msg::image_pasted(path))
+    }
+}
+
+/// What the root tells the message board: the root names no message of the board (COMP-2,
+/// COMP-5).
+impl Msg {
+    /// The board is in the folder `dir`, for the repository `repo` on the board (ADR 0021).
+    pub fn board_open(dir: PathBuf, repo: String) -> Msg {
+        Msg::Sessions(sessions::Msg::board_open(dir, repo))
+    }
+
+    /// The user asked a question: the fuse of the board starts again (BOARD-37).
+    pub fn user_asked() -> Msg {
+        Msg::Sessions(sessions::Msg::user_asked())
+    }
+
+    /// The turn of zendo session `n` ended: the initiations that it took land (BOARD-9).
+    pub fn turn_ended(n: usize) -> Msg {
+        Msg::Sessions(sessions::Msg::turn_ended(n))
+    }
+
+    /// zendo quits: no heartbeat stays behind, so each watch of the board of the repository ends
+    /// and prints the reason (ADR 0021, BOARD-22).
+    pub fn board_quit() -> Msg {
+        Msg::Sessions(sessions::Msg::board_quit())
+    }
+
+    /// The posts that session `n` did not see yet, at the time `now` in ms (BOARD-17).
+    pub fn board_context(n: usize, now: u64) -> Msg {
+        Msg::Sessions(sessions::Msg::board_context(n, now))
+    }
+}
+
+/// The news of the light model that the runtime tells the link of the group, for the tests of the
+/// root: they give it to see what the root does with the light model (the key hints, the backups
+/// that explain lost changes), and name no type of the link, a child of the group (COMP-2, COMP-4).
+#[cfg(test)]
+impl Msg {
+    /// The runtime found the light model `names` that names, and `hints` of the key hints
+    /// (NAMES-15, REKEY-6).
+    pub fn light_found(names: Option<agent::api::Api>, hints: Option<agent::api::Api>) -> Msg {
+        Msg::from(super::LightModel::found(names, hints))
+    }
+
+    /// The runtime checked the login of the light model: `api` answers, or none (NAMES-21).
+    pub fn light_checked(api: Option<agent::api::Api>) -> Msg {
+        Msg::from(super::LightModel::checked(api))
+    }
+}
+
+impl From<agent::Event> for Msg {
+    fn from(e: agent::Event) -> Self {
+        Msg::Event(e)
+    }
+}
+
+impl From<BoardNews> for Msg {
+    fn from(news: BoardNews) -> Self {
+        Msg::Sessions(sessions::Msg::from(news))
+    }
+}
+
+impl From<ForkTold> for Msg {
+    fn from(told: ForkTold) -> Self {
+        Msg::Sessions(sessions::Msg::from(told))
+    }
+}
+
+impl From<TermNews> for Msg {
+    fn from(news: TermNews) -> Self {
+        Msg::Sessions(sessions::Msg::from(news))
+    }
+}
+
+impl From<board::Cmd> for Cmd {
+    fn from(cmd: board::Cmd) -> Self {
+        Cmd::Board(cmd)
+    }
+}
+
+impl From<ForkCmd> for Cmd {
+    fn from(cmd: ForkCmd) -> Self {
+        Cmd::Forks(cmd)
+    }
+}
+
+impl From<agent::ChatAsk> for Cmd {
+    fn from(cmd: agent::ChatAsk) -> Self {
+        Cmd::ChatInput(cmd)
+    }
+}
+
+impl From<TermCmd> for Cmd {
+    fn from(cmd: TermCmd) -> Self {
+        Cmd::Term(cmd)
+    }
+}
+
+#[cfg(test)]
+#[path = "wrap_tests.rs"]
+mod tests;

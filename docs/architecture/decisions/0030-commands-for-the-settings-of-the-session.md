@@ -31,7 +31,7 @@ that name things (NAMES-12). So with Codex the chat cannot change the model or t
 ## Decision
 
 Commands of zendo, `/model` and `/effort`, and `/models`, which shows the ID and the name of
-each model, so that the user knows what to give `/model`. The agent layer of zendo (`src/agent`) does them, as an
+each model, so that the user knows what to give `/model`. The agent layer of zendo (`crates/zendo-runtime/src/agent`) does them, as an
 adapter would: it lists them with the commands of the agent, and for such a prompt it sets the
 config option of the session instead of a turn, then reports the result as the text of the agent and
 ends the turn. The chat and the queue see a normal turn.

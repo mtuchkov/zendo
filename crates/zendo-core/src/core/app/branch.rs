@@ -1,0 +1,118 @@
+//! The branch of the context (docs/zendo/files/files-branch.md): the top line names the branch of
+//! the checkout of the active agent session, of the open document while the note pane has the focus,
+//! and of the view while the file tree has the focus; the float names the branch of its note.
+use super::version::Other;
+use super::{App, Focus, Pass, Path, PathBuf, SESSIONS};
+use crate::core::app::side_info;
+use crate::text::worktree;
+use std::{iter, path};
+
+/// The branch in the top line (FILES-59, FILES-60, FILES-61).
+pub fn top_branch(app: &App, pass: Pass) -> Option<String> {
+    match app.focus {
+        Focus::Tree if app.state.tree => view_branch(app),
+        Focus::Note if !app.look.open() => doc_branch(app, pass),
+        _ => session_branch(app),
+    }
+}
+
+/// The branch of the checkout of the active agent session: its worktree, or the main checkout
+/// while it has none (FILES-59).
+fn session_branch(app: &App) -> Option<String> {
+    match app.docs.worktree_of(app.state.session) {
+        Some(wt) => app.docs.branch_at(&app.cfg.root.join(wt)),
+        None => main_branch(app),
+    }
+}
+
+/// The branch of the checkout of the document on the screen: the version that `m` or `u` shows
+/// (FILES-63), the note in write mode, else the open document. A new note goes to the checkout of
+/// the session (FILES-49, FILES-62).
+pub fn doc_branch(app: &App, pass: Pass) -> Option<String> {
+    let path = match (app.docs.library_view().peek, app.docs.writes_in(pass)) {
+        (Some(Other::Main), _) => return Some("main".into()),
+        (Some(Other::Disk), _) => return main_branch(app),
+        (None, true) => app.docs.path_in(pass).map(PathBuf::as_path),
+        (None, false) => app.docs.library_view().current.map(path::PathBuf::as_path),
+    };
+    path.map_or_else(|| session_branch(app), |p| branch_at(app, p))
+}
+
+/// The paths that the screen names and whose file can be gone: the files of the chips in the
+/// chat input, the recent files, and the last document of each agent session in its checkout.
+pub(in crate::core) fn named_paths(app: &App) -> Vec<PathBuf> {
+    let root = &app.cfg.root;
+    let chips = app.agent.chip_files(side_info::input_slot(app));
+    let recent = app.state.recent.iter().map(|o| root.join(&o.path));
+    let docs = app.state.session_docs.iter().map(|(n, last)| {
+        root.join(app.docs.worktree_of(*n).unwrap_or_default())
+            .join(&last.path)
+    });
+    // The documents of the tabs, in the checkout of their session (TABS-19).
+    let tab = |n: usize, d: &str| {
+        root.join(app.docs.worktree_of(n).unwrap_or_default())
+            .join(d)
+    };
+    // And the documents of the navigation history: a look tells which are gone (HIST-7).
+    let tabs = app.docs.tab_files().into_iter().map(|(n, d)| tab(n, d));
+    let mut paths: Vec<PathBuf> = chips
+        .into_iter()
+        .chain(recent)
+        .chain(docs)
+        .chain(tabs)
+        .collect();
+    paths.sort();
+    paths.dedup();
+    paths
+}
+
+/// The paths whose branch the screen can show: the main checkout, the worktree of each agent
+/// session and of the tree view, and a document in a worktree or outside the repository.
+pub(in crate::core) fn branch_paths(app: &App) -> Vec<PathBuf> {
+    let root = &app.cfg.root;
+    let sessions = (1..SESSIONS).map(|n| root.join(worktree::rel(n)));
+    let view = app.docs.tree_view().worktree.map(|wt| root.join(wt));
+    let docs = [
+        app.docs.edit_path().cloned(),
+        app.docs.library_view().current.cloned(),
+    ];
+    let outside = |p: &PathBuf| {
+        p.strip_prefix(root).map_or(true, |rel| {
+            worktree::split(&rel.to_string_lossy()).is_some()
+        })
+    };
+    iter::once(root.clone())
+        .chain(sessions)
+        .chain(view)
+        .chain(docs.into_iter().flatten().filter(outside))
+        .collect()
+}
+
+/// The branch of the checkout that the view of the tree lists; none in a worktree view while
+/// the session has no worktree (FILES-61, FILES-64).
+fn view_branch(app: &App) -> Option<String> {
+    let tree = app.docs.tree_view();
+    match tree.view.is_worktree() {
+        true => tree
+            .worktree
+            .and_then(|wt| app.docs.branch_at(&app.cfg.root.join(wt))),
+        false => main_branch(app),
+    }
+}
+
+/// The branch of the checkout that holds a file: a worktree, the main checkout, or another repo.
+fn branch_at(app: &App, p: &Path) -> Option<String> {
+    let rel = p
+        .strip_prefix(&app.cfg.root)
+        .ok()
+        .map(|r| r.to_string_lossy().into_owned());
+    match rel {
+        Some(r) if worktree::split(&r).is_none() => main_branch(app),
+        _ => app.docs.branch_at(p),
+    }
+}
+
+/// The branch of the main checkout, as the last look at the disk found it (FILES-65).
+fn main_branch(app: &App) -> Option<String> {
+    app.docs.branch_at(&app.cfg.root)
+}

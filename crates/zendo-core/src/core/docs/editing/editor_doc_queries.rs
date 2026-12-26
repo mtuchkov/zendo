@@ -1,0 +1,105 @@
+//! What the tests and the root read of the editor in front and of the document of its read view:
+//! plain answers, so that no code outside the pillar names the writer, its reader or its draft
+//! (COMP-2, PILLAR-4, step S6). Each answer is the one of the editor in front.
+use super::Editing;
+use super::editor::Say;
+use crate::core::shared::Ticket;
+use crate::core::shared::read_place::{Pass, Pos};
+use std::path::Path;
+
+impl Editing {
+    /// The renders of the blocks of the document of the read view (DOC-7, MODEL-7).
+    pub(in crate::core::docs) fn renders(&self) -> usize {
+        self.writer.renders()
+    }
+
+    /// The renders of the live blocks of write mode, of the note pane and of the float (MODEL-7).
+    pub(in crate::core::docs) fn live_renders(&self) -> usize {
+        self.writer.live_renders()
+    }
+
+    /// The geometries that the document of the read view made so far (DOC-7).
+    pub(in crate::core::docs) fn geometries(&self) -> usize {
+        self.writer.geometries()
+    }
+
+    /// The mark of "say it here" while one shows (NOTE-25).
+    pub(in crate::core::docs) fn say_mark(&self) -> Option<&Say> {
+        self.writer.say()
+    }
+
+    /// The other end of the selection of the read cursor in front.
+    pub(in crate::core::docs) fn read_anchor(&self) -> Option<Pos> {
+        self.writer.read_anchor()
+    }
+
+    /// The screen row of the read cursor in front at the last draw.
+    pub(in crate::core::docs) fn read_cursor_y(&self) -> usize {
+        self.writer.read_cursor_y()
+    }
+
+    /// The ask of annotations that waits, with its ticket and the version of its text (DOC-20).
+    pub(in crate::core::docs) fn annotations_asked(&self) -> Option<(Ticket, u64)> {
+        self.writer.annotations_asked()
+    }
+
+    /// The columns of the table of the selection in the rows of the key `key`, when the selection
+    /// starts in a cell of a table with box borders (PANES-34).
+    pub(in crate::core::docs) fn read_table_cols(
+        &self,
+        key: Option<u64>,
+    ) -> Option<Option<(usize, usize)>> {
+        self.writer.read_table_cols(key)
+    }
+
+    /// The text of the selection of the read cursor in front in the rows `text`, with no row of an
+    /// annotation; without a selection, of the paragraph under the cursor.
+    pub(in crate::core::docs) fn read_selection_in(&self, text: &[String]) -> String {
+        self.writer.read_selection_in(text)
+    }
+
+    /// The other end of the selection of write mode in front, while one is set.
+    pub(in crate::core::docs) fn edit_anchor_at(&self) -> Option<Pos> {
+        self.writer.edit_anchor_at()
+    }
+
+    /// The next undo of the editor in front undoes a change from outside (UNDO-12).
+    pub(in crate::core::docs) fn edit_external_next(&self) -> bool {
+        self.writer.edit_external_next()
+    }
+
+    /// The file of the document of the read view of the note pane, while it has one.
+    pub(in crate::core::docs) fn document_path(&self) -> Option<&Path> {
+        self.writer.document_path()
+    }
+
+    /// The lines of the head of the document of the read view, while it has one.
+    pub(in crate::core::docs) fn document_head(&self) -> Option<&[String]> {
+        self.writer.document_head()
+    }
+
+    /// The rows of the head of the document of the read view, while it has one.
+    pub(in crate::core::docs) fn document_head_rows(&self) -> Option<usize> {
+        self.writer.document_head_rows()
+    }
+
+    /// The renders of the document of the read view, while it has one.
+    pub(in crate::core::docs) fn document_renders(&self) -> Option<usize> {
+        self.writer.document_renders()
+    }
+
+    /// The number of the float among the floats that the writer opened, while one is open (VIEW-6).
+    pub(in crate::core::docs) fn float_number(&self) -> Option<u64> {
+        self.writer.float_number()
+    }
+
+    /// The other end of the selection of the read cursor of the pass `pass`.
+    pub(in crate::core::docs) fn read_anchor_in(&self, pass: Pass) -> Option<Pos> {
+        self.writer.read_anchor_in(pass)
+    }
+
+    /// The read cursor and the scroll of the editor of the pass `pass`.
+    pub(in crate::core::docs) fn read_place_in(&self, pass: Pass) -> (usize, Pos) {
+        self.writer.read_place_in(pass)
+    }
+}

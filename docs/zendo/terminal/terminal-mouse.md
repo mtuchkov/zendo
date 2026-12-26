@@ -3,7 +3,7 @@ status: "draft"
 revision: "1"
 date: "2026-11-12"
 parent: "terminal.md"
-prev: "terminal-watch.md"
+prev: "terminal-watch-agent.md"
 level: "the mouse over a terminal or a Claude Code session: who gets the wheel, the click and the drag"
 note: "Draft from the bug report of the user on 2026-11-12: the wheel and the selection did not work in a terminal. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. A child of terminal.md."
 ---
@@ -40,8 +40,8 @@ key of that terminal, usually `shift` or `option`, as for zendo itself.
 
 ### Acceptance tests
 
-The tests are in `tests/terminal_mouse.rs`, with `/bin/sh` as the shell. Each test runs two times:
-with the terminal in the chat pane, and on the full screen.
+The tests are in `tests/sessions_term/terminal_mouse.rs`, with `/bin/sh` as the shell. Each test
+runs two times: with the terminal in the chat pane, and on the full screen.
 
 **`a_program_in_the_chat_pane_gets_the_mouse`**, **`a_program_on_the_full_screen_gets_the_mouse`**
 (terminal check; verifies TERM-43)

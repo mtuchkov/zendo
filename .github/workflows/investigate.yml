@@ -60,7 +60,7 @@ jobs:
         claude_args: >-
           --model claude-opus-5-5
           --max-turns 200
-          --allowedTools "Read,Edit,Write,Grep,Glob,Bash(cargo:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git blame:*),Bash(git add:*),Bash(git commit:*),Bash(git switch -c fix/issue-${{ github.event.issue.number }}:*),Bash(git push -u origin fix/issue-${{ github.event.issue.number }}:*),Bash(.githooks/commit-msg:*),Bash(sh .githooks/version-bump.sh:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh pr create:*),Bash(gh pr view:*)"
+          --allowedTools "Read,Edit,Write,Grep,Glob,Bash(cargo:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git blame:*),Bash(git add:*),Bash(git commit:*),Bash(git switch -c fix/issue-${{ github.event.issue.number }}:*),Bash(git push -u origin fix/issue-${{ github.event.issue.number }}:*),Bash(.githooks/commit-msg:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh pr create:*),Bash(gh pr view:*)"
         prompt: |
           Fix issue #${{ github.event.issue.number }} of ${{ github.repository }}, a ${{ steps.issue.outputs.type }}.
 
@@ -72,9 +72,9 @@ jobs:
           - Work on a new branch `fix/issue-${{ github.event.issue.number }}` from `main`. Test first:
             a test that fails, then the code that makes it pass. For a Task, change the requirement
             text in its specification first and keep the status of that specification `draft`.
-          - Raise the version as `VERSION.md` says. Check each commit message with
-            `.githooks/commit-msg`. No commit message, file or pull request names any tool, model or
-            assistant, and no `Co-Authored-By` line.
+          - Do not change the version in `Cargo.toml`: only a release changes it (`VERSION.md`).
+            Check each commit message with `.githooks/commit-msg`. No commit message, file or pull
+            request names any tool, model or assistant, and no `Co-Authored-By` line.
           - Run `cargo clippy --all-targets -- -D warnings && cargo nextest run && cargo test --doc`;
             commit only a tree that passes.
           - Where the fix changes what the screen shows, follow "Visual evidence" of `AGENTS.md`:

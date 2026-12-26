@@ -1,13 +1,13 @@
 ---
 status: "approved"
-approved: "2026-11-18"
-revision: "2"
-date: "2026-11-14"
+approved: "2026-12-15"
+revision: "3"
+date: "2026-12-15"
 parent: "zendo.md"
-prev: "attention.md"
+prev: "attention-sound.md"
 next: "cli/cli.md"
 level: "how zendo uses project-structure.toml, how zendo init makes it, and how zendo doctor repairs it"
-note: "Rewrite of the reference of zendo 0.9.1. Not reviewed by the user. Revision 2 moves the writes from zendo doctor to zendo init and zendo doctor --fix, and the repair by Claude to --agent, from the requests of the user on 2026-11-14 (see cli/cli.md). The flags: `--claude` of doctor is `--agent`, and `--agent CMD` is `--agent-cmd CMD`, on the request of the user on 2026-11-18 (approved by the user on 2026-11-18)."
+note: "Rewrite of the reference of zendo 0.9.1. Revision 2 moves the writes from zendo doctor to zendo init and zendo doctor --fix, and the repair by Claude to --agent, from the requests of the user on 2026-11-14 (see cli/cli.md). The flags: `--claude` of doctor is `--agent`, and `--agent CMD` is `--agent-cmd CMD`, on the request of the user on 2026-11-18 (approved by the user on 2026-11-18). The user approved the document with revision 2 on 2026-11-18. Revision 3: on 2026-12-15 the text of STRUCT-10 was reworded to start with the word of its EARS pattern (issue #238); the user approved the new text on 2026-12-15 (#323)."
 ---
 
 # Project structure
@@ -74,7 +74,7 @@ instructions in
 | STRUCT-7  | Event      | When the user runs `zendo doctor --fix --agent`, the system shall repair the file without a question.                                     | User, 2026-11-11 |
 | STRUCT-8  | Unwanted   | If `zendo doctor` runs without `--fix`, then the system shall not change the file (CMD-14).                         | Design           |
 | STRUCT-9  | Ubiquitous | The system shall keep the comments and the layout of the file when it repairs the file by itself.                                | Design           |
-| STRUCT-10 | Event      | Before a repair, the system shall keep a copy of the file. After it, the system shall show the diff and check the file again.     | Design           |
+| STRUCT-10 | Event      | When a repair starts, the system shall keep a copy of the file before it changes the file, and after the repair show the diff and check the file again. | Design           |
 | STRUCT-11 | Optional   | Where the repository has no `project-structure.toml` but has `project-structure.md`, `zendo doctor --fix --agent` shall make the TOML file from it with Claude. | User, 2026-11-11 |
 | STRUCT-12 | Ubiquitous | The system shall keep the instructions for Claude for the repair in the zendo program, not in the repository of the user.          | User, 2026-11-11 |
 | STRUCT-13 | Optional   | Where an entry names a `template`, the system shall use it for new documents in that folder, and `zendo doctor` shall report a template that is not there. | User, 2026-11-12 |

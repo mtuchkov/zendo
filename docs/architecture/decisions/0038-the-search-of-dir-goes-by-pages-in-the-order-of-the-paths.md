@@ -89,10 +89,10 @@ This decision supersedes these parts of ADR 0017, for the order dir only:
 
 ## Verification
 
-- `src/runtime/find/mod_tests.rs`: `the_worker_searches_dir_by_pages`.
-- `src/core/app/find_msg_tests.rs`: `dir_asks_the_worker_for_pages`.
-- `tests/find_pages.rs`: `dir_comes_in_pages_in_the_order_of_the_paths`,
+- `crates/zendo-runtime/src/runtime/docs/find/mod_tests.rs`: `the_worker_searches_dir_by_pages`.
+- `crates/zendo-core/src/core/docs/find_tests.rs`: `dir_asks_the_worker_for_pages`.
+- `tests/find/find_pages.rs`: `dir_comes_in_pages_in_the_order_of_the_paths`,
   `a_path_after_the_stop_waits_for_its_page`, `a_new_mode_in_dir_fills_its_page`,
   `the_end_removes_the_more_row`, `an_empty_query_ignores_the_order`.
-- `tests/find_sort.rs`: `a_dir_row_marks_the_path_and_shows_the_text`,
+- `tests/find/find_sort.rs`: `a_dir_row_marks_the_path_and_shows_the_text`,
   `dir_keeps_a_note_and_a_file_of_the_same_path`.

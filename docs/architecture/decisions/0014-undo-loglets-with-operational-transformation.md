@@ -79,4 +79,4 @@ Accepted: operations from a diff, kept in loglets, with operational transformati
 `the_undo_of_an_external_change_asks_first` (UNDO-6, UNDO-12) and
 `undo_keeps_the_change_of_the_agent` (UNDO-14) in
 [Undo in documents](../../zendo/panes/text-input/undo-documents.md); the unit tests of
-`src/text/ot.rs` and `src/text/loglet.rs`.
+`crates/zendo-base/src/text/ot.rs` and `crates/zendo-base/src/text/loglet.rs`.

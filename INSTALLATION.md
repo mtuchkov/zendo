@@ -12,14 +12,21 @@ curl -fsSL https://raw.githubusercontent.com/mtuchkov/zendo/main/install.sh | sh
 
 The script:
 
-1. Installs Rust with rustup (minimal profile) if `cargo` is missing, and updates Rust if it is older than 1.89.
-2. Builds zendo from `main` over HTTPS. If HTTPS does not work, it tries SSH (your key).
-3. Adds `~/.cargo/bin` to `PATH` in your shell rc file, if it is not there.
-4. Runs `zendo setup`: the Claude adapter, the login check, the handshake.
+1. Downloads the archive of the latest GitHub release for your machine (Linux or macOS, x86_64 or arm64) and `SHA256SUMS`. A Mac with Apple silicon gets the arm64 program, also from a shell that runs under Rosetta.
+2. Checks the sum of the archive against its line in `SHA256SUMS`, and runs `zendo --version` of the archive. Then it installs `zendo` and `zendo-mock-agent` into `~/.cargo/bin`. If the sum is wrong, it stops and keeps your old zendo.
+3. If there is no release program for your machine, or it does not start (for example, a Linux with a glibc older than 2.35), it builds zendo from source: it installs Rust with rustup (minimal profile) if `cargo` is missing, updates Rust if it is older than 1.89, and builds `main` over HTTPS. If HTTPS does not work, it tries SSH (your key). Only this step needs git and Rust.
+4. Adds `~/.cargo/bin` to `PATH` in your shell rc file, if it is not there.
+5. Runs `zendo setup`: the Claude adapter, the login check, the handshake.
 
-Run from a clone of zendo (`./install.sh`), the script builds **that clone** and does not go to GitHub. It checks that its folder is the zendo repository: a git work tree with the `zendo` package and `src/bin/zendo-mock-agent/main.rs`. Piped (`| sh`), it builds `main` from GitHub.
+Run from a clone of zendo (`./install.sh`), the script builds **that clone** and does not go to GitHub. It checks that its folder is the zendo repository: a git work tree with the `zendo` package and `src/bin/zendo-mock-agent/main.rs`. Piped (`| sh`), it takes the latest release.
 
-You can run it again at any time. Settings: `ZENDO_REPO` (another git URL), `ZENDO_NO_SETUP=1`, `ZENDO_NO_RC=1`.
+You can run it again at any time. Settings: `ZENDO_REPO` (build from another git URL, no release), `ZENDO_NO_SETUP=1`, `ZENDO_NO_RC=1`.
+
+**macOS.** The macOS programs of a release are not signed. `curl` sets no quarantine mark, so the
+line above installs and starts zendo with no Gatekeeper dialog. An archive that you download with a
+browser gets the mark, and Gatekeeper blocks the program: use the line, or run
+`xattr -d com.apple.quarantine zendo` on the program. `SHA256SUMS` shows that the download is
+whole; it does not show who made it.
 
 Once zendo is installed, upgrade from inside:
 
@@ -34,10 +41,10 @@ The rest of this page has the manual steps.
 
 | Tool | Version | Why |
 |---|---|---|
-| Rust (`cargo`) | 1.89 or newer | To build zendo. Install it with [rustup](https://rustup.rs). |
+| Rust (`cargo`) | 1.89 or newer | To build zendo, when no release program runs on your machine. Install it with [rustup](https://rustup.rs). |
 | Node.js | 22 LTS (18 or newer works) | To run the Claude adapter. Node 22.15 or newer can use the system certificate store. |
 | Claude Code | current | zendo uses your Claude Code login. |
-| git | any | For the delta against `HEAD` and for upgrades. |
+| git | any | For the delta against `HEAD`, and to build and upgrade zendo from source. |
 
 Optional: `wl-copy`, `xclip` or `xsel` on Linux, so that a mouse selection goes to the clipboard. On macOS, zendo uses `pbcopy`.
 
@@ -266,6 +273,17 @@ zendo upgrade
 ```
 
 `zendo upgrade` compares the commit you installed with `main` on GitHub. It builds only when `main` is newer. Then it runs `zendo doctor --fix`, which also installs a new adapter version when the new zendo needs one, and brings the files of zendo on the machine and in the repository up to date.
+
+### Upgrade a release build
+
+A release build comes from an archive of a GitHub release. It does not build itself again:
+`zendo upgrade` shows the line of `install.sh` (`U` says to run `zendo upgrade`), and you run it:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/mtuchkov/zendo/main/install.sh | sh
+```
+
+A release build suggests no update from the commits of `main`.
 
 ### Upgrade a build from your clone
 

@@ -1,0 +1,160 @@
+//! Read mode of a large document (A6b draft, stage 3a): a file longer than the budget of the
+//! windows of a document opens from them, not read whole. The keys that move (down, up, a page,
+//! the top, the end, the wheel) move the view over the line index and ask the owner of the
+//! windows for the lines of the new view, which it reads off the loop: a key never waits for the
+//! disk. The actions that need the whole text are refused with a line that says why; write mode
+//! edits over the windows (`write_large`, DOC-32).
+use crate::core::app::{App, Commands, Pass, files_apply, files_open, info, library, work};
+use crate::core::shared::large_doc::Move;
+use crate::core::{docs, ui};
+use crate::keys::ReadAct;
+use std::path::Path;
+
+fn send(app: &mut App, cmds: &mut Commands, msg: docs::Msg) {
+    files_apply::docs_msg(app, cmds, msg);
+}
+
+/// The lines of the read view of the note pane.
+pub(in crate::core) fn height(app: &App) -> usize {
+    let lay = ui::layout(app, Pass::Front);
+    let area = lay.note_area().unwrap_or_else(|| lay.main());
+    usize::from(ui::read_area(app, area).1.height)
+}
+
+/// The read view of a large document takes the keys of the note pane.
+fn shows(app: &App) -> bool {
+    app.docs.large_shows() && !app.docs.writing() && app.docs.library_view().peek.is_none()
+}
+
+/// A key of read mode on a large document: true when it is done. The moves go to the view; an
+/// action that needs the whole text says why it does not run; the others go on as on a note.
+pub(in crate::core) fn key(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize) -> bool {
+    if !shows(app) {
+        return false;
+    }
+    let by = match act {
+        ReadAct::Down => Move::Lines(1),
+        ReadAct::Up => Move::Lines(-1),
+        ReadAct::PageDown => Move::Lines(page),
+        ReadAct::PageUp => Move::Lines(-page),
+        ReadAct::Top => Move::Home,
+        ReadAct::Bottom => Move::End,
+        act if needs_text(act) => {
+            let why = app
+                .docs
+                .library_view()
+                .refused
+                .unwrap_or_default()
+                .to_string();
+            info::flash(
+                app,
+                format!("{} does not work here: {why}", act.name().replace('_', " ")),
+            );
+            return true;
+        }
+        _ => return false,
+    };
+    by_hand(app, cmds);
+    let height = height(app);
+    send(app, cmds, docs::Msg::large_move(by, height));
+    work::interact(app, cmds, 1);
+    true
+}
+
+/// The actions of read mode that need the whole text of the document, or a cursor in its rows.
+fn needs_text(act: ReadAct) -> bool {
+    use ReadAct::{
+        AddToChat, Ask, Copy, Delta, Left, PeekDisk, PeekMain, Recap, Review, Right, Say, Select,
+        SelectDown, SelectLeft, SelectRight, SelectUp, SelectWordLeft, SelectWordRight, Split,
+        ToSpec,
+    };
+    matches!(
+        act,
+        Left | Right
+            | Select
+            | SelectDown
+            | SelectUp
+            | SelectLeft
+            | SelectRight
+            | SelectWordLeft
+            | SelectWordRight
+            | Copy
+            | Ask
+            | AddToChat
+            | Say
+            | Split
+            | ToSpec
+            | Recap
+            | Review
+            | PeekMain
+            | PeekDisk
+            | Delta
+    )
+}
+
+/// A turn of the wheel over the note pane: true when the view of a large document took it.
+pub(in crate::core) fn wheel(app: &mut App, cmds: &mut Commands, up: bool, n: usize) -> bool {
+    if !shows(app) {
+        return false;
+    }
+    by_hand(app, cmds);
+    let height = height(app);
+    send(
+        app,
+        cmds,
+        docs::Msg::large_move(Move::Wheel { up, n }, height),
+    );
+    work::interact(app, cmds, 1);
+    true
+}
+
+/// The user moves the view of the large document that shows, or edits it: the place of an open
+/// of that document that waits for its scan goes, so that the scan leaves the view where the user
+/// put it (A6W-140). The place of an open of another document stays for that document.
+pub(in crate::core) fn by_hand(app: &mut App, cmds: &mut Commands) {
+    library::by_hand(app, cmds);
+}
+
+/// After each message: the view of a large document that is no longer the current document
+/// closes with its owner; else it keeps in the screen and in the document.
+pub(in crate::core) fn fit(app: &mut App, cmds: &mut Commands) {
+    if !app.docs.large_open() {
+        return;
+    }
+    let height = height(app);
+    send(app, cmds, docs::Msg::large_fit(height));
+    // The place of the open goes to the view once the scan of the open counted the lines (A6W-92).
+    if lines(app).is_some() {
+        files_open::place_when_open(app, cmds);
+    }
+}
+
+/// The lines of the large document that the note pane shows, once a scan that started after its
+/// last open counted them (A6W-120).
+pub(in crate::core) fn lines(app: &App) -> Option<usize> {
+    app.docs.large_lines()
+}
+
+/// An open of `path` is asked: when the note pane shows it as a large document, its file is
+/// scanned again now, and the place of the open waits for that scan, not for an older one: a line
+/// that the file got since is not said to be past the end (A6W-120).
+pub(in crate::core) fn opens(app: &mut App, cmds: &mut Commands, path: &Path) {
+    if app.docs.large_shows() {
+        send(app, cmds, docs::Msg::large_reopen(path.to_path_buf()));
+    }
+}
+
+/// The view of the large document that the note pane shows goes to the line `row`, from the line
+/// `top` when the place names it (A6W-92); the owner reads the lines of that place off the loop.
+pub(in crate::core) fn to(app: &mut App, cmds: &mut Commands, top: Option<usize>, row: usize) {
+    let height = height(app);
+    send(
+        app,
+        cmds,
+        docs::Msg::large_move(Move::To { top, row }, height),
+    );
+}
+
+#[cfg(test)]
+#[path = "read_large_tests.rs"]
+mod tests;

@@ -1,0 +1,73 @@
+[package]
+name = "zendo-runtime"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.89"
+license = "Apache-2.0"
+publish = false
+
+# The runtime (ADR 0028, ADR 0049): all IO of zendo, the libraries, the documents on the disk and
+# setup without doctor. It depends on the platform, the core and base among the crates of zendo;
+# the root re-exports its modules by name and gives it the version and the build values at the
+# start.
+[dependencies]
+zendo-base = { path = "../zendo-base" }
+zendo-core = { path = "../zendo-core" }
+# The platform below the pillars (ADR 0049, PILLAR-18): the runtime re-exports its modules by name.
+zendo-platform = { path = "../zendo-platform" }
+smart-default = "0.7"
+agent-client-protocol = { version = "5.2.0", features = ["process", "stdio", "unstable_session_fork"] }
+anyhow = "1.0.104"
+chrono = { version = "0.4.45", features = ["serde"] }
+globset = "0.4.21"
+grep-regex = "0.1.14"
+grep-searcher = "0.1.17"
+ignore = "0.4.34"
+# `unstable-backend-writer`: the test of the terminal of the writer of the frames reads the writer of
+# its backend (S81-35).
+ratatui = { version = "0.30.2", features = ["unstable-backend-writer"] }
+regex = "1.13.1"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+similar = { version = "3.2.1", features = ["inline"] }
+syntect = { version = "5.3.0", default-features = false, features = ["default-syntaxes", "parsing", "regex-fancy", "yaml-load"] }
+# Only the parts of tokio that zendo uses (#192): `rt-multi-thread` for the multi-thread tests and
+# `Runtime::new`; `macros` for `#[tokio::test]` and `select!`; `sync` for the channels and
+# `Notify`; `time` for the timeouts and sleeps; `process` and `io-util` for the language servers.
+tokio = { version = "1.54.1", features = ["io-util", "macros", "process", "rt-multi-thread", "sync", "time"] }
+toml = "1.2.1"
+toml_edit = "0.25.19"
+portable-pty = "0.9.0"
+# The signals and the process groups of the background processes (ADR 0016).
+rustix = { version = "1.1.6", features = ["process", "fs", "termios", "event"] }
+vt100 = "0.18.1"
+base64 = "0.23.1"
+flate2 = "1.1"
+sha2 = "0.10"
+notify = "8.2"
+
+# The lofi music plays through CoreAudio on macOS; Linux uses a system player (ADR 0006).
+[target.'cfg(target_os = "macos")'.dependencies]
+cpal = "0.18.2"
+# The process tree of zendo from libproc, without `ps` (ADR 0023).
+libc = "0.2"
+
+[dev-dependencies]
+# The helpers of the tests that build the types of base, and the test hooks of the core (ADR
+# 0049): only the tests turn them on.
+zendo-base = { path = "../zendo-base", features = ["testing"] }
+zendo-core = { path = "../zendo-core", features = ["testing"] }
+# The hooks of the tests of the platform for the unit tests of the runtime (ADR 0049).
+zendo-platform = { path = "../zendo-platform", features = ["testing"] }
+# The folders and the helpers of the tests (ADR 0049): a dev-dependency only.
+zendo-test-support = { path = "../zendo-test-support" }
+proptest = { version = "1", default-features = false, features = ["std"] }
+serial_test = "3"
+
+# `testing`: the test helpers of the runtime for the unit tests of the root above it. Only a
+# dev-dependency turns it on, so that no build of the program compiles them.
+[features]
+testing = ["zendo-platform/testing"]
+
+[lints]
+workspace = true

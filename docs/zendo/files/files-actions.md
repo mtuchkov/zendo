@@ -44,4 +44,4 @@ status bar while the question is open (PANES-49).
 Tests that verify detailed requirements: `find_filters_files_by_name` (FILES-11), `the_tree_filter_takes_a_regex` (FILES-67),
 `a_new_name_stays_in_the_folder_and_keeps_the_extension` (FILES-13),
 `a_new_file_starts_from_the_template_of_its_folder` (FILES-19), and the flows in
-`tests/ui_flows.rs` (FILES-11, FILES-14 to FILES-16, FILES-18).
+`tests/ui_panes/ui_flows.rs` (FILES-11, FILES-14 to FILES-16, FILES-18).

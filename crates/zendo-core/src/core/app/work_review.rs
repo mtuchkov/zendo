@@ -1,0 +1,88 @@
+//! The review on request in the app: the parent saves the file, starts the agent and sends the
+//! prompt of the reviews component (COMP-3, COMP-7).
+use super::App;
+use crate::core::app::{Commands, events, files_apply, info};
+use crate::core::shared::agent::Review;
+use crate::core::{agent, app, docs};
+use crate::keys::Pane;
+use std::path::PathBuf;
+
+/// `ctrl-r`, or the review key of the keymap: the first press waits for the second; the
+/// second asks for the review.
+pub fn review_key(app: &mut App, cmds: &mut Commands) {
+    events::agent_msg(app, cmds, agent::Msg::review_key());
+}
+
+/// Ask Claude to review the open file now.
+pub(in crate::core) fn review_now(app: &mut App, cmds: &mut Commands) {
+    let Some(path) = info::active_doc(app, app::Pass::Front).cloned() else {
+        return;
+    };
+    if app.cfg.offline {
+        return info::flash(
+            app,
+            format!(
+                "offline: start zendo without --offline to use {}",
+                info::names(app).agent
+            ),
+        );
+    }
+    // The editor in front saves its typed text first.
+    files_apply::docs_msg(app, cmds, docs::Msg::editor_save_dirty());
+    let rel = info::rel(app, &path);
+    events::agent_msg(app, cmds, agent::Msg::review_ask(rel));
+    info::flash(
+        app,
+        format!(
+            "{} reads the file for confusing lines",
+            info::names(app).agent
+        ),
+    );
+}
+
+/// The review of a file, while it is the open file.
+pub fn review_of<'a>(app: &'a App, rel: &str) -> Option<&'a Review> {
+    app.agent.review_of(rel)
+}
+
+/// The user opened another file: the review goes.
+pub fn drop_old_review(app: &mut App, cmds: &mut Commands) {
+    let here = app
+        .docs
+        .library_view()
+        .current
+        .map(PathBuf::as_path)
+        .map(|p| info::rel(app, p));
+    events::agent_msg(app, cmds, agent::Msg::review_here(here));
+}
+
+/// The first press of the review key: say that a second one asks.
+pub(in crate::core) fn review_hint(app: &mut App) {
+    let pane = if app.docs.writing() {
+        Pane::Write
+    } else {
+        Pane::Read
+    };
+    if let Some(k) = app.keys.key(pane, "review") {
+        info::flash(
+            app,
+            format!(
+                "{k} again: {} marks the confusing lines",
+                info::names(app).agent
+            ),
+        );
+    }
+}
+
+/// The review of `rel` starts: the docs group starts it with the text of the model, and the jobs
+/// build the review and its prompt; with the text gone, the review does not wait (WORK-13).
+pub(in crate::core) fn start_review(app: &mut App, cmds: &mut Commands, rel: String) {
+    let path = app.cfg.root.join(&rel);
+    files_apply::docs_msg(app, cmds, docs::Msg::Review { path, rel });
+}
+
+/// The docs group started the review of `rel` with its text: the jobs build the review and its
+/// prompt (WORK-13).
+pub(in crate::core) fn review_text(app: &mut App, cmds: &mut Commands, rel: String, text: String) {
+    events::agent_msg(app, cmds, agent::Msg::review_text(rel, text));
+}

@@ -63,7 +63,7 @@ keys of `code` above the keys of `read` that stay.
 
 ### Acceptance tests
 
-The tests are in `tests/code_keys.rs` and use the mock language server of
+The tests are in `tests/code_nav/code_keys.rs` and use the mock language server of
 [Language servers](../language-servers.md).
 
 **`g_d_opens_the_definition_only_where_the_server_is_on`** (mock agent; verifies NAV-18, NAV-19)

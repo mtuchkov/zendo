@@ -1,10 +1,11 @@
 //! The answers of the mock language server to the messages of the client, by its script.
 
 use crate::script::Script;
-use crate::{Log, Out};
+use crate::{Log, Out, script};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::time::Duration;
+use std::{process, thread};
 
 pub struct Mock {
     script: Script,
@@ -19,7 +20,13 @@ pub struct Mock {
 
 impl Mock {
     pub fn new(script: Script, log: Log, out: Out) -> Mock {
-        Mock { script, log, out, served: 0, held: HashMap::new() }
+        Mock {
+            script,
+            log,
+            out,
+            served: 0,
+            held: HashMap::new(),
+        }
     }
 
     /// A message of the client: a request, a notification, or an answer to a request of the mock.
@@ -44,7 +51,7 @@ impl Mock {
         if !matches!(method, "initialize" | "shutdown") {
             if self.script.exit_after.is_some_and(|n| self.served >= n) {
                 eprintln!("the mock ends after {} requests", self.served);
-                std::process::exit(1);
+                process::exit(1);
             }
             self.served += 1;
         }
@@ -56,26 +63,29 @@ impl Mock {
             return;
         }
         let result = match method {
-            "initialize" => json!({"capabilities": self.script.capabilities(), "serverInfo": {"name": "zendo-mock-lsp"}}),
+            "initialize" => {
+                json!({"capabilities": self.script.capabilities(), "serverInfo": {"name": "zendo-mock-lsp"}})
+            }
             "shutdown" => Value::Null,
             _ => self.script.result(method, params),
         };
         let answer = json!({"jsonrpc": "2.0", "id": id, "result": result});
         if self.script.hold.iter().any(|m| m == method) {
-            self.held.insert(id.to_string(), (answer, method.to_string()));
+            self.held
+                .insert(id.to_string(), (answer, method.to_string()));
             return;
         }
         let (out, log, method) = (self.out.clone(), self.log.clone(), method.to_string());
         let wait = self.script.delay.get(&method).copied().unwrap_or(0);
         let send = move || {
-            std::thread::sleep(Duration::from_millis(wait));
+            thread::sleep(Duration::from_millis(wait));
             out.send(answer);
             log.line(json!({"sent": method}));
         };
         if wait == 0 {
             send();
         } else {
-            std::thread::spawn(send);
+            thread::spawn(send);
         }
     }
 
@@ -83,7 +93,7 @@ impl Mock {
         match method {
             "initialized" => self.after_handshake(),
             "textDocument/didChange" => self.works("check-", &self.script.on_change),
-            "exit" if !self.script.no_exit => std::process::exit(0),
+            "exit" if !self.script.no_exit => process::exit(0),
             "$/cancelRequest" => {
                 if let Some((answer, method)) = self.held.remove(&params["id"].to_string()) {
                     self.out.send(answer);
@@ -101,24 +111,33 @@ impl Mock {
         if self.script.deaf {
             self.log.line(json!({"deaf": true}));
             loop {
-                std::thread::sleep(Duration::from_secs(3600));
+                thread::sleep(Duration::from_secs(3600));
             }
         }
     }
 
     /// The works of the progress `steps`, with the ids `create-<prefix><n>` and the tokens
     /// `<prefix><n>`, or `work-<n>` with no prefix.
-    fn works(&self, prefix: &str, steps: &[crate::script::Step]) {
+    fn works(&self, prefix: &str, steps: &[script::Step]) {
         let progress = |token: &Value, value: Value| json!({"jsonrpc": "2.0", "method": "$/progress", "params": {"token": token, "value": value}});
         for (n, step) in steps.iter().enumerate() {
-            let token = step.token.clone().unwrap_or_else(|| json!(if prefix.is_empty() { format!("work-{n}") } else { format!("{prefix}{n}") }));
+            let token = step.token.clone().unwrap_or_else(|| {
+                json!(if prefix.is_empty() {
+                    format!("work-{n}")
+                } else {
+                    format!("{prefix}{n}")
+                })
+            });
             self.out.send(json!({"jsonrpc": "2.0", "id": format!("create-{prefix}{n}"), "method": "window/workDoneProgress/create", "params": {"token": token}}));
             let mut begin = json!({"kind": "begin", "title": step.title});
             if let Some(first) = step.percents.first() {
                 begin["percentage"] = json!(first);
             }
             self.out.send(progress(&token, begin));
-            step.percents.iter().skip(1).for_each(|p| self.out.send(progress(&token, json!({"kind": "report", "percentage": p}))));
+            step.percents.iter().skip(1).for_each(|p| {
+                self.out
+                    .send(progress(&token, json!({"kind": "report", "percentage": p})))
+            });
             if step.end {
                 self.out.send(progress(&token, json!({"kind": "end"})));
             }

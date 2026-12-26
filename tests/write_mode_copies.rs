@@ -4,12 +4,23 @@
 //! hashes, the diffs and the saves see the work of a save on the loop.
 
 mod common;
-use common::*;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crate::common::docs_mode;
+use common::{app, draw, key, repo};
+use ratatui::backend::TestBackend;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
-use zendo::core::app::{Focus, Msg};
+use std::path::PathBuf;
+use std::{array, fs};
+use zendo::core::app::query;
+use zendo::core::app::{Focus, Mode, Msg, fit};
+use zendo::core::docs::{EditorPlain, PlainMsg};
+use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
+
 use zendo::runtime::Driver as App;
+use zendo::text::decor::Decor;
+use zendo::text::editor::SPARE_FROM;
+use zendo::text::note_hash;
+use zendo::text::{editor, ot};
 
 /// The system allocator, which counts the bytes that each thread allocates.
 struct Counting;
@@ -45,12 +56,15 @@ static COUNTING: Counting = Counting;
 const A: &str = "docs/notes/2026-11-20-a.md";
 
 /// The app at the end of a note of `n` paragraphs in read mode, the root, and the bytes of the note.
-fn at_the_end(n: usize, name: &str) -> (App, std::path::PathBuf, usize) {
+fn at_the_end(n: usize, name: &str) -> (App, PathBuf, usize) {
     let paragraphs: Vec<String> = (0..n).map(|i| format!("paragraph {i}")).collect();
     let text = format!("# A\n\n{}", paragraphs.join("\n\n"));
     let root = repo(&format!("write-copies-{name}-{n}"), &[(A, &text)]);
     let mut a = app(&root);
-    a.send(Msg::Resize { width: 80, height: 50 });
+    a.send(Msg::Resize {
+        width: 80,
+        height: 50,
+    });
     a.open_file(root.join(A));
     a.tick();
     a.focus_on(Focus::Note);
@@ -59,10 +73,10 @@ fn at_the_end(n: usize, name: &str) -> (App, std::path::PathBuf, usize) {
     (a, root, text.len())
 }
 
-/// The bytes that `step` allocates on this thread.
-fn bytes_of<R>(step: impl FnOnce() -> R) -> (usize, R) {
+/// The bytes that `run` allocates on this thread.
+fn bytes_of<R>(run: impl FnOnce() -> R) -> (usize, R) {
     let before = ALLOCATED.with(Cell::get);
-    let out = step();
+    let out = run();
     (ALLOCATED.with(Cell::get) - before, out)
 }
 
@@ -71,9 +85,18 @@ fn bytes_of_i(n: usize) -> (usize, usize) {
     let (mut a, root, len) = at_the_end(n, "i");
     let (bytes, ()) = bytes_of(|| key(&mut a, KeyCode::Char('i')));
     let screen = draw(&mut a, 80, 50);
-    assert!(screen.iter().any(|row| row.contains(&format!("paragraph {}", n - 1))), "the end of the note shows: {screen:#?}");
-    assert_eq!(a.docs.writer().mode(), zendo::core::app::Mode::Write, "`i` starts write mode");
-    let _ = std::fs::remove_dir_all(&root);
+    assert!(
+        screen
+            .iter()
+            .any(|row| row.contains(&format!("paragraph {}", n - 1))),
+        "the end of the note shows: {screen:#?}"
+    );
+    assert_eq!(
+        docs_mode(query::docs(&a)),
+        Mode::Write,
+        "`i` starts write mode"
+    );
+    let _ = fs::remove_dir_all(&root);
     (len, bytes)
 }
 
@@ -85,8 +108,14 @@ fn bytes_of_i(n: usize) -> (usize, usize) {
 async fn write_mode_starts_with_no_copy_of_the_note() {
     let (short, at_short) = bytes_of_i(20_000);
     let (long, at_long) = bytes_of_i(80_000);
-    assert!(at_long < long / 4, "`i` allocates {at_long} bytes; the note has {long}");
-    assert!(at_long.abs_diff(at_short) < (long - short) / 20, "`i` allocates {at_short} bytes for {short} bytes of note, {at_long} for {long}");
+    assert!(
+        at_long < long / 4,
+        "`i` allocates {at_long} bytes; the note has {long}"
+    );
+    assert!(
+        at_long.abs_diff(at_short) < (long - short) / 20,
+        "`i` allocates {at_short} bytes for {short} bytes of note, {at_long} for {long}"
+    );
 }
 
 /// The bytes of the note, and the bytes that `i` allocates after a round of write mode with the
@@ -97,12 +126,25 @@ fn bytes_of_i_after_a_save(n: usize, typed: &[KeyCode]) -> (usize, usize) {
     key(&mut a, KeyCode::End);
     typed.iter().for_each(|code| key(&mut a, *code));
     key(&mut a, KeyCode::Esc);
-    assert!(std::fs::read_to_string(root.join(A)).unwrap().ends_with(&format!("paragraph {}x\n", n - 1)), "the save is on disk");
+    assert!(
+        fs::read_to_string(root.join(A))
+            .unwrap()
+            .ends_with(&format!("paragraph {}x\n", n - 1)),
+        "the save is on disk"
+    );
     draw(&mut a, 80, 50);
     let (bytes, ()) = bytes_of(|| key(&mut a, KeyCode::Char('i')));
-    assert_eq!(a.docs.writer().mode(), zendo::core::app::Mode::Write, "`i` starts write mode");
-    assert_eq!(a.docs.writer().editor().lines.last().map(String::as_str), Some(format!("paragraph {}x", n - 1).as_str()), "write mode goes on from the saved text");
-    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(
+        docs_mode(query::docs(&a)),
+        Mode::Write,
+        "`i` starts write mode"
+    );
+    assert_eq!(
+        query::docs(&a).edit_lines().last().map(String::as_str),
+        Some(format!("paragraph {}x", n - 1).as_str()),
+        "write mode goes on from the saved text"
+    );
+    let _ = fs::remove_dir_all(&root);
     (len, bytes)
 }
 
@@ -112,11 +154,20 @@ fn bytes_of_i_after_a_save(n: usize, typed: &[KeyCode]) -> (usize, usize) {
 // trimmed the end of the text.
 #[tokio::test]
 async fn write_mode_after_a_save_starts_with_no_copy_of_the_note() {
-    for typed in [&[KeyCode::Char('x')][..], &[KeyCode::Char('x'), KeyCode::Enter]] {
+    for typed in [
+        &[KeyCode::Char('x')][..],
+        &[KeyCode::Char('x'), KeyCode::Enter],
+    ] {
         let (short, at_short) = bytes_of_i_after_a_save(20_000, typed);
         let (long, at_long) = bytes_of_i_after_a_save(80_000, typed);
-        assert!(at_long < long / 4, "{typed:?}: `i` allocates {at_long} bytes; the note has {long}");
-        assert!(at_long.abs_diff(at_short) < (long - short) / 20, "{typed:?}: `i` allocates {at_short} bytes for {short} bytes of note, {at_long} for {long}");
+        assert!(
+            at_long < long / 4,
+            "{typed:?}: `i` allocates {at_long} bytes; the note has {long}"
+        );
+        assert!(
+            at_long.abs_diff(at_short) < (long - short) / 20,
+            "{typed:?}: `i` allocates {at_short} bytes for {short} bytes of note, {at_long} for {long}"
+        );
     }
 }
 
@@ -125,13 +176,18 @@ async fn write_mode_after_a_save_starts_with_no_copy_of_the_note() {
 /// that comes at its own time, as the screen of a terminal under load, is no work of the draw
 /// (TIS-20).
 fn bytes_of_the_view(a: &App, (width, height): (u16, u16)) -> usize {
-    let decor = zendo::text::decor::Decor::default();
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, height)).unwrap();
+    let decor = Decor::default();
+    let mut terminal = ratatui::Terminal::new(TestBackend::new(width, height)).unwrap();
     let mut view = || {
-        terminal.draw(|frame| drop(zendo::core::app::fit::draw(a, frame, a.now(), &decor))).unwrap();
+        terminal
+            .draw(|frame| drop(fit::draw(a, frame, a.now(), &decor)))
+            .unwrap();
     };
     view();
-    (0..3).map(|_| bytes_of(&mut view).0).min().unwrap_or_default()
+    (0..3)
+        .map(|_| bytes_of(&mut view).0)
+        .min()
+        .unwrap_or_default()
 }
 
 /// The bytes of the note, and the bytes that a draw of write mode allocates at its end.
@@ -139,9 +195,14 @@ fn bytes_of_a_draw(n: usize) -> (usize, usize) {
     let (mut a, root, len) = at_the_end(n, "draw");
     key(&mut a, KeyCode::Char('i'));
     let screen = draw(&mut a, 80, 50);
-    assert!(screen.iter().any(|row| row.contains(&format!("paragraph {}", n - 1))), "the end of the note shows: {screen:#?}");
+    assert!(
+        screen
+            .iter()
+            .any(|row| row.contains(&format!("paragraph {}", n - 1))),
+        "the end of the note shows: {screen:#?}"
+    );
     let bytes = bytes_of_the_view(&a, (80, 50));
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&root);
     (len, bytes)
 }
 
@@ -151,8 +212,14 @@ fn bytes_of_a_draw(n: usize) -> (usize, usize) {
 async fn a_draw_of_write_mode_copies_no_note() {
     let (short, at_short) = bytes_of_a_draw(20_000);
     let (long, at_long) = bytes_of_a_draw(80_000);
-    assert!(at_long < long, "a draw allocates {at_long} bytes; the note has {long}");
-    assert!(at_long.abs_diff(at_short) < (long - short) / 20, "a draw allocates {at_short} bytes for {short} bytes of note, {at_long} for {long}");
+    assert!(
+        at_long < long,
+        "a draw allocates {at_long} bytes; the note has {long}"
+    );
+    assert!(
+        at_long.abs_diff(at_short) < (long - short) / 20,
+        "a draw allocates {at_short} bytes for {short} bytes of note, {at_long} for {long}"
+    );
 }
 
 /// What a step of the core costs on this thread: the bytes that it allocates, the bytes of notes
@@ -168,34 +235,55 @@ struct Cost {
 }
 
 fn counters() -> [usize; 5] {
-    [ALLOCATED.with(Cell::get), zendo::docs::notes::bytes_read(), zendo::docs::notes::bytes_digested(), zendo::text::ot::bytes_scanned(), zendo::text::editor::lines_joined()]
+    [
+        ALLOCATED.with(Cell::get),
+        note_hash::bytes_read(),
+        note_hash::bytes_digested(),
+        ot::bytes_scanned(),
+        editor::lines_joined(),
+    ]
 }
 
-/// What `step` costs on this thread.
-fn cost_of<R>(step: impl FnOnce() -> R) -> (Cost, R) {
+/// What `run` costs on this thread.
+fn cost_of<R>(run: impl FnOnce() -> R) -> (Cost, R) {
     let before = counters();
-    let out = step();
+    let out = run();
     let after = counters();
-    let [allocated, read, digested, scanned, joined] = std::array::from_fn(|i| after[i] - before[i]);
-    (Cost { allocated, read, digested, scanned, joined }, out)
+    let [allocated, read, digested, scanned, joined] = array::from_fn(|i| after[i] - before[i]);
+    (
+        Cost {
+            allocated,
+            read,
+            digested,
+            scanned,
+            joined,
+        },
+        out,
+    )
 }
 
 /// The bytes of the note, and what the core costs for a save and for Esc after a typed key at its
-/// end: the steps of the core alone, with no write of the runtime.
+/// end: the steps of their messages, whose commands wait, with no write of the runtime.
 fn cost_of_a_save(n: usize) -> (usize, Cost, Cost) {
     let (mut a, root, len) = at_the_end(n, "save");
     key(&mut a, KeyCode::Char('i'));
     key(&mut a, KeyCode::End);
     key(&mut a, KeyCode::Char('x'));
-    let (save, ()) = cost_of(|| a.alone(zendo::core::app::files::save));
+    let save_msg = Msg::docs(PlainMsg::Editor(EditorPlain::Save));
+    let (save, ()) = cost_of(|| a.send_waiting(save_msg));
     a.settle();
     key(&mut a, KeyCode::Char('y'));
     let at = a.now();
     let esc = Msg::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
-    let (esc, cmds) = cost_of(|| a.alone(|app, _| zendo::core::app::step::update(app, esc, at)));
-    a.perform_now(cmds);
-    assert!(std::fs::read_to_string(root.join(A)).unwrap().ends_with(&format!("paragraph {}xy\n", n - 1)), "the save is on disk");
-    let _ = std::fs::remove_dir_all(&root);
+    let (esc, ()) = cost_of(|| a.send_waiting_at(esc, at));
+    a.settle();
+    assert!(
+        fs::read_to_string(root.join(A))
+            .unwrap()
+            .ends_with(&format!("paragraph {}xy\n", n - 1)),
+        "the save is on disk"
+    );
+    let _ = fs::remove_dir_all(&root);
     (len, save, esc)
 }
 
@@ -208,9 +296,18 @@ fn cost_of_a_save(n: usize) -> (usize, Cost, Cost) {
 async fn a_save_sends_no_copy_of_the_note() {
     let (short, save_short, esc_short) = cost_of_a_save(20_000);
     let (long, save_long, esc_long) = cost_of_a_save(80_000);
-    for (what, at_short, at_long) in [("a save", save_short.allocated, save_long.allocated), ("Esc", esc_short.allocated, esc_long.allocated)] {
-        assert!(at_long < long + long / 4, "{what} allocates {at_long} bytes; the note has {long}");
-        assert!(at_long.saturating_sub(at_short) < (long - short) + (long - short) / 4, "{what} allocates {at_short} bytes for {short} bytes of note, {at_long} for {long}");
+    for (what, at_short, at_long) in [
+        ("a save", save_short.allocated, save_long.allocated),
+        ("Esc", esc_short.allocated, esc_long.allocated),
+    ] {
+        assert!(
+            at_long < long + long / 4,
+            "{what} allocates {at_long} bytes; the note has {long}"
+        );
+        assert!(
+            at_long.saturating_sub(at_short) < (long - short) + (long - short) / 4,
+            "{what} allocates {at_short} bytes for {short} bytes of note, {at_long} for {long}"
+        );
     }
 }
 
@@ -221,7 +318,11 @@ async fn a_save_sends_no_copy_of_the_note() {
 async fn a_save_in_the_core_makes_no_hash_of_its_base() {
     for n in [20_000, 80_000] {
         let (_, save, esc) = cost_of_a_save(n);
-        assert_eq!((save.digested, esc.digested), (0, 0), "the core hashes the base of a save of {n} paragraphs");
+        assert_eq!(
+            (save.digested, esc.digested),
+            (0, 0),
+            "the core hashes the base of a save of {n} paragraphs"
+        );
     }
 }
 
@@ -235,19 +336,45 @@ async fn a_save_in_the_core_makes_no_hash_of_its_base() {
 async fn a_save_in_the_core_works_in_the_size_of_its_change() {
     let (short, save_short, esc_short) = cost_of_a_save(20_000);
     let (long, save_long, esc_long) = cost_of_a_save(80_000);
-    for (what, cost) in [("a save", save_short), ("a save", save_long), ("Esc", esc_short), ("Esc", esc_long)] {
-        assert_eq!(cost.read, 0, "{what} hashes or counts the lines of the note: {cost:?}");
-        assert!(cost.joined < 10, "{what} takes the lines one by one: {cost:?}");
+    for (what, cost) in [
+        ("a save", save_short),
+        ("a save", save_long),
+        ("Esc", esc_short),
+        ("Esc", esc_long),
+    ] {
+        assert_eq!(
+            cost.read, 0,
+            "{what} hashes or counts the lines of the note: {cost:?}"
+        );
+        assert!(
+            cost.joined < 10,
+            "{what} takes the lines one by one: {cost:?}"
+        );
     }
-    assert!(esc_long.scanned < 1_000 && esc_long.scanned.abs_diff(esc_short.scanned) < 100, "the diff of Esc after a save scans {} bytes of {short}, {} of {long}", esc_short.scanned, esc_long.scanned);
-    assert!(esc_long.allocated < long / 4 && esc_long.allocated.abs_diff(esc_short.allocated) < (long - short) / 20, "Esc after a save allocates {} bytes of {short}, {} of {long}", esc_short.allocated, esc_long.allocated);
+    assert!(
+        esc_long.scanned < 1_000 && esc_long.scanned.abs_diff(esc_short.scanned) < 100,
+        "the diff of Esc after a save scans {} bytes of {short}, {} of {long}",
+        esc_short.scanned,
+        esc_long.scanned
+    );
+    assert!(
+        esc_long.allocated < long / 4
+            && esc_long.allocated.abs_diff(esc_short.allocated) < (long - short) / 20,
+        "Esc after a save allocates {} bytes of {short}, {} of {long}",
+        esc_short.allocated,
+        esc_long.allocated
+    );
 }
 
 // BUDGET-1 (A6R-42): `i` on a document of `SPARE_FROM` bytes or more asks the runtime for room for
 // the text of its first save, with its pages: that save allocates no text on the loop.
 #[tokio::test]
 async fn the_first_save_of_a_large_document_takes_room_made_off_the_loop() {
-    let (len, save, _) = cost_of_a_save(zendo::text::editor::SPARE_FROM / 16);
-    assert!(len >= zendo::text::editor::SPARE_FROM, "the note has {len} bytes");
-    assert!(save.allocated < len / 4, "the first save allocates {} bytes; the note has {len}", save.allocated);
+    let (len, save, _) = cost_of_a_save(SPARE_FROM / 16);
+    assert!(len >= SPARE_FROM, "the note has {len} bytes");
+    assert!(
+        save.allocated < len / 4,
+        "the first save allocates {} bytes; the note has {len}",
+        save.allocated
+    );
 }

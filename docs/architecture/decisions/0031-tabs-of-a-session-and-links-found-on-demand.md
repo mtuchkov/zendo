@@ -43,7 +43,7 @@ Two facts of the code shape the design:
 
 zendo takes options 2 and 3.
 
-- A pure parser in `src/text` finds the link at a column of a text: markdown, note link, web
+- A pure parser in `crates/zendo-base/src/text` finds the link at a column of a text: markdown, note link, web
   address, path with a line reference. It returns candidates, longest first; a resolver in the app
   keeps the first one whose file exists (LINK-3, LINK-7).
 - The tabs are a pure model of their own: a list of places, the active index and the time each
@@ -75,5 +75,5 @@ zendo takes options 2 and 3.
 
 ## Verification
 
-The acceptance tests of `tabs.md` and `links.md`, in `tests/doc_tabs.rs` and `tests/links.rs`, and
-the unit tests of the parser.
+The acceptance tests of `tabs.md` and `links.md`, in `tests/tree_worktrees/doc_tabs.rs` and
+`tests/ui_panes/links.rs`, and the unit tests of the parser.

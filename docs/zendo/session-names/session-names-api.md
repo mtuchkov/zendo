@@ -13,9 +13,10 @@ note: "From the requests of the user on 2026-11-17. Approved by the user on 2026
 # Session names: API
 
 The questions for the name of an agent session ([Session names](session-names.md), NAMES-1), of a
-pasted image ([Chat](../chat.md), CLAUDE-37) and for the title of a new note
-([Float: title](../float-title.md), FLOAT-18, FLOAT-19) need a few words back. zendo sends them past the
-agent, straight to the model of the agent that the config names (ADR 0010).
+pasted image ([Attachments of the chat input](../chat-attachments.md), CLAUDE-37) and for the title
+of a new note ([Title of a new note](../float-title.md), FLOAT-18, FLOAT-19) need a few words back.
+zendo sends them past the agent, straight to the model of the agent that the config names (ADR
+0010).
 
 **Which way.** zendo asks only through `claude -p`, with the login of the user (`claude auth
 login`, also with a subscription): no tools, no setting sources, no MCP servers, no slash commands,
@@ -49,8 +50,8 @@ Retired: NAMES-20 (the token of `ant auth print-credentials`), in revision 2: ze
 
 ### Acceptance tests
 
-The tests are in `tests/session_names.rs`, with the mock agent of [Sessions](../sessions.md) and a
-mock `claude` script (`tests/common/claude.rs`).
+The tests are in `tests/sessions_term/session_names.rs`, with the mock agent of
+[Sessions](../sessions.md) and a mock `claude` script (`tests/common/claude.rs`).
 
 **`claude_p_names_a_claude_session`** (mock `claude`; verifies NAMES-15, NAMES-18, NAMES-21)
 
@@ -67,15 +68,15 @@ CLAUDE-37, CLAUDE-38)
 - Then the mock `claude` gets the image in base64, and the chip shows `Image: <name>` of its answer.
 
 **`the_api_titles_the_note_after_three_lines`** and
-**`closing_the_float_titles_the_note_through_the_api`** (mock `claude`, in `tests/float.rs`; verify
-NAMES-15, FLOAT-18, FLOAT-19)
+**`closing_the_float_titles_the_note_through_the_api`** (mock `claude`, in `tests/editor/float.rs`;
+verify NAMES-15, FLOAT-18, FLOAT-19)
 
 - Given a Claude agent and a mock `claude` that answers `TITLE: <title>`.
 - When the float has three lines, or closes with one line.
 - Then the mock `claude` gets one question for the title, the title goes into the float or the file,
   and the agent does not start.
 
-**`zendo_reads_no_credential_of_another_program`** (unit test in `src/agent/api/api_tests.rs`;
+**`zendo_reads_no_credential_of_another_program`** (unit test in `crates/zendo-runtime/src/agent/api/api_tests.rs`;
 verifies NAMES-22)
 
 - Given `ant` and `claude` on the `PATH`.
@@ -91,6 +92,6 @@ The other tests of session names and titles cover the fallback of NAMES-16.
 | NAMES-18 | Optional | Where the system asks through `claude -p`, it shall send the short model names `haiku`, `sonnet` and `opus` as `claude-haiku-5-5`, `claude-sonnet-5-5` and `claude-opus-5-5`, and any other name as the config writes it. | Design |
 | NAMES-19 | Unwanted | If `claude -p` answers with an error, then the system shall show the error once in the flash line and ask again by NAMES-10. | Design |
 
-Tests: `an_error_of_the_light_model_shows_once` in `tests/session_names.rs` (NAMES-19); the choice
-of the light model and NAMES-18 in `src/agent/api/api_tests.rs`; the flags, the login and the result of
-`claude -p` in `src/agent/api/cli_tests.rs`.
+Tests: `an_error_of_the_light_model_shows_once` in `tests/sessions_term/session_names.rs`
+(NAMES-19); the choice of the light model and NAMES-18 in `crates/zendo-runtime/src/agent/api/api_tests.rs`; the flags,
+the login and the result of `claude -p` in `crates/zendo-runtime/src/agent/api/cli_tests.rs`.
