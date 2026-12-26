@@ -17,7 +17,7 @@ use crate::core::shared::library_io;
 use crate::core::shared::state::State;
 use crate::core::{agent as core_agent, docs};
 use crate::runtime::Engine;
-use crate::runtime::executor_hooks::{HeldLooks, Hooks};
+use crate::runtime::executor_hooks::{self, HeldLooks};
 use crate::runtime::perform::Context;
 use crate::runtime::platform::frames::Hold;
 use crate::runtime::platform::testing::Watch;
@@ -296,9 +296,7 @@ fn walk(roots: &[PathBuf]) -> Vec<PathBuf> {
 
 /// The executor of a test with the fake services that record.
 fn recording_services(_: &Engine, results: mpsc::UnboundedSender<Msg>) -> Executor {
-    let executor = Executor::start_with(answers, Context::default(), results);
-    executor.slow_services(look, walk);
-    executor
+    executor_hooks::start_slow(answers, results, (look, walk))
 }
 
 /// The start of the program with the fake services that record (A12R-20).
@@ -724,7 +722,7 @@ fn begin_held_looks(
     results: mpsc::UnboundedSender<Msg>,
 ) -> Executor {
     let executor = begin_never(app, start, results);
-    *lock(&HELD_LOOKS) = Some(executor.hold_looks());
+    *lock(&HELD_LOOKS) = Some(HeldLooks::hold(&executor));
     executor
 }
 

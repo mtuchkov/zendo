@@ -1,42 +1,58 @@
-//! The hooks of the tests of the executor of the app (ADR 0049): an agent of a test, slow
-//! services and held looks, over the services and the sources that the executor of the platform
-//! gives a test.
+//! The hooks of the tests of the executor of the app (ADR 0049): an executor whose services the
+//! test gives at the start, with an agent of a test or slow services, and the held looks of its
+//! sources.
 use crate::agent::AgentHandle;
+use crate::core::app::{Cmd, Msg};
 use crate::core::shared::disk::{Look, Seen};
-use crate::runtime::Executor;
 use crate::runtime::docs::find;
-use crate::runtime::platform::sources::Sources;
+use crate::runtime::perform::Context;
+use crate::runtime::platform::route::Route;
+use crate::runtime::services::Services;
+use crate::runtime::{Executor, Router};
 use std::sync::{Arc, Mutex};
-use tokio::sync::mpsc;
+use tokio::sync::mpsc::{self, UnboundedSender};
 use zendo_test_support::testing::waits::{self, Signal};
 
-/// The hooks of a test on the executor of the app.
-pub(crate) trait Hooks {
-    /// The agent of a test: its commands go to the test.
-    fn adopt_agent(&self, handle: AgentHandle);
-    /// The look at the disk and the walk of the find panel of a test: slow services.
-    fn slow_services(&self, look: fn(&Look) -> Seen, walk: find::Walk);
-    /// Each look of the core waits until the hold that comes back opens (`HeldLooks`).
-    fn hold_looks(&self) -> Arc<HeldLooks>;
+/// The work of each command of a test.
+type Perform = fn(Cmd, &Context) -> Vec<Msg>;
+
+/// The executor of a test that does each command with `perform`, with the services of the app
+/// that `serve` changes before the executor starts.
+fn start_serving(
+    perform: Perform,
+    results: UnboundedSender<Msg>,
+    serve: impl FnOnce(&mut Services),
+) -> Executor {
+    let context = Context::default();
+    let mut services = Router::services(results.clone(), &context);
+    serve(&mut services);
+    Executor::start_serving(perform, context, results, services)
 }
 
-impl Hooks for Executor {
-    fn adopt_agent(&self, handle: AgentHandle) {
-        self.services_mut()
-            .adopt_agent(handle, mpsc::unbounded_channel().1);
-    }
-
-    fn slow_services(&self, look: fn(&Look) -> Seen, walk: find::Walk) {
-        self.sources_mut().set_look(look);
-        self.services_mut().walk = walk;
-    }
-
-    fn hold_looks(&self) -> Arc<HeldLooks> {
-        HeldLooks::hold(&mut self.sources_mut())
-    }
+/// The executor of a test with the agent `handle`: its commands go to the test.
+pub(crate) fn start_with_agent(
+    perform: Perform,
+    results: UnboundedSender<Msg>,
+    handle: AgentHandle,
+) -> Executor {
+    start_serving(perform, results, |services| {
+        services.adopt_agent(handle, mpsc::unbounded_channel().1);
+    })
 }
 
-/// The hold of a test on the looks of the core of one `Sources`: each waits until the hold opens,
+/// The executor of a test with slow services: the look at the disk `look` and the walk of the
+/// find panel `walk`.
+pub(crate) fn start_slow(
+    perform: Perform,
+    results: UnboundedSender<Msg>,
+    (look, walk): (fn(&Look) -> Seen, find::Walk),
+) -> Executor {
+    let executor = start_serving(perform, results, |services| services.walk = walk);
+    executor.set_look(look);
+    executor
+}
+
+/// The hold of a test on the looks of the core of one executor: each waits until the hold opens,
 /// at most twice `WITHIN`, so that a test that never opens it ends, and fails; then the hold
 /// keeps whether the look sent its fact to the core.
 #[derive(Default)]
@@ -46,11 +62,11 @@ pub(crate) struct HeldLooks {
 }
 
 impl HeldLooks {
-    /// Each look of the core of `sources` waits until the hold that comes back opens.
-    pub(crate) fn hold<S>(sources: &mut Sources<S>) -> Arc<Self> {
+    /// Each look of the core of `executor` waits until the hold that comes back opens.
+    pub(crate) fn hold(executor: &Executor) -> Arc<Self> {
         let held = Arc::new(Self::default());
         let theirs = Arc::clone(&held);
-        sources.hold_looks(Arc::new(move |tell| theirs.around(tell)));
+        executor.hold_looks(Arc::new(move |tell| theirs.around(tell)));
         held
     }
 

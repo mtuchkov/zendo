@@ -35,6 +35,19 @@ impl<R: Route> Executor<R> {
         context: R::Context,
         results: UnboundedSender<R::Msg>,
     ) -> Self {
-        Self::start_stopping((perform, stopped), context, results)
+        let services = R::services(results.clone(), &context);
+        Self::start_serving(perform, context, results, services)
+    }
+
+    /// As `start_with`, with the services `services`: the program gives the ones of the router, a
+    /// test its own, with a fake agent or a slow walk, and keeps what it reads of them (ADR 0049).
+    #[doc(hidden)]
+    pub fn start_serving(
+        perform: Perform<R>,
+        context: R::Context,
+        results: UnboundedSender<R::Msg>,
+        services: R::Services,
+    ) -> Self {
+        Self::start_served((perform, stopped), context, results, services)
     }
 }

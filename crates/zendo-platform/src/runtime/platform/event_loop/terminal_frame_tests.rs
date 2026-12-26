@@ -8,7 +8,7 @@ use crate::core::shared::At;
 use crate::runtime::platform::frames;
 use crate::runtime::platform::program::Program;
 use crate::runtime::platform::test_program::TestProgram;
-use crate::runtime::platform::test_route::TestRoute;
+use crate::runtime::platform::test_route::{Records, Services, TestRoute};
 use ratatui::backend::{Backend, ClearType, WindowSize};
 use ratatui::buffer::{self, Buffer, Cell};
 use ratatui::layout::{Position, Size};
@@ -22,15 +22,22 @@ type Hits = <TestProgram as Program>::Hits;
 
 /// An executor of the test program with no work.
 fn executor() -> Executor<TestRoute> {
-    let (results, _answers) = mpsc::unbounded_channel();
-    Executor::start_with(|_, _| Vec::new(), (), results)
+    recording().0
 }
 
-/// The records of the kind `kind` that the services of the test program took.
-fn records(executor: &Executor<TestRoute>, kind: &str) -> Vec<serde_json::Value> {
-    let services = executor.services_mut();
-    services
-        .records
+/// An executor of the test program with no work, and the records that its services take.
+fn recording() -> (Executor<TestRoute>, Records) {
+    let (results, _answers) = mpsc::unbounded_channel();
+    let services = Services::default();
+    let records = Records::clone(&services.records);
+    let executor = Executor::start_serving(|_, _| Vec::new(), (), results, services);
+    (executor, records)
+}
+
+/// The records of the kind `kind` of `records`.
+fn records(records: &Records, kind: &str) -> Vec<serde_json::Value> {
+    let records = records.lock().unwrap();
+    records
         .iter()
         .filter(|record| record["kind"] == kind)
         .cloned()
@@ -118,7 +125,7 @@ fn write(number: u64, millis: u64) -> frames::Written {
 #[tokio::test]
 async fn a_slow_write_of_a_frame_is_a_record() {
     let mut program = TestProgram::default();
-    let mut executor = executor();
+    let (mut executor, kept) = recording();
     let mut writes = Writes::default();
     written(
         &mut program,
@@ -138,7 +145,7 @@ async fn a_slow_write_of_a_frame_is_a_record() {
         )
     });
     let _ = executor.finish(WITHIN);
-    let records = records(&executor, "slow_frame_write");
+    let records = records(&kept, "slow_frame_write");
     assert_eq!(records.len(), 10, "{records:?}");
     assert_eq!(
         (records[0]["frame"].as_u64(), records[0]["micros"].as_u64()),
@@ -215,7 +222,7 @@ impl Backend for Held {
 #[tokio::test]
 async fn a_slow_write_at_the_exit_is_a_record() {
     let mut program = TestProgram::default();
-    let mut executor = executor();
+    let (mut executor, kept) = recording();
     let ((began, begins), (go, gate)) = (sync_mpsc::channel(), sync_mpsc::channel());
     let terminal = Terminal::new(Held(TestBackend::new(20, 5), began, gate)).unwrap();
     let mut screen = Screen::new(terminal, io::sink(), frames::Hold::EachFrame);
@@ -226,7 +233,7 @@ async fn a_slow_write_at_the_exit_is_a_record() {
     screen.finish(&mut program, &executor, Duration::from_millis(150));
     drop(go);
     let _ = executor.finish(WITHIN);
-    let records = records(&executor, "slow_frame_write");
+    let records = records(&kept, "slow_frame_write");
     assert_eq!(records.len(), 1, "{records:?}");
     assert_eq!(
         (records[0]["frame"].as_u64(), records[0]["ended"].as_bool()),
@@ -271,7 +278,7 @@ async fn the_frame_shows_the_frame_message_of_its_draw() {
 #[tokio::test]
 async fn the_writes_of_one_minute_are_one_digest_of_their_times() {
     let mut program = TestProgram::default();
-    let mut executor = executor();
+    let (mut executor, kept) = recording();
     let mut writes = Writes::default();
     let minute = chrono::DateTime::from_timestamp(1_800_000_000 / 60 * 60 + 10, 0).expect("a time");
     written(&mut program, &executor, &mut writes, write(1, 30), minute);
@@ -280,7 +287,7 @@ async fn the_writes_of_one_minute_are_one_digest_of_their_times() {
     let next = minute + chrono::Duration::seconds(60);
     written(&mut program, &executor, &mut writes, write(3, 90), next);
     let _ = executor.finish(WITHIN);
-    let records = records(&executor, "frame_writes");
+    let records = records(&kept, "frame_writes");
     let means = |record: &serde_json::Value| {
         record["centroids"]
             .as_array()

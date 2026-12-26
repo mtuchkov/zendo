@@ -2,7 +2,7 @@
 //! until it lets them go: the lane, the queues of the writer, the exit, the aborts and the stop
 //! (ADR 0049). The tests of the executor with the commands of the app are at the runtime root.
 use super::super::digest;
-use super::super::test_route::{Cmd, Msg, SAVE, TestRoute, doc};
+use super::super::test_route::{Cmd, Msg, SAVE, Services, TestRoute, doc};
 use super::unless_stopped;
 use crate::core::shared::writes_io;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -393,8 +393,8 @@ fn a_command_of_a_backup_waits_only_for_the_writes_of_its_file() {
 /// The records of the kind `kind` that the services of the test program took.
 fn records(executor: &Executor, kind: &str) -> Vec<serde_json::Value> {
     let services = executor.services.borrow();
-    services
-        .records
+    let records = services.records.lock().unwrap();
+    records
         .iter()
         .filter(|record| record["kind"] == kind)
         .cloned()
@@ -506,7 +506,7 @@ async fn no_command_starts_once_zendo_ends_by_a_panic() {
         ENDS_BY_A_PANIC.load(Ordering::SeqCst)
     }
     let (results, mut answers) = unbounded_channel();
-    let mut executor = Executor::start_stopping((slow, stopped), (), results);
+    let mut executor = Executor::start_served((slow, stopped), (), results, Services::default());
     executor.run(held_save("stop-first"));
     executor.run(save("waits in the lane"));
     started("stop-first");
@@ -535,7 +535,8 @@ async fn no_command_of_the_loop_starts_once_zendo_ends_by_a_panic() {
         panic!("performed after the stop: {command:?}")
     }
     let (results, mut answers) = unbounded_channel();
-    let mut executor = Executor::start_stopping((performs, stopped), (), results);
+    let mut executor =
+        Executor::start_served((performs, stopped), (), results, Services::default());
     executor.aborts.keep(Some(7));
     let task = executor
         .aborts
@@ -579,7 +580,7 @@ async fn a_command_on_its_own_thread_is_not_performed_after_the_stop() {
         Vec::new()
     }
     let (results, mut answers) = unbounded_channel();
-    let mut executor = Executor::start_stopping((marks, stopped), (), results);
+    let mut executor = Executor::start_served((marks, stopped), (), results, Services::default());
     executor.run(Cmd::Request(1, "on its own thread".into()));
     executor.finish(LIMIT);
     drop(executor);
@@ -610,7 +611,7 @@ async fn a_late_command_is_not_performed_after_the_stop() {
         Vec::new()
     }
     let (results, mut answers) = unbounded_channel();
-    let mut executor = Executor::start_stopping((marks, stopped), (), results);
+    let mut executor = Executor::start_served((marks, stopped), (), results, Services::default());
     executor.do_late(vec![Cmd::Move("late".into())], Instant::now() + LIMIT);
     executor.finish(LIMIT);
     drop(executor);

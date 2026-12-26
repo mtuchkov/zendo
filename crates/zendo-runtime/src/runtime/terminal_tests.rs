@@ -15,7 +15,7 @@ use crate::core::shared::note::Note;
 use crate::core::shared::writes_io;
 use crate::core::{agent, docs};
 use crate::runtime::Engine;
-use crate::runtime::executor_hooks::Hooks;
+use crate::runtime::executor_hooks;
 use crate::runtime::media::terminal_sound;
 use crate::runtime::perform::Context;
 use crate::runtime::platform::EXIT_LIMIT;
@@ -832,7 +832,6 @@ fn slow(_: Cmd, _: &Context) -> Vec<Msg> {
 /// The executor of a test whose services are `slow`, with a budget of zero: each cycle gets a
 /// record with its time.
 fn begin_slow(app: &Engine, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
-    let executor = Executor::start_with(slow, Context::default(), results);
     // The look at the disk and the walk of the find panel never answer either (S81-31).
     let look = |_: &Look| {
         never_answers_in_the_loop();
@@ -842,7 +841,7 @@ fn begin_slow(app: &Engine, start: &mut Start, results: mpsc::UnboundedSender<Ms
         never_answers_in_the_loop();
         Vec::new()
     };
-    executor.slow_services(look, walk);
+    let executor = executor_hooks::start_slow(slow, results, (look, walk));
     executor_run(
         app,
         &executor,
