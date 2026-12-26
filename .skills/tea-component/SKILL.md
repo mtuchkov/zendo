@@ -21,8 +21,8 @@ code so that the check passes, and IF that does not fit in the task, THEN it sha
 for the rest (type, priority, sub-issue of the epic), leave the check as it is, and go on with the
 plan."
 
-So no number of `tests/graph-baseline.toml` goes up, and the strict checks of the rules of the core
-(ADR 0050) find no item.
+So no number of `tests/graph-baseline.toml` goes up, and the build passes: the compiler holds the
+rules of the core where it can, and review the rest (ADR 0050).
 
 ## 1. Read the component tree
 
@@ -156,18 +156,18 @@ its move to spec (`KeepAsIs`). A new request of a test goes into the plain form 
 
 A variant that moves or gets a new name changes these places with it:
 
-- `NAMED`, beside `each_answer_of_the_runtime_has_a_ticket_or_a_reason` in
-  `tickets.rs` of the strict checks of the core (ADR 0050), the list of the answers of the runtime
-  with their reason; the list stays in alphabetical order, so a new name goes to its place;
 - the kind of the message in `crates/zendo-core/src/core/app/msg_kind.rs`;
 - `STARTS` in `crates/zendo-runtime/src/runtime/terminal_scenario_tests.rs`, the answers of the start, by that
   kind;
 - `crates/zendo-core/src/core/app/cmd_order.rs`, the lane of each command;
 - each test that sends the old variant: `cargo build --tests` names them.
 
+Each answer of the runtime has a ticket, or a reason why no older answer can take the place of a
+newer one (TICKET-1); review holds it, no check (ADR 0050).
+
 A variant whose name stays (`Msg::Codex` that wraps `codex_trust::Msg` in place of a flat type)
-needs no edit of `msg_kind.rs`, `cmd_order.rs` or `STARTS`, but its reason in `NAMED` may: the
-reason tells what the answer carries and how it holds back a late one.
+needs no edit of `msg_kind.rs`, `cmd_order.rs` or `STARTS`, but its reason may change: the reason
+tells what the answer carries and how it holds back a late one.
 
 ## 9. A test of the component alone
 
@@ -306,6 +306,6 @@ Some rules came up with them:
   (`update(msg, at)`), as `agent::update(msg, at)` does, not as a field of its messages.
 - A bound that a module of IO knows (the count of the slots of `session`) comes from the parent as
   data (`Attention::new(sound, config, slots)`); the child names no module of IO.
-- A message that only the test driver sends has a reason in `NAMED` that says so.
+- A message that only the test driver sends says so in the reason of its answer (TICKET-1).
 - A test fails on the old code or on the defect that it guards: break the code on purpose once,
   and see it fail.
