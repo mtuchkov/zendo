@@ -295,7 +295,7 @@ digraph app_top {
   "runtime" -> "agent" [label="5"];
   "runtime" -> "atomic" [label="21"];
   "runtime" -> "board" [label="6"];
-  "runtime" -> "core/agent" [label="24"];
+  "runtime" -> "core/agent" [label="23"];
   "runtime" -> "core/attention" [label="2"];
   "runtime" -> "core/codenav" [label="3"];
   "runtime" -> "core/codex_trust" [label="4"];
@@ -311,7 +311,7 @@ digraph app_top {
   "runtime" -> "core/navigation" [label="2"];
   "runtime" -> "core/pointer" [label="4"];
   "runtime" -> "core/rekey" [label="8"];
-  "runtime" -> "core/root" [label="108"];
+  "runtime" -> "core/root" [label="111"];
   "runtime" -> "core/shared" [label="214"];
   "runtime" -> "core/status" [label="6"];
   "runtime" -> "core/syntax_ask" [label="4"];

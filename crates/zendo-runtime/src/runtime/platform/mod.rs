@@ -12,6 +12,7 @@ pub mod exit;
 pub(super) mod exit_words;
 pub(super) mod folder_watch;
 pub mod frames;
+pub(super) mod gate;
 pub(super) mod given_paths;
 pub(super) mod lane;
 pub mod line_scan;
