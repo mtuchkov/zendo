@@ -114,7 +114,7 @@ digraph app_top {
   "core/base_pick" -> "text" [label="4"];
   "core/board_link" -> "core/shared" [label="15"];
   "core/chat_input" -> "core/composer" [label="15"];
-  "core/chat_input" -> "core/shared" [label="21"];
+  "core/chat_input" -> "core/shared" [label="19"];
   "core/codenav" -> "core/comments" [label="4"];
   "core/codenav" -> "core/hover" [label="4"];
   "core/codenav" -> "core/lsp" [label="16"];
