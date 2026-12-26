@@ -3,7 +3,7 @@
 //! writes do, by write mode, the float, the document of the editor in front and the large document
 //! that shows. Each act tells what the messages of the children that it gives tell.
 use super::wish_fit::Fit;
-use super::{Ask, Docs, Msg, Out};
+use super::{Docs, Msg, Out};
 use crate::core::shared::edit_mode::Mode;
 use crate::core::shared::large_doc::Step;
 use crate::core::shared::{AfterWrite, At};
@@ -75,9 +75,10 @@ pub enum Wish {
         path: String,
         own_tab: bool,
     },
-    /// An ask of the jobs of the agent that needs the documents: the group tells what it gets in
-    /// `Out::Asked` (D-R1-1).
-    Ask(Ask),
+    /// `esc` in the float, after its save: the float closes, and the group tells `FloatClosed` with
+    /// when it opened, the file of its note and its text; with no float, nothing (FLOAT-3,
+    /// FLOAT-19).
+    CloseFloat,
     /// The delta asks about the changes of the note against `label`: from the text `old` to the
     /// text `new` of the open document (WORK-8).
     AskChanges {
@@ -156,7 +157,7 @@ impl Docs {
             wish @ (Wish::Fit(_)
             | Wish::TabShown { .. }
             | Wish::TabThere(_)
-            | Wish::Ask(_)
+            | Wish::CloseFloat
             | Wish::AskChanges { .. }
             | Wish::RecapReady(_)
             | Wish::ScanTree { .. }

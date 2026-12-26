@@ -29,7 +29,7 @@ pub(in crate::core) use title::{title_answered, title_on_close, titles_said};
 use crate::core::app::docs_told::Work;
 use crate::core::app::{
     App, Commands, DELTA_QUESTION, Focus, Task, chat, cmd, events, files_apply, fit, info, library,
-    shown, side_info, tree,
+    side_info, tree,
 };
 use crate::core::shared::agent::Cmd;
 use crate::core::shared::state::{Recap, Snapshot};
@@ -197,23 +197,6 @@ pub fn ask_about_delta(app: &mut App, cmds: &mut Commands) {
     // names the open document.
     let ask = docs::Wish::AskChanges { label, old, new };
     work_msg(app, cmds, docs::Msg::Wish(ask));
-}
-
-/// An ask of the jobs of the agent that needs the documents: the docs group decides what it gets
-/// (D-R1-1); what else the group tells goes on.
-pub(in crate::core) fn ask_docs(
-    app: &mut App,
-    cmds: &mut Commands,
-    ask: docs::Ask,
-) -> Option<docs::Asked> {
-    let mut asked = None;
-    for out in shown::docs(app, docs::Msg::Wish(docs::Wish::Ask(ask))) {
-        match out {
-            docs::Out::Asked(told) => asked = Some(told),
-            out => files_apply::docs_said(app, cmds, out),
-        }
-    }
-    asked
 }
 
 /// The text `d` of the changes of the note, against `label`, came: the chat opens with them and

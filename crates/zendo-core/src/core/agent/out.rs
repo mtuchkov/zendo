@@ -254,11 +254,10 @@ pub enum Out {
     Shown(AgentShown),
 }
 
-/// What an act of the root tells its caller (`Wish`): the selected text of the transcript; Claude
-/// Code runs in the slot, and the thread said so (SESSIONS-4).
+/// What an act of the root tells its caller (`Wish`): Claude Code runs in the slot, and the thread
+/// said so (SESSIONS-4).
 #[derive(Debug)]
 pub enum Told {
-    Selected(String),
     CliBlocks,
 }
 

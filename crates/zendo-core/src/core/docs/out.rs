@@ -62,6 +62,13 @@ pub enum Out {
     /// The read of the text at the base with this ticket is old: a new one replaced it, or the
     /// pane closed (TICKET-6, TICKET-7).
     DeltaCancel(core_shared::Ticket),
+    /// The float that opened at `opened` closed, with the file of its note, none before its first
+    /// save, and its text (FLOAT-3, FLOAT-19): the sender of `Wish::CloseFloat` reads it.
+    FloatClosed {
+        opened: chrono::DateTime<chrono::Local>,
+        path: Option<PathBuf>,
+        text: String,
+    },
     /// A visit of `path` that counted as work ended, with its scrolls and clicks and whether it
     /// edited the document (WORK-1, WORK-4).
     VisitEnded {
@@ -72,9 +79,6 @@ pub enum Out {
         /// write that waits; none for a document that is gone, as after a delete.
         text: Option<String>,
     },
-    /// What the group gives an ask of the jobs of the agent (D-R1-1): the sender of the ask reads
-    /// it.
-    Asked(super::Asked),
     /// The changes of the note against `label` came: the chat asks about them (WORK-8).
     DeltaChanges { label: String, diff: String },
     /// The note has no changes to ask about.

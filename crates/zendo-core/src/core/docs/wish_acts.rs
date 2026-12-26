@@ -3,7 +3,7 @@
 //! `Docs::wish` gives them here.
 use super::{Docs, Msg, Out, Wish};
 use crate::core::shared::At;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 impl Docs {
     /// An act of part 8 that the root asks: the group decides it with its facts. The other acts go
@@ -17,7 +17,6 @@ impl Docs {
                 path,
                 own_tab,
             } => self.route(Msg::tab_shown(session, path, own_tab), at),
-            Wish::Ask(ask) => self.asked(ask),
             Wish::ScanTree {
                 root,
                 notes,
@@ -28,6 +27,7 @@ impl Docs {
                 let folder = self.tree_view().folder.clone();
                 self.route(Msg::library_confirm(yes, folder), at)
             }
+            Wish::CloseFloat => self.close_float(at),
             Wish::AskChanges { label, old, new } => {
                 let rel = self.library_view().current.map(|p| self.rel_of(p));
                 let rel = rel.unwrap_or_default();
@@ -59,6 +59,26 @@ impl Docs {
         let worktree = self.worktree_of(session);
         let mut outs = self.route(Msg::tree_scan(root, notes, worktree, session == 0), at);
         outs.extend(self.route(Msg::library_notes_view(), at));
+        outs
+    }
+
+    /// The path of `path` from the repository root.
+    fn rel_of(&self, path: &Path) -> String {
+        let root = self.library_view().root;
+        path.strip_prefix(root)
+            .unwrap_or(path)
+            .display()
+            .to_string()
+    }
+
+    /// The float closes and tells its facts, the event of the close; with no float, nothing.
+    fn close_float(&mut self, at: At) -> Vec<Out> {
+        let Some(opened) = self.float_opened().filter(|_| self.float_open()) else {
+            return Vec::new();
+        };
+        let (path, text) = (self.edit_path().cloned(), self.edit_text());
+        let mut outs = self.route(Msg::editor_close_float(), at);
+        outs.push(Out::FloatClosed { opened, path, text });
         outs
     }
 }

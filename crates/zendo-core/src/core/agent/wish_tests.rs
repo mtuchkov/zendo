@@ -2,7 +2,6 @@
 //! (ADR 0048, rule 2; COMP-4): a model and a message, and its model and its out-messages.
 use super::Wish;
 use crate::core::agent::{Agent, Msg, Out, Told};
-use crate::core::shared::agent::AfterFacts;
 use crate::core::shared::session::{Fact, News, State, TERMINALS, TermNews};
 use crate::core::times;
 use crate::text::terminal::shell;
@@ -29,17 +28,6 @@ fn news(n: usize, busy: &[usize]) -> News {
         facts,
         ..News::default()
     }
-}
-
-/// The group with the rows `rows` after the items of the thread `a`.
-fn with_rows(rows: &[&str]) -> Agent {
-    let mut g = Agent::default();
-    let facts = AfterFacts {
-        empty: rows.iter().map(|r| r.to_string()).collect(),
-        ..AfterFacts::default()
-    };
-    g.update(Msg::lay_after("a".into(), 1000, facts), times::now());
-    g
 }
 
 // TERM-1, TERM-21: with no block under the cursor of a transcript in focus, `F5` shows the next
@@ -77,18 +65,6 @@ fn a_command_waits_for_a_free_terminal() {
     );
     assert_eq!(g.free_terminal(), None);
     assert!(flash(&wish(&mut g, put())), "every terminal is busy");
-}
-
-// PANES-50: the selection of the transcript is final: the group tells the text under its cursor.
-#[test]
-fn the_group_tells_the_selected_text() {
-    let mut g = with_rows(&["hello", "world", "", "after"]);
-    let outs = wish(&mut g, Wish::Select);
-    let text = outs.into_iter().find_map(|o| match o {
-        Out::Told(Told::Selected(text)) => Some(text),
-        _ => None,
-    });
-    assert_eq!(text.as_deref(), Some("hello\nworld"));
 }
 
 // SESSIONS-4: while Claude Code runs in the slot, another question of its chat does not go, and

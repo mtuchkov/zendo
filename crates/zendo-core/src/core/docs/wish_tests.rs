@@ -351,3 +351,17 @@ fn write_mode_starts_on_the_large_document_that_shows() {
         Wish::LargeStart { height: 10 }
     )));
 }
+
+// FLOAT-3, FLOAT-19: `esc` closes the float that is open, and the group tells when it opened, the
+// file of its note (none before the first save) and its text; with no float, nothing.
+#[test]
+fn the_close_of_the_float_tells_its_facts() {
+    let mut d = group();
+    assert!(wish(&mut d, Wish::CloseFloat).is_empty(), "no float");
+    d.update(Msg::editor_open_float(None), times::now());
+    let (opened, text) = (d.float_opened().expect("a float"), d.edit_text());
+    let outs = wish(&mut d, Wish::CloseFloat);
+    let told = |o: &Out| matches!(o, Out::FloatClosed { opened: o2, path: None, text: t } if *o2 == opened && *t == text);
+    assert!(outs.iter().any(told), "{outs:?}");
+    assert!(!d.float_open(), "the float closed");
+}

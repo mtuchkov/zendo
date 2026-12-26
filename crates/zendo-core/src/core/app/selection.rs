@@ -83,13 +83,8 @@ pub(in crate::core) fn drag_selection(app: &mut App, cmds: &mut Commands, p: &Po
 /// The selected text of the transcript, or the message under its cursor: the rows of the
 /// selection get the counts of their render first.
 pub(in crate::core) fn transcript_text(app: &mut App) -> String {
-    let select = agent::Msg::Wish(agent::Wish::Select);
-    let outs = shown::agent(app, select).into_iter();
-    let mut text = outs.filter_map(|o| match o {
-        agent::Out::Told(agent::Told::Selected(text)) => Some(text),
-        _ => None,
-    });
-    text.next_back().unwrap_or_default()
+    shown::agent(app, agent::Msg::view_settle_selection());
+    app.agent.transcript_text()
 }
 
 /// The button is up: a pane edge stays, a click with ctrl opens its link, and a selection is

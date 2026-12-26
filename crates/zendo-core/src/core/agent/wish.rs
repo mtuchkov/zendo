@@ -18,9 +18,6 @@ pub enum Wish {
     /// The command `command` goes into the first free terminal, typed and not run; with every
     /// terminal busy the group tells the words `busy` (FILES-105).
     PutCommand { command: String, busy: String },
-    /// The selection of the transcript is final: its rows get the counts of their render, and the
-    /// group tells the selected text, or the message under the cursor (`Told::Selected`).
-    Select,
     /// The float that opened at `opened` closed with its note in `path` and the text `text`: the
     /// titles decide whether a title is asked, quietly while zendo is `offline` or a question for
     /// this float runs (FLOAT-19, FLOAT-21).
@@ -56,10 +53,6 @@ impl Agent {
                 out.push(Out::TermFlash(busy));
             }
             Wish::PutCommand { command, .. } => self.route(Msg::term_put(command, false), at, out),
-            Wish::Select => {
-                self.route(Msg::view_settle_selection(), at, out);
-                out.push(Out::Told(Told::Selected(self.transcript_text())));
-            }
             Wish::TitleClosed {
                 opened,
                 path,

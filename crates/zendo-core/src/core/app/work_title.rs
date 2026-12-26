@@ -2,7 +2,7 @@
 //! (`titles`) asks the agent or its API, and writes the title into the float or
 //! the file (COMP-7, docs/zendo/float-title.md).
 use super::{App, Local};
-use crate::core::app::{Commands, chat, events, files, files_apply, info, version, work};
+use crate::core::app::{Commands, chat, events, files, files_apply, info, version};
 use crate::core::shared::TitleJob;
 use crate::core::shared::agent::TitlesOut;
 use crate::core::shared::note_title::with_title;
@@ -30,29 +30,24 @@ pub(in crate::core) fn titles_said(app: &mut App, cmds: &mut Commands, out: Titl
     }
 }
 
-/// The float waits for a title, or a closed float does: the agent has to run. `float` is the
-/// open float as the docs group gives it: when it opened and its text.
-pub(super) fn wants_title(app: &App, float: Option<&(DateTime<Local>, String)>) -> bool {
+/// The float waits for a title, or a closed float does: the agent has to run.
+pub(super) fn wants_title(app: &App) -> bool {
     app.agent.titles_wait()
-        || float.is_some_and(|(opened, text)| app.agent.title_live(*opened, text))
+        || app
+            .docs
+            .float_opened()
+            .is_some_and(|opened| app.agent.title_live(opened, &app.docs.edit_text()))
 }
 
-/// The open float, when it opened and its text, as the docs group gives it (D-R1-1).
-pub(super) fn float(app: &mut App, cmds: &mut Commands) -> Option<(DateTime<Local>, String)> {
-    match work::ask_docs(app, cmds, docs::Ask::Float) {
-        Some(docs::Asked::Float(float)) => float,
-        _ => None,
-    }
-}
-
-/// The float closes with its note in `path`: the titles decide whether a title is asked
-/// (FLOAT-19, FLOAT-21). A question that runs for this float puts its title into the file.
-pub(in crate::core) fn title_on_close(app: &mut App, cmds: &mut Commands, path: PathBuf) {
-    // The docs group gives the float, and the agent group decides whether the question is quiet
-    // (D-R1-1).
-    let Some((opened, text)) = float(app, cmds) else {
-        return;
-    };
+/// The float that opened at `opened` closed with its note in `path` and the text `text`, as the
+/// docs group told at the close: the titles decide whether a title is asked, quietly offline or
+/// while a question for this float runs (FLOAT-19, FLOAT-21). A question that runs for this float
+/// puts its title into the file.
+pub(in crate::core) fn title_on_close(
+    app: &mut App,
+    cmds: &mut Commands,
+    (opened, path, text): (DateTime<Local>, PathBuf, String),
+) {
     let offline = app.cfg.offline;
     let closed = agent::Wish::TitleClosed {
         opened,
@@ -83,8 +78,11 @@ pub(super) fn titled(
     answer: &str,
     failed: Option<String>,
 ) {
-    let float = float(app, cmds).filter(|(opened, _)| *opened == job.opened);
-    let float = float.map(|(_, text)| text);
+    let float = app
+        .docs
+        .float_opened()
+        .filter(|opened| *opened == job.opened)
+        .map(|_| app.docs.edit_text());
     events::agent_msg(
         app,
         cmds,
@@ -92,24 +90,23 @@ pub(super) fn titled(
     );
 }
 
-/// The question for the title of the note of the open float, whose name and text the docs group
-/// gives (FLOAT-18).
+/// The question for the title of the note of the open float (FLOAT-18).
 fn ask_for_float(app: &mut App, cmds: &mut Commands, job: TitleJob) {
-    ask_title(app, cmds, docs::Ask::TitleFloat(job));
+    let rel = app
+        .docs
+        .edit_path()
+        .map_or_else(|| "new note".to_string(), |p| info::rel(app, p));
+    let text = app.docs.edit_text();
+    send_title(app, cmds, job, &rel, &text);
 }
 
-/// The question for the title of the note of a closed float in `path`, with its text as the docs
-/// group has it; none when it is gone.
+/// The question for the title of the note of a closed float in `path`.
 fn ask_for_file(app: &mut App, cmds: &mut Commands, job: TitleJob, path: &Path) {
-    let path = path.to_path_buf();
-    ask_title(app, cmds, docs::Ask::TitleFile { job, path });
-}
-
-/// The question for a title, with the note that the docs group gives the ask.
-fn ask_title(app: &mut App, cmds: &mut Commands, ask: docs::Ask) {
-    if let Some(docs::Asked::Title { job, rel, text }) = work::ask_docs(app, cmds, ask) {
-        send_title(app, cmds, job, &rel, &text);
-    }
+    let Some(text) = app.docs.body_of(path).map(str::to_string) else {
+        return;
+    };
+    let rel = info::rel(app, path);
+    send_title(app, cmds, job, &rel, &text);
 }
 
 /// The question for a title: the link asks the light model while one answers, else the agent group
