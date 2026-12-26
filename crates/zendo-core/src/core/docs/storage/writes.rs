@@ -200,7 +200,7 @@ impl Writes {
     }
 
     /// A write of `path` waits for an answer of the runtime, or for the choice of a version.
-    pub fn runs(&self, path: &Path) -> bool {
+    fn runs(&self, path: &Path) -> bool {
         self.waiting
             .get(path)
             .is_some_and(|waiting| !waiting.failed)

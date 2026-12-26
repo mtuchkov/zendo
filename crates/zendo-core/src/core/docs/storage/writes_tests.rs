@@ -196,15 +196,15 @@ fn a_held_write_waits_for_the_choice() {
         text: None,
         disk: None,
     });
-    assert!(
-        writes
-            .update(Msg::Release {
-                path: path().into(),
-                disk: Some("theirs\n".into()),
-                write: false,
-                text: None
-            })
-            .is_empty()
+    // The released writes run no more: the writes tell it (S75-12).
+    assert_eq!(
+        writes.update(Msg::Release {
+            path: path().into(),
+            disk: Some("theirs\n".into()),
+            write: false,
+            text: None
+        }),
+        [Out::Settled(path().into())]
     );
     assert!(
         writes.is_empty(),
@@ -518,7 +518,7 @@ fn the_writes_change_by_their_messages() {
         [Out::Waits]
     ));
     assert!(
-        matches!(&w.update(Msg::News(News::Written { path: path.clone(), result: Ok("mine".into()) }))[..], [Out::Go(steps)] if steps == &[AfterWrite::Undo])
+        matches!(&w.update(Msg::News(News::Written { path: path.clone(), result: Ok("mine".into()) }))[..], [Out::Go(steps), Out::Settled(_)] if steps == &[AfterWrite::Undo])
     );
     assert!(!w.waits(&path));
     // The texts of files end with a new line (S74-29).
@@ -554,13 +554,13 @@ fn a_failed_write_tells_its_failure() {
             stopped: false
         }]
     );
-    assert!(
-        writes
-            .update(Msg::News(News::Ended {
-                path: path().into(),
-                done: 1
-            }))
-            .is_empty()
+    // The failed write ends its requests: the writes of the path run no more (S75-12).
+    assert_eq!(
+        writes.update(Msg::News(News::Ended {
+            path: path().into(),
+            done: 1
+        })),
+        [Out::Settled(path().into())]
     );
     assert_eq!(
         writes
@@ -688,7 +688,11 @@ fn a_text_apart_from_the_chosen_version_waits_for_a_new_backup() {
     assert_eq!(writes.held_paths().count(), 1, "held for the new backup");
     let mut writes = Writes::default();
     go(&mut writes, "mine\n", Some("O\n"));
-    assert_eq!(writes.update(apart("mine\n")), []);
+    assert_eq!(
+        writes.update(apart("mine\n")),
+        [Out::Settled(path().to_path_buf())],
+        "the path is free"
+    );
     assert_eq!(writes.held_paths().count(), 0);
 }
 
@@ -774,4 +778,50 @@ fn a_failed_backup_is_told_for_a_held_text_in_no_file_that_kept_a_quit() {
         zendo: None,
     });
     assert_eq!(writes.update(failed(None)), [], "no quit stayed for it");
+}
+
+// WRITE-31, S75-12, COMP-3: the writes tell when the writes of a path stop running after a message
+// that can end them, so the loads of its writes go: the last write that ends, and the end of the
+// requests of a failed one;
+// a message that leaves no running write behind it, or a write that still runs, tells nothing.
+#[test]
+fn the_writes_tell_when_the_writes_of_a_path_stop_running() {
+    let settled = Out::Settled(path().to_path_buf());
+    let written = |text: &str| {
+        Msg::News(News::Written {
+            path: path().to_path_buf(),
+            result: Ok(text.into()),
+        })
+    };
+    let mut writes = Writes::default();
+    let hold = Msg::Hold {
+        path: path().to_path_buf(),
+        text: None,
+        disk: None,
+    };
+    assert_eq!(writes.update(hold), [], "no write ran");
+    let mut writes = Writes::default();
+    go(&mut writes, "one", None);
+    go(&mut writes, "two", None);
+    let outs = writes.update(written("one"));
+    assert!(!outs.contains(&settled), "the second write runs: {outs:?}");
+    let outs = writes.update(written("two"));
+    assert_eq!(outs.last(), Some(&settled), "{outs:?}");
+    go(&mut writes, "three", None);
+    let failed = Msg::News(News::Written {
+        path: path().to_path_buf(),
+        result: Err("no room".into()),
+    });
+    let outs = writes.update(failed);
+    assert!(!outs.contains(&settled), "a request is out: {outs:?}");
+    let ended = Msg::News(News::Ended {
+        path: path().to_path_buf(),
+        done: 3,
+    });
+    let outs = writes.update(ended);
+    assert_eq!(
+        outs.last(),
+        Some(&settled),
+        "the failed write ended: {outs:?}"
+    );
 }
