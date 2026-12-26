@@ -2,6 +2,7 @@
 //! message changes them (COMP-11).
 use super::Agent;
 use super::conversation::Threads;
+use crate::core::shared::Ask;
 use crate::core::shared::agent::Held;
 use crate::core::shared::agent::Review;
 use std::time::Instant;
@@ -128,6 +129,11 @@ impl Agent {
     /// The chat threads: their items, turns and queues.
     pub fn threads(&self) -> &Threads {
         self.conversation.threads()
+    }
+
+    /// The question that the thread `key` asks, while one waits for the user (ACT-5).
+    pub(super) fn asking(&self, key: &str) -> Option<&Ask> {
+        self.conversation.asking(key)
     }
 
     /// The session view that waits for the end of a turn (HANDOFF-1).

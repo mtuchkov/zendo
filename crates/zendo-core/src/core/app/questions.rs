@@ -27,27 +27,28 @@ pub(in crate::core) fn question_key(
     act: Option<keys::ChatAct>,
 ) -> bool {
     use crate::keys::ChatAct;
-    let key = info::key(app);
-    let empty = app.agent.input_empty(side_info::input_slot(app));
+    use agent::AnswerKey;
     let toggle = app.keys.get::<QuestionAct>(k) == Some(QuestionAct::Toggle);
-    let Some(a) = app.agent.threads().get(&key).and_then(|t| t.asking()) else {
-        return false;
-    };
-    let msg = match act {
-        Some(ChatAct::Up) if empty => agent::Msg::question_move(key, false),
-        Some(ChatAct::Down) if empty => agent::Msg::question_move(key, true),
-        // The toggle key in the empty input picks a choice of a question with many answers.
-        None if empty && toggle && a.current().is_some_and(|q| q.many) => {
-            agent::Msg::question_toggle(key)
-        }
-        Some(ChatAct::Send | ChatAct::SendNow) if a.current().is_some() => {
-            let text = super::chat::take_text(app, cmds).trim().to_string();
-            agent::Msg::question_answer(key, text)
-        }
+    let act = match act {
+        Some(ChatAct::Up) => AnswerKey::Up,
+        Some(ChatAct::Down) => AnswerKey::Down,
+        Some(ChatAct::Send | ChatAct::SendNow) => AnswerKey::Send,
+        // The toggle key picks a choice of a question with many answers.
+        None if toggle => AnswerKey::Toggle,
         _ => return false,
     };
-    events::agent_msg(app, cmds, msg);
-    true
+    // The group decides with its question and its input whether the key goes to the question.
+    let key = agent::InputWish::QuestionKey {
+        key: info::key(app),
+        slot: side_info::input_slot(app),
+        act,
+    };
+    let outs = events::agent_update(app, cmds, agent::Msg::Wish(agent::Wish::Input(key)));
+    let took = outs
+        .iter()
+        .any(|o| matches!(o, agent::Out::Told(agent::Told::QuestionTook)));
+    events::agent_said(app, cmds, outs);
+    took
 }
 
 /// The turn stops: an open question of it is cancelled.

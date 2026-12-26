@@ -37,6 +37,7 @@ mod view_draw;
 pub(in crate::core::agent) mod view_msgs;
 mod view_reads;
 mod wish;
+mod wish_input;
 mod wrap;
 pub use board::Sub;
 pub use cmd::Cmd;
@@ -48,6 +49,7 @@ pub use out::{Out, Told};
 pub use settle::Settle;
 pub use start::Start;
 pub use wish::Wish;
+pub use wish_input::{AnswerKey, InputWish, SpecTask};
 // The messages of the chat input that carry a type of `text`, which the root still builds: the
 // key of the date selector and the typed char (`input_msgs.rs`, COMP-5, step S6).
 pub use conversation::{ComposerMsg, EditMsg};

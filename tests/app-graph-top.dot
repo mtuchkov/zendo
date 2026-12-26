@@ -98,7 +98,7 @@ digraph app_top {
   "core/agent" -> "core/connection" [label="9"];
   "core/agent" -> "core/conversation" [label="10"];
   "core/agent" -> "core/sessions" [label="5"];
-  "core/agent" -> "core/shared" [label="104"];
+  "core/agent" -> "core/shared" [label="106"];
   "core/agent" -> "core/transcript" [label="3"];
   "core/agent" -> "keys" [label="1"];
   "core/agent_log" -> "core/shared" [label="2"];
@@ -132,7 +132,7 @@ digraph app_top {
   "core/conversation" -> "core/composer" [label="4"];
   "core/conversation" -> "core/hold" [label="4"];
   "core/conversation" -> "core/images" [label="4"];
-  "core/conversation" -> "core/shared" [label="32"];
+  "core/conversation" -> "core/shared" [label="33"];
   "core/conversation" -> "core/transcript" [label="10"];
   "core/docs" -> "core/editing" [label="9"];
   "core/docs" -> "core/find" [label="1"];
@@ -204,7 +204,7 @@ digraph app_top {
   "core/rekey" -> "core/shared" [label="4"];
   "core/rekey" -> "keys" [label="24"];
   "core/reviews" -> "core/shared" [label="3"];
-  "core/root" -> "core/agent" [label="156"];
+  "core/root" -> "core/agent" [label="166"];
   "core/root" -> "core/codenav" [label="21"];
   "core/root" -> "core/codex_trust" [label="12"];
   "core/root" -> "core/composer" [label="2"];
@@ -224,7 +224,7 @@ digraph app_top {
   "core/root" -> "core/status" [label="12"];
   "core/root" -> "core/syntax_ask" [label="8"];
   "core/root" -> "core/tips" [label="14"];
-  "core/root" -> "core/transcript" [label="19"];
+  "core/root" -> "core/transcript" [label="18"];
   "core/root" -> "core/version" [label="11"];
   "core/root" -> "core/watch_limit" [label="11"];
   "core/root" -> "keys" [label="158"];

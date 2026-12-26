@@ -1,11 +1,11 @@
 //! What the root asks of the agent group, which the group decides with its own facts (ADR 0048,
 //! rule 2; plan part 9): the root names the act and gives its own facts (the focus of its pane,
 //! the words of its status bar), and the group chooses what its terminals and its view do.
-use super::{Agent, Msg, Out, Told};
+use super::{Agent, InputWish, Msg, Out, Told};
 use crate::core::shared::At;
+use crate::core::shared::CHAT_MARK;
 use crate::core::shared::agent::Cmd;
 use crate::core::shared::chip_text::text_label;
-use crate::core::shared::{CHAT_MARK, Item};
 use chrono::{DateTime, Local};
 use std::path::PathBuf;
 use std::time::Instant;
@@ -61,6 +61,8 @@ pub enum Wish {
         key: String,
         words: String,
     },
+    /// An act on a chat input, which the group decides with its inputs and threads.
+    Input(InputWish),
 }
 
 impl Agent {
@@ -121,11 +123,10 @@ impl Agent {
                 self.route(Msg::recap_job(key, rel, hash, String::new(), true), at, out);
             }
             Wish::Place { groups, fallback } => self.place((groups, fallback), at, out),
-            Wish::CliBlocks { slot, .. } if !self.slot_runs(slot) => {}
-            Wish::CliBlocks { key, words, .. } => {
-                self.route(Msg::thread_item(key, Item::Info(words)), at, out);
-                out.push(Out::Told(Told::CliBlocks));
+            Wish::CliBlocks { slot, key, words } => {
+                self.cli_blocks((slot, key, words), at, out);
             }
+            Wish::Input(wish) => self.input_wish(wish, at, out),
         }
     }
 }

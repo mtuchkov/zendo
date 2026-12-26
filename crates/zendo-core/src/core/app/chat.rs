@@ -162,15 +162,15 @@ pub(in crate::core) fn send_input(app: &mut App, cmds: &mut Commands) {
     let Some(q) = take_question(app, cmds, absent).map(|v| Question { with_doc, ..v }) else {
         return;
     };
-    if app.agent.sends_image_as_link(side_info::input_slot(app)) {
-        info::flash(
-            app,
-            format!(
-                "{} takes no images here: they go as file links",
-                info::agent_label(app)
-            ),
-        );
-    }
+    // The group tells whether the images go as file links (CLAUDE-37, CLAUDE-39).
+    let links = agent::InputWish::ImagesAsLinks {
+        slot: side_info::input_slot(app),
+        words: format!(
+            "{} takes no images here: they go as file links",
+            info::agent_label(app)
+        ),
+    };
+    events::agent_msg(app, cmds, agent::Msg::Wish(agent::Wish::Input(links)));
     let scope = info::scope(app, Pass::Front);
     ask_question(app, cmds, q, scope);
     save_drafts(app, cmds);
@@ -200,7 +200,7 @@ mod inputs;
 pub(in crate::core) use inputs::{
     add_text_chip, at_key, close_picks, date_key, dropped, input, input_of, label_of, next_pick,
     paste_into_chat, pasted_into_chat, save_drafts, selected, slash_key, take_attach, take_context,
-    take_message, take_question, take_text,
+    take_message, take_question,
 };
 pub(in crate::core) use inputs::{attach, attach_pasted_image};
 

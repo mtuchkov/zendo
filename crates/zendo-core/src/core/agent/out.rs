@@ -256,12 +256,13 @@ pub enum Out {
 
 /// What an act of the root tells its caller (`Wish`): Claude Code runs in the slot, and the thread
 /// said so (SESSIONS-4); a step went into the chat input as a chip (INTER-10); the agent has no
-/// time for the recap of a worktree (FILES-29).
+/// time for the recap of a worktree (FILES-29); a question took a key of the chat input (ACT-5).
 #[derive(Debug)]
 pub enum Told {
     CliBlocks,
     StepAdded,
     RecapBusy,
+    QuestionTook,
 }
 
 /// What the terminals say, as the out of the group that names its kind.

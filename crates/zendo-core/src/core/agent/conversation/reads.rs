@@ -5,6 +5,7 @@ use super::hold::{HOLD_AGAIN, Hold};
 #[cfg(test)]
 use super::transcript::ChatView;
 use super::transcript::{Drawn, Shown, Threads};
+use crate::core::shared::Ask;
 use crate::core::shared::At;
 use crate::core::shared::agent::Held;
 use crate::core::shared::paint::ChatLook;
@@ -146,6 +147,11 @@ impl Conversation {
     /// The chat threads: their items, turns and queues.
     pub(in crate::core::agent) fn threads(&self) -> &Threads {
         &self.threads
+    }
+
+    /// The question that the thread `key` asks, while one waits for the user (ACT-5).
+    pub(in crate::core::agent) fn asking(&self, key: &str) -> Option<&Ask> {
+        self.threads.get(key).and_then(|t| t.asking())
     }
 
     /// The session view that waits for the end of a turn (HANDOFF-1).

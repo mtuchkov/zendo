@@ -121,40 +121,24 @@ fn free_session(app: &App) -> Option<usize> {
 /// it (SPEC-10, SPEC-12, SESSIONS-4).
 fn spec_into_input(app: &mut App, cmds: &mut Commands, path: &Path, rel: &str) {
     chat::open_panel(app, cmds);
-    if !app.agent.chat_shown() || cli::cli_blocks(app, cmds) {
-        return;
-    }
-    // The task in the input names this file: a title does not rename it (SPEC-7).
-    events::agent_msg(app, cmds, agent::Msg::title_keeps_name(path.to_path_buf()));
-    let (question, n) = (spec_question(rel), side_info::input_slot(app));
-    let text = app.agent.input_text(n);
-    // The task is in the input already, with `/new` or without it, and with its instructions.
-    let rules = app
-        .agent
-        .chip_labels(n)
-        .iter()
-        .any(|label| label.contains(SPEC_CHIP) && text.contains(label.as_str()));
-    if rules && text.contains(&question) {
-        return info::flash(app, "the task is in the chat input");
-    }
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::input_put_first(
-            side_info::input_slot(app),
-            format!("/new {question}"),
-            SPEC_CHIP.to_string(),
-            spec_task(rel),
-        ),
-    );
     let starts = app.keys.key(Pane::Chat, "send").map_or(
         "the task waits in the chat input, for a new thread".to_string(),
         |key| format!("{key} starts a new thread with the task"),
     );
-    info::flash(
-        app,
-        format!("no free agent session: {starts}; delete /new to ask in this one"),
-    );
+    // The group checks the task in its input, with its chip of the instructions, and puts it
+    // first or says that it is there.
+    let task = agent::SpecTask {
+        slot: side_info::input_slot(app),
+        path: path.to_path_buf(),
+        question: spec_question(rel),
+        chip: SPEC_CHIP.to_string(),
+        task: spec_task(rel),
+        blocks: cli::blocks_of(app),
+        there: "the task is in the chat input".to_string(),
+        put: format!("no free agent session: {starts}; delete /new to ask in this one"),
+    };
+    let wish = agent::Wish::Input(agent::InputWish::SpecTask(Box::new(task)));
+    events::agent_msg(app, cmds, agent::Msg::Wish(wish));
 }
 
 /// `[ → spec ]` in the float: save the note, close the float, open the note in the note pane,
