@@ -21,7 +21,8 @@ code so that the check passes, and IF that does not fit in the task, THEN it sha
 for the rest (type, priority, sub-issue of the epic), leave the check as it is, and go on with the
 plan."
 
-So no number of `tests/graph-baseline.toml` or `tests/core-baseline.toml` goes up.
+So no number of `tests/graph-baseline.toml` goes up, and the strict checks of the rules of the core
+(ADR 0050) find no item.
 
 ## 1. Read the component tree
 
@@ -156,8 +157,8 @@ its move to spec (`KeepAsIs`). A new request of a test goes into the plain form 
 A variant that moves or gets a new name changes these places with it:
 
 - `NAMED`, beside `each_answer_of_the_runtime_has_a_ticket_or_a_reason` in
-  `crates/zendo-checks/tests/governance/core_update.rs`, the list of the answers of the runtime with their reason; the
-  list stays in alphabetical order, so a new name goes to its place;
+  `tickets.rs` of the strict checks of the core (ADR 0050), the list of the answers of the runtime
+  with their reason; the list stays in alphabetical order, so a new name goes to its place;
 - the kind of the message in `crates/zendo-core/src/core/app/msg_kind.rs`;
 - `STARTS` in `crates/zendo-runtime/src/runtime/terminal_scenario_tests.rs`, the answers of the start, by that
   kind;
@@ -210,7 +211,7 @@ pillars of #363 (ADR 0045) come next under these rules.
    name each new item in the pull request, and create an issue for the move that stays (type,
    priority, sub-issue of the epic). A key that goes up is no option.
 2. Lower each gating key whose count went down to the count in `tests/graph-baseline.toml`, and
-   delete a line at 0: the key is then strict. The same holds for `tests/core-baseline.toml`.
+   delete a line at 0: the key is then strict.
 3. Run the test with `ZENDO_UPDATE_GRAPH=1`: it writes `tests/app-graph.md` and
    `tests/app-graph.dot`. Run it again without it: it passes.
 4. Commit the baselines, the report and the full graph with the change. The pull request names
