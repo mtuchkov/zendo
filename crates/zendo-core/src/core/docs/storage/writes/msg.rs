@@ -64,6 +64,9 @@ pub enum Msg {
         path: PathBuf,
         chosen: Option<String>,
     },
+    /// The step of the group ended: the writes tell the paths whose write waits, when they changed
+    /// since they told them last (WRITE-13).
+    Settle,
     /// The write of `body` to `path` goes to the runtime, on the file that holds `base`; `queued`
     /// and `new` as the command says (S76-25).
     Send {
@@ -120,6 +123,9 @@ pub enum Out {
     /// The text of zendo `0`, which the chosen file does not hold, waits for a new backup: its
     /// writes are held on the chosen file (S74-14).
     Apart(String),
+    /// The paths whose write waits, also after a failure, sorted: they changed since the writes
+    /// told them last; a load leaves them out (WRITE-13).
+    Waiting(Vec<PathBuf>),
 }
 
 impl Writes {
@@ -164,6 +170,7 @@ impl Writes {
                 None
             }
             Msg::Apart { path, chosen } => self.apart(path, chosen),
+            Msg::Settle => self.tell(),
             Msg::Send {
                 path,
                 body,

@@ -691,3 +691,32 @@ fn a_text_apart_from_the_chosen_version_waits_for_a_new_backup() {
     assert_eq!(writes.update(apart("mine\n")), []);
     assert_eq!(writes.held_paths().count(), 0);
 }
+
+// WRITE-13, COMP-3, COMP-7: at the end of each step of the group, the writes tell the paths whose
+// write waits, sorted, when they changed since the writes told them last: a write that starts, a
+// failed one that still waits, and a write that ends.
+#[test]
+fn the_writes_tell_each_change_of_the_paths_that_wait() {
+    let mut writes = Writes::default();
+    assert_eq!(writes.update(Msg::Settle), [], "none waits, as told");
+    let b = PathBuf::from("/r/docs/b.md");
+    go(&mut writes, "one", None);
+    writes.ask(&b, "two".into(), None);
+    assert_eq!(
+        writes.update(Msg::Settle),
+        [Out::Waiting(vec![path().to_path_buf(), b.clone()])]
+    );
+    assert_eq!(writes.update(Msg::Settle), [], "no change since");
+    let failed = News::Written {
+        path: b.clone(),
+        result: Err("no room".into()),
+    };
+    writes.update(Msg::News(failed));
+    assert_eq!(writes.update(Msg::Settle), [], "a failed write still waits");
+    let written = News::Written {
+        path: path().to_path_buf(),
+        result: Ok("one".into()),
+    };
+    writes.update(Msg::News(written));
+    assert_eq!(writes.update(Msg::Settle), [Out::Waiting(vec![b])]);
+}

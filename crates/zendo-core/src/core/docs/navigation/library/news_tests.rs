@@ -22,15 +22,11 @@ fn twins() -> (Library, Library, Ticket) {
 }
 
 /// The news `news` for `library` at the time of the test, with the paths that wait `waiting`.
+/// The library keeps the paths that wait as the storage group tells them (`Msg::WritesWait`).
 fn told(library: &mut Library, news: News, waiting: Vec<PathBuf>) -> Vec<Out> {
-    library.update(
-        Msg::News {
-            news,
-            waiting,
-            held: None,
-        },
-        times::now(),
-    )
+    let kept = library.update(Msg::WritesWait(waiting), times::now());
+    assert!(kept.is_empty(), "{kept:?}");
+    library.update(Msg::News { news, held: None }, times::now())
 }
 
 /// The documents of the load `ticket`: each path with its text.

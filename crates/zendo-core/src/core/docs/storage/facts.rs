@@ -26,11 +26,6 @@ impl Storage {
         self.writes.view().again
     }
 
-    /// The files whose write waits: a load has no news of them (WRITE-13).
-    pub(in crate::core::docs) fn waiting_paths(&self) -> Vec<PathBuf> {
-        self.writes.waiting_paths()
-    }
-
     /// No write and no backup of `path` waits: the editors take a change of its file (WRITE-12).
     pub(in crate::core::docs) fn settled(&self, path: &Path) -> bool {
         !self.writes.waits(path) && !self.conflicts.holds(path)

@@ -15,14 +15,15 @@ use std::path::PathBuf;
 pub enum Msg {
     /// A message of the library of documents.
     Library(library::Msg),
-    /// What the runtime tells the library, with what the other groups know: the files whose
-    /// write waits (WRITE-13), and the document of the note pane that write mode holds, which the
-    /// library keeps open while its file is gone (TOOLS-16).
+    /// What the runtime tells the library, with what the editors know: the document of the note
+    /// pane that write mode holds, which the library keeps open while its file is gone (TOOLS-16).
     LibraryNews {
         news: library::News,
-        waiting: Vec<PathBuf>,
         held: Option<PathBuf>,
     },
+    /// The files whose write waits changed to these, as the storage group tells them: the library
+    /// keeps them, and a load leaves them out (WRITE-13).
+    WritesWait(Vec<PathBuf>),
     /// The library takes `body` as the text of the document `path`, and tells nothing for it
     /// (WRITE-13, S74-3).
     HasText { path: PathBuf, body: Shared },

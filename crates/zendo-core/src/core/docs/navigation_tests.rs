@@ -57,19 +57,20 @@ fn the_newest_load_keeps_a_waiting_text_and_asks_for_the_editors() {
     let mut n = Navigation::default();
     let a = PathBuf::from("/r/docs/notes/a.md");
     let first = load(&mut n);
-    let news = |ticket, body: &str, waiting: Vec<PathBuf>| Msg::LibraryNews {
+    let news = |ticket, body: &str| Msg::LibraryNews {
         news: News::Loaded {
             ticket,
             notes: vec![note("/r/docs/notes/a.md", body)],
             gone: vec![],
             busy: vec![],
         },
-        waiting,
         held: None,
     };
-    n.update(news(first, "mine", vec![]), times::now());
+    n.update(news(first, "mine"), times::now());
     let second = load(&mut n);
-    let outs = n.update(news(second, "disk", vec![a.clone()]), times::now());
+    // The storage group told that the write of `a` waits: the library keeps it.
+    n.update(Msg::WritesWait(vec![a.clone()]), times::now());
+    let outs = n.update(news(second, "disk"), times::now());
     assert!(
         matches!(
             &outs[..],
