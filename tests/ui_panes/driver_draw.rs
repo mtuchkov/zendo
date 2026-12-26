@@ -13,7 +13,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 use zendo::core::agent;
-use zendo::core::app::{At, Item, Msg, info};
+use zendo::core::app::{At, Item, Msg, info, query};
 use zendo::core::shared::agent::{Event, ToolState};
 use zendo::keys::Pane;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
@@ -228,9 +228,7 @@ fn msg_of(a: &App, what: &Do, key: &str) -> Option<Msg> {
             stop: "end_turn".into(),
         }),
         Do::Act(pane, name) => {
-            let k = a
-                .keys
-                .keys_of(*pane, name)
+            let k = query::key_seqs(a, *pane, name)
                 .first()
                 .unwrap_or_else(|| panic!("no key for {name}"))
                 .first;

@@ -53,7 +53,7 @@ pub(super) enum NoteKeys {
 pub(super) fn bar_keys(app: &App, fr: &Cache, t: &Theme, of: &KeysOf) -> Bar {
     let (badge, color, mut keys) = status_keys(app, fr, t, of);
     keys.retain(|(k, v, _)| v != "keys" && !k.is_empty());
-    if let Some(help) = app.keys.key(Pane::Global, "help") {
+    if let Some(help) = query::key(app, Pane::Global, "help") {
         keys.insert(0, (help, "keys".into(), vec![(Pane::Global, "help")]));
     }
     (badge, color, keys)
@@ -61,7 +61,7 @@ pub(super) fn bar_keys(app: &App, fr: &Cache, t: &Theme, of: &KeysOf) -> Bar {
 
 /// The first key of the action `action` of a question.
 pub(super) fn question_key(app: &App, action: &str) -> String {
-    app.keys.first(Pane::Question, action)
+    query::key_text(app, Pane::Question, action)
 }
 
 /// The badge of the pane in focus and its key hints, from the keymap: the first key of each action.
@@ -254,7 +254,7 @@ fn hints(app: &App, p: Pane, list: &[(&'static str, &str)]) -> Hints {
 /// The hint of one action: its first key and `text`.
 fn one(app: &App, p: Pane, a: &'static str, text: &str) -> Hint {
     (
-        app.keys.first(p, a),
+        query::key_text(app, p, a),
         info::names(app).fill(text),
         vec![(p, a)],
     )
@@ -278,7 +278,7 @@ fn read_hints(app: &App, fr: &Cache) -> Hints {
         ],
     );
     let four = |names: [&'static str; 4]| {
-        let keys = names.map(|n| app.keys.first(Pane::Read, n));
+        let keys = names.map(|n| query::key_text(app, Pane::Read, n));
         let label = if keys.iter().any(String::is_empty) {
             String::new()
         } else {

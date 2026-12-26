@@ -171,9 +171,7 @@ fn columns<T>(groups: Vec<Vec<T>>, height: usize) -> Vec<Vec<T>> {
 /// at each start, or turn it off (LOFI-12). Its two answers take a click.
 /// It names the key of the music from the keymap (KEYMAP-11).
 pub(super) fn music_question(app: &App) -> String {
-    let stops = app
-        .keys
-        .key(Pane::Global, "music")
+    let stops = query::key(app, Pane::Global, "music")
         .map_or("The [music] button stops and starts".to_string(), |key| {
             format!("The [music] button and {key} stop and start")
         });
@@ -187,8 +185,7 @@ pub(super) fn answers(app: &App, yes: &str, no: &str) -> (String, String) {
     let answer = |text: &str, action| {
         format!(
             "[ {text}{} ]",
-            app.keys
-                .key(Pane::Question, action)
+            query::key(app, Pane::Question, action)
                 .map(|key| format!(" · {key}"))
                 .unwrap_or_default()
         )

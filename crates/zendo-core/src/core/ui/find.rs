@@ -139,7 +139,7 @@ pub(in crate::core) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &T
 fn draw_modes(f: &mut Frame, app: &App, t: &Theme, row: Rect) {
     let view = query::docs(app).find_view();
     let mut spans = vec![Span::styled(
-        format!("  {}  ", app.keys.first(Pane::List, "next_mode")),
+        format!("  {}  ", query::key_text(app, Pane::List, "next_mode")),
         Style::new().fg(t.dim),
     )];
     for (name, tail, on) in view.modes {
@@ -178,7 +178,7 @@ fn list_lines(app: &App, t: &Theme, w: u16, now: app::At) -> Vec<(Line<'static>,
         let rank = find.rank;
         let text = format!(
             "{} to search more{}",
-            app.keys.first(Pane::List, "open"),
+            query::key_text(app, Pane::List, "open"),
             if rank { " in directory order" } else { "" }
         );
         let line = Line::from(vec![

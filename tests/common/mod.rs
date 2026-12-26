@@ -246,9 +246,7 @@ pub fn typ(app: &mut App, text: &str) {
 
 /// The first key of the keymap of the test for `action` in `pane`, with its modifiers.
 pub fn key_of(app: &App, pane: Pane, action: &str) -> KeyEvent {
-    let key = app
-        .keys
-        .keys_of(pane, action)
+    let key = query::key_seqs(app, pane, action)
         .first()
         .copied()
         .unwrap_or_else(|| panic!("a key for `{action}`"))

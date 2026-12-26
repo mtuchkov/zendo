@@ -15,7 +15,7 @@
 # seam and of the queries, but a model that a query gives) does not count (CORE-3), nor a call
 # into `core::app::query` while each of its functions is a query of `&App` and the module has no
 # constant and no static: the door through which the runtime reads the model.
-graph_cross_edges = 1179
+graph_cross_edges = 1168
 
 # The same between two different components of src/core, without `shared` (COMP-2). An edge by which
 # a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model of the
@@ -57,7 +57,7 @@ graph_split_structs = 52
 # and each struct of its component or of `shared` that the state holds in a field and that owns
 # behaviour (a method that takes `&mut self`) or keeps a private field; a plain value record, a
 # message and what only an enum holds are no state. The goal is 0.
-graph_public_model_fields = 130
+graph_public_model_fields = 129
 
 # Pairs of a function of src/core and a component X other than its own, where the function decides
 # and reads the state of X: a field or a method, a query too, of the state of X as

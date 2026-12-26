@@ -125,7 +125,7 @@ fn draw_delta_head(f: &mut Frame, app: &App, t: &Theme, head: Rect) {
         )),
         head,
     );
-    let ask = format!("{} ask", app.keys.first(Pane::Delta, "ask"));
+    let ask = format!("{} ask", query::key_text(app, Pane::Delta, "ask"));
     f.render_widget(
         Paragraph::new(Line::styled(
             ask.clone(),
@@ -152,7 +152,7 @@ fn draw_delta_base(
     // WORK-15: the label names the base of now; the button names the next one.
     let base_btn = format!(
         "{} vs {}",
-        app.keys.first(Pane::Delta, "base"),
+        query::key_text(app, Pane::Delta, "base"),
         query::docs(app).work_view().next.name()
     );
     let room = w.saturating_sub(base_btn.width() + 1);

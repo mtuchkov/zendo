@@ -182,7 +182,7 @@ pub struct App {
     /// The agent group: the link, the threads, the terminals, the chat inputs, the board (COMP-8).
     agent: Agent,
     /// The keymap of every pane, and what is wrong in `[keys]` of the config.
-    pub keys: keys::Keymap,
+    keys: keys::Keymap,
     /// The run of `tab`s (CLAUDE-36).
     tab_run: TabRun,
     /// The first key of a sequence of two keys, while it waits for the second (NAV-19).

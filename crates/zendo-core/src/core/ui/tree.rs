@@ -169,8 +169,7 @@ fn empty_text(app: &App, tree: &TreeView) -> String {
         View::Text => "No text files.".to_string(),
         View::Docs => format!(
             "No .md files under a docs folder.{}",
-            app.keys
-                .key(Pane::Tree, "view")
+            query::key(app, Pane::Tree, "view")
                 .map(|k| format!(" Press {k} to show all."))
                 .unwrap_or_default()
         ),
@@ -203,8 +202,7 @@ fn empty_text(app: &App, tree: &TreeView) -> String {
         View::Notes if info::waits_for_notes(app) => "Reading the notes…".to_string(),
         View::Notes => format!(
             "No notes yet.{}",
-            app.keys
-                .key(Pane::Tree, "new_note")
+            query::key(app, Pane::Tree, "new_note")
                 .map(|k| format!(" Press {k}."))
                 .unwrap_or_default()
         ),
@@ -216,7 +214,10 @@ fn empty_text(app: &App, tree: &TreeView) -> String {
 fn head_filter(app: &App, tree: &TreeView, t: &Theme, n: usize) -> Option<FilterOf> {
     let q = tree.filter?;
     let count = if q.trim().is_empty() {
-        format!("{}esc", app.keys.hint(Pane::List, "open", " open · "))
+        format!(
+            "{}esc",
+            query::key_hint(app, Pane::List, "open", " open · ")
+        )
     } else {
         format!("{n} · esc")
     };
@@ -237,7 +238,7 @@ fn head_names(app: &App, tree: &TreeView) -> HeadNames {
         Some((name, main)) => format!("{} · {main}", name.to_uppercase()),
         None => format!("FILES · {}", tree.files.len()),
     };
-    let key = format!(" · {}", app.keys.first(Pane::Tree, "view"));
+    let key = format!(" · {}", query::key_text(app, Pane::Tree, "view"));
     HeadNames {
         label,
         name: view_name(tree),
