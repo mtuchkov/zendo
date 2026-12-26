@@ -32,14 +32,6 @@ impl Storage {
         self.writes.waiting_paths()
     }
 
-    /// The files of the texts whose write failed: each load looks whether they are there (S76-22).
-    pub(in crate::core::docs) fn unsaved_paths(&self) -> Vec<PathBuf> {
-        self.writes
-            .unsaved()
-            .map(|(path, ..)| path.clone())
-            .collect()
-    }
-
     /// No write and no backup of `path` waits: the editors take a change of its file (WRITE-12).
     pub(in crate::core::docs) fn settled(&self, path: &Path) -> bool {
         !self.writes.waits(path) && !self.conflicts.holds(path)

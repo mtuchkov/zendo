@@ -765,10 +765,11 @@ fn each_write_is_built_in_one_place() {
             place("docs/storage_feed.rs", 1)
         ]
     );
-    // S76-22: each load too, so that each looks at the files of failed writes.
+    // S76-22: each load too, by the writes of the storage group, so that each looks at the files
+    // of failed writes.
     assert_eq!(
         built("Cmd", "LoadNotes", false),
-        [place("docs/navigation_feed.rs", 1)]
+        [place("docs/storage/writes/ends.rs", 1)]
     );
 }
 
