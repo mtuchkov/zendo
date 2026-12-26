@@ -1,7 +1,7 @@
 //! The holder of a pillar of the root (D-R1-2): `core/app` reads the pillar through `Deref`, and
 //! only its parent, `app::shown`, changes it, so the copy of what the pillar tells follows each
-//! change. There is no `DerefMut` and no `Default`, and only `shown::keep_pillar` builds one, for
-//! the start (`new::model`).
+//! change. There is no `DerefMut` and no `Default`, and only `keep_pillar` builds one, for the
+//! start (`new::model`): the field is private to this module.
 use crate::core::shared::At;
 use crate::core::{agent, docs, media, screen::look};
 use std::ops::Deref;
@@ -17,11 +17,9 @@ impl<T> Deref for Kept<T> {
     }
 }
 
-impl<T> Kept<T> {
-    /// The pillar `value`, kept.
-    pub(super) fn of(value: T) -> Kept<T> {
-        Kept(value)
-    }
+/// The pillar `value`, kept: only the start of the model builds one.
+pub(in crate::core::app) fn keep_pillar<T>(value: T) -> Kept<T> {
+    Kept(value)
 }
 
 // The update of each kept pillar, which only `app::shown` calls: its functions route it and keep
