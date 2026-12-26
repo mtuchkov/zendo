@@ -87,7 +87,8 @@ impl Loads {
             | WritesMsg::Release { path, .. }
             | WritesMsg::Apart { path, .. }
             | WritesMsg::Unknown(path)
-            | WritesMsg::Hold { path, .. } => Some(path),
+            | WritesMsg::Hold { path, .. }
+            | WritesMsg::Held { path, .. } => Some(path),
             _ => None,
         }
     }

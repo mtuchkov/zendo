@@ -720,3 +720,24 @@ fn the_writes_tell_each_change_of_the_paths_that_wait() {
     writes.update(Msg::News(written));
     assert_eq!(writes.update(Msg::Settle), [Out::Waiting(vec![b])]);
 }
+
+// WRITE-3, S74-20, COMP-3: a backup that holds the writes of a file tells the text of zendo that it
+// holds; the writes hold the file, and mark the text that waits as not saved when the backup does
+// not hold it.
+#[test]
+fn a_held_text_that_the_backup_does_not_hold_is_not_saved() {
+    let held = |zendo: Option<&str>| Msg::Held {
+        path: path().to_path_buf(),
+        zendo: zendo.map(str::to_string),
+    };
+    let lost = [Out::NotWritten(path().to_path_buf())];
+    let mut writes = Writes::default();
+    assert_eq!(writes.update(held(None)), [], "no text waits");
+    assert!(writes.held_paths().any(|held| held == path()));
+    let mut writes = Writes::default();
+    go(&mut writes, "mine", Some("old"));
+    assert_eq!(writes.update(held(Some("mine"))), [], "the backup holds it");
+    assert!(writes.held_paths().any(|held| held == path()));
+    assert_eq!(writes.update(held(None)), lost, "a backup not of zendo");
+    assert_eq!(writes.update(held(Some("other"))), lost);
+}

@@ -38,7 +38,10 @@ impl Conflicts {
             ),
             0,
         );
-        let mut outs = vec![Out::Hold(path.clone())];
+        let mut outs = vec![Out::Hold {
+            path: path.clone(),
+            zendo: None,
+        }];
         // A keep that met a backup that was there, or a backup of zendo that changed by hand
         // since: that backup is no text of zendo (S74-14, S74-22).
         let same = waiting
