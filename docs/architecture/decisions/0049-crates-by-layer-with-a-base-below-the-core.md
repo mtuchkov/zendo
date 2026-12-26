@@ -115,6 +115,11 @@ turns one off; a test may print. Each file shall repeat the root keys.
   list item and a doc that any macro metavariable in an attribute position writes, as the exception
   for `$doc` covers each (C0 details). Since C6, `code_only` reads no `br"…"` or `cr"…"` as a
   raw string, which gives a false pass of the forbid and doc-test checks.
+- Limitations of the tests: the guard of the unit tests that start a program
+  (`no_unit_test_below_the_runtime_starts_a_program` in `external_programs.rs`) does not read the
+  unit tests of `zendo-runtime`, while some of them start a program and need an item that only the
+  crate reaches; it reads the text of a test, so a test that starts a program only through the code
+  under test, such as `clipboard_tests.rs` of the platform, is not seen.
 
 ## Verification
 
