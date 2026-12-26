@@ -2,28 +2,34 @@
 //! in an attribute of a rule of `macro_rules!` can write a doc attribute that the check of the doc
 //! tests does not read, since the call passes it with no `#[`. Only `#[$x]` of a metavariable that
 //! the matcher of the same rule binds as `#[$x:meta]` passes: the call holds each such attribute
-//! with its `#[`, as `///` lines or as `#[doc …]`, and the check reads it there.
+//! with its `#[`, as `///` lines or as `#[doc …]`, and the check reads it there. And no rule
+//! writes the `#` of an attribute from a metavariable: `$h [doc = $t]`, with `#` passed as a `tt`,
+//! is an attribute that neither the rule nor the call holds (`hashes` finds a `#` of the call that
+//! starts no attribute).
 
-use proc_macro2::{Delimiter, TokenStream, TokenTree};
+use proc_macro2::{Delimiter, Spacing, TokenStream, TokenTree};
+
+/// The form of an attribute of a rule with a metavariable in it.
+const IN_ATTRIBUTE: &str = "a metavariable in an attribute of a macro";
+/// The form of a metavariable that can write the `#` of an attribute.
+const HASH: &str = "a metavariable followed by a bracket, a `!` or a metavariable in a macro";
 
 /// The lines, from 1, of the forms of `text` by which a macro writes an attribute that the call
 /// does not hold: an attribute of a rule with a metavariable in it, other than `#[$x]` of a
-/// metavariable that the matcher of the rule binds as `#[$x:meta]`; line 1 when `text` is no Rust
-/// tokens.
+/// metavariable that the matcher of the rule binds as `#[$x:meta]`, and a metavariable of a rule
+/// that can write the `#` of an attribute; line 1 when `text` is no Rust tokens.
 pub(super) fn written_attributes(text: &str) -> Vec<(usize, &'static str)> {
     let Ok(tokens) = text.parse::<TokenStream>() else {
         return vec![(1, "a text that is no Rust tokens")];
     };
     let mut found = Vec::new();
     in_items(tokens, &mut found);
+    found.sort();
     found
-        .into_iter()
-        .map(|line| (line, "a metavariable in an attribute of a macro"))
-        .collect()
 }
 
 /// Each rule of each `macro_rules!` of `tokens`, also inside a module, a function or a rule.
-fn in_items(tokens: TokenStream, found: &mut Vec<usize>) {
+fn in_items(tokens: TokenStream, found: &mut Vec<(usize, &'static str)>) {
     let list: Vec<TokenTree> = tokens.into_iter().collect();
     for (at, tree) in list.iter().enumerate() {
         let TokenTree::Group(group) = tree else {
@@ -44,7 +50,7 @@ fn is_macro_rules(head: &[TokenTree]) -> bool {
 
 /// The rules `(matcher) => {transcriber}` of the body of a `macro_rules!`: the attributes of each
 /// transcriber with a metavariable that its matcher does not bind as `#[$x:meta]`.
-fn rules(body: TokenStream, found: &mut Vec<usize>) {
+fn rules(body: TokenStream, found: &mut Vec<(usize, &'static str)>) {
     let list: Vec<TokenTree> = body.into_iter().collect();
     for rule in list.windows(4) {
         if let [
@@ -59,6 +65,7 @@ fn rules(body: TokenStream, found: &mut Vec<usize>) {
             let mut bound = Vec::new();
             bound_as_attributes(matcher.stream(), &mut bound);
             unbound_attributes(transcriber.stream(), &bound, found);
+            hash_writers(transcriber.stream(), found);
         }
     }
 }
@@ -105,19 +112,79 @@ fn bound_as_attributes(matcher: TokenStream, bound: &mut Vec<String>) {
 
 /// The lines of the attributes of `transcriber` with a metavariable in them, but `#[$x]` of a name
 /// of `bound`; also in a repetition or a block.
-fn unbound_attributes(transcriber: TokenStream, bound: &[String], found: &mut Vec<usize>) {
+fn unbound_attributes(
+    transcriber: TokenStream,
+    bound: &[String],
+    found: &mut Vec<(usize, &'static str)>,
+) {
     let list: Vec<TokenTree> = transcriber.into_iter().collect();
     for at in 0..list.len() {
         if let Some((attribute, line)) = attribute_at(&list, at)
             && has_metavariable(attribute.clone())
             && !passed_on(attribute, bound)
         {
-            found.push(line);
+            found.push((line, IN_ATTRIBUTE));
         }
         if let TokenTree::Group(group) = &list[at] {
             unbound_attributes(group.stream(), bound, found);
         }
     }
+}
+
+/// The lines of the metavariables of `transcriber`, also in a repetition or a block, that can
+/// write the `#` of an attribute: each one followed by a bracket group, by a `!` that is no `!=`,
+/// or by another metavariable. A `#` can stand only before `[` or `![`.
+fn hash_writers(transcriber: TokenStream, found: &mut Vec<(usize, &'static str)>) {
+    let list: Vec<TokenTree> = transcriber.into_iter().collect();
+    for (at, tree) in list.iter().enumerate() {
+        if let Some(end) = metavariable_end(&list, at)
+            && (is_bang(&list, end)
+                || metavariable_end(&list, end).is_some()
+                || bracket(&list, end))
+        {
+            found.push((tree.span().start().line, HASH));
+        }
+        if let TokenTree::Group(group) = tree {
+            hash_writers(group.stream(), found);
+        }
+    }
+}
+
+/// The place after the metavariable that starts at `at` of `list`: `$x`, or a repetition
+/// `$( … )` with its separator, if it has one, and its `*`, `+` or `?`.
+pub(super) fn metavariable_end(list: &[TokenTree], at: usize) -> Option<usize> {
+    let is = |at: usize, marks: &[char]| punct_of(list.get(at), marks);
+    if !is(at, &['$']) {
+        return None;
+    }
+    match list.get(at + 1)? {
+        TokenTree::Ident(_) => Some(at + 2),
+        TokenTree::Group(group) if group.delimiter() == Delimiter::Parenthesis => {
+            let ops = ['*', '+', '?'];
+            (2..=3)
+                .map(|n| at + n)
+                .find(|&end| is(end, &ops))
+                .map(|end| end + 1)
+        }
+        _ => None,
+    }
+}
+
+/// Whether `tree` is a punctuation of `marks`.
+fn punct_of(tree: Option<&TokenTree>, marks: &[char]) -> bool {
+    matches!(tree, Some(TokenTree::Punct(p)) if marks.contains(&p.as_char()))
+}
+
+/// Whether the token at `at` of `list` is a `!` that is not the start of `!=`.
+pub(super) fn is_bang(list: &[TokenTree], at: usize) -> bool {
+    let next_is_eq = matches!(list.get(at + 1), Some(TokenTree::Punct(p)) if p.as_char() == '=');
+    matches!(list.get(at), Some(TokenTree::Punct(bang))
+        if bang.as_char() == '!' && !(bang.spacing() == Spacing::Joint && next_is_eq))
+}
+
+/// Whether the token at `at` of `list` is a bracket group.
+fn bracket(list: &[TokenTree], at: usize) -> bool {
+    matches!(list.get(at), Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Bracket)
 }
 
 /// Whether `tokens` hold a `$`, also in a group.
@@ -164,8 +231,41 @@ mod m {
 }
 #[derive(Debug)]
 struct Plain;
+macro_rules! v {
+    ($(#[$d:meta])* $m:meta) => {
+        $(#[$d])*
+        #[$m]
+        fn v() {}
+    };
+}
 ";
-    assert_eq!(lines(text), [1, 5, 7, 8, 11]);
+    assert_eq!(lines(text), [1, 5, 7, 8, 11, 19]);
+}
+
+// CORE-1 (the plant C of the critic of R1): a rule that writes the `#` of an attribute from a
+// metavariable, `$h [doc = $t]` with `#` passed as a `tt`, is found: a metavariable or a
+// repetition followed by a bracket group, by a `!`, or by another metavariable, also in a
+// repetition or a block; and `$h [path = $p]` too. A metavariable followed by a path, a
+// parenthesis group, `!=` or a literal word is not, as in `acts!` and `act_of_panes!`.
+#[test]
+fn a_metavariable_that_writes_the_hash_of_an_attribute_is_found() {
+    let text = "\
+macro_rules! c { ($h:tt $t:literal) => { $h [doc = $t] pub fn c() {} } }
+macro_rules! d { ($h:tt $t:literal) => { $h ! [doc = $t] } }
+macro_rules! e { ($h:tt $g:tt) => { $h $g pub fn e() {} } }
+macro_rules! f { ($($h:tt)*) => { $($h)* [doc = \"x\"] pub fn f() {} } }
+macro_rules! g { ($h:tt $p:literal) => { mod m { $h [path = $p] mod g; } } }
+macro_rules! h { ($($h:tt),*) => { $($h)!* } }
+macro_rules! ok {
+    ($($pane:ident: $name:ident),*) => {
+        match x { $(Act::$pane(_) => Pane::$pane),* }
+        match y { $(Pane::$pane => $name::of(name).map(Act::$pane)),* }
+        const B: bool = $pane != 1;
+        match z { $($text => Some($name::$variant),)* _ => None }
+    };
+}
+";
+    assert_eq!(lines(text), [1, 2, 3, 4, 5]);
 }
 
 // CORE-1: a text that is no Rust tokens is found, at its first line.

@@ -7,10 +7,11 @@
 //! indented four columns or more past the least indented line of its doc block or past the mark of
 //! its block quote or list item. As rustdoc, a doc block joins the doc lines of an item across its
 //! attributes, plain comments and blank lines, but not from `//!` to `///`. And no rule of a macro
-//! writes an attribute that its call does not hold (`doc_macros`).
+//! writes an attribute that its call does not hold (`doc_macros`), and each `#` starts an attribute
+//! at once (`hashes`).
 
 use super::code_only::{self, Kind};
-use super::doc_macros;
+use super::{doc_macros, hashes};
 use crate::core_source;
 use std::collections::HashSet;
 use std::fs;
@@ -39,6 +40,7 @@ fn doc_test_forms(text: &str) -> Vec<(usize, &'static str)> {
         .chain(block_docs)
         .chain(doc_blocks(&docs, &code_lines(&code)).flat_map(|block| in_block(&block)))
         .chain(doc_macros::written_attributes(text))
+        .chain(hashes::loose_hashes(text))
         .collect();
     found.sort();
     found
@@ -328,7 +330,7 @@ fn base_and_the_core_have_no_doc_test() {
         .collect();
     assert!(
         found.is_empty(),
-        "the doc of base or the core holds a form that can hold a doc test: the forbid of the lints of clippy in lib.rs does not cover doc tests, and clippy does not lint them; write the doc with `///` or `//!`, tag each fence `text`, close it and keep it out of a block quote, indent no line four columns past the others, and let a macro write only the attributes of its call, bound as `#[$x:meta]` (CORE-1, ADR 0049): {found:#?}"
+        "the doc of base or the core holds a form that can hold a doc test: the forbid of the lints of clippy in lib.rs does not cover doc tests, and clippy does not lint them; write the doc with `///` or `//!`, tag each fence `text`, close it and keep it out of a block quote, indent no line four columns past the others, start each attribute with `#[` or `#![`, and let a macro write only the attributes of its call, bound as `#[$x:meta]` (CORE-1, ADR 0049): {found:#?}"
     );
 }
 
@@ -340,9 +342,10 @@ fn lines(text: &str) -> Vec<usize> {
         .collect()
 }
 
-// CORE-1 (form a): each doc attribute is found, also through `include_str!` or `cfg_attr` and over
-// lines (the plant C of the critic of round 5); `doc` in a string, a comment, a name or the
-// metavariable of a macro that passes attributes on is not.
+// CORE-1 (form a): each doc attribute is found, also through `include_str!` or `cfg_attr`, over
+// lines (the plant C of the critic of round 5), and with a space after its `#` (the plant D of the
+// critic of R1); `doc` in a string, a comment, a name or the metavariable of a macro that passes
+// attributes on is not.
 #[test]
 fn a_doc_attribute_is_found() {
     let text = "\
@@ -360,8 +363,10 @@ fn doc(doc: u8) {}
 #[derive(Debug)]
 struct D;
 macro_rules! m { ($(#[$doc:meta])* $n:ident) => { $(#[$doc])* struct $n; } }
+# [doc = \"x\"]
+# ! [doc = \"y\"]
 ";
-    assert_eq!(lines(text), [1, 2, 4, 5]);
+    assert_eq!(lines(text), [1, 2, 4, 5, 15, 16]);
 }
 
 // CORE-1 (form b): a block doc comment, `/**` or `/*!`, is found (the plant D of the critic of
