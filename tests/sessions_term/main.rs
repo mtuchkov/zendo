@@ -12,6 +12,7 @@ mod handoff;
 #[cfg(target_os = "linux")]
 mod links_terminal;
 mod panic_probe;
+mod perform_programs;
 mod process_groups;
 mod program_terminal;
 mod session_input;
