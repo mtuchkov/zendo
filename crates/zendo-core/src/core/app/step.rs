@@ -122,7 +122,13 @@ fn settle_tree(app: &mut App, cmds: &mut Commands) {
 }
 
 /// Each message to its owner, in one arm for each variant: the compiler refuses a message
-/// without a handler. An input marks its time before its actions run (RESP-1).
+/// without a handler, and the forbid refuses an arm that takes the rest (`_ =>`, `other =>`), so
+/// that a new message gets its own arm (issue #186, ADR 0050). An input marks its time before its
+/// actions run (RESP-1).
+#[forbid(
+    clippy::wildcard_enum_match_arm,
+    clippy::match_wildcard_for_single_variants
+)]
 fn on_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
     if matches!(
         msg,
