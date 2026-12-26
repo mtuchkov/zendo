@@ -9604,7 +9604,6 @@ digraph app {
   "core::codenav::lsp::sync::fn" -> "core::codenav::lsp::Want" [label="uses"];
   "core::codenav::lsp::sync::fn" -> "core::codenav::lsp::Server" [label="reads"];
   "core::codenav::lsp::sync::fn" -> "core::codenav::lsp::Server" [label="uses"];
-  "core::codenav::lsp::fn" -> "core::codenav::lsp::State" [label="uses"];
   "core::codenav::lsp::Run" -> "core::codenav::lsp::Key" [label="has"];
   "core::codenav::lsp::Wanted" -> "core::codenav::lsp::Run" [label="has"];
   "core::codenav::lsp::Wanted" -> "core::shared::lsp::client::Limits" [label="has"];
@@ -9660,8 +9659,6 @@ digraph app {
   "core::codenav::CodeNav" -> "core::codenav::lsp::msgs::Other" [label="uses"];
   "core::codenav::CodeNav" -> "core::codenav::lsp::msgs::Out" [label="uses"];
   "core::codenav::CodeNav" -> "core::codenav::lsp::shows::View" [label="reads"];
-  "core::codenav::CodeNav" -> "core::codenav::lsp::Key" [label="uses"];
-  "core::codenav::CodeNav" -> "core::codenav::lsp::State" [label="uses"];
   "core::codenav::CodeNav" -> "core::codenav::lsp::Want" [label="uses"];
   "core::codenav::CodeNav" -> "core::codenav::lsp::Lsp" [label="has"];
   "core::codenav::CodeNav" -> "core::codenav::lsp::Lsp" [label="reads"];

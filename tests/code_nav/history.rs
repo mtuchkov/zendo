@@ -11,7 +11,6 @@ use std::time::{Duration, Instant};
 use zendo::core::app;
 use zendo::core::app::Focus;
 use zendo::core::app::query;
-use zendo::core::codenav::State;
 use zendo::core::docs;
 use zendo::keys::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::runtime::Driver as App;
@@ -41,7 +40,7 @@ async fn ready_with_notes(p: &Mock) -> App {
     };
     let mut a = App::new(cfg).unwrap();
     until(&mut a, "the server is ready", |a| {
-        rust(a, &query::cfg(a).root) == State::Ready
+        rust(a, &query::cfg(a).root)
     })
     .await;
     a

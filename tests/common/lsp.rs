@@ -10,7 +10,6 @@ use std::os::unix::fs as unix_fs;
 use zendo::core::app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, cursor_map};
-use zendo::core::codenav::State;
 use zendo_test_support::test_folder;
 
 /// The folder of a test: the repository `repo` with `Cargo.toml` and `src/main.rs`, and the mock
@@ -109,13 +108,16 @@ pub fn location(root: &Path, file: &str, line: u32, character: u32) -> Value {
     json!({"uri": uri(&root.join(file)), "range": {"start": {"line": line, "character": character}, "end": {"line": line, "character": character + 1}}})
 }
 
-/// The state of the server of `language` in `checkout`.
-pub fn server(a: &App, checkout: &Path, language: &str) -> State {
-    query::codenav(a).state(checkout, language).clone()
+/// A server serves the file `file` of `checkout`: it took its first event, so the file and the
+/// requests about it go to the server (LSP-3, LSP-17). The root reads the same fact before a click
+/// asks the server; the screen shows nothing of a server that is ready (NAV-4).
+pub fn serves(a: &App, checkout: &Path, file: &str) -> bool {
+    query::codenav(a).serves(&checkout.join(file))
 }
 
-pub fn rust(a: &App, checkout: &Path) -> State {
-    server(a, checkout, "rust")
+/// The server of rust serves `src/main.rs` of `checkout`.
+pub fn rust(a: &App, checkout: &Path) -> bool {
+    serves(a, checkout, "src/main.rs")
 }
 
 /// The row of tabs of a frame at `at`, 120 by 30.
@@ -199,7 +201,7 @@ pub async fn ready(p: &Mock, extra: &str) -> App {
     );
     let mut a = App::new(p.config_with(&lsp)).unwrap();
     until(&mut a, "the server is ready", |a| {
-        rust(a, &query::cfg(a).root) == State::Ready
+        rust(a, &query::cfg(a).root)
     })
     .await;
     a.open_file(p.root.join("src/main.rs"));

@@ -14,6 +14,12 @@ pub fn t0() -> Instant {
     *T0.get_or_init(|| times::now().instant)
 }
 
+/// The state of the server of `key` in the model, `Off` while it never started.
+pub fn state<'a>(l: &'a Lsp, key: &Key) -> &'a State {
+    static OFF: State = State::Off;
+    l.servers.get(key).map_or(&OFF, |s| &s.state)
+}
+
 /// `t0` and `secs` seconds.
 pub fn at(secs: u64) -> Instant {
     t0() + Duration::from_secs(secs)
@@ -177,7 +183,7 @@ fn the_name_of_a_server_is_its_program() {
 
 #[test]
 fn a_server_that_never_started_is_off() {
-    assert_eq!(lsp().state(&key(0, "rust")), &State::Off);
+    assert_eq!(state(&lsp(), &key(0, "rust")), &State::Off);
     assert_eq!(
         (Want::of(Kind::Hover), Want::of(Kind::References)),
         (Want::Hover, Want::Places)

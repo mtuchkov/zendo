@@ -5,7 +5,7 @@
 //! script in `[lsp.rust]`.
 use crate::common;
 use common::lsp::{
-    Mock, checkout_files, ctrl_click, current, location, read_cursor, rust, server, tab_row, uri,
+    Mock, checkout_files, ctrl_click, current, location, read_cursor, rust, serves, tab_row, uri,
 };
 use common::waits::{over, wait_for_async, within_three_runs_async};
 use common::{draw, key, typ, until};
@@ -15,8 +15,8 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, jumps, lsp as app_lsp, note_tabs, overlays, wake};
-use zendo::core::codenav::State;
 use zendo::core::shared::lsp::client::LIMITS;
+use zendo::core::shared::lsp::shows::Shows;
 use zendo::core::{app, codenav};
 use zendo::keys::KeyCode;
 use zendo::procs;
@@ -42,7 +42,7 @@ async fn the_server_starts_with_zendo_and_gets_the_text_of_the_note_pane() {
         .await;
     assert_eq!(init["params"]["rootUri"], uri(&p.root));
     until(&mut a, "the server is ready", |a| {
-        rust(a, &query::cfg(a).root) == State::Ready
+        rust(a, &query::cfg(a).root)
     })
     .await;
     let main = p.root.join("src/main.rs");
@@ -141,7 +141,7 @@ async fn a_new_language_comes_from_the_config() {
     );
     let mut a = App::new(p.config_with(&toy)).unwrap();
     until(&mut a, "the toy server is ready", |a| {
-        server(a, &query::cfg(a).root, "toy") == State::Ready
+        serves(a, &query::cfg(a).root, "a.toy")
     })
     .await;
     a.open_file(p.root.join("a.toy"));
@@ -157,9 +157,12 @@ async fn a_new_language_comes_from_the_config() {
         (0, 4),
         "the cursor is on the name that the server gave"
     );
-    assert_eq!(
-        rust(&a, &p.root),
-        State::Off,
+    // The runtime runs only the servers that the subscriptions of the model name (SUB-1).
+    let rust_runs = app_lsp::subs(&a).any(
+        |s| matches!(s, app::Sub::Code(codenav::Sub::Server(w)) if w.run.key.language == "rust"),
+    );
+    assert!(
+        !rust_runs,
         "rust is off: the repository has no choice of it"
     );
 }
@@ -176,7 +179,7 @@ async fn a_failed_server_turns_off_only_navigation() {
     )))
     .unwrap();
     until(&mut a, "the failure of the server", |a| {
-        matches!(rust(a, &query::cfg(a).root), State::Failed { .. })
+        matches!(app_lsp::shows(a), Some(Shows::Waits { .. }))
     })
     .await;
     // The message and the end of its time: a new flash of the same words ends later.
@@ -255,7 +258,7 @@ async fn a_server_that_fails_starts_again_at_once_then_after_a_minute() {
     let p = Mock::new("fails", json!({"exit_at_start": 3}));
     let mut a = p.app();
     a.open_file(p.root.join("src/main.rs"));
-    let waits = |a: &App| matches!(rust(a, &query::cfg(a).root), State::Failed { next, .. } if next > query::now(a).instant);
+    let waits = |a: &App| matches!(app_lsp::shows(a), Some(Shows::Waits { next, .. }) if next > query::now(a).instant);
     until(&mut a, "the wait of the server for its next start", waits).await;
     assert_eq!(p.starts(), 2, "the first new start is at once");
     let flash = query::status(&a).view().said.unwrap_or_default();
@@ -265,7 +268,7 @@ async fn a_server_that_fails_starts_again_at_once_then_after_a_minute() {
     );
     // VIEW-11: the model wakes at each second that the tab row shows, then at the new start; the
     // frames draw with the time of the model.
-    let State::Failed { next: second, .. } = rust(&a, &query::cfg(&a).root) else {
+    let Some(Shows::Waits { next: second, .. }) = app_lsp::shows(&a) else {
         panic!()
     };
     let timer = |a: &App| {
@@ -310,7 +313,7 @@ async fn a_server_that_fails_starts_again_at_once_then_after_a_minute() {
     until(
         &mut a,
         "the next failure of the server, a minute later",
-        |a| matches!(rust(a, &query::cfg(a).root), State::Failed { next, .. } if next > second),
+        |a| matches!(app_lsp::shows(a), Some(Shows::Waits { next, .. }) if next > second),
     )
     .await;
     assert_eq!(p.starts(), 3, "it started again a minute later");
