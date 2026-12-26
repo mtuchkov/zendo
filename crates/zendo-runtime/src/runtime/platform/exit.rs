@@ -9,10 +9,9 @@ use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::Executor;
 use super::exit_words::{given_up, moves_of, way_out_words};
+use crate::core::app;
 use crate::core::app::leaving_group;
 use crate::core::app::{App, Msg, query, step};
-use crate::core::screen::status;
-use crate::core::{app, docs};
 use crate::runtime::perform::keys;
 use crate::runtime::platform::clock;
 use std::path::PathBuf;
@@ -161,11 +160,7 @@ fn told(
     // The words go to the status bar as a message, in a full step of the core: with a quit asked
     // earlier the step asks for what follows the state too, and these commands have no executor
     // to go to: it ends.
-    let _late = step::update(
-        app,
-        Msg::Status(status::Msg::Say(why.clone())),
-        clock::now(),
-    );
+    let _late = step::update(app, Msg::say(why.clone()), clock::now());
     // The telemetry ended in `finish`: this draw has no measurement by design. On the quit the
     // writer of the frames ended before, so the draw stops before its view (S81-19).
     draw(app, executor);
@@ -250,13 +245,13 @@ fn late_writes(
     end: std_time::Instant,
 ) -> Vec<PathBuf> {
     use crate::core::app::{Cmd, FileOp, SafeCmd};
+    // A write of a document is what the router tells the writer (`keys::write_of`).
     let of_files = |cmd: &Cmd| {
-        matches!(
-            cmd,
-            Cmd::Docs(docs::Cmd::Writes(_))
-                | Cmd::Safe(SafeCmd::NoteFollowed { .. })
-                | Cmd::File(FileOp::Move { .. })
-        )
+        keys::write_of(cmd).is_some()
+            || matches!(
+                cmd,
+                Cmd::Safe(SafeCmd::NoteFollowed { .. }) | Cmd::File(FileOp::Move { .. })
+            )
     };
     // Each round does what the answers of the round before released; a chain has a round for each
     // of its moves and one for the saves.
