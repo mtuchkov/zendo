@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 /// `ctrl-r`, or the review key of the keymap: the first press waits for the second; the
 /// second asks for the review.
-pub fn review_key(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn review_key(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(app, cmds, agent::Msg::review_key());
 }
 
@@ -46,7 +46,7 @@ pub fn review_of<'a>(app: &'a App, rel: &str) -> Option<&'a Review> {
 }
 
 /// The user opened another file: the review goes.
-pub fn drop_old_review(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn drop_old_review(app: &mut App, cmds: &mut Commands) {
     let here = app
         .docs
         .library_view()

@@ -20,7 +20,7 @@ use crate::text::note_names;
 
 /// Read the documents again: also after the agent may have written a note. The file of the
 /// last save is no change: the editor keeps the empty lines at the end and the cursor (NOTE-3).
-pub fn reload(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn reload(app: &mut App, cmds: &mut Commands) {
     app_library::reload(app, cmds);
 }
 
@@ -53,7 +53,7 @@ pub(in crate::core) fn when_open(app: &mut App, cmds: &mut Commands, place: Plac
     files_open::place_when_open(app, cmds);
 }
 
-pub fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
+pub(in crate::core) fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
     if !new && write_large::start(app, cmds) {
         return;
     } // edits over windows (DOC-32)
@@ -96,7 +96,7 @@ pub fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
 
 /// Save the editor. The runtime does not write over a change of the file from outside: it
 /// answers with that change, and the docs group merges it (UNDO-6, WRITE-10).
-pub fn save(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn save(app: &mut App, cmds: &mut Commands) {
     write_note(app, cmds);
 }
 
@@ -188,7 +188,7 @@ pub(in crate::core) fn finish_writing(app: &mut App, cmds: &mut Commands) {
     files_apply::docs_msg(app, cmds, docs::Msg::editor_finish());
 }
 
-pub fn finish_write(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn finish_write(app: &mut App, cmds: &mut Commands) {
     save(app, cmds);
     work::ask_for_meta(app, cmds);
     files_apply::docs_msg(app, cmds, docs::Msg::editor_mode(Mode::Read));
@@ -254,7 +254,7 @@ pub(in crate::core) fn leave_write(app: &mut App, cmds: &mut Commands) {
 }
 
 /// Open any file of the repo, in the version of the active agent session (FILES-42).
-pub fn open_file(app: &mut App, cmds: &mut Commands, path: PathBuf) {
+pub(in crate::core) fn open_file(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     steps::drop_step_read(app, cmds);
     // The editor in front ends its write mode, after a save (`leave_write`).
     files_apply::docs_msg(app, cmds, docs::Msg::editor_leave());

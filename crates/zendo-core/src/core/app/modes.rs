@@ -7,7 +7,7 @@ use crate::keys::ThemeAct;
 
 /// The tree pane opens with the saved view, a new scan and the open document, and takes the focus;
 /// or it closes.
-pub fn toggle_tree(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn toggle_tree(app: &mut App, cmds: &mut Commands) {
     app.state.tree = !app.state.tree;
     cmd::save_state(app, cmds);
     if app.state.tree {
@@ -22,7 +22,7 @@ pub fn toggle_tree(app: &mut App, cmds: &mut Commands) {
 }
 
 /// `o`: the tree in the Notes view, with the focus in it (FILES-76).
-pub fn open_notes(app: &mut App, cmds: &mut Commands) {
+pub(in crate::core) fn open_notes(app: &mut App, cmds: &mut Commands) {
     if !app.state.tree {
         toggle_tree(app, cmds);
     }
