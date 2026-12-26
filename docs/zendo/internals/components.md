@@ -7,7 +7,7 @@ parent: "internals.md"
 prev: "layout-and-mouse.md"
 next: "active-panel-and-overlays.md"
 level: "the division of the model into components, their isolation, and the messages between them through the parent"
-note: "From the chapter Components of the zendo book, the target architecture (User, 2026-11-20). COMP-9 and COMP-10 come from the decision of the user of 2026-11-21 on the nesting of the components of the tea demo."
+note: "From the chapter Components of the zendo book, the target architecture (User, 2026-11-20). COMP-9 and COMP-10 come from the decision of the user of 2026-11-21 on the nesting of the components of the tea demo. Part 12a of step R1 of the plan of real boundaries (#177, 2026-12-26) moved the acceptance test of COMP-2 to `tea_rules` as a strict check (ADR 0050); the requirements did not change."
 ---
 
 # Components
@@ -70,7 +70,7 @@ to take related children off a parent with too many (User, 2026-11-21).
 - Then the `update` of the tree returns the delete command, the question closes, and the file
   stays in the tree until the runtime confirms that it does not exist (User, 2026-12-01).
 
-**`a_component_names_no_neighbor`** (unit test, `crates/zendo-checks/tests/governance/core_source.rs`; verifies COMP-2)
+**`a_component_names_no_neighbor`** (unit test, `crates/zendo-checks/tests/governance/tea_rules/neighbors.rs`; verifies COMP-2)
 
 - Given the source code of the core.
 - When the test looks in the files of each component for a type of a sibling component.
