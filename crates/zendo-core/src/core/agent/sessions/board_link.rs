@@ -10,7 +10,7 @@ use crate::core::shared::board;
 use crate::core::shared::board::BOARD_REQUEST;
 pub use crate::core::shared::board::BoardOut as Out;
 pub use crate::core::shared::board::{BoardAsk, BoardWatch, Cmd};
-use crate::core::shared::board::{BoardNews, Event, FUSE, How, SessionInfo, State};
+use crate::core::shared::board::{BoardNews, BoardView, Event, FUSE, How, SessionInfo, State};
 pub use msg::{Msg, Session};
 use std::collections::{HashMap, HashSet};
 use std::mem;
@@ -92,9 +92,10 @@ impl BoardLink {
         })
     }
 
-    /// The fuse holds deliveries to session `n` (BOARD-37).
-    pub fn holds(&self, n: usize) -> bool {
-        self.held.contains(&n)
+    /// What the screen draws of the board: the sessions whose deliveries the fuse holds (VIEW-1,
+    /// BOARD-37).
+    pub fn view(&self) -> BoardView<'_> {
+        BoardView { held: &self.held }
     }
 
     /// The board in the folder `dir`, for the repository with the name `repo` on the board

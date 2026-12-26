@@ -2073,6 +2073,7 @@ digraph app {
   subgraph "cluster_core::shared::agent::tab" {
     label="core::shared::agent::tab";
     "core::shared::agent::tab::fn" [label="fn", shape=note];
+    "core::shared::agent::tab::SidesView" [label="SidesView"];
     "core::shared::agent::tab::Tab" [label="Tab"];
   }
   subgraph "cluster_core::shared::agent::tool" {
@@ -2128,6 +2129,7 @@ digraph app {
   }
   subgraph "cluster_core::shared::board" {
     label="core::shared::board";
+    "core::shared::board::BoardView" [label="BoardView"];
     "core::shared::board::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::shared::board::cmd" {
@@ -6466,6 +6468,7 @@ digraph app {
   "core::agent::sessions::board_link::BoardLink" -> "core::shared::board::state::State" [label="uses"];
   "core::agent::sessions::board_link::BoardLink" -> "core::shared::board::state_posts::End" [label="uses"];
   "core::agent::sessions::board_link::BoardLink" -> "core::shared::board::watch::BoardWatch" [label="uses"];
+  "core::agent::sessions::board_link::BoardLink" -> "core::shared::board::BoardView" [label="uses"];
   "core::agent::sessions::board_link::BoardLink" -> "core::shared::board::fn" [label="uses"];
   "core::agent::sessions::board_link::BoardLink" -> "core::shared::fn" [label="uses"];
   "core::agent::sessions::names::fn" -> "core::agent::sessions::names::Asked" [label="uses"];
@@ -6506,6 +6509,7 @@ digraph app {
   "core::agent::sessions::side_chats::SideChats" -> "core::shared::agent::keys::fn" [label="uses"];
   "core::agent::sessions::side_chats::SideChats" -> "core::shared::agent::side_out::SideOut" [label="uses"];
   "core::agent::sessions::side_chats::SideChats" -> "core::shared::agent::tab::fn" [label="uses"];
+  "core::agent::sessions::side_chats::SideChats" -> "core::shared::agent::tab::SidesView" [label="uses"];
   "core::agent::sessions::side_chats::SideChats" -> "core::shared::agent::tab::Tab" [label="uses"];
   "core::agent::sessions::side_chats::SideChats" -> "core::shared::fn" [label="uses"];
   "core::agent::sessions::side_chats::SideChats" -> "core::shared::Outgoing" [label="reads"];
@@ -6585,10 +6589,12 @@ digraph app {
   "core::agent::sessions::Sessions" -> "core::shared::agent::questions::Pick" [label="uses"];
   "core::agent::sessions::Sessions" -> "core::shared::agent::side_out::SideOut" [label="uses"];
   "core::agent::sessions::Sessions" -> "core::shared::agent::tab::fn" [label="uses"];
+  "core::agent::sessions::Sessions" -> "core::shared::agent::tab::SidesView" [label="reads"];
   "core::agent::sessions::Sessions" -> "core::shared::agent::tab::Tab" [label="uses"];
   "core::agent::sessions::Sessions" -> "core::shared::board::out::BoardOut" [label="uses"];
   "core::agent::sessions::Sessions" -> "core::shared::board::session_info::SessionInfo" [label="uses"];
   "core::agent::sessions::Sessions" -> "core::shared::board::watch::BoardWatch" [label="uses"];
+  "core::agent::sessions::Sessions" -> "core::shared::board::BoardView" [label="reads"];
   "core::agent::sessions::Sessions" -> "core::shared::board::fn" [label="uses"];
   "core::agent::sessions::Sessions" -> "core::shared::session::State" [label="uses"];
   "core::agent::sessions::Sessions" -> "core::shared::fn" [label="uses"];
@@ -11468,6 +11474,7 @@ digraph app {
   "core::shared::agent::review::JobsView" -> "core::shared::agent::review::ReviewsView" [label="has"];
   "core::shared::agent::side_out::SideOut" -> "core::shared::agent::forks::ForkCmd" [label="has"];
   "core::shared::agent::side_out::SideOut" -> "core::shared::Outgoing" [label="has"];
+  "core::shared::agent::tab::SidesView" -> "core::shared::agent::tab::Tab" [label="has"];
   "core::shared::agent::work_out::JobsOut" -> "core::shared::recap_input::RecapInput" [label="has"];
   "core::shared::agent::work_out::JobsOut" -> "core::shared::title_job::TitleJob" [label="has"];
   "core::shared::agent::work_out::TitlesOut" -> "core::shared::title_job::TitleJob" [label="has"];

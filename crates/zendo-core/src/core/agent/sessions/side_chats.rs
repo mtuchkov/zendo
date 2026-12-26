@@ -4,7 +4,7 @@
 //! stays. The parent asks the agent for the forks, and keeps the threads and the chat inputs: a tab
 //! names the slot of its own chat input (ASIDE-12). The side chats ask the runtime about the
 //! checkouts of the forks, and decide what the answer about an edit of a fork does (`forks`).
-use crate::core::shared::agent::{Tab, fork_id, is_side};
+use crate::core::shared::agent::{SidesView, Tab, fork_id, is_side};
 use crate::core::shared::{Outgoing, SESSIONS};
 use crate::text::session_ids as ids;
 use std::mem;
@@ -278,9 +278,13 @@ impl SideChats {
         &self.of[s.min(SESSIONS - 1)]
     }
 
-    /// The tabs of agent session `s` as facts (ASIDE-9).
-    pub fn tabs(&self, s: usize) -> Vec<Tab> {
-        self.of(s).iter().map(Side::tab).collect()
+    /// What the tab row draws of agent session `s`: its tabs as facts, and the key of the tab
+    /// that shows (VIEW-1, ASIDE-9).
+    pub fn view(&self, s: usize) -> SidesView<'_> {
+        SidesView {
+            tabs: self.of(s).iter().map(Side::tab).collect(),
+            shown: self.shown(s),
+        }
     }
 
     /// The tab `key` as a fact, if it is open.
