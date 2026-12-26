@@ -7,15 +7,18 @@
 //! `tt`, is an attribute that neither the rule nor the call holds (`hashes` finds a `#` of the
 //! call that starts no attribute).
 
-use super::macro_tokens::{
-    bracket, carrying, each_rule, fragments, is_bang, is_macro_rules, unraw,
-};
+use super::macro_tokens::{Repetition, bracket, carrying, each_rule, fragments, is_bang};
+use super::macro_tokens::{is_macro_rules, nested_rules, repetition, unraw};
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
 /// The form of an attribute of a rule with a metavariable in it.
 const IN_ATTRIBUTE: &str = "a metavariable in an attribute of a macro";
 /// The form of a metavariable that can write the `#` of an attribute.
-const HASH: &str = "a `tt` metavariable followed by a bracket, a `!` or a `tt` in a macro";
+const HASH: &str = "a `tt` followed by a bracket, a `!`, a `tt` or a repetition in a macro";
+/// The form of a repetition that can join a `tt` of one round to the start of the next.
+const WRAP: &str = "a repetition with no separator that ends with a `tt` in a macro";
+/// The form of a macro that a rule defines.
+const NESTED: &str = "a `macro_rules!` inside a rule";
 
 /// The lines, from 1, of the forms of `text` by which a macro writes an attribute that the call
 /// does not hold: an attribute of a rule with a metavariable in it, other than `#[$x]` of a
@@ -53,6 +56,7 @@ fn rules(body: TokenStream, found: &mut Vec<(usize, &'static str)>) {
         let mut bound = Vec::new();
         bound_as_attributes(matcher.clone(), &mut bound);
         unbound_attributes(transcriber.clone(), &bound, found);
+        nested_rules(transcriber.clone(), &mut |line| found.push((line, NESTED)));
         hash_writers(transcriber, &fragments(matcher), found);
     });
 }
@@ -120,9 +124,11 @@ fn unbound_attributes(
 }
 
 /// The lines of the metavariables of `transcriber`, also in a repetition or a block, that can
-/// write the `#` of an attribute: each `tt` of `bound`, or repetition of one, followed by a bracket
-/// group, by a `!` that is no `!=`, or by another `tt`. A `#` stands only before `[` or `![`, and
-/// only a `tt` carries a `#` or the bracket after it: rustc refuses an `expr` or a `stmt` there.
+/// write the `#` of an attribute: each `tt` of `bound` (or name that it does not bind), or
+/// repetition of one, followed by a bracket group, by a `!` that is no `!=`, by another `tt` or by
+/// a repetition; and each repetition with no separator that ends with a `tt` and so joins it to
+/// the start of its next round. A `#` stands only before `[` or `![`, and only a `tt` carries a
+/// `#`: rustc refuses an `expr` or a `stmt` after it.
 fn hash_writers(
     transcriber: TokenStream,
     bound: &[(String, String)],
@@ -131,15 +137,30 @@ fn hash_writers(
     let list: Vec<TokenTree> = transcriber.into_iter().collect();
     let tt = |at: usize| carrying(&list, at, bound, &["tt"]);
     for (at, tree) in list.iter().enumerate() {
+        let line = tree.span().start().line;
         if let Some(end) = tt(at)
-            && (is_bang(&list, end) || tt(end).is_some() || bracket(&list, end))
+            && (is_bang(&list, end)
+                || tt(end).is_some()
+                || bracket(&list, end)
+                || repetition(&list, end).is_some())
         {
-            found.push((tree.span().start().line, HASH));
+            found.push((line, HASH));
+        }
+        if repetition(&list, at).is_some_and(|rep| wraps(&rep, bound)) {
+            found.push((line, WRAP));
         }
         if let TokenTree::Group(group) = tree {
             hash_writers(group.stream(), bound, found);
         }
     }
+}
+
+/// Whether the repetition `rep` joins a `tt` at its end to the start of its next round: it has no
+/// separator, can repeat, and ends with a `tt` of `bound` or a repetition of one.
+fn wraps(rep: &Repetition, bound: &[(String, String)]) -> bool {
+    let len = rep.tokens.len();
+    let ends_with_tt = (0..len).any(|at| carrying(&rep.tokens, at, bound, &["tt"]) == Some(len));
+    rep.separator.is_none() && rep.op != '?' && ends_with_tt
 }
 
 /// Whether `tokens` hold a `$`, also in a group.
@@ -197,14 +218,15 @@ macro_rules! v {
     assert_eq!(lines(text), [1, 5, 7, 8, 11, 19]);
 }
 
-// CORE-1 (the plant C of the critic of R1): a rule that writes the `#` of an attribute from a
-// metavariable, `$h [doc = $t]` with `#` passed as a `tt`, is found: a `tt` metavariable, or a
-// repetition of one, followed by a bracket group, by a `!`, or by another `tt` metavariable, also
-// in a repetition or a block; and `$h [path = $p]` too. Only a `tt` carries a `#`, and only a `tt`
-// carries the bracket after it (rustc refuses an `expr` or a `stmt` there), so an index `$a[0]`,
-// an operator `$a $o $b`, a callback `$cb!(1)`, `$h:ident` before a `tt`, a metavariable followed
-// by a path, a parenthesis group, `!=` or a literal word are not (the N3 forms of the critic of the
-// fixes), nor what `acts!` and `act_of_panes!` do.
+// CORE-1 (the plant C of the critic of R1, P1 and P5 of the second critic of the fixes): a rule
+// that can write the `#` of an attribute from a metavariable is found, by its structure: a `tt`
+// (or a metavariable that the matcher does not bind, or a repetition of one) followed by a bracket
+// group, a `!`, another `tt` or a repetition (`$h [doc = $t]`, `$h $([doc = $t])*`, `$h [path =
+// $p]`); a repetition with no separator that ends with a `tt`, which joins it to the start of its
+// next round (`$($t)*`, `$($x $h)*`); and a `macro_rules!` inside a rule. Only a `tt` carries a
+// `#` (rustc refuses an `expr` or a `stmt` after it), so an index `$a[0]`, an operator `$a $o $b`,
+// a callback `$cb!(1)`, `$h:ident` before a `tt`, `struct $n $f`, `$($t),*`, and what `acts!` and
+// `act_of_panes!` do are not.
 #[test]
 fn a_metavariable_that_writes_the_hash_of_an_attribute_is_found() {
     let text = "\
@@ -228,8 +250,17 @@ macro_rules! cb { ($cb:ident) => { $cb!(1) } }
 macro_rules! i { ($h:ident $g:tt) => { $h $g } }
 macro_rules! j { ($h:tt $($g:tt)*) => { $h $($g)* } }
 macro_rules! k { ($($h:tt)* ; $e:expr) => { $($h)* $e } }
+macro_rules! p1 { ($h:tt $x:tt $($t:literal)*) => { $h $([doc = $t])* pub fn f() {} } }
+macro_rules! w { ($($t:tt $s:tt)*) => { $($t)* } }
+macro_rules! w2 { ($($t:tt),*) => { $($t),* } }
+macro_rules! o5 { ($n:ident) => { macro_rules! $n { ($h:tt $t:literal) => { $h [doc = $t] } } } }
+macro_rules! st { ($n:ident $f:tt) => { pub struct $n $f } }
+macro_rules! w3 { ($($x:tt $h:tt)*) => { $($x $h)* } }
 ";
-    assert_eq!(lines(text), [1, 2, 3, 4, 5, 19]);
+    assert_eq!(
+        lines(text),
+        [1, 2, 3, 4, 4, 5, 19, 19, 20, 21, 22, 24, 24, 26, 26]
+    );
 }
 
 // CORE-1: a text that is no Rust tokens is found, at its first line.
