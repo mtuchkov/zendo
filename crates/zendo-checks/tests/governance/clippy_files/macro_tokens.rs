@@ -1,0 +1,131 @@
+//! The tokens of the rules of `macro_rules!` that the checks of base and of the core read
+//! (CORE-1, ADR 0049): the rules of a body, the fragment that a matcher binds to each
+//! metavariable, where a metavariable or a repetition ends, and a word without its raw prefix.
+
+use proc_macro2::{Delimiter, Ident, Spacing, TokenStream, TokenTree};
+
+/// The name of `ident` without its raw prefix: `r#include` is the word `include`.
+pub(super) fn unraw(ident: &Ident) -> String {
+    let name = ident.to_string();
+    name.strip_prefix("r#")
+        .map_or_else(|| name.clone(), str::to_string)
+}
+
+/// Whether `head` is `macro_rules ! <name>`.
+pub(super) fn is_macro_rules(head: &[TokenTree]) -> bool {
+    matches!(head, [TokenTree::Ident(word), TokenTree::Punct(bang), TokenTree::Ident(_)]
+        if unraw(word) == "macro_rules" && bang.as_char() == '!')
+}
+
+/// Each rule `(matcher) => {transcriber}` of the body of a `macro_rules!`.
+pub(super) fn each_rule(body: TokenStream, mut each: impl FnMut(TokenStream, TokenStream)) {
+    let list: Vec<TokenTree> = body.into_iter().collect();
+    for rule in list.windows(4) {
+        if let [
+            TokenTree::Group(matcher),
+            TokenTree::Punct(eq),
+            TokenTree::Punct(gt),
+            TokenTree::Group(transcriber),
+        ] = rule
+            && eq.as_char() == '='
+            && gt.as_char() == '>'
+        {
+            each(matcher.stream(), transcriber.stream());
+        }
+    }
+}
+
+/// The metavariables that `matcher` binds, each with its fragment (`tt`, `expr`, `ident`, …),
+/// also in a repetition.
+pub(super) fn fragments(matcher: TokenStream) -> Vec<(String, String)> {
+    let list: Vec<TokenTree> = matcher.into_iter().collect();
+    let bound = list.windows(4).filter_map(|four| match four {
+        [
+            TokenTree::Punct(dollar),
+            TokenTree::Ident(name),
+            TokenTree::Punct(colon),
+            TokenTree::Ident(kind),
+        ] if dollar.as_char() == '$' && colon.as_char() == ':' => Some((unraw(name), unraw(kind))),
+        _ => None,
+    });
+    let inner = list.iter().filter_map(|tree| match tree {
+        TokenTree::Group(group) => Some(fragments(group.stream())),
+        _ => None,
+    });
+    bound.chain(inner.flatten()).collect()
+}
+
+/// The names of the metavariables of `tokens`, also in a group.
+fn names(tokens: TokenStream) -> Vec<String> {
+    let list: Vec<TokenTree> = tokens.into_iter().collect();
+    let here = list.windows(2).filter_map(|two| match two {
+        [TokenTree::Punct(dollar), TokenTree::Ident(name)] if dollar.as_char() == '$' => {
+            Some(unraw(name))
+        }
+        _ => None,
+    });
+    let inner = list.iter().filter_map(|tree| match tree {
+        TokenTree::Group(group) => Some(names(group.stream())),
+        _ => None,
+    });
+    here.chain(inner.flatten()).collect()
+}
+
+/// The place after the metavariable that starts at `at` of `list` when it can write a fragment of
+/// `kinds`: `$x` that `bound` binds as one of them, or a repetition that holds one.
+pub(super) fn carrying(
+    list: &[TokenTree],
+    at: usize,
+    bound: &[(String, String)],
+    kinds: &[&str],
+) -> Option<usize> {
+    let end = metavariable_end(list, at)?;
+    let of_kind = |name: String| {
+        bound
+            .iter()
+            .any(|(n, kind)| *n == name && kinds.contains(&kind.as_str()))
+    };
+    let carries = match &list[at + 1] {
+        TokenTree::Ident(name) => of_kind(unraw(name)),
+        TokenTree::Group(group) => names(group.stream()).into_iter().any(of_kind),
+        _ => false,
+    };
+    carries.then_some(end)
+}
+
+/// The place after the metavariable that starts at `at` of `list`: `$x`, or a repetition
+/// `$( … )` with its separator, if it has one, and its `*`, `+` or `?`.
+pub(super) fn metavariable_end(list: &[TokenTree], at: usize) -> Option<usize> {
+    let is = |at: usize, marks: &[char]| punct_of(list.get(at), marks);
+    if !is(at, &['$']) {
+        return None;
+    }
+    match list.get(at + 1)? {
+        TokenTree::Ident(_) => Some(at + 2),
+        TokenTree::Group(group) if group.delimiter() == Delimiter::Parenthesis => {
+            let ops = ['*', '+', '?'];
+            (2..=3)
+                .map(|n| at + n)
+                .find(|&end| is(end, &ops))
+                .map(|end| end + 1)
+        }
+        _ => None,
+    }
+}
+
+/// Whether `tree` is a punctuation of `marks`.
+fn punct_of(tree: Option<&TokenTree>, marks: &[char]) -> bool {
+    matches!(tree, Some(TokenTree::Punct(p)) if marks.contains(&p.as_char()))
+}
+
+/// Whether the token at `at` of `list` is a `!` that is not the start of `!=`.
+pub(super) fn is_bang(list: &[TokenTree], at: usize) -> bool {
+    let next_is_eq = matches!(list.get(at + 1), Some(TokenTree::Punct(p)) if p.as_char() == '=');
+    matches!(list.get(at), Some(TokenTree::Punct(bang))
+        if bang.as_char() == '!' && !(bang.spacing() == Spacing::Joint && next_is_eq))
+}
+
+/// Whether the token at `at` of `list` is a bracket group.
+pub(super) fn bracket(list: &[TokenTree], at: usize) -> bool {
+    matches!(list.get(at), Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Bracket)
+}
