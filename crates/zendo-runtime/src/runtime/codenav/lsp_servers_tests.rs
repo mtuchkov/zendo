@@ -4,7 +4,7 @@ use crate::core::codenav::Key;
 use crate::core::shared::lsp;
 use crate::core::shared::lsp::Language;
 use crate::core::shared::lsp::client;
-use crate::runtime::platform::sink::Sink;
+use crate::runtime::sink::Sink;
 use std::fs as std_fs;
 use std::os::unix::fs as unix_fs;
 use zendo_test_support::test_folder;

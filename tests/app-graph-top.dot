@@ -246,6 +246,7 @@ digraph app_top {
   "core/shared" -> "text" [label="61"];
   "core/side_chats" -> "core/shared" [label="17"];
   "core/side_chats" -> "text" [label="3"];
+  "core/status" -> "core/shared" [label="2"];
   "core/storage" -> "core/conflicts" [label="5"];
   "core/storage" -> "core/logs" [label="4"];
   "core/storage" -> "core/shared" [label="27"];
@@ -262,6 +263,7 @@ digraph app_top {
   "core/tree" -> "core/shared" [label="17"];
   "core/tree" -> "keys" [label="3"];
   "core/tree" -> "text" [label="3"];
+  "core/watch_limit" -> "core/shared" [label="2"];
   "core/whose" -> "core/shared" [label="10"];
   "core/work" -> "core/shared" [label="20"];
   "core/work" -> "text" [label="6"];
@@ -312,12 +314,11 @@ digraph app_top {
   "runtime" -> "core/pointer" [label="4"];
   "runtime" -> "core/rekey" [label="8"];
   "runtime" -> "core/root" [label="111"];
-  "runtime" -> "core/shared" [label="214"];
-  "runtime" -> "core/status" [label="6"];
+  "runtime" -> "core/shared" [label="221"];
+  "runtime" -> "core/status" [label="3"];
   "runtime" -> "core/syntax_ask" [label="4"];
   "runtime" -> "core/tips" [label="4"];
   "runtime" -> "core/version" [label="1"];
-  "runtime" -> "core/watch_limit" [label="3"];
   "runtime" -> "docs" [label="22"];
   "runtime" -> "keys" [label="14"];
   "runtime" -> "lsp" [label="4"];

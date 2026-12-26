@@ -12,7 +12,7 @@ use zendo_core::core::shared::session::TermNews;
 use tokio::sync::Notify;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
-use super::platform::sink::Sink;
+use super::sink::Sink;
 use crate::agent::AgentHandle;
 use crate::core::app::{Cmd, Msg, SafeCmd};
 use crate::core::codenav;

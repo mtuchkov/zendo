@@ -2687,6 +2687,11 @@ digraph app {
     "core::shared::tree_io::Change" [label="Change"];
     "core::shared::tree_io::Out" [label="Out"];
   }
+  subgraph "cluster_core::shared::watches" {
+    label="core::shared::watches";
+    "core::shared::watches::WatchStop" [label="WatchStop"];
+    "core::shared::watches::WatchFailed" [label="WatchFailed"];
+  }
   subgraph "cluster_core::shared::work_io" {
     label="core::shared::work_io";
     "core::shared::work_io::fn" [label="fn", shape=note];
@@ -3491,18 +3496,13 @@ digraph app {
     label="runtime::platform::line_scan";
     "runtime::platform::line_scan::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_runtime::platform::outlet" {
+    label="runtime::platform::outlet";
+    "runtime::platform::outlet::Outlet" [label="Outlet"];
+  }
   subgraph "cluster_runtime::platform::placed" {
     label="runtime::platform::placed";
     "runtime::platform::placed::Placed" [label="Placed"];
-  }
-  subgraph "cluster_runtime::platform::sink" {
-    label="runtime::platform::sink";
-    "runtime::platform::sink::Owned" [label="Owned"];
-    "runtime::platform::sink::Sink" [label="Sink"];
-  }
-  subgraph "cluster_runtime::platform::sink::sealed" {
-    label="runtime::platform::sink::sealed";
-    "runtime::platform::sink::sealed::Sealed" [label="Sealed"];
   }
   subgraph "cluster_runtime::platform::sources" {
     label="runtime::platform::sources";
@@ -3647,6 +3647,15 @@ digraph app {
   subgraph "cluster_runtime::services" {
     label="runtime::services";
     "runtime::services::Services" [label="Services"];
+  }
+  subgraph "cluster_runtime::sink" {
+    label="runtime::sink";
+    "runtime::sink::Owned" [label="Owned"];
+    "runtime::sink::Sink" [label="Sink"];
+  }
+  subgraph "cluster_runtime::sink::sealed" {
+    label="runtime::sink::sealed";
+    "runtime::sink::sealed::Sealed" [label="Sealed"];
   }
   subgraph "cluster_session" {
     label="session";
@@ -11219,6 +11228,7 @@ digraph app {
   "core::machine::version::Update" -> "core::machine::version::Out" [label="uses"];
   "core::machine::watch_limit::fn" -> "core::machine::watch_limit::Answer" [label="uses"];
   "core::machine::watch_limit::Msg" -> "core::machine::watch_limit::Answer" [label="has"];
+  "core::machine::watch_limit::Msg" -> "core::shared::watches::WatchStop" [label="has"];
   "core::machine::watch_limit::Ask" -> "core::machine::watch_limit::fn" [label="uses"];
   "core::machine::watch_limit::WatchLimit" -> "core::machine::watch_limit::fn" [label="uses"];
   "core::machine::watch_limit::WatchLimit" -> "core::machine::watch_limit::Msg" [label="uses"];
@@ -11226,6 +11236,8 @@ digraph app {
   "core::machine::watch_limit::WatchLimit" -> "core::machine::watch_limit::Ask" [label="has"];
   "core::machine::watch_limit::WatchLimit" -> "core::machine::watch_limit::Ask" [label="uses"];
   "core::machine::watch_limit::WatchLimit" -> "core::machine::watch_limit::Shown" [label="uses"];
+  "core::machine::watch_limit::WatchLimit" -> "core::shared::watches::WatchStop" [label="reads"];
+  "core::machine::watch_limit::WatchLimit" -> "core::shared::watches::WatchStop" [label="uses"];
   "core::media::attention::Attention" -> "core::media::attention::Msg" [label="uses"];
   "core::media::attention::Attention" -> "core::media::attention::SafeCmd" [label="uses"];
   "core::media::attention::Attention" -> "core::media::attention::Out" [label="uses"];
@@ -11456,6 +11468,8 @@ digraph app {
   "core::screen::status::Status" -> "core::screen::status::fn" [label="uses"];
   "core::screen::status::Status" -> "core::screen::status::Shown" [label="uses"];
   "core::screen::status::Status" -> "core::screen::status::Msg" [label="uses"];
+  "core::screen::status::Status" -> "core::shared::watches::WatchFailed" [label="uses"];
+  "core::screen::status::Msg" -> "core::shared::watches::WatchFailed" [label="has"];
   "core::screen::tips::Tips" -> "core::screen::tips::fn" [label="uses"];
   "core::screen::tips::Tips" -> "core::screen::tips::Msg" [label="uses"];
   "core::screen::tips::Tips" -> "core::screen::tips::Cmd" [label="uses"];
@@ -13206,7 +13220,7 @@ digraph app {
   "runtime::agent::board_worker::JournalWorker" -> "core::shared::board::news::BoardNews" [label="uses"];
   "runtime::agent::board_worker::JournalWorker" -> "runtime::agent::board_worker::fn" [label="uses"];
   "runtime::agent::board_worker::JournalWorker" -> "runtime::agent::perform_board::Cursor" [label="uses"];
-  "runtime::agent::board_worker::JournalWorker" -> "runtime::platform::sink::Sink" [label="uses"];
+  "runtime::agent::board_worker::JournalWorker" -> "runtime::sink::Sink" [label="uses"];
   "runtime::agent::board_worker::fn" -> "core::shared::board::cmd::Cmd" [label="uses"];
   "runtime::agent::perform_agent::fn" -> "core::agent::answers::Stop" [label="uses"];
   "runtime::agent::perform_agent::fn" -> "core::agent::answers::LogLines" [label="uses"];
@@ -13268,9 +13282,9 @@ digraph app {
   "runtime::codenav::lsp_servers::Servers" -> "runtime::codenav::lsp_client::Server" [label="has"];
   "runtime::codenav::lsp_servers::Servers" -> "runtime::codenav::lsp_client::Server" [label="uses"];
   "runtime::codenav::lsp_servers::Servers" -> "runtime::codenav::lsp_client::fn" [label="uses"];
-  "runtime::codenav::lsp_servers::Servers" -> "runtime::platform::sink::Sink" [label="has"];
-  "runtime::codenav::lsp_servers::Servers" -> "runtime::platform::sink::Sink" [label="reads"];
-  "runtime::codenav::lsp_servers::Servers" -> "runtime::platform::sink::Sink" [label="uses"];
+  "runtime::codenav::lsp_servers::Servers" -> "runtime::sink::Sink" [label="has"];
+  "runtime::codenav::lsp_servers::Servers" -> "runtime::sink::Sink" [label="reads"];
+  "runtime::codenav::lsp_servers::Servers" -> "runtime::sink::Sink" [label="uses"];
   "runtime::codenav::lsp_servers::fn" -> "core::codenav::lsp::msgs::LspCmd" [label="uses"];
   "runtime::codenav::lsp_servers::fn" -> "core::codenav::lsp::msgs::News" [label="uses"];
   "runtime::codenav::lsp_servers::fn" -> "core::codenav::lsp::msgs::Looked" [label="uses"];
@@ -13711,9 +13725,9 @@ digraph app {
   "runtime::machine::perform_settings::fn" -> "setup::config::UserConfig" [label="reads"];
   "runtime::machine::perform_settings::fn" -> "setup::config::UserConfig" [label="uses"];
   "runtime::machine::syntax_watch::fn" -> "core::machine::syntax_ask::Msg" [label="uses"];
-  "runtime::machine::syntax_watch::fn" -> "runtime::platform::sink::Sink" [label="uses"];
   "runtime::machine::syntax_watch::fn" -> "runtime::platform::sources::fn" [label="uses"];
   "runtime::machine::syntax_watch::fn" -> "runtime::platform::syntax_load::fn" [label="uses"];
+  "runtime::machine::syntax_watch::fn" -> "runtime::sink::Sink" [label="uses"];
   "runtime::machine::uncovered::fn" -> "docs::disk::fn" [label="uses"];
   "runtime::machine::uncovered::fn" -> "docs::tree::fn" [label="uses"];
   "runtime::machine::uncovered::fn" -> "repo::fn" [label="uses"];
@@ -13978,8 +13992,6 @@ digraph app {
   "runtime::platform::executor::Executor" -> "runtime::platform::lane::Lane" [label="has"];
   "runtime::platform::executor::Executor" -> "runtime::platform::lane::Lane" [label="reads"];
   "runtime::platform::executor::Executor" -> "runtime::platform::lane::Lane" [label="uses"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::sink::Owned" [label="uses"];
-  "runtime::platform::executor::Executor" -> "runtime::platform::sink::Sink" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::platform::sources::Sources" [label="has"];
   "runtime::platform::executor::Executor" -> "runtime::platform::sources::Sources" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::platform::writer::Writer" [label="has"];
@@ -13987,6 +13999,8 @@ digraph app {
   "runtime::platform::executor::Executor" -> "runtime::platform::writer::Writer" [label="uses"];
   "runtime::platform::executor::Executor" -> "runtime::services::Services" [label="has"];
   "runtime::platform::executor::Executor" -> "runtime::services::Services" [label="uses"];
+  "runtime::platform::executor::Executor" -> "runtime::sink::Owned" [label="uses"];
+  "runtime::platform::executor::Executor" -> "runtime::sink::Sink" [label="uses"];
   "runtime::platform::executor::Executor" -> "telemetry::Telemetry" [label="uses"];
   "runtime::platform::executor::Executor" -> "text::decor::Decor" [label="uses"];
   "runtime::platform::executor::Executor" -> "text::decor::run::Highlight" [label="uses"];
@@ -14073,9 +14087,6 @@ digraph app {
   "runtime::platform::line_scan::fn" -> "text::windows::index::LineIndex" [label="uses"];
   "runtime::platform::fn" -> "core::app::new::Machine" [label="uses"];
   "runtime::platform::fn" -> "text::editor::date::DateFormat" [label="uses"];
-  "runtime::platform::sink::Owned" -> "core::app::msg::Msg" [label="uses"];
-  "runtime::platform::sink::Sink" -> "core::app::msg::Msg" [label="has"];
-  "runtime::platform::sink::Sink" -> "core::app::msg::Msg" [label="uses"];
   "runtime::platform::sources::fn" -> "core::screen::status::Msg" [label="uses"];
   "runtime::platform::sources::fn" -> "core::shared::disk::Look" [label="uses"];
   "runtime::platform::sources::fn" -> "core::shared::disk::Seen" [label="uses"];
@@ -14083,10 +14094,12 @@ digraph app {
   "runtime::platform::sources::fn" -> "core::shared::tree::scan::Scan" [label="uses"];
   "runtime::platform::sources::fn" -> "core::shared::tree::scan::Scanned" [label="uses"];
   "runtime::platform::sources::fn" -> "core::shared::tree_io::News" [label="uses"];
+  "runtime::platform::sources::fn" -> "core::shared::watches::WatchFailed" [label="uses"];
   "runtime::platform::sources::fn" -> "runtime::platform::folder_watch::fn" [label="uses"];
   "runtime::platform::sources::fn" -> "runtime::platform::folder_watch::FolderWatch" [label="uses"];
-  "runtime::platform::sources::fn" -> "runtime::platform::sink::Sink" [label="uses"];
+  "runtime::platform::sources::fn" -> "runtime::platform::outlet::Outlet" [label="uses"];
   "runtime::platform::sources::fn" -> "runtime::platform::tree_git::fn" [label="uses"];
+  "runtime::platform::sources::fn" -> "runtime::sink::Sink" [label="uses"];
   "runtime::platform::sources::PtySubs" -> "core::app::sub::Sub" [label="uses"];
   "runtime::platform::sources::PtySubs" -> "runtime::platform::sources::Ptys" [label="uses"];
   "runtime::platform::sources::Sinks" -> "core::agent::answers::Scan" [label="has"];
@@ -14095,10 +14108,10 @@ digraph app {
   "runtime::platform::sources::Sinks" -> "core::screen::status::Msg" [label="has"];
   "runtime::platform::sources::Sinks" -> "core::shared::board::news::BoardNews" [label="has"];
   "runtime::platform::sources::Sinks" -> "core::shared::library_io::News" [label="has"];
-  "runtime::platform::sources::Sinks" -> "runtime::platform::sink::Sink" [label="has"];
-  "runtime::platform::sources::Sinks" -> "runtime::platform::sink::Sink" [label="uses"];
   "runtime::platform::sources::Sinks" -> "runtime::platform::tree_watch::Sinks" [label="has"];
   "runtime::platform::sources::Sinks" -> "runtime::platform::tree_watch::Sinks" [label="uses"];
+  "runtime::platform::sources::Sinks" -> "runtime::sink::Sink" [label="has"];
+  "runtime::platform::sources::Sinks" -> "runtime::sink::Sink" [label="uses"];
   "runtime::platform::sources::Sources" -> "core::agent::board::Sub" [label="uses"];
   "runtime::platform::sources::Sources" -> "core::app::msg::Msg" [label="uses"];
   "runtime::platform::sources::Sources" -> "core::app::sub::Sub" [label="uses"];
@@ -14116,7 +14129,6 @@ digraph app {
   "runtime::platform::sources::Sources" -> "core::shared::tree::scan::Scanned" [label="uses"];
   "runtime::platform::sources::Sources" -> "runtime::machine::syntax_watch::fn" [label="uses"];
   "runtime::platform::sources::Sources" -> "runtime::platform::disk_look::fn" [label="uses"];
-  "runtime::platform::sources::Sources" -> "runtime::platform::sink::Sink" [label="reads"];
   "runtime::platform::sources::Sources" -> "runtime::platform::sources::fn" [label="uses"];
   "runtime::platform::sources::Sources" -> "runtime::platform::sources::Ptys" [label="uses"];
   "runtime::platform::sources::Sources" -> "runtime::platform::sources::PtySubs" [label="has"];
@@ -14130,13 +14142,14 @@ digraph app {
   "runtime::platform::sources::Sources" -> "runtime::platform::tree_watch::Sinks" [label="reads"];
   "runtime::platform::sources::Sources" -> "runtime::platform::tree_watcher::Backend" [label="has"];
   "runtime::platform::sources::Sources" -> "runtime::platform::tree_watcher::Backend" [label="uses"];
+  "runtime::platform::sources::Sources" -> "runtime::sink::Sink" [label="reads"];
   "runtime::platform::sources_polled::fn" -> "core::agent::answers::Scan" [label="uses"];
   "runtime::platform::sources_polled::fn" -> "core::shared::board::news::BoardNews" [label="uses"];
   "runtime::platform::sources_polled::fn" -> "core::shared::board::watch::BoardWatch" [label="uses"];
   "runtime::platform::sources_polled::fn" -> "procs::fn" [label="uses"];
-  "runtime::platform::sources_polled::fn" -> "runtime::platform::sink::Sink" [label="uses"];
   "runtime::platform::sources_polled::fn" -> "runtime::platform::sources::fn" [label="uses"];
   "runtime::platform::sources_polled::fn" -> "runtime::platform::sources_polled::BoardEye" [label="uses"];
+  "runtime::platform::sources_polled::fn" -> "runtime::sink::Sink" [label="uses"];
   "runtime::platform::sources_polled::BoardEye" -> "board::beats::Beat" [label="uses"];
   "runtime::platform::sources_polled::BoardEye" -> "board::journal::Journal" [label="uses"];
   "runtime::platform::sources_polled::BoardEye" -> "board::fn" [label="uses"];
@@ -14173,7 +14186,6 @@ digraph app {
   "runtime::platform::terminal::fn" -> "runtime::platform::exit::Exit" [label="uses"];
   "runtime::platform::terminal::fn" -> "runtime::platform::exit::fn" [label="uses"];
   "runtime::platform::terminal::fn" -> "runtime::platform::frames::Written" [label="uses"];
-  "runtime::platform::terminal::fn" -> "runtime::platform::sink::Sink" [label="uses"];
   "runtime::platform::terminal::fn" -> "runtime::platform::terminal::frame::Redraw" [label="uses"];
   "runtime::platform::terminal::fn" -> "runtime::platform::terminal::frame::Screen" [label="reads"];
   "runtime::platform::terminal::fn" -> "runtime::platform::terminal::frame::Screen" [label="uses"];
@@ -14190,6 +14202,7 @@ digraph app {
   "runtime::platform::terminal::fn" -> "runtime::platform::tty::Hold" [label="uses"];
   "runtime::platform::terminal::fn" -> "runtime::platform::tty::fn" [label="uses"];
   "runtime::platform::terminal::fn" -> "runtime::screen::pointer::Mouse" [label="uses"];
+  "runtime::platform::terminal::fn" -> "runtime::sink::Sink" [label="uses"];
   "runtime::platform::terminal::caret::fn" -> "core::ui::caret::Caret" [label="reads"];
   "runtime::platform::terminal::caret::fn" -> "core::ui::caret::Caret" [label="uses"];
   "runtime::platform::terminal::effects::fn" -> "core::app::cmd::Cmd" [label="uses"];
@@ -14273,7 +14286,6 @@ digraph app {
   "runtime::platform::terminal::start::fn" -> "core::shared::library_io::News" [label="uses"];
   "runtime::platform::terminal::start::fn" -> "runtime::perform::Context" [label="uses"];
   "runtime::platform::terminal::start::fn" -> "runtime::platform::executor::Executor" [label="uses"];
-  "runtime::platform::terminal::start::fn" -> "runtime::platform::sink::Sink" [label="uses"];
   "runtime::platform::terminal::start::fn" -> "runtime::platform::terminal::fn" [label="uses"];
   "runtime::platform::terminal::start::fn" -> "runtime::platform::terminal::effects::fn" [label="uses"];
   "runtime::platform::terminal::start::fn" -> "runtime::platform::terminal::frame::Screen" [label="uses"];
@@ -14282,6 +14294,7 @@ digraph app {
   "runtime::platform::terminal::start::fn" -> "runtime::platform::terminal::start::Start" [label="reads"];
   "runtime::platform::terminal::start::fn" -> "runtime::platform::terminal::start::Start" [label="uses"];
   "runtime::platform::terminal::start::fn" -> "runtime::platform::tty::Hold" [label="uses"];
+  "runtime::platform::terminal::start::fn" -> "runtime::sink::Sink" [label="uses"];
   "runtime::platform::terminal::start::Start" -> "core::app::cmd::Cmd" [label="has"];
   "runtime::platform::terminal::start::Start" -> "core::media::music::Output" [label="has"];
   "runtime::platform::terminal::start::Start" -> "setup::sync::syncer::Syncer" [label="has"];
@@ -14329,8 +14342,7 @@ digraph app {
   "runtime::platform::tree_watch::fn" -> "core::shared::tree::scan::Scanned" [label="uses"];
   "runtime::platform::tree_watch::fn" -> "core::shared::tree_io::News" [label="uses"];
   "runtime::platform::tree_watch::fn" -> "docs::tree::fn" [label="uses"];
-  "runtime::platform::tree_watch::fn" -> "runtime::platform::sink::Sink" [label="reads"];
-  "runtime::platform::tree_watch::fn" -> "runtime::platform::sink::Sink" [label="uses"];
+  "runtime::platform::tree_watch::fn" -> "runtime::platform::outlet::Outlet" [label="uses"];
   "runtime::platform::tree_watch::fn" -> "runtime::platform::sources::fn" [label="uses"];
   "runtime::platform::tree_watch::fn" -> "runtime::platform::tree_git::fn" [label="uses"];
   "runtime::platform::tree_watch::fn" -> "runtime::platform::tree_walk::Walked" [label="uses"];
@@ -14340,11 +14352,10 @@ digraph app {
   "runtime::platform::tree_watch::fn" -> "runtime::platform::tree_watcher::Backend" [label="uses"];
   "runtime::platform::tree_watch::fn" -> "runtime::platform::tree_watching::Woke" [label="uses"];
   "runtime::platform::tree_watch::fn" -> "runtime::platform::tree_watching::Watching" [label="uses"];
-  "runtime::platform::tree_watch::Sinks" -> "core::machine::watch_limit::Msg" [label="has"];
-  "runtime::platform::tree_watch::Sinks" -> "core::screen::status::Msg" [label="has"];
   "runtime::platform::tree_watch::Sinks" -> "core::shared::tree_io::News" [label="has"];
-  "runtime::platform::tree_watch::Sinks" -> "runtime::platform::sink::Sink" [label="has"];
-  "runtime::platform::tree_watch::Sinks" -> "runtime::platform::sink::Sink" [label="reads"];
+  "runtime::platform::tree_watch::Sinks" -> "core::shared::watches::WatchStop" [label="has"];
+  "runtime::platform::tree_watch::Sinks" -> "core::shared::watches::WatchFailed" [label="has"];
+  "runtime::platform::tree_watch::Sinks" -> "runtime::platform::outlet::Outlet" [label="has"];
   "runtime::platform::tree_watch::Sinks" -> "runtime::platform::tree_watching::Told" [label="uses"];
   "runtime::platform::tree_watch::Known" -> "core::shared::tree::scan::Scan" [label="has"];
   "runtime::platform::tree_watch::Known" -> "core::shared::tree::scan::Scan" [label="reads"];
@@ -14352,7 +14363,7 @@ digraph app {
   "runtime::platform::tree_watch::Known" -> "core::shared::tree::scan::Scanned" [label="uses"];
   "runtime::platform::tree_watch::Known" -> "core::shared::tree_io::News" [label="uses"];
   "runtime::platform::tree_watch::Known" -> "docs::tree::fn" [label="uses"];
-  "runtime::platform::tree_watch::Known" -> "runtime::platform::sink::Sink" [label="uses"];
+  "runtime::platform::tree_watch::Known" -> "runtime::platform::outlet::Outlet" [label="uses"];
   "runtime::platform::tree_watch::Known" -> "runtime::platform::sources::fn" [label="uses"];
   "runtime::platform::tree_watch::Known" -> "runtime::platform::tree_walk::Walk" [label="has"];
   "runtime::platform::tree_watch::Known" -> "runtime::platform::tree_walk::Walked" [label="has"];
@@ -14372,10 +14383,10 @@ digraph app {
   "runtime::platform::tree_watcher::Notify" -> "runtime::platform::tree_watcher::Refused" [label="uses"];
   "runtime::platform::tree_watcher::Notify" -> "runtime::platform::tree_watcher::Watcher" [label="implements"];
   "runtime::platform::tree_watcher::Notify" -> "runtime::platform::tree_watcher::fn" [label="uses"];
-  "runtime::platform::tree_watching::Told" -> "core::machine::watch_limit::Msg" [label="has"];
-  "runtime::platform::tree_watching::Told" -> "core::screen::status::Msg" [label="has"];
-  "runtime::platform::tree_watching::Watching" -> "core::machine::watch_limit::Msg" [label="uses"];
-  "runtime::platform::tree_watching::Watching" -> "core::screen::status::Msg" [label="uses"];
+  "runtime::platform::tree_watching::Told" -> "core::shared::watches::WatchStop" [label="has"];
+  "runtime::platform::tree_watching::Told" -> "core::shared::watches::WatchFailed" [label="has"];
+  "runtime::platform::tree_watching::Watching" -> "core::shared::watches::WatchStop" [label="uses"];
+  "runtime::platform::tree_watching::Watching" -> "core::shared::watches::WatchFailed" [label="uses"];
   "runtime::platform::tree_watching::Watching" -> "runtime::platform::tree_watcher::Heard" [label="has"];
   "runtime::platform::tree_watching::Watching" -> "runtime::platform::tree_watcher::Heard" [label="uses"];
   "runtime::platform::tree_watching::Watching" -> "runtime::platform::tree_watcher::Refused" [label="uses"];
@@ -14409,34 +14420,34 @@ digraph app {
   "runtime::platform::writer::Shared" -> "core::app::msg::Msg" [label="uses"];
   "runtime::platform::writer::Shared" -> "core::shared::writes_io::News" [label="has"];
   "runtime::platform::writer::Shared" -> "core::shared::writes_io::News" [label="uses"];
-  "runtime::platform::writer::Shared" -> "runtime::platform::sink::Sink" [label="has"];
-  "runtime::platform::writer::Shared" -> "runtime::platform::sink::Sink" [label="reads"];
   "runtime::platform::writer::Shared" -> "runtime::platform::writer::Keys" [label="has"];
   "runtime::platform::writer::Shared" -> "runtime::platform::writer::Keys" [label="reads"];
   "runtime::platform::writer::Shared" -> "runtime::platform::writer::Queue" [label="has"];
   "runtime::platform::writer::Shared" -> "runtime::platform::writer::Queue" [label="uses"];
   "runtime::platform::writer::Shared" -> "runtime::platform::writer::fn" [label="uses"];
+  "runtime::platform::writer::Shared" -> "runtime::sink::Sink" [label="has"];
+  "runtime::platform::writer::Shared" -> "runtime::sink::Sink" [label="reads"];
   "runtime::platform::writer::Writer" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::platform::writer::Writer" -> "core::app::msg::Msg" [label="uses"];
   "runtime::platform::writer::Writer" -> "core::shared::writes_io::News" [label="uses"];
-  "runtime::platform::writer::Writer" -> "runtime::platform::sink::Sink" [label="uses"];
   "runtime::platform::writer::Writer" -> "runtime::platform::writer::Keys" [label="reads"];
   "runtime::platform::writer::Writer" -> "runtime::platform::writer::Keys" [label="uses"];
   "runtime::platform::writer::Writer" -> "runtime::platform::writer::Shared" [label="has"];
   "runtime::platform::writer::Writer" -> "runtime::platform::writer::Shared" [label="reads"];
   "runtime::platform::writer::Writer" -> "runtime::platform::writer::Shared" [label="uses"];
+  "runtime::platform::writer::Writer" -> "runtime::sink::Sink" [label="uses"];
   "runtime::screen::copy_worker::Copying" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::screen::copy_worker::Copying" -> "core::screen::copies::Msg" [label="has"];
   "runtime::screen::copy_worker::Copying" -> "core::screen::copies::Msg" [label="uses"];
   "runtime::screen::copy_worker::Copying" -> "core::screen::copies::Cmd" [label="uses"];
   "runtime::screen::copy_worker::Copying" -> "runtime::perform::fn" [label="uses"];
-  "runtime::screen::copy_worker::Copying" -> "runtime::platform::sink::Sink" [label="has"];
-  "runtime::screen::copy_worker::Copying" -> "runtime::platform::sink::Sink" [label="reads"];
-  "runtime::screen::copy_worker::Copying" -> "runtime::platform::sink::Sink" [label="uses"];
   "runtime::screen::copy_worker::Copying" -> "runtime::screen::copy_worker::Copier" [label="has"];
   "runtime::screen::copy_worker::Copying" -> "runtime::screen::copy_worker::Copier" [label="uses"];
+  "runtime::screen::copy_worker::Copying" -> "runtime::sink::Sink" [label="has"];
+  "runtime::screen::copy_worker::Copying" -> "runtime::sink::Sink" [label="reads"];
+  "runtime::screen::copy_worker::Copying" -> "runtime::sink::Sink" [label="uses"];
   "runtime::screen::copy_worker::Copier" -> "core::screen::copies::Msg" [label="uses"];
-  "runtime::screen::copy_worker::Copier" -> "runtime::platform::sink::Sink" [label="uses"];
+  "runtime::screen::copy_worker::Copier" -> "runtime::sink::Sink" [label="uses"];
   "runtime::screen::perform_fonts::fn" -> "core::screen::look::fonts::Font" [label="uses"];
   "runtime::screen::perform_fonts::fn" -> "core::screen::look::fonts::Msg" [label="uses"];
   "runtime::screen::perform_fonts::fn" -> "core::screen::look::fonts::Cmd" [label="uses"];
@@ -14494,17 +14505,22 @@ digraph app {
   "runtime::services::Services" -> "runtime::media::music::Speaker" [label="has"];
   "runtime::services::Services" -> "runtime::media::music::Speaker" [label="uses"];
   "runtime::services::Services" -> "runtime::media::perform_music::fn" [label="uses"];
-  "runtime::services::Services" -> "runtime::platform::sink::Sink" [label="uses"];
   "runtime::services::Services" -> "runtime::platform::sources::Ptys" [label="implements"];
   "runtime::services::Services" -> "runtime::screen::copy_worker::Copying" [label="has"];
   "runtime::services::Services" -> "runtime::screen::copy_worker::Copying" [label="reads"];
   "runtime::services::Services" -> "runtime::screen::copy_worker::Copying" [label="uses"];
+  "runtime::services::Services" -> "runtime::sink::Sink" [label="uses"];
   "runtime::services::Services" -> "session::Resume" [label="uses"];
   "runtime::services::Services" -> "session::Sessions" [label="has"];
   "runtime::services::Services" -> "session::Sessions" [label="reads"];
   "runtime::services::Services" -> "session::Sessions" [label="uses"];
   "runtime::services::Services" -> "telemetry::Telemetry" [label="has"];
   "runtime::services::Services" -> "telemetry::Telemetry" [label="reads"];
+  "runtime::sink::Owned" -> "core::app::msg::Msg" [label="uses"];
+  "runtime::sink::Sink" -> "core::app::msg::Msg" [label="has"];
+  "runtime::sink::Sink" -> "core::app::msg::Msg" [label="uses"];
+  "runtime::sink::Sink" -> "runtime::platform::outlet::Outlet" [label="implements"];
+  "runtime::sink::Sink" -> "runtime::platform::outlet::Outlet" [label="uses"];
   "session::echo::Row" -> "session::echo::fn" [label="uses"];
   "session::echo::fn" -> "session::echo::Row" [label="uses"];
   "session::echo::fn" -> "session::output::fn" [label="uses"];

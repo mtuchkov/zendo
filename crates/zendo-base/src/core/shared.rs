@@ -106,6 +106,7 @@ pub mod recap_input;
 pub use recap_input::RecapInput;
 pub mod title_job;
 pub use title_job::TitleJob;
+pub mod watches;
 pub mod work_io;
 pub mod wrap;
 pub mod writes_io;

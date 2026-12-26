@@ -13,9 +13,10 @@
 use crate::core::shared::tree_io;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use super::sink::Sink;
+use super::outlet::Outlet;
 use super::sources::{ToldTree, Watched, tell_found, watched};
 use super::tree_git::answer_walked;
 use super::tree_walk::{Walk, Walked};
@@ -27,9 +28,8 @@ use super::tree_watch_hooks::round;
 pub(crate) use super::tree_watch_hooks::{hold, rounds};
 use super::tree_watcher::Backend;
 use super::tree_watching::{Told, Watching, Woke};
-use crate::core::machine::watch_limit;
-use crate::core::screen::status;
 use crate::core::shared::tree::{Scan, Scanned, Want};
+use crate::core::shared::watches::{WatchFailed, WatchStop};
 use crate::docs::tree::{named_of, notes_folders, notes_of};
 use std::{env, mem};
 
@@ -40,21 +40,22 @@ const CHECK: Duration = Duration::from_secs(1);
 /// More changed folders than this in a burst: one full walk costs less than their walks.
 const MANY: usize = 64;
 
-/// The sinks of the source of the tree, each typed by the owner of its answers (ADR 0043): the
-/// facts of the tree, the stop of the watch at its limit (FILES-104), and its failure (FAIL-1).
+/// The outlets of the source of the tree, which the root gives, each the sink of the owner of its
+/// answers (ADR 0043): the facts of the tree, the stop of the watch at its limit (FILES-104), and
+/// its failure (FAIL-1).
 #[derive(Clone)]
 pub(crate) struct Sinks {
-    pub(crate) tree: Sink<tree_io::News>,
-    pub(crate) limit: Sink<watch_limit::Msg>,
-    pub(crate) status: Sink<status::Msg>,
+    pub(crate) tree: Arc<dyn Outlet<tree_io::News>>,
+    pub(crate) limit: Arc<dyn Outlet<WatchStop>>,
+    pub(crate) failed: Arc<dyn Outlet<WatchFailed>>,
 }
 
 impl Sinks {
-    /// What the watch told goes to its owner.
+    /// What the watch told goes to its outlet.
     fn tell(&self, told: Told) {
         match told {
-            Told::Limit(msg) => self.limit.send(msg),
-            Told::Failed(msg) => self.status.send(msg),
+            Told::Limit(fact) => self.limit.send(fact),
+            Told::Failed(fact) => self.failed.send(fact),
         };
     }
 }
@@ -89,7 +90,7 @@ pub(crate) fn watch_tree(
     told: &ToldTree,
     backend: Backend,
 ) {
-    let sink = &sinks.tree;
+    let sink = &*sinks.tree;
     let (mut watching, mut known, mut revs) = (Watching::new(backend), None::<Known>, 0);
     loop {
         let Some(scan) = watched(&wanted).filter(|_| !sink.is_closed()) else {
@@ -147,7 +148,7 @@ fn next(revs: &mut u64) -> u64 {
 }
 
 /// A full walk of the folder of the view, under the lock of the facts of the tree.
-fn full(told: &ToldTree, sink: &Sink<tree_io::News>, scan: Scan, rev: u64) -> Known {
+fn full(told: &ToldTree, sink: &dyn Outlet<tree_io::News>, scan: Scan, rev: u64) -> Known {
     #[cfg(test)]
     held(&scan);
     let (walk, walked) = tell_found(told, sink, false, || {
@@ -232,7 +233,7 @@ impl Known {
     fn change(
         mut self,
         told: &ToldTree,
-        sink: &Sink<tree_io::News>,
+        sink: &dyn Outlet<tree_io::News>,
         paths: &BTreeSet<PathBuf>,
         (every, revs): (Duration, &mut u64),
     ) -> Known {
@@ -261,7 +262,7 @@ impl Known {
     }
 
     /// Walks the folders `added` again, which got their watch after their walk.
-    fn rewalk(&mut self, told: &ToldTree, sink: &Sink<tree_io::News>, added: &[PathBuf]) {
+    fn rewalk(&mut self, told: &ToldTree, sink: &dyn Outlet<tree_io::News>, added: &[PathBuf]) {
         let known: BTreeSet<PathBuf> = self.walked.folders.iter().cloned().collect();
         let folders: BTreeSet<PathBuf> = added
             .iter()
@@ -278,7 +279,7 @@ impl Known {
     fn walk_again(
         &mut self,
         told: &ToldTree,
-        sink: &Sink<tree_io::News>,
+        sink: &dyn Outlet<tree_io::News>,
         folders: &BTreeSet<PathBuf>,
         notes: bool,
     ) -> bool {

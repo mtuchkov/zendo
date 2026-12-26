@@ -9,8 +9,7 @@ use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant};
 
 use super::tree_watcher::{Backend, Heard, Refused, Started};
-use crate::core::machine::watch_limit;
-use crate::core::screen::status;
+use crate::core::shared::watches::{WatchFailed, WatchStop};
 use std::{mem, thread};
 
 /// A change is walked when its folder is quiet this long...
@@ -18,12 +17,12 @@ const QUIET: Duration = Duration::from_millis(100);
 /// ...but at most this long after the change (FILES-101).
 const CAP: Duration = Duration::from_secs(1);
 
-/// What the watch tells the core, each to its owner (ADR 0043): the stop at the limit of the
-/// watches (FILES-104), or a failure (FAIL-1).
+/// What the watch tells, as plain facts that the root gives to their owners (ADR 0043,
+/// PILLAR-18): the stop at the limit of the watches (FILES-104), or a failure (FAIL-1).
 #[derive(Debug)]
 pub(in crate::runtime) enum Told {
-    Limit(watch_limit::Msg),
-    Failed(status::Msg),
+    Limit(WatchStop),
+    Failed(WatchFailed),
 }
 
 /// What a wait of the watch heard.
@@ -157,12 +156,11 @@ impl Watching {
         (self.on, self.watched) = (None, BTreeSet::new());
         let limit = (self.backend.limit)();
         self.limited = Some(limit);
-        Some(Told::Limit(watch_limit::Msg::Heard { folders, limit }))
+        Some(Told::Limit(WatchStop { folders, limit }))
     }
 
     fn fail(&mut self, why: String) -> Option<Told> {
-        (!mem::replace(&mut self.told, true))
-            .then_some(Told::Failed(status::Msg::TreeWatchFailed(why)))
+        (!mem::replace(&mut self.told, true)).then_some(Told::Failed(WatchFailed::Tree(why)))
     }
 
     /// Waits until a change, at most `most`; the changes of a burst come as one.
