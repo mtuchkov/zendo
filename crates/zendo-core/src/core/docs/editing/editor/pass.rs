@@ -42,7 +42,6 @@ impl<'a> Seen<'a> {
     }
 
     /// The number of the float among the floats that the writer opened (VIEW-6).
-    #[cfg(any(test, feature = "testing"))]
     pub fn float_number(&self) -> Option<u64> {
         self.float().map(|_| self.writer.floats)
     }

@@ -98,9 +98,12 @@ impl Writer {
     }
 }
 
-#[cfg(any(test, feature = "testing"))]
 #[path = "writer_doc_facts.rs"]
 mod doc_facts;
+
+#[cfg(any(test, feature = "testing"))]
+#[path = "writer_doc_rows.rs"]
+mod doc_rows;
 
 #[cfg(test)]
 #[path = "writer_read_facts_tests.rs"]

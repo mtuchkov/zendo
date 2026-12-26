@@ -14,8 +14,9 @@ pub(in crate::core::docs) mod large;
 pub(in crate::core::docs) mod tabs;
 pub(in crate::core::docs) mod work;
 
-#[cfg(any(test, feature = "testing"))]
 mod editor_doc_queries;
+#[cfg(any(test, feature = "testing"))]
+mod editor_doc_rows;
 mod editor_fit_queries;
 mod editor_map_queries;
 mod editor_pass_queries;

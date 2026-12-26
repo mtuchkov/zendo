@@ -2,13 +2,10 @@
 //! plain answers, so that no code outside the pillar names the writer, its reader or its draft
 //! (COMP-2, PILLAR-4, step S6). Each answer is the one of the editor in front.
 use super::Docs;
-use crate::core::docs::editing::Geometry;
 use crate::core::shared::Ticket;
 use crate::core::shared::edit_mode::Say;
 use crate::core::shared::read_place::{Pass, Pos};
-use crate::text::markdown::Kept;
 use std::path::Path;
-use std::rc::Rc;
 
 impl Docs {
     /// The renders of the blocks of the document of the read view (DOC-7, MODEL-7).
@@ -46,11 +43,6 @@ impl Docs {
         self.editing.annotations_asked()
     }
 
-    /// The rows of the read view of the key `key`, while the model has them; else no rows.
-    pub fn read_rows(&self, key: Option<u64>) -> Rc<Geometry> {
-        self.editing.read_rows(key)
-    }
-
     /// The columns of the table of the selection in the rows of the key `key`, when the selection
     /// starts in a cell of a table with box borders (PANES-34).
     pub fn read_table_cols(&self, key: Option<u64>) -> Option<Option<(usize, usize)>> {
@@ -73,11 +65,6 @@ impl Docs {
         self.editing.edit_external_next()
     }
 
-    /// The blocks of the document of the read view of the note pane, while it has one.
-    pub fn document_kept(&self) -> Option<&Kept> {
-        self.editing.document_kept()
-    }
-
     /// The file of the document of the read view of the note pane, while it has one.
     pub fn document_path(&self) -> Option<&Path> {
         self.editing.document_path()
@@ -96,17 +83,6 @@ impl Docs {
     /// The renders of the document of the read view, while it has one.
     pub fn document_renders(&self) -> Option<usize> {
         self.editing.document_renders()
-    }
-
-    /// The rows of the document of the read view, while it has one.
-    pub fn document_rows(&self) -> Option<Rc<Geometry>> {
-        self.editing.document_rows()
-    }
-
-    /// The blocks of the document of write mode of the pass `pass`: the float in front, else the
-    /// note pane (DOC-7).
-    pub fn written_kept_in(&self, pass: Pass) -> Option<&Kept> {
-        self.editing.written_kept_in(pass)
     }
 
     /// The number of the float among the floats that the writer opened, while one is open (VIEW-6).

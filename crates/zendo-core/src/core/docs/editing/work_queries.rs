@@ -68,7 +68,6 @@ impl Editing {
     }
 
     /// The recaps that the work laid so far: a test sees that a key lays none (BUDGET-1).
-    #[cfg(any(test, feature = "testing"))]
     pub(in crate::core::docs) fn recaps_laid(&self) -> usize {
         self.work.recaps_laid()
     }

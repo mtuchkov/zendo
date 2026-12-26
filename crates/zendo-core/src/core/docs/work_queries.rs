@@ -58,7 +58,6 @@ impl Docs {
     }
 
     /// The recaps that the work laid so far: a test sees that a key lays none (BUDGET-1).
-    #[cfg(any(test, feature = "testing"))]
     pub fn recaps_laid(&self) -> usize {
         self.editing.recaps_laid()
     }

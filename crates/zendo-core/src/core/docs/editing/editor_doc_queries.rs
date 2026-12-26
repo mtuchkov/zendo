@@ -2,12 +2,10 @@
 //! plain answers, so that no code outside the pillar names the writer, its reader or its draft
 //! (COMP-2, PILLAR-4, step S6). Each answer is the one of the editor in front.
 use super::Editing;
-use super::editor::{Geometry, Say};
+use super::editor::Say;
 use crate::core::shared::Ticket;
 use crate::core::shared::read_place::{Pass, Pos};
-use crate::text::markdown::Kept;
 use std::path::Path;
-use std::rc::Rc;
 
 impl Editing {
     /// The renders of the blocks of the document of the read view (DOC-7, MODEL-7).
@@ -45,11 +43,6 @@ impl Editing {
         self.writer.annotations_asked()
     }
 
-    /// The rows of the read view of the key `key`, while the model has them; else no rows.
-    pub(in crate::core::docs) fn read_rows(&self, key: Option<u64>) -> Rc<Geometry> {
-        self.writer.read_rows(key)
-    }
-
     /// The columns of the table of the selection in the rows of the key `key`, when the selection
     /// starts in a cell of a table with box borders (PANES-34).
     pub(in crate::core::docs) fn read_table_cols(
@@ -75,11 +68,6 @@ impl Editing {
         self.writer.edit_external_next()
     }
 
-    /// The blocks of the document of the read view of the note pane, while it has one.
-    pub(in crate::core::docs) fn document_kept(&self) -> Option<&Kept> {
-        self.writer.document_kept()
-    }
-
     /// The file of the document of the read view of the note pane, while it has one.
     pub(in crate::core::docs) fn document_path(&self) -> Option<&Path> {
         self.writer.document_path()
@@ -98,17 +86,6 @@ impl Editing {
     /// The renders of the document of the read view, while it has one.
     pub(in crate::core::docs) fn document_renders(&self) -> Option<usize> {
         self.writer.document_renders()
-    }
-
-    /// The rows of the document of the read view, while it has one.
-    pub(in crate::core::docs) fn document_rows(&self) -> Option<Rc<Geometry>> {
-        self.writer.document_rows()
-    }
-
-    /// The blocks of the document of write mode of the pass `pass`: the float in front, else the
-    /// note pane (DOC-7).
-    pub(in crate::core::docs) fn written_kept_in(&self, pass: Pass) -> Option<&Kept> {
-        self.writer.written_kept_in(pass)
     }
 
     /// The number of the float among the floats that the writer opened, while one is open (VIEW-6).

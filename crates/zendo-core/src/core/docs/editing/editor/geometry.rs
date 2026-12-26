@@ -258,7 +258,6 @@ impl Document {
     }
 
     /// The live blocks rendered so far: a test counts the work of a key (DOC-7).
-    #[cfg(any(test, feature = "testing"))]
     pub fn live_renders(&self) -> usize {
         self.lives
     }
@@ -331,7 +330,6 @@ impl Document {
     }
 
     /// The blocks rendered so far: a test counts the work of an edit (DOC-7).
-    #[cfg(any(test, feature = "testing"))]
     pub fn renders(&self) -> usize {
         self.kept.renders()
     }

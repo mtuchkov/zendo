@@ -2,12 +2,9 @@
 //! its read view, to give it on as a fact of the group (COMP-2, PILLAR-4): plain answers, so that
 //! no code outside the pillar names the writer, its reader or its draft.
 use super::Writer;
-use crate::core::docs::editing::editor::Geometry;
 use crate::core::shared::read_place::Pass;
 use crate::core::shared::read_place::Pos;
-use crate::text::markdown::Kept;
 use std::path::Path;
-use std::rc::Rc;
 
 impl Writer {
     /// The other end of the selection of the read cursor in front.
@@ -44,11 +41,6 @@ impl Writer {
         self.editor().external_next()
     }
 
-    /// The blocks of the document of the read view of the note pane, while it has one.
-    pub fn document_kept(&self) -> Option<&Kept> {
-        self.document().map(|d| d.kept())
-    }
-
     /// The file of the document of the read view of the note pane, while it has one.
     pub fn document_path(&self) -> Option<&Path> {
         self.document().map(|d| d.path())
@@ -67,17 +59,6 @@ impl Writer {
     /// The renders of the document of the read view, while it has one.
     pub fn document_renders(&self) -> Option<usize> {
         self.document().map(|d| d.renders())
-    }
-
-    /// The rows of the document of the read view, while it has one.
-    pub fn document_rows(&self) -> Option<Rc<Geometry>> {
-        self.document().map(|d| Rc::clone(d.geometry()))
-    }
-
-    /// The blocks of the document of write mode of the pass `pass`: the float in front, else the
-    /// note pane (DOC-7).
-    pub fn written_kept_in(&self, pass: Pass) -> Option<&Kept> {
-        self.seen(pass).written_document().map(|d| d.kept())
     }
 
     /// The scroll and the read cursor of the editor of the pass `pass`.

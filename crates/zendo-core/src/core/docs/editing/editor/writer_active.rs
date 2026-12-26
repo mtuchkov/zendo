@@ -95,7 +95,6 @@ impl Writer {
 
     /// The live blocks that the documents of write mode rendered so far: a test counts the work of
     /// a key (DOC-7).
-    #[cfg(any(test, feature = "testing"))]
     pub fn live_renders(&self) -> usize {
         let float = self
             .float

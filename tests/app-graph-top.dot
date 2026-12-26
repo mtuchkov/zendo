@@ -147,11 +147,11 @@ digraph app_top {
   "core/docs" -> "text" [label="2"];
   "core/editing" -> "core/editor" [label="8"];
   "core/editing" -> "core/large" [label="3"];
-  "core/editing" -> "core/shared" [label="42"];
+  "core/editing" -> "core/shared" [label="43"];
   "core/editing" -> "core/tabs" [label="11"];
   "core/editing" -> "core/work" [label="3"];
   "core/editing" -> "text" [label="2"];
-  "core/editor" -> "core/shared" [label="69"];
+  "core/editor" -> "core/shared" [label="70"];
   "core/editor" -> "text" [label="55"];
   "core/find" -> "core/shared" [label="39"];
   "core/find" -> "keys" [label="1"];

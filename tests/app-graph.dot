@@ -10033,6 +10033,7 @@ digraph app {
   "core::docs::editing::editor::writer::Writer" -> "core::shared::editor_io::Change" [label="reads"];
   "core::docs::editing::editor::writer::Writer" -> "core::shared::editor_io::Change" [label="uses"];
   "core::docs::editing::editor::writer::Writer" -> "core::shared::gutter::fn" [label="uses"];
+  "core::docs::editing::editor::writer::Writer" -> "core::shared::latest::Ticket" [label="uses"];
   "core::docs::editing::editor::writer::Writer" -> "core::shared::latest::Latest" [label="reads"];
   "core::docs::editing::editor::writer::Writer" -> "core::shared::paint::fn" [label="uses"];
   "core::docs::editing::editor::writer::Writer" -> "core::shared::read_place::Pass" [label="uses"];
@@ -10352,6 +10353,7 @@ digraph app {
   "core::docs::editing::Editing" -> "core::shared::doc_facts::Save" [label="reads"];
   "core::docs::editing::Editing" -> "core::shared::doc_facts::Save" [label="uses"];
   "core::docs::editing::Editing" -> "core::shared::doc_facts::CodeRun" [label="uses"];
+  "core::docs::editing::Editing" -> "core::shared::edit_mode::Say" [label="uses"];
   "core::docs::editing::Editing" -> "core::shared::editor_io::CodeAsks" [label="uses"];
   "core::docs::editing::Editing" -> "core::shared::large_draw::Draw" [label="uses"];
   "core::docs::editing::Editing" -> "core::shared::latest::Ticket" [label="uses"];

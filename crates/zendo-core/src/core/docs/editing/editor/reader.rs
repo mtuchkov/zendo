@@ -52,7 +52,6 @@ impl Reader {
         self.scroll
     }
 
-    #[cfg(any(test, feature = "testing"))]
     pub fn cursor_y(&self) -> usize {
         self.cursor_y
     }
