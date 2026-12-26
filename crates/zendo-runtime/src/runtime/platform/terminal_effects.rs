@@ -5,8 +5,7 @@
 use std::io::Write;
 
 use super::shown;
-use crate::core::app::Cmd;
-use crate::runtime::platform::program::Program;
+use crate::runtime::platform::program::{CmdOf, Program};
 use crate::runtime::platform::{Executor, frames};
 use ratatui::buffer::Buffer;
 use std::io;
@@ -14,10 +13,10 @@ use std::sync::Mutex;
 
 /// A read of the cells of the last frame, with the program `P` that knows its elements, which
 /// tells its answer to the executor.
-pub type Read<P> = Box<dyn FnOnce(Option<&Buffer>, &P, &Executor)>;
+pub type Read<P> = Box<dyn FnOnce(Option<&Buffer>, &P, &Executor<<P as Program>::Route>)>;
 
 /// What the loop does itself with a command of the program `P`, which the program names.
-pub enum Effect<P> {
+pub enum Effect<P: Program> {
     /// Bytes for the terminal: an escape sequence of the font recipe (FONT-35).
     Bytes(Vec<u8>),
     /// The sound of a turn that ended: the terminal bell where the player that the loop gets does
@@ -25,11 +24,11 @@ pub enum Effect<P> {
     Ring,
     /// The bytes of a copy for the clipboard of the terminal; the command then goes to the
     /// executor, whose worker runs the tool of the system away from the loop.
-    Copy(Vec<u8>, Cmd),
+    Copy(Vec<u8>, CmdOf<P>),
     /// A read of the last frame, which tells its answer to the executor (MOUSE-2, ADR 0043).
     Read(Read<P>),
     /// The executor runs the command (COMMAND-6).
-    Run(Cmd),
+    Run(CmdOf<P>),
 }
 
 /// The terminal bell: the terminal decides what the user hears.
@@ -48,8 +47,8 @@ pub(super) fn send_to(out: frames::Bytes) {
 /// ASYNC-1); `played` plays the sound of a turn that ended, which the caller gives.
 pub(in crate::runtime) fn run<P: Program>(
     app: &P,
-    executor: &Executor,
-    commands: Vec<Cmd>,
+    executor: &Executor<P::Route>,
+    commands: Vec<CmdOf<P>>,
     played: fn() -> bool,
 ) {
     let out = OUT.lock().unwrap().clone();
@@ -63,8 +62,8 @@ pub(in crate::runtime) fn run<P: Program>(
 /// terminal is done here, on the thread of the loop, between two frames.
 fn run_to<P: Program>(
     app: &P,
-    executor: &Executor,
-    commands: Vec<Cmd>,
+    executor: &Executor<P::Route>,
+    commands: Vec<CmdOf<P>>,
     out: &mut impl Write,
     played: fn() -> bool,
 ) {

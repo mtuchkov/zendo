@@ -8,9 +8,8 @@ use crate::core::shared::tree_io;
 use crate::core::shared::writes_io;
 use std::time::{Duration, Instant};
 
-use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
-use super::{Context, Executor};
 use crate::agent::AgentHandle;
 use crate::core::app::{Cmd, Msg, Own, Task};
 use crate::core::media::{self, music};
@@ -20,7 +19,10 @@ use crate::core::shared::agent::api::Api;
 use crate::core::shared::telemetry as shared_telemetry;
 use crate::core::{agent as core_agent, app, docs};
 use crate::keys;
+use crate::runtime::perform::Context;
 use crate::runtime::platform::digest;
+use crate::runtime::sink::Sink;
+use crate::runtime::{Executor, Router};
 use crate::telemetry;
 use crate::text::markdown;
 use std::path::{Path, PathBuf};
@@ -1312,8 +1314,11 @@ async fn a_safe_command_gets_no_answer() {
     let mut executor = Executor::start(Context::default(), results);
     let ticket = app::Latest::<()>::default().start().0;
     let read = step_read(ticket, 1);
-    executor.aborts.keep(&read);
-    let task = executor.aborts.take(&read).expect("the task of the read");
+    executor.aborts.keep(read.task());
+    let task = executor
+        .aborts
+        .take(read.task())
+        .expect("the task of the read");
     let (asked, file) = (
         PathBuf::from("/r/docs/new.md"),
         PathBuf::from("/r/docs/new-2.md"),
@@ -1399,8 +1404,11 @@ async fn no_command_of_the_loop_starts_once_zendo_ends_by_a_panic() {
     let mut executor = Executor::start_stopping((performs, stopped), Context::default(), results);
     let ticket = app::Latest::<()>::default().start().0;
     let read = step_read(ticket, 1);
-    executor.aborts.keep(&read);
-    let task = executor.aborts.take(&read).expect("the task of the read");
+    executor.aborts.keep(read.task());
+    let task = executor
+        .aborts
+        .take(read.task())
+        .expect("the task of the read");
     executor.services.borrow_mut().telemetry = telemetry::Telemetry::start(&data, 7);
     let event = shared_telemetry::Event {
         at: chrono::Utc::now(),
@@ -1420,7 +1428,7 @@ async fn no_command_of_the_loop_starts_once_zendo_ends_by_a_panic() {
         "the telemetry took an event after the stop"
     );
     let command = Cmd::LoadState { root: "r".into() };
-    let done = super::unless_stopped(stopped, performs, command, &Context::default());
+    let done = super::unless_stopped::<Router>(stopped, performs, command, &Context::default());
     assert!(done.is_empty() && answers.try_recv().is_err());
 }
 
@@ -1511,6 +1519,8 @@ async fn a_late_command_is_not_performed_after_the_stop() {
 }
 
 // ADR 0043, COMP-6: a message that the loop makes itself is the answer of one owner, whose type
-// names the wrap: the agent group for a question that did not go. A message of the root is no
-// answer of an owner (the `compile_fail` test of `runtime::sink`).
-const _: fn(&Executor, core_agent::NotSent) = Executor::tell;
+// names the wrap: the agent group for a question that did not go, through the sink of the queue
+// of the executor. A message of the root is no answer of an owner (the `compile_fail` test of
+// `runtime::sink`).
+const _: fn(&Sink<core_agent::NotSent>, core_agent::NotSent) -> bool = Sink::send;
+const _: fn(&Executor) -> &UnboundedSender<Msg> = Executor::results;

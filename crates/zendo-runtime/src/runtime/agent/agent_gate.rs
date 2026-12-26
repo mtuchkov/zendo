@@ -12,6 +12,7 @@ use crate::core::app::{Cmd, Msg};
 use crate::core::shared::agent::Cmd as AgentCmd;
 use crate::core::shared::agent::Event;
 use crate::runtime::platform::gate::{Gate, Let};
+use crate::runtime::platform::route::Route;
 use crate::runtime::platform::writer::Writer;
 use std::path::{Path, PathBuf};
 use std::thread::Builder;
@@ -23,15 +24,15 @@ type Outcome = Arc<OnceLock<Result<(), String>>>;
 /// The gate of the commands for the agent that the router gives the executor (COMMAND-7): over
 /// the writer of the documents, whose writes a question waits for; the loop wakes by `wake` when
 /// they end.
-pub(in crate::runtime) struct AgentGate {
+pub(in crate::runtime) struct AgentGate<R: Route> {
     /// The commands of each thread that wait, in order; a question with the end of its writes.
     held: HashMap<String, VecDeque<(Option<Outcome>, Cmd)>>,
-    writer: Writer,
+    writer: Writer<R>,
     wake: Arc<Notify>,
 }
 
-impl AgentGate {
-    pub fn new(writer: Writer, wake: Arc<Notify>) -> Self {
+impl<R: Route> AgentGate<R> {
+    pub fn new(writer: Writer<R>, wake: Arc<Notify>) -> Self {
         Self {
             held: HashMap::new(),
             writer,
@@ -40,10 +41,10 @@ impl AgentGate {
     }
 }
 
-impl Gate for AgentGate {
+impl<R: Route<Cmd = Cmd, Msg = Msg>> Gate<R> for AgentGate<R> {
     /// A command for the agent: what goes now. A question waits for the writes of the notes that
     /// it reads.
-    fn hold(&mut self, command: Cmd) -> Vec<Let> {
+    fn hold(&mut self, command: Cmd) -> Vec<Let<R>> {
         let Some(key) = key_of(&command).map(str::to_string) else {
             return vec![Let::Go(command)];
         };
@@ -66,7 +67,7 @@ impl Gate for AgentGate {
 
     /// The commands from the front of each thread whose writes ended, in order. A question whose
     /// note was not written does not go: the core hears why (S72-3).
-    fn ready(&mut self) -> Vec<Let> {
+    fn ready(&mut self) -> Vec<Let<R>> {
         let mut out = Vec::new();
         for queue in self.held.values_mut() {
             while let Some(end) = queue.front().and_then(|(outcome, _)| {
@@ -88,11 +89,11 @@ impl Gate for AgentGate {
     }
 }
 
-impl AgentGate {
+impl<R: Route<Cmd = Cmd, Msg = Msg>> AgentGate<R> {
     /// A Cancel or a Forget of the thread `key` drops the questions of the thread that wait: the
     /// agent never gets them, and the core hears each as a turn that the user stopped, as the agent
     /// tells a stopped turn (S72-3).
-    fn stop(&mut self, key: &str, command: &Cmd) -> Vec<Let> {
+    fn stop(&mut self, key: &str, command: &Cmd) -> Vec<Let<R>> {
         let Some(queue) = self.held.get_mut(key).filter(|_| {
             matches!(
                 for_agent(command),
@@ -148,7 +149,7 @@ fn reads(command: &Cmd) -> impl Iterator<Item = &Path> {
 
 /// A thread waits for the writes `waits` and sets the outcome; without a thread, the caller waits:
 /// the question is late, not lost.
-fn watch(waits: Vec<(PathBuf, u64)>, writer: &Writer, wake: Arc<Notify>) -> Outcome {
+fn watch<R: Route>(waits: Vec<(PathBuf, u64)>, writer: &Writer<R>, wake: Arc<Notify>) -> Outcome {
     let (outcome, writer) = (Outcome::default(), writer.clone());
     let set = Arc::clone(&outcome);
     let wait = move || {

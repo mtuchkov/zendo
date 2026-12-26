@@ -1,11 +1,8 @@
 //! The commands that a step asks for after the end of the executor: in the end of a way out, the
 //! answer of a move releases the move held behind it and the saves held behind that (WRITE-7,
 //! B4B-120, B4B-141). They are done here, in their order, until the end of the one limit.
+use super::super::route::Route;
 use super::{Executor, send, unless_stopped};
-#[cfg(test)]
-use crate::core::app;
-use crate::core::app::Cmd;
-use crate::runtime::perform::keys;
 use std::path::PathBuf;
 use std::sync::{Arc, mpsc};
 #[cfg(test)]
@@ -19,7 +16,7 @@ use tokio::time;
 #[cfg(test)]
 use zendo_test_support::testing::waits;
 
-impl Executor {
+impl<R: Route> Executor<R> {
     /// The documents of the writes that the lane held to the end of the exit, behind a command
     /// that did not end: no write of them ran (B4B-173).
     pub fn writes_not_sent(&self) -> Vec<PathBuf> {
@@ -31,13 +28,13 @@ impl Executor {
     /// of its own, as in the lane, and its answers go to the results; the wait for it ends at
     /// `until`, and a move that does not end goes on with no one waiting for it (B4B-150). The
     /// commands that did not go, when the time ended.
-    pub fn do_late(&self, commands: Vec<Cmd>, until: Instant) -> Vec<Cmd> {
+    pub fn do_late(&self, commands: Vec<R::Cmd>, until: Instant) -> Vec<R::Cmd> {
         let mut commands = commands.into_iter();
         while let Some(command) = commands.next() {
             if Instant::now() >= until {
                 return iter::once(command).chain(commands).collect();
             }
-            match keys::write_of(&command).cloned() {
+            match R::write_of(&command).cloned() {
                 Some(path) => {
                     let _number = self.writer.expect(&path);
                     self.writer.push(command);
@@ -56,7 +53,7 @@ impl Executor {
                     thread::spawn(move || {
                         send(
                             &results,
-                            unless_stopped(stopped, perform, command, &context),
+                            unless_stopped::<R>(stopped, perform, command, &context),
                         );
                         let _ = ended.send(());
                     });
@@ -75,7 +72,7 @@ impl Executor {
 }
 
 #[cfg(test)]
-impl Executor {
+impl<R: Route> Executor<R> {
     /// No command runs or waits: no command in the lane, no write of a document, and no thread of
     /// a command or of a look of the core that holds a sender of the results. Each answer that
     /// these commands send to the results is there. It does not count what other ways answer: the
@@ -94,8 +91,8 @@ impl Executor {
     /// time with no answer). At most `WITHIN`.
     pub(crate) async fn drain(
         &self,
-        results: &mut UnboundedReceiver<app::Msg>,
-        mut take: impl FnMut(app::Msg),
+        results: &mut UnboundedReceiver<R::Msg>,
+        mut take: impl FnMut(R::Msg),
     ) {
         let end = Instant::now() + waits::WITHIN;
         loop {

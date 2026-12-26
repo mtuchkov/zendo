@@ -1,5 +1,5 @@
 //! The exit with a fake disk: the writes of documents that it holds, lets go, never ends or fails.
-use super::{Duration, Executor, Exit, Left, end, exit, last_words, leave, leaving, way_out};
+use super::{Duration, Exit, Left, end, exit, last_words, leave, leaving, way_out};
 use crate::core::app::leaving_group;
 use crate::core::app::testing;
 use crate::core::app::{App, Cmd, Config, Mode, Msg, fit, overlays, query, step};
@@ -17,6 +17,7 @@ use crate::runtime::perform;
 use crate::runtime::perform::Context;
 use crate::runtime::platform::clock;
 use crate::runtime::platform::test_app;
+use crate::runtime::{Executor, Router};
 use crate::{keys, runtime};
 use ratatui::backend::TestBackend;
 use std::path::{Path, PathBuf};
@@ -1724,7 +1725,7 @@ fn on_disk(
 
 /// `on_disk` with the commands done by `perform`.
 fn on_disk_with(
-    perform: super::super::executor::Perform,
+    perform: super::super::executor::Perform<Router>,
     root: &Path,
     files: &[(&str, &str)],
     (note, moves, save): Steps,
@@ -3061,7 +3062,7 @@ fn late_tree_ops(command: Cmd, context: &Context) -> Vec<Msg> {
 /// file `f/n.md` waits for the rename, and a new file `g/n.md` goes after its answer (B4B-221).
 async fn a_new_file_in_a_renamed_folder(
     name: &str,
-    perform: super::super::executor::Perform,
+    perform: super::super::executor::Perform<Router>,
     run: usize,
 ) {
     let root = test_folder::temp(name);

@@ -4,6 +4,7 @@ use super::AgentGate;
 use crate::core::app::{Cmd, Own};
 use crate::core::shared::agent;
 use crate::core::shared::own_text::OwnText;
+use crate::runtime::Router;
 use crate::runtime::perform::keys;
 use crate::runtime::platform::gate::{Gate, Let};
 use crate::runtime::platform::writer::Writer;
@@ -14,9 +15,13 @@ use tokio::sync::Notify;
 use tokio::sync::mpsc::unbounded_channel;
 
 /// The gate over a writer that does no write, and the writer.
-fn gate() -> (AgentGate, Writer) {
+fn gate() -> (AgentGate<Router>, Writer<Router>) {
     let (results, _answers) = unbounded_channel();
-    let writer = Writer::start(Arc::new(|_| Vec::new()), Sink::new(&results), keys::WRITES);
+    let writer = Writer::start(
+        Arc::new(|_| Vec::new()),
+        Box::new(Sink::new(&results)),
+        keys::WRITES,
+    );
     (
         AgentGate::new(writer.clone(), Arc::new(Notify::new())),
         writer,

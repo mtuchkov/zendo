@@ -5,10 +5,10 @@
 use super::exit_words::{given_up, moves_of, way_out_words};
 use super::media::terminal_sound;
 use super::perform::keys;
-use super::platform::Executor;
 use super::platform::event_loop::{Effect, input};
 use super::platform::program::{Cursor, Program, Told};
 use super::screen::pointer::{self, Mouse};
+use super::{Executor, Router};
 use crate::core::app::wake;
 use crate::core::app::{App, At, Cmd, Msg, Sub, Target, fit, leaving_group, query, step, sub};
 use crate::core::screen::pointer as core_pointer;
@@ -96,6 +96,7 @@ impl DerefMut for Engine {
 }
 
 impl Program for Engine {
+    type Route = Router;
     type Hits = Vec<(Rect, Target)>;
     type Cache = Decor;
 
@@ -136,7 +137,7 @@ impl Program for Engine {
     }
 
     fn cache(executor: &Executor) -> &Mutex<Decor> {
-        executor.decor()
+        &executor.context().decor
     }
 
     fn view(&self, frame: &mut ratatui::Frame, at: At, decor: &Decor) -> Vec<(Rect, Target)> {

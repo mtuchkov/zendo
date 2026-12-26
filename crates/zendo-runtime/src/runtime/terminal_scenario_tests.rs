@@ -30,6 +30,7 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, 
 use ratatui::style::Color;
 use std::any::Any;
 use std::collections::BTreeSet;
+use std::fmt::Debug;
 use std::panic::AssertUnwindSafe;
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
@@ -92,7 +93,7 @@ pub(in crate::runtime) fn record(did: impl FnOnce() -> Did) {
 }
 
 /// The commands as text.
-fn texts(commands: &[Cmd]) -> Vec<String> {
+fn texts<C: Debug>(commands: &[C]) -> Vec<String> {
     commands
         .iter()
         .map(|command| format!("{command:?}"))
@@ -116,7 +117,7 @@ pub(in crate::runtime) fn updated(
 }
 
 /// A step of the core outside `update` returned `commands`.
-pub(in crate::runtime) fn asked(commands: &[Cmd]) {
+pub(in crate::runtime) fn asked<C: Debug>(commands: &[C]) {
     record(|| Did::Asked(texts(commands)));
 }
 

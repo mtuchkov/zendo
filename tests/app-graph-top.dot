@@ -313,8 +313,8 @@ digraph app_top {
   "runtime" -> "core/navigation" [label="2"];
   "runtime" -> "core/pointer" [label="6"];
   "runtime" -> "core/rekey" [label="8"];
-  "runtime" -> "core/root" [label="107"];
-  "runtime" -> "core/shared" [label="224"];
+  "runtime" -> "core/root" [label="77"];
+  "runtime" -> "core/shared" [label="223"];
   "runtime" -> "core/status" [label="1"];
   "runtime" -> "core/syntax_ask" [label="4"];
   "runtime" -> "core/tips" [label="4"];
@@ -326,8 +326,8 @@ digraph app_top {
   "runtime" -> "repo" [label="3"];
   "runtime" -> "session" [label="2"];
   "runtime" -> "setup" [label="32"];
-  "runtime" -> "telemetry" [label="4"];
-  "runtime" -> "text" [label="53"];
+  "runtime" -> "telemetry" [label="5"];
+  "runtime" -> "text" [label="52"];
   "session" -> "core/shared" [label="21"];
   "session" -> "mcp" [label="1"];
   "session" -> "setup" [label="1"];

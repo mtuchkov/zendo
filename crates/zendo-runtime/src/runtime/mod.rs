@@ -17,6 +17,7 @@ mod machine;
 pub mod media;
 pub mod perform;
 pub mod platform;
+mod route;
 pub mod screen;
 mod services;
 pub mod sink;
@@ -25,3 +26,4 @@ pub mod terminal;
 
 pub use driver::Driver;
 pub use engine::Engine;
+pub use route::{Executor, Router};

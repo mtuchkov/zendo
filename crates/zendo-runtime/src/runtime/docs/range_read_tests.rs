@@ -15,10 +15,11 @@ use crate::core::shared::library_io;
 use crate::core::shared::read_place;
 use crate::core::{docs, ui};
 use crate::keys::{KeyCode, KeyEvent, KeyModifiers};
+use crate::runtime::Executor;
 use crate::runtime::perform;
+use crate::runtime::platform::abort;
 use crate::runtime::platform::clock;
 use crate::runtime::platform::test_app;
-use crate::runtime::platform::{abort, executor};
 use crate::text::decor::Decor;
 use crate::text::windows;
 use crate::text::windows::{Kind, Read};
@@ -359,7 +360,7 @@ async fn a_cancel_stops_a_read_that_runs() {
     SAW_STOP.store(false, Ordering::SeqCst);
     let (results, mut answers) = mpsc::unbounded_channel();
     let mut executor =
-        executor::Executor::start_with(read_until_stopped, perform::Context::default(), results);
+        Executor::start_with(read_until_stopped, perform::Context::default(), results);
     let ticket = Latest::<()>::default().start().0;
     let read = Read {
         kind: Kind::Place,

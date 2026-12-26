@@ -11,11 +11,12 @@ pub(super) mod executor;
 pub mod exit;
 pub(super) mod folder_watch;
 pub mod frames;
-pub(super) mod gate;
+pub mod gate;
 pub(super) mod given_paths;
 pub(super) mod lane;
 pub mod outlet;
 pub mod program;
+pub mod route;
 pub mod sources;
 pub mod syntax_load;
 #[cfg(test)]

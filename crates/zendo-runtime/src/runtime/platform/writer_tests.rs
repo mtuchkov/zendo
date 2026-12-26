@@ -10,11 +10,12 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
-use super::{Does, Keys, Writer};
+use super::{Does, Keys, Told, Writer};
 use crate::core::app::{App, BaseHash, Cmd, Msg, step};
 use crate::core::docs;
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::runtime;
+use crate::runtime::Router;
 use crate::runtime::perform;
 use crate::runtime::perform::keys::WRITES;
 use crate::runtime::platform::clock;
@@ -112,16 +113,16 @@ impl Disk {
     }
 }
 
-fn writer() -> (Arc<Disk>, Writer, UnboundedReceiver<Msg>) {
+fn writer() -> (Arc<Disk>, Writer<Router>, UnboundedReceiver<Msg>) {
     let disk = Arc::new(Disk::default());
     let (results, answers) = unbounded_channel();
-    let does: Does = {
+    let does: Does<Router> = {
         let disk = Arc::clone(&disk);
         Arc::new(move |command| disk.write(command))
     };
     (
         disk,
-        Writer::start(does, Sink::new(&results), WRITES),
+        Writer::start(does, Box::new(Sink::new(&results)), WRITES),
         answers,
     )
 }
@@ -323,7 +324,7 @@ fn a_new_note_stays_new_when_its_write_is_replaced() {
 }
 
 /// `wait_for` on a thread, with the answer within `LONG`: none when it still waits.
-fn waited(w: &Writer, path: &Path, number: u64) -> Option<Result<(), String>> {
+fn waited(w: &Writer<Router>, path: &Path, number: u64) -> Option<Result<(), String>> {
     let (w, path, (tx, rx)) = (w.clone(), path.to_path_buf(), mpsc::channel());
     thread::spawn(move || drop(tx.send(w.wait_for(&path, number))));
     rx.recv_timeout(LONG).ok()
@@ -478,7 +479,7 @@ fn one_note(old: &Path) -> (App, Vec<Cmd>) {
 /// does not run: the library of the test is the one that it set.
 async fn pump(
     app: &mut App,
-    executor: &runtime::platform::Executor,
+    executor: &runtime::Executor,
     answers: &mut UnboundedReceiver<Msg>,
     commands: Vec<Cmd>,
 ) {
@@ -516,7 +517,7 @@ async fn a_new_note_at_the_old_name_does_not_write_over_the_moved_note() {
     fs::write(&old, "# A\n").unwrap();
     let (mut app, _) = one_note(&old);
     let (results, mut answers) = unbounded_channel();
-    let executor = runtime::platform::Executor::start(perform::Context::new(root.clone()), results);
+    let executor = runtime::Executor::start(perform::Context::new(root.clone()), results);
     // The move of the title of a closed float (FLOAT-20), which no message asks for.
     let mut commands = testing::move_as_title(&mut app, &old, &moved, clock::now());
     // The first save of the new note, which only the core decides (WRITE-13).
@@ -557,4 +558,7 @@ async fn a_new_note_at_the_old_name_does_not_write_over_the_moved_note() {
 // ADR 0043, COMP-6: the writer tells the end of the requests of a path through the sink of the
 // writes; the answers of `does`, which the dispatch of `perform` made, go into the queue of
 // that sink, so that they keep their order (WRITE-2).
-const _: fn(Does, Sink<writes_io::News>, Keys) -> Writer = Writer::start;
+/// The outlet of the writes of a test, which carries the queue of the root.
+type ToldOfRoot = Box<dyn Told<Msg>>;
+const _: fn(Does<Router>, ToldOfRoot, Keys<Router>) -> Writer<Router> = Writer::start;
+const _: fn(Sink<writes_io::News>) -> ToldOfRoot = |sink| Box::new(sink);

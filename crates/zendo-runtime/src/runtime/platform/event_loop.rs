@@ -24,15 +24,16 @@ pub use input::{Input, spawn_input};
 pub use modes::{kitty, terminal_off, terminal_on};
 pub use panic::Restore;
 
-use crate::core::app;
-use crate::core::app::Msg;
-use crate::runtime::platform::program::{Program, Told};
+use crate::core::shared::At;
+use crate::runtime::platform::program::{MsgOf, Program, Told};
+use crate::runtime::platform::route::Route;
 use crate::runtime::platform::{EXIT_LIMIT, Executor, budget, clock, exit, frames};
 use anyhow::Result;
 use ratatui::backend::Backend;
 use ratatui::crossterm::event::Event;
 use ratatui::layout::Size;
 use std::cell::RefCell;
+use std::fmt::Debug;
 use std::io::Write;
 use std::mem;
 use std::time::{Duration, Instant};
@@ -52,7 +53,7 @@ pub async fn run_on<B: Backend<Error: 'static> + Send + 'static, P: Program>(
     ),
     app: &mut P,
     keys: &mut mpsc::UnboundedReceiver<Input>,
-    begin: impl FnOnce(&P, mpsc::UnboundedSender<Msg>) -> (Executor, Vec<Msg>),
+    begin: impl FnOnce(&P, mpsc::UnboundedSender<MsgOf<P>>) -> (Executor<P::Route>, Vec<MsgOf<P>>),
     given_up: &mut Option<String>,
 ) -> Result<()> {
     let (results_tx, mut results) = mpsc::unbounded_channel();
@@ -140,7 +141,7 @@ pub async fn run_on<B: Backend<Error: 'static> + Send + 'static, P: Program>(
 }
 
 /// The sources follow the subscriptions of the model as it is now (SUB-2).
-fn subscribe<P: Program>(app: &P, executor: &Executor) {
+fn subscribe<P: Program>(app: &P, executor: &Executor<P::Route>) {
     let subs = app.subscriptions();
     #[cfg(test)]
     scenario::record(|| scenario::Did::Subs(subs.iter().map(|sub| format!("{sub:?}")).collect()));
@@ -151,7 +152,7 @@ fn subscribe<P: Program>(app: &P, executor: &Executor) {
 /// the loop at the next draw, now (S81-12). True when the loop draws.
 fn reported<P: Program>(
     app: &mut P,
-    executor: &Executor,
+    executor: &Executor<P::Route>,
     writes: &mut frame::Writes<P::Hits>,
     report: Option<frames::Written>,
 ) -> bool {
@@ -176,8 +177,8 @@ pub(in crate::runtime) const TIMER_GAP: Duration = Duration::from_millis(20);
 /// Each message goes to the core. True when there was one: the screen draws again.
 fn send_all<P: Program>(
     app: &mut P,
-    executor: &Executor,
-    messages: impl IntoIterator<Item = Msg>,
+    executor: &Executor<P::Route>,
+    messages: impl IntoIterator<Item = MsgOf<P>>,
 ) -> bool {
     messages
         .into_iter()
@@ -190,9 +191,9 @@ fn send_all<P: Program>(
 /// frame.
 fn on_results<P: Program>(
     app: &mut P,
-    executor: &Executor,
-    first: Msg,
-    results: &mut mpsc::UnboundedReceiver<Msg>,
+    executor: &Executor<P::Route>,
+    first: MsgOf<P>,
+    results: &mut mpsc::UnboundedReceiver<MsgOf<P>>,
 ) -> bool {
     send(app, executor, first);
     for _ in 0..RESULTS_AT_ONCE {
@@ -208,7 +209,7 @@ fn on_results<P: Program>(
 /// events, and the screen draws once for them.
 fn on_inputs<P: Program>(
     app: &mut P,
-    executor: &Executor,
+    executor: &Executor<P::Route>,
     first: Input,
     keys: &mut mpsc::UnboundedReceiver<Input>,
 ) -> bool {
@@ -225,22 +226,22 @@ fn on_inputs<P: Program>(
 
 /// An input event becomes a message with the time at which the input thread read it: the time
 /// of its actions starts there (RESP-1, MSG-3).
-fn on_input<P: Program>(app: &mut P, executor: &Executor, input: Input) {
+fn on_input<P: Program>(app: &mut P, executor: &Executor<P::Route>, input: Input) {
     let msg = app.message(Told::Input(input.event));
     send_at(app, executor, msg, clock::at(input.read));
 }
 
 /// A message of the runtime itself, with the time of now.
-fn send<P: Program>(app: &mut P, executor: &Executor, msg: Msg) {
+fn send<P: Program>(app: &mut P, executor: &Executor<P::Route>, msg: MsgOf<P>) {
     send_at(app, executor, msg, clock::now());
 }
 
 /// A message with its time: each `update` of the loop goes through here, the one place that
 /// measures it (BUDGET-2).
-fn send_at<P: Program>(app: &mut P, executor: &Executor, msg: Msg, at: app::At) {
+fn send_at<P: Program>(app: &mut P, executor: &Executor<P::Route>, msg: MsgOf<P>, at: At) {
     #[cfg(test)]
     let seen = scenario::recording().then(|| (format!("{msg:?}"), scenario::state_of(app)));
-    let (kind, started) = (msg.kind(), budget::start());
+    let (kind, started) = (<P::Route as Route>::kind(&msg), budget::start());
     let commands = of_core(app.update(msg, at));
     #[cfg(test)]
     scenario::updated(app, seen, kind);
@@ -250,7 +251,7 @@ fn send_at<P: Program>(app: &mut P, executor: &Executor, msg: Msg, at: app::At) 
 
 /// The commands that a step of the core returned, as they leave the core: a test records them
 /// there, so that a command that the runtime adds after it is not one of the core (CORE-3).
-fn of_core(commands: Vec<app::Cmd>) -> Vec<app::Cmd> {
+fn of_core<C: Debug>(commands: Vec<C>) -> Vec<C> {
     #[cfg(test)]
     scenario::asked(&commands);
     commands
@@ -267,14 +268,14 @@ const RESULTS_AT_ONCE: usize = 256;
 async fn leaves<P: Program>(
     screen: &mut Screen<P::Hits>,
     app: &mut P,
-    executor: &mut Executor,
-    results: &mut mpsc::UnboundedReceiver<Msg>,
+    executor: &mut Executor<P::Route>,
+    results: &mut mpsc::UnboundedReceiver<MsgOf<P>>,
     (given_up, deadline): (&mut Option<String>, &mut Option<Instant>),
 ) -> bool {
-    let step = |app: &mut P, executor: &Executor, msg: Msg| send(app, executor, msg);
+    let step = |app: &mut P, executor: &Executor<P::Route>, msg: MsgOf<P>| send(app, executor, msg);
     let until = deadline.unwrap_or_else(|| Instant::now() + EXIT_LIMIT);
     let screen = RefCell::new(screen);
-    let settle = |app: &mut P, executor: &Executor| {
+    let settle = |app: &mut P, executor: &Executor<P::Route>| {
         let msg = app.message(Told::Settle);
         send(app, executor, msg);
         let quits = app.quits();
@@ -289,7 +290,7 @@ async fn leaves<P: Program>(
         }
         quits
     };
-    let paint = |app: &mut P, executor: &Executor| {
+    let paint = |app: &mut P, executor: &Executor<P::Route>| {
         drop(draw(
             &mut screen.borrow_mut(),
             app,
@@ -317,7 +318,7 @@ async fn leaves<P: Program>(
 
 /// The first size of the terminal, each later one comes as an event (LAYOUT-4); then its keyboard
 /// protocol, so that the first fit has that size.
-fn told_the_terminal<P: Program>(app: &mut P, executor: &Executor, size: Option<Size>) {
+fn told_the_terminal<P: Program>(app: &mut P, executor: &Executor<P::Route>, size: Option<Size>) {
     if let Some(size) = size {
         let resize = app.message(Told::Input(Event::Resize(size.width, size.height)));
         send(app, executor, resize);

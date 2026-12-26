@@ -10,13 +10,14 @@ use crate::core::shared::library_io;
 use crate::core::shared::tree_io;
 use crate::core::shared::writes_io;
 use crate::core::{agent, docs};
-use crate::runtime::Engine;
+use crate::runtime::Executor;
 use crate::runtime::agent::agent_gate::{self, AgentGate};
-use crate::runtime::platform::Executor;
 use crate::runtime::platform::event_loop::Effect;
 use crate::runtime::platform::gate::Gate;
 use crate::runtime::platform::sources::Asked;
 use crate::runtime::platform::writer::{self, Writer};
+use crate::runtime::sink::Sink;
+use crate::runtime::{Engine, Router};
 use crate::text::osc52;
 use ratatui::buffer::Buffer;
 use std::ops::ControlFlow;
@@ -59,7 +60,10 @@ pub(in crate::runtime) fn change_of(command: &Cmd) -> Option<&'static str> {
 
 /// The gate of the commands for the agent that wait for the writes of their step (COMMAND-7):
 /// over the writer of the documents `writer`; the loop wakes by `wake` when the writes end.
-pub(in crate::runtime) fn gate(writer: Writer, wake: Arc<Notify>) -> Box<dyn Gate + Send> {
+pub(in crate::runtime) fn gate(
+    writer: Writer<Router>,
+    wake: Arc<Notify>,
+) -> Box<dyn Gate<Router> + Send> {
     Box::new(AgentGate::new(writer, wake))
 }
 
@@ -100,7 +104,7 @@ pub(in crate::runtime) fn effect(command: Cmd) -> Effect<Engine> {
         ),
         Cmd::Pointer(ask) => Effect::Read(Box::new(
             |frame: Option<&Buffer>, engine: &Engine, executor: &Executor| {
-                executor.tell(engine.screen_text(frame, ask));
+                Sink::new(executor.results()).send(engine.screen_text(frame, ask));
             },
         )),
         other => Effect::Run(other),
@@ -110,7 +114,7 @@ pub(in crate::runtime) fn effect(command: Cmd) -> Effect<Engine> {
 /// What the router tells the writer of the documents (WRITE-1, WRITE-2): which commands go to
 /// it, the queue of the path of each, and what the answers of a write say. So the writer matches
 /// no command of a pillar (PILLAR-18).
-pub(in crate::runtime) const WRITES: writer::Keys = writer::Keys {
+pub(in crate::runtime) const WRITES: writer::Keys<Router> = writer::Keys {
     goes: to_writer,
     queue: queue_of,
     write: write_of,

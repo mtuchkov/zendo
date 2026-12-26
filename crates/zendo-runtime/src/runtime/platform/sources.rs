@@ -85,7 +85,7 @@ pub(in crate::runtime) trait Start {
 
 /// What the core asked of a source, in the sequence of its facts (SUB-3, TICKET-1): a look at the
 /// disk, or a scan of the tree. The router names the command.
-pub(in crate::runtime) enum Asked {
+pub enum Asked {
     Look(Look),
     Scan(Scan),
 }

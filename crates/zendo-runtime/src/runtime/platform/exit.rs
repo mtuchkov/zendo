@@ -8,10 +8,8 @@ use std::time::Duration;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::Executor;
-use super::program::{Program, Told};
-use crate::core::app;
-use crate::core::app::Msg;
-use crate::runtime::perform::keys;
+use super::program::{CmdOf, MsgOf, Program, Told};
+use super::route::Route;
 use crate::runtime::platform::clock;
 use std::path::PathBuf;
 use std::{iter, time as std_time};
@@ -42,23 +40,23 @@ pub enum Exit {
 /// commands.
 pub async fn exit<P: Program>(
     app: &mut P,
-    executor: &mut Executor,
-    results: &mut UnboundedReceiver<Msg>,
+    executor: &mut Executor<P::Route>,
+    results: &mut UnboundedReceiver<MsgOf<P>>,
     deadline: std_time::Instant,
     (mut step, mut settle): (
-        impl FnMut(&mut P, &Executor, Msg),
-        impl FnMut(&mut P, &Executor) -> bool,
+        impl FnMut(&mut P, &Executor<P::Route>, MsgOf<P>),
+        impl FnMut(&mut P, &Executor<P::Route>) -> bool,
     ),
-    mut draw: impl FnMut(&mut P, &Executor),
+    mut draw: impl FnMut(&mut P, &Executor<P::Route>),
 ) -> Exit {
     let limit = deadline.saturating_duration_since(std_time::Instant::now());
     let started = std_time::Instant::now();
-    let shared: &Executor = executor;
+    let shared: &Executor<P::Route> = executor;
     let left = leave(
         app,
         results,
         limit,
-        |app: &mut P, msg: Msg| step(app, shared, msg),
+        |app: &mut P, msg: MsgOf<P>| step(app, shared, msg),
         |app: &mut P| draw(app, shared),
     )
     .await;
@@ -78,14 +76,14 @@ pub async fn exit<P: Program>(
 /// asked; a call with no quit clears it, so the next quit has a limit of its own (S76-2).
 pub async fn leaving<P: Program>(
     app: &mut P,
-    executor: &mut Executor,
-    results: &mut UnboundedReceiver<Msg>,
+    executor: &mut Executor<P::Route>,
+    results: &mut UnboundedReceiver<MsgOf<P>>,
     (deadline, limit): (&mut Option<std_time::Instant>, Duration),
     steps: (
-        impl FnMut(&mut P, &Executor, Msg),
-        impl FnMut(&mut P, &Executor) -> bool,
+        impl FnMut(&mut P, &Executor<P::Route>, MsgOf<P>),
+        impl FnMut(&mut P, &Executor<P::Route>) -> bool,
     ),
-    draw: impl FnMut(&mut P, &Executor),
+    draw: impl FnMut(&mut P, &Executor<P::Route>),
 ) -> Option<Exit> {
     if !app.quit() {
         *deadline = None;
@@ -99,9 +97,9 @@ pub async fn leaving<P: Program>(
 /// and does its commands, `draw` draws the screen, which shows "saving…".
 pub async fn leave<P: Program>(
     app: &mut P,
-    results: &mut UnboundedReceiver<Msg>,
+    results: &mut UnboundedReceiver<MsgOf<P>>,
     limit: Duration,
-    mut step: impl FnMut(&mut P, Msg),
+    mut step: impl FnMut(&mut P, MsgOf<P>),
     mut draw: impl FnMut(&mut P),
 ) -> Left {
     let end = tokio_time::Instant::now() + limit;
@@ -125,9 +123,9 @@ pub async fn leave<P: Program>(
 /// answer, for the screen and for the terminal after the exit (FAIL-6, S76-5, S76-38).
 pub fn end<P: Program>(
     app: &mut P,
-    executor: &mut Executor,
+    executor: &mut Executor<P::Route>,
     limit: Duration,
-    draw: impl FnMut(&mut P, &Executor),
+    draw: impl FnMut(&mut P, &Executor<P::Route>),
 ) -> Option<String> {
     let change = executor.finish(limit);
     ended(app, executor, change, draw)
@@ -137,9 +135,9 @@ pub fn end<P: Program>(
 /// exit gave up, also on the screen.
 fn ended<P: Program>(
     app: &mut P,
-    executor: &mut Executor,
+    executor: &mut Executor<P::Route>,
     change: Option<&'static str>,
-    draw: impl FnMut(&mut P, &Executor),
+    draw: impl FnMut(&mut P, &Executor<P::Route>),
 ) -> Option<String> {
     let moves = app.moves(change);
     // The writes that the lane held behind a command that did not end never ran (B4B-173).
@@ -151,9 +149,9 @@ fn ended<P: Program>(
 /// still runs.
 fn told<P: Program>(
     app: &mut P,
-    executor: &mut Executor,
+    executor: &mut Executor<P::Route>,
     why: Option<String>,
-    mut draw: impl FnMut(&mut P, &Executor),
+    mut draw: impl FnMut(&mut P, &Executor<P::Route>),
 ) -> Option<String> {
     let why = why?;
     // The words go to the status bar as a message, in a full step of the core: with a quit asked
@@ -178,8 +176,8 @@ fn told<P: Program>(
 pub fn way_out<T, E, P: Program>(
     result: Result<T, E>,
     app: &mut P,
-    executor: &mut Executor,
-    results: &mut UnboundedReceiver<Msg>,
+    executor: &mut Executor<P::Route>,
+    results: &mut UnboundedReceiver<MsgOf<P>>,
     given_up: &mut Option<String>,
 ) -> Result<T, E> {
     if result.is_err() {
@@ -222,7 +220,7 @@ pub fn way_out<T, E, P: Program>(
 }
 
 /// The answers that wait go to the model; the commands of their steps.
-fn drained<P: Program>(app: &mut P, results: &mut UnboundedReceiver<Msg>) -> Vec<app::Cmd> {
+fn drained<P: Program>(app: &mut P, results: &mut UnboundedReceiver<MsgOf<P>>) -> Vec<CmdOf<P>> {
     iter::from_fn(|| results.try_recv().ok())
         .flat_map(|msg| app.update(msg, clock::now()))
         .collect()
@@ -236,24 +234,17 @@ fn drained<P: Program>(app: &mut P, results: &mut UnboundedReceiver<Msg>) -> Vec
 /// that did not go.
 fn late_writes<P: Program>(
     app: &mut P,
-    executor: &Executor,
-    results: &mut UnboundedReceiver<Msg>,
-    mut late: Vec<app::Cmd>,
+    executor: &Executor<P::Route>,
+    results: &mut UnboundedReceiver<MsgOf<P>>,
+    mut late: Vec<CmdOf<P>>,
     end: std_time::Instant,
 ) -> Vec<PathBuf> {
-    use crate::core::app::{Cmd, FileOp, SafeCmd};
-    // A write of a document is what the router tells the writer (`keys::write_of`).
-    let of_files = |cmd: &Cmd| {
-        keys::write_of(cmd).is_some()
-            || matches!(
-                cmd,
-                Cmd::Safe(SafeCmd::NoteFollowed { .. }) | Cmd::File(FileOp::Move { .. })
-            )
-    };
+    // A write of a document, a move and a note that follows are what the router names.
+    let of_files = |cmd: &CmdOf<P>| <P::Route as Route>::of_files(cmd);
     // Each round does what the answers of the round before released; a chain has a round for each
     // of its moves and one for the saves.
     for _ in 0..16 {
-        let now: Vec<Cmd> = late.into_iter().filter(of_files).collect();
+        let now: Vec<CmdOf<P>> = late.into_iter().filter(of_files).collect();
         if now.is_empty() {
             return Vec::new();
         }
@@ -268,7 +259,7 @@ fn late_writes<P: Program>(
         late = drained(app, results);
     }
     late.iter()
-        .filter_map(|cmd| keys::write_of(cmd).cloned())
+        .filter_map(|cmd| <P::Route as Route>::write_of(cmd).cloned())
         .collect()
 }
 

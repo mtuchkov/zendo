@@ -3,8 +3,6 @@
 //! the exit, and when one of them holds the thread, a thread of its own does the commands behind
 //! it. A command that changes something and still runs at the limit is given up: its name comes
 //! back for the message of the exit, and a file written in place keeps its backup (FAIL-7).
-use crate::core::app::Cmd;
-use crate::runtime::perform::keys;
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, mpsc};
@@ -13,19 +11,21 @@ use std::thread::{Builder, JoinHandle};
 use std::time::{Duration, Instant};
 
 /// Does one command and sends its answer.
-type Work = Arc<dyn Fn(Cmd) + Send + Sync>;
+type Work<C> = Arc<dyn Fn(C) + Send + Sync>;
 
 /// The exit looks this often whether the thread of the lane is still there.
 const LOOK: Duration = Duration::from_millis(50);
 
 /// What the user loses when a command is not done at the exit: its name for a message, or none
-/// when the command only gives an answer (WRITE-7). The router gives it (`perform::keys`), so the
+/// when the command only gives an answer (WRITE-7). The router gives it (`Route::change`), so the
 /// lane matches no command of a pillar (PILLAR-18).
-pub(in crate::runtime) type Change = fn(&Cmd) -> Option<&'static str>;
+pub(in crate::runtime) type Change<C> = fn(&C) -> Option<&'static str>;
 
-#[derive(Default)]
-struct State {
-    queue: VecDeque<Cmd>,
+/// The path of the write of a document that a command is, which the router gives.
+pub(in crate::runtime) type WriteOf<C> = fn(&C) -> Option<&PathBuf>;
+
+struct State<C> {
+    queue: VecDeque<C>,
     /// The thread does a command now: what the command changes (`Change`).
     running: Option<Option<&'static str>>,
     /// The exit began: no new answer is read.
@@ -39,20 +39,36 @@ struct State {
     closes: usize,
 }
 
-struct Shared {
-    state: Mutex<State>,
-    changed: Condvar,
-    /// What a command changes, which the router gives.
-    change: Change,
+impl<C> Default for State<C> {
+    fn default() -> Self {
+        Self {
+            queue: VecDeque::new(),
+            running: None,
+            closed: false,
+            taken: false,
+            ended: false,
+            #[cfg(test)]
+            closes: 0,
+        }
+    }
 }
 
-impl Shared {
-    fn lock(&self) -> MutexGuard<'_, State> {
+struct Shared<C> {
+    state: Mutex<State<C>>,
+    changed: Condvar,
+    /// What a command changes, which the router gives.
+    change: Change<C>,
+    /// The path of the write of a document that a command is, which the router gives.
+    write_of: WriteOf<C>,
+}
+
+impl<C> Shared<C> {
+    fn lock(&self) -> MutexGuard<'_, State<C>> {
         self.state.lock().unwrap()
     }
 
     /// The next command for the thread of the lane; none ends the thread.
-    fn next(&self) -> Option<Cmd> {
+    fn next(&self) -> Option<C> {
         let mut state = self.lock();
         state.running = None;
         loop {
@@ -78,22 +94,27 @@ impl Shared {
     }
 }
 
-pub(in crate::runtime) struct Lane {
-    shared: Arc<Shared>,
-    work: Work,
+pub(in crate::runtime) struct Lane<C> {
+    shared: Arc<Shared<C>>,
+    work: Work<C>,
     worker: Option<JoinHandle<()>>,
 }
 
-impl Lane {
+impl<C: Send + 'static> Lane<C> {
     /// The lane whose thread does each command with `work`; `change` names what a command
-    /// changes, for the exit.
-    pub fn start(work: impl Fn(Cmd) + Send + Sync + 'static, change: Change) -> Self {
+    /// changes, for the exit, and `write_of` the document that a write is.
+    pub fn start(
+        work: impl Fn(C) + Send + Sync + 'static,
+        change: Change<C>,
+        write_of: WriteOf<C>,
+    ) -> Self {
         let shared = Arc::new(Shared {
             state: Mutex::default(),
             changed: Condvar::new(),
             change,
+            write_of,
         });
-        let work: Work = Arc::new(work);
+        let work: Work<C> = Arc::new(work);
         let (theirs, does) = (Arc::clone(&shared), Arc::clone(&work));
         let worker = Builder::new().name("zendo-ordered".into()).spawn(move || {
             while let Some(command) = theirs.next() {
@@ -108,7 +129,7 @@ impl Lane {
     }
 
     /// One more command, behind the ones that wait.
-    pub fn push(&self, command: Cmd) {
+    pub fn push(&self, command: C) {
         self.shared.lock().queue.push_back(command);
         self.shared.changed.notify_all();
     }
@@ -120,7 +141,7 @@ impl Lane {
             .lock()
             .queue
             .iter()
-            .filter_map(|command| keys::write_of(command).cloned())
+            .filter_map(|command| (self.shared.write_of)(command).cloned())
             .collect()
     }
 
@@ -178,12 +199,12 @@ impl Lane {
     /// (S76-11).
     fn take_until(
         &mut self,
-        mut state: MutexGuard<'_, State>,
+        mut state: MutexGuard<'_, State<C>>,
         end: Instant,
     ) -> Option<&'static str> {
         state.taken = true;
         let change = self.shared.change;
-        let rest: Vec<Cmd> = state
+        let rest: Vec<C> = state
             .queue
             .drain(..)
             .filter(|command| change(command).is_some())

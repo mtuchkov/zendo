@@ -1,11 +1,11 @@
 //! The program that the loop runs (ADR 0028): the model of the app with the step, the
 //! subscriptions, the times and the view of the core over it. The binding at the runtime root
 //! implements it, so that the loop and the exit name no step, query or view of the core
-//! (PILLAR-18). The messages, the commands and the subscriptions are still those of the core,
-//! until the executor and the sources take them as types of the program.
+//! (PILLAR-18). The messages, the commands and the subscriptions are those of its router
+//! (`Route`), which the executor runs.
 use super::Executor;
 use super::event_loop::Effect;
-use crate::core::app::{Cmd, Msg, Sub};
+use super::route::Route;
 use crate::core::shared::At;
 use ratatui::crossterm::event::Event;
 use ratatui::layout::Size;
@@ -37,6 +37,13 @@ pub enum Told {
     Say(String),
 }
 
+/// A message of the program `P`.
+pub type MsgOf<P> = <<P as Program>::Route as Route>::Msg;
+/// A command of the program `P`.
+pub type CmdOf<P> = <<P as Program>::Route as Route>::Cmd;
+/// A subscription of the program `P`.
+pub type SubOf<P> = <<P as Program>::Route as Route>::Sub;
+
 /// The shape and the color of the cursor; no color: the color of the terminal (FLOAT-16).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cursor {
@@ -46,8 +53,10 @@ pub struct Cursor {
 
 /// What the loop runs, one step at a time, and what it reads of it between the steps.
 pub trait Program: Sized + 'static {
+    /// The router of the commands of the program, which the executor runs.
+    type Route: Route;
     /// One step: the message with its time, and the commands that the step returns (MSG-3).
-    fn update(&mut self, msg: Msg, at: At) -> Vec<Cmd>;
+    fn update(&mut self, msg: MsgOf<Self>, at: At) -> Vec<CmdOf<Self>>;
     /// The elements of a frame that the view names, which the program reads once the terminal
     /// shows the frame (MOUSE-1, MOUSE-2).
     type Hits: Send + 'static;
@@ -55,14 +64,14 @@ pub trait Program: Sized + 'static {
     type Cache;
     /// The message of the program for what the loop tells it; a mouse event names the elements
     /// of the frame that the terminal shows (MOUSE-1).
-    fn message(&mut self, told: Told) -> Msg;
+    fn message(&mut self, told: Told) -> MsgOf<Self>;
     /// What the loop does with the command `cmd`: the program names its effect (PILLAR-18).
-    fn effect(cmd: Cmd) -> Effect<Self>;
+    fn effect(cmd: CmdOf<Self>) -> Effect<Self>;
     /// The sound of a turn that ended, from the player of the program; false when none plays: the
     /// loop then writes the terminal bell, between two frames (ATTN-12).
     fn ring() -> bool;
     /// The subscriptions as the model is now (SUB-2).
-    fn subscriptions(&self) -> Vec<Sub>;
+    fn subscriptions(&self) -> Vec<SubOf<Self>>;
     /// The time of the next timed change of the model.
     fn next_wake(&self) -> Option<Instant>;
     /// The wait for one more frame of an animation, with no message (VIEW-9).
@@ -72,7 +81,7 @@ pub trait Program: Sized + 'static {
     /// The number of the last frame after messages (FRAME-7).
     fn frames(&self) -> u64;
     /// The cache of the view in the executor `executor`.
-    fn cache(executor: &Executor) -> &Mutex<Self::Cache>;
+    fn cache(executor: &Executor<Self::Route>) -> &Mutex<Self::Cache>;
     /// The view at the time `at` with the cache `decor`: the elements of the frame for the mouse
     /// (VIEW-2, MOUSE-2).
     fn view(&self, frame: &mut ratatui::Frame, at: At, decor: &Self::Cache) -> Self::Hits;

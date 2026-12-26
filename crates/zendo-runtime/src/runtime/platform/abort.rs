@@ -4,42 +4,53 @@
 //! already runs is not stopped in its middle: a blocking call has no point where it waits, so it
 //! runs to its end, unless it reads `stopped` between its steps (TICKET-10), and its answer is
 //! dropped. The ticket keeps the screen right in each case; the abort only saves work (TICKET-3).
+//! The router gives the key of a task, its field and its ticket, which stay inside the command of
+//! its pillar (TICKET-1): the table names no command (PILLAR-18).
 use std::collections::HashMap;
+use std::hash::Hash;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use crate::core::app;
-use crate::core::app::{Cmd, Task, Ticket};
 use std::cell::RefCell;
 
-type Key = (Task, Ticket);
+/// The handles of the tasks that wait or run, by their key `K`.
+pub(in crate::runtime) struct Aborts<K>(Arc<Mutex<HashMap<K, Arc<AtomicBool>>>>);
 
-/// The handles of the tasks that wait or run, by their field and ticket.
-#[derive(Clone, Default)]
-pub(in crate::runtime) struct Aborts(Arc<Mutex<HashMap<Key, Arc<AtomicBool>>>>);
-
-/// The abort handle of one task: it leaves the table when the task ends.
-pub(in crate::runtime) struct Handle {
-    key: Key,
-    flag: Arc<AtomicBool>,
-    table: Aborts,
+impl<K> Clone for Aborts<K> {
+    fn clone(&self) -> Self {
+        Self(Arc::clone(&self.0))
+    }
 }
 
-impl Aborts {
-    fn lock(&self) -> MutexGuard<'_, HashMap<Key, Arc<AtomicBool>>> {
+impl<K> Default for Aborts<K> {
+    fn default() -> Self {
+        Self(Arc::default())
+    }
+}
+
+/// The abort handle of one task: it leaves the table when the task ends.
+pub(in crate::runtime) struct Handle<K: Copy + Eq + Hash> {
+    key: K,
+    flag: Arc<AtomicBool>,
+    table: Aborts<K>,
+}
+
+impl<K: Copy + Eq + Hash> Aborts<K> {
+    fn lock(&self) -> MutexGuard<'_, HashMap<K, Arc<AtomicBool>>> {
         self.0.lock().unwrap()
     }
 
-    /// A command with a ticket gets its handle when it goes to the runtime.
-    pub(in crate::runtime) fn keep(&self, command: &Cmd) {
-        if let Some(key) = command.task() {
+    /// A command with a ticket, whose key is `key`, gets its handle when it goes to the runtime.
+    pub(in crate::runtime) fn keep(&self, key: Option<K>) {
+        if let Some(key) = key {
             self.lock().insert(key, Arc::default());
         }
     }
 
-    /// The handle of the task of `command`, when it starts; none for a command with no ticket.
-    pub(in crate::runtime) fn take(&self, command: &Cmd) -> Option<Handle> {
-        let key = command.task()?;
+    /// The handle of the task `key` of a command, when it starts; none for a command with no
+    /// ticket.
+    pub(in crate::runtime) fn take(&self, key: Option<K>) -> Option<Handle<K>> {
+        let key = key?;
         let flag = Arc::clone(self.lock().entry(key).or_default());
         Some(Handle {
             key,
@@ -48,10 +59,9 @@ impl Aborts {
         })
     }
 
-    /// The core cancelled the request `ticket` of `task`: its task does not start, or its answer
-    /// is dropped.
-    pub(in crate::runtime) fn abort(&self, task: Task, ticket: Ticket) {
-        if let Some(flag) = self.lock().get(&(task, ticket)) {
+    /// The core cancelled the request `key`: its task does not start, or its answer is dropped.
+    pub(in crate::runtime) fn abort(&self, key: K) {
+        if let Some(flag) = self.lock().get(&key) {
             flag.store(true, Ordering::SeqCst);
         }
     }
@@ -63,13 +73,13 @@ impl Aborts {
     }
 }
 
-impl Handle {
+impl<K: Copy + Eq + Hash> Handle<K> {
     pub(in crate::runtime) fn aborted(&self) -> bool {
         self.flag.load(Ordering::SeqCst)
     }
 }
 
-impl Drop for Handle {
+impl<K: Copy + Eq + Hash> Drop for Handle<K> {
     fn drop(&mut self) {
         let mut table = self.table.lock();
         if table
@@ -81,14 +91,14 @@ impl Drop for Handle {
     }
 }
 
-/// Does `command` unless its task was aborted, and gives its answer unless it was aborted while
-/// it ran (TICKET-8).
-pub(in crate::runtime) fn unless_aborted(
-    aborts: &Aborts,
-    command: Cmd,
-    does: impl FnOnce(Cmd) -> Vec<app::Msg>,
-) -> Vec<app::Msg> {
-    let handle = aborts.take(&command);
+/// Does `command`, whose task has the key `key`, unless its task was aborted, and gives its answer
+/// unless it was aborted while it ran (TICKET-8).
+pub(in crate::runtime) fn unless_aborted<K: Copy + Eq + Hash, C, M>(
+    aborts: &Aborts<K>,
+    (command, key): (C, Option<K>),
+    does: impl FnOnce(C) -> Vec<M>,
+) -> Vec<M> {
+    let handle = aborts.take(key);
     if handle.as_ref().is_some_and(Handle::aborted) {
         return Vec::new();
     }

@@ -14,8 +14,9 @@ use start::{begin, started, tell_the_sync};
 
 use crate::core::app::Msg;
 use crate::runtime::Engine;
+use crate::runtime::Executor;
 use crate::runtime::platform::event_loop;
-use crate::runtime::platform::{Executor, frames, tty};
+use crate::runtime::platform::{frames, tty};
 use crate::runtime::sink::Sink;
 use anyhow::Result;
 use ratatui::backend::Backend;

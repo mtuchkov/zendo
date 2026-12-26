@@ -5,6 +5,7 @@ use super::modes::cursor_shape;
 use super::send;
 use crate::runtime::platform::frames::{Writer, Written};
 use crate::runtime::platform::program::{Program, Told};
+use crate::runtime::platform::route::Route;
 use crate::runtime::platform::{Executor, budget, clock, digest, frames};
 use anyhow::Result;
 use ratatui::Terminal;
@@ -77,7 +78,7 @@ impl<H> Screen<H> {
     pub(super) fn finish<P: Program<Hits = H>>(
         &mut self,
         app: &mut P,
-        executor: &Executor,
+        executor: &Executor<P::Route>,
         wait: Duration,
     ) {
         let running = self.writer.finish_within(wait);
@@ -112,7 +113,7 @@ where
 pub(super) fn draw<P: Program>(
     screen: &mut Screen<P::Hits>,
     app: &mut P,
-    executor: &Executor,
+    executor: &Executor<P::Route>,
     why: Redraw,
 ) -> Result<()> {
     // A writer that is gone shows nothing more: the loop ends, and the terminal goes back. Its
@@ -138,7 +139,7 @@ type Cells<H> = (Buffer, H);
 fn frame<P: Program>(
     canvas: &mut Terminal<TestBackend>,
     app: &mut P,
-    executor: &Executor,
+    executor: &Executor<P::Route>,
     why: Redraw,
 ) -> Result<Filled<P::Hits>> {
     // The frame has the size that the model knows: each new size comes as a message (LAYOUT-4).
@@ -234,7 +235,7 @@ impl<H> Writes<H> {
 /// minute of `utc`, the clock of the loop (FRAME-9, S81-16).
 pub(super) fn written<P: Program>(
     app: &mut P,
-    executor: &Executor,
+    executor: &Executor<P::Route>,
     writes: &mut Writes<P::Hits>,
     written: Written,
     utc: chrono::DateTime<chrono::Utc>,
@@ -256,8 +257,8 @@ pub(super) fn written<P: Program>(
 
 /// A write of frame `number` that took `took`, `ended` or still running at the exit: a record
 /// when it is slow, at most ten in a second (FRAME-8).
-fn slow<H>(
-    executor: &Executor,
+fn slow<R: Route, H>(
+    executor: &Executor<R>,
     writes: &mut Writes<H>,
     (number, took): (u64, Duration),
     ended: bool,

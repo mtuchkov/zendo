@@ -12,73 +12,106 @@ use std::time::Instant;
 
 use tokio::sync::mpsc::UnboundedSender;
 
-use crate::core::app::{Cmd, Msg};
-use crate::runtime::sink::Sink;
+use super::outlet::Outlet;
+use super::route::Route;
 use std::thread::Builder;
 
 /// Does one write and gives its answers.
-pub(in crate::runtime) type Does = Arc<dyn Fn(Cmd) -> Vec<Msg> + Send + Sync>;
+pub(in crate::runtime) type Does<R> =
+    Arc<dyn Fn(<R as Route>::Cmd) -> Vec<<R as Route>::Msg> + Send + Sync>;
 
 /// What the router knows of the commands of the writer (WRITE-1, WRITE-2), so that the writer
 /// matches no command of a pillar (PILLAR-18).
-#[derive(Clone, Copy)]
-pub(in crate::runtime) struct Keys {
+pub struct Keys<R: Route> {
     /// The command goes to the writer: a write of a document, or a command of its backup.
-    pub goes: fn(&Cmd) -> bool,
+    pub goes: fn(&R::Cmd) -> bool,
     /// The path of the queue of a command; none: the writer does it at once.
-    pub queue: fn(&Cmd) -> Option<&PathBuf>,
+    pub queue: fn(&R::Cmd) -> Option<&PathBuf>,
     /// The path of the write of a document that a command is: a request with a number.
-    pub write: fn(&Cmd) -> Option<&PathBuf>,
+    pub write: fn(&R::Cmd) -> Option<&PathBuf>,
     /// Why a write of the path did not write the file, by its answers; none when it did.
-    pub failure: fn(&Path, &[Msg]) -> Option<String>,
+    pub failure: fn(&Path, &[R::Msg]) -> Option<String>,
     /// The request `new` takes the place of the request `old`, which never runs (WRITE-2).
-    pub replace: fn(Cmd, Cmd) -> Cmd,
+    pub replace: fn(R::Cmd, R::Cmd) -> R::Cmd,
+}
+
+impl<R: Route> Clone for Keys<R> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<R: Route> Copy for Keys<R> {}
+
+/// The outlet of the news of the writes, which carries the queue of the answers of `does` too:
+/// one value carries both ways, so they reach the same queue in the order of the sends (ADR 0043,
+/// COMP-6, WRITE-2).
+pub trait Told<M>: Outlet<writes_io::News> {
+    /// The queue under the outlet, for what is wrapped already: the answers of `does`.
+    fn queue(&self) -> &UnboundedSender<M>;
 }
 
 /// The queue of one path.
-#[derive(Default)]
-struct Queue {
+struct Queue<C> {
     /// A write of the path runs.
     busy: bool,
     /// The commands that wait, in their order, and the number of requests that each stands for:
     /// of the writes after the last command of a backup, only the last one waits (WRITE-2).
-    waiting: VecDeque<(Cmd, u64)>,
+    waiting: VecDeque<(C, u64)>,
     /// The requests of the path that ended, counted from the first one.
     done: u64,
     /// The numbers of the last requests that failed, with the failure.
     failed: Vec<(RangeInclusive<u64>, String)>,
 }
 
+impl<C> Default for Queue<C> {
+    fn default() -> Self {
+        Self {
+            busy: false,
+            waiting: VecDeque::new(),
+            done: 0,
+            failed: Vec::new(),
+        }
+    }
+}
+
 /// The failed requests that a path remembers: a question waits for the write of its own step.
 const FAILURES: usize = 16;
 
-type Paths = HashMap<PathBuf, Queue>;
+type Paths<C> = HashMap<PathBuf, Queue<C>>;
 
-struct Shared {
-    paths: Mutex<Paths>,
+struct Shared<R: Route> {
+    paths: Mutex<Paths<R::Cmd>>,
     /// A write ended.
     ended: Condvar,
     /// The number of the last request of each path that `expect` gave.
     asked: Mutex<HashMap<PathBuf, u64>>,
-    does: Does,
+    does: Does<R>,
     /// The answers of `does`: the messages of the root that the dispatch of `perform` wrapped.
-    results: UnboundedSender<Msg>,
-    /// The news of the writes that the writer tells itself: the end of the requests of a path
-    /// (ADR 0043).
-    told: Sink<writes_io::News>,
+    results: UnboundedSender<R::Msg>,
+    /// The news of the writes that the writer tells itself, into the same queue: the end of the
+    /// requests of a path (ADR 0043).
+    told: Box<dyn Told<R::Msg>>,
     /// What the router knows of the commands.
-    keys: Keys,
+    keys: Keys<R>,
 }
 
-#[derive(Clone)]
-pub(in crate::runtime) struct Writer {
-    shared: Arc<Shared>,
+pub struct Writer<R: Route> {
+    shared: Arc<Shared<R>>,
 }
 
-impl Writer {
+impl<R: Route> Clone for Writer<R> {
+    fn clone(&self) -> Self {
+        Self {
+            shared: Arc::clone(&self.shared),
+        }
+    }
+}
+
+impl<R: Route> Writer<R> {
     /// The writer whose requests `does` does; their answers and the end of the requests of a
     /// path go into the one queue of `told`, in this order (WRITE-2). `keys` come from the router.
-    pub fn start(does: Does, told: Sink<writes_io::News>, keys: Keys) -> Self {
+    pub fn start(does: Does<R>, told: Box<dyn Told<R::Msg>>, keys: Keys<R>) -> Self {
         Self {
             shared: Arc::new(Shared {
                 paths: Mutex::default(),
@@ -128,7 +161,7 @@ impl Writer {
 
     /// A write of a document; returns at once. While a write of its path runs, it waits, in the
     /// place of the request that waited.
-    pub fn push(&self, command: Cmd) {
+    pub fn push(&self, command: R::Cmd) {
         let keys = self.shared.keys;
         let Some(path) = (keys.queue)(&command) else {
             return self.shared.answer((self.shared.does)(command));
@@ -152,7 +185,7 @@ impl Writer {
         // Without a thread of its own, the caller does the write: it is late, not lost.
         let job = Arc::new(Mutex::new(Some(command)));
         let (theirs, shared) = (Arc::clone(&job), Arc::clone(&self.shared));
-        let take = |job: &Mutex<Option<Cmd>>| job.lock().unwrap().take();
+        let take = |job: &Mutex<Option<R::Cmd>>| job.lock().unwrap().take();
         let thread = Builder::new().name("zendo-write".into());
         if thread
             .spawn(move || {
@@ -200,12 +233,12 @@ impl Writer {
     }
 }
 
-impl Shared {
-    fn lock(&self) -> MutexGuard<'_, Paths> {
+impl<R: Route> Shared<R> {
+    fn lock(&self) -> MutexGuard<'_, Paths<R::Cmd>> {
         self.paths.lock().unwrap()
     }
 
-    fn answer(&self, messages: Vec<Msg>) {
+    fn answer(&self, messages: Vec<R::Msg>) {
         messages
             .into_iter()
             .for_each(|msg| drop(self.results.send(msg)));
@@ -213,7 +246,7 @@ impl Shared {
 
     /// The writes of one path, one after the other, until none waits. The answers of a write go
     /// before the write counts as ended, so that a caller of `settle` or `wait_for` finds them.
-    fn run(&self, first: Cmd) {
+    fn run(&self, first: R::Cmd) {
         let Some(path) = (self.keys.queue)(&first).cloned() else {
             return;
         };
@@ -235,7 +268,7 @@ impl Shared {
         path: &Path,
         (stands, write): (u64, bool),
         failed: Option<String>,
-    ) -> Option<(Cmd, u64)> {
+    ) -> Option<(R::Cmd, u64)> {
         let mut paths = self.lock();
         let queue = paths.entry(path.to_path_buf()).or_default();
         queue.done += stands;
