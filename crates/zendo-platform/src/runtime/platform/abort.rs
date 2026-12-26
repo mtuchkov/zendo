@@ -119,7 +119,7 @@ thread_local! {
 }
 
 /// Runs `work` with `flag` as the abort handle of the task of this thread, which `stopped` reads.
-pub(in crate::runtime) fn running<T>(flag: Option<Arc<AtomicBool>>, work: impl FnOnce() -> T) -> T {
+pub fn running<T>(flag: Option<Arc<AtomicBool>>, work: impl FnOnce() -> T) -> T {
     let before = RUNNING.with(|running| running.replace(flag));
     let result = work();
     RUNNING.with(|running| running.replace(before));
@@ -128,7 +128,7 @@ pub(in crate::runtime) fn running<T>(flag: Option<Arc<AtomicBool>>, work: impl F
 
 /// Whether the core cancelled the task that runs on this thread: a long call stops between its
 /// steps (TICKET-10, A6W-21).
-pub(in crate::runtime) fn stopped() -> bool {
+pub fn stopped() -> bool {
     RUNNING.with(|running| {
         running
             .borrow()

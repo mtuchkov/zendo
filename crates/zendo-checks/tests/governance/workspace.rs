@@ -23,30 +23,33 @@ const BASE: &str = "zendo-base";
 const CORE: &str = "zendo-core";
 /// The crate of the runtime.
 const RUNTIME: &str = "zendo-runtime";
+/// The crate of the platform, below the pillars of the runtime (PILLAR-18).
+const PLATFORM: &str = "zendo-platform";
 
 /// The crates of the workspace that a crate may depend on (ADR 0049, Layers), but the support of
 /// the tests as a dev-dependency; a crate that is not here, the root, may depend on each.
-const MAY_USE: [(&str, &[&str]); 6] = [
+const MAY_USE: [(&str, &[&str]); 7] = [
     (CHECKS, &[]),
     (SUPPORT, &[]),
     (DEMO, &[]),
     (BASE, &[]),
     (CORE, &[BASE]),
-    (RUNTIME, &[CORE, BASE]),
+    (PLATFORM, &[BASE]),
+    (RUNTIME, &[PLATFORM, CORE, BASE]),
 ];
 
 /// A dependency of a crate of the workspace: the crate that depends, the crate that it needs, and
 /// the kind of the dependency (`normal`, `dev` or `build`).
 #[derive(Debug, PartialEq)]
-struct Dependency {
-    from: String,
-    to: String,
-    kind: String,
+pub(crate) struct Dependency {
+    pub(crate) from: String,
+    pub(crate) to: String,
+    pub(crate) kind: String,
 }
 
 /// The dependencies of each crate of the workspace in the text `metadata` of
 /// `cargo metadata --format-version 1 --no-deps`.
-fn dependencies(metadata: &str) -> Vec<Dependency> {
+pub(crate) fn dependencies(metadata: &str) -> Vec<Dependency> {
     let metadata: Value = serde_json::from_str(metadata).expect("the metadata of cargo");
     let packages = metadata["packages"].as_array().cloned().unwrap_or_default();
     packages
@@ -192,7 +195,7 @@ fn beside_the_lib(metadata: &str, crates: &[&str]) -> Vec<String> {
 }
 
 /// The metadata of the workspace of the repository, from `cargo metadata`.
-fn metadata() -> String {
+pub(crate) fn metadata() -> String {
     cargo_metadata(&["--no-deps"])
 }
 
@@ -230,32 +233,35 @@ fn sample(crates: &[Crate]) -> String {
     serde_json::json!({ "packages": packages }).to_string()
 }
 
-// ADR 0049, TEA-1: the checks, the support of the tests, the demo and base depend on no crate of
-// zendo, the core only on base, and the runtime only on the core and base; the support of the
-// tests is a dev-dependency only.
+// ADR 0049, TEA-1, PILLAR-18: the checks, the support of the tests, the demo and base depend on no
+// crate of zendo, the core and the platform only on base, and the runtime only on the platform, the
+// core and base; the support of the tests is a dev-dependency only.
 #[test]
 fn the_checks_and_the_test_support_depend_on_no_crate_of_zendo() {
     let metadata = metadata();
     let members = members(&metadata);
     assert!(
-        [CHECKS, SUPPORT, DEMO, BASE, CORE, RUNTIME, "zendo"]
-            .iter()
-            .all(|name| members.contains(&name.to_string())),
+        [
+            CHECKS, SUPPORT, DEMO, BASE, CORE, PLATFORM, RUNTIME, "zendo"
+        ]
+        .iter()
+        .all(|name| members.contains(&name.to_string())),
         "the crates of the workspace: {members:?}"
     );
     let wrong = wrong(&metadata);
     assert!(
         wrong.is_empty(),
-        "dependencies that ADR 0049 does not allow: the checks, the support of the tests, the demo and base depend on no crate of zendo, the core only on base, the runtime only on the core and base, and the support of the tests is a dev-dependency only:\n{wrong:#?}"
+        "dependencies that ADR 0049 does not allow: the checks, the support of the tests, the demo and base depend on no crate of zendo, the core and the platform only on base, the runtime only on the platform, the core and base, and the support of the tests is a dev-dependency only:\n{wrong:#?}"
     );
 }
 
-// ADR 0049, TEA-1: a planted dependency of the checks, of the support of the tests, of the demo or
-// of base on zendo, of base on the core, of the core on zendo, the demo or the runtime, of the
-// runtime on zendo, or a normal dependency on the support of the tests, is found; the
-// dev-dependencies of the plan, the demo, base, the core and the runtime as dependencies of zendo,
-// base as a dependency of the core, the core and base as dependencies of the runtime, and the
-// dependencies on crates outside the workspace are not.
+// ADR 0049, TEA-1, PILLAR-18: a planted dependency of the checks, of the support of the tests, of
+// the demo or of base on zendo, of base on the core, of the core on zendo, the demo or the runtime,
+// of the platform on the core or the runtime, of the runtime on zendo, or a normal dependency on the
+// support of the tests, is found; the dev-dependencies of the plan, the demo, base, the core, the
+// platform and the runtime as dependencies of zendo, base as a dependency of the core and of the
+// platform, the platform, the core and base as dependencies of the runtime, and the dependencies on
+// crates outside the workspace are not.
 #[test]
 fn a_dependency_up_from_the_checks_is_found() {
     let plan: &[Crate] = &[
@@ -267,6 +273,7 @@ fn a_dependency_up_from_the_checks_is_found() {
                 (BASE, None),
                 (BASE, Some("dev")),
                 (CORE, None),
+                (PLATFORM, None),
                 (RUNTIME, None),
                 ("tokio", None),
             ],
@@ -279,10 +286,16 @@ fn a_dependency_up_from_the_checks_is_found() {
             RUNTIME,
             &[
                 (SUPPORT, Some("dev")),
+                (PLATFORM, None),
+                (PLATFORM, Some("dev")),
                 (CORE, None),
                 (BASE, None),
                 ("tokio", None),
             ],
+        ),
+        (
+            PLATFORM,
+            &[(SUPPORT, Some("dev")), (BASE, None), ("tokio", None)],
         ),
         (CHECKS, &[(SUPPORT, Some("dev")), ("syn", Some("dev"))]),
         (SUPPORT, &[("chrono", None)]),
@@ -297,6 +310,7 @@ fn a_dependency_up_from_the_checks_is_found() {
         (DEMO, &[("zendo", None)]),
         (BASE, &[("zendo", None), (CORE, None)]),
         (CORE, &[("zendo", None), (DEMO, None), (RUNTIME, None)]),
+        (PLATFORM, &[(CORE, None), (RUNTIME, None)]),
         (RUNTIME, &[("zendo", None)]),
     ];
     let found: Vec<(String, String)> = wrong(&sample(planted))
@@ -313,6 +327,8 @@ fn a_dependency_up_from_the_checks_is_found() {
         (CORE, "zendo"),
         (CORE, DEMO),
         (CORE, RUNTIME),
+        (PLATFORM, CORE),
+        (PLATFORM, RUNTIME),
         (RUNTIME, "zendo"),
     ];
     assert_eq!(found, want.map(|(a, b)| (a.to_owned(), b.to_owned())));
@@ -463,6 +479,86 @@ fn a_target_beside_the_lib_of_base_is_found() {
         [
             "zendo-base: [\"test\"] \"plant\"",
             "zendo-base: [\"custom-build\"] \"build-script-build\"",
+        ]
+    );
+}
+
+/// The dependencies in the text `metadata` that turn on the feature `testing` of a crate with no
+/// dev-dependency, as `<crate> -> <crate> (<kind>)`: the hooks of the tests of base, the core, the
+/// platform and the runtime are for the tests only (ADR 0049).
+fn testing_outside_the_tests(metadata: &str) -> Vec<String> {
+    let metadata: Value = serde_json::from_str(metadata).expect("the metadata of cargo");
+    let packages = metadata["packages"].as_array().cloned().unwrap_or_default();
+    packages
+        .iter()
+        .flat_map(|package| {
+            let from = package["name"].as_str().unwrap_or_default().to_owned();
+            let needs = package["dependencies"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            needs.into_iter().filter_map(move |need| {
+                let features = need["features"].as_array().cloned().unwrap_or_default();
+                let kind = need["kind"].as_str().unwrap_or("normal").to_owned();
+                (features.iter().any(|f| f == "testing") && kind != "dev")
+                    .then(|| format!("{from} -> {} ({kind})", need["name"].as_str().unwrap_or("")))
+            })
+        })
+        .collect()
+}
+
+/// The features that the feature `testing` of `krate` turns on, in the text `metadata`.
+fn testing_of(metadata: &str, krate: &str) -> Vec<String> {
+    let metadata: Value = serde_json::from_str(metadata).expect("the metadata of cargo");
+    let packages = metadata["packages"].as_array().cloned().unwrap_or_default();
+    packages
+        .iter()
+        .filter(|package| package["name"] == krate)
+        .flat_map(|package| {
+            let on = package["features"]["testing"].as_array().cloned();
+            on.unwrap_or_default()
+        })
+        .filter_map(|feature| feature.as_str().map(str::to_owned))
+        .collect()
+}
+
+// ADR 0049, PILLAR-18: only a dev-dependency turns on the feature `testing` of a crate, so no build
+// of the program compiles a hook of the tests; the feature `testing` of the runtime turns on the
+// one of the platform, whose hooks the tests of the runtime use.
+#[test]
+fn the_hooks_of_the_tests_are_turned_on_only_by_the_tests() {
+    let metadata = metadata();
+    let found = testing_outside_the_tests(&metadata);
+    assert!(
+        found.is_empty(),
+        "a dependency that is no dev-dependency turns on `testing` (ADR 0049): {found:?}"
+    );
+    assert_eq!(
+        testing_of(&metadata, RUNTIME),
+        ["zendo-platform/testing"],
+        "the feature `testing` of the runtime turns on the one of the platform"
+    );
+}
+
+// ADR 0049: a planted normal or build dependency that turns on `testing` is found; a
+// dev-dependency with `testing` and a normal dependency with no feature are not.
+#[test]
+fn a_hook_of_the_tests_in_a_build_is_found() {
+    let need = |name: &str, kind: Option<&str>, features: &[&str]| serde_json::json!({ "name": name, "kind": kind, "features": features });
+    let metadata = serde_json::json!({ "packages": [
+        { "name": RUNTIME, "dependencies": [
+            need(PLATFORM, None, &["testing"]),
+            need(PLATFORM, Some("dev"), &["testing"]),
+            need(BASE, None, &[]),
+        ] },
+        { "name": "zendo", "dependencies": [need(RUNTIME, Some("build"), &["testing"])] },
+    ] })
+    .to_string();
+    assert_eq!(
+        testing_outside_the_tests(&metadata),
+        [
+            "zendo-runtime -> zendo-platform (normal)",
+            "zendo -> zendo-runtime (build)"
         ]
     );
 }

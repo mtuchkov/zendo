@@ -12,19 +12,20 @@ use std::sync::atomic::{AtomicU64, Ordering};
 mod backup;
 mod in_place;
 mod lock;
+#[cfg(any(test, feature = "testing"))]
+mod pause_hooks;
 mod stop;
 mod update;
 
-#[cfg(test)]
-pub(crate) use in_place::backup_of;
+pub use in_place::backup_of;
 pub use in_place::{Locked, in_place, is_backup};
-pub(crate) use in_place::{Step, disk};
+pub use in_place::{Step, disk};
 pub use lock::{
     Held, backup_for, backup_shown, backup_waits, hold, holds_backup, lock, read, read_within,
     read_within_up_to, try_lock, user_locks,
 };
-#[cfg(test)]
-pub(crate) use lock::{on_first_pause, pauses};
+#[cfg(any(test, feature = "testing"))]
+pub use pause_hooks::{on_first_pause, pause_by, pauses};
 pub use stop::{alive, stopped};
 #[cfg(any(test, feature = "testing"))]
 pub use update::meet_halfway;

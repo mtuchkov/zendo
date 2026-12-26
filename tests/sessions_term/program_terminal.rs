@@ -1022,7 +1022,7 @@ fn zendo_arms_the_guard_of_the_terminal() {
         "the loop at the line {run:?}, the drop of the guard at {drop:?}"
     );
     assert!(
-        !include_str!("../../crates/zendo-runtime/src/runtime/platform/terminal_panic.rs")
+        !include_str!("../../crates/zendo-platform/src/runtime/platform/terminal_panic.rs")
             .contains("env::var"),
         "the guard reads no variable of the environment"
     );

@@ -15,7 +15,7 @@
 # seam and of the queries, but a model that a query gives) does not count (CORE-3), nor a call
 # into `core::app::query` while each of its functions is a query of `&App` and the module has no
 # constant and no static: the door through which the runtime reads the model.
-graph_cross_edges = 1180
+graph_cross_edges = 1179
 
 # The same between two different components of src/core, without `shared` (COMP-2). An edge by which
 # a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model of the
@@ -128,7 +128,7 @@ graph_component_cycle_cut = 5
 
 # The groups are the top modules of src/, without the pairs of graph_core_to_io, which that key
 # counts already: with them, the cut would keep the core above the modules that do IO (ADR 0028).
-graph_top_cycle_cut = 23
+graph_top_cycle_cut = 22
 
 # The TEA keys (crates/zendo-checks/tests/governance/app_graph/tea.rs, tea_alone.rs, tea_paths.rs
 # and tea_test_paths.rs). The parent of a component is the deepest component that holds a model of

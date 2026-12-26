@@ -65,7 +65,7 @@ file of another editor would stop each write of zendo (WRITE-26).
 - [Failure default](../../zendo/failures.md) has a revision 2 with this decision, as a draft: FAIL-2
   holds for a write that fails, FAIL-7 keeps the backup when zendo stops during a write, and the
   section "Design" describes option B. The code of zendo 0.126 still implements option A.
-- `crates/zendo-runtime/src/atomic.rs` changes its mechanism. The rule of `AGENTS.md` and the check of
+- `crates/zendo-platform/src/atomic.rs` changes its mechanism. The rule of `AGENTS.md` and the check of
   `tests/user_data_writes.rs` stay, with the name of the function that the user chooses.
 - The acceptance test `a_failed_write_keeps_the_file` of FAIL-2 stays valid: after a failed write,
   the file has its old content, and no extra file stays in the folder.
@@ -87,4 +87,4 @@ file of another editor would stop each write of zendo (WRITE-26).
   that a stopped zendo left shows as the two versions of a conflict, and the choice of the backup
   puts the text from before the write back into the file.
 
-The first two are in `crates/zendo-runtime/src/atomic/in_place_tests.rs`, the third in `tests/editor/write_conflicts.rs`.
+The first two are in `crates/zendo-platform/src/atomic/in_place_tests.rs`, the third in `tests/editor/write_conflicts.rs`.

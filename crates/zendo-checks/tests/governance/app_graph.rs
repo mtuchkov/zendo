@@ -8,7 +8,7 @@
 
 use crate::core_source::paths;
 use crate::exceptions::{COUNT, Exception};
-use crate::{core_source, core_update, exceptions, pillars};
+use crate::{core_source, core_update, exceptions, pillars, workspace};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::{env, fs};
@@ -1330,4 +1330,49 @@ fn a_local_name_is_no_free_item() {
     let b = "pub fn plain() {}\npub fn other() {}\npub fn third() {}\n";
     let graph = fixture(&[("core::a", a), ("core::b", b)]);
     assert_eq!(edges_of(&graph, EdgeKind::Uses), Vec::<String>::new());
+}
+
+/// The pairs from a node of the platform to a node of the core but its shared types, or to a node
+/// of a pillar of the runtime, each once (PILLAR-18).
+fn platform_names(graph: &Graph) -> BTreeSet<String> {
+    let core = |module: &[String]| matches!(module, [layer, folder, ..] if layer == "core" && folder != "shared");
+    graph
+        .edges
+        .keys()
+        .filter_map(|edge| {
+            let (a, b) = (&graph.nodes[edge.from], &graph.nodes[edge.to]);
+            let named = core(&b.module) || pillars::pillar_of(&b.module).is_some();
+            (pillars::in_platform(&a.module) && named).then(|| format!("{} → {}", a.id(), b.id()))
+        })
+        .collect()
+}
+
+// PILLAR-18: the crate of the platform needs only base among the crates of zendo, so the compiler
+// refuses each path into the core, the runtime or a pillar (E0433); and the type graph has no
+// pair from the platform to the core but its shared types, or to a pillar.
+#[test]
+fn the_platform_names_neither_the_core_nor_a_pillar() {
+    let members = [
+        "zendo-base",
+        "zendo-core",
+        "zendo-runtime",
+        "zendo",
+        "zendo-tea-demo",
+    ];
+    let needs: BTreeSet<String> = workspace::dependencies(&workspace::metadata())
+        .into_iter()
+        .filter(|d| d.from == "zendo-platform" && d.kind != "dev")
+        .filter(|d| members.contains(&d.to.as_str()))
+        .map(|d| d.to)
+        .collect();
+    assert_eq!(
+        needs,
+        BTreeSet::from(["zendo-base".to_string()]),
+        "the platform needs only base among the crates of zendo"
+    );
+    let named = platform_names(&graph(&sources(), &tests()));
+    assert!(
+        named.is_empty(),
+        "the platform names the core or a pillar (PILLAR-18): {named:#?}"
+    );
 }

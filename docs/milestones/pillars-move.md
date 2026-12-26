@@ -61,10 +61,8 @@ with it. The core has 56 modules, the runtime 62.
 | Screen and input (3) | `copy_worker`, `perform_fonts`, `pointer` | The clipboard, the font list, the mouse. |
 | Machine setup (3) | `perform_settings`, `syntax_watch`, `uncovered` | The settings of the run and the syntaxes. |
 | Media (2) | `music`, `perform_music` | The music. |
-| Platform: engine (12) | `abort`, `budget`, `clock`, `executor`, `exit`, `exit_words`, `lane`, `perform`, `services`, `sink`, `sources`, `sources_polled` | ADR 0045; `perform` only gives each command to its handler. |
-| Platform: terminal (4) | `digest`, `frames`, `terminal`, `tty` | ADR 0045; `digest` holds the times of the frames. |
-| Platform: test driver (3) | `driver`, `driver_msgs`, `driver_screen` | ADR 0045. |
-| Platform: file layer (9) | `folder_watch`, `given_paths`, `syntax_load`, `tree_walk`, `tree_watch`, `tree_watch_hooks`, `tree_watcher`, `tree_watching`, `writer` | ADR 0045: the watches, the reads and writes, the digests and the walks; the root gives the scans with git; `syntax_load` reads the syntaxes for several pillars. |
+| Runtime root (11) | `driver`, `driver_msgs`, `driver_screen`, `engine`, `exit_words`, `perform`, `route`, `services`, `sink`, `starter`, `terminal` | PILLAR-12: the root assembles the app over the platform; `perform` gives each command to its handler. |
+| Platform crate (26 and `atomic`) | `abort`, `budget`, `clipboard`, `clock`, `digest`, `event_loop`, `executor`, `exit`, `folder_watch`, `frames`, `gate`, `given_paths`, `lane`, `outlet`, `program`, `route`, `sources`, `syntax_load`, `testing`, `tree_walk`, `tree_watch`, `tree_watch_hooks`, `tree_watcher`, `tree_watching`, `tty`, `writer` | `crates/zendo-platform` (PILLAR-18): the loop, the executor, the services of IO, the file mechanisms and the writes of user data; the root gives the scans with git. |
 
 `large_save`, `range_read` and `range_scan` read and write files, but they name the types of
 `large`, so they are handlers of Documents (ADR 0045).

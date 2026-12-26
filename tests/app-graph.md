@@ -7,7 +7,7 @@ Written by `crates/zendo-checks/tests/governance/app_graph.rs` with `ZENDO_UPDAT
 <!-- summary -->
 | Key | Count |
 | --- | ---: |
-| `graph_cross_edges` | 1180 |
+| `graph_cross_edges` | 1179 |
 | `graph_core_cross_edges` | 293 |
 | `graph_split_structs` | 52 |
 | `graph_foreign_reads` (information) | 467 |
@@ -30,7 +30,7 @@ Written by `crates/zendo-checks/tests/governance/app_graph.rs` with `ZENDO_UPDAT
 | `graph_pillar_lcom4_media` (information) | 1 |
 | `graph_pillar_lcom4_screen` (information) | 9 |
 | `graph_component_cycle_cut` | 5 |
-| `graph_top_cycle_cut` | 23 |
+| `graph_top_cycle_cut` | 22 |
 | `tea_components_without_shape` | 22 |
 | `tea_edges_past_the_parent` (information) | 112 |
 | `tea_components_without_alone_test` | 3 |
@@ -49,7 +49,6 @@ graph LR
     agent[agent] -->|28| core[core]
     agent[agent] -->|2| mcp[mcp]
     agent[agent] -->|1| text[text]
-    atomic[atomic] -->|1| setup[setup]
     bin[bin] -->|4| runtime[runtime]
     board[board] -->|1| atomic[atomic]
     board[board] -->|23| core[core]
@@ -372,8 +371,8 @@ The 20 types with the largest fan-out.
 | `bin` | 0.71 | 10 | 14 | runtime: Restore, Writer, runtime::platform::event_loop::modes::fn, runtime::platform::tty::fn |
 | `setup` | 0.77 | 470 | 608 | agent: AgentHandle, agent::fn; atomic: Locked, atomic::fn, atomic::in_place::fn, atomic::lock::fn, atomic::update::fn; core/shared: AgentEnv, AgentEnv.agents_error, AgentEnv.clone, AgentEnv.off, AgentEnv.problems, AgentEnv.profile, AgentEnv.sources, AgentEnv.trusted, AgentEnv.untrusted, AgentEnv.vars, Choice, Cmd, Entry, Entry.off, Entry.on, Event, FindConfig, Kind, Language, Language.command, Language.install, Language.name, Listed.choice, Listed.through, NotesRepo, NotesRepo.machine, NotesRepo.path, NotesRepo.serialize, NotesRepo.sync_seconds, Profile, Profile.dir, Profile.entry, Profile.package, Profile.version, RepoFile, RepoFile.allowed, RepoFile.home, RepoFile.root, RepoFile.user, Setting, Settings, Sources, Sources.profile, Sources.repo, State, Structure, Structure.entries, core::shared::find_rules::problems::fn, core::shared::lsp::choice::fn, core::shared::lsp::entry::fn, core::shared::profile::fn, core::shared::settings::fn; core/version: core::machine::version::fn; docs: Issue, Report.issues, Report.parsed, docs::delta::fn, docs::structure::check::fn, docs::structure::fn; keys: KeySeq, KeySpec, Keymap, Pane; lsp: Programs, Server, System, lsp::detect::fn; repo: Limits, repo::fn; runtime: runtime::media::music::fn, runtime::platform::syntax_load::fn; text: Config, Loglets, text::answers::fn, text::codex_hooks::fn, text::zendo_dir::fn |
 | `core` | 0.91 | 5800 | 6401 | keys: Clash, Key, KeyCode, KeyEvent, KeyEvent.code, KeyEvent.kind, KeyEvent.modifiers, KeyEventKind, KeyModifiers, KeyModifiers.contains, KeyModifiers.intersects, KeyModifiers.is_empty, KeySeq, KeySeq.label, KeySeq.spec, KeySpec, Keymap, Keymap.act, Keymap.first, Keymap.get, Keymap.get_or_plain, Keymap.has_default_key, Keymap.hint, Keymap.key, Keymap.keys_of, Keymap.legacy, MouseButton, MouseEvent, MouseEventKind, Pane, Pane.name, keys::act::resolve::fn, keys::actions::fn, keys::free::fn, keys::seq::fn; responsiveness: Responsiveness, Responsiveness.drawn, Responsiveness.end, Responsiveness.framed, Responsiveness.frames, Responsiveness.input, Responsiveness.ran, Responsiveness.take, Stamp, Work; text: Annotation, Ask, BlockState, BlockView, BlockView.above, BlockView.code, BlockView.line, BlockView.line_rows, BlockView.lines, BlockView.row, BlockView.rows, BlockView.src, BlockView.starts, BlockView.state, BlockView.text, Code, Code.paint, CodeKinds, CodeKinds.is_code, DateFormat, DateKey, Decor, Decor.diff, Decor.is_empty, DeltaText, DiffAsk, DiffAsk.key, Dir, DocLog, Editor, Editor.after, Editor.anchor, Editor.as_own_document, Editor.backspace, Editor.clear_text, Editor.clone, Editor.col, Editor.commit, Editor.cursor_visual, Editor.date, Editor.delete, Editor.delete_selection_or, Editor.dirty, Editor.enter, Editor.external_next, Editor.flush, Editor.in_fence, Editor.is_empty, Editor.keep_external, Editor.left, Editor.lines, Editor.logged_again, Editor.move_to_end, Editor.on_edge, Editor.opens_fence, Editor.resume, Editor.right, Editor.row, Editor.segments, Editor.select_with, Editor.selected_text, Editor.selection, Editor.set_line, Editor.slashes_to_date, Editor.spare_wanted, Editor.take, Editor.take_spare, Editor.text, Editor.touched_since, Editor.trim_text_end, Editor.type_over, Editor.type_str, Editor.version, Editor.vertical, Editor.want_x, Edits, Edits.edited, Edits.lines, Edits.memory, Edits.replace, Field, Field.chars, Field.cursor, Field.cursor_width, Field.is_empty, Field.key, Field.paste, Field.replace_at, Field.selection, Field.set, Field.starts_with, Field.strip_prefix, Field.text, Field.trim, Found, Found.end, Found.start, Found.target, Highlight, Hue, Ink, Kept, Kept.anchor_rows, Kept.annotate, Kept.block_of_line, Kept.blocks_in, Kept.comment, Kept.is_code, Kept.live, Kept.remade, Kept.reserve, Kept.totals, Kept.view, Kind, Line, LineIndex, LineIndex.block, LineIndex.lines, Lit, Live, Live.block, Live.cursor, Live.gain, Live.line, Live.row, Live.rows, Live.words, Live.words_before, Loglet, Loglets, Loglets.text, Mark, PathQuery, Piece, Place, Range, Read, Read.bytes, Read.kind, Refused, Region, Remade, Remade.from, Remade.number, Remade.to, Rendered.code, Rendered.lines, Rendered.rows, Rendered.starts, Rendered.words, Row, Row.clock, Row.fill, Row.filled, Row.text, Selection, Selection.anchor, Selection.chat, Selection.head, Selection.rect, Selection.region, Shape, Shape.budget, Shared, Shared.as_bytes, Shared.clone, Shared.contains, Shared.len, Shared.place, Shared.split_whitespace, SharedLog, SoftStop, SoftStop.step, Target, Tone, Typed, Windows, Windows.first_reads, Windows.held, text::align::fn, text::answers::fn, text::boxtable::fn, text::code::fn, text::codex_hooks::fn, text::counts::fn, text::decor::fn, text::edit::fn, text::editor::fn, text::find_member::fn, text::fnv::fn, text::git_ref::fn, text::ink::fn, text::link_ref::fn, text::markdown::blocks::fn, text::markdown::code::fn, text::markdown::fn, text::markdown::split::fn, text::markdown::themed::fn, text::markdown::wrap::fn, text::memo::fn, text::merge3::fn, text::note_hash::fn, text::note_names::fn, text::paths::fn, text::select::fn, text::session_ids::fn, text::shell::fn, text::terminal::fn, text::windows::fn, text::worktree::fn, text::zendo_dir::fn |
-| `atomic` | 0.94 | 16 | 17 | setup: setup::config::paths::fn |
 | `text` | 0.95 | 519 | 544 | core/shared: FindRules, Theme, Theme.acc, Theme.acc2, Theme.add, Theme.bg, Theme.del, Theme.dim, Theme.fg, Theme.line, Theme.panel, Theme.sel, Verdict, core::shared::fn, core::shared::ink::fn, core::shared::theme::fn; keys: KeyCode, KeyEvent, KeyEvent.code, KeyEvent.modifiers, KeyModifiers, KeyModifiers.contains, KeyModifiers.intersects, MouseButton, MouseEvent, MouseEvent.column, MouseEvent.kind, MouseEvent.modifiers, MouseEvent.row, MouseEventKind |
+| `atomic` | 1.00 | 16 | 16 |  |
 | `keys` | 1.00 | 74 | 74 |  |
 | `repo` | 1.00 | 1 | 1 |  |
 | `tea_demo` | 1.00 | 338 | 338 |  |
@@ -1075,7 +1074,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `runtime::platform::tree_watching` | 0.27 | 3 | 11 | core/shared: WatchFailed, WatchStop; runtime: Backend, Backend.limit, Backend.start, Heard, Refused, Watcher |
 | `text::decor::fill` | 0.27 | 3 | 11 | text: Ask, Ask.every, Ask.lang, Ask.want, Carry, Decor, Kind, text::decor::fn, text::highlight::fn, text::memo::fn, text::syntaxes::fn |
 | `agent::fork` | 0.29 | 2 | 7 | agent: Shared, Shared.forks, Shared.keys, Shared.read_only, agent::sessions::fn; core/shared: Cmd, Event; mcp: mcp::fn |
-| `atomic::lock` | 0.29 | 2 | 7 | atomic: Locked, atomic::fn, atomic::in_place::fn, atomic::stop::fn; setup: setup::config::paths::fn |
 | `core::app::leaving_group` | 0.29 | 2 | 7 | core/root: Decided, Ending, Ending.view, Msg, Out, Shown.ends |
 | `core::app::steps::model` | 0.29 | 2 | 7 | core/root: View; core/shared: Latest, Latest.cancel, Latest.edit, Latest.resolve, Latest.start, Latest.value, Ticket |
 | `runtime::platform::syntax_load` | 0.29 | 2 | 7 | text: Config, Engine, Engine.into_report, Syntaxes, Syntaxes.install, text::syntaxes::fn |
@@ -1089,6 +1087,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `agent::api::ask` | 0.33 | 2 | 6 | agent: Image, agent::api::cli::fn, agent::api::fn; core/shared: Api |
 | `agent::conn` | 0.33 | 3 | 9 | agent: Can, Fork, Shared, Shared.clone, Shared.drop_waiting, Shared.forget, agent::fork::fn, agent::sessions::fn |
 | `agent::settings` | 0.33 | 2 | 6 | agent: Shared, agent::model::fn; core/shared: Command, Event |
+| `atomic::lock` | 0.33 | 2 | 6 | atomic: Locked, atomic::fn, atomic::in_place::fn, atomic::stop::fn |
 | `core::agent::conversation::chat_input::composer::composer_edit` | 0.33 | 2 | 6 | core/composer: Composer; core/shared: At, Sent; text: DateFormat |
 | `core::app::held::model` | 0.33 | 3 | 9 | core/root: Msg; core/shared: At, At.since |
 | `core::codenav::lsp::msgs` | 0.33 | 6 | 18 | core/lsp: Run, Want; core/shared: Answer, CallItem, Choice, Cmd, Event, Kind, Language, Listed |
@@ -1315,14 +1314,13 @@ One fewest cut (`graph_component_cycle_cut`); its pairs of nodes: 5.
 
 ### Top modules of `src/`, without the pairs of `graph_core_to_io`
 
-- 9 groups, 140 pairs inside: `agent`, `atomic`, `board`, `docs`, `mcp`, `runtime`, `session`, `setup`, `telemetry`
+- 6 groups, 52 pairs inside: `agent`, `mcp`, `runtime`, `session`, `setup`, `telemetry`
 - 3 groups, 384 pairs inside: `core`, `responsiveness`, `text`
 
-One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
+One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 22.
 
 | Pair of groups | Pairs |
 | --- | ---: |
-| `atomic` → `setup` | 1 |
 | `mcp` → `setup` | 1 |
 | `responsiveness` → `core` | 4 |
 | `setup` → `runtime` | 2 |
@@ -1571,7 +1569,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `agent::tool_events::fn → core::shared::agent::tool::ToolInfo` (uses), weight 8
 - `agent::tool_events::fn → core::shared::agent::Event` (uses), weight 8
 - `agent::tool_events::Parts → core::shared::agent::tool::ToolState` (has), weight 8
-- `atomic::lock::fn → setup::config::paths::fn` (uses), weight 8
 - `bin::zendo-mock-panic::main::fn → runtime::platform::frames::Writer` (uses), weight 8
 - `bin::zendo-mock-panic::main::fn → runtime::platform::event_loop::modes::fn` (uses), weight 8
 - `bin::zendo-mock-panic::main::fn → runtime::platform::event_loop::panic::Restore` (uses), weight 8
@@ -3765,7 +3762,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 
 - `text::highlight::Kind → core::shared::theme::Theme` (reads, uses), weight 12
 - `text::ink::Hue → core::shared::theme::Theme` (reads, uses), weight 12
-- `atomic::lock::fn → setup::config::paths::fn` (uses), weight 8
 - `mcp::fn → setup::exe::fn` (uses), weight 8
 - `responsiveness::Run → core::shared::telemetry::Trigger` (has), weight 8
 - `responsiveness::Run → core::shared::telemetry::Event` (uses), weight 8
@@ -4004,6 +4000,7 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `alone_programs.project_structure` (by design 2026-12-12)
 - `alone_programs.write_mode_copies` (by design 2026-12-12)
 - `alone_programs.zz_scan` (by design 2026-12-12)
+- `external_programs.crates/zendo-platform/src/runtime/platform/clipboard.rs` (by design 2026-11-20)
 - `external_programs.crates/zendo-runtime/src/agent/acp.rs` (by design 2026-11-20)
 - `external_programs.crates/zendo-runtime/src/agent/api/cli.rs` (by design 2026-11-20)
 - `external_programs.crates/zendo-runtime/src/board/mod.rs` (by design 2026-11-20)
@@ -4014,7 +4011,6 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `external_programs.crates/zendo-runtime/src/runtime/agent/perform_forks.rs` (by design 2026-11-20)
 - `external_programs.crates/zendo-runtime/src/runtime/media/music/output.rs` (by design 2026-11-20)
 - `external_programs.crates/zendo-runtime/src/runtime/media/terminal_sound.rs` (by design 2026-11-20)
-- `external_programs.crates/zendo-runtime/src/runtime/platform/clipboard.rs` (by design 2026-11-20)
 - `external_programs.crates/zendo-runtime/src/session/pty.rs` (by design 2026-11-20)
 - `external_programs.crates/zendo-runtime/src/setup/fonts/recipe.rs` (by design 2026-11-20)
 - `external_programs.crates/zendo-runtime/src/setup/fonts/remote.rs` (by design 2026-11-20)
@@ -4027,14 +4023,14 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `external_programs.src/setup/doctor/mod.rs` (by design 2026-11-20)
 - `external_programs.src/setup/doctor/setup.rs` (by design 2026-11-20)
 - `external_programs.src/setup/doctor/upgrade.rs` (by design 2026-11-20)
+- `own_writes.crates/zendo-platform/src/atomic.rs` (by design 2026-11-18)
+- `own_writes.crates/zendo-platform/src/atomic/in_place.rs` (by design 2026-12-13)
+- `own_writes.crates/zendo-platform/src/atomic/lock.rs` (by design 2026-12-13)
+- `own_writes.crates/zendo-platform/src/runtime/platform/clipboard.rs` (by design 2026-11-18)
+- `own_writes.crates/zendo-platform/src/runtime/platform/tty.rs` (by design 2026-12-13)
 - `own_writes.crates/zendo-runtime/src/agent/acp.rs` (by design 2026-11-18)
-- `own_writes.crates/zendo-runtime/src/atomic.rs` (by design 2026-11-18)
-- `own_writes.crates/zendo-runtime/src/atomic/in_place.rs` (by design 2026-12-13)
-- `own_writes.crates/zendo-runtime/src/atomic/lock.rs` (by design 2026-12-13)
 - `own_writes.crates/zendo-runtime/src/board/journal.rs` (by design 2026-11-18)
 - `own_writes.crates/zendo-runtime/src/runtime/perform.rs` (by design 2026-11-18)
-- `own_writes.crates/zendo-runtime/src/runtime/platform/clipboard.rs` (by design 2026-11-18)
-- `own_writes.crates/zendo-runtime/src/runtime/platform/tty.rs` (by design 2026-12-13)
 - `own_writes.crates/zendo-runtime/src/session/pty.rs` (by design 2026-11-18)
 - `own_writes.crates/zendo-runtime/src/setup/fonts/install.rs` (by design 2026-11-18)
 - `own_writes.crates/zendo-runtime/src/setup/fonts/mod.rs` (by design 2026-11-18)
@@ -4049,8 +4045,8 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `own_writes.crates/zendo-test-support/src/test_folder.rs` (by design 2026-12-13)
 - `own_writes.src/bin/` (by design 2026-11-18)
 - `own_writes.src/setup/doctor/upgrade.rs` (by design 2026-11-18)
-- `rename_writes.crates/zendo-runtime/src/atomic.rs` (by design 2026-11-29)
-- `rename_writes.crates/zendo-runtime/src/atomic/backup.rs` (by design 2026-11-29)
+- `rename_writes.crates/zendo-platform/src/atomic.rs` (by design 2026-11-29)
+- `rename_writes.crates/zendo-platform/src/atomic/backup.rs` (by design 2026-11-29)
 - `rename_writes.crates/zendo-runtime/src/board/beats.rs` (by design 2026-11-29)
 - `rename_writes.crates/zendo-runtime/src/board/journal.rs` (by design 2026-11-29)
 - `rename_writes.crates/zendo-runtime/src/runtime/docs/perform_files.rs` (by design 2026-11-29)
@@ -4059,10 +4055,10 @@ One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 23.
 - `rename_writes.crates/zendo-runtime/src/setup/fonts/install.rs` (by design 2026-11-29)
 - `rename_writes.crates/zendo-runtime/src/setup/sync/` (by design 2026-12-13)
 - `rename_writes.src/setup/doctor/fix.rs` (by design 2026-11-29)
+- `system_calls.crates/zendo-platform/src/runtime/platform/tty.rs` (by design 2026-12-13)
 - `system_calls.crates/zendo-runtime/src/board/mod.rs` (by design 2026-12-13)
 - `system_calls.crates/zendo-runtime/src/procs/macos.rs` (by design 2026-12-13)
 - `system_calls.crates/zendo-runtime/src/procs/mod.rs` (by design 2026-12-13)
-- `system_calls.crates/zendo-runtime/src/runtime/platform/tty.rs` (by design 2026-12-13)
 - `system_calls.crates/zendo-runtime/src/session/pty.rs` (by design 2026-12-13)
 - `system_calls.crates/zendo-runtime/src/session/pty_io.rs` (by design 2026-12-13)
 - `system_calls.crates/zendo-runtime/src/session/stops.rs` (by design 2026-12-13)

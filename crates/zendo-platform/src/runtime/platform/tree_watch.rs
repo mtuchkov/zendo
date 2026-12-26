@@ -19,12 +19,12 @@ use std::time::{Duration, Instant};
 use super::outlet::Outlet;
 use super::sources::{Knows, ToldTree, Watched, tell_found, watched};
 use super::tree_walk::{Walk, Walked};
-#[cfg(test)]
-pub(in crate::runtime) use super::tree_watch_hooks::held;
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
+pub use super::tree_watch_hooks::held;
+#[cfg(any(test, feature = "testing"))]
 use super::tree_watch_hooks::round;
-#[cfg(test)]
-pub(crate) use super::tree_watch_hooks::{hold, rounds};
+#[cfg(any(test, feature = "testing"))]
+pub use super::tree_watch_hooks::{hold, rounds};
 use super::tree_watcher::Backend;
 use super::tree_watching::{Told, Watching, Woke};
 use crate::core::shared::tree::{Scan, Scanned, Want};
@@ -42,10 +42,10 @@ const MANY: usize = 64;
 /// answers (ADR 0043): the facts of the tree, the stop of the watch at its limit (FILES-104), and
 /// its failure (FAIL-1).
 #[derive(Clone)]
-pub(crate) struct Sinks {
-    pub(crate) tree: Arc<dyn Outlet<tree_io::News>>,
-    pub(crate) limit: Arc<dyn Outlet<WatchStop>>,
-    pub(crate) failed: Arc<dyn Outlet<WatchFailed>>,
+pub struct Sinks {
+    pub tree: Arc<dyn Outlet<tree_io::News>>,
+    pub limit: Arc<dyn Outlet<WatchStop>>,
+    pub failed: Arc<dyn Outlet<WatchFailed>>,
 }
 
 impl Sinks {
@@ -97,7 +97,7 @@ pub(crate) fn watch_tree(
         let Some(scan) = watched(&wanted).filter(|_| !sink.is_closed()) else {
             return;
         };
-        #[cfg(test)]
+        #[cfg(any(test, feature = "testing"))]
         round(&scan.root);
         let interval = interval(watching.on(), &scan.want, every);
         let (mut now, whole) = match known.take() {
@@ -155,7 +155,7 @@ fn full(
     (scan, knows): (Scan, Knows),
     rev: u64,
 ) -> Known {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "testing"))]
     held(&scan);
     let (walk, walked) = tell_found(told, sink, false, || {
         let (found, walked) = (knows.scan)(scan.clone(), true);

@@ -324,7 +324,7 @@ fn the_last_time_is_the_latest_one() {
 fn the_clock_without_stalls_is_on_only_for_the_thread_that_asks() {
     thread::spawn(|| {
         assert!(stall_free(Edge::Start).is_none(), "off on a new thread");
-        without_stalls();
+        without_stalls(stalled);
         assert!(
             stall_free(Edge::Start).is_some() && stall_free(Edge::End).is_some(),
             "on after the ask"

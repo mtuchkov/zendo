@@ -1,4 +1,5 @@
 //! The terminal of the writer of the frames on a pipe that nobody reads.
+use super::super::event_loop::Restore;
 use super::{Arc, Duration, File, Given, Instant, Tty};
 use rustix::fs;
 use rustix::fs::OFlags;
@@ -65,4 +66,51 @@ fn a_terminal_that_does_not_read_does_not_hold_the_way_back() {
             Duration::from_millis(100),
         )
     });
+}
+
+// The tests run in parallel (AGENTS.md, Tests): in a test of the library each loop has a terminal
+// of its own to give back, the one of the thread of its test, so that a write that a test leaves
+// blocked holds no writer of a later test in the same process.
+#[test]
+fn each_test_thread_has_a_terminal_of_its_own() {
+    let mine = Restore::given();
+    assert!(
+        Arc::ptr_eq(&mine, &Restore::given()),
+        "one terminal for the thread"
+    );
+    let theirs = thread::spawn(Restore::given).join().unwrap();
+    assert!(
+        !Arc::ptr_eq(&mine, &theirs),
+        "another thread has another one"
+    );
+}
+
+// FAIL-8 (TIS-1, TIS-11): the way back gives back the terminal that the writer of the frames
+// holds, and restores the terminal with its lock, so no write of a frame goes out during the
+// restore; the writer writes nothing more.
+#[test]
+fn the_way_back_takes_the_terminal_of_the_writer() {
+    thread::spawn(|| {
+        let writer = Restore::given();
+        let (mut back, mut locked) = (false, false);
+        Restore::given_back(|| (back, locked) = (writer.is_back(), writer.is_held()));
+        assert!(
+            back,
+            "the terminal of the writer went back before the restore"
+        );
+        assert!(
+            locked,
+            "the restore runs with the lock of the terminal of the writer"
+        );
+        assert!(
+            !writer.is_held(),
+            "the way back lets the lock go after the restore"
+        );
+        assert!(
+            writer.hold().is_none(),
+            "the writer gets the terminal no more"
+        );
+    })
+    .join()
+    .unwrap();
 }

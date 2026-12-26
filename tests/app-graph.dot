@@ -5376,7 +5376,6 @@ digraph app {
   "atomic::lock::fn" -> "atomic::lock::ReadStep" [label="uses"];
   "atomic::lock::fn" -> "atomic::stop::fn" [label="uses"];
   "atomic::lock::fn" -> "atomic::fn" [label="uses"];
-  "atomic::lock::fn" -> "setup::config::paths::fn" [label="uses"];
   "atomic::update::fn" -> "atomic::lock::fn" [label="uses"];
   "atomic::fn" -> "atomic::stop::fn" [label="uses"];
   "bin::zendo-mock-agent::tasks::fn" -> "bin::zendo-mock-agent::files::fn" [label="uses"];

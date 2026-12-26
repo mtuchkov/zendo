@@ -18,7 +18,8 @@ mod exit_words;
 mod machine;
 pub mod media;
 pub mod perform;
-pub mod platform;
+/// The platform below the pillars (ADR 0049, PILLAR-18), from its crate.
+pub use zendo_platform::runtime::platform;
 mod route;
 pub mod screen;
 mod services;

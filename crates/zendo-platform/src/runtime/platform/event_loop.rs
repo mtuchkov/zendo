@@ -17,7 +17,7 @@ mod modes;
 #[path = "terminal_panic.rs"]
 mod panic;
 
-pub(in crate::runtime) use effects::run as executor_run;
+pub use effects::run as executor_run;
 pub use effects::{Effect, Read};
 use frame::{Redraw, Screen, draw, open_screen, shown, written};
 pub use input::{Input, spawn_input};
@@ -176,7 +176,7 @@ const LAST_WRITE: Duration = Duration::from_millis(500);
 const SCREEN_GAP: Duration = Duration::from_millis(30);
 /// The least time between two timer messages: a deadline that the core does not move cannot
 /// make the loop spin.
-pub(in crate::runtime) const TIMER_GAP: Duration = Duration::from_millis(20);
+pub const TIMER_GAP: Duration = Duration::from_millis(20);
 
 /// Each message goes to the core. True when there was one: the screen draws again.
 fn send_all<P: Program>(

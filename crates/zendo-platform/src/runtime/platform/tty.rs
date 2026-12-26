@@ -53,7 +53,7 @@ impl Shared {
     }
 
     /// The lock of the terminal for one write; none once the terminal went back.
-    pub(in crate::runtime) fn hold(&self) -> Option<MutexGuard<'_, ()>> {
+    pub fn hold(&self) -> Option<MutexGuard<'_, ()>> {
         let guard = self.lock.lock().unwrap();
         (!self.is_back()).then_some(guard)
     }

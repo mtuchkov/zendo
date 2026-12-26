@@ -20,10 +20,10 @@ use std::path::PathBuf;
 use std::thread;
 
 /// What a source watches now; none: the subscription is gone, and the thread of the source ends.
-pub(in crate::runtime) type Watched<T> = Arc<Mutex<Option<T>>>;
+pub type Watched<T> = Arc<Mutex<Option<T>>>;
 
 /// A source looks this often at what it watches.
-pub(in crate::runtime) const EVERY: Duration = Duration::from_secs(1);
+pub const EVERY: Duration = Duration::from_secs(1);
 
 /// The service that has the screens of the terminals: a source of a screen starts and stops
 /// there.
@@ -69,34 +69,34 @@ pub(in crate::runtime) type ToldTree = Arc<Mutex<Option<Scanned>>>;
 
 /// A scan of the tree with its walk, which a watch of the tree follows when the flag asks for its
 /// folders.
-pub(crate) type Scans = fn(Scan, bool) -> (Scanned, Option<(Walk, Walked)>);
+pub type Scans = fn(Scan, bool) -> (Scanned, Option<(Walk, Walked)>);
 
 /// What the sources ask of the documents, which the root gives (PILLAR-18): a look at the disk, a
 /// scan of the tree with its walk, the notes of a scan and their folders, and the named files that
 /// are there.
 #[derive(Clone, Copy)]
-pub(crate) struct Knows {
-    pub(crate) look: fn(&Look) -> Seen,
-    pub(crate) scan: Scans,
-    pub(crate) notes: fn(&Scan) -> Vec<PathBuf>,
-    pub(crate) notes_folders: fn(&Scan) -> Vec<PathBuf>,
-    pub(crate) named: fn(&Scan) -> Vec<PathBuf>,
+pub struct Knows {
+    pub look: fn(&Look) -> Seen,
+    pub scan: Scans,
+    pub notes: fn(&Scan) -> Vec<PathBuf>,
+    pub notes_folders: fn(&Scan) -> Vec<PathBuf>,
+    pub named: fn(&Scan) -> Vec<PathBuf>,
 }
 
 /// The outlets of the sources of the platform, each the sink of the owner of the answers of its
 /// source, which the root gives (ADR 0043): the facts of the disk, a watch of the disk that fails,
 /// and the outlets of the source of the tree.
 #[derive(Clone)]
-pub(in crate::runtime) struct Sinks {
-    pub(in crate::runtime) seen: Arc<dyn Outlet<library_io::News>>,
+pub struct Sinks {
+    pub seen: Arc<dyn Outlet<library_io::News>>,
     /// The status bar, for a watch of the disk that fails.
-    pub(in crate::runtime) failed: Arc<dyn Outlet<WatchFailed>>,
-    pub(in crate::runtime) tree: super::tree_watch::Sinks,
+    pub failed: Arc<dyn Outlet<WatchFailed>>,
+    pub tree: super::tree_watch::Sinks,
 }
 
 /// The starter that the root keeps beside the sources of the platform: the sources of the
 /// pillars, each with the sink of the owner of its answers (PILLAR-18).
-pub(in crate::runtime) trait Start<S> {
+pub trait Start<S> {
     /// Start, keep or stop each of its sources for the subscriptions `wanted` (SUB-2, SUB-4).
     fn sync(&mut self, wanted: &[S]);
 }
@@ -137,7 +137,7 @@ impl<S> Sources<S> {
     /// The sources over the outlets `sinks`, beside the sources of the pillars of `start`; `knows`
     /// looks at the disk and scans the tree, and `own` finds what a source of the platform follows
     /// in a subscription.
-    pub(in crate::runtime) fn new(
+    pub fn new(
         sinks: Sinks,
         start: Box<dyn Start<S> + Send>,
         own: fn(&S) -> Option<Own>,
@@ -257,10 +257,7 @@ impl<S> Sources<S> {
 /// One source: start its thread for a new subscription, with a clone of the sinks `sink` of the
 /// owners of its answers, tell a running one what to watch now, and let it end when the
 /// subscription is gone.
-pub(in crate::runtime) fn follow<
-    T: Clone + PartialEq + Send + 'static,
-    S: Clone + Send + 'static,
->(
+pub fn follow<T: Clone + PartialEq + Send + 'static, S: Clone + Send + 'static>(
     source: &mut Option<Watched<T>>,
     wanted: Option<T>,
     sink: &S,
@@ -288,7 +285,7 @@ pub(in crate::runtime) fn follow<
 }
 
 /// What the source watches now; none ends the source.
-pub(in crate::runtime) fn watched<T: Clone>(watched: &Watched<T>) -> Option<T> {
+pub fn watched<T: Clone>(watched: &Watched<T>) -> Option<T> {
     watched.lock().unwrap().clone()
 }
 
@@ -368,7 +365,7 @@ fn tell_tree(
     (scan, scans): (Scan, Scans),
     always: bool,
 ) {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "testing"))]
     super::tree_watch::held(&scan);
     tell_found(told, sink, always, || (scans(scan, false).0, ()));
 }

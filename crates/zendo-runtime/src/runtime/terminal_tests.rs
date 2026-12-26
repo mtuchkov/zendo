@@ -1,7 +1,7 @@
 //! The loop of the program on test terminals, with a fake disk: the exit and the way out of an
 //! error, as the program runs them (R2C-8). Each loop writes the frame of the mouse of the process:
 //! the tests are serial with the test that reads it.
-use super::{Begin, Executor, Input, Msg, Restore, Result, Start, mpsc, run_on};
+use super::{Begin, Executor, Input, Msg, Result, Start, mpsc, run_on};
 use crate::core::app::query;
 use crate::core::app::testing;
 use crate::core::app::{At, Cmd, Config, info, step};
@@ -44,6 +44,7 @@ use std::{fs, io, mem, panic, process, thread};
 use tokio::sync::oneshot;
 use tokio::{task, time};
 use zendo_test_support::test_folder;
+use zendo_test_support::testing::stalled;
 
 /// A service or a disk of a test that never answers in the time of a test: it answers only after
 /// twice the deadline of a loop that ends, so that a loop that waited for it ends late and fails
@@ -777,7 +778,7 @@ const WRITE_SLACK: f64 = 25_000.0;
 #[serial_test::serial(shown)]
 async fn a_slow_terminal_is_not_in_the_budget() {
     // The loop runs on this thread: its cycles leave out the waits for a CPU of a loaded machine.
-    budget::without_stalls();
+    budget::without_stalls(stalled);
     within_three_runs(|| async {
         let _ = fs::remove_dir_all(stats());
         let (mut app, mut start) = (two_notes("zendo-loop-slow-terminal"), Start::default());
@@ -921,7 +922,7 @@ pub(in crate::runtime) fn two_notes(name: &str) -> Engine {
 #[serial_test::serial(shown)]
 async fn keys_change_the_screen_while_services_are_slow() {
     // The loop runs on this thread: its cycles leave out the waits for a CPU of a loaded machine.
-    budget::without_stalls();
+    budget::without_stalls(stalled);
     within_three_runs(|| async {
         let _ = fs::remove_dir_all(stats());
         let (mut app, mut start) = (two_notes("zendo-loop-keys-slow-services"), Start::default());
@@ -1189,53 +1190,6 @@ async fn a_hanging_log_write_does_not_spin_the_loop() {
     let _ = fs::remove_dir_all(idle_stats());
 }
 
-// The tests run in parallel (AGENTS.md, Tests): in a test of the library each loop has a terminal
-// of its own to give back, the one of the thread of its test, so that a write that a test leaves
-// blocked holds no writer of a later test in the same process.
-#[test]
-fn each_test_thread_has_a_terminal_of_its_own() {
-    let mine = Restore::given();
-    assert!(
-        Arc::ptr_eq(&mine, &Restore::given()),
-        "one terminal for the thread"
-    );
-    let theirs = thread::spawn(Restore::given).join().unwrap();
-    assert!(
-        !Arc::ptr_eq(&mine, &theirs),
-        "another thread has another one"
-    );
-}
-
-// FAIL-8 (TIS-1, TIS-11): the way back gives back the terminal that the writer of the frames
-// holds, and restores the terminal with its lock, so no write of a frame goes out during the
-// restore; the writer writes nothing more.
-#[test]
-fn the_way_back_takes_the_terminal_of_the_writer() {
-    thread::spawn(|| {
-        let writer = Restore::given();
-        let (mut back, mut locked) = (false, false);
-        Restore::given_back(|| (back, locked) = (writer.is_back(), writer.is_held()));
-        assert!(
-            back,
-            "the terminal of the writer went back before the restore"
-        );
-        assert!(
-            locked,
-            "the restore runs with the lock of the terminal of the writer"
-        );
-        assert!(
-            !writer.is_held(),
-            "the way back lets the lock go after the restore"
-        );
-        assert!(
-            writer.hold().is_none(),
-            "the writer gets the terminal no more"
-        );
-    })
-    .join()
-    .unwrap();
-}
-
 // ADR 0043, COMP-6: the sync of the notes tells the library, and the check for a newer zendo the
 // check of the version, each through the sink of its owner.
 const _: fn(&Start, Sink<library_io::News>) = super::start::tell_the_sync;
@@ -1255,11 +1209,12 @@ fn only_the_loop_writes_to_the_terminal() {
         }
     }
     // The folders from the crate of the runtime: the text and the shared types of the core are in
-    // the crate of base, the core in its own crate (ADR 0049).
+    // the crate of base, the core and the platform in their own crates (ADR 0049).
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut all = Vec::new();
     [
         "src/runtime",
+        "../zendo-platform/src",
         "../zendo-base/src/text",
         "../zendo-core/src/core",
         "../zendo-base/src/core",

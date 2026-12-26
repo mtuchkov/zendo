@@ -13,11 +13,11 @@ use std::time::SystemTime;
 use syntect::parsing::SyntaxDefinition;
 
 /// The syntax files of a folder, each with its size and its time of change.
-pub(crate) type Stamp = Vec<(PathBuf, u64, Option<SystemTime>)>;
+pub type Stamp = Vec<(PathBuf, u64, Option<SystemTime>)>;
 
 /// The syntax files of the folder, each with its size and its time of change, in the order of
 /// their paths. Another stamp means another syntax.
-pub(crate) fn stamp(dir: &Path) -> Stamp {
+pub fn stamp(dir: &Path) -> Stamp {
     let mut files: Vec<_> = fs::read_dir(dir)
         .into_iter()
         .flatten()
@@ -42,7 +42,7 @@ static PROCESS: Loader<'static> = Loader::new(&syntaxes::PROCESS);
 /// The loads into the syntaxes `syntaxes`: the config of the first `init`, the stamp of the folder
 /// of the last load, and the number of the last load. A test that loads syntaxes has a loader and
 /// syntaxes of its own.
-pub(crate) struct Loader<'a> {
+pub struct Loader<'a> {
     syntaxes: &'a Syntaxes,
     /// The config of the first `init`: each load builds with its languages.
     setup: Mutex<Option<Option<Config>>>,
@@ -54,9 +54,7 @@ pub(crate) struct Loader<'a> {
 }
 
 /// The plugin files of `dir` that load, with their paths, and the reason of each file that does not.
-pub(in crate::runtime) fn load_plugins(
-    dir: &Path,
-) -> (Vec<(PathBuf, SyntaxDefinition)>, Vec<String>) {
+pub fn load_plugins(dir: &Path) -> (Vec<(PathBuf, SyntaxDefinition)>, Vec<String>) {
     let mut paths: Vec<PathBuf> = fs::read_dir(dir)
         .into_iter()
         .flatten()
@@ -102,13 +100,13 @@ pub fn load(dir: &Path) {
 }
 
 /// The stamp of `dir` that the last load of the process read, if it read that folder.
-pub(in crate::runtime) fn read_stamp(dir: &Path) -> Option<Stamp> {
+pub fn read_stamp(dir: &Path) -> Option<Stamp> {
     PROCESS.read_stamp(dir)
 }
 
 impl<'a> Loader<'a> {
     /// A loader into `syntaxes` that has loaded nothing.
-    pub(crate) const fn new(syntaxes: &'a Syntaxes) -> Self {
+    pub const fn new(syntaxes: &'a Syntaxes) -> Self {
         Self {
             syntaxes,
             setup: Mutex::new(None),
@@ -118,7 +116,7 @@ impl<'a> Loader<'a> {
     }
 
     /// `init` into the syntaxes of the loader.
-    pub(crate) fn init(&self, cfg: Option<&Config>, dir: &Path) {
+    pub fn init(&self, cfg: Option<&Config>, dir: &Path) {
         self.init_with(cfg, dir, |cfg, dir| self.load_with(cfg, dir));
     }
 
@@ -138,7 +136,7 @@ impl<'a> Loader<'a> {
     }
 
     /// `load` into the syntaxes of the loader.
-    pub(crate) fn load(&self, dir: &Path) {
+    pub fn load(&self, dir: &Path) {
         let cfg = self.setup.lock().unwrap().clone().flatten();
         self.load_with(cfg.as_ref(), dir);
     }
@@ -157,7 +155,7 @@ impl<'a> Loader<'a> {
     }
 
     /// The stamp of `dir` that the last load read, if it read that folder.
-    pub(crate) fn read_stamp(&self, dir: &Path) -> Option<Stamp> {
+    pub fn read_stamp(&self, dir: &Path) -> Option<Stamp> {
         self.read
             .lock()
             .unwrap()

@@ -216,6 +216,7 @@ fn the_reads_of_a_document_wait_for_a_write_of_zendo() {
         let held = atomic::lock(&locks, &file).unwrap();
         fs::write(&file, "half").unwrap();
         // The read stops at its first pause between two tries of the lock until the test ends it.
+        atomic::pause_by(waits::paused_by_test);
         let reader = waits::stepped(read);
         reader.paused(&format!("the read {n} did not wait for the write"));
         fs::write(&file, "# a\n\nthe new text\n").unwrap();

@@ -225,7 +225,7 @@ fn actions_hold_no_measurement_code() {
     let (step, tui) = (
         fs::read_to_string(root.join("crates/zendo-core/src/core/app/step.rs")).unwrap(),
         fs::read_to_string(
-            root.join("crates/zendo-runtime/src/runtime/platform/terminal_frame.rs"),
+            root.join("crates/zendo-platform/src/runtime/platform/terminal_frame.rs"),
         )
         .unwrap(),
     );

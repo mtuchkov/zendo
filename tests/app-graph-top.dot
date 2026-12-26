@@ -88,7 +88,6 @@ digraph app_top {
   "agent" -> "core/shared" [label="28"];
   "agent" -> "mcp" [label="2"];
   "agent" -> "text" [label="1"];
-  "atomic" -> "setup" [label="1"];
   "bin" -> "runtime" [label="4"];
   "board" -> "atomic" [label="1"];
   "board" -> "core/shared" [label="23"];

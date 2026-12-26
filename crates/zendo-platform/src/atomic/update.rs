@@ -53,7 +53,7 @@ pub fn meet_halfway<T: Send>(
             // The first pause of this thread tells that it met the lock, and waits for its end.
             // `met` lives in a thread-local of this thread: a writer that ends with no pause drops
             // it when its thread ends, and that ends the wait of the second zendo.
-            super::lock::on_first_pause(move || {
+            super::pause_hooks::on_first_pause(move || {
                 let _ = met.send(());
                 let _ = freed.recv();
             });

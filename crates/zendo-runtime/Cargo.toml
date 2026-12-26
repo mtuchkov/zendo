@@ -7,11 +7,14 @@ license = "Apache-2.0"
 publish = false
 
 # The runtime (ADR 0028, ADR 0049): all IO of zendo, the libraries, the documents on the disk and
-# setup without doctor. It depends on the core and base among the crates of zendo; the root
-# re-exports its modules by name and gives it the version and the build values at the start.
+# setup without doctor. It depends on the platform, the core and base among the crates of zendo;
+# the root re-exports its modules by name and gives it the version and the build values at the
+# start.
 [dependencies]
 zendo-base = { path = "../zendo-base" }
 zendo-core = { path = "../zendo-core" }
+# The platform below the pillars (ADR 0049, PILLAR-18): the runtime re-exports its modules by name.
+zendo-platform = { path = "../zendo-platform" }
 smart-default = "0.7"
 agent-client-protocol = { version = "5.2.0", features = ["process", "stdio", "unstable_session_fork"] }
 anyhow = "1.0.104"
@@ -54,6 +57,8 @@ libc = "0.2"
 # 0049): only the tests turn them on.
 zendo-base = { path = "../zendo-base", features = ["testing"] }
 zendo-core = { path = "../zendo-core", features = ["testing"] }
+# The hooks of the tests of the platform for the unit tests of the runtime (ADR 0049).
+zendo-platform = { path = "../zendo-platform", features = ["testing"] }
 # The folders and the helpers of the tests (ADR 0049): a dev-dependency only.
 zendo-test-support = { path = "../zendo-test-support" }
 proptest = { version = "1", default-features = false, features = ["std"] }
@@ -62,7 +67,7 @@ serial_test = "3"
 # `testing`: the test helpers of the runtime for the unit tests of the root above it. Only a
 # dev-dependency turns it on, so that no build of the program compiles them.
 [features]
-testing = []
+testing = ["zendo-platform/testing"]
 
 [lints]
 workspace = true

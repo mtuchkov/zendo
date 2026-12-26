@@ -4,13 +4,11 @@
 //! of the frame, with the work of the loop between them (S81-17). A message that draws nothing,
 //! such as the end of a write, adds only its `update`. The write of the frame is a measurement of
 //! its own (FRAME-5).
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 use std::cell;
 use std::collections::BTreeMap;
 use std::mem;
 use std::time::{Duration, Instant};
-#[cfg(test)]
-use zendo_test_support::testing;
 
 /// The budget of one cycle (BUDGET-1).
 pub const BUDGET: Duration = Duration::from_millis(8);
@@ -51,12 +49,12 @@ impl Default for Budget {
 }
 
 /// The start of a span that the budget measures on the thread of the loop (BUDGET-2).
-pub(crate) fn start() -> Instant {
+pub fn start() -> Instant {
     stall_free(Edge::Start).unwrap_or_else(Instant::now)
 }
 
 /// The end of a span that the budget measures on the thread of the loop (BUDGET-2).
-pub(crate) fn end() -> Instant {
+pub fn end() -> Instant {
     stall_free(Edge::End).unwrap_or_else(Instant::now)
 }
 
@@ -68,7 +66,7 @@ pub(in crate::runtime) enum Edge {
     End,
 }
 
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "testing")))]
 fn stall_free(_: Edge) -> Option<Instant> {
     None
 }
@@ -76,28 +74,30 @@ fn stall_free(_: Edge) -> Option<Instant> {
 /// A test of the loop on a loaded machine leaves out the time that the thread waited for a CPU
 /// (`without_stalls`): a cycle then counts its work and its waits in the loop, and not the turns of
 /// the other programs of the machine.
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 fn stall_free(edge: Edge) -> Option<Instant> {
-    WITHOUT_STALLS
-        .with(|on| on.get())
-        .then(|| LAST.with(|last| next(edge, last, &mut Instant::now, &mut testing::stalled)))
+    let stalled = WITHOUT_STALLS.with(cell::Cell::get)?;
+    Some(LAST.with(|last| next(edge, last, &mut Instant::now, &mut || stalled())))
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 thread_local! {
-    static WITHOUT_STALLS: cell::Cell<bool> = const { cell::Cell::new(false) };
+    /// The wait of this thread for a CPU since it started, which the test gives; none: the clock
+    /// with stalls.
+    static WITHOUT_STALLS: cell::Cell<Option<fn() -> Duration>> = const { cell::Cell::new(None) };
     /// The latest time that the clock without stalls of this thread gave.
     static LAST: cell::Cell<Option<Instant>> = const { cell::Cell::new(None) };
 }
 
-/// The measurements of this thread leave out the time that it waited for a CPU.
-#[cfg(test)]
-pub(crate) fn without_stalls() {
-    WITHOUT_STALLS.with(|on| on.set(true));
+/// The measurements of this thread leave out the time that it waited for a CPU, which `stalled`
+/// gives: a hook of the tests of a program (ADR 0049).
+#[cfg(any(test, feature = "testing"))]
+pub fn without_stalls(stalled: fn() -> Duration) {
+    WITHOUT_STALLS.with(|on| on.set(Some(stalled)));
 }
 
 /// The tries of a measurement to read the same wait before and after the clock.
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 const TRIES: usize = 8;
 
 /// The time of `clock` less the wait for a CPU of `wait`, at the edge `edge` of a span (TCK-1). The
@@ -106,7 +106,7 @@ const TRIES: usize = 8;
 /// one (the wait after the clock) and an end the later one (the wait before it). An end is never
 /// before `last`, the latest time of the thread, so it is not before its start or the end before
 /// it; a start is never lifted (TCK-3). So the span is never shorter than its work.
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 fn measured(
     edge: Edge,
     last: Option<Instant>,
@@ -133,7 +133,7 @@ fn measured(
 
 /// The time of the edge `edge` (`measured`); `last` keeps the latest time of the thread, which a
 /// start before it does not move back.
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 fn next(
     edge: Edge,
     last: &cell::Cell<Option<Instant>>,
@@ -146,7 +146,7 @@ fn next(
 }
 
 /// The time `now` less the time `stalled` that the thread waited for a CPU since it started.
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 fn without(now: Instant, stalled: Duration) -> Instant {
     now.checked_sub(stalled).unwrap_or(now)
 }

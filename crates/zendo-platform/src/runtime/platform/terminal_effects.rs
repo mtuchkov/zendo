@@ -45,7 +45,7 @@ pub(super) fn send_to(out: frames::Bytes) {
 
 /// The commands of one message of `app` go to the executor, and the loop goes on (COMMAND-6,
 /// ASYNC-1); `played` plays the sound of a turn that ended, which the caller gives.
-pub(in crate::runtime) fn run<P: Program>(
+pub fn run<P: Program>(
     app: &P,
     executor: &Executor<P::Route>,
     commands: Vec<CmdOf<P>>,

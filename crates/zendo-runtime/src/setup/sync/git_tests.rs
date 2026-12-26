@@ -207,6 +207,8 @@ fn the_sync_commits_no_note_that_a_write_holds_halfway() {
         })
     };
     heard.recv().unwrap();
+    // Each pause of the lock of the platform is a step of the test (ADR 0049).
+    atomic::pause_by(waits::paused_by_test);
     let commit = {
         let (repo, locks) = (repo.clone(), locks.clone());
         waits::stepped(move || commit_in(&repo, &repo.join("a"), "notes", &locks))
@@ -432,6 +434,8 @@ fn a_new_note_that_goes_away_during_the_sync_does_not_fail_it() {
     std_fs::write(&new, "# new\n").unwrap();
     std_fs::write(&busy, "# busy\n").unwrap();
     let held = atomic::lock(&locks, &busy).unwrap();
+    // Each pause of the lock of the platform is a step of the test (ADR 0049).
+    atomic::pause_by(waits::paused_by_test);
     let sync = {
         let (repo, dir, locks) = (repo.clone(), dir.clone(), locks.clone());
         waits::stepped(move || commit_in(&repo, &dir, "notes", &locks))

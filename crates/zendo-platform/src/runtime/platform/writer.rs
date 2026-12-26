@@ -17,8 +17,7 @@ use super::route::Route;
 use std::thread::Builder;
 
 /// Does one write and gives its answers.
-pub(in crate::runtime) type Does<R> =
-    Arc<dyn Fn(<R as Route>::Cmd) -> Vec<<R as Route>::Msg> + Send + Sync>;
+pub type Does<R> = Arc<dyn Fn(<R as Route>::Cmd) -> Vec<<R as Route>::Msg> + Send + Sync>;
 
 /// What the router knows of the commands of the writer (WRITE-1, WRITE-2), so that the writer
 /// matches no command of a pillar (PILLAR-18).

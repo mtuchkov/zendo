@@ -34,7 +34,7 @@ impl Drop for Locked {
 /// A step of a write in place on the disk. A test puts its own disk to stop a write halfway, to
 /// make a backup in the way, or to see the order of the steps.
 #[derive(Debug)]
-pub(crate) enum Step<'a> {
+pub enum Step<'a> {
     /// A new backup with the content: never a file that is there (WRITE-26, WRITE-30), private
     /// from its first byte (WRITE-5).
     Backup(&'a Path, &'a [u8]),
@@ -48,10 +48,10 @@ pub(crate) enum Step<'a> {
     Link(&'a Path, &'a Path),
 }
 
-pub(crate) type Disk<'a> = &'a dyn Fn(Step) -> io::Result<()>;
+pub type Disk<'a> = &'a dyn Fn(Step) -> io::Result<()>;
 
 /// The steps on the disk, synced: when a step ends, its data is on the disk.
-pub(crate) fn disk(step: Step) -> io::Result<()> {
+pub fn disk(step: Step) -> io::Result<()> {
     let write =
         |mut file: File, content: &[u8]| file.write_all(content).and_then(|()| file.sync_all());
     match step {
@@ -135,12 +135,7 @@ impl Locked {
         self.write_with(old, contents, &disk)
     }
 
-    pub(crate) fn write_with(
-        &self,
-        old: Option<&[u8]>,
-        contents: &[u8],
-        disk: Disk,
-    ) -> io::Result<()> {
+    pub fn write_with(&self, old: Option<&[u8]>, contents: &[u8], disk: Disk) -> io::Result<()> {
         super::stop::alive()?;
         no_backup(&self.backup, &self.shown(&self.backup))?;
         no_link_to_no_file(&self.backup)?;
@@ -198,7 +193,7 @@ impl Locked {
 
 /// The backup of `path`: `name~~` beside it. Not `name~`: Emacs keeps that file and vim makes it
 /// during its write, and a backup of another editor would stop each write (WRITE-8).
-pub(crate) fn backup_of(path: &Path) -> PathBuf {
+pub fn backup_of(path: &Path) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
     name.push("~~");
     PathBuf::from(name)

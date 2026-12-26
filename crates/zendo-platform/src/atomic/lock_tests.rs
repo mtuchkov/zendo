@@ -2,9 +2,10 @@
 //! its own.
 use super::{
     Duration, File, LOCK_TRIES, Path, PathBuf, ReadStep, fs, hold, io, lock, lock_file, open_lock,
-    pauses, read, read_with, read_within, try_lock, up_to,
+    read, read_with, read_within, try_lock, up_to,
 };
 use crate::atomic::in_place;
+use crate::atomic::pauses;
 use rustix::{fs as rustix_fs, io as rustix_io};
 use std::os::unix::fs as unix_fs;
 use std::thread;

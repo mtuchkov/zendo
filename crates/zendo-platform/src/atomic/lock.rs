@@ -8,15 +8,10 @@ use std::fs::{self, File, OpenOptions, TryLockError};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use std::{io, thread};
+use std::{env, io, thread};
 
 use super::in_place::{Locked, backup_of};
 use super::target;
-use crate::setup::config;
-#[cfg(any(test, feature = "testing"))]
-use std::cell;
-#[cfg(any(test, feature = "testing"))]
-use std::cell::RefCell;
 #[cfg(test)]
 use zendo_test_support::testing::waits;
 
@@ -24,10 +19,12 @@ use zendo_test_support::testing::waits;
 const LOCK_TRIES: u32 = 50;
 const LOCK_PAUSE: Duration = Duration::from_millis(20);
 
-/// The folder of the lock files of the program: `~/.zendo/locks`, one for each zendo of the
-/// user, so that two zendo of two repositories that write one file wait for each other.
+/// The folder of the lock files of the program: `~/.zendo/locks`, in the folder of the config of
+/// the user (`setup::config::config_dir`), one for each zendo of the user, so that two zendo of two
+/// repositories that write one file wait for each other.
 pub fn user_locks() -> PathBuf {
-    config::config_dir().join("locks")
+    let home = env::var_os("HOME").map_or_else(|| PathBuf::from("."), PathBuf::from);
+    home.join(".zendo").join("locks")
 }
 
 /// The lock file of `path` in `locks`, and the path of the file that a write changes, with its
@@ -368,43 +365,18 @@ fn take(
 }
 
 /// The pause between two tries of a lock. In a test, also of the root through the feature
-/// `testing`, the first pause of a thread can do what the test set with `on_first_pause` in place
-/// of the time (A3R-1), and each pause of a thread counts (A3R-20); in a test of the runtime, a
-/// pause can be a step of the test (`testing::waits::on_pause`).
+/// `testing`, the hooks of the pauses can take its place (`pause_hooks`); in a test of the
+/// platform, a pause can be a step of the test (`testing::waits::on_pause`).
 fn pause() {
     #[cfg(any(test, feature = "testing"))]
-    {
-        PAUSES.with(|n| n.set(n.get() + 1));
-        if let Some(wait) = FIRST.with(|w| w.borrow_mut().take()) {
-            return wait();
-        }
+    if super::pause_hooks::paused() {
+        return;
     }
     #[cfg(test)]
     if waits::paused_by_test() {
         return;
     }
     thread::sleep(LOCK_PAUSE);
-}
-
-#[cfg(any(test, feature = "testing"))]
-thread_local! {
-    /// What the next pause of this thread does in place of its time, once.
-    static FIRST: RefCell<Option<Box<dyn FnOnce()>>> = const { RefCell::new(None) };
-    /// The pauses of this thread between two tries of a lock.
-    static PAUSES: cell::Cell<u32> = const { cell::Cell::new(0) };
-}
-
-/// The next pause of this thread between two tries of a lock runs `wait` in place of its time:
-/// a test lets a second holder go when this thread met its lock, not after a time.
-#[cfg(any(test, feature = "testing"))]
-pub(crate) fn on_first_pause(wait: impl FnOnce() + 'static) {
-    FIRST.with(|w| *w.borrow_mut() = Some(Box::new(wait)));
-}
-
-/// The pauses of this thread between two tries of a lock so far.
-#[cfg(test)]
-pub(crate) fn pauses() -> u32 {
-    PAUSES.with(cell::Cell::get)
 }
 
 #[cfg(test)]

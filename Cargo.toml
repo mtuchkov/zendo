@@ -9,8 +9,8 @@ repository = "https://github.com/mtuchkov/zendo"
 # The crates of zendo (ADR 0049): the root package is the one that ships; the members live in
 # crates/. `cargo test` in the root runs the tests of each default member.
 [workspace]
-members = [".", "crates/zendo-base", "crates/zendo-checks", "crates/zendo-core", "crates/zendo-runtime", "crates/zendo-tea-demo", "crates/zendo-test-support"]
-default-members = [".", "crates/zendo-base", "crates/zendo-checks", "crates/zendo-core", "crates/zendo-runtime", "crates/zendo-tea-demo", "crates/zendo-test-support"]
+members = [".", "crates/zendo-base", "crates/zendo-checks", "crates/zendo-core", "crates/zendo-platform", "crates/zendo-runtime", "crates/zendo-tea-demo", "crates/zendo-test-support"]
+default-members = [".", "crates/zendo-base", "crates/zendo-checks", "crates/zendo-core", "crates/zendo-platform", "crates/zendo-runtime", "crates/zendo-tea-demo", "crates/zendo-test-support"]
 
 [dependencies]
 # The layer below the core (ADR 0049): the shared types of the core, the text and the keys; the

@@ -163,7 +163,7 @@ async fn drive(
     let data = root.join("telemetry-data");
     DATA.with(|cell| *cell.borrow_mut() = data.clone());
     // The loop runs on this thread: its cycles leave out the waits for a CPU of a loaded machine.
-    budget::without_stalls();
+    budget::without_stalls(testing::stalled);
     tests::forget_the_waits();
     let mut start = Start {
         first,
