@@ -12,6 +12,7 @@ mod chat_history;
 mod chat_queue;
 mod chat_tools;
 mod chip_view;
+mod claude_cli;
 mod codex_hooks;
 mod say_flow;
 mod side_chats;

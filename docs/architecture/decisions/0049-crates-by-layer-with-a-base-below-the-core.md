@@ -119,6 +119,11 @@ turns one off; a test may print. Each file shall repeat the root keys.
   read, and a `macro_rules!` inside a rule. A token check does not see what a macro of another crate
   or a proc macro writes. `include_str!` and `include_bytes!` stay: they carry data, no tokens (the
   keymaps, the syntaxes and the prompts).
+- Limitations of the tests: the guard of the unit tests that start a program
+  (`no_unit_test_below_the_runtime_starts_a_program` in `external_programs.rs`) does not read the
+  unit tests of `zendo-runtime`, while some of them start a program and need an item that only the
+  crate reaches; it reads the text of a test, so a test that starts a program only through the code
+  under test, such as `clipboard_tests.rs` of the platform, is not seen.
 
 ## Verification
 

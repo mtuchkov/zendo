@@ -8,6 +8,8 @@ mod doctor_fix;
 mod hooks;
 mod install_script;
 mod mcp;
+mod notes_sync;
+mod notes_sync_writes;
 mod telemetry;
 mod usage;
 mod user_config;

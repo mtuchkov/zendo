@@ -7,24 +7,17 @@ use crate::keys;
 /// The first hint without notes: the key of a new note, and where notes go (PANES-28).
 fn no_notes_new(app: &App) -> String {
     let dir = info::rel(app, &query::cfg(app).notes_dir);
-    app.keys
-        .key(keys::Pane::Read, "new")
-        .map_or(format!("A new note goes to {dir}."), |k| {
-            format!("Press {k} to write the first one. It goes to {dir}.")
-        })
+    query::key(app, keys::Pane::Read, "new").map_or(format!("A new note goes to {dir}."), |k| {
+        format!("Press {k} to write the first one. It goes to {dir}.")
+    })
 }
 
 /// The second hint without notes: the keys of the chat and of the help (PANES-28, PANES-29).
 fn no_notes_keys(app: &App) -> String {
     use crate::keys::Pane;
-    let chat = app
-        .keys
-        .key(Pane::Read, "chat")
+    let chat = query::key(app, Pane::Read, "chat")
         .map(|k| format!("{k} to talk to {}", info::names(app).agent));
-    let help = app
-        .keys
-        .key(Pane::Global, "help")
-        .map(|k| format!("{k} for keys"));
+    let help = query::key(app, Pane::Global, "help").map(|k| format!("{k} for keys"));
     let parts: Vec<String> = chat.into_iter().chain(help).collect();
     if parts.is_empty() {
         String::new()

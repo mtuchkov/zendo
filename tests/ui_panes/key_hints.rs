@@ -75,7 +75,7 @@ fn the_user_presses_keys_while_the_model_thinks() {
     press(&mut a, KeyCode::Char('t'), KeyModifiers::ALT);
     assert!(start.elapsed() < WITHIN, "{:?}", start.elapsed());
     assert!(query::rekey(&a).float().is_none());
-    assert_eq!(a.keys.first(Pane::Global, "toggle_tree"), "alt-t");
+    assert_eq!(query::key_text(&a, Pane::Global, "toggle_tree"), "alt-t");
     // The mock answers and ends when its folder is gone.
     let _ = fs::remove_dir_all(&root);
 }

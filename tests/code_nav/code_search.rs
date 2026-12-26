@@ -4,7 +4,7 @@
 //! occurrences of the name under the cursor.
 use crate::common;
 use crate::common::docs_mode;
-use common::lsp::{Mock, click_on, location, mock, read_cursor, ready, rust, uri};
+use common::lsp::{Mock, click_on, location, mock, read_cursor, ready, uri};
 use common::{draw, key, typ, until, until_mut};
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
@@ -542,7 +542,7 @@ async fn while_the_server_reads_the_code_no_occurrence_shows_and_the_tab_says_so
     // the handshake and the first progress does not end the wait for the first indexing (NAV-40).
     a.freeze();
     until(&mut a, "the server reads", |a| {
-        matches!(rust(a, &query::cfg(a).root), codenav::State::Reading { .. })
+        matches!(app_lsp::shows(a), Some(Shows::Reading { .. }))
     })
     .await;
     a.open_file(p.root.join("src/main.rs"));
@@ -754,13 +754,23 @@ fn checks(name: &str) -> Mock {
     )
 }
 
+/// The tab row shows the check of the server at its 5 % (NAV-4): the first indexing showed 42 %.
+fn checking(a: &App) -> bool {
+    matches!(
+        app_lsp::shows(a),
+        Some(Shows::Reading {
+            percent: Some(5),
+            ..
+        })
+    )
+}
+
 // NAV-40: after the first indexing, a check that the server runs after a change holds nothing
 // back: the occurrences and the hover are asked and show, the Symbols tab does not say that the
 // server reads the code, and `g d` opens the definition with no word of a wait in the flash line.
 // The tab row still shows the check (NAV-4).
 #[tokio::test]
 async fn a_check_after_the_first_indexing_holds_no_request_back() {
-    use zendo::core::codenav::State;
     let p = checks("check");
     let lsp = format!(
         "[lsp.rust]\ncommand = {}\non = [{}]\n",
@@ -774,7 +784,7 @@ async fn a_check_after_the_first_indexing_holds_no_request_back() {
     a.focus_on(Focus::Note);
     let indexing = |a: &App| app_lsp::indexing(a, None);
     until(&mut a, "the works of the first indexing end", |a| {
-        rust(a, &query::cfg(a).root) == State::Ready && indexing(a).is_some()
+        app_lsp::shows(a).is_none() && indexing(a).is_some()
     })
     .await;
     let now = a.now().instant;
@@ -788,7 +798,6 @@ async fn a_check_after_the_first_indexing_holds_no_request_back() {
     key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "// ");
     key(&mut a, KeyCode::Esc);
-    let checking = |a: &App| matches!(rust(a, &query::cfg(a).root), State::Reading { title: Some(t), .. } if t == "cargo check");
     until(&mut a, "the check of the server", checking).await;
     assert!(
         matches!(app_lsp::shows(&a), Some(Shows::Reading { .. })) && indexing(&a).is_none(),

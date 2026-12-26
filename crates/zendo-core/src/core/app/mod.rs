@@ -185,7 +185,7 @@ pub struct App {
     /// The facts that choose a receiver, as the pillars told them last (D-R1-2).
     shown: shown::Shown,
     /// The keymap of every pane, and what is wrong in `[keys]` of the config.
-    pub keys: keys::Keymap,
+    keys: keys::Keymap,
     /// The run of `tab`s (CLAUDE-36).
     tab_run: TabRun,
     /// The first key of a sequence of two keys, while it waits for the second (NAV-19).

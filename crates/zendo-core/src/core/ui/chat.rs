@@ -155,21 +155,15 @@ fn input_hint(app: &App, pass: Pass, key: &str) -> String {
             info::names(app).cli
         )
     } else if busy {
-        let send = app
-            .keys
-            .key(Pane::Chat, "send")
-            .map(|k| format!("{k} queues the next question"));
-        let stop = app
-            .keys
-            .key(Pane::Chat, "back")
-            .map(|k| format!("{k} stops"));
+        let send =
+            query::key(app, Pane::Chat, "send").map(|k| format!("{k} queues the next question"));
+        let stop = query::key(app, Pane::Chat, "back").map(|k| format!("{k} stops"));
         send.into_iter().chain(stop).collect::<Vec<_>>().join(" · ")
     } else if let Some(about) = query::agent(app).context_about(side_info::input_slot(app)) {
         let about = if about.is_empty() { "it" } else { about };
         format!(
             "ask about {about}{}",
-            app.keys
-                .key(Pane::Chat, "send")
+            query::key(app, Pane::Chat, "send")
                 .map(|k| format!(", or press {k}"))
                 .unwrap_or_default()
         )

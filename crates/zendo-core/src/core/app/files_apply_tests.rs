@@ -5,7 +5,9 @@ use crate::core::app::Path;
 use crate::core::app::SafeCmd;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
-use crate::core::app::{BaseHash, files, files_apply, info, library_said, step, version, worktree};
+use crate::core::app::{
+    BaseHash, files, files_apply, info, library_said, query, step, version, worktree,
+};
 use crate::core::shared::Ticket;
 use crate::core::shared::edit_mode;
 use crate::core::shared::editor_io;
@@ -22,7 +24,6 @@ use crate::core::shared::work_io;
 use crate::core::shared::writes_io;
 use crate::core::times;
 use crate::core::{app, docs, shared as core_shared, ui};
-use crate::keys;
 use crate::keys::Pane;
 use crate::text::decor::Decor;
 use crate::text::editor::SPARE_FROM;
@@ -1947,10 +1948,8 @@ fn the_follow_of_a_typed_path_is_one_undo_step() {
         (Some("docs/notes/f/n"), 0),
         ("docs/notes/f", "docs/notes/g"),
     );
-    app.keys = keys::Keymap::defaults();
-    let key = app
-        .keys
-        .keys_of(Pane::Field, "undo")
+    tests::rekeyed(&mut app, "");
+    let key = query::key_seqs(&app, Pane::Field, "undo")
         .first()
         .cloned()
         .expect("the undo key");
