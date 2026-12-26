@@ -12,7 +12,7 @@ pub(crate) fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 /// The Rust files of `dir`; the unit tests too when `tests` says so.
-pub(crate) fn files(dir: &Path, tests: bool, out: &mut Vec<PathBuf>) {
+fn files(dir: &Path, tests: bool, out: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(zendo_checks::at(dir)).unwrap().flatten() {
         let path = dir.join(entry.file_name());
         if zendo_checks::at(&path).is_dir() {
