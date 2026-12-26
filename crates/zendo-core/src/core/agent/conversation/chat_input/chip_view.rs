@@ -115,7 +115,8 @@ fn padded(row: &str, widths: &[usize]) -> String {
 }
 
 impl Composer {
-    pub fn view(&self) -> Option<&ChipView> {
+    /// The chip window, while it is open (CLAUDE-48).
+    pub fn chip_view(&self) -> Option<&ChipView> {
         self.view.as_ref()
     }
 

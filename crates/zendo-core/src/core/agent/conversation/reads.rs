@@ -150,7 +150,7 @@ impl Conversation {
 
     /// The session view that waits for the end of a turn (HANDOFF-1).
     pub(in crate::core::agent) fn hold(&self) -> Option<Held> {
-        self.hold.as_ref().map(Hold::held)
+        self.hold.as_ref().map(Hold::view)
     }
 
     /// The time from which a second `ctrl-o` holds again after a stop: the screen wakes then

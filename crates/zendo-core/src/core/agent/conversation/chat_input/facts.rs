@@ -137,13 +137,13 @@ impl ChatPane {
 
     /// The chip window of the input of slot `n` is open (CLAUDE-48).
     pub fn chip_window_open(&self, n: usize) -> bool {
-        self.composer(n).view().is_some()
+        self.composer(n).chip_view().is_some()
     }
 
     /// The scroll of the chip window of slot `n`: the line of its top row, and the first byte of
     /// that row in the line (CLAUDE-50).
     pub fn chip_window_scroll(&self, n: usize) -> Option<(usize, usize)> {
-        let v = self.composer(n).view()?;
+        let v = self.composer(n).chip_view()?;
         Some((v.scroll, v.at))
     }
 }
