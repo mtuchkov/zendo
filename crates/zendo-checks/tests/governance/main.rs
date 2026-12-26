@@ -26,6 +26,7 @@ mod pillars;
 mod pre_commit;
 mod release;
 mod short_paths;
+mod shown_updates;
 mod tea_demo_source;
 mod test_binaries;
 mod traceability;

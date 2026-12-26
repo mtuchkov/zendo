@@ -7407,6 +7407,7 @@ digraph app {
   "core::app::delta::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::delta::fn" -> "core::app::App" [label="reads"];
   "core::app::delta::fn" -> "core::app::App" [label="uses"];
+  "core::app::delta::fn" -> "core::app::shown::Shown" [label="reads"];
   "core::app::delta::fn" -> "core::app::shown::fn" [label="uses"];
   "core::app::delta::fn" -> "core::app::work::fn" [label="uses"];
   "core::app::delta::fn" -> "core::app::work::recap::fn" [label="uses"];
@@ -7415,6 +7416,7 @@ digraph app {
   "core::app::delta::fn" -> "core::docs::navigation::library::view::View" [label="reads"];
   "core::app::delta::fn" -> "core::docs::wish::Wish" [label="uses"];
   "core::app::delta::fn" -> "core::shared::read_place::Pass" [label="uses"];
+  "core::app::delta::fn" -> "core::shared::shown::DocsShown" [label="reads"];
   "core::app::delta::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::delta::fn" -> "core::ui::delta_pane::DeltaPlan" [label="reads"];
   "core::app::delta::fn" -> "core::ui::delta_pane::fn" [label="uses"];
@@ -7493,7 +7495,6 @@ digraph app {
   "core::app::events::said::fn" -> "core::app::App" [label="reads"];
   "core::app::events::said::fn" -> "core::app::App" [label="uses"];
   "core::app::events::said::fn" -> "core::app::new::fn" [label="uses"];
-  "core::app::events::said::fn" -> "core::app::shown::Shown" [label="reads"];
   "core::app::events::said::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::app::events::said::fn" -> "core::app::steps::fn" [label="uses"];
   "core::app::events::said::fn" -> "core::app::task::Task" [label="uses"];
@@ -7605,7 +7606,6 @@ digraph app {
   "core::app::files_apply::fn" -> "core::app::App" [label="reads"];
   "core::app::files_apply::fn" -> "core::app::App" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::new::loaded::fn" [label="uses"];
-  "core::app::files_apply::fn" -> "core::app::shown::Shown" [label="reads"];
   "core::app::files_apply::fn" -> "core::app::shown::fn" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::task::Task" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::tree::fn" [label="uses"];
@@ -8311,7 +8311,6 @@ digraph app {
   "core::app::modes::fn" -> "core::app::App" [label="reads"];
   "core::app::modes::fn" -> "core::app::App" [label="uses"];
   "core::app::modes::fn" -> "core::app::modes::Route" [label="uses"];
-  "core::app::modes::fn" -> "core::app::shown::Shown" [label="reads"];
   "core::app::modes::fn" -> "core::app::shown::fn" [label="uses"];
   "core::app::modes::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::modes::fn" -> "core::app::work::fn" [label="uses"];
@@ -8524,6 +8523,7 @@ digraph app {
   "core::app::new::loaded::fn" -> "core::app::new::Saved" [label="uses"];
   "core::app::new::loaded::fn" -> "core::app::new::fn" [label="uses"];
   "core::app::new::loaded::fn" -> "core::app::note_tabs::fn" [label="uses"];
+  "core::app::new::loaded::fn" -> "core::app::shown::fn" [label="uses"];
   "core::app::new::loaded::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::new::loaded::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::new::loaded::fn" -> "core::docs::msg::Msg" [label="uses"];
@@ -8549,6 +8549,7 @@ digraph app {
   "core::app::note_tabs::fn" -> "core::app::App" [label="uses"];
   "core::app::note_tabs::fn" -> "core::app::note_tabs::TabChange" [label="uses"];
   "core::app::note_tabs::fn" -> "core::app::shown::Shown" [label="reads"];
+  "core::app::note_tabs::fn" -> "core::app::shown::fn" [label="uses"];
   "core::app::note_tabs::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::note_tabs::fn" -> "core::app::target::Pointed" [label="uses"];
   "core::app::note_tabs::fn" -> "core::app::version::fn" [label="uses"];
@@ -8922,7 +8923,6 @@ digraph app {
   "core::app::sound::fn" -> "core::app::App" [label="uses"];
   "core::app::sound::fn" -> "core::app::overlays::Overlay" [label="uses"];
   "core::app::sound::fn" -> "core::app::overlays::Msg" [label="uses"];
-  "core::app::sound::fn" -> "core::app::shown::Shown" [label="reads"];
   "core::app::sound::fn" -> "core::app::shown::fn" [label="uses"];
   "core::app::sound::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::sound::fn" -> "core::app::target::Pointed" [label="uses"];

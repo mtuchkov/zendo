@@ -48,8 +48,8 @@ pub fn sound_msg(app: &mut App, cmds: &mut Commands, msg: SoundMsg) {
                 });
             }
             SoundOut::Flash(text) => info::flash(app, text),
-            // `shown::sound` keeps it already; the copy takes it again, as it is (D-R1-2).
-            SoundOut::Shown(shown) => app.shown.sound = shown,
+            // `shown::sound` keeps the record and gives it to no caller, so it never comes here (D-R1-2).
+            SoundOut::Shown(_) => {}
             SoundOut::QuestionOpened => app
                 .overlays
                 .update(overlays::Msg::Open(Overlay::MusicQuestion)),

@@ -220,7 +220,7 @@ digraph app_top {
   "core/root" -> "core/media" [label="18"];
   "core/root" -> "core/pointer" [label="21"];
   "core/root" -> "core/rekey" [label="21"];
-  "core/root" -> "core/shared" [label="698"];
+  "core/root" -> "core/shared" [label="699"];
   "core/root" -> "core/side" [label="9"];
   "core/root" -> "core/status" [label="12"];
   "core/root" -> "core/syntax_ask" [label="8"];

@@ -20,8 +20,8 @@ pub(in crate::core) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<
     for out in outs {
         match out {
             AgentOut::Flash(text) => info::flash(app, info::names(app).fill(&text)),
-            // `shown::agent` keeps it already; the copy takes it again, as it is (D-R1-2).
-            AgentOut::Shown(shown) => app.shown.agent = shown,
+            // `shown::agent` keeps the record and gives it to no caller, so it never comes here (D-R1-2).
+            AgentOut::Shown(_) => {}
             AgentOut::Reload => files::reload(app, cmds),
             out @ AgentOut::OpenStepFile { .. } => steps::step_file_said(app, cmds, out),
             // The threads, their sessions and the drafts of the inputs.

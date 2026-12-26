@@ -61,8 +61,8 @@ pub(in crate::core) fn look_msg(app: &mut App, cmds: &mut Commands, msg: look::M
             Out::Ask(ask) => cmds.push(Cmd::Look(ask)),
             Out::Safe(ask) => cmds.push(Cmd::Safe(SafeCmd::Look(ask))),
             Out::Flash(text) => info::flash(app, text),
-            // `shown::look` keeps it already; the copy takes it again, as it is (D-R1-2).
-            Out::Shown(shown) => app.shown.look = shown,
+            // `shown::look` keeps the record and gives it to no caller, so it never comes here (D-R1-2).
+            Out::Shown(_) => {}
         }
     }
     route

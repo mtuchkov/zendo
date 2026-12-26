@@ -24,8 +24,8 @@ pub fn docs_msg(app: &mut App, cmds: &mut Commands, msg: docs::Msg) {
 pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
     match out {
         docs::Out::Library(out) => library_said::library_said(app, cmds, out),
-        // `shown::docs` keeps it already; the copy takes it again, as it is (D-R1-2).
-        docs::Out::Shown(shown) => app.shown.docs = shown,
+        // `shown::docs` keeps the record and gives it to no caller, so it never comes here (D-R1-2).
+        docs::Out::Shown(_) => {}
         // The callers of the acts `Autosave`, `LargeStart`, `HoldsOp` and `Ask` read these answers.
         docs::Out::Autosave(_) | docs::Out::LargeWrites | docs::Out::HeldBack(_) => {}
         docs::Out::Asked(_) => {}

@@ -26,7 +26,8 @@ pub(in crate::core) fn key(app: &mut App, cmds: &mut Commands, act: Option<Delta
         Some(DeltaAct::Base) => switch_base(app, cmds),
         Some(DeltaAct::Ask) => app_work::ask_about_delta(app, cmds),
         Some(DeltaAct::Recap) => recap::recap_now(app, cmds),
-        Some(DeltaAct::Write) if !app.docs.writing() => files::start_write(app, cmds, false),
+        // Write mode in the copy of the routing facts takes the key nowhere (D-R1-2).
+        Some(DeltaAct::Write) if !app.shown.docs.writing => files::start_write(app, cmds, false),
         Some(DeltaAct::Down) => scroll(app, cmds, false, 1),
         Some(DeltaAct::Up) => scroll(app, cmds, true, 1),
         Some(DeltaAct::PageDown) => scroll(app, cmds, false, page),

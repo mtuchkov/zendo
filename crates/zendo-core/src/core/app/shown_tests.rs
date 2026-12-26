@@ -5,7 +5,7 @@ use crate::core::agent;
 use crate::core::app::new::tests;
 use crate::core::app::target::Under;
 use crate::core::app::{
-    App, Commands, Focus, Pointed, Target, chat, events, files, find, float, jumps, modes,
+    App, Commands, Focus, Pointed, Target, chat, delta, events, files, find, float, jumps, modes,
     note_tabs, sound,
 };
 use crate::core::media;
@@ -137,4 +137,24 @@ fn a_file_of_the_tree_goes_to_the_chat_and_the_focus_stays() {
     chat::attach_tree_file(&mut app, cmds, Some("notes/a.md".into()));
     assert!(app.shown.agent.chat, "the chat shows");
     assert_eq!(app.focus, Focus::Tree);
+}
+
+// D-R1-2, `delta::key`: with write mode in the copy the key of write mode of the delta starts
+// nothing (the chat stays pinned); else write mode starts, which unpins the chat.
+#[test]
+fn the_write_key_of_the_delta_follows_write_mode_of_the_copy() {
+    use crate::keys::DeltaAct;
+    let mut app = tests::app();
+    let cmds = &mut Commands::default();
+    events::agent_msg(&mut app, cmds, agent::Msg::view_pin("all".into()));
+    app.shown.docs.writing = true;
+    delta::key(&mut app, cmds, Some(DeltaAct::Write));
+    assert_eq!(
+        app.agent.chat_pinned(),
+        Some("all"),
+        "write mode in the copy"
+    );
+    app.shown.docs.writing = false;
+    delta::key(&mut app, cmds, Some(DeltaAct::Write));
+    assert_eq!(app.agent.chat_pinned(), None, "write mode starts");
 }
