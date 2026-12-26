@@ -1,11 +1,10 @@
 //! The messages and the out-messages of the agent group in the root, and what the group heard from
 //! the agent that the root does.
-use super::{App, Cmd, Commands, Event, Item, SafeCmd, agent};
+use super::{App, Commands, Event, Item, agent};
 use crate::core::agent::{Heard, Out as AgentOut};
 use crate::core::app::shown;
 use crate::core::app::{
-    Task, chat_keys, cmd, files_apply, forks, hold as app_hold, info, questions, side_chat,
-    side_info,
+    chat_keys, cmd, files_apply, forks, hold as app_hold, info, questions, side_chat, side_info,
 };
 use crate::core::shared::agent::{is_side, is_tab, session_of};
 use crate::core::{agent as core_agent, docs};
@@ -34,15 +33,10 @@ pub(in crate::core) fn agent_update(
     let mut rest = Vec::new();
     for out in outs {
         match out {
-            // The group names its commands (`Out::is_command`): `Agent::answer` keeps the same.
-            other if !other.is_command() => rest.push(other),
-            AgentOut::LinkAsk(cmd) => cmds.link.push(Cmd::Agent(cmd)),
-            AgentOut::TermsAsk(cmd) => cmds.terms.push(Cmd::Agent(cmd)),
-            AgentOut::Ask(cmd) => cmds.push(Cmd::Agent(cmd)),
-            AgentOut::ChipCancel { session, ticket } => {
-                cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::Chip(session), ticket)))
-            }
-            other => rest.push(other),
+            // The group names its commands (`Out::is_command`), as `Agent::answer` keeps them, and
+            // `asks_said` puts each into its part of the step.
+            out if out.is_command() => said::asks_said(cmds, out),
+            out => rest.push(out),
         }
     }
     rest

@@ -7525,10 +7525,7 @@ digraph app {
   "core::app::events::fn" -> "core::agent::wish::Wish" [label="uses"];
   "core::app::events::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::events::fn" -> "core::app::chat_keys::fn" [label="uses"];
-  "core::app::events::fn" -> "core::app::cmd::Cmd" [label="uses"];
-  "core::app::events::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "core::app::events::fn" -> "core::app::cmd::fn" [label="uses"];
-  "core::app::events::fn" -> "core::app::commands::Commands" [label="reads"];
   "core::app::events::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::events::fn" -> "core::app::events::said::fn" [label="uses"];
   "core::app::events::fn" -> "core::app::files_apply::fn" [label="uses"];
@@ -7541,7 +7538,6 @@ digraph app {
   "core::app::events::fn" -> "core::app::shown::fn" [label="uses"];
   "core::app::events::fn" -> "core::app::side_chat::fn" [label="uses"];
   "core::app::events::fn" -> "core::app::side_info::fn" [label="uses"];
-  "core::app::events::fn" -> "core::app::task::Task" [label="uses"];
   "core::app::events::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::events::fn" -> "core::shared::agent::keys::fn" [label="uses"];
   "core::app::events::fn" -> "core::shared::agent::Cmd" [label="uses"];

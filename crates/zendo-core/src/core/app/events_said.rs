@@ -101,8 +101,9 @@ pub(in crate::core) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<
     }
 }
 
-/// The commands of the agent group: each goes into its part of the step (ADR 0008).
-fn asks_said(cmds: &mut Commands, out: AgentOut) {
+/// The commands of the agent group (`Out::is_command`): each goes into its part of the step (ADR
+/// 0008).
+pub(super) fn asks_said(cmds: &mut Commands, out: AgentOut) {
     match out {
         AgentOut::LinkAsk(cmd) => cmds.link.push(Cmd::Agent(cmd)),
         AgentOut::TermsAsk(cmd) => cmds.terms.push(Cmd::Agent(cmd)),
@@ -110,11 +111,11 @@ fn asks_said(cmds: &mut Commands, out: AgentOut) {
         AgentOut::ChipCancel { session, ticket } => {
             cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::Chip(session), ticket)))
         }
-        // `agent_said` gives only the outs above: another one here is a defect of its routing, not
-        // an out to drop (COMP-3).
+        // `agent_said` and `agent_update` give only the commands of `Out::is_command`: another one
+        // here is a defect of their routing, not an out to drop (COMP-3).
         other => debug_assert!(
             false,
-            "`agent_said` gave `asks_said` another out: {other:?}"
+            "`asks_said` got an out that is no command: {other:?}"
         ),
     }
 }
