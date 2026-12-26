@@ -8,11 +8,10 @@
 //! its block quote or list item. As rustdoc, a doc block joins the doc lines of an item across its
 //! attributes, plain comments and blank lines, but not from `//!` to `///`. And no rule of a macro
 //! writes an attribute that its call does not hold (`doc_macros`), and each `#` starts an attribute
-//! at once (`hashes`).
+//! at once (`hashes`). The check reads the unit tests too.
 
 use super::code_only::{self, Kind};
-use super::{doc_macros, hashes};
-use crate::core_source;
+use super::{doc_macros, hashes, outside_src};
 use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
@@ -312,12 +311,14 @@ fn in_block(block: &[(usize, &str)]) -> Vec<(usize, &'static str)> {
 }
 
 // CORE-1, ADR 0049 (The standard library): the doc of base and of the core holds no form that can
-// hold a doc test, which the forbid of their `lib.rs` would not cover.
+// hold a doc test, which the forbid of their `lib.rs` would not cover. The check reads each Rust
+// file of `src`, the unit tests too: a `_tests.rs` file that a module names with no `cfg(test)`
+// (the plant G2 of the critic of R1) is code of the lib, and its doc tests run.
 #[test]
 fn base_and_the_core_have_no_doc_test() {
     let mut files = Vec::new();
     for dir in ["crates/zendo-base/src", "crates/zendo-core/src"] {
-        core_source::sources(Path::new(dir), &mut files);
+        outside_src::files(Path::new(dir), &mut files);
     }
     let found: Vec<String> = files
         .iter()
