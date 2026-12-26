@@ -1,13 +1,15 @@
 //! zendo needs no utility (AGENTS.md, "Code"): it does its work in its own code, and it starts a
 //! program only from a file of `[external_programs]` of `tests/lists-baseline.toml`. A file of
 //! `src` that starts a program is there, with the programs that it names and what zendo needs them
-//! for. A new program needs the approval of the user (issue #229).
+//! for. A new program needs the approval of the user (issue #229). A unit test of a crate below the
+//! runtime starts no program: a test that starts one is in the root `tests/` (ADR 0049, Tests).
 
 use crate::exceptions;
 use crate::exceptions::{Exception, LISTS};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use zendo_test_support::test_folder;
 
 /// The files of `src` that start a program, the table `external_programs` of
 /// `tests/lists-baseline.toml`: the programs that each file names as a text (`programs`), and what
@@ -172,4 +174,76 @@ fn the_check_finds_a_program_on_a_line_of_its_own() {
         named(text).into_iter().collect::<Vec<_>>(),
         ["git", "npm", "paplay"]
     );
+}
+
+/// The source folders of the crates whose unit tests start no program: each crate of `crates/` but
+/// the runtime. A test that starts a program, such as `git` or `sh`, is in the root `tests/`
+/// (ADR 0049, Tests). The runtime keeps unit tests that start a program while each needs an item
+/// that only the crate reaches (plan R1 part 2): no item is widened for a test.
+fn below_the_runtime() -> Vec<PathBuf> {
+    zendo_checks::folders("src")
+        .into_iter()
+        .filter(|src| src.starts_with("crates") && !src.starts_with("crates/zendo-runtime"))
+        .map(zendo_checks::at)
+        .collect()
+}
+
+/// The unit tests (`*_tests.rs`) under the folders `srcs` that call a start of `STARTS`.
+fn unit_test_starters(srcs: &[PathBuf]) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    srcs.iter().for_each(|src| unit_tests(src, &mut files));
+    let starts = |p: &PathBuf| {
+        let text = fs::read_to_string(p).unwrap();
+        STARTS.iter().any(|s| text.contains(s))
+    };
+    let mut out: Vec<PathBuf> = files.into_iter().filter(starts).collect();
+    out.sort();
+    out
+}
+
+/// The files `*_tests.rs` under `dir`.
+fn unit_tests(dir: &Path, out: &mut Vec<PathBuf>) {
+    for e in fs::read_dir(dir).unwrap().flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            unit_tests(&p, out);
+        } else if p.to_string_lossy().ends_with("_tests.rs") {
+            out.push(p);
+        }
+    }
+}
+
+// ADR 0049, Tests: a unit test of a crate below the runtime starts no program; a test that starts
+// one, such as `git` or `sh`, is in the root `tests/`.
+#[test]
+fn no_unit_test_below_the_runtime_starts_a_program() {
+    let found = unit_test_starters(&below_the_runtime());
+    assert!(
+        found.is_empty(),
+        "these unit tests start a program: a test that starts one is in the root tests/ (ADR 0049):\n{found:#?}"
+    );
+}
+
+// The guard sees a start in a unit test of a crate below the runtime, and neither a start in a
+// file of the program nor a unit test that starts nothing.
+#[test]
+fn the_guard_finds_a_start_in_a_unit_test() {
+    let dir = test_folder::temp("zendo-checks-unit-starts");
+    let _ = fs::remove_dir_all(&dir);
+    let src = dir.join("crates/zendo-core/src/core");
+    fs::create_dir_all(&src).unwrap();
+    for (file, text) in [
+        (
+            "a_tests.rs",
+            "let _ = process::Command::new(\"git\").status();",
+        ),
+        ("b.rs", "let _ = Command::new(\"git\").status();"),
+        ("c_tests.rs", "let _ = Command::output;"),
+        ("d_tests.rs", "let b = CommandBuilder::new(\"sh\");"),
+    ] {
+        fs::write(src.join(file), text).unwrap();
+    }
+    let found = unit_test_starters(&[dir.join("crates/zendo-core/src")]);
+    assert_eq!(found, [src.join("a_tests.rs"), src.join("d_tests.rs")]);
+    let _ = fs::remove_dir_all(&dir);
 }
