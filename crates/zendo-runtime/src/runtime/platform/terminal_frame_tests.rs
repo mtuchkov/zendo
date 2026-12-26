@@ -11,6 +11,9 @@ use crate::runtime::Engine;
 use crate::runtime::perform;
 use crate::runtime::platform::frames;
 use crate::runtime::platform::program::Program;
+
+/// The elements of a frame that the engine names.
+type Hits = <Engine as Program>::Hits;
 use crate::runtime::platform::test_app;
 use crate::telemetry;
 use ratatui::buffer::Buffer;
@@ -25,10 +28,10 @@ use zendo_test_support::test_folder;
 #[test]
 fn a_write_tells_the_core_once_of_each_newer_frame() {
     let mut writes = Writes::default();
-    let told = |writes: &mut Writes, shows| {
-        writes
-            .drawn(shows)
-            .map(|told| format!("{:?}", Engine::message(told)))
+    let mut app = Engine::new(test_app::app());
+    let mut told = |writes: &mut Writes<Hits>, shows| {
+        let (_, told) = writes.wrote(0, shows);
+        told.map(|told| format!("{:?}", app.message(told)))
     };
     assert_eq!(told(&mut writes, 0), None, "no frame after messages yet");
     assert_eq!(told(&mut writes, 1), Some("Drawn { frame: 1 }".into()));
@@ -49,7 +52,10 @@ fn the_mouse_reads_the_frame_that_the_terminal_shows() {
     writes.built(1, false, cells("a"));
     writes.built(2, false, cells("b"));
     writes.built(3, true, cells("c"));
-    let shown = |writes: &mut Writes, number| writes.wrote(number).map(|(buffer, _)| text(&buffer));
+    let shown = |writes: &mut Writes<Hits>, number| {
+        let (cells, _) = writes.wrote(number, 0);
+        cells.map(|(buffer, _)| text(&buffer))
+    };
     assert_eq!(shown(&mut writes, 1), Some("a".into()));
     assert_eq!(
         writes.on_way.len(),

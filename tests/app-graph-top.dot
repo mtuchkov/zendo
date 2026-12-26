@@ -311,9 +311,9 @@ digraph app_top {
   "runtime" -> "core/media" [label="2"];
   "runtime" -> "core/music" [label="7"];
   "runtime" -> "core/navigation" [label="2"];
-  "runtime" -> "core/pointer" [label="4"];
+  "runtime" -> "core/pointer" [label="6"];
   "runtime" -> "core/rekey" [label="8"];
-  "runtime" -> "core/root" [label="110"];
+  "runtime" -> "core/root" [label="106"];
   "runtime" -> "core/shared" [label="224"];
   "runtime" -> "core/status" [label="1"];
   "runtime" -> "core/syntax_ask" [label="4"];
@@ -327,7 +327,7 @@ digraph app_top {
   "runtime" -> "session" [label="2"];
   "runtime" -> "setup" [label="32"];
   "runtime" -> "telemetry" [label="4"];
-  "runtime" -> "text" [label="55"];
+  "runtime" -> "text" [label="54"];
   "session" -> "core/shared" [label="21"];
   "session" -> "mcp" [label="1"];
   "session" -> "setup" [label="1"];

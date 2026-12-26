@@ -2,7 +2,7 @@
 //! error, as the program runs them (R2C-8). Each loop writes the frame of the mouse of the process:
 //! the tests are serial with the test that reads it.
 use super::{
-    Begin, Duration, EXIT_LIMIT, Event, Executor, Input, Instant, Msg, Restore, Result, Start,
+    Begin, Duration, EXIT_LIMIT, Executor, Input, Instant, Msg, Restore, Result, Start,
     executor_run, mpsc, run_on,
 };
 use crate::core::app::query;
@@ -30,6 +30,7 @@ use crate::setup::sync::Syncer;
 use crate::telemetry;
 use ratatui::backend::{Backend, ClearType, TestBackend, WindowSize};
 use ratatui::buffer::{Buffer, Cell};
+use ratatui::crossterm::event::Event;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::{Position, Size};
 use std::panic::AssertUnwindSafe;
@@ -62,12 +63,17 @@ fn never(command: Cmd, _: &Context) -> Vec<Msg> {
 
 /// The executor of a test: the disk `never`, and the first commands of the start.
 pub(super) fn begin_never(
-    _: &Engine,
+    app: &Engine,
     start: &mut Start,
     results: mpsc::UnboundedSender<Msg>,
 ) -> Executor {
     let executor = Executor::start_with(never, Context::default(), results);
-    executor_run(&executor, mem::take(&mut start.first), super::sound::ring);
+    executor_run(
+        app,
+        &executor,
+        mem::take(&mut start.first),
+        super::sound::ring,
+    );
     executor
 }
 
@@ -815,7 +821,7 @@ fn slow(_: Cmd, _: &Context) -> Vec<Msg> {
 
 /// The executor of a test whose services are `slow`, with a budget of zero: each cycle gets a
 /// record with its time.
-fn begin_slow(_: &Engine, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+fn begin_slow(app: &Engine, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = Executor::start_with(slow, Context::default(), results);
     // The look at the disk and the walk of the find panel never answer either (S81-31).
     let look = |_: &Look| {
@@ -827,7 +833,12 @@ fn begin_slow(_: &Engine, start: &mut Start, results: mpsc::UnboundedSender<Msg>
         Vec::new()
     };
     executor.slow_services(look, walk);
-    executor_run(&executor, mem::take(&mut start.first), super::sound::ring);
+    executor_run(
+        app,
+        &executor,
+        mem::take(&mut start.first),
+        super::sound::ring,
+    );
     executor.set_telemetry(telemetry::Telemetry::start(&stats(), 9));
     executor.set_budget(Budget::each_cycle());
     executor

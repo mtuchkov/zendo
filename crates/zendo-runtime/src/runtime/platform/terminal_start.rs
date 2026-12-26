@@ -11,7 +11,7 @@ use crate::core::media::music as core_music;
 use crate::core::screen::tips as core_tips;
 use crate::core::shared::library_io;
 use crate::runtime::perform::Context;
-use crate::runtime::platform::program::Program;
+use crate::runtime::platform::program::{Program, Told};
 use crate::runtime::platform::{Executor, frames};
 use crate::runtime::sink::Sink;
 use crate::setup::sync::Syncer;
@@ -124,7 +124,12 @@ pub(super) fn begin_with<P: Program>(
     if let Some(update) = start.update.take() {
         tell_the_update(update, Sink::new(&results));
     }
-    executor_run(&executor, mem::take(&mut start.first), super::sound::ring);
+    executor_run(
+        app,
+        &executor,
+        mem::take(&mut start.first),
+        super::sound::ring,
+    );
     executor
 }
 
@@ -142,33 +147,24 @@ pub(super) fn tell_the_update(update: Receiver<Option<String>>, sink: Sink<versi
 /// protocol, so that the first fit has that size.
 pub(super) fn told_the_terminal<P: Program>(app: &mut P, executor: &Executor, size: Option<Size>) {
     if let Some(size) = size {
-        send(
-            app,
-            executor,
-            Msg::Resize {
-                width: size.width,
-                height: size.height,
-            },
-        );
+        let resize = app.message(Told::Input(Event::Resize(size.width, size.height)));
+        send(app, executor, resize);
     }
-    send(
-        app,
-        executor,
-        Msg::Keyboard {
-            legacy: !super::kitty(),
-        },
-    );
+    let keyboard = app.message(Told::Keyboard {
+        legacy: !super::kitty(),
+    });
+    send(app, executor, keyboard);
 }
 
 /// The writer of the frames takes over the terminal, and the bytes of the loop go to it; the
 /// frames that it wrote come back through the receiver (FRAME-1, FRAME-6).
-pub(super) fn open_screen<B>(
+pub(super) fn open_screen<B, H>(
     (term, out, hold): (
         ratatui::Terminal<B>,
         impl Write + Send + 'static,
         frames::Hold,
     ),
-) -> Screen
+) -> Screen<H>
 where
     B: Backend + Send + 'static,
     B::Error: 'static,

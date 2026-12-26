@@ -11,7 +11,7 @@ pub mod docs;
 mod driver;
 mod driver_msgs;
 mod driver_screen;
-mod engine;
+pub mod engine;
 mod exit_words;
 mod machine;
 pub mod media;

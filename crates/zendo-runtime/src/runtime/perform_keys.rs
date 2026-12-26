@@ -10,14 +10,15 @@ use crate::core::shared::library_io;
 use crate::core::shared::tree_io;
 use crate::core::shared::writes_io;
 use crate::core::{agent, docs};
+use crate::runtime::Engine;
 use crate::runtime::agent::agent_gate::{self, AgentGate};
 use crate::runtime::platform::Executor;
 use crate::runtime::platform::gate::Gate;
 use crate::runtime::platform::sources::Asked;
-use crate::runtime::platform::terminal::{Effect, Shown};
+use crate::runtime::platform::terminal::Effect;
 use crate::runtime::platform::writer::{self, Writer};
-use crate::runtime::screen::pointer;
 use crate::text::osc52;
+use ratatui::buffer::Buffer;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -85,7 +86,7 @@ pub(in crate::runtime) fn to_sources(command: Cmd) -> ControlFlow<Asked, Cmd> {
 /// recipe (FONT-35), the bell (ATTN-12), the bytes of a copy for the clipboard of the terminal, or
 /// a read of the last frame, whose answer goes to the pointer (MOUSE-2); the executor runs each
 /// other command.
-pub(in crate::runtime) fn effect(command: Cmd) -> Effect {
+pub(in crate::runtime) fn effect(command: Cmd) -> Effect<Engine> {
     match command {
         Cmd::Safe(SafeCmd::Look(look::SafeCmd::Fonts(fonts::SafeCmd::Escape(text)))) => {
             Effect::Bytes(text.into_bytes())
@@ -97,13 +98,11 @@ pub(in crate::runtime) fn effect(command: Cmd) -> Effect {
             osc52::osc52(&text).into_bytes(),
             Cmd::Copies(copies::Cmd::Copy(text)),
         ),
-        Cmd::Pointer(ask) => Effect::Read(Box::new(|shown: &Shown, executor: &Executor| {
-            executor.tell(pointer::screen_text(
-                shown.frame.as_ref(),
-                &shown.mouse,
-                ask,
-            ));
-        })),
+        Cmd::Pointer(ask) => Effect::Read(Box::new(
+            |frame: Option<&Buffer>, engine: &Engine, executor: &Executor| {
+                executor.tell(engine.screen_text(frame, ask));
+            },
+        )),
         other => Effect::Run(other),
     }
 }

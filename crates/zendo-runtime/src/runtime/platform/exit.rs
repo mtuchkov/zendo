@@ -159,7 +159,8 @@ fn told<P: Program>(
     // The words go to the status bar as a message, in a full step of the core: with a quit asked
     // earlier the step asks for what follows the state too, and these commands have no executor
     // to go to: it ends.
-    let _late = app.update(P::message(Told::Say(why.clone())), clock::now());
+    let said = app.message(Told::Say(why.clone()));
+    let _late = app.update(said, clock::now());
     // The telemetry ended in `finish`: this draw has no measurement by design. On the quit the
     // writer of the frames ended before, so the draw stops before its view (S81-19).
     draw(app, executor);
@@ -185,7 +186,8 @@ pub fn way_out<T, E, P: Program>(
         // The core quits unless the quit asked for its writes already (B4B-21). The message is a
         // full step of the core: also with a quit asked earlier, its commands are those of a step,
         // the asks that follow the state, which go to the executor before it ends.
-        let saves = app.update(P::message(Told::WayOut), clock::now());
+        let way_out = app.message(Told::WayOut);
+        let saves = app.update(way_out, clock::now());
         saves.into_iter().for_each(|command| executor.run(command));
         let end = std_time::Instant::now() + super::EXIT_LIMIT;
         let change = executor.finish(super::EXIT_LIMIT);

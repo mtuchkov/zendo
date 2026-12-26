@@ -10,7 +10,7 @@ mod effects;
 #[path = "terminal_frame.rs"]
 mod frame;
 #[path = "terminal_input.rs"]
-mod input;
+pub mod input;
 #[path = "terminal_modes.rs"]
 mod modes;
 #[path = "terminal_panic.rs"]
@@ -21,9 +21,8 @@ mod sound;
 #[path = "terminal_start.rs"]
 mod start;
 
-pub(in crate::runtime) use effects::Effect;
 use effects::run as executor_run;
-pub(in crate::runtime) use frame::Shown;
+pub use effects::{Effect, Read};
 use frame::{Redraw, Screen, draw, shown, written};
 pub use modes::{kitty, terminal_off, terminal_on};
 pub use panic::Restore;
@@ -34,11 +33,9 @@ use crate::core::app;
 use crate::core::app::Msg;
 use crate::runtime::platform::program::{Program, Told};
 use crate::runtime::platform::{EXIT_LIMIT, Executor, budget, clock, exit, frames, tty};
-use crate::runtime::screen::pointer::Mouse;
 use crate::runtime::sink::Sink;
 use anyhow::Result;
 use ratatui::backend::Backend;
-use ratatui::crossterm::event::Event;
 use std::cell::RefCell;
 use std::io::Write;
 use std::mem;
@@ -152,7 +149,8 @@ pub(in crate::runtime) async fn run_on<B: Backend<Error: 'static> + Send + 'stat
             // The model waits for this time: one timer message (VIEW-11, KEYMAP-9).
             _ = time::sleep_until(wake.unwrap_or(ticked)), if wake.is_some() => {
                 ticked = time::Instant::now();
-                dirty = send_all(app, &executor, [P::message(Told::Tick)]);
+                let tick = app.message(Told::Tick);
+                dirty = send_all(app, &executor, [tick]);
             },
             // Something on the screen moves with the time: one more frame, with no message
             // (VIEW-9, SUB-9).
@@ -179,7 +177,7 @@ fn subscribe<P: Program>(app: &P, executor: &Executor) {
 fn reported<P: Program>(
     app: &mut P,
     executor: &Executor,
-    writes: &mut frame::Writes,
+    writes: &mut frame::Writes<P::Hits>,
     report: Option<frames::Written>,
 ) -> bool {
     match report {
@@ -253,23 +251,8 @@ fn on_inputs<P: Program>(
 /// An input event becomes a message with the time at which the input thread read it: the time
 /// of its actions starts there (RESP-1, MSG-3).
 fn on_input<P: Program>(app: &mut P, executor: &Executor, input: Input) {
-    let msg = message(input.event, &mut shown().mouse);
+    let msg = app.message(Told::Input(input.event));
     send_at(app, executor, msg, clock::at(input.read));
-}
-
-/// The message of an event of the terminal (MSG-1). A mouse event names the elements that the
-/// last frame shows under the pointer (MOUSE-1). The seam of the keys: a key and a mouse event
-/// become the types of zendo here, and nowhere else (ADR 0049, step K1).
-pub fn message(event: Event, mouse: &mut Mouse) -> Msg {
-    match event {
-        // A key that goes up ends `m` or `u` held in read mode (FILES-45, FILES-47).
-        Event::Key(k) => Msg::Key(input::key(k)),
-        Event::Paste(s) => Msg::Paste(s),
-        Event::Mouse(m) => mouse.message(input::mouse(m)),
-        Event::FocusGained => Msg::Focus(true),
-        Event::FocusLost => Msg::Focus(false),
-        Event::Resize(width, height) => Msg::Resize { width, height },
-    }
 }
 
 /// A message of the runtime itself, with the time of now.
@@ -287,7 +270,7 @@ fn send_at<P: Program>(app: &mut P, executor: &Executor, msg: Msg, at: app::At) 
     #[cfg(test)]
     scenario::updated(app, seen, kind);
     executor.updated(kind, (started, budget::end()));
-    executor_run(executor, commands, sound::ring);
+    executor_run(app, executor, commands, sound::ring);
 }
 
 /// The commands that a step of the core returned, as they leave the core: a test records them
@@ -307,7 +290,7 @@ const RESULTS_AT_ONCE: usize = 256;
 /// write that fails keeps zendo open. True when the program ends; `given_up` gets what the exit
 /// gave up, for the terminal after it (S76-5).
 async fn leaves<P: Program>(
-    screen: &mut Screen,
+    screen: &mut Screen<P::Hits>,
     app: &mut P,
     executor: &mut Executor,
     results: &mut mpsc::UnboundedReceiver<Msg>,
@@ -317,7 +300,8 @@ async fn leaves<P: Program>(
     let until = deadline.unwrap_or_else(|| Instant::now() + EXIT_LIMIT);
     let screen = RefCell::new(screen);
     let settle = |app: &mut P, executor: &Executor| {
-        send(app, executor, P::message(Told::Settle));
+        let msg = app.message(Told::Settle);
+        send(app, executor, msg);
         let quits = app.quits();
         // The program ends: the last frame is written within the limit, and its write is in the
         // telemetry before the telemetry ends (FRAME-8).

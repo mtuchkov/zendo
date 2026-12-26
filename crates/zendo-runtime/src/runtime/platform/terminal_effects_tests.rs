@@ -6,8 +6,10 @@ use crate::core::app::{Cmd, Msg, Own, SafeCmd};
 use crate::core::media::{self, attention};
 use crate::core::screen::look::fonts;
 use crate::core::screen::{copies, look, pointer};
+use crate::runtime::Engine;
 use crate::runtime::perform::Context;
 use crate::runtime::platform::Executor;
+use crate::runtime::platform::test_app;
 use crate::text::select::{Region, Selection};
 use ratatui::layout::Rect;
 use std::fs;
@@ -48,6 +50,7 @@ async fn the_loop_writes_the_copy_and_the_bell_to_the_terminal_itself() {
     let executor = Executor::start_with(names, context(), results);
     let mut terminal: Vec<u8> = Vec::new();
     run_to(
+        &Engine::new(test_app::app()),
         &executor,
         vec![
             Cmd::Safe(SafeCmd::Look(look::SafeCmd::Fonts(fonts::SafeCmd::Escape(
@@ -81,6 +84,7 @@ async fn the_loop_writes_the_copy_and_the_bell_to_the_terminal_itself() {
     let executor = Executor::start_with(names, context(), results);
     let mut terminal: Vec<u8> = Vec::new();
     run_to(
+        &Engine::new(test_app::app()),
         &executor,
         vec![Cmd::Safe(SafeCmd::Sound(media::SafeCmd::Attention(
             attention::SafeCmd::Ring,
@@ -101,6 +105,7 @@ async fn the_read_of_the_screen_answers_the_pointer() {
     let mut selection = Selection::start(Region::Note, Rect::default(), 0, 0);
     selection.chat = true;
     run_to(
+        &Engine::new(test_app::app()),
         &executor,
         vec![Cmd::Pointer(pointer::Cmd::ReadScreen(selection))],
         &mut Vec::new(),

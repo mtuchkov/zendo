@@ -7,7 +7,7 @@
 //! `music = false` and the telemetry folder, and removes that folder at its end: the folder of the
 //! given file and the file stay as they are (A6W-181).
 use super::start::begin_with;
-use super::{Duration, Event, Executor, Input, Instant, Msg, Result, Start, clock, mpsc, run_on};
+use super::{Duration, Executor, Input, Instant, Msg, Result, Start, clock, mpsc, run_on};
 use crate::core::app;
 use crate::core::app::query;
 use crate::core::app::{Focus, new, step};
@@ -23,6 +23,7 @@ use crate::setup::config::{self, layers};
 use crate::{atomic, runtime, telemetry};
 use ratatui::backend::{Backend, ClearType, TestBackend, WindowSize};
 use ratatui::buffer::Cell;
+use ratatui::crossterm::event::Event;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::{Position, Size};
 use std::collections::VecDeque;

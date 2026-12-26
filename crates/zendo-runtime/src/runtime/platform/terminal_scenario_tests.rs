@@ -7,7 +7,7 @@ use super::tests::{
     music_answered, plays_nothing, quit_key, reload_msg, sent, two_notes, wait_until,
     wait_until_telling, waited_at_step, waits_settled, waits_so_far, waits_with_no_timer,
 };
-use super::{Begin, Duration, Event, Executor, Input, Instant, Msg, Start, mpsc, run_on};
+use super::{Begin, Duration, Executor, Input, Instant, Msg, Start, mpsc, run_on};
 use crate::core::app::query;
 use crate::core::app::{Cmd, Config, FileOp, Focus, PointerMsg, fit, info};
 use crate::core::docs::PlainMsg;
@@ -25,6 +25,7 @@ use crate::runtime::platform::tree_watch;
 use crate::text::decor::Decor;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
+use ratatui::crossterm::event::Event;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::style::Color;
 use std::any::Any;

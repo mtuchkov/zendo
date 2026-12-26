@@ -3,17 +3,26 @@
 //! implements it, so that the loop and the exit name no step, query or view of the core
 //! (PILLAR-18). The messages, the commands and the subscriptions are still those of the core,
 //! until the executor and the sources take them as types of the program.
-use crate::core::app::{Cmd, Msg, Sub, Target};
+use super::Executor;
+use super::terminal::Effect;
+use crate::core::app::{Cmd, Msg, Sub};
 use crate::core::shared::At;
-use crate::core::ui::caret::Caret;
-use crate::text::decor::Decor;
-use ratatui::layout::{Rect, Size};
+use ratatui::crossterm::event::Event;
+use ratatui::layout::Size;
+use ratatui::style::Color;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-/// A message that the loop itself gives to the program, which makes it a message of its own.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// A message that the loop itself gives to the program, which makes it a message of its own: an
+/// event of the terminal or a step of the loop.
+#[derive(Clone, Debug, PartialEq)]
 pub enum Told {
+    /// An event of the terminal: a key, a paste, a mouse event, the focus or the size (MSG-1);
+    /// the program names the elements under the pointer of a mouse event (MOUSE-1).
+    Input(Event),
+    /// The keyboard protocol of the terminal: legacy without the kitty protocol.
+    Keyboard { legacy: bool },
     /// The time that the program waits for came (VIEW-11, KEYMAP-9).
     Tick,
     /// A frame after messages comes: the core lays the rows that it shows (MSG-8).
@@ -28,12 +37,27 @@ pub enum Told {
     Say(String),
 }
 
+/// The shape and the color of the cursor; no color: the color of the terminal (FLOAT-16).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cursor {
+    pub block: bool,
+    pub color: Option<Color>,
+}
+
 /// What the loop runs, one step at a time, and what it reads of it between the steps.
-pub trait Program: 'static {
+pub trait Program: Sized + 'static {
     /// One step: the message with its time, and the commands that the step returns (MSG-3).
     fn update(&mut self, msg: Msg, at: At) -> Vec<Cmd>;
-    /// The message of the program for what the loop tells it.
-    fn message(told: Told) -> Msg;
+    /// The elements of a frame that the view names, which the program reads once the terminal
+    /// shows the frame (MOUSE-1, MOUSE-2).
+    type Hits: Send + 'static;
+    /// The cache of the view, which the services of the executor fill (DOC-3).
+    type Cache;
+    /// The message of the program for what the loop tells it; a mouse event names the elements
+    /// of the frame that the terminal shows (MOUSE-1).
+    fn message(&mut self, told: Told) -> Msg;
+    /// What the loop does with the command `cmd`: the program names its effect (PILLAR-18).
+    fn effect(cmd: Cmd) -> Effect<Self>;
     /// The subscriptions as the model is now (SUB-2).
     fn subscriptions(&self) -> Vec<Sub>;
     /// The time of the next timed change of the model.
@@ -44,11 +68,15 @@ pub trait Program: 'static {
     fn screen(&self) -> Size;
     /// The number of the last frame after messages (FRAME-7).
     fn frames(&self) -> u64;
+    /// The cache of the view in the executor `executor`.
+    fn cache(executor: &Executor) -> &Mutex<Self::Cache>;
     /// The view at the time `at` with the cache `decor`: the elements of the frame for the mouse
     /// (VIEW-2, MOUSE-2).
-    fn view(&self, frame: &mut ratatui::Frame, at: At, decor: &Decor) -> Vec<(Rect, Target)>;
+    fn view(&self, frame: &mut ratatui::Frame, at: At, decor: &Self::Cache) -> Self::Hits;
+    /// The terminal shows the frame whose view named `hits` (MOUSE-1).
+    fn show(&mut self, hits: Self::Hits);
     /// The look of the cursor (FLOAT-16).
-    fn caret(&self) -> Caret;
+    fn cursor(&self) -> Cursor;
     /// The folder of the program, whose documents the executor writes.
     fn root(&self) -> &Path;
     /// A quit is asked (WRITE-7).

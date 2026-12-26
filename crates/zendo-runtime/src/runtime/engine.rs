@@ -1,26 +1,80 @@
 //! The binding of the app to the loop of the platform: the model of the app with the step, the
-//! subscriptions, the times, the view and the queries of the core over it (ADR 0028, PILLAR-12).
-//! The loop and the exit name only the trait `Program`, which the engine implements here.
+//! subscriptions, the times, the view and the queries of the core over it, and the mouse that
+//! knows the elements of the frame that the terminal shows (ADR 0028, PILLAR-12, MOUSE-1). The
+//! loop and the exit name only the trait `Program`, which the engine implements here.
 use super::exit_words::{given_up, moves_of, way_out_words};
-use super::platform::program::{Program, Told};
+use super::perform::keys;
+use super::platform::Executor;
+use super::platform::program::{Cursor, Program, Told};
+use super::platform::terminal::{Effect, input};
+use super::screen::pointer::{self, Mouse};
 use crate::core::app::wake;
 use crate::core::app::{App, At, Cmd, Msg, Sub, Target, fit, leaving_group, query, step, sub};
-use crate::core::ui::caret::{self as ui_caret, Caret};
+use crate::core::screen::pointer as core_pointer;
+use crate::core::ui::caret as ui_caret;
 use crate::text::decor::Decor;
+use ratatui::buffer::Buffer;
+use ratatui::crossterm::event::Event;
 use ratatui::layout::{Rect, Size};
 use std::ops::{Deref, DerefMut};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-/// The app that the loop runs: it owns the model, as the caller of the loop owned it before.
+/// The app that the loop runs: it owns the model, as the caller of the loop owned it before,
+/// and the mouse with the elements of the last frame that the terminal shows.
 pub struct Engine {
     app: App,
+    mouse: Mouse,
 }
 
 impl Engine {
     /// The engine of the model `app`.
     pub fn new(app: App) -> Self {
-        Self { app }
+        Self {
+            app,
+            mouse: Mouse::default(),
+        }
+    }
+
+    /// The text of a mouse selection in the cells `frame` of the last frame, as the message of the
+    /// pointer (MOUSE-2, ADR 0043).
+    pub(in crate::runtime) fn screen_text(
+        &self,
+        frame: Option<&Buffer>,
+        ask: core_pointer::Cmd,
+    ) -> core_pointer::Msg {
+        pointer::screen_text(frame, &self.mouse, ask)
+    }
+}
+
+/// The message of what the loop tells, with `mouse`, which knows the elements of the last frame
+/// (MSG-1, MOUSE-1).
+pub fn message(told: Told, mouse: &mut Mouse) -> Msg {
+    match told {
+        Told::Input(event) => input_message(event, mouse),
+        Told::Keyboard { legacy } => Msg::Keyboard { legacy },
+        Told::Tick => Msg::Tick,
+        Told::Frame => Msg::Frame,
+        Told::Drawn(frame) => Msg::Drawn { frame },
+        Told::Settle => Msg::leaving(leaving_group::Msg::settle()),
+        Told::WayOut => Msg::leaving(leaving_group::Msg::way_out()),
+        Told::Say(words) => Msg::say(words),
+    }
+}
+
+/// The message of an event of the terminal (MSG-1). A mouse event names the elements that the
+/// last frame shows under the pointer (MOUSE-1). A key and a mouse event become the types of
+/// zendo in the seam of the keys of the platform (ADR 0049, step K1).
+fn input_message(event: Event, mouse: &mut Mouse) -> Msg {
+    match event {
+        // A key that goes up ends `m` or `u` held in read mode (FILES-45, FILES-47).
+        Event::Key(k) => Msg::Key(input::key(k)),
+        Event::Paste(s) => Msg::Paste(s),
+        Event::Mouse(m) => mouse.message(input::mouse(m)),
+        Event::FocusGained => Msg::Focus(true),
+        Event::FocusLost => Msg::Focus(false),
+        Event::Resize(width, height) => Msg::Resize { width, height },
     }
 }
 
@@ -41,19 +95,19 @@ impl DerefMut for Engine {
 }
 
 impl Program for Engine {
+    type Hits = Vec<(Rect, Target)>;
+    type Cache = Decor;
+
     fn update(&mut self, msg: Msg, at: At) -> Vec<Cmd> {
         step::update(&mut self.app, msg, at)
     }
 
-    fn message(told: Told) -> Msg {
-        match told {
-            Told::Tick => Msg::Tick,
-            Told::Frame => Msg::Frame,
-            Told::Drawn(frame) => Msg::Drawn { frame },
-            Told::Settle => Msg::leaving(leaving_group::Msg::settle()),
-            Told::WayOut => Msg::leaving(leaving_group::Msg::way_out()),
-            Told::Say(words) => Msg::say(words),
-        }
+    fn message(&mut self, told: Told) -> Msg {
+        message(told, &mut self.mouse)
+    }
+
+    fn effect(cmd: Cmd) -> Effect<Self> {
+        keys::effect(cmd)
     }
 
     fn subscriptions(&self) -> Vec<Sub> {
@@ -76,12 +130,24 @@ impl Program for Engine {
         query::frames(&self.app)
     }
 
+    fn cache(executor: &Executor) -> &Mutex<Decor> {
+        executor.decor()
+    }
+
     fn view(&self, frame: &mut ratatui::Frame, at: At, decor: &Decor) -> Vec<(Rect, Target)> {
         fit::draw(&self.app, frame, at, decor)
     }
 
-    fn caret(&self) -> Caret {
-        ui_caret::caret(&self.app)
+    fn show(&mut self, hits: Self::Hits) {
+        self.mouse.show(hits);
+    }
+
+    fn cursor(&self) -> Cursor {
+        let caret = ui_caret::caret(&self.app);
+        Cursor {
+            block: caret.block,
+            color: caret.color,
+        }
     }
 
     fn root(&self) -> &Path {

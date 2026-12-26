@@ -3,16 +3,14 @@
 //! (FRAME-1, FRAME-3).
 use super::modes::cursor_shape;
 use super::send;
-use crate::core::app::Target;
 use crate::runtime::platform::frames::{Writer, Written};
 use crate::runtime::platform::program::{Program, Told};
 use crate::runtime::platform::{Executor, budget, clock, digest, frames};
-use crate::runtime::screen::pointer::Mouse;
 use anyhow::Result;
 use ratatui::Terminal;
 use ratatui::backend::{Backend, TestBackend};
 use ratatui::buffer::Buffer;
-use ratatui::layout::{Position, Rect};
+use ratatui::layout::Position;
 use std::collections::VecDeque;
 use std::io::Write;
 use std::sync::{LazyLock, Mutex, MutexGuard};
@@ -27,16 +25,16 @@ pub(super) enum Redraw {
 }
 
 /// The frame in memory that the loop fills, the writer of the terminal, and what the writer
-/// reported.
-pub(super) struct Screen {
+/// reported; `H` are the elements of a frame that the view of the program names.
+pub(super) struct Screen<H> {
     canvas: Terminal<TestBackend>,
     writer: Writer,
     /// The frames that the writer wrote (FRAME-6).
     pub(super) reports: mpsc::UnboundedReceiver<Written>,
-    pub(super) writes: Writes,
+    pub(super) writes: Writes<H>,
 }
 
-impl Screen {
+impl<H> Screen<H> {
     /// The screen of `terminal`, whose other bytes go to `out`; the writer holds the terminal as
     /// `hold` says.
     pub(super) fn new<B>(
@@ -76,7 +74,12 @@ impl Screen {
     /// The program ends: the writer writes the last frame within `wait`, and the loop hears of
     /// each write before the telemetry ends; a write that still runs then and is slow is a
     /// record too (FRAME-8), and the digest of the last minute goes out (FRAME-9).
-    pub(super) fn finish<P: Program>(&mut self, app: &mut P, executor: &Executor, wait: Duration) {
+    pub(super) fn finish<P: Program<Hits = H>>(
+        &mut self,
+        app: &mut P,
+        executor: &Executor,
+        wait: Duration,
+    ) {
         let running = self.writer.finish_within(wait);
         while let Ok(frame) = self.reports.try_recv() {
             written(app, executor, &mut self.writes, frame, chrono::Utc::now());
@@ -89,7 +92,7 @@ impl Screen {
 
 /// One frame. The loop keeps its cells: the text of a mouse selection is read from them.
 pub(super) fn draw<P: Program>(
-    screen: &mut Screen,
+    screen: &mut Screen<P::Hits>,
     app: &mut P,
     executor: &Executor,
     why: Redraw,
@@ -103,15 +106,15 @@ pub(super) fn draw<P: Program>(
     let (frame, cursor, hits) = frame(&mut screen.canvas, app, executor, why)?;
     let (number, replaced) = screen.writer.show(frame.clone(), cursor, app.frames());
     screen.writes.built(number, replaced, (frame, hits));
-    cursor_shape(app.caret(), &mut screen.bytes());
+    cursor_shape(app.cursor(), &mut screen.bytes());
     Ok(())
 }
 
-/// A frame in memory: its cells, its cursor, and its elements for the mouse.
-type Filled = (Buffer, Option<Position>, Vec<(Rect, Target)>);
+/// A frame in memory: its cells, its cursor, and its elements `H` for the mouse.
+type Filled<H> = (Buffer, Option<Position>, H);
 
-/// The cells of a frame and its elements for the mouse.
-type Cells = (Buffer, Vec<(Rect, Target)>);
+/// The cells of a frame and its elements `H` for the mouse.
+type Cells<H> = (Buffer, H);
 
 /// The messages before a frame, and the frame.
 fn frame<P: Program>(
@@ -119,7 +122,7 @@ fn frame<P: Program>(
     app: &mut P,
     executor: &Executor,
     why: Redraw,
-) -> Result<Filled> {
+) -> Result<Filled<P::Hits>> {
     // The frame has the size that the model knows: each new size comes as a message (LAYOUT-4).
     let size = app.screen();
     if canvas.backend().buffer().area.as_size() != size {
@@ -128,17 +131,19 @@ fn frame<P: Program>(
     // After messages, the core lays the rows that the frame shows (MSG-8); a frame of an
     // animation sends no message (VIEW-10).
     if why == Redraw::Messages {
-        send(app, executor, P::message(Told::Frame));
+        let msg = app.message(Told::Frame);
+        send(app, executor, msg);
     }
-    let mut hits = Vec::new();
-    let decor = executor.decor().lock().unwrap();
+    let mut hits = None;
+    let decor = P::cache(executor).lock().unwrap();
     // The view fills the buffer of the frame: the cycle ends there (BUDGET-2).
     let started = budget::start();
     let frame = canvas
-        .draw(|f| hits = app.view(f, clock::now(), &decor))?
+        .draw(|f| hits = Some(app.view(f, clock::now(), &decor)))?
         .buffer
         .clone();
     executor.viewed((started, budget::end()));
+    let hits = hits.ok_or_else(|| anyhow::anyhow!("the draw of the frame ran no view"))?;
     let backend = canvas.backend();
     let cursor = backend.cursor_visible().then(|| backend.cursor_position());
     Ok((frame, cursor, hits))
@@ -151,32 +156,50 @@ const SLOW_WRITES_A_SECOND: u32 = 10;
 
 /// The writes of frames that the loop heard of: the records of slow writes in this second, the
 /// last frame after messages that a write showed, and the frames on their way to the terminal.
-#[derive(Default)]
-pub(super) struct Writes {
+pub(super) struct Writes<H> {
     second: Option<Instant>,
     slow: u32,
     drawn: u64,
-    on_way: VecDeque<(u64, Cells)>,
+    on_way: VecDeque<(u64, Cells<H>)>,
 }
 
-impl Writes {
+impl<H> Default for Writes<H> {
+    fn default() -> Self {
+        Self {
+            second: None,
+            slow: 0,
+            drawn: 0,
+            on_way: VecDeque::new(),
+        }
+    }
+}
+
+impl<H> Writes<H> {
     /// The loop built frame `number`; it `replaced` the one before it, which the writer never
     /// writes.
-    pub(super) fn built(&mut self, number: u64, replaced: bool, cells: Cells) {
+    pub(super) fn built(&mut self, number: u64, replaced: bool, cells: Cells<H>) {
         if replaced {
             self.on_way.pop_back();
         }
         self.on_way.push_back((number, cells));
     }
 
-    /// The writer wrote frame `number`: its cells, and the frames before it that it never wrote
-    /// are gone.
-    fn wrote(&mut self, number: u64) -> Option<Cells> {
+    /// The writer wrote frame `number`, which shows the frame after messages `shows`: the cells of
+    /// the frame, as the frames before it that it never wrote are gone, and what the write tells
+    /// the program: the core hears once of each newer frame after messages (FRAME-7); a frame of an
+    /// animation shows nothing newer and calls no `update` (VIEW-10).
+    fn wrote(&mut self, number: u64, shows: u64) -> (Option<Cells<H>>, Option<Told>) {
         let older = self.on_way.iter().take_while(|(n, _)| *n <= number).count();
-        self.on_way
+        let cells = self
+            .on_way
             .drain(..older)
             .find(|(n, _)| *n == number)
-            .map(|(_, cells)| cells)
+            .map(|(_, cells)| cells);
+        let told = (shows > self.drawn).then(|| {
+            self.drawn = shows;
+            Told::Drawn(shows)
+        });
+        (cells, told)
     }
 
     /// A frame that the loop built waits for the report of its write: its report still wakes the
@@ -184,16 +207,6 @@ impl Writes {
     #[cfg(test)]
     pub(super) fn on_way(&self) -> bool {
         !self.on_way.is_empty()
-    }
-
-    /// What a write that shows the frame after messages `shows` tells the program: the core hears
-    /// once of each newer one (FRAME-7); a frame of an animation shows nothing newer and calls no
-    /// `update` (VIEW-10).
-    pub(super) fn drawn(&mut self, shows: u64) -> Option<Told> {
-        (shows > self.drawn).then(|| {
-            self.drawn = shows;
-            Told::Drawn(shows)
-        })
     }
 }
 
@@ -204,17 +217,18 @@ impl Writes {
 pub(super) fn written<P: Program>(
     app: &mut P,
     executor: &Executor,
-    writes: &mut Writes,
+    writes: &mut Writes<P::Hits>,
     written: Written,
     utc: chrono::DateTime<chrono::Utc>,
 ) {
-    if let Some((frame, hits)) = writes.wrote(written.number) {
-        let mut shown = shown();
-        shown.frame = Some(frame);
-        shown.mouse.show(hits);
+    let (cells, told) = writes.wrote(written.number, written.shows);
+    if let Some((frame, hits)) = cells {
+        shown().frame = Some(frame);
+        app.show(hits);
     }
-    if let Some(told) = writes.drawn(written.shows) {
-        send(app, executor, P::message(told));
+    if let Some(told) = told {
+        let msg = app.message(told);
+        send(app, executor, msg);
     }
     // Each write is in the digest of its minute; the digest of the minute before goes to the
     // telemetry (FRAME-5, FRAME-9).
@@ -224,7 +238,12 @@ pub(super) fn written<P: Program>(
 
 /// A write of frame `number` that took `took`, `ended` or still running at the exit: a record
 /// when it is slow, at most ten in a second (FRAME-8).
-fn slow(executor: &Executor, writes: &mut Writes, (number, took): (u64, Duration), ended: bool) {
+fn slow<H>(
+    executor: &Executor,
+    writes: &mut Writes<H>,
+    (number, took): (u64, Duration),
+    ended: bool,
+) {
     if took <= SLOW_WRITE {
         return;
     }
@@ -241,11 +260,10 @@ fn slow(executor: &Executor, writes: &mut Writes, (number, took): (u64, Duration
     }
 }
 
-/// What the terminal shows: the cells of the last frame, and its elements for the mouse.
+/// What the terminal shows: the cells of the last frame; the program keeps its elements.
 #[derive(Default)]
-pub(in crate::runtime) struct Shown {
-    pub(in crate::runtime) frame: Option<Buffer>,
-    pub(in crate::runtime) mouse: Mouse,
+pub(super) struct Shown {
+    pub(super) frame: Option<Buffer>,
 }
 
 /// The last frame that the loop drew.

@@ -3313,6 +3313,7 @@ digraph app {
   subgraph "cluster_runtime::engine" {
     label="runtime::engine";
     "runtime::engine::Engine" [label="Engine"];
+    "runtime::engine::fn" [label="fn", shape=note];
   }
   subgraph "cluster_runtime::exit_words" {
     label="runtime::exit_words";
@@ -3516,6 +3517,7 @@ digraph app {
   subgraph "cluster_runtime::platform::program" {
     label="runtime::platform::program";
     "runtime::platform::program::Told" [label="Told"];
+    "runtime::platform::program::Cursor" [label="Cursor"];
     "runtime::platform::program::Program" [label="Program"];
   }
   subgraph "cluster_runtime::platform::sources" {
@@ -13683,6 +13685,7 @@ digraph app {
   "runtime::driver::Driver" -> "runtime::driver_screen::Screen" [label="uses"];
   "runtime::driver::Driver" -> "runtime::driver::steps::Terminal" [label="has"];
   "runtime::driver::Driver" -> "runtime::driver::steps::Terminal" [label="reads"];
+  "runtime::driver::Driver" -> "runtime::engine::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::perform::Context" [label="has"];
   "runtime::driver::Driver" -> "runtime::perform::Context" [label="reads"];
   "runtime::driver::Driver" -> "runtime::perform::Context" [label="uses"];
@@ -13691,10 +13694,10 @@ digraph app {
   "runtime::driver::Driver" -> "runtime::platform::clock::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::platform::disk_look::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::platform::fn" [label="uses"];
+  "runtime::driver::Driver" -> "runtime::platform::program::Told" [label="uses"];
   "runtime::driver::Driver" -> "runtime::platform::sources::PtySubs" [label="has"];
   "runtime::driver::Driver" -> "runtime::platform::sources::PtySubs" [label="reads"];
   "runtime::driver::Driver" -> "runtime::platform::syntax_load::fn" [label="uses"];
-  "runtime::driver::Driver" -> "runtime::platform::terminal::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::screen::pointer::Mouse" [label="reads"];
   "runtime::driver::Driver" -> "runtime::services::Services" [label="has"];
   "runtime::driver::Driver" -> "runtime::services::Services" [label="reads"];
@@ -13722,7 +13725,6 @@ digraph app {
   "runtime::driver::steps::Terminal" -> "runtime::screen::pointer::fn" [label="uses"];
   "runtime::engine::Engine" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::engine::Engine" -> "core::app::fit::fn" [label="uses"];
-  "runtime::engine::Engine" -> "core::app::leaving_group::Msg" [label="uses"];
   "runtime::engine::Engine" -> "core::app::App" [label="has"];
   "runtime::engine::Engine" -> "core::app::App" [label="uses"];
   "runtime::engine::Engine" -> "core::app::msg::Msg" [label="uses"];
@@ -13732,12 +13734,29 @@ digraph app {
   "runtime::engine::Engine" -> "core::app::sub::fn" [label="uses"];
   "runtime::engine::Engine" -> "core::app::target::Target" [label="uses"];
   "runtime::engine::Engine" -> "core::app::wake::fn" [label="uses"];
+  "runtime::engine::Engine" -> "core::screen::pointer::msg::Msg" [label="uses"];
+  "runtime::engine::Engine" -> "core::screen::pointer::msg::Cmd" [label="uses"];
   "runtime::engine::Engine" -> "core::shared::At" [label="uses"];
-  "runtime::engine::Engine" -> "core::ui::caret::Caret" [label="uses"];
+  "runtime::engine::Engine" -> "core::ui::caret::Caret" [label="reads"];
+  "runtime::engine::Engine" -> "core::ui::caret::fn" [label="uses"];
+  "runtime::engine::Engine" -> "runtime::engine::fn" [label="uses"];
   "runtime::engine::Engine" -> "runtime::exit_words::fn" [label="uses"];
+  "runtime::engine::Engine" -> "runtime::perform::keys::fn" [label="uses"];
+  "runtime::engine::Engine" -> "runtime::platform::executor::Executor" [label="uses"];
   "runtime::engine::Engine" -> "runtime::platform::program::Told" [label="uses"];
+  "runtime::engine::Engine" -> "runtime::platform::program::Cursor" [label="uses"];
   "runtime::engine::Engine" -> "runtime::platform::program::Program" [label="implements"];
+  "runtime::engine::Engine" -> "runtime::platform::terminal::effects::Effect" [label="uses"];
+  "runtime::engine::Engine" -> "runtime::screen::pointer::Mouse" [label="has"];
+  "runtime::engine::Engine" -> "runtime::screen::pointer::Mouse" [label="reads"];
+  "runtime::engine::Engine" -> "runtime::screen::pointer::Mouse" [label="uses"];
+  "runtime::engine::Engine" -> "runtime::screen::pointer::fn" [label="uses"];
   "runtime::engine::Engine" -> "text::decor::Decor" [label="uses"];
+  "runtime::engine::fn" -> "core::app::leaving_group::Msg" [label="uses"];
+  "runtime::engine::fn" -> "core::app::msg::Msg" [label="uses"];
+  "runtime::engine::fn" -> "runtime::platform::program::Told" [label="uses"];
+  "runtime::engine::fn" -> "runtime::platform::terminal::input::fn" [label="uses"];
+  "runtime::engine::fn" -> "runtime::screen::pointer::Mouse" [label="uses"];
   "runtime::exit_words::fn" -> "core::app::App" [label="uses"];
   "runtime::exit_words::fn" -> "core::app::query::fn" [label="uses"];
   "runtime::machine::perform_settings::fn" -> "agent::api::ask::LightAsk" [label="uses"];
@@ -13980,15 +13999,13 @@ digraph app {
   "runtime::perform::keys::fn" -> "core::shared::writes_io::News" [label="uses"];
   "runtime::perform::keys::fn" -> "runtime::agent::agent_gate::AgentGate" [label="uses"];
   "runtime::perform::keys::fn" -> "runtime::agent::agent_gate::fn" [label="uses"];
+  "runtime::perform::keys::fn" -> "runtime::engine::Engine" [label="uses"];
   "runtime::perform::keys::fn" -> "runtime::platform::executor::Executor" [label="uses"];
   "runtime::perform::keys::fn" -> "runtime::platform::gate::Gate" [label="uses"];
   "runtime::perform::keys::fn" -> "runtime::platform::sources::Asked" [label="uses"];
   "runtime::perform::keys::fn" -> "runtime::platform::terminal::effects::Effect" [label="uses"];
-  "runtime::perform::keys::fn" -> "runtime::platform::terminal::frame::Shown" [label="reads"];
-  "runtime::perform::keys::fn" -> "runtime::platform::terminal::frame::Shown" [label="uses"];
   "runtime::perform::keys::fn" -> "runtime::platform::writer::Keys" [label="uses"];
   "runtime::perform::keys::fn" -> "runtime::platform::writer::Writer" [label="uses"];
-  "runtime::perform::keys::fn" -> "runtime::screen::pointer::fn" [label="uses"];
   "runtime::perform::keys::fn" -> "text::osc52::fn" [label="uses"];
   "runtime::platform::abort::Aborts" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::platform::abort::Aborts" -> "core::app::task::Task" [label="has"];
@@ -14145,11 +14162,11 @@ digraph app {
   "runtime::platform::program::Program" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::platform::program::Program" -> "core::app::msg::Msg" [label="uses"];
   "runtime::platform::program::Program" -> "core::app::sub::Sub" [label="uses"];
-  "runtime::platform::program::Program" -> "core::app::target::Target" [label="uses"];
   "runtime::platform::program::Program" -> "core::shared::At" [label="uses"];
-  "runtime::platform::program::Program" -> "core::ui::caret::Caret" [label="uses"];
+  "runtime::platform::program::Program" -> "runtime::platform::executor::Executor" [label="uses"];
   "runtime::platform::program::Program" -> "runtime::platform::program::Told" [label="uses"];
-  "runtime::platform::program::Program" -> "text::decor::Decor" [label="uses"];
+  "runtime::platform::program::Program" -> "runtime::platform::program::Cursor" [label="uses"];
+  "runtime::platform::program::Program" -> "runtime::platform::terminal::effects::Effect" [label="uses"];
   "runtime::platform::sources::fn" -> "core::shared::disk::Look" [label="uses"];
   "runtime::platform::sources::fn" -> "core::shared::disk::Seen" [label="uses"];
   "runtime::platform::sources::fn" -> "core::shared::library_io::News" [label="uses"];
@@ -14227,7 +14244,6 @@ digraph app {
   "runtime::platform::terminal::fn" -> "runtime::platform::terminal::frame::fn" [label="uses"];
   "runtime::platform::terminal::fn" -> "runtime::platform::terminal::frame::Writes" [label="reads"];
   "runtime::platform::terminal::fn" -> "runtime::platform::terminal::frame::Writes" [label="uses"];
-  "runtime::platform::terminal::fn" -> "runtime::platform::terminal::input::fn" [label="uses"];
   "runtime::platform::terminal::fn" -> "runtime::platform::terminal::panic::Restore" [label="uses"];
   "runtime::platform::terminal::fn" -> "runtime::platform::terminal::sound::fn" [label="uses"];
   "runtime::platform::terminal::fn" -> "runtime::platform::terminal::start::Input" [label="reads"];
@@ -14237,17 +14253,15 @@ digraph app {
   "runtime::platform::terminal::fn" -> "runtime::platform::terminal::start::Start" [label="uses"];
   "runtime::platform::terminal::fn" -> "runtime::platform::tty::Hold" [label="uses"];
   "runtime::platform::terminal::fn" -> "runtime::platform::tty::fn" [label="uses"];
-  "runtime::platform::terminal::fn" -> "runtime::screen::pointer::Mouse" [label="uses"];
   "runtime::platform::terminal::fn" -> "runtime::sink::Sink" [label="uses"];
-  "runtime::platform::terminal::caret::fn" -> "core::ui::caret::Caret" [label="reads"];
-  "runtime::platform::terminal::caret::fn" -> "core::ui::caret::Caret" [label="uses"];
+  "runtime::platform::terminal::caret::fn" -> "runtime::platform::program::Cursor" [label="reads"];
+  "runtime::platform::terminal::caret::fn" -> "runtime::platform::program::Cursor" [label="uses"];
   "runtime::platform::terminal::effects::Effect" -> "core::app::cmd::Cmd" [label="has"];
   "runtime::platform::terminal::effects::Effect" -> "runtime::platform::executor::Executor" [label="has"];
-  "runtime::platform::terminal::effects::Effect" -> "runtime::platform::terminal::frame::Shown" [label="has"];
   "runtime::platform::terminal::effects::fn" -> "core::app::cmd::Cmd" [label="uses"];
-  "runtime::platform::terminal::effects::fn" -> "runtime::perform::keys::fn" [label="uses"];
   "runtime::platform::terminal::effects::fn" -> "runtime::platform::executor::Executor" [label="uses"];
   "runtime::platform::terminal::effects::fn" -> "runtime::platform::frames::Bytes" [label="uses"];
+  "runtime::platform::terminal::effects::fn" -> "runtime::platform::program::Program" [label="uses"];
   "runtime::platform::terminal::effects::fn" -> "runtime::platform::terminal::effects::Effect" [label="uses"];
   "runtime::platform::terminal::effects::fn" -> "runtime::platform::terminal::frame::fn" [label="uses"];
   "runtime::platform::terminal::effects::fn" -> "runtime::platform::terminal::sound::fn" [label="uses"];
@@ -14263,7 +14277,6 @@ digraph app {
   "runtime::platform::terminal::frame::Screen" -> "runtime::platform::terminal::frame::Writes" [label="uses"];
   "runtime::platform::terminal::frame::Screen" -> "runtime::platform::terminal::panic::Restore" [label="uses"];
   "runtime::platform::terminal::frame::Screen" -> "runtime::platform::tty::Hold" [label="uses"];
-  "runtime::platform::terminal::frame::fn" -> "core::app::target::Target" [label="uses"];
   "runtime::platform::terminal::frame::fn" -> "runtime::platform::budget::fn" [label="uses"];
   "runtime::platform::terminal::frame::fn" -> "runtime::platform::clock::fn" [label="uses"];
   "runtime::platform::terminal::frame::fn" -> "runtime::platform::digest::fn" [label="uses"];
@@ -14281,10 +14294,7 @@ digraph app {
   "runtime::platform::terminal::frame::fn" -> "runtime::platform::terminal::frame::Writes" [label="uses"];
   "runtime::platform::terminal::frame::fn" -> "runtime::platform::terminal::frame::Shown" [label="uses"];
   "runtime::platform::terminal::frame::fn" -> "runtime::platform::terminal::modes::fn" [label="uses"];
-  "runtime::platform::terminal::frame::Writes" -> "core::app::target::Target" [label="has"];
-  "runtime::platform::terminal::frame::Writes" -> "core::app::target::Target" [label="uses"];
   "runtime::platform::terminal::frame::Writes" -> "runtime::platform::program::Told" [label="uses"];
-  "runtime::platform::terminal::frame::Shown" -> "runtime::screen::pointer::Mouse" [label="has"];
   "runtime::platform::terminal::input::fn" -> "keys::event::KeyCode" [label="uses"];
   "runtime::platform::terminal::input::fn" -> "keys::event::MediaKeyCode" [label="uses"];
   "runtime::platform::terminal::input::fn" -> "keys::event::ModifierKeyCode" [label="uses"];
@@ -14294,7 +14304,7 @@ digraph app {
   "runtime::platform::terminal::input::fn" -> "keys::mouse::MouseEvent" [label="uses"];
   "runtime::platform::terminal::input::fn" -> "keys::mouse::MouseEventKind" [label="uses"];
   "runtime::platform::terminal::input::fn" -> "keys::mouse::MouseButton" [label="uses"];
-  "runtime::platform::terminal::modes::fn" -> "core::ui::caret::Caret" [label="uses"];
+  "runtime::platform::terminal::modes::fn" -> "runtime::platform::program::Cursor" [label="uses"];
   "runtime::platform::terminal::modes::fn" -> "runtime::platform::terminal::caret::fn" [label="uses"];
   "runtime::platform::terminal::panic::fn" -> "atomic::fn" [label="uses"];
   "runtime::platform::terminal::panic::fn" -> "runtime::platform::terminal::crash::Crash" [label="reads"];
@@ -14314,6 +14324,7 @@ digraph app {
   "runtime::platform::terminal::start::fn" -> "core::shared::library_io::News" [label="uses"];
   "runtime::platform::terminal::start::fn" -> "runtime::perform::Context" [label="uses"];
   "runtime::platform::terminal::start::fn" -> "runtime::platform::executor::Executor" [label="uses"];
+  "runtime::platform::terminal::start::fn" -> "runtime::platform::program::Told" [label="uses"];
   "runtime::platform::terminal::start::fn" -> "runtime::platform::program::Program" [label="uses"];
   "runtime::platform::terminal::start::fn" -> "runtime::platform::terminal::fn" [label="uses"];
   "runtime::platform::terminal::start::fn" -> "runtime::platform::terminal::effects::fn" [label="uses"];

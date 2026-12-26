@@ -9,8 +9,9 @@ use crate::core::screen::{copies, pointer as core_pointer};
 use crate::core::shared::FileRequest as Request;
 use crate::core::shared::writes_io;
 use crate::core::{agent, app};
+use crate::runtime::engine;
 use crate::runtime::perform::keys;
-use crate::runtime::platform::terminal;
+use crate::runtime::platform::program::Told;
 use crate::runtime::screen::pointer;
 use crate::runtime::screen::pointer::Mouse;
 use crate::telemetry;
@@ -47,7 +48,7 @@ impl Driver {
     /// An event of the terminal that the input thread read at `read`: the time of its actions
     /// starts there (RESP-1), and its message has that time (MSG-3).
     pub fn input(&mut self, event: event::Event, read: Instant) {
-        let msg = terminal::message(event, &mut self.terminal.mouse);
+        let msg = engine::message(Told::Input(event), &mut self.terminal.mouse);
         self.send_at(msg, clock::at(read));
     }
 
