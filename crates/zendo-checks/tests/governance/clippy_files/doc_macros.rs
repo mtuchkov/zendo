@@ -7,8 +7,8 @@
 //! `tt`, is an attribute that neither the rule nor the call holds (`hashes` finds a `#` of the
 //! call that starts no attribute).
 
-use super::macro_tokens::{Repetition, bracket, carrying, each_rule, fragments, is_bang};
-use super::macro_tokens::{is_macro_rules, nested_rules, repetition, unraw};
+use super::macro_tokens::{Repetition, UNREADABLE, bracket, carrying, each_rule, fragments};
+use super::macro_tokens::{is_bang, is_macro_rules, nested_rules, repetition, unraw, unreadable};
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
 /// The form of an attribute of a rule with a metavariable in it.
@@ -126,9 +126,10 @@ fn unbound_attributes(
 /// The lines of the metavariables of `transcriber`, also in a repetition or a block, that can
 /// write the `#` of an attribute: each `tt` of `bound` (or name that it does not bind), or
 /// repetition of one, followed by a bracket group, by a `!` that is no `!=`, by another `tt` or by
-/// a repetition; and each repetition with no separator that ends with a `tt` and so joins it to
-/// the start of its next round. A `#` stands only before `[` or `![`, and only a `tt` carries a
-/// `#`: rustc refuses an `expr` or a `stmt` after it.
+/// a repetition; each repetition with no separator that ends with a `tt` and so joins it to the
+/// start of its next round; and each repetition whose separator the check cannot read, which the
+/// other rules do not see. A `#` stands only before `[` or `![`, and only a `tt` carries a `#`:
+/// rustc refuses an `expr` or a `stmt` after it.
 fn hash_writers(
     transcriber: TokenStream,
     bound: &[(String, String)],
@@ -148,6 +149,9 @@ fn hash_writers(
         }
         if repetition(&list, at).is_some_and(|rep| wraps(&rep, bound)) {
             found.push((line, WRAP));
+        }
+        if unreadable(&list, at) {
+            found.push((line, UNREADABLE));
         }
         if let TokenTree::Group(group) = tree {
             hash_writers(group.stream(), bound, found);
@@ -261,6 +265,27 @@ macro_rules! w3 { ($($x:tt $h:tt)*) => { $($x $h)* } }
         lines(text),
         [1, 2, 3, 4, 4, 5, 19, 19, 20, 21, 22, 24, 24, 26, 26]
     );
+}
+
+// CORE-1, ADR 0049 (N12 of the fourth critic of the fixes, the plants Z1 to Z4 and Z8): a
+// repetition of a rule whose separator is several tokens (`=>`, `::`, `&&`, `..`, `*=`, a lifetime)
+// is found as a form of its own: the rules on a `tt` before a repetition and on a repetition with no
+// separator cannot read it. A repetition with a separator of one token (`$($t),*`, `$($u);*`) or
+// with none (`$($a)?`) is read, and not found.
+#[test]
+fn a_repetition_that_the_check_cannot_read_is_found() {
+    let text = "\
+macro_rules! z1 { ($h:tt $x:tt $($t:literal)=>*) => { $h $([doc = $t])=>* pub fn z1() {} } }
+macro_rules! z2 { ($h:tt $x:tt $($d:tt)::*) => { $h $($d)::* pub fn z2() {} } }
+macro_rules! z3 { ($($h:tt)&&* ; $x:tt $t:literal) => { $($h)&&* [doc = $t] pub fn z3() {} } }
+macro_rules! z4 { ($h:tt $x:tt $($t:literal)'a*) => { $h $([doc = $t])'a* pub fn z4() {} } }
+macro_rules! z8 { ($h:tt $x:tt $($t:literal)=>*) => { $h $(! [doc = $t])=>* } }
+macro_rules! d { ($($t:literal)..*) => { $([doc = $t])..* pub fn d() {} } }
+macro_rules! s { ($($i:ident)*=*) => { $($i)*=* pub fn s() {} } }
+macro_rules! ok { ($($t:ident),* ; $($u:ident);* ; $($a:ident)?) => { f($($t),*); g($($u);*); $($a)? } }
+";
+    let want = (1..=7).map(|line| (line, UNREADABLE));
+    assert_eq!(written_attributes(text), want.collect::<Vec<_>>());
 }
 
 // CORE-1: a text that is no Rust tokens is found, at its first line.

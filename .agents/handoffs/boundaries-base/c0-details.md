@@ -193,12 +193,13 @@ deny, by rules on tokens stricter than rustc and rustdoc:
   columns past its block, its list item or its quote. A doc block joins the doc lines of one kind
   (`//!` or `///`) across attributes, comments and blank lines, and a fence on a line indented to
   a list item stands in that item. Each `#` starts an attribute at once (`#[` or `#![`).
-- In a rule of a macro (`doc_macros`, `outside_src`): a metavariable in an attribute, but
-  `#[$x]` of `#[$x:meta]`; a `tt` (or a name that the matcher does not bind) followed by a
-  bracket, a `!`, a `tt` or a repetition, which can write `#[…]`; a repetition with no separator
-  that ends with a `tt`; a `!` after a metavariable or a repetition, as the separator of a
-  repetition or at its start; `$i $b` with `$b:tt`, or a repetition that holds a `tt`, before
-  arguments; and a `macro_rules!` inside a rule.
+- In a rule of a macro (`doc_macros`, `outside_src`): a metavariable in an attribute, but `#[$x]` of
+  `#[$x:meta]`; a repetition whose separator is several tokens (`=>`, `::`, `&&`, `..`, `*=`, a
+  lifetime), which the rules on a repetition do not read; a `tt` (or a name that the matcher does
+  not bind) followed by a bracket, a `!`, a `tt` or a repetition, which can write `#[…]`; a
+  repetition with no separator that ends with a `tt`; a `!` after a metavariable or a repetition, as
+  the separator of a repetition or at its start; `$i $b` with `$b:tt`, or a repetition that holds a
+  `tt`, before arguments; and a `macro_rules!` inside a rule.
 - Code from outside `src` (`outside_src`): `include` in `include!`, a `use`, a `macro_rules!` or
   the arguments of a macro call, also as `r#include`; a `#[path]` out of `src` or to a file that
   is not `.rs`.

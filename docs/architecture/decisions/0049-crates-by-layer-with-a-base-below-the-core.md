@@ -109,14 +109,15 @@ turns one off; a test may print. Each file shall repeat the root keys.
 - Limitations: a call that no list names passes clippy. The stream lints read the outermost macro
   call, so a print macro inside a local `macro_rules!` passes. CI lints only unix targets, so code
   under `cfg(not(unix))` gets no lint; the two such blocks of base (`lsp/position.rs`) only convert
-  paths to bytes and back. The checks of the source read only the Rust files of `src`, so the
-  checks of base and the core deny, by rules on tokens stricter than rustc and rustdoc: `include`
-  in `include!`, a `use`, a `macro_rules!` or the arguments of a macro call; a `#[path]` out of
-  `src` or to a file that is not `.rs`; a doc form that can hold a doc test, also in the unit
-  tests; and, in a rule of a macro, a `#` or a `!` that a metavariable can join to what the rule
-  gets, and a `macro_rules!` inside a rule. A token check does not see what a macro of another
-  crate or a proc macro writes. `include_str!` and `include_bytes!` stay: they carry data, no
-  tokens (the keymaps, the syntaxes and the prompts).
+  paths to bytes and back. The checks of the source read only the Rust files of `src`, so the checks
+  of base and the core deny, by rules on tokens stricter than rustc and rustdoc: `include` in
+  `include!`, a `use`, a `macro_rules!` or the arguments of a macro call; a `#[path]` out of `src`
+  or to a file that is not `.rs`; a doc form that can hold a doc test, also in the unit tests; and,
+  in a rule of a macro, a `#` or a `!` that a metavariable can join to what the rule gets, a
+  repetition whose separator is several tokens (`=>`, `::`, a lifetime), which these rules do not
+  read, and a `macro_rules!` inside a rule. A token check does not see what a macro of another crate
+  or a proc macro writes. `include_str!` and `include_bytes!` stay: they carry data, no tokens (the
+  keymaps, the syntaxes and the prompts).
 
 ## Verification
 

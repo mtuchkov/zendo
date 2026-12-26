@@ -88,11 +88,13 @@ fn each_hash_of_the_c0_details_starts_an_attribute_at_once() {
 }
 
 // CORE-1, ADR 0049, the C0 details: "In a rule of a macro: a metavariable in an attribute, but
-// `#[$x]` of `#[$x:meta]`; a `tt` (or a name that the matcher does not bind) followed by a
-// bracket, a `!`, a `tt` or a repetition, which can write `#[…]`; a repetition with no separator
-// that ends with a `tt`; a `!` after a metavariable or a repetition, as the separator of a
-// repetition or at its start; `$i $b` with `$b:tt`, or a repetition that holds a `tt`, before
-// arguments; and a `macro_rules!` inside a rule."
+// `#[$x]` of `#[$x:meta]`; a repetition whose separator is several tokens (`=>`, `::`, `&&`, `..`,
+// `*=`, a lifetime), which the rules on a repetition do not read; a `tt` (or a name that the
+// matcher does not bind) followed by a bracket, a `!`, a `tt` or a repetition, which can write
+// `#[…]`; a repetition with no separator that ends with a `tt`; a `!` after a metavariable or a
+// repetition, as the separator of a repetition or at its start; `$i $b` with `$b:tt`, or a
+// repetition that holds a `tt`, before arguments; and a `macro_rules!` inside a rule." A
+// separator of one token (`;`) is read.
 #[test]
 fn the_rules_of_a_macro_of_the_c0_details_are_denied() {
     let plants = [
@@ -110,10 +112,17 @@ fn the_rules_of_a_macro_of_the_c0_details_are_denied() {
         "macro_rules! m { ($i:ident $b:tt) => { $i $b (x); } }\n",
         "macro_rules! m { ($($i:ident $b:tt)?) => { $($i $b)? (x); } }\n",
         "macro_rules! m { ($n:ident) => { macro_rules! $n { () => {} } } }\n",
+        "macro_rules! m { ($h:tt $($t:literal)=>*) => { $h $([x = $t])=>* fn a() {} } }\n",
+        "macro_rules! m { ($h:tt $($d:tt)::*) => { $h $($d)::* fn a() {} } }\n",
+        "macro_rules! m { ($($h:tt)&&* ; $t:literal) => { $($h)&&* [x = $t] fn a() {} } }\n",
+        "macro_rules! m { ($i:ident $($a:literal)..*) => { $i $(! ($a))..* ; } }\n",
+        "macro_rules! m { ($h:tt $($t:literal)'a*) => { $h $([x = $t])'a* fn a() {} } }\n",
+        "macro_rules! m { ($($i:ident)*=*) => { $($i)*=* !(x); } }\n",
     ];
     assert_eq!(passed(&plants), Vec::<&str>::new());
     let legal = [
         "macro_rules! m { ($(#[$d:meta])* $n:ident) => { $(#[$d])* struct $n; } }\n",
+        "macro_rules! m { ($($a:ident);*) => { $(f($a));* } }\n",
         "macro_rules! m { ($a:expr) => { $a[0] } }\n",
         "macro_rules! m { ($a:expr, $o:tt, $b:expr) => { $a $o $b } }\n",
         "macro_rules! m { ($n:ident $f:tt) => { pub struct $n $f } }\n",
@@ -152,8 +161,9 @@ fn the_code_from_outside_src_of_the_c0_details_is_denied() {
 // than rustc and rustdoc: `include` in `include!`, a `use`, a `macro_rules!` or the arguments of a
 // macro call; a `#[path]` out of `src` or to a file that is not `.rs`; a doc form that can hold a
 // doc test, also in the unit tests; and, in a rule of a macro, a `#` or a `!` that a metavariable
-// can join to what the rule gets, and a `macro_rules!` inside a rule. […] `include_str!` and
-// `include_bytes!` stay."
+// can join to what the rule gets, a repetition whose separator is several tokens (`=>`, `::`, a
+// lifetime), which these rules do not read, and a `macro_rules!` inside a rule. […]
+// `include_str!` and `include_bytes!` stay."
 #[test]
 fn the_limitations_of_adr_0049_hold() {
     let plants = [
@@ -167,6 +177,9 @@ fn the_limitations_of_adr_0049_hold() {
         "macro_rules! m { ($h:tt $t:literal) => { $h [doc = $t] fn a() {} } }\n",
         "macro_rules! m { ($i:ident, $b:tt) => { $i $b (\"x.rs\"); } }\n",
         "macro_rules! m { ($n:ident) => { macro_rules! $n { () => {} } } }\n",
+        "macro_rules! m { ($h:tt $($t:literal)=>*) => { $h $([doc = $t])=>* fn a() {} } }\n",
+        "macro_rules! m { ($h:tt $($d:tt)::*) => { $h $($d)::* fn a() {} } }\n",
+        "macro_rules! m { ($h:tt $($t:literal)'a*) => { $h $([doc = $t])'a* fn a() {} } }\n",
     ];
     assert_eq!(passed(&plants), Vec::<&str>::new());
     let legal = [
