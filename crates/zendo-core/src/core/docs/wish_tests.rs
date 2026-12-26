@@ -1,0 +1,149 @@
+//! The acts that the root asks of the docs group, which the group decides with its own facts
+//! (ADR 0048, rule 2; COMP-4): a model and a message, and its model and its out-messages.
+use super::Wish;
+use crate::core::app::Mode;
+use crate::core::docs::storage::logs;
+use crate::core::docs::{Docs, Msg, Out};
+use crate::core::shared::AfterWrite;
+use crate::core::times;
+use crate::text::{loglet::Loglet, ot};
+use std::path::PathBuf;
+use std::time::Duration;
+use zendo_test_support::testing;
+
+/// The group of the repository `/r`.
+fn group() -> Docs {
+    Docs::of("/r".into(), "/r/docs/notes".into(), times::now())
+}
+
+/// The act `wish` at the time of the tests.
+fn wish(d: &mut Docs, wish: Wish) -> Vec<Out> {
+    d.update(Msg::Wish(wish), times::now())
+}
+
+/// The group with the editor in front on `text` of `path`, in write mode when `write`.
+fn editing(path: &str, text: &str, write: bool) -> Docs {
+    let mut d = group();
+    let at = times::now();
+    d.update(Msg::editor_start_on(text.into(), PathBuf::from(path)), at);
+    if write {
+        d.update(Msg::editor_mode(Mode::Write), at);
+    }
+    d
+}
+
+// UNDO-4, UNDO-6: the editor in front resumes the stored history of its document, which the group
+// names in the repository; a new note with no file resumes nothing.
+#[test]
+fn the_group_resumes_the_history_of_the_document_of_its_editor() {
+    let mut d = editing("/r/docs/a.md", "theirs note mine", false);
+    let mut log = Loglet::default();
+    log.record(ot::Op::diff("note", "note mine"));
+    let kept = logs::Kept {
+        log,
+        text: "note mine".into(),
+    };
+    let put = logs::Msg::Put {
+        rel: "docs/a.md".into(),
+        kept,
+    };
+    d.update(Msg::Logs(put), times::now());
+    wish(&mut d, Wish::ResumeLog);
+    assert!(d.edit_external_next(), "the history of docs/a.md");
+    let mut new = group();
+    new.update(Msg::editor_start_new(), times::now());
+    assert!(wish(&mut new, Wish::ResumeLog).is_empty());
+}
+
+// UNDO-12: a step waits for the writes of the document of the editor in front; a new note with no
+// file has none.
+#[test]
+fn a_step_waits_for_the_writes_of_the_document_of_the_editor() {
+    let mut d = editing("/r/docs/a.md", "one", true);
+    let write = Msg::Write {
+        path: "/r/docs/a.md".into(),
+        body: "two\n".into(),
+        new: false,
+    };
+    d.update(write, times::now());
+    let outs = wish(&mut d, Wish::WritesThen(AfterWrite::Undo));
+    assert!(
+        outs.iter().any(|o| matches!(o, Out::WritesWait)),
+        "{outs:?}"
+    );
+    let mut new = group();
+    new.update(Msg::editor_start_new(), times::now());
+    assert!(wish(&mut new, Wish::WritesThen(AfterWrite::Undo)).is_empty());
+}
+
+// NOTE-17: a selection by rows starts at the cursor, and goes on from its anchor.
+#[test]
+fn a_selection_by_rows_starts_at_the_cursor_and_keeps_its_anchor() {
+    let mut d = editing("/r/a.md", "one\ntwo\nthree", true);
+    d.update(Msg::editor_cursor(1, 2), times::now());
+    wish(&mut d, Wish::Anchor);
+    d.update(Msg::editor_cursor(2, 1), times::now());
+    assert_eq!(d.edit_anchor(), (1, 2), "the start");
+    wish(&mut d, Wish::Anchor);
+    assert_eq!(d.edit_anchor(), (1, 2), "the anchor stays");
+}
+
+// NOTE-3: write mode with changes saves after the pause since its last edit, not before it, and
+// not without changes.
+#[test]
+fn write_mode_with_changes_saves_after_the_pause() {
+    let pause = Duration::from_millis(1500);
+    let mut d = editing("/r/a.md", "one", true);
+    let t0 = testing::now();
+    assert!(wish(&mut d, Wish::Autosave(pause)).is_empty(), "no change");
+    d.update(Msg::editor_type_str("x".into()), times::at(t0));
+    d.update(Msg::editor_touch(), times::at(t0));
+    let soon = d.update(Msg::Wish(Wish::Autosave(pause)), times::at(t0));
+    assert!(soon.is_empty(), "{soon:?}");
+    let later = t0 + Duration::from_secs(2);
+    let due = d.update(Msg::Wish(Wish::Autosave(pause)), times::at(later));
+    assert!(matches!(&due[..], [Out::Autosave(Some(_))]), "{due:?}");
+}
+
+// DOC-1: a paste goes into write mode; with no write mode and no float it goes nowhere.
+#[test]
+fn a_paste_goes_into_write_mode_only() {
+    let mut d = editing("/r/a.md", "one", false);
+    wish(&mut d, Wish::Paste("pasted".into()));
+    assert!(!d.edit_text().contains("pasted"), "read mode");
+    let mut d = editing("/r/a.md", "one", true);
+    wish(&mut d, Wish::Paste("pasted".into()));
+    assert!(d.edit_text().contains("pasted"), "write mode");
+}
+
+// PANES-15: when the chat takes the screen, write mode stays, and read mode stays read mode.
+#[test]
+fn write_mode_stays_when_the_chat_takes_the_screen() {
+    let mut d = editing("/r/a.md", "one", true);
+    wish(&mut d, Wish::ChatShows);
+    assert!(d.writing(), "write mode stays");
+    let mut d = editing("/r/a.md", "one", false);
+    wish(&mut d, Wish::ChatShows);
+    assert!(!d.writing(), "read mode");
+}
+
+// DOC-32: with no large document on the note pane, `i` starts no write mode of one.
+#[test]
+fn no_large_document_takes_the_start_of_write_mode() {
+    let mut d = group();
+    assert!(wish(&mut d, Wish::LargeStart { height: 20 }).is_empty());
+}
+
+// ASYNC-4, VIEW-4: the delta wants the diff of the document of the note pane; with none, of no
+// path.
+#[test]
+fn the_delta_wants_the_diff_of_the_document_of_the_note_pane() {
+    let mut d = group();
+    let outs = wish(&mut d, Wish::WantDiff { key: 7, width: 40 });
+    let want = |o: &Out| matches!(o, Out::DiffWanted { path, key: 7, width: 40 } if path.as_os_str().is_empty());
+    assert!(
+        outs.iter()
+            .all(|o| !matches!(o, Out::DiffWanted { .. }) || want(o)),
+        "{outs:?}"
+    );
+}

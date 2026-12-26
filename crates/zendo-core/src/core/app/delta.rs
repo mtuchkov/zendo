@@ -84,8 +84,8 @@ pub(in crate::core) fn ask_diff(app: &mut App, cmds: &mut Commands) {
     };
     let width = usize::from(ui::delta_plan(app, area).inner.width);
     let key = diff_key(app, pass, width);
-    let path = app.docs.library_view().current.cloned().unwrap_or_default();
-    app_work::work_msg(app, cmds, docs::Msg::work_want_diff(path, key, width));
+    let want = docs::Wish::WantDiff { key, width };
+    app_work::work_msg(app, cmds, docs::Msg::Wish(want));
 }
 
 /// The work wants the diff of the input `key` of `path` at `width`: the ask takes the base and the

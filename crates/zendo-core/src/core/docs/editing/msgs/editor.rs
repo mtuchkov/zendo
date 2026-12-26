@@ -12,8 +12,8 @@ use std::path::PathBuf;
 
 impl Msg {
     /// A new line: prose goes on with the list and closes a fence; code keeps the indent.
-    pub(in crate::core::docs) fn editor_newline(prose: bool) -> Msg {
-        Msg::Editor(editor::Msg::Newline { prose })
+    pub(in crate::core::docs) fn editor_newline() -> Msg {
+        Msg::Editor(editor::Msg::Newline)
     }
 
     /// A key that the editor takes as text: a typed char, or a key of the date selector (TEXT-15,

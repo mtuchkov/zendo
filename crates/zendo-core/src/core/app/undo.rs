@@ -102,11 +102,7 @@ pub(super) fn click_external_question(app: &mut App, cmds: &mut Commands, p: &Po
 /// Write mode on a document: its stored loglet goes on. A change of the file since the last
 /// save is one external operation (UNDO-4, UNDO-6, UNDO-15).
 pub(in crate::core) fn resume_log(app: &mut App, cmds: &mut Commands) {
-    let Some(path) = app.docs.edit_path().cloned() else {
-        return;
-    };
-    let rel = info::rel(app, &path);
-    files_apply::docs_msg(app, cmds, docs::Msg::editor_resume_log(rel));
+    files_apply::docs_msg(app, cmds, docs::Msg::Wish(docs::Wish::ResumeLog));
 }
 
 /// The document is on disk in `path`: its loglet goes to `.zendo/db.log.json` (UNDO-4).
@@ -118,12 +114,10 @@ pub(in crate::core) fn keep_log(app: &mut App, cmds: &mut Commands, path: &Path)
 /// `step` goes on when the save before it is on disk: the save can meet a change of another
 /// writer, and the step must see it (UNDO-12).
 fn when_written(app: &mut App, cmds: &mut Commands, step: AfterWrite) {
-    let then = |path| docs::Msg::writes_then(path, step);
-    let waits = app.docs.edit_path().cloned().is_some_and(|path| {
-        super::docs_calls::docs_update(app, cmds, then(path))
-            .iter()
-            .any(|o| matches!(o, docs::Out::WritesWait))
-    });
+    let then = docs::Msg::Wish(docs::Wish::WritesThen(step));
+    let waits = docs_calls::docs_update(app, cmds, then)
+        .iter()
+        .any(|o| matches!(o, docs::Out::WritesWait));
     if !waits {
         after_write(app, cmds, step);
     }

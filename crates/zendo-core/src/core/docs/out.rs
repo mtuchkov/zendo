@@ -15,6 +15,7 @@ use crate::core::shared::work_io::{Cmd as WorkCmd, Out as WorkOut};
 use crate::core::{app, shared as core_shared};
 use crate::text::field::Typed;
 use std::path::PathBuf;
+use std::time::Instant;
 
 /// What the docs group tells the root.
 #[derive(Debug)]
@@ -165,6 +166,11 @@ pub enum Out {
     LinkFile(PathBuf, Option<u32>),
     /// No target of the link is there: the key does what it did before (LINK-8).
     NoLink(NoLink),
+    /// Write mode has changes and no edit for the pause of the autosave: the root saves the
+    /// document of the editor in front, whose last edit was at this time (NOTE-3).
+    Autosave(Option<Instant>),
+    /// Write mode started on the large document that the note pane shows (DOC-32).
+    LargeWrites,
     /// Write mode or the float changed: the facts that choose the receiver of a key, a click or a
     /// paste, which the root keeps (D-R1-2).
     Shown(DocsShown),

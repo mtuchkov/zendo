@@ -105,11 +105,10 @@ pub(in crate::core) fn clipboard(
         (PasteInto::Chat, None, Some(text)) if own => chat::paste_into_chat(app, cmds, text),
         (PasteInto::Chat, None, Some(text)) => chat::pasted_into_chat(app, cmds, &text, files),
         (PasteInto::Chat, None, None) => {}
-        // After write mode ended, a paste has no text to go into (DOC-1).
-        (PasteInto::Editor, _, Some(_)) if !app.docs.writing() && !app.docs.float_open() => {}
+        // After write mode ended, a paste has no text to go into: the docs group drops it (DOC-1).
         (PasteInto::Editor, _, Some(text)) => {
-            files_apply::docs_msg(app, cmds, docs::Msg::editor_type_str(text.to_string()));
-            files_apply::docs_msg(app, cmds, docs::Msg::editor_touch());
+            let paste = docs::Wish::Paste(text.to_string());
+            files_apply::docs_msg(app, cmds, docs::Msg::Wish(paste));
         }
         (PasteInto::Field, _, Some(text)) => drop(paste_into_field(app, cmds, &text)),
         (_, _, None) => info::flash(app, "the clipboard is empty, or zendo cannot read it here"),

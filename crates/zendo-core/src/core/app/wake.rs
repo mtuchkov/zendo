@@ -5,10 +5,12 @@ use super::{App, Commands, Duration, Instant, PointerMsg, held};
 use crate::core::agent;
 use crate::core::agent::lay;
 use crate::core::app::code_nav::{hover, occurrences};
+use crate::core::app::shown;
 use crate::core::app::{
-    cli, events, files, fit, info, lsp, overlays, pointer, syntax_question, tree, version, work,
-    worktree, write_large,
+    cli, events, files, files_apply, fit, info, lsp, overlays, pointer, syntax_question, tree,
+    version, work, worktree, write_large,
 };
+use crate::core::docs;
 use crate::core::screen::status;
 use crate::core::shared::session;
 use crate::core::shared::session::SLOTS;
@@ -203,9 +205,14 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 23] {
 pub(in crate::core) fn settle_times(app: &mut App, cmds: &mut Commands) {
     // Drafts that are due go to the state (`agent_said`).
     events::agent_msg(app, cmds, agent::Msg::chat_tick());
-    if app.docs.writing() && app.docs.edit_dirty() && app.docs.idle(app.now.instant) > AUTOSAVE {
-        app.wakes.autosaved = Some(app.docs.last_edit());
-        files::save(app, cmds);
+    let autosave = docs::Msg::Wish(docs::Wish::Autosave(AUTOSAVE));
+    for out in shown::docs(app, autosave) {
+        if let docs::Out::Autosave(last_edit) = out {
+            app.wakes.autosaved = Some(last_edit);
+            files::save(app, cmds);
+        } else {
+            files_apply::docs_said(app, cmds, out);
+        }
     }
     write_large::autosave(app, cmds, AUTOSAVE);
     // A message whose time is over goes; the next that waits shows (ENV-7).

@@ -36,10 +36,9 @@ pub enum Msg {
     /// A key that the editor takes as text: a typed char, or a key of the date selector (TEXT-15,
     /// TEXT-16, TEXT-17).
     Key(Key),
-    /// A new line: prose goes on with the list and closes a fence; code keeps the indent.
-    Newline {
-        prose: bool,
-    },
+    /// A new line: prose goes on with the list and closes a fence; code keeps the indent. The
+    /// editor knows by the file of its text whether it is prose.
+    Newline,
     Backspace,
     Delete,
     /// The cursor one char left or right; the selection goes.

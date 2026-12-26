@@ -76,6 +76,8 @@ pub enum Msg {
         new: PathBuf,
         follow: Follow,
     },
+    /// An act that the root asks, which the group decides with its own facts (ADR 0048, rule 2).
+    Wish(super::Wish),
 }
 
 /// What the runtime tells the docs group: the root gives it on in `Msg::News` (COMP-6).

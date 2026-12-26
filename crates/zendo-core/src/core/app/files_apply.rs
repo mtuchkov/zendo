@@ -26,6 +26,8 @@ pub(in crate::core) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::
         docs::Out::Library(out) => library_said::library_said(app, cmds, out),
         // `shown::docs` keeps it already; the copy takes it again, as it is (D-R1-2).
         docs::Out::Shown(shown) => app.shown.docs = shown,
+        // The callers of the acts `Autosave` and `LargeStart` read these answers.
+        docs::Out::Autosave(_) | docs::Out::LargeWrites => {}
         docs::Out::Editor(out) => editor_said(app, cmds, out),
         docs::Out::FindList => find_said(app, cmds, Find::List),
         docs::Out::FindBack => find_said(app, cmds, Find::Back),

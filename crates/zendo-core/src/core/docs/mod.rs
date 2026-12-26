@@ -126,6 +126,7 @@ impl Docs {
                 self.navigation_update(navigation::Msg::Field { at: field, msg }, at)
             }
             Msg::Editing(msg) => self.editing_update(msg, at),
+            Msg::Wish(wish) => self.wish(wish, at),
         }
     }
 }
@@ -156,12 +157,14 @@ mod quit;
 mod storage_feed;
 mod tabs_queries;
 mod views;
+mod wish;
 mod work_queries;
 mod wrap;
 mod writes_queries;
 pub use editing::{EditorPlain, WorkPlain};
 pub use navigation::{FindPlain, LibraryPlain, TreePlain};
 pub use plain::PlainMsg;
+pub use wish::Wish;
 
 #[cfg(test)]
 #[path = "fake_disk_tests.rs"]

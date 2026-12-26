@@ -1,7 +1,7 @@
 //! The terminals of zendo (docs/zendo/terminal/shell-blocks.md): `F5` puts the shell block under the cursor of
 //! the transcript into a terminal, `alt-F5` also runs it, and `F5` elsewhere shows the `F5`
 //! terminal.
-use super::{App, Commands, Focus, KeyEvent, Mode, Pass, SESSIONS, count};
+use super::{App, Commands, Focus, KeyEvent, Pass, SESSIONS, count};
 use crate::core::app::{events, files_apply, info, input, modes, side_info};
 use crate::core::screen::look;
 use crate::core::shared::session::TERMINALS;
@@ -42,12 +42,10 @@ pub(in crate::core) fn open_terminal(app: &mut App, cmds: &mut Commands, i: usiz
         events::agent_msg(app, cmds, agent::Msg::term_view(Some(shell(i))));
         return;
     }
-    if !app.docs.writing() {
-        files_apply::docs_msg(app, cmds, docs::Msg::editor_mode(Mode::Read));
-    }
-    // The chat takes the screen: the theme picker closes, its theme stays (PANES-15); behind
-    // a float the screen stays as it is.
-    if !app.docs.float_open() {
+    // The chat takes the screen: the note pane leaves for read mode, but write mode stays; the
+    // theme picker closes, its theme stays (PANES-15); behind a float the screen stays as it is.
+    files_apply::docs_msg(app, cmds, docs::Msg::Wish(docs::Wish::ChatShows));
+    if !app.shown.docs.float_open {
         modes::look_msg(app, cmds, look::Msg::close());
     }
     events::agent_msg(app, cmds, agent::Msg::view_show());

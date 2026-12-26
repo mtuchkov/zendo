@@ -29,12 +29,19 @@ pub(in crate::core) fn writes(app: &App) -> bool {
 
 /// `i` or enter: write mode on the large document of the note pane, if it shows one; true then.
 pub(in crate::core) fn start(app: &mut App, cmds: &mut Commands) -> bool {
-    if !app.docs.large_shows() || app.docs.library_view().peek.is_some() {
-        return false;
+    let height = read_large::height(app);
+    let start = docs::Msg::Wish(docs::Wish::LargeStart { height });
+    let mut started = false;
+    for out in shown::docs(app, start) {
+        match out {
+            docs::Out::LargeWrites => started = true,
+            out => files_apply::docs_said(app, cmds, out),
+        }
     }
-    send(app, cmds, Step::Start);
-    app.focus = Focus::Note;
-    true
+    if started {
+        app.focus = Focus::Note;
+    }
+    started
 }
 
 /// A key of write mode on a large document: true when it took the key.
