@@ -73,7 +73,7 @@ pub(in crate::core) fn mouse_cli(app: &mut App, cmds: &mut Commands, n: usize, p
 /// terminal in the chat pane gets the keys, as after a click in the transcript (TERM-47).
 fn press_in_session(app: &mut App, cmds: &mut Commands) {
     pointer::pointer_msg(app, cmds, PointerMsg::Clear);
-    if app.agent.full_screen().is_none() && !app.look.open() {
+    if app.shown.agent.full_screen.is_none() && !app.shown.look.open {
         app.focus = Focus::Claude;
     }
 }

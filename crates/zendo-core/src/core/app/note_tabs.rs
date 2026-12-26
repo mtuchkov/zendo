@@ -161,7 +161,7 @@ pub(in crate::core) fn tab_action(app: &mut App, cmds: &mut Commands, act: keys:
 /// the tab of the nearest hidden tab (TABS-8, TABS-18, TABS-20). True when the click hit a tab.
 pub(in crate::core) fn click_tab(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
     // The float of a new note stands over the tab row and takes the press.
-    if app.docs.float_open() {
+    if app.shown.docs.float_open {
         return false;
     }
     let close = p.find(|t| {

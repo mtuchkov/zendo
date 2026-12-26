@@ -205,7 +205,7 @@ digraph app_top {
   "core/rekey" -> "core/shared" [label="4"];
   "core/rekey" -> "keys" [label="25"];
   "core/reviews" -> "core/shared" [label="3"];
-  "core/root" -> "core/agent" [label="147"];
+  "core/root" -> "core/agent" [label="143"];
   "core/root" -> "core/codenav" [label="21"];
   "core/root" -> "core/codex_trust" [label="12"];
   "core/root" -> "core/composer" [label="2"];
@@ -216,11 +216,11 @@ digraph app_top {
   "core/root" -> "core/key_seq" [label="7"];
   "core/root" -> "core/library" [label="43"];
   "core/root" -> "core/logs" [label="1"];
-  "core/root" -> "core/look" [label="36"];
-  "core/root" -> "core/media" [label="19"];
+  "core/root" -> "core/look" [label="34"];
+  "core/root" -> "core/media" [label="18"];
   "core/root" -> "core/pointer" [label="21"];
   "core/root" -> "core/rekey" [label="21"];
-  "core/root" -> "core/shared" [label="684"];
+  "core/root" -> "core/shared" [label="701"];
   "core/root" -> "core/side" [label="9"];
   "core/root" -> "core/status" [label="12"];
   "core/root" -> "core/syntax_ask" [label="8"];

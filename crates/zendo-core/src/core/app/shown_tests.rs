@@ -3,9 +3,30 @@
 use super::Shown;
 use crate::core::agent;
 use crate::core::app::new::tests;
-use crate::core::app::{App, Commands, events, files, float, modes, sound};
+use crate::core::app::target::Under;
+use crate::core::app::{
+    App, Commands, Focus, Pointed, Target, chat, events, files, find, float, jumps, modes,
+    note_tabs, sound,
+};
 use crate::core::media;
 use crate::core::screen::look;
+use crate::keys::{KeyModifiers, MouseButton, MouseEventKind};
+
+/// A press of the left button over `target`.
+fn press_on(target: Target) -> Pointed {
+    Pointed {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        mods: KeyModifiers::NONE,
+        under: vec![Under {
+            target,
+            x: 1,
+            y: 1,
+            width: 30,
+            height: 8,
+        }],
+        moved: (0, 0),
+    }
+}
 
 /// The copy as the pillars hold their facts now.
 fn held_by_the_pillars(app: &App) -> (bool, Option<usize>, bool, bool, bool, bool) {
@@ -57,4 +78,63 @@ fn the_copy_follows_each_change_that_a_pillar_tells() {
     assert_eq!(kept(&app), held_by_the_pillars(&app), "after each change");
     events::agent_msg(&mut app, cmds, agent::Msg::view_hide());
     assert_eq!(kept(&app), held_by_the_pillars(&app), "after the hide");
+}
+
+// D-R1-2, `chat::paste_in`: a session view that holds takes no paste, as the copy says; else write
+// mode takes it.
+#[test]
+fn a_paste_goes_where_the_copy_says() {
+    let mut app = tests::app();
+    let cmds = &mut Commands::default();
+    files::start_write(&mut app, cmds, true);
+    app.shown.agent.held = true;
+    chat::paste_in(&mut app, cmds, "pasted".into());
+    assert!(!app.docs.edit_lines().concat().contains("pasted"), "held");
+    app.shown.agent.held = false;
+    chat::paste_in(&mut app, cmds, "pasted".into());
+    assert!(
+        app.docs.edit_lines().concat().contains("pasted"),
+        "write mode"
+    );
+}
+
+// D-R1-2, `find::open_find_with` and `find::find_said`: the find panel keeps the full screen of the
+// copy for the way back.
+#[test]
+fn the_find_panel_keeps_the_full_screen_of_the_copy() {
+    let mut app = tests::app();
+    let cmds = &mut Commands::default();
+    app.shown.agent.full_screen = Some(1);
+    find::open_find_with(&mut app, cmds, None);
+    assert_eq!(app.find_back, Some((app.focus, Some(1))));
+}
+
+// D-R1-2, `jumps::click_back` and `note_tabs::click_tab`: the float of the copy takes the press.
+#[test]
+fn the_float_of_the_copy_takes_the_press() {
+    let mut app = tests::app();
+    let cmds = &mut Commands::default();
+    app.shown.docs.float_open = true;
+    assert!(!jumps::click_back(
+        &mut app,
+        cmds,
+        &press_on(Target::JumpBack)
+    ));
+    assert!(!note_tabs::click_tab(
+        &mut app,
+        cmds,
+        &press_on(Target::Tab(0))
+    ));
+}
+
+// D-R1-2, `chat::attach_tree_file`: the chat opens for the file, and the focus stays in the tree
+// while the copy says that the chat shows.
+#[test]
+fn a_file_of_the_tree_goes_to_the_chat_and_the_focus_stays() {
+    let mut app = tests::app();
+    let cmds = &mut Commands::default();
+    app.focus = Focus::Tree;
+    chat::attach_tree_file(&mut app, cmds, Some("notes/a.md".into()));
+    assert!(app.shown.agent.chat, "the chat shows");
+    assert_eq!(app.focus, Focus::Tree);
 }

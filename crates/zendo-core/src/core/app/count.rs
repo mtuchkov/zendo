@@ -92,7 +92,7 @@ pub(in crate::core) fn count_selection(
     to_chat: bool,
 ) {
     let pane = match region {
-        Region::Note if app.docs.writing() => Pane::Write,
+        Region::Note if app.shown.docs.writing => Pane::Write,
         Region::Note | Region::Hover => Pane::Read,
         Region::Panel => Pane::Transcript,
         Region::Delta => Pane::Delta,

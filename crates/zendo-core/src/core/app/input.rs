@@ -125,10 +125,10 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         return;
     }
     match (
-        app.agent.full_screen(),
+        app.shown.agent.full_screen,
         terminal::pane_terminal(app, Pass::Front),
     ) {
-        _ if app.agent.hold().is_some() => return super::hold::key_hold(app, cmds, k),
+        _ if app.shown.agent.held => return super::hold::key_hold(app, cmds, k),
         (Some(n), _) => return cli::key_cli(app, cmds, n, k),
         (None, Some(n)) => return terminal::key_pane_terminal(app, cmds, n, k),
         (None, None) => {}
