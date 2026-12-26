@@ -19,7 +19,8 @@ fn the_float_with_the_notes_off_writes_no_text() {
     app.cfg.notes_off = Some("notes: missing field `machine`: notes are off".into());
     step::run(&mut app, float::open_float);
     let typed = docs::Msg::editor_type_str("Typed text.".into());
-    drop(app.docs.update(typed, app.now));
+    let now = app.now;
+    drop(tests::docs_in(&mut app).update(typed, now));
     assert!(
         app.docs.edit_text().contains("Typed text."),
         "the text is in the float"

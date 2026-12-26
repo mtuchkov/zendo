@@ -2,7 +2,7 @@
 use super::{Api, App, Cmd, Commands, Config, Machine, PathBuf, init};
 use crate::core::app::Focus;
 use crate::core::app::msg::Msg;
-use crate::core::app::{chat, events, modes, side_chat, step};
+use crate::core::app::{chat, events, modes, shown, side_chat, step};
 use crate::core::screen::look;
 use crate::core::screen::look::fonts as core_fonts;
 use crate::core::shared::agent::{Event, fork_key};
@@ -51,7 +51,7 @@ pub(in crate::core) fn focus_in(app: &mut App, pane: Focus) {
 /// thread with chosen items, or gives the group a message and drops its out-messages, the world of
 /// a test that no message of the root makes (MODEL-3).
 pub(in crate::core) fn agent_in(app: &mut App) -> &mut core_agent::Agent {
-    &mut app.agent
+    shown::kept::tests::agent_in(app)
 }
 
 /// A unit test of the core changes the saved state past the root: the world of a test that no
@@ -63,7 +63,7 @@ pub(in crate::core) fn state_in(app: &mut App) -> &mut State {
 /// A unit test of the core changes the docs group past the root: it gives the group a message and
 /// drops its out-messages, the world of a test that no message of the root makes (MODEL-3).
 pub(in crate::core) fn docs_in(app: &mut App) -> &mut docs::Docs {
-    &mut app.docs
+    shown::kept::tests::docs_in(app)
 }
 
 /// The model of a unit test: the start of a run with the config `cfg`, now.

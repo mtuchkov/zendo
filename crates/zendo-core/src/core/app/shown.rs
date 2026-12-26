@@ -8,6 +8,15 @@ use super::App;
 use crate::core::shared::shown::{AgentShown, DocsShown, LookShown, SoundShown};
 use crate::core::{agent, docs, media, screen::look};
 
+#[path = "shown_kept.rs"]
+pub(in crate::core::app) mod kept;
+pub(in crate::core::app) use kept::Kept;
+
+/// The pillar `value`, kept by this module: only the start of the model builds one.
+pub(in crate::core::app) fn keep_pillar<T>(value: T) -> Kept<T> {
+    Kept::of(value)
+}
+
 /// The facts that the pillars told last.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in crate::core::app) struct Shown {
@@ -75,4 +84,4 @@ pub(in crate::core::app) fn look(app: &mut App, msg: look::Msg) -> Vec<look::Out
 
 #[cfg(test)]
 #[path = "shown_tests.rs"]
-mod tests;
+pub(in crate::core) mod tests;

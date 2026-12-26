@@ -3,6 +3,7 @@
 use super::{App, At, Cmd, Commands, Config, KeyHelp, PathBuf, State, THEMES, rekey};
 use crate::core::agent::Agent;
 use crate::core::app::cli::codex_hooks;
+use crate::core::app::shown;
 use crate::core::app::{chat, events, files, find, lsp, modes, step, syntax_question, terminal};
 use crate::core::machine::codex_trust::CodexTrust;
 use crate::core::machine::version::Update;
@@ -221,20 +222,20 @@ fn model(
         identity,
         now: at,
         cfg,
-        docs,
+        docs: shown::keep_pillar(docs),
         keys,
         key_help: KeyHelp::new(key_problems, user.keymap_file.clone()),
         width_default: user.width.unwrap_or(COLUMN).clamp(30, 300),
-        sound: Sound::new(
+        sound: shown::keep_pillar(Sound::new(
             user.sound,
             user.music,
             config_file.clone(),
             terminal::slots(),
-        ),
+        )),
         copies: Default::default(),
         watch_limit: Default::default(),
         syntaxes: Default::default(),
-        agent: Agent::of(start),
+        agent: shown::keep_pillar(Agent::of(start)),
         shown: Default::default(),
         start_waits: NOTES | DISK,
         machine: facts,
@@ -242,7 +243,7 @@ fn model(
         sized: false,
         unfit: false,
         side: Default::default(),
-        look: Look::new(THEMES.len()),
+        look: shown::keep_pillar(Look::new(THEMES.len())),
         state: Default::default(),
         update,
         focus: Default::default(),
