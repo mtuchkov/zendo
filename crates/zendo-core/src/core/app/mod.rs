@@ -257,3 +257,7 @@ pub const SPLIT_PROMPT: &str = include_str!(concat!(
 ));
 
 pub use crate::core::shared::DELTA_QUESTION;
+
+#[cfg(test)]
+#[path = "mod_tests.rs"]
+mod tests;
