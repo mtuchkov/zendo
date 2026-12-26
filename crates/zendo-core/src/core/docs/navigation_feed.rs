@@ -3,22 +3,11 @@
 //! which the group gives to them; the rest goes to the root as the outs of the group.
 use super::{Cmd, Docs, Out, backups, editing, loads, navigation, storage};
 use crate::core::shared::At;
-use crate::core::shared::Ticket;
+use crate::core::shared::library_io::News as LibraryNews;
 use crate::core::shared::library_io::Out as LibraryOut;
-use crate::core::shared::library_io::{Asked, Cmd as LibraryCmd, News as LibraryNews};
 use crate::core::shared::read_place::Pass;
 use crate::core::shared::tree_io::Out as TreeOut;
-use std::path::{Path, PathBuf};
-
-/// A load of the documents as the navigation group asks it: the ticket, the load that it
-/// replaces, the folder, the files that it reads too, and the open note (S76-22, A6W-91).
-type Load = (
-    Ticket,
-    Option<Ticket>,
-    PathBuf,
-    Vec<PathBuf>,
-    Option<PathBuf>,
-);
+use std::path::Path;
 
 impl Docs {
     /// A message of the navigation group: what it tells goes on.
@@ -40,7 +29,10 @@ impl Docs {
                 dir,
                 extra,
                 open,
-            } => self.load((ticket, replaces, dir, extra, open)),
+            } => {
+                let load = storage::Msg::Load((ticket, replaces, dir, extra, open));
+                self.storage_update(load, at)
+            }
             Said::LoadNews(news) => self.library_news(news, at),
             Said::Backups(seen) => self.storage_update(storage::Msg::backups_seen(seen), at),
             Said::Large {
@@ -111,27 +103,6 @@ impl Docs {
             }
         }
         said
-    }
-
-    /// A load of the documents goes on as a command, built here for each load of the docs group:
-    /// it also looks whether the files of failed writes are there, so that its answer names the
-    /// ones that are gone (S76-22). The load that it replaces is cancelled (TICKET-6).
-    fn load(&self, (ticket, replaces, dir, mut extra, open): Load) -> Vec<Out> {
-        let failed = self.storage.unsaved_paths().into_iter();
-        extra.extend(
-            failed
-                .filter(|path| !extra.contains(path))
-                .collect::<Vec<_>>(),
-        );
-        let load = LibraryCmd::LoadNotes {
-            ticket,
-            dir,
-            extra,
-            open,
-        };
-        let replaced = replaces.map(|ticket| loads::cancel_of(Asked::Notes, ticket));
-        let load = Out::Do(Cmd::Library(load));
-        replaced.into_iter().chain([load]).collect()
     }
 
     /// The review of the document `path`, `rel` in the repository, starts with the text of the

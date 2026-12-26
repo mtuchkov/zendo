@@ -3,6 +3,7 @@
 use super::{Loaded, Msg, Out, Storage, writes};
 use crate::core::shared::Latest;
 use crate::core::shared::file_op::Follow;
+use crate::core::shared::library_io::Cmd as LibraryCmd;
 use crate::core::shared::own_text::Kept;
 use crate::core::shared::writes_io::{Cmd as WritesCmd, News};
 use crate::core::times;
@@ -241,4 +242,46 @@ fn the_newest_load_goes_into_the_editors_or_keeps_both() {
         "{outs:?}"
     );
     assert!(!s.settled(&b), "the writes of b.md wait for the choice");
+}
+
+// WRITE-7 (S76-22), COMP-8: a load that the library asks also looks whether the files of failed
+// writes are there: the storage group adds each that the load does not read yet, so that the docs
+// group reads nothing of the storage.
+#[test]
+fn a_load_looks_at_the_files_of_failed_writes() {
+    let mut s = Storage::default();
+    let (failed, read) = (note("a.md"), note("b.md"));
+    s.update(save(&failed, "mine\n", Some("old\n")), times::now());
+    let written = Msg::News {
+        news: News::Written {
+            path: failed.clone(),
+            result: Err("no room".into()),
+        },
+        waiting: None,
+    };
+    s.update(written, times::now());
+    let ended = Msg::Writes(writes::Msg::News(News::Ended {
+        path: failed.clone(),
+        done: 1,
+    }));
+    s.update(ended, times::now());
+    let (ticket, _) = Latest::new(()).start();
+    let load = |extra: Vec<PathBuf>| Msg::Load((ticket, None, note(""), extra, None));
+    let extra_of = |outs: Vec<Out>| match &outs[..] {
+        [
+            Out::Load {
+                load: LibraryCmd::LoadNotes { extra, .. },
+                replaces: None,
+            },
+        ] => extra.clone(),
+        outs => panic!("one load: {outs:?}"),
+    };
+    let outs = s.update(load(vec![read.clone()]), times::now());
+    assert_eq!(extra_of(outs), [read, failed.clone()]);
+    let outs = s.update(load(vec![failed.clone()]), times::now());
+    assert_eq!(
+        extra_of(outs),
+        [failed],
+        "a file that the load reads is read once"
+    );
 }

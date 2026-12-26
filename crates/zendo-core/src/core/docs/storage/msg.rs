@@ -7,12 +7,23 @@ use crate::core::shared::backup_io::Light;
 use crate::core::shared::backup_io::{Cmd as BackupCmd, News as BackupNews};
 use crate::core::shared::disk::Stamp;
 use crate::core::shared::file_op::Follow;
+use crate::core::shared::library_io::Cmd as LibraryCmd;
 use crate::core::shared::own_text::{Kept, OwnText};
 use crate::core::shared::writes_io::{Cmd as WritesCmd, News as WritesNews};
 use crate::core::shared::{AfterWrite, Ticket};
 use crate::text::shared::Shared;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+
+/// A load of the documents as the library asks it: the ticket, the load that it replaces, the
+/// folder, the files that it reads too, and the open note (S76-22, A6W-91).
+pub type Load = (
+    Ticket,
+    Option<Ticket>,
+    PathBuf,
+    Vec<PathBuf>,
+    Option<PathBuf>,
+);
 
 /// A message of the storage group: the message of one child, or a step of the group with the facts
 /// of the library and the editors that it needs (COMP-5, COMP-7).
@@ -75,6 +86,9 @@ pub enum Msg {
     /// text in the library, what the editors saved and have, and the file as the library has it
     /// (WRITE-12, WRITE-18).
     Loaded(Vec<Loaded>),
+    /// A load of the documents that the library asks: the group adds the files of its failed
+    /// writes, so that the answer of the load names the ones that are gone (S76-22).
+    Load(Load),
     /// The user quits: the texts whose write failed go once more (WRITE-7, S76-12).
     Retry,
     /// The user quits, after the retries: a text of zendo in no file keeps zendo open once
@@ -276,6 +290,12 @@ pub enum Out {
     /// waits: it may have read the file before the write. The documents load again, after the
     /// write in the ordered lane, and the news goes on after them (WRITE-31, S75-4).
     Old(WritesNews),
+    /// The load of `Msg::Load`, built here so that each load also reads the files of the failed
+    /// writes, and the load that it replaces: the docs group asks the runtime for it (S76-22).
+    Load {
+        load: LibraryCmd,
+        replaces: Option<Ticket>,
+    },
     /// The text of zendo `own` meets the file `path`: the docs group answers with `Msg::Keep` and
     /// the text that the library has (WRITE-19).
     KeepBoth {

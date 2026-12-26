@@ -21,6 +21,7 @@ mod move_names;
 mod moves;
 mod msg;
 mod saves;
+use msg::Load;
 pub(in crate::core::docs) use msg::{Loaded, Msg, Out};
 
 /// The models of the storage group.
@@ -71,6 +72,7 @@ impl Storage {
                 waiting,
             } => self.save(path, body, new, (known, waiting)),
             Msg::Loaded(docs) => backups::loaded(self, docs),
+            Msg::Load(load) => vec![self.load(load)],
             Msg::Keep {
                 path,
                 own,
@@ -111,6 +113,13 @@ impl Storage {
     /// WRITE-20).
     pub(in crate::core::docs) fn view(&self) -> QuestionView {
         self.conflicts.view()
+    }
+
+    /// The load `load`, which the writes build, so that it also reads the files of the failed
+    /// writes (S76-22).
+    fn load(&self, (ticket, replaces, dir, extra, open): Load) -> Out {
+        let load = self.writes.load(ticket, dir, extra, open);
+        Out::Load { load, replaces }
     }
 
     /// A message of the undo history; what it tells goes on: the text of the history file when the

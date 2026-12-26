@@ -1,7 +1,7 @@
 //! What the docs group gives the storage group and takes from it (COMP-3, COMP-7): its messages,
 //! with what the library and the editors know as facts, and what it asks of them, which the group
 //! gives to them; the rest goes to the root as the outs of the group.
-use super::{Cmd, Docs, Out, editing, navigation, storage};
+use super::{Cmd, Docs, Out, editing, loads, navigation, storage};
 use crate::core::app;
 use crate::core::shared::At;
 use crate::core::shared::file_op::FileOp;
@@ -144,6 +144,7 @@ fn to_root(out: storage::Out) -> Vec<Out> {
         Said::BackupFailed(path) => vec![Out::BackupFailed(path)],
         Said::Stays(words) => vec![Out::Flash(words), Out::Stays],
         Said::Logs(text) => vec![Out::Logs(text)],
+        Said::Load { load, replaces } => loads::load(load, replaces),
         // `Docs::storage_said` gives these to the library and the editors.
         Said::HasText { .. }
         | Said::Rebase { .. }

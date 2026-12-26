@@ -3,6 +3,8 @@
 //! stand for several requests; the runtime counts each request that it ended, and the core knows
 //! that none is out when the counts are equal (S76-21).
 use super::{Out, Writes};
+use crate::core::shared::Ticket;
+use crate::core::shared::library_io::Cmd as LibraryCmd;
 use crate::text::shared;
 use std::collections::HashMap;
 use std::mem;
@@ -127,6 +129,29 @@ impl Writes {
             .iter()
             .filter(|(_, waiting)| waiting.failed)
             .map(|(path, waiting)| (path, &waiting.latest, waiting.gone))
+    }
+
+    /// A load of the documents in `dir` that reads `extra` too also reads the file of each failed
+    /// write that it does not read yet, so that its answer names the ones that are gone (S76-22).
+    pub(in crate::core::docs::storage) fn load(
+        &self,
+        ticket: Ticket,
+        dir: PathBuf,
+        mut extra: Vec<PathBuf>,
+        open: Option<PathBuf>,
+    ) -> LibraryCmd {
+        let failed = self.unsaved().map(|(path, ..)| path);
+        let failed: Vec<_> = failed
+            .filter(|path| !extra.contains(path))
+            .cloned()
+            .collect();
+        extra.extend(failed);
+        LibraryCmd::LoadNotes {
+            ticket,
+            dir,
+            extra,
+            open,
+        }
     }
 
     /// The user quits: each text whose write failed goes once more (WRITE-7, S76-12).
