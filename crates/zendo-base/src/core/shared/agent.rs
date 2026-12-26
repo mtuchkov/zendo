@@ -28,7 +28,7 @@ pub use keys::{
     side_key, strip_fork, strip_side,
 };
 pub use name_prompt::name_prompt;
-pub use names_out::NamesOut;
+pub use names_out::{NameMsg, NameOut, NamesOut};
 pub use questions::{Pick, Question};
 pub use review::{JobsView, Review, ReviewsView};
 pub use side_out::SideOut;

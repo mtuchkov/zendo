@@ -79,19 +79,9 @@ impl AgentLink {
         self.api.checked().cloned()
     }
 
-    /// A light model of the names answers: zendo checked it (NAMES-15, NAMES-21).
-    pub fn api_ready(&self) -> bool {
-        self.api.checked().is_some()
-    }
-
     /// zendo does not know yet whether the agent has a light model (NAMES-21).
     pub fn api_pending(&self) -> bool {
         self.api.pending()
-    }
-
-    /// Nothing names a session, a note or an image in this run (PROFILE-14).
-    pub fn naming_off(&self) -> bool {
-        self.naming_off
     }
 
     /// A question to the light model has no answer yet.

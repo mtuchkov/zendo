@@ -10,9 +10,7 @@ pub use crate::core::shared::chip_text::{
 use crate::core::shared::chip_text::{PASTE_CHIP_CHARS, file_label, paste_is_chip};
 use crate::core::shared::history::SavedChip;
 use crate::keys;
-#[cfg(test)]
-use std::path::Path;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// The text without the char ranges, in the order of `chip_ranges`.
 fn cut(q: &str, ranges: Vec<(usize, usize)>) -> String {
@@ -129,13 +127,22 @@ impl Composer {
             .expect("a free label")
     }
 
+    /// The chip of the image at `path` gets a free label made from its name `name`, while the chip
+    /// is there (CLAUDE-38, CLAUDE-47).
+    pub(in crate::core::agent::conversation::chat_input::composer) fn label_image(
+        &mut self,
+        path: &Path,
+        name: &str,
+    ) {
+        let image = |c: &&Chip| matches!(&c.attach, Some(Attachment::Image(p)) if p == path);
+        if let Some(old) = self.chips.iter().find(image).map(|c| c.label.clone()) {
+            self.rename_chip(&old, &format!("Image: {name}"));
+        }
+    }
+
     /// Label the chip `old` with a free label from `base`, in the input and in the chips; the
     /// cursor stays at its place in the text.
-    pub(in crate::core::agent::conversation::chat_input::composer) fn rename_chip(
-        &mut self,
-        old: &str,
-        base: &str,
-    ) {
+    fn rename_chip(&mut self, old: &str, base: &str) {
         let new = self.free_label(base);
         let Some(row) = self.input.lines.iter().position(|l| l.contains(old)) else {
             return;

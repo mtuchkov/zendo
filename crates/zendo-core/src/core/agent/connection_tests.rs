@@ -44,7 +44,10 @@ fn the_start_and_the_commands_for_the_agent_go_up_in_their_order() {
         "{sent:?}"
     );
     let ready = c.update(Msg::ready("Claude".into(), true, false), now);
-    assert!(matches!(&ready[..], [Out::Up(true)]), "{ready:?}");
+    assert!(
+        matches!(&ready[..], [Out::Forks(false), Out::Up(true)]),
+        "{ready:?}"
+    );
     assert_eq!(c.view().name.as_deref(), Some("Claude"));
     assert!(c.takes_images() && c.cannot_fork());
     c.update(Msg::down("gone".into()), now);
@@ -71,10 +74,20 @@ fn the_questions_go_to_the_light_model_or_come_back_unasked() {
         matches!(&unasked[..], [Out::Unasked { question, prompt }] if *question == name() && prompt == "name it"),
         "{unasked:?}"
     );
-    c.update(Msg::News(News::light_found(Some(api()), None)), now);
-    assert!(c.api_pending() && !c.api_ready());
-    c.update(Msg::News(News::light_checked(Some(api()))), now);
-    assert!(c.api_ready());
+    let found = c.update(Msg::News(News::light_found(Some(api()), None)), now);
+    let light = |outs: &[Out]| {
+        outs.iter().find_map(|o| match o {
+            Out::Light { api, checking } => Some((api.is_some(), *checking)),
+            _ => None,
+        })
+    };
+    assert_eq!(light(&found), Some((false, true)), "the login is checked");
+    let checked = c.update(Msg::News(News::light_checked(Some(api()))), now);
+    assert_eq!(
+        light(&checked),
+        Some((true, false)),
+        "a light model answers"
+    );
     let asked = c.update(Msg::ask_light(name(), "name it".into(), None), now);
     assert!(
         matches!(&asked[..], [Out::Ask(Light::Ask { .. })]),

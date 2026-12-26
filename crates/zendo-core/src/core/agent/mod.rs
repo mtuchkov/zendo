@@ -82,6 +82,15 @@ pub struct Agent {
     /// The root of the repository: the files that the agent names are from it (ACT-6), and the
     /// worktrees of the forks are in it (FORK-10).
     root: PathBuf,
+    /// Nothing names a session, a note or an image in this run: a setting of the run (PROFILE-14).
+    naming_off: bool,
+    /// What the children told by their outs, which the group decides its routes with (COMP-3,
+    /// COMP-7): a light model of the names answers and zendo checks its login (NAMES-15,
+    /// NAMES-21), the agent copies no session (ASIDE-6), and the agent can take a job (WORK-9).
+    api_ready: bool,
+    api_pending: bool,
+    cannot_fork: bool,
+    takes_job: bool,
 }
 
 /// A message of the agent group: the message of one child (COMP-5).
@@ -150,6 +159,7 @@ impl Agent {
             connection: Connection::of(name_model, naming_off),
             sessions: Sessions::of_run(at, (env, shell_env), programs),
             root,
+            naming_off,
             ..Agent::default()
         }
     }
@@ -187,7 +197,8 @@ impl Agent {
             Msg::ChipOpened(answer) => self.route(answer.into_msg(), at, out),
             Msg::FilesDropped(answer) => self.route(answer.into_msg(), at, out),
             Msg::NameQuestion { n, id, taken } => {
-                out.extend(self.name_question((n, id), &taken, at))
+                let ask = conversation::Msg::name_question(n, id, taken);
+                self.route(Msg::Conversation(ask), at, out)
             }
             // The root says so in the thread and ends its turn between the reads of the thread: it
             // writes the error with the name of the profile, and the end of a turn moves the forks

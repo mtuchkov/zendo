@@ -3,11 +3,11 @@
 //! takes the next job in its order (a review, the metadata of a file, a title, a name, a recap);
 //! and the board ticks with the sessions as the group knows them (ADR 0008, ADR 0010, WORK-2,
 //! WORK-9, NAMES-1, FLOAT-18, BOARD-1). The root gives only what it knows (COMP-3, COMP-7).
-use super::{Agent, Msg, Out, board};
+use super::{Agent, Msg, Out, board, conversation, said};
 use crate::core::agent::background_work as work;
 use crate::core::agent::sessions;
 use crate::core::shared::At;
-use crate::core::shared::agent::{NamesOut, session_key};
+use crate::core::shared::agent::{NameOut, NamesOut};
 use chrono::{DateTime, Local};
 
 /// What the root knows that the group needs after a message.
@@ -25,7 +25,7 @@ pub struct Settle {
 /// board. A question through the light model waits neither for the agent nor for the recaps
 /// (ADR 0010).
 pub(super) fn settle(g: &mut Agent, s: Settle, at: At, out: &mut Vec<Out>) {
-    if g.connection.api_ready() && !g.title_tick(&s, at, out) {
+    if g.api_ready && !g.title_tick(&s, at, out) {
         g.name_tick(&s, at, out);
     }
     g.job_tick(&s, at, out);
@@ -52,34 +52,32 @@ impl Agent {
         self.work_turn(work::Msg::TitleTurn(s.float.clone()), at, out)
     }
 
-    /// Ask for the name of the first agent session that is due: it has none, and its conversation
-    /// has a question and an agent message (NAMES-1, NAMES-10, NAMES-17). True when it asked.
+    /// Ask for the name of the first agent session that is due: it has none, its conversation has
+    /// a question and an agent message, as its thread tells, and the names find the question due
+    /// (NAMES-1, NAMES-10, NAMES-17). True when it asked.
     fn name_tick(&mut self, s: &Settle, at: At, out: &mut Vec<Out>) -> bool {
-        let check = |(n, id): &(usize, String)| {
-            let t = self.threads().get(&session_key(*n))?;
-            let told = t.items.told(t.busy.is_some());
-            Some(sessions::Msg::name_check(
-                *n,
-                id.clone(),
-                told,
-                t.busy,
-                at.instant,
-            ))
-        };
-        let checks: Vec<sessions::Msg> = s.unnamed.iter().filter_map(check).collect();
-        checks
-            .into_iter()
-            .any(|msg| self.step(Msg::Sessions(msg), at, out, name_asked))
+        let mut due = Vec::new();
+        let ask = conversation::Msg::names_due(s.unnamed.clone());
+        for o in self.conversation.update(ask, at) {
+            match o {
+                conversation::Out::Names(NameOut::Due(sessions)) => due.extend(sessions),
+                o => said::conversation_said(self, o, at, out),
+            }
+        }
+        due.into_iter().any(|(n, id, size, busy)| {
+            let check = sessions::Msg::name_check(n, id, size, busy, at.instant);
+            self.step(Msg::Sessions(check), at, out, name_asked)
+        })
     }
 
     /// While the agent can take a job: when it is idle, a review or the metadata of a file first;
     /// then a title or a name, which does not wait for the turns of the chat; then, when it is
     /// idle, a recap (WORK-2, WORK-9, NAMES-1).
     fn job_tick(&mut self, s: &Settle, at: At, out: &mut Vec<Out>) {
-        if !self.work.takes_job() {
+        if !self.takes_job {
             return;
         }
-        let idle = self.idle();
+        let idle = !self.answers();
         if idle && self.work_turn(work::Msg::JobTurn, at, out) {
             return;
         }

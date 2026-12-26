@@ -1,6 +1,4 @@
-use super::{Asked, Msg, Names, Out, STEP_TIME, Told, due, pick, told};
-use crate::core::app::ToolUse;
-use crate::core::shared::{Item, Items};
+use super::{Asked, Msg, Names, Out, STEP_TIME, due, pick};
 use std::time::Duration;
 use zendo_test_support::testing;
 
@@ -32,56 +30,6 @@ fn pick_takes_the_first_free_word() {
     assert_eq!(pick("", &[]), None);
 }
 
-fn tools(titles: &[&str]) -> Item {
-    let uses = titles
-        .iter()
-        .map(|t| ToolUse {
-            id: t.to_string(),
-            title: t.to_string(),
-            kind: "read".into(),
-            ..Default::default()
-        })
-        .collect();
-    Item::Tools {
-        uses,
-        started: testing::now(),
-        took: None,
-    }
-}
-
-// NAMES-1: a question and one complete agent message, also while the turn runs; a message that is
-// still streaming at the end of a running turn does not count yet.
-#[test]
-fn told_needs_a_question_and_a_complete_agent_message() {
-    let q = Item::User("fix the parser".into());
-    let m = Item::Agent("I look at the lexer.".into());
-    assert_eq!(
-        told(Items::from_iter([q.clone()]).told(true)),
-        None,
-        "no agent message"
-    );
-    assert_eq!(
-        told(Items::from_iter([m.clone()]).told(false)),
-        None,
-        "no question"
-    );
-    assert_eq!(
-        told(Items::from_iter([q.clone(), m.clone()]).told(true)),
-        None,
-        "the message still streams"
-    );
-    assert_eq!(
-        told(Items::from_iter([q.clone(), m.clone()]).told(false)),
-        Some(34),
-        "the turn ended"
-    );
-    assert_eq!(
-        told(Items::from_iter([q.clone(), m.clone(), tools(&["Read a.rs"])]).told(true)),
-        Some(43),
-        "a tool call ends the message; its title counts"
-    );
-}
-
 // NAMES-1, NAMES-10: the first question comes at once; the next one after 200 more characters or
 // 30 s more of a running turn with something new.
 #[test]
@@ -110,27 +58,6 @@ fn due_after_200_characters_or_30_seconds() {
     );
 }
 
-// COMP-4, NAMES-1: the component asks no name for a conversation with no question of the user, or
-// with no complete agent message yet, and keeps nothing of it.
-#[test]
-fn the_names_ask_only_for_a_told_conversation() {
-    let (t0, mut names) = (testing::now(), Names::default());
-    let check = |asked, complete| Msg::Check {
-        n: 1,
-        id: "s".into(),
-        told: Told {
-            asked,
-            complete,
-            size: 50,
-        },
-        busy: None,
-        now: t0,
-    };
-    assert_eq!(names.update(check(false, true)), [], "no question");
-    assert_eq!(names.update(check(true, false)), [], "no complete message");
-    assert_eq!(names.asked_size("s"), None, "nothing is kept");
-}
-
 // COMP-4, NAMES-10: the component alone asks once for a conversation, and again only when it is
 // due; the time of the next question follows the last one.
 #[test]
@@ -139,11 +66,7 @@ fn the_names_ask_when_a_question_is_due() {
     let check = |size, now| Msg::Check {
         n: 1,
         id: "s".into(),
-        told: Told {
-            asked: true,
-            complete: true,
-            size,
-        },
+        size,
         busy: Some(t0),
         now,
     };

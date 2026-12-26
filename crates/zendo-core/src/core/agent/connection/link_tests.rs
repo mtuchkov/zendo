@@ -177,7 +177,7 @@ fn the_api_counts_after_its_check_and_keeps_the_open_questions() {
         "{found:?}"
     );
     l.update(Msg::News(News::ApiChecked(Some(api("haiku")))), now);
-    assert!(l.api_ready() && !l.api_pending());
+    assert!(l.api().is_some() && !l.api_pending());
     let asked = asks(l.update(ask("which name"), now));
     assert_eq!(l.open, [name()]);
     assert!(matches!(&asked[..], [Cmd::Light(Light::Ask { question, .. })] if *question == name()));
@@ -242,7 +242,7 @@ fn with_the_naming_off_no_light_model_names() {
         ),
         "{out:?}"
     );
-    assert!(l.naming_off() && !l.api_pending() && l.api().is_none());
+    assert!(!l.api_pending() && l.api().is_none());
 }
 
 // CLAUDE-37, NAMES-15: the question for the name of a pasted image goes to the light model with
@@ -388,4 +388,75 @@ fn the_link_tells_each_change_of_the_light_model() {
         hints: None,
     };
     assert_eq!(lights(l.update(Msg::News(none), now)), [(None, false)]);
+}
+
+// CLAUDE-37, CLAUDE-39, COMP-3: with no light model, the link gives the question for the name of a
+// pasted image back, to be asked in a throwaway session, only while the agent runs and takes
+// images; else the image gets no name and nothing comes back. A name always comes back.
+#[test]
+fn an_image_comes_back_unasked_only_where_the_agent_takes_images() {
+    let now = testing::now();
+    let image = || Msg::AskApi {
+        question: Question::Image("/a.png".into()),
+        prompt: "p".into(),
+        image: Some("/a.png".into()),
+    };
+    let unasked = |outs: Vec<Out>| {
+        outs.iter().any(|o| {
+            matches!(
+                o,
+                Out::Unasked {
+                    question: Question::Image(_),
+                    ..
+                }
+            )
+        })
+    };
+    let ready = |images| Msg::Ready {
+        name: "claude".into(),
+        images,
+        fork: true,
+    };
+    let mut l = AgentLink::default();
+    assert!(!unasked(l.update(image(), now)), "no agent runs");
+    l.update(start(), now);
+    l.update(ready(false), now);
+    assert!(
+        !unasked(l.update(image(), now)),
+        "the agent takes no images"
+    );
+    l.update(ready(true), now);
+    assert!(unasked(l.update(image(), now)), "the agent takes images");
+    l.update(Msg::Down("ended".into()), now);
+    assert!(!unasked(l.update(image(), now)), "the agent went down");
+    let name = Msg::AskApi {
+        question: Question::Name {
+            n: 0,
+            id: "c".into(),
+        },
+        prompt: "p".into(),
+        image: None,
+    };
+    let name = l.update(name, now);
+    assert!(matches!(&name[..], [Out::Unasked { .. }]), "{name:?}");
+}
+
+// ASIDE-6, COMP-3: when the agent is ready, the link tells whether it copies a session, so the
+// group passes it on to the side chats with no query of the link.
+#[test]
+fn the_link_tells_whether_the_agent_copies_a_session() {
+    let (mut l, now) = (AgentLink::default(), testing::now());
+    l.update(start(), now);
+    let mut forks = |fork| {
+        let ready = Msg::Ready {
+            name: "claude".into(),
+            images: false,
+            fork,
+        };
+        let outs = l.update(ready, now).into_iter();
+        outs.filter_map(|o| if let Out::Forks(f) = o { Some(f) } else { None })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(forks(false), [false]);
+    assert_eq!(forks(true), [true]);
 }

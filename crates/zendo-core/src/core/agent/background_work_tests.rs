@@ -30,7 +30,7 @@ fn running(pgid: u32, key: &str) -> BackgroundWork {
 fn up() -> BackgroundWork {
     let mut w = BackgroundWork::default();
     let outs = w.update(Msg::agent_up(true), at(), (&[], false));
-    assert!(outs.is_empty(), "{outs:?}");
+    assert!(matches!(&outs[..], [Out::TakesJob(true)]), "{outs:?}");
     w
 }
 
@@ -92,13 +92,13 @@ fn a_job_of_a_throwaway_session_tells_its_prompt_and_its_end() {
         (&[], false),
     );
     assert!(
-        started.is_empty(),
+        matches!(&started[..], [Out::TakesJob(false)]),
         "the name job has its prompt already: {started:?}"
     );
     assert!(!w.takes_job(), "the job holds the agent");
     let ended = w.update(Msg::job_ended("recap:name 1".into()), at(), (&[], false));
     assert!(
-        matches!(&ended[..], [Out::Forget(key), Out::Jobs(JobsOut::NameAnswered { n: 0, .. })]
+        matches!(&ended[..], [Out::Forget(key), Out::Jobs(JobsOut::NameAnswered { n: 0, .. }), Out::TakesJob(true)]
             if key == "recap:name 1"),
         "{ended:?}"
     );
@@ -113,7 +113,8 @@ fn the_read_of_a_recap_goes_up_and_its_answer_starts_it() {
     w.update(Msg::recap_ask("a.md".into(), false), at(), (&[], false));
     let outs = w.update(Msg::next_recap(), at(), (&[], false));
     assert!(
-        matches!(&outs[..], [Out::ReadRecap { candidates, auto: false }] if candidates[0].0 == "a.md"),
+        matches!(&outs[..], [Out::ReadRecap { candidates, auto: false }, Out::TakesJob(false)]
+            if candidates[0].0 == "a.md"),
         "{outs:?}"
     );
     let input = RecapInput {
@@ -211,4 +212,31 @@ fn with_the_naming_off_a_title_turn_asks_nothing() {
     assert!(turn.is_empty(), "{turn:?}");
     let on = w.update(Msg::TitleTurn(None), at(), (&[], false));
     assert!(took(&on), "{on:?}");
+}
+
+// WORK-9, NAMES-16, COMP-3: the background work tells when the agent starts or stops taking a job,
+// so the group decides its turns with no query of the work; a message that changes nothing tells
+// nothing.
+#[test]
+fn the_work_tells_when_the_agent_can_take_a_job() {
+    let mut w = BackgroundWork::default();
+    let mut takes = |msg: Msg| {
+        let outs = w.update(msg, at(), (&[], false)).into_iter();
+        outs.filter_map(|o| {
+            if let Out::TakesJob(t) = o {
+                Some(t)
+            } else {
+                None
+            }
+        })
+        .collect::<Vec<_>>()
+    };
+    assert_eq!(takes(Msg::agent_up(true)), [true], "the agent came up");
+    assert_eq!(takes(Msg::agent_up(true)), [false; 0], "no change");
+    let job = TitleJob {
+        opened: at().local,
+        old: None,
+    };
+    assert_eq!(takes(Msg::title_job("t".into(), job)), [false], "a job");
+    assert_eq!(takes(Msg::agent_up(false)), [false; 0], "a job still runs");
 }

@@ -9,7 +9,7 @@ use crate::core::shared::agent::{Attachment, Command};
 use crate::core::shared::state::InputDraft;
 use crate::core::shared::{At, Chip, SESSIONS, Ticket};
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 /// How long the input stays unchanged before its draft goes to the state.
@@ -178,7 +178,7 @@ impl ChatPane {
                 return outs.into_iter().map(|out| Out::Edit { out }).collect();
             }
             Msg::Window { session, msg } => return self.window(session, msg, at),
-            Msg::LabelImage { path, name } => self.label_image(&path, &name),
+            Msg::LabelImage { path, name } => self.label_image(path, name),
             Msg::Load(drafts) => self.load(&drafts),
             Msg::Tick => return Vec::from_iter(self.due(at.instant).then_some(Out::Due)),
             Msg::Save => {
@@ -268,20 +268,15 @@ impl ChatPane {
             .map(|(n, _)| n)
     }
 
-    /// The name of the image at `path` labels its chip, in the input of the session where the
-    /// user pasted it, while the chip is there (CLAUDE-38, CLAUDE-47).
-    fn label_image(&mut self, path: &Path, name: &str) {
-        let has = |c: &Chip| matches!(&c.attach, Some(Attachment::Image(p)) if p == path);
+    /// The name of the image at `path` goes to the input of the session where the user pasted it,
+    /// whose chip it labels (CLAUDE-38, CLAUDE-47).
+    fn label_image(&mut self, path: PathBuf, name: String) {
+        let has = |c: &Chip| matches!(&c.attach, Some(Attachment::Image(p)) if *p == path);
         let Some(n) = self.session_with(has) else {
             return;
         };
-        let c = self.composer_mut(n);
-        if let Some(old) = c.chips().iter().find(|c| has(c)).map(|c| c.label.clone()) {
-            c.update(ComposerMsg::RenameChip {
-                old,
-                base: format!("Image: {name}"),
-            });
-        }
+        self.composer_mut(n)
+            .update(ComposerMsg::LabelImage { path, name });
     }
 
     /// The drafts of the sessions that have something in their input.
