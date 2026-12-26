@@ -19,14 +19,10 @@ pub(in crate::core) fn slots() -> usize {
 /// terminal that does not run a command; without a block, the `F5` terminal shows (TERM-1,
 /// TERM-4, TERM-11, TERM-21).
 pub(in crate::core) fn terminal_key(app: &mut App, cmds: &mut Commands, run: bool) {
-    let on_block = app.agent.chat_shown()
-        && app.focus == Focus::Claude
-        && app.agent.pane_slot().is_none()
-        && app.agent.transcript_on();
-    match app.agent.transcript_block().filter(|_| on_block) {
-        Some(command) => events::agent_msg(app, cmds, agent::Msg::term_put(command, run)),
-        None => events::agent_msg(app, cmds, agent::Msg::term_next()),
-    }
+    // The agent group decides by its pane and its transcript; the focus is the root's.
+    let focused = app.focus == Focus::Claude;
+    let key = agent::Wish::TerminalKey { run, focused };
+    events::agent_msg(app, cmds, agent::Msg::Wish(key));
 }
 
 /// Show terminal `i` in the chat pane; start its shell first if it does not run (TERM-12,

@@ -16,14 +16,13 @@ pub fn limit_question(app: &App) -> Option<String> {
 pub(in crate::core) fn watch_limit_msg(app: &mut App, cmds: &mut Commands, msg: LimitMsg) {
     for out in app.watch_limit.update(msg, app.now.instant) {
         match out {
-            // With every terminal busy, the command shows in the status bar instead.
-            LimitOut::Type(command) if app.agent.free_terminal().is_none() => info::flash(
-                app,
-                format!("all terminals run a command; to raise the limit, run: {command}"),
-            ),
+            // With every terminal busy, the command shows in the status bar instead: the agent
+            // group decides it.
             LimitOut::Type(command) => {
-                let put = agent::Msg::term_put(command, false);
-                events::agent_msg(app, cmds, put);
+                let busy =
+                    format!("all terminals run a command; to raise the limit, run: {command}");
+                let put = agent::Wish::PutCommand { command, busy };
+                events::agent_msg(app, cmds, agent::Msg::Wish(put));
             }
             LimitOut::Tell(text) => info::flash(app, text),
         }

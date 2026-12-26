@@ -35,6 +35,7 @@ pub(in crate::core::agent) mod thread_msgs;
 mod view_draw;
 pub(in crate::core::agent) mod view_msgs;
 mod view_reads;
+mod wish;
 mod wrap;
 pub use board::Sub;
 pub use cmd::Cmd;
@@ -42,9 +43,10 @@ pub use event::Heard;
 // The answers of the runtime, one type for each kind of effect (ADR 0043).
 pub use answers::{LightModel, LogLines, NotSent, RecapRead, Scan, Stop};
 pub use chat_answers::{ChipOpened, FilesDropped, FilesListed};
-pub use out::Out;
+pub use out::{Out, Told};
 pub use settle::Settle;
 pub use start::Start;
+pub use wish::Wish;
 // The messages of the chat input that carry a type of `text`, which the root still builds: the
 // key of the date selector and the typed char (`input_msgs.rs`, COMP-5, step S6).
 pub use conversation::{ComposerMsg, EditMsg};
@@ -142,6 +144,8 @@ pub enum Msg {
         facts: Box<agent::AfterFacts>,
         pane: bool,
     },
+    /// An act that the root asks, which the group decides with its facts (ADR 0048, rule 2).
+    Wish(Wish),
 }
 
 impl Agent {
@@ -229,6 +233,7 @@ impl Agent {
                 facts,
                 pane,
             } => self.lay_after((key, w, pane), facts, at, out),
+            Msg::Wish(wish) => self.wish(wish, at, out),
         }
     }
 }

@@ -1,0 +1,63 @@
+//! What the root asks of the agent group, which the group decides with its own facts (ADR 0048,
+//! rule 2; plan part 9): the root names the act and gives its own facts (the focus of its pane,
+//! the words of its status bar), and the group chooses what its terminals and its view do.
+use super::{Agent, Msg, Out, Told};
+use crate::core::shared::At;
+use crate::core::shared::Item;
+
+/// An act that the root asks of the agent group.
+#[derive(Debug)]
+pub enum Wish {
+    /// `F5` (`run`: `alt-F5`): with the chat pane on the screen showing the transcript, in focus
+    /// (`focused`), the shell block under the cursor of the transcript goes to the first terminal
+    /// that does not run a command; else the next terminal shows (TERM-1, TERM-4, TERM-11,
+    /// TERM-21).
+    TerminalKey { run: bool, focused: bool },
+    /// The command `command` goes into the first free terminal, typed and not run; with every
+    /// terminal busy the group tells the words `busy` (FILES-105).
+    PutCommand { command: String, busy: String },
+    /// The selection of the transcript is final: its rows get the counts of their render, and the
+    /// group tells the selected text, or the message under the cursor (`Told::Selected`).
+    Select,
+    /// Claude Code runs in the slot `slot` of the thread `key`: another question of its chat does
+    /// not go, the thread says so with `words`, and the group tells `Told::CliBlocks` (SESSIONS-4).
+    CliBlocks {
+        slot: usize,
+        key: String,
+        words: String,
+    },
+}
+
+impl Agent {
+    /// The act that the root asks: the group decides it with its facts (ADR 0048, rule 2).
+    pub(super) fn wish(&mut self, wish: Wish, at: At, out: &mut Vec<Out>) {
+        match wish {
+            Wish::TerminalKey { run, focused } => {
+                let pane = self.chat_shown() && self.pane_slot().is_none() && self.transcript_on();
+                let block = self.transcript_block().filter(|_| focused && pane);
+                let msg = match block {
+                    Some(command) => Msg::term_put(command, run),
+                    None => Msg::term_next(),
+                };
+                self.route(msg, at, out);
+            }
+            Wish::PutCommand { busy, .. } if self.free_terminal().is_none() => {
+                out.push(Out::TermFlash(busy));
+            }
+            Wish::PutCommand { command, .. } => self.route(Msg::term_put(command, false), at, out),
+            Wish::Select => {
+                self.route(Msg::view_settle_selection(), at, out);
+                out.push(Out::Told(Told::Selected(self.transcript_text())));
+            }
+            Wish::CliBlocks { slot, .. } if !self.slot_runs(slot) => {}
+            Wish::CliBlocks { key, words, .. } => {
+                self.route(Msg::thread_item(key, Item::Info(words)), at, out);
+                out.push(Out::Told(Told::CliBlocks));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "wish_tests.rs"]
+mod tests;

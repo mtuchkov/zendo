@@ -558,6 +558,7 @@ digraph app {
   subgraph "cluster_core::agent::out" {
     label="core::agent::out";
     "core::agent::out::Out" [label="Out"];
+    "core::agent::out::Told" [label="Told"];
     "core::agent::out::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::agent::said" {
@@ -639,6 +640,10 @@ digraph app {
   subgraph "cluster_core::agent::start" {
     label="core::agent::start";
     "core::agent::start::Start" [label="Start"];
+  }
+  subgraph "cluster_core::agent::wish" {
+    label="core::agent::wish";
+    "core::agent::wish::Wish" [label="Wish"];
   }
   subgraph "cluster_core::app" {
     label="core::app";
@@ -6350,6 +6355,7 @@ digraph app {
   "core::agent::Agent" -> "core::agent::lift::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::Msg" [label="uses"];
   "core::agent::Agent" -> "core::agent::out::Out" [label="uses"];
+  "core::agent::Agent" -> "core::agent::out::Told" [label="uses"];
   "core::agent::Agent" -> "core::agent::out::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::said::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::sessions::out::Out" [label="uses"];
@@ -6362,6 +6368,7 @@ digraph app {
   "core::agent::Agent" -> "core::agent::settle::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::start::Start" [label="reads"];
   "core::agent::Agent" -> "core::agent::start::Start" [label="uses"];
+  "core::agent::Agent" -> "core::agent::wish::Wish" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::after::AfterFacts" [label="reads"];
   "core::agent::Agent" -> "core::shared::agent::after::AfterFacts" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::forks::ForkPermission" [label="uses"];
@@ -6422,6 +6429,7 @@ digraph app {
   "core::agent::Msg" -> "core::agent::sessions::Msg" [label="has"];
   "core::agent::Msg" -> "core::agent::sessions::Msg" [label="uses"];
   "core::agent::Msg" -> "core::agent::settle::Settle" [label="has"];
+  "core::agent::Msg" -> "core::agent::wish::Wish" [label="has"];
   "core::agent::Msg" -> "core::shared::agent::after::AfterFacts" [label="has"];
   "core::agent::Msg" -> "core::shared::agent::after::AfterFacts" [label="uses"];
   "core::agent::Msg" -> "core::shared::agent::api::Asked" [label="uses"];
@@ -6448,6 +6456,7 @@ digraph app {
   "core::agent::Msg" -> "keys::event::KeyEvent" [label="uses"];
   "core::agent::out::Out" -> "core::agent::cmd::Cmd" [label="has"];
   "core::agent::out::Out" -> "core::agent::event::Heard" [label="has"];
+  "core::agent::out::Out" -> "core::agent::out::Told" [label="has"];
   "core::agent::out::Out" -> "core::shared::agent::api::Api" [label="has"];
   "core::agent::out::Out" -> "core::shared::agent::names_out::NamesOut" [label="has"];
   "core::agent::out::Out" -> "core::shared::agent::work_out::JobsOut" [label="has"];
@@ -6983,6 +6992,8 @@ digraph app {
   "core::app::cli::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::cli::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::cli::fn" -> "core::agent::out::Out" [label="uses"];
+  "core::app::cli::fn" -> "core::agent::out::Told" [label="uses"];
+  "core::app::cli::fn" -> "core::agent::wish::Wish" [label="uses"];
   "core::app::cli::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::cli::fn" -> "core::app::background::fn" [label="uses"];
   "core::app::cli::fn" -> "core::app::chat::fn" [label="uses"];
@@ -6992,6 +7003,7 @@ digraph app {
   "core::app::cli::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::cli::fn" -> "core::app::count::fn" [label="uses"];
   "core::app::cli::fn" -> "core::app::events::fn" [label="uses"];
+  "core::app::cli::fn" -> "core::app::events::said::fn" [label="uses"];
   "core::app::cli::fn" -> "core::app::find::fn" [label="uses"];
   "core::app::cli::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::cli::fn" -> "core::app::App" [label="reads"];
@@ -7006,7 +7018,6 @@ digraph app {
   "core::app::cli::fn" -> "core::shared::session::message::fn" [label="uses"];
   "core::app::cli::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::cli::fn" -> "core::shared::At" [label="reads"];
-  "core::app::cli::fn" -> "core::shared::Item" [label="uses"];
   "core::app::cli::fn" -> "core::shared::Chip" [label="reads"];
   "core::app::cli::fn" -> "core::shared::Chip" [label="uses"];
   "core::app::cli::fn" -> "keys::event::KeyEvent" [label="uses"];
@@ -8775,6 +8786,9 @@ digraph app {
   "core::app::say::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::selection::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::selection::fn" -> "core::agent::Msg" [label="uses"];
+  "core::app::selection::fn" -> "core::agent::out::Out" [label="uses"];
+  "core::app::selection::fn" -> "core::agent::out::Told" [label="uses"];
+  "core::app::selection::fn" -> "core::agent::wish::Wish" [label="uses"];
   "core::app::selection::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::selection::fn" -> "core::app::chat::inputs::fn" [label="uses"];
   "core::app::selection::fn" -> "core::app::code_nav::comments::fn" [label="uses"];
@@ -8790,6 +8804,7 @@ digraph app {
   "core::app::selection::fn" -> "core::app::App" [label="uses"];
   "core::app::selection::fn" -> "core::app::pointer::fn" [label="uses"];
   "core::app::selection::fn" -> "core::app::shown::Shown" [label="reads"];
+  "core::app::selection::fn" -> "core::app::shown::fn" [label="uses"];
   "core::app::selection::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::app::selection::fn" -> "core::app::target::Pointed" [label="reads"];
   "core::app::selection::fn" -> "core::app::target::Pointed" [label="uses"];
@@ -9160,6 +9175,7 @@ digraph app {
   "core::app::tasks::fn" -> "text::select::fn" [label="uses"];
   "core::app::terminal::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::terminal::fn" -> "core::agent::Msg" [label="uses"];
+  "core::app::terminal::fn" -> "core::agent::wish::Wish" [label="uses"];
   "core::app::terminal::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::terminal::fn" -> "core::app::chat::inputs::fn" [label="uses"];
   "core::app::terminal::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -9409,8 +9425,8 @@ digraph app {
   "core::app::wake::fn" -> "core::shared::session::fn" [label="uses"];
   "core::app::wake::fn" -> "core::shared::tree_view::TreeView" [label="reads"];
   "core::app::wake::fn" -> "core::shared::At" [label="reads"];
-  "core::app::watch_limit::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::watch_limit::fn" -> "core::agent::Msg" [label="uses"];
+  "core::app::watch_limit::fn" -> "core::agent::wish::Wish" [label="uses"];
   "core::app::watch_limit::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::watch_limit::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::watch_limit::fn" -> "core::app::info::fn" [label="uses"];

@@ -20,6 +20,8 @@ use std::path::PathBuf;
 pub enum Out {
     /// A line for the status bar.
     Flash(String),
+    /// What an act of the root tells its caller (`Wish`).
+    Told(Told),
     /// What the transcript tells that the root does, each with the data of the root (COMP-3): keep
     /// the session of the thread `key` in the repository; send `out` to the agent now; the
     /// questions of the queue of the thread of a side chat go back into its input, and so do those
@@ -250,6 +252,14 @@ pub enum Out {
     /// The chat pane, the full screen, the terminal of the chat pane or the hold changed: the facts
     /// that choose the receiver of a key, a click or a paste, which the root keeps (D-R1-2).
     Shown(AgentShown),
+}
+
+/// What an act of the root tells its caller (`Wish`): the selected text of the transcript; Claude
+/// Code runs in the slot, and the thread said so (SESSIONS-4).
+#[derive(Debug)]
+pub enum Told {
+    Selected(String),
+    CliBlocks,
 }
 
 /// What the terminals say, as the out of the group that names its kind.

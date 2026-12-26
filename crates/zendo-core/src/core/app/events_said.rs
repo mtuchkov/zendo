@@ -72,7 +72,7 @@ pub(in crate::core) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<
             AgentOut::ShowSession(n) => chat::switch_session(app, cmds, n),
             // The quit, the open of the terminal of a fork and the mouse read them where they ask.
             AgentOut::QuitReady(_) | AgentOut::QuitStops(_) | AgentOut::ForkSlot(_) => {}
-            AgentOut::MouseTaken { .. } | AgentOut::Wheel { .. } => {}
+            AgentOut::MouseTaken { .. } | AgentOut::Wheel { .. } | AgentOut::Told(_) => {}
             // The callers of the side chats (`side_chat::sides_msg`) and of the chat input
             // (`chat::input`, `chat_input_msg`) read these.
             AgentOut::SideOpened { .. }
