@@ -85,7 +85,8 @@ fn a_load_keeps_the_text_that_waits_for_its_write() {
         times::now(),
     );
     assert!(matches!(&out[..], [Out::Library(Effect::Loaded)]));
-    d.storage.update(
+    // The storage group tells the library that the write of the path waits.
+    d.storage_update(
         storage::Msg::Writes(writes::Msg::Ask {
             path: path.clone(),
             text: "mine".into(),

@@ -78,29 +78,16 @@ impl Navigation {
             .collect()
     }
 
-    /// What the runtime tells the library goes to it, with `waiting`, the files whose write waits,
-    /// and `held`, the document of the note pane that write mode holds, and the group routes what
+    /// What the runtime tells the library goes to it, with `held`, the document of the note pane
+    /// that write mode holds, and the group routes what
     /// the library told: the editors see the documents of a load, and the blocks of an open that
     /// shows go to the editor before the root takes the open (DOC-9).
-    pub(super) fn library_news(
-        &mut self,
-        news: News,
-        (waiting, held): (Vec<PathBuf>, Option<PathBuf>),
-        at: At,
-    ) -> Vec<Out> {
+    pub(super) fn library_news(&mut self, news: News, held: Option<PathBuf>, at: At) -> Vec<Out> {
         let (load, open) = (
             matches!(news, News::Loaded { .. }),
             matches!(news, News::Opened { .. }),
         );
-        let waiting = if load { waiting } else { Vec::new() };
-        let outs = self.library.update(
-            Msg::News {
-                news,
-                waiting,
-                held,
-            },
-            at,
-        );
+        let outs = self.library.update(Msg::News { news, held }, at);
         match (load, open) {
             (true, _) => self.loaded(outs),
             (_, true) => self.opened(outs),

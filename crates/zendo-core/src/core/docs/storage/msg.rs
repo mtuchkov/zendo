@@ -243,6 +243,9 @@ pub enum Out {
     NotePlaced { asked: PathBuf, at: PathBuf },
     /// The step waits for the writes of its document (UNDO-12).
     WritesWait,
+    /// The paths whose write waits changed to these: the library keeps them, and a load leaves
+    /// them out (WRITE-13).
+    Waiting(Vec<PathBuf>),
     /// A write of a document for the runtime, which the root sends with its own commands (WRITE-2).
     Write(WritesCmd),
     /// A held write that goes now, as a command in the part of the library, after the moves of the
@@ -313,7 +316,8 @@ pub enum Out {
 }
 
 /// What the writes tell the docs group: the steps that go on, a failed write, the file of a new
-/// note, a step that waits; the docs group takes no other out of the writes.
+/// note, a step that waits, the paths whose write waits; the docs group takes no other out of the
+/// writes.
 pub(super) fn writes_said(out: writes::Out) -> Option<Out> {
     match out {
         writes::Out::Go(steps) => Some(Out::Go(steps)),
@@ -328,6 +332,7 @@ pub(super) fn writes_said(out: writes::Out) -> Option<Out> {
         }),
         writes::Out::Placed { asked, at } => Some(Out::NotePlaced { asked, at }),
         writes::Out::Waits => Some(Out::WritesWait),
+        writes::Out::Waiting(paths) => Some(Out::Waiting(paths)),
         _ => None,
     }
 }

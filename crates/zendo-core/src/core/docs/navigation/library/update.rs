@@ -39,11 +39,10 @@ impl Library {
 
     fn apply(&mut self, msg: Msg, now: At) -> Vec<Out> {
         match msg {
-            Msg::News {
-                news,
-                waiting,
-                held,
-            } => self.apply(super::news::message(news, waiting, held), now),
+            Msg::News { news, held } => {
+                let waiting = self.writes_wait.clone();
+                self.apply(super::news::message(news, waiting, held), now)
+            }
             Msg::Done { op, result } => self.done(op, result, now.local),
             Msg::Loaded {
                 ticket,
@@ -285,6 +284,7 @@ impl Library {
             Msg::Moved { old, new } => self.moved(&old, &new),
             Msg::KeepAsIs(path) => self.keep_as_is(path),
             Msg::Sync(label) => self.sync = label,
+            Msg::WritesWait(paths) => self.writes_wait = paths,
             Msg::Marked { ticket, marks } => self.mark_changed(ticket, marks),
             Msg::Folders { parent, names } => self.folders_listed(parent, names),
             Msg::HasText { path, body } => self.has_text(path, &body, now.local),

@@ -33,6 +33,8 @@ pub struct Library {
     opens: u64,
     /// Library opened from the tree outside the notes folder.
     extra: Vec<PathBuf>,
+    /// The files whose write waits, as the storage group told them last (WRITE-13).
+    writes_wait: Vec<PathBuf>,
     /// The files that changed since the last visit that counted: the marks of the tree (Δ).
     marks: Latest<BTreeSet<PathBuf>>,
     /// The number of the changes of the notes and of the day, for the Notes view (FILES-69).

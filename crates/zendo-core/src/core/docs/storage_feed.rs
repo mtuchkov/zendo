@@ -34,6 +34,7 @@ impl Docs {
             Said::NotWritten(path) => self.give_editor(editing::Msg::editor_not_written(path), at),
             Said::Take { path, text } => self.take(path, text, at),
             Said::Resume(kept) => self.editing_update(editing::Msg::editor_resume(kept), at),
+            Said::Waiting(paths) => self.navigation_update(navigation::Msg::WritesWait(paths), at),
             Said::Reload => self.navigation_update(navigation::Msg::LoadAgain, at),
             Said::KeepBoth { path, own, chosen } => self.keep_both(path, own, chosen, at),
             Said::Chose {
@@ -152,6 +153,7 @@ fn to_root(out: storage::Out) -> Vec<Out> {
         | Said::NotWritten(_)
         | Said::Take { .. }
         | Said::Resume(_)
+        | Said::Waiting(_)
         | Said::Reload
         | Said::KeepBoth { .. }
         | Said::Chose { .. }

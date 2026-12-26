@@ -71,23 +71,19 @@ impl Docs {
         }
     }
 
-    /// What the runtime tells the library goes to the navigation group, with the files whose write
-    /// waits and the document of the note pane that write mode holds (TOOLS-16). The newest load
+    /// What the runtime tells the library goes to the navigation group, with the document of the
+    /// note pane that write mode holds (TOOLS-16); the library keeps the files whose write waits
+    /// as the storage group tells them. The newest load
     /// tells the storage group whether the files of failed writes are there, first of what the
     /// library tells (S76-22); the blocks of an open go to the editor when the group tells that
     /// its document shows (DOC-9).
     pub(super) fn library_news(&mut self, mut news: LibraryNews, at: At) -> Vec<Out> {
-        let waiting = self.storage.waiting_paths();
         let held = self
             .writes_in(Pass::Screen)
             .then(|| self.path_in(Pass::Screen).cloned())
             .flatten();
         let mut blocks = news.take_blocks();
-        let news = navigation::Msg::LibraryNews {
-            news,
-            waiting,
-            held,
-        };
+        let news = navigation::Msg::LibraryNews { news, held };
         let mut said = Vec::new();
         for out in self.navigation.update(news, at) {
             match (out, blocks.take()) {

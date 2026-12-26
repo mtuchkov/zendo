@@ -57,8 +57,8 @@ impl Navigation {
     /// (MSG-3).
     pub(in crate::core::docs) fn update(&mut self, msg: Msg, at: At) -> Vec<Out> {
         match msg {
-            // The documents of a load are news, which the library takes with the files whose write
-            // waits: the docs group gives them back with them (WRITE-13, WRITE-31).
+            // The documents of a load are news, which the library takes with the document that
+            // write mode holds: the docs group gives them back with it (TOOLS-16).
             Msg::Library(library::Msg::Loaded {
                 ticket,
                 notes,
@@ -72,11 +72,8 @@ impl Navigation {
                 busy,
             })],
             Msg::Library(msg) => self.library_update(msg, at),
-            Msg::LibraryNews {
-                news,
-                waiting,
-                held,
-            } => self.library_news(news, (waiting, held), at),
+            Msg::LibraryNews { news, held } => self.library_news(news, held, at),
+            Msg::WritesWait(paths) => self.library_update(library::Msg::WritesWait(paths), at),
             Msg::HasText { path, body } => {
                 drop(
                     self.library

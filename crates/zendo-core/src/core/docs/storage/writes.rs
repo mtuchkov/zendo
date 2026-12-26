@@ -78,6 +78,8 @@ pub struct Writes {
     /// The files that another program deleted after their write failed, and that the one more
     /// try wrote again (S76-17, S76-24).
     again: Vec<PathBuf>,
+    /// The paths whose write waits, sorted, as the writes told them last (`Msg::Settle`).
+    told: Vec<PathBuf>,
 }
 
 impl Writes {
@@ -186,9 +188,15 @@ impl Writes {
         Some((waiting.disk.as_deref(), &*waiting.latest))
     }
 
-    /// The paths whose writes wait, also after a failure.
-    pub fn waiting_paths(&self) -> Vec<PathBuf> {
-        self.waiting.keys().cloned().collect()
+    /// The paths whose writes wait, also after a failure, when they changed since the writes told
+    /// them last: they tell them, sorted (WRITE-13).
+    fn tell(&mut self) -> Option<Out> {
+        let mut waiting: Vec<PathBuf> = self.waiting.keys().cloned().collect();
+        waiting.sort();
+        (waiting != self.told).then(|| {
+            self.told.clone_from(&waiting);
+            Out::Waiting(waiting)
+        })
     }
 
     /// A write of `path` waits for an answer of the runtime, or for the choice of a version.
