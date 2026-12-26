@@ -222,11 +222,23 @@ planted in `text/answers.rs` of base):
 
 Each fails now. A doc block ends where `//!` turns to `///`. A fence on a line indented to the text
 of the last list item stands in that item. Each fence in a block quote is found. `doc_macros`
-finds a metavariable followed by a bracket, a `!` or a metavariable. `clippy_files/hashes.rs` finds
+finds a `tt` metavariable followed by a bracket, a `!` or a `tt`. `clippy_files/hashes.rs` finds
 each `#` that does not start an attribute at once (`#[` or `#![`). `outside_src` finds `include` in
 a `use`, a macro named by a metavariable and a `#[path]` to a file that is not `.rs`. The check of
-the doc tests reads the unit tests too. Left: the checks read tokens, so they miss a doc or an
-`include!` that a macro of another crate writes.
+the doc tests reads the unit tests too.
+
+The review of these fixes found two more ways past `outside_src`, each run by rustdoc: a raw
+identifier (`r#include!(…)`, `use core::r#include as inc;`, `#[r#path = "x.txt"]`), and
+`include $b` in a rule, with the `!` passed as a `tt` (`h!(!)`). Each fails now: the checks
+compare each word without its `r#`, any `include` in a `macro_rules!` fails, and so does `$i $b`
+with `$b:tt`. The rules on the `#` of an attribute read only `tt` metavariables: only a `tt`
+carries a `#` or the bracket after it (rustc refuses an `expr` or a `stmt` there), so an index
+`$a[0]` or an operator `$a $o $b` passes. A macro called by a metavariable (`$cb!(1)`, any
+fragment) stays refused on purpose: a call could name it `include`. No code of base or the core
+calls one.
+
+Left: the checks read tokens, so they miss a doc or an `include!` that a macro of another crate
+writes.
 
 The check of the forbid reads the code without its comments and strings
 (`clippy_files/code_only.rs`): a lint in a comment of the list or a forbid line in a doc attribute
