@@ -1,17 +1,23 @@
 //! The keys that the router gives the mechanisms of the platform, so that the platform matches no
 //! command of a pillar (PILLAR-18): what the user loses when a command of the lane is not done at
 //! the exit (WRITE-7), what the writer of the documents queues (WRITE-1, WRITE-2), the gate of the
-//! agent (COMMAND-7), and what goes to the sources (SUB-3).
+//! agent (COMMAND-7), what goes to the sources (SUB-3), and the effects of the loop (ASYNC-2).
 use crate::core::app::{Cmd, Msg, Own, SafeCmd};
-use crate::core::screen::rekey;
+use crate::core::media::{self, attention};
+use crate::core::screen::look::{self, fonts};
+use crate::core::screen::{copies, rekey};
 use crate::core::shared::library_io;
 use crate::core::shared::tree_io;
 use crate::core::shared::writes_io;
 use crate::core::{agent, docs};
 use crate::runtime::agent::agent_gate::{self, AgentGate};
+use crate::runtime::platform::Executor;
 use crate::runtime::platform::gate::Gate;
 use crate::runtime::platform::sources::Asked;
+use crate::runtime::platform::terminal::{Effect, Shown};
 use crate::runtime::platform::writer::{self, Writer};
+use crate::runtime::screen::pointer;
+use crate::text::osc52;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -72,6 +78,33 @@ pub(in crate::runtime) fn to_sources(command: Cmd) -> ControlFlow<Asked, Cmd> {
             ControlFlow::Break(Asked::Scan(scan))
         }
         other => ControlFlow::Continue(other),
+    }
+}
+
+/// What the loop does itself with `command` (ASYNC-2): the bytes of an escape sequence of the font
+/// recipe (FONT-35), the bell (ATTN-12), the bytes of a copy for the clipboard of the terminal, or
+/// a read of the last frame, whose answer goes to the pointer (MOUSE-2); the executor runs each
+/// other command.
+pub(in crate::runtime) fn effect(command: Cmd) -> Effect {
+    match command {
+        Cmd::Safe(SafeCmd::Look(look::SafeCmd::Fonts(fonts::SafeCmd::Escape(text)))) => {
+            Effect::Bytes(text.into_bytes())
+        }
+        Cmd::Safe(SafeCmd::Sound(media::SafeCmd::Attention(attention::SafeCmd::Ring))) => {
+            Effect::Ring
+        }
+        Cmd::Copies(copies::Cmd::Copy(text)) => Effect::Copy(
+            osc52::osc52(&text).into_bytes(),
+            Cmd::Copies(copies::Cmd::Copy(text)),
+        ),
+        Cmd::Pointer(ask) => Effect::Read(Box::new(|shown: &Shown, executor: &Executor| {
+            executor.tell(pointer::screen_text(
+                shown.frame.as_ref(),
+                &shown.mouse,
+                ask,
+            ));
+        })),
+        other => Effect::Run(other),
     }
 }
 

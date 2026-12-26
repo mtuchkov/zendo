@@ -66,7 +66,7 @@ pub(super) fn begin_never(
     results: mpsc::UnboundedSender<Msg>,
 ) -> Executor {
     let executor = Executor::start_with(never, Context::default(), results);
-    executor_run(&executor, mem::take(&mut start.first));
+    executor_run(&executor, mem::take(&mut start.first), super::sound::ring);
     executor
 }
 
@@ -822,7 +822,7 @@ fn begin_slow(_: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -
         Vec::new()
     };
     executor.slow_services(look, walk);
-    executor_run(&executor, mem::take(&mut start.first));
+    executor_run(&executor, mem::take(&mut start.first), super::sound::ring);
     executor.set_telemetry(telemetry::Telemetry::start(&stats(), 9));
     executor.set_budget(Budget::each_cycle());
     executor

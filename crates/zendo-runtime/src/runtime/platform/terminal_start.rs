@@ -119,7 +119,7 @@ pub(super) fn begin_with(
     if let Some(update) = start.update.take() {
         tell_the_update(update, Sink::new(&results));
     }
-    executor_run(&executor, mem::take(&mut start.first));
+    executor_run(&executor, mem::take(&mut start.first), super::sound::ring);
     executor
 }
 

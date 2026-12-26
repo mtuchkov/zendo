@@ -1,12 +1,16 @@
 //! The keys of the router for the platform, alone.
-use super::{WRITES, change_of, to_sources};
+use super::{WRITES, change_of, effect, to_sources};
 use crate::core::app::{BaseHash, Cmd, Msg, Own, SafeCmd};
 use crate::core::docs;
+use crate::core::media::{self, attention};
+use crate::core::screen::copies;
+use crate::core::screen::look::{self, fonts};
 use crate::core::shared::disk::Look;
 use crate::core::shared::tree::{Scan, Want};
 use crate::core::shared::{backup_io, writes_io};
 use crate::core::shared::{library_io, tree_io};
 use crate::runtime::platform::sources::Asked;
+use crate::runtime::platform::terminal::Effect;
 use std::ops::ControlFlow;
 use std::path::Path;
 
@@ -59,6 +63,31 @@ fn the_router_gives_the_looks_and_the_scans_to_the_sources() {
         to_sources(load),
         ControlFlow::Continue(Cmd::LoadState { .. })
     ));
+}
+
+// FONT-35, ATTN-12, ASYNC-2, PILLAR-18: the router names what the loop does itself with a command:
+// the bytes of an escape sequence, the bell, the bytes of a copy before the copy goes on, nothing
+// for another command of the look or the sound; the executor runs each other command.
+#[test]
+fn the_router_names_the_effects_of_the_loop() {
+    let escape = Cmd::Safe(SafeCmd::Look(look::SafeCmd::Fonts(fonts::SafeCmd::Escape(
+        "\x1b[1m".into(),
+    ))));
+    assert!(matches!(effect(escape), Effect::Bytes(bytes) if bytes == b"\x1b[1m"));
+    let ring = Cmd::Safe(SafeCmd::Sound(media::SafeCmd::Attention(
+        attention::SafeCmd::Ring,
+    )));
+    assert!(matches!(effect(ring), Effect::Ring));
+    let copy = Cmd::Copies(copies::Cmd::Copy("hello world".into()));
+    assert!(matches!(
+        effect(copy),
+        Effect::Copy(bytes, Cmd::Copies(copies::Cmd::Copy(text)))
+            if bytes == b"\x1b]52;c;aGVsbG8gd29ybGQ=\x07" && text == "hello world"
+    ));
+    let load = Cmd::LoadState {
+        root: "/keys".into(),
+    };
+    assert!(matches!(effect(load), Effect::Run(Cmd::LoadState { .. })));
 }
 
 /// A write of `body` to `path` that the core built on the file with the text `base`; `queued`:

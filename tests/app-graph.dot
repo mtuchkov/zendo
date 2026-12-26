@@ -3538,6 +3538,7 @@ digraph app {
   }
   subgraph "cluster_runtime::platform::terminal::effects" {
     label="runtime::platform::terminal::effects";
+    "runtime::platform::terminal::effects::Effect" [label="Effect"];
     "runtime::platform::terminal::effects::fn" [label="fn", shape=note];
   }
   subgraph "cluster_runtime::platform::terminal::frame" {
@@ -13936,6 +13937,11 @@ digraph app {
   "runtime::perform::keys::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::perform::keys::fn" -> "core::docs::cmd::Cmd" [label="uses"];
   "runtime::perform::keys::fn" -> "core::docs::msg::News" [label="uses"];
+  "runtime::perform::keys::fn" -> "core::media::attention::SafeCmd" [label="uses"];
+  "runtime::perform::keys::fn" -> "core::media::SafeCmd" [label="uses"];
+  "runtime::perform::keys::fn" -> "core::screen::copies::Cmd" [label="uses"];
+  "runtime::perform::keys::fn" -> "core::screen::look::fonts::SafeCmd" [label="uses"];
+  "runtime::perform::keys::fn" -> "core::screen::look::SafeCmd" [label="uses"];
   "runtime::perform::keys::fn" -> "core::screen::rekey::msg::Cmd" [label="uses"];
   "runtime::perform::keys::fn" -> "core::shared::agent::chat_files::ChatAsk" [label="uses"];
   "runtime::perform::keys::fn" -> "core::shared::backup_io::Cmd" [label="reads"];
@@ -13945,10 +13951,16 @@ digraph app {
   "runtime::perform::keys::fn" -> "core::shared::writes_io::News" [label="uses"];
   "runtime::perform::keys::fn" -> "runtime::agent::agent_gate::AgentGate" [label="uses"];
   "runtime::perform::keys::fn" -> "runtime::agent::agent_gate::fn" [label="uses"];
+  "runtime::perform::keys::fn" -> "runtime::platform::executor::Executor" [label="uses"];
   "runtime::perform::keys::fn" -> "runtime::platform::gate::Gate" [label="uses"];
   "runtime::perform::keys::fn" -> "runtime::platform::sources::Asked" [label="uses"];
+  "runtime::perform::keys::fn" -> "runtime::platform::terminal::effects::Effect" [label="uses"];
+  "runtime::perform::keys::fn" -> "runtime::platform::terminal::frame::Shown" [label="reads"];
+  "runtime::perform::keys::fn" -> "runtime::platform::terminal::frame::Shown" [label="uses"];
   "runtime::perform::keys::fn" -> "runtime::platform::writer::Keys" [label="uses"];
   "runtime::perform::keys::fn" -> "runtime::platform::writer::Writer" [label="uses"];
+  "runtime::perform::keys::fn" -> "runtime::screen::pointer::fn" [label="uses"];
+  "runtime::perform::keys::fn" -> "text::osc52::fn" [label="uses"];
   "runtime::platform::abort::Aborts" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::platform::abort::Aborts" -> "core::app::task::Task" [label="has"];
   "runtime::platform::abort::Aborts" -> "core::app::task::Task" [label="uses"];
@@ -14189,6 +14201,7 @@ digraph app {
   "runtime::platform::terminal::fn" -> "runtime::platform::terminal::frame::Writes" [label="uses"];
   "runtime::platform::terminal::fn" -> "runtime::platform::terminal::input::fn" [label="uses"];
   "runtime::platform::terminal::fn" -> "runtime::platform::terminal::panic::Restore" [label="uses"];
+  "runtime::platform::terminal::fn" -> "runtime::platform::terminal::sound::fn" [label="uses"];
   "runtime::platform::terminal::fn" -> "runtime::platform::terminal::start::Input" [label="reads"];
   "runtime::platform::terminal::fn" -> "runtime::platform::terminal::start::Input" [label="uses"];
   "runtime::platform::terminal::fn" -> "runtime::platform::terminal::start::fn" [label="uses"];
@@ -14200,18 +14213,16 @@ digraph app {
   "runtime::platform::terminal::fn" -> "runtime::sink::Sink" [label="uses"];
   "runtime::platform::terminal::caret::fn" -> "core::ui::caret::Caret" [label="reads"];
   "runtime::platform::terminal::caret::fn" -> "core::ui::caret::Caret" [label="uses"];
+  "runtime::platform::terminal::effects::Effect" -> "core::app::cmd::Cmd" [label="has"];
+  "runtime::platform::terminal::effects::Effect" -> "runtime::platform::executor::Executor" [label="has"];
+  "runtime::platform::terminal::effects::Effect" -> "runtime::platform::terminal::frame::Shown" [label="has"];
   "runtime::platform::terminal::effects::fn" -> "core::app::cmd::Cmd" [label="uses"];
-  "runtime::platform::terminal::effects::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
-  "runtime::platform::terminal::effects::fn" -> "core::media::attention::SafeCmd" [label="uses"];
-  "runtime::platform::terminal::effects::fn" -> "core::media::SafeCmd" [label="uses"];
-  "runtime::platform::terminal::effects::fn" -> "core::screen::copies::Cmd" [label="uses"];
-  "runtime::platform::terminal::effects::fn" -> "core::screen::look::fonts::SafeCmd" [label="uses"];
-  "runtime::platform::terminal::effects::fn" -> "core::screen::look::SafeCmd" [label="uses"];
+  "runtime::platform::terminal::effects::fn" -> "runtime::perform::keys::fn" [label="uses"];
   "runtime::platform::terminal::effects::fn" -> "runtime::platform::executor::Executor" [label="uses"];
   "runtime::platform::terminal::effects::fn" -> "runtime::platform::frames::Bytes" [label="uses"];
+  "runtime::platform::terminal::effects::fn" -> "runtime::platform::terminal::effects::Effect" [label="uses"];
+  "runtime::platform::terminal::effects::fn" -> "runtime::platform::terminal::frame::fn" [label="uses"];
   "runtime::platform::terminal::effects::fn" -> "runtime::platform::terminal::sound::fn" [label="uses"];
-  "runtime::platform::terminal::effects::fn" -> "runtime::screen::pointer::fn" [label="uses"];
-  "runtime::platform::terminal::effects::fn" -> "text::osc52::fn" [label="uses"];
   "runtime::platform::terminal::frame::Screen" -> "core::app::App" [label="uses"];
   "runtime::platform::terminal::frame::Screen" -> "runtime::platform::executor::Executor" [label="uses"];
   "runtime::platform::terminal::frame::Screen" -> "runtime::platform::frames::Written" [label="has"];
@@ -14285,6 +14296,7 @@ digraph app {
   "runtime::platform::terminal::start::fn" -> "runtime::platform::terminal::effects::fn" [label="uses"];
   "runtime::platform::terminal::start::fn" -> "runtime::platform::terminal::frame::Screen" [label="uses"];
   "runtime::platform::terminal::start::fn" -> "runtime::platform::terminal::modes::fn" [label="uses"];
+  "runtime::platform::terminal::start::fn" -> "runtime::platform::terminal::sound::fn" [label="uses"];
   "runtime::platform::terminal::start::fn" -> "runtime::platform::terminal::start::Input" [label="uses"];
   "runtime::platform::terminal::start::fn" -> "runtime::platform::terminal::start::Start" [label="reads"];
   "runtime::platform::terminal::start::fn" -> "runtime::platform::terminal::start::Start" [label="uses"];

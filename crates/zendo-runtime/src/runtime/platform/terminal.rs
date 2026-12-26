@@ -21,7 +21,9 @@ mod sound;
 #[path = "terminal_start.rs"]
 mod start;
 
+pub(in crate::runtime) use effects::Effect;
 use effects::run as executor_run;
+pub(in crate::runtime) use frame::Shown;
 use frame::{Redraw, Screen, draw, shown, written};
 pub use modes::{kitty, terminal_off, terminal_on};
 pub use panic::Restore;
@@ -280,7 +282,7 @@ fn send_at(app: &mut App, executor: &Executor, msg: Msg, at: app::At) {
     #[cfg(test)]
     scenario::updated(app, seen, kind);
     executor.updated(kind, (started, budget::end()));
-    executor_run(executor, commands);
+    executor_run(executor, commands, sound::ring);
 }
 
 /// The commands that a step of the core returned, as they leave the core: a test records them

@@ -244,9 +244,9 @@ fn slow(executor: &Executor, writes: &mut Writes, (number, took): (u64, Duration
 
 /// What the terminal shows: the cells of the last frame, and its elements for the mouse.
 #[derive(Default)]
-pub(super) struct Shown {
-    pub(super) frame: Option<Buffer>,
-    pub(super) mouse: Mouse,
+pub(in crate::runtime) struct Shown {
+    pub(in crate::runtime) frame: Option<Buffer>,
+    pub(in crate::runtime) mouse: Mouse,
 }
 
 /// The last frame that the loop drew.
